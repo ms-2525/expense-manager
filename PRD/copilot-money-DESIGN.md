@@ -1,0 +1,267 @@
+---
+version: alpha
+name: "Copilot Money Dark Finance"
+description: "Copilot Money uses a deep navy/near-black dark canvas (#000814) as the primary background, overlaid with a bold, oversized display headline in Jokker Semibold at 112px. The hero is animated with colorful 3D pill-shaped budget category chips (green, orange, purple, red, pink) that float around the headline, each using a full-pill border-radius (~40px) and a rich multi-layer inset glass shadow. Navigation is minimal and light-on-dark. The CTA button is a vivid blue (#1c6cff) pill. Typography pairs Jokker (display/headings) with Matter Variable (body/UI). The overall aesthetic is playful-premium: dark, spacious, and visually dynamic."
+colors:
+  action-blue: "#1c6cff"
+  accent-green: "#00cc4b"
+  accent-orange: "#f68002"
+  accent-pink: "#ff33aa"
+  accent-red: "#ff4433"
+  background-deep-navy: "#000814"
+  surface-overlay: "#081b36"
+  dark-navy-text: "#11263b"
+  mid-blue-text: "#5e85ba"
+  muted-blue-text: "#597caa"
+  slate-text: "#7f8ba4"
+  text-primary-white: "#ffffff"
+  text-white-muted: "#ffffff"
+  border-subtle: "#000000"
+typography:
+  display-hero:
+    fontFamily: "Jokker Semibold"
+    fontSize: "112px"
+    fontWeight: "600"
+    lineHeight: "100.8px"
+    letterSpacing: "-2.24px"
+  heading-large:
+    fontFamily: "Jokker Medium"
+    fontSize: "48px"
+    fontWeight: "500"
+    lineHeight: "57.6px"
+  heading-medium:
+    fontFamily: "Jokker Semibold"
+    fontSize: "48px"
+    fontWeight: "600"
+    lineHeight: "50.4px"
+  heading-small:
+    fontFamily: "Jokker Semibold"
+    fontSize: "24px"
+    fontWeight: "600"
+    lineHeight: "28.8px"
+  body-large:
+    fontFamily: "Jokker Medium"
+    fontSize: "18px"
+    fontWeight: "500"
+    lineHeight: "28.8px"
+    letterSpacing: "-0.18px"
+  body-default:
+    fontFamily: "Matter Variable Thin"
+    fontSize: "16px"
+    fontWeight: "100"
+    lineHeight: "22.4px"
+  body-small:
+    fontFamily: "Matter Variable Thin"
+    fontSize: "15px"
+    fontWeight: "100"
+    lineHeight: "18px"
+    letterSpacing: "0.15px"
+  label-medium:
+    fontFamily: "Jokker Medium"
+    fontSize: "16px"
+    fontWeight: "500"
+    lineHeight: "22.4px"
+  label-small:
+    fontFamily: "Matter Variable Thin"
+    fontSize: "13px"
+    fontWeight: "100"
+    lineHeight: "15.6px"
+    letterSpacing: "0.13px"
+  overline:
+    fontFamily: "Matter-TRIAL SemiBold"
+    fontSize: "28px"
+    fontWeight: "670"
+    lineHeight: "28px"
+    letterSpacing: "1.12px"
+rounded:
+  radius-sm: "8px"
+  radius-md: "12px"
+  radius-lg: "16px"
+  radius-xl: "20px"
+  radius-2xl: "24px"
+  radius-pill: "40px"
+  radius-full: "120px"
+spacing:
+  space-1: "4px"
+  space-2: "8px"
+  space-3: "12px"
+  space-4: "16px"
+  space-5: "20px"
+  space-6: "24px"
+  space-8: "32px"
+  space-10: "40px"
+  space-12: "48px"
+  space-14: "56px"
+  space-20: "80px"
+---
+
+## Overview
+
+Copilot Money uses a deep navy/near-black dark canvas (#000814) as the primary background, overlaid with a bold, oversized display headline in Jokker Semibold at 112px. The hero is animated with colorful 3D pill-shaped budget category chips (green, orange, purple, red, pink) that float around the headline, each using a full-pill border-radius (~40px) and a rich multi-layer inset glass shadow. Navigation is minimal and light-on-dark. The CTA button is a vivid blue (#1c6cff) pill. Typography pairs Jokker (display/headings) with Matter Variable (body/UI). The overall aesthetic is playful-premium: dark, spacious, and visually dynamic.
+
+**Signature traits:**
+- Dual typeface system: Pairs Jokker Semibold and Jokker Medium across the type hierarchy.
+- Soft, rounded geometry: Generous corner rounding up to 120px.
+
+## Colors
+
+The palette uses 14 validated color tokens across 1 theme profile. Semantic roles stay attached to observed usage so generation agents can choose accents without inventing new color meaning.
+
+**Semantic naming:**
+- **surface-background** maps to `background-deep-navy`: Role "background" is grounded by usage context "Primary page background — deep near-black navy used across the hero and main canvas".
+- **action-text** maps to `text-primary-white`: Role "text" is grounded by usage context "Primary text on dark backgrounds — headings, nav links, body copy".
+- **action-primary** maps to `action-blue`: Role "primary" is grounded by usage context "Primary CTA button fill — 'Get started' button and key interactive elements".
+- **content-text** maps to `muted-blue-text`: Role "text" is grounded by usage context "Subdued blue-toned text used in footer and secondary UI labels".
+
+### Primary Brand
+- **Action Blue** (#1c6cff): Primary CTA button fill — 'Get started' button and key interactive elements. Role: primary.
+- **Accent Green** (#00cc4b): Category chip accent — used for budget category pills like 'Podcasts'. Role: accent.
+- **Accent Orange** (#f68002): Category chip accent — used for 'Home' budget pill. Role: accent.
+- **Accent Pink** (#ff33aa): Category chip accent — used for 'Baby' budget pill. Role: accent.
+- **Accent Red** (#ff4433): Category chip accent — used for 'Groceries' budget pill. Role: accent.
+
+### Text Scale
+- **Dark Navy Text** (#11263b): Dark navy used for text on light surfaces or inverted sections. Role: text.
+- **Mid Blue Text** (#5e85ba): Mid-tone blue text for secondary labels and footer content. Role: text.
+- **Muted Blue Text** (#597caa): Subdued blue-toned text used in footer and secondary UI labels. Role: text.
+- **Slate Text** (#7f8ba4): Muted slate-blue for tertiary text, captions, and metadata. Role: text.
+- **Text Primary White** (#ffffff): Primary text on dark backgrounds — headings, nav links, body copy. Role: text.
+- **Text White Muted** (#ffffff): Slightly transparent white for secondary text and link states. Role: text. {authored: #ffffffe6, alpha: 0.902}
+
+### Interactive
+- **Border Subtle** (#000000): Subtle transparent black used for dividers and hairline borders. Role: border. {authored: #0000001a, alpha: 0.102}
+
+### Surface & Shadows
+- **Background Deep Navy** (#000814): Primary page background — deep near-black navy used across the hero and main canvas. Role: background.
+- **Surface Overlay** (#081b36): Secondary surface overlay, used for header/nav area tinting. Role: background.
+
+## Typography
+
+Typography uses Jokker Semibold, Jokker Medium, Matter Variable Thin, Matter-TRIAL SemiBold across extracted hierarchy roles. Keep hierarchy mapped to these token rows before adding decorative type styles.
+
+Mixes Jokker Semibold and Jokker Medium and Matter Variable Thin and Matter-TRIAL SemiBold for visual contrast. Weight range spans semi-bold, medium, light, bold. Sizes range from 13px to 112px.
+
+### Type Scale Evidence
+| Role | Font | Size | Weight | Line Height | Letter Spacing | Stack / Features | Notes |
+|------|------|------|--------|-------------|----------------|------------------|-------|
+| Hero headline — 'Your money, beautifully organized.' — largest display text | Jokker Semibold | 112px | 600 | 100.8px | -2.24px | Jokker Semibold, Jokker Semibold Placeholder, sans-serif | Extracted token |
+| Section headings and large feature titles | Jokker Medium | 48px | 500 | 57.6px | normal | Jokker Medium, Jokker Medium Placeholder, sans-serif; features: "blwf", "cv03", "cv04", "cv09", "cv11" | Extracted token |
+| Alternate section headings with semibold weight | Jokker Semibold | 48px | 600 | 50.4px | normal | Jokker Semibold, Jokker Semibold Placeholder, sans-serif | Extracted token |
+| Card titles and subsection headings | Jokker Semibold | 24px | 600 | 28.8px | normal | Jokker Semibold, Jokker Semibold Placeholder, sans-serif | Extracted token |
+| Navigation links and prominent body text | Jokker Medium | 18px | 500 | 28.8px | -0.18px | Jokker Medium, Jokker Medium Placeholder, sans-serif; features: "blwf", "cv03", "cv04", "cv09", "cv11" | Extracted token |
+| Standard body copy and UI text | Matter Variable Thin | 16px | 100 | 22.4px | normal | Matter Variable Thin, sans-serif; features: "ss07" | Extracted token |
+| Secondary body text, captions, and supporting copy | Matter Variable Thin | 15px | 100 | 18px | 0.15px | Matter Variable Thin, sans-serif; features: "ss07" | Extracted token |
+| UI labels, button text, and category chip labels | Jokker Medium | 16px | 500 | 22.4px | normal | Jokker Medium, Jokker Medium Placeholder, sans-serif; features: "blwf", "cv03", "cv04", "cv09", "cv11" | Extracted token |
+| Small labels, metadata, and fine print | Matter Variable Thin | 13px | 100 | 15.6px | 0.13px | Matter Variable Thin, sans-serif; features: "ss07" | Extracted token |
+| Overline/eyebrow text with tracked uppercase styling | Matter-TRIAL SemiBold | 28px | 670 | 28px | 1.12px | Matter-TRIAL SemiBold, sans-serif | Extracted token |
+
+## Layout
+
+Responsive system uses 3 breakpoint tier(s): mobile, tablet, desktop.
+
+This system uses a 4px base grid with scale values 4, 8, 12, 16, 20, 24, 32, 40, 48, 56, 80.
+
+### Responsive Strategy
+- **mobile (<= 809.98px)**: Constrain layout for small viewports and prioritize vertical stacking.
+- **tablet (810-1439.98px)**: Increase spacing and column structure for medium-width viewports.
+- **desktop (Unknown)**: Expand layout density and horizontal composition for wide viewports.
+
+### Spacing System
+| Token | Value | Px | Notes |
+|------|-------|----|-------|
+| space-1 | 4px | 4 | Extracted spacing token |
+| space-2 | 8px | 8 | Extracted spacing token |
+| space-3 | 12px | 12 | Extracted spacing token |
+| space-4 | 16px | 16 | Extracted spacing token |
+| space-5 | 20px | 20 | Extracted spacing token |
+| space-6 | 24px | 24 | Extracted spacing token |
+| space-8 | 32px | 32 | Extracted spacing token |
+| space-10 | 40px | 40 | Extracted spacing token |
+| space-12 | 48px | 48 | Extracted spacing token |
+| space-14 | 56px | 56 | Extracted spacing token |
+| space-20 | 80px | 80 | Extracted spacing token |
+
+## Elevation & Depth
+
+Keep depth flat unless validated shadow or interaction evidence appears in the extraction payload. Do not invent shadows beyond this evidence boundary.
+
+### Shadow Evidence
+| Shadow Token | Layers | Details |
+|--------------|--------|---------|
+| n/a | 0 | No validated shadow payload |
+
+### Interaction Signals
+| Theme | Signal | Evidence |
+|-------|--------|----------|
+| Light | backdrop-filter | blur(6px) ; blur(12px) ; blur(0px) |
+| Light | outline-color | rgb(0, 0, 0) ; rgba(255, 255, 255, 0.9) ; rgb(89, 124, 170) |
+| Light | outline-width | 3px |
+| Light | outline-offset | 0px |
+| Light | transform | matrix(1, 0, 0, 1, 0, -22) ; matrix(-1, 0, 0, -1, 0, 0) ; matrix(0.965926, -0.258819, 0.258819, 0.965926, 0, 0) |
+
+## Shapes
+
+Shape language maps directly to rounded tokens. Keep component corners consistent with the role mapping below before introducing bespoke geometry.
+
+### Radius Roles
+| Token | Value | Px | Role Mapping |
+|------|-------|----|--------------|
+| radius-sm | 8px | 8 | Control corner |
+| radius-md | 12px | 12 | Control corner |
+| radius-lg | 16px | 16 | Card corner |
+| radius-xl | 20px | 20 | Card corner |
+| radius-2xl | 24px | 24 | Large surface corner |
+| radius-pill | 40px | 40 | Large surface corner |
+| radius-full | 120px | 120 | Large surface corner |
+
+### Geometry Evidence
+| Radius Token | Shape | Units |
+|--------------|-------|-------|
+| radius-sm | 8px | px |
+| radius-md | 12px | px |
+| radius-lg | 16px | px |
+| radius-xl | 20px | px |
+| radius-2xl | 24px | px |
+| radius-pill | 40px | px |
+| radius-full | 120px | px |
+
+## Components
+
+(none detected)
+
+## Do's and Don'ts
+
+Guardrails protect Dual typeface system, Soft, rounded geometry without adding unsupported visual claims.
+
+| Do | Don't |
+|----|---------|
+| Do maintain consistent spacing using the base grid | Don't make unsupported claims about absent visual features |
+| Do maintain WCAG AA contrast ratios (4.5:1 for normal text) | Don't mix rounded and sharp corners in the same view |
+| Do use the primary color only for the single most important action per screen |  |
+| Do verify evidence before writing new design-system guidance |  |
+
+## Responsive Evidence
+
+### Breakpoints
+| Name | Width | Key Changes |
+|------|-------|-------------|
+| Breakpoint 1 | <= 809px | (max-width: 809px) and (min-width: 0) |
+| Breakpoint 2 | <= 809.98px | (max-width: 809.98px) |
+| Tablet | 810-1199px | (max-width: 1199px) and (min-width: 810px) |
+| Tablet | 810-1439px | (max-width: 1439px) and (min-width: 810px) |
+| Tablet | 810-1439.98px | (min-width: 810px) and (max-width: 1439.98px) |
+| Breakpoint 6 | Unknown | (prefers-color-scheme: dark) |
+
+## Agent Prompt Guide
+
+### Example Component Prompts
+- Create button component using validated primary color role and spacing tokens.
+- Create card component with mapped radius role and evidence-backed elevation.
+- Create form input component using inferred typography hierarchy and border roles.
+
+### Iteration Guide
+1. Start with extracted palette and typography roles only.
+2. Map spacing and radius directly from token tables before visual polish.
+3. Apply component patterns one section at a time and compare against source intent.
+4. Keep elevation claims tied to explicit evidence in output.
+5. Iterate with smallest diffs and re-check section hierarchy after each change.
