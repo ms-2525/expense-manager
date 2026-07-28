@@ -11,7 +11,9 @@
 | Git | **Simple `main` only** |
 | GitHub | Remote backup + history when you **push** happy versions |
 | Tickets on GitHub Issues? | **No** — Markdown files here only; they sync when you push the repo |
-| PRD | `PRD/PRD.md` (v4.3) |
+| PRD | `PRD/PRD.md` (**v4.4** — includes §28 UI design) |
+| UI prototype | `prototype/ui-screens/` (throwaway HTML; decisions locked in PRD §28) |
+| Font | **Manrope** |
 
 ## How Git works for you (short)
 

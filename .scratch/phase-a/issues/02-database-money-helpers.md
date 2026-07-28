@@ -13,7 +13,7 @@
 
 **Acceptance criteria**
 
-- [ ] All Phase A tables from PRD §27 created in SQLite (empty, ready)
+- [ ] All Phase A tables from PRD §27 created in SQLite (empty, ready), including icon columns on accounts, categories, subcategories, payment_modes, payees
 - [ ] Money helpers: decimal display ↔ minor units; no float ledger math
 - [ ] Seed: user_profile defaults, five master scopes = global, system Others categories
 - [ ] Automated tests for conversion and schema create

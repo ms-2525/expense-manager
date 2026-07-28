@@ -2,19 +2,20 @@
 
 **Product:** Personal Expense / Finance Manager (working title)  
 **Audience:** Individuals — salaried and personal finance users (**not** businesses)  
-**Document version:** 4.3  
-**Status:** **Grilling complete + to-spec + stack locked + full DB schema** — awaiting owner **“PRD approved, start coding”** before any app code.  
+**Document version:** 4.4  
+**Status:** **Grilling complete + stack locked + full DB schema + Phase A UI design frozen (§28)** — awaiting owner **"PRD approved, start coding"** before app code (prototype HTML is throwaway).  
 **Author:** Product owner (non-coder) + AI-assisted specification  
-**Supersedes:** old `AI_Personal_Finance_OS_PRD_V2.docx` (removed; historical only); earlier drafts v4.0–v4.2 of this file  
+**Supersedes:** old `AI_Personal_Finance_OS_PRD_V2.docx` (removed; historical only); earlier drafts v4.0–v4.3a of this file  
 
 
 **How this document is written (skills applied):**
 
 | Skill | How it shows up here |
 |-------|----------------------|
-| **to-spec** | Unambiguous rules, field matrices, workflows, acceptance checks, full DB schema (§27), no “TBD behavior” in Phase A core |
+| **to-spec** | Unambiguous rules, field matrices, workflows, acceptance checks, full DB schema (§27), UI design (§28), no “TBD behavior” in Phase A core |
 | **clean-maintainable-code** | Module boundaries, library-first, build slices, forbidden patterns (§19–20) |
 | **clarify-and-structure** | Plain language, glossary, workflows a CA can follow; **no coding until explicit approval** |
+| **prototype** | Visual decisions from `prototype/ui-screens/` locked into §28 |
 
 ---
 
@@ -28,6 +29,7 @@
 | Conflicts | **This PRD wins** over chat memory or old v2 docx |
 | Vague requests later | Re-clarify against this PRD before coding (no silent assumptions) |
 | Database | **§27** is the canonical table/column list for Phase A (SQLite + Supabase) |
+| UI / visual design | **§28** is the canonical Phase A UI system (wins over raw Copilot extract files) |
 
 ---
 
@@ -363,6 +365,29 @@ Optional: `cashback_percentage`; `cashback_amount` **always calculated** when % 
 - Payment mode, tags (0..n), payee/payer, remarks, cashback %, linked transaction (refunds), reconciliation flag  
 - Attachment: **not Phase A**
 
+### 10.4a Dynamic label — payee / payer field
+
+Same stored master (`payees`); **label changes by transaction type**:
+
+| Type | Field label |
+|------|-------------|
+| Expense | **Payee / Merchant** |
+| Income | **Payer / Source** |
+| Transfer | **Payee / Payer (Optional)** |
+
+### 10.4b Add / edit transaction form layout (Phase A)
+
+Canonical visual rules: **§28**. Summary:
+
+- **Account** control **above** Income / Expense / Transfer type control.  
+- Category + subcategory **side by side** (disabled/hidden for transfer).  
+- Amount + date on one row where space allows; date **display** `YYYY-MMM-DD` + weekday (e.g. `2026-Jul-28 · Tue`). Storage remains ISO `YYYY-MM-DD`.  
+- Tags as **pills**; remarks = **large multi-line** box.  
+- Masters show a **single leading icon** (not duplicated in the text).  
+- Subtle **full-screen background tint** by type (expense soft red, income soft green, transfer soft blue).  
+- **Link to original** block near end, **immediately before** reconcile control.  
+- Reconcile = matched to statement (marker only).  
+
 ### 10.5 Running balance display
 
 - Each ledger line shows running balance **after** that line for that account.  
@@ -388,6 +413,7 @@ Optional: `cashback_percentage`; `cashback_amount` **always calculated** when % 
 - Reference only.  
 - Search overlay keeps form draft; filter by remarks, date, amount, tags, payment mode, payee; show `T-…`; pick one.  
 - “Add refund” from original pre-fills link.  
+- On Add form: control sits **before** reconcile (see §10.4b / §28).  
 
 ### 10.9 Reconciliation tag
 
@@ -405,6 +431,19 @@ One confirm → delete → recalculate.
 `transaction_status`: `manual` | `recurring` | (later: `ai`, `sms`)  
 Import → `manual`. Recurring posts → `recurring`.
 
+### 10.12 Transactions list (ledger) UI
+
+Canonical visual rules: **§28**. Summary:
+
+- Day headers: calendar date + **weekday** (Mon, Tue, …).  
+- Compact cards (~**≥10 visible** on a typical phone list area without excessive chrome).  
+- Header: title + **search icon** and settings icon (not a permanent full-width search bar). Compact filter row.  
+- Each card: leading icon (subcategory if set, else category; transfer uses transfer icon) +  
+  1. **Category · Subcategory** (highlight) | **T-id** top right  
+  2. **Payment mode · Payee** (muted secondary color) | **Amount** (+ green / − soft red)  
+  3. **Notes** one line | tag pill(s) + running balance  
+- Card surface tinted by type (expense / income / transfer). Tags colored by type family.  
+
 ---
 
 ## 11. Home screen
@@ -412,16 +451,22 @@ Import → `manual`. Recurring posts → `recurring`.
 ### 11.1 Account cards
 
 - Each account with **current** running balance (as stored/computed).  
+- **No “owed” wording** on credit cards — show the signed amount only.  
+- **Color:** positive balances **green**; negative balances **soft red/pink** (see §28 tokens).  
 - No forced “assets − dues” net-worth formula.  
-- Optional sum of all account balances is OK if shown; user understands card signs.  
+- For the **selected period**, each card also shows **Income / Expense / Transfer**:  
+  - amount for that account in period, and  
+  - **transaction count** for that type (e.g. `3 txns`).  
 
-### 11.2 Period stats
+### 11.2 Period stats (on cards)
 
-For selected period:
+Per account, for selected period:
 
-- **Total income** = sum of `income_amount` on income txs in period  
-- **Total expenses** = sum of `expense_amount` on expense txs (includes negatives → net)  
-- **Total transfers** = sum of `transfer_amount` on transfer txs (not mixed into income/expense)  
+- **Income** = sum of income amounts touching that account in period + count  
+- **Expense** = sum of expense amounts (incl. negatives → net) + count  
+- **Transfer** = sum of transfer amounts involving that account + count  
+
+(Global home totals optional; per-card I/E/T is required.)
 
 ### 11.3 Period picker
 
@@ -433,9 +478,14 @@ For selected period:
 | Year | Financial year; **default start month April** (Settings) |
 | Custom | Single date or range; **max 360 days** |
 
+- Control is a **dropdown** (not a row of period chips).  
 - **Remember last choice.**  
 - **First launch:** current month.  
 - Balances on cards = **current**, not period-end.  
+
+### 11.4 Search on Home
+
+- Search field on Home (payee/merchant/payer, remarks, T-id, etc.) — filters recent activity / navigation into ledger results as implemented.  
 
 ---
 
@@ -443,7 +493,8 @@ For selected period:
 
 ### 12.1 Types
 
-Categories, subcategories, payment modes, tags, payee/payer.
+Categories, subcategories, payment modes, tags, payee/payer.  
+**Accounts** also support an optional **icon** for lists/forms.
 
 ### 12.2 Settings + form UX
 
@@ -452,6 +503,8 @@ Categories, subcategories, payment modes, tags, payee/payer.
 - **Manage** control beside each field → that Settings screen.  
 - **No create-on-type** on the form.  
 - **Remarks only** free text + suggestions from past remarks.  
+- **Icons:** categories, subcategories, payment modes, payees, and accounts may each have an icon key; show **once** as leading glyph in pickers (never emoji+text duplicate).  
+- Ledger list icon resolution: **subcategory icon if set, else category icon** (§10.12 / §28).  
 
 ### 12.3 Tags
 
@@ -635,10 +688,10 @@ No second ledger. Use billing day, due day, credit limit + sum txs in date windo
 | User text | Any language |
 | Auth | Email/password (Online) |
 | PIN | Optional |
-| Design | `PRD/design-app.md` + `PRD/design-auth.md`; font substitutes OK |
+| **UI system** | **§28** (canonical). Inspiration only: `PRD/design-app.md`, `PRD/design-auth.md` |
+| **Font** | **Manrope** (all Phase A UI) |
 | Default currency symbol | ₹ |
-
----
+| Money colors | Positive **green**; negative **soft red/pink**; no “owed” label |
 
 ## 18. Screens (Phase A)
 
@@ -646,9 +699,9 @@ No second ledger. Use billing day, due day, credit limit + sum txs in date windo
 |--------|---------|
 | Onboarding | Offline vs Online |
 | Auth | Sign up / login |
-| Home | Period picker, stats, account cards, recent list |
+| Home | Search, period **dropdown**, account cards with I/E/T + counts, recent |
 | Accounts | CRUD, opening, card fields |
-| Transaction form/list/detail | CRUD, running balance, link, reconcile |
+| Transaction form/list/detail | CRUD per §10.4b/§10.12/§28, running balance, link, reconcile |
 | Recurring | Template CRUD, pause/stop |
 | Masters settings | Five types + scope switches |
 | Excel hub | Template, import, export |
@@ -797,6 +850,10 @@ Budgets, attachments, AI/SMS/chat, web UI, multi-device edit, offline-edit Onlin
 | Grill | Frozen |
 | Tech stack | **Locked** §6.2 — Expo RN, SQLite, Supabase, Zod, date-fns, ExcelJS, TanStack Query, NativeWind; minor-unit money; no Flutter/Firebase default |
 | Database schema | **§27** — 12 tables, full columns for Phase A |
+| UI design Phase A | **§28** — Manrope, tokens, home/add/ledger from prototype |
+| Payee field labels | Dynamic: Payee/Merchant · Payer/Source · optional on transfer |
+| Money colors | + green / − soft red; no “owed” copy |
+| Master icons | Account, cat, subcat, mode, payee; list icon = sub else cat |
 
 ---
 
@@ -811,14 +868,21 @@ Budgets, attachments, AI/SMS/chat, web UI, multi-device edit, offline-edit Onlin
 | 4.2 | Tech stack locked (§6.2) |
 | **4.3** | **Full Phase A database schema (§27)** — all tables and columns from PRD rules |
 | **4.3a** | Renamed files: `PRD/PRD.md`, `PRD/design-app.md`, `PRD/design-auth.md` (content same as v4.3) |
+| **4.4** | **Phase A UI design frozen (§28)**; home/add/ledger UX; dynamic payee labels; master icons; schema icon columns |
 
 ---
 
 ## 26. Design references
 
-- `PRD/design-app.md` — main app (dark finance) inspiration  
-- `PRD/design-auth.md` — login / auth screen inspiration  
+| Priority | File | Role |
+|----------|------|------|
+| **Canonical** | **§28** in this PRD | Phase A UI rules to implement |
+| Working notes | `prototype/ui-screens/UI_DECISIONS.md` | Same decisions (must match §28) |
+| Throwaway mockup | `prototype/ui-screens/index.html` | Visual reference only — not production code |
+| Inspiration | `PRD/design-app.md` | Copilot-like dark finance mood |
+| Inspiration | `PRD/design-auth.md` | Auth screen mood |
 
+When inspiration conflicts with §28, **§28 wins**.
 
 ---
 
@@ -926,6 +990,7 @@ One row per user (Offline: one local profile).
 | `billing_cycle_day` | INTEGER | No | 1–31; card; Phase C |
 | `payment_due_day` | INTEGER | No | 1–31; card; Phase C |
 | `color_hex` | TEXT | No | UI |
+| `icon` | TEXT | No | Optional icon key for pickers / cards |
 | `sort_order` | INTEGER | No | UI ordering |
 | `is_archived` | BOOLEAN | Yes | Default false (optional hide; hard delete still allowed per §9.4) |
 | `created_at` | timestamptz | Yes | |
@@ -1228,11 +1293,90 @@ transactions 0..1──0..1 transactions (linked_transaction_id refund ref)
 
 ---
 
+
+---
+
+## 28. Phase A UI design system (canonical)
+
+Frozen from owner review of `prototype/ui-screens/` (HTML is **throwaway**; rebuild in Expo + NativeWind + **Manrope**).
+
+### 28.1 Theme tokens
+
+| Token | Value / rule |
+|-------|----------------|
+| Font | **Manrope** (400–800) for all UI |
+| Background | Deep navy / near-black `#000814` |
+| Surface / cards | Elevated navy (e.g. `#0a1f3d` / `#081b36`) |
+| Primary action | Blue `#1c6cff` (CTAs, selected type) |
+| Text primary | Near-white |
+| Text muted / secondary | Slate-blue greys (e.g. `#7f8ba4`, `#6d82a0`) |
+| Positive money | **Green** (e.g. `#3dde7a`) |
+| Negative money | **Soft red/pink** (e.g. `#ff7a8a`) |
+| Transfer amount | Neutral / white (not forced green/red) |
+| Expense tint | Soft red wash (screens + ledger cards) |
+| Income tint | Soft green wash |
+| Transfer tint | Soft blue wash |
+| Radius | Cards ~12–18px; pills full radius |
+
+Do **not** implement marketing chrome (floating 3D chips, 112px heroes, dual paid fonts Jokker/Matter, light mode, Apple login).
+
+### 28.2 Money display
+
+- Always **2 decimals** + currency symbol (default ₹).  
+- **+** amounts green; **−** amounts soft red.  
+- Credit card outstanding: show number only — **never** the word “owed”.  
+
+### 28.3 Home
+
+- Search on Home (payee, remarks, T-id, …).  
+- Period = **dropdown** (Day / Week / Month / FY Year / Custom) — not chips.  
+- Account cards: current balance (colored) + period **Income / Expense / Transfer** each with **amount + txn count**.  
+- Recent activity compact list optional under cards.  
+
+### 28.4 Add / edit transaction
+
+1. Account (with icon)  
+2. Type: Income | Expense | Transfer (segmented)  
+3. Amount + date (`YYYY-MMM-DD · weekday` display)  
+4. Category + subcategory side by side (icons; N/A for transfer)  
+5. Payment mode + payee/payer (icons; **dynamic label** §10.4a)  
+6. Tags as pills  
+7. Remarks large box  
+8. **Link to original** (optional; before reconcile)  
+9. Matched to statement (reconcile)  
+10. Save  
+
+- Subtle **whole-screen background tint** follows selected type.  
+- Master icon appears **once** (leading), not inside the label text.  
+
+### 28.5 Transactions list (ledger)
+
+- Compact chrome: **search icon** + settings next to title; smaller filter chips/dropdown.  
+- Target density: **≥10 cards** visible in the list viewport on a typical phone.  
+- Day group headers: date + weekday.  
+- Card layout:  
+  - Leading icon: **subcategory icon if present, else category icon**; transfers → transfer icon.  
+  - Row1: Category · Subcategory (highlight) | **T-id** top right  
+  - Row2: Payment mode · Payee (**muted** color, not same as cat/sub) | Amount  
+  - Row3: Notes (1 line ellipsis) | tag + running balance  
+- Card background tinted by type; tags match type colors.  
+
+### 28.6 Auth / onboarding
+
+- Dark shell; email/password only for Online (no Apple/Google in Phase A).  
+- Onboarding: Offline vs Online once.  
+- Align spacing/CTA with `design-auth.md` mood, tokens from §28.1.  
+
+### 28.7 Implementation note
+
+Theme tokens live in one place (e.g. NativeWind theme / theme module). Screens reuse shared components: Screen, Card, Button, Field, MasterPicker, LedgerRow, AccountCard.
+
+
 ### Owner gate
 
 **No application code until you reply that this PRD is approved.**
 
 Suggested approval phrase: **“PRD approved, start coding”**  
-Or list section numbers to correct.
+Or list section numbers to correct (especially §27–§28).
 
-*End of PRD v4.3*
+*End of PRD v4.4*

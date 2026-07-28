@@ -1,6 +1,6 @@
 # 03 — Accounts end-to-end
 
-**What to build:** User can create/edit/list **bank, credit card, cash, wallet** accounts with **opening balance** and **as-of date**. Credit card opening is **amount currently owed** (positive outstanding). Current balance on the account card equals opening when there are no transactions yet.
+**What to build:** User can create/edit/list **bank, credit card, cash, wallet** accounts with **opening balance** and **as-of date**. Credit card opening is **amount currently owed** (positive outstanding in storage). **Display:** signed amount only — **no “owed” word**; + green / − soft red (PRD §28). Optional **icon**. Current balance equals opening when there are no transactions yet.
 
 **Blocked by:** 02 — Local database + money helpers (minor units)
 
@@ -16,6 +16,7 @@
 - [ ] CRUD for four account types
 - [ ] Opening balance + as-of date required
 - [ ] Card copy: positive number = outstanding owed
-- [ ] Display: currency symbol + 2 decimals
+- [ ] Display: currency symbol + 2 decimals; + green / − soft red; no “owed” label
 - [ ] Current balance = opening when no transactions
+- [ ] Optional icon on account
 - [ ] Optional card fields (credit limit, billing/due day) can be stored for later Phase C
