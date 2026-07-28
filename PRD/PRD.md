@@ -5,7 +5,8 @@
 **Document version:** 4.3  
 **Status:** **Grilling complete + to-spec + stack locked + full DB schema** — awaiting owner **“PRD approved, start coding”** before any app code.  
 **Author:** Product owner (non-coder) + AI-assisted specification  
-**Supersedes:** `AI_Personal_Finance_OS_PRD_V2.docx` (historical); this file v4.0–v4.2  
+**Supersedes:** old `AI_Personal_Finance_OS_PRD_V2.docx` (removed; historical only); earlier drafts v4.0–v4.2 of this file  
+
 
 **How this document is written (skills applied):**
 
@@ -634,7 +635,7 @@ No second ledger. Use billing day, due day, credit limit + sum txs in date windo
 | User text | Any language |
 | Auth | Email/password (Online) |
 | PIN | Optional |
-| Design | `PRD/copilot-money-DESIGN.md` + auth companion; font substitutes OK |
+| Design | `PRD/design-app.md` + `PRD/design-auth.md`; font substitutes OK |
 | Default currency symbol | ₹ |
 
 ---
@@ -809,13 +810,15 @@ Budgets, attachments, AI/SMS/chat, web UI, multi-device edit, offline-edit Onlin
 | 4.1 | to-spec + clean-code polish |
 | 4.2 | Tech stack locked (§6.2) |
 | **4.3** | **Full Phase A database schema (§27)** — all tables and columns from PRD rules |
+| **4.3a** | Renamed files: `PRD/PRD.md`, `PRD/design-app.md`, `PRD/design-auth.md` (content same as v4.3) |
 
 ---
 
 ## 26. Design references
 
-- `PRD/copilot-money-DESIGN.md`  
-- `PRD/copilot-money-DESIGN (1).md`  
+- `PRD/design-app.md` — main app (dark finance) inspiration  
+- `PRD/design-auth.md` — login / auth screen inspiration  
+
 
 ---
 

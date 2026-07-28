@@ -11,7 +11,7 @@
 | Git | **Simple `main` only** |
 | GitHub | Remote backup + history when you **push** happy versions |
 | Tickets on GitHub Issues? | **No** — Markdown files here only; they sync when you push the repo |
-| PRD | `PRD/Expense_Manager_PRD_V3.md` (v4.3) |
+| PRD | `PRD/PRD.md` (v4.3) |
 
 ## How Git works for you (short)
 
