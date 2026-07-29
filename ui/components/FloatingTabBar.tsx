@@ -5,12 +5,23 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, fonts, layout, radii } from '@/ui/theme/tokens';
 
 /** Compact floating pill height (icons + labels, M density). */
-export const FLOATING_TAB_BAR_HEIGHT = 54;
+export const FLOATING_TAB_BAR_HEIGHT = 56;
 
+/** Base 20 + 15% → 23. Shared so all tabs match. */
+const ICON_SIZE = Math.round(20 * 1.15);
+
+/**
+ * Icon per route name. Add a key when you add a Tabs.Screen —
+ * items auto-share equal width (flex layout, not fixed x/y).
+ */
 const ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
   index: 'home-outline',
   settings: 'settings-outline',
 };
+
+function iconForRoute(routeName: string): keyof typeof Ionicons.glyphMap {
+  return ICONS[routeName] ?? 'ellipse-outline';
+}
 
 /** Minimal props shape from Expo Router's tab bar renderer. */
 export type FloatingTabBarProps = {
@@ -46,7 +57,8 @@ export type FloatingTabBarProps = {
 };
 
 /**
- * Apple-style floating tab bar: rounded island, side margins, tight vertical space.
+ * Apple-style floating tab bar.
+ * Equal flex slots per route — new tabs reflow automatically (no fixed x/y).
  */
 export function FloatingTabBar({
   state,
@@ -54,7 +66,6 @@ export function FloatingTabBar({
   navigation,
 }: FloatingTabBarProps) {
   const insets = useSafeAreaInsets();
-  // Root already adds extraBottomPadding; clear the gesture area without a tall dead zone.
   const bottomOffset = Math.max(
     insets.bottom - layout.extraBottomPadding,
     Platform.OS === 'android' ? 10 : 8,
@@ -77,7 +88,6 @@ export function FloatingTabBar({
                 : route.name;
 
           const color = focused ? colors.primary : colors.textMuted;
-          const iconName = ICONS[route.name] ?? 'ellipse-outline';
 
           const onPress = () => {
             const event = navigation.emit({
@@ -107,13 +117,19 @@ export function FloatingTabBar({
               onLongPress={onLongPress}
               style={({ pressed }) => [styles.item, pressed && styles.itemPressed]}
             >
-              <Ionicons name={iconName} size={20} color={color} />
-              <Text
-                style={[styles.label, { color }, focused && styles.labelFocused]}
-                numberOfLines={1}
-              >
-                {label}
-              </Text>
+              <View style={styles.itemContent}>
+                <Ionicons
+                  name={iconForRoute(route.name)}
+                  size={ICON_SIZE}
+                  color={color}
+                />
+                <Text
+                  style={[styles.label, { color }, focused && styles.labelFocused]}
+                  numberOfLines={1}
+                >
+                  {label}
+                </Text>
+              </View>
             </Pressable>
           );
         })}
@@ -134,10 +150,11 @@ const styles = StyleSheet.create({
   pill: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-evenly',
     height: FLOATING_TAB_BAR_HEIGHT,
     width: '100%',
     maxWidth: 360,
-    paddingHorizontal: 8,
+    paddingHorizontal: 4,
     borderRadius: radii.pill,
     backgroundColor: colors.surface,
     borderWidth: StyleSheet.hairlineWidth,
@@ -155,13 +172,21 @@ const styles = StyleSheet.create({
       default: {},
     }),
   },
+  /**
+   * Equal width slots: each tab gets flex:1 so 2, 3, or N items
+   * share the bar evenly (Power Apps–style relative layout).
+   */
   item: {
     flex: 1,
+    minWidth: 0,
     height: '100%',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  itemContent: {
+    alignItems: 'center',
+    justifyContent: 'center',
     gap: 2,
-    borderRadius: radii.pill,
   },
   itemPressed: {
     opacity: 0.75,
@@ -170,6 +195,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.medium,
     fontSize: 10,
     lineHeight: 12,
+    textAlign: 'center',
   },
   labelFocused: {
     fontFamily: fonts.semibold,
