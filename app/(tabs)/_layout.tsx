@@ -1,18 +1,15 @@
-import { Ionicons } from '@expo/vector-icons';
 import { Redirect, Tabs } from 'expo-router';
-import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { useDataMode } from '@/storage/mode/DataModeContext';
-import { colors, fonts } from '@/ui/theme/tokens';
-
-const TAB_BAR_BASE_HEIGHT = 56;
+import {
+  FLOATING_TAB_BAR_HEIGHT,
+  FloatingTabBar,
+} from '@/ui/components/FloatingTabBar';
+import { colors, fonts, layout } from '@/ui/theme/tokens';
 
 export default function TabsLayout() {
   const { mode, isLoading } = useDataMode();
-  const insets = useSafeAreaInsets();
-  // System gesture inset only; whole-app medium gap is on root layout.
-  const bottomPad = Math.max(insets.bottom, Platform.OS === 'android' ? 8 : 0);
 
   if (isLoading) {
     return (
@@ -26,8 +23,12 @@ export default function TabsLayout() {
     return <Redirect href="/onboarding" />;
   }
 
+  // Reserve space so list content isn’t hidden under the floating pill.
+  const contentBottomPad = FLOATING_TAB_BAR_HEIGHT + layout.extraBottomPadding + 16;
+
   return (
     <Tabs
+      tabBar={(props) => <FloatingTabBar {...props} />}
       screenOptions={{
         headerStyle: {
           backgroundColor: colors.background,
@@ -40,26 +41,7 @@ export default function TabsLayout() {
         headerShadowVisible: false,
         sceneStyle: {
           backgroundColor: colors.background,
-        },
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.textMuted,
-        tabBarLabelStyle: {
-          fontFamily: fonts.medium,
-          fontSize: 11,
-          marginTop: 2,
-        },
-        tabBarItemStyle: {
-          paddingTop: 6,
-        },
-        tabBarStyle: {
-          backgroundColor: colors.surfaceAlt,
-          borderTopColor: 'rgba(127, 139, 164, 0.15)',
-          borderTopWidth: StyleSheet.hairlineWidth,
-          height: TAB_BAR_BASE_HEIGHT + bottomPad,
-          paddingBottom: bottomPad,
-          paddingTop: 4,
-          elevation: 0,
-          shadowOpacity: 0,
+          paddingBottom: contentBottomPad,
         },
       }}
     >
@@ -68,9 +50,6 @@ export default function TabsLayout() {
         options={{
           title: 'Home',
           tabBarLabel: 'Home',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="home-outline" color={color} size={size ?? 22} />
-          ),
         }}
       />
       <Tabs.Screen
@@ -78,9 +57,6 @@ export default function TabsLayout() {
         options={{
           title: 'Settings',
           tabBarLabel: 'Settings',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="settings-outline" color={color} size={size ?? 22} />
-          ),
         }}
       />
     </Tabs>
