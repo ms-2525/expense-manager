@@ -1,5 +1,5 @@
 import { Redirect, Tabs } from 'expo-router';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import { colors, fonts } from '@/ui/theme/tokens';
@@ -23,7 +23,7 @@ export default function TabsLayout() {
 
   if (isLoading) {
     return (
-      <View className="flex-1 items-center justify-center bg-background">
+      <View style={styles.centered}>
         <ActivityIndicator size="large" color={colors.primary} />
       </View>
     );
@@ -45,11 +45,14 @@ export default function TabsLayout() {
           fontSize: 18,
         },
         headerShadowVisible: false,
+        sceneStyle: {
+          backgroundColor: colors.background,
+        },
         tabBarStyle: {
           backgroundColor: colors.surfaceAlt,
           borderTopColor: '#0f2748',
-          height: 60,
-          paddingBottom: 8,
+          height: 64,
+          paddingBottom: 10,
           paddingTop: 6,
         },
         tabBarActiveTintColor: colors.primary,
@@ -75,3 +78,12 @@ export default function TabsLayout() {
     </Tabs>
   );
 }
+
+const styles = StyleSheet.create({
+  centered: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.background,
+  },
+});

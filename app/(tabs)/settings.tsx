@@ -1,33 +1,74 @@
-import { Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import { Screen } from '@/ui/components/Screen';
+import { colors, fonts, radii } from '@/ui/theme/tokens';
 
 /** Settings placeholder — currency, FY, PIN arrive in later tickets. */
 export default function SettingsScreen() {
   const { mode, userId } = useDataMode();
 
   return (
-    <Screen>
-      <View className="flex-1 justify-center">
-        <Text className="font-bold text-[24px] text-text-primary">Settings</Text>
-        <Text className="mt-2 font-sans text-[15px] text-text-muted leading-5">
+    <Screen edges={['left', 'right', 'bottom']}>
+      <View style={styles.content}>
+        <Text style={styles.title}>Settings</Text>
+        <Text style={styles.subtitle}>
           Currency, financial year, and security options will live here.
         </Text>
-        <View className="mt-6 rounded-card bg-surface p-4">
-          <Text className="font-medium text-[13px] text-text-secondary uppercase tracking-wide">
-            Storage
-          </Text>
-          <Text className="mt-1 font-semibold text-[16px] text-text-primary capitalize">
+        <View style={styles.card}>
+          <Text style={styles.cardLabel}>Storage</Text>
+          <Text style={styles.cardValue}>
             {mode === 'online' ? 'Online (cloud later)' : 'Offline (this device)'}
           </Text>
           {userId ? (
-            <Text className="mt-2 font-sans text-[12px] text-text-muted" numberOfLines={1}>
-              Local profile ready
-            </Text>
+            <Text style={styles.cardHint}>Local profile ready</Text>
           ) : null}
         </View>
       </View>
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  content: {
+    flex: 1,
+    paddingTop: 8,
+  },
+  title: {
+    fontFamily: fonts.bold,
+    fontSize: 24,
+    color: colors.textPrimary,
+  },
+  subtitle: {
+    marginTop: 8,
+    fontFamily: fonts.regular,
+    fontSize: 15,
+    lineHeight: 22,
+    color: colors.textMuted,
+  },
+  card: {
+    marginTop: 24,
+    borderRadius: radii.card,
+    backgroundColor: colors.surface,
+    padding: 16,
+  },
+  cardLabel: {
+    fontFamily: fonts.medium,
+    fontSize: 12,
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    color: colors.textSecondary,
+  },
+  cardValue: {
+    marginTop: 6,
+    fontFamily: fonts.semibold,
+    fontSize: 16,
+    color: colors.textPrimary,
+  },
+  cardHint: {
+    marginTop: 8,
+    fontFamily: fonts.regular,
+    fontSize: 12,
+    color: colors.textMuted,
+  },
+});

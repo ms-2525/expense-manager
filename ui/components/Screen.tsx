@@ -1,21 +1,32 @@
 import { type ReactNode } from 'react';
-import { ScrollView, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { colors } from '@/ui/theme/tokens';
 
 type ScreenProps = {
   children: ReactNode;
   scroll?: boolean;
-  className?: string;
+  /** Use in tab screens under a header — skip top inset. */
+  edges?: ('top' | 'right' | 'bottom' | 'left')[];
 };
 
-/** Full-screen dark shell with safe area (PRD §28). */
-export function Screen({ children, scroll = false, className = '' }: ScreenProps) {
+/**
+ * Full-screen dark shell (PRD §28).
+ * Uses StyleSheet for layout so Expo Go always gets flex/background correctly
+ * (NativeWind className on third-party SafeAreaView is unreliable).
+ */
+export function Screen({
+  children,
+  scroll = false,
+  edges = ['top', 'right', 'bottom', 'left'],
+}: ScreenProps) {
   if (scroll) {
     return (
-      <SafeAreaView className={`flex-1 bg-background ${className}`}>
+      <SafeAreaView style={styles.root} edges={edges}>
         <ScrollView
-          className="flex-1"
-          contentContainerClassName="flex-grow px-5 pb-8"
+          style={styles.flex}
+          contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
         >
           {children}
@@ -25,8 +36,27 @@ export function Screen({ children, scroll = false, className = '' }: ScreenProps
   }
 
   return (
-    <SafeAreaView className={`flex-1 bg-background ${className}`}>
-      <View className="flex-1 px-5">{children}</View>
+    <SafeAreaView style={styles.root} edges={edges}>
+      <View style={styles.body}>{children}</View>
     </SafeAreaView>
   );
 }
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  flex: {
+    flex: 1,
+  },
+  body: {
+    flex: 1,
+    paddingHorizontal: 20,
+  },
+  scrollContent: {
+    flexGrow: 1,
+    paddingHorizontal: 20,
+    paddingBottom: 32,
+  },
+});

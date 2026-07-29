@@ -1,12 +1,19 @@
 import { Redirect, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 
 import { type DataMode } from '@/storage/mode/dataMode';
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import { Button } from '@/ui/components/Button';
 import { Screen } from '@/ui/components/Screen';
-import { colors } from '@/ui/theme/tokens';
+import { colors, fonts, radii } from '@/ui/theme/tokens';
 
 type ModeOption = {
   mode: DataMode;
@@ -39,7 +46,7 @@ export default function OnboardingScreen() {
 
   if (isLoading) {
     return (
-      <View className="flex-1 items-center justify-center bg-background">
+      <View style={styles.centered}>
         <ActivityIndicator size="large" color={colors.primary} />
       </View>
     );
@@ -70,17 +77,15 @@ export default function OnboardingScreen() {
 
   return (
     <Screen scroll>
-      <View className="mt-12 mb-8">
-        <Text className="font-bold text-[28px] text-text-primary leading-9">
-          How do you want to use the app?
-        </Text>
-        <Text className="mt-3 font-sans text-[16px] text-text-muted leading-6">
+      <View style={styles.header}>
+        <Text style={styles.title}>How do you want to use the app?</Text>
+        <Text style={styles.subtitle}>
           Choose once. Offline keeps everything on this device; Online uses the
           cloud when you are signed in.
         </Text>
       </View>
 
-      <View className="gap-3">
+      <View style={styles.options}>
         {OPTIONS.map((option) => {
           const isSelected = selected === option.mode;
           return (
@@ -89,29 +94,19 @@ export default function OnboardingScreen() {
               accessibilityRole="radio"
               accessibilityState={{ selected: isSelected }}
               onPress={() => setSelected(option.mode)}
-              className={`rounded-card border p-4 ${
-                isSelected
-                  ? 'border-primary bg-surface'
-                  : 'border-text-muted/20 bg-surface-alt'
-              }`}
+              style={[styles.card, isSelected ? styles.cardSelected : styles.cardIdle]}
             >
-              <Text className="font-semibold text-[18px] text-text-primary">
-                {option.title}
-              </Text>
-              <Text className="mt-2 font-sans text-[15px] text-text-muted leading-5">
-                {option.description}
-              </Text>
+              <Text style={styles.cardTitle}>{option.title}</Text>
+              <Text style={styles.cardBody}>{option.description}</Text>
               {option.note ? (
-                <Text className="mt-2 font-medium text-[13px] text-text-secondary">
-                  {option.note}
-                </Text>
+                <Text style={styles.cardNote}>{option.note}</Text>
               ) : null}
             </Pressable>
           );
         })}
       </View>
 
-      <View className="mt-10">
+      <View style={styles.footer}>
         <Button
           label="Continue"
           onPress={handleContinue}
@@ -122,3 +117,66 @@ export default function OnboardingScreen() {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  centered: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.background,
+  },
+  header: {
+    marginTop: 48,
+    marginBottom: 32,
+  },
+  title: {
+    fontFamily: fonts.bold,
+    fontSize: 28,
+    lineHeight: 36,
+    color: colors.textPrimary,
+  },
+  subtitle: {
+    marginTop: 12,
+    fontFamily: fonts.regular,
+    fontSize: 16,
+    lineHeight: 24,
+    color: colors.textMuted,
+  },
+  options: {
+    gap: 12,
+  },
+  card: {
+    borderRadius: radii.card,
+    borderWidth: 1,
+    padding: 16,
+  },
+  cardSelected: {
+    borderColor: colors.primary,
+    backgroundColor: colors.surface,
+  },
+  cardIdle: {
+    borderColor: 'rgba(127, 139, 164, 0.25)',
+    backgroundColor: colors.surfaceAlt,
+  },
+  cardTitle: {
+    fontFamily: fonts.semibold,
+    fontSize: 18,
+    color: colors.textPrimary,
+  },
+  cardBody: {
+    marginTop: 8,
+    fontFamily: fonts.regular,
+    fontSize: 15,
+    lineHeight: 22,
+    color: colors.textMuted,
+  },
+  cardNote: {
+    marginTop: 8,
+    fontFamily: fonts.medium,
+    fontSize: 13,
+    color: colors.textSecondary,
+  },
+  footer: {
+    marginTop: 40,
+  },
+});
