@@ -1,21 +1,61 @@
 # 01 — App shell + Offline/Online first choice + dark theme
 
-**What to build:** The app opens on an Android phone (Expo Go). On first launch the user chooses **Offline** or **Online** once (stored; not casually flipped). Dark theme per **PRD §28** (**Manrope** font, navy background, primary blue, money green/red tokens) and basic navigation ready for later screens.
+**PRD:** A0 · §§6.2, 7 (mode choice), 17–18, 28.1, 28.6
+
+## Problem Statement
+
+There is no runnable app yet. The user needs a real Android shell that opens, looks like the product (dark Copilot-like UI), and records **Offline vs Online once** so later features know which storage path to use.
+
+## Solution
+
+Ship an Expo (TypeScript) app with Expo Router, NativeWind dark theme (Manrope + §28.1 tokens), first-run Offline/Online onboarding, and persisted mode flag. Placeholder navigation for Home/Settings. No ledger yet.
+
+## User Stories
+
+1. As a new user, I want to open the app on my Android phone, so that I know the project is real.
+2. As a new user, I want to choose Offline or Online once at setup, so that the app treats my data correctly later.
+3. As a returning user, I want my mode choice remembered, so that I am not asked again every launch.
+4. As a user, I want a dark, readable shell with Manrope, so that later screens match the design system.
+5. As a developer, I want navigation placeholders, so that later tickets can add screens without re-scaffolding.
+
+## Implementation Decisions
+
+- Stack: Expo managed, TypeScript, Expo Router, NativeWind v4, Manrope (§6.2, §28).
+- Theme tokens from **§28.1** (navy background, primary blue, money green/soft red) — single theme module.
+- `user_profile.data_mode` not required until DB ticket; may store mode in a minimal secure/local flag that **02** migrates into `user_profile`, **or** introduce sqlite only for profile row — prefer: persist mode in a way **02** owns formally; at minimum mode must survive restart.
+- Mode: chosen once; no casual flip UI (§7).
+- Online path: no Supabase auth yet (ticket **11**); choosing Online may show “account setup later” placeholder or proceed to shell with mode=online for later wiring.
+- **Save honesty (mode flag):** show success / leave onboarding only after mode flag write succeeds; on failure, visible error (§7.2.1 Offline principle).
+- Modules: `ui/*` shell only; no money math.
+
+## Testing Decisions
+
+- Good tests: external behavior — app boots; mode persists across restart (storage read/write).
+- Prefer unit/integration on mode persistence seam, not snapshot of every pixel.
+- Phone smoke: Expo Go open → pick Offline → kill app → reopen → still Offline; dark theme visible.
+
+## What to build (demoable)
+
+App opens on Android via Expo Go; first launch Offline/Online once; dark theme per §28; mode persists; nav shell ready.
 
 **Blocked by:** None — can start immediately.
 
 **Status:** ready-for-agent
 
-**How you test (after this ticket):**
+## Acceptance criteria
 
-- **Automated:** App project starts without crash; mode flag can be read/written in storage tests if present.
-- **You (phone + Expo Go):** Same Wi‑Fi as laptop → scan QR → app opens → choose Offline → see dark home/shell → force-close and reopen → mode still Offline (no re-ask).
-
-**Acceptance criteria**
-
-- [ ] Expo + TypeScript + Expo Router + NativeWind dark theme scaffold runs on Android via Expo Go
-- [ ] Theme tokens match PRD §28.1 (Manrope, #000814 bg, #1c6cff primary, green/red money colors)
-- [ ] First-run onboarding: Offline vs Online choice only once
-- [ ] Choice persisted across app restarts
+- [ ] Expo + TypeScript + Expo Router + NativeWind dark theme runs on Android via Expo Go
+- [ ] Theme tokens match **§28.1** (Manrope, background/primary/money colors)
+- [ ] First-run onboarding: Offline vs Online only once (§7)
+- [ ] Choice persisted across app restarts; no re-ask if already set
+- [ ] Mode flag write failure shows user-visible error (no silent success)
 - [ ] Placeholder navigation ready for Home / Settings later
-- [ ] No business money logic required yet
+- [ ] English UI; no business money logic required yet
+
+## Out of Scope
+
+Auth, SQLite ledger schema, accounts, transactions, Supabase day-to-day use, PIN.
+
+## Further Notes
+
+Canonical PRD beats this file. Prototype HTML is throwaway visual reference only.

@@ -33,7 +33,8 @@ This file is a short working mirror so the prototype folder stays self-explanato
 | Transfer | **Payee / Payer (Optional)** |
 
 ### Linking (refund)
-- Optional **Link to original**; search overlay; max one linked original.
+- Optional **Link to original** on child; search overlay; max one linked original per child; many children → one original.
+- **Original detail:** reverse section **Linked transactions** (PRD §10.8.1); omit when empty; not required on ledger list.
 
 ## Transactions list (ledger)
 - Day headers: date + **weekday**.

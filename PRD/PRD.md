@@ -2,8 +2,8 @@
 
 **Product:** Personal Expense / Finance Manager (working title)  
 **Audience:** Individuals — salaried and personal finance users (**not** businesses)  
-**Document version:** 4.4  
-**Status:** **Grilling complete + stack locked + full DB schema + Phase A UI design frozen (§28)** — awaiting owner **"PRD approved, start coding"** before app code (prototype HTML is throwaway).  
+**Document version:** 4.6  
+**Status:** **Grilling complete + stack locked + full DB schema + Phase A UI design frozen (§28) + Online sync policy locked (§7.2.1) + reverse refund-link UI locked (§10.8)** — awaiting owner **"PRD approved, start coding"** before app code (prototype HTML is throwaway).  
 **Author:** Product owner (non-coder) + AI-assisted specification  
 **Supersedes:** old `AI_Personal_Finance_OS_PRD_V2.docx` (removed; historical only); earlier drafts v4.0–v4.3a of this file  
 
@@ -169,11 +169,12 @@ This stack was reviewed against Android-first, Offline/Online modes, Excel, sell
 | Mode | Source of truth | Stack behavior |
 |------|-----------------|----------------|
 | **Offline** | Local **SQLite** only | Full CRUD, import, export; no Supabase required day-to-day |
-| **Online + network** | **Supabase Postgres** | Auth session; read/write cloud; refresh local cache |
+| **Online + network** | **Supabase Postgres** | Auth session; read/write cloud; refresh local cache per **§7.2.1** |
 | **Online + no network** | Last **SQLite/cache** snapshot | **View-only**; banner; no mutating ops (read-only export of cache allowed) |
 | **Devices (v1)** | One active device | No multi-writer sync engine in Phase A |
 
-Do **not** build a generic offline-edit CRDT/sync system in Phase A.
+Do **not** build a generic offline-edit CRDT/sync system in Phase A.  
+**When sync runs (Online):** see **§7.2.1** (canonical).
 
 #### 6.2.3 Future web (seam only)
 
@@ -223,10 +224,49 @@ Chosen **once at first setup**. No casual switching.
 
 - Email + password; logout; forgot password.  
 - Optional PIN.  
-- **Online:** full read/write + sync.  
-- **Cache:** last synced data on device.  
-- **Offline:** **view-only**; banner; no add/edit/import/export that mutates (export of cached data **allowed** for backup — prefer allow read-only export).  
+- **Online (has internet):** full read/write; cloud is authoritative; sync per **§7.2.1**.  
+- **Cache:** full **mirror** of the user’s ledger on device after last successful sync (same logical schema as cloud — **§27.17**).  
+- **No size/age window in Phase A:** do **not** drop old transactions or cap cache at e.g. 10 MB; offline view uses the full last snapshot so balances stay consistent.  
+- **Offline (no internet):** **view-only** from that cache; banner; no add/edit/import/export that mutates (export of cached data **allowed** for backup — prefer allow read-only export).  
 - **v1:** **one active device**.  
+
+### 7.2.1 Online sync policy (canonical — Phase A)
+
+**Recommended approach (locked):** **write-through on every successful change + full pull when the app comes online.**  
+Simple, honest, matches one-device Online mode. No background timer, no offline-edit queue.
+
+#### Goals
+
+1. User never sees **“Saved”** unless the **cloud write succeeded** (save honesty — Option A).  
+2. Phone SQLite is a **full mirror** after each successful sync path — safe for view-only offline.  
+3. No multi-device merge, no CRDT, no “sync every N minutes” engine in Phase A.
+
+#### When sync happens
+
+| Event | What runs | Order / rule |
+|-------|-----------|--------------|
+| **Create / edit / delete** any user data (tx, account, master, recurring, settings that live in cloud) **while online** | **Push** that change | **1)** Write to **Supabase** → **2)** only if cloud OK, update **SQLite cache** to match → **3)** then show success. If cloud fails: **user-visible error**; stay on form; **do not** mark saved; **do not** leave cache ahead of cloud. |
+| **Excel import** while online | **Push** (all-or-nothing) | Same as product import rules: validate → commit to **cloud** in one logical unit → on success **refresh cache** for affected data (or full pull) → then success. Failure: no partial cloud ledger; no “saved”. |
+| **App launch** or app returns to foreground **with network** | **Pull** | Download authoritative cloud state into SQLite (**full mirror refresh**). If pull fails: keep **last good cache**; show a clear “couldn’t refresh” state; remain viewable offline from last good cache. |
+| **Network returns** while app is open (was offline, now online) | **Pull** | Same full mirror refresh as launch. Editing only allowed after app knows it is online (and after pull attempt per implementation; prefer pull-then-edit when practical). |
+| **Login / switch active session** | **Pull** (replace cache) | After auth OK, load cloud into SQLite. Do not reuse another user’s cache. |
+| **Logout** | Clear or isolate cache | Do not show previous user’s ledger. |
+| **User idle, no edits** | **No** required background sync | YAGNI — no periodic timer sync in Phase A. |
+| **Online mode but no network** | **No push** | View-only; no mutating ops; no queue of offline edits. |
+
+#### Explicit non-goals (Phase A)
+
+- Offline **editing** with later upload/merge.  
+- Partial cache (“last 90 days only” / “max 10 MB”).  
+- Continuous background sync on a timer.  
+- Multi-writer conflict resolution across devices.  
+- Post-save **re-read every row** to prove the write (overkill); rely on cloud write success + correct cache update; tests cover save paths.
+
+#### Save honesty (applies to Online writes)
+
+- Success UI / navigate-away **only after** storage confirms the write path above.  
+- Errors must be **visible** (no silent catch).  
+- Offline-only mode is separate: success only after **SQLite** write OK (no cloud).
 
 ### 7.3 Mode change policy
 
@@ -409,11 +449,29 @@ Canonical visual rules: **§28**. Summary:
 
 ### 10.8 Refund link
 
-- Optional; **at most one** linked original.  
-- Reference only.  
-- Search overlay keeps form draft; filter by remarks, date, amount, tags, payment mode, payee; show `T-…`; pick one.  
-- “Add refund” from original pre-fills link.  
-- On Add form: control sits **before** reconcile (see §10.4b / §28).  
+**Storage (one-way):** only the linking transaction stores `linked_transaction_id` → original. No second column on the original.
+
+| Rule | Detail |
+|------|--------|
+| Direction | Child (usually refund) → original. **Many children may point to one original** (many → one). |
+| Per child | Optional; **at most one** linked original (`linked_transaction_id` null or one FK). |
+| Meaning | **Reference only** — does not auto-change amounts or balances by itself. |
+| Set link | Search overlay keeps form draft; filter by remarks, date, amount, tags, payment mode, payee; show `T-…`; pick one. |
+| Shortcut | “Add refund” from original **pre-fills** link on the **new** refund. |
+| Form placement | On Add/Edit form: **Link to original** block sits **before** reconcile (see §10.4b / §28). |
+
+#### 10.8.1 Reverse visibility on the original (**locked — Option B**)
+
+When any transaction(s) link **to** original **A**, opening **A** (transaction **detail** / view screen) **must** show that related links exist.
+
+| Surface | Phase A requirement |
+|---------|---------------------|
+| **Original detail (required)** | Section **“Linked transactions”** (or equivalent plain label). Lists every tx where `linked_transaction_id = A.id`. Show at least: `T-…`, date, amount, short type/remarks. **Tap** opens that transaction. If none, **omit** the section (or show empty only if product prefers — prefer **omit when empty**). |
+| **Child detail / edit (required)** | Shows the single **linked original** (`T-…`); tap opens original. Clear/change link on edit as today. |
+| **Ledger list (not required Phase A)** | No mandatory “has links” badge on list rows (YAGNI). Detail is enough. |
+| **How reverse is found** | **Query** by `linked_transaction_id` (index already in §27). Do **not** store a reverse array on the original row. |
+| **Delete original** | Product already hard-deletes txs per rules. If original is deleted while children still point at it: **clear** children’s `linked_transaction_id` (or block delete until unlinked — **prefer clear links** so delete stays simple). Document in implementer notes for A6. |
+| **Online cache** | Reverse list is derived from cached rows the same as any other query; no special sync field. |
 
 ### 10.9 Reconciliation tag
 
@@ -763,11 +821,11 @@ Code **one slice at a time**; each slice demoable. Do not “generate whole app�
 | A3 | Masters CRUD Global-only first path + Others |
 | A4 | Transactions CRUD + running balance + transfers |
 | A5 | Individual scope switches + conversions |
-| A6 | Refund link search + reconcile checkbox |
+| A6 | Refund link: search + set `linked_transaction_id`; **§10.8.1 reverse list on original detail** (“Linked transactions”, many→one, tap to open); reconcile checkbox; delete original clears children’s links |
 | A7 | Home period picker + stats |
 | A8 | Excel template + import wizard + export |
 | A9 | Recurring templates + catch-up |
-| A10 | Supabase auth + Online cache view-only + one-device session |
+| A10 | **Online mode end-to-end:** Supabase auth (email/password); **§7.2.1 sync** (push on every successful change: cloud → then SQLite cache; full **pull** on launch / foreground / back-online / login); full-mirror cache (no size/age trim); offline **view-only** + banner; one-device session; save honesty (no success until cloud write OK) |
 | A11 | Freemium counters + paywall stubs (RevenueCat later) |
 | A12 | Delete account / delete cloud / polish PIN |
 
@@ -779,11 +837,16 @@ Slices A3–A5 may be reordered slightly but **money domain before Excel/recurri
 
 - [ ] Offline full CRUD without network  
 - [ ] Online: edit only with network; offline view-only cache  
+- [ ] Online sync **§7.2.1**: push on each successful change (cloud then cache); full pull on launch/foreground/back-online/login; no timer background sync; no offline-edit queue  
+- [ ] Online: success UI only after cloud write OK; on failure visible error and form retained  
+- [ ] Online cache is full mirror (no 10 MB / age drop of old txs)  
 - [ ] One active device policy documented in UI if session replaced  
 - [ ] 4 account types; opening + as-of; card owed copy  
 - [ ] Running balance per line; mid edit recalculates  
 - [ ] Transfer one record two ledgers  
 - [ ] Negative expense refunds; optional link UX  
+- [ ] **§10.8.1:** original detail shows reverse “Linked transactions” when any child points at it; child shows linked original; many children → one original; no reverse column stored  
+
 - [ ] `T-…` ids; never reused  
 - [ ] Reconcile checkbox; export only  
 - [ ] Masters: searchable dropdowns; manage links; remarks free+suggest  
@@ -831,6 +894,7 @@ Budgets, attachments, AI/SMS/chat, web UI, multi-device edit, offline-edit Onlin
 | Balances | Running; opening+as-of; recalc |
 | Transfers | One record |
 | Refunds | Negative expense + optional link |
+| Refund link reverse UI | **§10.8.1** — original **detail** lists linked children (query by `linked_transaction_id`); many→one; no reverse DB column; list badge not required Phase A |
 | Ids | T-000001 |
 | Account types | Bank, card, cash, wallet |
 | Masters | Global/Individual **per type** |
@@ -843,6 +907,9 @@ Budgets, attachments, AI/SMS/chat, web UI, multi-device edit, offline-edit Onlin
 | Import dates | YYYY-MM-DD + Excel serial dates |
 | Home | Period picker; income/expense/transfer stats |
 | Devices | One active |
+| Online cache | Full SQLite mirror; no size/age window Phase A |
+| Online sync | **§7.2.1** — write-through (cloud then cache) on every successful change; full pull on launch/foreground/back-online/login; no timer sync; no offline-edit queue |
+| Save honesty | Success only after confirmed write (Online: cloud; Offline: SQLite) |
 | Freemium | Lifetime creates; block over-limit import |
 | Cloud delete | Export + wipe |
 | Account delete | Nuclear + 2 warnings |
@@ -869,6 +936,8 @@ Budgets, attachments, AI/SMS/chat, web UI, multi-device edit, offline-edit Onlin
 | **4.3** | **Full Phase A database schema (§27)** — all tables and columns from PRD rules |
 | **4.3a** | Renamed files: `PRD/PRD.md`, `PRD/design-app.md`, `PRD/design-auth.md` (content same as v4.3) |
 | **4.4** | **Phase A UI design frozen (§28)**; home/add/ledger UX; dynamic payee labels; master icons; schema icon columns |
+| **4.5** | **Online sync policy locked (§7.2.1)** — write-through + pull on open; full-mirror cache; A10 ticket + acceptance updated; save honesty |
+| **4.6** | **Refund reverse link UI (§10.8.1)** — original detail shows linked children; many→one; A6 + acceptance updated |
 
 ---
 
@@ -1132,7 +1201,7 @@ Exactly **five rows per user** (one per master type), or one row with five colum
 | `payee_id` | UUID | No | FK payees |
 | `remarks` | TEXT | No | Free text |
 | `cashback_percent_bp` | INTEGER | Yes | Default 0; basis points (5% = 500) |
-| `linked_transaction_id` | UUID | No | FK → `transactions.id`; optional refund reference; max one |
+| `linked_transaction_id` | UUID | No | FK → `transactions.id`; optional refund reference; **max one original per this row**. Many rows may share the same original (many→one). Reverse list on original is **queried**, not stored. |
 | `is_reconciled` | BOOLEAN | Yes | Default false; marker only |
 | `status` | TEXT | Yes | `manual` \| `recurring` (\| later `ai` \| `sms`) |
 | `recurring_template_id` | UUID | No | FK templates; set when spawned from recurring |
@@ -1229,7 +1298,7 @@ payees 1──* transactions
 payment_modes 1──* transactions
 transactions *──* tags  (via transaction_tags)
 recurring_templates 1──* transactions
-transactions 0..1──0..1 transactions (linked_transaction_id refund ref)
+transactions *──0..1 transactions (linked_transaction_id: many children → one original; reverse UI §10.8.1)
 ```
 
 ---
@@ -1265,8 +1334,10 @@ transactions 0..1──0..1 transactions (linked_transaction_id refund ref)
 | Mode | Where schema lives |
 |------|-------------------|
 | Offline | SQLite file on device only |
-| Online | Supabase Postgres (authoritative when online) + SQLite cache copy for view-only offline |
+| Online | Supabase Postgres (authoritative when online) + SQLite **full mirror** cache for view-only offline |
 | Column names | Keep **identical** across SQLite and Postgres so domain code is shared |
+| Cache scope | **Full** user ledger snapshot after last successful sync — **not** size-capped or age-trimmed in Phase A |
+| Sync timing | Canonical rules in **§7.2.1** (push on change; pull on launch / back-online / login) |
 
 ---
 
@@ -1275,6 +1346,7 @@ transactions 0..1──0..1 transactions (linked_transaction_id refund ref)
 | PRD concept | Table / column |
 |-------------|----------------|
 | Offline/Online mode | `user_profile.data_mode` |
+| Online sync timing | Product rules **§7.2.1** (not a separate table) |
 | Currency symbol | `user_profile.currency_symbol` |
 | FY start April | `user_profile.fy_start_month` |
 | Remember home period | `user_profile.home_period_*` |
@@ -1286,7 +1358,8 @@ transactions 0..1──0..1 transactions (linked_transaction_id refund ref)
 | Others category | `categories.is_system` |
 | Multi tags | `transaction_tags` |
 | Reconcile checkbox | `transactions.is_reconciled` |
-| Refund link | `transactions.linked_transaction_id` |
+| Refund link (forward) | `transactions.linked_transaction_id` on child |
+| Refund link (reverse on original) | Query children by `linked_transaction_id`; UI **§10.8.1** |
 | Recurring | `recurring_templates` + txs with `status=recurring` |
 | Excel import | Writes `transactions` (+ tag links); no reconcile column |
 | One active device | `device_session` |
@@ -1342,12 +1415,14 @@ Do **not** implement marketing chrome (floating 3D chips, 112px heroes, dual pai
 5. Payment mode + payee/payer (icons; **dynamic label** §10.4a)  
 6. Tags as pills  
 7. Remarks large box  
-8. **Link to original** (optional; before reconcile)  
+8. **Link to original** (optional; before reconcile) — on the **child** form  
 9. Matched to statement (reconcile)  
 10. Save  
 
 - Subtle **whole-screen background tint** follows selected type.  
 - Master icon appears **once** (leading), not inside the label text.  
+
+**Transaction detail (view):** if this row is an **original** that others point to, show **Linked transactions** section per **§10.8.1** (omit when empty). If this row has `linked_transaction_id`, show the single original with navigation.
 
 ### 28.5 Transactions list (ledger)
 
@@ -1379,4 +1454,4 @@ Theme tokens live in one place (e.g. NativeWind theme / theme module). Screens r
 Suggested approval phrase: **“PRD approved, start coding”**  
 Or list section numbers to correct (especially §27–§28).
 
-*End of PRD v4.4*
+*End of PRD v4.6*
