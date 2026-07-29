@@ -29,4 +29,5 @@ If PowerShell blocks `npm` scripts, use `npm.cmd start` or enable scripts for yo
 
 ## Ticket order
 
-Start with **01** (done in code). Next: **02** database + money helpers. Supabase is **not** required until ticket **11**.
+**Done in code:** 01 (shell + mode + theme), 02 (SQLite schema + money helpers).  
+**Next:** 03 accounts. **Supabase is not required until ticket 11.**
