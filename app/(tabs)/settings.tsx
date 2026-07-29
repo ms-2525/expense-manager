@@ -5,7 +5,7 @@ import { Screen } from '@/ui/components/Screen';
 
 /** Settings placeholder — currency, FY, PIN arrive in later tickets. */
 export default function SettingsScreen() {
-  const { mode } = useDataMode();
+  const { mode, userId } = useDataMode();
 
   return (
     <Screen>
@@ -21,6 +21,11 @@ export default function SettingsScreen() {
           <Text className="mt-1 font-semibold text-[16px] text-text-primary capitalize">
             {mode === 'online' ? 'Online (cloud later)' : 'Offline (this device)'}
           </Text>
+          {userId ? (
+            <Text className="mt-2 font-sans text-[12px] text-text-muted" numberOfLines={1}>
+              Local profile ready
+            </Text>
+          ) : null}
         </View>
       </View>
     </Screen>

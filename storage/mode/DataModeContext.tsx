@@ -8,6 +8,8 @@ import {
   type ReactNode,
 } from 'react';
 
+import { initializeLocalDatabase } from '@/storage/local';
+
 import {
   type DataMode,
   getDataMode,
@@ -16,8 +18,9 @@ import {
 
 type DataModeContextValue = {
   mode: DataMode | null;
+  userId: string | null;
   isLoading: boolean;
-  /** Persist mode; throws on failure (caller shows error). */
+  /** Persist mode + ensure local DB/schema/seed; throws on failure. */
   saveMode: (mode: DataMode) => Promise<void>;
 };
 
@@ -25,6 +28,7 @@ const DataModeContext = createContext<DataModeContextValue | null>(null);
 
 export function DataModeProvider({ children }: { children: ReactNode }) {
   const [mode, setMode] = useState<DataMode | null>(null);
+  const [userId, setUserId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -32,7 +36,23 @@ export function DataModeProvider({ children }: { children: ReactNode }) {
     (async () => {
       try {
         const stored = await getDataMode();
-        if (!cancelled) setMode(stored);
+        if (stored) {
+          const { userId: id } = await initializeLocalDatabase(stored);
+          if (!cancelled) {
+            setMode(stored);
+            setUserId(id);
+          }
+        } else if (!cancelled) {
+          setMode(null);
+          setUserId(null);
+        }
+      } catch {
+        // Keep shell usable; mode may still be known from storage alone.
+        if (!cancelled) {
+          const stored = await getDataMode().catch(() => null);
+          setMode(stored);
+          setUserId(null);
+        }
       } finally {
         if (!cancelled) setIsLoading(false);
       }
@@ -44,12 +64,14 @@ export function DataModeProvider({ children }: { children: ReactNode }) {
 
   const saveMode = useCallback(async (next: DataMode) => {
     await persistDataMode(next);
+    const { userId: id } = await initializeLocalDatabase(next);
     setMode(next);
+    setUserId(id);
   }, []);
 
   const value = useMemo(
-    () => ({ mode, isLoading, saveMode }),
-    [mode, isLoading, saveMode],
+    () => ({ mode, userId, isLoading, saveMode }),
+    [mode, userId, isLoading, saveMode],
   );
 
   return (

@@ -1,0 +1,256 @@
+/**
+ * Phase A SQLite DDL — column names match PRD §27 (shared with Supabase later).
+ */
+
+export const DATABASE_NAME = 'expense_manager.db';
+export const SCHEMA_VERSION = 1;
+
+export const PHASE_A_TABLES = [
+  'user_profile',
+  'device_session',
+  'accounts',
+  'master_scope_settings',
+  'categories',
+  'subcategories',
+  'payment_modes',
+  'tags',
+  'payees',
+  'transactions',
+  'transaction_tags',
+  'recurring_templates',
+  'schema_migrations',
+] as const;
+
+export type PhaseATable = (typeof PHASE_A_TABLES)[number];
+
+/** Product tables only (excludes internal schema_migrations). */
+export const PHASE_A_PRODUCT_TABLES = PHASE_A_TABLES.filter(
+  (t) => t !== 'schema_migrations',
+);
+
+export function getCreateStatements(): string[] {
+  return [
+    `CREATE TABLE IF NOT EXISTS schema_migrations (
+      version INTEGER PRIMARY KEY NOT NULL,
+      applied_at TEXT NOT NULL
+    )`,
+
+    `CREATE TABLE IF NOT EXISTS user_profile (
+      id TEXT PRIMARY KEY NOT NULL,
+      data_mode TEXT NOT NULL CHECK (data_mode IN ('offline', 'online')),
+      email TEXT,
+      display_name TEXT,
+      currency_symbol TEXT NOT NULL DEFAULT '₹',
+      currency_code TEXT NOT NULL DEFAULT 'INR',
+      fy_start_month INTEGER NOT NULL DEFAULT 4 CHECK (fy_start_month BETWEEN 1 AND 12),
+      home_period_type TEXT NOT NULL DEFAULT 'month'
+        CHECK (home_period_type IN ('day', 'week', 'month', 'year', 'custom')),
+      home_period_custom_start TEXT,
+      home_period_custom_end TEXT,
+      pin_hash TEXT,
+      lifetime_creates_used INTEGER NOT NULL DEFAULT 0,
+      lifetime_creates_limit INTEGER NOT NULL DEFAULT 100,
+      plan_tier TEXT NOT NULL DEFAULT 'free' CHECK (plan_tier IN ('free', 'subscribed')),
+      next_display_txn_seq INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`,
+
+    `CREATE TABLE IF NOT EXISTS device_session (
+      id TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL REFERENCES user_profile(id),
+      device_key TEXT NOT NULL,
+      device_label TEXT,
+      is_active INTEGER NOT NULL DEFAULT 0 CHECK (is_active IN (0, 1)),
+      last_seen_at TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    )`,
+
+    `CREATE INDEX IF NOT EXISTS idx_device_session_user
+      ON device_session(user_id)`,
+
+    `CREATE TABLE IF NOT EXISTS accounts (
+      id TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL REFERENCES user_profile(id),
+      name TEXT NOT NULL,
+      type TEXT NOT NULL CHECK (type IN ('bank', 'credit_card', 'cash', 'wallet')),
+      opening_balance_minor INTEGER NOT NULL,
+      opening_as_of_date TEXT NOT NULL,
+      credit_limit_minor INTEGER,
+      billing_cycle_day INTEGER CHECK (billing_cycle_day IS NULL OR billing_cycle_day BETWEEN 1 AND 31),
+      payment_due_day INTEGER CHECK (payment_due_day IS NULL OR payment_due_day BETWEEN 1 AND 31),
+      color_hex TEXT,
+      icon TEXT,
+      sort_order INTEGER,
+      is_archived INTEGER NOT NULL DEFAULT 0 CHECK (is_archived IN (0, 1)),
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`,
+
+    `CREATE INDEX IF NOT EXISTS idx_accounts_user ON accounts(user_id)`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_accounts_user_name
+      ON accounts(user_id, lower(name))`,
+
+    `CREATE TABLE IF NOT EXISTS master_scope_settings (
+      id TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL REFERENCES user_profile(id),
+      master_type TEXT NOT NULL
+        CHECK (master_type IN ('category', 'subcategory', 'payment_mode', 'tag', 'payee')),
+      scope TEXT NOT NULL CHECK (scope IN ('global', 'individual')),
+      updated_at TEXT NOT NULL,
+      UNIQUE (user_id, master_type)
+    )`,
+
+    `CREATE TABLE IF NOT EXISTS categories (
+      id TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL REFERENCES user_profile(id),
+      name TEXT NOT NULL,
+      kind TEXT NOT NULL CHECK (kind IN ('income', 'expense')),
+      account_id TEXT REFERENCES accounts(id),
+      is_system INTEGER NOT NULL DEFAULT 0 CHECK (is_system IN (0, 1)),
+      icon TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`,
+
+    `CREATE INDEX IF NOT EXISTS idx_categories_user ON categories(user_id)`,
+    `CREATE INDEX IF NOT EXISTS idx_categories_user_account
+      ON categories(user_id, account_id)`,
+
+    `CREATE TABLE IF NOT EXISTS subcategories (
+      id TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL REFERENCES user_profile(id),
+      category_id TEXT NOT NULL REFERENCES categories(id),
+      name TEXT NOT NULL,
+      account_id TEXT REFERENCES accounts(id),
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`,
+
+    `CREATE INDEX IF NOT EXISTS idx_subcategories_user ON subcategories(user_id)`,
+    `CREATE INDEX IF NOT EXISTS idx_subcategories_category ON subcategories(category_id)`,
+
+    `CREATE TABLE IF NOT EXISTS payment_modes (
+      id TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL REFERENCES user_profile(id),
+      name TEXT NOT NULL,
+      account_id TEXT REFERENCES accounts(id),
+      icon TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`,
+
+    `CREATE INDEX IF NOT EXISTS idx_payment_modes_user ON payment_modes(user_id)`,
+    `CREATE INDEX IF NOT EXISTS idx_payment_modes_user_account
+      ON payment_modes(user_id, account_id)`,
+
+    `CREATE TABLE IF NOT EXISTS tags (
+      id TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL REFERENCES user_profile(id),
+      name TEXT NOT NULL,
+      account_id TEXT REFERENCES accounts(id),
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`,
+
+    `CREATE INDEX IF NOT EXISTS idx_tags_user ON tags(user_id)`,
+
+    `CREATE TABLE IF NOT EXISTS payees (
+      id TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL REFERENCES user_profile(id),
+      name TEXT NOT NULL,
+      account_id TEXT REFERENCES accounts(id),
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`,
+
+    `CREATE INDEX IF NOT EXISTS idx_payees_user ON payees(user_id)`,
+
+    `CREATE TABLE IF NOT EXISTS recurring_templates (
+      id TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL REFERENCES user_profile(id),
+      name TEXT,
+      is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+      type TEXT NOT NULL CHECK (type IN ('income', 'expense', 'transfer')),
+      income_amount_minor INTEGER NOT NULL DEFAULT 0,
+      expense_amount_minor INTEGER NOT NULL DEFAULT 0,
+      transfer_amount_minor INTEGER NOT NULL DEFAULT 0,
+      outflow_account_id TEXT REFERENCES accounts(id),
+      inflow_account_id TEXT REFERENCES accounts(id),
+      category_id TEXT REFERENCES categories(id),
+      subcategory_id TEXT REFERENCES subcategories(id),
+      payment_mode_id TEXT REFERENCES payment_modes(id),
+      payee_id TEXT REFERENCES payees(id),
+      remarks TEXT,
+      cashback_percent_bp INTEGER NOT NULL DEFAULT 0,
+      pattern TEXT NOT NULL CHECK (pattern IN (
+        'daily', 'weekly_once', 'weekly_multi', 'monthly_once', 'annually_once'
+      )),
+      weekly_weekday INTEGER,
+      weekly_days_mask INTEGER,
+      month_day INTEGER,
+      annual_month INTEGER,
+      annual_day INTEGER,
+      start_date TEXT NOT NULL,
+      end_date TEXT,
+      last_posted_date TEXT,
+      next_due_date TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`,
+
+    `CREATE INDEX IF NOT EXISTS idx_recurring_user ON recurring_templates(user_id)`,
+    `CREATE INDEX IF NOT EXISTS idx_recurring_user_active
+      ON recurring_templates(user_id, is_active)`,
+    `CREATE INDEX IF NOT EXISTS idx_recurring_next_due
+      ON recurring_templates(next_due_date)`,
+
+    `CREATE TABLE IF NOT EXISTS transactions (
+      id TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL REFERENCES user_profile(id),
+      display_id TEXT NOT NULL,
+      transaction_date TEXT NOT NULL,
+      transaction_time TEXT,
+      sort_key INTEGER NOT NULL,
+      type TEXT NOT NULL CHECK (type IN ('income', 'expense', 'transfer')),
+      income_amount_minor INTEGER NOT NULL DEFAULT 0,
+      expense_amount_minor INTEGER NOT NULL DEFAULT 0,
+      transfer_amount_minor INTEGER NOT NULL DEFAULT 0,
+      outflow_account_id TEXT REFERENCES accounts(id),
+      inflow_account_id TEXT REFERENCES accounts(id),
+      category_id TEXT REFERENCES categories(id),
+      subcategory_id TEXT REFERENCES subcategories(id),
+      payment_mode_id TEXT REFERENCES payment_modes(id),
+      payee_id TEXT REFERENCES payees(id),
+      remarks TEXT,
+      cashback_percent_bp INTEGER NOT NULL DEFAULT 0,
+      linked_transaction_id TEXT REFERENCES transactions(id),
+      is_reconciled INTEGER NOT NULL DEFAULT 0 CHECK (is_reconciled IN (0, 1)),
+      status TEXT NOT NULL DEFAULT 'manual'
+        CHECK (status IN ('manual', 'recurring')),
+      recurring_template_id TEXT REFERENCES recurring_templates(id),
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`,
+
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_transactions_user_display
+      ON transactions(user_id, display_id)`,
+    `CREATE INDEX IF NOT EXISTS idx_transactions_user_date_sort
+      ON transactions(user_id, transaction_date, sort_key)`,
+    `CREATE INDEX IF NOT EXISTS idx_transactions_outflow
+      ON transactions(outflow_account_id)`,
+    `CREATE INDEX IF NOT EXISTS idx_transactions_inflow
+      ON transactions(inflow_account_id)`,
+    `CREATE INDEX IF NOT EXISTS idx_transactions_recurring
+      ON transactions(recurring_template_id)`,
+    `CREATE INDEX IF NOT EXISTS idx_transactions_linked
+      ON transactions(linked_transaction_id)`,
+
+    `CREATE TABLE IF NOT EXISTS transaction_tags (
+      transaction_id TEXT NOT NULL REFERENCES transactions(id) ON DELETE CASCADE,
+      tag_id TEXT NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
+      user_id TEXT NOT NULL REFERENCES user_profile(id),
+      PRIMARY KEY (transaction_id, tag_id)
+    )`,
+  ];
+}

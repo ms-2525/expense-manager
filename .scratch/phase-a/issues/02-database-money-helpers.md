@@ -40,16 +40,16 @@ Schema exists; money helpers tested green; seeds applied; clear module boundarie
 
 **Blocked by:** 01 — App shell + Offline/Online first choice + dark theme
 
-**Status:** ready-for-agent
+**Status:** implemented (awaiting phone smoke)
 
 ## Acceptance criteria
 
-- [ ] All Phase A tables from **§27** created in SQLite (ready for data), including icon columns where specified
-- [ ] Money helpers: display decimals ↔ minor units; no float ledger math
-- [ ] Seed: user_profile defaults, five master scopes = global, system Others (income + expense)
-- [ ] `data_mode` consistent with onboarding choice
-- [ ] Automated tests for conversion + schema create
-- [ ] Domain/storage seams started per §6.3 (money ≠ UI)
+- [x] All Phase A tables from **§27** created in SQLite (ready for data), including icon columns where specified
+- [x] Money helpers: display decimals ↔ minor units; no float ledger math
+- [x] Seed: user_profile defaults, five master scopes = global, system Others (income + expense)
+- [x] `data_mode` consistent with onboarding choice
+- [x] Automated tests for conversion + schema create
+- [x] Domain/storage seams started per §6.3 (money ≠ UI)
 
 ## Out of Scope
 
