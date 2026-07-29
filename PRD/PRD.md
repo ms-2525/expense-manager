@@ -2,10 +2,10 @@
 
 **Product:** Personal Expense / Finance Manager (working title)  
 **Audience:** Individuals — salaried and personal finance users (**not** businesses)  
-**Document version:** 4.13  
-**Status:** **Phase A implementation in progress** — stack locked; schema + UI system (§27–§28) cover accounts E2E, display prefs, payment grace, form chrome, **user-managed account types**, **accounts as Masters** (manage list under Settings), **select fields + toggles**, **user-controlled list order**, **amount calculator entry**, **clean Settings IA** (colored groups → tiles → drill-in), **library-first UI** (date picker, drag lists), and **tab bar Home · Settings** (CC Tracker later). Prototype HTML remains throwaway.  
+**Document version:** 4.15  
+**Status:** **Phase A implementation in progress** — stack locked; schema + UI system (§27–§28) cover accounts E2E, display prefs, payment grace, form chrome, **user-managed account types**, **accounts as Masters** (manage list under Settings), **select fields + toggles**, **user-controlled list order**, **amount calculator entry** (product rule; full calculator screen not yet shipped), **clean Settings IA** (colored groups → tiles → drill-in), **library-first UI** (date picker, drag lists), **soft semantic footer buttons**, **WarningDialog** confirms, **masters domain + Global storage** (ticket 04), and **tab bar Home · Settings** (CC Tracker later). Prototype HTML remains throwaway. **As-built inventory** (single file): `docs/IMPLEMENTATION.md` — must stay current with code (§0).  
 **Author:** Product owner (non-coder) + AI-assisted specification  
-**Supersedes:** old `AI_Personal_Finance_OS_PRD_V2.docx` (removed; historical only); earlier drafts v4.0–v4.12 of this file  
+**Supersedes:** old `AI_Personal_Finance_OS_PRD_V2.docx` (removed; historical only); earlier drafts v4.0–v4.14 of this file  
 
 
 **How this document is written (skills applied):**
@@ -26,10 +26,41 @@
 | Structure | **One master PRD** (this file) |
 | Phases | Inside this document — not separate PRDs |
 | Coding | **Do not start** until owner explicitly approves |
-| Conflicts | **This PRD wins** over chat memory or old v2 docx |
+| Conflicts (product intent) | **This PRD wins** over chat memory or old v2 docx |
+| Conflicts (what ships now) | **Code + `docs/IMPLEMENTATION.md`** describe as-built; if as-built ≠ PRD, close the gap or amend the PRD — do not leave silent drift |
 | Vague requests later | Re-clarify against this PRD before coding (no silent assumptions) |
 | Database | **§27** is the canonical table/column list for Phase A (SQLite + Supabase) |
 | UI / visual design | **§28** is the canonical Phase A UI system (wins over raw Copilot extract files) |
+| **As-built inventory** | **Single file only:** `docs/IMPLEMENTATION.md` (do **not** split into multiple implementation docs without owner approval) |
+
+### 0.1 Mandatory: keep `docs/IMPLEMENTATION.md` in sync
+
+**Requirement:** Whenever implementation changes **user-visible behaviour**, **screens**, **options**, **edge cases**, **seeds**, or **what is / is not shipped**, the agent (or human) **must update `docs/IMPLEMENTATION.md` in the same body of work** as the code change. Shipping code without updating the inventory is incomplete.
+
+| Must update when… | Examples |
+|-------------------|----------|
+| A screen is added, removed, or reworked | New Settings tile; transaction form; route change |
+| Options / pick lists change | New date format; period choices; filter chips |
+| Edge cases / validation / delete rules change | Two-step delete copy; Others protected; unique-name errors |
+| Status of a PRD area changes | Stub → shipped; partial → done; feature deferred |
+| Seeds or defaults change | Starter categories, system types |
+| Shared chrome patterns change | Footer buttons, WarningDialog, manage-list recipe |
+
+| Do **not** put in IMPLEMENTATION.md | Put in… |
+|-------------------------------------|---------|
+| Future product rules / “should” | This PRD |
+| Speculative designs | PRD §28 / design-app only after locked |
+| Ticket checklists | `.scratch/phase-a/` |
+
+**How to update (minimum):**
+
+1. Status matrix (§1 in IMPLEMENTATION.md)  
+2. Affected screen / option sections  
+3. “Not implemented” list if something moved on or off  
+4. **Last inventory** date at top of IMPLEMENTATION.md  
+
+**Handoff / Done definition for vibe-coding:**  
+Feature is not done until **(a)** code works, **(b)** tests if required, and **(c)** `docs/IMPLEMENTATION.md` reflects the new as-built behaviour. Prefer one sentence in the commit/PR body: “Updated IMPLEMENTATION.md for [screen/area].”
 
 ---
 
@@ -79,7 +110,7 @@ Use these words only as defined. Avoid synonyms in code and UI.
 | **Online mode** | Cloud account; full edit only with internet; **view-only** offline from cache |
 | **Create (freemium)** | Counting unit: new transaction saved (manual, import row, or recurring post) |
 | **List order** | User-controlled sequence of options in a pick list (Settings). Stored as integer **`sort_order`**. One-shot **A→Z** / **Z→A** rewrites positions; **drag-and-drop** rearranges; **all pickers** in the app show that sequence (§12.9) |
-| **Amount calculator** | Full-screen (or full-modal) keypad used to **enter or compute** a money amount for any `AmountField`. User runs basic arithmetic, then **green tick** commits the result into the field or **red cross** discards and returns. See **§9.2c** / **§28.12** |
+| **Amount calculator** | Full-screen (or full-modal) keypad used to **enter or compute** a money amount for any `AmountField`. User runs basic arithmetic, then **green tick** commits the result into the field or **red cross** discards and returns. See **§9.2c** / **§28.6** |
 
 ---
 
@@ -200,19 +231,25 @@ Implement as **separate modules** (names illustrative):
 
 | Module | Responsibility | Must not do |
 |--------|----------------|-------------|
-| `domain/money` | Signed deltas, running balance, ordering, minor-unit conversion | UI, Excel I/O, Supabase calls |
-| `domain/masters` | Global/Individual resolution, conversions, Others | Screens |
+| `domain/money` | Signed deltas, running balance, ordering, minor-unit conversion, amount display/parse | UI, Excel I/O, Supabase calls |
+| `domain/dates` | ISO calendar dates, display/parse formats, statement period, payment grace | UI layout, SQLite |
+| `domain/listOrder` | Dense `sort_order` assign, alphabetical rewrite helpers | Persistence SQL, screens |
+| `domain/masters` | Others rules, subcategory↔category match, master-type vocabulary (scope conversions later) | Screens, SQLite cascades |
 | `domain/recurring` | Next due, catch-up list, template rules | Direct UI layout |
 | `domain/freemium` | Create counting, limit checks | Hardcoded store UI only |
 | `importExport/excel` | Parse, validate (Zod), template, export workbook | Balance math (call domain) |
-| `storage/local` | SQLite persistence (Offline + cache) | Business rules |
+| `storage/local` | SQLite persistence (Offline + cache): accounts, account types, masters CRUD, seeds, dense reorder | Business rules (call domain) |
 | `storage/cloud` | Supabase auth + Postgres access | Business rules |
 | `storage/mode` | Offline vs Online adapter selection | |
-| `ui/*` | Screens only; call domain/storage | Reimplement money math |
+| `ui/*` | Screens + shared chrome only; call domain/storage | Reimplement money/master rules |
+
+**Depth / seams (codebase-design):** Prefer **deep modules** — small interface, lots of behaviour. Callers and tests cross the same seam (e.g. `domain/masters` pure functions; `storage/local` owns cascades). Do not put business rules in screens or re-layer thin pass-through wrappers.
 
 **Rule:** UI never recalculates balances with ad-hoc code; it calls `domain/money`.
 
 **Rule:** Excel module validates with Zod then calls domain + storage to commit — never writes balances by hand.
+
+**Rule:** Master delete/edit guards (Others, subcategory parent match) live in **`domain/masters`**; SQLite cascades live in **`storage/local`**.
 
 ---
 
@@ -334,7 +371,7 @@ Account type is **not** a fixed four-value enum forever.
 | **Card behaviour** | Driven by type’s **`is_credit_card`** flag (seed Credit card; user may mark other types as card when creating/editing the type). Card form fields + outstanding sign rules apply only when the account’s resolved type is card-kind. |
 | **Blank type** | Allowed after delete or explicit None. Treat as **asset** (not card): no card fields; include in “liquid” Home totals with bank/cash/wallet-style accounts. |
 | **List order** | Each type has **`sort_order`**. Manage screen: one-shot **A→Z** / **Z→A** + **drag-and-drop** (§12.9). |
-| **Picker UI** | Overflow pills + **…** full chooser (§28.10) in **saved `sort_order`**, not forced alphabet. |
+| **Picker UI** | Overflow pills + **…** full chooser (§28.6) in **saved `sort_order`**, not forced alphabet. Account form uses **SelectField** (§28.4). |
 | **Not Phase A** | Investment-specific product features (users may still invent a free-text type name “Investment” without special math). |
 
 **Migration from older builds:** map stored codes `bank`→Bank, `cash`→Cash, `wallet`→Wallet, `credit_card`→Credit card; assign initial `sort_order` (seed default order or A→Z once).
@@ -459,7 +496,7 @@ Card-only optional fields (balances do **not** depend on them):
 
 ### 10.2 Amount storage (canonical)
 
-Amounts obey §9.2 storage rule (integer minor units or decimal lib; never raw floats). UI/Excel always **2 decimal places**. **Entry UI:** amount calculator (§9.2c / §28.12) for all amount fields.
+Amounts obey §9.2 storage rule (integer minor units or decimal lib; never raw floats). UI/Excel always **2 decimal places**. **Entry UI:** amount calculator (§9.2c / §28.6) for all amount fields.
 
 Store **exactly one** amount role per type (others 0):
 
@@ -638,11 +675,11 @@ Categories, subcategories, payment modes, tags, payee/payer.
 
 ### 12.2 Settings + form UX
 
-- Full CRUD in Settings for each master (and for account types) — reached via **Settings tiles** (§12.10 / §28.13), not as long expanded lists on the root Settings screen.  
+- Full CRUD in Settings for each master (and for account types) — reached via **Settings tiles** (§12.10 / §28.7), not as long expanded lists on the root Settings screen.  
 - Each manage list supports **list order** (§12.9): **A→Z** / **Z→A** one-shot + **drag-and-drop**.  
 - Add/Edit transaction: **searchable dropdowns** (type to filter); **must select existing**; options ordered by saved **`sort_order`**.  
 - Subcategory picker options = **only subcategories of the currently selected category** (empty if none / if category is Others). Changing category clears subcategory if it no longer belongs.  
-- Add/Edit account type picker and tag pills: same saved order (§28.10).  
+- Add/Edit account type picker and tag pills: same saved order (§28.4 / §28.6).  
 - **Manage** control beside each field → the **detail Settings screen** for that list (not the root Settings page dump).  
 - **No create-on-type** on the form.  
 - **Remarks only** free text + suggestions from past remarks.  
@@ -770,7 +807,7 @@ Exact labels can be polished; **structure** is locked:
 | | | Currency | Choose / edit currency symbol |
 | **Display** | Accent **orange** `#f68002` | Date format | Options list + examples; pick one |
 | | | Amount format | Options list + examples; pick one |
-| **Masters** | Accent **green** `#00cc4b` | **Accounts** | CRUD + **flat** list order (§12.9 / §28.12 manage card) — **not** a bottom tab |
+| **Masters** | Accent **green** `#00cc4b` | **Accounts** | CRUD + **flat** list order (§12.9 / §28.13 manage card) — **not** a bottom tab |
 | | | **Account types** | CRUD + list order + card-behaviour toggle |
 | | | Categories *(later)* | CRUD + list order; open → subcategories |
 | | | Payment modes / Tags / Payees *(later)* | CRUD + list order |
@@ -794,7 +831,8 @@ Exact labels can be polished; **structure** is locked:
 4. Subcategories managed **under a category** — never as a flat global list without parent.  
 5. Same visual language as app: dark groups, Manrope, chevrons; **section accent colors** per §28.7; reuse tokens.  
 6. Deep-links from forms open the **same** Settings detail routes, not a second UI.  
-7. **Do not invent one-off chrome** for a screen — apply §28.0–28.5 first, then the per-screen section.
+7. **Do not invent one-off chrome** for a screen — apply §28.0–28.5 first, then the per-screen section.  
+8. **Confirms:** use **`WarningDialog`** for quantified destructive paths (not a parallel confirm system).
 
 **Visual / UI system:** §28 (especially §28.0 global rules + §28.7 Settings).
 
@@ -947,9 +985,10 @@ No second ledger. Use billing day, due day, credit limit + sum txs in date windo
 | Settings → Date / Amount format | `/settings/date-format`, `amount-format` | Pick one option with examples |
 | Settings → **Accounts** (Masters) | `/settings/accounts` | Manage accounts: flat reorder list, metrics card, A→Z, add |
 | Settings → **Account types** (Masters) | `/settings/account-types` | Manage types: reorder, card toggle, CRUD modal |
-| **New / Edit account** | `/accounts/new`, `/accounts/[id]/edit` | Form (§28.13); stack title only |
-| Transaction form/list/detail | later | §10.4b / §10.12 / §28 |
-| Recurring / Excel / other masters | later | As roadmap |
+| Settings → Categories / modes / tags / payees | later (`/settings/…`) | Ticket 04 manage lists (§28.15); soft footers + WarningDialog |
+| **New / Edit account** | `/accounts/new`, `/accounts/[id]/edit` | Form (§28.14); stack title only |
+| Transaction form/list/detail | later | §10.4b / §10.12 / §28.16 |
+| Recurring / Excel | later | As roadmap |
 
 **Tab bar (locked for Phase A shipping UI):** Home · Settings. **Not** Accounts. Future: Home · Settings · CC Tracker.
 
@@ -981,6 +1020,7 @@ No second ledger. Use billing day, due day, credit limit + sum txs in date windo
 - **No silent catch** — user-visible errors.  
 - **No debug logs left** in production paths.  
 - **Type-safe** models for money and masters.  
+- **As-built docs** — update **`docs/IMPLEMENTATION.md`** with every user-visible change (**§0.1**). Single mega file; do not invent parallel “what we built” docs.  
 
 ### 19.3 Forbidden
 
@@ -992,6 +1032,8 @@ No second ledger. Use billing day, due day, credit limit + sum txs in date windo
 - Switching to Flutter/Firebase/web-first without PRD amendment  
 - Using IEEE floating point as the ledger amount type  
 - Building a multi-device offline-edit sync engine in Phase A  
+- Shipping a screen/option/behaviour change **without** updating `docs/IMPLEMENTATION.md`  
+- Splitting as-built docs into multiple files without owner approval (keep **one** IMPLEMENTATION.md)  
 
 ### 19.4 Tests to prioritize (when coding)
 
@@ -1073,7 +1115,7 @@ Budgets, attachments, AI/SMS/chat, web UI, multi-device edit, offline-edit Onlin
 |------|--------|
 | App name | TBD |
 | Free tier N / prices | Config before store |
-| Starter seed lists exact names | Choose at A3 |
+| Starter seed lists exact names | **Locked in code** — `storage/local/masterSeeds.ts` (§27.16) |
 | Online→Offline fine print | Edge |
 | Legal privacy | Pre-launch |
 | Font licensing | Substitutes OK |
@@ -1124,13 +1166,17 @@ Budgets, attachments, AI/SMS/chat, web UI, multi-device edit, offline-edit Onlin
 | Card payment due | **Grace days** after statement (`payment_due_day` column); not day-of-month |
 | Account form chrome | §28.7–28.8 side-well fields; label helpers in brackets; red/green action pills |
 | Account types | CRUD table; **name = key**; delete→`accounts.type` null; `is_credit_card` flag |
-| Overflow pills | §28.10 fit + **…** full list; order = saved **`sort_order`** (types + tags) |
+| Overflow pills | §28.6 fit + **…** full list; order = saved **`sort_order`** (tags multi-select; types on form use SelectField) |
 | List order | §12.9 — A→Z / Z→A one-shot + drag; all pickers use `sort_order` |
-| Amount entry | §9.2c / §28.12 — tap amount → calculator; + − × ÷; green tick commit / red cross discard; **signed** finals allowed |
+| Amount entry | §9.2c / §28.6 — tap amount → calculator; + − × ÷; green tick commit / red cross discard; **signed** finals allowed |
 | Settings IA | §12.10 / §28.7 — **groups → tiles → drill-in**; **Masters** holds Accounts + Account types; root never expands all options |
 | Tab bar | **Home · Settings** only; Accounts is **not** a tab; CC Tracker reserved |
 | Subcategories | **Category-specific** (§12.7); picker filtered by selected category; order within parent |
 | Design contract | §28.0 — **global chrome first**; per-screen sections only add deltas (do not re-specify tokens/buttons) |
+| Footer buttons | Soft tint wells + hue labels (§28.4) — not neon solid fills on dark canvas |
+| Confirm dialogs | **`WarningDialog`** for quantified destructive / caution confirms (§28.4) |
+| Starter masters | Locked seed pack in `masterSeeds.ts` (§27.16) |
+| As-built inventory | **Single** `docs/IMPLEMENTATION.md`; update mandatory with every user-visible change (§0.1) |
 
 ---
 
@@ -1155,6 +1201,8 @@ Budgets, attachments, AI/SMS/chat, web UI, multi-device edit, offline-edit Onlin
 | **4.11** | **Settings IA** — §12.10 / §28.13: clean root = **groups + tiles** with summary values; change options **only after opening a tile**; no expanded radios/lists on root (replaces current format dump). **Subcategories** restated as **category-specific** (§12.7 glossary + form filter). Tickets 04 / 08 / 06 / 03b / 13 aligned |
 | **4.12** | **UI contract + Masters/Accounts** — §28 rewritten: global design rules first (so screens do not restate chrome); **Accounts** under **Settings → Masters** (no Accounts tab); manage-list row pattern; account form SelectField/Toggle/icon clear; Settings section **Copilot accents**; tab bar **Home · Settings**; design-app + UI_DECISIONS aligned |
 | **4.13** | **Library-first explicit** — §5.8 / §19.1 / §28.0: prefer existing libraries; compare candidates and pick best fit (not reinvent the wheel). **DateField** UX locked: `react-native-ui-datepicker` sheet; Cancel · Select date · Today; day-tap commits; Today jumps month only. Account delete on edit footer + Cancel/Delete/Save row colors. |
+| **4.14** | **UI chrome + masters seams aligned to code** — soft semantic Cancel/Save/Delete buttons (tint wells + hue labels, not solid neon); **`WarningDialog`** for quantified confirms; footer/dialog tokens in §28.1; **starter seed pack locked** (§27.16 / `masterSeeds.ts`); **`domain/dates` · `domain/listOrder` · `domain/masters`** named in §6.3; component map includes ManageListToolbar, WarningDialog, MoneyText; SQLite schema note v5 (`sort_order` on masters); design-app + UI_DECISIONS synced. |
+| **4.15** | **As-built inventory policy** — single file `docs/IMPLEMENTATION.md` is mandatory; **§0.1** requires updating it with every user-visible implementation change (same work as the code). §19 clean-code + forbidden: no ship without inventory update; no splitting IMPLEMENTATION without owner approval. |
 
 ---
 
@@ -1163,12 +1211,13 @@ Budgets, attachments, AI/SMS/chat, web UI, multi-device edit, offline-edit Onlin
 | Priority | File | Role |
 |----------|------|------|
 | **Canonical** | **§28** in this PRD | Phase A UI rules to implement |
+| **As-built (required)** | `docs/IMPLEMENTATION.md` | **Single** inventory of what the app does today (screens, options, gaps). **Must stay current** — §0.1. Not a second PRD. |
 | Working notes | `prototype/ui-screens/UI_DECISIONS.md` | Same decisions (must match §28) |
 | Throwaway mockup | `prototype/ui-screens/index.html` | Visual reference only — not production code |
 | Inspiration | `PRD/design-app.md` | Copilot-like dark finance mood |
 | Inspiration | `PRD/design-auth.md` | Auth screen mood |
 
-When inspiration conflicts with §28, **§28 wins**.
+When inspiration conflicts with §28, **§28 wins**. When as-built conflicts with this PRD, **code is truth for now**; PRD remains the target until the gap is closed or the PRD is amended.
 
 ---
 
@@ -1246,7 +1295,10 @@ One row per user (Offline: one local profile).
 | `updated_at` | timestamptz | Yes | |
 
 **Indexes:** PK `id`.  
-**Schema note:** SQLite `SCHEMA_VERSION` ≥ 3 applies these profile columns via migration (`storage/local/db.ts`).
+**Schema note (SQLite `SCHEMA_VERSION` in `storage/local/schema.ts`):**  
+- **≥ 3** — profile display format columns  
+- **≥ 4** — `account_types` + free-text nullable `accounts.type`  
+- **≥ 5** — `sort_order` on master tables (categories, subcategories, payment_modes, tags, payees); migrations in `storage/local/db.ts`
 
 ---
 
@@ -1569,15 +1621,19 @@ transactions *──0..1 transactions (linked_transaction_id: many children → 
 
 ### 27.16 Seed data (first run)
 
+**Canonical code:** `storage/local/masterSeeds.ts` (starters) + `seed.ts` / `ensureMasters.ts` (apply on first run and upgrades).
+
 | Seed | Content |
 |------|---------|
-| `user_profile` | Defaults: currency ₹/INR, fy_start_month=4, home_period=month, creates 0, limit from config, next_display_txn_seq=1 |
+| `user_profile` | Defaults: currency ₹/INR, fy_start_month=4, home_period=month, creates 0, limit from config, next_display_txn_seq=1, date/amount display formats |
 | `master_scope_settings` | 5 rows, all `global` |
-| All pick lists | Initial `sort_order` dense from seed order or A→Z once |
-| `categories` | System Others (income + expense) + starter pack (Food, Transport, Rent, Salary, … — exact list at build) |
-| `payment_modes` | Starter: UPI, Card, Net banking, Cash, Wallet, … |
-| `tags` / `payees` | Empty or minimal starters |
+| `account_types` | System: Bank, Cash, Wallet, Credit card (card flag on last) |
+| All pick lists | Initial `sort_order` dense from seed order |
+| `categories` | **System Others** (income + expense, `is_system=true`, no subcategories) + **starter pack** (user rows): **Expense** — Food (subs: Groceries, Dining out), Transport, Rent, Shopping, Bills, Health, Entertainment; **Income** — Salary, Freelance, Interest. Icons = Ionicons-style **keys** (not account emoji). |
+| `payment_modes` | Starter: **UPI**, **Card**, **Net banking**, **Cash**, **Wallet** (with icon keys) |
+| `tags` / `payees` | **Empty** until user creates |
 | `accounts` | None until user creates |
+| Upgrade path | `ensureStarterMasters` inserts starters only when that master list is empty (idempotent; does not overwrite user data) |
 
 ---
 
@@ -1668,6 +1724,8 @@ Frozen from owner review of `prototype/ui-screens/` plus **shipped Expo UI** (HT
 | Stroke | white alpha 0.07 / 0.12 | `stroke`, `strokeStrong` |
 | Card radius | ~18 | `radii.card` |
 | Field / CTA height | **52** | `space[52]`, `BUTTON_HEIGHT` |
+| **Semantic footer buttons** | Soft tint **wells** + matching **hue labels** (not neon solid fills). Success / warning / danger each have bg + border + label tokens | `btnSuccess*`, `btnWarning*`, `btnDanger*` |
+| **Dialog chrome** | Dim navy backdrop; warning/danger accent bar | `dialogBackdrop`, `dialogAccentWarning`, `dialogAccentDanger` |
 | **Copilot accents** (section chips) | Blue `#1c6cff`, Green `#00cc4b`, Orange `#f68002`, Pink `#ff33aa`, Red `#ff4433` + soft fills | `accent*`, `settingsSectionAccents` |
 | Switch | Soft on-track (not neon primary); distinct off track + thumbs | `switchTrack*` / `switchThumb*` |
 
@@ -1706,15 +1764,27 @@ Do **not** implement marketing chrome (floating 3D chips, 112px heroes, Jokker/M
 
 #### Buttons (`Button`)
 
-| Variant | Use |
-|---------|-----|
-| **primary** | Default blue CTA |
-| **success** | Save / confirm — solid darker green + white text |
-| **warning** | Cancel / dismiss without save — solid **amber yellow** + white text |
-| **danger** | **Delete / destructive only** — solid red + white text; always pair with a confirm warning |
-| **secondary / ghost** | Lower emphasis |
+| Variant | Use | Visual (shipped) |
+|---------|-----|------------------|
+| **primary** | Default blue CTA | Solid primary fill + white label |
+| **success** | Save / confirm | Soft **green** well + green label (`btnSuccess*`) — **not** neon solid fill |
+| **warning** | Cancel / dismiss without save | Soft **amber** well + amber label (`btnWarning*`) |
+| **danger** | **Delete / destructive only** | Soft **rose** well + rose label (`btnDanger*`); always pair with confirm |
+| **secondary / ghost** | Lower emphasis | Surface / transparent + muted label |
 
-Equal-width footer pairs when Cancel + Save share a row; transparent footer bg; explicit height (`BUTTON_HEIGHT`).
+**Why soft wells:** On the deep navy canvas, solid neon green/yellow/red footers fight the Copilot dark mood. Hue still encodes meaning (green = save, amber = cancel, rose = delete); fills stay calm.
+
+Equal-width footer pills when Cancel · Delete · Save share a row; transparent footer bg; explicit height (`BUTTON_HEIGHT` = 52). Android: never size the colored pill with `flex: 1` inside `Pressable` (collapses height).
+
+#### Confirm / warning dialogs (`WarningDialog`)
+
+| Rule | Detail |
+|------|--------|
+| **When** | Prefer **`WarningDialog`** over system `Alert.alert` when the user needs **quantified impact** before confirm (counts, names, “transactions affected”, backup urge). |
+| **Chrome** | Modal card on dim backdrop; optional **tone** `warning` \| `danger` accent; title + message + optional detail rows + footnote. |
+| **Actions** | Cancel (warning/soft) + Confirm (success or danger when destructive). |
+| **Multi-step** | Parents own multi-step flows (e.g. account delete §9.4 two warnings) by swapping copy and re-opening — do not invent a second dialog system. |
+| **Masters / deletes** | Category → Others reassignment, type delete → blank accounts, mode/tag/payee clear links: use this pattern. |
 
 #### Text / amount / date fields
 
@@ -1761,13 +1831,13 @@ Equal-width footer pairs when Cancel + Save share a row; transparent footer bg; 
 |---------|------|
 | **Side-well field** | Height **52**; left tinted well (`primarySoft`); **3px primary accent on the RIGHT edge of the well**; text fills remainder. |
 | **No redundant sections** | Do not title a block “Opening” above “Opening balance”. Prefer short section labels only when needed (e.g. Card details, Icon). |
-| **Footer actions** | One row: **Cancel** yellow (`warning`) · **Delete** red (`danger`, edit/CRUD only + confirm warning) · **Save** green (`success`); equal-width pills when sharing a row. |
+| **Footer actions** | One row: **Cancel** (`warning` soft amber) · **Delete** (`danger` soft rose, edit/CRUD only + **WarningDialog**) · **Save** (`success` soft green); equal-width pills when sharing a row. |
 
 ---
 
 ### 28.6 Overflow pills, list order, amount calculator
 
-#### Overflow pill row (§28.10 legacy / tags)
+#### Overflow pill row (tags / multi-select)
 
 Still valid for **tags** and multi-select chips: fit + **…** sheet; order = `sort_order`. **Account type on the account form uses SelectField** (§28.4), not pills.
 
@@ -1855,7 +1925,7 @@ Matches **§12.10**.
 | **Entry** | Settings → Masters → Account types |
 | **Chrome** | Stack title **Account types**; manage-list pattern §28.4 |
 | **Row body** | Name + meta (System/Custom · Card) |
-| **Edit** | Modal: name (system locked), **Toggle** credit-card behaviour; footer row **Cancel** (yellow) · **Delete** (red, non-system only) · **Save** (green); Delete → confirm warning (accounts using type go blank) |
+| **Edit** | Modal: name (system locked), **Toggle** credit-card behaviour; footer row **Cancel** · **Delete** (non-system only) · **Save** (soft semantic variants §28.4); Delete → **WarningDialog** (accounts using type go blank) |
 | **Order** | Flat drag + A→Z/Z→A → `account_types.sort_order` |
 
 ---
@@ -1884,32 +1954,52 @@ Matches **§12.10**.
 | **Chrome** | Stack title only (**New account** / **Edit account**) — no in-body page title |
 | **Fields (order)** | Name · **Type** (`SelectField` + CC badge in sheet) · Opening/Outstanding amount · As-of date · Card block if type is card · Icon (one emoji + red clear) |
 | **No** | Basics section title; overflow type pills; emoji suggestion chips; weekday line under date |
-| **Footer** | **Cancel** (yellow) · **Delete** (red, edit only, §9.4 two warnings + Excel urge) · **Save** (green) — same row |
+| **Footer** | **Cancel** · **Delete** (edit only, §9.4 two warnings + Excel urge via **WarningDialog**) · **Save** — same row, soft semantic variants (§28.4) |
 | **Keyboard** | Keyboard-aware scroll for all fields |
 
 ---
 
-### 28.15 Screens: Transactions (form / list / detail) — target
+### 28.15 Screens: Master manage lists (Categories, modes, tags, payees) — target / ticket 04
 
-Unchanged product rules: §10.4b, §10.12. Visual: global §28.0–28.5 + ledger density ≥10 cards; type tints; master icons once.
+| | |
+|--|--|
+| **Entry** | Settings → Masters tiles (drill-in; not expanded on root) |
+| **Chrome** | Same manage-list recipe as Accounts / Account types (§28.4): **ManageListToolbar**, flat drag, A→Z / Z→A, card rows |
+| **Categories** | List by kind or single list with kind meta; system **Others** reorderable, not editable/deletable; subcategories managed **under parent** only |
+| **Icons** | Master **icon keys** (Ionicons-style names), shown once as leading glyph — not free-form account emoji |
+| **CRUD footers** | Soft Cancel · Delete · Save; deletes use **WarningDialog** + PRD cascade rules (§12.4–12.7) |
+| **Order** | `sort_order`; subcategories **within parent** |
+| **Seeds** | §27.16 / `masterSeeds.ts` |
 
 ---
 
-### 28.16 Component & file map (shipped)
+### 28.16 Screens: Transactions (form / list / detail) — target
+
+Unchanged product rules: §10.4b, §10.12. Visual: global §28.0–28.5 + ledger density ≥10 cards; type tints; master icons once.
+
+**Amount entry status:** Product rule remains full calculator (§9.2c / §28.6). Shipped UI currently uses **inline AmountField** (grouped keyboard entry). Calculator screen is still required before transaction forms ship.
+
+---
+
+### 28.17 Component & file map (shipped / in progress)
 
 | Concern | Module |
 |---------|--------|
-| Tokens / accents | `ui/theme/tokens.ts` |
+| Tokens / accents / soft buttons / dialog | `ui/theme/tokens.ts` |
 | App name | `ui/branding.ts` |
 | Header / icon button | `ui/components/AppHeader.tsx` |
-| Brand (if needed) | `ui/components/AppBrand.tsx` *(optional; prefer AppHeader eyebrow)* |
 | Screen / Empty / Button | `Screen`, `EmptyState`, `Button` |
 | Fields | `FieldLabel`, `TextField`, `AmountField`, `DateField`, `SelectField`, `Toggle` |
-| Account form / card | `AccountForm`, `AccountCard` |
+| Account form / card | `AccountForm`, `AccountCard`, `buildAccountInput` |
+| Confirm dialog | `WarningDialog` |
+| Manage list toolbar | `ManageListToolbar` |
+| Master create/edit modal | `MasterEditorModal` (shared name + soft footer) |
+| Money display | `MoneyText` |
+| Multi-select pills | `OverflowPillRow` (tags later) |
 | Emoji | `EmojiIcon` |
 | Tab bar | `FloatingTabBar` (allowlist routes only) |
-| Domain | `domain/money`, `domain/dates`, `domain/listOrder` |
-| Storage | `storage/local` (accounts, accountTypes, profile, dbWrite) |
+| Domain | `domain/money`, `domain/dates`, `domain/listOrder`, `domain/masters` |
+| Storage | `storage/local` — accounts, accountTypes, profile, categories, subcategories, paymentModes, tags, payees, masterSeeds, ensureMasters, denseSortUpdate, dbWrite |
 
 ---
 
@@ -1919,4 +2009,4 @@ Phase A coding is **underway** against this PRD. Further product changes still r
 
 Suggested phrase for new large work: **“Looks good, build it”** (or section numbers to correct, especially §9 / §12.7 / §12.10 / §27–§28).
 
-*End of PRD v4.13*
+*End of PRD v4.15*
