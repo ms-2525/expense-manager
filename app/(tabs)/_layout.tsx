@@ -5,6 +5,7 @@ import { useDataMode } from '@/storage/mode/DataModeContext';
 import {
   FLOATING_TAB_BAR_HEIGHT,
   FloatingTabBar,
+  type FloatingTabBarProps,
 } from '@/ui/components/FloatingTabBar';
 import { colors, fonts, layout } from '@/ui/theme/tokens';
 
@@ -28,7 +29,9 @@ export default function TabsLayout() {
 
   return (
     <Tabs
-      tabBar={(props) => <FloatingTabBar {...props} />}
+      tabBar={(props) => (
+        <FloatingTabBar {...(props as unknown as FloatingTabBarProps)} />
+      )}
       screenOptions={{
         headerStyle: {
           backgroundColor: colors.background,

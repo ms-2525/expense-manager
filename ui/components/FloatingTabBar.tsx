@@ -1,7 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
-import { PlatformPressable } from '@react-navigation/elements';
-import { Platform, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors, fonts, layout, radii } from '@/ui/theme/tokens';
@@ -14,10 +12,47 @@ const ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
   settings: 'settings-outline',
 };
 
+/** Minimal props shape from Expo Router's tab bar renderer. */
+export type FloatingTabBarProps = {
+  state: {
+    index: number;
+    routes: Array<{ key: string; name: string; params?: object }>;
+  };
+  descriptors: Record<
+    string,
+    {
+      options: {
+        title?: string;
+        tabBarLabel?:
+          | string
+          | ((props: {
+              focused: boolean;
+              color: string;
+              position: string;
+              children: string;
+            }) => React.ReactNode);
+        tabBarAccessibilityLabel?: string;
+      };
+    }
+  >;
+  navigation: {
+    emit: (event: {
+      type: string;
+      target?: string;
+      canPreventDefault?: boolean;
+    }) => { defaultPrevented: boolean };
+    navigate: (name: string, params?: object) => void;
+  };
+};
+
 /**
  * Apple-style floating tab bar: rounded island, side margins, tight vertical space.
  */
-export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
+export function FloatingTabBar({
+  state,
+  descriptors,
+  navigation,
+}: FloatingTabBarProps) {
   const insets = useSafeAreaInsets();
   // Root already adds extraBottomPadding; clear the gesture area without a tall dead zone.
   const bottomOffset = Math.max(
@@ -63,14 +98,14 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
           };
 
           return (
-            <PlatformPressable
+            <Pressable
               key={route.key}
               accessibilityRole="button"
               accessibilityState={focused ? { selected: true } : {}}
               accessibilityLabel={options.tabBarAccessibilityLabel}
               onPress={onPress}
               onLongPress={onLongPress}
-              style={styles.item}
+              style={({ pressed }) => [styles.item, pressed && styles.itemPressed]}
             >
               <Ionicons name={iconName} size={20} color={color} />
               <Text
@@ -79,7 +114,7 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
               >
                 {label}
               </Text>
-            </PlatformPressable>
+            </Pressable>
           );
         })}
       </View>
@@ -107,7 +142,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: 'rgba(127, 139, 164, 0.28)',
-    // Soft lift (Apple-like)
     ...Platform.select({
       ios: {
         shadowColor: '#000',
@@ -128,6 +162,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 2,
     borderRadius: radii.pill,
+  },
+  itemPressed: {
+    opacity: 0.75,
   },
   label: {
     fontFamily: fonts.medium,
