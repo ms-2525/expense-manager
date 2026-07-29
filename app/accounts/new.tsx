@@ -54,7 +54,8 @@ export default function NewAccountScreen() {
           setAccountTypes(types);
         }
       } catch {
-        // Defaults are fine if profile read fails.
+        // Non-fatal: form still works with default ₹ / formats.
+        // Types may also be empty until user retries (retry by re-opening).
       }
     })();
     return () => {

@@ -3,7 +3,7 @@
 **PRD:** A6 · §§10.8, 10.8.1, 10.9, 28.4  
 **Blocked by:** 05 — Transactions + running balances + transfers  
 **Status:** ready-for-agent  
-**Canonical:** **PRD v4.11**
+**Canonical:** **PRD v4.13**
 
 ## Problem Statement
 
@@ -28,6 +28,7 @@ One-way storage on child (`linked_transaction_id`). Search to set link; Add refu
 
 ## Implementation Decisions
 
+- **Library-first (§5.8 / §19.1 / §28.0):** reuse transaction form chrome from **05** (DateField library sheet, AmountField calculator, SelectField, Cancel yellow / Save green). Prefer existing search/list patterns; do not invent a second form system for link UI.
 - Storage: only child has `linked_transaction_id` (max one original). Many children → one original.
 - Reverse UI **§10.8.1**: on original detail, query children; omit section when empty; show T-id, date, amount, short remarks/type; tap opens.
 - Child detail/edit: show linked original T-id; tap opens; clear/change on edit.

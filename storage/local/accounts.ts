@@ -7,11 +7,19 @@
 import { z } from 'zod';
 
 import { assertIsoDate, DateFormatError } from '@/domain/dates';
+import {
+  applyAlphabeticalSortOrders,
+  nextSortOrder,
+  type SortDirection,
+} from '@/domain/listOrder';
 import { assertIntegerMinor } from '@/domain/money';
 
 import { isCreditCardType } from './accountTypes';
 import type { AppDatabase } from './db';
+import { runDbWrite, withDbTransaction } from './dbWrite';
+import { buildDenseSortOrderUpdate } from './denseSortUpdate';
 import { newId, nowIso } from './ids';
+import { isUniqueConstraintError } from './sqliteErrors';
 
 /** @deprecated Prefer display names from account_types; kept for migration tests. */
 export const ACCOUNT_TYPES = [
@@ -213,15 +221,6 @@ function normalizeInput(
   };
 }
 
-function isUniqueNameError(error: unknown): boolean {
-  const message = error instanceof Error ? error.message : String(error);
-  return (
-    /unique/i.test(message) ||
-    /constraint/i.test(message) ||
-    message.includes('idx_accounts_user_name')
-  );
-}
-
 const ACCOUNT_SELECT = `
   SELECT a.*,
     COALESCE(t.is_credit_card, 0) AS is_credit_card
@@ -271,6 +270,15 @@ export async function createAccount(
   const id = newId();
   const now = nowIso();
 
+  // Append at end of list when caller doesn't set sort_order.
+  let sortOrder = data.sortOrder;
+  if (sortOrder == null) {
+    const existing = await listAccounts(db, userId);
+    sortOrder = nextSortOrder(
+      existing.map((a) => a.sortOrder).filter((n): n is number => n != null),
+    );
+  }
+
   try {
     await db.runAsync(
       `INSERT INTO accounts (
@@ -291,12 +299,12 @@ export async function createAccount(
       data.paymentDueDay,
       data.colorHex,
       data.icon,
-      data.sortOrder,
+      sortOrder,
       now,
       now,
     );
   } catch (error) {
-    if (isUniqueNameError(error)) {
+    if (isUniqueConstraintError(error)) {
       throw new Error('An account with this name already exists.');
     }
     throw error;
@@ -362,7 +370,7 @@ export async function updateAccount(
     if (error instanceof Error && error.message.startsWith('Account')) {
       throw error;
     }
-    if (isUniqueNameError(error)) {
+    if (isUniqueConstraintError(error)) {
       throw new Error('An account with this name already exists.');
     }
     throw error;
@@ -375,16 +383,227 @@ export async function updateAccount(
   return updated;
 }
 
+/**
+ * Delete account and cascade (PRD §9.4):
+ * - All transactions that touch the account (outflow or inflow — includes transfers)
+ * - Clears reverse refund links that pointed at those txs
+ * - Detaches masters/recurring FKs that referenced the account
+ * - Then deletes the account row
+ *
+ * Caller must run the two-warning UX + Excel backup urge before calling.
+ */
+export async function deleteAccount(
+  db: AppDatabase,
+  userId: string,
+  accountId: string,
+): Promise<void> {
+  const existing = await getAccount(db, userId, accountId);
+  if (!existing) {
+    throw new Error('Account not found.');
+  }
+
+  await runDbWrite(async () => {
+    await withDbTransaction(db, async () => {
+      // Clear refund links that pointed at txs we are about to delete.
+      await db.runAsync(
+        `UPDATE transactions
+         SET linked_transaction_id = NULL,
+             updated_at = ?
+         WHERE user_id = ?
+           AND linked_transaction_id IN (
+             SELECT id FROM transactions
+             WHERE user_id = ?
+               AND (outflow_account_id = ? OR inflow_account_id = ?)
+           )`,
+        nowIso(),
+        userId,
+        userId,
+        accountId,
+        accountId,
+      );
+
+      // Tags join rows cascade via FK when supported; explicit delete is safe.
+      await db.runAsync(
+        `DELETE FROM transaction_tags
+         WHERE user_id = ?
+           AND transaction_id IN (
+             SELECT id FROM transactions
+             WHERE user_id = ?
+               AND (outflow_account_id = ? OR inflow_account_id = ?)
+           )`,
+        userId,
+        userId,
+        accountId,
+        accountId,
+      );
+
+      await db.runAsync(
+        `DELETE FROM transactions
+         WHERE user_id = ?
+           AND (outflow_account_id = ? OR inflow_account_id = ?)`,
+        userId,
+        accountId,
+        accountId,
+      );
+
+      // Masters / recurring may reference the account (Individual scope).
+      await db.runAsync(
+        `UPDATE tags SET account_id = NULL WHERE account_id = ? AND user_id = ?`,
+        accountId,
+        userId,
+      );
+      await db.runAsync(
+        `UPDATE payees SET account_id = NULL WHERE account_id = ? AND user_id = ?`,
+        accountId,
+        userId,
+      );
+      await db.runAsync(
+        `UPDATE payment_modes SET account_id = NULL WHERE account_id = ? AND user_id = ?`,
+        accountId,
+        userId,
+      );
+      await db.runAsync(
+        `UPDATE categories SET account_id = NULL WHERE account_id = ? AND user_id = ?`,
+        accountId,
+        userId,
+      );
+      await db.runAsync(
+        `UPDATE subcategories SET account_id = NULL WHERE account_id = ? AND user_id = ?`,
+        accountId,
+        userId,
+      );
+      await db.runAsync(
+        `UPDATE recurring_templates
+         SET outflow_account_id = CASE WHEN outflow_account_id = ? THEN NULL ELSE outflow_account_id END,
+             inflow_account_id = CASE WHEN inflow_account_id = ? THEN NULL ELSE inflow_account_id END,
+             updated_at = ?
+         WHERE user_id = ?
+           AND (outflow_account_id = ? OR inflow_account_id = ?)`,
+        accountId,
+        accountId,
+        nowIso(),
+        userId,
+        accountId,
+        accountId,
+      );
+
+      const result = await db.runAsync(
+        `DELETE FROM accounts WHERE id = ? AND user_id = ?`,
+        accountId,
+        userId,
+      );
+      if (result.changes === 0) {
+        throw new Error('Account was not deleted. Please try again.');
+      }
+    });
+  });
+}
+
+/**
+ * Persist account list order only (UPDATE sort_order).
+ * Top of list → 0; Home and pickers use this order.
+ */
+export async function reorderAccounts(
+  db: AppDatabase,
+  userId: string,
+  orderedIds: string[],
+): Promise<void> {
+  if (orderedIds.length === 0) return;
+
+  const update = buildDenseSortOrderUpdate(
+    'accounts',
+    'id',
+    orderedIds,
+    userId,
+  );
+  if (!update) return;
+
+  await runDbWrite(async () => {
+    await db.runAsync(update.sql, ...update.params);
+  });
+}
+
+/** One-shot A→Z / Z→A on account names; returns list in new order. */
+export async function sortAccountsAlphabetically(
+  db: AppDatabase,
+  userId: string,
+  direction: SortDirection,
+): Promise<Account[]> {
+  const accounts = await listAccounts(db, userId);
+  const assignments = applyAlphabeticalSortOrders(
+    accounts,
+    (a) => a.id,
+    (a) => a.name,
+    direction,
+  );
+  await reorderAccounts(
+    db,
+    userId,
+    assignments.map((a) => a.id),
+  );
+  return listAccounts(db, userId);
+}
+
 /** Transaction count touching this account (outflow or inflow). */
 export async function countAccountTransactions(
   db: AppDatabase,
   accountId: string,
 ): Promise<number> {
-  const row = await db.getFirstAsync<{ c: number }>(
-    `SELECT COUNT(*) AS c FROM transactions
+  const impact = await getAccountDeleteImpact(db, accountId);
+  return impact.transactionCount;
+}
+
+/**
+ * Quantified cascade impact for account delete warnings (PRD §9.4).
+ * Counts every transaction that touches the account (expense/income/transfer).
+ */
+export async function getAccountDeleteImpact(
+  db: AppDatabase,
+  accountId: string,
+): Promise<{ transactionCount: number; transferCount: number }> {
+  const row = await db.getFirstAsync<{ total: number; transfers: number }>(
+    `SELECT
+       COUNT(*) AS total,
+       COALESCE(SUM(CASE WHEN type = 'transfer' THEN 1 ELSE 0 END), 0) AS transfers
+     FROM transactions
      WHERE outflow_account_id = ? OR inflow_account_id = ?`,
     accountId,
     accountId,
   );
-  return row?.c ?? 0;
+  return {
+    transactionCount: row?.total ?? 0,
+    transferCount: row?.transfers ?? 0,
+  };
+}
+
+/**
+ * Latest transaction_date per account (outflow or inflow).
+ * Missing key → no transactions yet.
+ */
+export async function listLastTransactionDates(
+  db: AppDatabase,
+  userId: string,
+): Promise<Map<string, string>> {
+  const rows = await db.getAllAsync<{ account_id: string; last_date: string }>(
+    `SELECT account_id, MAX(transaction_date) AS last_date
+     FROM (
+       SELECT outflow_account_id AS account_id, transaction_date
+       FROM transactions
+       WHERE user_id = ? AND outflow_account_id IS NOT NULL
+       UNION ALL
+       SELECT inflow_account_id AS account_id, transaction_date
+       FROM transactions
+       WHERE user_id = ? AND inflow_account_id IS NOT NULL
+     )
+     GROUP BY account_id`,
+    userId,
+    userId,
+  );
+  const map = new Map<string, string>();
+  for (const row of rows) {
+    if (row.account_id && row.last_date) {
+      map.set(row.account_id, row.last_date);
+    }
+  }
+  return map;
 }

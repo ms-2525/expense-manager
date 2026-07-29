@@ -2,10 +2,10 @@
 
 **Product:** Personal Expense / Finance Manager (working title)  
 **Audience:** Individuals — salaried and personal finance users (**not** businesses)  
-**Document version:** 4.11  
-**Status:** **Phase A implementation in progress** — stack locked; schema + UI system (§27–§28) cover accounts E2E, display prefs, payment grace, form chrome, **user-managed account types**, **overflow pill pickers**, **user-controlled list order**, **amount calculator entry**, and **clean Settings IA** (groups → tiles → drill-in detail; no expanded option lists on the root Settings screen). Prototype HTML remains throwaway.  
+**Document version:** 4.13  
+**Status:** **Phase A implementation in progress** — stack locked; schema + UI system (§27–§28) cover accounts E2E, display prefs, payment grace, form chrome, **user-managed account types**, **accounts as Masters** (manage list under Settings), **select fields + toggles**, **user-controlled list order**, **amount calculator entry**, **clean Settings IA** (colored groups → tiles → drill-in), **library-first UI** (date picker, drag lists), and **tab bar Home · Settings** (CC Tracker later). Prototype HTML remains throwaway.  
 **Author:** Product owner (non-coder) + AI-assisted specification  
-**Supersedes:** old `AI_Personal_Finance_OS_PRD_V2.docx` (removed; historical only); earlier drafts v4.0–v4.10 of this file  
+**Supersedes:** old `AI_Personal_Finance_OS_PRD_V2.docx` (removed; historical only); earlier drafts v4.0–v4.12 of this file  
 
 
 **How this document is written (skills applied):**
@@ -127,7 +127,7 @@ Use these words only as defined. Avoid synonyms in code and UI.
 5. **Mode honesty** (Offline vs Online)  
 6. **Masters intentional** (select from list; remarks free text only)  
 7. **YAGNI with seams** (web/AI later without rewrite)  
-8. **Libraries over custom hacks**  
+8. **Libraries over reinventing the wheel** — prefer maintained open-source libraries for UI and infrastructure (date pickers, drag reorder, Excel, validation, etc.). Do **not** hand-build fragile custom stacks when a solid library fits. When several libraries could work, **compare and pick the one that best matches the product need** (Android-first UX, Expo compatibility, theming, maintainability). Switching a library for a better fit is allowed when justified; inventing one-off replacements is not.
 
 ---
 
@@ -647,7 +647,8 @@ Categories, subcategories, payment modes, tags, payee/payer.
 - **No create-on-type** on the form.  
 - **Remarks only** free text + suggestions from past remarks.  
 - **Icons (masters):** categories, subcategories, payment modes, payees may each have an icon key; show **once** as leading glyph in pickers (never emoji+text duplicate).  
-- **Account icon:** free-form **emoji** (or short glyph) in `accounts.icon`; optional **None**; type-default emoji only when empty on lists/cards.  
+- **Account icon:** free-form **emoji** (or short glyph) in `accounts.icon`; clear with red × on form; type-default emoji only when empty on lists/cards.   
+
 - Ledger list icon resolution: **subcategory icon if set, else category icon** (§10.12 / §28).  
 
 ### 12.3 Tags
@@ -718,7 +719,7 @@ Applies to every user-facing **option list** that is stored as rows the user can
 | List | Table | Notes |
 |------|--------|--------|
 | Account types | `account_types` | §9.1 |
-| Accounts (bucket list) | `accounts` | Home cards / account pickers / Accounts tab |
+| Accounts (bucket list) | `accounts` | Home cards / account pickers / **Settings → Masters → Accounts** |
 | Categories | `categories` | Per scope; Others remains in list, reorderable, not deletable |
 | Subcategories | `subcategories` | Order **within parent category** (and scope) |
 | Payment modes | `payment_modes` | |
@@ -763,34 +764,39 @@ Applies to every user-facing **option list** that is stored as rows the user can
 
 Exact labels can be polished; **structure** is locked:
 
-| Group | Tiles (examples) | Detail content |
-|-------|------------------|----------------|
-| **Data** | Storage mode | Read-only mode explanation (Online wiring later) |
-| | Currency | Choose / edit currency symbol |
-| **Display** | Date format | Options list + examples; pick one |
-| | Amount format | Options list + examples; pick one |
-| **Calendar** | Financial year | FY start month |
-| **Masters** | Categories | CRUD + list order (§12.9); open category → its **subcategories** (category-specific) |
-| | Payment modes | CRUD + list order |
-| | Tags | CRUD + list order |
-| | Payees / payers | CRUD + list order |
-| | Master scope | Five Global / Individual switches (ticket 06) |
-| **Accounts** | Account types | CRUD + list order (03b) |
-| | Accounts order | Optional if Home/Accounts order managed here |
-| **Security** | App PIN | Enable / change / off |
-| **Danger zone** / **Account** | Delete account / wipe local / cloud wipe | Warning flows (13) |
-| **About** / later | Subscription placeholder | Freemium status (12) |
+| Group | Accent (Copilot) | Tiles (shipped / target) | Detail content |
+|-------|------------------|--------------------------|----------------|
+| **Data** | Action **blue** `#1c6cff` | Storage mode | Read-only mode explanation (Online wiring later) |
+| | | Currency | Choose / edit currency symbol |
+| **Display** | Accent **orange** `#f68002` | Date format | Options list + examples; pick one |
+| | | Amount format | Options list + examples; pick one |
+| **Masters** | Accent **green** `#00cc4b` | **Accounts** | CRUD + **flat** list order (§12.9 / §28.12 manage card) — **not** a bottom tab |
+| | | **Account types** | CRUD + list order + card-behaviour toggle |
+| | | Categories *(later)* | CRUD + list order; open → subcategories |
+| | | Payment modes / Tags / Payees *(later)* | CRUD + list order |
+| | | Master scope *(later)* | Five Global / Individual switches |
+| **Coming soon** | Accent **pink** `#ff33aa` | Financial year, App PIN | Muted tiles until shipped |
+| **Danger zone** *(later)* | Accent **red** | Wipe / delete | Warning flows |
+
+**Navigation (app chrome):**
+
+| Control | Phase A |
+|---------|---------|
+| **Bottom tab bar** | **Home** · **Settings** only. **No** Accounts / Masters tab. Future third tab: **CC Tracker**. |
+| **Accounts manage** | **Settings → Masters → Accounts** only. Deep-link `/settings/accounts`. |
+| **Add / edit account** | Stack routes under `accounts/new` and `accounts/[id]/edit` (header title = screen name). |
 
 **Rules:**
 
 1. Root = **navigation hub only** — groups + tiles + summary values.  
 2. Editing happens **inside** the tile’s screen.  
 3. Master CRUD and list-order toolbars live on **list detail** screens, not root.  
-4. Subcategories managed **under a category** (or a “Subcategories” flow that always requires choosing parent category first) — never as a single flat global list without parent.  
-5. Same visual language as app: dark groups, Manrope, chevrons; reuse §28 tokens.  
-6. “Manage” from transaction/account forms deep-links to the **same detail route**, not a second UI.
+4. Subcategories managed **under a category** — never as a flat global list without parent.  
+5. Same visual language as app: dark groups, Manrope, chevrons; **section accent colors** per §28.7; reuse tokens.  
+6. Deep-links from forms open the **same** Settings detail routes, not a second UI.  
+7. **Do not invent one-off chrome** for a screen — apply §28.0–28.5 first, then the per-screen section.
 
-**Visual / UI system:** §28.13.
+**Visual / UI system:** §28 (especially §28.0 global rules + §28.7 Settings).
 
 ---
 
@@ -932,28 +938,38 @@ No second ledger. Use billing day, due day, credit limit + sum txs in date windo
 
 ## 18. Screens (Phase A)
 
-| Screen | Purpose |
-|--------|---------|
-| Onboarding | Offline vs Online |
-| Auth | Sign up / login |
-| Home | Search, period **dropdown**, account cards with I/E/T + counts, recent |
-| Accounts | CRUD, opening, card fields |
-| Transaction form/list/detail | CRUD per §10.4b/§10.12/§28, running balance, link, reconcile |
-| Recurring | Template CRUD, pause/stop |
-| Masters (detail) | Reached from Settings tiles — five types + scope; subcategories under parent category |
-| Excel hub | Template, import, export |
-| Settings (root) | **Groups + tiles only** (§12.10); no expanded option lists on root |
-| Settings (detail) | One screen per tile: formats, currency, FY, masters CRUD, PIN, delete, … |
+| Screen | Route / entry | Purpose |
+|--------|---------------|---------|
+| Onboarding | `/onboarding` | Offline vs Online once |
+| Auth | later | Sign up / login (Online) |
+| **Home** | Tab `index` | Brand header, period control, liquid total, account cards (I/E/T), search affordance |
+| **Settings (root)** | Tab `settings` | Groups + tiles only (§12.10 / §28.7); Copilot section accents |
+| Settings → Date / Amount format | `/settings/date-format`, `amount-format` | Pick one option with examples |
+| Settings → **Accounts** (Masters) | `/settings/accounts` | Manage accounts: flat reorder list, metrics card, A→Z, add |
+| Settings → **Account types** (Masters) | `/settings/account-types` | Manage types: reorder, card toggle, CRUD modal |
+| **New / Edit account** | `/accounts/new`, `/accounts/[id]/edit` | Form (§28.13); stack title only |
+| Transaction form/list/detail | later | §10.4b / §10.12 / §28 |
+| Recurring / Excel / other masters | later | As roadmap |
+
+**Tab bar (locked for Phase A shipping UI):** Home · Settings. **Not** Accounts. Future: Home · Settings · CC Tracker.
 
 ---
 
 ## 19. Clean / maintainable code (mandatory for all vibe-coding)
 
-### 19.1 Libraries first (must match §6.2)
+### 19.1 Libraries first (must match §6.2 + product principle §5.8)
 
-Use the **locked stack**: Expo, expo-sqlite, Supabase, Zod, date-fns, ExcelJS, TanStack Query, NativeWind, etc.
+**Owner preference:** use **existing libraries** wherever practical — **do not reinvent the wheel**.
 
-Do **not** hand-roll Excel parsers, date math, form schema validation, or float money math if a maintained library / integer minor units exist.
+| Rule | Detail |
+|------|--------|
+| **Default** | Prefer a maintained package over custom widgets, parsers, math, or gesture systems. |
+| **Locked core** | Platform stack stays §6.2: Expo, expo-sqlite, Supabase, Zod, **date-fns** (domain dates only — do not also use Day.js for product math), ExcelJS, TanStack Query, NativeWind, etc. |
+| **Feature libraries** | For UI/features **not** named in §6.2 (date pickers, drag lists, keyboards, charts later, …), **evaluate options** and choose the best fit for our use case. Multiple candidates are fine; document the pick in code/PRD when it becomes a pattern. |
+| **How to choose** | Android-first, Expo-friendly, themeable to §28 dark UI, active maintenance, license OK, small enough for the job, clear docs. Prefer battle-tested over clever. |
+| **Examples (shipped)** | List reorder: **`react-native-sortables`**. Calendar date entry: **`react-native-ui-datepicker`** (custom themed sheet — system dialog could not do Today jump + day-tap commit + day border). Keyboard: **`react-native-keyboard-aware-scroll-view`**. |
+| **Do not** | Hand-roll Excel parsers, civil-date arithmetic, form schema validation, float money math, or custom drag/calendar engines when a library covers it. |
+| **Switching** | If a library fails the product UX (e.g. native date dialog cannot outline “today”), **replace it** with another library — do not paper over with brittle hacks. |
 
 ### 19.2 Principles
 
@@ -1111,8 +1127,10 @@ Budgets, attachments, AI/SMS/chat, web UI, multi-device edit, offline-edit Onlin
 | Overflow pills | §28.10 fit + **…** full list; order = saved **`sort_order`** (types + tags) |
 | List order | §12.9 — A→Z / Z→A one-shot + drag; all pickers use `sort_order` |
 | Amount entry | §9.2c / §28.12 — tap amount → calculator; + − × ÷; green tick commit / red cross discard; **signed** finals allowed |
-| Settings IA | §12.10 / §28.13 — **groups → tiles → drill-in detail**; root never expands all options |
+| Settings IA | §12.10 / §28.7 — **groups → tiles → drill-in**; **Masters** holds Accounts + Account types; root never expands all options |
+| Tab bar | **Home · Settings** only; Accounts is **not** a tab; CC Tracker reserved |
 | Subcategories | **Category-specific** (§12.7); picker filtered by selected category; order within parent |
+| Design contract | §28.0 — **global chrome first**; per-screen sections only add deltas (do not re-specify tokens/buttons) |
 
 ---
 
@@ -1135,6 +1153,8 @@ Budgets, attachments, AI/SMS/chat, web UI, multi-device edit, offline-edit Onlin
 | **4.9** | **List order (all pick lists)** — §12.9: `sort_order` on account_types, accounts, categories, subcategories, payment_modes, tags, payees; manage UI **A→Z** / **Z→A** one-shot + **drag-and-drop**; pickers/overflow/dropdowns follow saved order (not permanent alphabet); PRD + tickets updated |
 | **4.10** | **Amount calculator** — §9.2c / §28.12: tap any amount field → calculator screen; **+ − × ÷**; live result; **green tick** commits to field, **red cross** discards; **negative finals accepted**; decimal-safe math; form-type validation still on Save |
 | **4.11** | **Settings IA** — §12.10 / §28.13: clean root = **groups + tiles** with summary values; change options **only after opening a tile**; no expanded radios/lists on root (replaces current format dump). **Subcategories** restated as **category-specific** (§12.7 glossary + form filter). Tickets 04 / 08 / 06 / 03b / 13 aligned |
+| **4.12** | **UI contract + Masters/Accounts** — §28 rewritten: global design rules first (so screens do not restate chrome); **Accounts** under **Settings → Masters** (no Accounts tab); manage-list row pattern; account form SelectField/Toggle/icon clear; Settings section **Copilot accents**; tab bar **Home · Settings**; design-app + UI_DECISIONS aligned |
+| **4.13** | **Library-first explicit** — §5.8 / §19.1 / §28.0: prefer existing libraries; compare candidates and pick best fit (not reinvent the wheel). **DateField** UX locked: `react-native-ui-datepicker` sheet; Cancel · Select date · Today; day-tap commits; Today jumps month only. Account delete on edit footer + Cancel/Delete/Save row colors. |
 
 ---
 
@@ -1279,7 +1299,7 @@ User-managed account type list (**name = natural key**).
 | `payment_due_day` | INTEGER | No | Card-kind only; **payment grace period in days** after statement close (**1–45**, typical 18–20). **Not** day-of-month. Null if unset. Column name retained for continuity |
 | `color_hex` | TEXT | No | UI |
 | `icon` | TEXT | No | Optional **emoji / short glyph** for lists & form (not limited to a fixed Ionicons set) |
-| `sort_order` | INTEGER | Yes | List order for Accounts tab / Home / account pickers (§12.9) |
+| `sort_order` | INTEGER | Yes | List order for Home / Settings → Masters → Accounts / account pickers (§12.9) |
 | `is_archived` | BOOLEAN | Yes | Default false (optional hide; hard delete still allowed per §9.4) |
 | `created_at` | timestamptz | Yes | |
 | `updated_at` | timestamptz | Yes | |
@@ -1609,165 +1629,289 @@ transactions *──0..1 transactions (linked_transaction_id: many children → 
 
 ## 28. Phase A UI design system (canonical)
 
-Frozen from owner review of `prototype/ui-screens/` (HTML is **throwaway**; rebuild in Expo + NativeWind + **Manrope**).
+Frozen from owner review of `prototype/ui-screens/` plus **shipped Expo UI** (HTML is **throwaway**). Rebuild in Expo + NativeWind + **Manrope**. Code tokens: `ui/theme/tokens.ts`.
 
-### 28.1 Theme tokens
+### 28.0 Design contract (read first — do not restate on every screen)
 
-| Token | Value / rule |
-|-------|----------------|
-| Font | **Manrope** (400–800) for all UI |
-| Background | Deep navy / near-black `#000814` |
-| Surface / cards | Elevated navy (e.g. `#0a1f3d` / `#081b36`) |
-| Primary action | Blue `#1c6cff` (CTAs, selected type) |
-| Text primary | Near-white |
-| Text muted / secondary | Slate-blue greys (e.g. `#7f8ba4`, `#6d82a0`) |
-| Positive money | **Green** (e.g. `#3dde7a`) |
-| Negative money | **Soft red/pink** (e.g. `#ff7a8a`) |
-| Transfer amount | Neutral / white (not forced green/red) |
-| Expense tint | Soft red wash (screens + ledger cards) |
-| Income tint | Soft green wash |
-| Transfer tint | Soft blue wash |
-| Radius | Cards ~12–18px; pills full radius |
-
-Do **not** implement marketing chrome (floating 3D chips, 112px heroes, dual paid fonts Jokker/Matter, light mode, Apple login).
-
-### 28.2 Money display
-
-- Currency symbol (default ₹) + profile **amount display format** (§9.2a): `indian` | `western` | `integer`.  
-- When format is not `integer`, max **2** decimals with live grouping in amount fields.  
-- **+** amounts green; **−** amounts soft red.  
-- Credit card outstanding: show number only — **never** the word “owed”.  
-
-### 28.3 Home
-
-- Search on Home (payee, remarks, T-id, …) — prefer **search icon** affordance where chrome is compact.  
-- Period = **dropdown** (Day / Week / Month / FY Year / Custom) — not chips.  
-- Account cards: current balance (colored) + period **Income / Expense / Transfer** each with **amount + txn count**.  
-- Recent activity compact list optional under cards.  
-
-### 28.4 Add / edit transaction
-
-1. Account (with icon)  
-2. Type: Income | Expense | Transfer (segmented)  
-3. Amount + date (display via profile date format + weekday helper; storage ISO)  
-4. Category + subcategory side by side (icons; N/A for transfer)  
-5. Payment mode + payee/payer (icons; **dynamic label** §10.4a)  
-6. Tags as pills  
-7. Remarks large box  
-8. **Link to original** (optional; before reconcile) — on the **child** form  
-9. Matched to statement (reconcile)  
-10. Save  
-
-- Subtle **whole-screen background tint** follows selected type.  
-- Master icon appears **once** (leading), not inside the label text.  
-
-**Transaction detail (view):** if this row is an **original** that others point to, show **Linked transactions** section per **§10.8.1** (omit when empty). If this row has `linked_transaction_id`, show the single original with navigation.
-
-### 28.5 Transactions list (ledger)
-
-- Compact chrome: **search icon** + settings next to title; smaller filter chips/dropdown.  
-- Target density: **≥10 cards** visible in the list viewport on a typical phone.  
-- Day group headers: date + weekday.  
-- Card layout:  
-  - Leading icon: **subcategory icon if present, else category icon**; transfers → transfer icon.  
-  - Row1: Category · Subcategory (highlight) | **T-id** top right  
-  - Row2: Payment mode · Payee (**muted** color, not same as cat/sub) | Amount  
-  - Row3: Notes (1 line ellipsis) | tag + running balance  
-- Card background tinted by type; tags match type colors.  
-
-### 28.6 Auth / onboarding
-
-- Dark shell; email/password only for Online (no Apple/Google in Phase A).  
-- Onboarding: Offline vs Online once.  
-- Align spacing/CTA with `design-auth.md` mood, tokens from §28.1.  
-
-### 28.7 Form field chrome (shared)
-
-Canonical components: `FieldLabel`, `TextField`, `AmountField`, `DateField`, `Button`, **`AmountCalculator`** (screen/modal) under `ui/components/` (or `ui/screens` if routed).
-
-| Pattern | Rule |
-|---------|------|
-| **Field label** | Uppercase field name; optional helper in **brackets on the same line** — e.g. `OPENING BALANCE (Starting balance as of the date below)`. No second line of helper under the name. |
-| **Section headers** | Avoid duplicating the first field name (do **not** use a section titled “Opening” above “Opening balance”). Prefer short sections like **Basics**, **Card details (optional)**, **Icon (…)**). |
-| **Side-well field** (Date + Icon) | Single row shell: height **52**; left **tinted well** (~52 wide, `primarySoft`); **3px primary accent on the RIGHT edge of the well** (not outer left of the whole field); text input fills the rest. |
-| **Date field** | Calendar icon centered in well (glyph ~10% larger than baseline 22px → **24**); tap opens native date picker; user may also type date in profile format; storage remains ISO. |
-| **Amount field** | Currency prefix + formatted value; **tap opens amount calculator** (§9.2c / §28.12) — not the system decimal keyboard. |
-| **Icon field** | Same well chrome as date; emoji preview or “—” when empty; free-text emoji + suggested chips + **None**. |
-| **Footer actions** | Cancel + Save centered as a pair; **equal horizontal gutters** (screen pad = gap between buttons = same token, e.g. 16); compact pill height; **solid red pill + white text** (Cancel), **solid darker green pill + white text** (Save). Footer transparent (must not mask pill fills). |
-| **Buttons** | Solid fill owned by an **inner pill View** (Pressable alone must not be the only painted surface — avoids missing backgrounds in flex footers). |
-
-**Token source of truth in code:** `ui/theme/tokens.ts` (mirrors §28.1; Tailwind mirrors tokens).
-
-### 28.8 Add / edit account (Phase A)
-
-Stack title only (no second in-body page title). Form sections:
-
-1. **Basics** — Name; **Type** via overflow pill row (§28.10) from `account_types` (+ None/blank)  
-2. **Opening balance** / **Outstanding amount** (card-kind) + amount format + currency prefix  
-3. **As-of date** — DateField (§28.7)  
-4. **Card details (optional)** — only when selected type has `is_credit_card`: Credit limit; Billing cycle day + statement-period helper; Payment grace period + due-date example helper (§9.2b)  
-5. **Icon (Any emoji. Tap None for no icon)** — emoji well + input + chips  
-
-Footer: **Cancel** (red pill) · **Save account** / **Save changes** (green pill).
-
-Manage types: Settings (or dedicated) CRUD list for non-system types; confirm on delete that accounts will get blank type.
-
-### 28.9 Implementation note
-
-Theme tokens: `ui/theme/tokens.ts` (+ NativeWind/Tailwind mirror).  
-Domain seams: `domain/money`, `domain/dates` (incl. statement period + payment grace).  
-Storage seam: `storage/local` (accounts, **account_types**, profile, schema).  
-Screens reuse: Screen, AppHeader, Button, Field*, AccountCard, AccountForm, FloatingTabBar, EmptyState, MoneyText, EmojiIcon, **OverflowPillRow** (name may vary).
-
-### 28.10 Overflow pill row (types, tags, similar multi/single chip lists)
-
-Used for **account type** (single-select) and **tags** (multi-select) and any future chip list of the same shape.
+**Purpose:** Owners and implementers should **not** re-specify colors, headers, buttons, or field chrome on every feature request. Those live **once** here.
 
 | Rule | Detail |
 |------|--------|
-| **Order** | **`sort_order`** from the list’s manage settings (§12.9) — **not** forced permanent A→Z. On-row pills and full sheet use the same order. |
-| **On-screen** | Show as many full option pills as fit in the available width (prefer one row; at most two rows without scrolling the whole form). |
-| **Overflow control** | Trailing **…** pill when not all options fit **or** the list is longer than the visible set. |
-| **… action** | Opens sheet/modal with **complete** option list (including options already shown on the row), same **`sort_order`**; optional search when list is long (filter keeps relative order). User picks; sheet closes. |
-| **Selection** | Single-select (type) or multi-select (tags) as the field requires. Selected state visible on pills and in the sheet. Prefer keeping the current selection visible on the row when measuring layout. |
-| **Empty / none** | Type: explicit **None** when blank allowed. Tags: empty = no tags. |
+| **Default to global** | Every screen inherits §28.1–28.5 unless a per-screen subsection explicitly overrides. |
+| **Deltas only** | Per-screen sections (§28.8+) list **content, layout order, and exceptions** — not fonts, surface colors, or button recipes. |
+| **Reuse components** | Prefer existing `ui/components/*`. New one-off chrome needs a PRD amendment. |
+| **Library-first** | Prefer **existing maintained libraries** over reinventing UI/infra (see §5.8, §19.1). Examples: drag → `react-native-sortables`; date calendar → `react-native-ui-datepicker`. **Several libraries may be candidates** for one use case — evaluate Expo/Android fit, theming, and maintenance, then pick the best. Do not invent custom drag/calendar/Excel stacks. |
+| **Conflicts** | This §28 wins over marketing extract (`design-app.md` YAML), chat, and prototype HTML. |
 
-### 28.11 List manage screens (order controls)
+**When adding a screen, implementers must:**
 
-On every Settings (or manage) screen for lists in §12.9:
+1. Apply global shell (§28.2) and tokens (§28.1).  
+2. Use shared fields/buttons/manage patterns (§28.3–28.5).  
+3. Read only the matching **per-screen** subsection for structure and special rules.  
+4. Not invent alternate headers, tab bars, or card recipes without updating this PRD.
 
-1. Toolbar or header actions: **A→Z** and **Z→A** (one-shot; rewrite `sort_order`).  
-2. List rows: **drag handle** (or long-press drag) to rearrange; persist on drop.  
-3. Visual order on this screen = order used by all pickers for that field.  
-4. Use library-first drag lists (e.g. established RN reorder list); do not invent a fragile custom gesture stack.
+---
 
-### 28.12 Amount calculator screen
+### 28.1 Theme tokens
 
-Opened by tapping any **AmountField** (§9.2c).
+| Token | Value / rule | Code |
+|-------|----------------|------|
+| Font | **Manrope** 400–800 only | `fonts.*` |
+| Background | `#000814` | `colors.background` |
+| Surface / cards | `#0a1f3d` (alt `#081b36`) | `colors.surface` |
+| Primary | `#1c6cff` | `colors.primary` |
+| Primary bright / soft | `#3d82ff` / soft rgba wells | `primaryBright`, `primarySoft` |
+| Text primary | `#f0f4fa` | `colors.textPrimary` |
+| Text soft / muted / secondary | slate-blues | `textSoft`, `textMuted`, `textSecondary` |
+| Money + | `#3dde7a` | `moneyPositive` |
+| Money − | `#ff7a8a` | `moneyNegative` |
+| Stroke | white alpha 0.07 / 0.12 | `stroke`, `strokeStrong` |
+| Card radius | ~18 | `radii.card` |
+| Field / CTA height | **52** | `space[52]`, `BUTTON_HEIGHT` |
+| **Copilot accents** (section chips) | Blue `#1c6cff`, Green `#00cc4b`, Orange `#f68002`, Pink `#ff33aa`, Red `#ff4433` + soft fills | `accent*`, `settingsSectionAccents` |
+| Switch | Soft on-track (not neon primary); distinct off track + thumbs | `switchTrack*` / `switchThumb*` |
 
-| UI element | Rule |
-|------------|------|
-| **Chrome** | Full-screen route **or** full-height modal over the form (same dark shell as app). Title optional (e.g. “Amount” or the field label). |
-| **Display** | Large result / current entry; optional expression subline. Currency symbol optional on result. Color: positive → green, negative → soft red (§28.2). |
-| **Keypad** | Digits `0–9`, decimal `.` (hidden or ignored in `integer` amount mode), **C** / clear, backspace, **±** (sign toggle), operators **+ − × ÷**, optional **=**. |
-| **Confirm** | Prominent **green tick** control (solid darker green, consistent with Save pill). Applies finite result → closes → updates field. Disabled when result invalid (e.g. ÷0). |
-| **Discard** | Prominent **red cross** control (solid darker red, consistent with Cancel pill). Closes with **no** change to the amount field. |
-| **Layout** | Tick and cross always reachable (footer or top bar pair); equal visual weight; do not rely on Android back alone for discard (back = same as red cross). |
-| **Accessibility** | Large hit targets; labels “Confirm amount” / “Discard calculation”. |
+Do **not** implement marketing chrome (floating 3D chips, 112px heroes, Jokker/Matter, light mode, Apple/Google login).
 
-**Component map:** `AmountField` (tap target + display) → `AmountCalculator` (keypad UI) → `domain/money` (eval + format + minor-unit round on save).
+---
 
-### 28.13 Settings root (groups + tiles)
+### 28.2 Global app chrome
+
+| Element | Rule |
+|---------|------|
+| **App name** | Placeholder **`Expense Manager`** (`ui/branding.ts` → `APP_NAME`). Change only there when product name is final. |
+| **In-screen header (`AppHeader`)** | **Always** show app name as small **eyebrow** above the **screen title** (same spacing as original “Your money” layout — do not add a second centered brand row that pushes content down). Optional trailing **HeaderIconButton** (circular ring border). |
+| **Tab screens** | `headerShown: false`; `AppHeader` + `Screen` with top safe edge. All tabs must share the **same header vertical start** so switching feels stable. |
+| **Stack screens** | Native stack header; title = screen name (e.g. New account, Account types). Back affordance. Body uses `Screen` with left/right/bottom edges as needed. |
+| **Screen shell** | `Screen`: dark bg, horizontal pad 16, optional scroll. |
+| **Bottom tab bar** | Floating pill; **only** routes in the allowlist: **Home**, **Settings**. **Never** show Accounts/Masters as a tab. Future: **CC Tracker**. Equal-width slots. |
+| **Empty states** | `EmptyState`: icon well + title + body + optional primary CTA. |
+| **Keyboard** | Forms: keyboard-aware scroll so focused fields stay above keyboard; keyboard closed = normal (no forced empty scroll). |
+
+---
+
+### 28.3 Money & date display (global)
+
+| Rule | Detail |
+|------|--------|
+| **Currency** | Symbol from profile (default ₹) + amount format `indian` \| `western` \| `integer`. |
+| **Decimals** | Max **2** when not integer; live grouping in amount fields. |
+| **Colors** | + green; − soft red; zero neutral. Transfer amounts neutral unless signed. |
+| **Credit cards** | Positive number = outstanding; **never** say “owed”. |
+| **Dates** | Storage always **ISO `YYYY-MM-DD`**. Display via profile format. Fields may show `date · Day` (weekday after middle-dot). |
+
+---
+
+### 28.4 Shared interactive patterns (global)
+
+#### Buttons (`Button`)
+
+| Variant | Use |
+|---------|-----|
+| **primary** | Default blue CTA |
+| **success** | Save / confirm — solid darker green + white text |
+| **warning** | Cancel / dismiss without save — solid **amber yellow** + white text |
+| **danger** | **Delete / destructive only** — solid red + white text; always pair with a confirm warning |
+| **secondary / ghost** | Lower emphasis |
+
+Equal-width footer pairs when Cancel + Save share a row; transparent footer bg; explicit height (`BUTTON_HEIGHT`).
+
+#### Text / amount / date fields
+
+| Component | Rule |
+|-----------|------|
+| **FieldLabel** | Uppercase name; optional `(helper)` same line, normal case. |
+| **TextField** | Dark inset, 1.5 stroke, radius md, min height 52. |
+| **AmountField** | Currency prefix; live format; integer mode → number pad; else decimal pad. Tap may open calculator (§28.6). |
+| **DateField** | Side-well calendar (24px icon, primary accent on **right** of well); typed entry + **library calendar sheet** (`react-native-ui-datepicker`). **Toolbar:** Cancel (bordered pill) · title **Select date** (not the field label) · **Today** (bordered pill, same chrome as Cancel — border on **inner View** for Android). **Today** only jumps the grid to this month (does not save). **Tap a day** commits the field and closes (no Done). Today-cell outline in the grid; selected day solid primary. ISO storage; display format + optional weekday in-field (` · Mon`). No separate weekday line under the field. |
+| **SelectField** | Single select: field shows value (or placeholder) + chevron; tap opens bottom sheet (search if many options). Options may show badges (e.g. **CC ✓** when type has credit-card behaviour). Replaces overflow pills for account type on the account form. |
+| **Toggle** | Custom animated switch; on/off must read as different (muted blue on, dark slate off); size ~15% under default iOS; spring animation. |
+| **Icon / emoji field** | Same side-well as date; preview in well (light text for letters/digits); free-type **one grapheme**; red **×** on the right of the field clears; **no** suggested emoji chips / None pill. |
+
+#### Manage-list row (Settings list CRUD — accounts, account types, future masters)
+
+**One recipe for all manage lists** so Accounts and Account types stay consistent:
+
+| Element | Rule |
+|---------|------|
+| **Toolbar** | Label `Sort:` + **A→Z** / **Z→A** pills (border on **inner View**, surface fill, `textMuted` border — Android-safe) + spacer + circular **Add** `HeaderIconButton`. |
+| **Hint** | One muted line under toolbar (drag / drop behaviour). |
+| **Card row** | Surface + **1.5** `strokeStrong` + `radii.card`; vertical pad ~12. |
+| **Body** | Tap opens edit (form or modal). Leading content left-aligned. |
+| **Top-right trail** | **›** chevron and **☰** drag handle **side-by-side at top-right** (not a tall right rail that steals width from body). |
+| **Drag** | `react-native-sortables` (or equivalent): custom handle only; insert strategy; visible drop indicator (dashed primary border). |
+| **Persist** | On drop / A→Z: UPDATE `sort_order` only (dense 0…n−1); no delete/recreate rows for reorder. |
+| **Order scope** | **Flat list** for global order (Home + pickers). Do not group rows by type on the manage list if that breaks global sort — type is shown **on the card** instead. |
+
+#### Account surface card (Home / summary cards — `AccountCard`)
+
+| Element | Rule |
+|---------|------|
+| Surface | Same card chrome as manage rows (1.5 stroke). |
+| Type | Optional uppercase label (Home may show type; manage list shows type as card header line). |
+| Name | Bold; ~**15% larger** than body `lg` (≈18). |
+| Glyph | `EmojiIcon` well; letter/digit icons use **light** text color. |
+| Home extras | Balance (colored) + period I/E/T cells with amount + txn count (zeros until transactions ship). |
+
+---
+
+### 28.5 Form field chrome (side-well detail)
+
+| Pattern | Rule |
+|---------|------|
+| **Side-well field** | Height **52**; left tinted well (`primarySoft`); **3px primary accent on the RIGHT edge of the well**; text fills remainder. |
+| **No redundant sections** | Do not title a block “Opening” above “Opening balance”. Prefer short section labels only when needed (e.g. Card details, Icon). |
+| **Footer actions** | One row: **Cancel** yellow (`warning`) · **Delete** red (`danger`, edit/CRUD only + confirm warning) · **Save** green (`success`); equal-width pills when sharing a row. |
+
+---
+
+### 28.6 Overflow pills, list order, amount calculator
+
+#### Overflow pill row (§28.10 legacy / tags)
+
+Still valid for **tags** and multi-select chips: fit + **…** sheet; order = `sort_order`. **Account type on the account form uses SelectField** (§28.4), not pills.
+
+#### List order
+
+See **§12.9**. Manage UI: A→Z / Z→A + drag (§28.4 manage-list row).
+
+#### Amount calculator
+
+| UI | Rule |
+|----|------|
+| Open | Tap AmountField |
+| Keypad | Digits, decimal (if allowed), **+ − × ÷**, clear, backspace, **±** |
+| Confirm | Green tick → commit → close |
+| Discard | Red cross / back → no change |
+| Signed | Negative finals allowed; form rules still on Save |
+
+---
+
+### 28.7 Settings root (groups + tiles + accents)
 
 Matches **§12.10**.
 
 | Rule | Detail |
 |------|--------|
-| **Layout** | Scrollable root: **section group labels** + **card/group of tappable rows**. |
-| **Tile row** | Leading icon (optional) · title · **trailing current value** (muted) · chevron. |
-| **Forbidden on root** | Full radio lists for date/amount formats; full master CRUD tables; multi-line option dumps. Those live on **detail** screens only. |
-| **Detail screens** | Standard stack push; header title = setting name; body = the control (radios with examples, list + A→Z/drag, form, etc.). |
-| **Empty / coming soon** | Muted tile with no navigation **or** tile opens a short “coming soon” detail — do not expand placeholders as full option lists on root. |
+| **Layout** | Scroll: group labels + card of tiles. |
+| **Tile** | Leading icon well (section accent) · title · trailing summary · chevron if navigable. |
+| **Section accent** | Data=blue, Display=orange, Masters=green, Coming soon=pink (`settingsSectionAccents`). Label color + left accent bar + icon soft fill + border tint. |
+| **Forbidden on root** | Expanded radios, full master tables, multi-option dumps. |
+| **Detail** | Stack push; header = tile title. |
+| **Muted tiles** | Coming soon / non-navigable: reduced opacity; no chevron. |
+
+---
+
+### 28.8 Screen: Onboarding
+
+| | |
+|--|--|
+| **Entry** | `/onboarding` when mode unset |
+| **Chrome** | `Screen` scroll; no tab bar |
+| **Content** | Mode cards Offline / Online; Continue primary CTA |
+| **Global** | Tokens, buttons only — no second design system |
+
+---
+
+### 28.9 Screen: Home
+
+| | |
+|--|--|
+| **Entry** | Tab Home |
+| **Chrome** | `AppHeader` title **Overview** + search icon; period control; liquid total card |
+| **Accounts** | Ordered by `accounts.sort_order` (same as Masters → Accounts). Cards per §28.4 Account surface card. |
+| **Manage link** | Deep-link to **Settings → Accounts** (`/settings/accounts`), not a tab. |
+| **Empty** | `EmptyState` → Add account |
+| **Deltas only** | Period dropdown; I/E/T stats on cards (may be zero until txs). |
+
+---
+
+### 28.10 Screen: Settings root
+
+| | |
+|--|--|
+| **Entry** | Tab Settings |
+| **Chrome** | `AppHeader` title **Settings** |
+| **Groups** | Data · Display · Masters · Coming soon (§28.7 accents) |
+| **Masters tiles** | Accounts (summary count); Account types (summary count) |
+| **Deltas only** | Tile summaries and routes; no inline pickers |
+
+---
+
+### 28.11 Screen: Date format / Amount format (detail)
+
+| | |
+|--|--|
+| **Entry** | Settings → Display tiles |
+| **Chrome** | Stack title; list of options with sample + radio/selected state |
+| **Deltas only** | Option lists and examples; field chrome from §28.4–28.5 if any |
+
+---
+
+### 28.12 Screen: Account types manage
+
+| | |
+|--|--|
+| **Entry** | Settings → Masters → Account types |
+| **Chrome** | Stack title **Account types**; manage-list pattern §28.4 |
+| **Row body** | Name + meta (System/Custom · Card) |
+| **Edit** | Modal: name (system locked), **Toggle** credit-card behaviour; footer row **Cancel** (yellow) · **Delete** (red, non-system only) · **Save** (green); Delete → confirm warning (accounts using type go blank) |
+| **Order** | Flat drag + A→Z/Z→A → `account_types.sort_order` |
+
+---
+
+### 28.13 Screen: Accounts manage (Masters)
+
+| | |
+|--|--|
+| **Entry** | Settings → Masters → Accounts (also Home “Manage”) |
+| **Chrome** | Stack title **Accounts**; **same** manage-list chrome as Account types (§28.4) |
+| **List shape** | **Flat** (not grouped by type) so sort/drag is global for Home |
+| **Card content** | **Type** (uppercase, ~body size) · **Name** (~15% larger) · metrics grid full width under header: **Start** date + **Opening** amount · **Last txn** date + **Current** amount. Type not repeated as a group header. |
+| **Last txn** | Max `transaction_date` for account; if none → “No transactions”. |
+| **Current balance** | Until running-balance engine: equals opening when no txs (§9.3). |
+| **Order** | Flat drag + A→Z/Z→A → `accounts.sort_order`; Home uses this order |
+| **Add** | Toolbar + → `/accounts/new` |
+| **Tap row** | → `/accounts/[id]/edit` |
+
+---
+
+### 28.14 Screen: New / Edit account
+
+| | |
+|--|--|
+| **Entry** | Stack from Home empty CTA, Accounts manage Add, or card tap |
+| **Chrome** | Stack title only (**New account** / **Edit account**) — no in-body page title |
+| **Fields (order)** | Name · **Type** (`SelectField` + CC badge in sheet) · Opening/Outstanding amount · As-of date · Card block if type is card · Icon (one emoji + red clear) |
+| **No** | Basics section title; overflow type pills; emoji suggestion chips; weekday line under date |
+| **Footer** | **Cancel** (yellow) · **Delete** (red, edit only, §9.4 two warnings + Excel urge) · **Save** (green) — same row |
+| **Keyboard** | Keyboard-aware scroll for all fields |
+
+---
+
+### 28.15 Screens: Transactions (form / list / detail) — target
+
+Unchanged product rules: §10.4b, §10.12. Visual: global §28.0–28.5 + ledger density ≥10 cards; type tints; master icons once.
+
+---
+
+### 28.16 Component & file map (shipped)
+
+| Concern | Module |
+|---------|--------|
+| Tokens / accents | `ui/theme/tokens.ts` |
+| App name | `ui/branding.ts` |
+| Header / icon button | `ui/components/AppHeader.tsx` |
+| Brand (if needed) | `ui/components/AppBrand.tsx` *(optional; prefer AppHeader eyebrow)* |
+| Screen / Empty / Button | `Screen`, `EmptyState`, `Button` |
+| Fields | `FieldLabel`, `TextField`, `AmountField`, `DateField`, `SelectField`, `Toggle` |
+| Account form / card | `AccountForm`, `AccountCard` |
+| Emoji | `EmojiIcon` |
+| Tab bar | `FloatingTabBar` (allowlist routes only) |
+| Domain | `domain/money`, `domain/dates`, `domain/listOrder` |
+| Storage | `storage/local` (accounts, accountTypes, profile, dbWrite) |
+
+---
 
 ### Owner gate
 
@@ -1775,4 +1919,4 @@ Phase A coding is **underway** against this PRD. Further product changes still r
 
 Suggested phrase for new large work: **“Looks good, build it”** (or section numbers to correct, especially §9 / §12.7 / §12.10 / §27–§28).
 
-*End of PRD v4.11*
+*End of PRD v4.13*

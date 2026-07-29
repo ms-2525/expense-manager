@@ -3,7 +3,7 @@
 **PRD:** A8 · §14, §15 (hook), Excel stack §6.2  
 **Blocked by:** 04 — Masters (Global) + Others + Settings CRUD; 05 — Transactions + running balances + transfers  
 **Status:** ready-for-agent  
-**Canonical:** **PRD v4.11**
+**Canonical:** **PRD v4.13**
 
 ## Problem Statement
 
@@ -27,7 +27,7 @@ Template (Instructions + Data + sample). Import ≤1000 rows; Zod/domain validat
 
 ## Implementation Decisions
 
-- Libraries: ExcelJS + expo document picker / file system / sharing; Zod at boundary.
+- **Library-first (§5.8 / §19.1):** **ExcelJS** for read/write — do **not** hand-roll XLSX parsers. Expo document picker / file system / sharing for Android share. **Zod** at import boundary. If a better maintained Expo-friendly Excel package appears, compare and switch with identical product behavior.
 - Headers **exact** §14.5; forbidden columns as PRD.
 - Dates: Excel serial + `YYYY-MM-DD`; reject ambiguous regional text-only dates.
 - All-or-nothing; status `manual`; assign new T-ids; sort_key from file row order for same-day.
@@ -58,6 +58,7 @@ Excel hub: template, import wizard, export share. Entry from Settings/Home as a 
 - [ ] Subcategory (if present) must belong to the row’s category (§12.7); else row error / all-or-nothing fail
 - [ ] Freemium over-limit import: stub or real block wired for ticket 12
 - [ ] No success UI until storage commit path succeeds (Offline SQLite; Online after 11: cloud-first)
+- [ ] Excel via **ExcelJS** (or better evaluated replacement) + Zod — no hand-rolled XLSX engine (§19.1)
 
 ## Out of Scope
 
@@ -65,4 +66,4 @@ Master bulk import; partial import; live freemium paywall UI (12).
 
 ## Further Notes
 
-Remind Offline users to export periodically (home/settings copy). Import must resolve masters by name within scope rules; subcategories must match parent category when both columns present (§12.7).
+Remind Offline users to export periodically (home/settings copy). Import must resolve masters by name within scope rules; subcategories must match parent category when both columns present (§12.7). Canonical: **PRD v4.13**.

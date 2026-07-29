@@ -3,7 +3,7 @@
 **PRD:** A1 · §§6.2–6.3, 9.2–9.3, 9.2a–b, 27 (full schema)  
 **Blocked by:** 01 — App shell + Offline/Online first choice + dark theme  
 **Status:** implemented (awaiting phone smoke)  
-**Canonical:** **PRD v4.11**
+**Canonical:** **PRD v4.13**
 
 ## Problem Statement
 
@@ -36,6 +36,7 @@ PRD now lists **13 tables** (includes **`account_types`**). At ship time this ti
 ## Implementation Decisions
 
 - **§27** is canonical for column names; full inventory is **13 tables** after 03b lands `account_types`.
+- **Library-first (§5.8 / §19.1):** expo-sqlite for persistence; money math stays pure domain (or a decimal-safe helper) — never invent a second storage stack or float ledger path.
 - Money: **INTEGER minor units only** for ledger amounts; never IEEE float as storage type.
 - Running balance: **not stored** as source of truth; computed by `domain/money` later.
 - Profile seed includes: ₹ / INR, `fy_start_month=4`, home period month, freemium counters, `next_display_txn_seq=1`, **`date_display_format` default `DD-MM-YYYY`**, **`amount_display_format` default `indian`**.
@@ -74,4 +75,4 @@ CRUD UIs, statement-period live helpers (ticket **03**), Settings UI to change d
 
 ## Further Notes
 
-Cloud Postgres types differ slightly (uuid/timestamptz) but **column names stay identical** (§27.17). Ticket **11** must mirror **full** §27 including `account_types` + all `sort_order` columns after 03b/04.
+Cloud Postgres types differ slightly (uuid/timestamptz) but **column names stay identical** (§27.17). Ticket **11** must mirror **full** §27 including `account_types` + all `sort_order` columns after 03b/04. Canonical: **PRD v4.13**.

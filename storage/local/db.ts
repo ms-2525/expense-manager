@@ -6,10 +6,17 @@ import {
   ensureSystemAccountTypes,
   LEGACY_ACCOUNT_TYPE_CODES,
 } from './accountTypes';
+import {
+  resetDbWriteChain,
+  runDbWrite,
+  withDbTransaction,
+  type AppDatabase,
+} from './dbWrite';
 import { DATABASE_NAME, getCreateStatements, SCHEMA_VERSION } from './schema';
 import { buildSeedPlan } from './seed';
 
-export type AppDatabase = SQLite.SQLiteDatabase;
+export type { AppDatabase } from './dbWrite';
+export { runDbWrite, withDbTransaction } from './dbWrite';
 
 let dbPromise: Promise<AppDatabase> | null = null;
 
@@ -23,6 +30,7 @@ export function openAppDatabase(): Promise<AppDatabase> {
 /** Test helper — force a fresh connection handle next open. */
 export function resetDatabaseHandle(): void {
   dbPromise = null;
+  resetDbWriteChain();
 }
 
 async function tableColumnsLocal(
@@ -221,10 +229,12 @@ export async function ensureSeeded(
   }
 
   const plan = buildSeedPlan(dataMode);
-  await db.withTransactionAsync(async () => {
-    for (const step of plan.statements) {
-      await db.runAsync(step.sql, ...step.params);
-    }
+  await runDbWrite(async () => {
+    await withDbTransaction(db, async () => {
+      for (const step of plan.statements) {
+        await db.runAsync(step.sql, ...step.params);
+      }
+    });
   });
 
   return { userId: plan.userId, seeded: true };

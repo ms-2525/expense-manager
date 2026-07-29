@@ -11,18 +11,38 @@ import {
 
 import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
 
-type Variant = 'primary' | 'secondary' | 'ghost' | 'success' | 'danger';
+/**
+ * Primary CTA height — same as form fields (TextField / Amount / Date).
+ * Single source of truth for Button + EmptyState + AccountForm footer.
+ */
+export const BUTTON_HEIGHT = 52;
+
+type Variant =
+  | 'primary'
+  | 'secondary'
+  | 'ghost'
+  | 'success'
+  | 'warning'
+  | 'danger';
 
 type ButtonProps = Omit<PressableProps, 'children' | 'style'> & {
   label: string;
   variant?: Variant;
   loading?: boolean;
+  /** Width / margin only. Height is always BUTTON_HEIGHT. */
   style?: StyleProp<ViewStyle>;
 };
 
 /**
- * Action buttons. success/danger use a solid inner pill View so the fill
- * always paints (Pressable background alone can fail in flex footers).
+ * Action button.
+ *
+ * Important (Android): never size the colored pill with `flex: 1` inside
+ * Pressable — Yoga often collapses that to text height (~20px), which looks
+ * like a “tiny” button. Both shells get an explicit pixel height.
+ *
+ * Variants (PRD §28.4): success = save; warning = cancel; danger = delete.
+ * Soft tint + colored label (not neon solid fills) so footer rows stay calm
+ * on the dark navy canvas.
  */
 export function Button({
   label,
@@ -35,9 +55,18 @@ export function Button({
   const isDisabled = disabled || loading;
 
   const spinnerColor =
-    variant === 'success' || variant === 'danger' || variant === 'primary'
-      ? '#ffffff'
-      : colors.primaryBright;
+    variant === 'success'
+      ? colors.btnSuccessLabel
+      : variant === 'danger'
+        ? colors.btnDangerLabel
+        : variant === 'warning'
+          ? colors.btnWarningLabel
+          : variant === 'primary'
+            ? '#ffffff'
+            : colors.primaryBright;
+
+  const isSoftSemantic =
+    variant === 'success' || variant === 'warning' || variant === 'danger';
 
   return (
     <Pressable
@@ -47,7 +76,10 @@ export function Button({
         styles.pressable,
         isDisabled && styles.disabled,
         pressed && !isDisabled && styles.pressed,
+        // Parent may set width (flex:1) / margin — applied next.
         style,
+        // Height always wins last so nothing can shrink the CTA.
+        styles.heightLock,
       ]}
       {...rest}
     >
@@ -59,6 +91,7 @@ export function Button({
           variant === 'secondary' && styles.pillSecondary,
           variant === 'ghost' && styles.pillGhost,
           variant === 'success' && styles.pillSuccess,
+          variant === 'warning' && styles.pillWarning,
           variant === 'danger' && styles.pillDanger,
         ]}
       >
@@ -71,9 +104,12 @@ export function Button({
               variant === 'ghost' && styles.labelGhost,
               variant === 'secondary' && styles.labelSecondary,
               variant === 'primary' && styles.labelOnSolid,
-              variant === 'success' && styles.labelOnSolid,
-              variant === 'danger' && styles.labelOnSolid,
+              variant === 'success' && styles.labelSuccess,
+              variant === 'warning' && styles.labelWarning,
+              variant === 'danger' && styles.labelDanger,
+              isSoftSemantic && styles.labelSemantic,
             ]}
+            numberOfLines={1}
           >
             {label}
           </Text>
@@ -84,47 +120,57 @@ export function Button({
 }
 
 const styles = StyleSheet.create({
-  /** Outer hit target — layout (flex/margin) comes from parent `style`. */
   pressable: {
-    minHeight: space[36],
+    overflow: 'hidden',
+    borderRadius: radii.pill,
   },
-  /**
-   * Inner pill surface always owns the fill/radius so background is visible
-   * even when the Pressable is only a flex shell in a footer row.
-   */
+  heightLock: {
+    height: BUTTON_HEIGHT,
+    minHeight: BUTTON_HEIGHT,
+    maxHeight: BUTTON_HEIGHT,
+  },
+  /** Explicit height — do not use flex:1 here (collapses on Android Pressable). */
   pill: {
-    flexGrow: 1,
-    alignSelf: 'stretch',
-    minHeight: space[36],
+    height: BUTTON_HEIGHT,
+    width: '100%',
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: radii.pill,
     paddingHorizontal: space[16],
-    paddingVertical: space[6],
     overflow: 'hidden',
   },
   pillPrimary: {
     backgroundColor: colors.primary,
-    borderWidth: 2,
+    borderWidth: 1.5,
     borderColor: colors.primaryBright,
   },
   pillSecondary: {
     backgroundColor: colors.surface,
-    borderWidth: 2,
-    borderColor: 'rgba(28, 108, 255, 0.65)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(28, 108, 255, 0.45)',
   },
   pillGhost: {
     backgroundColor: 'transparent',
-    borderWidth: 2,
+    borderWidth: 1.5,
     borderColor: colors.strokeStrong,
   },
-  /** Solid darker green pill — Save */
+  /** Save — muted green well + soft label (not neon solid). */
   pillSuccess: {
-    backgroundColor: '#1a9e4a',
+    backgroundColor: colors.btnSuccessBg,
+    borderWidth: 1.5,
+    borderColor: colors.btnSuccessBorder,
   },
-  /** Solid darker red pill — Cancel */
+  /** Cancel — muted amber well. */
+  pillWarning: {
+    backgroundColor: colors.btnWarningBg,
+    borderWidth: 1.5,
+    borderColor: colors.btnWarningBorder,
+  },
+  /** Delete — muted rose well. */
   pillDanger: {
-    backgroundColor: '#c43d4f',
+    backgroundColor: colors.btnDangerBg,
+    borderWidth: 1.5,
+    borderColor: colors.btnDangerBorder,
   },
   disabled: {
     opacity: 0.45,
@@ -133,12 +179,27 @@ const styles = StyleSheet.create({
     opacity: 0.88,
   },
   label: {
-    fontSize: fontSize.body,
+    fontSize: fontSize.lg,
     fontFamily: fonts.bold,
     letterSpacing: -0.2,
+    color: colors.textPrimary,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
+  },
+  labelSemantic: {
+    fontFamily: fonts.semibold,
   },
   labelOnSolid: {
     color: '#ffffff',
+  },
+  labelSuccess: {
+    color: colors.btnSuccessLabel,
+  },
+  labelWarning: {
+    color: colors.btnWarningLabel,
+  },
+  labelDanger: {
+    color: colors.btnDangerLabel,
   },
   labelSecondary: {
     color: colors.textSoft,

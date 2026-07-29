@@ -1,6 +1,6 @@
 # Expense Manager
 
-Personal finance app (Phase A). Product rules live in `PRD/PRD.md` (**v4.11**). Design: `PRD/design-app.md` (Phase A overrides at bottom) + §28. Implementation tickets: `.scratch/phase-a/`.
+Personal finance app (Phase A). Product rules live in `PRD/PRD.md` (**v4.13**). Design: `PRD/design-app.md` (Phase A overrides at bottom) + §28. Implementation tickets: `.scratch/phase-a/` (aligned to v4.13; **library-first**).
 
 ## Stack
 

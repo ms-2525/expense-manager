@@ -17,6 +17,7 @@ export default function SettingsStackLayout() {
         contentStyle: { backgroundColor: colors.background },
       }}
     >
+      <Stack.Screen name="accounts" options={{ title: 'Accounts' }} />
       <Stack.Screen
         name="account-types"
         options={{ title: 'Account types' }}

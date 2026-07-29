@@ -15,6 +15,7 @@ type MoneyTextProps = {
   style?: StyleProp<TextStyle>;
   /** Larger balance display on cards. */
   size?: 'md' | 'lg';
+  numberOfLines?: number;
 };
 
 function colorForRole(role: MoneyColorRole): string {
@@ -30,6 +31,7 @@ export function MoneyText({
   amountDisplayFormat = DEFAULT_AMOUNT_DISPLAY_FORMAT,
   style,
   size = 'md',
+  numberOfLines,
 }: MoneyTextProps) {
   const formatted = formatMoneyMinor(
     minor,
@@ -38,6 +40,10 @@ export function MoneyText({
   );
   return (
     <Text
+      numberOfLines={numberOfLines}
+      // Shrink long amounts (e.g. multi-crore) to fit narrow card wells.
+      adjustsFontSizeToFit={numberOfLines === 1}
+      minimumFontScale={0.55}
       style={[
         styles.base,
         size === 'lg' ? styles.lg : styles.md,

@@ -2,22 +2,27 @@ import { Ionicons } from '@expo/vector-icons';
 import { type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
+import { APP_NAME } from '@/ui/branding';
+import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
 
 type AppHeaderProps = {
-  /** Small label above the title (e.g. “Your money”). */
-  eyebrow?: string;
   title: string;
   /** Optional trailing actions (icon buttons). */
   right?: ReactNode;
 };
 
-/** Single in-screen header — use with native `headerShown: false` on tabs. */
-export function AppHeader({ eyebrow, title, right }: AppHeaderProps) {
+/**
+ * Single in-screen header — use with native `headerShown: false` on tabs.
+ * Always shows the app name (eyebrow) + screen title so every tab starts at
+ * the same vertical position when switching.
+ */
+export function AppHeader({ title, right }: AppHeaderProps) {
   return (
     <View style={styles.row}>
       <View style={styles.textCol}>
-        {eyebrow ? <Text style={styles.eyebrow}>{eyebrow}</Text> : null}
+        <Text style={styles.eyebrow} numberOfLines={1}>
+          {APP_NAME}
+        </Text>
         <Text style={styles.title} numberOfLines={1}>
           {title}
         </Text>
@@ -33,6 +38,8 @@ type HeaderIconButtonProps = {
   onPress: () => void;
 };
 
+const ICON_BTN_SIZE = space[40];
+
 export function HeaderIconButton({
   icon,
   accessibilityLabel,
@@ -46,7 +53,10 @@ export function HeaderIconButton({
       style={({ pressed }) => [styles.iconBtn, pressed && styles.iconBtnPressed]}
       hitSlop={8}
     >
-      <Ionicons name={icon} size={20} color={colors.textSoft} />
+      {/* Outer ring as its own layer — borders on Pressable are easy to miss on Android. */}
+      <View style={styles.iconBtnRing} pointerEvents="none">
+        <Ionicons name={icon} size={22} color={colors.textPrimary} />
+      </View>
     </Pressable>
   );
 }
@@ -54,15 +64,19 @@ export function HeaderIconButton({
 const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     justifyContent: 'space-between',
     gap: space[12],
     paddingTop: space[4],
     marginBottom: space[16],
+    overflow: 'visible',
   },
   textCol: {
     flex: 1,
     minWidth: 0,
+    // Prevent long titles from painting over the trailing action.
+    overflow: 'hidden',
+    marginRight: space[4],
   },
   eyebrow: {
     fontFamily: fonts.semibold,
@@ -79,21 +93,28 @@ const styles = StyleSheet.create({
   actions: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexShrink: 0,
     gap: space[8],
-    paddingTop: space[2],
+    zIndex: 1,
   },
   iconBtn: {
-    width: space[40],
-    height: space[40],
-    borderRadius: radii.sm,
+    width: ICON_BTN_SIZE,
+    height: ICON_BTN_SIZE,
+    borderRadius: ICON_BTN_SIZE / 2,
+    overflow: 'visible',
+  },
+  iconBtnRing: {
+    width: ICON_BTN_SIZE,
+    height: ICON_BTN_SIZE,
+    borderRadius: ICON_BTN_SIZE / 2,
+    borderWidth: 1,
+    // Soft navy-grey ring — lighter than textSoft, not pure white.
+    borderColor: colors.textMuted,
     backgroundColor: colors.surface,
-    borderWidth: 1.5,
-    borderColor: colors.strokeStrong,
     alignItems: 'center',
     justifyContent: 'center',
   },
   iconBtnPressed: {
-    opacity: 0.85,
-    backgroundColor: colors.surfaceHighlight,
+    opacity: 0.75,
   },
 });

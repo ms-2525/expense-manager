@@ -5,7 +5,9 @@ export {
   listTables,
   openAppDatabase,
   resetDatabaseHandle,
+  runDbWrite,
   tableColumns,
+  withDbTransaction,
   type AppDatabase,
 } from './db';
 export {
@@ -13,8 +15,13 @@ export {
   accountInputSchema,
   countAccountTransactions,
   createAccount,
+  deleteAccount,
   getAccount,
+  getAccountDeleteImpact,
   listAccounts,
+  listLastTransactionDates,
+  reorderAccounts,
+  sortAccountsAlphabetically,
   updateAccount,
   type Account,
   type AccountInput,
@@ -24,6 +31,8 @@ export {
   SYSTEM_ACCOUNT_TYPE_NAMES,
   LEGACY_ACCOUNT_TYPE_CODES,
   accountTypeInputSchema,
+  applyOrderToTypes,
+  countAccountsUsingType,
   createAccountType,
   deleteAccountType,
   ensureSystemAccountTypes,
@@ -38,6 +47,7 @@ export {
 } from './accountTypes';
 export {
   getUserProfile,
+  updateAmountDisplayFormat,
   updateDateDisplayFormat,
   type UserProfile,
 } from './profile';
@@ -49,3 +59,8 @@ export {
 } from './schema';
 export { buildSeedPlan, MASTER_TYPES } from './seed';
 export { newId, nowIso } from './ids';
+export {
+  isUniqueConstraintError,
+  userFacingErrorMessage,
+} from './sqliteErrors';
+export { buildDenseSortOrderUpdate } from './denseSortUpdate';

@@ -108,22 +108,31 @@ export default function AmountFormatSettingsScreen() {
                   accessibilityState={{ selected }}
                   disabled={saving}
                   onPress={() => void selectFormat(format)}
-                  style={({ pressed }) => [
-                    styles.formatRow,
-                    selected && styles.formatRowSelected,
-                    pressed && styles.formatRowPressed,
-                  ]}
+                  style={({ pressed }) => pressed && styles.formatRowPressed}
                 >
-                  <View style={styles.formatText}>
-                    <Text style={styles.formatTitle}>{meta.title}</Text>
-                    <Text style={styles.formatSample}>
-                      Example: ₹{meta.sample}
-                    </Text>
-                  </View>
+                  {/* Row layout on a View so text stays left and radio stays right. */}
                   <View
-                    style={[styles.radio, selected && styles.radioSelected]}
+                    style={[
+                      styles.formatRow,
+                      selected && styles.formatRowSelected,
+                    ]}
                   >
-                    {selected ? <View style={styles.radioDot} /> : null}
+                    <View style={styles.formatText}>
+                      <Text style={styles.formatTitle}>{meta.title}</Text>
+                      <Text style={styles.formatSample}>
+                        Example: ₹{meta.sample}
+                      </Text>
+                    </View>
+                    <View style={styles.radioSlot}>
+                      <View
+                        style={[
+                          styles.radio,
+                          selected && styles.radioSelected,
+                        ]}
+                      >
+                        {selected ? <View style={styles.radioDot} /> : null}
+                      </View>
+                    </View>
                   </View>
                 </Pressable>
               </View>
@@ -138,7 +147,8 @@ export default function AmountFormatSettingsScreen() {
 
 const styles = StyleSheet.create({
   scroll: {
-    paddingBottom: space[24],
+    paddingTop: space[16],
+    paddingBottom: space[32],
   },
   centered: {
     flex: 1,
@@ -146,7 +156,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   intro: {
-    marginBottom: space[12],
+    marginBottom: space[16],
     marginHorizontal: space[4],
     fontFamily: fonts.regular,
     fontSize: fontSize.md,
@@ -163,11 +173,13 @@ const styles = StyleSheet.create({
   divider: {
     height: StyleSheet.hairlineWidth,
     backgroundColor: colors.strokeStrong,
+    alignSelf: 'stretch',
   },
   formatRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: space[14],
+    paddingVertical: space[16],
+    paddingHorizontal: space[16],
     gap: space[12],
   },
   formatRowSelected: {
@@ -178,17 +190,29 @@ const styles = StyleSheet.create({
   },
   formatText: {
     flex: 1,
+    minWidth: 0,
+    justifyContent: 'center',
   },
   formatTitle: {
     fontFamily: fonts.bold,
     fontSize: fontSize.base,
+    lineHeight: space[20],
     color: colors.textPrimary,
   },
   formatSample: {
     marginTop: space[4],
     fontFamily: fonts.regular,
     fontSize: fontSize.sm,
+    lineHeight: 18,
     color: colors.textMuted,
+  },
+  /** Fixed right column so the control never drops under the text. */
+  radioSlot: {
+    width: space[32],
+    flexShrink: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'center',
   },
   radio: {
     width: space[22],
@@ -209,7 +233,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primaryBright,
   },
   error: {
-    marginTop: space[12],
+    marginTop: space[16],
+    marginHorizontal: space[4],
     fontFamily: fonts.medium,
     fontSize: fontSize.sm,
     color: colors.moneyNegative,

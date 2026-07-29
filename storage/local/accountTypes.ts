@@ -1,19 +1,26 @@
 /**
  * Account types storage seam (PRD §9.1, §27.3b).
- * Name is the natural key; card behaviour via is_credit_card.
+ *
+ * Order model (keep it simple):
+ * - The list is ordered top → bottom by `sort_order` (0 = top).
+ * - UI holds that list in memory (cache). Drag / A→Z rewrites positions
+ *   0..n-1 and persists only `sort_order` — no timestamps involved.
+ * - `created_at` / `updated_at` columns may still exist in SQLite for
+ *   schema compatibility; the app does not read or depend on them.
  */
 
 import { z } from 'zod';
 
 import {
   applyAlphabeticalSortOrders,
-  assignDenseSortOrders,
   nextSortOrder,
   type SortDirection,
 } from '@/domain/listOrder';
 
-import type { AppDatabase } from './db';
+import { runDbWrite, withDbTransaction, type AppDatabase } from './dbWrite';
+import { buildDenseSortOrderUpdate } from './denseSortUpdate';
 import { nowIso } from './ids';
+import { isUniqueConstraintError } from './sqliteErrors';
 
 /** System seed names — fixed; cannot delete. */
 export const SYSTEM_ACCOUNT_TYPE_NAMES = [
@@ -34,14 +41,14 @@ export const LEGACY_ACCOUNT_TYPE_CODES: Record<string, SystemAccountTypeName> =
     credit_card: 'Credit card',
   };
 
+/** App-facing type — order is `sortOrder` only (top = 0). */
 export type AccountTypeRow = {
   userId: string;
   name: string;
   isSystem: boolean;
   isCreditCard: boolean;
+  /** Position in the list: 0 = top. */
   sortOrder: number;
-  createdAt: string;
-  updatedAt: string;
 };
 
 type DbRow = {
@@ -50,8 +57,6 @@ type DbRow = {
   is_system: number;
   is_credit_card: number;
   sort_order: number;
-  created_at: string;
-  updated_at: string;
 };
 
 function mapRow(row: DbRow): AccountTypeRow {
@@ -61,8 +66,6 @@ function mapRow(row: DbRow): AccountTypeRow {
     isSystem: row.is_system === 1,
     isCreditCard: row.is_credit_card === 1,
     sortOrder: row.sort_order,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
   };
 }
 
@@ -77,22 +80,13 @@ export const accountTypeInputSchema = z.object({
 
 export type AccountTypeInput = z.infer<typeof accountTypeInputSchema>;
 
-function isUniqueNameError(error: unknown): boolean {
-  const message = error instanceof Error ? error.message : String(error);
-  return (
-    /unique/i.test(message) ||
-    /constraint/i.test(message) ||
-    message.includes('idx_account_types_user_name') ||
-    message.includes('PRIMARY KEY')
-  );
-}
-
 export async function listAccountTypes(
   db: AppDatabase,
   userId: string,
 ): Promise<AccountTypeRow[]> {
   const rows = await db.getAllAsync<DbRow>(
-    `SELECT * FROM account_types
+    `SELECT user_id, name, is_system, is_credit_card, sort_order
+     FROM account_types
      WHERE user_id = ?
      ORDER BY sort_order ASC, lower(name) ASC`,
     userId,
@@ -106,7 +100,9 @@ export async function getAccountType(
   name: string,
 ): Promise<AccountTypeRow | null> {
   const row = await db.getFirstAsync<DbRow>(
-    `SELECT * FROM account_types WHERE user_id = ? AND name = ?`,
+    `SELECT user_id, name, is_system, is_credit_card, sort_order
+     FROM account_types
+     WHERE user_id = ? AND name = ?`,
     userId,
     name,
   );
@@ -190,7 +186,7 @@ export async function createAccountType(
       now,
     );
   } catch (error) {
-    if (isUniqueNameError(error)) {
+    if (isUniqueConstraintError(error)) {
       throw new Error('An account type with this name already exists.');
     }
     throw error;
@@ -240,67 +236,67 @@ export async function updateAccountType(
   const now = nowIso();
 
   try {
-    await db.withTransactionAsync(async () => {
-      if (nextName !== existing.name) {
-        // Insert new row, cascade accounts, delete old (PK is user_id+name).
-        await db.runAsync(
-          `INSERT INTO account_types (
-            user_id, name, is_system, is_credit_card, sort_order, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-          userId,
-          nextName,
-          existing.isSystem ? 1 : 0,
-          nextIsCard ? 1 : 0,
-          existing.sortOrder,
-          existing.createdAt,
-          now,
-        );
-        await db.runAsync(
-          `UPDATE accounts SET type = ?, updated_at = ?
-           WHERE user_id = ? AND type = ?`,
-          nextName,
-          now,
-          userId,
-          existing.name,
-        );
-        await db.runAsync(
-          `DELETE FROM account_types WHERE user_id = ? AND name = ?`,
-          userId,
-          existing.name,
-        );
-      } else {
-        await db.runAsync(
-          `UPDATE account_types SET
-            is_credit_card = ?,
-            updated_at = ?
-           WHERE user_id = ? AND name = ?`,
-          nextIsCard ? 1 : 0,
-          now,
-          userId,
-          existing.name,
-        );
-      }
+    await runDbWrite(async () => {
+      await withDbTransaction(db, async () => {
+        if (nextName !== existing.name) {
+          // Insert new row, cascade accounts, delete old (PK is user_id+name).
+          // Placeholder timestamps only satisfy NOT NULL schema columns.
+          await db.runAsync(
+            `INSERT INTO account_types (
+              user_id, name, is_system, is_credit_card, sort_order, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+            userId,
+            nextName,
+            existing.isSystem ? 1 : 0,
+            nextIsCard ? 1 : 0,
+            existing.sortOrder,
+            now,
+            now,
+          );
+          await db.runAsync(
+            `UPDATE accounts SET type = ?, updated_at = ?
+             WHERE user_id = ? AND type = ?`,
+            nextName,
+            now,
+            userId,
+            existing.name,
+          );
+          await db.runAsync(
+            `DELETE FROM account_types WHERE user_id = ? AND name = ?`,
+            userId,
+            existing.name,
+          );
+        } else {
+          await db.runAsync(
+            `UPDATE account_types SET is_credit_card = ?
+             WHERE user_id = ? AND name = ?`,
+            nextIsCard ? 1 : 0,
+            userId,
+            existing.name,
+          );
+        }
 
-      // If type is no longer card-kind, clear card fields on accounts.
-      if (!nextIsCard) {
-        await db.runAsync(
-          `UPDATE accounts SET
-            credit_limit_minor = NULL,
-            billing_cycle_day = NULL,
-            payment_due_day = NULL,
-            updated_at = ?
-           WHERE user_id = ? AND type = ?`,
-          now,
-          userId,
-          nextName,
-        );
-      }
+        // If type is no longer card-kind, clear card fields on accounts.
+        if (!nextIsCard) {
+          await db.runAsync(
+            `UPDATE accounts SET
+              credit_limit_minor = NULL,
+              billing_cycle_day = NULL,
+              payment_due_day = NULL,
+              updated_at = ?
+             WHERE user_id = ? AND type = ?`,
+            now,
+            userId,
+            nextName,
+          );
+        }
+      });
     });
   } catch (error) {
     if (error instanceof Error && error.message.startsWith('System')) {
       throw error;
     }
-    if (isUniqueNameError(error)) {
+    if (isUniqueConstraintError(error)) {
       throw new Error('An account type with this name already exists.');
     }
     throw error;
@@ -311,6 +307,20 @@ export async function updateAccountType(
     throw new Error('Account type was not updated. Please try again.');
   }
   return updated;
+}
+
+/** How many accounts currently use this type name (for delete warnings). */
+export async function countAccountsUsingType(
+  db: AppDatabase,
+  userId: string,
+  typeName: string,
+): Promise<number> {
+  const row = await db.getFirstAsync<{ c: number }>(
+    `SELECT COUNT(*) AS c FROM accounts WHERE user_id = ? AND type = ?`,
+    userId,
+    typeName,
+  );
+  return row?.c ?? 0;
 }
 
 /**
@@ -330,74 +340,90 @@ export async function deleteAccountType(
   }
 
   const now = nowIso();
-  await db.withTransactionAsync(async () => {
-    await db.runAsync(
-      `UPDATE accounts SET
-        type = NULL,
-        credit_limit_minor = NULL,
-        billing_cycle_day = NULL,
-        payment_due_day = NULL,
-        updated_at = ?
-       WHERE user_id = ? AND type = ?`,
-      now,
-      userId,
-      name,
-    );
-    await db.runAsync(
-      `DELETE FROM account_types WHERE user_id = ? AND name = ?`,
-      userId,
-      name,
-    );
+  await runDbWrite(async () => {
+    await withDbTransaction(db, async () => {
+      await db.runAsync(
+        `UPDATE accounts SET
+          type = NULL,
+          credit_limit_minor = NULL,
+          billing_cycle_day = NULL,
+          payment_due_day = NULL,
+          updated_at = ?
+         WHERE user_id = ? AND type = ?`,
+        now,
+        userId,
+        name,
+      );
+      await db.runAsync(
+        `DELETE FROM account_types WHERE user_id = ? AND name = ?`,
+        userId,
+        name,
+      );
+    });
   });
 }
 
-/** Persist full order after drag (dense 0..n-1). */
+/**
+ * Persist list order only.
+ *
+ * IMPORTANT: This is a pure UPDATE of `sort_order`.
+ * It does NOT delete or recreate account type rows.
+ * (Delete/insert only happens when you rename a type, because the PK is name.)
+ *
+ * Top of list → sort_order 0, next → 1, …
+ */
 export async function reorderAccountTypes(
   db: AppDatabase,
   userId: string,
   orderedNames: string[],
 ): Promise<void> {
-  const assignments = assignDenseSortOrders(orderedNames);
-  const now = nowIso();
-  await db.withTransactionAsync(async () => {
-    for (const { id: name, sortOrder } of assignments) {
-      await db.runAsync(
-        `UPDATE account_types SET sort_order = ?, updated_at = ?
-         WHERE user_id = ? AND name = ?`,
-        sortOrder,
-        now,
-        userId,
-        name,
-      );
-    }
+  if (orderedNames.length === 0) return;
+
+  const update = buildDenseSortOrderUpdate(
+    'account_types',
+    'name',
+    orderedNames,
+    userId,
+  );
+  if (!update) return;
+
+  await runDbWrite(async () => {
+    await db.runAsync(update.sql, ...update.params);
   });
 }
 
-/** One-shot A→Z or Z→A rewrite of all sort_order values. */
+/**
+ * Reorder an in-memory list by name order — keeps the same row objects
+ * (no clone). Does not touch the database.
+ */
+export function applyOrderToTypes(
+  orderedNames: string[],
+  current: AccountTypeRow[],
+): AccountTypeRow[] {
+  const byName = new Map(current.map((t) => [t.name, t]));
+  const next: AccountTypeRow[] = [];
+  for (const name of orderedNames) {
+    const row = byName.get(name);
+    if (row) next.push(row);
+  }
+  return next;
+}
+
+/** One-shot A→Z or Z→A — UPDATE sort_order only, then return list top→bottom. */
 export async function sortAccountTypesAlphabetically(
   db: AppDatabase,
   userId: string,
   direction: SortDirection,
 ): Promise<AccountTypeRow[]> {
   const types = await listAccountTypes(db, userId);
-  const assignments = applyAlphabeticalSortOrders(
+  const orderedNames = applyAlphabeticalSortOrders(
     types,
     (t) => t.name,
     (t) => t.name,
     direction,
-  );
-  const now = nowIso();
-  await db.withTransactionAsync(async () => {
-    for (const { id: name, sortOrder } of assignments) {
-      await db.runAsync(
-        `UPDATE account_types SET sort_order = ?, updated_at = ?
-         WHERE user_id = ? AND name = ?`,
-        sortOrder,
-        now,
-        userId,
-        name,
-      );
-    }
-  });
+  ).map((a) => a.id);
+  // DB: UPDATE sort_order only (no delete/insert).
+  await reorderAccountTypes(db, userId, orderedNames);
+  // Re-read so sortOrder fields match the dense 0..n-1 rewrite.
   return listAccountTypes(db, userId);
 }

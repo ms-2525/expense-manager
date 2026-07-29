@@ -303,51 +303,68 @@ Guardrails protect Dual typeface system, Soft, rounded geometry without adding u
 | Money + | `colors.moneyPositive` | `#3dde7a` (display) |
 | Money − | `colors.moneyNegative` | `#ff7a8a` (display) |
 | Save pill fill | darker green | `#1a9e4a` |
-| Cancel pill fill | darker red | `#c43d4f` |
+| Cancel pill fill | amber yellow (`warning`) | `#c9a227` |
+| Delete pill fill | solid red (`danger`) | `#c43d4f` |
 | Field height | `space[52]` | 52 |
 | Compact footer pill | `space[36]` | 36 min height |
+| Copilot accents | `accentBlue/Green/Orange/Pink/Red` + soft | Settings section chips |
+| Settings section map | `settingsSectionAccents` | Data=blue, Display=orange, Masters=green, Soon=pink |
+| App name | `APP_NAME` in `ui/branding.ts` | `Expense Manager` (placeholder) |
+
+### Design contract (do not re-specify per screen)
+
+**Canonical detail:** `PRD/PRD.md` **§28.0–28.7**.  
+Screens only document **deltas** (layout order, special fields). Implementers reuse:
+
+1. **AppHeader** — app name eyebrow + title (shared height on all tabs).  
+2. **Tab bar** — Home · Settings only (CC Tracker later; never Accounts).  
+3. **Buttons / fields / SelectField / Toggle / side-wells** — §28.4–28.5.  
+4. **Manage-list rows** — one chrome for Accounts + Account types (toolbar rings, card border, › ☰ top-right, sortables).  
+5. **Settings root** — groups + tiles + section accents.  
+
+### Library-first (owner preference)
+
+**Do not reinvent the wheel.** Prefer **existing maintained libraries** for calendars, drag reorder, Excel, validation, etc. (PRD §5.8, §19.1).
+
+- For a given use case there may be **several** suitable libraries — shortlist, try against Android + Expo + §28 theme, and **pick the best fit**.  
+- Examples in Phase A: **`react-native-sortables`** (manage-list drag), **`react-native-ui-datepicker`** (DateField calendar sheet).  
+- Replace a library when product UX outgrows it; do not paper over with fragile custom hacks.
 
 ### Form field patterns (accounts + reusable)
 
-1. **Labels** — `FieldLabel`: `FIELD NAME (helper in brackets)` on one line; helper is normal case.  
-2. **No redundant section titles** — e.g. no “Opening” above “Opening balance”.  
-3. **Side-well controls** (DateField + Icon):
-   - Row shell: dark inset, 1.5 stroke, radius md, height 52  
-   - Left well: `primarySoft` fill, **3px primary accent on the right edge of the well**  
-   - Date: calendar icon **centered** in well, size **24**  
-   - Icon: emoji centered (or “—” when empty)  
-4. **AmountField** — currency prefix + formatted value; **tap opens amount calculator** (§9.2c / §28.12), not system decimal keyboard.  
-5. **Amount calculator** — full-screen/modal keypad: digits, **+ − × ÷**, live result; **green tick** commits to field; **red cross** discards; **negative finals allowed**; decimal-safe eval in `domain/money`.  
-6. **DateField** — picker + typed entry; storage ISO only.  
-7. **Footer actions** — equal X gutters; Cancel = solid red pill + white text; Save = solid green pill + white text; short footer strip; transparent footer bg so pills paint.  
-8. **Card extras** — Billing cycle → live statement period; Payment grace period → live due example (calendar-safe).  
-9. **Overflow pills** — Account type (and later tags): as many as fit + **…** full chooser; order = saved `sort_order` (PRD §28.10).  
-10. **Account types** — User-managed names (seed Bank/Cash/Wallet/Credit card); delete clears account type to blank.  
-11. **List order** — On every manage list: **A→Z** / **Z→A** one-shot + drag-and-drop; all pickers follow that order (§12.9 / §28.11).  
-12. **Settings root** — Groups + tiles with current-value summary + chevron; **edit only on detail screens** (§12.10 / §28.13). No expanded format radios or master lists on root.  
-13. **Subcategories** — Category-specific; manage under parent; form picker filtered by selected category (§12.7).
+1. **Labels** — `FieldLabel`: `FIELD NAME (helper in brackets)` one line.  
+2. **No redundant section titles.**  
+3. **Side-well** Date + Icon: height 52; well + **right** primary accent; calendar 24.  
+4. **AmountField** — calculator entry when shipped (§9.2c).  
+5. **DateField** — ISO storage; display + optional ` · weekday` **in** the field; sheet title **Select date**; toolbar **Cancel** · **Today** (bordered pills; border on inner View); **Today** jumps month only; **tap day** commits + closes; library: `react-native-ui-datepicker`.  
+6. **Type** — **SelectField** sheet (+ CC badge); not overflow pills on account form.  
+7. **Icon** — one grapheme; red clear ×; no chips.  
+8. **Toggle** — animated; distinct on/off.  
+9. **Footer** — one row: Cancel yellow · Delete red (edit/CRUD) · Save green; Delete has confirm warning(s).  
+10. **List order** — A→Z / Z→A + drag; flat lists for global order.  
+11. **Settings** — Masters holds Accounts + Account types; edit only on detail screens.  
+12. **Subcategories** — category-specific (§12.7).
 
 ### Component map (code)
 
 | UI concern | Module |
 |------------|--------|
-| Tokens | `ui/theme/tokens.ts` |
-| Buttons | `ui/components/Button.tsx` |
-| Labels / text / amount / date | `FieldLabel`, `TextField`, `AmountField`, `DateField` |
-| Amount calculator | `AmountCalculator` (+ `domain/money` eval) |
-| Account form | `ui/components/AccountForm.tsx` |
-| Account list card | `ui/components/AccountCard.tsx` |
-| Emoji resolve | `ui/components/EmojiIcon.tsx` |
-| Screen shell | `ui/components/Screen.tsx` |
-| Money / dates domain | `domain/money`, `domain/dates` |
+| Tokens / accents | `ui/theme/tokens.ts` |
+| App name | `ui/branding.ts` |
+| Header | `AppHeader`, `HeaderIconButton` |
+| Buttons / shell | `Button`, `Screen`, `EmptyState`, `FloatingTabBar` |
+| Fields | `FieldLabel`, `TextField`, `AmountField`, `DateField`, `SelectField`, `Toggle` |
+| Account form / card | `AccountForm`, `AccountCard`, `EmojiIcon` |
+| Money / dates / order | `domain/money`, `domain/dates`, `domain/listOrder` |
+| Storage | `storage/local` |
 
 ### Design file roles
 
 | File | Role |
 |------|------|
-| `PRD/PRD.md` §28 | **Canonical** product UI rules |
-| `PRD/design-app.md` (this file) | Marketing extract + **Phase A overrides** above |
+| `PRD/PRD.md` §28 | **Canonical** product UI rules (global + per-screen) |
+| `PRD/design-app.md` (this file) | Marketing extract + **Phase A overrides** |
 | `PRD/design-auth.md` | Onboarding mood only |
 | `prototype/ui-screens/UI_DECISIONS.md` | Short working mirror of §28 |
 
-*Last aligned with PRD v4.11 / accounts E2E + form chrome + account types + overflow pills + list order + amount calculator + Settings IA + category-specific subcategories.*
+*Last aligned with PRD **v4.12** — global UI contract, Masters/Accounts, SelectField/Toggle, Settings accents, Home·Settings tab bar.*

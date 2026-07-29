@@ -3,7 +3,7 @@
 **PRD:** A10 · §§7.2, 7.2.1, 6.2.2, 27 (full incl. account_types), 27.17, device_session §27.3  
 **Blocked by:** 01 — App shell; 02 — Database; 05 — Transactions (enough Offline product to sync)  
 **Status:** ready-for-agent  
-**Canonical:** **PRD v4.11**
+**Canonical:** **PRD v4.13**
 
 ## Problem Statement
 
@@ -30,6 +30,8 @@ Email/password auth (Supabase). **§7.2.1 locked sync:** every successful change
 13. As an Offline-mode user, I want no forced cloud, so that phone-only use stays simple.
 
 ## Implementation Decisions
+
+- **Library-first (§5.8 / §19.1):** **Supabase** JS client + **TanStack Query** for server state (stack §6.2). Do not invent a custom sync engine, CRDT, or hand-rolled auth client.
 
 ### Auth
 

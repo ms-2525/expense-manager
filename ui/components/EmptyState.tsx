@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { Button } from '@/ui/components/Button';
+import { BUTTON_HEIGHT, Button } from '@/ui/components/Button';
 import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
 
 type EmptyStateProps = {
@@ -27,7 +27,15 @@ export function EmptyState({
       <Text style={styles.title}>{title}</Text>
       <Text style={styles.body}>{body}</Text>
       {actionLabel && onAction ? (
-        <Button label={actionLabel} onPress={onAction} style={styles.cta} />
+        // Spacing lives on this wrapper — margin on Button's Pressable style
+        // is easy to lose in style-array merges / parent stretch.
+        <View style={styles.ctaWrap}>
+          <Button
+            label={actionLabel}
+            onPress={onAction}
+            style={styles.cta}
+          />
+        </View>
       ) : null}
     </View>
   );
@@ -41,6 +49,7 @@ const styles = StyleSheet.create({
     borderColor: colors.strokeStrong,
     padding: space[24],
     alignItems: 'center',
+    alignSelf: 'stretch',
   },
   iconWell: {
     width: space[52],
@@ -60,14 +69,21 @@ const styles = StyleSheet.create({
   },
   body: {
     marginTop: space[8],
+    marginBottom: 0,
     fontFamily: fonts.regular,
     fontSize: fontSize.body,
     lineHeight: space[22],
     color: colors.textMuted,
     textAlign: 'center',
   },
-  cta: {
-    marginTop: space[20],
+  /** Gap between body text and Add account — clear, independent of Button. */
+  ctaWrap: {
+    marginTop: space[40],
     alignSelf: 'stretch',
+    width: '100%',
+  },
+  cta: {
+    width: '100%',
+    height: BUTTON_HEIGHT,
   },
 });

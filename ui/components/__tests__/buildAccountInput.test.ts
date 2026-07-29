@@ -1,6 +1,6 @@
 import type { AccountTypeRow } from '@/storage/local/accountTypes';
 
-import { buildAccountInput } from '../AccountForm';
+import { buildAccountInput } from '../buildAccountInput';
 
 const TYPES: AccountTypeRow[] = [
   {
@@ -9,8 +9,6 @@ const TYPES: AccountTypeRow[] = [
     isSystem: true,
     isCreditCard: false,
     sortOrder: 0,
-    createdAt: 't',
-    updatedAt: 't',
   },
   {
     userId: 'u',
@@ -18,8 +16,6 @@ const TYPES: AccountTypeRow[] = [
     isSystem: true,
     isCreditCard: false,
     sortOrder: 1,
-    createdAt: 't',
-    updatedAt: 't',
   },
   {
     userId: 'u',
@@ -27,8 +23,6 @@ const TYPES: AccountTypeRow[] = [
     isSystem: true,
     isCreditCard: true,
     sortOrder: 3,
-    createdAt: 't',
-    updatedAt: 't',
   },
 ];
 

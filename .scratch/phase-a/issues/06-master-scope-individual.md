@@ -3,7 +3,7 @@
 **PRD:** A5 · §§12.7, 12.8, 12.10, 9.5, 27 master_scope_settings, 28.13  
 **Blocked by:** 05 — Transactions + running balances + transfers  
 **Status:** ready-for-agent  
-**Canonical:** **PRD v4.11**
+**Canonical:** **PRD v4.13**
 
 ## Problem Statement
 
@@ -27,7 +27,8 @@ Five independent scope switches. Global→Individual clones masters to each acco
 
 ## Implementation Decisions
 
-- Five switches on a **Settings detail tile** under Masters (e.g. **Master scope**) per §12.10 / §28.13 — not five expanded controls on root Settings.
+- **Library-first (§5.8 / §19.1):** use shared **Toggle** chrome for scope switches; no custom switch reinvented. Domain owns conversion pure logic.
+- Five switches on a **Settings detail tile** under Masters (e.g. **Master scope**) per §12.10 / §28.7 — not five expanded controls on root Settings.
 - Conversions per §12.8 with warnings; unique name rules per type.
 - Dropdown resolution matrix §12.8.
 - Subcategories remain **category-specific** after clone (parent `category_id` still required; clone graph category→subs per account).

@@ -1,3 +1,6 @@
+// Must be first — gesture-handler native setup (Expo Go / RNGH 2.x).
+import 'react-native-gesture-handler';
+
 import {
   Manrope_400Regular,
   Manrope_500Medium,

@@ -3,11 +3,10 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import {
-  FLOATING_TAB_BAR_HEIGHT,
   FloatingTabBar,
   type FloatingTabBarProps,
 } from '@/ui/components/FloatingTabBar';
-import { colors, layout, space } from '@/ui/theme/tokens';
+import { colors } from '@/ui/theme/tokens';
 
 export default function TabsLayout() {
   const { mode, isLoading } = useDataMode();
@@ -24,10 +23,6 @@ export default function TabsLayout() {
     return <Redirect href="/onboarding" />;
   }
 
-  // Reserve space so list content isn’t hidden under the floating pill.
-  const contentBottomPad =
-    FLOATING_TAB_BAR_HEIGHT + layout.extraBottomPadding + space[16];
-
   return (
     <Tabs
       tabBar={(props) => (
@@ -36,9 +31,9 @@ export default function TabsLayout() {
       screenOptions={{
         // One title only — in-screen AppHeader owns the chrome (no double headers).
         headerShown: false,
+        // Full-height scenes: clearance is scroll padding on Home/Settings, not a fixed empty strip.
         sceneStyle: {
           backgroundColor: colors.background,
-          paddingBottom: contentBottomPad,
         },
       }}
     >
@@ -50,17 +45,21 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="accounts"
-        options={{
-          title: 'Accounts',
-          tabBarLabel: 'Accounts',
-        }}
-      />
-      <Tabs.Screen
         name="settings"
         options={{
           title: 'Settings',
           tabBarLabel: 'Settings',
+        }}
+      />
+      {/*
+        Accounts live under Settings → Masters. Keep route for redirects only —
+        never show in the tab bar (future bar: Home · Settings · CC Tracker).
+      */}
+      <Tabs.Screen
+        name="accounts"
+        options={{
+          href: null,
+          title: 'Accounts',
         }}
       />
     </Tabs>

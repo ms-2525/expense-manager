@@ -3,7 +3,7 @@
 **PRD:** A11 · §15, profile freemium columns §27.2, Settings tile optional §12.10  
 **Blocked by:** 05 — Transactions; 09 — Excel; 10 — Recurring  
 **Status:** ready-for-agent  
-**Canonical:** **PRD v4.11**
+**Canonical:** **PRD v4.13**
 
 ## Problem Statement
 
@@ -24,6 +24,7 @@ Count creates: manual save, each import row, each recurring occurrence. Do not c
 
 ## Implementation Decisions
 
+- **Library-first (§5.8 / §19.1):** pure domain module — no billing SDK yet. RevenueCat (or chosen IAP lib) is later; compare providers when monetization ships.
 - Domain: `domain/freemium` owns counting and checks.
 - Wire into manual create (05 path), import (09), catch-up (10).
 - `lifetime_creates_used`, `lifetime_creates_limit`, `plan_tier` on profile.

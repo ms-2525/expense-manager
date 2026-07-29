@@ -3,7 +3,7 @@
 **PRD:** A12 · §§7.4–7.5, 9.4, 12.10, 17, 28, 28.13, PIN on profile  
 **Blocked by:** 03 — Accounts; 05 — Transactions; 11 — Online auth/sync (for cloud wipe)  
 **Status:** ready-for-agent  
-**Canonical:** **PRD v4.11**
+**Canonical:** **PRD v4.13**
 
 ## Problem Statement
 
@@ -24,11 +24,12 @@ Account delete: two warnings, urge Excel, cascade txs/transfers, recalc remainin
 
 ## Implementation Decisions
 
-- Account delete §9.4: cascade including transfers touching account; recalc remaining.
+- **Library-first (§5.8 / §19.1 / §28.0):** PIN hashing via a maintained crypto/hash approach (platform-safe); polish must not invent alternate calendars, drag lists, or form chrome — reassert shipped libs (**DateField** / **sortables** / ExcelJS paths).
+- Account delete §9.4: cascade including transfers touching account; recalc remaining. (Edit-form delete + two warnings may already exist from **03** — complete cascade / urge Excel / Settings danger tiles here if incomplete.)
 - Cloud wipe §7.4; local wipe §7.5.
 - PIN: hash in `pin_hash`; optional; lock on open.
 - Do not implement Offline→Online migration wizard (later).
-- Polish pass against §17 and **§28** (including field chrome / Cancel-Save pills / money colors / **amount calculator** tick·cross if any drift from §9.2c).
+- Polish pass against §17 and **§28** (DateField library UX, **Cancel yellow / Delete red / Save green**, money colors, **amount calculator** tick·cross if any drift from §9.2c, tab bar Home·Settings only).
 - PIN and destructive actions as Settings **tiles** under Security / Danger zone (§12.10) — not expanded on root.
 
 ## Testing Decisions
@@ -48,8 +49,12 @@ All destructive paths + PIN + polish pass.
 - [ ] Optional PIN hashed + lock UX on open; PIN entry via Settings tile (not root dump)
 - [ ] Polish: English UI; default ₹; 2 decimals; dark theme consistency; mode shown read-only
 - [ ] Polish: primary screens still match §28 form chrome and money colors (no accidental second UI system)
+- [ ] Polish: footer buttons = Cancel yellow / Delete red / Save green (§28.4–28.5)
+- [ ] Polish: DateField still library sheet UX (§28.4); no regress to system-only dialog without product UX
 - [ ] Polish: Settings root still **groups + tiles** only (§12.10) after PIN/delete tiles land
+- [ ] Polish: tab bar still **Home · Settings** only (§28.2)
 - [ ] No silent success on destructive actions
+- [ ] No reinvented wheels where libraries already cover the need (§19.1)
 
 ## Out of Scope
 
@@ -57,4 +62,4 @@ Migration Offline→Online wizard; formal legal privacy copy (pre-launch open it
 
 ## Further Notes
 
-Completes Phase A acceptance: cloud delete path, account delete warnings, English/₹/UI bar, Settings hub polish (§12.10).
+Completes Phase A acceptance: cloud delete path, account delete warnings, English/₹/UI bar, Settings hub polish (§12.10). Canonical: **PRD v4.13**.

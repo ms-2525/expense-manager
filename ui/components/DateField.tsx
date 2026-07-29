@@ -1,17 +1,17 @@
 import { Ionicons } from '@expo/vector-icons';
-import DateTimePicker, {
-  type DateTimePickerEvent,
-} from '@react-native-community/datetimepicker';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Modal,
-  Platform,
   Pressable,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import DateTimePicker, {
+  useDefaultStyles,
+  type DateType,
+} from 'react-native-ui-datepicker';
 
 import {
   DateFormatError,
@@ -28,6 +28,9 @@ import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
 /** ~10% larger than the previous 22px glyph for clearer tap affordance. */
 const CALENDAR_ICON_SIZE = 24;
 
+/** Day cell hit target — keeps today border / selected fill as a clear circle. */
+const DAY_SIZE = 36;
+
 type DateFieldProps = {
   label: string;
   /** Storage ISO YYYY-MM-DD. */
@@ -41,8 +44,12 @@ type DateFieldProps = {
 };
 
 /**
- * Emoji-style control: calendar icon opens picker; text field for manual entry.
- * Storage remains ISO; display uses profile format.
+ * Calendar well + typed entry. Storage stays ISO; display uses profile format.
+ * Picker: `react-native-ui-datepicker` in a themed sheet (Android + web).
+ *
+ * - Tap a day → write field + close (no Done).
+ * - Toolbar: Cancel · title · Today (Today only jumps the grid; user taps a day to pick).
+ * - Toolbar pill borders live on an **inner View** (Android-safe; Pressable alone often drops borders).
  */
 export function DateField({
   label,
@@ -54,12 +61,19 @@ export function DateField({
   maximumDate,
   onChangeIso,
 }: DateFieldProps) {
+  const defaultStyles = useDefaultStyles('dark');
   const [open, setOpen] = useState(false);
-  const [iosDraft, setIosDraft] = useState<Date | null>(null);
+  /**
+   * Calendar highlight while open (not the committed field until a day is tapped).
+   * Today only moves this for navigation; commit happens on day press.
+   */
+  const [highlightIso, setHighlightIso] = useState(valueIso || todayIsoLocal());
+  /**
+   * Remount key so open / Today always show the correct month for `highlightIso`.
+   */
+  const [calendarKey, setCalendarKey] = useState(0);
   const [text, setText] = useState(() =>
-    valueIso
-      ? formatIsoForDisplay(valueIso, dateDisplayFormat, { withWeekday: false })
-      : '',
+    valueIso ? formatIsoForDisplay(valueIso, dateDisplayFormat) : '',
   );
   const [textError, setTextError] = useState<string | null>(null);
 
@@ -68,62 +82,172 @@ export function DateField({
       setText('');
       return;
     }
-    setText(
-      formatIsoForDisplay(valueIso, dateDisplayFormat, { withWeekday: false }),
-    );
+    setText(formatIsoForDisplay(valueIso, dateDisplayFormat));
     setTextError(null);
   }, [valueIso, dateDisplayFormat]);
 
-  const weekdayHint = (() => {
-    try {
-      if (!valueIso) return null;
-      return formatIsoForDisplay(valueIso, dateDisplayFormat, {
-        withWeekday: true,
-      });
-    } catch {
-      return null;
-    }
-  })();
-
-  const pickerValue = isoToLocalDate(valueIso || todayIsoLocal());
-
-  function openPicker() {
-    if (!editable) return;
-    setIosDraft(pickerValue);
-    setOpen(true);
-  }
+  const calendarStyles = useMemo(
+    () => ({
+      ...defaultStyles,
+      day: {
+        width: DAY_SIZE,
+        height: DAY_SIZE,
+        borderRadius: DAY_SIZE / 2,
+        alignItems: 'center' as const,
+        justifyContent: 'center' as const,
+      },
+      day_label: {
+        color: colors.textPrimary,
+        fontFamily: fonts.medium,
+        fontSize: fontSize.md,
+      },
+      today: {
+        width: DAY_SIZE,
+        height: DAY_SIZE,
+        borderRadius: DAY_SIZE / 2,
+        borderWidth: 2,
+        borderColor: colors.primaryBright,
+        backgroundColor: 'transparent',
+        alignItems: 'center' as const,
+        justifyContent: 'center' as const,
+      },
+      today_label: {
+        color: colors.primaryBright,
+        fontFamily: fonts.semibold,
+        fontSize: fontSize.md,
+      },
+      selected: {
+        width: DAY_SIZE,
+        height: DAY_SIZE,
+        borderRadius: DAY_SIZE / 2,
+        backgroundColor: colors.primary,
+        borderWidth: 2,
+        borderColor: colors.primary,
+        alignItems: 'center' as const,
+        justifyContent: 'center' as const,
+      },
+      selected_label: {
+        color: '#ffffff',
+        fontFamily: fonts.bold,
+        fontSize: fontSize.md,
+      },
+      outside_label: {
+        color: colors.textMuted,
+      },
+      weekday_label: {
+        color: colors.textMuted,
+        fontFamily: fonts.medium,
+        fontSize: fontSize.sm,
+        textTransform: 'uppercase' as const,
+      },
+      month_selector_label: {
+        color: colors.textPrimary,
+        fontFamily: fonts.semibold,
+        fontSize: fontSize.base,
+      },
+      year_selector_label: {
+        color: colors.textPrimary,
+        fontFamily: fonts.semibold,
+        fontSize: fontSize.base,
+      },
+      button_prev_image: {
+        tintColor: colors.primaryBright,
+      },
+      button_next_image: {
+        tintColor: colors.primaryBright,
+      },
+      month: {
+        borderColor: colors.strokeStrong,
+        borderWidth: 1,
+        borderRadius: radii.md,
+      },
+      month_label: {
+        color: colors.textPrimary,
+        fontFamily: fonts.medium,
+      },
+      year: {
+        borderColor: colors.strokeStrong,
+        borderWidth: 1,
+        borderRadius: radii.md,
+      },
+      year_label: {
+        color: colors.textPrimary,
+        fontFamily: fonts.medium,
+      },
+      selected_month: {
+        backgroundColor: colors.primary,
+        borderColor: colors.primary,
+      },
+      selected_month_label: {
+        color: '#ffffff',
+        fontFamily: fonts.bold,
+      },
+      selected_year: {
+        backgroundColor: colors.primary,
+        borderColor: colors.primary,
+      },
+      selected_year_label: {
+        color: '#ffffff',
+        fontFamily: fonts.bold,
+      },
+      active_year: {
+        borderColor: colors.primaryBright,
+        borderWidth: 1.5,
+      },
+      active_year_label: {
+        color: colors.primaryBright,
+        fontFamily: fonts.semibold,
+      },
+    }),
+    [defaultStyles],
+  );
 
   function commitIso(iso: string) {
     onChangeIso(iso);
-    setText(
-      formatIsoForDisplay(iso, dateDisplayFormat, { withWeekday: false }),
-    );
+    setText(formatIsoForDisplay(iso, dateDisplayFormat));
     setTextError(null);
   }
 
-  function commitFromPicker(date: Date) {
-    commitIso(localDateToIso(date));
+  /** Local today, clamped to min/max when set. */
+  function todayIsoClamped(): string {
+    let today = isoToLocalDate(todayIsoLocal());
+    if (minimumDate && today.getTime() < minimumDate.getTime()) {
+      today = minimumDate;
+    }
+    if (maximumDate && today.getTime() > maximumDate.getTime()) {
+      today = maximumDate;
+    }
+    return localDateToIso(today);
   }
 
-  function onAndroidChange(event: DateTimePickerEvent, date?: Date) {
+  function openPicker() {
+    if (!editable) return;
+    const startIso = valueIso || todayIsoLocal();
+    setHighlightIso(startIso);
+    setCalendarKey((k) => k + 1);
+    setOpen(true);
+  }
+
+  function cancelPicker() {
     setOpen(false);
-    if (event.type === 'dismissed' || !date) return;
-    commitFromPicker(date);
   }
 
-  function onIosChange(_event: DateTimePickerEvent, date?: Date) {
-    if (date) setIosDraft(date);
+  /**
+   * Jump the grid to today's month. Does **not** write the field —
+   * user taps a day (including today) to select and close.
+   */
+  function jumpToToday() {
+    const iso = todayIsoClamped();
+    setHighlightIso(iso);
+    setCalendarKey((k) => k + 1);
   }
 
-  function confirmIos() {
-    if (iosDraft) commitFromPicker(iosDraft);
+  /** Day tap → commit field + close sheet. */
+  function onPickerChange({ date }: { date: DateType }) {
+    const iso = dateTypeToIso(date);
+    if (!iso) return;
+    commitIso(iso);
     setOpen(false);
-    setIosDraft(null);
-  }
-
-  function cancelIos() {
-    setOpen(false);
-    setIosDraft(null);
   }
 
   function onChangeText(next: string) {
@@ -149,14 +273,17 @@ export function DateField({
     }
   }
 
+  const highlightDate = useMemo(
+    () => isoToLocalDate(highlightIso),
+    [highlightIso],
+  );
+
   return (
     <View style={styles.wrap}>
       <FieldLabel label={label} hint={hint} />
 
-      {/* Same shell as Icon field: tinted well (left) + text; blue accent on well right. */}
       <View style={[styles.field, !editable && styles.fieldDisabled]}>
         <View style={styles.iconWell}>
-          {/* Accent drawn absolute so it does not shrink the centering box */}
           <View style={styles.iconWellAccent} pointerEvents="none" />
           <Pressable
             accessibilityRole="button"
@@ -182,78 +309,97 @@ export function DateField({
           onBlur={commitText}
           onSubmitEditing={commitText}
           editable={editable}
-          placeholder={formatIsoForDisplay(
-            '2026-01-05',
-            dateDisplayFormat,
-            { withWeekday: false },
-          )}
+          placeholder={formatIsoForDisplay('2026-01-05', dateDisplayFormat)}
           placeholderTextColor={colors.textMuted}
           autoCapitalize="none"
           autoCorrect={false}
           style={styles.input}
         />
       </View>
-      {weekdayHint && !textError ? (
-        <Text style={styles.weekday}>{weekdayHint}</Text>
-      ) : null}
       {textError ? <Text style={styles.error}>{textError}</Text> : null}
 
-      {Platform.OS === 'android' && open ? (
-        <DateTimePicker
-          value={pickerValue}
-          mode="date"
-          display="default"
-          onChange={onAndroidChange}
-          minimumDate={minimumDate}
-          maximumDate={maximumDate}
-        />
-      ) : null}
+      <Modal
+        visible={open}
+        transparent
+        animationType="fade"
+        onRequestClose={cancelPicker}
+      >
+        <Pressable style={styles.sheetBackdrop} onPress={cancelPicker} />
+        <View style={styles.sheet}>
+          <View style={styles.sheetToolbar}>
+            {/* Border on inner View — Android Pressable often drops borderWidth. */}
+            <Pressable
+              onPress={cancelPicker}
+              accessibilityRole="button"
+              accessibilityLabel="Cancel"
+              style={({ pressed }) => pressed && styles.toolbarPressed}
+            >
+              <View style={[styles.toolbarPill, styles.toolbarPillCancel]}>
+                <Text style={styles.toolbarCancelLabel}>Cancel</Text>
+              </View>
+            </Pressable>
 
-      {Platform.OS === 'ios' || Platform.OS === 'web' ? (
-        <Modal
-          visible={open}
-          transparent
-          animationType={Platform.OS === 'ios' ? 'slide' : 'fade'}
-          onRequestClose={cancelIos}
-        >
-          <Pressable style={styles.iosBackdrop} onPress={cancelIos} />
-          <View style={styles.iosSheet}>
-            <View style={styles.iosToolbar}>
-              <Pressable
-                onPress={cancelIos}
-                style={[styles.iosAction, styles.iosActionBorder]}
-                accessibilityRole="button"
-              >
-                <Text style={styles.iosCancel}>Cancel</Text>
-              </Pressable>
-              <Text style={styles.iosTitle}>{label}</Text>
-              <Pressable
-                onPress={confirmIos}
-                style={[
-                  styles.iosAction,
-                  styles.iosActionBorder,
-                  styles.iosDoneBtn,
-                ]}
-                accessibilityRole="button"
-              >
-                <Text style={styles.iosDone}>Done</Text>
-              </Pressable>
-            </View>
+            <Text style={styles.sheetTitle}>Select date</Text>
+
+            <Pressable
+              onPress={jumpToToday}
+              accessibilityRole="button"
+              accessibilityLabel="Jump to today"
+              style={({ pressed }) => pressed && styles.toolbarPressed}
+            >
+              <View style={[styles.toolbarPill, styles.toolbarPillToday]}>
+                <Text style={styles.toolbarTodayLabel}>Today</Text>
+              </View>
+            </Pressable>
+          </View>
+
+          <View style={styles.calendarWrap}>
             <DateTimePicker
-              value={iosDraft ?? pickerValue}
-              mode="date"
-              display="spinner"
-              onChange={onIosChange}
-              minimumDate={minimumDate}
-              maximumDate={maximumDate}
-              themeVariant="dark"
-              style={styles.iosPicker}
+              key={calendarKey}
+              mode="single"
+              date={highlightDate}
+              onChange={onPickerChange}
+              minDate={minimumDate}
+              maxDate={maximumDate}
+              styles={calendarStyles}
+              showOutsideDays
+              weekdaysFormat="min"
+              navigationPosition="around"
             />
           </View>
-        </Modal>
-      ) : null}
+        </View>
+      </Modal>
     </View>
   );
+}
+
+/** Normalize library DateType → storage ISO (local civil date). */
+function dateTypeToIso(date: DateType): string | null {
+  if (date == null) return null;
+  if (date instanceof Date) {
+    return localDateToIso(date);
+  }
+  if (typeof date === 'string') {
+    if (/^\d{4}-\d{2}-\d{2}/.test(date)) {
+      return date.slice(0, 10);
+    }
+    const parsed = new Date(date);
+    if (!Number.isNaN(parsed.getTime())) return localDateToIso(parsed);
+    return null;
+  }
+  if (typeof date === 'number') {
+    const parsed = new Date(date);
+    if (!Number.isNaN(parsed.getTime())) return localDateToIso(parsed);
+    return null;
+  }
+  if (
+    typeof date === 'object' &&
+    'toDate' in date &&
+    typeof (date as { toDate: () => Date }).toDate === 'function'
+  ) {
+    return localDateToIso((date as { toDate: () => Date }).toDate());
+  }
+  return null;
 }
 
 const styles = StyleSheet.create({
@@ -273,10 +419,6 @@ const styles = StyleSheet.create({
   fieldDisabled: {
     opacity: 0.55,
   },
-  /**
-   * Matches Icon emoji well: soft blue tint + primary accent on the RIGHT edge.
-   * Accent is absolute so the icon centers in the full 52×52 well (not skewed by border).
-   */
   iconWell: {
     width: space[52],
     minWidth: space[52],
@@ -304,7 +446,6 @@ const styles = StyleSheet.create({
   iconWellPressed: {
     backgroundColor: 'rgba(28, 108, 255, 0.32)',
   },
-  /** Ionicons calendar can sit optically high; nudge into true visual center. */
   calendarGlyph: {
     textAlign: 'center',
     marginTop: 1,
@@ -321,23 +462,17 @@ const styles = StyleSheet.create({
     paddingVertical: 0,
     includeFontPadding: false,
   },
-  weekday: {
-    marginTop: space[6],
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.sm,
-    color: colors.primaryBright,
-  },
   error: {
     marginTop: space[6],
     fontFamily: fonts.medium,
     fontSize: fontSize.sm,
     color: colors.moneyNegative,
   },
-  iosBackdrop: {
+  sheetBackdrop: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.55)',
   },
-  iosSheet: {
+  sheet: {
     backgroundColor: colors.surface,
     borderTopLeftRadius: radii.card,
     borderTopRightRadius: radii.card,
@@ -345,7 +480,7 @@ const styles = StyleSheet.create({
     borderColor: colors.strokeStrong,
     paddingBottom: space[24],
   },
-  iosToolbar: {
+  sheetToolbar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -354,37 +489,48 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.strokeStrong,
   },
-  iosTitle: {
+  sheetTitle: {
     fontFamily: fonts.semibold,
     fontSize: fontSize.base,
     color: colors.textSoft,
   },
-  iosAction: {
+  /**
+   * Pill shell — border/fill on this View (not Pressable) so Android draws the stroke.
+   * Same recipe as A→Z / Z→A on manage lists.
+   */
+  toolbarPill: {
+    minWidth: space[72],
+    minHeight: space[36],
     paddingVertical: space[6],
     paddingHorizontal: space[12],
     borderRadius: radii.pill,
-    minWidth: space[72],
-    alignItems: 'center',
-  },
-  iosActionBorder: {
     borderWidth: 1.5,
-    borderColor: colors.strokeStrong,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  iosDoneBtn: {
+  toolbarPillCancel: {
+    borderColor: colors.strokeStrong,
+    backgroundColor: colors.surface,
+  },
+  toolbarPillToday: {
     borderColor: colors.primaryBright,
     backgroundColor: colors.primarySoft,
   },
-  iosCancel: {
+  toolbarCancelLabel: {
     fontFamily: fonts.semibold,
     fontSize: fontSize.base,
     color: colors.textMuted,
   },
-  iosDone: {
+  toolbarTodayLabel: {
     fontFamily: fonts.bold,
     fontSize: fontSize.base,
     color: colors.primaryBright,
   },
-  iosPicker: {
-    alignSelf: 'center',
+  toolbarPressed: {
+    opacity: 0.75,
+  },
+  calendarWrap: {
+    paddingHorizontal: space[12],
+    paddingTop: space[8],
   },
 });

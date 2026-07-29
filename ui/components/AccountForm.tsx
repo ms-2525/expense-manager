@@ -1,24 +1,20 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useMemo, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
-import { z } from 'zod';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 
 import {
-  assertIsoDate,
-  DateFormatError,
   parseBillingCycleDayInput,
   parsePaymentGraceDaysInput,
   paymentDueFromGraceLabel,
-  requireBillingCycleDay,
-  requirePaymentGraceDays,
   statementPeriodFromBillingCycleDay,
   todayIsoLocal,
   type DateDisplayFormat,
@@ -27,35 +23,25 @@ import {
 import {
   DEFAULT_AMOUNT_DISPLAY_FORMAT,
   minorToAmountInput,
-  MoneyFormatError,
-  parseAmountToMinor,
   type AmountDisplayFormat,
 } from '@/domain/money';
-import { accountInputSchema, type Account, type AccountInput } from '@/storage/local';
+import type { Account, AccountInput } from '@/storage/local';
 import type { AccountTypeRow } from '@/storage/local/accountTypes';
 import { AmountField } from '@/ui/components/AmountField';
-import { Button } from '@/ui/components/Button';
-import { DateField } from '@/ui/components/DateField';
-import { SUGGESTED_ACCOUNT_EMOJI } from '@/ui/components/EmojiIcon';
 import {
-  OverflowPillRow,
-  type OverflowPillOption,
-} from '@/ui/components/OverflowPillRow';
+  buildAccountInput,
+  isCardType,
+  type AccountFormValues,
+} from '@/ui/components/buildAccountInput';
+import { BUTTON_HEIGHT, Button } from '@/ui/components/Button';
+import { DateField } from '@/ui/components/DateField';
+import { SelectField, type SelectOption } from '@/ui/components/SelectField';
 import { TextField } from '@/ui/components/TextField';
+import { firstGrapheme } from '@/ui/text/firstGrapheme';
 import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
 
-export type AccountFormValues = {
-  name: string;
-  /** Type name or null for blank. */
-  type: string | null;
-  openingBalance: string;
-  /** Storage ISO YYYY-MM-DD. */
-  openingAsOfDate: string;
-  creditLimit: string;
-  billingCycleDay: string;
-  paymentDueDay: string;
-  icon: string | null;
-};
+export type { AccountFormValues } from '@/ui/components/buildAccountInput';
+export { buildAccountInput } from '@/ui/components/buildAccountInput';
 
 type AccountFormProps = {
   initial?: Account | null;
@@ -69,6 +55,12 @@ type AccountFormProps = {
   amountDisplayFormat?: AmountDisplayFormat;
   onSubmit: (input: AccountInput) => Promise<void>;
   onCancel?: () => void;
+  /**
+   * Edit only — when set, shows red Delete in the footer row (masters CRUD).
+   * Parent runs PRD §9.4 two-warning flow before calling storage.
+   */
+  onDelete?: () => void;
+  deleting?: boolean;
 };
 
 function fromAccount(
@@ -108,125 +100,6 @@ function emptyValues(defaultType: string | null): AccountFormValues {
   };
 }
 
-function isCardType(
-  typeName: string | null,
-  accountTypes: AccountTypeRow[],
-): boolean {
-  if (!typeName) return false;
-  return accountTypes.find((t) => t.name === typeName)?.isCreditCard ?? false;
-}
-
-/** Zod form shape — required strings before domain conversion to minor/ISO. */
-const accountFormValuesSchema = z.object({
-  name: z.string().trim().min(1, 'Name is required.').max(80, 'Name is too long.'),
-  type: z
-    .string()
-    .trim()
-    .min(1)
-    .max(40)
-    .nullable(),
-  openingBalance: z.string().trim().min(1, 'Opening balance is required.'),
-  openingAsOfDate: z.string().trim().min(1, 'As-of date is required.'),
-  creditLimit: z.string(),
-  billingCycleDay: z.string(),
-  paymentDueDay: z.string(),
-  icon: z.string().trim().min(1).max(16).nullable(),
-});
-
-function firstZodMessage(error: z.ZodError): string {
-  return error.issues[0]?.message ?? 'Could not save. Please try again.';
-}
-
-/**
- * Build storage input from form values.
- * One path: Zod form shape → domain parsers → accountInputSchema (storage).
- */
-export function buildAccountInput(
-  values: AccountFormValues,
-  accountTypes: AccountTypeRow[] = [],
-  _dateDisplayFormat: DateDisplayFormat = DEFAULT_DATE_DISPLAY_FORMAT,
-  amountDisplayFormat: AmountDisplayFormat = DEFAULT_AMOUNT_DISPLAY_FORMAT,
-): AccountInput {
-  let form: z.infer<typeof accountFormValuesSchema>;
-  try {
-    form = accountFormValuesSchema.parse(values);
-  } catch (e) {
-    if (e instanceof z.ZodError) {
-      throw new Error(firstZodMessage(e));
-    }
-    throw e;
-  }
-
-  let openingBalanceMinor: number;
-  try {
-    openingBalanceMinor = parseAmountToMinor(
-      form.openingBalance,
-      amountDisplayFormat,
-    );
-  } catch (e) {
-    if (e instanceof MoneyFormatError) {
-      throw new Error(e.message);
-    }
-    throw e;
-  }
-
-  let openingAsOfDate: string;
-  try {
-    openingAsOfDate = assertIsoDate(form.openingAsOfDate);
-  } catch (e) {
-    if (e instanceof DateFormatError) {
-      throw new Error(e.message);
-    }
-    throw e;
-  }
-
-  const isCard = isCardType(form.type, accountTypes);
-
-  let creditLimitMinor: number | null = null;
-  if (isCard && form.creditLimit.trim()) {
-    try {
-      creditLimitMinor = parseAmountToMinor(
-        form.creditLimit,
-        amountDisplayFormat,
-      );
-    } catch (e) {
-      if (e instanceof MoneyFormatError) {
-        throw new Error(`Credit limit: ${e.message}`);
-      }
-      throw e;
-    }
-    if (creditLimitMinor < 0) {
-      throw new Error('Credit limit cannot be negative.');
-    }
-  }
-
-  // Domain require* helpers — same parsers as live helpers; empty → null.
-  const billingCycleDay = isCard
-    ? requireBillingCycleDay(form.billingCycleDay)
-    : null;
-  const paymentDueDay = isCard
-    ? requirePaymentGraceDays(form.paymentDueDay)
-    : null;
-
-  try {
-    return accountInputSchema.parse({
-      name: form.name,
-      type: form.type,
-      openingBalanceMinor,
-      openingAsOfDate,
-      creditLimitMinor,
-      billingCycleDay,
-      paymentDueDay,
-      icon: form.icon,
-    });
-  } catch (e) {
-    if (e instanceof z.ZodError) {
-      throw new Error(firstZodMessage(e));
-    }
-    throw e;
-  }
-}
-
 export function AccountForm({
   initial,
   accountTypes,
@@ -238,6 +111,8 @@ export function AccountForm({
   amountDisplayFormat = DEFAULT_AMOUNT_DISPLAY_FORMAT,
   onSubmit,
   onCancel,
+  onDelete,
+  deleting = false,
 }: AccountFormProps) {
   const defaultType = accountTypes[0]?.name ?? null;
   const [values, setValues] = useState<AccountFormValues>(() =>
@@ -264,8 +139,13 @@ export function AccountForm({
     [isCard],
   );
 
-  const typeOptions: OverflowPillOption[] = useMemo(
-    () => accountTypes.map((t) => ({ value: t.name, label: t.name })),
+  const typeOptions: SelectOption[] = useMemo(
+    () =>
+      accountTypes.map((t) => ({
+        value: t.name,
+        label: t.name,
+        isCreditCard: t.isCreditCard,
+      })),
     [accountTypes],
   );
 
@@ -311,18 +191,27 @@ export function AccountForm({
 
   const displayError = localError ?? error;
 
+  // Space above keyboard: sticky footer + a bit of field clearance (not too high).
+  const footerReserve = BUTTON_HEIGHT + space[40];
+  const fieldClearance = space[36];
+
   return (
     <KeyboardAvoidingView
       style={styles.flex}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <ScrollView
+      <KeyboardAwareScrollView
         style={styles.flex}
         contentContainerStyle={styles.scroll}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
+        enableOnAndroid
+        enableAutomaticScroll
+        extraHeight={footerReserve + fieldClearance}
+        extraScrollHeight={fieldClearance}
+        keyboardOpeningTime={250}
+        enableResetScrollToCoords={false}
       >
-        <Text style={styles.section}>Basics</Text>
         <TextField
           label="Name"
           value={values.name}
@@ -332,13 +221,15 @@ export function AccountForm({
           editable={!saving}
         />
 
-        <Text style={styles.fieldLabel}>Type</Text>
-        <OverflowPillRow
+        <SelectField
+          label="Type"
           options={typeOptions}
           value={values.type}
           onChange={(type) => patch({ type })}
+          placeholder="Select account type"
           allowNone
           noneLabel="None"
+          sheetTitle="Choose type"
           disabled={saving}
         />
 
@@ -364,7 +255,6 @@ export function AccountForm({
 
         {isCard ? (
           <>
-            {/* Same pattern as Icon: title + short helper in brackets */}
             <View style={styles.iconSectionLabel}>
               <Text style={styles.sectionInline}>Card details</Text>
               <Text style={styles.sectionHint}> (optional)</Text>
@@ -416,7 +306,7 @@ export function AccountForm({
 
         <View style={styles.iconSectionLabel}>
           <Text style={styles.sectionInline}>Icon</Text>
-          <Text style={styles.sectionHint}> (Any emoji. Tap None for no icon)</Text>
+          <Text style={styles.sectionHint}> (Any emoji)</Text>
         </View>
         <View style={styles.emojiField}>
           <View style={styles.emojiWell}>
@@ -429,48 +319,38 @@ export function AccountForm({
           <TextInput
             value={values.icon ?? ''}
             onChangeText={(raw) => {
-              const next = raw.trim();
+              // Safety net for paste; native maxLength blocks extra keys when full.
+              const next = firstGrapheme(raw);
               patch({ icon: next.length > 0 ? next : null });
             }}
             placeholder="Type any emoji e.g. 🏦"
             placeholderTextColor={colors.textMuted}
             editable={!saving}
-            maxLength={16}
+            // Empty: room for one multi-unit emoji. Once set: lock to that
+            // character’s length so a second key never registers.
+            maxLength={
+              values.icon != null && values.icon.length > 0
+                ? values.icon.length
+                : 8
+            }
             autoCapitalize="none"
             autoCorrect={false}
             style={styles.emojiInput}
           />
+          {previewEmoji ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Remove icon"
+              onPress={() => patch({ icon: null })}
+              disabled={saving}
+              hitSlop={8}
+              style={styles.emojiClear}
+            >
+              <Ionicons name="close" size={20} color={colors.moneyNegative} />
+            </Pressable>
+          ) : null}
         </View>
-        <View style={styles.iconRow}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Clear icon"
-            onPress={() => patch({ icon: null })}
-            style={[
-              styles.iconChip,
-              values.icon === null && styles.iconChipSelected,
-            ]}
-            disabled={saving}
-          >
-            <Text style={styles.iconChipNone}>None</Text>
-          </Pressable>
-          {SUGGESTED_ACCOUNT_EMOJI.map((emoji) => {
-            const selected = values.icon === emoji;
-            return (
-              <Pressable
-                key={emoji}
-                accessibilityRole="button"
-                accessibilityState={{ selected }}
-                onPress={() => patch({ icon: emoji })}
-                style={[styles.iconChip, selected && styles.iconChipSelected]}
-                disabled={saving}
-              >
-                <Text style={styles.iconChipEmoji}>{emoji}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      </ScrollView>
+      </KeyboardAwareScrollView>
 
       <View style={styles.footer}>
         {displayError ? (
@@ -482,9 +362,19 @@ export function AccountForm({
           {onCancel ? (
             <Button
               label="Cancel"
-              variant="danger"
+              variant="warning"
               onPress={onCancel}
-              disabled={saving}
+              disabled={saving || deleting}
+              style={styles.footerBtn}
+            />
+          ) : null}
+          {onDelete ? (
+            <Button
+              label="Delete"
+              variant="danger"
+              onPress={onDelete}
+              loading={deleting}
+              disabled={saving || deleting}
               style={styles.footerBtn}
             />
           ) : null}
@@ -493,7 +383,7 @@ export function AccountForm({
             variant="success"
             onPress={handleSubmit}
             loading={saving}
-            disabled={saving}
+            disabled={saving || deleting}
             style={styles.footerBtn}
           />
         </View>
@@ -509,14 +399,6 @@ const styles = StyleSheet.create({
   scroll: {
     paddingTop: space[8],
     paddingBottom: space[24],
-  },
-  section: {
-    marginTop: space[8],
-    marginBottom: space[12],
-    fontFamily: fonts.bold,
-    fontSize: fontSize.base,
-    color: colors.textSoft,
-    letterSpacing: -0.2,
   },
   iconSectionLabel: {
     flexDirection: 'row',
@@ -537,14 +419,6 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     flexShrink: 1,
   },
-  fieldLabel: {
-    fontFamily: fonts.bold,
-    fontSize: fontSize['2xs'],
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
-    color: colors.textMuted,
-    marginBottom: space[8],
-  },
   statementPeriod: {
     marginTop: -space[10],
     marginBottom: space[14],
@@ -560,7 +434,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0, 8, 20, 0.45)',
     borderWidth: 1.5,
     borderColor: colors.strokeStrong,
-    marginBottom: space[12],
+    marginBottom: space[16],
     overflow: 'hidden',
   },
   emojiWell: {
@@ -574,9 +448,12 @@ const styles = StyleSheet.create({
     borderRightColor: colors.primary,
   },
   emojiWellText: {
-    fontSize: fontSize.xl,
+    // Base xl (18) + ~15% twice ≈ 24 for a clearer preview.
+    // Explicit light color so letters/digits aren’t system black on dark UI.
+    fontSize: 24,
     textAlign: 'center',
-    lineHeight: fontSize['2xl'],
+    lineHeight: 28,
+    color: colors.textPrimary,
   },
   emojiWellEmpty: {
     fontFamily: fonts.semibold,
@@ -596,33 +473,11 @@ const styles = StyleSheet.create({
     paddingVertical: 0,
     includeFontPadding: false,
   },
-  iconRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: space[8],
-    marginBottom: space[16],
-  },
-  iconChip: {
+  emojiClear: {
     width: space[44],
-    height: space[44],
-    borderRadius: radii.md,
-    backgroundColor: colors.surface,
+    alignSelf: 'stretch',
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1.5,
-    borderColor: colors.strokeStrong,
-  },
-  iconChipSelected: {
-    borderColor: colors.primary,
-    backgroundColor: colors.primarySoft,
-  },
-  iconChipNone: {
-    fontFamily: fonts.semibold,
-    fontSize: fontSize['2xs'],
-    color: colors.textMuted,
-  },
-  iconChipEmoji: {
-    fontSize: fontSize.xl,
   },
   /**
    * Footer is only a layout shelf — no opaque fill that could mask buttons.
@@ -632,23 +487,24 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.stroke,
     backgroundColor: 'transparent',
-    paddingTop: space[6],
-    paddingBottom: space[4],
+    paddingTop: space[8],
+    paddingBottom: space[8],
     gap: space[4],
-    overflow: 'visible',
+    flexShrink: 0,
   },
   footerRow: {
     flexDirection: 'row',
-    alignItems: 'stretch',
+    alignItems: 'center',
     justifyContent: 'space-between',
     gap: space[16],
     marginHorizontal: space[16],
-    overflow: 'visible',
+    height: BUTTON_HEIGHT,
+    flexShrink: 0,
   },
   footerBtn: {
     flex: 1,
     minWidth: 0,
-    minHeight: space[36],
+    height: BUTTON_HEIGHT,
   },
   error: {
     fontFamily: fonts.medium,

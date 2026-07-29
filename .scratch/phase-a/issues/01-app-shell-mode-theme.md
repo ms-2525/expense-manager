@@ -3,7 +3,7 @@
 **PRD:** A0 · §§6.2, 7 (mode choice), 17–18, 28.1, 28.6  
 **Blocked by:** None — can start immediately  
 **Status:** implemented (awaiting phone smoke)  
-**Canonical:** **PRD v4.11**
+**Canonical:** **PRD v4.13**
 
 ## Problem Statement
 
@@ -24,7 +24,9 @@ Ship an Expo (TypeScript) app with Expo Router, NativeWind dark theme (Manrope +
 ## Implementation Decisions
 
 - Stack: Expo managed, TypeScript, Expo Router, NativeWind v4, Manrope (§6.2, §28).
+- **Library-first (§5.8 / §19.1):** use Expo/community packages for navigation, fonts, and shell concerns — do not invent a custom router or theme engine.
 - Theme tokens from **§28.1** (navy background, primary blue, money green/soft red) — single theme module.
+- Tab bar allowlist (**§28.2**): **Home · Settings** only (no Accounts tab). Future CC Tracker is later.
 - `user_profile.data_mode` not required until DB ticket; may store mode in a minimal secure/local flag that **02** migrates into `user_profile`, **or** introduce sqlite only for profile row — prefer: persist mode in a way **02** owns formally; at minimum mode must survive restart.
 - Mode: chosen once; no casual flip UI (§7).
 - Online path: no Supabase auth yet (ticket **11**); choosing Online may show “account setup later” placeholder or proceed to shell with mode=online for later wiring.
@@ -48,7 +50,7 @@ App opens on Android via Expo Go; first launch Offline/Online once; dark theme p
 - [x] First-run onboarding: Offline vs Online only once (§7)
 - [x] Choice persisted across app restarts; no re-ask if already set
 - [x] Mode flag write failure shows user-visible error (no silent success)
-- [x] Placeholder navigation ready for Home / Settings later
+- [x] Placeholder navigation ready for **Home / Settings** only (§28.2 tab allowlist)
 - [x] English UI; no business money logic required yet
 
 ## Out of Scope
@@ -57,4 +59,4 @@ Auth, SQLite ledger schema, accounts, transactions, Supabase day-to-day use, PIN
 
 ## Further Notes
 
-Canonical PRD beats this file. Prototype HTML is throwaway visual reference only.
+Canonical PRD **v4.13** beats this file. Prototype HTML is throwaway visual reference only.

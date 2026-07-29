@@ -3,7 +3,7 @@
 **PRD:** A7 · §§9.2a, 11, 12.10, 17–18, 28.3, **28.13**; settings from `user_profile`  
 **Blocked by:** 05 — Transactions + running balances + transfers  
 **Status:** ready-for-agent  
-**Canonical:** **PRD v4.11**  
+**Canonical:** **PRD v4.13**  
 **Note:** This ticket establishes the **Settings hub shell** other tickets attach tiles to (04 Masters, 03b Account types, 06 Scope, 13 PIN/danger). If 04/03b ship first, they must still use drill-in tiles — then 08 consolidates root groups.
 
 ## Problem Statement
@@ -48,12 +48,13 @@ Leave room / group placeholders for Masters, Account types, Security, Danger zon
 
 ## Implementation Decisions
 
+- **Library-first (§5.8 / §19.1):** period math via **`date-fns`** inside domain (no Day.js parallel, no hand-rolled civil calendars). Prefer existing list/search components; do not invent a second Home design system.
 - Period options and rules §11.3; store last choice on `user_profile`.
 - Card stats §11.1–11.2; balances **current**, not period-end.
-- Colors §28; no owed label.
+- Colors §28; no owed label. Tab bar remains **Home · Settings** only (§28.2).
 - Search §11.4 — filters recent / navigates to ledger results as implemented.
 - Settings values: `currency_symbol`, `fy_start_month` (default 4), **`date_display_format`**, **`amount_display_format`**.
-- **Settings UX:** §12.10 / §28.13 — groups → tiles → drill-in. Root shows summary (e.g. Date format → `DD-MM-YYYY`); detail screen holds radios/examples and save.
+- **Settings UX:** §12.10 / §28.7 — groups → tiles → drill-in. Root shows summary (e.g. Date format → `DD-MM-YYYY`); detail screen holds radios/examples and save. Consolidates tiles already added by **03/03b/04**.
 - Prefs already seeded in ticket **02** and consumed by **03/05**; this ticket makes them **user-editable** under the clean IA.
 - Changing prefs must **not** migrate or rewrite transaction/account stored values.
 - Optional recent list if capacity allows.
@@ -83,12 +84,13 @@ Home dashboard + period memory + search + **clean Settings hub** (groups/tiles) 
 - [ ] Currency symbol + FY start month editable **inside** their tiles and applied
 - [ ] `date_display_format` + `amount_display_format` editable **on detail screens**; applied app-wide without rewriting storage
 - [ ] English UI consistency with shell theme
+- [ ] Period math via domain + **date-fns** (library-first; no parallel calendar stack)
 
 ## Out of Scope
 
 Charts (Phase C), net-worth formula, budgets, Online-only banners (11), changing account card grace-period semantics.  
-Master CRUD tiles (04), account types tile (03b), scope tile (06), PIN/delete tiles (13) — same IA when those tickets land.
+Master CRUD tiles (04), account types tile (03b), scope tile (06), PIN/delete tiles (13) — same IA when those tickets land (Accounts/Account types may already exist).
 
 ## Further Notes
 
-Excel backup reminder can be a light Settings/Home note here or in 09/13. Canonical: **PRD v4.11**.
+Excel backup reminder can be a light Settings/Home note here or in 09/13. Canonical: **PRD v4.13**.

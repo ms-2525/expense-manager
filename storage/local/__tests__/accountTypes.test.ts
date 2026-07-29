@@ -43,8 +43,31 @@ type AccountRow = {
 function createMemoryDb() {
   const types: TypeRow[] = [];
   const accounts: AccountRow[] = [];
+  let inTransaction = false;
 
   const db = {
+    isInTransactionSync() {
+      return inTransaction;
+    },
+
+    async execAsync(sql: string) {
+      const normalized = sql.trim().toUpperCase();
+      if (normalized.startsWith('BEGIN')) {
+        inTransaction = true;
+        return;
+      }
+      if (normalized === 'COMMIT') {
+        inTransaction = false;
+        return;
+      }
+      if (normalized === 'ROLLBACK') {
+        if (!inTransaction) {
+          throw new Error('cannot rollback - no transaction is active');
+        }
+        inTransaction = false;
+      }
+    },
+
     async getAllAsync<T>(sql: string, userId?: string): Promise<T[]> {
       if (sql.includes('FROM account_types')) {
         return types
@@ -163,23 +186,52 @@ function createMemoryDb() {
         return { changes: 1, lastInsertRowId: 0 };
       }
 
+      // Bulk reorder: CASE name WHEN ? THEN ? … WHERE user_id = ? AND name IN (…)
+      // params: (name, order)×n, userId, name×n  → length = 3n + 1
+      if (
+        sql.includes('UPDATE account_types') &&
+        sql.includes('CASE name') &&
+        sql.includes('sort_order')
+      ) {
+        const n = (params.length - 1) / 3;
+        if (!Number.isInteger(n) || n < 1) {
+          throw new Error(`Bad reorder param count: ${params.length}`);
+        }
+        const userId = params[n * 2] as string;
+        for (let i = 0; i < n; i++) {
+          const name = params[i * 2] as string;
+          const sortOrder = params[i * 2 + 1] as number;
+          const row = types.find((t) => t.user_id === userId && t.name === name);
+          if (row) {
+            row.sort_order = sortOrder;
+          }
+        }
+        return { changes: n, lastInsertRowId: 0 };
+      }
+
       if (sql.startsWith('UPDATE account_types SET sort_order')) {
-        const [sortOrder, updatedAt, userId, name] = params as [
-          number,
-          string,
-          string,
-          string,
-        ];
+        const [sortOrder, userId, name] = params as [number, string, string];
         const row = types.find((t) => t.user_id === userId && t.name === name);
         if (row) {
           row.sort_order = sortOrder;
-          row.updated_at = updatedAt;
         }
         return { changes: row ? 1 : 0, lastInsertRowId: 0 };
       }
 
-      if (sql.startsWith('UPDATE account_types SET')) {
-        const [isCard, updatedAt, userId, name] = params as [
+      if (
+        sql.startsWith('UPDATE account_types SET is_credit_card') ||
+        sql.startsWith('UPDATE account_types SET')
+      ) {
+        // Card flag only: (isCard, userId, name) or legacy (isCard, updatedAt, userId, name)
+        if (params.length === 3) {
+          const [isCard, userId, name] = params as [number, string, string];
+          const row = types.find((t) => t.user_id === userId && t.name === name);
+          if (row) {
+            row.is_credit_card = isCard;
+          }
+          return { changes: row ? 1 : 0, lastInsertRowId: 0 };
+        }
+        const [isCard, , userId, name] = params as [
           number,
           string,
           string,
@@ -188,7 +240,6 @@ function createMemoryDb() {
         const row = types.find((t) => t.user_id === userId && t.name === name);
         if (row) {
           row.is_credit_card = isCard;
-          row.updated_at = updatedAt;
         }
         return { changes: row ? 1 : 0, lastInsertRowId: 0 };
       }

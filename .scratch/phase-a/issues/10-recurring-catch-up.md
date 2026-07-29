@@ -3,7 +3,7 @@
 **PRD:** A9 · §13, freemium hooks §15  
 **Blocked by:** 05 — Transactions + running balances + transfers  
 **Status:** ready-for-agent  
-**Canonical:** **PRD v4.11**
+**Canonical:** **PRD v4.13**
 
 ## Problem Statement
 
@@ -28,6 +28,7 @@ Templates for income/expense/transfer with full pattern set. Catch-up on open cr
 
 ## Implementation Decisions
 
+- **Library-first (§5.8 / §19.1 / §28.0):** schedule math via **`date-fns`** in `domain/recurring` / `domain/dates` — no custom calendar engine. Reuse **DateField** (library sheet) and amount calculator from **05** on template forms.
 - Patterns §13.2; types §13.3; start required; end optional §13.4.
 - Catch-up §13.5: scheduled dates, not “today”; cap 24; notice.
 - Edit rules §13.6.

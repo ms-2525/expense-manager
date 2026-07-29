@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -20,18 +20,32 @@ import {
   DEFAULT_AMOUNT_DISPLAY_FORMAT,
   type AmountDisplayFormat,
 } from '@/domain/money';
-import { listAccountTypes, openAppDatabase } from '@/storage/local';
+import {
+  listAccounts,
+  listAccountTypes,
+  openAppDatabase,
+} from '@/storage/local';
 import { getUserProfile } from '@/storage/local/profile';
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import { AppHeader } from '@/ui/components/AppHeader';
+import { useTabBarScrollPadding } from '@/ui/components/FloatingTabBar';
 import { Screen } from '@/ui/components/Screen';
-import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
+import {
+  colors,
+  fonts,
+  fontSize,
+  radii,
+  settingsSectionAccents,
+  space,
+  type SettingsSectionAccent,
+} from '@/ui/theme/tokens';
 
 const SAMPLE_ISO = '2026-01-05';
 
 export default function SettingsScreen() {
   const router = useRouter();
   const { mode, userId } = useDataMode();
+  const tabBarScrollPad = useTabBarScrollPadding();
   const [dateFormat, setDateFormat] = useState<DateDisplayFormat>(
     DEFAULT_DATE_DISPLAY_FORMAT,
   );
@@ -39,6 +53,7 @@ export default function SettingsScreen() {
     DEFAULT_AMOUNT_DISPLAY_FORMAT,
   );
   const [typeSummary, setTypeSummary] = useState('—');
+  const [accountSummary, setAccountSummary] = useState('—');
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
@@ -48,16 +63,19 @@ export default function SettingsScreen() {
     }
     try {
       const db = await openAppDatabase();
-      const [profile, types] = await Promise.all([
+      const [profile, types, accounts] = await Promise.all([
         getUserProfile(db, userId),
         listAccountTypes(db, userId),
+        listAccounts(db, userId),
       ]);
       if (profile) {
         setDateFormat(profile.dateDisplayFormat);
         setAmountFormat(profile.amountDisplayFormat);
       }
-      const n = types.length;
-      setTypeSummary(n === 1 ? '1 type' : `${n} types`);
+      const nTypes = types.length;
+      setTypeSummary(nTypes === 1 ? '1 type' : `${nTypes} types`);
+      const nAccts = accounts.length;
+      setAccountSummary(nAccts === 1 ? '1 account' : `${nAccts} accounts`);
     } finally {
       setLoading(false);
     }
@@ -82,7 +100,7 @@ export default function SettingsScreen() {
   const amountSummary = AMOUNT_DISPLAY_FORMAT_LABELS[amountFormat].title;
 
   return (
-    <Screen edges={['top', 'left', 'right', 'bottom']}>
+    <Screen edges={['top', 'left', 'right']}>
       <AppHeader title="Settings" />
 
       {loading ? (
@@ -92,12 +110,15 @@ export default function SettingsScreen() {
       ) : (
         <ScrollView
           style={styles.flex}
-          contentContainerStyle={styles.scroll}
+          contentContainerStyle={{ paddingBottom: tabBarScrollPad }}
           showsVerticalScrollIndicator={false}
         >
-          <Text style={styles.groupLabel}>Data</Text>
-          <View style={styles.group}>
+          <SettingsGroup
+            label="Data"
+            accent={settingsSectionAccents.data}
+          >
             <SettingsRow
+              accent={settingsSectionAccents.data}
               icon="cloud-offline-outline"
               title="Storage mode"
               value={modeLabel}
@@ -105,16 +126,20 @@ export default function SettingsScreen() {
             />
             <View style={styles.divider} />
             <SettingsRow
+              accent={settingsSectionAccents.data}
               icon="cash-outline"
               title="Currency"
               value="₹ · INR"
               detail="Default for Phase A. Editable with home period later."
             />
-          </View>
+          </SettingsGroup>
 
-          <Text style={styles.groupLabel}>Display</Text>
-          <View style={styles.group}>
-            <SettingsTile
+          <SettingsGroup
+            label="Display"
+            accent={settingsSectionAccents.display}
+          >
+            <SettingsRow
+              accent={settingsSectionAccents.display}
               icon="calendar-outline"
               title="Date format"
               value={dateFormat}
@@ -122,31 +147,45 @@ export default function SettingsScreen() {
               onPress={() => router.push('/settings/date-format' as Href)}
             />
             <View style={styles.divider} />
-            <SettingsTile
+            <SettingsRow
+              accent={settingsSectionAccents.display}
               icon="calculator-outline"
               title="Amount format"
               value={amountSummary}
               detail="How money appears and is typed"
               onPress={() => router.push('/settings/amount-format' as Href)}
             />
-          </View>
+          </SettingsGroup>
 
-          <Text style={styles.groupLabel}>Accounts</Text>
-          <View style={styles.group}>
-            <SettingsTile
+          <SettingsGroup
+            label="Masters"
+            accent={settingsSectionAccents.masters}
+          >
+            <SettingsRow
+              accent={settingsSectionAccents.masters}
+              icon="wallet-outline"
+              title="Accounts"
+              value={accountSummary}
+              detail="Add accounts and drag to set Home order"
+              onPress={() => router.push('/settings/accounts' as Href)}
+            />
+            <View style={styles.divider} />
+            <SettingsRow
+              accent={settingsSectionAccents.masters}
               icon="pricetags-outline"
               title="Account types"
               value={typeSummary}
               detail="Add, rename, delete types and set list order"
-              onPress={() =>
-                router.push('/settings/account-types' as Href)
-              }
+              onPress={() => router.push('/settings/account-types' as Href)}
             />
-          </View>
+          </SettingsGroup>
 
-          <Text style={styles.groupLabel}>Coming soon</Text>
-          <View style={styles.group}>
+          <SettingsGroup
+            label="Coming soon"
+            accent={settingsSectionAccents.soon}
+          >
             <SettingsRow
+              accent={settingsSectionAccents.soon}
               icon="calendar-outline"
               title="Financial year"
               value="Apr start"
@@ -155,100 +194,138 @@ export default function SettingsScreen() {
             />
             <View style={styles.divider} />
             <SettingsRow
+              accent={settingsSectionAccents.soon}
               icon="lock-closed-outline"
               title="App PIN"
               value="Off"
               detail="Optional local PIN for privacy."
               muted
             />
-          </View>
+          </SettingsGroup>
         </ScrollView>
       )}
     </Screen>
   );
 }
 
+function SettingsGroup({
+  label,
+  accent,
+  children,
+}: {
+  label: string;
+  accent: SettingsSectionAccent;
+  children: ReactNode;
+}) {
+  return (
+    <>
+      <Text style={[styles.groupLabel, { color: accent.solid }]}>{label}</Text>
+      <View
+        style={[
+          styles.group,
+          {
+            borderColor: accent.border,
+            backgroundColor: colors.surface,
+          },
+        ]}
+      >
+        {/* Soft left wash of the section accent (Copilot chip energy, subdued). */}
+        <View
+          pointerEvents="none"
+          style={[styles.groupAccentWash, { backgroundColor: accent.soft }]}
+        />
+        {children}
+      </View>
+    </>
+  );
+}
+
+/**
+ * Settings list row — identical chrome for every section (Data / Display / …).
+ *
+ *   [icon]  Title                    value [›]
+ *           detail text
+ */
 function SettingsRow({
+  accent,
   icon,
   title,
   value,
   detail,
   muted,
+  onPress,
 }: {
+  accent: SettingsSectionAccent;
   icon: keyof typeof Ionicons.glyphMap;
   title: string;
   value: string;
   detail: string;
   muted?: boolean;
+  onPress?: () => void;
 }) {
-  return (
+  const iconColor = muted ? colors.textMuted : accent.solid;
+  const navigable = typeof onPress === 'function';
+
+  const content = (
     <View style={[styles.row, muted && styles.rowMuted]}>
-      <View style={styles.iconWell}>
-        <Ionicons
-          name={icon}
-          size={18}
-          color={muted ? colors.textMuted : colors.primaryBright}
-        />
+      <View
+        style={[
+          styles.iconWell,
+          {
+            backgroundColor: muted ? colors.surfaceHighlight : accent.soft,
+            borderColor: muted ? colors.strokeStrong : accent.border,
+          },
+        ]}
+      >
+        <Ionicons name={icon} size={18} color={iconColor} />
       </View>
       <View style={styles.rowBody}>
         <View style={styles.rowTop}>
-          <Text style={styles.rowTitle}>{title}</Text>
-          <Text style={styles.rowValue}>{value}</Text>
+          <Text
+            style={[styles.rowTitle, muted && styles.rowTitleMuted]}
+            numberOfLines={1}
+          >
+            {title}
+          </Text>
+          <Text
+            style={[styles.rowValue, muted && styles.rowValueMuted]}
+            numberOfLines={1}
+          >
+            {value}
+          </Text>
+          {navigable ? (
+            <Ionicons
+              name="chevron-forward"
+              size={16}
+              color={colors.textMuted}
+              style={styles.rowChevron}
+            />
+          ) : null}
         </View>
         <Text style={styles.rowDetail}>{detail}</Text>
       </View>
     </View>
   );
-}
 
-/** Drill-in tile (PRD §12.10) — title + summary + chevron; full list lives on detail. */
-function SettingsTile({
-  icon,
-  title,
-  value,
-  detail,
-  onPress,
-}: {
-  icon: keyof typeof Ionicons.glyphMap;
-  title: string;
-  value: string;
-  detail: string;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={title}
-      onPress={onPress}
-      style={({ pressed }) => [styles.row, pressed && styles.tilePressed]}
-    >
-      <View style={styles.iconWell}>
-        <Ionicons name={icon} size={18} color={colors.primaryBright} />
-      </View>
-      <View style={styles.rowBody}>
-        <View style={styles.rowTop}>
-          <Text style={styles.rowTitle}>{title}</Text>
-          <View style={styles.tileTrailing}>
-            <Text style={styles.rowValue}>{value}</Text>
-            <Ionicons
-              name="chevron-forward"
-              size={18}
-              color={colors.textMuted}
-            />
-          </View>
-        </View>
-        <Text style={styles.rowDetail}>{detail}</Text>
-      </View>
-    </Pressable>
-  );
+  if (navigable) {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${title}, ${value}`}
+        onPress={onPress}
+        style={({ pressed }) => pressed && styles.rowPressed}
+      >
+        {content}
+      </Pressable>
+    );
+  }
+
+  return content;
 }
 
 const styles = StyleSheet.create({
   flex: {
     flex: 1,
-  },
-  scroll: {
-    paddingBottom: space[24],
   },
   centered: {
     flex: 1,
@@ -261,55 +338,83 @@ const styles = StyleSheet.create({
     marginLeft: space[4],
     fontFamily: fonts.semibold,
     fontSize: fontSize.sm,
-    color: colors.textSecondary,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   group: {
     borderRadius: radii.card,
-    backgroundColor: colors.surface,
     borderWidth: 1.5,
-    borderColor: colors.strokeStrong,
     marginBottom: space[20],
     overflow: 'hidden',
+    position: 'relative',
+  },
+  groupAccentWash: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    bottom: 0,
+    width: 4,
   },
   row: {
     flexDirection: 'row',
+    alignItems: 'flex-start',
     gap: space[12],
-    padding: space[14],
+    paddingVertical: space[14],
+    paddingHorizontal: space[14],
   },
   rowMuted: {
     opacity: 0.72,
+  },
+  rowPressed: {
+    opacity: 0.9,
   },
   iconWell: {
     width: space[36],
     height: space[36],
     borderRadius: radii.sm,
-    backgroundColor: colors.primarySoft,
     borderWidth: 1.5,
-    borderColor: colors.strokeStrong,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
+    marginTop: space[2],
   },
   rowBody: {
     flex: 1,
     minWidth: 0,
+    justifyContent: 'center',
   },
   rowTop: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
     gap: space[8],
+    minHeight: space[20],
   },
   rowTitle: {
+    flex: 1,
+    minWidth: 0,
     fontFamily: fonts.semibold,
     fontSize: fontSize.base,
+    lineHeight: space[20],
     color: colors.textPrimary,
   },
+  rowTitleMuted: {
+    color: colors.textSoft,
+  },
   rowValue: {
+    flexShrink: 1,
+    maxWidth: '42%',
     fontFamily: fonts.bold,
     fontSize: fontSize.base,
+    lineHeight: space[20],
     color: colors.textSoft,
+    textAlign: 'right',
+  },
+  rowValueMuted: {
+    color: colors.textMuted,
+  },
+  rowChevron: {
+    flexShrink: 0,
+    marginLeft: -space[2],
   },
   rowDetail: {
     marginTop: space[4],
@@ -321,14 +426,6 @@ const styles = StyleSheet.create({
   divider: {
     height: StyleSheet.hairlineWidth,
     backgroundColor: colors.strokeStrong,
-    marginLeft: space[14] + space[36] + space[12],
-  },
-  tilePressed: {
-    opacity: 0.9,
-  },
-  tileTrailing: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[4],
+    alignSelf: 'stretch',
   },
 });
