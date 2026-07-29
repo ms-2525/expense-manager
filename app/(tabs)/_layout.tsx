@@ -1,5 +1,5 @@
+import { Ionicons } from '@expo/vector-icons';
 import { Redirect, Tabs } from 'expo-router';
-import { Home, Settings } from 'lucide-react-native';
 import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -68,7 +68,7 @@ export default function TabsLayout() {
           title: 'Home',
           tabBarLabel: 'Home',
           tabBarIcon: ({ color, size }) => (
-            <Home color={color} size={size ?? 22} strokeWidth={2.2} />
+            <Ionicons name="home-outline" color={color} size={size ?? 22} />
           ),
         }}
       />
@@ -78,7 +78,7 @@ export default function TabsLayout() {
           title: 'Settings',
           tabBarLabel: 'Settings',
           tabBarIcon: ({ color, size }) => (
-            <Settings color={color} size={size ?? 22} strokeWidth={2.2} />
+            <Ionicons name="settings-outline" color={color} size={size ?? 22} />
           ),
         }}
       />
