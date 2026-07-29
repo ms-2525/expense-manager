@@ -5,17 +5,19 @@ node_modules/
 .expo/
 dist/
 web-build/
+expo-env.d.ts
+.metro-health-check*
+.kotlin/
+
+# Native builds
+android/
+ios/
 *.jks
 *.p8
 *.p12
 *.key
 *.mobileprovision
 *.orig.*
-
-# Native builds
-android/app/build/
-ios/build/
-ios/Pods/
 
 # Env & secrets (never push these)
 .env
@@ -29,6 +31,9 @@ Thumbs.db
 .idea/
 .vscode/
 *.log
+npm-debug.*
+yarn-debug.*
+yarn-error.*
 
 # Test / coverage
 coverage/

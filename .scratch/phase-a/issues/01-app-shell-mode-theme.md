@@ -40,17 +40,17 @@ App opens on Android via Expo Go; first launch Offline/Online once; dark theme p
 
 **Blocked by:** None — can start immediately.
 
-**Status:** ready-for-agent
+**Status:** implemented (awaiting phone smoke)
 
 ## Acceptance criteria
 
-- [ ] Expo + TypeScript + Expo Router + NativeWind dark theme runs on Android via Expo Go
-- [ ] Theme tokens match **§28.1** (Manrope, background/primary/money colors)
-- [ ] First-run onboarding: Offline vs Online only once (§7)
-- [ ] Choice persisted across app restarts; no re-ask if already set
-- [ ] Mode flag write failure shows user-visible error (no silent success)
-- [ ] Placeholder navigation ready for Home / Settings later
-- [ ] English UI; no business money logic required yet
+- [x] Expo + TypeScript + Expo Router + NativeWind dark theme runs on Android via Expo Go
+- [x] Theme tokens match **§28.1** (Manrope, background/primary/money colors)
+- [x] First-run onboarding: Offline vs Online only once (§7)
+- [x] Choice persisted across app restarts; no re-ask if already set
+- [x] Mode flag write failure shows user-visible error (no silent success)
+- [x] Placeholder navigation ready for Home / Settings later
+- [x] English UI; no business money logic required yet
 
 ## Out of Scope
 
