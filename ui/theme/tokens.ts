@@ -26,3 +26,11 @@ export const fonts = {
   bold: 'Manrope_700Bold',
   extrabold: 'Manrope_800ExtraBold',
 } as const;
+
+/**
+ * Extra bottom breathing room above Android gesture pill / home indicator.
+ * Medium (~10px) — on top of system safe-area insets.
+ */
+export const layout = {
+  extraBottomPadding: 10,
+} as const;

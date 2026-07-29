@@ -16,7 +16,7 @@ import 'react-native-reanimated';
 import '../global.css';
 
 import { DataModeProvider } from '@/storage/mode/DataModeContext';
-import { colors } from '@/ui/theme/tokens';
+import { colors, layout } from '@/ui/theme/tokens';
 
 export { ErrorBoundary } from 'expo-router';
 
@@ -69,5 +69,7 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: colors.background,
+    // Medium gap above gesture pill / home indicator (whole app).
+    paddingBottom: layout.extraBottomPadding,
   },
 });

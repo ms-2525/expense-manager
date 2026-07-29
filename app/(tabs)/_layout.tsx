@@ -11,6 +11,7 @@ const TAB_BAR_BASE_HEIGHT = 56;
 export default function TabsLayout() {
   const { mode, isLoading } = useDataMode();
   const insets = useSafeAreaInsets();
+  // System gesture inset only; whole-app medium gap is on root layout.
   const bottomPad = Math.max(insets.bottom, Platform.OS === 'android' ? 8 : 0);
 
   if (isLoading) {
