@@ -1,25 +1,17 @@
 import { Redirect, Tabs } from 'expo-router';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { Home, Settings } from 'lucide-react-native';
+import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import { colors, fonts } from '@/ui/theme/tokens';
 
-function TabLabel({ label, focused }: { label: string; focused: boolean }) {
-  return (
-    <Text
-      style={{
-        fontFamily: focused ? fonts.semibold : fonts.regular,
-        fontSize: 12,
-        color: focused ? colors.primary : colors.textMuted,
-      }}
-    >
-      {label}
-    </Text>
-  );
-}
+const TAB_BAR_BASE_HEIGHT = 56;
 
 export default function TabsLayout() {
   const { mode, isLoading } = useDataMode();
+  const insets = useSafeAreaInsets();
+  const bottomPad = Math.max(insets.bottom, Platform.OS === 'android' ? 8 : 0);
 
   if (isLoading) {
     return (
@@ -48,30 +40,45 @@ export default function TabsLayout() {
         sceneStyle: {
           backgroundColor: colors.background,
         },
-        tabBarStyle: {
-          backgroundColor: colors.surfaceAlt,
-          borderTopColor: '#0f2748',
-          height: 64,
-          paddingBottom: 10,
-          paddingTop: 6,
-        },
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textMuted,
+        tabBarLabelStyle: {
+          fontFamily: fonts.medium,
+          fontSize: 11,
+          marginTop: 2,
+        },
+        tabBarItemStyle: {
+          paddingTop: 6,
+        },
+        tabBarStyle: {
+          backgroundColor: colors.surfaceAlt,
+          borderTopColor: 'rgba(127, 139, 164, 0.15)',
+          borderTopWidth: StyleSheet.hairlineWidth,
+          height: TAB_BAR_BASE_HEIGHT + bottomPad,
+          paddingBottom: bottomPad,
+          paddingTop: 4,
+          elevation: 0,
+          shadowOpacity: 0,
+        },
       }}
     >
       <Tabs.Screen
         name="index"
         options={{
           title: 'Home',
-          tabBarLabel: ({ focused }) => <TabLabel label="Home" focused={focused} />,
+          tabBarLabel: 'Home',
+          tabBarIcon: ({ color, size }) => (
+            <Home color={color} size={size ?? 22} strokeWidth={2.2} />
+          ),
         }}
       />
       <Tabs.Screen
         name="settings"
         options={{
           title: 'Settings',
-          tabBarLabel: ({ focused }) => (
-            <TabLabel label="Settings" focused={focused} />
+          tabBarLabel: 'Settings',
+          tabBarIcon: ({ color, size }) => (
+            <Settings color={color} size={size ?? 22} strokeWidth={2.2} />
           ),
         }}
       />
