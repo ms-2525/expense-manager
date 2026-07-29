@@ -145,7 +145,8 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     alignItems: 'center',
-    paddingHorizontal: 20,
+    // Narrow side gutters so the pill can stretch toward the screen edges.
+    paddingHorizontal: 10,
   },
   pill: {
     flexDirection: 'row',
@@ -153,8 +154,10 @@ const styles = StyleSheet.create({
     justifyContent: 'space-evenly',
     height: FLOATING_TAB_BAR_HEIGHT,
     width: '100%',
-    maxWidth: 360,
-    paddingHorizontal: 4,
+    // Use full width of the wrap (no artificial cap).
+    maxWidth: undefined,
+    // Extra inset inside the rounded ends so icons don’t hug the curve.
+    paddingHorizontal: 14,
     borderRadius: radii.pill,
     backgroundColor: colors.surface,
     borderWidth: StyleSheet.hairlineWidth,
