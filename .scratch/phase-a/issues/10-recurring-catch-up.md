@@ -1,6 +1,9 @@
 # 10 — Recurring templates + catch-up
 
-**PRD:** A9 · §13, freemium hooks §15
+**PRD:** A9 · §13, freemium hooks §15  
+**Blocked by:** 05 — Transactions + running balances + transfers  
+**Status:** ready-for-agent  
+**Canonical:** **PRD v4.11**
 
 ## Problem Statement
 
@@ -40,11 +43,7 @@ Templates for income/expense/transfer with full pattern set. Catch-up on open cr
 
 ## What to build (demoable)
 
-Recurring screens + catch-up on open + pause/stop + instance/template edit.
-
-**Blocked by:** 05 — Transactions + running balances + transfers
-
-**Status:** ready-for-agent
+Recurring screens + catch-up on open + pause/stop + instance/template edit. Amount fields reuse calculator (§9.2c). Category/subcategory rules same as manual txs (§12.7).
 
 ## Acceptance criteria
 
@@ -56,6 +55,8 @@ Recurring screens + catch-up on open + pause/stop + instance/template edit.
 - [ ] Pause/stop without deleting history
 - [ ] Posts get status recurring + template id + T-ids + balance recalc
 - [ ] Freemium catch-up batch rule stubbed or enforced (full with ticket 12)
+- [ ] Amount entry on templates/occurrences uses shared amount calculator path from **05**
+- [ ] Subcategory (if used) stays category-specific on template form
 
 ## Out of Scope
 

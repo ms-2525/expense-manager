@@ -1,14 +1,35 @@
-# 08 — Home period + stats + search + currency/FY settings
+# 08 — Home period + stats + search + currency/FY + display format settings
 
-**PRD:** A7 · §§11, 17–18, 28.3; settings currency/FY from `user_profile`
+**PRD:** A7 · §§9.2a, 11, 12.10, 17–18, 28.3, **28.13**; settings from `user_profile`  
+**Blocked by:** 05 — Transactions + running balances + transfers  
+**Status:** ready-for-agent  
+**Canonical:** **PRD v4.11**  
+**Note:** This ticket establishes the **Settings hub shell** other tickets attach tiles to (04 Masters, 03b Account types, 06 Scope, 13 PIN/danger). If 04/03b ship first, they must still use drill-in tiles — then 08 consolidates root groups.
 
 ## Problem Statement
 
-Users need a home dashboard: current balances, period income/expense/transfer stats, search, and basic settings for currency symbol and financial year start.
+Users need a home dashboard: current balances, period income/expense/transfer stats, search, and settings for currency, financial year, and **how dates and amounts look** (without rewriting stored ledger data). Settings must stay **clean** — not a long page of every option expanded.
 
 ## Solution
 
-Home per §11 + §28.3: account cards with current balances and period I/E/T amounts + counts; period **dropdown** (day/week/month/FY year/custom ≤360 days); remember period; search. Settings fields: currency symbol, FY start month (default April).
+Home per §11 + §28.3: account cards with current balances and period I/E/T amounts + counts; period **dropdown** (day/week/month/FY year/custom ≤360 days); remember period; search.
+
+**Settings IA (§12.10 / §28.13) — this ticket owns the root shell for profile prefs:**
+
+- Root Settings = **groups + tiles** only (title + current value summary + chevron).  
+- **Do not** show full date-format or amount-format radio lists on the root (replace current temporary expanded UI).  
+- Tap tile → **detail screen** where the user picks the option.
+
+Editable fields on `user_profile` (each behind its own tile or a small Display group of tiles):
+
+- Currency symbol  
+- FY start month (default April)  
+- **`date_display_format`** (e.g. `DD-MM-YYYY`, `DD-MMM-YYYY`, `YYYY-MM-DD`, `MM-DD-YYYY`)  
+- **`amount_display_format`** (`indian` | `western` | `integer`)  
+
+Changing display prefs updates **labels and inputs only** — never rewrites ISO dates or minor units (§9.2a). Home money/date surfaces honor the same prefs.
+
+Leave room / group placeholders for Masters, Account types, Security, Danger zone tiles added by **04 / 03b / 06 / 13** — same hub pattern.
 
 ## User Stories
 
@@ -22,6 +43,8 @@ Home per §11 + §28.3: account cards with current balances and period I/E/T amo
 8. As a user, I want search on Home, so that I can find payees/remarks/T-ids quickly.
 9. As a user, I want no “owed” wording on cards, so that card balances stay consistent with product language.
 10. As a user, I want to set currency symbol and FY start month, so that display and year period match my preference.
+11. As a user, I want to choose date and amount display formats, so that the whole app matches how I read money and dates.
+12. As a user, I want Settings to show clean groups and tiles, so that I only see full options after I open a setting.
 
 ## Implementation Decisions
 
@@ -29,22 +52,24 @@ Home per §11 + §28.3: account cards with current balances and period I/E/T amo
 - Card stats §11.1–11.2; balances **current**, not period-end.
 - Colors §28; no owed label.
 - Search §11.4 — filters recent / navigates to ledger results as implemented.
-- Settings: `currency_symbol`, `fy_start_month` (default 4).
+- Settings values: `currency_symbol`, `fy_start_month` (default 4), **`date_display_format`**, **`amount_display_format`**.
+- **Settings UX:** §12.10 / §28.13 — groups → tiles → drill-in. Root shows summary (e.g. Date format → `DD-MM-YYYY`); detail screen holds radios/examples and save.
+- Prefs already seeded in ticket **02** and consumed by **03/05**; this ticket makes them **user-editable** under the clean IA.
+- Changing prefs must **not** migrate or rewrite transaction/account stored values.
 - Optional recent list if capacity allows.
 - Stats from domain queries over transactions; no denormalized stats tables required.
+- Prefer existing domain formatters (`domain/money`, `domain/dates`) — no parallel format logic in Home screens.
+- Stack routes preferred for detail screens (e.g. `app/settings/date-format.tsx`) so Masters tiles from **04** can join the same hub.
 
 ## Testing Decisions
 
 - Period filters; custom max 360; per-account I/E/T amounts and counts.
+- Display pref change: same underlying minor/ISO values, different formatted strings.
 - Prefer pure period math tests with fixed clocks where needed (date-fns only).
 
 ## What to build (demoable)
 
-Home dashboard + period memory + search + currency/FY settings.
-
-**Blocked by:** 05 — Transactions + running balances + transfers
-
-**Status:** ready-for-agent
+Home dashboard + period memory + search + **clean Settings hub** (groups/tiles) with drill-in currency/FY/date/amount format screens.
 
 ## Acceptance criteria
 
@@ -54,13 +79,16 @@ Home dashboard + period memory + search + currency/FY settings.
 - [ ] Per-account I/E/T amounts + txn counts for selected period
 - [ ] Account cards show **current** balance; + green / − soft red; no “owed”
 - [ ] Home search present
-- [ ] Settings: currency symbol + FY start month editable and applied
+- [ ] Settings **root** uses groups + tiles with summary values — **no** expanded format option lists on root (§12.10 / §28.13)
+- [ ] Currency symbol + FY start month editable **inside** their tiles and applied
+- [ ] `date_display_format` + `amount_display_format` editable **on detail screens**; applied app-wide without rewriting storage
 - [ ] English UI consistency with shell theme
 
 ## Out of Scope
 
-Charts (Phase C), net-worth formula, budgets, Online-only banners (11).
+Charts (Phase C), net-worth formula, budgets, Online-only banners (11), changing account card grace-period semantics.  
+Master CRUD tiles (04), account types tile (03b), scope tile (06), PIN/delete tiles (13) — same IA when those tickets land.
 
 ## Further Notes
 
-Excel backup reminder can be a light Settings/Home note here or in 09/13.
+Excel backup reminder can be a light Settings/Home note here or in 09/13. Canonical: **PRD v4.11**.

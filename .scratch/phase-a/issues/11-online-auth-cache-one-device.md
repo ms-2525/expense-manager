@@ -1,6 +1,9 @@
 # 11 — Online auth + §7.2.1 sync + full-mirror cache + one device
 
-**PRD:** A10 · §§7.2, 7.2.1, 6.2.2, 27.17, device_session §27.3
+**PRD:** A10 · §§7.2, 7.2.1, 6.2.2, 27 (full incl. account_types), 27.17, device_session §27.3  
+**Blocked by:** 01 — App shell; 02 — Database; 05 — Transactions (enough Offline product to sync)  
+**Status:** ready-for-agent  
+**Canonical:** **PRD v4.11**
 
 ## Problem Statement
 
@@ -32,7 +35,7 @@ Email/password auth (Supabase). **§7.2.1 locked sync:** every successful change
 
 - Supabase email/password; logout; forgot password.
 - RLS: every user table `user_id = auth.uid()` (§27.0).
-- Postgres schema mirrors §27 column names.
+- Postgres schema mirrors **full §27** column names: **13 tables** including **`account_types`**, and all **`sort_order`** columns on pick lists.
 
 ### Sync (§7.2.1 — canonical)
 
@@ -70,14 +73,10 @@ Email/password auth (Supabase). **§7.2.1 locked sync:** every successful change
 
 Online mode end-to-end: auth, §7.2.1 sync, view-only offline cache, one device.
 
-**Blocked by:** 01 — App shell; 02 — Database; 05 — Transactions (enough Offline product to sync)
-
-**Status:** ready-for-agent
-
 ## Acceptance criteria
 
 - [ ] Supabase auth: sign up, login, logout, forgot password
-- [ ] Postgres mirror of schema with RLS by user
+- [ ] Postgres mirror of **full §27** (incl. `account_types` + `sort_order` columns) with RLS by user
 - [ ] **§7.2.1 push:** each successful change is cloud then SQLite cache; success UI only after cloud OK
 - [ ] On cloud failure: visible error; form retained; cache not ahead of cloud
 - [ ] **§7.2.1 pull:** full mirror on launch, foreground, back-online, login

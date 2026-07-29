@@ -3,11 +3,17 @@
  */
 
 export const DATABASE_NAME = 'expense_manager.db';
-export const SCHEMA_VERSION = 1;
+/**
+ * v2: date_display_format
+ * v3: amount_display_format (UI only; money storage stays integer minor units)
+ * v4: account_types + accounts.type free-text nullable (ticket 03b)
+ */
+export const SCHEMA_VERSION = 4;
 
 export const PHASE_A_TABLES = [
   'user_profile',
   'device_session',
+  'account_types',
   'accounts',
   'master_scope_settings',
   'categories',
@@ -52,6 +58,12 @@ export function getCreateStatements(): string[] {
       lifetime_creates_limit INTEGER NOT NULL DEFAULT 100,
       plan_tier TEXT NOT NULL DEFAULT 'free' CHECK (plan_tier IN ('free', 'subscribed')),
       next_display_txn_seq INTEGER NOT NULL DEFAULT 1,
+      date_display_format TEXT NOT NULL DEFAULT 'DD-MM-YYYY'
+        CHECK (date_display_format IN (
+          'DD-MM-YYYY', 'DD-MMM-YYYY', 'YYYY-MM-DD', 'MM-DD-YYYY'
+        )),
+      amount_display_format TEXT NOT NULL DEFAULT 'indian'
+        CHECK (amount_display_format IN ('indian', 'western', 'integer')),
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     )`,
@@ -69,16 +81,37 @@ export function getCreateStatements(): string[] {
     `CREATE INDEX IF NOT EXISTS idx_device_session_user
       ON device_session(user_id)`,
 
+    `CREATE TABLE IF NOT EXISTS account_types (
+      user_id TEXT NOT NULL REFERENCES user_profile(id),
+      name TEXT NOT NULL,
+      is_system INTEGER NOT NULL DEFAULT 0 CHECK (is_system IN (0, 1)),
+      is_credit_card INTEGER NOT NULL DEFAULT 0 CHECK (is_credit_card IN (0, 1)),
+      sort_order INTEGER NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (user_id, name)
+    )`,
+
+    `CREATE INDEX IF NOT EXISTS idx_account_types_user_sort
+      ON account_types(user_id, sort_order, name)`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_account_types_user_name_ci
+      ON account_types(user_id, lower(name))`,
+
+    /**
+     * type = account_types.name (soft FK) or NULL for blank.
+     * Card behaviour is resolved via account_types.is_credit_card — not enum codes.
+     */
     `CREATE TABLE IF NOT EXISTS accounts (
       id TEXT PRIMARY KEY NOT NULL,
       user_id TEXT NOT NULL REFERENCES user_profile(id),
       name TEXT NOT NULL,
-      type TEXT NOT NULL CHECK (type IN ('bank', 'credit_card', 'cash', 'wallet')),
+      type TEXT,
       opening_balance_minor INTEGER NOT NULL,
       opening_as_of_date TEXT NOT NULL,
       credit_limit_minor INTEGER,
       billing_cycle_day INTEGER CHECK (billing_cycle_day IS NULL OR billing_cycle_day BETWEEN 1 AND 31),
-      payment_due_day INTEGER CHECK (payment_due_day IS NULL OR payment_due_day BETWEEN 1 AND 31),
+      /** Days after statement close (grace), not day-of-month. Typical 18–20. */
+      payment_due_day INTEGER CHECK (payment_due_day IS NULL OR payment_due_day BETWEEN 1 AND 45),
       color_hex TEXT,
       icon TEXT,
       sort_order INTEGER,

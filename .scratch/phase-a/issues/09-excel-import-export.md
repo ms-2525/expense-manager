@@ -1,6 +1,9 @@
 # 09 — Excel template + import wizard + full export
 
-**PRD:** A8 · §14, §15 (hook), Excel stack §6.2
+**PRD:** A8 · §14, §15 (hook), Excel stack §6.2  
+**Blocked by:** 04 — Masters (Global) + Others + Settings CRUD; 05 — Transactions + running balances + transfers  
+**Status:** ready-for-agent  
+**Canonical:** **PRD v4.11**
 
 ## Problem Statement
 
@@ -41,11 +44,7 @@ Template (Instructions + Data + sample). Import ≤1000 rows; Zod/domain validat
 
 ## What to build (demoable)
 
-Excel hub: template, import wizard, export share.
-
-**Blocked by:** 04 — Masters (Global) + Others + Settings CRUD; 05 — Transactions + running balances + transfers
-
-**Status:** ready-for-agent
+Excel hub: template, import wizard, export share. Entry from Settings/Home as a **tile or hub link** consistent with §12.10 (not a wall of options on root Settings).
 
 ## Acceptance criteria
 
@@ -56,6 +55,7 @@ Excel hub: template, import wizard, export share.
 - [ ] Canonical headers §14.5; forbidden columns handled as specified
 - [ ] Export all txs + Reconciled; YYYY-MM-DD; Android share
 - [ ] Masters must already exist (name match); no create-on-import
+- [ ] Subcategory (if present) must belong to the row’s category (§12.7); else row error / all-or-nothing fail
 - [ ] Freemium over-limit import: stub or real block wired for ticket 12
 - [ ] No success UI until storage commit path succeeds (Offline SQLite; Online after 11: cloud-first)
 
@@ -65,4 +65,4 @@ Master bulk import; partial import; live freemium paywall UI (12).
 
 ## Further Notes
 
-Remind Offline users to export periodically (home/settings copy).
+Remind Offline users to export periodically (home/settings copy). Import must resolve masters by name within scope rules; subcategories must match parent category when both columns present (§12.7).

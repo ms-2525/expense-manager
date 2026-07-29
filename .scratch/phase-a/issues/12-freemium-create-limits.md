@@ -1,6 +1,9 @@
 # 12 — Freemium create limits + paywall stubs
 
-**PRD:** A11 · §15, profile freemium columns §27.2
+**PRD:** A11 · §15, profile freemium columns §27.2, Settings tile optional §12.10  
+**Blocked by:** 05 — Transactions; 09 — Excel; 10 — Recurring  
+**Status:** ready-for-agent  
+**Canonical:** **PRD v4.11**
 
 ## Problem Statement
 
@@ -34,11 +37,7 @@ Count creates: manual save, each import row, each recurring occurrence. Do not c
 
 ## What to build (demoable)
 
-Limits enforced on create/import/catch-up; paywall stub; dev disable.
-
-**Blocked by:** 05 — Transactions; 09 — Excel; 10 — Recurring
-
-**Status:** ready-for-agent
+Limits enforced on create/import/catch-up; paywall stub; dev disable. Subscription/status may appear as a Settings **About** tile summary (§12.10) without expanding paywall chrome on root.
 
 ## Acceptance criteria
 
@@ -50,6 +49,7 @@ Limits enforced on create/import/catch-up; paywall stub; dev disable.
 - [ ] Catch-up batch would exceed → post none of that batch; prompt subscribe (stub)
 - [ ] Dev flag disables limits
 - [ ] Paywall placeholder UI (no real billing)
+- [ ] Any Settings exposure is a **tile / detail**, not root option dump (§12.10)
 
 ## Out of Scope
 

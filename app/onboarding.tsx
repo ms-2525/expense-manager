@@ -13,7 +13,7 @@ import { type DataMode } from '@/storage/mode/dataMode';
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import { Button } from '@/ui/components/Button';
 import { Screen } from '@/ui/components/Screen';
-import { colors, fonts, radii } from '@/ui/theme/tokens';
+import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
 
 type ModeOption = {
   mode: DataMode;
@@ -126,57 +126,57 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   header: {
-    marginTop: 48,
-    marginBottom: 32,
+    marginTop: space[48],
+    marginBottom: space[32],
   },
   title: {
     fontFamily: fonts.bold,
-    fontSize: 28,
-    lineHeight: 36,
+    fontSize: fontSize['5xl'],
+    lineHeight: space[36],
     color: colors.textPrimary,
   },
   subtitle: {
-    marginTop: 12,
+    marginTop: space[12],
     fontFamily: fonts.regular,
-    fontSize: 16,
-    lineHeight: 24,
+    fontSize: fontSize.lg,
+    lineHeight: space[24],
     color: colors.textMuted,
   },
   options: {
-    gap: 12,
+    gap: space[12],
   },
   card: {
     borderRadius: radii.card,
     borderWidth: 1,
-    padding: 16,
+    padding: space[16],
   },
   cardSelected: {
     borderColor: colors.primary,
     backgroundColor: colors.surface,
   },
   cardIdle: {
-    borderColor: 'rgba(127, 139, 164, 0.25)',
+    borderColor: colors.strokeStrong,
     backgroundColor: colors.surfaceAlt,
   },
   cardTitle: {
     fontFamily: fonts.semibold,
-    fontSize: 18,
+    fontSize: fontSize.xl,
     color: colors.textPrimary,
   },
   cardBody: {
-    marginTop: 8,
+    marginTop: space[8],
     fontFamily: fonts.regular,
-    fontSize: 15,
-    lineHeight: 22,
+    fontSize: fontSize.body,
+    lineHeight: fontSize['3xl'],
     color: colors.textMuted,
   },
   cardNote: {
-    marginTop: 8,
+    marginTop: space[8],
     fontFamily: fonts.medium,
-    fontSize: 13,
+    fontSize: fontSize.md,
     color: colors.textSecondary,
   },
   footer: {
-    marginTop: 40,
+    marginTop: space[40],
   },
 });

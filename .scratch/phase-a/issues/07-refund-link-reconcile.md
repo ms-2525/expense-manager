@@ -1,6 +1,9 @@
 # 07 — Refund link + reverse “Linked transactions” + reconcile
 
-**PRD:** A6 · §§10.8, 10.8.1, 10.9, 28.4
+**PRD:** A6 · §§10.8, 10.8.1, 10.9, 28.4  
+**Blocked by:** 05 — Transactions + running balances + transfers  
+**Status:** ready-for-agent  
+**Canonical:** **PRD v4.11**
 
 ## Problem Statement
 
@@ -42,11 +45,7 @@ One-way storage on child (`linked_transaction_id`). Search to set link; Add refu
 
 ## What to build (demoable)
 
-Full link UX both directions on detail + reconcile marker.
-
-**Blocked by:** 05 — Transactions + running balances + transfers
-
-**Status:** ready-for-agent
+Full link UX both directions on detail + reconcile marker. Reuse amount calculator / form chrome from **05** when editing amounts.
 
 ## Acceptance criteria
 
@@ -68,4 +67,4 @@ Ledger list “has links” badge; formal reconciling engine; refund toggle type
 
 ## Further Notes
 
-Maps to PRD acceptance: negative expense refunds + optional link UX + §10.8.1.
+Maps to PRD acceptance: negative expense refunds + optional link UX + §10.8.1. Amount entry on refund form already follows §9.2c (calculator) from ticket **05**.

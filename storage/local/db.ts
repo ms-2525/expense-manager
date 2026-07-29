@@ -2,6 +2,10 @@ import * as SQLite from 'expo-sqlite';
 
 import type { DataMode } from '@/storage/mode/dataMode';
 
+import {
+  ensureSystemAccountTypes,
+  LEGACY_ACCOUNT_TYPE_CODES,
+} from './accountTypes';
 import { DATABASE_NAME, getCreateStatements, SCHEMA_VERSION } from './schema';
 import { buildSeedPlan } from './seed';
 
@@ -21,8 +25,167 @@ export function resetDatabaseHandle(): void {
   dbPromise = null;
 }
 
+async function tableColumnsLocal(
+  db: AppDatabase,
+  table: string,
+): Promise<string[]> {
+  const rows = await db.getAllAsync<{ name: string }>(
+    `PRAGMA table_info(${table})`,
+  );
+  return rows.map((r) => r.name);
+}
+
 /**
- * Create all §27 tables/indexes if missing and record schema version.
+ * Incremental migrations after CREATE IF NOT EXISTS.
+ * Never rewrite stored business dates — only add columns / metadata.
+ */
+async function runMigrations(db: AppDatabase): Promise<void> {
+  const row = await db.getFirstAsync<{ version: number }>(
+    'SELECT version FROM schema_migrations ORDER BY version DESC LIMIT 1',
+  );
+  let version = row?.version ?? 0;
+
+  if (version < 2) {
+    const cols = await tableColumnsLocal(db, 'user_profile');
+    if (!cols.includes('date_display_format')) {
+      // UI preference only. Ledger date columns remain ISO TEXT.
+      await db.execAsync(
+        `ALTER TABLE user_profile ADD COLUMN date_display_format TEXT NOT NULL DEFAULT 'DD-MM-YYYY'`,
+      );
+    }
+    version = 2;
+  }
+
+  if (version < 3) {
+    const cols = await tableColumnsLocal(db, 'user_profile');
+    if (!cols.includes('amount_display_format')) {
+      await db.execAsync(
+        `ALTER TABLE user_profile ADD COLUMN amount_display_format TEXT NOT NULL DEFAULT 'indian'`,
+      );
+    }
+    version = 3;
+  }
+
+  if (version < 4) {
+    await migrateToV4AccountTypes(db);
+    version = 4;
+  }
+
+  if (!row || row.version < SCHEMA_VERSION) {
+    await db.runAsync(
+      'INSERT OR REPLACE INTO schema_migrations (version, applied_at) VALUES (?, ?)',
+      SCHEMA_VERSION,
+      new Date().toISOString(),
+    );
+  }
+}
+
+/**
+ * v4: account_types table; accounts.type free-text nullable (no enum CHECK).
+ * Migrates legacy codes bank/cash/wallet/credit_card → display names.
+ */
+async function migrateToV4AccountTypes(db: AppDatabase): Promise<void> {
+  // Fresh installs already have the new DDL from CREATE IF NOT EXISTS.
+  // Existing DBs may still have the enum CHECK on accounts.type — rebuild table.
+  const tables = await db.getAllAsync<{ name: string }>(
+    `SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'accounts'`,
+  );
+  if (tables.length === 0) return;
+
+  const createSql = await db.getFirstAsync<{ sql: string }>(
+    `SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'accounts'`,
+  );
+  const needsRebuild =
+    createSql?.sql?.includes("CHECK (type IN") ||
+    createSql?.sql?.includes('type TEXT NOT NULL') === true;
+
+  if (needsRebuild) {
+    await db.execAsync('PRAGMA foreign_keys = OFF;');
+    await db.execAsync(`
+      CREATE TABLE IF NOT EXISTS accounts_v4 (
+        id TEXT PRIMARY KEY NOT NULL,
+        user_id TEXT NOT NULL REFERENCES user_profile(id),
+        name TEXT NOT NULL,
+        type TEXT,
+        opening_balance_minor INTEGER NOT NULL,
+        opening_as_of_date TEXT NOT NULL,
+        credit_limit_minor INTEGER,
+        billing_cycle_day INTEGER CHECK (billing_cycle_day IS NULL OR billing_cycle_day BETWEEN 1 AND 31),
+        payment_due_day INTEGER CHECK (payment_due_day IS NULL OR payment_due_day BETWEEN 1 AND 45),
+        color_hex TEXT,
+        icon TEXT,
+        sort_order INTEGER,
+        is_archived INTEGER NOT NULL DEFAULT 0 CHECK (is_archived IN (0, 1)),
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+    `);
+
+    const rows = await db.getAllAsync<Record<string, unknown>>(
+      'SELECT * FROM accounts',
+    );
+    for (const r of rows) {
+      const rawType = r.type == null ? null : String(r.type);
+      const mapped =
+        rawType == null
+          ? null
+          : (LEGACY_ACCOUNT_TYPE_CODES[rawType] ?? rawType);
+      await db.runAsync(
+        `INSERT INTO accounts_v4 (
+          id, user_id, name, type,
+          opening_balance_minor, opening_as_of_date,
+          credit_limit_minor, billing_cycle_day, payment_due_day,
+          color_hex, icon, sort_order, is_archived, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        r.id as string,
+        r.user_id as string,
+        r.name as string,
+        mapped,
+        r.opening_balance_minor as number,
+        r.opening_as_of_date as string,
+        (r.credit_limit_minor as number | null) ?? null,
+        (r.billing_cycle_day as number | null) ?? null,
+        (r.payment_due_day as number | null) ?? null,
+        (r.color_hex as string | null) ?? null,
+        (r.icon as string | null) ?? null,
+        (r.sort_order as number | null) ?? null,
+        r.is_archived as number,
+        r.created_at as string,
+        r.updated_at as string,
+      );
+    }
+
+    await db.execAsync('DROP TABLE accounts;');
+    await db.execAsync('ALTER TABLE accounts_v4 RENAME TO accounts;');
+    await db.execAsync(
+      'CREATE INDEX IF NOT EXISTS idx_accounts_user ON accounts(user_id);',
+    );
+    await db.execAsync(
+      'CREATE UNIQUE INDEX IF NOT EXISTS idx_accounts_user_name ON accounts(user_id, lower(name));',
+    );
+    await db.execAsync('PRAGMA foreign_keys = ON;');
+  } else {
+    // Already free-text type column — still map any leftover legacy codes.
+    for (const [code, name] of Object.entries(LEGACY_ACCOUNT_TYPE_CODES)) {
+      await db.runAsync(
+        `UPDATE accounts SET type = ? WHERE type = ?`,
+        name,
+        code,
+      );
+    }
+  }
+
+  // Seed system types for every existing profile.
+  const users = await db.getAllAsync<{ id: string }>(
+    'SELECT id FROM user_profile',
+  );
+  for (const user of users) {
+    await ensureSystemAccountTypes(db, user.id);
+  }
+}
+
+/**
+ * Create all §27 tables/indexes if missing and apply versioned migrations.
  * Safe to call on every launch (CREATE IF NOT EXISTS).
  */
 export async function applySchema(db: AppDatabase): Promise<void> {
@@ -32,17 +195,7 @@ export async function applySchema(db: AppDatabase): Promise<void> {
     await db.execAsync(sql);
   }
 
-  const row = await db.getFirstAsync<{ version: number }>(
-    'SELECT version FROM schema_migrations ORDER BY version DESC LIMIT 1',
-  );
-
-  if (!row || row.version < SCHEMA_VERSION) {
-    await db.runAsync(
-      'INSERT OR REPLACE INTO schema_migrations (version, applied_at) VALUES (?, ?)',
-      SCHEMA_VERSION,
-      new Date().toISOString(),
-    );
-  }
+  await runMigrations(db);
 }
 
 export async function ensureSeeded(
@@ -62,6 +215,8 @@ export async function ensureSeeded(
         existing.id,
       );
     }
+    // Existing profiles (including pre-03b) get system types if missing.
+    await ensureSystemAccountTypes(db, existing.id);
     return { userId: existing.id, seeded: false };
   }
 
@@ -103,8 +258,5 @@ export async function tableColumns(
   db: AppDatabase,
   table: string,
 ): Promise<string[]> {
-  const rows = await db.getAllAsync<{ name: string }>(
-    `PRAGMA table_info(${table})`,
-  );
-  return rows.map((r) => r.name);
+  return tableColumnsLocal(db, table);
 }

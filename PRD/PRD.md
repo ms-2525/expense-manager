@@ -2,10 +2,10 @@
 
 **Product:** Personal Expense / Finance Manager (working title)  
 **Audience:** Individuals — salaried and personal finance users (**not** businesses)  
-**Document version:** 4.6  
-**Status:** **Grilling complete + stack locked + full DB schema + Phase A UI design frozen (§28) + Online sync policy locked (§7.2.1) + reverse refund-link UI locked (§10.8)** — awaiting owner **"PRD approved, start coding"** before app code (prototype HTML is throwaway).  
+**Document version:** 4.11  
+**Status:** **Phase A implementation in progress** — stack locked; schema + UI system (§27–§28) cover accounts E2E, display prefs, payment grace, form chrome, **user-managed account types**, **overflow pill pickers**, **user-controlled list order**, **amount calculator entry**, and **clean Settings IA** (groups → tiles → drill-in detail; no expanded option lists on the root Settings screen). Prototype HTML remains throwaway.  
 **Author:** Product owner (non-coder) + AI-assisted specification  
-**Supersedes:** old `AI_Personal_Finance_OS_PRD_V2.docx` (removed; historical only); earlier drafts v4.0–v4.3a of this file  
+**Supersedes:** old `AI_Personal_Finance_OS_PRD_V2.docx` (removed; historical only); earlier drafts v4.0–v4.10 of this file  
 
 
 **How this document is written (skills applied):**
@@ -56,12 +56,18 @@ Use these words only as defined. Avoid synonyms in code and UI.
 | Term | Meaning |
 |------|---------|
 | **User** | One person; one personal ledger |
-| **Account** | Bank, credit card, cash, or wallet bucket with opening balance + as-of date |
+| **Account** | Money bucket with opening balance + as-of date; has optional **account type** |
+| **Account type** | User-managed label for an account (seed: Bank, Cash, Wallet, Credit card). **Name is the natural key** (no separate type id required). Stored on `accounts.type` as that name, or **null/blank** if cleared / type deleted. Card behaviour via `is_credit_card` on the type row — not only the label text |
 | **Transaction** | One money event: income, expense, or transfer |
 | **Transfer** | One record moving money between two of the user’s accounts (not income/expense) |
 | **Running balance** | Balance of an account **after** a given transaction in sort order |
 | **Opening balance** | Starting point for an account as of a date |
+| **Billing cycle day** | Credit card only: day of month (1–31) when the statement **closes** |
+| **Statement period** | Inclusive span from **day after previous close** through **this close day** (e.g. cycle 15 → 16 previous month to 15 current month) |
+| **Payment grace period** | Credit card only: whole **days after statement close** until payment is due (typical **18–20**). **Not** a day-of-month (avoids 30/31-month bugs). Stored in column `payment_due_day` |
 | **Master** | Selectable list item: category, subcategory, payment mode, tag, payee/payer |
+| **Category** | Income or expense bucket label; parent of zero or more **subcategories** |
+| **Subcategory** | Optional child of **exactly one category** (category-specific). Not a free-floating list. On a transaction, subcategory must match the selected category (or be empty). System **Others** has **no** subcategories |
 | **Global (master scope)** | Master visible for all accounts |
 | **Individual (master scope)** | Master belongs to one account only |
 | **Others** | System category; catch-all; user can select; cannot edit/delete/subcategorize |
@@ -72,6 +78,8 @@ Use these words only as defined. Avoid synonyms in code and UI.
 | **Offline mode** | Data only on phone; full edit offline |
 | **Online mode** | Cloud account; full edit only with internet; **view-only** offline from cache |
 | **Create (freemium)** | Counting unit: new transaction saved (manual, import row, or recurring post) |
+| **List order** | User-controlled sequence of options in a pick list (Settings). Stored as integer **`sort_order`**. One-shot **A→Z** / **Z→A** rewrites positions; **drag-and-drop** rearranges; **all pickers** in the app show that sequence (§12.9) |
+| **Amount calculator** | Full-screen (or full-modal) keypad used to **enter or compute** a money amount for any `AmountField`. User runs basic arithmetic, then **green tick** commits the result into the field or **red cross** discards and returns. See **§9.2c** / **§28.12** |
 
 ---
 
@@ -311,28 +319,101 @@ Master Excel import, web UI, multi-device edit, offline-edit outbox, drag reorde
 
 ## 9. Accounts
 
-### 9.1 Types
+### 9.1 Account types (user-managed — Option C)
 
-`bank` | `credit_card` | `cash` | `wallet`  
-Not Phase A: investment.
+Account type is **not** a fixed four-value enum forever.
+
+| Rule | Detail |
+|------|--------|
+| **Storage of type list** | Table **`account_types`** (§27.3b). **Name** is the natural key per user (unique case-insensitive). No separate type UUID required. |
+| **Storage on account** | `accounts.type` = type **name** text, or **null** (none/blank). |
+| **Seed (system)** | **Bank**, **Cash**, **Wallet**, **Credit card** — `is_system = true` (cannot delete). **Credit card** has `is_credit_card = true`. |
+| **User CRUD** | Create / rename / delete **non-system** types (Settings or Account-types manage screen). |
+| **Rename** | Update type name **and** rewrite all `accounts.type` values that matched the old name (name is the key). |
+| **Delete** | Remove type row; set every account that used it to **`type = null`**. If the account is no longer card-kind, clear card-only fields (`credit_limit_minor`, `billing_cycle_day`, `payment_due_day`). |
+| **Card behaviour** | Driven by type’s **`is_credit_card`** flag (seed Credit card; user may mark other types as card when creating/editing the type). Card form fields + outstanding sign rules apply only when the account’s resolved type is card-kind. |
+| **Blank type** | Allowed after delete or explicit None. Treat as **asset** (not card): no card fields; include in “liquid” Home totals with bank/cash/wallet-style accounts. |
+| **List order** | Each type has **`sort_order`**. Manage screen: one-shot **A→Z** / **Z→A** + **drag-and-drop** (§12.9). |
+| **Picker UI** | Overflow pills + **…** full chooser (§28.10) in **saved `sort_order`**, not forced alphabet. |
+| **Not Phase A** | Investment-specific product features (users may still invent a free-text type name “Investment” without special math). |
+
+**Migration from older builds:** map stored codes `bank`→Bank, `cash`→Cash, `wallet`→Wallet, `credit_card`→Credit card; assign initial `sort_order` (seed default order or A→Z once).
 
 ### 9.2 Opening balance
 
 | Field | Rule |
 |-------|------|
-| Opening balance | Required; 2 decimals |
-| As-of date | Required |
-| Credit card copy | User enters **amount currently owed** (positive number meaning outstanding) |
-| Credit limit | Optional field for Phase C viz; not required for balances |
+| Opening balance | Required |
+| As-of date | Required; **storage always ISO `YYYY-MM-DD`**; UI uses profile **date display format** (§9.2a) |
+| Credit card copy | User enters **amount currently outstanding** (positive = outstanding); UI never says “owed” |
+| Credit limit | Optional; card only; not required for balances |
 
-**Display:** always **2 decimal places** with currency **symbol** (default ₹).  
-**Storage (stack-locked):** integer **minor units** (e.g. paise) **or** a decimal library — **never** raw JS floats for ledger math. Convert at UI and Excel boundaries.
+**Display:** currency **symbol** (default ₹) + profile **amount display format** (§9.2a).  
+**Storage (stack-locked):** integer **minor units** (e.g. paise) only — **never** raw JS floats for ledger math. Convert at UI and Excel boundaries.
+
+### 9.2a Display preferences (profile — UI only)
+
+Stored on `user_profile`. **Never rewrite** ledger dates or money storage when prefs change.
+
+| Preference | Column | Allowed values | Default | Effect |
+|------------|--------|----------------|---------|--------|
+| **Date display format** | `date_display_format` | `DD-MM-YYYY` · `DD-MMM-YYYY` · `YYYY-MM-DD` · `MM-DD-YYYY` | `DD-MM-YYYY` | All date **labels** and date **text entry** parse/show in this format; optional weekday on helpers (e.g. `15-Mar-2026 · Sun`) |
+| **Amount display format** | `amount_display_format` | `indian` · `western` · `integer` | `indian` | Grouping/decimals for amount **fields and money text** only |
+
+**Amount formats:**
+
+| Mode | Rule |
+|------|------|
+| `indian` | Indian grouping (e.g. `1,23,456.78`); max **2** decimals |
+| `western` | Western grouping (e.g. `123,456.78`); max **2** decimals |
+| `integer` | Whole minor-unit display as whole currency units only (no decimals in input) |
+
+**Domain modules:** `domain/dates` (ISO storage + display/parse), `domain/money` (minor units + amount input/display + calculator eval).
+
+### 9.2b Credit card statement fields (Phase A form + storage)
+
+Card-only optional fields (balances do **not** depend on them):
+
+| UI label | Storage | Rule |
+|----------|---------|------|
+| **Billing cycle day** | `billing_cycle_day` INTEGER 1–31 | Statement **close** day of month. Short months clamp (e.g. 31 → last day of month when computing examples). |
+| **Payment grace period** | `payment_due_day` INTEGER **1–45** | **Days after statement close** until due (typical **18** or **20**). Historical column name kept for schema continuity; **value is grace days, not day-of-month**. |
+| **Credit limit** | `credit_limit_minor` | Optional minor units |
+
+### 9.2c Amount calculator (entry for every amount field)
+
+**Goal:** When the user taps any **amount** control, open a **calculator-style screen** so they can type and compute the value (split bills, tips, multi-item totals, etc.), then accept or discard the result.
+
+| Rule | Detail |
+|------|--------|
+| **Where it applies** | **Every** amount control built on `AmountField`: transaction amount (income / expense / transfer), account **opening balance** / **outstanding**, **credit limit**, and any future amount field that reuses the same component. |
+| **Open** | **Tap** the amount field (display row with currency prefix). Opens the calculator screen/modal. **Do not** use the system decimal keyboard as the primary amount editor. |
+| **Seed** | Opening the calculator loads the **current field value** (0 / empty if blank). User can clear and start over. |
+| **Operations** | Basic four: **+ − × ÷** (display as `+` `−` `×` `÷` or `*`). Sequential calculator is fine (e.g. `120 + 30 ÷ 2` evaluated left-to-right **or** with standard operator precedence — **lock one** in implementation and keep it consistent; prefer **left-to-right chain** like a simple phone calculator for predictability). |
+| **Equals / live result** | Show a clear **running / final result** as the user calculates (expression line optional; result line required). `=` evaluates pending op. |
+| **Negative results** | **Allowed.** Final calculator result may be **negative** (e.g. refunds, adjustments). Provide a clear way to enter negatives (unary **±** / sign toggle and/or subtraction that yields a negative). |
+| **Green tick (confirm)** | Commits the **current result** into the amount field (formatted per `amount_display_format`), then **closes** the calculator. That value becomes the form draft amount. |
+| **Red cross (discard)** | **Does not** change the amount field. Closes calculator; previous field value remains. |
+| **Precision** | Display and commit follow profile amount format: max **2** decimals (`indian` / `western`) or whole units (`integer`). Intermediate calc may keep more precision until commit, then **round half-up to the display precision** (and to minor units when the form saves). |
+| **Invalid states** | Division by zero (or non-finite result): show inline error; **green tick disabled** until result is a finite number. |
+| **Form validation after commit** | Calculator may accept a signed result; **downstream form rules still apply** on Save (e.g. transfer amount must be **> 0**). Invalid-for-type values stay in the field until the user fixes them or cancels the form — calculator does not re-block negatives that the field type allows (expense refunds, signed income, etc.). |
+| **Math library** | Evaluate with **decimal-safe** arithmetic (same stack rule as money: no IEEE float as the money authority). `domain/money` (or a thin helper next to it) owns parse → compute → format for commit. |
+| **No persistence** | Calculator state is ephemeral; only the confirmed amount is stored on the form / later on save. |
+
+**Not in Phase A:** scientific keys, memory (M+/MR), currency conversion, history of past expressions, percent key (optional later).
+
+**Live helpers on Add/Edit account (card):**
+
+1. **Statement period** (when cycle day valid): e.g. cycle **15** → *Statement period: 16 of previous month to 15 of current month*.  
+2. **Payment due example** (when cycle day **and** grace days valid): e.g. *Due 20 days after statement (e.g. statement 15 Mar 2026 → due 4 Apr 2026)* — uses civil calendar add-days so month lengths are correct.
+
+**Domain:** `domain/dates/statementPeriod.ts`, `domain/dates/paymentGrace.ts`.
 
 ### 9.3 Balance sign convention (locked for implementers)
 
 **Asset accounts** (bank, cash, wallet): higher balance = more money you have.
 
-**Credit card:** balance number means **outstanding owed** when positive.
+**Credit card:** balance number means **outstanding** when positive (UI never says “owed”).
 
 | Event on card | Effect on card running balance |
 |---------------|--------------------------------|
@@ -378,7 +459,7 @@ Not Phase A: investment.
 
 ### 10.2 Amount storage (canonical)
 
-Amounts obey §9.2 storage rule (integer minor units or decimal lib; never raw floats). UI/Excel always **2 decimal places**.
+Amounts obey §9.2 storage rule (integer minor units or decimal lib; never raw floats). UI/Excel always **2 decimal places**. **Entry UI:** amount calculator (§9.2c / §28.12) for all amount fields.
 
 Store **exactly one** amount role per type (others 0):
 
@@ -552,16 +633,21 @@ Per account, for selected period:
 ### 12.1 Types
 
 Categories, subcategories, payment modes, tags, payee/payer.  
-**Accounts** also support an optional **icon** for lists/forms.
+**Account types** are a separate list (§9.1) with the same **list-order** rules (§12.9).  
+**Accounts** (money buckets) also support optional **emoji icon** and **list order** for Home/Accounts screens.
 
 ### 12.2 Settings + form UX
 
-- Full CRUD in Settings for each.  
-- Add/Edit transaction: **searchable dropdowns** (type to filter); **must select existing**.  
-- **Manage** control beside each field → that Settings screen.  
+- Full CRUD in Settings for each master (and for account types) — reached via **Settings tiles** (§12.10 / §28.13), not as long expanded lists on the root Settings screen.  
+- Each manage list supports **list order** (§12.9): **A→Z** / **Z→A** one-shot + **drag-and-drop**.  
+- Add/Edit transaction: **searchable dropdowns** (type to filter); **must select existing**; options ordered by saved **`sort_order`**.  
+- Subcategory picker options = **only subcategories of the currently selected category** (empty if none / if category is Others). Changing category clears subcategory if it no longer belongs.  
+- Add/Edit account type picker and tag pills: same saved order (§28.10).  
+- **Manage** control beside each field → the **detail Settings screen** for that list (not the root Settings page dump).  
 - **No create-on-type** on the form.  
 - **Remarks only** free text + suggestions from past remarks.  
-- **Icons:** categories, subcategories, payment modes, payees, and accounts may each have an icon key; show **once** as leading glyph in pickers (never emoji+text duplicate).  
+- **Icons (masters):** categories, subcategories, payment modes, payees may each have an icon key; show **once** as leading glyph in pickers (never emoji+text duplicate).  
+- **Account icon:** free-form **emoji** (or short glyph) in `accounts.icon`; optional **None**; type-default emoji only when empty on lists/cards.  
 - Ledger list icon resolution: **subcategory icon if set, else category icon** (§10.12 / §28).  
 
 ### 12.3 Tags
@@ -581,13 +667,25 @@ Same pattern as payment mode: warn → **clear / remove tag links** on transacti
 
 Warn → set subcategory null on affected txs → delete subcategory.
 
-### 12.7 Categories
+### 12.7 Categories and subcategories (parent / child)
 
-- Income vs expense type.  
+- Categories: income vs expense type.  
 - Starter pack (seed at first run).  
-- **Others:** system; selectable; no edit/delete/subcategories; always available.  
+- **Others:** system; selectable; no edit/delete/**no subcategories**; always available.  
 - Delete user category → warn → move txs to **Others** → delete.  
 - No system category “Transfers”. Custom name “Transfer” allowed under income/expense.  
+
+**Subcategories are category-specific:**
+
+| Rule | Detail |
+|------|--------|
+| **Parent** | Every subcategory row has required `category_id` → one parent category. |
+| **Not global list** | There is **no** flat “all subcategories” independent of category for pickers. Manage UI may show subcategories **grouped under** (or filtered by) parent category. |
+| **On transaction** | User picks category first (or together); subcategory choices are **only** children of that category. |
+| **Mismatch** | If category changes, clear subcategory when it does not belong to the new category. |
+| **Storage** | `transactions.subcategory_id` null allowed; when set, domain/storage must ensure it points at a subcategory whose `category_id` matches `transactions.category_id`. |
+| **Order** | `sort_order` is **within parent category** (§12.9). A→Z / drag on a subcategory list only reorders siblings under that parent. |
+| **Others** | Cannot add subcategories under system Others. |
 
 ### 12.8 Global vs Individual (Phase A full)
 
@@ -611,7 +709,88 @@ Warn → set subcategory null on affected txs → delete subcategory.
 | Income | Masters for **inflow** account |
 | Transfer | No category; mode/tags/payee from **outflow (from)** account |
 
-Subcategory must belong to selected category and be valid in scope.
+Subcategory must belong to selected category and be valid in scope (**category-specific** — §12.7).
+
+### 12.9 List order (canonical — all pick lists)
+
+Applies to every user-facing **option list** that is stored as rows the user can manage:
+
+| List | Table | Notes |
+|------|--------|--------|
+| Account types | `account_types` | §9.1 |
+| Accounts (bucket list) | `accounts` | Home cards / account pickers / Accounts tab |
+| Categories | `categories` | Per scope; Others remains in list, reorderable, not deletable |
+| Subcategories | `subcategories` | Order **within parent category** (and scope) |
+| Payment modes | `payment_modes` | |
+| Tags | `tags` | |
+| Payees / payers | `payees` | |
+
+#### Storage
+
+- Integer column **`sort_order`** (required; non-null) on each row above.  
+- **Lower number = earlier** in pickers and manage lists.  
+- **New row:** append at end → `sort_order = max(existing)+1` (or 0 if empty).  
+- **Ties:** secondary sort by name A→Z only as a stable fallback; prefer renumbering after drag so orders are unique dense 0…n−1 or 1…n.
+
+#### Manage UI (Settings / list manage screen)
+
+| Control | Behaviour |
+|---------|-----------|
+| **A→Z** | **One-shot** sort: rewrite **all** `sort_order` values for that list (scope filter applied) so names are alphabetical ascending (case-insensitive). Does **not** stay in a sticky “alphabet mode” — order is saved until the user changes it again. |
+| **Z→A** | Same, reverse alphabetical. |
+| **Drag-and-drop / rearrange** | User reorders rows; on drop, **persist** new `sort_order` for every affected row. |
+| After either | All app pickers immediately use the new order (same source query: `ORDER BY sort_order, name`). |
+
+#### App-wide display rule
+
+- **Every** dropdown, overflow pill row, sheet, and manage list for these tables shows options in **`sort_order`**.  
+- **Do not** force permanent alphabetical order in pickers after the user has customized order.  
+- Search/filter: filter the set, then keep relative **`sort_order`** among matches (do not re-alphabetize filtered results).
+
+### 12.10 Settings information architecture (clean — groups → tiles → detail)
+
+**Problem to avoid:** Root Settings must **not** dump every choice inline (e.g. all date formats as radio rows, all amount formats, full master lists). That is what the temporary Phase A Settings screen currently does for formats — **replace** that pattern.
+
+**Target pattern (iOS / Android settings style):**
+
+| Layer | What the user sees |
+|-------|--------------------|
+| **1. Root Settings** | **Grouped sections** with short titles. Under each group, **one row (tile) per setting or manage area**. Tile shows title + optional **current value summary** (e.g. `Date format` → `DD-MM-YYYY`) + chevron. **No** multi-option pickers expanded on this screen. |
+| **2. Detail screen** | User taps a tile → navigates (push) into a **dedicated screen** for that setting or list. **There** they change the value (radios, steppers, CRUD list, scope switch, etc.) and save / auto-save as appropriate. |
+| **3. Nested manage** | List manage (categories, modes, …) may open add/edit forms from the list detail — still not from the root. |
+
+#### Groups and tiles (Phase A target)
+
+Exact labels can be polished; **structure** is locked:
+
+| Group | Tiles (examples) | Detail content |
+|-------|------------------|----------------|
+| **Data** | Storage mode | Read-only mode explanation (Online wiring later) |
+| | Currency | Choose / edit currency symbol |
+| **Display** | Date format | Options list + examples; pick one |
+| | Amount format | Options list + examples; pick one |
+| **Calendar** | Financial year | FY start month |
+| **Masters** | Categories | CRUD + list order (§12.9); open category → its **subcategories** (category-specific) |
+| | Payment modes | CRUD + list order |
+| | Tags | CRUD + list order |
+| | Payees / payers | CRUD + list order |
+| | Master scope | Five Global / Individual switches (ticket 06) |
+| **Accounts** | Account types | CRUD + list order (03b) |
+| | Accounts order | Optional if Home/Accounts order managed here |
+| **Security** | App PIN | Enable / change / off |
+| **Danger zone** / **Account** | Delete account / wipe local / cloud wipe | Warning flows (13) |
+| **About** / later | Subscription placeholder | Freemium status (12) |
+
+**Rules:**
+
+1. Root = **navigation hub only** — groups + tiles + summary values.  
+2. Editing happens **inside** the tile’s screen.  
+3. Master CRUD and list-order toolbars live on **list detail** screens, not root.  
+4. Subcategories managed **under a category** (or a “Subcategories” flow that always requires choosing parent category first) — never as a single flat global list without parent.  
+5. Same visual language as app: dark groups, Manrope, chevrons; reuse §28 tokens.  
+6. “Manage” from transaction/account forms deep-links to the **same detail route**, not a second UI.
+
+**Visual / UI system:** §28.13.
 
 ---
 
@@ -761,9 +940,10 @@ No second ledger. Use billing day, due day, credit limit + sum txs in date windo
 | Accounts | CRUD, opening, card fields |
 | Transaction form/list/detail | CRUD per §10.4b/§10.12/§28, running balance, link, reconcile |
 | Recurring | Template CRUD, pause/stop |
-| Masters settings | Five types + scope switches |
+| Masters (detail) | Reached from Settings tiles — five types + scope; subcategories under parent category |
 | Excel hub | Template, import, export |
-| Settings | Currency, FY month, PIN, mode, delete, subscription placeholder |
+| Settings (root) | **Groups + tiles only** (§12.10); no expanded option lists on root |
+| Settings (detail) | One screen per tile: formats, currency, FY, masters CRUD, PIN, delete, … |
 
 ---
 
@@ -818,7 +998,8 @@ Code **one slice at a time**; each slice demoable. Do not “generate whole app�
 | A0 | Expo app shell, TypeScript, Expo Router, NativeWind theme, Offline/Online flag storage |
 | A1 | Implement **§27 database schema** in expo-sqlite (+ Supabase mirror for Online) + domain money helpers (minor units) + tests |
 | A2 | Accounts CRUD + opening + balances display |
-| A3 | Masters CRUD Global-only first path + Others |
+| A2b | **Account types CRUD** (name key; delete→blank) + overflow pills + **list order** (A→Z/Z→A + drag); migrate off fixed enum |
+| A3 | Masters CRUD Global-only first path + Others + **list order** on each master list |
 | A4 | Transactions CRUD + running balance + transfers |
 | A5 | Individual scope switches + conversions |
 | A6 | Refund link: search + set `linked_transaction_id`; **§10.8.1 reverse list on original detail** (“Linked transactions”, many→one, tap to open); reconcile checkbox; delete original clears children’s links |
@@ -841,7 +1022,7 @@ Slices A3–A5 may be reordered slightly but **money domain before Excel/recurri
 - [ ] Online: success UI only after cloud write OK; on failure visible error and form retained  
 - [ ] Online cache is full mirror (no 10 MB / age drop of old txs)  
 - [ ] One active device policy documented in UI if session replaced  
-- [ ] 4 account types; opening + as-of; card owed copy  
+- [ ] Account types user-managed (seed 4 system); opening + as-of; card rules when `is_credit_card`; blank type allowed  
 - [ ] Running balance per line; mid edit recalculates  
 - [ ] Transfer one record two ledgers  
 - [ ] Negative expense refunds; optional link UX  
@@ -849,7 +1030,8 @@ Slices A3–A5 may be reordered slightly but **money domain before Excel/recurri
 
 - [ ] `T-…` ids; never reused  
 - [ ] Reconcile checkbox; export only  
-- [ ] Masters: searchable dropdowns; manage links; remarks free+suggest  
+- [ ] Masters: searchable dropdowns; manage links; remarks free+suggest; **list order** A→Z/Z→A + drag; pickers follow `sort_order`  
+- [ ] Account types: CRUD + list order; overflow pills in saved order
 - [ ] Five scope switches + both conversions + warnings  
 - [ ] Others rules; category delete → Others  
 - [ ] Payment mode/payee/tag delete clears links  
@@ -916,11 +1098,21 @@ Budgets, attachments, AI/SMS/chat, web UI, multi-device edit, offline-edit Onlin
 | Language | English UI |
 | Grill | Frozen |
 | Tech stack | **Locked** §6.2 — Expo RN, SQLite, Supabase, Zod, date-fns, ExcelJS, TanStack Query, NativeWind; minor-unit money; no Flutter/Firebase default |
-| Database schema | **§27** — 12 tables, full columns for Phase A |
+| Database schema | **§27** — 13 tables, full columns for Phase A (incl. `account_types`) |
 | UI design Phase A | **§28** — Manrope, tokens, home/add/ledger from prototype |
 | Payee field labels | Dynamic: Payee/Merchant · Payer/Source · optional on transfer |
 | Money colors | + green / − soft red; no “owed” copy |
-| Master icons | Account, cat, subcat, mode, payee; list icon = sub else cat |
+| Master icons | Account emoji; cat/subcat/mode/payee keys; list icon = sub else cat |
+| Date display | Profile `date_display_format`; storage always ISO |
+| Amount display | Profile `amount_display_format` (indian / western / integer) |
+| Card payment due | **Grace days** after statement (`payment_due_day` column); not day-of-month |
+| Account form chrome | §28.7–28.8 side-well fields; label helpers in brackets; red/green action pills |
+| Account types | CRUD table; **name = key**; delete→`accounts.type` null; `is_credit_card` flag |
+| Overflow pills | §28.10 fit + **…** full list; order = saved **`sort_order`** (types + tags) |
+| List order | §12.9 — A→Z / Z→A one-shot + drag; all pickers use `sort_order` |
+| Amount entry | §9.2c / §28.12 — tap amount → calculator; + − × ÷; green tick commit / red cross discard; **signed** finals allowed |
+| Settings IA | §12.10 / §28.13 — **groups → tiles → drill-in detail**; root never expands all options |
+| Subcategories | **Category-specific** (§12.7); picker filtered by selected category; order within parent |
 
 ---
 
@@ -938,6 +1130,11 @@ Budgets, attachments, AI/SMS/chat, web UI, multi-device edit, offline-edit Onlin
 | **4.4** | **Phase A UI design frozen (§28)**; home/add/ledger UX; dynamic payee labels; master icons; schema icon columns |
 | **4.5** | **Online sync policy locked (§7.2.1)** — write-through + pull on open; full-mirror cache; A10 ticket + acceptance updated; save honesty |
 | **4.6** | **Refund reverse link UI (§10.8.1)** — original detail shows linked children; many→one; A6 + acceptance updated |
+| **4.7** | **Accounts E2E + display prefs + form chrome** — `date_display_format` / `amount_display_format` on profile; `payment_due_day` = **grace days** (not day-of-month); billing cycle statement-period + due helpers; account emoji icons; §28.7–28.8 field chrome (side-well, label brackets, Cancel/Save pills); implementation in progress |
+| **4.8** | **Account types CRUD (Option C)** — `account_types` table; name natural key; delete clears `accounts.type`; `is_credit_card` behaviour flag; seed Bank/Cash/Wallet/Credit card; **§28.10** overflow pills + **…**; tags reuse same pattern; slice **A2b** / ticket **03b** |
+| **4.9** | **List order (all pick lists)** — §12.9: `sort_order` on account_types, accounts, categories, subcategories, payment_modes, tags, payees; manage UI **A→Z** / **Z→A** one-shot + **drag-and-drop**; pickers/overflow/dropdowns follow saved order (not permanent alphabet); PRD + tickets updated |
+| **4.10** | **Amount calculator** — §9.2c / §28.12: tap any amount field → calculator screen; **+ − × ÷**; live result; **green tick** commits to field, **red cross** discards; **negative finals accepted**; decimal-safe math; form-type validation still on Save |
+| **4.11** | **Settings IA** — §12.10 / §28.13: clean root = **groups + tiles** with summary values; change options **only after opening a tile**; no expanded radios/lists on root (replaces current format dump). **Subcategories** restated as **category-specific** (§12.7 glossary + form filter). Tickets 04 / 08 / 06 / 03b / 13 aligned |
 
 ---
 
@@ -986,16 +1183,17 @@ Old v2 SQL in the historical docx is **obsolete**.
 |---|--------|-------------------------|
 | 1 | `user_profile` | App settings for one person (mode, currency, FY, freemium, PIN, display-id counter, home period) |
 | 2 | `device_session` | One active device for Online mode |
-| 3 | `accounts` | Bank / card / cash / wallet |
-| 4 | `master_scope_settings` | Global vs Individual switch **per** master type |
-| 5 | `categories` | Income/expense categories (incl. system Others) |
-| 6 | `subcategories` | Optional under a category |
-| 7 | `payment_modes` | UPI, Card, Cash, … |
-| 8 | `tags` | Tag master list |
-| 9 | `payees` | Payee / payer master list |
-| 10 | `transactions` | Ledger rows |
-| 11 | `transaction_tags` | Many tags per transaction |
-| 12 | `recurring_templates` | Recurring rules that spawn transactions |
+| 3 | `account_types` | User-managed account type labels (name key; card flag) |
+| 4 | `accounts` | Money buckets (type name or blank) |
+| 5 | `master_scope_settings` | Global vs Individual switch **per** master type |
+| 6 | `categories` | Income/expense categories (incl. system Others) |
+| 7 | `subcategories` | Optional under a category |
+| 8 | `payment_modes` | UPI, Card, Cash, … |
+| 9 | `tags` | Tag master list |
+| 10 | `payees` | Payee / payer master list |
+| 11 | `transactions` | Ledger rows |
+| 12 | `transaction_tags` | Many tags per transaction |
+| 13 | `recurring_templates` | Recurring rules that spawn transactions |
 
 No separate “balances” table. No attachments table in Phase A. No budgets table.
 
@@ -1022,10 +1220,13 @@ One row per user (Offline: one local profile).
 | `lifetime_creates_limit` | INTEGER | Yes | Free tier max; config default e.g. 100; high number if limits disabled in dev |
 | `plan_tier` | TEXT | Yes | `free` \| `subscribed` (extend later) |
 | `next_display_txn_seq` | INTEGER | Yes | Next number for `T-000001`; start at 1; **never decrease** |
+| `date_display_format` | TEXT | Yes | `DD-MM-YYYY` \| `DD-MMM-YYYY` \| `YYYY-MM-DD` \| `MM-DD-YYYY`; default `DD-MM-YYYY`. **UI only** — does not rewrite stored dates |
+| `amount_display_format` | TEXT | Yes | `indian` \| `western` \| `integer`; default `indian`. **UI only** — money storage stays integer minor units |
 | `created_at` | timestamptz | Yes | |
 | `updated_at` | timestamptz | Yes | |
 
-**Indexes:** PK `id`.
+**Indexes:** PK `id`.  
+**Schema note:** SQLite `SCHEMA_VERSION` ≥ 3 applies these profile columns via migration (`storage/local/db.ts`).
 
 ---
 
@@ -1045,6 +1246,24 @@ One row per user (Offline: one local profile).
 
 ---
 
+### 27.3b `account_types`
+
+User-managed account type list (**name = natural key**).
+
+| Column | Type | Required | Description |
+|--------|------|----------|-------------|
+| `user_id` | UUID | PK part | FK → profile |
+| `name` | TEXT | PK part | Display name; **natural id**; unique per user case-insensitive |
+| `is_system` | BOOLEAN | Yes | Seed rows true; user cannot delete system types |
+| `is_credit_card` | BOOLEAN | Yes | When true: outstanding rules + card fields on accounts of this type |
+| `sort_order` | INTEGER | Yes | List order (§12.9); lower = earlier in pickers |
+| `created_at` | timestamptz | Yes | |
+| `updated_at` | timestamptz | Yes | |
+
+**Seed (per user):** Bank, Cash, Wallet (`is_credit_card=false`); Credit card (`is_credit_card=true`); all `is_system=true`; assign initial `sort_order` (e.g. Bank=0, Cash=1, Wallet=2, Credit card=3).  
+**Indexes:** PK `(user_id, name)` or unique `(user_id, lower(name))` with stored display name; list queries `ORDER BY sort_order, name`.  
+**Delete:** non-system only → set matching `accounts.type` to null; clear card columns on those accounts if no longer card-kind.
+
 ### 27.4 `accounts`
 
 | Column | Type | Required | Description |
@@ -1052,15 +1271,15 @@ One row per user (Offline: one local profile).
 | `id` | UUID | PK | |
 | `user_id` | UUID | FK | |
 | `name` | TEXT | Yes | Unique per user (case-insensitive recommended) |
-| `type` | TEXT | Yes | `bank` \| `credit_card` \| `cash` \| `wallet` |
-| `opening_balance_minor` | INTEGER | Yes | Minor units; card = outstanding owed as positive |
-| `opening_as_of_date` | TEXT (date) | Yes | `YYYY-MM-DD` |
-| `credit_limit_minor` | INTEGER | No | Card only; for Phase C viz; null otherwise |
-| `billing_cycle_day` | INTEGER | No | 1–31; card; Phase C |
-| `payment_due_day` | INTEGER | No | 1–31; card; Phase C |
+| `type` | TEXT | No | **Account type name** matching `account_types.name` for this user, or **null** (none/blank). Not a fixed enum. |
+| `opening_balance_minor` | INTEGER | Yes | Minor units; card-kind = outstanding as **positive** |
+| `opening_as_of_date` | TEXT (date) | Yes | **Only** `YYYY-MM-DD` (ISO); never locale display strings |
+| `credit_limit_minor` | INTEGER | No | Card-kind only; optional; null otherwise |
+| `billing_cycle_day` | INTEGER | No | Card-kind only; **1–31**; statement close day; null if unset |
+| `payment_due_day` | INTEGER | No | Card-kind only; **payment grace period in days** after statement close (**1–45**, typical 18–20). **Not** day-of-month. Null if unset. Column name retained for continuity |
 | `color_hex` | TEXT | No | UI |
-| `icon` | TEXT | No | Optional icon key for pickers / cards |
-| `sort_order` | INTEGER | No | UI ordering |
+| `icon` | TEXT | No | Optional **emoji / short glyph** for lists & form (not limited to a fixed Ionicons set) |
+| `sort_order` | INTEGER | Yes | List order for Accounts tab / Home / account pickers (§12.9) |
 | `is_archived` | BOOLEAN | Yes | Default false (optional hide; hard delete still allowed per §9.4) |
 | `created_at` | timestamptz | Yes | |
 | `updated_at` | timestamptz | Yes | |
@@ -1068,6 +1287,10 @@ One row per user (Offline: one local profile).
 **Notes:**  
 - Current balance is **computed**, not stored.  
 - Delete account → delete all txs touching it (app transaction).  
+- Card statement helpers (period + due example) are **UI/domain only** — no extra columns.  
+- Non-card-kind accounts must store `credit_limit_minor`, `billing_cycle_day`, `payment_due_day` as **null**.  
+- Resolve card-kind via join/lookup on `account_types` for `(user_id, type)`; blank type ⇒ not card.  
+- Soft FK: type name may be null even if orphaned after delete (by design).  
 
 **Indexes:** `(user_id)`, unique `(user_id, lower(name))`.
 
@@ -1101,12 +1324,14 @@ Exactly **five rows per user** (one per master type), or one row with five colum
 | `account_id` | UUID | No | **NULL = Global**; set = Individual for that account |
 | `is_system` | BOOLEAN | Yes | true for system **Others** (cannot edit/delete) |
 | `icon` | TEXT | No | Optional icon key |
+| `sort_order` | INTEGER | Yes | List order within kind + scope (§12.9) |
 | `created_at` | timestamptz | Yes | |
 | `updated_at` | timestamptz | Yes | |
 
 **System seed:** at least two system rows if needed by kind: `Others` + `expense`, `Others` + `income` (both `is_system=true`, `account_id` null — always global).  
 **No subcategories** allowed when `is_system=true`.  
 **Delete user category:** reassign txs to Others of same `kind`, then delete.  
+**Order:** pickers `ORDER BY sort_order, name` (Others may sit anywhere the user places it).  
 
 **Indexes:** `(user_id)`, `(user_id, account_id)`, unique name per scope: e.g. unique `(user_id, kind, lower(name), coalesce(account_id, zero-uuid))`.
 
@@ -1121,6 +1346,7 @@ Exactly **five rows per user** (one per master type), or one row with five colum
 | `category_id` | UUID | FK → categories | Parent category |
 | `name` | TEXT | Yes | |
 | `account_id` | UUID | No | NULL = Global; set = Individual (must match scope rules) |
+| `sort_order` | INTEGER | Yes | Order **within parent category** (+ scope) (§12.9) |
 | `created_at` | timestamptz | Yes | |
 | `updated_at` | timestamptz | Yes | |
 
@@ -1139,6 +1365,7 @@ Exactly **five rows per user** (one per master type), or one row with five colum
 | `name` | TEXT | Yes | UPI, Card, Cash, Cred, … |
 | `account_id` | UUID | No | NULL = Global; set = Individual |
 | `icon` | TEXT | No | |
+| `sort_order` | INTEGER | Yes | List order (§12.9) |
 | `created_at` | timestamptz | Yes | |
 | `updated_at` | timestamptz | Yes | |
 
@@ -1155,6 +1382,7 @@ Exactly **five rows per user** (one per master type), or one row with five colum
 | `user_id` | UUID | FK | |
 | `name` | TEXT | Yes | Without forcing `#` prefix in DB |
 | `account_id` | UUID | No | NULL = Global; set = Individual |
+| `sort_order` | INTEGER | Yes | List order (§12.9); overflow pills + tag pickers use this |
 | `created_at` | timestamptz | Yes | |
 | `updated_at` | timestamptz | Yes | |
 
@@ -1171,6 +1399,7 @@ Exactly **five rows per user** (one per master type), or one row with five colum
 | `user_id` | UUID | FK | |
 | `name` | TEXT | Yes | Payee or payer name |
 | `account_id` | UUID | No | NULL = Global; set = Individual |
+| `sort_order` | INTEGER | Yes | List order (§12.9) |
 | `created_at` | timestamptz | Yes | |
 | `updated_at` | timestamptz | Yes | |
 
@@ -1282,7 +1511,9 @@ Editing an occurrence does **not** change this template.
 ### 27.14 Entity relationship (logical)
 
 ```
+user_profile 1──* account_types
 user_profile 1──* accounts
+accounts.type ──o account_types.name  (soft; null allowed)
 user_profile 1──* master_scope_settings
 user_profile 1──* categories 1──* subcategories
 user_profile 1──* payment_modes
@@ -1322,6 +1553,7 @@ transactions *──0..1 transactions (linked_transaction_id: many children → 
 |------|---------|
 | `user_profile` | Defaults: currency ₹/INR, fy_start_month=4, home_period=month, creates 0, limit from config, next_display_txn_seq=1 |
 | `master_scope_settings` | 5 rows, all `global` |
+| All pick lists | Initial `sort_order` dense from seed order or A→Z once |
 | `categories` | System Others (income + expense) + starter pack (Food, Transport, Rent, Salary, … — exact list at build) |
 | `payment_modes` | Starter: UPI, Card, Net banking, Cash, Wallet, … |
 | `tags` / `payees` | Empty or minimal starters |
@@ -1353,7 +1585,13 @@ transactions *──0..1 transactions (linked_transaction_id: many children → 
 | Freemium creates | `user_profile.lifetime_creates_*`, `plan_tier` |
 | T-000001 | `transactions.display_id` + `user_profile.next_display_txn_seq` |
 | Opening balance | `accounts.opening_balance_minor` + `opening_as_of_date` |
-| Card statement fields | `billing_cycle_day`, `payment_due_day`, `credit_limit_minor` |
+| Card statement fields | `billing_cycle_day` (close day), `payment_due_day` (**grace days**), `credit_limit_minor` |
+| Account type list | `account_types` (name key, `is_system`, `is_credit_card`, `sort_order`) |
+| Account’s type | `accounts.type` = type name or null |
+| List order | `sort_order` on types, accounts, categories, subcategories, payment_modes, tags, payees (§12.9) |
+| Date display preference | `user_profile.date_display_format` |
+| Amount display preference | `user_profile.amount_display_format` |
+| Account emoji icon | `accounts.icon` |
 | Global/Individual | `master_scope_settings` + `account_id` null/set on masters |
 | Others category | `categories.is_system` |
 | Multi tags | `transaction_tags` |
@@ -1395,13 +1633,14 @@ Do **not** implement marketing chrome (floating 3D chips, 112px heroes, dual pai
 
 ### 28.2 Money display
 
-- Always **2 decimals** + currency symbol (default ₹).  
+- Currency symbol (default ₹) + profile **amount display format** (§9.2a): `indian` | `western` | `integer`.  
+- When format is not `integer`, max **2** decimals with live grouping in amount fields.  
 - **+** amounts green; **−** amounts soft red.  
 - Credit card outstanding: show number only — **never** the word “owed”.  
 
 ### 28.3 Home
 
-- Search on Home (payee, remarks, T-id, …).  
+- Search on Home (payee, remarks, T-id, …) — prefer **search icon** affordance where chrome is compact.  
 - Period = **dropdown** (Day / Week / Month / FY Year / Custom) — not chips.  
 - Account cards: current balance (colored) + period **Income / Expense / Transfer** each with **amount + txn count**.  
 - Recent activity compact list optional under cards.  
@@ -1410,7 +1649,7 @@ Do **not** implement marketing chrome (floating 3D chips, 112px heroes, dual pai
 
 1. Account (with icon)  
 2. Type: Income | Expense | Transfer (segmented)  
-3. Amount + date (`YYYY-MMM-DD · weekday` display)  
+3. Amount + date (display via profile date format + weekday helper; storage ISO)  
 4. Category + subcategory side by side (icons; N/A for transfer)  
 5. Payment mode + payee/payer (icons; **dynamic label** §10.4a)  
 6. Tags as pills  
@@ -1442,16 +1681,98 @@ Do **not** implement marketing chrome (floating 3D chips, 112px heroes, dual pai
 - Onboarding: Offline vs Online once.  
 - Align spacing/CTA with `design-auth.md` mood, tokens from §28.1.  
 
-### 28.7 Implementation note
+### 28.7 Form field chrome (shared)
 
-Theme tokens live in one place (e.g. NativeWind theme / theme module). Screens reuse shared components: Screen, Card, Button, Field, MasterPicker, LedgerRow, AccountCard.
+Canonical components: `FieldLabel`, `TextField`, `AmountField`, `DateField`, `Button`, **`AmountCalculator`** (screen/modal) under `ui/components/` (or `ui/screens` if routed).
 
+| Pattern | Rule |
+|---------|------|
+| **Field label** | Uppercase field name; optional helper in **brackets on the same line** — e.g. `OPENING BALANCE (Starting balance as of the date below)`. No second line of helper under the name. |
+| **Section headers** | Avoid duplicating the first field name (do **not** use a section titled “Opening” above “Opening balance”). Prefer short sections like **Basics**, **Card details (optional)**, **Icon (…)**). |
+| **Side-well field** (Date + Icon) | Single row shell: height **52**; left **tinted well** (~52 wide, `primarySoft`); **3px primary accent on the RIGHT edge of the well** (not outer left of the whole field); text input fills the rest. |
+| **Date field** | Calendar icon centered in well (glyph ~10% larger than baseline 22px → **24**); tap opens native date picker; user may also type date in profile format; storage remains ISO. |
+| **Amount field** | Currency prefix + formatted value; **tap opens amount calculator** (§9.2c / §28.12) — not the system decimal keyboard. |
+| **Icon field** | Same well chrome as date; emoji preview or “—” when empty; free-text emoji + suggested chips + **None**. |
+| **Footer actions** | Cancel + Save centered as a pair; **equal horizontal gutters** (screen pad = gap between buttons = same token, e.g. 16); compact pill height; **solid red pill + white text** (Cancel), **solid darker green pill + white text** (Save). Footer transparent (must not mask pill fills). |
+| **Buttons** | Solid fill owned by an **inner pill View** (Pressable alone must not be the only painted surface — avoids missing backgrounds in flex footers). |
+
+**Token source of truth in code:** `ui/theme/tokens.ts` (mirrors §28.1; Tailwind mirrors tokens).
+
+### 28.8 Add / edit account (Phase A)
+
+Stack title only (no second in-body page title). Form sections:
+
+1. **Basics** — Name; **Type** via overflow pill row (§28.10) from `account_types` (+ None/blank)  
+2. **Opening balance** / **Outstanding amount** (card-kind) + amount format + currency prefix  
+3. **As-of date** — DateField (§28.7)  
+4. **Card details (optional)** — only when selected type has `is_credit_card`: Credit limit; Billing cycle day + statement-period helper; Payment grace period + due-date example helper (§9.2b)  
+5. **Icon (Any emoji. Tap None for no icon)** — emoji well + input + chips  
+
+Footer: **Cancel** (red pill) · **Save account** / **Save changes** (green pill).
+
+Manage types: Settings (or dedicated) CRUD list for non-system types; confirm on delete that accounts will get blank type.
+
+### 28.9 Implementation note
+
+Theme tokens: `ui/theme/tokens.ts` (+ NativeWind/Tailwind mirror).  
+Domain seams: `domain/money`, `domain/dates` (incl. statement period + payment grace).  
+Storage seam: `storage/local` (accounts, **account_types**, profile, schema).  
+Screens reuse: Screen, AppHeader, Button, Field*, AccountCard, AccountForm, FloatingTabBar, EmptyState, MoneyText, EmojiIcon, **OverflowPillRow** (name may vary).
+
+### 28.10 Overflow pill row (types, tags, similar multi/single chip lists)
+
+Used for **account type** (single-select) and **tags** (multi-select) and any future chip list of the same shape.
+
+| Rule | Detail |
+|------|--------|
+| **Order** | **`sort_order`** from the list’s manage settings (§12.9) — **not** forced permanent A→Z. On-row pills and full sheet use the same order. |
+| **On-screen** | Show as many full option pills as fit in the available width (prefer one row; at most two rows without scrolling the whole form). |
+| **Overflow control** | Trailing **…** pill when not all options fit **or** the list is longer than the visible set. |
+| **… action** | Opens sheet/modal with **complete** option list (including options already shown on the row), same **`sort_order`**; optional search when list is long (filter keeps relative order). User picks; sheet closes. |
+| **Selection** | Single-select (type) or multi-select (tags) as the field requires. Selected state visible on pills and in the sheet. Prefer keeping the current selection visible on the row when measuring layout. |
+| **Empty / none** | Type: explicit **None** when blank allowed. Tags: empty = no tags. |
+
+### 28.11 List manage screens (order controls)
+
+On every Settings (or manage) screen for lists in §12.9:
+
+1. Toolbar or header actions: **A→Z** and **Z→A** (one-shot; rewrite `sort_order`).  
+2. List rows: **drag handle** (or long-press drag) to rearrange; persist on drop.  
+3. Visual order on this screen = order used by all pickers for that field.  
+4. Use library-first drag lists (e.g. established RN reorder list); do not invent a fragile custom gesture stack.
+
+### 28.12 Amount calculator screen
+
+Opened by tapping any **AmountField** (§9.2c).
+
+| UI element | Rule |
+|------------|------|
+| **Chrome** | Full-screen route **or** full-height modal over the form (same dark shell as app). Title optional (e.g. “Amount” or the field label). |
+| **Display** | Large result / current entry; optional expression subline. Currency symbol optional on result. Color: positive → green, negative → soft red (§28.2). |
+| **Keypad** | Digits `0–9`, decimal `.` (hidden or ignored in `integer` amount mode), **C** / clear, backspace, **±** (sign toggle), operators **+ − × ÷**, optional **=**. |
+| **Confirm** | Prominent **green tick** control (solid darker green, consistent with Save pill). Applies finite result → closes → updates field. Disabled when result invalid (e.g. ÷0). |
+| **Discard** | Prominent **red cross** control (solid darker red, consistent with Cancel pill). Closes with **no** change to the amount field. |
+| **Layout** | Tick and cross always reachable (footer or top bar pair); equal visual weight; do not rely on Android back alone for discard (back = same as red cross). |
+| **Accessibility** | Large hit targets; labels “Confirm amount” / “Discard calculation”. |
+
+**Component map:** `AmountField` (tap target + display) → `AmountCalculator` (keypad UI) → `domain/money` (eval + format + minor-unit round on save).
+
+### 28.13 Settings root (groups + tiles)
+
+Matches **§12.10**.
+
+| Rule | Detail |
+|------|--------|
+| **Layout** | Scrollable root: **section group labels** + **card/group of tappable rows**. |
+| **Tile row** | Leading icon (optional) · title · **trailing current value** (muted) · chevron. |
+| **Forbidden on root** | Full radio lists for date/amount formats; full master CRUD tables; multi-line option dumps. Those live on **detail** screens only. |
+| **Detail screens** | Standard stack push; header title = setting name; body = the control (radios with examples, list + A→Z/drag, form, etc.). |
+| **Empty / coming soon** | Muted tile with no navigation **or** tile opens a short “coming soon” detail — do not expand placeholders as full option lists on root. |
 
 ### Owner gate
 
-**No application code until you reply that this PRD is approved.**
+Phase A coding is **underway** against this PRD. Further product changes still require explicit owner confirmation when ambiguous.
 
-Suggested approval phrase: **“PRD approved, start coding”**  
-Or list section numbers to correct (especially §27–§28).
+Suggested phrase for new large work: **“Looks good, build it”** (or section numbers to correct, especially §9 / §12.7 / §12.10 / §27–§28).
 
-*End of PRD v4.6*
+*End of PRD v4.11*

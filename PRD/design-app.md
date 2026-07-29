@@ -1,7 +1,7 @@
 ---
-version: alpha
+version: alpha-plus-phase-a
 name: "Copilot Money Dark Finance"
-description: "Copilot Money uses a deep navy/near-black dark canvas (#000814) as the primary background, overlaid with a bold, oversized display headline in Jokker Semibold at 112px. The hero is animated with colorful 3D pill-shaped budget category chips (green, orange, purple, red, pink) that float around the headline, each using a full-pill border-radius (~40px) and a rich multi-layer inset glass shadow. Navigation is minimal and light-on-dark. The CTA button is a vivid blue (#1c6cff) pill. Typography pairs Jokker (display/headings) with Matter Variable (body/UI). The overall aesthetic is playful-premium: dark, spacious, and visually dynamic."
+description: "Marketing-extract inspiration for Copilot Money dark finance. Phase A app implementation does NOT use Jokker/Matter or 112px heroes — see PRD §28 and the Phase A implementation section at the bottom of this file. Canvas #000814 and action blue #1c6cff remain."
 colors:
   action-blue: "#1c6cff"
   accent-green: "#00cc4b"
@@ -265,3 +265,89 @@ Guardrails protect Dual typeface system, Soft, rounded geometry without adding u
 3. Apply component patterns one section at a time and compare against source intent.
 4. Keep elevation claims tied to explicit evidence in output.
 5. Iterate with smallest diffs and re-check section hierarchy after each change.
+
+---
+
+## Phase A app implementation (canonical overrides)
+
+> **This section is the living design contract for the Expo app.**  
+> The YAML + marketing extract above is **inspiration only**. When anything conflicts, **`PRD/PRD.md` §28** and this section win.  
+> Code tokens: `ui/theme/tokens.ts`.
+
+### What we keep from the extract
+
+| Keep | Value / note |
+|------|----------------|
+| Deep canvas | `#000814` |
+| Action blue | `#1c6cff` (+ brighter variants for focus/pressed) |
+| Soft rounded geometry | Cards ~14–18px; full pills for CTAs |
+| Dark, spacious, light-on-dark | No light mode in Phase A |
+
+### What we do **not** implement from the extract
+
+- Jokker / Matter / dual marketing fonts → **Manrope 400–800 only**  
+- 112px hero / floating 3D category chips  
+- Apple/Google login chrome  
+- Light theme marketing sections  
+
+### Implemented app tokens (summary)
+
+| Role | App token | Approx value |
+|------|-----------|--------------|
+| Background | `colors.background` | `#000814` |
+| Surface | `colors.surface` | `#0a1f3d` |
+| Primary | `colors.primary` | `#1c6cff` |
+| Primary soft (wells) | `colors.primarySoft` | `rgba(28, 108, 255, 0.18)` |
+| Text primary | `colors.textPrimary` | `#f0f4fa` |
+| Text muted | `colors.textMuted` | `#7f8ba4` |
+| Money + | `colors.moneyPositive` | `#3dde7a` (display) |
+| Money − | `colors.moneyNegative` | `#ff7a8a` (display) |
+| Save pill fill | darker green | `#1a9e4a` |
+| Cancel pill fill | darker red | `#c43d4f` |
+| Field height | `space[52]` | 52 |
+| Compact footer pill | `space[36]` | 36 min height |
+
+### Form field patterns (accounts + reusable)
+
+1. **Labels** — `FieldLabel`: `FIELD NAME (helper in brackets)` on one line; helper is normal case.  
+2. **No redundant section titles** — e.g. no “Opening” above “Opening balance”.  
+3. **Side-well controls** (DateField + Icon):
+   - Row shell: dark inset, 1.5 stroke, radius md, height 52  
+   - Left well: `primarySoft` fill, **3px primary accent on the right edge of the well**  
+   - Date: calendar icon **centered** in well, size **24**  
+   - Icon: emoji centered (or “—” when empty)  
+4. **AmountField** — currency prefix + formatted value; **tap opens amount calculator** (§9.2c / §28.12), not system decimal keyboard.  
+5. **Amount calculator** — full-screen/modal keypad: digits, **+ − × ÷**, live result; **green tick** commits to field; **red cross** discards; **negative finals allowed**; decimal-safe eval in `domain/money`.  
+6. **DateField** — picker + typed entry; storage ISO only.  
+7. **Footer actions** — equal X gutters; Cancel = solid red pill + white text; Save = solid green pill + white text; short footer strip; transparent footer bg so pills paint.  
+8. **Card extras** — Billing cycle → live statement period; Payment grace period → live due example (calendar-safe).  
+9. **Overflow pills** — Account type (and later tags): as many as fit + **…** full chooser; order = saved `sort_order` (PRD §28.10).  
+10. **Account types** — User-managed names (seed Bank/Cash/Wallet/Credit card); delete clears account type to blank.  
+11. **List order** — On every manage list: **A→Z** / **Z→A** one-shot + drag-and-drop; all pickers follow that order (§12.9 / §28.11).  
+12. **Settings root** — Groups + tiles with current-value summary + chevron; **edit only on detail screens** (§12.10 / §28.13). No expanded format radios or master lists on root.  
+13. **Subcategories** — Category-specific; manage under parent; form picker filtered by selected category (§12.7).
+
+### Component map (code)
+
+| UI concern | Module |
+|------------|--------|
+| Tokens | `ui/theme/tokens.ts` |
+| Buttons | `ui/components/Button.tsx` |
+| Labels / text / amount / date | `FieldLabel`, `TextField`, `AmountField`, `DateField` |
+| Amount calculator | `AmountCalculator` (+ `domain/money` eval) |
+| Account form | `ui/components/AccountForm.tsx` |
+| Account list card | `ui/components/AccountCard.tsx` |
+| Emoji resolve | `ui/components/EmojiIcon.tsx` |
+| Screen shell | `ui/components/Screen.tsx` |
+| Money / dates domain | `domain/money`, `domain/dates` |
+
+### Design file roles
+
+| File | Role |
+|------|------|
+| `PRD/PRD.md` §28 | **Canonical** product UI rules |
+| `PRD/design-app.md` (this file) | Marketing extract + **Phase A overrides** above |
+| `PRD/design-auth.md` | Onboarding mood only |
+| `prototype/ui-screens/UI_DECISIONS.md` | Short working mirror of §28 |
+
+*Last aligned with PRD v4.11 / accounts E2E + form chrome + account types + overflow pills + list order + amount calculator + Settings IA + category-specific subcategories.*

@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors, fonts, layout, radii } from '@/ui/theme/tokens';
+import { colors, fonts, fontSize, layout, radii, space } from '@/ui/theme/tokens';
 
 /** Compact floating pill height (icons + labels, M density). */
 export const FLOATING_TAB_BAR_HEIGHT = 56;
@@ -16,6 +16,7 @@ const ICON_SIZE = Math.round(20 * 1.15);
  */
 const ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
   index: 'home-outline',
+  accounts: 'wallet-outline',
   settings: 'settings-outline',
 };
 
@@ -146,7 +147,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     alignItems: 'center',
     // Narrow side gutters so the pill can stretch toward the screen edges.
-    paddingHorizontal: 10,
+    paddingHorizontal: space[10],
   },
   pill: {
     flexDirection: 'row',
@@ -157,17 +158,17 @@ const styles = StyleSheet.create({
     // Use full width of the wrap (no artificial cap).
     maxWidth: undefined,
     // Extra inset inside the rounded ends so icons don’t hug the curve.
-    paddingHorizontal: 14,
+    paddingHorizontal: space[14],
     borderRadius: radii.pill,
     backgroundColor: colors.surface,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(127, 139, 164, 0.28)',
+    borderColor: colors.strokeStrong,
     ...Platform.select({
       ios: {
         shadowColor: '#000',
-        shadowOffset: { width: 0, height: 8 },
+        shadowOffset: { width: 0, height: space[8] },
         shadowOpacity: 0.35,
-        shadowRadius: 16,
+        shadowRadius: space[16],
       },
       android: {
         elevation: 10,
@@ -189,15 +190,15 @@ const styles = StyleSheet.create({
   itemContent: {
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 2,
+    gap: space[2],
   },
   itemPressed: {
     opacity: 0.75,
   },
   label: {
     fontFamily: fonts.medium,
-    fontSize: 10,
-    lineHeight: 12,
+    fontSize: fontSize.xs,
+    lineHeight: fontSize.sm,
     textAlign: 'center',
   },
   labelFocused: {

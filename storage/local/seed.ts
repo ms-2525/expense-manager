@@ -38,8 +38,9 @@ export function buildSeedPlan(dataMode: DataMode, userId = newId()): SeedPlan {
       currency_symbol, currency_code, fy_start_month,
       home_period_type, home_period_custom_start, home_period_custom_end,
       pin_hash, lifetime_creates_used, lifetime_creates_limit, plan_tier,
-      next_display_txn_seq, created_at, updated_at
-    ) VALUES (?, ?, NULL, NULL, '₹', 'INR', 4, 'month', NULL, NULL, NULL, 0, 100, 'free', 1, ?, ?)`,
+      next_display_txn_seq, date_display_format, amount_display_format,
+      created_at, updated_at
+    ) VALUES (?, ?, NULL, NULL, '₹', 'INR', 4, 'month', NULL, NULL, NULL, 0, 100, 'free', 1, 'DD-MM-YYYY', 'indian', ?, ?)`,
     params: [userId, dataMode, createdAt, createdAt],
   });
 
@@ -57,6 +58,33 @@ export function buildSeedPlan(dataMode: DataMode, userId = newId()): SeedPlan {
         id, user_id, name, kind, account_id, is_system, icon, created_at, updated_at
       ) VALUES (?, ?, 'Others', ?, NULL, 1, NULL, ?, ?)`,
       params: [newId(), userId, kind, createdAt, createdAt],
+    });
+  }
+
+  // System account types (PRD §27.3b) — name is natural key; Credit card is card-kind.
+  const systemTypes: {
+    name: string;
+    isCreditCard: number;
+    sortOrder: number;
+  }[] = [
+    { name: 'Bank', isCreditCard: 0, sortOrder: 0 },
+    { name: 'Cash', isCreditCard: 0, sortOrder: 1 },
+    { name: 'Wallet', isCreditCard: 0, sortOrder: 2 },
+    { name: 'Credit card', isCreditCard: 1, sortOrder: 3 },
+  ];
+  for (const t of systemTypes) {
+    statements.push({
+      sql: `INSERT INTO account_types (
+        user_id, name, is_system, is_credit_card, sort_order, created_at, updated_at
+      ) VALUES (?, ?, 1, ?, ?, ?, ?)`,
+      params: [
+        userId,
+        t.name,
+        t.isCreditCard,
+        t.sortOrder,
+        createdAt,
+        createdAt,
+      ],
     });
   }
 

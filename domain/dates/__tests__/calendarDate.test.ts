@@ -1,0 +1,101 @@
+import {
+  assertIsoDate,
+  DateFormatError,
+  formatIsoForDisplay,
+  isoToLocalDate,
+  localDateToIso,
+  parseDisplayDateToIso,
+  parseIsoDate,
+  roundTripIsoThroughDisplay,
+  weekdayShortFromIso,
+} from '../calendarDate';
+
+describe('calendar date storage (ISO only)', () => {
+  it('parses and keeps 5 January 2026 as 2026-01-05', () => {
+    expect(parseIsoDate('2026-01-05')).toEqual({
+      year: 2026,
+      month: 1,
+      day: 5,
+    });
+    expect(assertIsoDate('2026-01-05')).toBe('2026-01-05');
+  });
+
+  it('rejects invalid calendar days (e.g. 31 Feb)', () => {
+    expect(() => parseIsoDate('2026-02-31')).toThrow(DateFormatError);
+  });
+
+  it('rejects non-ISO storage shapes', () => {
+    expect(() => parseIsoDate('05-01-2026')).toThrow(DateFormatError);
+    expect(() => parseIsoDate('01/05/2026')).toThrow(DateFormatError);
+  });
+});
+
+describe('display format does not flip day/month', () => {
+  const isoJan5 = '2026-01-05';
+
+  it('DD-MM-YYYY: 05-01-2026 → January 5, not May 1', () => {
+    expect(parseDisplayDateToIso('05-01-2026', 'DD-MM-YYYY')).toBe(isoJan5);
+    expect(parseDisplayDateToIso('05-01-2026', 'DD-MM-YYYY')).not.toBe(
+      '2026-05-01',
+    );
+  });
+
+  it('DD-MMM-YYYY: 05-Jan-2026 → January 5', () => {
+    expect(parseDisplayDateToIso('05-Jan-2026', 'DD-MMM-YYYY')).toBe(isoJan5);
+    expect(parseDisplayDateToIso('05-jan-2026', 'DD-MMM-YYYY')).toBe(isoJan5);
+    expect(parseDisplayDateToIso('05-Jan-2026', 'DD-MMM-YYYY')).not.toBe(
+      '2026-05-01',
+    );
+  });
+
+  it('MM-DD-YYYY: 01-05-2026 → January 5', () => {
+    expect(parseDisplayDateToIso('01-05-2026', 'MM-DD-YYYY')).toBe(isoJan5);
+  });
+
+  it('YYYY-MM-DD: 2026-01-05 stays January 5', () => {
+    expect(parseDisplayDateToIso('2026-01-05', 'YYYY-MM-DD')).toBe(isoJan5);
+  });
+
+  it('same typed digits mean different days under different formats', () => {
+    // Ambiguous string 05-01-2026:
+    expect(parseDisplayDateToIso('05-01-2026', 'DD-MM-YYYY')).toBe('2026-01-05');
+    expect(parseDisplayDateToIso('05-01-2026', 'MM-DD-YYYY')).toBe('2026-05-01');
+  });
+
+  it('round-trips storage through every display format without drift', () => {
+    for (const format of [
+      'DD-MM-YYYY',
+      'DD-MMM-YYYY',
+      'YYYY-MM-DD',
+      'MM-DD-YYYY',
+    ] as const) {
+      expect(roundTripIsoThroughDisplay(isoJan5, format)).toBe(isoJan5);
+      expect(roundTripIsoThroughDisplay('2026-05-01', format)).toBe('2026-05-01');
+      expect(roundTripIsoThroughDisplay('2024-02-29', format)).toBe('2024-02-29');
+    }
+  });
+
+  it('formats with weekday (Mon, Tue, …)', () => {
+    // 2026-01-05 is a Monday (UTC civil).
+    expect(weekdayShortFromIso(isoJan5)).toBe('Mon');
+    expect(formatIsoForDisplay(isoJan5, 'DD-MM-YYYY')).toBe('05-01-2026 · Mon');
+    expect(formatIsoForDisplay(isoJan5, 'DD-MMM-YYYY')).toBe('05-Jan-2026 · Mon');
+    expect(formatIsoForDisplay(isoJan5, 'YYYY-MM-DD')).toBe('2026-01-05 · Mon');
+    expect(formatIsoForDisplay(isoJan5, 'MM-DD-YYYY')).toBe('01-05-2026 · Mon');
+  });
+
+  it('parses display that already includes weekday suffix', () => {
+    expect(parseDisplayDateToIso('05-01-2026 · Mon', 'DD-MM-YYYY')).toBe(
+      isoJan5,
+    );
+  });
+
+  it('native picker Date ↔ ISO never flips 5 Jan to 1 May', () => {
+    const asDate = isoToLocalDate(isoJan5);
+    expect(asDate.getFullYear()).toBe(2026);
+    expect(asDate.getMonth()).toBe(0); // January
+    expect(asDate.getDate()).toBe(5);
+    expect(localDateToIso(asDate)).toBe(isoJan5);
+    expect(localDateToIso(asDate)).not.toBe('2026-05-01');
+  });
+});

@@ -1,33 +1,36 @@
 import { type ReactNode } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { colors } from '@/ui/theme/tokens';
+import { colors, space } from '@/ui/theme/tokens';
 
 type ScreenProps = {
   children: ReactNode;
   scroll?: boolean;
   /** Use in tab screens under a header — skip top inset. */
   edges?: ('top' | 'right' | 'bottom' | 'left')[];
+  /** Extra style on the padded content container. */
+  contentStyle?: ViewStyle;
 };
 
 /**
  * Full-screen dark shell (PRD §28).
- * Uses StyleSheet for layout so Expo Go always gets flex/background correctly
- * (NativeWind className on third-party SafeAreaView is unreliable).
+ * Uses StyleSheet for layout so Expo Go always gets flex/background correctly.
  */
 export function Screen({
   children,
   scroll = false,
   edges = ['top', 'right', 'bottom', 'left'],
+  contentStyle,
 }: ScreenProps) {
   if (scroll) {
     return (
       <SafeAreaView style={styles.root} edges={edges}>
         <ScrollView
           style={styles.flex}
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[styles.scrollContent, contentStyle]}
           keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
         >
           {children}
         </ScrollView>
@@ -37,7 +40,7 @@ export function Screen({
 
   return (
     <SafeAreaView style={styles.root} edges={edges}>
-      <View style={styles.body}>{children}</View>
+      <View style={[styles.body, contentStyle]}>{children}</View>
     </SafeAreaView>
   );
 }
@@ -52,11 +55,11 @@ const styles = StyleSheet.create({
   },
   body: {
     flex: 1,
-    paddingHorizontal: 20,
+    paddingHorizontal: space[16],
   },
   scrollContent: {
     flexGrow: 1,
-    paddingHorizontal: 20,
-    paddingBottom: 32,
+    paddingHorizontal: space[16],
+    paddingBottom: space[32],
   },
 });

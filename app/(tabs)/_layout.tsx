@@ -7,7 +7,7 @@ import {
   FloatingTabBar,
   type FloatingTabBarProps,
 } from '@/ui/components/FloatingTabBar';
-import { colors, fonts, layout } from '@/ui/theme/tokens';
+import { colors, layout, space } from '@/ui/theme/tokens';
 
 export default function TabsLayout() {
   const { mode, isLoading } = useDataMode();
@@ -25,7 +25,8 @@ export default function TabsLayout() {
   }
 
   // Reserve space so list content isn’t hidden under the floating pill.
-  const contentBottomPad = FLOATING_TAB_BAR_HEIGHT + layout.extraBottomPadding + 16;
+  const contentBottomPad =
+    FLOATING_TAB_BAR_HEIGHT + layout.extraBottomPadding + space[16];
 
   return (
     <Tabs
@@ -33,15 +34,8 @@ export default function TabsLayout() {
         <FloatingTabBar {...(props as unknown as FloatingTabBarProps)} />
       )}
       screenOptions={{
-        headerStyle: {
-          backgroundColor: colors.background,
-        },
-        headerTintColor: colors.textPrimary,
-        headerTitleStyle: {
-          fontFamily: fonts.semibold,
-          fontSize: 18,
-        },
-        headerShadowVisible: false,
+        // One title only — in-screen AppHeader owns the chrome (no double headers).
+        headerShown: false,
         sceneStyle: {
           backgroundColor: colors.background,
           paddingBottom: contentBottomPad,
@@ -53,6 +47,13 @@ export default function TabsLayout() {
         options={{
           title: 'Home',
           tabBarLabel: 'Home',
+        }}
+      />
+      <Tabs.Screen
+        name="accounts"
+        options={{
+          title: 'Accounts',
+          tabBarLabel: 'Accounts',
         }}
       />
       <Tabs.Screen

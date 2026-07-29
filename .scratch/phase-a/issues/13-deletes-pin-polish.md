@@ -1,14 +1,17 @@
 # 13 — Delete account / wipe cloud / local wipe / PIN / polish
 
-**PRD:** A12 · §§7.4–7.5, 9.4, 17, PIN on profile
+**PRD:** A12 · §§7.4–7.5, 9.4, 12.10, 17, 28, 28.13, PIN on profile  
+**Blocked by:** 03 — Accounts; 05 — Transactions; 11 — Online auth/sync (for cloud wipe)  
+**Status:** ready-for-agent  
+**Canonical:** **PRD v4.11**
 
 ## Problem Statement
 
-Destructive actions and optional PIN must be safe, loud, and recoverable via export warnings. UI polish closes Phase A quality bar.
+Destructive actions and optional PIN must be safe, loud, and recoverable via export warnings. UI polish closes Phase A quality bar against the frozen design system.
 
 ## Solution
 
-Account delete: two warnings, urge Excel, cascade txs/transfers, recalc remaining. Cloud delete: urge export, type DELETE, wipe server, note local cache may remain. Local wipe: two warnings. Optional PIN (hashed) on app open. Polish: English, ₹ default, dark theme consistency, mode display (read-only).
+Account delete: two warnings, urge Excel, cascade txs/transfers, recalc remaining. Cloud delete: urge export, type DELETE, wipe server, note local cache may remain. Local wipe: two warnings. Optional PIN (hashed) on app open. Polish: English, ₹ default, dark theme consistency, mode display (read-only), and a pass that shared **§28.7 form chrome** and money colors still match after later screens landed.
 
 ## User Stories
 
@@ -25,7 +28,8 @@ Account delete: two warnings, urge Excel, cascade txs/transfers, recalc remainin
 - Cloud wipe §7.4; local wipe §7.5.
 - PIN: hash in `pin_hash`; optional; lock on open.
 - Do not implement Offline→Online migration wizard (later).
-- Polish pass against §17 and §28.
+- Polish pass against §17 and **§28** (including field chrome / Cancel-Save pills / money colors / **amount calculator** tick·cross if any drift from §9.2c).
+- PIN and destructive actions as Settings **tiles** under Security / Danger zone (§12.10) — not expanded on root.
 
 ## Testing Decisions
 
@@ -36,17 +40,15 @@ Account delete: two warnings, urge Excel, cascade txs/transfers, recalc remainin
 
 All destructive paths + PIN + polish pass.
 
-**Blocked by:** 03 — Accounts; 05 — Transactions; 11 — Online auth/sync (for cloud wipe)
-
-**Status:** ready-for-agent
-
 ## Acceptance criteria
 
 - [ ] Account delete: two warnings + urge Excel + cascade txs/transfers + recalc remaining
 - [ ] Cloud account wipe: urge export + strong confirm (e.g. type DELETE) + server wipe + local cache messaging
 - [ ] Local data wipe: two warnings; irreversible messaging
-- [ ] Optional PIN hashed + lock UX on open
+- [ ] Optional PIN hashed + lock UX on open; PIN entry via Settings tile (not root dump)
 - [ ] Polish: English UI; default ₹; 2 decimals; dark theme consistency; mode shown read-only
+- [ ] Polish: primary screens still match §28 form chrome and money colors (no accidental second UI system)
+- [ ] Polish: Settings root still **groups + tiles** only (§12.10) after PIN/delete tiles land
 - [ ] No silent success on destructive actions
 
 ## Out of Scope
@@ -55,4 +57,4 @@ Migration Offline→Online wizard; formal legal privacy copy (pre-launch open it
 
 ## Further Notes
 
-Completes Phase A acceptance: cloud delete path, account delete warnings, English/₹/UI bar.
+Completes Phase A acceptance: cloud delete path, account delete warnings, English/₹/UI bar, Settings hub polish (§12.10).

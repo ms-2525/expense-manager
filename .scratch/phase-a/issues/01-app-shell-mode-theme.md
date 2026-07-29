@@ -1,6 +1,9 @@
 # 01 — App shell + Offline/Online first choice + dark theme
 
-**PRD:** A0 · §§6.2, 7 (mode choice), 17–18, 28.1, 28.6
+**PRD:** A0 · §§6.2, 7 (mode choice), 17–18, 28.1, 28.6  
+**Blocked by:** None — can start immediately  
+**Status:** implemented (awaiting phone smoke)  
+**Canonical:** **PRD v4.11**
 
 ## Problem Statement
 
@@ -36,11 +39,7 @@ Ship an Expo (TypeScript) app with Expo Router, NativeWind dark theme (Manrope +
 
 ## What to build (demoable)
 
-App opens on Android via Expo Go; first launch Offline/Online once; dark theme per §28; mode persists; nav shell ready.
-
-**Blocked by:** None — can start immediately.
-
-**Status:** implemented (awaiting phone smoke)
+App opens on Android via Expo Go; first launch Offline/Online once; dark theme per §28; mode persists; nav shell ready. Settings tab is a placeholder until **08** installs groups/tiles hub (§12.10).
 
 ## Acceptance criteria
 
