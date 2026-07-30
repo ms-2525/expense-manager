@@ -302,14 +302,17 @@ Guardrails protect Dual typeface system, Soft, rounded geometry without adding u
 | Text muted | `colors.textMuted` | `#7f8ba4` |
 | Money + | `colors.moneyPositive` | `#3dde7a` (display) |
 | Money − | `colors.moneyNegative` | `#ff7a8a` (display) |
-| Save pill fill | darker green | `#1a9e4a` |
-| Cancel pill fill | amber yellow (`warning`) | `#c9a227` |
-| Delete pill fill | solid red (`danger`) | `#c43d4f` |
+| **Save** (`success`) | soft green well + green label | `btnSuccessBg` / `Border` / `Label` |
+| **Cancel** (`warning`) | soft amber well + amber label | `btnWarningBg` / `Border` / `Label` |
+| **Delete** (`danger`) | soft rose well + rose label | `btnDangerBg` / `Border` / `Label` |
+| Dialog backdrop / accents | dim navy + warning/danger bar | `dialogBackdrop`, `dialogAccent*` |
 | Field height | `space[52]` | 52 |
 | Compact footer pill | `space[36]` | 36 min height |
 | Copilot accents | `accentBlue/Green/Orange/Pink/Red` + soft | Settings section chips |
 | Settings section map | `settingsSectionAccents` | Data=blue, Display=orange, Masters=green, Soon=pink |
 | App name | `APP_NAME` in `ui/branding.ts` | `Expense Manager` (placeholder) |
+
+**Do not** use neon solid green/yellow/red footer fills on the dark canvas — soft wells + hue labels only (§28.4).
 
 ### Design contract (do not re-specify per screen)
 
@@ -318,16 +321,17 @@ Screens only document **deltas** (layout order, special fields). Implementers re
 
 1. **AppHeader** — app name eyebrow + title (shared height on all tabs).  
 2. **Tab bar** — Home · Settings only (CC Tracker later; never Accounts).  
-3. **Buttons / fields / SelectField / Toggle / side-wells** — §28.4–28.5.  
-4. **Manage-list rows** — one chrome for Accounts + Account types (toolbar rings, card border, › ☰ top-right, sortables).  
+3. **Buttons / fields / SelectField / Toggle / side-wells** — §28.4–28.5 (soft semantic footers).  
+4. **Manage-list rows** — one chrome for Accounts, Account types, and master lists (toolbar rings, card border, › ☰ top-right, sortables).  
 5. **Settings root** — groups + tiles + section accents.  
+6. **WarningDialog** — quantified destructive / caution confirms (not one-off `Alert` UIs).  
 
 ### Library-first (owner preference)
 
 **Do not reinvent the wheel.** Prefer **existing maintained libraries** for calendars, drag reorder, Excel, validation, etc. (PRD §5.8, §19.1).
 
 - For a given use case there may be **several** suitable libraries — shortlist, try against Android + Expo + §28 theme, and **pick the best fit**.  
-- Examples in Phase A: **`react-native-sortables`** (manage-list drag), **`react-native-ui-datepicker`** (DateField calendar sheet).  
+- Examples in Phase A: **`react-native-sortables`** (manage-list drag), **`react-native-ui-datepicker`** (DateField calendar sheet), **`react-native-keyboard-aware-scroll-view`** (forms).  
 - Replace a library when product UX outgrows it; do not paper over with fragile custom hacks.
 
 ### Form field patterns (accounts + reusable)
@@ -335,28 +339,31 @@ Screens only document **deltas** (layout order, special fields). Implementers re
 1. **Labels** — `FieldLabel`: `FIELD NAME (helper in brackets)` one line.  
 2. **No redundant section titles.**  
 3. **Side-well** Date + Icon: height 52; well + **right** primary accent; calendar 24.  
-4. **AmountField** — calculator entry when shipped (§9.2c).  
+4. **AmountField** — live grouping today; full calculator screen per §9.2c before txn forms ship.  
 5. **DateField** — ISO storage; display + optional ` · weekday` **in** the field; sheet title **Select date**; toolbar **Cancel** · **Today** (bordered pills; border on inner View); **Today** jumps month only; **tap day** commits + closes; library: `react-native-ui-datepicker`.  
 6. **Type** — **SelectField** sheet (+ CC badge); not overflow pills on account form.  
 7. **Icon** — one grapheme; red clear ×; no chips.  
 8. **Toggle** — animated; distinct on/off.  
-9. **Footer** — one row: Cancel yellow · Delete red (edit/CRUD) · Save green; Delete has confirm warning(s).  
+9. **Footer** — one row: Cancel (soft amber) · Delete (soft rose, edit/CRUD) · Save (soft green); Delete uses **WarningDialog**.  
 10. **List order** — A→Z / Z→A + drag; flat lists for global order.  
-11. **Settings** — Masters holds Accounts + Account types; edit only on detail screens.  
+11. **Settings** — Masters holds Accounts + Account types (+ master list tiles as they ship); edit only on detail screens.  
 12. **Subcategories** — category-specific (§12.7).
 
 ### Component map (code)
 
 | UI concern | Module |
 |------------|--------|
-| Tokens / accents | `ui/theme/tokens.ts` |
+| Tokens / accents / soft buttons | `ui/theme/tokens.ts` |
 | App name | `ui/branding.ts` |
 | Header | `AppHeader`, `HeaderIconButton` |
 | Buttons / shell | `Button`, `Screen`, `EmptyState`, `FloatingTabBar` |
+| Confirm | `WarningDialog` |
+| Manage lists | `ManageListToolbar`, `MasterEditorModal` |
 | Fields | `FieldLabel`, `TextField`, `AmountField`, `DateField`, `SelectField`, `Toggle` |
-| Account form / card | `AccountForm`, `AccountCard`, `EmojiIcon` |
-| Money / dates / order | `domain/money`, `domain/dates`, `domain/listOrder` |
-| Storage | `storage/local` |
+| Account form / card | `AccountForm`, `AccountCard`, `EmojiIcon`, `buildAccountInput` |
+| Money display / pills | `MoneyText`, `OverflowPillRow` |
+| Domain | `domain/money`, `domain/dates`, `domain/listOrder`, `domain/masters` |
+| Storage | `storage/local` (accounts, types, masters, seeds, dense sort) |
 
 ### Design file roles
 
@@ -367,4 +374,4 @@ Screens only document **deltas** (layout order, special fields). Implementers re
 | `PRD/design-auth.md` | Onboarding mood only |
 | `prototype/ui-screens/UI_DECISIONS.md` | Short working mirror of §28 |
 
-*Last aligned with PRD **v4.12** — global UI contract, Masters/Accounts, SelectField/Toggle, Settings accents, Home·Settings tab bar.*
+*Last aligned with PRD **v4.14** — soft semantic footers, WarningDialog, masters seeds/seams, ManageListToolbar, domain/masters.*

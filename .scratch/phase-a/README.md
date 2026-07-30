@@ -1,6 +1,6 @@
 # Phase A — implementation plan (local tickets)
 
-**Status:** Tickets aligned with **PRD v4.13** (`PRD/PRD.md`) via `/to-tickets` refresh (2026-07-30). Coding **in progress** (**01–03b** implemented, including library-first DateField + Accounts-as-Masters). **Next frontier: 04** (masters Global + Others + list order).
+**Status:** Tickets aligned with **PRD v4.15** (`PRD/PRD.md`). Coding **in progress** (**01–04** shipped — Global masters + Others + list order + Settings tiles). **Next frontier: 05** (transactions + balances + transfers). **As-built:** keep `docs/IMPLEMENTATION.md` updated with every user-visible change (PRD §0.1).
 
 **Canonical product rules:** always win over these tickets if anything drifts. Tickets are implementation slices of the PRD, not a second product.
 
@@ -12,8 +12,9 @@
 | Android testing | Real phone + **Expo Go**, same Wi‑Fi as laptop |
 | Git | Simple **`main`** only |
 | Tickets on GitHub Issues? | **No** — Markdown files here; sync when you push the repo |
-| PRD | `PRD/PRD.md` **v4.13** |
-| UI | **§28** canonical; prototype HTML is throwaway |
+| PRD | `PRD/PRD.md` **v4.15** |
+| As-built inventory | **Single file** `docs/IMPLEMENTATION.md` — update with every shipped screen/option change (§0.1) |
+| UI | **§28** canonical; prototype HTML is throwaway; soft semantic footers + **WarningDialog** |
 | Font | **Manrope** |
 | **Libraries first** | **§5.8 / §19.1 / §28.0** — prefer **existing maintained libraries** over reinventing the wheel. When several packages fit a use case, **compare and pick the best** (Android-first, Expo-friendly, themeable to §28, maintained). Switching libraries for a better product fit is allowed; brittle custom engines are not. Examples already shipped: **`react-native-sortables`** (drag lists), **`react-native-ui-datepicker`** (DateField calendar), **`react-native-keyboard-aware-scroll-view`**. Domain dates: **date-fns** only (no Day.js parallel). Excel: **ExcelJS**. Validation: **Zod**. |
 | Online cache | **Full mirror** — no 10 MB / age window (§7.2, §27.17) |
@@ -25,15 +26,17 @@
 | Settings IA | **§12.10 / §28.7** — root = **groups + tiles** + summary values; edit only **inside** tile detail; no expanded option dumps on root (**08** shell; **04/03b/06/13** add tiles) |
 | Tab bar | **Home · Settings** only (§12.10 / §28.2). **No** Accounts tab. Future: **CC Tracker**. Accounts manage = **Settings → Masters → Accounts** |
 | Subcategories | **Category-specific** (§12.7) — parent `category_id`; pickers filtered by selected category (**04** manage, **05** form, **09** import) |
-| Form chrome | **§28.4–28.5** — side-well Date/Icon; label helpers in brackets; footer **Cancel** yellow (`warning`) · **Delete** red (`danger`, edit only) · **Save** green (`success`) |
+| Form chrome | **§28.4–28.5** — side-well Date/Icon; label helpers in brackets; footer soft wells: Cancel (`warning`) · Delete (`danger`) · Save (`success`) — **not** neon solid fills |
+| Confirms | **`WarningDialog`** for quantified destructive paths; multi-step delete swaps copy |
 | DateField | **§28.4** — library sheet (`react-native-ui-datepicker`); toolbar Cancel · **Select date** · Today; **Today** jumps month only; **tap day** commits + closes; ISO storage; optional weekday in-field |
 | Select / Toggle | **SelectField** for single-select (account type on form); **Toggle** for booleans; overflow pills still for **tags** multi-select (§28.6) |
-| Amount entry | **§9.2c / §28.6** — tap amount → calculator; **+ − × ÷**; green tick commit / red cross discard; **signed** finals allowed; decimal-safe in `domain/money` (**05** + retrofit all AmountFields) |
+| Amount entry | **§9.2c / §28.6** — product rule: calculator screen; **today** AmountField is inline keyboard; ship calculator before txn forms (**05**) |
 | Account types | **CRUD** (Option C): table `account_types`; **name = natural key**; delete → accounts type **null/blank**; card behaviour via `is_credit_card` flag (**03b**) |
 | List order | **§12.9** — `sort_order` on types, accounts, categories, subcategories, modes, tags, payees; manage **A→Z** / **Z→A** one-shot + **drag** (library); pickers follow saved order |
-| Overflow pills | **§28.6 / §28.10** — tags/multi-select: as many as fit + **…** full chooser; order = **`sort_order`**. Account **type** on form = **SelectField**, not pills |
+| Overflow pills | **§28.6** — tags/multi-select: as many as fit + **…** full chooser; order = **`sort_order`**. Account **type** on form = **SelectField**, not pills |
 | Account icons | Optional **emoji** on accounts; masters keep icon **keys** |
-| Domain seams | `domain/money` (incl. calculator eval), `domain/dates` (statement period + payment grace), plus masters/recurring/freemium later |
+| Starter seeds | Locked in `storage/local/masterSeeds.ts` (§27.16) |
+| Domain seams | `domain/money`, `domain/dates`, `domain/listOrder`, `domain/masters` (Others + subcategory match); recurring/freemium later |
 | Stack | Expo RN, TypeScript, expo-sqlite, Supabase, Zod, date-fns, ExcelJS, TanStack Query, NativeWind (§6.2) + feature libs as chosen under library-first |
 | Schema inventory | **§27 = 13 tables** (incl. `account_types`). Baseline from **02** may lack types/`sort_order` on masters — **03b** / **04** own those migrations |
 
@@ -44,8 +47,8 @@
  └─ 02 DB schema + money helpers           [done]  (baseline; 04 adds master sort_order)
       └─ 03 Accounts                       [done]  (DateField lib; form chrome; Settings→Accounts)
            ├─ 03b Account types CRUD + SelectField + list order + Settings tile  [done]
-           └─ 04 Masters (Global) + Others + list order + Settings tiles  ← frontier
-                └─ 05 Transactions + balances + transfers
+           └─ 04 Masters (Global) + Others + list order + Settings tiles  [done]
+                └─ 05 Transactions + balances + transfers  ← frontier
                      |    [amount calculator · category-specific sub · overflow tags]
                      |    soft-prefer 03b first for OverflowPillRow / SelectField patterns
                      ├─ 06 Scope Individual (Settings Master-scope tile)
@@ -58,7 +61,7 @@
                                     └─ 13 Deletes + PIN + polish  [blocked by 03, 05, 11]
 ```
 
-Work the **frontier**: **04** next (masters Global + Others + list order).
+Work the **frontier**: **05** next (transactions + balances + transfers).
 
 ## Files ↔ PRD slices
 
@@ -68,7 +71,7 @@ Work the **frontier**: **04** next (masters Global + Others + list order).
 | [issues/02-database-money-helpers.md](issues/02-database-money-helpers.md) | A1 | Schema + money helpers | implemented | 13-table deltas → 03b/04; no float money |
 | [issues/03-accounts-end-to-end.md](issues/03-accounts-end-to-end.md) | A2 | Accounts + form chrome | implemented | DateField lib UX; Cancel yellow; Accounts under Settings |
 | [issues/03b-account-types-crud.md](issues/03b-account-types-crud.md) | A2b | Account types + order | implemented | SelectField type; sortables drag; Settings tile |
-| [issues/04-masters-global-others.md](issues/04-masters-global-others.md) | A3 | Masters Global + Others | ready-for-agent | Library drag; tiles; category-specific subs; sort_order; **clean-code guide** (reuse ManageListToolbar + denseSortUpdate) |
+| [issues/04-masters-global-others.md](issues/04-masters-global-others.md) | A3 | Masters Global + Others | implemented | Library drag; tiles; category-specific subs; sort_order; ManageListToolbar + denseSortUpdate reuse |
 | [issues/05-transactions-balances-transfers.md](issues/05-transactions-balances-transfers.md) | A4 | Transactions + balances + transfers | ready-for-agent | Calculator; DateField reuse; overflow tags; Manage→detail; **clean-code guide** (domain money/calc; pure buildTransactionInput) |
 | [issues/06-master-scope-individual.md](issues/06-master-scope-individual.md) | A5 | Scope Individual | ready-for-agent | Scope tile drill-in; Toggle chrome |
 | [issues/07-refund-link-reconcile.md](issues/07-refund-link-reconcile.md) | A6 | Refund link + reverse UI + reconcile | ready-for-agent | Reuse 05 chrome/calc/DateField |

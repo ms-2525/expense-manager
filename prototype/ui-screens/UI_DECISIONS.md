@@ -2,16 +2,17 @@
 
 **Canonical source:** `PRD/PRD.md` **§28** (and §9, §11, §12).  
 If anything conflicts, **PRD wins**.  
-**Aligned with PRD v4.13.**
+**Aligned with PRD v4.14.**
 
 ---
 
 ## How to use this file
 
-1. **Global rules live in PRD §28.0–28.7** — tokens, AppHeader, tab bar, buttons, fields, manage-list rows, Settings accents.  
+1. **Global rules live in PRD §28.0–28.7** — tokens, AppHeader, tab bar, buttons, fields, manage-list rows, Settings accents, WarningDialog.  
 2. **Do not re-invent** chrome per screen. Per-screen notes below are **deltas only**.  
 3. **Library-first** (PRD §5.8 / §19.1): prefer existing packages; compare candidates; pick the best fit — no custom drag/calendar/Excel engines.  
-4. Code: `ui/theme/tokens.ts`, `ui/branding.ts`, `ui/components/*`.
+4. **Deep modules** (codebase-design): UI calls `domain/*` and `storage/local`; no money/master rules inline in screens.  
+5. Code: `ui/theme/tokens.ts`, `ui/branding.ts`, `ui/components/*`.
 
 ---
 
@@ -20,6 +21,7 @@ If anything conflicts, **PRD wins**.
 - **Manrope** only.  
 - Canvas `#000814`; primary `#1c6cff`; money + green / − soft red.  
 - Copilot section accents: blue / orange / green / pink (`settingsSectionAccents`).  
+- **Footer buttons (soft wells):** Save = soft green well + green label; Cancel = soft amber + amber label; Delete = soft rose + rose label. **Not** neon solid fills (`btnSuccess*` / `btnWarning*` / `btnDanger*`).  
 - Marketing extract: `PRD/design-app.md` (inspiration + Phase A overrides).
 
 ---
@@ -32,6 +34,7 @@ If anything conflicts, **PRD wins**.
 | Date calendar | `react-native-ui-datepicker` | Themed sheet; system dialog was too limited |
 | Domain dates | `date-fns` | One date lib for product math (PRD §6.2) |
 | Forms / Excel | Zod, ExcelJS | No hand-rolled parsers |
+| Keyboard forms | `react-native-keyboard-aware-scroll-view` | Focused fields above keyboard |
 
 If another library fits Android + Expo + theme better, **switch** after a short comparison — do not reinvent.
 
@@ -44,8 +47,9 @@ If another library fits Android + Expo + theme better, **switch** after a short 
 | App name | `Expense Manager` (`APP_NAME`) as **AppHeader eyebrow** — same spacing as old “Your money”; all tab headers same height |
 | Tab bar | **Home · Settings** only; no Accounts tab; CC Tracker later |
 | Stack | Title = screen name; body reuses Screen + form patterns |
-| Manage lists | Sort A→Z/Z→A rings + Add; card border 1.5; **› ☰** top-right; drag via sortables |
-| Buttons | Cancel yellow / Save green; Delete solid red + warning; same-row CRUD footers |
+| Manage lists | `ManageListToolbar` (Sort A→Z/Z→A rings + Add); card border 1.5; **› ☰** top-right; drag via sortables; create/edit via `MasterEditorModal` where applicable |
+| Buttons | Soft semantic Cancel / Save / Delete (hue wells, not neon solids); same-row CRUD footers |
+| Confirms | **`WarningDialog`** when impact is quantified (counts, names, backup urge); multi-step delete = parent swaps copy |
 | Money / dates | Profile formats; ISO storage |
 | DateField sheet | Cancel · **Select date** · **Today**; day-tap commits; Today jumps month only; pill border on **inner View** |
 
@@ -63,7 +67,8 @@ If another library fits Android + Expo + theme better, **switch** after a short 
 ## Settings root
 
 - Groups: **Data** (blue), **Display** (orange), **Masters** (green), **Coming soon** (pink).  
-- Masters tiles: **Accounts**, **Account types**.  
+- Masters tiles (shipped): **Accounts**, **Account types**.  
+- Masters tiles (ticket 04+): Categories, Payment modes, Tags, Payees — same group, drill-in only.  
 - Tile = icon · title · summary · chevron. No expanded pickers on root.
 
 ---
@@ -72,7 +77,8 @@ If another library fits Android + Expo + theme better, **switch** after a short 
 
 - Manage-list chrome (global).  
 - Row: name + System/Custom · Card.  
-- Modal: name + credit-card **Toggle**.
+- Modal: name + credit-card **Toggle**.  
+- Footer soft Cancel · Delete · Save; Delete → WarningDialog.
 
 ---
 
@@ -85,6 +91,15 @@ If another library fits Android + Expo + theme better, **switch** after a short 
 
 ---
 
+## Settings → other masters (target)
+
+- Same manage-list chrome + soft footers + WarningDialog cascades.  
+- Categories: Others protected; subcategories under parent only.  
+- Master icons = **icon keys** (once as leading glyph), not account emoji.  
+- Seeds: `storage/local/masterSeeds.ts` (§27.16).
+
+---
+
 ## New / Edit account
 
 - Stack title only.  
@@ -92,7 +107,7 @@ If another library fits Android + Expo + theme better, **switch** after a short 
 - Date: weekday in field (` · Mon`); calendar sheet as global DateField rules.  
 - Icon: one grapheme + red clear; no chips.  
 - Keyboard-aware form scroll.  
-- Footer row: **Cancel** · **Delete** (edit only, two warnings §9.4) · **Save**.
+- Footer row: **Cancel** · **Delete** (edit only, two warnings §9.4 via WarningDialog) · **Save** — soft semantic variants.
 
 ---
 
@@ -111,13 +126,15 @@ If another library fits Android + Expo + theme better, **switch** after a short 
 
 ## List order (§12.9)
 
-- A→Z / Z→A one-shot + drag; all pickers use `sort_order`.
+- A→Z / Z→A one-shot + drag; all pickers use `sort_order`.  
+- Dense rewrite via `buildDenseSortOrderUpdate` (shared for all ordered tables).
 
 ---
 
-## Amount calculator (§9.2c)
+## Amount entry
 
-- Tap amount → calculator; green tick / red cross; signed finals OK.
+- **Today:** `AmountField` inline (grouped keyboard).  
+- **Product rule:** tap amount → calculator; green tick / red cross; signed finals OK (§9.2c / §28.6) — ship before transaction forms.
 
 ---
 
@@ -129,4 +146,4 @@ If another library fits Android + Expo + theme better, **switch** after a short 
 
 ## Subcategories
 
-- Category-specific; picker filtered by selected category.
+- Category-specific; picker filtered by selected category; order within parent.

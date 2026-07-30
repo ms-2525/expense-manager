@@ -22,6 +22,17 @@ export default function SettingsStackLayout() {
         name="account-types"
         options={{ title: 'Account types' }}
       />
+      <Stack.Screen name="categories" options={{ title: 'Categories' }} />
+      <Stack.Screen
+        name="subcategories"
+        options={{ title: 'Subcategories' }}
+      />
+      <Stack.Screen
+        name="payment-modes"
+        options={{ title: 'Payment modes' }}
+      />
+      <Stack.Screen name="tags" options={{ title: 'Tags' }} />
+      <Stack.Screen name="payees" options={{ title: 'Payees' }} />
       <Stack.Screen name="date-format" options={{ title: 'Date format' }} />
       <Stack.Screen
         name="amount-format"

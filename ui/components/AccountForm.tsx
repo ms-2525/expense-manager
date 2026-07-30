@@ -37,6 +37,7 @@ import { BUTTON_HEIGHT, Button } from '@/ui/components/Button';
 import { DateField } from '@/ui/components/DateField';
 import { SelectField, type SelectOption } from '@/ui/components/SelectField';
 import { TextField } from '@/ui/components/TextField';
+import { WarningDialog } from '@/ui/components/WarningDialog';
 import { firstGrapheme } from '@/ui/text/firstGrapheme';
 import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
 
@@ -50,6 +51,8 @@ type AccountFormProps = {
   submitLabel: string;
   saving: boolean;
   error: string | null;
+  /** Clear parent-owned save/delete error when the notice is dismissed. */
+  onClearError?: () => void;
   currencySymbol?: string;
   dateDisplayFormat?: DateDisplayFormat;
   amountDisplayFormat?: AmountDisplayFormat;
@@ -106,6 +109,7 @@ export function AccountForm({
   submitLabel,
   saving,
   error,
+  onClearError,
   currencySymbol = '₹',
   dateDisplayFormat = DEFAULT_DATE_DISPLAY_FORMAT,
   amountDisplayFormat = DEFAULT_AMOUNT_DISPLAY_FORMAT,
@@ -190,6 +194,11 @@ export function AccountForm({
   }
 
   const displayError = localError ?? error;
+
+  function dismissError() {
+    setLocalError(null);
+    onClearError?.();
+  }
 
   // Space above keyboard: sticky footer + a bit of field clearance (not too high).
   const footerReserve = BUTTON_HEIGHT + space[40];
@@ -353,11 +362,6 @@ export function AccountForm({
       </KeyboardAwareScrollView>
 
       <View style={styles.footer}>
-        {displayError ? (
-          <Text style={styles.error} accessibilityLiveRegion="polite">
-            {displayError}
-          </Text>
-        ) : null}
         <View style={styles.footerRow}>
           {onCancel ? (
             <Button
@@ -388,6 +392,15 @@ export function AccountForm({
           />
         </View>
       </View>
+
+      <WarningDialog
+        visible={displayError != null}
+        mode="notice"
+        tone="danger"
+        title={localError != null ? 'Check your details' : 'Could not complete'}
+        message={displayError ?? ''}
+        onCancel={dismissError}
+      />
     </KeyboardAvoidingView>
   );
 }
@@ -505,11 +518,5 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     height: BUTTON_HEIGHT,
-  },
-  error: {
-    fontFamily: fonts.medium,
-    fontSize: fontSize.base,
-    color: colors.moneyNegative,
-    textAlign: 'center',
   },
 });

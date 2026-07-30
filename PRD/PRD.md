@@ -2,10 +2,10 @@
 
 **Product:** Personal Expense / Finance Manager (working title)  
 **Audience:** Individuals — salaried and personal finance users (**not** businesses)  
-**Document version:** 4.15  
-**Status:** **Phase A implementation in progress** — stack locked; schema + UI system (§27–§28) cover accounts E2E, display prefs, payment grace, form chrome, **user-managed account types**, **accounts as Masters** (manage list under Settings), **select fields + toggles**, **user-controlled list order**, **amount calculator entry** (product rule; full calculator screen not yet shipped), **clean Settings IA** (colored groups → tiles → drill-in), **library-first UI** (date picker, drag lists), **soft semantic footer buttons**, **WarningDialog** confirms, **masters domain + Global storage** (ticket 04), and **tab bar Home · Settings** (CC Tracker later). Prototype HTML remains throwaway. **As-built inventory** (single file): `docs/IMPLEMENTATION.md` — must stay current with code (§0).  
+**Document version:** 4.16  
+**Status:** **Phase A implementation in progress** — stack locked; schema + UI system (§27–§28) cover accounts E2E, display prefs, payment grace, form chrome, **user-managed account types**, **accounts as Masters** (manage list under Settings), **select fields + toggles**, **user-controlled list order**, **amount calculator entry** (product rule; full calculator screen not yet shipped), **clean Settings IA** (colored groups → tiles → drill-in), **library-first UI** (date picker, drag lists), **soft semantic footer buttons**, **WarningDialog** confirms, **masters domain + Global storage** (ticket 04), and **tab bar Home · Settings** (CC Tracker later). Prototype HTML remains throwaway. **As-built inventory** (single file): `docs/IMPLEMENTATION.md` — must stay current with code (§0). **SMS parsing** product-locked in satellite PRD (Phase B) — see `PRD/PRD-sms.md`.  
 **Author:** Product owner (non-coder) + AI-assisted specification  
-**Supersedes:** old `AI_Personal_Finance_OS_PRD_V2.docx` (removed; historical only); earlier drafts v4.0–v4.14 of this file  
+**Supersedes:** old `AI_Personal_Finance_OS_PRD_V2.docx` (removed; historical only); earlier drafts v4.0–v4.15 of this file  
 
 
 **How this document is written (skills applied):**
@@ -23,13 +23,14 @@
 
 | Rule | Decision |
 |------|----------|
-| Structure | **One master PRD** (this file) |
-| Phases | Inside this document — not separate PRDs |
+| Structure | **One master PRD** (this file) for Phase A core + cross-cutting rules |
+| Satellite PRDs | **Allowed for Phase B+ features** that would bloat this file. Canonical SMS feature: **`PRD/PRD-sms.md`**. Master remains source for money, freemium, form validation, Phase A schema; satellite owns feature-specific behaviour and points back here |
+| Phases | Roadmap in this document; deep feature specs may live in satellites linked from §8 / §26 |
 | Coding | **Do not start** until owner explicitly approves |
-| Conflicts (product intent) | **This PRD wins** over chat memory or old v2 docx |
+| Conflicts (product intent) | **This PRD wins** over chat memory or old v2 docx for core ledger rules. For SMS-only behaviour, **`PRD/PRD-sms.md` wins** |
 | Conflicts (what ships now) | **Code + `docs/IMPLEMENTATION.md`** describe as-built; if as-built ≠ PRD, close the gap or amend the PRD — do not leave silent drift |
-| Vague requests later | Re-clarify against this PRD before coding (no silent assumptions) |
-| Database | **§27** is the canonical table/column list for Phase A (SQLite + Supabase) |
+| Vague requests later | Re-clarify against this PRD (and the relevant satellite) before coding (no silent assumptions) |
+| Database | **§27** is the canonical table/column list for Phase A (SQLite + Supabase). SMS columns/status values are specified in `PRD/PRD-sms.md` and merged into §27 when the SMS slice ships |
 | UI / visual design | **§28** is the canonical Phase A UI system (wins over raw Copilot extract files) |
 | **As-built inventory** | **Single file only:** `docs/IMPLEMENTATION.md` (do **not** split into multiple implementation docs without owner approval) |
 
@@ -108,7 +109,9 @@ Use these words only as defined. Avoid synonyms in code and UI.
 | **Occurrence** | A real transaction created from a template |
 | **Offline mode** | Data only on phone; full edit offline |
 | **Online mode** | Cloud account; full edit only with internet; **view-only** offline from cache |
-| **Create (freemium)** | Counting unit: new transaction saved (manual, import row, or recurring post) |
+| **Create (freemium)** | Counting unit: each **transaction row** in the database (manual, import, recurring, **SMS**, etc.). Delete removes the row and frees a slot. Free-tier max is config (e.g. 100). See freemium §15; SMS detail in `PRD/PRD-sms.md` |
+| **SMS candidate** | Android SMS that passed helper filters and awaits Add/Cancel — not a ledger row until Save (`PRD/PRD-sms.md`) |
+| **SMS Helper** | Settings tile for all SMS keyword setup (global + per-account). Capture UI is Home/account SMS icons only (`PRD/PRD-sms.md`) |
 | **List order** | User-controlled sequence of options in a pick list (Settings). Stored as integer **`sort_order`**. One-shot **A→Z** / **Z→A** rewrites positions; **drag-and-drop** rearranges; **all pickers** in the app show that sequence (§12.9) |
 | **Amount calculator** | Full-screen (or full-modal) keypad used to **enter or compute** a money amount for any `AmountField`. User runs basic arithmetic, then **green tick** commits the result into the field or **red cross** discards and returns. See **§9.2c** / **§28.6** |
 
@@ -128,7 +131,7 @@ Use these words only as defined. Avoid synonyms in code and UI.
 
 - Business / multi-entity accounting  
 - Multi-currency conversion  
-- Open banking / SMS / AI chat  
+- Open banking / **SMS helper** (Phase B — `PRD/PRD-sms.md`) / AI chat  
 - Web UI  
 - Budgets, attachments, investments  
 - Multi-device simultaneous edit  
@@ -197,7 +200,7 @@ This stack was reviewed against Android-first, Offline/Online modes, Excel, sell
 | Excel file I/O on device | **expo-file-system** + **expo-document-picker** + **expo-sharing** | Pick file, write `.xlsx`, share to Drive/WhatsApp |
 | Money amounts in storage | **Integer minor units** (e.g. paise: ₹10.50 → `1050`) **or** a decimal library | **Never** raw JS floating point for money |
 | Subscriptions (when charging) | Create-count + plan flags in DB now; **RevenueCat** + Play Billing when paywall goes live | Avoid building store billing from scratch |
-| AI / SMS | **Not in Phase A** | Separate module later |
+| AI / SMS | **Not in Phase A** | **SMS product locked** → `PRD/PRD-sms.md` (Phase B). AI chat still later |
 
 **Excel license note:** If using SheetJS instead of ExcelJS, obtain a **commercial license** before selling. Prefer **ExcelJS** unless SheetJS Pro is purchased.
 
@@ -346,7 +349,13 @@ Charts, **CC statement visualization only**, attachments optional, budgets.
 
 ### Phase B — Intelligence
 
-AI quick-add; later chat/SMS.
+| Slice | Spec | Notes |
+|-------|------|--------|
+| **SMS transaction helper (Android)** | **`PRD/PRD-sms.md`** (canonical) | Expanager-style: Settings → SMS Helper keywords; Home + account SMS lists; live notify → Add form; amount/date/account pre-fill; full SMS attached; same form as manual; `status = sms` |
+| AI quick-add | TBD later | Not specified in SMS PRD |
+| Chat | TBD later | — |
+
+**SMS summary (see satellite for full rules):** Android-only; setup only in Settings → SMS Helper; capture via Home header SMS icon and account SMS icon; keyword filters (expense/income/skip + per-account “must contain”); rescan last 100 SMS; Cancel/Add; normal transaction on Save with freemium row count; no email in this slice.
 
 ### Later cross-cutting
 
@@ -602,10 +611,21 @@ When any transaction(s) link **to** original **A**, opening **A** (transaction *
 
 One confirm → delete → recalculate.
 
-### 10.11 Source / status (for later AI/SMS; set now)
+### 10.11 Source / status (manual / recurring / SMS / later AI)
 
-`transaction_status`: `manual` | `recurring` | (later: `ai`, `sms`)  
+`status` on `transactions`: `manual` | `recurring` | `sms` | (later: `ai`)
+
+| Source | When set |
+|--------|----------|
+| `manual` | User typed, Excel import, or **SMS detached** after save |
+| `recurring` | Spawned from a recurring template |
+| `sms` | Saved from SMS helper **with SMS body still attached** |
+| `ai` | Reserved — not specified yet |
+
 Import → `manual`. Recurring posts → `recurring`.
+
+**SMS full product rules** (filters, lists, live notify, attachment field, Android-only): **`PRD/PRD-sms.md`**.  
+Phase A may store only `manual` | `recurring` until SMS ships; schema must allow `sms` when implementing Phase B.
 
 ### 10.12 Transactions list (ledger) UI
 
@@ -946,10 +966,10 @@ Import row count > remaining free creates → block entire import.
 | Item | Rule |
 |------|------|
 | Model | Subscription freemium |
-| Counts as create | Manual save, each import row, each recurring occurrence |
-| Does not count | Edits, deletes, reconcile toggle, master CRUD |
-| At limit | Block creates; allow edits/views |
-| N and price | Config constant; example 100; set before store launch |
+| What counts | Each **transaction row** present in the database (manual save, each import row, each recurring occurrence, **each SMS Save** — see `PRD/PRD-sms.md`) |
+| Does not count | Edits, reconcile toggle, master CRUD; **delete removes the row** and frees a free-tier slot |
+| At limit | Block new creates on **Save** (and block over-limit import); allow edits/views; SMS may open form but Save blocked |
+| N and price | Config constant; example **100** rows; set before store launch |
 | Dev | Flag to disable limits |
 | Live billing later | **RevenueCat** + Google Play Billing when subscriptions go live |
 
@@ -1105,7 +1125,7 @@ Slices A3–A5 may be reordered slightly but **money domain before Excel/recurri
 
 ## 22. Out of scope (Phase A) — explicit
 
-Budgets, attachments, AI/SMS/chat, web UI, multi-device edit, offline-edit Online, master Excel import, partial import, investment accounts, multi-currency, Hindi UI, refund toggle, system Transfers category, user-edited balance, recon column on import, formal period lock.
+Budgets, attachments, **SMS helper** (product locked for Phase B — **`PRD/PRD-sms.md`**), AI chat, web UI, multi-device edit, offline-edit Online, master Excel import, partial import, investment accounts, multi-currency, Hindi UI, refund toggle, system Transfers category, user-edited balance, recon column on import, formal period lock, email/Gmail/Outlook parsing.
 
 ---
 
@@ -1150,7 +1170,8 @@ Budgets, attachments, AI/SMS/chat, web UI, multi-device edit, offline-edit Onlin
 | Online cache | Full SQLite mirror; no size/age window Phase A |
 | Online sync | **§7.2.1** — write-through (cloud then cache) on every successful change; full pull on launch/foreground/back-online/login; no timer sync; no offline-edit queue |
 | Save honesty | Success only after confirmed write (Online: cloud; Offline: SQLite) |
-| Freemium | Lifetime creates; block over-limit import |
+| Freemium | Count **transaction rows** in DB (manual/import/recurring/**SMS**/…); delete frees slot; config max e.g. 100; block on Save / over-limit import |
+| SMS helper | **Phase B** — full spec **`PRD/PRD-sms.md`**; Android-only; Settings setup + Home/account capture |
 | Cloud delete | Export + wipe |
 | Account delete | Nuclear + 2 warnings |
 | Language | English UI |
@@ -1203,6 +1224,7 @@ Budgets, attachments, AI/SMS/chat, web UI, multi-device edit, offline-edit Onlin
 | **4.13** | **Library-first explicit** — §5.8 / §19.1 / §28.0: prefer existing libraries; compare candidates and pick best fit (not reinvent the wheel). **DateField** UX locked: `react-native-ui-datepicker` sheet; Cancel · Select date · Today; day-tap commits; Today jumps month only. Account delete on edit footer + Cancel/Delete/Save row colors. |
 | **4.14** | **UI chrome + masters seams aligned to code** — soft semantic Cancel/Save/Delete buttons (tint wells + hue labels, not solid neon); **`WarningDialog`** for quantified confirms; footer/dialog tokens in §28.1; **starter seed pack locked** (§27.16 / `masterSeeds.ts`); **`domain/dates` · `domain/listOrder` · `domain/masters`** named in §6.3; component map includes ManageListToolbar, WarningDialog, MoneyText; SQLite schema note v5 (`sort_order` on masters); design-app + UI_DECISIONS synced. |
 | **4.15** | **As-built inventory policy** — single file `docs/IMPLEMENTATION.md` is mandatory; **§0.1** requires updating it with every user-visible implementation change (same work as the code). §19 clean-code + forbidden: no ship without inventory update; no splitting IMPLEMENTATION without owner approval. |
+| **4.16** | **SMS satellite PRD** — product-locked SMS transaction helper in **`PRD/PRD-sms.md`** (Phase B, Android-only). Master §0 allows satellite PRDs for B+ features; §8 Phase B, §10.11 status/`sms`, §22 out-of-scope, glossary freemium/SMS terms, §26 references updated. Freemium clarified as **DB transaction row count**. |
 
 ---
 
@@ -1212,10 +1234,12 @@ Budgets, attachments, AI/SMS/chat, web UI, multi-device edit, offline-edit Onlin
 |----------|------|------|
 | **Canonical** | **§28** in this PRD | Phase A UI rules to implement |
 | **As-built (required)** | `docs/IMPLEMENTATION.md` | **Single** inventory of what the app does today (screens, options, gaps). **Must stay current** — §0.1. Not a second PRD. |
+| **SMS feature (Phase B)** | **`PRD/PRD-sms.md`** | Canonical SMS helper product rules (keywords, lists, notify, attachment, freemium interaction) |
 | Working notes | `prototype/ui-screens/UI_DECISIONS.md` | Same decisions (must match §28) |
 | Throwaway mockup | `prototype/ui-screens/index.html` | Visual reference only — not production code |
 | Inspiration | `PRD/design-app.md` | Copilot-like dark finance mood |
 | Inspiration | `PRD/design-auth.md` | Auth screen mood |
+| SMS UX inspiration | Repo root Expanager reference JPGs | Not production; see `PRD/PRD-sms.md` |
 
 When inspiration conflicts with §28, **§28 wins**. When as-built conflicts with this PRD, **code is truth for now**; PRD remains the target until the gap is closed or the PRD is amended.
 
@@ -1504,7 +1528,7 @@ Exactly **five rows per user** (one per master type), or one row with five colum
 | `cashback_percent_bp` | INTEGER | Yes | Default 0; basis points (5% = 500) |
 | `linked_transaction_id` | UUID | No | FK → `transactions.id`; optional refund reference; **max one original per this row**. Many rows may share the same original (many→one). Reverse list on original is **queried**, not stored. |
 | `is_reconciled` | BOOLEAN | Yes | Default false; marker only |
-| `status` | TEXT | Yes | `manual` \| `recurring` (\| later `ai` \| `sms`) |
+| `status` | TEXT | Yes | `manual` \| `recurring` \| `sms` (Phase B) \| later `ai`. SMS rules: **`PRD/PRD-sms.md`** |
 | `recurring_template_id` | UUID | No | FK templates; set when spawned from recurring |
 | `created_at` | timestamptz | Yes | Used in same-day ordering |
 | `updated_at` | timestamptz | Yes | |
@@ -1517,7 +1541,9 @@ Exactly **five rows per user** (one per master type), or one row with five colum
 | expense | only `expense_amount_minor` meaningful | `outflow_account_id` set; `inflow_account_id` null | required |
 | transfer | only `transfer_amount_minor` > 0 | both accounts set, distinct | null |
 
-**Not stored:** running balance, money_flow generated column, cashback_amount, attachments.
+**Not stored (Phase A):** running balance, money_flow generated column, cashback_amount, generic attachments.  
+
+**Phase B SMS (when shipping `PRD/PRD-sms.md`):** add nullable `sms_body` (full SMS text), optional `sms_received_at`, optional `sms_fingerprint` — see satellite PRD §12. Not general file attachments.
 
 **Indexes:**  
 `(user_id, transaction_date, sort_key)`,  

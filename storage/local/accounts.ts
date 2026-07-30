@@ -331,6 +331,12 @@ export async function updateAccount(
   const typeName = input.type?.trim() ? input.type.trim() : null;
   const isCard = await isCreditCardType(db, userId, typeName);
   const data = normalizeInput(input, isCard);
+  // Form edits omit sortOrder (null after normalize). List reorder owns order —
+  // never wipe an existing position on a normal field save.
+  const sortOrder =
+    input.sortOrder !== undefined && input.sortOrder !== null
+      ? data.sortOrder
+      : existing.sortOrder;
   const now = nowIso();
 
   try {
@@ -357,7 +363,7 @@ export async function updateAccount(
       data.paymentDueDay,
       data.colorHex,
       data.icon,
-      data.sortOrder,
+      sortOrder,
       now,
       accountId,
       userId,

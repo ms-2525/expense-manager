@@ -2,7 +2,6 @@ import { Redirect, useRouter } from 'expo-router';
 import { useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Pressable,
   StyleSheet,
   Text,
@@ -13,6 +12,7 @@ import { type DataMode } from '@/storage/mode/dataMode';
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import { Button } from '@/ui/components/Button';
 import { Screen } from '@/ui/components/Screen';
+import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
 import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
 
 type ModeOption = {
@@ -41,6 +41,7 @@ const OPTIONS: ModeOption[] = [
 export default function OnboardingScreen() {
   const router = useRouter();
   const { mode, isLoading, saveMode } = useDataMode();
+  const { showError, noticeDialog } = useNoticeDialog();
   const [selected, setSelected] = useState<DataMode | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -65,11 +66,11 @@ export default function OnboardingScreen() {
       await saveMode(selected);
       router.replace('/(tabs)');
     } catch (error) {
-      const message =
-        error instanceof Error
-          ? error.message
-          : 'Could not save your choice. Please try again.';
-      Alert.alert('Could not save', message);
+      showError(
+        'Could not save',
+        error,
+        'Could not save your choice. Please try again.',
+      );
     } finally {
       setSaving(false);
     }
@@ -114,6 +115,8 @@ export default function OnboardingScreen() {
           loading={saving}
         />
       </View>
+
+      {noticeDialog}
     </Screen>
   );
 }

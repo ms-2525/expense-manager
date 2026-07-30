@@ -1,6 +1,6 @@
 # Expense Manager
 
-Personal finance app (Phase A). Product rules live in `PRD/PRD.md` (**v4.13**). Design: `PRD/design-app.md` (Phase A overrides at bottom) + §28. Implementation tickets: `.scratch/phase-a/` (aligned to v4.13; **library-first**).
+Personal finance app (Phase A). Product rules live in `PRD/PRD.md` (**v4.15**). Design: `PRD/design-app.md` (Phase A overrides at bottom) + §28. **As-built (single file, must stay current):** `docs/IMPLEMENTATION.md` (PRD §0.1). Implementation tickets: `.scratch/phase-a/` (**library-first**, soft semantic footers, masters domain/storage).
 
 ## Stack
 
@@ -29,5 +29,5 @@ If PowerShell blocks `npm` scripts, use `npm.cmd start` or enable scripts for yo
 
 ## Ticket order
 
-**Done in code:** 01 (shell + mode + theme), 02 (SQLite schema + money helpers), 03 (accounts CRUD).  
-**Next:** 04 masters (Global) + Others. **Supabase is not required until ticket 11.**
+**Done in code:** 01 (shell + mode + theme), 02 (SQLite schema + money helpers), 03/03b (accounts + account types), 04 (masters Global + Others + list order + Settings tiles).  
+**Next:** 05 transactions + balances + transfers. **Supabase is not required until ticket 11.**

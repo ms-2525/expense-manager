@@ -2,10 +2,11 @@
 
 **PRD:** A3 · §§12, 12.7, 12.9, **12.10**, 27.5–27.10, 28.0, 28.4–28.5, 28.7, 28.11  
 **Blocked by:** 03 — Accounts end-to-end  
-**Status:** ready-for-agent  
-**Canonical:** **PRD v4.13**  
+**Status:** implemented  
+**Canonical:** **PRD v4.14**  
 **Clean-code:** follow **Agent implementation guide** below (from `/clean-maintainable-code` audit).  
-**Note:** Prefer patterns from **03b** (list order + manage chrome + SelectField/Toggle) — already shipped. Settings **tiles** under Masters group per §12.10 (if 08 shell not yet present, still use drill-in routes — never dump full lists on root Settings).
+**Note:** Prefer patterns from **03b** (list order + manage chrome + SelectField/Toggle + soft footers + **WarningDialog**) — already shipped. Settings **tiles** under Masters group per §12.10 (if 08 shell not yet present, still use drill-in routes — never dump full lists on root Settings).  
+**Already in repo (seams):** `domain/masters`, storage CRUD for categories/subcategories/modes/tags/payees, `masterSeeds.ts`, `ensureStarterMasters`, dense sort for all master tables — finish Settings manage **UI** + wire seeds on open.
 
 ## Problem Statement
 
@@ -51,7 +52,7 @@ Settings **Masters** group with **one tile per list** → detail CRUD screens fo
 - **Category-specific subcategories:** `category_id` required; manage nested under parent; enforce parent match on write.
 - **Settings IA:** §12.10 — Masters group tiles → list detail screens (not expanded on root). **Accounts** and **Account types** tiles already exist from **03/03b** — keep them in the same Masters group.
 - **Icons:** masters store **icon keys**; display **once** as leading glyph (§12.2, §28). Do **not** reuse account **emoji** rules for masters.
-- Form UX: reuse §28.4–28.5 patterns (FieldLabel, SelectField where single-select, footer Cancel yellow / Delete red / Save green) — do not invent a third chrome system.
+- Form UX: reuse §28.4–28.5 patterns (FieldLabel, SelectField where single-select, soft semantic Cancel / Delete / Save, **WarningDialog** for deletes) — do not invent a third chrome system.
 - **List order:** implement §12.9 + manage-list row recipe for all five master types; list APIs always `ORDER BY sort_order, name` (subcategories scoped by `category_id`).
 - Individual scope switches → ticket **06** (when cloning, preserve relative order / reassign dense sort_order per account).
 
@@ -79,7 +80,7 @@ Settings **Masters** tiles → master management screens + seeds + Others rules 
 - [ ] Optional icons stored as **key** (not account emoji); once in pickers
 - [ ] Each master list has `sort_order`; subcategories ordered **within parent**; manage UI **A→Z** / **Z→A** + **library drag**
 - [ ] List reads for pickers ordered by `sort_order` (ready for ticket 05)
-- [ ] Footer chrome: Cancel yellow / Delete red / Save green where CRUD footers exist (§28.5)
+- [ ] Footer chrome: soft semantic Cancel / Delete / Save where CRUD footers exist (§28.4–28.5); deletes use WarningDialog
 - [ ] Save honesty on master writes and reorder (SQLite OK before success; **no silent catch** on drag persist)
 - [ ] Reuses **ManageListToolbar** + **buildDenseSortOrderUpdate** (or extended equivalents) — no copy-paste of accounts/types reorder SQL
 - [ ] No hand-rolled drag/calendar engines — library-first per §19.1
@@ -93,8 +94,8 @@ Individual scope conversions (06), searchable dropdowns on txn form (05), master
 ## Further Notes
 
 Exact starter names can be simple defaults; finalize list at build time (PRD open item).  
-**Canonical:** **PRD v4.13**.  
-**Handoff:** “Implement ticket 04 per the Agent implementation guide; PRD §12 / §12.7 / §12.9 / §12.10 / §27.6–27.10 / §28.0 / §28.4 / §28.7 win.”
+**Canonical:** **PRD v4.14**.  
+**Handoff:** “Implement ticket 04 per the Agent implementation guide; PRD §12 / §12.7 / §12.9 / §12.10 / §27.6–27.10 / §27.16 / §28.0 / §28.4 / §28.7 / §28.15 win.”
 
 ---
 

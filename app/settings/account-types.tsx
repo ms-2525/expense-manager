@@ -1,34 +1,17 @@
 /**
- * Manage account types — Settings → Accounts → Account types (PRD §12.9 / §28.11).
- *
- * Reorder via `react-native-sortables` (Sortable.Grid, 1 column):
- * - Built for Reanimated + Gesture Handler (Expo / New Architecture)
- * - Live insertion gaps while dragging (other cards make room)
- * - Drop indicator shows target slot
- * - onDragEnd → update memory order + UPDATE sort_order only (no delete/recreate)
- *
- * Docs: https://react-native-sortables-docs.vercel.app/
+ * Manage account types — Settings → Masters → Account types (PRD §12.9 / §28.11).
+ * List order via shared useManageSortableList + ManageSortableList (name = key).
  */
 
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
-  Modal,
   Platform,
-  Pressable,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
-import Animated, { useAnimatedRef } from 'react-native-reanimated';
-import Sortable, {
-  type SortableGridDragEndParams,
-  type SortableGridRenderItem,
-} from 'react-native-sortables';
 
 import {
   countAccountsUsingType,
@@ -42,14 +25,21 @@ import {
   type AccountTypeRow,
 } from '@/storage/local';
 import { useDataMode } from '@/storage/mode/DataModeContext';
-import { Button } from '@/ui/components/Button';
 import { ManageListToolbar } from '@/ui/components/ManageListToolbar';
+import {
+  ManageOriginChip,
+  ManageSortableList,
+} from '@/ui/components/ManageSortableList';
+import { manageListStyles as base } from '@/ui/components/manageListStyles';
+import { MasterEditorModal } from '@/ui/components/MasterEditorModal';
 import { Screen } from '@/ui/components/Screen';
 import { Toggle } from '@/ui/components/Toggle';
 import {
   WarningDialog,
   type WarningDetail,
 } from '@/ui/components/WarningDialog';
+import { useManageSortableList } from '@/ui/hooks/useManageSortableList';
+import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
 import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
 
 type EditorState =
@@ -62,12 +52,12 @@ type PendingTypeDelete = {
   accountCount: number;
 };
 
+/** Natural key for account types is name (not a UUID). */
+const getId = (row: AccountTypeRow) => row.name;
+
 export default function AccountTypesScreen() {
   const { userId } = useDataMode();
-  const [types, setTypes] = useState<AccountTypeRow[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { showNotice, showError, noticeDialog } = useNoticeDialog();
   const [editor, setEditor] = useState<EditorState>(null);
   const [editName, setEditName] = useState('');
   const [editIsCard, setEditIsCard] = useState(false);
@@ -75,86 +65,30 @@ export default function AccountTypesScreen() {
     null,
   );
 
-  const typesRef = useRef(types);
-  typesRef.current = types;
-  const pendingNamesRef = useRef<string[] | null>(null);
-  const writeChainRef = useRef(Promise.resolve());
-  const scrollableRef = useAnimatedRef<Animated.ScrollView>();
-
-  const load = useCallback(async () => {
-    if (!userId) {
-      setLoading(false);
-      setError('Profile not ready.');
-      return;
-    }
-    try {
-      const db = await openAppDatabase();
-      const rows = await listAccountTypes(db, userId);
-      typesRef.current = rows;
-      setTypes(rows);
-      setError(null);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not load types.');
-    } finally {
-      setLoading(false);
-    }
-  }, [userId]);
-
-  useFocusEffect(
-    useCallback(() => {
-      void load();
-    }, [load]),
+  const fetchRows = useCallback(
+    (db: Parameters<typeof listAccountTypes>[0], uid: string) =>
+      listAccountTypes(db, uid),
+    [],
   );
 
-  /** Background UPDATE of sort_order only — never reloads the list. */
-  const persistNames = useCallback(
-    (names: string[]) => {
-      if (!userId || names.length === 0) return;
-      pendingNamesRef.current = names;
-      writeChainRef.current = writeChainRef.current
-        .catch(() => undefined)
-        .then(async () => {
-          const latest = pendingNamesRef.current;
-          if (!latest || !userId) return;
-          pendingNamesRef.current = null;
-          try {
-            const db = await openAppDatabase();
-            await reorderAccountTypes(db, userId, latest);
-          } catch (e) {
-            // Revert optimistic order if persist fails.
-            setError(
-              e instanceof Error ? e.message : 'Could not save order.',
-            );
-            await load();
-          }
-        });
-    },
-    [userId, load],
-  );
-
-  const runAz = useCallback(
-    async (direction: 'asc' | 'desc') => {
-      if (!userId || busy) return;
-      setBusy(true);
-      setError(null);
-      try {
-        await writeChainRef.current.catch(() => undefined);
-        const db = await openAppDatabase();
-        const next = await sortAccountTypesAlphabetically(
-          db,
-          userId,
-          direction,
-        );
-        typesRef.current = next;
-        setTypes(next);
-      } catch (e) {
-        setError(e instanceof Error ? e.message : 'Could not sort.');
-      } finally {
-        setBusy(false);
-      }
-    },
-    [userId, busy],
-  );
+  const {
+    rows,
+    loading,
+    busy,
+    setBusy,
+    error,
+    setError,
+    load,
+    onDragEnd,
+    runAz,
+  } = useManageSortableList<AccountTypeRow>({
+    userId,
+    getId,
+    fetchRows,
+    reorder: reorderAccountTypes,
+    sortAlphabetically: sortAccountTypesAlphabetically,
+    loadErrorFallback: 'Could not load types.',
+  });
 
   const openCreate = useCallback(() => {
     setEditName('');
@@ -168,100 +102,11 @@ export default function AccountTypesScreen() {
     setEditor({ mode: 'edit', type });
   }, []);
 
-  /**
-   * Library already computed the new array order (live gaps + correct drop slot).
-   * Trust `data` — same row objects, new sequence only.
-   */
-  const onDragEnd = useCallback(
-    ({ data, fromIndex, toIndex }: SortableGridDragEndParams<AccountTypeRow>) => {
-      if (!userId) return;
-      if (fromIndex === toIndex) return;
-      typesRef.current = data;
-      setTypes(data);
-      persistNames(data.map((t) => t.name));
-    },
-    [userId, persistNames],
-  );
-
-  const renderItem = useCallback<SortableGridRenderItem<AccountTypeRow>>(
-    ({ item }) => (
-      <View
-        style={[
-          styles.row,
-          item.isSystem ? styles.rowSystem : styles.rowCustom,
-        ]}
-        accessibilityLabel={[
-          item.name,
-          item.isSystem ? 'System' : 'Custom',
-          item.isCreditCard ? 'credit card behaviour on' : null,
-        ]
-          .filter(Boolean)
-          .join(', ')}
-      >
-        <Sortable.Touchable
-          onTap={() => openEdit(item)}
-          style={styles.rowBody}
-        >
-          <View style={styles.titleRow}>
-            <Text style={styles.rowTitle} numberOfLines={1}>
-              {item.name}
-            </Text>
-            {item.isCreditCard ? (
-              <View
-                style={styles.ccBadge}
-                accessibilityLabel="Credit card behaviour on"
-              >
-                <Text style={styles.ccBadgeText}>CC</Text>
-                <Ionicons
-                  name="checkmark"
-                  size={13}
-                  color={colors.primaryBright}
-                />
-              </View>
-            ) : null}
-          </View>
-          <View
-            style={[
-              styles.originChip,
-              item.isSystem ? styles.originChipSystem : styles.originChipCustom,
-            ]}
-          >
-            <Text
-              style={[
-                styles.originChipText,
-                item.isSystem
-                  ? styles.originChipTextSystem
-                  : styles.originChipTextCustom,
-              ]}
-            >
-              {item.isSystem ? 'System' : 'Custom'}
-            </Text>
-          </View>
-        </Sortable.Touchable>
-
-        {/* › and ☰ side-by-side at the top-right. */}
-        <View style={styles.rowTrail}>
-          <Ionicons
-            name="chevron-forward"
-            size={18}
-            color={colors.textMuted}
-          />
-          <Sortable.Handle style={styles.handleWrap}>
-            <View style={styles.handleHit} pointerEvents="none">
-              <Ionicons name="menu" size={20} color={colors.textMuted} />
-            </View>
-          </Sortable.Handle>
-        </View>
-      </View>
-    ),
-    [openEdit],
-  );
-
   async function saveEditor() {
     if (!userId || !editor) return;
     const name = editName.trim();
     if (!name) {
-      Alert.alert('Name required', 'Enter a type name.');
+      showNotice('Name required', 'Enter a type name.');
       return;
     }
     setBusy(true);
@@ -282,10 +127,7 @@ export default function AccountTypesScreen() {
       setEditor(null);
       await load();
     } catch (e) {
-      Alert.alert(
-        'Could not save',
-        e instanceof Error ? e.message : 'Please try again.',
-      );
+      showError('Could not save', e);
     } finally {
       setBusy(false);
     }
@@ -300,10 +142,7 @@ export default function AccountTypesScreen() {
       const accountCount = await countAccountsUsingType(db, userId, type.name);
       setPendingDelete({ type, accountCount });
     } catch (e) {
-      Alert.alert(
-        'Could not prepare delete',
-        e instanceof Error ? e.message : 'Please try again.',
-      );
+      showError('Could not prepare delete', e);
     } finally {
       setBusy(false);
     }
@@ -321,10 +160,7 @@ export default function AccountTypesScreen() {
       setEditor(null);
       await load();
     } catch (e) {
-      Alert.alert(
-        'Could not delete',
-        e instanceof Error ? e.message : 'Please try again.',
-      );
+      showError('Could not delete', e);
     } finally {
       setBusy(false);
     }
@@ -348,7 +184,6 @@ export default function AccountTypesScreen() {
         label: 'On those accounts',
         value: 'Type set to blank',
       });
-      // Card-only fields exist only for credit-card types — don't mention otherwise.
       if (type.isCreditCard) {
         rows.push({
           label: 'Card settings cleared',
@@ -359,20 +194,10 @@ export default function AccountTypesScreen() {
     return rows;
   })();
 
-  const onAz = useCallback(() => {
-    void runAz('asc');
-  }, [runAz]);
-  const onZa = useCallback(() => {
-    void runAz('desc');
-  }, [runAz]);
-  const onAdd = useCallback(() => {
-    if (!busy) openCreate();
-  }, [busy, openCreate]);
-
   if (loading) {
     return (
       <Screen edges={['left', 'right', 'bottom']}>
-        <View style={styles.centered}>
+        <View style={base.centered}>
           <ActivityIndicator size="large" color={colors.primary} />
         </View>
       </Screen>
@@ -380,128 +205,106 @@ export default function AccountTypesScreen() {
   }
 
   return (
-    <Screen edges={['left', 'right', 'bottom']} contentStyle={styles.body}>
+    <Screen edges={['left', 'right', 'bottom']} contentStyle={base.body}>
       <ManageListToolbar
         busy={busy}
         addAccessibilityLabel="Add account type"
-        onAz={onAz}
-        onZa={onZa}
-        onAdd={onAdd}
+        onAz={() => void runAz('asc')}
+        onZa={() => void runAz('desc')}
+        onAdd={() => {
+          if (!busy) openCreate();
+        }}
       />
 
-      <Text style={styles.hint}>
+      <Text style={base.hint}>
         Drag the ☰ handle to reorder. Cards slide open a gap; dashed outline is
         the drop slot.
       </Text>
 
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {error ? <Text style={base.error}>{error}</Text> : null}
 
-      <Animated.ScrollView
-        ref={scrollableRef}
-        style={styles.flex}
-        contentContainerStyle={styles.list}
-        keyboardShouldPersistTaps="handled"
-      >
-        <Sortable.Grid
-          columns={1}
-          data={types}
-          renderItem={renderItem}
-          keyExtractor={(item) => item.name}
-          rowGap={space[8]}
-          customHandle
-          sortEnabled={!busy}
-          // Insertion strategy: other items make room at the target index.
-          strategy="insert"
-          reorderTriggerOrigin="center"
-          // Visual selection + placement (what the homebrew drag was missing).
-          showDropIndicator
-          dropIndicatorStyle={styles.dropIndicator}
-          activeItemScale={1.04}
-          activeItemOpacity={1}
-          inactiveItemOpacity={0.55}
-          inactiveItemScale={0.98}
-          dragActivationDelay={120}
-          overDrag="vertical"
-          scrollableRef={scrollableRef}
-          onDragEnd={onDragEnd}
-        />
-      </Animated.ScrollView>
+      <ManageSortableList
+        data={rows}
+        keyExtractor={getId}
+        busy={busy}
+        onDragEnd={onDragEnd}
+        onPressItem={openEdit}
+        rowChrome={(item) => (item.isSystem ? 'system' : 'custom')}
+        accessibilityLabel={(item) =>
+          [
+            item.name,
+            item.isSystem ? 'System' : 'Custom',
+            item.isCreditCard ? 'credit card behaviour on' : null,
+          ]
+            .filter(Boolean)
+            .join(', ')
+        }
+        renderBody={(item) => (
+          <>
+            <View style={styles.titleRow}>
+              <Text style={styles.rowTitle} numberOfLines={1}>
+                {item.name}
+              </Text>
+              {item.isCreditCard ? (
+                <View
+                  style={styles.ccBadge}
+                  accessibilityLabel="Credit card behaviour on"
+                >
+                  <Text style={styles.ccBadgeText}>CC</Text>
+                  <Ionicons
+                    name="checkmark"
+                    size={13}
+                    color={colors.primaryBright}
+                  />
+                </View>
+              ) : null}
+            </View>
+            <ManageOriginChip
+              label={item.isSystem ? 'System' : 'Custom'}
+              variant={item.isSystem ? 'system' : 'custom'}
+            />
+          </>
+        )}
+      />
 
-      <Modal
+      <MasterEditorModal
         visible={editor != null}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setEditor(null)}
+        title={editor?.mode === 'edit' ? 'Edit type' : 'New type'}
+        name={editName}
+        onChangeName={setEditName}
+        nameEditable={
+          !(editor?.mode === 'edit' && editor.type.isSystem)
+        }
+        namePlaceholder="e.g. Investment"
+        systemNote={
+          editor?.mode === 'edit' && editor.type.isSystem
+            ? 'System types keep their seed name.'
+            : null
+        }
+        busy={busy}
+        showDelete={
+          editor?.mode === 'edit' && !editor.type.isSystem
+        }
+        onCancel={() => setEditor(null)}
+        onSave={() => void saveEditor()}
+        onDelete={
+          editor?.mode === 'edit' && !editor.type.isSystem
+            ? () => void openDeleteWarning(editor.type)
+            : undefined
+        }
       >
-        <Pressable
-          style={styles.modalBackdrop}
-          onPress={() => setEditor(null)}
-        />
-        <View style={styles.modalCard}>
-          <Text style={styles.modalTitle}>
-            {editor?.mode === 'edit' ? 'Edit type' : 'New type'}
-          </Text>
-          <Text style={styles.fieldLabel}>Name</Text>
-          <TextInput
-            value={editName}
-            onChangeText={setEditName}
-            editable={
-              !busy && !(editor?.mode === 'edit' && editor.type.isSystem)
-            }
-            placeholder="e.g. Investment"
-            placeholderTextColor={colors.textMuted}
-            style={[
-              styles.input,
-              editor?.mode === 'edit' &&
-                editor.type.isSystem &&
-                styles.inputDisabled,
-            ]}
-            autoCapitalize="words"
+        <View style={styles.switchRow}>
+          <Text style={styles.switchLabel}>Credit card behaviour</Text>
+          <Toggle
+            value={editIsCard}
+            onValueChange={setEditIsCard}
+            disabled={busy}
           />
-          {editor?.mode === 'edit' && editor.type.isSystem ? (
-            <Text style={styles.systemNote}>
-              System types keep their seed name.
-            </Text>
-          ) : null}
-          <View style={styles.switchRow}>
-            <Text style={styles.switchLabel}>Credit card behaviour</Text>
-            <Toggle
-              value={editIsCard}
-              onValueChange={setEditIsCard}
-              disabled={busy}
-            />
-          </View>
-          <Text style={styles.switchHint}>
-            When on: outstanding balance + card fields on accounts of this type.
-          </Text>
-          <View style={styles.modalActions}>
-            <Button
-              label="Cancel"
-              variant="warning"
-              onPress={() => setEditor(null)}
-              disabled={busy}
-              style={styles.modalBtn}
-            />
-            {editor?.mode === 'edit' && !editor.type.isSystem ? (
-              <Button
-                label="Delete"
-                variant="danger"
-                onPress={() => void openDeleteWarning(editor.type)}
-                disabled={busy}
-                style={styles.modalBtn}
-              />
-            ) : null}
-            <Button
-              label="Save"
-              variant="success"
-              onPress={() => void saveEditor()}
-              loading={busy}
-              disabled={busy}
-              style={styles.modalBtn}
-            />
-          </View>
         </View>
-      </Modal>
+        <Text style={styles.switchHint}>
+          When on: outstanding balance + card fields on accounts of this type.
+        </Text>
+      </MasterEditorModal>
 
       <WarningDialog
         visible={pendingDelete != null}
@@ -531,74 +334,13 @@ export default function AccountTypesScreen() {
         }}
         onConfirm={() => void doDelete()}
       />
+
+      {noticeDialog}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  body: { flex: 1 },
-  centered: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  hint: {
-    fontFamily: fonts.regular,
-    fontSize: fontSize.sm,
-    color: colors.textMuted,
-    marginBottom: space[12],
-  },
-  error: {
-    fontFamily: fonts.medium,
-    fontSize: fontSize.sm,
-    color: colors.moneyNegative,
-    marginBottom: space[8],
-  },
-  list: {
-    paddingBottom: space[24],
-  },
-  row: {
-    minHeight: 72,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[6],
-    paddingHorizontal: space[12],
-    paddingVertical: space[12],
-    borderRadius: radii.card,
-    borderWidth: 1.5,
-  },
-  /** Built-in types — muted grey. */
-  rowSystem: {
-    backgroundColor: 'rgba(127, 139, 164, 0.12)',
-    borderColor: 'rgba(127, 139, 164, 0.36)',
-  },
-  /** User-created types — blue. */
-  rowCustom: {
-    backgroundColor: 'rgba(28, 108, 255, 0.10)',
-    borderColor: 'rgba(28, 108, 255, 0.34)',
-  },
-  /** › and ☰ side-by-side at the top-right. */
-  rowTrail: {
-    flexShrink: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[2],
-  },
-  handleWrap: {
-    flexShrink: 0,
-  },
-  handleHit: {
-    padding: space[4],
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  rowBody: {
-    flex: 1,
-    minWidth: 0,
-    justifyContent: 'center',
-    gap: space[6],
-  },
   titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -613,7 +355,6 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
     ...(Platform.OS === 'android' ? { includeFontPadding: false } : null),
   },
-  /** Same CC + tick chrome as SelectField sheet rows. */
   ccBadge: {
     flexShrink: 0,
     flexDirection: 'row',
@@ -631,85 +372,6 @@ const styles = StyleSheet.create({
     fontSize: fontSize['2xs'],
     letterSpacing: 0.4,
     color: colors.primaryBright,
-  },
-  originChip: {
-    alignSelf: 'flex-start',
-    paddingHorizontal: space[8],
-    paddingVertical: space[2],
-    borderRadius: radii.pill,
-    borderWidth: 1,
-  },
-  originChipSystem: {
-    backgroundColor: 'rgba(127, 139, 164, 0.18)',
-    borderColor: 'rgba(127, 139, 164, 0.40)',
-  },
-  originChipCustom: {
-    backgroundColor: colors.accentBlueSoft,
-    borderColor: 'rgba(28, 108, 255, 0.40)',
-  },
-  originChipText: {
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.sm,
-    letterSpacing: 0.2,
-    ...(Platform.OS === 'android' ? { includeFontPadding: false } : null),
-  },
-  originChipTextSystem: {
-    color: colors.textMuted,
-  },
-  originChipTextCustom: {
-    color: colors.primaryBright,
-  },
-  /** Target slot while dragging — visible “place here” outline. */
-  dropIndicator: {
-    backgroundColor: colors.primarySoft,
-    borderColor: colors.primaryBright,
-    borderRadius: radii.card,
-    borderStyle: 'dashed',
-    borderWidth: 2,
-  },
-  modalBackdrop: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(0, 0, 0, 0.55)',
-  },
-  modalCard: {
-    marginHorizontal: space[20],
-    marginTop: '30%',
-    padding: space[16],
-    borderRadius: radii.card,
-    backgroundColor: colors.surface,
-    borderWidth: 1.5,
-    borderColor: colors.strokeStrong,
-    gap: space[10],
-  },
-  modalTitle: {
-    fontFamily: fonts.bold,
-    fontSize: fontSize.xl,
-    color: colors.textPrimary,
-    marginBottom: space[4],
-  },
-  fieldLabel: {
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.md,
-    color: colors.textSecondary,
-  },
-  input: {
-    borderRadius: radii.md,
-    borderWidth: 1.5,
-    borderColor: colors.strokeStrong,
-    backgroundColor: colors.background,
-    paddingHorizontal: space[14],
-    paddingVertical: space[12],
-    fontFamily: fonts.medium,
-    fontSize: fontSize.base,
-    color: colors.textPrimary,
-  },
-  inputDisabled: {
-    opacity: 0.65,
-  },
-  systemNote: {
-    fontFamily: fonts.regular,
-    fontSize: fontSize.sm,
-    color: colors.textMuted,
   },
   switchRow: {
     flexDirection: 'row',
@@ -729,13 +391,5 @@ const styles = StyleSheet.create({
     fontSize: fontSize.sm,
     color: colors.textMuted,
     marginTop: -space[4],
-  },
-  modalActions: {
-    flexDirection: 'row',
-    gap: space[10],
-    marginTop: space[8],
-  },
-  modalBtn: {
-    flex: 1,
   },
 });

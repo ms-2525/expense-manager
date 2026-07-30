@@ -3,11 +3,30 @@ import {
   PHASE_A_PRODUCT_TABLES,
   PHASE_A_TABLES,
 } from '../schema';
+import { STARTER_CATEGORIES, STARTER_PAYMENT_MODES } from '../masterSeeds';
 import { buildSeedPlan, MASTER_TYPES } from '../seed';
 
 jest.mock('expo-crypto', () => ({
   randomUUID: jest.fn(() => `id-${Math.random().toString(16).slice(2)}`),
 }));
+
+/** Exact statement count from buildSeedPlan (profile + scopes + masters + types). */
+function expectedSeedStatementCount(): number {
+  const starterCategoryCount = STARTER_CATEGORIES.length;
+  const starterSubCount = STARTER_CATEGORIES.reduce(
+    (n, c) => n + (c.subcategories?.length ?? 0),
+    0,
+  );
+  return (
+    1 + // user_profile
+    MASTER_TYPES.length + // global scopes
+    2 + // system Others (expense + income)
+    starterCategoryCount +
+    starterSubCount +
+    STARTER_PAYMENT_MODES.length +
+    4 // system account types
+  );
+}
 
 describe('Phase A schema inventory (§27)', () => {
   it('defines all 13 product tables (incl. account_types)', () => {
@@ -98,13 +117,12 @@ describe('Phase A schema inventory (§27)', () => {
 });
 
 describe('seed plan', () => {
-  it('seeds profile defaults, five global scopes, system Others, and account types', () => {
+  it('seeds profile, scopes, Others, starters, payment modes, and account types', () => {
     const plan = buildSeedPlan('offline', 'user-fixed-id');
 
     expect(plan.userId).toBe('user-fixed-id');
     expect(plan.dataMode).toBe('offline');
-    // profile + 5 scopes + 2 Others + 4 account types
-    expect(plan.statements.length).toBe(1 + MASTER_TYPES.length + 2 + 4);
+    expect(plan.statements).toHaveLength(expectedSeedStatementCount());
 
     const profileSql = plan.statements[0].sql;
     expect(profileSql).toContain('user_profile');
@@ -118,28 +136,123 @@ describe('seed plan', () => {
     expect(scopeTypes).toEqual([...MASTER_TYPES]);
     for (const step of plan.statements.slice(1, 1 + MASTER_TYPES.length)) {
       expect(step.sql).toContain("'global'");
-      expect(step.params[2]).toEqual(expect.any(String));
     }
 
-    const categorySteps = plan.statements.slice(
-      1 + MASTER_TYPES.length,
-      1 + MASTER_TYPES.length + 2,
+    const othersSteps = plan.statements.filter(
+      (s) =>
+        s.sql.includes('INSERT INTO categories') && s.sql.includes("'Others'"),
     );
-    const kinds = categorySteps.map((s) => s.params[2]);
-    expect(kinds).toEqual(['income', 'expense']);
-    for (const step of categorySteps) {
-      expect(step.sql).toContain('Others');
-      expect(step.sql).toContain('is_system');
-      // is_system literal 1 in SQL VALUES (... 1, ...)
-      expect(step.sql).toMatch(/,\s*1,\s*NULL/);
-    }
+    expect(othersSteps).toHaveLength(2);
+    // kind params for system Others (seed inserts expense then income)
+    const kinds = othersSteps.map((s) => s.params[2]);
+    expect(kinds).toEqual(['expense', 'income']);
+    // Others lead each kind at sort_order 0
+    expect(othersSteps.map((s) => s.params[3])).toEqual([0, 0]);
 
-    const typeSteps = plan.statements.slice(-4);
+    const starterCats = plan.statements.filter(
+      (s) =>
+        s.sql.includes('INSERT INTO categories') &&
+        !s.sql.includes("'Others'"),
+    );
+    expect(starterCats).toHaveLength(STARTER_CATEGORIES.length);
+
+    const subSteps = plan.statements.filter((s) =>
+      s.sql.includes('INSERT INTO subcategories'),
+    );
+    const expectedSubs = STARTER_CATEGORIES.reduce(
+      (n, c) => n + (c.subcategories?.length ?? 0),
+      0,
+    );
+    expect(subSteps).toHaveLength(expectedSubs);
+    // Food subs: Groceries @0, Dining out @1 (within parent)
+    const foodSubNames = subSteps.map((s) => s.params[3]);
+    expect(foodSubNames).toEqual(['Groceries', 'Dining out']);
+    expect(subSteps.map((s) => s.params[4])).toEqual([0, 1]);
+
+    const modeSteps = plan.statements.filter((s) =>
+      s.sql.includes('INSERT INTO payment_modes'),
+    );
+    expect(modeSteps).toHaveLength(STARTER_PAYMENT_MODES.length);
+    expect(modeSteps.map((s) => s.params[2])).toEqual(
+      STARTER_PAYMENT_MODES.map((m) => m.name),
+    );
+    // Dense sort_order 0..n-1
+    expect(modeSteps.map((s) => s.params[4])).toEqual(
+      STARTER_PAYMENT_MODES.map((_, i) => i),
+    );
+
+    const typeSteps = plan.statements.filter((s) =>
+      s.sql.includes('INSERT INTO account_types'),
+    );
+    expect(typeSteps).toHaveLength(4);
     const typeNames = typeSteps.map((s) => s.params[1]);
     expect(typeNames).toEqual(['Bank', 'Cash', 'Wallet', 'Credit card']);
-    expect(typeSteps[3].params[2]).toBe(1); // Credit card is_credit_card
+    expect(typeSteps.map((s) => s.params[3])).toEqual([0, 1, 2, 3]);
+    // Credit card is the only card-kind system type (is_credit_card param)
+    expect(typeSteps.map((s) => s.params[2])).toEqual([0, 0, 0, 1]);
   });
 
+  it('assigns dense sort_order after Others for starter expense/income categories', () => {
+    const plan = buildSeedPlan('offline', 'user-sort');
+    const catSteps = plan.statements.filter((s) =>
+      s.sql.includes('INSERT INTO categories'),
+    );
+
+    /**
+     * Others: params [id, userId, kind, sortOrder, …]
+     * Starter: params [id, userId, name, kind, icon, sortOrder, …]
+     */
+    function categoriesOfKind(kind: 'expense' | 'income') {
+      return catSteps
+        .filter((s) =>
+          s.sql.includes("'Others'")
+            ? s.params[2] === kind
+            : s.params[3] === kind,
+        )
+        .map((s) =>
+          s.sql.includes("'Others'")
+            ? { name: 'Others', sortOrder: s.params[3] as number }
+            : {
+                name: s.params[2] as string,
+                sortOrder: s.params[5] as number,
+              },
+        );
+    }
+
+    const expense = categoriesOfKind('expense');
+    const income = categoriesOfKind('income');
+
+    expect(expense[0]).toEqual({ name: 'Others', sortOrder: 0 });
+    expect(expense.map((c) => c.sortOrder)).toEqual(
+      expense.map((_, i) => i),
+    );
+    expect(income[0]).toEqual({ name: 'Others', sortOrder: 0 });
+    expect(income.map((c) => c.sortOrder)).toEqual(income.map((_, i) => i));
+
+    expect(expense.slice(1).map((c) => c.name)).toEqual(
+      STARTER_CATEGORIES.filter((c) => c.kind === 'expense').map((c) => c.name),
+    );
+    expect(income.slice(1).map((c) => c.name)).toEqual(
+      STARTER_CATEGORIES.filter((c) => c.kind === 'income').map((c) => c.name),
+    );
+  });
+
+  it('includes sort_order on master table DDL', () => {
+    const ddl = getCreateStatements().join('\n');
+    for (const table of [
+      'categories',
+      'subcategories',
+      'payment_modes',
+      'tags',
+      'payees',
+    ]) {
+      expect(ddl).toMatch(
+        new RegExp(
+          `CREATE TABLE IF NOT EXISTS ${table}[\\s\\S]*?sort_order INTEGER NOT NULL`,
+        ),
+      );
+    }
+  });
 
   it('can seed online mode into profile', () => {
     const plan = buildSeedPlan('online', 'online-user');

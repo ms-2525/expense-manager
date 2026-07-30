@@ -4,13 +4,24 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors, fonts, fontSize, layout, space } from '@/ui/theme/tokens';
 
-/** Face min-height + 3D shelf (paddingBottom: 3). */
-export const FLOATING_TAB_BAR_HEIGHT = 49;
+/** Pill face height (rim shell sits outside this). */
+export const FLOATING_TAB_BAR_HEIGHT = 50;
 
-const ICON_SIZE = 18;
+/** Slightly larger + always-filled glyphs read thicker than outline icons. */
+const ICON_SIZE = 20;
 const PILL_RADIUS = 9999;
-/** Comfortable air under last scroll content above the pills (Option A / M). */
+const FACE_HEIGHT = 48;
+/** Thin white light ring around the face (px). */
+const RIM_PAD = 1.5;
 const SCROLL_AIR = space[20];
+
+/** Near-black fill for inactive pills. */
+const PILL_BLACK = '#0b0d12';
+/** Soft white light at the edge — separates black pills from navy canvas. */
+const RIM_LIGHT = 'rgba(255, 255, 255, 0.28)';
+const RIM_LIGHT_ACTIVE = 'rgba(255, 255, 255, 0.4)';
+const BORDER_LIGHT = 'rgba(255, 255, 255, 0.22)';
+const BORDER_LIGHT_ACTIVE = 'rgba(255, 255, 255, 0.45)';
 
 /**
  * Bottom padding for scroll content so the last item clears the floating pills.
@@ -89,8 +100,12 @@ export type FloatingTabBarProps = {
 };
 
 /**
- * Free-floating nav pills only — no tray / bar / background container.
- * Home left · Settings right (space-between). Always fixed over content.
+ * Free-floating nav pills that sit *above* the canvas:
+ * - White rim-light shell (edge catch-light, all tabs)
+ * - Soft white outer glow + black drop shadow (lift)
+ * - Inactive: blackish fill · Active: solid primary fill
+ *
+ * Layout: `space-evenly` so left gap ≈ gap between pills ≈ right gap.
  */
 export function FloatingTabBar({
   state,
@@ -123,9 +138,6 @@ export function FloatingTabBar({
               ? options.title
               : item.label;
 
-        const color = focused ? colors.primaryBright : colors.primary;
-        const iconName = focused ? item.active : item.inactive;
-
         const onPress = () => {
           const event = navigation.emit({
             type: 'tabPress',
@@ -144,6 +156,9 @@ export function FloatingTabBar({
           });
         };
 
+        const labelColor = focused ? colors.textPrimary : colors.primary;
+        const iconName = item.active;
+
         return (
           <Pressable
             key={route.key}
@@ -153,27 +168,37 @@ export function FloatingTabBar({
             onPress={onPress}
             onLongPress={onLongPress}
             style={({ pressed }) => [
-              styles.pillOuter,
-              focused && styles.pillOuterFocused,
+              styles.pillLift,
+              focused && styles.pillLiftFocused,
               pressed && styles.pillPressed,
             ]}
           >
+            {/*
+              Rim shell = white light hugging the border (works on Android too;
+              pure shadowColor white often vanishes on elevation-only platforms).
+            */}
             <View
-              style={[styles.pillFace, focused && styles.pillFaceFocused]}
+              style={[styles.rimShell, focused && styles.rimShellFocused]}
               collapsable={false}
             >
-              <View style={styles.pillHighlight} pointerEvents="none" />
-              <Ionicons name={iconName} size={ICON_SIZE} color={color} />
-              <Text
+              <View
                 style={[
-                  styles.label,
-                  { color },
-                  focused && styles.labelFocused,
+                  styles.pillFace,
+                  focused ? styles.pillFaceFocused : styles.pillFaceCollapsed,
                 ]}
-                numberOfLines={1}
+                collapsable={false}
               >
-                {label}
-              </Text>
+                <Ionicons name={iconName} size={ICON_SIZE} color={labelColor} />
+                {/* Active only: label. Inactive: icon-only chip. */}
+                {focused ? (
+                  <Text
+                    style={[styles.label, { color: labelColor }]}
+                    numberOfLines={1}
+                  >
+                    {label}
+                  </Text>
+                ) : null}
+              </View>
             </View>
           </Pressable>
         );
@@ -183,7 +208,6 @@ export function FloatingTabBar({
 }
 
 const styles = StyleSheet.create({
-  /** Transparent hit layer only — no visual container. */
   wrap: {
     position: 'absolute',
     left: 0,
@@ -191,83 +215,102 @@ const styles = StyleSheet.create({
     bottom: 0,
     flexDirection: 'row',
     alignItems: 'flex-end',
-    justifyContent: 'space-between',
-    paddingHorizontal: space[16],
+    justifyContent: 'space-evenly',
     backgroundColor: 'transparent',
   },
-  pillOuter: {
+  /**
+   * Lift layer: white ambient glow (edge light spilling out) + black depth.
+   * iOS can do both via soft white shadow; Android relies more on rim + elevation.
+   */
+  pillLift: {
     borderRadius: PILL_RADIUS,
-    backgroundColor: '#000000',
-    paddingBottom: 3,
     ...Platform.select({
       ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.55,
+        // Soft white light flowing outward from the edge
+        shadowColor: '#ffffff',
+        shadowOffset: { width: 0, height: 0 },
+        shadowOpacity: 0.35,
+        shadowRadius: 10,
+      },
+      android: {
+        elevation: 10,
+        shadowColor: '#ffffff',
+      },
+      default: {},
+    }),
+  },
+  pillLiftFocused: {
+    ...Platform.select({
+      ios: {
+        shadowColor: '#ffffff',
+        shadowOffset: { width: 0, height: 0 },
+        shadowOpacity: 0.5,
         shadowRadius: 14,
       },
       android: {
         elevation: 12,
+        shadowColor: '#ffffff',
       },
       default: {},
     }),
   },
-  pillOuterFocused: {
+  pillPressed: {
+    opacity: 0.9,
+    transform: [{ translateY: 1 }],
+  },
+  /** White light ring — the “glow coming out of the border”. */
+  rimShell: {
+    padding: RIM_PAD,
+    borderRadius: PILL_RADIUS,
+    backgroundColor: RIM_LIGHT,
+    // Second, darker drop so the pill still casts a real shadow under the glow
     ...Platform.select({
       ios: {
-        shadowColor: colors.primary,
-        shadowOffset: { width: 0, height: 6 },
+        shadowColor: '#000000',
+        shadowOffset: { width: 0, height: 5 },
         shadowOpacity: 0.45,
-        shadowRadius: 12,
+        shadowRadius: 8,
       },
       android: {
-        elevation: 14,
+        // elevation lives on parent; keep shell flat to avoid double blockiness
       },
       default: {},
     }),
   },
+  rimShellFocused: {
+    backgroundColor: RIM_LIGHT_ACTIVE,
+  },
+  /** Shared face chrome. */
   pillFace: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: space[8],
-    minHeight: 46,
-    paddingHorizontal: space[20],
-    paddingVertical: space[10],
+    height: FACE_HEIGHT,
     borderRadius: PILL_RADIUS,
-    backgroundColor: '#0b0d12',
-    borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.10)',
-    borderTopColor: 'rgba(255, 255, 255, 0.18)',
-    borderBottomColor: 'rgba(0, 0, 0, 0.85)',
+    borderWidth: 1,
     overflow: 'hidden',
   },
+  /** Inactive: blackish icon-only chip (square-ish padding). */
+  pillFaceCollapsed: {
+    backgroundColor: PILL_BLACK,
+    borderColor: BORDER_LIGHT,
+    width: FACE_HEIGHT,
+    minWidth: FACE_HEIGHT,
+    paddingHorizontal: 0,
+  },
+  /** Active: full solid primary + icon + label. */
   pillFaceFocused: {
-    backgroundColor: '#10141c',
-    borderColor: 'rgba(61, 130, 255, 0.45)',
-    borderTopColor: 'rgba(120, 170, 255, 0.35)',
-    borderBottomColor: 'rgba(0, 0, 0, 0.9)',
-  },
-  pillHighlight: {
-    position: 'absolute',
-    top: 0,
-    left: 12,
-    right: 12,
-    height: 1.5,
-    borderRadius: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.22)',
-  },
-  pillPressed: {
-    opacity: 0.88,
-    transform: [{ translateY: 1 }],
+    backgroundColor: colors.primary,
+    borderColor: BORDER_LIGHT_ACTIVE,
+    minWidth: 48,
+    paddingHorizontal: space[20],
   },
   label: {
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.sm,
-    lineHeight: fontSize.body,
-    letterSpacing: 0.15,
-  },
-  labelFocused: {
-    fontFamily: fonts.bold,
+    fontFamily: fonts.extrabold,
+    fontSize: fontSize.base,
+    lineHeight: fontSize.lg,
+    letterSpacing: 0.35,
+    fontWeight: '800',
   },
 });

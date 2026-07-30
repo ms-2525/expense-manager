@@ -174,17 +174,19 @@ export async function createAccountType(
   const sortOrder = nextSortOrder(existing.map((t) => t.sortOrder));
 
   try {
-    await db.runAsync(
-      `INSERT INTO account_types (
-        user_id, name, is_system, is_credit_card, sort_order, created_at, updated_at
-      ) VALUES (?, ?, 0, ?, ?, ?, ?)`,
-      userId,
-      name,
-      parsed.isCreditCard ? 1 : 0,
-      sortOrder,
-      now,
-      now,
-    );
+    await runDbWrite(async () => {
+      await db.runAsync(
+        `INSERT INTO account_types (
+          user_id, name, is_system, is_credit_card, sort_order, created_at, updated_at
+        ) VALUES (?, ?, 0, ?, ?, ?, ?)`,
+        userId,
+        name,
+        parsed.isCreditCard ? 1 : 0,
+        sortOrder,
+        now,
+        now,
+      );
+    });
   } catch (error) {
     if (isUniqueConstraintError(error)) {
       throw new Error('An account type with this name already exists.');
@@ -390,23 +392,6 @@ export async function reorderAccountTypes(
   await runDbWrite(async () => {
     await db.runAsync(update.sql, ...update.params);
   });
-}
-
-/**
- * Reorder an in-memory list by name order — keeps the same row objects
- * (no clone). Does not touch the database.
- */
-export function applyOrderToTypes(
-  orderedNames: string[],
-  current: AccountTypeRow[],
-): AccountTypeRow[] {
-  const byName = new Map(current.map((t) => [t.name, t]));
-  const next: AccountTypeRow[] = [];
-  for (const name of orderedNames) {
-    const row = byName.get(name);
-    if (row) next.push(row);
-  }
-  return next;
 }
 
 /** One-shot A→Z or Z→A — UPDATE sort_order only, then return list top→bottom. */

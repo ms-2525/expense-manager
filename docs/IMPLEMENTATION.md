@@ -112,8 +112,14 @@ Height locked to **52** (`BUTTON_HEIGHT`).
 
 ### 3.3 WarningDialog
 
-Used for quantified deletes (account, type, category, mode, tag, payee, subcategory).  
-**Not** used for trivial alerts (e.g. “Name required”, “System Others”).
+One dialog system for both confirms and notices (same card chrome / tone bar):
+
+| Mode | Use | Actions |
+|------|-----|---------|
+| **confirm** (default) | Quantified deletes (account, type, category, mode, tag, payee, subcategory) | Cancel + Confirm |
+| **notice** | Validation / save failures (“Name required”, “already exists”, “Opening balance is required”) | Single OK |
+
+Hook: `useNoticeDialog` — `showNotice` / `showError` + ready-to-render `noticeDialog`. Prefer this over system `Alert.alert` for in-app chrome.
 
 ### 3.4 Manage-list pattern (shared)
 

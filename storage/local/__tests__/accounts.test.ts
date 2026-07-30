@@ -312,6 +312,41 @@ describe('accounts storage CRUD', () => {
     expect(again).toEqual(updated);
   });
 
+  it('update without sortOrder preserves list position (form save path)', async () => {
+    const { db } = createMemoryDb();
+    const created = await createAccount(db, userId, {
+      ...baseBank,
+      sortOrder: 7,
+    });
+    expect(created.sortOrder).toBe(7);
+
+    // Same shape as buildAccountInput — no sortOrder field.
+    const updated = await updateAccount(db, userId, created.id, {
+      name: 'HDFC Primary',
+      type: baseBank.type,
+      openingBalanceMinor: baseBank.openingBalanceMinor,
+      openingAsOfDate: baseBank.openingAsOfDate,
+      icon: baseBank.icon,
+    });
+
+    expect(updated.sortOrder).toBe(7);
+    expect(updated.name).toBe('HDFC Primary');
+  });
+
+  it('update can set sortOrder when provided explicitly', async () => {
+    const { db } = createMemoryDb();
+    const created = await createAccount(db, userId, {
+      ...baseBank,
+      sortOrder: 1,
+    });
+
+    const updated = await updateAccount(db, userId, created.id, {
+      ...baseBank,
+      sortOrder: 3,
+    });
+    expect(updated.sortOrder).toBe(3);
+  });
+
   it('rejects duplicate names for the same user', async () => {
     const { db } = createMemoryDb();
     await createAccount(db, userId, baseBank);

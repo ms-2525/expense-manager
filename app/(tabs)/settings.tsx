@@ -23,6 +23,10 @@ import {
 import {
   listAccounts,
   listAccountTypes,
+  listCategories,
+  listPayees,
+  listPaymentModes,
+  listTags,
   openAppDatabase,
 } from '@/storage/local';
 import { getUserProfile } from '@/storage/local/profile';
@@ -42,6 +46,10 @@ import {
 
 const SAMPLE_ISO = '2026-01-05';
 
+function countLabel(n: number, singular: string, plural: string): string {
+  return n === 1 ? `1 ${singular}` : `${n} ${plural}`;
+}
+
 export default function SettingsScreen() {
   const router = useRouter();
   const { mode, userId } = useDataMode();
@@ -54,6 +62,10 @@ export default function SettingsScreen() {
   );
   const [typeSummary, setTypeSummary] = useState('—');
   const [accountSummary, setAccountSummary] = useState('—');
+  const [categorySummary, setCategorySummary] = useState('—');
+  const [modeSummary, setModeSummary] = useState('—');
+  const [tagSummary, setTagSummary] = useState('—');
+  const [payeeSummary, setPayeeSummary] = useState('—');
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
@@ -63,19 +75,28 @@ export default function SettingsScreen() {
     }
     try {
       const db = await openAppDatabase();
-      const [profile, types, accounts] = await Promise.all([
-        getUserProfile(db, userId),
-        listAccountTypes(db, userId),
-        listAccounts(db, userId),
-      ]);
+      const [profile, types, accounts, categories, modes, tags, payees] =
+        await Promise.all([
+          getUserProfile(db, userId),
+          listAccountTypes(db, userId),
+          listAccounts(db, userId),
+          listCategories(db, userId),
+          listPaymentModes(db, userId),
+          listTags(db, userId),
+          listPayees(db, userId),
+        ]);
       if (profile) {
         setDateFormat(profile.dateDisplayFormat);
         setAmountFormat(profile.amountDisplayFormat);
       }
-      const nTypes = types.length;
-      setTypeSummary(nTypes === 1 ? '1 type' : `${nTypes} types`);
-      const nAccts = accounts.length;
-      setAccountSummary(nAccts === 1 ? '1 account' : `${nAccts} accounts`);
+      setTypeSummary(countLabel(types.length, 'type', 'types'));
+      setAccountSummary(countLabel(accounts.length, 'account', 'accounts'));
+      setCategorySummary(
+        countLabel(categories.length, 'category', 'categories'),
+      );
+      setModeSummary(countLabel(modes.length, 'mode', 'modes'));
+      setTagSummary(countLabel(tags.length, 'tag', 'tags'));
+      setPayeeSummary(countLabel(payees.length, 'payee', 'payees'));
     } finally {
       setLoading(false);
     }
@@ -177,6 +198,42 @@ export default function SettingsScreen() {
               value={typeSummary}
               detail="Add, rename, delete types and set list order"
               onPress={() => router.push('/settings/account-types' as Href)}
+            />
+            <View style={styles.divider} />
+            <SettingsRow
+              accent={settingsSectionAccents.masters}
+              icon="grid-outline"
+              title="Categories"
+              value={categorySummary}
+              detail="Income/expense lists, Others, subcategories"
+              onPress={() => router.push('/settings/categories' as Href)}
+            />
+            <View style={styles.divider} />
+            <SettingsRow
+              accent={settingsSectionAccents.masters}
+              icon="card-outline"
+              title="Payment modes"
+              value={modeSummary}
+              detail="UPI, Cash, Card, and custom modes"
+              onPress={() => router.push('/settings/payment-modes' as Href)}
+            />
+            <View style={styles.divider} />
+            <SettingsRow
+              accent={settingsSectionAccents.masters}
+              icon="bookmark-outline"
+              title="Tags"
+              value={tagSummary}
+              detail="Multi-select labels for transactions"
+              onPress={() => router.push('/settings/tags' as Href)}
+            />
+            <View style={styles.divider} />
+            <SettingsRow
+              accent={settingsSectionAccents.masters}
+              icon="person-outline"
+              title="Payees"
+              value={payeeSummary}
+              detail="People and businesses you pay or receive from"
+              onPress={() => router.push('/settings/payees' as Href)}
             />
           </SettingsGroup>
 

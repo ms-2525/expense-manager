@@ -1,0 +1,72 @@
+/**
+ * Pure masters helpers (PRD §12 / §12.7).
+ * No I/O — storage owns SQLite cascades.
+ */
+
+export const SYSTEM_CATEGORY_NAME = 'Others' as const;
+
+export type CategoryKind = 'income' | 'expense';
+
+export type MasterType =
+  | 'category'
+  | 'subcategory'
+  | 'payment_mode'
+  | 'tag'
+  | 'payee';
+
+/** System Others: not editable, not deletable, no subcategories. */
+export function isSystemOthersCategory(row: {
+  name: string;
+  isSystem: boolean;
+}): boolean {
+  return row.isSystem === true && row.name === SYSTEM_CATEGORY_NAME;
+}
+
+export function assertCanEditCategory(row: {
+  name: string;
+  isSystem: boolean;
+}): void {
+  if (isSystemOthersCategory(row)) {
+    throw new Error('System Others cannot be edited.');
+  }
+}
+
+export function assertCanDeleteCategory(row: {
+  name: string;
+  isSystem: boolean;
+}): void {
+  if (isSystemOthersCategory(row)) {
+    throw new Error('System Others cannot be deleted.');
+  }
+}
+
+/** New subcategories are never allowed under system Others. */
+export function assertCanAddSubcategory(parent: {
+  name: string;
+  isSystem: boolean;
+}): void {
+  if (isSystemOthersCategory(parent)) {
+    throw new Error('Others cannot have subcategories.');
+  }
+}
+
+/**
+ * On a transaction, subcategory must belong to the selected category (or be empty).
+ */
+export function subcategoryMatchesCategory(
+  subcategoryCategoryId: string | null | undefined,
+  transactionCategoryId: string | null | undefined,
+): boolean {
+  if (!subcategoryCategoryId) return true;
+  if (!transactionCategoryId) return false;
+  return subcategoryCategoryId === transactionCategoryId;
+}
+
+export function assertSubcategoryBelongsToCategory(
+  subcategoryCategoryId: string,
+  parentCategoryId: string,
+): void {
+  if (subcategoryCategoryId !== parentCategoryId) {
+    throw new Error('Subcategory must belong to the selected category.');
+  }
+}

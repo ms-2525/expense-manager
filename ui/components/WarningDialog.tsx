@@ -18,7 +18,7 @@ export type WarningDetail = {
   value: string;
 };
 
-export type WarningDialogProps = {
+type WarningDialogBase = {
   visible: boolean;
   title: string;
   /** Body copy under the title. */
@@ -29,46 +29,69 @@ export type WarningDialogProps = {
   footnote?: string;
   /**
    * Visual tone for the dialog accent.
-   * - danger: destructive deletes
-   * - warning: caution / discard (default)
+   * - danger: destructive deletes + validation / save failures
+   * - warning: caution / discard (default for confirms)
    */
   tone?: 'warning' | 'danger';
-  cancelLabel?: string;
-  confirmLabel?: string;
-  /** Confirm uses danger (red) when true; otherwise success (green). */
-  confirmDestructive?: boolean;
   loading?: boolean;
-  onCancel: () => void;
-  onConfirm: () => void;
   /** Optional extra style on the card. */
   style?: StyleProp<ViewStyle>;
 };
 
+/** Two-action confirm (Cancel + Continue/Delete). */
+export type WarningConfirmDialogProps = WarningDialogBase & {
+  mode?: 'confirm';
+  cancelLabel?: string;
+  confirmLabel?: string;
+  /** Confirm uses danger (red) when true; otherwise success (green). */
+  confirmDestructive?: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+};
+
 /**
- * Reusable warning / confirm popup for masters CRUD and other destructive
- * paths. Prefer this over system `Alert.alert` when the user needs quantified
- * impact (counts, names) before confirming.
+ * Single-action notice for validation / save / soft errors.
+ * Same card chrome as confirms — one system, not a parallel Alert UI.
+ */
+export type WarningNoticeDialogProps = WarningDialogBase & {
+  mode: 'notice';
+  /** Primary dismiss label (default "OK"). */
+  cancelLabel?: string;
+  onCancel: () => void;
+};
+
+export type WarningDialogProps =
+  | WarningConfirmDialogProps
+  | WarningNoticeDialogProps;
+
+/**
+ * Shared warning / notice popup for masters CRUD, form validation, and
+ * destructive paths. Prefer this over system `Alert.alert` for app chrome.
+ *
+ * - **confirm** (default): Cancel + Confirm — quantified impact deletes.
+ * - **notice**: single OK — name required, already exists, save failures.
  *
  * Parents own multi-step flows (e.g. account delete §9.4 two warnings) by
  * swapping title/message/details and re-opening.
  */
-export function WarningDialog({
-  visible,
-  title,
-  message,
-  details,
-  footnote,
-  tone = 'warning',
-  cancelLabel = 'Cancel',
-  confirmLabel = 'Continue',
-  confirmDestructive = false,
-  loading = false,
-  onCancel,
-  onConfirm,
-  style,
-}: WarningDialogProps) {
+export function WarningDialog(props: WarningDialogProps) {
+  const {
+    visible,
+    title,
+    message,
+    details,
+    footnote,
+    tone = 'warning',
+    cancelLabel,
+    loading = false,
+    onCancel,
+    style,
+  } = props;
+
+  const isNotice = props.mode === 'notice';
   const accent =
     tone === 'danger' ? colors.dialogAccentDanger : colors.dialogAccentWarning;
+  const dismissLabel = cancelLabel ?? (isNotice ? 'OK' : 'Cancel');
 
   return (
     <Modal
@@ -113,21 +136,33 @@ export function WarningDialog({
           {footnote ? <Text style={styles.footnote}>{footnote}</Text> : null}
 
           <View style={styles.actions}>
-            <Button
-              label={cancelLabel}
-              variant="warning"
-              onPress={onCancel}
-              disabled={loading}
-              style={styles.actionBtn}
-            />
-            <Button
-              label={confirmLabel}
-              variant={confirmDestructive ? 'danger' : 'success'}
-              onPress={onConfirm}
-              loading={loading}
-              disabled={loading}
-              style={styles.actionBtn}
-            />
+            {isNotice ? (
+              <Button
+                label={dismissLabel}
+                variant="warning"
+                onPress={onCancel}
+                disabled={loading}
+                style={styles.actionBtn}
+              />
+            ) : (
+              <>
+                <Button
+                  label={dismissLabel}
+                  variant="warning"
+                  onPress={onCancel}
+                  disabled={loading}
+                  style={styles.actionBtn}
+                />
+                <Button
+                  label={props.confirmLabel ?? 'Continue'}
+                  variant={props.confirmDestructive ? 'danger' : 'success'}
+                  onPress={props.onConfirm}
+                  loading={loading}
+                  disabled={loading}
+                  style={styles.actionBtn}
+                />
+              </>
+            )}
           </View>
         </View>
       </View>

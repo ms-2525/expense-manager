@@ -3,6 +3,7 @@ import type { SQLiteBindValue } from 'expo-sqlite';
 import type { DataMode } from '@/storage/mode/dataMode';
 
 import { newId, nowIso } from './ids';
+import { STARTER_CATEGORIES, STARTER_PAYMENT_MODES } from './masterSeeds';
 
 export const MASTER_TYPES = [
   'category',
@@ -25,8 +26,8 @@ export type SeedPlan = {
 };
 
 /**
- * First-run seed: profile defaults, five global scopes, system Others (income + expense).
- * PRD §27.16 / ticket 02.
+ * First-run seed: profile defaults, five global scopes, system Others,
+ * starter categories/modes, system account types (PRD §27.16 / tickets 02–04).
  */
 export function buildSeedPlan(dataMode: DataMode, userId = newId()): SeedPlan {
   const createdAt = nowIso();
@@ -52,12 +53,72 @@ export function buildSeedPlan(dataMode: DataMode, userId = newId()): SeedPlan {
     });
   }
 
-  for (const kind of ['income', 'expense'] as const) {
+  // System Others first (sort_order 0 per kind), then starter categories.
+  let expenseOrder = 0;
+  let incomeOrder = 0;
+  for (const kind of ['expense', 'income'] as const) {
+    const sortOrder = kind === 'expense' ? expenseOrder++ : incomeOrder++;
     statements.push({
       sql: `INSERT INTO categories (
-        id, user_id, name, kind, account_id, is_system, icon, created_at, updated_at
-      ) VALUES (?, ?, 'Others', ?, NULL, 1, NULL, ?, ?)`,
-      params: [newId(), userId, kind, createdAt, createdAt],
+        id, user_id, name, kind, account_id, is_system, icon, sort_order, created_at, updated_at
+      ) VALUES (?, ?, 'Others', ?, NULL, 1, NULL, ?, ?, ?)`,
+      params: [newId(), userId, kind, sortOrder, createdAt, createdAt],
+    });
+  }
+
+  for (const cat of STARTER_CATEGORIES) {
+    const categoryId = newId();
+    const sortOrder =
+      cat.kind === 'expense' ? expenseOrder++ : incomeOrder++;
+    statements.push({
+      sql: `INSERT INTO categories (
+        id, user_id, name, kind, account_id, is_system, icon, sort_order, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, NULL, 0, ?, ?, ?, ?)`,
+      params: [
+        categoryId,
+        userId,
+        cat.name,
+        cat.kind,
+        cat.icon,
+        sortOrder,
+        createdAt,
+        createdAt,
+      ],
+    });
+    let subOrder = 0;
+    for (const subName of cat.subcategories ?? []) {
+      statements.push({
+        sql: `INSERT INTO subcategories (
+          id, user_id, category_id, name, account_id, sort_order, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, NULL, ?, ?, ?)`,
+        params: [
+          newId(),
+          userId,
+          categoryId,
+          subName,
+          subOrder++,
+          createdAt,
+          createdAt,
+        ],
+      });
+    }
+  }
+
+  let modeOrder = 0;
+  for (const mode of STARTER_PAYMENT_MODES) {
+    statements.push({
+      sql: `INSERT INTO payment_modes (
+        id, user_id, name, account_id, icon, sort_order, created_at, updated_at
+      ) VALUES (?, ?, ?, NULL, ?, ?, ?, ?)`,
+      params: [
+        newId(),
+        userId,
+        mode.name,
+        mode.icon,
+        modeOrder++,
+        createdAt,
+        createdAt,
+      ],
     });
   }
 

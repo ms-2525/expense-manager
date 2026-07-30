@@ -16,8 +16,17 @@ export type DenseSortUpdateSql = {
  * @param orderedIds - top → bottom order after drag or A→Z
  * @param userId - scopes the update
  */
+export type DenseSortTable =
+  | 'accounts'
+  | 'account_types'
+  | 'categories'
+  | 'subcategories'
+  | 'payment_modes'
+  | 'tags'
+  | 'payees';
+
 export function buildDenseSortOrderUpdate(
-  table: 'accounts' | 'account_types',
+  table: DenseSortTable,
   idColumn: 'id' | 'name',
   orderedIds: string[],
   userId: string,

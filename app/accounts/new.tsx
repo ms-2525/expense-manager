@@ -91,6 +91,7 @@ export default function NewAccountScreen() {
         submitLabel="Save account"
         saving={saving}
         error={error}
+        onClearError={() => setError(null)}
         currencySymbol={currencySymbol}
         dateDisplayFormat={dateDisplayFormat}
         amountDisplayFormat={amountDisplayFormat}

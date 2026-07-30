@@ -239,6 +239,7 @@ export default function EditAccountScreen() {
         saving={saving}
         deleting={deleting || impactLoading}
         error={error}
+        onClearError={() => setError(null)}
         currencySymbol={currencySymbol}
         dateDisplayFormat={dateDisplayFormat}
         amountDisplayFormat={amountDisplayFormat}

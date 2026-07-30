@@ -12,6 +12,7 @@ import {
   withDbTransaction,
   type AppDatabase,
 } from './dbWrite';
+import { ensureStarterMasters } from './ensureMasters';
 import { DATABASE_NAME, getCreateStatements, SCHEMA_VERSION } from './schema';
 import { buildSeedPlan } from './seed';
 
@@ -79,12 +80,152 @@ async function runMigrations(db: AppDatabase): Promise<void> {
     version = 4;
   }
 
+  if (version < 5) {
+    await migrateToV5MasterSortOrder(db);
+    version = 5;
+  }
+
   if (!row || row.version < SCHEMA_VERSION) {
     await db.runAsync(
       'INSERT OR REPLACE INTO schema_migrations (version, applied_at) VALUES (?, ?)',
       SCHEMA_VERSION,
       new Date().toISOString(),
     );
+  }
+}
+
+/**
+ * v5: sort_order on master tables + unique name indexes (Global scope).
+ * Backfills dense order for existing rows; seeds starters for existing users.
+ */
+async function migrateToV5MasterSortOrder(db: AppDatabase): Promise<void> {
+  const masterTables: {
+    table: string;
+    hasIcon?: boolean;
+  }[] = [
+    { table: 'categories', hasIcon: true },
+    { table: 'subcategories' },
+    { table: 'payment_modes', hasIcon: true },
+    { table: 'tags' },
+    { table: 'payees' },
+  ];
+
+  for (const { table } of masterTables) {
+    const cols = await tableColumnsLocal(db, table);
+    if (!cols.includes('sort_order')) {
+      await db.execAsync(
+        `ALTER TABLE ${table} ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0`,
+      );
+    }
+  }
+
+  // Dense renumber per user (and per parent for subcategories / kind for categories).
+  const users = await db.getAllAsync<{ id: string }>(
+    'SELECT id FROM user_profile',
+  );
+
+  for (const user of users) {
+    // Categories: renumber within kind
+    for (const kind of ['expense', 'income'] as const) {
+      const cats = await db.getAllAsync<{ id: string }>(
+        `SELECT id FROM categories
+         WHERE user_id = ? AND kind = ?
+         ORDER BY sort_order ASC, lower(name) ASC`,
+        user.id,
+        kind,
+      );
+      for (let i = 0; i < cats.length; i++) {
+        await db.runAsync(
+          `UPDATE categories SET sort_order = ? WHERE id = ?`,
+          i,
+          cats[i].id,
+        );
+      }
+    }
+
+    // Subcategories: renumber within parent
+    const parents = await db.getAllAsync<{ id: string }>(
+      `SELECT id FROM categories WHERE user_id = ?`,
+      user.id,
+    );
+    for (const parent of parents) {
+      const subs = await db.getAllAsync<{ id: string }>(
+        `SELECT id FROM subcategories
+         WHERE user_id = ? AND category_id = ?
+         ORDER BY sort_order ASC, lower(name) ASC`,
+        user.id,
+        parent.id,
+      );
+      for (let i = 0; i < subs.length; i++) {
+        await db.runAsync(
+          `UPDATE subcategories SET sort_order = ? WHERE id = ?`,
+          i,
+          subs[i].id,
+        );
+      }
+    }
+
+    for (const table of ['payment_modes', 'tags', 'payees'] as const) {
+      const rows = await db.getAllAsync<{ id: string }>(
+        `SELECT id FROM ${table}
+         WHERE user_id = ?
+         ORDER BY sort_order ASC, lower(name) ASC`,
+        user.id,
+      );
+      for (let i = 0; i < rows.length; i++) {
+        await db.runAsync(
+          `UPDATE ${table} SET sort_order = ? WHERE id = ?`,
+          i,
+          rows[i].id,
+        );
+      }
+    }
+  }
+
+  // Indexes (CREATE IF NOT EXISTS — safe on fresh installs that already have them).
+  await db.execAsync(
+    `CREATE INDEX IF NOT EXISTS idx_categories_user_sort
+      ON categories(user_id, sort_order, name)`,
+  );
+  await db.execAsync(
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_categories_user_kind_name_global
+      ON categories(user_id, kind, lower(name)) WHERE account_id IS NULL`,
+  );
+  await db.execAsync(
+    `CREATE INDEX IF NOT EXISTS idx_subcategories_parent_sort
+      ON subcategories(category_id, sort_order, name)`,
+  );
+  await db.execAsync(
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_subcategories_parent_name_global
+      ON subcategories(user_id, category_id, lower(name)) WHERE account_id IS NULL`,
+  );
+  await db.execAsync(
+    `CREATE INDEX IF NOT EXISTS idx_payment_modes_user_sort
+      ON payment_modes(user_id, sort_order, name)`,
+  );
+  await db.execAsync(
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_payment_modes_user_name_global
+      ON payment_modes(user_id, lower(name)) WHERE account_id IS NULL`,
+  );
+  await db.execAsync(
+    `CREATE INDEX IF NOT EXISTS idx_tags_user_sort
+      ON tags(user_id, sort_order, name)`,
+  );
+  await db.execAsync(
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_tags_user_name_global
+      ON tags(user_id, lower(name)) WHERE account_id IS NULL`,
+  );
+  await db.execAsync(
+    `CREATE INDEX IF NOT EXISTS idx_payees_user_sort
+      ON payees(user_id, sort_order, name)`,
+  );
+  await db.execAsync(
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_payees_user_name_global
+      ON payees(user_id, lower(name)) WHERE account_id IS NULL`,
+  );
+
+  for (const user of users) {
+    await ensureStarterMasters(db, user.id);
   }
 }
 
@@ -223,8 +364,9 @@ export async function ensureSeeded(
         existing.id,
       );
     }
-    // Existing profiles (including pre-03b) get system types if missing.
+    // Existing profiles (including pre-03b / pre-04) get system seeds if missing.
     await ensureSystemAccountTypes(db, existing.id);
+    await ensureStarterMasters(db, existing.id);
     return { userId: existing.id, seeded: false };
   }
 

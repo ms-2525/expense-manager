@@ -7,8 +7,9 @@ export const DATABASE_NAME = 'expense_manager.db';
  * v2: date_display_format
  * v3: amount_display_format (UI only; money storage stays integer minor units)
  * v4: account_types + accounts.type free-text nullable (ticket 03b)
+ * v5: sort_order on masters (categories, subcategories, payment_modes, tags, payees)
  */
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 export const PHASE_A_TABLES = [
   'user_profile',
@@ -142,6 +143,7 @@ export function getCreateStatements(): string[] {
       account_id TEXT REFERENCES accounts(id),
       is_system INTEGER NOT NULL DEFAULT 0 CHECK (is_system IN (0, 1)),
       icon TEXT,
+      sort_order INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     )`,
@@ -149,6 +151,10 @@ export function getCreateStatements(): string[] {
     `CREATE INDEX IF NOT EXISTS idx_categories_user ON categories(user_id)`,
     `CREATE INDEX IF NOT EXISTS idx_categories_user_account
       ON categories(user_id, account_id)`,
+    `CREATE INDEX IF NOT EXISTS idx_categories_user_sort
+      ON categories(user_id, sort_order, name)`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_categories_user_kind_name_global
+      ON categories(user_id, kind, lower(name)) WHERE account_id IS NULL`,
 
     `CREATE TABLE IF NOT EXISTS subcategories (
       id TEXT PRIMARY KEY NOT NULL,
@@ -156,12 +162,17 @@ export function getCreateStatements(): string[] {
       category_id TEXT NOT NULL REFERENCES categories(id),
       name TEXT NOT NULL,
       account_id TEXT REFERENCES accounts(id),
+      sort_order INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     )`,
 
     `CREATE INDEX IF NOT EXISTS idx_subcategories_user ON subcategories(user_id)`,
     `CREATE INDEX IF NOT EXISTS idx_subcategories_category ON subcategories(category_id)`,
+    `CREATE INDEX IF NOT EXISTS idx_subcategories_parent_sort
+      ON subcategories(category_id, sort_order, name)`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_subcategories_parent_name_global
+      ON subcategories(user_id, category_id, lower(name)) WHERE account_id IS NULL`,
 
     `CREATE TABLE IF NOT EXISTS payment_modes (
       id TEXT PRIMARY KEY NOT NULL,
@@ -169,6 +180,7 @@ export function getCreateStatements(): string[] {
       name TEXT NOT NULL,
       account_id TEXT REFERENCES accounts(id),
       icon TEXT,
+      sort_order INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     )`,
@@ -176,28 +188,42 @@ export function getCreateStatements(): string[] {
     `CREATE INDEX IF NOT EXISTS idx_payment_modes_user ON payment_modes(user_id)`,
     `CREATE INDEX IF NOT EXISTS idx_payment_modes_user_account
       ON payment_modes(user_id, account_id)`,
+    `CREATE INDEX IF NOT EXISTS idx_payment_modes_user_sort
+      ON payment_modes(user_id, sort_order, name)`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_payment_modes_user_name_global
+      ON payment_modes(user_id, lower(name)) WHERE account_id IS NULL`,
 
     `CREATE TABLE IF NOT EXISTS tags (
       id TEXT PRIMARY KEY NOT NULL,
       user_id TEXT NOT NULL REFERENCES user_profile(id),
       name TEXT NOT NULL,
       account_id TEXT REFERENCES accounts(id),
+      sort_order INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     )`,
 
     `CREATE INDEX IF NOT EXISTS idx_tags_user ON tags(user_id)`,
+    `CREATE INDEX IF NOT EXISTS idx_tags_user_sort
+      ON tags(user_id, sort_order, name)`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_tags_user_name_global
+      ON tags(user_id, lower(name)) WHERE account_id IS NULL`,
 
     `CREATE TABLE IF NOT EXISTS payees (
       id TEXT PRIMARY KEY NOT NULL,
       user_id TEXT NOT NULL REFERENCES user_profile(id),
       name TEXT NOT NULL,
       account_id TEXT REFERENCES accounts(id),
+      sort_order INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     )`,
 
     `CREATE INDEX IF NOT EXISTS idx_payees_user ON payees(user_id)`,
+    `CREATE INDEX IF NOT EXISTS idx_payees_user_sort
+      ON payees(user_id, sort_order, name)`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_payees_user_name_global
+      ON payees(user_id, lower(name)) WHERE account_id IS NULL`,
 
     `CREATE TABLE IF NOT EXISTS recurring_templates (
       id TEXT PRIMARY KEY NOT NULL,
