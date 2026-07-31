@@ -5,7 +5,6 @@
 
 import { useCallback, useMemo, useState } from 'react';
 import {
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -15,7 +14,9 @@ import {
   View,
 } from 'react-native';
 
-import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
+import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
+import { fieldStyles } from '@/ui/components/fieldStyles';
+import { colors, fonts, fontSize, layout, radii, space } from '@/ui/theme/tokens';
 
 export type OverflowPillOption = {
   /** Stable value (type name, tag id, …). */
@@ -31,6 +32,11 @@ type OverflowPillRowProps = {
   allowNone?: boolean;
   noneLabel?: string;
   disabled?: boolean;
+  /**
+   * Hard cap on option pills in the row (does not count None or …).
+   * e.g. cashback rates: 4 chips + None so … never wraps to a second line.
+   */
+  maxVisible?: number;
   /** Show search in the full sheet when options exceed this count. */
   searchThreshold?: number;
 };
@@ -45,6 +51,13 @@ function estimatePillWidth(label: string): number {
   return Math.ceil(label.length * CHAR_PX) + PILL_H_PAD + 4;
 }
 
+export type ComputeVisibleCountOptions = {
+  /** Width already taken (e.g. None pill + its trailing gap). */
+  reservedLeading?: number;
+  /** Hard cap on option pills (None / … not included). */
+  maxVisible?: number;
+};
+
 /**
  * How many leading options fit in one row, reserving room for … when needed.
  * Prefers keeping the selected option visible when it would otherwise overflow.
@@ -53,25 +66,34 @@ export function computeVisibleCount(
   labels: string[],
   containerWidth: number,
   selectedIndex: number | null,
+  opts?: ComputeVisibleCountOptions,
 ): number {
   if (containerWidth <= 0 || labels.length === 0) return 0;
 
+  const reservedLeading = opts?.reservedLeading ?? 0;
+  const maxVisible = opts?.maxVisible;
+  const available = Math.max(0, containerWidth - reservedLeading);
+
   const widths = labels.map(estimatePillWidth);
-  const total = widths.reduce((a, b) => a + b, 0) + PILL_GAP * (labels.length - 1);
-  if (total <= containerWidth) return labels.length;
+  const total =
+    widths.reduce((a, b) => a + b, 0) + PILL_GAP * Math.max(0, labels.length - 1);
 
-  // Need … — leave room for it.
-  let used = ELLIPSIS_MIN;
-  let count = 0;
-  for (let i = 0; i < labels.length; i++) {
-    const next = used + (count > 0 ? PILL_GAP : 0) + widths[i];
-    if (next > containerWidth) break;
-    used = next;
-    count += 1;
+  let count: number;
+  if (total <= available) {
+    count = labels.length;
+  } else {
+    // Need … — leave room for it.
+    let used = ELLIPSIS_MIN;
+    count = 0;
+    for (let i = 0; i < labels.length; i++) {
+      const next = used + (count > 0 ? PILL_GAP : 0) + widths[i];
+      if (next > available) break;
+      used = next;
+      count += 1;
+    }
+    // Ensure at least one option when possible.
+    if (count === 0 && labels.length > 0) count = 1;
   }
-
-  // Ensure at least one option when possible.
-  if (count === 0 && labels.length > 0) count = 1;
 
   // If selection is past the visible set, swap last visible slot for selected.
   if (
@@ -83,7 +105,11 @@ export function computeVisibleCount(
     // Caller reorders for display; we just report count.
   }
 
-  return Math.min(count, labels.length);
+  count = Math.min(count, labels.length);
+  if (maxVisible != null && maxVisible >= 0) {
+    count = Math.min(count, maxVisible);
+  }
+  return count;
 }
 
 export function OverflowPillRow({
@@ -93,6 +119,7 @@ export function OverflowPillRow({
   allowNone = true,
   noneLabel = 'None',
   disabled = false,
+  maxVisible,
   searchThreshold = 8,
 }: OverflowPillRowProps) {
   const { width: windowWidth } = useWindowDimensions();
@@ -109,7 +136,15 @@ export function OverflowPillRow({
   }, [options, value]);
 
   const labels = useMemo(() => options.map((o) => o.label), [options]);
-  const visibleCount = computeVisibleCount(labels, width, selectedIndex);
+
+  const reservedLeading = allowNone
+    ? estimatePillWidth(noneLabel) + PILL_GAP
+    : 0;
+
+  const visibleCount = computeVisibleCount(labels, width, selectedIndex, {
+    reservedLeading,
+    maxVisible,
+  });
   const needsOverflow = options.length > visibleCount;
 
   const visibleOptions = useMemo(() => {
@@ -181,58 +216,48 @@ export function OverflowPillRow({
         ) : null}
       </View>
 
-      <Modal
+      <CenteredOverlay
         visible={sheetOpen}
-        animationType="slide"
-        transparent
-        onRequestClose={() => setSheetOpen(false)}
+        onDismiss={() => setSheetOpen(false)}
+        bodyStyle={styles.sheet}
       >
-        <View style={styles.sheetRoot}>
-          <Pressable
-            style={styles.sheetBackdrop}
-            onPress={() => setSheetOpen(false)}
-            accessibilityRole="button"
-            accessibilityLabel="Close"
+        <Text style={styles.sheetTitle}>Choose type</Text>
+        {showSearch ? (
+          <TextInput
+            value={search}
+            onChangeText={setSearch}
+            placeholder="Search…"
+            placeholderTextColor={colors.textMuted}
+            style={fieldStyles.sheetSearch}
+            autoCorrect={false}
+            autoCapitalize="none"
           />
-          <View style={styles.sheet}>
-            <Text style={styles.sheetTitle}>Choose type</Text>
-            {showSearch ? (
-              <TextInput
-                value={search}
-                onChangeText={setSearch}
-                placeholder="Search…"
-                placeholderTextColor={colors.textMuted}
-                style={styles.search}
-                autoCorrect={false}
-                autoCapitalize="none"
-              />
-            ) : null}
-            <ScrollView
-              keyboardShouldPersistTaps="handled"
-              style={styles.sheetList}
-            >
-              {allowNone ? (
-                <SheetRow
-                  label={noneLabel}
-                  selected={value == null}
-                  onPress={() => pick(null)}
-                />
-              ) : null}
-              {filteredSheetOptions.map((opt) => (
-                <SheetRow
-                  key={opt.value}
-                  label={opt.label}
-                  selected={value === opt.value}
-                  onPress={() => pick(opt.value)}
-                />
-              ))}
-              {filteredSheetOptions.length === 0 ? (
-                <Text style={styles.emptySearch}>No matches</Text>
-              ) : null}
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
+        ) : null}
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          style={styles.sheetList}
+          removeClippedSubviews={false}
+        >
+          {allowNone ? (
+            <SheetRow
+              label={noneLabel}
+              selected={value == null}
+              onPress={() => pick(null)}
+            />
+          ) : null}
+          {filteredSheetOptions.map((opt) => (
+            <SheetRow
+              key={opt.value}
+              label={opt.label}
+              selected={value === opt.value}
+              onPress={() => pick(opt.value)}
+            />
+          ))}
+          {filteredSheetOptions.length === 0 ? (
+            <Text style={styles.emptySearch}>No matches</Text>
+          ) : null}
+        </ScrollView>
+      </CenteredOverlay>
     </View>
   );
 }
@@ -296,7 +321,8 @@ const styles = StyleSheet.create({
   },
   row: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
+    // Single line only — overflow goes to … sheet, never a second pill row.
+    flexWrap: 'nowrap',
     gap: PILL_GAP,
   },
   pill: {
@@ -319,40 +345,14 @@ const styles = StyleSheet.create({
   pillLabelSelected: {
     color: colors.textPrimary,
   },
-  sheetRoot: {
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
-  sheetBackdrop: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(0, 0, 0, 0.55)',
-  },
   sheet: {
-    maxHeight: '70%',
-    backgroundColor: colors.backgroundElevated,
-    borderTopLeftRadius: radii.card,
-    borderTopRightRadius: radii.card,
-    borderWidth: 1.5,
-    borderColor: colors.strokeStrong,
     paddingTop: space[16],
-    paddingBottom: space[24],
-    paddingHorizontal: space[16],
+    paddingBottom: space[16],
+    paddingHorizontal: layout.screenHorizontalPadding,
   },
   sheetTitle: {
     fontFamily: fonts.bold,
     fontSize: fontSize.xl,
-    color: colors.textPrimary,
-    marginBottom: space[12],
-  },
-  search: {
-    height: space[44],
-    borderRadius: radii.md,
-    borderWidth: 1.5,
-    borderColor: colors.strokeStrong,
-    backgroundColor: colors.surface,
-    paddingHorizontal: space[14],
-    fontFamily: fonts.medium,
-    fontSize: fontSize.body,
     color: colors.textPrimary,
     marginBottom: space[12],
   },
@@ -369,15 +369,17 @@ const styles = StyleSheet.create({
     marginBottom: space[4],
   },
   sheetRowSelected: {
-    backgroundColor: colors.primarySoft,
+    backgroundColor: 'rgba(28, 108, 255, 0.32)',
+    borderWidth: 1.5,
+    borderColor: colors.primaryBright,
   },
   sheetRowLabel: {
     fontFamily: fonts.semibold,
-    fontSize: fontSize.lg,
+    fontSize: fontSize.input,
     color: colors.textSoft,
   },
   sheetRowLabelSelected: {
-    color: colors.textPrimary,
+    color: colors.primaryBright,
   },
   check: {
     fontFamily: fonts.bold,

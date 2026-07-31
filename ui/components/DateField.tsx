@@ -1,12 +1,12 @@
-import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useMemo, useState } from 'react';
 import {
-  Modal,
   Pressable,
   StyleSheet,
   Text,
   TextInput,
   View,
+  type StyleProp,
+  type ViewStyle,
 } from 'react-native';
 import DateTimePicker, {
   useDefaultStyles,
@@ -19,17 +19,19 @@ import {
   isoToLocalDate,
   localDateToIso,
   parseDisplayDateToIso,
+  relativeDayFromToday,
   todayIsoLocal,
   type DateDisplayFormat,
+  type RelativeDayFromToday,
 } from '@/domain/dates';
+import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
+import { FieldAffordanceWell } from '@/ui/components/FieldAffordanceWell';
 import { FieldLabel } from '@/ui/components/FieldLabel';
-import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
+import { fieldStyles } from '@/ui/components/fieldStyles';
+import { colors, fonts, fontSize, layout, radii, space } from '@/ui/theme/tokens';
 
-/** ~10% larger than the previous 22px glyph for clearer tap affordance. */
-const CALENDAR_ICON_SIZE = 24;
-
-/** Day cell hit target — keeps today border / selected fill as a clear circle. */
-const DAY_SIZE = 36;
+/** Day cell hit target — sized for readable day labels + today/selected chrome. */
+const DAY_SIZE = 52;
 
 type DateFieldProps = {
   label: string;
@@ -37,9 +39,21 @@ type DateFieldProps = {
   valueIso: string;
   dateDisplayFormat: DateDisplayFormat;
   hint?: string;
+  required?: boolean;
   editable?: boolean;
+  /**
+   * Calendar icon (+ well accent) color — e.g. moneyFlow income/expense/transfer.
+   * Defaults to primary blue on account / neutral forms.
+   */
+  accentColor?: string;
+  /** Soft well behind the calendar icon; defaults to primarySoft. */
+  accentSoft?: string;
   minimumDate?: Date;
   maximumDate?: Date;
+  /** Outer wrap style (e.g. flex in a date+time row). */
+  style?: StyleProp<ViewStyle>;
+  /** When true, omit bottom margin (row owns spacing). */
+  compact?: boolean;
   onChangeIso: (iso: string) => void;
 };
 
@@ -56,9 +70,14 @@ export function DateField({
   valueIso,
   dateDisplayFormat,
   hint,
+  required = false,
   editable = true,
+  accentColor = colors.primaryBright,
+  accentSoft = colors.primarySoft,
   minimumDate,
   maximumDate,
+  style,
+  compact = false,
   onChangeIso,
 }: DateFieldProps) {
   const defaultStyles = useDefaultStyles('dark');
@@ -99,7 +118,7 @@ export function DateField({
       day_label: {
         color: colors.textPrimary,
         fontFamily: fonts.medium,
-        fontSize: fontSize.md,
+        fontSize: fontSize['2xl'],
       },
       today: {
         width: DAY_SIZE,
@@ -114,7 +133,7 @@ export function DateField({
       today_label: {
         color: colors.primaryBright,
         fontFamily: fonts.semibold,
-        fontSize: fontSize.md,
+        fontSize: fontSize['2xl'],
       },
       selected: {
         width: DAY_SIZE,
@@ -129,26 +148,27 @@ export function DateField({
       selected_label: {
         color: '#ffffff',
         fontFamily: fonts.bold,
-        fontSize: fontSize.md,
+        fontSize: fontSize['2xl'],
       },
       outside_label: {
         color: colors.textMuted,
+        fontSize: fontSize['2xl'],
       },
       weekday_label: {
         color: colors.textMuted,
         fontFamily: fonts.medium,
-        fontSize: fontSize.sm,
+        fontSize: fontSize.lg,
         textTransform: 'uppercase' as const,
       },
       month_selector_label: {
         color: colors.textPrimary,
         fontFamily: fonts.semibold,
-        fontSize: fontSize.base,
+        fontSize: fontSize['2xl'],
       },
       year_selector_label: {
         color: colors.textPrimary,
         fontFamily: fonts.semibold,
-        fontSize: fontSize.base,
+        fontSize: fontSize['2xl'],
       },
       button_prev_image: {
         tintColor: colors.primaryBright,
@@ -164,6 +184,7 @@ export function DateField({
       month_label: {
         color: colors.textPrimary,
         fontFamily: fonts.medium,
+        fontSize: fontSize.xl,
       },
       year: {
         borderColor: colors.strokeStrong,
@@ -173,6 +194,7 @@ export function DateField({
       year_label: {
         color: colors.textPrimary,
         fontFamily: fonts.medium,
+        fontSize: fontSize.xl,
       },
       selected_month: {
         backgroundColor: colors.primary,
@@ -181,6 +203,7 @@ export function DateField({
       selected_month_label: {
         color: '#ffffff',
         fontFamily: fonts.bold,
+        fontSize: fontSize.xl,
       },
       selected_year: {
         backgroundColor: colors.primary,
@@ -189,6 +212,7 @@ export function DateField({
       selected_year_label: {
         color: '#ffffff',
         fontFamily: fonts.bold,
+        fontSize: fontSize.xl,
       },
       active_year: {
         borderColor: colors.primaryBright,
@@ -197,6 +221,7 @@ export function DateField({
       active_year_label: {
         color: colors.primaryBright,
         fontFamily: fonts.semibold,
+        fontSize: fontSize.xl,
       },
     }),
     [defaultStyles],
@@ -278,31 +303,55 @@ export function DateField({
     [highlightIso],
   );
 
-  return (
-    <View style={styles.wrap}>
-      <FieldLabel label={label} hint={hint} />
+  /**
+   * Field title bracket: days from today for the committed value.
+   * e.g. DATE (3 days ago) — only the number is bold.
+   * Optional string `hint` stays after a bullet when both are present.
+   */
+  const titleHint = useMemo(() => {
+    if (!valueIso) return hint;
+    const relative = relativeDayFromToday(valueIso);
+    if (!hint) return <RelativeDayHintInner relative={relative} />;
+    return (
+      <>
+        <RelativeDayHintInner relative={relative} />
+        {') • ('}
+        {hint}
+      </>
+    );
+  }, [valueIso, hint]);
 
-      <View style={[styles.field, !editable && styles.fieldDisabled]}>
-        <View style={styles.iconWell}>
-          <View style={styles.iconWellAccent} pointerEvents="none" />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Open date picker"
-            disabled={!editable}
-            onPress={openPicker}
-            style={({ pressed }) => [
-              styles.iconWellHit,
-              pressed && editable && styles.iconWellPressed,
-            ]}
-          >
-            <Ionicons
-              name="calendar-outline"
-              size={CALENDAR_ICON_SIZE}
-              color={colors.primaryBright}
-              style={styles.calendarGlyph}
-            />
-          </Pressable>
-        </View>
+  return (
+    <View
+      style={[
+        fieldStyles.wrap,
+        compact && fieldStyles.wrapDense,
+        style,
+      ]}
+    >
+      <FieldLabel
+        label={label}
+        hint={titleHint}
+        hintBullet={titleHint != null && titleHint !== ''}
+        required={required}
+      />
+
+      <View
+        style={[
+          fieldStyles.shellAffordance,
+          !editable && fieldStyles.shellDisabled,
+        ]}
+      >
+        <FieldAffordanceWell
+          icon="calendar-outline"
+          side="left"
+          accentColor={accentColor}
+          accentSoft={accentSoft}
+          accessibilityLabel="Open date picker"
+          disabled={!editable}
+          onPress={openPicker}
+          iconStyle={styles.calendarGlyph}
+        />
         <TextInput
           value={text}
           onChangeText={onChangeText}
@@ -313,62 +362,58 @@ export function DateField({
           placeholderTextColor={colors.textMuted}
           autoCapitalize="none"
           autoCorrect={false}
-          style={styles.input}
+          style={fieldStyles.affordanceInput}
         />
       </View>
       {textError ? <Text style={styles.error}>{textError}</Text> : null}
 
-      <Modal
+      <CenteredOverlay
         visible={open}
-        transparent
-        animationType="fade"
-        onRequestClose={cancelPicker}
+        onDismiss={cancelPicker}
+        bodyStyle={styles.sheet}
       >
-        <Pressable style={styles.sheetBackdrop} onPress={cancelPicker} />
-        <View style={styles.sheet}>
-          <View style={styles.sheetToolbar}>
-            {/* Border on inner View — Android Pressable often drops borderWidth. */}
-            <Pressable
-              onPress={cancelPicker}
-              accessibilityRole="button"
-              accessibilityLabel="Cancel"
-              style={({ pressed }) => pressed && styles.toolbarPressed}
-            >
-              <View style={[styles.toolbarPill, styles.toolbarPillCancel]}>
-                <Text style={styles.toolbarCancelLabel}>Cancel</Text>
-              </View>
-            </Pressable>
+        <View style={styles.sheetToolbar}>
+          {/* Border on inner View — Android Pressable often drops borderWidth. */}
+          <Pressable
+            onPress={cancelPicker}
+            accessibilityRole="button"
+            accessibilityLabel="Cancel"
+            style={({ pressed }) => pressed && styles.toolbarPressed}
+          >
+            <View style={[styles.toolbarPill, styles.toolbarPillCancel]}>
+              <Text style={styles.toolbarCancelLabel}>Cancel</Text>
+            </View>
+          </Pressable>
 
-            <Text style={styles.sheetTitle}>Select date</Text>
+          <Text style={styles.sheetTitle}>Select date</Text>
 
-            <Pressable
-              onPress={jumpToToday}
-              accessibilityRole="button"
-              accessibilityLabel="Jump to today"
-              style={({ pressed }) => pressed && styles.toolbarPressed}
-            >
-              <View style={[styles.toolbarPill, styles.toolbarPillToday]}>
-                <Text style={styles.toolbarTodayLabel}>Today</Text>
-              </View>
-            </Pressable>
-          </View>
-
-          <View style={styles.calendarWrap}>
-            <DateTimePicker
-              key={calendarKey}
-              mode="single"
-              date={highlightDate}
-              onChange={onPickerChange}
-              minDate={minimumDate}
-              maxDate={maximumDate}
-              styles={calendarStyles}
-              showOutsideDays
-              weekdaysFormat="min"
-              navigationPosition="around"
-            />
-          </View>
+          <Pressable
+            onPress={jumpToToday}
+            accessibilityRole="button"
+            accessibilityLabel="Jump to today"
+            style={({ pressed }) => pressed && styles.toolbarPressed}
+          >
+            <View style={[styles.toolbarPill, styles.toolbarPillToday]}>
+              <Text style={styles.toolbarTodayLabel}>Today</Text>
+            </View>
+          </Pressable>
         </View>
-      </Modal>
+
+        <View style={styles.calendarWrap}>
+          <DateTimePicker
+            key={calendarKey}
+            mode="single"
+            date={highlightDate}
+            onChange={onPickerChange}
+            minDate={minimumDate}
+            maxDate={maximumDate}
+            styles={calendarStyles}
+            showOutsideDays
+            weekdaysFormat="min"
+            navigationPosition="around"
+          />
+        </View>
+      </CenteredOverlay>
     </View>
   );
 }
@@ -402,65 +447,45 @@ function dateTypeToIso(date: DateType): string | null {
   return null;
 }
 
+/**
+ * Inside FieldLabel brackets — day count is bold; future count is yellow.
+ * FieldLabel wraps this in `(…)`.
+ * e.g. today · 1 day ago · in 7 Days
+ */
+function RelativeDayHintInner({
+  relative,
+}: {
+  relative: RelativeDayFromToday;
+}) {
+  if (relative.type === 'today') {
+    return <>today</>;
+  }
+
+  if (relative.type === 'past') {
+    const unit = relative.days === 1 ? 'day' : 'days';
+    return (
+      <>
+        <Text style={styles.relativeDaysBold}>{relative.days}</Text>
+        {` ${unit} ago`}
+      </>
+    );
+  }
+
+  // Future: number in yellow so it reads as “ahead of today”.
+  const unit = relative.days === 1 ? 'Day' : 'Days';
+  return (
+    <>
+      {'in '}
+      <Text style={styles.relativeDaysFuture}>{relative.days}</Text>
+      {` ${unit}`}
+    </>
+  );
+}
+
 const styles = StyleSheet.create({
-  wrap: {
-    marginBottom: space[16],
-  },
-  field: {
-    flexDirection: 'row',
-    alignItems: 'stretch',
-    height: space[52],
-    borderRadius: radii.md,
-    backgroundColor: 'rgba(0, 8, 20, 0.45)',
-    borderWidth: 1.5,
-    borderColor: colors.strokeStrong,
-    overflow: 'hidden',
-  },
-  fieldDisabled: {
-    opacity: 0.55,
-  },
-  iconWell: {
-    width: space[52],
-    minWidth: space[52],
-    height: '100%',
-    alignSelf: 'stretch',
-    backgroundColor: colors.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-    overflow: 'hidden',
-  },
-  iconWellAccent: {
-    position: 'absolute',
-    right: 0,
-    top: 0,
-    bottom: 0,
-    width: 3,
-    backgroundColor: colors.primary,
-  },
-  iconWellHit: {
-    ...StyleSheet.absoluteFill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  iconWellPressed: {
-    backgroundColor: 'rgba(28, 108, 255, 0.32)',
-  },
   calendarGlyph: {
     textAlign: 'center',
     marginTop: 1,
-  },
-  input: {
-    flex: 1,
-    minWidth: 0,
-    height: '100%',
-    paddingHorizontal: space[14],
-    fontFamily: fonts.medium,
-    fontSize: fontSize.body,
-    color: colors.textPrimary,
-    textAlignVertical: 'center',
-    paddingVertical: 0,
-    includeFontPadding: false,
   },
   error: {
     marginTop: space[6],
@@ -468,31 +493,34 @@ const styles = StyleSheet.create({
     fontSize: fontSize.sm,
     color: colors.moneyNegative,
   },
-  sheetBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.55)',
-  },
   sheet: {
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: radii.card,
-    borderTopRightRadius: radii.card,
-    borderTopWidth: 1.5,
-    borderColor: colors.strokeStrong,
-    paddingBottom: space[24],
+    paddingBottom: space[16],
   },
   sheetToolbar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: space[12],
+    paddingHorizontal: layout.screenHorizontalPadding,
     paddingVertical: space[12],
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.strokeStrong,
   },
   sheetTitle: {
     fontFamily: fonts.semibold,
-    fontSize: fontSize.base,
+    fontSize: fontSize.xl,
     color: colors.textSoft,
+  },
+  /** Day count inside the field-title brackets (rest of hint stays regular). */
+  relativeDaysBold: {
+    fontFamily: fonts.bold,
+    fontSize: fontSize.sm,
+    color: colors.textSoft,
+  },
+  /** Future day count — yellow so “ahead of today” is obvious. */
+  relativeDaysFuture: {
+    fontFamily: fonts.bold,
+    fontSize: fontSize.sm,
+    color: colors.btnWarningLabel,
   },
   /**
    * Pill shell — border/fill on this View (not Pressable) so Android draws the stroke.
@@ -500,9 +528,9 @@ const styles = StyleSheet.create({
    */
   toolbarPill: {
     minWidth: space[72],
-    minHeight: space[36],
-    paddingVertical: space[6],
-    paddingHorizontal: space[12],
+    minHeight: space[44],
+    paddingVertical: space[8],
+    paddingHorizontal: space[14],
     borderRadius: radii.pill,
     borderWidth: 1.5,
     alignItems: 'center',
@@ -518,19 +546,19 @@ const styles = StyleSheet.create({
   },
   toolbarCancelLabel: {
     fontFamily: fonts.semibold,
-    fontSize: fontSize.base,
+    fontSize: fontSize.xl,
     color: colors.textMuted,
   },
   toolbarTodayLabel: {
     fontFamily: fonts.bold,
-    fontSize: fontSize.base,
+    fontSize: fontSize.xl,
     color: colors.primaryBright,
   },
   toolbarPressed: {
     opacity: 0.75,
   },
   calendarWrap: {
-    paddingHorizontal: space[12],
+    paddingHorizontal: layout.screenHorizontalPadding,
     paddingTop: space[8],
   },
 });

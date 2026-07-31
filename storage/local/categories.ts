@@ -20,7 +20,7 @@ import {
 import { runDbWrite, withDbTransaction, type AppDatabase } from './dbWrite';
 import { buildDenseSortOrderUpdate } from './denseSortUpdate';
 import { newId, nowIso } from './ids';
-import { normalizeOptionalText } from './normalizeOptionalText';
+import { normalizeMasterIcon } from './normalizeMasterIcon';
 import { isUniqueConstraintError } from './sqliteErrors';
 
 export type Category = {
@@ -65,7 +65,8 @@ export const categoryInputSchema = z.object({
     .min(1, 'Name is required')
     .max(40, 'Name is too long'),
   kind: z.enum(['income', 'expense']),
-  icon: z.string().trim().max(64).nullable().optional(),
+  /** Raw icon input; storage write normalizes to one grapheme or null. */
+  icon: z.string().trim().max(40).nullable().optional(),
 });
 
 export type CategoryInput = z.input<typeof categoryInputSchema>;
@@ -135,7 +136,7 @@ export async function createCategory(
   input: CategoryInput,
 ): Promise<Category> {
   const parsed = categoryInputSchema.parse(input);
-  const icon = normalizeOptionalText(parsed.icon);
+  const icon = normalizeMasterIcon(parsed.icon);
   const siblings = await listCategories(db, userId, { kind: parsed.kind });
   const sortOrder = nextSortOrder(siblings.map((c) => c.sortOrder));
   const id = newId();
@@ -185,7 +186,7 @@ export async function updateCategory(
     kind: input.kind ?? existing.kind,
     icon: input.icon !== undefined ? input.icon : existing.icon,
   });
-  const icon = normalizeOptionalText(merged.icon);
+  const icon = normalizeMasterIcon(merged.icon);
   const now = nowIso();
 
   try {

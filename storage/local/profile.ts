@@ -1,13 +1,16 @@
 /**
  * User profile reads/writes for UI preferences.
- * Currency / date / amount formats are presentation only —
- * never rewrite ledger dates or money minor units.
+ * Currency / date / amount / time formats are presentation only —
+ * never rewrite ledger dates, times, or money minor units.
  */
 
 import {
   DEFAULT_DATE_DISPLAY_FORMAT,
+  DEFAULT_TIME_DISPLAY_FORMAT,
   isDateDisplayFormat,
+  isTimeDisplayFormat,
   type DateDisplayFormat,
+  type TimeDisplayFormat,
 } from '@/domain/dates';
 import {
   DEFAULT_AMOUNT_DISPLAY_FORMAT,
@@ -25,6 +28,7 @@ export type UserProfile = {
   dataMode: string;
   dateDisplayFormat: DateDisplayFormat;
   amountDisplayFormat: AmountDisplayFormat;
+  timeDisplayFormat: TimeDisplayFormat;
 };
 
 type ProfileRow = {
@@ -34,6 +38,7 @@ type ProfileRow = {
   data_mode: string;
   date_display_format: string | null;
   amount_display_format: string | null;
+  time_display_format: string | null;
 };
 
 function mapProfile(row: ProfileRow): UserProfile {
@@ -47,6 +52,11 @@ function mapProfile(row: ProfileRow): UserProfile {
     ? rawAmt
     : DEFAULT_AMOUNT_DISPLAY_FORMAT;
 
+  const rawTime = row.time_display_format ?? DEFAULT_TIME_DISPLAY_FORMAT;
+  const timeDisplayFormat = isTimeDisplayFormat(rawTime)
+    ? rawTime
+    : DEFAULT_TIME_DISPLAY_FORMAT;
+
   return {
     id: row.id,
     currencySymbol: row.currency_symbol || '₹',
@@ -54,6 +64,7 @@ function mapProfile(row: ProfileRow): UserProfile {
     dataMode: row.data_mode,
     dateDisplayFormat,
     amountDisplayFormat,
+    timeDisplayFormat,
   };
 }
 
@@ -63,7 +74,7 @@ export async function getUserProfile(
 ): Promise<UserProfile | null> {
   const row = await db.getFirstAsync<ProfileRow>(
     `SELECT id, currency_symbol, currency_code, data_mode,
-            date_display_format, amount_display_format
+            date_display_format, amount_display_format, time_display_format
      FROM user_profile WHERE id = ?`,
     userId,
   );
@@ -120,6 +131,35 @@ export async function updateAmountDisplayFormat(
 
   if (result.changes === 0) {
     throw new Error('Could not save amount format.');
+  }
+
+  const profile = await getUserProfile(db, userId);
+  if (!profile) {
+    throw new Error('Profile not found after save.');
+  }
+  return profile;
+}
+
+export async function updateTimeDisplayFormat(
+  db: AppDatabase,
+  userId: string,
+  format: TimeDisplayFormat,
+): Promise<UserProfile> {
+  if (!isTimeDisplayFormat(format)) {
+    throw new Error('Unsupported time format.');
+  }
+
+  const result = await db.runAsync(
+    `UPDATE user_profile
+     SET time_display_format = ?, updated_at = ?
+     WHERE id = ?`,
+    format,
+    nowIso(),
+    userId,
+  );
+
+  if (result.changes === 0) {
+    throw new Error('Could not save time format.');
   }
 
   const profile = await getUserProfile(db, userId);

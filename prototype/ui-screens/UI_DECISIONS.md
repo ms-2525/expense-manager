@@ -1,8 +1,8 @@
 # UI decisions (must match PRD §28)
 
-**Canonical source:** `PRD/PRD.md` **§28** (and §9, §11, §12).  
+**Canonical source:** `PRD/PRD.md` **§28** (and §6.4, §9, §11, §12).  
 If anything conflicts, **PRD wins**.  
-**Aligned with PRD v4.14.**
+**Aligned with PRD v4.17.**
 
 ---
 
@@ -11,8 +11,8 @@ If anything conflicts, **PRD wins**.
 1. **Global rules live in PRD §28.0–28.7** — tokens, AppHeader, tab bar, buttons, fields, manage-list rows, Settings accents, WarningDialog.  
 2. **Do not re-invent** chrome per screen. Per-screen notes below are **deltas only**.  
 3. **Library-first** (PRD §5.8 / §19.1): prefer existing packages; compare candidates; pick the best fit — no custom drag/calendar/Excel engines.  
-4. **Deep modules** (codebase-design): UI calls `domain/*` and `storage/local`; no money/master rules inline in screens.  
-5. Code: `ui/theme/tokens.ts`, `ui/branding.ts`, `ui/components/*`.
+4. **Deep modules** (codebase-design / PRD §6.4): UI calls `domain/*` and `storage/local`; no money/master rules inline in screens.  
+5. Code: `ui/theme/tokens.ts`, `ui/branding.ts`, `ui/components/*`, `ui/emoji/*`.
 
 ---
 
@@ -20,6 +20,7 @@ If anything conflicts, **PRD wins**.
 
 - **Manrope** only.  
 - Canvas `#000814`; primary `#1c6cff`; money + green / − soft red.  
+- Income/expense washes: `moneyFlow` (same green/red family).  
 - Copilot section accents: blue / orange / green / pink (`settingsSectionAccents`).  
 - **Footer buttons (soft wells):** Save = soft green well + green label; Cancel = soft amber + amber label; Delete = soft rose + rose label. **Not** neon solid fills (`btnSuccess*` / `btnWarning*` / `btnDanger*`).  
 - Marketing extract: `PRD/design-app.md` (inspiration + Phase A overrides).
@@ -47,19 +48,20 @@ If another library fits Android + Expo + theme better, **switch** after a short 
 | App name | `Expense Manager` (`APP_NAME`) as **AppHeader eyebrow** — same spacing as old “Your money”; all tab headers same height |
 | Tab bar | **Home · Settings** only; no Accounts tab; CC Tracker later |
 | Stack | Title = screen name; body reuses Screen + form patterns |
-| Manage lists | `ManageListToolbar` (Sort A→Z/Z→A rings + Add); card border 1.5; **› ☰** top-right; drag via sortables; create/edit via `MasterEditorModal` where applicable |
+| Manage lists | `ManageListToolbar` (Sort A→Z/Z→A rings + Add); `ManageSortableList`; card border 1.5; **› ☰** top-right; create/edit via `MasterEditorModal` on `CenteredOverlay` |
 | Buttons | Soft semantic Cancel / Save / Delete (hue wells, not neon solids); same-row CRUD footers |
-| Confirms | **`WarningDialog`** when impact is quantified (counts, names, backup urge); multi-step delete = parent swaps copy |
+| Confirms / notices | **`WarningDialog`** + **`useNoticeDialog`** when impact is quantified or validation fails; multi-step delete = parent swaps copy |
 | Money / dates | Profile formats; ISO storage |
 | DateField sheet | Cancel · **Select date** · **Today**; day-tap commits; Today jumps month only; pill border on **inner View** |
+| Icons | **Unified emoji** — `EmojiIconField` (type/paste + 30 picks + red ×); normalize via `ui/emoji/masterEmoji` |
 
 ---
 
 ## Home
 
-- Header: Overview + search icon.  
-- Period control; liquid total.  
-- Account cards: order = `accounts.sort_order`; type + name + balance + I/E/T.  
+- Header: Overview + search icon (stub until txs).  
+- Period control (local state until ticket 08); summary widgets (liquid / cards / all / period income stub).  
+- Account cards: order = `accounts.sort_order`; type + name + balance + I/E/T (stats zero until txs).  
 - Manage → `/settings/accounts`.
 
 ---
@@ -67,8 +69,8 @@ If another library fits Android + Expo + theme better, **switch** after a short 
 ## Settings root
 
 - Groups: **Data** (blue), **Display** (orange), **Masters** (green), **Coming soon** (pink).  
-- Masters tiles (shipped): **Accounts**, **Account types**.  
-- Masters tiles (ticket 04+): Categories, Payment modes, Tags, Payees — same group, drill-in only.  
+- Masters tiles (**shipped**): Accounts, Account types, Categories, Payment modes, Tags, Payees.  
+- Subcategories: **not** a root tile — open from Categories.  
 - Tile = icon · title · summary · chevron. No expanded pickers on root.
 
 ---
@@ -91,12 +93,14 @@ If another library fits Android + Expo + theme better, **switch** after a short 
 
 ---
 
-## Settings → other masters (target)
+## Settings → other masters (shipped)
 
 - Same manage-list chrome + soft footers + WarningDialog cascades.  
-- Categories: Others protected; subcategories under parent only.  
-- Master icons = **icon keys** (once as leading glyph), not account emoji.  
-- Seeds: `storage/local/masterSeeds.ts` (§27.16).
+- **Categories:** kind filter; Others protected; emoji; navigate to subcategories.  
+- **Subcategories:** grouped by parent category boxes; drag within parent; + per box; emoji on subs.  
+- **Payment modes / Payees:** name + emoji.  
+- **Tags:** name only.  
+- Seeds: `storage/local/masterSeeds.ts` with **emoji** (§27.16).
 
 ---
 
@@ -105,7 +109,7 @@ If another library fits Android + Expo + theme better, **switch** after a short 
 - Stack title only.  
 - Type: **SelectField** (sheet + CC ✓), not pills.  
 - Date: weekday in field (` · Mon`); calendar sheet as global DateField rules.  
-- Icon: one grapheme + red clear; no chips.  
+- Icon: **`EmojiIconField`** (same as masters).  
 - Keyboard-aware form scroll.  
 - Footer row: **Cancel** · **Delete** (edit only, two warnings §9.4 via WarningDialog) · **Save** — soft semantic variants.
 
@@ -113,13 +117,14 @@ If another library fits Android + Expo + theme better, **switch** after a short 
 
 ## Display prefs
 
-- Date / amount formats on **detail** screens only (radios + samples).
+- Date / amount formats on **detail** screens only.
+- Shared **`DisplayFormatPicker`**: live preview + original radio list; Display **orange** accent (preview / selected row / radio).
 
 ---
 
 ## Overflow pills
 
-- Still for **tags** (and similar multi-select).  
+- Still for **tags** (and similar multi-select) on transaction forms later.  
 - Account type form uses **SelectField**.
 
 ---
@@ -127,7 +132,8 @@ If another library fits Android + Expo + theme better, **switch** after a short 
 ## List order (§12.9)
 
 - A→Z / Z→A one-shot + drag; all pickers use `sort_order`.  
-- Dense rewrite via `buildDenseSortOrderUpdate` (shared for all ordered tables).
+- Dense rewrite via `buildDenseSortOrderUpdate` (shared for all ordered tables).  
+- Subcategories: order **within parent only**.
 
 ---
 
@@ -140,10 +146,15 @@ If another library fits Android + Expo + theme better, **switch** after a short 
 
 ## Transactions / ledger (target)
 
-- Unchanged product rules; density ≥10 cards; type tints; icons once.
+- Unchanged product rules; density ≥10 cards; type tints (`moneyFlow`); emoji icons once.
 
 ---
 
-## Subcategories
+## Module depth (short)
 
-- Category-specific; picker filtered by selected category; order within parent.
+| Layer | Rule |
+|-------|------|
+| `domain/*` | Pure rules; no SQLite/UI |
+| `storage/local` | Cascades, Zod at write, reorder SQL |
+| `app/**` | Thin composition only |
+| Fake ports | Not until Online needs a second adapter (PRD §6.4) |

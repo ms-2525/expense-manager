@@ -1,9 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useNavigation } from 'expo-router';
 import { type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { APP_NAME } from '@/ui/branding';
-import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
+import { colors, fonts, fontSize, layout, space } from '@/ui/theme/tokens';
 
 type AppHeaderProps = {
   title: string;
@@ -40,6 +41,9 @@ type HeaderIconButtonProps = {
 
 const ICON_BTN_SIZE = space[40];
 
+/**
+ * Circular header action (Add / Search / Back) — one ring style app-wide.
+ */
 export function HeaderIconButton({
   icon,
   accessibilityLabel,
@@ -58,6 +62,34 @@ export function HeaderIconButton({
         <Ionicons name={icon} size={22} color={colors.textPrimary} />
       </View>
     </Pressable>
+  );
+}
+
+type HeaderBackButtonProps = {
+  /** Defaults to navigation.goBack(). */
+  onPress?: () => void;
+  accessibilityLabel?: string;
+};
+
+/**
+ * Stack back control — same chrome as Search / Add (`HeaderIconButton`).
+ * Wired as the default `headerLeft` in `stackHeaderScreenOptions`.
+ * `marginRight` (not container padding) opens space before the title — native
+ * stack often ignores `headerLeftContainerStyle.paddingRight`.
+ */
+export function HeaderBackButton({
+  onPress,
+  accessibilityLabel = 'Go back',
+}: HeaderBackButtonProps) {
+  const navigation = useNavigation();
+  return (
+    <View style={styles.backBtn}>
+      <HeaderIconButton
+        icon="chevron-back"
+        accessibilityLabel={accessibilityLabel}
+        onPress={onPress ?? (() => navigation.goBack())}
+      />
+    </View>
   );
 }
 
@@ -96,6 +128,10 @@ const styles = StyleSheet.create({
     flexShrink: 0,
     gap: space[8],
     zIndex: 1,
+  },
+  backBtn: {
+    /** Gap between back ring and header title (icon + label). */
+    marginRight: layout.screenHorizontalPadding,
   },
   iconBtn: {
     width: ICON_BTN_SIZE,

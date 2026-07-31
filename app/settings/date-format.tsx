@@ -1,53 +1,81 @@
 /**
- * Date display format detail (PRD §12.10) — edit only inside the tile, not on root Settings.
+ * Date + time display format detail (PRD §12.10) — edit only inside the tile.
+ * Load failures surface; failed save rolls back optimistic selection (ticket 04d).
  */
 
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { useCallback, useMemo, useState } from 'react';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import {
   DATE_DISPLAY_FORMATS,
   DEFAULT_DATE_DISPLAY_FORMAT,
+  DEFAULT_TIME_DISPLAY_FORMAT,
+  formatHmForDisplay,
   formatIsoForDisplay,
+  TIME_DISPLAY_FORMAT_LABELS,
+  TIME_DISPLAY_FORMATS,
   type DateDisplayFormat,
+  type TimeDisplayFormat,
 } from '@/domain/dates';
 import { openAppDatabase } from '@/storage/local';
 import {
   getUserProfile,
   updateDateDisplayFormat,
+  updateTimeDisplayFormat,
 } from '@/storage/local/profile';
 import { useDataMode } from '@/storage/mode/DataModeContext';
+import { Button } from '@/ui/components/Button';
+import {
+  DisplayFormatPicker,
+  DisplayFormatSection,
+  type DisplayFormatOption,
+} from '@/ui/components/DisplayFormatPicker';
 import { Screen } from '@/ui/components/Screen';
-import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
+import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
 
 const SAMPLE_ISO = '2026-01-05';
+/** Fixed sample clock for previews (storage HH:mm). */
+const SAMPLE_HM = '14:30';
 
 export default function DateFormatSettingsScreen() {
   const { userId } = useDataMode();
   const [dateFormat, setDateFormat] = useState<DateDisplayFormat>(
     DEFAULT_DATE_DISPLAY_FORMAT,
   );
+  const [timeFormat, setTimeFormat] = useState<TimeDisplayFormat>(
+    DEFAULT_TIME_DISPLAY_FORMAT,
+  );
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!userId) {
       setLoading(false);
+      setLoadFailed(true);
+      setError('Profile not ready.');
       return;
     }
+    setLoading(true);
+    setError(null);
+    setLoadFailed(false);
     try {
       const db = await openAppDatabase();
       const profile = await getUserProfile(db, userId);
-      if (profile) setDateFormat(profile.dateDisplayFormat);
+      if (!profile) {
+        setLoadFailed(true);
+        setError('Could not load date format. Profile not found.');
+        return;
+      }
+      setDateFormat(profile.dateDisplayFormat);
+      setTimeFormat(profile.timeDisplayFormat);
+    } catch (e) {
+      setLoadFailed(true);
+      setError(
+        e instanceof Error ? e.message : 'Could not load date format.',
+      );
     } finally {
       setLoading(false);
     }
@@ -59,8 +87,8 @@ export default function DateFormatSettingsScreen() {
     }, [load]),
   );
 
-  async function selectFormat(format: DateDisplayFormat) {
-    if (!userId || format === dateFormat || saving) return;
+  async function selectDateFormat(format: DateDisplayFormat) {
+    if (!userId || format === dateFormat || saving || loadFailed) return;
     setSaving(true);
     setError(null);
     const previous = dateFormat;
@@ -76,6 +104,54 @@ export default function DateFormatSettingsScreen() {
     }
   }
 
+  async function selectTimeFormat(format: TimeDisplayFormat) {
+    if (!userId || format === timeFormat || saving || loadFailed) return;
+    setSaving(true);
+    setError(null);
+    const previous = timeFormat;
+    setTimeFormat(format);
+    try {
+      const db = await openAppDatabase();
+      await updateTimeDisplayFormat(db, userId, format);
+    } catch (e) {
+      setTimeFormat(previous);
+      setError(e instanceof Error ? e.message : 'Could not save time format.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const dateOptions: DisplayFormatOption[] = useMemo(
+    () =>
+      DATE_DISPLAY_FORMATS.map((format) => ({
+        id: format,
+        title: format,
+        sample: `Example: ${formatIsoForDisplay(SAMPLE_ISO, format, {
+          withWeekday: true,
+        })}`,
+      })),
+    [],
+  );
+
+  const timeOptions: DisplayFormatOption[] = useMemo(
+    () =>
+      TIME_DISPLAY_FORMATS.map((format) => {
+        const meta = TIME_DISPLAY_FORMAT_LABELS[format];
+        return {
+          id: format,
+          title: meta.title,
+          sample: `Example: ${formatHmForDisplay(SAMPLE_HM, format)}`,
+        };
+      }),
+    [],
+  );
+
+  const datePreview = formatIsoForDisplay(SAMPLE_ISO, dateFormat, {
+    withWeekday: true,
+  });
+  const timePreview = formatHmForDisplay(SAMPLE_HM, timeFormat);
+  const previewHint = `${dateFormat} · ${TIME_DISPLAY_FORMAT_LABELS[timeFormat].title}`;
+
   if (loading) {
     return (
       <Screen edges={['left', 'right', 'bottom']}>
@@ -86,159 +162,65 @@ export default function DateFormatSettingsScreen() {
     );
   }
 
+  if (loadFailed) {
+    return (
+      <Screen edges={['left', 'right', 'bottom']}>
+        <View style={styles.centered}>
+          <Text style={styles.loadError}>
+            {error ?? 'Could not load date format.'}
+          </Text>
+          <Button
+            label="Retry"
+            variant="primary"
+            onPress={() => void load()}
+            style={styles.retryBtn}
+          />
+        </View>
+      </Screen>
+    );
+  }
+
   return (
     <Screen edges={['left', 'right', 'bottom']}>
-      <ScrollView
-        contentContainerStyle={styles.scroll}
-        showsVerticalScrollIndicator={false}
+      <DisplayFormatPicker
+        intro="How dates appear in the app. Stored values always stay as YYYY-MM-DD in the database so 5 Jan never becomes 1 May."
+        previewValue={datePreview}
+        previewSecondary={timePreview}
+        previewHint={previewHint}
+        options={dateOptions}
+        selectedId={dateFormat}
+        onSelect={(id) => void selectDateFormat(id as DateDisplayFormat)}
+        saving={saving}
+        error={error}
       >
-        <Text style={styles.intro}>
-          How dates appear in the app. Stored values always stay as YYYY-MM-DD
-          in the database so 5 Jan never becomes 1 May.
-        </Text>
-        <View style={styles.group}>
-          {DATE_DISPLAY_FORMATS.map((format, index) => {
-            const selected = dateFormat === format;
-            const sample = formatIsoForDisplay(SAMPLE_ISO, format, {
-              withWeekday: true,
-            });
-            return (
-              <View key={format}>
-                {index > 0 ? <View style={styles.divider} /> : null}
-                <Pressable
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected }}
-                  disabled={saving}
-                  onPress={() => void selectFormat(format)}
-                  style={({ pressed }) => pressed && styles.formatRowPressed}
-                >
-                  {/* Row layout on a View so text stays left and radio stays right. */}
-                  <View
-                    style={[
-                      styles.formatRow,
-                      selected && styles.formatRowSelected,
-                    ]}
-                  >
-                    <View style={styles.formatText}>
-                      <Text style={styles.formatTitle}>{format}</Text>
-                      <Text style={styles.formatSample}>
-                        Example: {sample}
-                      </Text>
-                    </View>
-                    <View style={styles.radioSlot}>
-                      <View
-                        style={[
-                          styles.radio,
-                          selected && styles.radioSelected,
-                        ]}
-                      >
-                        {selected ? <View style={styles.radioDot} /> : null}
-                      </View>
-                    </View>
-                  </View>
-                </Pressable>
-              </View>
-            );
-          })}
-        </View>
-        {error ? <Text style={styles.error}>{error}</Text> : null}
-      </ScrollView>
+        <DisplayFormatSection
+          title="Time format"
+          intro="How times appear on transactions. Stored values always stay as HH:mm (24-hour) in the database."
+          options={timeOptions}
+          selectedId={timeFormat}
+          onSelect={(id) => void selectTimeFormat(id as TimeDisplayFormat)}
+          saving={saving}
+        />
+      </DisplayFormatPicker>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  scroll: {
-    paddingTop: space[16],
-    paddingBottom: space[32],
-  },
   centered: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: space[24],
+    gap: space[16],
   },
-  intro: {
-    marginBottom: space[16],
-    marginHorizontal: space[4],
-    fontFamily: fonts.regular,
-    fontSize: fontSize.md,
-    lineHeight: space[20],
-    color: colors.textMuted,
-  },
-  group: {
-    borderRadius: radii.card,
-    backgroundColor: colors.surface,
-    borderWidth: 1.5,
-    borderColor: colors.strokeStrong,
-    overflow: 'hidden',
-  },
-  divider: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: colors.strokeStrong,
-    alignSelf: 'stretch',
-  },
-  formatRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: space[16],
-    paddingHorizontal: space[16],
-    gap: space[12],
-  },
-  formatRowSelected: {
-    backgroundColor: colors.primarySoft,
-  },
-  formatRowPressed: {
-    opacity: 0.9,
-  },
-  formatText: {
-    flex: 1,
-    minWidth: 0,
-    justifyContent: 'center',
-  },
-  formatTitle: {
-    fontFamily: fonts.bold,
-    fontSize: fontSize.base,
-    lineHeight: space[20],
-    color: colors.textPrimary,
-  },
-  formatSample: {
-    marginTop: space[4],
-    fontFamily: fonts.regular,
-    fontSize: fontSize.sm,
-    lineHeight: 18,
-    color: colors.textMuted,
-  },
-  /** Fixed right column so the control never drops under the text. */
-  radioSlot: {
-    width: space[32],
-    flexShrink: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
-    alignSelf: 'center',
-  },
-  radio: {
-    width: space[22],
-    height: space[22],
-    borderRadius: radii.pill,
-    borderWidth: 1.5,
-    borderColor: colors.strokeStrong,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  radioSelected: {
-    borderColor: colors.primaryBright,
-  },
-  radioDot: {
-    width: space[10],
-    height: space[10],
-    borderRadius: radii.pill,
-    backgroundColor: colors.primaryBright,
-  },
-  error: {
-    marginTop: space[16],
-    marginHorizontal: space[4],
+  loadError: {
     fontFamily: fonts.medium,
-    fontSize: fontSize.sm,
+    fontSize: fontSize.base,
     color: colors.moneyNegative,
+    textAlign: 'center',
+  },
+  retryBtn: {
+    minWidth: 140,
   },
 });

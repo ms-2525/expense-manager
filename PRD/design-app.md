@@ -342,36 +342,45 @@ Screens only document **deltas** (layout order, special fields). Implementers re
 4. **AmountField** — live grouping today; full calculator screen per §9.2c before txn forms ship.  
 5. **DateField** — ISO storage; display + optional ` · weekday` **in** the field; sheet title **Select date**; toolbar **Cancel** · **Today** (bordered pills; border on inner View); **Today** jumps month only; **tap day** commits + closes; library: `react-native-ui-datepicker`.  
 6. **Type** — **SelectField** sheet (+ CC badge); not overflow pills on account form.  
-7. **Icon** — one grapheme; red clear ×; no chips.  
+7. **Icon** — shared **`EmojiIconField`**: one grapheme, red × clear, 30 quick picks; used on **accounts + masters** (categories, subs, modes, payees).  
 8. **Toggle** — animated; distinct on/off.  
 9. **Footer** — one row: Cancel (soft amber) · Delete (soft rose, edit/CRUD) · Save (soft green); Delete uses **WarningDialog**.  
-10. **List order** — A→Z / Z→A + drag; flat lists for global order.  
-11. **Settings** — Masters holds Accounts + Account types (+ master list tiles as they ship); edit only on detail screens.  
-12. **Subcategories** — category-specific (§12.7).
+10. **List order** — A→Z / Z→A + drag; flat lists for global order; **subcategories grouped by parent** (drag within parent only).  
+11. **Settings** — Masters holds Accounts, Account types, Categories, Payment modes, Tags, Payees; edit only on detail screens.  
+12. **Subcategories** — category-specific (§12.7); manage screen = category boxes, not a flat root tile.
 
 ### Component map (code)
 
 | UI concern | Module |
 |------------|--------|
-| Tokens / accents / soft buttons | `ui/theme/tokens.ts` |
+| Tokens / accents / soft buttons / `moneyFlow` | `ui/theme/tokens.ts` |
 | App name | `ui/branding.ts` |
 | Header | `AppHeader`, `HeaderIconButton` |
 | Buttons / shell | `Button`, `Screen`, `EmptyState`, `FloatingTabBar` |
-| Confirm | `WarningDialog` |
-| Manage lists | `ManageListToolbar`, `MasterEditorModal` |
-| Fields | `FieldLabel`, `TextField`, `AmountField`, `DateField`, `SelectField`, `Toggle` |
+| Overlay shell | `CenteredOverlay` |
+| Confirm / notice | `WarningDialog`, `useNoticeDialog` |
+| Manage lists | `ManageListToolbar`, `ManageSortableList`, `useManageSortableList`, `MasterEditorModal` |
+| Fields | `FieldLabel`, `TextField`, `AmountField`, `DateField`, `SelectField`, `Toggle`, `EmojiIconField` |
 | Account form / card | `AccountForm`, `AccountCard`, `EmojiIcon`, `buildAccountInput` |
+| Emoji normalize | `ui/emoji/masterEmoji.ts` |
 | Money display / pills | `MoneyText`, `OverflowPillRow` |
 | Domain | `domain/money`, `domain/dates`, `domain/listOrder`, `domain/masters` |
-| Storage | `storage/local` (accounts, types, masters, seeds, dense sort) |
+| Storage | `storage/local` (accounts, types, masters, seeds, dense sort, dbWrite) |
+| Mode | `storage/mode` |
+
+### Architecture (depth)
+
+Prefer **deep modules** behind small interfaces (PRD **§6.3–§6.4**): pure `domain/*`, cascade-owning `storage/local`, thin `app/**` screens. No fake repository ports until Online needs a second adapter.
 
 ### Design file roles
 
 | File | Role |
 |------|------|
 | `PRD/PRD.md` §28 | **Canonical** product UI rules (global + per-screen) |
+| `PRD/PRD.md` §6.4 | Module depth map / seams |
 | `PRD/design-app.md` (this file) | Marketing extract + **Phase A overrides** |
-| `PRD/design-auth.md` | Onboarding mood only |
+| `PRD/design-auth.md` | Onboarding / auth mood only (no Apple/Google chrome in Phase A) |
 | `prototype/ui-screens/UI_DECISIONS.md` | Short working mirror of §28 |
+| `docs/IMPLEMENTATION.md` | As-built inventory (must stay current) |
 
-*Last aligned with PRD **v4.14** — soft semantic footers, WarningDialog, masters seeds/seams, ManageListToolbar, domain/masters.*
+*Last aligned with PRD **v4.17** — masters shipped, unified emoji icons, grouped subcategories, deep-module map, CenteredOverlay / ManageSortableList, schema v6.*

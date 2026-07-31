@@ -23,7 +23,8 @@ export type DenseSortTable =
   | 'subcategories'
   | 'payment_modes'
   | 'tags'
-  | 'payees';
+  | 'payees'
+  | 'cashback_rates';
 
 export function buildDenseSortOrderUpdate(
   table: DenseSortTable,

@@ -13,6 +13,7 @@ import {
   type AppDatabase,
 } from './dbWrite';
 import { ensureStarterMasters } from './ensureMasters';
+import { newId } from './ids';
 import { DATABASE_NAME, getCreateStatements, SCHEMA_VERSION } from './schema';
 import { buildSeedPlan } from './seed';
 
@@ -85,12 +86,120 @@ async function runMigrations(db: AppDatabase): Promise<void> {
     version = 5;
   }
 
+  if (version < 6) {
+    await migrateToV6MasterEmojiIcons(db);
+    version = 6;
+  }
+
+  if (version < 7) {
+    await migrateToV7CashbackRates(db);
+    version = 7;
+  }
+
+  if (version < 8) {
+    const cols = await tableColumnsLocal(db, 'user_profile');
+    if (!cols.includes('time_display_format')) {
+      // UI preference only. Transaction times remain storage HH:mm.
+      await db.execAsync(
+        `ALTER TABLE user_profile ADD COLUMN time_display_format TEXT NOT NULL DEFAULT '24h'`,
+      );
+    }
+    version = 8;
+  }
+
   if (!row || row.version < SCHEMA_VERSION) {
     await db.runAsync(
       'INSERT OR REPLACE INTO schema_migrations (version, applied_at) VALUES (?, ?)',
       SCHEMA_VERSION,
       new Date().toISOString(),
     );
+  }
+}
+
+/**
+ * v7: cashback_rates master + cashback_rate scope row.
+ * Rebuilds master_scope_settings CHECK to allow the new master_type.
+ */
+async function migrateToV7CashbackRates(db: AppDatabase): Promise<void> {
+  await db.execAsync(`
+    CREATE TABLE IF NOT EXISTS cashback_rates (
+      id TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL REFERENCES user_profile(id),
+      percent_bp INTEGER NOT NULL
+        CHECK (percent_bp >= 0 AND percent_bp <= 100000),
+      account_id TEXT REFERENCES accounts(id),
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+  `);
+  await db.execAsync(
+    `CREATE INDEX IF NOT EXISTS idx_cashback_rates_user ON cashback_rates(user_id)`,
+  );
+  await db.execAsync(
+    `CREATE INDEX IF NOT EXISTS idx_cashback_rates_user_account
+      ON cashback_rates(user_id, account_id)`,
+  );
+  await db.execAsync(
+    `CREATE INDEX IF NOT EXISTS idx_cashback_rates_user_sort
+      ON cashback_rates(user_id, sort_order, percent_bp)`,
+  );
+  await db.execAsync(
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_cashback_rates_user_bp_global
+      ON cashback_rates(user_id, percent_bp) WHERE account_id IS NULL`,
+  );
+
+  // Expand master_type CHECK (SQLite cannot ALTER CHECK in place).
+  const scopeSql = await db.getFirstAsync<{ sql: string }>(
+    `SELECT sql FROM sqlite_master
+     WHERE type = 'table' AND name = 'master_scope_settings'`,
+  );
+  if (scopeSql?.sql && !scopeSql.sql.includes('cashback_rate')) {
+    await db.execAsync('PRAGMA foreign_keys = OFF;');
+    await db.execAsync(`
+      CREATE TABLE master_scope_settings_v7 (
+        id TEXT PRIMARY KEY NOT NULL,
+        user_id TEXT NOT NULL REFERENCES user_profile(id),
+        master_type TEXT NOT NULL
+          CHECK (master_type IN (
+            'category', 'subcategory', 'payment_mode', 'tag', 'payee', 'cashback_rate'
+          )),
+        scope TEXT NOT NULL CHECK (scope IN ('global', 'individual')),
+        updated_at TEXT NOT NULL,
+        UNIQUE (user_id, master_type)
+      );
+    `);
+    await db.execAsync(`
+      INSERT INTO master_scope_settings_v7 (id, user_id, master_type, scope, updated_at)
+      SELECT id, user_id, master_type, scope, updated_at FROM master_scope_settings;
+    `);
+    await db.execAsync('DROP TABLE master_scope_settings;');
+    await db.execAsync(
+      'ALTER TABLE master_scope_settings_v7 RENAME TO master_scope_settings;',
+    );
+    await db.execAsync('PRAGMA foreign_keys = ON;');
+  }
+
+  const users = await db.getAllAsync<{ id: string }>(
+    'SELECT id FROM user_profile',
+  );
+  const now = new Date().toISOString();
+  for (const user of users) {
+    const existing = await db.getFirstAsync<{ id: string }>(
+      `SELECT id FROM master_scope_settings
+       WHERE user_id = ? AND master_type = 'cashback_rate'`,
+      user.id,
+    );
+    if (!existing) {
+      await db.runAsync(
+        `INSERT INTO master_scope_settings (id, user_id, master_type, scope, updated_at)
+         VALUES (?, ?, 'cashback_rate', 'global', ?)`,
+        newId(),
+        user.id,
+        now,
+      );
+    }
+    await ensureStarterMasters(db, user.id);
   }
 }
 
@@ -226,6 +335,45 @@ async function migrateToV5MasterSortOrder(db: AppDatabase): Promise<void> {
 
   for (const user of users) {
     await ensureStarterMasters(db, user.id);
+  }
+}
+
+/**
+ * v6: icon columns on subcategories + payees; map legacy Ionicons keys → emoji.
+ */
+async function migrateToV6MasterEmojiIcons(db: AppDatabase): Promise<void> {
+  for (const table of ['subcategories', 'payees'] as const) {
+    const cols = await tableColumnsLocal(db, table);
+    if (!cols.includes('icon')) {
+      await db.execAsync(`ALTER TABLE ${table} ADD COLUMN icon TEXT`);
+    }
+  }
+
+  // Legacy starter Ionicons keys → emoji (same map as ui/emoji/masterEmoji).
+  const legacy: [string, string][] = [
+    ['restaurant-outline', '🍔'],
+    ['car-outline', '🚗'],
+    ['home-outline', '🏠'],
+    ['cart-outline', '🛒'],
+    ['receipt-outline', '🧾'],
+    ['medkit-outline', '🏥'],
+    ['film-outline', '🎬'],
+    ['cash-outline', '💵'],
+    ['briefcase-outline', '👔'],
+    ['trending-up-outline', '📈'],
+    ['phone-portrait-outline', '📱'],
+    ['card-outline', '💳'],
+    ['globe-outline', '🏦'],
+    ['wallet-outline', '👛'],
+  ];
+  for (const table of ['categories', 'payment_modes'] as const) {
+    for (const [key, emoji] of legacy) {
+      await db.runAsync(
+        `UPDATE ${table} SET icon = ? WHERE icon = ?`,
+        emoji,
+        key,
+      );
+    }
   }
 }
 

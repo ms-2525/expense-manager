@@ -1,11 +1,13 @@
 import {
   assertIsoDate,
+  calendarDaysFromToday,
   DateFormatError,
   formatIsoForDisplay,
   isoToLocalDate,
   localDateToIso,
   parseDisplayDateToIso,
   parseIsoDate,
+  relativeDayFromToday,
   roundTripIsoThroughDisplay,
   weekdayShortFromIso,
 } from '../calendarDate';
@@ -97,5 +99,37 @@ describe('display format does not flip day/month', () => {
     expect(asDate.getDate()).toBe(5);
     expect(localDateToIso(asDate)).toBe(isoJan5);
     expect(localDateToIso(asDate)).not.toBe('2026-05-01');
+  });
+});
+
+describe('relative days from today', () => {
+  const today = '2026-07-31';
+
+  it('counts signed calendar days (future / past / same day)', () => {
+    expect(calendarDaysFromToday('2026-07-31', today)).toBe(0);
+    expect(calendarDaysFromToday('2026-08-01', today)).toBe(1);
+    expect(calendarDaysFromToday('2026-08-03', today)).toBe(3);
+    expect(calendarDaysFromToday('2026-07-30', today)).toBe(-1);
+    expect(calendarDaysFromToday('2026-07-01', today)).toBe(-30);
+  });
+
+  it('labels today / past / future with positive day counts', () => {
+    expect(relativeDayFromToday('2026-07-31', today)).toEqual({ type: 'today' });
+    expect(relativeDayFromToday('2026-07-30', today)).toEqual({
+      type: 'past',
+      days: 1,
+    });
+    expect(relativeDayFromToday('2026-07-01', today)).toEqual({
+      type: 'past',
+      days: 30,
+    });
+    expect(relativeDayFromToday('2026-08-01', today)).toEqual({
+      type: 'future',
+      days: 1,
+    });
+    expect(relativeDayFromToday('2026-08-10', today)).toEqual({
+      type: 'future',
+      days: 10,
+    });
   });
 });

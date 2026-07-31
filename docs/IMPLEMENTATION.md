@@ -1,16 +1,17 @@
 # Expense Manager — As-Built Implementation Inventory
 
-**Purpose:** Describe what the app **actually does today** — screens, controls, options, edge cases, and gaps.  
+**Purpose:** Describe what the app **actually does today** — screens, controls, options, edge cases, architecture seams, and gaps.  
 **Not this file:** Product intent and future rules live in `PRD/PRD.md`. When they disagree, **code wins for “what ships now”**; **PRD wins for “what we still need to build.”**
 
 | Meta | Value |
 |------|--------|
 | **Document type** | Implementation inventory (as-built) |
 | **App name (UI)** | `Expense Manager` (`ui/branding.ts` → `APP_NAME`) |
-| **Stack** | Expo (RN) · TypeScript · Expo Router · NativeWind · expo-sqlite · Manrope |
+| **Stack** | Expo ~57 (RN) · TypeScript · Expo Router · NativeWind · expo-sqlite · Manrope · Zod · date-fns |
 | **Data path today** | **Offline SQLite only** (Online mode is selectable but not cloud-wired) |
-| **Last inventory** | 2026-07-30 (codebase scan) |
-| **Related** | Requirements: `PRD/PRD.md` · UI rules: §28 · Working UI notes: `prototype/ui-screens/UI_DECISIONS.md` |
+| **Schema** | `SCHEMA_VERSION = 7` (`storage/local/schema.ts`) |
+| **Last inventory** | 2026-07-31 (account ledger: By month / Recent, period totals, Load more) |
+| **Related** | Requirements: `PRD/PRD.md` **v4.17** · UI: §28 · Depth map: §6.4 · Working UI notes: `prototype/ui-screens/UI_DECISIONS.md` |
 | **PRD policy** | **`PRD/PRD.md` §0.1** — this file is the **only** as-built inventory; **must be updated** whenever user-visible behaviour ships. Feature is not done without that update. |
 
 ---
@@ -29,20 +30,23 @@ Legend: **Shipped** = usable in app · **Partial** = UI or domain only · **Stub
 
 | PRD area | Status | Notes |
 |----------|--------|--------|
-| App shell, dark theme, Manrope | **Shipped** | Tokens in `ui/theme/tokens.ts` |
+| App shell, dark theme, Manrope | **Shipped** | Tokens in `ui/theme/tokens.ts` (`moneyFlow`, soft footers, section accents) |
 | Offline / Online **choice** | **Partial** | Onboarding saves mode; Online has no Supabase auth/sync yet |
 | Accounts CRUD + opening + as-of | **Shipped** | Delete = two-step WarningDialog |
 | Account types CRUD + card flag | **Shipped** | System types cannot delete |
-| List order A→Z / Z→A / drag | **Shipped** | Accounts, types, all master lists |
-| Display date / amount formats | **Shipped** | Settings detail screens; auto-save on tap |
+| List order A→Z / Z→A / drag | **Shipped** | Accounts, types, all master lists (subs within parent) |
+| Display date / amount formats | **Shipped** | Detail screens; auto-save on tap; load failure + Retry; save rolls back |
 | Settings IA (groups → tiles) | **Shipped** | Data / Display / Masters / Coming soon |
-| Masters: categories + subs | **Shipped** | Global only; Others protected |
-| Masters: modes / tags / payees | **Shipped** | Global only; empty tags/payees until user adds |
-| Starter seeds | **Shipped** | Categories + payment modes + system Others/types |
-| Home overview + account cards | **Partial** | Balances = opening only (no txs); period UI local; stats zeros |
-| Amount calculator screen | **Not built** | Inline `AmountField` keyboard only |
-| Transactions / transfers / ledger | **Not built** | |
-| Recurring | **Not built** | |
+| Masters: categories + subs | **Shipped** | Global only; Others protected; **emoji** icons; subs **grouped by parent** |
+| Masters: modes / tags / payees | **Shipped** | Global only; modes/payees emoji; tags name-only (**UI `#` prefix**, DB bare name); empty tags/payees until user adds |
+| Masters: cashback rates | **Shipped** | Global only; `percent_bp` identity; starters 1–5%; txs store number not FK; chips + free type on form; live cashback ₹ |
+| Unified emoji icons | **Shipped** | `EmojiIconField` + `ui/emoji/masterEmoji`; **storage write** also normalizes via `normalizeMasterIcon` |
+| Shared manage-list chrome | **Shipped** | `ManageListToolbar`, `ManageSortableList`, `useManageSortableList`, `useReorderWriteChain`, `MasterEditorModal`, `SimpleMasterManageScreen` (tags/payees/modes/cashback rates) |
+| Starter seeds | **Shipped** | Categories + payment modes (emoji) + cashback rates 1–5% + system Others/types |
+| Home overview + account cards | **Partial** | Balances = domain running balance; period UI local; period I/E/T stats still zeros |
+| Amount calculator screen | **Shipped** | Tap any `AmountField` → full-screen calc (+ − × ÷, ±, tick/cross); domain-safe eval |
+| Transactions / transfers / ledger | **Shipped** | Offline CRUD; T-ids; per-account ledger (By month + Recent); dual-account transfers |
+| Recurring | **Not built** | Schema table exists |
 | Excel import/export | **Not built** | |
 | Master Global/Individual scope | **Not built** | Schema has `master_scope_settings`; UI always Global |
 | Online auth + sync | **Not built** | Mode flag only |
@@ -65,7 +69,12 @@ Legend: **Shipped** = usable in app · **Partial** = UI or domain only · **Stub
 
 /accounts
 ├── new            New account
-└── [id]/edit      Edit account
+├── [id]/edit      Edit account
+└── [id]/ledger    Account ledger (By month list / month detail / Recent 100+Load more)
+
+/transactions
+├── new            New transaction (?accountId= preselect)
+└── [id]/edit      Edit / delete transaction
 
 /settings/*
 ├── date-format
@@ -73,7 +82,7 @@ Legend: **Shipped** = usable in app · **Partial** = UI or domain only · **Stub
 ├── accounts
 ├── account-types
 ├── categories
-├── subcategories?categoryId=
+├── subcategories          (grouped by parent; optional ?categoryId=)
 ├── payment-modes
 ├── tags
 └── payees
@@ -85,9 +94,102 @@ Legend: **Shipped** = usable in app · **Partial** = UI or domain only · **Stub
 
 ---
 
-## 3. Shared chrome (every surface)
+## 3. Architecture as-built (deep modules)
 
-### 3.1 App chrome
+Vocabulary matches **PRD §6.4** (module / interface / seam / depth).
+
+### 3.1 Layer diagram
+
+```
+┌─────────────────────────────────────────────────────────┐
+│  app/**  (thin screens — composition only)              │
+├─────────────────────────────────────────────────────────┤
+│  ui/components + ui/hooks + ui/emoji + ui/theme         │
+│  (shared chrome; no money/master business rules)        │
+├─────────────────────────────────────────────────────────┤
+│  domain/*  (pure: money, dates, listOrder, masters)     │
+├─────────────────────────────────────────────────────────┤
+│  storage/local  (SQLite CRUD, seeds, cascades, reorder) │
+│  storage/mode   (AsyncStorage onboarding gate + context)│
+└─────────────────────────────────────────────────────────┘
+```
+
+### 3.2 Deep modules (test at the interface)
+
+| Module | Public interface (callers learn) | Implementation depth |
+|--------|----------------------------------|----------------------|
+| `domain/money` | minor units, amount formats, **running balance**, **calculator eval**, `currentBalanceMinor`, `formatMoneyMinor` | Signed deltas §9.3; left-to-right calc; grouping |
+| `domain/dates` | ISO ↔ display, statement period, payment grace | Civil calendar, clamp, weekday |
+| `domain/listOrder` | dense assign, alphabetical rewrite, next order | Pure list math |
+| `domain/masters` | Others guards, subcategory↔category match | Invariants only — no SQL |
+| `storage/local/*` entities | `list/create/update/delete/reorder/sort*` + impact counts | Zod at write, uniques, cascades, dense sort SQL |
+| `storage/local/simpleMasters` | shared list/get/create/update/reorder/A→Z for tags · payees · payment modes | Entity modules keep delete cascades + messages |
+| `storage/local/normalizeMasterIcon` | one grapheme or null at write | Reuses `normalizeMasterEmoji` rules (legacy Ionicon map) |
+| `storage/local/dbWrite` | `runDbWrite`, `withDbTransaction` | Serial write queue; safe txn rollback |
+| `storage/local/denseSortUpdate` | `buildDenseSortOrderUpdate` | Whitelisted tables |
+| `storage/local/sqliteErrors` | `isUniqueConstraintError` (tight UNIQUE/PK only) | FK/CHECK/bare “constraint” are not “name exists” |
+| `ui/hooks/useManageSortableList` | inject fetch/reorder/sort fns | Focus load; uses `useReorderWriteChain` |
+| `ui/hooks/useReorderWriteChain` | serial reorder writes ± latest-wins coalesce | Flat lists coalesce; multi-group lists do not |
+| `ui/emoji/masterEmoji` | `normalizeMasterEmoji`, picker constants | Legacy Ionicon map, grapheme cut |
+| `ui/masters/SimpleMasterManageScreen` | config-driven tags/payees/modes manage | List + toolbar + editor + delete WarningDialog |
+| `ui/components/MasterEditorModal` | name + optional emoji + footer + children | CenteredOverlay shell |
+| `ui/components/ManageSortableList` | body render + drag | sortables grid; embedded mode for subs |
+| `ui/components/AccountForm` + `buildAccountInput` | form values → validated `AccountInput` | Card field visibility, Zod-ready payload |
+| `storage/local/transactions` | create/update/delete, T-id seq, tags join, `getAccountLedger`, `listAccountCurrentBalances` | Type matrix Zod; domain balances on read |
+| `ui/components/TransactionForm` + `buildTransactionInput` | form draft → `TransactionInput` | Type tint, sub filter, dynamic payee label |
+| `ui/components/AmountCalculator` | keypad shell only | Calls domain reducers; tick commits / cross discards |
+| `ui/components/MultiSelectPillRow` | tags multi-select | Compact +Choose pill on pill strip + chips (no typing); sort_order; sheet |
+
+### 3.3 Thin modules (keep thin)
+
+| Module | Role |
+|--------|------|
+| `app/**` routes | Load data, wire storage, render shared components |
+| `storage/mode` | Mode flag + `userId` context until Online adapter exists |
+
+### 3.4 Internal seams (do not import from screens)
+
+- `dbWrite.ts`, `denseSortUpdate.ts`, `sqliteErrors.ts`, raw `schema.ts` DDL  
+- Prefer `storage/local` barrel (`index.ts`) from UI
+
+### 3.5 Design debts (as-built)
+
+| Debt | What you see |
+|------|----------------|
+| Dual mode storage | AsyncStorage `em:data_mode` gates onboarding; profile also has `data_mode` after DB init |
+| Online mode label | Can select Online; still uses local SQLite; no banner |
+| Period stats | Home period income/expense/transfer widgets still zero until ticket **08** |
+| Refund link / reconcile | Form shows disabled placeholders; full UI in ticket **07** |
+| Home period | Local React state — not `user_profile.home_period_*` |
+
+### 3.6 Next deepenings (ticket-aligned)
+
+| Ticket | Deepen |
+|--------|--------|
+| 04a–04d | **Done** — icon write boundary, simple-master storage DRY, shared manage UI, subs reorder chain, unique-error honesty, format load/save |
+| 05 | **Done** — running balance, calculator, transactions CRUD, ledger UI |
+| 06 | Scope conversion in domain + storage (not screens) |
+| 08 | Persist home period; real I/E/T stats |
+| 09 | `importExport/excel` |
+| 10 | `domain/recurring` |
+| 11 | `storage/cloud` + real mode adapter (two adapters → real seam) |
+| 12 | `domain/freemium` |
+
+---
+
+## 4. Shared chrome (every surface)
+
+### 4.0 Subtext + title above it (app-wide)
+
+| Role | Token | Spec |
+|------|--------|------|
+| **Subtext** (secondary line) | `textStyles.subtext` | regular · **12** (`sm`) · `textSoft` |
+| **Title above subtext** | `textStyles.titleAboveSubtext` | semibold · **15** (`body` = subtext **+ 3**) · `textPrimary` |
+
+Examples: category name + “3 subcategories”; date format option **DD-MM-YYYY** + **Example: …**.  
+**Shipped on:** manage lists (`ManageRowTitle`), Settings rows, Display format picker, account list titles, account-type rows, ledger cards, Home period sheet rows. Prefer tokens or `<TitleAboveSubtext>` / `<Subtext>` — do not invent a third pair.
+
+### 4.1 App chrome
 
 | Element | Implementation |
 |---------|----------------|
@@ -98,7 +200,7 @@ Legend: **Shipped** = usable in app · **Partial** = UI or domain only · **Stub
 | Bottom tabs | Floating pill `FloatingTabBar`; scroll content pads above pills |
 | Extra bottom pad | ~10px above gesture pill (root layout) |
 
-### 3.2 Buttons (`Button`)
+### 4.2 Buttons (`Button`)
 
 | Variant | Meaning | Visual |
 |---------|---------|--------|
@@ -108,22 +210,24 @@ Legend: **Shipped** = usable in app · **Partial** = UI or domain only · **Stub
 | `danger` | Delete | Soft rose well + rose label |
 | `secondary` / `ghost` | Lower emphasis | Outline / transparent |
 
-Height locked to **52** (`BUTTON_HEIGHT`).
+Height locked to **48** (`BUTTON_HEIGHT`). Form fields remain **52** (`space[52]`).
 
-### 3.3 WarningDialog
+### 4.3 WarningDialog + notices
 
-One dialog system for both confirms and notices (same card chrome / tone bar):
+One dialog system for confirms and notices (same card chrome / tone bar) on **`CenteredOverlay`**:
 
 | Mode | Use | Actions |
 |------|-----|---------|
 | **confirm** (default) | Quantified deletes (account, type, category, mode, tag, payee, subcategory) | Cancel + Confirm |
-| **notice** | Validation / save failures (“Name required”, “already exists”, “Opening balance is required”) | Single OK |
+| **notice** | Validation / save failures (“Name required”, “already exists”, …) | Single OK |
 
 Hook: `useNoticeDialog` — `showNotice` / `showError` + ready-to-render `noticeDialog`. Prefer this over system `Alert.alert` for in-app chrome.
 
-### 3.4 Manage-list pattern (shared)
+### 4.4 Manage-list pattern (shared)
 
-Used by: Accounts (settings), Account types, Categories, Subcategories, Payment modes, Tags, Payees.
+Used by: Accounts (settings), Account types, Categories, Payment modes, Tags, Payees.  
+**Tags / payees / payment modes** use one config-driven screen (`SimpleMasterManageScreen` + per-entity config).  
+Subcategories reuse the **same row chrome + reorder write chain** inside **category group boxes** (`ManageSortableList` `embedded` + `compact` + `useReorderWriteChain`).
 
 | Control | Behavior |
 |---------|----------|
@@ -134,23 +238,52 @@ Used by: Accounts (settings), Account types, Categories, Subcategories, Payment 
 | **Tap row body** | Edit (modal or stack form) |
 | **›** | Visual “open” affordance (with drag handle top-right) |
 
-Shared pieces: `ManageListToolbar`, `ManageSortableList` (masters), sortables on accounts/types.
+Shared pieces: `ManageListToolbar`, `ManageSortableList`, `useManageSortableList`, `useReorderWriteChain`, `manageListStyles`, `SimpleMasterManageScreen`.
 
-### 3.5 Master editor modal
+### 4.5 Master editor modal
 
-`MasterEditorModal`: name field + optional extra children + footer Cancel · Delete (optional) · Save.
+`MasterEditorModal` on `CenteredOverlay`: name field + optional **`EmojiIconField`** + optional extra children + footer Cancel · Delete (optional) · Save. **Static column** inside the card.
 
-### 3.6 Form fields (shared)
+### 4.5a Soft keyboard + clamped popups
+
+| Surface | Mechanism |
+|---------|-----------|
+| **Centered popups** | `CenteredOverlay` → `OverlayPortal` → app-root host; card **centered** in free space; Android keyboard → bottom inset so card re-centers **once** above keyboard. Card **maxHeight = free band**; **inner ScrollView** when content is taller. |
+| **Full-screen calculator** | `AmountCalculator` → same `OverlayPortal` (never under KASV fiber) |
+| Account create/edit | `AccountForm` → `KeyboardAwareScroll` (library; sticky footer outside); amounts open calculator |
+| Transaction create/edit | `TransactionForm` → same keyboard-aware + calculator path |
+| `Screen` with `scroll` | `KeyboardAwareScroll` |
+| Custom field-lift hooks | **None** |
+
+#### Fabric Android invariant (do not regress)
+
+`addViewAt` / “child already has a parent” happens when Fabric reparents under clipping scroll or during stack detach.
+
+| Rule | Implementation |
+|------|----------------|
+| **All `Modal`s portal to app root** | `OverlayHostProvider` in `app/_layout.tsx`; `OverlayPortal` in `CenteredOverlay` + `AmountCalculator` |
+| **Never nest Modal under KASV/list scroll** | Enforced by portal; call-site nesting is a no-op for native parent |
+| **No setState on a leaving screen after write** | `leaveAfterMutation(() => router.back())` — success path only |
+| **Close overlay before navigate/list rewrite races** | Masters: `await load()` then `setEditor(null)`; `afterOverlayClosed` for modal→push |
+| **No `removeClippedSubviews` on app scroll** | Forced `false` on `KeyboardAwareScroll`, manage lists, sheets |
+
+- Do **not** wrap the centered card in library auto-scroll on the overlay — that scrolls **per field** and fights centering.
+- Android: `softwareKeyboardLayoutMode: "resize"` in `app.json`.
+
+### 4.6 Form fields (shared)
 
 | Component | Behavior |
 |-----------|----------|
 | `TextField` | Dark inset, label + optional helper |
-| `AmountField` | Currency prefix; live grouping; max 2 decimals (or integer mode); **no calculator screen** |
+| `AmountField` | Tap opens **`AmountCalculator`** (not system keyboard); shows currency + value; profile format on commit |
+| `AmountCalculator` | Full-screen keypad: digits, `.`, + − × ÷, ±, C, ⌫, =; **green ✓** commits; **red ✕** discards; ÷0 blocks confirm |
+| `MultiSelectPillRow` | Tags: compact +Choose pill + chips on strip + sheet (order = `sort_order`; no typing) |
 | `DateField` | Type date in display format **or** open calendar sheet; storage always ISO; optional weekday in display |
 | `SelectField` | Bottom sheet single-select; optional **None**; search when many; badges (e.g. CC ✓) |
 | `Toggle` | Animated on/off (soft blue track when on) |
+| `EmojiIconField` | One grapheme; well preview; red ×; 30 quick picks; normalize via `normalizeMasterEmoji` |
 
-### 3.7 DateField calendar sheet (detail)
+### 4.7 DateField calendar sheet (detail)
 
 | Action | Result |
 |--------|--------|
@@ -161,11 +294,21 @@ Shared pieces: `ManageListToolbar`, `ManageSortableList` (masters), sortables on
 
 Library: `react-native-ui-datepicker`.
 
+### 4.8 Emoji icons (unified)
+
+| Surface | Storage | Empty display |
+|---------|---------|---------------|
+| Account | `accounts.icon` | Type default via `resolveAccountEmoji` |
+| Category / subcategory / payment mode / payee | `*.icon` | No glyph / empty well |
+| Tag | — | Name only (no icon column) |
+
+**Write boundary:** create/update paths call `normalizeMasterIcon` (→ `normalizeMasterEmoji`) so SQLite stores at most **one grapheme** or null. Multi-emoji paste and legacy Ionicons keys (e.g. `card-outline`) are reduced before insert/update — not only in Settings UI. New seeds use emoji only.
+
 ---
 
-## 4. Screen inventory
+## 5. Screen inventory
 
-### 4.1 Boot / Index — `/`
+### 5.1 Boot / Index — `/`
 
 | Case | Behavior |
 |------|----------|
@@ -175,7 +318,7 @@ Library: `react-native-ui-datepicker`.
 
 ---
 
-### 4.2 Onboarding — `/onboarding`
+### 5.2 Onboarding — `/onboarding`
 
 **When shown:** First launch only (`data_mode` null in AsyncStorage key `em:data_mode`).  
 **If mode already set:** Redirect to tabs (no re-onboarding).
@@ -202,7 +345,7 @@ Library: `react-native-ui-datepicker`.
 
 ---
 
-### 4.3 Home (Overview) — `/(tabs)/index`
+### 5.3 Home (Overview) — `/(tabs)/index`
 
 **Header:** Overview + search icon.
 
@@ -210,7 +353,7 @@ Library: `react-native-ui-datepicker`.
 
 | Case | Behavior |
 |------|----------|
-| Tap | `Alert`: search arrives with transactions (stub) |
+| Tap | `Alert`: full search (payee / remarks / T-id) still stub — use per-account ledger for now |
 
 #### Period control
 
@@ -224,7 +367,8 @@ Local React state only (**not** saved to `user_profile.home_period_*` yet).
 | `year` | Financial year | `FY {start}–{yy}` (April FY display only) |
 | Custom | Custom range… | Alert: coming with period stats (**not selectable as real range**) |
 
-Period does **not** change account balances or stats today (stats are placeholders).
+Period does **not** change account balances or period stats yet (I/E/T widgets still placeholders until **08**).  
+**Account balances** use domain running balance (opening + all txs for that account).
 
 #### Summary widgets (only if ≥1 account)
 
@@ -237,7 +381,7 @@ Horizontal pages, **2 widgets per page**, swipe + dots.
 | All accounts | Liquid + cards | Liquid + cards |
 | Period income | **Always 0** | Stats soon |
 
-Balance source: `currentBalanceMinor(opening, 0)` — **opening only** until transactions exist.
+Balance source: `listAccountCurrentBalances` → domain `computeRunningBalances` (opening + ordered signed deltas).
 
 Money color: green if >0, soft red if <0, neutral if 0.
 
@@ -247,9 +391,9 @@ Money color: green if >0, soft red if <0, neutral if 0.
 |------|----------|
 | No accounts | `EmptyState` → **Add account** → `/accounts/new` |
 | Has accounts | List of `AccountCard` (variant `home`) in `accounts.sort_order` |
-| Tap card | → `/accounts/{id}/edit` |
+| Tap card | → `/accounts/{id}/ledger` |
 
-Card shows: type, name, emoji icon (or type default), balance, last txn date (or none), period I/E/T cells currently **zero** until txs.
+Card shows: type, name, emoji icon (or type default), **current** balance, last txn date (or none), period I/E/T cells currently **zero** until ticket 08.
 
 #### Load errors
 
@@ -257,7 +401,7 @@ Message + **Try again**.
 
 ---
 
-### 4.4 Settings root — `/(tabs)/settings`
+### 5.4 Settings root — `/(tabs)/settings`
 
 Groups with Copilot accents (blue / orange / green / pink).
 
@@ -286,6 +430,8 @@ Groups with Copilot accents (blue / orange / green / pink).
 | Tags | `N tag(s)` | `/settings/tags` |
 | Payees | `N payee(s)` | `/settings/payees` |
 
+**Not a root tile:** Subcategories (open from Categories → `/settings/subcategories?categoryId=` or bare `/settings/subcategories`).
+
 #### Group: Coming soon (pink, muted, not tappable)
 
 | Tile | Shown value |
@@ -295,7 +441,9 @@ Groups with Copilot accents (blue / orange / green / pink).
 
 ---
 
-### 4.5 Date format — `/settings/date-format`
+### 5.5 Date format — `/settings/date-format`
+
+**UI:** `DisplayFormatPicker` — **live preview** + original grouped radio list; Display-section **orange** accent on preview / selected row / radio.
 
 **Options (single select, auto-save on tap):**
 
@@ -308,25 +456,28 @@ Groups with Copilot accents (blue / orange / green / pink).
 
 **Default:** `DD-MM-YYYY`.  
 **Storage:** profile only; **never** rewrites ledger ISO dates.  
-**Failure:** reverts selection + error text.
+**Load failure:** error + **Retry**. **Save failure:** reverts selection + error text.
 
 ---
 
-### 4.6 Amount format — `/settings/amount-format`
+### 5.6 Amount format — `/settings/amount-format`
 
-| Value | Title in UI | Sample |
-|-------|-------------|--------|
+**UI:** same picker (live ₹ preview + radio list; orange accent).
+
+| Value (stored) | Title in UI | Sample |
+|----------------|-------------|--------|
 | `indian` | Indian (lakhs) | 12,34,567.89 |
 | `western` | USA / International | 1,234,567.89 |
-| `integer` | No decimals | 12,34,568 (grouping still indian-style sample in labels) |
+| `integer` | **No comma separator** | **1234567.89** (2 decimals, no grouping) |
 
 **Default:** `indian`.  
-**Effect:** AmountField keyboard, MoneyText, account forms, Home.  
-**Storage:** still integer **paise** minor units.
+**Effect:** AmountField, MoneyText, calculator commit, account forms, Home.  
+**Storage:** still integer **paise** minor units. Profile key remains `integer` for schema compatibility.  
+**Load failure:** error + **Retry**. **Save failure:** roll back selection + error text.
 
 ---
 
-### 4.7 Settings → Accounts — `/settings/accounts`
+### 5.7 Settings → Accounts — `/settings/accounts`
 
 Manage list (flat, global order = Home order).
 
@@ -336,18 +487,19 @@ Manage list (flat, global order = Home order).
 | Drag | Persist `accounts.sort_order` |
 | + | → `/accounts/new` |
 | Empty | EmptyState → Add account |
-| Tap row | → `/accounts/{id}/edit` |
+| Tap name/type | → `/accounts/{id}/edit` |
+| Tap metrics (Start / Opening / Last / Current) | → `/accounts/{id}/ledger` |
 
 **Row content:** Type (uppercase) · Name · Start date + Opening · Last txn / Current balance.  
-Current balance = opening (no txs).  
-Emoji: account icon or type default via `EmojiIcon`.
+Current balance = domain running balance via `listAccountCurrentBalances`.  
+Emoji: account icon or type default via `EmojiIcon` / `resolveAccountEmoji`.
 
 ---
 
-### 4.8 New account — `/accounts/new`
+### 5.8 New account — `/accounts/new`
 
 Stack title: **New account**.  
-Form: `AccountForm` (see §5). Footer: Cancel · Save (no Delete).
+Form: `AccountForm` (see §6). Footer: Cancel · Save (no Delete).
 
 | Case | Behavior |
 |------|----------|
@@ -360,7 +512,7 @@ Default type: first type in list order (usually Bank after seed).
 
 ---
 
-### 4.9 Edit account — `/accounts/{id}/edit`
+### 5.9 Edit account — `/accounts/{id}/edit`
 
 Stack title: **Edit account**.  
 Footer: Cancel · **Delete** · Save.
@@ -373,7 +525,7 @@ Footer: Cancel · **Delete** · Save.
 | 2 `final` | Final confirm destructive |
 | Confirm final | `deleteAccount` cascade; back on success |
 
-Impact uses `getAccountDeleteImpact` (txn + transfer counts). With no transactions yet, counts are 0.
+Impact uses `getAccountDeleteImpact` (txn + transfer counts). Counts become non-zero once transactions exist.
 
 #### Other cases
 
@@ -384,7 +536,7 @@ Impact uses `getAccountDeleteImpact` (txn + transfer counts). With no transactio
 
 ---
 
-### 4.10 Account types — `/settings/account-types`
+### 5.10 Account types — `/settings/account-types`
 
 | Action | Behavior |
 |--------|----------|
@@ -421,7 +573,7 @@ User may add custom types (optionally card-flagged).
 
 ---
 
-### 4.11 Categories — `/settings/categories`
+### 5.11 Categories — `/settings/categories`
 
 #### Kind filter chips
 
@@ -435,7 +587,7 @@ A→Z / drag / create respect current filter for list + sort scope.
 
 #### Row
 
-Name · kind chip · system badge if Others · subcategory count · open subcategories affordance.
+Emoji · Name · kind chip · system badge if Others · subcategory count · open subcategories affordance.
 
 #### Create / edit (`MasterEditorModal`)
 
@@ -443,14 +595,14 @@ Name · kind chip · system badge if Others · subcategory count · open subcate
 |-------|--------|
 | Name | Required; unique per kind (global) |
 | Kind | SelectField Expense / Income (create defaults from filter) |
-| Icon | Free text **icon key** (Ionicons-style name string), optional |
+| Icon | **`EmojiIconField`** (single emoji), optional |
 
 #### System Others
 
 | Action | Allowed? |
 |--------|----------|
 | Reorder | Yes |
-| Edit | No — Alert explaining catch-all |
+| Edit | No — notice explaining catch-all |
 | Delete | No |
 | Add subcategories | No (blocked on sub screen too) |
 
@@ -466,61 +618,165 @@ WarningDialog shows:
 
 #### Navigate to subs
 
-Opens `/settings/subcategories?categoryId={id}`.
+Opens `/settings/subcategories?categoryId={id}` (scrolls/highlights that parent box).
 
 ---
 
-### 4.12 Subcategories — `/settings/subcategories?categoryId=`
+### 5.12 Subcategories — `/settings/subcategories`
+
+**Layout:** **Grouped by parent category** — each category is a surface box; subs are compact drag tiles inside that box. Category order follows Categories list. Reorder is **within parent only**.
+
+**Shared primitives:** `ManageListToolbar`, `ManageSortableList`, `MasterEditorModal`, `WarningDialog`, `useReorderWriteChain` (non-coalescing multi-group). Grouping + `categoryId` scroll/highlight are the only local special cases.
 
 | Case | Behavior |
 |------|----------|
-| Missing `categoryId` | Error: open from a category |
-| Parent not found | Error |
-| Parent is system Others | Error: cannot have subcategories |
-| Normal parent | Title `{Name} · Subs`; full manage list |
+| Open with `?categoryId=` | Loads all groups; scrolls/highlights that parent |
+| Open without param | Shows all non-blocked parents (kind filter applies) |
+| Parent is system Others | Cannot add subs under Others |
+| Kind filter | All / Expense / Income chips (same family as Categories) |
 
-CRUD: name only. Delete → nulls `transactions.subcategory_id` when txs exist (count shown).  
-Order is **within parent only**.
+CRUD: name + optional emoji (icon normalize at storage write). Parent can be changed in edit modal (SelectField of valid parents; same-kind only on edit).  
+Delete → nulls `transactions.subcategory_id` when txs exist (count shown).  
+Add: **+** on each category box header (toolbar Add hidden).
 
 ---
 
-### 4.13 Payment modes — `/settings/payment-modes`
+### 5.13 Payment modes — `/settings/payment-modes`
 
-Same manage pattern as tags/payees.
+**Implementation:** thin route → `SimpleMasterManageScreen` + `paymentModesManageConfig` (shared with tags/payees). Storage via `simpleMasters` path.
 
 | Field | Rules |
 |-------|--------|
 | Name | Required; unique (global) |
-| Icon | Optional icon key |
+| Icon | Optional emoji (`EmojiIconField`) |
 
-**Delete:** WarningDialog with txn count → clears `payment_mode_id` on those txs (when txs exist).
+**Delete:** WarningDialog with txn count → clears `payment_mode_id` on those txs (when txs exist).  
+**Unique clash:** product “already exists” only on real UNIQUE failures (`isUniqueConstraintError`).
 
 #### Seeded modes
 
-UPI · Card · Net banking · Cash · Wallet (with icon keys).
+UPI 📱 · Card 💳 · Net banking 🏦 · Cash 💵 · Wallet 👛.
 
 ---
 
-### 4.14 Tags — `/settings/tags`
+### 5.14 Tags — `/settings/tags`
+
+**Implementation:** `SimpleMasterManageScreen` + `tagsManageConfig` (name-only; no icon field).  
+**Display:** list / editor / delete copy show `#Name`. **Storage:** `tags.name` is bare (`Personal`, never `#Personal`) via `domain/tags` + `tagInputSchema` transform.
 
 | Field | Rules |
 |-------|--------|
 | Name | Required; unique global |
 
 **Delete:** clears `transaction_tags` links (count shown).  
-**Seed:** empty list (user creates).
+**Seed:** empty list (user creates).  
+**No icon.**
 
 ---
 
-### 4.15 Payees — `/settings/payees`
+### 5.15 Payees — `/settings/payees`
 
-Same as tags (name only).  
+**Implementation:** `SimpleMasterManageScreen` + `payeesManageConfig`. Name + optional emoji.  
 **Delete:** clears `payee_id` on txs.  
 **Seed:** empty.
 
 ---
 
-### 4.16 Hidden / utility routes
+### 5.16 Account ledger — `/accounts/{id}/ledger`
+
+Per-account transaction list with **domain-computed** running balance per line (B1: full-history balance after each line).  
+**L/R padding:** `layout.screenHorizontalPadding` (**12**), same as transaction form.
+
+#### Browse modes
+
+| Mode | Entry | Load |
+|------|--------|------|
+| **By month** (default) | Month list first (not auto-open current month) | Full month when opened |
+| **Recent** | Switch control on screen | First **100** newest; **Load more** adds +100; **no page numbers** |
+
+Switch: **By month | Recent** chips under the account header.
+
+#### Headers
+
+| Place | Content |
+|-------|---------|
+| Top | Account name + **current balance**; **+ Add** → new txn with `accountId` |
+| Nav title | Account name (month list) · month label (`MMMM yyyy`) · “Recent” |
+| Search | Header **search** icon — **stub** only (Alert; real search later) |
+| **Recent only** | **Date range** of all **currently loaded** rows (min–max `transaction_date`, profile date format). **No** period Exp/Inc/Xfer/NET on Recent header |
+| Month detail | Exp / Inc / Xfer / **NET** for that month (+ counts); **Months** control returns to list |
+| Month list row | Month label + Exp / Inc / Xfer / NET with **count next to each amount**; **NET count = all txs in month** |
+
+#### Totals math (T1)
+
+- Domain: `domain/money/ledgerPeriodStats.ts` — sums **signed account `deltaMinor`** by type.
+- **Expense / Income / Transfer(net) / NET**; NET = sum of all deltas in the window; NET count = all txs.
+- **Day headers** (month + Recent): date **same row** as Exp/Inc/Xfer/NET + counts.
+- **Recent day totals (D3):** always from **full calendar day** in account history (not only loaded rows). List may show a subset of that day until Load more.
+
+#### Sort / display
+
+- Engine order: date → time → sort_key → `created_at` (existing §10.6).
+- **Display:** newest first (reverse of chrono). Within day, newest first.
+
+#### Row card (`TransactionLedgerCard`)
+
+| Field | Rule |
+|-------|------|
+| Leading emoji | Sub icon → category icon → ⇄ transfer; blank if none |
+| Category / sub | Income/expense: names; blank if missing. **Transfer (X1):** “Transfer” + **counterparty account name**. Category colored with `moneyFlow.*.solid` |
+| Amount | Signed delta (+ green / − soft red); right column |
+| Running balance | After this line (true full history); **muted** (not polarity-colored) under amount |
+| Notes | Remarks, **max 2 lines**; omit if empty; aligned under title (emoji column reserved) |
+| Payment mode | Small pill chip; omit if empty |
+| **Not on card** | Date (day group only), T-id, payee, tags |
+| Surface | Type tint (`moneyFlow`); border on inner View; **no** left multi-color bar |
+| Density | Tight padding (`space[6]`/`space[8]`); list aims for dense scan (≥10 rows) |
+
+#### Chrome density
+
+| Element | Pattern |
+|---------|---------|
+| L/R pad | `layout.screenHorizontalPadding` (12) |
+| Mode switch | Full-width **segmented** control (By month / Recent) |
+| Account name | Omitted in body when stack title already is the account (month list); shown when title is month/Recent |
+| Day header | Date **pill** + **inline** E/I/X/N totals (same row, shrinks with `adjustsFontSizeToFit`) |
+| Month list | Compact surface cards; 4 equal-width Exp/Inc/Xfer/NET cells; chevron |
+| Totals component | `LedgerPeriodTotalsRow` — `default` / `compact` grid, or `inline` for days |
+
+Tap row → `/transactions/{id}/edit`.  
+Empty → EmptyState → Add transaction.  
+Transfer rows appear on **both** account ledgers with opposite signed deltas + each side’s counterparty name.
+
+---
+
+### 5.17 New transaction — `/transactions/new`
+
+Stack title: **New transaction**. Optional `?accountId=` preselects account.
+
+Form: `TransactionForm` — see §6a. Footer: Cancel · Save.
+
+| Case | Behavior |
+|------|----------|
+| Save OK | SQLite create + T-id allocate; navigate back |
+| Validation fail | WarningDialog notice (matrix / amounts / accounts) |
+| Save fail | Notice; stay on form |
+
+---
+
+### 5.18 Edit transaction — `/transactions/{id}/edit`
+
+Stack title: **Edit transaction**. Footer: Cancel · **Delete** · Save.
+
+| Case | Behavior |
+|------|----------|
+| Save OK | Update (display_id unchanged); back |
+| Delete confirm | WarningDialog → hard delete; children `linked_transaction_id` cleared; T-id never reused |
+| Missing id | Error state |
+
+---
+
+### 5.19 Hidden / utility routes
 
 | Route | Behavior |
 |-------|----------|
@@ -529,7 +785,7 @@ Same as tags (name only).
 
 ---
 
-## 5. Account form field matrix (`AccountForm`)
+## 6. Account form field matrix (`AccountForm`)
 
 Used by New + Edit account.
 
@@ -537,12 +793,12 @@ Used by New + Edit account.
 |-------|---------|-----------------|-------|
 | **Name** | Yes | Free text | Required on save |
 | **Type** | Yes | SelectField of account types in `sort_order` + **None** | CC badge if type is card-kind |
-| **Opening balance** / **Outstanding amount** | Yes | AmountField | Label switches when type is card-kind |
+| **Opening balance** / **Outstanding amount** | Yes | AmountField → calculator | Label switches when type is card-kind |
 | **As-of date** | Yes | DateField | Defaults to **today** on new |
-| **Credit limit** | Card only | AmountField optional | Cleared if type not card |
+| **Credit limit** | Card only | AmountField → calculator (optional) | Cleared if type not card |
 | **Billing cycle day** | Card only | 1–31 number | Live helper: statement period text |
 | **Payment grace period** | Card only | 1–45 days after statement | Live helper: example due date |
-| **Icon** | Yes | One emoji grapheme | Red × clears; type-default used on lists when empty |
+| **Icon** | Yes | `EmojiIconField` | Red × clears; type-default used on lists when empty |
 
 #### Card-kind detection
 
@@ -561,58 +817,235 @@ Keyboard-aware scroll keeps fields above sticky footer.
 
 ---
 
-## 6. Domain & storage behaviors (non-UI)
+## 6a. Transaction form field matrix (`TransactionForm`)
 
-### 6.1 Modules (seams)
+Used by **New + Edit** transaction (one form — no layout fork). Ticket **05a** layout Option A.
+
+**Density:** form scroll horizontal inset `layout.screenHorizontalPadding` (12px); Screen body padding flushed so the form owns inset.  
+**Type wash:** `moneyFlow.*.screenTint` app-wide (~2–3× prior 0.08 alpha; expense `0.22`, income/transfer `0.18`).  
+**Icons:** account options use `resolveAccountEmoji` (type-default when empty); category/sub/mode/payee use `resolveMasterEmoji` in labels — same as rest of app, no custom side-well chrome.
+
+| Field | Expense | Income | Transfer | Notes |
+|-------|---------|--------|----------|-------|
+| **Account** | Required (outflow) | Required (inflow) | Required (outflow source) | Label always **Account**; SelectField + **gear** → Settings Accounts; above type chips |
+| **Type chips** | Expense / Income / Transfer | | | **Fixed position**; clears category when type family changes |
+| **Shared box** | **Category · Subcategory** | **Category · Subcategory** | **From · To** | One outer card; two stacked embedded SelectFields; **no** mini-labels inside; one `FieldLabel` + gear |
+| ↳ box row 1 | Category (required on save) | Category | **From** = disabled mirror of Account | Placeholders: Category / From |
+| ↳ box row 2 | Subcategory optional | Subcategory optional | **To** editable; options **exclude** From | Sub disabled (grey well) when no category; To ≠ From on save |
+| **Amount** | Calculator (signed OK) | Calculator (signed OK) | Calculator **> 0** on save | Full width; no gear |
+| **Date** | DateField | DateField | DateField | Full width **own row** (not beside amount); ISO storage; profile display |
+| **Payment mode** \| **Payee** | Optional \| optional | Optional \| optional | Optional \| optional | **Side by side**; each SelectField + gear → Settings list |
+| **Payee label** | Payee / Merchant | Payer / Source | Payee / Payer (Optional) | Same `payees` master (§10.4a) |
+| **Remarks** | Large multiline | Large multiline | Large multiline | **Above** Tags; no gear |
+| **Tags** | MultiSelectPillRow | MultiSelectPillRow | MultiSelectPillRow | Title + gear; **pill strip** with compact **+ Choose** + selected chips + chevron (visually not DateField); no typing; sheet only; order = `sort_order` |
+| **Cashback %** | Optional | Optional | Hidden | After Tags; stored as basis points |
+| **Link to original** | Placeholder | Placeholder | Placeholder | Ticket **07** |
+| **Reconciled** | Placeholder | Placeholder | Placeholder | Ticket **07** |
+
+#### Master gears (title line only)
+
+| Title | Opens (manage list root; user uses **+** to add) |
+|--------|--------------------------------------------------|
+| Account | `/settings/accounts` |
+| Category · Subcategory | `/settings/categories` |
+| From · To | `/settings/accounts` |
+| Payment mode | `/settings/payment-modes` |
+| Payee (dynamic label) | `/settings/payees` |
+| Tags | `/settings/tags` |
+
+**No gear** on: Amount, Date, Remarks, Cashback %, type chips, placeholders.  
+**Round-trip:** `push` manage list → Back returns to same New/Edit screen; form draft preserved in `TransactionForm` state; parent reloads masters via `useFocusEffect` (does not remount form / wipe draft).
+
+#### Footer (matches AccountForm)
+
+Shared `FormFooter` (AccountForm + TransactionForm): hairline top; equal vertical pad around pills; bottom safe-area owned by the footer (Screen omits `bottom` edge) so Cancel/Save sit in the middle of the bottom chrome; `BUTTON_HEIGHT` soft pills laid out like **FloatingTabBar** (`space-evenly`). Transaction form uses solid navy shelf so type wash does not bleed under the buttons.
+
+| Button | New | Edit |
+|--------|-----|------|
+| Cancel (`warning`) | Yes | Yes |
+| Delete (`danger`) | No | Yes → one confirm |
+| Save (`success`) | Yes | Yes |
+
+Save honesty: success only after SQLite confirms. Pure `buildTransactionInput` before storage.
+
+#### Amount / balance rules (domain)
+
+- Asset: income +, expense − (negative expense refund +), transfer out − / in +.  
+- Credit card: spend + outstanding, payment transfer to card −, overpay may go negative.  
+- Running balance: never stored as authority; `computeRunningBalances` on read.  
+- Display ids: `T-000001`… from `user_profile.next_display_txn_seq`; never reuse after delete.
+
+---
+
+## 6b. Form field title → control spacing (as-built checklist)
+
+**Rule (single source of truth):** The gap between a field **title** and its **control** is owned only by `FieldLabel` (`ui/components/FieldLabel.tsx`).
+
+| Token / style | Value | Notes |
+|---------------|-------|--------|
+| Label type | `fontSize.fieldLabel` (14) | Uppercase name; optional `(hint)` same line |
+| **Title → control gap** | **`space[3]` (3px)** | `FieldLabel` row `marginBottom` only (was `space[6]`; halved for denser forms) |
+| Field-to-field stack gap | `marginBottom` on each field wrap (usually `space[16]`) | Separate from title→control |
+
+**Do not** put parent `gap` / extra margin **between** a `FieldLabel` and its control. If a parent uses `gap` (e.g. modal body), **wrap** label + control so the flex gap does not stack on top of `FieldLabel`.
+
+### Shared field components (all use `FieldLabel`)
+
+| Component | Path | Label source | Status |
+|-----------|------|--------------|--------|
+| **FieldLabel** | `ui/components/FieldLabel.tsx` | — | SSOT for title type + title→control gap; optional **gear** (`onGearPress`) on title line only |
+| **TextField** | `ui/components/TextField.tsx` | props `label` / `hint` | ✅ gap = `FieldLabel` only |
+| **AmountField** | `ui/components/AmountField.tsx` | props `label` / `hint` | ✅ |
+| **DateField** | `ui/components/DateField.tsx` | props `label` / `hint` | ✅ |
+| **SelectField** | `ui/components/SelectField.tsx` | props `label` / `hint` / optional gear | ✅; `hideLabel` + `embedded` + `dense` for pair box rows |
+| **MultiSelectPillRow** | `ui/components/MultiSelectPillRow.tsx` | props `label` + optional gear | ✅ +Choose pill strip + chips (ticket 05a) |
+| **EmojiIconField** | `ui/components/EmojiIconField.tsx` | fixed `Icon (any emoji)` | ✅ label outside `controlBlock` so wrap/picker `gap` does not stack |
+| **MasterEditorModal Name** | `ui/components/MasterEditorModal.tsx` | fixed `Name` | ✅ label + input wrapped; body `gap` is field-to-field only |
+
+### Screen / surface checklist (every title-above-control field)
+
+Use this when adding fields or auditing density. Every row must go through a shared component above (or call `FieldLabel` the same way).
+
+#### Accounts
+
+| Screen / surface | Fields with title above control | Via |
+|------------------|---------------------------------|-----|
+| New account `/accounts/new` | Name, Type, Opening/Outstanding, As-of date, card fields, Icon | `AccountForm` → shared fields |
+| Edit account `/accounts/[id]/edit` | same | `AccountForm` |
+
+| AccountForm field | Component |
+|-------------------|-----------|
+| Name | `TextField` |
+| Type | `SelectField` |
+| Opening balance / Outstanding amount | `AmountField` |
+| As-of date | `DateField` |
+| Credit limit (card) | `AmountField` |
+| Billing cycle day (card) | `TextField` |
+| Payment grace period (card) | `TextField` |
+| Icon | `EmojiIconField` |
+
+#### Transactions
+
+| Screen / surface | Fields with title above control | Via |
+|------------------|---------------------------------|-----|
+| New transaction `/transactions/new` | Account, Category · Subcategory **or** From · To, Amount, Date, Payment mode, Payee, Remarks, Tags, Cashback % | `TransactionForm` |
+| Edit transaction `/transactions/[id]/edit` | same | `TransactionForm` |
+
+| TransactionForm field | Component | Notes |
+|-----------------------|-----------|--------|
+| Account | `SelectField` + gear | Always label **Account** |
+| Category · Subcategory / From · To | `FieldLabel` + pair chrome + embedded `SelectField`s | One title; rows hide own labels |
+| Amount | `AmountField` | Full width |
+| Date | `DateField` | Full width, own row |
+| Payment mode | `SelectField` + gear | Half row with Payee |
+| Payee / Payer (label by type) | `SelectField` + gear | Half row with Payment mode |
+| Remarks | `TextField` | Above Tags |
+| Tags | `MultiSelectPillRow` + gear | +Choose pill strip + chips (no typing) |
+| Cashback % | `TextField` | Expense/income only |
+
+**Not title→control fields** (different pattern; not in this gap rule): Expense/Income/Transfer **type chips**; Link/Reconciled **placeholders**.
+
+#### Masters (create/edit modals)
+
+| Screen | Title→control fields | Via |
+|--------|----------------------|-----|
+| Payees `/settings/payees` | Name, Icon | `SimpleMasterManageScreen` → `MasterEditorModal` + `EmojiIconField` |
+| Payment modes `/settings/payment-modes` | Name, Icon | same |
+| Tags `/settings/tags` | Name (`#` prefix in shell) | same (`showIcon: false`) |
+| Categories `/settings/categories` | Name, Kind, Icon | `MasterEditorModal` + `SelectField` + `EmojiIconField` |
+| Subcategories `/settings/subcategories` | Name, Category, Icon | `MasterEditorModal` + `SelectField` + `EmojiIconField` |
+| Account types `/settings/account-types` | Name | `MasterEditorModal` |
+
+| Account types extra | Pattern | Notes |
+|---------------------|---------|--------|
+| Credit card behaviour | **Inline** row: text left + `Toggle` right | **Not** title-above-control; does not use `FieldLabel` gap |
+
+#### Display settings (out of scope for this gap)
+
+| Screen | UI | Why excluded |
+|--------|-----|--------------|
+| Date format `/settings/date-format` | `DisplayFormatPicker` | Live preview + radio list; no `FieldLabel` stack |
+| Amount format `/settings/amount-format` | same | same |
+
+### Layout anti-patterns (fixed / avoid)
+
+| Anti-pattern | Where it showed up | Fix |
+|--------------|--------------------|-----|
+| Parent `gap` between `FieldLabel` and control | `MasterEditorModal` body | Wrap Name label + input in one child |
+| Wrap `gap` including `FieldLabel` | `EmojiIconField` | `FieldLabel` outside `controlBlock`; gap only among field + quick picks |
+
+### Change checklist (when adding a form field)
+
+1. Prefer an existing shared field (`TextField`, `AmountField`, `DateField`, `SelectField`, `MultiSelectPillRow`, `EmojiIconField`).  
+2. If you need a custom control, render `<FieldLabel label="…" />` then the control in the **same** non-gapped parent (or rely only on `FieldLabel`’s `marginBottom`).  
+3. Do **not** hardcode uppercase field titles or a second title→control margin.  
+4. Update **this §6b table** for the new field/screen.  
+5. To retune density app-wide, change **only** `FieldLabel`’s `marginBottom` (`space[3]` today).
+
+---
+
+## 7. Domain & storage behaviors (non-UI)
+
+### 7.1 Modules (seams)
 
 | Module | Owns | Does not own |
 |--------|------|--------------|
-| `domain/money` | Minor units, display formats, current balance helper | SQLite, screens |
+| `domain/money` | Minor units, display formats, running balance, calculator eval | SQLite, screens |
 | `domain/dates` | ISO parse/format, statement period, payment grace | UI chrome |
 | `domain/listOrder` | Dense order assign, A→Z order lists | SQL |
 | `domain/masters` | Others guards, subcategory match | Cascades |
-| `storage/local` | SQLite CRUD, seeds, reorder SQL, Zod at write | Business inventing in screens |
+| `storage/local` | SQLite CRUD incl. transactions + T-id, seeds, reorder | Business inventing in screens |
 | `storage/mode` | AsyncStorage mode + React context | Ledger data |
+| `ui/emoji` | Normalize/resolve emoji | Persistence |
 
-### 6.2 Money storage
+### 7.2 Money storage
 
 - Always **integer minor units** (paise).  
-- UI converts at boundary.  
-- Never IEEE float as authority.
+- UI converts at boundary (calculator → minor on form save).  
+- Never IEEE float as authority.  
+- Running balance is **computed**, not a stored ledger column.
 
-### 6.3 Schema version
+### 7.3 Schema version
 
-`SCHEMA_VERSION = 5` in `storage/local/schema.ts`:
+`SCHEMA_VERSION = 7` in `storage/local/schema.ts`:
 
 | v | Content |
 |---|---------|
 | 3+ | Date/amount display on profile |
 | 4+ | account_types; free-text accounts.type |
 | 5+ | sort_order on master tables |
+| 6+ | emoji icon on subcategories + payees; masters use emoji (not Ionicons keys as authority) |
+| 7+ | `cashback_rates` master (`percent_bp`, `account_id` ready for Individual); scope type `cashback_rate` |
 
-Tables exist for transactions/recurring but **no product UI** yet.
+Transactions store `cashback_percent_bp` only — **not** a FK to `cashback_rates`. Cashback ₹ is computed (`amount × %`), never stored as authority.
 
-### 6.4 Seeds (first run / ensure)
+### 7.4 Seeds (first run / ensure)
 
 | Entity | Seeded |
 |--------|--------|
 | Account types | Bank, Cash, Wallet, Credit card (system) |
-| Categories | Others×2 (system) + Food (+ Groceries, Dining out), Transport, Rent, Shopping, Bills, Health, Entertainment, Salary, Freelance, Interest |
-| Payment modes | UPI, Card, Net banking, Cash, Wallet |
+| Categories | Others×2 (system) + Food (+ Groceries 🛒, Dining out 🍽️), Transport 🚗, Rent 🏠, Shopping 🛒, Bills 🧾, Health 🏥, Entertainment 🎬, Salary 💰, Freelance 👔, Interest 📈 |
+| Payment modes | UPI 📱, Card 💳, Net banking 🏦, Cash 💵, Wallet 👛 |
+| Cashback rates | 1%, 2%, 3%, 4%, 5% (global; user-editable) |
 | Tags / payees | Empty |
 | Accounts | Empty |
-| Master scope settings | 5 × global (in seed plan) |
+| Master scope settings | 6 × global (incl. cashback_rate) |
 
 `ensureStarterMasters` is **idempotent**: only inserts starters if user list empty (does not re-add after user deletes all).
 
-### 6.5 Data mode persistence quirk
+### 7.5 Data mode persistence quirk
 
 Mode is still in **AsyncStorage** (`em:data_mode`) for gatekeeping onboarding.  
-Profile row also has `data_mode` in SQLite after DB init — product path is Offline SQLite CRUD regardless of Online selection until ticket 11.
+Profile row also has `data_mode` in SQLite after DB init — product path is offline SQLite CRUD regardless of Online selection until ticket 11.
+
+### 7.6 Write safety
+
+- All writers should go through `runDbWrite` so BEGIN/COMMIT do not interleave.  
+- `withDbTransaction` avoids double-ROLLBACK errors on expo-sqlite.
 
 ---
 
-## 7. Screen × option quick reference
+## 8. Screen × option quick reference
 
 ### Settings tiles summary
 
@@ -620,9 +1053,9 @@ Profile row also has `data_mode` in SQLite after DB init — product path is Off
 |-------|------|-------------------------|
 | Data | Storage mode | Offline \| Online (read-only display) |
 | Data | Currency | ₹ · INR only |
-| Display | Date format | 4 formats (§4.5) |
-| Display | Amount format | 3 formats (§4.6) |
-| Masters | 6 lists | Full CRUD + order (see §4.7–4.15) |
+| Display | Date format | 4 formats (§5.5) |
+| Display | Amount format | 3 formats (§5.6) |
+| Masters | 6 lists | Full CRUD + order (see §5.7–5.15); subs nested |
 | Soon | FY / PIN | Display only |
 
 ### Home period options
@@ -639,7 +1072,7 @@ Expense · Income (filter + create)
 
 ---
 
-## 8. Explicitly not implemented (user-visible)
+## 9. Explicitly not implemented (user-visible)
 
 Do not document these as working:
 
@@ -665,15 +1098,17 @@ Schema columns may already exist for some of the above (prepared for later ticke
 
 ---
 
-## 9. Implementation tickets map (rough)
+## 10. Implementation tickets map (rough)
 
 | Ticket | As-built |
 |--------|----------|
 | 01 Shell + mode + theme | Done |
 | 02 Schema + money helpers | Done |
 | 03 / 03b Accounts + types + Settings IA | Done |
-| 04 Masters Global + Others | **Done** (manage UI + storage + seeds) |
-| 05 Transactions | Not started |
+| 04 Masters Global + Others | **Done** (manage UI + storage + seeds + emoji v6) |
+| 04a–04d Maintainability prefactor | **Done** (icon write boundary, simpleMasters DRY, shared manage UI, subs primitives, unique errors, format load honesty) |
+| 05 Transactions | **Done** (CRUD, running balance, calculator, ledger, T-ids) |
+| 05a Transaction form layout + master gears | **Done** — layout Option A, stronger type wash, tags Choose button, FieldLabel gears, AccountForm footer; see §6a |
 | 06 Individual scope | Not started |
 | 07 Refund link / reconcile | Not started |
 | 08 Home period stats (full) | Partial (period UI only) |
@@ -681,11 +1116,11 @@ Schema columns may already exist for some of the above (prepared for later ticke
 | 10 Recurring | Not started |
 | 11 Online auth/sync | Not started |
 | 12 Freemium | Not started |
-| 13 Deletes polish / PIN | Partial (account delete shipped) |
+| 13 Deletes polish / PIN | Partial (account + master deletes shipped) |
 
 ---
 
-## 10. How maintainers should update this file
+## 11. How maintainers should update this file
 
 **Mandatory** per **`PRD/PRD.md` §0.1** — same body of work as the code change.
 
@@ -693,28 +1128,35 @@ When you ship a screen or change behavior:
 
 1. Update the **Status matrix** (§1).  
 2. Update that **screen section** (options tables + edge cases).  
-3. Update **§8 Not implemented** if something moved from stub → shipped.  
+3. Update **§9 Not implemented** if something moved from stub → shipped.  
 4. Bump **Last inventory** date at top.  
-5. Do **not** rewrite PRD for as-built notes — PRD stays requirements.  
-6. Do **not** create a second as-built file.
+5. Update **§3 Architecture** if seams or module depth changed.  
+6. Do **not** rewrite PRD for as-built notes — PRD stays requirements.  
+7. Do **not** create a second as-built file.
 
 **Done definition:** code + (tests if required) + this file current.  
 **Suggested commit note:** “Updated IMPLEMENTATION.md for [screen/area].”
 
 ---
 
-## 11. File index (code)
+## 12. File index (code)
 
 | Concern | Path |
 |---------|------|
 | Routes | `app/**` |
 | UI components | `ui/components/**` |
+| UI hooks | `ui/hooks/**` |
+| Emoji normalize | `ui/emoji/**` |
 | Tokens | `ui/theme/tokens.ts` |
 | Domain | `domain/{money,dates,listOrder,masters}` |
 | SQLite | `storage/local/**` |
 | Mode | `storage/mode/**` |
-| Requirements | `PRD/PRD.md` |
+| Requirements | `PRD/PRD.md` (v4.17) |
+| Module depth | `PRD/PRD.md` §6.4 |
 | UI design rules | `PRD/PRD.md` §28 |
+| Design overrides | `PRD/design-app.md`, `PRD/design-auth.md` |
+| Working UI notes | `prototype/ui-screens/UI_DECISIONS.md` |
+| Tickets | `.scratch/phase-a/` |
 
 ---
 

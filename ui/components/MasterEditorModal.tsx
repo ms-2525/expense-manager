@@ -1,20 +1,21 @@
 /**
  * Shared create/edit modal chrome for master lists
  * (soft Cancel · Delete · Save — §28.4–28.5).
+ *
+ * Soft keyboard + clamp/scroll: owned by `CenteredOverlay`.
+ * Name + icon preview: `TextField` list-row mode; icon pick: `EmojiIconField`
+ * without a left well (preview lives on the name row only).
  */
 
 import { type ReactNode } from 'react';
-import {
-  Modal,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/ui/components/Button';
-import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
+import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
+import { EmojiIconField } from '@/ui/components/EmojiIconField';
+import { TextField } from '@/ui/components/TextField';
+import { resolveMasterEmoji } from '@/ui/emoji/masterEmoji';
+import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
 
 export type MasterEditorModalProps = {
   visible: boolean;
@@ -23,12 +24,22 @@ export type MasterEditorModalProps = {
   onChangeName: (value: string) => void;
   nameEditable?: boolean;
   namePlaceholder?: string;
+  /** Field title — default "Name"; cashback rates use "Percentage". */
+  nameLabel?: string;
+  /**
+   * Fixed prefix shown before the name (e.g. `#` for tags).
+   * Not part of the controlled `name` value — parent stores bare text.
+   */
+  namePrefix?: string;
+  /** Trailing adornment inside the field (e.g. `%`). */
+  nameSuffix?: string;
+  nameKeyboardType?: TextFieldKeyboardType;
+  nameAutoCapitalize?: 'none' | 'sentences' | 'words' | 'characters';
   systemNote?: string | null;
-  /** Optional Ionicons key field (masters store keys, not account emoji). */
-  showIconKey?: boolean;
-  iconKey?: string;
-  onChangeIconKey?: (value: string) => void;
-  iconKeyPlaceholder?: string;
+  /** Optional single-emoji icon (same control as Accounts). */
+  showIcon?: boolean;
+  icon?: string;
+  onChangeIcon?: (value: string) => void;
   /** Extra fields (kind SelectField, manage-subs link, etc.). */
   children?: ReactNode;
   busy: boolean;
@@ -38,6 +49,15 @@ export type MasterEditorModalProps = {
   onDelete?: () => void;
 };
 
+type TextFieldKeyboardType =
+  | 'default'
+  | 'number-pad'
+  | 'decimal-pad'
+  | 'numeric'
+  | 'email-address'
+  | 'phone-pad'
+  | 'url';
+
 export function MasterEditorModal({
   visible,
   title,
@@ -45,11 +65,15 @@ export function MasterEditorModal({
   onChangeName,
   nameEditable = true,
   namePlaceholder = 'Name',
+  nameLabel = 'Name',
+  namePrefix,
+  nameSuffix,
+  nameKeyboardType,
+  nameAutoCapitalize = 'words',
   systemNote,
-  showIconKey = false,
-  iconKey = '',
-  onChangeIconKey,
-  iconKeyPlaceholder = 'e.g. card-outline',
+  showIcon = false,
+  icon = '',
+  onChangeIcon,
   children,
   busy,
   showDelete = false,
@@ -58,91 +82,73 @@ export function MasterEditorModal({
   onDelete,
 }: MasterEditorModalProps) {
   return (
-    <Modal
+    <CenteredOverlay
       visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={onCancel}
+      onDismiss={onCancel}
+      dismissOnBackdrop={!busy}
+      bodyStyle={styles.body}
     >
-      <Pressable style={styles.modalBackdrop} onPress={onCancel} />
-      <View style={styles.modalCard}>
-        <Text style={styles.modalTitle}>{title}</Text>
-        <Text style={styles.fieldLabel}>Name</Text>
-        <TextInput
-          value={name}
-          onChangeText={onChangeName}
-          editable={!busy && nameEditable}
-          placeholder={namePlaceholder}
-          placeholderTextColor={colors.textMuted}
-          style={[styles.input, !nameEditable && styles.inputDisabled]}
-          autoCapitalize="words"
+      <Text style={styles.modalTitle}>{title}</Text>
+      <TextField
+        dense
+        label={nameLabel}
+        value={name}
+        onChangeText={onChangeName}
+        editable={!busy && nameEditable}
+        placeholder={namePlaceholder}
+        autoCapitalize={nameAutoCapitalize}
+        keyboardType={nameKeyboardType}
+        prefix={namePrefix}
+        prefixVariant={namePrefix ? 'accent' : 'soft'}
+        suffix={nameSuffix}
+        listRowPreview={showIcon}
+        leadingEmoji={showIcon ? resolveMasterEmoji(icon) : undefined}
+        accessibilityLabel={
+          namePrefix ? `${nameLabel}, starts with ${namePrefix}` : nameLabel
+        }
+      />
+      {systemNote ? <Text style={styles.systemNote}>{systemNote}</Text> : null}
+      {children}
+      {showIcon && onChangeIcon ? (
+        <EmojiIconField
+          value={icon}
+          onChange={onChangeIcon}
+          editable={!busy}
         />
-        {systemNote ? (
-          <Text style={styles.systemNote}>{systemNote}</Text>
-        ) : null}
-        {children}
-        {showIconKey ? (
-          <>
-            <Text style={styles.fieldLabel}>Icon key (optional)</Text>
-            <TextInput
-              value={iconKey}
-              onChangeText={onChangeIconKey}
-              editable={!busy}
-              placeholder={iconKeyPlaceholder}
-              placeholderTextColor={colors.textMuted}
-              style={styles.input}
-              autoCapitalize="none"
-              autoCorrect={false}
-            />
-            <Text style={styles.systemNote}>
-              Ionicons name shown once as a leading glyph in pickers.
-            </Text>
-          </>
-        ) : null}
-        <View style={styles.modalActions}>
+      ) : null}
+      <View style={styles.modalActions}>
+        <Button
+          label="Cancel"
+          variant="warning"
+          onPress={onCancel}
+          disabled={busy}
+          style={styles.modalBtn}
+        />
+        {showDelete && onDelete ? (
           <Button
-            label="Cancel"
-            variant="warning"
-            onPress={onCancel}
+            label="Delete"
+            variant="danger"
+            onPress={onDelete}
             disabled={busy}
             style={styles.modalBtn}
           />
-          {showDelete && onDelete ? (
-            <Button
-              label="Delete"
-              variant="danger"
-              onPress={onDelete}
-              disabled={busy}
-              style={styles.modalBtn}
-            />
-          ) : null}
-          <Button
-            label="Save"
-            variant="success"
-            onPress={onSave}
-            loading={busy}
-            disabled={busy}
-            style={styles.modalBtn}
-          />
-        </View>
+        ) : null}
+        <Button
+          label="Save"
+          variant="success"
+          onPress={onSave}
+          loading={busy}
+          disabled={busy}
+          style={styles.modalBtn}
+        />
       </View>
-    </Modal>
+    </CenteredOverlay>
   );
 }
 
 const styles = StyleSheet.create({
-  modalBackdrop: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(0, 0, 0, 0.55)',
-  },
-  modalCard: {
-    marginHorizontal: space[20],
-    marginTop: '30%',
+  body: {
     padding: space[16],
-    borderRadius: radii.card,
-    backgroundColor: colors.surface,
-    borderWidth: 1.5,
-    borderColor: colors.strokeStrong,
     gap: space[10],
   },
   modalTitle: {
@@ -151,29 +157,10 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
     marginBottom: space[4],
   },
-  fieldLabel: {
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.md,
-    color: colors.textSecondary,
-  },
-  input: {
-    borderRadius: radii.md,
-    borderWidth: 1.5,
-    borderColor: colors.strokeStrong,
-    backgroundColor: colors.background,
-    paddingHorizontal: space[14],
-    paddingVertical: space[12],
-    fontFamily: fonts.medium,
-    fontSize: fontSize.base,
-    color: colors.textPrimary,
-  },
-  inputDisabled: {
-    opacity: 0.65,
-  },
   systemNote: {
     fontFamily: fonts.regular,
     fontSize: fontSize.sm,
-    color: colors.textMuted,
+    color: colors.textSoft,
   },
   modalActions: {
     flexDirection: 'row',

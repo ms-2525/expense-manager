@@ -34,6 +34,7 @@ import {
   WarningDialog,
   type WarningDetail,
 } from '@/ui/components/WarningDialog';
+import { leaveAfterMutation } from '@/ui/navigation/leaveAfterMutation';
 import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
 
 type DeleteStep = 'impact' | 'final';
@@ -121,12 +122,11 @@ export default function EditAccountScreen() {
     try {
       const db = await openAppDatabase();
       await updateAccount(db, userId, id, input);
-      router.back();
+      leaveAfterMutation(() => router.back());
     } catch (e) {
       const message =
         e instanceof Error ? e.message : 'Could not save account.';
       setError(message);
-    } finally {
       setSaving(false);
     }
   }
@@ -200,12 +200,10 @@ export default function EditAccountScreen() {
     try {
       const db = await openAppDatabase();
       await deleteAccount(db, userId, id);
-      setDeleteStep(null);
-      router.back();
+      leaveAfterMutation(() => router.back());
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not delete account.');
       setDeleteStep(null);
-    } finally {
       setDeleting(false);
     }
   }
@@ -230,8 +228,9 @@ export default function EditAccountScreen() {
     );
   }
 
+  // Bottom inset owned by FormFooter so Cancel/Save sit centered in the shelf.
   return (
-    <Screen edges={['left', 'right', 'bottom']} contentStyle={styles.body}>
+    <Screen edges={['left', 'right']} contentStyle={styles.body}>
       <AccountForm
         initial={account}
         accountTypes={accountTypes}

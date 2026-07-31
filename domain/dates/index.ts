@@ -1,5 +1,6 @@
 export {
   assertIsoDate,
+  calendarDaysFromToday,
   DATE_DISPLAY_FORMATS,
   DEFAULT_DATE_DISPLAY_FORMAT,
   DateFormatError,
@@ -13,12 +14,32 @@ export {
   parseDisplayDateToIso,
   parseIsoDate,
   partsToIso,
+  relativeDayFromToday,
   roundTripIsoThroughDisplay,
   todayIsoLocal,
   weekdayShortFromIso,
   type CalendarParts,
   type DateDisplayFormat,
+  type RelativeDayFromToday,
 } from './calendarDate';
+
+export {
+  assertTransactionTime,
+  DEFAULT_TIME_DISPLAY_FORMAT,
+  formatHmForDisplay,
+  hmToParts,
+  hour12To24,
+  hour24To12,
+  isTimeDisplayFormat,
+  nowLocalTimeHm,
+  parseTimeToHm,
+  partsToHm,
+  TIME_DISPLAY_FORMAT_LABELS,
+  TIME_DISPLAY_FORMATS,
+  timeInputPlaceholder,
+  TRANSACTION_TIME_PATTERN,
+  type TimeDisplayFormat,
+} from './transactionTime';
 
 export {
   parseBillingCycleDayInput,

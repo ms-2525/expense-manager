@@ -12,8 +12,12 @@ import {
 
 import {
   DEFAULT_DATE_DISPLAY_FORMAT,
+  DEFAULT_TIME_DISPLAY_FORMAT,
+  formatHmForDisplay,
   formatIsoForDisplay,
+  TIME_DISPLAY_FORMAT_LABELS,
   type DateDisplayFormat,
+  type TimeDisplayFormat,
 } from '@/domain/dates';
 import {
   AMOUNT_DISPLAY_FORMAT_LABELS,
@@ -23,6 +27,7 @@ import {
 import {
   listAccounts,
   listAccountTypes,
+  listCashbackRates,
   listCategories,
   listPayees,
   listPaymentModes,
@@ -41,10 +46,12 @@ import {
   radii,
   settingsSectionAccents,
   space,
+  textStyles,
   type SettingsSectionAccent,
 } from '@/ui/theme/tokens';
 
 const SAMPLE_ISO = '2026-01-05';
+const SAMPLE_HM = '14:30';
 
 function countLabel(n: number, singular: string, plural: string): string {
   return n === 1 ? `1 ${singular}` : `${n} ${plural}`;
@@ -57,6 +64,9 @@ export default function SettingsScreen() {
   const [dateFormat, setDateFormat] = useState<DateDisplayFormat>(
     DEFAULT_DATE_DISPLAY_FORMAT,
   );
+  const [timeFormat, setTimeFormat] = useState<TimeDisplayFormat>(
+    DEFAULT_TIME_DISPLAY_FORMAT,
+  );
   const [amountFormat, setAmountFormat] = useState<AmountDisplayFormat>(
     DEFAULT_AMOUNT_DISPLAY_FORMAT,
   );
@@ -66,6 +76,7 @@ export default function SettingsScreen() {
   const [modeSummary, setModeSummary] = useState('—');
   const [tagSummary, setTagSummary] = useState('—');
   const [payeeSummary, setPayeeSummary] = useState('—');
+  const [cashbackSummary, setCashbackSummary] = useState('—');
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
@@ -75,18 +86,28 @@ export default function SettingsScreen() {
     }
     try {
       const db = await openAppDatabase();
-      const [profile, types, accounts, categories, modes, tags, payees] =
-        await Promise.all([
-          getUserProfile(db, userId),
-          listAccountTypes(db, userId),
-          listAccounts(db, userId),
-          listCategories(db, userId),
-          listPaymentModes(db, userId),
-          listTags(db, userId),
-          listPayees(db, userId),
-        ]);
+      const [
+        profile,
+        types,
+        accounts,
+        categories,
+        modes,
+        tags,
+        payees,
+        cashbackRates,
+      ] = await Promise.all([
+        getUserProfile(db, userId),
+        listAccountTypes(db, userId),
+        listAccounts(db, userId),
+        listCategories(db, userId),
+        listPaymentModes(db, userId),
+        listTags(db, userId),
+        listPayees(db, userId),
+        listCashbackRates(db, userId),
+      ]);
       if (profile) {
         setDateFormat(profile.dateDisplayFormat);
+        setTimeFormat(profile.timeDisplayFormat);
         setAmountFormat(profile.amountDisplayFormat);
       }
       setTypeSummary(countLabel(types.length, 'type', 'types'));
@@ -97,6 +118,9 @@ export default function SettingsScreen() {
       setModeSummary(countLabel(modes.length, 'mode', 'modes'));
       setTagSummary(countLabel(tags.length, 'tag', 'tags'));
       setPayeeSummary(countLabel(payees.length, 'payee', 'payees'));
+      setCashbackSummary(
+        countLabel(cashbackRates.length, 'rate', 'rates'),
+      );
     } finally {
       setLoading(false);
     }
@@ -118,6 +142,8 @@ export default function SettingsScreen() {
   const dateSample = formatIsoForDisplay(SAMPLE_ISO, dateFormat, {
     withWeekday: false,
   });
+  const timeSample = formatHmForDisplay(SAMPLE_HM, timeFormat);
+  const timeLabel = TIME_DISPLAY_FORMAT_LABELS[timeFormat].title;
   const amountSummary = AMOUNT_DISPLAY_FORMAT_LABELS[amountFormat].title;
 
   return (
@@ -133,6 +159,7 @@ export default function SettingsScreen() {
           style={styles.flex}
           contentContainerStyle={{ paddingBottom: tabBarScrollPad }}
           showsVerticalScrollIndicator={false}
+          removeClippedSubviews={false}
         >
           <SettingsGroup
             label="Data"
@@ -162,9 +189,9 @@ export default function SettingsScreen() {
             <SettingsRow
               accent={settingsSectionAccents.display}
               icon="calendar-outline"
-              title="Date format"
-              value={dateFormat}
-              detail={`Example: ${dateSample}`}
+              title="Date & time format"
+              value={`${dateFormat} · ${timeLabel}`}
+              detail={`Example: ${dateSample} · ${timeSample}`}
               onPress={() => router.push('/settings/date-format' as Href)}
             />
             <View style={styles.divider} />
@@ -234,6 +261,15 @@ export default function SettingsScreen() {
               value={payeeSummary}
               detail="People and businesses you pay or receive from"
               onPress={() => router.push('/settings/payees' as Href)}
+            />
+            <View style={styles.divider} />
+            <SettingsRow
+              accent={settingsSectionAccents.masters}
+              iconText="%"
+              title="Cashback rates"
+              value={cashbackSummary}
+              detail="Quick-pick percentages on expense and income"
+              onPress={() => router.push('/settings/cashback-rates' as Href)}
             />
           </SettingsGroup>
 
@@ -306,6 +342,7 @@ function SettingsGroup({
 function SettingsRow({
   accent,
   icon,
+  iconText,
   title,
   value,
   detail,
@@ -313,7 +350,10 @@ function SettingsRow({
   onPress,
 }: {
   accent: SettingsSectionAccent;
-  icon: keyof typeof Ionicons.glyphMap;
+  /** Ionicons glyph — omit when using `iconText`. */
+  icon?: keyof typeof Ionicons.glyphMap;
+  /** Literal mark in the icon well (e.g. `%` for cashback). */
+  iconText?: string;
   title: string;
   value: string;
   detail: string;
@@ -334,7 +374,11 @@ function SettingsRow({
           },
         ]}
       >
-        <Ionicons name={icon} size={18} color={iconColor} />
+        {iconText ? (
+          <Text style={[styles.iconText, { color: iconColor }]}>{iconText}</Text>
+        ) : icon ? (
+          <Ionicons name={icon} size={18} color={iconColor} />
+        ) : null}
       </View>
       <View style={styles.rowBody}>
         <View style={styles.rowTop}>
@@ -435,6 +479,11 @@ const styles = StyleSheet.create({
     flexShrink: 0,
     marginTop: space[2],
   },
+  iconText: {
+    fontFamily: fonts.bold,
+    fontSize: fontSize.lg,
+    lineHeight: 22,
+  },
   rowBody: {
     flex: 1,
     minWidth: 0,
@@ -447,12 +496,10 @@ const styles = StyleSheet.create({
     minHeight: space[20],
   },
   rowTitle: {
+    ...textStyles.titleAboveSubtext,
     flex: 1,
     minWidth: 0,
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.base,
-    lineHeight: space[20],
-    color: colors.textPrimary,
+    lineHeight: 20,
   },
   rowTitleMuted: {
     color: colors.textSoft,
@@ -461,8 +508,8 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     maxWidth: '42%',
     fontFamily: fonts.bold,
-    fontSize: fontSize.base,
-    lineHeight: space[20],
+    fontSize: fontSize.body,
+    lineHeight: 20,
     color: colors.textSoft,
     textAlign: 'right',
   },
@@ -474,11 +521,9 @@ const styles = StyleSheet.create({
     marginLeft: -space[2],
   },
   rowDetail: {
+    ...textStyles.subtext,
     marginTop: space[4],
-    fontFamily: fonts.regular,
-    fontSize: fontSize.sm,
     lineHeight: 18,
-    color: colors.textMuted,
   },
   divider: {
     height: StyleSheet.hairlineWidth,

@@ -7,6 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
+  Keyboard,
   Platform,
   StyleSheet,
   Text,
@@ -40,7 +41,14 @@ import {
 } from '@/ui/components/WarningDialog';
 import { useManageSortableList } from '@/ui/hooks/useManageSortableList';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
-import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
+import {
+  colors,
+  fonts,
+  fontSize,
+  radii,
+  space,
+  textStyles,
+} from '@/ui/theme/tokens';
 
 type EditorState =
   | { mode: 'create' }
@@ -109,6 +117,7 @@ export default function AccountTypesScreen() {
       showNotice('Name required', 'Enter a type name.');
       return;
     }
+    Keyboard.dismiss();
     setBusy(true);
     setError(null);
     try {
@@ -124,8 +133,9 @@ export default function AccountTypesScreen() {
           isCreditCard: editIsCard,
         });
       }
-      setEditor(null);
+      // Reload under open modal, then unmount — Fabric-safe (no list+Modal race).
       await load();
+      setEditor(null);
     } catch (e) {
       showError('Could not save', e);
     } finally {
@@ -156,9 +166,9 @@ export default function AccountTypesScreen() {
     try {
       const db = await openAppDatabase();
       await deleteAccountType(db, userId, name);
+      await load();
       setPendingDelete(null);
       setEditor(null);
-      await load();
     } catch (e) {
       showError('Could not delete', e);
     } finally {
@@ -259,10 +269,9 @@ export default function AccountTypesScreen() {
                 </View>
               ) : null}
             </View>
-            <ManageOriginChip
-              label={item.isSystem ? 'System' : 'Custom'}
-              variant={item.isSystem ? 'system' : 'custom'}
-            />
+            {item.isSystem ? (
+              <ManageOriginChip label="System" variant="system" />
+            ) : null}
           </>
         )}
       />
@@ -348,11 +357,9 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   rowTitle: {
+    ...textStyles.titleAboveSubtext,
     flexShrink: 1,
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.lg,
-    lineHeight: 22,
-    color: colors.textPrimary,
+    lineHeight: 20,
     ...(Platform.OS === 'android' ? { includeFontPadding: false } : null),
   },
   ccBadge: {
@@ -381,15 +388,12 @@ const styles = StyleSheet.create({
     marginTop: space[4],
   },
   switchLabel: {
+    ...textStyles.titleAboveSubtext,
     flex: 1,
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.base,
-    color: colors.textPrimary,
   },
   switchHint: {
-    fontFamily: fonts.regular,
-    fontSize: fontSize.sm,
-    color: colors.textMuted,
+    ...textStyles.subtext,
     marginTop: -space[4],
   },
 });
+

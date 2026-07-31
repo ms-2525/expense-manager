@@ -1,22 +1,10 @@
 import { Stack } from 'expo-router';
 
-import { colors, fonts, fontSize } from '@/ui/theme/tokens';
+import { stackHeaderScreenOptions } from '@/ui/navigation/stackScreenOptions';
 
 export default function SettingsStackLayout() {
   return (
-    <Stack
-      screenOptions={{
-        headerStyle: { backgroundColor: colors.background },
-        headerTintColor: colors.textPrimary,
-        headerTitleStyle: {
-          fontFamily: fonts.semibold,
-          fontSize: fontSize.xl,
-        },
-        headerShadowVisible: false,
-        headerBackTitle: 'Back',
-        contentStyle: { backgroundColor: colors.background },
-      }}
-    >
+    <Stack screenOptions={stackHeaderScreenOptions}>
       <Stack.Screen name="accounts" options={{ title: 'Accounts' }} />
       <Stack.Screen
         name="account-types"
@@ -33,7 +21,14 @@ export default function SettingsStackLayout() {
       />
       <Stack.Screen name="tags" options={{ title: 'Tags' }} />
       <Stack.Screen name="payees" options={{ title: 'Payees' }} />
-      <Stack.Screen name="date-format" options={{ title: 'Date format' }} />
+      <Stack.Screen
+        name="cashback-rates"
+        options={{ title: 'Cashback rates' }}
+      />
+      <Stack.Screen
+        name="date-format"
+        options={{ title: 'Date & time format' }}
+      />
       <Stack.Screen
         name="amount-format"
         options={{ title: 'Amount format' }}

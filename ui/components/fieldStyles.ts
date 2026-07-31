@@ -1,0 +1,120 @@
+import { StyleSheet } from 'react-native';
+
+import { colors, fonts, fontSize, layout, radii, space } from '@/ui/theme/tokens';
+
+/** Horizontal inset for form control value text — single source of truth. */
+export const fieldInputPaddingX = layout.fieldInputPaddingHorizontal;
+
+/**
+ * Typography for typed/selected values — change once, applies app-wide.
+ * Pair with `fontSize.input` in tokens (size) and Manrope Medium (weight).
+ */
+export const fieldValueTypography = {
+  fontFamily: fonts.medium,
+  fontSize: fontSize.input,
+  color: colors.textPrimary,
+} as const;
+
+/** Placeholder / empty value state inside a field. */
+export const fieldValueMutedTypography = {
+  ...fieldValueTypography,
+  color: colors.textMuted,
+} as const;
+
+/** Prefix/suffix adornments (currency, #, %). */
+export const fieldAdornmentTypography = {
+  fontFamily: fonts.semibold,
+  fontSize: fontSize.input,
+  color: colors.textSoft,
+} as const;
+
+/**
+ * Shared form-field chrome (TextField, SelectField, AmountField, DateField, …).
+ * Change padding or shell styling here once; all fields pick it up.
+ */
+export const fieldStyles = StyleSheet.create({
+  wrap: {
+    marginBottom: space[16],
+  },
+  wrapDense: {
+    marginBottom: 0,
+  },
+  /** Bordered row with value inset (TextField, SelectField, AmountField). */
+  shell: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: space[52],
+    borderRadius: radii.md,
+    backgroundColor: 'rgba(0, 8, 20, 0.45)',
+    borderWidth: 1.5,
+    borderColor: colors.fieldBorder,
+    paddingHorizontal: fieldInputPaddingX,
+  },
+  /** Bordered row with side icon well (DateField, TimeField). */
+  shellAffordance: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    height: space[52],
+    borderRadius: radii.md,
+    backgroundColor: 'rgba(0, 8, 20, 0.45)',
+    borderWidth: 1.5,
+    borderColor: colors.fieldBorder,
+    overflow: 'hidden',
+  },
+  shellDisabled: {
+    opacity: 0.55,
+  },
+  /** Value text inside shellAffordance (beside calendar/clock well). */
+  affordanceInput: {
+    flex: 1,
+    minWidth: 0,
+    height: '100%',
+    paddingHorizontal: fieldInputPaddingX,
+    ...fieldValueTypography,
+    textAlignVertical: 'center',
+    paddingVertical: 0,
+    includeFontPadding: false,
+  },
+  /** TextField / multiline value area. */
+  valueInput: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: space[48],
+    ...fieldValueTypography,
+    paddingVertical: space[12],
+  },
+  /** Read-only value row (AmountField, SelectField). */
+  valueText: {
+    ...fieldValueTypography,
+  },
+  valueTextFlex: {
+    flex: 1,
+    flexShrink: 1,
+    ...fieldValueTypography,
+    paddingVertical: space[12],
+  },
+  valueMuted: {
+    color: colors.textMuted,
+  },
+  adornment: {
+    ...fieldAdornmentTypography,
+  },
+  adornmentLeading: {
+    ...fieldAdornmentTypography,
+    marginRight: space[8],
+  },
+  adornmentAccent: {
+    color: colors.primaryBright,
+  },
+  /** Search box inside SelectField / tag picker sheets. */
+  sheetSearch: {
+    height: space[44],
+    borderRadius: radii.md,
+    borderWidth: 1.5,
+    borderColor: colors.strokeStrong,
+    backgroundColor: colors.surface,
+    paddingHorizontal: fieldInputPaddingX,
+    ...fieldValueTypography,
+    marginBottom: space[12],
+  },
+});

@@ -3,7 +3,11 @@ import {
   PHASE_A_PRODUCT_TABLES,
   PHASE_A_TABLES,
 } from '../schema';
-import { STARTER_CATEGORIES, STARTER_PAYMENT_MODES } from '../masterSeeds';
+import {
+  STARTER_CASHBACK_PERCENTS,
+  STARTER_CATEGORIES,
+  STARTER_PAYMENT_MODES,
+} from '../masterSeeds';
 import { buildSeedPlan, MASTER_TYPES } from '../seed';
 
 jest.mock('expo-crypto', () => ({
@@ -24,12 +28,13 @@ function expectedSeedStatementCount(): number {
     starterCategoryCount +
     starterSubCount +
     STARTER_PAYMENT_MODES.length +
+    STARTER_CASHBACK_PERCENTS.length +
     4 // system account types
   );
 }
 
 describe('Phase A schema inventory (§27)', () => {
-  it('defines all 13 product tables (incl. account_types)', () => {
+  it('defines all 14 product tables (incl. account_types + cashback_rates)', () => {
     expect(PHASE_A_PRODUCT_TABLES).toEqual([
       'user_profile',
       'device_session',
@@ -41,11 +46,12 @@ describe('Phase A schema inventory (§27)', () => {
       'payment_modes',
       'tags',
       'payees',
+      'cashback_rates',
       'transactions',
       'transaction_tags',
       'recurring_templates',
     ]);
-    expect(PHASE_A_PRODUCT_TABLES).toHaveLength(13);
+    expect(PHASE_A_PRODUCT_TABLES).toHaveLength(14);
   });
 
   it('DDL creates every Phase A table including schema_migrations', () => {
@@ -63,6 +69,12 @@ describe('Phase A schema inventory (§27)', () => {
     );
     expect(ddl).toMatch(
       /CREATE TABLE IF NOT EXISTS payment_modes[\s\S]*?\bicon TEXT/,
+    );
+    expect(ddl).toMatch(
+      /CREATE TABLE IF NOT EXISTS subcategories[\s\S]*?\bicon TEXT/,
+    );
+    expect(ddl).toMatch(
+      /CREATE TABLE IF NOT EXISTS payees[\s\S]*?\bicon TEXT/,
     );
   });
 
@@ -96,6 +108,15 @@ describe('Phase A schema inventory (§27)', () => {
     expect(ddl).toContain("'integer'");
   });
 
+  it('includes time_display_format on user_profile (UI preference only)', () => {
+    const ddl = getCreateStatements().join('\n');
+    expect(ddl).toMatch(
+      /CREATE TABLE IF NOT EXISTS user_profile[\s\S]*?time_display_format TEXT/,
+    );
+    expect(ddl).toContain("'12h'");
+    expect(ddl).toContain("'24h'");
+  });
+
   it('defines account_types with card flag and sort_order', () => {
     const ddl = getCreateStatements().join('\n');
     expect(ddl).toMatch(/CREATE TABLE IF NOT EXISTS account_types/);
@@ -114,10 +135,20 @@ describe('Phase A schema inventory (§27)', () => {
     expect(accountsDdl).not.toMatch(/type TEXT NOT NULL/);
     expect(accountsDdl).not.toMatch(/type TEXT[^,]*CHECK \(type IN/);
   });
+
+  it('defines cashback_rates with percent_bp and global uniqueness', () => {
+    const ddl = getCreateStatements().join('\n');
+    expect(ddl).toMatch(/CREATE TABLE IF NOT EXISTS cashback_rates/);
+    expect(ddl).toContain('percent_bp INTEGER NOT NULL');
+    expect(ddl).toMatch(
+      /CREATE UNIQUE INDEX IF NOT EXISTS idx_cashback_rates_user_bp_global/,
+    );
+    expect(ddl).toMatch(/master_type IN \([\s\S]*'cashback_rate'/);
+  });
 });
 
 describe('seed plan', () => {
-  it('seeds profile, scopes, Others, starters, payment modes, and account types', () => {
+  it('seeds profile, scopes, Others, starters, payment modes, cashback rates, and account types', () => {
     const plan = buildSeedPlan('offline', 'user-fixed-id');
 
     expect(plan.userId).toBe('user-fixed-id');
@@ -164,10 +195,11 @@ describe('seed plan', () => {
       0,
     );
     expect(subSteps).toHaveLength(expectedSubs);
-    // Food subs: Groceries @0, Dining out @1 (within parent)
+    // Food subs: name, emoji icon, sort_order within parent
     const foodSubNames = subSteps.map((s) => s.params[3]);
     expect(foodSubNames).toEqual(['Groceries', 'Dining out']);
-    expect(subSteps.map((s) => s.params[4])).toEqual([0, 1]);
+    expect(subSteps.map((s) => s.params[4])).toEqual(['🛒', '🍽️']);
+    expect(subSteps.map((s) => s.params[5])).toEqual([0, 1]);
 
     const modeSteps = plan.statements.filter((s) =>
       s.sql.includes('INSERT INTO payment_modes'),
@@ -179,6 +211,17 @@ describe('seed plan', () => {
     // Dense sort_order 0..n-1
     expect(modeSteps.map((s) => s.params[4])).toEqual(
       STARTER_PAYMENT_MODES.map((_, i) => i),
+    );
+
+    const cashbackSteps = plan.statements.filter((s) =>
+      s.sql.includes('INSERT INTO cashback_rates'),
+    );
+    expect(cashbackSteps).toHaveLength(STARTER_CASHBACK_PERCENTS.length);
+    expect(cashbackSteps.map((s) => s.params[2])).toEqual(
+      STARTER_CASHBACK_PERCENTS.map((p) => p * 100),
+    );
+    expect(cashbackSteps.map((s) => s.params[3])).toEqual(
+      STARTER_CASHBACK_PERCENTS.map((_, i) => i),
     );
 
     const typeSteps = plan.statements.filter((s) =>

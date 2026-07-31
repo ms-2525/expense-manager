@@ -1,15 +1,5 @@
-import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useMemo, useState } from 'react';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
-import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
+import { Keyboard, StyleSheet, Text, View } from 'react-native';
 
 import {
   parseBillingCycleDayInput,
@@ -27,19 +17,28 @@ import {
 } from '@/domain/money';
 import type { Account, AccountInput } from '@/storage/local';
 import type { AccountTypeRow } from '@/storage/local/accountTypes';
+import { AmountCalculator } from '@/ui/components/AmountCalculator';
 import { AmountField } from '@/ui/components/AmountField';
 import {
   buildAccountInput,
   isCardType,
   type AccountFormValues,
 } from '@/ui/components/buildAccountInput';
-import { BUTTON_HEIGHT, Button } from '@/ui/components/Button';
 import { DateField } from '@/ui/components/DateField';
+import { resolveAccountNamePreviewEmoji } from '@/ui/components/EmojiIcon';
+import { EmojiIconField } from '@/ui/components/EmojiIconField';
+import {
+  FORM_FOOTER_DOCK_HEIGHT,
+  FormFooter,
+} from '@/ui/components/formFooterStyles';
+import { KeyboardAwareScroll } from '@/ui/components/KeyboardAwareScroll';
 import { SelectField, type SelectOption } from '@/ui/components/SelectField';
 import { TextField } from '@/ui/components/TextField';
 import { WarningDialog } from '@/ui/components/WarningDialog';
-import { firstGrapheme } from '@/ui/text/firstGrapheme';
-import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
+import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
+
+/** Calculator hosted outside KeyboardAwareScroll (also portals to app root). */
+type AccountCalcField = 'openingBalance' | 'creditLimit';
 
 export type { AccountFormValues } from '@/ui/components/buildAccountInput';
 export { buildAccountInput } from '@/ui/components/buildAccountInput';
@@ -125,6 +124,7 @@ export function AccountForm({
       : emptyValues(defaultType),
   );
   const [localError, setLocalError] = useState<string | null>(null);
+  const [calcField, setCalcField] = useState<AccountCalcField | null>(null);
 
   // When types load after mount (async), set default for new accounts once.
   useEffect(() => {
@@ -169,14 +169,15 @@ export function AccountForm({
     return paymentDueFromGraceLabel(cycle, grace);
   }, [values.billingCycleDay, values.paymentDueDay]);
 
-  const previewEmoji = values.icon?.trim() ? values.icon.trim() : '';
-
   function patch(partial: Partial<AccountFormValues>) {
     setValues((prev) => ({ ...prev, ...partial }));
     setLocalError(null);
   }
 
   async function handleSubmit() {
+    // Dismiss before write/navigation so KASV is not mid-layout when the
+    // screen unmounts (Fabric Android reparent crash).
+    Keyboard.dismiss();
     setLocalError(null);
     try {
       const input = buildAccountInput(
@@ -200,34 +201,24 @@ export function AccountForm({
     onClearError?.();
   }
 
-  // Space above keyboard: sticky footer + a bit of field clearance (not too high).
-  const footerReserve = BUTTON_HEIGHT + space[40];
-  const fieldClearance = space[36];
-
   return (
-    <KeyboardAvoidingView
-      style={styles.flex}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
-      <KeyboardAwareScrollView
+    <View style={styles.flex}>
+      <KeyboardAwareScroll
         style={styles.flex}
         contentContainerStyle={styles.scroll}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-        enableOnAndroid
-        enableAutomaticScroll
-        extraHeight={footerReserve + fieldClearance}
-        extraScrollHeight={fieldClearance}
-        keyboardOpeningTime={250}
-        enableResetScrollToCoords={false}
+        // Leave room for the sticky footer so the focused field clears it + keyboard.
+        extraScrollHeight={FORM_FOOTER_DOCK_HEIGHT + space[24]}
       >
         <TextField
           label="Name"
+          required
           value={values.name}
           onChangeText={(name) => patch({ name })}
           placeholder="e.g. HDFC Salary"
           autoCapitalize="words"
           editable={!saving}
+          listRowPreview
+          leadingEmoji={resolveAccountNamePreviewEmoji(values.icon, values.type)}
         />
 
         <SelectField
@@ -245,16 +236,19 @@ export function AccountForm({
         {/* No extra “Opening” section title — field labels already say Opening balance / As-of date. */}
         <AmountField
           label={isCard ? 'Outstanding amount' : 'Opening balance'}
+          required
           hint={balanceHint}
           currencySymbol={currencySymbol}
           value={values.openingBalance}
           amountDisplayFormat={amountDisplayFormat}
           editable={!saving}
           onChangeValue={(openingBalance) => patch({ openingBalance })}
+          onRequestCalculator={() => setCalcField('openingBalance')}
         />
 
         <DateField
           label="As-of date"
+          required
           hint="Tap calendar or type the date"
           valueIso={values.openingAsOfDate}
           dateDisplayFormat={dateDisplayFormat}
@@ -275,6 +269,7 @@ export function AccountForm({
               amountDisplayFormat={amountDisplayFormat}
               editable={!saving}
               onChangeValue={(creditLimit) => patch({ creditLimit })}
+              onRequestCalculator={() => setCalcField('creditLimit')}
             />
             <TextField
               label="Billing cycle day"
@@ -313,85 +308,21 @@ export function AccountForm({
           </>
         ) : null}
 
-        <View style={styles.iconSectionLabel}>
-          <Text style={styles.sectionInline}>Icon</Text>
-          <Text style={styles.sectionHint}> (Any emoji)</Text>
-        </View>
-        <View style={styles.emojiField}>
-          <View style={styles.emojiWell}>
-            {previewEmoji ? (
-              <Text style={styles.emojiWellText}>{previewEmoji}</Text>
-            ) : (
-              <Text style={styles.emojiWellEmpty}>—</Text>
-            )}
-          </View>
-          <TextInput
-            value={values.icon ?? ''}
-            onChangeText={(raw) => {
-              // Safety net for paste; native maxLength blocks extra keys when full.
-              const next = firstGrapheme(raw);
-              patch({ icon: next.length > 0 ? next : null });
-            }}
-            placeholder="Type any emoji e.g. 🏦"
-            placeholderTextColor={colors.textMuted}
-            editable={!saving}
-            // Empty: room for one multi-unit emoji. Once set: lock to that
-            // character’s length so a second key never registers.
-            maxLength={
-              values.icon != null && values.icon.length > 0
-                ? values.icon.length
-                : 8
-            }
-            autoCapitalize="none"
-            autoCorrect={false}
-            style={styles.emojiInput}
-          />
-          {previewEmoji ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Remove icon"
-              onPress={() => patch({ icon: null })}
-              disabled={saving}
-              hitSlop={8}
-              style={styles.emojiClear}
-            >
-              <Ionicons name="close" size={20} color={colors.moneyNegative} />
-            </Pressable>
-          ) : null}
-        </View>
-      </KeyboardAwareScrollView>
+        <EmojiIconField
+          value={values.icon ?? ''}
+          onChange={(emoji) => patch({ icon: emoji || null })}
+          editable={!saving}
+        />
+      </KeyboardAwareScroll>
 
-      <View style={styles.footer}>
-        <View style={styles.footerRow}>
-          {onCancel ? (
-            <Button
-              label="Cancel"
-              variant="warning"
-              onPress={onCancel}
-              disabled={saving || deleting}
-              style={styles.footerBtn}
-            />
-          ) : null}
-          {onDelete ? (
-            <Button
-              label="Delete"
-              variant="danger"
-              onPress={onDelete}
-              loading={deleting}
-              disabled={saving || deleting}
-              style={styles.footerBtn}
-            />
-          ) : null}
-          <Button
-            label={submitLabel}
-            variant="success"
-            onPress={handleSubmit}
-            loading={saving}
-            disabled={saving || deleting}
-            style={styles.footerBtn}
-          />
-        </View>
-      </View>
+      <FormFooter
+        onCancel={onCancel}
+        onDelete={onDelete}
+        onSave={handleSubmit}
+        saveLabel={submitLabel}
+        saving={saving}
+        deleting={deleting}
+      />
 
       <WarningDialog
         visible={displayError != null}
@@ -401,7 +332,30 @@ export function AccountForm({
         message={displayError ?? ''}
         onCancel={dismissError}
       />
-    </KeyboardAvoidingView>
+
+      {/* Outside KeyboardAwareScroll; Modal portals via OverlayHost. */}
+      {calcField != null ? (
+        <AmountCalculator
+          visible
+          seedValue={
+            calcField === 'openingBalance'
+              ? values.openingBalance
+              : values.creditLimit
+          }
+          amountDisplayFormat={amountDisplayFormat}
+          currencySymbol={currencySymbol}
+          onConfirm={(next) => {
+            if (calcField === 'openingBalance') {
+              patch({ openingBalance: next });
+            } else {
+              patch({ creditLimit: next });
+            }
+            setCalcField(null);
+          }}
+          onDiscard={() => setCalcField(null)}
+        />
+      ) : null}
+    </View>
   );
 }
 
@@ -438,85 +392,5 @@ const styles = StyleSheet.create({
     fontFamily: fonts.medium,
     fontSize: fontSize.sm,
     color: colors.primaryBright,
-  },
-  emojiField: {
-    flexDirection: 'row',
-    alignItems: 'stretch',
-    height: space[52],
-    borderRadius: radii.md,
-    backgroundColor: 'rgba(0, 8, 20, 0.45)',
-    borderWidth: 1.5,
-    borderColor: colors.strokeStrong,
-    marginBottom: space[16],
-    overflow: 'hidden',
-  },
-  emojiWell: {
-    width: space[52],
-    minWidth: space[52],
-    alignSelf: 'stretch',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.primarySoft,
-    borderRightWidth: 3,
-    borderRightColor: colors.primary,
-  },
-  emojiWellText: {
-    // Base xl (18) + ~15% twice ≈ 24 for a clearer preview.
-    // Explicit light color so letters/digits aren’t system black on dark UI.
-    fontSize: 24,
-    textAlign: 'center',
-    lineHeight: 28,
-    color: colors.textPrimary,
-  },
-  emojiWellEmpty: {
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.lg,
-    color: colors.textMuted,
-    lineHeight: fontSize['2xl'],
-  },
-  emojiInput: {
-    flex: 1,
-    minWidth: 0,
-    height: '100%',
-    paddingHorizontal: space[14],
-    fontFamily: fonts.medium,
-    fontSize: fontSize.body,
-    color: colors.textPrimary,
-    textAlignVertical: 'center',
-    paddingVertical: 0,
-    includeFontPadding: false,
-  },
-  emojiClear: {
-    width: space[44],
-    alignSelf: 'stretch',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  /**
-   * Footer is only a layout shelf — no opaque fill that could mask buttons.
-   * Even X gutters: margin on the button row only.
-   */
-  footer: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.stroke,
-    backgroundColor: 'transparent',
-    paddingTop: space[8],
-    paddingBottom: space[8],
-    gap: space[4],
-    flexShrink: 0,
-  },
-  footerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: space[16],
-    marginHorizontal: space[16],
-    height: BUTTON_HEIGHT,
-    flexShrink: 0,
-  },
-  footerBtn: {
-    flex: 1,
-    minWidth: 0,
-    height: BUTTON_HEIGHT,
   },
 });

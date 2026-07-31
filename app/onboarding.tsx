@@ -13,6 +13,7 @@ import { useDataMode } from '@/storage/mode/DataModeContext';
 import { Button } from '@/ui/components/Button';
 import { Screen } from '@/ui/components/Screen';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
+import { leaveAfterMutation } from '@/ui/navigation/leaveAfterMutation';
 import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
 
 type ModeOption = {
@@ -64,14 +65,13 @@ export default function OnboardingScreen() {
     setSaving(true);
     try {
       await saveMode(selected);
-      router.replace('/(tabs)');
+      leaveAfterMutation(() => router.replace('/(tabs)'));
     } catch (error) {
       showError(
         'Could not save',
         error,
         'Could not save your choice. Please try again.',
       );
-    } finally {
       setSaving(false);
     }
   }

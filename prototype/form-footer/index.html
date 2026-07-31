@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PROTOTYPE — Form footer · Segmented dock + icons</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    /* Tokens mirrored from ui/theme/tokens.ts — prototype only */
+    :root {
+      --bg: #000814;
+      --surface: #0a1f3d;
+      --surface-alt: #081b36;
+      --stroke-strong: rgba(255, 255, 255, 0.12);
+      --field-border: rgba(255, 255, 255, 0.26);
+      --text: #f0f4fa;
+      --text-soft: #c5d0e0;
+      --muted: #7f8ba4;
+      --primary-bright: #3d82ff;
+      --btn-success-label: #6bcf8e;
+      --btn-warning-label: #c9ad55;
+      --btn-danger-label: #e88996;
+      --expense-tint: rgba(255, 122, 138, 0.14);
+      --font: "Manrope", system-ui, sans-serif;
+      --pill: 999px;
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font);
+      background:
+        radial-gradient(1000px 500px at 15% -10%, #0a2748 0%, transparent 55%),
+        #02060f;
+      color: var(--text);
+      min-height: 100vh;
+      padding: 20px 16px 40px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .banner {
+      max-width: 900px;
+      margin: 0 auto 16px;
+      padding: 12px 16px;
+      border-radius: 12px;
+      background: linear-gradient(90deg, #1a1408, #120c04);
+      border: 1px solid rgba(246, 128, 2, 0.45);
+      color: #ffd8a8;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .banner strong { color: #fff; }
+
+    h1 {
+      max-width: 900px;
+      margin: 0 auto 4px;
+      font-size: 22px;
+      font-weight: 750;
+      letter-spacing: -0.03em;
+    }
+    .sub {
+      max-width: 900px;
+      margin: 0 auto 18px;
+      color: var(--muted);
+      font-size: 13.5px;
+      line-height: 1.55;
+    }
+    .sub code {
+      font-size: 12px;
+      color: var(--text-soft);
+      background: rgba(255,255,255,0.06);
+      padding: 1px 6px;
+      border-radius: 6px;
+    }
+
+    .toolbar {
+      max-width: 900px;
+      margin: 0 auto 20px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      border-radius: var(--pill);
+      border: 1px solid var(--stroke-strong);
+      background: var(--surface);
+      color: var(--text-soft);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      user-select: none;
+    }
+    .chip.active {
+      border-color: var(--primary-bright);
+      background: rgba(28, 108, 255, 0.18);
+      color: #fff;
+    }
+    .chip input { accent-color: var(--primary-bright); }
+
+    .stage {
+      max-width: 900px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 28px;
+      align-items: flex-start;
+      justify-content: center;
+    }
+
+    .phone {
+      width: 360px;
+      height: 720px;
+      border-radius: 28px;
+      border: 1.5px solid var(--stroke-strong);
+      background: var(--bg);
+      box-shadow: 0 24px 64px rgba(0,0,0,0.45);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .phone-header {
+      padding: 14px 16px 10px;
+      border-bottom: 0.5px solid var(--muted);
+      background: var(--bg);
+      flex-shrink: 0;
+    }
+    .phone-header .nav {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 16px;
+    }
+    .phone-header .back {
+      width: 32px; height: 32px;
+      border-radius: 50%;
+      border: 1px solid var(--muted);
+      display: grid; place-items: center;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .phone-body {
+      flex: 1;
+      overflow: hidden;
+      padding: 14px 14px 12px;
+      background: var(--expense-tint);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .field-wrap { position: relative; padding-top: 18px; }
+    .field-wrap .lbl {
+      position: absolute;
+      top: 0;
+      left: 2px;
+      font-size: 12px;
+      color: var(--text-soft);
+      font-weight: 600;
+    }
+    .fake-field {
+      border: 1.5px solid var(--field-border);
+      border-radius: var(--radius);
+      background: rgba(0, 8, 20, 0.45);
+      height: 48px;
+      display: flex;
+      align-items: center;
+      padding: 0 12px;
+      color: var(--text-soft);
+      font-size: 14px;
+      font-weight: 500;
+    }
+    .fake-chips { display: flex; gap: 8px; }
+    .fake-chips span {
+      flex: 1;
+      text-align: center;
+      padding: 10px 0;
+      border-radius: var(--pill);
+      font-size: 13px;
+      font-weight: 700;
+      border: 1.5px solid var(--stroke-strong);
+      color: var(--muted);
+      background: rgba(0,8,20,0.35);
+    }
+    .fake-chips span.on {
+      border-color: rgba(255,122,138,0.55);
+      color: #ff7a8a;
+      background: rgba(255,122,138,0.12);
+    }
+    .blur-rest {
+      flex: 1;
+      border-radius: 12px;
+      background: linear-gradient(180deg, rgba(10, 31, 61, 0.35) 0%, transparent 100%);
+      border: 1px dashed var(--stroke-strong);
+      display: grid;
+      place-items: center;
+      color: var(--muted);
+      font-size: 12px;
+      text-align: center;
+      padding: 16px;
+      line-height: 1.4;
+    }
+
+    /* Segmented dock + icons (chosen direction) */
+    .footer {
+      flex-shrink: 0;
+      background: transparent;
+      border-top: none;
+      padding: 10px 14px 16px;
+    }
+    .dock {
+      display: flex;
+      align-items: stretch;
+      min-height: 56px;
+      border-radius: 16px;
+      background: var(--surface);
+      border: 1px solid var(--stroke-strong);
+      overflow: hidden;
+      box-shadow: 0 8px 28px rgba(0,0,0,0.35);
+    }
+    .seg {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      font-weight: 700;
+      font-size: 12px;
+      letter-spacing: 0.01em;
+      border: none;
+      background: transparent;
+      cursor: default;
+      font-family: var(--font);
+      position: relative;
+      padding: 8px 6px;
+      min-width: 0;
+    }
+    .seg + .seg::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 12px;
+      bottom: 12px;
+      width: 1px;
+      background: var(--stroke-strong);
+    }
+    .seg .ico {
+      font-size: 18px;
+      line-height: 1;
+      /* Simple line-style icons via SVG (below) */
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 22px;
+    }
+    .seg .ico svg {
+      width: 20px;
+      height: 20px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .seg .lab {
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .seg.cancel {
+      color: var(--btn-warning-label);
+      background: rgba(160, 120, 30, 0.22);
+    }
+    .seg.delete {
+      color: var(--btn-danger-label);
+      background: rgba(160, 50, 65, 0.26);
+    }
+    .seg.save {
+      color: var(--btn-success-label);
+      background: rgba(26, 120, 70, 0.28);
+    }
+
+    .meta {
+      flex: 1;
+      min-width: 260px;
+      max-width: 380px;
+    }
+    .meta .tag {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--primary-bright);
+      margin-bottom: 10px;
+    }
+    .meta h2 {
+      font-size: 18px;
+      font-weight: 750;
+      margin-bottom: 8px;
+    }
+    .meta p {
+      color: var(--text-soft);
+      font-size: 14px;
+      line-height: 1.55;
+      margin-bottom: 12px;
+    }
+    .meta ul {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.55;
+      padding-left: 18px;
+      margin-bottom: 14px;
+    }
+    .meta li { margin-bottom: 4px; }
+    .meta .screens {
+      font-size: 12.5px;
+      color: var(--muted);
+      border-top: 1px solid var(--stroke-strong);
+      padding-top: 12px;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <div class="banner">
+    <strong>PROTOTYPE — throwaway.</strong>
+    Chosen direction: <strong>segmented dock + icons</strong> (variant D + icon labels). Not production.
+  </div>
+
+  <h1>Form footer — segmented dock + icons</h1>
+  <p class="sub">
+    One continuous dock; each action is icon + short label. Shared target in app:
+    <code>FormFooter</code> on New/Edit account &amp; transaction.
+  </p>
+
+  <div class="toolbar">
+    <label class="chip active" id="editChip">
+      <input type="checkbox" id="editMode" checked />
+      Edit mode (show Delete)
+    </label>
+  </div>
+
+  <div class="stage">
+    <div class="phone">
+      <div class="phone-header">
+        <div class="nav">
+          <span class="back">‹</span>
+          <span id="screenTitle">Edit transaction</span>
+        </div>
+      </div>
+      <div class="phone-body">
+        <div class="field-wrap">
+          <span class="lbl">Account *</span>
+          <div class="fake-field">HDFC · Savings</div>
+        </div>
+        <div class="fake-chips">
+          <span>Income</span>
+          <span class="on">Expense</span>
+          <span>Transfer</span>
+        </div>
+        <div class="field-wrap">
+          <span class="lbl">Amount *</span>
+          <div class="fake-field">₹ 1,250.00</div>
+        </div>
+        <div class="blur-rest">
+          Rest of form scrolls above…<br />footer stays pinned
+        </div>
+      </div>
+      <div class="footer" id="footerHost"></div>
+    </div>
+
+    <div class="meta">
+      <div class="tag">Locked direction</div>
+      <h2>Segmented dock + icons</h2>
+      <p>
+        Floating surface dock with light inner dividers. Cancel (amber), Delete (rose, edit only),
+        Save (green icon + label only — no green tint). Icons above labels for quick scan.
+      </p>
+      <ul>
+        <li>One chrome piece, not three loose pills</li>
+        <li>Icons + labels (accessibility-friendly)</li>
+        <li>Save: green color only (no well/tint)</li>
+        <li>Delete only on edit screens</li>
+      </ul>
+      <div class="screens">
+        <strong style="color:var(--text-soft)">Ships to:</strong>
+        New / Edit account · New / Edit transaction via shared <code style="color:var(--text-soft)">FormFooter</code>.
+        Master modals optional later.
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const ICO = {
+      cancel: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>`,
+      delete: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>`,
+      save: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>`,
+    };
+
+    const editMode = document.getElementById("editMode");
+    const editChip = document.getElementById("editChip");
+    const screenTitle = document.getElementById("screenTitle");
+    const footerHost = document.getElementById("footerHost");
+
+    function paint() {
+      const edit = editMode.checked;
+      editChip.classList.toggle("active", edit);
+      screenTitle.textContent = edit ? "Edit transaction" : "New transaction";
+
+      footerHost.innerHTML = `
+        <div class="dock" role="toolbar" aria-label="Form actions">
+          <button type="button" class="seg cancel">
+            <span class="ico">${ICO.cancel}</span>
+            <span class="lab">Cancel</span>
+          </button>
+          ${edit ? `
+          <button type="button" class="seg delete">
+            <span class="ico">${ICO.delete}</span>
+            <span class="lab">Delete</span>
+          </button>` : ""}
+          <button type="button" class="seg save">
+            <span class="ico">${ICO.save}</span>
+            <span class="lab">Save</span>
+          </button>
+        </div>
+      `;
+    }
+
+    editMode.addEventListener("change", paint);
+    paint();
+  </script>
+</body>
+</html>

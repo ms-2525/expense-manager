@@ -26,12 +26,12 @@ import {
   type DateDisplayFormat,
 } from '@/domain/dates';
 import {
-  currentBalanceMinor,
   DEFAULT_AMOUNT_DISPLAY_FORMAT,
   formatMoneyMinor,
   type AmountDisplayFormat,
 } from '@/domain/money';
 import {
+  listAccountCurrentBalances,
   listAccounts,
   listLastTransactionDates,
   openAppDatabase,
@@ -48,7 +48,14 @@ import {
 import { EmptyState } from '@/ui/components/EmptyState';
 import { ManageListToolbar } from '@/ui/components/ManageListToolbar';
 import { Screen } from '@/ui/components/Screen';
-import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
+import {
+  colors,
+  fonts,
+  fontSize,
+  radii,
+  space,
+  textStyles,
+} from '@/ui/theme/tokens';
 
 function formatDate(
   iso: string | null | undefined,
@@ -68,6 +75,9 @@ export default function SettingsAccountsScreen() {
   const scrollableRef = useAnimatedRef<Animated.ScrollView>();
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [lastTxnById, setLastTxnById] = useState<Map<string, string>>(
+    () => new Map(),
+  );
+  const [balancesById, setBalancesById] = useState<Map<string, number>>(
     () => new Map(),
   );
   const [currencySymbol, setCurrencySymbol] = useState('₹');
@@ -95,8 +105,10 @@ export default function SettingsAccountsScreen() {
         listLastTransactionDates(db, userId),
         getUserProfile(db, userId),
       ]);
+      const balances = await listAccountCurrentBalances(db, userId, rows);
       setAccounts(rows);
       setLastTxnById(lastDates);
+      setBalancesById(balances);
       if (profile) {
         setCurrencySymbol(profile.currencySymbol);
         setDateDisplayFormat(profile.dateDisplayFormat);
@@ -172,6 +184,13 @@ export default function SettingsAccountsScreen() {
     [router],
   );
 
+  const openLedger = useCallback(
+    (id: string) => {
+      router.push(`/accounts/${id}/ledger` as Href);
+    },
+    [router],
+  );
+
   const renderItem = useCallback<SortableGridRenderItem<Account>>(
     ({ item }) => {
       const emoji = resolveAccountEmoji(item.icon, item.type);
@@ -186,8 +205,8 @@ export default function SettingsAccountsScreen() {
         currencySymbol,
         amountDisplayFormat,
       );
-      // Phase A: no running balance engine yet → current = opening when no txs.
-      const currentMinor = currentBalanceMinor(item.openingBalanceMinor, 0);
+      const currentMinor =
+        balancesById.get(item.id) ?? item.openingBalanceMinor;
       const current = formatMoneyMinor(
         currentMinor,
         currencySymbol,
@@ -227,7 +246,7 @@ export default function SettingsAccountsScreen() {
           </View>
 
           <Sortable.Touchable
-            onTap={() => openEdit(item.id)}
+            onTap={() => openLedger(item.id)}
             style={styles.metrics}
           >
             <View style={styles.metricRow}>
@@ -292,10 +311,12 @@ export default function SettingsAccountsScreen() {
     },
     [
       amountDisplayFormat,
+      balancesById,
       currencySymbol,
       dateDisplayFormat,
       lastTxnById,
       openEdit,
+      openLedger,
     ],
   );
 
@@ -341,6 +362,7 @@ export default function SettingsAccountsScreen() {
           contentContainerStyle={styles.list}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
+          removeClippedSubviews={false}
         >
           <Sortable.Grid
             columns={1}
@@ -378,9 +400,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   hint: {
-    fontFamily: fonts.regular,
-    fontSize: fontSize.sm,
-    color: colors.textMuted,
+    ...textStyles.subtext,
     marginBottom: space[12],
   },
   error: {
@@ -441,12 +461,10 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   rowTitle: {
+    ...textStyles.titleAboveSubtext,
     marginTop: space[2],
     fontFamily: fonts.bold,
-    // ~15% larger than fontSize.lg (16) — matches AccountCard name.
-    fontSize: 18,
-    lineHeight: 24,
-    color: colors.textPrimary,
+    lineHeight: 20,
     ...(Platform.OS === 'android' ? { includeFontPadding: false } : null),
   },
   metrics: {

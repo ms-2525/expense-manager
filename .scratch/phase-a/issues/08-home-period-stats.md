@@ -4,7 +4,8 @@
 **Blocked by:** 05 — Transactions + running balances + transfers  
 **Status:** ready-for-agent  
 **Canonical:** **PRD v4.13**  
-**Note:** This ticket establishes the **Settings hub shell** other tickets attach tiles to (04 Masters, 03b Account types, 06 Scope, 13 PIN/danger). If 04/03b ship first, they must still use drill-in tiles — then 08 consolidates root groups.
+**Note:** This ticket establishes the **Settings hub shell** other tickets attach tiles to (04 Masters, 03b Account types, 06 Scope, 13 PIN/danger). If 04/03b ship first, they must still use drill-in tiles — then 08 consolidates root groups.  
+**Clean-code (from audit — do in this ticket, not a separate prefactor):** split Home into data hook vs period control vs summary widgets vs account list (today’s Home screen is a god file). Persist period + real stats into that structure; do not grow one mega-screen.
 
 ## Problem Statement
 
@@ -85,6 +86,7 @@ Home dashboard + period memory + search + **clean Settings hub** (groups/tiles) 
 - [ ] `date_display_format` + `amount_display_format` editable **on detail screens**; applied app-wide without rewriting storage
 - [ ] English UI consistency with shell theme
 - [ ] Period math via domain + **date-fns** (library-first; no parallel calendar stack)
+- [ ] Home is not one god file: data load, period control, summary widgets, and account list are separable modules/hooks
 
 ## Out of Scope
 

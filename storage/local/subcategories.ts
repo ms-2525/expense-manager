@@ -16,6 +16,7 @@ import { getCategory } from './categories';
 import { runDbWrite, withDbTransaction, type AppDatabase } from './dbWrite';
 import { buildDenseSortOrderUpdate } from './denseSortUpdate';
 import { newId, nowIso } from './ids';
+import { normalizeMasterIcon } from './normalizeMasterIcon';
 import { isUniqueConstraintError } from './sqliteErrors';
 
 export type Subcategory = {
@@ -24,6 +25,7 @@ export type Subcategory = {
   categoryId: string;
   name: string;
   accountId: string | null;
+  icon: string | null;
   sortOrder: number;
 };
 
@@ -33,6 +35,7 @@ type DbRow = {
   category_id: string;
   name: string;
   account_id: string | null;
+  icon: string | null;
   sort_order: number;
 };
 
@@ -43,6 +46,7 @@ function mapRow(row: DbRow): Subcategory {
     categoryId: row.category_id,
     name: row.name,
     accountId: row.account_id,
+    icon: row.icon,
     sortOrder: row.sort_order,
   };
 }
@@ -53,9 +57,11 @@ export const subcategoryInputSchema = z.object({
     .trim()
     .min(1, 'Name is required')
     .max(40, 'Name is too long'),
+  /** Raw icon input; storage write normalizes to one grapheme or null. */
+  icon: z.string().trim().max(40).nullable().optional(),
 });
 
-export type SubcategoryInput = z.infer<typeof subcategoryInputSchema>;
+export type SubcategoryInput = z.input<typeof subcategoryInputSchema>;
 
 export async function listSubcategories(
   db: AppDatabase,
@@ -63,12 +69,33 @@ export async function listSubcategories(
   categoryId: string,
 ): Promise<Subcategory[]> {
   const rows = await db.getAllAsync<DbRow>(
-    `SELECT id, user_id, category_id, name, account_id, sort_order
+    `SELECT id, user_id, category_id, name, account_id, icon, sort_order
      FROM subcategories
      WHERE user_id = ? AND category_id = ? AND account_id IS NULL
      ORDER BY sort_order ASC, lower(name) ASC`,
     userId,
     categoryId,
+  );
+  return rows.map(mapRow);
+}
+
+/**
+ * All global subcategories for a user, ordered by parent category sort
+ * (same order as the Categories screen) then subcategory sort within parent.
+ */
+export async function listAllSubcategories(
+  db: AppDatabase,
+  userId: string,
+): Promise<Subcategory[]> {
+  const rows = await db.getAllAsync<DbRow>(
+    `SELECT s.id, s.user_id, s.category_id, s.name, s.account_id, s.icon, s.sort_order
+     FROM subcategories s
+     INNER JOIN categories c
+       ON c.id = s.category_id AND c.user_id = s.user_id
+     WHERE s.user_id = ? AND s.account_id IS NULL
+     ORDER BY c.sort_order ASC, lower(c.name) ASC,
+              s.sort_order ASC, lower(s.name) ASC`,
+    userId,
   );
   return rows.map(mapRow);
 }
@@ -79,7 +106,7 @@ export async function getSubcategory(
   id: string,
 ): Promise<Subcategory | null> {
   const row = await db.getFirstAsync<DbRow>(
-    `SELECT id, user_id, category_id, name, account_id, sort_order
+    `SELECT id, user_id, category_id, name, account_id, icon, sort_order
      FROM subcategories
      WHERE user_id = ? AND id = ?`,
     userId,
@@ -99,6 +126,7 @@ export async function createSubcategory(
   assertCanAddSubcategory(parent);
 
   const parsed = subcategoryInputSchema.parse(input);
+  const icon = normalizeMasterIcon(parsed.icon);
   const siblings = await listSubcategories(db, userId, categoryId);
   const sortOrder = nextSortOrder(siblings.map((s) => s.sortOrder));
   const id = newId();
@@ -108,12 +136,13 @@ export async function createSubcategory(
     await runDbWrite(async () => {
       await db.runAsync(
         `INSERT INTO subcategories (
-          id, user_id, category_id, name, account_id, sort_order, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, NULL, ?, ?, ?)`,
+          id, user_id, category_id, name, account_id, icon, sort_order, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?)`,
         id,
         userId,
         categoryId,
         parsed.name,
+        icon,
         sortOrder,
         now,
         now,
@@ -135,24 +164,55 @@ export async function createSubcategory(
   return created;
 }
 
+export type SubcategoryUpdateInput = SubcategoryInput & {
+  /** When set, re-parent under this category (non-system only). */
+  categoryId?: string;
+};
+
 export async function updateSubcategory(
   db: AppDatabase,
   userId: string,
   id: string,
-  input: SubcategoryInput,
+  input: SubcategoryUpdateInput,
 ): Promise<Subcategory> {
   const existing = await getSubcategory(db, userId, id);
   if (!existing) throw new Error('Subcategory not found.');
 
   const parsed = subcategoryInputSchema.parse(input);
+  const icon =
+    parsed.icon !== undefined
+      ? normalizeMasterIcon(parsed.icon)
+      : existing.icon;
   const now = nowIso();
+
+  let nextCategoryId = existing.categoryId;
+  let sortOrder = existing.sortOrder;
+
+  if (input.categoryId != null && input.categoryId !== existing.categoryId) {
+    const parent = await getCategory(db, userId, input.categoryId);
+    if (!parent) throw new Error('Category not found.');
+    assertCanAddSubcategory(parent);
+    const currentParent = await getCategory(db, userId, existing.categoryId);
+    if (currentParent && parent.kind !== currentParent.kind) {
+      throw new Error(
+        'Subcategory can only move to another category of the same kind.',
+      );
+    }
+    nextCategoryId = parent.id;
+    const siblings = await listSubcategories(db, userId, nextCategoryId);
+    sortOrder = nextSortOrder(siblings.map((s) => s.sortOrder));
+  }
 
   try {
     await runDbWrite(async () => {
       await db.runAsync(
-        `UPDATE subcategories SET name = ?, updated_at = ?
+        `UPDATE subcategories
+         SET name = ?, icon = ?, category_id = ?, sort_order = ?, updated_at = ?
          WHERE user_id = ? AND id = ?`,
         parsed.name,
+        icon,
+        nextCategoryId,
+        sortOrder,
         now,
         userId,
         id,

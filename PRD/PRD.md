@@ -2,10 +2,10 @@
 
 **Product:** Personal Expense / Finance Manager (working title)  
 **Audience:** Individuals — salaried and personal finance users (**not** businesses)  
-**Document version:** 4.16  
-**Status:** **Phase A implementation in progress** — stack locked; schema + UI system (§27–§28) cover accounts E2E, display prefs, payment grace, form chrome, **user-managed account types**, **accounts as Masters** (manage list under Settings), **select fields + toggles**, **user-controlled list order**, **amount calculator entry** (product rule; full calculator screen not yet shipped), **clean Settings IA** (colored groups → tiles → drill-in), **library-first UI** (date picker, drag lists), **soft semantic footer buttons**, **WarningDialog** confirms, **masters domain + Global storage** (ticket 04), and **tab bar Home · Settings** (CC Tracker later). Prototype HTML remains throwaway. **As-built inventory** (single file): `docs/IMPLEMENTATION.md` — must stay current with code (§0). **SMS parsing** product-locked in satellite PRD (Phase B) — see `PRD/PRD-sms.md`.  
+**Document version:** 4.17  
+**Status:** **Phase A implementation in progress** — stack locked; schema + UI system (§27–§28) cover accounts E2E, display prefs, payment grace, form chrome, **user-managed account types**, **accounts as Masters**, **all master manage lists** (categories + grouped subcategories, payment modes, tags, payees — Global only), **unified emoji icons** (accounts + masters via `EmojiIconField`), **select fields + toggles**, **user-controlled list order**, **amount calculator entry** (product rule; full calculator screen not yet shipped), **clean Settings IA**, **library-first UI**, **soft semantic footers**, **WarningDialog** + **CenteredOverlay**, **deep domain/storage seams** (§6.3–§6.4), and **tab bar Home · Settings**. Prototype HTML remains throwaway. **As-built inventory** (single file): `docs/IMPLEMENTATION.md` — must stay current with code (§0). **SMS** product-locked in `PRD/PRD-sms.md` (Phase B).  
 **Author:** Product owner (non-coder) + AI-assisted specification  
-**Supersedes:** old `AI_Personal_Finance_OS_PRD_V2.docx` (removed; historical only); earlier drafts v4.0–v4.15 of this file  
+**Supersedes:** old `AI_Personal_Finance_OS_PRD_V2.docx` (removed; historical only); earlier drafts v4.0–v4.16 of this file  
 
 
 **How this document is written (skills applied):**
@@ -234,25 +234,102 @@ Implement as **separate modules** (names illustrative):
 
 | Module | Responsibility | Must not do |
 |--------|----------------|-------------|
-| `domain/money` | Signed deltas, running balance, ordering, minor-unit conversion, amount display/parse | UI, Excel I/O, Supabase calls |
+| `domain/money` | Signed deltas, running balance, ordering, minor-unit conversion, amount display/parse, calculator eval | UI, Excel I/O, Supabase calls |
 | `domain/dates` | ISO calendar dates, display/parse formats, statement period, payment grace | UI layout, SQLite |
 | `domain/listOrder` | Dense `sort_order` assign, alphabetical rewrite helpers | Persistence SQL, screens |
 | `domain/masters` | Others rules, subcategory↔category match, master-type vocabulary (scope conversions later) | Screens, SQLite cascades |
 | `domain/recurring` | Next due, catch-up list, template rules | Direct UI layout |
 | `domain/freemium` | Create counting, limit checks | Hardcoded store UI only |
 | `importExport/excel` | Parse, validate (Zod), template, export workbook | Balance math (call domain) |
-| `storage/local` | SQLite persistence (Offline + cache): accounts, account types, masters CRUD, seeds, dense reorder | Business rules (call domain) |
+| `storage/local` | SQLite persistence (Offline + cache): accounts, account types, masters CRUD, seeds, dense reorder, write queue | Business rules (call domain) |
 | `storage/cloud` | Supabase auth + Postgres access | Business rules |
-| `storage/mode` | Offline vs Online adapter selection | |
+| `storage/mode` | Offline vs Online adapter selection + onboarding mode gate | Ledger CRUD |
 | `ui/*` | Screens + shared chrome only; call domain/storage | Reimplement money/master rules |
+| `ui/emoji` | Normalize/resolve master + account emoji (legacy Ionicon map) | Persistence |
 
-**Depth / seams (codebase-design):** Prefer **deep modules** — small interface, lots of behaviour. Callers and tests cross the same seam (e.g. `domain/masters` pure functions; `storage/local` owns cascades). Do not put business rules in screens or re-layer thin pass-through wrappers.
+**Depth / seams (codebase-design):** Prefer **deep modules** — small **interface**, lots of **implementation**. Callers and tests cross the same **seam**. Do not put business rules in screens or re-layer thin pass-through wrappers. See **§6.4** for the as-built depth map and next deepenings.
 
 **Rule:** UI never recalculates balances with ad-hoc code; it calls `domain/money`.
 
 **Rule:** Excel module validates with Zod then calls domain + storage to commit — never writes balances by hand.
 
 **Rule:** Master delete/edit guards (Others, subcategory parent match) live in **`domain/masters`**; SQLite cascades live in **`storage/local`**.
+
+**Rule:** Icon storage is a **single emoji grapheme** (or null) for accounts, categories, subcategories, payment modes, and payees. Normalize at the UI/storage boundary via `ui/emoji` — never store Ionicons key strings as the product authority (legacy keys may migrate to emoji).
+
+---
+
+### 6.4 Module depth map (codebase-design — living)
+
+Vocabulary: **module** (interface + implementation), **interface** (everything a caller must know), **seam** (where the interface lives), **adapter** (satisfies a seam), **depth** (leverage at the interface).
+
+#### 6.4.1 Deep modules (keep deepening; test at the interface)
+
+| Module | Interface (small surface) | Hidden implementation (depth) | Dependency class |
+|--------|---------------------------|-------------------------------|------------------|
+| `domain/money` | `parseAmountToMinor` / `formatMinorAmount` / `currentBalanceMinor` / display helpers | Grouping rules, integer minor units, color roles | In-process pure |
+| `domain/dates` | ISO ↔ display, statement period, payment grace | Civil calendar, clamping, weekday | In-process pure |
+| `domain/listOrder` | `assignDenseSortOrders`, `applyAlphabeticalSortOrders`, `nextSortOrder` | Dense rewrite math | In-process pure |
+| `domain/masters` | `assertCan*`, `subcategoryMatchesCategory`, `MasterType` | Others invariants | In-process pure |
+| `storage/local` (per entity) | `list*`, `create*`, `update*`, `delete*`, `reorder*`, `sort*Alphabetically`, impact counts | Zod at write, unique errors, cascades, dense SQL | Local-substitutable (SQLite in tests) |
+| `storage/local/dbWrite` | `runDbWrite`, `withDbTransaction` | Serial write chain; safe BEGIN/COMMIT/ROLLBACK | Internal seam |
+| `storage/local/denseSortUpdate` | `buildDenseSortOrderUpdate` | Table whitelist + SQL fragment | Internal seam |
+| `ui/hooks/useManageSortableList` | `fetchRows` + `reorder` + `sortAlphabetically` deps | Focus load, optimistic drag, write chain | In-process + injected storage |
+| `ui/components/MasterEditorModal` | name + optional emoji + soft footer + children slot | CenteredOverlay chrome, keyboard scroll | UI shell |
+| `ui/components/ManageSortableList` | `renderBody` + drag callbacks | sortables grid, system/custom chrome, embedded mode | UI shell |
+| `ui/emoji/masterEmoji` | `normalizeMasterEmoji` / picker constants | Legacy Ionicon map, grapheme cut | In-process pure |
+
+#### 6.4.2 Acceptable thin modules (do not “deepen” into gods)
+
+| Module | Why thin is OK |
+|--------|----------------|
+| Screen routes under `app/**` | Composition: load → call storage → render shared chrome. Keep **thin**; push rules into domain/storage |
+| `storage/mode` today | Mode flag only (AsyncStorage). Becomes a real **adapter seam** when Online has a second path |
+| `domain/money/currentBalanceMinor` | Stub until ticket 05; deepen **in place** when running balances ship — do not fork a second balance API |
+
+#### 6.4.3 Planned modules (not built — keep empty until needed)
+
+| Module | When | Interface intent |
+|--------|------|------------------|
+| `domain/money` running-balance engine | Ticket 05 | One function: ordered deltas + opening → balances / ledger lines |
+| `storage/local/transactions` | Ticket 05 | CRUD + dual-account transfer + display-id allocation |
+| `domain/recurring` | Ticket 10 | Catch-up list + pattern next-due |
+| `domain/freemium` | Ticket 12 | `canCreate(n)` / remaining |
+| `importExport/excel` | Ticket 09 | validate workbook → domain commit |
+| `storage/cloud` | Ticket 11 | Same logical ops as local behind mode adapter |
+
+#### 6.4.4 Seam discipline (mandatory)
+
+1. **One adapter = hypothetical seam.** Do not invent `IRepository` ports until Online + Offline (or test double) need two adapters. Today Offline SQLite is the only ledger adapter — tests open the real SQLite schema.
+2. **Interface is the test surface.** Prefer tests on `domain/*` and `storage/local` public functions over testing private SQL strings.
+3. **Deletion test.** If removing a helper only deletes a pass-through, delete the helper; if complexity would scatter across screens, keep the module.
+4. **Internal vs external seams.** `dbWrite` / `denseSortUpdate` stay **internal** to storage — screens must not import them.
+5. **Replace, don’t layer.** When ticket 05 deepens balances, extend `domain/money` + storage; do not leave screens computing opening-only math beside a second engine.
+
+#### 6.4.5 UI module map (chrome depth)
+
+| Concern | Deep shared module | Screens must not… |
+|---------|-------------------|-------------------|
+| Tokens | `ui/theme/tokens.ts` (`colors`, `moneyFlow`, `settingsSectionAccents`) | Invent neon footer fills or second palettes |
+| Brand | `ui/branding.ts` `APP_NAME` | Hardcode product name |
+| Confirms / notices | `WarningDialog` + `useNoticeDialog` | Parallel confirm systems; prefer over `Alert` for in-app chrome |
+| Overlay shell | `CenteredOverlay` | One-off full-screen modals with different dim/card |
+| Manage lists | `ManageListToolbar` + `ManageSortableList` + `useManageSortableList` | Hand-roll drag or sort SQL |
+| Master CRUD modal | `MasterEditorModal` (+ `EmojiIconField`) | Different footer recipes per list |
+| Account form | `AccountForm` + `buildAccountInput` | Duplicate Zod/card rules in routes |
+| Money field | `AmountField` → future calculator screen | System keyboard as final product entry |
+| Date field | `DateField` + `react-native-ui-datepicker` | System date dialog as primary UX |
+
+#### 6.4.6 Known design debts (document, then close on purpose)
+
+| Debt | Impact | Close when |
+|------|--------|------------|
+| Mode in AsyncStorage **and** `user_profile.data_mode` | Dual sources for mode | Ticket 11 / profile-as-authority |
+| Online mode selectable but not cloud-wired | Dishonest “Online” until A10 | Ticket 11 |
+| `currentBalanceMinor` throws if txs exist | Home/Accounts safe only with 0 txs | Ticket 05 |
+| No `domain/transactions` validation module | Form rules will live in storage/UI until extracted | Ticket 05 |
+| Home period not persisted to profile | Period choice forgotten | Ticket 08 |
+| Amount calculator not shipped | Product rule §9.2c incomplete | Before txn forms |
 
 ---
 
@@ -703,10 +780,12 @@ Categories, subcategories, payment modes, tags, payee/payer.
 - **Manage** control beside each field → the **detail Settings screen** for that list (not the root Settings page dump).  
 - **No create-on-type** on the form.  
 - **Remarks only** free text + suggestions from past remarks.  
-- **Icons (masters):** categories, subcategories, payment modes, payees may each have an icon key; show **once** as leading glyph in pickers (never emoji+text duplicate).  
-- **Account icon:** free-form **emoji** (or short glyph) in `accounts.icon`; clear with red × on form; type-default emoji only when empty on lists/cards.   
+- **Icons (unified emoji — locked):** categories, subcategories, payment modes, and payees store a **single emoji grapheme** (or null) in `icon` — same scheme as accounts. Edit via shared **`EmojiIconField`** (type/paste + 30 quick picks + red × clear). Normalize with `ui/emoji/masterEmoji` (`normalizeMasterEmoji`). Show **once** as leading glyph in lists/pickers (never emoji duplicated in the name text).  
+- **Account icon:** same emoji control in `accounts.icon`; type-default emoji when empty on lists/cards (`resolveAccountEmoji`).  
+- **Tags:** name only (no icon column).  
+- **Legacy:** old Ionicons-style keys may still appear in older rows; normalize/map to emoji at read/display — do not seed new Ionicon keys.  
 
-- Ledger list icon resolution: **subcategory icon if set, else category icon** (§10.12 / §28).  
+- Ledger list icon resolution: **subcategory emoji if set, else category emoji** (§10.12 / §28).  
 
 ### 12.3 Tags
 
@@ -824,16 +903,20 @@ Exact labels can be polished; **structure** is locked:
 | Group | Accent (Copilot) | Tiles (shipped / target) | Detail content |
 |-------|------------------|--------------------------|----------------|
 | **Data** | Action **blue** `#1c6cff` | Storage mode | Read-only mode explanation (Online wiring later) |
-| | | Currency | Choose / edit currency symbol |
+| | | Currency | ₹ · INR display only (Phase A; not editable yet) |
 | **Display** | Accent **orange** `#f68002` | Date format | Options list + examples; pick one |
 | | | Amount format | Options list + examples; pick one |
-| **Masters** | Accent **green** `#00cc4b` | **Accounts** | CRUD + **flat** list order (§12.9 / §28.13 manage card) — **not** a bottom tab |
+| **Masters** | Accent **green** `#00cc4b` | **Accounts** | CRUD + **flat** list order (§12.9 / §28.13) — **not** a bottom tab |
 | | | **Account types** | CRUD + list order + card-behaviour toggle |
-| | | Categories *(later)* | CRUD + list order; open → subcategories |
-| | | Payment modes / Tags / Payees *(later)* | CRUD + list order |
+| | | **Categories** | CRUD + list order + emoji; kind filter; open → **Subcategories** |
+| | | **Payment modes** | CRUD + list order + emoji |
+| | | **Tags** | CRUD + list order (name only) |
+| | | **Payees** | CRUD + list order + emoji |
 | | | Master scope *(later)* | Five Global / Individual switches |
 | **Coming soon** | Accent **pink** `#ff33aa` | Financial year, App PIN | Muted tiles until shipped |
 | **Danger zone** *(later)* | Accent **red** | Wipe / delete | Warning flows |
+
+**Subcategories:** not a root Settings tile. Reach via Categories row affordance or `/settings/subcategories` (optional `?categoryId=` to scroll/highlight parent). Manage UI is **grouped by parent category** (category boxes; drag within parent only).
 
 **Navigation (app chrome):**
 
@@ -1005,7 +1088,9 @@ No second ledger. Use billing day, due day, credit limit + sum txs in date windo
 | Settings → Date / Amount format | `/settings/date-format`, `amount-format` | Pick one option with examples |
 | Settings → **Accounts** (Masters) | `/settings/accounts` | Manage accounts: flat reorder list, metrics card, A→Z, add |
 | Settings → **Account types** (Masters) | `/settings/account-types` | Manage types: reorder, card toggle, CRUD modal |
-| Settings → Categories / modes / tags / payees | later (`/settings/…`) | Ticket 04 manage lists (§28.15); soft footers + WarningDialog |
+| Settings → **Categories** | `/settings/categories` | Kind filter; manage list + emoji; Others protected; open subs |
+| Settings → **Subcategories** | `/settings/subcategories` | Grouped by parent; order within parent; optional `?categoryId=` |
+| Settings → **Payment modes / Tags / Payees** | `/settings/payment-modes`, `tags`, `payees` | Manage lists + soft footers + WarningDialog |
 | **New / Edit account** | `/accounts/new`, `/accounts/[id]/edit` | Form (§28.14); stack title only |
 | Transaction form/list/detail | later | §10.4b / §10.12 / §28.16 |
 | Recurring / Excel | later | As roadmap |
@@ -1109,7 +1194,8 @@ Slices A3–A5 may be reordered slightly but **money domain before Excel/recurri
 - [ ] `T-…` ids; never reused  
 - [ ] Reconcile checkbox; export only  
 - [ ] Masters: searchable dropdowns; manage links; remarks free+suggest; **list order** A→Z/Z→A + drag; pickers follow `sort_order`  
-- [ ] Account types: CRUD + list order; overflow pills in saved order
+- [ ] Master manage lists: categories (+ grouped subcategories), payment modes, tags, payees — Global path; unified **emoji** icons  
+- [ ] Account types: CRUD + list order; account form **SelectField** (CC badge); tags multi-select uses overflow pills later  
 - [ ] Five scope switches + both conversions + warnings  
 - [ ] Others rules; category delete → Others  
 - [ ] Payment mode/payee/tag delete clears links  
@@ -1181,7 +1267,7 @@ Budgets, attachments, **SMS helper** (product locked for Phase B — **`PRD/PRD-
 | UI design Phase A | **§28** — Manrope, tokens, home/add/ledger from prototype |
 | Payee field labels | Dynamic: Payee/Merchant · Payer/Source · optional on transfer |
 | Money colors | + green / − soft red; no “owed” copy |
-| Master icons | Account emoji; cat/subcat/mode/payee keys; list icon = sub else cat |
+| Master icons | **Unified emoji** (accounts + cat/subcat/mode/payee); tags name-only; list icon = sub else cat; `EmojiIconField` + `ui/emoji` |
 | Date display | Profile `date_display_format`; storage always ISO |
 | Amount display | Profile `amount_display_format` (indian / western / integer) |
 | Card payment due | **Grace days** after statement (`payment_due_day` column); not day-of-month |
@@ -1198,6 +1284,8 @@ Budgets, attachments, **SMS helper** (product locked for Phase B — **`PRD/PRD-
 | Confirm dialogs | **`WarningDialog`** for quantified destructive / caution confirms (§28.4) |
 | Starter masters | Locked seed pack in `masterSeeds.ts` (§27.16) |
 | As-built inventory | **Single** `docs/IMPLEMENTATION.md`; update mandatory with every user-visible change (§0.1) |
+| Module depth | §6.4 — deep domain/storage; thin screens; no fake ports until Online |
+| Schema | **`SCHEMA_VERSION` 6** — emoji on subcategories + payees; masters use emoji not Ionicon keys |
 
 ---
 
@@ -1225,6 +1313,7 @@ Budgets, attachments, **SMS helper** (product locked for Phase B — **`PRD/PRD-
 | **4.14** | **UI chrome + masters seams aligned to code** — soft semantic Cancel/Save/Delete buttons (tint wells + hue labels, not solid neon); **`WarningDialog`** for quantified confirms; footer/dialog tokens in §28.1; **starter seed pack locked** (§27.16 / `masterSeeds.ts`); **`domain/dates` · `domain/listOrder` · `domain/masters`** named in §6.3; component map includes ManageListToolbar, WarningDialog, MoneyText; SQLite schema note v5 (`sort_order` on masters); design-app + UI_DECISIONS synced. |
 | **4.15** | **As-built inventory policy** — single file `docs/IMPLEMENTATION.md` is mandatory; **§0.1** requires updating it with every user-visible implementation change (same work as the code). §19 clean-code + forbidden: no ship without inventory update; no splitting IMPLEMENTATION without owner approval. |
 | **4.16** | **SMS satellite PRD** — product-locked SMS transaction helper in **`PRD/PRD-sms.md`** (Phase B, Android-only). Master §0 allows satellite PRDs for B+ features; §8 Phase B, §10.11 status/`sms`, §22 out-of-scope, glossary freemium/SMS terms, §26 references updated. Freemium clarified as **DB transaction row count**. |
+| **4.17** | **Codebase-design + masters UI as-built** — **§6.4 module depth map** (deep vs thin seams, planned modules, design debts). Masters manage lists **shipped** (categories, grouped subcategories, modes, tags, payees). **Unified emoji icons** (`EmojiIconField`, `ui/emoji`, schema **v6**). Settings IA tiles for all masters. Subcategories **grouped-by-parent** manage screen. Component map: `CenteredOverlay`, `useManageSortableList`, `ManageSortableList`, `moneyFlow` tokens. design-app + UI_DECISIONS + IMPLEMENTATION aligned. |
 
 ---
 
@@ -1322,7 +1411,8 @@ One row per user (Offline: one local profile).
 **Schema note (SQLite `SCHEMA_VERSION` in `storage/local/schema.ts`):**  
 - **≥ 3** — profile display format columns  
 - **≥ 4** — `account_types` + free-text nullable `accounts.type`  
-- **≥ 5** — `sort_order` on master tables (categories, subcategories, payment_modes, tags, payees); migrations in `storage/local/db.ts`
+- **≥ 5** — `sort_order` on master tables (categories, subcategories, payment_modes, tags, payees); migrations in `storage/local/db.ts`  
+- **≥ 6** — emoji `icon` on **subcategories** + **payees**; masters store **emoji** (not Ionicons keys as authority); legacy keys migrate via `ui/emoji`
 
 ---
 
@@ -1419,7 +1509,7 @@ Exactly **five rows per user** (one per master type), or one row with five colum
 | `kind` | TEXT | Yes | `income` \| `expense` |
 | `account_id` | UUID | No | **NULL = Global**; set = Individual for that account |
 | `is_system` | BOOLEAN | Yes | true for system **Others** (cannot edit/delete) |
-| `icon` | TEXT | No | Optional icon key |
+| `icon` | TEXT | No | Optional **single emoji** grapheme (same scheme as accounts); null if unset |
 | `sort_order` | INTEGER | Yes | List order within kind + scope (§12.9) |
 | `created_at` | timestamptz | Yes | |
 | `updated_at` | timestamptz | Yes | |
@@ -1442,6 +1532,7 @@ Exactly **five rows per user** (one per master type), or one row with five colum
 | `category_id` | UUID | FK → categories | Parent category |
 | `name` | TEXT | Yes | |
 | `account_id` | UUID | No | NULL = Global; set = Individual (must match scope rules) |
+| `icon` | TEXT | No | Optional **single emoji** grapheme |
 | `sort_order` | INTEGER | Yes | Order **within parent category** (+ scope) (§12.9) |
 | `created_at` | timestamptz | Yes | |
 | `updated_at` | timestamptz | Yes | |
@@ -1460,7 +1551,7 @@ Exactly **five rows per user** (one per master type), or one row with five colum
 | `user_id` | UUID | FK | |
 | `name` | TEXT | Yes | UPI, Card, Cash, Cred, … |
 | `account_id` | UUID | No | NULL = Global; set = Individual |
-| `icon` | TEXT | No | |
+| `icon` | TEXT | No | Optional **single emoji** grapheme |
 | `sort_order` | INTEGER | Yes | List order (§12.9) |
 | `created_at` | timestamptz | Yes | |
 | `updated_at` | timestamptz | Yes | |
@@ -1495,6 +1586,7 @@ Exactly **five rows per user** (one per master type), or one row with five colum
 | `user_id` | UUID | FK | |
 | `name` | TEXT | Yes | Payee or payer name |
 | `account_id` | UUID | No | NULL = Global; set = Individual |
+| `icon` | TEXT | No | Optional **single emoji** grapheme |
 | `sort_order` | INTEGER | Yes | List order (§12.9) |
 | `created_at` | timestamptz | Yes | |
 | `updated_at` | timestamptz | Yes | |
@@ -1655,8 +1747,8 @@ transactions *──0..1 transactions (linked_transaction_id: many children → 
 | `master_scope_settings` | 5 rows, all `global` |
 | `account_types` | System: Bank, Cash, Wallet, Credit card (card flag on last) |
 | All pick lists | Initial `sort_order` dense from seed order |
-| `categories` | **System Others** (income + expense, `is_system=true`, no subcategories) + **starter pack** (user rows): **Expense** — Food (subs: Groceries, Dining out), Transport, Rent, Shopping, Bills, Health, Entertainment; **Income** — Salary, Freelance, Interest. Icons = Ionicons-style **keys** (not account emoji). |
-| `payment_modes` | Starter: **UPI**, **Card**, **Net banking**, **Cash**, **Wallet** (with icon keys) |
+| `categories` | **System Others** (income + expense, `is_system=true`, no subcategories) + **starter pack** (user rows): **Expense** — Food (subs: Groceries, Dining out), Transport, Rent, Shopping, Bills, Health, Entertainment; **Income** — Salary, Freelance, Interest. Icons = **emoji** (e.g. 🍔 Food, 🚗 Transport) — same scheme as accounts (`masterSeeds.ts`). |
+| `payment_modes` | Starter: **UPI**, **Card**, **Net banking**, **Cash**, **Wallet** (with emoji icons) |
 | `tags` / `payees` | **Empty** until user creates |
 | `accounts` | None until user creates |
 | Upgrade path | `ensureStarterMasters` inserts starters only when that master list is empty (idempotent; does not overwrite user data) |
@@ -1694,6 +1786,7 @@ transactions *──0..1 transactions (linked_transaction_id: many children → 
 | Date display preference | `user_profile.date_display_format` |
 | Amount display preference | `user_profile.amount_display_format` |
 | Account emoji icon | `accounts.icon` |
+| Master emoji icons | `categories.icon`, `subcategories.icon`, `payment_modes.icon`, `payees.icon` (emoji; tags have no icon) |
 | Global/Individual | `master_scope_settings` + `account_id` null/set on masters |
 | Others category | `categories.is_system` |
 | Multi tags | `transaction_tags` |
@@ -1822,11 +1915,12 @@ Equal-width footer pills when Cancel · Delete · Save share a row; transparent 
 | **DateField** | Side-well calendar (24px icon, primary accent on **right** of well); typed entry + **library calendar sheet** (`react-native-ui-datepicker`). **Toolbar:** Cancel (bordered pill) · title **Select date** (not the field label) · **Today** (bordered pill, same chrome as Cancel — border on **inner View** for Android). **Today** only jumps the grid to this month (does not save). **Tap a day** commits the field and closes (no Done). Today-cell outline in the grid; selected day solid primary. ISO storage; display format + optional weekday in-field (` · Mon`). No separate weekday line under the field. |
 | **SelectField** | Single select: field shows value (or placeholder) + chevron; tap opens bottom sheet (search if many options). Options may show badges (e.g. **CC ✓** when type has credit-card behaviour). Replaces overflow pills for account type on the account form. |
 | **Toggle** | Custom animated switch; on/off must read as different (muted blue on, dark slate off); size ~15% under default iOS; spring animation. |
-| **Icon / emoji field** | Same side-well as date; preview in well (light text for letters/digits); free-type **one grapheme**; red **×** on the right of the field clears; **no** suggested emoji chips / None pill. |
+| **Icon / emoji field (`EmojiIconField`)** | **One control for accounts + all masters that have icons.** Side-well preview; free-type/paste **one grapheme**; red **×** clears; optional **30 quick-pick** emoji row (`MASTER_EMOJI_PICKER`); label `Icon (any emoji)`. Normalize via `normalizeMasterEmoji` (legacy Ionicon keys → emoji map). Account lists use type-default when empty (`resolveAccountEmoji`). |
+| **Centered overlays** | Create/edit master modals and dialogs use **`CenteredOverlay`** (dim navy backdrop + card) — same shell language as `WarningDialog`. |
 
-#### Manage-list row (Settings list CRUD — accounts, account types, future masters)
+#### Manage-list row (Settings list CRUD — accounts, account types, masters)
 
-**One recipe for all manage lists** so Accounts and Account types stay consistent:
+**One recipe for all manage lists** so Accounts, Account types, and masters stay consistent:
 
 | Element | Rule |
 |---------|------|
@@ -1929,7 +2023,8 @@ Matches **§12.10**.
 | **Entry** | Tab Settings |
 | **Chrome** | `AppHeader` title **Settings** |
 | **Groups** | Data · Display · Masters · Coming soon (§28.7 accents) |
-| **Masters tiles** | Accounts (summary count); Account types (summary count) |
+| **Masters tiles (shipped)** | Accounts · Account types · Categories · Payment modes · Tags · Payees — each with **count summary** + chevron |
+| **Not on root** | Subcategories (nested under Categories); scope switches (later) |
 | **Deltas only** | Tile summaries and routes; no inline pickers |
 
 ---
@@ -1985,23 +2080,37 @@ Matches **§12.10**.
 
 ---
 
-### 28.15 Screens: Master manage lists (Categories, modes, tags, payees) — target / ticket 04
+### 28.15 Screens: Master manage lists (Categories, modes, tags, payees) — **shipped**
 
 | | |
 |--|--|
 | **Entry** | Settings → Masters tiles (drill-in; not expanded on root) |
-| **Chrome** | Same manage-list recipe as Accounts / Account types (§28.4): **ManageListToolbar**, flat drag, A→Z / Z→A, card rows |
-| **Categories** | List by kind or single list with kind meta; system **Others** reorderable, not editable/deletable; subcategories managed **under parent** only |
-| **Icons** | Master **icon keys** (Ionicons-style names), shown once as leading glyph — not free-form account emoji |
-| **CRUD footers** | Soft Cancel · Delete · Save; deletes use **WarningDialog** + PRD cascade rules (§12.4–12.7) |
-| **Order** | `sort_order`; subcategories **within parent** |
-| **Seeds** | §27.16 / `masterSeeds.ts` |
+| **Chrome** | Same manage-list recipe as Accounts / Account types (§28.4): **ManageListToolbar**, **ManageSortableList**, `useManageSortableList`, flat drag, A→Z / Z→A, card rows |
+| **Categories** | Kind filter chips (All / Expense / Income); system **Others** reorderable, not editable/deletable; row opens subcategories; emoji + kind meta |
+| **Icons** | **Emoji** via `EmojiIconField` / `MasterEditorModal` `showIcon` — same as accounts |
+| **CRUD** | `MasterEditorModal` on `CenteredOverlay`; soft Cancel · Delete · Save; deletes use **WarningDialog** + cascade rules (§12.4–12.7); validation/notices via `useNoticeDialog` |
+| **Order** | `sort_order`; A→Z scope respects current kind filter on categories |
+| **Seeds** | §27.16 / `masterSeeds.ts` (emoji) |
+
+---
+
+### 28.15b Screen: Subcategories manage — **shipped**
+
+| | |
+|--|--|
+| **Entry** | From Categories (row affordance) or `/settings/subcategories` · optional `?categoryId=` scrolls/highlights parent box |
+| **Chrome** | Stack title **Subcategories** (or parent-specific when deep-linked); kind filter chips matching Categories |
+| **Layout (delta)** | **Grouped by parent category** — each category is a surface **box**; sub rows are compact drag tiles **inside** that box only. Not a flat global sub list. |
+| **Add** | **+** on each category box header (not a single global Add that ignores parent). Toolbar A→Z/Z→A applies within parents as implemented. |
+| **Edit** | Modal: name + emoji; optional parent category change via SelectField (must not be system Others). |
+| **System Others** | Boxes for Others may appear empty; **cannot** add subs under Others (`domain/masters`). |
+| **Order** | Drag within parent only → `subcategories.sort_order` for that `category_id`. |
 
 ---
 
 ### 28.16 Screens: Transactions (form / list / detail) — target
 
-Unchanged product rules: §10.4b, §10.12. Visual: global §28.0–28.5 + ledger density ≥10 cards; type tints; master icons once.
+Unchanged product rules: §10.4b, §10.12. Visual: global §28.0–28.5 + ledger density ≥10 cards; type tints (`moneyFlow` screen washes); master **emoji** once.
 
 **Amount entry status:** Product rule remains full calculator (§9.2c / §28.6). Shipped UI currently uses **inline AmountField** (grouped keyboard entry). Calculator screen is still required before transaction forms ship.
 
@@ -2011,21 +2120,25 @@ Unchanged product rules: §10.4b, §10.12. Visual: global §28.0–28.5 + ledger
 
 | Concern | Module |
 |---------|--------|
-| Tokens / accents / soft buttons / dialog | `ui/theme/tokens.ts` |
+| Tokens / accents / soft buttons / dialog / moneyFlow | `ui/theme/tokens.ts` |
 | App name | `ui/branding.ts` |
 | Header / icon button | `ui/components/AppHeader.tsx` |
 | Screen / Empty / Button | `Screen`, `EmptyState`, `Button` |
-| Fields | `FieldLabel`, `TextField`, `AmountField`, `DateField`, `SelectField`, `Toggle` |
-| Account form / card | `AccountForm`, `AccountCard`, `buildAccountInput` |
-| Confirm dialog | `WarningDialog` |
-| Manage list toolbar | `ManageListToolbar` |
-| Master create/edit modal | `MasterEditorModal` (shared name + soft footer) |
+| Overlay shell | `CenteredOverlay` |
+| Fields | `FieldLabel`, `TextField`, `AmountField`, `DateField`, `SelectField`, `Toggle`, **`EmojiIconField`** |
+| Account form / card | `AccountForm`, `AccountCard`, `buildAccountInput`, `EmojiIcon` |
+| Confirm / notice | `WarningDialog`, `useNoticeDialog` |
+| Manage lists | `ManageListToolbar`, `ManageSortableList`, `manageListStyles`, `useManageSortableList` |
+| Master create/edit modal | `MasterEditorModal` (name + optional emoji + soft footer) |
 | Money display | `MoneyText` |
-| Multi-select pills | `OverflowPillRow` (tags later) |
-| Emoji | `EmojiIcon` |
+| Multi-select pills | `OverflowPillRow` (tags multi-select on txn form later) |
+| Emoji normalize | `ui/emoji/masterEmoji.ts` |
 | Tab bar | `FloatingTabBar` (allowlist routes only) |
 | Domain | `domain/money`, `domain/dates`, `domain/listOrder`, `domain/masters` |
 | Storage | `storage/local` — accounts, accountTypes, profile, categories, subcategories, paymentModes, tags, payees, masterSeeds, ensureMasters, denseSortUpdate, dbWrite |
+| Mode | `storage/mode` — AsyncStorage gate + `DataModeContext` |
+
+**Architecture detail:** §6.4 module depth map. **As-built:** `docs/IMPLEMENTATION.md`.
 
 ---
 
@@ -2033,6 +2146,6 @@ Unchanged product rules: §10.4b, §10.12. Visual: global §28.0–28.5 + ledger
 
 Phase A coding is **underway** against this PRD. Further product changes still require explicit owner confirmation when ambiguous.
 
-Suggested phrase for new large work: **“Looks good, build it”** (or section numbers to correct, especially §9 / §12.7 / §12.10 / §27–§28).
+Suggested phrase for new large work: **“Looks good, build it”** (or section numbers to correct, especially §6.4 / §9 / §12.7 / §12.10 / §27–§28).
 
-*End of PRD v4.15*
+*End of PRD v4.17*

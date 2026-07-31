@@ -21,6 +21,7 @@ import { getUserProfile } from '@/storage/local/profile';
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import { AccountForm } from '@/ui/components/AccountForm';
 import { Screen } from '@/ui/components/Screen';
+import { leaveAfterMutation } from '@/ui/navigation/leaveAfterMutation';
 import { colors } from '@/ui/theme/tokens';
 
 export default function NewAccountScreen() {
@@ -74,18 +75,18 @@ export default function NewAccountScreen() {
     try {
       const db = await openAppDatabase();
       await createAccount(db, userId, input);
-      router.back();
+      leaveAfterMutation(() => router.back());
     } catch (e) {
       const message =
         e instanceof Error ? e.message : 'Could not save account.';
       setError(message);
-    } finally {
       setSaving(false);
     }
   }
 
+  // Bottom inset owned by FormFooter so Cancel/Save sit centered in the shelf.
   return (
-    <Screen edges={['left', 'right', 'bottom']} contentStyle={styles.body}>
+    <Screen edges={['left', 'right']} contentStyle={styles.body}>
       <AccountForm
         accountTypes={accountTypes}
         submitLabel="Save account"

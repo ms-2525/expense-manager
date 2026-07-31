@@ -4,7 +4,14 @@
 
 import { StyleSheet } from 'react-native';
 
-import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
+import {
+  colors,
+  fonts,
+  fontSize,
+  radii,
+  space,
+  textStyles,
+} from '@/ui/theme/tokens';
 
 export const manageListStyles = StyleSheet.create({
   body: { flex: 1 },
@@ -13,10 +20,9 @@ export const manageListStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  /** Page-level helper under toolbar — same recipe as list subtext. */
   hint: {
-    fontFamily: fonts.regular,
-    fontSize: fontSize.sm,
-    color: colors.textMuted,
+    ...textStyles.subtext,
     marginBottom: space[12],
   },
   error: {
@@ -32,11 +38,6 @@ export const manageListStyles = StyleSheet.create({
     textAlign: 'center',
     marginTop: space[24],
   },
-  fieldLabel: {
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.md,
-    color: colors.textSecondary,
-  },
   input: {
     borderRadius: radii.md,
     borderWidth: 1.5,
@@ -49,8 +50,6 @@ export const manageListStyles = StyleSheet.create({
     color: colors.textPrimary,
   },
   fieldNote: {
-    fontFamily: fonts.regular,
-    fontSize: fontSize.sm,
-    color: colors.textMuted,
+    ...textStyles.subtext,
   },
 });

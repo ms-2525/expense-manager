@@ -1,5 +1,5 @@
 /**
- * Trim optional free-text columns (icon keys, etc.) to null when empty.
+ * Trim optional free-text columns (emoji icons, notes, etc.) to null when empty.
  */
 
 export function normalizeOptionalText(

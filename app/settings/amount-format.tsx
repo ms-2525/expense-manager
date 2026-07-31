@@ -1,17 +1,11 @@
 /**
  * Amount display format detail (PRD §12.10) — edit only inside the tile.
+ * Load failures surface; failed save rolls back optimistic selection (ticket 04d).
  */
 
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { useCallback, useMemo, useState } from 'react';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import {
   AMOUNT_DISPLAY_FORMATS,
@@ -25,8 +19,13 @@ import {
   updateAmountDisplayFormat,
 } from '@/storage/local/profile';
 import { useDataMode } from '@/storage/mode/DataModeContext';
+import { Button } from '@/ui/components/Button';
+import {
+  DisplayFormatPicker,
+  type DisplayFormatOption,
+} from '@/ui/components/DisplayFormatPicker';
 import { Screen } from '@/ui/components/Screen';
-import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
+import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
 
 export default function AmountFormatSettingsScreen() {
   const { userId } = useDataMode();
@@ -34,18 +33,34 @@ export default function AmountFormatSettingsScreen() {
     DEFAULT_AMOUNT_DISPLAY_FORMAT,
   );
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!userId) {
       setLoading(false);
+      setLoadFailed(true);
+      setError('Profile not ready.');
       return;
     }
+    setLoading(true);
+    setError(null);
+    setLoadFailed(false);
     try {
       const db = await openAppDatabase();
       const profile = await getUserProfile(db, userId);
-      if (profile) setAmountFormat(profile.amountDisplayFormat);
+      if (!profile) {
+        setLoadFailed(true);
+        setError('Could not load amount format. Profile not found.');
+        return;
+      }
+      setAmountFormat(profile.amountDisplayFormat);
+    } catch (e) {
+      setLoadFailed(true);
+      setError(
+        e instanceof Error ? e.message : 'Could not load amount format.',
+      );
     } finally {
       setLoading(false);
     }
@@ -58,7 +73,7 @@ export default function AmountFormatSettingsScreen() {
   );
 
   async function selectFormat(format: AmountDisplayFormat) {
-    if (!userId || format === amountFormat || saving) return;
+    if (!userId || format === amountFormat || saving || loadFailed) return;
     setSaving(true);
     setError(null);
     const previous = amountFormat;
@@ -76,6 +91,22 @@ export default function AmountFormatSettingsScreen() {
     }
   }
 
+  const options: DisplayFormatOption[] = useMemo(
+    () =>
+      AMOUNT_DISPLAY_FORMATS.map((format) => {
+        const meta = AMOUNT_DISPLAY_FORMAT_LABELS[format];
+        return {
+          id: format,
+          title: meta.title,
+          sample: `Example: ₹${meta.sample}`,
+        };
+      }),
+    [],
+  );
+
+  const previewMeta = AMOUNT_DISPLAY_FORMAT_LABELS[amountFormat];
+  const previewValue = `₹${previewMeta.sample}`;
+
   if (loading) {
     return (
       <Screen edges={['left', 'right', 'bottom']}>
@@ -86,157 +117,55 @@ export default function AmountFormatSettingsScreen() {
     );
   }
 
+  if (loadFailed) {
+    return (
+      <Screen edges={['left', 'right', 'bottom']}>
+        <View style={styles.centered}>
+          <Text style={styles.loadError}>
+            {error ?? 'Could not load amount format.'}
+          </Text>
+          <Button
+            label="Retry"
+            variant="primary"
+            onPress={() => void load()}
+            style={styles.retryBtn}
+          />
+        </View>
+      </Screen>
+    );
+  }
+
   return (
     <Screen edges={['left', 'right', 'bottom']}>
-      <ScrollView
-        contentContainerStyle={styles.scroll}
-        showsVerticalScrollIndicator={false}
-      >
-        <Text style={styles.intro}>
-          How money amounts appear and how you type them. Stored values always
-          stay as integer paise (no float) in the database.
-        </Text>
-        <View style={styles.group}>
-          {AMOUNT_DISPLAY_FORMATS.map((format, index) => {
-            const selected = amountFormat === format;
-            const meta = AMOUNT_DISPLAY_FORMAT_LABELS[format];
-            return (
-              <View key={format}>
-                {index > 0 ? <View style={styles.divider} /> : null}
-                <Pressable
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected }}
-                  disabled={saving}
-                  onPress={() => void selectFormat(format)}
-                  style={({ pressed }) => pressed && styles.formatRowPressed}
-                >
-                  {/* Row layout on a View so text stays left and radio stays right. */}
-                  <View
-                    style={[
-                      styles.formatRow,
-                      selected && styles.formatRowSelected,
-                    ]}
-                  >
-                    <View style={styles.formatText}>
-                      <Text style={styles.formatTitle}>{meta.title}</Text>
-                      <Text style={styles.formatSample}>
-                        Example: ₹{meta.sample}
-                      </Text>
-                    </View>
-                    <View style={styles.radioSlot}>
-                      <View
-                        style={[
-                          styles.radio,
-                          selected && styles.radioSelected,
-                        ]}
-                      >
-                        {selected ? <View style={styles.radioDot} /> : null}
-                      </View>
-                    </View>
-                  </View>
-                </Pressable>
-              </View>
-            );
-          })}
-        </View>
-        {error ? <Text style={styles.error}>{error}</Text> : null}
-      </ScrollView>
+      <DisplayFormatPicker
+        intro="How money amounts appear and how you type them. Stored values always stay as integer paise (no float) in the database."
+        previewValue={previewValue}
+        previewHint={previewMeta.title}
+        options={options}
+        selectedId={amountFormat}
+        onSelect={(id) => void selectFormat(id as AmountDisplayFormat)}
+        saving={saving}
+        error={error}
+      />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  scroll: {
-    paddingTop: space[16],
-    paddingBottom: space[32],
-  },
   centered: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: space[24],
+    gap: space[16],
   },
-  intro: {
-    marginBottom: space[16],
-    marginHorizontal: space[4],
-    fontFamily: fonts.regular,
-    fontSize: fontSize.md,
-    lineHeight: space[20],
-    color: colors.textMuted,
-  },
-  group: {
-    borderRadius: radii.card,
-    backgroundColor: colors.surface,
-    borderWidth: 1.5,
-    borderColor: colors.strokeStrong,
-    overflow: 'hidden',
-  },
-  divider: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: colors.strokeStrong,
-    alignSelf: 'stretch',
-  },
-  formatRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: space[16],
-    paddingHorizontal: space[16],
-    gap: space[12],
-  },
-  formatRowSelected: {
-    backgroundColor: colors.primarySoft,
-  },
-  formatRowPressed: {
-    opacity: 0.9,
-  },
-  formatText: {
-    flex: 1,
-    minWidth: 0,
-    justifyContent: 'center',
-  },
-  formatTitle: {
-    fontFamily: fonts.bold,
-    fontSize: fontSize.base,
-    lineHeight: space[20],
-    color: colors.textPrimary,
-  },
-  formatSample: {
-    marginTop: space[4],
-    fontFamily: fonts.regular,
-    fontSize: fontSize.sm,
-    lineHeight: 18,
-    color: colors.textMuted,
-  },
-  /** Fixed right column so the control never drops under the text. */
-  radioSlot: {
-    width: space[32],
-    flexShrink: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
-    alignSelf: 'center',
-  },
-  radio: {
-    width: space[22],
-    height: space[22],
-    borderRadius: radii.pill,
-    borderWidth: 1.5,
-    borderColor: colors.strokeStrong,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  radioSelected: {
-    borderColor: colors.primaryBright,
-  },
-  radioDot: {
-    width: space[10],
-    height: space[10],
-    borderRadius: radii.pill,
-    backgroundColor: colors.primaryBright,
-  },
-  error: {
-    marginTop: space[16],
-    marginHorizontal: space[4],
+  loadError: {
     fontFamily: fonts.medium,
-    fontSize: fontSize.sm,
+    fontSize: fontSize.base,
     color: colors.moneyNegative,
+    textAlign: 'center',
+  },
+  retryBtn: {
+    minWidth: 140,
   },
 });

@@ -20,11 +20,22 @@ export const colors = {
   textSoft: '#c5d0e0',
   textMuted: '#7f8ba4',
   textSecondary: '#6d82a0',
+  /**
+   * Amount polarity + income/expense — one scheme app-wide.
+   * Positive amounts and income → green; negative amounts and expense → soft red.
+   * Transaction screens should wash the canvas with the matching soft/tint tokens
+   * (`moneyFlow` below), not a separate palette.
+   */
   moneyPositive: '#3dde7a',
   moneyNegative: '#ff7a8a',
   moneyNeutral: '#f0f4fa',
   stroke: 'rgba(255, 255, 255, 0.07)',
   strokeStrong: 'rgba(255, 255, 255, 0.12)',
+  /**
+   * Form control outline (TextField, Amount, Date, Select, emoji icon).
+   * Brighter than strokeStrong so fields read clearly on the navy canvas.
+   */
+  fieldBorder: 'rgba(255, 255, 255, 0.26)',
   dangerSoft: 'rgba(255, 122, 138, 0.12)',
   successSoft: 'rgba(61, 222, 122, 0.12)',
   primarySoft: 'rgba(28, 108, 255, 0.18)',
@@ -70,6 +81,43 @@ export const colors = {
   switchThumbOn: '#ffffff',
 } as const;
 
+/**
+ * Income / expense chrome built from the same green/red as signed amounts.
+ * Use for kind chips, labels, and transaction screen/card washes.
+ */
+export const moneyFlow = {
+  income: {
+    solid: colors.moneyPositive,
+    soft: colors.successSoft,
+    border: 'rgba(61, 222, 122, 0.40)',
+    /**
+     * Full-screen wash for income transaction UI (~2× prior 0.08).
+     * Shared app-wide so all type washes stay coherent (ticket 05a).
+     */
+    screenTint: 'rgba(61, 222, 122, 0.18)',
+  },
+  expense: {
+    solid: colors.moneyNegative,
+    soft: colors.dangerSoft,
+    border: 'rgba(255, 122, 138, 0.40)',
+    /**
+     * Full-screen wash for expense transaction UI (~2.5–3× prior 0.08).
+     * Stronger than income/transfer so expense reads clearly redder.
+     */
+    screenTint: 'rgba(255, 122, 138, 0.22)',
+  },
+  transfer: {
+    /** Slate grey — neutral vs income green / expense red (not primary blue). */
+    solid: colors.textMuted,
+    soft: 'rgba(127, 139, 164, 0.18)',
+    border: 'rgba(127, 139, 164, 0.40)',
+    /** Full-screen wash for transfer transaction UI. */
+    screenTint: 'rgba(127, 139, 164, 0.16)',
+  },
+} as const;
+
+export type MoneyFlowKind = keyof typeof moneyFlow;
+
 /** Settings section accents — Copilot category-chip palette. */
 export const settingsSectionAccents = {
   data: {
@@ -112,17 +160,30 @@ export const radii = {
  * |------------|------|--------------------------|
  * | xs         | 10   | Tab bar labels           |
  * | '2xs'      | 11   | Micro labels             |
- * | sm         | 12   | Captions, uppercase meta |
- * | md         | 13   | Field labels, hints      |
+ * | sm         | 12   | Captions, bracket hints  |
+ * | md         | 13   | Dense secondary UI       |
  * | base       | 14   | Secondary body           |
+ * | fieldLabel | 14   | Form field titles only   |
  * | body       | 15   | Primary body / subtitles |
- * | lg         | 16   | Strong body, inputs, CTA |
+ * | input      | 16   | Form field values (only) |
+ * | lg         | 16   | Strong body, CTA         |
  * | title      | 17   | Empty-state titles       |
  * | xl         | 18   | Section / nav headers    |
  * | '2xl'      | 20   | Emphasis title           |
  * | '3xl'      | 22   | Large money              |
  * | '4xl'      | 24   | Screen titles            |
+ * | emoji      | 24   | Master/account emoji     |
  * | '5xl'      | 28   | Onboarding hero          |
+ *
+ * Form fields (TextField, SelectField, AmountField, DateField, …):
+ * - titles → `FieldLabel` / `fontSize.fieldLabel` (never hardcode)
+ * - title → control gap → `FieldLabel` margin only (`space[3]`; never parent gap)
+ * - values → `fontSize.input` + `fieldValueTypography` via `fieldStyles`
+ * Change those keys once to restyle every form.
+ *
+ * Emoji glyphs (preview wells, list rows, cards, quick picks) use
+ * `fontSize.emoji` only — never hardcode a glyph size.
+ * Calendar outline icons use `iconSize.calendar`.
  */
 export const fontSize = {
   xs: 10,
@@ -130,14 +191,34 @@ export const fontSize = {
   sm: 12,
   md: 13,
   base: 14,
+  /** Field name above inputs — single source via FieldLabel. */
+  fieldLabel: 14,
   body: 15,
+  /** Form control value text — single source of truth for all field components. */
+  input: 16,
   lg: 16,
   title: 17,
   xl: 18,
   '2xl': 20,
   '3xl': 22,
   '4xl': 24,
+  /** Single emoji glyph — wells, lists, ledger, picker (app-wide). */
+  emoji: 24,
   '5xl': 28,
+} as const;
+
+/**
+ * Vector icon glyph sizes (Ionicons, etc.). Prefer these over magic numbers.
+ */
+export const iconSize = {
+  /** Calendar affordance on DateField + period pickers. */
+  calendar: 24,
+  /** Calendar/clock well on DateField + TimeField. */
+  fieldAffordance: 24,
+  /** Calculator affordance on AmountField. */
+  calculator: 22,
+  /** Tags well icon on MultiSelectPillRow. */
+  tags: 22,
 } as const;
 
 /**
@@ -149,6 +230,7 @@ export const fontSize = {
 export const space = {
   0: 0,
   2: 2,
+  3: 3,
   4: 4,
   6: 6,
   8: 8,
@@ -177,9 +259,39 @@ export const fonts = {
 } as const;
 
 /**
+ * Shared text recipes — secondary lines and the title that sits above them.
+ *
+ * **subtext** = category manage-list subtitle (canonical): regular · sm (12) · textSoft.
+ * **titleAboveSubtext** = primary line over that subtext: always **subtext + 3px**
+ *   (12 → 15 = `fontSize.body`), semibold, textPrimary.
+ */
+export const textStyles = {
+  subtext: {
+    fontFamily: fonts.regular,
+    fontSize: fontSize.sm,
+    color: colors.textSoft,
+  },
+  /** Title / field primary label when a subtext line sits under it (subtext size + 3). */
+  titleAboveSubtext: {
+    fontFamily: fonts.semibold,
+    fontSize: fontSize.body, // fontSize.sm + 3 → 15
+    color: colors.textPrimary,
+  },
+} as const;
+
+/**
  * Extra bottom breathing room above Android gesture pill / home indicator.
- * Medium (~10px) — on top of system safe-area insets.
+ * On top of system safe-area insets.
+ *
+ * `screenHorizontalPadding` — single L/R inset from the phone edge for all
+ * screens, forms, and full-bleed list chrome. Change once here.
  */
 export const layout = {
-  extraBottomPadding: space[10],
+  extraBottomPadding: 5,
+  /** Left/right gap from the phone edge (Screen default, forms, ledger bleed). */
+  screenHorizontalPadding: space[12],
+  /** Width of calendar/clock wells on DateField + TimeField. */
+  fieldAffordanceWidth: 42,
+  /** Horizontal padding inside form field value areas. */
+  fieldInputPaddingHorizontal: space[10],
 } as const;

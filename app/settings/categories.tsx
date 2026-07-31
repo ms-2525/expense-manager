@@ -7,6 +7,7 @@ import { useRouter, type Href } from 'expo-router';
 import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
+  Keyboard,
   Pressable,
   StyleSheet,
   Text,
@@ -28,6 +29,7 @@ import {
   type Category,
 } from '@/storage/local';
 import { useDataMode } from '@/storage/mode/DataModeContext';
+import { Button } from '@/ui/components/Button';
 import { ManageListToolbar } from '@/ui/components/ManageListToolbar';
 import {
   ManageOriginChip,
@@ -44,6 +46,8 @@ import {
 } from '@/ui/components/WarningDialog';
 import { useManageSortableList } from '@/ui/hooks/useManageSortableList';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
+import { normalizeMasterEmoji } from '@/ui/emoji/masterEmoji';
+import { afterOverlayClosed } from '@/ui/navigation/leaveAfterMutation';
 import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
 
 type KindFilter = 'all' | CategoryKind;
@@ -160,6 +164,7 @@ export default function CategoriesScreen() {
       showNotice('Name required', 'Enter a category name.');
       return;
     }
+    Keyboard.dismiss();
     setBusy(true);
     setError(null);
     try {
@@ -167,15 +172,16 @@ export default function CategoriesScreen() {
       const payload = {
         name,
         kind: editKind,
-        icon: editIcon.trim() || null,
+        icon: normalizeMasterEmoji(editIcon),
       };
       if (editor.mode === 'create') {
         await createCategory(db, userId, payload);
       } else {
         await updateCategory(db, userId, editor.row.id, payload);
       }
-      setEditor(null);
+      // Reload under open modal, then unmount — Fabric-safe (no list+Modal race).
       await load();
+      setEditor(null);
     } catch (e) {
       showError('Could not save', e);
     } finally {
@@ -206,9 +212,9 @@ export default function CategoriesScreen() {
     try {
       const db = await openAppDatabase();
       await deleteCategory(db, userId, pendingDelete.row.id);
+      await load();
       setPendingDelete(null);
       setEditor(null);
-      await load();
     } catch (e) {
       showError('Could not delete', e);
     } finally {
@@ -254,6 +260,18 @@ export default function CategoriesScreen() {
           const active = kindFilter === k;
           const label =
             k === 'all' ? 'All' : k === 'expense' ? 'Expense' : 'Income';
+          const activeChip =
+            k === 'expense'
+              ? styles.filterChipExpenseActive
+              : k === 'income'
+                ? styles.filterChipIncomeActive
+                : styles.filterChipAllActive;
+          const activeText =
+            k === 'expense'
+              ? styles.filterChipTextExpenseActive
+              : k === 'income'
+                ? styles.filterChipTextIncomeActive
+                : styles.filterChipTextAllActive;
           return (
             <Pressable
               key={k}
@@ -261,15 +279,12 @@ export default function CategoriesScreen() {
                 setLoading(true);
                 setKindFilter(k);
               }}
-              style={[styles.filterChip, active && styles.filterChipActive]}
+              style={[styles.filterChip, active && activeChip]}
               accessibilityRole="button"
               accessibilityState={{ selected: active }}
             >
               <Text
-                style={[
-                  styles.filterChipText,
-                  active && styles.filterChipTextActive,
-                ]}
+                style={[styles.filterChipText, active && activeText]}
               >
                 {label}
               </Text>
@@ -286,11 +301,14 @@ export default function CategoriesScreen() {
         onAdd={() => {
           if (!busy) openCreate();
         }}
+        secondaryIcon="list-outline"
+        secondaryAccessibilityLabel="Manage subcategories"
+        onSecondary={() => {
+          if (!busy) {
+            router.push('/settings/subcategories' as Href);
+          }
+        }}
       />
-      <Text style={base.hint}>
-        Drag ☰ to reorder. System Others is always available and cannot be
-        deleted. Open a category to manage its subcategories.
-      </Text>
       {error ? <Text style={base.error}>{error}</Text> : null}
 
       <ManageSortableList
@@ -314,7 +332,7 @@ export default function CategoriesScreen() {
             <>
               <ManageRowTitle
                 title={item.name}
-                iconKey={item.icon}
+                icon={item.icon}
                 subtitle={
                   item.isSystem
                     ? 'No subcategories'
@@ -326,12 +344,11 @@ export default function CategoriesScreen() {
               <View style={styles.chipRow}>
                 <ManageOriginChip
                   label={item.kind === 'income' ? 'Income' : 'Expense'}
-                  variant="kind"
+                  variant={item.kind === 'income' ? 'income' : 'expense'}
                 />
-                <ManageOriginChip
-                  label={item.isSystem ? 'System' : 'Custom'}
-                  variant={item.isSystem ? 'system' : 'custom'}
-                />
+                {item.isSystem ? (
+                  <ManageOriginChip label="System" variant="system" />
+                ) : null}
               </View>
             </>
           );
@@ -344,10 +361,9 @@ export default function CategoriesScreen() {
         name={editName}
         onChangeName={setEditName}
         namePlaceholder="e.g. Food"
-        showIconKey
-        iconKey={editIcon}
-        onChangeIconKey={setEditIcon}
-        iconKeyPlaceholder="e.g. restaurant-outline"
+        showIcon
+        icon={editIcon}
+        onChangeIcon={setEditIcon}
         busy={busy}
         showDelete={editor?.mode === 'edit'}
         onCancel={() => setEditor(null)}
@@ -369,20 +385,22 @@ export default function CategoriesScreen() {
           disabled={busy || editor?.mode === 'edit'}
           sheetTitle="Category kind"
         />
-        {editor?.mode === 'edit' ? (
-          <Pressable
-            accessibilityRole="button"
+        {editor?.mode === 'edit' && !editor.row.isSystem ? (
+          <Button
+            label="Add / view subcategories"
+            variant="secondary"
+            disabled={busy}
             onPress={() => {
               const id = editor.row.id;
               setEditor(null);
-              router.push(
-                `/settings/subcategories?categoryId=${encodeURIComponent(id)}` as Href,
-              );
+              // Close modal before push — same-frame navigate races Fabric.
+              afterOverlayClosed(() => {
+                router.push(
+                  `/settings/subcategories?categoryId=${encodeURIComponent(id)}` as Href,
+                );
+              });
             }}
-            style={styles.subsLink}
-          >
-            <Text style={styles.subsLinkText}>Manage subcategories →</Text>
-          </Pressable>
+          />
         ) : null}
       </MasterEditorModal>
 
@@ -418,6 +436,7 @@ const styles = StyleSheet.create({
   filterRow: {
     flexDirection: 'row',
     gap: space[8],
+    // Match ManageListToolbar marginBottom so filter→sort and sort→list gaps equal.
     marginBottom: space[10],
   },
   filterChip: {
@@ -428,29 +447,35 @@ const styles = StyleSheet.create({
     borderColor: colors.strokeStrong,
     backgroundColor: colors.surface,
   },
-  filterChipActive: {
+  filterChipAllActive: {
     borderColor: colors.primaryBright,
     backgroundColor: colors.primarySoft,
+  },
+  filterChipExpenseActive: {
+    borderColor: 'rgba(255, 122, 138, 0.55)',
+    backgroundColor: colors.dangerSoft,
+  },
+  filterChipIncomeActive: {
+    borderColor: 'rgba(61, 222, 122, 0.55)',
+    backgroundColor: colors.successSoft,
   },
   filterChipText: {
     fontFamily: fonts.semibold,
     fontSize: fontSize.sm,
     color: colors.textMuted,
   },
-  filterChipTextActive: {
+  filterChipTextAllActive: {
     color: colors.primaryBright,
+  },
+  filterChipTextExpenseActive: {
+    color: colors.moneyNegative,
+  },
+  filterChipTextIncomeActive: {
+    color: colors.moneyPositive,
   },
   chipRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: space[6],
-  },
-  subsLink: {
-    paddingVertical: space[8],
-  },
-  subsLinkText: {
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.base,
-    color: colors.primaryBright,
   },
 });

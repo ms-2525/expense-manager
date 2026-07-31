@@ -19,6 +19,7 @@ import type { AppDatabase } from './db';
 import { runDbWrite, withDbTransaction } from './dbWrite';
 import { buildDenseSortOrderUpdate } from './denseSortUpdate';
 import { newId, nowIso } from './ids';
+import { normalizeMasterIcon } from './normalizeMasterIcon';
 import { isUniqueConstraintError } from './sqliteErrors';
 
 /** @deprecated Prefer display names from account_types; kept for migration tests. */
@@ -120,8 +121,8 @@ export const accountInputSchema = z.object({
     .regex(/^#[0-9A-Fa-f]{6}$/, 'Color must be #RRGGBB')
     .nullable()
     .optional(),
-  /** Free-form emoji / short glyph (not limited to a fixed icon set). */
-  icon: z.string().trim().min(1).max(16).nullable().optional(),
+  /** Raw icon input; storage write normalizes to one grapheme or null. */
+  icon: z.string().trim().min(1).max(40).nullable().optional(),
   sortOrder: z.number().int().nullable().optional(),
 });
 
@@ -216,7 +217,7 @@ function normalizeInput(
     billingCycleDay: isCard ? (parsed.billingCycleDay ?? null) : null,
     paymentDueDay: isCard ? (parsed.paymentDueDay ?? null) : null,
     colorHex: parsed.colorHex ?? null,
-    icon: parsed.icon ?? null,
+    icon: normalizeMasterIcon(parsed.icon),
     sortOrder: parsed.sortOrder ?? null,
   };
 }

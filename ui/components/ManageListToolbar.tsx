@@ -1,20 +1,30 @@
 /**
- * Shared Sort: A→Z | Z→A + Add for Settings manage lists
- * (Accounts, Account types, future masters) — PRD §28.4 manage-list row.
+ * Shared Sort: A→Z | Z→A + optional secondary + Add for Settings manage lists
+ * (Accounts, Account types, masters) — PRD §28.4 manage-list row.
  */
 
-import { memo } from 'react';
+import { type ComponentProps, memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 
 import { HeaderIconButton } from '@/ui/components/AppHeader';
 import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
 
 export type ManageListToolbarProps = {
   busy: boolean;
-  addAccessibilityLabel: string;
   onAz: () => void;
   onZa: () => void;
-  onAdd: () => void;
+  /** Primary + — required unless hideAdd. */
+  addAccessibilityLabel?: string;
+  onAdd?: () => void;
+  /**
+   * Optional action immediately left of + (e.g. open subcategories from Categories).
+   */
+  secondaryIcon?: ComponentProps<typeof Ionicons>['name'];
+  secondaryAccessibilityLabel?: string;
+  onSecondary?: () => void;
+  /** When true, hide the primary + button (group-level add only). */
+  hideAdd?: boolean;
 };
 
 export const ManageListToolbar = memo(function ManageListToolbar({
@@ -23,7 +33,18 @@ export const ManageListToolbar = memo(function ManageListToolbar({
   onAz,
   onZa,
   onAdd,
+  secondaryIcon,
+  secondaryAccessibilityLabel,
+  onSecondary,
+  hideAdd = false,
 }: ManageListToolbarProps) {
+  const showSecondary =
+    secondaryIcon != null &&
+    onSecondary != null &&
+    secondaryAccessibilityLabel != null;
+  const showAdd =
+    !hideAdd && onAdd != null && addAccessibilityLabel != null;
+
   return (
     <View style={styles.toolbar}>
       <Text style={styles.toolbarLabel}>Sort:</Text>
@@ -50,11 +71,20 @@ export const ManageListToolbar = memo(function ManageListToolbar({
         </View>
       </Pressable>
       <View style={styles.toolbarSpacer} />
-      <HeaderIconButton
-        icon="add"
-        accessibilityLabel={addAccessibilityLabel}
-        onPress={onAdd}
-      />
+      {showSecondary ? (
+        <HeaderIconButton
+          icon={secondaryIcon}
+          accessibilityLabel={secondaryAccessibilityLabel}
+          onPress={onSecondary}
+        />
+      ) : null}
+      {showAdd ? (
+        <HeaderIconButton
+          icon="add"
+          accessibilityLabel={addAccessibilityLabel}
+          onPress={onAdd}
+        />
+      ) : null}
     </View>
   );
 });
@@ -64,7 +94,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space[8],
-    marginBottom: space[8],
+    marginBottom: space[10],
   },
   toolbarLabel: {
     fontFamily: fonts.semibold,

@@ -7,10 +7,56 @@ export {
 } from './minorUnits';
 export {
   formatMoneyMinor,
+  formatSignedMoneyMinor,
   type FormattedMoney,
   type MoneyColorRole,
 } from './formatDisplay';
-export { currentBalanceMinor } from './currentBalance';
+export {
+  accountMoneyKind,
+  currentBalanceMinor,
+} from './currentBalance';
+export {
+  computeRunningBalances,
+  signedDeltaForAccount,
+  sortLedgerInputs,
+  type AccountMoneyKind,
+  type LedgerDeltaInput,
+  type LedgerTransactionType,
+  type RunningBalanceLine,
+  type RunningBalanceResult,
+} from './runningBalance';
+export {
+  addLedgerStatLine,
+  emptyLedgerPeriodTotals,
+  summarizeLedgerLines,
+  totalsByIsoDate,
+  totalsByYearMonth,
+  yearMonthFromIsoDate,
+  type LedgerPeriodTotals,
+  type LedgerStatLine,
+} from './ledgerPeriodStats';
+export {
+  applyBinaryOp,
+  calculatorBackspace,
+  calculatorClear,
+  calculatorDecimal,
+  calculatorDigit,
+  calculatorEquals,
+  calculatorOp,
+  calculatorToggleSign,
+  canCommitCalculator,
+  createCalculatorState,
+  evaluateCalculatorChain,
+  formatCalcNumber,
+  formatEqualsEntry,
+  liveCalculatorResult,
+  parseEntryNumber,
+  roundDisplayToMinor,
+  type CalculatorEvalResult,
+  type CalculatorOp,
+  type CalculatorState,
+  type CalculatorToken,
+} from './amountCalculator';
 export {
   AMOUNT_DISPLAY_FORMATS,
   AMOUNT_DISPLAY_FORMAT_LABELS,
@@ -25,5 +71,16 @@ export {
   processAmountInput,
   sanitizeAmountTyping,
   stripAmountGrouping,
+  usesAmountGrouping,
   type AmountDisplayFormat,
 } from './amountFormat';
+export {
+  CASHBACK_PERCENT_BP_MAX,
+  cashbackAmountMinor,
+  formatBpAsPercent,
+  formatPercentLabel,
+  formatSignedCashback,
+  parsePercentToBp,
+  signedCashbackAmountMinor,
+  type CashbackTxnType,
+} from './cashback';

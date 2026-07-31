@@ -8,11 +8,19 @@ import {
   sortCategoriesAlphabetically,
 } from '../categories';
 import {
+  createPayee,
+  listPayees,
+  reorderPayees,
+  sortPayeesAlphabetically,
+  updatePayee,
+} from '../payees';
+import {
   createPaymentMode,
   deletePaymentMode,
   listPaymentModes,
   reorderPaymentModes,
   sortPaymentModesAlphabetically,
+  updatePaymentMode,
 } from '../paymentModes';
 import {
   createSubcategory,
@@ -20,7 +28,14 @@ import {
   listSubcategories,
   sortSubcategoriesAlphabetically,
 } from '../subcategories';
-import { createTag, deleteTag, listTags } from '../tags';
+import {
+  createTag,
+  deleteTag,
+  listTags,
+  reorderTags,
+  sortTagsAlphabetically,
+  updateTag,
+} from '../tags';
 import type { AppDatabase } from '../dbWrite';
 
 jest.mock('expo-crypto', () => {
@@ -52,6 +67,7 @@ type SubRow = {
   category_id: string;
   name: string;
   account_id: string | null;
+  icon: string | null;
   sort_order: number;
   created_at: string;
   updated_at: string;
@@ -78,6 +94,17 @@ type TagRow = {
   updated_at: string;
 };
 
+type PayeeRow = {
+  id: string;
+  user_id: string;
+  name: string;
+  account_id: string | null;
+  icon: string | null;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+};
+
 type TxnRow = {
   user_id: string;
   category_id: string | null;
@@ -91,6 +118,7 @@ function createMemoryDb() {
   const subcategories: SubRow[] = [];
   const modes: ModeRow[] = [];
   const tags: TagRow[] = [];
+  const payees: PayeeRow[] = [];
   const transactions: TxnRow[] = [];
   let inTransaction = false;
 
@@ -181,6 +209,16 @@ function createMemoryDb() {
               a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }),
           ) as T[];
       }
+      if (sql.includes('FROM payees')) {
+        const [userId] = params as [string];
+        return payees
+          .filter((p) => p.user_id === userId && p.account_id === null)
+          .sort(
+            (a, b) =>
+              a.sort_order - b.sort_order ||
+              a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }),
+          ) as T[];
+      }
       return [] as T[];
     },
 
@@ -257,6 +295,11 @@ function createMemoryDb() {
         const row = tags.find((t) => t.user_id === userId && t.id === id);
         return (row as T) ?? null;
       }
+      if (sql.includes('FROM payees')) {
+        const [userId, id] = params as [string, string];
+        const row = payees.find((p) => p.user_id === userId && p.id === id);
+        return (row as T) ?? null;
+      }
       return null;
     },
 
@@ -315,6 +358,7 @@ function createMemoryDb() {
           userId,
           categoryId,
           name,
+          icon,
           sortOrder,
           createdAt,
           updatedAt,
@@ -323,6 +367,7 @@ function createMemoryDb() {
           string,
           string,
           string,
+          string | null,
           number,
           string,
           string,
@@ -340,6 +385,7 @@ function createMemoryDb() {
           category_id: categoryId,
           name,
           account_id: null,
+          icon,
           sort_order: sortOrder,
           created_at: createdAt,
           updated_at: updatedAt,
@@ -401,6 +447,75 @@ function createMemoryDb() {
           created_at: createdAt,
           updated_at: updatedAt,
         });
+        return { changes: 1, lastInsertRowId: 0 };
+      }
+
+      if (sql.startsWith('INSERT INTO payees')) {
+        const [id, userId, name, icon, sortOrder, createdAt, updatedAt] =
+          params as [
+            string,
+            string,
+            string,
+            string | null,
+            number,
+            string,
+            string,
+          ];
+        const dup = payees.some(
+          (p) =>
+            p.user_id === userId &&
+            p.name.toLowerCase() === name.toLowerCase(),
+        );
+        if (dup) throw new Error('UNIQUE constraint failed');
+        payees.push({
+          id,
+          user_id: userId,
+          name,
+          account_id: null,
+          icon,
+          sort_order: sortOrder,
+          created_at: createdAt,
+          updated_at: updatedAt,
+        });
+        return { changes: 1, lastInsertRowId: 0 };
+      }
+
+      if (sql.startsWith('UPDATE payment_modes SET name')) {
+        const [name, icon, , userId, id] = params as [
+          string,
+          string | null,
+          string,
+          string,
+          string,
+        ];
+        const row = modes.find((m) => m.user_id === userId && m.id === id);
+        if (row) {
+          row.name = name;
+          row.icon = icon;
+        }
+        return { changes: 1, lastInsertRowId: 0 };
+      }
+
+      if (sql.startsWith('UPDATE payees SET name')) {
+        const [name, icon, , userId, id] = params as [
+          string,
+          string | null,
+          string,
+          string,
+          string,
+        ];
+        const row = payees.find((p) => p.user_id === userId && p.id === id);
+        if (row) {
+          row.name = name;
+          row.icon = icon;
+        }
+        return { changes: 1, lastInsertRowId: 0 };
+      }
+
+      if (sql.startsWith('UPDATE tags SET name')) {
+        const [name, , userId, id] = params as [string, string, string, string];
+        const row = tags.find((t) => t.user_id === userId && t.id === id);
+        if (row) row.name = name;
         return { changes: 1, lastInsertRowId: 0 };
       }
 
@@ -497,6 +612,15 @@ function createMemoryDb() {
         return { changes: 1, lastInsertRowId: 0 };
       }
 
+      if (sql.startsWith('DELETE FROM payees')) {
+        const [userId, id] = params as [string, string];
+        const idx = payees.findIndex(
+          (p) => p.user_id === userId && p.id === id,
+        );
+        if (idx >= 0) payees.splice(idx, 1);
+        return { changes: 1, lastInsertRowId: 0 };
+      }
+
       if (sql.startsWith('DELETE FROM transaction_tags')) {
         return { changes: 0, lastInsertRowId: 0 };
       }
@@ -505,9 +629,7 @@ function createMemoryDb() {
         // parse CASE WHEN ? THEN ? pairs
         const table = sql.match(/UPDATE (\w+)/)?.[1];
         // params: pairs of (id, sortOrder) then userId then ids
-        const n = Math.floor((params.length - 1) / 2);
-        // Actually: for each assignment push id, sortOrder; then userId; then ids again
-        // So length = 2*count + 1 + count = 3*count + 1
+        // length = 2*count + 1 + count = 3*count + 1
         const count = (params.length - 1) / 3;
         const assignments: { id: string; sortOrder: number }[] = [];
         for (let i = 0; i < count; i++) {
@@ -525,7 +647,9 @@ function createMemoryDb() {
                 ? modes
                 : table === 'tags'
                   ? tags
-                  : null;
+                  : table === 'payees'
+                    ? payees
+                    : null;
         if (list) {
           for (const a of assignments) {
             const row = (list as { id: string; sort_order: number }[]).find(
@@ -547,6 +671,7 @@ function createMemoryDb() {
     subcategories,
     modes,
     tags,
+    payees,
     transactions,
     seedOthers(userId: string) {
       for (const kind of ['expense', 'income'] as const) {
@@ -754,5 +879,79 @@ describe('masters storage (ticket 04)', () => {
     );
     expect(sorted.map((s) => s.name)).toEqual(['Apple', 'Zebra']);
     expect(sorted.map((s) => s.sortOrder)).toEqual([0, 1]);
+  });
+
+  it('shared simple-master path: tags reorder + A→Z + unique name', async () => {
+    const { db } = createMemoryDb();
+    const a = await createTag(db, userId, { name: 'Work' });
+    const b = await createTag(db, userId, { name: 'Home' });
+    await reorderTags(db, userId, [b.id, a.id]);
+    let list = await listTags(db, userId);
+    expect(list.map((t) => t.name)).toEqual(['Home', 'Work']);
+
+    list = await sortTagsAlphabetically(db, userId, 'asc');
+    expect(list.map((t) => t.name)).toEqual(['Home', 'Work']);
+    expect(list.map((t) => t.sortOrder)).toEqual([0, 1]);
+
+    await expect(createTag(db, userId, { name: 'Home' })).rejects.toThrow(
+      /already exists/i,
+    );
+    await updateTag(db, userId, a.id, { name: 'Office' });
+    expect((await listTags(db, userId)).find((t) => t.id === a.id)?.name).toBe(
+      'Office',
+    );
+  });
+
+  it('shared simple-master path: payees icon normalize at write', async () => {
+    const { db } = createMemoryDb();
+    const multi = await createPayee(db, userId, {
+      name: 'Shop',
+      icon: '🍔🍕',
+    });
+    expect(multi.icon).toBe('🍔');
+
+    const legacy = await createPayee(db, userId, {
+      name: 'Bank',
+      icon: 'card-outline',
+    });
+    expect(legacy.icon).toBe('💳');
+
+    const empty = await createPayee(db, userId, {
+      name: 'Cash shop',
+      icon: '  ',
+    });
+    expect(empty.icon).toBeNull();
+
+    await updatePayee(db, userId, multi.id, {
+      name: 'Shop',
+      icon: 'restaurant-outline',
+    });
+    const updated = (await listPayees(db, userId)).find((p) => p.id === multi.id);
+    expect(updated?.icon).toBe('🍔');
+
+    await sortPayeesAlphabetically(db, userId, 'asc');
+    await reorderPayees(db, userId, [
+      legacy.id,
+      multi.id,
+      empty.id,
+    ]);
+    const ordered = await listPayees(db, userId);
+    expect(ordered.map((p) => p.id)).toEqual([legacy.id, multi.id, empty.id]);
+  });
+
+  it('payment mode create/update normalizes multi-emoji and legacy keys', async () => {
+    const { db } = createMemoryDb();
+    const mode = await createPaymentMode(db, userId, {
+      name: 'UPI',
+      icon: '📱💳',
+    });
+    expect(mode.icon).toBe('📱');
+
+    await updatePaymentMode(db, userId, mode.id, {
+      name: 'UPI',
+      icon: 'phone-portrait-outline',
+    });
+    const listed = await listPaymentModes(db, userId);
+    expect(listed[0].icon).toBe('📱');
   });
 });

@@ -55,6 +55,31 @@ spacing:
 
 Copilot Money's login screen is a centered, vertically-spacious authentication shell built around a deep navy dark theme and a crisp white light theme. The brand identity is anchored by a custom typeface (Matter) and a pervasive 12px border-radius language applied to all interactive elements. The primary CTA uses a vivid blue (#4b95f7 dark / #437cef light) pill-style button, while a secondary "Continue with Apple" button inverts to black (light) or white (dark). The layout is minimal and focused. logo mark, heading, two CTAs, and a sign-up link. with no decorative elements beyond the app icon.
 
+---
+
+## Phase A app implementation (canonical overrides)
+
+> **Inspiration only.** Online auth ships in ticket **11**. When building auth UI, **`PRD/PRD.md` §28** and `ui/theme/tokens.ts` win over this extract.
+
+| Keep from extract | App rule |
+|-------------------|----------|
+| Deep navy canvas, centered calm shell | Use `#000814` / surfaces from app tokens |
+| Primary blue CTA pill | `colors.primary` + `Button` `primary` |
+| Spacious vertical layout | Onboarding + future login reuse `Screen` |
+| Minimal focus | Logo / heading / one primary path |
+
+| Do **not** implement from extract |
+|-----------------------------------|
+| Matter typeface → **Manrope** only |
+| Light theme login chrome |
+| **Continue with Apple / Google** buttons |
+| Alternate blue `#4b95f7` as a second primary |
+
+**Shipped today:** Offline/Online **mode choice** on `/onboarding` only — no email/password yet.  
+**When Online auth ships:** email + password; forgot password; logout; optional PIN — soft semantic footers and `WarningDialog` where destructive; no third-party SSO in Phase A.
+
+*Last aligned with PRD **v4.17**.*
+
 **Signature traits:**
 - Single-family weight hierarchy: Builds hierarchy from Matter across 5 weights rather than multiple families.
 - Soft, rounded geometry: Generous corner rounding up to 32px.

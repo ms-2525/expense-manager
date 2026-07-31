@@ -1,6 +1,8 @@
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { colors, fontSize, radii, space } from '@/ui/theme/tokens';
+import { emojiGlyphTextStyle } from '@/ui/components/LeadingEmoji';
+import { resolveMasterEmoji } from '@/ui/emoji/masterEmoji';
+import { colors, radii, space } from '@/ui/theme/tokens';
 
 /** Type defaults when the user has not set a custom emoji (by display name + legacy codes). */
 export const DEFAULT_ACCOUNT_EMOJI: Record<string, string> = {
@@ -37,26 +39,42 @@ export function resolveAccountEmoji(
   return trimmed;
 }
 
+/**
+ * Name-field preview emoji for accounts: custom icon if set, else type default
+ * when a type is selected. Null when nothing to show yet.
+ */
+export function resolveAccountNamePreviewEmoji(
+  icon: string | null | undefined,
+  type: string | null | undefined,
+): string | null {
+  if (icon?.trim()) {
+    return resolveMasterEmoji(icon);
+  }
+  if (type?.trim()) {
+    return resolveAccountEmoji(icon, type);
+  }
+  return null;
+}
+
 type EmojiIconProps = {
   emoji: string;
+  /** Well footprint only — glyph is always `fontSize.emoji` (DRY). */
   size?: 'sm' | 'md';
   style?: StyleProp<ViewStyle>;
 };
 
-/** sm well was 36 / emoji 16 — +15% for account cards. */
-const SIZE = {
-  sm: { dim: Math.round(space[36] * 1.15), font: Math.round(fontSize.lg * 1.15) },
-  md: { dim: space[40], font: fontSize.xl },
+/** Well dimensions; glyph size is always `fontSize.emoji`. */
+const WELL = {
+  sm: space[40],
+  md: space[44],
 } as const;
 
 /** Rounded well showing a single emoji (or short custom glyph). */
 export function EmojiIcon({ emoji, size = 'md', style }: EmojiIconProps) {
-  const { dim, font } = SIZE[size];
+  const dim = WELL[size];
   return (
     <View style={[styles.well, { width: dim, height: dim }, style]}>
-      <Text style={[styles.emoji, { fontSize: font, lineHeight: font + 4 }]}>
-        {emoji}
-      </Text>
+      <Text style={styles.emoji}>{emoji}</Text>
     </View>
   );
 }
@@ -71,9 +89,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   emoji: {
+    ...emojiGlyphTextStyle,
     textAlign: 'center',
-    lineHeight: fontSize['2xl'],
-    // Letters/digits need an explicit light color (system default is black).
-    color: colors.textPrimary,
   },
 });

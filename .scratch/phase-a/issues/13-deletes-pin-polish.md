@@ -31,6 +31,11 @@ Account delete: two warnings, urge Excel, cascade txs/transfers, recalc remainin
 - Do not implement Offline→Online migration wizard (later).
 - Polish pass against §17 and **§28** (DateField library UX, **Cancel yellow / Delete red / Save green**, money colors, **amount calculator** tick·cross if any drift from §9.2c, tab bar Home·Settings only).
 - PIN and destructive actions as Settings **tiles** under Security / Danger zone (§12.10) — not expanded on root.
+- **Clean-code polish (from audit — own here, not before 05):**
+  - Prefer in-app **WarningDialog** / notice over remaining system `Alert.alert` stubs.
+  - Decide and document **one** styling approach (StyleSheet + tokens is dominant today; do not leave NativeWind half-adopted without a call).
+  - Optional light **typed app errors** only if 05 still has error-message soup; do not invent a large hierarchy for its own sake.
+  - Split DateField / AccountCard only if they grew again during 05–12 and hurt change speed.
 
 ## Testing Decisions
 
@@ -48,6 +53,7 @@ All destructive paths + PIN + polish pass.
 - [ ] Local data wipe: two warnings; irreversible messaging
 - [ ] Optional PIN hashed + lock UX on open; PIN entry via Settings tile (not root dump)
 - [ ] Polish: English UI; default ₹; 2 decimals; dark theme consistency; mode shown read-only
+- [ ] Clean-code polish: remaining system Alerts → in-app dialogs where product-facing; styling approach called (StyleSheet tokens vs NativeWind); optional typed errors only if still needed after 05
 - [ ] Polish: primary screens still match §28 form chrome and money colors (no accidental second UI system)
 - [ ] Polish: footer buttons = Cancel yellow / Delete red / Save green (§28.4–28.5)
 - [ ] Polish: DateField still library sheet UX (§28.4); no regress to system-only dialog without product UX

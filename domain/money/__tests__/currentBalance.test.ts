@@ -1,21 +1,47 @@
-import { currentBalanceMinor } from '../currentBalance';
+import { currentBalanceMinor, accountMoneyKind } from '../currentBalance';
 import { MoneyFormatError } from '../minorUnits';
+import type { LedgerDeltaInput } from '../runningBalance';
 
-describe('currentBalanceMinor (ticket 03)', () => {
+function income(id: string, amount: number, accountId: string): LedgerDeltaInput {
+  return {
+    id,
+    transactionDate: '2026-01-10',
+    transactionTime: null,
+    sortKey: 1,
+    createdAt: '2026-01-10T10:00:00.000Z',
+    type: 'income',
+    incomeAmountMinor: amount,
+    expenseAmountMinor: 0,
+    transferAmountMinor: 0,
+    outflowAccountId: null,
+    inflowAccountId: accountId,
+  };
+}
+
+describe('currentBalanceMinor (ticket 05)', () => {
   it('returns opening when there are no transactions', () => {
-    expect(currentBalanceMinor(1200000, 0)).toBe(1200000);
-    expect(currentBalanceMinor(-500, 0)).toBe(-500);
+    expect(currentBalanceMinor(1200000, [], 'a', 'asset')).toBe(1200000);
+    expect(currentBalanceMinor(-500, [], 'a', 'asset')).toBe(-500);
   });
 
   it('rejects non-integer opening', () => {
-    expect(() => currentBalanceMinor(10.5, 0)).toThrow(MoneyFormatError);
+    expect(() => currentBalanceMinor(10.5, [], 'a', 'asset')).toThrow(
+      MoneyFormatError,
+    );
   });
 
-  it('rejects negative transaction count', () => {
-    expect(() => currentBalanceMinor(100, -1)).toThrow(/non-negative/);
+  it('applies deltas for the account', () => {
+    const bal = currentBalanceMinor(
+      1000,
+      [income('1', 500, 'a')],
+      'a',
+      'asset',
+    );
+    expect(bal).toBe(1500);
   });
 
-  it('does not invent running balance when transactions exist', () => {
-    expect(() => currentBalanceMinor(100, 1)).toThrow(/ticket 05/);
+  it('accountMoneyKind maps card flag', () => {
+    expect(accountMoneyKind(false)).toBe('asset');
+    expect(accountMoneyKind(true)).toBe('credit_card');
   });
 });

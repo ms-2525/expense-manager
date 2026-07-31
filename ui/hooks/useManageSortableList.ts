@@ -4,7 +4,7 @@
  */
 
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import type { SortableGridDragEndParams } from 'react-native-sortables';
 
 import type { SortDirection } from '@/domain/listOrder';
@@ -12,6 +12,8 @@ import {
   openAppDatabase,
   type AppDatabase,
 } from '@/storage/local';
+
+import { useReorderWriteChain } from './useReorderWriteChain';
 
 export type UseManageSortableListOptions<T> = {
   userId: string | null | undefined;
@@ -47,13 +49,7 @@ export function useManageSortableList<T>({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const rowsRef = useRef(rows);
-  rowsRef.current = rows;
-  const pendingIdsRef = useRef<string[] | null>(null);
-  const writeChainRef = useRef(Promise.resolve());
-
   const applyRows = useCallback((next: T[]) => {
-    rowsRef.current = next;
     setRows(next);
   }, []);
 
@@ -82,34 +78,17 @@ export function useManageSortableList<T>({
     }, [autoLoadOnFocus, load]),
   );
 
-  const awaitPendingWrites = useCallback(async () => {
-    await writeChainRef.current.catch(() => undefined);
+  const onReorderError = useCallback((message: string) => {
+    setError(message);
   }, []);
 
-  const persistOrder = useCallback(
-    (ids: string[]) => {
-      if (!userId || ids.length === 0) return;
-      pendingIdsRef.current = ids;
-      writeChainRef.current = writeChainRef.current
-        .catch(() => undefined)
-        .then(async () => {
-          const latest = pendingIdsRef.current;
-          if (!latest || !userId) return;
-          pendingIdsRef.current = null;
-          try {
-            const db = await openAppDatabase();
-            await reorder(db, userId, latest);
-          } catch (e) {
-            // Never silent: surface error and reload truth from storage.
-            setError(
-              e instanceof Error ? e.message : 'Could not save order.',
-            );
-            await load();
-          }
-        });
-    },
-    [userId, reorder, load],
-  );
+  const { persistOrder, awaitPendingWrites } = useReorderWriteChain({
+    userId,
+    reorder,
+    onError: onReorderError,
+    reload: load,
+    coalesceLatest: true,
+  });
 
   const onDragEnd = useCallback(
     ({ data, fromIndex, toIndex }: SortableGridDragEndParams<T>) => {

@@ -4,7 +4,6 @@ import { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -18,13 +17,13 @@ import {
   type DateDisplayFormat,
 } from '@/domain/dates';
 import {
-  currentBalanceMinor,
   DEFAULT_AMOUNT_DISPLAY_FORMAT,
   formatMoneyMinor,
   type AmountDisplayFormat,
   type MoneyColorRole,
 } from '@/domain/money';
 import {
+  listAccountCurrentBalances,
   listAccounts,
   listLastTransactionDates,
   openAppDatabase,
@@ -37,14 +36,26 @@ import {
   AppHeader,
   HeaderIconButton,
 } from '@/ui/components/AppHeader';
+import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { useTabBarScrollPadding } from '@/ui/components/FloatingTabBar';
 import { Screen } from '@/ui/components/Screen';
-import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
+import {
+  colors,
+  fonts,
+  fontSize,
+  iconSize,
+  layout,
+  radii,
+  space,
+  textStyles,
+} from '@/ui/theme/tokens';
 
 type HomeState = {
   accounts: Account[];
   lastTxnById: Map<string, string>;
+  /** accountId → current balance minor (domain running balance). */
+  balancesById: Map<string, number>;
   currencySymbol: string;
   dateDisplayFormat: DateDisplayFormat;
   amountDisplayFormat: AmountDisplayFormat;
@@ -119,6 +130,7 @@ export default function HomeScreen() {
   const [state, setState] = useState<HomeState>({
     accounts: [],
     lastTxnById: new Map(),
+    balancesById: new Map(),
     currencySymbol: '₹',
     dateDisplayFormat: DEFAULT_DATE_DISPLAY_FORMAT,
     amountDisplayFormat: DEFAULT_AMOUNT_DISPLAY_FORMAT,
@@ -143,9 +155,15 @@ export default function HomeScreen() {
         listLastTransactionDates(db, userId),
         getUserProfile(db, userId),
       ]);
+      const balancesById = await listAccountCurrentBalances(
+        db,
+        userId,
+        accounts,
+      );
       setState({
         accounts,
         lastTxnById: lastDates,
+        balancesById,
         currencySymbol: profile?.currencySymbol ?? '₹',
         dateDisplayFormat:
           profile?.dateDisplayFormat ?? DEFAULT_DATE_DISPLAY_FORMAT,
@@ -173,9 +191,10 @@ export default function HomeScreen() {
     () =>
       state.accounts.map((a) => ({
         account: a,
-        balance: currentBalanceMinor(a.openingBalanceMinor, 0),
+        balance:
+          state.balancesById.get(a.id) ?? a.openingBalanceMinor,
       })),
-    [state.accounts],
+    [state.accounts, state.balancesById],
   );
 
   const liquidTotal = useMemo(
@@ -271,6 +290,7 @@ export default function HomeScreen() {
           contentContainerStyle={{ paddingBottom: tabBarScrollPad }}
           showsVerticalScrollIndicator={false}
           nestedScrollEnabled
+          removeClippedSubviews={false}
         >
           {/* Period dropdown — border on View (Android-safe). */}
           <Pressable
@@ -283,7 +303,7 @@ export default function HomeScreen() {
             <View style={styles.periodField}>
               <Ionicons
                 name="calendar-outline"
-                size={16}
+                size={iconSize.calendar}
                 color={colors.primaryBright}
               />
               <Text style={styles.periodText} numberOfLines={1}>
@@ -297,82 +317,71 @@ export default function HomeScreen() {
             </View>
           </Pressable>
 
-          <Modal
+          <CenteredOverlay
             visible={periodOpen}
-            animationType="slide"
-            transparent
-            onRequestClose={() => setPeriodOpen(false)}
+            onDismiss={() => setPeriodOpen(false)}
+            bodyStyle={styles.sheet}
           >
-            <View style={styles.sheetRoot}>
-              <Pressable
-                style={styles.sheetBackdrop}
-                onPress={() => setPeriodOpen(false)}
-                accessibilityRole="button"
-                accessibilityLabel="Close period picker"
-              />
-              <View style={styles.sheet}>
-                <Text style={styles.sheetTitle}>Period</Text>
-                {PERIOD_OPTIONS.map((opt) => {
-                  const selected = period === opt.key;
-                  return (
-                    <Pressable
-                      key={opt.key}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected }}
-                      onPress={() => {
-                        setPeriod(opt.key);
-                        setPeriodOpen(false);
-                      }}
-                      style={[
-                        styles.sheetRow,
-                        selected && styles.sheetRowSelected,
-                      ]}
-                    >
-                      <View style={styles.sheetRowText}>
-                        <Text
-                          style={[
-                            styles.sheetRowLabel,
-                            selected && styles.sheetRowLabelSelected,
-                          ]}
-                        >
-                          {opt.title}
-                        </Text>
-                        <Text style={styles.sheetRowHint} numberOfLines={1}>
-                          {periodDisplayLabel(opt.key)}
-                        </Text>
-                      </View>
-                      {selected ? (
-                        <Ionicons
-                          name="checkmark"
-                          size={20}
-                          color={colors.primaryBright}
-                        />
-                      ) : (
-                        <View style={styles.checkSpacer} />
-                      )}
-                    </Pressable>
-                  );
-                })}
+            <Text style={styles.sheetTitle}>Period</Text>
+            {PERIOD_OPTIONS.map((opt) => {
+              const selected = period === opt.key;
+              return (
                 <Pressable
+                  key={opt.key}
                   accessibilityRole="button"
+                  accessibilityState={{ selected }}
                   onPress={() => {
+                    setPeriod(opt.key);
                     setPeriodOpen(false);
-                    Alert.alert(
-                      'Custom range',
-                      'Custom dates (max 360 days) arrive with Home period stats.',
-                    );
                   }}
-                  style={styles.sheetRow}
+                  style={[
+                    styles.sheetRow,
+                    selected && styles.sheetRowSelected,
+                  ]}
                 >
                   <View style={styles.sheetRowText}>
-                    <Text style={styles.sheetRowLabel}>Custom range…</Text>
-                    <Text style={styles.sheetRowHint}>Coming with period stats</Text>
+                    <Text
+                      style={[
+                        styles.sheetRowLabel,
+                        selected && styles.sheetRowLabelSelected,
+                      ]}
+                    >
+                      {opt.title}
+                    </Text>
+                    <Text style={styles.sheetRowHint} numberOfLines={1}>
+                      {periodDisplayLabel(opt.key)}
+                    </Text>
                   </View>
-                  <View style={styles.checkSpacer} />
+                  {selected ? (
+                    <Ionicons
+                      name="checkmark"
+                      size={20}
+                      color={colors.primaryBright}
+                    />
+                  ) : (
+                    <View style={styles.checkSpacer} />
+                  )}
                 </Pressable>
+              );
+            })}
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                setPeriodOpen(false);
+                Alert.alert(
+                  'Custom range',
+                  'Custom dates (max 360 days) arrive with Home period stats.',
+                );
+              }}
+              style={styles.sheetRow}
+            >
+              <View style={styles.sheetRowText}>
+                <Text style={styles.sheetRowLabel}>Custom range…</Text>
+                <Text style={styles.sheetRowHint}>Coming with period stats</Text>
               </View>
-            </View>
-          </Modal>
+              <View style={styles.checkSpacer} />
+            </Pressable>
+          </CenteredOverlay>
 
           {/* Summary widgets — 2 per page, swipe for more. */}
           {balances.length > 0 ? (
@@ -473,7 +482,9 @@ export default function HomeScreen() {
                   }
                   variant="home"
                   onPress={() =>
-                    router.push(`/accounts/${account.id}/edit` as Href)
+                    router.push(
+                      `/accounts/${account.id}/ledger` as Href,
+                    )
                   }
                 />
               ))}
@@ -531,23 +542,10 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
   },
 
-  sheetRoot: {
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
-  sheetBackdrop: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(0, 0, 0, 0.55)',
-  },
   sheet: {
-    backgroundColor: colors.backgroundElevated,
-    borderTopLeftRadius: radii.card,
-    borderTopRightRadius: radii.card,
-    borderWidth: 1.5,
-    borderColor: colors.strokeStrong,
     paddingTop: space[16],
-    paddingBottom: space[24],
-    paddingHorizontal: space[16],
+    paddingBottom: space[16],
+    paddingHorizontal: layout.screenHorizontalPadding,
   },
   sheetTitle: {
     fontFamily: fonts.bold,
@@ -565,25 +563,23 @@ const styles = StyleSheet.create({
     marginBottom: space[4],
   },
   sheetRowSelected: {
-    backgroundColor: colors.primarySoft,
+    backgroundColor: 'rgba(28, 108, 255, 0.32)',
+    borderWidth: 1.5,
+    borderColor: colors.primaryBright,
   },
   sheetRowText: {
     flex: 1,
     minWidth: 0,
   },
   sheetRowLabel: {
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.body,
-    color: colors.textPrimary,
+    ...textStyles.titleAboveSubtext,
   },
   sheetRowLabelSelected: {
     color: colors.primaryBright,
   },
   sheetRowHint: {
+    ...textStyles.subtext,
     marginTop: space[2],
-    fontFamily: fonts.regular,
-    fontSize: fontSize.sm,
-    color: colors.textMuted,
   },
   checkSpacer: {
     width: 20,

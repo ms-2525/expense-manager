@@ -12,10 +12,10 @@ import {
 import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
 
 /**
- * Primary CTA height — same as form fields (TextField / Amount / Date).
- * Single source of truth for Button + EmptyState + AccountForm footer.
+ * Primary CTA height for soft semantic actions (Cancel / Save / Delete, etc.).
+ * Form field wells stay at `space[52]`; buttons are slightly shorter.
  */
-export const BUTTON_HEIGHT = 52;
+export const BUTTON_HEIGHT = 48;
 
 type Variant =
   | 'primary'

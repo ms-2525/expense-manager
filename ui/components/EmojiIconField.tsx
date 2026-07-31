@@ -1,0 +1,230 @@
+/**
+ * App-wide emoji icon picker (accounts + masters).
+ * Type/paste · clear · 30 quick picks. List-row preview lives on the name field.
+ */
+
+import { Ionicons } from '@expo/vector-icons';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+
+import { FieldLabel } from '@/ui/components/FieldLabel';
+import { fieldInputPaddingX, fieldStyles } from '@/ui/components/fieldStyles';
+import { emojiGlyphTextStyle } from '@/ui/components/LeadingEmoji';
+import {
+  MASTER_EMOJI_PICKER,
+  normalizeMasterEmoji,
+} from '@/ui/emoji/masterEmoji';
+import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
+
+export type EmojiIconFieldProps = {
+  /** Stored emoji string, or empty when none. */
+  value: string;
+  /** Always receives a single emoji or '' after clear. */
+  onChange: (emoji: string) => void;
+  editable?: boolean;
+  /** Hide the “Icon (any emoji)” label when parent already labels the section. */
+  showLabel?: boolean;
+  /**
+   * Left preview well. Default false — name fields own the list-row preview.
+   * Pass true only if a standalone icon control needs an in-field well.
+   */
+  showPreviewWell?: boolean;
+};
+
+/**
+ * Commit path used for type/paste, picker, and clear — one normalizer.
+ */
+function commitEmoji(raw: string | null | undefined): string {
+  return normalizeMasterEmoji(raw) ?? '';
+}
+
+export function EmojiIconField({
+  value,
+  onChange,
+  editable = true,
+  showLabel = true,
+  showPreviewWell = false,
+}: EmojiIconFieldProps) {
+  // Controlled display is always the normalized single grapheme.
+  const emoji = commitEmoji(value);
+  const hasEmoji = emoji.length > 0;
+
+  return (
+    <View style={styles.wrap}>
+      {showLabel ? <FieldLabel label="Icon" hint="any emoji" /> : null}
+
+      {/* Control + picker share gap; label→field gap is only FieldLabel’s margin. */}
+      <View style={styles.controlBlock}>
+        <View style={[fieldStyles.shell, styles.fieldShell, !showPreviewWell && styles.fieldWithoutWell]}>
+          {showPreviewWell ? (
+            <View style={styles.well}>
+              {hasEmoji ? (
+                <Text style={styles.wellText}>{emoji}</Text>
+              ) : (
+                <Text style={styles.wellEmpty}>—</Text>
+              )}
+            </View>
+          ) : null}
+
+          <TextInput
+            value={emoji}
+            onChangeText={(raw) => onChange(commitEmoji(raw))}
+            placeholder="Type or paste e.g. 🏦"
+            placeholderTextColor={colors.textMuted}
+            editable={editable}
+            // Empty: room for one multi-unit emoji. Once set: lock to that
+            // character’s length so a second key never registers.
+            maxLength={hasEmoji ? emoji.length : 8}
+            autoCapitalize="none"
+            autoCorrect={false}
+            style={[
+            fieldStyles.affordanceInput,
+            styles.inputHeight,
+            !showPreviewWell && styles.inputWithoutWell,
+          ]}
+            accessibilityLabel="Icon emoji"
+          />
+
+          {hasEmoji ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Remove icon"
+              onPress={() => onChange('')}
+              disabled={!editable}
+              hitSlop={6}
+              style={({ pressed }) => [
+                styles.clearBtn,
+                pressed && styles.clearBtnPressed,
+                !editable && styles.clearBtnDisabled,
+              ]}
+            >
+              <View style={styles.clearIconBox}>
+                <Ionicons name="close" size={22} color={colors.moneyNegative} />
+              </View>
+            </Pressable>
+          ) : null}
+        </View>
+
+        <Text style={styles.pickerCaption}>Quick picks</Text>
+        <View style={styles.picker}>
+          {MASTER_EMOJI_PICKER.map((pick) => {
+            const selected = emoji === pick;
+            return (
+              <Pressable
+                key={pick}
+                accessibilityRole="button"
+                accessibilityLabel={`Choose ${pick}`}
+                accessibilityState={{ selected }}
+                disabled={!editable}
+                onPress={() => onChange(commitEmoji(pick))}
+                style={[styles.pickCell, selected && styles.pickCellSelected]}
+              >
+                <Text style={styles.pickEmoji}>{pick}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: {
+    marginBottom: space[8],
+  },
+  controlBlock: {
+    gap: space[8],
+  },
+  fieldShell: {
+    height: space[52],
+    minHeight: space[52],
+    paddingHorizontal: 0,
+    paddingRight: space[8],
+    overflow: 'hidden',
+  },
+  /** No well: normal TextField-style left inset only (52px well not reserved). */
+  fieldWithoutWell: {
+    paddingLeft: fieldInputPaddingX,
+  },
+  well: {
+    width: space[52],
+    height: space[52],
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.primarySoft,
+    borderRightWidth: 3,
+    borderRightColor: colors.primary,
+  },
+  wellText: {
+    ...emojiGlyphTextStyle,
+    textAlign: 'center',
+  },
+  wellEmpty: {
+    fontFamily: fonts.semibold,
+    fontSize: fontSize.lg,
+    color: colors.textMuted,
+    lineHeight: fontSize['2xl'],
+  },
+  inputHeight: {
+    height: space[52],
+  },
+  /** No well: text starts at field left inset only. */
+  inputWithoutWell: {
+    paddingLeft: 0,
+    paddingRight: fieldInputPaddingX,
+  },
+  /**
+   * Floating × chip — 36px tall inside 52px field → 8px gap top & bottom.
+   * Field paddingRight is also 8px → same gap on the right.
+   */
+  clearBtn: {
+    width: space[36],
+    height: space[36],
+    borderRadius: radii.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.dangerSoft,
+  },
+  clearIconBox: {
+    width: 22,
+    height: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  clearBtnPressed: {
+    opacity: 0.75,
+  },
+  clearBtnDisabled: {
+    opacity: 0.4,
+  },
+  pickerCaption: {
+    fontFamily: fonts.regular,
+    fontSize: fontSize.sm,
+    color: colors.textMuted,
+    marginTop: space[2],
+  },
+  picker: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: space[6],
+  },
+  pickCell: {
+    // Room for fontSize.emoji + padding.
+    width: space[44],
+    height: space[44],
+    borderRadius: radii.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surfaceHighlight,
+    borderWidth: 1,
+    borderColor: colors.strokeStrong,
+  },
+  pickCellSelected: {
+    borderColor: colors.primaryBright,
+    backgroundColor: colors.primarySoft,
+  },
+  pickEmoji: {
+    ...emojiGlyphTextStyle,
+    textAlign: 'center',
+  },
+});

@@ -1,6 +1,6 @@
 # Phase A — implementation plan (local tickets)
 
-**Status:** Tickets aligned with **PRD v4.15** (`PRD/PRD.md`). Coding **in progress** (**01–04** shipped — Global masters + Others + list order + Settings tiles). **Next frontier: 05** (transactions + balances + transfers). **As-built:** keep `docs/IMPLEMENTATION.md` updated with every user-visible change (PRD §0.1).
+**Status:** Tickets aligned with **PRD v4.17** (`PRD/PRD.md`). Coding **in progress** (**01–05** + **04a–04d** shipped — including transactions, running balances, calculator). **Next form UX:** **05a** (transaction layout + master gears). **Parallel frontier: 06** (master scope Individual). **As-built:** keep `docs/IMPLEMENTATION.md` updated with every user-visible change (PRD §0.1).
 
 **Canonical product rules:** always win over these tickets if anything drifts. Tickets are implementation slices of the PRD, not a second product.
 
@@ -12,7 +12,7 @@
 | Android testing | Real phone + **Expo Go**, same Wi‑Fi as laptop |
 | Git | Simple **`main`** only |
 | Tickets on GitHub Issues? | **No** — Markdown files here; sync when you push the repo |
-| PRD | `PRD/PRD.md` **v4.15** |
+| PRD | `PRD/PRD.md` **v4.17** · module depth **§6.4** |
 | As-built inventory | **Single file** `docs/IMPLEMENTATION.md` — update with every shipped screen/option change (§0.1) |
 | UI | **§28** canonical; prototype HTML is throwaway; soft semantic footers + **WarningDialog** |
 | Font | **Manrope** |
@@ -34,9 +34,9 @@
 | Account types | **CRUD** (Option C): table `account_types`; **name = natural key**; delete → accounts type **null/blank**; card behaviour via `is_credit_card` flag (**03b**) |
 | List order | **§12.9** — `sort_order` on types, accounts, categories, subcategories, modes, tags, payees; manage **A→Z** / **Z→A** one-shot + **drag** (library); pickers follow saved order |
 | Overflow pills | **§28.6** — tags/multi-select: as many as fit + **…** full chooser; order = **`sort_order`**. Account **type** on form = **SelectField**, not pills |
-| Account icons | Optional **emoji** on accounts; masters keep icon **keys** |
-| Starter seeds | Locked in `storage/local/masterSeeds.ts` (§27.16) |
-| Domain seams | `domain/money`, `domain/dates`, `domain/listOrder`, `domain/masters` (Others + subcategory match); recurring/freemium later |
+| Account / master icons | **Unified emoji** (`EmojiIconField` + `ui/emoji`); tags name-only |
+| Starter seeds | Locked in `storage/local/masterSeeds.ts` (§27.16) — emoji |
+| Domain seams | `domain/money`, `domain/dates`, `domain/listOrder`, `domain/masters`; **05 deepens money running balance + calculator** (prep note); recurring/freemium later |
 | Stack | Expo RN, TypeScript, expo-sqlite, Supabase, Zod, date-fns, ExcelJS, TanStack Query, NativeWind (§6.2) + feature libs as chosen under library-first |
 | Schema inventory | **§27 = 13 tables** (incl. `account_types`). Baseline from **02** may lack types/`sort_order` on masters — **03b** / **04** own those migrations |
 
@@ -48,20 +48,37 @@
       └─ 03 Accounts                       [done]  (DateField lib; form chrome; Settings→Accounts)
            ├─ 03b Account types CRUD + SelectField + list order + Settings tile  [done]
            └─ 04 Masters (Global) + Others + list order + Settings tiles  [done]
-                └─ 05 Transactions + balances + transfers  ← frontier
-                     |    [amount calculator · category-specific sub · overflow tags]
-                     |    soft-prefer 03b first for OverflowPillRow / SelectField patterns
-                     ├─ 06 Scope Individual (Settings Master-scope tile)
-                     ├─ 07 Refund link + reverse + reconcile
-                     ├─ 08 Home period + stats + Settings hub shell
-                     ├─ 09 Excel import/export          [ExcelJS — library-first]
-                     └─ 10 Recurring + catch-up
-                          └─ 11 Online auth + §7.2.1 sync + one device
-                               └─ 12 Freemium
-                                    └─ 13 Deletes + PIN + polish  [blocked by 03, 05, 11]
+                └─ 04a Icon write boundary + simple master storage DRY  [done]
+                     ├─ 04b Shared manage UI (tags / payees / payment modes)  [done]
+                     │    └─ 04c Subcategories reuse shared primitives  [done]
+                     └─ 04d Unique-error honesty + settings load feedback  [done]
+                          └─ 05 Transactions + balances + transfers  [done]
+                               |    [amount calculator · category-specific sub · overflow tags]
+                               ├─ 05a Transaction form layout + master gears  ← form UX frontier
+                               ├─ 06 Scope Individual (Settings Master-scope tile)  ← feature frontier
+                               ├─ 07 Refund link + reverse + reconcile
+                               ├─ 08 Home period + stats + Settings hub  [also: split Home god screen]
+                               ├─ 09 Excel import/export          [ExcelJS — library-first]
+                               └─ 10 Recurring + catch-up
+                                    └─ 11 Online auth + §7.2.1 sync + one device
+                                         └─ 12 Freemium
+                                              └─ 13 Deletes + PIN + polish  [Alert/styling/error polish]
 ```
 
-Work the **frontier**: **05** next (transactions + balances + transfers).
+Work the **frontier**: **05a** for transaction form UX (blocked only by **05**); **06** remains the next product feature slice.
+
+### Maintainability pack (04a–04d)
+
+From `/clean-maintainable-code` audit — prefactor **before** transactions so 05 does not multiply master clones.
+
+| Ticket | Role |
+|--------|------|
+| **04a** | Icon normalize at storage write; DRY tags/payees/modes storage |
+| **04b** | Shared Settings manage UI for tags / payees / payment modes |
+| **04c** | Subcategories use shared list/editor primitives |
+| **04d** | Tight unique-error detection; settings load/save honesty |
+
+**After 05 (not separate tickets — folded in):** Home split → **08**; Alert / styling / optional typed errors / oversized chrome → **13**. Feature hooks emerge while writing **05** (do not invent a global hook layer first).
 
 ## Files ↔ PRD slices
 
@@ -72,15 +89,20 @@ Work the **frontier**: **05** next (transactions + balances + transfers).
 | [issues/03-accounts-end-to-end.md](issues/03-accounts-end-to-end.md) | A2 | Accounts + form chrome | implemented | DateField lib UX; Cancel yellow; Accounts under Settings |
 | [issues/03b-account-types-crud.md](issues/03b-account-types-crud.md) | A2b | Account types + order | implemented | SelectField type; sortables drag; Settings tile |
 | [issues/04-masters-global-others.md](issues/04-masters-global-others.md) | A3 | Masters Global + Others | implemented | Library drag; tiles; category-specific subs; sort_order; ManageListToolbar + denseSortUpdate reuse |
-| [issues/05-transactions-balances-transfers.md](issues/05-transactions-balances-transfers.md) | A4 | Transactions + balances + transfers | ready-for-agent | Calculator; DateField reuse; overflow tags; Manage→detail; **clean-code guide** (domain money/calc; pure buildTransactionInput) |
+| [issues/04a-master-icon-boundary-storage-dry.md](issues/04a-master-icon-boundary-storage-dry.md) | — | Prefactor: icon boundary + simple master storage DRY | implemented | Before 05; tags/payees/modes shared storage path |
+| [issues/04b-shared-master-manage-ui.md](issues/04b-shared-master-manage-ui.md) | — | Prefactor: shared manage UI (tags/payees/modes) | implemented | Blocked by 04a |
+| [issues/04c-subcategories-shared-primitives.md](issues/04c-subcategories-shared-primitives.md) | — | Prefactor: subcategories shared primitives | implemented | Blocked by 04b |
+| [issues/04d-unique-errors-settings-load.md](issues/04d-unique-errors-settings-load.md) | — | Prefactor: unique errors + settings load honesty | implemented | Blocked by 04a; parallel with 04b/c |
+| [issues/05-transactions-balances-transfers.md](issues/05-transactions-balances-transfers.md) | A4 | Transactions + balances + transfers | implemented | Calculator; running balance; ledger; T-ids; form chrome; [prep](issues/05-prep-running-balance-and-seams.md) |
+| [issues/05a-transaction-form-layout-master-gears.md](issues/05a-transaction-form-layout-master-gears.md) | A4 UX | Transaction form layout + master gears | ready-for-agent | Option A layout; stronger tint; Category·Sub / From·To boxes; tags button; FieldLabel gears → Settings; draft preserved |
 | [issues/06-master-scope-individual.md](issues/06-master-scope-individual.md) | A5 | Scope Individual | ready-for-agent | Scope tile drill-in; Toggle chrome |
 | [issues/07-refund-link-reconcile.md](issues/07-refund-link-reconcile.md) | A6 | Refund link + reverse UI + reconcile | ready-for-agent | Reuse 05 chrome/calc/DateField |
-| [issues/08-home-period-stats.md](issues/08-home-period-stats.md) | A7 | Home + Settings hub + display prefs | ready-for-agent | Groups→tiles→detail shell; date-fns periods |
+| [issues/08-home-period-stats.md](issues/08-home-period-stats.md) | A7 | Home + Settings hub + display prefs | ready-for-agent | Groups→tiles→detail; **split Home god screen** (audit) |
 | [issues/09-excel-import-export.md](issues/09-excel-import-export.md) | A8 | Excel | ready-for-agent | ExcelJS only; sub must match category |
 | [issues/10-recurring-catch-up.md](issues/10-recurring-catch-up.md) | A9 | Recurring | ready-for-agent | Calculator + DateField + sub rules |
 | [issues/11-online-auth-cache-one-device.md](issues/11-online-auth-cache-one-device.md) | A10 | Online + §7.2.1 sync | ready-for-agent | Full §27 incl. account_types |
 | [issues/12-freemium-create-limits.md](issues/12-freemium-create-limits.md) | A11 | Freemium | ready-for-agent | Settings tile not root dump |
-| [issues/13-deletes-pin-polish.md](issues/13-deletes-pin-polish.md) | A12 | Deletes + PIN + polish | ready-for-agent | Danger tiles; §28 button/DateField polish |
+| [issues/13-deletes-pin-polish.md](issues/13-deletes-pin-polish.md) | A12 | Deletes + PIN + polish | ready-for-agent | Danger tiles; Alert/styling/error polish (audit) |
 
 ## Seams (testing / modules — PRD §6.3)
 

@@ -1,11 +1,18 @@
 # 05 — Transactions + running balances + transfers
 
-**PRD:** A4 · §§10.1–10.7, 10.10–10.12, 9.2c, 9.3, 12.7, 12.9, 28.0, 28.4–28.6  
-**Blocked by:** 04 — Masters (Global) + Others + Settings CRUD  
-**Soft preferred before start:** 03b — Account types + SelectField / overflow patterns  
-**Status:** ready-for-agent  
-**Canonical:** **PRD v4.13**  
-**Clean-code:** follow **Agent implementation guide** below (from `/clean-maintainable-code` audit).
+**PRD:** A4 · §§10.1–10.7, 10.10–10.12, 9.2c, 9.3, 12.7, 12.9, 28.0, 28.4–28.6 · **§6.4**  
+**Blocked by:**  
+- 04 — Masters (Global) + Others + Settings CRUD *(implemented)*  
+- **04a** — Master icon write boundary + simple-master storage DRY  
+- **04b** — Shared Settings manage UI (tags / payees / payment modes)  
+- **04c** — Subcategories manage reuses shared list/editor primitives  
+- **04d** — Unique-error honesty + settings load/save feedback  
+
+**Soft preferred before start:** 03b — Account types + SelectField / overflow patterns *(implemented)*  
+**Status:** implemented  
+**Canonical:** **PRD v4.17**  
+**Prep (read first):** [05-prep-running-balance-and-seams.md](./05-prep-running-balance-and-seams.md) — running-balance interface sketch, signed deltas, calculator/storage seams, test plan, deepen-in-place plan for `currentBalanceMinor`.  
+**Clean-code:** follow **Agent implementation guide** below + prep note (from `/clean-maintainable-code` + `/codebase-design`).
 
 ## Problem Statement
 
@@ -75,30 +82,30 @@ Full offline ledger: CRUD income/expense/transfer, running balances, T-ids, form
 
 ## Acceptance criteria
 
-- [ ] Income / expense / transfer field rules per §10.1–10.3
-- [ ] Amounts as minor units; one amount role per type
-- [ ] Display id sequence; never reuse after delete
-- [ ] Running balance computed by domain/money only
-- [ ] Sort order per §10.6
-- [ ] Transfer: no category; both accounts set and different; dual ledger lines
-- [ ] Delete one txn with confirm → recalc
-- [ ] Negative expense (refund amount) allowed without link requirement yet
-- [ ] Add form layout per §10.4b / §28
-- [ ] Dynamic payee labels §10.4a
-- [ ] Subcategory picker filtered by selected category; mismatch cleared on category change (§12.7)
-- [ ] Ledger compact per §10.12 / §28
-- [ ] Searchable master dropdowns; Manage → **Settings list detail** (§12.10); no create-on-type
-- [ ] Optional: mode, tags, remarks, cashback %
-- [ ] Tags use overflow pill row (§28.6): **saved sort_order**, fit on screen, **…** full chooser
-- [ ] All master pickers on the form use **`sort_order`** from Settings
-- [ ] **DateField** reuses library calendar UX (§28.4); date/amount honor profile display formats; storage ISO + minor units
-- [ ] Amount calculator (§9.2c / §28.6): tap amount opens calc; **+ − × ÷**; live result; green tick commits; red cross discards; negatives allowed; ÷0 cannot confirm
-- [ ] Same calculator path used for account opening/outstanding/credit limit (shared AmountField)
-- [ ] Shared form chrome reused (§28.4–28.5); footer Cancel yellow / Save green
-- [ ] Form→storage conversion is **pure** (no React / no SQL) — same pattern as `buildAccountInput`
-- [ ] Save success only after SQLite confirms; failures visible (**no silent catch**)
-- [ ] No reinvented calendar / float money / parallel form system (§19.1)
-- [ ] No running-balance math inside list row components (domain only)
+- [x] Income / expense / transfer field rules per §10.1–10.3
+- [x] Amounts as minor units; one amount role per type
+- [x] Display id sequence; never reuse after delete
+- [x] Running balance computed by domain/money only
+- [x] Sort order per §10.6
+- [x] Transfer: no category; both accounts set and different; dual ledger lines
+- [x] Delete one txn with confirm → recalc
+- [x] Negative expense (refund amount) allowed without link requirement yet
+- [x] Add form layout per §10.4b / §28
+- [x] Dynamic payee labels §10.4a
+- [x] Subcategory picker filtered by selected category; mismatch cleared on category change (§12.7)
+- [x] Ledger compact per §10.12 / §28
+- [x] Searchable master dropdowns; Manage → **Settings list detail** (§12.10); no create-on-type
+- [x] Optional: mode, tags, remarks, cashback %
+- [x] Tags use overflow pill row (§28.6): **saved sort_order**, fit on screen, **…** full chooser
+- [x] All master pickers on the form use **`sort_order`** from Settings
+- [x] **DateField** reuses library calendar UX (§28.4); date/amount honor profile display formats; storage ISO + minor units
+- [x] Amount calculator (§9.2c / §28.6): tap amount opens calc; **+ − × ÷**; live result; green tick commits; red cross discards; negatives allowed; ÷0 cannot confirm
+- [x] Same calculator path used for account opening/outstanding/credit limit (shared AmountField)
+- [x] Shared form chrome reused (§28.4–28.5); footer Cancel yellow / Save green
+- [x] Form→storage conversion is **pure** (no React / no SQL) — same pattern as `buildAccountInput`
+- [x] Save success only after SQLite confirms; failures visible (**no silent catch**)
+- [x] No reinvented calendar / float money / parallel form system (§19.1)
+- [x] No running-balance math inside list row components (domain only)
 
 ## Out of Scope
 
@@ -106,14 +113,17 @@ Refund **link** search + reverse list (07), reconcile checkbox complete (07), Se
 
 ## Further Notes
 
-Largest Offline vertical slice — keep domain pure; avoid god-screen files (§19). Prefer **03b** + **04** done first so SelectField / OverflowPillRow / master `sort_order` APIs exist. Canonical: **PRD v4.13**.  
-**Handoff:** “Implement ticket 05 per the Agent implementation guide; PRD §10 / §9.2c / §12.7 / §28 win.”
+Largest Offline vertical slice — keep domain pure; avoid god-screen files (§19). Prefer **03b** + **04** done first so SelectField / OverflowPillRow / master `sort_order` APIs exist. Canonical: **PRD v4.17**.  
+**Interface prep:** [05-prep-running-balance-and-seams.md](./05-prep-running-balance-and-seams.md) (running balance + calculator + storage seams; close §6.4 money debts).  
+**Handoff:** “Implement ticket 05 per the prep note + Agent implementation guide; PRD §6.4 / §9.3 / §10 / §9.2c / §12.7 / §28 win; update IMPLEMENTATION.md.”
+
+**Follow-on UX (not part of this ticket’s done criteria):** [05a — Transaction form layout revamp + master gears](./05a-transaction-form-layout-master-gears.md) — denser layout, stronger type wash, stacked Category·Sub / From·To boxes, tags button mode, FieldLabel gears → Settings manage lists with draft preserved.
 
 ---
 
 # Agent implementation guide (clean / maintainable code — read first)
 
-From `/clean-maintainable-code` audit of the shipped codebase. **Product rules still live in `PRD/PRD.md` v4.13.** Ticket 05 is the largest Offline slice — structure it carefully or it becomes a god screen.
+From `/clean-maintainable-code` audit of the shipped codebase. **Product rules still live in `PRD/PRD.md` v4.17.** Ticket 05 is the largest Offline slice — structure it carefully or it becomes a god screen. **Interface sketches:** [05-prep-running-balance-and-seams.md](./05-prep-running-balance-and-seams.md).
 
 ## Mandatory principles
 

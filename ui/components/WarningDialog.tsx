@@ -1,6 +1,4 @@
 import {
-  Modal,
-  Pressable,
   StyleSheet,
   Text,
   View,
@@ -9,6 +7,7 @@ import {
 } from 'react-native';
 
 import { Button } from '@/ui/components/Button';
+import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
 import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
 
 export type WarningDetail = {
@@ -94,49 +93,47 @@ export function WarningDialog(props: WarningDialogProps) {
   const dismissLabel = cancelLabel ?? (isNotice ? 'OK' : 'Cancel');
 
   return (
-    <Modal
+    <CenteredOverlay
       visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={loading ? undefined : onCancel}
-      statusBarTranslucent
+      onDismiss={onCancel}
+      dismissOnBackdrop={!loading}
+      cardStyle={[{ borderColor: accent }, style]}
+      bodyStyle={styles.body}
     >
-      <View style={styles.root} accessibilityViewIsModal>
-        <Pressable
-          style={styles.backdrop}
-          onPress={loading ? undefined : onCancel}
-          accessibilityRole="button"
-          accessibilityLabel="Dismiss"
-        />
-        <View
-          style={[styles.card, { borderColor: accent }, style]}
-          accessibilityRole="alert"
-        >
-          <View style={[styles.toneBar, { backgroundColor: accent }]} />
-          <Text style={styles.title}>{title}</Text>
-          <Text style={styles.message}>{message}</Text>
+      <View accessibilityRole="alert">
+        <Text style={styles.title}>{title}</Text>
+        <Text style={styles.message}>{message}</Text>
 
-          {details && details.length > 0 ? (
-            <View style={styles.detailsBox}>
-              {details.map((row, index) => (
-                <View
-                  key={`${row.label}-${index}`}
-                  style={[
-                    styles.detailRow,
-                    index === details.length - 1 && styles.detailRowLast,
-                  ]}
-                >
-                  <Text style={styles.detailLabel}>{row.label}</Text>
-                  <Text style={styles.detailValue}>{row.value}</Text>
-                </View>
-              ))}
-            </View>
-          ) : null}
+        {details && details.length > 0 ? (
+          <View style={styles.detailsBox}>
+            {details.map((row, index) => (
+              <View
+                key={`${row.label}-${index}`}
+                style={[
+                  styles.detailRow,
+                  index === details.length - 1 && styles.detailRowLast,
+                ]}
+              >
+                <Text style={styles.detailLabel}>{row.label}</Text>
+                <Text style={styles.detailValue}>{row.value}</Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
 
-          {footnote ? <Text style={styles.footnote}>{footnote}</Text> : null}
+        {footnote ? <Text style={styles.footnote}>{footnote}</Text> : null}
 
-          <View style={styles.actions}>
-            {isNotice ? (
+        <View style={styles.actions}>
+          {isNotice ? (
+            <Button
+              label={dismissLabel}
+              variant="warning"
+              onPress={onCancel}
+              disabled={loading}
+              style={styles.actionBtn}
+            />
+          ) : (
+            <>
               <Button
                 label={dismissLabel}
                 variant="warning"
@@ -144,60 +141,29 @@ export function WarningDialog(props: WarningDialogProps) {
                 disabled={loading}
                 style={styles.actionBtn}
               />
-            ) : (
-              <>
-                <Button
-                  label={dismissLabel}
-                  variant="warning"
-                  onPress={onCancel}
-                  disabled={loading}
-                  style={styles.actionBtn}
-                />
-                <Button
-                  label={props.confirmLabel ?? 'Continue'}
-                  variant={props.confirmDestructive ? 'danger' : 'success'}
-                  onPress={props.onConfirm}
-                  loading={loading}
-                  disabled={loading}
-                  style={styles.actionBtn}
-                />
-              </>
-            )}
-          </View>
+              <Button
+                label={props.confirmLabel ?? 'Continue'}
+                variant={props.confirmDestructive ? 'danger' : 'success'}
+                onPress={props.onConfirm}
+                loading={loading}
+                disabled={loading}
+                style={styles.actionBtn}
+              />
+            </>
+          )}
         </View>
       </View>
-    </Modal>
+    </CenteredOverlay>
   );
 }
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    justifyContent: 'center',
-    paddingHorizontal: space[20],
-  },
-  backdrop: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: colors.dialogBackdrop,
-  },
-  card: {
-    borderRadius: radii.card,
-    backgroundColor: colors.surface,
-    borderWidth: 1.5,
+  body: {
     paddingHorizontal: space[16],
     paddingTop: space[16],
     paddingBottom: space[14],
-    overflow: 'hidden',
-  },
-  toneBar: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 3,
   },
   title: {
-    marginTop: space[6],
     fontFamily: fonts.bold,
     fontSize: fontSize.xl,
     color: colors.textPrimary,

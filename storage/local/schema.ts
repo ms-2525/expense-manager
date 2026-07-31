@@ -8,8 +8,11 @@ export const DATABASE_NAME = 'expense_manager.db';
  * v3: amount_display_format (UI only; money storage stays integer minor units)
  * v4: account_types + accounts.type free-text nullable (ticket 03b)
  * v5: sort_order on masters (categories, subcategories, payment_modes, tags, payees)
+ * v6: emoji icon on subcategories + payees; masters use emoji (not Ionicons keys)
+ * v7: cashback_rates master (percent_bp; Global path; account_id ready for Individual)
+ * v8: time_display_format (12h / 24h UI only; storage stays HH:mm)
  */
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 8;
 
 export const PHASE_A_TABLES = [
   'user_profile',
@@ -22,6 +25,7 @@ export const PHASE_A_TABLES = [
   'payment_modes',
   'tags',
   'payees',
+  'cashback_rates',
   'transactions',
   'transaction_tags',
   'recurring_templates',
@@ -65,6 +69,8 @@ export function getCreateStatements(): string[] {
         )),
       amount_display_format TEXT NOT NULL DEFAULT 'indian'
         CHECK (amount_display_format IN ('indian', 'western', 'integer')),
+      time_display_format TEXT NOT NULL DEFAULT '24h'
+        CHECK (time_display_format IN ('12h', '24h')),
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     )`,
@@ -129,7 +135,9 @@ export function getCreateStatements(): string[] {
       id TEXT PRIMARY KEY NOT NULL,
       user_id TEXT NOT NULL REFERENCES user_profile(id),
       master_type TEXT NOT NULL
-        CHECK (master_type IN ('category', 'subcategory', 'payment_mode', 'tag', 'payee')),
+        CHECK (master_type IN (
+          'category', 'subcategory', 'payment_mode', 'tag', 'payee', 'cashback_rate'
+        )),
       scope TEXT NOT NULL CHECK (scope IN ('global', 'individual')),
       updated_at TEXT NOT NULL,
       UNIQUE (user_id, master_type)
@@ -162,6 +170,7 @@ export function getCreateStatements(): string[] {
       category_id TEXT NOT NULL REFERENCES categories(id),
       name TEXT NOT NULL,
       account_id TEXT REFERENCES accounts(id),
+      icon TEXT,
       sort_order INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
@@ -214,6 +223,7 @@ export function getCreateStatements(): string[] {
       user_id TEXT NOT NULL REFERENCES user_profile(id),
       name TEXT NOT NULL,
       account_id TEXT REFERENCES accounts(id),
+      icon TEXT,
       sort_order INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
@@ -224,6 +234,30 @@ export function getCreateStatements(): string[] {
       ON payees(user_id, sort_order, name)`,
     `CREATE UNIQUE INDEX IF NOT EXISTS idx_payees_user_name_global
       ON payees(user_id, lower(name)) WHERE account_id IS NULL`,
+
+    /**
+     * Cashback % quick-picks (master). Transactions store cashback_percent_bp
+     * (the number), not a FK — editing/deleting a rate never rewrites history.
+     * account_id NULL = Global; non-null reserved for Individual scope later.
+     */
+    `CREATE TABLE IF NOT EXISTS cashback_rates (
+      id TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL REFERENCES user_profile(id),
+      percent_bp INTEGER NOT NULL
+        CHECK (percent_bp >= 0 AND percent_bp <= 100000),
+      account_id TEXT REFERENCES accounts(id),
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`,
+
+    `CREATE INDEX IF NOT EXISTS idx_cashback_rates_user ON cashback_rates(user_id)`,
+    `CREATE INDEX IF NOT EXISTS idx_cashback_rates_user_account
+      ON cashback_rates(user_id, account_id)`,
+    `CREATE INDEX IF NOT EXISTS idx_cashback_rates_user_sort
+      ON cashback_rates(user_id, sort_order, percent_bp)`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_cashback_rates_user_bp_global
+      ON cashback_rates(user_id, percent_bp) WHERE account_id IS NULL`,
 
     `CREATE TABLE IF NOT EXISTS recurring_templates (
       id TEXT PRIMARY KEY NOT NULL,

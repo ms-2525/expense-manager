@@ -1,8 +1,9 @@
 import { type ReactNode } from 'react';
-import { ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { colors, space } from '@/ui/theme/tokens';
+import { KeyboardAwareScroll } from '@/ui/components/KeyboardAwareScroll';
+import { colors, layout, space } from '@/ui/theme/tokens';
 
 type ScreenProps = {
   children: ReactNode;
@@ -16,6 +17,8 @@ type ScreenProps = {
 /**
  * Full-screen dark shell (PRD §28).
  * Uses StyleSheet for layout so Expo Go always gets flex/background correctly.
+ * `scroll` uses keyboard-aware scrolling so focused fields stay above the soft keyboard.
+ * Horizontal inset is always `layout.screenHorizontalPadding` (override via contentStyle).
  */
 export function Screen({
   children,
@@ -26,14 +29,12 @@ export function Screen({
   if (scroll) {
     return (
       <SafeAreaView style={styles.root} edges={edges}>
-        <ScrollView
+        <KeyboardAwareScroll
           style={styles.flex}
           contentContainerStyle={[styles.scrollContent, contentStyle]}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
         >
           {children}
-        </ScrollView>
+        </KeyboardAwareScroll>
       </SafeAreaView>
     );
   }
@@ -55,11 +56,11 @@ const styles = StyleSheet.create({
   },
   body: {
     flex: 1,
-    paddingHorizontal: space[16],
+    paddingHorizontal: layout.screenHorizontalPadding,
   },
   scrollContent: {
     flexGrow: 1,
-    paddingHorizontal: space[16],
+    paddingHorizontal: layout.screenHorizontalPadding,
     paddingBottom: space[32],
   },
 });

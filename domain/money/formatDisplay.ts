@@ -49,3 +49,27 @@ export function formatMoneyMinor(
     minor,
   };
 }
+
+/**
+ * Ledger line amounts — always explicit + or − (transfer in/out, income, expense).
+ * Zero uses neutral formatting without a sign.
+ */
+export function formatSignedMoneyMinor(
+  minor: number,
+  currencySymbol: string,
+  amountFormat: AmountDisplayFormat = DEFAULT_AMOUNT_DISPLAY_FORMAT,
+): FormattedMoney {
+  assertIntegerMinor(minor);
+  if (minor === 0) {
+    return formatMoneyMinor(0, currencySymbol, amountFormat);
+  }
+  const symbol = currencySymbol || '₹';
+  const absoluteDisplay = formatMinorAmount(Math.abs(minor), amountFormat);
+  const colorRole: MoneyColorRole = minor > 0 ? 'positive' : 'negative';
+  const sign = minor > 0 ? '+' : '-';
+  return {
+    text: `${sign}${symbol}${absoluteDisplay}`,
+    colorRole,
+    minor,
+  };
+}

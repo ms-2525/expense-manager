@@ -1,49 +1,122 @@
 import {
+  Platform,
   StyleSheet,
   Text,
   TextInput,
   View,
   type TextInputProps,
+  type StyleProp,
+  type ViewStyle,
 } from 'react-native';
 
 import { FieldLabel } from '@/ui/components/FieldLabel';
-import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
+import { fieldStyles } from '@/ui/components/fieldStyles';
+import { LeadingEmoji } from '@/ui/components/LeadingEmoji';
+import { colors, fonts, fontSize, space, textStyles } from '@/ui/theme/tokens';
 
 type TextFieldProps = TextInputProps & {
   label: string;
   hint?: string;
-  /** Leading adornment inside the field (e.g. currency symbol). */
+  /** Optional color for the title hint (e.g. signed cashback). */
+  hintColor?: string;
+  /** Middle-dot before (hint) — e.g. cashback amount on the title. */
+  hintBullet?: boolean;
+  /** Red * after the label for required fields. */
+  required?: boolean;
+  /** Leading adornment inside the field (e.g. currency symbol or tag `#`). */
   prefix?: string;
+  /** `accent` = tag `#` (primary); `soft` = currency-style muted prefix. */
+  prefixVariant?: 'soft' | 'accent';
+  /** Trailing adornment (e.g. `%` for cashback). */
+  suffix?: string;
+  /**
+   * List-row emoji beside the value (same glyph as ManageRowTitle).
+   * Pass resolved glyph, or null/empty while list-row title styling still applies
+   * when `listRowPreview` is set.
+   */
+  leadingEmoji?: string | null;
+  /**
+   * Name fields with an icon: ManageRowTitle type + emoji gap.
+   * Icon well stays off on the separate EmojiIconField (`showPreviewWell={false}`).
+   */
+  listRowPreview?: boolean;
+  /** Drop bottom margin (e.g. parent modal owns spacing via `gap`). */
+  dense?: boolean;
   error?: string | null;
+  containerStyle?: StyleProp<ViewStyle>;
+  /** Optional settings gear on the field title (master pickers). */
+  onGearPress?: () => void;
+  gearAccessibilityLabel?: string;
 };
 
 /** Labeled input matching Phase A form density (prototype field pattern). */
 export function TextField({
   label,
   hint,
+  hintColor,
+  hintBullet,
+  required,
   prefix,
+  prefixVariant = 'soft',
+  suffix,
+  leadingEmoji,
+  listRowPreview = false,
+  dense = false,
   error,
   style,
+  containerStyle,
   editable = true,
+  onGearPress,
+  gearAccessibilityLabel,
   ...rest
 }: TextFieldProps) {
+  const showListRow = listRowPreview || leadingEmoji != null;
+  const emoji = leadingEmoji?.trim() ? leadingEmoji.trim() : null;
+
   return (
-    <View style={styles.wrap}>
-      <FieldLabel label={label} hint={hint} />
+    <View style={[fieldStyles.wrap, dense && fieldStyles.wrapDense, containerStyle]}>
+      <FieldLabel
+        label={label}
+        hint={hint}
+        hintColor={hintColor}
+        hintBullet={hintBullet}
+        required={required}
+        onGearPress={onGearPress}
+        gearAccessibilityLabel={gearAccessibilityLabel}
+      />
       <View
         style={[
-          styles.field,
-          !editable && styles.fieldDisabled,
+          fieldStyles.shell,
+          showListRow && styles.fieldListRow,
+          !editable && fieldStyles.shellDisabled,
           error ? styles.fieldError : null,
         ]}
       >
-        {prefix ? <Text style={styles.prefix}>{prefix}</Text> : null}
+        {emoji ? <LeadingEmoji emoji={emoji} /> : null}
+        {prefix ? (
+          <Text
+            style={[
+              fieldStyles.adornment,
+              prefixVariant === 'accent' && fieldStyles.adornmentAccent,
+              styles.prefixSpacing,
+              prefixVariant === 'accent' && styles.prefixSpacingAccent,
+            ]}
+            accessibilityElementsHidden={prefixVariant === 'accent'}
+          >
+            {prefix}
+          </Text>
+        ) : null}
         <TextInput
           placeholderTextColor={colors.textMuted}
-          style={[styles.input, style]}
+          style={[fieldStyles.valueInput, showListRow && styles.inputListRow, style]}
           editable={editable}
           {...rest}
         />
+        {suffix ? (
+          <Text style={[fieldStyles.adornment, styles.suffixSpacing]} accessibilityElementsHidden>
+            {suffix}
+          </Text>
+        ) : null}
       </View>
       {error ? <Text style={styles.error}>{error}</Text> : null}
     </View>
@@ -51,38 +124,28 @@ export function TextField({
 }
 
 const styles = StyleSheet.create({
-  wrap: {
-    marginBottom: space[16],
-  },
-  field: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    minHeight: space[52],
-    borderRadius: radii.md,
-    backgroundColor: 'rgba(0, 8, 20, 0.45)',
-    borderWidth: 1.5,
-    borderColor: colors.strokeStrong,
-    paddingHorizontal: space[14],
-  },
-  fieldDisabled: {
-    opacity: 0.55,
+  fieldListRow: {
+    gap: space[8],
   },
   fieldError: {
     borderColor: 'rgba(255, 122, 138, 0.55)',
   },
-  prefix: {
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.lg,
-    color: colors.textSoft,
+  prefixSpacing: {
     marginRight: space[8],
   },
-  input: {
-    flex: 1,
+  prefixSpacingAccent: {
+    marginRight: space[4],
+  },
+  suffixSpacing: {
+    marginLeft: space[8],
+  },
+  /** Same recipe as ManageRowTitle.rowTitle. */
+  inputListRow: {
+    ...textStyles.titleAboveSubtext,
     minHeight: space[48],
-    fontFamily: fonts.medium,
-    fontSize: fontSize.body,
-    color: colors.textPrimary,
     paddingVertical: space[12],
+    lineHeight: 20,
+    ...(Platform.OS === 'android' ? { includeFontPadding: false } : null),
   },
   error: {
     marginTop: space[6],

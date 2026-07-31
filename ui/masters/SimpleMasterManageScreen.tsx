@@ -1,0 +1,361 @@
+/**
+ * Config-driven Settings manage flow for simple masters
+ * (tags / payees / payment modes) — list + toolbar + editor + delete warning.
+ * Entity screens pass copy + storage seams only (ticket 04b).
+ */
+
+import { useCallback, useState } from 'react';
+import { ActivityIndicator, Keyboard, Text, View } from 'react-native';
+
+import type { SortDirection } from '@/domain/listOrder';
+import {
+  openAppDatabase,
+  type AppDatabase,
+} from '@/storage/local';
+import { useDataMode } from '@/storage/mode/DataModeContext';
+import { ManageListToolbar } from '@/ui/components/ManageListToolbar';
+import {
+  ManageOriginChip,
+  ManageRowTitle,
+  ManageSortableList,
+} from '@/ui/components/ManageSortableList';
+import { manageListStyles as styles } from '@/ui/components/manageListStyles';
+import { MasterEditorModal } from '@/ui/components/MasterEditorModal';
+import { Screen } from '@/ui/components/Screen';
+import {
+  WarningDialog,
+  type WarningDetail,
+} from '@/ui/components/WarningDialog';
+import { useManageSortableList } from '@/ui/hooks/useManageSortableList';
+import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
+import { colors } from '@/ui/theme/tokens';
+
+export type SimpleMasterManageConfig<T> = {
+  /** For a11y / product copy. */
+  entityLabel: string;
+  loadErrorFallback: string;
+  addAccessibilityLabel: string;
+  hint: string;
+  emptyText: string;
+  namePlaceholder: string;
+  nameRequiredBody: string;
+  editorTitleCreate: string;
+  editorTitleEdit: string;
+  /** Editor field title (default Name). */
+  nameLabel?: string;
+  /**
+   * Fixed editor prefix (e.g. `#` for tags). Display-only in the field;
+   * use `normalizeName` so storage stays bare.
+   */
+  namePrefix?: string;
+  nameSuffix?: string;
+  nameKeyboardType?: 'default' | 'decimal-pad' | 'number-pad' | 'numeric';
+  nameAutoCapitalize?: 'none' | 'sentences' | 'words' | 'characters';
+  /** Normalize name before validate/save (tags strip leading `#`). */
+  normalizeName?: (raw: string) => string;
+  /**
+   * List / delete-copy label. Defaults to raw `getName`.
+   * Tags use `#` + name for display while storage stays bare.
+   */
+  formatDisplayName?: (row: T) => string;
+  /** Icon field only where product has icons (payees, modes — not tags). */
+  showIcon: boolean;
+  deleteTitle: string;
+  deleteCancelLabel: string;
+  deleteConfirmLabel: string;
+  /** Row label in WarningDialog details (e.g. "Tag"). */
+  deleteDetailEntityLabel: string;
+  /** Impact row label (e.g. "Transactions"). */
+  deleteDetailImpactLabel: string;
+  messageWhenNoImpact: (name: string) => string;
+  messageWhenImpact: (name: string) => string;
+  impactNoneValue: string;
+  impactValue: (count: number) => string;
+  getId: (row: T) => string;
+  getName: (row: T) => string;
+  getIcon?: (row: T) => string | null | undefined;
+  fetchRows: (db: AppDatabase, userId: string) => Promise<T[]>;
+  reorder: (
+    db: AppDatabase,
+    userId: string,
+    orderedIds: string[],
+  ) => Promise<void>;
+  sortAlphabetically: (
+    db: AppDatabase,
+    userId: string,
+    direction: SortDirection,
+  ) => Promise<T[]>;
+  create: (
+    db: AppDatabase,
+    userId: string,
+    input: { name: string; icon?: string | null },
+  ) => Promise<T>;
+  update: (
+    db: AppDatabase,
+    userId: string,
+    id: string,
+    input: { name: string; icon?: string | null },
+  ) => Promise<T>;
+  remove: (db: AppDatabase, userId: string, id: string) => Promise<void>;
+  countImpact: (
+    db: AppDatabase,
+    userId: string,
+    id: string,
+  ) => Promise<number>;
+};
+
+type EditorState<T> =
+  | { mode: 'create' }
+  | { mode: 'edit'; row: T }
+  | null;
+
+export function SimpleMasterManageScreen<T>({
+  config,
+}: {
+  config: SimpleMasterManageConfig<T>;
+}) {
+  const { userId } = useDataMode();
+  const { showNotice, showError, noticeDialog } = useNoticeDialog();
+  const [editor, setEditor] = useState<EditorState<T>>(null);
+  const [editName, setEditName] = useState('');
+  const [editIcon, setEditIcon] = useState('');
+  const [pendingDelete, setPendingDelete] = useState<{
+    row: T;
+    impactCount: number;
+  } | null>(null);
+
+  const fetchRows = useCallback(
+    (db: AppDatabase, uid: string) => config.fetchRows(db, uid),
+    [config],
+  );
+
+  const {
+    rows,
+    loading,
+    busy,
+    setBusy,
+    error,
+    setError,
+    load,
+    onDragEnd,
+    runAz,
+  } = useManageSortableList<T>({
+    userId,
+    getId: config.getId,
+    fetchRows,
+    reorder: config.reorder,
+    sortAlphabetically: config.sortAlphabetically,
+    loadErrorFallback: config.loadErrorFallback,
+  });
+
+  const openCreate = useCallback(() => {
+    setEditName('');
+    setEditIcon('');
+    setEditor({ mode: 'create' });
+  }, []);
+
+  const displayName = useCallback(
+    (row: T) => config.formatDisplayName?.(row) ?? config.getName(row),
+    [config],
+  );
+
+  const openEdit = useCallback(
+    (row: T) => {
+      // Editor value is always bare storage name (prefix is chrome only).
+      const bare = config.normalizeName
+        ? config.normalizeName(config.getName(row))
+        : config.getName(row);
+      setEditName(bare);
+      setEditIcon(config.getIcon?.(row) ?? '');
+      setEditor({ mode: 'edit', row });
+    },
+    [config],
+  );
+
+  async function saveEditor() {
+    if (!userId || !editor) return;
+    const name = config.normalizeName
+      ? config.normalizeName(editName)
+      : editName.trim();
+    if (!name) {
+      showNotice('Name required', config.nameRequiredBody);
+      return;
+    }
+    // Soft keyboard under CenteredOverlay can thrash mount ops on close.
+    Keyboard.dismiss();
+    setBusy(true);
+    setError(null);
+    try {
+      const db = await openAppDatabase();
+      const payload = config.showIcon
+        ? { name, icon: editIcon }
+        : { name };
+      if (editor.mode === 'create') {
+        await config.create(db, userId, payload);
+      } else {
+        await config.update(db, userId, config.getId(editor.row), payload);
+      }
+      // Reload under open modal, then unmount — avoids Fabric addViewAt race
+      // when Modal teardown and Sortable list rewrite land in the same frame.
+      await load();
+      setEditor(null);
+    } catch (e) {
+      showError('Could not save', e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function openDeleteWarning(row: T) {
+    if (!userId || busy) return;
+    setBusy(true);
+    try {
+      const db = await openAppDatabase();
+      const impactCount = await config.countImpact(
+        db,
+        userId,
+        config.getId(row),
+      );
+      setPendingDelete({ row, impactCount });
+    } catch (e) {
+      showError('Could not prepare delete', e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function doDelete() {
+    if (!userId || !pendingDelete) return;
+    setBusy(true);
+    try {
+      const db = await openAppDatabase();
+      await config.remove(db, userId, config.getId(pendingDelete.row));
+      await load();
+      setPendingDelete(null);
+      setEditor(null);
+    } catch (e) {
+      showError('Could not delete', e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const deleteDetails: WarningDetail[] | undefined = pendingDelete
+    ? [
+        {
+          label: config.deleteDetailEntityLabel,
+          value: displayName(pendingDelete.row),
+        },
+        {
+          label: config.deleteDetailImpactLabel,
+          value:
+            pendingDelete.impactCount === 0
+              ? config.impactNoneValue
+              : config.impactValue(pendingDelete.impactCount),
+        },
+      ]
+    : undefined;
+
+  if (loading) {
+    return (
+      <Screen edges={['left', 'right', 'bottom']}>
+        <View style={styles.centered}>
+          <ActivityIndicator size="large" color={colors.primary} />
+        </View>
+      </Screen>
+    );
+  }
+
+  return (
+    <Screen edges={['left', 'right', 'bottom']} contentStyle={styles.body}>
+      <ManageListToolbar
+        busy={busy}
+        addAccessibilityLabel={config.addAccessibilityLabel}
+        onAz={() => void runAz('asc')}
+        onZa={() => void runAz('desc')}
+        onAdd={() => {
+          if (!busy) openCreate();
+        }}
+      />
+      <Text style={styles.hint}>{config.hint}</Text>
+      {error ? <Text style={styles.error}>{error}</Text> : null}
+
+      <ManageSortableList
+        data={rows}
+        keyExtractor={config.getId}
+        busy={busy}
+        onDragEnd={onDragEnd}
+        onPressItem={openEdit}
+        rowChrome={() => 'custom'}
+        empty={<Text style={styles.empty}>{config.emptyText}</Text>}
+        renderBody={(item) => (
+          <>
+            <ManageRowTitle
+              title={displayName(item)}
+              icon={config.showIcon ? config.getIcon?.(item) : undefined}
+            />
+            <ManageOriginChip label="Global" variant="custom" />
+          </>
+        )}
+      />
+
+      <MasterEditorModal
+        visible={editor != null}
+        title={
+          editor?.mode === 'edit'
+            ? config.editorTitleEdit
+            : config.editorTitleCreate
+        }
+        name={editName}
+        onChangeName={(raw) =>
+          setEditName(
+            config.normalizeName ? config.normalizeName(raw) : raw,
+          )
+        }
+        nameLabel={config.nameLabel}
+        namePlaceholder={config.namePlaceholder}
+        namePrefix={config.namePrefix}
+        nameSuffix={config.nameSuffix}
+        nameKeyboardType={config.nameKeyboardType}
+        nameAutoCapitalize={config.nameAutoCapitalize}
+        showIcon={config.showIcon}
+        icon={editIcon}
+        onChangeIcon={config.showIcon ? setEditIcon : undefined}
+        busy={busy}
+        showDelete={editor?.mode === 'edit'}
+        onCancel={() => setEditor(null)}
+        onSave={() => void saveEditor()}
+        onDelete={
+          editor?.mode === 'edit'
+            ? () => void openDeleteWarning(editor.row)
+            : undefined
+        }
+      />
+
+      <WarningDialog
+        visible={pendingDelete != null}
+        tone="danger"
+        title={config.deleteTitle}
+        message={
+          pendingDelete
+            ? pendingDelete.impactCount === 0
+              ? config.messageWhenNoImpact(displayName(pendingDelete.row))
+              : config.messageWhenImpact(displayName(pendingDelete.row))
+            : ''
+        }
+        details={deleteDetails}
+        footnote="This cannot be undone."
+        cancelLabel={config.deleteCancelLabel}
+        confirmLabel={config.deleteConfirmLabel}
+        confirmDestructive
+        loading={busy}
+        onCancel={() => {
+          if (!busy) setPendingDelete(null);
+        }}
+        onConfirm={() => void doDelete()}
+      />
+
+      {noticeDialog}
+    </Screen>
+  );
+}

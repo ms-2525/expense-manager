@@ -17,7 +17,14 @@ import {
   resolveAccountEmoji,
 } from '@/ui/components/EmojiIcon';
 import { MoneyText } from '@/ui/components/MoneyText';
-import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
+import {
+  colors,
+  fonts,
+  fontSize,
+  radii,
+  space,
+  textStyles,
+} from '@/ui/theme/tokens';
 
 /** Display label for type name or blank. */
 export function formatAccountTypeLabel(type: string | null): string {
@@ -119,7 +126,7 @@ export function AccountCard({
                     {typeLabel}
                   </Text>
                 ) : null}
-                <Text style={styles.name} numberOfLines={1}>
+                <Text style={[styles.name, styles.nameHome]} numberOfLines={1}>
                   {account.name}
                 </Text>
               </View>
@@ -329,20 +336,23 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
+  /** List variant: title above “As of …” subtext (15 / 12). */
   name: {
+    ...textStyles.titleAboveSubtext,
     marginTop: space[0],
     fontFamily: fonts.bold,
-    fontSize: NAME_SIZE,
-    lineHeight: NAME_LINE,
     letterSpacing: -0.2,
-    color: colors.textPrimary,
+    lineHeight: 20,
     ...(Platform.OS === 'android' ? { includeFontPadding: false } : null),
   },
+  /** Home card: larger identity name (no subtext under the name). */
+  nameHome: {
+    fontSize: NAME_SIZE,
+    lineHeight: NAME_LINE,
+  },
   meta: {
+    ...textStyles.subtext,
     marginTop: space[2],
-    fontFamily: fonts.regular,
-    fontSize: fontSize.sm,
-    color: colors.textMuted,
   },
   listTrail: {
     flexDirection: 'row',

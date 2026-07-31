@@ -5,7 +5,8 @@
  * Presets (Settings):
  * - indian  → Indian grouping + 2 decimals   e.g. 12,34,567.89
  * - western → US/UK grouping + 2 decimals    e.g. 1,234,567.89
- * - integer → no decimals (+ western groups) e.g. 1,234,568
+ * - integer → **no comma separators** + 2 decimals e.g. 1234567.89
+ *   (storage key remains `integer` for schema / profile compatibility)
  */
 
 import {
@@ -38,8 +39,8 @@ export const AMOUNT_DISPLAY_FORMAT_LABELS: Record<
     sample: '1,234,567.89',
   },
   integer: {
-    title: 'No decimals',
-    sample: '12,34,568',
+    title: 'No comma separator',
+    sample: '1234567.89',
   },
 };
 
@@ -49,8 +50,14 @@ export function isAmountDisplayFormat(
   return (AMOUNT_DISPLAY_FORMATS as readonly string[]).includes(value);
 }
 
-export function allowsDecimals(format: AmountDisplayFormat): boolean {
-  return format !== 'integer';
+/** True when the format shows two decimal places (all current presets). */
+export function allowsDecimals(_format: AmountDisplayFormat): boolean {
+  return true;
+}
+
+/** True when the format inserts thousand / lakh commas. */
+export function usesAmountGrouping(format: AmountDisplayFormat): boolean {
+  return format === 'indian' || format === 'western';
 }
 
 /** Strip grouping commas/spaces before domain parse. */
@@ -60,28 +67,16 @@ export function stripAmountGrouping(display: string): string {
 
 /**
  * Parse user amount text (with or without commas) → minor units.
- * Integer mode: whole major units only (×100).
+ * All formats allow up to 2 decimals; grouping is optional.
  */
 export function parseAmountToMinor(
   display: string,
-  format: AmountDisplayFormat,
+  _format: AmountDisplayFormat,
 ): number {
   const plain = stripAmountGrouping(display);
   if (!plain || plain === '-' || plain === '.') {
     throw new MoneyFormatError('Amount is required.');
   }
-
-  if (format === 'integer') {
-    if (!/^-?\d+$/.test(plain)) {
-      throw new MoneyFormatError('Use whole numbers only (no decimals).');
-    }
-    const major = Number.parseInt(plain, 10);
-    if (!Number.isSafeInteger(major)) {
-      throw new MoneyFormatError('Amount out of range.');
-    }
-    return major * 100;
-  }
-
   return displayToMinor(plain);
 }
 
@@ -121,14 +116,13 @@ export function formatMinorAmount(
   assertIntegerMinor(minor);
   const negative = minor < 0;
   const abs = Math.abs(minor);
+  const plain = minorToDisplay(abs);
 
-  if (format === 'integer') {
-    const major = Math.round(abs / 100);
-    const grouped = groupIntegerDigits(String(major), 'indian');
-    return negative ? `-${grouped}` : grouped;
+  if (!usesAmountGrouping(format)) {
+    // No commas — always two decimals (e.g. 1234567.89).
+    return negative ? `-${plain}` : plain;
   }
 
-  const plain = minorToDisplay(abs);
   const [whole, frac = '00'] = plain.split('.');
   const style = format === 'indian' ? 'indian' : 'western';
   const grouped = groupIntegerDigits(whole, style);
@@ -143,7 +137,7 @@ export function formatMinorAmount(
  */
 export function sanitizeAmountTyping(
   raw: string,
-  format: AmountDisplayFormat,
+  _format: AmountDisplayFormat,
 ): string {
   let t = stripAmountGrouping(raw);
   if (!t) return '';
@@ -153,14 +147,6 @@ export function sanitizeAmountTyping(
   if (neg) t = t.replace(/^\s*/, '');
 
   t = t.replace(/[^\d.]/g, '');
-
-  if (format === 'integer') {
-    // Drop fractional part entirely (do not glue digits across the dot).
-    t = t.split('.')[0] ?? '';
-    t = t.replace(/\D/g, '');
-    t = t.replace(/^0+(?=\d)/, '');
-    return neg && t ? `-${t}` : t;
-  }
 
   const firstDot = t.indexOf('.');
   if (firstDot === -1) {
@@ -172,7 +158,8 @@ export function sanitizeAmountTyping(
   let frac = t.slice(firstDot + 1).replace(/\./g, '');
   whole = whole.replace(/^0+(?=\d)/, '');
   if (frac.length > 2) frac = frac.slice(0, 2);
-  const body = frac.length > 0 || t.endsWith('.') ? `${whole || '0'}.${frac}` : whole;
+  const body =
+    frac.length > 0 || t.endsWith('.') ? `${whole || '0'}.${frac}` : whole;
   // preserve trailing dot while typing "12."
   const withDot =
     t.endsWith('.') && frac.length === 0 ? `${whole || '0'}.` : body;
@@ -181,6 +168,7 @@ export function sanitizeAmountTyping(
 
 /**
  * Apply grouping commas to a sanitized plain amount for the TextInput.
+ * `integer` (no-separator) mode returns the plain value unchanged.
  */
 export function formatAmountTypingDisplay(
   plain: string,
@@ -188,14 +176,13 @@ export function formatAmountTypingDisplay(
 ): string {
   if (!plain || plain === '-' || plain === '.' || plain === '-.') return plain;
 
+  if (!usesAmountGrouping(format)) {
+    return plain;
+  }
+
   const neg = plain.startsWith('-');
   const body = neg ? plain.slice(1) : plain;
   const style = format === 'western' ? 'western' : 'indian';
-
-  if (format === 'integer') {
-    const grouped = groupIntegerDigits(body || '0', style);
-    return neg ? `-${grouped}` : grouped;
-  }
 
   const [wholeRaw, frac] = body.split('.');
   const whole = wholeRaw === '' ? '0' : wholeRaw;
@@ -216,16 +203,10 @@ export function processAmountInput(
   return formatAmountTypingDisplay(plain, format);
 }
 
-/** minor → grouped string for form initial values. */
+/** minor → string for form initial values. */
 export function minorToAmountInput(
   minor: number,
   format: AmountDisplayFormat,
 ): string {
-  if (format === 'integer') {
-    return formatAmountTypingDisplay(
-      String(Math.round(Math.abs(minor) / 100) * (minor < 0 ? -1 : 1)),
-      format,
-    );
-  }
   return formatAmountTypingDisplay(minorToDisplay(minor), format);
 }

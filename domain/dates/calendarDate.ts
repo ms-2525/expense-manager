@@ -11,6 +11,7 @@
  */
 
 import {
+  differenceInCalendarDays,
   format,
   getDate,
   getMonth,
@@ -234,6 +235,36 @@ export function todayIsoLocal(now = new Date()): string {
     month: now.getMonth() + 1,
     day: now.getDate(),
   });
+}
+
+/**
+ * Signed calendar-day distance from `todayIso` to `iso`.
+ * Positive = future, negative = past, 0 = same civil day.
+ */
+export function calendarDaysFromToday(
+  iso: string,
+  todayIso: string = todayIsoLocal(),
+): number {
+  return differenceInCalendarDays(dateFromIso(iso), dateFromIso(todayIso));
+}
+
+/**
+ * Relative day label for UI (picker header, etc.).
+ * `days` is always a positive count when type is past/future.
+ */
+export type RelativeDayFromToday =
+  | { type: 'today' }
+  | { type: 'past'; days: number }
+  | { type: 'future'; days: number };
+
+export function relativeDayFromToday(
+  iso: string,
+  todayIso: string = todayIsoLocal(),
+): RelativeDayFromToday {
+  const delta = calendarDaysFromToday(iso, todayIso);
+  if (delta === 0) return { type: 'today' };
+  if (delta < 0) return { type: 'past', days: -delta };
+  return { type: 'future', days: delta };
 }
 
 /**

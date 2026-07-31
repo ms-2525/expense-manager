@@ -3,7 +3,11 @@ import type { SQLiteBindValue } from 'expo-sqlite';
 import type { DataMode } from '@/storage/mode/dataMode';
 
 import { newId, nowIso } from './ids';
-import { STARTER_CATEGORIES, STARTER_PAYMENT_MODES } from './masterSeeds';
+import {
+  STARTER_CASHBACK_PERCENTS,
+  STARTER_CATEGORIES,
+  STARTER_PAYMENT_MODES,
+} from './masterSeeds';
 
 export const MASTER_TYPES = [
   'category',
@@ -11,6 +15,7 @@ export const MASTER_TYPES = [
   'payment_mode',
   'tag',
   'payee',
+  'cashback_rate',
 ] as const;
 
 export type SeedStatement = {
@@ -40,8 +45,8 @@ export function buildSeedPlan(dataMode: DataMode, userId = newId()): SeedPlan {
       home_period_type, home_period_custom_start, home_period_custom_end,
       pin_hash, lifetime_creates_used, lifetime_creates_limit, plan_tier,
       next_display_txn_seq, date_display_format, amount_display_format,
-      created_at, updated_at
-    ) VALUES (?, ?, NULL, NULL, '₹', 'INR', 4, 'month', NULL, NULL, NULL, 0, 100, 'free', 1, 'DD-MM-YYYY', 'indian', ?, ?)`,
+      time_display_format, created_at, updated_at
+    ) VALUES (?, ?, NULL, NULL, '₹', 'INR', 4, 'month', NULL, NULL, NULL, 0, 100, 'free', 1, 'DD-MM-YYYY', 'indian', '24h', ?, ?)`,
     params: [userId, dataMode, createdAt, createdAt],
   });
 
@@ -86,16 +91,17 @@ export function buildSeedPlan(dataMode: DataMode, userId = newId()): SeedPlan {
       ],
     });
     let subOrder = 0;
-    for (const subName of cat.subcategories ?? []) {
+    for (const sub of cat.subcategories ?? []) {
       statements.push({
         sql: `INSERT INTO subcategories (
-          id, user_id, category_id, name, account_id, sort_order, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, NULL, ?, ?, ?)`,
+          id, user_id, category_id, name, account_id, icon, sort_order, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?)`,
         params: [
           newId(),
           userId,
           categoryId,
-          subName,
+          sub.name,
+          sub.icon,
           subOrder++,
           createdAt,
           createdAt,
@@ -116,6 +122,23 @@ export function buildSeedPlan(dataMode: DataMode, userId = newId()): SeedPlan {
         mode.name,
         mode.icon,
         modeOrder++,
+        createdAt,
+        createdAt,
+      ],
+    });
+  }
+
+  let cashbackOrder = 0;
+  for (const percent of STARTER_CASHBACK_PERCENTS) {
+    statements.push({
+      sql: `INSERT INTO cashback_rates (
+        id, user_id, percent_bp, account_id, sort_order, created_at, updated_at
+      ) VALUES (?, ?, ?, NULL, ?, ?, ?)`,
+      params: [
+        newId(),
+        userId,
+        Math.round(percent * 100),
+        cashbackOrder++,
         createdAt,
         createdAt,
       ],

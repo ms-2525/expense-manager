@@ -6,7 +6,11 @@
 import type { AppDatabase } from './dbWrite';
 import { ensureSystemOthersCategories } from './categories';
 import { newId, nowIso } from './ids';
-import { STARTER_CATEGORIES, STARTER_PAYMENT_MODES } from './masterSeeds';
+import {
+  STARTER_CASHBACK_PERCENTS,
+  STARTER_CATEGORIES,
+  STARTER_PAYMENT_MODES,
+} from './masterSeeds';
 
 /**
  * Backfill sort_order columns and seed missing starters for one user.
@@ -35,6 +39,36 @@ export async function ensureStarterMasters(
   );
   if ((modeCount?.c ?? 0) === 0) {
     await seedStarterPaymentModes(db, userId);
+  }
+
+  const cashbackCount = await db.getFirstAsync<{ c: number }>(
+    `SELECT COUNT(*) AS c FROM cashback_rates
+     WHERE user_id = ? AND account_id IS NULL`,
+    userId,
+  );
+  if ((cashbackCount?.c ?? 0) === 0) {
+    await seedStarterCashbackRates(db, userId);
+  }
+}
+
+async function seedStarterCashbackRates(
+  db: AppDatabase,
+  userId: string,
+): Promise<void> {
+  const now = nowIso();
+  let order = 0;
+  for (const percent of STARTER_CASHBACK_PERCENTS) {
+    await db.runAsync(
+      `INSERT INTO cashback_rates (
+        id, user_id, percent_bp, account_id, sort_order, created_at, updated_at
+      ) VALUES (?, ?, ?, NULL, ?, ?, ?)`,
+      newId(),
+      userId,
+      Math.round(percent * 100),
+      order++,
+      now,
+      now,
+    );
   }
 }
 
@@ -69,16 +103,17 @@ async function seedStarterCategories(
         now,
       );
       let subOrder = 0;
-      for (const subName of cat.subcategories ?? []) {
+      for (const sub of cat.subcategories ?? []) {
         await db.runAsync(
           `INSERT INTO subcategories (
-            id, user_id, category_id, name, account_id, sort_order,
+            id, user_id, category_id, name, account_id, icon, sort_order,
             created_at, updated_at
-          ) VALUES (?, ?, ?, ?, NULL, ?, ?, ?)`,
+          ) VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?)`,
           newId(),
           userId,
           categoryId,
-          subName,
+          sub.name,
+          sub.icon,
           subOrder++,
           now,
           now,

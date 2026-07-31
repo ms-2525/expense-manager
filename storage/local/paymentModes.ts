@@ -1,89 +1,52 @@
 /**
  * Payment modes storage (PRD §12.4, §27.8) — Global scope only (ticket 04).
+ * CRUD / reorder / A→Z via shared simple-master path; icon normalize at write (04a).
  */
 
 import { z } from 'zod';
 
-import {
-  applyAlphabeticalSortOrders,
-  nextSortOrder,
-  type SortDirection,
-} from '@/domain/listOrder';
+import type { SortDirection } from '@/domain/listOrder';
 
 import { runDbWrite, withDbTransaction, type AppDatabase } from './dbWrite';
-import { buildDenseSortOrderUpdate } from './denseSortUpdate';
-import { newId, nowIso } from './ids';
-import { normalizeOptionalText } from './normalizeOptionalText';
-import { isUniqueConstraintError } from './sqliteErrors';
+import { nowIso } from './ids';
+import {
+  createSimpleMasterApi,
+  iconInputSchema,
+  nameInputSchema,
+  type SimpleMasterWithIcon,
+} from './simpleMasters';
 
-export type PaymentMode = {
-  id: string;
-  userId: string;
-  name: string;
-  accountId: string | null;
-  icon: string | null;
-  sortOrder: number;
-};
-
-type DbRow = {
-  id: string;
-  user_id: string;
-  name: string;
-  account_id: string | null;
-  icon: string | null;
-  sort_order: number;
-};
-
-function mapRow(row: DbRow): PaymentMode {
-  return {
-    id: row.id,
-    userId: row.user_id,
-    name: row.name,
-    accountId: row.account_id,
-    icon: row.icon,
-    sortOrder: row.sort_order,
-  };
-}
+export type PaymentMode = SimpleMasterWithIcon;
 
 export const paymentModeInputSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(1, 'Name is required')
-    .max(40, 'Name is too long'),
-  icon: z.string().trim().max(64).nullable().optional(),
+  name: nameInputSchema(40),
+  /** Single emoji / short glyph (same as Accounts). */
+  icon: iconInputSchema(),
 });
 
 export type PaymentModeInput = z.input<typeof paymentModeInputSchema>;
 
-export async function listPaymentModes(
-  db: AppDatabase,
-  userId: string,
-): Promise<PaymentMode[]> {
-  const rows = await db.getAllAsync<DbRow>(
-    `SELECT id, user_id, name, account_id, icon, sort_order
-     FROM payment_modes
-     WHERE user_id = ? AND account_id IS NULL
-     ORDER BY sort_order ASC, lower(name) ASC`,
-    userId,
-  );
-  return rows.map(mapRow);
-}
+const api = createSimpleMasterApi<PaymentMode>({
+  table: 'payment_modes',
+  hasIcon: true,
+  mapRow: (row) => ({
+    id: row.id,
+    userId: row.user_id,
+    name: row.name,
+    accountId: row.account_id,
+    icon: row.icon ?? null,
+    sortOrder: row.sort_order,
+  }),
+  uniqueNameMessage: 'A payment mode with this name already exists.',
+  notFoundMessage: 'Payment mode not found.',
+  notSavedMessage: 'Payment mode was not saved. Please try again.',
+  notUpdatedMessage: 'Payment mode was not updated. Please try again.',
+});
 
-export async function getPaymentMode(
-  db: AppDatabase,
-  userId: string,
-  id: string,
-): Promise<PaymentMode | null> {
-  const row = await db.getFirstAsync<DbRow>(
-    `SELECT id, user_id, name, account_id, icon, sort_order
-     FROM payment_modes
-     WHERE user_id = ? AND id = ?`,
-    userId,
-    id,
-  );
-  return row ? mapRow(row) : null;
-}
+export const listPaymentModes = api.list;
+export const getPaymentMode = api.get;
+export const reorderPaymentModes = api.reorder;
+export const sortPaymentModesAlphabetically = api.sortAlphabetically;
 
 export async function createPaymentMode(
   db: AppDatabase,
@@ -91,37 +54,7 @@ export async function createPaymentMode(
   input: PaymentModeInput,
 ): Promise<PaymentMode> {
   const parsed = paymentModeInputSchema.parse(input);
-  const icon = normalizeOptionalText(parsed.icon);
-  const existing = await listPaymentModes(db, userId);
-  const sortOrder = nextSortOrder(existing.map((m) => m.sortOrder));
-  const id = newId();
-  const now = nowIso();
-
-  try {
-    await runDbWrite(async () => {
-      await db.runAsync(
-        `INSERT INTO payment_modes (
-          id, user_id, name, account_id, icon, sort_order, created_at, updated_at
-        ) VALUES (?, ?, ?, NULL, ?, ?, ?, ?)`,
-        id,
-        userId,
-        parsed.name,
-        icon,
-        sortOrder,
-        now,
-        now,
-      );
-    });
-  } catch (error) {
-    if (isUniqueConstraintError(error)) {
-      throw new Error('A payment mode with this name already exists.');
-    }
-    throw error;
-  }
-
-  const created = await getPaymentMode(db, userId, id);
-  if (!created) throw new Error('Payment mode was not saved. Please try again.');
-  return created;
+  return api.create(db, userId, parsed);
 }
 
 export async function updatePaymentMode(
@@ -130,38 +63,8 @@ export async function updatePaymentMode(
   id: string,
   input: PaymentModeInput,
 ): Promise<PaymentMode> {
-  const existing = await getPaymentMode(db, userId, id);
-  if (!existing) throw new Error('Payment mode not found.');
-
   const parsed = paymentModeInputSchema.parse(input);
-  const icon = normalizeOptionalText(parsed.icon);
-  const now = nowIso();
-
-  try {
-    await runDbWrite(async () => {
-      await db.runAsync(
-        `UPDATE payment_modes
-         SET name = ?, icon = ?, updated_at = ?
-         WHERE user_id = ? AND id = ?`,
-        parsed.name,
-        icon,
-        now,
-        userId,
-        id,
-      );
-    });
-  } catch (error) {
-    if (isUniqueConstraintError(error)) {
-      throw new Error('A payment mode with this name already exists.');
-    }
-    throw error;
-  }
-
-  const updated = await getPaymentMode(db, userId, id);
-  if (!updated) {
-    throw new Error('Payment mode was not updated. Please try again.');
-  }
-  return updated;
+  return api.update(db, userId, id, parsed);
 }
 
 export async function countTransactionsUsingPaymentMode(
@@ -213,36 +116,4 @@ export async function deletePaymentMode(
   });
 }
 
-export async function reorderPaymentModes(
-  db: AppDatabase,
-  userId: string,
-  orderedIds: string[],
-): Promise<void> {
-  if (orderedIds.length === 0) return;
-  const update = buildDenseSortOrderUpdate(
-    'payment_modes',
-    'id',
-    orderedIds,
-    userId,
-  );
-  if (!update) return;
-  await runDbWrite(async () => {
-    await db.runAsync(update.sql, ...update.params);
-  });
-}
-
-export async function sortPaymentModesAlphabetically(
-  db: AppDatabase,
-  userId: string,
-  direction: SortDirection,
-): Promise<PaymentMode[]> {
-  const modes = await listPaymentModes(db, userId);
-  const orderedIds = applyAlphabeticalSortOrders(
-    modes,
-    (m) => m.id,
-    (m) => m.name,
-    direction,
-  ).map((a) => a.id);
-  await reorderPaymentModes(db, userId, orderedIds);
-  return listPaymentModes(db, userId);
-}
+export type { SortDirection };

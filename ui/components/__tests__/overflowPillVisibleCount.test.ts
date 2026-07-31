@@ -24,4 +24,21 @@ describe('computeVisibleCount', () => {
     expect(computeVisibleCount(['Bank'], 0, null)).toBe(0);
     expect(computeVisibleCount([], 300, null)).toBe(0);
   });
+
+  it('honours maxVisible hard cap (cashback: 4 chips + None)', () => {
+    const labels = ['1%', '2%', '3%', '4%', '5%'];
+    expect(
+      computeVisibleCount(labels, 400, null, { maxVisible: 4 }),
+    ).toBe(4);
+  });
+
+  it('subtracts reservedLeading (None pill) from available width', () => {
+    const labels = ['1%', '2%', '3%', '4%', '5%'];
+    // Wide reserved leading leaves almost no room for options.
+    const count = computeVisibleCount(labels, 120, null, {
+      reservedLeading: 100,
+    });
+    expect(count).toBeLessThan(labels.length);
+    expect(count).toBeGreaterThanOrEqual(1);
+  });
 });

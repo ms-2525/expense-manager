@@ -48,6 +48,7 @@ export {
   getUserProfile,
   updateAmountDisplayFormat,
   updateDateDisplayFormat,
+  updateTimeDisplayFormat,
   type UserProfile,
 } from './profile';
 export {
@@ -57,7 +58,11 @@ export {
   SCHEMA_VERSION,
 } from './schema';
 export { buildSeedPlan, MASTER_TYPES } from './seed';
-export { STARTER_CATEGORIES, STARTER_PAYMENT_MODES } from './masterSeeds';
+export {
+  STARTER_CASHBACK_PERCENTS,
+  STARTER_CATEGORIES,
+  STARTER_PAYMENT_MODES,
+} from './masterSeeds';
 export { ensureStarterMasters } from './ensureMasters';
 export {
   categoryInputSchema,
@@ -81,6 +86,7 @@ export {
   createSubcategory,
   deleteSubcategory,
   getSubcategory,
+  listAllSubcategories,
   listSubcategories,
   reorderSubcategories,
   sortSubcategoriesAlphabetically,
@@ -88,6 +94,7 @@ export {
   updateSubcategory,
   type Subcategory,
   type SubcategoryInput,
+  type SubcategoryUpdateInput,
 } from './subcategories';
 export {
   countTransactionsUsingPaymentMode,
@@ -128,6 +135,19 @@ export {
   type Payee,
   type PayeeInput,
 } from './payees';
+export {
+  cashbackRateInputSchema,
+  countTransactionsUsingCashbackRate,
+  createCashbackRate,
+  deleteCashbackRate,
+  getCashbackRate,
+  listCashbackRates,
+  reorderCashbackRates,
+  sortCashbackRatesByPercent,
+  updateCashbackRate,
+  type CashbackRate,
+  type CashbackRateInput,
+} from './cashbackRates';
 export { newId, nowIso } from './ids';
 export {
   isUniqueConstraintError,
@@ -138,3 +158,24 @@ export {
   type DenseSortTable,
 } from './denseSortUpdate';
 export { normalizeOptionalText } from './normalizeOptionalText';
+export { normalizeMasterIcon } from './normalizeMasterIcon';
+export {
+  createTransaction,
+  deleteTransaction,
+  displayAmountForAccount,
+  formatDisplayTxnId,
+  getAccountLedger,
+  getTransaction,
+  peekNextDisplayTxnId,
+  listAccountCurrentBalances,
+  listTransactionsForAccount,
+  transactionInputSchema,
+  transactionToLedgerDelta,
+  updateTransaction,
+  type AccountLedger,
+  type AccountLedgerLine,
+  type Transaction,
+  type TransactionInput,
+  type TransactionStatus,
+  type TransactionType,
+} from './transactions';
