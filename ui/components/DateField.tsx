@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   StyleSheet,
   Text,
@@ -10,8 +10,6 @@ import DateTimePicker, {
   useDefaultStyles,
   type DateType,
 } from 'react-native-ui-datepicker';
-import { AppPressable } from '@/ui/components/AppPressable';
-
 import {
   DateFormatError,
   formatIsoForDisplay,
@@ -25,6 +23,7 @@ import {
 } from '@/domain/dates';
 import { Button } from '@/ui/components/Button';
 import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
+import { ClosedAffordanceField } from '@/ui/components/ClosedAffordanceField';
 import { FieldAffordanceWell } from '@/ui/components/FieldAffordanceWell';
 import { FieldLabel } from '@/ui/components/FieldLabel';
 import { fieldStyles } from '@/ui/components/fieldStyles';
@@ -65,7 +64,7 @@ type DateFieldProps = {
 /**
  * Date field: closed row matches normal field chrome; tap anywhere opens sheet.
  * Sheet: type box (top) + calendar. Tap a day → commit + close.
- * Buttons: Cancel (yellow/warning), Today (white/light).
+ * Buttons: Cancel (yellow/warning), Today (white/light) — Today selects + closes.
  */
 export function DateField({
   label,
@@ -90,7 +89,7 @@ export function DateField({
    * or a valid typed date is submitted).
    */
   const [highlightIso, setHighlightIso] = useState(valueIso || todayIsoLocal());
-  /** Remount key so open / Today show the correct month for `highlightIso`. */
+  /** Remount key so open shows the correct month for `highlightIso`. */
   const [calendarKey, setCalendarKey] = useState(0);
   /** Sheet-only type box (closed field is display-only). */
   const [sheetText, setSheetText] = useState('');
@@ -259,16 +258,12 @@ export function DateField({
     setSheetError(null);
   }
 
-  /**
-   * Jump the grid to today's month. Does **not** write the field —
-   * user taps a day (including today) to select and close.
-   */
-  function jumpToToday() {
+  /** Select today (clamped to min/max) and close — same idea as time’s Now. */
+  function selectToday() {
     const iso = todayIsoClamped();
-    setHighlightIso(iso);
-    setSheetText(formatIsoForDisplay(iso, dateDisplayFormat));
+    commitIso(iso);
+    setOpen(false);
     setSheetError(null);
-    setCalendarKey((k) => k + 1);
   }
 
   /** Day tap → commit field + close sheet. */
@@ -351,15 +346,10 @@ export function DateField({
         required={required}
       />
 
-      {/*
-        Shell = fixed 52px View (never put shell chrome on Pressable — Android stretch bug).
-        One full-row press layer covers icon + text (A1). Well/text are visual only.
-      */}
-      <View
-        style={[
-          fieldStyles.shellAffordance,
-          !editable && fieldStyles.shellDisabled,
-        ]}
+      <ClosedAffordanceField
+        accessibilityLabel={`${label}${displayText ? `, ${displayText}` : ''}`}
+        disabled={!editable}
+        onPress={openPicker}
       >
         <FieldAffordanceWell
           icon="calendar-outline"
@@ -368,7 +358,7 @@ export function DateField({
           accentSoft={accentSoft}
           iconStyle={styles.calendarGlyph}
         />
-        <View style={pickerSheetStyles.closedValue} pointerEvents="none">
+        <View style={pickerSheetStyles.closedValue}>
           <Text
             style={[
               pickerSheetStyles.closedValueText,
@@ -379,19 +369,7 @@ export function DateField({
             {displayText || placeholder}
           </Text>
         </View>
-        <AppPressable
-          accessibilityRole="button"
-          accessibilityLabel={`${label}${displayText ? `, ${displayText}` : ''}`}
-          disabled={!editable}
-          onPress={openPicker}
-          style={({ pressed }) => [
-            pickerSheetStyles.closedHit,
-            pressed && editable && pickerSheetStyles.closedPressed,
-          ]}
-        >
-          <View style={pickerSheetStyles.closedHitFill} />
-        </AppPressable>
-      </View>
+      </ClosedAffordanceField>
 
       <CenteredOverlay
         visible={open}
@@ -412,7 +390,8 @@ export function DateField({
           <Button
             label="Today"
             variant="light"
-            onPress={jumpToToday}
+            onPress={selectToday}
+            accessibilityLabel="Select today"
             style={pickerSheetStyles.toolbarBtn}
           />
         </View>

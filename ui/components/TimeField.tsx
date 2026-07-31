@@ -17,8 +17,6 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import { AppPressable } from '@/ui/components/AppPressable';
-
 import {
   DateFormatError,
   DEFAULT_TIME_DISPLAY_FORMAT,
@@ -34,6 +32,7 @@ import {
 } from '@/domain/dates';
 import { Button } from '@/ui/components/Button';
 import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
+import { ClosedAffordanceField } from '@/ui/components/ClosedAffordanceField';
 import { FieldAffordanceWell } from '@/ui/components/FieldAffordanceWell';
 import { FieldLabel } from '@/ui/components/FieldLabel';
 import { fieldStyles } from '@/ui/components/fieldStyles';
@@ -255,16 +254,12 @@ export function TimeField({
     >
       <FieldLabel label={label} hint={hint} required={required} />
 
-      {/*
-        Shell = fixed 52px View. One full-row press layer (A1) over icon + text.
-      */}
-      <View
-        style={[
-          fieldStyles.shellAffordance,
-          !editable && fieldStyles.shellDisabled,
-        ]}
+      <ClosedAffordanceField
+        accessibilityLabel={`${label}${displayText ? `, ${displayText}` : ''}`}
+        disabled={!editable}
+        onPress={openPicker}
       >
-        <View style={pickerSheetStyles.closedValue} pointerEvents="none">
+        <View style={pickerSheetStyles.closedValue}>
           <Text
             style={[
               pickerSheetStyles.closedValueText,
@@ -281,19 +276,7 @@ export function TimeField({
           accentColor={accentColor}
           accentSoft={accentSoft}
         />
-        <AppPressable
-          accessibilityRole="button"
-          accessibilityLabel={`${label}${displayText ? `, ${displayText}` : ''}`}
-          disabled={!editable}
-          onPress={openPicker}
-          style={({ pressed }) => [
-            pickerSheetStyles.closedHit,
-            pressed && editable && pickerSheetStyles.closedPressed,
-          ]}
-        >
-          <View style={pickerSheetStyles.closedHitFill} />
-        </AppPressable>
-      </View>
+      </ClosedAffordanceField>
 
       <CenteredOverlay
         visible={open}
@@ -446,8 +429,16 @@ function WheelColumn({
     }
   }
 
-  function onScrollEnd(e: NativeSyntheticEvent<NativeScrollEvent>) {
+  function onMomentumScrollEnd(e: NativeSyntheticEvent<NativeScrollEvent>) {
     commitOffset(e.nativeEvent.contentOffset.y);
+  }
+
+  /** If the drag ends with no fling, snap immediately (no momentum event). */
+  function onScrollEndDrag(e: NativeSyntheticEvent<NativeScrollEvent>) {
+    const vy = e.nativeEvent.velocity?.y ?? 0;
+    if (Math.abs(vy) < 0.05) {
+      commitOffset(e.nativeEvent.contentOffset.y);
+    }
   }
 
   return (
@@ -475,8 +466,8 @@ function WheelColumn({
           decelerationRate="fast"
           disableIntervalMomentum
           keyboardShouldPersistTaps="handled"
-          onMomentumScrollEnd={onScrollEnd}
-          onScrollEndDrag={onScrollEnd}
+          onMomentumScrollEnd={onMomentumScrollEnd}
+          onScrollEndDrag={onScrollEndDrag}
           contentContainerStyle={{ paddingVertical: WHEEL_PAD }}
         >
           {data.map((item) => {
