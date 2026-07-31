@@ -11,8 +11,9 @@ export const DATABASE_NAME = 'expense_manager.db';
  * v6: emoji icon on subcategories + payees; masters use emoji (not Ionicons keys)
  * v7: cashback_rates master (percent_bp; Global path; account_id ready for Individual)
  * v8: time_display_format (12h / 24h UI only; storage stays HH:mm)
+ * v9: Individual unique indexes on masters (account_id NOT NULL) — ticket 06
  */
-export const SCHEMA_VERSION = 8;
+export const SCHEMA_VERSION = 9;
 
 export const PHASE_A_TABLES = [
   'user_profile',
@@ -163,6 +164,8 @@ export function getCreateStatements(): string[] {
       ON categories(user_id, sort_order, name)`,
     `CREATE UNIQUE INDEX IF NOT EXISTS idx_categories_user_kind_name_global
       ON categories(user_id, kind, lower(name)) WHERE account_id IS NULL`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_categories_user_kind_name_individual
+      ON categories(user_id, account_id, kind, lower(name)) WHERE account_id IS NOT NULL`,
 
     `CREATE TABLE IF NOT EXISTS subcategories (
       id TEXT PRIMARY KEY NOT NULL,
@@ -182,6 +185,8 @@ export function getCreateStatements(): string[] {
       ON subcategories(category_id, sort_order, name)`,
     `CREATE UNIQUE INDEX IF NOT EXISTS idx_subcategories_parent_name_global
       ON subcategories(user_id, category_id, lower(name)) WHERE account_id IS NULL`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_subcategories_parent_name_individual
+      ON subcategories(user_id, category_id, account_id, lower(name)) WHERE account_id IS NOT NULL`,
 
     `CREATE TABLE IF NOT EXISTS payment_modes (
       id TEXT PRIMARY KEY NOT NULL,
@@ -201,6 +206,8 @@ export function getCreateStatements(): string[] {
       ON payment_modes(user_id, sort_order, name)`,
     `CREATE UNIQUE INDEX IF NOT EXISTS idx_payment_modes_user_name_global
       ON payment_modes(user_id, lower(name)) WHERE account_id IS NULL`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_payment_modes_user_name_individual
+      ON payment_modes(user_id, account_id, lower(name)) WHERE account_id IS NOT NULL`,
 
     `CREATE TABLE IF NOT EXISTS tags (
       id TEXT PRIMARY KEY NOT NULL,
@@ -217,6 +224,8 @@ export function getCreateStatements(): string[] {
       ON tags(user_id, sort_order, name)`,
     `CREATE UNIQUE INDEX IF NOT EXISTS idx_tags_user_name_global
       ON tags(user_id, lower(name)) WHERE account_id IS NULL`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_tags_user_name_individual
+      ON tags(user_id, account_id, lower(name)) WHERE account_id IS NOT NULL`,
 
     `CREATE TABLE IF NOT EXISTS payees (
       id TEXT PRIMARY KEY NOT NULL,
@@ -234,6 +243,8 @@ export function getCreateStatements(): string[] {
       ON payees(user_id, sort_order, name)`,
     `CREATE UNIQUE INDEX IF NOT EXISTS idx_payees_user_name_global
       ON payees(user_id, lower(name)) WHERE account_id IS NULL`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_payees_user_name_individual
+      ON payees(user_id, account_id, lower(name)) WHERE account_id IS NOT NULL`,
 
     /**
      * Cashback % quick-picks (master). Transactions store cashback_percent_bp
@@ -258,6 +269,8 @@ export function getCreateStatements(): string[] {
       ON cashback_rates(user_id, sort_order, percent_bp)`,
     `CREATE UNIQUE INDEX IF NOT EXISTS idx_cashback_rates_user_bp_global
       ON cashback_rates(user_id, percent_bp) WHERE account_id IS NULL`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_cashback_rates_user_bp_individual
+      ON cashback_rates(user_id, account_id, percent_bp) WHERE account_id IS NOT NULL`,
 
     `CREATE TABLE IF NOT EXISTS recurring_templates (
       id TEXT PRIMARY KEY NOT NULL,

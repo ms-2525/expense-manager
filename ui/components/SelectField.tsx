@@ -4,18 +4,18 @@
 
 import { Ionicons } from '@expo/vector-icons';
 import { useCallback, useMemo, useState } from 'react';
-import {
-  Pressable,
-  ScrollView,
+import {ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { AppPressable } from '@/ui/components/AppPressable';
 
 import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
 import { FieldLabel } from '@/ui/components/FieldLabel';
 import { fieldStyles } from '@/ui/components/fieldStyles';
+import { type OverlayMotionVariant } from '@/ui/motion';
 import { colors, fonts, fontSize, layout, radii, space } from '@/ui/theme/tokens';
 
 export type SelectOption = {
@@ -55,6 +55,8 @@ type SelectFieldProps = {
   embedded?: boolean;
   /** Drop bottom margin (parent owns field-to-field spacing). */
   dense?: boolean;
+  /** Overlay enter/exit — default sheet (slide up). */
+  motionVariant?: OverlayMotionVariant;
 };
 
 export function SelectField({
@@ -75,6 +77,7 @@ export function SelectField({
   hideLabel = false,
   embedded = false,
   dense = false,
+  motionVariant = 'sheet',
 }: SelectFieldProps) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -118,7 +121,7 @@ export function SelectField({
           gearAccessibilityLabel={gearAccessibilityLabel}
         />
       ) : null}
-      <Pressable
+      <AppPressable
         accessibilityRole="button"
         accessibilityState={{ disabled, expanded: sheetOpen }}
         accessibilityLabel={
@@ -164,12 +167,13 @@ export function SelectField({
         ) : (
           <View style={styles.chevronSpacer} />
         )}
-      </Pressable>
+      </AppPressable>
 
       <CenteredOverlay
         visible={sheetOpen}
         onDismiss={() => setSheetOpen(false)}
         bodyStyle={styles.sheet}
+        motionVariant={motionVariant}
       >
         <Text style={styles.sheetTitle}>{sheetTitle}</Text>
         {showSearch ? (
@@ -225,7 +229,7 @@ function SheetRow({
   onPress: () => void;
 }) {
   return (
-    <Pressable
+    <AppPressable
       accessibilityRole="button"
       accessibilityState={{ selected }}
       accessibilityLabel={
@@ -258,7 +262,7 @@ function SheetRow({
           <View style={styles.selectedCheckSpacer} />
         )}
       </View>
-    </Pressable>
+    </AppPressable>
   );
 }
 

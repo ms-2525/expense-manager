@@ -23,19 +23,32 @@ import {
 } from 'react';
 import {
   Modal,
-  Platform,
-  Pressable,
   StyleSheet,
   Text,
   useWindowDimensions,
   View,
 } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppPressable } from '@/ui/components/AppPressable';
 
+import {
+  screenFadeMotion,
+  screenSheetMotion,
+  useOverlayMount,
+  type OverlayMotionVariant,
+} from '@/ui/motion';
 import { OverlayPortal } from '@/ui/overlay/OverlayHost';
 
 import {
   allowsDecimals,
+  formatMinorAmount,
+  minorToAmountInput,
+  parseAmountToMinor,
+  roundDisplayToMinor,
+  type AmountDisplayFormat,
+} from '@/domain/money';
+import {
   calculatorBackspace,
   calculatorClear,
   calculatorDecimal,
@@ -45,14 +58,9 @@ import {
   calculatorToggleSign,
   canCommitCalculator,
   createCalculatorState,
-  formatMinorAmount,
   liveCalculatorResult,
-  minorToAmountInput,
-  parseAmountToMinor,
-  roundDisplayToMinor,
-  type AmountDisplayFormat,
   type CalculatorState,
-} from '@/domain/money';
+} from '@/ui/calculator/amountCalculatorState';
 import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
 
 export type AmountCalculatorProps = {
@@ -62,6 +70,8 @@ export type AmountCalculatorProps = {
   currencySymbol?: string;
   onConfirm: (displayValue: string) => void;
   onDiscard: () => void;
+  /** Overlay enter/exit — default sheet (slide up). */
+  motionVariant?: OverlayMotionVariant;
 };
 
 const KEY_H = 60;
@@ -126,7 +136,7 @@ function Key({
 
   return (
     <View style={[styles.cell, { flex }]}>
-      <Pressable
+      <AppPressable
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel}
         accessibilityState={{ disabled }}
@@ -169,7 +179,7 @@ function Key({
             </Text>
           )}
         </View>
-      </Pressable>
+      </AppPressable>
     </View>
   );
 }
@@ -185,6 +195,7 @@ export function AmountCalculator({
   currencySymbol = '₹',
   onConfirm,
   onDiscard,
+  motionVariant = 'sheet',
 }: AmountCalculatorProps) {
   const insets = useSafeAreaInsets();
   /**
@@ -193,6 +204,9 @@ export function AmountCalculator({
    * Window metrics are known immediately — size the screen from those.
    */
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const { mounted, showContent } = useOverlayMount(visible);
+  const sheetMotion =
+    motionVariant === 'dialog' ? screenFadeMotion() : screenSheetMotion();
   const allowDecimal = allowsDecimals(amountDisplayFormat);
   const [state, setState] = useState<CalculatorState>(() =>
     seedState(seedValue, amountDisplayFormat),
@@ -262,7 +276,7 @@ export function AmountCalculator({
     }
   }
 
-  if (!visible) return null;
+  if (!mounted) return null;
 
   const topPad = insets.top + space[12];
   // Absolute children ignore parent padding on RN — apply bottom inset on the pad.
@@ -272,12 +286,16 @@ export function AmountCalculator({
     <OverlayPortal>
     <Modal
       visible
-      animationType={Platform.OS === 'android' ? 'none' : 'slide'}
+      transparent
+      animationType="none"
       onRequestClose={onDiscard}
       statusBarTranslucent
     >
-      <View
+      {showContent ? (
+      <Animated.View
         collapsable={false}
+        entering={sheetMotion.entering}
+        exiting={sheetMotion.exiting}
         style={[
           styles.screen,
           {
@@ -435,7 +453,8 @@ export function AmountCalculator({
           {/* Always reserve the old bottom-hint band so the pad never jumps. */}
           <View style={styles.bottomPad} />
         </View>
-      </View>
+      </Animated.View>
+      ) : null}
     </Modal>
     </OverlayPortal>
   );

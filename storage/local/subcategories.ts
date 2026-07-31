@@ -1,6 +1,6 @@
 /**
  * Subcategories storage (PRD §12.7, §27.7) — always parent-scoped.
- * Global scope only (ticket 04). Order is within parent category.
+ * Order is within parent category. Scope follows category/account (ticket 06).
  */
 
 import { z } from 'zod';
@@ -17,6 +17,7 @@ import { runDbWrite, withDbTransaction, type AppDatabase } from './dbWrite';
 import { buildDenseSortOrderUpdate } from './denseSortUpdate';
 import { newId, nowIso } from './ids';
 import { normalizeMasterIcon } from './normalizeMasterIcon';
+import type { MasterListOpts } from './simpleMasters';
 import { isUniqueConstraintError } from './sqliteErrors';
 
 export type Subcategory = {
@@ -67,7 +68,31 @@ export async function listSubcategories(
   db: AppDatabase,
   userId: string,
   categoryId: string,
+  opts?: MasterListOpts,
 ): Promise<Subcategory[]> {
+  if (opts?.allAccounts) {
+    const rows = await db.getAllAsync<DbRow>(
+      `SELECT id, user_id, category_id, name, account_id, icon, sort_order
+       FROM subcategories
+       WHERE user_id = ? AND category_id = ?
+       ORDER BY sort_order ASC, lower(name) ASC`,
+      userId,
+      categoryId,
+    );
+    return rows.map(mapRow);
+  }
+  if (opts?.accountId != null && opts.accountId !== '') {
+    const rows = await db.getAllAsync<DbRow>(
+      `SELECT id, user_id, category_id, name, account_id, icon, sort_order
+       FROM subcategories
+       WHERE user_id = ? AND category_id = ? AND account_id = ?
+       ORDER BY sort_order ASC, lower(name) ASC`,
+      userId,
+      categoryId,
+      opts.accountId,
+    );
+    return rows.map(mapRow);
+  }
   const rows = await db.getAllAsync<DbRow>(
     `SELECT id, user_id, category_id, name, account_id, icon, sort_order
      FROM subcategories
@@ -80,13 +105,41 @@ export async function listSubcategories(
 }
 
 /**
- * All global subcategories for a user, ordered by parent category sort
- * (same order as the Categories screen) then subcategory sort within parent.
+ * All subcategories for a user in scope, ordered by parent category sort
+ * then subcategory sort within parent.
  */
 export async function listAllSubcategories(
   db: AppDatabase,
   userId: string,
+  opts?: MasterListOpts,
 ): Promise<Subcategory[]> {
+  if (opts?.allAccounts) {
+    const rows = await db.getAllAsync<DbRow>(
+      `SELECT s.id, s.user_id, s.category_id, s.name, s.account_id, s.icon, s.sort_order
+       FROM subcategories s
+       INNER JOIN categories c
+         ON c.id = s.category_id AND c.user_id = s.user_id
+       WHERE s.user_id = ?
+       ORDER BY c.sort_order ASC, lower(c.name) ASC,
+                s.sort_order ASC, lower(s.name) ASC`,
+      userId,
+    );
+    return rows.map(mapRow);
+  }
+  if (opts?.accountId != null && opts.accountId !== '') {
+    const rows = await db.getAllAsync<DbRow>(
+      `SELECT s.id, s.user_id, s.category_id, s.name, s.account_id, s.icon, s.sort_order
+       FROM subcategories s
+       INNER JOIN categories c
+         ON c.id = s.category_id AND c.user_id = s.user_id
+       WHERE s.user_id = ? AND s.account_id = ?
+       ORDER BY c.sort_order ASC, lower(c.name) ASC,
+                s.sort_order ASC, lower(s.name) ASC`,
+      userId,
+      opts.accountId,
+    );
+    return rows.map(mapRow);
+  }
   const rows = await db.getAllAsync<DbRow>(
     `SELECT s.id, s.user_id, s.category_id, s.name, s.account_id, s.icon, s.sort_order
      FROM subcategories s
@@ -120,6 +173,7 @@ export async function createSubcategory(
   userId: string,
   categoryId: string,
   input: SubcategoryInput,
+  opts?: { accountId?: string | null },
 ): Promise<Subcategory> {
   const parent = await getCategory(db, userId, categoryId);
   if (!parent) throw new Error('Category not found.');
@@ -127,7 +181,16 @@ export async function createSubcategory(
 
   const parsed = subcategoryInputSchema.parse(input);
   const icon = normalizeMasterIcon(parsed.icon);
-  const siblings = await listSubcategories(db, userId, categoryId);
+  // Prefer explicit accountId; otherwise inherit parent scope.
+  const accountId =
+    opts?.accountId !== undefined
+      ? opts.accountId != null && opts.accountId !== ''
+        ? opts.accountId
+        : null
+      : parent.accountId;
+  const siblings = await listSubcategories(db, userId, categoryId, {
+    accountId: accountId ?? undefined,
+  });
   const sortOrder = nextSortOrder(siblings.map((s) => s.sortOrder));
   const id = newId();
   const now = nowIso();
@@ -137,11 +200,12 @@ export async function createSubcategory(
       await db.runAsync(
         `INSERT INTO subcategories (
           id, user_id, category_id, name, account_id, icon, sort_order, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?)`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         id,
         userId,
         categoryId,
         parsed.name,
+        accountId,
         icon,
         sortOrder,
         now,
@@ -199,7 +263,9 @@ export async function updateSubcategory(
       );
     }
     nextCategoryId = parent.id;
-    const siblings = await listSubcategories(db, userId, nextCategoryId);
+    const siblings = await listSubcategories(db, userId, nextCategoryId, {
+      accountId: existing.accountId ?? undefined,
+    });
     sortOrder = nextSortOrder(siblings.map((s) => s.sortOrder));
   }
 
@@ -306,8 +372,9 @@ export async function sortSubcategoriesAlphabetically(
   userId: string,
   categoryId: string,
   direction: SortDirection,
+  opts?: MasterListOpts,
 ): Promise<Subcategory[]> {
-  const rows = await listSubcategories(db, userId, categoryId);
+  const rows = await listSubcategories(db, userId, categoryId, opts);
   const orderedIds = applyAlphabeticalSortOrders(
     rows,
     (s) => s.id,
@@ -315,5 +382,7 @@ export async function sortSubcategoriesAlphabetically(
     direction,
   ).map((a) => a.id);
   await reorderSubcategories(db, userId, orderedIds);
-  return listSubcategories(db, userId, categoryId);
+  return listSubcategories(db, userId, categoryId, opts);
 }
+
+export type { MasterListOpts, SortDirection };

@@ -1,10 +1,16 @@
 import { Stack } from 'expo-router';
 
+import { stackMotion } from '@/ui/motion';
 import { stackHeaderScreenOptions } from '@/ui/navigation/stackScreenOptions';
 
 export default function SettingsStackLayout() {
   return (
-    <Stack screenOptions={stackHeaderScreenOptions}>
+    <Stack
+      screenOptions={{
+        ...stackHeaderScreenOptions,
+        animation: stackMotion.shell,
+      }}
+    >
       <Stack.Screen name="accounts" options={{ title: 'Accounts' }} />
       <Stack.Screen
         name="account-types"
@@ -24,6 +30,10 @@ export default function SettingsStackLayout() {
       <Stack.Screen
         name="cashback-rates"
         options={{ title: 'Cashback rates' }}
+      />
+      <Stack.Screen
+        name="master-scope"
+        options={{ title: 'Master scope' }}
       />
       <Stack.Screen
         name="date-format"

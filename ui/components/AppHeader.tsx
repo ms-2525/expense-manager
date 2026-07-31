@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from 'expo-router';
 import { type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import {StyleSheet, Text, View } from 'react-native';
+import { AppPressable } from '@/ui/components/AppPressable';
 
 import { APP_NAME } from '@/ui/branding';
 import { colors, fonts, fontSize, layout, space } from '@/ui/theme/tokens';
@@ -50,7 +51,7 @@ export function HeaderIconButton({
   onPress,
 }: HeaderIconButtonProps) {
   return (
-    <Pressable
+    <AppPressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       onPress={onPress}
@@ -61,7 +62,7 @@ export function HeaderIconButton({
       <View style={styles.iconBtnRing} pointerEvents="none">
         <Ionicons name={icon} size={22} color={colors.textPrimary} />
       </View>
-    </Pressable>
+    </AppPressable>
   );
 }
 

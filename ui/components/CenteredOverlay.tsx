@@ -1,16 +1,11 @@
 /**
  * Full-screen dimmed modal shell: backdrop + card centered in free space.
  *
- * The card is hard-clamped to the free band (screen minus top/side/bottom pads
- * and keyboard). Scrollbar sits on the card’s right edge; padding belongs in
- * `bodyStyle` (scroll content), not around the ScrollView.
+ * Motion: Reanimated entering/exiting (Modal animationType="none").
+ * Shared-value timing did not paint inside Modal on Android — layout animations do.
  *
- * Fabric: Modal is always mounted via {@link OverlayPortal} at the app root so
- * call sites under KeyboardAwareScroll / lists cannot reparent children.
- *
- * Layout: root is sized from useWindowDimensions (not flex:1 alone). Modal’s
- * first flex pass often has incomplete height, so centered content paints in
- * the wrong place for a frame then snaps — same class of bug as AmountCalculator.
+ * - `motionVariant="sheet"` (default): pickers, editors — tool overlay
+ * - `motionVariant="dialog"`: delete confirms, notices — fade only
  */
 
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
@@ -18,7 +13,6 @@ import {
   Keyboard,
   Modal,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   useWindowDimensions,
@@ -26,8 +20,15 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppPressable } from '@/ui/components/AppPressable';
 
+import {
+  overlayMotionPresets,
+  useOverlayMount,
+  type OverlayMotionVariant,
+} from '@/ui/motion';
 import { OverlayPortal } from '@/ui/overlay/OverlayHost';
 import { colors, radii, space } from '@/ui/theme/tokens';
 
@@ -47,6 +48,11 @@ export type CenteredOverlayProps = {
   bodyStyle?: StyleProp<ViewStyle>;
   /** When false, backdrop taps do not dismiss (e.g. busy dialogs). */
   dismissOnBackdrop?: boolean;
+  /**
+   * `sheet` — pickers / editors (default).
+   * `dialog` — blocking confirms & notices (fade only).
+   */
+  motionVariant?: OverlayMotionVariant;
 };
 
 export function CenteredOverlay({
@@ -56,10 +62,13 @@ export function CenteredOverlay({
   cardStyle,
   bodyStyle,
   dismissOnBackdrop = true,
+  motionVariant = 'sheet',
 }: CenteredOverlayProps) {
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [keyboardHeight, setKeyboardHeight] = useState(0);
+  const { mounted, showContent } = useOverlayMount(visible);
+  const motion = overlayMotionPresets(motionVariant);
 
   useEffect(() => {
     if (!visible) {
@@ -100,8 +109,7 @@ export function CenteredOverlay({
     [windowHeight, topPad, bottomPad],
   );
 
-  // Keep Modal out of the tree when closed (hidden Modal + KASV was a crash path).
-  if (!visible) {
+  if (!mounted) {
     return null;
   }
 
@@ -110,8 +118,7 @@ export function CenteredOverlay({
       <Modal
         visible
         transparent
-        // Fade + hard-unmount races Fabric mount ops on Android; none is safer.
-        animationType={Platform.OS === 'android' ? 'none' : 'fade'}
+        animationType="none"
         statusBarTranslucent
         onRequestClose={onDismiss}
       >
@@ -120,7 +127,6 @@ export function CenteredOverlay({
           style={[
             styles.root,
             {
-              // Known size on first paint — avoid flex:1 first-frame center jump.
               width: windowWidth,
               height: windowHeight,
               paddingTop: topPad,
@@ -129,32 +135,47 @@ export function CenteredOverlay({
           ]}
           accessibilityViewIsModal
         >
-          <Pressable
-            style={styles.backdrop}
-            onPress={dismissOnBackdrop ? onDismiss : undefined}
-            accessibilityRole="button"
-            accessibilityLabel="Dismiss"
-          />
-          <View
-            style={[styles.frame, { maxHeight: maxCardHeight }]}
-            pointerEvents="box-none"
-          >
-            {/* Shell only — full-bleed ScrollView so the indicator sits on the right edge. */}
-            <View style={[styles.card, { maxHeight: maxCardHeight }, cardStyle]}>
-              <ScrollView
-                bounces={false}
-                nestedScrollEnabled
-                // Fabric: clipping parents reparent children during Modal lifecycle.
-                removeClippedSubviews={false}
-                keyboardShouldPersistTaps="handled"
-                showsVerticalScrollIndicator
-                style={{ maxHeight: maxCardHeight }}
-                contentContainerStyle={[styles.cardScrollContent, bodyStyle]}
+          {showContent ? (
+            <>
+              <Animated.View
+                style={[styles.backdrop, StyleSheet.absoluteFill]}
+                entering={motion.backdropEntering}
+                exiting={motion.backdropExiting}
+                pointerEvents="none"
+              />
+              <AppPressable
+                style={StyleSheet.absoluteFill}
+                onPress={dismissOnBackdrop ? onDismiss : undefined}
+                accessibilityRole="button"
+                accessibilityLabel="Dismiss"
+              />
+              <Animated.View
+                style={[styles.frame, { maxHeight: maxCardHeight }]}
+                entering={motion.contentEntering}
+                exiting={motion.contentExiting}
+                pointerEvents="box-none"
               >
-                {children}
-              </ScrollView>
-            </View>
-          </View>
+                <View
+                  style={[styles.card, { maxHeight: maxCardHeight }, cardStyle]}
+                >
+                  <ScrollView
+                    bounces={false}
+                    nestedScrollEnabled
+                    removeClippedSubviews={false}
+                    keyboardShouldPersistTaps="handled"
+                    showsVerticalScrollIndicator
+                    style={{ maxHeight: maxCardHeight }}
+                    contentContainerStyle={[
+                      styles.cardScrollContent,
+                      bodyStyle,
+                    ]}
+                  >
+                    {children}
+                  </ScrollView>
+                </View>
+              </Animated.View>
+            </>
+          ) : null}
         </View>
       </Modal>
     </OverlayPortal>
@@ -167,7 +188,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   backdrop: {
-    ...StyleSheet.absoluteFill,
     backgroundColor: colors.dialogBackdrop,
   },
   frame: {

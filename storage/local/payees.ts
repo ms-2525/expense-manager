@@ -1,6 +1,7 @@
 /**
- * Payees / payers storage (PRD §12.5, §27.10) — Global scope only (ticket 04).
+ * Payees / payers storage (PRD §12.5, §27.10).
  * CRUD / reorder / A→Z via shared simple-master path; icon normalize at write (04a).
+ * Scope: Global by default; pass accountId for Individual (ticket 06).
  */
 
 import { z } from 'zod';
@@ -13,6 +14,7 @@ import {
   createSimpleMasterApi,
   iconInputSchema,
   nameInputSchema,
+  type MasterListOpts,
   type SimpleMasterWithIcon,
 } from './simpleMasters';
 
@@ -51,9 +53,10 @@ export async function createPayee(
   db: AppDatabase,
   userId: string,
   input: PayeeInput,
+  opts?: { accountId?: string | null },
 ): Promise<Payee> {
   const parsed = payeeInputSchema.parse(input);
-  return api.create(db, userId, parsed);
+  return api.create(db, userId, parsed, opts);
 }
 
 export async function updatePayee(
@@ -115,4 +118,4 @@ export async function deletePayee(
   });
 }
 
-export type { SortDirection };
+export type { MasterListOpts, SortDirection };

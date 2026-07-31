@@ -1,6 +1,6 @@
 /**
- * Exp / Inc / Xfer / NET with counts — month list, month header, day headers.
- * Grid = 4 equal columns (no wrap). Inline = one dense line for day chrome.
+ * Exp / Inc / Xfer / NET with counts — month list & month cards (boxed grid).
+ * Day headers use inline density → Net only.
  */
 
 import { StyleSheet, Text, View } from 'react-native';
@@ -9,9 +9,9 @@ import {
   formatMoneyMinor,
   type AmountDisplayFormat,
   type LedgerPeriodTotals,
-  type MoneyColorRole,
 } from '@/domain/money';
-import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
+import { moneyColorRoleForMinor, type MoneyColorRole } from '@/ui/presentation';
+import { colors, fonts, fontSize, moneyFlow, radii, space } from '@/ui/theme/tokens';
 
 type Density = 'default' | 'compact' | 'inline';
 
@@ -37,58 +37,22 @@ function formatCell(
   const formatted = formatMoneyMinor(minor, currencySymbol, amountDisplayFormat);
   return {
     text: `${formatted.text} (${count})`,
-    color: moneyColor(formatted.colorRole),
+    color: moneyColor(moneyColorRoleForMinor(formatted.minor)),
   };
 }
 
-/** Single dense line: E · I · X · N (for day headers next to the date pill). */
+/** Day header: Net amount only (next to the date pill). */
 function InlineTotals({
   totals,
   currencySymbol,
   amountDisplayFormat,
 }: Omit<LedgerPeriodTotalsRowProps, 'density'>) {
-  const parts: { key: string; label: string; text: string; color: string }[] = [
-    {
-      key: 'e',
-      label: 'E',
-      ...formatCell(
-        totals.expenseMinor,
-        totals.expenseCount,
-        currencySymbol,
-        amountDisplayFormat,
-      ),
-    },
-    {
-      key: 'i',
-      label: 'I',
-      ...formatCell(
-        totals.incomeMinor,
-        totals.incomeCount,
-        currencySymbol,
-        amountDisplayFormat,
-      ),
-    },
-    {
-      key: 'x',
-      label: 'X',
-      ...formatCell(
-        totals.transferMinor,
-        totals.transferCount,
-        currencySymbol,
-        amountDisplayFormat,
-      ),
-    },
-    {
-      key: 'n',
-      label: 'N',
-      ...formatCell(
-        totals.netMinor,
-        totals.netCount,
-        currencySymbol,
-        amountDisplayFormat,
-      ),
-    },
-  ];
+  const net = formatCell(
+    totals.netMinor,
+    totals.netCount,
+    currencySymbol,
+    amountDisplayFormat,
+  );
 
   return (
     <View style={styles.inlineWrap}>
@@ -96,17 +60,12 @@ function InlineTotals({
         style={styles.inlineRoot}
         numberOfLines={1}
         adjustsFontSizeToFit
-        minimumFontScale={0.6}
+        minimumFontScale={0.7}
       >
-        {parts.map((p, i) => (
-          <Text key={p.key}>
-            {i > 0 ? <Text style={styles.inlineSep}> · </Text> : null}
-            <Text style={styles.inlineLabel}>{p.label} </Text>
-            <Text style={{ color: p.color, fontFamily: fonts.semibold }}>
-              {p.text}
-            </Text>
-          </Text>
-        ))}
+        <Text style={styles.inlineLabel}>Net </Text>
+        <Text style={{ color: net.color, fontFamily: fonts.semibold }}>
+          {net.text}
+        </Text>
       </Text>
     </View>
   );
@@ -122,6 +81,8 @@ function GridTotals({
     {
       key: 'exp',
       label: 'Exp',
+      box: styles.boxExpense,
+      labelColor: moneyFlow.expense.solid,
       ...formatCell(
         totals.expenseMinor,
         totals.expenseCount,
@@ -132,6 +93,8 @@ function GridTotals({
     {
       key: 'inc',
       label: 'Inc',
+      box: styles.boxIncome,
+      labelColor: moneyFlow.income.solid,
       ...formatCell(
         totals.incomeMinor,
         totals.incomeCount,
@@ -142,6 +105,8 @@ function GridTotals({
     {
       key: 'xfer',
       label: 'Xfer',
+      box: styles.boxTransfer,
+      labelColor: moneyFlow.transfer.solid,
       ...formatCell(
         totals.transferMinor,
         totals.transferCount,
@@ -152,6 +117,8 @@ function GridTotals({
     {
       key: 'net',
       label: 'NET',
+      box: styles.boxNet,
+      labelColor: colors.textSoft,
       ...formatCell(
         totals.netMinor,
         totals.netCount,
@@ -164,9 +131,16 @@ function GridTotals({
   return (
     <View style={styles.grid}>
       {cells.map((c) => (
-        <View key={c.key} style={styles.gridCell}>
+        <View
+          key={c.key}
+          style={[styles.gridCell, c.box, compact && styles.gridCellCompact]}
+        >
           <Text
-            style={[styles.gridLabel, compact && styles.gridLabelCompact]}
+            style={[
+              styles.gridLabel,
+              compact && styles.gridLabelCompact,
+              { color: c.labelColor },
+            ]}
             numberOfLines={1}
           >
             {c.label}
@@ -217,20 +191,44 @@ export function LedgerPeriodTotalsRow({
 const styles = StyleSheet.create({
   grid: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: space[4],
+    alignItems: 'stretch',
+    gap: space[6],
   },
   gridCell: {
     flex: 1,
     minWidth: 0,
+    borderRadius: radii.sm,
+    borderWidth: 1.5,
+    paddingVertical: space[8],
+    paddingHorizontal: space[6],
+    alignItems: 'center',
+    gap: space[2],
+  },
+  gridCellCompact: {
+    paddingVertical: space[6],
+    paddingHorizontal: space[4],
+  },
+  boxExpense: {
+    backgroundColor: moneyFlow.expense.soft,
+    borderColor: moneyFlow.expense.border,
+  },
+  boxIncome: {
+    backgroundColor: moneyFlow.income.soft,
+    borderColor: moneyFlow.income.border,
+  },
+  boxTransfer: {
+    backgroundColor: moneyFlow.transfer.soft,
+    borderColor: moneyFlow.transfer.border,
+  },
+  boxNet: {
+    backgroundColor: colors.primarySoft,
+    borderColor: 'rgba(61, 130, 255, 0.40)',
   },
   gridLabel: {
-    fontFamily: fonts.medium,
+    fontFamily: fonts.semibold,
     fontSize: fontSize.xs,
-    color: colors.textMuted,
     textTransform: 'uppercase',
     letterSpacing: 0.3,
-    marginBottom: 1,
   },
   gridLabelCompact: {
     fontSize: fontSize.xs,
@@ -238,6 +236,8 @@ const styles = StyleSheet.create({
   gridValue: {
     fontFamily: fonts.semibold,
     fontSize: fontSize.sm,
+    textAlign: 'center',
+    width: '100%',
   },
   gridValueCompact: {
     fontSize: fontSize['2xs'],
@@ -247,18 +247,14 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   inlineRoot: {
-    fontSize: fontSize['2xs'],
+    fontSize: Math.round(fontSize['2xs'] * 1.15),
     fontFamily: fonts.medium,
     color: colors.textSoft,
     textAlign: 'right',
   },
   inlineLabel: {
     fontFamily: fonts.medium,
-    fontSize: fontSize.xs,
+    fontSize: Math.round(fontSize.xs * 1.15),
     color: colors.textMuted,
-  },
-  inlineSep: {
-    color: colors.textMuted,
-    fontFamily: fonts.regular,
   },
 });

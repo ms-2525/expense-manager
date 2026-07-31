@@ -4,7 +4,8 @@
  */
 
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import {StyleSheet, Text, TextInput, View } from 'react-native';
+import { AppPressable } from '@/ui/components/AppPressable';
 
 import { FieldLabel } from '@/ui/components/FieldLabel';
 import { fieldInputPaddingX, fieldStyles } from '@/ui/components/fieldStyles';
@@ -85,7 +86,7 @@ export function EmojiIconField({
           />
 
           {hasEmoji ? (
-            <Pressable
+            <AppPressable
               accessibilityRole="button"
               accessibilityLabel="Remove icon"
               onPress={() => onChange('')}
@@ -100,7 +101,7 @@ export function EmojiIconField({
               <View style={styles.clearIconBox}>
                 <Ionicons name="close" size={22} color={colors.moneyNegative} />
               </View>
-            </Pressable>
+            </AppPressable>
           ) : null}
         </View>
 
@@ -109,7 +110,7 @@ export function EmojiIconField({
           {MASTER_EMOJI_PICKER.map((pick) => {
             const selected = emoji === pick;
             return (
-              <Pressable
+              <AppPressable
                 key={pick}
                 accessibilityRole="button"
                 accessibilityLabel={`Choose ${pick}`}
@@ -119,7 +120,7 @@ export function EmojiIconField({
                 style={[styles.pickCell, selected && styles.pickCellSelected]}
               >
                 <Text style={styles.pickEmoji}>{pick}</Text>
-              </Pressable>
+              </AppPressable>
             );
           })}
         </View>

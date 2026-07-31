@@ -1,6 +1,6 @@
 # Phase A — implementation plan (local tickets)
 
-**Status:** Tickets aligned with **PRD v4.17** (`PRD/PRD.md`). Coding **in progress** (**01–05** + **04a–04d** shipped — including transactions, running balances, calculator). **Next form UX:** **05a** (transaction layout + master gears). **Parallel frontier: 06** (master scope Individual). **As-built:** keep `docs/IMPLEMENTATION.md` updated with every user-visible change (PRD §0.1).
+**Status:** Tickets aligned with **PRD v4.17** (`PRD/PRD.md`). Coding **in progress** (**01–06** + **04a–04d** shipped — including transactions, running balances, calculator, master scope Individual). **Next form UX:** **05a** (transaction layout + master gears). **As-built:** keep `docs/IMPLEMENTATION.md` updated with every user-visible change (PRD §0.1).
 
 **Canonical product rules:** always win over these tickets if anything drifts. Tickets are implementation slices of the PRD, not a second product.
 
@@ -55,8 +55,8 @@
                           └─ 05 Transactions + balances + transfers  [done]
                                |    [amount calculator · category-specific sub · overflow tags]
                                ├─ 05a Transaction form layout + master gears  ← form UX frontier
-                               ├─ 06 Scope Individual (Settings Master-scope tile)  ← feature frontier
-                               ├─ 07 Refund link + reverse + reconcile
+                               ├─ 06 Scope Individual (Settings Master-scope tile)  [done]
+                               ├─ 07 Refund link + reverse + reconcile  ← product frontier
                                ├─ 08 Home period + stats + Settings hub  [also: split Home god screen]
                                ├─ 09 Excel import/export          [ExcelJS — library-first]
                                └─ 10 Recurring + catch-up
@@ -65,7 +65,7 @@
                                               └─ 13 Deletes + PIN + polish  [Alert/styling/error polish]
 ```
 
-Work the **frontier**: **05a** for transaction form UX (blocked only by **05**); **06** remains the next product feature slice.
+Work the **frontier**: **05a** for transaction form UX; **07–09** for product slices after **06**.
 
 ### Maintainability pack (04a–04d)
 
@@ -95,7 +95,7 @@ From `/clean-maintainable-code` audit — prefactor **before** transactions so 0
 | [issues/04d-unique-errors-settings-load.md](issues/04d-unique-errors-settings-load.md) | — | Prefactor: unique errors + settings load honesty | implemented | Blocked by 04a; parallel with 04b/c |
 | [issues/05-transactions-balances-transfers.md](issues/05-transactions-balances-transfers.md) | A4 | Transactions + balances + transfers | implemented | Calculator; running balance; ledger; T-ids; form chrome; [prep](issues/05-prep-running-balance-and-seams.md) |
 | [issues/05a-transaction-form-layout-master-gears.md](issues/05a-transaction-form-layout-master-gears.md) | A4 UX | Transaction form layout + master gears | ready-for-agent | Option A layout; stronger tint; Category·Sub / From·To boxes; tags button; FieldLabel gears → Settings; draft preserved |
-| [issues/06-master-scope-individual.md](issues/06-master-scope-individual.md) | A5 | Scope Individual | ready-for-agent | Scope tile drill-in; Toggle chrome |
+| [issues/06-master-scope-individual.md](issues/06-master-scope-individual.md) | A5 | Scope Individual | implemented | **Six** switches (incl. cashback); **Option A** manage (tile→account→list); conversions + form resolution |
 | [issues/07-refund-link-reconcile.md](issues/07-refund-link-reconcile.md) | A6 | Refund link + reverse UI + reconcile | ready-for-agent | Reuse 05 chrome/calc/DateField |
 | [issues/08-home-period-stats.md](issues/08-home-period-stats.md) | A7 | Home + Settings hub + display prefs | ready-for-agent | Groups→tiles→detail; **split Home god screen** (audit) |
 | [issues/09-excel-import-export.md](issues/09-excel-import-export.md) | A8 | Excel | ready-for-agent | ExcelJS only; sub must match category |

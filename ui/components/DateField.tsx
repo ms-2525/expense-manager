@@ -1,9 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  Pressable,
   StyleSheet,
   Text,
-  TextInput,
   View,
   type StyleProp,
   type ViewStyle,
@@ -12,6 +10,7 @@ import DateTimePicker, {
   useDefaultStyles,
   type DateType,
 } from 'react-native-ui-datepicker';
+import { AppPressable } from '@/ui/components/AppPressable';
 
 import {
   DateFormatError,
@@ -24,14 +23,18 @@ import {
   type DateDisplayFormat,
   type RelativeDayFromToday,
 } from '@/domain/dates';
+import { Button } from '@/ui/components/Button';
 import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
 import { FieldAffordanceWell } from '@/ui/components/FieldAffordanceWell';
 import { FieldLabel } from '@/ui/components/FieldLabel';
 import { fieldStyles } from '@/ui/components/fieldStyles';
-import { colors, fonts, fontSize, layout, radii, space } from '@/ui/theme/tokens';
+import { PickerSheetTypeField } from '@/ui/components/PickerSheetTypeField';
+import { pickerSheetStyles } from '@/ui/components/pickerSheetStyles';
+import { type OverlayMotionVariant } from '@/ui/motion';
+import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
 
 /** Day cell hit target — sized for readable day labels + today/selected chrome. */
-const DAY_SIZE = 52;
+const DAY_SIZE = 48;
 
 type DateFieldProps = {
   label: string;
@@ -54,16 +57,15 @@ type DateFieldProps = {
   style?: StyleProp<ViewStyle>;
   /** When true, omit bottom margin (row owns spacing). */
   compact?: boolean;
+  /** Overlay enter/exit — default sheet (slide up). */
+  motionVariant?: OverlayMotionVariant;
   onChangeIso: (iso: string) => void;
 };
 
 /**
- * Calendar well + typed entry. Storage stays ISO; display uses profile format.
- * Picker: `react-native-ui-datepicker` in a themed sheet (Android + web).
- *
- * - Tap a day → write field + close (no Done).
- * - Toolbar: Cancel · title · Today (Today only jumps the grid; user taps a day to pick).
- * - Toolbar pill borders live on an **inner View** (Android-safe; Pressable alone often drops borders).
+ * Date field: closed row matches normal field chrome; tap anywhere opens sheet.
+ * Sheet: type box (top) + calendar. Tap a day → commit + close.
+ * Buttons: Cancel (yellow/warning), Today (white/light).
  */
 export function DateField({
   label,
@@ -78,36 +80,33 @@ export function DateField({
   maximumDate,
   style,
   compact = false,
+  motionVariant = 'sheet',
   onChangeIso,
 }: DateFieldProps) {
   const defaultStyles = useDefaultStyles('dark');
   const [open, setOpen] = useState(false);
   /**
-   * Calendar highlight while open (not the committed field until a day is tapped).
-   * Today only moves this for navigation; commit happens on day press.
+   * Calendar highlight while open (not the committed field until a day is tapped
+   * or a valid typed date is submitted).
    */
   const [highlightIso, setHighlightIso] = useState(valueIso || todayIsoLocal());
-  /**
-   * Remount key so open / Today always show the correct month for `highlightIso`.
-   */
+  /** Remount key so open / Today show the correct month for `highlightIso`. */
   const [calendarKey, setCalendarKey] = useState(0);
-  const [text, setText] = useState(() =>
-    valueIso ? formatIsoForDisplay(valueIso, dateDisplayFormat) : '',
-  );
-  const [textError, setTextError] = useState<string | null>(null);
+  /** Sheet-only type box (closed field is display-only). */
+  const [sheetText, setSheetText] = useState('');
+  const [sheetError, setSheetError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!valueIso) {
-      setText('');
-      return;
-    }
-    setText(formatIsoForDisplay(valueIso, dateDisplayFormat));
-    setTextError(null);
-  }, [valueIso, dateDisplayFormat]);
+  const displayText = valueIso
+    ? formatIsoForDisplay(valueIso, dateDisplayFormat)
+    : '';
+  const placeholder = formatIsoForDisplay('2026-01-05', dateDisplayFormat);
 
   const calendarStyles = useMemo(
     () => ({
       ...defaultStyles,
+      days: {
+        backgroundColor: 'transparent',
+      },
       day: {
         width: DAY_SIZE,
         height: DAY_SIZE,
@@ -118,63 +117,63 @@ export function DateField({
       day_label: {
         color: colors.textPrimary,
         fontFamily: fonts.medium,
-        fontSize: fontSize['2xl'],
+        fontSize: fontSize.xl,
       },
       today: {
         width: DAY_SIZE,
         height: DAY_SIZE,
         borderRadius: DAY_SIZE / 2,
         borderWidth: 2,
-        borderColor: colors.primaryBright,
+        borderColor: accentColor,
         backgroundColor: 'transparent',
         alignItems: 'center' as const,
         justifyContent: 'center' as const,
       },
       today_label: {
-        color: colors.primaryBright,
+        color: accentColor,
         fontFamily: fonts.semibold,
-        fontSize: fontSize['2xl'],
+        fontSize: fontSize.xl,
       },
       selected: {
         width: DAY_SIZE,
         height: DAY_SIZE,
         borderRadius: DAY_SIZE / 2,
-        backgroundColor: colors.primary,
+        backgroundColor: accentColor,
         borderWidth: 2,
-        borderColor: colors.primary,
+        borderColor: accentColor,
         alignItems: 'center' as const,
         justifyContent: 'center' as const,
       },
       selected_label: {
         color: '#ffffff',
         fontFamily: fonts.bold,
-        fontSize: fontSize['2xl'],
+        fontSize: fontSize.xl,
       },
       outside_label: {
         color: colors.textMuted,
-        fontSize: fontSize['2xl'],
+        fontSize: fontSize.xl,
       },
       weekday_label: {
         color: colors.textMuted,
         fontFamily: fonts.medium,
-        fontSize: fontSize.lg,
+        fontSize: fontSize.base,
         textTransform: 'uppercase' as const,
       },
       month_selector_label: {
         color: colors.textPrimary,
         fontFamily: fonts.semibold,
-        fontSize: fontSize['2xl'],
+        fontSize: fontSize.xl,
       },
       year_selector_label: {
         color: colors.textPrimary,
         fontFamily: fonts.semibold,
-        fontSize: fontSize['2xl'],
+        fontSize: fontSize.xl,
       },
       button_prev_image: {
-        tintColor: colors.primaryBright,
+        tintColor: accentColor,
       },
       button_next_image: {
-        tintColor: colors.primaryBright,
+        tintColor: accentColor,
       },
       month: {
         borderColor: colors.strokeStrong,
@@ -184,7 +183,7 @@ export function DateField({
       month_label: {
         color: colors.textPrimary,
         fontFamily: fonts.medium,
-        fontSize: fontSize.xl,
+        fontSize: fontSize.lg,
       },
       year: {
         borderColor: colors.strokeStrong,
@@ -194,43 +193,41 @@ export function DateField({
       year_label: {
         color: colors.textPrimary,
         fontFamily: fonts.medium,
-        fontSize: fontSize.xl,
+        fontSize: fontSize.lg,
       },
       selected_month: {
-        backgroundColor: colors.primary,
-        borderColor: colors.primary,
+        backgroundColor: accentColor,
+        borderColor: accentColor,
       },
       selected_month_label: {
         color: '#ffffff',
         fontFamily: fonts.bold,
-        fontSize: fontSize.xl,
+        fontSize: fontSize.lg,
       },
       selected_year: {
-        backgroundColor: colors.primary,
-        borderColor: colors.primary,
+        backgroundColor: accentColor,
+        borderColor: accentColor,
       },
       selected_year_label: {
         color: '#ffffff',
         fontFamily: fonts.bold,
-        fontSize: fontSize.xl,
+        fontSize: fontSize.lg,
       },
       active_year: {
-        borderColor: colors.primaryBright,
+        borderColor: accentColor,
         borderWidth: 1.5,
       },
       active_year_label: {
-        color: colors.primaryBright,
+        color: accentColor,
         fontFamily: fonts.semibold,
-        fontSize: fontSize.xl,
+        fontSize: fontSize.lg,
       },
     }),
-    [defaultStyles],
+    [defaultStyles, accentColor],
   );
 
   function commitIso(iso: string) {
     onChangeIso(iso);
-    setText(formatIsoForDisplay(iso, dateDisplayFormat));
-    setTextError(null);
   }
 
   /** Local today, clamped to min/max when set. */
@@ -249,12 +246,17 @@ export function DateField({
     if (!editable) return;
     const startIso = valueIso || todayIsoLocal();
     setHighlightIso(startIso);
+    setSheetText(
+      valueIso ? formatIsoForDisplay(valueIso, dateDisplayFormat) : '',
+    );
+    setSheetError(null);
     setCalendarKey((k) => k + 1);
     setOpen(true);
   }
 
   function cancelPicker() {
     setOpen(false);
+    setSheetError(null);
   }
 
   /**
@@ -264,6 +266,8 @@ export function DateField({
   function jumpToToday() {
     const iso = todayIsoClamped();
     setHighlightIso(iso);
+    setSheetText(formatIsoForDisplay(iso, dateDisplayFormat));
+    setSheetError(null);
     setCalendarKey((k) => k + 1);
   }
 
@@ -273,24 +277,36 @@ export function DateField({
     if (!iso) return;
     commitIso(iso);
     setOpen(false);
+    setSheetError(null);
   }
 
-  function onChangeText(next: string) {
-    setText(next);
-    setTextError(null);
+  function onSheetTextChange(next: string) {
+    setSheetText(next);
+    setSheetError(null);
+    const trimmed = next.trim();
+    if (!trimmed) return;
+    try {
+      const iso = parseDisplayDateToIso(trimmed, dateDisplayFormat);
+      setHighlightIso(iso);
+    } catch {
+      // Incomplete / invalid while typing — keep prior highlight.
+    }
   }
 
-  function commitText() {
-    const trimmed = text.trim();
+  /** Keyboard Done on type box: valid date → commit + close. */
+  function commitSheetText() {
+    const trimmed = sheetText.trim();
     if (!trimmed) {
-      setTextError('Date is required.');
+      setSheetError('Date is required.');
       return;
     }
     try {
       const iso = parseDisplayDateToIso(trimmed, dateDisplayFormat);
       commitIso(iso);
+      setOpen(false);
+      setSheetError(null);
     } catch (e) {
-      setTextError(
+      setSheetError(
         e instanceof DateFormatError
           ? e.message
           : `Use ${dateDisplayFormat}.`,
@@ -306,7 +322,6 @@ export function DateField({
   /**
    * Field title bracket: days from today for the committed value.
    * e.g. DATE (3 days ago) — only the number is bold.
-   * Optional string `hint` stays after a bullet when both are present.
    */
   const titleHint = useMemo(() => {
     if (!valueIso) return hint;
@@ -336,6 +351,10 @@ export function DateField({
         required={required}
       />
 
+      {/*
+        Shell = fixed 52px View (never put shell chrome on Pressable — Android stretch bug).
+        One full-row press layer covers icon + text (A1). Well/text are visual only.
+      */}
       <View
         style={[
           fieldStyles.shellAffordance,
@@ -347,59 +366,67 @@ export function DateField({
           side="left"
           accentColor={accentColor}
           accentSoft={accentSoft}
-          accessibilityLabel="Open date picker"
-          disabled={!editable}
-          onPress={openPicker}
           iconStyle={styles.calendarGlyph}
         />
-        <TextInput
-          value={text}
-          onChangeText={onChangeText}
-          onBlur={commitText}
-          onSubmitEditing={commitText}
-          editable={editable}
-          placeholder={formatIsoForDisplay('2026-01-05', dateDisplayFormat)}
-          placeholderTextColor={colors.textMuted}
-          autoCapitalize="none"
-          autoCorrect={false}
-          style={fieldStyles.affordanceInput}
-        />
+        <View style={pickerSheetStyles.closedValue} pointerEvents="none">
+          <Text
+            style={[
+              pickerSheetStyles.closedValueText,
+              !displayText && pickerSheetStyles.closedValueMuted,
+            ]}
+            numberOfLines={1}
+          >
+            {displayText || placeholder}
+          </Text>
+        </View>
+        <AppPressable
+          accessibilityRole="button"
+          accessibilityLabel={`${label}${displayText ? `, ${displayText}` : ''}`}
+          disabled={!editable}
+          onPress={openPicker}
+          style={({ pressed }) => [
+            pickerSheetStyles.closedHit,
+            pressed && editable && pickerSheetStyles.closedPressed,
+          ]}
+        >
+          <View style={pickerSheetStyles.closedHitFill} />
+        </AppPressable>
       </View>
-      {textError ? <Text style={styles.error}>{textError}</Text> : null}
 
       <CenteredOverlay
         visible={open}
         onDismiss={cancelPicker}
-        bodyStyle={styles.sheet}
+        bodyStyle={pickerSheetStyles.sheet}
+        motionVariant={motionVariant}
       >
-        <View style={styles.sheetToolbar}>
-          {/* Border on inner View — Android Pressable often drops borderWidth. */}
-          <Pressable
+        <View style={pickerSheetStyles.toolbar}>
+          <Button
+            label="Cancel"
+            variant="warning"
             onPress={cancelPicker}
-            accessibilityRole="button"
-            accessibilityLabel="Cancel"
-            style={({ pressed }) => pressed && styles.toolbarPressed}
-          >
-            <View style={[styles.toolbarPill, styles.toolbarPillCancel]}>
-              <Text style={styles.toolbarCancelLabel}>Cancel</Text>
-            </View>
-          </Pressable>
-
-          <Text style={styles.sheetTitle}>Select date</Text>
-
-          <Pressable
+            style={pickerSheetStyles.toolbarBtn}
+          />
+          <Text style={pickerSheetStyles.title} numberOfLines={1}>
+            Select date
+          </Text>
+          <Button
+            label="Today"
+            variant="light"
             onPress={jumpToToday}
-            accessibilityRole="button"
-            accessibilityLabel="Jump to today"
-            style={({ pressed }) => pressed && styles.toolbarPressed}
-          >
-            <View style={[styles.toolbarPill, styles.toolbarPillToday]}>
-              <Text style={styles.toolbarTodayLabel}>Today</Text>
-            </View>
-          </Pressable>
+            style={pickerSheetStyles.toolbarBtn}
+          />
         </View>
 
-        <View style={styles.calendarWrap}>
+        <PickerSheetTypeField
+          value={sheetText}
+          onChangeText={onSheetTextChange}
+          onSubmitEditing={commitSheetText}
+          placeholder={placeholder}
+          error={sheetError}
+          accessibilityLabel={`${label} text entry`}
+        />
+
+        <View style={[pickerSheetStyles.body, styles.calendarWrap]}>
           <DateTimePicker
             key={calendarKey}
             mode="single"
@@ -450,7 +477,6 @@ function dateTypeToIso(date: DateType): string | null {
 /**
  * Inside FieldLabel brackets — day count is bold; future count is yellow.
  * FieldLabel wraps this in `(…)`.
- * e.g. today · 1 day ago · in 7 Days
  */
 function RelativeDayHintInner({
   relative,
@@ -471,7 +497,6 @@ function RelativeDayHintInner({
     );
   }
 
-  // Future: number in yellow so it reads as “ahead of today”.
   const unit = relative.days === 1 ? 'Day' : 'Days';
   return (
     <>
@@ -487,78 +512,17 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: 1,
   },
-  error: {
-    marginTop: space[6],
-    fontFamily: fonts.medium,
-    fontSize: fontSize.sm,
-    color: colors.moneyNegative,
-  },
-  sheet: {
-    paddingBottom: space[16],
-  },
-  sheetToolbar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: layout.screenHorizontalPadding,
-    paddingVertical: space[12],
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.strokeStrong,
-  },
-  sheetTitle: {
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.xl,
-    color: colors.textSoft,
-  },
-  /** Day count inside the field-title brackets (rest of hint stays regular). */
   relativeDaysBold: {
     fontFamily: fonts.bold,
     fontSize: fontSize.sm,
     color: colors.textSoft,
   },
-  /** Future day count — yellow so “ahead of today” is obvious. */
   relativeDaysFuture: {
     fontFamily: fonts.bold,
     fontSize: fontSize.sm,
     color: colors.btnWarningLabel,
   },
-  /**
-   * Pill shell — border/fill on this View (not Pressable) so Android draws the stroke.
-   * Same recipe as A→Z / Z→A on manage lists.
-   */
-  toolbarPill: {
-    minWidth: space[72],
-    minHeight: space[44],
-    paddingVertical: space[8],
-    paddingHorizontal: space[14],
-    borderRadius: radii.pill,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  toolbarPillCancel: {
-    borderColor: colors.strokeStrong,
-    backgroundColor: colors.surface,
-  },
-  toolbarPillToday: {
-    borderColor: colors.primaryBright,
-    backgroundColor: colors.primarySoft,
-  },
-  toolbarCancelLabel: {
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.xl,
-    color: colors.textMuted,
-  },
-  toolbarTodayLabel: {
-    fontFamily: fonts.bold,
-    fontSize: fontSize.xl,
-    color: colors.primaryBright,
-  },
-  toolbarPressed: {
-    opacity: 0.75,
-  },
   calendarWrap: {
-    paddingHorizontal: layout.screenHorizontalPadding,
     paddingTop: space[8],
   },
 });

@@ -1,4 +1,4 @@
-import { computeVisibleCount } from '../OverflowPillRow';
+import { computeVisibleCount } from '../overflowPillVisibleCount';
 
 describe('computeVisibleCount', () => {
   it('shows all when everything fits', () => {

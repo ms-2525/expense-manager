@@ -59,17 +59,20 @@ export const colors = {
   /**
    * Copilot Money accents (design-app extract) — section chips / Settings groups.
    * Keep soft companions for wells so the dark navy canvas stays readable.
+   * Violet = floating category chip purple (Refero Copilot tags / design-app “purple”).
    */
   accentBlue: '#1c6cff',
   accentGreen: '#00cc4b',
   accentOrange: '#f68002',
   accentPink: '#ff33aa',
   accentRed: '#ff4433',
+  accentPurple: '#c084fc',
   accentBlueSoft: 'rgba(28, 108, 255, 0.18)',
   accentGreenSoft: 'rgba(0, 204, 75, 0.14)',
   accentOrangeSoft: 'rgba(246, 128, 2, 0.16)',
   accentPinkSoft: 'rgba(255, 51, 170, 0.14)',
   accentRedSoft: 'rgba(255, 68, 51, 0.14)',
+  accentPurpleSoft: 'rgba(192, 132, 252, 0.16)',
   /**
    * Switch — on/off must read as different states at a glance.
    * Off: dark well + muted thumb (inactive).
@@ -151,6 +154,52 @@ export const radii = {
   /** Compact icon wells / chips / fields */
   sm: 12,
   md: 14,
+} as const;
+
+/**
+ * Diagonal card fills (prototype master-scope / manage rows).
+ * Use via `GradientSurface` + `expo-linear-gradient` — RN cannot paint CSS gradients on View.
+ *
+ * | variant | Use |
+ * |---------|-----|
+ * | custom  | User masters, account cards, default list chrome |
+ * | system  | System rows (Others, system account types) — cooler slate, not navy-blue |
+ * | surface | Generic elevated panels (Settings group shells) |
+ *
+ * Direction ≈ CSS `linear-gradient(145deg, …)` → top-left → bottom-right.
+ */
+export const cardGradients = {
+  custom: {
+    colors: ['rgba(20, 52, 95, 0.98)', 'rgba(8, 27, 54, 1)'] as const,
+    borderColor: 'rgba(77, 163, 255, 0.38)',
+    start: { x: 0, y: 0 } as const,
+    end: { x: 1, y: 1 } as const,
+  },
+  system: {
+    colors: ['rgba(72, 82, 100, 0.42)', 'rgba(36, 44, 58, 0.88)'] as const,
+    borderColor: 'rgba(127, 139, 164, 0.42)',
+    start: { x: 0, y: 0 } as const,
+    end: { x: 1, y: 1 } as const,
+  },
+  surface: {
+    colors: ['rgba(15, 42, 82, 0.96)', 'rgba(8, 27, 54, 0.99)'] as const,
+    borderColor: colors.strokeStrong,
+    start: { x: 0, y: 0 } as const,
+    end: { x: 1, y: 1 } as const,
+  },
+} as const;
+
+export type CardGradientVariant = keyof typeof cardGradients;
+
+/**
+ * Full-screen canvas wash (prototype phone shell).
+ * Subtle vertical lift at top → deep navy — do not use strong radial page glow in-app.
+ */
+export const screenCanvasGradient = {
+  colors: [colors.backgroundElevated, colors.background, '#00050d'] as const,
+  locations: [0, 0.28, 1] as const,
+  start: { x: 0.5, y: 0 } as const,
+  end: { x: 0.5, y: 1 } as const,
 } as const;
 
 /**

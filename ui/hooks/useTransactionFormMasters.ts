@@ -1,0 +1,207 @@
+/**
+ * Shared master + profile load for new/edit transaction screens.
+ * Reloads on focus (gear → Settings → Back) without remounting the form.
+ */
+
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
+
+import {
+  DEFAULT_DATE_DISPLAY_FORMAT,
+  DEFAULT_TIME_DISPLAY_FORMAT,
+  type DateDisplayFormat,
+  type TimeDisplayFormat,
+} from '@/domain/dates';
+import type { MasterScope } from '@/domain/masters';
+import {
+  DEFAULT_AMOUNT_DISPLAY_FORMAT,
+  type AmountDisplayFormat,
+} from '@/domain/money';
+import {
+  getMasterScopeMap,
+  getTransaction,
+  listAccounts,
+  listAllSubcategories,
+  listCashbackRates,
+  listCategories,
+  listPayees,
+  listPaymentModes,
+  listTags,
+  openAppDatabase,
+  peekNextDisplayTxnId,
+  type Account,
+  type CashbackRate,
+  type Category,
+  type Payee,
+  type PaymentMode,
+  type Subcategory,
+  type Tag,
+  type Transaction,
+} from '@/storage/local';
+import { getUserProfile } from '@/storage/local/profile';
+import { useDataMode } from '@/storage/mode/DataModeContext';
+import type { MasterScopeMap } from '@/ui/components/TransactionForm';
+import {
+  listOptsForMasterScope,
+  resolveSubcategoryListScope,
+  titleWithTxnId,
+} from '@/ui/hooks/transactionFormMastersUtils';
+
+export type { MasterScopeMap };
+export { titleWithTxnId, resolveSubcategoryListScope };
+
+export type UseTransactionFormMastersOptions = {
+  /** Peek next T-id for new-transaction header (not used on edit). */
+  previewNextDisplayId?: boolean;
+  /** When set, loads the transaction once (edit screen). */
+  transactionId?: string;
+};
+
+function listOpts(scope: MasterScope) {
+  return listOptsForMasterScope(scope);
+}
+
+export function useTransactionFormMasters(
+  options: UseTransactionFormMastersOptions = {},
+) {
+  const { previewNextDisplayId = false, transactionId } = options;
+  const { userId } = useDataMode();
+
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [subcategories, setSubcategories] = useState<Subcategory[]>([]);
+  const [paymentModes, setPaymentModes] = useState<PaymentMode[]>([]);
+  const [payees, setPayees] = useState<Payee[]>([]);
+  const [tags, setTags] = useState<Tag[]>([]);
+  const [cashbackRates, setCashbackRates] = useState<CashbackRate[]>([]);
+  const [masterScopes, setMasterScopes] = useState<MasterScopeMap | null>(null);
+  const [currencySymbol, setCurrencySymbol] = useState('₹');
+  const [dateDisplayFormat, setDateDisplayFormat] =
+    useState<DateDisplayFormat>(DEFAULT_DATE_DISPLAY_FORMAT);
+  const [timeDisplayFormat, setTimeDisplayFormat] =
+    useState<TimeDisplayFormat>(DEFAULT_TIME_DISPLAY_FORMAT);
+  const [amountDisplayFormat, setAmountDisplayFormat] =
+    useState<AmountDisplayFormat>(DEFAULT_AMOUNT_DISPLAY_FORMAT);
+  const [nextDisplayId, setNextDisplayId] = useState<string | null>(null);
+  const [transaction, setTransaction] = useState<Transaction | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      (async () => {
+        if (!userId) {
+          if (!cancelled) {
+            setLoadError('Profile not ready.');
+            setLoading(false);
+          }
+          return;
+        }
+        if (transactionId !== undefined && !transactionId) {
+          if (!cancelled) {
+            setLoadError('Missing transaction or profile.');
+            setLoading(false);
+          }
+          return;
+        }
+        try {
+          const db = await openAppDatabase();
+          const scopes = await getMasterScopeMap(db, userId);
+          const subScope = resolveSubcategoryListScope(scopes);
+
+          const masterLoads = Promise.all([
+            listAccounts(db, userId),
+            listCategories(db, userId, listOpts(scopes.category)),
+            listAllSubcategories(db, userId, listOpts(subScope)),
+            listPaymentModes(db, userId, listOpts(scopes.payment_mode)),
+            listPayees(db, userId, listOpts(scopes.payee)),
+            listTags(db, userId, listOpts(scopes.tag)),
+            listCashbackRates(db, userId, listOpts(scopes.cashback_rate)),
+            getUserProfile(db, userId),
+            previewNextDisplayId
+              ? peekNextDisplayTxnId(db, userId)
+              : Promise.resolve(null),
+            transactionId
+              ? getTransaction(db, userId, transactionId)
+              : Promise.resolve(null),
+          ]);
+
+          const [
+            accts,
+            cats,
+            subs,
+            modes,
+            payeeList,
+            tagList,
+            rates,
+            profile,
+            upcomingId,
+            txnRow,
+          ] = await masterLoads;
+
+          if (cancelled) return;
+
+          if (transactionId && !txnRow) {
+            setLoadError('Transaction not found.');
+            setTransaction(null);
+            setLoading(false);
+            return;
+          }
+
+          setAccounts(accts);
+          setCategories(cats);
+          setSubcategories(subs);
+          setPaymentModes(modes);
+          setPayees(payeeList);
+          setTags(tagList);
+          setCashbackRates(rates);
+          setMasterScopes(scopes);
+          if (previewNextDisplayId) {
+            setNextDisplayId(upcomingId);
+          }
+          if (txnRow) {
+            setTransaction((prev) => prev ?? txnRow);
+          }
+          if (profile) {
+            setCurrencySymbol(profile.currencySymbol);
+            setDateDisplayFormat(profile.dateDisplayFormat);
+            setTimeDisplayFormat(profile.timeDisplayFormat);
+            setAmountDisplayFormat(profile.amountDisplayFormat);
+          }
+          setLoadError(null);
+          setLoading(false);
+        } catch (e) {
+          if (!cancelled) {
+            setLoadError(
+              e instanceof Error ? e.message : 'Could not load form data.',
+            );
+            setLoading(false);
+          }
+        }
+      })();
+      return () => {
+        cancelled = true;
+      };
+    }, [userId, previewNextDisplayId, transactionId]),
+  );
+
+  return {
+    accounts,
+    categories,
+    subcategories,
+    paymentModes,
+    payees,
+    tags,
+    cashbackRates,
+    masterScopes,
+    currencySymbol,
+    dateDisplayFormat,
+    timeDisplayFormat,
+    amountDisplayFormat,
+    nextDisplayId,
+    transaction,
+    loading,
+    loadError,
+  };
+}

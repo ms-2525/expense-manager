@@ -17,13 +17,18 @@
     "@expo/vector-icons": "^15.0.2",
     "@react-native-async-storage/async-storage": "2.2.0",
     "date-fns": "^4.4.0",
+    "exceljs": "^4.4.0",
     "expo": "~57.0.9",
     "expo-constants": "~57.0.8",
     "expo-crypto": "~57.0.1",
     "expo-dev-client": "~57.0.10",
+    "expo-document-picker": "~57.0.1",
+    "expo-file-system": "~57.0.1",
     "expo-font": "~57.0.1",
+    "expo-linear-gradient": "^57.0.1",
     "expo-linking": "~57.0.4",
     "expo-router": "~57.0.9",
+    "expo-sharing": "~57.0.8",
     "expo-splash-screen": "~57.0.5",
     "expo-sqlite": "~57.0.1",
     "expo-status-bar": "~57.0.1",
@@ -56,6 +61,9 @@
   },
   "jest": {
     "preset": "jest-expo",
+    "setupFilesAfterEnv": [
+      "<rootDir>/jest.setup.js"
+    ],
     "testMatch": [
       "**/__tests__/**/*.(test|spec).(ts|tsx)"
     ],

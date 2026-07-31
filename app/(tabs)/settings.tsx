@@ -3,28 +3,31 @@ import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { useCallback, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { AppPressable } from '@/ui/components/AppPressable';
 
 import {
   DEFAULT_DATE_DISPLAY_FORMAT,
   DEFAULT_TIME_DISPLAY_FORMAT,
   formatHmForDisplay,
   formatIsoForDisplay,
-  TIME_DISPLAY_FORMAT_LABELS,
   type DateDisplayFormat,
   type TimeDisplayFormat,
 } from '@/domain/dates';
 import {
-  AMOUNT_DISPLAY_FORMAT_LABELS,
   DEFAULT_AMOUNT_DISPLAY_FORMAT,
   type AmountDisplayFormat,
 } from '@/domain/money';
 import {
+  AMOUNT_DISPLAY_FORMAT_LABELS,
+  TIME_DISPLAY_FORMAT_LABELS,
+} from '@/ui/presentation';
+import {
+  getMasterScopeMap,
   listAccounts,
   listAccountTypes,
   listCashbackRates,
@@ -33,11 +36,13 @@ import {
   listPaymentModes,
   listTags,
   openAppDatabase,
+  type MasterScope,
 } from '@/storage/local';
 import { getUserProfile } from '@/storage/local/profile';
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import { AppHeader } from '@/ui/components/AppHeader';
 import { useTabBarScrollPadding } from '@/ui/components/FloatingTabBar';
+import { GradientSurface } from '@/ui/components/GradientSurface';
 import { Screen } from '@/ui/components/Screen';
 import {
   colors,
@@ -77,6 +82,7 @@ export default function SettingsScreen() {
   const [tagSummary, setTagSummary] = useState('—');
   const [payeeSummary, setPayeeSummary] = useState('—');
   const [cashbackSummary, setCashbackSummary] = useState('—');
+  const [scopeSummary, setScopeSummary] = useState('—');
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
@@ -95,6 +101,7 @@ export default function SettingsScreen() {
         tags,
         payees,
         cashbackRates,
+        scopes,
       ] = await Promise.all([
         getUserProfile(db, userId),
         listAccountTypes(db, userId),
@@ -104,6 +111,7 @@ export default function SettingsScreen() {
         listTags(db, userId),
         listPayees(db, userId),
         listCashbackRates(db, userId),
+        getMasterScopeMap(db, userId),
       ]);
       if (profile) {
         setDateFormat(profile.dateDisplayFormat);
@@ -120,6 +128,16 @@ export default function SettingsScreen() {
       setPayeeSummary(countLabel(payees.length, 'payee', 'payees'));
       setCashbackSummary(
         countLabel(cashbackRates.length, 'rate', 'rates'),
+      );
+      const individualCount = (
+        Object.values(scopes) as MasterScope[]
+      ).filter((s) => s === 'individual').length;
+      setScopeSummary(
+        individualCount === 0
+          ? 'All Global'
+          : individualCount === 6
+            ? 'All Individual'
+            : `${individualCount} Individual`,
       );
     } finally {
       setLoading(false);
@@ -271,6 +289,15 @@ export default function SettingsScreen() {
               detail="Quick-pick percentages on expense and income"
               onPress={() => router.push('/settings/cashback-rates' as Href)}
             />
+            <View style={styles.divider} />
+            <SettingsRow
+              accent={settingsSectionAccents.masters}
+              icon="git-branch-outline"
+              title="Master scope"
+              value={scopeSummary}
+              detail="Global vs Individual list for each master type"
+              onPress={() => router.push('/settings/master-scope' as Href)}
+            />
           </SettingsGroup>
 
           <SettingsGroup
@@ -313,14 +340,9 @@ function SettingsGroup({
   return (
     <>
       <Text style={[styles.groupLabel, { color: accent.solid }]}>{label}</Text>
-      <View
-        style={[
-          styles.group,
-          {
-            borderColor: accent.border,
-            backgroundColor: colors.surface,
-          },
-        ]}
+      <GradientSurface
+        variant="surface"
+        style={[styles.group, { borderColor: accent.border }]}
       >
         {/* Soft left wash of the section accent (Copilot chip energy, subdued). */}
         <View
@@ -328,7 +350,7 @@ function SettingsGroup({
           style={[styles.groupAccentWash, { backgroundColor: accent.soft }]}
         />
         {children}
-      </View>
+      </GradientSurface>
     </>
   );
 }
@@ -410,14 +432,14 @@ function SettingsRow({
 
   if (navigable) {
     return (
-      <Pressable
+      <AppPressable
         accessibilityRole="button"
         accessibilityLabel={`${title}, ${value}`}
         onPress={onPress}
         style={({ pressed }) => pressed && styles.rowPressed}
       >
         {content}
-      </Pressable>
+      </AppPressable>
     );
   }
 
@@ -443,10 +465,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   group: {
-    borderRadius: radii.card,
-    borderWidth: 1.5,
     marginBottom: space[20],
-    overflow: 'hidden',
     position: 'relative',
   },
   groupAccentWash: {

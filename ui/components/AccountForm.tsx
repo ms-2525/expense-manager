@@ -334,27 +334,25 @@ export function AccountForm({
       />
 
       {/* Outside KeyboardAwareScroll; Modal portals via OverlayHost. */}
-      {calcField != null ? (
-        <AmountCalculator
-          visible
-          seedValue={
-            calcField === 'openingBalance'
-              ? values.openingBalance
-              : values.creditLimit
+      <AmountCalculator
+        visible={calcField != null}
+        seedValue={
+          calcField === 'creditLimit'
+            ? values.creditLimit
+            : values.openingBalance
+        }
+        amountDisplayFormat={amountDisplayFormat}
+        currencySymbol={currencySymbol}
+        onConfirm={(next) => {
+          if (calcField === 'openingBalance') {
+            patch({ openingBalance: next });
+          } else if (calcField === 'creditLimit') {
+            patch({ creditLimit: next });
           }
-          amountDisplayFormat={amountDisplayFormat}
-          currencySymbol={currencySymbol}
-          onConfirm={(next) => {
-            if (calcField === 'openingBalance') {
-              patch({ openingBalance: next });
-            } else {
-              patch({ creditLimit: next });
-            }
-            setCalcField(null);
-          }}
-          onDiscard={() => setCalcField(null)}
-        />
-      ) : null}
+          setCalcField(null);
+        }}
+        onDiscard={() => setCalcField(null)}
+      />
     </View>
   );
 }

@@ -34,7 +34,6 @@ export {
   nowLocalTimeHm,
   parseTimeToHm,
   partsToHm,
-  TIME_DISPLAY_FORMAT_LABELS,
   TIME_DISPLAY_FORMATS,
   timeInputPlaceholder,
   TRANSACTION_TIME_PATTERN,
@@ -58,3 +57,10 @@ export {
   requirePaymentGraceDays,
   statementCloseParts,
 } from './paymentGrace';
+
+export {
+  homePeriodRange,
+  isoDateInInclusiveRange,
+  type HomePeriodKey,
+  type HomePeriodRange,
+} from './homePeriod';

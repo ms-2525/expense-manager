@@ -72,6 +72,7 @@ export {
   createCategory,
   deleteCategory,
   ensureSystemOthersCategories,
+  ensureSystemOthersForAccount,
   getCategory,
   getOthersCategory,
   listCategories,
@@ -80,6 +81,7 @@ export {
   updateCategory,
   type Category,
   type CategoryInput,
+  type CategoryListOpts,
 } from './categories';
 export {
   countTransactionsUsingSubcategory,
@@ -148,6 +150,19 @@ export {
   type CashbackRate,
   type CashbackRateInput,
 } from './cashbackRates';
+export {
+  getMasterScope,
+  getMasterScopeMap,
+  listMasterScopes,
+  setMasterScopeRow,
+  type MasterScopeSetting,
+} from './masterScope';
+export {
+  convertMasterScope,
+  getScopeConversionPreview,
+} from './masterScopeConversion';
+export type { MasterListOpts } from './masterListWhere';
+export type { MasterScope, MasterType } from '@/domain/masters';
 export { newId, nowIso } from './ids';
 export {
   isUniqueConstraintError,
@@ -168,12 +183,14 @@ export {
   getTransaction,
   peekNextDisplayTxnId,
   listAccountCurrentBalances,
+  listAccountPeriodStatLines,
   listTransactionsForAccount,
   transactionInputSchema,
   transactionToLedgerDelta,
   updateTransaction,
   type AccountLedger,
   type AccountLedgerLine,
+  type AccountPeriodStatLine,
   type Transaction,
   type TransactionInput,
   type TransactionStatus,

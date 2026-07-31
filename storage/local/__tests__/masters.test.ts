@@ -394,27 +394,38 @@ function createMemoryDb() {
       }
 
       if (sql.startsWith('INSERT INTO payment_modes')) {
-        const [id, userId, name, icon, sortOrder, createdAt, updatedAt] =
-          params as [
-            string,
-            string,
-            string,
-            string | null,
-            number,
-            string,
-            string,
-          ];
+        // id, user_id, name, account_id, icon, sort_order, created_at, updated_at
+        const [
+          id,
+          userId,
+          name,
+          accountId,
+          icon,
+          sortOrder,
+          createdAt,
+          updatedAt,
+        ] = params as [
+          string,
+          string,
+          string,
+          string | null,
+          string | null,
+          number,
+          string,
+          string,
+        ];
         const dup = modes.some(
           (m) =>
             m.user_id === userId &&
-            m.name.toLowerCase() === name.toLowerCase(),
+            m.name.toLowerCase() === name.toLowerCase() &&
+            m.account_id === accountId,
         );
         if (dup) throw new Error('UNIQUE constraint failed');
         modes.push({
           id,
           user_id: userId,
           name,
-          account_id: null,
+          account_id: accountId,
           icon,
           sort_order: sortOrder,
           created_at: createdAt,
@@ -424,34 +435,8 @@ function createMemoryDb() {
       }
 
       if (sql.startsWith('INSERT INTO tags')) {
-        const [id, userId, name, sortOrder, createdAt, updatedAt] = params as [
-          string,
-          string,
-          string,
-          number,
-          string,
-          string,
-        ];
-        const dup = tags.some(
-          (t) =>
-            t.user_id === userId &&
-            t.name.toLowerCase() === name.toLowerCase(),
-        );
-        if (dup) throw new Error('UNIQUE constraint failed');
-        tags.push({
-          id,
-          user_id: userId,
-          name,
-          account_id: null,
-          sort_order: sortOrder,
-          created_at: createdAt,
-          updated_at: updatedAt,
-        });
-        return { changes: 1, lastInsertRowId: 0 };
-      }
-
-      if (sql.startsWith('INSERT INTO payees')) {
-        const [id, userId, name, icon, sortOrder, createdAt, updatedAt] =
+        // id, user_id, name, account_id, sort_order, created_at, updated_at
+        const [id, userId, name, accountId, sortOrder, createdAt, updatedAt] =
           params as [
             string,
             string,
@@ -461,17 +446,58 @@ function createMemoryDb() {
             string,
             string,
           ];
+        const dup = tags.some(
+          (t) =>
+            t.user_id === userId &&
+            t.name.toLowerCase() === name.toLowerCase() &&
+            t.account_id === accountId,
+        );
+        if (dup) throw new Error('UNIQUE constraint failed');
+        tags.push({
+          id,
+          user_id: userId,
+          name,
+          account_id: accountId,
+          sort_order: sortOrder,
+          created_at: createdAt,
+          updated_at: updatedAt,
+        });
+        return { changes: 1, lastInsertRowId: 0 };
+      }
+
+      if (sql.startsWith('INSERT INTO payees')) {
+        // id, user_id, name, account_id, icon, sort_order, created_at, updated_at
+        const [
+          id,
+          userId,
+          name,
+          accountId,
+          icon,
+          sortOrder,
+          createdAt,
+          updatedAt,
+        ] = params as [
+          string,
+          string,
+          string,
+          string | null,
+          string | null,
+          number,
+          string,
+          string,
+        ];
         const dup = payees.some(
           (p) =>
             p.user_id === userId &&
-            p.name.toLowerCase() === name.toLowerCase(),
+            p.name.toLowerCase() === name.toLowerCase() &&
+            p.account_id === accountId,
         );
         if (dup) throw new Error('UNIQUE constraint failed');
         payees.push({
           id,
           user_id: userId,
           name,
-          account_id: null,
+          account_id: accountId,
           icon,
           sort_order: sortOrder,
           created_at: createdAt,

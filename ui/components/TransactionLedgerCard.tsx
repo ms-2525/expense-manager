@@ -1,22 +1,25 @@
 /**
- * Account ledger row — Option E split layout (prototype/ledger-list/option-e.html).
- * Left: type + category + pills + notes. Right: signed amount + running balance.
+ * Account ledger row — Option E split layout inside a bordered surface card
+ * (Ivy-inspired separation: each txn reads as its own block).
  */
 
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import {StyleSheet, Text, View } from 'react-native';
+import { AppPressable } from '@/ui/components/AppPressable';
 
 import {
   formatMoneyMinor,
   formatSignedMoneyMinor,
   type AmountDisplayFormat,
-  type MoneyColorRole,
 } from '@/domain/money';
 import type { AccountLedgerLine } from '@/storage/local';
+import { moneyColorRoleForSigned, type MoneyColorRole } from '@/ui/presentation';
 import {
   ledgerCategoryTitle,
   ledgerKindLabel,
   ledgerPills,
 } from '@/ui/components/transactionLedgerRow';
+import { LeadingEmoji } from '@/ui/components/LeadingEmoji';
+import { resolveMasterEmoji } from '@/ui/emoji/masterEmoji';
 import {
   colors,
   fonts,
@@ -71,17 +74,52 @@ export function TransactionLedgerCard({
   const title = ledgerCategoryTitle(line);
   const notes = line.remarks?.trim() ?? '';
   const pills = ledgerPills(line);
+  const catEmoji =
+    line.type !== 'transfer' ? resolveMasterEmoji(line.categoryIcon) : null;
+  const subEmoji =
+    line.type !== 'transfer' ? resolveMasterEmoji(line.subcategoryIcon) : null;
+  const catName =
+    line.type !== 'transfer' ? (line.categoryName?.trim() ?? '') : '';
+  const subName =
+    line.type !== 'transfer' ? (line.subcategoryName?.trim() ?? '') : '';
+  const showCatSubIcons = line.type !== 'transfer' && (catName || subName);
 
   return (
-    <Pressable
+    <AppPressable
       accessibilityRole="button"
       onPress={onPress}
-      style={({ pressed }) => pressed && styles.pressed}
+      style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
       <View style={styles.row}>
         <View style={[styles.story, { borderLeftColor: flow.solid }]}>
           <Text style={[styles.kind, { color: flow.solid }]}>{kind}</Text>
-          {title ? (
+          {showCatSubIcons ? (
+            <View style={styles.titleRow}>
+              {catName ? (
+                <View style={styles.titlePart}>
+                  {catEmoji ? (
+                    <LeadingEmoji emoji={catEmoji} style={styles.masterGlyph} />
+                  ) : null}
+                  <Text style={styles.title} numberOfLines={1}>
+                    {catName}
+                  </Text>
+                </View>
+              ) : null}
+              {catName && subName ? (
+                <Text style={styles.titleSep}> : </Text>
+              ) : null}
+              {subName ? (
+                <View style={styles.titlePart}>
+                  {subEmoji ? (
+                    <LeadingEmoji emoji={subEmoji} style={styles.masterGlyph} />
+                  ) : null}
+                  <Text style={styles.title} numberOfLines={1}>
+                    {subName}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+          ) : title ? (
             <Text style={styles.title} numberOfLines={1}>
               {title}
             </Text>
@@ -120,7 +158,10 @@ export function TransactionLedgerCard({
 
         <View style={styles.amountCol}>
           <Text
-            style={[styles.amount, { color: moneyColor(amount.colorRole) }]}
+            style={[
+              styles.amount,
+              { color: moneyColor(moneyColorRoleForSigned(amount.minor)) },
+            ]}
             numberOfLines={1}
             adjustsFontSizeToFit
             minimumFontScale={0.7}
@@ -133,15 +174,23 @@ export function TransactionLedgerCard({
             adjustsFontSizeToFit
             minimumFontScale={0.7}
           >
-            {balance.text}
+            ({balance.text})
           </Text>
         </View>
       </View>
-    </Pressable>
+    </AppPressable>
   );
 }
 
 const styles = StyleSheet.create({
+  card: {
+    marginHorizontal: layout.screenHorizontalPadding,
+    borderRadius: radii.md,
+    borderWidth: 1.5,
+    borderColor: colors.strokeStrong,
+    backgroundColor: colors.surface,
+    overflow: 'hidden',
+  },
   pressed: {
     opacity: 0.88,
   },
@@ -150,11 +199,8 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: space[10],
     paddingVertical: space[10],
-    paddingRight: layout.screenHorizontalPadding,
-    paddingLeft: layout.screenHorizontalPadding,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.stroke,
-    backgroundColor: colors.background,
+    paddingRight: space[10],
+    paddingLeft: space[10],
   },
   story: {
     flex: 1,
@@ -169,11 +215,36 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     letterSpacing: 0.45,
   },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'nowrap',
+    minWidth: 0,
+    flexShrink: 1,
+  },
+  titlePart: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[4],
+    flexShrink: 1,
+    minWidth: 0,
+  },
+  masterGlyph: {
+    fontSize: fontSize.lg,
+    lineHeight: fontSize.lg + 2,
+  },
+  titleSep: {
+    fontFamily: fonts.semibold,
+    fontSize: fontSize.body,
+    color: colors.textMuted,
+    flexShrink: 0,
+  },
   title: {
     fontFamily: fonts.semibold,
     fontSize: fontSize.body,
     color: colors.textPrimary,
     lineHeight: fontSize.body + 2,
+    flexShrink: 1,
   },
   pillRow: {
     flexDirection: 'row',
@@ -230,7 +301,7 @@ const styles = StyleSheet.create({
   balance: {
     fontFamily: fonts.medium,
     fontSize: fontSize.sm,
-    color: colors.accentOrange,
+    color: colors.accentPurple,
     marginTop: space[2],
     textAlign: 'right',
   },

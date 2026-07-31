@@ -1,5 +1,5 @@
 /**
- * Pure masters helpers (PRD §12 / §12.7).
+ * Pure masters helpers (PRD §12 / §12.7 / §12.8).
  * No I/O — storage owns SQLite cascades.
  */
 
@@ -7,12 +7,19 @@ export const SYSTEM_CATEGORY_NAME = 'Others' as const;
 
 export type CategoryKind = 'income' | 'expense';
 
-export type MasterType =
-  | 'category'
-  | 'subcategory'
-  | 'payment_mode'
-  | 'tag'
-  | 'payee';
+export {
+  MASTER_TYPES,
+  cashbackRateIdentityKey,
+  categoryIdentityKey,
+  filterMastersForScope,
+  nameIdentityKey,
+  pickMergeSurvivors,
+  resolveMasterOwnerAccountId,
+  subcategoryIdentityKey,
+  type MasterScope,
+  type MasterType,
+  type TxnTypeForMasters,
+} from './scope';
 
 /** System Others: not editable, not deletable, no subcategories. */
 export function isSystemOthersCategory(row: {

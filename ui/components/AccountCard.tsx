@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
+import { AppPressable } from '@/ui/components/AppPressable';
 
 import {
   DEFAULT_DATE_DISPLAY_FORMAT,
@@ -16,6 +17,7 @@ import {
   EmojiIcon,
   resolveAccountEmoji,
 } from '@/ui/components/EmojiIcon';
+import { GradientSurface } from '@/ui/components/GradientSurface';
 import { MoneyText } from '@/ui/components/MoneyText';
 import {
   colors,
@@ -54,7 +56,7 @@ type AccountCardProps = {
   onPress: () => void;
   /**
    * `list` — manage / settings row.
-   * `home` — richer card with period I/E/T slots (zeros until ticket 08).
+   * `home` — richer card with period I/E/T slots.
    */
   variant?: 'list' | 'home';
   /**
@@ -66,6 +68,15 @@ type AccountCardProps = {
    * ISO date of last transaction (Home). Null / missing → “No transactions”.
    */
   lastTransactionDate?: string | null;
+  /** Period income / expense / transfer for Home (signed account deltas). */
+  periodStats?: {
+    incomeMinor: number;
+    incomeCount: number;
+    expenseMinor: number;
+    expenseCount: number;
+    transferMinor: number;
+    transferCount: number;
+  };
 };
 
 /**
@@ -82,6 +93,7 @@ export function AccountCard({
   variant = 'list',
   showType = true,
   lastTransactionDate = null,
+  periodStats,
 }: AccountCardProps) {
   const asOfLabel = (() => {
     try {
@@ -110,13 +122,13 @@ export function AccountCard({
 
   if (variant === 'home') {
     return (
-      <Pressable
+      <AppPressable
         accessibilityRole="button"
         accessibilityLabel={`${account.name}${a11yType}`}
         onPress={onPress}
         style={({ pressed }) => pressed && styles.pressed}
       >
-        <View style={styles.card}>
+        <GradientSurface variant="custom" borderRadius={radii.md} style={styles.card}>
           <View style={styles.topRow}>
             <View style={styles.identity}>
               <EmojiIcon emoji={emoji} size="sm" />
@@ -162,40 +174,43 @@ export function AccountCard({
             <View style={styles.statsRow}>
               <StatCell
                 label="Income"
-                amountMinor={0}
+                amountMinor={periodStats?.incomeMinor ?? 0}
+                count={periodStats?.incomeCount ?? 0}
                 currencySymbol={currencySymbol}
                 amountDisplayFormat={amountDisplayFormat}
                 tone="positive"
               />
               <StatCell
                 label="Expense"
-                amountMinor={0}
+                amountMinor={periodStats?.expenseMinor ?? 0}
+                count={periodStats?.expenseCount ?? 0}
                 currencySymbol={currencySymbol}
                 amountDisplayFormat={amountDisplayFormat}
                 tone="negative"
               />
               <StatCell
                 label="Transfer"
-                amountMinor={0}
+                amountMinor={periodStats?.transferMinor ?? 0}
+                count={periodStats?.transferCount ?? 0}
                 currencySymbol={currencySymbol}
                 amountDisplayFormat={amountDisplayFormat}
                 tone="neutral"
               />
             </View>
           </View>
-        </View>
-      </Pressable>
+        </GradientSurface>
+      </AppPressable>
     );
   }
 
   return (
-    <Pressable
+    <AppPressable
       accessibilityRole="button"
       accessibilityLabel={`${account.name}${a11yType}, ${balanceHint}`}
       onPress={onPress}
       style={({ pressed }) => pressed && styles.pressed}
     >
-      <View style={styles.card}>
+      <GradientSurface variant="custom" borderRadius={radii.md} style={styles.card}>
         <View style={styles.topRow}>
           <View style={styles.identity}>
             <EmojiIcon emoji={emoji} size="sm" />
@@ -232,20 +247,22 @@ export function AccountCard({
             />
           </View>
         </View>
-      </View>
-    </Pressable>
+      </GradientSurface>
+    </AppPressable>
   );
 }
 
 function StatCell({
   label,
   amountMinor,
+  count,
   currencySymbol,
   amountDisplayFormat,
   tone,
 }: {
   label: string;
   amountMinor: number;
+  count: number;
   currencySymbol: string;
   amountDisplayFormat: AmountDisplayFormat;
   tone: 'positive' | 'negative' | 'neutral';
@@ -261,6 +278,7 @@ function StatCell({
     currencySymbol,
     amountDisplayFormat,
   );
+  const txnLabel = count === 1 ? '1 txn' : `${count} txns`;
 
   return (
     <View style={styles.metricWell}>
@@ -274,7 +292,7 @@ function StatCell({
       >
         {formatted.text}
       </Text>
-      <Text style={styles.statCount}>0 txns</Text>
+      <Text style={styles.statCount}>{txnLabel}</Text>
     </View>
   );
 }
@@ -300,16 +318,12 @@ const styles = StyleSheet.create({
     opacity: 0.88,
   },
   /**
-   * Full card chrome on a View (not Pressable) so Android draws the stroke
-   * on all four sides — same approach as Settings → Accounts rows.
-   * Compact padding so more accounts fit on Home.
+   * Full card chrome on GradientSurface (not Pressable) so Android draws the
+   * stroke on all four sides. Compact padding so more accounts fit on Home.
+   * Fill/border from `cardGradients.custom`.
    */
   card: {
     gap: space[6],
-    borderRadius: radii.md,
-    backgroundColor: colors.surface,
-    borderWidth: 1.5,
-    borderColor: colors.strokeStrong,
     paddingVertical: space[10],
     paddingHorizontal: space[10],
   },

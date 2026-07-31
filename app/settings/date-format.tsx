@@ -13,11 +13,11 @@ import {
   DEFAULT_TIME_DISPLAY_FORMAT,
   formatHmForDisplay,
   formatIsoForDisplay,
-  TIME_DISPLAY_FORMAT_LABELS,
   TIME_DISPLAY_FORMATS,
   type DateDisplayFormat,
   type TimeDisplayFormat,
 } from '@/domain/dates';
+import { TIME_DISPLAY_FORMAT_LABELS } from '@/ui/presentation';
 import { openAppDatabase } from '@/storage/local';
 import {
   getUserProfile,

@@ -9,7 +9,6 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import {
   ActivityIndicator,
   Keyboard,
-  Pressable,
   StyleSheet,
   Text,
   View,
@@ -21,12 +20,14 @@ import Animated, {
   useAnimatedRef,
 } from 'react-native-reanimated';
 import type { SortableGridDragEndParams } from 'react-native-sortables';
+import { AppPressable } from '@/ui/components/AppPressable';
 
 import type { CategoryKind } from '@/domain/masters';
 import {
   countTransactionsUsingSubcategory,
   createSubcategory,
   deleteSubcategory,
+  getMasterScope,
   listAllSubcategories,
   listCategories,
   openAppDatabase,
@@ -56,6 +57,7 @@ import {
 import { resolveMasterEmoji } from '@/ui/emoji/masterEmoji';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
 import { useReorderWriteChain } from '@/ui/hooks/useReorderWriteChain';
+import { MasterAccountPicker } from '@/ui/masters/MasterAccountPicker';
 import {
   colors,
   fonts,
@@ -82,9 +84,16 @@ export default function SubcategoriesScreen() {
   const navigation = useNavigation();
   const { userId } = useDataMode();
   const { showNotice, showError, noticeDialog } = useNoticeDialog();
-  const params = useLocalSearchParams<{ categoryId?: string }>();
+  const params = useLocalSearchParams<{
+    categoryId?: string;
+    accountId?: string;
+  }>();
   const paramCategoryId =
     typeof params.categoryId === 'string' ? params.categoryId : '';
+  const accountId =
+    typeof params.accountId === 'string' && params.accountId.length > 0
+      ? params.accountId
+      : undefined;
   const scrollableRef = useAnimatedRef<Animated.ScrollView>();
   /** Content Y offsets for category boxes (for scroll-into-view from Categories). */
   const groupYRef = useRef<Record<string, number>>({});
@@ -96,6 +105,7 @@ export default function SubcategoriesScreen() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [needsAccountPicker, setNeedsAccountPicker] = useState(false);
   const [editor, setEditor] = useState<EditorState>(null);
   const [editName, setEditName] = useState('');
   const [editIcon, setEditIcon] = useState('');
@@ -113,14 +123,41 @@ export default function SubcategoriesScreen() {
     navigation.setOptions({ title: 'Subcategories' });
   }, [navigation]);
 
+  const scopeOpts = accountId ? { accountId } : undefined;
+
   const load = useCallback(async () => {
     if (!userId) return;
     setError(null);
     try {
       const db = await openAppDatabase();
+      // Prefer category scope for Option A parent path; subcategory scope alone
+      // also requires account when Individual.
+      const [catScope, subScope] = await Promise.all([
+        getMasterScope(db, userId, 'category'),
+        getMasterScope(db, userId, 'subcategory'),
+      ]);
+      const individual =
+        catScope === 'individual' || subScope === 'individual';
+      if (individual && !accountId) {
+        setNeedsAccountPicker(true);
+        setCategories([]);
+        setSubs([]);
+        return;
+      }
+      setNeedsAccountPicker(false);
+      // Parents follow category scope; subs follow subcategory (or category when
+      // category conversion cloned subs with account_id).
+      const catListOpts =
+        catScope === 'individual' && accountId
+          ? { accountId }
+          : undefined;
+      const subListOpts =
+        (subScope === 'individual' || catScope === 'individual') && accountId
+          ? { accountId }
+          : undefined;
       const [cats, allSubs] = await Promise.all([
-        listCategories(db, userId),
-        listAllSubcategories(db, userId),
+        listCategories(db, userId, catListOpts),
+        listAllSubcategories(db, userId, subListOpts),
       ]);
       setCategories(cats);
       setSubs(allSubs);
@@ -131,7 +168,7 @@ export default function SubcategoriesScreen() {
     } finally {
       setLoading(false);
     }
-  }, [userId]);
+  }, [userId, accountId]);
 
   useFocusEffect(
     useCallback(() => {
@@ -279,6 +316,7 @@ export default function SubcategoriesScreen() {
           userId,
           g.category.id,
           direction,
+          scopeOpts,
         );
       }
       await load();
@@ -308,7 +346,13 @@ export default function SubcategoriesScreen() {
       // Icon normalize is storage write boundary (04a); pass raw field value.
       const payload = { name, icon: editIcon };
       if (editor.mode === 'create') {
-        await createSubcategory(db, userId, editCategoryId, payload);
+        await createSubcategory(
+          db,
+          userId,
+          editCategoryId,
+          payload,
+          accountId ? { accountId } : undefined,
+        );
       } else {
         await updateSubcategory(db, userId, editor.row.id, {
           ...payload,
@@ -382,6 +426,15 @@ export default function SubcategoriesScreen() {
     );
   }
 
+  if (needsAccountPicker) {
+    return (
+      <MasterAccountPicker
+        entityLabel="subcategories"
+        listPath="/settings/subcategories"
+      />
+    );
+  }
+
   return (
     <Screen edges={['left', 'right', 'bottom']} contentStyle={base.body}>
       <View style={styles.filterRow}>
@@ -402,7 +455,7 @@ export default function SubcategoriesScreen() {
                 ? styles.filterChipTextIncomeActive
                 : styles.filterChipTextAllActive;
           return (
-            <Pressable
+            <AppPressable
               key={k}
               onPress={() => setKindFilter(k)}
               style={[styles.filterChip, active && activeChip]}
@@ -412,7 +465,7 @@ export default function SubcategoriesScreen() {
               <Text style={[styles.filterChipText, active && activeText]}>
                 {label}
               </Text>
-            </Pressable>
+            </AppPressable>
           );
         })}
       </View>
@@ -492,7 +545,7 @@ export default function SubcategoriesScreen() {
                     }
                   />
                 </View>
-                <Pressable
+                <AppPressable
                   accessibilityRole="button"
                   accessibilityLabel={`Add subcategory under ${g.category.name}`}
                   onPress={() => {
@@ -512,7 +565,7 @@ export default function SubcategoriesScreen() {
                       color={colors.primaryBright}
                     />
                   </View>
-                </Pressable>
+                </AppPressable>
               </View>
 
               <ManageSortableList

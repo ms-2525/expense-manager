@@ -20,12 +20,12 @@ import {
   FlatList,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
-  Pressable,
   SectionList,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { AppPressable } from '@/ui/components/AppPressable';
 
 import {
   formatIsoForDisplay,
@@ -37,13 +37,11 @@ import {
   DEFAULT_AMOUNT_DISPLAY_FORMAT,
   emptyLedgerPeriodTotals,
   formatMoneyMinor,
-  summarizeLedgerLines,
   totalsByIsoDate,
   totalsByYearMonth,
   yearMonthFromIsoDate,
   type AmountDisplayFormat,
   type LedgerPeriodTotals,
-  type MoneyColorRole,
 } from '@/domain/money';
 import {
   getAccountLedger,
@@ -53,6 +51,7 @@ import {
 } from '@/storage/local';
 import { getUserProfile } from '@/storage/local/profile';
 import { useDataMode } from '@/storage/mode/DataModeContext';
+import { moneyColorRoleForMinor, type MoneyColorRole } from '@/ui/presentation';
 import { HeaderIconButton } from '@/ui/components/AppHeader';
 import { Button } from '@/ui/components/Button';
 import { EmptyState } from '@/ui/components/EmptyState';
@@ -61,10 +60,10 @@ import {
   resolveAccountEmoji,
 } from '@/ui/components/EmojiIcon';
 import { LedgerScrollToTop } from '@/ui/components/LedgerScrollToTop';
-import { LedgerTypeTotalsRow } from '@/ui/components/LedgerTypeTotalsRow';
 import { LedgerPeriodTotalsRow } from '@/ui/components/LedgerPeriodTotalsRow';
 import { Screen } from '@/ui/components/Screen';
 import { TransactionLedgerCard } from '@/ui/components/TransactionLedgerCard';
+import { MotionScene } from '@/ui/motion';
 import {
   colors,
   fonts,
@@ -247,8 +246,20 @@ export default function AccountLedgerScreen() {
         deltaMinor: l.deltaMinor,
       })),
     );
+    /** Last chrono line in each month → balance as at month end (B1). */
+    const closingByMonth = new Map<string, number>();
+    for (const l of allLinesChrono) {
+      closingByMonth.set(
+        yearMonthFromIsoDate(l.transactionDate),
+        l.balanceAfterMinor,
+      );
+    }
     return [...byMonth.entries()]
-      .map(([yearMonth, totals]) => ({ yearMonth, totals }))
+      .map(([yearMonth, totals]) => ({
+        yearMonth,
+        totals,
+        closingBalanceMinor: closingByMonth.get(yearMonth) ?? 0,
+      }))
       .sort((a, b) => (a.yearMonth < b.yearMonth ? 1 : -1));
   }, [allLinesChrono]);
 
@@ -262,23 +273,6 @@ export default function AccountLedgerScreen() {
   const recentLinesNewest = useMemo(
     () => allLinesNewest.slice(0, recentLimit),
     [allLinesNewest, recentLimit],
-  );
-
-  const visibleTxnLines = useMemo(() => {
-    if (browseMode === 'recent') return recentLinesNewest;
-    if (selectedYearMonth) return monthLinesNewest;
-    return [];
-  }, [browseMode, selectedYearMonth, recentLinesNewest, monthLinesNewest]);
-
-  const visibleTypeTotals = useMemo(
-    () =>
-      summarizeLedgerLines(
-        visibleTxnLines.map((l) => ({
-          type: l.type,
-          deltaMinor: l.deltaMinor,
-        })),
-      ),
-    [visibleTxnLines],
   );
 
   const recentHasMore = allLinesNewest.length > recentLimit;
@@ -437,35 +431,20 @@ export default function AccountLedgerScreen() {
     (browseMode === 'months' && selectedYearMonth != null);
   const hasTransactions = allLinesNewest.length > 0;
 
-  const balanceBlock = (
-    <View style={styles.balanceRow}>
-      {headerBalance ? (
-        <Text
-          style={[
-            styles.balance,
-            !showAccountNameInBody && styles.balanceSolo,
-            showTxnList &&
-              visibleTxnLines.length > 0 &&
-              styles.balanceWithTotals,
-            { color: moneyColor(headerBalance.colorRole) },
-          ]}
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.7}
-        >
-          {headerBalance.text}
-        </Text>
-      ) : null}
-      {showTxnList && visibleTxnLines.length > 0 ? (
-        <LedgerTypeTotalsRow
-          totals={visibleTypeTotals}
-          currencySymbol={currencySymbol}
-          amountDisplayFormat={amountDisplayFormat}
-          density="compact"
-        />
-      ) : null}
-    </View>
-  );
+  const balanceBlock = headerBalance ? (
+    <Text
+      style={[
+        styles.balance,
+        styles.balanceSolo,
+        { color: moneyColor(moneyColorRoleForMinor(headerBalance.minor)) },
+      ]}
+      numberOfLines={1}
+      adjustsFontSizeToFit
+      minimumFontScale={0.7}
+    >
+      {headerBalance.text}
+    </Text>
+  ) : null;
 
   const monthListHeader = (
     <>
@@ -497,17 +476,34 @@ export default function AccountLedgerScreen() {
         {showAccountNameInBody ? (
           <View style={styles.accountNameRow}>
             <EmojiIcon emoji={accountEmoji} size="sm" />
-            <Text
-              style={styles.accountName}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.8}
-            >
-              {ledger.account.name}
-            </Text>
+            <View style={styles.accountNameBalance}>
+              <Text
+                style={styles.accountName}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.8}
+              >
+                {ledger.account.name}
+              </Text>
+              {headerBalance ? (
+                <>
+                  <Text style={styles.accountNameSep}>:</Text>
+                  <Text
+                    style={[
+                      styles.accountBalanceInline,
+                      { color: moneyColor(moneyColorRoleForMinor(headerBalance.minor)) },
+                    ]}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.7}
+                  >
+                    {headerBalance.text}
+                  </Text>
+                </>
+              ) : null}
+            </View>
           </View>
         ) : null}
-        {balanceBlock}
         {browseMode === 'recent' && recentDateRangeLabel ? (
           <Text style={styles.dateRange} numberOfLines={1}>
             {recentDateRangeLabel}
@@ -524,6 +520,7 @@ export default function AccountLedgerScreen() {
         contentStyle={styles.screenFlex}
       >
         {showMonthList ? (
+          <MotionScene sceneKey="months-hub">
           <FlatList
             ref={scrollRef}
             style={styles.listFlex}
@@ -545,10 +542,16 @@ export default function AccountLedgerScreen() {
                 onAction={goAdd}
               />
             }
-            renderItem={({ item: m }) => (
-              <Pressable
+            renderItem={({ item: m }) => {
+              const closing = formatMoneyMinor(
+                m.closingBalanceMinor,
+                currencySymbol,
+                amountDisplayFormat,
+              );
+              return (
+              <AppPressable
                 accessibilityRole="button"
-                accessibilityLabel={`${formatYearMonthLabel(m.yearMonth)}, ${m.totals.netCount} transactions`}
+                accessibilityLabel={`${formatYearMonthLabel(m.yearMonth)}, balance ${closing.text}, ${m.totals.netCount} transactions`}
                 onPress={() => {
                   setSelectedYearMonth(m.yearMonth);
                   setShowScrollTop(false);
@@ -564,6 +567,17 @@ export default function AccountLedgerScreen() {
                     <Text style={styles.monthTitle} numberOfLines={1}>
                       {formatYearMonthLabel(m.yearMonth)}
                     </Text>
+                    <Text
+                      style={[
+                        styles.monthClosingBalance,
+                        { color: moneyColor(moneyColorRoleForMinor(closing.minor)) },
+                      ]}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.7}
+                    >
+                      {closing.text}
+                    </Text>
                     <Ionicons
                       name="chevron-forward"
                       size={18}
@@ -577,12 +591,21 @@ export default function AccountLedgerScreen() {
                     density="compact"
                   />
                 </View>
-              </Pressable>
-            )}
+              </AppPressable>
+              );
+            }}
           />
+          </MotionScene>
         ) : null}
 
         {showTxnList ? (
+          <MotionScene
+            sceneKey={
+              browseMode === 'recent'
+                ? 'recent'
+                : (selectedYearMonth ?? 'month-detail')
+            }
+          >
           <SectionList
             ref={scrollRef}
             style={[styles.listFlex, styles.listBleed]}
@@ -605,7 +628,7 @@ export default function AccountLedgerScreen() {
             }
             ListFooterComponent={
               browseMode === 'recent' && recentHasMore ? (
-                <Pressable
+                <AppPressable
                   accessibilityRole="button"
                   onPress={() => setRecentLimit((n) => n + RECENT_PAGE_SIZE)}
                   style={({ pressed }) => [
@@ -614,7 +637,7 @@ export default function AccountLedgerScreen() {
                   ]}
                 >
                   <Text style={styles.loadMoreLabel}>Load more</Text>
-                </Pressable>
+                </AppPressable>
               ) : null
             }
             renderSectionHeader={({ section }) => (
@@ -632,6 +655,7 @@ export default function AccountLedgerScreen() {
                 />
               </View>
             )}
+            ItemSeparatorComponent={() => <View style={styles.txnDivider} />}
             renderItem={({ item }) => (
               <TransactionLedgerCard
                 line={item}
@@ -644,6 +668,7 @@ export default function AccountLedgerScreen() {
               />
             )}
           />
+          </MotionScene>
         ) : null}
       </Screen>
 
@@ -709,29 +734,36 @@ const styles = StyleSheet.create({
     marginBottom: space[6],
     paddingHorizontal: space[8],
   },
+  accountNameBalance: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexShrink: 1,
+    minWidth: 0,
+    gap: space[6],
+  },
   accountName: {
     flexShrink: 1,
     minWidth: 0,
     fontFamily: fonts.semibold,
     fontSize: fontSize['2xl'],
     color: colors.textPrimary,
-    textAlign: 'center',
   },
-  balanceRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: space[12],
+  accountNameSep: {
+    fontFamily: fonts.semibold,
+    fontSize: fontSize['2xl'],
+    color: colors.textMuted,
+    flexShrink: 0,
+  },
+  accountBalanceInline: {
+    flexShrink: 1,
     minWidth: 0,
-    alignSelf: 'stretch',
+    fontFamily: fonts.bold,
+    fontSize: fontSize['2xl'],
   },
   balance: {
     fontFamily: fonts.bold,
     fontSize: fontSize.xl,
     flexShrink: 0,
-  },
-  balanceWithTotals: {
-    flex: 1,
-    minWidth: 0,
   },
   balanceSolo: {
     fontSize: fontSize['2xl'],
@@ -796,35 +828,49 @@ const styles = StyleSheet.create({
   },
   monthTitle: {
     flex: 1,
+    minWidth: 0,
     fontFamily: fonts.semibold,
     fontSize: fontSize.body,
     color: colors.textPrimary,
   },
+  monthClosingBalance: {
+    flexShrink: 0,
+    maxWidth: '42%',
+    fontFamily: fonts.bold,
+    fontSize: fontSize.body,
+    textAlign: 'right',
+  },
   dayHeader: {
     backgroundColor: colors.background,
-    paddingTop: space[8],
-    paddingBottom: space[4],
+    paddingTop: space[10],
+    paddingBottom: space[8],
     paddingHorizontal: layout.screenHorizontalPadding,
     flexDirection: 'row',
     alignItems: 'center',
     gap: space[8],
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.stroke,
   },
   dayPill: {
     flexShrink: 0,
     backgroundColor: colors.surface,
     borderRadius: radii.pill,
-    paddingHorizontal: space[8],
-    paddingVertical: 3,
+    paddingHorizontal: space[10],
+    paddingVertical: space[4],
     borderWidth: 1,
-    borderColor: colors.stroke,
+    borderColor: colors.strokeStrong,
     maxWidth: '42%',
   },
   dayTitle: {
     fontFamily: fonts.semibold,
-    fontSize: fontSize.xs,
+    fontSize: Math.round(fontSize.xs * 1.15),
     color: colors.textSoft,
+    includeFontPadding: false,
+  },
+  /** Light rule between transaction cards (within a day). */
+  txnDivider: {
+    height: StyleSheet.hairlineWidth * 2,
+    backgroundColor: 'rgba(197, 208, 224, 0.28)',
+    marginHorizontal: layout.screenHorizontalPadding + space[12],
+    marginVertical: space[6],
   },
   loadMore: {
     marginTop: space[6],

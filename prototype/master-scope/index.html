@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PROTOTYPE — Master scope Individual · UI options</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #000814;
+      --surface: #0a1f3d;
+      --surface-2: #0f2a52;
+      --stroke: rgba(255,255,255,0.07);
+      --stroke-strong: rgba(255,255,255,0.12);
+      --text: #f0f4fa;
+      --text-soft: #c5d0e0;
+      --muted: #7f8ba4;
+      --primary: #1c6cff;
+      --primary-2: #3d82ff;
+      --primary-soft: rgba(28,108,255,0.18);
+      --green: #3dde7a;
+      --green-soft: rgba(61,222,122,0.12);
+      --green-accent: #00cc4b;
+      --orange: #f68002;
+      --red: #ff7a8a;
+      --amber: #c9ad55;
+      --font: "Manrope", system-ui, sans-serif;
+      --pill: 999px;
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font);
+      background:
+        radial-gradient(1000px 500px at 15% -10%, #0a2748 0%, transparent 55%),
+        #02060f;
+      color: var(--text);
+      min-height: 100vh;
+      padding: 20px 16px 80px;
+      -webkit-font-smoothing: antialiased;
+    }
+    .banner {
+      max-width: 1280px; margin: 0 auto 16px; padding: 14px 18px;
+      border-radius: 12px; background: linear-gradient(90deg,#1a1408,#120c04);
+      border: 1px solid rgba(246,128,2,0.45); color: #ffd8a8; font-size: 13px; line-height: 1.55;
+    }
+    .banner strong { color: #fff; }
+    h1 { max-width: 1280px; margin: 0 auto 4px; font-size: 24px; font-weight: 800; letter-spacing: -0.03em; }
+    .sub {
+      max-width: 1280px; margin: 0 auto 16px; color: var(--muted); font-size: 14px; line-height: 1.55;
+    }
+    .sub em { color: var(--text-soft); font-style: normal; font-weight: 600; }
+    .nav {
+      max-width: 1280px; margin: 0 auto 22px; display: flex; flex-wrap: wrap; gap: 8px;
+    }
+    .nav a {
+      text-decoration: none; font-size: 12px; font-weight: 600; color: var(--primary-2);
+      padding: 6px 12px; border-radius: var(--pill); border: 1px solid rgba(61,130,255,0.35);
+      background: var(--primary-soft);
+    }
+
+    /* —— section layout —— */
+    section { max-width: 1280px; margin: 0 auto 40px; }
+    .sec-head { margin-bottom: 14px; }
+    .sec-head h2 {
+      font-size: 18px; font-weight: 750; letter-spacing: -0.02em; margin-bottom: 4px;
+    }
+    .sec-head p { color: var(--muted); font-size: 13px; line-height: 1.5; max-width: 720px; }
+    .badge {
+      display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: 0.04em;
+      text-transform: uppercase; padding: 3px 8px; border-radius: var(--pill);
+      margin-left: 8px; vertical-align: middle;
+    }
+    .badge.rec { background: rgba(0,204,75,0.18); color: #8df0b4; border: 1px solid rgba(0,204,75,0.35); }
+    .badge.common { background: var(--primary-soft); color: #a8c8ff; border: 1px solid rgba(28,108,255,0.35); }
+    .badge.alt { background: rgba(246,128,2,0.14); color: #ffd8a8; border: 1px solid rgba(246,128,2,0.35); }
+
+    .flow {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+      margin: 0 0 16px; font-size: 12px; color: var(--muted); font-weight: 600;
+    }
+    .flow span.step {
+      background: rgba(255,255,255,0.05); border: 1px solid var(--stroke-strong);
+      padding: 5px 10px; border-radius: 8px; color: var(--text-soft);
+    }
+    .flow .arr { color: var(--muted); }
+
+    .phones {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 28px;
+      justify-items: center;
+    }
+    .phone-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; max-width: 340px; }
+    .phone-cap {
+      text-align: center; font-size: 13px; font-weight: 700; color: var(--text-soft);
+    }
+    .phone-cap span { display: block; font-weight: 500; color: var(--muted); font-size: 11.5px; margin-top: 3px; line-height: 1.4; }
+
+    .phone {
+      width: 100%; max-width: 320px; height: 640px;
+      background: linear-gradient(180deg, #041028 0%, var(--bg) 22%, #00050d 100%);
+      border-radius: 36px; border: 2px solid #1a2d4a;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.55);
+      display: flex; flex-direction: column; overflow: hidden; position: relative;
+    }
+    .status {
+      height: 28px; flex-shrink: 0;
+      display: flex; justify-content: space-between; align-items: flex-end;
+      padding: 0 20px 4px; font-size: 11px; font-weight: 650; color: var(--text-soft);
+    }
+    .stack-hdr {
+      display: flex; align-items: center; gap: 8px;
+      padding: 4px 14px 10px; flex-shrink: 0;
+    }
+    .stack-hdr .back {
+      width: 32px; height: 32px; border-radius: 50%;
+      border: 1px solid var(--stroke-strong); background: rgba(255,255,255,0.04);
+      display: grid; place-items: center; color: var(--text-soft); font-size: 14px;
+    }
+    .stack-hdr .stitle { font-size: 17px; font-weight: 700; flex: 1; }
+    .stack-hdr .right { font-size: 12px; color: var(--primary-2); font-weight: 650; }
+
+    .body {
+      flex: 1; min-height: 0; overflow-y: auto; padding: 0 14px 20px;
+      scrollbar-width: thin;
+    }
+
+    /* settings tiles */
+    .group-label {
+      font-size: 11px; font-weight: 750; letter-spacing: 0.06em; text-transform: uppercase;
+      color: var(--green-accent); margin: 8px 0 8px; display: flex; align-items: center; gap: 8px;
+    }
+    .group-label::before {
+      content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--green-accent);
+      box-shadow: 0 0 10px rgba(0,204,75,0.5);
+    }
+    .tile {
+      display: flex; align-items: center; gap: 12px;
+      padding: 13px 12px; border-radius: 14px;
+      background: linear-gradient(145deg, rgba(15,42,82,0.95), rgba(8,27,54,0.98));
+      border: 1px solid var(--stroke); margin-bottom: 8px;
+    }
+    .tile .ico {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: rgba(0,204,75,0.12); display: grid; place-items: center; font-size: 16px;
+    }
+    .tile .meta { flex: 1; min-width: 0; }
+    .tile .t { font-size: 14.5px; font-weight: 650; }
+    .tile .s { font-size: 12px; color: var(--muted); margin-top: 1px; }
+    .tile .chev { color: var(--muted); font-size: 16px; }
+
+    /* scope rows */
+    .scope-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 14px 12px; border-radius: 14px;
+      background: linear-gradient(145deg, rgba(15,42,82,0.95), rgba(8,27,54,0.98));
+      border: 1px solid var(--stroke); margin-bottom: 8px;
+    }
+    .scope-row .t { font-size: 14.5px; font-weight: 650; }
+    .scope-row .s { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+    .toggle {
+      width: 48px; height: 28px; border-radius: 999px; position: relative; flex-shrink: 0;
+      background: rgba(255,255,255,0.08); border: 1px solid var(--stroke-strong);
+    }
+    .toggle.on { background: rgba(28,108,255,0.55); border-color: rgba(61,130,255,0.6); }
+    .toggle::after {
+      content: ""; position: absolute; top: 3px; left: 3px;
+      width: 20px; height: 20px; border-radius: 50%; background: #9aa8bc;
+    }
+    .toggle.on::after { left: 23px; background: #fff; }
+
+    .hint {
+      font-size: 12px; color: var(--muted); line-height: 1.45; margin: 4px 0 12px; padding: 0 2px;
+    }
+    .warn-card {
+      margin-top: 12px; padding: 12px; border-radius: 14px;
+      background: rgba(160,120,30,0.16); border: 1px solid rgba(200,160,50,0.4);
+    }
+    .warn-card .wt { font-size: 13px; font-weight: 700; color: #e8d090; margin-bottom: 4px; }
+    .warn-card .wb { font-size: 12px; color: #c9b87a; line-height: 1.45; }
+
+    /* account list (option A middle) */
+    .acct-row {
+      display: flex; align-items: center; gap: 12px;
+      padding: 13px 12px; border-radius: 14px;
+      background: linear-gradient(145deg, rgba(15,42,82,0.95), rgba(8,27,54,0.98));
+      border: 1px solid var(--stroke); margin-bottom: 8px;
+    }
+    .acct-row .emoji {
+      width: 40px; height: 40px; border-radius: 12px;
+      background: rgba(255,255,255,0.05); display: grid; place-items: center; font-size: 18px;
+    }
+    .acct-row .meta { flex: 1; }
+    .acct-row .t { font-size: 14.5px; font-weight: 650; }
+    .acct-row .s { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+    .acct-row .chev { color: var(--muted); }
+
+    /* manage list */
+    .toolbar {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 10px; gap: 8px;
+    }
+    .toolbar .sorts { display: flex; gap: 6px; }
+    .ring {
+      width: 36px; height: 36px; border-radius: 50%;
+      border: 1.5px solid var(--stroke-strong); background: rgba(255,255,255,0.04);
+      display: grid; place-items: center; font-size: 11px; font-weight: 700; color: var(--text-soft);
+    }
+    .add-btn {
+      height: 36px; padding: 0 14px; border-radius: var(--pill);
+      background: var(--primary-soft); border: 1px solid rgba(28,108,255,0.4);
+      color: #a8c8ff; font-size: 13px; font-weight: 700; font-family: inherit;
+    }
+
+    .acct-switch {
+      display: flex; align-items: center; gap: 8px;
+      padding: 10px 12px; border-radius: 12px; margin-bottom: 12px;
+      background: rgba(28,108,255,0.12); border: 1px solid rgba(28,108,255,0.35);
+    }
+    .acct-switch .lab { font-size: 11px; color: var(--muted); font-weight: 650; text-transform: uppercase; letter-spacing: 0.04em; }
+    .acct-switch .val { flex: 1; font-size: 14px; font-weight: 700; color: #c5dbff; }
+    .acct-switch .chev { color: #9ec1ff; font-size: 12px; }
+
+    .acct-pills {
+      display: flex; gap: 6px; overflow-x: auto; margin-bottom: 12px; padding-bottom: 2px;
+    }
+    .acct-pill {
+      flex-shrink: 0; padding: 7px 12px; border-radius: var(--pill);
+      background: rgba(255,255,255,0.05); border: 1px solid var(--stroke);
+      font-size: 12px; font-weight: 650; color: var(--text-soft);
+    }
+    .acct-pill.on {
+      background: var(--primary-soft); border-color: rgba(28,108,255,0.45); color: #c5dbff;
+    }
+
+    .kind-h {
+      font-size: 11px; font-weight: 750; letter-spacing: 0.05em; text-transform: uppercase;
+      color: var(--muted); margin: 10px 0 6px;
+    }
+    .mrow {
+      display: flex; align-items: center; gap: 10px;
+      padding: 12px; border-radius: 14px; margin-bottom: 7px;
+      background: linear-gradient(145deg, rgba(15,42,82,0.95), rgba(8,27,54,0.98));
+      border: 1.5px solid var(--stroke);
+    }
+    .mrow .em { font-size: 18px; width: 28px; text-align: center; }
+    .mrow .meta { flex: 1; min-width: 0; }
+    .mrow .t { font-size: 14.5px; font-weight: 650; }
+    .mrow .s { font-size: 11.5px; color: var(--muted); margin-top: 1px; }
+    .mrow .aff { display: flex; gap: 6px; color: var(--muted); font-size: 14px; }
+
+    .banner-inline {
+      font-size: 11.5px; line-height: 1.4; color: #c5dbff;
+      background: rgba(28,108,255,0.12); border: 1px solid rgba(28,108,255,0.28);
+      border-radius: 10px; padding: 8px 10px; margin-bottom: 10px;
+    }
+    .banner-inline.amber {
+      color: #e8d090; background: rgba(160,120,30,0.16); border-color: rgba(200,160,50,0.35);
+    }
+
+    /* form snippet */
+    .field-lab { font-size: 12px; font-weight: 650; color: var(--muted); margin: 10px 0 6px; }
+    .field {
+      padding: 12px 14px; border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.26); background: rgba(0,8,20,0.45);
+      font-size: 14px; font-weight: 600;
+    }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .chip {
+      padding: 7px 11px; border-radius: var(--pill); font-size: 12px; font-weight: 650;
+      background: rgba(255,255,255,0.05); border: 1px solid var(--stroke); color: var(--text-soft);
+    }
+    .chip.on {
+      background: var(--primary-soft); border-color: rgba(28,108,255,0.45); color: #c5dbff;
+    }
+
+    .compare {
+      max-width: 1280px; margin: 0 auto 32px;
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px;
+    }
+    .cmp {
+      padding: 14px; border-radius: 14px;
+      background: rgba(10,31,61,0.8); border: 1px solid var(--stroke);
+    }
+    .cmp h3 { font-size: 14px; font-weight: 750; margin-bottom: 6px; }
+    .cmp ul { margin: 0; padding-left: 16px; color: var(--muted); font-size: 12px; line-height: 1.55; }
+    .cmp.rec { border-color: rgba(0,204,75,0.4); box-shadow: 0 0 0 1px rgba(0,204,75,0.1); }
+    .cmp .tag {
+      font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
+      color: #8df0b4; margin-bottom: 6px;
+    }
+
+    .legend {
+      max-width: 1280px; margin: 0 auto 28px; padding: 12px 14px;
+      border-radius: 12px; background: rgba(255,255,255,0.03); border: 1px solid var(--stroke);
+      font-size: 12.5px; color: var(--muted); line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <div class="banner">
+    <strong>Throwaway prototype</strong> — ticket 06 Master scope.
+    <strong style="color:#fff">Decision locked: Option A</strong> (tile → choose account → list when Individual).
+    Card gradients + Manrope are implemented in-app via <code>expo-linear-gradient</code> / <code>GradientSurface</code>.
+    Options B/C kept for comparison only.
+  </div>
+
+  <h1>Master scope · Individual UI options</h1>
+  <p class="sub">
+    When a master type is <em>Individual</em>, lists belong to one account.
+    <em>Master scope</em> (toggles) is shared across all options.
+    The open question is only: <em>how does Settings manage UI pick the account?</em>
+  </p>
+
+  <div class="nav">
+    <a href="#common">Common · Scope toggles</a>
+    <a href="#opt-a">A · Intermediate account</a>
+    <a href="#opt-b">B · Switcher on list</a>
+    <a href="#opt-c">C · Hybrid</a>
+    <a href="#form">Form resolution</a>
+    <a href="#compare">Compare</a>
+    <a href="../ui-screens/index.html">← ui-screens</a>
+  </div>
+
+  <div class="legend">
+    <strong style="color:var(--text-soft)">Locked for all options:</strong>
+    Settings root still has Categories / Modes / Tags / Payees / Cashback tiles (not “Accounts first for everything”).
+    Scope is per master type (6 switches). Transaction form auto-filters by selected account — no extra “which masters?” step on the form.
+  </div>
+
+  <!-- ========== COMMON ========== -->
+  <section id="common">
+    <div class="sec-head">
+      <h2>Common to every option <span class="badge common">Shared</span></h2>
+      <p>Master scope is always a drill-in under Masters. Global path is today’s direct manage list (shown for contrast).</p>
+    </div>
+    <div class="phones">
+      <!-- Settings masters -->
+      <div class="phone-wrap">
+        <div class="phone">
+          <div class="status"><span>9:41</span><span>▮▮▮</span></div>
+          <div class="stack-hdr">
+            <div class="back">‹</div>
+            <div class="stitle">Settings</div>
+          </div>
+          <div class="body">
+            <div class="group-label">Masters</div>
+            <div class="tile"><div class="ico">🏦</div><div class="meta"><div class="t">Accounts</div><div class="s">3 accounts</div></div><div class="chev">›</div></div>
+            <div class="tile"><div class="ico">🏷</div><div class="meta"><div class="t">Account types</div><div class="s">4 types</div></div><div class="chev">›</div></div>
+            <div class="tile"><div class="ico">📁</div><div class="meta"><div class="t">Categories</div><div class="s">Individual</div></div><div class="chev">›</div></div>
+            <div class="tile"><div class="ico">💳</div><div class="meta"><div class="t">Payment modes</div><div class="s">Global</div></div><div class="chev">›</div></div>
+            <div class="tile"><div class="ico">#</div><div class="meta"><div class="t">Tags</div><div class="s">Global</div></div><div class="chev">›</div></div>
+            <div class="tile"><div class="ico">👤</div><div class="meta"><div class="t">Payees</div><div class="s">Global</div></div><div class="chev">›</div></div>
+            <div class="tile"><div class="ico">%</div><div class="meta"><div class="t">Cashback rates</div><div class="s">Global</div></div><div class="chev">›</div></div>
+            <div class="tile" style="border-color:rgba(28,108,255,0.35)"><div class="ico">🔀</div><div class="meta"><div class="t">Master scope</div><div class="s">6 switches</div></div><div class="chev">›</div></div>
+          </div>
+        </div>
+        <div class="phone-cap">Settings → Masters<span>Tile summary can show Global / Individual per type</span></div>
+      </div>
+
+      <!-- Scope switches -->
+      <div class="phone-wrap">
+        <div class="phone">
+          <div class="status"><span>9:41</span><span>▮▮▮</span></div>
+          <div class="stack-hdr">
+            <div class="back">‹</div>
+            <div class="stitle">Master scope</div>
+          </div>
+          <div class="body">
+            <p class="hint">Each master type can be shared (Global) or per-account (Individual). Switching rewrites lists — you’ll get a warning first.</p>
+            <div class="scope-row">
+              <div><div class="t">Categories</div><div class="s">Individual</div></div>
+              <div class="toggle on" title="Individual"></div>
+            </div>
+            <div class="scope-row">
+              <div><div class="t">Subcategories</div><div class="s">Individual</div></div>
+              <div class="toggle on"></div>
+            </div>
+            <div class="scope-row">
+              <div><div class="t">Payment modes</div><div class="s">Global</div></div>
+              <div class="toggle"></div>
+            </div>
+            <div class="scope-row">
+              <div><div class="t">Tags</div><div class="s">Global</div></div>
+              <div class="toggle"></div>
+            </div>
+            <div class="scope-row">
+              <div><div class="t">Payees</div><div class="s">Global</div></div>
+              <div class="toggle"></div>
+            </div>
+            <div class="scope-row">
+              <div><div class="t">Cashback rates</div><div class="s">Global</div></div>
+              <div class="toggle"></div>
+            </div>
+            <div class="warn-card">
+              <div class="wt">Example warning</div>
+              <div class="wb">Switch Categories to Individual? Global list will be cloned to each account. Existing transactions will re-point to that account’s copies.</div>
+            </div>
+          </div>
+        </div>
+        <div class="phone-cap">Master scope (6 toggles)<span>Same screen for Options A / B / C</span></div>
+      </div>
+
+      <!-- Global manage (contrast) -->
+      <div class="phone-wrap">
+        <div class="phone">
+          <div class="status"><span>9:41</span><span>▮▮▮</span></div>
+          <div class="stack-hdr">
+            <div class="back">‹</div>
+            <div class="stitle">Payment modes</div>
+          </div>
+          <div class="body">
+            <div class="banner-inline">Global · same list for all accounts</div>
+            <div class="toolbar">
+              <div class="sorts"><div class="ring">A↓</div><div class="ring">Z↓</div></div>
+              <button class="add-btn" type="button">+ Add</button>
+            </div>
+            <div class="mrow"><div class="em">📱</div><div class="meta"><div class="t">UPI</div></div><div class="aff"><span>›</span><span>☰</span></div></div>
+            <div class="mrow"><div class="em">💳</div><div class="meta"><div class="t">Card</div></div><div class="aff"><span>›</span><span>☰</span></div></div>
+            <div class="mrow"><div class="em">🏦</div><div class="meta"><div class="t">Net banking</div></div><div class="aff"><span>›</span><span>☰</span></div></div>
+            <div class="mrow"><div class="em">💵</div><div class="meta"><div class="t">Cash</div></div><div class="aff"><span>›</span><span>☰</span></div></div>
+          </div>
+        </div>
+        <div class="phone-cap">Global manage (unchanged)<span>Direct tile → list · no account step</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== OPTION A ========== -->
+  <section id="opt-a">
+    <div class="sec-head">
+      <h2>Option A · Intermediate account screen <span class="badge alt">Extra hop</span></h2>
+      <p>Every time you open an Individual master tile, you first pick an account, then open that account’s manage list. Same pattern for Categories, Modes, Tags, Payees, Cashback when that type is Individual.</p>
+    </div>
+    <div class="flow">
+      <span class="step">Settings</span><span class="arr">→</span>
+      <span class="step">Categories</span><span class="arr">→</span>
+      <span class="step">Choose account</span><span class="arr">→</span>
+      <span class="step">Categories for account</span>
+    </div>
+    <div class="phones">
+      <div class="phone-wrap">
+        <div class="phone">
+          <div class="status"><span>9:41</span><span>▮▮▮</span></div>
+          <div class="stack-hdr">
+            <div class="back">‹</div>
+            <div class="stitle">Categories</div>
+          </div>
+          <div class="body">
+            <p class="hint">Categories are Individual. Choose which account’s list to manage.</p>
+            <div class="acct-row">
+              <div class="emoji">🏦</div>
+              <div class="meta"><div class="t">SBI Savings</div><div class="s">12 categories</div></div>
+              <div class="chev">›</div>
+            </div>
+            <div class="acct-row">
+              <div class="emoji">💳</div>
+              <div class="meta"><div class="t">HDFC Credit</div><div class="s">9 categories</div></div>
+              <div class="chev">›</div>
+            </div>
+            <div class="acct-row">
+              <div class="emoji">💵</div>
+              <div class="meta"><div class="t">Cash</div><div class="s">4 categories · mostly empty</div></div>
+              <div class="chev">›</div>
+            </div>
+          </div>
+        </div>
+        <div class="phone-cap">A1 · Choose account<span>New intermediate screen</span></div>
+      </div>
+
+      <div class="phone-wrap">
+        <div class="phone">
+          <div class="status"><span>9:41</span><span>▮▮▮</span></div>
+          <div class="stack-hdr">
+            <div class="back">‹</div>
+            <div class="stitle">Categories</div>
+            <div class="right">SBI</div>
+          </div>
+          <div class="body">
+            <div class="banner-inline">SBI Savings · per-account list</div>
+            <div class="toolbar">
+              <div class="sorts"><div class="ring">A↓</div><div class="ring">Z↓</div></div>
+              <button class="add-btn" type="button">+ Add</button>
+            </div>
+            <div class="kind-h">Expense</div>
+            <div class="mrow"><div class="em">🍔</div><div class="meta"><div class="t">Food</div><div class="s">2 subcategories</div></div><div class="aff"><span>›</span><span>☰</span></div></div>
+            <div class="mrow"><div class="em">🚗</div><div class="meta"><div class="t">Transport</div><div class="s">0 subcategories</div></div><div class="aff"><span>›</span><span>☰</span></div></div>
+            <div class="mrow"><div class="em">⬜</div><div class="meta"><div class="t">Others</div><div class="s">System · can’t delete</div></div><div class="aff"><span>›</span><span>☰</span></div></div>
+            <div class="kind-h">Income</div>
+            <div class="mrow"><div class="em">💰</div><div class="meta"><div class="t">Salary</div></div><div class="aff"><span>›</span><span>☰</span></div></div>
+          </div>
+        </div>
+        <div class="phone-cap">A2 · Manage list<span>After picking SBI Savings</span></div>
+      </div>
+
+      <div class="phone-wrap">
+        <div class="phone">
+          <div class="status"><span>9:41</span><span>▮▮▮</span></div>
+          <div class="stack-hdr">
+            <div class="back">‹</div>
+            <div class="stitle">Categories</div>
+            <div class="right">HDFC</div>
+          </div>
+          <div class="body">
+            <div class="banner-inline amber">HDFC Credit · different list than SBI</div>
+            <div class="toolbar">
+              <div class="sorts"><div class="ring">A↓</div><div class="ring">Z↓</div></div>
+              <button class="add-btn" type="button">+ Add</button>
+            </div>
+            <div class="kind-h">Expense</div>
+            <div class="mrow"><div class="em">🛒</div><div class="meta"><div class="t">Shopping</div></div><div class="aff"><span>›</span><span>☰</span></div></div>
+            <div class="mrow"><div class="em">🎬</div><div class="meta"><div class="t">Entertainment</div></div><div class="aff"><span>›</span><span>☰</span></div></div>
+            <div class="mrow"><div class="em">⬜</div><div class="meta"><div class="t">Others</div><div class="s">System</div></div><div class="aff"><span>›</span><span>☰</span></div></div>
+          </div>
+        </div>
+        <div class="phone-cap">A3 · Other account<span>HDFC has its own categories</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== OPTION B ========== -->
+  <section id="opt-b">
+    <div class="sec-head">
+      <h2>Option B · Account switcher on manage list <span class="badge rec">Recommended</span></h2>
+      <p>Tile opens the manage list immediately. When Individual, an account control sits on the list (dropdown strip or horizontal pills). Fewer navigations; form “Manage” deep-link can land with account already selected.</p>
+    </div>
+    <div class="flow">
+      <span class="step">Settings</span><span class="arr">→</span>
+      <span class="step">Categories</span><span class="arr">→</span>
+      <span class="step">List + account control</span>
+    </div>
+    <div class="phones">
+      <div class="phone-wrap">
+        <div class="phone">
+          <div class="status"><span>9:41</span><span>▮▮▮</span></div>
+          <div class="stack-hdr">
+            <div class="back">‹</div>
+            <div class="stitle">Categories</div>
+          </div>
+          <div class="body">
+            <div class="acct-switch">
+              <div>
+                <div class="lab">Account</div>
+                <div class="val">🏦 SBI Savings</div>
+              </div>
+              <div class="chev">Change ▾</div>
+            </div>
+            <div class="toolbar">
+              <div class="sorts"><div class="ring">A↓</div><div class="ring">Z↓</div></div>
+              <button class="add-btn" type="button">+ Add</button>
+            </div>
+            <div class="kind-h">Expense</div>
+            <div class="mrow"><div class="em">🍔</div><div class="meta"><div class="t">Food</div><div class="s">2 subcategories</div></div><div class="aff"><span>›</span><span>☰</span></div></div>
+            <div class="mrow"><div class="em">🚗</div><div class="meta"><div class="t">Transport</div></div><div class="aff"><span>›</span><span>☰</span></div></div>
+            <div class="mrow"><div class="em">⬜</div><div class="meta"><div class="t">Others</div><div class="s">System</div></div><div class="aff"><span>›</span><span>☰</span></div></div>
+            <div class="kind-h">Income</div>
+            <div class="mrow"><div class="em">💰</div><div class="meta"><div class="t">Salary</div></div><div class="aff"><span>›</span><span>☰</span></div></div>
+          </div>
+        </div>
+        <div class="phone-cap">B1 · Dropdown / change row<span>One screen · account on top</span></div>
+      </div>
+
+      <div class="phone-wrap">
+        <div class="phone">
+          <div class="status"><span>9:41</span><span>▮▮▮</span></div>
+          <div class="stack-hdr">
+            <div class="back">‹</div>
+            <div class="stitle">Categories</div>
+          </div>
+          <div class="body">
+            <div class="acct-pills">
+              <div class="acct-pill on">🏦 SBI</div>
+              <div class="acct-pill">💳 HDFC</div>
+              <div class="acct-pill">💵 Cash</div>
+            </div>
+            <div class="toolbar">
+              <div class="sorts"><div class="ring">A↓</div><div class="ring">Z↓</div></div>
+              <button class="add-btn" type="button">+ Add</button>
+            </div>
+            <div class="kind-h">Expense</div>
+            <div class="mrow"><div class="em">🍔</div><div class="meta"><div class="t">Food</div></div><div class="aff"><span>›</span><span>☰</span></div></div>
+            <div class="mrow"><div class="em">🚗</div><div class="meta"><div class="t">Transport</div></div><div class="aff"><span>›</span><span>☰</span></div></div>
+            <div class="mrow"><div class="em">⬜</div><div class="meta"><div class="t">Others</div></div><div class="aff"><span>›</span><span>☰</span></div></div>
+          </div>
+        </div>
+        <div class="phone-cap">B2 · Horizontal account pills<span>Same idea · faster account flip</span></div>
+      </div>
+
+      <div class="phone-wrap">
+        <div class="phone">
+          <div class="status"><span>9:41</span><span>▮▮▮</span></div>
+          <div class="stack-hdr">
+            <div class="back">‹</div>
+            <div class="stitle">Payment modes</div>
+          </div>
+          <div class="body">
+            <div class="banner-inline">Still Global · no account control</div>
+            <div class="toolbar">
+              <div class="sorts"><div class="ring">A↓</div><div class="ring">Z↓</div></div>
+              <button class="add-btn" type="button">+ Add</button>
+            </div>
+            <div class="mrow"><div class="em">📱</div><div class="meta"><div class="t">UPI</div></div><div class="aff"><span>›</span><span>☰</span></div></div>
+            <div class="mrow"><div class="em">💳</div><div class="meta"><div class="t">Card</div></div><div class="aff"><span>›</span><span>☰</span></div></div>
+          </div>
+        </div>
+        <div class="phone-cap">B3 · Mixed scopes<span>Modes Global while Categories Individual → no switcher here</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== OPTION C ========== -->
+  <section id="opt-c">
+    <div class="sec-head">
+      <h2>Option C · Hybrid <span class="badge alt">Context-aware</span></h2>
+      <p>Intermediate account list only when it helps; otherwise behave like B. Two common hybrids shown.</p>
+    </div>
+    <div class="phones">
+      <div class="phone-wrap">
+        <div class="phone">
+          <div class="status"><span>9:41</span><span>▮▮▮</span></div>
+          <div class="stack-hdr">
+            <div class="back">‹</div>
+            <div class="stitle">Categories</div>
+          </div>
+          <div class="body">
+            <div class="banner-inline amber">C1 · First open / many accounts</div>
+            <p class="hint">Pick an account. We’ll remember it for Categories next time.</p>
+            <div class="acct-row">
+              <div class="emoji">🏦</div>
+              <div class="meta"><div class="t">SBI Savings</div><div class="s">Last used</div></div>
+              <div class="chev">›</div>
+            </div>
+            <div class="acct-row">
+              <div class="emoji">💳</div>
+              <div class="meta"><div class="t">HDFC Credit</div></div>
+              <div class="chev">›</div>
+            </div>
+            <div class="acct-row">
+              <div class="emoji">💵</div>
+              <div class="meta"><div class="t">Cash</div></div>
+              <div class="chev">›</div>
+            </div>
+          </div>
+        </div>
+        <div class="phone-cap">C1 · Choose once<span>Then remember last account → next opens B-style list</span></div>
+      </div>
+
+      <div class="phone-wrap">
+        <div class="phone">
+          <div class="status"><span>9:41</span><span>▮▮▮</span></div>
+          <div class="stack-hdr">
+            <div class="back">‹</div>
+            <div class="stitle">Categories</div>
+          </div>
+          <div class="body">
+            <div class="acct-switch">
+              <div>
+                <div class="lab">Account · remembered</div>
+                <div class="val">🏦 SBI Savings</div>
+              </div>
+              <div class="chev">Change ▾</div>
+            </div>
+            <div class="toolbar">
+              <div class="sorts"><div class="ring">A↓</div><div class="ring">Z↓</div></div>
+              <button class="add-btn" type="button">+ Add</button>
+            </div>
+            <div class="mrow"><div class="em">🍔</div><div class="meta"><div class="t">Food</div></div><div class="aff"><span>›</span><span>☰</span></div></div>
+            <div class="mrow"><div class="em">⬜</div><div class="meta"><div class="t">Others</div></div><div class="aff"><span>›</span><span>☰</span></div></div>
+          </div>
+        </div>
+        <div class="phone-cap">C1b · After remember<span>Same as Option B on subsequent opens</span></div>
+      </div>
+
+      <div class="phone-wrap">
+        <div class="phone">
+          <div class="status"><span>9:41</span><span>▮▮▮</span></div>
+          <div class="stack-hdr">
+            <div class="back">‹</div>
+            <div class="stitle">Categories</div>
+          </div>
+          <div class="body">
+            <div class="banner-inline">C2 · Only 1 account · skip picker</div>
+            <div class="toolbar">
+              <div class="sorts"><div class="ring">A↓</div><div class="ring">Z↓</div></div>
+              <button class="add-btn" type="button">+ Add</button>
+            </div>
+            <div class="mrow"><div class="em">🍔</div><div class="meta"><div class="t">Food</div><div class="s">Cash · only account</div></div><div class="aff"><span>›</span><span>☰</span></div></div>
+            <div class="mrow"><div class="em">⬜</div><div class="meta"><div class="t">Others</div></div><div class="aff"><span>›</span><span>☰</span></div></div>
+            <p class="hint" style="margin-top:12px">With a single account, no intermediate screen and no switcher clutter. Switcher appears only when 2+ accounts exist.</p>
+          </div>
+        </div>
+        <div class="phone-cap">C2 · Single-account skip<span>If 2+ accounts → show B switcher</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== FORM ========== -->
+  <section id="form">
+    <div class="sec-head">
+      <h2>Transaction form · same for A / B / C <span class="badge common">Shared</span></h2>
+      <p>No intermediate “which account’s masters?” step. Account on the form drives dropdowns/chips when that master type is Individual.</p>
+    </div>
+    <div class="phones">
+      <div class="phone-wrap">
+        <div class="phone">
+          <div class="status"><span>9:41</span><span>▮▮▮</span></div>
+          <div class="stack-hdr">
+            <div class="back">‹</div>
+            <div class="stitle">New expense</div>
+          </div>
+          <div class="body">
+            <div class="field-lab">Account</div>
+            <div class="field">🏦 SBI Savings ▾</div>
+            <div class="field-lab">Category · from SBI list  ⚙</div>
+            <div class="chips">
+              <div class="chip on">🍔 Food</div>
+              <div class="chip">🚗 Transport</div>
+              <div class="chip">⬜ Others</div>
+            </div>
+            <div class="field-lab">Payment mode · Global  ⚙</div>
+            <div class="chips">
+              <div class="chip on">📱 UPI</div>
+              <div class="chip">💳 Card</div>
+            </div>
+            <p class="hint" style="margin-top:14px">Gear opens the same manage route. Option A: may land on account picker for that type. Option B/C: lands on list with SBI preselected.</p>
+          </div>
+        </div>
+        <div class="phone-cap">Form · expense<span>Categories Individual → outflow account’s list</span></div>
+      </div>
+
+      <div class="phone-wrap">
+        <div class="phone">
+          <div class="status"><span>9:41</span><span>▮▮▮</span></div>
+          <div class="stack-hdr">
+            <div class="back">‹</div>
+            <div class="stitle">New expense</div>
+          </div>
+          <div class="body">
+            <div class="field-lab">Account</div>
+            <div class="field">💳 HDFC Credit ▾</div>
+            <div class="field-lab">Category · from HDFC list  ⚙</div>
+            <div class="chips">
+              <div class="chip on">🛒 Shopping</div>
+              <div class="chip">🎬 Entertainment</div>
+              <div class="chip">⬜ Others</div>
+            </div>
+            <div class="field-lab">Cashback % · Global chips</div>
+            <div class="chips">
+              <div class="chip">1%</div>
+              <div class="chip on">2%</div>
+              <div class="chip">5%</div>
+            </div>
+            <p class="hint" style="margin-top:14px">Same form, different account → different Individual categories. Modes/tags/cashback still Global in this example.</p>
+          </div>
+        </div>
+        <div class="phone-cap">Form · other account<span>List changes with account selection</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== COMPARE ========== -->
+  <section id="compare">
+    <div class="sec-head">
+      <h2>Compare &amp; pick</h2>
+      <p>All three are valid. Ticket 06 can ship conversion + form resolution with any manage pattern below.</p>
+    </div>
+    <div class="compare">
+      <div class="cmp">
+        <h3>Option A · Intermediate</h3>
+        <ul>
+          <li>Tile → account list → manage</li>
+          <li>Very explicit “which account?”</li>
+          <li>Extra tap every visit</li>
+          <li>Best if users rarely switch accounts while editing masters</li>
+        </ul>
+      </div>
+      <div class="cmp rec">
+        <div class="tag">Recommended default</div>
+        <h3>Option B · Switcher on list</h3>
+        <ul>
+          <li>Tile → manage (+ account control if Individual)</li>
+          <li>Fast flip between accounts</li>
+          <li>Form gear deep-links cleanly with accountId</li>
+          <li>Slightly denser header</li>
+        </ul>
+      </div>
+      <div class="cmp">
+        <h3>Option C · Hybrid</h3>
+        <ul>
+          <li>C1: choose once, remember last</li>
+          <li>C2: skip UI when only 1 account</li>
+          <li>More logic; nicest day-to-day</li>
+          <li>Can layer on top of B later</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <p class="sub" style="margin-bottom:0">
+    File: <em>prototype/master-scope/index.html</em> · Open in a browser. Decision should be written into
+    <em>.scratch/phase-a/issues/06-master-scope-individual.md</em> when locked.
+  </p>
+</body>
+</html>

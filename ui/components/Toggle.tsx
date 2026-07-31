@@ -1,7 +1,5 @@
 import { useEffect } from 'react';
-import {
-  Pressable,
-  StyleSheet,
+import {StyleSheet,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
@@ -11,6 +9,7 @@ import Animated, {
   useSharedValue,
   withSpring,
 } from 'react-native-reanimated';
+import { AppPressable } from '@/ui/components/AppPressable';
 
 import { colors } from '@/ui/theme/tokens';
 
@@ -68,7 +67,7 @@ export function Toggle({
   }));
 
   return (
-    <Pressable
+    <AppPressable
       accessibilityRole="switch"
       accessibilityState={{ checked: value, disabled }}
       disabled={disabled}
@@ -81,7 +80,7 @@ export function Toggle({
       <Animated.View style={[styles.track, trackStyle]}>
         <Animated.View style={[styles.thumb, thumbStyle]} />
       </Animated.View>
-    </Pressable>
+    </AppPressable>
   );
 }
 

@@ -15,10 +15,12 @@ import {
 import { assertIntegerMinor } from '@/domain/money';
 
 import { isCreditCardType } from './accountTypes';
+import { ensureSystemOthersForAccount } from './categories';
 import type { AppDatabase } from './db';
 import { runDbWrite, withDbTransaction } from './dbWrite';
 import { buildDenseSortOrderUpdate } from './denseSortUpdate';
 import { newId, nowIso } from './ids';
+import { getMasterScope } from './masterScope';
 import { normalizeMasterIcon } from './normalizeMasterIcon';
 import { isUniqueConstraintError } from './sqliteErrors';
 
@@ -281,29 +283,37 @@ export async function createAccount(
   }
 
   try {
-    await db.runAsync(
-      `INSERT INTO accounts (
-        id, user_id, name, type,
-        opening_balance_minor, opening_as_of_date,
-        credit_limit_minor, billing_cycle_day, payment_due_day,
-        color_hex, icon, sort_order, is_archived,
-        created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
-      id,
-      userId,
-      data.name,
-      data.type,
-      data.openingBalanceMinor,
-      data.openingAsOfDate,
-      data.creditLimitMinor,
-      data.billingCycleDay,
-      data.paymentDueDay,
-      data.colorHex,
-      data.icon,
-      sortOrder,
-      now,
-      now,
-    );
+    await runDbWrite(async () => {
+      await db.runAsync(
+        `INSERT INTO accounts (
+          id, user_id, name, type,
+          opening_balance_minor, opening_as_of_date,
+          credit_limit_minor, billing_cycle_day, payment_due_day,
+          color_hex, icon, sort_order, is_archived,
+          created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
+        id,
+        userId,
+        data.name,
+        data.type,
+        data.openingBalanceMinor,
+        data.openingAsOfDate,
+        data.creditLimitMinor,
+        data.billingCycleDay,
+        data.paymentDueDay,
+        data.colorHex,
+        data.icon,
+        sortOrder,
+        now,
+        now,
+      );
+
+      // Individual categories: new account starts empty except system Others (§9.5).
+      const catScope = await getMasterScope(db, userId, 'category');
+      if (catScope === 'individual') {
+        await ensureSystemOthersForAccount(db, userId, id);
+      }
+    });
   } catch (error) {
     if (isUniqueConstraintError(error)) {
       throw new Error('An account with this name already exists.');
@@ -341,38 +351,40 @@ export async function updateAccount(
   const now = nowIso();
 
   try {
-    const result = await db.runAsync(
-      `UPDATE accounts SET
-        name = ?,
-        type = ?,
-        opening_balance_minor = ?,
-        opening_as_of_date = ?,
-        credit_limit_minor = ?,
-        billing_cycle_day = ?,
-        payment_due_day = ?,
-        color_hex = ?,
-        icon = ?,
-        sort_order = ?,
-        updated_at = ?
-      WHERE id = ? AND user_id = ?`,
-      data.name,
-      data.type,
-      data.openingBalanceMinor,
-      data.openingAsOfDate,
-      data.creditLimitMinor,
-      data.billingCycleDay,
-      data.paymentDueDay,
-      data.colorHex,
-      data.icon,
-      sortOrder,
-      now,
-      accountId,
-      userId,
-    );
+    await runDbWrite(async () => {
+      const result = await db.runAsync(
+        `UPDATE accounts SET
+          name = ?,
+          type = ?,
+          opening_balance_minor = ?,
+          opening_as_of_date = ?,
+          credit_limit_minor = ?,
+          billing_cycle_day = ?,
+          payment_due_day = ?,
+          color_hex = ?,
+          icon = ?,
+          sort_order = ?,
+          updated_at = ?
+        WHERE id = ? AND user_id = ?`,
+        data.name,
+        data.type,
+        data.openingBalanceMinor,
+        data.openingAsOfDate,
+        data.creditLimitMinor,
+        data.billingCycleDay,
+        data.paymentDueDay,
+        data.colorHex,
+        data.icon,
+        sortOrder,
+        now,
+        accountId,
+        userId,
+      );
 
-    if (result.changes === 0) {
-      throw new Error('Account was not updated. Please try again.');
-    }
+      if (result.changes === 0) {
+        throw new Error('Account was not updated. Please try again.');
+      }
+    });
   } catch (error) {
     if (error instanceof Error && error.message.startsWith('Account')) {
       throw error;

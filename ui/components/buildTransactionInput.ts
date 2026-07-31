@@ -22,6 +22,7 @@ import {
   parsePercentToBp,
   type AmountDisplayFormat,
 } from '@/domain/money';
+import { TRANSACTION_TYPES } from '@/domain/transactions';
 import {
   transactionInputSchema,
   type TransactionInput,
@@ -57,7 +58,7 @@ export type SubcategoryRef = {
 };
 
 const formSchema = z.object({
-  type: z.enum(['income', 'expense', 'transfer']),
+  type: z.enum(TRANSACTION_TYPES),
   accountId: z.string().trim().min(1).nullable(),
   transferToAccountId: z.string().trim().min(1).nullable(),
   categoryId: z.string().trim().min(1).nullable(),

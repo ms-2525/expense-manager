@@ -9,19 +9,19 @@
 
 import { Ionicons } from '@expo/vector-icons';
 import { useCallback, useMemo, useState } from 'react';
-import {
-  Pressable,
-  ScrollView,
+import {ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { AppPressable } from '@/ui/components/AppPressable';
 
 import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
 import { FieldLabel } from '@/ui/components/FieldLabel';
 import { fieldInputPaddingX, fieldStyles, fieldValueMutedTypography } from '@/ui/components/fieldStyles';
 import type { OverflowPillOption } from '@/ui/components/OverflowPillRow';
+import { type OverlayMotionVariant } from '@/ui/motion';
 import {
   colors,
   fonts,
@@ -50,6 +50,8 @@ type MultiSelectPillRowProps = {
   accentSoft?: string;
   onGearPress?: () => void;
   gearAccessibilityLabel?: string;
+  /** Overlay enter/exit — default sheet (slide up). */
+  motionVariant?: OverlayMotionVariant;
 };
 
 export function MultiSelectPillRow({
@@ -65,6 +67,7 @@ export function MultiSelectPillRow({
   accentSoft = colors.primarySoft,
   onGearPress,
   gearAccessibilityLabel,
+  motionVariant = 'sheet',
 }: MultiSelectPillRowProps) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -130,7 +133,7 @@ export function MultiSelectPillRow({
         <View style={[styles.iconWell, { backgroundColor: accentSoft }]}>
           {/* Same weight as DateField’s well edge, but field-border color (not accent). */}
           <View style={styles.iconWellDivider} pointerEvents="none" />
-          <Pressable
+          <AppPressable
             accessibilityRole="button"
             accessibilityLabel="Open tags"
             accessibilityState={{ disabled: chooseDisabled }}
@@ -147,10 +150,10 @@ export function MultiSelectPillRow({
               size={iconSize.tags}
               color={iconColor}
             />
-          </Pressable>
+          </AppPressable>
         </View>
 
-        <Pressable
+        <AppPressable
           accessibilityRole="button"
           accessibilityLabel={a11ySummary}
           accessibilityState={{ disabled: chooseDisabled }}
@@ -184,13 +187,14 @@ export function MultiSelectPillRow({
               ))}
             </View>
           )}
-        </Pressable>
+        </AppPressable>
       </View>
 
       <CenteredOverlay
         visible={sheetOpen}
         onDismiss={() => setSheetOpen(false)}
         bodyStyle={styles.sheet}
+        motionVariant={motionVariant}
       >
         <Text style={styles.sheetTitle}>{sheetTitle}</Text>
         <Text style={styles.sheetHint}>Tap to toggle · order from Settings</Text>
@@ -225,13 +229,13 @@ export function MultiSelectPillRow({
             </Text>
           ) : null}
         </ScrollView>
-        <Pressable
+        <AppPressable
           onPress={() => setSheetOpen(false)}
           style={styles.doneBtn}
           accessibilityRole="button"
         >
           <Text style={styles.doneLabel}>Done</Text>
-        </Pressable>
+        </AppPressable>
       </CenteredOverlay>
     </View>
   );
@@ -247,7 +251,7 @@ function SheetRow({
   onPress: () => void;
 }) {
   return (
-    <Pressable
+    <AppPressable
       accessibilityRole="checkbox"
       accessibilityState={{ checked: selected }}
       onPress={onPress}
@@ -259,7 +263,7 @@ function SheetRow({
         {label}
       </Text>
       {selected ? <Text style={styles.check}>✓</Text> : null}
-    </Pressable>
+    </AppPressable>
   );
 }
 

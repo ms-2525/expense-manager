@@ -17,6 +17,13 @@ import {
   type LedgerDeltaInput,
   type RunningBalanceLine,
 } from '@/domain/money';
+import {
+  TRANSACTION_TYPES,
+  collectTransactionInputRuleIssues,
+  assertCategoryKindForTransactionType,
+  assertSubcategoryRequiresCategory,
+  type TransactionType,
+} from '@/domain/transactions';
 
 import { getAccount, type Account } from './accounts';
 import { getCategory } from './categories';
@@ -26,7 +33,7 @@ import { newId, nowIso } from './ids';
 import { normalizeOptionalText } from './normalizeOptionalText';
 import { getSubcategory } from './subcategories';
 
-export type TransactionType = 'income' | 'expense' | 'transfer';
+export type { TransactionType } from '@/domain/transactions';
 export type TransactionStatus = 'manual' | 'recurring';
 
 export type Transaction = {
@@ -61,7 +68,7 @@ export type Transaction = {
 /** Create/update payload after UI converted display → minor / ISO. */
 export const transactionInputSchema = z
   .object({
-    type: z.enum(['income', 'expense', 'transfer']),
+    type: z.enum(TRANSACTION_TYPES),
     transactionDate: z.string().superRefine((value, ctx) => {
       try {
         assertIsoDate(value);
@@ -93,115 +100,10 @@ export const transactionInputSchema = z
     linkedTransactionId: z.string().trim().min(1).nullable().optional(),
   })
   .superRefine((data, ctx) => {
-    const income = data.incomeAmountMinor;
-    const expense = data.expenseAmountMinor;
-    const transfer = data.transferAmountMinor;
-
-    const nonZeroRoles = [
-      income !== 0 ? 'income' : null,
-      expense !== 0 ? 'expense' : null,
-      transfer !== 0 ? 'transfer' : null,
-    ].filter(Boolean);
-
-    if (data.type === 'income') {
-      if (expense !== 0 || transfer !== 0) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: 'Income must only use the income amount.',
-        });
-      }
-      if (income === 0) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: 'Income amount is required.',
-        });
-      }
-      if (!data.inflowAccountId) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: 'Account is required for income.',
-        });
-      }
-      if (data.outflowAccountId) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: 'Income must not set an outflow account.',
-        });
-      }
-      if (!data.categoryId) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: 'Category is required for income.',
-        });
-      }
-    } else if (data.type === 'expense') {
-      if (income !== 0 || transfer !== 0) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: 'Expense must only use the expense amount.',
-        });
-      }
-      if (expense === 0) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: 'Expense amount is required.',
-        });
-      }
-      if (!data.outflowAccountId) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: 'Account is required for expense.',
-        });
-      }
-      if (data.inflowAccountId) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: 'Expense must not set an inflow account.',
-        });
-      }
-      if (!data.categoryId) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: 'Category is required for expense.',
-        });
-      }
-    } else {
-      // transfer
-      if (income !== 0 || expense !== 0) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: 'Transfer must only use the transfer amount.',
-        });
-      }
-      if (transfer <= 0) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: 'Transfer amount must be greater than zero.',
-        });
-      }
-      if (!data.outflowAccountId || !data.inflowAccountId) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: 'Transfer requires both From and To accounts.',
-        });
-      } else if (data.outflowAccountId === data.inflowAccountId) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: 'From and To accounts must be different.',
-        });
-      }
-      if (data.categoryId || data.subcategoryId) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: 'Transfer cannot have a category.',
-        });
-      }
-    }
-
-    if (nonZeroRoles.length > 1) {
+    for (const message of collectTransactionInputRuleIssues(data)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: 'Only one amount role may be non-zero.',
+        message,
       });
     }
   });
@@ -432,19 +334,12 @@ async function normalizeAndValidate(
   if (categoryId) {
     const cat = await getCategory(db, userId, categoryId);
     if (!cat) throw new Error('Category not found.');
-    if (parsed.type === 'income' && cat.kind !== 'income') {
-      throw new Error('Income requires an income category.');
-    }
-    if (parsed.type === 'expense' && cat.kind !== 'expense') {
-      throw new Error('Expense requires an expense category.');
-    }
+    assertCategoryKindForTransactionType(parsed.type, cat.kind);
   }
 
   // Subcategory parent match
+  assertSubcategoryRequiresCategory(subcategoryId, categoryId);
   if (subcategoryId) {
-    if (!categoryId) {
-      throw new Error('Subcategory requires a category.');
-    }
     const sub = await getSubcategory(db, userId, subcategoryId);
     if (!sub) throw new Error('Subcategory not found.');
     if (!subcategoryMatchesCategory(sub.categoryId, categoryId)) {
@@ -997,6 +892,52 @@ export async function listAccountCurrentBalances(
     map.set(account.id, currentBalanceMinor);
   }
   return map;
+}
+
+/** One account’s signed line for Home period I/E/T aggregation. */
+export type AccountPeriodStatLine = {
+  accountId: string;
+  type: TransactionType;
+  deltaMinor: number;
+  transactionDate: string;
+};
+
+/**
+ * All account-touching signed deltas for Home period stats.
+ * One SQLite read; UI filters by selected period ISO range.
+ */
+export async function listAccountPeriodStatLines(
+  db: AppDatabase,
+  userId: string,
+  accounts: Account[],
+): Promise<AccountPeriodStatLine[]> {
+  if (accounts.length === 0) return [];
+
+  const rows = await db.getAllAsync<TxRow>(
+    `${TX_SELECT} WHERE user_id = ? ${TX_ORDER}`,
+    userId,
+  );
+  const byId = new Map(accounts.map((a) => [a.id, a]));
+  const out: AccountPeriodStatLine[] = [];
+
+  for (const row of rows) {
+    const tx = mapRow(row);
+    const delta = transactionToLedgerDelta(tx);
+    for (const accountId of [delta.outflowAccountId, delta.inflowAccountId]) {
+      if (!accountId) continue;
+      const account = byId.get(accountId);
+      if (!account) continue;
+      const kind = accountMoneyKind(account.isCreditCard);
+      out.push({
+        accountId,
+        type: tx.type,
+        deltaMinor: signedDeltaForAccount(delta, accountId, kind),
+        transactionDate: tx.transactionDate,
+      });
+    }
+  }
+
+  return out;
 }
 
 /** Signed amount for list display (domain delta for this account). */

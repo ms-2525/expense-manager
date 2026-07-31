@@ -20,6 +20,7 @@ import 'react-native-reanimated';
 import '../global.css';
 
 import { DataModeProvider } from '@/storage/mode/DataModeContext';
+import { stackMotion } from '@/ui/motion';
 import { stackHeaderScreenOptions } from '@/ui/navigation/stackScreenOptions';
 import { OverlayHostProvider } from '@/ui/overlay/OverlayHost';
 import { colors, layout } from '@/ui/theme/tokens';
@@ -41,8 +42,14 @@ SplashScreen.preventAutoHideAsync();
 const detailScreenOptions = {
   ...stackHeaderScreenOptions,
   headerShown: true,
-  // Keep a normal push feel for forms/ledgers; root shell still fades tabs.
-  animation: 'slide_from_right' as const,
+  animation: stackMotion.push,
+};
+
+/** Transaction add/edit — sheet over ledger, not horizontal drill. */
+const transactionScreenOptions = {
+  ...stackHeaderScreenOptions,
+  headerShown: true,
+  animation: stackMotion.sheet,
 };
 
 export default function RootLayout() {
@@ -78,13 +85,19 @@ export default function RootLayout() {
               screenOptions={{
                 headerShown: false,
                 contentStyle: { backgroundColor: colors.background },
-                animation: 'fade',
+                animation: stackMotion.shell,
               }}
             >
               <Stack.Screen name="index" />
               <Stack.Screen name="onboarding" />
               <Stack.Screen name="(tabs)" />
-              <Stack.Screen name="settings" options={{ headerShown: false }} />
+              <Stack.Screen
+                name="settings"
+                options={{
+                  headerShown: false,
+                  animation: stackMotion.shell,
+                }}
+              />
 
               <Stack.Screen
                 name="accounts/new"
@@ -101,14 +114,14 @@ export default function RootLayout() {
               <Stack.Screen
                 name="transactions/new"
                 options={{
-                  ...detailScreenOptions,
+                  ...transactionScreenOptions,
                   title: 'New transaction',
                 }}
               />
               <Stack.Screen
                 name="transactions/[id]/edit"
                 options={{
-                  ...detailScreenOptions,
+                  ...transactionScreenOptions,
                   title: 'Edit transaction',
                 }}
               />

@@ -1,36 +1,21 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect, useRouter, type Href } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useRouter, type Href } from 'expo-router';
+import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Pressable,
   ScrollView,
-  StyleSheet,
   Text,
   useWindowDimensions,
   View,
 } from 'react-native';
+import { AppPressable } from '@/ui/components/AppPressable';
 
+import { type HomePeriodKey } from '@/domain/dates';
 import {
-  DEFAULT_DATE_DISPLAY_FORMAT,
-  type DateDisplayFormat,
-} from '@/domain/dates';
-import {
-  DEFAULT_AMOUNT_DISPLAY_FORMAT,
+  emptyLedgerPeriodTotals,
   formatMoneyMinor,
-  type AmountDisplayFormat,
-  type MoneyColorRole,
 } from '@/domain/money';
-import {
-  listAccountCurrentBalances,
-  listAccounts,
-  listLastTransactionDates,
-  openAppDatabase,
-  type Account,
-} from '@/storage/local';
-import { getUserProfile } from '@/storage/local/profile';
-import { useDataMode } from '@/storage/mode/DataModeContext';
 import { AccountCard } from '@/ui/components/AccountCard';
 import {
   AppHeader,
@@ -39,216 +24,54 @@ import {
 import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { useTabBarScrollPadding } from '@/ui/components/FloatingTabBar';
+import { MotionView } from '@/ui/motion';
 import { Screen } from '@/ui/components/Screen';
 import {
+  HOME_PERIOD_OPTIONS,
+  moneyColor,
+  periodDisplayLabel,
+  useHomeOverview,
+} from '@/ui/hooks/useHomeOverview';
+import { moneyColorRoleForMinor } from '@/ui/presentation';
+import {
+  HOME_SCREEN_PAD,
+  HOME_WIDGET_GAP,
+  homeScreenStyles as styles,
+} from '@/ui/screens/homeScreenStyles';
+import {
   colors,
-  fonts,
-  fontSize,
   iconSize,
-  layout,
-  radii,
-  space,
-  textStyles,
 } from '@/ui/theme/tokens';
 
-type HomeState = {
-  accounts: Account[];
-  lastTxnById: Map<string, string>;
-  /** accountId → current balance minor (domain running balance). */
-  balancesById: Map<string, number>;
-  currencySymbol: string;
-  dateDisplayFormat: DateDisplayFormat;
-  amountDisplayFormat: AmountDisplayFormat;
-  loading: boolean;
-  error: string | null;
-};
-
-type PeriodKey = 'day' | 'week' | 'month' | 'year';
-
-const PERIOD_OPTIONS: { key: PeriodKey; title: string }[] = [
-  { key: 'day', title: 'Today' },
-  { key: 'week', title: 'This week' },
-  { key: 'month', title: 'This month' },
-  { key: 'year', title: 'Financial year' },
-];
-
-function periodDisplayLabel(key: PeriodKey): string {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = now.toLocaleString('en-US', { month: 'short' });
-  switch (key) {
-    case 'day': {
-      const day = now.toLocaleString('en-US', {
-        day: 'numeric',
-        month: 'short',
-      });
-      return `Today · ${day} ${year}`;
-    }
-    case 'week':
-      return `This week · Mon start`;
-    case 'month':
-      return `This month · ${month} ${year}`;
-    case 'year': {
-      // FY default April (PRD) — display only until ticket 08 wires profile.
-      const fyStart = now.getMonth() >= 3 ? year : year - 1;
-      return `FY ${fyStart}–${String(fyStart + 1).slice(2)}`;
-    }
-    default:
-      return 'This month';
-  }
-}
-
-function moneyColor(role: MoneyColorRole): string {
-  if (role === 'positive') return colors.moneyPositive;
-  if (role === 'negative') return colors.moneyNegative;
-  return colors.textPrimary;
-}
-
-type SummaryWidget = {
-  id: string;
-  label: string;
-  amountMinor: number;
-  hint: string;
-};
-
-const WIDGET_GAP = space[8];
-/** Horizontal inset matches Screen body padding. */
-const SCREEN_PAD = space[16];
+const WIDGET_GAP = HOME_WIDGET_GAP;
+const SCREEN_PAD = HOME_SCREEN_PAD;
 
 export default function HomeScreen() {
   const tabBarScrollPad = useTabBarScrollPadding();
   const router = useRouter();
-  const { userId } = useDataMode();
   const { width: windowWidth } = useWindowDimensions();
   const pageWidth = windowWidth - SCREEN_PAD * 2;
   const widgetWidth = (pageWidth - WIDGET_GAP) / 2;
 
-  const [period, setPeriod] = useState<PeriodKey>('month');
+  const [period, setPeriod] = useState<HomePeriodKey>('month');
   const [periodOpen, setPeriodOpen] = useState(false);
   const [widgetPage, setWidgetPage] = useState(0);
 
-  const [state, setState] = useState<HomeState>({
-    accounts: [],
-    lastTxnById: new Map(),
-    balancesById: new Map(),
-    currencySymbol: '₹',
-    dateDisplayFormat: DEFAULT_DATE_DISPLAY_FORMAT,
-    amountDisplayFormat: DEFAULT_AMOUNT_DISPLAY_FORMAT,
-    loading: true,
-    error: null,
-  });
-
-  const load = useCallback(async () => {
-    if (!userId) {
-      setState((s) => ({
-        ...s,
-        loading: false,
-        error: 'Profile not ready. Restart the app and try again.',
-      }));
-      return;
-    }
-    setState((s) => ({ ...s, loading: true, error: null }));
-    try {
-      const db = await openAppDatabase();
-      const [accounts, lastDates, profile] = await Promise.all([
-        listAccounts(db, userId),
-        listLastTransactionDates(db, userId),
-        getUserProfile(db, userId),
-      ]);
-      const balancesById = await listAccountCurrentBalances(
-        db,
-        userId,
-        accounts,
-      );
-      setState({
-        accounts,
-        lastTxnById: lastDates,
-        balancesById,
-        currencySymbol: profile?.currencySymbol ?? '₹',
-        dateDisplayFormat:
-          profile?.dateDisplayFormat ?? DEFAULT_DATE_DISPLAY_FORMAT,
-        amountDisplayFormat:
-          profile?.amountDisplayFormat ?? DEFAULT_AMOUNT_DISPLAY_FORMAT,
-        loading: false,
-        error: null,
-      });
-    } catch (e) {
-      setState((s) => ({
-        ...s,
-        loading: false,
-        error: e instanceof Error ? e.message : 'Could not load home.',
-      }));
-    }
-  }, [userId]);
-
-  useFocusEffect(
-    useCallback(() => {
-      void load();
-    }, [load]),
-  );
-
-  const balances = useMemo(
-    () =>
-      state.accounts.map((a) => ({
-        account: a,
-        balance:
-          state.balancesById.get(a.id) ?? a.openingBalanceMinor,
-      })),
-    [state.accounts, state.balancesById],
-  );
-
-  const liquidTotal = useMemo(
-    () =>
-      balances
-        .filter((b) => !b.account.isCreditCard)
-        .reduce((sum, b) => sum + b.balance, 0),
-    [balances],
-  );
-
-  const cardTotal = useMemo(
-    () =>
-      balances
-        .filter((b) => b.account.isCreditCard)
-        .reduce((sum, b) => sum + b.balance, 0),
-    [balances],
-  );
-
-  const allTotal = useMemo(
-    () => balances.reduce((sum, b) => sum + b.balance, 0),
-    [balances],
-  );
-
-  const widgets = useMemo((): SummaryWidget[] => {
-    return [
-      {
-        id: 'liquid',
-        label: 'Liquid',
-        amountMinor: liquidTotal,
-        hint: 'Bank · cash · wallet',
-      },
-      {
-        id: 'cards',
-        label: 'Cards',
-        amountMinor: cardTotal,
-        hint: 'Credit outstanding',
-      },
-      {
-        id: 'total',
-        label: 'All accounts',
-        amountMinor: allTotal,
-        hint: 'Liquid + cards',
-      },
-      {
-        id: 'period-income',
-        label: 'Period income',
-        amountMinor: 0,
-        hint: 'Stats soon',
-      },
-    ];
-  }, [liquidTotal, cardTotal, allTotal]);
+  const {
+    balances,
+    periodStatsByAccountId,
+    widgets,
+    lastTxnById,
+    currencySymbol,
+    dateDisplayFormat,
+    amountDisplayFormat,
+    loading,
+    error,
+    reload,
+  } = useHomeOverview(period);
 
   const widgetPages = useMemo(() => {
-    const pages: SummaryWidget[][] = [];
+    const pages: (typeof widgets)[] = [];
     for (let i = 0; i < widgets.length; i += 2) {
       pages.push(widgets.slice(i, i + 2));
     }
@@ -273,16 +96,16 @@ export default function HomeScreen() {
         }
       />
 
-      {state.loading ? (
+      {loading ? (
         <View style={styles.centered}>
           <ActivityIndicator size="large" color={colors.primary} />
         </View>
-      ) : state.error ? (
+      ) : error ? (
         <View style={styles.centered}>
-          <Text style={styles.error}>{state.error}</Text>
-          <Pressable onPress={() => void load()}>
+          <Text style={styles.error}>{error}</Text>
+          <AppPressable onPress={() => void reload()}>
             <Text style={styles.retry}>Try again</Text>
-          </Pressable>
+          </AppPressable>
         </View>
       ) : (
         <ScrollView
@@ -293,7 +116,7 @@ export default function HomeScreen() {
           removeClippedSubviews={false}
         >
           {/* Period dropdown — border on View (Android-safe). */}
-          <Pressable
+          <AppPressable
             accessibilityRole="button"
             accessibilityLabel={`Period: ${periodDisplayLabel(period)}`}
             accessibilityState={{ expanded: periodOpen }}
@@ -315,7 +138,7 @@ export default function HomeScreen() {
                 color={colors.textMuted}
               />
             </View>
-          </Pressable>
+          </AppPressable>
 
           <CenteredOverlay
             visible={periodOpen}
@@ -323,10 +146,10 @@ export default function HomeScreen() {
             bodyStyle={styles.sheet}
           >
             <Text style={styles.sheetTitle}>Period</Text>
-            {PERIOD_OPTIONS.map((opt) => {
+            {HOME_PERIOD_OPTIONS.map((opt) => {
               const selected = period === opt.key;
               return (
-                <Pressable
+                <AppPressable
                   key={opt.key}
                   accessibilityRole="button"
                   accessibilityState={{ selected }}
@@ -361,10 +184,10 @@ export default function HomeScreen() {
                   ) : (
                     <View style={styles.checkSpacer} />
                   )}
-                </Pressable>
+                </AppPressable>
               );
             })}
-            <Pressable
+            <AppPressable
               accessibilityRole="button"
               onPress={() => {
                 setPeriodOpen(false);
@@ -380,7 +203,7 @@ export default function HomeScreen() {
                 <Text style={styles.sheetRowHint}>Coming with period stats</Text>
               </View>
               <View style={styles.checkSpacer} />
-            </Pressable>
+            </AppPressable>
           </CenteredOverlay>
 
           {/* Summary widgets — 2 per page, swipe for more. */}
@@ -408,8 +231,8 @@ export default function HomeScreen() {
                     {pair.map((w) => {
                       const formatted = formatMoneyMinor(
                         w.amountMinor,
-                        state.currencySymbol,
-                        state.amountDisplayFormat,
+                        currencySymbol,
+                        amountDisplayFormat,
                       );
                       return (
                         <View
@@ -422,7 +245,7 @@ export default function HomeScreen() {
                           <Text
                             style={[
                               styles.widgetValue,
-                              { color: moneyColor(formatted.colorRole) },
+                              { color: moneyColor(moneyColorRoleForMinor(w.amountMinor)) },
                             ]}
                             numberOfLines={1}
                             adjustsFontSizeToFit
@@ -469,17 +292,29 @@ export default function HomeScreen() {
             />
           ) : (
             <View style={styles.stack}>
-              {balances.map(({ account, balance }) => (
+              {balances.map(({ account, balance }, index) => {
+                const stats =
+                  periodStatsByAccountId.get(account.id) ??
+                  emptyLedgerPeriodTotals();
+                return (
+                <MotionView key={account.id} index={index}>
                 <AccountCard
-                  key={account.id}
                   account={account}
                   balanceMinor={balance}
-                  currencySymbol={state.currencySymbol}
-                  dateDisplayFormat={state.dateDisplayFormat}
-                  amountDisplayFormat={state.amountDisplayFormat}
+                  currencySymbol={currencySymbol}
+                  dateDisplayFormat={dateDisplayFormat}
+                  amountDisplayFormat={amountDisplayFormat}
                   lastTransactionDate={
-                    state.lastTxnById.get(account.id) ?? null
+                    lastTxnById.get(account.id) ?? null
                   }
+                  periodStats={{
+                    incomeMinor: stats.incomeMinor,
+                    incomeCount: stats.incomeCount,
+                    expenseMinor: stats.expenseMinor,
+                    expenseCount: stats.expenseCount,
+                    transferMinor: stats.transferMinor,
+                    transferCount: stats.transferCount,
+                  }}
                   variant="home"
                   onPress={() =>
                     router.push(
@@ -487,7 +322,9 @@ export default function HomeScreen() {
                     )
                   }
                 />
-              ))}
+                </MotionView>
+                );
+              })}
             </View>
           )}
         </ScrollView>
@@ -495,162 +332,3 @@ export default function HomeScreen() {
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  flex: {
-    flex: 1,
-  },
-  centered: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  pressed: {
-    opacity: 0.88,
-  },
-  error: {
-    fontFamily: fonts.medium,
-    fontSize: fontSize.body,
-    color: colors.moneyNegative,
-    textAlign: 'center',
-    marginBottom: space[12],
-  },
-  retry: {
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.body,
-    color: colors.primaryBright,
-  },
-
-  /** Compact period control — grey well (not navy surface). */
-  periodField: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[8],
-    minHeight: space[40],
-    borderRadius: radii.md,
-    backgroundColor: '#2a303c',
-    borderWidth: 1.5,
-    borderColor: 'rgba(200, 210, 225, 0.18)',
-    paddingHorizontal: space[12],
-    marginBottom: space[12],
-  },
-  periodText: {
-    flex: 1,
-    minWidth: 0,
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.base,
-    color: colors.textPrimary,
-  },
-
-  sheet: {
-    paddingTop: space[16],
-    paddingBottom: space[16],
-    paddingHorizontal: layout.screenHorizontalPadding,
-  },
-  sheetTitle: {
-    fontFamily: fonts.bold,
-    fontSize: fontSize.xl,
-    color: colors.textPrimary,
-    marginBottom: space[12],
-  },
-  sheetRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[10],
-    paddingVertical: space[12],
-    paddingHorizontal: space[12],
-    borderRadius: radii.md,
-    marginBottom: space[4],
-  },
-  sheetRowSelected: {
-    backgroundColor: 'rgba(28, 108, 255, 0.32)',
-    borderWidth: 1.5,
-    borderColor: colors.primaryBright,
-  },
-  sheetRowText: {
-    flex: 1,
-    minWidth: 0,
-  },
-  sheetRowLabel: {
-    ...textStyles.titleAboveSubtext,
-  },
-  sheetRowLabelSelected: {
-    color: colors.primaryBright,
-  },
-  sheetRowHint: {
-    ...textStyles.subtext,
-    marginTop: space[2],
-  },
-  checkSpacer: {
-    width: 20,
-  },
-
-  widgetBlock: {
-    marginBottom: space[16],
-  },
-  widgetPage: {
-    flexDirection: 'row',
-    gap: WIDGET_GAP,
-  },
-  /** Compact summary tile — 2 fit on one swipe page. */
-  widget: {
-    borderRadius: radii.md,
-    backgroundColor: colors.surface,
-    borderWidth: 1.5,
-    borderColor: colors.strokeStrong,
-    paddingVertical: space[10],
-    paddingHorizontal: space[10],
-    minHeight: space[72],
-    justifyContent: 'center',
-  },
-  widgetLabel: {
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.xs,
-    color: colors.textSecondary,
-    textTransform: 'uppercase',
-    letterSpacing: 0.4,
-  },
-  widgetValue: {
-    marginTop: space[4],
-    fontFamily: fonts.extrabold,
-    fontSize: fontSize.xl,
-    letterSpacing: -0.4,
-  },
-  widgetHint: {
-    marginTop: space[2],
-    fontFamily: fonts.regular,
-    fontSize: fontSize.xs,
-    color: colors.textMuted,
-  },
-  dots: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: space[6],
-    marginTop: space[10],
-  },
-  dot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: colors.strokeStrong,
-  },
-  dotActive: {
-    width: 14,
-    backgroundColor: colors.primaryBright,
-  },
-
-  sectionHead: {
-    alignItems: 'center',
-    marginBottom: space[10],
-  },
-  sectionTitle: {
-    fontFamily: fonts.bold,
-    fontSize: fontSize.lg,
-    color: colors.textPrimary,
-    textAlign: 'center',
-  },
-  stack: {
-    gap: space[6],
-  },
-});

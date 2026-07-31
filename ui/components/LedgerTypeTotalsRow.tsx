@@ -8,8 +8,8 @@ import {
   formatMoneyMinor,
   type AmountDisplayFormat,
   type LedgerPeriodTotals,
-  type MoneyColorRole,
 } from '@/domain/money';
+import { moneyColorRoleForMinor, type MoneyColorRole } from '@/ui/presentation';
 import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
 
 type Density = 'default' | 'compact';
@@ -64,7 +64,7 @@ export function LedgerTypeTotalsRow({
               style={[
                 styles.value,
                 compact && styles.valueCompact,
-                { color: moneyColor(formatted.colorRole) },
+                { color: moneyColor(moneyColorRoleForMinor(formatted.minor)) },
               ]}
               numberOfLines={1}
               adjustsFontSizeToFit

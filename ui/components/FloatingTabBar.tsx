@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppPressable } from '@/ui/components/AppPressable';
 
 import { colors, fonts, fontSize, layout, space } from '@/ui/theme/tokens';
 
@@ -160,7 +161,7 @@ export function FloatingTabBar({
         const iconName = item.active;
 
         return (
-          <Pressable
+          <AppPressable
             key={route.key}
             accessibilityRole="button"
             accessibilityState={focused ? { selected: true } : {}}
@@ -200,7 +201,7 @@ export function FloatingTabBar({
                 ) : null}
               </View>
             </View>
-          </Pressable>
+          </AppPressable>
         );
       })}
     </View>

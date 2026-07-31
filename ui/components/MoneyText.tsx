@@ -4,8 +4,8 @@ import {
   DEFAULT_AMOUNT_DISPLAY_FORMAT,
   formatMoneyMinor,
   type AmountDisplayFormat,
-  type MoneyColorRole,
 } from '@/domain/money';
+import { moneyColorRoleForMinor, type MoneyColorRole } from '@/ui/presentation';
 import { colors, fonts, fontSize } from '@/ui/theme/tokens';
 
 type MoneyTextProps = {
@@ -47,7 +47,7 @@ export function MoneyText({
       style={[
         styles.base,
         size === 'lg' ? styles.lg : styles.md,
-        { color: colorForRole(formatted.colorRole) },
+        { color: colorForRole(moneyColorRoleForMinor(formatted.minor)) },
         style,
       ]}
     >

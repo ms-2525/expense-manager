@@ -3,12 +3,15 @@
  * No SQLite / no display formatting — storage maps rows in; UI formats out.
  */
 
+import type { TransactionType } from '@/domain/transactions';
+
 import { assertIntegerMinor } from './minorUnits';
 
 /** Account kinds that affect how deltas apply (PRD §9.3). */
 export type AccountMoneyKind = 'asset' | 'credit_card';
 
-export type LedgerTransactionType = 'income' | 'expense' | 'transfer';
+/** @deprecated Use `TransactionType` from `@/domain/transactions`. */
+export type LedgerTransactionType = TransactionType;
 
 /**
  * Minimal facts domain needs from one ledger-affecting row

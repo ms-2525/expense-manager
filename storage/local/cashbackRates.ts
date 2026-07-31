@@ -1,6 +1,6 @@
 /**
- * Cashback rates master — Global scope only for now.
- * percent_bp is the identity of a rate; txs store the number, not a FK.
+ * Cashback rates master — percent_bp is identity; txs store the number, not a FK.
+ * Scope: Global by default; pass accountId for Individual (ticket 06).
  */
 
 import { z } from 'zod';
@@ -19,6 +19,7 @@ import {
 import { runDbWrite, type AppDatabase } from './dbWrite';
 import { buildDenseSortOrderUpdate } from './denseSortUpdate';
 import { newId, nowIso } from './ids';
+import { masterListWhere, type MasterListOpts } from './masterListWhere';
 import { isUniqueConstraintError } from './sqliteErrors';
 
 export type CashbackRate = {
@@ -51,24 +52,26 @@ const SELECT_COLS =
   'id, user_id, percent_bp, account_id, sort_order' as const;
 
 /** Accept display percent string or already-parsed bp. */
-export const cashbackRateInputSchema = z.object({
-  percentBp: z
-    .number()
-    .int()
-    .min(0)
-    .max(CASHBACK_PERCENT_BP_MAX)
-    .optional(),
-  /** Display e.g. "1.75" — used when percentBp omitted. */
-  percent: z.string().optional(),
-}).superRefine((val, ctx) => {
-  if (val.percentBp == null && (val.percent == null || !val.percent.trim())) {
-    ctx.addIssue({
-      code: 'custom',
-      message: 'Percentage is required.',
-      path: ['percent'],
-    });
-  }
-});
+export const cashbackRateInputSchema = z
+  .object({
+    percentBp: z
+      .number()
+      .int()
+      .min(0)
+      .max(CASHBACK_PERCENT_BP_MAX)
+      .optional(),
+    /** Display e.g. "1.75" — used when percentBp omitted. */
+    percent: z.string().optional(),
+  })
+  .superRefine((val, ctx) => {
+    if (val.percentBp == null && (val.percent == null || !val.percent.trim())) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Percentage is required.',
+        path: ['percent'],
+      });
+    }
+  });
 
 export type CashbackRateInput = z.input<typeof cashbackRateInputSchema>;
 
@@ -93,13 +96,16 @@ function resolvePercentBp(input: CashbackRateInput): number {
 export async function listCashbackRates(
   db: AppDatabase,
   userId: string,
+  opts?: MasterListOpts,
 ): Promise<CashbackRate[]> {
+  const where = masterListWhere(opts);
   const rows = await db.getAllAsync<DbRow>(
     `SELECT ${SELECT_COLS}
      FROM cashback_rates
-     WHERE user_id = ? AND account_id IS NULL
+     WHERE ${where.sql}
      ORDER BY sort_order ASC, percent_bp ASC`,
     userId,
+    ...where.params,
   );
   return rows.map(mapRow);
 }
@@ -123,10 +129,15 @@ export async function createCashbackRate(
   db: AppDatabase,
   userId: string,
   input: CashbackRateInput,
+  opts?: { accountId?: string | null },
 ): Promise<CashbackRate> {
   cashbackRateInputSchema.parse(input);
   const percentBp = resolvePercentBp(input);
-  const existing = await listCashbackRates(db, userId);
+  const accountId =
+    opts?.accountId != null && opts.accountId !== '' ? opts.accountId : null;
+  const existing = await listCashbackRates(db, userId, {
+    accountId: accountId ?? undefined,
+  });
   const sortOrder = nextSortOrder(existing.map((r) => r.sortOrder));
   const id = newId();
   const now = nowIso();
@@ -136,10 +147,11 @@ export async function createCashbackRate(
       await db.runAsync(
         `INSERT INTO cashback_rates (
           id, user_id, percent_bp, account_id, sort_order, created_at, updated_at
-        ) VALUES (?, ?, ?, NULL, ?, ?, ?)`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
         id,
         userId,
         percentBp,
+        accountId,
         sortOrder,
         now,
         now,
@@ -222,8 +234,9 @@ export async function sortCashbackRatesByPercent(
   db: AppDatabase,
   userId: string,
   direction: SortDirection,
+  opts?: MasterListOpts,
 ): Promise<CashbackRate[]> {
-  const rows = await listCashbackRates(db, userId);
+  const rows = await listCashbackRates(db, userId, opts);
   const orderedIds = applyAlphabeticalSortOrders(
     rows,
     (r) => r.id,
@@ -232,7 +245,7 @@ export async function sortCashbackRatesByPercent(
     direction,
   ).map((a) => a.id);
   await reorderCashbackRates(db, userId, orderedIds);
-  return listCashbackRates(db, userId);
+  return listCashbackRates(db, userId, opts);
 }
 
 /**
@@ -264,4 +277,4 @@ export async function deleteCashbackRate(
   });
 }
 
-export type { SortDirection };
+export type { MasterListOpts, SortDirection };

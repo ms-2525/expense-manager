@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { BUTTON_HEIGHT, Button } from '@/ui/components/Button';
+import { MotionView } from '@/ui/motion';
 import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
 
 type EmptyStateProps = {
@@ -20,6 +21,7 @@ export function EmptyState({
   onAction,
 }: EmptyStateProps) {
   return (
+    <MotionView>
     <View style={styles.card}>
       <View style={styles.iconWell}>
         <Ionicons name={icon} size={28} color={colors.primaryBright} />
@@ -38,6 +40,7 @@ export function EmptyState({
         </View>
       ) : null}
     </View>
+    </MotionView>
   );
 }
 

@@ -107,6 +107,11 @@ async function runMigrations(db: AppDatabase): Promise<void> {
     version = 8;
   }
 
+  if (version < 9) {
+    await migrateToV9IndividualMasterIndexes(db);
+    version = 9;
+  }
+
   if (!row || row.version < SCHEMA_VERSION) {
     await db.runAsync(
       'INSERT OR REPLACE INTO schema_migrations (version, applied_at) VALUES (?, ?)',
@@ -114,6 +119,28 @@ async function runMigrations(db: AppDatabase): Promise<void> {
       new Date().toISOString(),
     );
   }
+}
+
+/**
+ * v9: partial unique indexes for Individual master scope (ticket 06).
+ */
+async function migrateToV9IndividualMasterIndexes(
+  db: AppDatabase,
+): Promise<void> {
+  await db.execAsync(`
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_categories_user_kind_name_individual
+      ON categories(user_id, account_id, kind, lower(name)) WHERE account_id IS NOT NULL;
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_subcategories_parent_name_individual
+      ON subcategories(user_id, category_id, account_id, lower(name)) WHERE account_id IS NOT NULL;
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_payment_modes_user_name_individual
+      ON payment_modes(user_id, account_id, lower(name)) WHERE account_id IS NOT NULL;
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_tags_user_name_individual
+      ON tags(user_id, account_id, lower(name)) WHERE account_id IS NOT NULL;
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_payees_user_name_individual
+      ON payees(user_id, account_id, lower(name)) WHERE account_id IS NOT NULL;
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_cashback_rates_user_bp_individual
+      ON cashback_rates(user_id, account_id, percent_bp) WHERE account_id IS NOT NULL;
+  `);
 }
 
 /**

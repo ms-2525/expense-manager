@@ -1,7 +1,10 @@
 /**
- * Shared storage path for simple global masters: tags, payees, payment modes.
+ * Shared storage path for simple masters: tags, payees, payment modes.
  * Entity modules keep table-specific types, max lengths, and delete cascades;
  * list/get/create/update/reorder/A→Z + unique-name mapping live here once.
+ *
+ * Scope (ticket 06): default list/create is Global (`account_id` null).
+ * Pass `accountId` for Individual manage / create for one account.
  */
 
 import { z } from 'zod';
@@ -18,8 +21,11 @@ import {
   type DenseSortTable,
 } from './denseSortUpdate';
 import { newId, nowIso } from './ids';
+import { masterListWhere, type MasterListOpts } from './masterListWhere';
 import { normalizeMasterIcon } from './normalizeMasterIcon';
 import { isUniqueConstraintError } from './sqliteErrors';
+
+export type { MasterListOpts } from './masterListWhere';
 
 export type SimpleMasterTable = Extract<
   DenseSortTable,
@@ -83,13 +89,19 @@ export function createSimpleMasterApi<TEntity extends SimpleMasterEntityBase>(
 ) {
   const selectCols = config.hasIcon ? SELECT_WITH_ICON : SELECT_NO_ICON;
 
-  async function list(db: AppDatabase, userId: string): Promise<TEntity[]> {
+  async function list(
+    db: AppDatabase,
+    userId: string,
+    opts?: MasterListOpts,
+  ): Promise<TEntity[]> {
+    const where = masterListWhere(opts);
     const rows = await db.getAllAsync<DbRowBase>(
       `SELECT ${selectCols}
        FROM ${config.table}
-       WHERE user_id = ? AND account_id IS NULL
+       WHERE ${where.sql}
        ORDER BY sort_order ASC, lower(name) ASC`,
       userId,
+      ...where.params,
     );
     return rows.map(config.mapRow);
   }
@@ -118,10 +130,17 @@ export function createSimpleMasterApi<TEntity extends SimpleMasterEntityBase>(
     db: AppDatabase,
     userId: string,
     input: WriteInput,
+    opts?: { accountId?: string | null },
   ): Promise<TEntity> {
     const name = input.name;
     const icon = config.hasIcon ? normalizeMasterIcon(input.icon) : undefined;
-    const existing = await list(db, userId);
+    const accountId =
+      opts?.accountId != null && opts.accountId !== ''
+        ? opts.accountId
+        : null;
+    const existing = await list(db, userId, {
+      accountId: accountId ?? undefined,
+    });
     const sortOrder = nextSortOrder(existing.map((r) => r.sortOrder));
     const id = newId();
     const now = nowIso();
@@ -132,10 +151,11 @@ export function createSimpleMasterApi<TEntity extends SimpleMasterEntityBase>(
           await db.runAsync(
             `INSERT INTO ${config.table} (
               id, user_id, name, account_id, icon, sort_order, created_at, updated_at
-            ) VALUES (?, ?, ?, NULL, ?, ?, ?, ?)`,
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
             id,
             userId,
             name,
+            accountId,
             icon ?? null,
             sortOrder,
             now,
@@ -145,10 +165,11 @@ export function createSimpleMasterApi<TEntity extends SimpleMasterEntityBase>(
           await db.runAsync(
             `INSERT INTO ${config.table} (
               id, user_id, name, account_id, sort_order, created_at, updated_at
-            ) VALUES (?, ?, ?, NULL, ?, ?, ?)`,
+            ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
             id,
             userId,
             name,
+            accountId,
             sortOrder,
             now,
             now,
@@ -247,8 +268,9 @@ export function createSimpleMasterApi<TEntity extends SimpleMasterEntityBase>(
     db: AppDatabase,
     userId: string,
     direction: SortDirection,
+    opts?: MasterListOpts,
   ): Promise<TEntity[]> {
-    const rows = await list(db, userId);
+    const rows = await list(db, userId, opts);
     const orderedIds = applyAlphabeticalSortOrders(
       rows,
       (r) => r.id,
@@ -256,7 +278,7 @@ export function createSimpleMasterApi<TEntity extends SimpleMasterEntityBase>(
       direction,
     ).map((a) => a.id);
     await reorder(db, userId, orderedIds);
-    return list(db, userId);
+    return list(db, userId, opts);
   }
 
   return {

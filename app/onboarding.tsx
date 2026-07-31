@@ -2,11 +2,11 @@ import { Redirect, useRouter } from 'expo-router';
 import { useState } from 'react';
 import {
   ActivityIndicator,
-  Pressable,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { AppPressable } from '@/ui/components/AppPressable';
 
 import { type DataMode } from '@/storage/mode/dataMode';
 import { useDataMode } from '@/storage/mode/DataModeContext';
@@ -90,7 +90,7 @@ export default function OnboardingScreen() {
         {OPTIONS.map((option) => {
           const isSelected = selected === option.mode;
           return (
-            <Pressable
+            <AppPressable
               key={option.mode}
               accessibilityRole="radio"
               accessibilityState={{ selected: isSelected }}
@@ -102,7 +102,7 @@ export default function OnboardingScreen() {
               {option.note ? (
                 <Text style={styles.cardNote}>{option.note}</Text>
               ) : null}
-            </Pressable>
+            </AppPressable>
           );
         })}
       </View>

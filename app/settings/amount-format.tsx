@@ -9,10 +9,10 @@ import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import {
   AMOUNT_DISPLAY_FORMATS,
-  AMOUNT_DISPLAY_FORMAT_LABELS,
   DEFAULT_AMOUNT_DISPLAY_FORMAT,
   type AmountDisplayFormat,
 } from '@/domain/money';
+import { AMOUNT_DISPLAY_FORMAT_LABELS } from '@/ui/presentation';
 import { openAppDatabase } from '@/storage/local';
 import {
   getUserProfile,

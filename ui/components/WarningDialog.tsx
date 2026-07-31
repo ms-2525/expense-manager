@@ -97,6 +97,7 @@ export function WarningDialog(props: WarningDialogProps) {
       visible={visible}
       onDismiss={onCancel}
       dismissOnBackdrop={!loading}
+      motionVariant="dialog"
       cardStyle={[{ borderColor: accent }, style]}
       bodyStyle={styles.body}
     >

@@ -6,6 +6,7 @@ import {
   FloatingTabBar,
   type FloatingTabBarProps,
 } from '@/ui/components/FloatingTabBar';
+import { tabMotion } from '@/ui/motion';
 import { colors } from '@/ui/theme/tokens';
 
 export default function TabsLayout() {
@@ -31,6 +32,8 @@ export default function TabsLayout() {
       screenOptions={{
         // One title only — in-screen AppHeader owns the chrome (no double headers).
         headerShown: false,
+        // Same-depth tab swap — fade, not horizontal push.
+        animation: tabMotion.scene,
         // Full-height scenes: clearance is scroll padding on Home/Settings, not a fixed empty strip.
         sceneStyle: {
           backgroundColor: colors.background,

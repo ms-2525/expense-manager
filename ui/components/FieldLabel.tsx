@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import {StyleSheet, Text, View } from 'react-native';
+import { AppPressable } from '@/ui/components/AppPressable';
 
 import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
 
@@ -86,7 +87,7 @@ export function FieldLabel({
         ) : null}
       </View>
       {onGearPress ? (
-        <Pressable
+        <AppPressable
           accessibilityRole="button"
           accessibilityLabel={
             gearAccessibilityLabel ??
@@ -101,7 +102,7 @@ export function FieldLabel({
             size={18}
             color={colors.textMuted}
           />
-        </Pressable>
+        </AppPressable>
       ) : null}
     </View>
   );

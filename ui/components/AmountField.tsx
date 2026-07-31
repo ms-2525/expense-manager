@@ -1,10 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
-import {
-  Pressable,
-  Text,
+import {Text,
   View,
 } from 'react-native';
+import { AppPressable } from '@/ui/components/AppPressable';
 
 import { type AmountDisplayFormat } from '@/domain/money';
 import { AmountCalculator } from '@/ui/components/AmountCalculator';
@@ -68,7 +67,7 @@ export function AmountField({
   return (
     <View style={fieldStyles.wrap}>
       <FieldLabel label={label} hint={hint} required={required} />
-      <Pressable
+      <AppPressable
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${currencySymbol}${display}. Open calculator`}
         accessibilityState={{ disabled: !editable }}
@@ -90,12 +89,12 @@ export function AmountField({
           accessibilityElementsHidden
           importantForAccessibility="no"
         />
-      </Pressable>
+      </AppPressable>
 
-      {/* Only self-host Modal when no form-level host (still mount only while open). */}
-      {!hostExternally && calcOpen ? (
+      {/* Self-host when no form-level calculator; visible drives exit animation. */}
+      {!hostExternally ? (
         <AmountCalculator
-          visible
+          visible={calcOpen}
           seedValue={value}
           amountDisplayFormat={amountDisplayFormat}
           currencySymbol={currencySymbol}

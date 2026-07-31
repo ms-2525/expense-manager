@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, StyleSheet } from 'react-native';
+import {StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppPressable } from '@/ui/components/AppPressable';
 
 import { colors, layout, space } from '@/ui/theme/tokens';
 
@@ -16,7 +17,7 @@ export function LedgerScrollToTop({ visible, onPress }: LedgerScrollToTopProps) 
   if (!visible) return null;
 
   return (
-    <Pressable
+    <AppPressable
       accessibilityRole="button"
       accessibilityLabel="Scroll to top"
       onPress={onPress}
@@ -27,7 +28,7 @@ export function LedgerScrollToTop({ visible, onPress }: LedgerScrollToTopProps) 
       ]}
     >
       <Ionicons name="chevron-up" size={16} color={colors.primaryBright} />
-    </Pressable>
+    </AppPressable>
   );
 }
 

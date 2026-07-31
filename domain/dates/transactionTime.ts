@@ -19,20 +19,6 @@ export type TimeDisplayFormat = (typeof TIME_DISPLAY_FORMATS)[number];
 /** Match current field default (HH:mm storage shown as-is). */
 export const DEFAULT_TIME_DISPLAY_FORMAT: TimeDisplayFormat = '24h';
 
-export const TIME_DISPLAY_FORMAT_LABELS: Record<
-  TimeDisplayFormat,
-  { title: string; sample: string }
-> = {
-  '12h': {
-    title: '12-hour',
-    sample: '2:30 PM',
-  },
-  '24h': {
-    title: '24-hour',
-    sample: '14:30',
-  },
-};
-
 export function isTimeDisplayFormat(value: string): value is TimeDisplayFormat {
   return (TIME_DISPLAY_FORMATS as readonly string[]).includes(value);
 }

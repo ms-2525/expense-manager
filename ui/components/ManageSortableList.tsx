@@ -25,6 +25,7 @@ import Sortable, {
   type SortableGridRenderItem,
 } from 'react-native-sortables';
 
+import { GradientSurface } from '@/ui/components/GradientSurface';
 import { LeadingEmoji } from '@/ui/components/LeadingEmoji';
 import { Subtext, TitleAboveSubtext } from '@/ui/components/Subtext';
 import { resolveMasterEmoji } from '@/ui/emoji/masterEmoji';
@@ -34,6 +35,7 @@ import {
   fontSize,
   radii,
   space,
+  type CardGradientVariant,
 } from '@/ui/theme/tokens';
 
 export type ManageListRowChrome = 'system' | 'custom' | 'default';
@@ -83,16 +85,14 @@ function ManageSortableListInner<T>({
 
   const renderItem = (({ item }: { item: T }) => {
     const chrome = rowChrome?.(item) ?? 'default';
-    const rowStyle =
-      chrome === 'system'
-        ? styles.rowSystem
-        : chrome === 'custom'
-          ? styles.rowCustom
-          : styles.rowDefault;
+    const gradientVariant: CardGradientVariant =
+      chrome === 'system' ? 'system' : chrome === 'custom' ? 'custom' : 'surface';
 
     return (
-      <View
-        style={[styles.row, compact && styles.rowCompact, rowStyle]}
+      <GradientSurface
+        variant={gradientVariant}
+        borderRadius={compact ? radii.md : radii.card}
+        style={[styles.row, compact && styles.rowCompact]}
         accessibilityLabel={accessibilityLabel?.(item)}
       >
         <Sortable.Touchable
@@ -120,7 +120,7 @@ function ManageSortableListInner<T>({
             </View>
           </Sortable.Handle>
         </View>
-      </View>
+      </GradientSurface>
     );
   }) as SortableGridRenderItem<T>;
 
@@ -252,28 +252,12 @@ const styles = StyleSheet.create({
     gap: space[6],
     paddingHorizontal: space[12],
     paddingVertical: space[12],
-    borderRadius: radii.card,
-    borderWidth: 1.5,
   },
   /** Nested sub-rows — shorter so more fit inside a category box. */
   rowCompact: {
     minHeight: 48,
     paddingVertical: space[8],
     paddingHorizontal: space[10],
-    borderRadius: radii.md,
-  },
-  rowSystem: {
-    backgroundColor: 'rgba(127, 139, 164, 0.12)',
-    borderColor: 'rgba(127, 139, 164, 0.36)',
-  },
-  /** Vivid sky blue — clear vs system grey on the navy canvas. */
-  rowCustom: {
-    backgroundColor: 'rgba(77, 163, 255, 0.14)',
-    borderColor: 'rgba(77, 163, 255, 0.50)',
-  },
-  rowDefault: {
-    backgroundColor: colors.surface,
-    borderColor: colors.strokeStrong,
   },
   rowTrail: {
     flexShrink: 0,

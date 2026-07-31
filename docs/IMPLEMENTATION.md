@@ -9,8 +9,8 @@
 | **App name (UI)** | `Expense Manager` (`ui/branding.ts` → `APP_NAME`) |
 | **Stack** | Expo ~57 (RN) · TypeScript · Expo Router · NativeWind · expo-sqlite · Manrope · Zod · date-fns |
 | **Data path today** | **Offline SQLite only** (Online mode is selectable but not cloud-wired) |
-| **Schema** | `SCHEMA_VERSION = 7` (`storage/local/schema.ts`) |
-| **Last inventory** | 2026-07-31 (account ledger: By month / Recent, period totals, Load more) |
+| **Schema** | `SCHEMA_VERSION = 9` (`storage/local/schema.ts`) |
+| **Last inventory** | 2026-07-31 (ticket **06** master scope Global ↔ Individual + Option A manage) |
 | **Related** | Requirements: `PRD/PRD.md` **v4.17** · UI: §28 · Depth map: §6.4 · Working UI notes: `prototype/ui-screens/UI_DECISIONS.md` |
 | **PRD policy** | **`PRD/PRD.md` §0.1** — this file is the **only** as-built inventory; **must be updated** whenever user-visible behaviour ships. Feature is not done without that update. |
 
@@ -30,25 +30,26 @@ Legend: **Shipped** = usable in app · **Partial** = UI or domain only · **Stub
 
 | PRD area | Status | Notes |
 |----------|--------|--------|
-| App shell, dark theme, Manrope | **Shipped** | Tokens in `ui/theme/tokens.ts` (`moneyFlow`, soft footers, section accents) |
+| App shell, dark theme, Manrope | **Shipped** | Tokens in `ui/theme/tokens.ts` (`moneyFlow`, soft footers, section accents); `Screen` subtle vertical canvas gradient |
+| Card gradient chrome | **Shipped** | `expo-linear-gradient` + `GradientSurface` / `cardGradients` — user navy diagonal; system slate; Settings groups + manage rows + AccountCard |
 | Offline / Online **choice** | **Partial** | Onboarding saves mode; Online has no Supabase auth/sync yet |
 | Accounts CRUD + opening + as-of | **Shipped** | Delete = two-step WarningDialog |
 | Account types CRUD + card flag | **Shipped** | System types cannot delete |
 | List order A→Z / Z→A / drag | **Shipped** | Accounts, types, all master lists (subs within parent) |
 | Display date / amount formats | **Shipped** | Detail screens; auto-save on tap; load failure + Retry; save rolls back |
 | Settings IA (groups → tiles) | **Shipped** | Data / Display / Masters / Coming soon |
-| Masters: categories + subs | **Shipped** | Global only; Others protected; **emoji** icons; subs **grouped by parent** |
-| Masters: modes / tags / payees | **Shipped** | Global only; modes/payees emoji; tags name-only (**UI `#` prefix**, DB bare name); empty tags/payees until user adds |
-| Masters: cashback rates | **Shipped** | Global only; `percent_bp` identity; starters 1–5%; txs store number not FK; chips + free type on form; live cashback ₹ |
+| Masters: categories + subs | **Shipped** | Global **or Individual** (scope switch); Others protected; **emoji** icons; subs **grouped by parent** |
+| Masters: modes / tags / payees | **Shipped** | Global **or Individual**; modes/payees emoji; tags name-only (**UI `#` prefix**, DB bare name); empty tags/payees until user adds |
+| Masters: cashback rates | **Shipped** | Global **or Individual**; `percent_bp` identity; starters 1–5%; txs store number not FK; chips + free type on form; live cashback ₹ |
 | Unified emoji icons | **Shipped** | `EmojiIconField` + `ui/emoji/masterEmoji`; **storage write** also normalizes via `normalizeMasterIcon` |
-| Shared manage-list chrome | **Shipped** | `ManageListToolbar`, `ManageSortableList`, `useManageSortableList`, `useReorderWriteChain`, `MasterEditorModal`, `SimpleMasterManageScreen` (tags/payees/modes/cashback rates) |
+| Shared manage-list chrome | **Shipped** | `ManageListToolbar`, `ManageSortableList` (gradient rows: custom vs system), `useManageSortableList`, `useReorderWriteChain`, `MasterEditorModal`, `SimpleMasterManageScreen` (tags/payees/modes/cashback rates) |
 | Starter seeds | **Shipped** | Categories + payment modes (emoji) + cashback rates 1–5% + system Others/types |
 | Home overview + account cards | **Partial** | Balances = domain running balance; period UI local; period I/E/T stats still zeros |
 | Amount calculator screen | **Shipped** | Tap any `AmountField` → full-screen calc (+ − × ÷, ±, tick/cross); domain-safe eval |
 | Transactions / transfers / ledger | **Shipped** | Offline CRUD; T-ids; per-account ledger (By month + Recent); dual-account transfers |
 | Recurring | **Not built** | Schema table exists |
 | Excel import/export | **Not built** | |
-| Master Global/Individual scope | **Not built** | Schema has `master_scope_settings`; UI always Global |
+| Master Global/Individual scope | **Shipped** | Settings → **Master scope** (six toggles). Conversions clone/merge + re-point FKs (cashback no tx rewrite). **Option A:** Individual manage = tile → choose account → list; form resolves by §12.8 owner account; gears deep-link with `accountId` when known |
 | Online auth + sync | **Not built** | Mode flag only |
 | Freemium / PIN / FY edit | **Not built** | Coming soon tiles |
 | Search | **Stub** | Alert on Home search icon |
@@ -81,11 +82,13 @@ Legend: **Shipped** = usable in app · **Partial** = UI or domain only · **Stub
 ├── amount-format
 ├── accounts
 ├── account-types
-├── categories
-├── subcategories          (grouped by parent; optional ?categoryId=)
+├── categories             (?accountId= when Individual)
+├── subcategories          (grouped by parent; ?categoryId= & ?accountId=)
 ├── payment-modes
 ├── tags
-└── payees
+├── payees
+├── cashback-rates
+└── master-scope           (six Global/Individual switches)
 ```
 
 **Tab bar (visible):** Home · Settings only.  
@@ -121,8 +124,9 @@ Vocabulary matches **PRD §6.4** (module / interface / seam / depth).
 | `domain/money` | minor units, amount formats, **running balance**, **calculator eval**, `currentBalanceMinor`, `formatMoneyMinor` | Signed deltas §9.3; left-to-right calc; grouping |
 | `domain/dates` | ISO ↔ display, statement period, payment grace | Civil calendar, clamp, weekday |
 | `domain/listOrder` | dense assign, alphabetical rewrite, next order | Pure list math |
-| `domain/masters` | Others guards, subcategory↔category match | Invariants only — no SQL |
-| `storage/local/*` entities | `list/create/update/delete/reorder/sort*` + impact counts | Zod at write, uniques, cascades, dense sort SQL |
+| `domain/masters` | Others guards, subcategory↔category match, **scope** (owner account, filter, merge identity, warnings) | Invariants only — no SQL |
+| `storage/local/*` entities | `list/create/update/delete/reorder/sort*` + impact counts; optional `accountId` / `allAccounts` | Zod at write, uniques, cascades, dense sort SQL |
+| `storage/local/masterScope` + `masterScopeConversion` | six scope rows; Global↔Individual clone/merge + FK re-point (cashback rows only) | Transactional convert; no silent partial |
 | `storage/local/simpleMasters` | shared list/get/create/update/reorder/A→Z for tags · payees · payment modes | Entity modules keep delete cascades + messages |
 | `storage/local/normalizeMasterIcon` | one grapheme or null at write | Reuses `normalizeMasterEmoji` rules (legacy Ionicon map) |
 | `storage/local/dbWrite` | `runDbWrite`, `withDbTransaction` | Serial write queue; safe txn rollback |
@@ -194,7 +198,8 @@ Examples: category name + “3 subcategories”; date format option **DD-MM-YYYY
 | Element | Implementation |
 |---------|----------------|
 | Font | Manrope 400–800 |
-| Canvas | `#000814` |
+| Canvas | `#000814` base + subtle vertical gradient (`screenCanvasGradient` on `Screen`) |
+| List / account cards | `GradientSurface` — `custom` (navy diagonal + blue edge) vs `system` (slate); tokens `cardGradients` |
 | Header on tabs | `AppHeader`: eyebrow `APP_NAME` + screen title |
 | Stack screens | Native stack header; title = screen name; back |
 | Bottom tabs | Floating pill `FloatingTabBar`; scroll content pads above pills |
@@ -993,7 +998,7 @@ Use this when adding fields or auditing density. Every row must go through a sha
 | `domain/money` | Minor units, display formats, running balance, calculator eval | SQLite, screens |
 | `domain/dates` | ISO parse/format, statement period, payment grace | UI chrome |
 | `domain/listOrder` | Dense order assign, A→Z order lists | SQL |
-| `domain/masters` | Others guards, subcategory match | Cascades |
+| `domain/masters` | Others guards, subcategory match, scope resolution | Cascades / conversion I/O |
 | `storage/local` | SQLite CRUD incl. transactions + T-id, seeds, reorder | Business inventing in screens |
 | `storage/mode` | AsyncStorage mode + React context | Ledger data |
 | `ui/emoji` | Normalize/resolve emoji | Persistence |
@@ -1109,7 +1114,7 @@ Schema columns may already exist for some of the above (prepared for later ticke
 | 04a–04d Maintainability prefactor | **Done** (icon write boundary, simpleMasters DRY, shared manage UI, subs primitives, unique errors, format load honesty) |
 | 05 Transactions | **Done** (CRUD, running balance, calculator, ledger, T-ids) |
 | 05a Transaction form layout + master gears | **Done** — layout Option A, stronger type wash, tags Choose button, FieldLabel gears, AccountForm footer; see §6a |
-| 06 Individual scope | Not started |
+| 06 Individual scope | Not started (Option A manage UI + 6 switches incl. cashback locked in ticket) |
 | 07 Refund link / reconcile | Not started |
 | 08 Home period stats (full) | Partial (period UI only) |
 | 09 Excel | Not started |

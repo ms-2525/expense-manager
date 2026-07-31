@@ -20,12 +20,12 @@ import { type ComponentProps } from 'react';
 import {
   ActivityIndicator,
   Platform,
-  Pressable,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppPressable } from '@/ui/components/AppPressable';
 
 import { colors, fonts, fontSize, layout, space } from '@/ui/theme/tokens';
 
@@ -144,7 +144,7 @@ export function FormFooter({
               {i > 0 ? (
                 <View style={styles.divider} pointerEvents="none" />
               ) : null}
-              <Pressable
+              <AppPressable
                 accessibilityRole="button"
                 accessibilityLabel={seg.label}
                 disabled={seg.disabled || !!seg.loading}
@@ -171,7 +171,7 @@ export function FormFooter({
                     </Text>
                   </View>
                 )}
-              </Pressable>
+              </AppPressable>
             </View>
           );
         })}
@@ -247,7 +247,7 @@ const styles = StyleSheet.create({
     zIndex: 2,
   },
   segPressable: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 1,

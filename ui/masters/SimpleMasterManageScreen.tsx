@@ -111,8 +111,11 @@ type EditorState<T> =
 
 export function SimpleMasterManageScreen<T>({
   config,
+  /** When set, manage list is for one Individual account (Option A). */
+  accountId,
 }: {
   config: SimpleMasterManageConfig<T>;
+  accountId?: string | null;
 }) {
   const { userId } = useDataMode();
   const { showNotice, showError, noticeDialog } = useNoticeDialog();
@@ -123,6 +126,8 @@ export function SimpleMasterManageScreen<T>({
     row: T;
     impactCount: number;
   } | null>(null);
+
+  const scopeLabel = accountId ? 'Individual' : 'Global';
 
   const fetchRows = useCallback(
     (db: AppDatabase, uid: string) => config.fetchRows(db, uid),
@@ -294,7 +299,7 @@ export function SimpleMasterManageScreen<T>({
               title={displayName(item)}
               icon={config.showIcon ? config.getIcon?.(item) : undefined}
             />
-            <ManageOriginChip label="Global" variant="custom" />
+            <ManageOriginChip label={scopeLabel} variant="custom" />
           </>
         )}
       />

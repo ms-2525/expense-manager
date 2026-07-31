@@ -1,6 +1,7 @@
 /**
- * Tags storage (PRD §12.3, §27.9) — Global scope only (ticket 04).
+ * Tags storage (PRD §12.3, §27.9).
  * CRUD / reorder / A→Z via shared simple-master path (04a).
+ * Scope: Global by default; pass accountId for Individual (ticket 06).
  */
 
 import { z } from 'zod';
@@ -12,6 +13,7 @@ import { runDbWrite, withDbTransaction, type AppDatabase } from './dbWrite';
 import {
   createSimpleMasterApi,
   nameInputSchema,
+  type MasterListOpts,
   type SimpleMasterEntityBase,
 } from './simpleMasters';
 
@@ -49,9 +51,10 @@ export async function createTag(
   db: AppDatabase,
   userId: string,
   input: TagInput,
+  opts?: { accountId?: string | null },
 ): Promise<Tag> {
   const parsed = tagInputSchema.parse(input);
-  return api.create(db, userId, parsed);
+  return api.create(db, userId, parsed, opts);
 }
 
 export async function updateTag(
@@ -103,4 +106,4 @@ export async function deleteTag(
   });
 }
 
-export type { SortDirection };
+export type { MasterListOpts, SortDirection };

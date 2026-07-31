@@ -30,6 +30,7 @@ import {
   formatMoneyMinor,
   type AmountDisplayFormat,
 } from '@/domain/money';
+import { moneyColorRoleForMinor } from '@/ui/presentation';
 import {
   listAccountCurrentBalances,
   listAccounts,
@@ -264,9 +265,9 @@ export default function SettingsAccountsScreen() {
                     styles.metricAmount,
                     {
                       color:
-                        opening.colorRole === 'positive'
+                        moneyColorRoleForMinor(opening.minor) === 'positive'
                           ? colors.moneyPositive
-                          : opening.colorRole === 'negative'
+                          : moneyColorRoleForMinor(opening.minor) === 'negative'
                             ? colors.moneyNegative
                             : colors.textPrimary,
                     },
@@ -292,9 +293,9 @@ export default function SettingsAccountsScreen() {
                     styles.metricAmount,
                     {
                       color:
-                        current.colorRole === 'positive'
+                        moneyColorRoleForMinor(current.minor) === 'positive'
                           ? colors.moneyPositive
-                          : current.colorRole === 'negative'
+                          : moneyColorRoleForMinor(current.minor) === 'negative'
                             ? colors.moneyNegative
                             : colors.textPrimary,
                     },

@@ -1,6 +1,7 @@
 /**
- * Categories storage (PRD §12.7, §27.6) — Global scope only (ticket 04).
+ * Categories storage (PRD §12.7, §27.6).
  * System Others (income + expense): reorderable, not editable/deletable.
+ * Scope: Global by default; pass accountId for Individual (ticket 06).
  */
 
 import { z } from 'zod';
@@ -20,6 +21,7 @@ import {
 import { runDbWrite, withDbTransaction, type AppDatabase } from './dbWrite';
 import { buildDenseSortOrderUpdate } from './denseSortUpdate';
 import { newId, nowIso } from './ids';
+import { masterListWhere, type MasterListOpts } from './masterListWhere';
 import { normalizeMasterIcon } from './normalizeMasterIcon';
 import { isUniqueConstraintError } from './sqliteErrors';
 
@@ -71,28 +73,35 @@ export const categoryInputSchema = z.object({
 
 export type CategoryInput = z.input<typeof categoryInputSchema>;
 
+export type CategoryListOpts = MasterListOpts & {
+  kind?: CategoryKind;
+};
+
+function listWhereSql(opts?: CategoryListOpts): {
+  sql: string;
+  params: (string | number)[];
+} {
+  const where = masterListWhere(opts);
+  if (!opts?.kind) return where;
+  return {
+    sql: `${where.sql} AND kind = ?`,
+    params: [...where.params, opts.kind],
+  };
+}
+
 export async function listCategories(
   db: AppDatabase,
   userId: string,
-  opts?: { kind?: CategoryKind },
+  opts?: CategoryListOpts,
 ): Promise<Category[]> {
-  if (opts?.kind) {
-    const rows = await db.getAllAsync<DbRow>(
-      `SELECT id, user_id, name, kind, account_id, is_system, icon, sort_order
-       FROM categories
-       WHERE user_id = ? AND account_id IS NULL AND kind = ?
-       ORDER BY sort_order ASC, lower(name) ASC`,
-      userId,
-      opts.kind,
-    );
-    return rows.map(mapRow);
-  }
+  const where = listWhereSql(opts);
   const rows = await db.getAllAsync<DbRow>(
     `SELECT id, user_id, name, kind, account_id, is_system, icon, sort_order
      FROM categories
-     WHERE user_id = ? AND account_id IS NULL
+     WHERE ${where.sql}
      ORDER BY sort_order ASC, lower(name) ASC`,
     userId,
+    ...where.params,
   );
   return rows.map(mapRow);
 }
@@ -112,12 +121,28 @@ export async function getCategory(
   return row ? mapRow(row) : null;
 }
 
-/** System Others for a kind (always global). */
+/** System Others for a kind (global or per-account when Individual). */
 export async function getOthersCategory(
   db: AppDatabase,
   userId: string,
   kind: CategoryKind,
+  opts?: { accountId?: string | null },
 ): Promise<Category | null> {
+  const accountId =
+    opts?.accountId != null && opts.accountId !== '' ? opts.accountId : null;
+  if (accountId) {
+    const row = await db.getFirstAsync<DbRow>(
+      `SELECT id, user_id, name, kind, account_id, is_system, icon, sort_order
+       FROM categories
+       WHERE user_id = ? AND kind = ? AND is_system = 1 AND name = ?
+         AND account_id = ?`,
+      userId,
+      kind,
+      SYSTEM_CATEGORY_NAME,
+      accountId,
+    );
+    return row ? mapRow(row) : null;
+  }
   const row = await db.getFirstAsync<DbRow>(
     `SELECT id, user_id, name, kind, account_id, is_system, icon, sort_order
      FROM categories
@@ -134,10 +159,16 @@ export async function createCategory(
   db: AppDatabase,
   userId: string,
   input: CategoryInput,
+  opts?: { accountId?: string | null },
 ): Promise<Category> {
   const parsed = categoryInputSchema.parse(input);
   const icon = normalizeMasterIcon(parsed.icon);
-  const siblings = await listCategories(db, userId, { kind: parsed.kind });
+  const accountId =
+    opts?.accountId != null && opts.accountId !== '' ? opts.accountId : null;
+  const siblings = await listCategories(db, userId, {
+    kind: parsed.kind,
+    accountId: accountId ?? undefined,
+  });
   const sortOrder = nextSortOrder(siblings.map((c) => c.sortOrder));
   const id = newId();
   const now = nowIso();
@@ -148,11 +179,12 @@ export async function createCategory(
         `INSERT INTO categories (
           id, user_id, name, kind, account_id, is_system, icon, sort_order,
           created_at, updated_at
-        ) VALUES (?, ?, ?, ?, NULL, 0, ?, ?, ?, ?)`,
+        ) VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?, ?)`,
         id,
         userId,
         parsed.name,
         parsed.kind,
+        accountId,
         icon,
         sortOrder,
         now,
@@ -169,6 +201,38 @@ export async function createCategory(
   const created = await getCategory(db, userId, id);
   if (!created) throw new Error('Category was not saved. Please try again.');
   return created;
+}
+
+/**
+ * Ensure system Others for one account when categories are Individual.
+ * Used on new account create and after Global→Individual conversion gaps.
+ */
+export async function ensureSystemOthersForAccount(
+  db: AppDatabase,
+  userId: string,
+  accountId: string,
+): Promise<void> {
+  const now = nowIso();
+  for (const kind of ['expense', 'income'] as const) {
+    const existing = await getOthersCategory(db, userId, kind, { accountId });
+    if (existing) continue;
+    const siblings = await listCategories(db, userId, { kind, accountId });
+    const sortOrder = nextSortOrder(siblings.map((c) => c.sortOrder));
+    await db.runAsync(
+      `INSERT INTO categories (
+        id, user_id, name, kind, account_id, is_system, icon, sort_order,
+        created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, 1, NULL, ?, ?, ?)`,
+      newId(),
+      userId,
+      SYSTEM_CATEGORY_NAME,
+      kind,
+      accountId,
+      sortOrder,
+      now,
+      now,
+    );
+  }
 }
 
 export async function updateCategory(
@@ -236,7 +300,7 @@ export async function countSubcategoriesForCategory(
 ): Promise<number> {
   const row = await db.getFirstAsync<{ c: number }>(
     `SELECT COUNT(*) AS c FROM subcategories
-     WHERE user_id = ? AND category_id = ? AND account_id IS NULL`,
+     WHERE user_id = ? AND category_id = ?`,
     userId,
     categoryId,
   );
@@ -244,20 +308,36 @@ export async function countSubcategoriesForCategory(
 }
 
 /**
- * Global subcategory counts per category (one query for list screens).
+ * Subcategory counts per category (one query for list screens).
  * Categories with zero subs are omitted from the map.
+ * When accountId is set, only subs for that account (or all under parent if omitted).
  */
 export async function countSubcategoriesByCategory(
   db: AppDatabase,
   userId: string,
+  opts?: { accountId?: string | null },
 ): Promise<Map<string, number>> {
-  const rows = await db.getAllAsync<{ category_id: string; c: number }>(
-    `SELECT category_id, COUNT(*) AS c
-     FROM subcategories
-     WHERE user_id = ? AND account_id IS NULL
-     GROUP BY category_id`,
-    userId,
-  );
+  const accountId =
+    opts?.accountId != null && opts.accountId !== '' ? opts.accountId : null;
+  let rows: { category_id: string; c: number }[];
+  if (accountId) {
+    rows = await db.getAllAsync<{ category_id: string; c: number }>(
+      `SELECT category_id, COUNT(*) AS c
+       FROM subcategories
+       WHERE user_id = ? AND account_id = ?
+       GROUP BY category_id`,
+      userId,
+      accountId,
+    );
+  } else {
+    rows = await db.getAllAsync<{ category_id: string; c: number }>(
+      `SELECT category_id, COUNT(*) AS c
+       FROM subcategories
+       WHERE user_id = ? AND account_id IS NULL
+       GROUP BY category_id`,
+      userId,
+    );
+  }
   const map = new Map<string, number>();
   for (const row of rows) {
     map.set(row.category_id, row.c);
@@ -266,7 +346,7 @@ export async function countSubcategoriesByCategory(
 }
 
 /**
- * Delete user category → reassign txs (and recurring) to Others of same kind;
+ * Delete user category → reassign txs (and recurring) to Others of same kind/scope;
  * delete child subcategories after nulling subcategory_id; then delete category.
  */
 export async function deleteCategory(
@@ -278,9 +358,13 @@ export async function deleteCategory(
   if (!existing) throw new Error('Category not found.');
   assertCanDeleteCategory(existing);
 
-  const others = await getOthersCategory(db, userId, existing.kind);
+  const others = await getOthersCategory(db, userId, existing.kind, {
+    accountId: existing.accountId,
+  });
   if (!others) {
-    throw new Error('System Others category is missing. Please reinstall or repair data.');
+    throw new Error(
+      'System Others category is missing. Please reinstall or repair data.',
+    );
   }
 
   const now = nowIso();
@@ -304,7 +388,6 @@ export async function deleteCategory(
         userId,
         id,
       );
-      // Any remaining subcategory refs under this parent (defensive).
       await db.runAsync(
         `UPDATE transactions SET subcategory_id = NULL, updated_at = ?
          WHERE user_id = ? AND subcategory_id IN (
@@ -366,7 +449,7 @@ export async function sortCategoriesAlphabetically(
   db: AppDatabase,
   userId: string,
   direction: SortDirection,
-  opts?: { kind?: CategoryKind },
+  opts?: CategoryListOpts,
 ): Promise<Category[]> {
   if (opts?.kind) {
     const categories = await listCategories(db, userId, opts);
@@ -381,7 +464,7 @@ export async function sortCategoriesAlphabetically(
   }
 
   for (const kind of ['expense', 'income'] as const) {
-    const categories = await listCategories(db, userId, { kind });
+    const categories = await listCategories(db, userId, { ...opts, kind });
     const orderedIds = applyAlphabeticalSortOrders(
       categories,
       (c) => c.id,
@@ -390,11 +473,11 @@ export async function sortCategoriesAlphabetically(
     ).map((a) => a.id);
     await reorderCategories(db, userId, orderedIds);
   }
-  return listCategories(db, userId);
+  return listCategories(db, userId, opts);
 }
 
 /**
- * Ensure system Others exist for a user (existing profiles after migration).
+ * Ensure global system Others exist for a user (existing profiles after migration).
  */
 export async function ensureSystemOthersCategories(
   db: AppDatabase,
@@ -421,3 +504,5 @@ export async function ensureSystemOthersCategories(
     );
   }
 }
+
+export type { MasterListOpts, SortDirection };

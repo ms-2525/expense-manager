@@ -1,6 +1,7 @@
 /**
- * Payment modes storage (PRD §12.4, §27.8) — Global scope only (ticket 04).
+ * Payment modes storage (PRD §12.4, §27.8).
  * CRUD / reorder / A→Z via shared simple-master path; icon normalize at write (04a).
+ * Scope: Global by default; pass accountId for Individual (ticket 06).
  */
 
 import { z } from 'zod';
@@ -13,6 +14,7 @@ import {
   createSimpleMasterApi,
   iconInputSchema,
   nameInputSchema,
+  type MasterListOpts,
   type SimpleMasterWithIcon,
 } from './simpleMasters';
 
@@ -52,9 +54,10 @@ export async function createPaymentMode(
   db: AppDatabase,
   userId: string,
   input: PaymentModeInput,
+  opts?: { accountId?: string | null },
 ): Promise<PaymentMode> {
   const parsed = paymentModeInputSchema.parse(input);
-  return api.create(db, userId, parsed);
+  return api.create(db, userId, parsed, opts);
 }
 
 export async function updatePaymentMode(
@@ -116,4 +119,4 @@ export async function deletePaymentMode(
   });
 }
 
-export type { SortDirection };
+export type { MasterListOpts, SortDirection };

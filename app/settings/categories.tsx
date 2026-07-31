@@ -1,18 +1,19 @@
 /**
  * Settings → Masters → Categories (PRD §12.7 / §12.9).
  * Subcategories managed under parent via nested route.
+ * Option A: Individual → account picker first (ticket 06).
  */
 
-import { useRouter, type Href } from 'expo-router';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   Keyboard,
-  Pressable,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { AppPressable } from '@/ui/components/AppPressable';
 
 import type { CategoryKind } from '@/domain/masters';
 import {
@@ -47,6 +48,8 @@ import {
 import { useManageSortableList } from '@/ui/hooks/useManageSortableList';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
 import { normalizeMasterEmoji } from '@/ui/emoji/masterEmoji';
+import { MasterAccountPicker } from '@/ui/masters/MasterAccountPicker';
+import { useMasterScopeGate } from '@/ui/masters/useMasterScopeGate';
 import { afterOverlayClosed } from '@/ui/navigation/leaveAfterMutation';
 import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
 
@@ -66,6 +69,20 @@ const getId = (row: Category) => row.id;
 
 export default function CategoriesScreen() {
   const router = useRouter();
+  const { accountId: accountIdParam } = useLocalSearchParams<{
+    accountId?: string;
+  }>();
+  const accountId =
+    typeof accountIdParam === 'string' && accountIdParam.length > 0
+      ? accountIdParam
+      : undefined;
+
+  const {
+    loading: scopeLoading,
+    needsAccountPicker,
+    error: scopeError,
+  } = useMasterScopeGate('category', accountId);
+
   const { userId } = useDataMode();
   const { showNotice, showError, noticeDialog } = useNoticeDialog();
   const [kindFilter, setKindFilter] = useState<KindFilter>('all');
@@ -82,18 +99,24 @@ export default function CategoriesScreen() {
     subCount: number;
   } | null>(null);
 
+  const scopeOpts = accountId ? { accountId } : undefined;
+
   const fetchRows = useCallback(
     async (db: Parameters<typeof listCategories>[0], uid: string) => {
-      const opts =
-        kindFilter === 'all' ? undefined : { kind: kindFilter as CategoryKind };
+      const opts = {
+        ...scopeOpts,
+        ...(kindFilter === 'all'
+          ? {}
+          : { kind: kindFilter as CategoryKind }),
+      };
       const [list, counts] = await Promise.all([
         listCategories(db, uid, opts),
-        countSubcategoriesByCategory(db, uid),
+        countSubcategoriesByCategory(db, uid, scopeOpts),
       ]);
       setSubCounts(counts);
       return list;
     },
-    [kindFilter],
+    [kindFilter, accountId],
   );
 
   const sortAlphabetically = useCallback(
@@ -102,11 +125,15 @@ export default function CategoriesScreen() {
       uid: string,
       direction: 'asc' | 'desc',
     ) => {
-      const opts =
-        kindFilter === 'all' ? undefined : { kind: kindFilter as CategoryKind };
+      const opts = {
+        ...scopeOpts,
+        ...(kindFilter === 'all'
+          ? {}
+          : { kind: kindFilter as CategoryKind }),
+      };
       return sortCategoriesAlphabetically(db, uid, direction, opts);
     },
-    [kindFilter],
+    [kindFilter, accountId],
   );
 
   const {
@@ -175,7 +202,12 @@ export default function CategoriesScreen() {
         icon: normalizeMasterEmoji(editIcon),
       };
       if (editor.mode === 'create') {
-        await createCategory(db, userId, payload);
+        await createCategory(
+          db,
+          userId,
+          payload,
+          accountId ? { accountId } : undefined,
+        );
       } else {
         await updateCategory(db, userId, editor.row.id, payload);
       }
@@ -243,7 +275,7 @@ export default function CategoriesScreen() {
       ]
     : undefined;
 
-  if (loading) {
+  if (scopeLoading || loading) {
     return (
       <Screen edges={['left', 'right', 'bottom']}>
         <View style={base.centered}>
@@ -252,6 +284,29 @@ export default function CategoriesScreen() {
       </Screen>
     );
   }
+
+  if (scopeError) {
+    return (
+      <Screen edges={['left', 'right', 'bottom']}>
+        <View style={base.centered}>
+          <Text style={base.error}>{scopeError}</Text>
+        </View>
+      </Screen>
+    );
+  }
+
+  if (needsAccountPicker) {
+    return (
+      <MasterAccountPicker
+        entityLabel="categories"
+        listPath="/settings/categories"
+      />
+    );
+  }
+
+  const subcategoriesHref = accountId
+    ? (`/settings/subcategories?accountId=${encodeURIComponent(accountId)}` as Href)
+    : ('/settings/subcategories' as Href);
 
   return (
     <Screen edges={['left', 'right', 'bottom']} contentStyle={base.body}>
@@ -273,7 +328,7 @@ export default function CategoriesScreen() {
                 ? styles.filterChipTextIncomeActive
                 : styles.filterChipTextAllActive;
           return (
-            <Pressable
+            <AppPressable
               key={k}
               onPress={() => {
                 setLoading(true);
@@ -288,7 +343,7 @@ export default function CategoriesScreen() {
               >
                 {label}
               </Text>
-            </Pressable>
+            </AppPressable>
           );
         })}
       </View>
@@ -305,7 +360,7 @@ export default function CategoriesScreen() {
         secondaryAccessibilityLabel="Manage subcategories"
         onSecondary={() => {
           if (!busy) {
-            router.push('/settings/subcategories' as Href);
+            router.push(subcategoriesHref);
           }
         }}
       />
@@ -395,8 +450,10 @@ export default function CategoriesScreen() {
               setEditor(null);
               // Close modal before push — same-frame navigate races Fabric.
               afterOverlayClosed(() => {
+                const q = new URLSearchParams({ categoryId: id });
+                if (accountId) q.set('accountId', accountId);
                 router.push(
-                  `/settings/subcategories?categoryId=${encodeURIComponent(id)}` as Href,
+                  `/settings/subcategories?${q.toString()}` as Href,
                 );
               });
             }}

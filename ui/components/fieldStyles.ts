@@ -50,11 +50,17 @@ export const fieldStyles = StyleSheet.create({
     borderColor: colors.fieldBorder,
     paddingHorizontal: fieldInputPaddingX,
   },
-  /** Bordered row with side icon well (DateField, TimeField). */
+  /**
+   * Bordered row with side icon well (DateField, TimeField).
+   * min/max lock height so Pressable wrappers cannot stretch the row
+   * to parent flex height (Android Yoga).
+   */
   shellAffordance: {
     flexDirection: 'row',
     alignItems: 'stretch',
     height: space[52],
+    minHeight: space[52],
+    maxHeight: space[52],
     borderRadius: radii.md,
     backgroundColor: 'rgba(0, 8, 20, 0.45)',
     borderWidth: 1.5,

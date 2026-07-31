@@ -7,6 +7,8 @@
  * - Income: opposite sign (+ income → − cashback; keeps the simple +/− line)
  */
 
+import type { TransactionType } from '@/domain/transactions';
+
 import {
   DEFAULT_AMOUNT_DISPLAY_FORMAT,
   formatMinorAmount,
@@ -17,7 +19,8 @@ import { assertIntegerMinor } from './minorUnits';
 /** 1% = 100 bp; max matches transaction write path (1000%). */
 export const CASHBACK_PERCENT_BP_MAX = 100_000;
 
-export type CashbackTxnType = 'income' | 'expense' | 'transfer';
+/** @deprecated Use `TransactionType` from `@/domain/transactions`. */
+export type CashbackTxnType = TransactionType;
 
 /**
  * Parse display percent ("5", "1.75", "5%") → basis points.

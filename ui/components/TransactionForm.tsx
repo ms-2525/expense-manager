@@ -5,7 +5,8 @@
 
 import { useRouter, type Href } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Keyboard, StyleSheet, Text, View } from 'react-native';
+import { AppPressable } from '@/ui/components/AppPressable';
 
 import {
   nowLocalTimeHm,
@@ -15,6 +16,12 @@ import {
   DEFAULT_DATE_DISPLAY_FORMAT,
   DEFAULT_TIME_DISPLAY_FORMAT,
 } from '@/domain/dates';
+import {
+  filterMastersForScope,
+  resolveMasterOwnerAccountId,
+  type MasterScope,
+  type MasterType,
+} from '@/domain/masters';
 import {
   DEFAULT_AMOUNT_DISPLAY_FORMAT,
   formatBpAsPercent,
@@ -74,7 +81,7 @@ export type { TransactionFormValues } from '@/ui/components/buildTransactionInpu
 export { buildTransactionInput } from '@/ui/components/buildTransactionInput';
 
 /** Settings manage lists opened from title gears (list root, not create modal). */
-const MANAGE_HREF = {
+const MANAGE_PATH = {
   accounts: '/settings/accounts',
   categories: '/settings/categories',
   paymentModes: '/settings/payment-modes',
@@ -82,6 +89,28 @@ const MANAGE_HREF = {
   tags: '/settings/tags',
   cashbackRates: '/settings/cashback-rates',
 } as const;
+
+const DEFAULT_SCOPES: Record<MasterType, MasterScope> = {
+  category: 'global',
+  subcategory: 'global',
+  payment_mode: 'global',
+  tag: 'global',
+  payee: 'global',
+  cashback_rate: 'global',
+};
+
+function manageHref(
+  path: string,
+  scope: MasterScope,
+  accountId: string | null,
+): Href {
+  if (scope === 'individual' && accountId) {
+    return `${path}?accountId=${encodeURIComponent(accountId)}` as Href;
+  }
+  return path as Href;
+}
+
+export type MasterScopeMap = Record<MasterType, MasterScope>;
 
 type TransactionFormProps = {
   initial?: Transaction | null;
@@ -94,6 +123,8 @@ type TransactionFormProps = {
   payees: Payee[];
   tags: Tag[];
   cashbackRates?: CashbackRate[];
+  /** Global vs Individual per master type (ticket 06). Defaults all global. */
+  masterScopes?: MasterScopeMap;
   submitLabel: string;
   saving: boolean;
   error: string | null;
@@ -191,6 +222,7 @@ export function TransactionForm({
   payees,
   tags,
   cashbackRates = [],
+  masterScopes = DEFAULT_SCOPES,
   submitLabel,
   saving,
   error,
@@ -221,28 +253,95 @@ export function TransactionForm({
     }
   }, [defaultAccountId, initial, values.accountId]);
 
+  /** Owning account for Individual master lists (§12.8). */
+  const masterOwnerAccountId = useMemo(() => {
+    const outflow =
+      values.type === 'income' ? null : values.accountId;
+    const inflow =
+      values.type === 'income'
+        ? values.accountId
+        : values.type === 'transfer'
+          ? values.transferToAccountId
+          : null;
+    return resolveMasterOwnerAccountId(values.type, outflow, inflow);
+  }, [values.type, values.accountId, values.transferToAccountId]);
+
+  const scopedCategories = useMemo(
+    () =>
+      filterMastersForScope(
+        categories,
+        masterScopes.category,
+        masterOwnerAccountId,
+      ),
+    [categories, masterScopes.category, masterOwnerAccountId],
+  );
+  // Category G→I clones subs with account_id; treat as Individual for pickers.
+  const subScope: MasterScope =
+    masterScopes.category === 'individual' ||
+    masterScopes.subcategory === 'individual'
+      ? 'individual'
+      : 'global';
+  const scopedSubs = useMemo(
+    () =>
+      filterMastersForScope(subcategories, subScope, masterOwnerAccountId),
+    [subcategories, subScope, masterOwnerAccountId],
+  );
+
+  const scopedModes = useMemo(
+    () =>
+      filterMastersForScope(
+        paymentModes,
+        masterScopes.payment_mode,
+        masterOwnerAccountId,
+      ),
+    [paymentModes, masterScopes.payment_mode, masterOwnerAccountId],
+  );
+  const scopedPayees = useMemo(
+    () =>
+      filterMastersForScope(
+        payees,
+        masterScopes.payee,
+        masterOwnerAccountId,
+      ),
+    [payees, masterScopes.payee, masterOwnerAccountId],
+  );
+  const scopedTags = useMemo(
+    () =>
+      filterMastersForScope(tags, masterScopes.tag, masterOwnerAccountId),
+    [tags, masterScopes.tag, masterOwnerAccountId],
+  );
+  const scopedCashback = useMemo(
+    () =>
+      filterMastersForScope(
+        cashbackRates,
+        masterScopes.cashback_rate,
+        masterOwnerAccountId,
+      ),
+    [cashbackRates, masterScopes.cashback_rate, masterOwnerAccountId],
+  );
+
   const kindForCategories =
     values.type === 'transfer' ? null : values.type;
 
   const categoryOptions: SelectOption[] = useMemo(() => {
     if (!kindForCategories) return [];
-    return categories
+    return scopedCategories
       .filter((c) => c.kind === kindForCategories)
       .map((c) => ({
         value: c.id,
         label: masterOptionLabel(c.icon, c.name),
       }));
-  }, [categories, kindForCategories]);
+  }, [scopedCategories, kindForCategories]);
 
   const subOptions: SelectOption[] = useMemo(() => {
     if (!values.categoryId) return [];
-    return subcategories
+    return scopedSubs
       .filter((s) => s.categoryId === values.categoryId)
       .map((s) => ({
         value: s.id,
         label: masterOptionLabel(s.icon, s.name),
       }));
-  }, [subcategories, values.categoryId]);
+  }, [scopedSubs, values.categoryId]);
 
   const accountOptions: SelectOption[] = useMemo(
     () =>
@@ -261,34 +360,34 @@ export function TransactionForm({
 
   const modeOptions: SelectOption[] = useMemo(
     () =>
-      paymentModes.map((m) => ({
+      scopedModes.map((m) => ({
         value: m.id,
         label: masterOptionLabel(m.icon, m.name),
       })),
-    [paymentModes],
+    [scopedModes],
   );
 
   const payeeOptions: SelectOption[] = useMemo(
     () =>
-      payees.map((p) => ({
+      scopedPayees.map((p) => ({
         value: p.id,
         label: masterOptionLabel(p.icon, p.name),
       })),
-    [payees],
+    [scopedPayees],
   );
 
   const tagOptions = useMemo(
-    () => tags.map((t) => ({ value: t.id, label: t.name })),
-    [tags],
+    () => scopedTags.map((t) => ({ value: t.id, label: t.name })),
+    [scopedTags],
   );
 
   const cashbackRateOptions = useMemo(
     () =>
-      cashbackRates.map((r) => ({
+      scopedCashback.map((r) => ({
         value: formatBpAsPercent(r.percentBp),
         label: formatPercentLabel(r.percentBp),
       })),
-    [cashbackRates],
+    [scopedCashback],
   );
 
   /**
@@ -325,8 +424,11 @@ export function TransactionForm({
         : moneyFlow.transfer;
   const tint = flow.screenTint;
 
-  function openManage(href: (typeof MANAGE_HREF)[keyof typeof MANAGE_HREF]) {
-    router.push(href as Href);
+  function openManage(
+    path: (typeof MANAGE_PATH)[keyof typeof MANAGE_PATH],
+    scope: MasterScope = 'global',
+  ) {
+    router.push(manageHref(path, scope, masterOwnerAccountId));
   }
 
   function patch(partial: Partial<TransactionFormValues>) {
@@ -363,6 +465,23 @@ export function TransactionForm({
         next.transferToAccountId === partial.accountId
       ) {
         next.transferToAccountId = null;
+      }
+
+      // Individual masters: account change invalidates previous account's picks.
+      if (
+        partial.accountId !== undefined &&
+        partial.accountId !== prev.accountId
+      ) {
+        const anyIndividual = Object.values(masterScopes).some(
+          (s) => s === 'individual',
+        );
+        if (anyIndividual) {
+          next.categoryId = null;
+          next.subcategoryId = null;
+          next.paymentModeId = null;
+          next.payeeId = null;
+          next.tagIds = [];
+        }
       }
 
       return next;
@@ -421,7 +540,7 @@ export function TransactionForm({
           sheetTitle="Choose account"
           disabled={saving}
           searchThreshold={6}
-          onGearPress={() => openManage(MANAGE_HREF.accounts)}
+          onGearPress={() => openManage(MANAGE_PATH.accounts)}
           gearAccessibilityLabel="Manage accounts"
         />
 
@@ -436,7 +555,7 @@ export function TransactionForm({
                   ? moneyFlow.expense
                   : moneyFlow.transfer;
             return (
-              <Pressable
+              <AppPressable
                 key={opt.key}
                 accessibilityRole="button"
                 accessibilityState={{ selected }}
@@ -458,7 +577,7 @@ export function TransactionForm({
                 >
                   {opt.label}
                 </Text>
-              </Pressable>
+              </AppPressable>
             );
           })}
         </View>
@@ -471,7 +590,8 @@ export function TransactionForm({
             required
             onGearPress={() =>
               openManage(
-                isTransfer ? MANAGE_HREF.accounts : MANAGE_HREF.categories,
+                isTransfer ? MANAGE_PATH.accounts : MANAGE_PATH.categories,
+                isTransfer ? 'global' : masterScopes.category,
               )
             }
             gearAccessibilityLabel={
@@ -609,7 +729,9 @@ export function TransactionForm({
               sheetTitle="Payment mode"
               disabled={saving}
               searchThreshold={6}
-              onGearPress={() => openManage(MANAGE_HREF.paymentModes)}
+              onGearPress={() =>
+                openManage(MANAGE_PATH.paymentModes, masterScopes.payment_mode)
+              }
               gearAccessibilityLabel="Manage payment modes"
             />
           </View>
@@ -624,7 +746,9 @@ export function TransactionForm({
               sheetTitle="Payee"
               disabled={saving}
               searchThreshold={6}
-              onGearPress={() => openManage(MANAGE_HREF.payees)}
+              onGearPress={() =>
+                openManage(MANAGE_PATH.payees, masterScopes.payee)
+              }
               gearAccessibilityLabel="Manage payees"
             />
           </View>
@@ -641,7 +765,7 @@ export function TransactionForm({
           chooseLabel="Choose tags"
           accentColor={flow.solid}
           accentSoft={flow.soft}
-          onGearPress={() => openManage(MANAGE_HREF.tags)}
+          onGearPress={() => openManage(MANAGE_PATH.tags, masterScopes.tag)}
           gearAccessibilityLabel="Manage tags"
         />
 
@@ -671,7 +795,12 @@ export function TransactionForm({
               suffix="%"
               dense
               containerStyle={styles.cashbackField}
-              onGearPress={() => openManage(MANAGE_HREF.cashbackRates)}
+              onGearPress={() =>
+                openManage(
+                  MANAGE_PATH.cashbackRates,
+                  masterScopes.cashback_rate,
+                )
+              }
               gearAccessibilityLabel="Manage cashback rates"
             />
             {cashbackRateOptions.length > 0 ? (
@@ -732,19 +861,17 @@ export function TransactionForm({
       />
 
       {/* Outside KeyboardAwareScroll — Fabric-safe Modal host. */}
-      {calcOpen ? (
-        <AmountCalculator
-          visible
-          seedValue={values.amount}
-          amountDisplayFormat={amountDisplayFormat}
-          currencySymbol={currencySymbol}
-          onConfirm={(next) => {
-            patch({ amount: next });
-            setCalcOpen(false);
-          }}
-          onDiscard={() => setCalcOpen(false)}
-        />
-      ) : null}
+      <AmountCalculator
+        visible={calcOpen}
+        seedValue={values.amount}
+        amountDisplayFormat={amountDisplayFormat}
+        currencySymbol={currencySymbol}
+        onConfirm={(next) => {
+          patch({ amount: next });
+          setCalcOpen(false);
+        }}
+        onDiscard={() => setCalcOpen(false)}
+      />
     </View>
   );
 }

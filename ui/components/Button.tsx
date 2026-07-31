@@ -1,6 +1,5 @@
 import {
   ActivityIndicator,
-  Pressable,
   StyleSheet,
   Text,
   View,
@@ -8,6 +7,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import { AppPressable } from '@/ui/components/AppPressable';
 
 import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
 
@@ -21,6 +21,7 @@ type Variant =
   | 'primary'
   | 'secondary'
   | 'ghost'
+  | 'light'
   | 'success'
   | 'warning'
   | 'danger';
@@ -41,8 +42,8 @@ type ButtonProps = Omit<PressableProps, 'children' | 'style'> & {
  * like a “tiny” button. Both shells get an explicit pixel height.
  *
  * Variants (PRD §28.4): success = save; warning = cancel; danger = delete.
- * Soft tint + colored label (not neon solid fills) so footer rows stay calm
- * on the dark navy canvas.
+ * `light` = white label (e.g. Today on date picker). Soft tint + colored
+ * label (not neon solid fills) so footer rows stay calm on the dark navy canvas.
  */
 export function Button({
   label,
@@ -61,15 +62,18 @@ export function Button({
         ? colors.btnDangerLabel
         : variant === 'warning'
           ? colors.btnWarningLabel
-          : variant === 'primary'
+          : variant === 'light' || variant === 'primary'
             ? '#ffffff'
             : colors.primaryBright;
 
   const isSoftSemantic =
-    variant === 'success' || variant === 'warning' || variant === 'danger';
+    variant === 'success' ||
+    variant === 'warning' ||
+    variant === 'danger' ||
+    variant === 'light';
 
   return (
-    <Pressable
+    <AppPressable
       accessibilityRole="button"
       disabled={isDisabled}
       style={({ pressed }) => [
@@ -90,6 +94,7 @@ export function Button({
           variant === 'primary' && styles.pillPrimary,
           variant === 'secondary' && styles.pillSecondary,
           variant === 'ghost' && styles.pillGhost,
+          variant === 'light' && styles.pillLight,
           variant === 'success' && styles.pillSuccess,
           variant === 'warning' && styles.pillWarning,
           variant === 'danger' && styles.pillDanger,
@@ -104,6 +109,7 @@ export function Button({
               variant === 'ghost' && styles.labelGhost,
               variant === 'secondary' && styles.labelSecondary,
               variant === 'primary' && styles.labelOnSolid,
+              variant === 'light' && styles.labelLight,
               variant === 'success' && styles.labelSuccess,
               variant === 'warning' && styles.labelWarning,
               variant === 'danger' && styles.labelDanger,
@@ -115,7 +121,7 @@ export function Button({
           </Text>
         )}
       </View>
-    </Pressable>
+    </AppPressable>
   );
 }
 
@@ -154,6 +160,12 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: colors.strokeStrong,
   },
+  /** White / light action (e.g. Today on date sheet). */
+  pillLight: {
+    backgroundColor: 'rgba(255, 255, 255, 0.10)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 255, 255, 0.55)',
+  },
   /** Save — muted green well + soft label (not neon solid). */
   pillSuccess: {
     backgroundColor: colors.btnSuccessBg,
@@ -190,6 +202,9 @@ const styles = StyleSheet.create({
     fontFamily: fonts.semibold,
   },
   labelOnSolid: {
+    color: '#ffffff',
+  },
+  labelLight: {
     color: '#ffffff',
   },
   labelSuccess: {

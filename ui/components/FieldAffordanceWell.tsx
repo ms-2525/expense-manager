@@ -1,7 +1,6 @@
 import type { ComponentProps } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import {
-  Pressable,
   StyleSheet,
   View,
   type StyleProp,
@@ -14,55 +13,43 @@ type FieldAffordanceWellProps = {
   icon: ComponentProps<typeof Ionicons>['name'];
   /** Divider sits on the inner edge — left well → right edge; right well → left edge. */
   side: 'left' | 'right';
-  accessibilityLabel: string;
-  onPress: () => void;
   accentColor?: string;
   accentSoft?: string;
-  disabled?: boolean;
   iconStyle?: StyleProp<TextStyle>;
 };
 
 /**
- * Calendar / clock tap target on DateField + TimeField.
+ * Calendar / clock **glyph well only** (visual).
+ * The parent field owns one full-row press layer — this well never steals taps.
  * Shared well width, divider, and glyph size — see `layout.fieldAffordanceWidth`.
  */
 export function FieldAffordanceWell({
   icon,
   side,
-  accessibilityLabel,
-  onPress,
   accentColor = colors.primaryBright,
   accentSoft = colors.primarySoft,
-  disabled = false,
   iconStyle,
 }: FieldAffordanceWellProps) {
   return (
-    <View style={[styles.well, { backgroundColor: accentSoft }]}>
+    <View
+      style={[styles.well, { backgroundColor: accentSoft }]}
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
       <View
         style={[
           styles.divider,
           side === 'left' ? styles.dividerInnerRight : styles.dividerInnerLeft,
           { backgroundColor: accentColor },
         ]}
-        pointerEvents="none"
       />
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={accessibilityLabel}
-        disabled={disabled}
-        onPress={onPress}
-        style={({ pressed }) => [
-          styles.hit,
-          pressed && !disabled && { backgroundColor: accentSoft },
-        ]}
-      >
-        <Ionicons
-          name={icon}
-          size={iconSize.fieldAffordance}
-          color={accentColor}
-          style={iconStyle}
-        />
-      </Pressable>
+      <Ionicons
+        name={icon}
+        size={iconSize.fieldAffordance}
+        color={accentColor}
+        style={iconStyle}
+      />
     </View>
   );
 }
@@ -89,10 +76,5 @@ const styles = StyleSheet.create({
   },
   dividerInnerRight: {
     right: 0,
-  },
-  hit: {
-    ...StyleSheet.absoluteFill,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
 });

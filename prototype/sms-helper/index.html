@@ -1,0 +1,1112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PROTOTYPE — SMS Helper · Phase B screens</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #000814;
+      --bg-elevated: #041028;
+      --surface: #0a1f3d;
+      --surface-2: #0f2a52;
+      --stroke: rgba(255,255,255,0.07);
+      --stroke-strong: rgba(255,255,255,0.12);
+      --field-border: rgba(255,255,255,0.26);
+      --text: #f0f4fa;
+      --text-soft: #c5d0e0;
+      --muted: #7f8ba4;
+      --primary: #1c6cff;
+      --primary-2: #3d82ff;
+      --primary-soft: rgba(28,108,255,0.18);
+      --green: #3dde7a;
+      --green-soft: rgba(61,222,122,0.12);
+      --red: #ff7a8a;
+      --red-soft: rgba(255,122,138,0.12);
+      --amber: #c9ad55;
+      --amber-soft: rgba(160,120,30,0.22);
+      --orange: #f68002;
+      --purple: #c084fc;
+      --purple-soft: rgba(192,132,252,0.16);
+      --font: "Manrope", system-ui, sans-serif;
+      --pill: 999px;
+      --radius: 16px;
+      --radius-sm: 12px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font);
+      background:
+        radial-gradient(1100px 550px at 12% -8%, #0a2748 0%, transparent 55%),
+        #02060f;
+      color: var(--text);
+      min-height: 100vh;
+      padding: 20px 16px 100px;
+      -webkit-font-smoothing: antialiased;
+    }
+    .banner {
+      max-width: 1100px; margin: 0 auto 14px; padding: 12px 16px;
+      border-radius: 12px; background: linear-gradient(90deg,#1a1408,#120c04);
+      border: 1px solid rgba(246,128,2,0.45); color: #ffd8a8; font-size: 13px; line-height: 1.55;
+    }
+    .banner strong { color: #fff; }
+    h1 { max-width: 1100px; margin: 0 auto 4px; font-size: 22px; font-weight: 800; letter-spacing: -0.03em; }
+    .sub { max-width: 1100px; margin: 0 auto 20px; color: var(--muted); font-size: 13.5px; line-height: 1.55; }
+    .sub em { color: var(--text-soft); font-style: normal; font-weight: 600; }
+
+    .layout {
+      max-width: 1100px; margin: 0 auto;
+      display: grid; grid-template-columns: 1fr 280px; gap: 24px; align-items: start;
+    }
+    @media (max-width: 900px) { .layout { grid-template-columns: 1fr; justify-items: center; } .side { max-width: 390px; width: 100%; } }
+
+    .phone-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+    .phone {
+      width: 390px; height: 844px;
+      background: linear-gradient(180deg, var(--bg-elevated) 0%, var(--bg) 22%, #00050d 100%);
+      border-radius: 42px; border: 3px solid #1a2d4a;
+      box-shadow: 0 28px 80px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.06);
+      overflow: hidden; position: relative; display: flex; flex-direction: column;
+    }
+    .status-bar {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 12px 24px 4px; font-size: 12px; font-weight: 650; color: var(--text-soft); flex-shrink: 0;
+    }
+    .screen {
+      flex: 1; overflow-y: auto; padding: 0 0 88px;
+      display: none; scrollbar-width: thin;
+    }
+    .screen.active { display: block; animation: fade .2s ease; }
+    @keyframes fade { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+
+  /* —— shared chrome —— */
+    .hdr {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 16px 12px; gap: 8px;
+    }
+    .hdr-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .hdr-back {
+      width: 36px; height: 36px; border-radius: 12px; border: 1px solid var(--stroke-strong);
+      background: rgba(255,255,255,0.04); color: var(--text-soft); font-size: 18px;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .hdr-title { font-size: 18px; font-weight: 750; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hdr-sub { font-size: 11.5px; color: var(--muted); font-weight: 600; margin-top: 1px; }
+    .hdr-actions { display: flex; gap: 6px; flex-shrink: 0; }
+    .icon-btn {
+      width: 38px; height: 38px; border-radius: 12px; border: 1px solid var(--stroke-strong);
+      background: rgba(255,255,255,0.04); color: var(--text-soft); font-size: 17px;
+      display: flex; align-items: center; justify-content: center; position: relative;
+    }
+    .icon-btn.primary-glow { border-color: rgba(28,108,255,0.45); background: var(--primary-soft); color: var(--primary-2); }
+    .badge-count {
+      position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px;
+      border-radius: var(--pill); background: var(--red); color: #fff; font-size: 10px; font-weight: 800;
+      display: flex; align-items: center; justify-content: center; border: 2px solid var(--bg);
+    }
+
+    .tabbar {
+      position: absolute; left: 12px; right: 12px; bottom: 12px; height: 62px;
+      background: rgba(8,22,44,0.94); border: 1px solid var(--stroke-strong); border-radius: 20px;
+      display: flex; align-items: center; justify-content: space-around; backdrop-filter: blur(12px);
+    }
+    .tab { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10px; font-weight: 700; color: var(--muted); }
+    .tab.on { color: var(--primary-2); }
+    .tab .ico { font-size: 22px; }
+
+    .pad { padding: 0 16px 16px; }
+    .section-label { font-size: 11px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin: 16px 0 8px; }
+    .section-label:first-child { margin-top: 4px; }
+
+  /* —— Home —— */
+    .period-row { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+    .period-pill {
+      flex-shrink: 0; padding: 8px 14px; border-radius: var(--pill); font-size: 12px; font-weight: 700;
+      border: 1px solid var(--stroke-strong); background: rgba(255,255,255,0.03); color: var(--muted);
+    }
+    .period-pill.on { background: var(--primary-soft); border-color: rgba(28,108,255,0.4); color: var(--primary-2); }
+    .period-caption { font-size: 12px; color: var(--muted); margin: 8px 0 14px; font-weight: 600; }
+    .stats-row { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; margin-bottom: 16px; }
+    .stat {
+      padding: 12px 10px; border-radius: var(--radius-sm); border: 1px solid var(--stroke);
+      background: linear-gradient(145deg, rgba(15,42,82,0.9), rgba(8,27,54,0.95));
+    }
+    .stat .lbl { font-size: 10px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+    .stat .val { font-size: 15px; font-weight: 800; margin-top: 4px; letter-spacing: -0.02em; }
+    .stat .val.inc { color: var(--green); }
+    .stat .val.exp { color: var(--red); }
+
+    .acct-card {
+      padding: 14px 16px; border-radius: var(--radius); border: 1px solid var(--stroke-strong);
+      background: linear-gradient(135deg, #0c2a52 0%, #081b36 55%, #061428 100%);
+      margin-bottom: 10px; box-shadow: 0 6px 20px rgba(0,0,0,0.25);
+    }
+    .acct-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .acct-name { font-size: 15px; font-weight: 750; }
+    .acct-type { font-size: 11px; color: var(--muted); font-weight: 600; margin-top: 2px; }
+    .acct-emoji { font-size: 22px; }
+    .acct-bal { font-size: 20px; font-weight: 800; letter-spacing: -0.03em; margin-top: 10px; }
+    .acct-meta { font-size: 11px; color: var(--muted); margin-top: 4px; font-weight: 600; }
+
+  /* —— Settings —— */
+    .settings-group { margin-bottom: 18px; }
+    .group-hd { font-size: 11px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 8px; }
+    .group-hd.purple { color: var(--purple); }
+    .group-hd.blue { color: var(--primary-2); }
+    .group-hd.green { color: #00cc4b; }
+    .group-box {
+      border-radius: var(--radius); border: 1px solid var(--stroke-strong); overflow: hidden;
+      background: linear-gradient(180deg, rgba(15,42,82,0.5), rgba(8,27,54,0.8));
+    }
+  .group-box.purple-wash { border-color: rgba(192,132,252,0.28); background: linear-gradient(180deg, var(--purple-soft), rgba(8,27,54,0.85)); }
+    .tile {
+      display: flex; align-items: center; gap: 12px; padding: 14px 16px;
+      border-bottom: 1px solid var(--stroke); cursor: default;
+    }
+    .tile:last-child { border-bottom: none; }
+    .tile-ico {
+      width: 36px; height: 36px; border-radius: 11px; display: flex; align-items: center; justify-content: center;
+      font-size: 18px; flex-shrink: 0;
+    }
+    .tile-ico.purple { background: var(--purple-soft); }
+    .tile-ico.blue { background: var(--primary-soft); }
+    .tile-body { flex: 1; min-width: 0; }
+    .tile-title { font-size: 15px; font-weight: 700; }
+    .tile-sub { font-size: 12px; color: var(--muted); margin-top: 2px; font-weight: 600; }
+    .tile-chev { color: var(--muted); font-size: 18px; }
+
+  /* —— SMS Helper settings —— */
+    .hint {
+      font-size: 12px; color: var(--muted); line-height: 1.5; margin-bottom: 14px; font-weight: 600;
+      padding: 10px 12px; border-radius: var(--radius-sm); background: rgba(255,255,255,0.03); border: 1px solid var(--stroke);
+    }
+    .chip-section { margin-bottom: 18px; }
+    .chip-section-hd { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 2px; }
+    .chip-label { font-size: 13px; font-weight: 700; flex: 1; min-width: 0; }
+    .chip-count { font-size: 10px; font-weight: 800; color: var(--muted); letter-spacing: 0.03em; text-transform: uppercase; flex-shrink: 0; margin-right: 4px; }
+    .section-add {
+      width: 28px; height: 28px; border-radius: 9px; flex-shrink: 0;
+      border: 1px solid rgba(28,108,255,0.4); background: var(--primary-soft);
+      color: var(--primary-2); font-size: 18px; font-weight: 700; line-height: 1;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .chip-desc { font-size: 11.5px; color: var(--muted); margin-bottom: 10px; font-weight: 600; line-height: 1.4; }
+    .chips {
+      display: flex; flex-wrap: wrap; gap: 6px; align-content: flex-start;
+      padding: 10px 10px 8px; border-radius: var(--radius-sm);
+      border: 1px solid var(--stroke); background: rgba(0,0,0,0.12);
+      min-height: 38px;
+    }
+    .chip {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 6px 10px 6px 11px; border-radius: var(--pill); font-size: 11.5px; font-weight: 700;
+      border: 1px solid var(--stroke-strong); background: rgba(255,255,255,0.05); color: var(--text-soft);
+      max-width: 100%; line-height: 1.2;
+    }
+    .chip .chip-x {
+      font-size: 13px; font-weight: 800; opacity: 0.55; margin-left: 1px; line-height: 1;
+    }
+    .chip.exp { border-color: rgba(255,122,138,0.35); background: var(--red-soft); color: #ffb0ba; }
+    .chip.inc { border-color: rgba(61,222,122,0.35); background: var(--green-soft); color: #9af0c0; }
+    .chip.skip { border-color: rgba(127,139,164,0.4); color: var(--muted); }
+    .chip.neutral { border-color: rgba(28,108,255,0.28); background: rgba(28,108,255,0.08); }
+
+    .acct-kw {
+      padding: 12px 12px 12px; border-radius: var(--radius-sm); border: 1px solid var(--stroke-strong);
+      background: rgba(255,255,255,0.02); margin-bottom: 10px;
+    }
+    .acct-kw .chips { border-color: rgba(255,255,255,0.05); background: rgba(0,0,0,0.18); }
+    .acct-kw-hd { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+    .acct-kw-name { font-size: 14px; font-weight: 700; flex: 1; min-width: 0; }
+    .acct-kw-count { font-size: 10px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+
+    .btn-rescan {
+      width: 100%; margin-top: 8px; padding: 14px; border-radius: var(--radius-sm);
+      border: 1px solid rgba(28,108,255,0.45); background: var(--primary-soft);
+      color: var(--primary-2); font-size: 15px; font-weight: 800; font-family: var(--font);
+    }
+
+  /* —— SMS candidate list —— */
+    .list-hdr {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 16px 10px;
+    }
+    .list-hdr .count { font-size: 12px; color: var(--muted); font-weight: 700; }
+    .tip-bar {
+      margin: 0 16px 12px; padding: 8px 12px; border-radius: var(--radius-sm);
+      background: rgba(28,108,255,0.1); border: 1px solid rgba(28,108,255,0.25);
+      font-size: 11.5px; color: var(--text-soft); font-weight: 600; line-height: 1.45;
+    }
+    .sms-card {
+      margin: 0 16px 10px; padding: 14px; border-radius: var(--radius);
+      border: 1px solid var(--stroke-strong);
+      background: linear-gradient(145deg, rgba(15,42,82,0.85), rgba(8,27,54,0.95));
+    }
+    .sms-card.expanded { border-color: rgba(28,108,255,0.35); }
+    .sms-card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .sms-amt { font-size: 20px; font-weight: 800; letter-spacing: -0.03em; }
+    .sms-amt.exp { color: var(--red); }
+    .sms-amt.inc { color: var(--green); }
+    .sms-amt.unk { font-size: 13px; color: var(--amber); font-weight: 700; }
+    .sms-date-col { text-align: right; flex-shrink: 0; }
+    .sms-date { font-size: 12px; font-weight: 750; color: var(--text-soft); }
+    .date-src-badge {
+      display: inline-flex; align-items: center; gap: 3px; margin-top: 4px;
+      font-size: 9px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase;
+      padding: 2px 7px; border-radius: var(--pill);
+    }
+    .date-src-badge.from-message { background: var(--primary-soft); color: var(--primary-2); border: 1px solid rgba(28,108,255,0.35); }
+    .date-src-badge.from-arrival { background: rgba(255,255,255,0.06); color: var(--muted); border: 1px solid var(--stroke-strong); }
+    .icon-btn.settings { font-size: 16px; }
+    .account-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      margin: 8px 0 6px; padding: 5px 11px 5px 8px;
+      border-radius: var(--pill); font-size: 12px; font-weight: 700;
+      border: 1px solid rgba(28,108,255,0.35); background: var(--primary-soft); color: var(--primary-2);
+      max-width: 100%;
+    }
+    .account-pill .acct-ico {
+      width: 22px; height: 22px; border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 13px; flex-shrink: 0;
+      background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.08);
+    }
+    .account-pill .acct-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .account-pill.warn {
+      border-color: rgba(200,160,50,0.38); background: var(--amber-soft); color: var(--amber);
+    }
+    .account-pill.warn .acct-ico { background: rgba(0,0,0,0.15); }
+    .account-pill.muted {
+      border-color: var(--stroke-strong); background: rgba(255,255,255,0.05); color: var(--muted);
+    }
+    .sms-preview { font-size: 12.5px; color: var(--text-soft); line-height: 1.5; font-weight: 500; white-space: pre-wrap; word-break: break-word; }
+    .sms-preview-label { font-size: 10px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+    .sms-badges { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+    .pill-badge {
+      font-size: 10px; font-weight: 800; letter-spacing: 0.03em; text-transform: uppercase;
+      padding: 3px 8px; border-radius: var(--pill);
+    }
+    .pill-badge.warn { background: var(--amber-soft); color: var(--amber); border: 1px solid rgba(200,160,50,0.35); }
+    .pill-badge.dup { background: var(--purple-soft); color: var(--purple); border: 1px solid rgba(192,132,252,0.35); }
+    .sms-actions { display: flex; gap: 8px; margin-top: 12px; }
+    .btn-cancel, .btn-add {
+      flex: 1; padding: 10px; border-radius: var(--radius-sm); font-size: 13px; font-weight: 800;
+      font-family: var(--font); border: 1px solid;
+    }
+    .btn-cancel { background: var(--amber-soft); border-color: rgba(200,160,50,0.36); color: var(--amber); }
+    .btn-add { background: var(--green-soft); border-color: rgba(61,180,110,0.38); color: #6bcf8e; }
+
+  /* —— Transaction form —— */
+    .form-screen { background: linear-gradient(180deg, rgba(255,122,138,0.06) 0%, transparent 120px); }
+    .form-screen.income { background: linear-gradient(180deg, rgba(61,222,122,0.06) 0%, transparent 120px); }
+    .type-row { display: flex; gap: 6px; margin-bottom: 14px; }
+    .type-btn {
+      flex: 1; padding: 10px; border-radius: var(--radius-sm); text-align: center;
+      font-size: 12px; font-weight: 800; border: 1px solid var(--stroke-strong);
+      background: rgba(255,255,255,0.03); color: var(--muted);
+    }
+    .type-btn.on.exp { background: var(--red-soft); border-color: rgba(255,122,138,0.4); color: var(--red); }
+    .type-btn.on.inc { background: var(--green-soft); border-color: rgba(61,222,122,0.4); color: var(--green); }
+    .field { margin-bottom: 12px; }
+    .field-lbl { font-size: 12px; font-weight: 700; color: var(--text-soft); margin-bottom: 6px; }
+    .field-box {
+      padding: 12px 14px; border-radius: var(--radius-sm); border: 1px solid var(--field-border);
+      background: rgba(0,0,0,0.2); font-size: 15px; font-weight: 600; color: var(--text);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .field-box .muted { color: var(--muted); font-weight: 600; font-size: 13px; }
+    .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    .sms-attach {
+      margin: 14px 0; padding: 12px 14px; border-radius: var(--radius-sm);
+      border: 1px solid rgba(28,108,255,0.35); background: var(--primary-soft);
+    }
+    .sms-attach-hd { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+    .sms-attach-title { font-size: 12px; font-weight: 800; color: var(--primary-2); display: flex; align-items: center; gap: 6px; }
+    .sms-attach-remove { font-size: 11px; font-weight: 700; color: var(--red); }
+    .sms-attach-body { font-size: 12px; color: var(--text-soft); line-height: 1.45; font-weight: 500; }
+    .sms-attach-body.collapsed {
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .sms-attach-tap { font-size: 10px; color: var(--muted); margin-top: 6px; font-weight: 700; }
+
+    .form-footer {
+      position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 16px 24px;
+      display: flex; gap: 8px; background: linear-gradient(0deg, var(--bg) 60%, transparent);
+    }
+    .foot-btn {
+      flex: 1; padding: 13px; border-radius: var(--radius-sm); font-size: 14px; font-weight: 800;
+      font-family: var(--font); border: 1px solid; text-align: center;
+    }
+    .foot-cancel { background: var(--amber-soft); border-color: rgba(200,160,50,0.36); color: var(--amber); }
+    .foot-save { background: rgba(26,120,70,0.28); border-color: rgba(61,180,110,0.38); color: #6bcf8e; flex: 1.4; }
+    .foot-delete { background: rgba(160,50,65,0.26); border-color: rgba(220,100,115,0.36); color: #e88996; }
+
+    .source-tag {
+      display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 800;
+      text-transform: uppercase; letter-spacing: 0.05em; padding: 3px 8px; border-radius: var(--pill);
+      background: var(--primary-soft); color: var(--primary-2); border: 1px solid rgba(28,108,255,0.35);
+      margin-left: 8px; vertical-align: middle;
+    }
+
+  /* —— Account ledger months hub —— */
+    .ledger-balance {
+      font-size: 32px; font-weight: 800; letter-spacing: -0.04em; text-align: center;
+      padding: 8px 16px 4px; color: var(--green);
+    }
+    .ledger-balance-lbl { text-align: center; font-size: 11px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 14px; }
+    .btn-secondary {
+      margin: 0 16px 16px; padding: 12px; border-radius: var(--radius-sm); text-align: center;
+      font-size: 13px; font-weight: 700; color: var(--text-soft);
+      border: 1px solid var(--stroke-strong); background: rgba(255,255,255,0.04);
+    }
+    .hub-divider { height: 1px; background: var(--stroke); margin: 0 16px 12px; }
+    .month-card {
+      margin: 0 16px 10px; padding: 14px 16px; border-radius: var(--radius);
+      border: 1px solid var(--stroke-strong);
+      background: linear-gradient(145deg, rgba(15,42,82,0.85), rgba(8,27,54,0.95));
+    }
+    .month-title-row { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+    .month-title { font-size: 16px; font-weight: 750; flex: 1; }
+    .month-bal { font-size: 15px; font-weight: 800; letter-spacing: -0.02em; }
+    .month-stats { display: flex; gap: 12px; font-size: 11px; font-weight: 700; color: var(--muted); }
+    .month-stats .inc { color: var(--green); }
+    .month-stats .exp { color: var(--red); }
+    .nav-title-row { display: flex; align-items: center; gap: 8px; }
+    .nav-emoji { font-size: 20px; }
+
+  /* —— sidebar —— */
+    .side h2 { font-size: 15px; font-weight: 800; margin-bottom: 8px; }
+    .side p { font-size: 12.5px; color: var(--muted); line-height: 1.55; margin-bottom: 12px; }
+    .side ul { font-size: 12px; color: var(--text-soft); line-height: 1.6; padding-left: 16px; margin-bottom: 16px; }
+    .side .screen-list { list-style: none; padding: 0; }
+    .side .screen-list li {
+      padding: 8px 10px; border-radius: 10px; margin-bottom: 4px; font-size: 12px; font-weight: 700;
+      border: 1px solid var(--stroke); color: var(--muted); cursor: pointer;
+    }
+    .side .screen-list li.on { background: var(--primary-soft); border-color: rgba(28,108,255,0.4); color: var(--primary-2); }
+
+    /* prototype switcher */
+    .proto-bar {
+      position: fixed; left: 50%; transform: translateX(-50%); bottom: 16px; z-index: 99;
+      display: flex; align-items: center; gap: 10px; padding: 8px 14px;
+      background: #1a2235; border: 2px solid #f68002; border-radius: var(--pill);
+      box-shadow: 0 8px 32px rgba(0,0,0,0.5); font-size: 12px; font-weight: 700; color: #ffd8a8;
+    }
+    .proto-bar button {
+      width: 32px; height: 32px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(255,255,255,0.08); color: #fff; font-size: 16px; cursor: pointer; font-family: var(--font);
+    }
+    .proto-bar button:hover { background: rgba(255,255,255,0.15); }
+    #proto-label { min-width: 200px; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="banner">
+    <strong>PROTOTYPE — throwaway.</strong> SMS Helper UI for Phase B per <code>PRD/PRD-sms.md</code>.
+    Not production. Use ← → or the bar below to flip screens.
+  </div>
+  <h1>SMS Helper — screen flow</h1>
+  <p class="sub">
+    Expanager-aligned: setup in <em>Settings → SMS Helper</em>; capture via <em>Home</em> + <em>account ledger</em> SMS icons.
+    Android only in product — shown here for design review.
+  </p>
+
+  <div class="layout">
+    <div class="phone-wrap">
+      <div class="phone" id="phone">
+        <div class="status-bar"><span>9:41</span><span>▮▮▮ WiFi 🔋</span></div>
+
+        <!-- 1 HOME -->
+        <div class="screen active" data-screen="1">
+          <div class="hdr">
+            <div class="hdr-left">
+              <div>
+                <div class="hdr-title">Overview</div>
+                <div class="hdr-sub">Expense Manager</div>
+              </div>
+            </div>
+            <div class="hdr-actions">
+              <div class="icon-btn" title="Search (stub)">⌕</div>
+              <div class="icon-btn primary-glow" title="SMS candidates">
+                💬
+                <span class="badge-count">3</span>
+              </div>
+            </div>
+          </div>
+          <div class="pad">
+            <div class="period-row">
+              <div class="period-pill">Today</div>
+              <div class="period-pill on">This month</div>
+              <div class="period-pill">This week</div>
+              <div class="period-pill">FY</div>
+            </div>
+            <div class="period-caption">This month · Jul 2026</div>
+            <div class="stats-row">
+              <div class="stat"><div class="lbl">Income</div><div class="val inc">₹42,500</div></div>
+              <div class="stat"><div class="lbl">Expense</div><div class="val exp">₹18,240</div></div>
+              <div class="stat"><div class="lbl">Transfer</div><div class="val">₹5,000</div></div>
+            </div>
+            <div class="section-label">Accounts</div>
+            <div class="acct-card">
+              <div class="acct-top">
+                <div>
+                  <div class="acct-name">HDFC Savings</div>
+                  <div class="acct-type">Bank · 🏦</div>
+                </div>
+                <span class="acct-emoji">🏦</span>
+              </div>
+              <div class="acct-bal">₹1,24,580</div>
+              <div class="acct-meta">Last txn · 31 Jul</div>
+            </div>
+            <div class="acct-card">
+              <div class="acct-top">
+                <div>
+                  <div class="acct-name">SBI Credit Card</div>
+                  <div class="acct-type">Credit card · 💳</div>
+                </div>
+                <span class="acct-emoji">💳</span>
+              </div>
+              <div class="acct-bal" style="color:var(--red)">₹12,400 due</div>
+              <div class="acct-meta">Last txn · 30 Jul</div>
+            </div>
+          </div>
+          <div class="tabbar">
+            <div class="tab on"><span class="ico">⌂</span>Home</div>
+            <div class="tab"><span class="ico">⚙</span>Settings</div>
+          </div>
+        </div>
+
+        <!-- 2 SETTINGS -->
+        <div class="screen" data-screen="2">
+          <div class="hdr">
+            <div class="hdr-left"><div class="hdr-title">Settings</div></div>
+          </div>
+          <div class="pad">
+            <div class="settings-group">
+              <div class="group-hd blue">Data</div>
+              <div class="group-box">
+                <div class="tile">
+                  <div class="tile-ico blue">☁</div>
+                  <div class="tile-body">
+                    <div class="tile-title">Data mode</div>
+                    <div class="tile-sub">Offline · on device</div>
+                  </div>
+                  <span class="tile-chev">›</span>
+                </div>
+              </div>
+            </div>
+            <div class="settings-group">
+              <div class="group-hd purple">Intelligence</div>
+              <div class="group-box purple-wash">
+                <div class="tile">
+                  <div class="tile-ico purple">💬</div>
+                  <div class="tile-body">
+                    <div class="tile-title">SMS Helper</div>
+                    <div class="tile-sub">Keywords · account match · rescan</div>
+                  </div>
+                  <span class="tile-chev">›</span>
+                </div>
+              </div>
+            </div>
+            <div class="settings-group">
+              <div class="group-hd green">Masters</div>
+              <div class="group-box">
+                <div class="tile">
+                  <div class="tile-ico blue">🏦</div>
+                  <div class="tile-body">
+                    <div class="tile-title">Accounts</div>
+                    <div class="tile-sub">4 accounts</div>
+                  </div>
+                  <span class="tile-chev">›</span>
+                </div>
+                <div class="tile">
+                  <div class="tile-ico blue">📁</div>
+                  <div class="tile-body">
+                    <div class="tile-title">Categories</div>
+                    <div class="tile-sub">12 categories</div>
+                  </div>
+                  <span class="tile-chev">›</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="tabbar">
+            <div class="tab"><span class="ico">⌂</span>Home</div>
+            <div class="tab on"><span class="ico">⚙</span>Settings</div>
+          </div>
+        </div>
+
+        <!-- 3 SMS HELPER SETTINGS -->
+        <div class="screen" data-screen="3">
+          <div class="hdr">
+            <div class="hdr-left">
+              <div class="hdr-back">‹</div>
+              <div class="hdr-title">SMS Helper</div>
+            </div>
+          </div>
+          <div class="pad">
+            <div class="hint">Each group has its own <strong>+</strong> on the title row. Chips wrap inside the well; tap <strong>×</strong> to remove.</div>
+
+            <div class="chip-section">
+              <div class="chip-section-hd">
+                <div class="chip-label">Expense keywords</div>
+                <span class="chip-count">16</span>
+                <div class="section-add" title="Add expense keyword">+</div>
+              </div>
+              <div class="chip-desc">SMS containing any of these → expense guess</div>
+              <div class="chips">
+                <span class="chip exp">debited <span class="chip-x">×</span></span>
+                <span class="chip exp">spent <span class="chip-x">×</span></span>
+                <span class="chip exp">paid <span class="chip-x">×</span></span>
+                <span class="chip exp">purchase <span class="chip-x">×</span></span>
+                <span class="chip exp">withdrawn <span class="chip-x">×</span></span>
+                <span class="chip exp">payment made <span class="chip-x">×</span></span>
+                <span class="chip exp">UPI/DR <span class="chip-x">×</span></span>
+                <span class="chip exp">IMPS Dr <span class="chip-x">×</span></span>
+                <span class="chip exp">NEFT Dr <span class="chip-x">×</span></span>
+                <span class="chip exp">card ending <span class="chip-x">×</span></span>
+                <span class="chip exp">ATM wdl <span class="chip-x">×</span></span>
+                <span class="chip exp">txn declined <span class="chip-x">×</span></span>
+                <span class="chip exp">autopay <span class="chip-x">×</span></span>
+                <span class="chip exp">emi deducted <span class="chip-x">×</span></span>
+                <span class="chip exp">bill paid <span class="chip-x">×</span></span>
+                <span class="chip exp">Dr <span class="chip-x">×</span></span>
+              </div>
+            </div>
+
+            <div class="chip-section">
+              <div class="chip-section-hd">
+                <div class="chip-label">Income keywords</div>
+                <span class="chip-count">9</span>
+                <div class="section-add" title="Add income keyword">+</div>
+              </div>
+              <div class="chip-desc">Used only if no expense keyword matched</div>
+              <div class="chips">
+                <span class="chip inc">credited <span class="chip-x">×</span></span>
+                <span class="chip inc">received <span class="chip-x">×</span></span>
+                <span class="chip inc">salary <span class="chip-x">×</span></span>
+                <span class="chip inc">IMPS Cr <span class="chip-x">×</span></span>
+                <span class="chip inc">NEFT Cr <span class="chip-x">×</span></span>
+                <span class="chip inc">refund credited <span class="chip-x">×</span></span>
+                <span class="chip inc">interest credited <span class="chip-x">×</span></span>
+                <span class="chip inc">cashback <span class="chip-x">×</span></span>
+                <span class="chip inc">Cr <span class="chip-x">×</span></span>
+              </div>
+            </div>
+
+            <div class="chip-section">
+              <div class="chip-section-hd">
+                <div class="chip-label">Skip / ignore</div>
+                <span class="chip-count">12</span>
+                <div class="section-add" title="Add skip keyword">+</div>
+              </div>
+              <div class="chip-desc">Never show as candidates — wraps like expense/income</div>
+              <div class="chips">
+                <span class="chip skip">otp <span class="chip-x">×</span></span>
+                <span class="chip skip">minimum due <span class="chip-x">×</span></span>
+                <span class="chip skip">statement <span class="chip-x">×</span></span>
+                <span class="chip skip">alert <span class="chip-x">×</span></span>
+                <span class="chip skip">offer <span class="chip-x">×</span></span>
+                <span class="chip skip">loan approved <span class="chip-x">×</span></span>
+                <span class="chip skip">due on <span class="chip-x">×</span></span>
+                <span class="chip skip">verification code <span class="chip-x">×</span></span>
+                <span class="chip skip">PIN <span class="chip-x">×</span></span>
+                <span class="chip skip">ignore if <span class="chip-x">×</span></span>
+                <span class="chip skip">promotional <span class="chip-x">×</span></span>
+                <span class="chip skip">kyc <span class="chip-x">×</span></span>
+              </div>
+            </div>
+
+            <div class="chip-section">
+              <div class="chip-section-hd">
+                <div class="chip-label">Currency markers</div>
+                <span class="chip-count">6</span>
+                <div class="section-add" title="Add currency marker">+</div>
+              </div>
+              <div class="chip-desc">Text before/after amount in SMS</div>
+              <div class="chips">
+                <span class="chip neutral">INR <span class="chip-x">×</span></span>
+                <span class="chip neutral">₹ <span class="chip-x">×</span></span>
+                <span class="chip neutral">Rs <span class="chip-x">×</span></span>
+                <span class="chip neutral">Rs. <span class="chip-x">×</span></span>
+                <span class="chip neutral">rupees <span class="chip-x">×</span></span>
+                <span class="chip neutral">INR. <span class="chip-x">×</span></span>
+              </div>
+            </div>
+
+            <div class="chip-section">
+              <div class="chip-section-hd">
+                <div class="chip-label">Exclude account numbers</div>
+                <span class="chip-count">4</span>
+                <div class="section-add" title="Add excluded number">+</div>
+              </div>
+              <div class="chip-desc">Optional — skip SMS mentioning these numbers</div>
+              <div class="chips">
+                <span class="chip skip">XX0000 <span class="chip-x">×</span></span>
+                <span class="chip skip">closed ac <span class="chip-x">×</span></span>
+                <span class="chip skip">old card <span class="chip-x">×</span></span>
+                <span class="chip skip">**9902 <span class="chip-x">×</span></span>
+              </div>
+            </div>
+
+            <div class="section-label">Account keywords</div>
+            <div class="acct-kw">
+              <div class="acct-kw-hd">
+                <span>🏦</span>
+                <span class="acct-kw-name">HDFC Savings</span>
+                <span class="acct-kw-count">8</span>
+                <div class="section-add" title="Add keyword for HDFC Savings">+</div>
+              </div>
+              <div class="chips">
+                <span class="chip">HDFC <span class="chip-x">×</span></span>
+                <span class="chip">HDFCBK <span class="chip-x">×</span></span>
+                <span class="chip">HDFC Bank <span class="chip-x">×</span></span>
+                <span class="chip">XX4821 <span class="chip-x">×</span></span>
+                <span class="chip">**4821 <span class="chip-x">×</span></span>
+                <span class="chip">Acct 4821 <span class="chip-x">×</span></span>
+                <span class="chip">A/c *4821 <span class="chip-x">×</span></span>
+                <span class="chip">4821 <span class="chip-x">×</span></span>
+              </div>
+            </div>
+            <div class="acct-kw">
+              <div class="acct-kw-hd">
+                <span>💳</span>
+                <span class="acct-kw-name">SBI Credit Card</span>
+                <span class="acct-kw-count">5</span>
+                <div class="section-add" title="Add keyword for SBI Credit Card">+</div>
+              </div>
+              <div class="chips">
+                <span class="chip">SBI <span class="chip-x">×</span></span>
+                <span class="chip">SBICARD <span class="chip-x">×</span></span>
+                <span class="chip">Card ending <span class="chip-x">×</span></span>
+                <span class="chip">XX9012 <span class="chip-x">×</span></span>
+                <span class="chip">Credit Card <span class="chip-x">×</span></span>
+              </div>
+            </div>
+            <div class="acct-kw">
+              <div class="acct-kw-hd">
+                <span>👛</span>
+                <span class="acct-kw-name">Paytm Wallet</span>
+                <span class="acct-kw-count">3</span>
+                <div class="section-add" title="Add keyword for Paytm Wallet">+</div>
+              </div>
+              <div class="chips">
+                <span class="chip">Paytm <span class="chip-x">×</span></span>
+                <span class="chip">PAYTM <span class="chip-x">×</span></span>
+                <span class="chip">wallet <span class="chip-x">×</span></span>
+              </div>
+            </div>
+
+            <button type="button" class="btn-rescan">↻ Rescan last 100 SMS</button>
+          </div>
+        </div>
+
+        <!-- 4 GLOBAL SMS LIST -->
+        <div class="screen" data-screen="4">
+          <div class="hdr">
+            <div class="hdr-left">
+              <div class="hdr-back">‹</div>
+              <div>
+                <div class="hdr-title">SMS inbox</div>
+                <div class="hdr-sub">All candidates</div>
+              </div>
+            </div>
+            <div class="hdr-actions">
+              <div class="icon-btn settings" title="SMS Helper settings">⚙</div>
+              <div class="icon-btn" title="Rescan">↻</div>
+            </div>
+          </div>
+          <div class="tip-bar">Long-press <strong>Add</strong> for transfer. Date tag: <strong>In message</strong> = bank wrote a date in the SMS · <strong>Arrived</strong> = we use when your phone got it.</div>
+          <div class="list-hdr"><span class="count">3 pending</span></div>
+
+          <div class="sms-card">
+            <div class="sms-card-top">
+              <div class="sms-amt exp">− ₹1,299</div>
+              <div class="sms-date-col">
+                <div class="sms-date">31 Jul 2026</div>
+                <span class="date-src-badge from-message">In message</span>
+              </div>
+            </div>
+            <div class="account-pill">
+              <span class="acct-ico">🏦</span>
+              <span class="acct-name">HDFC Savings</span>
+            </div>
+            <div class="sms-preview-label">Full message</div>
+            <div class="sms-preview">INR 1,299.00 debited from A/c **4821 on 31-Jul-26. Info: UPI/AMAZON PAY INDIA. Avl Bal INR 1,24,580.00. Not you? Call 1800-XXX.</div>
+            <div class="sms-actions">
+              <button type="button" class="btn-cancel">Cancel</button>
+              <button type="button" class="btn-add">Add</button>
+            </div>
+          </div>
+
+          <div class="sms-card">
+            <div class="sms-card-top">
+              <div class="sms-amt unk">Amount not detected</div>
+              <div class="sms-date-col">
+                <div class="sms-date">31 Jul · 11:05</div>
+                <span class="date-src-badge from-arrival">Arrived</span>
+              </div>
+            </div>
+            <div class="account-pill warn">
+              <span class="acct-ico">⚠️</span>
+              <span class="acct-name">Multiple matches</span>
+            </div>
+            <div class="sms-preview-label">Full message</div>
+            <div class="sms-preview">Payment of Rs.___ towards your credit card is received. Thank you for banking with us. This is an auto-generated SMS.</div>
+            <div class="sms-badges"><span class="pill-badge warn">Amount not detected</span></div>
+            <div class="sms-actions">
+              <button type="button" class="btn-cancel">Cancel</button>
+              <button type="button" class="btn-add">Add</button>
+            </div>
+          </div>
+
+          <div class="sms-card">
+            <div class="sms-card-top">
+              <div class="sms-amt inc">+ ₹45,000</div>
+              <div class="sms-date-col">
+                <div class="sms-date">30 Jul 2026</div>
+                <span class="date-src-badge from-message">In message</span>
+              </div>
+            </div>
+            <div class="account-pill muted">
+              <span class="acct-ico">—</span>
+              <span class="acct-name">No match found</span>
+            </div>
+            <div class="sms-preview-label">Full message</div>
+            <div class="sms-preview">INR 45,000.00 credited to A/c **9902 on 30-Jul-26. NEFT-SALARY JULY 2026. Avl Bal INR 2,10,400.00.</div>
+            <div class="sms-badges"><span class="pill-badge dup">Possible duplicate</span></div>
+            <div class="sms-actions">
+              <button type="button" class="btn-cancel">Cancel</button>
+              <button type="button" class="btn-add">Add</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 5 ACCOUNT MONTHS HUB -->
+        <div class="screen" data-screen="5">
+          <div class="hdr">
+            <div class="hdr-left">
+              <div class="hdr-back">‹</div>
+              <div class="nav-title-row">
+                <span class="nav-emoji">🏦</span>
+                <div class="hdr-title">HDFC Savings</div>
+              </div>
+            </div>
+            <div class="hdr-actions">
+              <div class="icon-btn" title="Add transaction">+</div>
+              <div class="icon-btn" title="Search">⌕</div>
+              <div class="icon-btn primary-glow" title="SMS candidates for this account">
+                💬
+                <span class="badge-count">2</span>
+              </div>
+            </div>
+          </div>
+          <div class="ledger-balance-lbl">Current balance</div>
+          <div class="ledger-balance">₹1,24,580</div>
+          <div class="btn-secondary">Show recent transactions</div>
+          <div class="hub-divider"></div>
+
+          <div class="month-card">
+            <div class="month-title-row">
+              <div class="month-title">July 2026</div>
+              <div class="month-bal" style="color:var(--green)">₹1,24,580</div>
+              <span style="color:var(--muted)">›</span>
+            </div>
+            <div class="month-stats">
+              <span class="inc">↑ ₹42,500</span>
+              <span class="exp">↓ ₹18,240</span>
+              <span>24 txns</span>
+            </div>
+          </div>
+          <div class="month-card">
+            <div class="month-title-row">
+              <div class="month-title">June 2026</div>
+              <div class="month-bal" style="color:var(--green)">₹1,00,320</div>
+              <span style="color:var(--muted)">›</span>
+            </div>
+            <div class="month-stats">
+              <span class="inc">↑ ₹45,000</span>
+              <span class="exp">↓ ₹22,100</span>
+              <span>31 txns</span>
+            </div>
+          </div>
+          <div class="month-card">
+            <div class="month-title-row">
+              <div class="month-title">May 2026</div>
+              <div class="month-bal" style="color:var(--green)">₹77,420</div>
+              <span style="color:var(--muted)">›</span>
+            </div>
+            <div class="month-stats">
+              <span class="inc">↑ ₹45,000</span>
+              <span class="exp">↓ ₹19,880</span>
+              <span>28 txns</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 6 ACCOUNT SMS LIST -->
+        <div class="screen" data-screen="6">
+          <div class="hdr">
+            <div class="hdr-left">
+              <div class="hdr-back">‹</div>
+              <div>
+                <div class="hdr-title">SMS inbox</div>
+                <div class="hdr-sub">HDFC Savings</div>
+              </div>
+            </div>
+            <div class="hdr-actions">
+              <div class="icon-btn settings" title="SMS Helper settings">⚙</div>
+              <div class="icon-btn" title="Rescan">↻</div>
+            </div>
+          </div>
+          <div class="tip-bar">Add always pre-selects <strong>HDFC Savings</strong>. <strong>⚙</strong> → SMS Helper settings.</div>
+
+          <div class="sms-card">
+            <div class="sms-card-top">
+              <div class="sms-amt exp">− ₹1,299</div>
+              <div class="sms-date-col">
+                <div class="sms-date">31 Jul 2026</div>
+                <span class="date-src-badge from-message">In message</span>
+              </div>
+            </div>
+            <div class="sms-preview-label">Full message</div>
+            <div class="sms-preview">INR 1,299.00 debited from A/c **4821 on 31-Jul-26. Info: UPI/AMAZON PAY INDIA. Avl Bal INR 1,24,580.00.</div>
+            <div class="sms-actions">
+              <button type="button" class="btn-cancel">Cancel</button>
+              <button type="button" class="btn-add">Add</button>
+            </div>
+          </div>
+
+          <div class="sms-card">
+            <div class="sms-card-top">
+              <div class="sms-amt exp">− ₹420</div>
+              <div class="sms-date-col">
+                <div class="sms-date">29 Jul · 19:44</div>
+                <span class="date-src-badge from-arrival">Arrived</span>
+              </div>
+            </div>
+            <div class="sms-preview-label">Full message</div>
+            <div class="sms-preview">Rs.420.00 spent on HDFC Bank Card ending 4821 at SWIGGY on 29-07-26. Available limit INR 87,600.</div>
+            <div class="sms-actions">
+              <button type="button" class="btn-cancel">Cancel</button>
+              <button type="button" class="btn-add">Add</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 7 NEW TRANSACTION FROM SMS -->
+        <div class="screen form-screen" data-screen="7" style="padding-bottom:0">
+          <div class="hdr">
+            <div class="hdr-left">
+              <div class="hdr-back">‹</div>
+              <div class="hdr-title">New transaction</div>
+            </div>
+          </div>
+          <div class="pad" style="padding-bottom: 80px">
+            <div class="type-row">
+              <div class="type-btn on exp">Expense</div>
+              <div class="type-btn">Income</div>
+              <div class="type-btn">Transfer</div>
+            </div>
+
+            <div class="field">
+              <div class="field-lbl">Account</div>
+              <div class="field-box">🏦 HDFC Savings <span class="muted">›</span></div>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <div class="field-lbl">Amount</div>
+                <div class="field-box" style="color:var(--red)">₹1,299</div>
+              </div>
+              <div class="field">
+                <div class="field-lbl">Date</div>
+                <div class="field-box">31 Jul 2026 <span class="muted">›</span></div>
+              </div>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <div class="field-lbl">Category</div>
+                <div class="field-box muted">Select… <span>›</span></div>
+              </div>
+              <div class="field">
+                <div class="field-lbl">Subcategory</div>
+                <div class="field-box muted">Select… <span>›</span></div>
+              </div>
+            </div>
+            <div class="field">
+              <div class="field-lbl">Payee</div>
+              <div class="field-box muted">Select… <span>›</span></div>
+            </div>
+            <div class="field">
+              <div class="field-lbl">Remarks</div>
+              <div class="field-box muted" style="min-height:56px;align-items:flex-start">Optional notes…</div>
+            </div>
+
+            <div class="sms-attach">
+              <div class="sms-attach-hd">
+                <div class="sms-attach-title">💬 SMS attached</div>
+                <span class="sms-attach-remove">Remove</span>
+              </div>
+              <div class="sms-attach-body">INR 1,299.00 debited from A/c **4821 on 31-Jul-26. Info: UPI/AMAZON PAY INDIA. Avl Bal INR 1,24,580.00. Not you? Call 1800-XXX.</div>
+            </div>
+          </div>
+          <div class="form-footer">
+            <div class="foot-btn foot-cancel">Cancel</div>
+            <div class="foot-btn foot-save">Save</div>
+          </div>
+        </div>
+
+        <!-- 8 EDIT TRANSACTION WITH SMS -->
+        <div class="screen form-screen" data-screen="8" style="padding-bottom:0">
+          <div class="hdr">
+            <div class="hdr-left">
+              <div class="hdr-back">‹</div>
+              <div>
+                <div class="hdr-title">Edit transaction</div>
+                <div class="hdr-sub">T-000042 <span class="source-tag">💬 SMS</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="pad" style="padding-bottom: 80px">
+            <div class="type-row">
+              <div class="type-btn on exp">Expense</div>
+              <div class="type-btn">Income</div>
+              <div class="type-btn">Transfer</div>
+            </div>
+
+            <div class="field">
+              <div class="field-lbl">Account</div>
+              <div class="field-box">🏦 HDFC Savings <span class="muted">›</span></div>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <div class="field-lbl">Amount</div>
+                <div class="field-box" style="color:var(--red)">₹1,299</div>
+              </div>
+              <div class="field">
+                <div class="field-lbl">Category</div>
+                <div class="field-box">🛒 Shopping <span class="muted">›</span></div>
+              </div>
+            </div>
+            <div class="field">
+              <div class="field-lbl">Remarks</div>
+              <div class="field-box">Amazon order</div>
+            </div>
+
+            <div class="sms-attach">
+              <div class="sms-attach-hd">
+                <div class="sms-attach-title">💬 SMS attached</div>
+                <span class="sms-attach-remove">Remove</span>
+              </div>
+              <div class="sms-attach-body">INR 1,299.00 debited from A/c **4821 on 31-Jul-26. Info: UPI/AMAZON PAY INDIA. Avl Bal INR 1,24,580.00. Not you? Call 1800-XXX.</div>
+            </div>
+          </div>
+          <div class="form-footer">
+            <div class="foot-btn foot-cancel">Cancel</div>
+            <div class="foot-btn foot-delete">Delete</div>
+            <div class="foot-btn foot-save">Save</div>
+          </div>
+        </div>
+      </div>
+      <div style="font-size:12px;color:var(--muted);font-weight:600;text-align:center" id="phone-caption">1 — Home</div>
+    </div>
+
+    <aside class="side">
+      <h2>Screens in this prototype</h2>
+      <p>Primary layout (not A/B/C variants). Matches live app: dark navy, Manrope, soft footer wells, gradient account cards.</p>
+      <ul class="screen-list" id="screen-list">
+        <li class="on" data-go="1">1 — Home (+ SMS header icon)</li>
+        <li data-go="2">2 — Settings (+ SMS Helper tile)</li>
+        <li data-go="3">3 — SMS Helper (many keywords, multi-row)</li>
+        <li data-go="4">4 — Global SMS inbox</li>
+        <li data-go="5">5 — Account months hub (+ SMS icon)</li>
+        <li data-go="6">6 — Account SMS inbox</li>
+        <li data-go="7">7 — New txn from SMS</li>
+        <li data-go="8">8 — Edit txn · Remove SMS</li>
+      </ul>
+      <h2>Navigation map</h2>
+      <ul>
+        <li>Home 💬 → screen 4</li>
+        <li>Home account card → screen 5 (months hub)</li>
+        <li>Months hub 💬 → screen 6</li>
+        <li>SMS inbox ⚙ → screen 3 (settings)</li>
+        <li>Settings → Intelligence → SMS Helper → screen 3</li>
+        <li>Candidate Add → screen 7</li>
+        <li>Saved row edit → screen 8</li>
+      </ul>
+      <h2>UX locks (this revision)</h2>
+      <ul>
+        <li>SMS attachment <strong>below Remarks</strong> on add + edit</li>
+        <li><strong>Remove</strong> on both new and edit when SMS attached</li>
+        <li>Inbox cards: <strong>full message</strong> (not truncated)</li>
+        <li>Date tag: <strong>In message</strong> (date in SMS text) vs <strong>Arrived</strong> (phone inbox time)</li>
+        <li>Global inbox: matched account in <strong>icon + name pill</strong></li>
+        <li>SMS Helper: <strong>+</strong> on each section title row (expense, income, …, each account)</li>
+      </ul>
+      <h2>Not shown here</h2>
+      <ul>
+        <li>Permission-denied empty state (copy + Open settings)</li>
+        <li>iOS (all SMS UI hidden)</li>
+        <li>Freemium block on Save at limit</li>
+      </ul>
+    </aside>
+  </div>
+
+  <div class="proto-bar" aria-label="Prototype screen switcher">
+    <button type="button" id="prev" aria-label="Previous screen">‹</button>
+    <span id="proto-label">1 — Home</span>
+    <button type="button" id="next" aria-label="Next screen">›</button>
+  </div>
+
+  <script>
+    const SCREENS = [
+      { id: 1, label: '1 — Home' },
+      { id: 2, label: '2 — Settings' },
+      { id: 3, label: '3 — SMS Helper (dense)' },
+      { id: 4, label: '4 — Global SMS inbox' },
+      { id: 5, label: '5 — Account months hub' },
+      { id: 6, label: '6 — Account SMS inbox' },
+      { id: 7, label: '7 — New txn (SMS)' },
+      { id: 8, label: '8 — Edit txn (SMS)' },
+    ];
+    let idx = 0;
+
+    function show(i) {
+      idx = (i + SCREENS.length) % SCREENS.length;
+      const s = SCREENS[idx];
+      document.querySelectorAll('.screen').forEach((el) => {
+        el.classList.toggle('active', el.dataset.screen === String(s.id));
+      });
+      document.querySelectorAll('#screen-list li').forEach((li) => {
+        li.classList.toggle('on', li.dataset.go === String(s.id));
+      });
+      document.getElementById('proto-label').textContent = s.label;
+      document.getElementById('phone-caption').textContent = s.label;
+      const url = new URL(window.location.href);
+      url.searchParams.set('screen', s.id);
+      history.replaceState(null, '', url);
+    }
+
+    document.getElementById('prev').addEventListener('click', () => show(idx - 1));
+    document.getElementById('next').addEventListener('click', () => show(idx + 1));
+    document.getElementById('screen-list').addEventListener('click', (e) => {
+      const li = e.target.closest('li[data-go]');
+      if (!li) return;
+      show(SCREENS.findIndex((x) => x.id === Number(li.dataset.go)));
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.target.matches('input, textarea, [contenteditable]')) return;
+      if (e.key === 'ArrowLeft') show(idx - 1);
+      if (e.key === 'ArrowRight') show(idx + 1);
+    });
+
+    const start = Number(new URLSearchParams(location.search).get('screen'));
+    if (start >= 1 && start <= 8) show(SCREENS.findIndex((x) => x.id === start));
+  </script>
+</body>
+</html>

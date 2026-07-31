@@ -4,8 +4,9 @@
  */
 
 import { type ComponentProps, memo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import {StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { AppPressable } from '@/ui/components/AppPressable';
 
 import { HeaderIconButton } from '@/ui/components/AppHeader';
 import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
@@ -48,7 +49,7 @@ export const ManageListToolbar = memo(function ManageListToolbar({
   return (
     <View style={styles.toolbar}>
       <Text style={styles.toolbarLabel}>Sort:</Text>
-      <Pressable
+      <AppPressable
         accessibilityRole="button"
         accessibilityLabel="Sort A to Z"
         onPress={onAz}
@@ -58,8 +59,8 @@ export const ManageListToolbar = memo(function ManageListToolbar({
         <View style={styles.toolBtnRing}>
           <Text style={styles.toolBtnLabel}>A→Z</Text>
         </View>
-      </Pressable>
-      <Pressable
+      </AppPressable>
+      <AppPressable
         accessibilityRole="button"
         accessibilityLabel="Sort Z to A"
         onPress={onZa}
@@ -69,7 +70,7 @@ export const ManageListToolbar = memo(function ManageListToolbar({
         <View style={styles.toolBtnRing}>
           <Text style={styles.toolBtnLabel}>Z→A</Text>
         </View>
-      </Pressable>
+      </AppPressable>
       <View style={styles.toolbarSpacer} />
       {showSecondary ? (
         <HeaderIconButton

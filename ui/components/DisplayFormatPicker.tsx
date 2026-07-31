@@ -6,7 +6,8 @@
  */
 
 import type { ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AppPressable } from '@/ui/components/AppPressable';
 
 import {
   colors,
@@ -95,7 +96,7 @@ export function DisplayFormatPicker({
           return (
             <View key={opt.id}>
               {index > 0 ? <View style={styles.divider} /> : null}
-              <Pressable
+              <AppPressable
                 accessibilityRole="radio"
                 accessibilityState={{ selected, disabled: saving }}
                 accessibilityLabel={`${opt.title}. ${opt.sample}`}
@@ -121,7 +122,7 @@ export function DisplayFormatPicker({
                     </View>
                   </View>
                 </View>
-              </Pressable>
+              </AppPressable>
             </View>
           );
         })}
@@ -160,7 +161,7 @@ export function DisplayFormatSection({
           return (
             <View key={opt.id}>
               {index > 0 ? <View style={styles.divider} /> : null}
-              <Pressable
+              <AppPressable
                 accessibilityRole="radio"
                 accessibilityState={{ selected, disabled: saving }}
                 accessibilityLabel={`${opt.title}. ${opt.sample}`}
@@ -186,7 +187,7 @@ export function DisplayFormatSection({
                     </View>
                   </View>
                 </View>
-              </Pressable>
+              </AppPressable>
             </View>
           );
         })}
