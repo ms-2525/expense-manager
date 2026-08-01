@@ -42,6 +42,7 @@ import { OverlayPortal } from '@/ui/overlay/OverlayHost';
 
 import {
   allowsDecimals,
+  formatAmountTypingDisplay,
   formatMinorAmount,
   minorToAmountInput,
   parseAmountToMinor,
@@ -92,10 +93,32 @@ function seedState(
   if (!trimmed) return createCalculatorState('');
   try {
     const minor = parseAmountToMinor(trimmed, format);
+    // Entry buffer stays plain digits; display applies grouping from settings.
     const plain = minorToAmountInput(minor, format).replace(/,/g, '');
     return createCalculatorState(plain);
   } catch {
     return createCalculatorState(trimmed.replace(/,/g, ''));
+  }
+}
+
+/** Group plain entry (or keep as-is for integer / no-separator format). */
+function displayPlainEntry(
+  plain: string,
+  format: AmountDisplayFormat,
+): string {
+  return formatAmountTypingDisplay(plain, format);
+}
+
+/** Round + group a live calculator number for expression / result chrome. */
+function displayCalcNumber(
+  n: number,
+  format: AmountDisplayFormat,
+): string {
+  try {
+    const minor = roundDisplayToMinor(n, format);
+    return formatMinorAmount(minor, format);
+  } catch {
+    return String(n);
   }
 }
 
@@ -223,7 +246,8 @@ export function AmountCalculator({
 
   /**
    * Big value: empty → "Enter an amount" (no zero + separate hint).
-   * Otherwise entry buffer or live money-formatted result.
+   * Entry buffer + live result both respect Settings amount format
+   * (Indian / Western commas, or no-separator).
    */
   const resultText = useMemo(() => {
     if (state.error === 'div_zero') return 'Cannot divide by zero';
@@ -235,7 +259,7 @@ export function AmountCalculator({
 
     if (showEntryBuffer && state.pendingOp == null) {
       if (!state.entry) return 'Enter an amount';
-      return `${currencySymbol}${state.entry}`;
+      return `${currencySymbol}${displayPlainEntry(state.entry, amountDisplayFormat)}`;
     }
 
     if (!live.ok) {
@@ -243,8 +267,7 @@ export function AmountCalculator({
       return 'Invalid';
     }
     try {
-      const minor = roundDisplayToMinor(live.result, amountDisplayFormat);
-      return `${currencySymbol}${formatMinorAmount(minor, amountDisplayFormat)}`;
+      return `${currencySymbol}${displayCalcNumber(live.result, amountDisplayFormat)}`;
     } catch {
       return String(live.result);
     }
@@ -255,16 +278,16 @@ export function AmountCalculator({
   const expressionLine = useMemo(() => {
     const parts: string[] = [];
     if (state.acc != null && state.pendingOp) {
-      parts.push(String(state.acc));
+      parts.push(displayCalcNumber(state.acc, amountDisplayFormat));
       parts.push(state.pendingOp);
     }
     if (state.entry && !state.justEvaluated) {
-      parts.push(state.entry);
+      parts.push(displayPlainEntry(state.entry, amountDisplayFormat));
     } else if (state.entry && state.justEvaluated && !state.pendingOp) {
       // Post-equals: expression can stay blank; big box has the result.
     }
     return parts.join(' ');
-  }, [state]);
+  }, [state, amountDisplayFormat]);
 
   function handleConfirm() {
     if (!canConfirm || !live.ok) return;

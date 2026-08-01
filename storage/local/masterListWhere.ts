@@ -1,12 +1,12 @@
 /**
- * Shared WHERE clause for scoped master list queries (Global vs Individual).
+ * Shared WHERE clause for scoped master list queries (Global vs Account-wise).
  */
 
 /** Filter for list / sort / next sort_order. */
 export type MasterListOpts = {
   /**
    * null/undefined = Global rows (`account_id IS NULL`).
-   * string = Individual rows for that account.
+   * string = Account-wise rows for that account.
    */
   accountId?: string | null;
   /** When true, return every row for the user (any account_id). */

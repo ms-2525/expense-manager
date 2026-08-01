@@ -1,9 +1,22 @@
 /**
  * Pure display helpers for account ledger rows (Option E — split layout).
+ * Also used by the global Transactions list (same chrome, extra account label).
  */
 
 import { formatPercentLabel } from '@/domain/money';
-import type { AccountLedgerLine } from '@/storage/local';
+import type { TransactionType } from '@/domain/transactions';
+
+export type LedgerRowPresentation = {
+  type: TransactionType;
+  categoryName?: string | null;
+  subcategoryName?: string | null;
+  payeeName?: string | null;
+  paymentModeName?: string | null;
+  cashbackPercentBp?: number | null;
+  /** Account-ledger transfer perspective only. */
+  counterpartyAccountName?: string | null;
+  deltaMinor?: number;
+};
 
 export type LedgerPill = {
   key: string;
@@ -12,7 +25,7 @@ export type LedgerPill = {
 };
 
 export function ledgerKindLabel(
-  type: AccountLedgerLine['type'],
+  type: TransactionType,
 ): 'Expense' | 'Income' | 'Transfer' {
   if (type === 'income') return 'Income';
   if (type === 'transfer') return 'Transfer';
@@ -20,11 +33,12 @@ export function ledgerKindLabel(
 }
 
 /** Primary title: Category : Subcategory, or transfer counterparty direction. */
-export function ledgerCategoryTitle(line: AccountLedgerLine): string {
+export function ledgerCategoryTitle(line: LedgerRowPresentation): string {
   if (line.type === 'transfer') {
     const name = line.counterpartyAccountName?.trim();
     if (!name) return 'Transfer';
-    return line.deltaMinor >= 0 ? `From ${name}` : `To ${name}`;
+    const delta = line.deltaMinor ?? 0;
+    return delta >= 0 ? `From ${name}` : `To ${name}`;
   }
   const cat = line.categoryName?.trim() ?? '';
   const sub = line.subcategoryName?.trim() ?? '';
@@ -32,7 +46,7 @@ export function ledgerCategoryTitle(line: AccountLedgerLine): string {
   return cat || sub;
 }
 
-export function ledgerPills(line: AccountLedgerLine): LedgerPill[] {
+export function ledgerPills(line: LedgerRowPresentation): LedgerPill[] {
   const pills: LedgerPill[] = [];
   const payee = line.payeeName?.trim();
   if (payee) {

@@ -1,7 +1,7 @@
 /**
  * Payment modes storage (PRD §12.4, §27.8).
  * CRUD / reorder / A→Z via shared simple-master path; icon normalize at write (04a).
- * Scope: Global by default; pass accountId for Individual (ticket 06).
+ * Scope: Global by default; pass accountId for Account-wise (ticket 06).
  */
 
 import { z } from 'zod';

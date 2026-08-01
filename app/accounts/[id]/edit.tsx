@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   StyleSheet,
@@ -35,6 +35,12 @@ import {
   type WarningDetail,
 } from '@/ui/components/WarningDialog';
 import { leaveAfterMutation } from '@/ui/navigation/leaveAfterMutation';
+import {
+  accountPathSegment,
+  type StackPathSegment,
+} from '@/ui/navigation/StackPathTitle';
+import { useStackPathTitle } from '@/ui/navigation/useStackPathTitle';
+import type { UnsavedLeaveGuardApi } from '@/ui/navigation/useUnsavedLeaveGuard';
 import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
 
 type DeleteStep = 'impact' | 'final';
@@ -65,6 +71,14 @@ export default function EditAccountScreen() {
     transferCount: number;
   } | null>(null);
   const [impactLoading, setImpactLoading] = useState(false);
+  const leaveGuardRef = useRef<UnsavedLeaveGuardApi | null>(null);
+
+  const pathSegments = useMemo((): StackPathSegment[] => {
+    if (!account) return [{ label: 'Edit account' }];
+    return [{ label: 'Accounts' }, accountPathSegment(account)];
+  }, [account]);
+
+  useStackPathTitle(pathSegments);
 
   useEffect(() => {
     let cancelled = false;
@@ -114,7 +128,7 @@ export default function EditAccountScreen() {
   async function handleSubmit(input: AccountInput) {
     if (!userId || !id) {
       setError('Profile not ready. Restart the app and try again.');
-      return;
+      throw new Error('Profile not ready. Restart the app and try again.');
     }
 
     setSaving(true);
@@ -122,12 +136,12 @@ export default function EditAccountScreen() {
     try {
       const db = await openAppDatabase();
       await updateAccount(db, userId, id, input);
-      leaveAfterMutation(() => router.back());
     } catch (e) {
       const message =
         e instanceof Error ? e.message : 'Could not save account.';
       setError(message);
       setSaving(false);
+      throw e instanceof Error ? e : new Error(message);
     }
   }
 
@@ -200,6 +214,7 @@ export default function EditAccountScreen() {
     try {
       const db = await openAppDatabase();
       await deleteAccount(db, userId, id);
+      leaveGuardRef.current?.allowLeaveOnce();
       leaveAfterMutation(() => router.back());
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not delete account.');
@@ -245,6 +260,7 @@ export default function EditAccountScreen() {
         onSubmit={handleSubmit}
         onCancel={() => router.back()}
         onDelete={() => void openDeleteWarning()}
+        leaveGuardRef={leaveGuardRef}
       />
 
       <WarningDialog

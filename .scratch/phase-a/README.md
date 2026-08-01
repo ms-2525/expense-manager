@@ -1,6 +1,6 @@
 # Phase A — implementation plan (local tickets)
 
-**Status:** Tickets aligned with **PRD v4.17** (`PRD/PRD.md`). Coding **in progress** (**01–06** + **04a–04d** shipped — including transactions, running balances, calculator, master scope Individual). **Next form UX:** **05a** (transaction layout + master gears). **As-built:** keep `docs/IMPLEMENTATION.md` updated with every user-visible change (PRD §0.1).
+**Status:** Tickets aligned with **PRD v4.17** (`PRD/PRD.md`). Coding **in progress** (**01–08a** + maintainability/UX add-ons shipped). **Product frontier:** **09** (Excel). **As-built:** keep `docs/IMPLEMENTATION.md` updated with every user-visible change (PRD §0.1).
 
 **Canonical product rules:** always win over these tickets if anything drifts. Tickets are implementation slices of the PRD, not a second product.
 
@@ -54,18 +54,20 @@
                      └─ 04d Unique-error honesty + settings load feedback  [done]
                           └─ 05 Transactions + balances + transfers  [done]
                                |    [amount calculator · category-specific sub · overflow tags]
-                               ├─ 05a Transaction form layout + master gears  ← form UX frontier
+                               ├─ 05a Transaction form layout + master gears  [done]
+                               ├─ 05b Account ledger Option E + unified scroll  [done — owner]
                                ├─ 06 Scope Individual (Settings Master-scope tile)  [done]
-                               ├─ 07 Refund link + reverse + reconcile  ← product frontier
-                               ├─ 08 Home period + stats + Settings hub  [also: split Home god screen]
-                               ├─ 09 Excel import/export          [ExcelJS — library-first]
+                               ├─ 07 Refund link + reverse + reconcile  [done]
+                               ├─ 08 Home period + stats + Settings hub  [done]
+                               │    └─ 08a Transaction search + filters (shared; Home + ledger + link picker)  [done]
+                               ├─ 09 Excel import/export          [ExcelJS — library-first]  ← product frontier
                                └─ 10 Recurring + catch-up
                                     └─ 11 Online auth + §7.2.1 sync + one device
                                          └─ 12 Freemium
                                               └─ 13 Deletes + PIN + polish  [Alert/styling/error polish]
 ```
 
-Work the **frontier**: **05a** for transaction form UX; **07–09** for product slices after **06**.
+Work the **frontier**: **09** Excel next.
 
 ### Maintainability pack (04a–04d)
 
@@ -94,10 +96,12 @@ From `/clean-maintainable-code` audit — prefactor **before** transactions so 0
 | [issues/04c-subcategories-shared-primitives.md](issues/04c-subcategories-shared-primitives.md) | — | Prefactor: subcategories shared primitives | implemented | Blocked by 04b |
 | [issues/04d-unique-errors-settings-load.md](issues/04d-unique-errors-settings-load.md) | — | Prefactor: unique errors + settings load honesty | implemented | Blocked by 04a; parallel with 04b/c |
 | [issues/05-transactions-balances-transfers.md](issues/05-transactions-balances-transfers.md) | A4 | Transactions + balances + transfers | implemented | Calculator; running balance; ledger; T-ids; form chrome; [prep](issues/05-prep-running-balance-and-seams.md) |
-| [issues/05a-transaction-form-layout-master-gears.md](issues/05a-transaction-form-layout-master-gears.md) | A4 UX | Transaction form layout + master gears | ready-for-agent | Option A layout; stronger tint; Category·Sub / From·To boxes; tags button; FieldLabel gears → Settings; draft preserved |
+| [issues/05a-transaction-form-layout-master-gears.md](issues/05a-transaction-form-layout-master-gears.md) | A4 UX | Transaction form layout + master gears | implemented | Option A layout; stronger tint; Category·Sub / From·To boxes; tags button; FieldLabel gears → Settings; draft preserved |
+| [issues/05b-account-ledger-option-e.md](issues/05b-account-ledger-option-e.md) | A4 UX | Account ledger Option E + unified scroll | implemented *(owner)* | Split-ledger rows; scroll-away chrome; scroll-to-top — shipped by owner |
 | [issues/06-master-scope-individual.md](issues/06-master-scope-individual.md) | A5 | Scope Individual | implemented | **Six** switches (incl. cashback); **Option A** manage (tile→account→list); conversions + form resolution |
-| [issues/07-refund-link-reconcile.md](issues/07-refund-link-reconcile.md) | A6 | Refund link + reverse UI + reconcile | ready-for-agent | Reuse 05 chrome/calc/DateField |
-| [issues/08-home-period-stats.md](issues/08-home-period-stats.md) | A7 | Home + Settings hub + display prefs | ready-for-agent | Groups→tiles→detail; **split Home god screen** (audit) |
+| [issues/07-refund-link-reconcile.md](issues/07-refund-link-reconcile.md) | A6 | Refund link + reverse UI + reconcile | implemented | Detail screen; search link; reconcile toggle; Add refund shortcut |
+| [issues/08-home-period-stats.md](issues/08-home-period-stats.md) | A7 | Home + Settings hub + display prefs | implemented | Period + stats + Transactions tab + currency/FY; search host wires to **08a** |
+| [issues/08a-transaction-search-filter.md](issues/08a-transaction-search-filter.md) | A7 UX | Shared transaction search + filters | implemented | Fuzzy notes+T-id; full filter sheet (link both sides, reco ✓/✕); account always on + ledger pre-select; form link picker |
 | [issues/09-excel-import-export.md](issues/09-excel-import-export.md) | A8 | Excel | ready-for-agent | ExcelJS only; sub must match category |
 | [issues/10-recurring-catch-up.md](issues/10-recurring-catch-up.md) | A9 | Recurring | ready-for-agent | Calculator + DateField + sub rules |
 | [issues/11-online-auth-cache-one-device.md](issues/11-online-auth-cache-one-device.md) | A10 | Online + §7.2.1 sync | ready-for-agent | Full §27 incl. account_types |
@@ -112,7 +116,7 @@ Prefer these boundaries; do not put money math in UI:
 |------|----------------|
 | `domain/money` | Minor units, signed deltas, running balance, amount display format, **amount calculator eval** |
 | `domain/dates` | ISO storage; display/parse; statement period; payment grace due examples (**date-fns** only) |
-| `domain/masters` | Global/Individual resolution, Others, conversions, category↔sub validation |
+| `domain/masters` | Global/Account-wise resolution, Others, conversions, category↔sub validation |
 | `domain/recurring` | Next due, catch-up list, caps |
 | `domain/freemium` | Create counting, limit checks |
 | `importExport/excel` | Template, parse, Zod validate, export (**ExcelJS**) |

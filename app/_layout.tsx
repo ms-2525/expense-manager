@@ -119,6 +119,21 @@ export default function RootLayout() {
                 }}
               />
               <Stack.Screen
+                name="transactions/search"
+                options={{
+                  ...transactionScreenOptions,
+                  headerShown: false,
+                  title: 'Search',
+                }}
+              />
+              <Stack.Screen
+                name="transactions/[id]/index"
+                options={{
+                  ...detailScreenOptions,
+                  title: 'Transaction',
+                }}
+              />
+              <Stack.Screen
                 name="transactions/[id]/edit"
                 options={{
                   ...transactionScreenOptions,

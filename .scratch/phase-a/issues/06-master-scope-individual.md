@@ -11,7 +11,7 @@ Some users want masters shared across all accounts; others want per-account list
 
 ## Solution
 
-**Six independent scope switches** (one per master type), including **cashback rates**. Global→Individual clones masters to each account and re-points txs where FKs exist. Individual→Global merges unique identities and re-points. Dropdown / chip resolution by account per txn type. New accounts under Individual start empty (except Others). Subcategories stay **category-specific** after clone (parent graph preserved).
+**Five product scope switches** (categories & subcategories share one; plus payment modes, tags, payees, cashback rates). Global→Individual clones masters to each account and re-points txs where FKs exist. Individual→Global merges unique identities and re-points. Dropdown / chip resolution by account per txn type. New accounts under Individual start empty (except Others). Subcategories stay **category-specific** after clone (parent graph preserved). Category and subcategory scope rows always flip together.
 
 | Master type | `master_type` key | Unique identity when merging |
 |-------------|-------------------|------------------------------|
@@ -22,17 +22,17 @@ Some users want masters shared across all accounts; others want per-account list
 | Payees | `payee` | name |
 | **Cashback rates** | **`cashback_rate`** | **`percent_bp`** (not name) |
 
-As-built already seeds **6** `master_scope_settings` rows (all `global`) and `cashback_rates.account_id` for Individual later (`SCHEMA_VERSION` 7+; `MASTER_TYPES` in `storage/local/seed.ts`).
+As-built already seeds **6** `master_scope_settings` rows (all `global`) and `cashback_rates.account_id` for Account-wise later (`SCHEMA_VERSION` 7+; `MASTER_TYPES` in `storage/local/seed.ts`).
 
 ## User Stories
 
 1. As a user, I want separate category lists per account, so that a card and a bank do not share the same clutter.
 2. As a user, I want to switch back to Global, so that I can simplify lists later.
 3. As a user, I want warnings before conversion, so that I understand data will be rewritten.
-4. As a user, I want expense dropdowns to use the outflow account’s masters when Individual, so that picks are valid.
-5. As a user, I want income dropdowns to use the inflow account when Individual, so that picks are valid.
-6. As a user, I want transfer mode/tags/payee from the outflow account when Individual, so that transfer rules stay consistent.
-7. As a user, I want cashback % chips on the form to follow the relevant account’s rates when cashback scope is Individual, so that each account can have its own quick-picks.
+4. As a user, I want expense dropdowns to use the outflow account’s masters when Account-wise, so that picks are valid.
+5. As a user, I want income dropdowns to use the inflow account when Account-wise, so that picks are valid.
+6. As a user, I want transfer mode/tags/payee from the outflow account when Account-wise, so that transfer rules stay consistent.
+7. As a user, I want cashback % chips on the form to follow the relevant account’s rates when cashback scope is Account-wise, so that each account can have its own quick-picks.
 8. As a user, I want Others always available, so that catch-all never disappears.
 9. As a user with a new account under Individual, I want empty user masters (except Others), so that I build lists intentionally.
 10. As a user, I want Master scope as a Settings tile I open, so the main Settings screen stays clean.
@@ -40,17 +40,17 @@ As-built already seeds **6** `master_scope_settings` rows (all `global`) and `ca
 ## Implementation Decisions
 
 - **Library-first (§5.8 / §19.1):** use shared **Toggle** chrome for scope switches; no custom switch reinvented. Domain owns conversion pure logic.
-- **Six switches** on a **Settings detail tile** under Masters (e.g. **Master scope**) per §12.10 / §28.7 — not expanded controls on root Settings. Types: category, subcategory, payment_mode, tag, payee, **cashback_rate**.
+- **Five switches** on a **Settings detail tile** under Masters (e.g. **Master scope**) per §12.10 / §28.7 — not expanded controls on root Settings. Types: **Categories & subcategories** (paired), payment_mode, tag, payee, **cashback_rate**. DB still stores six `master_scope_settings` rows; category + subcategory are always converted and set together.
 - Conversions per §12.8 with warnings; unique identity rules **per type** (names for most masters; **`percent_bp`** for cashback rates).
 - Dropdown resolution matrix §12.8 for category / mode / tags / payee.
-- **Cashback rates special case:** transactions store **`cashback_percent_bp` (the number)**, not a FK to `cashback_rates`. Global↔Individual conversion **clones/merges rate rows** and scopes manage lists + form chips by account; it does **not** rewrite historical `cashback_percent_bp` on txs (the stored % remains valid without a master FK). Form resolution when Individual: use rates for the same account that owns other money-side masters for that txn type (expense → outflow; income → inflow; transfer → outflow).
+- **Cashback rates special case:** transactions store **`cashback_percent_bp` (the number)**, not a FK to `cashback_rates`. Global↔Individual conversion **clones/merges rate rows** and scopes manage lists + form chips by account; it does **not** rewrite historical `cashback_percent_bp` on txs (the stored % remains valid without a master FK). Form resolution when Account-wise: use rates for the same account that owns other money-side masters for that txn type (expense → outflow; income → inflow; transfer → outflow).
 - Subcategories remain **category-specific** after clone (parent `category_id` still required; clone graph category→subs per account).
 - New account behavior §9.5: for each type still **Global**, shared lists; for each type **Individual**, empty user lists except system **Others** (categories). Cashback under Individual: new account starts with **empty** rate list (no auto-copy of 1–5% starters unless product later decides otherwise — default = empty user list like tags/payees pattern).
 - Domain: `domain/masters` owns conversion; storage commits transactionally where possible. Reuse existing `cashback_rates` storage + `account_id` column; do not invent a parallel rates table.
 - Save honesty on switch apply.
 - Preserve relative **`sort_order`** / renumber densely per account when cloning (§12.9).
 
-### Manage UI when Individual — **Option A (locked)**
+### Manage UI when Account-wise — **Option A (locked)**
 
 Prototype: `prototype/master-scope/index.html` · owner chose **Option A only**.
 
@@ -86,18 +86,18 @@ Settings → Masters → [Categories | Modes | Tags | Payees | Cashback rates]
 
 ## What to build (demoable)
 
-Settings Masters → Master scope tile → **six** switches (incl. cashback rates) + both conversions + correct dropdown / chip resolution.
+Settings Masters → Master scope tile → **five** switches (categories & subcategories paired; incl. cashback rates) + both conversions + correct dropdown / chip resolution.
 
 ## Acceptance criteria
 
-- [x] **Six** scope switches on a Settings **drill-in** screen (tile under Masters group; §12.10): category, subcategory, payment_mode, tag, payee, **cashback_rate**
+- [x] **Five** scope switches on a Settings **drill-in** screen (tile under Masters group; §12.10): **Categories & subcategories** (one switch), payment_mode, tag, payee, **cashback_rate**
 - [x] Global → Individual: warn, clone to each account, re-point txs (including subcategories under parents); cashback clones rate rows per account (no tx FK rewrite)
 - [x] Individual → Global: warn, unique identities become global, re-point, remove redundant individuals; cashback merges on **`percent_bp`**
-- [x] Dropdown resolution per §12.8 by txn type; cashback chips resolve by same account rules when cashback scope is Individual
-- [x] New account under Individual: empty user lists except Others (cashback rates empty when that type is Individual)
+- [x] Dropdown resolution per §12.8 by txn type; cashback chips resolve by same account rules when cashback scope is Account-wise
+- [x] New account under Individual: empty user lists except Others (cashback rates empty when that type is Account-wise)
 - [x] Others always available; still **no** subcategories under Others
 - [x] Failures visible; no silent partial conversion
-- [x] **Option A manage path:** Individual master tile → choose account → list for that account; Global still direct to list
+- [x] **Option A manage path:** Account-wise master tile → choose account → list for that account; Global still direct to list
 - [x] Form gear with known account skips picker; without account shows picker
 - [x] User rows use `GradientSurface` custom; system rows use system slate gradient
 

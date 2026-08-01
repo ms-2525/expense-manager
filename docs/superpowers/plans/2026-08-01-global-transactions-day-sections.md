@@ -36,23 +36,23 @@
 
 ### Task 1: Extract + test `buildDaySections`
 
-- [ ] Add `ledgerDaySections.ts` with types + `buildDaySections` (move from ledger)
-- [ ] Add failing/passing unit tests for grouping order and totals attachment
-- [ ] Run: `npx jest ui/components/__tests__/ledgerDaySections.test.ts`
+- [x] Add `ledgerDaySections.ts` with types + `buildDaySections` (move from ledger)
+- [x] Add failing/passing unit tests for grouping order and totals attachment
+- [x] Run: `npx jest ui/components/__tests__/ledgerDaySections.test.ts`
 
 ### Task 2: Shared header + list chrome
 
-- [ ] Add `LedgerDaySectionHeader` (styles copied from ledger `dayHeader*`)
-- [ ] Add `LedgerDaySectionList` wrapping SectionList + `txnDivider` separator + slots
-- [ ] Rewire `ledger.tsx` to use them; confirm no intentional style drift
+- [x] Add `LedgerDaySectionHeader` (styles copied from ledger `dayHeader*`)
+- [x] Add `LedgerDaySectionList` wrapping SectionList + `txnDivider` separator + slots
+- [x] Rewire `ledger.tsx` to use them; confirm no intentional style drift
 
 ### Task 3: Global Transactions tab
 
-- [ ] Rewrite `transactions.tsx`: SectionList via shared list; map global rows; `accountLabel`; `showRunningBalance={false}`; title **Global Transactions**; day totals from loaded rows
-- [ ] Preserve load more, empty, error, search, tab bar padding
-- [ ] Run targeted tests + `npx tsc --noEmit` (or project typecheck script)
+- [x] Rewrite `transactions.tsx`: SectionList via shared list; map global rows; `accountLabel`; `showRunningBalance={false}`; title **Global Transactions**; day totals from loaded rows
+- [x] Preserve load more, empty, error, search, tab bar padding
+- [x] Run targeted tests + `npx tsc --noEmit` (or project typecheck script)
 
 ### Task 4: Logic + UI review
 
-- [ ] Logic: sectioning, totals, pagination, card mapping, ledger parity import
-- [ ] UI: checklist in spec §4.1 against ledger recent list
+- [x] Logic: sectioning, totals, pagination, card mapping, ledger parity import
+- [x] UI: checklist in spec §4.1 against ledger recent list

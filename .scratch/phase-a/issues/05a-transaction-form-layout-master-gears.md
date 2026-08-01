@@ -235,7 +235,7 @@ docs/IMPLEMENTATION.md    # §6a matrix + gear map + density notes
 
 - Refund link search / reverse list / reconcile complete (**07**)  
 - Home period stats (**08**)  
-- Master Global/Individual scope (**06**)  
+- Master Global/Account-wise scope (**06**)  
 - Create-on-type masters from the form  
 - Redesign of Settings manage screens themselves (only navigation targets)  
 - Changing storage schema or money domain rules  

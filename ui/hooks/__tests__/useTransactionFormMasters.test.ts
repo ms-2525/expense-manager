@@ -17,14 +17,14 @@ function scopes(partial: Partial<MasterScopeMap>): MasterScopeMap {
 }
 
 describe('resolveSubcategoryListScope', () => {
-  it('uses allAccounts when category or subcategory is individual', () => {
+  it('uses allAccounts when category or subcategory is Account-wise', () => {
     expect(resolveSubcategoryListScope(scopes({}))).toBe('global');
     expect(
-      resolveSubcategoryListScope(scopes({ category: 'individual' })),
-    ).toBe('individual');
+      resolveSubcategoryListScope(scopes({ category: 'account_wise' })),
+    ).toBe('account_wise');
     expect(
-      resolveSubcategoryListScope(scopes({ subcategory: 'individual' })),
-    ).toBe('individual');
+      resolveSubcategoryListScope(scopes({ subcategory: 'account_wise' })),
+    ).toBe('account_wise');
   });
 });
 

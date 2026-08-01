@@ -345,7 +345,7 @@ Screens only document **deltas** (layout order, special fields). Implementers re
 7. **Icon** — shared **`EmojiIconField`**: one grapheme, red × clear, 30 quick picks; used on **accounts + masters** (categories, subs, modes, payees).  
 8. **Toggle** — animated; distinct on/off.  
 9. **Footer** — one row: Cancel (soft amber) · Delete (soft rose, edit/CRUD) · Save (soft green); Delete uses **WarningDialog**.  
-10. **List order** — A→Z / Z→A + drag; flat lists for global order; **subcategories grouped by parent** (drag within parent only).  
+10. **List order** — A→Z / Z→A + drag; flat lists for global order; **subcategories grouped by parent** (drag within parent only). A→Z is plan → paint → same dense reorder as drag (not a separate sort mode).  
 11. **Settings** — Masters holds Accounts, Account types, Categories, Payment modes, Tags, Payees; edit only on detail screens.  
 12. **Subcategories** — category-specific (§12.7); manage screen = category boxes, not a flat root tile.
 
@@ -383,4 +383,4 @@ Prefer **deep modules** behind small interfaces (PRD **§6.3–§6.4**): pure `d
 | `prototype/ui-screens/UI_DECISIONS.md` | Short working mirror of §28 |
 | `docs/IMPLEMENTATION.md` | As-built inventory (must stay current) |
 
-*Last aligned with PRD **v4.17** — masters shipped, unified emoji icons, grouped subcategories, deep-module map, CenteredOverlay / ManageSortableList, schema v6.*
+*Last aligned with PRD **v4.18** — masters shipped, unified emoji icons, grouped subcategories, deep-module map, CenteredOverlay / ManageSortableList, A→Z = plan → paint → dense reorder, schema v6+.*

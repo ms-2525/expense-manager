@@ -1,6 +1,6 @@
 /**
  * Settings → Masters → Cashback rates.
- * Option A: Individual → account picker first (ticket 06).
+ * Option A: Account-wise → account picker first (ticket 06).
  */
 
 import { useLocalSearchParams } from 'expo-router';
@@ -58,11 +58,18 @@ export default function CashbackRatesScreen() {
       <MasterAccountPicker
         entityLabel="cashback rates"
         listPath="/settings/cashback-rates"
+        masterType="cashback_rate"
+        countSingular="rate"
+        countPlural="rates"
       />
     );
   }
 
   return (
-    <SimpleMasterManageScreen config={config} accountId={accountId ?? null} />
+    <SimpleMasterManageScreen
+      config={config}
+      accountId={accountId ?? null}
+      pathRoot="Cashback rates"
+    />
   );
 }

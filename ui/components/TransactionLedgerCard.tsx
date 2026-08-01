@@ -1,9 +1,9 @@
 /**
- * Account ledger row — Option E split layout inside a bordered surface card
- * (Ivy-inspired separation: each txn reads as its own block).
+ * Account ledger / global recent row — Option E split layout inside a bordered
+ * surface card (Ivy-inspired separation: each txn reads as its own block).
  */
 
-import {StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { AppPressable } from '@/ui/components/AppPressable';
 
 import {
@@ -11,14 +11,17 @@ import {
   formatSignedMoneyMinor,
   type AmountDisplayFormat,
 } from '@/domain/money';
-import type { AccountLedgerLine } from '@/storage/local';
+import type { TransactionType } from '@/domain/transactions';
 import { moneyColorRoleForSigned, type MoneyColorRole } from '@/ui/presentation';
 import {
   ledgerCategoryTitle,
   ledgerKindLabel,
   ledgerPills,
+  type LedgerRowPresentation,
 } from '@/ui/components/transactionLedgerRow';
+import { resolveAccountEmoji } from '@/ui/components/EmojiIcon';
 import { LeadingEmoji } from '@/ui/components/LeadingEmoji';
+import { Subtext } from '@/ui/components/Subtext';
 import { resolveMasterEmoji } from '@/ui/emoji/masterEmoji';
 import {
   colors,
@@ -30,13 +33,35 @@ import {
   space,
 } from '@/ui/theme/tokens';
 
+export type TransactionLedgerCardLine = LedgerRowPresentation & {
+  remarks?: string | null;
+  categoryIcon?: string | null;
+  subcategoryIcon?: string | null;
+  /** Running balance after this line (account ledger only). */
+  balanceAfterMinor?: number;
+};
+
 type TransactionLedgerCardProps = {
-  line: AccountLedgerLine;
-  /** Signed delta for this account (already domain-computed). */
+  line: TransactionLedgerCardLine;
+  /** Signed amount shown on the row. */
   amountMinor: number;
   currencySymbol: string;
   amountDisplayFormat: AmountDisplayFormat;
   onPress: () => void;
+  /**
+   * Global list: account identity under the type rail
+   * (e.g. "HDFC" or from-name when transfer uses accountToLabel).
+   */
+  accountLabel?: string | null;
+  /** Raw account icon; resolved with accountType for the pill. */
+  accountIcon?: string | null;
+  accountType?: string | null;
+  /** Transfer: destination account name (renders "from → to" in one pill). */
+  accountToLabel?: string | null;
+  accountToIcon?: string | null;
+  accountToType?: string | null;
+  /** Account ledger shows running balance; global list hides it. */
+  showRunningBalance?: boolean;
 };
 
 function moneyColor(role: MoneyColorRole): string {
@@ -51,17 +76,27 @@ export function TransactionLedgerCard({
   currencySymbol,
   amountDisplayFormat,
   onPress,
+  accountLabel,
+  accountIcon,
+  accountType,
+  accountToLabel,
+  accountToIcon,
+  accountToType,
+  showRunningBalance = true,
 }: TransactionLedgerCardProps) {
   const amount = formatSignedMoneyMinor(
     amountMinor,
     currencySymbol,
     amountDisplayFormat,
   );
-  const balance = formatMoneyMinor(
-    line.balanceAfterMinor,
-    currencySymbol,
-    amountDisplayFormat,
-  );
+  const balance =
+    showRunningBalance && line.balanceAfterMinor != null
+      ? formatMoneyMinor(
+          line.balanceAfterMinor,
+          currencySymbol,
+          amountDisplayFormat,
+        )
+      : null;
 
   const flow =
     line.type === 'income'
@@ -70,8 +105,12 @@ export function TransactionLedgerCard({
         ? moneyFlow.expense
         : moneyFlow.transfer;
 
-  const kind = ledgerKindLabel(line.type);
-  const title = ledgerCategoryTitle(line);
+  const kind = ledgerKindLabel(line.type as TransactionType);
+  const presentation: LedgerRowPresentation = {
+    ...line,
+    deltaMinor: line.deltaMinor ?? amountMinor,
+  };
+  const title = ledgerCategoryTitle(presentation);
   const notes = line.remarks?.trim() ?? '';
   const pills = ledgerPills(line);
   const catEmoji =
@@ -83,6 +122,15 @@ export function TransactionLedgerCard({
   const subName =
     line.type !== 'transfer' ? (line.subcategoryName?.trim() ?? '') : '';
   const showCatSubIcons = line.type !== 'transfer' && (catName || subName);
+  const fromName = accountLabel?.trim() ?? '';
+  const toName = accountToLabel?.trim() ?? '';
+  const showAccount = Boolean(fromName);
+  const fromEmoji = showAccount
+    ? resolveAccountEmoji(accountIcon, accountType)
+    : null;
+  const toEmoji = toName
+    ? resolveAccountEmoji(accountToIcon, accountToType)
+    : null;
 
   return (
     <AppPressable
@@ -92,7 +140,33 @@ export function TransactionLedgerCard({
     >
       <View style={styles.row}>
         <View style={[styles.story, { borderLeftColor: flow.solid }]}>
-          <Text style={[styles.kind, { color: flow.solid }]}>{kind}</Text>
+          <View style={styles.kindRow}>
+            <Text style={[styles.kind, { color: flow.solid }]}>{kind}</Text>
+            {showAccount ? (
+              <View style={styles.accountPill}>
+                {fromEmoji ? (
+                  <LeadingEmoji emoji={fromEmoji} style={styles.accountGlyph} />
+                ) : null}
+                <Text style={styles.accountPillText} numberOfLines={1}>
+                  {fromName}
+                </Text>
+                {toName ? (
+                  <>
+                    <Text style={styles.accountArrow}>→</Text>
+                    {toEmoji ? (
+                      <LeadingEmoji
+                        emoji={toEmoji}
+                        style={styles.accountGlyph}
+                      />
+                    ) : null}
+                    <Text style={styles.accountPillText} numberOfLines={1}>
+                      {toName}
+                    </Text>
+                  </>
+                ) : null}
+              </View>
+            ) : null}
+          </View>
           {showCatSubIcons ? (
             <View style={styles.titleRow}>
               {catName ? (
@@ -150,9 +224,9 @@ export function TransactionLedgerCard({
             </View>
           ) : null}
           {notes ? (
-            <Text style={styles.notes} numberOfLines={2}>
+            <Subtext style={styles.notes} numberOfLines={2}>
               {notes}
-            </Text>
+            </Subtext>
           ) : null}
         </View>
 
@@ -168,14 +242,16 @@ export function TransactionLedgerCard({
           >
             {amount.text}
           </Text>
-          <Text
-            style={styles.balance}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.7}
-          >
-            ({balance.text})
-          </Text>
+          {balance ? (
+            <Text
+              style={styles.balance}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.7}
+            >
+              ({balance.text})
+            </Text>
+          ) : null}
         </View>
       </View>
     </AppPressable>
@@ -209,11 +285,48 @@ const styles = StyleSheet.create({
     paddingLeft: space[10],
     gap: space[4],
   },
+  kindRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: space[6],
+    minWidth: 0,
+  },
   kind: {
     fontFamily: fonts.extrabold,
     fontSize: fontSize['2xs'],
     textTransform: 'uppercase',
     letterSpacing: 0.45,
+    flexShrink: 0,
+  },
+  accountPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[2],
+    maxWidth: '100%',
+    flexShrink: 1,
+    paddingHorizontal: space[6],
+    paddingVertical: 1,
+    borderRadius: radii.pill,
+    backgroundColor: colors.primarySoft,
+    borderWidth: 1,
+    borderColor: 'rgba(28, 108, 255, 0.42)',
+  },
+  accountGlyph: {
+    fontSize: fontSize['2xs'],
+    lineHeight: fontSize['2xs'] + 2,
+  },
+  accountPillText: {
+    fontFamily: fonts.extrabold,
+    fontSize: fontSize['2xs'],
+    color: colors.primaryBright,
+    flexShrink: 1,
+  },
+  accountArrow: {
+    fontFamily: fonts.extrabold,
+    fontSize: fontSize['2xs'],
+    color: colors.primaryBright,
+    flexShrink: 0,
   },
   titleRow: {
     flexDirection: 'row',
@@ -280,10 +393,6 @@ const styles = StyleSheet.create({
     color: colors.btnWarningLabel,
   },
   notes: {
-    fontFamily: fonts.regular,
-    fontSize: fontSize.sm,
-    color: colors.textMuted,
-    lineHeight: fontSize.sm + 3,
     marginTop: space[2],
   },
   amountCol: {

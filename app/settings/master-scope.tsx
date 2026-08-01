@@ -1,6 +1,7 @@
 /**
  * Settings → Masters → Master scope (ticket 06 / PRD §12.8).
- * Six independent Global / Individual switches with conversion warnings.
+ * Five Global / Account-wise switches (categories & subcategories share one)
+ * with conversion warnings.
  */
 
 import { useFocusEffect } from 'expo-router';
@@ -14,7 +15,7 @@ import {
 } from 'react-native';
 
 import {
-  MASTER_TYPES,
+  MASTER_SCOPE_SWITCH_TYPES,
   type MasterScope,
   type MasterType,
 } from '@/domain/masters';
@@ -27,8 +28,9 @@ import {
 } from '@/storage/local';
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import {
-  globalToIndividualWarning,
-  individualToGlobalWarning,
+  globalToAccountWiseWarning,
+  accountWiseToGlobalWarning,
+  MASTER_SCOPE_UI,
   MASTER_TYPE_LABELS,
 } from '@/ui/presentation';
 import { GradientSurface } from '@/ui/components/GradientSurface';
@@ -36,7 +38,7 @@ import { Screen } from '@/ui/components/Screen';
 import { Toggle } from '@/ui/components/Toggle';
 import { WarningDialog } from '@/ui/components/WarningDialog';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
-import { colors, fonts, fontSize, space, textStyles } from '@/ui/theme/tokens';
+import { colors, space, textStyles } from '@/ui/theme/tokens';
 
 type PendingSwitch = {
   masterType: MasterType;
@@ -79,46 +81,95 @@ export default function MasterScopeScreen() {
     }, [load]),
   );
 
-  async function requestSwitch(masterType: MasterType, nextIndividual: boolean) {
+  async function requestSwitch(masterType: MasterType, nextAccountWise: boolean) {
     if (!userId || !scopes || busy) return;
-    const target: MasterScope = nextIndividual ? 'individual' : 'global';
+    const target: MasterScope = nextAccountWise ? 'account_wise' : 'global';
     if (scopes[masterType] === target) return;
 
     try {
       const db = await openAppDatabase();
       const preview = await getScopeConversionPreview(db, userId, masterType);
       const label = MASTER_TYPE_LABELS[masterType];
-      if (target === 'individual') {
-        const w = globalToIndividualWarning({
+      if (target === 'account_wise') {
+        const w = globalToAccountWiseWarning({
           typeLabel: label,
           accountCount: preview.accountCount,
           masterCount: preview.masterCount,
         });
+        const isCategoryFamily =
+          preview.categoryCount != null && preview.subcategoryCount != null;
         setPending({
           masterType,
           target,
           title: w.title,
           message: w.message,
           footnote: w.footnote,
-          details: [
-            { label: 'Accounts', value: String(preview.accountCount) },
-            { label: 'Items to clone', value: String(preview.masterCount) },
-          ],
+          details: isCategoryFamily
+            ? [
+                { label: 'Accounts', value: String(preview.accountCount) },
+                {
+                  label: 'Categories to clone',
+                  value: String(preview.categoryCount),
+                },
+                {
+                  label: 'Subcategories to clone',
+                  value: String(preview.subcategoryCount),
+                },
+              ]
+            : [
+                { label: 'Accounts', value: String(preview.accountCount) },
+                {
+                  label: 'Items to clone',
+                  value: String(preview.masterCount),
+                },
+              ],
         });
       } else {
-        const w = individualToGlobalWarning({ typeLabel: label });
+        const w = accountWiseToGlobalWarning({
+          typeLabel: label,
+          masterCount: preview.masterCount,
+          uniqueCount: preview.uniqueCount,
+        });
+        const isCategoryFamily =
+          preview.categoryCount != null &&
+          preview.subcategoryCount != null &&
+          preview.categoryUniqueCount != null &&
+          preview.subcategoryUniqueCount != null;
         setPending({
           masterType,
           target,
           title: w.title,
           message: w.message,
           footnote: w.footnote,
-          details: [
-            {
-              label: 'Per-account items',
-              value: String(preview.masterCount),
-            },
-          ],
+          details: isCategoryFamily
+            ? [
+                {
+                  label: 'Categories across accounts',
+                  value: String(preview.categoryCount),
+                },
+                {
+                  label: 'Unique categories after merge',
+                  value: String(preview.categoryUniqueCount),
+                },
+                {
+                  label: 'Subcategories across accounts',
+                  value: String(preview.subcategoryCount),
+                },
+                {
+                  label: 'Unique subcategories after merge',
+                  value: String(preview.subcategoryUniqueCount),
+                },
+              ]
+            : [
+                {
+                  label: 'Across all accounts',
+                  value: String(preview.masterCount),
+                },
+                {
+                  label: 'Unique after merge',
+                  value: String(preview.uniqueCount),
+                },
+              ],
         });
       }
     } catch (e) {
@@ -176,28 +227,43 @@ export default function MasterScopeScreen() {
         showsVerticalScrollIndicator={false}
       >
         <Text style={styles.intro}>
-          Global shares one list across all accounts. Individual gives each
+          Global shares one list across all accounts. Account-wise gives each
           account its own list. Switching rewrites masters and re-points
           transactions where needed.
         </Text>
 
         <GradientSurface variant="surface" style={styles.card}>
-          {MASTER_TYPES.map((type, index) => {
-            const isIndividual = scopes[type] === 'individual';
+          {MASTER_SCOPE_SWITCH_TYPES.map((type, index) => {
+            // Category switch covers subcategory (always kept in sync).
+            const isAccountWise = scopes[type] === 'account_wise';
             return (
               <View key={type}>
                 {index > 0 ? <View style={styles.divider} /> : null}
-                <View style={styles.row}>
+                <View
+                  style={[
+                    styles.row,
+                    isAccountWise && styles.rowAccountWise,
+                  ]}
+                >
                   <View style={styles.rowText}>
                     <Text style={styles.rowTitle}>
                       {MASTER_TYPE_LABELS[type]}
                     </Text>
-                    <Text style={styles.rowDetail}>
-                      {isIndividual ? 'Individual' : 'Global'}
+                    <Text
+                      style={[
+                        styles.rowDetail,
+                        isAccountWise
+                          ? styles.rowDetailAccountWise
+                          : styles.rowDetailGlobal,
+                      ]}
+                    >
+                      {isAccountWise
+                        ? MASTER_SCOPE_UI.accountWise
+                        : MASTER_SCOPE_UI.global}
                     </Text>
                   </View>
                   <Toggle
-                    value={isIndividual}
+                    value={isAccountWise}
                     disabled={busy}
                     onValueChange={(on) => {
                       void requestSwitch(type, on);
@@ -210,7 +276,7 @@ export default function MasterScopeScreen() {
         </GradientSurface>
 
         <Text style={styles.footnote}>
-          Toggle on = Individual. Off = Global. You will confirm before any
+          Toggle on = Account-wise. Off = Global. You will confirm before any
           conversion runs.
         </Text>
       </ScrollView>
@@ -262,18 +328,26 @@ const styles = StyleSheet.create({
     paddingVertical: space[14],
     paddingHorizontal: space[14],
   },
+  /** Same orange wash as Display format selected rows (date & time format). */
+  rowAccountWise: {
+    backgroundColor: colors.accentOrangeSoft,
+  },
   rowText: {
     flex: 1,
     minWidth: 0,
   },
   rowTitle: {
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.body,
-    color: colors.textPrimary,
+    ...textStyles.titleAboveSubtext,
   },
   rowDetail: {
     ...textStyles.subtext,
     marginTop: 2,
+  },
+  rowDetailGlobal: {
+    color: colors.primaryBright,
+  },
+  rowDetailAccountWise: {
+    color: colors.accentOrange,
   },
   divider: {
     height: StyleSheet.hairlineWidth,

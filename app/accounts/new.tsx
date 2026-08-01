@@ -21,7 +21,6 @@ import { getUserProfile } from '@/storage/local/profile';
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import { AccountForm } from '@/ui/components/AccountForm';
 import { Screen } from '@/ui/components/Screen';
-import { leaveAfterMutation } from '@/ui/navigation/leaveAfterMutation';
 import { colors } from '@/ui/theme/tokens';
 
 export default function NewAccountScreen() {
@@ -67,7 +66,7 @@ export default function NewAccountScreen() {
   async function handleSubmit(input: AccountInput) {
     if (!userId) {
       setError('Profile not ready. Restart the app and try again.');
-      return;
+      throw new Error('Profile not ready. Restart the app and try again.');
     }
 
     setSaving(true);
@@ -75,12 +74,12 @@ export default function NewAccountScreen() {
     try {
       const db = await openAppDatabase();
       await createAccount(db, userId, input);
-      leaveAfterMutation(() => router.back());
     } catch (e) {
       const message =
         e instanceof Error ? e.message : 'Could not save account.';
       setError(message);
       setSaving(false);
+      throw e instanceof Error ? e : new Error(message);
     }
   }
 

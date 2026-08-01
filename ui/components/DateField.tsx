@@ -56,6 +56,16 @@ type DateFieldProps = {
   style?: StyleProp<ViewStyle>;
   /** When true, omit bottom margin (row owns spacing). */
   compact?: boolean;
+  /**
+   * Calendar icon well on the closed field. Hide in narrow half-width
+   * rows (filter Start/End) so the date string is not truncated.
+   */
+  showIcon?: boolean;
+  /**
+   * Closed-value font size. Default is `fontSize.input`.
+   * Exception for filter half-width Start/End (pass 14) — not the global field size.
+   */
+  valueFontSize?: number;
   /** Overlay enter/exit — default sheet (slide up). */
   motionVariant?: OverlayMotionVariant;
   onChangeIso: (iso: string) => void;
@@ -79,6 +89,8 @@ export function DateField({
   maximumDate,
   style,
   compact = false,
+  showIcon = true,
+  valueFontSize,
   motionVariant = 'sheet',
   onChangeIso,
 }: DateFieldProps) {
@@ -351,17 +363,20 @@ export function DateField({
         disabled={!editable}
         onPress={openPicker}
       >
-        <FieldAffordanceWell
-          icon="calendar-outline"
-          side="left"
-          accentColor={accentColor}
-          accentSoft={accentSoft}
-          iconStyle={styles.calendarGlyph}
-        />
+        {showIcon ? (
+          <FieldAffordanceWell
+            icon="calendar-outline"
+            side="left"
+            accentColor={accentColor}
+            accentSoft={accentSoft}
+            iconStyle={styles.calendarGlyph}
+          />
+        ) : null}
         <View style={pickerSheetStyles.closedValue}>
           <Text
             style={[
               pickerSheetStyles.closedValueText,
+              valueFontSize != null && { fontSize: valueFontSize },
               !displayText && pickerSheetStyles.closedValueMuted,
             ]}
             numberOfLines={1}

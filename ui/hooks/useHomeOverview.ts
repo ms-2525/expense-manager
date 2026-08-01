@@ -1,17 +1,22 @@
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 
 import {
   DEFAULT_DATE_DISPLAY_FORMAT,
-  homePeriodRange,
-  isoDateInInclusiveRange,
+  DEFAULT_FY_START_MONTH,
+  defaultHomePeriodState,
+  formatHomePeriodLabel,
+  homePeriodStateForMode,
+  resolveHomePeriodWindow,
+  stepHomePeriod,
   type DateDisplayFormat,
-  type HomePeriodKey,
+  type HomePeriodMode,
+  type HomePeriodState,
 } from '@/domain/dates';
 import {
+  aggregatePeriodStatsByAccount,
   DEFAULT_AMOUNT_DISPLAY_FORMAT,
   emptyLedgerPeriodTotals,
-  summarizeLedgerLines,
   type AmountDisplayFormat,
   type LedgerPeriodTotals,
 } from '@/domain/money';
@@ -21,6 +26,7 @@ import {
   listAccounts,
   listLastTransactionDates,
   openAppDatabase,
+  updateHomePeriod,
   type Account,
 } from '@/storage/local';
 import { getUserProfile } from '@/storage/local/profile';
@@ -28,37 +34,17 @@ import { useDataMode } from '@/storage/mode/DataModeContext';
 import { type MoneyColorRole } from '@/ui/presentation';
 import { colors } from '@/ui/theme/tokens';
 
-export const HOME_PERIOD_OPTIONS: { key: HomePeriodKey; title: string }[] = [
-  { key: 'day', title: 'Today' },
-  { key: 'week', title: 'This week' },
-  { key: 'month', title: 'This month' },
-  { key: 'year', title: 'Financial year' },
+export const HOME_PERIOD_OPTIONS: {
+  key: HomePeriodMode;
+  title: string;
+}[] = [
+  { key: 'day', title: 'Day' },
+  { key: 'week', title: 'Week' },
+  { key: 'month', title: 'Month' },
+  { key: 'year', title: 'Current financial year' },
+  { key: 'custom', title: 'Custom range' },
+  { key: 'all_time', title: 'All time' },
 ];
-
-export function periodDisplayLabel(key: HomePeriodKey): string {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = now.toLocaleString('en-US', { month: 'short' });
-  switch (key) {
-    case 'day': {
-      const day = now.toLocaleString('en-US', {
-        day: 'numeric',
-        month: 'short',
-      });
-      return `Today · ${day} ${year}`;
-    }
-    case 'week':
-      return `This week · Mon start`;
-    case 'month':
-      return `This month · ${month} ${year}`;
-    case 'year': {
-      const fyStart = now.getMonth() >= 3 ? year : year - 1;
-      return `FY ${fyStart}–${String(fyStart + 1).slice(2)}`;
-    }
-    default:
-      return 'This month';
-  }
-}
 
 export function moneyColor(role: MoneyColorRole): string {
   if (role === 'positive') return colors.moneyPositive;
@@ -86,12 +72,17 @@ type HomeOverviewState = {
   currencySymbol: string;
   dateDisplayFormat: DateDisplayFormat;
   amountDisplayFormat: AmountDisplayFormat;
+  fyStartMonth: number;
+  period: HomePeriodState;
+  /** True only during the first bootstrap; refreshes keep the settled UI painted. */
   loading: boolean;
+  hasLoadedOnce: boolean;
   error: string | null;
 };
 
-export function useHomeOverview(period: HomePeriodKey) {
+export function useHomeOverview() {
   const { userId } = useDataMode();
+  const persistTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [state, setState] = useState<HomeOverviewState>({
     accounts: [],
@@ -101,7 +92,10 @@ export function useHomeOverview(period: HomePeriodKey) {
     currencySymbol: '₹',
     dateDisplayFormat: DEFAULT_DATE_DISPLAY_FORMAT,
     amountDisplayFormat: DEFAULT_AMOUNT_DISPLAY_FORMAT,
+    fyStartMonth: DEFAULT_FY_START_MONTH,
+    period: defaultHomePeriodState(),
     loading: true,
+    hasLoadedOnce: false,
     error: null,
   });
 
@@ -114,7 +108,12 @@ export function useHomeOverview(period: HomePeriodKey) {
       }));
       return;
     }
-    setState((s) => ({ ...s, loading: true, error: null }));
+    // Spinner only before the first successful paint — later focuses refresh in place.
+    setState((s) => ({
+      ...s,
+      loading: !s.hasLoadedOnce,
+      error: s.hasLoadedOnce ? s.error : null,
+    }));
     try {
       const db = await openAppDatabase();
       const [accounts, lastDates, profile] = await Promise.all([
@@ -136,7 +135,10 @@ export function useHomeOverview(period: HomePeriodKey) {
           profile?.dateDisplayFormat ?? DEFAULT_DATE_DISPLAY_FORMAT,
         amountDisplayFormat:
           profile?.amountDisplayFormat ?? DEFAULT_AMOUNT_DISPLAY_FORMAT,
+        fyStartMonth: profile?.fyStartMonth ?? DEFAULT_FY_START_MONTH,
+        period: profile?.homePeriod ?? defaultHomePeriodState(),
         loading: false,
+        hasLoadedOnce: true,
         error: null,
       });
     } catch (e) {
@@ -154,6 +156,73 @@ export function useHomeOverview(period: HomePeriodKey) {
     }, [load]),
   );
 
+  const persistPeriod = useCallback(
+    (next: HomePeriodState) => {
+      if (!userId) return;
+      if (persistTimer.current) clearTimeout(persistTimer.current);
+      // Debounce rapid stepper taps.
+      persistTimer.current = setTimeout(() => {
+        void (async () => {
+          try {
+            const db = await openAppDatabase();
+            await updateHomePeriod(db, userId, next);
+          } catch {
+            // Non-fatal — in-memory period still drives stats this session.
+          }
+        })();
+      }, 250);
+    },
+    [userId],
+  );
+
+  const setPeriod = useCallback(
+    (next: HomePeriodState) => {
+      setState((s) => ({ ...s, period: next }));
+      persistPeriod(next);
+    },
+    [persistPeriod],
+  );
+
+  const selectMode = useCallback(
+    (mode: HomePeriodMode) => {
+      setState((s) => {
+        // Fresh `today` each pick — day/week/month/FY windows re-centre on now.
+        // `previous` is only used to keep a valid custom range.
+        const next = homePeriodStateForMode(mode, {
+          today: new Date(),
+          previous: s.period,
+          fyStartMonth: s.fyStartMonth,
+        });
+        persistPeriod(next);
+        return { ...s, period: next };
+      });
+    },
+    [persistPeriod],
+  );
+
+  const stepPeriod = useCallback(
+    (direction: 1 | -1) => {
+      setState((s) => {
+        const next = stepHomePeriod(s.period, direction, s.fyStartMonth);
+        persistPeriod(next);
+        return { ...s, period: next };
+      });
+    },
+    [persistPeriod],
+  );
+
+  const setCustomRange = useCallback(
+    (startIso: string, endIso: string) => {
+      const next: HomePeriodState = {
+        mode: 'custom',
+        startIso,
+        endIso,
+      };
+      setPeriod(next);
+    },
+    [setPeriod],
+  );
+
   const balances = useMemo(
     (): HomeAccountBalance[] =>
       state.accounts.map((a) => ({
@@ -163,29 +232,37 @@ export function useHomeOverview(period: HomePeriodKey) {
     [state.accounts, state.balancesById],
   );
 
-  const periodRange = useMemo(() => homePeriodRange(period), [period]);
+  const periodWindow = useMemo(
+    () => resolveHomePeriodWindow(state.period, state.fyStartMonth),
+    [state.period, state.fyStartMonth],
+  );
 
-  const periodStatsByAccountId = useMemo(() => {
-    const map = new Map<string, LedgerPeriodTotals>();
-    for (const account of state.accounts) {
-      const lines = state.periodStatLines.filter(
-        (l) =>
-          l.accountId === account.id &&
-          isoDateInInclusiveRange(
-            l.transactionDate,
-            periodRange.startIso,
-            periodRange.endIso,
-          ),
-      );
-      map.set(
-        account.id,
-        lines.length === 0
-          ? emptyLedgerPeriodTotals()
-          : summarizeLedgerLines(lines),
-      );
-    }
-    return map;
-  }, [state.accounts, state.periodStatLines, periodRange]);
+  const periodLabel = useMemo(
+    () =>
+      formatHomePeriodLabel(
+        state.period,
+        periodWindow,
+        state.dateDisplayFormat,
+        state.fyStartMonth,
+      ),
+    [
+      state.period,
+      periodWindow,
+      state.dateDisplayFormat,
+      state.fyStartMonth,
+    ],
+  );
+
+  const periodStatsByAccountId = useMemo((): Map<
+    string,
+    LedgerPeriodTotals
+  > => {
+    return aggregatePeriodStatsByAccount(
+      state.periodStatLines,
+      state.accounts.map((a) => a.id),
+      periodWindow,
+    );
+  }, [state.accounts, state.periodStatLines, periodWindow]);
 
   const liquidTotal = useMemo(
     () =>
@@ -240,16 +317,23 @@ export function useHomeOverview(period: HomePeriodKey) {
         id: 'period-income',
         label: 'Period income',
         amountMinor: periodIncomeTotal,
-        hint: periodDisplayLabel(period),
+        hint: periodLabel,
       },
     ];
-  }, [liquidTotal, cardTotal, allTotal, periodIncomeTotal, period]);
+  }, [liquidTotal, cardTotal, allTotal, periodIncomeTotal, periodLabel]);
 
   return {
     ...state,
     balances,
     periodStatsByAccountId,
+    periodWindow,
+    periodLabel,
     widgets,
+    setPeriod,
+    selectMode,
+    stepPeriod,
+    setCustomRange,
+    emptyStats: emptyLedgerPeriodTotals(),
     reload: load,
   };
 }

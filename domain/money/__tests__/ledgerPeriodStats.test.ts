@@ -1,9 +1,12 @@
 import {
+  aggregateAccountPeriodStats,
+  aggregatePeriodStatsByAccount,
   emptyLedgerPeriodTotals,
   summarizeLedgerLines,
   totalsByIsoDate,
   totalsByYearMonth,
   yearMonthFromIsoDate,
+  type AccountPeriodStatInput,
 } from '../ledgerPeriodStats';
 
 describe('ledgerPeriodStats', () => {
@@ -61,5 +64,74 @@ describe('ledgerPeriodStats', () => {
     expect(map.get('2026-07')?.netMinor).toBe(60);
     expect(map.get('2026-07')?.netCount).toBe(2);
     expect(map.get('2026-06')?.expenseCount).toBe(1);
+  });
+});
+
+describe('aggregateAccountPeriodStats', () => {
+  const lines: AccountPeriodStatInput[] = [
+    {
+      accountId: 'a1',
+      transactionDate: '2026-07-10',
+      type: 'income',
+      deltaMinor: 5_000,
+    },
+    {
+      accountId: 'a1',
+      transactionDate: '2026-07-15',
+      type: 'expense',
+      deltaMinor: -1_200,
+    },
+    {
+      accountId: 'a1',
+      transactionDate: '2026-06-20',
+      type: 'transfer',
+      deltaMinor: -500,
+    },
+    {
+      accountId: 'a2',
+      transactionDate: '2026-07-12',
+      type: 'income',
+      deltaMinor: 9_000,
+    },
+  ];
+
+  it('filters by account and bounded window', () => {
+    const t = aggregateAccountPeriodStats(lines, 'a1', {
+      bounded: true,
+      startIso: '2026-07-01',
+      endIso: '2026-07-31',
+    });
+    expect(t.incomeMinor).toBe(5_000);
+    expect(t.incomeCount).toBe(1);
+    expect(t.expenseMinor).toBe(-1_200);
+    expect(t.expenseCount).toBe(1);
+    expect(t.transferCount).toBe(0);
+    expect(t.netCount).toBe(2);
+  });
+
+  it('all_time includes every line for the account', () => {
+    const t = aggregateAccountPeriodStats(lines, 'a1', { bounded: false });
+    expect(t.transferMinor).toBe(-500);
+    expect(t.netCount).toBe(3);
+  });
+
+  it('empty window → zeros', () => {
+    const t = aggregateAccountPeriodStats(lines, 'a1', {
+      bounded: true,
+      startIso: '2025-01-01',
+      endIso: '2025-01-31',
+    });
+    expect(t).toEqual(emptyLedgerPeriodTotals());
+  });
+
+  it('map helper covers listed accounts', () => {
+    const map = aggregatePeriodStatsByAccount(
+      lines,
+      ['a1', 'a2', 'a3'],
+      { bounded: true, startIso: '2026-07-01', endIso: '2026-07-31' },
+    );
+    expect(map.get('a1')?.netCount).toBe(2);
+    expect(map.get('a2')?.incomeMinor).toBe(9_000);
+    expect(map.get('a3')).toEqual(emptyLedgerPeriodTotals());
   });
 });

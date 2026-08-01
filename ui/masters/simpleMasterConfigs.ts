@@ -1,6 +1,8 @@
 /**
  * Per-entity config for SimpleMasterManageScreen (tags / payees / payment modes / cashback).
- * Factories accept optional accountId for Individual manage (ticket 06 Option A).
+ * Factories accept optional accountId for Account-wise manage (ticket 06 Option A).
+ *
+ * A→Z uses shared plan + reorder (no per-entity sortAlphabetically in UI).
  */
 
 import { formatBpAsPercent, formatPercentLabel } from '@/domain/money';
@@ -26,10 +28,6 @@ import {
   reorderPayees,
   reorderPaymentModes,
   reorderTags,
-  sortCashbackRatesByPercent,
-  sortPayeesAlphabetically,
-  sortPaymentModesAlphabetically,
-  sortTagsAlphabetically,
   updateCashbackRate,
   updatePayee,
   updatePaymentMode,
@@ -78,8 +76,6 @@ export function createTagsManageConfig(
     getName: (row) => row.name,
     fetchRows: (db, userId) => listTags(db, userId, opts),
     reorder: reorderTags,
-    sortAlphabetically: (db, userId, direction) =>
-      sortTagsAlphabetically(db, userId, direction, opts),
     create: (db, userId, input) =>
       createTag(
         db,
@@ -127,8 +123,6 @@ export function createPayeesManageConfig(
     getIcon: (row) => row.icon,
     fetchRows: (db, userId) => listPayees(db, userId, opts),
     reorder: reorderPayees,
-    sortAlphabetically: (db, userId, direction) =>
-      sortPayeesAlphabetically(db, userId, direction, opts),
     create: (db, userId, input) =>
       createPayee(db, userId, input, accountId ? { accountId } : undefined),
     update: updatePayee,
@@ -169,8 +163,6 @@ export function createPaymentModesManageConfig(
     getIcon: (row) => row.icon,
     fetchRows: (db, userId) => listPaymentModes(db, userId, opts),
     reorder: reorderPaymentModes,
-    sortAlphabetically: (db, userId, direction) =>
-      sortPaymentModesAlphabetically(db, userId, direction, opts),
     create: (db, userId, input) =>
       createPaymentMode(
         db,
@@ -219,10 +211,10 @@ export function createCashbackRatesManageConfig(
     impactValue: () => 'None (value is copied onto each transaction)',
     getId: (row) => row.id,
     getName: (row) => formatBpAsPercent(row.percentBp),
+    // Match storage: zero-pad bp so A→Z is numeric low→high (not "1" after "10").
+    getSortKey: (row) => String(row.percentBp).padStart(6, '0'),
     fetchRows: (db, userId) => listCashbackRates(db, userId, opts),
     reorder: reorderCashbackRates,
-    sortAlphabetically: (db, userId, direction) =>
-      sortCashbackRatesByPercent(db, userId, direction, opts),
     create: (db, userId, input) =>
       createCashbackRate(
         db,

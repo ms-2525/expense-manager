@@ -4,14 +4,14 @@
  * list/get/create/update/reorder/A→Z + unique-name mapping live here once.
  *
  * Scope (ticket 06): default list/create is Global (`account_id` null).
- * Pass `accountId` for Individual manage / create for one account.
+ * Pass `accountId` for Account-wise manage / create for one account.
  */
 
 import { z } from 'zod';
 
 import {
-  applyAlphabeticalSortOrders,
   nextSortOrder,
+  planAlphabeticalListOrder,
   type SortDirection,
 } from '@/domain/listOrder';
 
@@ -271,14 +271,15 @@ export function createSimpleMasterApi<TEntity extends SimpleMasterEntityBase>(
     opts?: MasterListOpts,
   ): Promise<TEntity[]> {
     const rows = await list(db, userId, opts);
-    const orderedIds = applyAlphabeticalSortOrders(
-      rows,
-      (r) => r.id,
-      (r) => r.name,
+    const plan = planAlphabeticalListOrder(rows, {
+      getId: (r) => r.id,
+      getSortKey: (r) => r.name,
       direction,
-    ).map((a) => a.id);
-    await reorder(db, userId, orderedIds);
-    return list(db, userId, opts);
+    });
+    for (const ids of plan.orderedIdGroups) {
+      await reorder(db, userId, ids);
+    }
+    return plan.rows;
   }
 
   return {

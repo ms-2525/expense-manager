@@ -108,8 +108,24 @@ async function runMigrations(db: AppDatabase): Promise<void> {
   }
 
   if (version < 9) {
-    await migrateToV9IndividualMasterIndexes(db);
+    await migrateToV9AccountWiseMasterIndexes(db);
     version = 9;
+  }
+
+  if (version < 10) {
+    await migrateToV10AccountWiseScopeValue(db);
+    version = 10;
+  }
+
+  if (version < 11) {
+    const cols = await tableColumnsLocal(db, 'user_profile');
+    if (!cols.includes('home_period_anchor')) {
+      // Restore stepped Home period windows (day/week/month/year). UI only.
+      await db.execAsync(
+        `ALTER TABLE user_profile ADD COLUMN home_period_anchor TEXT`,
+      );
+    }
+    version = 11;
   }
 
   if (!row || row.version < SCHEMA_VERSION) {
@@ -122,9 +138,10 @@ async function runMigrations(db: AppDatabase): Promise<void> {
 }
 
 /**
- * v9: partial unique indexes for Individual master scope (ticket 06).
+ * v9: partial unique indexes for Account-wise master scope (ticket 06).
+ * Index names keep `_individual` suffix for installs that already applied v9.
  */
-async function migrateToV9IndividualMasterIndexes(
+async function migrateToV9AccountWiseMasterIndexes(
   db: AppDatabase,
 ): Promise<void> {
   await db.execAsync(`
@@ -140,6 +157,44 @@ async function migrateToV9IndividualMasterIndexes(
       ON payees(user_id, account_id, lower(name)) WHERE account_id IS NOT NULL;
     CREATE UNIQUE INDEX IF NOT EXISTS idx_cashback_rates_user_bp_individual
       ON cashback_rates(user_id, account_id, percent_bp) WHERE account_id IS NOT NULL;
+  `);
+}
+
+/**
+ * v10: rename stored scope `individual` → `account_wise` (UI: Account-wise).
+ * Rebuilds CHECK so only global | account_wise remain valid.
+ */
+async function migrateToV10AccountWiseScopeValue(
+  db: AppDatabase,
+): Promise<void> {
+  const exists = await db.getFirstAsync<{ name: string }>(
+    `SELECT name FROM sqlite_master
+     WHERE type = 'table' AND name = 'master_scope_settings'`,
+  );
+  if (!exists) return;
+
+  await db.execAsync(`
+    CREATE TABLE master_scope_settings_v10 (
+      id TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL REFERENCES user_profile(id),
+      master_type TEXT NOT NULL
+        CHECK (master_type IN (
+          'category', 'subcategory', 'payment_mode', 'tag', 'payee', 'cashback_rate'
+        )),
+      scope TEXT NOT NULL CHECK (scope IN ('global', 'account_wise')),
+      updated_at TEXT NOT NULL,
+      UNIQUE (user_id, master_type)
+    );
+    INSERT INTO master_scope_settings_v10 (id, user_id, master_type, scope, updated_at)
+    SELECT
+      id,
+      user_id,
+      master_type,
+      CASE WHEN scope = 'individual' THEN 'account_wise' ELSE scope END,
+      updated_at
+    FROM master_scope_settings;
+    DROP TABLE master_scope_settings;
+    ALTER TABLE master_scope_settings_v10 RENAME TO master_scope_settings;
   `);
 }
 
@@ -191,7 +246,7 @@ async function migrateToV7CashbackRates(db: AppDatabase): Promise<void> {
           CHECK (master_type IN (
             'category', 'subcategory', 'payment_mode', 'tag', 'payee', 'cashback_rate'
           )),
-        scope TEXT NOT NULL CHECK (scope IN ('global', 'individual')),
+        scope TEXT NOT NULL CHECK (scope IN ('global', 'account_wise')),
         updated_at TEXT NOT NULL,
         UNIQUE (user_id, master_type)
       );

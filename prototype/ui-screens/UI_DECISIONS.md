@@ -2,7 +2,7 @@
 
 **Canonical source:** `PRD/PRD.md` **§28** (and §6.4, §9, §11, §12).  
 If anything conflicts, **PRD wins**.  
-**Aligned with PRD v4.17.**
+**Aligned with PRD v4.18.**
 
 ---
 
@@ -132,6 +132,8 @@ If another library fits Android + Expo + theme better, **switch** after a short 
 ## List order (§12.9)
 
 - A→Z / Z→A one-shot + drag; all pickers use `sort_order`.  
+- **A→Z path (app-wide):** `planAlphabeticalListOrder` → paint immediately → same dense `reorder` as drag (`buildDenseSortOrderUpdate`). Do not wait on SQLite before showing sorted rows.  
+- Partitions: categories filter **All** by kind; subcategories by parent.  
 - Dense rewrite via `buildDenseSortOrderUpdate` (shared for all ordered tables).  
 - Subcategories: order **within parent only**.
 

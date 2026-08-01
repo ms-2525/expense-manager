@@ -1,13 +1,13 @@
 /**
  * Cashback rates master — percent_bp is identity; txs store the number, not a FK.
- * Scope: Global by default; pass accountId for Individual (ticket 06).
+ * Scope: Global by default; pass accountId for Account-wise (ticket 06).
  */
 
 import { z } from 'zod';
 
 import {
-  applyAlphabeticalSortOrders,
   nextSortOrder,
+  planAlphabeticalListOrder,
   type SortDirection,
 } from '@/domain/listOrder';
 import {
@@ -237,15 +237,16 @@ export async function sortCashbackRatesByPercent(
   opts?: MasterListOpts,
 ): Promise<CashbackRate[]> {
   const rows = await listCashbackRates(db, userId, opts);
-  const orderedIds = applyAlphabeticalSortOrders(
-    rows,
-    (r) => r.id,
+  const plan = planAlphabeticalListOrder(rows, {
+    getId: (r) => r.id,
     // Zero-pad so string sort matches numeric order for up to 1000.00%.
-    (r) => String(r.percentBp).padStart(6, '0'),
+    getSortKey: (r) => String(r.percentBp).padStart(6, '0'),
     direction,
-  ).map((a) => a.id);
-  await reorderCashbackRates(db, userId, orderedIds);
-  return listCashbackRates(db, userId, opts);
+  });
+  for (const ids of plan.orderedIdGroups) {
+    await reorderCashbackRates(db, userId, ids);
+  }
+  return plan.rows;
 }
 
 /**

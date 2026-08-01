@@ -1,10 +1,21 @@
 import {
+  assertCustomRange,
+  customRangeDayCount,
+  defaultHomePeriodState,
+  formatHomePeriodLabel,
+  homePeriodCanStep,
+  homePeriodModeTitle,
   homePeriodRange,
+  homePeriodStateForMode,
+  isoDateInHomeWindow,
   isoDateInInclusiveRange,
-  type HomePeriodKey,
+  MAX_CUSTOM_SPAN_DAYS,
+  resolveHomePeriodWindow,
+  stepHomePeriod,
+  type HomePeriodState,
 } from '../homePeriod';
 
-describe('homePeriodRange', () => {
+describe('homePeriodRange (legacy current-window)', () => {
   it('day is a single ISO date', () => {
     const r = homePeriodRange('day', new Date(2026, 6, 31));
     expect(r).toEqual({ startIso: '2026-07-31', endIso: '2026-07-31' });
@@ -31,22 +42,321 @@ describe('homePeriodRange', () => {
       endIso: '2026-03-31',
     });
   });
+
+  it('year respects custom FY start month', () => {
+    // FY starts July: 15 Mar 2026 → 2025-07-01 .. 2026-06-30
+    const r = homePeriodRange('year', new Date(2026, 2, 15), 7);
+    expect(r).toEqual({ startIso: '2025-07-01', endIso: '2026-06-30' });
+  });
+});
+
+describe('resolveHomePeriodWindow', () => {
+  it('all_time is unbounded', () => {
+    expect(resolveHomePeriodWindow({ mode: 'all_time' })).toEqual({
+      bounded: false,
+    });
+  });
+
+  it('custom uses inclusive bounds', () => {
+    const w = resolveHomePeriodWindow({
+      mode: 'custom',
+      startIso: '2026-01-01',
+      endIso: '2026-01-10',
+    });
+    expect(w).toEqual({
+      bounded: true,
+      startIso: '2026-01-01',
+      endIso: '2026-01-10',
+    });
+  });
+
+  it('day/week/month/year use anchor not “now”', () => {
+    const day = resolveHomePeriodWindow({
+      mode: 'day',
+      anchorIso: '2026-03-05',
+    });
+    expect(day).toEqual({
+      bounded: true,
+      startIso: '2026-03-05',
+      endIso: '2026-03-05',
+    });
+
+    const week = resolveHomePeriodWindow({
+      mode: 'week',
+      anchorIso: '2026-03-05', // Thursday
+    });
+    expect(week).toEqual({
+      bounded: true,
+      startIso: '2026-03-02',
+      endIso: '2026-03-08',
+    });
+
+    const month = resolveHomePeriodWindow({
+      mode: 'month',
+      anchorIso: '2026-02-20',
+    });
+    expect(month).toEqual({
+      bounded: true,
+      startIso: '2026-02-01',
+      endIso: '2026-02-28',
+    });
+  });
+});
+
+describe('assertCustomRange / span', () => {
+  it('accepts 1-day range', () => {
+    expect(assertCustomRange('2026-08-01', '2026-08-01')).toEqual({
+      startIso: '2026-08-01',
+      endIso: '2026-08-01',
+    });
+    expect(customRangeDayCount('2026-08-01', '2026-08-01')).toBe(1);
+  });
+
+  it('normalizes swapped ends', () => {
+    expect(assertCustomRange('2026-08-10', '2026-08-01')).toEqual({
+      startIso: '2026-08-01',
+      endIso: '2026-08-10',
+    });
+  });
+
+  it('accepts max 360-day span', () => {
+    // 360 inclusive days from 2026-01-01 = 2026-12-26
+    expect(customRangeDayCount('2026-01-01', '2026-12-26')).toBe(360);
+    expect(assertCustomRange('2026-01-01', '2026-12-26').endIso).toBe(
+      '2026-12-26',
+    );
+  });
+
+  it('rejects longer than 360 days', () => {
+    expect(() => assertCustomRange('2026-01-01', '2026-12-27')).toThrow(
+      /360/,
+    );
+  });
+
+  it('MAX_CUSTOM_SPAN_DAYS is 360', () => {
+    expect(MAX_CUSTOM_SPAN_DAYS).toBe(360);
+  });
+});
+
+describe('stepHomePeriod', () => {
+  it('steps day by ±1', () => {
+    const state: HomePeriodState = { mode: 'day', anchorIso: '2026-08-01' };
+    expect(stepHomePeriod(state, 1)).toEqual({
+      mode: 'day',
+      anchorIso: '2026-08-02',
+    });
+    expect(stepHomePeriod(state, -1)).toEqual({
+      mode: 'day',
+      anchorIso: '2026-07-31',
+    });
+  });
+
+  it('steps week by ±7 days', () => {
+    const state: HomePeriodState = { mode: 'week', anchorIso: '2026-08-01' };
+    const next = stepHomePeriod(state, 1);
+    expect(next).toEqual({ mode: 'week', anchorIso: '2026-08-08' });
+    const w = resolveHomePeriodWindow(next);
+    expect(w).toEqual({
+      bounded: true,
+      startIso: '2026-08-03',
+      endIso: '2026-08-09',
+    });
+  });
+
+  it('steps month by calendar month', () => {
+    const state: HomePeriodState = { mode: 'month', anchorIso: '2026-01-15' };
+    expect(stepHomePeriod(state, 1)).toEqual({
+      mode: 'month',
+      anchorIso: '2026-02-15',
+    });
+    expect(stepHomePeriod(state, -1)).toEqual({
+      mode: 'month',
+      anchorIso: '2025-12-15',
+    });
+  });
+
+  it('steps year (FY) by 12 months', () => {
+    const state: HomePeriodState = { mode: 'year', anchorIso: '2026-06-15' };
+    const next = stepHomePeriod(state, 1);
+    expect(next).toEqual({ mode: 'year', anchorIso: '2027-06-15' });
+    expect(resolveHomePeriodWindow(next, 4)).toEqual({
+      bounded: true,
+      startIso: '2027-04-01',
+      endIso: '2028-03-31',
+    });
+  });
+
+  it('steps custom by full span length', () => {
+    // 10 inclusive days → shift by 10
+    const state: HomePeriodState = {
+      mode: 'custom',
+      startIso: '2026-01-01',
+      endIso: '2026-01-10',
+    };
+    expect(stepHomePeriod(state, 1)).toEqual({
+      mode: 'custom',
+      startIso: '2026-01-11',
+      endIso: '2026-01-20',
+    });
+    expect(stepHomePeriod(state, -1)).toEqual({
+      mode: 'custom',
+      startIso: '2025-12-22',
+      endIso: '2025-12-31',
+    });
+  });
+
+  it('all_time does not step', () => {
+    const state: HomePeriodState = { mode: 'all_time' };
+    expect(stepHomePeriod(state, 1)).toEqual(state);
+    expect(homePeriodCanStep(state)).toBe(false);
+  });
+});
+
+describe('isoDateInHomeWindow', () => {
+  it('includes edges when bounded', () => {
+    const w = {
+      bounded: true as const,
+      startIso: '2026-07-01',
+      endIso: '2026-07-31',
+    };
+    expect(isoDateInHomeWindow('2026-07-01', w)).toBe(true);
+    expect(isoDateInHomeWindow('2026-07-31', w)).toBe(true);
+    expect(isoDateInHomeWindow('2026-06-30', w)).toBe(false);
+  });
+
+  it('all_time accepts every date', () => {
+    const w = { bounded: false as const };
+    expect(isoDateInHomeWindow('1900-01-01', w)).toBe(true);
+    expect(isoDateInHomeWindow('2099-12-31', w)).toBe(true);
+  });
 });
 
 describe('isoDateInInclusiveRange', () => {
   it('includes edges', () => {
-    expect(isoDateInInclusiveRange('2026-07-01', '2026-07-01', '2026-07-31')).toBe(
-      true,
-    );
-    expect(isoDateInInclusiveRange('2026-07-31', '2026-07-01', '2026-07-31')).toBe(
-      true,
-    );
-    expect(isoDateInInclusiveRange('2026-06-30', '2026-07-01', '2026-07-31')).toBe(
-      false,
-    );
+    expect(
+      isoDateInInclusiveRange('2026-07-01', '2026-07-01', '2026-07-31'),
+    ).toBe(true);
+    expect(
+      isoDateInInclusiveRange('2026-07-31', '2026-07-01', '2026-07-31'),
+    ).toBe(true);
+    expect(
+      isoDateInInclusiveRange('2026-06-30', '2026-07-01', '2026-07-31'),
+    ).toBe(false);
   });
 });
 
-/** Compile-time check HomePeriodKey export. */
-const _keys: HomePeriodKey[] = ['day', 'week', 'month', 'year'];
-void _keys;
+describe('defaults and mode pick', () => {
+  it('default first launch is current month', () => {
+    const s = defaultHomePeriodState(new Date(2026, 7, 1));
+    expect(s).toEqual({ mode: 'month', anchorIso: '2026-08-01' });
+  });
+
+  it('picking day uses today', () => {
+    const s = homePeriodStateForMode('day', {
+      today: new Date(2026, 7, 1),
+    });
+    expect(s).toEqual({ mode: 'day', anchorIso: '2026-08-01' });
+  });
+
+  it('picking week after custom uses today Mon–Sun week, not custom bounds', () => {
+    const today = new Date(2026, 7, 1); // Sat 1 Aug 2026
+    const s = homePeriodStateForMode('week', {
+      today,
+      previous: {
+        mode: 'custom',
+        startIso: '2026-01-01',
+        endIso: '2026-01-07',
+      },
+    });
+    expect(s).toEqual({ mode: 'week', anchorIso: '2026-08-01' });
+    const w = resolveHomePeriodWindow(s);
+    // Mon 27 Jul – Sun 2 Aug (weekStartsOn Monday)
+    expect(w).toEqual({
+      bounded: true,
+      startIso: '2026-07-27',
+      endIso: '2026-08-02',
+    });
+  });
+
+  it('picking month / year re-anchor on today (ignore previous anchor)', () => {
+    const today = new Date(2026, 7, 1);
+    const previous: HomePeriodState = {
+      mode: 'month',
+      anchorIso: '2025-01-15',
+    };
+    expect(
+      homePeriodStateForMode('month', { today, previous }),
+    ).toEqual({ mode: 'month', anchorIso: '2026-08-01' });
+    expect(
+      homePeriodStateForMode('year', { today, previous }),
+    ).toEqual({ mode: 'year', anchorIso: '2026-08-01' });
+  });
+
+  it('picking all_time', () => {
+    expect(homePeriodStateForMode('all_time')).toEqual({ mode: 'all_time' });
+  });
+});
+
+describe('labels and titles', () => {
+  it('mode titles match product copy', () => {
+    expect(homePeriodModeTitle('year')).toBe('Current financial year');
+    expect(homePeriodModeTitle('all_time')).toBe('All time');
+    expect(homePeriodModeTitle('day')).toBe('Day');
+  });
+
+  it('day label uses display format WITH weekday (DRY formatIsoForDisplay)', () => {
+    // 2026-08-01 is Saturday
+    const state: HomePeriodState = { mode: 'day', anchorIso: '2026-08-01' };
+    const window = resolveHomePeriodWindow(state);
+    expect(formatHomePeriodLabel(state, window, 'DD-MM-YYYY')).toBe(
+      '01-08-2026 · Sat',
+    );
+    expect(formatHomePeriodLabel(state, window, 'DD-MMM-YYYY')).toBe(
+      '01-Aug-2026 · Sat',
+    );
+  });
+
+  it('week label is Mon–Sun range WITHOUT weekday', () => {
+    const state: HomePeriodState = { mode: 'week', anchorIso: '2026-08-01' };
+    const window = resolveHomePeriodWindow(state);
+    expect(formatHomePeriodLabel(state, window, 'DD-MMM-YYYY')).toBe(
+      '27-Jul-2026 to 02-Aug-2026',
+    );
+  });
+
+  it('custom label has no weekday (only Day shows it)', () => {
+    const state: HomePeriodState = {
+      mode: 'custom',
+      startIso: '2026-08-01',
+      endIso: '2026-08-01',
+    };
+    const window = resolveHomePeriodWindow(state);
+    expect(formatHomePeriodLabel(state, window, 'DD-MMM-YYYY')).toBe(
+      '01-Aug-2026',
+    );
+    const range: HomePeriodState = {
+      mode: 'custom',
+      startIso: '2026-07-27',
+      endIso: '2026-08-02',
+    };
+    expect(
+      formatHomePeriodLabel(range, resolveHomePeriodWindow(range), 'DD-MMM-YYYY'),
+    ).toBe('27-Jul-2026 to 02-Aug-2026');
+  });
+
+  it('all_time label', () => {
+    const state: HomePeriodState = { mode: 'all_time' };
+    const window = resolveHomePeriodWindow(state);
+    expect(formatHomePeriodLabel(state, window, 'DD-MM-YYYY')).toBe(
+      'All time',
+    );
+  });
+
+  it('month label is human-readable English', () => {
+    const state: HomePeriodState = { mode: 'month', anchorIso: '2026-08-15' };
+    const window = resolveHomePeriodWindow(state);
+    expect(formatHomePeriodLabel(state, window, 'DD-MM-YYYY')).toBe(
+      'August 2026',
+    );
+  });
+});

@@ -1,6 +1,6 @@
 /**
  * Settings → Masters → Payment modes.
- * Option A: Individual → account picker first (ticket 06).
+ * Option A: Account-wise → account picker first (ticket 06).
  */
 
 import { useLocalSearchParams } from 'expo-router';
@@ -58,11 +58,18 @@ export default function PaymentModesScreen() {
       <MasterAccountPicker
         entityLabel="payment modes"
         listPath="/settings/payment-modes"
+        masterType="payment_mode"
+        countSingular="mode"
+        countPlural="modes"
       />
     );
   }
 
   return (
-    <SimpleMasterManageScreen config={config} accountId={accountId ?? null} />
+    <SimpleMasterManageScreen
+      config={config}
+      accountId={accountId ?? null}
+      pathRoot="Payment modes"
+    />
   );
 }

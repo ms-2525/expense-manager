@@ -1,5 +1,13 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useNavigation } from 'expo-router';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MutableRefObject,
+} from 'react';
 import { Keyboard, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   parseBillingCycleDayInput,
@@ -28,13 +36,20 @@ import { DateField } from '@/ui/components/DateField';
 import { resolveAccountNamePreviewEmoji } from '@/ui/components/EmojiIcon';
 import { EmojiIconField } from '@/ui/components/EmojiIconField';
 import {
-  FORM_FOOTER_DOCK_HEIGHT,
   FormFooter,
+  formFooterScrollClearance,
 } from '@/ui/components/formFooterStyles';
 import { KeyboardAwareScroll } from '@/ui/components/KeyboardAwareScroll';
 import { SelectField, type SelectOption } from '@/ui/components/SelectField';
 import { TextField } from '@/ui/components/TextField';
+import { UnsavedChangesDialog } from '@/ui/components/UnsavedChangesDialog';
 import { WarningDialog } from '@/ui/components/WarningDialog';
+import { leaveAfterMutation } from '@/ui/navigation/leaveAfterMutation';
+import { snapshotsEqual } from '@/ui/navigation/snapshotsEqual';
+import {
+  useUnsavedLeaveGuard,
+  type UnsavedLeaveGuardApi,
+} from '@/ui/navigation/useUnsavedLeaveGuard';
 import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
 
 /** Calculator hosted outside KeyboardAwareScroll (also portals to app root). */
@@ -55,6 +70,9 @@ type AccountFormProps = {
   currencySymbol?: string;
   dateDisplayFormat?: DateDisplayFormat;
   amountDisplayFormat?: AmountDisplayFormat;
+  /**
+   * Persist only — do not navigate. Form leaves after resolve via onCancel/goBack.
+   */
   onSubmit: (input: AccountInput) => Promise<void>;
   onCancel?: () => void;
   /**
@@ -63,6 +81,8 @@ type AccountFormProps = {
    */
   onDelete?: () => void;
   deleting?: boolean;
+  /** Parent delete-success path: call allowLeaveOnce before router.back(). */
+  leaveGuardRef?: MutableRefObject<UnsavedLeaveGuardApi | null>;
 };
 
 function fromAccount(
@@ -116,21 +136,37 @@ export function AccountForm({
   onCancel,
   onDelete,
   deleting = false,
+  leaveGuardRef,
 }: AccountFormProps) {
+  const navigation = useNavigation();
+  const insets = useSafeAreaInsets();
+  const footerScrollClearance = formFooterScrollClearance(insets.bottom);
   const defaultType = accountTypes[0]?.name ?? null;
   const [values, setValues] = useState<AccountFormValues>(() =>
     initial
       ? fromAccount(initial, amountDisplayFormat)
       : emptyValues(defaultType),
   );
+  const baselineRef = useRef(values);
   const [localError, setLocalError] = useState<string | null>(null);
   const [calcField, setCalcField] = useState<AccountCalcField | null>(null);
+
+  const isDirty = !snapshotsEqual(values, baselineRef.current);
+  const leave = useUnsavedLeaveGuard({
+    isDirty,
+    enabled: true,
+    leaveGuardRef,
+  });
 
   // When types load after mount (async), set default for new accounts once.
   useEffect(() => {
     if (initial) return;
     if (values.type == null && defaultType) {
-      setValues((prev) => ({ ...prev, type: defaultType }));
+      setValues((prev) => {
+        const next = { ...prev, type: defaultType };
+        baselineRef.current = next;
+        return next;
+      });
     }
   }, [defaultType, initial, values.type]);
 
@@ -187,11 +223,22 @@ export function AccountForm({
         amountDisplayFormat,
       );
       await onSubmit(input);
+      leave.allowLeaveOnce();
+      leaveAfterMutation(() => {
+        if (onCancel) onCancel();
+        else navigation.goBack();
+      });
     } catch (e) {
       const message =
         e instanceof Error ? e.message : 'Could not save. Please try again.';
       setLocalError(message);
     }
+  }
+
+  function handleCancel() {
+    leave.allowLeaveOnce();
+    if (onCancel) onCancel();
+    else navigation.goBack();
   }
 
   const displayError = localError ?? error;
@@ -206,8 +253,8 @@ export function AccountForm({
       <KeyboardAwareScroll
         style={styles.flex}
         contentContainerStyle={styles.scroll}
-        // Leave room for the sticky footer so the focused field clears it + keyboard.
-        extraScrollHeight={FORM_FOOTER_DOCK_HEIGHT + space[24]}
+        // Sticky FormFooter sits outside the scroll; clear dock + pads + safe area.
+        extraScrollHeight={footerScrollClearance}
       >
         <TextField
           label="Name"
@@ -316,7 +363,7 @@ export function AccountForm({
       </KeyboardAwareScroll>
 
       <FormFooter
-        onCancel={onCancel}
+        onCancel={handleCancel}
         onDelete={onDelete}
         onSave={handleSubmit}
         saveLabel={submitLabel}
@@ -331,6 +378,12 @@ export function AccountForm({
         title={localError != null ? 'Check your details' : 'Could not complete'}
         message={displayError ?? ''}
         onCancel={dismissError}
+      />
+
+      <UnsavedChangesDialog
+        visible={leave.dialogVisible}
+        onKeepEditing={leave.keepEditing}
+        onDiscard={leave.discardAndLeave}
       />
 
       {/* Outside KeyboardAwareScroll; Modal portals via OverlayHost. */}

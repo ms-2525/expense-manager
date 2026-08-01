@@ -2,7 +2,7 @@
 
 **PRD:** A6 · §§10.8, 10.8.1, 10.9, 28.4  
 **Blocked by:** 05 — Transactions + running balances + transfers  
-**Status:** ready-for-agent  
+**Status:** implemented  
 **Canonical:** **PRD v4.13**
 
 ## Problem Statement

@@ -7,6 +7,14 @@ export const transactionScreenStyles = StyleSheet.create({
   screenFlush: {
     paddingHorizontal: 0,
   },
+  /**
+   * Enter-transition shell for sheet screens — solid fill only.
+   * Avoid Screen + LinearGradient while slide_from_bottom is running.
+   */
+  enterShell: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
   center: {
     flex: 1,
     alignItems: 'center',
@@ -18,5 +26,11 @@ export const transactionScreenStyles = StyleSheet.create({
     fontSize: fontSize.base,
     color: colors.moneyNegative,
     textAlign: 'center',
+  },
+  /** Stack headerRight: Copy + Edit (and similar multi-action rows). */
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[8],
   },
 });

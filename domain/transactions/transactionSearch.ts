@@ -1,0 +1,247 @@
+/**
+ * Shared transaction search + filter match brain (ticket 08a).
+ * Pure — no SQLite / React.
+ */
+
+import type { TransactionType } from './transactionType';
+import { isFuzzySubsequenceMatch } from './fuzzySubsequence';
+
+/** Candidate row shape for search/filter matching. */
+export type TransactionSearchCandidate = {
+  id: string;
+  displayId: string;
+  transactionDate: string;
+  type: TransactionType;
+  remarks: string | null;
+  /** Primary amount in minor units (signed OK; compare uses absolute). */
+  amountMinor: number;
+  outflowAccountId: string | null;
+  inflowAccountId: string | null;
+  categoryId: string | null;
+  subcategoryId: string | null;
+  payeeId: string | null;
+  paymentModeId: string | null;
+  linkedTransactionId: string | null;
+  isReconciled: boolean;
+};
+
+export type LinkPresenceFilter = 'any' | 'has' | 'none';
+export type ReconciledFilter = 'any' | 'yes' | 'no';
+
+export type TransactionSearchFilters = {
+  types: TransactionType[];
+  startDateIso: string | null;
+  endDateIso: string | null;
+  accountIds: string[];
+  categoryIds: string[];
+  subcategoryIds: string[];
+  payeeIds: string[];
+  paymentModeIds: string[];
+  minAmountMinor: number | null;
+  maxAmountMinor: number | null;
+  /** Has link = either side of a link relationship. */
+  linkPresence: LinkPresenceFilter;
+  reconciled: ReconciledFilter;
+};
+
+export function emptyTransactionSearchFilters(): TransactionSearchFilters {
+  return {
+    types: [],
+    startDateIso: null,
+    endDateIso: null,
+    accountIds: [],
+    categoryIds: [],
+    subcategoryIds: [],
+    payeeIds: [],
+    paymentModeIds: [],
+    minAmountMinor: null,
+    maxAmountMinor: null,
+    linkPresence: 'any',
+    reconciled: 'any',
+  };
+}
+
+/** Inclusive ISO range; blank sides open; swapped order normalized. */
+export function normalizeIsoDateRange(
+  startDateIso: string | null | undefined,
+  endDateIso: string | null | undefined,
+): { start: string | null; end: string | null } {
+  const start = startDateIso?.trim() || null;
+  const end = endDateIso?.trim() || null;
+  if (start && end && start > end) {
+    return { start: end, end: start };
+  }
+  return { start, end };
+}
+
+/** Min/max minor; swapped order normalized. */
+export function normalizeAmountRange(
+  minAmountMinor: number | null | undefined,
+  maxAmountMinor: number | null | undefined,
+): { min: number | null; max: number | null } {
+  const min =
+    minAmountMinor == null || Number.isNaN(minAmountMinor)
+      ? null
+      : minAmountMinor;
+  const max =
+    maxAmountMinor == null || Number.isNaN(maxAmountMinor)
+      ? null
+      : maxAmountMinor;
+  if (min != null && max != null && min > max) {
+    return { min: max, max: min };
+  }
+  return { min, max };
+}
+
+/**
+ * How many filter *groups* are active (badge count).
+ * Empty multi-selects and "any" tri-states do not count.
+ */
+export function countActiveFilterGroups(
+  filters: TransactionSearchFilters,
+): number {
+  let n = 0;
+  if (filters.types.length > 0) n += 1;
+  if (filters.startDateIso || filters.endDateIso) n += 1;
+  if (filters.accountIds.length > 0) n += 1;
+  if (filters.categoryIds.length > 0) n += 1;
+  if (filters.subcategoryIds.length > 0) n += 1;
+  if (filters.payeeIds.length > 0) n += 1;
+  if (filters.paymentModeIds.length > 0) n += 1;
+  if (filters.minAmountMinor != null || filters.maxAmountMinor != null) n += 1;
+  if (filters.linkPresence !== 'any') n += 1;
+  if (filters.reconciled !== 'any') n += 1;
+  return n;
+}
+
+/**
+ * Drop subcategory ids whose parent is not in the selected category set.
+ * When no categories selected, all subcategory picks are cleared.
+ */
+export function pruneSubcategoryIdsForCategories(
+  subcategoryIds: string[],
+  categoryIds: string[],
+  subcategoryParentById: ReadonlyMap<string, string>,
+): string[] {
+  if (categoryIds.length === 0) return [];
+  const parents = new Set(categoryIds);
+  return subcategoryIds.filter((sid) => {
+    const parent = subcategoryParentById.get(sid);
+    return parent != null && parents.has(parent);
+  });
+}
+
+/**
+ * Search box: notes (remarks) + display T-id only.
+ * Case-insensitive fuzzy subsequence. Accepts `T-1042` or bare `1042`.
+ */
+export function matchesTransactionNotesOrDisplayId(
+  row: {
+    displayId: string;
+    remarks: string | null;
+  },
+  rawQuery: string,
+): boolean {
+  const query = rawQuery.trim();
+  if (!query) return true;
+
+  if (isFuzzySubsequenceMatch(query, row.displayId)) return true;
+
+  // Bare id fragment against display id (strip optional T- prefix both sides).
+  const bareQuery = query.toLowerCase().replace(/^t-?/, '');
+  const bareId = row.displayId.toLowerCase().replace(/^t-?/, '');
+  if (bareQuery && isFuzzySubsequenceMatch(bareQuery, bareId)) return true;
+
+  if (isFuzzySubsequenceMatch(query, row.remarks)) return true;
+  return false;
+}
+
+function accountMatches(
+  row: TransactionSearchCandidate,
+  accountIds: string[],
+): boolean {
+  if (accountIds.length === 0) return true;
+  const set = new Set(accountIds);
+  if (row.outflowAccountId && set.has(row.outflowAccountId)) return true;
+  if (row.inflowAccountId && set.has(row.inflowAccountId)) return true;
+  return false;
+}
+
+function idInList(id: string | null, ids: string[]): boolean {
+  if (ids.length === 0) return true;
+  if (id == null) return false;
+  return ids.includes(id);
+}
+
+/**
+ * @param linkParticipantIds Ids that either have an outbound link or are a link target.
+ */
+export function matchesTransactionSearch(
+  row: TransactionSearchCandidate,
+  query: string,
+  filters: TransactionSearchFilters,
+  linkParticipantIds: ReadonlySet<string> = new Set(),
+): boolean {
+  if (!matchesTransactionNotesOrDisplayId(row, query)) return false;
+
+  if (filters.types.length > 0 && !filters.types.includes(row.type)) {
+    return false;
+  }
+
+  const { start, end } = normalizeIsoDateRange(
+    filters.startDateIso,
+    filters.endDateIso,
+  );
+  if (start && row.transactionDate < start) return false;
+  if (end && row.transactionDate > end) return false;
+
+  if (!accountMatches(row, filters.accountIds)) return false;
+  if (!idInList(row.categoryId, filters.categoryIds)) return false;
+
+  if (filters.subcategoryIds.length > 0) {
+    if (
+      row.subcategoryId == null ||
+      !filters.subcategoryIds.includes(row.subcategoryId)
+    ) {
+      return false;
+    }
+  }
+
+  if (!idInList(row.payeeId, filters.payeeIds)) return false;
+  if (!idInList(row.paymentModeId, filters.paymentModeIds)) return false;
+
+  const { min, max } = normalizeAmountRange(
+    filters.minAmountMinor,
+    filters.maxAmountMinor,
+  );
+  const absAmount = Math.abs(row.amountMinor);
+  if (min != null && absAmount < min) return false;
+  if (max != null && absAmount > max) return false;
+
+  if (filters.linkPresence !== 'any') {
+    const hasLink = linkParticipantIds.has(row.id);
+    if (filters.linkPresence === 'has' && !hasLink) return false;
+    if (filters.linkPresence === 'none' && hasLink) return false;
+  }
+
+  if (filters.reconciled !== 'any') {
+    if (filters.reconciled === 'yes' && !row.isReconciled) return false;
+    if (filters.reconciled === 'no' && row.isReconciled) return false;
+  }
+
+  return true;
+}
+
+/** Build participant set from raw link edges (child id + target id). */
+export function buildLinkParticipantIds(
+  edges: ReadonlyArray<{ id: string; linkedTransactionId: string | null }>,
+): Set<string> {
+  const set = new Set<string>();
+  for (const e of edges) {
+    if (e.linkedTransactionId) {
+      set.add(e.id);
+      set.add(e.linkedTransactionId);
+    }
+  }
+  return set;
+}

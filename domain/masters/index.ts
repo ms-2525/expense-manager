@@ -9,14 +9,18 @@ export type CategoryKind = 'income' | 'expense';
 
 export {
   MASTER_TYPES,
+  MASTER_SCOPE_SWITCH_TYPES,
   cashbackRateIdentityKey,
   categoryIdentityKey,
   filterMastersForScope,
+  isCategoryFamilyMasterType,
   nameIdentityKey,
+  pairedScopeMasterTypes,
   pickMergeSurvivors,
   resolveMasterOwnerAccountId,
   subcategoryIdentityKey,
   type MasterScope,
+  type MasterScopeSwitchType,
   type MasterType,
   type TxnTypeForMasters,
 } from './scope';

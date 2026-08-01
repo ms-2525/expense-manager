@@ -1,4 +1,5 @@
 import {
+  formatAmountFieldDisplay,
   formatMinorAmount,
   parseAmountToMinor,
   processAmountInput,
@@ -46,5 +47,24 @@ describe('amount grouping & decimals', () => {
 
   it('applies western commas while typing', () => {
     expect(processAmountInput('1234567.8', 'western')).toBe('1,234,567.8');
+  });
+
+  it('formats closed AmountField display from plain or grouped value', () => {
+    expect(formatAmountFieldDisplay('1234567.89', 'indian')).toEqual({
+      text: '12,34,567.89',
+      empty: false,
+    });
+    expect(formatAmountFieldDisplay('12,34,567.89', 'western')).toEqual({
+      text: '1,234,567.89',
+      empty: false,
+    });
+    expect(formatAmountFieldDisplay('1,234,567.89', 'integer')).toEqual({
+      text: '1234567.89',
+      empty: false,
+    });
+    expect(formatAmountFieldDisplay('', 'indian', 'Any')).toEqual({
+      text: 'Any',
+      empty: true,
+    });
   });
 });

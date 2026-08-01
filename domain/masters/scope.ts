@@ -1,5 +1,5 @@
 /**
- * Master scope (Global vs Individual) — pure helpers (PRD §12.8 / ticket 06).
+ * Master scope (Global vs Account-wise) — pure helpers (PRD §12.8 / ticket 06).
  * Storage owns SQLite conversion I/O.
  */
 
@@ -16,13 +16,47 @@ export const MASTER_TYPES = [
 
 export type MasterType = (typeof MASTER_TYPES)[number];
 
-export type MasterScope = 'global' | 'individual';
+/**
+ * Scope switches shown in Settings → Master scope.
+ * Category and subcategory share one switch (always converted together).
+ * `category` is the switch key; subcategory follows it.
+ */
+export const MASTER_SCOPE_SWITCH_TYPES = [
+  'category',
+  'payment_mode',
+  'tag',
+  'payee',
+  'cashback_rate',
+] as const;
+
+export type MasterScopeSwitchType = (typeof MASTER_SCOPE_SWITCH_TYPES)[number];
+
+/** Stored scope: `account_wise` supersedes legacy DB value `individual`. */
+export type MasterScope = 'global' | 'account_wise';
+
+/** Category + subcategory always share the same scope. */
+export function isCategoryFamilyMasterType(masterType: MasterType): boolean {
+  return masterType === 'category' || masterType === 'subcategory';
+}
+
+/**
+ * Master types whose scope rows must flip together.
+ * Category family → both rows; others → single type.
+ */
+export function pairedScopeMasterTypes(
+  masterType: MasterType,
+): readonly MasterType[] {
+  if (isCategoryFamilyMasterType(masterType)) {
+    return ['category', 'subcategory'];
+  }
+  return [masterType];
+}
 
 /** @deprecated Use `TransactionType` from `@/domain/transactions`. */
 export type TxnTypeForMasters = TransactionType;
 
 /**
- * Account that owns masters for a transaction when that master type is Individual.
+ * Account that owns masters for a transaction when that master type is Account-wise.
  * Expense / transfer → outflow; income → inflow.
  */
 export function resolveMasterOwnerAccountId(
@@ -38,7 +72,7 @@ export function resolveMasterOwnerAccountId(
 
 /**
  * Filter master rows for pickers / manage lists.
- * Global: only `account_id` null. Individual: only that account’s rows.
+ * Global: only `account_id` null. Account-wise: only that account’s rows.
  */
 export function filterMastersForScope<T extends { accountId: string | null }>(
   rows: T[],
@@ -81,7 +115,7 @@ export function cashbackRateIdentityKey(percentBp: number): string {
 }
 
 /**
- * When merging Individual → Global, pick one survivor id per identity key.
+ * When merging Account-wise → Global, pick one survivor id per identity key.
  * Prefer the earliest id in input order (stable: first account’s row wins).
  */
 export function pickMergeSurvivors(

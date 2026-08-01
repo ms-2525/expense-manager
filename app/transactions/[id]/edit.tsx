@@ -3,7 +3,7 @@ import {
   useNavigation,
   useRouter,
 } from 'expo-router';
-import { useLayoutEffect, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 
 import {
@@ -20,12 +20,16 @@ import {
   titleWithTxnId,
   useTransactionFormMasters,
 } from '@/ui/hooks/useTransactionFormMasters';
+import { leaveAfterMutation } from '@/ui/navigation/leaveAfterMutation';
+import { useEnterTransitionReady } from '@/ui/navigation/useEnterTransitionReady';
+import type { UnsavedLeaveGuardApi } from '@/ui/navigation/useUnsavedLeaveGuard';
 import { transactionScreenStyles as styles } from '@/ui/screens/transactionScreenStyles';
 import { colors } from '@/ui/theme/tokens';
 
 export default function EditTransactionScreen() {
   const router = useRouter();
   const navigation = useNavigation();
+  const enterReady = useEnterTransitionReady();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { userId } = useDataMode();
 
@@ -43,32 +47,42 @@ export default function EditTransactionScreen() {
     timeDisplayFormat,
     amountDisplayFormat,
     transaction: txn,
+    linkedOriginal,
     loading,
     loadError,
-  } = useTransactionFormMasters({ transactionId: id });
+  } = useTransactionFormMasters({
+    transactionId: id,
+    // Keep JS free during slide_from_bottom — SQLite starts after enter settles.
+    enabled: enterReady,
+  });
 
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const leaveGuardRef = useRef<UnsavedLeaveGuardApi | null>(null);
 
+  // Title (incl. T-id) only after enter settles — avoids header relayout mid-sheet.
   useLayoutEffect(() => {
+    if (!enterReady) return;
     navigation.setOptions({
       title: titleWithTxnId('Edit transaction', txn?.displayId ?? null),
     });
-  }, [navigation, txn?.displayId]);
+  }, [navigation, txn?.displayId, enterReady]);
 
   async function handleSubmit(input: TransactionInput) {
-    if (!userId || !id) return;
+    if (!userId || !id) {
+      throw new Error('Profile not ready. Restart the app and try again.');
+    }
     setSaving(true);
     setError(null);
     try {
       const db = await openAppDatabase();
       await updateTransaction(db, userId, id, input);
-      router.back();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save transaction.');
       setSaving(false);
+      throw e;
     }
   }
 
@@ -79,7 +93,8 @@ export default function EditTransactionScreen() {
     try {
       const db = await openAppDatabase();
       await deleteTransaction(db, userId, id);
-      router.back();
+      leaveGuardRef.current?.allowLeaveOnce();
+      leaveAfterMutation(() => router.back());
     } catch (e) {
       setConfirmDelete(false);
       setError(
@@ -87,6 +102,11 @@ export default function EditTransactionScreen() {
       );
       setDeleting(false);
     }
+  }
+
+  // During the sheet slide: solid fill only (no gradient, spinner, or form).
+  if (!enterReady) {
+    return <View style={styles.enterShell} />;
   }
 
   if (loading) {
@@ -130,9 +150,11 @@ export default function EditTransactionScreen() {
         dateDisplayFormat={dateDisplayFormat}
         timeDisplayFormat={timeDisplayFormat}
         amountDisplayFormat={amountDisplayFormat}
+        linkedOriginal={linkedOriginal}
         onSubmit={handleSubmit}
         onCancel={() => router.back()}
         onDelete={() => setConfirmDelete(true)}
+        leaveGuardRef={leaveGuardRef}
       />
 
       <WarningDialog

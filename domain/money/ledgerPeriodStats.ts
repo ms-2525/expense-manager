@@ -1,7 +1,10 @@
 /**
- * Period totals for account ledger windows (month list, day headers).
+ * Period totals for account ledger windows (month list, day headers, Home cards).
  * Uses signed account deltas only — same source as running balance (T1).
  */
+
+import type { HomePeriodWindow } from '@/domain/dates/homePeriod';
+import { isoDateInHomeWindow } from '@/domain/dates/homePeriod';
 
 import type { LedgerTransactionType } from './runningBalance';
 
@@ -21,6 +24,12 @@ export type LedgerPeriodTotals = {
 export type LedgerStatLine = {
   type: LedgerTransactionType;
   deltaMinor: number;
+};
+
+/** Account-scoped signed line for Home period aggregation. */
+export type AccountPeriodStatInput = LedgerStatLine & {
+  accountId: string;
+  transactionDate: string;
 };
 
 export function emptyLedgerPeriodTotals(): LedgerPeriodTotals {
@@ -98,6 +107,41 @@ export function totalsByYearMonth(
     const key = yearMonthFromIsoDate(line.transactionDate);
     const prev = map.get(key) ?? emptyLedgerPeriodTotals();
     map.set(key, addLedgerStatLine(prev, line));
+  }
+  return map;
+}
+
+/**
+ * Per-account I/E/T amounts + counts for a Home period window.
+ * Pure — UI/storage only supply lines + window + account id.
+ * All-time (unbounded) includes every line for that account.
+ */
+export function aggregateAccountPeriodStats(
+  lines: readonly AccountPeriodStatInput[],
+  accountId: string,
+  window: HomePeriodWindow,
+): LedgerPeriodTotals {
+  const filtered = lines.filter(
+    (line) =>
+      line.accountId === accountId &&
+      isoDateInHomeWindow(line.transactionDate, window),
+  );
+  if (filtered.length === 0) return emptyLedgerPeriodTotals();
+  return summarizeLedgerLines(filtered);
+}
+
+/**
+ * Build a map of accountId → period totals for every account that has lines
+ * (or is listed in `accountIds`). Missing accounts get empty totals.
+ */
+export function aggregatePeriodStatsByAccount(
+  lines: readonly AccountPeriodStatInput[],
+  accountIds: readonly string[],
+  window: HomePeriodWindow,
+): Map<string, LedgerPeriodTotals> {
+  const map = new Map<string, LedgerPeriodTotals>();
+  for (const id of accountIds) {
+    map.set(id, aggregateAccountPeriodStats(lines, id, window));
   }
   return map;
 }

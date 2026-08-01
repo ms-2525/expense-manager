@@ -67,36 +67,62 @@ export function CenteredOverlay({
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [keyboardHeight, setKeyboardHeight] = useState(0);
+  /** Sheet pickers wait for any form keyboard to clear so first paint is centered. */
+  const [sheetLayoutReady, setSheetLayoutReady] = useState(true);
   const { mounted, showContent } = useOverlayMount(visible);
   const motion = overlayMotionPresets(motionVariant);
 
   useEffect(() => {
     if (!visible) {
       setKeyboardHeight(0);
+      setSheetLayoutReady(true);
       return;
     }
 
-    if (Platform.OS !== 'android') {
+    const showEvent =
+      Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent =
+      Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+
+    if (motionVariant === 'sheet') {
+      Keyboard.dismiss();
       setKeyboardHeight(0);
-      return;
+      const metrics = Keyboard.metrics();
+      setSheetLayoutReady(!metrics?.height);
+    } else {
+      setSheetLayoutReady(true);
     }
 
-    const onShow = Keyboard.addListener('keyboardDidShow', (e) => {
+    const markSheetReady = () => {
+      setSheetLayoutReady(true);
+      setKeyboardHeight(0);
+    };
+
+    const readyFallback = setTimeout(() => {
+      if (motionVariant === 'sheet') markSheetReady();
+    }, 120);
+
+    const onShow = Keyboard.addListener(showEvent, (e) => {
       const h = e.endCoordinates?.height;
       if (h != null && Number.isFinite(h) && h > 0) {
         setKeyboardHeight(h);
       }
     });
-    const onHide = Keyboard.addListener('keyboardDidHide', () => {
+    const onHide = Keyboard.addListener(hideEvent, () => {
       setKeyboardHeight(0);
+      if (motionVariant === 'sheet') {
+        markSheetReady();
+      }
     });
 
     return () => {
+      clearTimeout(readyFallback);
       onShow.remove();
       onHide.remove();
       setKeyboardHeight(0);
+      setSheetLayoutReady(true);
     };
-  }, [visible]);
+  }, [visible, motionVariant]);
 
   const topPad = insets.top + EDGE_PAD;
   const bottomPad =
@@ -108,6 +134,9 @@ export function CenteredOverlay({
     () => Math.max(windowHeight - topPad - bottomPad, 120),
     [windowHeight, topPad, bottomPad],
   );
+
+  const showCard =
+    showContent && (motionVariant !== 'sheet' || sheetLayoutReady);
 
   if (!mounted) {
     return null;
@@ -149,31 +178,37 @@ export function CenteredOverlay({
                 accessibilityRole="button"
                 accessibilityLabel="Dismiss"
               />
-              <Animated.View
-                style={[styles.frame, { maxHeight: maxCardHeight }]}
-                entering={motion.contentEntering}
-                exiting={motion.contentExiting}
-                pointerEvents="box-none"
-              >
-                <View
-                  style={[styles.card, { maxHeight: maxCardHeight }, cardStyle]}
+              {showCard ? (
+                <Animated.View
+                  style={[styles.frame, { maxHeight: maxCardHeight }]}
+                  entering={motion.contentEntering}
+                  exiting={motion.contentExiting}
+                  pointerEvents="box-none"
                 >
-                  <ScrollView
-                    bounces={false}
-                    nestedScrollEnabled
-                    removeClippedSubviews={false}
-                    keyboardShouldPersistTaps="handled"
-                    showsVerticalScrollIndicator
-                    style={{ maxHeight: maxCardHeight }}
-                    contentContainerStyle={[
-                      styles.cardScrollContent,
-                      bodyStyle,
+                  <View
+                    style={[
+                      styles.card,
+                      { maxHeight: maxCardHeight },
+                      cardStyle,
                     ]}
                   >
-                    {children}
-                  </ScrollView>
-                </View>
-              </Animated.View>
+                    <ScrollView
+                      bounces={false}
+                      nestedScrollEnabled
+                      removeClippedSubviews={false}
+                      keyboardShouldPersistTaps="handled"
+                      showsVerticalScrollIndicator
+                      style={{ maxHeight: maxCardHeight }}
+                      contentContainerStyle={[
+                        styles.cardScrollContent,
+                        bodyStyle,
+                      ]}
+                    >
+                      {children}
+                    </ScrollView>
+                  </View>
+                </Animated.View>
+              ) : null}
             </>
           ) : null}
         </View>

@@ -33,4 +33,4 @@ Demoable: open each of the three tiles from Settings → Masters; full CRUD + or
 
 - Categories filter / kind / system Others (stays on its own screen)
 - Subcategories grouping (04c)
-- New master types or Individual scope (06)
+- New master types or Account-wise scope (06)

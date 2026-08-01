@@ -21,7 +21,6 @@ import {
   listAccountTypes,
   openAppDatabase,
   reorderAccountTypes,
-  sortAccountTypesAlphabetically,
   updateAccountType,
   type AccountTypeRow,
 } from '@/storage/local';
@@ -92,9 +91,9 @@ export default function AccountTypesScreen() {
   } = useManageSortableList<AccountTypeRow>({
     userId,
     getId,
+    getSortKey: (row) => row.name,
     fetchRows,
     reorder: reorderAccountTypes,
-    sortAlphabetically: sortAccountTypesAlphabetically,
     loadErrorFallback: 'Could not load types.',
   });
 
@@ -290,6 +289,7 @@ export default function AccountTypesScreen() {
             ? 'System types keep their seed name.'
             : null
         }
+        extraSnapshot={{ isCard: editIsCard }}
         busy={busy}
         showDelete={
           editor?.mode === 'edit' && !editor.type.isSystem

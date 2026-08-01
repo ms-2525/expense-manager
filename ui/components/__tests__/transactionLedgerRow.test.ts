@@ -2,44 +2,14 @@ import {
   ledgerCategoryTitle,
   ledgerKindLabel,
   ledgerPills,
+  type LedgerRowPresentation,
 } from '../transactionLedgerRow';
-import type { AccountLedgerLine } from '@/storage/local';
 
 function line(
-  partial: Partial<AccountLedgerLine> & Pick<AccountLedgerLine, 'type'>,
-): AccountLedgerLine {
+  partial: LedgerRowPresentation,
+): LedgerRowPresentation {
   return {
-    id: 't1',
-    userId: 'u1',
-    displayId: 'T-000001',
-    type: partial.type,
-    transactionDate: '2026-07-22',
-    transactionTime: null,
-    sortKey: 0,
-    createdAt: '',
-    status: 'manual',
-    incomeAmountMinor: 0,
-    expenseAmountMinor: 0,
-    transferAmountMinor: 0,
-    outflowAccountId: null,
-    inflowAccountId: null,
-    categoryId: null,
-    subcategoryId: null,
-    paymentModeId: null,
-    payeeId: null,
-    remarks: null,
     cashbackPercentBp: 0,
-    tagIds: [],
-    balanceAfterMinor: 0,
-    deltaMinor: partial.deltaMinor ?? 0,
-    categoryName: null,
-    subcategoryName: null,
-    categoryIcon: null,
-    subcategoryIcon: null,
-    paymentModeName: null,
-    payeeName: null,
-    tagNames: [],
-    counterpartyAccountName: null,
     ...partial,
   };
 }

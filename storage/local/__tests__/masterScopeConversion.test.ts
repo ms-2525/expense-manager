@@ -1,5 +1,5 @@
 /**
- * Master scope conversion Global ↔ Individual (ticket 06).
+ * Master scope conversion Global ↔ Account-wise (ticket 06).
  * Lightweight in-memory SQLite stand-in covering conversion SQL paths.
  */
 
@@ -222,26 +222,32 @@ function createConversionDb() {
       }
       if (sql.includes('FROM payment_modes')) {
         const userId = params[0] as string;
-        if (sql.includes('account_id IS NULL')) {
+        // Match WHERE filters only — not ORDER BY "CASE WHEN account_id IS NULL".
+        if (/AND\s+account_id\s+IS\s+NULL/i.test(sql)) {
           return modes.filter(
             (m) => m.user_id === userId && m.account_id === null,
           ) as T[];
         }
-        if (sql.includes('account_id IS NOT NULL')) {
+        if (/AND\s+account_id\s+IS\s+NOT\s+NULL/i.test(sql)) {
           return modes.filter(
             (m) => m.user_id === userId && m.account_id !== null,
           ) as T[];
+        }
+        // Bare WHERE user_id only (merge includes leftover globals).
+        if (/WHERE\s+user_id\s*=\s*\?/i.test(sql) && !/account_id/i.test(sql.split('WHERE')[1]?.split('ORDER')[0] ?? '')) {
+          return modes.filter((m) => m.user_id === userId) as T[];
         }
         return modes.filter((m) => m.user_id === userId) as T[];
       }
       if (sql.includes('FROM cashback_rates')) {
         const userId = params[0] as string;
-        if (sql.includes('account_id IS NULL')) {
+        // Match WHERE filters only — not ORDER BY "CASE WHEN account_id IS NULL".
+        if (/AND\s+account_id\s+IS\s+NULL/i.test(sql)) {
           return cashbacks.filter(
             (c) => c.user_id === userId && c.account_id === null,
           ) as T[];
         }
-        if (sql.includes('account_id IS NOT NULL')) {
+        if (/AND\s+account_id\s+IS\s+NOT\s+NULL/i.test(sql)) {
           return cashbacks.filter(
             (c) => c.user_id === userId && c.account_id !== null,
           ) as T[];
@@ -418,6 +424,19 @@ function createConversionDb() {
         ];
         const c = cashbacks.find((x) => x.id === id && x.user_id === userId);
         if (c) {
+          // Mirror idx_cashback_rates_user_bp_global
+          const conflict = cashbacks.find(
+            (x) =>
+              x.user_id === userId &&
+              x.id !== id &&
+              x.account_id === null &&
+              x.percent_bp === c.percent_bp,
+          );
+          if (conflict) {
+            throw new Error(
+              'UNIQUE constraint failed: cashback_rates.user_id, cashback_rates.percent_bp',
+            );
+          }
           c.account_id = null;
           c.sort_order = sortOrder;
           c.updated_at = updatedAt;
@@ -492,11 +511,11 @@ function createConversionDb() {
 }
 
 describe('master scope conversion', () => {
-  it('Global → Individual clones payment modes per account and re-points txs', async () => {
+  it('Global → Account-wise clones payment modes per account and re-points txs', async () => {
     const { db, modes, transactions } = createConversionDb();
-    await convertMasterScope(db, 'u1', 'payment_mode', 'individual');
+    await convertMasterScope(db, 'u1', 'payment_mode', 'account_wise');
 
-    expect(await getMasterScope(db, 'u1', 'payment_mode')).toBe('individual');
+    expect(await getMasterScope(db, 'u1', 'payment_mode')).toBe('account_wise');
     const globals = modes.filter((m) => m.account_id === null);
     expect(globals).toHaveLength(0);
     const forA = modes.filter((m) => m.account_id === 'acc-a');
@@ -515,9 +534,9 @@ describe('master scope conversion', () => {
     );
   });
 
-  it('Individual → Global merges modes by name', async () => {
+  it('Account-wise → Global merges modes by name', async () => {
     const { db, modes } = createConversionDb();
-    await convertMasterScope(db, 'u1', 'payment_mode', 'individual');
+    await convertMasterScope(db, 'u1', 'payment_mode', 'account_wise');
     await convertMasterScope(db, 'u1', 'payment_mode', 'global');
 
     expect(await getMasterScope(db, 'u1', 'payment_mode')).toBe('global');
@@ -529,8 +548,8 @@ describe('master scope conversion', () => {
 
   it('cashback G→I clones rates without needing tx FK rewrite', async () => {
     const { db, cashbacks } = createConversionDb();
-    await convertMasterScope(db, 'u1', 'cashback_rate', 'individual');
-    expect(await getMasterScope(db, 'u1', 'cashback_rate')).toBe('individual');
+    await convertMasterScope(db, 'u1', 'cashback_rate', 'account_wise');
+    expect(await getMasterScope(db, 'u1', 'cashback_rate')).toBe('account_wise');
     expect(cashbacks.filter((c) => c.account_id === null)).toHaveLength(0);
     expect(cashbacks.filter((c) => c.account_id === 'acc-a')).toHaveLength(1);
     expect(cashbacks.filter((c) => c.account_id === 'acc-b')).toHaveLength(1);
@@ -539,11 +558,100 @@ describe('master scope conversion', () => {
     ).toBe(100);
   });
 
+  it('cashback Account-wise → Global merges duplicate percent_bp across accounts', async () => {
+    const { db, cashbacks } = createConversionDb();
+    await convertMasterScope(db, 'u1', 'cashback_rate', 'account_wise');
+    // Each account has 100bp; merge must yield one global row, not unique-fail.
+    await convertMasterScope(db, 'u1', 'cashback_rate', 'global');
+
+    expect(await getMasterScope(db, 'u1', 'cashback_rate')).toBe('global');
+    const globals = cashbacks.filter((c) => c.account_id === null);
+    expect(globals).toHaveLength(1);
+    expect(globals[0].percent_bp).toBe(100);
+    expect(cashbacks.filter((c) => c.account_id !== null)).toHaveLength(0);
+  });
+
+  it('cashback AW→G tolerates leftover global with same percent_bp', async () => {
+    const { db, cashbacks } = createConversionDb();
+    // Simulate mixed state: global 100bp still present + per-account 100bp.
+    cashbacks.push(
+      {
+        id: 'cb-a',
+        user_id: 'u1',
+        percent_bp: 100,
+        account_id: 'acc-a',
+        sort_order: 0,
+        created_at: 't0',
+        updated_at: 't0',
+      },
+      {
+        id: 'cb-b',
+        user_id: 'u1',
+        percent_bp: 100,
+        account_id: 'acc-b',
+        sort_order: 0,
+        created_at: 't0',
+        updated_at: 't0',
+      },
+      {
+        id: 'cb-a-2',
+        user_id: 'u1',
+        percent_bp: 200,
+        account_id: 'acc-a',
+        sort_order: 1,
+        created_at: 't0',
+        updated_at: 't0',
+      },
+    );
+    // Mark scope account-wise so convert runs merge path.
+    const scope = (await db.getFirstAsync(
+      'SELECT * FROM master_scope_settings WHERE user_id = ? AND master_type = ?',
+      'u1',
+      'cashback_rate',
+    )) as { scope: string } | null;
+    expect(scope).toBeTruthy();
+    await db.runAsync(
+      `UPDATE master_scope_settings SET scope = ?, updated_at = ? WHERE user_id = ? AND master_type = ?`,
+      'account_wise',
+      't1',
+      'u1',
+      'cashback_rate',
+    );
+
+    await convertMasterScope(db, 'u1', 'cashback_rate', 'global');
+
+    expect(await getMasterScope(db, 'u1', 'cashback_rate')).toBe('global');
+    const globals = cashbacks
+      .filter((c) => c.account_id === null)
+      .map((c) => c.percent_bp)
+      .sort((a, b) => a - b);
+    expect(globals).toEqual([100, 200]);
+    expect(cashbacks.filter((c) => c.account_id !== null)).toHaveLength(0);
+  });
+
   it('no-op when already at target scope', async () => {
     const { db, modes } = createConversionDb();
     const before = modes.length;
     await convertMasterScope(db, 'u1', 'payment_mode', 'global');
     expect(modes).toHaveLength(before);
+  });
+
+  it('category conversion sets both category and subcategory scopes', async () => {
+    const { db } = createConversionDb();
+    await convertMasterScope(db, 'u1', 'category', 'account_wise');
+    expect(await getMasterScope(db, 'u1', 'category')).toBe('account_wise');
+    expect(await getMasterScope(db, 'u1', 'subcategory')).toBe('account_wise');
+
+    await convertMasterScope(db, 'u1', 'category', 'global');
+    expect(await getMasterScope(db, 'u1', 'category')).toBe('global');
+    expect(await getMasterScope(db, 'u1', 'subcategory')).toBe('global');
+  });
+
+  it('subcategory convert key also couples both scopes', async () => {
+    const { db } = createConversionDb();
+    await convertMasterScope(db, 'u1', 'subcategory', 'account_wise');
+    expect(await getMasterScope(db, 'u1', 'category')).toBe('account_wise');
+    expect(await getMasterScope(db, 'u1', 'subcategory')).toBe('account_wise');
   });
 });
 

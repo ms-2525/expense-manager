@@ -8,8 +8,8 @@ import { z } from 'zod';
 
 import { assertIsoDate, DateFormatError } from '@/domain/dates';
 import {
-  applyAlphabeticalSortOrders,
   nextSortOrder,
+  planAlphabeticalListOrder,
   type SortDirection,
 } from '@/domain/listOrder';
 import { assertIntegerMinor } from '@/domain/money';
@@ -308,9 +308,9 @@ export async function createAccount(
         now,
       );
 
-      // Individual categories: new account starts empty except system Others (§9.5).
+      // Account-wise categories: new account starts empty except system Others (§9.5).
       const catScope = await getMasterScope(db, userId, 'category');
-      if (catScope === 'individual') {
+      if (catScope === 'account_wise') {
         await ensureSystemOthersForAccount(db, userId, id);
       }
     });
@@ -465,7 +465,7 @@ export async function deleteAccount(
         accountId,
       );
 
-      // Masters / recurring may reference the account (Individual scope).
+      // Masters / recurring may reference the account (Account-wise scope).
       await db.runAsync(
         `UPDATE tags SET account_id = NULL WHERE account_id = ? AND user_id = ?`,
         accountId,
@@ -549,18 +549,15 @@ export async function sortAccountsAlphabetically(
   direction: SortDirection,
 ): Promise<Account[]> {
   const accounts = await listAccounts(db, userId);
-  const assignments = applyAlphabeticalSortOrders(
-    accounts,
-    (a) => a.id,
-    (a) => a.name,
+  const plan = planAlphabeticalListOrder(accounts, {
+    getId: (a) => a.id,
+    getSortKey: (a) => a.name,
     direction,
-  );
-  await reorderAccounts(
-    db,
-    userId,
-    assignments.map((a) => a.id),
-  );
-  return listAccounts(db, userId);
+  });
+  for (const ids of plan.orderedIdGroups) {
+    await reorderAccounts(db, userId, ids);
+  }
+  return plan.rows;
 }
 
 /** Transaction count touching this account (outflow or inflow). */

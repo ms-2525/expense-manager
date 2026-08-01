@@ -5,16 +5,22 @@
  * Soft keyboard + clamp/scroll: owned by `CenteredOverlay`.
  * Name + icon preview: `TextField` list-row mode; icon pick: `EmojiIconField`
  * without a left well (preview lives on the name row only).
+ *
+ * Ambiguous dismiss (backdrop / Android back) uses unsaved-changes guard.
+ * Footer Cancel and Save always close without that dialog.
  */
 
-import { type ReactNode } from 'react';
+import { type ReactNode, useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/ui/components/Button';
 import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
 import { EmojiIconField } from '@/ui/components/EmojiIconField';
 import { TextField } from '@/ui/components/TextField';
+import { UnsavedChangesDialog } from '@/ui/components/UnsavedChangesDialog';
 import { resolveMasterEmoji } from '@/ui/emoji/masterEmoji';
+import { snapshotsEqual } from '@/ui/navigation/snapshotsEqual';
+import { useUnsavedLeaveGuard } from '@/ui/navigation/useUnsavedLeaveGuard';
 import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
 
 export type MasterEditorModalProps = {
@@ -40,6 +46,11 @@ export type MasterEditorModalProps = {
   showIcon?: boolean;
   icon?: string;
   onChangeIcon?: (value: string) => void;
+  /**
+   * Extra editable fields owned by the parent (kind, categoryId, isCard, …).
+   * Included in dirty snapshot when the modal opens.
+   */
+  extraSnapshot?: unknown;
   /** Extra fields (kind SelectField, manage-subs link, etc.). */
   children?: ReactNode;
   busy: boolean;
@@ -58,6 +69,24 @@ type TextFieldKeyboardType =
   | 'phone-pad'
   | 'url';
 
+type EditorSnapshot = {
+  name: string;
+  icon: string;
+  extra: unknown;
+};
+
+function buildSnapshot(
+  name: string,
+  icon: string,
+  extraSnapshot: unknown,
+): EditorSnapshot {
+  return {
+    name,
+    icon,
+    extra: extraSnapshot ?? null,
+  };
+}
+
 export function MasterEditorModal({
   visible,
   title,
@@ -74,6 +103,7 @@ export function MasterEditorModal({
   showIcon = false,
   icon = '',
   onChangeIcon,
+  extraSnapshot,
   children,
   busy,
   showDelete = false,
@@ -81,68 +111,103 @@ export function MasterEditorModal({
   onSave,
   onDelete,
 }: MasterEditorModalProps) {
+  const baselineRef = useRef<EditorSnapshot | null>(null);
+  const wasVisibleRef = useRef(false);
+
+  if (visible && !wasVisibleRef.current) {
+    baselineRef.current = buildSnapshot(name, icon, extraSnapshot);
+  }
+  if (!visible) {
+    baselineRef.current = null;
+  }
+  wasVisibleRef.current = visible;
+
+  const current = buildSnapshot(name, icon, extraSnapshot);
+  const isDirty =
+    baselineRef.current != null &&
+    !snapshotsEqual(current, baselineRef.current);
+
+  const leave = useUnsavedLeaveGuard({
+    isDirty,
+    enabled: visible && !busy,
+    interceptBeforeRemove: false,
+  });
+
+  function handleAmbiguousDismiss() {
+    if (busy) return;
+    leave.requestLeave(onCancel);
+  }
+
   return (
-    <CenteredOverlay
-      visible={visible}
-      onDismiss={onCancel}
-      dismissOnBackdrop={!busy}
-      bodyStyle={styles.body}
-    >
-      <Text style={styles.modalTitle}>{title}</Text>
-      <TextField
-        dense
-        label={nameLabel}
-        value={name}
-        onChangeText={onChangeName}
-        editable={!busy && nameEditable}
-        placeholder={namePlaceholder}
-        autoCapitalize={nameAutoCapitalize}
-        keyboardType={nameKeyboardType}
-        prefix={namePrefix}
-        prefixVariant={namePrefix ? 'accent' : 'soft'}
-        suffix={nameSuffix}
-        listRowPreview={showIcon}
-        leadingEmoji={showIcon ? resolveMasterEmoji(icon) : undefined}
-        accessibilityLabel={
-          namePrefix ? `${nameLabel}, starts with ${namePrefix}` : nameLabel
-        }
-      />
-      {systemNote ? <Text style={styles.systemNote}>{systemNote}</Text> : null}
-      {children}
-      {showIcon && onChangeIcon ? (
-        <EmojiIconField
-          value={icon}
-          onChange={onChangeIcon}
-          editable={!busy}
+    <>
+      <CenteredOverlay
+        visible={visible}
+        onDismiss={handleAmbiguousDismiss}
+        dismissOnBackdrop={!busy}
+        bodyStyle={styles.body}
+      >
+        <Text style={styles.modalTitle}>{title}</Text>
+        <TextField
+          dense
+          label={nameLabel}
+          value={name}
+          onChangeText={onChangeName}
+          editable={!busy && nameEditable}
+          placeholder={namePlaceholder}
+          autoCapitalize={nameAutoCapitalize}
+          keyboardType={nameKeyboardType}
+          prefix={namePrefix}
+          prefixVariant={namePrefix ? 'accent' : 'soft'}
+          suffix={nameSuffix}
+          listRowPreview={showIcon}
+          leadingEmoji={showIcon ? resolveMasterEmoji(icon) : undefined}
+          accessibilityLabel={
+            namePrefix ? `${nameLabel}, starts with ${namePrefix}` : nameLabel
+          }
         />
-      ) : null}
-      <View style={styles.modalActions}>
-        <Button
-          label="Cancel"
-          variant="warning"
-          onPress={onCancel}
-          disabled={busy}
-          style={styles.modalBtn}
-        />
-        {showDelete && onDelete ? (
+        {systemNote ? <Text style={styles.systemNote}>{systemNote}</Text> : null}
+        {children}
+        {showIcon && onChangeIcon ? (
+          <EmojiIconField
+            value={icon}
+            onChange={onChangeIcon}
+            editable={!busy}
+          />
+        ) : null}
+        <View style={styles.modalActions}>
           <Button
-            label="Delete"
-            variant="danger"
-            onPress={onDelete}
+            label="Cancel"
+            variant="warning"
+            onPress={onCancel}
             disabled={busy}
             style={styles.modalBtn}
           />
-        ) : null}
-        <Button
-          label="Save"
-          variant="success"
-          onPress={onSave}
-          loading={busy}
-          disabled={busy}
-          style={styles.modalBtn}
-        />
-      </View>
-    </CenteredOverlay>
+          {showDelete && onDelete ? (
+            <Button
+              label="Delete"
+              variant="danger"
+              onPress={onDelete}
+              disabled={busy}
+              style={styles.modalBtn}
+            />
+          ) : null}
+          <Button
+            label="Save"
+            variant="success"
+            onPress={onSave}
+            loading={busy}
+            disabled={busy}
+            style={styles.modalBtn}
+          />
+        </View>
+      </CenteredOverlay>
+
+      <UnsavedChangesDialog
+        visible={leave.dialogVisible}
+        onKeepEditing={leave.keepEditing}
+        onDiscard={leave.discardAndLeave}
+      />
+    </>
   );
 }
 

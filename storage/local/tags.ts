@@ -1,7 +1,7 @@
 /**
  * Tags storage (PRD §12.3, §27.9).
  * CRUD / reorder / A→Z via shared simple-master path (04a).
- * Scope: Global by default; pass accountId for Individual (ticket 06).
+ * Scope: Global by default; pass accountId for Account-wise (ticket 06).
  */
 
 import { z } from 'zod';

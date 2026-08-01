@@ -2,10 +2,10 @@
 
 **Product:** Personal Expense / Finance Manager (working title)  
 **Audience:** Individuals — salaried and personal finance users (**not** businesses)  
-**Document version:** 4.17  
-**Status:** **Phase A implementation in progress** — stack locked; schema + UI system (§27–§28) cover accounts E2E, display prefs, payment grace, form chrome, **user-managed account types**, **accounts as Masters**, **all master manage lists** (categories + grouped subcategories, payment modes, tags, payees — Global only), **unified emoji icons** (accounts + masters via `EmojiIconField`), **select fields + toggles**, **user-controlled list order**, **amount calculator entry** (product rule; full calculator screen not yet shipped), **clean Settings IA**, **library-first UI**, **soft semantic footers**, **WarningDialog** + **CenteredOverlay**, **deep domain/storage seams** (§6.3–§6.4), and **tab bar Home · Settings**. Prototype HTML remains throwaway. **As-built inventory** (single file): `docs/IMPLEMENTATION.md` — must stay current with code (§0). **SMS** product-locked in `PRD/PRD-sms.md` (Phase B).  
+**Document version:** 4.18  
+**Status:** **Phase A implementation in progress** — stack locked; schema + UI system (§27–§28) cover accounts E2E, display prefs, payment grace, form chrome, **user-managed account types**, **accounts as Masters**, **all master manage lists** (categories + grouped subcategories, payment modes, tags, payees, cashback rates), **unified emoji icons** (accounts + masters via `EmojiIconField`), **select fields + toggles**, **user-controlled list order** (A→Z = plan → paint → same dense reorder as drag), **amount calculator entry** (product rule; full calculator screen not yet shipped), **clean Settings IA**, **library-first UI**, **soft semantic footers**, **WarningDialog** + **CenteredOverlay**, **deep domain/storage seams** (§6.3–§6.4), and **tab bar Home · Settings**. Prototype HTML remains throwaway. **As-built inventory** (single file): `docs/IMPLEMENTATION.md` — must stay current with code (§0). **SMS** product-locked in `PRD/PRD-sms.md` (Phase B).  
 **Author:** Product owner (non-coder) + AI-assisted specification  
-**Supersedes:** old `AI_Personal_Finance_OS_PRD_V2.docx` (removed; historical only); earlier drafts v4.0–v4.16 of this file  
+**Supersedes:** old `AI_Personal_Finance_OS_PRD_V2.docx` (removed; historical only); earlier drafts v4.0–v4.17 of this file  
 
 
 **How this document is written (skills applied):**
@@ -72,7 +72,7 @@ Build a **mobile-first personal finance app** for individuals with:
 - Trustworthy **running balances** (per line, recalculated after changes)
 - First-class **Excel import/export** on Android (template, all-or-nothing, preview)
 - **Recurring** templates with catch-up on correct dates
-- **Master data** (categories, subcategories, payment modes, tags, payee/payer) with **Global or Individual scope per type**
+- **Master data** (categories, subcategories, payment modes, tags, payee/payer) with **Global or Account-wise scope per type**
 - **Reconciliation** checkbox (marker only)
 - **Copilot Money–inspired** dark UI
 - **Subscription freemium** (lifetime create limit; numbers configurable)
@@ -101,7 +101,7 @@ Use these words only as defined. Avoid synonyms in code and UI.
 | **Category** | Income or expense bucket label; parent of zero or more **subcategories** |
 | **Subcategory** | Optional child of **exactly one category** (category-specific). Not a free-floating list. On a transaction, subcategory must match the selected category (or be empty). System **Others** has **no** subcategories |
 | **Global (master scope)** | Master visible for all accounts |
-| **Individual (master scope)** | Master belongs to one account only |
+| **Account-wise (master scope)** | Master belongs to one account only |
 | **Others** | System category; catch-all; user can select; cannot edit/delete/subcategorize |
 | **Display id** | User-facing `T-000001` style reference |
 | **Reconciliation tag** | Optional checkbox “I’ve matched this to my statement” — **no lock logic** |
@@ -236,7 +236,7 @@ Implement as **separate modules** (names illustrative):
 |--------|----------------|-------------|
 | `domain/money` | Signed deltas, running balance, ordering, minor-unit conversion, amount display/parse, calculator eval | UI, Excel I/O, Supabase calls |
 | `domain/dates` | ISO calendar dates, display/parse formats, statement period, payment grace | UI layout, SQLite |
-| `domain/listOrder` | Dense `sort_order` assign, alphabetical rewrite helpers | Persistence SQL, screens |
+| `domain/listOrder` | Dense `sort_order` assign, alphabetical plan (`planAlphabeticalListOrder` flat + partitioned), next order | Persistence SQL, screens |
 | `domain/masters` | Others rules, subcategory↔category match, master-type vocabulary (scope conversions later) | Screens, SQLite cascades |
 | `domain/recurring` | Next due, catch-up list, template rules | Direct UI layout |
 | `domain/freemium` | Create counting, limit checks | Hardcoded store UI only |
@@ -269,12 +269,12 @@ Vocabulary: **module** (interface + implementation), **interface** (everything a
 |--------|---------------------------|-------------------------------|------------------|
 | `domain/money` | `parseAmountToMinor` / `formatMinorAmount` / `currentBalanceMinor` / display helpers | Grouping rules, integer minor units, color roles | In-process pure |
 | `domain/dates` | ISO ↔ display, statement period, payment grace | Civil calendar, clamping, weekday | In-process pure |
-| `domain/listOrder` | `assignDenseSortOrders`, `applyAlphabeticalSortOrders`, `nextSortOrder` | Dense rewrite math | In-process pure |
+| `domain/listOrder` | `assignDenseSortOrders`, `planAlphabeticalListOrder`, `applyAlphabeticalSortOrders`, `nextSortOrder` | Dense rewrite math; flat + partitioned A→Z plan (display rows + reorder id groups) | In-process pure |
 | `domain/masters` | `assertCan*`, `subcategoryMatchesCategory`, `MasterType` | Others invariants | In-process pure |
-| `storage/local` (per entity) | `list*`, `create*`, `update*`, `delete*`, `reorder*`, `sort*Alphabetically`, impact counts | Zod at write, unique errors, cascades, dense SQL | Local-substitutable (SQLite in tests) |
+| `storage/local` (per entity) | `list*`, `create*`, `update*`, `delete*`, `reorder*`, impact counts; thin `sort*Alphabetically` = domain plan + `reorder` | Zod at write, unique errors, cascades, dense SQL | Local-substitutable (SQLite in tests) |
 | `storage/local/dbWrite` | `runDbWrite`, `withDbTransaction` | Serial write chain; safe BEGIN/COMMIT/ROLLBACK | Internal seam |
 | `storage/local/denseSortUpdate` | `buildDenseSortOrderUpdate` | Table whitelist + SQL fragment | Internal seam |
-| `ui/hooks/useManageSortableList` | `fetchRows` + `reorder` + `sortAlphabetically` deps | Focus load, optimistic drag, write chain | In-process + injected storage |
+| `ui/hooks/useManageSortableList` | `fetchRows` + `reorder` + `getSortKey` (+ optional `getSortPartition`) | Focus load; **A→Z = plan → paint → dense reorder** (same writes as drag); drag write chain | In-process + injected storage |
 | `ui/components/MasterEditorModal` | name + optional emoji + soft footer + children slot | CenteredOverlay chrome, keyboard scroll | UI shell |
 | `ui/components/ManageSortableList` | `renderBody` + drag callbacks | sortables grid, system/custom chrome, embedded mode | UI shell |
 | `ui/emoji/masterEmoji` | `normalizeMasterEmoji` / picker constants | Legacy Ionicon map, grapheme cut | In-process pure |
@@ -314,7 +314,7 @@ Vocabulary: **module** (interface + implementation), **interface** (everything a
 | Brand | `ui/branding.ts` `APP_NAME` | Hardcode product name |
 | Confirms / notices | `WarningDialog` + `useNoticeDialog` | Parallel confirm systems; prefer over `Alert` for in-app chrome |
 | Overlay shell | `CenteredOverlay` | One-off full-screen modals with different dim/card |
-| Manage lists | `ManageListToolbar` + `ManageSortableList` + `useManageSortableList` | Hand-roll drag or sort SQL |
+| Manage lists | `ManageListToolbar` + `ManageSortableList` + `useManageSortableList` (plan + reorder; not a separate sort SQL path) | Hand-roll drag or entity-specific A→Z that waits on DB before painting |
 | Master CRUD modal | `MasterEditorModal` (+ `EmojiIconField`) | Different footer recipes per list |
 | Account form | `AccountForm` + `buildAccountInput` | Duplicate Zod/card rules in routes |
 | Money field | `AmountField` → future calculator screen | System keyboard as final product entry |
@@ -562,10 +562,10 @@ Card-only optional fields (balances do **not** depend on them):
 - Cannot undo.  
 - Recalculate running balances on any remaining accounts affected.  
 
-### 9.5 New account when masters are Individual
+### 9.5 New account when masters are Account-wise
 
 - For each master type still **Global**: new account sees global lists.  
-- For each master type **Individual**: new account starts with **empty** user lists, except system **Others** (categories) always available.  
+- For each master type **Account-wise**: new account starts with **empty** user lists, except system **Others** (categories) always available.  
 - User adds masters per account via Settings.  
 
 ---
@@ -702,7 +702,7 @@ One confirm → delete → recalculate.
 Import → `manual`. Recurring posts → `recurring`.
 
 **SMS full product rules** (filters, lists, live notify, attachment field, Android-only): **`PRD/PRD-sms.md`**.  
-Phase A may store only `manual` | `recurring` until SMS ships; schema must allow `sms` when implementing Phase B.
+Phase A may store only `manual` | `recurring` until SMS UI ships; schema already allows `sms` + `sms_body`.
 
 ### 10.12 Transactions list (ledger) UI
 
@@ -824,23 +824,33 @@ Warn → set subcategory null on affected txs → delete subcategory.
 | **Order** | `sort_order` is **within parent category** (§12.9). A→Z / drag on a subcategory list only reorders siblings under that parent. |
 | **Others** | Cannot add subcategories under system Others. |
 
-### 12.8 Global vs Individual (Phase A full)
+### 12.8 Global vs Account-wise (Phase A full)
 
-**Five independent switches** (one per master type).
+**Five product switches** on Settings → Master scope:
+
+| Switch | Covers |
+|--------|--------|
+| **Categories & subcategories** | Both types always share the same scope (one toggle) |
+| Payment modes | Independent |
+| Tags | Independent |
+| Payees | Independent |
+| Cashback rates | Independent |
+
+DB still stores a scope row per master type (including separate `category` and `subcategory` rows); conversion always flips the category family together.
 
 | Scope | Storage intent |
 |-------|----------------|
 | Global | `account_id` null / GLOBAL |
-| Individual | `account_id` = specific account |
+| Account-wise | `account_id` = specific account |
 
-**Default for new users:** all five **Global** + seeds.
+**Default for new users:** all types **Global** + seeds.
 
-**Switch Individual → Global:** warn → unique names (per type rules) become global → re-point FKs → remove redundant individuals.  
-**Switch Global → Individual:** warn → **clone** full global set to **each** account → re-point txs to that account’s clones.
+**Switch Account-wise → Global:** warn → unique names (per type rules) become global → re-point FKs → remove redundant account-wise rows.  
+**Switch Global → Account-wise:** warn → **clone** full global set to **each** account → re-point txs to that account’s clones. For categories, clone includes the subcategory graph under each account’s category clones.
 
 **Dropdown resolution:**
 
-| Tx type | When Individual |
+| Tx type | when Account-wise |
 |---------|-----------------|
 | Expense | Masters for **outflow** account |
 | Income | Masters for **inflow** account |
@@ -878,6 +888,23 @@ Applies to every user-facing **option list** that is stored as rows the user can
 | **Drag-and-drop / rearrange** | User reorders rows; on drop, **persist** new `sort_order` for every affected row. |
 | After either | All app pickers immediately use the new order (same source query: `ORDER BY sort_order, name`). |
 
+#### Implementation rule (A→Z ≡ drag persist path)
+
+A→Z / Z→A is **not** a separate product mode or a one-off SQL path per master. At app level:
+
+1. **Plan** new order in pure domain code (`domain/listOrder.planAlphabeticalListOrder`) — sort key + optional **partition** (e.g. category kind when listing All; subcategory parent).  
+2. **Paint** the manage list **immediately** from the plan (same optimism as drag).  
+3. **Persist** with the **same dense `reorder` UPDATE** drag uses (`sort_order` only, dense 0…n−1 per partition group).  
+
+Do **not** block the UI on a cold DB round-trip before showing the sorted list. On persist failure, reload storage truth and show an error. Screens that cannot use the shared manage-list hook (e.g. grouped subcategories, accounts metrics list) must still call the **same domain plan + reorder** — no entity-only sort algorithm.
+
+| List | Sort key | Partition |
+|------|----------|-----------|
+| Account types, accounts, tags, payees, payment modes | Name | None |
+| Cashback rates | Numeric percent (stable string key e.g. zero-padded bp) | None |
+| Categories | Name | **`kind`** when manage filter is All; none when one kind |
+| Subcategories | Name | **Parent category** (siblings only) |
+
 #### App-wide display rule
 
 - **Every** dropdown, overflow pill row, sheet, and manage list for these tables shows options in **`sort_order`**.  
@@ -912,7 +939,7 @@ Exact labels can be polished; **structure** is locked:
 | | | **Payment modes** | CRUD + list order + emoji |
 | | | **Tags** | CRUD + list order (name only) |
 | | | **Payees** | CRUD + list order + emoji |
-| | | Master scope *(later)* | Five Global / Individual switches |
+| | | Master scope | Five Global / Account-wise switches (cat+sub paired) |
 | **Coming soon** | Accent **pink** `#ff33aa` | Financial year, App PIN | Muted tiles until shipped |
 | **Danger zone** *(later)* | Accent **red** | Wipe / delete | Warning flows |
 
@@ -1164,7 +1191,7 @@ Code **one slice at a time**; each slice demoable. Do not “generate whole app�
 | A2b | **Account types CRUD** (name key; delete→blank) + overflow pills + **list order** (A→Z/Z→A + drag); migrate off fixed enum |
 | A3 | Masters CRUD Global-only first path + Others + **list order** on each master list |
 | A4 | Transactions CRUD + running balance + transfers |
-| A5 | Individual scope switches + conversions |
+| A5 | Account-wise scope switches + conversions |
 | A6 | Refund link: search + set `linked_transaction_id`; **§10.8.1 reverse list on original detail** (“Linked transactions”, many→one, tap to open); reconcile checkbox; delete original clears children’s links |
 | A7 | Home period picker + stats |
 | A8 | Excel template + import wizard + export |
@@ -1243,7 +1270,7 @@ Budgets, attachments, **SMS helper** (product locked for Phase B — **`PRD/PRD-
 | Refund link reverse UI | **§10.8.1** — original **detail** lists linked children (query by `linked_transaction_id`); many→one; no reverse DB column; list badge not required Phase A |
 | Ids | T-000001 |
 | Account types | Bank, card, cash, wallet |
-| Masters | Global/Individual **per type** |
+| Masters | Global/Account-wise **per type** |
 | Form | Select only; remarks free |
 | Tags | Multi |
 | Recurring | Yes; catch-up all; cap 24 |
@@ -1314,6 +1341,7 @@ Budgets, attachments, **SMS helper** (product locked for Phase B — **`PRD/PRD-
 | **4.15** | **As-built inventory policy** — single file `docs/IMPLEMENTATION.md` is mandatory; **§0.1** requires updating it with every user-visible implementation change (same work as the code). §19 clean-code + forbidden: no ship without inventory update; no splitting IMPLEMENTATION without owner approval. |
 | **4.16** | **SMS satellite PRD** — product-locked SMS transaction helper in **`PRD/PRD-sms.md`** (Phase B, Android-only). Master §0 allows satellite PRDs for B+ features; §8 Phase B, §10.11 status/`sms`, §22 out-of-scope, glossary freemium/SMS terms, §26 references updated. Freemium clarified as **DB transaction row count**. |
 | **4.17** | **Codebase-design + masters UI as-built** — **§6.4 module depth map** (deep vs thin seams, planned modules, design debts). Masters manage lists **shipped** (categories, grouped subcategories, modes, tags, payees). **Unified emoji icons** (`EmojiIconField`, `ui/emoji`, schema **v6**). Settings IA tiles for all masters. Subcategories **grouped-by-parent** manage screen. Component map: `CenteredOverlay`, `useManageSortableList`, `ManageSortableList`, `moneyFlow` tokens. design-app + UI_DECISIONS + IMPLEMENTATION aligned. |
+| **4.18** | **List order A→Z = drag persist path (app-wide)** — §12.9 implementation rule: `planAlphabeticalListOrder` → paint immediately → dense `reorder` (same SQL as drag); no entity-only “wait on SQLite then re-list” A→Z. `useManageSortableList` injects `getSortKey` + optional partition (category kind All; subcategory parent). Cashback sort key = numeric percent. §6.4 / §28.4 / IMPLEMENTATION aligned. |
 
 ---
 
@@ -1367,7 +1395,7 @@ Old v2 SQL in the historical docx is **obsolete**.
 | 2 | `device_session` | One active device for Online mode |
 | 3 | `account_types` | User-managed account type labels (name key; card flag) |
 | 4 | `accounts` | Money buckets (type name or blank) |
-| 5 | `master_scope_settings` | Global vs Individual switch **per** master type |
+| 5 | `master_scope_settings` | Global vs Account-wise switch **per** master type |
 | 6 | `categories` | Income/expense categories (incl. system Others) |
 | 7 | `subcategories` | Optional under a category |
 | 8 | `payment_modes` | UPI, Card, Cash, … |
@@ -1491,7 +1519,7 @@ Exactly **five rows per user** (one per master type), or one row with five colum
 | `id` | UUID | PK | |
 | `user_id` | UUID | FK | |
 | `master_type` | TEXT | Yes | `category` \| `subcategory` \| `payment_mode` \| `tag` \| `payee` |
-| `scope` | TEXT | Yes | `global` \| `individual` |
+| `scope` | TEXT | Yes | `global` \| `account_wise` |
 | `updated_at` | timestamptz | Yes | |
 
 **Constraints:** unique `(user_id, master_type)`.  
@@ -1507,7 +1535,7 @@ Exactly **five rows per user** (one per master type), or one row with five colum
 | `user_id` | UUID | FK | |
 | `name` | TEXT | Yes | e.g. Food, Salary, **Others** |
 | `kind` | TEXT | Yes | `income` \| `expense` |
-| `account_id` | UUID | No | **NULL = Global**; set = Individual for that account |
+| `account_id` | UUID | No | **NULL = Global**; set = Account-wise for that account |
 | `is_system` | BOOLEAN | Yes | true for system **Others** (cannot edit/delete) |
 | `icon` | TEXT | No | Optional **single emoji** grapheme (same scheme as accounts); null if unset |
 | `sort_order` | INTEGER | Yes | List order within kind + scope (§12.9) |
@@ -1531,7 +1559,7 @@ Exactly **five rows per user** (one per master type), or one row with five colum
 | `user_id` | UUID | FK | |
 | `category_id` | UUID | FK → categories | Parent category |
 | `name` | TEXT | Yes | |
-| `account_id` | UUID | No | NULL = Global; set = Individual (must match scope rules) |
+| `account_id` | UUID | No | NULL = Global; set = Account-wise (must match scope rules) |
 | `icon` | TEXT | No | Optional **single emoji** grapheme |
 | `sort_order` | INTEGER | Yes | Order **within parent category** (+ scope) (§12.9) |
 | `created_at` | timestamptz | Yes | |
@@ -1550,7 +1578,7 @@ Exactly **five rows per user** (one per master type), or one row with five colum
 | `id` | UUID | PK | |
 | `user_id` | UUID | FK | |
 | `name` | TEXT | Yes | UPI, Card, Cash, Cred, … |
-| `account_id` | UUID | No | NULL = Global; set = Individual |
+| `account_id` | UUID | No | NULL = Global; set = Account-wise |
 | `icon` | TEXT | No | Optional **single emoji** grapheme |
 | `sort_order` | INTEGER | Yes | List order (§12.9) |
 | `created_at` | timestamptz | Yes | |
@@ -1568,7 +1596,7 @@ Exactly **five rows per user** (one per master type), or one row with five colum
 | `id` | UUID | PK | |
 | `user_id` | UUID | FK | |
 | `name` | TEXT | Yes | Without forcing `#` prefix in DB |
-| `account_id` | UUID | No | NULL = Global; set = Individual |
+| `account_id` | UUID | No | NULL = Global; set = Account-wise |
 | `sort_order` | INTEGER | Yes | List order (§12.9); overflow pills + tag pickers use this |
 | `created_at` | timestamptz | Yes | |
 | `updated_at` | timestamptz | Yes | |
@@ -1585,7 +1613,7 @@ Exactly **five rows per user** (one per master type), or one row with five colum
 | `id` | UUID | PK | |
 | `user_id` | UUID | FK | |
 | `name` | TEXT | Yes | Payee or payer name |
-| `account_id` | UUID | No | NULL = Global; set = Individual |
+| `account_id` | UUID | No | NULL = Global; set = Account-wise |
 | `icon` | TEXT | No | Optional **single emoji** grapheme |
 | `sort_order` | INTEGER | Yes | List order (§12.9) |
 | `created_at` | timestamptz | Yes | |
@@ -1620,7 +1648,8 @@ Exactly **five rows per user** (one per master type), or one row with five colum
 | `cashback_percent_bp` | INTEGER | Yes | Default 0; basis points (5% = 500) |
 | `linked_transaction_id` | UUID | No | FK → `transactions.id`; optional refund reference; **max one original per this row**. Many rows may share the same original (many→one). Reverse list on original is **queried**, not stored. |
 | `is_reconciled` | BOOLEAN | Yes | Default false; marker only |
-| `status` | TEXT | Yes | `manual` \| `recurring` \| `sms` (Phase B) \| later `ai`. SMS rules: **`PRD/PRD-sms.md`** |
+| `status` | TEXT | Yes | `manual` \| `recurring` \| `sms` \| later `ai`. SMS rules: **`PRD/PRD-sms.md`** |
+| `sms_body` | TEXT | No | Full raw SMS while attached; **null** if none / detached. Fingerprint / received-at live outside this table (candidate store) — see `PRD/PRD-sms.md` |
 | `recurring_template_id` | UUID | No | FK templates; set when spawned from recurring |
 | `created_at` | timestamptz | Yes | Used in same-day ordering |
 | `updated_at` | timestamptz | Yes | |
@@ -1635,7 +1664,7 @@ Exactly **five rows per user** (one per master type), or one row with five colum
 
 **Not stored (Phase A):** running balance, money_flow generated column, cashback_amount, generic attachments.  
 
-**Phase B SMS (when shipping `PRD/PRD-sms.md`):** add nullable `sms_body` (full SMS text), optional `sms_received_at`, optional `sms_fingerprint` — see satellite PRD §12. Not general file attachments.
+**SMS on transaction (Phase A schema prep):** nullable `sms_body` (full SMS text). `status` may be `sms` while body is attached. Candidate fingerprint store is separate (not on this row). Optional `sms_received_at` / row-level `sms_fingerprint` **not** used. Not general file attachments.
 
 **Indexes:**  
 `(user_id, transaction_date, sort_key)`,  
@@ -1787,7 +1816,7 @@ transactions *──0..1 transactions (linked_transaction_id: many children → 
 | Amount display preference | `user_profile.amount_display_format` |
 | Account emoji icon | `accounts.icon` |
 | Master emoji icons | `categories.icon`, `subcategories.icon`, `payment_modes.icon`, `payees.icon` (emoji; tags have no icon) |
-| Global/Individual | `master_scope_settings` + `account_id` null/set on masters |
+| Global/Account-wise | `master_scope_settings` + `account_id` null/set on masters |
 | Others category | `categories.is_system` |
 | Multi tags | `transaction_tags` |
 | Reconcile checkbox | `transactions.is_reconciled` |
@@ -1930,7 +1959,7 @@ Equal-width footer pills when Cancel · Delete · Save share a row; transparent 
 | **Body** | Tap opens edit (form or modal). Leading content left-aligned. |
 | **Top-right trail** | **›** chevron and **☰** drag handle **side-by-side at top-right** (not a tall right rail that steals width from body). |
 | **Drag** | `react-native-sortables` (or equivalent): custom handle only; insert strategy; visible drop indicator (dashed primary border). |
-| **Persist** | On drop / A→Z: UPDATE `sort_order` only (dense 0…n−1); no delete/recreate rows for reorder. |
+| **Persist** | On drop / A→Z: UPDATE `sort_order` only (dense 0…n−1); no delete/recreate rows for reorder. **A→Z uses the same dense reorder write as drag** after an in-memory plan + immediate paint (§12.9 implementation rule). |
 | **Order scope** | **Flat list** for global order (Home + pickers). Do not group rows by type on the manage list if that breaks global sort — type is shown **on the card** instead. |
 
 #### Account surface card (Home / summary cards — `AccountCard`)
@@ -2089,7 +2118,7 @@ Matches **§12.10**.
 | **Categories** | Kind filter chips (All / Expense / Income); system **Others** reorderable, not editable/deletable; row opens subcategories; emoji + kind meta |
 | **Icons** | **Emoji** via `EmojiIconField` / `MasterEditorModal` `showIcon` — same as accounts |
 | **CRUD** | `MasterEditorModal` on `CenteredOverlay`; soft Cancel · Delete · Save; deletes use **WarningDialog** + cascade rules (§12.4–12.7); validation/notices via `useNoticeDialog` |
-| **Order** | `sort_order`; A→Z scope respects current kind filter on categories |
+| **Order** | `sort_order`; A→Z scope respects current kind filter; filter **All** partitions by kind (§12.9) |
 | **Seeds** | §27.16 / `masterSeeds.ts` (emoji) |
 
 ---
@@ -2101,10 +2130,10 @@ Matches **§12.10**.
 | **Entry** | From Categories (row affordance) or `/settings/subcategories` · optional `?categoryId=` scrolls/highlights parent box |
 | **Chrome** | Stack title **Subcategories** (or parent-specific when deep-linked); kind filter chips matching Categories |
 | **Layout (delta)** | **Grouped by parent category** — each category is a surface **box**; sub rows are compact drag tiles **inside** that box only. Not a flat global sub list. |
-| **Add** | **+** on each category box header (not a single global Add that ignores parent). Toolbar A→Z/Z→A applies within parents as implemented. |
+| **Add** | **+** on each category box header (not a single global Add that ignores parent). Toolbar A→Z/Z→A applies **within each parent** (partitioned plan). |
 | **Edit** | Modal: name + emoji; optional parent category change via SelectField (must not be system Others). |
 | **System Others** | Boxes for Others may appear empty; **cannot** add subs under Others (`domain/masters`). |
-| **Order** | Drag within parent only → `subcategories.sort_order` for that `category_id`. |
+| **Order** | Drag within parent only → `subcategories.sort_order` for that `category_id`. A→Z uses same domain plan + dense reorder (partition = parent), not a flat global sub sort. |
 
 ---
 
@@ -2128,13 +2157,13 @@ Unchanged product rules: §10.4b, §10.12. Visual: global §28.0–28.5 + ledger
 | Fields | `FieldLabel`, `TextField`, `AmountField`, `DateField`, `SelectField`, `Toggle`, **`EmojiIconField`** |
 | Account form / card | `AccountForm`, `AccountCard`, `buildAccountInput`, `EmojiIcon` |
 | Confirm / notice | `WarningDialog`, `useNoticeDialog` |
-| Manage lists | `ManageListToolbar`, `ManageSortableList`, `manageListStyles`, `useManageSortableList` |
+| Manage lists | `ManageListToolbar`, `ManageSortableList`, `manageListStyles`, `useManageSortableList`, `useReorderWriteChain` |
 | Master create/edit modal | `MasterEditorModal` (name + optional emoji + soft footer) |
 | Money display | `MoneyText` |
-| Multi-select pills | `OverflowPillRow` (tags multi-select on txn form later) |
+| Multi-select pills | `OverflowPillRow` / `MultiSelectPillRow` (tags on txn form) |
 | Emoji normalize | `ui/emoji/masterEmoji.ts` |
 | Tab bar | `FloatingTabBar` (allowlist routes only) |
-| Domain | `domain/money`, `domain/dates`, `domain/listOrder`, `domain/masters` |
+| Domain | `domain/money`, `domain/dates`, `domain/listOrder` (`planAlphabeticalListOrder`), `domain/masters` |
 | Storage | `storage/local` — accounts, accountTypes, profile, categories, subcategories, paymentModes, tags, payees, masterSeeds, ensureMasters, denseSortUpdate, dbWrite |
 | Mode | `storage/mode` — AsyncStorage gate + `DataModeContext` |
 
@@ -2148,4 +2177,4 @@ Phase A coding is **underway** against this PRD. Further product changes still r
 
 Suggested phrase for new large work: **“Looks good, build it”** (or section numbers to correct, especially §6.4 / §9 / §12.7 / §12.10 / §27–§28).
 
-*End of PRD v4.17*
+*End of PRD v4.18*

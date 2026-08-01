@@ -1,14 +1,14 @@
 /**
  * Categories storage (PRD §12.7, §27.6).
  * System Others (income + expense): reorderable, not editable/deletable.
- * Scope: Global by default; pass accountId for Individual (ticket 06).
+ * Scope: Global by default; pass accountId for Account-wise (ticket 06).
  */
 
 import { z } from 'zod';
 
 import {
-  applyAlphabeticalSortOrders,
   nextSortOrder,
+  planAlphabeticalListOrder,
   type SortDirection,
 } from '@/domain/listOrder';
 import {
@@ -121,7 +121,7 @@ export async function getCategory(
   return row ? mapRow(row) : null;
 }
 
-/** System Others for a kind (global or per-account when Individual). */
+/** System Others for a kind (global or per-account when Account-wise). */
 export async function getOthersCategory(
   db: AppDatabase,
   userId: string,
@@ -204,8 +204,8 @@ export async function createCategory(
 }
 
 /**
- * Ensure system Others for one account when categories are Individual.
- * Used on new account create and after Global→Individual conversion gaps.
+ * Ensure system Others for one account when categories are Account-wise.
+ * Used on new account create and after Global→Account-wise conversion gaps.
  */
 export async function ensureSystemOthersForAccount(
   db: AppDatabase,
@@ -441,9 +441,8 @@ export async function reorderCategories(
 }
 
 /**
- * A→Z / Z→A rewrite.
- * When kind is set, only that kind is sorted.
- * When kind is omitted, each kind is sorted independently (sort_order is per kind).
+ * A→Z / Z→A rewrite — same domain plan + dense reorder as every other list.
+ * When kind is omitted, sort_order is independent per kind (`getPartitionKey`).
  */
 export async function sortCategoriesAlphabetically(
   db: AppDatabase,
@@ -451,29 +450,30 @@ export async function sortCategoriesAlphabetically(
   direction: SortDirection,
   opts?: CategoryListOpts,
 ): Promise<Category[]> {
-  if (opts?.kind) {
-    const categories = await listCategories(db, userId, opts);
-    const orderedIds = applyAlphabeticalSortOrders(
-      categories,
-      (c) => c.id,
-      (c) => c.name,
-      direction,
-    ).map((a) => a.id);
-    await reorderCategories(db, userId, orderedIds);
-    return listCategories(db, userId, opts);
-  }
+  const categories = await listCategories(db, userId, opts);
+  const { rows, orderedIdGroups } = planAlphabeticalListOrder(categories, {
+    getId: (c) => c.id,
+    getSortKey: (c) => c.name,
+    direction,
+    // Per-kind dense order only when listing both kinds together.
+    getPartitionKey: opts?.kind ? undefined : (c) => c.kind,
+  });
 
-  for (const kind of ['expense', 'income'] as const) {
-    const categories = await listCategories(db, userId, { ...opts, kind });
-    const orderedIds = applyAlphabeticalSortOrders(
-      categories,
-      (c) => c.id,
-      (c) => c.name,
-      direction,
-    ).map((a) => a.id);
-    await reorderCategories(db, userId, orderedIds);
-  }
-  return listCategories(db, userId, opts);
+  await runDbWrite(async () => {
+    for (const orderedIds of orderedIdGroups) {
+      if (orderedIds.length === 0) continue;
+      const update = buildDenseSortOrderUpdate(
+        'categories',
+        'id',
+        orderedIds,
+        userId,
+      );
+      if (!update) continue;
+      await db.runAsync(update.sql, ...update.params);
+    }
+  });
+
+  return rows;
 }
 
 /**

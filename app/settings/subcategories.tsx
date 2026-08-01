@@ -4,8 +4,8 @@
  * categoryId scroll/highlight stay local.
  */
 
-import { useFocusEffect, useLocalSearchParams, useNavigation } from 'expo-router';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Keyboard,
@@ -22,6 +22,7 @@ import Animated, {
 import type { SortableGridDragEndParams } from 'react-native-sortables';
 import { AppPressable } from '@/ui/components/AppPressable';
 
+import { planAlphabeticalListOrder } from '@/domain/listOrder';
 import type { CategoryKind } from '@/domain/masters';
 import {
   countTransactionsUsingSubcategory,
@@ -32,7 +33,6 @@ import {
   listCategories,
   openAppDatabase,
   reorderSubcategories,
-  sortSubcategoriesAlphabetically,
   updateSubcategory,
   type Category,
   type Subcategory,
@@ -58,6 +58,9 @@ import { resolveMasterEmoji } from '@/ui/emoji/masterEmoji';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
 import { useReorderWriteChain } from '@/ui/hooks/useReorderWriteChain';
 import { MasterAccountPicker } from '@/ui/masters/MasterAccountPicker';
+import type { StackPathSegment } from '@/ui/navigation/StackPathTitle';
+import { useAccountPathSegment } from '@/ui/navigation/useAccountPathTitle';
+import { useStackPathTitle } from '@/ui/navigation/useStackPathTitle';
 import {
   colors,
   fonts,
@@ -81,7 +84,6 @@ type Group = {
 const getId = (row: Subcategory) => row.id;
 
 export default function SubcategoriesScreen() {
-  const navigation = useNavigation();
   const { userId } = useDataMode();
   const { showNotice, showError, noticeDialog } = useNoticeDialog();
   const params = useLocalSearchParams<{
@@ -119,9 +121,18 @@ export default function SubcategoriesScreen() {
     txnCount: number;
   } | null>(null);
 
-  useLayoutEffect(() => {
-    navigation.setOptions({ title: 'Subcategories' });
-  }, [navigation]);
+  // Nested under Categories: Categories › [Account] › Subcategories
+  const accountPathSeg = useAccountPathSegment(accountId);
+  const pathSegments = useMemo((): StackPathSegment[] => {
+    // Account picker is the root of this hop — keep single title.
+    if (needsAccountPicker) return [{ label: 'Subcategories' }];
+    const segs: StackPathSegment[] = [{ label: 'Categories' }];
+    if (accountPathSeg) segs.push(accountPathSeg);
+    segs.push({ label: 'Subcategories' });
+    return segs;
+  }, [needsAccountPicker, accountPathSeg]);
+
+  useStackPathTitle(pathSegments);
 
   const scopeOpts = accountId ? { accountId } : undefined;
 
@@ -131,14 +142,14 @@ export default function SubcategoriesScreen() {
     try {
       const db = await openAppDatabase();
       // Prefer category scope for Option A parent path; subcategory scope alone
-      // also requires account when Individual.
+      // also requires account when Account-wise.
       const [catScope, subScope] = await Promise.all([
         getMasterScope(db, userId, 'category'),
         getMasterScope(db, userId, 'subcategory'),
       ]);
-      const individual =
-        catScope === 'individual' || subScope === 'individual';
-      if (individual && !accountId) {
+      const isAccountWise =
+        catScope === 'account_wise' || subScope === 'account_wise';
+      if (isAccountWise && !accountId) {
         setNeedsAccountPicker(true);
         setCategories([]);
         setSubs([]);
@@ -148,11 +159,11 @@ export default function SubcategoriesScreen() {
       // Parents follow category scope; subs follow subcategory (or category when
       // category conversion cloned subs with account_id).
       const catListOpts =
-        catScope === 'individual' && accountId
+        catScope === 'account_wise' && accountId
           ? { accountId }
           : undefined;
       const subListOpts =
-        (subScope === 'individual' || catScope === 'individual') && accountId
+        (subScope === 'account_wise' || catScope === 'account_wise') && accountId
           ? { accountId }
           : undefined;
       const [cats, allSubs] = await Promise.all([
@@ -304,24 +315,31 @@ export default function SubcategoriesScreen() {
 
   async function runAz(direction: 'asc' | 'desc') {
     if (!userId || busy) return;
-    setBusy(true);
     setError(null);
+
+    // Visible parents only; each parent is its own sort partition (app-wide plan).
+    const visibleParentIds = new Set(groups.map((g) => g.category.id));
+    const visibleSubs = subs.filter((s) => visibleParentIds.has(s.categoryId));
+    const hiddenSubs = subs.filter((s) => !visibleParentIds.has(s.categoryId));
+    const plan = planAlphabeticalListOrder(visibleSubs, {
+      getId: (s) => s.id,
+      getSortKey: (s) => s.name,
+      direction,
+      getPartitionKey: (s) => s.categoryId,
+    });
+    setSubs([...hiddenSubs, ...plan.rows]);
+
+    setBusy(true);
     try {
       await awaitPendingWrites();
       const db = await openAppDatabase();
-      for (const g of groups) {
-        if (g.subs.length === 0) continue;
-        await sortSubcategoriesAlphabetically(
-          db,
-          userId,
-          g.category.id,
-          direction,
-          scopeOpts,
-        );
+      for (const ids of plan.orderedIdGroups) {
+        if (ids.length === 0) continue;
+        await reorderSubcategories(db, userId, ids);
       }
-      await load();
     } catch (e) {
       showError('Could not sort', e);
+      await load();
     } finally {
       setBusy(false);
     }
@@ -431,6 +449,9 @@ export default function SubcategoriesScreen() {
       <MasterAccountPicker
         entityLabel="subcategories"
         listPath="/settings/subcategories"
+        masterType="subcategory"
+        countSingular="subcategory"
+        countPlural="subcategories"
       />
     );
   }
@@ -604,6 +625,7 @@ export default function SubcategoriesScreen() {
         showIcon
         icon={editIcon}
         onChangeIcon={setEditIcon}
+        extraSnapshot={{ categoryId: editCategoryId }}
         busy={busy}
         showDelete={editor?.mode === 'edit'}
         onCancel={() => setEditor(null)}

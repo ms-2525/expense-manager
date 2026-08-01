@@ -26,6 +26,9 @@ export default function TabsLayout() {
 
   return (
     <Tabs
+      // Keep tab scenes mounted so fade swaps settled UI (avoids remount →
+      // spinner → dense layout races that feel like intermittent jitter).
+      detachInactiveScreens={false}
       tabBar={(props) => (
         <FloatingTabBar {...(props as unknown as FloatingTabBarProps)} />
       )}
@@ -48,6 +51,13 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
+        name="transactions"
+        options={{
+          title: 'Transactions',
+          tabBarLabel: 'Transactions',
+        }}
+      />
+      <Tabs.Screen
         name="settings"
         options={{
           title: 'Settings',
@@ -56,7 +66,7 @@ export default function TabsLayout() {
       />
       {/*
         Accounts live under Settings → Masters. Keep route for redirects only —
-        never show in the tab bar (future bar: Home · Settings · CC Tracker).
+        never show in the tab bar (future: CC Tracker).
       */}
       <Tabs.Screen
         name="accounts"

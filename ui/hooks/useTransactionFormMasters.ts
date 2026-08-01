@@ -55,6 +55,13 @@ export type UseTransactionFormMastersOptions = {
   previewNextDisplayId?: boolean;
   /** When set, loads the transaction once (edit screen). */
   transactionId?: string;
+  /** Pre-fill refund link when adding from original detail. */
+  linkedToId?: string;
+  /**
+   * When false, skip SQLite work (keep JS free during enter animation).
+   * Default true. New/edit pass enter-ready so masters load after the sheet settles.
+   */
+  enabled?: boolean;
 };
 
 function listOpts(scope: MasterScope) {
@@ -64,7 +71,12 @@ function listOpts(scope: MasterScope) {
 export function useTransactionFormMasters(
   options: UseTransactionFormMastersOptions = {},
 ) {
-  const { previewNextDisplayId = false, transactionId } = options;
+  const {
+    previewNextDisplayId = false,
+    transactionId,
+    linkedToId,
+    enabled = true,
+  } = options;
   const { userId } = useDataMode();
 
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -84,11 +96,15 @@ export function useTransactionFormMasters(
     useState<AmountDisplayFormat>(DEFAULT_AMOUNT_DISPLAY_FORMAT);
   const [nextDisplayId, setNextDisplayId] = useState<string | null>(null);
   const [transaction, setTransaction] = useState<Transaction | null>(null);
+  const [linkedOriginal, setLinkedOriginal] = useState<Transaction | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   useFocusEffect(
     useCallback(() => {
+      if (!enabled) {
+        return;
+      }
       let cancelled = false;
       (async () => {
         if (!userId) {
@@ -125,6 +141,9 @@ export function useTransactionFormMasters(
             transactionId
               ? getTransaction(db, userId, transactionId)
               : Promise.resolve(null),
+            linkedToId
+              ? getTransaction(db, userId, linkedToId)
+              : Promise.resolve(null),
           ]);
 
           const [
@@ -138,6 +157,7 @@ export function useTransactionFormMasters(
             profile,
             upcomingId,
             txnRow,
+            linkedToRow,
           ] = await masterLoads;
 
           if (cancelled) return;
@@ -149,6 +169,8 @@ export function useTransactionFormMasters(
             return;
           }
 
+          // Single paint after load — React 18 batches these; keep updates
+          // contiguous so we do not thrash the form screen mid-mount.
           setAccounts(accts);
           setCategories(cats);
           setSubcategories(subs);
@@ -162,6 +184,18 @@ export function useTransactionFormMasters(
           }
           if (txnRow) {
             setTransaction((prev) => prev ?? txnRow);
+          }
+          if (linkedToRow) {
+            setLinkedOriginal(linkedToRow);
+          } else if (txnRow?.linkedTransactionId) {
+            const original = await getTransaction(
+              db,
+              userId,
+              txnRow.linkedTransactionId,
+            );
+            if (!cancelled && original) setLinkedOriginal(original);
+          } else {
+            setLinkedOriginal(null);
           }
           if (profile) {
             setCurrencySymbol(profile.currencySymbol);
@@ -183,7 +217,7 @@ export function useTransactionFormMasters(
       return () => {
         cancelled = true;
       };
-    }, [userId, previewNextDisplayId, transactionId]),
+    }, [enabled, userId, previewNextDisplayId, transactionId, linkedToId]),
   );
 
   return {
@@ -201,6 +235,7 @@ export function useTransactionFormMasters(
     amountDisplayFormat,
     nextDisplayId,
     transaction,
+    linkedOriginal,
     loading,
     loadError,
   };

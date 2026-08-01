@@ -1,6 +1,6 @@
 /**
  * Settings → Masters → Tags (PRD §12.3 / §12.9).
- * Option A: Individual → account picker first (ticket 06).
+ * Option A: Account-wise → account picker first (ticket 06).
  */
 
 import { useLocalSearchParams } from 'expo-router';
@@ -55,11 +55,21 @@ export default function TagsScreen() {
 
   if (needsAccountPicker) {
     return (
-      <MasterAccountPicker entityLabel="tags" listPath="/settings/tags" />
+      <MasterAccountPicker
+        entityLabel="tags"
+        listPath="/settings/tags"
+        masterType="tag"
+        countSingular="tag"
+        countPlural="tags"
+      />
     );
   }
 
   return (
-    <SimpleMasterManageScreen config={config} accountId={accountId ?? null} />
+    <SimpleMasterManageScreen
+      config={config}
+      accountId={accountId ?? null}
+      pathRoot="Tags"
+    />
   );
 }

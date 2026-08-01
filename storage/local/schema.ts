@@ -9,11 +9,15 @@ export const DATABASE_NAME = 'expense_manager.db';
  * v4: account_types + accounts.type free-text nullable (ticket 03b)
  * v5: sort_order on masters (categories, subcategories, payment_modes, tags, payees)
  * v6: emoji icon on subcategories + payees; masters use emoji (not Ionicons keys)
- * v7: cashback_rates master (percent_bp; Global path; account_id ready for Individual)
+ * v7: cashback_rates master (percent_bp; Global path; account_id ready for Account-wise)
  * v8: time_display_format (12h / 24h UI only; storage stays HH:mm)
- * v9: Individual unique indexes on masters (account_id NOT NULL) — ticket 06
+ * v9: Account-wise unique indexes on masters (account_id NOT NULL) — ticket 06
+ * v10: master scope value rename individual → account_wise (UI: Account-wise)
+ * v11: home_period_anchor (restore stepped day/week/month/year windows) — ticket 08
+ * v12: transactions.status allows `sms`; nullable `sms_body`
+ *     (dev: wipe local DB — no alter migration; CREATE TABLE is source of truth)
  */
-export const SCHEMA_VERSION = 9;
+export const SCHEMA_VERSION = 12;
 
 export const PHASE_A_TABLES = [
   'user_profile',
@@ -59,6 +63,7 @@ export function getCreateStatements(): string[] {
         CHECK (home_period_type IN ('day', 'week', 'month', 'year', 'custom')),
       home_period_custom_start TEXT,
       home_period_custom_end TEXT,
+      home_period_anchor TEXT,
       pin_hash TEXT,
       lifetime_creates_used INTEGER NOT NULL DEFAULT 0,
       lifetime_creates_limit INTEGER NOT NULL DEFAULT 100,
@@ -139,7 +144,7 @@ export function getCreateStatements(): string[] {
         CHECK (master_type IN (
           'category', 'subcategory', 'payment_mode', 'tag', 'payee', 'cashback_rate'
         )),
-      scope TEXT NOT NULL CHECK (scope IN ('global', 'individual')),
+      scope TEXT NOT NULL CHECK (scope IN ('global', 'account_wise')),
       updated_at TEXT NOT NULL,
       UNIQUE (user_id, master_type)
     )`,
@@ -249,7 +254,7 @@ export function getCreateStatements(): string[] {
     /**
      * Cashback % quick-picks (master). Transactions store cashback_percent_bp
      * (the number), not a FK — editing/deleting a rate never rewrites history.
-     * account_id NULL = Global; non-null reserved for Individual scope later.
+     * account_id NULL = Global; non-null reserved for Account-wise scope.
      */
     `CREATE TABLE IF NOT EXISTS cashback_rates (
       id TEXT PRIMARY KEY NOT NULL,
@@ -333,7 +338,9 @@ export function getCreateStatements(): string[] {
       linked_transaction_id TEXT REFERENCES transactions(id),
       is_reconciled INTEGER NOT NULL DEFAULT 0 CHECK (is_reconciled IN (0, 1)),
       status TEXT NOT NULL DEFAULT 'manual'
-        CHECK (status IN ('manual', 'recurring')),
+        CHECK (status IN ('manual', 'recurring', 'sms')),
+      /** Full raw SMS while attached; null if none / detached (PRD-sms). */
+      sms_body TEXT,
       recurring_template_id TEXT REFERENCES recurring_templates(id),
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL

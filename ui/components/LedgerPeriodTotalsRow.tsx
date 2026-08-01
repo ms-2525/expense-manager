@@ -41,32 +41,45 @@ function formatCell(
   };
 }
 
-/** Day header: Net amount only (next to the date pill). */
+/** Day header: Net amount only (next to the date pill), in a polarity pill. */
 function InlineTotals({
   totals,
   currencySymbol,
   amountDisplayFormat,
 }: Omit<LedgerPeriodTotalsRowProps, 'density'>) {
-  const net = formatCell(
+  const formatted = formatMoneyMinor(
     totals.netMinor,
-    totals.netCount,
     currencySymbol,
     amountDisplayFormat,
   );
+  const role = moneyColorRoleForMinor(formatted.minor);
+  const label = `Net ${formatted.text} (${totals.netCount})`;
+
+  const pillTone =
+    role === 'positive'
+      ? styles.netPillPositive
+      : role === 'negative'
+        ? styles.netPillNegative
+        : styles.netPillZero;
+  const textTone =
+    role === 'positive'
+      ? styles.netPillTextPositive
+      : role === 'negative'
+        ? styles.netPillTextNegative
+        : styles.netPillTextZero;
 
   return (
     <View style={styles.inlineWrap}>
-      <Text
-        style={styles.inlineRoot}
-        numberOfLines={1}
-        adjustsFontSizeToFit
-        minimumFontScale={0.7}
-      >
-        <Text style={styles.inlineLabel}>Net </Text>
-        <Text style={{ color: net.color, fontFamily: fonts.semibold }}>
-          {net.text}
+      <View style={[styles.netPill, pillTone]}>
+        <Text
+          style={[styles.netPillText, textTone]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.7}
+        >
+          {label}
         </Text>
-      </Text>
+      </View>
     </View>
   );
 }
@@ -242,19 +255,47 @@ const styles = StyleSheet.create({
   gridValueCompact: {
     fontSize: fontSize['2xs'],
   },
+  /** Sizes to content so the day-header bridge can fill the gap. */
   inlineWrap: {
-    flex: 1,
+    flexShrink: 1,
     minWidth: 0,
+    maxWidth: '55%',
+    alignItems: 'flex-end',
+    justifyContent: 'center',
   },
-  inlineRoot: {
-    fontSize: Math.round(fontSize['2xs'] * 1.15),
-    fontFamily: fonts.medium,
-    color: colors.textSoft,
-    textAlign: 'right',
+  /** Matches ledger day date pill chrome for zero / neutral net. */
+  netPill: {
+    flexShrink: 1,
+    maxWidth: '100%',
+    borderRadius: radii.pill,
+    paddingHorizontal: space[10],
+    paddingVertical: space[4],
+    borderWidth: 1,
   },
-  inlineLabel: {
-    fontFamily: fonts.medium,
+  netPillZero: {
+    backgroundColor: colors.surface,
+    borderColor: colors.strokeStrong,
+  },
+  netPillNegative: {
+    backgroundColor: moneyFlow.expense.soft,
+    borderColor: moneyFlow.expense.border,
+  },
+  netPillPositive: {
+    backgroundColor: moneyFlow.income.soft,
+    borderColor: moneyFlow.income.border,
+  },
+  netPillText: {
+    fontFamily: fonts.semibold,
     fontSize: Math.round(fontSize.xs * 1.15),
-    color: colors.textMuted,
+    includeFontPadding: false,
+  },
+  netPillTextZero: {
+    color: colors.textSoft,
+  },
+  netPillTextNegative: {
+    color: colors.moneyNegative,
+  },
+  netPillTextPositive: {
+    color: colors.moneyPositive,
   },
 });

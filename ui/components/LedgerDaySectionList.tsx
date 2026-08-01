@@ -1,0 +1,101 @@
+/**
+ * Shared day-sectioned transaction list chrome (account ledger + Global tab).
+ */
+
+import { forwardRef, type ReactElement, type Ref } from 'react';
+import {
+  SectionList,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  type SectionListProps,
+  StyleSheet,
+  View,
+  type ViewStyle,
+} from 'react-native';
+
+import type { LedgerDaySection, LedgerDaySectionLine } from '@/ui/components/ledgerDaySections';
+import { LedgerDaySectionHeader } from '@/ui/components/LedgerDaySectionHeader';
+import type { AmountDisplayFormat } from '@/domain/money';
+import { layout, space } from '@/ui/theme/tokens';
+
+type LedgerDaySectionListProps<T extends LedgerDaySectionLine> = {
+  sections: LedgerDaySection<T>[];
+  keyExtractor: (item: T) => string;
+  renderItem: (info: { item: T }) => ReactElement | null;
+  currencySymbol: string;
+  amountDisplayFormat: AmountDisplayFormat;
+  ListHeaderComponent?: SectionListProps<T>['ListHeaderComponent'];
+  ListEmptyComponent?: SectionListProps<T>['ListEmptyComponent'];
+  ListFooterComponent?: SectionListProps<T>['ListFooterComponent'];
+  contentContainerStyle?: ViewStyle | ViewStyle[];
+  style?: ViewStyle | ViewStyle[];
+  onScroll?: (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
+  scrollEventThrottle?: number;
+  /** When true, list bleeds horizontally like account ledger txn list. */
+  bleedHorizontal?: boolean;
+};
+
+function LedgerDaySectionListInner<T extends LedgerDaySectionLine>(
+  {
+    sections,
+    keyExtractor,
+    renderItem,
+    currencySymbol,
+    amountDisplayFormat,
+    ListHeaderComponent,
+    ListEmptyComponent,
+    ListFooterComponent,
+    contentContainerStyle,
+    style,
+    onScroll,
+    scrollEventThrottle = 16,
+    bleedHorizontal = false,
+  }: LedgerDaySectionListProps<T>,
+  ref: Ref<SectionList<T>>,
+) {
+  return (
+    <SectionList
+      ref={ref}
+      style={[bleedHorizontal ? styles.listBleed : null, style]}
+      sections={sections}
+      keyExtractor={keyExtractor}
+      stickySectionHeadersEnabled={false}
+      onScroll={onScroll}
+      scrollEventThrottle={scrollEventThrottle}
+      ListHeaderComponent={ListHeaderComponent}
+      ListEmptyComponent={ListEmptyComponent}
+      ListFooterComponent={ListFooterComponent}
+      contentContainerStyle={contentContainerStyle}
+      renderSectionHeader={({ section }) => (
+        <LedgerDaySectionHeader
+          title={section.title}
+          totals={section.totals}
+          currencySymbol={currencySymbol}
+          amountDisplayFormat={amountDisplayFormat}
+        />
+      )}
+      ItemSeparatorComponent={() => <View style={styles.txnDivider} />}
+      renderItem={renderItem}
+    />
+  );
+}
+
+export const LedgerDaySectionList = forwardRef(LedgerDaySectionListInner) as <
+  T extends LedgerDaySectionLine,
+>(
+  props: LedgerDaySectionListProps<T> & {
+    ref?: Ref<SectionList<T>>;
+  },
+) => ReactElement | null;
+
+const styles = StyleSheet.create({
+  listBleed: {
+    marginHorizontal: -layout.screenHorizontalPadding,
+  },
+  txnDivider: {
+    height: StyleSheet.hairlineWidth * 2,
+    backgroundColor: 'rgba(197, 208, 224, 0.28)',
+    marginHorizontal: layout.screenHorizontalPadding + space[12],
+    marginVertical: space[6],
+  },
+});

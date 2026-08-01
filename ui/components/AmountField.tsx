@@ -1,11 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useState } from 'react';
-import {Text,
-  View,
-} from 'react-native';
+import { useMemo, useState } from 'react';
+import { Text, View } from 'react-native';
 import { AppPressable } from '@/ui/components/AppPressable';
 
-import { type AmountDisplayFormat } from '@/domain/money';
+import {
+  formatAmountFieldDisplay,
+  type AmountDisplayFormat,
+} from '@/domain/money';
 import { AmountCalculator } from '@/ui/components/AmountCalculator';
 import { FieldLabel } from '@/ui/components/FieldLabel';
 import { fieldStyles } from '@/ui/components/fieldStyles';
@@ -14,11 +15,19 @@ import { colors, iconSize } from '@/ui/theme/tokens';
 type AmountFieldProps = {
   label: string;
   value: string;
+  /** Settings amount format — drives closed display + calculator chrome. */
   amountDisplayFormat: AmountDisplayFormat;
   currencySymbol?: string;
   hint?: string;
   required?: boolean;
   editable?: boolean;
+  /** When true, omit bottom margin (row owns spacing). */
+  compact?: boolean;
+  /**
+   * Shown when `value` is empty. Default `0.00` (required form amounts).
+   * Filter min/max uses `Any`.
+   */
+  emptyDisplay?: string;
   /**
    * Calculator icon color (e.g. moneyFlow income/expense/transfer solid).
    * Defaults to primary blue on account / neutral forms.
@@ -35,6 +44,7 @@ type AmountFieldProps = {
 
 /**
  * Amount display row — tap opens the calculator (PRD §9.2c).
+ * Closed value always uses Settings amount format (Indian / Western / none).
  * No system decimal keyboard as primary entry.
  */
 export function AmountField({
@@ -45,14 +55,18 @@ export function AmountField({
   hint,
   required = false,
   editable = true,
+  compact = false,
+  emptyDisplay = '0.00',
   accentColor = colors.primaryBright,
   onChangeValue,
   onRequestCalculator,
 }: AmountFieldProps) {
   const [calcOpen, setCalcOpen] = useState(false);
-  // All amount formats use two decimals; third preset only drops comma grouping.
-  const display = value.trim() ? value : '0.00';
-  const empty = !value.trim();
+  const { text: display, empty } = useMemo(
+    () =>
+      formatAmountFieldDisplay(value, amountDisplayFormat, emptyDisplay),
+    [value, amountDisplayFormat, emptyDisplay],
+  );
   const hostExternally = onRequestCalculator != null;
 
   function openCalculator() {
@@ -65,7 +79,7 @@ export function AmountField({
   }
 
   return (
-    <View style={fieldStyles.wrap}>
+    <View style={[fieldStyles.wrap, compact && fieldStyles.wrapDense]}>
       <FieldLabel label={label} hint={hint} required={required} />
       <AppPressable
         accessibilityRole="button"

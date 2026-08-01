@@ -9,9 +9,9 @@
 | **App name (UI)** | `Expense Manager` (`ui/branding.ts` → `APP_NAME`) |
 | **Stack** | Expo ~57 (RN) · TypeScript · Expo Router · NativeWind · expo-sqlite · Manrope · Zod · date-fns |
 | **Data path today** | **Offline SQLite only** (Online mode is selectable but not cloud-wired) |
-| **Schema** | `SCHEMA_VERSION = 9` (`storage/local/schema.ts`) |
-| **Last inventory** | 2026-07-31 (ticket **06** master scope Global ↔ Individual + Option A manage) |
-| **Related** | Requirements: `PRD/PRD.md` **v4.17** · UI: §28 · Depth map: §6.4 · Working UI notes: `prototype/ui-screens/UI_DECISIONS.md` |
+| **Schema** | `SCHEMA_VERSION = 12` (`storage/local/schema.ts`) — `transactions.status` allows `sms`; nullable `sms_body`. Dev: wipe local DB to pick up DDL (no alter migration). |
+| **Last inventory** | 2026-08-01 (ticket **08a**: shared transaction search + filters) |
+| **Related** | Requirements: `PRD/PRD.md` **v4.18** · UI: §28 · Depth map: §6.4 · Working UI notes: `prototype/ui-screens/UI_DECISIONS.md` |
 | **PRD policy** | **`PRD/PRD.md` §0.1** — this file is the **only** as-built inventory; **must be updated** whenever user-visible behaviour ships. Feature is not done without that update. |
 
 ---
@@ -35,24 +35,27 @@ Legend: **Shipped** = usable in app · **Partial** = UI or domain only · **Stub
 | Offline / Online **choice** | **Partial** | Onboarding saves mode; Online has no Supabase auth/sync yet |
 | Accounts CRUD + opening + as-of | **Shipped** | Delete = two-step WarningDialog |
 | Account types CRUD + card flag | **Shipped** | System types cannot delete |
-| List order A→Z / Z→A / drag | **Shipped** | Accounts, types, all master lists (subs within parent) |
+| List order A→Z / Z→A / drag | **Shipped** | Accounts, types, all master lists (subs within parent). **A→Z = same path as drag:** domain plan → paint immediately → dense `reorder` (not a separate “wait on DB then re-list” path) |
 | Display date / amount formats | **Shipped** | Detail screens; auto-save on tap; load failure + Retry; save rolls back |
 | Settings IA (groups → tiles) | **Shipped** | Data / Display / Masters / Coming soon |
-| Masters: categories + subs | **Shipped** | Global **or Individual** (scope switch); Others protected; **emoji** icons; subs **grouped by parent** |
-| Masters: modes / tags / payees | **Shipped** | Global **or Individual**; modes/payees emoji; tags name-only (**UI `#` prefix**, DB bare name); empty tags/payees until user adds |
-| Masters: cashback rates | **Shipped** | Global **or Individual**; `percent_bp` identity; starters 1–5%; txs store number not FK; chips + free type on form; live cashback ₹ |
+| Masters: categories + subs | **Shipped** | Global **or Account-wise** (scope switch); Others protected; **emoji** icons; subs **grouped by parent** |
+| Masters: modes / tags / payees | **Shipped** | Global **or Account-wise**; modes/payees emoji; tags name-only (**UI `#` prefix**, DB bare name); empty tags/payees until user adds |
+| Masters: cashback rates | **Shipped** | Global **or Account-wise**; `percent_bp` identity; starters 1–5%; txs store number not FK; chips + free type on form; live cashback ₹ |
 | Unified emoji icons | **Shipped** | `EmojiIconField` + `ui/emoji/masterEmoji`; **storage write** also normalizes via `normalizeMasterIcon` |
-| Shared manage-list chrome | **Shipped** | `ManageListToolbar`, `ManageSortableList` (gradient rows: custom vs system), `useManageSortableList`, `useReorderWriteChain`, `MasterEditorModal`, `SimpleMasterManageScreen` (tags/payees/modes/cashback rates) |
+| Shared manage-list chrome | **Shipped** | `ManageListToolbar`, `ManageSortableList` (gradient rows: custom vs system), `useManageSortableList` (inject `getSortKey` / optional partition + `reorder`), `useReorderWriteChain`, `MasterEditorModal`, `SimpleMasterManageScreen` (tags/payees/modes/cashback rates) |
 | Starter seeds | **Shipped** | Categories + payment modes (emoji) + cashback rates 1–5% + system Others/types |
-| Home overview + account cards | **Partial** | Balances = domain running balance; period UI local; period I/E/T stats still zeros |
+| Home overview + account cards | **Shipped** | Period dropdown + `<>` steppers; real I/E/T stats; period remembered on profile |
+| Transactions tab (global recent) | **Shipped** | Tab **Home · Transactions · Settings**; ledger-style rows with account context |
+| Currency + FY settings | **Shipped** | Editable currency symbol/code; FY start month (drives Current financial year) |
+| Home / global search entry | **Shipped** | Full-screen `/transactions/search` — fuzzy notes+T-id + full filter sheet |
 | Amount calculator screen | **Shipped** | Tap any `AmountField` → full-screen calc (+ − × ÷, ±, tick/cross); domain-safe eval |
-| Transactions / transfers / ledger | **Shipped** | Offline CRUD; T-ids; per-account ledger (By month + Recent); dual-account transfers |
+| Transactions / transfers / ledger | **Shipped** | Offline CRUD; T-ids; per-account ledger (By month + Recent); dual-account transfers; schema supports `status=sms` + `sms_body` (SMS UI later) |
 | Recurring | **Not built** | Schema table exists |
 | Excel import/export | **Not built** | |
-| Master Global/Individual scope | **Shipped** | Settings → **Master scope** (six toggles). Conversions clone/merge + re-point FKs (cashback no tx rewrite). **Option A:** Individual manage = tile → choose account → list; form resolves by §12.8 owner account; gears deep-link with `accountId` when known |
+| Master Global/Account-wise scope | **Shipped** | Settings → **Master scope** (**five** toggles: categories & subcategories share one). Conversions clone/merge + re-point FKs (cashback no tx rewrite). **Option A:** Account-wise manage = tile → choose account → list; form resolves by §12.8 owner account; gears deep-link with `accountId` when known |
 | Online auth + sync | **Not built** | Mode flag only |
-| Freemium / PIN / FY edit | **Not built** | Coming soon tiles |
-| Search | **Stub** | Alert on Home search icon |
+| Freemium / PIN | **Not built** | Coming soon tile (PIN) |
+| Transaction search + filters | **Shipped** | Shared host: Home, Transactions tab, account ledger (account pre-selected), form link picker |
 
 ---
 
@@ -82,16 +85,16 @@ Legend: **Shipped** = usable in app · **Partial** = UI or domain only · **Stub
 ├── amount-format
 ├── accounts
 ├── account-types
-├── categories             (?accountId= when Individual)
+├── categories             (?accountId= when Account-wise)
 ├── subcategories          (grouped by parent; ?categoryId= & ?accountId=)
 ├── payment-modes
 ├── tags
 ├── payees
 ├── cashback-rates
-└── master-scope           (six Global/Individual switches)
+└── master-scope           (five Global/Account-wise switches; cat+sub paired)
 ```
 
-**Tab bar (visible):** Home · Settings only.  
+**Tab bar (visible):** Home · Transactions · Settings.  
 **Future tab (not coded):** CC Tracker.  
 **Deep link legacy:** Tab `accounts` redirects to Settings → Accounts.
 
@@ -123,16 +126,16 @@ Vocabulary matches **PRD §6.4** (module / interface / seam / depth).
 |--------|----------------------------------|----------------------|
 | `domain/money` | minor units, amount formats, **running balance**, **calculator eval**, `currentBalanceMinor`, `formatMoneyMinor` | Signed deltas §9.3; left-to-right calc; grouping |
 | `domain/dates` | ISO ↔ display, statement period, payment grace | Civil calendar, clamp, weekday |
-| `domain/listOrder` | dense assign, alphabetical rewrite, next order | Pure list math |
+| `domain/listOrder` | dense assign, `planAlphabeticalListOrder` (flat + partitioned), next order | Pure list math — single A→Z plan for UI + storage |
 | `domain/masters` | Others guards, subcategory↔category match, **scope** (owner account, filter, merge identity, warnings) | Invariants only — no SQL |
-| `storage/local/*` entities | `list/create/update/delete/reorder/sort*` + impact counts; optional `accountId` / `allAccounts` | Zod at write, uniques, cascades, dense sort SQL |
-| `storage/local/masterScope` + `masterScopeConversion` | six scope rows; Global↔Individual clone/merge + FK re-point (cashback rows only) | Transactional convert; no silent partial |
-| `storage/local/simpleMasters` | shared list/get/create/update/reorder/A→Z for tags · payees · payment modes | Entity modules keep delete cascades + messages |
+| `storage/local/*` entities | `list/create/update/delete/reorder` + impact counts; optional `accountId` / `allAccounts`; thin `sort*Alphabetically` = plan + reorder (tests / API) | Zod at write, uniques, cascades, dense sort SQL |
+| `storage/local/masterScope` + `masterScopeConversion` | six scope rows in DB; **five** product switches (category+subcategory always convert together); Global↔Account-wise clone/merge + FK re-point (cashback rows only); scope value `account_wise` | Transactional convert; no silent partial |
+| `storage/local/simpleMasters` | shared list/get/create/update/reorder (+ thin A→Z via domain plan) for tags · payees · payment modes | Entity modules keep delete cascades + messages |
 | `storage/local/normalizeMasterIcon` | one grapheme or null at write | Reuses `normalizeMasterEmoji` rules (legacy Ionicon map) |
 | `storage/local/dbWrite` | `runDbWrite`, `withDbTransaction` | Serial write queue; safe txn rollback |
 | `storage/local/denseSortUpdate` | `buildDenseSortOrderUpdate` | Whitelisted tables |
 | `storage/local/sqliteErrors` | `isUniqueConstraintError` (tight UNIQUE/PK only) | FK/CHECK/bare “constraint” are not “name exists” |
-| `ui/hooks/useManageSortableList` | inject fetch/reorder/sort fns | Focus load; uses `useReorderWriteChain` |
+| `ui/hooks/useManageSortableList` | inject `fetchRows` + `reorder` + `getSortKey` (+ optional `getSortPartition`) | Focus load; A→Z = plan → paint → dense `reorder` (same writes as drag); `useReorderWriteChain` for drag |
 | `ui/hooks/useReorderWriteChain` | serial reorder writes ± latest-wins coalesce | Flat lists coalesce; multi-group lists do not |
 | `ui/emoji/masterEmoji` | `normalizeMasterEmoji`, picker constants | Legacy Ionicon map, grapheme cut |
 | `ui/masters/SimpleMasterManageScreen` | config-driven tags/payees/modes manage | List + toolbar + editor + delete WarningDialog |
@@ -162,9 +165,10 @@ Vocabulary matches **PRD §6.4** (module / interface / seam / depth).
 |------|----------------|
 | Dual mode storage | AsyncStorage `em:data_mode` gates onboarding; profile also has `data_mode` after DB init |
 | Online mode label | Can select Online; still uses local SQLite; no banner |
-| Period stats | Home period income/expense/transfer widgets still zero until ticket **08** |
-| Refund link / reconcile | Form shows disabled placeholders; full UI in ticket **07** |
-| Home period | Local React state — not `user_profile.home_period_*` |
+| Period stats | **Done (08)** — real I/E/T per account for selected window |
+| Link to another transaction / reconcile | **Done (07 + 08a)** — form uses full-screen search; reconcile toggle; detail reverse list |
+| Home period | **Done (08)** — persisted `home_period_*` + anchor; all modes incl. all time |
+| Search filters (08a) | **Done** — fuzzy notes+T-id; filter sheet; link both sides; reco chips; ledger pre-select |
 
 ### 3.6 Next deepenings (ticket-aligned)
 
@@ -173,7 +177,8 @@ Vocabulary matches **PRD §6.4** (module / interface / seam / depth).
 | 04a–04d | **Done** — icon write boundary, simple-master storage DRY, shared manage UI, subs reorder chain, unique-error honesty, format load/save |
 | 05 | **Done** — running balance, calculator, transactions CRUD, ledger UI |
 | 06 | Scope conversion in domain + storage (not screens) |
-| 08 | Persist home period; real I/E/T stats |
+| 08 | **Done** — period memory, real I/E/T, Transactions tab, currency/FY |
+| 08a | Full search filter sheet + shared host polish |
 | 09 | `importExport/excel` |
 | 10 | `domain/recurring` |
 | 11 | `storage/cloud` + real mode adapter (two adapters → real seam) |
@@ -230,20 +235,35 @@ Hook: `useNoticeDialog` — `showNotice` / `showError` + ready-to-render `notice
 
 ### 4.4 Manage-list pattern (shared)
 
-Used by: Accounts (settings), Account types, Categories, Payment modes, Tags, Payees.  
-**Tags / payees / payment modes** use one config-driven screen (`SimpleMasterManageScreen` + per-entity config).  
+Used by: Accounts (settings), Account types, Categories, Payment modes, Tags, Payees, Cashback rates.  
+**Tags / payees / payment modes / cashback rates** use one config-driven screen (`SimpleMasterManageScreen` + per-entity config).  
 Subcategories reuse the **same row chrome + reorder write chain** inside **category group boxes** (`ManageSortableList` `embedded` + `compact` + `useReorderWriteChain`).
 
 | Control | Behavior |
 |---------|----------|
-| **Sort: A→Z** | One-shot rewrite of `sort_order` (case-insensitive name asc) |
+| **Sort: A→Z** | **One-shot** dense rewrite (not a sticky alphabet mode). **App-wide path:** `planAlphabeticalListOrder` (pure) → **paint list immediately** → persist via same dense `reorder` UPDATE as drag. UI does **not** wait on cold SQLite to show the new order. Fail → error + reload storage truth. |
 | **Sort: Z→A** | Same, reverse |
 | **+ Add** | Opens create modal / navigates to new form |
-| **Drag ☰** | `react-native-sortables`; on drop → UPDATE dense `sort_order` only |
+| **Drag ☰** | `react-native-sortables`; on drop → optimistic paint → `useReorderWriteChain` → dense `sort_order` UPDATE only |
 | **Tap row body** | Edit (modal or stack form) |
 | **›** | Visual “open” affordance (with drag handle top-right) |
 
-Shared pieces: `ManageListToolbar`, `ManageSortableList`, `useManageSortableList`, `useReorderWriteChain`, `manageListStyles`, `SimpleMasterManageScreen`.
+#### A→Z path (canonical — all manage lists)
+
+| Step | Owner | Notes |
+|------|--------|--------|
+| 1. Plan | `domain/listOrder.planAlphabeticalListOrder` | Sort key + optional **partition** (category kind, subcategory parent). Returns display rows + `orderedIdGroups`. |
+| 2. Paint | UI state | Instant; never blocked on disk |
+| 3. Persist | `reorder*` / `buildDenseSortOrderUpdate` | One dense UPDATE per id group (same SQL as drag) |
+
+| List | Sort key | Partition (when) |
+|------|----------|------------------|
+| Accounts, account types, tags, payees, modes | Name | None (flat) |
+| Cashback rates | Zero-padded `percent_bp` (numeric low→high) | None |
+| Categories | Name | **`kind`** when filter is **All** (expense/income keep independent `sort_order`); none when filtered to one kind |
+| Subcategories | Name | **`category_id`** (each parent box independently) |
+
+Shared pieces: `ManageListToolbar`, `ManageSortableList`, `useManageSortableList`, `useReorderWriteChain`, `manageListStyles`, `SimpleMasterManageScreen`, `domain/listOrder`.
 
 ### 4.5 Master editor modal
 
@@ -358,22 +378,25 @@ Library: `react-native-ui-datepicker`.
 
 | Case | Behavior |
 |------|----------|
-| Tap | `Alert`: full search (payee / remarks / T-id) still stub — use per-account ledger for now |
+| Tap | → `/transactions/search` full-screen host (notes + T-id; filter sheet → **08a**) |
 
-#### Period control
+#### Period control (`HomePeriodControl`)
 
-Local React state only (**not** saved to `user_profile.home_period_*` yet).
+Mode **dropdown** (SelectField-style sheet) + **`<` · window label · `>`** steppers. Closed control is one **full-width** field band (`fieldStyles.shell`) with plain calendar icon + active window label + chevron on a **single row**; centre band (icon→chevron) is one press target that opens the mode list; steppers sit at the ends and only step. Steppers **hidden** on All time (not empty spacers). Persisted on `user_profile` (`home_period_type`, custom bounds, `home_period_anchor`).
 
-| Option key | Label in sheet | Display chip example |
-|------------|----------------|----------------------|
-| `day` | Today | `Today · {day mon year}` |
-| `week` | This week | `This week · Mon start` |
-| `month` | This month (default) | `This month · {Mon YYYY}` |
-| `year` | Financial year | `FY {start}–{yy}` (April FY display only) |
-| Custom | Custom range… | Alert: coming with period stats (**not selectable as real range**) |
+| Mode key | Sheet title | Window | Step |
+|----------|-------------|--------|------|
+| `day` | Day | Single calendar day (default **today**) | ±1 day |
+| `week` | Week | Mon–Sun | ±1 week |
+| `month` | Month (first-launch default) | Calendar month | ±1 month |
+| `year` | Current financial year | FY from Settings start month (default April) | ±1 FY |
+| `custom` | Custom range | Inclusive start–end, **≤360 days** | Shift by span length |
+| `all_time` | All time | No date filter | Steppers **hidden** |
 
-Period does **not** change account balances or period stats yet (I/E/T widgets still placeholders until **08**).  
-**Account balances** use domain running balance (opening + all txs for that account).
+Centre label uses profile date display format for concrete dates (e.g. day `01-08-2026`); month = `August 2026`; FY = `Apr 2026 – Mar 2027`.
+
+**Account balances** = **current** running balance (not period-end).  
+**Period I/E/T** on each card = real sums/counts for the selected window (`aggregatePeriodStatsByAccount` + `listAccountPeriodStatLines`).
 
 #### Summary widgets (only if ≥1 account)
 
@@ -384,11 +407,9 @@ Horizontal pages, **2 widgets per page**, swipe + dots.
 | Liquid | Sum of balances where account is **not** credit-card type | Bank · cash · wallet |
 | Cards | Sum of balances where type is credit-card | Credit outstanding |
 | All accounts | Liquid + cards | Liquid + cards |
-| Period income | **Always 0** | Stats soon |
+| Period income | Sum of per-account period income | Active period label |
 
-Balance source: `listAccountCurrentBalances` → domain `computeRunningBalances` (opening + ordered signed deltas).
-
-Money color: green if >0, soft red if <0, neutral if 0.
+Money color: green if >0, soft red if <0, neutral if 0. **No “owed”** wording.
 
 #### Accounts section
 
@@ -398,11 +419,47 @@ Money color: green if >0, soft red if <0, neutral if 0.
 | Has accounts | List of `AccountCard` (variant `home`) in `accounts.sort_order` |
 | Tap card | → `/accounts/{id}/ledger` |
 
-Card shows: type, name, emoji icon (or type default), **current** balance, last txn date (or none), period I/E/T cells currently **zero** until ticket 08.
+Card shows: type, name, emoji icon (or type default), **current** balance, last txn date (or none), period I/E/T amounts + counts for the selected window.
 
 #### Load errors
 
 Message + **Try again**.
+
+---
+
+### 5.3b Transactions tab — `/(tabs)/transactions`
+
+Global **recent** list across all accounts (not a second Home).
+
+| Case | Behavior |
+|------|----------|
+| Rows | Ledger-style `TransactionLedgerCard` + **account label** (or `From → To` for transfers); no running balance |
+| Tap row | → `/transactions/{id}` detail |
+| Search header | → `/transactions/search` |
+| Empty | EmptyState → Home |
+| Load more | +40 rows when more exist |
+
+Ordering: reverse chronological (`transaction_date` / `sort_key` / `created_at` DESC).
+
+---
+
+### 5.3c Transaction search host — `/transactions/search` (ticket **08a**)
+
+Shared full-screen search for **Home**, **Transactions tab**, **account ledger**, and form **Link to another transaction**.
+
+| Control | Behavior |
+|---------|----------|
+| Search field | **Notes + T-id only** — case-insensitive **fuzzy subsequence** (`matchesTransactionNotesOrDisplayId`) |
+| Filter button | Opens sheet; badge = count of active filter **groups** |
+| Active chips | Under search bar after Apply; ✕ removes one constraint immediately |
+| Filter sheet | Type · Time frame · Account · Category · Subcategory · Payee · Payment mode · Amount min~max · Link (Has/No) · Reconciled Marked (Reco Tag ✓/✕). Per-section ✕ · Clear all · Cancel · Apply |
+| Account filter | **Always shown**. Ledger opens with that account **pre-selected** (changeable). Home/Transactions: none pre-selected |
+| Link filter | **Has link** matches **either end** of a link (A→B shows both A and B) |
+| Results | Ledger-style rows (pool ~400 recent) |
+| Tap (browse) | → transaction detail |
+| Tap (`mode=link`) | Sets link on form via pick bridge + back (form draft preserved) |
+| Params | `accountId` (pre-select) · `mode=link` · `excludeId` (hide self when editing) |
+| Close | Back |
 
 ---
 
@@ -415,14 +472,15 @@ Groups with Copilot accents (blue / orange / green / pink).
 | Tile | Value | Navigable? | Detail |
 |------|-------|------------|--------|
 | Storage mode | Offline / Online | **No** | Explains mode; Online says cloud later |
-| Currency | `₹ · INR` | **No** | Default Phase A; not editable |
+| Currency | e.g. `₹ · INR` | **Yes** | → `/settings/currency` (symbol + code; display only) |
 
 #### Group: Display (orange)
 
 | Tile | Value | Navigable? |
 |------|-------|------------|
-| Date format | e.g. `DD-MM-YYYY` + sample | → `/settings/date-format` |
+| Date & time format | e.g. `DD-MM-YYYY` + sample | → `/settings/date-format` |
 | Amount format | Indian / Western / No decimals title | → `/settings/amount-format` |
+| Financial year | e.g. `April start` | → `/settings/financial-year` |
 
 #### Group: Masters (green)
 
@@ -441,8 +499,25 @@ Groups with Copilot accents (blue / orange / green / pink).
 
 | Tile | Shown value |
 |------|-------------|
-| Financial year | Apr start |
 | App PIN | Off |
+
+---
+
+### 5.4b Currency — `/settings/currency`
+
+| Field | Behavior |
+|-------|----------|
+| Symbol | Required; max 8 chars; applied to money labels app-wide |
+| Code | Optional ISO-style (default INR); Settings tile summary |
+| Save | Success only after SQLite write; does **not** rewrite stored minor units |
+
+### 5.4c Financial year — `/settings/financial-year`
+
+| Control | Behavior |
+|---------|----------|
+| Start month | January–December picker (default **April**) |
+| Effect | Home **Current financial year** windows + period math only |
+| Storage | `user_profile.fy_start_month` (1–12); never rewrites ISO ledger dates |
 
 ---
 
@@ -488,8 +563,8 @@ Manage list (flat, global order = Home order).
 
 | Action | Behavior |
 |--------|----------|
-| A→Z / Z→A | Sort by account **name** |
-| Drag | Persist `accounts.sort_order` |
+| A→Z / Z→A | By account **name** — same plan → paint → dense `reorderAccounts` path as other manage lists |
+| Drag | Optimistic paint + persist `accounts.sort_order` |
 | + | → `/accounts/new` |
 | Empty | EmptyState → Add account |
 | Tap name/type | → `/accounts/{id}/edit` |
@@ -546,8 +621,8 @@ Impact uses `getAccountDeleteImpact` (txn + transfer counts). Counts become non-
 | Action | Behavior |
 |--------|----------|
 | List | System + custom; meta System/Custom · Card |
-| A→Z / Z→A | By type **name** |
-| Drag | Persist order (optimistic + background write chain) |
+| A→Z / Z→A | By type **name** — via `useManageSortableList` (plan → paint → `reorderAccountTypes`) |
+| Drag | Optimistic paint + background write chain |
 | + | Create modal |
 | Tap | Edit modal |
 
@@ -590,6 +665,11 @@ User may add custom types (optionally card-flagged).
 
 A→Z / drag / create respect current filter for list + sort scope.
 
+| Filter | A→Z partition |
+|--------|----------------|
+| All | Per **kind** independently (expense dense 0…n−1, income dense 0…n−1), then list merges by `sort_order` + name |
+| Expense / Income | Single flat name sort for that kind only |
+
 #### Row
 
 Emoji · Name · kind chip · system badge if Others · subcategory count · open subcategories affordance.
@@ -631,7 +711,7 @@ Opens `/settings/subcategories?categoryId={id}` (scrolls/highlights that parent 
 
 **Layout:** **Grouped by parent category** — each category is a surface box; subs are compact drag tiles inside that box. Category order follows Categories list. Reorder is **within parent only**.
 
-**Shared primitives:** `ManageListToolbar`, `ManageSortableList`, `MasterEditorModal`, `WarningDialog`, `useReorderWriteChain` (non-coalescing multi-group). Grouping + `categoryId` scroll/highlight are the only local special cases.
+**Shared primitives:** `ManageListToolbar`, `ManageSortableList`, `MasterEditorModal`, `WarningDialog`, `useReorderWriteChain` (non-coalescing multi-group), `planAlphabeticalListOrder` (partition = parent). Grouping + `categoryId` scroll/highlight are the only local special cases (screen cannot use flat `useManageSortableList` shell, but A→Z still uses the **same domain plan + dense reorder**).
 
 | Case | Behavior |
 |------|----------|
@@ -639,6 +719,7 @@ Opens `/settings/subcategories?categoryId={id}` (scrolls/highlights that parent 
 | Open without param | Shows all non-blocked parents (kind filter applies) |
 | Parent is system Others | Cannot add subs under Others |
 | Kind filter | All / Expense / Income chips (same family as Categories) |
+| Toolbar A→Z / Z→A | Plans visible groups only (`getPartitionKey` = `categoryId`); paints via `subs` state; persists one dense reorder per parent |
 
 CRUD: name + optional emoji (icon normalize at storage write). Parent can be changed in edit modal (SelectField of valid parents; same-kind only on edit).  
 Delete → nulls `transactions.subcategory_id` when txs exist (count shown).  
@@ -707,7 +788,7 @@ Switch: **By month | Recent** chips under the account header.
 |-------|---------|
 | Top | Account name + **current balance**; **+ Add** → new txn with `accountId` |
 | Nav title | Account name (month list) · month label (`MMMM yyyy`) · “Recent” |
-| Search | Header **search** icon — **stub** only (Alert; real search later) |
+| Search | Header **search** icon → `/transactions/search?accountId=` (account pre-selected) |
 | **Recent only** | **Date range** of all **currently loaded** rows (min–max `transaction_date`, profile date format). **No** period Exp/Inc/Xfer/NET on Recent header |
 | Month detail | Exp / Inc / Xfer / **NET** for that month (+ counts); **Months** control returns to list |
 | Month list row | Month label + Exp / Inc / Xfer / NET with **count next to each amount**; **NET count = all txs in month** |
@@ -844,8 +925,8 @@ Used by **New + Edit** transaction (one form — no layout fork). Ticket **05a**
 | **Remarks** | Large multiline | Large multiline | Large multiline | **Above** Tags; no gear |
 | **Tags** | MultiSelectPillRow | MultiSelectPillRow | MultiSelectPillRow | Title + gear; **pill strip** with compact **+ Choose** + selected chips + chevron (visually not DateField); no typing; sheet only; order = `sort_order` |
 | **Cashback %** | Optional | Optional | Hidden | After Tags; stored as basis points |
-| **Link to original** | Placeholder | Placeholder | Placeholder | Ticket **07** |
-| **Reconciled** | Placeholder | Placeholder | Placeholder | Ticket **07** |
+| **Link to another transaction** | Full-screen search (`mode=link`); tap sets link | Same | Same | Before reconcile; draft preserved |
+| **Reconciled** | Toggle (no edit lock) | Toggle | Toggle | Matched to statement marker only |
 
 #### Master gears (title line only)
 
@@ -997,9 +1078,9 @@ Use this when adding fields or auditing density. Every row must go through a sha
 |--------|------|--------------|
 | `domain/money` | Minor units, display formats, running balance, calculator eval | SQLite, screens |
 | `domain/dates` | ISO parse/format, statement period, payment grace | UI chrome |
-| `domain/listOrder` | Dense order assign, A→Z order lists | SQL |
+| `domain/listOrder` | Dense assign, `planAlphabeticalListOrder` (flat + partitioned A→Z), next order | SQL |
 | `domain/masters` | Others guards, subcategory match, scope resolution | Cascades / conversion I/O |
-| `storage/local` | SQLite CRUD incl. transactions + T-id, seeds, reorder | Business inventing in screens |
+| `storage/local` | SQLite CRUD incl. transactions + T-id, seeds, dense reorder (A→Z uses same UPDATE as drag) | Business inventing in screens |
 | `storage/mode` | AsyncStorage mode + React context | Ledger data |
 | `ui/emoji` | Normalize/resolve emoji | Persistence |
 
@@ -1020,7 +1101,7 @@ Use this when adding fields or auditing density. Every row must go through a sha
 | 4+ | account_types; free-text accounts.type |
 | 5+ | sort_order on master tables |
 | 6+ | emoji icon on subcategories + payees; masters use emoji (not Ionicons keys as authority) |
-| 7+ | `cashback_rates` master (`percent_bp`, `account_id` ready for Individual); scope type `cashback_rate` |
+| 7+ | `cashback_rates` master (`percent_bp`, `account_id` ready for Account-wise); scope type `cashback_rate` |
 
 Transactions store `cashback_percent_bp` only — **not** a FK to `cashback_rates`. Cashback ₹ is computed (`amount × %`), never stored as authority.
 
@@ -1065,7 +1146,7 @@ Profile row also has `data_mode` in SQLite after DB init — product path is off
 
 ### Home period options
 
-Today · This week · This month · Financial year · Custom (stub alert)
+Day · Week · Month · Current financial year · Custom ≤360 · All time (shipped ticket 08)
 
 ### Account type card flag
 
@@ -1092,7 +1173,7 @@ Do not document these as working:
 9. Recurring templates / catch-up  
 10. Auth (email/password), logout, forgot password  
 11. Online write-through sync / offline view-only banner  
-12. Master Global ↔ Individual switches  
+12. Master Global ↔ Account-wise switches  
 13. Freemium create limits / paywall  
 14. App PIN  
 15. Editable currency / FY start  
@@ -1114,9 +1195,10 @@ Schema columns may already exist for some of the above (prepared for later ticke
 | 04a–04d Maintainability prefactor | **Done** (icon write boundary, simpleMasters DRY, shared manage UI, subs primitives, unique errors, format load honesty) |
 | 05 Transactions | **Done** (CRUD, running balance, calculator, ledger, T-ids) |
 | 05a Transaction form layout + master gears | **Done** — layout Option A, stronger type wash, tags Choose button, FieldLabel gears, AccountForm footer; see §6a |
-| 06 Individual scope | Not started (Option A manage UI + 6 switches incl. cashback locked in ticket) |
-| 07 Refund link / reconcile | Not started |
-| 08 Home period stats (full) | Partial (period UI only) |
+| 06 Account-wise scope | Not started (Option A manage UI + 6 switches incl. cashback locked in ticket) |
+| 07 Refund link / reconcile | **Done** — detail `/transactions/[id]`; link search; reverse list; Add refund; `is_reconciled` |
+| 08 Home period stats (full) | **Done** — period + stats + Transactions tab + currency/FY + search host |
+| 08a Transaction search filters | **Done** — fuzzy notes+T-id; full filter sheet; ledger pre-select; form link host |
 | 09 Excel | Not started |
 | 10 Recurring | Not started |
 | 11 Online auth/sync | Not started |
@@ -1156,7 +1238,7 @@ When you ship a screen or change behavior:
 | Domain | `domain/{money,dates,listOrder,masters}` |
 | SQLite | `storage/local/**` |
 | Mode | `storage/mode/**` |
-| Requirements | `PRD/PRD.md` (v4.17) |
+| Requirements | `PRD/PRD.md` (v4.18) |
 | Module depth | `PRD/PRD.md` §6.4 |
 | UI design rules | `PRD/PRD.md` §28 |
 | Design overrides | `PRD/design-app.md`, `PRD/design-auth.md` |

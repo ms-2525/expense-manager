@@ -1,6 +1,6 @@
 /**
  * Settings → Masters → Payees.
- * Option A: Individual → account picker first (ticket 06).
+ * Option A: Account-wise → account picker first (ticket 06).
  */
 
 import { useLocalSearchParams } from 'expo-router';
@@ -55,11 +55,21 @@ export default function PayeesScreen() {
 
   if (needsAccountPicker) {
     return (
-      <MasterAccountPicker entityLabel="payees" listPath="/settings/payees" />
+      <MasterAccountPicker
+        entityLabel="payees"
+        listPath="/settings/payees"
+        masterType="payee"
+        countSingular="payee"
+        countPlural="payees"
+      />
     );
   }
 
   return (
-    <SimpleMasterManageScreen config={config} accountId={accountId ?? null} />
+    <SimpleMasterManageScreen
+      config={config}
+      accountId={accountId ?? null}
+      pathRoot="Payees"
+    />
   );
 }

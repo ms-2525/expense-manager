@@ -45,9 +45,14 @@ export {
   type AccountTypeRow,
 } from './accountTypes';
 export {
+  encodeHomePeriodForRow,
   getUserProfile,
+  mapHomePeriodFromRow,
   updateAmountDisplayFormat,
+  updateCurrency,
   updateDateDisplayFormat,
+  updateFyStartMonth,
+  updateHomePeriod,
   updateTimeDisplayFormat,
   type UserProfile,
 } from './profile';
@@ -160,7 +165,9 @@ export {
 export {
   convertMasterScope,
   getScopeConversionPreview,
+  type ScopeConversionPreview,
 } from './masterScopeConversion';
+export { countMasterRows } from './masterCounts';
 export type { MasterListOpts } from './masterListWhere';
 export type { MasterScope, MasterType } from '@/domain/masters';
 export { newId, nowIso } from './ids';
@@ -184,15 +191,21 @@ export {
   peekNextDisplayTxnId,
   listAccountCurrentBalances,
   listAccountPeriodStatLines,
+  listGlobalRecentTransactions,
   listTransactionsForAccount,
+  listLinkedChildren,
+  listLinkParticipantIds,
+  searchTransactionsForLink,
   transactionInputSchema,
   transactionToLedgerDelta,
   updateTransaction,
   type AccountLedger,
   type AccountLedgerLine,
   type AccountPeriodStatLine,
+  type GlobalRecentTransaction,
   type Transaction,
   type TransactionInput,
+  type TransactionLinkSearchRow,
   type TransactionStatus,
   type TransactionType,
 } from './transactions';

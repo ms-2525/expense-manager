@@ -12,8 +12,8 @@
 import { z } from 'zod';
 
 import {
-  applyAlphabeticalSortOrders,
   nextSortOrder,
+  planAlphabeticalListOrder,
   type SortDirection,
 } from '@/domain/listOrder';
 
@@ -401,14 +401,13 @@ export async function sortAccountTypesAlphabetically(
   direction: SortDirection,
 ): Promise<AccountTypeRow[]> {
   const types = await listAccountTypes(db, userId);
-  const orderedNames = applyAlphabeticalSortOrders(
-    types,
-    (t) => t.name,
-    (t) => t.name,
+  const plan = planAlphabeticalListOrder(types, {
+    getId: (t) => t.name,
+    getSortKey: (t) => t.name,
     direction,
-  ).map((a) => a.id);
-  // DB: UPDATE sort_order only (no delete/insert).
-  await reorderAccountTypes(db, userId, orderedNames);
-  // Re-read so sortOrder fields match the dense 0..n-1 rewrite.
-  return listAccountTypes(db, userId);
+  });
+  for (const ids of plan.orderedIdGroups) {
+    await reorderAccountTypes(db, userId, ids);
+  }
+  return plan.rows;
 }

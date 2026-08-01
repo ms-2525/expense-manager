@@ -16,7 +16,7 @@
 | Home / Settings show opening only | After 05: call deepened balance path with ordered deltas (or storage helper that loads + domain) |
 | Amount calculator not shipped | Ship calculator **before** (or with) txn form — product rule §9.2c; retrofit account amounts |
 
-**Not closed by 05:** dual mode storage, Online cloud, freemium, Individual scope, Excel, recurring.
+**Not closed by 05:** dual mode storage, Online cloud, freemium, Account-wise scope, Excel, recurring.
 
 ---
 

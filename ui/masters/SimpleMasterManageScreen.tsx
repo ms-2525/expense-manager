@@ -7,7 +7,6 @@
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Keyboard, Text, View } from 'react-native';
 
-import type { SortDirection } from '@/domain/listOrder';
 import {
   openAppDatabase,
   type AppDatabase,
@@ -15,7 +14,6 @@ import {
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import { ManageListToolbar } from '@/ui/components/ManageListToolbar';
 import {
-  ManageOriginChip,
   ManageRowTitle,
   ManageSortableList,
 } from '@/ui/components/ManageSortableList';
@@ -28,6 +26,7 @@ import {
 } from '@/ui/components/WarningDialog';
 import { useManageSortableList } from '@/ui/hooks/useManageSortableList';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
+import { useAccountScopedPathTitle } from '@/ui/navigation/useAccountPathTitle';
 import { colors } from '@/ui/theme/tokens';
 
 export type SimpleMasterManageConfig<T> = {
@@ -73,18 +72,19 @@ export type SimpleMasterManageConfig<T> = {
   impactValue: (count: number) => string;
   getId: (row: T) => string;
   getName: (row: T) => string;
+  /**
+   * A→Z sort key. Defaults to `getName`. Cashback uses zero-padded bp so
+   * order matches numeric percent (same key as storage).
+   */
+  getSortKey?: (row: T) => string;
   getIcon?: (row: T) => string | null | undefined;
   fetchRows: (db: AppDatabase, userId: string) => Promise<T[]>;
+  /** Dense reorder — A→Z and drag share this write path. */
   reorder: (
     db: AppDatabase,
     userId: string,
     orderedIds: string[],
   ) => Promise<void>;
-  sortAlphabetically: (
-    db: AppDatabase,
-    userId: string,
-    direction: SortDirection,
-  ) => Promise<T[]>;
   create: (
     db: AppDatabase,
     userId: string,
@@ -111,11 +111,20 @@ type EditorState<T> =
 
 export function SimpleMasterManageScreen<T>({
   config,
-  /** When set, manage list is for one Individual account (Option A). */
   accountId,
+  pathRoot,
 }: {
   config: SimpleMasterManageConfig<T>;
+  /**
+   * When set, manage list is for one Account-wise account (Option A).
+   * List scope is already baked into `config`; used for path title.
+   */
   accountId?: string | null;
+  /**
+   * Stack root label (e.g. "Payees"). With `accountId`, header becomes
+   * `Payees › Account` via the shared path title.
+   */
+  pathRoot?: string;
 }) {
   const { userId } = useDataMode();
   const { showNotice, showError, noticeDialog } = useNoticeDialog();
@@ -127,7 +136,7 @@ export function SimpleMasterManageScreen<T>({
     impactCount: number;
   } | null>(null);
 
-  const scopeLabel = accountId ? 'Individual' : 'Global';
+  useAccountScopedPathTitle(pathRoot ?? '', accountId);
 
   const fetchRows = useCallback(
     (db: AppDatabase, uid: string) => config.fetchRows(db, uid),
@@ -147,9 +156,9 @@ export function SimpleMasterManageScreen<T>({
   } = useManageSortableList<T>({
     userId,
     getId: config.getId,
+    getSortKey: config.getSortKey ?? config.getName,
     fetchRows,
     reorder: config.reorder,
-    sortAlphabetically: config.sortAlphabetically,
     loadErrorFallback: config.loadErrorFallback,
   });
 
@@ -294,13 +303,10 @@ export function SimpleMasterManageScreen<T>({
         rowChrome={() => 'custom'}
         empty={<Text style={styles.empty}>{config.emptyText}</Text>}
         renderBody={(item) => (
-          <>
-            <ManageRowTitle
-              title={displayName(item)}
-              icon={config.showIcon ? config.getIcon?.(item) : undefined}
-            />
-            <ManageOriginChip label={scopeLabel} variant="custom" />
-          </>
+          <ManageRowTitle
+            title={displayName(item)}
+            icon={config.showIcon ? config.getIcon?.(item) : undefined}
+          />
         )}
       />
 

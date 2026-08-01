@@ -1,5 +1,5 @@
 /**
- * master_scope_settings — Global vs Individual per master type (PRD §12.8 / ticket 06).
+ * master_scope_settings — Global vs Account-wise per master type (PRD §12.8 / ticket 06).
  */
 
 import {

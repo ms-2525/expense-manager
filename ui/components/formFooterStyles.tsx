@@ -29,11 +29,36 @@ import { AppPressable } from '@/ui/components/AppPressable';
 
 import { colors, fonts, fontSize, layout, space } from '@/ui/theme/tokens';
 
-/** Dock height (icon + label). Used for scroll clearance above the shelf. */
+/** Dock height (icon + label). */
 export const FORM_FOOTER_DOCK_HEIGHT = 58;
 
 const FOOTER_V_PAD = space[10];
 const ICON = 22;
+
+/**
+ * Bottom safe-area lift used by FormFooter (mirrors render math).
+ * Keep in sync with `bottomLift` inside `FormFooter`.
+ */
+export function formFooterBottomLift(insetsBottom: number): number {
+  return Math.max(
+    insetsBottom - layout.extraBottomPadding,
+    Platform.OS === 'android' ? 10 : 8,
+  );
+}
+
+/**
+ * Scroll clearance so a focused field sits above the sticky FormFooter
+ * (dock + vertical pads + safe-area lift) with a little breathing room.
+ * Pass as `extraScrollHeight` on `KeyboardAwareScroll`.
+ */
+export function formFooterScrollClearance(insetsBottom: number): number {
+  return (
+    FORM_FOOTER_DOCK_HEIGHT +
+    FOOTER_V_PAD * 2 +
+    formFooterBottomLift(insetsBottom) +
+    space[24]
+  );
+}
 
 type IonName = ComponentProps<typeof Ionicons>['name'];
 
@@ -80,10 +105,7 @@ export function FormFooter({
   saving = false,
 }: FormFooterProps) {
   const insets = useSafeAreaInsets();
-  const bottomLift = Math.max(
-    insets.bottom - layout.extraBottomPadding,
-    Platform.OS === 'android' ? 10 : 8,
-  );
+  const bottomLift = formFooterBottomLift(insets.bottom);
 
   const busy = saving || deleting;
 

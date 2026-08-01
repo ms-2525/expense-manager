@@ -26,11 +26,14 @@ export {
 } from './runningBalance';
 export {
   addLedgerStatLine,
+  aggregateAccountPeriodStats,
+  aggregatePeriodStatsByAccount,
   emptyLedgerPeriodTotals,
   summarizeLedgerLines,
   totalsByIsoDate,
   totalsByYearMonth,
   yearMonthFromIsoDate,
+  type AccountPeriodStatInput,
   type LedgerPeriodTotals,
   type LedgerStatLine,
 } from './ledgerPeriodStats';
@@ -47,6 +50,7 @@ export {
   AMOUNT_DISPLAY_FORMATS,
   DEFAULT_AMOUNT_DISPLAY_FORMAT,
   allowsDecimals,
+  formatAmountFieldDisplay,
   formatAmountTypingDisplay,
   formatMinorAmount,
   groupIntegerDigits,

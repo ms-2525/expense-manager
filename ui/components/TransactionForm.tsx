@@ -3,9 +3,16 @@
  * Layout only — conversion via buildTransactionInput; storage via parent.
  */
 
-import { useRouter, type Href } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useNavigation, useRouter, type Href } from 'expo-router';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MutableRefObject,
+} from 'react';
 import { Keyboard, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppPressable } from '@/ui/components/AppPressable';
 
 import {
@@ -45,6 +52,7 @@ import type {
   TransactionInput,
   TransactionType,
 } from '@/storage/local';
+import { transactionPrimaryAmountMinor } from '@/domain/transactions';
 import { AmountCalculator } from '@/ui/components/AmountCalculator';
 import { AmountField } from '@/ui/components/AmountField';
 import {
@@ -57,16 +65,27 @@ import { TimeField } from '@/ui/components/TimeField';
 import { resolveAccountEmoji } from '@/ui/components/EmojiIcon';
 import { FieldLabel } from '@/ui/components/FieldLabel';
 import {
-  FORM_FOOTER_DOCK_HEIGHT,
   FormFooter,
+  formFooterScrollClearance,
 } from '@/ui/components/formFooterStyles';
 import { KeyboardAwareScroll } from '@/ui/components/KeyboardAwareScroll';
 import { MultiSelectPillRow } from '@/ui/components/MultiSelectPillRow';
 import { OverflowPillRow } from '@/ui/components/OverflowPillRow';
 import { SelectField, type SelectOption } from '@/ui/components/SelectField';
 import { TextField } from '@/ui/components/TextField';
+import { Toggle } from '@/ui/components/Toggle';
+import { TransactionLinkField } from '@/ui/components/TransactionLinkField';
+import { UnsavedChangesDialog } from '@/ui/components/UnsavedChangesDialog';
 import { WarningDialog } from '@/ui/components/WarningDialog';
 import { resolveMasterEmoji } from '@/ui/emoji/masterEmoji';
+
+import { leaveAfterMutation } from '@/ui/navigation/leaveAfterMutation';
+import { formatTransactionLinkLabel } from '@/ui/presentation/transactionLinkLabels';
+import { snapshotsEqual } from '@/ui/navigation/snapshotsEqual';
+import {
+  useUnsavedLeaveGuard,
+  type UnsavedLeaveGuardApi,
+} from '@/ui/navigation/useUnsavedLeaveGuard';
 import {
   colors,
   fonts,
@@ -104,7 +123,7 @@ function manageHref(
   scope: MasterScope,
   accountId: string | null,
 ): Href {
-  if (scope === 'individual' && accountId) {
+  if (scope === 'account_wise' && accountId) {
     return `${path}?accountId=${encodeURIComponent(accountId)}` as Href;
   }
   return path as Href;
@@ -123,7 +142,7 @@ type TransactionFormProps = {
   payees: Payee[];
   tags: Tag[];
   cashbackRates?: CashbackRate[];
-  /** Global vs Individual per master type (ticket 06). Defaults all global. */
+  /** Global vs Account-wise per master type (ticket 06). Defaults all global. */
   masterScopes?: MasterScopeMap;
   submitLabel: string;
   saving: boolean;
@@ -133,10 +152,17 @@ type TransactionFormProps = {
   dateDisplayFormat?: DateDisplayFormat;
   timeDisplayFormat?: TimeDisplayFormat;
   amountDisplayFormat?: AmountDisplayFormat;
+  /**
+   * Persist only — do not navigate. Form leaves after resolve via onCancel/goBack.
+   */
   onSubmit: (input: TransactionInput) => Promise<void>;
   onCancel?: () => void;
   onDelete?: () => void;
   deleting?: boolean;
+  /** Parent delete-success path: call allowLeaveOnce before router.back(). */
+  leaveGuardRef?: MutableRefObject<UnsavedLeaveGuardApi | null>;
+  /** Loaded original when editing a linked child or pre-filling Add refund. */
+  linkedOriginal?: Transaction | null;
 };
 
 function primaryAccountId(tx: Transaction): string | null {
@@ -158,9 +184,29 @@ function amountFromTx(
 function fromTransaction(
   tx: Transaction,
   format: AmountDisplayFormat,
+  linkedOriginal?: Transaction | null,
+  dateFormat?: DateDisplayFormat,
+  currency?: string,
 ): TransactionFormValues {
   const bp = tx.cashbackPercentBp ?? 0;
   const cashbackPercent = bp === 0 ? '' : formatBpAsPercent(bp);
+  const linkedTransactionLabel =
+    tx.linkedTransactionId &&
+    linkedOriginal &&
+    dateFormat &&
+    currency
+      ? formatTransactionLinkLabel(
+          {
+            displayId: linkedOriginal.displayId,
+            transactionDate: linkedOriginal.transactionDate,
+            amountMinor: transactionPrimaryAmountMinor(linkedOriginal),
+            remarks: linkedOriginal.remarks,
+          },
+          currency,
+          format,
+          dateFormat,
+        )
+      : null;
   return {
     type: tx.type,
     accountId: primaryAccountId(tx),
@@ -175,6 +221,47 @@ function fromTransaction(
     tagIds: [...tx.tagIds],
     remarks: tx.remarks ?? '',
     cashbackPercent,
+    linkedTransactionId: tx.linkedTransactionId,
+    linkedTransactionLabel,
+    isReconciled: tx.isReconciled,
+  };
+}
+
+function seedFormValues(
+  initial: Transaction | null | undefined,
+  defaultAccountId: string | null,
+  linkedOriginal: Transaction | null | undefined,
+  amountDisplayFormat: AmountDisplayFormat,
+  dateDisplayFormat: DateDisplayFormat,
+  currencySymbol: string,
+): TransactionFormValues {
+  if (initial) {
+    return fromTransaction(
+      initial,
+      amountDisplayFormat,
+      linkedOriginal,
+      dateDisplayFormat,
+      currencySymbol,
+    );
+  }
+  const base = emptyValues(defaultAccountId);
+  if (!linkedOriginal) return base;
+  return {
+    ...base,
+    type: 'expense',
+    linkedTransactionId: linkedOriginal.id,
+    linkedTransactionLabel: formatTransactionLinkLabel(
+      {
+        displayId: linkedOriginal.displayId,
+        transactionDate: linkedOriginal.transactionDate,
+        amountMinor: transactionPrimaryAmountMinor(linkedOriginal),
+        remarks: linkedOriginal.remarks,
+      },
+      currencySymbol,
+      amountDisplayFormat,
+      dateDisplayFormat,
+    ),
+    accountId: linkedOriginal.outflowAccountId ?? defaultAccountId,
   };
 }
 
@@ -194,6 +281,9 @@ function emptyValues(defaultAccountId: string | null): TransactionFormValues {
     tagIds: [],
     remarks: '',
     cashbackPercent: '',
+    linkedTransactionId: null,
+    linkedTransactionLabel: null,
+    isReconciled: false,
   };
 }
 
@@ -235,25 +325,86 @@ export function TransactionForm({
   onCancel,
   onDelete,
   deleting = false,
+  leaveGuardRef,
+  linkedOriginal = null,
 }: TransactionFormProps) {
   const router = useRouter();
+  const navigation = useNavigation();
+  const insets = useSafeAreaInsets();
+  const footerScrollClearance = formFooterScrollClearance(insets.bottom);
   const [values, setValues] = useState<TransactionFormValues>(() =>
-    initial
-      ? fromTransaction(initial, amountDisplayFormat)
-      : emptyValues(defaultAccountId),
+    seedFormValues(
+      initial,
+      defaultAccountId,
+      linkedOriginal,
+      amountDisplayFormat,
+      dateDisplayFormat,
+      currencySymbol,
+    ),
   );
+  const baselineRef = useRef(values);
   const [localError, setLocalError] = useState<string | null>(null);
   const [calcOpen, setCalcOpen] = useState(false);
+
+  const isDirty = !snapshotsEqual(values, baselineRef.current);
+  const leave = useUnsavedLeaveGuard({
+    isDirty,
+    enabled: true,
+    leaveGuardRef,
+  });
+  useEffect(() => {
+    if (!linkedOriginal) return;
+    setValues((prev) => {
+      const label = formatTransactionLinkLabel(
+        {
+          displayId: linkedOriginal.displayId,
+          transactionDate: linkedOriginal.transactionDate,
+          amountMinor: transactionPrimaryAmountMinor(linkedOriginal),
+          remarks: linkedOriginal.remarks,
+        },
+        currencySymbol,
+        amountDisplayFormat,
+        dateDisplayFormat,
+      );
+      if (
+        prev.linkedTransactionId === linkedOriginal.id &&
+        prev.linkedTransactionLabel === label
+      ) {
+        return prev;
+      }
+      if (initial?.linkedTransactionId === linkedOriginal.id) {
+        return { ...prev, linkedTransactionLabel: label };
+      }
+      if (initial) return prev;
+      return {
+        ...prev,
+        type: 'expense',
+        linkedTransactionId: linkedOriginal.id,
+        linkedTransactionLabel: label,
+        accountId: prev.accountId ?? linkedOriginal.outflowAccountId ?? null,
+      };
+    });
+  }, [
+    linkedOriginal,
+    initial,
+    currencySymbol,
+    amountDisplayFormat,
+    dateDisplayFormat,
+  ]);
 
   // Seed account once when masters load for new form.
   useEffect(() => {
     if (initial) return;
     if (values.accountId == null && defaultAccountId) {
-      setValues((prev) => ({ ...prev, accountId: defaultAccountId }));
+      setValues((prev) => {
+        const next = { ...prev, accountId: defaultAccountId };
+        baselineRef.current = next;
+        return next;
+      });
     }
   }, [defaultAccountId, initial, values.accountId]);
 
-  /** Owning account for Individual master lists (§12.8). */
+  /** Owning account for Account-wise master lists (§12.8). */
   const masterOwnerAccountId = useMemo(() => {
     const outflow =
       values.type === 'income' ? null : values.accountId;
@@ -275,11 +426,11 @@ export function TransactionForm({
       ),
     [categories, masterScopes.category, masterOwnerAccountId],
   );
-  // Category G→I clones subs with account_id; treat as Individual for pickers.
+  // Category G→AW clones subs with account_id; treat as Account-wise for pickers.
   const subScope: MasterScope =
-    masterScopes.category === 'individual' ||
-    masterScopes.subcategory === 'individual'
-      ? 'individual'
+    masterScopes.category === 'account_wise' ||
+    masterScopes.subcategory === 'account_wise'
+      ? 'account_wise'
       : 'global';
   const scopedSubs = useMemo(
     () =>
@@ -467,15 +618,15 @@ export function TransactionForm({
         next.transferToAccountId = null;
       }
 
-      // Individual masters: account change invalidates previous account's picks.
+      // Account-wise masters: account change invalidates previous account's picks.
       if (
         partial.accountId !== undefined &&
         partial.accountId !== prev.accountId
       ) {
-        const anyIndividual = Object.values(masterScopes).some(
-          (s) => s === 'individual',
+        const anyAccountWise = Object.values(masterScopes).some(
+          (s) => s === 'account_wise',
         );
-        if (anyIndividual) {
+        if (anyAccountWise) {
           next.categoryId = null;
           next.subcategoryId = null;
           next.paymentModeId = null;
@@ -502,11 +653,22 @@ export function TransactionForm({
         amountDisplayFormat,
       );
       await onSubmit(input);
+      leave.allowLeaveOnce();
+      leaveAfterMutation(() => {
+        if (onCancel) onCancel();
+        else navigation.goBack();
+      });
     } catch (e) {
       const message =
         e instanceof Error ? e.message : 'Could not save. Please try again.';
       setLocalError(message);
     }
+  }
+
+  function handleCancel() {
+    leave.allowLeaveOnce();
+    if (onCancel) onCancel();
+    else navigation.goBack();
   }
 
   const displayError = localError ?? error;
@@ -527,7 +689,8 @@ export function TransactionForm({
       <KeyboardAwareScroll
         style={[styles.flex, { backgroundColor: tint }]}
         contentContainerStyle={styles.scroll}
-        extraScrollHeight={FORM_FOOTER_DOCK_HEIGHT + space[24]}
+        // Sticky FormFooter sits outside the scroll; clear dock + pads + safe area.
+        extraScrollHeight={footerScrollClearance}
       >
         {/* 1. Account — always labeled Account; gear → Settings Accounts */}
         <SelectField
@@ -825,25 +988,46 @@ export function TransactionForm({
           </View>
         ) : null}
 
-        {/* Placeholders for ticket 07 */}
-        <View style={styles.placeholderBlock}>
-          <Text style={styles.placeholderTitle}>Link to original</Text>
-          <Text style={styles.placeholderBody}>
-            Refund link search arrives in a later update.
-          </Text>
-        </View>
-        <View style={styles.placeholderBlock}>
-          <Text style={styles.placeholderTitle}>Reconciled</Text>
-          <Text style={styles.placeholderBody}>
-            Statement match marker arrives with refunds.
-          </Text>
+        {/* Link + reconcile (ticket 07) */}
+        <TransactionLinkField
+          linkedTransactionId={values.linkedTransactionId}
+          linkedTransactionLabel={values.linkedTransactionLabel}
+          onChange={(id, label) =>
+            patch({
+              linkedTransactionId: id,
+              linkedTransactionLabel: label,
+            })
+          }
+          onOpenLinked={
+            values.linkedTransactionId
+              ? () =>
+                  router.push(
+                    `/transactions/${values.linkedTransactionId}` as Href,
+                  )
+              : undefined
+          }
+          excludeTransactionId={initial?.id ?? null}
+          disabled={saving}
+          currencySymbol={currencySymbol}
+          dateDisplayFormat={dateDisplayFormat}
+          amountDisplayFormat={amountDisplayFormat}
+        />
+        <View style={styles.reconcileRow}>
+          <View style={styles.reconcileLabel}>
+            <FieldLabel label="Matched to statement" />
+          </View>
+          <Toggle
+            value={values.isReconciled}
+            onValueChange={(isReconciled) => patch({ isReconciled })}
+            disabled={saving}
+          />
         </View>
       </KeyboardAwareScroll>
 
       {/* Shared form footer; solid so type wash stays out of the bar */}
       <FormFooter
         solid
-        onCancel={onCancel}
+        onCancel={handleCancel}
         onDelete={onDelete}
         onSave={() => void handleSubmit()}
         saveLabel={submitLabel}
@@ -858,6 +1042,12 @@ export function TransactionForm({
         title={localError != null ? 'Check your details' : 'Could not complete'}
         message={displayError ?? ''}
         onCancel={dismissError}
+      />
+
+      <UnsavedChangesDialog
+        visible={leave.dialogVisible}
+        onKeepEditing={leave.keepEditing}
+        onDiscard={leave.discardAndLeave}
       />
 
       {/* Outside KeyboardAwareScroll — Fabric-safe Modal host. */}
@@ -959,24 +1149,15 @@ const styles = StyleSheet.create({
   cashbackField: {
     marginBottom: 0,
   },
-  placeholderBlock: {
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.stroke,
-    backgroundColor: 'rgba(0, 8, 20, 0.35)',
-    padding: space[12],
-    marginBottom: space[12],
-    opacity: 0.7,
+  reconcileRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space[12],
+    marginBottom: space[16],
   },
-  placeholderTitle: {
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.md,
-    color: colors.textSoft,
-    marginBottom: space[4],
-  },
-  placeholderBody: {
-    fontFamily: fonts.regular,
-    fontSize: fontSize.sm,
-    color: colors.textMuted,
+  reconcileLabel: {
+    flex: 1,
+    minWidth: 0,
   },
 });

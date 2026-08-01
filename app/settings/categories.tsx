@@ -1,7 +1,7 @@
 /**
  * Settings → Masters → Categories (PRD §12.7 / §12.9).
  * Subcategories managed under parent via nested route.
- * Option A: Individual → account picker first (ticket 06).
+ * Option A: Account-wise → account picker first (ticket 06).
  */
 
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
@@ -25,7 +25,6 @@ import {
   listCategories,
   openAppDatabase,
   reorderCategories,
-  sortCategoriesAlphabetically,
   updateCategory,
   type Category,
 } from '@/storage/local';
@@ -51,6 +50,7 @@ import { normalizeMasterEmoji } from '@/ui/emoji/masterEmoji';
 import { MasterAccountPicker } from '@/ui/masters/MasterAccountPicker';
 import { useMasterScopeGate } from '@/ui/masters/useMasterScopeGate';
 import { afterOverlayClosed } from '@/ui/navigation/leaveAfterMutation';
+import { useAccountScopedPathTitle } from '@/ui/navigation/useAccountPathTitle';
 import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
 
 type KindFilter = 'all' | CategoryKind;
@@ -82,6 +82,9 @@ export default function CategoriesScreen() {
     needsAccountPicker,
     error: scopeError,
   } = useMasterScopeGate('category', accountId);
+
+  // Account-wise list: Categories › Account (shared path title).
+  useAccountScopedPathTitle('Categories', accountId);
 
   const { userId } = useDataMode();
   const { showNotice, showError, noticeDialog } = useNoticeDialog();
@@ -119,22 +122,8 @@ export default function CategoriesScreen() {
     [kindFilter, accountId],
   );
 
-  const sortAlphabetically = useCallback(
-    async (
-      db: Parameters<typeof sortCategoriesAlphabetically>[0],
-      uid: string,
-      direction: 'asc' | 'desc',
-    ) => {
-      const opts = {
-        ...scopeOpts,
-        ...(kindFilter === 'all'
-          ? {}
-          : { kind: kindFilter as CategoryKind }),
-      };
-      return sortCategoriesAlphabetically(db, uid, direction, opts);
-    },
-    [kindFilter, accountId],
-  );
+  const getSortKey = useCallback((row: Category) => row.name, []);
+  const partitionByKind = useCallback((row: Category) => row.kind, []);
 
   const {
     rows,
@@ -150,9 +139,11 @@ export default function CategoriesScreen() {
   } = useManageSortableList<Category>({
     userId,
     getId,
+    getSortKey,
+    // All filter: expense/income keep independent sort_order (PRD).
+    getSortPartition: kindFilter === 'all' ? partitionByKind : undefined,
     fetchRows,
     reorder: reorderCategories,
-    sortAlphabetically,
     loadErrorFallback: 'Could not load categories.',
   });
 
@@ -300,6 +291,9 @@ export default function CategoriesScreen() {
       <MasterAccountPicker
         entityLabel="categories"
         listPath="/settings/categories"
+        masterType="category"
+        countSingular="category"
+        countPlural="categories"
       />
     );
   }
@@ -419,6 +413,7 @@ export default function CategoriesScreen() {
         showIcon
         icon={editIcon}
         onChangeIcon={setEditIcon}
+        extraSnapshot={{ kind: editKind }}
         busy={busy}
         showDelete={editor?.mode === 'edit'}
         onCancel={() => setEditor(null)}

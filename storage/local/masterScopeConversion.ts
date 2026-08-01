@@ -1,5 +1,5 @@
 /**
- * Master scope conversions Global ↔ Individual (PRD §12.8 / ticket 06).
+ * Master scope conversions Global ↔ Account-wise (PRD §12.8 / ticket 06).
  * Runs in one transaction; failures roll back (no silent partial conversion).
  *
  * Cashback rates: clone/merge rows only — txs store percent_bp, not a rate FK.
@@ -8,6 +8,7 @@
 import {
   cashbackRateIdentityKey,
   categoryIdentityKey,
+  isCategoryFamilyMasterType,
   nameIdentityKey,
   pickMergeSurvivors,
   subcategoryIdentityKey,
@@ -23,8 +24,13 @@ import { getMasterScope, setMasterScopeRow } from './masterScope';
 
 type IdMap = Map<string, string>; // oldId → newId (per account when cloning)
 
-function ownerAccountSql(alias = 't'): string {
-  // Expense/transfer → outflow; income → inflow (PRD §12.8).
+/**
+ * Owning account expression for a txn/recurring row (PRD §12.8).
+ * Always pass the same table alias used in the FROM/JOIN clause.
+ * Never call with a bare `FROM transactions` (no alias) — that yields
+ * `t.type` / wrong column and SQLite rejects with "no such column: t.type".
+ */
+function ownerAccountSql(alias: string): string {
   return `CASE WHEN ${alias}.type = 'income' THEN ${alias}.inflow_account_id ELSE ${alias}.outflow_account_id END`;
 }
 
@@ -41,7 +47,7 @@ async function countGlobalSimple(
   return row?.c ?? 0;
 }
 
-async function countIndividualSimple(
+async function countAccountWiseSimple(
   db: AppDatabase,
   userId: string,
   table: string,
@@ -54,64 +60,186 @@ async function countIndividualSimple(
   return row?.c ?? 0;
 }
 
+export type ScopeConversionPreview = {
+  accountCount: number;
+  /** Rows in the active scope (global list, or sum of all per-account rows). */
+  masterCount: number;
+  /**
+   * Distinct identities that remain after Account-wise → Global merge.
+   * Same as masterCount when already global (no merge).
+   */
+  uniqueCount: number;
+  /**
+   * Category-family switch only: separate table counts for the warning UI.
+   * `masterCount` / `uniqueCount` remain totals of both.
+   */
+  categoryCount?: number;
+  subcategoryCount?: number;
+  categoryUniqueCount?: number;
+  subcategoryUniqueCount?: number;
+};
+
 /** Preview counts for warning dialogs (before convert). */
 export async function getScopeConversionPreview(
   db: AppDatabase,
   userId: string,
   masterType: MasterType,
-): Promise<{ accountCount: number; masterCount: number }> {
+): Promise<ScopeConversionPreview> {
   const accounts = await listAccounts(db, userId);
   const accountCount = accounts.length;
-  let masterCount = 0;
+
+  // Category + subcategory share one switch; preview uses category as driver
+  // and sums both tables so the warning matches what conversion rewrites.
+  if (isCategoryFamilyMasterType(masterType)) {
+    return getCategoryFamilyConversionPreview(db, userId, accountCount);
+  }
+
+  const current = await getMasterScope(db, userId, masterType);
+
+  if (current === 'account_wise') {
+    const masterCount = await countAccountWiseSimple(
+      db,
+      userId,
+      tableForMasterType(masterType),
+    );
+    const uniqueCount = await countAccountWiseUnique(db, userId, masterType);
+    return { accountCount, masterCount, uniqueCount };
+  }
+
+  const masterCount = await countGlobalSimple(
+    db,
+    userId,
+    tableForMasterType(masterType),
+  );
+  return { accountCount, masterCount, uniqueCount: masterCount };
+}
+
+async function getCategoryFamilyConversionPreview(
+  db: AppDatabase,
+  userId: string,
+  accountCount: number,
+): Promise<ScopeConversionPreview> {
+  // Driver is category scope (subcategory always follows after convert).
+  const current = await getMasterScope(db, userId, 'category');
+  if (current === 'account_wise') {
+    const categoryCount = await countAccountWiseSimple(
+      db,
+      userId,
+      'categories',
+    );
+    const subcategoryCount = await countAccountWiseSimple(
+      db,
+      userId,
+      'subcategories',
+    );
+    const categoryUniqueCount = await countAccountWiseUnique(
+      db,
+      userId,
+      'category',
+    );
+    const subcategoryUniqueCount = await countAccountWiseUnique(
+      db,
+      userId,
+      'subcategory',
+    );
+    return {
+      accountCount,
+      masterCount: categoryCount + subcategoryCount,
+      uniqueCount: categoryUniqueCount + subcategoryUniqueCount,
+      categoryCount,
+      subcategoryCount,
+      categoryUniqueCount,
+      subcategoryUniqueCount,
+    };
+  }
+  const categoryCount = await countGlobalSimple(db, userId, 'categories');
+  const subcategoryCount = await countGlobalSimple(db, userId, 'subcategories');
+  return {
+    accountCount,
+    masterCount: categoryCount + subcategoryCount,
+    uniqueCount: categoryCount + subcategoryCount,
+    categoryCount,
+    subcategoryCount,
+    categoryUniqueCount: categoryCount,
+    subcategoryUniqueCount: subcategoryCount,
+  };
+}
+
+function tableForMasterType(masterType: MasterType): string {
   switch (masterType) {
     case 'category':
-      masterCount = await countGlobalSimple(db, userId, 'categories');
-      break;
+      return 'categories';
     case 'subcategory':
-      masterCount = await countGlobalSimple(db, userId, 'subcategories');
-      break;
+      return 'subcategories';
     case 'payment_mode':
-      masterCount = await countGlobalSimple(db, userId, 'payment_modes');
-      break;
+      return 'payment_modes';
     case 'tag':
-      masterCount = await countGlobalSimple(db, userId, 'tags');
-      break;
+      return 'tags';
     case 'payee':
-      masterCount = await countGlobalSimple(db, userId, 'payees');
-      break;
+      return 'payees';
     case 'cashback_rate':
-      masterCount = await countGlobalSimple(db, userId, 'cashback_rates');
-      break;
-  }
-  // For Individual→Global preview, count individual rows when already individual.
-  const current = await getMasterScope(db, userId, masterType);
-  if (current === 'individual') {
-    switch (masterType) {
-      case 'category':
-        masterCount = await countIndividualSimple(db, userId, 'categories');
-        break;
-      case 'subcategory':
-        masterCount = await countIndividualSimple(db, userId, 'subcategories');
-        break;
-      case 'payment_mode':
-        masterCount = await countIndividualSimple(db, userId, 'payment_modes');
-        break;
-      case 'tag':
-        masterCount = await countIndividualSimple(db, userId, 'tags');
-        break;
-      case 'payee':
-        masterCount = await countIndividualSimple(db, userId, 'payees');
-        break;
-      case 'cashback_rate':
-        masterCount = await countIndividualSimple(db, userId, 'cashback_rates');
-        break;
+      return 'cashback_rates';
+    default: {
+      const _exhaustive: never = masterType;
+      throw new Error(`Unknown master type: ${_exhaustive}`);
     }
   }
-  return { accountCount, masterCount };
+}
+
+/** Unique merge identities among Account-wise rows (mirrors convert merge keys). */
+async function countAccountWiseUnique(
+  db: AppDatabase,
+  userId: string,
+  masterType: MasterType,
+): Promise<number> {
+  switch (masterType) {
+    case 'cashback_rate': {
+      const row = await db.getFirstAsync<{ c: number }>(
+        `SELECT COUNT(DISTINCT percent_bp) AS c FROM cashback_rates
+         WHERE user_id = ? AND account_id IS NOT NULL`,
+        userId,
+      );
+      return row?.c ?? 0;
+    }
+    case 'tag':
+    case 'payee':
+    case 'payment_mode': {
+      const table = tableForMasterType(masterType);
+      const row = await db.getFirstAsync<{ c: number }>(
+        `SELECT COUNT(DISTINCT lower(name)) AS c FROM ${table}
+         WHERE user_id = ? AND account_id IS NOT NULL`,
+        userId,
+      );
+      return row?.c ?? 0;
+    }
+    case 'category': {
+      const row = await db.getFirstAsync<{ c: number }>(
+        `SELECT COUNT(DISTINCT (kind || '|' || lower(name))) AS c FROM categories
+         WHERE user_id = ? AND account_id IS NOT NULL`,
+        userId,
+      );
+      return row?.c ?? 0;
+    }
+    case 'subcategory': {
+      // mergeSubcategoriesOnly identity: parent category id + name.
+      const row = await db.getFirstAsync<{ c: number }>(
+        `SELECT COUNT(DISTINCT (category_id || '|' || lower(name))) AS c
+         FROM subcategories
+         WHERE user_id = ? AND account_id IS NOT NULL`,
+        userId,
+      );
+      return row?.c ?? 0;
+    }
+    default: {
+      const _exhaustive: never = masterType;
+      throw new Error(`Unknown master type: ${_exhaustive}`);
+    }
+  }
 }
 
 /**
  * Convert one master type to the target scope.
+ * Category and subcategory always convert together (one product switch).
  * No-op if already at target. Throws on failure (caller shows error).
  */
 export async function convertMasterScope(
@@ -120,22 +248,76 @@ export async function convertMasterScope(
   masterType: MasterType,
   targetScope: MasterScope,
 ): Promise<void> {
+  if (isCategoryFamilyMasterType(masterType)) {
+    await convertCategoryFamilyScope(db, userId, targetScope);
+    return;
+  }
+
   const current = await getMasterScope(db, userId, masterType);
   if (current === targetScope) return;
 
   await runDbWrite(async () => {
     await withDbTransaction(db, async () => {
-      if (targetScope === 'individual') {
-        await convertGlobalToIndividual(db, userId, masterType);
+      if (targetScope === 'account_wise') {
+        await convertGlobalToAccountWise(db, userId, masterType);
       } else {
-        await convertIndividualToGlobal(db, userId, masterType);
+        await convertAccountWiseToGlobal(db, userId, masterType);
       }
       await setMasterScopeRow(db, userId, masterType, targetScope);
     });
   });
 }
 
-async function convertGlobalToIndividual(
+/**
+ * Single product switch: categories and subcategories always share scope.
+ * Data rewrite uses the full category+sub graph path when the category row
+ * still needs conversion; always sets both scope flags to `targetScope`.
+ */
+async function convertCategoryFamilyScope(
+  db: AppDatabase,
+  userId: string,
+  targetScope: MasterScope,
+): Promise<void> {
+  const catScope = await getMasterScope(db, userId, 'category');
+  const subScope = await getMasterScope(db, userId, 'subcategory');
+  if (catScope === targetScope && subScope === targetScope) return;
+
+  await runDbWrite(async () => {
+    await withDbTransaction(db, async () => {
+      if (targetScope === 'account_wise') {
+        if (catScope === 'global') {
+          // Clones categories and their subcategories per account.
+          await convertGlobalToAccountWise(db, userId, 'category');
+        } else if (subScope === 'global') {
+          // Categories already Account-wise (older path left subcategory flag
+          // global while data was already per-account). Re-clone only if any
+          // global subs remain; otherwise flags alone are enough.
+          const globalSubs = await countGlobalSimple(
+            db,
+            userId,
+            'subcategories',
+          );
+          if (globalSubs > 0) {
+            await convertGlobalToAccountWise(db, userId, 'subcategory');
+          }
+        }
+      } else {
+        // → Global
+        if (catScope === 'account_wise') {
+          // Merges categories and nested subcategories.
+          await convertAccountWiseToGlobal(db, userId, 'category');
+        } else if (subScope === 'account_wise') {
+          // Subcategory-only Account-wise (legacy independent switch).
+          await convertAccountWiseToGlobal(db, userId, 'subcategory');
+        }
+      }
+      await setMasterScopeRow(db, userId, 'category', targetScope);
+      await setMasterScopeRow(db, userId, 'subcategory', targetScope);
+    });
+  });
+}
+
+async function convertGlobalToAccountWise(
   db: AppDatabase,
   userId: string,
   masterType: MasterType,
@@ -284,14 +466,15 @@ async function cloneSimpleNameMaster(
       );
     }
   } else if (config.fkColumn) {
+    // payment_mode / payee FKs — must alias transactions (same bug as bare t.type).
     const txs = await db.getAllAsync<{
       id: string;
       fk: string | null;
       owner: string | null;
     }>(
-      `SELECT id, ${config.fkColumn} AS fk, ${ownerAccountSql()} AS owner
-       FROM transactions
-       WHERE user_id = ? AND ${config.fkColumn} IS NOT NULL`,
+      `SELECT t.id, t.${config.fkColumn} AS fk, ${ownerAccountSql('t')} AS owner
+       FROM transactions t
+       WHERE t.user_id = ? AND t.${config.fkColumn} IS NOT NULL`,
       userId,
     );
     for (const tx of txs) {
@@ -313,10 +496,9 @@ async function cloneSimpleNameMaster(
       fk: string | null;
       owner: string | null;
     }>(
-      `SELECT id, ${config.fkColumn} AS fk,
-         CASE WHEN type = 'income' THEN inflow_account_id ELSE outflow_account_id END AS owner
-       FROM recurring_templates
-       WHERE user_id = ? AND ${config.fkColumn} IS NOT NULL`,
+      `SELECT r.id, r.${config.fkColumn} AS fk, ${ownerAccountSql('r')} AS owner
+       FROM recurring_templates r
+       WHERE r.user_id = ? AND r.${config.fkColumn} IS NOT NULL`,
       userId,
     );
     for (const r of recs) {
@@ -474,9 +656,9 @@ async function cloneCategoriesAndSubs(
     subcategory_id: string | null;
     owner: string | null;
   }>(
-    `SELECT id, category_id, subcategory_id, ${ownerAccountSql()} AS owner
-     FROM transactions
-     WHERE user_id = ? AND (category_id IS NOT NULL OR subcategory_id IS NOT NULL)`,
+    `SELECT t.id, t.category_id, t.subcategory_id, ${ownerAccountSql('t')} AS owner
+     FROM transactions t
+     WHERE t.user_id = ? AND (t.category_id IS NOT NULL OR t.subcategory_id IS NOT NULL)`,
     userId,
   );
   for (const tx of txs) {
@@ -509,10 +691,9 @@ async function cloneCategoriesAndSubs(
     subcategory_id: string | null;
     owner: string | null;
   }>(
-    `SELECT id, category_id, subcategory_id,
-       CASE WHEN type = 'income' THEN inflow_account_id ELSE outflow_account_id END AS owner
-     FROM recurring_templates
-     WHERE user_id = ? AND (category_id IS NOT NULL OR subcategory_id IS NOT NULL)`,
+    `SELECT r.id, r.category_id, r.subcategory_id, ${ownerAccountSql('r')} AS owner
+     FROM recurring_templates r
+     WHERE r.user_id = ? AND (r.category_id IS NOT NULL OR r.subcategory_id IS NOT NULL)`,
     userId,
   );
   for (const r of recs) {
@@ -548,10 +729,6 @@ async function cloneCategoriesAndSubs(
     `DELETE FROM categories WHERE user_id = ? AND account_id IS NULL`,
     userId,
   );
-
-  // If subcategory scope is still Global in settings, data is now per-account.
-  // Leave the subcategory scope flag alone — manage UI uses parent account path
-  // when categories are Individual (Option A).
 }
 
 /** Subcategory-only G→I: parents stay global; clone subs per account under same parent. */
@@ -604,9 +781,9 @@ async function cloneSubcategoriesOnly(
     subcategory_id: string | null;
     owner: string | null;
   }>(
-    `SELECT id, subcategory_id, ${ownerAccountSql()} AS owner
-     FROM transactions
-     WHERE user_id = ? AND subcategory_id IS NOT NULL`,
+    `SELECT t.id, t.subcategory_id, ${ownerAccountSql('t')} AS owner
+     FROM transactions t
+     WHERE t.user_id = ? AND t.subcategory_id IS NOT NULL`,
     userId,
   );
   for (const tx of txs) {
@@ -628,10 +805,9 @@ async function cloneSubcategoriesOnly(
     subcategory_id: string | null;
     owner: string | null;
   }>(
-    `SELECT id, subcategory_id,
-       CASE WHEN type = 'income' THEN inflow_account_id ELSE outflow_account_id END AS owner
-     FROM recurring_templates
-     WHERE user_id = ? AND subcategory_id IS NOT NULL`,
+    `SELECT r.id, r.subcategory_id, ${ownerAccountSql('r')} AS owner
+     FROM recurring_templates r
+     WHERE r.user_id = ? AND r.subcategory_id IS NOT NULL`,
     userId,
   );
   for (const r of recs) {
@@ -654,9 +830,9 @@ async function cloneSubcategoriesOnly(
   );
 }
 
-// ─── Individual → Global ───────────────────────────────────────────────────
+// ─── Account-wise → Global ─────────────────────────────────────────────────
 
-async function convertIndividualToGlobal(
+async function convertAccountWiseToGlobal(
   db: AppDatabase,
   userId: string,
   masterType: MasterType,
@@ -718,14 +894,20 @@ async function mergeSimpleNameMaster(
     sort_order: number;
     account_id: string | null;
   };
-  const individuals = await db.getAllAsync<Row>(
+  // Include leftover globals so we never promote a duplicate into
+  // (user_id, lower(name)) WHERE account_id IS NULL.
+  const rows = await db.getAllAsync<Row>(
     `SELECT ${selectCols} FROM ${config.table}
-     WHERE user_id = ? AND account_id IS NOT NULL
-     ORDER BY account_id ASC, sort_order ASC, lower(name) ASC`,
+     WHERE user_id = ?
+     ORDER BY
+       CASE WHEN account_id IS NULL THEN 0 ELSE 1 END,
+       account_id ASC,
+       sort_order ASC,
+       lower(name) ASC`,
     userId,
   );
 
-  const withKeys = individuals.map((r) => ({
+  const withKeys = rows.map((r) => ({
     id: r.id,
     identityKey: nameIdentityKey(r.name),
     row: r,
@@ -734,42 +916,14 @@ async function mergeSimpleNameMaster(
     withKeys.map((x) => ({ id: x.id, identityKey: x.identityKey })),
   );
 
-  // Promote survivors to global (account_id null), dense sort by first-seen order
-  const survivorIds = new Set(
-    [...remaps.values()].filter((v, i, arr) => arr.indexOf(v) === i),
-  );
-  let sort = 0;
   const orderedSurvivors: string[] = [];
   for (const item of withKeys) {
     if (remaps.get(item.id) === item.id && !orderedSurvivors.includes(item.id)) {
       orderedSurvivors.push(item.id);
     }
   }
-  for (const sid of orderedSurvivors) {
-    if (config.hasIcon) {
-      await db.runAsync(
-        `UPDATE ${config.table}
-         SET account_id = NULL, sort_order = ?, updated_at = ?
-         WHERE user_id = ? AND id = ?`,
-        sort++,
-        now,
-        userId,
-        sid,
-      );
-    } else {
-      await db.runAsync(
-        `UPDATE ${config.table}
-         SET account_id = NULL, sort_order = ?, updated_at = ?
-         WHERE user_id = ? AND id = ?`,
-        sort++,
-        now,
-        userId,
-        sid,
-      );
-    }
-  }
 
-  // Re-point FKs to survivors
+  // Re-point FKs while old rows still exist, then drop non-survivors, then promote.
   if (config.isTag) {
     for (const [oldId, survivorId] of remaps) {
       if (oldId === survivorId) continue;
@@ -816,7 +970,6 @@ async function mergeSimpleNameMaster(
     }
   }
 
-  // Delete non-survivors
   for (const [oldId, survivorId] of remaps) {
     if (oldId === survivorId) continue;
     await db.runAsync(
@@ -826,15 +979,46 @@ async function mergeSimpleNameMaster(
     );
   }
 
-  // Any leftover individual rows (shouldn't happen) delete
+  let sort = 0;
+  for (const sid of orderedSurvivors) {
+    if (config.hasIcon) {
+      await db.runAsync(
+        `UPDATE ${config.table}
+         SET account_id = NULL, sort_order = ?, updated_at = ?
+         WHERE user_id = ? AND id = ?`,
+        sort++,
+        now,
+        userId,
+        sid,
+      );
+    } else {
+      await db.runAsync(
+        `UPDATE ${config.table}
+         SET account_id = NULL, sort_order = ?, updated_at = ?
+         WHERE user_id = ? AND id = ?`,
+        sort++,
+        now,
+        userId,
+        sid,
+      );
+    }
+  }
+
   await db.runAsync(
     `DELETE FROM ${config.table} WHERE user_id = ? AND account_id IS NOT NULL`,
     userId,
   );
-
-  void survivorIds;
 }
 
+/**
+ * Account-wise → Global for cashback rates.
+ * Identity = percent_bp. No tx FK rewrite (txs store the number).
+ *
+ * Must include any leftover global rows in the merge: promoting an
+ * account-wise rate while a global with the same percent_bp still exists
+ * hits idx_cashback_rates_user_bp_global (user_id, percent_bp).
+ * Prefer existing globals as survivors (ORDER BY globals first).
+ */
 async function mergeCashbackRates(
   db: AppDatabase,
   userId: string,
@@ -847,10 +1031,16 @@ async function mergeCashbackRates(
     account_id: string | null;
   }>(
     `SELECT id, percent_bp, sort_order, account_id FROM cashback_rates
-     WHERE user_id = ? AND account_id IS NOT NULL
-     ORDER BY account_id ASC, sort_order ASC, percent_bp ASC`,
+     WHERE user_id = ?
+     ORDER BY
+       CASE WHEN account_id IS NULL THEN 0 ELSE 1 END,
+       account_id ASC,
+       sort_order ASC,
+       percent_bp ASC`,
     userId,
   );
+
+  if (rows.length === 0) return;
 
   const remaps = pickMergeSurvivors(
     rows.map((r) => ({
@@ -865,6 +1055,17 @@ async function mergeCashbackRates(
       orderedSurvivors.push(r.id);
     }
   }
+
+  // Delete non-survivors first so promoting never collides with a duplicate bp.
+  for (const [oldId, survivorId] of remaps) {
+    if (oldId === survivorId) continue;
+    await db.runAsync(
+      `DELETE FROM cashback_rates WHERE user_id = ? AND id = ?`,
+      userId,
+      oldId,
+    );
+  }
+
   let sort = 0;
   for (const sid of orderedSurvivors) {
     await db.runAsync(
@@ -878,14 +1079,7 @@ async function mergeCashbackRates(
     );
   }
 
-  for (const [oldId, survivorId] of remaps) {
-    if (oldId === survivorId) continue;
-    await db.runAsync(
-      `DELETE FROM cashback_rates WHERE user_id = ? AND id = ?`,
-      userId,
-      oldId,
-    );
-  }
+  // Safety: any remaining Account-wise rows should not exist.
   await db.runAsync(
     `DELETE FROM cashback_rates WHERE user_id = ? AND account_id IS NOT NULL`,
     userId,
@@ -1083,7 +1277,7 @@ async function mergeSubcategoriesOnly(
     icon: string | null;
     sort_order: number;
   };
-  const individuals = await db.getAllAsync<SubRow>(
+  const accountWiseRows = await db.getAllAsync<SubRow>(
     `SELECT id, category_id, name, icon, sort_order FROM subcategories
      WHERE user_id = ? AND account_id IS NOT NULL
      ORDER BY account_id ASC, sort_order ASC, lower(name) ASC`,
@@ -1091,7 +1285,7 @@ async function mergeSubcategoriesOnly(
   );
 
   const remaps = pickMergeSurvivors(
-    individuals.map((s) => ({
+    accountWiseRows.map((s) => ({
       id: s.id,
       // Parent is still global category id
       identityKey: subcategoryIdentityKey(s.category_id, s.name),
@@ -1099,7 +1293,7 @@ async function mergeSubcategoriesOnly(
   );
 
   const ordered: string[] = [];
-  for (const s of individuals) {
+  for (const s of accountWiseRows) {
     if (remaps.get(s.id) === s.id && !ordered.includes(s.id)) {
       ordered.push(s.id);
     }

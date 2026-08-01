@@ -45,7 +45,7 @@ type TabIconPair = {
 };
 
 /**
- * Only these tabs appear (Home · Settings · CC Tracker later).
+ * Only these tabs appear (Home · Transactions · Settings · CC Tracker later).
  * Legacy/hidden routes (e.g. accounts → Masters) are never shown.
  */
 const TAB_BAR_ITEMS: Record<string, TabIconPair> = {
@@ -53,6 +53,11 @@ const TAB_BAR_ITEMS: Record<string, TabIconPair> = {
     active: 'home',
     inactive: 'home-outline',
     label: 'Home',
+  },
+  transactions: {
+    active: 'list',
+    inactive: 'list-outline',
+    label: 'Transactions',
   },
   settings: {
     active: 'settings',

@@ -15,7 +15,7 @@ export function useMasterScopeGate(
 ): {
   loading: boolean;
   scope: MasterScope;
-  /** True when Individual and no accountId → show account picker. */
+  /** True when Account-wise and no accountId → show account picker. */
   needsAccountPicker: boolean;
   error: string | null;
 } {
@@ -59,7 +59,7 @@ export function useMasterScopeGate(
   );
 
   const needsAccountPicker =
-    !loading && scope === 'individual' && (accountId == null || accountId === '');
+    !loading && scope === 'account_wise' && (accountId == null || accountId === '');
 
   return { loading, scope, needsAccountPicker, error };
 }

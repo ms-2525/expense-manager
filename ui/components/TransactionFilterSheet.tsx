@@ -1,0 +1,632 @@
+/**
+ * Transaction search filter bottom sheet (ticket 08a).
+ * Draft edits until Apply; Cancel discards; Clear all + per-section ✕.
+ */
+
+import { Ionicons } from '@expo/vector-icons';
+import { useEffect, useMemo, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { AppPressable } from '@/ui/components/AppPressable';
+
+import type { DateDisplayFormat } from '@/domain/dates';
+import {
+  parseAmountToMinor,
+  type AmountDisplayFormat,
+  minorToAmountInput,
+} from '@/domain/money';
+import {
+  emptyTransactionSearchFilters,
+  pruneSubcategoryIdsForCategories,
+  type LinkPresenceFilter,
+  type ReconciledFilter,
+  type TransactionSearchFilters,
+  type TransactionType,
+} from '@/domain/transactions';
+import { AmountCalculator } from '@/ui/components/AmountCalculator';
+import { AmountField } from '@/ui/components/AmountField';
+import { Button } from '@/ui/components/Button';
+import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
+import { DateField } from '@/ui/components/DateField';
+import {
+  LINK_FILTER_OPTIONS,
+  RECONCILED_FILTER_OPTIONS,
+  TYPE_FILTER_OPTIONS,
+  type FilterChipOption,
+} from '@/ui/presentation/transactionSearchLabels';
+import {
+  colors,
+  fonts,
+  fontSize,
+  layout,
+  radii,
+  space,
+} from '@/ui/theme/tokens';
+
+/** Shared calculator target — same pattern as AccountForm opening/credit. */
+type FilterAmountField = 'min' | 'max';
+
+export type TransactionFilterSheetProps = {
+  visible: boolean;
+  onDismiss: () => void;
+  /** Currently applied filters (seed draft when opening). */
+  applied: TransactionSearchFilters;
+  onApply: (next: TransactionSearchFilters) => void;
+  accounts: FilterChipOption[];
+  categories: FilterChipOption[];
+  /** All subcategories with parent categoryId. */
+  subcategories: (FilterChipOption & { categoryId: string })[];
+  payees: FilterChipOption[];
+  paymentModes: FilterChipOption[];
+  dateDisplayFormat: DateDisplayFormat;
+  amountDisplayFormat: AmountDisplayFormat;
+  currencySymbol: string;
+};
+
+function toggleId(list: string[], id: string): string[] {
+  return list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
+}
+
+function toggleType(
+  list: TransactionType[],
+  id: TransactionType,
+): TransactionType[] {
+  return list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
+}
+
+function SectionTitle({
+  title,
+  onClear,
+  hasValue,
+}: {
+  title: string;
+  onClear: () => void;
+  hasValue: boolean;
+}) {
+  return (
+    <View style={styles.sectionTitleRow}>
+      <Text style={styles.sectionTitle}>{title}</Text>
+      {hasValue ? (
+        <AppPressable
+          accessibilityRole="button"
+          accessibilityLabel={`Clear ${title}`}
+          onPress={onClear}
+          hitSlop={8}
+          style={styles.sectionClear}
+        >
+          <Ionicons name="close-circle" size={18} color={colors.textMuted} />
+        </AppPressable>
+      ) : null}
+    </View>
+  );
+}
+
+function Chip({
+  label,
+  emoji,
+  selected,
+  onPress,
+}: {
+  label: string;
+  emoji?: string | null;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <AppPressable
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      style={[styles.chip, selected && styles.chipSelected]}
+    >
+      {emoji ? <Text style={styles.chipEmoji}>{emoji}</Text> : null}
+      <Text
+        style={[styles.chipLabel, selected && styles.chipLabelSelected]}
+        numberOfLines={1}
+      >
+        {label}
+      </Text>
+    </AppPressable>
+  );
+}
+
+export function TransactionFilterSheet({
+  visible,
+  onDismiss,
+  applied,
+  onApply,
+  accounts,
+  categories,
+  subcategories,
+  payees,
+  paymentModes,
+  dateDisplayFormat,
+  amountDisplayFormat,
+  currencySymbol,
+}: TransactionFilterSheetProps) {
+  const [draft, setDraft] = useState<TransactionSearchFilters>(applied);
+  const [minText, setMinText] = useState('');
+  const [maxText, setMaxText] = useState('');
+  const [calcField, setCalcField] = useState<FilterAmountField | null>(null);
+
+  const subcategoryParentById = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const s of subcategories) m.set(s.id, s.categoryId);
+    return m;
+  }, [subcategories]);
+
+  const visibleSubs = useMemo(() => {
+    if (draft.categoryIds.length === 0) return [];
+    const parents = new Set(draft.categoryIds);
+    return subcategories.filter((s) => parents.has(s.categoryId));
+  }, [draft.categoryIds, subcategories]);
+
+  /** Min/Max rows — one AmountField config, one shared AmountCalculator. */
+  const amountRangeFields = useMemo(
+    () =>
+      [
+        { key: 'min' as const, label: 'Min', value: minText },
+        { key: 'max' as const, label: 'Max', value: maxText },
+      ] as const,
+    [minText, maxText],
+  );
+
+  useEffect(() => {
+    if (!visible) {
+      setCalcField(null);
+      return;
+    }
+    setDraft(applied);
+    setMinText(
+      applied.minAmountMinor != null
+        ? minorToAmountInput(applied.minAmountMinor, amountDisplayFormat)
+        : '',
+    );
+    setMaxText(
+      applied.maxAmountMinor != null
+        ? minorToAmountInput(applied.maxAmountMinor, amountDisplayFormat)
+        : '',
+    );
+  }, [visible, applied, amountDisplayFormat]);
+
+  function patch(partial: Partial<TransactionSearchFilters>) {
+    setDraft((prev) => {
+      const next = { ...prev, ...partial };
+      if (partial.categoryIds) {
+        next.subcategoryIds = pruneSubcategoryIdsForCategories(
+          next.subcategoryIds,
+          partial.categoryIds,
+          subcategoryParentById,
+        );
+      }
+      return next;
+    });
+  }
+
+  /** Empty = any; calculator always commits a valid display amount. */
+  function parseAmountField(text: string): number | null {
+    const t = text.trim();
+    if (!t) return null;
+    try {
+      return Math.abs(parseAmountToMinor(t, amountDisplayFormat));
+    } catch {
+      return null;
+    }
+  }
+
+  function handleApply() {
+    onApply({
+      ...draft,
+      minAmountMinor: parseAmountField(minText),
+      maxAmountMinor: parseAmountField(maxText),
+    });
+    onDismiss();
+  }
+
+  function handleClearAll() {
+    setDraft(emptyTransactionSearchFilters());
+    setMinText('');
+    setMaxText('');
+  }
+
+  function setLinkPresence(id: Exclude<LinkPresenceFilter, 'any'>) {
+    setDraft((prev) => ({
+      ...prev,
+      linkPresence: prev.linkPresence === id ? 'any' : id,
+    }));
+  }
+
+  function setReconciled(id: Exclude<ReconciledFilter, 'any'>) {
+    setDraft((prev) => ({
+      ...prev,
+      reconciled: prev.reconciled === id ? 'any' : id,
+    }));
+  }
+
+  return (
+    <>
+    <CenteredOverlay
+      visible={visible}
+      onDismiss={onDismiss}
+      motionVariant="sheet"
+      cardStyle={styles.card}
+      bodyStyle={styles.body}
+    >
+      <View style={styles.header}>
+        <Text style={styles.title}>Filters</Text>
+        <AppPressable
+          accessibilityRole="button"
+          accessibilityLabel="Clear all filters"
+          onPress={handleClearAll}
+          style={styles.clearAllBtn}
+        >
+          <Text style={styles.clearAllText}>Clear all</Text>
+        </AppPressable>
+      </View>
+
+      <SectionTitle
+        title="Transaction type"
+        hasValue={draft.types.length > 0}
+        onClear={() => patch({ types: [] })}
+      />
+      <View style={styles.chipRow}>
+        {TYPE_FILTER_OPTIONS.map((opt) => (
+          <Chip
+            key={opt.id}
+            label={`${opt.glyph} ${opt.label}`}
+            selected={draft.types.includes(opt.id)}
+            onPress={() => patch({ types: toggleType(draft.types, opt.id) })}
+          />
+        ))}
+      </View>
+
+      <SectionTitle
+        title="Time frame"
+        hasValue={Boolean(draft.startDateIso || draft.endDateIso)}
+        onClear={() => patch({ startDateIso: null, endDateIso: null })}
+      />
+      <View style={styles.dateRow}>
+        <View style={styles.dateHalf}>
+          <DateField
+            label="Start"
+            valueIso={draft.startDateIso ?? ''}
+            dateDisplayFormat={dateDisplayFormat}
+            compact
+            showIcon={false}
+            valueFontSize={14}
+            onChangeIso={(iso) => patch({ startDateIso: iso })}
+          />
+        </View>
+        <View style={styles.dateHalf}>
+          <DateField
+            label="End"
+            valueIso={draft.endDateIso ?? ''}
+            dateDisplayFormat={dateDisplayFormat}
+            compact
+            showIcon={false}
+            valueFontSize={14}
+            onChangeIso={(iso) => patch({ endDateIso: iso })}
+          />
+        </View>
+      </View>
+
+      <SectionTitle
+        title="Account"
+        hasValue={draft.accountIds.length > 0}
+        onClear={() => patch({ accountIds: [] })}
+      />
+      <View style={styles.chipRow}>
+        {accounts.map((opt) => (
+          <Chip
+            key={opt.id}
+            label={opt.label}
+            emoji={opt.emoji}
+            selected={draft.accountIds.includes(opt.id)}
+            onPress={() =>
+              patch({ accountIds: toggleId(draft.accountIds, opt.id) })
+            }
+          />
+        ))}
+        {accounts.length === 0 ? (
+          <Text style={styles.hint}>No accounts</Text>
+        ) : null}
+      </View>
+
+      <SectionTitle
+        title="Category"
+        hasValue={draft.categoryIds.length > 0}
+        onClear={() => patch({ categoryIds: [], subcategoryIds: [] })}
+      />
+      <View style={styles.chipRow}>
+        {categories.map((opt) => (
+          <Chip
+            key={opt.id}
+            label={opt.label}
+            emoji={opt.emoji}
+            selected={draft.categoryIds.includes(opt.id)}
+            onPress={() =>
+              patch({
+                categoryIds: toggleId(draft.categoryIds, opt.id),
+              })
+            }
+          />
+        ))}
+      </View>
+
+      <SectionTitle
+        title="Subcategory"
+        hasValue={draft.subcategoryIds.length > 0}
+        onClear={() => patch({ subcategoryIds: [] })}
+      />
+      {draft.categoryIds.length === 0 ? (
+        <Text style={styles.hint}>Pick a category first</Text>
+      ) : (
+        <View style={styles.chipRow}>
+          {visibleSubs.map((opt) => (
+            <Chip
+              key={opt.id}
+              label={opt.label}
+              emoji={opt.emoji}
+              selected={draft.subcategoryIds.includes(opt.id)}
+              onPress={() =>
+                patch({
+                  subcategoryIds: toggleId(draft.subcategoryIds, opt.id),
+                })
+              }
+            />
+          ))}
+          {visibleSubs.length === 0 ? (
+            <Text style={styles.hint}>No subcategories for selection</Text>
+          ) : null}
+        </View>
+      )}
+
+      <SectionTitle
+        title="Payee"
+        hasValue={draft.payeeIds.length > 0}
+        onClear={() => patch({ payeeIds: [] })}
+      />
+      <View style={styles.chipRow}>
+        {payees.map((opt) => (
+          <Chip
+            key={opt.id}
+            label={opt.label}
+            emoji={opt.emoji}
+            selected={draft.payeeIds.includes(opt.id)}
+            onPress={() =>
+              patch({ payeeIds: toggleId(draft.payeeIds, opt.id) })
+            }
+          />
+        ))}
+      </View>
+
+      <SectionTitle
+        title="Payment mode"
+        hasValue={draft.paymentModeIds.length > 0}
+        onClear={() => patch({ paymentModeIds: [] })}
+      />
+      <View style={styles.chipRow}>
+        {paymentModes.map((opt) => (
+          <Chip
+            key={opt.id}
+            label={opt.label}
+            emoji={opt.emoji}
+            selected={draft.paymentModeIds.includes(opt.id)}
+            onPress={() =>
+              patch({
+                paymentModeIds: toggleId(draft.paymentModeIds, opt.id),
+              })
+            }
+          />
+        ))}
+      </View>
+
+      <SectionTitle
+        title="Amount"
+        hasValue={Boolean(minText.trim() || maxText.trim())}
+        onClear={() => {
+          setMinText('');
+          setMaxText('');
+          patch({ minAmountMinor: null, maxAmountMinor: null });
+        }}
+      />
+      <View style={styles.amountRow}>
+        {amountRangeFields.map((field) => (
+          <View key={field.key} style={styles.amountField}>
+            <AmountField
+              label={field.label}
+              compact
+              emptyDisplay="Any"
+              value={field.value}
+              amountDisplayFormat={amountDisplayFormat}
+              currencySymbol={currencySymbol}
+              onChangeValue={
+                field.key === 'min' ? setMinText : setMaxText
+              }
+              onRequestCalculator={() => setCalcField(field.key)}
+            />
+          </View>
+        ))}
+      </View>
+
+      <SectionTitle
+        title="Link"
+        hasValue={draft.linkPresence !== 'any'}
+        onClear={() => patch({ linkPresence: 'any' })}
+      />
+      <View style={styles.chipRow}>
+        {LINK_FILTER_OPTIONS.map((opt) => (
+          <Chip
+            key={opt.id}
+            label={opt.label}
+            selected={draft.linkPresence === opt.id}
+            onPress={() => setLinkPresence(opt.id)}
+          />
+        ))}
+      </View>
+
+      <SectionTitle
+        title="Reconciled Marked"
+        hasValue={draft.reconciled !== 'any'}
+        onClear={() => patch({ reconciled: 'any' })}
+      />
+      <View style={styles.chipRow}>
+        {RECONCILED_FILTER_OPTIONS.map((opt) => (
+          <Chip
+            key={opt.id}
+            label={opt.label}
+            selected={draft.reconciled === opt.id}
+            onPress={() => setReconciled(opt.id)}
+          />
+        ))}
+      </View>
+
+      {/* Same soft Cancel · Apply row as MasterEditorModal / HomePeriodControl */}
+      <View style={styles.footer}>
+        <Button
+          label="Cancel"
+          variant="warning"
+          onPress={onDismiss}
+          style={styles.footerBtn}
+        />
+        <Button
+          label="Apply"
+          variant="success"
+          onPress={handleApply}
+          style={styles.footerBtn}
+        />
+      </View>
+    </CenteredOverlay>
+
+    {/* One calculator for Min/Max — same host pattern as AccountForm. */}
+    <AmountCalculator
+      visible={calcField != null}
+      seedValue={calcField === 'max' ? maxText : minText}
+      amountDisplayFormat={amountDisplayFormat}
+      currencySymbol={currencySymbol}
+      onConfirm={(next) => {
+        if (calcField === 'min') setMinText(next);
+        else if (calcField === 'max') setMaxText(next);
+        setCalcField(null);
+      }}
+      onDiscard={() => setCalcField(null)}
+    />
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: {
+    width: '100%',
+    maxWidth: 520,
+    backgroundColor: colors.surface,
+    borderColor: colors.strokeStrong,
+  },
+  /** Match selectSheetStyles / MasterEditorModal body padding. */
+  body: {
+    paddingTop: space[16],
+    paddingBottom: space[16],
+    paddingHorizontal: layout.screenHorizontalPadding,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: space[4],
+  },
+  title: {
+    fontFamily: fonts.bold,
+    fontSize: fontSize.xl,
+    color: colors.textPrimary,
+  },
+  clearAllBtn: {
+    paddingVertical: space[6],
+    paddingHorizontal: space[8],
+  },
+  clearAllText: {
+    fontFamily: fonts.semibold,
+    fontSize: fontSize.sm,
+    color: colors.primaryBright,
+  },
+  sectionTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: space[14],
+    marginBottom: space[8],
+  },
+  sectionTitle: {
+    fontFamily: fonts.semibold,
+    fontSize: fontSize.sm,
+    color: colors.textSoft,
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+  },
+  sectionClear: {
+    padding: space[2],
+  },
+  chipRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: space[8],
+  },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[4],
+    paddingVertical: space[8],
+    paddingHorizontal: space[12],
+    borderRadius: radii.pill,
+    backgroundColor: colors.surfaceAlt,
+    borderWidth: 1,
+    borderColor: colors.strokeStrong,
+    maxWidth: '100%',
+  },
+  chipSelected: {
+    backgroundColor: colors.primarySoft,
+    borderColor: colors.primaryBright,
+  },
+  chipEmoji: {
+    fontSize: fontSize.sm,
+  },
+  chipLabel: {
+    fontFamily: fonts.medium,
+    fontSize: fontSize.sm,
+    color: colors.textSoft,
+  },
+  chipLabelSelected: {
+    color: colors.primaryBright,
+    fontFamily: fonts.semibold,
+  },
+  hint: {
+    fontFamily: fonts.regular,
+    fontSize: fontSize.xs,
+    color: colors.textMuted,
+    paddingVertical: space[4],
+  },
+  dateRow: {
+    flexDirection: 'row',
+    gap: space[10],
+  },
+  dateHalf: {
+    flex: 1,
+    minWidth: 0,
+  },
+  amountRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: space[10],
+  },
+  amountField: {
+    flex: 1,
+    minWidth: 0,
+  },
+  /** MasterEditorModal / HomePeriodControl action row. */
+  footer: {
+    flexDirection: 'row',
+    gap: space[10],
+    marginTop: space[16],
+  },
+  footerBtn: {
+    flex: 1,
+  },
+});

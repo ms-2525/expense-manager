@@ -2,7 +2,10 @@ import {
   cashbackRateIdentityKey,
   categoryIdentityKey,
   filterMastersForScope,
+  isCategoryFamilyMasterType,
+  MASTER_SCOPE_SWITCH_TYPES,
   nameIdentityKey,
+  pairedScopeMasterTypes,
   pickMergeSurvivors,
   resolveMasterOwnerAccountId,
   subcategoryIdentityKey,
@@ -37,14 +40,14 @@ describe('filterMastersForScope', () => {
     ]);
   });
 
-  it('keeps only that account when Individual', () => {
+  it('keeps only that account when Account-wise', () => {
     expect(
-      filterMastersForScope(rows, 'individual', 'acc-1').map((r) => r.id),
+      filterMastersForScope(rows, 'account_wise', 'acc-1').map((r) => r.id),
     ).toEqual(['a1']);
   });
 
-  it('returns empty when Individual and no account', () => {
-    expect(filterMastersForScope(rows, 'individual', null)).toEqual([]);
+  it('returns empty when Account-wise and no account', () => {
+    expect(filterMastersForScope(rows, 'account_wise', null)).toEqual([]);
   });
 });
 
@@ -69,5 +72,33 @@ describe('pickMergeSurvivors', () => {
     expect(remaps.get('a')).toBe('a');
     expect(remaps.get('b')).toBe('a');
     expect(remaps.get('c')).toBe('c');
+  });
+});
+
+describe('category family scope pairing', () => {
+  it('treats category and subcategory as one switch family', () => {
+    expect(isCategoryFamilyMasterType('category')).toBe(true);
+    expect(isCategoryFamilyMasterType('subcategory')).toBe(true);
+    expect(isCategoryFamilyMasterType('tag')).toBe(false);
+    expect(pairedScopeMasterTypes('category')).toEqual([
+      'category',
+      'subcategory',
+    ]);
+    expect(pairedScopeMasterTypes('subcategory')).toEqual([
+      'category',
+      'subcategory',
+    ]);
+    expect(pairedScopeMasterTypes('payee')).toEqual(['payee']);
+  });
+
+  it('lists five product switches (no separate subcategory row)', () => {
+    expect([...MASTER_SCOPE_SWITCH_TYPES]).toEqual([
+      'category',
+      'payment_mode',
+      'tag',
+      'payee',
+      'cashback_rate',
+    ]);
+    expect(MASTER_SCOPE_SWITCH_TYPES).not.toContain('subcategory');
   });
 });

@@ -54,7 +54,7 @@ Settings **Masters** group with **one tile per list** → detail CRUD screens fo
 - **Icons:** masters store **icon keys**; display **once** as leading glyph (§12.2, §28). Do **not** reuse account **emoji** rules for masters.
 - Form UX: reuse §28.4–28.5 patterns (FieldLabel, SelectField where single-select, soft semantic Cancel / Delete / Save, **WarningDialog** for deletes) — do not invent a third chrome system.
 - **List order:** implement §12.9 + manage-list row recipe for all five master types; list APIs always `ORDER BY sort_order, name` (subcategories scoped by `category_id`).
-- Individual scope switches → ticket **06** (when cloning, preserve relative order / reassign dense sort_order per account).
+- Account-wise scope switches → ticket **06** (when cloning, preserve relative order / reassign dense sort_order per account).
 
 ## Testing Decisions
 
@@ -88,7 +88,7 @@ Settings **Masters** tiles → master management screens + seeds + Others rules 
 
 ## Out of Scope
 
-Individual scope conversions (06), searchable dropdowns on txn form (05), master Excel import, changing account emoji model.  
+Account-wise scope conversions (06), searchable dropdowns on txn form (05), master Excel import, changing account emoji model.  
 **Account types** are **not** this ticket — see **03b** (separate list; name-as-key; not a master scope).
 
 ## Further Notes

@@ -22,6 +22,9 @@ import {
   collectTransactionInputRuleIssues,
   assertCategoryKindForTransactionType,
   assertSubcategoryRequiresCategory,
+  matchesTransactionLinkSearch,
+  transactionPrimaryAmountMinor,
+  type TransactionLinkSearchRow,
   type TransactionType,
 } from '@/domain/transactions';
 
@@ -34,7 +37,8 @@ import { normalizeOptionalText } from './normalizeOptionalText';
 import { getSubcategory } from './subcategories';
 
 export type { TransactionType } from '@/domain/transactions';
-export type TransactionStatus = 'manual' | 'recurring';
+export type { TransactionLinkSearchRow } from '@/domain/transactions';
+export type TransactionStatus = 'manual' | 'recurring' | 'sms';
 
 export type Transaction = {
   id: string;
@@ -58,6 +62,8 @@ export type Transaction = {
   linkedTransactionId: string | null;
   isReconciled: boolean;
   status: TransactionStatus;
+  /** Full SMS text while attached; null when none or detached. */
+  smsBody: string | null;
   recurringTemplateId: string | null;
   createdAt: string;
   updatedAt: string;
@@ -132,6 +138,7 @@ type TxRow = {
   linked_transaction_id: string | null;
   is_reconciled: number;
   status: TransactionStatus;
+  sms_body: string | null;
   recurring_template_id: string | null;
   created_at: string;
   updated_at: string;
@@ -160,6 +167,7 @@ function mapRow(row: TxRow, tagIds: string[] = []): Transaction {
     linkedTransactionId: row.linked_transaction_id,
     isReconciled: row.is_reconciled === 1,
     status: row.status,
+    smsBody: row.sms_body ?? null,
     recurringTemplateId: row.recurring_template_id,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -216,7 +224,7 @@ const TX_SELECT = `
          type, income_amount_minor, expense_amount_minor, transfer_amount_minor,
          outflow_account_id, inflow_account_id, category_id, subcategory_id,
          payment_mode_id, payee_id, remarks, cashback_percent_bp,
-         linked_transaction_id, is_reconciled, status, recurring_template_id,
+         linked_transaction_id, is_reconciled, status, sms_body, recurring_template_id,
          created_at, updated_at
   FROM transactions
 `;
@@ -479,6 +487,160 @@ export async function getTransaction(
   return mapRow(row, tagIds);
 }
 
+/** Max candidates loaded before domain text filter (§10.8 search). */
+const LINK_SEARCH_POOL = 250;
+
+const TX_ORDER_RECENT = `
+  ORDER BY transaction_date DESC,
+           sort_key DESC,
+           created_at DESC
+`;
+
+/**
+ * Children that link to this original (reverse query §10.8.1).
+ */
+export async function listLinkedChildren(
+  db: AppDatabase,
+  userId: string,
+  originalId: string,
+): Promise<Transaction[]> {
+  const rows = await db.getAllAsync<TxRow>(
+    `${TX_SELECT}
+     WHERE user_id = ? AND linked_transaction_id = ?
+     ${TX_ORDER}`,
+    userId,
+    originalId,
+  );
+  const tagMap = await loadTagIdsForMany(
+    db,
+    userId,
+    rows.map((r) => r.id),
+  );
+  return rows.map((r) => mapRow(r, tagMap.get(r.id) ?? []));
+}
+
+async function enrichLinkSearchRows(
+  db: AppDatabase,
+  userId: string,
+  rows: TxRow[],
+): Promise<TransactionLinkSearchRow[]> {
+  const tagMap = await loadTagIdsForMany(
+    db,
+    userId,
+    rows.map((r) => r.id),
+  );
+
+  const modeIds = [
+    ...new Set(rows.map((r) => r.payment_mode_id).filter(Boolean) as string[]),
+  ];
+  const payeeIds = [
+    ...new Set(rows.map((r) => r.payee_id).filter(Boolean) as string[]),
+  ];
+  const allTagIds = [...new Set(rows.flatMap((r) => tagMap.get(r.id) ?? []))];
+
+  const modeMap = new Map<string, string>();
+  for (const mid of modeIds) {
+    const row = await db.getFirstAsync<{ name: string }>(
+      `SELECT name FROM payment_modes WHERE id = ? AND user_id = ?`,
+      mid,
+      userId,
+    );
+    if (row) modeMap.set(mid, row.name);
+  }
+  const payeeMap = new Map<string, string>();
+  for (const pid of payeeIds) {
+    const row = await db.getFirstAsync<{ name: string }>(
+      `SELECT name FROM payees WHERE id = ? AND user_id = ?`,
+      pid,
+      userId,
+    );
+    if (row) payeeMap.set(pid, row.name);
+  }
+  const tagNameMap = new Map<string, string>();
+  for (const tid of allTagIds) {
+    const row = await db.getFirstAsync<{ name: string }>(
+      `SELECT name FROM tags WHERE id = ? AND user_id = ?`,
+      tid,
+      userId,
+    );
+    if (row) tagNameMap.set(tid, row.name);
+  }
+
+  return rows.map((row) => {
+    const tagIds = tagMap.get(row.id) ?? [];
+    const mapped = mapRow(row, tagIds);
+    const amountMinor = transactionPrimaryAmountMinor({
+      type: mapped.type,
+      incomeAmountMinor: mapped.incomeAmountMinor,
+      expenseAmountMinor: mapped.expenseAmountMinor,
+      transferAmountMinor: mapped.transferAmountMinor,
+    });
+    return {
+      id: mapped.id,
+      displayId: mapped.displayId,
+      transactionDate: mapped.transactionDate,
+      type: mapped.type,
+      remarks: mapped.remarks,
+      amountMinor,
+      paymentModeName: mapped.paymentModeId
+        ? (modeMap.get(mapped.paymentModeId) ?? null)
+        : null,
+      payeeName: mapped.payeeId ? (payeeMap.get(mapped.payeeId) ?? null) : null,
+      tagNames: tagIds
+        .map((id) => tagNameMap.get(id))
+        .filter((n): n is string => Boolean(n)),
+    };
+  });
+}
+
+/**
+ * Search pool for refund link picker (§10.8). Keeps form draft in UI;
+ * storage returns filtered candidates only.
+ */
+export async function searchTransactionsForLink(
+  db: AppDatabase,
+  userId: string,
+  options: { query?: string; excludeId?: string } = {},
+): Promise<TransactionLinkSearchRow[]> {
+  const { query = '', excludeId } = options;
+  const rows = await db.getAllAsync<TxRow>(
+    `${TX_SELECT} WHERE user_id = ? ${TX_ORDER_RECENT} LIMIT ?`,
+    userId,
+    LINK_SEARCH_POOL,
+  );
+  const filteredRows = excludeId
+    ? rows.filter((r) => r.id !== excludeId)
+    : rows;
+  const enriched = await enrichLinkSearchRows(db, userId, filteredRows);
+  if (!query.trim()) return enriched;
+  return enriched.filter((row) => matchesTransactionLinkSearch(row, query));
+}
+
+/**
+ * Ids that participate in any link (outbound child or inbound target).
+ * Used by search filter “Has link” (ticket 08a) — both ends match.
+ */
+export async function listLinkParticipantIds(
+  db: AppDatabase,
+  userId: string,
+): Promise<Set<string>> {
+  const rows = await db.getAllAsync<{
+    id: string;
+    linked_transaction_id: string;
+  }>(
+    `SELECT id, linked_transaction_id
+     FROM transactions
+     WHERE user_id = ? AND linked_transaction_id IS NOT NULL`,
+    userId,
+  );
+  const set = new Set<string>();
+  for (const r of rows) {
+    set.add(r.id);
+    set.add(r.linked_transaction_id);
+  }
+  return set;
+}
+
 export async function createTransaction(
   db: AppDatabase,
   userId: string,
@@ -516,14 +678,14 @@ export async function createTransaction(
           type, income_amount_minor, expense_amount_minor, transfer_amount_minor,
           outflow_account_id, inflow_account_id, category_id, subcategory_id,
           payment_mode_id, payee_id, remarks, cashback_percent_bp,
-          linked_transaction_id, is_reconciled, status, recurring_template_id,
+          linked_transaction_id, is_reconciled, status, sms_body, recurring_template_id,
           created_at, updated_at
         ) VALUES (
           ?, ?, ?, ?, ?, ?,
           ?, ?, ?, ?,
           ?, ?, ?, ?,
           ?, ?, ?, ?,
-          ?, ?, 'manual', NULL,
+          ?, ?, 'manual', NULL, NULL,
           ?, ?
         )`,
         id,
@@ -901,6 +1063,217 @@ export type AccountPeriodStatLine = {
   deltaMinor: number;
   transactionDate: string;
 };
+
+/**
+ * Global recent list row (Transactions tab) — ledger presentation fields
+ * plus account identity (list is multi-account).
+ */
+export type GlobalRecentTransaction = Transaction & {
+  /** Primary signed amount for the txn type (not account-running-balance). */
+  amountMinor: number;
+  categoryName: string | null;
+  subcategoryName: string | null;
+  categoryIcon: string | null;
+  subcategoryIcon: string | null;
+  paymentModeName: string | null;
+  payeeName: string | null;
+  tagNames: string[];
+  /**
+   * Account context for the row:
+   * - income/expense: primary account name
+   * - transfer: "From A → To B"
+   */
+  accountLabel: string;
+  /** Primary / from-account icon (raw); UI resolves emoji. */
+  accountIcon: string | null;
+  /** Primary / from-account type name for emoji fallback. */
+  accountType: string | null;
+  /** Transfer to-account icon; null for income/expense. */
+  accountToIcon: string | null;
+  /** Transfer to-account type; null for income/expense. */
+  accountToType: string | null;
+  /** Primary account id for navigation context (outflow for expense/transfer). */
+  primaryAccountId: string | null;
+  /** Outflow account name (transfers + expenses). */
+  outflowAccountName: string | null;
+  /** Inflow account name (transfers + income). */
+  inflowAccountName: string | null;
+};
+
+const GLOBAL_RECENT_DEFAULT_LIMIT = 50;
+
+/**
+ * Recent transactions across all accounts (Transactions tab).
+ * Reverse-chronological; optional limit with “load more” in UI.
+ */
+export async function listGlobalRecentTransactions(
+  db: AppDatabase,
+  userId: string,
+  options: { limit?: number; offset?: number } = {},
+): Promise<GlobalRecentTransaction[]> {
+  const limit = Math.max(1, Math.min(options.limit ?? GLOBAL_RECENT_DEFAULT_LIMIT, 200));
+  const offset = Math.max(0, options.offset ?? 0);
+
+  const rows = await db.getAllAsync<TxRow>(
+    `${TX_SELECT} WHERE user_id = ? ${TX_ORDER_RECENT} LIMIT ? OFFSET ?`,
+    userId,
+    limit,
+    offset,
+  );
+  if (rows.length === 0) return [];
+
+  const tagMap = await loadTagIdsForMany(
+    db,
+    userId,
+    rows.map((r) => r.id),
+  );
+
+  const accountIds = new Set<string>();
+  for (const r of rows) {
+    if (r.outflow_account_id) accountIds.add(r.outflow_account_id);
+    if (r.inflow_account_id) accountIds.add(r.inflow_account_id);
+  }
+  const accountMetaMap = new Map<
+    string,
+    { name: string; icon: string | null; type: string }
+  >();
+  for (const aid of accountIds) {
+    const a = await getAccount(db, userId, aid);
+    if (a) {
+      accountMetaMap.set(aid, {
+        name: a.name,
+        icon: a.icon,
+        type: a.type,
+      });
+    }
+  }
+
+  const catIds = [
+    ...new Set(rows.map((r) => r.category_id).filter(Boolean) as string[]),
+  ];
+  const subIds = [
+    ...new Set(rows.map((r) => r.subcategory_id).filter(Boolean) as string[]),
+  ];
+  const modeIds = [
+    ...new Set(rows.map((r) => r.payment_mode_id).filter(Boolean) as string[]),
+  ];
+  const payeeIds = [
+    ...new Set(rows.map((r) => r.payee_id).filter(Boolean) as string[]),
+  ];
+
+  const catMap = new Map<string, { name: string; icon: string | null }>();
+  for (const cid of catIds) {
+    const c = await getCategory(db, userId, cid);
+    if (c) catMap.set(cid, { name: c.name, icon: c.icon });
+  }
+  const subMap = new Map<string, { name: string; icon: string | null }>();
+  for (const sid of subIds) {
+    const s = await getSubcategory(db, userId, sid);
+    if (s) subMap.set(sid, { name: s.name, icon: s.icon });
+  }
+  const modeMap = new Map<string, string>();
+  for (const mid of modeIds) {
+    const row = await db.getFirstAsync<{ name: string }>(
+      `SELECT name FROM payment_modes WHERE id = ? AND user_id = ?`,
+      mid,
+      userId,
+    );
+    if (row) modeMap.set(mid, row.name);
+  }
+  const payeeMap = new Map<string, string>();
+  for (const pid of payeeIds) {
+    const row = await db.getFirstAsync<{ name: string }>(
+      `SELECT name FROM payees WHERE id = ? AND user_id = ?`,
+      pid,
+      userId,
+    );
+    if (row) payeeMap.set(pid, row.name);
+  }
+  const allTagIds = [...new Set(rows.flatMap((r) => tagMap.get(r.id) ?? []))];
+  const tagNameMap = new Map<string, string>();
+  for (const tid of allTagIds) {
+    const row = await db.getFirstAsync<{ name: string }>(
+      `SELECT name FROM tags WHERE id = ? AND user_id = ?`,
+      tid,
+      userId,
+    );
+    if (row) tagNameMap.set(tid, row.name);
+  }
+
+  return rows.map((row) => {
+    const tagIds = tagMap.get(row.id) ?? [];
+    const tx = mapRow(row, tagIds);
+    // Signed for list colour: spend red (−), income green (+), refund expense flips.
+    // Transfer shows magnitude; direction is in accountLabel.
+    const amountMinor =
+      tx.type === 'expense'
+        ? -tx.expenseAmountMinor
+        : tx.type === 'income'
+          ? tx.incomeAmountMinor
+          : tx.transferAmountMinor;
+    const cat = tx.categoryId ? catMap.get(tx.categoryId) : undefined;
+    const sub = tx.subcategoryId ? subMap.get(tx.subcategoryId) : undefined;
+    const outflowMeta = tx.outflowAccountId
+      ? accountMetaMap.get(tx.outflowAccountId)
+      : undefined;
+    const inflowMeta = tx.inflowAccountId
+      ? accountMetaMap.get(tx.inflowAccountId)
+      : undefined;
+    const outflowName = outflowMeta?.name ?? null;
+    const inflowName = inflowMeta?.name ?? null;
+
+    let accountLabel = '—';
+    let primaryAccountId: string | null = null;
+    let accountIcon: string | null = null;
+    let accountType: string | null = null;
+    let accountToIcon: string | null = null;
+    let accountToType: string | null = null;
+    if (tx.type === 'transfer') {
+      const from = outflowName ?? 'Account';
+      const to = inflowName ?? 'Account';
+      accountLabel = `${from} → ${to}`;
+      primaryAccountId = tx.outflowAccountId;
+      accountIcon = outflowMeta?.icon ?? null;
+      accountType = outflowMeta?.type ?? null;
+      accountToIcon = inflowMeta?.icon ?? null;
+      accountToType = inflowMeta?.type ?? null;
+    } else if (tx.type === 'expense') {
+      accountLabel = outflowName ?? 'Account';
+      primaryAccountId = tx.outflowAccountId;
+      accountIcon = outflowMeta?.icon ?? null;
+      accountType = outflowMeta?.type ?? null;
+    } else {
+      accountLabel = inflowName ?? 'Account';
+      primaryAccountId = tx.inflowAccountId;
+      accountIcon = inflowMeta?.icon ?? null;
+      accountType = inflowMeta?.type ?? null;
+    }
+
+    return {
+      ...tx,
+      amountMinor,
+      categoryName: cat?.name ?? null,
+      subcategoryName: sub?.name ?? null,
+      categoryIcon: cat?.icon ?? null,
+      subcategoryIcon: sub?.icon ?? null,
+      paymentModeName: tx.paymentModeId
+        ? (modeMap.get(tx.paymentModeId) ?? null)
+        : null,
+      payeeName: tx.payeeId ? (payeeMap.get(tx.payeeId) ?? null) : null,
+      tagNames: tagIds
+        .map((id) => tagNameMap.get(id))
+        .filter((n): n is string => Boolean(n)),
+      accountLabel,
+      accountIcon,
+      accountType,
+      accountToIcon,
+      accountToType,
+      primaryAccountId,
+      outflowAccountName: outflowName,
+      inflowAccountName: inflowName,
+    };
+  });
+}
 
 /**
  * All account-touching signed deltas for Home period stats.

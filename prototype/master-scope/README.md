@@ -1,13 +1,13 @@
-# Prototype — Master scope Individual UI options
+# Prototype — Master scope Account-wise UI options
 
-**Throwaway HTML** for ticket **06** (Global ↔ Individual master scope).  
+**Throwaway HTML** for ticket **06** (Global ↔ Account-wise master scope).  
 **Not** production UI.
 
 ## Decision (locked)
 
 | Topic | Choice |
 |-------|--------|
-| Manage navigation | **Option A** — tile → **Choose account** → manage list (when Individual) |
+| Manage navigation | **Option A** — tile → **Choose account** → manage list (when Account-wise) |
 | Global path | Unchanged — tile → list directly |
 | Card fill | Diagonal navy **gradient** (user); **slate gradient** (system) |
 | Font | **Manrope** |

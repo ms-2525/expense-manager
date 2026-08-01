@@ -192,3 +192,29 @@ export function minorToAmountInput(
 ): string {
   return formatAmountTypingDisplay(minorToDisplay(minor), format);
 }
+
+/**
+ * Closed AmountField display text from a form value string.
+ * Always applies Settings grouping (Indian / Western / none) + 2 decimals
+ * when the value parses; empty → `emptyDisplay`.
+ */
+export function formatAmountFieldDisplay(
+  value: string,
+  format: AmountDisplayFormat,
+  emptyDisplay = '0.00',
+): { text: string; empty: boolean } {
+  const trimmed = value.trim();
+  if (!trimmed) return { text: emptyDisplay, empty: true };
+  try {
+    return {
+      text: formatMinorAmount(parseAmountToMinor(trimmed, format), format),
+      empty: false,
+    };
+  } catch {
+    // Incomplete / unexpected — still group whatever plain digits we can.
+    return {
+      text: formatAmountTypingDisplay(stripAmountGrouping(trimmed), format),
+      empty: false,
+    };
+  }
+}

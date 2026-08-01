@@ -4,10 +4,8 @@ import {
   colors,
   fonts,
   fontSize,
-  layout,
   radii,
   space,
-  textStyles,
 } from '@/ui/theme/tokens';
 
 export const HOME_WIDGET_GAP = space[8];
@@ -36,67 +34,6 @@ export const homeScreenStyles = StyleSheet.create({
     fontFamily: fonts.semibold,
     fontSize: fontSize.body,
     color: colors.primaryBright,
-  },
-  periodField: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[8],
-    minHeight: space[40],
-    borderRadius: radii.md,
-    backgroundColor: '#2a303c',
-    borderWidth: 1.5,
-    borderColor: 'rgba(200, 210, 225, 0.18)',
-    paddingHorizontal: space[12],
-    marginBottom: space[12],
-  },
-  periodText: {
-    flex: 1,
-    minWidth: 0,
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.base,
-    color: colors.textPrimary,
-  },
-  sheet: {
-    paddingTop: space[16],
-    paddingBottom: space[16],
-    paddingHorizontal: layout.screenHorizontalPadding,
-  },
-  sheetTitle: {
-    fontFamily: fonts.bold,
-    fontSize: fontSize.xl,
-    color: colors.textPrimary,
-    marginBottom: space[12],
-  },
-  sheetRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[10],
-    paddingVertical: space[12],
-    paddingHorizontal: space[12],
-    borderRadius: radii.md,
-    marginBottom: space[4],
-  },
-  sheetRowSelected: {
-    backgroundColor: 'rgba(28, 108, 255, 0.32)',
-    borderWidth: 1.5,
-    borderColor: colors.primaryBright,
-  },
-  sheetRowText: {
-    flex: 1,
-    minWidth: 0,
-  },
-  sheetRowLabel: {
-    ...textStyles.titleAboveSubtext,
-  },
-  sheetRowLabelSelected: {
-    color: colors.primaryBright,
-  },
-  sheetRowHint: {
-    ...textStyles.subtext,
-    marginTop: space[2],
-  },
-  checkSpacer: {
-    width: 20,
   },
   widgetBlock: {
     marginBottom: space[16],

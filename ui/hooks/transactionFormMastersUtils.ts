@@ -2,12 +2,12 @@ import type { MasterScope } from '@/domain/masters';
 import type { MasterScopeMap } from '@/ui/components/TransactionForm';
 
 export function listOptsForMasterScope(scope: MasterScope) {
-  return scope === 'individual' ? { allAccounts: true as const } : undefined;
+  return scope === 'account_wise' ? { allAccounts: true as const } : undefined;
 }
 
 export function resolveSubcategoryListScope(scopes: MasterScopeMap): MasterScope {
-  return scopes.category === 'individual' || scopes.subcategory === 'individual'
-    ? 'individual'
+  return scopes.category === 'account_wise' || scopes.subcategory === 'account_wise'
+    ? 'account_wise'
     : 'global';
 }
 

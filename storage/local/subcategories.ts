@@ -6,8 +6,8 @@
 import { z } from 'zod';
 
 import {
-  applyAlphabeticalSortOrders,
   nextSortOrder,
+  planAlphabeticalListOrder,
   type SortDirection,
 } from '@/domain/listOrder';
 import { assertCanAddSubcategory } from '@/domain/masters';
@@ -375,14 +375,15 @@ export async function sortSubcategoriesAlphabetically(
   opts?: MasterListOpts,
 ): Promise<Subcategory[]> {
   const rows = await listSubcategories(db, userId, categoryId, opts);
-  const orderedIds = applyAlphabeticalSortOrders(
-    rows,
-    (s) => s.id,
-    (s) => s.name,
+  const plan = planAlphabeticalListOrder(rows, {
+    getId: (s) => s.id,
+    getSortKey: (s) => s.name,
     direction,
-  ).map((a) => a.id);
-  await reorderSubcategories(db, userId, orderedIds);
-  return listSubcategories(db, userId, categoryId, opts);
+  });
+  for (const ids of plan.orderedIdGroups) {
+    await reorderSubcategories(db, userId, ids);
+  }
+  return plan.rows;
 }
 
 export type { MasterListOpts, SortDirection };

@@ -50,6 +50,12 @@ export type TransactionFormValues = {
   remarks: string;
   /** Display percent e.g. "5" or "5.5" — empty = none. */
   cashbackPercent: string;
+  /** Optional refund link (child → original). */
+  linkedTransactionId: string | null;
+  /** UI-only summary for link chip; not sent to storage directly. */
+  linkedTransactionLabel: string | null;
+  /** Statement match marker (§10.9). */
+  isReconciled: boolean;
 };
 
 export type SubcategoryRef = {
@@ -71,6 +77,8 @@ const formSchema = z.object({
   tagIds: z.array(z.string()),
   remarks: z.string(),
   cashbackPercent: z.string(),
+  linkedTransactionId: z.string().trim().min(1).nullable().optional(),
+  isReconciled: z.boolean().optional(),
 });
 
 function firstZodMessage(error: z.ZodError): string {
@@ -218,6 +226,8 @@ export function buildTransactionInput(
       remarks: form.remarks.trim() || null,
       cashbackPercentBp,
       tagIds: form.tagIds,
+      linkedTransactionId: form.linkedTransactionId?.trim() || null,
+      isReconciled: form.isReconciled ?? false,
     });
   } catch (e) {
     if (e instanceof z.ZodError) {

@@ -2,7 +2,7 @@
 
 **PRD:** §10.12, §11 (account drill-in), §28 · **Prototype:** `prototype/ledger-list/option-e.html`  
 **Blocked by:** 05 — Transactions + running balances *(implemented)*  
-**Status:** ready-for-agent  
+**Status:** implemented *(owner — shipped outside agent ticket; skip for agents)*  
 **Canonical:** **PRD v4.17**
 
 ## Problem Statement

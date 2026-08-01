@@ -25,6 +25,7 @@ import {
   formatIsoForDisplay,
   type DateDisplayFormat,
 } from '@/domain/dates';
+import { planAlphabeticalListOrder } from '@/domain/listOrder';
 import {
   DEFAULT_AMOUNT_DISPLAY_FORMAT,
   formatMoneyMinor,
@@ -37,7 +38,6 @@ import {
   listLastTransactionDates,
   openAppDatabase,
   reorderAccounts,
-  sortAccountsAlphabetically,
   type Account,
 } from '@/storage/local';
 import { getUserProfile } from '@/storage/local/profile';
@@ -163,19 +163,30 @@ export default function SettingsAccountsScreen() {
   const runAz = useCallback(
     async (direction: 'asc' | 'desc') => {
       if (!userId || busy) return;
-      setBusy(true);
       setError(null);
+      // Same app-wide path as other manage lists: plan → paint → dense reorder.
+      const plan = planAlphabeticalListOrder(accountsRef.current, {
+        getId: (a) => a.id,
+        getSortKey: (a) => a.name,
+        direction,
+      });
+      accountsRef.current = plan.rows;
+      setAccounts(plan.rows);
+      setBusy(true);
       try {
         const db = await openAppDatabase();
-        const rows = await sortAccountsAlphabetically(db, userId, direction);
-        setAccounts(rows);
+        for (const ids of plan.orderedIdGroups) {
+          if (ids.length === 0) continue;
+          await reorderAccounts(db, userId, ids);
+        }
       } catch (e) {
         setError(e instanceof Error ? e.message : 'Could not sort.');
+        await load();
       } finally {
         setBusy(false);
       }
     },
-    [userId, busy],
+    [userId, busy, load],
   );
 
   const openEdit = useCallback(
@@ -464,7 +475,6 @@ const styles = StyleSheet.create({
   rowTitle: {
     ...textStyles.titleAboveSubtext,
     marginTop: space[2],
-    fontFamily: fonts.bold,
     lineHeight: 20,
     ...(Platform.OS === 'android' ? { includeFontPadding: false } : null),
   },

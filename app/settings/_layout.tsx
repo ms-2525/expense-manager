@@ -43,6 +43,11 @@ export default function SettingsStackLayout() {
         name="amount-format"
         options={{ title: 'Amount format' }}
       />
+      <Stack.Screen name="currency" options={{ title: 'Currency' }} />
+      <Stack.Screen
+        name="financial-year"
+        options={{ title: 'Financial year' }}
+      />
     </Stack>
   );
 }

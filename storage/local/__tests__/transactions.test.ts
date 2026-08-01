@@ -4,6 +4,8 @@ import {
   formatDisplayTxnId,
   getAccountLedger,
   getTransaction,
+  listLinkedChildren,
+  searchTransactionsForLink,
   listTransactionsForAccount,
   transactionInputSchema,
   updateTransaction,
@@ -174,7 +176,10 @@ function createMemoryDb() {
             tag_id: tt.tag_id,
           })) as T[];
       }
-      if (sql.includes('FROM transactions') && sql.includes('outflow_account_id')) {
+      if (
+        sql.includes('FROM transactions') &&
+        sql.includes('outflow_account_id = ?')
+      ) {
         const [userId, accountId] = params as [string, string, string?];
         const aid = accountId;
         return transactions
@@ -190,6 +195,38 @@ function createMemoryDb() {
               return 1;
             return Number(a.sort_key) - Number(b.sort_key);
           }) as T[];
+      }
+      if (
+        sql.includes('FROM transactions') &&
+        sql.includes('AND linked_transaction_id = ?')
+      ) {
+        const [userId, originalId] = params as [string, string];
+        return transactions
+          .filter(
+            (t) =>
+              t.user_id === userId &&
+              t.linked_transaction_id === originalId,
+          )
+          .sort((a, b) => {
+            if (String(a.transaction_date) < String(b.transaction_date))
+              return -1;
+            if (String(a.transaction_date) > String(b.transaction_date))
+              return 1;
+            return Number(a.sort_key) - Number(b.sort_key);
+          }) as T[];
+      }
+      if (sql.includes('FROM transactions') && sql.includes('LIMIT')) {
+        const [userId, limit] = params as [string, number];
+        return transactions
+          .filter((t) => t.user_id === userId)
+          .sort((a, b) => {
+            if (String(a.transaction_date) > String(b.transaction_date))
+              return -1;
+            if (String(a.transaction_date) < String(b.transaction_date))
+              return 1;
+            return Number(b.sort_key) - Number(a.sort_key);
+          })
+          .slice(0, limit) as T[];
       }
       if (sql.includes('FROM transactions') && !sql.includes('WHERE id')) {
         const [userId] = params as [string];
@@ -330,6 +367,7 @@ function createMemoryDb() {
           linked_transaction_id: linkedTransactionId,
           is_reconciled: isReconciled,
           status: 'manual',
+          sms_body: null,
           recurring_template_id: null,
           created_at: createdAt,
           updated_at: updatedAt,
@@ -387,6 +425,23 @@ function createMemoryDb() {
         row.is_reconciled = params[16];
         row.updated_at = params[17];
         return { changes: 1, lastInsertRowId: 0 };
+      }
+      if (sql.startsWith('UPDATE transactions') && sql.includes('linked_transaction_id = NULL')) {
+        const now = params[0] as string;
+        const userId = params[1] as string;
+        const originalId = params[2] as string;
+        let changes = 0;
+        for (const row of transactions) {
+          if (
+            row.user_id === userId &&
+            row.linked_transaction_id === originalId
+          ) {
+            row.linked_transaction_id = null;
+            row.updated_at = now;
+            changes++;
+          }
+        }
+        return { changes, lastInsertRowId: 0 };
       }
       if (sql.startsWith('UPDATE transactions') && sql.includes('linked_transaction_id')) {
         return { changes: 0, lastInsertRowId: 0 };
@@ -492,6 +547,8 @@ describe('transactions CRUD', () => {
     const { db, profile } = createMemoryDb();
     const a = await createTransaction(db, 'user-1', incomeInput());
     expect(a.displayId).toBe('T-000001');
+    expect(a.status).toBe('manual');
+    expect(a.smsBody).toBeNull();
     const b = await createTransaction(db, 'user-1', expenseInput());
     expect(b.displayId).toBe('T-000002');
     await deleteTransaction(db, 'user-1', a.id);
@@ -592,5 +649,57 @@ describe('transactions CRUD', () => {
   it('getTransaction returns null for missing', async () => {
     const { db } = createMemoryDb();
     expect(await getTransaction(db, 'user-1', 'nope')).toBeNull();
+  });
+
+  it('links child to original and lists reverse children', async () => {
+    const { db } = createMemoryDb();
+    const original = await createTransaction(db, 'user-1', expenseInput());
+    const refund = await createTransaction(
+      db,
+      'user-1',
+      expenseInput({
+        expenseAmountMinor: -100,
+        linkedTransactionId: original.id,
+      }),
+    );
+    expect(refund.linkedTransactionId).toBe(original.id);
+    const children = await listLinkedChildren(db, 'user-1', original.id);
+    expect(children).toHaveLength(1);
+    expect(children[0].id).toBe(refund.id);
+  });
+
+  it('delete original clears children links', async () => {
+    const { db } = createMemoryDb();
+    const original = await createTransaction(db, 'user-1', expenseInput());
+    const refund = await createTransaction(
+      db,
+      'user-1',
+      expenseInput({
+        expenseAmountMinor: -50,
+        linkedTransactionId: original.id,
+      }),
+    );
+    await deleteTransaction(db, 'user-1', original.id);
+    const child = await getTransaction(db, 'user-1', refund.id);
+    expect(child?.linkedTransactionId).toBeNull();
+  });
+
+  it('searchTransactionsForLink filters by display id', async () => {
+    const { db } = createMemoryDb();
+    const original = await createTransaction(db, 'user-1', expenseInput());
+    const hits = await searchTransactionsForLink(db, 'user-1', {
+      query: original.displayId,
+    });
+    expect(hits.some((h) => h.id === original.id)).toBe(true);
+  });
+
+  it('persists isReconciled on update', async () => {
+    const { db } = createMemoryDb();
+    const created = await createTransaction(db, 'user-1', expenseInput());
+    const updated = await updateTransaction(db, 'user-1', created.id, {
+      ...expenseInput(),
+      isReconciled: true,
+    });
+    expect(updated.isReconciled).toBe(true);
   });
 });

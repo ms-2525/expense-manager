@@ -1,0 +1,240 @@
+/**
+ * Global recent transactions tab — day-sectioned list matching account ledger
+ * chrome (Option E), with account labels on cards and no running balance.
+ */
+
+import { useFocusEffect, useRouter, type Href } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
+import {
+  ActivityIndicator,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { AppPressable } from '@/ui/components/AppPressable';
+
+import {
+  DEFAULT_DATE_DISPLAY_FORMAT,
+  type DateDisplayFormat,
+} from '@/domain/dates';
+import {
+  DEFAULT_AMOUNT_DISPLAY_FORMAT,
+  totalsByIsoDate,
+  type AmountDisplayFormat,
+} from '@/domain/money';
+import {
+  listGlobalRecentTransactions,
+  openAppDatabase,
+  type GlobalRecentTransaction,
+} from '@/storage/local';
+import { getUserProfile } from '@/storage/local/profile';
+import { useDataMode } from '@/storage/mode/DataModeContext';
+import {
+  AppHeader,
+  HeaderIconButton,
+} from '@/ui/components/AppHeader';
+import { EmptyState } from '@/ui/components/EmptyState';
+import { useTabBarScrollPadding } from '@/ui/components/FloatingTabBar';
+import { buildDaySections } from '@/ui/components/ledgerDaySections';
+import { LedgerDaySectionList } from '@/ui/components/LedgerDaySectionList';
+import { LedgerLoadNextButton } from '@/ui/components/LedgerLoadNextButton';
+import { RECENT_TXN_PAGE_SIZE } from '@/ui/components/recentTxnPaging';
+import { Screen } from '@/ui/components/Screen';
+import { TransactionLedgerCard } from '@/ui/components/TransactionLedgerCard';
+import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
+
+type GlobalLedgerLine = GlobalRecentTransaction & {
+  deltaMinor: number;
+};
+
+function toLedgerLine(row: GlobalRecentTransaction): GlobalLedgerLine {
+  return {
+    ...row,
+    deltaMinor: row.amountMinor,
+  };
+}
+
+export default function TransactionsTabScreen() {
+  const router = useRouter();
+  const { userId } = useDataMode();
+  const tabBarScrollPad = useTabBarScrollPadding();
+
+  const [rows, setRows] = useState<GlobalRecentTransaction[]>([]);
+  const [currencySymbol, setCurrencySymbol] = useState('₹');
+  const [amountDisplayFormat, setAmountDisplayFormat] =
+    useState<AmountDisplayFormat>(DEFAULT_AMOUNT_DISPLAY_FORMAT);
+  const [dateDisplayFormat, setDateDisplayFormat] =
+    useState<DateDisplayFormat>(DEFAULT_DATE_DISPLAY_FORMAT);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [limit, setLimit] = useState(RECENT_TXN_PAGE_SIZE);
+  const [hasMore, setHasMore] = useState(false);
+
+  const load = useCallback(async () => {
+    if (!userId) {
+      setLoading(false);
+      setError('Profile not ready.');
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      const db = await openAppDatabase();
+      const [profile, list] = await Promise.all([
+        getUserProfile(db, userId),
+        listGlobalRecentTransactions(db, userId, { limit: limit + 1 }),
+      ]);
+      if (profile) {
+        setCurrencySymbol(profile.currencySymbol);
+        setAmountDisplayFormat(profile.amountDisplayFormat);
+        setDateDisplayFormat(profile.dateDisplayFormat);
+      }
+      setHasMore(list.length > limit);
+      setRows(list.slice(0, limit));
+    } catch (e) {
+      setError(
+        e instanceof Error ? e.message : 'Could not load transactions.',
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [userId, limit]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
+  );
+
+  const lines = useMemo(() => rows.map(toLedgerLine), [rows]);
+
+  const dayTotals = useMemo(() => totalsByIsoDate(lines), [lines]);
+
+  const sections = useMemo(
+    () => buildDaySections(lines, dayTotals, dateDisplayFormat),
+    [lines, dayTotals, dateDisplayFormat],
+  );
+
+  return (
+    <Screen edges={['top', 'left', 'right']}>
+      <AppHeader
+        title="Global Transactions"
+        right={
+          <>
+            <HeaderIconButton
+              icon="add-outline"
+              accessibilityLabel="Add transaction"
+              onPress={() => router.push('/transactions/new' as Href)}
+            />
+            <HeaderIconButton
+              icon="search-outline"
+              accessibilityLabel="Search transactions"
+              onPress={() => router.push('/transactions/search' as Href)}
+            />
+          </>
+        }
+      />
+
+      {loading && rows.length === 0 ? (
+        <View style={styles.centered}>
+          <ActivityIndicator size="large" color={colors.primary} />
+        </View>
+      ) : error ? (
+        <View style={styles.centered}>
+          <Text style={styles.error}>{error}</Text>
+          <AppPressable onPress={() => void load()}>
+            <Text style={styles.retry}>Try again</Text>
+          </AppPressable>
+        </View>
+      ) : (
+        <LedgerDaySectionList
+          sections={sections}
+          keyExtractor={(item) => item.id}
+          bleedHorizontal
+          currencySymbol={currencySymbol}
+          amountDisplayFormat={amountDisplayFormat}
+          contentContainerStyle={{
+            paddingBottom: tabBarScrollPad,
+            flexGrow: 1,
+          }}
+          ListEmptyComponent={
+            <EmptyState
+              icon="receipt-outline"
+              title="No transactions yet"
+              body="Add income, expense, or a transfer from an account ledger."
+              actionLabel="Go to Home"
+              onAction={() => router.push('/(tabs)' as Href)}
+            />
+          }
+          ListFooterComponent={
+            hasMore ? (
+              <LedgerLoadNextButton
+                onPress={() => setLimit((n) => n + RECENT_TXN_PAGE_SIZE)}
+              />
+            ) : null
+          }
+          renderItem={({ item }) => (
+            <TransactionLedgerCard
+              line={{
+                type: item.type,
+                remarks: item.remarks,
+                categoryName: item.categoryName,
+                subcategoryName: item.subcategoryName,
+                categoryIcon: item.categoryIcon,
+                subcategoryIcon: item.subcategoryIcon,
+                payeeName: item.payeeName,
+                paymentModeName: item.paymentModeName,
+                cashbackPercentBp: item.cashbackPercentBp,
+                // Global transfer: show full From → To in account pill, not counterparty.
+                counterpartyAccountName: null,
+                deltaMinor: item.deltaMinor,
+              }}
+              amountMinor={item.amountMinor}
+              currencySymbol={currencySymbol}
+              amountDisplayFormat={amountDisplayFormat}
+              accountLabel={
+                item.type === 'transfer'
+                  ? (item.outflowAccountName ?? item.accountLabel)
+                  : item.accountLabel
+              }
+              accountIcon={item.accountIcon}
+              accountType={item.accountType}
+              accountToLabel={
+                item.type === 'transfer'
+                  ? (item.inflowAccountName ?? null)
+                  : null
+              }
+              accountToIcon={item.accountToIcon}
+              accountToType={item.accountToType}
+              showRunningBalance={false}
+              onPress={() =>
+                router.push(`/transactions/${item.id}` as Href)
+              }
+            />
+          )}
+        />
+      )}
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  centered: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: space[24],
+  },
+  error: {
+    fontFamily: fonts.medium,
+    fontSize: fontSize.body,
+    color: colors.moneyNegative,
+    textAlign: 'center',
+    marginBottom: space[12],
+  },
+  retry: {
+    fontFamily: fonts.semibold,
+    fontSize: fontSize.body,
+    color: colors.primaryBright,
+  },
+});
