@@ -107,6 +107,7 @@ From `/clean-maintainable-code` audit — prefactor **before** transactions so 0
 | [issues/11-online-auth-cache-one-device.md](issues/11-online-auth-cache-one-device.md) | A10 | Online + §7.2.1 sync | ready-for-agent | Full §27 incl. account_types |
 | [issues/12-freemium-create-limits.md](issues/12-freemium-create-limits.md) | A11 | Freemium | ready-for-agent | Settings tile not root dump |
 | [issues/13-deletes-pin-polish.md](issues/13-deletes-pin-polish.md) | A12 | Deletes + PIN + polish | ready-for-agent | Danger tiles; Alert/styling/error polish (audit) |
+| [issues/14-sms-helper.md](issues/14-sms-helper.md) | SMS | SMS Helper · inbox · notify | epic → **S01–S08** | Canonical `PRD/PRD-sms.md` v1.5; implement [`.scratch/sms-helper/`](../sms-helper/) |
 
 ## Seams (testing / modules — PRD §6.3)
 
@@ -118,7 +119,7 @@ Prefer these boundaries; do not put money math in UI:
 | `domain/dates` | ISO storage; display/parse; statement period; payment grace due examples (**date-fns** only) |
 | `domain/masters` | Global/Account-wise resolution, Others, conversions, category↔sub validation |
 | `domain/recurring` | Next due, catch-up list, caps |
-| `domain/freemium` | Create counting, limit checks |
+| `domain/sms` | Keyword gate, parse, fingerprint, duplicate flag, sync window (ticket **14** / `PRD/PRD-sms.md`) |
 | `importExport/excel` | Template, parse, Zod validate, export (**ExcelJS**) |
 | `storage/local` | SQLite (Offline truth + Online cache); accounts + **account_types** + masters |
 | `storage/cloud` | Supabase auth + Postgres |

@@ -38,7 +38,21 @@ import { getSubcategory } from './subcategories';
 
 export type { TransactionType } from '@/domain/transactions';
 export type { TransactionLinkSearchRow } from '@/domain/transactions';
-export type TransactionStatus = 'manual' | 'recurring' | 'sms';
+export type TransactionStatus = 'manual' | 'recurring' | 'sms' | 'excel_import';
+
+/** UI label for stored status (ticket 09: Excel Import). */
+export function transactionStatusLabel(status: TransactionStatus): string {
+  switch (status) {
+    case 'excel_import':
+      return 'Excel Import';
+    case 'recurring':
+      return 'Recurring';
+    case 'sms':
+      return 'SMS';
+    default:
+      return 'Manual';
+  }
+}
 
 export type Transaction = {
   id: string;
@@ -1103,6 +1117,57 @@ export type GlobalRecentTransaction = Transaction & {
 const GLOBAL_RECENT_DEFAULT_LIMIT = 50;
 
 /**
+ * All transactions for a user (export / bulk). Chronological ledger order.
+ * Includes reconciled rows; caller enriches names as needed.
+ */
+export async function listAllTransactions(
+  db: AppDatabase,
+  userId: string,
+): Promise<Transaction[]> {
+  const rows = await db.getAllAsync<TxRow>(
+    `${TX_SELECT} WHERE user_id = ? ${TX_ORDER}`,
+    userId,
+  );
+  if (rows.length === 0) return [];
+  const tagMap = await loadTagIdsForMany(
+    db,
+    userId,
+    rows.map((r) => r.id),
+  );
+  return rows.map((r) => mapRow(r, tagMap.get(r.id) ?? []));
+}
+
+/** Count of transaction rows (freemium remaining-creates / ticket 12). */
+export async function countUserTransactions(
+  db: AppDatabase,
+  userId: string,
+): Promise<number> {
+  const row = await db.getFirstAsync<{ n: number }>(
+    `SELECT COUNT(*) AS n FROM transactions WHERE user_id = ?`,
+    userId,
+  );
+  return row?.n ?? 0;
+}
+
+/**
+ * Resolve `T-######` display id → internal id (Excel linked column).
+ */
+export async function getTransactionIdByDisplayId(
+  db: AppDatabase,
+  userId: string,
+  displayId: string,
+): Promise<string | null> {
+  const trimmed = displayId.trim();
+  if (!trimmed) return null;
+  const row = await db.getFirstAsync<{ id: string }>(
+    `SELECT id FROM transactions WHERE user_id = ? AND display_id = ?`,
+    userId,
+    trimmed,
+  );
+  return row?.id ?? null;
+}
+
+/**
  * Recent transactions across all accounts (Transactions tab).
  * Reverse-chronological; optional limit with “load more” in UI.
  */
@@ -1135,7 +1200,7 @@ export async function listGlobalRecentTransactions(
   }
   const accountMetaMap = new Map<
     string,
-    { name: string; icon: string | null; type: string }
+    { name: string; icon: string | null; type: string | null }
   >();
   for (const aid of accountIds) {
     const a = await getAccount(db, userId, aid);

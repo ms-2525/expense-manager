@@ -24,6 +24,11 @@ type LedgerDaySectionHeaderProps = {
   totals: LedgerPeriodTotals;
   currencySymbol: string;
   amountDisplayFormat: AmountDisplayFormat;
+  /**
+   * `inline` = Net money (ledger / Global list).
+   * `typeCounts` = E/I/T counts (Excel import preview).
+   */
+  totalsDensity?: 'inline' | 'typeCounts';
 };
 
 export function LedgerDaySectionHeader({
@@ -31,6 +36,7 @@ export function LedgerDaySectionHeader({
   totals,
   currencySymbol,
   amountDisplayFormat,
+  totalsDensity = 'inline',
 }: LedgerDaySectionHeaderProps) {
   return (
     <View style={styles.dayHeader}>
@@ -51,7 +57,7 @@ export function LedgerDaySectionHeader({
         totals={totals}
         currencySymbol={currencySymbol}
         amountDisplayFormat={amountDisplayFormat}
-        density="inline"
+        density={totalsDensity}
       />
     </View>
   );

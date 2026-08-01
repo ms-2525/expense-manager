@@ -1,0 +1,185 @@
+/**
+ * commitImport seam — inserts all rows, status excel_import, sequential ids,
+ * same-day file order. Uses an in-memory fake matching storage call shapes.
+ */
+
+import { commitImport } from '../commitImport';
+import type { ValidatedImportRow } from '../types';
+import type { AppDatabase } from '@/storage/local';
+
+jest.mock('expo-crypto', () => {
+  let n = 0;
+  return {
+    randomUUID: jest.fn(() => {
+      n += 1;
+      return `import-id-${n}`;
+    }),
+  };
+});
+
+type Row = Record<string, unknown>;
+
+function createMemoryDb() {
+  const profile: Row = {
+    id: 'user-1',
+    next_display_txn_seq: 1,
+  };
+  const transactions: Row[] = [];
+  const tags: Row[] = [];
+
+  const db = {
+    getFirstAsync: jest.fn(async (sql: string, ...params: unknown[]) => {
+      if (sql.includes('next_display_txn_seq')) {
+        return { next_display_txn_seq: profile.next_display_txn_seq };
+      }
+      if (sql.includes('MAX(sort_key)')) {
+        const date = params[1];
+        const keys = transactions
+          .filter((t) => t.transaction_date === date)
+          .map((t) => t.sort_key as number);
+        return { m: keys.length ? Math.max(...keys) : null };
+      }
+      return null;
+    }),
+    getAllAsync: jest.fn(async () => []),
+    runAsync: jest.fn(async (sql: string, ...params: unknown[]) => {
+      if (sql.includes('INSERT INTO transactions')) {
+        transactions.push({
+          id: params[0],
+          user_id: params[1],
+          display_id: params[2],
+          transaction_date: params[3],
+          sort_key: params[4],
+          type: params[5],
+          status: 'excel_import',
+        });
+        return { changes: 1, lastInsertRowId: 0 };
+      }
+      if (sql.includes('INSERT INTO transaction_tags')) {
+        tags.push({
+          transaction_id: params[0],
+          tag_id: params[1],
+          user_id: params[2],
+        });
+        return { changes: 1, lastInsertRowId: 0 };
+      }
+      if (sql.includes('UPDATE user_profile')) {
+        profile.next_display_txn_seq = params[0] as number;
+        return { changes: 1, lastInsertRowId: 0 };
+      }
+      return { changes: 0, lastInsertRowId: 0 };
+    }),
+    execAsync: jest.fn(async () => undefined),
+  };
+
+  return {
+    db: db as unknown as AppDatabase,
+    transactions,
+    tags,
+    profile,
+  };
+}
+
+function validatedRow(
+  partial: Partial<ValidatedImportRow> & {
+    transactionDate: string;
+    type: ValidatedImportRow['type'];
+  },
+): ValidatedImportRow {
+  return {
+    fileRowIndex: 0,
+    excelRow: 2,
+    incomeAmountMinor: 0,
+    expenseAmountMinor: 0,
+    transferAmountMinor: 0,
+    outflowAccountId: null,
+    inflowAccountId: null,
+    categoryId: null,
+    subcategoryId: null,
+    paymentModeId: null,
+    payeeId: null,
+    tagIds: [],
+    remarks: null,
+    cashbackPercentBp: 0,
+    linkedTransactionId: null,
+    outflowAccountName: null,
+    inflowAccountName: null,
+    categoryName: null,
+    subcategoryName: null,
+    categoryIcon: null,
+    subcategoryIcon: null,
+    paymentModeName: null,
+    payeeName: null,
+    tagNames: [],
+    accountLabel: 'Cash',
+    accountIcon: null,
+    accountType: null,
+    accountToLabel: null,
+    accountToIcon: null,
+    accountToType: null,
+    amountMinor: 0,
+    ...partial,
+  };
+}
+
+// runDbWrite / withDbTransaction execute the callback immediately in production;
+// mock them to run the body without SQLite queue.
+jest.mock('@/storage/local', () => {
+  const actual = jest.requireActual('@/storage/local');
+  return {
+    ...actual,
+    runDbWrite: async <T>(fn: () => Promise<T>) => fn(),
+    withDbTransaction: async <T>(
+      _db: unknown,
+      fn: () => Promise<T>,
+    ) => fn(),
+    formatDisplayTxnId: actual.formatDisplayTxnId,
+  };
+});
+
+describe('commitImport', () => {
+  it('inserts all rows with excel_import status and sequential T-ids', async () => {
+    const { db, transactions, profile } = createMemoryDb();
+    const rows = [
+      validatedRow({
+        fileRowIndex: 0,
+        transactionDate: '2026-07-15',
+        type: 'expense',
+        expenseAmountMinor: 1000,
+        outflowAccountId: 'acct-cash',
+        categoryId: 'cat-food',
+        amountMinor: -1000,
+      }),
+      validatedRow({
+        fileRowIndex: 1,
+        excelRow: 3,
+        transactionDate: '2026-07-15',
+        type: 'expense',
+        expenseAmountMinor: 500,
+        outflowAccountId: 'acct-cash',
+        categoryId: 'cat-food',
+        amountMinor: -500,
+      }),
+    ];
+
+    const result = await commitImport(db, 'user-1', rows);
+
+    expect(result.insertedCount).toBe(2);
+    expect(result.firstDisplayId).toBe('T-000001');
+    expect(result.lastDisplayId).toBe('T-000002');
+    expect(transactions).toHaveLength(2);
+    expect(transactions[0].status).toBe('excel_import');
+    expect(transactions[1].status).toBe('excel_import');
+    // Same-day order follows file order via sort_key
+    expect(transactions[0].sort_key).toBe(1);
+    expect(transactions[1].sort_key).toBe(2);
+    expect(profile.next_display_txn_seq).toBe(3);
+  });
+
+  it('throws when there is nothing to import', async () => {
+    const { db } = createMemoryDb();
+    await expect(commitImport(db, 'user-1', [])).rejects.toThrow(
+      /nothing to import/i,
+    );
+  });
+});

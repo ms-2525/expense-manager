@@ -138,6 +138,12 @@ export const settingsSectionAccents = {
     soft: colors.accentGreenSoft,
     border: 'rgba(0, 204, 75, 0.32)',
   },
+  /** Recurring + SMS Helper (prototype/sms-helper Intelligence group). */
+  intelligence: {
+    solid: colors.accentPurple,
+    soft: colors.accentPurpleSoft,
+    border: 'rgba(192, 132, 252, 0.32)',
+  },
   soon: {
     solid: colors.accentPink,
     soft: colors.accentPinkSoft,

@@ -94,6 +94,7 @@
       display: flex; align-items: center; justify-content: center; flex-shrink: 0;
     }
     .hdr-title { font-size: 18px; font-weight: 750; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hdr-eyebrow { font-size: 11px; font-weight: 700; color: var(--muted); letter-spacing: 0.02em; margin-bottom: 2px; }
     .hdr-sub { font-size: 11.5px; color: var(--muted); font-weight: 600; margin-top: 1px; }
     .hdr-actions { display: flex; gap: 6px; flex-shrink: 0; }
     .icon-btn {
@@ -112,23 +113,41 @@
       position: absolute; left: 12px; right: 12px; bottom: 12px; height: 62px;
       background: rgba(8,22,44,0.94); border: 1px solid var(--stroke-strong); border-radius: 20px;
       display: flex; align-items: center; justify-content: space-around; backdrop-filter: blur(12px);
+      padding: 0 4px;
     }
-    .tab { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10px; font-weight: 700; color: var(--muted); }
+    .tab { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 9.5px; font-weight: 700; color: var(--muted); flex: 1; }
     .tab.on { color: var(--primary-2); }
-    .tab .ico { font-size: 22px; }
+    .tab .ico { font-size: 20px; }
+    .stack-hdr {
+      display: flex; align-items: center; gap: 8px; padding: 4px 12px 10px;
+      border-bottom: 1px solid var(--stroke);
+    }
+    .stack-title { font-size: 16px; font-weight: 750; flex: 1; min-width: 0; }
+    .stack-crumb { font-size: 10px; color: var(--muted); font-weight: 700; margin-bottom: 2px; }
 
     .pad { padding: 0 16px 16px; }
     .section-label { font-size: 11px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin: 16px 0 8px; }
     .section-label:first-child { margin-top: 4px; }
 
   /* —— Home —— */
-    .period-row { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
-    .period-pill {
-      flex-shrink: 0; padding: 8px 14px; border-radius: var(--pill); font-size: 12px; font-weight: 700;
-      border: 1px solid var(--stroke-strong); background: rgba(255,255,255,0.03); color: var(--muted);
+    .period-control {
+      display: flex; align-items: stretch; margin-bottom: 14px;
+      border: 1px solid var(--field-border); border-radius: var(--radius-sm);
+      background: rgba(0,0,0,0.2); overflow: hidden; min-height: 44px;
     }
-    .period-pill.on { background: var(--primary-soft); border-color: rgba(28,108,255,0.4); color: var(--primary-2); }
-    .period-caption { font-size: 12px; color: var(--muted); margin: 8px 0 14px; font-weight: 600; }
+    .period-step {
+      width: 40px; display: flex; align-items: center; justify-content: center;
+      color: var(--text-soft); font-size: 18px; font-weight: 700;
+      border-right: 1px solid var(--stroke); background: rgba(255,255,255,0.03);
+    }
+    .period-step:last-of-type { border-right: none; border-left: 1px solid var(--stroke); }
+    .period-mode {
+      flex: 1; display: flex; flex-direction: column; justify-content: center;
+      padding: 8px 12px; min-width: 0;
+    }
+    .period-mode-lbl { font-size: 11px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+    .period-mode-val { font-size: 13px; font-weight: 700; color: var(--text); margin-top: 2px; }
+    .period-caption { font-size: 12px; color: var(--muted); margin: -6px 0 14px; font-weight: 600; }
     .stats-row { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; margin-bottom: 16px; }
     .stat {
       padding: 12px 10px; border-radius: var(--radius-sm); border: 1px solid var(--stroke);
@@ -240,6 +259,145 @@
       background: rgba(28,108,255,0.1); border: 1px solid rgba(28,108,255,0.25);
       font-size: 11.5px; color: var(--text-soft); font-weight: 600; line-height: 1.45;
     }
+    .tip-bar.warn {
+      background: var(--purple-soft); border-color: rgba(192,132,252,0.35); color: #e9d5ff;
+    }
+    .fg-banner {
+      margin: 0 16px 10px; padding: 10px 12px; border-radius: var(--radius-sm);
+      background: var(--amber-soft); border: 1px solid rgba(201,173,85,0.45);
+      font-size: 12px; color: #ffe6a8; font-weight: 650; line-height: 1.45;
+      display: flex; gap: 10px; align-items: flex-start;
+    }
+    .fg-banner strong { color: #fff; }
+    .perm-card {
+      margin-bottom: 14px; padding: 12px 14px; border-radius: var(--radius-sm);
+      border: 1px solid var(--stroke-strong); background: rgba(0,0,0,0.25);
+    }
+    .perm-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .perm-label { font-size: 13px; font-weight: 750; }
+    .perm-status {
+      font-size: 11px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase;
+      padding: 4px 10px; border-radius: var(--pill);
+    }
+    .perm-status.on { background: var(--green-soft); color: var(--green); border: 1px solid rgba(61,222,122,0.35); }
+    .perm-status.off { background: var(--red-soft); color: var(--red); border: 1px solid rgba(255,122,138,0.35); }
+    .perm-hint { font-size: 11.5px; color: var(--muted); font-weight: 600; margin-top: 8px; line-height: 1.45; }
+    .empty-perm {
+      margin: 24px 16px; padding: 28px 18px; border-radius: var(--radius);
+      border: 1px dashed var(--stroke-strong); text-align: center;
+    }
+    .empty-perm h3 { font-size: 16px; font-weight: 800; margin-bottom: 8px; }
+    .empty-perm p { font-size: 13px; color: var(--text-soft); font-weight: 600; line-height: 1.5; margin-bottom: 16px; }
+    .btn-settings-link {
+      display: inline-flex; align-items: center; justify-content: center;
+      padding: 12px 18px; border-radius: 14px; border: none;
+      background: var(--primary-soft); color: var(--primary-2); font-weight: 800; font-size: 13px;
+      font-family: var(--font); border: 1px solid rgba(28,108,255,0.4);
+    }
+    .dialog-dim {
+      position: absolute; inset: 0; background: rgba(0,0,0,0.72); z-index: 40;
+      display: none; align-items: center; justify-content: center; padding: 24px;
+    }
+    .dialog-dim.show { display: flex; }
+    .dialog-card {
+      width: 100%; max-width: 300px; padding: 18px 16px 14px;
+      border-radius: 18px; background: var(--surface); border: 1px solid var(--stroke-strong);
+      box-shadow: 0 20px 50px rgba(0,0,0,0.45);
+    }
+    .dialog-card h3 { font-size: 16px; font-weight: 800; margin-bottom: 8px; }
+    .dialog-card p { font-size: 13px; color: var(--text-soft); font-weight: 600; line-height: 1.5; margin-bottom: 16px; }
+    .dialog-actions { display: flex; gap: 8px; }
+    .dialog-actions button {
+      flex: 1; height: 44px; border-radius: 12px; font-family: var(--font);
+      font-weight: 800; font-size: 13px; border: 1px solid var(--stroke-strong); cursor: pointer;
+    }
+    .dialog-no { background: rgba(255,255,255,0.04); color: var(--text-soft); }
+    .dialog-yes { background: var(--primary-soft); color: var(--primary-2); border-color: rgba(28,108,255,0.45); }
+    .android-toast {
+      position: absolute; left: 20px; right: 20px; bottom: 88px; z-index: 45;
+      display: none; padding: 12px 14px; border-radius: 12px;
+      background: #1e293b; border: 1px solid rgba(255,255,255,0.12);
+      font-size: 12px; font-weight: 700; color: var(--text-soft); line-height: 1.4;
+    }
+    .android-toast.show { display: block; }
+    .android-toast strong { color: #fff; }
+    .scope-chip {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 3px 8px; border-radius: var(--pill); font-size: 10px; font-weight: 800;
+      background: rgba(255,255,255,0.06); color: var(--muted); border: 1px solid var(--stroke);
+    }
+    .scope-chip.on { background: var(--primary-soft); color: var(--primary-2); border-color: rgba(28,108,255,0.4); }
+    .acct-kw-empty {
+      font-size: 12px; color: var(--muted); font-weight: 650; padding: 8px 4px 4px; line-height: 1.4;
+    }
+    /* Live notification: Android system tray (expo-notifications) */
+    .notif-screen {
+      background: #1c1c1e;
+      padding-bottom: 24px !important;
+    }
+    .notif-clock {
+      text-align: center; padding: 36px 16px 18px;
+    }
+    .notif-clock .time { font-size: 64px; font-weight: 200; letter-spacing: -0.04em; line-height: 1; color: #fff; }
+    .notif-clock .date { font-size: 15px; color: rgba(255,255,255,0.7); font-weight: 500; margin-top: 4px; }
+    .android-notif {
+      margin: 0 12px 10px;
+      padding: 12px 14px 12px 12px;
+      border-radius: 24px;
+      background: #2c2c2e;
+      color: #fff;
+      font-family: Roboto, "Noto Sans", system-ui, sans-serif;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.35);
+    }
+    .android-notif.collapsed .android-notif-sms { display: none; }
+    .android-notif-top {
+      display: flex; align-items: flex-start; gap: 12px;
+    }
+    .android-notif-app-ico {
+      width: 36px; height: 36px; border-radius: 8px; flex-shrink: 0;
+      background: #1c6cff;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px; font-weight: 700; color: #fff;
+    }
+    .android-notif-main { flex: 1; min-width: 0; }
+    .android-notif-meta {
+      display: flex; align-items: center; gap: 6px;
+      font-size: 11px; color: rgba(255,255,255,0.55); font-weight: 500; margin-bottom: 2px;
+    }
+    .android-notif-meta .dot { opacity: 0.5; }
+    .android-notif-title {
+      font-size: 14px; font-weight: 600; color: #fff; line-height: 1.3;
+    }
+    .android-notif-line2 {
+      font-size: 13px; color: rgba(255,255,255,0.75); font-weight: 400; line-height: 1.35; margin-top: 2px;
+    }
+    .android-notif-sms {
+      margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.08);
+      font-size: 13px; color: rgba(255,255,255,0.7); font-weight: 400; line-height: 1.4;
+    }
+    .android-notif-action-row {
+      display: flex; gap: 8px; margin-top: 10px; margin-left: 48px;
+    }
+    .android-notif-action {
+      font-size: 13px; font-weight: 600; color: #8ab4ff;
+      text-transform: uppercase; letter-spacing: 0.04em;
+      padding: 6px 4px;
+    }
+    .notif-impl-note {
+      margin: 18px 16px 0; padding: 12px 14px; border-radius: 12px;
+      background: rgba(28,108,255,0.14); border: 1px solid rgba(28,108,255,0.35);
+      font-family: var(--font);
+      font-size: 11.5px; color: var(--text-soft); font-weight: 650; line-height: 1.5;
+    }
+    .notif-impl-note strong { color: #fff; }
+    .notif-impl-note code { font-size: 11px; color: var(--primary-2); }
+
+    .sync-strip {
+      margin: 0 16px 10px; padding: 8px 12px; border-radius: var(--radius-sm);
+      background: rgba(0,0,0,0.28); border: 1px dashed var(--stroke-strong);
+      font-size: 11px; color: var(--muted); font-weight: 650; line-height: 1.45;
+    }
+    .sync-strip strong { color: var(--text-soft); font-weight: 750; }
     .sms-card {
       margin: 0 16px 10px; padding: 14px; border-radius: var(--radius);
       border: 1px solid var(--stroke-strong);
@@ -406,13 +564,14 @@
 </head>
 <body>
   <div class="banner">
-    <strong>PROTOTYPE — throwaway.</strong> SMS Helper UI for Phase B per <code>PRD/PRD-sms.md</code>.
-    Not production. Use ← → or the bar below to flip screens.
+    <strong>PROTOTYPE — throwaway.</strong> Aligned to <code>PRD/PRD-sms.md</code> <strong>v1.5</strong> (grill freeze):
+    one inbox · Cancel global (Full Rescan restores) · catch-up every foreground (−15 min) · Full Rescan last <strong>90 days</strong> ∩ max <strong>100</strong> SMS ·
+    live notify = <strong>system tray</strong> title/body · account filter chips vs unmapped · permission Yes/No → Android dialog. Txn: <code>status=sms</code> + <code>sms_body</code>.
   </div>
-  <h1>SMS Helper — screen flow</h1>
+  <h1>SMS Helper — screen flow (PRD v1.5)</h1>
   <p class="sub">
-    Expanager-aligned: setup in <em>Settings → SMS Helper</em>; capture via <em>Home</em> + <em>account ledger</em> SMS icons.
-    Android only in product — shown here for design review.
+    Home 💬 = all candidates. Account 💬 = same screen (chips → that account; no chips → unmapped only).
+    Duplicate = date + abs(amount) + account when known. Use ← → or the bar / sidebar.
   </p>
 
   <div class="layout">
@@ -425,26 +584,33 @@
           <div class="hdr">
             <div class="hdr-left">
               <div>
+                <div class="hdr-eyebrow">Expense Manager</div>
                 <div class="hdr-title">Overview</div>
-                <div class="hdr-sub">Expense Manager</div>
               </div>
             </div>
             <div class="hdr-actions">
-              <div class="icon-btn" title="Search (stub)">⌕</div>
+              <div class="icon-btn" title="Add transaction">+</div>
+              <div class="icon-btn" title="Search transactions">⌕</div>
               <div class="icon-btn primary-glow" title="SMS candidates">
                 💬
-                <span class="badge-count">3</span>
+                <span class="badge-count">6</span>
               </div>
             </div>
           </div>
           <div class="pad">
-            <div class="period-row">
-              <div class="period-pill">Today</div>
-              <div class="period-pill on">This month</div>
-              <div class="period-pill">This week</div>
-              <div class="period-pill">FY</div>
+            <div class="fg-banner" id="home-fg-banner" style="margin:0 0 12px;display:none">
+              <span>⚠️</span>
+              <div><strong>SMS permission needed.</strong> Open SMS inbox or SMS Helper to grant access (in-app Yes → Android popup). Catch-up runs every time the app comes to the foreground.</div>
             </div>
-            <div class="period-caption">This month · Jul 2026</div>
+            <div class="period-control">
+              <div class="period-step">‹</div>
+              <div class="period-mode">
+                <div class="period-mode-lbl">This month</div>
+                <div class="period-mode-val">Jul 2026</div>
+              </div>
+              <div class="period-step">›</div>
+            </div>
+            <div class="period-caption">Tap centre to change period mode (day · week · month · FY · custom)</div>
             <div class="stats-row">
               <div class="stat"><div class="lbl">Income</div><div class="val inc">₹42,500</div></div>
               <div class="stat"><div class="lbl">Expense</div><div class="val exp">₹18,240</div></div>
@@ -465,17 +631,18 @@
             <div class="acct-card">
               <div class="acct-top">
                 <div>
-                  <div class="acct-name">SBI Credit Card</div>
-                  <div class="acct-type">Credit card · 💳</div>
+                  <div class="acct-name">Cash</div>
+                  <div class="acct-type">Cash · 💵 · no SMS keywords</div>
                 </div>
-                <span class="acct-emoji">💳</span>
+                <span class="acct-emoji">💵</span>
               </div>
-              <div class="acct-bal" style="color:var(--red)">₹12,400 due</div>
-              <div class="acct-meta">Last txn · 30 Jul</div>
+              <div class="acct-bal">₹2,450</div>
+              <div class="acct-meta">Inbox would show <strong>unmapped</strong> SMS only</div>
             </div>
           </div>
           <div class="tabbar">
             <div class="tab on"><span class="ico">⌂</span>Home</div>
+            <div class="tab"><span class="ico">≡</span>Transactions</div>
             <div class="tab"><span class="ico">⚙</span>Settings</div>
           </div>
         </div>
@@ -483,7 +650,12 @@
         <!-- 2 SETTINGS -->
         <div class="screen" data-screen="2">
           <div class="hdr">
-            <div class="hdr-left"><div class="hdr-title">Settings</div></div>
+            <div class="hdr-left">
+              <div>
+                <div class="hdr-eyebrow">Expense Manager</div>
+                <div class="hdr-title">Settings</div>
+              </div>
+            </div>
           </div>
           <div class="pad">
             <div class="settings-group">
@@ -492,8 +664,58 @@
                 <div class="tile">
                   <div class="tile-ico blue">☁</div>
                   <div class="tile-body">
-                    <div class="tile-title">Data mode</div>
+                    <div class="tile-title">Storage mode</div>
                     <div class="tile-sub">Offline · on device</div>
+                  </div>
+                  <span class="tile-chev">›</span>
+                </div>
+                <div class="tile">
+                  <div class="tile-ico blue">₹</div>
+                  <div class="tile-body">
+                    <div class="tile-title">Currency</div>
+                    <div class="tile-sub">₹ · INR</div>
+                  </div>
+                  <span class="tile-chev">›</span>
+                </div>
+              </div>
+            </div>
+            <div class="settings-group">
+              <div class="group-hd blue">Display</div>
+              <div class="group-box">
+                <div class="tile">
+                  <div class="tile-ico blue">📅</div>
+                  <div class="tile-body">
+                    <div class="tile-title">Date & time format</div>
+                    <div class="tile-sub">Example on tile</div>
+                  </div>
+                  <span class="tile-chev">›</span>
+                </div>
+                <div class="tile">
+                  <div class="tile-ico blue">🔢</div>
+                  <div class="tile-body">
+                    <div class="tile-title">Financial year</div>
+                    <div class="tile-sub">April start</div>
+                  </div>
+                  <span class="tile-chev">›</span>
+                </div>
+              </div>
+            </div>
+            <div class="settings-group">
+              <div class="group-hd green">Masters</div>
+              <div class="group-box">
+                <div class="tile">
+                  <div class="tile-ico blue">⑂</div>
+                  <div class="tile-body">
+                    <div class="tile-title">Master scope</div>
+                    <div class="tile-sub">Global vs Account-wise</div>
+                  </div>
+                  <span class="tile-chev">›</span>
+                </div>
+                <div class="tile">
+                  <div class="tile-ico blue">🏦</div>
+                  <div class="tile-body">
+                    <div class="tile-title">Accounts</div>
+                    <div class="tile-sub">4 accounts</div>
                   </div>
                   <span class="tile-chev">›</span>
                 </div>
@@ -502,6 +724,14 @@
             <div class="settings-group">
               <div class="group-hd purple">Intelligence</div>
               <div class="group-box purple-wash">
+                <div class="tile">
+                  <div class="tile-ico purple">🔁</div>
+                  <div class="tile-body">
+                    <div class="tile-title">Recurring</div>
+                    <div class="tile-sub">Templates · schedule · pause</div>
+                  </div>
+                  <span class="tile-chev">›</span>
+                </div>
                 <div class="tile">
                   <div class="tile-ico purple">💬</div>
                   <div class="tile-body">
@@ -513,29 +743,21 @@
               </div>
             </div>
             <div class="settings-group">
-              <div class="group-hd green">Masters</div>
+              <div class="group-hd" style="color:var(--muted)">Coming soon</div>
               <div class="group-box">
                 <div class="tile">
-                  <div class="tile-ico blue">🏦</div>
+                  <div class="tile-ico" style="opacity:0.5">🔒</div>
                   <div class="tile-body">
-                    <div class="tile-title">Accounts</div>
-                    <div class="tile-sub">4 accounts</div>
+                    <div class="tile-title" style="color:var(--muted)">App PIN</div>
+                    <div class="tile-sub">Off</div>
                   </div>
-                  <span class="tile-chev">›</span>
-                </div>
-                <div class="tile">
-                  <div class="tile-ico blue">📁</div>
-                  <div class="tile-body">
-                    <div class="tile-title">Categories</div>
-                    <div class="tile-sub">12 categories</div>
-                  </div>
-                  <span class="tile-chev">›</span>
                 </div>
               </div>
             </div>
           </div>
           <div class="tabbar">
             <div class="tab"><span class="ico">⌂</span>Home</div>
+            <div class="tab"><span class="ico">≡</span>Transactions</div>
             <div class="tab on"><span class="ico">⚙</span>Settings</div>
           </div>
         </div>
@@ -549,6 +771,13 @@
             </div>
           </div>
           <div class="pad">
+            <div class="perm-card">
+              <div class="perm-row">
+                <div class="perm-label">SMS permission</div>
+                <span class="perm-status on" id="helper-perm-status">Granted</span>
+              </div>
+              <div class="perm-hint">Always shown here. If not granted: empty inbox + Open settings. First open asks in-app Yes/No, then Android system dialog.</div>
+            </div>
             <div class="hint">Each group has its own <strong>+</strong> on the title row. Chips wrap inside the well; tap <strong>×</strong> to remove.</div>
 
             <div class="chip-section">
@@ -689,41 +918,45 @@
             </div>
             <div class="acct-kw">
               <div class="acct-kw-hd">
-                <span>👛</span>
-                <span class="acct-kw-name">Paytm Wallet</span>
-                <span class="acct-kw-count">3</span>
-                <div class="section-add" title="Add keyword for Paytm Wallet">+</div>
+                <span>💵</span>
+                <span class="acct-kw-name">Cash</span>
+                <span class="acct-kw-count">0</span>
+                <div class="section-add" title="Add keyword for Cash">+</div>
               </div>
-              <div class="chips">
-                <span class="chip">Paytm <span class="chip-x">×</span></span>
-                <span class="chip">PAYTM <span class="chip-x">×</span></span>
-                <span class="chip">wallet <span class="chip-x">×</span></span>
-              </div>
+              <div class="acct-kw-empty">No keywords → this account’s SMS inbox shows only <strong>unmapped</strong> messages (expense/income match, no account chips hit).</div>
             </div>
 
-            <button type="button" class="btn-rescan">↻ Rescan last 100 SMS</button>
+            <button type="button" class="btn-rescan">↻ Full Rescan (90 days · max 100 · restores Cancelled)</button>
           </div>
         </div>
 
-        <!-- 4 GLOBAL SMS LIST -->
+        <!-- 4 SMS INBOX (one screen — Home all / account scoped) -->
         <div class="screen" data-screen="4">
           <div class="hdr">
             <div class="hdr-left">
               <div class="hdr-back">‹</div>
               <div>
                 <div class="hdr-title">SMS inbox</div>
-                <div class="hdr-sub">All candidates</div>
+                <div class="hdr-sub" id="inbox-sub">All candidates</div>
               </div>
             </div>
             <div class="hdr-actions">
               <div class="icon-btn settings" title="SMS Helper settings">⚙</div>
-              <div class="icon-btn" title="Rescan">↻</div>
+              <div class="icon-btn" title="Full Rescan">↻</div>
             </div>
           </div>
-          <div class="tip-bar">Long-press <strong>Add</strong> for transfer. Date tag: <strong>In message</strong> = bank wrote a date in the SMS · <strong>Arrived</strong> = we use when your phone got it.</div>
-          <div class="list-hdr"><span class="count">3 pending</span></div>
+          <div class="sync-strip">
+            <strong>Last sync</strong> 1 Aug · 14:02 · Catch-up on <strong>every foreground</strong> (last sync − 15 min). ↻ = Full Rescan · last <strong>90 days</strong> ∩ max <strong>100</strong> SMS · <strong>restores Cancelled</strong> · keeps Added while linked. Candidates ephemeral.
+          </div>
+          <div class="tip-bar">Same screen from Home or account. <strong>Cancel</strong> hides everywhere (global fingerprint). Long-press <strong>Add</strong> for transfer.</div>
+          <div class="tip-bar warn"><strong>Possible duplicate</strong> = date + abs(amount) + account when known. Scope: chips → that account; no chips → unmapped only; Home = all.</div>
+          <div class="list-hdr">
+            <span class="count" id="inbox-count">6 pending</span>
+            <span class="scope-chip on" id="inbox-scope-hint">Scope: all</span>
+          </div>
 
-          <div class="sms-card">
+          <div id="inbox-cards">
+          <div class="sms-card" data-account="hdfc">
             <div class="sms-card-top">
               <div class="sms-amt exp">− ₹1,299</div>
               <div class="sms-date-col">
@@ -736,14 +969,35 @@
               <span class="acct-name">HDFC Savings</span>
             </div>
             <div class="sms-preview-label">Full message</div>
-            <div class="sms-preview">INR 1,299.00 debited from A/c **4821 on 31-Jul-26. Info: UPI/AMAZON PAY INDIA. Avl Bal INR 1,24,580.00. Not you? Call 1800-XXX.</div>
+            <div class="sms-preview">INR 1,299.00 debited from A/c **4821 on 31-Jul-26. Info: UPI/AMAZON PAY INDIA. Avl Bal INR 1,24,580.00.</div>
             <div class="sms-actions">
               <button type="button" class="btn-cancel">Cancel</button>
               <button type="button" class="btn-add">Add</button>
             </div>
           </div>
 
-          <div class="sms-card">
+          <div class="sms-card" data-account="hdfc">
+            <div class="sms-card-top">
+              <div class="sms-amt exp">− ₹1,299</div>
+              <div class="sms-date-col">
+                <div class="sms-date">31 Jul 2026</div>
+                <span class="date-src-badge from-arrival">Arrived</span>
+              </div>
+            </div>
+            <div class="account-pill">
+              <span class="acct-ico">🏦</span>
+              <span class="acct-name">HDFC Savings</span>
+            </div>
+            <div class="sms-preview-label">Full message</div>
+            <div class="sms-preview">INR 1299 debited A/c XX4821 on 31/07/26 UPI-AMAZON. Same day + amount + HDFC → Possible duplicate.</div>
+            <div class="sms-badges"><span class="pill-badge dup">Possible duplicate</span></div>
+            <div class="sms-actions">
+              <button type="button" class="btn-cancel">Cancel</button>
+              <button type="button" class="btn-add">Add</button>
+            </div>
+          </div>
+
+          <div class="sms-card" data-account="multi">
             <div class="sms-card-top">
               <div class="sms-amt unk">Amount not detected</div>
               <div class="sms-date-col">
@@ -756,7 +1010,7 @@
               <span class="acct-name">Multiple matches</span>
             </div>
             <div class="sms-preview-label">Full message</div>
-            <div class="sms-preview">Payment of Rs.___ towards your credit card is received. Thank you for banking with us. This is an auto-generated SMS.</div>
+            <div class="sms-preview">Payment of Rs.___ towards your credit card is received. Auto-generated SMS.</div>
             <div class="sms-badges"><span class="pill-badge warn">Amount not detected</span></div>
             <div class="sms-actions">
               <button type="button" class="btn-cancel">Cancel</button>
@@ -764,7 +1018,7 @@
             </div>
           </div>
 
-          <div class="sms-card">
+          <div class="sms-card" data-account="none">
             <div class="sms-card-top">
               <div class="sms-amt inc">+ ₹45,000</div>
               <div class="sms-date-col">
@@ -777,31 +1031,75 @@
               <span class="acct-name">No match found</span>
             </div>
             <div class="sms-preview-label">Full message</div>
-            <div class="sms-preview">INR 45,000.00 credited to A/c **9902 on 30-Jul-26. NEFT-SALARY JULY 2026. Avl Bal INR 2,10,400.00.</div>
-            <div class="sms-badges"><span class="pill-badge dup">Possible duplicate</span></div>
+            <div class="sms-preview">INR 45,000.00 credited to A/c **9902 on 30-Jul-26. NEFT-SALARY. Unmapped — Home + chip-less account inboxes only.</div>
             <div class="sms-actions">
               <button type="button" class="btn-cancel">Cancel</button>
               <button type="button" class="btn-add">Add</button>
             </div>
           </div>
+
+          <div class="sms-card" data-account="sbi">
+            <div class="sms-card-top">
+              <div class="sms-amt exp">− ₹2,100</div>
+              <div class="sms-date-col">
+                <div class="sms-date">30 Jul 2026</div>
+                <span class="date-src-badge from-message">In message</span>
+              </div>
+            </div>
+            <div class="account-pill">
+              <span class="acct-ico">💳</span>
+              <span class="acct-name">SBI Credit Card</span>
+            </div>
+            <div class="sms-preview-label">Full message</div>
+            <div class="sms-preview">INR 2,100.00 spent on SBI Card XX9012 at SWIGGY. Hidden on HDFC inbox (other account).</div>
+            <div class="sms-actions">
+              <button type="button" class="btn-cancel">Cancel</button>
+              <button type="button" class="btn-add">Add</button>
+            </div>
+          </div>
+
+          <div class="sms-card" data-account="hdfc">
+            <div class="sms-card-top">
+              <div class="sms-amt inc">+ ₹500</div>
+              <div class="sms-date-col">
+                <div class="sms-date">30 Jul · 09:12</div>
+                <span class="date-src-badge from-arrival">Arrived</span>
+              </div>
+            </div>
+            <div class="account-pill">
+              <span class="acct-ico">🏦</span>
+              <span class="acct-name">HDFC Savings</span>
+            </div>
+            <div class="sms-preview-label">Full message</div>
+            <div class="sms-preview">INR 500.00 credited to A/c **4821. UPI-REFUND.</div>
+            <div class="sms-actions">
+              <button type="button" class="btn-cancel">Cancel</button>
+              <button type="button" class="btn-add">Add</button>
+            </div>
+          </div>
+          </div>
+
+          <div class="empty-perm" id="inbox-empty-perm" style="display:none">
+            <h3>SMS permission not present</h3>
+            <p>You declined access, or Android permission is off. Grant SMS read to see candidates.</p>
+            <button type="button" class="btn-settings-link">Open system settings</button>
+          </div>
         </div>
 
         <!-- 5 ACCOUNT MONTHS HUB -->
         <div class="screen" data-screen="5">
-          <div class="hdr">
-            <div class="hdr-left">
-              <div class="hdr-back">‹</div>
-              <div class="nav-title-row">
-                <span class="nav-emoji">🏦</span>
-                <div class="hdr-title">HDFC Savings</div>
-              </div>
+          <div class="stack-hdr">
+            <div class="hdr-back">‹</div>
+            <div style="flex:1;min-width:0">
+              <div class="stack-crumb">Accounts › HDFC Savings</div>
+              <div class="stack-title">🏦 HDFC Savings</div>
             </div>
             <div class="hdr-actions">
               <div class="icon-btn" title="Add transaction">+</div>
-              <div class="icon-btn" title="Search">⌕</div>
-              <div class="icon-btn primary-glow" title="SMS candidates for this account">
+              <div class="icon-btn" title="Search (account scoped)">⌕</div>
+              <div class="icon-btn primary-glow" title="SMS inbox (same screen, this account)">
                 💬
-                <span class="badge-count">2</span>
+                <span class="badge-count">3</span>
               </div>
             </div>
           </div>
@@ -848,58 +1146,8 @@
           </div>
         </div>
 
-        <!-- 6 ACCOUNT SMS LIST -->
-        <div class="screen" data-screen="6">
-          <div class="hdr">
-            <div class="hdr-left">
-              <div class="hdr-back">‹</div>
-              <div>
-                <div class="hdr-title">SMS inbox</div>
-                <div class="hdr-sub">HDFC Savings</div>
-              </div>
-            </div>
-            <div class="hdr-actions">
-              <div class="icon-btn settings" title="SMS Helper settings">⚙</div>
-              <div class="icon-btn" title="Rescan">↻</div>
-            </div>
-          </div>
-          <div class="tip-bar">Add always pre-selects <strong>HDFC Savings</strong>. <strong>⚙</strong> → SMS Helper settings.</div>
-
-          <div class="sms-card">
-            <div class="sms-card-top">
-              <div class="sms-amt exp">− ₹1,299</div>
-              <div class="sms-date-col">
-                <div class="sms-date">31 Jul 2026</div>
-                <span class="date-src-badge from-message">In message</span>
-              </div>
-            </div>
-            <div class="sms-preview-label">Full message</div>
-            <div class="sms-preview">INR 1,299.00 debited from A/c **4821 on 31-Jul-26. Info: UPI/AMAZON PAY INDIA. Avl Bal INR 1,24,580.00.</div>
-            <div class="sms-actions">
-              <button type="button" class="btn-cancel">Cancel</button>
-              <button type="button" class="btn-add">Add</button>
-            </div>
-          </div>
-
-          <div class="sms-card">
-            <div class="sms-card-top">
-              <div class="sms-amt exp">− ₹420</div>
-              <div class="sms-date-col">
-                <div class="sms-date">29 Jul · 19:44</div>
-                <span class="date-src-badge from-arrival">Arrived</span>
-              </div>
-            </div>
-            <div class="sms-preview-label">Full message</div>
-            <div class="sms-preview">Rs.420.00 spent on HDFC Bank Card ending 4821 at SWIGGY on 29-07-26. Available limit INR 87,600.</div>
-            <div class="sms-actions">
-              <button type="button" class="btn-cancel">Cancel</button>
-              <button type="button" class="btn-add">Add</button>
-            </div>
-          </div>
-        </div>
-
-        <!-- 7 NEW TRANSACTION FROM SMS -->
-        <div class="screen form-screen" data-screen="7" style="padding-bottom:0">
+        <!-- 6 NEW TRANSACTION FROM SMS -->
+        <div class="screen form-screen" data-screen="6" style="padding-bottom:0">
           <div class="hdr">
             <div class="hdr-left">
               <div class="hdr-back">‹</div>
@@ -960,8 +1208,8 @@
           </div>
         </div>
 
-        <!-- 8 EDIT TRANSACTION WITH SMS -->
-        <div class="screen form-screen" data-screen="8" style="padding-bottom:0">
+        <!-- 7 EDIT TRANSACTION WITH SMS -->
+        <div class="screen form-screen" data-screen="7" style="padding-bottom:0">
           <div class="hdr">
             <div class="hdr-left">
               <div class="hdr-back">‹</div>
@@ -1011,6 +1259,69 @@
             <div class="foot-btn foot-save">Save</div>
           </div>
         </div>
+
+        <!-- 8 LIVE NOTIFICATION — Android system tray (expo-notifications shape) -->
+        <div class="screen notif-screen" data-screen="8">
+          <div class="notif-clock">
+            <div class="time">9:41</div>
+            <div class="date">Sat, 1 Aug</div>
+          </div>
+
+          <!-- Collapsed heads-up / tray row -->
+          <div class="android-notif collapsed" aria-label="Collapsed notification">
+            <div class="android-notif-top">
+              <div class="android-notif-app-ico">₹</div>
+              <div class="android-notif-main">
+                <div class="android-notif-meta">
+                  <span>Expense Manager</span>
+                  <span class="dot">·</span>
+                  <span>now</span>
+                </div>
+                <div class="android-notif-title">− ₹1,299 · HDFC Savings · 31 Jul</div>
+                <div class="android-notif-line2">INR 1,299.00 debited from A/c **4821…</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Expanded (BigTextStyle) — same payload, full SMS -->
+          <div class="android-notif" aria-label="Expanded notification">
+            <div class="android-notif-top">
+              <div class="android-notif-app-ico">₹</div>
+              <div class="android-notif-main">
+                <div class="android-notif-meta">
+                  <span>Expense Manager</span>
+                  <span class="dot">·</span>
+                  <span>now</span>
+                </div>
+                <div class="android-notif-title">− ₹1,299 · HDFC Savings · 31 Jul</div>
+                <div class="android-notif-sms">INR 1,299.00 debited from A/c **4821 on 31-Jul-26. Info: UPI/AMAZON PAY INDIA. Avl Bal INR 1,24,580.00.</div>
+              </div>
+            </div>
+            <div class="android-notif-action-row">
+              <div class="android-notif-action">Add</div>
+            </div>
+          </div>
+
+          <div class="notif-impl-note">
+            <strong>Implementable</strong> with <code>expo-notifications</code>: title = amount · account · date; body = SMS text (Android <strong>BigTextStyle</strong> expands). App icon + tint via config. Tap / Add → open Add form.<br>
+            <strong>Not</strong> custom Manrope / navy cards — system tray chrome only.
+          </div>
+        </div>
+
+      <div class="dialog-dim" id="perm-ask-dialog">
+        <div class="dialog-card">
+          <h3>Allow SMS access?</h3>
+          <p>Expense Manager needs SMS read permission to suggest bank messages as transactions. You can change this later in system settings.</p>
+          <div class="dialog-actions">
+            <button type="button" class="dialog-no" id="perm-ask-no">No</button>
+            <button type="button" class="dialog-yes" id="perm-ask-yes">Yes</button>
+          </div>
+        </div>
+      </div>
+      <div class="android-toast" id="android-perm-toast">
+        <strong>Allow Expense Manager to send and view SMS messages?</strong><br>
+        Android system dialog (demo). Allow → granted · Deny → empty inbox.
+      </div>
       </div>
       <div style="font-size:12px;color:var(--muted);font-weight:600;text-align:center" id="phone-caption">1 — Home</div>
     </div>
@@ -1021,35 +1332,49 @@
       <ul class="screen-list" id="screen-list">
         <li class="on" data-go="1">1 — Home (+ SMS header icon)</li>
         <li data-go="2">2 — Settings (+ SMS Helper tile)</li>
-        <li data-go="3">3 — SMS Helper (many keywords, multi-row)</li>
-        <li data-go="4">4 — Global SMS inbox</li>
+        <li data-go="3">3 — SMS Helper (perm status · keywords)</li>
+        <li data-go="4" data-inbox-scope="all">4 — SMS inbox (all · Home)</li>
         <li data-go="5">5 — Account months hub (+ SMS icon)</li>
-        <li data-go="6">6 — Account SMS inbox</li>
-        <li data-go="7">7 — New txn from SMS</li>
-        <li data-go="8">8 — Edit txn · Remove SMS</li>
+        <li data-go="4" data-inbox-scope="hdfc">4 — SMS inbox (HDFC · has chips)</li>
+        <li data-go="4" data-inbox-scope="cash">4 — SMS inbox (Cash · unmapped only)</li>
+        <li data-go="4" data-inbox-scope="denied" data-perm="denied">4 — SMS inbox (permission denied)</li>
+        <li data-go="4" data-inbox-scope="ask" data-perm="ask">4 — SMS inbox (ask Yes → Android)</li>
+        <li data-go="6">6 — New txn from SMS</li>
+        <li data-go="7">7 — Edit txn · Remove SMS</li>
+        <li data-go="8">8 — Live notification (heads-up + shade)</li>
       </ul>
       <h2>Navigation map</h2>
       <ul>
-        <li>Home 💬 → screen 4</li>
-        <li>Home account card → screen 5 (months hub)</li>
-        <li>Months hub 💬 → screen 6</li>
+        <li>Home 💬 → SMS inbox <strong>same screen</strong>, scope = all</li>
+        <li>Home Cash card → months hub; Cash inbox = <strong>unmapped only</strong></li>
+        <li>Months hub 💬 → <strong>same</strong> SMS inbox, scope = HDFC (has chips)</li>
         <li>SMS inbox ⚙ → screen 3 (settings)</li>
         <li>Settings → Intelligence → SMS Helper → screen 3</li>
-        <li>Candidate Add → screen 7</li>
-        <li>Saved row edit → screen 8</li>
+        <li>Live notify tap → screen 6 (Add form)</li>
+        <li>Candidate Add → screen 6 · Saved edit → screen 7</li>
       </ul>
-      <h2>UX locks (this revision)</h2>
+      <h2>SMS dependencies (PRD-sms v1.5 + codebase)</h2>
       <ul>
-        <li>SMS attachment <strong>below Remarks</strong> on add + edit</li>
-        <li><strong>Remove</strong> on both new and edit when SMS attached</li>
-        <li>Inbox cards: <strong>full message</strong> (not truncated)</li>
-        <li>Date tag: <strong>In message</strong> (date in SMS text) vs <strong>Arrived</strong> (phone inbox time)</li>
-        <li>Global inbox: matched account in <strong>icon + name pill</strong></li>
-        <li>SMS Helper: <strong>+</strong> on each section title row (expense, income, …, each account)</li>
+        <li><strong>One SMS inbox screen</strong> — Home / account only change scope</li>
+        <li><strong>Account filter:</strong> has chips → that account; no chips → unmapped only (not “show all”)</li>
+        <li><strong>Cancel:</strong> global · hidden on catch-up/live · <strong>Full Rescan restores</strong></li>
+        <li><strong>Added:</strong> global · stays hidden while SMS still attached (all paths)</li>
+        <li><strong>Catch-up:</strong> every foreground · last sync − 15 min · then watermark</li>
+        <li><strong>Live:</strong> one SMS only · notify if amount parsed · no full inbox re-query</li>
+        <li><strong>Full Rescan:</strong> last <strong>90 days</strong> ∩ max <strong>100</strong> SMS · <strong>clears Cancelled</strong> · keeps Added while linked</li>
+        <li><strong>Candidates:</strong> ephemeral (no <code>sms_candidates</code> table)</li>
+        <li><strong>Ready on txn:</strong> <code>status=sms</code> + <code>sms_body</code></li>
+        <li><strong>Helper tables needed:</strong> sync_state · helper_settings · account_keywords · fingerprint_state (global UNIQUE user+fp)</li>
+        <li><strong>Permission:</strong> in-app Yes/No → Android; No/Deny → empty + Open settings; Helper always shows status; Home fg banner if missing</li>
+      </ul>
+      <h2>UX locks</h2>
+      <ul>
+        <li>SMS attachment <strong>below Remarks</strong>; <strong>Remove</strong> on new + edit</li>
+        <li>Inbox: full message · account pill · In message / Arrived · Possible duplicate (flag only)</li>
+        <li>Long-press Add → transfer · SMS Helper <strong>+</strong> per section · Full Rescan button</li>
       </ul>
       <h2>Not shown here</h2>
       <ul>
-        <li>Permission-denied empty state (copy + Open settings)</li>
         <li>iOS (all SMS UI hidden)</li>
         <li>Freemium block on Save at limit</li>
       </ul>
@@ -1066,14 +1391,118 @@
     const SCREENS = [
       { id: 1, label: '1 — Home' },
       { id: 2, label: '2 — Settings' },
-      { id: 3, label: '3 — SMS Helper (dense)' },
-      { id: 4, label: '4 — Global SMS inbox' },
+      { id: 3, label: '3 — SMS Helper' },
+      { id: 4, label: '4 — SMS inbox (all)', inboxScope: 'all' },
       { id: 5, label: '5 — Account months hub' },
-      { id: 6, label: '6 — Account SMS inbox' },
-      { id: 7, label: '7 — New txn (SMS)' },
-      { id: 8, label: '8 — Edit txn (SMS)' },
+      { id: 4, label: '4 — SMS inbox (HDFC)', inboxScope: 'hdfc', key: '4b' },
+      { id: 4, label: '4 — SMS inbox (Cash · unmapped)', inboxScope: 'cash', key: '4c' },
+      { id: 4, label: '4 — SMS inbox (permission denied)', inboxScope: 'denied', key: '4d', perm: 'denied' },
+      { id: 4, label: '4 — SMS inbox (ask permission)', inboxScope: 'ask', key: '4e', perm: 'ask' },
+      { id: 6, label: '6 — New txn (SMS)' },
+      { id: 7, label: '7 — Edit txn (SMS)' },
+      { id: 8, label: '8 — Live notification' },
     ];
     let idx = 0;
+
+    function setPermOverlays(mode) {
+      const ask = document.getElementById('perm-ask-dialog');
+      const toast = document.getElementById('android-perm-toast');
+      const empty = document.getElementById('inbox-empty-perm');
+      const cards = document.getElementById('inbox-cards');
+      const listHdr = document.querySelector('.screen[data-screen="4"] .list-hdr');
+      const tips = document.querySelectorAll('.screen[data-screen="4"] .tip-bar, .screen[data-screen="4"] .sync-strip');
+      const helperStatus = document.getElementById('helper-perm-status');
+      const homeBanner = document.getElementById('home-fg-banner');
+
+      ask.classList.remove('show');
+      toast.classList.remove('show');
+
+      if (mode === 'ask') {
+        if (cards) cards.style.display = 'none';
+        if (listHdr) listHdr.style.display = 'none';
+        tips.forEach((el) => { el.style.display = 'none'; });
+        if (empty) empty.style.display = 'none';
+        ask.classList.add('show');
+        if (helperStatus) {
+          helperStatus.textContent = 'Not granted';
+          helperStatus.classList.remove('on');
+          helperStatus.classList.add('off');
+        }
+        if (homeBanner) homeBanner.style.display = '';
+        return;
+      }
+
+      if (mode === 'denied') {
+        if (cards) cards.style.display = 'none';
+        if (listHdr) listHdr.style.display = 'none';
+        tips.forEach((el) => { el.style.display = 'none'; });
+        if (empty) empty.style.display = '';
+        if (helperStatus) {
+          helperStatus.textContent = 'Not granted';
+          helperStatus.classList.remove('on');
+          helperStatus.classList.add('off');
+        }
+        if (homeBanner) homeBanner.style.display = '';
+        return;
+      }
+
+      // granted / normal list
+      if (cards) cards.style.display = '';
+      if (listHdr) listHdr.style.display = '';
+      tips.forEach((el) => { el.style.display = ''; });
+      if (empty) empty.style.display = 'none';
+      if (helperStatus) {
+        helperStatus.textContent = 'Granted';
+        helperStatus.classList.add('on');
+        helperStatus.classList.remove('off');
+      }
+      if (homeBanner) homeBanner.style.display = 'none';
+    }
+
+    function applyInboxScope(scope, perm) {
+      const sub = document.getElementById('inbox-sub');
+      const count = document.getElementById('inbox-count');
+      const hint = document.getElementById('inbox-scope-hint');
+      const cards = document.querySelectorAll('#inbox-cards .sms-card');
+      if (!sub) return;
+
+      setPermOverlays(perm || 'granted');
+      if (perm === 'denied' || perm === 'ask') {
+        sub.textContent = perm === 'ask' ? 'Permission required' : 'Permission missing';
+        hint.textContent = 'Scope: —';
+        hint.classList.remove('on');
+        count.textContent = '0 pending';
+        return;
+      }
+
+      hint.classList.add('on');
+      if (scope === 'hdfc') {
+        sub.textContent = 'HDFC Savings';
+        hint.textContent = 'Scope: account · has chips';
+        let n = 0;
+        cards.forEach((c) => {
+          const show = c.dataset.account === 'hdfc';
+          c.style.display = show ? '' : 'none';
+          if (show) n += 1;
+        });
+        count.textContent = n + ' pending';
+      } else if (scope === 'cash') {
+        sub.textContent = 'Cash';
+        hint.textContent = 'Scope: unmapped only · 0 chips';
+        let n = 0;
+        cards.forEach((c) => {
+          const show = c.dataset.account === 'none';
+          c.style.display = show ? '' : 'none';
+          if (show) n += 1;
+        });
+        count.textContent = n + ' pending';
+      } else {
+        sub.textContent = 'All candidates';
+        hint.textContent = 'Scope: all · Home';
+        cards.forEach((c) => { c.style.display = ''; });
+        count.textContent = cards.length + ' pending';
+      }
+    }
 
     function show(i) {
       idx = (i + SCREENS.length) % SCREENS.length;
@@ -1082,12 +1511,26 @@
         el.classList.toggle('active', el.dataset.screen === String(s.id));
       });
       document.querySelectorAll('#screen-list li').forEach((li) => {
-        li.classList.toggle('on', li.dataset.go === String(s.id));
+        const go = Number(li.dataset.go);
+        const scope = li.dataset.inboxScope || '';
+        const perm = li.dataset.perm || '';
+        const on =
+          go === s.id &&
+          (s.id !== 4 ||
+            ((scope || 'all') === (s.inboxScope || 'all') &&
+              (perm || '') === (s.perm || '')));
+        li.classList.toggle('on', on);
       });
+      if (s.id === 4) applyInboxScope(s.inboxScope || 'all', s.perm || 'granted');
+      else setPermOverlays('granted');
       document.getElementById('proto-label').textContent = s.label;
       document.getElementById('phone-caption').textContent = s.label;
       const url = new URL(window.location.href);
-      url.searchParams.set('screen', s.id);
+      url.searchParams.set('screen', s.key || s.id);
+      if (s.inboxScope) url.searchParams.set('scope', s.inboxScope);
+      else url.searchParams.delete('scope');
+      if (s.perm) url.searchParams.set('perm', s.perm);
+      else url.searchParams.delete('perm');
       history.replaceState(null, '', url);
     }
 
@@ -1096,7 +1539,31 @@
     document.getElementById('screen-list').addEventListener('click', (e) => {
       const li = e.target.closest('li[data-go]');
       if (!li) return;
-      show(SCREENS.findIndex((x) => x.id === Number(li.dataset.go)));
+      const go = Number(li.dataset.go);
+      const scope = li.dataset.inboxScope;
+      const perm = li.dataset.perm || '';
+      const i = SCREENS.findIndex(
+        (x) =>
+          x.id === go &&
+          (go !== 4 ||
+            ((x.inboxScope || 'all') === (scope || 'all') &&
+              (x.perm || '') === perm)),
+      );
+      if (i >= 0) show(i);
+    });
+
+    document.getElementById('perm-ask-yes').addEventListener('click', () => {
+      document.getElementById('perm-ask-dialog').classList.remove('show');
+      document.getElementById('android-perm-toast').classList.add('show');
+    });
+    document.getElementById('perm-ask-no').addEventListener('click', () => {
+      const i = SCREENS.findIndex((x) => x.key === '4d');
+      if (i >= 0) show(i);
+    });
+    document.getElementById('android-perm-toast').addEventListener('click', () => {
+      const i = SCREENS.findIndex((x) => x.inboxScope === 'all' && !x.perm);
+      document.getElementById('android-perm-toast').classList.remove('show');
+      if (i >= 0) show(i);
     });
 
     document.addEventListener('keydown', (e) => {
@@ -1105,8 +1572,28 @@
       if (e.key === 'ArrowRight') show(idx + 1);
     });
 
-    const start = Number(new URLSearchParams(location.search).get('screen'));
-    if (start >= 1 && start <= 8) show(SCREENS.findIndex((x) => x.id === start));
+    const params = new URLSearchParams(location.search);
+    const start = params.get('screen');
+    const scope = params.get('scope') || 'all';
+    const perm = params.get('perm') || '';
+    const byKey = SCREENS.findIndex((x) => x.key === start);
+    if (byKey >= 0) {
+      show(byKey);
+    } else if (start === '4' || scope !== 'all' || perm) {
+      const i = SCREENS.findIndex(
+        (x) =>
+          x.id === 4 &&
+          (x.inboxScope || 'all') === scope &&
+          (x.perm || '') === perm,
+      );
+      show(i >= 0 ? i : 0);
+    } else if (start) {
+      const n = Number(start);
+      const i = SCREENS.findIndex((x) => x.id === n && !x.key);
+      if (i >= 0) show(i);
+    } else {
+      show(0);
+    }
   </script>
 </body>
 </html>

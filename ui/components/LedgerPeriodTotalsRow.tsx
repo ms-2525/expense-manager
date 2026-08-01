@@ -13,7 +13,7 @@ import {
 import { moneyColorRoleForMinor, type MoneyColorRole } from '@/ui/presentation';
 import { colors, fonts, fontSize, moneyFlow, radii, space } from '@/ui/theme/tokens';
 
-type Density = 'default' | 'compact' | 'inline';
+type Density = 'default' | 'compact' | 'inline' | 'typeCounts';
 
 type LedgerPeriodTotalsRowProps = {
   totals: LedgerPeriodTotals;
@@ -80,6 +80,26 @@ function InlineTotals({
           {label}
         </Text>
       </View>
+    </View>
+  );
+}
+
+/**
+ * Import preview day header: E / I / T counts + day total (ticket 09).
+ * No money amounts — volume scan only.
+ */
+function TypeCountTotals({ totals }: { totals: LedgerPeriodTotals }) {
+  return (
+    <View style={styles.typeCountWrap}>
+      <Text style={styles.typeCountText} numberOfLines={1}>
+        <Text style={styles.typeCountMuted}>E </Text>
+        <Text style={styles.typeCountExpense}>{totals.expenseCount}</Text>
+        <Text style={styles.typeCountMuted}>  I </Text>
+        <Text style={styles.typeCountIncome}>{totals.incomeCount}</Text>
+        <Text style={styles.typeCountMuted}>  T </Text>
+        <Text style={styles.typeCountTransfer}>{totals.transferCount}</Text>
+        <Text style={styles.typeCountTotal}>  · {totals.netCount}</Text>
+      </Text>
     </View>
   );
 }
@@ -182,6 +202,9 @@ export function LedgerPeriodTotalsRow({
   amountDisplayFormat,
   density = 'default',
 }: LedgerPeriodTotalsRowProps) {
+  if (density === 'typeCounts') {
+    return <TypeCountTotals totals={totals} />;
+  }
   if (density === 'inline') {
     return (
       <InlineTotals
@@ -262,6 +285,41 @@ const styles = StyleSheet.create({
     maxWidth: '55%',
     alignItems: 'flex-end',
     justifyContent: 'center',
+  },
+  /** Import preview: E/I/T counts pill (ticket 09). */
+  typeCountWrap: {
+    flexShrink: 0,
+    borderRadius: radii.pill,
+    paddingHorizontal: space[8],
+    paddingVertical: space[4],
+    borderWidth: 1,
+    borderColor: colors.stroke,
+    backgroundColor: 'rgba(255,255,255,0.04)',
+  },
+  typeCountText: {
+    fontFamily: fonts.bold,
+    fontSize: Math.round(fontSize.xs * 0.95),
+    fontVariant: ['tabular-nums'],
+  },
+  typeCountMuted: {
+    color: colors.textMuted,
+    fontFamily: fonts.semibold,
+  },
+  typeCountExpense: {
+    color: colors.moneyNegative,
+    fontFamily: fonts.bold,
+  },
+  typeCountIncome: {
+    color: colors.moneyPositive,
+    fontFamily: fonts.bold,
+  },
+  typeCountTransfer: {
+    color: colors.primaryBright,
+    fontFamily: fonts.bold,
+  },
+  typeCountTotal: {
+    color: colors.textSoft,
+    fontFamily: fonts.bold,
   },
   /** Matches ledger day date pill chrome for zero / neutral net. */
   netPill: {

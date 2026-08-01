@@ -57,7 +57,8 @@ import {
 import { resolveMasterEmoji } from '@/ui/emoji/masterEmoji';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
 import { useReorderWriteChain } from '@/ui/hooks/useReorderWriteChain';
-import { MasterAccountPicker } from '@/ui/masters/MasterAccountPicker';
+import { MasterScopeGateShell } from '@/ui/masters/MasterScopeGateShell';
+import { useOptionalAccountIdParam } from '@/ui/masters/useOptionalAccountIdParam';
 import type { StackPathSegment } from '@/ui/navigation/StackPathTitle';
 import { useAccountPathSegment } from '@/ui/navigation/useAccountPathTitle';
 import { useStackPathTitle } from '@/ui/navigation/useStackPathTitle';
@@ -88,14 +89,10 @@ export default function SubcategoriesScreen() {
   const { showNotice, showError, noticeDialog } = useNoticeDialog();
   const params = useLocalSearchParams<{
     categoryId?: string;
-    accountId?: string;
   }>();
   const paramCategoryId =
     typeof params.categoryId === 'string' ? params.categoryId : '';
-  const accountId =
-    typeof params.accountId === 'string' && params.accountId.length > 0
-      ? params.accountId
-      : undefined;
+  const accountId = useOptionalAccountIdParam();
   const scrollableRef = useAnimatedRef<Animated.ScrollView>();
   /** Content Y offsets for category boxes (for scroll-into-view from Categories). */
   const groupYRef = useRef<Record<string, number>>({});
@@ -434,7 +431,7 @@ export default function SubcategoriesScreen() {
       ]
     : undefined;
 
-  if (loading) {
+  if (loading && !needsAccountPicker) {
     return (
       <Screen edges={['left', 'right', 'bottom']}>
         <View style={base.centered}>
@@ -444,19 +441,19 @@ export default function SubcategoriesScreen() {
     );
   }
 
-  if (needsAccountPicker) {
-    return (
-      <MasterAccountPicker
-        entityLabel="subcategories"
-        listPath="/settings/subcategories"
-        masterType="subcategory"
-        countSingular="subcategory"
-        countPlural="subcategories"
-      />
-    );
-  }
-
   return (
+    <MasterScopeGateShell
+      loading={false}
+      error={null}
+      needsAccountPicker={needsAccountPicker}
+      picker={{
+        entityLabel: 'subcategories',
+        listPath: '/settings/subcategories',
+        masterType: 'subcategory',
+        countSingular: 'subcategory',
+        countPlural: 'subcategories',
+      }}
+    >
     <Screen edges={['left', 'right', 'bottom']} contentStyle={base.body}>
       <View style={styles.filterRow}>
         {(['all', 'expense', 'income'] as KindFilter[]).map((k) => {
@@ -681,6 +678,7 @@ export default function SubcategoriesScreen() {
 
       {noticeDialog}
     </Screen>
+    </MasterScopeGateShell>
   );
 }
 

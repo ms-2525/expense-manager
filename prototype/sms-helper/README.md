@@ -1,28 +1,55 @@
-# PROTOTYPE — SMS Helper UI (Phase B)
+# PROTOTYPE — SMS Helper UI
 
-**Question:** What should Home, Settings, SMS Helper setup, candidate lists, account months hub, and the SMS transaction form look like?
+Aligned to **`PRD/PRD-sms.md` v1.5** (grill freeze). Throwaway HTML. Settings **Intelligence** group includes **Recurring** (Phase A) + **SMS Helper** (this feature).
 
-**Throwaway.** Open `index.html` in a browser. Use ← → or `?screen=N`.
+## Run
 
-## Screens
+```text
+prototype/sms-helper/index.html
+```
 
-| # | Screen |
-|---|--------|
-| 1 | Home — SMS icon in header (badge) |
-| 2 | Settings — SMS Helper under Intelligence |
-| 3 | SMS Helper — per-section **+** on title row, multi-row chip wells, × remove |
-| 4 | Global SMS inbox — full messages, date source badges, ⚙ → settings |
-| 5 | **Account months hub** — balance, month list, + / search / **💬 SMS** in header |
-| 6 | Account SMS inbox — filtered for that account |
-| 7 | New transaction — SMS block **after Remarks**, **Remove**, full SMS text |
-| 8 | Edit transaction — same SMS placement |
+| Query | Demo |
+|-------|------|
+| `?screen=4` | Inbox · all (Home) |
+| `?screen=4&scope=hdfc` | Inbox · HDFC (has chips) |
+| `?screen=4&scope=cash` | Inbox · Cash (unmapped only) |
+| `?screen=4&scope=denied&perm=denied` | Permission empty + Open settings |
+| `?screen=4&scope=ask&perm=ask` | In-app Yes/No → Android toast |
+| `?screen=3` | SMS Helper (permission status + keywords) |
+| `?screen=8` | Live notification (heads-up + shade) |
 
-## UX locks (owner revision)
+## One SMS inbox screen
 
-- SMS attachment sits **below Remarks** (not at top of form)
-- **Remove** shown on add and edit when SMS is attached
-- Inbox cards show the **entire SMS body** (no 2-line truncation)
-- Date tag: **In message** (bank wrote a date in the SMS) vs **Arrived** (when the phone received it)
-- Global inbox: account match shown as **emoji icon + name** inside a pill (warn/muted variants for multiple / no match)
-- SMS Helper: **+** on the **right of each field title** (Expense keywords, Income keywords, Skip, Currency, Exclude numbers, and each account row) — not in the nav header
-- SMS inbox header **⚙** navigates to SMS Helper settings
+Home 💬 and account 💬 open the **same** screen. Only **scope** changes:
+
+| Entry | Subtitle | List |
+|-------|----------|------|
+| Home | All candidates | Every candidate |
+| Account **with** keyword chips | Account name | That account’s pool only |
+| Account **with zero** chips | Account name | **Unmapped only** (expense/income match, no account chips hit) — not “show all” |
+
+Cancel / Added fingerprints are **global** (hide everywhere). Candidates are **ephemeral**.
+
+## Sync (v1.4)
+
+| Path | Cue |
+|------|-----|
+| Catch-up | Every **foreground** · last sync − **15 min** · then watermark |
+| Live | One SMS only · **screen 8** = Android system tray mock (title + BigText SMS) · tap → Add form |
+| Full Rescan | ↻ · last **90 days** ∩ max **100** SMS · **restores Cancelled** · keeps Added while linked |
+
+## Permission
+
+1. First inbox/Helper: in-app **Yes / No**
+2. Yes → Android system dialog
+3. No / Deny → empty state + **Open system settings**
+4. SMS Helper always shows granted / not
+5. Home soft **banner** when permission missing
+
+## Possible duplicate
+
+**date + abs(amount) + account** (when known). Flag only.
+
+## Schema note
+
+Txn: `status=sms` + `sms_body` in app. Helper tables: PRD §12.2 (`sms_fingerprint_state` = global `UNIQUE(user_id, fingerprint)`).

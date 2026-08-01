@@ -9,9 +9,9 @@
 | **App name (UI)** | `Expense Manager` (`ui/branding.ts` → `APP_NAME`) |
 | **Stack** | Expo ~57 (RN) · TypeScript · Expo Router · NativeWind · expo-sqlite · Manrope · Zod · date-fns |
 | **Data path today** | **Offline SQLite only** (Online mode is selectable but not cloud-wired) |
-| **Schema** | `SCHEMA_VERSION = 12` (`storage/local/schema.ts`) — `transactions.status` allows `sms`; nullable `sms_body`. Dev: wipe local DB to pick up DDL (no alter migration). |
-| **Last inventory** | 2026-08-01 (ticket **08a**: shared transaction search + filters) |
-| **Related** | Requirements: `PRD/PRD.md` **v4.18** · UI: §28 · Depth map: §6.4 · Working UI notes: `prototype/ui-screens/UI_DECISIONS.md` |
+| **Schema** | `SCHEMA_VERSION = 13` (`storage/local/schema.ts`) — `transactions.status` allows `manual` \| `recurring` \| `sms` \| `excel_import`; nullable `sms_body`. Dev: wipe local DB for CHECK changes (no alter migration; CREATE is source of truth). |
+| **Last inventory** | 2026-08-01 (UI guide synced from code → `docs/UI.md`; Excel ticket **09**) |
+| **Related** | Requirements: `PRD/PRD.md` · **UI/UX theme:** [`docs/UI.md`](UI.md) (code-synced) · tokens: `ui/theme/tokens.ts` · Depth: §6.4 · Legacy pointer: `prototype/ui-screens/UI_DECISIONS.md` |
 | **PRD policy** | **`PRD/PRD.md` §0.1** — this file is the **only** as-built inventory; **must be updated** whenever user-visible behaviour ships. Feature is not done without that update. |
 
 ---
@@ -37,7 +37,7 @@ Legend: **Shipped** = usable in app · **Partial** = UI or domain only · **Stub
 | Account types CRUD + card flag | **Shipped** | System types cannot delete |
 | List order A→Z / Z→A / drag | **Shipped** | Accounts, types, all master lists (subs within parent). **A→Z = same path as drag:** domain plan → paint immediately → dense `reorder` (not a separate “wait on DB then re-list” path) |
 | Display date / amount formats | **Shipped** | Detail screens; auto-save on tap; load failure + Retry; save rolls back |
-| Settings IA (groups → tiles) | **Shipped** | Data / Display / Masters / Coming soon |
+| Settings IA (groups → tiles) | **Shipped** | Data (blue) / Display (orange) / Masters (green) / Coming soon (pink). **Intelligence** purple accent token ready for Recurring + SMS Helper. Backup & Restore under Data. |
 | Masters: categories + subs | **Shipped** | Global **or Account-wise** (scope switch); Others protected; **emoji** icons; subs **grouped by parent** |
 | Masters: modes / tags / payees | **Shipped** | Global **or Account-wise**; modes/payees emoji; tags name-only (**UI `#` prefix**, DB bare name); empty tags/payees until user adds |
 | Masters: cashback rates | **Shipped** | Global **or Account-wise**; `percent_bp` identity; starters 1–5%; txs store number not FK; chips + free type on form; live cashback ₹ |
@@ -50,11 +50,11 @@ Legend: **Shipped** = usable in app · **Partial** = UI or domain only · **Stub
 | Home / global search entry | **Shipped** | Full-screen `/transactions/search` — fuzzy notes+T-id + full filter sheet |
 | Amount calculator screen | **Shipped** | Tap any `AmountField` → full-screen calc (+ − × ÷, ±, tick/cross); domain-safe eval |
 | Transactions / transfers / ledger | **Shipped** | Offline CRUD; T-ids; per-account ledger (By month + Recent); dual-account transfers; schema supports `status=sms` + `sms_body` (SMS UI later) |
-| Recurring | **Not built** | Schema table exists |
-| Excel import/export | **Not built** | |
+| Recurring | **Not built** | Schema table exists. Product lock: templates only under **Settings → Intelligence → Recurring**; catch-up full-screen modal; no “from existing tx” in Phase A (PRD §13.1a / ticket 10) |
+| Excel import/export | **Shipped** | Settings → Data → Backup & Restore → Excel: template, import wizard (all-or-nothing ≤1000), preview (Global list chrome + day E/I/T counts), commit `excel_import` status; export summary (account-wise I/E/T) → system share. Module `importExport/excel`. Freemium unlimited stub (ticket 12). |
 | Master Global/Account-wise scope | **Shipped** | Settings → **Master scope** (**five** toggles: categories & subcategories share one). Conversions clone/merge + re-point FKs (cashback no tx rewrite). **Option A:** Account-wise manage = tile → choose account → list; form resolves by §12.8 owner account; gears deep-link with `accountId` when known |
 | Online auth + sync | **Not built** | Mode flag only |
-| Freemium / PIN | **Not built** | Coming soon tile (PIN) |
+| Freemium / PIN | **Partial** | PIN = Coming soon tile. Excel import freemium = unlimited stub (`getImportCreateAllowance` → `remaining: null`); real limit in ticket 12 |
 | Transaction search + filters | **Shipped** | Shared host: Home, Transactions tab, account ledger (account pre-selected), form link picker |
 
 ---
@@ -81,8 +81,14 @@ Legend: **Shipped** = usable in app · **Partial** = UI or domain only · **Stub
 └── [id]/edit      Edit / delete transaction
 
 /settings/*
+├── currency
 ├── date-format
 ├── amount-format
+├── financial-year
+├── backup-restore         Excel + Full backup cards
+├── excel                  Excel hub (Template header · Import · Export)
+├── excel-import           Import wizard (pick → validate → errors|preview → success)
+├── excel-export           Export summary (display-only) → system share
 ├── accounts
 ├── account-types
 ├── categories             (?accountId= when Account-wise)
@@ -113,6 +119,7 @@ Vocabulary matches **PRD §6.4** (module / interface / seam / depth).
 │  ui/components + ui/hooks + ui/emoji + ui/theme         │
 │  (shared chrome; no money/master business rules)        │
 ├─────────────────────────────────────────────────────────┤
+│  importExport/excel  (template, validate, commit, export)│
 │  domain/*  (pure: money, dates, listOrder, masters)     │
 ├─────────────────────────────────────────────────────────┤
 │  storage/local  (SQLite CRUD, seeds, cascades, reorder) │
@@ -142,7 +149,8 @@ Vocabulary matches **PRD §6.4** (module / interface / seam / depth).
 | `ui/components/MasterEditorModal` | name + optional emoji + footer + children | CenteredOverlay shell |
 | `ui/components/ManageSortableList` | body render + drag | sortables grid; embedded mode for subs |
 | `ui/components/AccountForm` + `buildAccountInput` | form values → validated `AccountInput` | Card field visibility, Zod-ready payload |
-| `storage/local/transactions` | create/update/delete, T-id seq, tags join, `getAccountLedger`, `listAccountCurrentBalances` | Type matrix Zod; domain balances on read |
+| `storage/local/transactions` | create/update/delete, T-id seq, tags join, `getAccountLedger`, `listAllTransactions`, `listAccountCurrentBalances`; status includes `excel_import` | Type matrix Zod; domain balances on read |
+| `importExport/excel` | `validateImport` (no writes), `commitImport` (txn + `excel_import` status), `buildExportWorkbook` / `buildExportFileName`, template | ExcelJS + Zod; masters by name; freemium stub |
 | `ui/components/TransactionForm` + `buildTransactionInput` | form draft → `TransactionInput` | Type tint, sub filter, dynamic payee label |
 | `ui/components/AmountCalculator` | keypad shell only | Calls domain reducers; tick commits / cross discards |
 | `ui/components/MultiSelectPillRow` | tags multi-select | Compact +Choose pill on pill strip + chips (no typing); sort_order; sheet |
@@ -179,14 +187,17 @@ Vocabulary matches **PRD §6.4** (module / interface / seam / depth).
 | 06 | Scope conversion in domain + storage (not screens) |
 | 08 | **Done** — period memory, real I/E/T, Transactions tab, currency/FY |
 | 08a | Full search filter sheet + shared host polish |
-| 09 | `importExport/excel` |
+| 09 | **Done** — `importExport/excel` validate / commit / export seams |
 | 10 | `domain/recurring` |
 | 11 | `storage/cloud` + real mode adapter (two adapters → real seam) |
-| 12 | `domain/freemium` |
+| 12 | `domain/freemium` (Excel stub already calls `getImportCreateAllowance`) |
 
 ---
 
 ## 4. Shared chrome (every surface)
+
+**Full color / type / component style guide (synced from shipped code):** [`docs/UI.md`](UI.md).  
+Section 4 below is the short inventory of shared primitives; prefer `docs/UI.md` when implementing new screens.
 
 ### 4.0 Subtext + title above it (app-wide)
 
@@ -207,8 +218,10 @@ Examples: category name + “3 subcategories”; date format option **DD-MM-YYYY
 | List / account cards | `GradientSurface` — `custom` (navy diagonal + blue edge) vs `system` (slate); tokens `cardGradients` |
 | Header on tabs | `AppHeader`: eyebrow `APP_NAME` + screen title |
 | Stack screens | Native stack header; title = screen name; back |
-| Bottom tabs | Floating pill `FloatingTabBar`; scroll content pads above pills |
-| Extra bottom pad | ~10px above gesture pill (root layout) |
+| Bottom tabs | Floating pill `FloatingTabBar`; **Home · Transactions · Settings**; scroll content pads via `useTabBarScrollPadding` |
+| Extra bottom pad | `layout.extraBottomPadding` + safe-area math in tab bar / `FormFooter` |
+| Form CRUD footer | Segmented `FormFooter` dock (Cancel · Delete · Save) — soft wells; see `formFooterStyles` |
+| Style guide | **`docs/UI.md`** — colors, type scale, Settings accents, field chrome, do/don’t |
 
 ### 4.2 Buttons (`Button`)
 
@@ -465,19 +478,20 @@ Shared full-screen search for **Home**, **Transactions tab**, **account ledger**
 
 ### 5.4 Settings root — `/(tabs)/settings`
 
-Groups with Copilot accents (blue / orange / green / pink).
+Groups with Copilot accents (blue Data / orange Display / green Masters / pink Coming soon). Backup & Restore hub reuses the Data (blue) SettingsList chrome.
 
 #### Group: Data (blue)
 
 | Tile | Value | Navigable? | Detail |
 |------|-------|------------|--------|
-| Storage mode | Offline / Online | **No** | Explains mode; Online says cloud later |
-| Currency | e.g. `₹ · INR` | **Yes** | → `/settings/currency` (symbol + code; display only) |
+| Storage mode | Offline / Online | **No** | Explains mode; Online says cloud later; Offline copy mentions Excel backup |
+| Backup & Restore | — | **Yes** | → `/settings/backup-restore` — Excel + Full backup |
 
 #### Group: Display (orange)
 
 | Tile | Value | Navigable? |
 |------|-------|------------|
+| Currency | e.g. `₹ · INR` | → `/settings/currency` (symbol + code; display only) |
 | Date & time format | e.g. `DD-MM-YYYY` + sample | → `/settings/date-format` |
 | Amount format | Indian / Western / No decimals title | → `/settings/amount-format` |
 | Financial year | e.g. `April start` | → `/settings/financial-year` |
@@ -502,6 +516,46 @@ Groups with Copilot accents (blue / orange / green / pink).
 | App PIN | Off |
 
 ---
+
+### 5.4 Backup & Restore hub — `/settings/backup-restore`
+
+| Card | Behavior |
+|------|----------|
+| **Excel** | → `/settings/excel` |
+| **Full backup** | Muted placeholder (“Later”) — not built |
+
+### 5.4a Excel hub — `/settings/excel` (ticket **09**)
+
+Path: Settings → Data → Backup & Restore → Excel.
+
+| Control | Behavior |
+|---------|----------|
+| Header **Template** | Builds official workbook (Instructions + Data + sample row) via ExcelJS → cache → system share |
+| **Import transactions** | → `/settings/excel-import` |
+| **Export all transactions** | → `/settings/excel-export` |
+| Offline tip | Export periodically; full backup under Backup & Restore when ready |
+
+#### Import wizard — `/settings/excel-import`
+
+| Step | Behavior |
+|------|----------|
+| Pick | System document picker (`.xlsx`); rules list; **Validate file** (no DB write) |
+| Validating | Spinner; ExcelJS load + `validateImport` |
+| Errors | All-or-nothing; count + up to 5 examples (Excel row + **column name** + message); re-pick |
+| Preview | Grand I/E/T; metadata (file, date range, new ids, **Excel Import** status); full virtualized list (Global Transactions / Option E chrome); day headers show **E / I / T counts** + day total (`typeCounts` density) |
+| Confirm | `commitImport` in one SQLite transaction; new `T-######`; same-day file row order; status `excel_import`; success UI **only after** commit |
+| Cap | ≤1000 data rows; freemium over-limit blocks entire file (stub unlimited until ticket 12) |
+
+#### Export summary — `/settings/excel-export`
+
+| Control | Behavior |
+|---------|----------|
+| Display only | Grand I/E/T + per-account I/E/T (transfer may count under both accounts) |
+| File name | `Expanager_export_YYYY-MM-DD_HH-MM.xlsx` — always 24h stamp, **not** Settings date/time format |
+| Export & share | ExcelJS build all txs (incl. Reconciled) → system share sheet |
+| No filters | No date range, account multi-select, type filter, or column toggles |
+
+**Module:** `importExport/excel` — `validateImport` · `commitImport` · `buildExportWorkbook` / `buildExportFileName` · template. Stack: ExcelJS + Zod + expo-document-picker / file-system / sharing.
 
 ### 5.4b Currency — `/settings/currency`
 
@@ -1169,16 +1223,17 @@ Do not document these as working:
 5. Home search  
 6. Custom period range  
 7. Amount calculator modal  
-8. Excel template / import / export  
+8. ~~Excel template / import / export~~ → **Shipped** (ticket 09; see §5.4a)  
 9. Recurring templates / catch-up  
 10. Auth (email/password), logout, forgot password  
 11. Online write-through sync / offline view-only banner  
-12. Master Global ↔ Account-wise switches  
-13. Freemium create limits / paywall  
+12. ~~Master Global ↔ Account-wise switches~~ → **Shipped** (ticket 06)  
+13. Freemium create limits / paywall (Excel import has unlimited stub only)  
 14. App PIN  
-15. Editable currency / FY start  
+15. ~~Editable currency / FY start~~ → **Shipped**  
 16. Multi-device session  
 17. Web UI  
+18. Full app backup / restore (Settings placeholder only)
 
 Schema columns may already exist for some of the above (prepared for later tickets).
 
@@ -1195,14 +1250,14 @@ Schema columns may already exist for some of the above (prepared for later ticke
 | 04a–04d Maintainability prefactor | **Done** (icon write boundary, simpleMasters DRY, shared manage UI, subs primitives, unique errors, format load honesty) |
 | 05 Transactions | **Done** (CRUD, running balance, calculator, ledger, T-ids) |
 | 05a Transaction form layout + master gears | **Done** — layout Option A, stronger type wash, tags Choose button, FieldLabel gears, AccountForm footer; see §6a |
-| 06 Account-wise scope | Not started (Option A manage UI + 6 switches incl. cashback locked in ticket) |
+| 06 Account-wise scope | **Done** — Global / Account-wise + conversion |
 | 07 Refund link / reconcile | **Done** — detail `/transactions/[id]`; link search; reverse list; Add refund; `is_reconciled` |
 | 08 Home period stats (full) | **Done** — period + stats + Transactions tab + currency/FY + search host |
 | 08a Transaction search filters | **Done** — fuzzy notes+T-id; full filter sheet; ledger pre-select; form link host |
-| 09 Excel | Not started |
+| 09 Excel | **Done** — Data → Backup & Restore → Excel; template; import wizard; export share; `excel_import` status |
 | 10 Recurring | Not started |
 | 11 Online auth/sync | Not started |
-| 12 Freemium | Not started |
+| 12 Freemium | Not started (import allowance stub unlimited) |
 | 13 Deletes polish / PIN | Partial (account + master deletes shipped) |
 
 ---

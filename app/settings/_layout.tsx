@@ -48,6 +48,13 @@ export default function SettingsStackLayout() {
         name="financial-year"
         options={{ title: 'Financial year' }}
       />
+      <Stack.Screen
+        name="backup-restore"
+        options={{ title: 'Backup & Restore' }}
+      />
+      <Stack.Screen name="excel" options={{ title: 'Excel' }} />
+      <Stack.Screen name="excel-import" options={{ title: 'Import' }} />
+      <Stack.Screen name="excel-export" options={{ title: 'Export' }} />
     </Stack>
   );
 }

@@ -1,0 +1,91 @@
+/**
+ * Load SQLite masters + freemium allowance into ImportMasterContext.
+ */
+
+import type { AppDatabase } from '@/storage/local';
+import {
+  getMasterScopeMap,
+  listAccounts,
+  listAllSubcategories,
+  listAllTransactions,
+  listCategories,
+  listPaymentModes,
+  listPayees,
+  listTags,
+} from '@/storage/local';
+
+import { getImportCreateAllowance } from './freemium';
+import type { ImportMasterContext } from './types';
+
+export async function loadImportMasterContext(
+  db: AppDatabase,
+  userId: string,
+): Promise<ImportMasterContext> {
+  const [
+    accounts,
+    categories,
+    subcategories,
+    paymentModes,
+    tags,
+    payees,
+    scopes,
+    transactions,
+    freemium,
+  ] = await Promise.all([
+    listAccounts(db, userId),
+    listCategories(db, userId, { allAccounts: true }),
+    listAllSubcategories(db, userId, { allAccounts: true }),
+    listPaymentModes(db, userId, { allAccounts: true }),
+    listTags(db, userId, { allAccounts: true }),
+    listPayees(db, userId, { allAccounts: true }),
+    getMasterScopeMap(db, userId),
+    listAllTransactions(db, userId),
+    getImportCreateAllowance(db, userId),
+  ]);
+
+  const displayIdToUuid = new Map<string, string>();
+  for (const tx of transactions) {
+    displayIdToUuid.set(tx.displayId, tx.id);
+  }
+
+  return {
+    accounts: accounts.map((a) => ({
+      id: a.id,
+      name: a.name,
+      icon: a.icon,
+      type: a.type,
+    })),
+    categories: categories.map((c) => ({
+      id: c.id,
+      name: c.name,
+      kind: c.kind,
+      accountId: c.accountId,
+      icon: c.icon,
+    })),
+    subcategories: subcategories.map((s) => ({
+      id: s.id,
+      name: s.name,
+      categoryId: s.categoryId,
+      accountId: s.accountId,
+      icon: s.icon,
+    })),
+    paymentModes: paymentModes.map((m) => ({
+      id: m.id,
+      name: m.name,
+      accountId: m.accountId,
+    })),
+    tags: tags.map((t) => ({
+      id: t.id,
+      name: t.name,
+      accountId: t.accountId,
+    })),
+    payees: payees.map((p) => ({
+      id: p.id,
+      name: p.name,
+      accountId: p.accountId,
+    })),
+    scopes,
+    displayIdToUuid,
+    freemiumRemaining: freemium.remaining,
+  };
+}

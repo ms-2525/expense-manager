@@ -1,0 +1,241 @@
+import { IMPORT_HEADERS } from '../headers';
+import { validateImport, type RawImportSheet } from '../validateImport';
+import type { ImportMasterContext } from '../types';
+
+function baseContext(
+  overrides: Partial<ImportMasterContext> = {},
+): ImportMasterContext {
+  return {
+    accounts: [
+      { id: 'acct-cash', name: 'Cash', icon: null, type: 'Cash' },
+      { id: 'acct-bank', name: 'Bank', icon: null, type: 'Bank' },
+    ],
+    categories: [
+      {
+        id: 'cat-food',
+        name: 'Food',
+        kind: 'expense',
+        accountId: null,
+        icon: null,
+      },
+      {
+        id: 'cat-salary',
+        name: 'Salary',
+        kind: 'income',
+        accountId: null,
+        icon: null,
+      },
+    ],
+    subcategories: [
+      {
+        id: 'sub-coffee',
+        name: 'Coffee',
+        categoryId: 'cat-food',
+        accountId: null,
+        icon: null,
+      },
+    ],
+    paymentModes: [
+      { id: 'mode-upi', name: 'UPI', accountId: null },
+    ],
+    tags: [{ id: 'tag-work', name: 'Work', accountId: null }],
+    payees: [{ id: 'payee-cafe', name: 'Cafe', accountId: null }],
+    scopes: {
+      category: 'global',
+      subcategory: 'global',
+      payment_mode: 'global',
+      tag: 'global',
+      payee: 'global',
+      cashback_rate: 'global',
+    },
+    displayIdToUuid: new Map([['T-000001', 'uuid-1']]),
+    freemiumRemaining: null,
+    ...overrides,
+  };
+}
+
+function sheet(
+  rows: unknown[][],
+  headers: string[] = [...IMPORT_HEADERS],
+): RawImportSheet {
+  return { headers, rows, fileName: 'test.xlsx' };
+}
+
+/** One expense row matching masters. */
+function goodExpenseRow(): unknown[] {
+  return [
+    '2026-07-15',
+    'Expense',
+    '',
+    '100.50',
+    '',
+    'Cash',
+    '',
+    'Food',
+    'Coffee',
+    'UPI',
+    'Work',
+    'Cafe',
+    'Latte',
+    '5',
+    '',
+  ];
+}
+
+describe('validateImport', () => {
+  it('accepts a good file', () => {
+    const result = validateImport(sheet([goodExpenseRow()]), baseContext());
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.rows).toHaveLength(1);
+    expect(result.rows[0].type).toBe('expense');
+    expect(result.rows[0].expenseAmountMinor).toBe(10050);
+    expect(result.rows[0].categoryId).toBe('cat-food');
+    expect(result.rows[0].subcategoryId).toBe('sub-coffee');
+    expect(result.rows[0].cashbackPercentBp).toBe(500);
+    expect(result.counts).toEqual({
+      income: 0,
+      expense: 1,
+      transfer: 0,
+      total: 1,
+    });
+  });
+
+  it('accepts income and transfer rows with correct amount columns', () => {
+    const income = [
+      '2026-07-01',
+      'Income',
+      '5000',
+      '',
+      '',
+      '',
+      'Bank',
+      'Salary',
+      '',
+      '',
+      '',
+      '',
+      'July salary',
+      '',
+      '',
+    ];
+    const transfer = [
+      '2026-07-02',
+      'Transfer',
+      '',
+      '',
+      '200',
+      'Bank',
+      'Cash',
+      '',
+      '',
+      '',
+      '',
+      '',
+      'Move to cash',
+      '',
+      '',
+    ];
+    const result = validateImport(sheet([income, transfer]), baseContext());
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.counts).toEqual({
+      income: 1,
+      expense: 0,
+      transfer: 1,
+      total: 2,
+    });
+    expect(result.rows[0].incomeAmountMinor).toBe(500_000);
+    expect(result.rows[1].transferAmountMinor).toBe(20_000);
+    expect(result.rows[1].categoryId).toBeNull();
+  });
+
+  it('fails entire file on unknown category and includes column name', () => {
+    const row = goodExpenseRow();
+    row[7] = 'Grocerys';
+    const result = validateImport(sheet([row]), baseContext());
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.errorCount).toBeGreaterThanOrEqual(1);
+    expect(result.errors.some((e) => e.column === 'Category')).toBe(true);
+    expect(result.errors[0].excelRow).toBe(2);
+  });
+
+  it('fails when subcategory does not belong to category', () => {
+    const row = goodExpenseRow();
+    row[7] = 'Food';
+    row[8] = 'NotUnderFood';
+    const result = validateImport(sheet([row]), baseContext());
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.errors.some((e) => e.column === 'Subcategory')).toBe(true);
+  });
+
+  it('rejects ambiguous regional text dates', () => {
+    const row = goodExpenseRow();
+    row[0] = '15/07/2026';
+    const result = validateImport(sheet([row]), baseContext());
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.errors.some((e) => e.column === 'Date')).toBe(true);
+  });
+
+  it('accepts Excel serial dates', () => {
+    // 2026-07-15 = serial 46218 (Excel 1900 system / 1899-12-30 epoch)
+    const row = goodExpenseRow();
+    row[0] = 46218;
+    const result = validateImport(sheet([row]), baseContext());
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.rows[0].transactionDate).toBe('2026-07-15');
+  });
+
+  it('blocks over 1000 data rows', () => {
+    const rows = Array.from({ length: 1001 }, () => goodExpenseRow());
+    const result = validateImport(sheet(rows), baseContext());
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.errors[0].message).toMatch(/1000/);
+  });
+
+  it('blocks freemium over-limit entirely', () => {
+    const result = validateImport(
+      sheet([goodExpenseRow(), goodExpenseRow()]),
+      baseContext({ freemiumRemaining: 1 }),
+    );
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.errors[0].message).toMatch(/remain/i);
+  });
+
+  it('allows freemium unlimited stub (null remaining)', () => {
+    const result = validateImport(
+      sheet([goodExpenseRow()]),
+      baseContext({ freemiumRemaining: null }),
+    );
+    expect(result.ok).toBe(true);
+  });
+
+  it('requires existing linked display id when set', () => {
+    const row = goodExpenseRow();
+    row[14] = 'T-999999';
+    const result = validateImport(sheet([row]), baseContext());
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(
+      result.errors.some((e) => e.column === 'Linked Transaction Id'),
+    ).toBe(true);
+  });
+
+  it('fails missing required headers', () => {
+    const result = validateImport(
+      sheet([goodExpenseRow()], ['Date', 'Type']),
+      baseContext(),
+    );
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.errors.some((e) => e.column === 'Expense Amount')).toBe(
+      true,
+    );
+  });
+});

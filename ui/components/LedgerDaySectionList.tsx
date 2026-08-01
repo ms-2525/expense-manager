@@ -33,6 +33,8 @@ type LedgerDaySectionListProps<T extends LedgerDaySectionLine> = {
   scrollEventThrottle?: number;
   /** When true, list bleeds horizontally like account ledger txn list. */
   bleedHorizontal?: boolean;
+  /** Day header totals mode — import preview uses type counts. */
+  dayTotalsDensity?: 'inline' | 'typeCounts';
 };
 
 function LedgerDaySectionListInner<T extends LedgerDaySectionLine>(
@@ -50,6 +52,7 @@ function LedgerDaySectionListInner<T extends LedgerDaySectionLine>(
     onScroll,
     scrollEventThrottle = 16,
     bleedHorizontal = false,
+    dayTotalsDensity = 'inline',
   }: LedgerDaySectionListProps<T>,
   ref: Ref<SectionList<T>>,
 ) {
@@ -72,6 +75,7 @@ function LedgerDaySectionListInner<T extends LedgerDaySectionLine>(
           totals={section.totals}
           currencySymbol={currencySymbol}
           amountDisplayFormat={amountDisplayFormat}
+          totalsDensity={dayTotalsDensity}
         />
       )}
       ItemSeparatorComponent={() => <View style={styles.txnDivider} />}

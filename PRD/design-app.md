@@ -309,7 +309,7 @@ Guardrails protect Dual typeface system, Soft, rounded geometry without adding u
 | Field height | `space[52]` | 52 |
 | Compact footer pill | `space[36]` | 36 min height |
 | Copilot accents | `accentBlue/Green/Orange/Pink/Red` + soft | Settings section chips |
-| Settings section map | `settingsSectionAccents` | Data=blue, Display=orange, Masters=green, Soon=pink |
+| Settings section map | `settingsSectionAccents` | Data=blue, Display=orange, Masters=green, Intelligence=purple, Soon=pink |
 | App name | `APP_NAME` in `ui/branding.ts` | `Expense Manager` (placeholder) |
 
 **Do not** use neon solid green/yellow/red footer fills on the dark canvas — soft wells + hue labels only (§28.4).

@@ -1,0 +1,99 @@
+/**
+ * Excel cell → domain primitives at the import boundary.
+ */
+
+import { displayToMinor, MoneyFormatError } from '@/domain/money';
+import { parsePercentToBp } from '@/domain/money';
+
+/** Unwrap ExcelJS formula / rich-text wrappers to a primitive. */
+export function unwrapCellValue(value: unknown): unknown {
+  if (value == null) return null;
+  if (typeof value === 'object' && value !== null) {
+    if ('result' in value) {
+      return unwrapCellValue((value as { result: unknown }).result);
+    }
+    if ('text' in value && typeof (value as { text: unknown }).text === 'string') {
+      return (value as { text: string }).text;
+    }
+    if ('richText' in value && Array.isArray((value as { richText: unknown }).richText)) {
+      const parts = (value as { richText: { text?: string }[] }).richText;
+      return parts.map((p) => p.text ?? '').join('');
+    }
+  }
+  return value;
+}
+
+export function cellToOptionalString(value: unknown): string | null {
+  const v = unwrapCellValue(value);
+  if (v == null || v === '') return null;
+  if (typeof v === 'string') {
+    const t = v.trim();
+    return t === '' ? null : t;
+  }
+  if (typeof v === 'number' && Number.isFinite(v)) {
+    return String(v);
+  }
+  if (typeof v === 'boolean') {
+    return v ? 'true' : 'false';
+  }
+  return String(v).trim() || null;
+}
+
+export function cellToRequiredString(value: unknown, column: string): string {
+  const s = cellToOptionalString(value);
+  if (!s) {
+    throw new Error(`${column} is required.`);
+  }
+  return s;
+}
+
+/**
+ * Money cell → integer minor units (2 dp). Accepts number or decimal text.
+ */
+export function cellToMinorAmount(value: unknown, column: string): number {
+  const v = unwrapCellValue(value);
+  if (v == null || v === '') {
+    return 0;
+  }
+  try {
+    if (typeof v === 'number') {
+      if (!Number.isFinite(v)) {
+        throw new MoneyFormatError(`${column} must be a number.`);
+      }
+      // Avoid float drift: round to 2 decimals then minor units.
+      return Math.round(v * 100);
+    }
+    if (typeof v === 'string') {
+      const t = v.trim().replace(/,/g, '');
+      if (!t) return 0;
+      return displayToMinor(t);
+    }
+  } catch (e) {
+    if (e instanceof MoneyFormatError) {
+      throw new Error(`${column}: ${e.message}`);
+    }
+    throw e;
+  }
+  throw new Error(`${column} must be a number with up to 2 decimals.`);
+}
+
+export function cellToCashbackBp(value: unknown): number {
+  const v = unwrapCellValue(value);
+  if (v == null || v === '') return 0;
+  if (typeof v === 'number' && Number.isFinite(v)) {
+    return parsePercentToBp(String(v));
+  }
+  if (typeof v === 'string') {
+    return parsePercentToBp(v);
+  }
+  throw new Error('Cashback Percent must be a number (e.g. 5 or 5.5).');
+}
+
+/** Split Tags cell on semicolon or comma. */
+export function parseTagNames(raw: string | null): string[] {
+  if (!raw) return [];
+  return raw
+    .split(/[;,]/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}

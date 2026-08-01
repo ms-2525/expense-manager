@@ -1,0 +1,481 @@
+/**
+ * Export summary — display-only grand + per-account I/E/T, then system share.
+ */
+
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
+import {
+  ActivityIndicator,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import * as Sharing from 'expo-sharing';
+
+import {
+  buildExportFileName,
+  buildExportWorkbook,
+  cacheFileUri,
+  loadExportData,
+  writeWorkbookToUri,
+  type ExportSummary,
+  type LoadedExportData,
+} from '@/importExport/excel';
+import { openAppDatabase } from '@/storage/local';
+import { useDataMode } from '@/storage/mode/DataModeContext';
+import { Button } from '@/ui/components/Button';
+import { EmptyState } from '@/ui/components/EmptyState';
+import { resolveAccountEmoji } from '@/ui/components/EmojiIcon';
+import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
+import { Screen } from '@/ui/components/Screen';
+import {
+  colors,
+  fonts,
+  fontSize,
+  layout,
+  radii,
+  space,
+} from '@/ui/theme/tokens';
+
+export default function ExcelExportScreen() {
+  const router = useRouter();
+  const { userId } = useDataMode();
+  const { showError, showNotice, noticeDialog } = useNoticeDialog();
+  const [loading, setLoading] = useState(true);
+  const [exporting, setExporting] = useState(false);
+  const [data, setData] = useState<LoadedExportData | null>(null);
+  const [fileNamePreview, setFileNamePreview] = useState(buildExportFileName());
+
+  const load = useCallback(async () => {
+    if (!userId) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    try {
+      const db = await openAppDatabase();
+      const loaded = await loadExportData(db, userId);
+      setData(loaded);
+      setFileNamePreview(buildExportFileName());
+    } catch (e) {
+      showError('Could not load export', e, 'Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  }, [userId, showError]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
+  );
+
+  const onExport = useCallback(async () => {
+    if (!data || exporting) return;
+    setExporting(true);
+    try {
+      const fileName = buildExportFileName();
+      setFileNamePreview(fileName);
+      const workbook = buildExportWorkbook(data.transactions, data.nameMaps);
+      const uri = cacheFileUri(fileName);
+      await writeWorkbookToUri(workbook, uri);
+      const canShare = await Sharing.isAvailableAsync();
+      if (!canShare) {
+        showNotice(
+          'Export ready',
+          `File written as ${fileName}, but sharing is not available on this device.`,
+        );
+        return;
+      }
+      await Sharing.shareAsync(uri, {
+        mimeType:
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        dialogTitle: 'Share Excel export',
+        UTI: 'org.openxmlformats.spreadsheetml.sheet',
+      });
+    } catch (e) {
+      showError('Export failed', e, 'Could not build the export file.');
+    } finally {
+      setExporting(false);
+    }
+  }, [data, exporting, showError, showNotice]);
+
+  if (loading) {
+    return (
+      <Screen edges={['bottom', 'left', 'right']}>
+        <View style={styles.centered}>
+          <ActivityIndicator size="large" color={colors.primary} />
+        </View>
+      </Screen>
+    );
+  }
+
+  const summary: ExportSummary | null = data?.summary ?? null;
+  const empty = !summary || summary.grand.total === 0;
+
+  return (
+    <Screen edges={['bottom', 'left', 'right']}>
+      <ScrollView
+        contentContainerStyle={styles.pad}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.exportHero}>
+          <Text style={styles.exportHeroTitle}>Full export</Text>
+          <Text style={styles.exportHeroSub}>
+            Every transaction, including Reconciled. Display only — no filters
+            or options.
+          </Text>
+          <View style={styles.filenameBox}>
+            <Text style={styles.filenameLabel}>File name</Text>
+            <Text style={styles.filenameValue}>{fileNamePreview}</Text>
+            <Text style={styles.filenameNote}>
+              Stamp is always YYYY-MM-DD_HH-MM (24-hour), not your Settings
+              date/time format.
+            </Text>
+          </View>
+        </View>
+
+        {empty ? (
+          <EmptyState
+            title="No transactions yet"
+            body="Add or import transactions before exporting."
+          />
+        ) : (
+          <>
+            <CountGrid grand={summary!.grand} />
+            <Text style={styles.listLabel}>By account</Text>
+            {summary!.byAccount.map((acct) => (
+              <View key={acct.accountId} style={styles.acctCard}>
+                <View style={styles.acctHd}>
+                  <View style={styles.acctEmoji}>
+                    <Text style={styles.acctEmojiText}>
+                      {resolveAccountEmoji(acct.accountIcon, acct.accountType)}
+                    </Text>
+                  </View>
+                  <View style={styles.acctNameCol}>
+                    <Text style={styles.acctName} numberOfLines={1}>
+                      {acct.accountName}
+                    </Text>
+                    {acct.accountType ? (
+                      <Text style={styles.acctType} numberOfLines={1}>
+                        {acct.accountType}
+                      </Text>
+                    ) : null}
+                  </View>
+                  <View style={styles.acctTotal}>
+                    <Text style={styles.acctTotalN}>{acct.rowTotal}</Text>
+                    <Text style={styles.acctTotalL}>rows</Text>
+                  </View>
+                </View>
+                <View style={styles.ietRow}>
+                  <IetCell
+                    n={acct.income}
+                    label="Income"
+                    tone="inc"
+                  />
+                  <IetCell
+                    n={acct.expense}
+                    label="Expense"
+                    tone="exp"
+                  />
+                  <IetCell
+                    n={acct.transfer}
+                    label="Transfer"
+                    tone="xfer"
+                  />
+                </View>
+              </View>
+            ))}
+            <Text style={styles.footnote}>
+              Transfer rows may appear under both From and To accounts in this
+              summary. The file still has one row per transaction.
+            </Text>
+          </>
+        )}
+      </ScrollView>
+
+      <View style={styles.footer}>
+        <Button
+          label={exporting ? 'Building…' : 'Export & share'}
+          variant="primary"
+          loading={exporting}
+          disabled={empty || exporting}
+          onPress={() => void onExport()}
+        />
+        <Button
+          label="Cancel"
+          variant="secondary"
+          disabled={exporting}
+          onPress={() => router.back()}
+          style={styles.footerSecondary}
+        />
+      </View>
+      {noticeDialog}
+    </Screen>
+  );
+}
+
+function CountGrid({
+  grand,
+}: {
+  grand: ExportSummary['grand'];
+}) {
+  return (
+    <View style={styles.countGrid}>
+      <CountCell n={grand.expense} label="Expense" tone="exp" />
+      <CountCell n={grand.income} label="Income" tone="inc" />
+      <CountCell n={grand.transfer} label="Transfer" tone="xfer" />
+    </View>
+  );
+}
+
+function CountCell({
+  n,
+  label,
+  tone,
+}: {
+  n: number;
+  label: string;
+  tone: 'exp' | 'inc' | 'xfer';
+}) {
+  return (
+    <View style={styles.countCell}>
+      <Text
+        style={[
+          styles.countN,
+          tone === 'exp' && styles.nExp,
+          tone === 'inc' && styles.nInc,
+          tone === 'xfer' && styles.nXfer,
+        ]}
+      >
+        {n}
+      </Text>
+      <Text style={styles.countL}>{label}</Text>
+    </View>
+  );
+}
+
+function IetCell({
+  n,
+  label,
+  tone,
+}: {
+  n: number;
+  label: string;
+  tone: 'exp' | 'inc' | 'xfer';
+}) {
+  return (
+    <View style={styles.ietCell}>
+      <Text
+        style={[
+          styles.ietN,
+          tone === 'exp' && styles.nExp,
+          tone === 'inc' && styles.nInc,
+          tone === 'xfer' && styles.nXfer,
+        ]}
+      >
+        {n}
+      </Text>
+      <Text style={styles.ietL}>{label}</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  pad: {
+    paddingHorizontal: layout.screenHorizontalPadding,
+    paddingTop: space[8],
+    paddingBottom: 120,
+  },
+  centered: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  exportHero: {
+    padding: space[14],
+    borderRadius: radii.card,
+    borderWidth: 1,
+    borderColor: 'rgba(28,108,255,0.35)',
+    backgroundColor: colors.primarySoft,
+    marginBottom: space[14],
+  },
+  exportHeroTitle: {
+    fontFamily: fonts.bold,
+    fontSize: fontSize.lg,
+    color: colors.primaryBright,
+  },
+  exportHeroSub: {
+    fontFamily: fonts.semibold,
+    fontSize: fontSize.sm,
+    color: colors.textSoft,
+    marginTop: space[4],
+    lineHeight: 18,
+  },
+  filenameBox: {
+    marginTop: space[12],
+    padding: space[10],
+    borderRadius: 10,
+    backgroundColor: 'rgba(0,0,0,0.22)',
+    borderWidth: 1,
+    borderColor: colors.strokeStrong,
+  },
+  filenameLabel: {
+    fontFamily: fonts.bold,
+    fontSize: fontSize['2xs'] ?? 10,
+    letterSpacing: 0.5,
+    textTransform: 'uppercase',
+    color: colors.textMuted,
+    marginBottom: 4,
+  },
+  filenameValue: {
+    fontFamily: fonts.semibold,
+    fontSize: fontSize.sm,
+    color: colors.textPrimary,
+  },
+  filenameNote: {
+    fontFamily: fonts.semibold,
+    fontSize: fontSize.xs,
+    color: colors.textMuted,
+    marginTop: 6,
+    lineHeight: 16,
+  },
+  countGrid: {
+    flexDirection: 'row',
+    gap: space[8],
+    marginBottom: space[14],
+  },
+  countCell: {
+    flex: 1,
+    paddingVertical: space[10],
+    paddingHorizontal: space[8],
+    borderRadius: radii.sm,
+    borderWidth: 1,
+    borderColor: colors.stroke,
+    backgroundColor: 'rgba(15,42,82,0.6)',
+    alignItems: 'center',
+  },
+  countN: {
+    fontFamily: fonts.bold,
+    fontSize: 20,
+    letterSpacing: -0.5,
+    color: colors.textPrimary,
+  },
+  countL: {
+    fontFamily: fonts.bold,
+    fontSize: 10,
+    letterSpacing: 0.4,
+    textTransform: 'uppercase',
+    color: colors.textMuted,
+    marginTop: 3,
+  },
+  nExp: { color: colors.moneyNegative },
+  nInc: { color: colors.moneyPositive },
+  nXfer: { color: colors.primaryBright },
+  listLabel: {
+    fontFamily: fonts.bold,
+    fontSize: fontSize.xs,
+    letterSpacing: 0.5,
+    textTransform: 'uppercase',
+    color: colors.textMuted,
+    marginBottom: space[8],
+  },
+  acctCard: {
+    padding: space[14],
+    borderRadius: radii.sm,
+    borderWidth: 1,
+    borderColor: colors.strokeStrong,
+    backgroundColor: colors.surface,
+    marginBottom: space[10],
+  },
+  acctHd: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[10],
+    marginBottom: space[12],
+  },
+  acctEmoji: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.05)',
+    borderWidth: 1,
+    borderColor: colors.stroke,
+  },
+  acctEmojiText: { fontSize: 20 },
+  acctNameCol: { flex: 1, minWidth: 0 },
+  acctName: {
+    fontFamily: fonts.bold,
+    fontSize: fontSize.body,
+    color: colors.textPrimary,
+  },
+  acctType: {
+    fontFamily: fonts.semibold,
+    fontSize: fontSize.xs,
+    color: colors.textMuted,
+    marginTop: 2,
+  },
+  acctTotal: { alignItems: 'flex-end' },
+  acctTotalN: {
+    fontFamily: fonts.bold,
+    fontSize: 18,
+    color: colors.textPrimary,
+  },
+  acctTotalL: {
+    fontFamily: fonts.bold,
+    fontSize: 9,
+    letterSpacing: 0.4,
+    textTransform: 'uppercase',
+    color: colors.textMuted,
+  },
+  ietRow: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  ietCell: {
+    flex: 1,
+    paddingVertical: 8,
+    paddingHorizontal: 6,
+    borderRadius: 10,
+    backgroundColor: 'rgba(0,0,0,0.18)',
+    borderWidth: 1,
+    borderColor: colors.stroke,
+    alignItems: 'center',
+  },
+  ietN: {
+    fontFamily: fonts.bold,
+    fontSize: 15,
+    fontVariant: ['tabular-nums'],
+    color: colors.textPrimary,
+  },
+  ietL: {
+    fontFamily: fonts.bold,
+    fontSize: 9,
+    letterSpacing: 0.4,
+    textTransform: 'uppercase',
+    color: colors.textMuted,
+    marginTop: 2,
+  },
+  footnote: {
+    fontFamily: fonts.semibold,
+    fontSize: fontSize.xs,
+    color: colors.textMuted,
+    lineHeight: 16,
+    marginTop: space[4],
+  },
+  footer: {
+    paddingHorizontal: layout.screenHorizontalPadding,
+    paddingTop: space[12],
+    paddingBottom: space[16],
+    gap: space[10],
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.strokeStrong,
+    backgroundColor: colors.background,
+  },
+  footerSecondary: {
+    marginTop: 0,
+  },
+});

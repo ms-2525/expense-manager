@@ -128,6 +128,8 @@ async function runMigrations(db: AppDatabase): Promise<void> {
     version = 11;
   }
 
+  // v12–v13 status CHECK changes are CREATE-only (dev wipe). No alter migration.
+
   if (!row || row.version < SCHEMA_VERSION) {
     await db.runAsync(
       'INSERT OR REPLACE INTO schema_migrations (version, applied_at) VALUES (?, ?)',

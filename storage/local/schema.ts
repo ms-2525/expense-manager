@@ -15,9 +15,11 @@ export const DATABASE_NAME = 'expense_manager.db';
  * v10: master scope value rename individual → account_wise (UI: Account-wise)
  * v11: home_period_anchor (restore stepped day/week/month/year windows) — ticket 08
  * v12: transactions.status allows `sms`; nullable `sms_body`
- *     (dev: wipe local DB — no alter migration; CREATE TABLE is source of truth)
+ * v13: transactions.status allows `excel_import` (ticket 09 Excel import source)
+ *     Dev: wipe local DB to pick up CHECK changes — no alter migration;
+ *     CREATE TABLE is source of truth for new installs.
  */
-export const SCHEMA_VERSION = 12;
+export const SCHEMA_VERSION = 13;
 
 export const PHASE_A_TABLES = [
   'user_profile',
@@ -338,7 +340,7 @@ export function getCreateStatements(): string[] {
       linked_transaction_id TEXT REFERENCES transactions(id),
       is_reconciled INTEGER NOT NULL DEFAULT 0 CHECK (is_reconciled IN (0, 1)),
       status TEXT NOT NULL DEFAULT 'manual'
-        CHECK (status IN ('manual', 'recurring', 'sms')),
+        CHECK (status IN ('manual', 'recurring', 'sms', 'excel_import')),
       /** Full raw SMS while attached; null if none / detached (PRD-sms). */
       sms_body TEXT,
       recurring_template_id TEXT REFERENCES recurring_templates(id),

@@ -4,7 +4,7 @@
  * Option A: Account-wise → account picker first (ticket 06).
  */
 
-import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
@@ -47,8 +47,9 @@ import {
 import { useManageSortableList } from '@/ui/hooks/useManageSortableList';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
 import { normalizeMasterEmoji } from '@/ui/emoji/masterEmoji';
-import { MasterAccountPicker } from '@/ui/masters/MasterAccountPicker';
+import { MasterScopeGateShell } from '@/ui/masters/MasterScopeGateShell';
 import { useMasterScopeGate } from '@/ui/masters/useMasterScopeGate';
+import { useOptionalAccountIdParam } from '@/ui/masters/useOptionalAccountIdParam';
 import { afterOverlayClosed } from '@/ui/navigation/leaveAfterMutation';
 import { useAccountScopedPathTitle } from '@/ui/navigation/useAccountPathTitle';
 import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
@@ -69,13 +70,7 @@ const getId = (row: Category) => row.id;
 
 export default function CategoriesScreen() {
   const router = useRouter();
-  const { accountId: accountIdParam } = useLocalSearchParams<{
-    accountId?: string;
-  }>();
-  const accountId =
-    typeof accountIdParam === 'string' && accountIdParam.length > 0
-      ? accountIdParam
-      : undefined;
+  const accountId = useOptionalAccountIdParam();
 
   const {
     loading: scopeLoading,
@@ -266,7 +261,8 @@ export default function CategoriesScreen() {
       ]
     : undefined;
 
-  if (scopeLoading || loading) {
+  // List still loading after scope is ready (not scope error / picker).
+  if (!scopeLoading && !scopeError && !needsAccountPicker && loading) {
     return (
       <Screen edges={['left', 'right', 'bottom']}>
         <View style={base.centered}>
@@ -276,33 +272,23 @@ export default function CategoriesScreen() {
     );
   }
 
-  if (scopeError) {
-    return (
-      <Screen edges={['left', 'right', 'bottom']}>
-        <View style={base.centered}>
-          <Text style={base.error}>{scopeError}</Text>
-        </View>
-      </Screen>
-    );
-  }
-
-  if (needsAccountPicker) {
-    return (
-      <MasterAccountPicker
-        entityLabel="categories"
-        listPath="/settings/categories"
-        masterType="category"
-        countSingular="category"
-        countPlural="categories"
-      />
-    );
-  }
-
   const subcategoriesHref = accountId
     ? (`/settings/subcategories?accountId=${encodeURIComponent(accountId)}` as Href)
     : ('/settings/subcategories' as Href);
 
   return (
+    <MasterScopeGateShell
+      loading={scopeLoading}
+      error={scopeError}
+      needsAccountPicker={needsAccountPicker}
+      picker={{
+        entityLabel: 'categories',
+        listPath: '/settings/categories',
+        masterType: 'category',
+        countSingular: 'category',
+        countPlural: 'categories',
+      }}
+    >
     <Screen edges={['left', 'right', 'bottom']} contentStyle={base.body}>
       <View style={styles.filterRow}>
         {(['all', 'expense', 'income'] as KindFilter[]).map((k) => {
@@ -481,6 +467,7 @@ export default function CategoriesScreen() {
 
       {noticeDialog}
     </Screen>
+    </MasterScopeGateShell>
   );
 }
 

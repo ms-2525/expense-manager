@@ -2,10 +2,10 @@
 
 **Product:** Personal Expense / Finance Manager (working title)  
 **Audience:** Individuals — salaried and personal finance users (**not** businesses)  
-**Document version:** 4.18  
-**Status:** **Phase A implementation in progress** — stack locked; schema + UI system (§27–§28) cover accounts E2E, display prefs, payment grace, form chrome, **user-managed account types**, **accounts as Masters**, **all master manage lists** (categories + grouped subcategories, payment modes, tags, payees, cashback rates), **unified emoji icons** (accounts + masters via `EmojiIconField`), **select fields + toggles**, **user-controlled list order** (A→Z = plan → paint → same dense reorder as drag), **amount calculator entry** (product rule; full calculator screen not yet shipped), **clean Settings IA**, **library-first UI**, **soft semantic footers**, **WarningDialog** + **CenteredOverlay**, **deep domain/storage seams** (§6.3–§6.4), and **tab bar Home · Settings**. Prototype HTML remains throwaway. **As-built inventory** (single file): `docs/IMPLEMENTATION.md` — must stay current with code (§0). **SMS** product-locked in `PRD/PRD-sms.md` (Phase B).  
+**Document version:** 4.19  
+**Status:** **Phase A implementation in progress** — stack locked; schema + UI system (§27–§28) cover accounts E2E, display prefs, payment grace, form chrome, **user-managed account types**, **accounts as Masters**, **all master manage lists** (categories + grouped subcategories, payment modes, tags, payees, cashback rates), **unified emoji icons** (accounts + masters via `EmojiIconField`), **select fields + toggles**, **user-controlled list order** (A→Z = plan → paint → same dense reorder as drag), **amount calculator entry** (product rule; full calculator screen not yet shipped), **clean Settings IA** (incl. **Intelligence** group), **library-first UI**, **soft semantic footers**, **WarningDialog** + **CenteredOverlay**, **deep domain/storage seams** (§6.3–§6.4), and **tab bar Home · Transactions · Settings**. Prototype HTML remains throwaway. **As-built inventory:** `docs/IMPLEMENTATION.md`. **As-built UI theme:** `docs/UI.md`. **SMS** product-locked in `PRD/PRD-sms.md` (Phase B).  
 **Author:** Product owner (non-coder) + AI-assisted specification  
-**Supersedes:** old `AI_Personal_Finance_OS_PRD_V2.docx` (removed; historical only); earlier drafts v4.0–v4.17 of this file  
+**Supersedes:** old `AI_Personal_Finance_OS_PRD_V2.docx` (removed; historical only); earlier drafts v4.0–v4.18 of this file  
 
 
 **How this document is written (skills applied):**
@@ -31,7 +31,7 @@
 | Conflicts (what ships now) | **Code + `docs/IMPLEMENTATION.md`** describe as-built; if as-built ≠ PRD, close the gap or amend the PRD — do not leave silent drift |
 | Vague requests later | Re-clarify against this PRD (and the relevant satellite) before coding (no silent assumptions) |
 | Database | **§27** is the canonical table/column list for Phase A (SQLite + Supabase). SMS columns/status values are specified in `PRD/PRD-sms.md` and merged into §27 when the SMS slice ships |
-| UI / visual design | **§28** is the canonical Phase A UI system (wins over raw Copilot extract files) |
+| UI / visual design | **Product target:** PRD **§28**. **As-built look & feel:** [`docs/UI.md`](../docs/UI.md) + `ui/theme/tokens.ts` (if §28 ≠ code, close the gap — agents match **code** / `docs/UI.md` when shipping screens) |
 | **As-built inventory** | **Single file only:** `docs/IMPLEMENTATION.md` (do **not** split into multiple implementation docs without owner approval) |
 
 ### 0.1 Mandatory: keep `docs/IMPLEMENTATION.md` in sync
@@ -432,7 +432,7 @@ Charts, **CC statement visualization only**, attachments optional, budgets.
 | AI quick-add | TBD later | Not specified in SMS PRD |
 | Chat | TBD later | — |
 
-**SMS summary (see satellite for full rules):** Android-only; setup only in Settings → SMS Helper; capture via Home header SMS icon and account SMS icon; keyword filters (expense/income/skip + per-account “must contain”); rescan last 100 SMS; Cancel/Add; normal transaction on Save with freemium row count; no email in this slice.
+**SMS summary (see satellite for full rules):** Android-only; setup only in Settings → SMS Helper; capture via Home header SMS icon and account SMS icon; keyword filters (expense/income/skip + per-account “must contain”); Full Rescan last **90 days** ∩ max **100** SMS (restores Cancelled; keeps Added while linked); live notify = system tray title (amount · account · date) + SMS body → Add form; Cancel/Add; normal transaction on Save with freemium row count; no email in this slice.
 
 ### Later cross-cutting
 
@@ -940,7 +940,9 @@ Exact labels can be polished; **structure** is locked:
 | | | **Tags** | CRUD + list order (name only) |
 | | | **Payees** | CRUD + list order + emoji |
 | | | Master scope | Five Global / Account-wise switches (cat+sub paired) |
-| **Coming soon** | Accent **pink** `#ff33aa` | Financial year, App PIN | Muted tiles until shipped |
+| **Intelligence** | Accent **purple** `#c084fc` | **Recurring** | Template list + add/edit/pause/stop (ticket **10**). **Only** place to create templates in Phase A |
+| | | **SMS Helper** | Keyword setup + Full Rescan — **Phase B** (`PRD/PRD-sms.md`); same group as Recurring (see `prototype/sms-helper/`) |
+| **Coming soon** | Accent **pink** `#ff33aa` | App PIN | Muted tiles until shipped |
 | **Danger zone** *(later)* | Accent **red** | Wipe / delete | Warning flows |
 
 **Subcategories:** not a root Settings tile. Reach via Categories row affordance or `/settings/subcategories` (optional `?categoryId=` to scroll/highlight parent). Manage UI is **grouped by parent category** (category boxes; drag within parent only).
@@ -974,6 +976,23 @@ Exact labels can be polished; **structure** is locked:
 
 Template + real occurrence transactions.
 
+| Concept | Where the user sees it |
+|---------|------------------------|
+| **Template** (rule) | **Settings → Intelligence → Recurring** only (manage list + form) |
+| **Occurrence** (posted money) | Normal ledger — Global / Home / account lists (`status=recurring`) |
+| **Catch-up candidates** (not yet posted) | Full-screen **modal** on app open (§13.5) — not Settings |
+
+### 13.1a Template management (Phase A)
+
+| Rule | Decision |
+|------|----------|
+| **Create / edit / pause / stop templates** | **Only** via **Settings → Intelligence → Recurring** |
+| **From existing transaction** | **Out of Phase A** — no “Make recurring” on tx detail |
+| **Settings group** | **Intelligence** (purple accent `#c084fc`) — same group as **SMS Helper** (Phase B); pattern from `prototype/sms-helper/` Settings screen |
+| **Tile** | **Recurring** — summary e.g. active template count; chevron → manage list |
+| **Add path** | Recurring list → **Add** → template form (type, amounts, accounts, masters, pattern, start/end, optional name) |
+| **Catch-up review** | **Not** a Settings tile (modal interrupt only) |
+
 ### 13.2 Patterns
 
 - Daily  
@@ -995,10 +1014,17 @@ Income, expense, **or** transfer templates.
 
 On app open / due processing:
 
-- Create **all** missed occurrences with **scheduled dates** (not open date).  
-- Cap **24 posts per template per open**.  
-- Notice: “Created N recurring transactions.”  
-- Free tier: each post counts; if batch would exceed remaining creates → **post none of that batch**; prompt subscribe.  
+- Compute **missed occurrences** with **scheduled dates** (not open date). Cap **24 candidates per template per open**.  
+- **Never post silently.** Show **one** full-screen **modal** (overlay — not a permanent Settings / tab destination) that lists **all** pending candidates for this open — same chrome for **1 or many**.  
+- **List chrome = Global Transactions** (day sections, Option E cards, account pills, type rail; virtualized). Candidates are not yet ledger rows; cards are previews until Accept / Edit→Save.  
+- Per candidate actions:  
+  - **Accept** — create as proposed (scheduled date, template fields).  
+  - **Edit** — open transaction form prefilled (template + scheduled date); save creates; dismiss without save leaves the candidate in the list.  
+  - **Cancel** — skip that scheduled occurrence (no write); advance past that due so it does not re-prompt next open.  
+- Optional batch actions on the modal: **Accept all** remaining / **Cancel all** remaining (same per-item rules).  
+- Closing the modal without resolving items = **defer** (no writes; same unresolved candidates offered again next open).  
+- After accepts in the session, optional summary: “Created N recurring transactions.”  
+- Free tier: each **accepted** post counts; if Accept / Accept all would exceed remaining → block with subscribe prompt (no silent partial freemium skip).  
 
 ### 13.6 Edit
 
@@ -1120,7 +1146,9 @@ No second ledger. Use billing day, due day, credit limit + sum txs in date windo
 | Settings → **Payment modes / Tags / Payees** | `/settings/payment-modes`, `tags`, `payees` | Manage lists + soft footers + WarningDialog |
 | **New / Edit account** | `/accounts/new`, `/accounts/[id]/edit` | Form (§28.14); stack title only |
 | Transaction form/list/detail | later | §10.4b / §10.12 / §28.16 |
-| Recurring / Excel | later | As roadmap |
+| Settings → **Intelligence → Recurring** | `/settings/recurring` (+ form routes) | Template CRUD / pause / stop only (ticket **10**) |
+| Settings → Intelligence → SMS Helper | later | Phase B — `PRD/PRD-sms.md` |
+| Excel | Settings → Data → Backup & Restore → Excel | Ticket **09** (shipped as-built) |
 
 **Tab bar (locked for Phase A shipping UI):** Home · Settings. **Not** Accounts. Future: Home · Settings · CC Tracker.
 
@@ -1273,7 +1301,7 @@ Budgets, attachments, **SMS helper** (product locked for Phase B — **`PRD/PRD-
 | Masters | Global/Account-wise **per type** |
 | Form | Select only; remarks free |
 | Tags | Multi |
-| Recurring | Yes; catch-up all; cap 24 |
+| Recurring | Templates only under **Settings → Intelligence → Recurring**; catch-up full-screen modal Accept/Edit/Cancel (no silent post); cap 24; no “from existing tx” in Phase A |
 | Budgets/attachments | Not Phase A |
 | Reconcile | Checkbox; export only |
 | Export | All txs; YYYY-MM-DD |
@@ -1342,6 +1370,7 @@ Budgets, attachments, **SMS helper** (product locked for Phase B — **`PRD/PRD-
 | **4.16** | **SMS satellite PRD** — product-locked SMS transaction helper in **`PRD/PRD-sms.md`** (Phase B, Android-only). Master §0 allows satellite PRDs for B+ features; §8 Phase B, §10.11 status/`sms`, §22 out-of-scope, glossary freemium/SMS terms, §26 references updated. Freemium clarified as **DB transaction row count**. |
 | **4.17** | **Codebase-design + masters UI as-built** — **§6.4 module depth map** (deep vs thin seams, planned modules, design debts). Masters manage lists **shipped** (categories, grouped subcategories, modes, tags, payees). **Unified emoji icons** (`EmojiIconField`, `ui/emoji`, schema **v6**). Settings IA tiles for all masters. Subcategories **grouped-by-parent** manage screen. Component map: `CenteredOverlay`, `useManageSortableList`, `ManageSortableList`, `moneyFlow` tokens. design-app + UI_DECISIONS + IMPLEMENTATION aligned. |
 | **4.18** | **List order A→Z = drag persist path (app-wide)** — §12.9 implementation rule: `planAlphabeticalListOrder` → paint immediately → dense `reorder` (same SQL as drag); no entity-only “wait on SQLite then re-list” A→Z. `useManageSortableList` injects `getSortKey` + optional partition (category kind All; subcategory parent). Cashback sort key = numeric percent. §6.4 / §28.4 / IMPLEMENTATION aligned. |
+| **4.19** | **Recurring IA + Intelligence Settings group** — §12.10 / §13.1a / §28.7: **Intelligence** (purple) holds **Recurring** (Phase A ticket **10**) and **SMS Helper** (Phase B). Template create/edit = **Settings only** (no make-from-existing-tx in Phase A). Catch-up remains full-screen modal, not a Settings tile. Aligns with `prototype/sms-helper/` Settings layout. |
 
 ---
 
@@ -1349,10 +1378,12 @@ Budgets, attachments, **SMS helper** (product locked for Phase B — **`PRD/PRD-
 
 | Priority | File | Role |
 |----------|------|------|
-| **Canonical** | **§28** in this PRD | Phase A UI rules to implement |
-| **As-built (required)** | `docs/IMPLEMENTATION.md` | **Single** inventory of what the app does today (screens, options, gaps). **Must stay current** — §0.1. Not a second PRD. |
-| **SMS feature (Phase B)** | **`PRD/PRD-sms.md`** | Canonical SMS helper product rules (keywords, lists, notify, attachment, freemium interaction) |
-| Working notes | `prototype/ui-screens/UI_DECISIONS.md` | Same decisions (must match §28) |
+| **Canonical (product target)** | **§28** in this PRD | Phase A UI rules to implement |
+| **As-built look & feel** | **`docs/UI.md`** | Color theme, type, components, Settings accents — synced from shipped code; agents match this when coding UI |
+| **As-built inventory (required)** | `docs/IMPLEMENTATION.md` | **Single** inventory of what the app does today (screens, options, gaps). **Must stay current** — §0.1. Not a second PRD. |
+| **SMS feature (Phase B)** | **`PRD/PRD-sms.md`** | Canonical SMS helper product rules |
+| Tokens (code) | `ui/theme/tokens.ts` | Source of truth for hex / scales if docs lag |
+| Legacy pointer | `prototype/ui-screens/UI_DECISIONS.md` | Points to `docs/UI.md` — do not treat HTML prototypes as visual authority |
 | Throwaway mockup | `prototype/ui-screens/index.html` | Visual reference only — not production code |
 | Inspiration | `PRD/design-app.md` | Copilot-like dark finance mood |
 | Inspiration | `PRD/design-auth.md` | Auth screen mood |
@@ -2014,7 +2045,7 @@ Matches **§12.10**.
 |------|--------|
 | **Layout** | Scroll: group labels + card of tiles. |
 | **Tile** | Leading icon well (section accent) · title · trailing summary · chevron if navigable. |
-| **Section accent** | Data=blue, Display=orange, Masters=green, Coming soon=pink (`settingsSectionAccents`). Label color + left accent bar + icon soft fill + border tint. |
+| **Section accent** | Data=blue, Display=orange, Masters=green, **Intelligence=purple**, Coming soon=pink (`settingsSectionAccents`). Label color + left accent bar + icon soft fill + border tint. |
 | **Forbidden on root** | Expanded radios, full master tables, multi-option dumps. |
 | **Detail** | Stack push; header = tile title. |
 | **Muted tiles** | Coming soon / non-navigable: reduced opacity; no chevron. |
@@ -2051,9 +2082,10 @@ Matches **§12.10**.
 |--|--|
 | **Entry** | Tab Settings |
 | **Chrome** | `AppHeader` title **Settings** |
-| **Groups** | Data · Display · Masters · Coming soon (§28.7 accents) |
+| **Groups** | Data · Display · Masters · **Intelligence** · Coming soon (§28.7 accents) |
 | **Masters tiles (shipped)** | Accounts · Account types · Categories · Payment modes · Tags · Payees — each with **count summary** + chevron |
-| **Not on root** | Subcategories (nested under Categories); scope switches (later) |
+| **Intelligence tiles** | **Recurring** (ticket **10**); **SMS Helper** (Phase B — hide on iOS per SMS PRD) |
+| **Not on root** | Subcategories (nested under Categories); catch-up review (modal only) |
 | **Deltas only** | Tile summaries and routes; no inline pickers |
 
 ---

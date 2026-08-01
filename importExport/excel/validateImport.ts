@@ -1,0 +1,676 @@
+/**
+ * validateImport — pure-enough seam (ticket 09).
+ * Headers, row cap, Zod/domain rules, master existence, freemium.
+ * No database writes.
+ */
+
+import { z } from 'zod';
+
+import {
+  assertCategoryKindForTransactionType,
+  collectTransactionInputRuleIssues,
+  isTransactionType,
+  type TransactionType,
+} from '@/domain/transactions';
+import { DateFormatError } from '@/domain/dates';
+
+import {
+  cellToCashbackBp,
+  cellToMinorAmount,
+  cellToOptionalString,
+  cellToRequiredString,
+  parseTagNames,
+  unwrapCellValue,
+} from './cellValue';
+import { freemiumBlocksImport } from './freemium';
+import {
+  DISPLAY_ID_PATTERN,
+  IMPORT_HEADERS,
+  MAX_IMPORT_DATA_ROWS,
+} from './headers';
+import {
+  findAccountByName,
+  findCategoryByName,
+  findMasterByName,
+  findSubcategoryByName,
+  ownerAccountForRow,
+  scopeFor,
+} from './masterResolve';
+import { parseImportDateCell } from './parseImportDate';
+import type {
+  ImportMasterContext,
+  ImportRowError,
+  ImportTypeCounts,
+  ValidateImportResult,
+  ValidatedImportRow,
+} from './types';
+import { emptyTypeCounts } from './exportCounts';
+
+export type RawImportSheet = {
+  /** Header strings in column order (row 1). */
+  headers: string[];
+  /** Data rows as sparse column-index → cell value (0-based). Excel row = index + 2. */
+  rows: unknown[][];
+  fileName: string;
+};
+
+const typeSchema = z.string().transform((s, ctx) => {
+  const normalized = s.trim().toLowerCase();
+  if (!isTransactionType(normalized)) {
+    ctx.addIssue({
+      code: 'custom',
+      message: 'Type must be Income, Expense, or Transfer.',
+    });
+    return z.NEVER;
+  }
+  return normalized as TransactionType;
+});
+
+function pushError(
+  errors: ImportRowError[],
+  excelRow: number,
+  column: string,
+  message: string,
+): void {
+  errors.push({ excelRow, column, message });
+}
+
+function headerIndexMap(headers: string[]): Map<string, number> {
+  const map = new Map<string, number>();
+  headers.forEach((h, i) => {
+    const key = h.trim();
+    if (key) map.set(key, i);
+  });
+  return map;
+}
+
+function missingRequiredHeaders(headers: string[]): string[] {
+  const set = new Set(headers.map((h) => h.trim()));
+  return IMPORT_HEADERS.filter((h) => !set.has(h));
+}
+
+function buildAccountLabel(row: {
+  type: TransactionType;
+  outflowName: string | null;
+  inflowName: string | null;
+}): {
+  accountLabel: string;
+  accountToLabel: string | null;
+} {
+  if (row.type === 'transfer') {
+    const from = row.outflowName ?? 'Account';
+    const to = row.inflowName ?? 'Account';
+    return { accountLabel: from, accountToLabel: to };
+  }
+  if (row.type === 'expense') {
+    return {
+      accountLabel: row.outflowName ?? 'Account',
+      accountToLabel: null,
+    };
+  }
+  return {
+    accountLabel: row.inflowName ?? 'Account',
+    accountToLabel: null,
+  };
+}
+
+function signedAmountMinor(
+  type: TransactionType,
+  income: number,
+  expense: number,
+  transfer: number,
+): number {
+  if (type === 'expense') return -expense;
+  if (type === 'income') return income;
+  return transfer;
+}
+
+/**
+ * Validate an already-parsed Data sheet against masters + freemium.
+ * Prefer this from unit tests (no ExcelJS). Production path uses parse + this.
+ */
+export function validateImport(
+  sheet: RawImportSheet,
+  context: ImportMasterContext,
+): ValidateImportResult {
+  const { fileName } = sheet;
+  const errors: ImportRowError[] = [];
+
+  const missing = missingRequiredHeaders(sheet.headers);
+  if (missing.length > 0) {
+    return {
+      ok: false,
+      errors: missing.map((column) => ({
+        excelRow: 1,
+        column,
+        message: `Missing required column “${column}”. Use the official template.`,
+      })),
+      errorCount: missing.length,
+      rowCount: 0,
+      fileName,
+    };
+  }
+
+  // Drop fully empty trailing rows
+  const dataRows = sheet.rows.filter((row) =>
+    row.some((cell) => {
+      const v = unwrapCellValue(cell);
+      return v != null && String(v).trim() !== '';
+    }),
+  );
+
+  if (dataRows.length === 0) {
+    return {
+      ok: false,
+      errors: [
+        {
+          excelRow: 2,
+          column: 'Date',
+          message: 'No data rows found. Add at least one transaction row.',
+        },
+      ],
+      errorCount: 1,
+      rowCount: 0,
+      fileName,
+    };
+  }
+
+  if (dataRows.length > MAX_IMPORT_DATA_ROWS) {
+    return {
+      ok: false,
+      errors: [
+        {
+          excelRow: 1,
+          column: 'Date',
+          message: `File has ${dataRows.length} data rows. Maximum is ${MAX_IMPORT_DATA_ROWS}.`,
+        },
+      ],
+      errorCount: 1,
+      rowCount: dataRows.length,
+      fileName,
+    };
+  }
+
+  if (freemiumBlocksImport(dataRows.length, context.freemiumRemaining)) {
+    const remaining = context.freemiumRemaining ?? 0;
+    return {
+      ok: false,
+      errors: [
+        {
+          excelRow: 1,
+          column: 'Date',
+          message: `Import needs ${dataRows.length} free creates but only ${remaining} remain. Entire import blocked.`,
+        },
+      ],
+      errorCount: 1,
+      rowCount: dataRows.length,
+      fileName,
+    };
+  }
+
+  const col = headerIndexMap(sheet.headers);
+  const get = (row: unknown[], header: string): unknown => {
+    const i = col.get(header);
+    if (i == null) return null;
+    return row[i] ?? null;
+  };
+
+  const validated: ValidatedImportRow[] = [];
+  const counts: ImportTypeCounts = emptyTypeCounts();
+  let minDate: string | null = null;
+  let maxDate: string | null = null;
+
+  dataRows.forEach((rawRow, index) => {
+    const excelRow = index + 2; // header is row 1
+    const rowErrorsBefore = errors.length;
+
+    let transactionDate = '';
+    try {
+      transactionDate = parseImportDateCell(get(rawRow, 'Date'));
+    } catch (e) {
+      pushError(
+        errors,
+        excelRow,
+        'Date',
+        e instanceof DateFormatError || e instanceof Error
+          ? e.message
+          : 'Invalid date.',
+      );
+    }
+
+    let type: TransactionType | null = null;
+    try {
+      const typeRaw = cellToRequiredString(get(rawRow, 'Type'), 'Type');
+      type = typeSchema.parse(typeRaw);
+    } catch (e) {
+      const msg =
+        e instanceof z.ZodError
+          ? (e.issues[0]?.message ?? 'Invalid type.')
+          : e instanceof Error
+            ? e.message
+            : 'Invalid type.';
+      pushError(errors, excelRow, 'Type', msg);
+    }
+
+    let incomeAmountMinor = 0;
+    let expenseAmountMinor = 0;
+    let transferAmountMinor = 0;
+    try {
+      incomeAmountMinor = cellToMinorAmount(
+        get(rawRow, 'Income Amount'),
+        'Income Amount',
+      );
+    } catch (e) {
+      pushError(
+        errors,
+        excelRow,
+        'Income Amount',
+        e instanceof Error ? e.message : 'Invalid amount.',
+      );
+    }
+    try {
+      expenseAmountMinor = cellToMinorAmount(
+        get(rawRow, 'Expense Amount'),
+        'Expense Amount',
+      );
+    } catch (e) {
+      pushError(
+        errors,
+        excelRow,
+        'Expense Amount',
+        e instanceof Error ? e.message : 'Invalid amount.',
+      );
+    }
+    try {
+      transferAmountMinor = cellToMinorAmount(
+        get(rawRow, 'Transfer Amount'),
+        'Transfer Amount',
+      );
+    } catch (e) {
+      pushError(
+        errors,
+        excelRow,
+        'Transfer Amount',
+        e instanceof Error ? e.message : 'Invalid amount.',
+      );
+    }
+
+    if (type == null || !transactionDate) {
+      return; // already recorded errors
+    }
+
+    const outflowName = cellToOptionalString(get(rawRow, 'Outflow Account'));
+    const inflowName = cellToOptionalString(get(rawRow, 'Inflow Account'));
+    const categoryName = cellToOptionalString(get(rawRow, 'Category'));
+    const subcategoryName = cellToOptionalString(get(rawRow, 'Subcategory'));
+    const paymentModeName = cellToOptionalString(get(rawRow, 'Payment Mode'));
+    const payeeName = cellToOptionalString(get(rawRow, 'Payee Payer'));
+    const remarks = cellToOptionalString(get(rawRow, 'Remarks'));
+    const tagNames = parseTagNames(cellToOptionalString(get(rawRow, 'Tags')));
+    const linkedDisplayId = cellToOptionalString(
+      get(rawRow, 'Linked Transaction Id'),
+    );
+
+    let cashbackPercentBp = 0;
+    try {
+      cashbackPercentBp = cellToCashbackBp(get(rawRow, 'Cashback Percent'));
+    } catch (e) {
+      pushError(
+        errors,
+        excelRow,
+        'Cashback Percent',
+        e instanceof Error ? e.message : 'Invalid cashback percent.',
+      );
+    }
+
+    let outflowAccountId: string | null = null;
+    let inflowAccountId: string | null = null;
+    let outflowMeta: (typeof context.accounts)[0] | null = null;
+    let inflowMeta: (typeof context.accounts)[0] | null = null;
+
+    if (outflowName) {
+      outflowMeta = findAccountByName(context.accounts, outflowName);
+      if (!outflowMeta) {
+        pushError(
+          errors,
+          excelRow,
+          'Outflow Account',
+          `“${outflowName}” does not match any account. Masters are not created on import.`,
+        );
+      } else {
+        outflowAccountId = outflowMeta.id;
+      }
+    }
+    if (inflowName) {
+      inflowMeta = findAccountByName(context.accounts, inflowName);
+      if (!inflowMeta) {
+        pushError(
+          errors,
+          excelRow,
+          'Inflow Account',
+          `“${inflowName}” does not match any account. Masters are not created on import.`,
+        );
+      } else {
+        inflowAccountId = inflowMeta.id;
+      }
+    }
+
+    // Domain amount / account / category presence rules
+    for (const message of collectTransactionInputRuleIssues({
+      type,
+      incomeAmountMinor,
+      expenseAmountMinor,
+      transferAmountMinor,
+      outflowAccountId,
+      inflowAccountId,
+      categoryId: categoryName ? 'pending' : null,
+      subcategoryId: subcategoryName ? 'pending' : null,
+    })) {
+      // Map generic messages to columns where possible
+      let column = 'Type';
+      if (message.toLowerCase().includes('income amount')) column = 'Income Amount';
+      else if (message.toLowerCase().includes('expense amount'))
+        column = 'Expense Amount';
+      else if (message.toLowerCase().includes('transfer amount'))
+        column = 'Transfer Amount';
+      else if (
+        message.toLowerCase().includes('outflow') ||
+        message.toLowerCase().includes('from')
+      )
+        column = 'Outflow Account';
+      else if (
+        message.toLowerCase().includes('inflow') ||
+        message.toLowerCase().includes('to account') ||
+        message === 'Account is required for income.'
+      )
+        column = type === 'income' ? 'Inflow Account' : 'Outflow Account';
+      else if (message.toLowerCase().includes('category')) column = 'Category';
+      else if (message.toLowerCase().includes('account is required for expense'))
+        column = 'Outflow Account';
+      else if (message.toLowerCase().includes('both from and to'))
+        column = 'Outflow Account';
+
+      // Skip category-required noise until we resolve category name below
+      if (
+        message === 'Category is required for income.' ||
+        message === 'Category is required for expense.'
+      ) {
+        if (!categoryName) {
+          pushError(errors, excelRow, 'Category', message);
+        }
+        continue;
+      }
+      if (message === 'Transfer cannot have a category.') {
+        if (categoryName || subcategoryName) {
+          pushError(errors, excelRow, 'Category', message);
+        }
+        continue;
+      }
+      pushError(errors, excelRow, column, message);
+    }
+
+    const ownerAccountId = ownerAccountForRow(
+      type,
+      outflowAccountId,
+      inflowAccountId,
+    );
+
+    let categoryId: string | null = null;
+    let categoryMeta: (typeof context.categories)[0] | null = null;
+    let subcategoryId: string | null = null;
+    let subcategoryMeta: (typeof context.subcategories)[0] | null = null;
+
+    if (type !== 'transfer') {
+      if (categoryName) {
+        const kind = type === 'income' ? 'income' : 'expense';
+        categoryMeta = findCategoryByName(
+          context.categories,
+          scopeFor(context.scopes, 'category'),
+          ownerAccountId,
+          categoryName,
+          kind,
+        );
+        if (!categoryMeta) {
+          pushError(
+            errors,
+            excelRow,
+            'Category',
+            `“${categoryName}” does not match any ${kind} category. Masters are not created on import.`,
+          );
+        } else {
+          categoryId = categoryMeta.id;
+          try {
+            assertCategoryKindForTransactionType(type, categoryMeta.kind);
+          } catch (e) {
+            pushError(
+              errors,
+              excelRow,
+              'Category',
+              e instanceof Error ? e.message : 'Category kind mismatch.',
+            );
+          }
+        }
+      }
+
+      if (subcategoryName) {
+        if (!categoryId) {
+          pushError(
+            errors,
+            excelRow,
+            'Subcategory',
+            'Subcategory requires a valid category on the same row.',
+          );
+        } else {
+          subcategoryMeta = findSubcategoryByName(
+            context.subcategories,
+            scopeFor(context.scopes, 'subcategory'),
+            ownerAccountId,
+            subcategoryName,
+            categoryId,
+          );
+          if (!subcategoryMeta) {
+            pushError(
+              errors,
+              excelRow,
+              'Subcategory',
+              `“${subcategoryName}” is not under category “${categoryName ?? ''}”. Subcategory must belong to the row’s category.`,
+            );
+          } else {
+            subcategoryId = subcategoryMeta.id;
+          }
+        }
+      }
+    } else if (categoryName || subcategoryName) {
+      pushError(
+        errors,
+        excelRow,
+        'Category',
+        'Transfer cannot have a category.',
+      );
+    }
+
+    let paymentModeId: string | null = null;
+    let paymentModeResolved: string | null = null;
+    if (paymentModeName) {
+      const mode = findMasterByName(
+        context.paymentModes,
+        scopeFor(context.scopes, 'payment_mode'),
+        ownerAccountId,
+        paymentModeName,
+      );
+      if (!mode) {
+        pushError(
+          errors,
+          excelRow,
+          'Payment Mode',
+          `“${paymentModeName}” does not match any payment mode.`,
+        );
+      } else {
+        paymentModeId = mode.id;
+        paymentModeResolved = mode.name;
+      }
+    }
+
+    let payeeId: string | null = null;
+    let payeeResolved: string | null = null;
+    if (payeeName) {
+      const payee = findMasterByName(
+        context.payees,
+        scopeFor(context.scopes, 'payee'),
+        ownerAccountId,
+        payeeName,
+      );
+      if (!payee) {
+        pushError(
+          errors,
+          excelRow,
+          'Payee Payer',
+          `“${payeeName}” does not match any payee.`,
+        );
+      } else {
+        payeeId = payee.id;
+        payeeResolved = payee.name;
+      }
+    }
+
+    const tagIds: string[] = [];
+    const resolvedTagNames: string[] = [];
+    for (const tagName of tagNames) {
+      const tag = findMasterByName(
+        context.tags,
+        scopeFor(context.scopes, 'tag'),
+        ownerAccountId,
+        tagName,
+      );
+      if (!tag) {
+        pushError(
+          errors,
+          excelRow,
+          'Tags',
+          `“${tagName}” does not match any tag.`,
+        );
+      } else {
+        tagIds.push(tag.id);
+        resolvedTagNames.push(tag.name);
+      }
+    }
+
+    let linkedTransactionId: string | null = null;
+    if (linkedDisplayId) {
+      if (!DISPLAY_ID_PATTERN.test(linkedDisplayId)) {
+        pushError(
+          errors,
+          excelRow,
+          'Linked Transaction Id',
+          'Linked Transaction Id must look like T-000001.',
+        );
+      } else {
+        const uuid = context.displayIdToUuid.get(linkedDisplayId.toUpperCase())
+          ?? context.displayIdToUuid.get(linkedDisplayId);
+        // Case-insensitive display id lookup
+        let found: string | undefined = uuid;
+        if (!found) {
+          for (const [k, v] of context.displayIdToUuid) {
+            if (k.toUpperCase() === linkedDisplayId.toUpperCase()) {
+              found = v;
+              break;
+            }
+          }
+        }
+        if (!found) {
+          pushError(
+            errors,
+            excelRow,
+            'Linked Transaction Id',
+            `“${linkedDisplayId}” does not match an existing transaction.`,
+          );
+        } else {
+          linkedTransactionId = found;
+        }
+      }
+    }
+
+    if (errors.length > rowErrorsBefore) {
+      return;
+    }
+
+    const labels = buildAccountLabel({
+      type,
+      outflowName: outflowMeta?.name ?? null,
+      inflowName: inflowMeta?.name ?? null,
+    });
+
+    validated.push({
+      fileRowIndex: index,
+      excelRow,
+      transactionDate,
+      type,
+      incomeAmountMinor,
+      expenseAmountMinor,
+      transferAmountMinor,
+      outflowAccountId,
+      inflowAccountId,
+      categoryId: type === 'transfer' ? null : categoryId,
+      subcategoryId: type === 'transfer' ? null : subcategoryId,
+      paymentModeId,
+      payeeId,
+      tagIds,
+      remarks,
+      cashbackPercentBp,
+      linkedTransactionId,
+      outflowAccountName: outflowMeta?.name ?? null,
+      inflowAccountName: inflowMeta?.name ?? null,
+      categoryName: categoryMeta?.name ?? null,
+      subcategoryName: subcategoryMeta?.name ?? null,
+      categoryIcon: categoryMeta?.icon ?? null,
+      subcategoryIcon: subcategoryMeta?.icon ?? null,
+      paymentModeName: paymentModeResolved,
+      payeeName: payeeResolved,
+      tagNames: resolvedTagNames,
+      accountLabel: labels.accountLabel,
+      accountIcon:
+        type === 'income'
+          ? (inflowMeta?.icon ?? null)
+          : (outflowMeta?.icon ?? null),
+      accountType:
+        type === 'income'
+          ? (inflowMeta?.type ?? null)
+          : (outflowMeta?.type ?? null),
+      accountToLabel: labels.accountToLabel,
+      accountToIcon: type === 'transfer' ? (inflowMeta?.icon ?? null) : null,
+      accountToType: type === 'transfer' ? (inflowMeta?.type ?? null) : null,
+      amountMinor: signedAmountMinor(
+        type,
+        incomeAmountMinor,
+        expenseAmountMinor,
+        transferAmountMinor,
+      ),
+    });
+
+    counts.total += 1;
+    if (type === 'income') counts.income += 1;
+    else if (type === 'expense') counts.expense += 1;
+    else counts.transfer += 1;
+
+    if (!minDate || transactionDate < minDate) minDate = transactionDate;
+    if (!maxDate || transactionDate > maxDate) maxDate = transactionDate;
+  });
+
+  if (errors.length > 0) {
+    return {
+      ok: false,
+      errors,
+      errorCount: errors.length,
+      rowCount: dataRows.length,
+      fileName,
+    };
+  }
+
+  return {
+    ok: true,
+    rows: validated,
+    counts,
+    dateRange: minDate && maxDate ? { min: minDate, max: maxDate } : null,
+    fileName,
+  };
+}
