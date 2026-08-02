@@ -1,71 +1,51 @@
-# 13 — Delete account / wipe cloud / local wipe / PIN / polish
+# 13 — Deletes polish + local wipe (+ cloud wipe later)
 
-**PRD:** A12 · §§7.4–7.5, 9.4, 12.10, 17, 28, 28.13, PIN on profile  
-**Blocked by:** 03 — Accounts; 05 — Transactions; 11 — Online auth/sync (for cloud wipe)  
+**PRD:** A12 · §§7.4–7.5, 9.4, 12.10, 17, 28, 28.13  
+**Blocked by:** 03 — Accounts; 05 — Transactions; **11** — Online (cloud wipe only)  
 **Status:** ready-for-agent  
-**Canonical:** **PRD v4.13**
+**Canonical:** **PRD v4.17**  
+**PIN moved to:** [12a-app-pin.md](./12a-app-pin.md) — **do not implement PIN here**
 
 ## Problem Statement
 
-Destructive actions and optional PIN must be safe, loud, and recoverable via export warnings. UI polish closes Phase A quality bar against the frozen design system.
+Destructive actions must stay safe and loud. Account delete already has two-step warnings in places; local wipe / Settings danger IA and polish may still be incomplete. Cloud wipe waits on Online (**11**).
 
-## Solution
+## Solution (this ticket only)
 
-Account delete: two warnings, urge Excel, cascade txs/transfers, recalc remaining. Cloud delete: urge export, type DELETE, wipe server, note local cache may remain. Local wipe: two warnings. Optional PIN (hashed) on app open. Polish: English, ₹ default, dark theme consistency, mode display (read-only), and a pass that shared **§28.7 form chrome** and money colors still match after later screens landed.
+- Finish **account delete** honesty if any gaps remain (urge Excel/full backup, cascade, balance recalc).  
+- **Local data wipe** with two warnings (if not fully owned by **12A** forgot-PIN wipe — share one wipe seam).  
+- **Cloud wipe** only when **11** exists (urge export, type DELETE, server wipe messaging).  
+- Light **polish** pass: remaining system Alerts → WarningDialog where product-facing; Settings danger tiles §12.10; no second UI system.
 
 ## User Stories
 
-1. As a user, I want to delete an account with two warnings, so that I do not wipe a ledger by accident.
-2. As a user, I want the app to urge Excel backup before nuclear deletes, so that I can recover offline.
-3. As an Online user, I want to delete my cloud account with a strong confirm, so that server data can be wiped on request.
-4. As a user, I want to wipe all local data with two warnings, so that I can reset the device copy.
-5. As a user, I want an optional PIN, so that casual phone access is harder.
-6. As a user, I want consistent English dark UI and money colors, so that Phase A feels finished.
+1. As a user, I want account delete with two warnings and backup urge, so that I do not wipe a ledger by accident.  
+2. As a user, I want local wipe with two warnings, so that I can reset this device copy.  
+3. As an Online user (after **11**), I want cloud account wipe with strong confirm.  
 
 ## Implementation Decisions
 
-- **Library-first (§5.8 / §19.1 / §28.0):** PIN hashing via a maintained crypto/hash approach (platform-safe); polish must not invent alternate calendars, drag lists, or form chrome — reassert shipped libs (**DateField** / **sortables** / ExcelJS paths).
-- Account delete §9.4: cascade including transfers touching account; recalc remaining. (Edit-form delete + two warnings may already exist from **03** — complete cascade / urge Excel / Settings danger tiles here if incomplete.)
-- Cloud wipe §7.4; local wipe §7.5.
-- PIN: hash in `pin_hash`; optional; lock on open.
-- Do not implement Offline→Online migration wizard (later).
-- Polish pass against §17 and **§28** (DateField library UX, **Cancel yellow / Delete red / Save green**, money colors, **amount calculator** tick·cross if any drift from §9.2c, tab bar Home·Settings only).
-- PIN and destructive actions as Settings **tiles** under Security / Danger zone (§12.10) — not expanded on root.
-- **Clean-code polish (from audit — own here, not before 05):**
-  - Prefer in-app **WarningDialog** / notice over remaining system `Alert.alert` stubs.
-  - Decide and document **one** styling approach (StyleSheet + tokens is dominant today; do not leave NativeWind half-adopted without a call).
-  - Optional light **typed app errors** only if 05 still has error-message soup; do not invent a large hierarchy for its own sake.
-  - Split DateField / AccountCard only if they grew again during 05–12 and hurt change speed.
-
-## Testing Decisions
-
-- Cascade delete + balance recalc on remaining accounts.
-- Manual safety for cloud wipe on test project only.
-
-## What to build (demoable)
-
-All destructive paths + PIN + polish pass.
+- **PIN is out of scope** — shipped or owned by **12A**.  
+- Prefer one shared local-wipe helper used by Settings danger + **12A** Forgot PIN.  
+- Cloud path soft-blocked until **11**.  
+- Library-first / `docs/UI.md` — no new dialog system.
 
 ## Acceptance criteria
 
-- [ ] Account delete: two warnings + urge Excel + cascade txs/transfers + recalc remaining
-- [ ] Cloud account wipe: urge export + strong confirm (e.g. type DELETE) + server wipe + local cache messaging
-- [ ] Local data wipe: two warnings; irreversible messaging
-- [ ] Optional PIN hashed + lock UX on open; PIN entry via Settings tile (not root dump)
-- [ ] Polish: English UI; default ₹; 2 decimals; dark theme consistency; mode shown read-only
-- [ ] Clean-code polish: remaining system Alerts → in-app dialogs where product-facing; styling approach called (StyleSheet tokens vs NativeWind); optional typed errors only if still needed after 05
-- [ ] Polish: primary screens still match §28 form chrome and money colors (no accidental second UI system)
-- [ ] Polish: footer buttons = Cancel yellow / Delete red / Save green (§28.4–28.5)
-- [ ] Polish: DateField still library sheet UX (§28.4); no regress to system-only dialog without product UX
-- [ ] Polish: Settings root still **groups + tiles** only (§12.10) after PIN/delete tiles land
-- [ ] Polish: tab bar still **Home · Settings** only (§28.2)
-- [ ] No silent success on destructive actions
-- [ ] No reinvented wheels where libraries already cover the need (§19.1)
+- [ ] Account delete: two warnings + backup urge + cascade + recalc (close gaps vs as-built)
+- [ ] Local wipe: two warnings; irreversible messaging; shared with 12A if both ship
+- [ ] Cloud wipe: implemented only with **11**; otherwise document deferred
+- [ ] No PIN work in this ticket
+- [ ] Polish: product-facing Alerts → in-app dialogs where still stubbed
+- [ ] `docs/IMPLEMENTATION.md` updated
 
 ## Out of Scope
 
-Migration Offline→Online wizard; formal legal privacy copy (pre-launch open item); iOS polish priority.
+- App PIN (**12A**)
+- Freemium (**12**)
+- Offline→Online migration wizard
+- Formal legal privacy copy
 
 ## Further Notes
 
-Completes Phase A acceptance: cloud delete path, account delete warnings, English/₹/UI bar, Settings hub polish (§12.10). Canonical: **PRD v4.13**.
+Phase A offline launch can ship **12** + **12A** without this ticket’s cloud slice.

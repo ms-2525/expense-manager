@@ -1,6 +1,6 @@
 # Phase A — implementation plan (local tickets)
 
-**Status:** Tickets aligned with **PRD v4.17** (`PRD/PRD.md`). Coding **in progress** (**01–08a** + maintainability/UX add-ons shipped). **Product frontier:** **09** (Excel). **As-built:** keep `docs/IMPLEMENTATION.md` updated with every user-visible change (PRD §0.1).
+**Status:** Tickets aligned with **PRD v4.17** (`PRD/PRD.md`). Core Phase A through **10 / 14–17** shipped (see `docs/IMPLEMENTATION.md`). **Open product:** **12** freemium, **12A** App PIN, **13** deletes/wipe polish; **11** Online deferred (offline-only for now). **As-built:** keep `docs/IMPLEMENTATION.md` updated with every user-visible change (PRD §0.1).
 
 **Canonical product rules:** always win over these tickets if anything drifts. Tickets are implementation slices of the PRD, not a second product.
 
@@ -60,14 +60,16 @@
                                ├─ 07 Refund link + reverse + reconcile  [done]
                                ├─ 08 Home period + stats + Settings hub  [done]
                                │    └─ 08a Transaction search + filters (shared; Home + ledger + link picker)  [done]
-                               ├─ 09 Excel import/export          [ExcelJS — library-first]  ← product frontier
-                               └─ 10 Recurring + catch-up
-                                    └─ 11 Online auth + §7.2.1 sync + one device
-                                         └─ 12 Freemium
-                                              └─ 13 Deletes + PIN + polish  [Alert/styling/error polish]
+                               ├─ 09 Excel import/export          [done]
+                               ├─ 10 Recurring + catch-up         [done]
+                               ├─ 14–17 SMS / backup / attachments / Excel masters  [done]
+                               ├─ 12 Freemium (unlock code)       ← ready
+                               ├─ 12A App PIN (4-digit)           ← ready (prototype `prototype/app-pin/`)
+                               └─ 13 Deletes + local wipe polish  [PIN removed → 12A; cloud wipe waits on 11]
+                                    └─ 11 Online auth + sync       [deferred — offline-only for now]
 ```
 
-Work the **frontier**: **09** Excel next.
+Work the **frontier**: **12A** PIN and/or **12** freemium next.
 
 ### Maintainability pack (04a–04d)
 
@@ -102,14 +104,16 @@ From `/clean-maintainable-code` audit — prefactor **before** transactions so 0
 | [issues/07-refund-link-reconcile.md](issues/07-refund-link-reconcile.md) | A6 | Refund link + reverse UI + reconcile | implemented | Detail screen; search link; reconcile toggle; Add refund shortcut |
 | [issues/08-home-period-stats.md](issues/08-home-period-stats.md) | A7 | Home + Settings hub + display prefs | implemented | Period + stats + Transactions tab + currency/FY; search host wires to **08a** |
 | [issues/08a-transaction-search-filter.md](issues/08a-transaction-search-filter.md) | A7 UX | Shared transaction search + filters | implemented | Fuzzy notes+T-id; full filter sheet (link both sides, reco ✓/✕); account always on + ledger pre-select; form link picker |
-| [issues/09-excel-import-export.md](issues/09-excel-import-export.md) | A8 | Excel | ready-for-agent | ExcelJS only; sub must match category |
-| [issues/10-recurring-catch-up.md](issues/10-recurring-catch-up.md) | A9 | Recurring | ready-for-agent | Calculator + DateField + sub rules |
-| [issues/11-online-auth-cache-one-device.md](issues/11-online-auth-cache-one-device.md) | A10 | Online + §7.2.1 sync | ready-for-agent | Full §27 incl. account_types |
-| [issues/12-freemium-create-limits.md](issues/12-freemium-create-limits.md) | A11 | Freemium | ready-for-agent | Settings tile not root dump |
-| [issues/13-deletes-pin-polish.md](issues/13-deletes-pin-polish.md) | A12 | Deletes + PIN + polish | ready-for-agent | Danger tiles; Alert/styling/error polish (audit) |
-| [issues/14-sms-helper.md](issues/14-sms-helper.md) | SMS | SMS Helper · inbox · notify | epic → **S01–S08** | Canonical `PRD/PRD-sms.md` v1.5; implement [`.scratch/sms-helper/`](../sms-helper/) |
-| [issues/15-full-backup-restore.md](issues/15-full-backup-restore.md) | — | Full backup + restore | ready-for-agent | `.embackup`; **owns attachment metadata** (no bytes); zip = A06 |
-| [issues/16-transaction-attachments.md](issues/16-transaction-attachments.md) | Attachments | Transaction file/photo attachments | epic → **A01–A07** | Canonical `PRD/PRD-attachments.md` v1.3; [`.scratch/attachments/`](../attachments/); `.embackup` metadata = ticket **15** only |
+| [issues/09-excel-import-export.md](issues/09-excel-import-export.md) | A8 | Excel | implemented | + masters via **17** |
+| [issues/10-recurring-catch-up.md](issues/10-recurring-catch-up.md) | A9 | Recurring | shipped | Catch-up modal; freemium stub → **12** |
+| [issues/11-online-auth-cache-one-device.md](issues/11-online-auth-cache-one-device.md) | A10 | Online + §7.2.1 sync | deferred | Offline-only launch; not blocking **12** / **12A** |
+| [issues/12-freemium-create-limits.md](issues/12-freemium-create-limits.md) | A11 | Freemium | ready-for-agent | Cap 100 rows; unlock code `unlock`; no RevenueCat yet |
+| [issues/12a-app-pin.md](issues/12a-app-pin.md) | — | App PIN | implemented | 4-digit; lock every foreground; forgot → wipe; `prototype/app-pin/` |
+| [issues/13-deletes-pin-polish.md](issues/13-deletes-pin-polish.md) | A12 | Deletes + wipe polish | ready-for-agent | PIN owned by **12A**; cloud wipe waits on **11** |
+| [issues/14-sms-helper.md](issues/14-sms-helper.md) | SMS | SMS Helper | implemented | Android; see `docs/IMPLEMENTATION.md` §5.20 |
+| [issues/15-full-backup-restore.md](issues/15-full-backup-restore.md) | — | Full backup + restore | implemented | `.embackup` |
+| [issues/16-transaction-attachments.md](issues/16-transaction-attachments.md) | Attachments | Transaction attachments | implemented | A01–A07 done |
+| [issues/17-excel-masters-import-export.md](issues/17-excel-masters-import-export.md) | — | Excel masters | implemented | Import masters + export Include masters |
 
 ## Seams (testing / modules — PRD §6.3)
 

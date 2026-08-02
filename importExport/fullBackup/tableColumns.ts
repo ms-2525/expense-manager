@@ -211,6 +211,15 @@ export const TABLE_COLUMNS: Record<BackupTableKey, readonly string[]> = {
     'keyword',
     'created_at',
   ],
+  sms_sync_state: ['user_id', 'last_sms_sync_at', 'updated_at'],
+  sms_fingerprint_state: [
+    'id',
+    'user_id',
+    'fingerprint',
+    'state',
+    'transaction_id',
+    'updated_at',
+  ],
 };
 
 /** Delete children first when foreign_keys are on (fallback if PRAGMA fails). */
@@ -252,4 +261,6 @@ export const INSERT_ORDER: readonly BackupTableKey[] = [
   'transaction_attachments',
   'sms_helper_settings',
   'sms_account_keywords',
+  'sms_sync_state',
+  'sms_fingerprint_state',
 ];

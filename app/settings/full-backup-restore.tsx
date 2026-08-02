@@ -23,7 +23,7 @@ import {
   type FullBackupCounts,
   type FullBackupFileV1,
 } from '@/importExport/fullBackup';
-import { openAppDatabase, SCHEMA_VERSION } from '@/storage/local';
+import { ensureSmsHelperStore, openAppDatabase, SCHEMA_VERSION } from '@/storage/local';
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import { Button } from '@/ui/components/Button';
 import {
@@ -43,6 +43,11 @@ import {
 
 type Step = 'pick' | 'preview' | 'committing' | 'success';
 
+type SuccessNotes = {
+  modeGateSynced: boolean;
+  attachmentCleanupOk: boolean;
+};
+
 export default function FullBackupRestoreScreen() {
   const router = useRouter();
   const { userId } = useDataMode();
@@ -53,6 +58,7 @@ export default function FullBackupRestoreScreen() {
   const [backup, setBackup] = useState<FullBackupFileV1 | null>(null);
   const [counts, setCounts] = useState<FullBackupCounts | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [successNotes, setSuccessNotes] = useState<SuccessNotes | null>(null);
 
   const reset = useCallback(() => {
     setStep('pick');
@@ -60,6 +66,7 @@ export default function FullBackupRestoreScreen() {
     setBackup(null);
     setCounts(null);
     setConfirmOpen(false);
+    setSuccessNotes(null);
   }, []);
 
   const onPick = useCallback(async () => {
@@ -98,15 +105,33 @@ export default function FullBackupRestoreScreen() {
     setStep('committing');
     try {
       const db = await openAppDatabase();
-      await commitRestore(db, userId, backup);
-      await clearAttachmentFilesAfterRestore();
+      // If this throws, SQLite rolled back — ledger unchanged.
+      const restoreResult = await commitRestore(db, userId, backup);
+
+      let attachmentCleanupOk = true;
+      try {
+        await clearAttachmentFilesAfterRestore();
+      } catch {
+        attachmentCleanupOk = false;
+      }
+
+      try {
+        await ensureSmsHelperStore(db, userId);
+      } catch {
+        // Settings row may already exist from backup; ignore ensure failures.
+      }
+
+      setSuccessNotes({
+        modeGateSynced: restoreResult.modeGateSynced,
+        attachmentCleanupOk,
+      });
       setStep('success');
     } catch (e) {
       setStep('preview');
       showError(
         'Restore failed',
         e,
-        'Your existing data was not changed. Please try again.',
+        'Your ledger was not changed. Please try again.',
       );
     }
   }, [userId, backup, showError]);
@@ -123,13 +148,27 @@ export default function FullBackupRestoreScreen() {
   }
 
   if (step === 'success' && counts) {
+    const notes = successNotes;
     return (
       <Screen edges={['bottom', 'left', 'right']}>
         <ScrollView contentContainerStyle={styles.pad}>
           <Text style={styles.successTitle}>Restore complete</Text>
           <Text style={styles.successSub}>
-            Your device data now matches this backup.
+            Your ledger now matches this backup.
           </Text>
+          {notes && !notes.modeGateSynced ? (
+            <Text style={styles.partialNote}>
+              Note: offline mode flag could not be refreshed. Restart the app if
+              Home does not load.
+            </Text>
+          ) : null}
+          {notes && !notes.attachmentCleanupOk ? (
+            <Text style={styles.partialNote}>
+              Note: old attachment files on disk could not be cleared. Ledger
+              data is still restored; photos may look missing until you restore
+              the attachments zip.
+            </Text>
+          ) : null}
           <FullBackupSummaryTables counts={counts} />
           <AttachmentsZipTip visible={counts.attachments > 0} />
         </ScrollView>
@@ -278,6 +317,13 @@ const styles = StyleSheet.create({
     fontSize: fontSize.sm,
     color: colors.textMuted,
     marginBottom: space[16],
+  },
+  partialNote: {
+    fontFamily: fonts.semibold,
+    fontSize: fontSize.sm,
+    color: colors.btnWarningLabel,
+    lineHeight: 18,
+    marginBottom: space[12],
   },
   footer: {
     paddingTop: space[8],

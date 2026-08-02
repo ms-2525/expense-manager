@@ -8,9 +8,9 @@
 | **Document type** | Implementation inventory (as-built) |
 | **App name (UI)** | `Expense Manager` (`ui/branding.ts` → `APP_NAME`) |
 | **Stack** | Expo ~57 (RN) · TypeScript · Expo Router · NativeWind · expo-sqlite · Manrope · Zod · date-fns |
-| **Data path today** | **Offline SQLite only** (Online mode is selectable but not cloud-wired) |
+| **Data path today** | **Offline SQLite only** (Offline/Online picker **hidden**; first launch auto-selects Offline; onboarding code retained for later Online) |
 | **Schema** | `SCHEMA_VERSION = 16` (`storage/local/schema.ts`) — through v16: masters/scope, periods, SMS store, recurring `skip_dates`, local-only `transaction_attachments` (file metadata; bytes under app documents, never cloud-synced). Dev: wipe local DB for CHECK/DDL changes (no alter migration; CREATE is source of truth). |
-| **Last inventory** | 2026-08-02 (Excel masters import; SMS OS permissions chrome — SMS / Notifications / Battery; sync window native 90d ∩ 100; full backup; attachments A01–A07; schema v16) |
+| **Last inventory** | 2026-08-02 (App PIN 12A shipped — Settings → Security; lock every foreground; forgot wipe; Excel masters; SMS OS permissions; full backup; attachments; schema v16) |
 | **Related** | Requirements: `PRD/PRD.md` · **UI/UX theme:** [`docs/UI.md`](UI.md) (code-synced) · tokens: `ui/theme/tokens.ts` · Depth: §6.4 · Legacy pointer: `prototype/ui-screens/UI_DECISIONS.md` |
 | **PRD policy** | **`PRD/PRD.md` §0.1** — this file is the **only** as-built inventory; **must be updated** whenever user-visible behaviour ships. Feature is not done without that update. |
 
@@ -32,12 +32,12 @@ Legend: **Shipped** = usable in app · **Partial** = UI or domain only · **Stub
 |----------|--------|--------|
 | App shell, dark theme, Manrope | **Shipped** | Tokens in `ui/theme/tokens.ts` (`moneyFlow`, soft footers, section accents); `Screen` subtle vertical canvas gradient |
 | Card gradient chrome | **Shipped** | `expo-linear-gradient` + `GradientSurface` / `cardGradients` — user navy diagonal; system slate; Settings groups + manage rows + AccountCard |
-| Offline / Online **choice** | **Partial** | Onboarding saves mode; Online has no Supabase auth/sync yet |
+| Offline / Online **choice** | **Hidden** | First launch auto-saves Offline (`SHOW_DATA_MODE_ONBOARDING=false`). `/onboarding` UI kept for later; deep link redirects to tabs. Online not cloud-wired. |
 | Accounts CRUD + opening + as-of | **Shipped** | Delete = two-step WarningDialog |
 | Account types CRUD + card flag | **Shipped** | System types cannot delete |
 | List order A→Z / Z→A / drag | **Shipped** | Accounts, types, all master lists (subs within parent). **A→Z = same path as drag:** domain plan → paint immediately → dense `reorder` (not a separate “wait on DB then re-list” path) |
 | Display date / amount formats | **Shipped** | Detail screens; auto-save on tap; load failure + Retry; save rolls back |
-| Settings IA (groups → tiles) | **Shipped** | Data (blue) / Display (orange) / Masters (green) / **Intelligence** (purple) / Coming soon (pink). Intelligence: **Recurring** (all platforms) + **SMS Helper** (Android). Backup & Restore under Data. |
+| Settings IA (groups → tiles) | **Shipped** | Data (blue) / Display (orange) / Masters (green) / **Intelligence** (purple) / **Security** (pink). Intelligence: **Recurring** + **SMS Helper** (Android). Security: **App PIN**. Backup & Restore under Data. |
 | Masters: categories + subs | **Shipped** | Global **or Account-wise** (scope switch); Others protected; **emoji** icons; subs **grouped by parent** |
 | Masters: modes / tags / payees | **Shipped** | Global **or Account-wise**; modes/payees emoji; tags name-only (**UI `#` prefix**, DB bare name); empty tags/payees until user adds |
 | Masters: cashback rates | **Shipped** | Global **or Account-wise**; `percent_bp` identity; starters 1–5%; txs store number not FK; chips + free type on form; live cashback ₹ |
@@ -57,7 +57,7 @@ Legend: **Shipped** = usable in app · **Partial** = UI or domain only · **Stub
 | Full app backup / restore | **Shipped** | `.embackup` create/share + restore replace; metadata only for attachment files (bytes via Attachments zip) |
 | Transaction file attachments | **Shipped** | Form strip + fullscreen + detail + missing state; zip backup/restore; All attachments index — `PRD/PRD.md` §30 |
 | Online auth + sync | **Not built** | Mode flag only |
-| Freemium / PIN | **Partial** | PIN = Coming soon tile. Excel + recurring Accept + attachment mutate freemium = stubs / soft gates; real paywall in ticket 12 |
+| Freemium / PIN | **Partial** | **App PIN shipped (12A)**. Freemium create limits = stubs; real paywall in ticket **12** |
 | Transaction search + filters | **Shipped** | Shared host: Home, Transactions tab, account ledger (account pre-selected), form link picker |
 | Unsaved leave guard | **Shipped** | Dirty forms prompt stay / discard before back navigate |
 
@@ -100,13 +100,15 @@ Legend: **Shipped** = usable in app · **Partial** = UI or domain only · **Stub
 ├── payment-modes · tags · payees · cashback-rates
 ├── master-scope                (five Global/Account-wise switches; cat+sub paired)
 ├── recurring · recurring-new · recurring-edit
-└── sms-helper                  (Android) SMS Helper + OS permissions header
+├── sms-helper                  (Android) SMS Helper + OS permissions header
+└── app-pin                     App PIN (set / change / turn off)
 
 /recurring-catch-up        Full-screen modal — catch-up review (app open)
 
 /sms-inbox                 SMS candidate inbox (?accountId= for account scope)
 ```
 
+**App PIN:** `PinLockProvider` wraps the app (root layout). Full-screen lock Modal when `pin_hash` set and session locked.
 **SMS entry points:** Home header `SmsHeaderIconButton` → `/sms-inbox`; account ledger header → `/sms-inbox?accountId=`; Settings → Intelligence → SMS Helper (`/settings/sms-helper`). `SmsProvider` wraps root layout (`app/_layout.tsx`).
 
 **Tab bar (visible):** Home · Transactions · Settings.  
@@ -175,6 +177,9 @@ Vocabulary matches **PRD §6.4** (module / interface / seam / depth).
 | `domain/recurring` | Pattern next-due (date-fns), catch-up candidate list (cap 24), template validation | Pure; fixed “today” in tests |
 | `storage/local/recurringTemplates` | Template CRUD, pause/stop, accept/cancel catch-up, `skip_dates` | Reuses `createTransaction` with `status=recurring` |
 | `domain/sms` | Keyword gate, parse, fingerprint, duplicate flag, full-rescan window selection | Pure; no I/O |
+| `domain/pin` | 4-digit PIN format check | Pure |
+| `storage/local/pin` + `wipeLocalData` | Hash/verify PIN (`expo-crypto`); forgot wipe + reseed | UI |
+| `ui/pin` | `PinKeypad`, `PinLockProvider` (AppState lock Modal) | Rules |
 | `domain/attachments` | Caps, preview kind, freemium mutate, missing, sort/aggregates, zip plan, draft helpers, fullscreen chrome | Pure |
 | `storage/local/attachments` + `attachmentFiles` + `commitAttachmentDraft` | CRUD, temp/permanent files, idempotent commit, cascade purge | Local-only |
 | `importExport/attachments` | Zip export/import (JSZip + Zod); calls `planZipRestore` | Thin I/O |
@@ -204,8 +209,8 @@ Vocabulary matches **PRD §6.4** (module / interface / seam / depth).
 
 | Debt | What you see |
 |------|----------------|
-| Dual mode storage | AsyncStorage `em:data_mode` gates onboarding; profile also has `data_mode` after DB init |
-| Online mode label | Can select Online; still uses local SQLite; no banner |
+| Dual mode storage | AsyncStorage `em:data_mode` + profile `data_mode`; restore now syncs the gate (forces Offline while picker hidden) |
+| Online mode label | Picker **hidden**; onboarding code retained. Online still not cloud-wired |
 | Period stats | **Done (08)** — real I/E/T per account for selected window |
 | Link to another transaction / reconcile | **Done (07 + 08a)** — form uses full-screen search; reconcile toggle; detail reverse list |
 | Home period | **Done (08)** — persisted `home_period_*` + anchor; all modes incl. all time |
@@ -384,14 +389,16 @@ Library: `react-native-ui-datepicker`.
 | Case | Behavior |
 |------|----------|
 | Loading mode | Spinner |
-| No mode chosen | Redirect → `/onboarding` |
+| No mode chosen + picker **enabled** | Redirect → `/onboarding` |
+| No mode chosen + picker **hidden** | Bootstrap auto-saves Offline (spinner until mode set) → `/(tabs)` |
 | Mode set | Redirect → `/(tabs)` |
 
 ---
 
 ### 5.2 Onboarding — `/onboarding`
 
-**When shown:** First launch only (`data_mode` null in AsyncStorage key `em:data_mode`).  
+**Current product:** `SHOW_DATA_MODE_ONBOARDING = false` in `storage/mode/dataModeFlags.ts`. First launch auto-persists Offline in `DataModeProvider`; `/onboarding` redirects to tabs (UI code kept for later Online).  
+**When shown (flag true):** First launch only (`data_mode` null in AsyncStorage key `em:data_mode`).  
 **If mode already set:** Redirect to tabs (no re-onboarding).
 
 #### Options
@@ -407,12 +414,13 @@ Library: `react-native-ui-datepicker`.
 |---------|--------|
 | Mode cards | Radio-style; one selection required |
 | **Continue** | Disabled until selection; loading while save; on success → `/(tabs)` |
-| Save failure | System `Alert` with error |
+| Save failure | Notice dialog with error |
 
 #### Edge cases
 
-- Invalid stored mode value is cleared → treated as not onboarded.
+- Invalid stored mode value is cleared → treated as not onboarded (or auto-Offline when picker hidden).
 - Save verifies write (read-back) or throws.
+- Full backup restore syncs AsyncStorage `em:data_mode` to Offline while picker is hidden (and coerces profile `data_mode`).
 
 ---
 
@@ -511,7 +519,7 @@ Shared full-screen search for **Home**, **Transactions tab**, **account ledger**
 
 ### 5.4 Settings root — `/(tabs)/settings`
 
-Groups with Copilot accents (blue Data / orange Display / green Masters / pink Coming soon). Backup & Restore hub reuses the Data (blue) SettingsList chrome.
+Groups with Copilot accents (blue Data / orange Display / green Masters / purple Intelligence / pink Security). Backup & Restore hub reuses the Data (blue) SettingsList chrome.
 
 #### Group: Data (blue)
 
@@ -551,11 +559,22 @@ Groups with Copilot accents (blue Data / orange Display / green Masters / pink C
 | Recurring | All | `/settings/recurring` |
 | SMS Helper | Android only | `/settings/sms-helper` |
 
-#### Group: Coming soon (pink, muted, not tappable)
+#### Group: Security (pink)
 
-| Tile | Shown value |
-|------|-------------|
-| App PIN | Off |
+| Tile | Shown value | Route |
+|------|-------------|-------|
+| App PIN | Off / On | `/settings/app-pin` |
+
+**App PIN (ticket 12A):** Optional 4-digit PIN hashed in `user_profile.pin_hash` (`expo-crypto` salted SHA-256, wire `v1$salt$digest`). Lock screen on every cold start and every return to foreground (`PinLockProvider` in root layout). Set (enter twice) / change / turn off require confirm or current PIN. **Forgot PIN** → two WarningDialogs → `wipeAllLocalUserData` (delete product tables, clear attachment files, reseed starters, `pin_hash` null). No biometrics. Full backup excludes / clears `pin_hash` on restore so a restored device does not inherit the old PIN.
+
+#### App PIN detail — `/settings/app-pin`
+
+| Mode | Behavior |
+|------|----------|
+| **Home (Off)** | Turn on → Create PIN → Confirm PIN → On + session unlocked |
+| **Home (On)** | Change PIN (current → new → confirm) · Turn off (verify current) |
+| **Lock (app-wide)** | Full-screen Modal: 4 dots + keypad; wrong PIN clears + “Wrong PIN”; Forgot → wipe flow |
+| **Back during setup** | Returns to App PIN home (does not leave Settings mid-flow) |
 
 ---
 
@@ -573,7 +592,7 @@ Groups with Copilot accents (blue Data / orange Display / green Masters / pink C
 |------|----------|
 | **Create backup** | Summary (masters + I/E/T + attachments count/size) → Create & share → `.embackup` |
 | **Restore** | Pick file → validate (forward-only schema) → preview → confirm full replace → clear `attachments/` after SQLite commit → success → Home |
-| Scope | Transactions, masters, prefs, recurring, SMS keywords, attachment **metadata**; excludes PIN, freemium used (recalc), fingerprints, SMS sync, file **bytes** |
+| Scope | Transactions, masters, prefs, recurring, SMS keywords + **fingerprints/sync**, attachment **metadata**; excludes PIN, freemium used (recalc), file **bytes**, device_session |
 | Format | JSON `.embackup`, `ExpenseManager-backup-YYYY-MM-DD_HH-MM.embackup` |
 
 ### 5.4a Excel hub — `/settings/excel` (ticket **09** + **17** / PRD §14)
@@ -592,6 +611,8 @@ Path: Settings → Data → Backup & Restore → Excel.
 
 #### Import transactions — `/settings/excel-import`
 
+**Chrome:** shared `ui/excel/excelImportWizardShared.tsx` (pick / errors / step dots); this screen owns validate/commit/preview/success.
+
 | Step | Behavior |
 |------|----------|
 | Pick | System document picker (`.xlsx`); rules list; **Validate file** (no DB write) |
@@ -602,6 +623,8 @@ Path: Settings → Data → Backup & Restore → Excel.
 | Cap | ≤1000 data rows; freemium stub unlimited until ticket 12 |
 
 #### Import masters — `/settings/excel-import-masters`
+
+**Chrome:** same shared wizard module; this screen owns masters validate/commit/preview/success.
 
 | Step | Behavior |
 |------|----------|
@@ -643,7 +666,8 @@ Path: Settings → Data → Backup & Restore → Excel.
 
 ### 5.5 Date format — `/settings/date-format`
 
-**UI:** `DisplayFormatPicker` — **live preview** + original grouped radio list; Display-section **orange** accent on preview / selected row / radio.
+**UI:** `DisplayFormatPicker` — **live preview** + original grouped radio list; Display-section **orange** accent on preview / selected row / radio.  
+**Shell:** `useProfileSettingScreen` + `ProfileSettingLoadGate` (shared with amount / FY / currency).
 
 **Options (single select, auto-save on tap):**
 
@@ -1383,12 +1407,12 @@ Profile row also has `data_mode` in SQLite after DB init — product path is off
 
 | Group | Tile | Options available in UI |
 |-------|------|-------------------------|
-| Data | Storage mode | Offline \| Online (read-only display) |
-| Data | Currency | ₹ · INR only |
-| Display | Date format | 4 formats (§5.5) |
-| Display | Amount format | 3 formats (§5.6) |
-| Masters | 6 lists | Full CRUD + order (see §5.7–5.15); subs nested |
-| Soon | FY / PIN | Display only |
+| Data | Storage mode | Offline (auto; Online picker hidden today) |
+| Data | Backup & Restore | Excel · Full backup · Attachments |
+| Display | Currency / Date / Amount / FY | Editable preference screens |
+| Masters | Scope + 7 lists | Full CRUD + order (see §5.7–5.15); subs nested |
+| Intelligence | Recurring · SMS Helper (Android) | Template CRUD; SMS keywords/rescan |
+| Security | App PIN | Off / On → `/settings/app-pin` |
 
 ### Home period options
 
@@ -1411,17 +1435,16 @@ Do not document these as working:
 1. Auth (email/password), logout, forgot password  
 2. Online write-through sync / offline view-only banner (Online mode flag only)  
 3. Freemium create limits / paywall (unlimited stubs; ticket **12**)  
-4. App PIN (Coming soon tile)  
-5. Multi-device simultaneous edit / session  
-6. Web UI  
-7. Charts / budgets / CC statement visualization product  
-8. AI chat / AI quick-add  
-9. Creating a recurring template **from an existing transaction**  
-10. SMS on iOS (feature hidden)  
-11. Attachment **cloud** sync (files stay on device)  
-12. Battery unrestricted as a hard OS check (soft “reviewed” flag only)
+4. Multi-device simultaneous edit / session  
+5. Web UI  
+6. Charts / budgets / CC statement visualization product  
+7. AI chat / AI quick-add  
+8. Creating a recurring template **from an existing transaction**  
+9. SMS on iOS (feature hidden)  
+10. Attachment **cloud** sync (files stay on device)  
+11. Battery unrestricted as a hard OS check (soft “reviewed” flag only)
 
-~~Struck items that shipped:~~ transactions/transfers/balances/search/calculator/Excel (incl. masters)/recurring/master scope/currency/FY/full backup/attachments/SMS Helper (Android) — see status matrix §1.
+~~Struck items that shipped:~~ … / **App PIN (12A)** / … — see status matrix §1.
 
 ---
 
@@ -1448,7 +1471,8 @@ Do not document these as working:
 | 17 Excel masters | **Done** — import masters wizard + export Include masters |
 | 11 Online auth/sync | Not started |
 | 12 Freemium | Not started (import allowance stub unlimited) |
-| 13 Deletes polish / PIN | Partial (account + master deletes shipped; PIN not built) |
+| 12A App PIN | **Done** — Security tile; lock every foreground; forgot wipe |
+| 13 Deletes polish | Partial (account deletes shipped; PIN → **12A**; cloud wipe waits on **11**) |
 
 ---
 
@@ -1480,13 +1504,14 @@ When you ship a screen or change behavior:
 | UI hooks | `ui/hooks/**` |
 | Emoji normalize | `ui/emoji/**` |
 | Tokens | `ui/theme/tokens.ts` |
-| Domain | `domain/{money,dates,listOrder,masters,sms,recurring,attachments,transactions,tags,freemium}` |
+| Domain | `domain/{money,dates,listOrder,masters,sms,recurring,attachments,transactions,tags,freemium,pin}` |
 | Application | `application/sms/**` |
 | Android capture | `capture/**` |
 | SMS UI | `ui/sms/**` |
+| PIN UI | `ui/pin/**` (`PinLockProvider`, `PinKeypad`) |
 | Attachments UI | `ui/attachments/**` |
 | Excel / backup I/O | `importExport/{excel,fullBackup,attachments}` |
-| SQLite | `storage/local/**` |
+| SQLite | `storage/local/**` (incl. `pin.ts`, `wipeLocalData.ts`) |
 | Mode | `storage/mode/**` |
 | Requirements | `PRD/PRD.md` (v4.24 — single file; SMS §29 · Attachments §30 · Design §31–§32) |
 | Module depth | `PRD/PRD.md` §6.4 |

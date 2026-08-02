@@ -1,61 +1,94 @@
-# 12 — Freemium create limits + paywall stubs
+# 12 — Freemium create limits + unlock code
 
-**PRD:** A11 · §15, profile freemium columns §27.2, Settings tile optional §12.10  
-**Blocked by:** 05 — Transactions; 09 — Excel; 10 — Recurring  
+**PRD:** A11 · §15, profile freemium columns §27.2, Settings IA §12.10 / §28.7  
+**Blocked by:** 05, 09, 10, 14 (SMS Save path), 16 (attachment mutate gate already exists)  
 **Status:** ready-for-agent  
-**Canonical:** **PRD v4.13**
+**Canonical:** **PRD v4.17** + owner locks below  
+**Offline only:** Ticket **11** (Online / Play account) is **out of scope** for this pass. App stays local SQLite.
 
 ## Problem Statement
 
-The product is freemium by lifetime creates. Without counting and blocks, free tier and future paywall cannot work.
+Create paths (manual, Excel, recurring, SMS) are unlimited stubs. Free users need a hard create cap; Premium users need a temporary unlock until real Play Billing ships later.
+
+## Owner locks (2026-08-02)
+
+| Item | Lock |
+|------|------|
+| Model | Free create limit + **Settings unlock code** (not RevenueCat yet) |
+| Free max | **100** transaction **rows currently in DB** |
+| Delete | Removes the row → **frees a slot** |
+| Unlock code | Exactly **`unlock`** (case-sensitive as typed; trim whitespace) → `plan_tier = subscribed` |
+| Play Billing / RevenueCat | **Later** — not this ticket |
+| Online / ticket 11 | **Not required** |
 
 ## Solution
 
-Count creates: manual save, each import row, each recurring occurrence. Do not count edits, deletes, reconcile, master CRUD. At limit: block creates; allow views/edits. Config N; dev flag to disable. Import and catch-up: if batch would exceed remaining → none of that batch / block entire import. Paywall UI stub only; RevenueCat later.
+Wire real freemium checks through every create path. Free: block when current transaction count ≥ 100 (or remaining &lt; needed for a batch). Premium (`plan_tier = subscribed`): unlimited creates + attachment mutate allowed. Settings shows Free/remaining or Premium, plus **Enter code**. Wrong code → clear error; success → Premium. No live IAP.
 
-## User Stories
+## What counts / does not
 
-1. As a free user, I want a create limit, so that the product can monetize later.
-2. As a free user, I want edits free when over limit, so that I can still fix history.
-3. As a free user, I want import blocked entirely when rows exceed remaining, so that I do not get partial imports.
-4. As a free user, I want catch-up to post none of a batch if over limit, so that limits stay fair.
-5. As a developer, I want a dev flag to disable limits, so that testing is not painful.
-6. As a user at limit, I want a clear paywall placeholder, so that I understand why create is blocked.
+| Counts toward free max | Does **not** count |
+|------------------------|--------------------|
+| Manual Save (new row) | Edits |
+| Each Excel **transaction** import row | Reconcile toggle |
+| Each recurring Accept / Edit-Save occurrence | Master CRUD (incl. Excel masters import) |
+| Each SMS Save | Attachment file bytes / zip |
+
+At limit: block **Save** / over-limit **import** (whole file) / catch-up batch that would exceed (post **none** of that batch). Views + edits stay allowed. SMS may open form; block on Save.
+
+## As-built hooks to replace (do not invent parallel APIs)
+
+- `storage/local/freemium.ts` — `getTransactionCreateAllowance` stub (`remaining: null`)
+- `importExport/excel/freemium.ts` — import allowance stub
+- Recurring Accept path already calls allowance
+- SMS Save / attachment mutate: use real `plan_tier` (today many UI paths hardcode `subscribed`)
+- Profile columns already exist: `lifetime_creates_used` / `lifetime_creates_limit` / `plan_tier` — prefer **current row count** for remaining (PRD §15); keep columns honest for backup/restore (`lifetime_creates_used` may be derived or unused — document in `docs/IMPLEMENTATION.md`)
+
+## Settings (thin)
+
+- New or repurposed tile under an appropriate group (e.g. Data or Display — **not** root option dump): **Plan** / **Premium**
+- Free: show remaining creates (e.g. `37 of 100 left`)
+- Premium: show **Premium** (unlocked)
+- **Enter code** → text field + submit; success sets subscribed
+- No price UI, no Play store button required in this ticket (optional muted “Play subscription later” tip OK)
 
 ## Implementation Decisions
 
-- **Library-first (§5.8 / §19.1):** pure domain module — no billing SDK yet. RevenueCat (or chosen IAP lib) is later; compare providers when monetization ships.
-- Domain: `domain/freemium` owns counting and checks.
-- Wire into manual create (05 path), import (09), catch-up (10).
-- `lifetime_creates_used`, `lifetime_creates_limit`, `plan_tier` on profile.
-- Subscribed tier bypasses limit (plan_tier).
-- No RevenueCat in this ticket.
+- **Library-first:** pure `domain/freemium` for block math; storage reads count + plan_tier; no billing SDK
+- One allowance API used by manual create, Excel import, recurring, SMS Save
+- Attachment mutate: `canMutateAttachments(planTier)` already free vs subscribed — stop hardcoding subscribed in UI
+- Dev: keep/flag to disable limits for testing (optional; unlock code alone may suffice)
+- Match `docs/UI.md` Settings tiles + WarningDialog/notice patterns
 
 ## Testing Decisions
 
-- What counts vs not; block at limit; import whole-file block; catch-up batch none.
-- Pure domain tests.
-
-## What to build (demoable)
-
-Limits enforced on create/import/catch-up; paywall stub; dev disable. Subscription/status may appear as a Settings **About** tile summary (§12.10) without expanding paywall chrome on root.
+- Remaining = limit − current txn count (delete frees slot)
+- Block at 100; Premium bypasses
+- Import needing more than remaining → whole import blocked
+- Catch-up batch over remaining → post none + subscribe/unlock prompt
+- Code `unlock` → subscribed; wrong code fails; SMS/manual Save respect tier
+- Attachment add/delete blocked on free, allowed on Premium
 
 ## Acceptance criteria
 
-- [ ] lifetime_creates_used / limit / plan_tier behaviour
-- [ ] Counts: manual save, import row, recurring occurrence
-- [ ] Does not count: edits, deletes, reconcile toggle, master CRUD
+- [ ] Free max **100** current transaction rows; delete frees slot
+- [ ] Counts: manual, Excel txn rows, recurring posts, SMS Save
+- [ ] Does not count: edits, reconcile, masters
 - [ ] At limit: block creates; allow views/edits
 - [ ] Import over remaining → block entire import
-- [ ] Catch-up batch would exceed → post none of that batch; prompt subscribe (stub)
-- [ ] Dev flag disables limits
-- [ ] Paywall placeholder UI (no real billing)
-- [ ] Any Settings exposure is a **tile / detail**, not root option dump (§12.10)
+- [ ] Catch-up over remaining → post none of batch + clear prompt
+- [ ] Unlock code **`unlock`** sets Premium; Settings shows Free remaining or Premium
+- [ ] Attachment mutate uses real `plan_tier` (not hardcoded subscribed)
+- [ ] No RevenueCat / Play Billing
+- [ ] `docs/IMPLEMENTATION.md` updated
 
 ## Out of Scope
 
-RevenueCat, Play Billing, price configuration UI beyond constants.
+- Ticket **11** Online auth/sync
+- RevenueCat / Google Play Billing / real prices
+- Ticket **12A** App PIN (separate)
+- Rest of ticket **13** (cloud wipe, polish dump)
 
 ## Further Notes
 
-Replace stubs in 09/10 with real freemium calls here.
+Replace unlimited stubs in 09/10/14/16 paths here. When Play Billing ships later, keep `plan_tier` and swap unlock-code UI for store purchase (retire or hide code).

@@ -11,6 +11,10 @@ jest.mock('expo-crypto', () => ({
   randomUUID: jest.fn(() => 'uuid-test'),
 }));
 
+jest.mock('@/storage/mode/dataMode', () => ({
+  setDataMode: jest.fn(async () => undefined),
+}));
+
 jest.mock('@/storage/local', () => {
   const actual = jest.requireActual('@/storage/local/schema') as {
     SCHEMA_VERSION: number;
@@ -250,9 +254,8 @@ describe('serializeBackup → commitRestore round-trip', () => {
 
     const file = await serializeBackup(db, deviceUser);
     expect(file.tables.transaction_attachments).toHaveLength(1);
-    expect(
-      Object.prototype.hasOwnProperty.call(file.tables, 'sms_fingerprint_state'),
-    ).toBe(false);
+    expect(file.tables.sms_fingerprint_state).toHaveLength(1);
+    expect(file.tables.sms_fingerprint_state![0]!.fingerprint).toBe('x');
     expect(file.counts.attachments).toBe(1);
     expect(file.counts.attachmentsBytes).toBe(2048);
     expect(JSON.stringify(file)).not.toMatch(/base64|binary/i);
@@ -297,7 +300,8 @@ describe('serializeBackup → commitRestore round-trip', () => {
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
 
-    await commitRestore(db, deviceUser, parsed.file);
+    const restoreResult = await commitRestore(db, deviceUser, parsed.file);
+    expect(restoreResult.ledgerRestored).toBe(true);
 
     expect(store.accounts).toHaveLength(1);
     expect(store.accounts![0]!.name).toBe('Cash');
@@ -308,7 +312,9 @@ describe('serializeBackup → commitRestore round-trip', () => {
     expect(store.user_profile![0]!.lifetime_creates_used).toBe(1);
     expect(store.user_profile![0]!.next_display_txn_seq).toBe(2);
     expect(store.sms_helper_settings).toHaveLength(1);
-    expect(store.sms_fingerprint_state).toHaveLength(0);
+    // SMS Cancel/Added memory restored from backup (not wiped).
+    expect(store.sms_fingerprint_state).toHaveLength(1);
+    expect(store.sms_fingerprint_state![0]!.fingerprint).toBe('x');
   });
 
   it('accepts older backups without attachments key', async () => {

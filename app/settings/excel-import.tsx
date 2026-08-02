@@ -3,12 +3,9 @@
  * Business rules live in importExport/excel; this screen only wires picker + UI.
  */
 
-import { Ionicons } from '@expo/vector-icons';
-import * as DocumentPicker from 'expo-document-picker';
 import { useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   ScrollView,
   StyleSheet,
   Text,
@@ -31,7 +28,6 @@ import {
   rawSheetFromWorkbook,
   validateImport,
   type CommitImportResult,
-  type ImportRowError,
   type ImportTypeCounts,
   type ValidateImportOk,
   type ValidatedImportRow,
@@ -39,13 +35,20 @@ import {
 import { openAppDatabase } from '@/storage/local';
 import { getUserProfile } from '@/storage/local/profile';
 import { useDataMode } from '@/storage/mode/DataModeContext';
-import { AppPressable } from '@/ui/components/AppPressable';
 import { Button } from '@/ui/components/Button';
 import { buildDaySections } from '@/ui/components/ledgerDaySections';
 import { LedgerDaySectionList } from '@/ui/components/LedgerDaySectionList';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
 import { Screen } from '@/ui/components/Screen';
 import { TransactionLedgerCard } from '@/ui/components/TransactionLedgerCard';
+import {
+  ExcelImportErrorsStep,
+  ExcelImportPickStep,
+  ExcelImportStepChrome,
+  excelImportWizardStyles,
+  pickExcelDocument,
+  useExcelImportWizardFileState,
+} from '@/ui/excel/excelImportWizardShared';
 import {
   colors,
   fonts,
@@ -55,31 +58,24 @@ import {
   space,
 } from '@/ui/theme/tokens';
 
-type Step =
-  | 'pick'
-  | 'validating'
-  | 'errors'
-  | 'preview'
-  | 'committing'
-  | 'success';
-
-type PickedFile = {
-  uri: string;
-  name: string;
-  size: number | null;
-};
-
-const ERROR_EXAMPLES = 5;
-
 export default function ExcelImportScreen() {
   const router = useRouter();
   const { userId } = useDataMode();
   const { showError, noticeDialog } = useNoticeDialog();
 
-  const [step, setStep] = useState<Step>('pick');
-  const [file, setFile] = useState<PickedFile | null>(null);
-  const [errors, setErrors] = useState<ImportRowError[]>([]);
-  const [errorCount, setErrorCount] = useState(0);
+  const {
+    step,
+    setStep,
+    file,
+    setFile,
+    errors,
+    setErrors,
+    errorCount,
+    setErrorCount,
+    resetToPick,
+    clearFileKeepStep,
+  } = useExcelImportWizardFileState();
+
   const [rowCount, setRowCount] = useState(0);
   const [validated, setValidated] = useState<ValidateImportOk | null>(null);
   const [commitResult, setCommitResult] = useState<CommitImportResult | null>(
@@ -93,41 +89,25 @@ export default function ExcelImportScreen() {
     DEFAULT_DATE_DISPLAY_FORMAT,
   );
 
-  const resetToPick = useCallback(() => {
-    setStep('pick');
-    setFile(null);
-    setErrors([]);
-    setErrorCount(0);
-    setRowCount(0);
+  const resetAll = useCallback(() => {
+    resetToPick();
     setValidated(null);
     setCommitResult(null);
-  }, []);
+    setRowCount(0);
+  }, [resetToPick]);
 
   const pickFile = useCallback(async () => {
     try {
-      const result = await DocumentPicker.getDocumentAsync({
-        type: [
-          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-          'application/vnd.ms-excel',
-          'application/octet-stream',
-        ],
-        copyToCacheDirectory: true,
-        multiple: false,
-      });
-      if (result.canceled || !result.assets?.[0]) return;
-      const asset = result.assets[0];
-      setFile({
-        uri: asset.uri,
-        name: asset.name || 'import.xlsx',
-        size: asset.size ?? null,
-      });
+      const picked = await pickExcelDocument();
+      if (!picked) return;
+      setFile(picked);
       setErrors([]);
       setValidated(null);
       setStep('pick');
     } catch (e) {
       showError('Could not open file', e, 'Document picker failed.');
     }
-  }, [showError]);
+  }, [setFile, setErrors, setStep, showError]);
 
   const runValidate = useCallback(async () => {
     if (!file || !userId) return;
@@ -165,7 +145,7 @@ export default function ExcelImportScreen() {
         'Could not read or validate the Excel file.',
       );
     }
-  }, [file, userId, showError]);
+  }, [file, userId, showError, setStep, setErrors, setErrorCount]);
 
   const runCommit = useCallback(async () => {
     if (!validated || !userId) return;
@@ -179,7 +159,7 @@ export default function ExcelImportScreen() {
       setStep('preview');
       showError('Import failed', e, 'Nothing was saved. Please try again.');
     }
-  }, [validated, userId, showError]);
+  }, [validated, userId, showError, setStep]);
 
   const previewLines = useMemo(() => {
     if (!validated) return [];
@@ -211,21 +191,48 @@ export default function ExcelImportScreen() {
   return (
     <Screen edges={['bottom', 'left', 'right']}>
       {step === 'pick' || step === 'validating' ? (
-        <PickStep
+        <ExcelImportPickStep
           file={file}
           validating={step === 'validating'}
+          dropZoneIcon="📑"
+          dropZoneSubtitle={
+            '.xlsx · Transactions sheet only\nUp to 1,000 rows · other sheets ignored'
+          }
+          validatingTitle="Validating all rows…"
+          validatingSubtitle="Zod + domain rules. No rows are written until validation and your confirm both pass."
+          rules={[
+            'Only the Transactions sheet is read (master sheets ignored)',
+            'Account, category, payee names must already exist in the app',
+            'Subcategory must belong to that row’s category',
+            'Dates: YYYY-MM-DD or Excel date cells (not “01/08/26” text)',
+            'One bad row fails the whole file — fix and re-import',
+          ]}
+          spinnerColor={colors.primaryBright}
           onPick={() => void pickFile()}
-          onClear={() => setFile(null)}
+          onClear={() => {
+            clearFileKeepStep();
+            setValidated(null);
+          }}
           onValidate={() => void runValidate()}
           onCancel={() => router.back()}
         />
       ) : null}
 
       {step === 'errors' ? (
-        <ErrorsStep
+        <ExcelImportErrorsStep
           errorCount={errorCount}
-          rowCount={rowCount}
+          errorCountDetail={rowCount > 0 ? ` in ${rowCount} rows` : undefined}
           errors={errors}
+          heroSubtitle="All-or-nothing: fix the file, then pick it again. No partial write, no half ledger."
+          showBlockNote
+          blockNote={
+            <Text style={excelImportWizardStyles.blockNoteText}>
+              <Text style={excelImportWizardStyles.blockNoteStrong}>
+                Entire file blocked.{' '}
+              </Text>
+              Fix the sheet (or re-download Template), then pick the file again.
+            </Text>
+          }
           onRepick={() => void pickFile().then(() => setStep('pick'))}
           onBack={() => setStep('pick')}
         />
@@ -239,7 +246,7 @@ export default function ExcelImportScreen() {
           amountFormat={amountFormat}
           committing={step === 'committing'}
           onConfirm={() => void runCommit()}
-          onCancel={resetToPick}
+          onCancel={resetAll}
         />
       ) : null}
 
@@ -252,223 +259,6 @@ export default function ExcelImportScreen() {
 
       {noticeDialog}
     </Screen>
-  );
-}
-
-function StepChrome({
-  active,
-  label,
-}: {
-  active: number;
-  label: string;
-}) {
-  return (
-    <View>
-      <View style={styles.steps}>
-        {[0, 1, 2].map((i) => (
-          <View
-            key={i}
-            style={[
-              styles.stepDot,
-              i < active && styles.stepDotDone,
-              i === active && styles.stepDotOn,
-            ]}
-          />
-        ))}
-      </View>
-      <Text style={styles.stepLabel}>{label}</Text>
-    </View>
-  );
-}
-
-function PickStep({
-  file,
-  validating,
-  onPick,
-  onClear,
-  onValidate,
-  onCancel,
-}: {
-  file: PickedFile | null;
-  validating: boolean;
-  onPick: () => void;
-  onClear: () => void;
-  onValidate: () => void;
-  onCancel: () => void;
-}) {
-  return (
-    <View style={styles.flex}>
-      <ScrollView
-        contentContainerStyle={styles.scrollPad}
-        showsVerticalScrollIndicator={false}
-      >
-        <StepChrome active={0} label="Step 1 of 3 · Pick file" />
-
-        {!file ? (
-          <AppPressable
-            accessibilityRole="button"
-            accessibilityLabel="Choose Excel file"
-            onPress={onPick}
-            disabled={validating}
-            style={({ pressed }) => [
-              styles.dropZone,
-              pressed && styles.pressed,
-            ]}
-          >
-            <Text style={styles.bigIco}>📑</Text>
-            <Text style={styles.dzTitle}>Choose Excel file</Text>
-            <Text style={styles.dzSub}>
-              .xlsx · Transactions sheet only{'\n'}Up to 1,000 rows · other sheets
-              ignored
-            </Text>
-          </AppPressable>
-        ) : (
-          <View style={styles.fileChip}>
-            <Text style={styles.fileIco}>📗</Text>
-            <View style={styles.fileBody}>
-              <Text style={styles.fileName} numberOfLines={1}>
-                {file.name}
-              </Text>
-              <Text style={styles.fileMeta}>
-                {file.size != null
-                  ? `${Math.max(1, Math.round(file.size / 1024))} KB · ready`
-                  : 'Ready to validate'}
-              </Text>
-            </View>
-            <AppPressable
-              accessibilityRole="button"
-              accessibilityLabel="Clear file"
-              onPress={onClear}
-              disabled={validating}
-              style={styles.fileX}
-            >
-              <Ionicons name="close" size={16} color={colors.textMuted} />
-            </AppPressable>
-          </View>
-        )}
-
-        {validating ? (
-          <View style={styles.validateBox}>
-            <ActivityIndicator size="large" color={colors.primaryBright} />
-            <Text style={styles.vTitle}>Validating all rows…</Text>
-            <Text style={styles.vSub}>
-              Zod + domain rules. No rows are written until validation and your
-              confirm both pass.
-            </Text>
-          </View>
-        ) : null}
-
-        <View style={styles.ruleList}>
-          <Text style={styles.rlTitle}>Before you import</Text>
-          <RuleItem text="Only the Transactions sheet is read (master sheets ignored)" />
-          <RuleItem text="Account, category, payee names must already exist in the app" />
-          <RuleItem text="Subcategory must belong to that row’s category" />
-          <RuleItem text="Dates: YYYY-MM-DD or Excel date cells (not “01/08/26” text)" />
-          <RuleItem text="One bad row fails the whole file — fix and re-import" />
-        </View>
-      </ScrollView>
-
-      <View style={styles.footer}>
-        <Button
-          label="Validate file"
-          variant="primary"
-          disabled={!file || validating}
-          loading={validating}
-          onPress={onValidate}
-        />
-        <Button
-          label="Cancel"
-          variant="secondary"
-          disabled={validating}
-          onPress={onCancel}
-        />
-      </View>
-    </View>
-  );
-}
-
-function RuleItem({ text }: { text: string }) {
-  return (
-    <View style={styles.ruleItem}>
-      <Text style={styles.ruleCheck}>✓</Text>
-      <Text style={styles.ruleText}>{text}</Text>
-    </View>
-  );
-}
-
-function ErrorsStep({
-  errorCount,
-  rowCount,
-  errors,
-  onRepick,
-  onBack,
-}: {
-  errorCount: number;
-  rowCount: number;
-  errors: ImportRowError[];
-  onRepick: () => void;
-  onBack: () => void;
-}) {
-  const examples = errors.slice(0, ERROR_EXAMPLES);
-  const more = errorCount - examples.length;
-
-  return (
-    <View style={styles.flex}>
-      <ScrollView
-        contentContainerStyle={styles.scrollPad}
-        showsVerticalScrollIndicator={false}
-      >
-        <StepChrome active={1} label="Step 2 of 3 · Validation failed" />
-
-        <View style={styles.errorHero}>
-          <Text style={styles.errorHeroTitle}>Nothing was imported</Text>
-          <Text style={styles.errorHeroSub}>
-            All-or-nothing: fix the file, then pick it again. No partial write,
-            no half ledger.
-          </Text>
-          <View style={styles.errorCountPill}>
-            <Text style={styles.errorCountText}>
-              ⚠ {errorCount} error{errorCount === 1 ? '' : 's'}
-              {rowCount > 0 ? ` in ${rowCount} rows` : ''}
-            </Text>
-          </View>
-        </View>
-
-        {examples.map((err, i) => (
-          <View key={`${err.excelRow}-${err.column}-${i}`} style={styles.errorCard}>
-            <View style={styles.ecRow}>
-              <Text style={styles.ecLabel}>Excel row</Text>
-              <Text style={styles.ecVal}>{err.excelRow}</Text>
-            </View>
-            <View style={styles.ecRow}>
-              <Text style={styles.ecLabel}>Column</Text>
-              <View style={styles.colPill}>
-                <Text style={styles.colPillText}>{err.column}</Text>
-              </View>
-            </View>
-            <Text style={styles.ecMsg}>{err.message}</Text>
-          </View>
-        ))}
-
-        {more > 0 ? (
-          <Text style={styles.errorMore}>
-            + {more} more error{more === 1 ? '' : 's'} not shown
-          </Text>
-        ) : null}
-
-        <View style={styles.blockNote}>
-          <Text style={styles.blockNoteText}>
-            <Text style={styles.blockNoteStrong}>Entire file blocked. </Text>
-            Fix the sheet (or re-download Template), then pick the file again.
-          </Text>
-        </View>
-      </ScrollView>
-
-      <View style={styles.footer}>
-        <Button label="Pick fixed file" variant="primary" onPress={onRepick} />
-        <Button label="Back" variant="secondary" onPress={onBack} />
-      </View>
-    </View>
   );
 }
 
@@ -497,7 +287,7 @@ function PreviewStep({
 
   const ListHeader = (
     <View style={styles.previewHeader}>
-      <StepChrome active={1} label="Step 2 of 3 · Preview" />
+      <ExcelImportStepChrome active={1} label="Step 2 of 3 · Preview" />
       <View style={styles.previewHero}>
         <Text style={styles.previewHeroTitle}>Ready to import</Text>
         <Text style={styles.previewHeroSub}>
@@ -523,7 +313,7 @@ function PreviewStep({
   );
 
   return (
-    <View style={styles.flex}>
+    <View style={excelImportWizardStyles.flex}>
       <LedgerDaySectionList
         sections={sections}
         keyExtractor={(item) => item.id}
@@ -562,7 +352,7 @@ function PreviewStep({
         )}
       />
 
-      <View style={styles.footer}>
+      <View style={excelImportWizardStyles.footer}>
         <Button
           label={committing ? 'Importing…' : 'Confirm import'}
           variant="success"
@@ -594,7 +384,7 @@ function SuccessStep({
       : `${result.firstDisplayId} → ${result.lastDisplayId}`;
 
   return (
-    <View style={styles.flex}>
+    <View style={excelImportWizardStyles.flex}>
       <ScrollView contentContainerStyle={styles.successPad}>
         <View style={styles.successRing}>
           <Text style={styles.successCheck}>✓</Text>
@@ -615,7 +405,7 @@ function SuccessStep({
           />
         </View>
       </ScrollView>
-      <View style={styles.footer}>
+      <View style={excelImportWizardStyles.footer}>
         <Button label="Done" variant="primary" onPress={onDone} />
       </View>
     </View>
@@ -697,285 +487,11 @@ function SuccessRow({
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  scrollPad: {
-    paddingBottom: space[24],
-  },
   listContent: {
     paddingBottom: space[24],
   },
   previewHeader: {
     paddingBottom: space[4],
-  },
-  steps: {
-    flexDirection: 'row',
-    gap: 6,
-    paddingHorizontal: layout.screenHorizontalPadding,
-    paddingBottom: space[10],
-  },
-  stepDot: {
-    flex: 1,
-    height: 4,
-    borderRadius: radii.pill,
-    backgroundColor: 'rgba(255,255,255,0.08)',
-  },
-  stepDotOn: {
-    backgroundColor: colors.primaryBright,
-  },
-  stepDotDone: {
-    backgroundColor: 'rgba(61,130,255,0.45)',
-  },
-  stepLabel: {
-    paddingHorizontal: layout.screenHorizontalPadding,
-    paddingBottom: space[10],
-    fontFamily: fonts.bold,
-    fontSize: fontSize.xs,
-    letterSpacing: 0.4,
-    textTransform: 'uppercase',
-    color: colors.textMuted,
-  },
-  dropZone: {
-    marginHorizontal: layout.screenHorizontalPadding,
-    marginBottom: space[16],
-    paddingVertical: 28,
-    paddingHorizontal: 18,
-    borderRadius: radii.card,
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: 'rgba(61,130,255,0.45)',
-    backgroundColor: 'rgba(28,108,255,0.08)',
-    alignItems: 'center',
-  },
-  pressed: { opacity: 0.9 },
-  bigIco: {
-    fontSize: 40,
-    marginBottom: 10,
-    textAlign: 'center',
-    width: '100%',
-  },
-  dzTitle: {
-    fontFamily: fonts.bold,
-    fontSize: fontSize.lg,
-    color: colors.textPrimary,
-    textAlign: 'center',
-    width: '100%',
-  },
-  dzSub: {
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.sm,
-    color: colors.textMuted,
-    marginTop: 6,
-    textAlign: 'center',
-    lineHeight: 18,
-    width: '100%',
-  },
-  fileChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[12],
-    marginHorizontal: layout.screenHorizontalPadding,
-    marginBottom: space[16],
-    padding: space[14],
-    borderRadius: radii.sm,
-    borderWidth: 1,
-    borderColor: 'rgba(28,108,255,0.35)',
-    backgroundColor: colors.primarySoft,
-  },
-  fileIco: { fontSize: 28 },
-  fileBody: { flex: 1, minWidth: 0 },
-  fileName: {
-    fontFamily: fonts.bold,
-    fontSize: fontSize.body,
-    color: colors.textPrimary,
-  },
-  fileMeta: {
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.xs,
-    color: colors.textMuted,
-    marginTop: 2,
-  },
-  fileX: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: colors.strokeStrong,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  validateBox: {
-    marginHorizontal: layout.screenHorizontalPadding,
-    marginBottom: space[16],
-    padding: space[20],
-    borderRadius: radii.card,
-    borderWidth: 1,
-    borderColor: colors.strokeStrong,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-  },
-  vTitle: {
-    fontFamily: fonts.bold,
-    fontSize: fontSize.body,
-    color: colors.textPrimary,
-    marginTop: space[14],
-  },
-  vSub: {
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.sm,
-    color: colors.textMuted,
-    marginTop: 6,
-    textAlign: 'center',
-    lineHeight: 18,
-  },
-  ruleList: {
-    marginHorizontal: layout.screenHorizontalPadding,
-    padding: space[14],
-    borderRadius: radii.sm,
-    borderWidth: 1,
-    borderColor: colors.stroke,
-    backgroundColor: 'rgba(0,0,0,0.15)',
-  },
-  rlTitle: {
-    fontFamily: fonts.bold,
-    fontSize: fontSize.xs,
-    letterSpacing: 0.5,
-    textTransform: 'uppercase',
-    color: colors.textMuted,
-    marginBottom: space[10],
-  },
-  ruleItem: {
-    flexDirection: 'row',
-    gap: 10,
-    paddingVertical: 6,
-  },
-  ruleCheck: {
-    color: colors.moneyPositive,
-    fontFamily: fonts.bold,
-  },
-  ruleText: {
-    flex: 1,
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.sm,
-    color: colors.textSoft,
-    lineHeight: 18,
-  },
-  footer: {
-    paddingHorizontal: layout.screenHorizontalPadding,
-    paddingTop: space[12],
-    paddingBottom: space[16],
-    gap: space[10],
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.strokeStrong,
-    backgroundColor: colors.background,
-  },
-  errorHero: {
-    marginHorizontal: layout.screenHorizontalPadding,
-    marginBottom: space[14],
-    padding: space[16],
-    borderRadius: radii.card,
-    borderWidth: 1,
-    borderColor: 'rgba(255,122,138,0.4)',
-    backgroundColor: colors.dangerSoft,
-  },
-  errorHeroTitle: {
-    fontFamily: fonts.bold,
-    fontSize: fontSize.lg,
-    color: colors.moneyNegative,
-  },
-  errorHeroSub: {
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.sm,
-    color: colors.textSoft,
-    marginTop: 6,
-    lineHeight: 18,
-  },
-  errorCountPill: {
-    alignSelf: 'flex-start',
-    marginTop: space[12],
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: radii.pill,
-    backgroundColor: 'rgba(255,122,138,0.18)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,122,138,0.4)',
-  },
-  errorCountText: {
-    fontFamily: fonts.bold,
-    fontSize: fontSize.sm,
-    color: colors.moneyNegative,
-  },
-  errorCard: {
-    marginHorizontal: layout.screenHorizontalPadding,
-    marginBottom: space[10],
-    padding: space[14],
-    borderRadius: radii.sm,
-    borderWidth: 1,
-    borderColor: colors.strokeStrong,
-    backgroundColor: colors.surface,
-  },
-  ecRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  ecLabel: {
-    fontFamily: fonts.bold,
-    fontSize: fontSize.xs,
-    letterSpacing: 0.4,
-    textTransform: 'uppercase',
-    color: colors.textMuted,
-  },
-  ecVal: {
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.sm,
-    color: colors.textSoft,
-  },
-  colPill: {
-    paddingVertical: 3,
-    paddingHorizontal: 8,
-    borderRadius: radii.pill,
-    backgroundColor: 'rgba(160,120,30,0.22)',
-    borderWidth: 1,
-    borderColor: 'rgba(200,160,50,0.4)',
-  },
-  colPillText: {
-    fontFamily: fonts.bold,
-    fontSize: fontSize.xs,
-    color: colors.btnWarningLabel,
-  },
-  ecMsg: {
-    fontFamily: fonts.bold,
-    fontSize: fontSize.body,
-    color: colors.textPrimary,
-    lineHeight: 20,
-    marginTop: 4,
-  },
-  errorMore: {
-    marginHorizontal: layout.screenHorizontalPadding,
-    textAlign: 'center',
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.sm,
-    color: colors.textMuted,
-  },
-  blockNote: {
-    marginHorizontal: layout.screenHorizontalPadding,
-    marginTop: space[16],
-    padding: space[12],
-    borderRadius: radii.sm,
-    backgroundColor: 'rgba(255,255,255,0.03)',
-    borderWidth: 1,
-    borderColor: colors.stroke,
-  },
-  blockNoteText: {
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.sm,
-    color: colors.textSoft,
-    lineHeight: 18,
-  },
-  blockNoteStrong: {
-    color: colors.textPrimary,
-    fontFamily: fonts.bold,
   },
   previewHero: {
     marginHorizontal: layout.screenHorizontalPadding,

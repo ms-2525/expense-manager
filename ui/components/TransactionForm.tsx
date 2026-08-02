@@ -164,11 +164,13 @@ type TransactionFormProps = {
   /**
    * Persist only — do not navigate. Form leaves after resolve via onCancel/goBack.
    * Second arg is the attachment draft to commit after the transaction row exists.
+   * Optional `warning`: row saved but something secondary failed (e.g. attachments);
+   * form shows a notice then leaves — caller must not delete the saved row.
    */
   onSubmit: (
     input: TransactionInput,
     attachmentDraft: import('@/domain/attachments').AttachmentDraftItem[],
-  ) => Promise<void>;
+  ) => Promise<void | { warning?: string }>;
   onCancel?: () => void;
   onDelete?: () => void;
   deleting?: boolean;
@@ -374,6 +376,7 @@ export function TransactionForm({
   );
   const baselineRef = useRef(values);
   const [localError, setLocalError] = useState<string | null>(null);
+  const [postSaveWarning, setPostSaveWarning] = useState<string | null>(null);
   const [calcOpen, setCalcOpen] = useState(false);
   const [attachmentDraft, setAttachmentDraft] = useState<AttachmentDraftItem[]>(
     initialAttachmentDraft,
@@ -705,9 +708,13 @@ export function TransactionForm({
         dateDisplayFormat,
         amountDisplayFormat,
       );
-      await onSubmit(input, attachmentDraftRef.current);
+      const result = await onSubmit(input, attachmentDraftRef.current);
       attachmentsCommittedRef.current = true;
       leave.allowLeaveOnce();
+      if (result?.warning) {
+        setPostSaveWarning(result.warning);
+        return;
+      }
       leaveAfterMutation(() => {
         if (onCancel) onCancel();
         else navigation.goBack();
@@ -717,6 +724,14 @@ export function TransactionForm({
         e instanceof Error ? e.message : 'Could not save. Please try again.';
       setLocalError(message);
     }
+  }
+
+  function finishAfterPostSaveWarning() {
+    setPostSaveWarning(null);
+    leaveAfterMutation(() => {
+      if (onCancel) onCancel();
+      else navigation.goBack();
+    });
   }
 
   function handleCancel() {
@@ -1125,6 +1140,15 @@ export function TransactionForm({
         title={localError != null ? 'Check your details' : 'Could not complete'}
         message={displayError ?? ''}
         onCancel={dismissError}
+      />
+
+      <WarningDialog
+        visible={postSaveWarning != null}
+        mode="notice"
+        tone="warning"
+        title="Transaction saved"
+        message={postSaveWarning ?? ''}
+        onCancel={finishAfterPostSaveWarning}
       />
 
       <UnsavedChangesDialog

@@ -11,6 +11,12 @@ describe('parseCashbackPercentToBp', () => {
 describe('buildTransactionInput', () => {
   const subs = [{ id: 'sub-1', categoryId: 'cat-exp' }];
 
+  const baseValues = {
+    linkedTransactionId: null as string | null,
+    linkedTransactionLabel: null as string | null,
+    isReconciled: false,
+  };
+
   it('builds expense with one amount role', () => {
     const input = buildTransactionInput(
       {
@@ -27,6 +33,7 @@ describe('buildTransactionInput', () => {
         tagIds: ['t1'],
         remarks: 'lunch',
         cashbackPercent: '',
+        ...baseValues,
       },
       subs,
       'DD-MM-YYYY',
@@ -57,6 +64,7 @@ describe('buildTransactionInput', () => {
         tagIds: [],
         remarks: '',
         cashbackPercent: '',
+        ...baseValues,
       },
       subs,
     );
@@ -80,6 +88,7 @@ describe('buildTransactionInput', () => {
         tagIds: [],
         remarks: '',
         cashbackPercent: '',
+        ...baseValues,
       }),
     ).toThrow(/different/i);
   });
@@ -99,6 +108,7 @@ describe('buildTransactionInput', () => {
       tagIds: [],
       remarks: '',
       cashbackPercent: '',
+      ...baseValues,
     });
     expect(input.expenseAmountMinor).toBe(-5000);
     expect(input.transactionTime).toBe('14:00');
@@ -119,6 +129,7 @@ describe('buildTransactionInput', () => {
       tagIds: [],
       remarks: '',
       cashbackPercent: '',
+      ...baseValues,
     });
     expect(input.transactionTime).toBe('09:05');
   });

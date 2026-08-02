@@ -13,14 +13,13 @@ import {
   useRouter,
   type Href,
 } from 'expo-router';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import {
   ActivityIndicator,
   FlatList,
   Platform,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
-  SectionList,
   StyleSheet,
   Text,
   View,
@@ -125,7 +124,9 @@ export default function AccountLedgerScreen() {
   );
   const [recentLimit, setRecentLimit] = useState(RECENT_TXN_PAGE_SIZE);
   const [showScrollTop, setShowScrollTop] = useState(false);
-  const scrollRef = useRef<FlatList | SectionList>(null);
+  const scrollRef = useRef<{
+    scrollToOffset?: (opts: { offset: number; animated?: boolean }) => void;
+  } | null>(null);
 
   const load = useCallback(async () => {
     if (!userId || !id) {
@@ -517,7 +518,7 @@ export default function AccountLedgerScreen() {
         {showMonthList ? (
           <MotionScene sceneKey="months-hub">
           <FlatList
-            ref={scrollRef}
+            ref={scrollRef as RefObject<FlatList>}
             style={styles.listFlex}
             data={monthSummaries}
             keyExtractor={(m) => m.yearMonth}

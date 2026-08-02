@@ -1,4 +1,4 @@
-import { type Href, type Router } from 'expo-router';
+import { router, type Href } from 'expo-router';
 import { memo } from 'react';
 import { View } from 'react-native';
 
@@ -13,7 +13,7 @@ type SmsInboxHeaderActionsProps = {
   pending: number;
   onCancelAll: () => void;
   onRefresh: () => void;
-  router: Router;
+  router: typeof router;
 };
 
 /** Memoized stack header actions — stable across subtitle updates. */

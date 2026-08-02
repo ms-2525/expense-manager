@@ -2,10 +2,10 @@
 
 **Product:** Personal Expense / Finance Manager (working title)  
 **Audience:** Individuals — salaried and personal finance users (**not** businesses)  
-**Document version:** 4.24  
-**Status:** **Phase A core largely shipped** — stack locked; schema v16 + UI system (§27–§28). Shipped as-built (see `docs/IMPLEMENTATION.md`): accounts E2E, display prefs, masters + scope, emoji icons, list order, **amount calculator**, Settings IA (Data / Display / Masters / Intelligence / Coming soon), tab bar **Home · Transactions · Settings**, transactions/transfers/ledger/search, **Excel** (transactions + **masters** import/export), **recurring** + catch-up, **full backup** (`.embackup`), **transaction file attachments**, and **SMS Helper (Android)** pulled forward from Phase B. Still open: Online auth/sync, freemium paywall, App PIN, web UI.  
+**Document version:** 4.25  
+**Status:** **Phase A core largely shipped** — stack locked; schema v16 + UI system (§27–§28). Shipped as-built (see `docs/IMPLEMENTATION.md`): accounts E2E, display prefs, masters + scope, emoji icons, list order, **amount calculator**, Settings IA (Data / Display / Masters / Intelligence / **Security**), tab bar **Home · Transactions · Settings**, transactions/transfers/ledger/search, **Excel** (transactions + **masters** import/export), **recurring** + catch-up, **full backup** (`.embackup`), **transaction file attachments**, **SMS Helper (Android)**, and **App PIN** (4-digit local lock). Still open: Online auth/sync, freemium paywall, web UI.  
 **Author:** Product owner (non-coder) + AI-assisted specification  
-**Supersedes:** old `AI_Personal_Finance_OS_PRD_V2.docx` (removed; historical only); earlier drafts v4.0–v4.23 of this file; former satellites `PRD-sms.md` (now §29), `PRD-attachments.md` (now §30), `design-app.md` (now §31), `design-auth.md` (now §32)  
+**Supersedes:** old `AI_Personal_Finance_OS_PRD_V2.docx` (removed; historical only); earlier drafts v4.0–v4.24 of this file; former satellites `PRD-sms.md` (now §29), `PRD-attachments.md` (now §30), `design-app.md` (now §31), `design-auth.md` (now §32)  
 
 
 **How this document is written (skills applied):**
@@ -329,7 +329,7 @@ Vocabulary: **module** (interface + implementation), **interface** (everything a
 | Mode in AsyncStorage **and** `user_profile.data_mode` | Dual sources for mode | Ticket 11 / profile-as-authority |
 | Online mode selectable but not cloud-wired | Dishonest “Online” until cloud ships | Ticket 11 |
 | Freemium stubs unlimited | No real create paywall yet | Ticket 12 |
-| App PIN Coming soon | No lock screen | Ticket 13 |
+| Online mode selectable but not cloud-wired | Dishonest “Online” until cloud ships | Ticket 11 |
 
 ---
 
@@ -436,7 +436,8 @@ Charts, **CC statement visualization only**, budgets. (Attachments moved forward
 
 ### Later cross-cutting
 
-Web UI, multi-device edit, offline-edit outbox, freemium paywall, App PIN.  
+Web UI, multi-device edit, offline-edit outbox, freemium paywall.  
+(**App PIN shipped** — ticket **12A** / §17.)  
 **Excel masters import/export** — product-locked in §14 and **shipped** (as-built: `docs/IMPLEMENTATION.md` §5.4a).
 
 ---
@@ -943,9 +944,9 @@ Exact labels can be polished; **structure** is locked:
 | | | **Payees** | CRUD + list order + emoji |
 | | | Master scope | Five Global / Account-wise switches (cat+sub paired) |
 | **Intelligence** | Accent **purple** `#c084fc` | **Recurring** | Template list + add/edit/pause/stop (ticket **10**). **Only** place to create templates in Phase A |
-| | | **SMS Helper** | Keyword setup + Full Rescan — **Phase B** (**§29**); same group as Recurring (see `prototype/sms-helper/`) |
-| **Coming soon** | Accent **pink** `#ff33aa` | App PIN | Muted tiles until shipped |
-| **Danger zone** *(later)* | Accent **red** | Wipe / delete | Warning flows |
+| | | **SMS Helper** | Keyword setup + Full Rescan — **§29** (Android; shipped); same group as Recurring |
+| **Security** | Accent **pink** `#ff33aa` | **App PIN** | Optional 4-digit local lock — **shipped** (ticket **12A** / §17). Off/On tile → `/settings/app-pin` |
+| **Danger zone** *(later)* | Accent **red** | Wipe / delete cloud | Warning flows (Online) |
 
 **Subcategories:** not a root Settings tile. Reach via Categories row affordance or `/settings/subcategories` (optional `?categoryId=` to scroll/highlight parent). Manage UI is **grouped by parent category** (category boxes; drag within parent only).
 
@@ -1280,8 +1281,8 @@ No second ledger. Use billing day, due day, credit limit + sum txs in date windo
 |------|------|
 | UI language | English only |
 | User text | Any language |
-| Auth | Email/password (Online) |
-| PIN | Optional |
+| Auth | Email/password (Online) — **not shipped** |
+| **App PIN** | **Optional** local **4-digit** numeric PIN. Hash only in `user_profile.pin_hash` (null = Off). **Lock on every cold start and every return to foreground.** Set = enter twice; Change / Turn off require current PIN while unlocked. **Forgot PIN** = two warnings → wipe all local data → PIN Off (urge backup). **No biometrics** in this slice. Full backup must **not** restore an old PIN onto the device silently. Prototype: `prototype/app-pin/`. As-built: `docs/IMPLEMENTATION.md` §5.4c / ticket **12A** |
 | **UI system** | **§28** (canonical). Inspiration only: **§31**, **§32** |
 | **Font** | **Manrope** (all Phase A UI) |
 | Default currency symbol | ₹ |
@@ -1304,8 +1305,9 @@ No second ledger. Use billing day, due day, credit limit + sum txs in date windo
 | **New / Edit account** | `/accounts/new`, `/accounts/[id]/edit` | Form (§28.14); stack title only |
 | Transaction form/list/detail | later | §10.4b / §10.12 / §28.16 |
 | Settings → **Intelligence → Recurring** | `/settings/recurring` (+ form routes) | Template CRUD / pause / stop only (ticket **10**) |
-| Settings → Intelligence → SMS Helper | later | Phase B — **§29** |
-| Excel | Settings → Data → Backup & Restore → Excel | §14 v4.22 · ticket **17** (masters import wizard + finish hub); sample `docs/samples/ExpenseManager-excel-template-v4.21.xlsx` · prototype `prototype/excel-masters/` |
+| Settings → Intelligence → SMS Helper | `/settings/sms-helper` | **§29** (Android; shipped) |
+| Settings → **Security → App PIN** | `/settings/app-pin` | Optional 4-digit lock (ticket **12A** / §17) |
+| Excel | Settings → Data → Backup & Restore → Excel | §14 · ticket **17** (masters import wizard + finish hub); sample `docs/samples/ExpenseManager-excel-template-v4.21.xlsx` · prototype `prototype/excel-masters/` |
 
 **Tab bar (locked for Phase A shipping UI):** Home · Settings. **Not** Accounts. Future: Home · Settings · CC Tracker.
 
@@ -1529,7 +1531,8 @@ Budgets, **SMS helper** (product locked for Phase B — **§29**), AI chat, web 
 | **4.17** | **Codebase-design + masters UI as-built** — **§6.4 module depth map** (deep vs thin seams, planned modules, design debts). Masters manage lists **shipped** (categories, grouped subcategories, modes, tags, payees). **Unified emoji icons** (`EmojiIconField`, `ui/emoji`, schema **v6**). Settings IA tiles for all masters. Subcategories **grouped-by-parent** manage screen. Component map: `CenteredOverlay`, `useManageSortableList`, `ManageSortableList`, `moneyFlow` tokens. design-app + UI_DECISIONS + IMPLEMENTATION aligned. |
 | **4.18** | **List order A→Z = drag persist path (app-wide)** — §12.9 implementation rule: `planAlphabeticalListOrder` → paint immediately → dense `reorder` (same SQL as drag); no entity-only “wait on SQLite then re-list” A→Z. `useManageSortableList` injects `getSortKey` + optional partition (category kind All; subcategory parent). Cashback sort key = numeric percent. §6.4 / §28.4 / IMPLEMENTATION aligned. |
 | **4.19** | **Recurring IA + Intelligence Settings group** — §12.10 / §13.1a / §28.7: **Intelligence** (purple) holds **Recurring** (Phase A ticket **10**) and **SMS Helper** (Phase B). Template create/edit = **Settings only** (no make-from-existing-tx in Phase A). Catch-up remains full-screen modal, not a Settings tile. Aligns with `prototype/sms-helper/` Settings layout. |
-| **4.24** | **Single consolidated PRD** — merged former §29 → **§29**, §30 → **§30**, `design-app.md` → **§31**, `design-auth.md` → **§32**. Satellite PRDs retired (stub redirects only). §0 policy = one file. |
+| **4.24** | **Single consolidated PRD** — merged former `PRD-sms.md` → **§29**, `PRD-attachments.md` → **§30**, `design-app.md` → **§31**, `design-auth.md` → **§32**. Satellite PRDs retired (stub redirects only). §0 policy = one file. |
+| **4.25** | **App PIN shipped (12A)** — §12.10 / §17 / §18 / §28.7: Coming soon → **Security** group; 4-digit local lock every foreground; forgot wipe; `pin_hash`; no biometrics. |
 
 ---
 
@@ -2205,10 +2208,10 @@ Matches **§12.10**.
 |------|--------|
 | **Layout** | Scroll: group labels + card of tiles. |
 | **Tile** | Leading icon well (section accent) · title · trailing summary · chevron if navigable. |
-| **Section accent** | Data=blue, Display=orange, Masters=green, **Intelligence=purple**, Coming soon=pink (`settingsSectionAccents`). Label color + left accent bar + icon soft fill + border tint. |
+| **Section accent** | Data=blue, Display=orange, Masters=green, **Intelligence=purple**, **Security=pink** (`settingsSectionAccents`). Label color + left accent bar + icon soft fill + border tint. |
 | **Forbidden on root** | Expanded radios, full master tables, multi-option dumps. |
 | **Detail** | Stack push; header = tile title. |
-| **Muted tiles** | Coming soon / non-navigable: reduced opacity; no chevron. |
+| **Muted tiles** | Non-navigable only: reduced opacity; no chevron. (App PIN is navigable.) |
 
 ---
 
@@ -2242,7 +2245,7 @@ Matches **§12.10**.
 |--|--|
 | **Entry** | Tab Settings |
 | **Chrome** | `AppHeader` title **Settings** |
-| **Groups** | Data · Display · Masters · **Intelligence** · Coming soon (§28.7 accents) |
+| **Groups** | Data · Display · Masters · **Intelligence** · **Security** (§28.7 accents) |
 | **Masters tiles (shipped)** | Accounts · Account types · Categories · Payment modes · Tags · Payees — each with **count summary** + chevron |
 | **Intelligence tiles** | **Recurring** (ticket **10**); **SMS Helper** (Phase B — hide on iOS per SMS PRD) |
 | **Not on root** | Subcategories (nested under Categories); catch-up review (modal only) |

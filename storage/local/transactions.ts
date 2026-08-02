@@ -38,6 +38,7 @@ import type { AppDatabase } from './db';
 import { runDbWrite, withDbTransaction } from './dbWrite';
 import { newId, nowIso } from './ids';
 import { normalizeOptionalText } from './normalizeOptionalText';
+import { clearSmsFingerprintsForTransaction } from './smsHelper';
 import { getSubcategory } from './subcategories';
 
 export type { TransactionType } from '@/domain/transactions';
@@ -886,6 +887,9 @@ export async function deleteTransaction(
         userId,
         transactionId,
       );
+
+      // Before txn DELETE (FK SET NULL) — free SMS so it can reappear.
+      await clearSmsFingerprintsForTransaction(db, userId, transactionId);
 
       const result = await db.runAsync(
         `DELETE FROM transactions WHERE id = ? AND user_id = ?`,

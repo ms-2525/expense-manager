@@ -10,6 +10,7 @@ import { AppPressable } from '@/ui/components/AppPressable';
 
 import { type DataMode } from '@/storage/mode/dataMode';
 import { useDataMode } from '@/storage/mode/DataModeContext';
+import { SHOW_DATA_MODE_ONBOARDING } from '@/storage/mode/dataModeFlags';
 import { Button } from '@/ui/components/Button';
 import { Screen } from '@/ui/components/Screen';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
@@ -52,6 +53,12 @@ export default function OnboardingScreen() {
         <ActivityIndicator size="large" color={colors.primary} />
       </View>
     );
+  }
+
+  // Picker hidden (Offline-only product): keep this screen for later Online,
+  // but never show it — bounce to tabs (bootstrap already saved offline).
+  if (!SHOW_DATA_MODE_ONBOARDING) {
+    return <Redirect href={'/(tabs)' as Href} />;
   }
 
   // Mode is chosen once — no casual re-onboarding (§7). Home tab is default.

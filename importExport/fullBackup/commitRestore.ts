@@ -1,9 +1,18 @@
 /**
  * Atomic full-replace restore from validated `.embackup` (ticket 15).
+ *
+ * Ledger replace is the commit boundary. Mode-gate sync is best-effort after
+ * SQL success — callers must not tell the user “data unchanged” if this
+ * function returns (ledger already replaced).
  */
 
 import type { AppDatabase } from '@/storage/local';
 import { runDbWrite, withDbTransaction } from '@/storage/local';
+import {
+  setDataMode,
+  type DataMode,
+} from '@/storage/mode/dataMode';
+import { SHOW_DATA_MODE_ONBOARDING } from '@/storage/mode/dataModeFlags';
 
 import {
   applyProfileExclusions,
@@ -26,11 +35,24 @@ function toBindValue(v: unknown): string | number | null {
   return JSON.stringify(v);
 }
 
+function resolveRestoredDataMode(profile: Record<string, unknown>): DataMode {
+  // While Online is hidden, always keep the AsyncStorage gate on offline.
+  if (!SHOW_DATA_MODE_ONBOARDING) return 'offline';
+  return profile.data_mode === 'online' ? 'online' : 'offline';
+}
+
+export type CommitRestoreResult = {
+  /** SQLite body was replaced successfully. */
+  ledgerRestored: true;
+  /** AsyncStorage em:data_mode was updated to match profile. */
+  modeGateSynced: boolean;
+};
+
 export async function commitRestore(
   db: AppDatabase,
   deviceUserId: string,
   file: FullBackupFileV1,
-): Promise<void> {
+): Promise<CommitRestoreResult> {
   const backupUserId = resolveBackupUserId(file.tables);
   if (!backupUserId) {
     throw new Error('Backup is missing user_profile.');
@@ -47,13 +69,26 @@ export async function commitRestore(
     user_profile: [applyProfileExclusions(profileRow, txnCount)],
   };
 
+  const gateMode = resolveRestoredDataMode(tables.user_profile![0]!);
+  // Keep profile.data_mode aligned with the AsyncStorage gate we will write.
+  if (!SHOW_DATA_MODE_ONBOARDING) {
+    tables = {
+      ...tables,
+      user_profile: [{ ...tables.user_profile![0]!, data_mode: 'offline' }],
+    };
+  }
+
+  // FK pragma must run in autocommit — changes inside an open txn are ignored.
   await runDbWrite(async () => {
-    await withDbTransaction(db, async () => {
-      await db.execAsync('PRAGMA foreign_keys = OFF');
-      try {
+    await db.execAsync('PRAGMA foreign_keys = OFF');
+    try {
+      await withDbTransaction(db, async () => {
         for (const table of DELETE_ORDER) {
           if (table === 'user_profile') continue;
-          await db.runAsync(`DELETE FROM ${table} WHERE user_id = ?`, deviceUserId);
+          await db.runAsync(
+            `DELETE FROM ${table} WHERE user_id = ?`,
+            deviceUserId,
+          );
         }
 
         await updateProfile(db, deviceUserId, tables.user_profile![0]!);
@@ -69,11 +104,21 @@ export async function commitRestore(
             await db.runAsync(sql, ...values);
           }
         }
-      } finally {
-        await db.execAsync('PRAGMA foreign_keys = ON');
-      }
-    });
+      });
+    } finally {
+      await db.execAsync('PRAGMA foreign_keys = ON');
+    }
   });
+
+  // After this point the ledger is the backup. Gate sync must not undo that fact.
+  let modeGateSynced = true;
+  try {
+    await setDataMode(gateMode);
+  } catch {
+    modeGateSynced = false;
+  }
+
+  return { ledgerRestored: true, modeGateSynced };
 }
 
 async function updateProfile(

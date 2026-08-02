@@ -15,6 +15,7 @@ import {
   getDataMode,
   setDataMode as persistDataMode,
 } from './dataMode';
+import { SHOW_DATA_MODE_ONBOARDING } from './dataModeFlags';
 
 type DataModeContextValue = {
   mode: DataMode | null;
@@ -31,11 +32,25 @@ export function DataModeProvider({ children }: { children: ReactNode }) {
   const [userId, setUserId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
+  const saveMode = useCallback(async (next: DataMode) => {
+    await persistDataMode(next);
+    const { userId: id } = await initializeLocalDatabase(next);
+    setMode(next);
+    setUserId(id);
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        const stored = await getDataMode();
+        let stored = await getDataMode();
+        // First launch while picker is hidden: auto-Offline (keep onboarding code).
+        if (!SHOW_DATA_MODE_ONBOARDING) {
+          if (stored == null || stored !== 'offline') {
+            await persistDataMode('offline');
+            stored = 'offline';
+          }
+        }
         if (stored) {
           const { userId: id } = await initializeLocalDatabase(stored);
           if (!cancelled) {
@@ -60,13 +75,6 @@ export function DataModeProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, []);
-
-  const saveMode = useCallback(async (next: DataMode) => {
-    await persistDataMode(next);
-    const { userId: id } = await initializeLocalDatabase(next);
-    setMode(next);
-    setUserId(id);
   }, []);
 
   const value = useMemo(

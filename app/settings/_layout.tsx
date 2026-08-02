@@ -98,6 +98,7 @@ export default function SettingsStackLayout() {
         options={{ title: 'All attachments' }}
       />
       <Stack.Screen name="sms-helper" options={{ title: 'SMS Helper' }} />
+      <Stack.Screen name="app-pin" options={{ title: 'App PIN' }} />
       <Stack.Screen name="recurring" options={{ title: 'Recurring' }} />
       <Stack.Screen
         name="recurring-new"

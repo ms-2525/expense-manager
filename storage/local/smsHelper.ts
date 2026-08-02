@@ -498,6 +498,48 @@ export async function clearSmsFingerprintAdded(
   );
 }
 
+/**
+ * Hard-delete of a transaction — drop linked `added` fingerprints so the SMS
+ * can reappear after Full Rescan / next sync (ON DELETE SET NULL alone leaves
+ * state='added' and hides the message forever).
+ */
+export async function clearSmsFingerprintsForTransaction(
+  db: AppDatabase,
+  userId: string,
+  transactionId: string,
+): Promise<void> {
+  await db.runAsync(
+    `DELETE FROM sms_fingerprint_state
+     WHERE user_id = ? AND transaction_id = ? AND state = 'added'`,
+    userId,
+    transactionId,
+  );
+}
+
+/**
+ * Account delete cascade — free fingerprints for every txn about to be removed.
+ */
+export async function clearSmsFingerprintsForAccountTransactions(
+  db: AppDatabase,
+  userId: string,
+  accountId: string,
+): Promise<void> {
+  await db.runAsync(
+    `DELETE FROM sms_fingerprint_state
+     WHERE user_id = ?
+       AND state = 'added'
+       AND transaction_id IN (
+         SELECT id FROM transactions
+         WHERE user_id = ?
+           AND (outflow_account_id = ? OR inflow_account_id = ?)
+       )`,
+    userId,
+    userId,
+    accountId,
+    accountId,
+  );
+}
+
 /** Full Rescan — restore previously cancelled SMS (S07). */
 export async function clearCancelledSmsFingerprints(
   db: AppDatabase,

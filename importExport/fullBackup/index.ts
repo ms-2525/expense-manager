@@ -8,7 +8,7 @@ export {
   readBackupFile,
   writeBackupFile,
 } from './backupIo';
-export { commitRestore } from './commitRestore';
+export { commitRestore, type CommitRestoreResult } from './commitRestore';
 export { clearAttachmentFilesAfterRestore } from './clearAttachmentFiles';
 export { parseBackupFile, validateBackupForRestore } from './parseBackup';
 export {

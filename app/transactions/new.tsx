@@ -16,7 +16,7 @@ import {
   acceptRecurringCandidate,
   commitAttachmentDraft,
   createTransaction,
-  deleteTransaction,
+  discardAttachmentDraftTemps,
   getAttachmentMutatePlanTier,
   getRecurringTemplate,
   isFreemiumLimitError,
@@ -295,13 +295,12 @@ export default function NewTransactionScreen() {
   async function handleSubmit(
     input: TransactionInput,
     attachmentDraft: AttachmentDraftItem[],
-  ) {
+  ): Promise<void | { warning?: string }> {
     if (!userId) {
       throw new Error('Profile not ready. Restart the app and try again.');
     }
     setSaving(true);
     setError(null);
-    let createdTransactionId: string | null = null;
     try {
       const db = await openAppDatabase();
       let transactionId: string;
@@ -336,30 +335,35 @@ export default function NewTransactionScreen() {
         const created = await createTransaction(db, userId, input);
         transactionId = created.id;
       }
-      createdTransactionId = transactionId;
 
-      if (attachmentDraft.length > 0) {
-        const planTier = await getAttachmentMutatePlanTier(db, userId);
-        await commitAttachmentDraft(
-          db,
-          userId,
-          transactionId,
-          attachmentDraft,
-          planTier,
-        );
-      }
-    } catch (e) {
-      if (
-        createdTransactionId &&
-        attachmentDraft.some((a) => a.origin === 'new' && !a.pendingRemove)
-      ) {
+      const hasNewAttachments = attachmentDraft.some(
+        (a) => a.origin === 'new' && !a.pendingRemove,
+      );
+      if (hasNewAttachments) {
         try {
-          const db = await openAppDatabase();
-          await deleteTransaction(db, userId, createdTransactionId);
+          const planTier = await getAttachmentMutatePlanTier(db, userId);
+          await commitAttachmentDraft(
+            db,
+            userId,
+            transactionId,
+            attachmentDraft,
+            planTier,
+          );
         } catch {
-          // Best-effort compensate; surface original error below.
+          // Keep the transaction. Only drop failed attachment temps.
+          try {
+            await discardAttachmentDraftTemps(attachmentDraft);
+          } catch {
+            // Best-effort temp cleanup.
+          }
+          setSaving(false);
+          return {
+            warning:
+              'The transaction was saved, but attachments could not be added. Open it again to attach files.',
+          };
         }
       }
+    } catch (e) {
       const msg = isFreemiumLimitError(e)
         ? e.message
         : e instanceof Error

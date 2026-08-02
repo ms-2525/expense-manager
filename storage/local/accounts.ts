@@ -22,6 +22,7 @@ import { buildDenseSortOrderUpdate } from './denseSortUpdate';
 import { newId, nowIso } from './ids';
 import { getMasterScope } from './masterScope';
 import { normalizeMasterIcon } from './normalizeMasterIcon';
+import { clearSmsFingerprintsForAccountTransactions } from './smsHelper';
 import { isUniqueConstraintError } from './sqliteErrors';
 
 /** @deprecated Prefer display names from account_types; kept for migration tests. */
@@ -455,6 +456,9 @@ export async function deleteAccount(
         accountId,
         accountId,
       );
+
+      // Before txn DELETE — free SMS fingerprints linked to those rows.
+      await clearSmsFingerprintsForAccountTransactions(db, userId, accountId);
 
       await db.runAsync(
         `DELETE FROM transactions

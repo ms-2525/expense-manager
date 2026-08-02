@@ -6,6 +6,7 @@ import {
   getDataMode,
   setDataMode,
 } from '../dataMode';
+import { SHOW_DATA_MODE_ONBOARDING } from '../dataModeFlags';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
@@ -62,3 +63,8 @@ describe('dataMode persistence', () => {
   });
 });
 
+describe('SHOW_DATA_MODE_ONBOARDING flag', () => {
+  it('is false while the app is Offline-only (picker kept for later Online)', () => {
+    expect(SHOW_DATA_MODE_ONBOARDING).toBe(false);
+  });
+});

@@ -4,6 +4,7 @@ import {
   addSmsAccountKeyword,
   clearCancelledSmsFingerprints,
   clearSmsFingerprintAdded,
+  clearSmsFingerprintsForTransaction,
   ensureSmsHelperStore,
   getSmsFingerprint,
   getSmsHelperSettings,
@@ -226,7 +227,30 @@ function createSmsTestDb() {
         return { changes: 1 };
       }
 
-      if (sql.includes("state = 'added'")) {
+      if (sql.includes('DELETE FROM sms_fingerprint_state') && sql.includes('transaction_id IN')) {
+        // In-memory mock has no transactions table; tests cover the single-txn helper.
+        return { changes: 0 };
+      }
+
+      if (
+        sql.includes('DELETE FROM sms_fingerprint_state') &&
+        sql.includes('transaction_id = ?')
+      ) {
+        const [userId, transactionId] = params as [string, string];
+        const before = fingerprints.length;
+        for (let i = fingerprints.length - 1; i >= 0; i -= 1) {
+          if (
+            fingerprints[i].user_id === userId &&
+            fingerprints[i].transaction_id === transactionId &&
+            fingerprints[i].state === 'added'
+          ) {
+            fingerprints.splice(i, 1);
+          }
+        }
+        return { changes: before - fingerprints.length };
+      }
+
+      if (sql.includes("state = 'added'") && sql.includes('fingerprint = ?')) {
         const [userId, fingerprint] = params as [string, string];
         const idx = fingerprints.findIndex(
           (r) =>
@@ -358,6 +382,18 @@ describe('smsHelper store (S01)', () => {
 
     const row = await getSmsFingerprint(db, USER_ID, fp);
     expect(row).toBeNull();
+  });
+
+  it('clears added fingerprint by transaction id (hard delete)', async () => {
+    const db = createSmsTestDb();
+    await ensureSmsHelperStore(db, USER_ID);
+
+    await upsertSmsFingerprintAdded(db, USER_ID, 'fp-keep', 'txn-other');
+    await upsertSmsFingerprintAdded(db, USER_ID, 'fp-del', 'txn-gone');
+    await clearSmsFingerprintsForTransaction(db, USER_ID, 'txn-gone');
+
+    expect(await getSmsFingerprint(db, USER_ID, 'fp-del')).toBeNull();
+    expect(await getSmsFingerprint(db, USER_ID, 'fp-keep')).not.toBeNull();
   });
 
   it('clears only cancelled fingerprints for full rescan', async () => {

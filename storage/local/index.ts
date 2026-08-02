@@ -57,6 +57,16 @@ export {
   type UserProfile,
 } from './profile';
 export {
+  clearAppPin,
+  getPinHash,
+  hashAppPin,
+  isAppPinEnabled,
+  setAppPin,
+  verifyAppPin,
+  verifyAppPinHash,
+} from './pin';
+export { wipeAllLocalUserData } from './wipeLocalData';
+export {
   DATABASE_NAME,
   PHASE_A_PRODUCT_TABLES,
   PHASE_A_TABLES,
@@ -186,6 +196,8 @@ export {
   addSmsAccountKeyword,
   clearCancelledSmsFingerprints,
   clearSmsFingerprintAdded,
+  clearSmsFingerprintsForAccountTransactions,
+  clearSmsFingerprintsForTransaction,
   ensureSmsHelperStore,
   getSmsFingerprint,
   getSmsHelperSettings,

@@ -28,6 +28,7 @@ import '../global.css';
 import { DataModeProvider } from '@/storage/mode/DataModeContext';
 import { SmsPermissionAskDialog } from '@/ui/sms/SmsPermissionAskDialog';
 import { SmsProvider } from '@/ui/sms/SmsProvider';
+import { PinLockProvider } from '@/ui/pin/PinLockProvider';
 import { stackMotion } from '@/ui/motion';
 import { stackHeaderScreenOptions } from '@/ui/navigation/stackScreenOptions';
 import { OverlayHostProvider } from '@/ui/overlay/OverlayHost';
@@ -98,6 +99,7 @@ export default function RootLayout() {
       <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       <OverlayHostProvider>
         <DataModeProvider>
+          <PinLockProvider>
           <SmsProvider>
           <View style={styles.root}>
             <StatusBar style="light" />
@@ -177,6 +179,7 @@ export default function RootLayout() {
             <SmsPermissionAskDialog />
           </View>
           </SmsProvider>
+          </PinLockProvider>
         </DataModeProvider>
       </OverlayHostProvider>
       </SafeAreaProvider>

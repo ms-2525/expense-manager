@@ -21,7 +21,8 @@ export async function loadWorkbookFromUri(
   });
   const workbook = new ExcelJS.Workbook();
   // Real Node Buffer — ExcelJS zip path misbehaves on plain Uint8Array + Hermes.
-  await workbook.xlsx.load(Buffer.from(base64, 'base64'));
+  // Cast: @types/node Buffer generic vs ExcelJS expected Buffer can disagree under TS 6.
+  await workbook.xlsx.load(Buffer.from(base64, 'base64') as never);
   return workbook;
 }
 
@@ -31,9 +32,8 @@ export async function writeWorkbookToUri(
   fileUri: string,
 ): Promise<string> {
   const raw = await workbook.xlsx.writeBuffer();
-  const base64 = Buffer.from(raw as ArrayBuffer | Uint8Array).toString(
-    'base64',
-  );
+  const bytes = new Uint8Array(raw as ArrayBufferLike);
+  const base64 = Buffer.from(bytes).toString('base64');
   await FileSystem.writeAsStringAsync(fileUri, base64, {
     encoding: FileSystem.EncodingType.Base64,
   });

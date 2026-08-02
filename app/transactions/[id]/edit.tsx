@@ -13,6 +13,7 @@ import {
 import {
   commitAttachmentDraft,
   deleteTransaction,
+  discardAttachmentDraftTemps,
   getAttachmentMutatePlanTier,
   listAttachmentsForTransaction,
   openAppDatabase,
@@ -133,7 +134,7 @@ export default function EditTransactionScreen() {
   async function handleSubmit(
     input: TransactionInput,
     attachmentDraft: AttachmentDraftItem[],
-  ) {
+  ): Promise<void | { warning?: string }> {
     if (!userId || !id) {
       throw new Error('Profile not ready. Restart the app and try again.');
     }
@@ -154,14 +155,27 @@ export default function EditTransactionScreen() {
           smsFingerprintRef.current,
         );
       }
-      const planTier = await getAttachmentMutatePlanTier(db, userId);
-      await commitAttachmentDraft(
-        db,
-        userId,
-        id,
-        attachmentDraft,
-        planTier,
-      );
+      try {
+        const planTier = await getAttachmentMutatePlanTier(db, userId);
+        await commitAttachmentDraft(
+          db,
+          userId,
+          id,
+          attachmentDraft,
+          planTier,
+        );
+      } catch {
+        try {
+          await discardAttachmentDraftTemps(attachmentDraft);
+        } catch {
+          // Best-effort temp cleanup.
+        }
+        setSaving(false);
+        return {
+          warning:
+            'Changes were saved, but attachments could not be updated. Try attaching again from this screen.',
+        };
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save transaction.');
       setSaving(false);

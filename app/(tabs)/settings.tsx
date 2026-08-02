@@ -32,6 +32,7 @@ import {
   type SettingsScreenSnapshot,
 } from '@/ui/screens/settingsScreenSnapshot';
 import { useSmsOptional } from '@/ui/sms/SmsProvider';
+import { usePinLockOptional } from '@/ui/pin/PinLockProvider';
 import { settingsSectionAccents, space } from '@/ui/theme/tokens';
 
 const SAMPLE_ISO = '2026-01-05';
@@ -41,6 +42,7 @@ export default function SettingsScreen() {
   const router = useRouter();
   const { mode, userId } = useDataMode();
   const sms = useSmsOptional();
+  const pinLock = usePinLockOptional();
   const tabBarScrollPad = useTabBarScrollPadding();
   const [snapshot, setSnapshot] = useState<SettingsScreenSnapshot>(() => {
     return readSettingsScreenCache() ?? defaultSettingsScreenSnapshot();
@@ -53,6 +55,7 @@ export default function SettingsScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      void pinLock?.refreshPinStatus();
       if (!userId) return;
       let cancelled = false;
       void (async () => {
@@ -72,7 +75,7 @@ export default function SettingsScreen() {
       return () => {
         cancelled = true;
       };
-    }, [userId]),
+    }, [userId, pinLock]),
   );
 
   const modeLabel =
@@ -273,16 +276,16 @@ export default function SettingsScreen() {
         </SettingsGroup>
 
         <SettingsGroup
-          label="Coming soon"
+          label="Security"
           accent={settingsSectionAccents.soon}
         >
           <SettingsRow
             accent={settingsSectionAccents.soon}
             icon="lock-closed-outline"
             title="App PIN"
-            value="Off"
+            value={pinLock?.pinEnabled ? 'On' : 'Off'}
             detail="Optional local PIN for privacy."
-            muted
+            onPress={() => router.push('/settings/app-pin' as Href)}
           />
         </SettingsGroup>
       </ScrollView>
