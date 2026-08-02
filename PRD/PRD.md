@@ -2,10 +2,10 @@
 
 **Product:** Personal Expense / Finance Manager (working title)  
 **Audience:** Individuals — salaried and personal finance users (**not** businesses)  
-**Document version:** 4.22  
-**Status:** **Phase A implementation in progress** — stack locked; schema + UI system (§27–§28) cover accounts E2E, display prefs, payment grace, form chrome, **user-managed account types**, **accounts as Masters**, **all master manage lists**, **unified emoji icons**, **select fields + toggles**, **user-controlled list order**, **amount calculator entry** (product rule; full calculator screen not yet shipped), **clean Settings IA**, **library-first UI**, **soft semantic footers**, **WarningDialog** + **CenteredOverlay**, **deep domain/storage seams**, and **tab bar Home · Transactions · Settings**. **Excel §14 is product-complete** (masters + separate **Icon** column, split Import transactions / Import masters, export Include masters toggle default off, full export Data columns, product name **Expense Manager** only). UI prototype: `prototype/excel-masters/`. Samples: `docs/samples/ExpenseManager-excel-template-v4.21.xlsx`. Implementation ticket: `.scratch/phase-a/issues/17-excel-masters-import-export.md`. As-built inventory: `docs/IMPLEMENTATION.md` §5.4a. **SMS:** `PRD/PRD-sms.md`.  
+**Document version:** 4.24  
+**Status:** **Phase A core largely shipped** — stack locked; schema v16 + UI system (§27–§28). Shipped as-built (see `docs/IMPLEMENTATION.md`): accounts E2E, display prefs, masters + scope, emoji icons, list order, **amount calculator**, Settings IA (Data / Display / Masters / Intelligence / Coming soon), tab bar **Home · Transactions · Settings**, transactions/transfers/ledger/search, **Excel** (transactions + **masters** import/export), **recurring** + catch-up, **full backup** (`.embackup`), **transaction file attachments**, and **SMS Helper (Android)** pulled forward from Phase B. Still open: Online auth/sync, freemium paywall, App PIN, web UI.  
 **Author:** Product owner (non-coder) + AI-assisted specification  
-**Supersedes:** old `AI_Personal_Finance_OS_PRD_V2.docx` (removed; historical only); earlier drafts v4.0–v4.21 of this file  
+**Supersedes:** old `AI_Personal_Finance_OS_PRD_V2.docx` (removed; historical only); earlier drafts v4.0–v4.23 of this file; former satellites `PRD-sms.md` (now §29), `PRD-attachments.md` (now §30), `design-app.md` (now §31), `design-auth.md` (now §32)  
 
 
 **How this document is written (skills applied):**
@@ -23,16 +23,16 @@
 
 | Rule | Decision |
 |------|----------|
-| Structure | **One master PRD** (this file) for Phase A core + cross-cutting rules |
-| Satellite PRDs | **Allowed for Phase B+ features** that would bloat this file. Canonical SMS: **`PRD/PRD-sms.md`**. Canonical transaction file attachments: **`PRD/PRD-attachments.md`**. Master remains source for money, freemium, form validation, Phase A schema; satellite owns feature-specific behaviour and points back here |
-| Phases | Roadmap in this document; deep feature specs may live in satellites linked from §8 / §26 |
+| Structure | **One single PRD file only:** this `PRD/PRD.md`. Do **not** create satellite PRD files without owner approval |
+| Feature parts | Core product **§§0–28**; SMS Helper **§29**; Transaction attachments **§30**; Design inspiration **§31–§32** |
+| Phases | Roadmap in this document (§8); deep feature specs live in §29 / §30 (not separate files) |
 | Coding | **Do not start** until owner explicitly approves |
-| Conflicts (product intent) | **This PRD wins** over chat memory or old v2 docx for core ledger rules. For SMS-only behaviour, **`PRD/PRD-sms.md` wins**. For transaction **file** attachments, **`PRD/PRD-attachments.md` wins** |
+| Conflicts (product intent) | **This PRD wins** over chat memory or old v2 docx. Within this file: SMS behaviour → **§29**; file attachments → **§30**; UI product target → **§28** (inspiration §31–§32 loses to §28) |
 | Conflicts (what ships now) | **Code + `docs/IMPLEMENTATION.md`** describe as-built; if as-built ≠ PRD, close the gap or amend the PRD — do not leave silent drift |
-| Vague requests later | Re-clarify against this PRD (and the relevant satellite) before coding (no silent assumptions) |
-| Database | **§27** is the canonical table/column list for Phase A (SQLite + Supabase). SMS columns/status values are specified in `PRD/PRD-sms.md` and merged into §27 when the SMS slice ships |
-| UI / visual design | **Product target:** PRD **§28**. **As-built look & feel:** [`docs/UI.md`](../docs/UI.md) + `ui/theme/tokens.ts` (if §28 ≠ code, close the gap — agents match **code** / `docs/UI.md` when shipping screens) |
-| **As-built inventory** | **Single file only:** `docs/IMPLEMENTATION.md` (do **not** split into multiple implementation docs without owner approval) |
+| Vague requests later | Re-clarify against this PRD (and the relevant section) before coding (no silent assumptions) |
+| Database | **§27** is the canonical table/column list (SQLite + Supabase). SMS tables/status also detailed in **§29.12**; attachments metadata in **§30** / schema v16 |
+| UI / visual design | **Product target:** **§28**. **As-built look & feel:** [`docs/UI.md`](../docs/UI.md) + `ui/theme/tokens.ts`. Mood boards: **§31–§32** (inspiration only) |
+| **As-built inventory** | **Single file only:** `docs/IMPLEMENTATION.md` (do **not** split without owner approval) |
 
 ### 0.1 Mandatory: keep `docs/IMPLEMENTATION.md` in sync
 
@@ -109,9 +109,9 @@ Use these words only as defined. Avoid synonyms in code and UI.
 | **Occurrence** | A real transaction created from a template |
 | **Offline mode** | Data only on phone; full edit offline |
 | **Online mode** | Cloud account; full edit only with internet; **view-only** offline from cache |
-| **Create (freemium)** | Counting unit: each **transaction row** in the database (manual, import, recurring, **SMS**, etc.). Delete removes the row and frees a slot. Free-tier max is config (e.g. 100). See freemium §15; SMS detail in `PRD/PRD-sms.md` |
-| **SMS candidate** | Android SMS that passed helper filters and awaits Add/Cancel — not a ledger row until Save (`PRD/PRD-sms.md`) |
-| **SMS Helper** | Settings tile for all SMS keyword setup (global + per-account). Capture UI is Home/account SMS icons only (`PRD/PRD-sms.md`) |
+| **Create (freemium)** | Counting unit: each **transaction row** in the database (manual, import, recurring, **SMS**, etc.). Delete removes the row and frees a slot. Free-tier max is config (e.g. 100). See freemium §15; SMS detail in **§29** |
+| **SMS candidate** | Android SMS that passed helper filters and awaits Add/Cancel — not a ledger row until Save (**§29**) |
+| **SMS Helper** | Settings tile for all SMS keyword setup (global + per-account). Capture UI is Home/account SMS icons only (**§29**) |
 | **List order** | User-controlled sequence of options in a pick list (Settings). Stored as integer **`sort_order`**. One-shot **A→Z** / **Z→A** rewrites positions; **drag-and-drop** rearranges; **all pickers** in the app show that sequence (§12.9) |
 | **Amount calculator** | Full-screen (or full-modal) keypad used to **enter or compute** a money amount for any `AmountField`. User runs basic arithmetic, then **green tick** commits the result into the field or **red cross** discards and returns. See **§9.2c** / **§28.6** |
 
@@ -127,17 +127,19 @@ Use these words only as defined. Avoid synonyms in code and UI.
 - Android quality bar; architecture ready for future web.
 - Maintainable under full vibe-coding.
 
-### 3.2 Non-goals (Phase A)
+### 3.2 Non-goals (Phase A core)
 
 - Business / multi-entity accounting  
 - Multi-currency conversion  
-- Open banking / **SMS helper** (Phase B — `PRD/PRD-sms.md`) / AI chat  
+- Open banking / Account Aggregator / AI chat  
 - Web UI  
-- Budgets, attachments, investments  
+- Budgets, investments, charts / CC statement visualization product  
 - Multi-device simultaneous edit  
 - Offline **editing** in Online mode  
 - Partial Excel import  
 - Period lock / formal reconciling engine  
+
+**Note (roadmap pull-forward):** **SMS Helper** (**§29**) and **transaction file attachments** (**§30**) were specified as Phase B / Phase C slices but **are shipped** on the as-built path — treat **§29** / **§30** as canonical for those features.
 
 ---
 
@@ -200,7 +202,7 @@ This stack was reviewed against Android-first, Offline/Online modes, Excel, sell
 | Excel file I/O on device | **expo-file-system** + **expo-document-picker** + **expo-sharing** | Pick file, write `.xlsx`, share to Drive/WhatsApp |
 | Money amounts in storage | **Integer minor units** (e.g. paise: ₹10.50 → `1050`) **or** a decimal library | **Never** raw JS floating point for money |
 | Subscriptions (when charging) | Create-count + plan flags in DB now; **RevenueCat** + Play Billing when paywall goes live | Avoid building store billing from scratch |
-| AI / SMS | **Not in Phase A** | **SMS product locked** → `PRD/PRD-sms.md` (Phase B). AI chat still later |
+| AI / SMS | **SMS shipped** (Android) → **§29**. AI chat still later | — |
 
 **Excel license note:** If using SheetJS instead of ExcelJS, obtain a **commercial license** before selling. Prefer **ExcelJS** unless SheetJS Pro is purchased.
 
@@ -325,11 +327,9 @@ Vocabulary: **module** (interface + implementation), **interface** (everything a
 | Debt | Impact | Close when |
 |------|--------|------------|
 | Mode in AsyncStorage **and** `user_profile.data_mode` | Dual sources for mode | Ticket 11 / profile-as-authority |
-| Online mode selectable but not cloud-wired | Dishonest “Online” until A10 | Ticket 11 |
-| `currentBalanceMinor` throws if txs exist | Home/Accounts safe only with 0 txs | Ticket 05 |
-| No `domain/transactions` validation module | Form rules will live in storage/UI until extracted | Ticket 05 |
-| Home period not persisted to profile | Period choice forgotten | Ticket 08 |
-| Amount calculator not shipped | Product rule §9.2c incomplete | Before txn forms |
+| Online mode selectable but not cloud-wired | Dishonest “Online” until cloud ships | Ticket 11 |
+| Freemium stubs unlimited | No real create paywall yet | Ticket 12 |
+| App PIN Coming soon | No lock screen | Ticket 13 |
 
 ---
 
@@ -418,26 +418,26 @@ Two warnings; irreversible.
 
 ### Phase A — Solid core (large; build in slices §20)
 
-Mode, auth, accounts, masters+scope, transactions+balances, transfers, refunds+link, reconcile checkbox, recurring, home period+stats, Excel, freemium hooks, English, dark UI.
+Mode, accounts, masters+scope, transactions+balances, transfers, refunds+link, reconcile checkbox, recurring, home period+stats, Excel (transactions + masters), freemium hooks (stubs), English, dark UI, full backup, **attachments** (see satellite — shipped). Auth/cloud Online path still later.
 
 ### Phase C — Analysis
 
-Charts, **CC statement visualization only**, attachments optional (product-locked in **`PRD/PRD-attachments.md`**), budgets.
+Charts, **CC statement visualization only**, budgets. (Attachments moved forward and shipped — **§30**.)
 
 ### Phase B — Intelligence
 
 | Slice | Spec | Notes |
 |-------|------|--------|
-| **SMS transaction helper (Android)** | **`PRD/PRD-sms.md`** (canonical) | Settings → SMS Helper keywords; Home + account SMS lists; live notify → Add form; amount/date/account pre-fill; full SMS attached; same form as manual; `status = sms` |
+| **SMS transaction helper (Android)** | **§29** (canonical) | **Shipped** — Settings → SMS Helper; Home + account SMS lists; live notify → Add form; OS permissions chrome; `status = sms` |
 | AI quick-add | TBD later | Not specified in SMS PRD |
 | Chat | TBD later | — |
 
-**SMS summary (see satellite for full rules):** Android-only; setup only in Settings → SMS Helper; capture via Home header SMS icon and account SMS icon; keyword filters (expense/income/skip + per-account “must contain”); Full Rescan last **90 days** ∩ max **100** SMS (restores Cancelled; keeps Added while linked); live notify = system tray title (amount · account · date) + SMS body → Add form; Cancel/Add; normal transaction on Save with freemium row count; no email in this slice.
+**SMS summary (see satellite for full rules):** Android-only; setup in Settings → Intelligence → SMS Helper; capture via Home / account SMS icons; keyword filters; Full Rescan last **90 days** ∩ max **100** SMS; live notify; Cancel/Add; normal transaction on Save.
 
 ### Later cross-cutting
 
-Web UI, multi-device edit, offline-edit outbox, drag reorder same-day.  
-**(Excel masters import/export product-locked in §14 — implement when owner prioritises.)**
+Web UI, multi-device edit, offline-edit outbox, freemium paywall, App PIN.  
+**Excel masters import/export** — product-locked in §14 and **shipped** (as-built: `docs/IMPLEMENTATION.md` §5.4a).
 
 ---
 
@@ -608,7 +608,8 @@ Optional: `cashback_percentage`; `cashback_amount` **always calculated** when % 
 ### 10.4 Optional fields
 
 - Payment mode, tags (0..n), payee/payer, remarks, cashback %, linked transaction (refunds), reconciliation flag  
-- Attachment: **not Phase A**
+- **File attachments:** shipped — up to 5 local files per transaction (**§30**)  
+- **SMS body:** optional text attachment when saved from SMS Helper (**§29**)
 
 ### 10.4a Dynamic label — payee / payer field
 
@@ -702,7 +703,7 @@ One confirm → delete → recalculate.
 
 Import → `manual`. Recurring posts → `recurring`.
 
-**SMS full product rules** (filters, lists, live notify, attachment field, Android-only): **`PRD/PRD-sms.md`**.  
+**SMS full product rules** (filters, lists, live notify, attachment field, Android-only): **§29**.  
 Phase A may store only `manual` | `recurring` until SMS UI ships; schema already allows `sms` + `sms_body`.
 
 ### 10.12 Transactions list (ledger) UI
@@ -942,7 +943,7 @@ Exact labels can be polished; **structure** is locked:
 | | | **Payees** | CRUD + list order + emoji |
 | | | Master scope | Five Global / Account-wise switches (cat+sub paired) |
 | **Intelligence** | Accent **purple** `#c084fc` | **Recurring** | Template list + add/edit/pause/stop (ticket **10**). **Only** place to create templates in Phase A |
-| | | **SMS Helper** | Keyword setup + Full Rescan — **Phase B** (`PRD/PRD-sms.md`); same group as Recurring (see `prototype/sms-helper/`) |
+| | | **SMS Helper** | Keyword setup + Full Rescan — **Phase B** (**§29**); same group as Recurring (see `prototype/sms-helper/`) |
 | **Coming soon** | Accent **pink** `#ff33aa` | App PIN | Muted tiles until shipped |
 | **Danger zone** *(later)* | Accent **red** | Wipe / delete | Warning flows |
 
@@ -1258,7 +1259,7 @@ Transaction import row count (rows on **`Transactions`**) > remaining free creat
 | Item | Rule |
 |------|------|
 | Model | Subscription freemium |
-| What counts | Each **transaction row** present in the database (manual save, each import row, each recurring occurrence, **each SMS Save** — see `PRD/PRD-sms.md`) |
+| What counts | Each **transaction row** present in the database (manual save, each import row, each recurring occurrence, **each SMS Save** — see **§29**) |
 | Does not count | Edits, reconcile toggle, master CRUD; **delete removes the row** and frees a free-tier slot |
 | At limit | Block new creates on **Save** (and block over-limit import); allow edits/views; SMS may open form but Save blocked |
 | N and price | Config constant; example **100** rows; set before store launch |
@@ -1281,7 +1282,7 @@ No second ledger. Use billing day, due day, credit limit + sum txs in date windo
 | User text | Any language |
 | Auth | Email/password (Online) |
 | PIN | Optional |
-| **UI system** | **§28** (canonical). Inspiration only: `PRD/design-app.md`, `PRD/design-auth.md` |
+| **UI system** | **§28** (canonical). Inspiration only: **§31**, **§32** |
 | **Font** | **Manrope** (all Phase A UI) |
 | Default currency symbol | ₹ |
 | Money colors | Positive **green**; negative **soft red/pink**; no “owed” label |
@@ -1303,7 +1304,7 @@ No second ledger. Use billing day, due day, credit limit + sum txs in date windo
 | **New / Edit account** | `/accounts/new`, `/accounts/[id]/edit` | Form (§28.14); stack title only |
 | Transaction form/list/detail | later | §10.4b / §10.12 / §28.16 |
 | Settings → **Intelligence → Recurring** | `/settings/recurring` (+ form routes) | Template CRUD / pause / stop only (ticket **10**) |
-| Settings → Intelligence → SMS Helper | later | Phase B — `PRD/PRD-sms.md` |
+| Settings → Intelligence → SMS Helper | later | Phase B — **§29** |
 | Excel | Settings → Data → Backup & Restore → Excel | §14 v4.22 · ticket **17** (masters import wizard + finish hub); sample `docs/samples/ExpenseManager-excel-template-v4.21.xlsx` · prototype `prototype/excel-masters/` |
 
 **Tab bar (locked for Phase A shipping UI):** Home · Settings. **Not** Accounts. Future: Home · Settings · CC Tracker.
@@ -1422,8 +1423,8 @@ Slices A3–A5 may be reordered slightly but **money domain before Excel/recurri
 
 ## 22. Out of scope (Phase A) — explicit
 
-Budgets, **SMS helper** (product locked for Phase B — **`PRD/PRD-sms.md`**), AI chat, web UI, multi-device edit, offline-edit Online, **partial transaction import**, investment accounts, multi-currency, Hindi UI, refund toggle, system Transfers category, user-edited balance, recon column on import, formal period lock, email/Gmail/Outlook parsing.  
-**Note:** Excel **masters** create-missing import is **in scope for product** (§14) — not “out of scope”; shipping is a prioritised build slice. Transaction **file attachments** product-locked in `PRD/PRD-attachments.md`.
+Budgets, **SMS helper** (product locked for Phase B — **§29**), AI chat, web UI, multi-device edit, offline-edit Online, **partial transaction import**, investment accounts, multi-currency, Hindi UI, refund toggle, system Transfers category, user-edited balance, recon column on import, formal period lock, email/Gmail/Outlook parsing.  
+**Note:** Excel **masters** create-missing import is **in scope for product** (§14) — not “out of scope”; shipping is a prioritised build slice. Transaction **file attachments** product-locked in **§30**.
 
 ---
 
@@ -1459,7 +1460,7 @@ Budgets, **SMS helper** (product locked for Phase B — **`PRD/PRD-sms.md`**), A
 | Form | Select only; remarks free |
 | Tags | Multi |
 | Recurring | Templates only under **Settings → Intelligence → Recurring**; catch-up full-screen modal Accept/Edit/Cancel (no silent post); cap 24; no “from existing tx” in Phase A |
-| Budgets/attachments | Not Phase A — attachments product-locked in **`PRD/PRD-attachments.md`** (ticket **16**) |
+| Budgets/attachments | Not Phase A — attachments product-locked in **§30** (ticket **16**) |
 | Reconcile | Checkbox; export only |
 | Export | All txs; YYYY-MM-DD |
 | Import dates | YYYY-MM-DD + Excel serial dates |
@@ -1469,7 +1470,7 @@ Budgets, **SMS helper** (product locked for Phase B — **`PRD/PRD-sms.md`**), A
 | Online sync | **§7.2.1** — write-through (cloud then cache) on every successful change; full pull on launch/foreground/back-online/login; no timer sync; no offline-edit queue |
 | Save honesty | Success only after confirmed write (Online: cloud; Offline: SQLite) |
 | Freemium | Count **transaction rows** in DB (manual/import/recurring/**SMS**/…); delete frees slot; config max e.g. 100; block on Save / over-limit import |
-| SMS helper | **Phase B** — full spec **`PRD/PRD-sms.md`**; Android-only; Settings setup + Home/account capture |
+| SMS helper | **Phase B** — full spec **§29**; Android-only; Settings setup + Home/account capture |
 | Cloud delete | Export + wipe |
 | Account delete | Nuclear + 2 warnings |
 | Language | English UI |
@@ -1511,7 +1512,7 @@ Budgets, **SMS helper** (product locked for Phase B — **`PRD/PRD-sms.md`**), A
 | 4.1 | to-spec + clean-code polish |
 | 4.2 | Tech stack locked (§6.2) |
 | **4.3** | **Full Phase A database schema (§27)** — all tables and columns from PRD rules |
-| **4.3a** | Renamed files: `PRD/PRD.md`, `PRD/design-app.md`, `PRD/design-auth.md` (content same as v4.3) |
+| **4.3a** | Renamed files: `PRD/PRD.md`, **§31**, **§32** (content same as v4.3) |
 | **4.4** | **Phase A UI design frozen (§28)**; home/add/ledger UX; dynamic payee labels; master icons; schema icon columns |
 | **4.5** | **Online sync policy locked (§7.2.1)** — write-through + pull on open; full-mirror cache; A10 ticket + acceptance updated; save honesty |
 | **4.6** | **Refund reverse link UI (§10.8.1)** — original detail shows linked children; many→one; A6 + acceptance updated |
@@ -1524,10 +1525,11 @@ Budgets, **SMS helper** (product locked for Phase B — **`PRD/PRD-sms.md`**), A
 | **4.13** | **Library-first explicit** — §5.8 / §19.1 / §28.0: prefer existing libraries; compare candidates and pick best fit (not reinvent the wheel). **DateField** UX locked: `react-native-ui-datepicker` sheet; Cancel · Select date · Today; day-tap commits; Today jumps month only. Account delete on edit footer + Cancel/Delete/Save row colors. |
 | **4.14** | **UI chrome + masters seams aligned to code** — soft semantic Cancel/Save/Delete buttons (tint wells + hue labels, not solid neon); **`WarningDialog`** for quantified confirms; footer/dialog tokens in §28.1; **starter seed pack locked** (§27.16 / `masterSeeds.ts`); **`domain/dates` · `domain/listOrder` · `domain/masters`** named in §6.3; component map includes ManageListToolbar, WarningDialog, MoneyText; SQLite schema note v5 (`sort_order` on masters); design-app + UI_DECISIONS synced. |
 | **4.15** | **As-built inventory policy** — single file `docs/IMPLEMENTATION.md` is mandatory; **§0.1** requires updating it with every user-visible implementation change (same work as the code). §19 clean-code + forbidden: no ship without inventory update; no splitting IMPLEMENTATION without owner approval. |
-| **4.16** | **SMS satellite PRD** — product-locked SMS transaction helper in **`PRD/PRD-sms.md`** (Phase B, Android-only). Master §0 allows satellite PRDs for B+ features; §8 Phase B, §10.11 status/`sms`, §22 out-of-scope, glossary freemium/SMS terms, §26 references updated. Freemium clarified as **DB transaction row count**. |
+| **4.16** | **SMS satellite PRD** — product-locked SMS transaction helper in **§29** (Phase B, Android-only). Master §0 allows satellite PRDs for B+ features; §8 Phase B, §10.11 status/`sms`, §22 out-of-scope, glossary freemium/SMS terms, §26 references updated. Freemium clarified as **DB transaction row count**. |
 | **4.17** | **Codebase-design + masters UI as-built** — **§6.4 module depth map** (deep vs thin seams, planned modules, design debts). Masters manage lists **shipped** (categories, grouped subcategories, modes, tags, payees). **Unified emoji icons** (`EmojiIconField`, `ui/emoji`, schema **v6**). Settings IA tiles for all masters. Subcategories **grouped-by-parent** manage screen. Component map: `CenteredOverlay`, `useManageSortableList`, `ManageSortableList`, `moneyFlow` tokens. design-app + UI_DECISIONS + IMPLEMENTATION aligned. |
 | **4.18** | **List order A→Z = drag persist path (app-wide)** — §12.9 implementation rule: `planAlphabeticalListOrder` → paint immediately → dense `reorder` (same SQL as drag); no entity-only “wait on SQLite then re-list” A→Z. `useManageSortableList` injects `getSortKey` + optional partition (category kind All; subcategory parent). Cashback sort key = numeric percent. §6.4 / §28.4 / IMPLEMENTATION aligned. |
 | **4.19** | **Recurring IA + Intelligence Settings group** — §12.10 / §13.1a / §28.7: **Intelligence** (purple) holds **Recurring** (Phase A ticket **10**) and **SMS Helper** (Phase B). Template create/edit = **Settings only** (no make-from-existing-tx in Phase A). Catch-up remains full-screen modal, not a Settings tile. Aligns with `prototype/sms-helper/` Settings layout. |
+| **4.24** | **Single consolidated PRD** — merged former §29 → **§29**, §30 → **§30**, `design-app.md` → **§31**, `design-auth.md` → **§32**. Satellite PRDs retired (stub redirects only). §0 policy = one file. |
 
 ---
 
@@ -1538,14 +1540,14 @@ Budgets, **SMS helper** (product locked for Phase B — **`PRD/PRD-sms.md`**), A
 | **Canonical (product target)** | **§28** in this PRD | Phase A UI rules to implement |
 | **As-built look & feel** | **`docs/UI.md`** | Color theme, type, components, Settings accents — synced from shipped code; agents match this when coding UI |
 | **As-built inventory (required)** | `docs/IMPLEMENTATION.md` | **Single** inventory of what the app does today (screens, options, gaps). **Must stay current** — §0.1. Not a second PRD. |
-| **SMS feature (Phase B)** | **`PRD/PRD-sms.md`** | Canonical SMS helper product rules |
-| **Transaction attachments** | **`PRD/PRD-attachments.md`** | Canonical file/photo attachments on transactions (local-only; zip backup) |
+| **SMS Helper** | **§29** in this PRD | Canonical SMS helper product rules (Android) |
+| **Transaction attachments** | **§30** in this PRD | Canonical file/photo attachments (local-only; zip backup) |
 | Tokens (code) | `ui/theme/tokens.ts` | Source of truth for hex / scales if docs lag |
 | Legacy pointer | `prototype/ui-screens/UI_DECISIONS.md` | Points to `docs/UI.md` — do not treat HTML prototypes as visual authority |
 | Throwaway mockup | `prototype/ui-screens/index.html` | Visual reference only — not production code |
-| Inspiration | `PRD/design-app.md` | Copilot-like dark finance mood |
-| Inspiration | `PRD/design-auth.md` | Auth screen mood |
-| SMS UX inspiration | Repo root SMS reference JPGs | Not production; see `PRD/PRD-sms.md` |
+| Inspiration (app mood) | **§31** in this PRD | Copilot-like dark finance mood (loses to §28) |
+| Inspiration (auth mood) | **§32** in this PRD | Auth screen mood (loses to §28; Online auth later) |
+| SMS UX inspiration | Repo root SMS reference JPGs | Not production; see §29 |
 
 When inspiration conflicts with §28, **§28 wins**. When as-built conflicts with this PRD, **code is truth for now**; PRD remains the target until the gap is closed or the PRD is amended.
 
@@ -1837,8 +1839,8 @@ Exactly **five rows per user** (one per master type), or one row with five colum
 | `cashback_percent_bp` | INTEGER | Yes | Default 0; basis points (5% = 500) |
 | `linked_transaction_id` | UUID | No | FK → `transactions.id`; optional refund reference; **max one original per this row**. Many rows may share the same original (many→one). Reverse list on original is **queried**, not stored. |
 | `is_reconciled` | BOOLEAN | Yes | Default false; marker only |
-| `status` | TEXT | Yes | `manual` \| `recurring` \| `sms` \| later `ai`. SMS rules: **`PRD/PRD-sms.md`** |
-| `sms_body` | TEXT | No | Full raw SMS while attached; **null** if none / detached. Fingerprint / received-at live outside this table (candidate store) — see `PRD/PRD-sms.md` |
+| `status` | TEXT | Yes | `manual` \| `recurring` \| `sms` \| later `ai`. SMS rules: **§29** |
+| `sms_body` | TEXT | No | Full raw SMS while attached; **null** if none / detached. Fingerprint / received-at live outside this table (candidate store) — see **§29** |
 | `recurring_template_id` | UUID | No | FK templates; set when spawned from recurring |
 | `created_at` | timestamptz | Yes | Used in same-day ordering |
 | `updated_at` | timestamptz | Yes | |
@@ -2360,6 +2362,1888 @@ Unchanged product rules: §10.4b, §10.12. Visual: global §28.0–28.5 + ledger
 **Architecture detail:** §6.4 module depth map. **As-built:** `docs/IMPLEMENTATION.md`.
 
 ---
+
+
+---
+
+## 29. SMS Transaction Helper (Android)
+
+**Product:** Personal Expense / Finance Manager (working title)  
+**Feature:** SMS-based transaction capture (reference-style)  
+**Document version:** 1.9  
+**Status:** **Shipped** (Android). Canonical product + as-built reference for SMS inbox, sync, live notifications, and **OS permissions chrome** (SMS read · Notifications · Battery unrestricted). v1.7 simplified foreground sync; v1.8 sync vs live vs notifications; v1.9 permissions header popup + native 90d∩100 read.  
+**Prototype:** `prototype/sms-helper/` (throwaway; screen **8** = Android system-tray notification shape)  
+**Platform:** **Android only**  
+**Canonical parent:** `PRD/PRD.md` (master PRD)  
+**Reference UX (inspiration, not production code):**  
+- `Sms helper_expanager screenshot.jpg` — global keyword chip settings (filename on disk; historical screenshot asset — product name is Expense Manager)  
+- `SMS screen to add transaction from sms.jpg` — candidate list (Add / Cancel)  
+- `Reference Expanager screen for just sms added to transaction.jpg` — SMS body on edit form (filename on disk; historical screenshot asset)  
+
+**Conflicts:** This document owns **SMS behaviour**. Master PRD owns money rules, freemium row limits, transaction form fields, and schema inventory. Master §27 already allows `status=sms` and nullable `sms_body` on transactions. Fingerprint / sync watermark live in a **separate SMS store**, not on the transaction row.
+
+---
+
+### 29.0 Document policy
+
+| Rule | Decision |
+|------|----------|
+| Status | **Shipped** on Android (ticket **14**); iOS hidden |
+| Schema | `transactions.status` includes `sms`; `sms_body` nullable; four SMS helper tables (§12.2) in SQLite schema v14+ |
+| Parent PRD | Master `PRD/PRD.md` remains product source for non-SMS rules |
+| As-built | `docs/IMPLEMENTATION.md` §5.20 — must stay aligned with this file |
+| Vague later changes | Re-clarify against **this** file + master PRD before coding |
+
+---
+
+### 29.1 Executive summary
+
+After a bank/UPI/card SMS arrives on an Android phone, the user can turn it into a **normal ledger transaction** with:
+
+- **Amount** and **date** pre-filled from the SMS (when parseable)
+- **Account** pre-filled when the app can match the SMS to one account
+- **Full SMS text attached** to the transaction (expandable on the form)
+- User completes **all other fields** the same way as a manual entry (category, payee, payment mode, tags, remarks, etc.)
+- **Save** creates one normal transaction row (`status = sms` while SMS remains attached)
+
+**Everyday capture:** live path handles **one** new SMS at a time (optional notification). When the app opens or returns to foreground, a **full inbox rebuild** reads the last **90 days** ∩ **100** SMS and refreshes the pending list. **Cancel** stays cancelled on foreground/live; **Full Rescan** **will** bring cancelled back. **Added** transactions will not show while still linked. `last_sms_sync_at` records the newest handled/received time (live or scan) for the **Last sync** row — it does **not** drive which messages appear in the list. Boot auto-start after reboot is **not** required.
+
+**Not** a second ledger system. **Not** auto-post without a form. **Not** email parsing (out of scope here).
+
+---
+
+### 29.2 Goals and non-goals
+
+#### 2.1 Goals
+
+| Goal | Detail |
+|------|--------|
+| Fast capture after pay | Live notification → Add form; backlog via Home / account SMS lists |
+| User control of filters | Keyword chips in **Settings → Intelligence → SMS Helper** only |
+| Account-aware lists | Global list on Home; filtered list inside each account |
+| Honest books | Same validation as manual; freemium counts every saved row |
+| Recoverable mistakes | Cancel hides on catch-up / live; **Full Rescan** restores **cancelled** within the scan window; detach → manual + may re-suggest; **added** will not show while still linked |
+| Survive app kill | Opening the app again runs **foreground catch-up** (full 90×100 rebuild) so missed bank SMS appear in the inbox |
+
+#### 2.2 Non-goals (this PRD)
+
+| Out of scope | Notes |
+|--------------|--------|
+| iOS SMS inbox / live SMS | Apple restriction; hide feature on iOS |
+| Email / Gmail / Outlook parsing | Separate future PRD if needed |
+| Auto-save without form | Always open form; user Saves |
+| Auto-fill notes / merchant / payee from SMS | User fills manually |
+| Open banking / Account Aggregator | Not this feature |
+| Notification-listener-only (no SMS read) as v1 path | v1 uses SMS read; may revisit for Play policy |
+| Boot / OEM auto-start after reboot | **Not required** — catch-up runs when the user opens the app again |
+| Live path full inbox re-query | Live handles **one** SMS only; no sync-from-watermark on each notification (battery) |
+
+---
+
+### 29.3 Glossary
+
+| Term | Meaning |
+|------|---------|
+| **SMS candidate** | A phone SMS that passed global filters and is waiting for Add or Cancel (not yet a ledger row) |
+| **SMS inbox** | **One shared screen** for candidates. Opened from Home (all candidates) or from an account (that account’s pool). Same chrome, cards, actions — only the **scope** / subtitle changes |
+| **SMS Helper (Settings)** | **Only** place to configure all parsing keywords (global + per-account) and Full Rescan |
+| **Global keywords** | Expense / income / skip / currency (and related) chips that apply to all SMS |
+| **Account keywords** | Per-account “must contain” chips; match if SMS body contains **any** chip text |
+| **SMS attachment** | Full raw SMS body stored on a transaction while source is SMS (`sms_body`) |
+| **Source / status** | `manual` \| `sms` \| `recurring` (and later `ai` if ever). Shows how the row was created / whether SMS is attached |
+| **Fingerprint** | Stable id for one phone SMS: `dev:{android_sms_id}` when inbox read provides `_id`, else `hash:{djb2(address|body)}`. Stored in the **SMS store**, not on the transaction row |
+| **Fingerprint state** | Per user + fingerprint only (global): **cancelled** or **added** (still linked to a txn). Drives hide/show everywhere |
+| **Last SMS sync** (`last_sms_sync_at`) | Newest SMS time the app has processed — advanced by **live** (per message) or by **foreground / Full Rescan** scan (newest in the 90-day ∩ 100-SMS window). Shown as **Last sync** in the refresh dialog; **does not** filter the inbox list |
+| **Catch-up sync** | On **every app foreground** (and when SMS permission is first granted): **one** device read → rebuild inbox from last **90 days** ∩ **100** SMS honouring cancelled/added; advance `last_sms_sync_at` to the newest `receivedAt` in that scanned set (if any) |
+| **Full Rescan** | Settings or inbox **↻** (after §7.2.1 confirm on inbox): read SMS from the last **90 days**, capped at **100** messages (newest first); rebuild candidates; **clear cancelled** (**will** reappear); **keep** added hidden while still linked |
+| **Live path** | System delivers one new SMS → parse that message only → if amount known, post **system notification** (title/body §8) → advance watermark for that message |
+| **Live notification** | Android system-tray alert for **one** new bank SMS with parsed amount while the app process is alive — independent of inbox rebuild |
+| **Pending badge** | Numeric count of current pending candidates for that doorway (Home = all; account = filtered) |
+
+---
+
+### 29.4 Platform and permissions
+
+| Rule | Decision |
+|------|----------|
+| OS | **Android only** |
+| iOS | **Hide** SMS Helper tile, Home SMS icon, account SMS icon — no tease |
+| SMS access | Read inbox / receive as needed for catch-up, Full Rescan, and live path |
+| When to ask | First time user opens **SMS inbox** or **SMS Helper** |
+| Ask flow | **1)** In-app popup: SMS permission is required → **Yes** / **No**. **2)** Yes → Android **system** permission dialog. **3)** No or system Deny → inbox empty state (permission not present) + Open settings |
+| SMS Helper status | Always show whether SMS permission is **granted** or **not** |
+| Foreground without permission | Soft **banner** (`SmsSyncErrorBanner` / permission callouts) that permission is needed (in addition to empty states) |
+| Notification permission | Separate from SMS read — requested when posting first live notification (`expo-notifications`); denial blocks alerts only, not inbox |
+| Battery unrestricted | Soft product ask so OEMs do not kill background catch-up/live; “granted” may be a reviewed flag (see as-built) |
+| SMS Helper header chrome | Top-right permissions icon; purple `!` when any of SMS / Notifications / Battery incomplete; opens in-screen popup with Grant / Open settings per row (`docs/IMPLEMENTATION.md` §5.20.4) |
+| Offline | Fully local; works Offline mode (device SMS + SQLite) |
+| Online mode | Same on device; normal Online save honesty when user Saves a transaction |
+
+**Play Store note (implementer):** `READ_SMS` is restricted. Product accepts Android SMS-read path; store declaration / policy review is a release checklist item, not a product redesign of this PRD.
+
+---
+
+### 29.5 Information architecture
+
+#### 5.1 Settings (setup only)
+
+Settings root places SMS under the **Intelligence** group (purple accent), same pattern as `prototype/sms-helper/` and master PRD §12.10. **Recurring** (Phase A) is the other tile in that group.
+
+```
+Settings
+  └── Intelligence                    ← purple section (with Recurring)
+        └── SMS Helper                ← single tile for ALL parsing setup
+              ├── Global keyword chips (expense, income, skip, currency, …)
+              ├── Account keywords (list of accounts → chips each)
+              └── Full Rescan (last 90 days ∩ max 100 SMS; clears cancelled; keeps added)
+```
+
+| Rule | Decision |
+|------|----------|
+| Keyword setup location | **Only** Settings → **Intelligence → SMS Helper** |
+| Settings group | **Intelligence** (shared with Recurring templates) |
+| Not on Home / account screens | No filter editors there |
+| Chip UX | Add/remove chips (reference-style), same spirit as reference screenshot |
+| Defaults | Ship sensible Indian defaults for expense / income / skip / currency; user can edit |
+
+**Global chip groups (v1 target, aligned to expense-manager Helper Settings):**
+
+1. Keywords for **expense** messages  
+2. Keywords for **income** messages  
+3. Text before/after **currency** value (e.g. `INR`, `₹`, `Rs`)  
+4. Text preceding **merchant** (optional group; does **not** auto-fill payee/remarks — may help future parse quality only)  
+5. **Skip / ignore** keywords (defaults e.g. otp, due, minimum due, ignore if — exact seed list at implement time)  
+6. Text before **account balance** (optional parse helper; does not rewrite opening balance)  
+7. **Exclude** SMS with these account numbers (optional)  
+
+**Account keywords (inside same SMS Helper):**
+
+- List all user accounts  
+- Each account: multiple chips — SMS matches account if body contains **any** chip (case-insensitive recommended)  
+- Examples: `HDFC`, `XX1234`, bank short codes  
+
+#### 5.2 Day-to-day capture (no setup)
+
+| Entry | Opens |
+|-------|--------|
+| **Home header SMS icon** | **SMS inbox** — scope = **all** candidates; badge = pending count (all) |
+| **Account transactions screen SMS icon** | **Same SMS inbox screen** — scope = **that account** (filter §6.6); badge = pending count for that filter |
+
+**One screen, two doorways** — do not build a second inbox UI.
+
+| Shared on both entries | Scope-only differences |
+|------------------------|-------------------------|
+| Title **SMS inbox**; header **Cancel all** / **Settings** / **Refresh ↻**; card layout (amount, date tags, account pill, SMS preview, badges, Cancel / Add) | Subtitle: **All candidates** vs **account name** |
+| | List filter: §6.6 |
+| | Add pre-fill: §6.5 global rules vs **always** that account |
+| | Cancel / Added fingerprints: **always global** (hide everywhere) |
+
+No other setup UI on those screens — only list, **manual refresh (↻)**, Add, Cancel.
+
+**Inbox header actions (as-built):**
+
+| Control | Behaviour |
+|---------|-----------|
+| **Cancel all** (warning icon) | Batch-cancel all pending in current scope; confirm dialog; footnote mentions refresh restores **cancelled** |
+| **Settings** | Opens **Settings → Intelligence → SMS Helper** (stack fade) |
+| **Refresh ↻** | Opens **Refresh SMS inbox?** confirmation (§7.2.1) → Full Rescan on confirm |
+
+**No pull-to-refresh** on the inbox list — manual Full Rescan is header ↻ only (inbox) or Settings → Full Rescan.
+
+---
+
+### 29.6 Parsing pipeline
+
+```
+Phone SMS (catch-up window / last 90 days ∩ max 100 on Full Rescan / one SMS on live)
+        │
+        ▼
+Skip if fingerprint is cancelled (catch-up / live only) or added (still linked — all paths)
+        │
+        ▼
+Skip if any SKIP keyword matches
+        │
+        ▼
+If any EXPENSE keyword → type guess = expense
+Else if any INCOME keyword → type guess = income
+Else → not a candidate
+        │
+        ▼
+Extract amount (using currency chips) and date
+        │
+        ▼
+Match accounts via account keyword chips (any)
+        │
+        ▼
+Candidate list(s) / live notification rules
+```
+
+#### 6.1 Expense vs income conflict
+
+If **both** expense and income keywords match → **expense wins** (type guess = expense).  
+User can switch type on the form before Save.
+
+#### 6.2 Amount
+
+| Outcome | Behaviour |
+|---------|-----------|
+| Amount parsed | Show on card; pre-fill form; live notify allowed (if other rules pass) |
+| Amount **not** parsed | Still a candidate; badge **“Amount not detected”**; form amount blank; **no live notification** |
+
+#### 6.3 Date
+
+| Priority | Rule |
+|----------|------|
+| 1 | Date found **in SMS text** |
+| 2 | Else **SMS received** date/time on the device |
+| 3 | Never leave date blank for a normal candidate when received time exists |
+
+#### 6.4 What is never auto-filled from SMS
+
+- Category, subcategory  
+- Payee, payment mode, tags  
+- Remarks / notes  
+- Merchant extraction into any field  
+
+User fills these like a manual transaction.
+
+#### 6.5 Account match (for labels and pre-fill)
+
+| Match result | Home “Bank” label | Add form account |
+|--------------|-------------------|------------------|
+| Exactly **one** account’s chips match | That **account name** | Pre-selected |
+| **Two or more** match | **“Multiple matches”** | Blank — user selects |
+| **None** match | **“No match found”** | Blank — user selects |
+
+**Inside an account’s SMS list:** Add always pre-selects **that** account (user opened from that account), regardless of global multi/none label.
+
+#### 6.6 Account-scoped inbox filter (replaces “empty = show all”)
+
+Candidates must already pass skip / expense-or-income (§6 pipeline). Then:
+
+| Account keyword setup | Show in that account’s inbox |
+|-----------------------|------------------------------|
+| Account **has** one or more keyword chips | SMS that match **this account’s** chips (expense/income already required) |
+| Account has **zero** keyword chips | SMS that match **no account’s** chips (**No match found** / unmapped only) |
+
+Home inbox shows **all** candidates (Unique / Multiple / No match) that passed the global pipeline, are not **added** (still linked), and are not **cancelled** (until Full Rescan clears cancelled).
+
+#### 6.7 Duplicates (flag only)
+
+| Rule | Decision |
+|------|----------|
+| Condition | Candidate’s resolved **calendar date** (§6.3) + **absolute primary amount** + **matched account** all match **either** (a) an existing ledger transaction for this user, **or** (b) another open SMS candidate |
+| Account for compare | Use the account that would be used on Add: unique chip match, or the account list’s account when opened from that account. If Home shows **Multiple matches** / **No match found** (no single account), duplicate flag uses **amount + date only** (cannot require account) |
+| Amount compare | Same minor units after parse (abs). Sign/type need not match for the flag |
+| UI | Purple badge **“Possible duplicate”** on the candidate card (not a hard block) |
+| Action | User may still **Add** or **Cancel** |
+| No auto-merge / auto-hide | Fingerprint Cancel/Add is separate — this badge is only a warning |
+
+---
+
+### 29.7 Sync, candidates, and list actions
+
+#### 7.0 Sync model (everyday vs Full Rescan)
+
+Three paths — do **not** conflate them:
+
+| Path | When | What is read | Watermark | Cancelled / added |
+|------|------|--------------|-----------|-------------------|
+| **Live** | New SMS while listener alive | **That one** SMS only | Advance to at least that SMS’s **receivedAt** (`max(current, receivedAt)`) after handle | Honor cancelled/added; do **not** re-query full inbox |
+| **Catch-up** | **Every app foreground** | Last **90 days** ∩ **100** SMS (newest first), honouring cancelled/added | Set last sync to newest `receivedAt` in scanned set (via `advanceSyncWatermark`) | **Keep** cancelled hidden; **keep** added hidden while still linked |
+| **Full Rescan** | Settings → Rescan; inbox **Refresh ↻** (after §7.2.1 confirm) | Same read as catch-up | Same watermark rule as catch-up | **Clear cancelled** (those SMS **will** reappear if still in window + match filters); **keep** added hidden while still linked |
+
+**Rules:**
+
+1. **Never** set `last_sms_sync_at` to “now” without a message `receivedAt` to justify it — use `advanceSyncWatermark` (max of current and handled/scanned latest).  
+2. First install / null watermark → foreground catch-up uses the same full 90-day ∩ 100-SMS read; watermark set from scan result.  
+3. Boot auto-start after reboot is **not** required. Catch-up runs on **every foreground**.  
+4. Live must **not** run a full inbox scan on every notification (battery). Live advances watermark per handled SMS only.  
+5. Candidates are **ephemeral** (recomputed); no `sms_candidates` table in v1. **Catch-up** and **Full Rescan** share `rebuildPendingInbox` (one 90∩100 read); Full Rescan additionally **clears cancelled** fingerprints first.  
+6. Full Rescan bounds: **both** last **90 days** and **max 100 SMS** (newest first within the date window, stop at 100).  
+7. Full Rescan **is** the “bring cancelled back” path — no separate Clear cancelled control in v1.
+
+#### 7.1 Candidate card content
+
+| Element | Rule |
+|---------|------|
+| Amount | Parsed value, or amount-not-detected state (expense/income colour language as rest of app) |
+| Date | Per §6.3 |
+| Bank label | **Home global only** — §6.5 |
+| SMS preview | **2–3 lines** of body (collapsed) |
+| Expand | **Tap card** → full SMS + **`[SMS Rcvd: …]`** line (received date/time per user **Display** prefs, including weekday); **tap again** → collapse |
+| Badges | Possible duplicate; amount not detected |
+| Actions | **Cancel** \| **Add** (tap); **long-press Add** → transfer mode on form |
+
+#### 7.2 Refresh / Full Rescan triggers
+
+| Trigger | Behaviour |
+|---------|-----------|
+| Settings → SMS Helper → **Full Rescan** | Full Rescan (§7.0) — one tap (no extra confirm in v1) |
+| SMS inbox header **Refresh ↻** | Opens **Refresh SMS inbox?** dialog (§7.2.1); **Refresh** runs Full Rescan |
+| SMS list **pull-to-refresh** | **Not shipped** — removed; use header ↻ |
+| Opening the list alone | **Does not** Full Rescan; may show candidates already known |
+| App open / foreground after dead | **Catch-up** (§7.0), not Full Rescan |
+
+Scan scope for Full Rescan: device SMS with `receivedAt` in the last **90 days**, ordered newest first, **stop at 100 messages**. From those, keep transaction-like candidates that are not **added** (still linked). **Cancelled** fingerprints are cleared as part of Full Rescan so matching SMS in that scanned set **will** return to the list.
+
+#### 7.2.1 Inbox refresh UX (confirmation dialog)
+
+**Refresh ↻ confirmation** — `WarningDialog` (warning tone) before Full Rescan:
+
+| Element | Copy / rule |
+|---------|-------------|
+| Title | **Refresh SMS inbox?** |
+| Bullet 1 — **Now showing** | Bank SMS from the **last 90 days · up to 100 bank SMS**, except messages you already **added** or **cancelled** |
+| Bullet 2 — **After refresh** | Same window. **Added** transactions will not show; **cancelled** messages will appear again |
+| Orange callout (below bullets) | Title: **Rebuild your SMS inbox list** · line 2: **Cancelled** items will appear again |
+| Detail row | **Last processed** — newest bank SMS time the app handled (live or scan); “Never” when null; does not filter the list |
+| Footnote | Opening the app rebuilds the same list automatically, without restoring **cancelled** items |
+| Actions | **Not now** (dismiss) · **Refresh** (runs Full Rescan; loading state while syncing) |
+
+**Inline emphasis (bullets + callout):** colour by **visibility in the list**, not by action name:
+
+| Colour | Meaning | Example words |
+|--------|---------|----------------|
+| **Green** (`btnSuccessLabel`) | Shown now or **will** appear after refresh | **cancelled** in “will appear again” |
+| **Red** (`btnDangerLabel`) | Hidden now or **will not** show after refresh | **added** / **cancelled** in “except … added or cancelled”; **Added** in “will not show” |
+
+Use semibold for emphasised words. Orange callout box uses warning surface tokens (`btnWarningBg` / `btnWarningBorder` / `btnWarningLabel`).
+
+**Cancel all** dialog footnote: scan window + **Cancelled** will appear again on ↻ Refresh; **Added** transactions will not show (visibility colours). Message: stay hidden until ↻ Refresh (not “Full Rescan” only in Settings).
+
+#### 7.3 Cancel
+
+| Action | Effect |
+|--------|--------|
+| Cancel on candidate | Remove from **all** lists; store fingerprint **cancelled** (**global** — one row per user+fingerprint) |
+| Catch-up / live | Do **not** clear cancelled → stay hidden |
+| Full Rescan | **Clear cancelled** fingerprints (for SMS in the scanned set) → **will** reappear if still matching |
+| Does **not** create a transaction | — |
+
+#### 7.4 Add / Save from a candidate
+
+| Step | Effect |
+|------|--------|
+| Add | Opens normal transaction form; SMS attached; pre-fill §9.1 |
+| Save success | Row with `status = sms`, `sms_body` = full text; freemium counts |
+| Fingerprint | Mark **added** (**global**) + `transaction_id` so candidate cannot reappear **anywhere** while still attached |
+| Lists | Candidate leaves all lists |
+| Badge | Pending counts drop for Home and any account doorway |
+
+#### 7.5 Detach SMS (remove from transaction)
+
+| Step | Effect |
+|------|--------|
+| User removes SMS bubble on edit | `sms_body` → null; `status` → `manual`; other fields unchanged |
+| Fingerprint | Clear **added** mark for that SMS |
+| Re-suggest | May appear again on next live / catch-up / Full Rescan if still matches filters |
+
+#### 7.6 Permission empty state
+
+No SMS permission → empty list + copy + **Open system settings** (both Home and account SMS screens).
+
+---
+
+### 29.8 Live notification (real-time)
+
+Live notifications are **one of three independent paths** (§7.0). They alert the user immediately after a bank SMS while the app process is alive. They do **not** rebuild the inbox and do **not** depend on `last_sms_sync_at` for filtering.
+
+#### 8.0 Prerequisites
+
+| Requirement | If missing |
+|-------------|--------------|
+| Android device | Feature hidden (iOS) |
+| `READ_SMS` granted | No listener; no live notify; inbox uses foreground catch-up only |
+| App process alive (foreground or background) | Listener not registered when killed — missed SMS appear on next foreground catch-up |
+| SMS passes parse pipeline (§6) | Silent — no notification, no inbox prepend |
+| Parsed **amount** | No notification (§6.2); may still appear in inbox on catch-up / live prepend when other rules pass |
+| Notification permission (Android 13+) | `ensureSmsNotificationSetup` requests on first post; denial = no tray alert (inbox still works) |
+
+#### 8.1 Live path flow (as-built)
+
+```
+Incoming SMS (Android broadcast)
+        │
+        ▼
+react-native-android-sms-listener  →  body + sender  (no row id)
+        │
+        ▼
+enrichLiveSmsFromInbox             →  small inbox read (last 5 min, max 30 rows)
+        │                            match body + sender → dev:{_id} + real receivedAt
+        ▼
+parseSmsMessage (one message)      →  skip keywords / cancelled / added / no type
+        │
+        ├── skip ──► advance last_sms_sync_at only (silent)
+        │
+        └── candidate
+                │
+                ├── prepend to in-memory inbox list (SmsProvider)
+                ├── advance last_sms_sync_at
+                └── if amountMinor != null → expo-notifications post (§8.2)
+```
+
+**Not done on live path:** full 90×100 inbox scan; clearing or restoring cancelled fingerprints; re-showing prior notifications.
+
+#### 8.2 Notification content
+
+| Field | Rule |
+|-------|------|
+| Channel | `sms-candidates` — **Bank SMS**, HIGH importance |
+| Title | `{signed amount} · {account label} · {d MMM}` — account from unique chip match; **Multiple** / **No account match** when not unique |
+| Body | Full SMS text (`candidate.body`); Android collapses; BigText when expanded |
+| Payload | `data.smsFingerprint` — used when user taps notification |
+| Chrome | **System tray only** (`expo-notifications`). No custom RemoteViews / in-app styled notification card |
+
+**Example:**
+
+- Title: `− ₹1,299 · HDFC Savings · 31 Jul`  
+- Body: `INR 1,299.00 debited from A/c **4821 on 31-Jul-26. …`  
+
+#### 8.3 User actions on notifications
+
+| User action | Notification tray | Pending candidate | Ledger |
+|-------------|-------------------|-------------------|--------|
+| **Tap notification** | Dismissed by system | Still pending until Save or **Cancel** in app | None until Save |
+| **Android Clear all / swipe away** | Removed from shade | **Unchanged** — still pending in app | None |
+| **Cancel** in SMS inbox | Unchanged | Removed globally (`cancelled` fingerprint) | None |
+| **Add → Save** | Unchanged | Removed (`added` fingerprint) | Row `status=sms` |
+
+**Important:** Dismissing a notification does **not** cancel the candidate and does **not** re-post that notification when a **later** SMS arrives. Each live SMS posts **at most one new** notification at handle time.
+
+**Example (two SMS two minutes apart):**
+
+1. SMS A → notification A + candidate A in memory  
+2. User clears all notifications → A gone from shade; candidate A still pending  
+3. SMS B → **notification B only** (A does not return) + candidate B prepended  
+
+#### 8.4 When live does not run
+
+| Situation | What happens |
+|-----------|--------------|
+| App killed / force-stopped | No listener until next open; **foreground catch-up** rebuilds inbox from 90×100 |
+| OTP / skip keyword / no expense-income match | Silent; watermark may still advance if message was parsed far enough to fingerprint |
+| Already **cancelled** or **added** | Silent skip |
+| Amount not detected | No notification; candidate may still prepend if parse succeeded otherwise |
+| Freemium at limit | Notification may still fire; **block on Save** (§11) |
+
+#### 8.5 Tap → Add form
+
+`addSmsNotificationResponseListener` reads `smsFingerprint` from notification payload → navigates to `/transactions/new?smsFingerprint=…` with SMS pre-fill (§9.1). Does **not** open SMS inbox list.
+
+#### 8.6 Product rules (summary table)
+
+| Rule | Decision |
+|------|----------|
+| When | New SMS → valid candidate **with parsed amount** |
+| Work done | Parse **one** SMS; optional tray post; bump `last_sms_sync_at`; prepend to provider state |
+| Not done | Full inbox scan on each SMS |
+| iOS | No live SMS notification (feature hidden) |
+| At freemium limit | Form may open; block on Save |
+
+---
+
+### 29.9 Add / Edit form (SMS path)
+
+SMS path uses the **same** transaction form as manual entry.
+
+#### 9.1 Pre-fill
+
+| Field | Pre-fill |
+|-------|----------|
+| Type | Expense or income guess (§6.1); transfer via long-press or type switch |
+| Amount | If parsed |
+| Date (and time if available) | §6.3 |
+| Account(s) | §6.5 / §9.3 |
+| SMS body | Attached; UI §9.4 |
+| Everything else | Empty — user fills |
+
+#### 9.2 Type switching
+
+User may switch **Expense ↔ Income ↔ Transfer** freely before Save.  
+**Shared field values retain** (amount, date, remarks, payee, tags, payment mode, and account fields that still apply).  
+Type-specific validation follows master PRD (category required for income/expense; both accounts for transfer; etc.).
+
+#### 9.3 Long-press Add → transfer
+
+| Context | Transfer pre-fill |
+|---------|-------------------|
+| Type guess **expense** + account known | **Outflow** = that account; inflow blank |
+| Type guess **income** + account known | **Inflow** = that account; outflow blank |
+| Home global, account not identified | **Both accounts blank**; amount + date filled |
+| Hint | Small tip on list (e.g. long-press Add for transfer), reference-style |
+
+#### 9.4 SMS attachment on the transaction
+
+| Rule | Decision |
+|------|----------|
+| Storage | `sms_body` on transaction (see §12.1) |
+| UI | Bubble/block like reference expense-manager edit screen; field sits **below Remarks** on the transaction form |
+| Collapse | Show **first 2 lines**; **tap** expands full SMS; **tap** collapses |
+| Not remarks | Separate from user remarks/notes |
+| Remove SMS | Detach per §7.5 |
+| Fingerprint | Lives in SMS store (§12.2), **not** as a column on the transaction |
+
+#### 9.5 Same validation as manual
+
+Category required for income/expense; accounts required per type; freemium on Save; running balance rules unchanged.  
+**SMS does not invent category** — user picks a real category (Food, Office, …). Source label **SMS** is **status**, not the category master name.
+
+---
+
+### 29.10 Source / status
+
+| Status | When |
+|--------|------|
+| `manual` | Typed/imported; or SMS **detached** after save |
+| `sms` | Saved from SMS helper **with** SMS still attached |
+| `recurring` | From recurring template (master PRD) |
+| `ai` | Reserved later; not this PRD |
+
+Import remains `manual` (master PRD).
+
+---
+
+### 29.11 Freemium
+
+Aligns with master freemium direction; SMS-specific:
+
+| Rule | Decision |
+|------|----------|
+| What counts | **Every transaction row** in the database (manual, SMS, import, recurring, …) |
+| Free max | Config e.g. **100** rows (`lifetime_creates_limit` / row-count policy per master PRD) |
+| Delete | Hard-delete row → slot free |
+| At limit | Form may open from SMS; **block on Save** with same message as manual add |
+
+---
+
+### 29.12 Data model (SMS)
+
+Same SQLite file as the app (`expense_manager.db`). Ledger columns on `transactions` (§12.1) plus **new SMS helper tables** (§12.2). No second database file.
+
+#### 12.1 `transactions` (locked — already in code)
+
+| Column | Type | Required | Description |
+|--------|------|----------|-------------|
+| `status` | TEXT | Yes | `manual` \| `recurring` \| `sms` (\| later `ai`) |
+| `sms_body` | TEXT | No | Full raw SMS when attached; **null** if none / detached |
+
+**Not on the transaction row (locked skip):**
+
+| Column | Decision |
+|--------|----------|
+| `sms_received_at` | **Do not add** |
+| `sms_fingerprint` | **Do not add** — fingerprint lives in `sms_fingerprint_state` |
+
+**Not** stored as generic file attachments — only this SMS text field (attachments PRD remains separate).
+
+#### 12.2 SMS helper tables (shipped — schema v14+)
+
+Implemented in `storage/local/schema.ts` (`SCHEMA_VERSION` ≥ 14). Names below are canonical.
+
+##### 12.2.1 `sms_sync_state` — catch-up watermark (one row per user)
+
+| Column | Type | Required | Description |
+|--------|------|----------|-------------|
+| `user_id` | TEXT | Yes | PK; REFERENCES `user_profile(id)` |
+| `last_sms_sync_at` | TEXT | No | ISO timestamptz (or device epoch ms as TEXT); null = never synced → first Full Rescan window |
+| `updated_at` | TEXT | Yes | When watermark last changed |
+
+```
+PRIMARY KEY (user_id)
+```
+
+##### 12.2.2 `sms_helper_settings` — global keyword chip groups (one row per user)
+
+| Column | Type | Required | Description |
+|--------|------|----------|-------------|
+| `user_id` | TEXT | Yes | PK; REFERENCES `user_profile(id)` |
+| `expense_keywords_json` | TEXT | Yes | JSON string array; default seed at first open |
+| `income_keywords_json` | TEXT | Yes | JSON string array |
+| `skip_keywords_json` | TEXT | Yes | JSON string array |
+| `currency_keywords_json` | TEXT | Yes | JSON string array |
+| `merchant_keywords_json` | TEXT | Yes | JSON string array (optional group; does not auto-fill payee) |
+| `balance_keywords_json` | TEXT | Yes | JSON string array (parse helper only) |
+| `exclude_account_numbers_json` | TEXT | Yes | JSON string array |
+| `updated_at` | TEXT | Yes | |
+
+```
+PRIMARY KEY (user_id)
+```
+
+Empty JSON arrays allowed. Seed Indian defaults on first create (exact seed list at implement time).
+
+##### 12.2.3 `sms_account_keywords` — per-account “must contain” chips
+
+| Column | Type | Required | Description |
+|--------|------|----------|-------------|
+| `id` | TEXT | Yes | PK |
+| `user_id` | TEXT | Yes | REFERENCES `user_profile(id)` |
+| `account_id` | TEXT | Yes | REFERENCES `accounts(id)` ON DELETE CASCADE |
+| `keyword` | TEXT | Yes | Chip text; match if SMS body contains any chip for that account |
+| `created_at` | TEXT | Yes | |
+
+```
+PRIMARY KEY (id)
+UNIQUE (user_id, account_id, lower(keyword))
+INDEX (user_id, account_id)
+```
+
+Zero rows for an account ⇒ that account’s inbox shows **unmapped only** (§6.6) — not the full global pool.
+
+##### 12.2.4 `sms_fingerprint_state` — Cancel / Add memory (**global**)
+
+| Column | Type | Required | Description |
+|--------|------|----------|-------------|
+| `id` | TEXT | Yes | PK |
+| `user_id` | TEXT | Yes | REFERENCES `user_profile(id)` |
+| `fingerprint` | TEXT | Yes | Stable SMS id (`dev:…` or `hash:…` per §3) |
+| `state` | TEXT | Yes | CHECK IN (`cancelled`, `added`) |
+| `transaction_id` | TEXT | No | Set when `state = added`; REFERENCES `transactions(id)` ON DELETE SET NULL (or clear row on detach) |
+| `updated_at` | TEXT | Yes | |
+
+```
+PRIMARY KEY (id)
+UNIQUE (user_id, fingerprint)
+INDEX (user_id, state)
+INDEX (transaction_id)
+```
+
+**State rules (product):**
+
+| Event | Row effect |
+|-------|------------|
+| **Cancel** | Upsert `cancelled` for that fingerprint (global — hides everywhere until Full Rescan clears it) |
+| **Save from SMS** | Upsert `added` + `transaction_id` (global — no double-add) |
+| **Detach SMS** | Clear `added` for that fingerprint / `transaction_id` |
+| **Catch-up / live** | Do **not** delete `cancelled` or live `added` |
+| **Full Rescan** | **Clear `cancelled`** (so those SMS **will** reappear if in the scanned 90-day / max-100 set); do **not** clear live `added` |
+| **Txn hard-delete** while still `added` | Clear `added` so fingerprint is free again |
+
+No `account_id` on fingerprint rows (grill lock). An `added` fingerprint that is still linked must not reappear as a candidate **anywhere**.
+
+#### 12.3 Candidates (ephemeral — v1)
+
+Do **not** create `sms_candidates`. Recompute from device SMS + keywords + fingerprint state when needed (inbox open, after catch-up / Full Rescan / live).
+
+Product requires:
+
+- Cancelled stay hidden on catch-up / live until **Full Rescan** clears cancelled  
+- No duplicate ledger rows from the same fingerprint while still **added**
+
+#### 12.4 Schema inventory note
+
+When implementing, add the four tables (§12.2.1–12.2.4) to `PHASE_A_TABLES` / master §27 (or keep this satellite as source of truth until merge). Bump `SCHEMA_VERSION` in code; in current **dev** workflow wipe/recreate DB rather than ALTER if that remains team practice.
+
+---
+
+### 29.13 Module seams (clean architecture)
+
+| Module | Responsibility |
+|--------|----------------|
+| `capture/android/*` | Thin Android: `readDeviceSmsInbox`, `subscribeToIncomingSms` (one SMS), `enrichLiveSmsFromInbox`, SMS permissions |
+| `domain/sms` | Pure: keyword gate, parse, fingerprint, duplicate flag, `selectFullRescanMessages`, `advanceSyncWatermark` |
+| `application/sms` | Orchestration: `rebuildPendingInbox`, `runCatchUpSync`, `runFullRescan`, `processLiveSms`, `loadSmsParseContext` |
+| `storage/local/smsHelper.ts` | Helper settings, fingerprint state, `last_sms_sync_at`, watermark updates |
+| `ui/sms/SmsProvider.tsx` | React context: candidates, foreground catch-up, live listener, permission ask, navigation to Add |
+| `ui/sms/notifications.ts` | `expo-notifications` channel, title/body build, tap listener |
+| `ui/sms/*` | Inbox screen chrome, dialogs, callout copy, candidate cards |
+| `app/sms-inbox.tsx` | Inbox route (Home + account scope via `?accountId=`) |
+
+Money math stays in `domain/money`. Transaction create reuses existing create path + freemium check.
+
+**Key files (implementer map):**
+
+| Concern | Path |
+|---------|------|
+| Sync orchestration | `application/sms/sync.ts` |
+| Parse pipeline | `application/sms/candidatePipeline.ts`, `domain/sms/parseSms.ts` |
+| Live listener | `capture/android/smsListener.ts` |
+| Fingerprint enrich | `capture/android/enrichLiveSms.ts` |
+| Provider / listener wiring | `ui/sms/SmsProvider.tsx` |
+| Notifications | `ui/sms/notifications.ts` |
+| Refresh copy + dialog | `ui/sms/smsRescanCopy.ts`, `SmsFullRescanDialog.tsx` |
+| Settings keywords | `app/settings/sms-helper.tsx` |
+
+**Library note:** Prefer a maintained SMS text helper (e.g. `transaction-sms-parser`) **behind** domain API if it fits; keyword gate remains product-owned. Do not couple UI to a library.
+
+---
+
+### 29.14 Workflows (acceptance-oriented)
+
+#### 14.1 First-time setup
+
+1. User opens **Settings → Intelligence → SMS Helper**  
+2. Reviews/edits global chips (defaults present)  
+3. Opens account list inside helper; adds chips per bank (e.g. `HDFC`, last-4)  
+4. Grants SMS permission when prompted  
+5. Taps **Full Rescan** (last **90 days** ∩ max **100** SMS; clears cancelled; sets watermark)
+
+#### 14.2 Add from account
+
+1. Home → account → SMS icon  
+2. **Same SMS inbox screen** as Home, scoped to that account  
+3. Optional: expand SMS, Cancel junk  
+4. Add → form pre-filled amount/date/**that account** → user fills category etc. → Save  
+5. Row appears in ledger; `status = sms`; SMS bubble on edit; fingerprint **added**
+
+#### 14.3 Add from Home
+
+1. Home header SMS icon → **same SMS inbox** (all candidates)  
+2. Bank / account pill shows match state  
+3. Add → account pre-filled only if exactly one match  
+
+#### 14.4 Live pay
+
+1. User pays; bank SMS arrives while listener alive  
+2. App parses **that one** SMS; advances watermark  
+3. If amount known → system notification: **title** = amount · account (if unique) · date; **body** = SMS text  
+4. Tap / Add → Add form (pre-fill + SMS attached) → Save  
+5. If amount unknown → **no** notification; SMS may still appear in inbox on next open / catch-up  
+
+#### 14.5 App was dead (e.g. killed); user opens later
+
+1. App foreground → **catch-up** = single **90-day ∩ 100-SMS** rebuild (`runCatchUpSync`)  
+2. Missed bank SMS become candidates in the inbox list  
+3. **Cancelled** stay hidden; **added** stay hidden  
+4. `last_sms_sync_at` advanced to newest `receivedAt` in the scanned set (if any)  
+5. **No** live notifications for SMS that arrived while the app was dead  
+
+#### 14.8 Live notification — two SMS, clear all
+
+1. SMS A arrives (app alive) → notification A; candidate A in provider state  
+2. User **Clear all** in Android shade → notification A gone; candidate A **still pending**  
+3. SMS B arrives → **notification B only**; candidates B + A in memory  
+4. User opens inbox → sees both unless cancelled or added  
+
+#### 14.9 Notification tap
+
+1. User taps live notification for fingerprint F  
+2. App opens **New transaction** with SMS pre-fill for F  
+3. User Save → `status=sms`, fingerprint **added**; or Cancel on form → candidate may remain in inbox  
+
+#### 14.6 Full Rescan restores cancelled
+
+1. User cancelled junk earlier (hidden on catch-up)  
+2. Taps **Refresh ↻** on inbox (or **Full Rescan** in Settings)  
+3. Inbox path: reads **Refresh SMS inbox?** dialog (§7.2.1) — bullets explain **now** vs **after refresh**; orange callout warns **cancelled** items will appear again  
+4. On **Refresh**, app reads SMS from last **90 days**, max **100**; **clears cancelled**  
+5. Matching cancelled SMS in that window return as candidates; **added**/attached stay hidden (**Added** transactions will not show)  
+
+#### 14.7 Detach SMS
+
+1. Edit transaction → remove SMS  
+2. `sms_body` null; `status = manual`; clear **added** fingerprint  
+3. Same SMS may reappear on later live / catch-up / Full Rescan  
+
+---
+
+### 29.15 Acceptance checklist
+
+- [ ] SMS UI hidden on iOS  
+- [ ] Settings → Intelligence → SMS Helper is only keyword setup surface  
+- [ ] Home + account SMS icons open the **same SMS inbox screen** (scope differs only)  
+- [ ] Home scope = all candidates; account scope per §6.6 (chips vs unmapped-only)  
+- [ ] Badge = pending count for that doorway  
+- [ ] Live = one SMS only; notification when amount parsed; watermark advanced for that SMS  
+- [ ] Live does **not** full-inbox sync on each notification  
+- [ ] Live notification = **system tray**: title amount · account (when unique) · date; body = SMS text (expandable); tap/Add → Add form — **not** custom app-styled notification UI  
+- [ ] Catch-up on **every app foreground**: single 90-day ∩ 100-SMS rebuild; last sync = newest in scanned set (or live per-SMS)  
+- [ ] Full Rescan = last **90 days** ∩ max **100** SMS; inbox **↻** (with §7.2.1 confirm) + Settings button; **clears cancelled**; keeps **added** while linked; **no pull-to-refresh**  
+- [ ] Inbox **Refresh SMS inbox?** dialog per §7.2.1 (bullets, orange callout, last sync, visibility colours)  
+- [ ] Opening list alone does not Full Rescan  
+- [ ] Cancel hides **everywhere** (global fingerprint); catch-up / live do **not** restore cancelled; Full Rescan **does**  
+- [ ] Save marks **added** globally; no double-add while attached  
+- [ ] Detach → manual + clear body + clear added; may re-suggest later  
+- [ ] No `sms_received_at` / `sms_fingerprint` on transactions  
+- [ ] Fingerprint table global only (no account_id); last sync in `sms_sync_state`  
+- [ ] Candidates ephemeral (no sms_candidates table)  
+- [ ] Permission: in-app Yes/No → Android system dialog; Helper shows granted/not; foreground banner if missing; inbox empty + Open settings  
+- [ ] Duplicate flag: same date + abs(amount) + account when known  
+- [ ] No amount: list + badge; no live notify  
+- [ ] Date: text then received  
+- [ ] No auto notes/payee/merchant  
+- [ ] Form type switch expense/income/transfer retains shared fields  
+- [ ] Long-press Add → transfer pre-fill rules  
+- [ ] Live: dismiss notification ≠ Cancel candidate (§8.3)  
+- [ ] Second live SMS posts **new** notification only; does not restore cleared prior alerts  
+- [ ] Notification tap → Add form via `smsFingerprint` param  
+- [ ] `last_sms_sync_at` does **not** filter inbox list  
+- [ ] Catch-up and Full Rescan share one `rebuildPendingInbox` read  
+- [ ] Expanded candidate card shows **`[SMS Rcvd: …]`** (display prefs)  
+- [ ] SMS attachment on form **below Remarks**  
+- [ ] Freemium: every row counts; block on Save at limit  
+- [ ] No boot auto-start required  
+- [ ] IMPLEMENTATION.md updated when shipped  
+
+---
+
+### 29.16 Out of scope (explicit)
+
+Email parsing, iOS SMS, auto-post, auto category/payee/notes, open banking, using SMS available-balance to overwrite account opening balance, multi-device SMS sync, boot/OEM auto-start after reboot, live-path full inbox re-query on every notification, separate “Clear cancelled” control (Full Rescan covers that), **custom RemoteViews / in-app-styled notification cards** (system tray title+body only).
+
+---
+
+### 29.17 Decision log (grill freeze)
+
+| # | Lock |
+|---|------|
+| Inspiration | expense-manager (Android) |
+| Shape | **One SMS inbox screen**; Home = all; account = §6.6 filter |
+| Setup location | **Settings → Intelligence → SMS Helper only** |
+| Capture entry | Home SMS icon + account SMS icon (same screen) |
+| Account inbox filter | Has chips → expense/income + that account; no chips → expense/income + unmapped only |
+| Home inbox | All candidates (Unique / Multiple / No match) |
+| Badge | Pending count for that doorway |
+| Global chips | Full reference-style set; defaults + editable |
+| Account chips | Multiple; match **any**; configured inside SMS Helper |
+| Unmatched SMS | Home shows them; chip-less account inboxes show them; chipped account inboxes do not |
+| Dual keywords | Expense wins |
+| Duplicates | Flag only; date + abs(amount) + account when known |
+| Full Rescan | Last **90 days** ∩ max **100** SMS (newest first); **clears cancelled**; keeps **added** while linked; inbox ↻ requires §7.2.1 confirm |
+| Inbox refresh UX | **Refresh SMS inbox?** dialog (now / after bullets, orange warning, last sync); visibility colours green = shown, red = hidden; **no pull-to-refresh**; **no** list-header hint strip |
+| Catch-up inbox | Foreground = one full 90-day ∩ 100-SMS rebuild; last sync for UI + live bookkeeping only |
+| Live notify | One SMS; notify if amount; advance last sync; **no** full inbox scan; dismiss ≠ cancel (§8.3) |
+| Notification permission | Separate from SMS read; channel `sms-candidates` |
+| Live notify UI | **System tray** only: title = amount · account (unique) · date; body = SMS text (BigText); tap/Add → form. No custom app chrome |
+| Boot auto-start | **Not required** |
+| Cancel | **Global** cancelled fingerprint; hidden on catch-up / live; **revived by Full Rescan** |
+| Add / Save | `status=sms` + `sms_body`; fingerprint **added** global |
+| Detach | `status=manual`; clear body; clear **added** → may re-suggest |
+| Candidates | **Ephemeral** (no cache table v1) |
+| Fingerprint store | Global only (no account_id on fingerprint rows) |
+| Permission | In-app Yes/No → Android system dialog; Helper shows status; foreground banner if missing |
+| Txn columns | `status` + `sms_body` only |
+| Primary seam | `domain/sms` (pure); thin Android capture; storage for watermark + fingerprints + keywords |
+
+---
+
+### 29.18 Document history
+
+| Version | Notes |
+|---------|--------|
+| **1.0** | Initial lock from owner grill; reference-aligned SMS helper; referenced from master PRD v4.16 |
+| **1.1** | Sync model + shared inbox + §12.2 schemas + duplicate date/amount/account |
+| **1.2** | Grill freeze: Cancel/Added **global**; catch-up every foreground + **15 min** overlap; account inbox §6.6 chips vs unmapped; Home = all; ephemeral candidates; fingerprint table no account_id; badge pending count; permission in-app Yes/No → Android dialog + Helper status + foreground banner |
+| **1.3** | Full Rescan = last **90 days** (bounded window); **clears cancelled** so junk can return; **added** still excluded while linked; catch-up/live still honor cancelled |
+| **1.4** | Full Rescan bounds are **both**: last **90 days** and max **100** SMS (newest first within the date window) |
+| **1.5** | Live notification content locked: system-tray title (amount · account · date) + body (SMS text / BigText); no custom notification UI; prototype screen 8 matches |
+| **1.6** | **Shipped inbox refresh UX:** no pull-to-refresh; ↻ opens **Refresh SMS inbox?** dialog (§7.2.1) with now/after bullets, orange **Rebuild your SMS inbox list** callout, last sync row; rescan callout strip; visibility copy colours (green = shown, red = hidden); catch-up rebuilds full 90-day ∩ 100-SMS inbox while watermark stays incremental; expanded card **SMS Rcvd** line; SMS field below Remarks on form; **will** (not “may”) for cancelled restore on Full Rescan |
+| **1.7** | **Simplified sync:** removed incremental catch-up read; foreground catch-up and Full Rescan share `rebuildPendingInbox` (one 90∩100 read); `last_sms_sync_at` = Last sync UI + live per-SMS advance only |
+| **1.8** | **Comprehensive SMS + notification docs:** §8 expanded (live flow, clear-all behaviour, permissions); §13 file map; §12.2 marked shipped; workflows §14.8–14.9; fingerprint hash rule corrected |
+| **1.9** | **OS permissions chrome:** Settings → SMS Helper header icon + three-row popup (SMS read · Notifications · Battery unrestricted); native inbox read capped at 90d ∩ 100; as-built §5.20.4 |
+
+---
+
+### 29.19 Related documents
+
+See this PRD **§0**, **§26**, **§27**, and `docs/IMPLEMENTATION.md` §5.20.
+
+---
+
+## 30. Transaction Attachments
+
+**Product:** Personal Expense / Finance Manager (working title)  
+**Feature:** File / photo attachments on transactions  
+**Document version:** 1.4  
+**Status:** **Shipped** (as-built A01–A07) — form strip, fullscreen, detail, missing-file, zip backup/restore, All attachments index; schema v16 `transaction_attachments`. Canonical product rules remain in this file; inventory in `docs/IMPLEMENTATION.md`.  
+**Canonical parent:** this PRD (core sections) (master PRD)  
+**Implementation ticket:** `.scratch/phase-a/issues/16-transaction-attachments.md`  
+**Prototype:** `prototype/attachments/` (throwaway HTML; must match this PRD)  
+**Related:** Full data backup (ticket **15** / `.scratch/phase-a/issues/15-full-backup-restore.md`); freemium (`domain/freemium`, ticket **12**); SMS body attachment is **text-only** and **out of scope** here (**§29**)
+
+**Conflicts:** This document owns **file attachment** behaviour. Master PRD owns money rules, freemium **transaction row** create limits, transaction form validation, and Phase A schema inventory. SMS `sms_body` remains SMS-only and is **not** a generic file attachment.
+
+---
+
+### 30.0 Document policy
+
+| Rule | Decision |
+|------|----------|
+| Status | **Shipped** (A01–A07); keep as-built inventory current |
+| Parent PRD | Master this PRD (core sections) remains source for ledger, freemium create counting, form field rules |
+| This file wins | Attachment UX, file limits, local-only storage, zip backup/restore, missing-file states, paid mutate gate |
+| As-built | When shipped, keep `docs/IMPLEMENTATION.md` aligned in the same change |
+| Coding standard | **Must** follow **Clean Maintainable Code** (§1 below) — libraries first, deep `domain/attachments` seam, thin UI |
+
+---
+
+### 30.1 Clean Maintainable Code (mandatory)
+
+Implementation of this feature **must** follow the project’s `/clean-maintainable-code` skill. Non-negotiable:
+
+| Rule | Application here |
+|------|------------------|
+| **Libraries first** | Do **not** invent custom image codecs, PDF engines, zip writers, MIME sniffers, or **custom pinch-zoom/pan math** when a maintained Expo-friendly library exists. Prefer battle-tested packages (e.g. image/document pickers already in stack, image manipulator for compress, zip library, Zod at boundaries, **image zoom viewer** built on existing Gesture Handler + Reanimated). PDF: use a maintained viewer **vanilla**; if none acceptable → open with system app (see §7). |
+| **KISS / YAGNI** | Ship grilled v1 only: no cloud sync, no swipe gallery, no drag reorder, no account-level vault, no encryption on zip. |
+| **Separation of concerns** | Product rules live in **`domain/attachments`**. Persistence in **`storage/local`**. Zip pack/unpack I/O thin beside domain (or tiny `importExport/attachments` that **calls** domain for match/reject). Screens stay thin. |
+| **DRY** | One attachment strip/fullscreen/missing-state UI shared by form + detail + global index — do not fork three behaviours. |
+| **Fail fast** | Reject oversize / over-count **before** persist; reject zip-only restore when no matching records; clear user-facing errors (no silent swallow). |
+| **No god files** | Split pickers, compress, strip, fullscreen, zip export/import into focused modules. |
+| **Do not break** | SMS body attachment, Excel, and full data backup flows stay intact; attachments never upload in Online mode. |
+
+Agents implementing this PRD should re-read `/clean-maintainable-code` before coding.
+
+---
+
+### 30.2 Problem Statement
+
+Users need proof and reference material on a transaction — receipt photos, invoice PDFs, spreadsheets, Word docs, and occasional other files — without leaving the expense app. Today the ledger only supports optional **SMS text** on a row; there is no way to attach files. After phone wipe or reinstall, money data may restore from a full backup while file bytes do not, so users also need a clear missing-file state and a separate attachments zip backup/restore.
+
+### 30.3 Solution
+
+Add **up to five device-local files per transaction**, with:
+
+- One **Attach** entry (camera / gallery / files)
+- Small strip previews for **images** (and PDF strip treatment per PDF decision tree); fullscreen open rules by type
+- Image fullscreen: **pinch zoom + pan** via library; chrome **Share** always (if file present); **Delete** top-right only on **Add/Edit** when subscribed
+- Always-on **image compression**; size caps (**10 MB**/file, **25 MB**/tx)
+- **Paid** add/remove; free users keep view/share/open and zip recovery
+- Files **never sync online**
+- Full data backup stores **attachment metadata only** (owned by **ticket 15** / `.embackup` when that ships); separate **attachments `.zip`** (internal `manifest.json` + UUID-keyed files) rematches bytes — UI Format shows **`.zip` only**. A01–A07 implement the zip path + UI; **not** `.embackup` wiring.
+- Backup & Restore hub: **Data** card (Excel, Full backup) + **Attachments** card (Backup / Restore / All attachments)
+- **All attachments** page: top **count** + **total size** summary cards; **Sort dropdown** for name, **extension**, size, or transaction display id; no drag
+- Missing file fullscreen: **text hint only** (restore from Settings if you have a backup) — no deep-link button
+
+Primary test seam: **`domain/attachments`**.
+
+---
+
+### 30.4 Glossary
+
+| Term | Meaning |
+|------|---------|
+| **Attachment** | One file linked to exactly one **transaction**, identified by a stable **UUID** |
+| **Attachment record** | DB metadata (uuid, transaction id, original filename, content type, size, relative storage key, timestamps) — **not** the file bytes |
+| **File bytes** | On-device file content under app storage; **never** uploaded or included in Online sync |
+| **Preview kind** | `image` \| `pdf` \| `other` — drives strip and fullscreen behaviour |
+| **Missing file** | Record exists; bytes absent (typical after data-only restore) |
+| **Temp attachment** | Picked on Add/Edit form but not yet committed; discarded if Save does not succeed |
+| **Attachments zip** | One `.zip` archive the user backs up/restores. Internally contains `manifest.json` + files keyed by attachment UUID — **not** shown as a separate format in UI |
+| **All attachments index** | Settings → Backup & Restore → **Attachments** card → All attachments; summary cards (count + total size); sort dropdown (name / extension / size / transaction display id) |
+| **Filename extension** | Last segment after the final `.` in `original_filename`, lowercased. Example: `image.exe.jpg` → `jpg`. Filename with **no `.`** (e.g. `image`) → **no extension** → sorts **last** when sorting by extension. Also no extension: trailing `.` (`notes.`) or empty suffix |
+
+---
+
+### 30.5 User Stories
+
+1. As a subscribed user, I want to attach files to a transaction, so that receipts and invoices stay with the expense.
+2. As a subscribed user, I want one **Attach** control that offers camera, gallery, and files, so that I am not hunting separate buttons.
+3. As a subscribed user, I want to attach a photo from the camera, so that I can capture a paper receipt immediately.
+4. As a subscribed user, I want to attach a photo from the gallery, so that I can use an existing receipt image.
+5. As a subscribed user, I want to attach any file type the system picker returns, so that PDF, Excel, Word, and other docs work.
+6. As a subscribed user, I want at most **5** attachments per transaction, so that the form stays usable.
+7. As a subscribed user, I want each file capped at **10 MB**, so that huge dumps cannot be stored.
+8. As a subscribed user, I want all attachments on one transaction capped at **25 MB** total, so that storage stays bounded.
+9. As a subscribed user, I want a clear error when a pick exceeds size or count limits, so that I know why attach failed.
+10. As a subscribed user, I want photos **always compressed** on attach, so that camera shots fit limits and save space.
+11. As a subscribed user, I want non-image documents stored as-is (within size caps), so that invoices are not altered.
+12. As a subscribed user, I want image thumbnails in a small strip on the form, so that I can see receipts at a glance.
+13. As a subscribed user, I want tapping an image to open an in-app fullscreen preview with **pinch zoom** and **pan while zoomed** (library-powered), so that I can read fine receipt detail.
+13a. As a subscribed user on Add/Edit fullscreen, I want a top-right **Delete** and a **Share** control, so that I can remove or export without leaving the preview.
+13b. As a user on detail or All attachments fullscreen, I want **Share** but **not** Delete, so that browsing cannot wipe attachments.
+14. As a subscribed user, I want PDF strip treatment and fullscreen per the PDF library decision tree (§7), so that invoices are usable.
+15. As a subscribed user, I want non-previewable files to show icon + filename in the strip, so that I still know what is attached.
+16. As a subscribed user, I want tapping a non-previewable file to open a fullscreen “Preview not available” screen, so that next actions are clear.
+17. As a subscribed user, I want **Share** on that screen (system share sheet), so that I can save via Files / Downloads or send elsewhere.
+18. As a subscribed user, I want **Open in default system app** on that screen, so that I can view with a capable app.
+19. As a subscribed user, I want Attachments at the **end** of the transaction form, so that money fields stay above the fold.
+20. As a subscribed user, I want a per-file **X** on Add and Edit, so that I can remove a wrong file before or after save.
+21. As a subscribed user, I want temp picks discarded if I leave without saving, so that abandoned forms leave no orphan files.
+22. As a subscribed user, I want attachment changes on Edit applied only when I Save, so that Cancel restores the previous set.
+23. As a user viewing transaction detail, I want to see the same attachment strip, so that I can open files without editing.
+24. As a user on detail, I want open / share / fullscreen but **not** remove, so that browsing cannot accidentally delete evidence.
+25. As a user on the transactions list, I do **not** need a paperclip indicator in v1, so that the list stays simple.
+26. As a user, I want deleting a transaction to **hard-delete** its attachment records and file bytes, so that storage stays clean.
+27. As an Online or Offline user, I want attachment files to **never sync to the cloud**, so that receipts stay on this device only.
+28. As a multi-device user, I accept that another device will not show file bytes even if transactions sync later, so that the local-only rule is honest.
+29. As a free-tier user, I want Add/Remove locked with an upgrade prompt, so that attachments are a paid capability.
+30. As a free-tier user who previously attached files while subscribed, I want to still view, open, and share them, so that downgrade does not hide my receipts.
+31. As a free-tier user, I want Add/Remove blocked after downgrade until I resubscribe, so that mutate stays paid.
+32. As any user, I want full **data** backup to include attachment **records** but not file bytes, so that the money backup stays manageable.
+33. As any user restoring a full data backup, I want transactions to still show attachment slots, so that I know files were expected.
+34. As any user with restored metadata but missing bytes, I want a broken placeholder per file, so that missing state is visible.
+35. As any user tapping a missing file, I want fullscreen “File not found” with **text only** telling me that if I have an attachments backup I can restore it from Settings, so that recovery is clear without a navigation button.
+36. As any user on a missing file screen, I want no Share / Open / Delete / deep-link buttons, so that I am not offered broken or extra actions.
+37. As any user, I want a separate **Backup attachments** action that builds one **`.zip`** of all file bytes (manifest kept inside the zip), so that I can keep receipts safe.
+38. As any user, I want a separate **Restore attachments** action that imports that zip, so that bytes rematch onto existing records by UUID.
+39. As any user restoring the zip after data restore, I want files to reappear on the correct transactions automatically, so that placeholders clear.
+40. As any user importing an attachments zip with **no** matching transactions/records, I want the import **rejected entirely**, so that orphan files are not dumped on the device.
+41. As any user, I want zip entries matched by attachment **UUID** via `manifest.json`, so that restore is deterministic.
+42. As a free-tier user, I want attachments zip export and import allowed, so that recovery is not paywalled.
+43. As any user, I want an **Attachments** card on Backup & Restore (separate from Excel/Full backup), containing Backup / Restore / All attachments, so that file tools are easy to find.
+44. As any user, I want **All attachments** from that card, so that I can browse every file in one place.
+44a. As any user on All attachments, I want two summary cards at the top for **total count** and **total size**, so that I see storage at a glance.
+45. As any user on that page, I want a **Sort dropdown** with name (A→Z / Z→A), **extension** (A→Z / Z→A, no-extension last), size (largest/smallest first), and transaction id (↑/↓) — not a row of many chips — so that sorting stays compact.
+45a. As any user sorting by extension, I want `image.exe.jpg` treated as **jpg** (last suffix only) and a bare name like **`image`** (no dot) treated as **no extension** and listed **last**, so that multi-dot and extensionless names match how filenames work.
+46. As any user on that page, I want tap → same open rules as detail, plus Share/Open where allowed, so that behaviour is consistent.
+47. As any user on that page, I do **not** want delete, so that global browse cannot destroy evidence (delete only via Edit transaction).
+48. As a developer, I want a single primary pure seam **`domain/attachments`**, so that limits, preview kind, freemium mutate policy, missing-file rules, zip match/reject, and filename sort are testable without UI.
+49. As a developer, I want Zod validation at zip/manifest boundaries, so that corrupt archives fail fast.
+50. As a developer, I want implementation to follow Clean Maintainable Code (§1), so that the feature stays maintainable and library-first.
+
+---
+
+### 30.6 Implementation Decisions
+
+#### Product locks (grill freeze)
+
+| Topic | Decision |
+|-------|----------|
+| Scope | Attachments on **transactions** only |
+| Count / size | Max **5** per tx; **10 MB** per file; **25 MB** total per tx |
+| Types | **Any** file the OS picker returns |
+| Strip preview | **Images** = thumbnail; **PDF** = icon + filename (first-page thumb only if library makes it free); **other** = icon + filename |
+| Add UX | One **Attach** → camera / gallery / files |
+| Tap image | In-app fullscreen preview (single file; no swipe gallery in v1). **Pinch zoom in/out** + **pan while zoomed** via a maintained library (not custom gesture math). Double-tap zoom OK if the library provides it vanilla. Fullscreen chrome: **Share** (top); **Delete** top-right **only on Add/Edit** when subscribed |
+| Tap PDF | In-app fullscreen if a maintained library works **vanilla**; else system app (**C**). Same Share / Delete chrome rules as images when in-app |
+| Tap other | Fullscreen “Preview not available” → **Share** + **Open with system app**; **Delete** top-right **only on Add/Edit** when subscribed |
+| Compress | **Always** compress images on attach; docs unchanged |
+| Form placement | Attachments section at **end** of form |
+| Remove | Per-file **X** on Add/Edit strip; fullscreen **Delete** (top-right) only on Add/Edit when subscribed. Detail + All attachments: **no** delete |
+| Detail | View / open / **Share**; no remove |
+| List | No paperclip in v1 |
+| Save lifecycle | Temp until successful Save; cancel/back discards temps; Edit applies on Save |
+| Tx delete | Cascade hard-delete records + bytes |
+| Sync | **Never** online — device-local always |
+| Full data backup | Includes attachment **metadata**; **excludes** file bytes — **implement in ticket 15 only** (not attachments A-series) |
+| Attachments backup | Separate zip + `manifest.json` keyed by UUID |
+| Zip-only import | **Reject all** if no matching records/transactions |
+| Missing UI | Broken placeholder; tap → File not found + **text hint** to restore attachments backup from Settings (no “Go to restore” button) |
+| Freemium | Subscribe to **add/remove**; view/share/open after downgrade; zip export/import **allowed on free** |
+| Global index | Backup & Restore → **Attachments card** → All attachments; top **count** + **total size** cards; **Sort dropdown** (name / **extension** / size / txn display id); view/share/open; no delete |
+| Backup hub IA | Hub has two cards: **Data** (Excel, Full backup) and **Attachments** (Backup / Restore / All attachments) |
+
+#### Module seams
+
+| Module | Responsibility |
+|--------|----------------|
+| **`domain/attachments`** (primary test seam) | Count/size validation; preview-kind classification; freemium mutate vs view policy; committed vs temp rules (as pure inputs/outputs); missing-file state; zip restore planning (UUID match, reject-all); **filename extension parse** (last suffix); All-attachments sort (name / extension / size / txn display id) + aggregate count/total bytes |
+| **`storage/local`** | Attachment table CRUD; filesystem paths; cascade delete with transaction; resolve present vs missing bytes |
+| **Thin I/O** (`importExport/attachments` optional) | Build/read zip bytes; share/pick files — **must call domain** for validate/match/reject; no product rules in UI |
+| **`domain/freemium` / plan tier** | Reuse `plan_tier` (`free` \| `subscribed`) for mutate gate; do not invent a second paywall counter for files |
+| **`ui/*`** | Form end section, detail strip, fullscreen hosts, Backup & Restore cards, All attachments list — thin |
+
+#### Schema (product shape — exact DDL at implement time)
+
+New attachment store (name TBD at implement; one row per file):
+
+- Stable **`id`** (UUID string)
+- **`transaction_id`** (FK; cascade delete with transaction)
+- **`original_filename`**
+- **`content_type`** (MIME or equivalent)
+- **`byte_size`**
+- **`storage_key`** / relative path under app documents (bytes on disk)
+- **`created_at`** (and updated if needed)
+- **`user_id`** consistent with other local tables
+
+Full data backup (**ticket 15**): export/import these **rows**; never embed file bytes in `.embackup`. After data restore, UI treats absent files as **missing**.
+
+#### Attachments zip format (v1)
+
+```typescript
+// Decision-rich shape (grill lock) — not a runnable demo
+type AttachmentsZipManifestV1 = {
+  formatVersion: 1;
+  exportedAt: string; // ISO-8601
+  files: Array<{
+    attachmentId: string; // UUID — match key
+    originalFilename: string;
+    contentType: string;
+    byteSize: number;
+    relativePath: string; // path inside zip to the bytes
+  }>;
+};
+```
+
+- Archive is a single **`.zip`**. Internally: `manifest.json` + file blobs at `relativePath`.
+- **User-facing Format label:** `.zip` only (never “zip + manifest.json”).
+- Restore: parse → Zod validate → domain plans matches → write bytes only for matched UUIDs → if **zero** matches, **reject entire import**.
+- Partial match (some UUIDs found): allowed — restore matched; report skipped (transaction/record not found). *Zip with zero matches = reject all.*
+
+#### Fullscreen chrome (Share / Delete)
+
+| Control | When shown |
+|---------|------------|
+| **Share** | File bytes **present** — from form, detail, or All attachments (system share sheet). Hidden on **missing** |
+| **Delete** (top-right) | **Add/Edit only**, and only when **subscribed**. Same effect as strip **X** (temp or pending removal until Save on edit). **Never** on detail or All attachments |
+| **Open in system app** | Non-previewable (and PDF fallback **C**) — keep as body action; Share stays in chrome too |
+| Missing | No Share / Delete / Open / navigation buttons — **text hint only** (if you have an attachments backup, restore it from Settings → Backup & Restore → Attachments) |
+
+#### Image fullscreen zoom (product + library lock)
+
+- **Pinch** zoom in/out and **pan** when zoomed are required for image fullscreen.
+- **Must use a maintained library** (vanilla) — no hand-rolled pinch/pan with Gesture Handler/Reanimated math in app code.
+- Peers already in the app: `react-native-gesture-handler`, `react-native-reanimated`, `react-native-worklets`. Prefer a zoom package that uses those.
+- At implement time: compare 1–2 maintained candidates (e.g. `@likashefqet/react-native-image-zoom` / similar Reanimated+GH zoom wrappers, or a single-image mode of a gallery lib with swipe **disabled** so v1 stays one-file). Pick the best Expo/Android fit; document the choice in `docs/IMPLEMENTATION.md`.
+- Double-tap zoom is optional if the chosen library provides it with no extra custom work.
+- Still **out of scope**: swipe between multiple attachments in the viewer.
+
+#### PDF decision tree
+
+1. Evaluate maintained Expo-friendly PDF libraries.
+2. If one works **vanilla** for in-app fullscreen → strip = PDF icon + filename; tap = in-app viewer (**B**).
+3. Else → open PDF with system app; no custom in-app PDF engine (**C**).
+4. First-page strip raster thumb (**A**) only if the same library makes it essentially free.
+
+#### Image compression (product intent)
+
+- Always run on image attaches (camera and gallery).
+- Target: keep receipts readable; aim under per-file cap (e.g. max edge ~1600–2000px, JPEG quality ~0.7 — exact knobs at implement time via library defaults, tunable).
+- Use a maintained image manipulator — no custom bitmap pipeline.
+
+#### Settings IA
+
+Under **Settings → Data → Backup & Restore**:
+
+- **Existing Data card** (unchanged pattern): Excel · Full backup  
+- **New Attachments card** (separate Settings group / card on the same hub):  
+  1. **Backup attachments** (export zip + share)  
+  2. **Restore attachments** (pick zip → validate → apply / reject)  
+  3. **All attachments** → list page with:
+     - Top summary cards: **attachment count** · **total size**
+     - **Sort** = single **dropdown** (SelectField / native select pattern), options:
+       - Name A→Z · Name Z→A  
+       - Extension A→Z · Extension Z→A (groups same ext together; **no-extension last**; within same ext sort by name)  
+       - Size (largest first) · Size (smallest first)  
+       - Transaction ID ↑ · Transaction ID ↓  
+       (transaction id = display id e.g. `T-######`; **no** chip strip)
+
+**Extension parse (domain lock):** take the substring after the **last** `.` in `original_filename`, trim, lowercase.  
+- `receipt.JPG` → `jpg`  
+- `image.exe.jpg` → `jpg`  
+- **`image`** (no `.` at all) → **no extension** → **last** when sorting by extension  
+- `notes.` / empty suffix after final `.` → **no extension** → last  
+
+Do **not** mix attachment rows into the Excel/Full backup card — own card, same Data (blue) accent as the hub.
+
+**Backup attachments summary UI:** show counts/size and **Format: `.zip` only**. Do not surface `manifest.json` in the UI — it is an internal entry inside the zip for restore matching.
+
+#### UI chrome
+
+- Follow master **§28** / as-built `docs/UI.md` (Screen, footers, WarningDialog where destructive).
+- Reuse existing picker patterns (`expo-document-picker`, image picker) rather than new custom sheets where possible; one Attach entry may present an app action sheet that launches those pickers.
+
+#### Online mode
+
+- Attachment **bytes and paths never** go to Supabase / sync pipeline.
+- If Online sync later copies transactions, attachment records may need explicit **exclude-from-cloud** handling so metadata does not imply bytes exist on other devices — prefer **local-only table** not mirrored to cloud.
+
+---
+
+### 30.7 Testing Decisions
+
+**What makes a good test:** assert **external behaviour** of `domain/attachments` (and zip validate/match at that boundary) — not picker UI, not native compress internals, not screen layout.
+
+**Primary module:** `domain/attachments`
+
+| Scenario | Expectation |
+|----------|-------------|
+| Count | 6th file rejected |
+| Per-file size | > 10 MB rejected |
+| Total size | Sum > 25 MB rejected |
+| Preview kind | Image MIME/extensions → `image`; PDF → `pdf`; else `other` |
+| Freemium | Free cannot add/remove; can view; subscribed can mutate |
+| Missing | Record without bytes → missing; with bytes → present |
+| Zip restore | UUID match rematches; zero matches → reject all; partial → restore matched + skip summary |
+| Sort | Name A↔Z / Z↔A; **extension** A↔Z / Z↔A with **no-extension last**; size asc/desc; txn display id asc/desc |
+| Extension | Last `.` suffix only; case-insensitive; `image.exe.jpg` → `jpg`; bare `image` → no ext → **last** |
+| Aggregates | Count of attachment rows; sum of byte sizes (missing bytes count as 0 toward total size, but still in count) |
+
+**Prior art:** `domain/sms/__tests__`, `domain/freemium`, `importExport/excel/__tests__` (validate/commit), `storage/local/__tests__/transactions.test.ts` for cascade delete integration.
+
+**Storage/integration (fewer tests):** cascade delete with transaction; temp discard does not leave files; present vs missing after deleting bytes but keeping row.
+
+---
+
+### 30.8 Out of Scope
+
+- Cloud sync / upload of attachment bytes (ever, per product lock)
+- Attachments on accounts, payees, categories, or a standalone vault
+- Transactions list paperclip indicator
+- Swipe-between-attachments fullscreen gallery
+- Drag-and-drop reorder of attachments
+- In-app editing of PDFs/Office docs
+- Encrypting the attachments zip
+- Merging zip restore that creates new transactions
+- Free-tier partial attach (images-only / 1-file) — rejected; paid mutate or nothing
+- Wiping files on subscription downgrade
+- Replacing SMS `sms_body` with file attachments
+- Custom PDF engine if no vanilla library fits (use system app)
+- Deep-link / “Go to Restore attachments” button on File not found (text hint only)
+- Surfacing `manifest.json` as a user-facing backup format
+
+---
+
+### 30.9 Further Notes
+
+- Grill freeze (Aug 2026) + v1.1 / v1.2 / **v1.3** UI refinements are canonical.
+- Phase placement in master roadmap was “attachments optional” under Analysis; this satellite **product-locks** behaviour whenever the owner schedules implementation (does not by itself reorder Phase A tickets).
+- Coordinate with ticket **15**: `.embackup` must include attachment metadata rows once the table exists; document exclusion of bytes in that ticket’s as-built notes when both ship.
+- After ship: update `docs/IMPLEMENTATION.md` and master §27 schema inventory; link this file from master §0 / §26.
+- **SMS attachment** (text) and **file attachments** can both appear on one transaction; they are separate UX blocks (SMS above / per UI.md; files at end of form).
+- Throwaway UI reference: `prototype/attachments/index.html`.
+
+#### Document history
+
+| Ver | Notes |
+|-----|--------|
+| **1.0** | Initial grill freeze → to-spec |
+| **1.1** | Pinch zoom+pan (library); fullscreen Share + Delete (Delete Add/Edit only); Backup hub **Attachments** card; Format **`.zip` only**; File not found **text-only** (no restore deep-link) |
+| **1.2** | All attachments: **count + total size** summary cards; sort by **name / size / transaction display id** via **dropdown** (not chip strip) |
+| **1.3** | Sort by **extension** (last suffix; `image.exe.jpg` → jpg; no-extension last) |
+
+---
+
+### 30.10 Acceptance criteria (agent checklist)
+
+- [ ] `domain/attachments` implements limits, preview kind, freemium mutate policy, missing state, zip match/reject, filename sort — with unit tests
+- [ ] Attach on form (end); detail view; no list paperclip
+- [ ] Caps 5 / 10 MB / 25 MB enforced with clear errors
+- [ ] Images compressed; any type allowed; preview rules per PDF decision tree
+- [ ] Image fullscreen: library pinch zoom + pan; Share chrome; Delete only Add/Edit subscribed
+- [ ] Temp discard on cancel; cascade delete with transaction
+- [ ] Never sync bytes online
+- [ ] Full data backup metadata-only — **ticket 15 only** (not A-series); A-series ships missing-file UI + attachments zip independently
+- [ ] Missing placeholders + **text-only** Settings restore hint (no deep-link button) — A05
+- [ ] Attachments zip export/import with internal UUID manifest; UI Format = `.zip`; reject-all when nothing matches
+- [ ] Backup & Restore: **Data** card + **Attachments** card (Backup / Restore / All); All attachments shows count + total size + **Sort dropdown** (name / extension / size / txn id); extension = last suffix, no-ext last
+- [ ] Unit tests: `image.exe.jpg` → `jpg`; bare `image` / no-extension sorts **last** under extension sort
+- [ ] Paid add/remove; free view/share + zip recovery
+- [ ] Clean Maintainable Code §1 respected (libraries first, thin UI, no custom engines)
+- [ ] `docs/IMPLEMENTATION.md` updated when shipped
+
+---
+
+## 31. Design inspiration — App chrome (mood board)
+
+> **Inspiration only.** When this conflicts with **§28** or `docs/UI.md` / `ui/theme/tokens.ts`, those win.
+
+---
+version: alpha-plus-phase-a
+name: "Copilot Money Dark Finance"
+description: "Marketing-extract inspiration for Copilot Money dark finance. Phase A app implementation does NOT use Jokker/Matter or 112px heroes — see §28 and the Phase A implementation section at the bottom of this file. Canvas #000814 and action blue #1c6cff remain."
+colors:
+  action-blue: "#1c6cff"
+  accent-green: "#00cc4b"
+  accent-orange: "#f68002"
+  accent-pink: "#ff33aa"
+  accent-red: "#ff4433"
+  background-deep-navy: "#000814"
+  surface-overlay: "#081b36"
+  dark-navy-text: "#11263b"
+  mid-blue-text: "#5e85ba"
+  muted-blue-text: "#597caa"
+  slate-text: "#7f8ba4"
+  text-primary-white: "#ffffff"
+  text-white-muted: "#ffffff"
+  border-subtle: "#000000"
+typography:
+  display-hero:
+    fontFamily: "Jokker Semibold"
+    fontSize: "112px"
+    fontWeight: "600"
+    lineHeight: "100.8px"
+    letterSpacing: "-2.24px"
+  heading-large:
+    fontFamily: "Jokker Medium"
+    fontSize: "48px"
+    fontWeight: "500"
+    lineHeight: "57.6px"
+  heading-medium:
+    fontFamily: "Jokker Semibold"
+    fontSize: "48px"
+    fontWeight: "600"
+    lineHeight: "50.4px"
+  heading-small:
+    fontFamily: "Jokker Semibold"
+    fontSize: "24px"
+    fontWeight: "600"
+    lineHeight: "28.8px"
+  body-large:
+    fontFamily: "Jokker Medium"
+    fontSize: "18px"
+    fontWeight: "500"
+    lineHeight: "28.8px"
+    letterSpacing: "-0.18px"
+  body-default:
+    fontFamily: "Matter Variable Thin"
+    fontSize: "16px"
+    fontWeight: "100"
+    lineHeight: "22.4px"
+  body-small:
+    fontFamily: "Matter Variable Thin"
+    fontSize: "15px"
+    fontWeight: "100"
+    lineHeight: "18px"
+    letterSpacing: "0.15px"
+  label-medium:
+    fontFamily: "Jokker Medium"
+    fontSize: "16px"
+    fontWeight: "500"
+    lineHeight: "22.4px"
+  label-small:
+    fontFamily: "Matter Variable Thin"
+    fontSize: "13px"
+    fontWeight: "100"
+    lineHeight: "15.6px"
+    letterSpacing: "0.13px"
+  overline:
+    fontFamily: "Matter-TRIAL SemiBold"
+    fontSize: "28px"
+    fontWeight: "670"
+    lineHeight: "28px"
+    letterSpacing: "1.12px"
+rounded:
+  radius-sm: "8px"
+  radius-md: "12px"
+  radius-lg: "16px"
+  radius-xl: "20px"
+  radius-2xl: "24px"
+  radius-pill: "40px"
+  radius-full: "120px"
+spacing:
+  space-1: "4px"
+  space-2: "8px"
+  space-3: "12px"
+  space-4: "16px"
+  space-5: "20px"
+  space-6: "24px"
+  space-8: "32px"
+  space-10: "40px"
+  space-12: "48px"
+  space-14: "56px"
+  space-20: "80px"
+---
+
+### Overview
+
+Copilot Money uses a deep navy/near-black dark canvas (#000814) as the primary background, overlaid with a bold, oversized display headline in Jokker Semibold at 112px. The hero is animated with colorful 3D pill-shaped budget category chips (green, orange, purple, red, pink) that float around the headline, each using a full-pill border-radius (~40px) and a rich multi-layer inset glass shadow. Navigation is minimal and light-on-dark. The CTA button is a vivid blue (#1c6cff) pill. Typography pairs Jokker (display/headings) with Matter Variable (body/UI). The overall aesthetic is playful-premium: dark, spacious, and visually dynamic.
+
+**Signature traits:**
+- Dual typeface system: Pairs Jokker Semibold and Jokker Medium across the type hierarchy.
+- Soft, rounded geometry: Generous corner rounding up to 120px.
+
+### Colors
+
+The palette uses 14 validated color tokens across 1 theme profile. Semantic roles stay attached to observed usage so generation agents can choose accents without inventing new color meaning.
+
+**Semantic naming:**
+- **surface-background** maps to `background-deep-navy`: Role "background" is grounded by usage context "Primary page background — deep near-black navy used across the hero and main canvas".
+- **action-text** maps to `text-primary-white`: Role "text" is grounded by usage context "Primary text on dark backgrounds — headings, nav links, body copy".
+- **action-primary** maps to `action-blue`: Role "primary" is grounded by usage context "Primary CTA button fill — 'Get started' button and key interactive elements".
+- **content-text** maps to `muted-blue-text`: Role "text" is grounded by usage context "Subdued blue-toned text used in footer and secondary UI labels".
+
+#### Primary Brand
+- **Action Blue** (#1c6cff): Primary CTA button fill — 'Get started' button and key interactive elements. Role: primary.
+- **Accent Green** (#00cc4b): Category chip accent — used for budget category pills like 'Podcasts'. Role: accent.
+- **Accent Orange** (#f68002): Category chip accent — used for 'Home' budget pill. Role: accent.
+- **Accent Pink** (#ff33aa): Category chip accent — used for 'Baby' budget pill. Role: accent.
+- **Accent Red** (#ff4433): Category chip accent — used for 'Groceries' budget pill. Role: accent.
+
+#### Text Scale
+- **Dark Navy Text** (#11263b): Dark navy used for text on light surfaces or inverted sections. Role: text.
+- **Mid Blue Text** (#5e85ba): Mid-tone blue text for secondary labels and footer content. Role: text.
+- **Muted Blue Text** (#597caa): Subdued blue-toned text used in footer and secondary UI labels. Role: text.
+- **Slate Text** (#7f8ba4): Muted slate-blue for tertiary text, captions, and metadata. Role: text.
+- **Text Primary White** (#ffffff): Primary text on dark backgrounds — headings, nav links, body copy. Role: text.
+- **Text White Muted** (#ffffff): Slightly transparent white for secondary text and link states. Role: text. {authored: #ffffffe6, alpha: 0.902}
+
+#### Interactive
+- **Border Subtle** (#000000): Subtle transparent black used for dividers and hairline borders. Role: border. {authored: #0000001a, alpha: 0.102}
+
+#### Surface & Shadows
+- **Background Deep Navy** (#000814): Primary page background — deep near-black navy used across the hero and main canvas. Role: background.
+- **Surface Overlay** (#081b36): Secondary surface overlay, used for header/nav area tinting. Role: background.
+
+### Typography
+
+Typography uses Jokker Semibold, Jokker Medium, Matter Variable Thin, Matter-TRIAL SemiBold across extracted hierarchy roles. Keep hierarchy mapped to these token rows before adding decorative type styles.
+
+Mixes Jokker Semibold and Jokker Medium and Matter Variable Thin and Matter-TRIAL SemiBold for visual contrast. Weight range spans semi-bold, medium, light, bold. Sizes range from 13px to 112px.
+
+#### Type Scale Evidence
+| Role | Font | Size | Weight | Line Height | Letter Spacing | Stack / Features | Notes |
+|------|------|------|--------|-------------|----------------|------------------|-------|
+| Hero headline — 'Your money, beautifully organized.' — largest display text | Jokker Semibold | 112px | 600 | 100.8px | -2.24px | Jokker Semibold, Jokker Semibold Placeholder, sans-serif | Extracted token |
+| Section headings and large feature titles | Jokker Medium | 48px | 500 | 57.6px | normal | Jokker Medium, Jokker Medium Placeholder, sans-serif; features: "blwf", "cv03", "cv04", "cv09", "cv11" | Extracted token |
+| Alternate section headings with semibold weight | Jokker Semibold | 48px | 600 | 50.4px | normal | Jokker Semibold, Jokker Semibold Placeholder, sans-serif | Extracted token |
+| Card titles and subsection headings | Jokker Semibold | 24px | 600 | 28.8px | normal | Jokker Semibold, Jokker Semibold Placeholder, sans-serif | Extracted token |
+| Navigation links and prominent body text | Jokker Medium | 18px | 500 | 28.8px | -0.18px | Jokker Medium, Jokker Medium Placeholder, sans-serif; features: "blwf", "cv03", "cv04", "cv09", "cv11" | Extracted token |
+| Standard body copy and UI text | Matter Variable Thin | 16px | 100 | 22.4px | normal | Matter Variable Thin, sans-serif; features: "ss07" | Extracted token |
+| Secondary body text, captions, and supporting copy | Matter Variable Thin | 15px | 100 | 18px | 0.15px | Matter Variable Thin, sans-serif; features: "ss07" | Extracted token |
+| UI labels, button text, and category chip labels | Jokker Medium | 16px | 500 | 22.4px | normal | Jokker Medium, Jokker Medium Placeholder, sans-serif; features: "blwf", "cv03", "cv04", "cv09", "cv11" | Extracted token |
+| Small labels, metadata, and fine print | Matter Variable Thin | 13px | 100 | 15.6px | 0.13px | Matter Variable Thin, sans-serif; features: "ss07" | Extracted token |
+| Overline/eyebrow text with tracked uppercase styling | Matter-TRIAL SemiBold | 28px | 670 | 28px | 1.12px | Matter-TRIAL SemiBold, sans-serif | Extracted token |
+
+### Layout
+
+Responsive system uses 3 breakpoint tier(s): mobile, tablet, desktop.
+
+This system uses a 4px base grid with scale values 4, 8, 12, 16, 20, 24, 32, 40, 48, 56, 80.
+
+#### Responsive Strategy
+- **mobile (<= 809.98px)**: Constrain layout for small viewports and prioritize vertical stacking.
+- **tablet (810-1439.98px)**: Increase spacing and column structure for medium-width viewports.
+- **desktop (Unknown)**: Expand layout density and horizontal composition for wide viewports.
+
+#### Spacing System
+| Token | Value | Px | Notes |
+|------|-------|----|-------|
+| space-1 | 4px | 4 | Extracted spacing token |
+| space-2 | 8px | 8 | Extracted spacing token |
+| space-3 | 12px | 12 | Extracted spacing token |
+| space-4 | 16px | 16 | Extracted spacing token |
+| space-5 | 20px | 20 | Extracted spacing token |
+| space-6 | 24px | 24 | Extracted spacing token |
+| space-8 | 32px | 32 | Extracted spacing token |
+| space-10 | 40px | 40 | Extracted spacing token |
+| space-12 | 48px | 48 | Extracted spacing token |
+| space-14 | 56px | 56 | Extracted spacing token |
+| space-20 | 80px | 80 | Extracted spacing token |
+
+### Elevation & Depth
+
+Keep depth flat unless validated shadow or interaction evidence appears in the extraction payload. Do not invent shadows beyond this evidence boundary.
+
+#### Shadow Evidence
+| Shadow Token | Layers | Details |
+|--------------|--------|---------|
+| n/a | 0 | No validated shadow payload |
+
+#### Interaction Signals
+| Theme | Signal | Evidence |
+|-------|--------|----------|
+| Light | backdrop-filter | blur(6px) ; blur(12px) ; blur(0px) |
+| Light | outline-color | rgb(0, 0, 0) ; rgba(255, 255, 255, 0.9) ; rgb(89, 124, 170) |
+| Light | outline-width | 3px |
+| Light | outline-offset | 0px |
+| Light | transform | matrix(1, 0, 0, 1, 0, -22) ; matrix(-1, 0, 0, -1, 0, 0) ; matrix(0.965926, -0.258819, 0.258819, 0.965926, 0, 0) |
+
+### Shapes
+
+Shape language maps directly to rounded tokens. Keep component corners consistent with the role mapping below before introducing bespoke geometry.
+
+#### Radius Roles
+| Token | Value | Px | Role Mapping |
+|------|-------|----|--------------|
+| radius-sm | 8px | 8 | Control corner |
+| radius-md | 12px | 12 | Control corner |
+| radius-lg | 16px | 16 | Card corner |
+| radius-xl | 20px | 20 | Card corner |
+| radius-2xl | 24px | 24 | Large surface corner |
+| radius-pill | 40px | 40 | Large surface corner |
+| radius-full | 120px | 120 | Large surface corner |
+
+#### Geometry Evidence
+| Radius Token | Shape | Units |
+|--------------|-------|-------|
+| radius-sm | 8px | px |
+| radius-md | 12px | px |
+| radius-lg | 16px | px |
+| radius-xl | 20px | px |
+| radius-2xl | 24px | px |
+| radius-pill | 40px | px |
+| radius-full | 120px | px |
+
+### Components
+
+(none detected)
+
+### Do's and Don'ts
+
+Guardrails protect Dual typeface system, Soft, rounded geometry without adding unsupported visual claims.
+
+| Do | Don't |
+|----|---------|
+| Do maintain consistent spacing using the base grid | Don't make unsupported claims about absent visual features |
+| Do maintain WCAG AA contrast ratios (4.5:1 for normal text) | Don't mix rounded and sharp corners in the same view |
+| Do use the primary color only for the single most important action per screen |  |
+| Do verify evidence before writing new design-system guidance |  |
+
+### Responsive Evidence
+
+#### Breakpoints
+| Name | Width | Key Changes |
+|------|-------|-------------|
+| Breakpoint 1 | <= 809px | (max-width: 809px) and (min-width: 0) |
+| Breakpoint 2 | <= 809.98px | (max-width: 809.98px) |
+| Tablet | 810-1199px | (max-width: 1199px) and (min-width: 810px) |
+| Tablet | 810-1439px | (max-width: 1439px) and (min-width: 810px) |
+| Tablet | 810-1439.98px | (min-width: 810px) and (max-width: 1439.98px) |
+| Breakpoint 6 | Unknown | (prefers-color-scheme: dark) |
+
+### Agent Prompt Guide
+
+#### Example Component Prompts
+- Create button component using validated primary color role and spacing tokens.
+- Create card component with mapped radius role and evidence-backed elevation.
+- Create form input component using inferred typography hierarchy and border roles.
+
+#### Iteration Guide
+1. Start with extracted palette and typography roles only.
+2. Map spacing and radius directly from token tables before visual polish.
+3. Apply component patterns one section at a time and compare against source intent.
+4. Keep elevation claims tied to explicit evidence in output.
+5. Iterate with smallest diffs and re-check section hierarchy after each change.
+
+---
+
+### Phase A app implementation (canonical overrides)
+
+> **This section is the living design contract for the Expo app.**  
+> The YAML + marketing extract above is **inspiration only**. When anything conflicts, **this PRD §28** and this section win.  
+> Code tokens: `ui/theme/tokens.ts`.
+
+#### What we keep from the extract
+
+| Keep | Value / note |
+|------|----------------|
+| Deep canvas | `#000814` |
+| Action blue | `#1c6cff` (+ brighter variants for focus/pressed) |
+| Soft rounded geometry | Cards ~14–18px; full pills for CTAs |
+| Dark, spacious, light-on-dark | No light mode in Phase A |
+
+#### What we do **not** implement from the extract
+
+- Jokker / Matter / dual marketing fonts → **Manrope 400–800 only**  
+- 112px hero / floating 3D category chips  
+- Apple/Google login chrome  
+- Light theme marketing sections  
+
+#### Implemented app tokens (summary)
+
+| Role | App token | Approx value |
+|------|-----------|--------------|
+| Background | `colors.background` | `#000814` |
+| Surface | `colors.surface` | `#0a1f3d` |
+| Primary | `colors.primary` | `#1c6cff` |
+| Primary soft (wells) | `colors.primarySoft` | `rgba(28, 108, 255, 0.18)` |
+| Text primary | `colors.textPrimary` | `#f0f4fa` |
+| Text muted | `colors.textMuted` | `#7f8ba4` |
+| Money + | `colors.moneyPositive` | `#3dde7a` (display) |
+| Money − | `colors.moneyNegative` | `#ff7a8a` (display) |
+| **Save** (`success`) | soft green well + green label | `btnSuccessBg` / `Border` / `Label` |
+| **Cancel** (`warning`) | soft amber well + amber label | `btnWarningBg` / `Border` / `Label` |
+| **Delete** (`danger`) | soft rose well + rose label | `btnDangerBg` / `Border` / `Label` |
+| Dialog backdrop / accents | dim navy + warning/danger bar | `dialogBackdrop`, `dialogAccent*` |
+| Field height | `space[52]` | 52 |
+| Compact footer pill | `space[36]` | 36 min height |
+| Copilot accents | `accentBlue/Green/Orange/Pink/Red` + soft | Settings section chips |
+| Settings section map | `settingsSectionAccents` | Data=blue, Display=orange, Masters=green, Intelligence=purple, Soon=pink |
+| App name | `APP_NAME` in `ui/branding.ts` | `Expense Manager` (placeholder) |
+
+**Do not** use neon solid green/yellow/red footer fills on the dark canvas — soft wells + hue labels only (§28.4).
+
+#### Design contract (do not re-specify per screen)
+
+**Canonical detail:** this PRD **§28.0–28.7**.  
+Screens only document **deltas** (layout order, special fields). Implementers reuse:
+
+1. **AppHeader** — app name eyebrow + title (shared height on all tabs).  
+2. **Tab bar** — Home · Settings only (CC Tracker later; never Accounts).  
+3. **Buttons / fields / SelectField / Toggle / side-wells** — §28.4–28.5 (soft semantic footers).  
+4. **Manage-list rows** — one chrome for Accounts, Account types, and master lists (toolbar rings, card border, › ☰ top-right, sortables).  
+5. **Settings root** — groups + tiles + section accents.  
+6. **WarningDialog** — quantified destructive / caution confirms (not one-off `Alert` UIs).  
+
+#### Library-first (owner preference)
+
+**Do not reinvent the wheel.** Prefer **existing maintained libraries** for calendars, drag reorder, Excel, validation, etc. (PRD §5.8, §19.1).
+
+- For a given use case there may be **several** suitable libraries — shortlist, try against Android + Expo + §28 theme, and **pick the best fit**.  
+- Examples in Phase A: **`react-native-sortables`** (manage-list drag), **`react-native-ui-datepicker`** (DateField calendar sheet), **`react-native-keyboard-aware-scroll-view`** (forms).  
+- Replace a library when product UX outgrows it; do not paper over with fragile custom hacks.
+
+#### Form field patterns (accounts + reusable)
+
+1. **Labels** — `FieldLabel`: `FIELD NAME (helper in brackets)` one line.  
+2. **No redundant section titles.**  
+3. **Side-well** Date + Icon: height 52; well + **right** primary accent; calendar 24.  
+4. **AmountField** — live grouping today; full calculator screen per §9.2c before txn forms ship.  
+5. **DateField** — ISO storage; display + optional ` · weekday` **in** the field; sheet title **Select date**; toolbar **Cancel** · **Today** (bordered pills; border on inner View); **Today** jumps month only; **tap day** commits + closes; library: `react-native-ui-datepicker`.  
+6. **Type** — **SelectField** sheet (+ CC badge); not overflow pills on account form.  
+7. **Icon** — shared **`EmojiIconField`**: one grapheme, red × clear, 30 quick picks; used on **accounts + masters** (categories, subs, modes, payees).  
+8. **Toggle** — animated; distinct on/off.  
+9. **Footer** — one row: Cancel (soft amber) · Delete (soft rose, edit/CRUD) · Save (soft green); Delete uses **WarningDialog**.  
+10. **List order** — A→Z / Z→A + drag; flat lists for global order; **subcategories grouped by parent** (drag within parent only). A→Z is plan → paint → same dense reorder as drag (not a separate sort mode).  
+11. **Settings** — Masters holds Accounts, Account types, Categories, Payment modes, Tags, Payees; edit only on detail screens.  
+12. **Subcategories** — category-specific (§12.7); manage screen = category boxes, not a flat root tile.
+
+#### Component map (code)
+
+| UI concern | Module |
+|------------|--------|
+| Tokens / accents / soft buttons / `moneyFlow` | `ui/theme/tokens.ts` |
+| App name | `ui/branding.ts` |
+| Header | `AppHeader`, `HeaderIconButton` |
+| Buttons / shell | `Button`, `Screen`, `EmptyState`, `FloatingTabBar` |
+| Overlay shell | `CenteredOverlay` |
+| Confirm / notice | `WarningDialog`, `useNoticeDialog` |
+| Manage lists | `ManageListToolbar`, `ManageSortableList`, `useManageSortableList`, `MasterEditorModal` |
+| Fields | `FieldLabel`, `TextField`, `AmountField`, `DateField`, `SelectField`, `Toggle`, `EmojiIconField` |
+| Account form / card | `AccountForm`, `AccountCard`, `EmojiIcon`, `buildAccountInput` |
+| Emoji normalize | `ui/emoji/masterEmoji.ts` |
+| Money display / pills | `MoneyText`, `OverflowPillRow` |
+| Domain | `domain/money`, `domain/dates`, `domain/listOrder`, `domain/masters` |
+| Storage | `storage/local` (accounts, types, masters, seeds, dense sort, dbWrite) |
+| Mode | `storage/mode` |
+
+#### Architecture (depth)
+
+Prefer **deep modules** behind small interfaces (PRD **§6.3–§6.4**): pure `domain/*`, cascade-owning `storage/local`, thin `app/**` screens. No fake repository ports until Online needs a second adapter.
+
+#### Design file roles
+
+| File | Role |
+|------|------|
+| this PRD §28 | **Canonical** product UI rules (global + per-screen) |
+| this PRD §6.4 | Module depth map / seams |
+| `PRD/design-app.md` (this file) | Marketing extract + **Phase A overrides** |
+| `PRD/design-auth.md` | Onboarding / auth mood only (no Apple/Google chrome in Phase A) |
+| `prototype/ui-screens/UI_DECISIONS.md` | Short working mirror of §28 |
+| `docs/IMPLEMENTATION.md` | As-built inventory (must stay current) |
+
+*Last aligned with PRD **v4.18** — masters shipped, unified emoji icons, grouped subcategories, deep-module map, CenteredOverlay / ManageSortableList, A→Z = plan → paint → dense reorder, schema v6+.*
+
+---
+
+## 32. Design inspiration — Auth (mood board)
+
+> **Inspiration only.** When this conflicts with **§28** or `docs/UI.md` / `ui/theme/tokens.ts`, those win.
+
+---
+version: alpha
+name: "Copilot Money Auth"
+description: "Copilot Money's login screen is a centered, vertically-spacious authentication shell built around a deep navy dark theme and a crisp white light theme. The brand identity is anchored by a custom typeface (Matter) and a pervasive 12px border-radius language applied to all interactive elements. The primary CTA uses a vivid blue (#4b95f7 dark / #437cef light) pill-style button, while a secondary \"Continue with Apple\" button inverts to black (light) or white (dark). The layout is minimal and focused. logo mark, heading, two CTAs, and a sign-up link. with no decorative elements beyond the app icon."
+colors:
+  apple-button: "#ffffff"
+  deep-background-base: "#010e21"
+  page-background: "#020c1b"
+  primary-button-blue: "#4b95f7"
+  muted-link: "#597caa"
+  primary-text: "#dee4ed"
+  muted-text-link: "#7f8ba4"
+typography:
+  page-heading:
+    fontFamily: "Matter"
+    fontSize: "28px"
+    fontWeight: "550"
+    lineHeight: "28px"
+  button-label:
+    fontFamily: "Matter"
+    fontSize: "15px"
+    fontWeight: "620"
+    lineHeight: "16px"
+    letterSpacing: "0.13008px"
+  body-helper-text:
+    fontFamily: "Matter"
+    fontSize: "16px"
+    fontWeight: "400"
+    lineHeight: "24px"
+  secondary-link:
+    fontFamily: "Matter"
+    fontSize: "15px"
+    fontWeight: "450"
+    lineHeight: "20px"
+  bold-link:
+    fontFamily: "Matter"
+    fontSize: "15px"
+    fontWeight: "700"
+    lineHeight: "20px"
+rounded:
+  card: "12px"
+  toast: "8px"
+  4xl: "2rem"
+spacing:
+  xs: "5px"
+  sm: "8px"
+  md: "12px"
+  lg: "16px"
+  xl: "32px"
+  hero-top: "240px"
+  section: "56px"
+---
+
+### Overview
+
+Copilot Money's login screen is a centered, vertically-spacious authentication shell built around a deep navy dark theme and a crisp white light theme. The brand identity is anchored by a custom typeface (Matter) and a pervasive 12px border-radius language applied to all interactive elements. The primary CTA uses a vivid blue (#4b95f7 dark / #437cef light) pill-style button, while a secondary "Continue with Apple" button inverts to black (light) or white (dark). The layout is minimal and focused. logo mark, heading, two CTAs, and a sign-up link. with no decorative elements beyond the app icon.
+
+---
+
+### Phase A app implementation (canonical overrides)
+
+> **Inspiration only.** Online auth ships in ticket **11**. When building auth UI, **§28** and `ui/theme/tokens.ts` win over this extract.
+
+| Keep from extract | App rule |
+|-------------------|----------|
+| Deep navy canvas, centered calm shell | Use `#000814` / surfaces from app tokens |
+| Primary blue CTA pill | `colors.primary` + `Button` `primary` |
+| Spacious vertical layout | Onboarding + future login reuse `Screen` |
+| Minimal focus | Logo / heading / one primary path |
+
+| Do **not** implement from extract |
+|-----------------------------------|
+| Matter typeface → **Manrope** only |
+| Light theme login chrome |
+| **Continue with Apple / Google** buttons |
+| Alternate blue `#4b95f7` as a second primary |
+
+**Shipped today:** Offline/Online **mode choice** on `/onboarding` only — no email/password yet.  
+**When Online auth ships:** email + password; forgot password; logout; optional PIN — soft semantic footers and `WarningDialog` where destructive; no third-party SSO in Phase A.
+
+*Last aligned with PRD **v4.17**.*
+
+**Signature traits:**
+- Single-family weight hierarchy: Builds hierarchy from Matter across 5 weights rather than multiple families.
+- Soft, rounded geometry: Generous corner rounding up to 32px.
+
+### Colors
+
+The palette uses 11 validated color tokens across 2 theme profiles. Semantic roles stay attached to observed usage so generation agents can choose accents without inventing new color meaning.
+
+**Semantic naming:**
+- **surface-background** maps to `page-background`: Role "background" is grounded by usage context "Full-page background in light mode".
+- **content-text** maps to `primary-text`: Role "text" is grounded by usage context "Heading and body text in light mode — deep navy".
+- **action-text** maps to `muted-text-link`: Role "text" is grounded by usage context "Secondary helper text and sign-up link in footer area".
+- **action-background** maps to `primary-button-blue`: Role "background" is grounded by usage context "Continue with email CTA button background in light mode".
+
+#### Dark Theme
+
+#### Text Scale
+- **Muted Link** (#597caa): Sign up link and secondary text in dark mode. Role: text. {authored: rgb(89, 124, 170), space: rgb}
+- **Primary Text** (#dee4ed): All heading and body text in dark mode — light blue-grey. Role: text. {authored: rgb(222, 228, 237), space: rgb}
+
+#### Surface & Shadows
+- **Apple Button** (#ffffff): Continue with Apple button background in dark mode. Role: background. {authored: rgb(255, 255, 255), space: rgb}
+- **Deep Background Base** (#010e21): Alternate deep surface / button overlay in dark mode. Role: background. {authored: rgb(1, 14, 33), space: rgb}
+- **Page Background** (#020c1b): Root page background in dark mode — deep navy-black. Role: background. {authored: rgb(2, 12, 27), space: rgb}
+- **Primary Button Blue** (#4b95f7): Continue with email CTA button background in dark mode. Role: background. {authored: rgb(75, 149, 247), space: rgb}
+
+#### Light Theme
+
+#### Text Scale
+- **Muted Text / Link** (#7f8ba4): Secondary helper text and sign-up link in footer area. Role: text. {authored: rgb(127, 139, 164), space: rgb}
+- **Primary Text** (#143352): Heading and body text in light mode — deep navy. Role: text. {authored: rgb(20, 51, 82), space: rgb}
+
+#### Surface & Shadows
+- **Apple Button** (#000000): Continue with Apple button background in light mode. Role: background. {authored: rgb(0, 0, 0), space: rgb}
+- **Page Background** (#ffffff): Full-page background in light mode. Role: background. {authored: rgb(255, 255, 255), space: rgb}
+- **Primary Button Blue** (#437cef): Continue with email CTA button background in light mode. Role: background. {authored: rgb(67, 124, 239), space: rgb}
+
+### Typography
+
+Typography uses Matter across extracted hierarchy roles. Keep hierarchy mapped to these token rows before adding decorative type styles.
+
+Uses Matter throughout for a uniform feel. Weight range spans semi-bold, bold, regular, medium. Sizes range from 15px to 28px.
+
+#### Font Roles
+- **Headline Font**: Matter
+- **Body Font**: Matter
+
+#### Type Scale Evidence
+| Role | Font | Size | Weight | Line Height | Letter Spacing | Stack / Features | Notes |
+|------|------|------|--------|-------------|----------------|------------------|-------|
+| Primary login page heading — 'Log in to Copilot Money' | Matter | 28px | 550 | 28px | normal | Matter, Inter, ui-sans-serif, system-ui, sans-serif, Apple Color Emoji, Segoe UI Emoji, Segoe UI Symbol, Noto Color Emoji; features: "aalt" 0, "tnum" 0 | Extracted token |
+| CTA button text — 'Continue with email', 'Continue with Apple' | Matter | 15px | 620 | 16px | 0.13008px | Matter, Inter, ui-sans-serif, system-ui, sans-serif, Apple Color Emoji, Segoe UI Emoji, Segoe UI Symbol, Noto Color Emoji; features: "aalt" 0, "tnum" 0 | Extracted token |
+| General body text and helper copy | Matter | 16px | 400 | 24px | normal | Matter, Inter, ui-sans-serif, system-ui, sans-serif, Apple Color Emoji, Segoe UI Emoji, Segoe UI Symbol, Noto Color Emoji; features: "aalt" 0, "tnum" 0 | Extracted token |
+| Muted helper text — 'Don't have an account?' | Matter | 15px | 450 | 20px | normal | Matter, Inter, ui-sans-serif, system-ui, sans-serif, Apple Color Emoji, Segoe UI Emoji, Segoe UI Symbol, Noto Color Emoji; features: "aalt" 0, "tnum" 0 | Extracted token |
+| Inline bold link — 'Sign up' | Matter | 15px | 700 | 20px | normal | Matter, Inter, ui-sans-serif, system-ui, sans-serif, Apple Color Emoji, Segoe UI Emoji, Segoe UI Symbol, Noto Color Emoji; features: "aalt" 0, "tnum" 0 | Extracted token |
+
+### Layout
+
+Responsive system uses 2 breakpoint tier(s): mobile, desktop.
+
+This system uses a 8px base grid with scale values 5, 8, 12, 16, 32, 56, 240.
+
+#### Responsive Strategy
+- **mobile (<= 600px)**: Constrain layout for small viewports and prioritize vertical stacking.
+- **desktop (Unknown)**: Expand layout density and horizontal composition for wide viewports.
+
+#### Spacing System
+| Token | Value | Px | Notes |
+|------|-------|----|-------|
+| xs | 5px | 5 | Extracted spacing token |
+| sm | 8px | 8 | Extracted spacing token |
+| md | 12px | 12 | Extracted spacing token |
+| lg | 16px | 16 | Extracted spacing token |
+| xl | 32px | 32 | Extracted spacing token |
+| section | 56px | 56 | Extracted spacing token |
+| hero-top | 240px | 240 | Extracted spacing token |
+
+### Elevation & Depth
+
+Keep depth flat unless validated shadow or interaction evidence appears in the extraction payload. Do not invent shadows beyond this evidence boundary.
+
+#### Shadow Evidence
+| Shadow Token | Layers | Details |
+|--------------|--------|---------|
+| n/a | 0 | No validated shadow payload |
+
+#### Interaction Signals
+| Theme | Signal | Evidence |
+|-------|--------|----------|
+| Light | outline-color | rgb(20, 51, 82) ; rgb(255, 255, 255) ; rgb(127, 139, 164) |
+| Light | outline-width | 3px |
+| Light | outline-offset | 0px |
+| Dark | outline-color | rgb(222, 228, 237) ; rgb(0, 0, 0) ; rgb(1, 14, 33) |
+| Dark | outline-width | 3px |
+| Dark | outline-offset | 0px |
+
+### Shapes
+
+Shape language maps directly to rounded tokens. Keep component corners consistent with the role mapping below before introducing bespoke geometry.
+
+#### Radius Roles
+| Token | Value | Px | Role Mapping |
+|------|-------|----|--------------|
+| toast | 8px | 8 | Control corner |
+| card | 12px | 12 | Control corner |
+| 4xl | 2rem | 32 | Large surface corner |
+
+#### Geometry Evidence
+| Radius Token | Shape | Units |
+|--------------|-------|-------|
+| card | 12px | px |
+| toast | 8px | px |
+| 4xl | 2rem | rem |
+
+### Components
+
+(none detected)
+
+### Do's and Don'ts
+
+Guardrails protect Single-family weight hierarchy, Soft, rounded geometry without adding unsupported visual claims.
+
+| Do | Don't |
+|----|---------|
+| Do maintain consistent spacing using the base grid | Don't make unsupported claims about absent visual features |
+| Do maintain WCAG AA contrast ratios (4.5:1 for normal text) | Don't mix rounded and sharp corners in the same view |
+| Do use the primary color only for the single most important action per screen |  |
+| Do verify evidence before writing new design-system guidance |  |
+
+### Responsive Evidence
+
+#### Breakpoints
+| Name | Width | Key Changes |
+|------|-------|-------------|
+| Mobile | <= 600px | (max-width: 600px) |
+| Breakpoint 2 | Unknown | (hover: hover) and (pointer: fine) |
+
+### Agent Prompt Guide
+
+#### Example Component Prompts
+- Create button component using validated primary color role and spacing tokens.
+- Create card component with mapped radius role and evidence-backed elevation.
+- Create form input component using inferred typography hierarchy and border roles.
+
+#### Iteration Guide
+1. Start with extracted palette and typography roles only.
+2. Map spacing and radius directly from token tables before visual polish.
+3. Apply component patterns one section at a time and compare against source intent.
+4. Keep elevation claims tied to explicit evidence in output.
+5. Iterate with smallest diffs and re-check section hierarchy after each change.
 
 ### Owner gate
 

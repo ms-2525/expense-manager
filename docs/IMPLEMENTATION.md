@@ -9,8 +9,8 @@
 | **App name (UI)** | `Expense Manager` (`ui/branding.ts` → `APP_NAME`) |
 | **Stack** | Expo ~57 (RN) · TypeScript · Expo Router · NativeWind · expo-sqlite · Manrope · Zod · date-fns |
 | **Data path today** | **Offline SQLite only** (Online mode is selectable but not cloud-wired) |
-| **Schema** | `SCHEMA_VERSION = 16` (`storage/local/schema.ts`) — prior fields plus local-only `transaction_attachments` (file metadata; bytes under app documents, never cloud-synced). Dev: wipe local DB for CHECK/DDL changes (no alter migration; CREATE is source of truth). |
-| **Last inventory** | 2026-08-02 (attachments A01–A07 shipped: form, fullscreen, detail, missing, zip, All index; schema v16) |
+| **Schema** | `SCHEMA_VERSION = 16` (`storage/local/schema.ts`) — through v16: masters/scope, periods, SMS store, recurring `skip_dates`, local-only `transaction_attachments` (file metadata; bytes under app documents, never cloud-synced). Dev: wipe local DB for CHECK/DDL changes (no alter migration; CREATE is source of truth). |
+| **Last inventory** | 2026-08-02 (Excel masters import; SMS OS permissions chrome — SMS / Notifications / Battery; sync window native 90d ∩ 100; full backup; attachments A01–A07; schema v16) |
 | **Related** | Requirements: `PRD/PRD.md` · **UI/UX theme:** [`docs/UI.md`](UI.md) (code-synced) · tokens: `ui/theme/tokens.ts` · Depth: §6.4 · Legacy pointer: `prototype/ui-screens/UI_DECISIONS.md` |
 | **PRD policy** | **`PRD/PRD.md` §0.1** — this file is the **only** as-built inventory; **must be updated** whenever user-visible behaviour ships. Feature is not done without that update. |
 
@@ -50,13 +50,16 @@ Legend: **Shipped** = usable in app · **Partial** = UI or domain only · **Stub
 | Home / global search entry | **Shipped** | Full-screen `/transactions/search` — fuzzy notes+T-id + full filter sheet |
 | Amount calculator screen | **Shipped** | Tap any `AmountField` → full-screen calc (+ − × ÷, ±, tick/cross); domain-safe eval |
 | Transactions / transfers / ledger | **Shipped** | Offline CRUD; T-ids; per-account ledger (By month + Recent); dual-account transfers; `status=sms` + `sms_body` on SMS save |
-| SMS Helper (Android) | **Shipped** | `PRD/PRD-sms.md` v1.8 — full doc §5.20; three sync paths; live `expo-notifications`; inbox ↻ dialog; simplified `rebuildPendingInbox` |
+| SMS Helper (Android) | **Shipped** | `PRD/PRD.md` §29 — §5.20; three sync paths; live `expo-notifications`; inbox ↻ dialog; Settings header **OS permissions** popup (SMS read · Notifications · Battery unrestricted) |
 | Recurring | **Shipped** | `domain/recurring` schedule + candidates; Settings → Intelligence → Recurring CRUD/pause/stop; app-open catch-up full-screen modal (Accept/Edit/Cancel, Accept all/Cancel all, Close=defer); posts `status=recurring` + template id; freemium stub (ticket 12). No “from existing tx” in Phase A. |
-| Excel import/export | **Shipped** | Hub: Import transactions · **Import masters** · Export; multi-sheet **Expense Manager** template; Transactions import; masters create-missing wizard; export §14.4.1 + Include masters toggle. **Ticket:** `.scratch/phase-a/issues/17-excel-masters-import-export.md`. **PRD:** §14 v4.22. Name: **Expense Manager** only. |
+| Excel import/export | **Shipped** | Hub: Import transactions · **Import masters** · Export; multi-sheet **Expense Manager** template; Transactions import; masters create-missing wizard; export §14.4.1 + Include masters toggle. **PRD:** §14. Name: **Expense Manager** only. |
 | Master Global/Account-wise scope | **Shipped** | Settings → **Master scope** (**five** toggles: categories & subcategories share one). Conversions clone/merge + re-point FKs (cashback no tx rewrite). **Option A:** Account-wise manage = tile → choose account → list; form resolves by §12.8 owner account; gears deep-link with `accountId` when known |
+| Full app backup / restore | **Shipped** | `.embackup` create/share + restore replace; metadata only for attachment files (bytes via Attachments zip) |
+| Transaction file attachments | **Shipped** | Form strip + fullscreen + detail + missing state; zip backup/restore; All attachments index — `PRD/PRD.md` §30 |
 | Online auth + sync | **Not built** | Mode flag only |
-| Freemium / PIN | **Partial** | PIN = Coming soon tile. Excel + recurring Accept freemium = unlimited stubs (`remaining: null`); real limit in ticket 12 |
+| Freemium / PIN | **Partial** | PIN = Coming soon tile. Excel + recurring Accept + attachment mutate freemium = stubs / soft gates; real paywall in ticket 12 |
 | Transaction search + filters | **Shipped** | Shared host: Home, Transactions tab, account ledger (account pre-selected), form link picker |
+| Unsaved leave guard | **Shipped** | Dirty forms prompt stay / discard before back navigate |
 
 ---
 
@@ -69,8 +72,9 @@ Legend: **Shipped** = usable in app · **Partial** = UI or domain only · **Stub
 
 /(tabs)
 ├── index          Home (Overview)
+├── transactions   Global recent transactions
 ├── settings       Settings root
-└── accounts       (hidden) → redirect /settings/accounts
+└── accounts       (legacy redirect) → /settings/accounts
 
 /accounts
 ├── new            New account
@@ -78,31 +82,25 @@ Legend: **Shipped** = usable in app · **Partial** = UI or domain only · **Stub
 └── [id]/ledger    Account ledger (By month list / month detail / Recent 100+Load more)
 
 /transactions
-├── new            New transaction (?accountId= preselect)
+├── new            New transaction (?accountId= / ?smsFingerprint=)
+├── search         Full-screen search + filter sheet (?accountId= / mode=link)
+├── [id]/index     Transaction detail (read)
 └── [id]/edit      Edit / delete transaction
 
 /settings/*
-├── currency
-├── date-format
-├── amount-format
-├── financial-year
-├── backup-restore         Excel + Full backup cards
-├── excel                  Excel hub (Template header · Import · Export)
-├── excel-import           Import wizard (pick → validate → errors|preview → success)
-├── excel-export           Export summary (display-only) → system share
-├── accounts
-├── account-types
-├── categories             (?accountId= when Account-wise)
-├── subcategories          (grouped by parent; ?categoryId= & ?accountId=)
-├── payment-modes
-├── tags
-├── payees
-├── cashback-rates
-├── master-scope           (five Global/Account-wise switches; cat+sub paired)
-├── recurring              Template list (Intelligence)
-├── recurring-new          New template form
-├── recurring-edit         Edit template (?id=)
-└── sms-helper             (Android) SMS Helper
+├── currency · date-format · amount-format · financial-year
+├── backup-restore              Excel + Full backup + Attachments cards
+├── excel                       Template · Import tx · Import masters · Export
+├── excel-import                Transactions import wizard
+├── excel-import-masters        Masters import wizard
+├── excel-export                Export summary → share
+├── full-backup · full-backup-create · full-backup-restore
+├── attachments-backup · attachments-restore · attachments-all
+├── accounts · account-types · categories · subcategories
+├── payment-modes · tags · payees · cashback-rates
+├── master-scope                (five Global/Account-wise switches; cat+sub paired)
+├── recurring · recurring-new · recurring-edit
+└── sms-helper                  (Android) SMS Helper + OS permissions header
 
 /recurring-catch-up        Full-screen modal — catch-up review (app open)
 
@@ -535,14 +533,23 @@ Groups with Copilot accents (blue Data / orange Display / green Masters / pink C
 
 | Tile | Summary | Route |
 |------|---------|-------|
+| Master scope | Global / Account-wise summary | `/settings/master-scope` |
 | Accounts | `N account(s)` | `/settings/accounts` |
 | Account types | `N type(s)` | `/settings/account-types` |
 | Categories | `N categor(y/ies)` | `/settings/categories` |
 | Payment modes | `N mode(s)` | `/settings/payment-modes` |
 | Tags | `N tag(s)` | `/settings/tags` |
 | Payees | `N payee(s)` | `/settings/payees` |
+| Cashback rates | `N rate(s)` | `/settings/cashback-rates` |
 
 **Not a root tile:** Subcategories (open from Categories → `/settings/subcategories?categoryId=` or bare `/settings/subcategories`).
+
+#### Group: Intelligence (purple)
+
+| Tile | Platforms | Route |
+|------|-----------|-------|
+| Recurring | All | `/settings/recurring` |
+| SMS Helper | Android only | `/settings/sms-helper` |
 
 #### Group: Coming soon (pink, muted, not tappable)
 
@@ -986,7 +993,7 @@ Stack title: **Edit transaction**. Footer: Cancel · **Delete** · Save.
 
 ### 5.20 SMS Helper (Android) — ticket **14**
 
-**Canonical product:** `PRD/PRD-sms.md` v1.8. **Hidden on iOS** (`isSmsFeatureAvailable`).
+**Canonical product:** `PRD/PRD.md` §29. **Hidden on iOS** (`isSmsFeatureAvailable`).
 
 #### 5.20.1 Three paths (do not conflate)
 
@@ -998,10 +1005,9 @@ Stack title: **Edit transaction**. Footer: Cancel · **Delete** · Save.
 
 **Shared rebuild** (`application/sms/sync.ts` → `rebuildPendingInbox`):
 
-1. `readDeviceSmsInbox({ maxCount: 500 })`
-2. `selectMessagesForFullRescan` (domain: newest in 90d, cap 100)
-3. `parseCapturedMessages` with keywords + fingerprint states
-4. `stampWatermark` — `last_sms_sync_at = max(current, newest receivedAt in scan)`
+1. Native inbox read with **`maxCount: 100`** and **`minDateMs`** = now − 90 days (same window as domain select)
+2. `parseCapturedMessages` with keywords + fingerprint states
+3. `stampWatermark` — `last_sms_sync_at = max(current, newest receivedAt in scan)`
 
 `last_sms_sync_at` is **Last sync** in the refresh dialog only — it does **not** filter which SMS appear in the list.
 
@@ -1049,7 +1055,8 @@ Stack title: **Edit transaction**. Footer: Cancel · **Delete** · Save.
 
 | Section | Content |
 |---------|---------|
-| Permission | `SmsPermissionCallout` — granted / denied badge |
+| **Header permissions** | Top-right icon (`SmsHelperPermissionsHeaderButton`) — purple `!` when incomplete. Opens in-screen dialog (not `headerRight` Modal — Fabric crash risk). Three rows: **SMS read**, **Notifications**, **Battery unrestricted**. Grant / Open settings. Battery “granted” is soft AsyncStorage reviewed flag (no PowerManager native check). Hook: `useSmsHelperPermissionsChrome`. |
+| Permission callout | `SmsPermissionCallout` — granted / denied badge (inbox/settings body; unchanged by header chrome) |
 | Global keywords | Expense, income, skip, currency, merchant, balance, exclude account numbers (`SmsKeywordSection`) |
 | Account keywords | Per-account chips (`SmsAccountKeywordEditor`) |
 | Date formats | Supported patterns info (`SmsDateFormatsSection`) |
@@ -1087,6 +1094,7 @@ Schema v14+ (`storage/local/schema.ts`). Fingerprints: `dev:{android_id}` or `ha
 | Domain parse | `domain/sms/parseSms.ts`, `syncWindow.ts` |
 | Provider | `ui/sms/SmsProvider.tsx` |
 | Notifications | `ui/sms/notifications.ts` |
+| OS permissions chrome | `ui/sms/useSmsHelperPermissionsChrome.tsx`, `smsOsPermissions.ts`, `SmsHelperPermissionsHeaderButton.tsx` |
 | Inbox screen | `app/sms-inbox.tsx` |
 | Rescan copy | `ui/sms/smsRescanCopy.ts` |
 | Android capture | `capture/android/smsInbox.ts`, `smsListener.ts`, `enrichLiveSms.ts` |
@@ -1152,6 +1160,7 @@ Used by **New + Edit** transaction (one form — no layout fork). Ticket **05a**
 | **Remarks** | Large multiline | Large multiline | Large multiline | **Above** SMS (when attached) + Tags |
 | **SMS** | Attached body block | same | — | Below Remarks; Remove SMS; see §5.20.5 |
 | **Tags** | MultiSelectPillRow | MultiSelectPillRow | MultiSelectPillRow | Title + gear; **pill strip** with compact **+ Choose** + selected chips + chevron (visually not DateField); no typing; sheet only; order = `sort_order` |
+| **Attachments** | Strip + Attach | Strip + Attach | Strip + Attach | Up to 5 files; camera/gallery/files; local-only; see attachments inventory |
 | **Cashback %** | Optional | Optional | Hidden | After Tags; stored as basis points |
 | **Link to another transaction** | Full-screen search (`mode=link`); tap sets link | Same | Same | Before reconcile; draft preserved |
 | **Reconciled** | Toggle (no edit lock) | Toggle | Toggle | Matched to statement marker only |
@@ -1321,7 +1330,7 @@ Use this when adding fields or auditing density. Every row must go through a sha
 
 ### 7.3 Schema version
 
-`SCHEMA_VERSION = 7` in `storage/local/schema.ts`:
+`SCHEMA_VERSION = 16` in `storage/local/schema.ts`:
 
 | v | Content |
 |---|---------|
@@ -1330,6 +1339,15 @@ Use this when adding fields or auditing density. Every row must go through a sha
 | 5+ | sort_order on master tables |
 | 6+ | emoji icon on subcategories + payees; masters use emoji (not Ionicons keys as authority) |
 | 7+ | `cashback_rates` master (`percent_bp`, `account_id` ready for Account-wise); scope type `cashback_rate` |
+| 8+ | `time_display_format` (12h / 24h UI) |
+| 9+ | Account-wise unique indexes on masters |
+| 10+ | Master scope value `account_wise` (UI: Account-wise) |
+| 11+ | `home_period_anchor` |
+| 12+ | `transactions.status` includes `sms`; nullable `sms_body` |
+| 13+ | `transactions.status` includes `excel_import` |
+| 14+ | SMS helper tables (`sms_sync_state`, `sms_helper_settings`, `sms_account_keywords`, `sms_fingerprint_state`) |
+| 15+ | `recurring_templates.skip_dates` |
+| 16+ | `transaction_attachments` (local-only metadata; bytes on disk) |
 
 Transactions store `cashback_percent_bp` only — **not** a FK to `cashback_rates`. Cashback ₹ is computed (`amount × %`), never stored as authority.
 
@@ -1390,26 +1408,20 @@ Expense · Income (filter + create)
 
 Do not document these as working:
 
-1. Transactions create/edit/list/detail  
-2. Transfers  
-3. Running balance after txs  
-4. Period income/expense/transfer stats  
-5. Home search  
-6. Custom period range  
-7. Amount calculator modal  
-8. ~~Excel template / import / export~~ → **Shipped** (ticket 09; see §5.4a)  
-9. Recurring templates / catch-up  
-10. Auth (email/password), logout, forgot password  
-11. Online write-through sync / offline view-only banner  
-12. ~~Master Global ↔ Account-wise switches~~ → **Shipped** (ticket 06)  
-13. Freemium create limits / paywall (Excel import has unlimited stub only)  
-14. App PIN  
-15. ~~Editable currency / FY start~~ → **Shipped**  
-16. Multi-device session  
-17. Web UI  
-18. ~~Full app backup / restore~~ → **Shipped** (ticket **15**; `.embackup` + attachment metadata; bytes via Attachments zip)
+1. Auth (email/password), logout, forgot password  
+2. Online write-through sync / offline view-only banner (Online mode flag only)  
+3. Freemium create limits / paywall (unlimited stubs; ticket **12**)  
+4. App PIN (Coming soon tile)  
+5. Multi-device simultaneous edit / session  
+6. Web UI  
+7. Charts / budgets / CC statement visualization product  
+8. AI chat / AI quick-add  
+9. Creating a recurring template **from an existing transaction**  
+10. SMS on iOS (feature hidden)  
+11. Attachment **cloud** sync (files stay on device)  
+12. Battery unrestricted as a hard OS check (soft “reviewed” flag only)
 
-Schema columns may already exist for some of the above (prepared for later tickets).
+~~Struck items that shipped:~~ transactions/transfers/balances/search/calculator/Excel (incl. masters)/recurring/master scope/currency/FY/full backup/attachments/SMS Helper (Android) — see status matrix §1.
 
 ---
 
@@ -1430,10 +1442,13 @@ Schema columns may already exist for some of the above (prepared for later ticke
 | 08a Transaction search filters | **Done** — fuzzy notes+T-id; full filter sheet; ledger pre-select; form link host |
 | 09 Excel | **Done** — + ticket **17** masters hub/wizard; see §5.4a |
 | 10 Recurring | **Done** — `domain/recurring` + Settings Intelligence + catch-up modal |
-| 14 SMS Helper | **Done** — Android only; see §5.20; `PRD/PRD-sms.md` v1.8 |
+| 14 SMS Helper | **Done** — Android only; OS permissions chrome; see §5.20; `PRD/PRD.md` §29 |
+| 15 Full backup | **Done** — `.embackup` create/restore |
+| 16 Attachments | **Done** — form/detail/zip/All index; `PRD/PRD.md` §30 |
+| 17 Excel masters | **Done** — import masters wizard + export Include masters |
 | 11 Online auth/sync | Not started |
 | 12 Freemium | Not started (import allowance stub unlimited) |
-| 13 Deletes polish / PIN | Partial (account + master deletes shipped) |
+| 13 Deletes polish / PIN | Partial (account + master deletes shipped; PIN not built) |
 
 ---
 
@@ -1465,16 +1480,18 @@ When you ship a screen or change behavior:
 | UI hooks | `ui/hooks/**` |
 | Emoji normalize | `ui/emoji/**` |
 | Tokens | `ui/theme/tokens.ts` |
-| Domain | `domain/{money,dates,listOrder,masters,sms,recurring}` |
+| Domain | `domain/{money,dates,listOrder,masters,sms,recurring,attachments,transactions,tags,freemium}` |
 | Application | `application/sms/**` |
-| Android capture | `capture/android/**` |
+| Android capture | `capture/**` |
 | SMS UI | `ui/sms/**` |
+| Attachments UI | `ui/attachments/**` |
+| Excel / backup I/O | `importExport/{excel,fullBackup,attachments}` |
 | SQLite | `storage/local/**` |
 | Mode | `storage/mode/**` |
-| Requirements | `PRD/PRD.md` (v4.18) · SMS: `PRD/PRD-sms.md` (v1.8) |
+| Requirements | `PRD/PRD.md` (v4.24 — single file; SMS §29 · Attachments §30 · Design §31–§32) |
 | Module depth | `PRD/PRD.md` §6.4 |
 | UI design rules | `PRD/PRD.md` §28 |
-| Design overrides | `PRD/design-app.md`, `PRD/design-auth.md` |
+| Design overrides | `PRD/PRD.md` §31–§32 |
 | Working UI notes | `prototype/ui-screens/UI_DECISIONS.md` |
 | Tickets | `.scratch/phase-a/` |
 
