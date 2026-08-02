@@ -38,6 +38,7 @@ export {
   type MasterCreateCandidate,
   type MastersImportContext,
   type RawMasterSheet,
+  type ValidateMastersImportOk,
   type ValidateMastersImportResult,
 } from './validateMastersImport';
 export {
@@ -55,13 +56,19 @@ export {
   masterTypeExportLabel,
   type MasterExportPayload,
 } from './exportMasters';
-export { rawSheetFromWorkbook } from './parseWorkbook';
+export {
+  rawSheetFromWorkbook,
+  rawMasterSheetsFromWorkbook,
+} from './parseWorkbook';
 export {
   loadWorkbookFromUri,
   writeWorkbookToUri,
   cacheFileUri,
 } from './workbookIo';
-export { loadImportMasterContext } from './loadImportContext';
+export {
+  loadImportMasterContext,
+  loadMastersImportContext,
+} from './loadImportContext';
 export { loadExportData, type LoadedExportData } from './loadExportData';
 export { getImportCreateAllowance, freemiumBlocksImport } from './freemium';
 export { parseImportDateCell } from './parseImportDate';

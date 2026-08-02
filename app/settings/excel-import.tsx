@@ -318,7 +318,8 @@ function PickStep({
             <Text style={styles.bigIco}>📑</Text>
             <Text style={styles.dzTitle}>Choose Excel file</Text>
             <Text style={styles.dzSub}>
-              .xlsx only · up to 1,000 data rows{'\n'}Uses system document picker
+              .xlsx · Transactions sheet only{'\n'}Up to 1,000 rows · other sheets
+              ignored
             </Text>
           </AppPressable>
         ) : (
@@ -359,6 +360,7 @@ function PickStep({
 
         <View style={styles.ruleList}>
           <Text style={styles.rlTitle}>Before you import</Text>
+          <RuleItem text="Only the Transactions sheet is read (master sheets ignored)" />
           <RuleItem text="Account, category, payee names must already exist in the app" />
           <RuleItem text="Subcategory must belong to that row’s category" />
           <RuleItem text="Dates: YYYY-MM-DD or Excel date cells (not “01/08/26” text)" />

@@ -40,7 +40,7 @@ export default function BackupRestoreScreen() {
             icon="document-text-outline"
             title="Excel"
             value=""
-            detail="Transactions template, import wizard, full export & share"
+            detail="Transactions + masters import, full export & share"
             onPress={() => router.push('/settings/excel' as Href)}
           />
           <SettingsDivider />

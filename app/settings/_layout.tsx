@@ -67,7 +67,14 @@ export default function SettingsStackLayout() {
         options={{ title: 'Backup & Restore' }}
       />
       <Stack.Screen name="excel" options={{ title: 'Excel' }} />
-      <Stack.Screen name="excel-import" options={{ title: 'Import' }} />
+      <Stack.Screen
+        name="excel-import"
+        options={{ title: 'Import transactions' }}
+      />
+      <Stack.Screen
+        name="excel-import-masters"
+        options={{ title: 'Import masters' }}
+      />
       <Stack.Screen name="excel-export" options={{ title: 'Export' }} />
       <Stack.Screen name="full-backup" options={{ title: 'Full backup' }} />
       <Stack.Screen

@@ -19,6 +19,7 @@ const REQUIRED_PERMISSIONS = [
   'android.permission.READ_SMS',
   'android.permission.RECEIVE_SMS',
   'android.permission.POST_NOTIFICATIONS',
+  'android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS',
 ];
 
 const REQUIRED_META = [

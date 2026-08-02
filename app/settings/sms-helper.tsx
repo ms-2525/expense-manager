@@ -1,5 +1,5 @@
-import { useFocusEffect } from 'expo-router';
-import { Fragment, useCallback, useState } from 'react';
+import { useFocusEffect, useNavigation } from 'expo-router';
+import { Fragment, useCallback, useLayoutEffect, useState } from 'react';
 import {
   ActivityIndicator,
   ScrollView,
@@ -12,6 +12,7 @@ import { Screen } from '@/ui/components/Screen';
 import { SmsAccountKeywordEditor } from '@/ui/sms/SmsAccountKeywordEditor';
 import { SmsDateFormatsSection } from '@/ui/sms/SmsDateFormatsSection';
 import { SmsHelperAction } from '@/ui/sms/SmsHelperAction';
+import { SmsHelperPermissionsHeader } from '@/ui/sms/SmsHelperPermissionsHeader';
 import { SmsKeywordSection } from '@/ui/sms/SmsKeywordSection';
 import type { SmsKeywordChipVariant } from '@/ui/sms/SmsKeywordChips';
 import { SmsPermissionCallout } from '@/ui/sms/SmsPermissionCallout';
@@ -96,6 +97,7 @@ type AccountRow = {
 };
 
 export default function SmsHelperSettingsScreen() {
+  const navigation = useNavigation();
   const { userId } = useDataMode();
   const {
     featureAvailable,
@@ -112,8 +114,17 @@ export default function SmsHelperSettingsScreen() {
   const [accountsVersion, setAccountsVersion] = useState(0);
   const accent = settingsSectionAccents.intelligence;
 
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerRight: () => <SmsHelperPermissionsHeader />,
+    });
+  }, [navigation]);
+
   const load = useCallback(async () => {
-    if (!userId) return;
+    if (!userId) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       const db = await openAppDatabase();

@@ -1,6 +1,6 @@
 /**
- * Excel hub — Settings → Data → Backup & Restore → Excel (ticket 09).
- * Header: Download template (icon + label); body: Import + Export cards.
+ * Excel hub — Settings → Data → Backup & Restore → Excel (ticket 09 + 17).
+ * Header: Download template; body: Import transactions · Import masters · Export.
  */
 
 import { Ionicons } from '@expo/vector-icons';
@@ -32,6 +32,8 @@ import {
   radii,
   space,
 } from '@/ui/theme/tokens';
+
+type CardTone = 'primary' | 'masters' | 'export';
 
 export default function ExcelHubScreen() {
   const router = useRouter();
@@ -110,9 +112,10 @@ export default function ExcelHubScreen() {
         removeClippedSubviews={false}
       >
         <Text style={styles.intro}>
-          Transactions only. Masters must already exist by name. Use{' '}
-          <Text style={styles.introEm}>Download template</Text> (top right) for
-          the official columns.
+          Import or export <Text style={styles.introEm}>transactions</Text> and{' '}
+          <Text style={styles.introEm}>global masters</Text>. Download the
+          multi-sheet template (top right) for official columns, including a
+          separate Icon column on masters.
         </Text>
 
         <View style={styles.cards}>
@@ -120,18 +123,30 @@ export default function ExcelHubScreen() {
             accessibilityLabel="Import transactions"
             icon="cloud-upload-outline"
             title="Import transactions"
-            detail="Pick an .xlsx file. Every row is validated first — one error blocks the whole file."
+            detail="Reads the Transactions sheet only. Every row is validated first — one error blocks the whole file. Masters must already exist by name."
             meta="Max 1,000 rows · all-or-nothing"
             tone="primary"
             onPress={() => router.push('/settings/excel-import' as Href)}
           />
 
           <ExcelActionCard
-            accessibilityLabel="Export all transactions"
+            accessibilityLabel="Import masters"
+            icon="list-outline"
+            title="Import masters"
+            detail="Create-missing categories, subcategories, modes, tags, payees, and cashback rates. Existing names are skipped; Icon applies on create only."
+            meta="Global only · max 100 rows per sheet"
+            tone="masters"
+            onPress={() =>
+              router.push('/settings/excel-import-masters' as Href)
+            }
+          />
+
+          <ExcelActionCard
+            accessibilityLabel="Export"
             icon="share-outline"
-            title="Export all transactions"
-            detail="See account-wise counts, then share the .xlsx. Always every transaction."
-            meta="All rows · fixed file name stamp"
+            title="Export"
+            detail="See account-wise counts, optionally include master sheets, then share the .xlsx. Always every transaction."
+            meta="All rows · Include masters off by default"
             tone="export"
             onPress={() => router.push('/settings/excel-export' as Href)}
           />
@@ -140,6 +155,34 @@ export default function ExcelHubScreen() {
       {noticeDialog}
     </Screen>
   );
+}
+
+function tonePalette(tone: CardTone) {
+  if (tone === 'export') {
+    return {
+      iconColor: colors.moneyPositive,
+      border: 'rgba(61, 222, 122, 0.45)',
+      wellBg: colors.successSoft,
+      wellBorder: 'rgba(61, 222, 122, 0.4)',
+      chevronBorder: 'rgba(61, 222, 122, 0.35)',
+    };
+  }
+  if (tone === 'masters') {
+    return {
+      iconColor: colors.btnWarningLabel,
+      border: 'rgba(200, 160, 50, 0.45)',
+      wellBg: colors.btnWarningBg,
+      wellBorder: 'rgba(200, 160, 50, 0.4)',
+      chevronBorder: 'rgba(200, 160, 50, 0.35)',
+    };
+  }
+  return {
+    iconColor: colors.primaryBright,
+    border: 'rgba(28, 108, 255, 0.5)',
+    wellBg: colors.primarySoft,
+    wellBorder: 'rgba(28, 108, 255, 0.45)',
+    chevronBorder: 'rgba(28, 108, 255, 0.35)',
+  };
 }
 
 function ExcelActionCard({
@@ -156,15 +199,12 @@ function ExcelActionCard({
   title: string;
   detail: string;
   meta: string;
-  tone: 'primary' | 'export';
+  tone: CardTone;
   onPress: () => void;
 }) {
-  const isPrimary = tone === 'primary';
-  const iconColor = isPrimary ? colors.primaryBright : colors.moneyPositive;
-  const metaColor = isPrimary ? colors.primaryBright : colors.moneyPositive;
+  const palette = tonePalette(tone);
 
   return (
-    // Outer View owns spacing — margin on Pressable is unreliable on some Android builds.
     <View style={styles.cardSlot}>
       <AppPressable
         accessibilityRole="button"
@@ -176,31 +216,40 @@ function ExcelActionCard({
           variant="custom"
           borderRadius={radii.card}
           borderWidth={1.5}
-          style={[
-            styles.card,
-            isPrimary ? styles.cardPrimary : styles.cardExport,
-          ]}
+          style={[styles.card, { borderColor: palette.border }]}
         >
           <View
             style={[
               styles.iconWell,
-              isPrimary ? styles.iconWellPrimary : styles.iconWellExport,
+              {
+                backgroundColor: palette.wellBg,
+                borderColor: palette.wellBorder,
+              },
             ]}
           >
-            <Ionicons name={icon} size={26} color={iconColor} />
+            <Ionicons name={icon} size={26} color={palette.iconColor} />
           </View>
           <View style={styles.cardBody}>
             <Text style={styles.cardTitle}>{title}</Text>
             <Text style={styles.cardDetail}>{detail}</Text>
-            <Text style={[styles.cardMeta, { color: metaColor }]}>{meta}</Text>
+            <Text style={[styles.cardMeta, { color: palette.iconColor }]}>
+              {meta}
+            </Text>
           </View>
           <View
             style={[
               styles.chevronWell,
-              isPrimary ? styles.chevronWellPrimary : styles.chevronWellExport,
+              {
+                backgroundColor: palette.wellBg,
+                borderColor: palette.chevronBorder,
+              },
             ]}
           >
-            <Ionicons name="chevron-forward" size={18} color={iconColor} />
+            <Ionicons
+              name="chevron-forward"
+              size={18}
+              color={palette.iconColor}
+            />
           </View>
         </GradientSurface>
       </AppPressable>
@@ -224,7 +273,6 @@ const styles = StyleSheet.create({
   },
   hdrBtnPressed: { opacity: 0.85 },
   hdrBtnDisabled: { opacity: 0.55 },
-  /** Icon + label on one baseline-centered row. */
   hdrBtnInner: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -260,13 +308,11 @@ const styles = StyleSheet.create({
     color: colors.textSoft,
     fontFamily: fonts.bold,
   },
-  /** Stack gap between Import / Export so borders never touch. */
   cards: {
     gap: space[20],
     marginBottom: space[16],
   },
   cardSlot: {
-    // Keep each card’s layout box distinct (Android Pressable + LinearGradient).
     alignSelf: 'stretch',
   },
   cardPressed: {
@@ -280,12 +326,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: space[16],
     minHeight: 112,
   },
-  cardPrimary: {
-    borderColor: 'rgba(28, 108, 255, 0.5)',
-  },
-  cardExport: {
-    borderColor: 'rgba(61, 222, 122, 0.45)',
-  },
   iconWell: {
     width: 56,
     height: 56,
@@ -294,14 +334,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     flexShrink: 0,
     borderWidth: 1.5,
-  },
-  iconWellPrimary: {
-    backgroundColor: colors.primarySoft,
-    borderColor: 'rgba(28, 108, 255, 0.45)',
-  },
-  iconWellExport: {
-    backgroundColor: colors.successSoft,
-    borderColor: 'rgba(61, 222, 122, 0.4)',
   },
   cardBody: {
     flex: 1,
@@ -335,13 +367,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     flexShrink: 0,
     borderWidth: 1,
-  },
-  chevronWellPrimary: {
-    backgroundColor: colors.primarySoft,
-    borderColor: 'rgba(28, 108, 255, 0.35)',
-  },
-  chevronWellExport: {
-    backgroundColor: colors.successSoft,
-    borderColor: 'rgba(61, 222, 122, 0.35)',
   },
 });

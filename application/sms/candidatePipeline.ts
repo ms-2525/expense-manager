@@ -3,6 +3,7 @@ import {
   matchesHomeInboxScope,
   parseSmsMessage,
   selectFullRescanMessages,
+  type DuplicateCandidateRow,
   type RawSmsMessage,
   type SmsCandidate,
 } from '@/domain/sms';
@@ -40,6 +41,7 @@ export function parseCapturedMessages(
   inboxAccountId?: string,
 ): SmsCandidate[] {
   const openCandidates: SmsCandidate[] = [];
+  const openDuplicateRows: DuplicateCandidateRow[] = [];
   const byFingerprint = new Map<string, SmsCandidate>();
 
   for (const message of messages) {
@@ -49,12 +51,7 @@ export function parseCapturedMessages(
       accounts: ctx.accounts,
       fingerprintStates: ctx.fingerprintStates,
       ledgerDuplicates: ctx.ledgerDuplicates,
-      openCandidates: openCandidates.map((c) => ({
-        transactionDate: c.transactionDate,
-        amountMinor: c.amountMinor,
-        accountMatch: c.accountMatch,
-        inboxAccountId,
-      })),
+      openCandidates: openDuplicateRows,
       inboxAccountId,
     });
 
@@ -63,6 +60,12 @@ export function parseCapturedMessages(
     if (!scopeFilter(candidate, inboxAccountId, ctx)) continue;
 
     openCandidates.push(candidate);
+    openDuplicateRows.push({
+      transactionDate: candidate.transactionDate,
+      amountMinor: candidate.amountMinor,
+      accountMatch: candidate.accountMatch,
+      inboxAccountId,
+    });
     const existing = byFingerprint.get(candidate.fingerprint);
     if (
       !existing ||

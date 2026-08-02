@@ -1,0 +1,87 @@
+import { DATA_SHEET_NAME } from '../headers';
+import { MASTER_SHEET_CATEGORIES } from '../masterHeaders';
+import {
+  rawMasterSheetsFromWorkbook,
+  rawSheetFromWorkbook,
+} from '../parseWorkbook';
+
+type FakeCell = { value: unknown };
+type FakeRow = { cellCount: number; getCell: (c: number) => FakeCell };
+type FakeSheet = {
+  name: string;
+  rowCount: number;
+  getRow: (r: number) => FakeRow;
+};
+
+function sheet(
+  name: string,
+  header: string[],
+  data: unknown[][] = [],
+): FakeSheet {
+  const rows: unknown[][] = [header, ...data];
+  return {
+    name,
+    rowCount: rows.length,
+    getRow: (r: number) => {
+      const cells = rows[r - 1] ?? [];
+      return {
+        cellCount: cells.length,
+        getCell: (c: number) => ({ value: cells[c - 1] ?? null }),
+      };
+    },
+  };
+}
+
+function workbook(sheets: FakeSheet[]) {
+  return { worksheets: sheets } as never;
+}
+
+describe('rawSheetFromWorkbook', () => {
+  it('reads Transactions sheet only', () => {
+    const wb = workbook([
+      sheet(MASTER_SHEET_CATEGORIES, ['Name', 'Kind', 'Icon'], [
+        ['Food', 'Expense', '🍔'],
+      ]),
+      sheet(DATA_SHEET_NAME, ['Date', 'Type'], [['2026-01-01', 'Expense']]),
+    ]);
+    const raw = rawSheetFromWorkbook(wb, 'a.xlsx');
+    expect(raw.headers[0]).toBe('Date');
+    expect(raw.rows).toHaveLength(1);
+  });
+
+  it('rejects non-Transactions sheet names (no legacy Data alias)', () => {
+    const wb = workbook([
+      sheet('Data', ['Date', 'Type'], [['2026-01-02', 'Income']]),
+    ]);
+    const raw = rawSheetFromWorkbook(wb, 'old-name.xlsx');
+    expect(raw.headers).toEqual([]);
+    expect(raw.rows).toEqual([]);
+  });
+
+  it('does not fall back to master sheets when Transactions is missing', () => {
+    const wb = workbook([
+      sheet(MASTER_SHEET_CATEGORIES, ['Name', 'Kind', 'Icon'], [
+        ['Food', 'Expense', ''],
+      ]),
+    ]);
+    const raw = rawSheetFromWorkbook(wb, 'masters-only.xlsx');
+    expect(raw.headers).toEqual([]);
+    expect(raw.rows).toEqual([]);
+  });
+});
+
+describe('rawMasterSheetsFromWorkbook', () => {
+  it('returns only official master sheets', () => {
+    const wb = workbook([
+      sheet('Instructions', ['Note'], [['hi']]),
+      sheet(DATA_SHEET_NAME, ['Date'], [['2026-01-01']]),
+      sheet(MASTER_SHEET_CATEGORIES, ['Name', 'Kind', 'Icon'], [
+        ['Food', 'Expense', '🍔'],
+      ]),
+      sheet('Random', ['A'], [['x']]),
+    ]);
+    const sheets = rawMasterSheetsFromWorkbook(wb);
+    expect(sheets.map((s) => s.sheetName)).toEqual([MASTER_SHEET_CATEGORIES]);
+    expect(sheets[0].rows).toHaveLength(1);
+  });
+});

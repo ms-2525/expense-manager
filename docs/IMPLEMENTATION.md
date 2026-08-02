@@ -52,7 +52,7 @@ Legend: **Shipped** = usable in app · **Partial** = UI or domain only · **Stub
 | Transactions / transfers / ledger | **Shipped** | Offline CRUD; T-ids; per-account ledger (By month + Recent); dual-account transfers; `status=sms` + `sms_body` on SMS save |
 | SMS Helper (Android) | **Shipped** | `PRD/PRD-sms.md` v1.8 — full doc §5.20; three sync paths; live `expo-notifications`; inbox ↻ dialog; simplified `rebuildPendingInbox` |
 | Recurring | **Shipped** | `domain/recurring` schedule + candidates; Settings → Intelligence → Recurring CRUD/pause/stop; app-open catch-up full-screen modal (Accept/Edit/Cancel, Accept all/Cancel all, Close=defer); posts `status=recurring` + template id; freemium stub (ticket 12). No “from existing tx” in Phase A. |
-| Excel import/export | **Partial** | **Shipped:** transactions import/export; sheet name **`Transactions`** (not Data); rich export columns (§14.4.1); multi-sheet **template** with master **Icon** columns; export **Include masters** toggle (default off); master import seams. **Open (ticket 17):** hub Import masters wizard + hub copy. **Ticket:** `.scratch/phase-a/issues/17-excel-masters-import-export.md`. **PRD:** §14 v4.22. **Sample:** `docs/samples/ExpenseManager-excel-template-v4.21.xlsx`. Name: **Expense Manager** only. |
+| Excel import/export | **Shipped** | Hub: Import transactions · **Import masters** · Export; multi-sheet **Expense Manager** template; Transactions import; masters create-missing wizard; export §14.4.1 + Include masters toggle. **Ticket:** `.scratch/phase-a/issues/17-excel-masters-import-export.md`. **PRD:** §14 v4.22. Name: **Expense Manager** only. |
 | Master Global/Account-wise scope | **Shipped** | Settings → **Master scope** (**five** toggles: categories & subcategories share one). Conversions clone/merge + re-point FKs (cashback no tx rewrite). **Option A:** Account-wise manage = tile → choose account → list; form resolves by §12.8 owner account; gears deep-link with `accountId` when known |
 | Online auth + sync | **Not built** | Mode flag only |
 | Freemium / PIN | **Partial** | PIN = Coming soon tile. Excel + recurring Accept freemium = unlimited stubs (`remaining: null`); real limit in ticket 12 |
@@ -569,44 +569,52 @@ Groups with Copilot accents (blue Data / orange Display / green Masters / pink C
 | Scope | Transactions, masters, prefs, recurring, SMS keywords, attachment **metadata**; excludes PIN, freemium used (recalc), fingerprints, SMS sync, file **bytes** |
 | Format | JSON `.embackup`, `ExpenseManager-backup-YYYY-MM-DD_HH-MM.embackup` |
 
-### 5.4a Excel hub — `/settings/excel` (ticket **09** + PRD §14 masters)
+### 5.4a Excel hub — `/settings/excel` (ticket **09** + **17** / PRD §14)
 
 Path: Settings → Data → Backup & Restore → Excel.
 
-| Control | Behavior (as-built today) | Product target (PRD §14 — not all coded) |
-|---------|---------------------------|------------------------------------------|
-| Header **Template** | Instructions + Data + sample | Full multi-sheet: + Categories / Subcategories / Payment Modes / Tags / Payees / Cashback Rates |
-| **Import transactions** | → `/settings/excel-import` (Data only) | Same; ignore master sheets |
-| **Import masters** | — | New wizard; create-missing global only; ≤100/sheet |
-| **Export** | → `/settings/excel-export` (all txs) | + toggle **Include masters** default **OFF** |
-| Offline tip | Export periodically | Unchanged |
+| Control | Behavior |
+|---------|----------|
+| Header **Download template** | Multi-sheet import-ready workbook: Instructions + six master sheets (Icon where schema allows) + **Transactions**; creator **Expense Manager**; file `ExpenseManager_import_template.xlsx` |
+| **Import transactions** | → `/settings/excel-import` — sheet **Transactions** only; ignore masters/unknown sheets |
+| **Import masters** | → `/settings/excel-import-masters` — six master sheets; create-missing; Icon on create; Account-wise data rows fail whole import; ≤100/sheet; preview = create counts |
+| **Export** | → `/settings/excel-export` — all txs; **Include masters** default **OFF** |
+| Intro copy | Transactions + global masters (not “transactions only”) |
 
-**Prototype (flow only):** `prototype/excel-masters/`. **Format sample:** `docs/samples/excel-masters-import-export-sample.xlsx`.
+**Prototype (flow only):** `prototype/excel-masters/`. **Samples:** `docs/samples/ExpenseManager-excel-template-v4.21.xlsx` (+ import-ready twin).
 
-#### Import wizard — `/settings/excel-import`
+#### Import transactions — `/settings/excel-import`
 
 | Step | Behavior |
 |------|----------|
 | Pick | System document picker (`.xlsx`); rules list; **Validate file** (no DB write) |
 | Validating | Spinner; ExcelJS load + `validateImport` |
 | Errors | All-or-nothing; count + up to 5 examples (Excel row + **column name** + message); re-pick |
-| Preview | Grand I/E/T; metadata (file, date range, new ids, **Excel Import** status); full virtualized list (Global Transactions / Option E chrome); day headers show **E / I / T counts** + day total (`typeCounts` density) |
-| Confirm | `commitImport` in one SQLite transaction; new `T-######`; same-day file row order; status `excel_import`; success UI **only after** commit |
-| Cap | ≤1000 data rows; freemium over-limit blocks entire file (stub unlimited until ticket 12) |
+| Preview | Grand I/E/T; metadata; full virtualized list (Global Transactions chrome); day E/I/T counts |
+| Confirm | `commitImport` in one SQLite transaction; new `T-######`; status `excel_import` |
+| Cap | ≤1000 data rows; freemium stub unlimited until ticket 12 |
+
+#### Import masters — `/settings/excel-import-masters`
+
+| Step | Behavior |
+|------|----------|
+| Pick | Same picker; master-sheet rules; Transactions ignored |
+| Validate | `rawMasterSheetsFromWorkbook` + `validateMastersImport` (no writes) |
+| Errors | Block entire masters import; examples with row + column |
+| Preview | Create counts per type + skipped / collapsed metadata |
+| Confirm | `commitMastersImport` create-missing only; Icon on create; freemium does not count master creates |
 
 #### Export summary — `/settings/excel-export`
 
 | Control | Behavior |
 |---------|----------|
-| Display only | Grand I/E/T + per-account I/E/T (transfer may count under both accounts) |
-| File name | `all_transactions_export_YYYY-MM-DD_HH-MM.xlsx` — always 24h stamp, **not** Settings date/time format |
-| Export & share | ExcelJS build all txs → system share sheet |
-| Data columns | PRD §14.4.1: **Transaction Id**, Date, Time, Type, amounts, accounts + **Outflow/Inflow Running Balance** (calculated), masters, Tags `Tag1, Tag2`, Cashback % / Amount, Linked Id, Reconciled, Status, SMS Text, Attachments (names), **Attachment Size (MB)** (total of all files on that tx → always MB, 2 decimals e.g. `0.22`), **Created At** / **Updated At**. Not embedded file contents. |
-| No filters | No date range, account multi-select, type filter, or column toggles |
-| Include masters toggle | **Shipped** (default **off**). When on: global master sheets with **Icon** column (Categories / Subcategories / Payment Modes / Payees); Tags & Cashback no icon. Account-wise types → empty sheet + tip. |
-| Master Icon import | **Seams ready** (`validateMastersImport` / `commitMastersImport`) — create-missing applies Icon on create only. **Import masters UI** still product-locked / not a full wizard screen yet. |
+| Display only | Grand I/E/T + per-account I/E/T |
+| File name | `all_transactions_export_YYYY-MM-DD_HH-MM.xlsx` — 24h stamp |
+| Export & share | ExcelJS → system share |
+| Data columns | PRD §14.4.1 (Transaction Id, Time, running balances, Tags `a, b`, Cashback Amount, SMS Text, Attachments, Attachment Size MB 2dp, Created/Updated, …) |
+| Include masters | Default **off**; when on: global sheets + Icon; Account-wise empty + tip |
 
-**Module:** `importExport/excel` — `validateImport` · `commitImport` · `buildExportWorkbook` / `buildExportFileName` · template. Stack: ExcelJS + Zod + expo-document-picker / file-system / sharing.
+**Module:** `importExport/excel` — `validateImport` / `commitImport` · `validateMastersImport` / `commitMastersImport` · `buildExportWorkbook` · template. Stack: ExcelJS + Zod + expo-document-picker / sharing.
 
 ### 5.4b Currency — `/settings/currency`
 
@@ -1420,7 +1428,7 @@ Schema columns may already exist for some of the above (prepared for later ticke
 | 07 Refund link / reconcile | **Done** — detail `/transactions/[id]`; link search; reverse list; Add refund; `is_reconciled` |
 | 08 Home period stats (full) | **Done** — period + stats + Transactions tab + currency/FY + search host |
 | 08a Transaction search filters | **Done** — fuzzy notes+T-id; full filter sheet; ledger pre-select; form link host |
-| 09 Excel | **Done** — Data → Backup & Restore → Excel; template; import wizard; export share; `excel_import` status |
+| 09 Excel | **Done** — + ticket **17** masters hub/wizard; see §5.4a |
 | 10 Recurring | **Done** — `domain/recurring` + Settings Intelligence + catch-up modal |
 | 14 SMS Helper | **Done** — Android only; see §5.20; `PRD/PRD-sms.md` v1.8 |
 | 11 Online auth/sync | Not started |

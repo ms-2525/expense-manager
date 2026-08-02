@@ -8,31 +8,62 @@ export type {
 } from './smsTypes';
 export { isSmsFeatureAvailable } from './platform';
 
+function smsPermissions(): typeof import('./android/smsPermissions') {
+  // Sync require — dynamic import delayed the system permission dialog on first ask.
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  return require('./android/smsPermissions') as typeof import('./android/smsPermissions');
+}
+
 export async function checkSmsReadPermission(): Promise<boolean> {
   if (Platform.OS !== 'android') return false;
-  const mod = await import('./android/smsPermissions');
-  return mod.checkSmsReadPermission();
+  return smsPermissions().checkSmsReadPermission();
 }
 
 export async function recheckSmsReadPermission(): Promise<boolean> {
   if (Platform.OS !== 'android') return false;
-  const mod = await import('./android/smsPermissions');
-  return mod.recheckSmsReadPermission();
+  return smsPermissions().recheckSmsReadPermission();
 }
 
 export async function requestSmsReadPermission(): Promise<
   import('./android/smsPermissions').SmsPermissionResult
 > {
   if (Platform.OS !== 'android') return 'denied';
-  const mod = await import('./android/smsPermissions');
-  return mod.requestSmsReadPermission();
+  return smsPermissions().requestSmsReadPermission();
 }
 
 export function openSmsSystemSettings(): void {
   if (Platform.OS !== 'android') return;
-  void import('./android/smsPermissions').then((mod) =>
-    mod.openSmsSystemSettings(),
-  );
+  smsPermissions().openSmsSystemSettings();
+}
+
+export async function checkNotificationPermission(): Promise<boolean> {
+  if (Platform.OS !== 'android') return false;
+  const mod = await import('./android/notificationPermission');
+  return mod.checkNotificationPermission();
+}
+
+export async function requestNotificationPermission(): Promise<boolean> {
+  if (Platform.OS !== 'android') return false;
+  const mod = await import('./android/notificationPermission');
+  return mod.requestNotificationPermission();
+}
+
+export async function checkBatteryUnrestrictedReviewed(): Promise<boolean> {
+  if (Platform.OS !== 'android') return true;
+  const mod = await import('./android/batteryOptimization');
+  return mod.checkBatteryUnrestrictedReviewed();
+}
+
+export async function requestBatteryUnrestricted(): Promise<void> {
+  if (Platform.OS !== 'android') return;
+  const mod = await import('./android/batteryOptimization');
+  await mod.requestBatteryUnrestricted();
+}
+
+export async function openAppBatterySettings(): Promise<void> {
+  if (Platform.OS !== 'android') return;
+  const mod = await import('./android/batteryOptimization');
+  await mod.openAppBatterySettings();
 }
 
 export function subscribeToIncomingSms(

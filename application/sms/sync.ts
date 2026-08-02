@@ -1,7 +1,14 @@
-import { advanceSyncWatermark } from '@/domain/sms';
+import { subDays } from 'date-fns';
+
+import { enrichLiveSmsFromInbox } from '@/capture/android/enrichLiveSms';
 import { readDeviceSmsInbox } from '@/capture/android/smsInbox';
 import type { CapturedSmsMessage } from '@/capture/smsTypes';
-import type { SmsCandidate } from '@/domain/sms';
+import {
+  advanceSyncWatermark,
+  FULL_RESCAN_DAYS,
+  FULL_RESCAN_MAX_MESSAGES,
+  type SmsCandidate,
+} from '@/domain/sms';
 import type { AppDatabase } from '@/storage/local/db';
 import {
   clearCancelledSmsFingerprints,
@@ -10,7 +17,6 @@ import {
 } from '@/storage/local';
 import { parseCapturedMessages, selectMessagesForFullRescan } from './candidatePipeline';
 import { loadSmsParseContext } from './parseContext';
-import { enrichLiveSmsFromInbox } from '@/capture/android/enrichLiveSms';
 
 function maxReceivedAt(messages: readonly CapturedSmsMessage[]): string | null {
   if (messages.length === 0) return null;
@@ -49,7 +55,11 @@ async function rebuildPendingInbox(
     getSmsSyncState(db, userId),
     loadSmsParseContext(db, userId),
   ]);
-  const all = await readDeviceSmsInbox({ maxCount: 500 });
+  // Native date filter + cap — avoids reading 500 then trimming (slow devices).
+  const all = await readDeviceSmsInbox({
+    maxCount: FULL_RESCAN_MAX_MESSAGES,
+    minDateMs: subDays(new Date(), FULL_RESCAN_DAYS).getTime(),
+  });
   const messages = selectMessagesForFullRescan(all);
   const candidates = parseCapturedMessages(messages, ctx);
   return {

@@ -7,7 +7,9 @@ import {
   CATEGORIES_HEADERS,
   MASTER_SHEET_CATEGORIES,
   MASTER_SHEET_PAYMENT_MODES,
+  MASTER_SHEET_TAGS,
   NAMED_ICON_MASTER_HEADERS,
+  TAGS_HEADERS,
 } from '../masterHeaders';
 import type { MasterScope, MasterType } from '@/domain/masters';
 
@@ -73,5 +75,39 @@ describe('validateMastersImport icons', () => {
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.errors[0].message).toMatch(/Nothing to import/i);
+  });
+
+  it('fails Account-wise sheets that have data rows', () => {
+    const sheets: RawMasterSheet[] = [
+      {
+        sheetName: MASTER_SHEET_PAYMENT_MODES,
+        headers: [...NAMED_ICON_MASTER_HEADERS],
+        rows: [['Card', '💳']],
+      },
+    ];
+    const result = validateMastersImport(
+      sheets,
+      baseCtx({
+        scopes: { ...scopesGlobal(), payment_mode: 'account_wise' },
+      }),
+    );
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.errors[0].message).toMatch(/Account-wise/i);
+  });
+
+  it('rejects over-cap master sheets', () => {
+    const rows = Array.from({ length: 101 }, (_, i) => [`Tag${i}`]);
+    const sheets: RawMasterSheet[] = [
+      {
+        sheetName: MASTER_SHEET_TAGS,
+        headers: [...TAGS_HEADERS],
+        rows,
+      },
+    ];
+    const result = validateMastersImport(sheets, baseCtx());
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.errors[0].message).toMatch(/Maximum is 100/i);
   });
 });

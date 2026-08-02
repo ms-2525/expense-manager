@@ -58,8 +58,6 @@ function sortCandidatesNewestFirst(items: readonly SmsCandidate[]): SmsCandidate
 function useSmsInboxContentReady(
   enterReady: boolean,
   permissionStatus: 'unavailable' | 'unknown' | 'granted' | 'denied',
-  syncing: boolean,
-  candidateCount: number,
 ): boolean {
   const hasSettledRef = useRef(false);
   const [contentReady, setContentReady] = useState(false);
@@ -73,17 +71,12 @@ function useSmsInboxContentReady(
       setContentReady(true);
       return;
     }
+    // Only gate on permission settle — catch-up sync must not look like
+    // "Checking SMS permission" for a minute on large inboxes.
     if (permissionStatus === 'unknown') return;
-    if (permissionStatus !== 'granted') {
-      hasSettledRef.current = true;
-      setContentReady(true);
-      return;
-    }
-    if (candidateCount > 0 || !syncing) {
-      hasSettledRef.current = true;
-      setContentReady(true);
-    }
-  }, [enterReady, permissionStatus, syncing, candidateCount]);
+    hasSettledRef.current = true;
+    setContentReady(true);
+  }, [enterReady, permissionStatus]);
 
   return contentReady;
 }
@@ -133,12 +126,7 @@ export default function SmsInboxScreen() {
     );
   }, [candidates, accountId, parseContext]);
 
-  const contentReady = useSmsInboxContentReady(
-    enterReady,
-    permissionStatus,
-    syncing,
-    scopedCandidates.length,
-  );
+  const contentReady = useSmsInboxContentReady(enterReady, permissionStatus);
 
   const lines = useMemo(
     () => scopedCandidates.map(toInboxLine),
@@ -305,8 +293,14 @@ export default function SmsInboxScreen() {
             <LedgerDaySectionListEmpty>
               <EmptyState
                 icon="mail-outline"
-                title="No SMS candidates"
-                body="Tap refresh in the header to scan your inbox. Bank SMS must match your keyword filters."
+                title={
+                  syncing ? 'Scanning SMS…' : 'No SMS candidates'
+                }
+                body={
+                  syncing
+                    ? 'Reading recent bank messages on this device.'
+                    : 'Tap refresh in the header to scan your inbox. Bank SMS must match your keyword filters.'
+                }
               />
             </LedgerDaySectionListEmpty>
           }

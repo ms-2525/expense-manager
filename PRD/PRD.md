@@ -1150,7 +1150,7 @@ Running balances are **recalculated** on export from opening + ordered ledger (n
 Workflow (unchanged product shape from ticket 09; sheet name **`Transactions`**):
 
 1. Pick `.xlsx` (system picker).  
-2. Load workbook; find sheet **`Transactions`** only (legacy sheet name `Data` may be accepted once for older files).  
+2. Load workbook; find sheet **`Transactions`** only (exact name).  
 3. Cap: ≤ **1000** data rows.  
 4. Validate every row (Zod + domain). Masters on the row must **already exist** by name in scope (this button **never** creates masters).  
 5. Any error → **import no transactions** (all-or-nothing). Show count + few examples with **Excel row + column name + message**.  

@@ -1,13 +1,19 @@
 /**
- * Load SQLite masters + freemium allowance into ImportMasterContext.
+ * Load SQLite masters for Excel import contexts (transactions + masters).
  */
 
+import {
+  categoryIdentityKey,
+  nameIdentityKey,
+  subcategoryIdentityKey,
+} from '@/domain/masters';
 import type { AppDatabase } from '@/storage/local';
 import {
   getMasterScopeMap,
   listAccounts,
   listAllSubcategories,
   listAllTransactions,
+  listCashbackRates,
   listCategories,
   listPaymentModes,
   listPayees,
@@ -16,6 +22,7 @@ import {
 
 import { getImportCreateAllowance } from './freemium';
 import type { ImportMasterContext } from './types';
+import type { MastersImportContext } from './validateMastersImport';
 
 export async function loadImportMasterContext(
   db: AppDatabase,
@@ -87,5 +94,77 @@ export async function loadImportMasterContext(
     scopes,
     displayIdToUuid,
     freemiumRemaining: freemium.remaining,
+  };
+}
+
+/**
+ * Existing global master identities + scopes for create-missing import.
+ */
+export async function loadMastersImportContext(
+  db: AppDatabase,
+  userId: string,
+  fileName: string,
+): Promise<MastersImportContext> {
+  const [
+    categories,
+    subcategories,
+    paymentModes,
+    tags,
+    payees,
+    cashbackRates,
+    scopes,
+  ] = await Promise.all([
+    listCategories(db, userId, { allAccounts: true }),
+    listAllSubcategories(db, userId, { allAccounts: true }),
+    listPaymentModes(db, userId, { allAccounts: true }),
+    listTags(db, userId, { allAccounts: true }),
+    listPayees(db, userId, { allAccounts: true }),
+    listCashbackRates(db, userId, { allAccounts: true }),
+    getMasterScopeMap(db, userId),
+  ]);
+
+  const globalCats = categories.filter((c) => c.accountId == null);
+  const catNameById = new Map(globalCats.map((c) => [c.id, c] as const));
+
+  const categoryKeys = new Set(
+    globalCats.map((c) => categoryIdentityKey(c.kind, c.name)),
+  );
+
+  const subcategoryKeys = new Set<string>();
+  for (const s of subcategories) {
+    if (s.accountId != null) continue;
+    const parent = catNameById.get(s.categoryId);
+    if (!parent) continue;
+    subcategoryKeys.add(
+      subcategoryIdentityKey(
+        categoryIdentityKey(parent.kind, parent.name),
+        s.name,
+      ),
+    );
+  }
+
+  return {
+    scopes,
+    categoryKeys,
+    subcategoryKeys,
+    paymentModeKeys: new Set(
+      paymentModes
+        .filter((m) => m.accountId == null)
+        .map((m) => nameIdentityKey(m.name)),
+    ),
+    tagKeys: new Set(
+      tags.filter((t) => t.accountId == null).map((t) => nameIdentityKey(t.name)),
+    ),
+    payeeKeys: new Set(
+      payees
+        .filter((p) => p.accountId == null)
+        .map((p) => nameIdentityKey(p.name)),
+    ),
+    cashbackKeys: new Set(
+      cashbackRates
+        .filter((r) => r.accountId == null)
+        .map((r) => r.percentBp),
+    ),
+    fileName,
   };
 }

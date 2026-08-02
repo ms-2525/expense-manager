@@ -2,7 +2,7 @@
 
 **PRD:** A8 · §14 (canonical product lock v4.22) · freemium hook §15 · stack ExcelJS/Zod §6.2  
 **Blocked by:** 09 — Excel template + transaction import/export (shipped); 04/06 — masters + scope; 05 — transactions + balances  
-**Status:** ready-for-agent  
+**Status:** implemented  
 **Canonical:** **PRD v4.22 §14**  
 **UI / flow reference:** `prototype/excel-masters/` (throwaway HTML; decisions are not)  
 **Format samples:** `docs/samples/ExpenseManager-excel-template-v4.21.xlsx` (Export?/Import? legend rows); import-ready twin; in-app Download template = headers on row 1 only  
@@ -136,14 +136,14 @@ Do **not** invent a second Excel stack or put money/master rules in screens.
 
 ## Acceptance criteria
 
-- [ ] Excel hub shows **Import transactions**, **Import masters**, and **Export**, with accurate intro and **Download template** multi-sheet (Expense Manager naming).  
-- [ ] Import transactions: sheet **Transactions** only; all-or-nothing; unknown/master sheets ignored.  
-- [ ] Import masters wizard: pick → validate → errors or preview counts → confirm → success; create-missing only; Icon on create; Tags/Cashback without Icon; Account-wise data rows fail whole masters import with clear copy.  
-- [ ] Export always all transactions with PRD §14.4.1 columns (Transaction Id, Time, running balances, Tags `a, b`, Cashback Amount, Reconciled, Status, SMS Text, Attachments, Attachment Size MB two decimals, Created/Updated).  
-- [ ] Export **Include masters** default **off**; when on, global master sheets with separate Icon columns; Account-wise empty + tip.  
-- [ ] No “Expanager” string in app UI, template/export filenames, or workbook creator.  
-- [ ] Module tests cover master import create/skip/fail and export formatting where applicable.  
-- [ ] `docs/IMPLEMENTATION.md` updated for shipped Excel §14 behaviour.  
+- [x] Excel hub shows **Import transactions**, **Import masters**, and **Export**, with accurate intro and **Download template** multi-sheet (Expense Manager naming).  
+- [x] Import transactions: sheet **Transactions** only; all-or-nothing; unknown/master sheets ignored.  
+- [x] Import masters wizard: pick → validate → errors or preview counts → confirm → success; create-missing only; Icon on create; Tags/Cashback without Icon; Account-wise data rows fail whole masters import with clear copy.  
+- [x] Export always all transactions with PRD §14.4.1 columns (Transaction Id, Time, running balances, Tags `a, b`, Cashback Amount, Reconciled, Status, SMS Text, Attachments, Attachment Size MB two decimals, Created/Updated).  
+- [x] Export **Include masters** default **off**; when on, global master sheets with separate Icon columns; Account-wise empty + tip.  
+- [x] No “Expanager” string in app UI, template/export filenames, or workbook creator.  
+- [x] Module tests cover master import create/skip/fail and export formatting where applicable.  
+- [x] `docs/IMPLEMENTATION.md` updated for shipped Excel §14 behaviour.  
 
 ## Blocked by
 

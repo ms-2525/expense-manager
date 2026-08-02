@@ -111,7 +111,10 @@ export function SmsProvider({ children }: { children: ReactNode }) {
   const [permissionStatus, setPermissionStatus] =
     useState<SmsPermissionStatus>('unknown');
   const [permissionChecking, setPermissionChecking] = useState(false);
-  const [inAppAskState, setInAppAskState] = useState<SmsInAppAskState>('pending');
+  /** null until AsyncStorage loads — avoids treating every cold start as "pending". */
+  const [inAppAskState, setInAppAskState] = useState<SmsInAppAskState | null>(
+    null,
+  );
   const [showPermissionAsk, setShowPermissionAsk] = useState(false);
   const [lastCapturedSms, setLastCapturedSms] =
     useState<CapturedSmsMessage | null>(null);
@@ -133,7 +136,7 @@ export function SmsProvider({ children }: { children: ReactNode }) {
   const listenerRef = useRef<ReturnType<typeof subscribeToIncomingSms> | null>(
     null,
   );
-  const refreshInFlight = useRef(false);
+  const refreshInFlight = useRef<Promise<void> | null>(null);
   const recheckInFlight = useRef(false);
   const syncInFlight = useRef(false);
 
@@ -146,14 +149,16 @@ export function SmsProvider({ children }: { children: ReactNode }) {
       setPermissionStatus('unavailable');
       return;
     }
-    if (refreshInFlight.current) return;
-    refreshInFlight.current = true;
-    try {
-      const granted = await checkSmsReadPermission();
-      applyGranted(granted);
-    } finally {
-      refreshInFlight.current = false;
-    }
+    if (refreshInFlight.current) return refreshInFlight.current;
+    refreshInFlight.current = (async () => {
+      try {
+        const granted = await checkSmsReadPermission();
+        applyGranted(granted);
+      } finally {
+        refreshInFlight.current = null;
+      }
+    })();
+    return refreshInFlight.current;
   }, [applyGranted, featureAvailable]);
 
   const recheckPermission = useCallback(async () => {
@@ -359,10 +364,15 @@ export function SmsProvider({ children }: { children: ReactNode }) {
   const loadAskState = useCallback(async () => {
     const state = await getSmsInAppAskState();
     setInAppAskState(state);
+    // Storage already decided — never leave the in-app ask dialog stuck open.
+    if (state !== 'pending') {
+      setShowPermissionAsk(false);
+    }
   }, []);
 
   useEffect(() => {
     void loadAskState();
+    // Permission check is cheap and must not wait on DB seed / ask-state I/O.
     void refreshPermission();
     void loadProfileDisplayPrefs();
   }, [loadAskState, refreshPermission, loadProfileDisplayPrefs]);
@@ -411,27 +421,29 @@ export function SmsProvider({ children }: { children: ReactNode }) {
 
   const acceptInAppPermissionAsk = useCallback(async () => {
     setShowPermissionAsk(false);
-    await setSmsInAppAskState('accepted');
     setInAppAskState('accepted');
+    // Persist in the background — awaiting AsyncStorage before requestMultiple
+    // delayed the Android SMS system dialog by hundreds of ms on some devices.
+    void setSmsInAppAskState('accepted');
     await requestSmsReadPermission();
     await refreshPermission();
   }, [refreshPermission]);
 
   const declineInAppPermissionAsk = useCallback(async () => {
     setShowPermissionAsk(false);
-    await setSmsInAppAskState('declined');
     setInAppAskState('declined');
+    void setSmsInAppAskState('declined');
     await refreshPermission();
   }, [refreshPermission]);
 
   const prepareSmsEntry = useCallback(() => {
     if (!featureAvailable) return;
     void loadSyncState();
+    // Always re-check OS permission — do not block on the in-app Yes/No ask.
+    void refreshPermission();
     if (inAppAskState === 'pending') {
       setShowPermissionAsk(true);
-      return;
     }
-    void refreshPermission();
   }, [featureAvailable, inAppAskState, refreshPermission, loadSyncState]);
 
   const dismissPermissionAsk = useCallback(() => {
@@ -443,7 +455,7 @@ export function SmsProvider({ children }: { children: ReactNode }) {
       featureAvailable,
       permissionStatus,
       permissionChecking,
-      inAppAskState,
+      inAppAskState: inAppAskState ?? 'pending',
       showPermissionAsk,
       lastCapturedSms,
       candidates,
