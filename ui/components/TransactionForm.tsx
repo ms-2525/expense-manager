@@ -74,6 +74,7 @@ import { MultiSelectPillRow } from '@/ui/components/MultiSelectPillRow';
 import { OverflowPillRow } from '@/ui/components/OverflowPillRow';
 import { SelectField, type SelectOption } from '@/ui/components/SelectField';
 import { TextField } from '@/ui/components/TextField';
+import { RemarksField } from '@/ui/components/RemarksField';
 import { Toggle } from '@/ui/components/Toggle';
 import { TransactionLinkField } from '@/ui/components/TransactionLinkField';
 import { UnsavedChangesDialog } from '@/ui/components/UnsavedChangesDialog';
@@ -378,6 +379,7 @@ export function TransactionForm({
   const [localError, setLocalError] = useState<string | null>(null);
   const [postSaveWarning, setPostSaveWarning] = useState<string | null>(null);
   const [calcOpen, setCalcOpen] = useState(false);
+  const [subOpenRequestId, setSubOpenRequestId] = useState(0);
   const [attachmentDraft, setAttachmentDraft] = useState<AttachmentDraftItem[]>(
     initialAttachmentDraft,
   );
@@ -638,6 +640,17 @@ export function TransactionForm({
     router.push(manageHref(path, scope, masterOwnerAccountId));
   }
 
+  /** After category pick: open subcategory sheet when that parent has children. */
+  function onCategoryChange(categoryId: string | null) {
+    patch({ categoryId });
+    if (
+      categoryId &&
+      scopedSubs.some((s) => s.categoryId === categoryId)
+    ) {
+      setSubOpenRequestId((n) => n + 1);
+    }
+  }
+
   function patch(partial: Partial<TransactionFormValues>) {
     setValues((prev) => {
       const next = { ...prev, ...partial };
@@ -870,7 +883,7 @@ export function TransactionForm({
                   dense
                   options={categoryOptions}
                   value={values.categoryId}
-                  onChange={(categoryId) => patch({ categoryId })}
+                  onChange={onCategoryChange}
                   placeholder="Category"
                   sheetTitle="Category"
                   disabled={saving}
@@ -890,6 +903,7 @@ export function TransactionForm({
                   sheetTitle="Subcategory"
                   disabled={subDisabled}
                   searchThreshold={6}
+                  openRequestId={subOpenRequestId}
                 />
               </>
             )}
@@ -937,12 +951,13 @@ export function TransactionForm({
         </View>
 
         {/* 6. Remarks — above payment mode / payee */}
-        <TextField
+        <RemarksField
           label="Remarks"
           value={values.remarks}
           onChangeText={(remarks) => patch({ remarks })}
+          accountId={values.accountId}
+          categoryId={isTransfer ? null : values.categoryId}
           placeholder="Notes…"
-          multiline
           numberOfLines={4}
           style={styles.remarks}
           editable={!saving}

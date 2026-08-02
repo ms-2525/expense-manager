@@ -51,6 +51,7 @@ import {
   addSmsNotificationResponseListener,
   showSmsCandidateNotification,
 } from '@/ui/sms/notifications';
+import { removeInboxCandidateAsAdded } from '@/ui/sms/inboxCandidateState';
 import {
   formatSmsSyncError,
   logSmsSyncError,
@@ -85,6 +86,8 @@ type SmsContextValue = {
   refreshFullRescan: () => Promise<void>;
   cancelCandidate: (fingerprint: string) => Promise<void>;
   cancelScopedCandidates: (accountId?: string) => Promise<void>;
+  /** Drop saved SMS from inbox list; DB already marked added by saveSmsTransaction. */
+  markCandidateAdded: (fingerprint: string) => void;
   getCandidate: (fingerprint: string) => SmsCandidate | undefined;
   pendingCount: (accountId?: string) => number;
   navigateToAdd: (fingerprint: string, options?: { accountId?: string; transfer?: boolean }) => void;
@@ -304,6 +307,16 @@ export function SmsProvider({ children }: { children: ReactNode }) {
     [userId],
   );
 
+  const markCandidateAdded = useCallback((fingerprint: string) => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setCandidates((prev) =>
+      removeInboxCandidateAsAdded(prev, null, fingerprint).candidates,
+    );
+    setParseContext((prev) =>
+      removeInboxCandidateAsAdded([], prev, fingerprint).parseContext,
+    );
+  }, []);
+
   const cancelScopedCandidates = useCallback(
     async (accountId?: string) => {
       if (!userId) return;
@@ -478,6 +491,7 @@ export function SmsProvider({ children }: { children: ReactNode }) {
       refreshFullRescan,
       cancelCandidate,
       cancelScopedCandidates,
+      markCandidateAdded,
       getCandidate,
       pendingCount,
       navigateToAdd,
@@ -509,6 +523,7 @@ export function SmsProvider({ children }: { children: ReactNode }) {
       refreshFullRescan,
       cancelCandidate,
       cancelScopedCandidates,
+      markCandidateAdded,
       getCandidate,
       pendingCount,
       navigateToAdd,

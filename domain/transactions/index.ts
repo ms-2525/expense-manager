@@ -17,6 +17,10 @@ export {
 } from './linkSearch';
 export { isFuzzySubsequenceMatch } from './fuzzySubsequence';
 export {
+  filterNoteSuggestions,
+  NOTE_SUGGESTION_LIST_LIMIT,
+} from './noteSuggestions';
+export {
   buildLinkParticipantIds,
   countActiveFilterGroups,
   emptyTransactionSearchFilters,

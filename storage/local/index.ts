@@ -230,6 +230,7 @@ export {
   listAccountCurrentBalances,
   listAccountPeriodStatLines,
   listAllTransactions,
+  listDistinctRemarksForAccountAndCategory,
   listGlobalRecentTransactions,
   listTransactionsForAccount,
   listLinkedChildren,

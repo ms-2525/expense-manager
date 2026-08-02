@@ -141,7 +141,7 @@ export default function NewTransactionScreen() {
     smsTransfer?: string;
   }>();
   const { userId } = useDataMode();
-  const { getCandidate, refreshCatchUp, candidates } = useSms();
+  const { getCandidate, markCandidateAdded, candidates } = useSms();
   const pinnedSmsCandidateRef = useRef<SmsCandidate | null>(null);
 
   const isCatchUpEdit = Boolean(
@@ -329,7 +329,7 @@ export default function NewTransactionScreen() {
           smsCandidate.fingerprint,
           attachedSmsBody,
         );
-        void refreshCatchUp();
+        markCandidateAdded(smsCandidate.fingerprint);
         transactionId = created.id;
       } else {
         const created = await createTransaction(db, userId, input);

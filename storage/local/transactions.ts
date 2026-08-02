@@ -787,14 +787,14 @@ export async function updateTransaction(
   const data = await normalizeAndValidate(db, userId, input);
   const now = nowIso();
 
-  // Keep sort_key unless date changed — then append on new date.
-  let sortKey = existing.sortKey;
-  if (data.transactionDate !== existing.transactionDate) {
-    sortKey = await nextSortKeyForDate(db, userId, data.transactionDate);
-  }
-
   return runDbWrite(async () => {
     await withDbTransaction(db, async () => {
+      // Allocate inside the write txn so concurrent date-moves cannot share MAX+1.
+      let sortKey = existing.sortKey;
+      if (data.transactionDate !== existing.transactionDate) {
+        sortKey = await nextSortKeyForDate(db, userId, data.transactionDate);
+      }
+
       const result = await db.runAsync(
         `UPDATE transactions SET
           transaction_date = ?,
@@ -1205,6 +1205,44 @@ export async function getTransactionIdByDisplayId(
     trimmed,
   );
   return row?.id ?? null;
+}
+
+/**
+ * Distinct past remarks for Notes suggestions (same account + category).
+ * Newest first; case-insensitive dedupe. Account matches outflow or inflow.
+ */
+export async function listDistinctRemarksForAccountAndCategory(
+  db: AppDatabase,
+  userId: string,
+  accountId: string,
+  categoryId: string,
+): Promise<string[]> {
+  const rows = await db.getAllAsync<{ remarks: string }>(
+    `SELECT remarks FROM transactions
+     WHERE user_id = ?
+       AND category_id = ?
+       AND remarks IS NOT NULL
+       AND TRIM(remarks) != ''
+       AND (outflow_account_id = ? OR inflow_account_id = ?)
+     ORDER BY updated_at DESC
+     LIMIT 120`,
+    userId,
+    categoryId,
+    accountId,
+    accountId,
+  );
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const row of rows) {
+    const text = row.remarks.trim();
+    if (!text) continue;
+    const key = text.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(text);
+    if (out.length >= 40) break;
+  }
+  return out;
 }
 
 /**

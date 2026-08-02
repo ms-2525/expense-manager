@@ -3,8 +3,9 @@
  */
 
 import { Ionicons } from '@expo/vector-icons';
-import { useCallback, useMemo, useState } from 'react';
-import {ScrollView,
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -57,6 +58,11 @@ type SelectFieldProps = {
   dense?: boolean;
   /** Overlay enter/exit — default sheet (slide up). */
   motionVariant?: OverlayMotionVariant;
+  /**
+   * Bump this value to open the sheet from outside (e.g. after picking a
+   * parent category that has subcategories). Ignored while disabled.
+   */
+  openRequestId?: number;
 };
 
 export function SelectField({
@@ -78,6 +84,7 @@ export function SelectField({
   embedded = false,
   dense = false,
   motionVariant = 'sheet',
+  openRequestId,
 }: SelectFieldProps) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -100,6 +107,14 @@ export function SelectField({
     setSearch('');
     setSheetOpen(true);
   }, [disabled]);
+
+  const prevOpenRequestId = useRef(openRequestId);
+  useEffect(() => {
+    if (openRequestId == null || openRequestId < 1) return;
+    if (prevOpenRequestId.current === openRequestId) return;
+    prevOpenRequestId.current = openRequestId;
+    openSheet();
+  }, [openRequestId, openSheet]);
 
   function pick(next: string | null) {
     onChange(next);

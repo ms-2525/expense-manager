@@ -53,6 +53,7 @@ import {
 import { KeyboardAwareScroll } from '@/ui/components/KeyboardAwareScroll';
 import { SelectField, type SelectOption } from '@/ui/components/SelectField';
 import { TextField } from '@/ui/components/TextField';
+import { RemarksField } from '@/ui/components/RemarksField';
 import { Toggle } from '@/ui/components/Toggle';
 import { resolveAccountEmoji } from '@/ui/components/EmojiIcon';
 import { resolveMasterEmoji } from '@/ui/emoji/masterEmoji';
@@ -223,6 +224,7 @@ export function RecurringTemplateForm({
     () => initial?.endDate != null,
   );
   const [calcOpen, setCalcOpen] = useState(false);
+  const [subOpenRequestId, setSubOpenRequestId] = useState(0);
   const [localError, setLocalError] = useState<string | null>(null);
 
   const displayError = error ?? localError;
@@ -332,6 +334,17 @@ export function RecurringTemplateForm({
     onClearError?.();
     setLocalError(null);
     setValues((prev) => ({ ...prev, ...partial }));
+  }
+
+  /** After category pick: open subcategory sheet when that parent has children. */
+  function onCategoryChange(categoryId: string | null) {
+    patch({ categoryId, subcategoryId: null });
+    if (
+      categoryId &&
+      scopedSubs.some((s) => s.categoryId === categoryId)
+    ) {
+      setSubOpenRequestId((n) => n + 1);
+    }
   }
 
   async function handleSave() {
@@ -453,9 +466,7 @@ export function RecurringTemplateForm({
               required
               value={values.categoryId}
               options={categoryOptions}
-              onChange={(categoryId) =>
-                patch({ categoryId, subcategoryId: null })
-              }
+              onChange={onCategoryChange}
               placeholder="Select category"
               sheetTitle="Category"
             />
@@ -468,6 +479,7 @@ export function RecurringTemplateForm({
               allowNone
               noneLabel="None"
               sheetTitle="Subcategory"
+              openRequestId={subOpenRequestId}
             />
           </>
         )}
@@ -536,12 +548,15 @@ export function RecurringTemplateForm({
           </>
         ) : null}
 
-        <TextField
+        <RemarksField
           label="Notes (optional)"
           value={values.remarks}
           onChangeText={(remarks) => patch({ remarks })}
+          accountId={values.accountId}
+          categoryId={
+            values.type === 'transfer' ? null : values.categoryId
+          }
           placeholder="Optional notes"
-          multiline
         />
 
         <Text style={styles.sectionTitle}>Schedule</Text>

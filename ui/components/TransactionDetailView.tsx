@@ -30,6 +30,7 @@ import { MultiSelectPillRow } from '@/ui/components/MultiSelectPillRow';
 import { SelectField, type SelectOption } from '@/ui/components/SelectField';
 import { Subtext } from '@/ui/components/Subtext';
 import { TextField } from '@/ui/components/TextField';
+import { RemarksField } from '@/ui/components/RemarksField';
 import { TimeField } from '@/ui/components/TimeField';
 import { Toggle } from '@/ui/components/Toggle';
 import { TransactionLinkField } from '@/ui/components/TransactionLinkField';
@@ -420,12 +421,13 @@ export function TransactionDetailView({
           />
         </View>
 
-        <TextField
+        <RemarksField
           label="Remarks"
           value={transaction.remarks ?? ''}
           onChangeText={noop}
+          accountId={accountId}
+          categoryId={isTransfer ? null : transaction.categoryId}
           placeholder="Notes…"
-          multiline
           numberOfLines={4}
           style={styles.remarks}
           editable={false}
