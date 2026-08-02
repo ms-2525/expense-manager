@@ -45,3 +45,15 @@ coverage/
 .scratch/**
 !.scratch/phase-a/
 !.scratch/phase-a/**
+
+# Local audit notes (never publish)
+github-check/
+
+# Excel lock / temp workbooks (Office creates these while a file is open)
+~$*.xlsx
+
+# Accidental root junk (empty/debug dumps — do not re-add)
+/Configure
+/npx
+/adb log.txt
+/Cwindowssystem32cmd.exe .txt
