@@ -1,6 +1,5 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { AppState, StyleSheet, Text, View } from 'react-native';
-import { useFocusEffect } from 'expo-router';
 
 import { Button } from '@/ui/components/Button';
 import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
@@ -23,10 +22,14 @@ const EMPTY: SmsOsPermissionsSnapshot = {
 };
 
 /**
- * SMS Helper header action + permissions popup (SMS, notifications, battery).
- * Does not replace SmsPermissionCallout — additive only.
+ * SMS Helper permissions chrome: header icon + dialog.
+ * Dialog mounts in the screen body (not `headerRight`) — Fabric can crash when
+ * a Modal is owned by the native stack header.
  */
-export function SmsHelperPermissionsHeader() {
+export function useSmsHelperPermissionsChrome(refreshToken = 0): {
+  headerButton: ReactNode;
+  dialog: ReactNode;
+} {
   const [snapshot, setSnapshot] = useState<SmsOsPermissionsSnapshot>(EMPTY);
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -39,15 +42,16 @@ export function SmsHelperPermissionsHeader() {
     }
   }, []);
 
-  useFocusEffect(
-    useCallback(() => {
-      void refresh();
-      const sub = AppState.addEventListener('change', (next) => {
-        if (next === 'active') void refresh();
-      });
-      return () => sub.remove();
-    }, [refresh]),
-  );
+  useEffect(() => {
+    void refresh();
+  }, [refresh, refreshToken]);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (next) => {
+      if (next === 'active') void refresh();
+    });
+    return () => sub.remove();
+  }, [refresh]);
 
   const openDialog = useCallback(() => {
     void refresh();
@@ -80,81 +84,81 @@ export function SmsHelperPermissionsHeader() {
     }
   }, [snapshot, refresh]);
 
-  return (
-    <View style={styles.wrap}>
-      <SmsHelperPermissionsHeaderButton
-        needsAttention={!snapshot.allGranted}
-        onPress={openDialog}
-      />
-      <CenteredOverlay
-        visible={visible}
-        onDismiss={closeDialog}
-        dismissOnBackdrop={!busy}
-        motionVariant="dialog"
-        cardStyle={styles.card}
-        bodyStyle={styles.body}
-      >
-        <View accessibilityRole="alert">
-          <Text style={styles.title}>Permissions for live SMS</Text>
-          <Text style={styles.message}>
-            Live bank alerts need these three Android allowances. Grant asks
-            in-app where possible; Open settings jumps to the system screens.
-          </Text>
+  const headerButton = (
+    <SmsHelperPermissionsHeaderButton
+      needsAttention={!snapshot.allGranted}
+      onPress={openDialog}
+    />
+  );
 
-          <View style={styles.detailsBox}>
-            {snapshot.rows.map((row, index) => (
-              <View
-                key={row.key}
+  const dialog = (
+    <CenteredOverlay
+      visible={visible}
+      onDismiss={closeDialog}
+      dismissOnBackdrop={!busy}
+      motionVariant="dialog"
+      cardStyle={styles.card}
+      bodyStyle={styles.body}
+    >
+      <View accessibilityRole="alert">
+        <Text style={styles.title}>Permissions for live SMS</Text>
+        <Text style={styles.message}>
+          Live bank alerts need these three Android allowances. Grant asks
+          in-app where possible; Open settings jumps to the system screens.
+        </Text>
+
+        <View style={styles.detailsBox}>
+          {snapshot.rows.map((row, index) => (
+            <View
+              key={row.key}
+              style={[
+                styles.detailRow,
+                index === snapshot.rows.length - 1 && styles.detailRowLast,
+              ]}
+            >
+              <Text style={styles.detailLabel}>{row.label}</Text>
+              <Text
                 style={[
-                  styles.detailRow,
-                  index === snapshot.rows.length - 1 && styles.detailRowLast,
+                  styles.detailValue,
+                  !row.granted && styles.detailValueMissing,
                 ]}
               >
-                <Text style={styles.detailLabel}>{row.label}</Text>
-                <Text
-                  style={[
-                    styles.detailValue,
-                    !row.granted && styles.detailValueMissing,
-                  ]}
-                >
-                  {row.granted ? 'Granted' : 'Missing'}
-                </Text>
-              </View>
-            ))}
-          </View>
-
-          <Text style={styles.footnote}>
-            Battery: set App battery → Unrestricted so Android does not sleep
-            the live listener.
-          </Text>
-
-          <View style={styles.actions}>
-            <Button
-              label="Open settings"
-              variant="warning"
-              onPress={() => void onOpenSettings()}
-              disabled={busy}
-              style={styles.actionBtn}
-            />
-            <Button
-              label="Grant permission"
-              variant="success"
-              onPress={() => void onGrant()}
-              loading={busy}
-              disabled={busy}
-              style={styles.actionBtn}
-            />
-          </View>
+                {row.granted ? 'Granted' : 'Missing'}
+              </Text>
+            </View>
+          ))}
         </View>
-      </CenteredOverlay>
-    </View>
+
+        <Text style={styles.footnote}>
+          Battery: set App battery → Unrestricted so Android does not sleep the
+          live listener.
+        </Text>
+
+        <View style={styles.actions}>
+          <Button
+            label="Open settings"
+            variant="warning"
+            onPress={() => void onOpenSettings()}
+            disabled={busy}
+            style={styles.actionBtn}
+          />
+          <Button
+            label="Grant permission"
+            variant="success"
+            onPress={() => void onGrant()}
+            loading={busy}
+            disabled={busy}
+            style={styles.actionBtn}
+          />
+        </View>
+      </View>
+    </CenteredOverlay>
   );
+
+  return { headerButton, dialog };
 }
 
 const styles = StyleSheet.create({
-  wrap: {
-    position: 'relative',
-  },
   card: {
     borderColor: colors.dialogAccentWarning,
   },

@@ -12,7 +12,7 @@ import { Screen } from '@/ui/components/Screen';
 import { SmsAccountKeywordEditor } from '@/ui/sms/SmsAccountKeywordEditor';
 import { SmsDateFormatsSection } from '@/ui/sms/SmsDateFormatsSection';
 import { SmsHelperAction } from '@/ui/sms/SmsHelperAction';
-import { SmsHelperPermissionsHeader } from '@/ui/sms/SmsHelperPermissionsHeader';
+import { useSmsHelperPermissionsChrome } from '@/ui/sms/useSmsHelperPermissionsChrome';
 import { SmsKeywordSection } from '@/ui/sms/SmsKeywordSection';
 import type { SmsKeywordChipVariant } from '@/ui/sms/SmsKeywordChips';
 import { SmsPermissionCallout } from '@/ui/sms/SmsPermissionCallout';
@@ -112,13 +112,16 @@ export default function SmsHelperSettingsScreen() {
   const [saving, setSaving] = useState(false);
   const [accountRows, setAccountRows] = useState<AccountRow[]>([]);
   const [accountsVersion, setAccountsVersion] = useState(0);
+  const [permsRefreshToken, setPermsRefreshToken] = useState(0);
   const accent = settingsSectionAccents.intelligence;
+  const { headerButton, dialog: permissionsDialog } =
+    useSmsHelperPermissionsChrome(permsRefreshToken);
 
   useLayoutEffect(() => {
     navigation.setOptions({
-      headerRight: () => <SmsHelperPermissionsHeader />,
+      headerRight: () => headerButton,
     });
-  }, [navigation]);
+  }, [navigation, headerButton]);
 
   const load = useCallback(async () => {
     if (!userId) {
@@ -151,6 +154,7 @@ export default function SmsHelperSettingsScreen() {
       prepareSmsEntry();
       void refreshPermission();
       void load();
+      setPermsRefreshToken((n) => n + 1);
     }, [prepareSmsEntry, refreshPermission, load]),
   );
 
@@ -187,6 +191,7 @@ export default function SmsHelperSettingsScreen() {
 
   return (
     <Screen edges={['bottom', 'left', 'right']}>
+      {permissionsDialog}
       <ScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
