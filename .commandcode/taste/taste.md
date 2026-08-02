@@ -1,0 +1,3 @@
+- When providing design/UI direction to AI, prefers sharing screenshots of prototypes over HTML/CSS source code — screenshots communicate layout intent while the design system (UI.md + tokens) provides the implementation reference. Confidence: 0.85
+- Prefers AI implementations to follow the existing design system (UI.md + theme tokens) over prototype code, treating prototypes only as visual/layout reference, not as source to build upon. Confidence: 0.85
+- When delegating implementation to AI, prefers providing thorough, bundled context: a written spec, a design-system guide (UI.md), theme tokens, existing component examples, and relevant domain modules — not just a single prompt. Confidence: 0.75

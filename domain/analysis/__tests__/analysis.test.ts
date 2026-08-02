@@ -1,0 +1,311 @@
+import { buildAnalysisWindow } from '../periods';
+import { buildCategoryMatrix, buildCompareRows, buildTrendSeries, buildTopCategoryRankings, buildCalendarDayCells, buildTopChanges } from '../aggregation';
+import { computeTransferTotals, emptyAnalysisTotals } from '../lines';
+import type { AnalysisLine } from '../lines';
+
+const today = new Date();
+today.setHours(12, 0, 0, 0);
+const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const daysAgo = (n: number) => {
+  const d = new Date(today);
+  d.setDate(d.getDate() - n);
+  return iso(d);
+};
+
+function line(overrides: Partial<AnalysisLine> = {}): AnalysisLine {
+  return {
+    transactionId: 'tx1',
+    transactionDate: daysAgo(0),
+    type: 'expense',
+    amountMinor: 1000,
+    accountId: 'a1',
+    accountName: 'HDFC',
+    categoryId: 'c1',
+    categoryName: 'Food',
+    categoryIcon: '🍽',
+    subcategoryId: null,
+    subcategoryName: null,
+    subcategoryIcon: null,
+    paymentModeId: null,
+    paymentModeName: null,
+    payeeId: null,
+    payeeName: null,
+    tagIds: [],
+    tagNames: [],
+    remarks: null,
+    ...overrides,
+  };
+}
+
+describe('computeTransferTotals', () => {
+  it('shows 0 transfer for All accounts (portfolio cancel-out)', () => {
+    const lines = [
+      line({ type: 'transfer', amountMinor: 5000, accountId: 'a1' }),
+      line({ type: 'transfer', amountMinor: 5000, accountId: 'a2', transactionId: 'tx2' }),
+    ];
+    const t = computeTransferTotals(lines, null);
+    expect(t.transferMinor).toBe(0);
+    expect(t.transferCount).toBe(0);
+  });
+
+  it('shows real transfer for single account', () => {
+    const lines = [
+      line({ type: 'transfer', amountMinor: 5000, accountId: 'a1' }),
+    ];
+    const t = computeTransferTotals(lines, 'a1');
+    expect(t.transferMinor).toBe(5000);
+    expect(t.transferCount).toBe(1);
+  });
+
+  it('sums I/E/T correctly', () => {
+    const lines = [
+      line({ type: 'income', amountMinor: 10000, transactionId: 'tx1' }),
+      line({ type: 'expense', amountMinor: 3000, transactionId: 'tx2' }),
+      line({ type: 'expense', amountMinor: 2000, transactionId: 'tx3' }),
+    ];
+    const t = computeTransferTotals(lines, 'a1');
+    expect(t.incomeMinor).toBe(10000);
+    expect(t.incomeCount).toBe(1);
+    expect(t.expenseMinor).toBe(5000);
+    expect(t.expenseCount).toBe(2);
+  });
+
+  it('empty totals are all zeros', () => {
+    expect(emptyAnalysisTotals()).toEqual({
+      incomeMinor: 0, incomeCount: 0,
+      expenseMinor: 0, expenseCount: 0,
+      transferMinor: 0, transferCount: 0,
+    });
+  });
+});
+
+describe('buildAnalysisWindow', () => {
+  it('produces 4 periods for Month grain', () => {
+    const window = buildAnalysisWindow('month');
+    expect(window.periods.length).toBe(4);
+    expect(window.grain).toBe('month');
+  });
+
+  it('produces 4 periods for Day grain', () => {
+    const window = buildAnalysisWindow('day');
+    expect(window.periods.length).toBe(4);
+    expect(window.periods[0].startIso).toBe(window.periods[0].endIso);
+  });
+
+  it('produces 4 periods for Week grain', () => {
+    const window = buildAnalysisWindow('week');
+    expect(window.periods.length).toBe(4);
+  });
+
+  it('produces 4 periods for Quarter grain', () => {
+    const window = buildAnalysisWindow('quarter');
+    expect(window.periods.length).toBe(4);
+  });
+
+  it('produces 4 periods for Year grain', () => {
+    const window = buildAnalysisWindow('year');
+    expect(window.periods.length).toBe(4);
+  });
+});
+
+describe('buildCategoryMatrix', () => {
+  it('buckets expense into category rows', () => {
+    const window = buildAnalysisWindow('month');
+    const lines = [
+      line({ type: 'expense', amountMinor: 2000, categoryId: 'c1', categoryName: 'Food', transactionDate: window.periods[0].startIso }),
+      line({ type: 'expense', amountMinor: 1500, categoryId: 'c1', categoryName: 'Food', transactionDate: window.periods[0].startIso }),
+      line({ type: 'expense', amountMinor: 800, categoryId: 'c2', categoryName: 'Travel', transactionDate: window.periods[1].startIso }),
+    ];
+    const matrix = buildCategoryMatrix(lines, window, 'expense');
+    expect(matrix.length).toBeGreaterThanOrEqual(2);
+    const food = matrix.find((r) => r.categoryName === 'Food')!;
+    expect(food.amounts[0]).toBe(3500);
+    expect(food.rowTotal).toBe(3500);
+    const travel = matrix.find((r) => r.categoryName === 'Travel')!;
+    expect(travel.amounts[0]).toBe(0);
+    expect(travel.amounts[1]).toBe(800);
+  });
+
+  it('filters out income when flow is expense', () => {
+    const window = buildAnalysisWindow('month');
+    const lines = [
+      line({ type: 'income', amountMinor: 10000, categoryName: 'Salary', transactionDate: window.periods[0].startIso }),
+      line({ type: 'expense', amountMinor: 500, categoryName: 'Food', transactionDate: window.periods[0].startIso }),
+    ];
+    const matrix = buildCategoryMatrix(lines, window, 'expense');
+    expect(matrix.every((r) => r.categoryName !== 'Salary')).toBe(true);
+    expect(matrix.some((r) => r.categoryName === 'Food')).toBe(true);
+  });
+
+  it('handles subcategories', () => {
+    const window = buildAnalysisWindow('month');
+    const lines = [
+      line({
+        type: 'expense', amountMinor: 1000, categoryName: 'Food',
+        subcategoryId: 's1', subcategoryName: 'Groceries',
+        transactionDate: window.periods[0].startIso,
+      }),
+    ];
+    const matrix = buildCategoryMatrix(lines, window, 'expense');
+    const food = matrix.find((r) => r.categoryName === 'Food')!;
+    expect(food.subRows.length).toBe(1);
+    expect(food.subRows[0].subcategoryName).toBe('Groceries');
+    expect(food.subRows[0].amounts[0]).toBe(1000);
+  });
+
+  it('sorts categories by newest period amount descending', () => {
+    const window = buildAnalysisWindow('month');
+    const lines = [
+      line({ type: 'expense', amountMinor: 100, categoryId: 'c1', categoryName: 'Small', transactionDate: window.periods[0].startIso }),
+      line({ type: 'expense', amountMinor: 5000, categoryId: 'c2', categoryName: 'Big', transactionDate: window.periods[0].startIso }),
+      line({ type: 'expense', amountMinor: 500, categoryId: 'c3', categoryName: 'Mid', transactionDate: window.periods[0].startIso }),
+    ];
+    const matrix = buildCategoryMatrix(lines, window, 'expense');
+    expect(matrix[0].categoryName).toBe('Big');
+    expect(matrix[1].categoryName).toBe('Mid');
+    expect(matrix[2].categoryName).toBe('Small');
+  });
+
+  it('excludes categories with all-zero amounts', () => {
+    const window = buildAnalysisWindow('month');
+    const lines = [
+      line({ type: 'expense', amountMinor: 0, categoryName: 'Zero', transactionDate: '2020-01-01' }),
+    ];
+    const matrix = buildCategoryMatrix(lines, window, 'expense');
+    expect(matrix.length).toBe(0);
+  });
+});
+
+describe('buildTrendSeries', () => {
+  it('returns 4 points with I/E/T for each period', () => {
+    const window = buildAnalysisWindow('month');
+    const lines = [
+      line({ type: 'income', amountMinor: 5000, transactionDate: window.periods[0].startIso }),
+      line({ type: 'expense', amountMinor: 2000, transactionDate: window.periods[0].startIso }),
+    ];
+    const series = buildTrendSeries(lines, window, 'a1');
+    expect(series.length).toBe(4);
+    expect(series[0].incomeMinor).toBe(5000);
+    expect(series[0].expenseMinor).toBe(2000);
+    expect(series[0].transferMinor).toBe(0);
+  });
+
+  it('All-accounts transfer = 0', () => {
+    const window = buildAnalysisWindow('month');
+    const lines = [
+      line({ type: 'transfer', amountMinor: 1000, transactionDate: window.periods[0].startIso }),
+    ];
+    const series = buildTrendSeries(lines, window, null);
+    expect(series[0].transferMinor).toBe(0);
+  });
+});
+
+describe('buildCompareRows', () => {
+  it('computes P1, P2, net for summary rows', () => {
+    const window = buildAnalysisWindow('month');
+    const lines = [
+      line({ type: 'income', amountMinor: 10000, transactionDate: window.periods[0].startIso }),
+      line({ type: 'income', amountMinor: 8000, transactionDate: window.periods[1].startIso }),
+      line({ type: 'expense', amountMinor: 3000, transactionDate: window.periods[0].startIso }),
+      line({ type: 'expense', amountMinor: 2000, transactionDate: window.periods[1].startIso }),
+    ];
+    const rows = buildCompareRows(lines, window, 0, 1, 'a1');
+    const income = rows.find((r) => r.kind === 'income')!;
+    expect(income.p1Minor).toBe(10000);
+    expect(income.p2Minor).toBe(8000);
+    expect(income.netMinor).toBe(2000);
+
+    const net = rows.find((r) => r.kind === 'net')!;
+    expect(net.p1Minor).toBe(7000);
+    expect(net.p2Minor).toBe(6000);
+    expect(net.netMinor).toBe(1000);
+  });
+
+  it('includes category expense rows', () => {
+    const window = buildAnalysisWindow('month');
+    const lines = [
+      line({ type: 'expense', amountMinor: 500, categoryName: 'Food', transactionDate: window.periods[0].startIso }),
+      line({ type: 'expense', amountMinor: 300, categoryName: 'Food', transactionDate: window.periods[1].startIso }),
+    ];
+    const rows = buildCompareRows(lines, window, 0, 1, 'a1');
+    const food = rows.find((r) => r.kind === 'category' && r.name === 'Food')!;
+    expect(food.p1Minor).toBe(500);
+    expect(food.p2Minor).toBe(300);
+    expect(food.netMinor).toBe(200);
+  });
+});
+
+describe('buildTopCategoryRankings', () => {
+  it('returns top 5 by newest period amount', () => {
+    const window = buildAnalysisWindow('month');
+    const lines = [
+      line({ type: 'expense', amountMinor: 1000, categoryId: 'ca', categoryName: 'A', transactionDate: window.periods[0].startIso }),
+      line({ type: 'expense', amountMinor: 2000, categoryId: 'cb', categoryName: 'B', transactionDate: window.periods[0].startIso }),
+      line({ type: 'expense', amountMinor: 500, categoryId: 'cc', categoryName: 'C', transactionDate: window.periods[0].startIso }),
+      line({ type: 'expense', amountMinor: 300, categoryId: 'cd', categoryName: 'D', transactionDate: window.periods[0].startIso }),
+      line({ type: 'expense', amountMinor: 100, categoryId: 'ce', categoryName: 'E', transactionDate: window.periods[0].startIso }),
+      line({ type: 'expense', amountMinor: 50, categoryId: 'cf', categoryName: 'F', transactionDate: window.periods[0].startIso }),
+    ];
+    const rankings = buildTopCategoryRankings(lines, window.periods[0], 'expense');
+    expect(rankings.length).toBe(5);
+    expect(rankings[0].categoryName).toBe('B');
+    expect(rankings[4].categoryName).toBe('E');
+  });
+});
+
+describe('buildTopChanges', () => {
+  it('finds categories with biggest delta vs prior', () => {
+    const window = buildAnalysisWindow('month');
+    const lines = [
+      line({ type: 'expense', amountMinor: 5000, categoryName: 'Food', transactionDate: window.periods[0].startIso }),
+      line({ type: 'expense', amountMinor: 1000, categoryName: 'Food', transactionDate: window.periods[1].startIso }),
+      line({ type: 'expense', amountMinor: 300, categoryName: 'Travel', transactionDate: window.periods[0].startIso }),
+      line({ type: 'expense', amountMinor: 300, categoryName: 'Travel', transactionDate: window.periods[1].startIso }),
+    ];
+    const changes = buildTopChanges(lines, window, 'expense');
+    expect(changes.length).toBeGreaterThanOrEqual(1);
+    const food = changes.find((c) => c.categoryName === 'Food')!;
+    expect(food.deltaMinor).toBe(4000);
+    const travel = changes.find((c) => c.categoryName === 'Travel');
+    if (travel) {
+      expect(travel.deltaMinor).toBe(0);
+    }
+  });
+});
+
+describe('buildCalendarDayCells', () => {
+  it('builds monthly grid with leading empties', () => {
+    const year = 2026;
+    const month = 8; // Aug 2026
+    const todayIso = '2026-08-02';
+    const lines = [
+      line({ type: 'expense', amountMinor: 2450, transactionDate: '2026-08-01' }),
+      line({ type: 'income', amountMinor: 85000, transactionDate: '2026-08-03' }),
+      line({ type: 'transfer', amountMinor: 20000, transactionDate: '2026-08-02' }),
+    ];
+    const cells = buildCalendarDayCells(lines, year, month, todayIso);
+    expect(cells.length).toBeGreaterThan(31);
+    // Check specific day
+    const day1 = cells.find((c) => c.day === 1)!;
+    expect(day1.expenseMinor).toBe(2450);
+    const day3 = cells.find((c) => c.day === 3)!;
+    expect(day3.incomeMinor).toBe(85000);
+    const today = cells.find((c) => c.isToday)!;
+    expect(today.day).toBe(2);
+    expect(today.transferMinor).toBe(20000);
+  });
+
+  it('shows empty cells', () => {
+    const cells = buildCalendarDayCells([], 2026, 2, '2026-02-01');
+    const nonEmpty = cells.filter((c) => !c.isEmpty);
+    expect(nonEmpty.length).toBe(28);
+    expect(nonEmpty.every((c) => c.expenseMinor === 0 && c.incomeMinor === 0)).toBe(true);
+  });
+
+  it('empty leading cells are marked isEmpty', () => {
+    // Aug 2026 starts on Saturday (0 = Sun, so 6 = Sat → Mon-start = 5)
+    const cells = buildCalendarDayCells([], 2026, 8, '2026-08-02');
+    const leading = cells.slice(0, cells.findIndex((c) => c.day === 1));
+    expect(leading.every((c) => c.isEmpty)).toBe(true);
+  });
+});

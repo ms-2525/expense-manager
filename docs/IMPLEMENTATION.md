@@ -52,7 +52,7 @@ Legend: **Shipped** = usable in app · **Partial** = UI or domain only · **Stub
 | Transactions / transfers / ledger | **Shipped** | Offline CRUD; T-ids; per-account ledger (By month + Recent); dual-account transfers; `status=sms` + `sms_body` on SMS save |
 | SMS Helper (Android) | **Shipped** | `PRD/PRD.md` §29 — §5.20; three sync paths; live `expo-notifications`; inbox ↻ dialog; Settings header **OS permissions** popup (SMS read · Notifications · Battery unrestricted) |
 | Recurring | **Shipped** | `domain/recurring` schedule + candidates; Settings → Intelligence → Recurring CRUD/pause/stop; app-open catch-up full-screen modal (Accept/Edit/Cancel, Accept all/Cancel all, Close=defer); posts `status=recurring` + template id; freemium stub (ticket 12). No “from existing tx” in Phase A. |
-| Excel import/export | **Shipped** | Hub: Import transactions · **Import masters** · Export; multi-sheet **Expense Manager** template; Transactions import; masters create-missing wizard; export §14.4.1 + Include masters toggle. **PRD:** §14. Name: **Expense Manager** only. |
+| Excel import/export | **Shipped** | Hub: Import transactions · **Import masters** · Export; import-only template (no Accounts / no export-only cols); Transactions import; masters create-missing; export §14.4.1 + Include masters (**Accounts** export-only + six masters). **PRD:** §14. Name: **Expense Manager** only. |
 | Master Global/Account-wise scope | **Shipped** | Settings → **Master scope** (**five** toggles: categories & subcategories share one). Conversions clone/merge + re-point FKs (cashback no tx rewrite). **Option A:** Account-wise manage = tile → choose account → list; form resolves by §12.8 owner account; gears deep-link with `accountId` when known |
 | Full app backup / restore | **Shipped** | `.embackup` create/share + restore replace; metadata only for attachment files (bytes via Attachments zip) |
 | Transaction file attachments | **Shipped** | Form strip + fullscreen + detail + missing state; zip backup/restore; All attachments index — `PRD/PRD.md` §30 |
@@ -601,10 +601,10 @@ Path: Settings → Data → Backup & Restore → Excel.
 
 | Control | Behavior |
 |---------|----------|
-| Header **Download template** | Multi-sheet import-ready workbook: Instructions + six master sheets (Icon where schema allows) + **Transactions**; creator **Expense Manager**; file `ExpenseManager_import_template.xlsx` |
+| Header **Download template** | Import-only workbook: Instructions + six master sheets (Icon where schema allows) + **Transactions** (§14.8 headers only); **no** Accounts; **no** export-only columns; creator **Expense Manager**; file `ExpenseManager_import_template.xlsx` |
 | **Import transactions** | → `/settings/excel-import` — sheet **Transactions** only; ignore masters/unknown sheets |
-| **Import masters** | → `/settings/excel-import-masters` — six master sheets; create-missing; Icon on create; Account-wise data rows fail whole import; ≤100/sheet; preview = create counts |
-| **Export** | → `/settings/excel-export` — all txs; **Include masters** default **OFF** |
+| **Import masters** | → `/settings/excel-import-masters` — six master sheets; create-missing; Icon on create; Account-wise data rows fail whole import; ≤150/sheet; preview = create counts |
+| **Export** | → `/settings/excel-export` — all txs; **Include masters** default **OFF**; when ON: **Accounts** (export-only) + six master sheets + Transactions |
 | Intro copy | Transactions + global masters (not “transactions only”) |
 
 **Prototype (flow only):** `prototype/excel-masters/`. **Samples:** `docs/samples/ExpenseManager-excel-template-v4.21.xlsx` (+ import-ready twin).
@@ -642,7 +642,7 @@ Path: Settings → Data → Backup & Restore → Excel.
 | File name | `all_transactions_export_YYYY-MM-DD_HH-MM.xlsx` — 24h stamp |
 | Export & share | ExcelJS → system share |
 | Data columns | PRD §14.4.1 (Transaction Id, Time, running balances, Tags `a, b`, Cashback Amount, SMS Text, Attachments, Attachment Size MB 2dp, Created/Updated, …) |
-| Include masters | Default **off**; when on: global sheets + Icon; Account-wise empty + tip |
+| Include masters | Default **off**; when on: **Accounts** sheet (name, type, icon, opening, as-of, current balance, card fields, archived) + global master sheets + Icon; Account-wise empty + tip; template unchanged (no Accounts) |
 
 **Module:** `importExport/excel` — `validateImport` / `commitImport` · `validateMastersImport` / `commitMastersImport` · `buildExportWorkbook` · template. Stack: ExcelJS + Zod + expo-document-picker / sharing.
 

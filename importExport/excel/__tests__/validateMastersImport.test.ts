@@ -97,7 +97,7 @@ describe('validateMastersImport icons', () => {
   });
 
   it('rejects over-cap master sheets', () => {
-    const rows = Array.from({ length: 101 }, (_, i) => [`Tag${i}`]);
+    const rows = Array.from({ length: 151 }, (_, i) => [`Tag${i}`]);
     const sheets: RawMasterSheet[] = [
       {
         sheetName: MASTER_SHEET_TAGS,
@@ -108,6 +108,6 @@ describe('validateMastersImport icons', () => {
     const result = validateMastersImport(sheets, baseCtx());
     expect(result.ok).toBe(false);
     if (result.ok) return;
-    expect(result.errors[0].message).toMatch(/Maximum is 100/i);
+    expect(result.errors[0].message).toMatch(/Maximum is 150/i);
   });
 });

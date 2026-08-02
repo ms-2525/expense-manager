@@ -146,7 +146,7 @@ export default function ExcelImportMastersScreen() {
             'Create-missing: existing names (incl. Others) are skipped',
             'Icon is its own column — never inside Name',
             'Account-wise types with data rows fail the whole import',
-            'Max 100 data rows per master sheet',
+            'Max 150 data rows per master sheet',
           ]}
           spinnerColor={colors.btnWarningLabel}
           onPick={() => void pickFile()}

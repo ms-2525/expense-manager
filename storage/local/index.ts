@@ -306,4 +306,5 @@ export {
   promoteTempAttachmentToPermanent,
   relativeTempStorageKey,
 } from './attachmentFiles';
+export { listAnalysisLines } from './analysis';
 export type { CatchUpCandidate } from '@/domain/recurring';

@@ -1,6 +1,6 @@
 /**
  * App-wide PIN lock host (ticket 12A).
- * Locks on cold start and every return to foreground when pin_hash is set.
+ * Locks on cold start and when returning from background after the grace window.
  */
 
 import {
@@ -23,7 +23,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { APP_PIN_LENGTH } from '@/domain/pin';
+import { APP_PIN_LENGTH, shouldLockAfterBackground } from '@/domain/pin';
 import {
   isAppPinEnabled,
   openAppDatabase,
@@ -36,11 +36,12 @@ import { PinKeypad } from '@/ui/pin/PinKeypad';
 import { APP_NAME } from '@/ui/branding';
 import { colors, fonts, fontSize, layout, space } from '@/ui/theme/tokens';
 
+
 type PinLockContextValue = {
   pinEnabled: boolean;
   /** Re-read pin_hash from DB (after set / clear / wipe). */
   refreshPinStatus: () => Promise<void>;
-  /** Mark session unlocked until next background (e.g. just set PIN). */
+  /** Mark session unlocked until grace expires after background (e.g. just set PIN). */
   markSessionUnlocked: () => void;
 };
 
@@ -73,6 +74,8 @@ export function PinLockProvider({ children }: { children: ReactNode }) {
   const [forgotStep, setForgotStep] = useState<ForgotStep>('none');
   const [wiping, setWiping] = useState(false);
   const appStateRef = useRef<AppStateStatus>(AppState.currentState);
+  /** Wall-clock ms when we left `active`; null after handled return or cold start. */
+  const backgroundedAtMsRef = useRef<number | null>(null);
   const verifyingRef = useRef(false);
 
   const refreshPinStatus = useCallback(async () => {
@@ -112,11 +115,31 @@ export function PinLockProvider({ children }: { children: ReactNode }) {
     const sub = AppState.addEventListener('change', (next) => {
       const prev = appStateRef.current;
       appStateRef.current = next;
+
       if (
-        (next === 'background' || next === 'inactive') &&
-        prev === 'active'
+        prev === 'active' &&
+        (next === 'background' || next === 'inactive')
       ) {
-        if (pinEnabled) {
+        // Stamp leave time only — do not lock yet (30s grace).
+        if (backgroundedAtMsRef.current == null) {
+          backgroundedAtMsRef.current = Date.now();
+        }
+        return;
+      }
+
+      if (
+        next === 'active' &&
+        (prev === 'background' || prev === 'inactive')
+      ) {
+        const backgroundedAtMs = backgroundedAtMsRef.current;
+        backgroundedAtMsRef.current = null;
+        if (
+          shouldLockAfterBackground({
+            pinEnabled,
+            backgroundedAtMs,
+            nowMs: Date.now(),
+          })
+        ) {
           setSessionUnlocked(false);
           setBuffer('');
           setHint(null);

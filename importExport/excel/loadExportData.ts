@@ -136,6 +136,20 @@ export async function loadExportData(
   const catById = new Map(categories.map((c) => [c.id, c]));
 
   const masters: MasterExportPayload = {
+    accounts: accounts.map((a) => ({
+      name: a.name,
+      accountType: a.type,
+      icon: a.icon,
+      openingBalanceMinor: a.openingBalanceMinor,
+      openingAsOfDate: a.openingAsOfDate,
+      currentBalanceMinor:
+        balanceMaps.currentBalanceByAccountId.get(a.id) ??
+        a.openingBalanceMinor,
+      creditLimitMinor: a.creditLimitMinor,
+      billingCycleDay: a.billingCycleDay,
+      paymentGracePeriodDays: a.paymentDueDay,
+      isArchived: a.isArchived,
+    })),
     categories: globalCategories.map((c) => ({
       name: c.name,
       kind: c.kind,

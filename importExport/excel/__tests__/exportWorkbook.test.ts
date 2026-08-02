@@ -158,4 +158,53 @@ describe('buildExportWorkbook', () => {
     expect(byHeader('Cashback Percent')).toBe('5');
     expect(byHeader('Cashback Amount')).not.toBe('');
   });
+
+  it('writes Accounts sheet first when Include masters is on', () => {
+    const wb = buildExportWorkbook([baseTx()], emptyMaps(), {
+      includeMasters: true,
+      masters: {
+        accounts: [
+          {
+            name: 'CC_AXIS ACE',
+            accountType: 'Credit card',
+            icon: '💳',
+            openingBalanceMinor: 30_687_16,
+            openingAsOfDate: '2025-03-31',
+            currentBalanceMinor: 25_000_00,
+            creditLimitMinor: 200_000_00,
+            billingCycleDay: 15,
+            paymentGracePeriodDays: 20,
+            isArchived: false,
+          },
+        ],
+        categories: [],
+        subcategories: [],
+        paymentModes: [],
+        tags: [],
+        payees: [],
+        cashbackRates: [],
+        accountWiseEmpty: [],
+      },
+    });
+
+    const accounts = wb.getWorksheet('Accounts') as {
+      getRow: (n: number) => { getCell: (i: number) => { value: unknown } };
+    };
+    expect(accounts).toBeDefined();
+    expect(accounts.getRow(1).getCell(1).value).toBe('Name');
+    expect(accounts.getRow(1).getCell(2).value).toBe('Account Type');
+    expect(accounts.getRow(1).getCell(6).value).toBe('Current Balance');
+    expect(accounts.getRow(2).getCell(1).value).toBe('CC_AXIS ACE');
+    expect(accounts.getRow(2).getCell(2).value).toBe('Credit card');
+    expect(accounts.getRow(2).getCell(5).value).toBe('2025-03-31');
+    expect(accounts.getRow(2).getCell(10).value).toBe('No');
+
+    expect(wb.getWorksheet('Categories')).toBeDefined();
+    expect(wb.getWorksheet('Transactions')).toBeDefined();
+  });
+
+  it('omits Accounts when Include masters is off', () => {
+    const wb = buildExportWorkbook([baseTx()], emptyMaps());
+    expect(wb.getWorksheet('Accounts')).toBeUndefined();
+  });
 });

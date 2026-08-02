@@ -147,7 +147,8 @@ export default function ExcelExportScreen() {
           <View style={styles.toggleBody}>
             <Text style={styles.toggleTitle}>Include masters</Text>
             <Text style={styles.toggleSub}>
-              Categories, subcategories, modes, tags, payees, cashback rates
+              Accounts (type, opening, current balance, card fields), plus
+              categories, subcategories, modes, tags, payees, cashback rates
               (global). Icon is its own column — never inside the name.
             </Text>
           </View>

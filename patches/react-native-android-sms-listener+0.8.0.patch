@@ -1,0 +1,95 @@
+diff --git a/node_modules/react-native-android-sms-listener/android/src/main/java/com/centaurwarchief/smslistener/SmsListenerModule.java b/node_modules/react-native-android-sms-listener/android/src/main/java/com/centaurwarchief/smslistener/SmsListenerModule.java
+index 621f1b0..8f47c98 100644
+--- a/node_modules/react-native-android-sms-listener/android/src/main/java/com/centaurwarchief/smslistener/SmsListenerModule.java
++++ b/node_modules/react-native-android-sms-listener/android/src/main/java/com/centaurwarchief/smslistener/SmsListenerModule.java
+@@ -1,10 +1,11 @@
+ package com.centaurwarchief.smslistener;
+ 
+-import android.app.Activity;
+ import android.content.BroadcastReceiver;
++import android.content.Context;
+ import android.content.IntentFilter;
+ import android.os.Build;
+ import android.provider.Telephony;
++import android.util.Log;
+ 
+ import com.facebook.react.bridge.LifecycleEventListener;
+ import com.facebook.react.bridge.ReactApplicationContext;
+@@ -23,29 +24,39 @@ public class SmsListenerModule extends ReactContextBaseJavaModule implements Lif
+     }
+ 
+     private void registerReceiverIfNecessary(BroadcastReceiver receiver) {
+-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT && getCurrentActivity() != null) {
+-            getCurrentActivity().registerReceiver(
+-                receiver,
+-                new IntentFilter(Telephony.Sms.Intents.SMS_RECEIVED_ACTION)
+-            );
+-            isReceiverRegistered = true;
++        if (isReceiverRegistered) {
+             return;
+         }
+ 
+-        if (getCurrentActivity() != null) {
+-            getCurrentActivity().registerReceiver(
+-                    receiver,
+-                    new IntentFilter("android.provider.Telephony.SMS_RECEIVED")
+-            );
++        try {
++            ReactApplicationContext context = getReactApplicationContext();
++            IntentFilter filter = new IntentFilter(Telephony.Sms.Intents.SMS_RECEIVED_ACTION);
++
++            // SMS_RECEIVED is delivered by the telephony stack (privileged, non-system UID).
++            // On API 33+ that requires RECEIVER_EXPORTED or the broadcast is never delivered.
++            // Register on the application React context (not Activity) and keep it across
++            // pause so live SMS still works while the process is alive (PRD live path).
++            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
++                context.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED);
++            } else {
++                context.registerReceiver(receiver, filter);
++            }
+             isReceiverRegistered = true;
++        } catch (Exception e) {
++            Log.e(SmsListenerPackage.TAG, "Failed to register SMS receiver", e);
+         }
+     }
+ 
+     private void unregisterReceiver(BroadcastReceiver receiver) {
+-        if (isReceiverRegistered && getCurrentActivity() != null) {
+-            getCurrentActivity().unregisterReceiver(receiver);
+-            isReceiverRegistered = false;
++        if (!isReceiverRegistered) {
++            return;
+         }
++        try {
++            getReactApplicationContext().unregisterReceiver(receiver);
++        } catch (Exception e) {
++            Log.e(SmsListenerPackage.TAG, "Failed to unregister SMS receiver", e);
++        }
++        isReceiverRegistered = false;
+     }
+ 
+     @Override
+@@ -55,7 +66,7 @@ public class SmsListenerModule extends ReactContextBaseJavaModule implements Lif
+ 
+     @Override
+     public void onHostPause() {
+-        unregisterReceiver(mReceiver);
++        // Keep registered — live notifications must work while process is alive.
+     }
+ 
+     @Override
+diff --git a/node_modules/react-native-android-sms-listener/android/src/main/java/com/centaurwarchief/smslistener/SmsReceiver.java b/node_modules/react-native-android-sms-listener/android/src/main/java/com/centaurwarchief/smslistener/SmsReceiver.java
+index 1c13261..3ce53cc 100644
+--- a/node_modules/react-native-android-sms-listener/android/src/main/java/com/centaurwarchief/smslistener/SmsReceiver.java
++++ b/node_modules/react-native-android-sms-listener/android/src/main/java/com/centaurwarchief/smslistener/SmsReceiver.java
+@@ -31,7 +31,9 @@ public class SmsReceiver extends BroadcastReceiver {
+             return;
+         }
+ 
+-        if (! mContext.hasActiveCatalystInstance()) {
++        // New Architecture / bridgeless: hasActiveCatalystInstance is deprecated;
++        // hasActiveReactInstance is the correct liveness check.
++        if (!mContext.hasActiveReactInstance()) {
+             return;
+         }
+ 

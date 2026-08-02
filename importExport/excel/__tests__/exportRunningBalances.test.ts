@@ -56,5 +56,8 @@ describe('buildExportRunningBalanceMaps', () => {
     // Transfer: bank 100000-5000=95000 outflow; cash 40000+5000=45000 inflow
     expect(maps.outflowBalanceAfterMinor.get('t1')).toBe(95_000);
     expect(maps.inflowBalanceAfterMinor.get('t1')).toBe(45_000);
+
+    expect(maps.currentBalanceByAccountId.get(cash)).toBe(45_000);
+    expect(maps.currentBalanceByAccountId.get(bank)).toBe(95_000);
   });
 });

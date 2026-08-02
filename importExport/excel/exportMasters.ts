@@ -1,15 +1,18 @@
 /**
  * Append global master sheets to an export workbook (PRD §14.4 / §14.7).
  * Icon is a separate column; Tags / Cashback have no icon.
+ * Accounts sheet is export-only (first when Include masters is ON).
  */
 
 import type ExcelJS from 'exceljs';
 import type { MasterScope, MasterType } from '@/domain/masters';
-import { formatBpAsPercent } from '@/domain/money';
+import { formatBpAsPercent, minorToDisplay } from '@/domain/money';
 
 import {
+  ACCOUNTS_HEADERS,
   CASHBACK_RATES_HEADERS,
   CATEGORIES_HEADERS,
+  MASTER_SHEET_ACCOUNTS,
   MASTER_SHEET_CASHBACK_RATES,
   MASTER_SHEET_CATEGORIES,
   MASTER_SHEET_PAYMENT_MODES,
@@ -20,6 +23,19 @@ import {
   SUBCATEGORIES_HEADERS,
   TAGS_HEADERS,
 } from './masterHeaders';
+
+export type ExportAccountRow = {
+  name: string;
+  accountType: string | null;
+  icon: string | null;
+  openingBalanceMinor: number;
+  openingAsOfDate: string;
+  currentBalanceMinor: number;
+  creditLimitMinor: number | null;
+  billingCycleDay: number | null;
+  paymentGracePeriodDays: number | null;
+  isArchived: boolean;
+};
 
 export type ExportCategoryRow = {
   name: string;
@@ -48,6 +64,8 @@ export type ExportCashbackRow = {
 };
 
 export type MasterExportPayload = {
+  /** Export-only; always written when Include masters is ON. */
+  accounts: readonly ExportAccountRow[];
   categories: readonly ExportCategoryRow[];
   subcategories: readonly ExportSubcategoryRow[];
   paymentModes: readonly ExportNamedIconRow[];
@@ -78,20 +96,44 @@ function addSheet(
     sheet.addRow([...row]);
   }
   styleHeader(sheet, headers.length);
-  // Icon column a bit narrower
   const iconIdx = headers.indexOf('Icon');
   if (iconIdx >= 0) {
     sheet.getColumn(iconIdx + 1).width = 10;
   }
 }
 
+function optionalMinor(minor: number | null): string | number {
+  if (minor == null) return '';
+  return minorToDisplay(minor);
+}
+
+function optionalInt(n: number | null): string | number {
+  if (n == null) return '';
+  return n;
+}
+
 /**
- * Write all six master sheets. Account-wise types get headers only.
+ * Write Accounts (export-only) then all six importable master sheets.
+ * Account-wise types get headers only.
  */
 export function appendMasterSheets(
   workbook: ExcelJS.Workbook,
   payload: MasterExportPayload,
 ): void {
+  const accountRows: (string | number)[][] = payload.accounts.map((a) => [
+    a.name,
+    a.accountType ?? '',
+    a.icon ?? '',
+    minorToDisplay(a.openingBalanceMinor),
+    a.openingAsOfDate,
+    minorToDisplay(a.currentBalanceMinor),
+    optionalMinor(a.creditLimitMinor),
+    optionalInt(a.billingCycleDay),
+    optionalInt(a.paymentGracePeriodDays),
+    a.isArchived ? 'Yes' : 'No',
+  ]);
+  addSheet(workbook, MASTER_SHEET_ACCOUNTS, ACCOUNTS_HEADERS, accountRows);
+
   const empty = new Set(payload.accountWiseEmpty);
 
   const catRows: (string | number)[][] = empty.has('category')

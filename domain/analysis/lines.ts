@@ -1,0 +1,81 @@
+/**
+ * Analysis line — one transaction flattened for analysis bucketing.
+ * Pure domain type; storage layer produces these from transaction rows + master names.
+ */
+
+import type { TransactionType } from '@/domain/transactions';
+
+// Re-export for convenience
+export { todayIsoLocal } from '@/domain/dates';
+
+export type AnalysisLine = {
+  transactionId: string;
+  transactionDate: string;
+  type: TransactionType;
+  /** Always positive magnitude (the amount for I/E/T; not net or signed). */
+  amountMinor: number;
+  accountId: string | null;
+  accountName: string | null;
+  categoryId: string | null;
+  categoryName: string | null;
+  categoryIcon: string | null;
+  subcategoryId: string | null;
+  subcategoryName: string | null;
+  subcategoryIcon: string | null;
+  paymentModeId: string | null;
+  paymentModeName: string | null;
+  payeeId: string | null;
+  payeeName: string | null;
+  tagIds: string[];
+  tagNames: string[];
+  remarks: string | null;
+};
+
+export type AnalysisTotals = {
+  incomeMinor: number;
+  incomeCount: number;
+  expenseMinor: number;
+  expenseCount: number;
+  transferMinor: number;
+  transferCount: number;
+};
+
+export function emptyAnalysisTotals(): AnalysisTotals {
+  return {
+    incomeMinor: 0,
+    incomeCount: 0,
+    expenseMinor: 0,
+    expenseCount: 0,
+    transferMinor: 0,
+    transferCount: 0,
+  };
+}
+
+/**
+ * Transfer rule: at portfolio level (All accounts), transfer card shows 0.
+ * At single-account level, transfer volume is real.
+ */
+export function computeTransferTotals(
+  lines: readonly AnalysisLine[],
+  accountId: string | null,
+): AnalysisTotals {
+  const totals = emptyAnalysisTotals();
+  for (const line of lines) {
+    if (line.type === 'income') {
+      totals.incomeMinor += line.amountMinor;
+      totals.incomeCount += 1;
+    } else if (line.type === 'expense') {
+      totals.expenseMinor += line.amountMinor;
+      totals.expenseCount += 1;
+    } else if (line.type === 'transfer') {
+      totals.transferMinor += line.amountMinor;
+      totals.transferCount += 1;
+    }
+  }
+  if (accountId === null) {
+    // All accounts → portfolio cancel-out
+    totals.transferMinor = 0;
+    totals.transferCount = 0;
+  }
+  return totals;
+}

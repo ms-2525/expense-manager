@@ -260,8 +260,8 @@ export default function AppPinSettingsScreen() {
       <View style={styles.body}>
         <Text style={styles.intro}>
           {enabled
-            ? 'The lock screen appears on every open and every return to the foreground.'
-            : 'Turn on a 4-digit PIN. The app asks for it every time it opens or returns to the foreground.'}
+            ? 'The lock screen appears when you open the app, and when you return after 30 seconds or more in the background. Quick switches under 30 seconds stay unlocked.'
+            : 'Turn on a 4-digit PIN. The app asks for it on open, and when you return after 30 seconds or more in the background. Quick switches under 30 seconds stay unlocked.'}
         </Text>
 
         <GradientSurface variant="surface" style={styles.statusCard}>

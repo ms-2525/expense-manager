@@ -72,6 +72,11 @@ export function subscribeToIncomingSms(
   if (Platform.OS !== 'android') {
     return { remove: () => {} };
   }
+  // Force-init native BroadcastReceiver — JS package only uses DeviceEventEmitter;
+  // New Arch may lazy-load and never register the receiver otherwise.
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { NativeModules } = require('react-native') as typeof import('react-native');
+  void NativeModules.SmsListenerPackage;
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const mod = require('./android/smsListener') as typeof import('./android/smsListener');
   return mod.subscribeToIncomingSms(onMessage);

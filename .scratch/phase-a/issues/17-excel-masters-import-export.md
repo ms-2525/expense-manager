@@ -119,7 +119,7 @@ Do **not** invent a second Excel stack or put money/master rules in screens.
 
 - Full backup / restore (ticket 15)  
 - Attachment file **bytes** inside xlsx (names + size only)  
-- Accounts / account types / scope conversion from Excel  
+- Account **types** / scope conversion from Excel; **importing** Accounts via Excel (Accounts sheet is **export-only** when Include masters is ON)  
 - Updating or deleting masters via Excel  
 - Partial transaction import  
 - Online/cloud-first import (ticket 11)  
@@ -140,7 +140,7 @@ Do **not** invent a second Excel stack or put money/master rules in screens.
 - [x] Import transactions: sheet **Transactions** only; all-or-nothing; unknown/master sheets ignored.  
 - [x] Import masters wizard: pick → validate → errors or preview counts → confirm → success; create-missing only; Icon on create; Tags/Cashback without Icon; Account-wise data rows fail whole masters import with clear copy.  
 - [x] Export always all transactions with PRD §14.4.1 columns (Transaction Id, Time, running balances, Tags `a, b`, Cashback Amount, Reconciled, Status, SMS Text, Attachments, Attachment Size MB two decimals, Created/Updated).  
-- [x] Export **Include masters** default **off**; when on, global master sheets with separate Icon columns; Account-wise empty + tip.  
+- [x] Export **Include masters** default **off**; when on, **Accounts** (export-only) + global master sheets with separate Icon columns; Account-wise empty + tip; Download template stays import-only (no Accounts / no export-only tx columns).  
 - [x] No “Expanager” string in app UI, template/export filenames, or workbook creator.  
 - [x] Module tests cover master import create/skip/fail and export formatting where applicable.  
 - [x] `docs/IMPLEMENTATION.md` updated for shipped Excel §14 behaviour.  

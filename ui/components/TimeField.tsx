@@ -7,7 +7,7 @@
  * Buttons: Cancel (yellow), Now (secondary), Clear (red), Done (green).
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   NativeScrollEvent,
   NativeSyntheticEvent,
@@ -50,6 +50,11 @@ const HOURS_12 = Array.from({ length: 12 }, (_, i) => i + 1);
 const MINUTES = Array.from({ length: 60 }, (_, i) => i);
 /** AM = 0, PM = 1 — numeric so WheelColumn stays number[]. */
 const PERIOD_CODES = [0, 1] as const;
+
+const formatHour12 = (n: number) => String(n);
+const formatHour24 = (n: number) => n.toString().padStart(2, '0');
+const formatMinute = (n: number) => n.toString().padStart(2, '0');
+const formatPeriod = (n: number) => (n === 0 ? 'AM' : 'PM');
 
 /** Vertical padding so first/last items can sit in the center band. */
 const WHEEL_PAD =
@@ -176,31 +181,50 @@ export function TimeField({
   }
 
   /** Keep type box in sync when wheels change. */
-  function selectHour(h: number) {
-    setPickHour(h);
-    setSheetText(
-      formatHmForDisplay(partsToHm(h, pickMinute), timeDisplayFormat),
-    );
-    setSheetError(null);
-  }
+  const selectHour = useCallback(
+    (h: number) => {
+      setPickHour(h);
+      setSheetText(
+        formatHmForDisplay(partsToHm(h, pickMinute), timeDisplayFormat),
+      );
+      setSheetError(null);
+    },
+    [pickMinute, timeDisplayFormat],
+  );
 
-  function selectMinute(m: number) {
-    setPickMinute(m);
-    setSheetText(
-      formatHmForDisplay(partsToHm(pickHour, m), timeDisplayFormat),
-    );
-    setSheetError(null);
-  }
+  const selectMinute = useCallback(
+    (m: number) => {
+      setPickMinute(m);
+      setSheetText(
+        formatHmForDisplay(partsToHm(pickHour, m), timeDisplayFormat),
+      );
+      setSheetError(null);
+    },
+    [pickHour, timeDisplayFormat],
+  );
 
-  function selectHour12(next12: number) {
-    const h = hour12To24(next12, pickPeriod);
-    selectHour(h);
-  }
+  const { hour12: pickHour12, period: pickPeriod } = hour24To12(pickHour);
 
-  function selectPeriod(next: 'AM' | 'PM') {
-    const h = hour12To24(pickHour12, next);
-    selectHour(h);
-  }
+  const selectHour12 = useCallback(
+    (next12: number) => {
+      selectHour(hour12To24(next12, pickPeriod));
+    },
+    [pickPeriod, selectHour],
+  );
+
+  const selectPeriod = useCallback(
+    (next: 'AM' | 'PM') => {
+      selectHour(hour12To24(pickHour12, next));
+    },
+    [pickHour12, selectHour],
+  );
+
+  const selectPeriodCode = useCallback(
+    (n: number) => {
+      selectPeriod(n === 0 ? 'AM' : 'PM');
+    },
+    [selectPeriod],
+  );
 
   /** Keyboard Done: valid time → commit; empty allowed (optional field). */
   function commitSheetText() {
@@ -241,8 +265,6 @@ export function TimeField({
   const hour12Data = useMemo(() => HOURS_12, []);
   const minuteData = useMemo(() => MINUTES, []);
   const periodData = useMemo(() => [...PERIOD_CODES], []);
-
-  const { hour12: pickHour12, period: pickPeriod } = hour24To12(pickHour);
 
   return (
     <View
@@ -309,7 +331,7 @@ export function TimeField({
           placeholder={placeholder}
           error={sheetError}
           accessibilityLabel={`${label} text entry`}
-          autoCapitalize="characters"
+          autoCapitalize="none"
           keyboardType="numbers-and-punctuation"
         />
 
@@ -319,7 +341,7 @@ export function TimeField({
               data={hour12Data}
               selected={pickHour12}
               onSelect={selectHour12}
-              format={(n) => String(n)}
+              format={formatHour12}
               label="Hour"
               narrow
               accentSoft={accentSoft}
@@ -329,7 +351,7 @@ export function TimeField({
               data={hour24Data}
               selected={pickHour}
               onSelect={selectHour}
-              format={(n) => n.toString().padStart(2, '0')}
+              format={formatHour24}
               label="Hour"
               accentSoft={accentSoft}
             />
@@ -339,7 +361,7 @@ export function TimeField({
             data={minuteData}
             selected={pickMinute}
             onSelect={selectMinute}
-            format={(n) => n.toString().padStart(2, '0')}
+            format={formatMinute}
             label="Min"
             narrow={is12h}
             accentSoft={accentSoft}
@@ -348,8 +370,8 @@ export function TimeField({
             <WheelColumn
               data={periodData}
               selected={pickPeriod === 'AM' ? 0 : 1}
-              onSelect={(n) => selectPeriod(n === 0 ? 'AM' : 'PM')}
-              format={(n) => (n === 0 ? 'AM' : 'PM')}
+              onSelect={selectPeriodCode}
+              format={formatPeriod}
               label=" "
               narrow
               accentSoft={accentSoft}
@@ -378,8 +400,9 @@ export function TimeField({
 
 /**
  * Snap-to-center wheel (B1): scroll; the value in the middle band is selected.
+ * Memoized so type-box keystrokes (sheetText only) do not re-render wheels.
  */
-function WheelColumn({
+const WheelColumn = memo(function WheelColumn({
   data,
   selected,
   onSelect,
@@ -494,4 +517,4 @@ function WheelColumn({
       </View>
     </View>
   );
-}
+});

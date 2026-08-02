@@ -46,9 +46,11 @@ For real import: use the **import-ready** file, or strip legend rows so headers 
 Categories · Subcategories · Payment Modes · Tags · Payees · Cashback Rates  
 (Icon as its own column where the app has icons.)
 
+**Not on import template:** `Accounts` (export-only when Include masters is ON).
+
 ## Caps
 
-- Masters: ≤ 100 rows per sheet  
+- Masters: ≤ 150 rows per sheet  
 - Transactions: ≤ 1000 data rows  
 
 Canonical: **`PRD/PRD.md` §14**. Prototype: **`prototype/excel-masters/`**.

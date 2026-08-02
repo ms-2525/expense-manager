@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   StyleSheet,
   Text,
@@ -31,6 +31,14 @@ import { PickerSheetTypeField } from '@/ui/components/PickerSheetTypeField';
 import { pickerSheetStyles } from '@/ui/components/pickerSheetStyles';
 import { type OverlayMotionVariant } from '@/ui/motion';
 import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
+
+/** Type-box seed — no weekday suffix (closed field still shows ` · Mon`). */
+function formatIsoForTyping(
+  iso: string,
+  dateDisplayFormat: DateDisplayFormat,
+): string {
+  return formatIsoForDisplay(iso, dateDisplayFormat, { withWeekday: false });
+}
 
 /** Day cell hit target — sized for readable day labels + today/selected chrome. */
 const DAY_SIZE = 48;
@@ -103,14 +111,13 @@ export function DateField({
   const [highlightIso, setHighlightIso] = useState(valueIso || todayIsoLocal());
   /** Remount key so open shows the correct month for `highlightIso`. */
   const [calendarKey, setCalendarKey] = useState(0);
-  /** Sheet-only type box (closed field is display-only). */
-  const [sheetText, setSheetText] = useState('');
-  const [sheetError, setSheetError] = useState<string | null>(null);
+  /** Seed for sheet type box (owned locally there — avoids calendar re-render per keystroke). */
+  const [sheetSeedText, setSheetSeedText] = useState('');
 
   const displayText = valueIso
     ? formatIsoForDisplay(valueIso, dateDisplayFormat)
     : '';
-  const placeholder = formatIsoForDisplay('2026-01-05', dateDisplayFormat);
+  const placeholder = formatIsoForTyping('2026-01-05', dateDisplayFormat);
 
   const calendarStyles = useMemo(
     () => ({
@@ -237,9 +244,12 @@ export function DateField({
     [defaultStyles, accentColor],
   );
 
-  function commitIso(iso: string) {
-    onChangeIso(iso);
-  }
+  const commitIso = useCallback(
+    (iso: string) => {
+      onChangeIso(iso);
+    },
+    [onChangeIso],
+  );
 
   /** Local today, clamped to min/max when set. */
   function todayIsoClamped(): string {
@@ -257,17 +267,15 @@ export function DateField({
     if (!editable) return;
     const startIso = valueIso || todayIsoLocal();
     setHighlightIso(startIso);
-    setSheetText(
-      valueIso ? formatIsoForDisplay(valueIso, dateDisplayFormat) : '',
+    setSheetSeedText(
+      valueIso ? formatIsoForTyping(valueIso, dateDisplayFormat) : '',
     );
-    setSheetError(null);
     setCalendarKey((k) => k + 1);
     setOpen(true);
   }
 
   function cancelPicker() {
     setOpen(false);
-    setSheetError(null);
   }
 
   /** Select today (clamped to min/max) and close — same idea as time’s Now. */
@@ -275,51 +283,34 @@ export function DateField({
     const iso = todayIsoClamped();
     commitIso(iso);
     setOpen(false);
-    setSheetError(null);
   }
 
-  /** Day tap → commit field + close sheet. */
-  function onPickerChange({ date }: { date: DateType }) {
-    const iso = dateTypeToIso(date);
-    if (!iso) return;
-    commitIso(iso);
-    setOpen(false);
-    setSheetError(null);
-  }
-
-  function onSheetTextChange(next: string) {
-    setSheetText(next);
-    setSheetError(null);
-    const trimmed = next.trim();
-    if (!trimmed) return;
-    try {
-      const iso = parseDisplayDateToIso(trimmed, dateDisplayFormat);
-      setHighlightIso(iso);
-    } catch {
-      // Incomplete / invalid while typing — keep prior highlight.
-    }
-  }
-
-  /** Keyboard Done on type box: valid date → commit + close. */
-  function commitSheetText() {
-    const trimmed = sheetText.trim();
-    if (!trimmed) {
-      setSheetError('Date is required.');
-      return;
-    }
-    try {
-      const iso = parseDisplayDateToIso(trimmed, dateDisplayFormat);
+  /**
+   * Stable handler — react-native-ui-datepicker re-syncs whenever `onChange`
+   * identity changes; an inline function caused a calendar reset (and cursor
+   * jump in the type box) on every keystroke.
+   */
+  const onPickerChange = useCallback(
+    ({ date }: { date: DateType }) => {
+      const iso = dateTypeToIso(date);
+      if (!iso) return;
       commitIso(iso);
       setOpen(false);
-      setSheetError(null);
-    } catch (e) {
-      setSheetError(
-        e instanceof DateFormatError
-          ? e.message
-          : `Use ${dateDisplayFormat}.`,
-      );
-    }
-  }
+    },
+    [commitIso],
+  );
+
+  const onTypedHighlight = useCallback((iso: string) => {
+    setHighlightIso(iso);
+  }, []);
+
+  const onTypedCommit = useCallback(
+    (iso: string) => {
+      commitIso(iso);
+      setOpen(false);
+    },
+    [commitIso],
+  );
 
   const highlightDate = useMemo(
     () => isoToLocalDate(highlightIso),
@@ -411,13 +402,14 @@ export function DateField({
           />
         </View>
 
-        <PickerSheetTypeField
-          value={sheetText}
-          onChangeText={onSheetTextChange}
-          onSubmitEditing={commitSheetText}
+        <DateSheetTypeBox
+          key={calendarKey}
+          seedText={sheetSeedText}
           placeholder={placeholder}
-          error={sheetError}
+          dateDisplayFormat={dateDisplayFormat}
           accessibilityLabel={`${label} text entry`}
+          onHighlightIso={onTypedHighlight}
+          onCommitIso={onTypedCommit}
         />
 
         <View style={[pickerSheetStyles.body, styles.calendarWrap]}>
@@ -436,6 +428,70 @@ export function DateField({
         </View>
       </CenteredOverlay>
     </View>
+  );
+}
+
+/**
+ * Owns type-box text locally so keystrokes do not re-render the calendar
+ * (and do not churn DateTimePicker’s `onChange` effect).
+ */
+function DateSheetTypeBox({
+  seedText,
+  placeholder,
+  dateDisplayFormat,
+  accessibilityLabel,
+  onHighlightIso,
+  onCommitIso,
+}: {
+  seedText: string;
+  placeholder: string;
+  dateDisplayFormat: DateDisplayFormat;
+  accessibilityLabel: string;
+  onHighlightIso: (iso: string) => void;
+  onCommitIso: (iso: string) => void;
+}) {
+  const [text, setText] = useState(seedText);
+  const [error, setError] = useState<string | null>(null);
+
+  function onChangeText(next: string) {
+    setText(next);
+    setError(null);
+    const trimmed = next.trim();
+    if (!trimmed) return;
+    try {
+      onHighlightIso(parseDisplayDateToIso(trimmed, dateDisplayFormat));
+    } catch {
+      // Incomplete / invalid while typing — keep prior highlight.
+    }
+  }
+
+  function commitSheetText() {
+    const trimmed = text.trim();
+    if (!trimmed) {
+      setError('Date is required.');
+      return;
+    }
+    try {
+      onCommitIso(parseDisplayDateToIso(trimmed, dateDisplayFormat));
+      setError(null);
+    } catch (e) {
+      setError(
+        e instanceof DateFormatError
+          ? e.message
+          : `Use ${dateDisplayFormat}.`,
+      );
+    }
+  }
+
+  return (
+    <PickerSheetTypeField
+      value={text}
+      onChangeText={onChangeText}
+      onSubmitEditing={commitSheetText}
+      placeholder={placeholder}
+      error={error}
+      accessibilityLabel={accessibilityLabel}
+    />
   );
 }
 
