@@ -16,6 +16,13 @@ const TRACK_W = 50;
 const TRACK_H = 30;
 const TRACK_BORDER = 1;
 const THUMB = 24;
+const THUMB_BORDER = 1;
+/** Thumb face inside the 1px border — glyph math uses this, not THUMB. */
+const FACE = THUMB - THUMB_BORDER * 2;
+
+const MINUS_W = 9;
+const MINUS_H = 2;
+const CHECK_SLOT = 12;
 
 /** Inner track box (inside the 1px border). */
 const INNER_W = TRACK_W - TRACK_BORDER * 2;
@@ -42,9 +49,10 @@ function MinusGlyph({ color }: { color: string }) {
   return <View style={[glyphStyles.minus, { backgroundColor: color }]} />;
 }
 
+/** Border L rotated 45° — slot is pixel-centered on the thumb face. */
 function CheckGlyph({ color }: { color: string }) {
   return (
-    <View style={glyphStyles.checkWrap}>
+    <View style={glyphStyles.checkSlot}>
       <View style={[glyphStyles.checkArm, { borderColor: color }]} />
     </View>
   );
@@ -141,7 +149,7 @@ export function Toggle({
           </Animated.View>
           <Animated.View
             pointerEvents="none"
-            style={[styles.glyphLayer, styles.glyphLayerOverlay, onIconStyle]}
+            style={[styles.glyphLayer, onIconStyle]}
           >
             <CheckGlyph color={colors.switchGlyphOn} />
           </Animated.View>
@@ -152,21 +160,31 @@ export function Toggle({
 }
 
 const glyphStyles = StyleSheet.create({
+  /**
+   * Explicit left/top — do not rely on flex centering inside Reanimated
+   * absolute layers (Android often collapses height → glyph sticks to top).
+   */
   minus: {
-    width: 10,
-    height: 2,
+    position: 'absolute',
+    width: MINUS_W,
+    height: MINUS_H,
+    left: (FACE - MINUS_W) / 2,
+    top: (FACE - MINUS_H) / 2,
     borderRadius: 1,
   },
-  checkWrap: {
-    width: THUMB,
-    height: THUMB,
+  checkSlot: {
+    position: 'absolute',
+    width: CHECK_SLOT,
+    height: CHECK_SLOT,
+    left: (FACE - CHECK_SLOT) / 2,
+    top: (FACE - CHECK_SLOT) / 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  /** Bottom+right borders → ✓ after 45°. No vertical nudge — slot is centered. */
   checkArm: {
     width: 5,
     height: 9,
-    marginTop: -1,
     borderBottomWidth: 2.5,
     borderRightWidth: 2.5,
     transform: [{ rotate: '45deg' }],
@@ -197,22 +215,22 @@ const styles = StyleSheet.create({
     width: THUMB,
     height: THUMB,
     borderRadius: THUMB / 2,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    borderWidth: THUMB_BORDER,
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 1 },
     shadowRadius: 2,
     elevation: 2,
   },
+  /**
+   * Explicit FACE size — absoluteFill alone does not always give Reanimated
+   * a vertical layout box, which left the − stuck at the top of the thumb.
+   */
   glyphLayer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: THUMB,
-    height: THUMB,
-  },
-  glyphLayerOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    width: FACE,
+    height: FACE,
   },
   disabled: {
     opacity: 0.42,
