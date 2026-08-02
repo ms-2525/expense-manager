@@ -12,6 +12,11 @@
     },
     "android": {
       "package": "com.expensemanager.app",
+      "permissions": [
+        "android.permission.READ_SMS",
+        "android.permission.RECEIVE_SMS",
+        "android.permission.POST_NOTIFICATIONS"
+      ],
       "adaptiveIcon": {
         "backgroundColor": "#000814",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -47,7 +52,30 @@
         }
       ],
       "expo-sqlite",
-      "expo-sharing"
+      "expo-sharing",
+      [
+        "expo-image-picker",
+        {
+          photosPermission:
+            "Allow Expense Manager to attach receipt photos from your library.",
+          cameraPermission:
+            "Allow Expense Manager to take receipt photos for transactions."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/icon.png",
+          "color": "#000814"
+        }
+      ],
+      [
+        "./plugins/withAndroidSmsPermissions.js",
+        {
+          "notificationIcon": "./assets/images/icon.png",
+          "notificationColor": "#000814"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

@@ -20,7 +20,7 @@ start "C:\Users\mayan\CascadeProjects\Expense Manager\prototype\link-transaction
 | **Active chips** | Applied filters show under the search; ✕ removes one |
 | **List** | Ledger-style rows; tap to link |
 
-**Inspiration used:** filter *fields* (notes vs everything else) from the Expanager search screen; filter *sheet UI* (chips + Apply) from the second screenshot. App chrome stays our dark ledger look.
+**Inspiration used:** filter *fields* (notes vs everything else) from the expense-manager search screen; filter *sheet UI* (chips + Apply) from the second screenshot. App chrome stays our dark ledger look.
 
 ## Filter details
 

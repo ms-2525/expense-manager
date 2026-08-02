@@ -2,7 +2,7 @@
 
 **PRD:** A9 · §13, freemium hooks §15  
 **Blocked by:** 05 — Transactions + running balances + transfers  
-**Status:** ready-for-agent  
+**Status:** shipped  
 **Canonical:** **PRD v4.19**
 
 ## Problem Statement
@@ -109,27 +109,27 @@ When implementing Settings root: insert **Intelligence** group after **Masters**
 
 ## Acceptance criteria
 
-- [ ] **Settings → Intelligence → Recurring** is the only Phase A path to create/edit/pause/stop templates
-- [ ] Intelligence group uses purple accent; sits after Masters, before Coming soon
-- [ ] Patterns: daily; weekly once; weekly multi; monthly once (missing day → last day); annually once
-- [ ] Income, expense, transfer templates
-- [ ] Start required; end optional
-- [ ] Catch-up candidates use scheduled dates + cap 24 per template per open
-- [ ] **No silent posts**
-- [ ] **One full-screen modal** lists all candidates (works for 1 and for many)
-- [ ] List chrome matches **Global Transactions** (day sections, Option E; virtualized)
-- [ ] Per-row Accept / Edit / Cancel as specified
-- [ ] Optional Accept all / Cancel all
-- [ ] Close defers unresolved candidates (no write; re-offer next open)
-- [ ] Cancel does not re-prompt that due next open
-- [ ] Optional summary notice after accepted creates in the session
-- [ ] Instance edit vs template future-only rules (ledger rows)
-- [ ] Pause/stop without deleting history
-- [ ] Posted occurrences appear in normal ledger lists (not Settings-only)
-- [ ] Posts get status recurring + template id + T-ids + balance recalc
-- [ ] Freemium: Accept/Save blocked when over limit (stub or full with ticket 12)
-- [ ] Amount entry uses shared calculator path from **05**
-- [ ] Subcategory (if used) stays category-specific on template form
+- [x] **Settings → Intelligence → Recurring** is the only Phase A path to create/edit/pause/stop templates
+- [x] Intelligence group uses purple accent; sits after Masters, before Coming soon
+- [x] Patterns: daily; weekly once; weekly multi; monthly once (missing day → last day); annually once
+- [x] Income, expense, transfer templates
+- [x] Start required; end optional
+- [x] Catch-up candidates use scheduled dates + cap 24 per template per open
+- [x] **No silent posts**
+- [x] **One full-screen modal** lists all candidates (works for 1 and for many)
+- [x] List chrome matches **Global Transactions** (day sections, Option E; virtualized)
+- [x] Per-row Accept / Edit / Cancel as specified
+- [x] Optional Accept all / Cancel all
+- [x] Close defers unresolved candidates (no write; re-offer next open)
+- [x] Cancel does not re-prompt that due next open
+- [x] Optional summary notice after accepted creates in the session
+- [x] Instance edit vs template future-only rules (ledger rows)
+- [x] Pause/stop without deleting history
+- [x] Posted occurrences appear in normal ledger lists (not Settings-only)
+- [x] Posts get status recurring + template id + T-ids + balance recalc
+- [x] Freemium: Accept/Save blocked when over limit (stub or full with ticket 12)
+- [x] Amount entry uses shared calculator path from **05**
+- [x] Subcategory (if used) stays category-specific on template form
 
 ## Out of Scope
 

@@ -1,4 +1,4 @@
-import { Redirect } from 'expo-router';
+import { Redirect, type Href } from 'expo-router';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { useDataMode } from '@/storage/mode/DataModeContext';
@@ -6,7 +6,10 @@ import { colors } from '@/ui/theme/tokens';
 
 /**
  * First route: send new users to Offline/Online onboarding,
- * returning users straight into the shell.
+ * returning users straight into the shell on **Home**.
+ *
+ * Use `/(tabs)` (not a bare nested path). Tab layout forces `initialRouteName:
+ * 'index'` so Home is the default tab — never Settings masters.
  */
 export default function Index() {
   const { mode, isLoading } = useDataMode();
@@ -23,7 +26,7 @@ export default function Index() {
     return <Redirect href="/onboarding" />;
   }
 
-  return <Redirect href="/(tabs)" />;
+  return <Redirect href={'/(tabs)' as Href} />;
 }
 
 const styles = StyleSheet.create({

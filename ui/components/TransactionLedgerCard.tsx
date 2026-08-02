@@ -3,6 +3,7 @@
  * surface card (Ivy-inspired separation: each txn reads as its own block).
  */
 
+import { Feather, Ionicons } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
 import { AppPressable } from '@/ui/components/AppPressable';
 
@@ -12,6 +13,7 @@ import {
   type AmountDisplayFormat,
 } from '@/domain/money';
 import type { TransactionType } from '@/domain/transactions';
+import type { TransactionStatus } from '@/storage/local';
 import { moneyColorRoleForSigned, type MoneyColorRole } from '@/ui/presentation';
 import {
   ledgerCategoryTitle,
@@ -19,6 +21,10 @@ import {
   ledgerPills,
   type LedgerRowPresentation,
 } from '@/ui/components/transactionLedgerRow';
+import {
+  TRANSACTION_SOURCE_ICON_SIZE,
+  transactionSourceIcon,
+} from '@/ui/components/transactionSourceIcon';
 import { resolveAccountEmoji } from '@/ui/components/EmojiIcon';
 import { LeadingEmoji } from '@/ui/components/LeadingEmoji';
 import { Subtext } from '@/ui/components/Subtext';
@@ -39,6 +45,8 @@ export type TransactionLedgerCardLine = LedgerRowPresentation & {
   subcategoryIcon?: string | null;
   /** Running balance after this line (account ledger only). */
   balanceAfterMinor?: number;
+  /** Source status for icon-only marker under amount (manual = omit). */
+  status?: TransactionStatus | null;
 };
 
 type TransactionLedgerCardProps = {
@@ -131,6 +139,7 @@ export function TransactionLedgerCard({
   const toEmoji = toName
     ? resolveAccountEmoji(accountToIcon, accountToType)
     : null;
+  const sourceIcon = transactionSourceIcon(line.status);
 
   return (
     <AppPressable
@@ -251,6 +260,27 @@ export function TransactionLedgerCard({
             >
               ({balance.text})
             </Text>
+          ) : null}
+          {sourceIcon ? (
+            <View
+              style={styles.sourceIcon}
+              accessible
+              accessibilityLabel={sourceIcon.accessibilityLabel}
+            >
+              {sourceIcon.library === 'feather' ? (
+                <Feather
+                  name={sourceIcon.name}
+                  size={TRANSACTION_SOURCE_ICON_SIZE}
+                  color={colors.textMuted}
+                />
+              ) : (
+                <Ionicons
+                  name={sourceIcon.name}
+                  size={TRANSACTION_SOURCE_ICON_SIZE}
+                  color={colors.textMuted}
+                />
+              )}
+            </View>
           ) : null}
         </View>
       </View>
@@ -413,5 +443,9 @@ const styles = StyleSheet.create({
     color: colors.accentPurple,
     marginTop: space[2],
     textAlign: 'right',
+  },
+  sourceIcon: {
+    marginTop: space[6],
+    opacity: 0.92,
   },
 });

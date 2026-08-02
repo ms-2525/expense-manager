@@ -1,0 +1,224 @@
+import {
+  CATCH_UP_CANDIDATE_CAP,
+  listAllCatchUpCandidates,
+  listCatchUpCandidatesForTemplate,
+  nextDueAfterResolve,
+  type RecurringTemplateSchedule,
+} from '@/domain/recurring';
+
+function baseTemplate(
+  overrides: Partial<RecurringTemplateSchedule> = {},
+): RecurringTemplateSchedule {
+  return {
+    id: 't1',
+    name: 'Rent',
+    isActive: true,
+    type: 'expense',
+    pattern: 'monthly_once',
+    monthDay: 1,
+    weeklyWeekday: null,
+    weeklyDaysMask: null,
+    annualMonth: null,
+    annualDay: null,
+    startDate: '2026-01-01',
+    endDate: null,
+    nextDueDate: null,
+    incomeAmountMinor: 0,
+    expenseAmountMinor: 15_000_00,
+    transferAmountMinor: 0,
+    outflowAccountId: 'acc1',
+    inflowAccountId: null,
+    categoryId: 'cat1',
+    subcategoryId: null,
+    paymentModeId: null,
+    payeeId: null,
+    remarks: null,
+    cashbackPercentBp: 0,
+    ...overrides,
+  };
+}
+
+describe('listCatchUpCandidatesForTemplate', () => {
+  it('returns empty for inactive templates', () => {
+    const t = baseTemplate({ isActive: false, nextDueDate: '2026-01-01' });
+    expect(listCatchUpCandidatesForTemplate(t, '2026-06-01')).toEqual([]);
+  });
+
+  it('uses scheduled dates not open date (monthly rent)', () => {
+    const t = baseTemplate({
+      startDate: '2026-01-01',
+      nextDueDate: '2026-01-01',
+      monthDay: 1,
+    });
+    // Open on 15 Mar → Jan, Feb, Mar 1st only
+    const c = listCatchUpCandidatesForTemplate(t, '2026-03-15');
+    expect(c.map((x) => x.scheduledDate)).toEqual([
+      '2026-01-01',
+      '2026-02-01',
+      '2026-03-01',
+    ]);
+    expect(c.every((x) => x.templateId === 't1')).toBe(true);
+  });
+
+  it('caps at 24 candidates per template', () => {
+    const t = baseTemplate({
+      pattern: 'daily',
+      startDate: '2026-01-01',
+      nextDueDate: '2026-01-01',
+    });
+    const c = listCatchUpCandidatesForTemplate(t, '2026-12-31');
+    expect(c).toHaveLength(CATCH_UP_CANDIDATE_CAP);
+    expect(c[0]!.scheduledDate).toBe('2026-01-01');
+    expect(c[23]!.scheduledDate).toBe('2026-01-24');
+  });
+
+  it('respects end_date', () => {
+    const t = baseTemplate({
+      pattern: 'daily',
+      startDate: '2026-01-01',
+      nextDueDate: '2026-01-01',
+      endDate: '2026-01-03',
+    });
+    const c = listCatchUpCandidatesForTemplate(t, '2026-01-10');
+    expect(c.map((x) => x.scheduledDate)).toEqual([
+      '2026-01-01',
+      '2026-01-02',
+      '2026-01-03',
+    ]);
+  });
+
+  it('starts from nextDueDate cursor (after cancel/accept)', () => {
+    const t = baseTemplate({
+      pattern: 'daily',
+      startDate: '2026-01-01',
+      nextDueDate: '2026-01-05',
+    });
+    const c = listCatchUpCandidatesForTemplate(t, '2026-01-07');
+    expect(c.map((x) => x.scheduledDate)).toEqual([
+      '2026-01-05',
+      '2026-01-06',
+      '2026-01-07',
+    ]);
+  });
+
+  it('weekly multi generates matching weekdays only', () => {
+    // Mon+Wed mask = 5
+    const t = baseTemplate({
+      pattern: 'weekly_multi',
+      weeklyDaysMask: 5,
+      monthDay: null,
+      startDate: '2026-03-16', // Mon
+      nextDueDate: '2026-03-16',
+    });
+    const c = listCatchUpCandidatesForTemplate(t, '2026-03-25');
+    expect(c.map((x) => x.scheduledDate)).toEqual([
+      '2026-03-16',
+      '2026-03-18',
+      '2026-03-23',
+      '2026-03-25',
+    ]);
+  });
+
+  it('monthly day-31 uses last day of short months in candidates', () => {
+    const t = baseTemplate({
+      pattern: 'monthly_once',
+      monthDay: 31,
+      startDate: '2026-01-31',
+      nextDueDate: '2026-01-31',
+    });
+    const c = listCatchUpCandidatesForTemplate(t, '2026-04-01');
+    expect(c.map((x) => x.scheduledDate)).toEqual([
+      '2026-01-31',
+      '2026-02-28',
+      '2026-03-31',
+    ]);
+  });
+
+  it('does not yield future dates past today', () => {
+    const t = baseTemplate({
+      pattern: 'daily',
+      startDate: '2026-01-01',
+      nextDueDate: '2026-01-10',
+    });
+    const c = listCatchUpCandidatesForTemplate(t, '2026-01-10');
+    expect(c.map((x) => x.scheduledDate)).toEqual(['2026-01-10']);
+  });
+
+  it('excludes skip_dates so Cancel mid-list does not re-prompt', () => {
+    const t = baseTemplate({
+      pattern: 'daily',
+      startDate: '2026-01-01',
+      nextDueDate: '2026-01-01',
+      skipDates: ['2026-01-02'],
+    });
+    const c = listCatchUpCandidatesForTemplate(t, '2026-01-03');
+    expect(c.map((x) => x.scheduledDate)).toEqual([
+      '2026-01-01',
+      '2026-01-03',
+    ]);
+  });
+});
+
+describe('listAllCatchUpCandidates', () => {
+  it('merges templates sorted by date', () => {
+    const a = baseTemplate({
+      id: 'a',
+      name: 'A',
+      pattern: 'daily',
+      nextDueDate: '2026-01-02',
+      startDate: '2026-01-01',
+    });
+    const b = baseTemplate({
+      id: 'b',
+      name: 'B',
+      pattern: 'daily',
+      nextDueDate: '2026-01-01',
+      startDate: '2026-01-01',
+    });
+    const all = listAllCatchUpCandidates([a, b], '2026-01-02');
+    expect(all.map((x) => `${x.templateId}:${x.scheduledDate}`)).toEqual([
+      'b:2026-01-01',
+      'a:2026-01-02',
+      'b:2026-01-02',
+    ]);
+  });
+});
+
+describe('nextDueAfterResolve', () => {
+  it('returns earliest remaining when more candidates in session', () => {
+    const t = baseTemplate({ pattern: 'daily', nextDueDate: '2026-01-01' });
+    expect(
+      nextDueAfterResolve({
+        template: t,
+        resolvedDate: '2026-01-01',
+        remainingScheduledDates: ['2026-01-03', '2026-01-02'],
+      }),
+    ).toBe('2026-01-02');
+  });
+
+  it('advances past resolved when none remain (no re-prompt)', () => {
+    const t = baseTemplate({ pattern: 'daily', nextDueDate: '2026-01-01' });
+    expect(
+      nextDueAfterResolve({
+        template: t,
+        resolvedDate: '2026-01-05',
+        remainingScheduledDates: [],
+      }),
+    ).toBe('2026-01-06');
+  });
+
+  it('returns null when next would pass end_date', () => {
+    const t = baseTemplate({
+      pattern: 'daily',
+      endDate: '2026-01-05',
+      nextDueDate: '2026-01-05',
+    });
+    expect(
+      nextDueAfterResolve({
+        template: t,
+        resolvedDate: '2026-01-05',
+        remainingScheduledDates: [],
+      }),
+    ).toBeNull();
+  });
+});

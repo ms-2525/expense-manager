@@ -19,5 +19,5 @@ export function buildExportFileName(at: Date = new Date()): string {
 
 /** Official template download name (stable, no wall-clock stamp). */
 export function buildTemplateFileName(): string {
-  return 'Expanager_import_template.xlsx';
+  return 'ExpenseManager_import_template.xlsx';
 }

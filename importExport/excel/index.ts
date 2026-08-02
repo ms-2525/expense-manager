@@ -1,12 +1,26 @@
 /**
- * Excel import / export public seams (ticket 09).
+ * Excel import / export public seams (ticket 09 + §14 masters).
  *
- * 1. validateImport — headers, cap, Zod/domain, masters, freemium (no writes)
- * 2. commitImport — transactional insert, Excel Import status, new T-ids
- * 3. buildExportWorkbook + buildExportFileName — full backup share
+ * 1. validateImport / commitImport — transactions
+ * 2. validateMastersImport / commitMastersImport — create-missing masters (+ Icon)
+ * 3. buildExportWorkbook (+ optional masters sheets) / template
  */
 
-export { IMPORT_HEADERS, MAX_IMPORT_DATA_ROWS, EXPORT_HEADERS } from './headers';
+export {
+  IMPORT_HEADERS,
+  MAX_IMPORT_DATA_ROWS,
+  EXPORT_HEADERS,
+  joinExportList,
+} from './headers';
+export {
+  MASTER_SHEET_NAMES,
+  CATEGORIES_HEADERS,
+  SUBCATEGORIES_HEADERS,
+  NAMED_ICON_MASTER_HEADERS,
+  TAGS_HEADERS,
+  CASHBACK_RATES_HEADERS,
+  MAX_MASTER_SHEET_ROWS,
+} from './masterHeaders';
 export {
   buildExportFileName,
   buildTemplateFileName,
@@ -19,11 +33,28 @@ export {
 } from './exportCounts';
 export { validateImport, type RawImportSheet } from './validateImport';
 export { commitImport } from './commitImport';
+export {
+  validateMastersImport,
+  type MasterCreateCandidate,
+  type MastersImportContext,
+  type RawMasterSheet,
+  type ValidateMastersImportResult,
+} from './validateMastersImport';
+export {
+  commitMastersImport,
+  type CommitMastersImportResult,
+} from './commitMastersImport';
 export { buildTemplateWorkbook } from './templateWorkbook';
 export {
   buildExportWorkbook,
   type ExportNameMaps,
+  type BuildExportWorkbookOptions,
 } from './exportWorkbook';
+export {
+  appendMasterSheets,
+  masterTypeExportLabel,
+  type MasterExportPayload,
+} from './exportMasters';
 export { rawSheetFromWorkbook } from './parseWorkbook';
 export {
   loadWorkbookFromUri,

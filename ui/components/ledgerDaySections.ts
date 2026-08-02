@@ -17,6 +17,8 @@ export type LedgerDaySectionLine = {
 };
 
 export type LedgerDaySection<T extends LedgerDaySectionLine> = {
+  /** Stable SectionList key — ISO date keeps headers mounted when sections merge. */
+  key: string;
   title: string;
   dateIso: string;
   totals: LedgerPeriodTotals;
@@ -49,6 +51,7 @@ export function buildDaySections<T extends LedgerDaySectionLine>(
       withWeekday: true,
     });
     return {
+      key: dateIso,
       title,
       dateIso,
       totals: dayTotals.get(dateIso) ?? emptyLedgerPeriodTotals(),

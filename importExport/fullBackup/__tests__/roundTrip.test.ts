@@ -1,0 +1,373 @@
+/**
+ * Round-trip serialize → parse → commitRestore on an in-memory table store.
+ */
+
+import { commitRestore } from '../commitRestore';
+import { parseBackupFile } from '../parseBackup';
+import { serializeBackup, stringifyBackup } from '../serializeBackup';
+import type { AppDatabase } from '@/storage/local';
+
+jest.mock('expo-crypto', () => ({
+  randomUUID: jest.fn(() => 'uuid-test'),
+}));
+
+jest.mock('@/storage/local', () => {
+  const actual = jest.requireActual('@/storage/local/schema') as {
+    SCHEMA_VERSION: number;
+  };
+  return {
+    SCHEMA_VERSION: actual.SCHEMA_VERSION,
+    runDbWrite: async <T>(task: () => Promise<T>) => task(),
+    withDbTransaction: async (
+      _db: unknown,
+      task: () => Promise<void>,
+    ) => {
+      await task();
+    },
+  };
+});
+
+type Row = Record<string, unknown>;
+
+function createTableStore(seed: Record<string, Row[]>) {
+  const store: Record<string, Row[]> = Object.fromEntries(
+    Object.entries(seed).map(([k, v]) => [k, v.map((r) => ({ ...r }))]),
+  );
+
+  const db = {
+    getAllAsync: jest.fn(async (sql: string, ...params: unknown[]) => {
+      const m = sql.match(/FROM\s+(\w+)/i);
+      if (!m) return [];
+      const table = m[1]!;
+      const rows = store[table] ?? [];
+      if (sql.includes('WHERE id = ?')) {
+        return rows.filter((r) => r.id === params[0]);
+      }
+      if (sql.includes('WHERE user_id = ?')) {
+        return rows.filter((r) => r.user_id === params[0]);
+      }
+      return rows;
+    }),
+    runAsync: jest.fn(async (sql: string, ...params: unknown[]) => {
+      if (sql.startsWith('DELETE FROM')) {
+        const m = sql.match(/DELETE FROM (\w+)/i);
+        const table = m?.[1];
+        if (!table) return { changes: 0, lastInsertRowId: 0 };
+        const uid = params[0];
+        store[table] = (store[table] ?? []).filter((r) => r.user_id !== uid);
+        return { changes: 1, lastInsertRowId: 0 };
+      }
+      if (sql.startsWith('UPDATE user_profile')) {
+        const cols = [
+          'data_mode',
+          'email',
+          'display_name',
+          'currency_symbol',
+          'currency_code',
+          'fy_start_month',
+          'home_period_type',
+          'home_period_custom_start',
+          'home_period_custom_end',
+          'home_period_anchor',
+          'pin_hash',
+          'lifetime_creates_used',
+          'lifetime_creates_limit',
+          'plan_tier',
+          'next_display_txn_seq',
+          'date_display_format',
+          'amount_display_format',
+          'time_display_format',
+          'created_at',
+          'updated_at',
+        ];
+        const id = params[params.length - 1];
+        const row = (store.user_profile ?? []).find((r) => r.id === id);
+        if (row) {
+          cols.forEach((c, i) => {
+            row[c] = params[i];
+          });
+        }
+        return { changes: 1, lastInsertRowId: 0 };
+      }
+      if (sql.startsWith('INSERT INTO')) {
+        const m = sql.match(/INSERT INTO (\w+) \(([^)]+)\)/);
+        if (!m) return { changes: 0, lastInsertRowId: 0 };
+        const table = m[1]!;
+        const cols = m[2]!.split(',').map((s) => s.trim());
+        const row: Row = {};
+        cols.forEach((c, i) => {
+          row[c] = params[i];
+        });
+        if (!store[table]) store[table] = [];
+        store[table].push(row);
+        return { changes: 1, lastInsertRowId: 0 };
+      }
+      return { changes: 0, lastInsertRowId: 0 };
+    }),
+    execAsync: jest.fn(async () => undefined),
+  };
+
+  return { db: db as unknown as AppDatabase, store };
+}
+
+describe('serializeBackup → commitRestore round-trip', () => {
+  it('restores transactions, masters, attachments metadata; clears pin; recalc freemium', async () => {
+    const deviceUser = 'device-user';
+    const { db, store } = createTableStore({
+      user_profile: [
+        {
+          id: deviceUser,
+          data_mode: 'offline',
+          email: null,
+          display_name: null,
+          currency_symbol: '₹',
+          currency_code: 'INR',
+          fy_start_month: 4,
+          home_period_type: 'month',
+          home_period_custom_start: null,
+          home_period_custom_end: null,
+          home_period_anchor: null,
+          pin_hash: 'old-pin',
+          lifetime_creates_used: 1,
+          lifetime_creates_limit: 100,
+          plan_tier: 'free',
+          next_display_txn_seq: 2,
+          date_display_format: 'DD-MM-YYYY',
+          amount_display_format: 'indian',
+          time_display_format: '24h',
+          created_at: '2026-01-01T00:00:00.000Z',
+          updated_at: '2026-01-01T00:00:00.000Z',
+        },
+      ],
+      account_types: [
+        {
+          user_id: deviceUser,
+          name: 'Bank',
+          is_system: 0,
+          is_credit_card: 0,
+          sort_order: 0,
+          created_at: 't',
+          updated_at: 't',
+        },
+      ],
+      accounts: [
+        {
+          id: 'acc-1',
+          user_id: deviceUser,
+          name: 'Cash',
+          type: 'Bank',
+          opening_balance_minor: 0,
+          opening_as_of_date: '2026-01-01',
+          credit_limit_minor: null,
+          billing_cycle_day: null,
+          payment_due_day: null,
+          color_hex: null,
+          icon: null,
+          sort_order: 0,
+          is_archived: 0,
+          created_at: 't',
+          updated_at: 't',
+        },
+      ],
+      master_scope_settings: [],
+      categories: [],
+      subcategories: [],
+      payment_modes: [],
+      tags: [],
+      payees: [],
+      cashback_rates: [],
+      recurring_templates: [],
+      transactions: [
+        {
+          id: 'tx-1',
+          user_id: deviceUser,
+          display_id: 'T-000001',
+          transaction_date: '2026-08-01',
+          transaction_time: null,
+          sort_key: 1,
+          type: 'expense',
+          income_amount_minor: 0,
+          expense_amount_minor: 100,
+          transfer_amount_minor: 0,
+          outflow_account_id: 'acc-1',
+          inflow_account_id: null,
+          category_id: null,
+          subcategory_id: null,
+          payment_mode_id: null,
+          payee_id: null,
+          remarks: null,
+          cashback_percent_bp: 0,
+          linked_transaction_id: null,
+          is_reconciled: 0,
+          status: 'manual',
+          sms_body: null,
+          recurring_template_id: null,
+          created_at: 't',
+          updated_at: 't',
+        },
+      ],
+      transaction_tags: [],
+      transaction_attachments: [
+        {
+          id: 'att-1',
+          user_id: deviceUser,
+          transaction_id: 'tx-1',
+          original_filename: 'receipt.jpg',
+          content_type: 'image/jpeg',
+          byte_size: 2048,
+          storage_key: 'attachments/att-1',
+          created_at: 't',
+          updated_at: 't',
+        },
+      ],
+      sms_helper_settings: [
+        {
+          user_id: deviceUser,
+          expense_keywords_json: '["debited"]',
+          income_keywords_json: '[]',
+          skip_keywords_json: '[]',
+          currency_keywords_json: '[]',
+          merchant_keywords_json: '[]',
+          balance_keywords_json: '[]',
+          exclude_account_numbers_json: '[]',
+          updated_at: 't',
+        },
+      ],
+      sms_account_keywords: [],
+      sms_fingerprint_state: [
+        {
+          id: 'fp-1',
+          user_id: deviceUser,
+          fingerprint: 'x',
+          state: 'cancelled',
+          transaction_id: null,
+          updated_at: 't',
+        },
+      ],
+      device_session: [],
+      sms_sync_state: [],
+    });
+
+    const file = await serializeBackup(db, deviceUser);
+    expect(file.tables.transaction_attachments).toHaveLength(1);
+    expect(
+      Object.prototype.hasOwnProperty.call(file.tables, 'sms_fingerprint_state'),
+    ).toBe(false);
+    expect(file.counts.attachments).toBe(1);
+    expect(file.counts.attachmentsBytes).toBe(2048);
+    expect(JSON.stringify(file)).not.toMatch(/base64|binary/i);
+
+    // Mutate live DB so restore must replace
+    store.transactions = [];
+    store.transaction_attachments = [];
+    store.accounts = [
+      {
+        id: 'acc-old',
+        user_id: deviceUser,
+        name: 'Old',
+        type: null,
+        opening_balance_minor: 0,
+        opening_as_of_date: '2026-01-01',
+        credit_limit_minor: null,
+        billing_cycle_day: null,
+        payment_due_day: null,
+        color_hex: null,
+        icon: null,
+        sort_order: 0,
+        is_archived: 0,
+        created_at: 't',
+        updated_at: 't',
+      },
+    ];
+    store.user_profile![0]!.pin_hash = 'should-clear';
+    store.user_profile![0]!.lifetime_creates_used = 0;
+    store.sms_fingerprint_state = [
+      {
+        id: 'fp-keep?',
+        user_id: deviceUser,
+        fingerprint: 'y',
+        state: 'cancelled',
+        transaction_id: null,
+        updated_at: 't',
+      },
+    ];
+
+    const raw = stringifyBackup(file);
+    const parsed = parseBackupFile(raw);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+
+    await commitRestore(db, deviceUser, parsed.file);
+
+    expect(store.accounts).toHaveLength(1);
+    expect(store.accounts![0]!.name).toBe('Cash');
+    expect(store.transactions).toHaveLength(1);
+    expect(store.transaction_attachments).toHaveLength(1);
+    expect(store.transaction_attachments![0]!.id).toBe('att-1');
+    expect(store.user_profile![0]!.pin_hash).toBeNull();
+    expect(store.user_profile![0]!.lifetime_creates_used).toBe(1);
+    expect(store.user_profile![0]!.next_display_txn_seq).toBe(2);
+    expect(store.sms_helper_settings).toHaveLength(1);
+    expect(store.sms_fingerprint_state).toHaveLength(0);
+  });
+
+  it('accepts older backups without attachments key', async () => {
+    const deviceUser = 'device-user';
+    const { db, store } = createTableStore({
+      user_profile: [
+        {
+          id: deviceUser,
+          data_mode: 'offline',
+          email: null,
+          display_name: null,
+          currency_symbol: '₹',
+          currency_code: 'INR',
+          fy_start_month: 4,
+          home_period_type: 'month',
+          home_period_custom_start: null,
+          home_period_custom_end: null,
+          home_period_anchor: null,
+          pin_hash: null,
+          lifetime_creates_used: 0,
+          lifetime_creates_limit: 100,
+          plan_tier: 'free',
+          next_display_txn_seq: 1,
+          date_display_format: 'DD-MM-YYYY',
+          amount_display_format: 'indian',
+          time_display_format: '24h',
+          created_at: 't',
+          updated_at: 't',
+        },
+      ],
+      account_types: [],
+      accounts: [],
+      master_scope_settings: [],
+      categories: [],
+      subcategories: [],
+      payment_modes: [],
+      tags: [],
+      payees: [],
+      cashback_rates: [],
+      recurring_templates: [],
+      transactions: [],
+      transaction_tags: [],
+      transaction_attachments: [],
+      sms_helper_settings: [],
+      sms_account_keywords: [],
+      sms_fingerprint_state: [],
+      device_session: [],
+      sms_sync_state: [],
+    });
+
+    const file = await serializeBackup(db, deviceUser);
+    delete file.tables.transaction_attachments;
+    file.counts.attachments = 0;
+    file.counts.attachmentsBytes = 0;
+
+    const parsed = parseBackupFile(stringifyBackup(file));
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    await commitRestore(db, deviceUser, parsed.file);
+    expect(store.transaction_attachments ?? []).toHaveLength(0);
+  });
+});

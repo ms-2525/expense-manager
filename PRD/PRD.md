@@ -2,10 +2,10 @@
 
 **Product:** Personal Expense / Finance Manager (working title)  
 **Audience:** Individuals — salaried and personal finance users (**not** businesses)  
-**Document version:** 4.19  
-**Status:** **Phase A implementation in progress** — stack locked; schema + UI system (§27–§28) cover accounts E2E, display prefs, payment grace, form chrome, **user-managed account types**, **accounts as Masters**, **all master manage lists** (categories + grouped subcategories, payment modes, tags, payees, cashback rates), **unified emoji icons** (accounts + masters via `EmojiIconField`), **select fields + toggles**, **user-controlled list order** (A→Z = plan → paint → same dense reorder as drag), **amount calculator entry** (product rule; full calculator screen not yet shipped), **clean Settings IA** (incl. **Intelligence** group), **library-first UI**, **soft semantic footers**, **WarningDialog** + **CenteredOverlay**, **deep domain/storage seams** (§6.3–§6.4), and **tab bar Home · Transactions · Settings**. Prototype HTML remains throwaway. **As-built inventory:** `docs/IMPLEMENTATION.md`. **As-built UI theme:** `docs/UI.md`. **SMS** product-locked in `PRD/PRD-sms.md` (Phase B).  
+**Document version:** 4.22  
+**Status:** **Phase A implementation in progress** — stack locked; schema + UI system (§27–§28) cover accounts E2E, display prefs, payment grace, form chrome, **user-managed account types**, **accounts as Masters**, **all master manage lists**, **unified emoji icons**, **select fields + toggles**, **user-controlled list order**, **amount calculator entry** (product rule; full calculator screen not yet shipped), **clean Settings IA**, **library-first UI**, **soft semantic footers**, **WarningDialog** + **CenteredOverlay**, **deep domain/storage seams**, and **tab bar Home · Transactions · Settings**. **Excel §14 is product-complete** (masters + separate **Icon** column, split Import transactions / Import masters, export Include masters toggle default off, full export Data columns, product name **Expense Manager** only). UI prototype: `prototype/excel-masters/`. Samples: `docs/samples/ExpenseManager-excel-template-v4.21.xlsx`. Implementation ticket: `.scratch/phase-a/issues/17-excel-masters-import-export.md`. As-built inventory: `docs/IMPLEMENTATION.md` §5.4a. **SMS:** `PRD/PRD-sms.md`.  
 **Author:** Product owner (non-coder) + AI-assisted specification  
-**Supersedes:** old `AI_Personal_Finance_OS_PRD_V2.docx` (removed; historical only); earlier drafts v4.0–v4.18 of this file  
+**Supersedes:** old `AI_Personal_Finance_OS_PRD_V2.docx` (removed; historical only); earlier drafts v4.0–v4.21 of this file  
 
 
 **How this document is written (skills applied):**
@@ -24,10 +24,10 @@
 | Rule | Decision |
 |------|----------|
 | Structure | **One master PRD** (this file) for Phase A core + cross-cutting rules |
-| Satellite PRDs | **Allowed for Phase B+ features** that would bloat this file. Canonical SMS feature: **`PRD/PRD-sms.md`**. Master remains source for money, freemium, form validation, Phase A schema; satellite owns feature-specific behaviour and points back here |
+| Satellite PRDs | **Allowed for Phase B+ features** that would bloat this file. Canonical SMS: **`PRD/PRD-sms.md`**. Canonical transaction file attachments: **`PRD/PRD-attachments.md`**. Master remains source for money, freemium, form validation, Phase A schema; satellite owns feature-specific behaviour and points back here |
 | Phases | Roadmap in this document; deep feature specs may live in satellites linked from §8 / §26 |
 | Coding | **Do not start** until owner explicitly approves |
-| Conflicts (product intent) | **This PRD wins** over chat memory or old v2 docx for core ledger rules. For SMS-only behaviour, **`PRD/PRD-sms.md` wins** |
+| Conflicts (product intent) | **This PRD wins** over chat memory or old v2 docx for core ledger rules. For SMS-only behaviour, **`PRD/PRD-sms.md` wins**. For transaction **file** attachments, **`PRD/PRD-attachments.md` wins** |
 | Conflicts (what ships now) | **Code + `docs/IMPLEMENTATION.md`** describe as-built; if as-built ≠ PRD, close the gap or amend the PRD — do not leave silent drift |
 | Vague requests later | Re-clarify against this PRD (and the relevant satellite) before coding (no silent assumptions) |
 | Database | **§27** is the canonical table/column list for Phase A (SQLite + Supabase). SMS columns/status values are specified in `PRD/PRD-sms.md` and merged into §27 when the SMS slice ships |
@@ -70,7 +70,7 @@ Feature is not done until **(a)** code works, **(b)** tests if required, and **(
 Build a **mobile-first personal finance app** for individuals with:
 
 - Trustworthy **running balances** (per line, recalculated after changes)
-- First-class **Excel import/export** on Android (template, all-or-nothing, preview)
+- First-class **Excel import/export** on Android (template; split transaction vs masters import; export with optional masters; all-or-nothing per import action; preview)
 - **Recurring** templates with catch-up on correct dates
 - **Master data** (categories, subcategories, payment modes, tags, payee/payer) with **Global or Account-wise scope per type**
 - **Reconciliation** checkbox (marker only)
@@ -422,13 +422,13 @@ Mode, auth, accounts, masters+scope, transactions+balances, transfers, refunds+l
 
 ### Phase C — Analysis
 
-Charts, **CC statement visualization only**, attachments optional, budgets.
+Charts, **CC statement visualization only**, attachments optional (product-locked in **`PRD/PRD-attachments.md`**), budgets.
 
 ### Phase B — Intelligence
 
 | Slice | Spec | Notes |
 |-------|------|--------|
-| **SMS transaction helper (Android)** | **`PRD/PRD-sms.md`** (canonical) | Expanager-style: Settings → SMS Helper keywords; Home + account SMS lists; live notify → Add form; amount/date/account pre-fill; full SMS attached; same form as manual; `status = sms` |
+| **SMS transaction helper (Android)** | **`PRD/PRD-sms.md`** (canonical) | Settings → SMS Helper keywords; Home + account SMS lists; live notify → Add form; amount/date/account pre-fill; full SMS attached; same form as manual; `status = sms` |
 | AI quick-add | TBD later | Not specified in SMS PRD |
 | Chat | TBD later | — |
 
@@ -436,7 +436,8 @@ Charts, **CC statement visualization only**, attachments optional, budgets.
 
 ### Later cross-cutting
 
-Master Excel import, web UI, multi-device edit, offline-edit outbox, drag reorder same-day.
+Web UI, multi-device edit, offline-edit outbox, drag reorder same-day.  
+**(Excel masters import/export product-locked in §14 — implement when owner prioritises.)**
 
 ---
 
@@ -1034,40 +1035,169 @@ On app open / due processing:
 
 ### 13.7 Excel
 
-Does not create templates.
+Recurring **templates** are not created or changed by Excel.  
+Excel **may** create-missing **global masters** via **Import masters** (§14.6). Transaction import still does not invent masters.
 
 ---
 
 ## 14. Excel import / export
 
+**UI / flow reference (product-locked):** `prototype/excel-masters/` (throwaway HTML; decisions live here).  
+**Format sample workbooks (keep in sync with §14.4.1 + §14.7):**  
+- `docs/samples/ExpenseManager-excel-template-v4.21.xlsx` — **documented** file: on each data/master sheet, **row 1 = Export? Yes/No**, **row 2 = Import? Yes/No**, **row 3 = headers**, row 4+ = samples (see `docs/samples/README-excel-masters-sample.md`).  
+- `docs/samples/ExpenseManager-excel-template-import-ready-v4.21.xlsx` — **import-ready** (headers on row 1 only).  
+**Official Download template (in app):** `buildTemplateWorkbook()` — import-ready shape only (Instructions + six master sheets with **Icon** where applicable + Data; **no** legend rows — headers on row 1).  
+**As-built:** `docs/IMPLEMENTATION.md` §5.4a — transaction import/export shipped; export Data columns expanded; **Include masters** export toggle + master sheets with Icon; multi-sheet template; `validateMastersImport` / `commitMastersImport` seams. **Import masters** hub card / full wizard UI still open.
+
 ### 14.1 Scope
 
-Phase A: **transactions only**. Later: master bulk import.
+| In Excel | Out of Excel (use Full backup / Settings) |
+|----------|-------------------------------------------|
+| **Transactions** (sheet name **`Transactions`**) | Accounts, account types |
+| **Global masters only:** categories, subcategories, payment modes, tags, payees, cashback rates | Master **scope** settings, prefs, recurring, SMS keywords |
+| **Export-only columns on Transactions:** reconciled, time, running balances, SMS text, cashback amount (calculated), attachment names/size, timestamps, status, transaction id | Attachment **file contents** (use Attachments zip / Full backup story) |
 
-### 14.2 Export
+- One official **workbook shape** (multiple sheets).  
+- **Two independent import entry points** (transactions vs masters) — each button only reads its sheets.  
+- Unknown / random sheet names are **ignored** (not an error).  
+- Full app clone remains **Full backup** (`.embackup`), not Excel.
 
-- **All** transactions every time.  
-- `.xlsx`; Android share.  
-- Dates `YYYY-MM-DD`.  
-- Include: display id, all business fields, **Reconciled**, optional running balance columns for readability.  
+### 14.2 Settings hub (Excel)
 
-### 14.3 Import wizard (workflow)
+Path: **Settings → Data → Backup & Restore → Excel**.
 
-1. Download official template (Instructions sheet + Data sheet + 1 sample row).  
-2. User fills file (often on laptop).  
-3. Pick file in app (≤ **1000** data rows).  
-4. Validate every row (Zod/schema + domain rules).  
-5. Errors → **block all**; show count + **few examples** with **column names**.  
-6. OK → **preview** → user confirms → insert all → assign `T-…` → recalc balances → status `manual`.  
-7. All-or-nothing.  
+| Control | Behaviour |
+|---------|-----------|
+| Header **Download template** | **One** template only: Instructions + all master sheets + **Transactions** (sample rows). Same sheet names + headers as §14.6–§14.8. |
+| **Import transactions** | Wizard: only processes sheet **`Transactions`**. Ignores master sheets and unknown sheets. |
+| **Import masters** | Wizard: only processes the **six master sheets** (each if present). Ignores **`Transactions`** and unknown sheets. |
+| **Export** | Summary → share. Always exports all transactions on sheet **`Transactions`**. Toggle **Include masters** default **OFF**; when ON, appends global master sheets. |
 
-### 14.4 Dates
+### 14.3 Sheet recognition
 
-- Accept Excel real dates and text `YYYY-MM-DD`.  
-- Reject ambiguous text-only regional dates.  
-- Template instructs: format cells as date `YYYY-MM-DD`.  
+A sheet is processed only when **both** are true:
 
-### 14.5 Canonical import headers (Data sheet)
+1. **Sheet name** matches the official name exactly (after trim).  
+2. **Row 1** column headers match the official header strings exactly (after trim per cell).
+
+Missing optional sheets are fine. Wrong headers on a present official sheet → validation error for that import action.
+
+### 14.4 Export
+
+- **All** transactions every time (no date/account filters).  
+- `.xlsx`; Android system share.  
+- Dates `YYYY-MM-DD`. Time: stored clock string (typically `HH:mm` 24h storage); blank if none.  
+- File name stamp: `all_transactions_export_YYYY-MM-DD_HH-MM.xlsx` (24h local; not Settings date format).  
+- **One** transactions sheet only — name **`Transactions`** (not `Data`; not a second “export example” sheet).  
+- **Include masters** toggle (**default OFF**):  
+  - **OFF** — **Transactions** sheet only (export columns §14.4.1).  
+  - **ON** — master sheets first (§14.7, including **Icon** where schema has icons), then **Transactions**.  
+- **Account-wise** master type while toggle ON: that type’s sheet is still present but **empty body** (headers only). Export **summary informs** the user which types were skipped because they are Account-wise.  
+- Global export rows only for types that are Global.
+
+#### 14.4.1 Export Transactions sheet columns (canonical order)
+
+Exact header strings on export sheet **`Transactions`** (import template uses the smaller set in §14.8 on the **same sheet name**):
+
+| Header | Source | Notes |
+|--------|--------|--------|
+| Transaction Id | `display_id` | User-facing id e.g. `T-000042`. **Not** internal UUID (product: human ids only) |
+| Date | `transaction_date` | `YYYY-MM-DD` |
+| Time | `transaction_time` | Blank if null |
+| Type | type | Income / Expense / Transfer |
+| Income Amount | amount | Display decimals; blank if 0 |
+| Expense Amount | amount | Display decimals; blank if 0 |
+| Transfer Amount | amount | Display decimals; blank if 0 |
+| Outflow Account | name | |
+| Outflow Running Balance | **calculated** | Balance of the **outflow** account **after** this transaction (same domain engine as ledger). Blank if no outflow account (e.g. pure income). Display decimals. **Export only** |
+| Inflow Account | name | |
+| Inflow Running Balance | **calculated** | Balance of the **inflow** account **after** this transaction. Blank if no inflow account (e.g. pure expense). Transfer fills **both** balance columns. **Export only** |
+| Category | name | |
+| Subcategory | name | |
+| Payment Mode | name | |
+| Tags | tag names | **Comma-separated** with space after comma: `Tag1, Tag2` (export). Import accepts comma **or** semicolon (§14.8) |
+| Payee Payer | name | |
+| Remarks | text | |
+| Cashback Percent | `cashback_percent_bp` | Display percent; blank if 0 |
+| Cashback Amount | **calculated** | Domain cashback amount from % × primary amount (not stored as authority). Blank if 0. **Export only** — not accepted on import |
+| Linked Transaction Id | linked `display_id` | `T-######` of linked row if set |
+| Reconciled | `is_reconciled` | `Yes` / `No` |
+| Status | status | e.g. Manual, Excel Import, SMS, Recurring |
+| SMS Text | `sms_body` | Full SMS body when present; blank otherwise. **Export only** |
+| Attachments | attachment `original_filename`s | **Comma-separated** with space: `receipt.jpg, bill.pdf`. Order = app list order. Blank if none. **Names only** — not file contents. **Export only** |
+| Attachment Size (MB) | sum of `byte_size` | **Total size of all attachments on that transaction**, always in **MB with two decimal places** (e.g. `0.22`, `1.50`) even when the total is only KB/bytes. 1 MB = 1024×1024 bytes. Blank if none. Not per-file sizes; not file contents in the xlsx. **Export only** |
+| Created At | `created_at` | ISO timestamp when row was first saved. **Export only** |
+| Updated At | `updated_at` | ISO timestamp of last edit. **Export only** |
+
+**Import does not apply** any export-only columns (running balances, cashback amount, reconciled, SMS text, attachments metadata, timestamps, transaction id, status, time, etc.).
+
+#### 14.4.2 Intentionally not on Excel export
+
+| Omitted | Why |
+|---------|-----|
+| Internal UUID (`id`) | Hidden technical key; use **Transaction Id** (`T-######`) |
+| User id | Single-user personal app |
+| Sort key | Internal same-day ordering |
+| Recurring template id | Internal FK; **Status** = Recurring is enough for most CA use |
+| Attachment **file contents** | Excel carries **names + total bytes only**; restore bytes via Attachments zip / Full backup |
+| Per-file byte sizes | Only **total** Attachment Size (MB) per transaction (sum across all files on that row) |
+| Account type / master sort order | Not on transaction row; masters export uses **Name + Icon** (where schema has icon) |
+
+Running balances are **recalculated** on export from opening + ordered ledger (not stored columns).
+
+### 14.5 Import — transactions (`Import transactions`)
+
+Workflow (unchanged product shape from ticket 09; sheet name **`Transactions`**):
+
+1. Pick `.xlsx` (system picker).  
+2. Load workbook; find sheet **`Transactions`** only (legacy sheet name `Data` may be accepted once for older files).  
+3. Cap: ≤ **1000** data rows.  
+4. Validate every row (Zod + domain). Masters on the row must **already exist** by name in scope (this button **never** creates masters).  
+5. Any error → **import no transactions** (all-or-nothing). Show count + few examples with **Excel row + column name + message**.  
+6. OK → preview (I/E/T + Global list chrome) → confirm → insert all → new `T-…` → status `excel_import` → success.  
+7. Other sheets in the file are ignored. Export-only columns on the sheet, if present, are **ignored** (not errors).
+
+### 14.6 Import — masters (`Import masters`)
+
+**Create-missing only:** no updates to existing masters, no deletes.
+
+| Rule | Detail |
+|------|--------|
+| Sheets | `Categories`, `Subcategories`, `Payment Modes`, `Tags`, `Payees`, `Cashback Rates` — process each present sheet with valid headers |
+| Scope | **Global only.** If a type is **Account-wise** in the app and that sheet has data rows → **fail entire masters import** with clear copy (switch type to Global or use Full backup). Empty/absent sheet for that type is OK. |
+| Identity | Trim leading/trailing spaces; names case-insensitive (same as app). Categories: **Kind + Name**. Subcategories: **Category Kind + Category + Name**. Cashback: percent value. |
+| **Icon** | Separate **`Icon`** column (emoji). **Never** inside the name cell. On **create**, normalize to one grapheme or null (legacy Ionicon keys mapped). Blank → null. **Already exists** → skip row (create-missing; **do not** update icon). Tags & Cashback Rates have **no** Icon column. |
+| Duplicates | Same identity more than once on a sheet → **keep uniques only** (not a hard error). |
+| Already exists | Skip create (includes system **Others** — no special path beyond “name already exists”). |
+| Other errors | Bad headers, bad Kind, empty name, over cap, invalid percent, subcategory parent missing (not in DB and not on `Categories` in this file), Account-wise data rows, etc. → **import no masters**. |
+| Cap | ≤ **100** data rows **per** master sheet. |
+| Masters-only | OK if at least one master sheet has ≥1 data row. Headers-only / nothing to create → fail “nothing to import”. |
+| `Transactions` sheet | **Ignored** on this button. |
+| Freemium | Master creates **do not** count toward free-tier transaction creates. |
+| Preview | **Counts only** of will-create per type (not full name lists). |
+| Success | Counts of created per type. |
+| Commit | One SQLite transaction; all-or-nothing for masters unit. Order: Categories → Payment Modes / Tags / Payees / Cashback Rates → Subcategories (parents first). Pending creates from this file resolve subcategory parents and must not write if any non-duplicate error. |
+
+### 14.7 Official master sheet headers
+
+Exact sheet names and row-1 headers (template = export masters shape). **`Icon` is always its own column** — never concatenated into `Name`.
+
+| Sheet name | Headers | Notes |
+|------------|---------|--------|
+| `Categories` | `Name`, `Kind`, `Icon` | Kind: `Income` or `Expense` (case-insensitive). Icon optional emoji |
+| `Subcategories` | `Category Kind`, `Category`, `Name`, `Icon` | Parent = kind + name of a category (DB or same-file Categories sheet) |
+| `Payment Modes` | `Name`, `Icon` | |
+| `Tags` | `Name` | **No icon** in product schema |
+| `Payees` | `Name`, `Icon` | |
+| `Cashback Rates` | `Percent` | Display percent (e.g. `1.5`); **no icon** |
+| `Instructions` | free text | Never imported |
+| `Transactions` | §14.8 import headers on import template; §14.4.1 on export | **One sheet name** for both import and export of transactions |
+
+No sort order or account columns on master sheets. Export of masters (toggle on) writes the same headers; Account-wise types export header-only empty body + inform user.
+
+There is **no** separate “Export Data” or “Data” sheet in the official product shape — only **`Transactions`**.
+
+### 14.8 Canonical import headers (`Transactions` sheet)
 
 Exact header strings (stable for template + docs):
 
@@ -1083,17 +1213,43 @@ Exact header strings (stable for template + docs):
 | Category | Income/Expense | Must exist in scope for that account |
 | Subcategory | No | If set, must belong to category |
 | Payment Mode | No | If set, must exist in scope |
-| Tags | No | Semicolon or comma-separated names; all must exist |
+| Tags | No | Comma- or semicolon-separated names (`Tag1, Tag2` preferred on export); all must exist |
 | Payee Payer | No | If set, must exist in scope |
 | Remarks | No | Free text |
 | Cashback Percent | No | 0–100 |
 | Linked Transaction Id | No | `T-######` must exist if set |
 
-**Forbidden on import template:** Reconciled, Balance, Id (UUID), User Id, Money Flow, Cashback Amount, Created At.
+**Forbidden on import template / not applied on import:** Reconciled, Balance, Id (UUID), User Id, Money Flow, **Cashback Amount**, Created At, **SMS Text**, **Attachments**, Attachment Size, Display Id / Transaction Id, Status, Time, running balances, Updated At (export-only columns).  
+If an **export** file is re-imported, the sheet is still **`Transactions`**; only §14.8 columns are used; export-only columns are **ignored** (not errors).
 
-### 14.6 Free tier
+### 14.9 Dates (transactions)
 
-Import row count > remaining free creates → block entire import.
+- Accept Excel real dates and text `YYYY-MM-DD`.  
+- Reject ambiguous text-only regional dates.  
+- Template instructs: format cells as date `YYYY-MM-DD`.  
+
+### 14.10 Free tier
+
+Transaction import row count (rows on **`Transactions`**) > remaining free creates → block **entire transaction import**. Master import is not limited by transaction create quota.
+
+### 14.11 Explicit non-goals (Excel)
+
+- Creating accounts / account types from Excel  
+- Changing Global ↔ Account-wise from Excel  
+- Updating or deleting existing masters from Excel  
+- Partial transaction import  
+- Importing prefs, recurring, SMS, attachment **file contents**  
+- Naming the product or files “Expanager” — product name is **Expense Manager** only  
+
+### 14.12 Implementation ticket
+
+| Item | Value |
+|------|--------|
+| Ticket | `.scratch/phase-a/issues/17-excel-masters-import-export.md` |
+| Blocks | Completes remaining UI vs §14 (hub Import masters wizard; hub copy; template parity; IMPLEMENTATION sync) |
+| Already shipped (partial) | Ticket **09** transactions path; export Data columns §14.4.1; Include masters export toggle; multi-sheet template builder; master validate/commit seams |
+| Prototype | `prototype/excel-masters/` |
+| Samples | `docs/samples/ExpenseManager-excel-template-v4.21.xlsx` (legend rows); import-ready twin; in-app Download template = import-ready only |
 
 ---
 
@@ -1148,7 +1304,7 @@ No second ledger. Use billing day, due day, credit limit + sum txs in date windo
 | Transaction form/list/detail | later | §10.4b / §10.12 / §28.16 |
 | Settings → **Intelligence → Recurring** | `/settings/recurring` (+ form routes) | Template CRUD / pause / stop only (ticket **10**) |
 | Settings → Intelligence → SMS Helper | later | Phase B — `PRD/PRD-sms.md` |
-| Excel | Settings → Data → Backup & Restore → Excel | Ticket **09** (shipped as-built) |
+| Excel | Settings → Data → Backup & Restore → Excel | §14 v4.22 · ticket **17** (masters import wizard + finish hub); sample `docs/samples/ExpenseManager-excel-template-v4.21.xlsx` · prototype `prototype/excel-masters/` |
 
 **Tab bar (locked for Phase A shipping UI):** Home · Settings. **Not** Accounts. Future: Home · Settings · CC Tracker.
 
@@ -1266,7 +1422,8 @@ Slices A3–A5 may be reordered slightly but **money domain before Excel/recurri
 
 ## 22. Out of scope (Phase A) — explicit
 
-Budgets, attachments, **SMS helper** (product locked for Phase B — **`PRD/PRD-sms.md`**), AI chat, web UI, multi-device edit, offline-edit Online, master Excel import, partial import, investment accounts, multi-currency, Hindi UI, refund toggle, system Transfers category, user-edited balance, recon column on import, formal period lock, email/Gmail/Outlook parsing.
+Budgets, **SMS helper** (product locked for Phase B — **`PRD/PRD-sms.md`**), AI chat, web UI, multi-device edit, offline-edit Online, **partial transaction import**, investment accounts, multi-currency, Hindi UI, refund toggle, system Transfers category, user-edited balance, recon column on import, formal period lock, email/Gmail/Outlook parsing.  
+**Note:** Excel **masters** create-missing import is **in scope for product** (§14) — not “out of scope”; shipping is a prioritised build slice. Transaction **file attachments** product-locked in `PRD/PRD-attachments.md`.
 
 ---
 
@@ -1302,7 +1459,7 @@ Budgets, attachments, **SMS helper** (product locked for Phase B — **`PRD/PRD-
 | Form | Select only; remarks free |
 | Tags | Multi |
 | Recurring | Templates only under **Settings → Intelligence → Recurring**; catch-up full-screen modal Accept/Edit/Cancel (no silent post); cap 24; no “from existing tx” in Phase A |
-| Budgets/attachments | Not Phase A |
+| Budgets/attachments | Not Phase A — attachments product-locked in **`PRD/PRD-attachments.md`** (ticket **16**) |
 | Reconcile | Checkbox; export only |
 | Export | All txs; YYYY-MM-DD |
 | Import dates | YYYY-MM-DD + Excel serial dates |
@@ -1382,12 +1539,13 @@ Budgets, attachments, **SMS helper** (product locked for Phase B — **`PRD/PRD-
 | **As-built look & feel** | **`docs/UI.md`** | Color theme, type, components, Settings accents — synced from shipped code; agents match this when coding UI |
 | **As-built inventory (required)** | `docs/IMPLEMENTATION.md` | **Single** inventory of what the app does today (screens, options, gaps). **Must stay current** — §0.1. Not a second PRD. |
 | **SMS feature (Phase B)** | **`PRD/PRD-sms.md`** | Canonical SMS helper product rules |
+| **Transaction attachments** | **`PRD/PRD-attachments.md`** | Canonical file/photo attachments on transactions (local-only; zip backup) |
 | Tokens (code) | `ui/theme/tokens.ts` | Source of truth for hex / scales if docs lag |
 | Legacy pointer | `prototype/ui-screens/UI_DECISIONS.md` | Points to `docs/UI.md` — do not treat HTML prototypes as visual authority |
 | Throwaway mockup | `prototype/ui-screens/index.html` | Visual reference only — not production code |
 | Inspiration | `PRD/design-app.md` | Copilot-like dark finance mood |
 | Inspiration | `PRD/design-auth.md` | Auth screen mood |
-| SMS UX inspiration | Repo root Expanager reference JPGs | Not production; see `PRD/PRD-sms.md` |
+| SMS UX inspiration | Repo root SMS reference JPGs | Not production; see `PRD/PRD-sms.md` |
 
 When inspiration conflicts with §28, **§28 wins**. When as-built conflicts with this PRD, **code is truth for now**; PRD remains the target until the gap is closed or the PRD is amended.
 

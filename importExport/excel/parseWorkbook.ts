@@ -17,15 +17,21 @@ function sheetByName(
 }
 
 /**
- * Extract Data sheet headers + row values.
- * Prefer sheet named "Data"; fall back to first sheet.
+ * Extract Transactions sheet headers + row values.
+ * Prefer sheet named "Transactions" (legacy alias "Data" accepted);
+ * fall back to first non-Instructions worksheet.
  */
 export function rawSheetFromWorkbook(
   workbook: ExcelJS.Workbook,
   fileName: string,
 ): RawImportSheet {
   const sheet =
-    sheetByName(workbook, DATA_SHEET_NAME) ?? workbook.worksheets[0];
+    sheetByName(workbook, DATA_SHEET_NAME) ??
+    sheetByName(workbook, 'Data') ??
+    workbook.worksheets.find(
+      (ws) => ws.name.trim().toLowerCase() !== 'instructions',
+    ) ??
+    workbook.worksheets[0];
   if (!sheet) {
     return { headers: [], rows: [], fileName };
   }

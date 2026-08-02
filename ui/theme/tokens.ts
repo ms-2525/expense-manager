@@ -75,13 +75,20 @@ export const colors = {
   accentPurpleSoft: 'rgba(192, 132, 252, 0.16)',
   /**
    * Switch — on/off must read as different states at a glance.
-   * Off: dark well + muted thumb (inactive).
-   * On: clear blue track + white thumb (active), softer than primary.
+   * Off: inset well + muted thumb. On: soft blue track + white thumb + glow.
+   * Keep on-track softer than `primary` (PRD §28).
    */
-  switchTrackOff: '#243044',
-  switchTrackOn: '#5b8fd4',
-  switchThumbOff: '#8b97ab',
+  switchTrackOff: '#1c2a42',
+  switchTrackOn: '#4a8ae8',
+  switchTrackBorderOff: 'rgba(255, 255, 255, 0.14)',
+  switchTrackBorderOn: 'rgba(120, 175, 255, 0.55)',
+  /** Light knob off-state so it reads on the dark track (not surface navy). */
+  switchThumbOff: '#dce3ed',
   switchThumbOn: '#ffffff',
+  switchThumbBorderOff: 'rgba(255, 255, 255, 0.35)',
+  switchThumbBorderOn: 'rgba(255, 255, 255, 0.85)',
+  switchGlyphOff: '#5c6d86',
+  switchGlyphOn: '#1c6cff',
 } as const;
 
 /**

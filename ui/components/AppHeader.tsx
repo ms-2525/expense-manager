@@ -1,16 +1,25 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from 'expo-router';
 import { type ReactNode } from 'react';
-import {StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { AppPressable } from '@/ui/components/AppPressable';
 
 import { APP_NAME } from '@/ui/branding';
+import { MotionView } from '@/ui/motion';
 import { colors, fonts, fontSize, layout, space } from '@/ui/theme/tokens';
+
+/** Matches `Button` soft semantic press feedback app-wide. */
+export const HEADER_ICON_PRESSED_OPACITY = 0.88;
+
+export type HeaderIconVariant = 'default' | 'warning';
+export type HeaderIconEnterMotion = 'none' | 'fade';
 
 type AppHeaderProps = {
   title: string;
   /** Optional trailing actions (icon buttons). */
   right?: ReactNode;
+  /** Extra style on the header row (e.g. tighter `marginBottom` on Settings). */
+  style?: StyleProp<ViewStyle>;
 };
 
 /**
@@ -18,9 +27,9 @@ type AppHeaderProps = {
  * Always shows the app name (eyebrow) + screen title so every tab starts at
  * the same vertical position when switching.
  */
-export function AppHeader({ title, right }: AppHeaderProps) {
+export function AppHeader({ title, right, style }: AppHeaderProps) {
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, style]}>
       <View style={styles.textCol}>
         <Text style={styles.eyebrow} numberOfLines={1}>
           {APP_NAME}
@@ -38,6 +47,11 @@ type HeaderIconButtonProps = {
   icon: keyof typeof Ionicons.glyphMap;
   accessibilityLabel: string;
   onPress: () => void;
+  disabled?: boolean;
+  /** Soft amber well — same tokens as `Button` variant `warning`. */
+  variant?: HeaderIconVariant;
+  /** Mount fade — settings gear opening the fade settings stack. */
+  enterMotion?: HeaderIconEnterMotion;
 };
 
 const ICON_BTN_SIZE = space[40];
@@ -49,21 +63,45 @@ export function HeaderIconButton({
   icon,
   accessibilityLabel,
   onPress,
+  disabled = false,
+  variant = 'default',
+  enterMotion = 'none',
 }: HeaderIconButtonProps) {
-  return (
+  const iconColor =
+    variant === 'warning' ? colors.btnWarningLabel : colors.textPrimary;
+
+  const button = (
     <AppPressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.iconBtn, pressed && styles.iconBtnPressed]}
+      style={({ pressed }) => [
+        styles.iconBtn,
+        disabled && styles.iconBtnDisabled,
+        pressed && !disabled && styles.iconBtnPressed,
+      ]}
       hitSlop={8}
     >
       {/* Outer ring as its own layer — borders on Pressable are easy to miss on Android. */}
-      <View style={styles.iconBtnRing} pointerEvents="none">
-        <Ionicons name={icon} size={22} color={colors.textPrimary} />
+      <View
+        style={[
+          styles.iconBtnRing,
+          variant === 'warning' && styles.iconBtnRingWarning,
+        ]}
+        pointerEvents="none"
+      >
+        <Ionicons name={icon} size={22} color={iconColor} />
       </View>
     </AppPressable>
   );
+
+  if (enterMotion === 'fade') {
+    return <MotionView>{button}</MotionView>;
+  }
+
+  return button;
 }
 
 type HeaderBackButtonProps = {
@@ -151,7 +189,23 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  iconBtnRingWarning: {
+    borderColor: colors.btnWarningBorder,
+    backgroundColor: colors.btnWarningBg,
+  },
   iconBtnPressed: {
-    opacity: 0.75,
+    opacity: HEADER_ICON_PRESSED_OPACITY,
+  },
+  iconBtnDisabled: {
+    opacity: 0.35,
+  },
+});
+
+/** Native stack `headerRight` row — shared by ledger, SMS inbox, transaction detail. */
+export const stackHeaderActionsStyle = StyleSheet.create({
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[8],
   },
 });

@@ -2,6 +2,7 @@ import { useRouter, type Href } from 'expo-router';
 import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Platform,
   ScrollView,
   Text,
   useWindowDimensions,
@@ -23,6 +24,7 @@ import { useTabBarScrollPadding } from '@/ui/components/FloatingTabBar';
 import { HomePeriodControl } from '@/ui/components/HomePeriodControl';
 import { MotionView } from '@/ui/motion';
 import { Screen } from '@/ui/components/Screen';
+import { SmsHeaderIconButton } from '@/ui/sms/SmsHeaderIconButton';
 import {
   moneyColor,
   useHomeOverview,
@@ -80,6 +82,12 @@ export default function HomeScreen() {
         title="Overview"
         right={
           <>
+            {Platform.OS === 'android' ? (
+              <SmsHeaderIconButton
+                accessibilityLabel="SMS inbox"
+                onPress={() => router.push('/sms-inbox' as Href)}
+              />
+            ) : null}
             <HeaderIconButton
               icon="add-outline"
               accessibilityLabel="Add transaction"

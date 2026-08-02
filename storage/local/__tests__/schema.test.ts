@@ -34,7 +34,7 @@ function expectedSeedStatementCount(): number {
 }
 
 describe('Phase A schema inventory (§27)', () => {
-  it('defines all 14 product tables (incl. account_types + cashback_rates)', () => {
+  it('defines all 19 product tables (incl. SMS helper + attachments)', () => {
     expect(PHASE_A_PRODUCT_TABLES).toEqual([
       'user_profile',
       'device_session',
@@ -49,9 +49,14 @@ describe('Phase A schema inventory (§27)', () => {
       'cashback_rates',
       'transactions',
       'transaction_tags',
+      'transaction_attachments',
       'recurring_templates',
+      'sms_sync_state',
+      'sms_helper_settings',
+      'sms_account_keywords',
+      'sms_fingerprint_state',
     ]);
-    expect(PHASE_A_PRODUCT_TABLES).toHaveLength(14);
+    expect(PHASE_A_PRODUCT_TABLES).toHaveLength(19);
   });
 
   it('DDL creates every Phase A table including schema_migrations', () => {
@@ -144,6 +149,34 @@ describe('Phase A schema inventory (§27)', () => {
       /CREATE UNIQUE INDEX IF NOT EXISTS idx_cashback_rates_user_bp_global/,
     );
     expect(ddl).toMatch(/master_type IN \([\s\S]*'cashback_rate'/);
+  });
+
+  it('defines SMS helper tables per PRD-sms §12.2', () => {
+    const ddl = getCreateStatements().join('\n');
+    expect(ddl).toMatch(/CREATE TABLE IF NOT EXISTS sms_sync_state/);
+    expect(ddl).toMatch(/last_sms_sync_at TEXT/);
+    expect(ddl).toMatch(/CREATE TABLE IF NOT EXISTS sms_helper_settings/);
+    expect(ddl).toContain('expense_keywords_json TEXT NOT NULL');
+    expect(ddl).toMatch(/CREATE TABLE IF NOT EXISTS sms_account_keywords/);
+    expect(ddl).toMatch(
+      /CREATE UNIQUE INDEX IF NOT EXISTS idx_sms_account_keywords_unique/,
+    );
+    expect(ddl).toMatch(/CREATE TABLE IF NOT EXISTS sms_fingerprint_state/);
+    expect(ddl).toContain("CHECK (state IN ('cancelled', 'added'))");
+    expect(ddl).toMatch(
+      /CREATE UNIQUE INDEX IF NOT EXISTS idx_sms_fingerprint_user_fp/,
+    );
+    expect(ddl).not.toMatch(/sms_fingerprint_state[\s\S]*?account_id/);
+  });
+
+  it('transactions keep status + sms_body only (no fingerprint column)', () => {
+    const txnDdl = getCreateStatements().find((s) =>
+      s.includes('CREATE TABLE IF NOT EXISTS transactions'),
+    );
+    expect(txnDdl).toBeDefined();
+    expect(txnDdl).toContain('sms_body TEXT');
+    expect(txnDdl).not.toContain('sms_fingerprint');
+    expect(txnDdl).not.toContain('sms_received_at');
   });
 });
 

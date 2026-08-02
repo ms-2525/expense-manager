@@ -1,40 +1,61 @@
 /**
- * Official import template: Instructions + Data + one sample row (PRD §14.3).
+ * Official import template: Instructions + master sheets (with Icon) + Transactions.
+ * PRD §14.3 / §14.7.
  */
 
 import './polyfill';
 import ExcelJS from 'exceljs';
 
 import { DATA_SHEET_NAME, IMPORT_HEADERS, INSTRUCTIONS_SHEET_NAME } from './headers';
+import {
+  CASHBACK_RATES_HEADERS,
+  CATEGORIES_HEADERS,
+  MASTER_SHEET_CASHBACK_RATES,
+  MASTER_SHEET_CATEGORIES,
+  MASTER_SHEET_PAYMENT_MODES,
+  MASTER_SHEET_PAYEES,
+  MASTER_SHEET_SUBCATEGORIES,
+  MASTER_SHEET_TAGS,
+  MAX_MASTER_SHEET_ROWS,
+  NAMED_ICON_MASTER_HEADERS,
+  SUBCATEGORIES_HEADERS,
+  TAGS_HEADERS,
+} from './masterHeaders';
 
 const INSTRUCTION_LINES = [
-  'Expanager — transaction import template',
+  'Expense Manager — Excel import template (transactions + masters)',
   '',
   'How to use',
-  '1. Fill the Data sheet (do not rename the sheet or change header text).',
-  '2. Save as .xlsx and import from Settings → Data → Backup & Restore → Excel.',
-  '3. Every row is validated before any write. One error blocks the whole file.',
+  '1. Fill the sheets you need. Sheet names and row-1 headers must stay exact.',
+  '2. Save as .xlsx → Settings → Data → Backup & Restore → Excel.',
+  '3. Use Import transactions for the Transactions sheet; Import masters for master sheets.',
+  '4. Each import validates fully before any write. Errors block that import action.',
   '',
-  'Rules',
+  'Master sheets (global lists only)',
+  '• Create-missing only: new names are added; existing names are skipped (including Others).',
+  '• Icon is a SEPARATE column (emoji). Never put the icon inside the Name cell.',
+  '• Categories: Name, Kind, Icon — Kind = Income or Expense.',
+  '• Subcategories: Category Kind, Category, Name, Icon — parent must match a category.',
+  '• Payment Modes / Payees: Name, Icon.',
+  '• Tags: Name only (no icons in the app).',
+  '• Cashback Rates: Percent only (e.g. 1.5).',
+  `• Max ${MAX_MASTER_SHEET_ROWS} data rows per master sheet.`,
+  '• Account-wise master types cannot be imported here — switch to Global or use Full backup.',
+  '',
+  'Transactions sheet (one sheet for import template and export)',
   '• Max 1,000 data rows (excluding the header).',
-  '• Date: Excel date cells or text YYYY-MM-DD only (not 01/08/26 text).',
+  '• Date: Excel date cells or text YYYY-MM-DD only.',
   '• Type: Income, Expense, or Transfer (case-insensitive).',
-  '• Fill the amount column that matches Type; leave the others blank.',
-  '• Account / category / subcategory / mode / tag / payee names must already exist in the app.',
-  '• Import never creates masters.',
-  '• Subcategory must belong to that row’s Category.',
-  '• Tags: separate names with semicolon or comma.',
-  '• Cashback Percent: optional 0–100 (amount is calculated in-app, not taken from the file).',
-  '• Linked Transaction Id: optional existing T-000001 style id.',
-  '• Reconciled is not imported (always off on new rows).',
-  '• New display ids (T-######) are assigned on save; spreadsheet ids are not reused.',
+  '• Account / category / mode / tag / payee names must already exist (or create masters first).',
+  '• Tags: comma or semicolon (Tag1, Tag2).',
+  '• Cashback Percent optional; cashback amount is calculated in-app.',
+  '• Export may write extra columns (Reconciled, SMS Text, balances, …) — import ignores those.',
   '',
-  'Columns on Data sheet (exact headers):',
+  'Columns on Transactions sheet for import (exact headers):',
   ...IMPORT_HEADERS.map((h, i) => `${i + 1}. ${h}`),
 ];
 
-/** Sample values aligned to IMPORT_HEADERS order. */
-const SAMPLE_ROW: (string | number)[] = [
+const SAMPLE_DATA_ROW: (string | number)[] = [
   '2026-07-15',
   'Expense',
   '',
@@ -52,25 +73,79 @@ const SAMPLE_ROW: (string | number)[] = [
   '',
 ];
 
+function addHeaderedSheet(
+  workbook: ExcelJS.Workbook,
+  name: string,
+  headers: readonly string[],
+  sampleRows: readonly (string | number)[][] = [],
+): void {
+  const sheet = workbook.addWorksheet(name);
+  sheet.addRow([...headers]);
+  sheet.getRow(1).font = { bold: true };
+  for (const row of sampleRows) {
+    sheet.addRow([...row]);
+  }
+  headers.forEach((h, i) => {
+    sheet.getColumn(i + 1).width =
+      h === 'Icon' ? 10 : Math.max(14, h.length + 2);
+  });
+}
+
 export function buildTemplateWorkbook(): ExcelJS.Workbook {
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = 'Expanager';
+  workbook.creator = 'Expense Manager';
   workbook.created = new Date();
 
   const instructions = workbook.addWorksheet(INSTRUCTIONS_SHEET_NAME);
   INSTRUCTION_LINES.forEach((line, i) => {
     instructions.getCell(i + 1, 1).value = line;
   });
-  instructions.getColumn(1).width = 88;
+  instructions.getColumn(1).width = 96;
+
+  addHeaderedSheet(workbook, MASTER_SHEET_CATEGORIES, CATEGORIES_HEADERS, [
+    ['Food', 'Expense', '🍔'],
+    ['Salary', 'Income', '💰'],
+    ['Others', 'Expense', ''],
+  ]);
+  addHeaderedSheet(
+    workbook,
+    MASTER_SHEET_SUBCATEGORIES,
+    SUBCATEGORIES_HEADERS,
+    [
+      ['Expense', 'Food', 'Groceries', '🛒'],
+      ['Expense', 'Food', 'Restaurants', '🍽️'],
+    ],
+  );
+  addHeaderedSheet(
+    workbook,
+    MASTER_SHEET_PAYMENT_MODES,
+    NAMED_ICON_MASTER_HEADERS,
+    [
+      ['UPI', '📱'],
+      ['Cash', '💵'],
+    ],
+  );
+  addHeaderedSheet(workbook, MASTER_SHEET_TAGS, TAGS_HEADERS, [
+    ['Personal'],
+    ['Work'],
+  ]);
+  addHeaderedSheet(workbook, MASTER_SHEET_PAYEES, NAMED_ICON_MASTER_HEADERS, [
+    ['Amazon', '📦'],
+    ['Employer', '👔'],
+  ]);
+  addHeaderedSheet(
+    workbook,
+    MASTER_SHEET_CASHBACK_RATES,
+    CASHBACK_RATES_HEADERS,
+    [[1.5], [5]],
+  );
 
   const data = workbook.addWorksheet(DATA_SHEET_NAME);
   data.addRow([...IMPORT_HEADERS]);
-  data.addRow(SAMPLE_ROW);
-
-  const header = data.getRow(1);
-  header.font = { bold: true };
-  IMPORT_HEADERS.forEach((_, i) => {
-    data.getColumn(i + 1).width = Math.max(14, IMPORT_HEADERS[i].length + 2);
+  data.addRow(SAMPLE_DATA_ROW);
+  data.getRow(1).font = { bold: true };
+  IMPORT_HEADERS.forEach((h, i) => {
+    data.getColumn(i + 1).width = Math.max(14, h.length + 2);
   });
 
   return workbook;

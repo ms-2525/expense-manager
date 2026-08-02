@@ -16,10 +16,17 @@ export const DATABASE_NAME = 'expense_manager.db';
  * v11: home_period_anchor (restore stepped day/week/month/year windows) — ticket 08
  * v12: transactions.status allows `sms`; nullable `sms_body`
  * v13: transactions.status allows `excel_import` (ticket 09 Excel import source)
+ * v14: SMS helper tables (sms_sync_state, sms_helper_settings,
+ *     sms_account_keywords, sms_fingerprint_state) — PRD-sms §12.2
  *     Dev: wipe local DB to pick up CHECK changes — no alter migration;
  *     CREATE TABLE is source of truth for new installs.
+ * v15: recurring_templates.skip_dates (JSON ISO list) — mid-list Cancel
+ *     must not re-prompt that due (ticket 10)
+ * v16: transaction_attachments (local-only file metadata; bytes on disk;
+ *     never cloud-synced) — PRD-attachments / A01. No ALTER migration;
+ *     CREATE TABLE is source of truth for new installs / wiped DBs.
  */
-export const SCHEMA_VERSION = 13;
+export const SCHEMA_VERSION = 16;
 
 export const PHASE_A_TABLES = [
   'user_profile',
@@ -35,7 +42,12 @@ export const PHASE_A_TABLES = [
   'cashback_rates',
   'transactions',
   'transaction_tags',
+  'transaction_attachments',
   'recurring_templates',
+  'sms_sync_state',
+  'sms_helper_settings',
+  'sms_account_keywords',
+  'sms_fingerprint_state',
   'schema_migrations',
 ] as const;
 
@@ -308,6 +320,8 @@ export function getCreateStatements(): string[] {
       end_date TEXT,
       last_posted_date TEXT,
       next_due_date TEXT,
+      /** JSON array of ISO dates cancelled without posting (catch-up Cancel). */
+      skip_dates TEXT,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     )`,
@@ -367,5 +381,80 @@ export function getCreateStatements(): string[] {
       user_id TEXT NOT NULL REFERENCES user_profile(id),
       PRIMARY KEY (transaction_id, tag_id)
     )`,
+
+    /**
+     * Local-only file attachment metadata (PRD-attachments).
+     * Bytes live under app documents at storage_key — never sync online.
+     */
+    `CREATE TABLE IF NOT EXISTS transaction_attachments (
+      id TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL REFERENCES user_profile(id),
+      transaction_id TEXT NOT NULL REFERENCES transactions(id) ON DELETE CASCADE,
+      original_filename TEXT NOT NULL,
+      content_type TEXT,
+      byte_size INTEGER NOT NULL CHECK (byte_size >= 0),
+      storage_key TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`,
+
+    `CREATE INDEX IF NOT EXISTS idx_transaction_attachments_user_tx
+      ON transaction_attachments(user_id, transaction_id)`,
+    `CREATE INDEX IF NOT EXISTS idx_transaction_attachments_user
+      ON transaction_attachments(user_id)`,
+
+    /** SMS helper — catch-up watermark (PRD-sms §12.2.1). */
+    `CREATE TABLE IF NOT EXISTS sms_sync_state (
+      user_id TEXT PRIMARY KEY NOT NULL REFERENCES user_profile(id),
+      last_sms_sync_at TEXT,
+      updated_at TEXT NOT NULL
+    )`,
+
+    /** SMS helper — global keyword chip groups (PRD-sms §12.2.2). */
+    `CREATE TABLE IF NOT EXISTS sms_helper_settings (
+      user_id TEXT PRIMARY KEY NOT NULL REFERENCES user_profile(id),
+      expense_keywords_json TEXT NOT NULL,
+      income_keywords_json TEXT NOT NULL,
+      skip_keywords_json TEXT NOT NULL,
+      currency_keywords_json TEXT NOT NULL,
+      merchant_keywords_json TEXT NOT NULL,
+      balance_keywords_json TEXT NOT NULL,
+      exclude_account_numbers_json TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`,
+
+    /** SMS helper — per-account must-contain chips (PRD-sms §12.2.3). */
+    `CREATE TABLE IF NOT EXISTS sms_account_keywords (
+      id TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL REFERENCES user_profile(id),
+      account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+      keyword TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    )`,
+
+    `CREATE INDEX IF NOT EXISTS idx_sms_account_keywords_user_account
+      ON sms_account_keywords(user_id, account_id)`,
+
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_sms_account_keywords_unique
+      ON sms_account_keywords(user_id, account_id, lower(keyword))`,
+
+    /** SMS helper — global Cancel/Added fingerprint memory (PRD-sms §12.2.4). */
+    `CREATE TABLE IF NOT EXISTS sms_fingerprint_state (
+      id TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL REFERENCES user_profile(id),
+      fingerprint TEXT NOT NULL,
+      state TEXT NOT NULL CHECK (state IN ('cancelled', 'added')),
+      transaction_id TEXT REFERENCES transactions(id) ON DELETE SET NULL,
+      updated_at TEXT NOT NULL
+    )`,
+
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_sms_fingerprint_user_fp
+      ON sms_fingerprint_state(user_id, fingerprint)`,
+
+    `CREATE INDEX IF NOT EXISTS idx_sms_fingerprint_user_state
+      ON sms_fingerprint_state(user_id, state)`,
+
+    `CREATE INDEX IF NOT EXISTS idx_sms_fingerprint_transaction
+      ON sms_fingerprint_state(transaction_id)`,
   ];
 }

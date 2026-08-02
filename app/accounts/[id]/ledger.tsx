@@ -17,6 +17,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import {
   ActivityIndicator,
   FlatList,
+  Platform,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   SectionList,
@@ -49,6 +50,7 @@ import { getUserProfile } from '@/storage/local/profile';
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import { moneyColorRoleForMinor, type MoneyColorRole } from '@/ui/presentation';
 import { HeaderIconButton } from '@/ui/components/AppHeader';
+import { SmsHeaderIconButton } from '@/ui/sms/SmsHeaderIconButton';
 import { Button } from '@/ui/components/Button';
 import { EmptyState } from '@/ui/components/EmptyState';
 import {
@@ -329,6 +331,18 @@ export default function AccountLedgerScreen() {
     navigation.setOptions({
       headerRight: () => (
         <View style={styles.headerActions}>
+          {Platform.OS === 'android' ? (
+            <SmsHeaderIconButton
+              accessibilityLabel="SMS inbox for this account"
+              accountId={ledger?.account.id}
+              onPress={() => {
+                if (!ledger) return;
+                router.push(
+                  `/sms-inbox?accountId=${encodeURIComponent(ledger.account.id)}` as Href,
+                );
+              }}
+            />
+          ) : null}
           <HeaderIconButton
             icon="add-outline"
             accessibilityLabel="Add transaction"

@@ -1,38 +1,20 @@
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import {
+  InteractionManager,
+  Platform,
+  ScrollView,
+  StyleSheet,
+} from 'react-native';
 
 import {
-  DEFAULT_DATE_DISPLAY_FORMAT,
-  DEFAULT_FY_START_MONTH,
-  DEFAULT_TIME_DISPLAY_FORMAT,
   formatHmForDisplay,
   formatIsoForDisplay,
-  type DateDisplayFormat,
-  type TimeDisplayFormat,
 } from '@/domain/dates';
 import {
-  DEFAULT_AMOUNT_DISPLAY_FORMAT,
-  type AmountDisplayFormat,
-} from '@/domain/money';
-import {
-  MASTER_SCOPE_SWITCH_TYPES,
-  type MasterScope,
-  type MasterType,
-} from '@/domain/masters';
-import {
   AMOUNT_DISPLAY_FORMAT_LABELS,
-  fyStartMonthLabel,
   TIME_DISPLAY_FORMAT_LABELS,
 } from '@/ui/presentation';
-import {
-  countMasterRows,
-  getMasterScopeMap,
-  listAccounts,
-  listAccountTypes,
-  openAppDatabase,
-} from '@/storage/local';
-import { getUserProfile } from '@/storage/local/profile';
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import { AppHeader } from '@/ui/components/AppHeader';
 import { useTabBarScrollPadding } from '@/ui/components/FloatingTabBar';
@@ -42,137 +24,55 @@ import {
   SettingsGroup,
   SettingsRow,
 } from '@/ui/components/SettingsList';
-import { settingsSectionAccents } from '@/ui/theme/tokens';
+import {
+  defaultSettingsScreenSnapshot,
+  fetchSettingsScreenSnapshot,
+  readSettingsScreenCache,
+  writeSettingsScreenCache,
+  type SettingsScreenSnapshot,
+} from '@/ui/screens/settingsScreenSnapshot';
+import { useSmsOptional } from '@/ui/sms/SmsProvider';
+import { settingsSectionAccents, space } from '@/ui/theme/tokens';
 
 const SAMPLE_ISO = '2026-01-05';
 const SAMPLE_HM = '14:30';
 
-function countLabel(n: number, singular: string, plural: string): string {
-  return n === 1 ? `1 ${singular}` : `${n} ${plural}`;
-}
-
-/**
- * Global → item count. Account-wise → empty (pill shows scope; no rolled-up total).
- */
-function scopedMasterValue(
-  scope: MasterScope | undefined,
-  count: number,
-  singular: string,
-  plural: string,
-): string {
-  if (scope === 'account_wise') return '';
-  return countLabel(count, singular, plural);
-}
-
 export default function SettingsScreen() {
   const router = useRouter();
   const { mode, userId } = useDataMode();
+  const sms = useSmsOptional();
   const tabBarScrollPad = useTabBarScrollPadding();
-  const [dateFormat, setDateFormat] = useState<DateDisplayFormat>(
-    DEFAULT_DATE_DISPLAY_FORMAT,
-  );
-  const [timeFormat, setTimeFormat] = useState<TimeDisplayFormat>(
-    DEFAULT_TIME_DISPLAY_FORMAT,
-  );
-  const [amountFormat, setAmountFormat] = useState<AmountDisplayFormat>(
-    DEFAULT_AMOUNT_DISPLAY_FORMAT,
-  );
-  const [currencySummary, setCurrencySummary] = useState('₹ · INR');
-  const [fySummary, setFySummary] = useState(
-    fyStartMonthLabel(DEFAULT_FY_START_MONTH),
-  );
-  const [typeSummary, setTypeSummary] = useState('—');
-  const [accountSummary, setAccountSummary] = useState('—');
-  const [categorySummary, setCategorySummary] = useState('—');
-  const [modeSummary, setModeSummary] = useState('—');
-  const [tagSummary, setTagSummary] = useState('—');
-  const [payeeSummary, setPayeeSummary] = useState('—');
-  const [cashbackSummary, setCashbackSummary] = useState('—');
-  const [scopeSummary, setScopeSummary] = useState('—');
-  const [masterScopes, setMasterScopes] = useState<Record<
-    MasterType,
-    MasterScope
-  > | null>(null);
+  const [snapshot, setSnapshot] = useState<SettingsScreenSnapshot>(() => {
+    return readSettingsScreenCache() ?? defaultSettingsScreenSnapshot();
+  });
 
-  const load = useCallback(async () => {
-    if (!userId) return;
-    try {
-      const db = await openAppDatabase();
-      const [profile, types, accounts, scopes] = await Promise.all([
-        getUserProfile(db, userId),
-        listAccountTypes(db, userId),
-        listAccounts(db, userId),
-        getMasterScopeMap(db, userId),
-      ]);
-      // Only count global lists — Account-wise masters show a label, not a total.
-      const countIfGlobal = (type: MasterType) =>
-        scopes[type] === 'account_wise'
-          ? Promise.resolve(0)
-          : countMasterRows(db, userId, type);
-
-      const [categoryCount, modeCount, tagCount, payeeCount, cashbackCount] =
-        await Promise.all([
-          countIfGlobal('category'),
-          countIfGlobal('payment_mode'),
-          countIfGlobal('tag'),
-          countIfGlobal('payee'),
-          countIfGlobal('cashback_rate'),
-        ]);
-      if (profile) {
-        setDateFormat(profile.dateDisplayFormat);
-        setTimeFormat(profile.timeDisplayFormat);
-        setAmountFormat(profile.amountDisplayFormat);
-        setCurrencySummary(
-          `${profile.currencySymbol} · ${profile.currencyCode}`,
-        );
-        setFySummary(fyStartMonthLabel(profile.fyStartMonth));
-      }
-      setMasterScopes(scopes);
-      setTypeSummary(countLabel(types.length, 'type', 'types'));
-      setAccountSummary(countLabel(accounts.length, 'account', 'accounts'));
-      setCategorySummary(
-        scopedMasterValue(
-          scopes.category,
-          categoryCount,
-          'category',
-          'categories',
-        ),
-      );
-      setModeSummary(
-        scopedMasterValue(scopes.payment_mode, modeCount, 'mode', 'modes'),
-      );
-      setTagSummary(scopedMasterValue(scopes.tag, tagCount, 'tag', 'tags'));
-      setPayeeSummary(
-        scopedMasterValue(scopes.payee, payeeCount, 'payee', 'payees'),
-      );
-      setCashbackSummary(
-        scopedMasterValue(
-          scopes.cashback_rate,
-          cashbackCount,
-          'rate',
-          'rates',
-        ),
-      );
-      // Five product switches (category+subcategory share one).
-      const allAccountWise = MASTER_SCOPE_SWITCH_TYPES.filter(
-        (t) => scopes[t] === 'account_wise',
-      ).length;
-      setScopeSummary(
-        allAccountWise === 0
-          ? 'All Global'
-          : allAccountWise === MASTER_SCOPE_SWITCH_TYPES.length
-            ? 'All Account-wise'
-            : `${allAccountWise} Account-wise`,
-      );
-    } catch {
-      // Keep last painted summaries — blanking the shell mid-fade is worse.
-    }
-  }, [userId]);
+  const smsNeedsPermission =
+    Platform.OS === 'android' &&
+    sms?.featureAvailable === true &&
+    sms.permissionStatus === 'denied';
 
   useFocusEffect(
     useCallback(() => {
-      void load();
-    }, [load]),
+      if (!userId) return;
+      let cancelled = false;
+      void (async () => {
+        try {
+          const next = await fetchSettingsScreenSnapshot(userId);
+          if (cancelled) return;
+          await new Promise<void>((resolve) => {
+            InteractionManager.runAfterInteractions(() => resolve());
+          });
+          if (cancelled) return;
+          writeSettingsScreenCache(next);
+          setSnapshot(next);
+        } catch {
+          // Keep last painted snapshot — blanking mid-fade is worse than stale counts.
+        }
+      })();
+      return () => {
+        cancelled = true;
+      };
+    }, [userId]),
   );
 
   const modeLabel =
@@ -182,18 +82,17 @@ export default function SettingsScreen() {
       ? 'Cloud account wiring lands in a later release. Mode stays fixed after setup.'
       : 'All data stays on this device. Excel backup is the safety net.';
 
-  const dateSample = formatIsoForDisplay(SAMPLE_ISO, dateFormat, {
+  const dateSample = formatIsoForDisplay(SAMPLE_ISO, snapshot.dateFormat, {
     withWeekday: false,
   });
-  const timeSample = formatHmForDisplay(SAMPLE_HM, timeFormat);
-  const timeLabel = TIME_DISPLAY_FORMAT_LABELS[timeFormat].title;
-  const amountSummary = AMOUNT_DISPLAY_FORMAT_LABELS[amountFormat].title;
+  const timeSample = formatHmForDisplay(SAMPLE_HM, snapshot.timeFormat);
+  const timeLabel = TIME_DISPLAY_FORMAT_LABELS[snapshot.timeFormat].title;
+  const amountSummary = AMOUNT_DISPLAY_FORMAT_LABELS[snapshot.amountFormat].title;
 
   return (
     <Screen edges={['top', 'left', 'right']}>
-      <AppHeader title="Settings" />
+      <AppHeader title="Settings" style={{ marginBottom: space[8] }} />
 
-      {/* Shell always visible — spinner→list mid-fade caused Settings jitter. */}
       <ScrollView
         style={styles.flex}
         contentContainerStyle={{ paddingBottom: tabBarScrollPad }}
@@ -224,7 +123,7 @@ export default function SettingsScreen() {
             accent={settingsSectionAccents.display}
             icon="cash-outline"
             title="Currency"
-            value={currencySummary}
+            value={snapshot.currencySummary}
             detail="Symbol on money labels (does not rewrite amounts)"
             onPress={() => router.push('/settings/currency' as Href)}
           />
@@ -233,7 +132,7 @@ export default function SettingsScreen() {
             accent={settingsSectionAccents.display}
             icon="calendar-outline"
             title="Date & time format"
-            value={dateFormat}
+            value={snapshot.dateFormat}
             detail={`Example: ${dateSample} · ${timeSample}`}
             detailValue={timeLabel}
             onPress={() => router.push('/settings/date-format' as Href)}
@@ -252,7 +151,7 @@ export default function SettingsScreen() {
             accent={settingsSectionAccents.display}
             icon="calendar-number-outline"
             title="Financial year"
-            value={`${fySummary} start`}
+            value={`${snapshot.fySummary} start`}
             detail="Start month for Current financial year on Home"
             onPress={() => router.push('/settings/financial-year' as Href)}
           />
@@ -263,7 +162,7 @@ export default function SettingsScreen() {
             accent={settingsSectionAccents.masters}
             icon="git-branch-outline"
             title="Master scope"
-            value={scopeSummary}
+            value={snapshot.scopeSummary}
             detail="Global vs Account-wise list for each master type"
             onPress={() => router.push('/settings/master-scope' as Href)}
           />
@@ -272,7 +171,7 @@ export default function SettingsScreen() {
             accent={settingsSectionAccents.masters}
             icon="wallet-outline"
             title="Accounts"
-            value={accountSummary}
+            value={snapshot.accountSummary}
             detail="Add accounts and drag to set Home order"
             onPress={() => router.push('/settings/accounts' as Href)}
           />
@@ -281,7 +180,7 @@ export default function SettingsScreen() {
             accent={settingsSectionAccents.masters}
             icon="pricetags-outline"
             title="Account types"
-            value={typeSummary}
+            value={snapshot.typeSummary}
             detail="Add, rename, delete types and set list order"
             onPress={() => router.push('/settings/account-types' as Href)}
           />
@@ -290,9 +189,9 @@ export default function SettingsScreen() {
             accent={settingsSectionAccents.masters}
             icon="grid-outline"
             title="Categories"
-            value={categorySummary}
+            value={snapshot.categorySummary}
             detail="Income/expense lists, Others, subcategories"
-            scope={masterScopes?.category}
+            scope={snapshot.masterScopes?.category}
             onPress={() => router.push('/settings/categories' as Href)}
           />
           <SettingsDivider />
@@ -300,9 +199,9 @@ export default function SettingsScreen() {
             accent={settingsSectionAccents.masters}
             icon="card-outline"
             title="Payment modes"
-            value={modeSummary}
+            value={snapshot.modeSummary}
             detail="UPI, Cash, Card, and custom modes"
-            scope={masterScopes?.payment_mode}
+            scope={snapshot.masterScopes?.payment_mode}
             onPress={() => router.push('/settings/payment-modes' as Href)}
           />
           <SettingsDivider />
@@ -310,9 +209,9 @@ export default function SettingsScreen() {
             accent={settingsSectionAccents.masters}
             icon="bookmark-outline"
             title="Tags"
-            value={tagSummary}
+            value={snapshot.tagSummary}
             detail="Multi-select labels for transactions"
-            scope={masterScopes?.tag}
+            scope={snapshot.masterScopes?.tag}
             onPress={() => router.push('/settings/tags' as Href)}
           />
           <SettingsDivider />
@@ -320,9 +219,9 @@ export default function SettingsScreen() {
             accent={settingsSectionAccents.masters}
             icon="person-outline"
             title="Payees"
-            value={payeeSummary}
+            value={snapshot.payeeSummary}
             detail="People and businesses you pay or receive from"
-            scope={masterScopes?.payee}
+            scope={snapshot.masterScopes?.payee}
             onPress={() => router.push('/settings/payees' as Href)}
           />
           <SettingsDivider />
@@ -330,11 +229,47 @@ export default function SettingsScreen() {
             accent={settingsSectionAccents.masters}
             iconText="%"
             title="Cashback rates"
-            value={cashbackSummary}
+            value={snapshot.cashbackSummary}
             detail="Quick-pick percentages on expense and income"
-            scope={masterScopes?.cashback_rate}
+            scope={snapshot.masterScopes?.cashback_rate}
             onPress={() => router.push('/settings/cashback-rates' as Href)}
           />
+        </SettingsGroup>
+
+        <SettingsGroup
+          label="Intelligence"
+          accent={settingsSectionAccents.intelligence}
+        >
+          <SettingsRow
+            accent={settingsSectionAccents.intelligence}
+            icon="repeat-outline"
+            title="Recurring"
+            value={snapshot.recurringSummary}
+            detail="Templates for rent, salary, and transfers"
+            onPress={() => router.push('/settings/recurring' as Href)}
+          />
+          {Platform.OS === 'android' ? (
+            <>
+              <SettingsDivider />
+              <SettingsRow
+                accent={settingsSectionAccents.intelligence}
+                icon="chatbubble-ellipses-outline"
+                title="SMS Helper"
+                value={smsNeedsPermission ? '!' : ''}
+                valueColor={
+                  smsNeedsPermission
+                    ? settingsSectionAccents.intelligence.solid
+                    : undefined
+                }
+                detail={
+                  smsNeedsPermission
+                    ? 'Allow SMS access on this device'
+                    : 'Keywords, account match, Full Rescan'
+                }
+                onPress={() => router.push('/settings/sms-helper' as Href)}
+              />
+            </>
+          ) : null}
         </SettingsGroup>
 
         <SettingsGroup

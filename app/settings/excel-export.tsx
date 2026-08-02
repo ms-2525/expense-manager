@@ -18,6 +18,7 @@ import {
   buildExportWorkbook,
   cacheFileUri,
   loadExportData,
+  masterTypeExportLabel,
   writeWorkbookToUri,
   type ExportSummary,
   type LoadedExportData,
@@ -27,6 +28,7 @@ import { useDataMode } from '@/storage/mode/DataModeContext';
 import { Button } from '@/ui/components/Button';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { resolveAccountEmoji } from '@/ui/components/EmojiIcon';
+import { Toggle } from '@/ui/components/Toggle';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
 import { Screen } from '@/ui/components/Screen';
 import {
@@ -46,6 +48,8 @@ export default function ExcelExportScreen() {
   const [exporting, setExporting] = useState(false);
   const [data, setData] = useState<LoadedExportData | null>(null);
   const [fileNamePreview, setFileNamePreview] = useState(buildExportFileName());
+  /** PRD §14.4 — default off. */
+  const [includeMasters, setIncludeMasters] = useState(false);
 
   const load = useCallback(async () => {
     if (!userId) {
@@ -77,7 +81,10 @@ export default function ExcelExportScreen() {
     try {
       const fileName = buildExportFileName();
       setFileNamePreview(fileName);
-      const workbook = buildExportWorkbook(data.transactions, data.nameMaps);
+      const workbook = buildExportWorkbook(data.transactions, data.nameMaps, {
+        includeMasters,
+        masters: includeMasters ? data.masters : null,
+      });
       const uri = cacheFileUri(fileName);
       await writeWorkbookToUri(workbook, uri);
       const canShare = await Sharing.isAvailableAsync();
@@ -99,7 +106,7 @@ export default function ExcelExportScreen() {
     } finally {
       setExporting(false);
     }
-  }, [data, exporting, showError, showNotice]);
+  }, [data, exporting, includeMasters, showError, showNotice]);
 
   if (loading) {
     return (
@@ -123,8 +130,8 @@ export default function ExcelExportScreen() {
         <View style={styles.exportHero}>
           <Text style={styles.exportHeroTitle}>Full export</Text>
           <Text style={styles.exportHeroSub}>
-            Every transaction, including Reconciled. Display only — no filters
-            or options.
+            Every transaction (including Reconciled, SMS text, running balances).
+            Optionally add global master sheets with a separate Icon column.
           </Text>
           <View style={styles.filenameBox}>
             <Text style={styles.filenameLabel}>File name</Text>
@@ -135,6 +142,32 @@ export default function ExcelExportScreen() {
             </Text>
           </View>
         </View>
+
+        <View style={styles.toggleRow}>
+          <View style={styles.toggleBody}>
+            <Text style={styles.toggleTitle}>Include masters</Text>
+            <Text style={styles.toggleSub}>
+              Categories, subcategories, modes, tags, payees, cashback rates
+              (global). Icon is its own column — never inside the name.
+            </Text>
+          </View>
+          <Toggle value={includeMasters} onValueChange={setIncludeMasters} />
+        </View>
+
+        {includeMasters && data?.masters.accountWiseEmpty.length ? (
+          <View style={styles.softNote}>
+            <Text style={styles.softNoteText}>
+              Account-wise types export empty sheets (headers only):{' '}
+              {[
+                ...new Set(
+                  data.masters.accountWiseEmpty.map(masterTypeExportLabel),
+                ),
+              ].join(', ')}
+              . Switch to Global in Master scope to include those lists, or use
+              Full backup.
+            </Text>
+          </View>
+        ) : null}
 
         {empty ? (
           <EmptyState
@@ -311,6 +344,44 @@ const styles = StyleSheet.create({
     fontSize: fontSize.sm,
     color: colors.textSoft,
     marginTop: space[4],
+    lineHeight: 18,
+  },
+  toggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[12],
+    padding: space[14],
+    borderRadius: radii.sm,
+    borderWidth: 1,
+    borderColor: colors.strokeStrong,
+    backgroundColor: colors.surface,
+    marginBottom: space[12],
+  },
+  toggleBody: { flex: 1, minWidth: 0 },
+  toggleTitle: {
+    fontFamily: fonts.bold,
+    fontSize: fontSize.body,
+    color: colors.textPrimary,
+  },
+  toggleSub: {
+    fontFamily: fonts.semibold,
+    fontSize: fontSize.sm,
+    color: colors.textMuted,
+    marginTop: 4,
+    lineHeight: 18,
+  },
+  softNote: {
+    padding: space[12],
+    borderRadius: radii.sm,
+    borderWidth: 1,
+    borderColor: 'rgba(200,160,50,0.35)',
+    backgroundColor: 'rgba(160,120,30,0.16)',
+    marginBottom: space[12],
+  },
+  softNoteText: {
+    fontFamily: fonts.semibold,
+    fontSize: fontSize.sm,
+    color: '#c9ad55',
     lineHeight: 18,
   },
   filenameBox: {

@@ -126,7 +126,7 @@ function signedAmountMinor(
 }
 
 /**
- * Validate an already-parsed Data sheet against masters + freemium.
+ * Validate an already-parsed Transactions sheet against masters + freemium.
  * Prefer this from unit tests (no ExcelJS). Production path uses parse + this.
  */
 export function validateImport(

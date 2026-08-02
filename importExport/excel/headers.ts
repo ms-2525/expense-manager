@@ -1,6 +1,6 @@
 /**
- * Canonical Excel Data sheet headers (PRD §14.5).
- * Exact strings — template, import, and docs stay aligned.
+ * Canonical Excel Transactions sheet headers (PRD §14).
+ * Import template vs export superset stay explicit; one sheet name for both.
  */
 
 export const IMPORT_HEADERS = [
@@ -32,17 +32,64 @@ export const FORBIDDEN_IMPORT_HEADERS = [
   'Money Flow',
   'Cashback Amount',
   'Created At',
+  'SMS Text',
+  'Attachments',
+  'Attachment Bytes',
+  'Attachment Size (MB)',
+  'Display Id',
+  'Transaction Id',
+  'Status',
+  'Time',
+  'Outflow Running Balance',
+  'Inflow Running Balance',
+  'Updated At',
 ] as const;
 
-/** Export workbook columns (import headers + backup-only fields). */
+/**
+ * Export Transactions sheet columns (PRD §14.4.1).
+ * Multi-value cells (Tags, Attachments): comma + space, e.g. `Tag1, Tag2`.
+ * Transaction Id = user-facing `T-######` (not internal UUID).
+ * Attachment Size (MB) = sum of byte_size for all attachments on that transaction,
+ * displayed as MB with two decimals (e.g. 0.22).
+ */
 export const EXPORT_HEADERS = [
-  'Display Id',
-  ...IMPORT_HEADERS,
+  'Transaction Id',
+  'Date',
+  'Time',
+  'Type',
+  'Income Amount',
+  'Expense Amount',
+  'Transfer Amount',
+  'Outflow Account',
+  'Outflow Running Balance',
+  'Inflow Account',
+  'Inflow Running Balance',
+  'Category',
+  'Subcategory',
+  'Payment Mode',
+  'Tags',
+  'Payee Payer',
+  'Remarks',
+  'Cashback Percent',
+  'Cashback Amount',
+  'Linked Transaction Id',
   'Reconciled',
   'Status',
+  'SMS Text',
+  'Attachments',
+  'Attachment Size (MB)',
+  'Created At',
+  'Updated At',
 ] as const;
 
-export const DATA_SHEET_NAME = 'Data';
+/** Join multi-value export cells (tags, attachment filenames). */
+export function joinExportList(values: readonly string[]): string {
+  return values.filter((v) => v.trim().length > 0).join(', ');
+}
+
+/** Single transactions sheet name for import template and export (PRD §14). */
+export const DATA_SHEET_NAME = 'Transactions';
+export const TRANSACTIONS_SHEET_NAME = DATA_SHEET_NAME;
 export const INSTRUCTIONS_SHEET_NAME = 'Instructions';
 
 export const MAX_IMPORT_DATA_ROWS = 1000;

@@ -29,6 +29,10 @@ import {
 } from '@/domain/transactions';
 
 import { getAccount, type Account } from './accounts';
+import {
+  listAttachmentStorageKeysForTransaction,
+  purgeAttachmentBytesByKeys,
+} from './attachments';
 import { getCategory } from './categories';
 import type { AppDatabase } from './db';
 import { runDbWrite, withDbTransaction } from './dbWrite';
@@ -655,14 +659,33 @@ export async function listLinkParticipantIds(
   return set;
 }
 
+export type CreateTransactionOptions = {
+  /** Default `manual`. Recurring posts use `recurring` + template id. */
+  status?: TransactionStatus;
+  recurringTemplateId?: string | null;
+  /** Full SMS body when status is `sms`. */
+  smsBody?: string | null;
+};
+
 export async function createTransaction(
   db: AppDatabase,
   userId: string,
   input: TransactionInput,
+  options: CreateTransactionOptions = {},
 ): Promise<Transaction> {
   const data = await normalizeAndValidate(db, userId, input);
   const id = newId();
   const now = nowIso();
+  const status: TransactionStatus = options.status ?? 'manual';
+  const recurringTemplateId =
+    status === 'recurring'
+      ? (options.recurringTemplateId?.trim() || null)
+      : null;
+  const smsBody =
+    status === 'sms' ? (options.smsBody?.trim() || null) : null;
+  if (status === 'recurring' && !recurringTemplateId) {
+    throw new Error('Recurring posts require a template id.');
+  }
 
   return runDbWrite(async () => {
     let created: Transaction | null = null;
@@ -699,7 +722,7 @@ export async function createTransaction(
           ?, ?, ?, ?,
           ?, ?, ?, ?,
           ?, ?, ?, ?,
-          ?, ?, 'manual', NULL, NULL,
+          ?, ?, ?, ?, ?,
           ?, ?
         )`,
         id,
@@ -722,6 +745,9 @@ export async function createTransaction(
         data.cashbackPercentBp,
         data.linkedTransactionId,
         data.isReconciled ? 1 : 0,
+        status,
+        smsBody,
+        recurringTemplateId,
         now,
         now,
       );
@@ -840,6 +866,14 @@ export async function deleteTransaction(
     throw new Error('Transaction not found.');
   }
 
+  // List keys first; CASCADE removes rows with the txn; then delete bytes.
+  // Deleting files before a failed DELETE would leave metadata without bytes.
+  const attachmentKeys = await listAttachmentStorageKeysForTransaction(
+    db,
+    userId,
+    transactionId,
+  );
+
   await runDbWrite(async () => {
     await withDbTransaction(db, async () => {
       const now = nowIso();
@@ -863,6 +897,8 @@ export async function deleteTransaction(
       }
     });
   });
+
+  await purgeAttachmentBytesByKeys(attachmentKeys);
 }
 
 export type AccountLedgerLine = Transaction & {

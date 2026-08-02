@@ -26,6 +26,6 @@ describe('buildExportFileName', () => {
 
 describe('buildTemplateFileName', () => {
   it('returns a stable template name', () => {
-    expect(buildTemplateFileName()).toBe('Expanager_import_template.xlsx');
+    expect(buildTemplateFileName()).toBe('ExpenseManager_import_template.xlsx');
   });
 });

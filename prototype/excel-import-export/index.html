@@ -1070,7 +1070,7 @@
             <div class="eh-sub">Read-only summary — no date range, account filter, or other options. Everything in the ledger is exported, including Reconciled.</div>
             <div class="export-filename">
               <span class="fn-label">File name (fixed scheme)</span>
-              <span id="exportFileName">Expanager_export_2026-08-01_14-30.xlsx</span>
+              <span id="exportFileName">all_transactions_export_2026-08-01_14-30.xlsx</span>
               <span class="fn-note">Stamp is always <strong style="color:var(--text-soft)">YYYY-MM-DD_HH-MM</strong> (24-hour). Not affected by Settings → Date &amp; time format.</span>
             </div>
           </div>
@@ -1204,7 +1204,7 @@
           <div class="share-sheet">
             <div class="sheet-handle"></div>
             <div class="sheet-title">Share</div>
-            <div class="sheet-file" id="shareFileName">Expanager_export_2026-08-01_14-30.xlsx</div>
+            <div class="sheet-file" id="shareFileName">all_transactions_export_2026-08-01_14-30.xlsx</div>
             <div class="share-apps">
               <div class="share-app" onclick="closeShare()">
                 <div class="sa-ico drive">☁</div>
@@ -1277,7 +1277,7 @@
         Preview: Global Transactions cards<br/>
         Template: header button<br/>
         Export: display-only by account · no filters<br/>
-        File name: <code>Expanager_export_YYYY-MM-DD_HH-MM.xlsx</code><br/>
+        File name: <code>all_transactions_export_YYYY-MM-DD_HH-MM.xlsx</code><br/>
         Stamp always 24h, not Settings date format
       </div>
 
@@ -1313,7 +1313,7 @@
     }
 
     function exportFileName(d = new Date()) {
-      return `Expanager_export_${exportStamp(d)}.xlsx`;
+      return `all_transactions_export_${exportStamp(d)}.xlsx`;
     }
 
     function refreshExportFileName() {

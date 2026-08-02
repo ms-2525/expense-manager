@@ -28,17 +28,6 @@ export default function TransactionDetailScreen() {
     } as Href);
   }, [router, id]);
 
-  const handleAddRefund = useCallback(() => {
-    if (!detail.transaction) return;
-    router.push({
-      pathname: '/transactions/new',
-      params: {
-        linkedTo: detail.transaction.id,
-        accountId: detail.transaction.outflowAccountId ?? '',
-      },
-    } as Href);
-  }, [router, detail.transaction]);
-
   useLayoutEffect(() => {
     const showActions =
       !detail.loading && !detail.loadError && detail.transaction != null;
@@ -96,8 +85,6 @@ export default function TransactionDetailScreen() {
   }
 
   const txn = detail.transaction;
-  const canAddRefund =
-    txn.type === 'expense' && txn.expenseAmountMinor > 0;
 
   return (
     <Screen edges={['left', 'right', 'bottom']} contentStyle={styles.screenFlush}>
@@ -124,7 +111,7 @@ export default function TransactionDetailScreen() {
         dateDisplayFormat={detail.dateDisplayFormat}
         timeDisplayFormat={detail.timeDisplayFormat}
         amountDisplayFormat={detail.amountDisplayFormat}
-        onAddRefund={canAddRefund ? handleAddRefund : undefined}
+        attachmentUserId={detail.transaction.userId}
       />
     </Screen>
   );

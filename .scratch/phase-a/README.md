@@ -108,6 +108,8 @@ From `/clean-maintainable-code` audit — prefactor **before** transactions so 0
 | [issues/12-freemium-create-limits.md](issues/12-freemium-create-limits.md) | A11 | Freemium | ready-for-agent | Settings tile not root dump |
 | [issues/13-deletes-pin-polish.md](issues/13-deletes-pin-polish.md) | A12 | Deletes + PIN + polish | ready-for-agent | Danger tiles; Alert/styling/error polish (audit) |
 | [issues/14-sms-helper.md](issues/14-sms-helper.md) | SMS | SMS Helper · inbox · notify | epic → **S01–S08** | Canonical `PRD/PRD-sms.md` v1.5; implement [`.scratch/sms-helper/`](../sms-helper/) |
+| [issues/15-full-backup-restore.md](issues/15-full-backup-restore.md) | — | Full backup + restore | ready-for-agent | `.embackup`; **owns attachment metadata** (no bytes); zip = A06 |
+| [issues/16-transaction-attachments.md](issues/16-transaction-attachments.md) | Attachments | Transaction file/photo attachments | epic → **A01–A07** | Canonical `PRD/PRD-attachments.md` v1.3; [`.scratch/attachments/`](../attachments/); `.embackup` metadata = ticket **15** only |
 
 ## Seams (testing / modules — PRD §6.3)
 
@@ -120,6 +122,7 @@ Prefer these boundaries; do not put money math in UI:
 | `domain/masters` | Global/Account-wise resolution, Others, conversions, category↔sub validation |
 | `domain/recurring` | Next due, catch-up list, caps |
 | `domain/sms` | Keyword gate, parse, fingerprint, duplicate flag, sync window (ticket **14** / `PRD/PRD-sms.md`) |
+| `domain/attachments` | Limits, preview kind, freemium mutate policy, missing-file, zip UUID match/reject, filename sort (ticket **16** / `PRD/PRD-attachments.md`) |
 | `importExport/excel` | Template, parse, Zod validate, export (**ExcelJS**) |
 | `storage/local` | SQLite (Offline truth + Online cache); accounts + **account_types** + masters |
 | `storage/cloud` | Supabase auth + Postgres |

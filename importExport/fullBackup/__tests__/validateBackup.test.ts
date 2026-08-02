@@ -1,0 +1,80 @@
+import {
+  parseBackupFile,
+  validateBackupForRestore,
+} from '../parseBackup';
+import type { FullBackupFileV1 } from '../types';
+
+function minimalBackup(
+  overrides: Partial<FullBackupFileV1> = {},
+): FullBackupFileV1 {
+  return {
+    formatVersion: 1,
+    schemaVersion: 16,
+    exportedAt: '2026-08-02T10:00:00.000Z',
+    counts: {
+      masters: {
+        accounts: 0,
+        accountTypes: 0,
+        categories: 0,
+        subcategories: 0,
+        payees: 0,
+        paymentModes: 0,
+        tags: 0,
+        cashbackRates: 0,
+        recurringTemplates: 0,
+      },
+      transactions: { income: 0, expense: 0, transfer: 0, total: 0 },
+      attachments: 0,
+      attachmentsBytes: 0,
+    },
+    tables: {
+      user_profile: [{ id: 'u1' }],
+    },
+    ...overrides,
+  };
+}
+
+describe('parseBackupFile', () => {
+  it('accepts a valid v1 JSON string', () => {
+    const raw = JSON.stringify(minimalBackup());
+    const result = parseBackupFile(raw);
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.file.formatVersion).toBe(1);
+      expect(result.file.schemaVersion).toBe(16);
+    }
+  });
+
+  it('rejects corrupt JSON', () => {
+    const result = parseBackupFile('{not json');
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.message).toMatch(/invalid|corrupt/i);
+  });
+
+  it('rejects unknown formatVersion', () => {
+    const result = parseBackupFile(
+      JSON.stringify(minimalBackup({ formatVersion: 99 as 1 })),
+    );
+    expect(result.ok).toBe(false);
+  });
+});
+
+describe('validateBackupForRestore', () => {
+  it('allows older or equal schemaVersion (forward only)', () => {
+    expect(
+      validateBackupForRestore(minimalBackup({ schemaVersion: 15 }), 16).ok,
+    ).toBe(true);
+    expect(
+      validateBackupForRestore(minimalBackup({ schemaVersion: 16 }), 16).ok,
+    ).toBe(true);
+  });
+
+  it('blocks newer schemaVersion', () => {
+    const result = validateBackupForRestore(
+      minimalBackup({ schemaVersion: 17 }),
+      16,
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.message).toMatch(/newer|update/i);
+  });
+});

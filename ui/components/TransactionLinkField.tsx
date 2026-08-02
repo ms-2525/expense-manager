@@ -18,6 +18,8 @@ import { setTransactionLinkPickListener } from '@/ui/navigation/transactionLinkP
 import { colors, space } from '@/ui/theme/tokens';
 
 type TransactionLinkFieldProps = {
+  /** Detail / edit — read-only link display; no search or clear. */
+  readOnly?: boolean;
   linkedTransactionId: string | null;
   linkedTransactionLabel: string | null;
   onChange: (id: string | null, label: string | null) => void;
@@ -31,6 +33,7 @@ type TransactionLinkFieldProps = {
 };
 
 export function TransactionLinkField({
+  readOnly = false,
   linkedTransactionId,
   linkedTransactionLabel,
   onChange,
@@ -40,17 +43,19 @@ export function TransactionLinkField({
 }: TransactionLinkFieldProps) {
   const router = useRouter();
   const hasLink = linkedTransactionId != null && linkedTransactionLabel != null;
+  const locked = disabled || readOnly;
 
   // Stay registered while the form is mounted (search is pushed on top of the stack).
   useEffect(() => {
+    if (readOnly) return;
     setTransactionLinkPickListener((pick) => {
       onChange(pick.id, pick.label);
     });
     return () => setTransactionLinkPickListener(null);
-  }, [onChange]);
+  }, [onChange, readOnly]);
 
   function openSearch() {
-    if (disabled) return;
+    if (locked) return;
     const qs = new URLSearchParams({ mode: 'link' });
     if (excludeTransactionId) {
       qs.set('excludeId', excludeTransactionId);
@@ -64,7 +69,7 @@ export function TransactionLinkField({
       <View
         style={[
           fieldStyles.shell,
-          disabled && fieldStyles.shellDisabled,
+          locked && fieldStyles.shellDisabled,
         ]}
       >
         {hasLink ? (
@@ -72,7 +77,7 @@ export function TransactionLinkField({
             <AppPressable
               accessibilityRole="button"
               accessibilityLabel={`Linked: ${linkedTransactionLabel}`}
-              disabled={disabled || !onOpenLinked}
+              disabled={!onOpenLinked}
               onPress={onOpenLinked}
               style={styles.valueTap}
             >
@@ -80,7 +85,7 @@ export function TransactionLinkField({
                 {linkedTransactionLabel}
               </Text>
             </AppPressable>
-            {!disabled ? (
+            {!locked ? (
               <View style={styles.trailing}>
                 <AppPressable
                   accessibilityRole="button"
@@ -113,12 +118,16 @@ export function TransactionLinkField({
               <View style={styles.chevronSpacer} />
             )}
           </>
+        ) : readOnly ? (
+          <Text style={[fieldStyles.valueTextFlex, fieldStyles.valueMuted]}>
+            None
+          </Text>
         ) : (
           <AppPressable
             accessibilityRole="button"
             accessibilityLabel="Search transactions to link"
-            accessibilityState={{ disabled }}
-            disabled={disabled}
+            accessibilityState={{ disabled: locked }}
+            disabled={locked}
             onPress={openSearch}
             style={styles.emptyTap}
           >

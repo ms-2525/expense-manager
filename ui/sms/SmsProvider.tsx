@@ -1,0 +1,519 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import { AppState, LayoutAnimation, type AppStateStatus } from 'react-native';
+import { useRouter, type Href } from 'expo-router';
+
+import {
+  processLiveSms,
+  runCatchUpSync,
+  runFullRescan,
+  loadSmsParseContext,
+  type SmsParseContext,
+} from '@/application/sms';
+import {
+  DEFAULT_DATE_DISPLAY_FORMAT,
+  DEFAULT_TIME_DISPLAY_FORMAT,
+  type DateDisplayFormat,
+  type TimeDisplayFormat,
+} from '@/domain/dates';
+import {
+  DEFAULT_AMOUNT_DISPLAY_FORMAT,
+  type AmountDisplayFormat,
+} from '@/domain/money';
+import { matchesAccountInboxScope } from '@/domain/sms';
+import type { SmsCandidate } from '@/domain/sms';
+import {
+  checkSmsReadPermission,
+  isSmsFeatureAvailable,
+  recheckSmsReadPermission,
+  requestSmsReadPermission,
+  subscribeToIncomingSms,
+  type CapturedSmsMessage,
+} from '@/capture';
+import {
+  getSmsInAppAskState,
+  setSmsInAppAskState,
+  type SmsInAppAskState,
+} from '@/storage/sms/permissionAsk';
+import { openAppDatabase, upsertSmsFingerprintCancelled } from '@/storage/local';
+import { getSmsSyncState } from '@/storage/local/smsHelper';
+import { getUserProfile } from '@/storage/local/profile';
+import { useDataMode } from '@/storage/mode/DataModeContext';
+import {
+  addSmsNotificationResponseListener,
+  showSmsCandidateNotification,
+} from '@/ui/sms/notifications';
+import {
+  formatSmsSyncError,
+  logSmsSyncError,
+} from '@/ui/sms/smsSyncError';
+
+export type SmsPermissionStatus = 'unavailable' | 'unknown' | 'granted' | 'denied';
+
+type SmsContextValue = {
+  featureAvailable: boolean;
+  permissionStatus: SmsPermissionStatus;
+  permissionChecking: boolean;
+  inAppAskState: SmsInAppAskState;
+  showPermissionAsk: boolean;
+  lastCapturedSms: CapturedSmsMessage | null;
+  candidates: SmsCandidate[];
+  syncing: boolean;
+  syncError: string | null;
+  lastSmsSyncAt: string | null;
+  parseContext: SmsParseContext | null;
+  currencySymbol: string;
+  amountDisplayFormat: AmountDisplayFormat;
+  dateDisplayFormat: DateDisplayFormat;
+  timeDisplayFormat: TimeDisplayFormat;
+  refreshPermission: () => Promise<void>;
+  recheckPermission: () => Promise<void>;
+  acceptInAppPermissionAsk: () => Promise<void>;
+  declineInAppPermissionAsk: () => Promise<void>;
+  prepareSmsEntry: () => void;
+  dismissPermissionAsk: () => void;
+  clearSyncError: () => void;
+  refreshCatchUp: () => Promise<void>;
+  refreshFullRescan: () => Promise<void>;
+  cancelCandidate: (fingerprint: string) => Promise<void>;
+  cancelScopedCandidates: (accountId?: string) => Promise<void>;
+  getCandidate: (fingerprint: string) => SmsCandidate | undefined;
+  pendingCount: (accountId?: string) => number;
+  navigateToAdd: (fingerprint: string, options?: { accountId?: string; transfer?: boolean }) => void;
+};
+
+const SmsContext = createContext<SmsContextValue | null>(null);
+
+function filterCandidatesForScope(
+  candidates: readonly SmsCandidate[],
+  accountId: string | undefined,
+  ctx: SmsParseContext | null,
+): SmsCandidate[] {
+  if (!accountId || !ctx) return [...candidates];
+  const count = ctx.accountKeywordCounts[accountId] ?? 0;
+  return candidates.filter((c) =>
+    matchesAccountInboxScope(c.accountMatch, accountId, count),
+  );
+}
+
+export function SmsProvider({ children }: { children: ReactNode }) {
+  const router = useRouter();
+  const { userId } = useDataMode();
+  const featureAvailable = isSmsFeatureAvailable();
+  const [permissionStatus, setPermissionStatus] =
+    useState<SmsPermissionStatus>('unknown');
+  const [permissionChecking, setPermissionChecking] = useState(false);
+  const [inAppAskState, setInAppAskState] = useState<SmsInAppAskState>('pending');
+  const [showPermissionAsk, setShowPermissionAsk] = useState(false);
+  const [lastCapturedSms, setLastCapturedSms] =
+    useState<CapturedSmsMessage | null>(null);
+  const [candidates, setCandidates] = useState<SmsCandidate[]>([]);
+  const [syncing, setSyncing] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const [lastSmsSyncAt, setLastSmsSyncAt] = useState<string | null>(null);
+  const [parseContext, setParseContext] = useState<SmsParseContext | null>(null);
+  const [currencySymbol, setCurrencySymbol] = useState('₹');
+  const [amountDisplayFormat, setAmountDisplayFormat] = useState(
+    DEFAULT_AMOUNT_DISPLAY_FORMAT,
+  );
+  const [dateDisplayFormat, setDateDisplayFormat] = useState(
+    DEFAULT_DATE_DISPLAY_FORMAT,
+  );
+  const [timeDisplayFormat, setTimeDisplayFormat] = useState(
+    DEFAULT_TIME_DISPLAY_FORMAT,
+  );
+  const listenerRef = useRef<ReturnType<typeof subscribeToIncomingSms> | null>(
+    null,
+  );
+  const refreshInFlight = useRef(false);
+  const recheckInFlight = useRef(false);
+  const syncInFlight = useRef(false);
+
+  const applyGranted = useCallback((granted: boolean) => {
+    setPermissionStatus(granted ? 'granted' : 'denied');
+  }, []);
+
+  const refreshPermission = useCallback(async () => {
+    if (!featureAvailable) {
+      setPermissionStatus('unavailable');
+      return;
+    }
+    if (refreshInFlight.current) return;
+    refreshInFlight.current = true;
+    try {
+      const granted = await checkSmsReadPermission();
+      applyGranted(granted);
+    } finally {
+      refreshInFlight.current = false;
+    }
+  }, [applyGranted, featureAvailable]);
+
+  const recheckPermission = useCallback(async () => {
+    if (!featureAvailable || recheckInFlight.current) return;
+    recheckInFlight.current = true;
+    setPermissionChecking(true);
+    try {
+      const granted = await recheckSmsReadPermission();
+      applyGranted(granted);
+    } finally {
+      setPermissionChecking(false);
+      recheckInFlight.current = false;
+    }
+  }, [applyGranted, featureAvailable]);
+
+  const loadProfileDisplayPrefs = useCallback(async () => {
+    if (!userId) return;
+    const profile = await getUserProfile(await openAppDatabase(), userId);
+    if (!profile) return;
+    if (profile.currencySymbol) {
+      setCurrencySymbol(profile.currencySymbol);
+    }
+    setAmountDisplayFormat(profile.amountDisplayFormat);
+    setDateDisplayFormat(profile.dateDisplayFormat);
+    setTimeDisplayFormat(profile.timeDisplayFormat);
+  }, [userId]);
+
+  const clearSyncError = useCallback(() => {
+    setSyncError(null);
+  }, []);
+
+  const loadSyncState = useCallback(async () => {
+    if (!userId) return;
+    const db = await openAppDatabase();
+    const sync = await getSmsSyncState(db, userId);
+    setLastSmsSyncAt(sync?.lastSmsSyncAt ?? null);
+  }, [userId]);
+
+  /** Foreground / permission — full 90d∩100 inbox rebuild (same scan as ↻ minus clearing cancelled). */
+  const refreshCatchUp = useCallback(async () => {
+    if (!userId || !featureAvailable || permissionStatus !== 'granted') return;
+    if (syncInFlight.current) return;
+    syncInFlight.current = true;
+    setSyncing(true);
+    try {
+      const db = await openAppDatabase();
+      const [nextCandidates, ctx] = await Promise.all([
+        runCatchUpSync(db, userId),
+        loadSmsParseContext(db, userId),
+      ]);
+      setCandidates(nextCandidates);
+      setParseContext(ctx);
+      setSyncError(null);
+      await loadSyncState();
+    } catch (error) {
+      logSmsSyncError('catch-up', error);
+      setSyncError(formatSmsSyncError(error));
+    } finally {
+      setSyncing(false);
+      syncInFlight.current = false;
+    }
+  }, [userId, featureAvailable, permissionStatus, loadSyncState]);
+
+  const refreshFullRescan = useCallback(async () => {
+    if (!userId || !featureAvailable || permissionStatus !== 'granted') return;
+    if (syncInFlight.current) return;
+    syncInFlight.current = true;
+    setSyncing(true);
+    try {
+      const db = await openAppDatabase();
+      const [nextCandidates, ctx] = await Promise.all([
+        runFullRescan(db, userId),
+        loadSmsParseContext(db, userId),
+      ]);
+      setCandidates(nextCandidates);
+      setParseContext(ctx);
+      setSyncError(null);
+      await loadSyncState();
+    } catch (error) {
+      logSmsSyncError('full-rescan', error);
+      setSyncError(formatSmsSyncError(error));
+    } finally {
+      setSyncing(false);
+      syncInFlight.current = false;
+    }
+  }, [userId, featureAvailable, permissionStatus, loadSyncState]);
+
+  const handleLiveMessage = useCallback(
+    async (message: CapturedSmsMessage) => {
+      if (!userId) return;
+      setLastCapturedSms(message);
+      try {
+        const db = await openAppDatabase();
+        const { candidate, shouldNotify } = await processLiveSms(
+          db,
+          userId,
+          message,
+        );
+        await loadSyncState();
+        if (!candidate) return;
+        setCandidates((prev) => {
+          const rest = prev.filter((c) => c.fingerprint !== candidate.fingerprint);
+          return [candidate, ...rest];
+        });
+        const ctx =
+          parseContext ?? (await loadSmsParseContext(db, userId));
+        setParseContext(ctx);
+        setSyncError(null);
+        if (shouldNotify) {
+          await showSmsCandidateNotification(
+            candidate,
+            ctx.accounts,
+            currencySymbol,
+          );
+        }
+      } catch (error) {
+        logSmsSyncError('live-sms', error);
+        setSyncError(formatSmsSyncError(error));
+      }
+    },
+    [userId, parseContext, currencySymbol, loadSyncState],
+  );
+
+  const cancelCandidate = useCallback(
+    async (fingerprint: string) => {
+      if (!userId) return;
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+      setCandidates((prev) => prev.filter((c) => c.fingerprint !== fingerprint));
+      setParseContext((prev) =>
+        prev
+          ? {
+              ...prev,
+              fingerprintStates: {
+                ...prev.fingerprintStates,
+                [fingerprint]: 'cancelled',
+              },
+            }
+          : prev,
+      );
+      const db = await openAppDatabase();
+      await upsertSmsFingerprintCancelled(db, userId, fingerprint);
+    },
+    [userId],
+  );
+
+  const cancelScopedCandidates = useCallback(
+    async (accountId?: string) => {
+      if (!userId) return;
+      const toCancel = filterCandidatesForScope(
+        candidates,
+        accountId,
+        parseContext,
+      );
+      if (toCancel.length === 0) return;
+      const db = await openAppDatabase();
+      await Promise.all(
+        toCancel.map((c) =>
+          upsertSmsFingerprintCancelled(db, userId, c.fingerprint),
+        ),
+      );
+      const fingerprints = new Set(toCancel.map((c) => c.fingerprint));
+      setCandidates((prev) => prev.filter((c) => !fingerprints.has(c.fingerprint)));
+      if (parseContext) {
+        const fingerprintStates = { ...parseContext.fingerprintStates };
+        for (const c of toCancel) {
+          fingerprintStates[c.fingerprint] = 'cancelled';
+        }
+        setParseContext({ ...parseContext, fingerprintStates });
+      }
+    },
+    [userId, candidates, parseContext],
+  );
+
+  const getCandidate = useCallback(
+    (fingerprint: string) =>
+      candidates.find((c) => c.fingerprint === fingerprint),
+    [candidates],
+  );
+
+  const pendingCount = useCallback(
+    (accountId?: string) =>
+      filterCandidatesForScope(candidates, accountId, parseContext).length,
+    [candidates, parseContext],
+  );
+
+  const navigateToAdd = useCallback(
+    (
+      fingerprint: string,
+      options?: { accountId?: string; transfer?: boolean },
+    ) => {
+      const params = new URLSearchParams({ smsFingerprint: fingerprint });
+      if (options?.accountId) {
+        params.set('accountId', options.accountId);
+      }
+      if (options?.transfer) {
+        params.set('smsTransfer', '1');
+      }
+      router.push(`/transactions/new?${params.toString()}` as Href);
+    },
+    [router],
+  );
+
+  const loadAskState = useCallback(async () => {
+    const state = await getSmsInAppAskState();
+    setInAppAskState(state);
+  }, []);
+
+  useEffect(() => {
+    void loadAskState();
+    void refreshPermission();
+    void loadProfileDisplayPrefs();
+  }, [loadAskState, refreshPermission, loadProfileDisplayPrefs]);
+
+  useEffect(() => {
+    const onChange = (next: AppStateStatus) => {
+      if (next === 'active') {
+        void refreshPermission();
+        void refreshCatchUp();
+      }
+    };
+    const sub = AppState.addEventListener('change', onChange);
+    return () => sub.remove();
+  }, [refreshPermission, refreshCatchUp]);
+
+  useEffect(() => {
+    if (!featureAvailable || permissionStatus !== 'granted') {
+      listenerRef.current?.remove();
+      listenerRef.current = null;
+      return;
+    }
+
+    listenerRef.current?.remove();
+    listenerRef.current = subscribeToIncomingSms((message) => {
+      void handleLiveMessage(message);
+    });
+
+    return () => {
+      listenerRef.current?.remove();
+      listenerRef.current = null;
+    };
+  }, [featureAvailable, permissionStatus, handleLiveMessage]);
+
+  useEffect(() => {
+    if (permissionStatus === 'granted') {
+      void refreshCatchUp();
+    }
+  }, [permissionStatus, refreshCatchUp]);
+
+  useEffect(() => {
+    const sub = addSmsNotificationResponseListener((fingerprint) => {
+      navigateToAdd(fingerprint);
+    });
+    return () => sub.remove();
+  }, [navigateToAdd]);
+
+  const acceptInAppPermissionAsk = useCallback(async () => {
+    setShowPermissionAsk(false);
+    await setSmsInAppAskState('accepted');
+    setInAppAskState('accepted');
+    await requestSmsReadPermission();
+    await refreshPermission();
+  }, [refreshPermission]);
+
+  const declineInAppPermissionAsk = useCallback(async () => {
+    setShowPermissionAsk(false);
+    await setSmsInAppAskState('declined');
+    setInAppAskState('declined');
+    await refreshPermission();
+  }, [refreshPermission]);
+
+  const prepareSmsEntry = useCallback(() => {
+    if (!featureAvailable) return;
+    void loadSyncState();
+    if (inAppAskState === 'pending') {
+      setShowPermissionAsk(true);
+      return;
+    }
+    void refreshPermission();
+  }, [featureAvailable, inAppAskState, refreshPermission, loadSyncState]);
+
+  const dismissPermissionAsk = useCallback(() => {
+    setShowPermissionAsk(false);
+  }, []);
+
+  const value = useMemo(
+    (): SmsContextValue => ({
+      featureAvailable,
+      permissionStatus,
+      permissionChecking,
+      inAppAskState,
+      showPermissionAsk,
+      lastCapturedSms,
+      candidates,
+      syncing,
+      syncError,
+      lastSmsSyncAt,
+      parseContext,
+      currencySymbol,
+      amountDisplayFormat,
+      dateDisplayFormat,
+      timeDisplayFormat,
+      refreshPermission,
+      recheckPermission,
+      acceptInAppPermissionAsk,
+      declineInAppPermissionAsk,
+      prepareSmsEntry,
+      dismissPermissionAsk,
+      clearSyncError,
+      refreshCatchUp,
+      refreshFullRescan,
+      cancelCandidate,
+      cancelScopedCandidates,
+      getCandidate,
+      pendingCount,
+      navigateToAdd,
+    }),
+    [
+      featureAvailable,
+      permissionStatus,
+      permissionChecking,
+      inAppAskState,
+      showPermissionAsk,
+      lastCapturedSms,
+      candidates,
+      syncing,
+      syncError,
+      lastSmsSyncAt,
+      parseContext,
+      currencySymbol,
+      amountDisplayFormat,
+      dateDisplayFormat,
+      timeDisplayFormat,
+      refreshPermission,
+      recheckPermission,
+      acceptInAppPermissionAsk,
+      declineInAppPermissionAsk,
+      prepareSmsEntry,
+      dismissPermissionAsk,
+      clearSyncError,
+      refreshCatchUp,
+      refreshFullRescan,
+      cancelCandidate,
+      cancelScopedCandidates,
+      getCandidate,
+      pendingCount,
+      navigateToAdd,
+    ],
+  );
+
+  return <SmsContext.Provider value={value}>{children}</SmsContext.Provider>;
+}
+
+export function useSms(): SmsContextValue {
+  const ctx = useContext(SmsContext);
+  if (!ctx) {
+    throw new Error('useSms must be used within SmsProvider');
+  }
+  return ctx;
+}
+
+export function useSmsOptional(): SmsContextValue | null {
+  return useContext(SmsContext);
+}

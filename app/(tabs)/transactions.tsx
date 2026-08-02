@@ -36,7 +36,7 @@ import {
 import { EmptyState } from '@/ui/components/EmptyState';
 import { useTabBarScrollPadding } from '@/ui/components/FloatingTabBar';
 import { buildDaySections } from '@/ui/components/ledgerDaySections';
-import { LedgerDaySectionList } from '@/ui/components/LedgerDaySectionList';
+import { LedgerDaySectionList, LedgerDaySectionListEmpty } from '@/ui/components/LedgerDaySectionList';
 import { LedgerLoadNextButton } from '@/ui/components/LedgerLoadNextButton';
 import { RECENT_TXN_PAGE_SIZE } from '@/ui/components/recentTxnPaging';
 import { Screen } from '@/ui/components/Screen';
@@ -158,13 +158,15 @@ export default function TransactionsTabScreen() {
             flexGrow: 1,
           }}
           ListEmptyComponent={
-            <EmptyState
-              icon="receipt-outline"
-              title="No transactions yet"
-              body="Add income, expense, or a transfer from an account ledger."
-              actionLabel="Go to Home"
-              onAction={() => router.push('/(tabs)' as Href)}
-            />
+            <LedgerDaySectionListEmpty>
+              <EmptyState
+                icon="receipt-outline"
+                title="No transactions yet"
+                body="Add income, expense, or a transfer to get started."
+                actionLabel="Add a new transaction"
+                onAction={() => router.push('/transactions/new' as Href)}
+              />
+            </LedgerDaySectionListEmpty>
           }
           ListFooterComponent={
             hasMore ? (
@@ -188,6 +190,7 @@ export default function TransactionsTabScreen() {
                 // Global transfer: show full From → To in account pill, not counterparty.
                 counterpartyAccountName: null,
                 deltaMinor: item.deltaMinor,
+                status: item.status,
               }}
               amountMinor={item.amountMinor}
               currencySymbol={currencySymbol}

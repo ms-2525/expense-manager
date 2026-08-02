@@ -3,18 +3,22 @@ import { Platform, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppPressable } from '@/ui/components/AppPressable';
 
-import { colors, fonts, fontSize, layout, space } from '@/ui/theme/tokens';
+import {
+  FLOATING_TAB_BAR_HEIGHT,
+  resolvedBottomSafeInset,
+  tabBarBottomLift,
+  tabBarScrollPadding,
+} from '@/ui/components/tabBarLayout';
+import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
 
-/** Pill face height (rim shell sits outside this). */
-export const FLOATING_TAB_BAR_HEIGHT = 50;
+/** @deprecated Import from tabBarLayout — kept for existing imports. */
+export { FLOATING_TAB_BAR_HEIGHT } from '@/ui/components/tabBarLayout';
 
-/** Slightly larger + always-filled glyphs read thicker than outline icons. */
 const ICON_SIZE = 20;
 const PILL_RADIUS = 9999;
 const FACE_HEIGHT = 48;
 /** Thin white light ring around the face (px). */
 const RIM_PAD = 1.5;
-const SCROLL_AIR = space[20];
 
 /** Near-black fill for inactive pills. */
 const PILL_BLACK = '#0b0d12';
@@ -31,11 +35,7 @@ const BORDER_LIGHT_ACTIVE = 'rgba(255, 255, 255, 0.45)';
  */
 export function useTabBarScrollPadding(): number {
   const insets = useSafeAreaInsets();
-  const bottomLift = Math.max(
-    insets.bottom - layout.extraBottomPadding,
-    Platform.OS === 'android' ? 10 : 8,
-  );
-  return FLOATING_TAB_BAR_HEIGHT + SCROLL_AIR + bottomLift;
+  return tabBarScrollPadding(resolvedBottomSafeInset(insets.bottom));
 }
 
 type TabIconPair = {
@@ -46,7 +46,7 @@ type TabIconPair = {
 
 /**
  * Only these tabs appear (Home · Transactions · Settings · CC Tracker later).
- * Legacy/hidden routes (e.g. accounts → Masters) are never shown.
+ * Unknown route names are omitted from the bar.
  */
 const TAB_BAR_ITEMS: Record<string, TabIconPair> = {
   index: {
@@ -119,10 +119,7 @@ export function FloatingTabBar({
   navigation,
 }: FloatingTabBarProps) {
   const insets = useSafeAreaInsets();
-  const bottomOffset = Math.max(
-    insets.bottom - layout.extraBottomPadding,
-    Platform.OS === 'android' ? 10 : 8,
-  );
+  const bottomOffset = tabBarBottomLift(resolvedBottomSafeInset(insets.bottom));
 
   return (
     <View

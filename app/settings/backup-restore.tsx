@@ -1,7 +1,6 @@
 /**
  * Backup & Restore hub — Settings → Data → Backup & Restore.
- * Same SettingsList chrome as root Settings (Payment modes, Payees, …).
- * Accent = Data section so icon wells/borders match the parent group.
+ * Data card (Excel, Full backup) + Attachments card (Backup / Restore / All).
  */
 
 import { useRouter, type Href } from 'expo-router';
@@ -35,7 +34,7 @@ export default function BackupRestoreScreen() {
         showsVerticalScrollIndicator={false}
         removeClippedSubviews={false}
       >
-        <SettingsGroup accent={accent}>
+        <SettingsGroup accent={accent} label="Data">
           <SettingsRow
             accent={accent}
             icon="document-text-outline"
@@ -49,16 +48,53 @@ export default function BackupRestoreScreen() {
             accent={accent}
             icon="archive-outline"
             title="Full backup"
-            value="Later"
-            detail="One-tap restore of everything — masters, formats, preferences…"
-            muted
+            value=""
+            detail="Create or restore .embackup — masters, prefs, transactions…"
+            onPress={() => router.push('/settings/full-backup' as Href)}
+          />
+        </SettingsGroup>
+
+        <SettingsGroup accent={accent} label="Attachments">
+          <SettingsRow
+            accent={accent}
+            icon="cloud-upload-outline"
+            title="Backup attachments"
+            value=""
+            detail="Export file bytes as .zip (Format: .zip)"
+            onPress={() =>
+              router.push('/settings/attachments-backup' as Href)
+            }
+          />
+          <SettingsDivider />
+          <SettingsRow
+            accent={accent}
+            icon="cloud-download-outline"
+            title="Restore attachments"
+            value=""
+            detail="Import .zip and rematch files by id"
+            onPress={() =>
+              router.push('/settings/attachments-restore' as Href)
+            }
+          />
+          <SettingsDivider />
+          <SettingsRow
+            accent={accent}
+            icon="images-outline"
+            title="All attachments"
+            value=""
+            detail="Browse every file — count, size, sort"
+            onPress={() =>
+              router.push('/settings/attachments-all' as Href)
+            }
           />
         </SettingsGroup>
 
         <View style={styles.softNote}>
           <Text style={styles.softNoteText}>
-            Offline tip: export periodically via Excel. Full app backup (when
-            ready) restores masters, formats, and preferences.
+            Offline tip: export periodically via Excel or Full backup. Attachment
+            files stay on this device and are never synced online — use the
+            Attachments zip for file bytes (Full backup stores attachment records
+            only).
           </Text>
         </View>
       </ScrollView>

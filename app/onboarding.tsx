@@ -1,4 +1,4 @@
-import { Redirect, useRouter } from 'expo-router';
+import { Redirect, useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 import {
   ActivityIndicator,
@@ -54,9 +54,9 @@ export default function OnboardingScreen() {
     );
   }
 
-  // Mode is chosen once — no casual re-onboarding (§7).
+  // Mode is chosen once — no casual re-onboarding (§7). Home tab is default.
   if (mode !== null) {
-    return <Redirect href="/(tabs)" />;
+    return <Redirect href={'/(tabs)' as Href} />;
   }
 
   async function handleContinue() {
@@ -65,7 +65,7 @@ export default function OnboardingScreen() {
     setSaving(true);
     try {
       await saveMode(selected);
-      leaveAfterMutation(() => router.replace('/(tabs)'));
+      leaveAfterMutation(() => router.replace('/(tabs)' as Href));
     } catch (error) {
       showError(
         'Could not save',

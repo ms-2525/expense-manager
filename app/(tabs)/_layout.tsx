@@ -9,6 +9,11 @@ import {
 import { tabMotion } from '@/ui/motion';
 import { colors } from '@/ui/theme/tokens';
 
+/** Default tab is Home (`index`). */
+export const unstable_settings = {
+  initialRouteName: 'index',
+};
+
 export default function TabsLayout() {
   const { mode, isLoading } = useDataMode();
 
@@ -26,6 +31,7 @@ export default function TabsLayout() {
 
   return (
     <Tabs
+      initialRouteName="index"
       // Keep tab scenes mounted so fade swaps settled UI (avoids remount →
       // spinner → dense layout races that feel like intermittent jitter).
       detachInactiveScreens={false}
@@ -62,17 +68,6 @@ export default function TabsLayout() {
         options={{
           title: 'Settings',
           tabBarLabel: 'Settings',
-        }}
-      />
-      {/*
-        Accounts live under Settings → Masters. Keep route for redirects only —
-        never show in the tab bar (future: CC Tracker).
-      */}
-      <Tabs.Screen
-        name="accounts"
-        options={{
-          href: null,
-          title: 'Accounts',
         }}
       />
     </Tabs>

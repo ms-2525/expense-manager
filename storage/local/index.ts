@@ -182,6 +182,30 @@ export {
 export { normalizeOptionalText } from './normalizeOptionalText';
 export { normalizeMasterIcon } from './normalizeMasterIcon';
 export {
+  DEFAULT_SMS_KEYWORDS,
+  addSmsAccountKeyword,
+  clearCancelledSmsFingerprints,
+  clearSmsFingerprintAdded,
+  ensureSmsHelperStore,
+  getSmsFingerprint,
+  getSmsHelperSettings,
+  getSmsSyncState,
+  listSmsAccountKeywords,
+  listSmsFingerprints,
+  removeSmsAccountKeyword,
+  clearSmsAccountKeywords,
+  updateSmsHelperSettings,
+  updateSmsSyncWatermark,
+  upsertSmsFingerprintAdded,
+  upsertSmsFingerprintCancelled,
+  type SmsAccountKeyword,
+  type SmsFingerprintRow,
+  type SmsFingerprintState,
+  type SmsHelperSettings,
+  type SmsSyncState,
+} from './smsHelper';
+export type { SmsKeywordGroups } from './smsKeywordDefaults';
+export {
   countUserTransactions,
   createTransaction,
   deleteTransaction,
@@ -206,6 +230,7 @@ export {
   type AccountLedger,
   type AccountLedgerLine,
   type AccountPeriodStatLine,
+  type CreateTransactionOptions,
   type GlobalRecentTransaction,
   type Transaction,
   type TransactionInput,
@@ -213,3 +238,59 @@ export {
   type TransactionStatus,
   type TransactionType,
 } from './transactions';
+export {
+  ATTACHMENTS_DIR,
+  absoluteAttachmentUri,
+  attachmentBytesExist,
+  attachmentCreateInputSchema,
+  createAttachment,
+  deleteAttachment,
+  deleteAttachmentBytes,
+  ensureAttachmentsDirectory,
+  getAttachment,
+  listAllAttachments,
+  listAttachmentStorageKeysForTransaction,
+  listAttachmentsForTransaction,
+  purgeAttachmentBytesByKeys,
+  purgeAttachmentBytesForTransaction,
+  relativeStorageKey,
+  withAttachmentPresence,
+  type AttachmentCreateInput,
+  type TransactionAttachment,
+  type TransactionAttachmentWithPresence,
+} from './attachments';
+export {
+  acceptRecurringCandidate,
+  cancelRecurringCandidate,
+  countRecurringTemplates,
+  createRecurringTemplate,
+  deleteRecurringTemplate,
+  FreemiumLimitError,
+  getRecurringTemplate,
+  isFreemiumLimitError,
+  listCatchUpCandidates,
+  listRecurringTemplates,
+  recurringTemplateInputSchema,
+  setRecurringTemplateActive,
+  templateToSchedule,
+  updateRecurringTemplate,
+  type AcceptRecurringResult,
+  type RecurringTemplate,
+  type RecurringTemplateInput,
+} from './recurringTemplates';
+export { getTransactionCreateAllowance } from './freemium';
+export { getAttachmentMutatePlanTier } from './attachmentFreemium';
+export {
+  commitAttachmentDraft,
+  discardAttachmentDraftTemps,
+} from './commitAttachmentDraft';
+export {
+  copyUriToAttachmentTemp,
+  discardTempAttachment,
+  discardTempAttachments,
+  ensureAttachmentTempDirectory,
+  getLocalFileByteSize,
+  promoteTempAttachmentToPermanent,
+  relativeTempStorageKey,
+} from './attachmentFiles';
+export type { CatchUpCandidate } from '@/domain/recurring';

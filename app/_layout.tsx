@@ -17,19 +17,35 @@ import { useEffect } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import {
+  SafeAreaProvider,
+  initialWindowMetrics,
+} from 'react-native-safe-area-context';
 import 'react-native-reanimated';
 
 import '../global.css';
 
 import { DataModeProvider } from '@/storage/mode/DataModeContext';
+import { SmsPermissionAskDialog } from '@/ui/sms/SmsPermissionAskDialog';
+import { SmsProvider } from '@/ui/sms/SmsProvider';
 import { stackMotion } from '@/ui/motion';
 import { stackHeaderScreenOptions } from '@/ui/navigation/stackScreenOptions';
 import { OverlayHostProvider } from '@/ui/overlay/OverlayHost';
+import { RecurringCatchUpHost } from '@/ui/recurring/RecurringCatchUpHost';
 import { colors, layout } from '@/ui/theme/tokens';
 
 export { ErrorBoundary } from 'expo-router';
 
 SplashScreen.preventAutoHideAsync();
+
+/**
+ * Cold start / deep-link anchor is always the root index → Home tabs.
+ * Without this, nested stacks (e.g. settings with first screen `accounts`)
+ * can become the visible default after reload or deep link.
+ */
+export const unstable_settings = {
+  initialRouteName: 'index',
+};
 
 /**
  * Account + transaction screens are registered on the *root* stack (no nested
@@ -79,8 +95,10 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={styles.root}>
+      <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       <OverlayHostProvider>
         <DataModeProvider>
+          <SmsProvider>
           <View style={styles.root}>
             <StatusBar style="light" />
             <Stack
@@ -142,10 +160,26 @@ export default function RootLayout() {
                   title: 'Edit transaction',
                 }}
               />
+              <Stack.Screen
+                name="sms-inbox"
+                options={{ ...detailScreenOptions, title: 'SMS inbox' }}
+              />
+              <Stack.Screen
+                name="recurring-catch-up"
+                options={{
+                  headerShown: false,
+                  presentation: 'fullScreenModal',
+                  animation: stackMotion.sheet,
+                }}
+              />
             </Stack>
+            <RecurringCatchUpHost />
+            <SmsPermissionAskDialog />
           </View>
+          </SmsProvider>
         </DataModeProvider>
       </OverlayHostProvider>
+      </SafeAreaProvider>
     </GestureHandlerRootView>
   );
 }

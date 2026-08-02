@@ -16,6 +16,7 @@ import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
  * Form field wells stay at `space[52]`; buttons are slightly shorter.
  */
 export const BUTTON_HEIGHT = 48;
+export const COMPACT_BUTTON_HEIGHT = BUTTON_HEIGHT / 2;
 
 type Variant =
   | 'primary'
@@ -30,7 +31,9 @@ type ButtonProps = Omit<PressableProps, 'children' | 'style'> & {
   label: string;
   variant?: Variant;
   loading?: boolean;
-  /** Width / margin only. Height is always BUTTON_HEIGHT. */
+  /** Half-height CTA (24px) for dense inline rows e.g. SMS inbox footer. */
+  compact?: boolean;
+  /** Width / margin only. Height is set by `compact` or default. */
   style?: StyleProp<ViewStyle>;
 };
 
@@ -50,6 +53,7 @@ export function Button({
   variant = 'primary',
   loading = false,
   disabled,
+  compact = false,
   style,
   ...rest
 }: ButtonProps) {
@@ -82,8 +86,7 @@ export function Button({
         pressed && !isDisabled && styles.pressed,
         // Parent may set width (flex:1) / margin — applied next.
         style,
-        // Height always wins last so nothing can shrink the CTA.
-        styles.heightLock,
+        compact ? styles.heightLockCompact : styles.heightLock,
       ]}
       {...rest}
     >
@@ -91,6 +94,7 @@ export function Button({
         collapsable={false}
         style={[
           styles.pill,
+          compact && styles.pillCompact,
           variant === 'primary' && styles.pillPrimary,
           variant === 'secondary' && styles.pillSecondary,
           variant === 'ghost' && styles.pillGhost,
@@ -106,6 +110,7 @@ export function Button({
           <Text
             style={[
               styles.label,
+              compact && styles.labelCompact,
               variant === 'ghost' && styles.labelGhost,
               variant === 'secondary' && styles.labelSecondary,
               variant === 'primary' && styles.labelOnSolid,
@@ -135,6 +140,11 @@ const styles = StyleSheet.create({
     minHeight: BUTTON_HEIGHT,
     maxHeight: BUTTON_HEIGHT,
   },
+  heightLockCompact: {
+    height: COMPACT_BUTTON_HEIGHT,
+    minHeight: COMPACT_BUTTON_HEIGHT,
+    maxHeight: COMPACT_BUTTON_HEIGHT,
+  },
   /** Explicit height — do not use flex:1 here (collapses on Android Pressable). */
   pill: {
     height: BUTTON_HEIGHT,
@@ -144,6 +154,11 @@ const styles = StyleSheet.create({
     borderRadius: radii.pill,
     paddingHorizontal: space[16],
     overflow: 'hidden',
+  },
+  pillCompact: {
+    height: COMPACT_BUTTON_HEIGHT,
+    paddingHorizontal: space[10],
+    borderWidth: 1,
   },
   pillPrimary: {
     backgroundColor: colors.primary,
@@ -197,6 +212,10 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
     includeFontPadding: false,
     textAlignVertical: 'center',
+  },
+  labelCompact: {
+    fontSize: fontSize.sm,
+    letterSpacing: 0,
   },
   labelSemantic: {
     fontFamily: fonts.semibold,

@@ -1,0 +1,1037 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PROTOTYPE — Transaction attachments · Ticket 16</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #000814;
+      --bg-elevated: #041028;
+      --surface: #0a1f3d;
+      --stroke: rgba(255,255,255,0.07);
+      --stroke-strong: rgba(255,255,255,0.12);
+      --field-border: rgba(255,255,255,0.26);
+      --text: #f0f4fa;
+      --text-soft: #c5d0e0;
+      --muted: #7f8ba4;
+      --primary: #1c6cff;
+      --primary-2: #3d82ff;
+      --primary-soft: rgba(28,108,255,0.18);
+      --green: #3dde7a;
+      --green-soft: rgba(61,222,122,0.12);
+      --red: #ff7a8a;
+      --red-soft: rgba(255,122,138,0.12);
+      --amber: #c9ad55;
+      --amber-soft: rgba(160,120,30,0.22);
+      --btn-success-bg: rgba(26,120,70,0.28);
+      --btn-success-border: rgba(61,180,110,0.38);
+      --btn-success: #6bcf8e;
+      --btn-warning-bg: rgba(160,120,30,0.22);
+      --btn-warning-border: rgba(200,160,50,0.36);
+      --btn-warning: #c9ad55;
+      --font: "Manrope", system-ui, sans-serif;
+      --radius: 16px;
+      --radius-sm: 12px;
+      --radius-field: 14px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font);
+      background: radial-gradient(1100px 550px at 12% -8%, #0a2748 0%, transparent 55%), #02060f;
+      color: var(--text);
+      min-height: 100vh;
+      padding: 20px 16px 80px;
+      -webkit-font-smoothing: antialiased;
+    }
+    .banner {
+      max-width: 1080px; margin: 0 auto 14px; padding: 12px 16px;
+      border-radius: 12px; background: linear-gradient(90deg,#081428,#041018);
+      border: 1px solid rgba(61,130,255,0.4); color: #b8d4ff; font-size: 13px; line-height: 1.55;
+    }
+    .banner strong { color: #fff; }
+    h1 { max-width: 1080px; margin: 0 auto 4px; font-size: 22px; font-weight: 800; letter-spacing: -0.03em; }
+    .sub { max-width: 1080px; margin: 0 auto 20px; color: var(--muted); font-size: 13.5px; line-height: 1.55; }
+
+    .layout {
+      max-width: 1080px; margin: 0 auto;
+      display: grid; grid-template-columns: 1fr 300px; gap: 24px; align-items: start;
+    }
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; justify-items: center; }
+      .side { max-width: 390px; width: 100%; }
+    }
+
+    .phone-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+    .phone {
+      width: 390px; height: 844px;
+      background: linear-gradient(180deg, var(--bg-elevated) 0%, var(--bg) 22%, #00050d 100%);
+      border-radius: 42px; border: 3px solid #1a2d4a;
+      box-shadow: 0 28px 80px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.06);
+      overflow: hidden; position: relative; display: flex; flex-direction: column;
+    }
+    .phone.expense-wash::before {
+      content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 0;
+      background: linear-gradient(180deg, rgba(255,122,138,0.14) 0%, transparent 42%);
+    }
+    .status-bar {
+      position: relative; z-index: 2;
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 12px 24px 4px; font-size: 12px; font-weight: 650; color: var(--text-soft); flex-shrink: 0;
+    }
+    .screen {
+      position: relative; z-index: 1;
+      flex: 1; overflow-y: auto; padding: 0 0 88px;
+      display: none; scrollbar-width: thin; min-height: 0;
+    }
+    .screen.active { display: flex; flex-direction: column; animation: fade .18s ease; }
+    .screen.no-footer { padding-bottom: 16px; }
+    @keyframes fade { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+
+    .hdr {
+      display: flex; align-items: center; gap: 8px;
+      padding: 8px 16px 12px; flex-shrink: 0;
+    }
+    .hdr-back {
+      width: 36px; height: 36px; border-radius: 12px; border: 1px solid var(--stroke-strong);
+      background: rgba(255,255,255,0.04); color: var(--text-soft); font-size: 18px;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0; cursor: pointer;
+    }
+    .hdr-title { font-size: 18px; font-weight: 750; letter-spacing: -0.02em; flex: 1; }
+    .hdr-spacer { width: 36px; flex-shrink: 0; }
+
+    .pad { padding: 0 16px 16px; }
+    .scroll-body { flex: 1; overflow-y: auto; min-height: 0; }
+
+    .field { margin-bottom: 14px; }
+    .label { font-size: 14px; font-weight: 650; color: var(--text-soft); margin-bottom: 6px; }
+    .shell {
+      min-height: 52px; border-radius: var(--radius-field);
+      background: rgba(0,8,20,0.45); border: 1.5px solid var(--field-border);
+      padding: 12px 14px; display: flex; align-items: center;
+      font-size: 15px; font-weight: 600; color: var(--text);
+    }
+    .shell.muted { color: var(--muted); font-weight: 550; }
+    .shell.amount { font-size: 22px; font-weight: 800; color: var(--red); letter-spacing: -0.02em; }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    /* Attachments block — end of form */
+    .attach-block {
+      margin-top: 8px; padding-top: 14px;
+      border-top: 1px solid var(--stroke-strong);
+    }
+    .attach-hd {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      margin-bottom: 10px;
+    }
+    .attach-hd .label { margin: 0; }
+    .attach-meta { font-size: 11px; font-weight: 700; color: var(--muted); }
+    .attach-btn {
+      width: 100%; min-height: 48px; border-radius: var(--radius-field);
+      border: 1.5px dashed rgba(28,108,255,0.45);
+      background: rgba(28,108,255,0.1);
+      color: var(--primary-2); font-family: var(--font); font-size: 14px; font-weight: 800;
+      cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .attach-btn:disabled {
+      opacity: 0.55; cursor: not-allowed;
+      border-color: var(--stroke-strong); background: rgba(255,255,255,0.04); color: var(--muted);
+    }
+    .attach-btn.lock-hint { font-size: 12px; font-weight: 650; color: var(--amber); margin-top: 8px; text-align: center; }
+
+    .thumb-row {
+      display: flex; gap: 10px; overflow-x: auto; padding: 4px 0 8px;
+      scrollbar-width: thin; margin-bottom: 10px;
+    }
+    .thumb {
+      position: relative; flex: 0 0 84px; width: 84px; height: 84px;
+      border-radius: 12px; border: 1px solid var(--stroke-strong);
+      background: var(--surface); overflow: hidden; cursor: pointer;
+    }
+    .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .thumb .doc {
+      height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 4px; padding: 6px; text-align: center;
+    }
+    .thumb .doc .ico { font-size: 22px; }
+    .thumb .doc .name {
+      font-size: 9px; font-weight: 700; color: var(--text-soft); line-height: 1.2;
+      overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+      word-break: break-all;
+    }
+    .thumb.missing {
+      border-color: rgba(220,100,115,0.45);
+      background: rgba(160,50,65,0.18);
+    }
+    .thumb.missing .doc .ico { filter: grayscale(0.4); opacity: 0.7; }
+    .thumb .x {
+      position: absolute; top: 4px; right: 4px; width: 22px; height: 22px;
+      border-radius: 8px; border: 1px solid rgba(0,0,0,0.35);
+      background: rgba(0,8,20,0.75); color: #fff; font-size: 11px; font-weight: 800;
+      display: grid; place-items: center; cursor: pointer; z-index: 2;
+    }
+    .badge-missing {
+      position: absolute; left: 4px; bottom: 4px;
+      font-size: 8px; font-weight: 800; letter-spacing: 0.03em; text-transform: uppercase;
+      padding: 2px 5px; border-radius: 6px;
+      background: rgba(160,50,65,0.85); color: #e88996; border: 1px solid rgba(220,100,115,0.45);
+    }
+
+    .form-footer {
+      position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 5;
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+      padding: 8px; border-radius: 18px;
+      background: rgba(8,22,44,0.96); border: 1px solid var(--stroke-strong);
+      backdrop-filter: blur(12px);
+    }
+    .ff-btn {
+      height: 52px; border-radius: 14px; border: 1px solid; cursor: pointer;
+      font-family: var(--font); font-size: 11px; font-weight: 800;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    }
+    .ff-btn .ico { font-size: 16px; }
+    .ff-cancel { background: var(--btn-warning-bg); border-color: var(--btn-warning-border); color: var(--btn-warning); }
+    .ff-save { background: var(--btn-success-bg); border-color: var(--btn-success-border); color: var(--btn-success); }
+
+    /* Settings tiles */
+    .settings-group { margin-bottom: 14px; }
+    .group-hd {
+      font-size: 11px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase;
+      color: var(--primary-2); margin-bottom: 8px;
+    }
+    .group-box {
+      border-radius: var(--radius); border: 1px solid rgba(28,108,255,0.35); overflow: hidden;
+      background: linear-gradient(180deg, rgba(15,42,82,0.55), rgba(8,27,54,0.9));
+      position: relative;
+    }
+    .group-box::before {
+      content: ""; position: absolute; inset: 0; pointer-events: none;
+      background: linear-gradient(90deg, rgba(28,108,255,0.1), transparent 55%);
+    }
+    .tile {
+      display: flex; align-items: center; gap: 12px; padding: 14px 16px;
+      border-bottom: 1px solid var(--stroke); position: relative; cursor: pointer;
+    }
+    .tile:last-child { border-bottom: none; }
+    .tile.muted-tile { opacity: 0.72; cursor: default; }
+    .tile.new-tile {
+      background: linear-gradient(90deg, rgba(28,108,255,0.12), transparent 70%);
+    }
+    .tile-ico {
+      width: 36px; height: 36px; border-radius: 11px; display: flex; align-items: center; justify-content: center;
+      font-size: 17px; flex-shrink: 0;
+      background: var(--primary-soft); border: 1px solid rgba(28,108,255,0.35);
+    }
+    .tile-body { flex: 1; min-width: 0; }
+    .tile-title-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .tile-title { font-size: 15px; font-weight: 700; }
+    .tile-value { font-size: 13px; font-weight: 700; color: var(--text-soft); margin-left: auto; }
+    .tile-sub { font-size: 12px; color: var(--muted); margin-top: 2px; font-weight: 600; line-height: 1.35; }
+    .tile-chev { color: var(--muted); font-size: 18px; flex-shrink: 0; }
+    .new-pill {
+      font-size: 9px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase;
+      padding: 2px 7px; border-radius: 999px;
+      background: rgba(28,108,255,0.18); color: var(--primary-2); border: 1px solid rgba(28,108,255,0.4);
+    }
+    .soft-note {
+      margin-top: 8px; padding: 12px 14px; border-radius: var(--radius-sm);
+      background: var(--amber-soft); border: 1px solid rgba(200,160,50,0.35);
+      font-size: 12px; color: var(--amber); font-weight: 600; line-height: 1.45;
+    }
+
+    .summary-card {
+      border-radius: var(--radius); border: 1px solid var(--stroke-strong);
+      background: linear-gradient(145deg, rgba(15,42,82,0.9), rgba(8,27,54,0.95));
+      padding: 14px 16px; margin-bottom: 12px;
+    }
+    .summary-card .sc-title { font-size: 13px; font-weight: 800; margin-bottom: 10px; }
+    .summary-row {
+      display: flex; justify-content: space-between; gap: 12px;
+      font-size: 13px; font-weight: 650; padding: 6px 0; border-bottom: 1px solid var(--stroke);
+      color: var(--text-soft);
+    }
+    .summary-row:last-child { border-bottom: none; }
+    .summary-row strong { color: var(--text); font-weight: 800; }
+
+    .primary-cta {
+      width: 100%; height: 48px; border-radius: 14px; border: none; cursor: pointer;
+      background: var(--primary); color: #fff; font-family: var(--font);
+      font-size: 15px; font-weight: 800; margin-top: 8px;
+    }
+    .primary-cta.secondary {
+      background: transparent; border: 1.5px solid rgba(28,108,255,0.45);
+      color: var(--primary-2);
+    }
+
+    .sort-bar {
+      margin-bottom: 12px;
+    }
+    .sort-label {
+      font-size: 11px; font-weight: 800; letter-spacing: 0.05em;
+      text-transform: uppercase; color: var(--muted); margin-bottom: 6px;
+    }
+    .sort-select {
+      width: 100%; min-height: 48px; border-radius: var(--radius-field);
+      border: 1.5px solid var(--field-border); background: rgba(0,8,20,0.45);
+      color: var(--text); font-family: var(--font); font-size: 15px; font-weight: 650;
+      padding: 0 14px; appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%237f8ba4' d='M1 1l5 5 5-5'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: right 14px center;
+      padding-right: 36px;
+    }
+    .sort-select option { background: #0a1f3d; color: var(--text); }
+    .stat-row {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px;
+    }
+    .stat-card {
+      border-radius: var(--radius-sm); border: 1px solid rgba(28,108,255,0.35);
+      background: linear-gradient(145deg, rgba(28,108,255,0.14), rgba(8,27,54,0.95));
+      padding: 14px 12px; text-align: center;
+    }
+    .stat-card .stat-value {
+      font-size: 22px; font-weight: 800; letter-spacing: -0.03em; color: var(--text);
+    }
+    .stat-card .stat-label {
+      font-size: 11px; font-weight: 750; color: var(--muted); margin-top: 4px;
+      letter-spacing: 0.02em; text-transform: uppercase;
+    }
+
+    .att-row {
+      display: flex; align-items: center; gap: 12px; padding: 12px 0;
+      border-bottom: 1px solid var(--stroke); cursor: pointer;
+    }
+    .att-row:last-child { border-bottom: none; }
+    .att-mini {
+      width: 44px; height: 44px; border-radius: 10px; overflow: hidden; flex-shrink: 0;
+      border: 1px solid var(--stroke-strong); background: var(--surface);
+      display: grid; place-items: center; font-size: 18px;
+    }
+    .att-mini img { width: 100%; height: 100%; object-fit: cover; }
+    .att-mini.missing { background: rgba(160,50,65,0.22); border-color: rgba(220,100,115,0.4); }
+    .att-body { flex: 1; min-width: 0; }
+    .att-name { font-size: 14px; font-weight: 750; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .att-meta { font-size: 11.5px; color: var(--muted); font-weight: 600; margin-top: 2px; }
+    .att-chev { color: var(--muted); }
+
+    /* Fullscreen overlays inside phone */
+    .fs {
+      position: absolute; inset: 0; z-index: 20;
+      background: #00050d; display: none; flex-direction: column;
+    }
+    .fs.open { display: flex; }
+    .fs-top {
+      display: flex; align-items: center; gap: 10px;
+      padding: 48px 16px 12px; flex-shrink: 0;
+    }
+    .fs-close {
+      width: 36px; height: 36px; border-radius: 12px; border: 1px solid var(--stroke-strong);
+      background: rgba(255,255,255,0.06); color: var(--text); cursor: pointer;
+      display: grid; place-items: center; font-size: 16px;
+    }
+    .fs-title { flex: 1; font-size: 15px; font-weight: 750; min-width: 0;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .fs-actions-top { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .fs-icon-btn {
+      height: 36px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--stroke-strong);
+      background: rgba(255,255,255,0.06); color: var(--text-soft); cursor: pointer;
+      font-family: var(--font); font-size: 12px; font-weight: 800;
+      display: inline-flex; align-items: center; gap: 5px;
+    }
+    .fs-icon-btn.share { border-color: rgba(28,108,255,0.45); background: var(--primary-soft); color: var(--primary-2); }
+    .fs-icon-btn.delete { border-color: rgba(220,100,115,0.45); background: rgba(160,50,65,0.26); color: #e88996; }
+    .fs-icon-btn[hidden] { display: none !important; }
+    .fs-body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px; gap: 12px; }
+    .fs-body img { max-width: 100%; max-height: 70%; border-radius: 8px; object-fit: contain; }
+    .fs-msg { text-align: center; max-width: 280px; }
+    .fs-msg .big { font-size: 40px; margin-bottom: 12px; }
+    .fs-msg h3 { font-size: 17px; font-weight: 800; margin-bottom: 8px; }
+    .fs-msg p { font-size: 13px; color: var(--muted); font-weight: 600; line-height: 1.45; }
+    .fs-actions { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 280px; padding: 0 16px 40px; }
+    .fs-actions button {
+      height: 48px; border-radius: 14px; font-family: var(--font); font-size: 14px; font-weight: 800; cursor: pointer;
+    }
+    .fs-actions .share { background: var(--primary); border: none; color: #fff; }
+    .fs-actions .open { background: transparent; border: 1.5px solid rgba(28,108,255,0.45); color: var(--primary-2); }
+    .fs-actions .disabled { opacity: 0.4; pointer-events: none; }
+
+    /* Attach sheet */
+    .sheet-backdrop {
+      position: absolute; inset: 0; z-index: 18;
+      background: rgba(0,8,20,0.72); display: none;
+    }
+    .sheet-backdrop.open { display: block; }
+    .sheet {
+      position: absolute; left: 0; right: 0; bottom: 0; z-index: 19;
+      background: linear-gradient(180deg, #0a1f3d, #041028);
+      border-radius: 20px 20px 0 0; border-top: 1px solid var(--stroke-strong);
+      padding: 12px 16px 28px; transform: translateY(110%); transition: transform .22s ease;
+    }
+    .sheet.open { transform: translateY(0); }
+    .sheet-handle {
+      width: 40px; height: 4px; border-radius: 999px; background: rgba(255,255,255,0.2);
+      margin: 0 auto 14px;
+    }
+    .sheet-title { font-size: 16px; font-weight: 800; text-align: center; margin-bottom: 12px; }
+    .sheet-opt {
+      display: flex; align-items: center; gap: 12px; padding: 14px 12px;
+      border-radius: 14px; border: 1px solid var(--stroke); margin-bottom: 8px;
+      background: rgba(0,0,0,0.2); cursor: pointer; font-size: 15px; font-weight: 700;
+    }
+    .sheet-opt:active { background: var(--primary-soft); }
+    .sheet-cancel {
+      width: 100%; margin-top: 6px; height: 48px; border-radius: 14px;
+      border: 1px solid var(--btn-warning-border); background: var(--btn-warning-bg);
+      color: var(--btn-warning); font-family: var(--font); font-size: 14px; font-weight: 800; cursor: pointer;
+    }
+
+    .side {
+      border-radius: var(--radius); border: 1px solid var(--stroke-strong);
+      background: rgba(8,22,44,0.85); padding: 14px;
+    }
+    .side h2 { font-size: 13px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); margin-bottom: 10px; }
+    .nav-btn {
+      width: 100%; text-align: left; padding: 10px 12px; margin-bottom: 6px;
+      border-radius: 12px; border: 1px solid var(--stroke); background: rgba(255,255,255,0.03);
+      color: var(--text-soft); font-family: var(--font); font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+    .nav-btn.on { border-color: rgba(28,108,255,0.5); background: var(--primary-soft); color: var(--primary-2); }
+    .side-note { margin-top: 14px; font-size: 12px; color: var(--muted); font-weight: 600; line-height: 1.5; }
+    .side-note li { margin: 0 0 6px 14px; }
+    .tog {
+      margin-top: 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 10px 12px; border-radius: 12px; border: 1px solid var(--stroke-strong);
+      background: rgba(0,0,0,0.2); font-size: 12px; font-weight: 700; color: var(--text-soft);
+    }
+    .tog button {
+      padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(28,108,255,0.4);
+      background: var(--primary-soft); color: var(--primary-2); font-family: var(--font);
+      font-size: 11px; font-weight: 800; cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="banner">
+    <strong>THROW AWAY PROTOTYPE</strong> — Ticket 16 / <code>PRD/PRD-attachments.md</code> <strong>v1.3</strong>.
+    Fidelity mock only (tokens + Settings/form chrome). Not production code.
+    Open this file in a browser. Click side nav or in-phone controls.
+  </div>
+  <h1>Attachments · feasible UI</h1>
+  <p class="sub">
+    Matches PRD v1.3: All attachments stats + Sort dropdown (name / extension / size / txn id).
+    Extension = last suffix (`image.exe.jpg` → jpg); no-extension last.
+  </p>
+
+  <div class="layout">
+    <div class="phone-wrap">
+      <div class="phone" id="phone">
+        <div class="status-bar"><span>9:41</span><span>▮▮▮ Wifi</span></div>
+
+        <!-- 1. New transaction -->
+        <div class="screen active" id="scr-txn" data-nav="txn">
+          <div class="hdr">
+            <div class="hdr-back" title="Back">‹</div>
+            <div class="hdr-title">New expense</div>
+            <div class="hdr-spacer"></div>
+          </div>
+          <div class="scroll-body pad">
+            <div class="field">
+              <div class="label">Amount</div>
+              <div class="shell amount">₹ 1,250.00</div>
+            </div>
+            <div class="row2">
+              <div class="field">
+                <div class="label">Date</div>
+                <div class="shell">02 Aug 2026</div>
+              </div>
+              <div class="field">
+                <div class="label">Account</div>
+                <div class="shell">HDFC</div>
+              </div>
+            </div>
+            <div class="field">
+              <div class="label">Category · Sub</div>
+              <div class="shell">Food · Lunch</div>
+            </div>
+            <div class="field">
+              <div class="label">Remarks</div>
+              <div class="shell muted">Office lunch receipt</div>
+            </div>
+            <div class="row2">
+              <div class="field">
+                <div class="label">Payment mode</div>
+                <div class="shell">UPI</div>
+              </div>
+              <div class="field">
+                <div class="label">Payee</div>
+                <div class="shell">Café</div>
+              </div>
+            </div>
+
+            <!-- END OF FORM — Attachments -->
+            <div class="attach-block">
+              <div class="attach-hd">
+                <div class="label">Attachments</div>
+                <div class="attach-meta" id="attachCount">3 / 5 · 4.2 MB</div>
+              </div>
+              <div class="thumb-row" id="thumbRow">
+                <div class="thumb" data-open="image" title="receipt.jpg">
+                  <button class="x" type="button" aria-label="Remove">✕</button>
+                  <img alt="" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='168' height='168'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop stop-color='%231c6cff'/%3E%3Cstop offset='1' stop-color='%230a1f3d'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect fill='url(%23g)' width='168' height='168'/%3E%3Ctext x='50%25' y='48%25' fill='%23f0f4fa' font-size='14' font-family='sans-serif' text-anchor='middle'%3EReceipt%3C/text%3E%3Ctext x='50%25' y='62%25' fill='%23c5d0e0' font-size='11' font-family='sans-serif' text-anchor='middle'%3E.jpg%3C/text%3E%3C/svg%3E" />
+                </div>
+                <div class="thumb" data-open="pdf" title="invoice.pdf">
+                  <button class="x" type="button" aria-label="Remove">✕</button>
+                  <div class="doc"><div class="ico">📄</div><div class="name">invoice.pdf</div></div>
+                </div>
+                <div class="thumb" data-open="other" title="bill.xlsx">
+                  <button class="x" type="button" aria-label="Remove">✕</button>
+                  <div class="doc"><div class="ico">📊</div><div class="name">bill.xlsx</div></div>
+                </div>
+                <div class="thumb missing" data-open="missing" title="scan.png" id="missingThumb" style="display:none">
+                  <button class="x" type="button" aria-label="Remove">✕</button>
+                  <div class="doc"><div class="ico">🖼</div><div class="name">scan.png</div></div>
+                  <span class="badge-missing">Missing</span>
+                </div>
+              </div>
+              <button class="attach-btn" type="button" id="attachBtn">＋ Attach</button>
+              <div class="attach-btn lock-hint" id="attachLock" hidden>Subscribe to add or remove attachments</div>
+            </div>
+          </div>
+          <div class="form-footer">
+            <button class="ff-btn ff-cancel" type="button"><span class="ico">✕</span>Cancel</button>
+            <button class="ff-btn ff-save" type="button"><span class="ico">✓</span>Save</button>
+          </div>
+        </div>
+
+        <!-- 2. Backup & Restore hub -->
+        <div class="screen no-footer" id="scr-hub" data-nav="hub">
+          <div class="hdr">
+            <div class="hdr-back" data-go="txn">‹</div>
+            <div class="hdr-title">Backup &amp; Restore</div>
+            <div class="hdr-spacer"></div>
+          </div>
+          <div class="scroll-body pad">
+            <div class="settings-group">
+              <div class="group-hd">Data</div>
+              <div class="group-box">
+                <div class="tile">
+                  <div class="tile-ico">📑</div>
+                  <div class="tile-body">
+                    <div class="tile-title-row"><span class="tile-title">Excel</span></div>
+                    <div class="tile-sub">Transactions template, import wizard, full export &amp; share</div>
+                  </div>
+                  <div class="tile-chev">›</div>
+                </div>
+                <div class="tile muted-tile">
+                  <div class="tile-ico">🗄</div>
+                  <div class="tile-body">
+                    <div class="tile-title-row">
+                      <span class="tile-title">Full backup</span>
+                      <span class="tile-value">Later</span>
+                    </div>
+                    <div class="tile-sub">DB + prefs — attachment metadata later; not file bytes</div>
+                  </div>
+                  <div class="tile-chev">›</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="settings-group">
+              <div class="group-hd">Attachments</div>
+              <div class="group-box">
+                <div class="tile new-tile" data-go="backupAtt">
+                  <div class="tile-ico">📎</div>
+                  <div class="tile-body">
+                    <div class="tile-title-row">
+                      <span class="tile-title">Backup attachments</span>
+                      <span class="new-pill">New</span>
+                    </div>
+                    <div class="tile-sub">One zip of all attachment files on this device</div>
+                  </div>
+                  <div class="tile-chev">›</div>
+                </div>
+                <div class="tile new-tile" data-go="restoreAtt">
+                  <div class="tile-ico">📥</div>
+                  <div class="tile-body">
+                    <div class="tile-title-row">
+                      <span class="tile-title">Restore attachments</span>
+                      <span class="new-pill">New</span>
+                    </div>
+                    <div class="tile-sub">Pick zip → rematch onto existing attachment records</div>
+                  </div>
+                  <div class="tile-chev">›</div>
+                </div>
+                <div class="tile new-tile" data-go="allAtt">
+                  <div class="tile-ico">🗂</div>
+                  <div class="tile-body">
+                    <div class="tile-title-row">
+                      <span class="tile-title">All attachments</span>
+                      <span class="new-pill">New</span>
+                    </div>
+                    <div class="tile-sub">Browse every file · A→Z / Z→A · view / share / open</div>
+                  </div>
+                  <div class="tile-chev">›</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="soft-note">
+              Offline tip: file bytes never sync online. Keep an attachments zip after full data backup.
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Backup attachments -->
+        <div class="screen no-footer" id="scr-backupAtt" data-nav="backupAtt">
+          <div class="hdr">
+            <div class="hdr-back" data-go="hub">‹</div>
+            <div class="hdr-title">Backup attachments</div>
+            <div class="hdr-spacer"></div>
+          </div>
+          <div class="scroll-body pad">
+            <div class="summary-card">
+              <div class="sc-title">What will be exported</div>
+              <div class="summary-row"><span>Files</span><strong>47</strong></div>
+              <div class="summary-row"><span>Total size</span><strong>86.4 MB</strong></div>
+              <div class="summary-row"><span>Format</span><strong>.zip</strong></div>
+            </div>
+            <p style="font-size:12.5px;color:var(--muted);font-weight:600;line-height:1.45;margin-bottom:12px">
+              Creates one zip of all attachment files on this device. After a full data restore, use Restore attachments to put the files back on matching transactions.
+            </p>
+            <button class="primary-cta" type="button">Create &amp; share zip</button>
+          </div>
+        </div>
+
+        <!-- 4. Restore attachments -->
+        <div class="screen no-footer" id="scr-restoreAtt" data-nav="restoreAtt">
+          <div class="hdr">
+            <div class="hdr-back" data-go="hub">‹</div>
+            <div class="hdr-title">Restore attachments</div>
+            <div class="hdr-spacer"></div>
+          </div>
+          <div class="scroll-body pad">
+            <div class="summary-card" style="border-style:dashed;border-color:rgba(28,108,255,0.45);cursor:pointer">
+              <div style="text-align:center;padding:12px 0">
+                <div style="font-size:28px;margin-bottom:8px">📂</div>
+                <div style="font-weight:800;font-size:15px">Pick attachments zip</div>
+                <div style="font-size:12px;color:var(--muted);font-weight:600;margin-top:6px">System document picker</div>
+              </div>
+            </div>
+            <div class="summary-card">
+              <div class="sc-title">After pick (example)</div>
+              <div class="summary-row"><span>In zip</span><strong>47</strong></div>
+              <div class="summary-row"><span>Will restore</span><strong style="color:var(--green)">45</strong></div>
+              <div class="summary-row"><span>Skipped (no record)</span><strong style="color:var(--amber)">2</strong></div>
+            </div>
+            <div class="soft-note" style="margin-bottom:12px">
+              If <strong>zero</strong> UUIDs match existing records → reject entire import.
+            </div>
+            <button class="primary-cta" type="button">Restore matched files</button>
+            <button class="primary-cta secondary" type="button" style="margin-top:10px">Cancel</button>
+          </div>
+        </div>
+
+        <!-- 5. All attachments -->
+        <div class="screen no-footer" id="scr-allAtt" data-nav="allAtt">
+          <div class="hdr">
+            <div class="hdr-back" data-go="hub">‹</div>
+            <div class="hdr-title">All attachments</div>
+            <div class="hdr-spacer"></div>
+          </div>
+          <div class="scroll-body pad">
+            <div class="stat-row">
+              <div class="stat-card">
+                <div class="stat-value" id="statCount">5</div>
+                <div class="stat-label">Attachments</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-value" id="statSize">4.6 MB</div>
+                <div class="stat-label">Total size</div>
+              </div>
+            </div>
+            <div class="sort-bar">
+              <div class="sort-label">Sort</div>
+              <select class="sort-select" id="sortSelect" aria-label="Sort attachments">
+                <option value="name-az" selected>Name A → Z</option>
+                <option value="name-za">Name Z → A</option>
+                <option value="ext-az">Extension A → Z</option>
+                <option value="ext-za">Extension Z → A</option>
+                <option value="size-desc">Size (largest first)</option>
+                <option value="size-asc">Size (smallest first)</option>
+                <option value="txn-asc">Transaction ID ↑</option>
+                <option value="txn-desc">Transaction ID ↓</option>
+              </select>
+            </div>
+            <div id="allList"></div>
+            <p style="margin-top:14px;font-size:11.5px;color:var(--muted);font-weight:600;line-height:1.4">
+              Tap opens same rules as transaction detail. No delete here — remove only on Edit transaction.
+            </p>
+          </div>
+        </div>
+
+        <!-- Sheets / fullscreen -->
+        <div class="sheet-backdrop" id="sheetBackdrop"></div>
+        <div class="sheet" id="attachSheet">
+          <div class="sheet-handle"></div>
+          <div class="sheet-title">Attach</div>
+          <div class="sheet-opt" data-pick="camera">📷 Take photo</div>
+          <div class="sheet-opt" data-pick="gallery">🖼 Choose photo</div>
+          <div class="sheet-opt" data-pick="files">📁 Choose file</div>
+          <button class="sheet-cancel" type="button" id="sheetCancel">Cancel</button>
+        </div>
+
+        <div class="fs" id="fsImage">
+          <div class="fs-top">
+            <button class="fs-close" type="button" data-close-fs>×</button>
+            <div class="fs-title">receipt.jpg</div>
+            <div class="fs-actions-top">
+              <button class="fs-icon-btn share" type="button" data-fs-share>Share</button>
+              <button class="fs-icon-btn delete" type="button" data-fs-delete>Delete</button>
+            </div>
+          </div>
+          <div class="fs-body">
+            <img alt="Receipt preview" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='420'%3E%3Crect fill='%230a1f3d' width='320' height='420'/%3E%3Crect x='24' y='24' width='272' height='372' rx='8' fill='%23041028' stroke='%231c6cff' stroke-opacity='0.4'/%3E%3Ctext x='160' y='200' fill='%23f0f4fa' font-size='16' font-family='sans-serif' text-anchor='middle'%3EFullscreen image%3C/text%3E%3Ctext x='160' y='228' fill='%237f8ba4' font-size='12' font-family='sans-serif' text-anchor='middle'%3Ein-app preview · pinch zoom%3C/text%3E%3C/svg%3E" />
+          </div>
+        </div>
+
+        <div class="fs" id="fsOther">
+          <div class="fs-top">
+            <button class="fs-close" type="button" data-close-fs>×</button>
+            <div class="fs-title">bill.xlsx</div>
+            <div class="fs-actions-top">
+              <button class="fs-icon-btn share" type="button" data-fs-share>Share</button>
+              <button class="fs-icon-btn delete" type="button" data-fs-delete>Delete</button>
+            </div>
+          </div>
+          <div class="fs-body">
+            <div class="fs-msg">
+              <div class="big">📊</div>
+              <h3>Preview not available</h3>
+              <p>This file type can’t be previewed in the app. Share it or open with another app.</p>
+            </div>
+          </div>
+          <div class="fs-actions">
+            <button class="open" type="button">Open in system app</button>
+          </div>
+        </div>
+
+        <div class="fs" id="fsMissing">
+          <div class="fs-top">
+            <button class="fs-close" type="button" data-close-fs>×</button>
+            <div class="fs-title">scan.png</div>
+            <!-- No Share / Delete when missing -->
+          </div>
+          <div class="fs-body">
+            <div class="fs-msg">
+              <div class="big">⚠️</div>
+              <h3>File not found</h3>
+              <p>This attachment’s file is missing on this device. If you have an attachments backup, restore it from Settings → Backup &amp; Restore → Attachments.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div style="font-size:12px;color:var(--muted);font-weight:650">390×844 phone chrome · Manrope · as-built tokens</div>
+    </div>
+
+    <aside class="side">
+      <h2>Screens</h2>
+      <button class="nav-btn on" type="button" data-go="txn">1 · New transaction (end)</button>
+      <button class="nav-btn" type="button" data-go="hub">2 · Backup &amp; Restore hub</button>
+      <button class="nav-btn" type="button" data-go="backupAtt">3 · Backup attachments</button>
+      <button class="nav-btn" type="button" data-go="restoreAtt">4 · Restore attachments</button>
+      <button class="nav-btn" type="button" data-go="allAtt">5 · All attachments</button>
+      <button class="nav-btn" type="button" id="demoImage">Demo · Image fullscreen</button>
+      <button class="nav-btn" type="button" id="demoOther">Demo · Preview N/A</button>
+      <button class="nav-btn" type="button" id="demoMissing">Demo · File not found</button>
+
+      <div class="tog">
+        <span>Plan: <strong id="planLabel">Subscribed</strong></span>
+        <button type="button" id="togglePlan">Toggle free</button>
+      </div>
+      <div class="tog">
+        <span>Show missing thumb</span>
+        <button type="button" id="toggleMissing">Toggle</button>
+      </div>
+
+      <div class="side-note">
+        <strong style="color:var(--text-soft)">Feasible in app</strong>
+        <ul>
+          <li>Form-end Attachments + strip + X</li>
+          <li>One Attach → action sheet → camera / gallery / files</li>
+          <li>Backup &amp; Restore: Data card + separate Attachments card</li>
+          <li>All attachments: count + total size cards; sort via dropdown (name / size / txn id)</li>
+          <li>Backup Format shows <strong>.zip</strong> only (manifest internal)</li>
+          <li>Fullscreen: Share if present; Delete top-right on Add/Edit only</li>
+          <li>Image: pinch zoom + pan (library at implement)</li>
+          <li>File not found: text hint only — no restore button</li>
+        </ul>
+        Not shown as product: swipe gallery, cloud sync, list paperclip.
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    const ALL = [
+      { name: 'bill.xlsx', kind: 'xlsx', txn: 'T-000142', bytes: 820 * 1024, open: 'other' },
+      { name: 'invoice.pdf', kind: 'pdf', txn: 'T-000142', bytes: 1.1 * 1024 * 1024, open: 'pdf' },
+      { name: 'receipt.jpg', kind: 'img', txn: 'T-000142', bytes: 2.3 * 1024 * 1024, open: 'image' },
+      { name: 'image.exe.jpg', kind: 'img', txn: 'T-000155', bytes: 1.4 * 1024 * 1024, open: 'image' },
+      { name: 'scan.png', kind: 'missing', txn: 'T-000088', bytes: 0, open: 'missing' },
+      { name: 'warranty.docx', kind: 'doc', txn: 'T-000201', bytes: 340 * 1024, open: 'other' },
+      { name: 'image', kind: 'other', txn: 'T-000210', bytes: 12 * 1024, open: 'other' },
+    ];
+
+    let sortMode = 'name-az';
+    let subscribed = true;
+    let showMissing = false;
+    let fsFromForm = true;
+
+    /** Last suffix after final `.` — `image.exe.jpg` → `jpg`. Bare `image` (no dot) → null (sorts last). */
+    function fileExtension(filename) {
+      const base = String(filename || '').trim();
+      const dot = base.lastIndexOf('.');
+      // No dot, or leading-only dot, or trailing empty suffix → no extension
+      if (dot <= 0 || dot === base.length - 1) return null;
+      const ext = base.slice(dot + 1).trim().toLowerCase();
+      return ext || null;
+    }
+
+    function formatBytes(n) {
+      if (!n) return '—';
+      if (n < 1024) return n + ' B';
+      if (n < 1024 * 1024) return (n / 1024).toFixed(n < 10 * 1024 ? 1 : 0) + ' KB';
+      return (n / (1024 * 1024)).toFixed(1) + ' MB';
+    }
+
+    function formatMeta(row) {
+      const size = row.kind === 'missing' ? 'missing' : formatBytes(row.bytes);
+      const ext = fileExtension(row.name);
+      const extLabel = ext ? '.' + ext : 'no ext';
+      return row.txn + ' · ' + size + ' · ' + extLabel;
+    }
+
+    function syncStats() {
+      const totalBytes = ALL.reduce((s, r) => s + (r.bytes || 0), 0);
+      document.getElementById('statCount').textContent = String(ALL.length);
+      document.getElementById('statSize').textContent = formatBytes(totalBytes);
+    }
+
+    function compareExt(a, b, desc) {
+      const ea = fileExtension(a.name);
+      const eb = fileExtension(b.name);
+      if (ea == null && eb == null) {
+        return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+      }
+      if (ea == null) return 1; // no ext last
+      if (eb == null) return -1;
+      const cmp = ea.localeCompare(eb, undefined, { sensitivity: 'base' });
+      if (cmp !== 0) return desc ? -cmp : cmp;
+      return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+    }
+
+    function renderAll() {
+      const list = [...ALL].sort((a, b) => {
+        switch (sortMode) {
+          case 'name-za':
+            return b.name.localeCompare(a.name, undefined, { sensitivity: 'base' });
+          case 'ext-az':
+            return compareExt(a, b, false);
+          case 'ext-za':
+            return compareExt(a, b, true);
+          case 'size-desc':
+            return (b.bytes || 0) - (a.bytes || 0);
+          case 'size-asc':
+            return (a.bytes || 0) - (b.bytes || 0);
+          case 'txn-desc':
+            return b.txn.localeCompare(a.txn);
+          case 'txn-asc':
+            return a.txn.localeCompare(b.txn);
+          case 'name-az':
+          default:
+            return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+        }
+      });
+      const root = document.getElementById('allList');
+      const icon = (k) => (k === 'img' ? '🖼' : k === 'pdf' ? '📄' : k === 'missing' ? '⚠️' : k === 'xlsx' ? '📊' : '📎');
+      root.innerHTML = list
+        .map(
+          (row) => `
+        <div class="att-row" data-open="${row.open}">
+          <div class="att-mini ${row.kind === 'missing' ? 'missing' : ''}">${
+            row.kind === 'img'
+              ? `<img alt="" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='88' height='88'%3E%3Crect fill='%231c6cff' width='88' height='88'/%3E%3C/svg%3E" />`
+              : icon(row.kind)
+          }</div>
+          <div class="att-body">
+            <div class="att-name">${row.name}</div>
+            <div class="att-meta">${formatMeta(row)}</div>
+          </div>
+          <div class="att-chev">›</div>
+        </div>`
+        )
+        .join('');
+      root.querySelectorAll('.att-row').forEach((row) => {
+        row.addEventListener('click', () => openFs(row.getAttribute('data-open')));
+      });
+      syncStats();
+    }
+
+    const screens = {
+      txn: 'scr-txn',
+      hub: 'scr-hub',
+      backupAtt: 'scr-backupAtt',
+      restoreAtt: 'scr-restoreAtt',
+      allAtt: 'scr-allAtt',
+    };
+
+    function activeScreenId() {
+      const el = document.querySelector('.screen.active');
+      return el ? el.getAttribute('data-nav') : 'txn';
+    }
+
+    function syncFsChrome() {
+      const canDelete = fsFromForm && subscribed;
+      document.querySelectorAll('[data-fs-delete]').forEach((btn) => {
+        btn.hidden = !canDelete;
+      });
+    }
+
+    function go(id) {
+      closeFs();
+      closeSheet();
+      document.querySelectorAll('.screen').forEach((el) => el.classList.remove('active'));
+      const el = document.getElementById(screens[id] || id);
+      if (el) el.classList.add('active');
+      document.getElementById('phone').classList.toggle('expense-wash', id === 'txn');
+      document.querySelectorAll('.nav-btn[data-go]').forEach((b) => {
+        b.classList.toggle('on', b.getAttribute('data-go') === id);
+      });
+      if (id === 'allAtt') renderAll();
+    }
+
+    function openFs(which) {
+      closeSheet();
+      fsFromForm = activeScreenId() === 'txn';
+      document.querySelectorAll('.fs').forEach((el) => el.classList.remove('open'));
+      const map = { image: 'fsImage', pdf: 'fsOther', other: 'fsOther', missing: 'fsMissing' };
+      const id = map[which] || 'fsOther';
+      if (which === 'pdf') {
+        document.querySelector('#fsOther .fs-title').textContent = 'invoice.pdf';
+        document.querySelector('#fsOther .fs-msg .big').textContent = '📄';
+        document.querySelector('#fsOther .fs-msg h3').textContent = 'PDF preview (library path)';
+        document.querySelector('#fsOther .fs-msg p').textContent =
+          'If a vanilla PDF library ships: in-app viewer here. Else same Share / Open as other files.';
+      } else if (which === 'other') {
+        document.querySelector('#fsOther .fs-title').textContent = 'bill.xlsx';
+        document.querySelector('#fsOther .fs-msg .big').textContent = '📊';
+        document.querySelector('#fsOther .fs-msg h3').textContent = 'Preview not available';
+        document.querySelector('#fsOther .fs-msg p').textContent =
+          'This file type can’t be previewed in the app. Share it or open with another app.';
+      }
+      syncFsChrome();
+      document.getElementById(id).classList.add('open');
+    }
+
+    function closeFs() {
+      document.querySelectorAll('.fs').forEach((el) => el.classList.remove('open'));
+    }
+
+    function openSheet() {
+      if (!subscribed) return;
+      document.getElementById('sheetBackdrop').classList.add('open');
+      document.getElementById('attachSheet').classList.add('open');
+    }
+
+    function closeSheet() {
+      document.getElementById('sheetBackdrop').classList.remove('open');
+      document.getElementById('attachSheet').classList.remove('open');
+    }
+
+    function syncPlan() {
+      document.getElementById('planLabel').textContent = subscribed ? 'Subscribed' : 'Free';
+      document.getElementById('attachBtn').disabled = !subscribed;
+      document.getElementById('attachLock').hidden = subscribed;
+      document.querySelectorAll('#thumbRow .x').forEach((x) => {
+        x.style.display = subscribed ? 'grid' : 'none';
+      });
+    }
+
+    function syncMissing() {
+      document.getElementById('missingThumb').style.display = showMissing ? 'block' : 'none';
+    }
+
+    document.querySelectorAll('[data-go]').forEach((el) => {
+      el.addEventListener('click', (e) => {
+        const id = el.getAttribute('data-go');
+        if (!id) return;
+        if (el.hasAttribute('data-close-fs')) closeFs();
+        go(id);
+        e.stopPropagation();
+      });
+    });
+
+    document.getElementById('attachBtn').addEventListener('click', openSheet);
+    document.getElementById('sheetCancel').addEventListener('click', closeSheet);
+    document.getElementById('sheetBackdrop').addEventListener('click', closeSheet);
+    document.querySelectorAll('.sheet-opt').forEach((opt) => {
+      opt.addEventListener('click', () => {
+        closeSheet();
+        alert('Prototype: would open ' + opt.getAttribute('data-pick') + ' picker (expo-image-picker / document-picker).');
+      });
+    });
+
+    document.querySelectorAll('#thumbRow .thumb').forEach((thumb) => {
+      thumb.addEventListener('click', (e) => {
+        if (e.target.classList.contains('x')) {
+          e.stopPropagation();
+          if (!subscribed) return;
+          thumb.remove();
+          return;
+        }
+        openFs(thumb.getAttribute('data-open'));
+      });
+    });
+
+    document.querySelectorAll('[data-close-fs]').forEach((btn) => {
+      btn.addEventListener('click', () => closeFs());
+    });
+
+    document.getElementById('sortSelect').addEventListener('change', (e) => {
+      sortMode = e.target.value;
+      renderAll();
+    });
+
+    document.getElementById('demoImage').addEventListener('click', () => {
+      go('txn');
+      openFs('image');
+    });
+    document.getElementById('demoOther').addEventListener('click', () => {
+      go('txn');
+      openFs('other');
+    });
+    document.getElementById('demoMissing').addEventListener('click', () => {
+      go('txn');
+      showMissing = true;
+      syncMissing();
+      openFs('missing');
+    });
+
+    document.getElementById('togglePlan').addEventListener('click', () => {
+      subscribed = !subscribed;
+      syncPlan();
+      syncFsChrome();
+    });
+    document.getElementById('toggleMissing').addEventListener('click', () => {
+      showMissing = !showMissing;
+      syncMissing();
+    });
+
+    go('allAtt');
+    syncPlan();
+    syncMissing();
+    renderAll();
+  </script>
+</body>
+</html>

@@ -1,0 +1,54 @@
+/**
+ * Domain tests for fullscreen chrome rules.
+ */
+
+import { fullscreenChrome, MISSING_FILE_HINT } from '../fullscreenChrome';
+
+describe('fullscreenChrome', () => {
+  it('hides all actions on missing and shows hint', () => {
+    expect(
+      fullscreenChrome({
+        presence: 'missing',
+        context: 'form',
+        planTier: 'subscribed',
+      }),
+    ).toEqual({
+      showShare: false,
+      showDelete: false,
+      showOpen: false,
+      showMissingHint: true,
+    });
+    expect(MISSING_FILE_HINT).toMatch(/Settings/i);
+  });
+
+  it('shows Delete only on form when subscribed', () => {
+    expect(
+      fullscreenChrome({
+        presence: 'present',
+        context: 'form',
+        planTier: 'subscribed',
+      }).showDelete,
+    ).toBe(true);
+    expect(
+      fullscreenChrome({
+        presence: 'present',
+        context: 'form',
+        planTier: 'free',
+      }).showDelete,
+    ).toBe(false);
+    expect(
+      fullscreenChrome({
+        presence: 'present',
+        context: 'detail',
+        planTier: 'subscribed',
+      }).showDelete,
+    ).toBe(false);
+    expect(
+      fullscreenChrome({
+        presence: 'present',
+        context: 'index',
+        planTier: 'subscribed',
+      }).showDelete,
+    ).toBe(false);
+  });
+});

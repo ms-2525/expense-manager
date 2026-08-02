@@ -1,0 +1,113 @@
+import { planZipRestore } from '@/domain/attachments';
+
+import {
+  attachmentsZipManifestV1Schema,
+  parseAttachmentsZipManifest,
+  zipRelativePathForAttachment,
+} from '../manifest';
+
+const validManifest = {
+  formatVersion: 1 as const,
+  exportedAt: '2026-08-02T00:00:00.000Z',
+  files: [
+    {
+      attachmentId: 'att-a',
+      originalFilename: 'receipt.jpg',
+      contentType: 'image/jpeg',
+      byteSize: 1200,
+      relativePath: 'files/att-a',
+    },
+    {
+      attachmentId: 'att-b',
+      originalFilename: 'invoice.pdf',
+      contentType: 'application/pdf',
+      byteSize: 4400,
+      relativePath: 'files/att-b',
+    },
+  ],
+};
+
+describe('attachmentsZipManifestV1Schema', () => {
+  it('accepts a valid v1 manifest', () => {
+    expect(parseAttachmentsZipManifest(validManifest)).toEqual(validManifest);
+  });
+
+  it('accepts offset ISO exportedAt', () => {
+    const withOffset = {
+      ...validManifest,
+      exportedAt: '2026-08-02T05:30:00+05:30',
+    };
+    expect(parseAttachmentsZipManifest(withOffset).exportedAt).toBe(
+      withOffset.exportedAt,
+    );
+  });
+
+  it('rejects wrong formatVersion', () => {
+    const result = attachmentsZipManifestV1Schema.safeParse({
+      ...validManifest,
+      formatVersion: 2,
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it('rejects non-ISO exportedAt', () => {
+    const result = attachmentsZipManifestV1Schema.safeParse({
+      ...validManifest,
+      exportedAt: 'not-a-date',
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it('rejects missing attachmentId', () => {
+    const result = attachmentsZipManifestV1Schema.safeParse({
+      ...validManifest,
+      files: [{ ...validManifest.files[0], attachmentId: '' }],
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it('rejects negative byteSize', () => {
+    const result = attachmentsZipManifestV1Schema.safeParse({
+      ...validManifest,
+      files: [{ ...validManifest.files[0], byteSize: -1 }],
+    });
+    expect(result.success).toBe(false);
+  });
+});
+
+describe('zipRelativePathForAttachment', () => {
+  it('uses files/{attachmentId}', () => {
+    expect(zipRelativePathForAttachment('abc-123')).toBe('files/abc-123');
+  });
+});
+
+describe('planZipRestore with parsed manifest ids', () => {
+  it('rejects entire restore when no UUIDs match', () => {
+    const manifest = parseAttachmentsZipManifest(validManifest);
+    const ids = manifest.files.map((f) => f.attachmentId);
+    expect(planZipRestore(ids, new Set(['other']))).toEqual({
+      outcome: 'reject_all',
+      reason: 'no_matches',
+    });
+  });
+
+  it('applies partial match: restore matched, skip missing records', () => {
+    const manifest = parseAttachmentsZipManifest(validManifest);
+    const ids = manifest.files.map((f) => f.attachmentId);
+    expect(planZipRestore(ids, new Set(['att-a', 'unrelated']))).toEqual({
+      outcome: 'apply',
+      matchedIds: ['att-a'],
+      skippedIds: ['att-b'],
+    });
+  });
+
+  it('applies when all manifest ids match existing records', () => {
+    const manifest = parseAttachmentsZipManifest(validManifest);
+    const ids = manifest.files.map((f) => f.attachmentId);
+    expect(planZipRestore(ids, new Set(['att-a', 'att-b']))).toEqual({
+      outcome: 'apply',
+      matchedIds: ['att-a', 'att-b'],
+      skippedIds: [],
+    });
+  });
+});

@@ -67,6 +67,7 @@ export function SettingsRow({
   detailValue,
   scope,
   muted,
+  valueColor,
   onPress,
 }: {
   accent: SettingsSectionAccent;
@@ -82,6 +83,8 @@ export function SettingsRow({
   /** When set, shows a Global / Account-wise indicator pill after the title. */
   scope?: MasterScope;
   muted?: boolean;
+  /** Override trailing value color (e.g. alert "!"). */
+  valueColor?: string;
   onPress?: () => void;
 }) {
   const iconColor = muted ? colors.textMuted : accent.solid;
@@ -141,7 +144,11 @@ export function SettingsRow({
           </View>
           {value ? (
             <Text
-              style={[styles.rowValue, muted && styles.rowValueMuted]}
+              style={[
+                styles.rowValue,
+                muted && styles.rowValueMuted,
+                valueColor ? { color: valueColor } : null,
+              ]}
               numberOfLines={1}
             >
               {value}
@@ -194,7 +201,9 @@ export function SettingsDivider() {
 
 const styles = StyleSheet.create({
   groupLabel: {
-    marginTop: space[8],
+    // No marginTop — AppHeader already owns the gap under the title band so the
+    // first group lines up with Home / Transactions content. Spacing between
+    // groups comes from `group.marginBottom` only.
     marginBottom: space[8],
     marginLeft: space[4],
     fontFamily: fonts.semibold,

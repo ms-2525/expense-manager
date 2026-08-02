@@ -2,11 +2,12 @@
  * Shared day-sectioned transaction list chrome (account ledger + Global tab).
  */
 
-import { forwardRef, type ReactElement, type Ref } from 'react';
+import { forwardRef, type ReactElement, type ReactNode, type Ref } from 'react';
 import {
   SectionList,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
+  type RefreshControlProps,
   type SectionListProps,
   StyleSheet,
   View,
@@ -35,6 +36,7 @@ type LedgerDaySectionListProps<T extends LedgerDaySectionLine> = {
   bleedHorizontal?: boolean;
   /** Day header totals mode — import preview uses type counts. */
   dayTotalsDensity?: 'inline' | 'typeCounts';
+  refreshControl?: ReactElement<RefreshControlProps>;
 };
 
 function LedgerDaySectionListInner<T extends LedgerDaySectionLine>(
@@ -53,6 +55,7 @@ function LedgerDaySectionListInner<T extends LedgerDaySectionLine>(
     scrollEventThrottle = 16,
     bleedHorizontal = false,
     dayTotalsDensity = 'inline',
+    refreshControl,
   }: LedgerDaySectionListProps<T>,
   ref: Ref<SectionList<T>>,
 ) {
@@ -69,6 +72,7 @@ function LedgerDaySectionListInner<T extends LedgerDaySectionLine>(
       ListEmptyComponent={ListEmptyComponent}
       ListFooterComponent={ListFooterComponent}
       contentContainerStyle={contentContainerStyle}
+      refreshControl={refreshControl}
       renderSectionHeader={({ section }) => (
         <LedgerDaySectionHeader
           title={section.title}
@@ -92,6 +96,17 @@ export const LedgerDaySectionList = forwardRef(LedgerDaySectionListInner) as <
   },
 ) => ReactElement | null;
 
+/**
+ * Wrap `ListEmptyComponent` when `bleedHorizontal` is set — restores Screen L/R inset.
+ */
+export function LedgerDaySectionListEmpty({
+  children,
+}: {
+  children: ReactNode;
+}) {
+  return <View style={styles.emptyInset}>{children}</View>;
+}
+
 const styles = StyleSheet.create({
   listBleed: {
     marginHorizontal: -layout.screenHorizontalPadding,
@@ -101,5 +116,8 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(197, 208, 224, 0.28)',
     marginHorizontal: layout.screenHorizontalPadding + space[12],
     marginVertical: space[6],
+  },
+  emptyInset: {
+    paddingHorizontal: layout.screenHorizontalPadding,
   },
 });

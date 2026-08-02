@@ -3,16 +3,27 @@ import {
   useNavigation,
   useRouter,
 } from 'expo-router';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 
 import {
+  detachSmsFromTransaction,
+  fingerprintForSmsTransaction,
+} from '@/application/sms';
+import {
+  commitAttachmentDraft,
   deleteTransaction,
+  getAttachmentMutatePlanTier,
+  listAttachmentsForTransaction,
   openAppDatabase,
   updateTransaction,
   type TransactionInput,
 } from '@/storage/local';
 import { useDataMode } from '@/storage/mode/DataModeContext';
+import {
+  draftItemsFromStored,
+} from '@/ui/attachments/AttachmentFormSection';
+import type { AttachmentDraftItem } from '@/domain/attachments';
 import { Screen } from '@/ui/components/Screen';
 import { TransactionForm } from '@/ui/components/TransactionForm';
 import { WarningDialog } from '@/ui/components/WarningDialog';
@@ -60,7 +71,56 @@ export default function EditTransactionScreen() {
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [attachedSmsBody, setAttachedSmsBody] = useState<string | null>(null);
+  const [initialAttachmentDraft, setInitialAttachmentDraft] = useState<
+    AttachmentDraftItem[] | null
+  >(null);
+  const smsFingerprintRef = useRef<string | null>(null);
   const leaveGuardRef = useRef<UnsavedLeaveGuardApi | null>(null);
+
+  useEffect(() => {
+    setAttachedSmsBody(txn?.smsBody ?? null);
+  }, [txn?.smsBody]);
+
+  useEffect(() => {
+    if (!userId || !id || !txn) {
+      setInitialAttachmentDraft(null);
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      try {
+        const db = await openAppDatabase();
+        const rows = await listAttachmentsForTransaction(db, userId, id);
+        if (!cancelled) {
+          setInitialAttachmentDraft(draftItemsFromStored(rows));
+        }
+      } catch {
+        if (!cancelled) {
+          setInitialAttachmentDraft([]);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, id, txn]);
+
+  useEffect(() => {
+    if (!userId || !id || !txn?.smsBody) {
+      smsFingerprintRef.current = null;
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      const db = await openAppDatabase();
+      const fp = await fingerprintForSmsTransaction(db, userId, id);
+      if (!cancelled) smsFingerprintRef.current = fp;
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, id, txn?.smsBody]);
 
   // Title (incl. T-id) only after enter settles — avoids header relayout mid-sheet.
   useLayoutEffect(() => {
@@ -70,7 +130,10 @@ export default function EditTransactionScreen() {
     });
   }, [navigation, txn?.displayId, enterReady]);
 
-  async function handleSubmit(input: TransactionInput) {
+  async function handleSubmit(
+    input: TransactionInput,
+    attachmentDraft: AttachmentDraftItem[],
+  ) {
     if (!userId || !id) {
       throw new Error('Profile not ready. Restart the app and try again.');
     }
@@ -79,6 +142,26 @@ export default function EditTransactionScreen() {
     try {
       const db = await openAppDatabase();
       await updateTransaction(db, userId, id, input);
+      if (
+        smsFingerprintRef.current &&
+        txn?.smsBody &&
+        !attachedSmsBody
+      ) {
+        await detachSmsFromTransaction(
+          db,
+          userId,
+          id,
+          smsFingerprintRef.current,
+        );
+      }
+      const planTier = await getAttachmentMutatePlanTier(db, userId);
+      await commitAttachmentDraft(
+        db,
+        userId,
+        id,
+        attachmentDraft,
+        planTier,
+      );
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save transaction.');
       setSaving(false);
@@ -109,7 +192,7 @@ export default function EditTransactionScreen() {
     return <View style={styles.enterShell} />;
   }
 
-  if (loading) {
+  if (loading || initialAttachmentDraft == null) {
     return (
       <Screen contentStyle={styles.screenFlush}>
         <View style={styles.center}>
@@ -151,6 +234,9 @@ export default function EditTransactionScreen() {
         timeDisplayFormat={timeDisplayFormat}
         amountDisplayFormat={amountDisplayFormat}
         linkedOriginal={linkedOriginal}
+        attachedSmsBody={attachedSmsBody}
+        onRemoveSms={() => setAttachedSmsBody(null)}
+        initialAttachmentDraft={initialAttachmentDraft}
         onSubmit={handleSubmit}
         onCancel={() => router.back()}
         onDelete={() => setConfirmDelete(true)}

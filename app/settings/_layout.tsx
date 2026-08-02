@@ -3,14 +3,28 @@ import { Stack } from 'expo-router';
 import { stackMotion } from '@/ui/motion';
 import { stackHeaderScreenOptions } from '@/ui/navigation/stackScreenOptions';
 
+/**
+ * Without `index` + this anchor, React Navigation used the first declared
+ * screen (`accounts`) as the stack default — cold start / reload could open
+ * Accounts masters instead of Home.
+ */
+export const unstable_settings = {
+  initialRouteName: 'index',
+};
+
 export default function SettingsStackLayout() {
   return (
     <Stack
+      initialRouteName="index"
       screenOptions={{
         ...stackHeaderScreenOptions,
         animation: stackMotion.shell,
       }}
     >
+      <Stack.Screen
+        name="index"
+        options={{ headerShown: false, title: 'Settings' }}
+      />
       <Stack.Screen name="accounts" options={{ title: 'Accounts' }} />
       <Stack.Screen
         name="account-types"
@@ -55,6 +69,44 @@ export default function SettingsStackLayout() {
       <Stack.Screen name="excel" options={{ title: 'Excel' }} />
       <Stack.Screen name="excel-import" options={{ title: 'Import' }} />
       <Stack.Screen name="excel-export" options={{ title: 'Export' }} />
+      <Stack.Screen name="full-backup" options={{ title: 'Full backup' }} />
+      <Stack.Screen
+        name="full-backup-create"
+        options={{ title: 'Create backup' }}
+      />
+      <Stack.Screen
+        name="full-backup-restore"
+        options={{ title: 'Restore backup' }}
+      />
+      <Stack.Screen
+        name="attachments-backup"
+        options={{ title: 'Backup attachments' }}
+      />
+      <Stack.Screen
+        name="attachments-restore"
+        options={{ title: 'Restore attachments' }}
+      />
+      <Stack.Screen
+        name="attachments-all"
+        options={{ title: 'All attachments' }}
+      />
+      <Stack.Screen name="sms-helper" options={{ title: 'SMS Helper' }} />
+      <Stack.Screen name="recurring" options={{ title: 'Recurring' }} />
+      <Stack.Screen
+        name="recurring-new"
+        options={{
+          title: 'New template',
+          // Same sheet enter as New transaction (tool over list, not drill).
+          animation: stackMotion.sheet,
+        }}
+      />
+      <Stack.Screen
+        name="recurring-edit"
+        options={{
+          title: 'Edit template',
+          animation: stackMotion.sheet,
+        }}
+      />
     </Stack>
   );
 }

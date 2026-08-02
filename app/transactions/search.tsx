@@ -50,9 +50,10 @@ import {
 } from '@/storage/local';
 import { getUserProfile } from '@/storage/local/profile';
 import { useDataMode } from '@/storage/mode/DataModeContext';
+import { HeaderIconButton } from '@/ui/components/AppHeader';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { buildDaySections } from '@/ui/components/ledgerDaySections';
-import { LedgerDaySectionList } from '@/ui/components/LedgerDaySectionList';
+import { LedgerDaySectionList, LedgerDaySectionListEmpty } from '@/ui/components/LedgerDaySectionList';
 import { Screen } from '@/ui/components/Screen';
 import { TransactionFilterSheet } from '@/ui/components/TransactionFilterSheet';
 import { TransactionLedgerCard } from '@/ui/components/TransactionLedgerCard';
@@ -336,14 +337,11 @@ export default function TransactionSearchScreen() {
   return (
     <Screen edges={['top', 'left', 'right', 'bottom']}>
       <View style={styles.header}>
-        <AppPressable
-          accessibilityRole="button"
-          accessibilityLabel="Close search"
+        <HeaderIconButton
+          icon="chevron-back"
+          accessibilityLabel="Go back"
           onPress={() => router.back()}
-          style={({ pressed }) => [styles.backBtn, pressed && styles.pressed]}
-        >
-          <Ionicons name="close" size={22} color={colors.textPrimary} />
-        </AppPressable>
+        />
         <View style={styles.searchWell}>
           <Ionicons name="search" size={18} color={colors.textMuted} />
           <TextInput
@@ -371,35 +369,24 @@ export default function TransactionSearchScreen() {
             </AppPressable>
           ) : null}
         </View>
-        <AppPressable
-          accessibilityRole="button"
-          accessibilityLabel={
-            filterBadge > 0
-              ? `Filters, ${filterBadge} active`
-              : 'Open filters'
-          }
-          onPress={() => setFilterOpen(true)}
-          style={({ pressed }) => [
-            styles.filterBtn,
-            filterBadge > 0 && styles.filterBtnActive,
-            pressed && styles.pressed,
-          ]}
-        >
-          <Ionicons
-            name="options-outline"
-            size={20}
-            color={
-              filterBadge > 0 ? colors.primaryBright : colors.textPrimary
+        <View style={styles.filterBtnWrap}>
+          <HeaderIconButton
+            icon="options-outline"
+            accessibilityLabel={
+              filterBadge > 0
+                ? `Filters, ${filterBadge} active`
+                : 'Open filters'
             }
+            onPress={() => setFilterOpen(true)}
           />
           {filterBadge > 0 ? (
-            <View style={styles.badge}>
+            <View style={styles.badge} pointerEvents="none">
               <Text style={styles.badgeText}>
                 {filterBadge > 9 ? '9+' : String(filterBadge)}
               </Text>
             </View>
           ) : null}
-        </AppPressable>
+        </View>
       </View>
 
       {mode === 'link' ? (
@@ -450,19 +437,21 @@ export default function TransactionSearchScreen() {
           amountDisplayFormat={amountDisplayFormat}
           contentContainerStyle={styles.list}
           ListEmptyComponent={
-            <EmptyState
-              icon="search-outline"
-              title={
-                query.trim() || filterBadge > 0
-                  ? 'No matches'
-                  : 'Search transactions'
-              }
-              body={
-                query.trim() || filterBadge > 0
-                  ? 'Try different notes, T-id, or clear filters.'
-                  : 'Search matches remarks and transaction ids (fuzzy). Use filters for the rest.'
-              }
-            />
+            <LedgerDaySectionListEmpty>
+              <EmptyState
+                icon="search-outline"
+                title={
+                  query.trim() || filterBadge > 0
+                    ? 'No matches'
+                    : 'Search transactions'
+                }
+                body={
+                  query.trim() || filterBadge > 0
+                    ? 'Try different notes, T-id, or clear filters.'
+                    : 'Search matches remarks and transaction ids (fuzzy). Use filters for the rest.'
+                }
+              />
+            </LedgerDaySectionListEmpty>
           }
           renderItem={({ item }) => (
             <TransactionLedgerCard
@@ -479,6 +468,7 @@ export default function TransactionSearchScreen() {
                 // Global list: full From → To on account pill, not counterparty.
                 counterpartyAccountName: null,
                 deltaMinor: item.deltaMinor,
+                status: item.status,
               }}
               amountMinor={item.amountMinor}
               currencySymbol={currencySymbol}
@@ -527,19 +517,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space[8],
-    paddingHorizontal: layout.screenHorizontalPadding,
+    // Screen already applies layout.screenHorizontalPadding.
     paddingTop: space[8],
     paddingBottom: space[8],
-  },
-  backBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: radii.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.strokeStrong,
   },
   searchWell: {
     flex: 1,
@@ -562,39 +542,32 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
     paddingVertical: space[8],
   },
-  filterBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: radii.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.strokeStrong,
-  },
-  filterBtnActive: {
-    borderColor: colors.primaryBright,
-    backgroundColor: colors.primarySoft,
+  filterBtnWrap: {
+    position: 'relative',
+    overflow: 'visible',
   },
   badge: {
     position: 'absolute',
     top: -4,
     right: -4,
-    minWidth: 16,
-    height: 16,
-    borderRadius: 8,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    paddingHorizontal: 4,
     backgroundColor: colors.primaryBright,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 3,
+    borderWidth: 1.5,
+    borderColor: colors.background,
   },
   badgeText: {
     fontFamily: fonts.bold,
-    fontSize: 9,
-    color: '#ffffff',
+    fontSize: 10,
+    lineHeight: 12,
+    color: colors.textPrimary,
   },
   modeHint: {
-    marginHorizontal: layout.screenHorizontalPadding,
+    // Screen already applies layout.screenHorizontalPadding.
     marginBottom: space[6],
     fontFamily: fonts.regular,
     fontSize: fontSize.xs,
@@ -605,7 +578,7 @@ const styles = StyleSheet.create({
     marginBottom: space[6],
   },
   activeChipRow: {
-    paddingHorizontal: layout.screenHorizontalPadding,
+    // Screen already insets the scroll view; pad content only if chips scroll.
     gap: space[8],
     alignItems: 'center',
   },
@@ -641,8 +614,5 @@ const styles = StyleSheet.create({
   list: {
     paddingBottom: space[40],
     flexGrow: 1,
-  },
-  pressed: {
-    opacity: 0.88,
   },
 });

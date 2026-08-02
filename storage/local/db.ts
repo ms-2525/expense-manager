@@ -16,6 +16,7 @@ import { ensureStarterMasters } from './ensureMasters';
 import { newId } from './ids';
 import { DATABASE_NAME, getCreateStatements, SCHEMA_VERSION } from './schema';
 import { buildSeedPlan } from './seed';
+import { ensureSmsHelperStore } from './smsHelper';
 
 export type { AppDatabase } from './dbWrite';
 export { runDbWrite, withDbTransaction } from './dbWrite';
@@ -129,6 +130,17 @@ async function runMigrations(db: AppDatabase): Promise<void> {
   }
 
   // v12–v13 status CHECK changes are CREATE-only (dev wipe). No alter migration.
+
+  if (version < 15) {
+    const cols = await tableColumnsLocal(db, 'recurring_templates');
+    if (!cols.includes('skip_dates')) {
+      // Catch-up Cancel mid-list: persist skipped scheduled dates (ticket 10).
+      await db.execAsync(
+        `ALTER TABLE recurring_templates ADD COLUMN skip_dates TEXT`,
+      );
+    }
+    version = 15;
+  }
 
   if (!row || row.version < SCHEMA_VERSION) {
     await db.runAsync(
@@ -599,6 +611,7 @@ export async function ensureSeeded(
     // Existing profiles (including pre-03b / pre-04) get system seeds if missing.
     await ensureSystemAccountTypes(db, existing.id);
     await ensureStarterMasters(db, existing.id);
+    await ensureSmsHelperStore(db, existing.id);
     return { userId: existing.id, seeded: false };
   }
 
@@ -611,6 +624,7 @@ export async function ensureSeeded(
     });
   });
 
+  await ensureSmsHelperStore(db, plan.userId);
   return { userId: plan.userId, seeded: true };
 }
 

@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PROTOTYPE — Excel masters + transactions · PRD §14</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #000814;
+      --bg-elevated: #041028;
+      --surface: #0a1f3d;
+      --stroke: rgba(255,255,255,0.07);
+      --stroke-strong: rgba(255,255,255,0.12);
+      --text: #f0f4fa;
+      --text-soft: #c5d0e0;
+      --muted: #7f8ba4;
+      --primary: #1c6cff;
+      --primary-2: #3d82ff;
+      --primary-soft: rgba(28,108,255,0.18);
+      --green: #3dde7a;
+      --green-soft: rgba(61,222,122,0.12);
+      --red: #ff7a8a;
+      --red-soft: rgba(255,122,138,0.12);
+      --amber: #c9ad55;
+      --amber-soft: rgba(160,120,30,0.22);
+      --font: "Manrope", system-ui, sans-serif;
+      --mono: "JetBrains Mono", ui-monospace, monospace;
+      --pill: 999px;
+      --radius: 16px;
+      --radius-sm: 12px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font);
+      background:
+        radial-gradient(1100px 550px at 12% -8%, #0a2748 0%, transparent 55%),
+        #02060f;
+      color: var(--text);
+      min-height: 100vh;
+      padding: 20px 16px 100px;
+      -webkit-font-smoothing: antialiased;
+    }
+    .banner {
+      max-width: 1100px; margin: 0 auto 14px; padding: 12px 16px;
+      border-radius: 12px; background: linear-gradient(90deg,#081428,#041018);
+      border: 1px solid rgba(61,130,255,0.4); color: #b8d4ff; font-size: 13px; line-height: 1.55;
+    }
+    .banner strong { color: #fff; }
+    h1 { max-width: 1100px; margin: 0 auto 4px; font-size: 22px; font-weight: 800; letter-spacing: -0.03em; }
+    .sub { max-width: 1100px; margin: 0 auto 20px; color: var(--muted); font-size: 13.5px; line-height: 1.55; }
+    .sub em { color: var(--text-soft); font-style: normal; font-weight: 600; }
+
+    .layout {
+      max-width: 1100px; margin: 0 auto;
+      display: grid; grid-template-columns: 1fr 300px; gap: 24px; align-items: start;
+    }
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; justify-items: center; }
+      .side { max-width: 390px; width: 100%; }
+    }
+
+    .phone-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+    .phone {
+      width: 390px; height: 844px;
+      background: linear-gradient(180deg, var(--bg-elevated) 0%, var(--bg) 22%, #00050d 100%);
+      border-radius: 42px; border: 3px solid #1a2d4a;
+      box-shadow: 0 28px 80px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.06);
+      overflow: hidden; position: relative; display: flex; flex-direction: column;
+    }
+    .status-bar {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 12px 24px 4px; font-size: 12px; font-weight: 650; color: var(--text-soft); flex-shrink: 0;
+    }
+    .screen {
+      flex: 1; overflow-y: auto; padding: 0 0 24px;
+      display: none; scrollbar-width: thin; min-height: 0;
+    }
+    .screen.active { display: block; animation: fade .18s ease; }
+    @keyframes fade { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+
+    .nav-row {
+      display: flex; gap: 10px; align-items: center; justify-content: center;
+      max-width: 390px; width: 100%;
+    }
+    .nav-btn {
+      flex: 1; padding: 10px; border-radius: 12px; border: 1px solid var(--stroke-strong);
+      background: rgba(15,42,82,0.8); color: var(--text-soft); font-family: var(--font);
+      font-weight: 750; font-size: 13px; cursor: pointer;
+    }
+    .nav-btn:disabled { opacity: 0.35; cursor: default; }
+    .nav-label { font-size: 12px; color: var(--muted); font-weight: 700; min-width: 90px; text-align: center; }
+
+    .hdr {
+      display: flex; align-items: center; gap: 8px;
+      padding: 8px 16px 12px;
+    }
+    .hdr-back {
+      width: 36px; height: 36px; border-radius: 12px; border: 1px solid var(--stroke-strong);
+      background: rgba(255,255,255,0.04); color: var(--text-soft); font-size: 18px;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0; cursor: pointer;
+    }
+    .hdr-title { font-size: 18px; font-weight: 750; letter-spacing: -0.02em; flex: 1; }
+    .hdr-btn {
+      flex-shrink: 0; padding: 7px 11px; border-radius: 10px;
+      border: 1px solid rgba(28,108,255,0.45); background: var(--primary-soft);
+      color: var(--primary-2); font-family: var(--font); font-size: 12px; font-weight: 800;
+      cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 5px;
+    }
+
+    .pad { padding: 0 16px 16px; }
+
+    .hub-intro {
+      font-size: 13px; color: var(--muted); font-weight: 600; line-height: 1.5;
+      margin-bottom: 16px; padding: 12px 14px; border-radius: var(--radius-sm);
+      background: rgba(255,255,255,0.03); border: 1px solid var(--stroke);
+    }
+    .hub-intro strong { color: var(--text-soft); font-weight: 750; }
+
+    .action-card {
+      display: flex; gap: 14px; align-items: center; padding: 16px; border-radius: var(--radius);
+      border: 1.5px solid var(--stroke-strong); margin-bottom: 14px; cursor: pointer;
+      background: linear-gradient(145deg, rgba(15,42,82,0.9), rgba(8,27,54,0.95));
+    }
+    .action-card.primary { border-color: rgba(28,108,255,0.5); }
+    .action-card.export { border-color: rgba(61,222,122,0.45); }
+    .action-card.masters {
+      border-color: rgba(201,173,85,0.45);
+      background: linear-gradient(145deg, rgba(160,120,30,0.16), rgba(8,27,54,0.95));
+    }
+    .action-ico {
+      width: 52px; height: 52px; border-radius: 14px; flex-shrink: 0;
+      display: grid; place-items: center; font-size: 24px;
+      background: var(--primary-soft); border: 1.5px solid rgba(28,108,255,0.45);
+    }
+    .action-ico.green { background: var(--green-soft); border-color: rgba(61,222,122,0.4); }
+    .action-ico.amber { background: var(--amber-soft); border-color: rgba(200,160,50,0.4); }
+    .action-body { flex: 1; min-width: 0; }
+    .action-title { font-size: 16px; font-weight: 800; letter-spacing: -0.02em; }
+    .action-desc { font-size: 12.5px; color: var(--muted); font-weight: 600; margin-top: 4px; line-height: 1.45; }
+    .action-meta {
+      margin-top: 8px; font-size: 11px; font-weight: 750; color: var(--primary-2);
+    }
+    .action-meta.green { color: var(--green); }
+    .action-meta.amber { color: var(--amber); }
+    .action-chev {
+      width: 32px; height: 32px; border-radius: var(--pill); flex-shrink: 0;
+      display: grid; place-items: center; color: var(--primary-2);
+      background: var(--primary-soft); border: 1px solid rgba(28,108,255,0.35);
+      font-size: 16px;
+    }
+    .action-chev.green { color: var(--green); background: var(--green-soft); border-color: rgba(61,222,122,0.35); }
+    .action-chev.amber { color: var(--amber); background: var(--amber-soft); border-color: rgba(200,160,50,0.35); }
+
+    .new-pill {
+      display: inline-block; font-size: 9px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase;
+      padding: 2px 7px; border-radius: var(--pill); margin-left: 6px; vertical-align: middle;
+      background: rgba(201,173,85,0.16); color: var(--amber); border: 1px solid rgba(200,160,50,0.4);
+    }
+
+    .steps { display: flex; gap: 6px; padding: 0 16px 14px; }
+    .step-dot { flex: 1; height: 4px; border-radius: var(--pill); background: rgba(255,255,255,0.08); }
+    .step-dot.on { background: var(--primary-2); }
+    .step-dot.done { background: rgba(61,130,255,0.45); }
+    .step-dot.amber.on { background: var(--amber); }
+    .step-label {
+      padding: 0 16px 10px; font-size: 11px; font-weight: 750; color: var(--muted);
+      letter-spacing: 0.04em; text-transform: uppercase;
+    }
+
+    .drop-zone {
+      margin: 0 16px 16px; padding: 28px 18px; border-radius: var(--radius);
+      border: 1.5px dashed rgba(61,130,255,0.45);
+      background: rgba(28,108,255,0.08);
+      text-align: center; cursor: pointer;
+    }
+    .drop-zone.amber {
+      border-color: rgba(200,160,50,0.5);
+      background: rgba(160,120,30,0.12);
+    }
+    .drop-zone .big-ico { font-size: 40px; margin-bottom: 10px; }
+    .drop-zone .dz-title { font-size: 16px; font-weight: 800; }
+    .drop-zone .dz-sub { font-size: 12.5px; color: var(--muted); font-weight: 600; margin-top: 6px; line-height: 1.45; }
+
+    .file-chip {
+      display: flex; align-items: center; gap: 12px;
+      margin: 0 16px 16px; padding: 14px; border-radius: var(--radius-sm);
+      border: 1px solid rgba(28,108,255,0.35); background: var(--primary-soft);
+    }
+    .file-chip.amber { border-color: rgba(200,160,50,0.4); background: var(--amber-soft); }
+    .file-chip .f-ico { font-size: 28px; }
+    .file-chip .f-name { font-size: 14px; font-weight: 750; }
+    .file-chip .f-meta { font-size: 11.5px; color: var(--muted); font-weight: 600; margin-top: 2px; }
+
+    .rule-list {
+      margin: 0 16px 16px; padding: 14px; border-radius: var(--radius-sm);
+      border: 1px solid var(--stroke); background: rgba(0,0,0,0.15);
+    }
+    .rule-list .rl-title {
+      font-size: 11px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase;
+      color: var(--muted); margin-bottom: 10px;
+    }
+    .rule-item {
+      display: flex; gap: 10px; align-items: flex-start;
+      font-size: 12.5px; color: var(--text-soft); font-weight: 600; line-height: 1.4;
+      padding: 6px 0;
+    }
+    .rule-item .check { color: var(--green); flex-shrink: 0; font-weight: 800; }
+
+    .footer-bar {
+      position: sticky; bottom: 0; padding: 12px 16px 8px;
+      background: linear-gradient(180deg, transparent, var(--bg) 28%);
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .btn {
+      width: 100%; padding: 14px; border-radius: 14px; border: none;
+      font-family: var(--font); font-size: 15px; font-weight: 800; cursor: pointer;
+    }
+    .btn.primary { background: var(--primary); color: #fff; }
+    .btn.green { background: #1a9a4a; color: #fff; }
+    .btn.amber { background: #8a7020; color: #fff; }
+    .btn.ghost {
+      background: transparent; color: var(--text-soft);
+      border: 1px solid var(--stroke-strong);
+    }
+
+    .error-hero {
+      margin: 0 16px 14px; padding: 16px; border-radius: var(--radius);
+      border: 1px solid rgba(255,122,138,0.4); background: var(--red-soft);
+    }
+    .error-hero .eh-title { font-size: 16px; font-weight: 800; color: var(--red); }
+    .error-hero .eh-sub { font-size: 13px; color: var(--text-soft); font-weight: 600; margin-top: 6px; line-height: 1.45; }
+    .error-count {
+      display: inline-flex; margin-top: 12px; padding: 6px 12px; border-radius: var(--pill);
+      background: rgba(255,122,138,0.18); border: 1px solid rgba(255,122,138,0.4);
+      font-size: 12px; font-weight: 800; color: var(--red);
+    }
+    .error-card {
+      margin: 0 16px 10px; padding: 14px; border-radius: var(--radius-sm);
+      border: 1px solid var(--stroke-strong);
+      background: linear-gradient(145deg, rgba(15,42,82,0.7), rgba(8,27,54,0.95));
+    }
+    .error-card .ec-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px;
+    }
+    .error-card .ec-row-label {
+      font-size: 11px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted);
+    }
+    .error-card .ec-row-val { font-size: 12px; font-weight: 750; font-family: var(--mono); color: var(--text-soft); }
+    .col-pill {
+      display: inline-flex; padding: 3px 8px; border-radius: var(--pill);
+      font-size: 11px; font-weight: 800; font-family: var(--mono);
+      background: var(--amber-soft); color: var(--amber); border: 1px solid rgba(200,160,50,0.4);
+    }
+    .sheet-pill {
+      display: inline-flex; padding: 3px 8px; border-radius: var(--pill);
+      font-size: 11px; font-weight: 800; font-family: var(--mono);
+      background: var(--primary-soft); color: var(--primary-2); border: 1px solid rgba(28,108,255,0.4);
+    }
+    .error-card .ec-msg { font-size: 13.5px; font-weight: 700; color: var(--text); line-height: 1.4; margin-top: 4px; }
+    .block-note {
+      margin: 12px 16px 0; padding: 12px 14px; border-radius: var(--radius-sm);
+      background: rgba(255,255,255,0.03); border: 1px solid var(--stroke);
+      font-size: 12.5px; color: var(--text-soft); font-weight: 600; line-height: 1.45;
+    }
+    .block-note strong { color: #fff; }
+
+    .preview-hero {
+      margin: 0 16px 12px; padding: 14px; border-radius: var(--radius);
+      border: 1px solid rgba(61,222,122,0.35); background: var(--green-soft);
+    }
+    .preview-hero.amber {
+      border-color: rgba(200,160,50,0.4); background: var(--amber-soft);
+    }
+    .preview-hero .ph-title { font-size: 16px; font-weight: 800; color: var(--green); }
+    .preview-hero.amber .ph-title { color: var(--amber); }
+    .preview-hero .ph-sub { font-size: 12.5px; color: var(--text-soft); font-weight: 600; margin-top: 5px; line-height: 1.45; }
+
+    .count-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+      margin: 0 16px 12px;
+    }
+    .count-cell {
+      padding: 10px 8px; border-radius: var(--radius-sm); text-align: center;
+      border: 1px solid var(--stroke); background: rgba(15,42,82,0.6);
+    }
+    .count-cell .cc-n { font-size: 20px; font-weight: 800; letter-spacing: -0.03em; }
+    .count-cell .cc-n.exp { color: var(--red); }
+    .count-cell .cc-n.inc { color: var(--green); }
+    .count-cell .cc-n.xfer { color: var(--primary-2); }
+    .count-cell .cc-n.amber { color: var(--amber); }
+    .count-cell .cc-l {
+      font-size: 10px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase;
+      color: var(--muted); margin-top: 3px;
+    }
+
+    .summary-box {
+      margin: 0 16px 14px; padding: 12px 14px; border-radius: var(--radius-sm);
+      border: 1px solid var(--stroke-strong);
+      background: linear-gradient(145deg, rgba(15,42,82,0.7), rgba(8,27,54,0.95));
+    }
+    .sum-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 7px 0; border-bottom: 1px solid var(--stroke); font-size: 12.5px; font-weight: 650;
+    }
+    .sum-row:last-child { border-bottom: none; }
+    .sum-row .sk { color: var(--muted); }
+    .sum-row .sv { color: var(--text); font-weight: 750; }
+    .sum-row .sv.mono { font-family: var(--mono); font-size: 11.5px; }
+
+    .tx-card {
+      margin: 0 16px 8px; padding: 12px 14px; border-radius: 12px;
+      border: 1px solid var(--stroke); background: rgba(10,31,61,0.7);
+    }
+    .tx-card .tx-top { display: flex; justify-content: space-between; gap: 8px; }
+    .tx-card .tx-cat { font-size: 14px; font-weight: 750; }
+    .tx-card .tx-amt { font-size: 14px; font-weight: 800; color: var(--red); }
+    .tx-card .tx-amt.pos { color: var(--green); }
+    .tx-card .tx-sub { font-size: 11.5px; color: var(--muted); font-weight: 600; margin-top: 4px; }
+
+    .success-ico {
+      width: 64px; height: 64px; margin: 24px auto 16px; border-radius: 20px;
+      display: grid; place-items: center; font-size: 32px;
+      background: var(--green-soft); border: 1px solid rgba(61,222,122,0.4);
+    }
+    .success-ico.amber { background: var(--amber-soft); border-color: rgba(200,160,50,0.4); }
+    .success-title { text-align: center; font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
+    .success-sub { text-align: center; font-size: 13px; color: var(--muted); font-weight: 600; margin: 8px 16px 20px; line-height: 1.45; }
+
+    .toggle-row {
+      display: flex; align-items: center; gap: 12px;
+      margin: 0 16px 14px; padding: 14px; border-radius: var(--radius-sm);
+      border: 1px solid var(--stroke-strong);
+      background: linear-gradient(145deg, rgba(15,42,82,0.7), rgba(8,27,54,0.95));
+    }
+    .toggle-row .t-body { flex: 1; min-width: 0; }
+    .toggle-row .t-title { font-size: 14px; font-weight: 750; }
+    .toggle-row .t-sub { font-size: 12px; color: var(--muted); font-weight: 600; margin-top: 3px; line-height: 1.4; }
+    .toggle {
+      width: 48px; height: 28px; border-radius: var(--pill); flex-shrink: 0;
+      background: rgba(255,255,255,0.12); border: 1px solid var(--stroke-strong);
+      position: relative; cursor: pointer;
+    }
+    .toggle.on { background: rgba(61,222,122,0.35); border-color: rgba(61,222,122,0.5); }
+    .toggle::after {
+      content: ""; position: absolute; top: 3px; left: 3px;
+      width: 20px; height: 20px; border-radius: 50%; background: #c5d0e0;
+      transition: transform .15s;
+    }
+    .toggle.on::after { transform: translateX(20px); background: var(--green); }
+
+    .soft-note {
+      margin: 0 16px 14px; padding: 12px 14px; border-radius: var(--radius-sm);
+      background: var(--amber-soft); border: 1px solid rgba(200,160,50,0.35);
+      font-size: 12px; color: var(--amber); font-weight: 600; line-height: 1.45;
+    }
+    .soft-note strong { color: #e8d48a; }
+
+    .acct-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 0; border-bottom: 1px solid var(--stroke); font-size: 13px; font-weight: 650;
+    }
+    .acct-row:last-child { border-bottom: none; }
+    .acct-name { display: flex; align-items: center; gap: 8px; }
+    .acct-counts { font-family: var(--mono); font-size: 11px; color: var(--text-soft); }
+
+    .share-mock {
+      margin: 40px 24px; padding: 24px; border-radius: 20px;
+      border: 1px solid var(--stroke-strong); background: rgba(15,42,82,0.9);
+      text-align: center;
+    }
+    .share-mock .sm-title { font-size: 15px; font-weight: 800; margin-bottom: 8px; }
+    .share-mock .sm-file {
+      font-family: var(--mono); font-size: 12px; color: var(--primary-2); font-weight: 650;
+      margin: 12px 0 20px; word-break: break-all;
+    }
+    .share-apps { display: flex; justify-content: center; gap: 16px; margin-top: 8px; }
+    .share-app {
+      width: 52px; height: 52px; border-radius: 14px; display: grid; place-items: center;
+      font-size: 22px; background: rgba(255,255,255,0.06); border: 1px solid var(--stroke);
+    }
+
+    /* Side panel */
+    .side {
+      border-radius: 16px; border: 1px solid var(--stroke-strong);
+      background: rgba(8,22,44,0.85); padding: 14px;
+      position: sticky; top: 16px;
+    }
+    .side h2 { font-size: 13px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); margin-bottom: 10px; }
+    .side-item {
+      display: flex; gap: 10px; align-items: flex-start; width: 100%; text-align: left;
+      padding: 10px 10px; border-radius: 10px; border: 1px solid transparent;
+      background: transparent; color: var(--text-soft); font-family: var(--font);
+      font-size: 12.5px; font-weight: 650; line-height: 1.35; cursor: pointer; margin-bottom: 4px;
+    }
+    .side-item:hover { background: rgba(255,255,255,0.04); }
+    .side-item.on {
+      background: var(--primary-soft); border-color: rgba(28,108,255,0.4); color: #fff;
+    }
+    .side-item .n {
+      width: 22px; height: 22px; border-radius: 7px; flex-shrink: 0;
+      display: grid; place-items: center; font-size: 11px; font-weight: 800;
+      background: rgba(255,255,255,0.08); color: var(--muted);
+    }
+    .side-item.on .n { background: var(--primary); color: #fff; }
+    .side-item .tag {
+      display: block; font-size: 10px; font-weight: 750; color: var(--amber); margin-top: 2px;
+    }
+    .side-item .tag.upd { color: var(--primary-2); }
+    .side-foot { margin-top: 12px; font-size: 11.5px; color: var(--muted); font-weight: 600; line-height: 1.45; }
+  </style>
+</head>
+<body>
+  <div class="banner">
+    <strong>Throwaway prototype</strong> — Excel masters + Icon column + split import + export toggle (PRD §14 <strong>v4.21</strong>).
+    Match <code>docs/UI.md</code> when building RN.
+    Workbook sample: <code>docs/samples/ExpenseManager-excel-template-v4.21.xlsx</code>
+  </div>
+  <h1>Excel masters · screen map</h1>
+  <p class="sub">
+    <em>Template:</em> multi-sheet with separate <strong>Icon</strong> column.
+    <em>Export Data:</em> Transaction Id, Time, running balances, SMS, Attachments, Size (MB), timestamps.
+  </p>
+
+  <div class="layout">
+    <div class="phone-wrap">
+      <div class="phone">
+        <div class="status-bar"><span>9:41</span><span>●●● 5G</span></div>
+
+        <!-- 1 Hub -->
+        <div class="screen active" data-screen="1">
+          <div class="hdr">
+            <div class="hdr-back" data-go="1">‹</div>
+            <div class="hdr-title">Excel</div>
+            <button type="button" class="hdr-btn">⬇ Template</button>
+          </div>
+          <div class="pad">
+            <div class="hub-intro">
+              One multi-sheet <strong>.xlsx</strong> shape. Masters include a separate
+              <strong>Icon</strong> column (never inside the name). Import buttons only
+              read <strong>their</strong> sheets — unknown sheet names are ignored.
+              Use <strong>Download template</strong> for official columns.
+            </div>
+
+            <div class="action-card primary" data-go="2">
+              <div class="action-ico">↑</div>
+              <div class="action-body">
+                <div class="action-title">Import transactions</div>
+                <div class="action-desc">Only the <strong>Data</strong> sheet. Masters must already exist by name. One error blocks all transactions.</div>
+                <div class="action-meta">Max 1,000 rows · all-or-nothing</div>
+              </div>
+              <div class="action-chev">›</div>
+            </div>
+
+            <div class="action-card masters" data-go="6">
+              <div class="action-ico amber">☰</div>
+              <div class="action-body">
+                <div class="action-title">Import masters <span class="new-pill">New</span></div>
+                <div class="action-desc">Global lists only — create missing names + <strong>Icon</strong> on create. Ignores Data. Duplicates → uniques; other errors → import nothing.</div>
+                <div class="action-meta amber">Max 100 / sheet · Icon column</div>
+              </div>
+              <div class="action-chev amber">›</div>
+            </div>
+
+            <div class="action-card export" data-go="10">
+              <div class="action-ico green">↗</div>
+              <div class="action-body">
+                <div class="action-title">Export</div>
+                <div class="action-desc">All transactions every time. Optional masters via toggle (off by default).</div>
+                <div class="action-meta green">One file · share sheet</div>
+              </div>
+              <div class="action-chev green">›</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2 Tx pick -->
+        <div class="screen" data-screen="2">
+          <div class="hdr">
+            <div class="hdr-back" data-go="1">‹</div>
+            <div class="hdr-title">Import transactions</div>
+            <div style="width:36px"></div>
+          </div>
+          <div class="steps">
+            <div class="step-dot on"></div><div class="step-dot"></div><div class="step-dot"></div>
+          </div>
+          <div class="step-label">Step 1 · Pick file</div>
+          <div class="drop-zone" data-go="4">
+            <div class="big-ico">📄</div>
+            <div class="dz-title">Choose .xlsx file</div>
+            <div class="dz-sub">Only the <strong>Data</strong> sheet is read.<br/>Master sheets &amp; random sheets are ignored.</div>
+          </div>
+          <div class="file-chip">
+            <div class="f-ico">📗</div>
+            <div>
+              <div class="f-name">ExpenseManager_import.xlsx</div>
+              <div class="f-meta">48 KB · includes Data + Tags (Tags ignored here)</div>
+            </div>
+          </div>
+          <div class="rule-list">
+            <div class="rl-title">Transaction rules</div>
+            <div class="rule-item"><span class="check">✓</span> Sheet name <strong>Data</strong> + exact headers</div>
+            <div class="rule-item"><span class="check">✓</span> ≤ 1,000 rows · any error → import nothing</div>
+            <div class="rule-item"><span class="check">✓</span> Accounts &amp; masters must already exist</div>
+            <div class="rule-item"><span class="check">✓</span> Does not create categories / tags / etc.</div>
+          </div>
+          <div class="footer-bar">
+            <button type="button" class="btn primary" data-go="4">Validate file</button>
+            <button type="button" class="btn ghost" data-go="3">Demo: show errors</button>
+          </div>
+        </div>
+
+        <!-- 3 Tx errors -->
+        <div class="screen" data-screen="3">
+          <div class="hdr">
+            <div class="hdr-back" data-go="2">‹</div>
+            <div class="hdr-title">Import transactions</div>
+            <div style="width:36px"></div>
+          </div>
+          <div class="steps">
+            <div class="step-dot done"></div><div class="step-dot on"></div><div class="step-dot"></div>
+          </div>
+          <div class="step-label">Blocked · fix file</div>
+          <div class="error-hero">
+            <div class="eh-title">Import blocked</div>
+            <div class="eh-sub">No transactions were imported. Fix the issues and validate again.</div>
+            <div class="error-count">⚠ 3 errors in 42 rows</div>
+          </div>
+          <div class="error-card">
+            <div class="ec-row">
+              <span class="ec-row-label">Excel row</span>
+              <span class="ec-row-val">12</span>
+            </div>
+            <div class="ec-row">
+              <span class="ec-row-label">Column</span>
+              <span class="col-pill">Category</span>
+            </div>
+            <div class="ec-msg">“Coffee shops” does not match any expense category. Masters are not created on transaction import.</div>
+          </div>
+          <div class="error-card">
+            <div class="ec-row">
+              <span class="ec-row-label">Excel row</span>
+              <span class="ec-row-val">18</span>
+            </div>
+            <div class="ec-row">
+              <span class="ec-row-label">Column</span>
+              <span class="col-pill">Date</span>
+            </div>
+            <div class="ec-msg">Ambiguous text date rejected. Use YYYY-MM-DD or an Excel date cell.</div>
+          </div>
+          <div class="block-note">
+            Tip: use <strong>Import masters</strong> first if you need to create global categories, then re-run transaction import.
+          </div>
+          <div class="footer-bar">
+            <button type="button" class="btn primary" data-go="2">Pick fixed file</button>
+            <button type="button" class="btn ghost" data-go="1">Back to Excel</button>
+          </div>
+        </div>
+
+        <!-- 4 Tx preview -->
+        <div class="screen" data-screen="4">
+          <div class="hdr">
+            <div class="hdr-back" data-go="2">‹</div>
+            <div class="hdr-title">Import transactions</div>
+            <div style="width:36px"></div>
+          </div>
+          <div class="steps">
+            <div class="step-dot done"></div><div class="step-dot done"></div><div class="step-dot on"></div>
+          </div>
+          <div class="step-label">Preview · confirm</div>
+          <div class="preview-hero">
+            <div class="ph-title">Ready to import</div>
+            <div class="ph-sub">All 42 rows validated. Nothing written until you confirm.</div>
+          </div>
+          <div class="count-grid">
+            <div class="count-cell"><div class="cc-n exp">28</div><div class="cc-l">Expense</div></div>
+            <div class="count-cell"><div class="cc-n inc">10</div><div class="cc-l">Income</div></div>
+            <div class="count-cell"><div class="cc-n xfer">4</div><div class="cc-l">Transfer</div></div>
+          </div>
+          <div class="summary-box">
+            <div class="sum-row"><span class="sk">File</span><span class="sv">ExpenseManager_import.xlsx</span></div>
+            <div class="sum-row"><span class="sk">Date range</span><span class="sv mono">2026-06-01 → 2026-07-31</span></div>
+            <div class="sum-row"><span class="sk">Source status</span><span class="sv" style="color:var(--primary-2)">Excel Import</span></div>
+            <div class="sum-row"><span class="sk">Master sheets in file</span><span class="sv">Ignored on this import</span></div>
+          </div>
+          <div class="tx-card">
+            <div class="tx-top"><span class="tx-cat">🍔 Food · Groceries</span><span class="tx-amt">−₹850.00</span></div>
+            <div class="tx-sub">Cash · UPI · 15 Jul</div>
+          </div>
+          <div class="tx-card">
+            <div class="tx-top"><span class="tx-cat">💼 Salary</span><span class="tx-amt pos">+₹50,000.00</span></div>
+            <div class="tx-sub">Salary Bank · 31 Jul</div>
+          </div>
+          <div class="block-note" style="margin-bottom:12px">+ 40 more rows in full list (virtualized in app)</div>
+          <div class="footer-bar">
+            <button type="button" class="btn green" data-go="5">Confirm import</button>
+            <button type="button" class="btn ghost" data-go="1">Cancel</button>
+          </div>
+        </div>
+
+        <!-- 5 Tx success -->
+        <div class="screen" data-screen="5">
+          <div class="hdr">
+            <div class="hdr-back" data-go="1">‹</div>
+            <div class="hdr-title">Import complete</div>
+            <div style="width:36px"></div>
+          </div>
+          <div class="success-ico">✓</div>
+          <div class="success-title">42 transactions added</div>
+          <div class="success-sub">Display ids T-000120 → T-000161 · source Excel Import</div>
+          <div class="count-grid">
+            <div class="count-cell"><div class="cc-n exp">28</div><div class="cc-l">Expense</div></div>
+            <div class="count-cell"><div class="cc-n inc">10</div><div class="cc-l">Income</div></div>
+            <div class="count-cell"><div class="cc-n xfer">4</div><div class="cc-l">Transfer</div></div>
+          </div>
+          <div class="footer-bar">
+            <button type="button" class="btn primary" data-go="1">Done</button>
+          </div>
+        </div>
+
+        <!-- 6 Masters pick -->
+        <div class="screen" data-screen="6">
+          <div class="hdr">
+            <div class="hdr-back" data-go="1">‹</div>
+            <div class="hdr-title">Import masters</div>
+            <div style="width:36px"></div>
+          </div>
+          <div class="steps">
+            <div class="step-dot amber on"></div><div class="step-dot"></div><div class="step-dot"></div>
+          </div>
+          <div class="step-label">Step 1 · Pick file</div>
+          <div class="drop-zone amber" data-go="8">
+            <div class="big-ico">📋</div>
+            <div class="dz-title">Choose .xlsx file</div>
+            <div class="dz-sub">Only master sheets are read.<br/><strong>Data</strong> and random sheets are ignored.</div>
+          </div>
+          <div class="file-chip amber">
+            <div class="f-ico">📗</div>
+            <div>
+              <div class="f-name">ExpenseManager_import.xlsx</div>
+              <div class="f-meta">Same file OK · Transactions sheet skipped here</div>
+            </div>
+          </div>
+          <div class="rule-list">
+            <div class="rl-title">Master rules</div>
+            <div class="rule-item"><span class="check">✓</span> Sheet name + row‑1 headers must match</div>
+            <div class="rule-item"><span class="check">✓</span> <strong>Icon</strong> is its own column (emoji) — never inside Name</div>
+            <div class="rule-item"><span class="check">✓</span> Create missing only · Global lists only</div>
+            <div class="rule-item"><span class="check">✓</span> Icon on create only; existing names → skip (no icon update)</div>
+            <div class="rule-item"><span class="check">✓</span> Tags &amp; Cashback Rates have no Icon column</div>
+            <div class="rule-item"><span class="check">✓</span> Duplicates → uniques · other errors → import no masters</div>
+            <div class="rule-item"><span class="check">✓</span> ≤ 100 rows per master sheet</div>
+          </div>
+          <div class="footer-bar">
+            <button type="button" class="btn amber" data-go="8">Validate file</button>
+            <button type="button" class="btn ghost" data-go="7">Demo: show errors</button>
+          </div>
+        </div>
+
+        <!-- 7 Masters errors -->
+        <div class="screen" data-screen="7">
+          <div class="hdr">
+            <div class="hdr-back" data-go="6">‹</div>
+            <div class="hdr-title">Import masters</div>
+            <div style="width:36px"></div>
+          </div>
+          <div class="steps">
+            <div class="step-dot done"></div><div class="step-dot amber on"></div><div class="step-dot"></div>
+          </div>
+          <div class="step-label">Blocked · no masters imported</div>
+          <div class="error-hero">
+            <div class="eh-title">Masters import blocked</div>
+            <div class="eh-sub">Nothing was written. Duplicates alone are fine — other errors stop the whole masters import.</div>
+            <div class="error-count">⚠ 2 errors</div>
+          </div>
+          <div class="error-card">
+            <div class="ec-row">
+              <span class="ec-row-label">Sheet</span>
+              <span class="sheet-pill">Categories</span>
+            </div>
+            <div class="ec-row">
+              <span class="ec-row-label">Excel row</span>
+              <span class="ec-row-val">—</span>
+            </div>
+            <div class="ec-msg">Categories are Account-wise on this device. Switch to Global in Master scope, or use Full backup. (Sheet has data rows.)</div>
+          </div>
+          <div class="error-card">
+            <div class="ec-row">
+              <span class="ec-row-label">Sheet</span>
+              <span class="sheet-pill">Subcategories</span>
+            </div>
+            <div class="ec-row">
+              <span class="ec-row-label">Column</span>
+              <span class="col-pill">Category Kind</span>
+            </div>
+            <div class="ec-row">
+              <span class="ec-row-label">Excel row</span>
+              <span class="ec-row-val">4</span>
+            </div>
+            <div class="ec-msg">Category Kind must be Income or Expense.</div>
+          </div>
+          <div class="block-note">
+            Transaction sheet in this file was <strong>not</strong> touched — use Import transactions separately.
+          </div>
+          <div class="footer-bar">
+            <button type="button" class="btn amber" data-go="6">Pick fixed file</button>
+            <button type="button" class="btn ghost" data-go="1">Back to Excel</button>
+          </div>
+        </div>
+
+        <!-- 8 Masters preview -->
+        <div class="screen" data-screen="8">
+          <div class="hdr">
+            <div class="hdr-back" data-go="6">‹</div>
+            <div class="hdr-title">Import masters</div>
+            <div style="width:36px"></div>
+          </div>
+          <div class="steps">
+            <div class="step-dot done"></div><div class="step-dot done"></div><div class="step-dot amber on"></div>
+          </div>
+          <div class="step-label">Preview · create counts</div>
+          <div class="preview-hero amber">
+            <div class="ph-title">Ready to create masters</div>
+            <div class="ph-sub">Create-missing only. Icons from the Icon column applied on create. Existing names (incl. Others) skipped. Duplicates collapsed.</div>
+          </div>
+          <div class="summary-box">
+            <div class="sum-row"><span class="sk">Will create · Categories</span><span class="sv">3 (+ icons)</span></div>
+            <div class="sum-row"><span class="sk">Will create · Subcategories</span><span class="sv">5 (+ icons)</span></div>
+            <div class="sum-row"><span class="sk">Will create · Payment modes</span><span class="sv">1 (+ icon)</span></div>
+            <div class="sum-row"><span class="sk">Will create · Tags</span><span class="sv">2 (no icon column)</span></div>
+            <div class="sum-row"><span class="sk">Will create · Payees</span><span class="sv">0</span></div>
+            <div class="sum-row"><span class="sk">Will create · Cashback rates</span><span class="sv">2 (no icon)</span></div>
+            <div class="sum-row"><span class="sk">Skipped (already exist)</span><span class="sv">4</span></div>
+            <div class="sum-row"><span class="sk">Duplicates collapsed</span><span class="sv">1 tag row</span></div>
+            <div class="sum-row"><span class="sk">Transactions sheet</span><span class="sv">Ignored</span></div>
+          </div>
+          <div class="soft-note">
+            <strong>Icon</strong> is never part of the name. List order is not imported — new items get default sort order.
+          </div>
+          <div class="footer-bar">
+            <button type="button" class="btn amber" data-go="9">Confirm create</button>
+            <button type="button" class="btn ghost" data-go="1">Cancel</button>
+          </div>
+        </div>
+
+        <!-- 9 Masters success -->
+        <div class="screen" data-screen="9">
+          <div class="hdr">
+            <div class="hdr-back" data-go="1">‹</div>
+            <div class="hdr-title">Masters created</div>
+            <div style="width:36px"></div>
+          </div>
+          <div class="success-ico amber">☰</div>
+          <div class="success-title">13 masters created</div>
+          <div class="success-sub">Create-missing complete. Existing names were left unchanged.</div>
+          <div class="summary-box">
+            <div class="sum-row"><span class="sk">Categories</span><span class="sv">+3</span></div>
+            <div class="sum-row"><span class="sk">Subcategories</span><span class="sv">+5</span></div>
+            <div class="sum-row"><span class="sk">Payment modes</span><span class="sv">+1</span></div>
+            <div class="sum-row"><span class="sk">Tags</span><span class="sv">+2</span></div>
+            <div class="sum-row"><span class="sk">Payees</span><span class="sv">+0</span></div>
+            <div class="sum-row"><span class="sk">Cashback rates</span><span class="sv">+2</span></div>
+          </div>
+          <div class="block-note">
+            Next: run <strong>Import transactions</strong> on the same file if it also has a Transactions sheet.
+          </div>
+          <div class="footer-bar">
+            <button type="button" class="btn primary" data-go="2">Import transactions</button>
+            <button type="button" class="btn ghost" data-go="1">Done</button>
+          </div>
+        </div>
+
+        <!-- 10 Export off -->
+        <div class="screen" data-screen="10">
+          <div class="hdr">
+            <div class="hdr-back" data-go="1">‹</div>
+            <div class="hdr-title">Export</div>
+            <div style="width:36px"></div>
+          </div>
+          <div class="pad" style="padding-top:4px">
+            <div class="hub-intro" style="margin-bottom:12px">
+              Always exports <strong>all transactions</strong>. Masters are optional.
+            </div>
+          </div>
+          <div class="count-grid">
+            <div class="count-cell"><div class="cc-n exp">186</div><div class="cc-l">Expense</div></div>
+            <div class="count-cell"><div class="cc-n inc">24</div><div class="cc-l">Income</div></div>
+            <div class="count-cell"><div class="cc-n xfer">12</div><div class="cc-l">Transfer</div></div>
+          </div>
+          <div class="summary-box">
+            <div class="sum-row"><span class="sk">Total rows</span><span class="sv">222</span></div>
+            <div class="sum-row"><span class="sk">File name</span><span class="sv mono">all_transactions_export_2026-08-02_14-30.xlsx</span></div>
+          </div>
+          <div class="summary-box">
+            <div style="font-size:11px;font-weight:800;letter-spacing:0.05em;text-transform:uppercase;color:var(--muted);margin-bottom:6px">By account</div>
+            <div class="acct-row">
+              <span class="acct-name">🏦 Salary Bank</span>
+              <span class="acct-counts">E 90 · I 20 · T 6</span>
+            </div>
+            <div class="acct-row">
+              <span class="acct-name">💵 Cash</span>
+              <span class="acct-counts">E 96 · I 4 · T 6</span>
+            </div>
+          </div>
+          <div class="toggle-row" id="mastersToggleRow" data-go="11">
+            <div class="t-body">
+              <div class="t-title">Include masters</div>
+              <div class="t-sub">Global lists as extra sheets. Separate <strong>Icon</strong> column on Categories / Subs / Modes / Payees. Default off.</div>
+            </div>
+            <div class="toggle" id="mastersToggle" aria-label="Include masters"></div>
+          </div>
+          <div class="soft-note" style="margin-top:0">
+            Export Data always includes Transaction Id, Time, running balances, Reconciled, Status, SMS Text, Attachments, Size (MB e.g. 0.22), Created/Updated.
+          </div>
+          <div class="footer-bar">
+            <button type="button" class="btn green" data-go="12">Export &amp; share</button>
+            <button type="button" class="btn ghost" data-go="1">Cancel</button>
+          </div>
+        </div>
+
+        <!-- 11 Export on -->
+        <div class="screen" data-screen="11">
+          <div class="hdr">
+            <div class="hdr-back" data-go="1">‹</div>
+            <div class="hdr-title">Export</div>
+            <div style="width:36px"></div>
+          </div>
+          <div class="pad" style="padding-top:4px">
+            <div class="hub-intro" style="margin-bottom:12px">
+              Master sheets use the same headers as the template — including <strong>Icon</strong> where applicable.
+            </div>
+          </div>
+          <div class="count-grid">
+            <div class="count-cell"><div class="cc-n exp">186</div><div class="cc-l">Expense</div></div>
+            <div class="count-cell"><div class="cc-n inc">24</div><div class="cc-l">Income</div></div>
+            <div class="count-cell"><div class="cc-n xfer">12</div><div class="cc-l">Transfer</div></div>
+          </div>
+          <div class="toggle-row" data-go="10">
+            <div class="t-body">
+              <div class="t-title">Include masters</div>
+              <div class="t-sub">On — file will include master sheets below.</div>
+            </div>
+            <div class="toggle on"></div>
+          </div>
+          <div class="summary-box">
+            <div style="font-size:11px;font-weight:800;letter-spacing:0.05em;text-transform:uppercase;color:var(--muted);margin-bottom:6px">Master sheets in file</div>
+            <div class="sum-row"><span class="sk">Categories</span><span class="sv">12 · Name, Kind, Icon</span></div>
+            <div class="sum-row"><span class="sk">Subcategories</span><span class="sv">18 · + Icon</span></div>
+            <div class="sum-row"><span class="sk">Payment Modes</span><span class="sv">5 · Name, Icon</span></div>
+            <div class="sum-row"><span class="sk">Tags</span><span class="sv">8 · Name only</span></div>
+            <div class="sum-row"><span class="sk">Payees</span><span class="sv">14 · Name, Icon</span></div>
+            <div class="sum-row"><span class="sk">Cashback Rates</span><span class="sv">3 · Percent only</span></div>
+          </div>
+          <div class="soft-note">
+            <strong>Account-wise note:</strong> Payment modes are Account-wise on this device — that sheet will be <strong>headers only</strong> (empty body). Switch to Global in Master scope to export those lists, or use Full backup.
+          </div>
+          <div class="footer-bar">
+            <button type="button" class="btn green" data-go="12">Export &amp; share</button>
+            <button type="button" class="btn ghost" data-go="1">Cancel</button>
+          </div>
+        </div>
+
+        <!-- 12 Share mock -->
+        <div class="screen" data-screen="12">
+          <div class="hdr">
+            <div class="hdr-back" data-go="10">‹</div>
+            <div class="hdr-title">Share</div>
+            <div style="width:36px"></div>
+          </div>
+          <div class="share-mock">
+            <div class="sm-title">System share sheet</div>
+            <div style="font-size:13px;color:var(--muted);font-weight:600;line-height:1.45">
+              App builds the .xlsx then opens Android share (Drive, Files, WhatsApp…).
+            </div>
+            <div class="sm-file">all_transactions_export_2026-08-02_14-30.xlsx</div>
+            <div class="share-apps">
+              <div class="share-app">📁</div>
+              <div class="share-app">💬</div>
+              <div class="share-app">☁</div>
+              <div class="share-app">⋯</div>
+            </div>
+          </div>
+          <div class="footer-bar">
+            <button type="button" class="btn ghost" data-go="1">Back to Excel</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="nav-row">
+        <button type="button" class="nav-btn" id="prevBtn">← Prev</button>
+        <span class="nav-label" id="navLabel">1 / 12</span>
+        <button type="button" class="nav-btn" id="nextBtn">Next →</button>
+      </div>
+    </div>
+
+    <aside class="side">
+      <h2>Screens</h2>
+      <button type="button" class="side-item on" data-go="1"><span class="n">1</span><span>Excel hub<span class="tag upd">Updated</span></span></button>
+      <button type="button" class="side-item" data-go="2"><span class="n">2</span><span>Tx import · pick<span class="tag upd">Updated</span></span></button>
+      <button type="button" class="side-item" data-go="3"><span class="n">3</span><span>Tx import · errors</span></button>
+      <button type="button" class="side-item" data-go="4"><span class="n">4</span><span>Tx import · preview</span></button>
+      <button type="button" class="side-item" data-go="5"><span class="n">5</span><span>Tx import · success</span></button>
+      <button type="button" class="side-item" data-go="6"><span class="n">6</span><span>Masters import · pick<span class="tag">New</span></span></button>
+      <button type="button" class="side-item" data-go="7"><span class="n">7</span><span>Masters import · errors<span class="tag">New</span></span></button>
+      <button type="button" class="side-item" data-go="8"><span class="n">8</span><span>Masters import · preview<span class="tag">New</span></span></button>
+      <button type="button" class="side-item" data-go="9"><span class="n">9</span><span>Masters import · success<span class="tag">New</span></span></button>
+      <button type="button" class="side-item" data-go="10"><span class="n">10</span><span>Export · masters OFF<span class="tag upd">Updated</span></span></button>
+      <button type="button" class="side-item" data-go="11"><span class="n">11</span><span>Export · masters ON<span class="tag">New state</span></span></button>
+      <button type="button" class="side-item" data-go="12"><span class="n">12</span><span>Share sheet (mock)</span></button>
+      <p class="side-foot">
+        PRD §14 v4.21 · sample <code>docs/samples/ExpenseManager-excel-template-v4.21.xlsx</code> · RN: Excel hub cards, Toggle, existing patterns.
+      </p>
+    </aside>
+  </div>
+
+  <script>
+    const TOTAL = 12;
+    let current = 1;
+
+    function show(n) {
+      current = Math.max(1, Math.min(TOTAL, n));
+      document.querySelectorAll('.screen').forEach((el) => {
+        el.classList.toggle('active', Number(el.dataset.screen) === current);
+      });
+      document.querySelectorAll('.side-item').forEach((el) => {
+        el.classList.toggle('on', Number(el.dataset.go) === current);
+      });
+      document.getElementById('navLabel').textContent = current + ' / ' + TOTAL;
+      document.getElementById('prevBtn').disabled = current === 1;
+      document.getElementById('nextBtn').disabled = current === TOTAL;
+      const url = new URL(window.location.href);
+      url.searchParams.set('screen', String(current));
+      history.replaceState(null, '', url);
+    }
+
+    document.querySelectorAll('[data-go]').forEach((el) => {
+      el.addEventListener('click', (e) => {
+        e.preventDefault();
+        show(Number(el.dataset.go));
+      });
+    });
+    document.getElementById('prevBtn').addEventListener('click', () => show(current - 1));
+    document.getElementById('nextBtn').addEventListener('click', () => show(current + 1));
+
+    const params = new URLSearchParams(window.location.search);
+    const start = Number(params.get('screen') || '1');
+    show(Number.isFinite(start) ? start : 1);
+  </script>
+</body>
+</html>

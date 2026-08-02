@@ -4,7 +4,7 @@ Open **`index.html`** in a browser (double-click or `npx serve prototype/ledger-
 
 ## Design research (summary)
 
-Patterns seen across **Monzo**, **YNAB**, **Copilot Money**, **Expanager**, and bank-statement UIs:
+Patterns seen across **Monzo**, **YNAB**, **Copilot Money**, **expense-manager**, and bank-statement UIs:
 
 | Pattern | Why it works |
 |--------|----------------|
@@ -32,7 +32,7 @@ Patterns seen across **Monzo**, **YNAB**, **Copilot Money**, **Expanager**, and 
 
 | # | Name | Idea |
 |---|------|------|
-| A | **Expanager Register** | Full-bleed list, left color rail, reference-aligned |
+| A | **Ledger Register** | Full-bleed list, left color rail, reference-aligned |
 | B | **Monzo Quiet** | Minimal rows, type dot, muted meta line |
 | C | **Tinted Wells** | Soft type wash per row inside date blocks |
 | D | **Timeline Rail** | Vertical spine + nodes; notes in shaded block |

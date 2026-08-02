@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Source indicator — Global Transactions (icon only)</title>
+  <style>
+    :root {
+      --bg: #000814;
+      --bg-elevated: #041028;
+      --surface: #0a1f3d;
+      --stroke: rgba(255, 255, 255, 0.07);
+      --stroke-strong: rgba(255, 255, 255, 0.12);
+      --text: #f0f4fa;
+      --soft: #c5d0e0;
+      --muted: #7f8ba4;
+      --primary: #1c6cff;
+      --primary-bright: #3d82ff;
+      --primary-soft: rgba(28, 108, 255, 0.18);
+      --green: #3dde7a;
+      --red: #ff7a8a;
+      --purple: #c084fc;
+      --gold: #c9ad55;
+      /* Source icons: single muted grey (no colored chips) */
+      --src-grey: #7f8ba4;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 24px 16px 80px;
+      line-height: 1.4;
+    }
+    h1 { font-size: 1.25rem; margin: 0 0 8px; font-weight: 700; }
+    .lead { color: var(--muted); max-width: 42rem; margin: 0 0 8px; font-size: 0.92rem; }
+    .lock {
+      display: inline-block;
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--green);
+      background: rgba(61, 222, 122, 0.12);
+      border: 1px solid rgba(61, 222, 122, 0.35);
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-bottom: 18px;
+    }
+    h2 {
+      font-size: 0.95rem;
+      margin: 24px 0 8px;
+      color: var(--soft);
+    }
+    .why { color: var(--muted); font-size: 0.85rem; margin: 0 0 14px; max-width: 42rem; }
+    code { color: #9ec5ff; font-size: 0.85em; }
+
+    /* —— Phone frame = Global Transactions tab —— */
+    .phone {
+      max-width: 390px;
+      background: var(--bg);
+      border: 1px solid var(--stroke-strong);
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+    }
+
+    /* AppHeader */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px 10px;
+      gap: 12px;
+    }
+    .header-text { min-width: 0; flex: 1; }
+    .eyebrow {
+      font-size: 0.68rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin: 0 0 2px;
+    }
+    .screen-title {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--text);
+      margin: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .icon-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 999px;
+      border: 1.5px solid var(--stroke-strong);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text);
+      background: transparent;
+    }
+    .icon-btn svg {
+      width: 22px;
+      height: 22px;
+    }
+
+    .list {
+      padding-bottom: 20px;
+    }
+
+    /* LedgerDaySectionHeader */
+    .day-header {
+      display: flex;
+      align-items: center;
+      padding: 10px 16px 8px;
+      gap: 0;
+      background: var(--bg);
+    }
+    .day-pill {
+      flex-shrink: 1;
+      max-width: 62%;
+      background: var(--surface);
+      border: 1px solid var(--stroke-strong);
+      border-radius: 999px;
+      padding: 4px 10px;
+    }
+    .day-title {
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--soft);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .day-bridge {
+      flex: 1;
+      min-width: 8px;
+      height: 1px;
+      background: rgba(197, 208, 224, 0.28);
+    }
+    .net-pill {
+      flex-shrink: 0;
+      background: var(--surface);
+      border: 1px solid var(--stroke-strong);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 0.68rem;
+      font-weight: 600;
+      color: var(--soft);
+      white-space: nowrap;
+    }
+    .net-pill .pos { color: var(--green); }
+    .net-pill .neg { color: var(--red); }
+
+    /* TransactionLedgerCard — Global: account pill, no running balance */
+    .card {
+      margin: 0 16px 8px;
+      border-radius: 12px;
+      border: 1.5px solid var(--stroke-strong);
+      background: var(--surface);
+      overflow: hidden;
+    }
+    .card-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px;
+    }
+    .story {
+      flex: 1;
+      min-width: 0;
+      border-left: 3px solid var(--red);
+      padding-left: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .story.inc { border-left-color: var(--green); }
+    .story.xfer { border-left-color: var(--muted); }
+
+    .kind-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      min-width: 0;
+    }
+    .kind {
+      font-size: 0.65rem;
+      font-weight: 800;
+      letter-spacing: 0.45px;
+      text-transform: uppercase;
+      color: var(--red);
+      flex-shrink: 0;
+    }
+    .story.inc .kind { color: var(--green); }
+    .story.xfer .kind { color: var(--muted); }
+
+    .account-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      max-width: 100%;
+      flex-shrink: 1;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--primary-soft);
+      border: 1px solid rgba(28, 108, 255, 0.42);
+      font-size: 0.65rem;
+      font-weight: 800;
+      color: var(--primary-bright);
+      min-width: 0;
+    }
+    .account-pill .emoji { font-size: 0.65rem; line-height: 1; }
+    .account-pill .name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 7.5rem;
+    }
+    .account-pill .arrow { flex-shrink: 0; }
+
+    .title-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: nowrap;
+      min-width: 0;
+    }
+    .title-part {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      min-width: 0;
+      flex-shrink: 1;
+    }
+    .master-glyph { font-size: 1rem; line-height: 1.15; flex-shrink: 0; }
+    .title {
+      font-weight: 600;
+      font-size: 0.95rem;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.2;
+    }
+    .title-sep {
+      font-weight: 600;
+      font-size: 0.95rem;
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 2px;
+    }
+    .meta-pill {
+      border-radius: 999px;
+      padding: 2px 8px;
+      max-width: 140px;
+      border: 1px solid var(--stroke-strong);
+      background: rgba(255, 255, 255, 0.04);
+      font-size: 0.72rem;
+      font-weight: 500;
+      color: var(--soft);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .meta-pill.mode { background: rgba(255, 255, 255, 0.06); }
+    .meta-pill.cb {
+      background: rgba(201, 173, 85, 0.14);
+      border-color: rgba(201, 173, 85, 0.42);
+      color: var(--gold);
+    }
+
+    .notes {
+      margin-top: 2px;
+      font-size: 0.78rem;
+      color: var(--muted);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .amount-col {
+      align-items: flex-end;
+      flex-shrink: 0;
+      min-width: 88px;
+      max-width: 42%;
+      padding-top: 2px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 0;
+    }
+    .amount {
+      font-weight: 600;
+      font-size: 1rem;
+      text-align: right;
+      color: var(--red);
+      white-space: nowrap;
+    }
+    .amount.pos { color: var(--green); }
+    .amount.xfer { color: var(--text); }
+
+    /*
+     * Source marker — icon only, muted grey.
+     * Under amount (Option E). Manual = omit entirely.
+     */
+    .src-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 6px;
+      width: 18px;
+      height: 18px;
+      color: var(--src-grey);
+      opacity: 0.92;
+    }
+    .src-icon svg {
+      width: 16px;
+      height: 16px;
+      display: block;
+    }
+    .legend {
+      max-width: 390px;
+      margin-top: 20px;
+      padding: 14px;
+      background: var(--surface);
+      border: 1px solid var(--stroke-strong);
+      border-radius: 14px;
+      font-size: 0.85rem;
+      color: var(--soft);
+    }
+    .legend h3 {
+      margin: 0 0 10px;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+    .legend-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .legend-row:last-child { margin-bottom: 0; }
+    .legend-row p { margin: 0; color: var(--muted); font-size: 0.8rem; }
+    .legend-row strong { color: var(--text); font-weight: 600; }
+    .legend .src-icon {
+      margin-top: 0;
+      flex-shrink: 0;
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: 1px solid var(--stroke-strong);
+      background: rgba(255, 255, 255, 0.03);
+    }
+    .legend .src-icon svg { width: 16px; height: 16px; }
+
+    /* —— Excel icon option gallery —— */
+    .excel-gallery {
+      max-width: 720px;
+      margin-top: 28px;
+    }
+    .excel-gallery h2 { margin-top: 0; }
+    .excel-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 12px;
+    }
+    .excel-card {
+      border: 1px solid var(--stroke-strong);
+      border-radius: 14px;
+      background: var(--surface);
+      padding: 14px 12px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .excel-card.avoid {
+      border-color: rgba(255, 122, 138, 0.35);
+      background: rgba(255, 122, 138, 0.06);
+    }
+    .excel-card.pick {
+      border-color: rgba(61, 222, 122, 0.4);
+      background: rgba(61, 222, 122, 0.06);
+    }
+    .excel-card-top {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .excel-card .src-icon {
+      margin-top: 0;
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      border: 1px solid var(--stroke-strong);
+      background: rgba(0, 0, 0, 0.25);
+    }
+    .excel-card .src-icon svg {
+      width: 20px;
+      height: 20px;
+    }
+    .excel-card h3 {
+      margin: 0;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .excel-card .set {
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .excel-card p {
+      margin: 0;
+      font-size: 0.75rem;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+    .excel-card code {
+      font-size: 0.72rem;
+    }
+    .excel-in-context {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--stroke);
+      background: rgba(0, 0, 0, 0.22);
+    }
+    .excel-in-context .ctx-label {
+      font-size: 0.7rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .excel-in-context .ctx-amt {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 4px;
+    }
+    .excel-in-context .ctx-amt .a {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--green);
+    }
+    .excel-in-context .src-icon {
+      width: 18px;
+      height: 18px;
+      border: none;
+      background: transparent;
+      border-radius: 0;
+    }
+    .excel-in-context .src-icon svg {
+      width: 16px;
+      height: 16px;
+    }
+    .tag {
+      display: inline-block;
+      font-size: 0.62rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      padding: 2px 6px;
+      border-radius: 999px;
+      margin-top: 4px;
+    }
+    .tag.best { color: var(--green); background: rgba(61, 222, 122, 0.12); border: 1px solid rgba(61, 222, 122, 0.35); }
+    .tag.ok { color: #9ec5ff; background: rgba(28, 108, 255, 0.12); border: 1px solid rgba(28, 108, 255, 0.35); }
+    .tag.no { color: var(--red); background: rgba(255, 122, 138, 0.12); border: 1px solid rgba(255, 122, 138, 0.35); }
+
+    .note {
+      max-width: 42rem;
+      margin-top: 22px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--stroke-strong);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+    .note ul { margin: 8px 0 0; padding-left: 1.2rem; }
+    .note li { margin-bottom: 4px; }
+  </style>
+</head>
+<body>
+  <h1>Source indicator — Global Transactions</h1>
+  <p class="lead">
+    Prototype mirrors the live <strong>Global Transactions</strong> tab
+    (<code>app/(tabs)/transactions.tsx</code> + <code>TransactionLedgerCard</code>):
+    day headers, account pills, no running balance. Source is a
+    <strong>grey icon only</strong> under the amount — no label text.
+  </p>
+  <div class="lock">Prototype · icon-only · grey</div>
+
+  <h2>Global list (mock)</h2>
+  <p class="why">
+    Amount stays primary. Source sits under amount as a quiet glyph.
+    Manual rows show nothing. Same card chrome as the app.
+  </p>
+
+  <div class="phone" aria-label="Global Transactions mock">
+    <header class="header">
+      <div class="header-text">
+        <p class="eyebrow">Expense Manager</p>
+        <h2 class="screen-title">Global Transactions</h2>
+      </div>
+      <div class="header-actions">
+        <span class="icon-btn" title="Add" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        </span>
+        <span class="icon-btn" title="Search" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        </span>
+      </div>
+    </header>
+
+    <div class="list">
+      <!-- Day 1 -->
+      <div class="day-header">
+        <div class="day-pill"><span class="day-title">21-Jul-2026 · Tue</span></div>
+        <div class="day-bridge"></div>
+        <div class="net-pill">Net <span class="neg">−₹29,725.00</span></div>
+      </div>
+
+      <!-- SMS expense -->
+      <article class="card">
+        <div class="card-row">
+          <div class="story">
+            <div class="kind-row">
+              <span class="kind">Expense</span>
+              <span class="account-pill">
+                <span class="emoji">🏦</span>
+                <span class="name">HDFC Savings</span>
+              </span>
+            </div>
+            <div class="title-row">
+              <span class="title-part">
+                <span class="master-glyph">🏢</span>
+                <span class="title">Office Expense</span>
+              </span>
+              <span class="title-sep"> : </span>
+              <span class="title-part">
+                <span class="master-glyph">🔧</span>
+                <span class="title">Anandam Maint…</span>
+              </span>
+            </div>
+            <div class="pill-row">
+              <span class="meta-pill">Society</span>
+              <span class="meta-pill mode">UPI</span>
+            </div>
+            <div class="notes">724 3 Months Maintenance</div>
+          </div>
+          <div class="amount-col">
+            <span class="amount">−₹4,725.00</span>
+            <span class="src-icon" title="SMS" aria-label="SMS">
+              <!-- chatbubble-outline -->
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
+              </svg>
+            </span>
+          </div>
+        </div>
+      </article>
+
+      <!-- Recurring expense -->
+      <article class="card">
+        <div class="card-row">
+          <div class="story">
+            <div class="kind-row">
+              <span class="kind">Expense</span>
+              <span class="account-pill">
+                <span class="emoji">💳</span>
+                <span class="name">ICICI Credit</span>
+              </span>
+            </div>
+            <div class="title-row">
+              <span class="title-part">
+                <span class="master-glyph">🏠</span>
+                <span class="title">Housing</span>
+              </span>
+              <span class="title-sep"> : </span>
+              <span class="title-part">
+                <span class="master-glyph">🔑</span>
+                <span class="title">Rent</span>
+              </span>
+            </div>
+            <div class="pill-row">
+              <span class="meta-pill">Landlord</span>
+              <span class="meta-pill mode">NEFT</span>
+            </div>
+            <div class="notes">Monthly rent template</div>
+          </div>
+          <div class="amount-col">
+            <span class="amount">−₹25,000.00</span>
+            <span class="src-icon" title="Recurring" aria-label="Recurring">
+              <!-- sync-outline -->
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M23 4v6h-6"/>
+                <path d="M1 20v-6h6"/>
+                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+              </svg>
+            </span>
+          </div>
+        </div>
+      </article>
+
+      <!-- Day 2 -->
+      <div class="day-header">
+        <div class="day-pill"><span class="day-title">01-Jul-2026 · Wed</span></div>
+        <div class="day-bridge"></div>
+        <div class="net-pill">Net <span class="pos">+₹80,000.00</span></div>
+      </div>
+
+      <!-- Excel income -->
+      <article class="card">
+        <div class="card-row">
+          <div class="story inc">
+            <div class="kind-row">
+              <span class="kind">Income</span>
+              <span class="account-pill">
+                <span class="emoji">🏦</span>
+                <span class="name">HDFC Savings</span>
+              </span>
+            </div>
+            <div class="title-row">
+              <span class="title-part">
+                <span class="master-glyph">💼</span>
+                <span class="title">Salary</span>
+              </span>
+              <span class="title-sep"> : </span>
+              <span class="title-part">
+                <span class="master-glyph">🏢</span>
+                <span class="title">Company</span>
+              </span>
+            </div>
+            <div class="pill-row">
+              <span class="meta-pill">Employer Pvt Ltd</span>
+              <span class="meta-pill mode">Bank transfer</span>
+            </div>
+            <div class="notes">Imported from workbook</div>
+          </div>
+          <div class="amount-col">
+            <span class="amount pos">+₹80,000.00</span>
+            <span class="src-icon" title="Excel import" aria-label="Excel import">
+              <!-- Locked: Feather table -->
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9M9 21H5a2 2 0 0 1-2-2V9m0 0h18"/>
+              </svg>
+            </span>
+          </div>
+        </div>
+      </article>
+
+      <!-- Transfer (manual — no source icon) -->
+      <article class="card">
+        <div class="card-row">
+          <div class="story xfer">
+            <div class="kind-row">
+              <span class="kind">Transfer</span>
+              <span class="account-pill">
+                <span class="emoji">🏦</span>
+                <span class="name">HDFC Savings</span>
+                <span class="arrow">→</span>
+                <span class="emoji">💵</span>
+                <span class="name">Cash</span>
+              </span>
+            </div>
+            <div class="title-row">
+              <span class="title">Transfer</span>
+            </div>
+            <div class="notes">ATM withdrawal</div>
+          </div>
+          <div class="amount-col">
+            <span class="amount xfer">₹5,000.00</span>
+            <!-- Manual: no source icon -->
+          </div>
+        </div>
+      </article>
+
+      <!-- Manual expense — no source icon -->
+      <article class="card">
+        <div class="card-row">
+          <div class="story">
+            <div class="kind-row">
+              <span class="kind">Expense</span>
+              <span class="account-pill">
+                <span class="emoji">💵</span>
+                <span class="name">Cash</span>
+              </span>
+            </div>
+            <div class="title-row">
+              <span class="title-part">
+                <span class="master-glyph">🛒</span>
+                <span class="title">Food</span>
+              </span>
+              <span class="title-sep"> : </span>
+              <span class="title-part">
+                <span class="master-glyph">🥬</span>
+                <span class="title">Groceries</span>
+              </span>
+            </div>
+            <div class="pill-row">
+              <span class="meta-pill">BigBasket</span>
+              <span class="meta-pill mode">Cash</span>
+              <span class="meta-pill cb">1% CB</span>
+            </div>
+            <div class="notes">Manual — no source icon</div>
+          </div>
+          <div class="amount-col">
+            <span class="amount">−₹420.00</span>
+          </div>
+        </div>
+      </article>
+    </div>
+  </div>
+
+  <div class="legend">
+    <h3>Locked sources (grey · no text)</h3>
+    <div class="legend-row">
+      <span class="src-icon" title="SMS">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+      </span>
+      <p><strong>SMS</strong> — Ionicons <code>chatbubble-outline</code></p>
+    </div>
+    <div class="legend-row">
+      <span class="src-icon" title="Recurring">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+      </span>
+      <p><strong>Recurring</strong> — Ionicons <code>sync-outline</code></p>
+    </div>
+    <div class="legend-row">
+      <span class="src-icon" title="Excel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9M9 21H5a2 2 0 0 1-2-2V9m0 0h18"/></svg></span>
+      <p><strong>Excel</strong> — Feather <code>table</code> · <strong style="color:var(--green)">Locked</strong></p>
+    </div>
+    <div class="legend-row">
+      <span class="src-icon" style="border: 1px dashed var(--stroke-strong); background: transparent;" title="Manual"></span>
+      <p><strong>Manual</strong> — no icon</p>
+    </div>
+  </div>
+
+  <section class="excel-gallery" id="excel-options">
+    <h2>Excel icon — locked</h2>
+    <p class="why">
+      Product lock: <strong>Feather <code>table</code></strong>, grey outline under amount
+      (same treatment as SMS / Recurring).
+    </p>
+    <div class="excel-grid">
+      <article class="excel-card pick">
+        <div class="excel-card-top">
+          <span class="src-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9M9 21H5a2 2 0 0 1-2-2V9m0 0h18"/></svg></span>
+          <div>
+            <h3>Table</h3>
+            <div class="set">Feather</div>
+            <span class="tag best">Locked for Excel import</span>
+          </div>
+        </div>
+        <p><code>table</code> — pure table outline (header + cells). Readable at 16px under amount.</p>
+        <div class="excel-in-context">
+          <span class="ctx-label">Under amount</span>
+          <div class="ctx-amt">
+            <span class="a">+₹80,000.00</span>
+            <span class="src-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9M9 21H5a2 2 0 0 1-2-2V9m0 0h18"/></svg></span>
+          </div>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <div class="note">
+    <strong>Ship note (when implementing)</strong>
+    <ul>
+      <li>Layout base: Global tab — day sections, account pill, <code>showRunningBalance={false}</code>.</li>
+      <li>Source glyph under amount only when <code>status !== 'manual'</code>.</li>
+      <li>Icon only · color <code>colors.textMuted</code> (#7f8ba4) · no chip background / no label.</li>
+      <li>
+        SMS → Ionicons <code>chatbubble-outline</code> ·
+        Recurring → Ionicons <code>sync-outline</code> ·
+        Excel → Feather <code>table</code>
+        (<code>import { Feather } from '@expo/vector-icons'</code>).
+      </li>
+      <li>Accessibility: <code>accessibilityLabel</code> “SMS” / “Recurring” / “Excel import”.</li>
+      <li>File: <code>prototype/source-indicator/index.html</code></li>
+    </ul>
+  </div>
+</body>
+</html>

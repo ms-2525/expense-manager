@@ -543,6 +543,7 @@ function PreviewStep({
               remarks: item.remarks,
               categoryIcon: item.categoryIcon,
               subcategoryIcon: item.subcategoryIcon,
+              status: 'excel_import',
             }}
             amountMinor={item.amountMinor}
             currencySymbol={currencySymbol}

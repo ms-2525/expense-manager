@@ -1,0 +1,383 @@
+import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  StyleSheet,
+  View,
+} from 'react-native';
+
+import { matchesAccountInboxScope } from '@/domain/sms';
+import type { SmsCandidate } from '@/domain/sms';
+import { totalsByIsoDate } from '@/domain/money';
+import { EmptyState } from '@/ui/components/EmptyState';
+import { useTabBarScrollPadding } from '@/ui/components/FloatingTabBar';
+import { buildDaySections } from '@/ui/components/ledgerDaySections';
+import { LedgerDaySectionList, LedgerDaySectionListEmpty } from '@/ui/components/LedgerDaySectionList';
+import { Screen } from '@/ui/components/Screen';
+import { useEnterTransitionReady } from '@/ui/navigation/useEnterTransitionReady';
+import { SmsCancelAllDialog } from '@/ui/sms/SmsCancelAllDialog';
+import { SmsFullRescanDialog } from '@/ui/sms/SmsFullRescanDialog';
+import { SmsInboxHeaderActions } from '@/ui/sms/SmsInboxHeaderActions';
+import { SmsInboxCandidateRow } from '@/ui/sms/SmsInboxCandidateRow';
+import { SmsInboxHeaderTitle } from '@/ui/sms/SmsInboxHeaderTitle';
+import { SmsPermissionCallout } from '@/ui/sms/SmsPermissionCallout';
+import { SmsSyncErrorBanner } from '@/ui/sms/SmsSyncErrorBanner';
+import { useSms } from '@/ui/sms/SmsProvider';
+import { colors, layout, space } from '@/ui/theme/tokens';
+
+type SmsInboxLine = SmsCandidate & {
+  id: string;
+  deltaMinor: number;
+  type: 'expense' | 'income';
+};
+
+function toInboxLine(candidate: SmsCandidate): SmsInboxLine {
+  const amount = candidate.amountMinor ?? 0;
+  return {
+    ...candidate,
+    id: candidate.fingerprint,
+    type: candidate.typeGuess,
+    deltaMinor:
+      candidate.amountMinor == null
+        ? 0
+        : candidate.typeGuess === 'income'
+          ? amount
+          : -amount,
+  };
+}
+
+function sortCandidatesNewestFirst(items: readonly SmsCandidate[]): SmsCandidate[] {
+  return [...items].sort((a, b) => {
+    if (a.transactionDate !== b.transactionDate) {
+      return a.transactionDate < b.transactionDate ? 1 : -1;
+    }
+    return a.receivedAt < b.receivedAt ? 1 : -1;
+  });
+}
+
+function useSmsInboxContentReady(
+  enterReady: boolean,
+  permissionStatus: 'unavailable' | 'unknown' | 'granted' | 'denied',
+  syncing: boolean,
+  candidateCount: number,
+): boolean {
+  const hasSettledRef = useRef(false);
+  const [contentReady, setContentReady] = useState(false);
+
+  useEffect(() => {
+    if (!enterReady) {
+      setContentReady(false);
+      return;
+    }
+    if (hasSettledRef.current) {
+      setContentReady(true);
+      return;
+    }
+    if (permissionStatus === 'unknown') return;
+    if (permissionStatus !== 'granted') {
+      hasSettledRef.current = true;
+      setContentReady(true);
+      return;
+    }
+    if (candidateCount > 0 || !syncing) {
+      hasSettledRef.current = true;
+      setContentReady(true);
+    }
+  }, [enterReady, permissionStatus, syncing, candidateCount]);
+
+  return contentReady;
+}
+
+export default function SmsInboxScreen() {
+  const enterReady = useEnterTransitionReady();
+  const tabBarScrollPad = useTabBarScrollPadding();
+  const navigation = useNavigation();
+  const router = useRouter();
+  const { accountId } = useLocalSearchParams<{ accountId?: string }>();
+  const [cancelAllVisible, setCancelAllVisible] = useState(false);
+  const [cancelAllBusy, setCancelAllBusy] = useState(false);
+  const [rescanVisible, setRescanVisible] = useState(false);
+
+  const {
+    featureAvailable,
+    permissionStatus,
+    prepareSmsEntry,
+    candidates,
+    parseContext,
+    currencySymbol,
+    amountDisplayFormat,
+    dateDisplayFormat,
+    timeDisplayFormat,
+    syncing,
+    refreshFullRescan,
+    cancelCandidate,
+    cancelScopedCandidates,
+    navigateToAdd,
+    pendingCount,
+    lastSmsSyncAt,
+  } = useSms();
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!enterReady) return;
+      prepareSmsEntry();
+    }, [enterReady, prepareSmsEntry]),
+  );
+
+  const scopedCandidates = useMemo(() => {
+    const sorted = sortCandidatesNewestFirst(candidates);
+    if (!accountId || !parseContext) return sorted;
+    const count = parseContext.accountKeywordCounts[accountId] ?? 0;
+    return sorted.filter((c) =>
+      matchesAccountInboxScope(c.accountMatch, accountId, count),
+    );
+  }, [candidates, accountId, parseContext]);
+
+  const contentReady = useSmsInboxContentReady(
+    enterReady,
+    permissionStatus,
+    syncing,
+    scopedCandidates.length,
+  );
+
+  const lines = useMemo(
+    () => scopedCandidates.map(toInboxLine),
+    [scopedCandidates],
+  );
+
+  const dayTotals = useMemo(() => totalsByIsoDate(lines), [lines]);
+  const sections = useMemo(
+    () => buildDaySections(lines, dayTotals, dateDisplayFormat),
+    [lines, dayTotals, dateDisplayFormat],
+  );
+
+  const scopeName = useMemo(() => {
+    if (!accountId) return 'All candidates';
+    const account = parseContext?.accounts.find((a) => a.accountId === accountId);
+    return account?.accountName ?? 'Account';
+  }, [accountId, parseContext]);
+
+  const pending = pendingCount(accountId);
+
+  const subtitle = useMemo(() => {
+    const pendingLabel = pending === 1 ? '1 pending' : `${pending} pending`;
+    const scopeHint = accountId ? scopeName : 'all candidates';
+    return `${pendingLabel} · ${scopeHint}`;
+  }, [pending, scopeName, accountId]);
+
+  const openCancelAllDialog = useCallback(() => {
+    if (pending === 0) return;
+    setCancelAllVisible(true);
+  }, [pending]);
+
+  const closeCancelAllDialog = useCallback(() => {
+    if (cancelAllBusy) return;
+    setCancelAllVisible(false);
+  }, [cancelAllBusy]);
+
+  const confirmCancelAll = useCallback(async () => {
+    if (cancelAllBusy || pending === 0) return;
+    setCancelAllBusy(true);
+    try {
+      await cancelScopedCandidates(accountId);
+      setCancelAllVisible(false);
+    } finally {
+      setCancelAllBusy(false);
+    }
+  }, [cancelAllBusy, pending, cancelScopedCandidates, accountId]);
+
+  const openRescanDialog = useCallback(() => {
+    setRescanVisible(true);
+  }, []);
+
+  const closeRescanDialog = useCallback(() => {
+    if (syncing) return;
+    setRescanVisible(false);
+  }, [syncing]);
+
+  const confirmRescan = useCallback(async () => {
+    if (syncing) return;
+    try {
+      await refreshFullRescan();
+      setRescanVisible(false);
+    } catch {
+      // SmsProvider records syncError; keep dialog open for retry or dismiss.
+    }
+  }, [syncing, refreshFullRescan]);
+
+  const handleRefresh = useCallback(() => {
+    openRescanDialog();
+  }, [openRescanDialog]);
+
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerTitle: () => (
+        <SmsInboxHeaderTitle subtitle={contentReady ? subtitle : ''} />
+      ),
+      headerRight: () =>
+        contentReady ? (
+          <SmsInboxHeaderActions
+            pending={pending}
+            onCancelAll={openCancelAllDialog}
+            onRefresh={handleRefresh}
+            router={router}
+          />
+        ) : null,
+    });
+  }, [
+    navigation,
+    contentReady,
+    subtitle,
+    pending,
+    openCancelAllDialog,
+    handleRefresh,
+    router,
+  ]);
+
+  const handleCancel = useCallback(
+    (fingerprint: string) => void cancelCandidate(fingerprint),
+    [cancelCandidate],
+  );
+
+  const handleAdd = useCallback(
+    (fingerprint: string) => navigateToAdd(fingerprint, { accountId }),
+    [navigateToAdd, accountId],
+  );
+
+  const handleAddTransfer = useCallback(
+    (fingerprint: string) =>
+      navigateToAdd(fingerprint, { accountId, transfer: true }),
+    [navigateToAdd, accountId],
+  );
+
+  const accounts = parseContext?.accounts ?? [];
+  const showAccountLabel = !accountId;
+
+  const listHeader = useMemo(
+    () => (
+      <View style={styles.listHeader}>
+        <SmsPermissionCallout variant="inbox" />
+        <SmsSyncErrorBanner />
+      </View>
+    ),
+    [],
+  );
+
+  if (!featureAvailable) {
+    return null;
+  }
+
+  if (!enterReady) {
+    return (
+      <Screen edges={['bottom', 'left', 'right']}>
+        <View style={styles.enterShell} />
+      </Screen>
+    );
+  }
+
+  if (!contentReady) {
+    return (
+      <Screen edges={['bottom', 'left', 'right']}>
+        <View style={styles.loadingShell}>
+          <ActivityIndicator color={colors.primary} size="large" />
+        </View>
+      </Screen>
+    );
+  }
+
+  const showList = permissionStatus === 'granted';
+
+  return (
+    <Screen edges={['bottom', 'left', 'right']}>
+      {showList ? (
+        <LedgerDaySectionList
+          sections={sections}
+          keyExtractor={(item) => item.id}
+          bleedHorizontal
+          currencySymbol={currencySymbol}
+          amountDisplayFormat={amountDisplayFormat}
+          ListHeaderComponent={listHeader}
+          contentContainerStyle={[
+            styles.listContent,
+            { paddingBottom: tabBarScrollPad },
+          ]}
+          ListEmptyComponent={
+            <LedgerDaySectionListEmpty>
+              <EmptyState
+                icon="mail-outline"
+                title="No SMS candidates"
+                body="Tap refresh in the header to scan your inbox. Bank SMS must match your keyword filters."
+              />
+            </LedgerDaySectionListEmpty>
+          }
+          renderItem={({ item }) => (
+            <SmsInboxCandidateRow
+              candidate={item}
+              accounts={accounts}
+              currencySymbol={currencySymbol}
+              amountDisplayFormat={amountDisplayFormat}
+              dateDisplayFormat={dateDisplayFormat}
+              timeDisplayFormat={timeDisplayFormat}
+              showAccountLabel={showAccountLabel}
+              onCancel={handleCancel}
+              onAdd={handleAdd}
+              onAddTransfer={handleAddTransfer}
+            />
+          )}
+        />
+      ) : (
+        <View style={styles.fallback}>
+          {listHeader}
+          {permissionStatus === 'denied' ? null : (
+            <EmptyState
+              icon="chatbubble-ellipses-outline"
+              title="Checking SMS permission"
+              body="One moment…"
+            />
+          )}
+        </View>
+      )}
+      <SmsCancelAllDialog
+        visible={cancelAllVisible}
+        pendingCount={pending}
+        scopeLabel={scopeName}
+        loading={cancelAllBusy}
+        onCancel={closeCancelAllDialog}
+        onConfirm={() => void confirmCancelAll()}
+      />
+      <SmsFullRescanDialog
+        visible={rescanVisible}
+        lastSyncAt={lastSmsSyncAt}
+        dateDisplayFormat={dateDisplayFormat}
+        timeDisplayFormat={timeDisplayFormat}
+        loading={syncing}
+        onCancel={closeRescanDialog}
+        onConfirm={() => void confirmRescan()}
+      />
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  enterShell: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  loadingShell: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.background,
+  },
+  listHeader: {
+    paddingHorizontal: layout.screenHorizontalPadding,
+    paddingTop: space[8],
+    paddingBottom: space[4],
+  },
+  listContent: {
+    flexGrow: 1,
+  },
+  fallback: {
+    flex: 1,
+  },
+});

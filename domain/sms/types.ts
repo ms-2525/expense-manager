@@ -1,0 +1,80 @@
+export type SmsTypeGuess = 'expense' | 'income';
+
+export type SmsFingerprintState = 'cancelled' | 'added';
+
+export type SmsKeywordGroups = {
+  expense: string[];
+  income: string[];
+  skip: string[];
+  currency: string[];
+  excludeAccountNumbers: string[];
+};
+
+export type SmsAccountChip = {
+  accountId: string;
+  accountName: string;
+  keywords: string[];
+  /** Stored account emoji; UI resolves via resolveAccountEmoji. */
+  accountIcon?: string | null;
+  /** Account type name for emoji fallback. */
+  accountType?: string | null;
+};
+
+export type RawSmsMessage = {
+  body: string;
+  receivedAt: string;
+  deviceSmsId?: string;
+  originatingAddress?: string | null;
+};
+
+export type AccountMatchResult = {
+  kind: 'unique' | 'multiple' | 'none';
+  matchedAccountIds: string[];
+};
+
+export type SmsSkipReason =
+  | 'fingerprint_cancelled'
+  | 'fingerprint_added'
+  | 'skip_keyword'
+  | 'exclude_account_number'
+  | 'no_type_match';
+
+export type SmsCandidate = {
+  fingerprint: string;
+  typeGuess: SmsTypeGuess;
+  amountMinor: number | null;
+  transactionDate: string;
+  transactionTime: string | null;
+  dateSource: 'message' | 'received';
+  accountMatch: AccountMatchResult;
+  body: string;
+  receivedAt: string;
+  possibleDuplicate: boolean;
+};
+
+export type SmsParseOutcome =
+  | { kind: 'skip'; reason: SmsSkipReason; fingerprint: string }
+  | { kind: 'candidate'; candidate: SmsCandidate };
+
+export type ParseSmsInput = {
+  message: RawSmsMessage;
+  keywords: SmsKeywordGroups;
+  accounts: SmsAccountChip[];
+  fingerprintStates?: Record<string, SmsFingerprintState>;
+  ledgerDuplicates?: DuplicateLedgerRow[];
+  openCandidates?: DuplicateCandidateRow[];
+  inboxAccountId?: string;
+};
+
+export type DuplicateLedgerRow = {
+  transactionDate: string;
+  amountMinor: number;
+  accountId: string | null;
+};
+
+export type DuplicateCandidateRow = {
+  transactionDate: string;
+  amountMinor: number | null;
+  accountMatch: AccountMatchResult;
+  inboxAccountId?: string;
+};

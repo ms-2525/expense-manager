@@ -4,6 +4,8 @@
 
 **Throwaway HTML.** **Owner-approved UI/flow reference for ticket 09** — implement RN screens to match (see `.scratch/phase-a/issues/09-excel-import-export.md`).
 
+**Masters extension (PRD §14 v4.20):** see **`prototype/excel-masters/`** (split Import masters, export Include masters toggle, multi-sheet template).
+
 Open `index.html` in a browser. Use ← →, the side panel, or `?screen=1` … `?screen=7`.
 
 Demo validate failure path: `?screen=3&path=error` then tap **Validate file**.
@@ -40,7 +42,7 @@ Settings
 | Template | Header chip button, not a large hub card |
 | Settings section | **Backup & Export** → **Excel** |
 | Export UI | Read-only counts by account (Income / Expense / Transfer). No date range, no account picker, no other customisation |
-| Export file name | `Expanager_export_YYYY-MM-DD_HH-MM.xlsx` |
+| Export file name | `all_transactions_export_YYYY-MM-DD_HH-MM.xlsx` |
 | Name stamp | Fixed **`YYYY-MM-DD_HH-MM`** · **24-hour** · **not** Settings date/time format |
 
 ## Stack / module (implementation later)

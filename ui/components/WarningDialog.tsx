@@ -2,6 +2,7 @@ import {
   StyleSheet,
   Text,
   View,
+  type ReactNode,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
@@ -20,12 +21,14 @@ export type WarningDetail = {
 type WarningDialogBase = {
   visible: boolean;
   title: string;
-  /** Body copy under the title. */
-  message: string;
+  /** Body copy under the title. Omit when using `children`. */
+  message?: string;
+  /** Optional custom body (callouts, bullets) between title and details. */
+  children?: ReactNode;
   /** Optional quantified impact rows (counts, names, etc.). */
   details?: readonly WarningDetail[];
   /** Optional muted note under details (backup urge, irreversibility). */
-  footnote?: string;
+  footnote?: ReactNode;
   /**
    * Visual tone for the dialog accent.
    * - danger: destructive deletes + validation / save failures
@@ -78,6 +81,7 @@ export function WarningDialog(props: WarningDialogProps) {
     visible,
     title,
     message,
+    children,
     details,
     footnote,
     tone = 'warning',
@@ -103,7 +107,8 @@ export function WarningDialog(props: WarningDialogProps) {
     >
       <View accessibilityRole="alert">
         <Text style={styles.title}>{title}</Text>
-        <Text style={styles.message}>{message}</Text>
+        {message ? <Text style={styles.message}>{message}</Text> : null}
+        {children}
 
         {details && details.length > 0 ? (
           <View style={styles.detailsBox}>
@@ -122,7 +127,9 @@ export function WarningDialog(props: WarningDialogProps) {
           </View>
         ) : null}
 
-        {footnote ? <Text style={styles.footnote}>{footnote}</Text> : null}
+        {footnote != null ? (
+          <Text style={styles.footnote}>{footnote}</Text>
+        ) : null}
 
         <View style={styles.actions}>
           {isNotice ? (

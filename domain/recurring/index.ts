@@ -1,0 +1,33 @@
+export {
+  CATCH_UP_CANDIDATE_CAP,
+  RECURRING_PATTERNS,
+  clampMonthDay,
+  dateFnsDayToPrd,
+  firstOccurrenceOnOrAfter,
+  isOccurrenceDate,
+  isRecurringPattern,
+  nextOccurrenceAfter,
+  prdDayToDateFns,
+  prdWeekdayFromIso,
+  prdWeekdayLabel,
+  setWeekdayMaskBit,
+  weekdayMaskHas,
+  weekdaysFromMask,
+  type PrdWeekday,
+  type RecurringPattern,
+  type RecurringScheduleConfig,
+} from './patterns';
+
+export {
+  candidateKey,
+  listAllCatchUpCandidates,
+  listCatchUpCandidatesForTemplate,
+  nextDueAfterResolve,
+  type CatchUpCandidate,
+  type RecurringTemplateSchedule,
+} from './candidates';
+
+export {
+  collectRecurringTemplateRuleIssues,
+  type RecurringTemplateRulesInput,
+} from './validateTemplate';

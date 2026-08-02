@@ -1,0 +1,34 @@
+import { Platform } from 'react-native';
+import { initialWindowMetrics } from 'react-native-safe-area-context';
+
+import { layout, space } from '@/ui/theme/tokens';
+
+/** Pill face height — shared by tab bar chrome and scroll clearance math. */
+export const FLOATING_TAB_BAR_HEIGHT = 50;
+
+export const TAB_BAR_SCROLL_AIR = space[20];
+
+const ANDROID_MIN_BOTTOM_LIFT = 10;
+const IOS_MIN_BOTTOM_LIFT = 8;
+
+/**
+ * Best-known bottom safe inset on the first frame.
+ * `useSafeAreaInsets()` can report 0 briefly; `initialWindowMetrics` is set at launch.
+ */
+export function resolvedBottomSafeInset(runtimeBottom: number): number {
+  const initialBottom = initialWindowMetrics?.insets.bottom ?? 0;
+  return Math.max(runtimeBottom, initialBottom);
+}
+
+export function tabBarBottomLift(bottomInset: number): number {
+  const minLift =
+    Platform.OS === 'android' ? ANDROID_MIN_BOTTOM_LIFT : IOS_MIN_BOTTOM_LIFT;
+  return Math.max(bottomInset - layout.extraBottomPadding, minLift);
+}
+
+/** Scroll `paddingBottom` so the last row clears the floating tab pills. */
+export function tabBarScrollPadding(bottomInset: number): number {
+  return (
+    FLOATING_TAB_BAR_HEIGHT + TAB_BAR_SCROLL_AIR + tabBarBottomLift(bottomInset)
+  );
+}

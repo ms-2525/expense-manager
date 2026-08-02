@@ -5,6 +5,7 @@
 
 import { useNavigation, useRouter, type Href } from 'expo-router';
 import {
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -78,6 +79,14 @@ import { TransactionLinkField } from '@/ui/components/TransactionLinkField';
 import { UnsavedChangesDialog } from '@/ui/components/UnsavedChangesDialog';
 import { WarningDialog } from '@/ui/components/WarningDialog';
 import { resolveMasterEmoji } from '@/ui/emoji/masterEmoji';
+import {
+  AttachmentFormSection,
+} from '@/ui/attachments/AttachmentFormSection';
+import { AttachmentFullscreen } from '@/ui/attachments/AttachmentFullscreen';
+import {
+  attachmentDraftFingerprint,
+  type AttachmentDraftItem,
+} from '@/domain/attachments';
 
 import { leaveAfterMutation } from '@/ui/navigation/leaveAfterMutation';
 import { formatTransactionLinkLabel } from '@/ui/presentation/transactionLinkLabels';
@@ -154,8 +163,12 @@ type TransactionFormProps = {
   amountDisplayFormat?: AmountDisplayFormat;
   /**
    * Persist only — do not navigate. Form leaves after resolve via onCancel/goBack.
+   * Second arg is the attachment draft to commit after the transaction row exists.
    */
-  onSubmit: (input: TransactionInput) => Promise<void>;
+  onSubmit: (
+    input: TransactionInput,
+    attachmentDraft: import('@/domain/attachments').AttachmentDraftItem[],
+  ) => Promise<void>;
   onCancel?: () => void;
   onDelete?: () => void;
   deleting?: boolean;
@@ -163,6 +176,13 @@ type TransactionFormProps = {
   leaveGuardRef?: MutableRefObject<UnsavedLeaveGuardApi | null>;
   /** Loaded original when editing a linked child or pre-filling Add refund. */
   linkedOriginal?: Transaction | null;
+  /** Attached bank SMS body (SMS path). */
+  attachedSmsBody?: string | null;
+  onRemoveSms?: () => void;
+  /** SMS add when amount was not parsed — keep amount field empty (not 0). */
+  initialAmountBlank?: boolean;
+  /** Existing attachment draft when editing. */
+  initialAttachmentDraft?: import('@/domain/attachments').AttachmentDraftItem[];
 };
 
 function primaryAccountId(tx: Transaction): string | null {
@@ -234,15 +254,20 @@ function seedFormValues(
   amountDisplayFormat: AmountDisplayFormat,
   dateDisplayFormat: DateDisplayFormat,
   currencySymbol: string,
+  initialAmountBlank = false,
 ): TransactionFormValues {
   if (initial) {
-    return fromTransaction(
+    const values = fromTransaction(
       initial,
       amountDisplayFormat,
       linkedOriginal,
       dateDisplayFormat,
       currencySymbol,
     );
+    if (initialAmountBlank) {
+      return { ...values, amount: '' };
+    }
+    return values;
   }
   const base = emptyValues(defaultAccountId);
   if (!linkedOriginal) return base;
@@ -327,6 +352,10 @@ export function TransactionForm({
   deleting = false,
   leaveGuardRef,
   linkedOriginal = null,
+  attachedSmsBody = null,
+  onRemoveSms,
+  initialAmountBlank = false,
+  initialAttachmentDraft = [],
 }: TransactionFormProps) {
   const router = useRouter();
   const navigation = useNavigation();
@@ -340,13 +369,37 @@ export function TransactionForm({
       amountDisplayFormat,
       dateDisplayFormat,
       currencySymbol,
+      initialAmountBlank,
     ),
   );
   const baselineRef = useRef(values);
   const [localError, setLocalError] = useState<string | null>(null);
   const [calcOpen, setCalcOpen] = useState(false);
+  const [attachmentDraft, setAttachmentDraft] = useState<AttachmentDraftItem[]>(
+    initialAttachmentDraft,
+  );
+  const attachmentDraftRef = useRef(attachmentDraft);
+  attachmentDraftRef.current = attachmentDraft;
+  const attachmentBaselineRef = useRef(
+    attachmentDraftFingerprint(initialAttachmentDraft),
+  );
+  const attachmentsCommittedRef = useRef(false);
+  const [viewerItem, setViewerItem] = useState<AttachmentDraftItem | null>(
+    null,
+  );
 
-  const isDirty = !snapshotsEqual(values, baselineRef.current);
+  const handleAttachmentDraftChange = useCallback(
+    (draft: AttachmentDraftItem[]) => {
+      attachmentDraftRef.current = draft;
+      setAttachmentDraft(draft);
+    },
+    [],
+  );
+
+  const isDirty =
+    !snapshotsEqual(values, baselineRef.current) ||
+    attachmentDraftFingerprint(attachmentDraft) !==
+      attachmentBaselineRef.current;
   const leave = useUnsavedLeaveGuard({
     isDirty,
     enabled: true,
@@ -652,7 +705,8 @@ export function TransactionForm({
         dateDisplayFormat,
         amountDisplayFormat,
       );
-      await onSubmit(input);
+      await onSubmit(input, attachmentDraftRef.current);
+      attachmentsCommittedRef.current = true;
       leave.allowLeaveOnce();
       leaveAfterMutation(() => {
         if (onCancel) onCancel();
@@ -879,6 +933,26 @@ export function TransactionForm({
           editable={!saving}
         />
 
+        {attachedSmsBody ? (
+          <View style={styles.smsBox}>
+            <FieldLabel label="SMS" />
+            <Text style={styles.smsBody}>{attachedSmsBody}</Text>
+            {onRemoveSms ? (
+              <AppPressable
+                onPress={onRemoveSms}
+                accessibilityRole="button"
+                accessibilityLabel="Remove SMS from transaction"
+                style={({ pressed }) => [
+                  styles.removeSmsBtn,
+                  pressed && styles.removeSmsBtnPressed,
+                ]}
+              >
+                <Text style={styles.removeSmsText}>Remove SMS</Text>
+              </AppPressable>
+            ) : null}
+          </View>
+        ) : null}
+
         {/* 7. Payment mode | Payee side by side */}
         <View style={styles.halfRow}>
           <View style={styles.half}>
@@ -1022,6 +1096,15 @@ export function TransactionForm({
             disabled={saving}
           />
         </View>
+
+        <AttachmentFormSection
+          draft={attachmentDraft}
+          onChange={handleAttachmentDraftChange}
+          disabled={saving}
+          onError={(message) => setLocalError(message)}
+          onOpenItem={(item) => setViewerItem(item)}
+          committedRef={attachmentsCommittedRef}
+        />
       </KeyboardAwareScroll>
 
       {/* Shared form footer; solid so type wash stays out of the bar */}
@@ -1050,6 +1133,43 @@ export function TransactionForm({
         onDiscard={leave.discardAndLeave}
       />
 
+      <AttachmentFullscreen
+        visible={viewerItem != null}
+        item={
+          viewerItem
+            ? {
+                id: viewerItem.id,
+                originalFilename: viewerItem.originalFilename,
+                contentType: viewerItem.contentType,
+                localUri: viewerItem.localUri,
+                bytesPresent: true,
+              }
+            : null
+        }
+        context="form"
+        planTier="subscribed"
+        onClose={() => setViewerItem(null)}
+        onDelete={(id) => {
+          const current = attachmentDraftRef.current;
+          const item = current.find((d) => d.id === id);
+          if (!item) return;
+          if (item.origin === 'new') {
+            void import('@/storage/local/commitAttachmentDraft').then(
+              ({ discardAttachmentDraftTemps }) =>
+                discardAttachmentDraftTemps([item]),
+            );
+            handleAttachmentDraftChange(current.filter((d) => d.id !== id));
+            return;
+          }
+          handleAttachmentDraftChange(
+            current.map((d) =>
+              d.id === id ? { ...d, pendingRemove: true } : d,
+            ),
+          );
+        }}
+        onError={(message) => setLocalError(message)}
+      />
+
       {/* Outside KeyboardAwareScroll — Fabric-safe Modal host. */}
       <AmountCalculator
         visible={calcOpen}
@@ -1066,98 +1186,4 @@ export function TransactionForm({
   );
 }
 
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  flex: { flex: 1 },
-  scroll: {
-    /** Near full-bleed — L/R from screen edge (`layout.screenHorizontalPadding`). */
-    paddingHorizontal: layout.screenHorizontalPadding,
-    paddingTop: space[12],
-    paddingBottom: space[24],
-  },
-  typeRow: {
-    flexDirection: 'row',
-    gap: space[8],
-    marginBottom: space[16],
-  },
-  /** Date (flex) + Time (narrower) on one row. */
-  dateTimeRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: space[10],
-    marginBottom: space[16],
-  },
-  dateCol: {
-    flex: 1.35,
-    minWidth: 0,
-  },
-  timeCol: {
-    flex: 1,
-    minWidth: 0,
-    maxWidth: 148,
-  },
-  typeChip: {
-    flex: 1,
-    minHeight: 44,
-    borderRadius: radii.pill,
-    borderWidth: 1.5,
-    borderColor: colors.strokeStrong,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  typeChipLabel: {
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.body, // 15
-    color: colors.textMuted,
-  },
-  pairWrap: {
-    marginBottom: space[16],
-  },
-  pairChrome: {
-    borderRadius: radii.md,
-    borderWidth: 1.5,
-    borderColor: colors.fieldBorder,
-    backgroundColor: 'rgba(0, 8, 20, 0.45)',
-    overflow: 'hidden',
-  },
-  pairDivider: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: colors.strokeStrong,
-    marginHorizontal: space[14],
-  },
-  halfRow: {
-    flexDirection: 'row',
-    gap: space[10],
-    alignItems: 'flex-start',
-  },
-  half: {
-    flex: 1,
-    minWidth: 0,
-  },
-  remarks: {
-    minHeight: 96,
-    textAlignVertical: 'top',
-  },
-  cashbackBlock: {
-    marginBottom: space[16],
-    gap: space[8],
-  },
-  cashbackField: {
-    marginBottom: 0,
-  },
-  reconcileRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: space[12],
-    marginBottom: space[16],
-  },
-  reconcileLabel: {
-    flex: 1,
-    minWidth: 0,
-  },
-});
+import { transactionFormLayoutStyles as styles } from '@/ui/components/transactionFormLayoutStyles';
