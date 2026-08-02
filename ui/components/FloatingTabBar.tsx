@@ -45,7 +45,7 @@ type TabIconPair = {
 };
 
 /**
- * Only these tabs appear (Home · Transactions · Settings · CC Tracker later).
+ * Only these tabs appear (Home · Transactions · Analysis · Settings).
  * Unknown route names are omitted from the bar.
  */
 const TAB_BAR_ITEMS: Record<string, TabIconPair> = {
@@ -59,12 +59,16 @@ const TAB_BAR_ITEMS: Record<string, TabIconPair> = {
     inactive: 'list-outline',
     label: 'Transactions',
   },
+  analysis: {
+    active: 'stats-chart',
+    inactive: 'stats-chart-outline',
+    label: 'Analysis',
+  },
   settings: {
     active: 'settings',
     inactive: 'settings-outline',
     label: 'Settings',
   },
-  // Future: 'cc-tracker': { active: 'card', inactive: 'card-outline', label: 'CC Tracker' },
 };
 
 function tabBarItem(routeName: string) {

@@ -1,0 +1,1334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <title>PROTOTYPE — Analysis hub</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #000814;
+      --elevated: #041028;
+      --surface: #0a1f3d;
+      --surface-hi: #0f2a52;
+      --stroke: rgba(255, 255, 255, 0.07);
+      --stroke-strong: rgba(255, 255, 255, 0.12);
+      --field: rgba(255, 255, 255, 0.26);
+      --text: #f0f4fa;
+      --soft: #c5d0e0;
+      --muted: #7f8ba4;
+      --primary: #1c6cff;
+      --primary-bright: #3d82ff;
+      --primary-soft: rgba(28, 108, 255, 0.18);
+      --pos: #3dde7a;
+      --neg: #ff7a8a;
+      --xfer: #7eb6ff;
+      --font: "Manrope", system-ui, sans-serif;
+      --radius: 14px;
+      --phone-w: 360px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font);
+      background: linear-gradient(180deg, #041028, #000814 40%, #00050d);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 20px 16px 100px;
+      -webkit-font-smoothing: antialiased;
+    }
+    .page-head { max-width: 920px; margin: 0 auto 18px; }
+    .page-head h1 { font-size: 22px; font-weight: 800; }
+    .page-head p { color: var(--muted); font-size: 13px; line-height: 1.45; margin-top: 6px; }
+    .badge {
+      display: inline-block; margin-top: 10px; padding: 4px 10px; border-radius: 999px;
+      background: rgba(255, 51, 170, 0.14); color: #ff33aa; font-size: 11px; font-weight: 700;
+    }
+    .stage { display: flex; flex-wrap: wrap; gap: 20px; justify-content: center; align-items: flex-start; }
+
+    .phone {
+      width: var(--phone-w);
+      max-width: 100%;
+      height: 740px;
+      background: var(--bg);
+      border: 1px solid var(--stroke-strong);
+      border-radius: 32px;
+      overflow: hidden;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.5);
+      display: flex; flex-direction: column;
+      position: relative;
+    }
+    .status {
+      height: 28px; background: var(--elevated);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 18px; font-size: 11px; color: var(--muted); font-weight: 600;
+    }
+    .header {
+      padding: 10px 16px 8px;
+      border-bottom: 1px solid var(--stroke);
+      background: linear-gradient(180deg, var(--elevated), transparent);
+    }
+    .eyebrow { font-size: 11px; color: var(--muted); font-weight: 600; letter-spacing: 0.04em; }
+    .title-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .title { font-size: 18px; font-weight: 800; margin-top: 2px; }
+    .back-btn {
+      border: 0; background: none; color: var(--primary-bright);
+      font: 600 13px var(--font); cursor: pointer; padding: 0;
+    }
+
+    .chrome {
+      padding: 10px 12px 8px;
+      border-bottom: 1px solid var(--stroke);
+      background: rgba(4, 16, 40, 0.92);
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .seg {
+      display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none;
+      padding-bottom: 1px;
+    }
+    .seg::-webkit-scrollbar { display: none; }
+    .seg button {
+      flex: 0 0 auto; border: 1px solid var(--stroke-strong); background: transparent;
+      color: var(--muted); font: 600 11px var(--font); padding: 6px 10px;
+      border-radius: 999px; cursor: pointer; white-space: nowrap;
+    }
+    .seg button.on {
+      background: var(--primary-soft); border-color: rgba(28,108,255,0.45);
+      color: var(--primary-bright);
+    }
+    .chrome-row { display: flex; gap: 8px; align-items: center; }
+    .select-like {
+      flex: 1; border: 1px solid var(--field); background: var(--surface);
+      color: var(--text); border-radius: 10px; padding: 8px 10px;
+      font: 600 12px var(--font); cursor: pointer;
+    }
+    .flow-toggle {
+      display: flex; border: 1px solid var(--stroke-strong); border-radius: 10px; overflow: hidden;
+    }
+    .flow-toggle button {
+      border: 0; background: transparent; color: var(--muted);
+      font: 700 11px var(--font); padding: 8px 10px; cursor: pointer;
+    }
+    .flow-toggle button.on.expense { background: rgba(255,122,138,0.16); color: var(--neg); }
+    .flow-toggle button.on.income { background: rgba(61,222,122,0.14); color: var(--pos); }
+
+    .type-filter {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
+    }
+    .type-filter button {
+      border: 1px solid var(--stroke-strong); background: transparent;
+      color: var(--muted); font: 700 10px var(--font); padding: 8px 4px;
+      border-radius: 10px; cursor: pointer; line-height: 1.2;
+    }
+    .type-filter button.on-ie {
+      background: var(--primary-soft); border-color: rgba(28,108,255,0.45); color: var(--primary-bright);
+    }
+    .type-filter button.on-income {
+      background: rgba(61,222,122,0.14); border-color: rgba(61,222,122,0.4); color: var(--pos);
+    }
+    .type-filter button.on-expense {
+      background: rgba(255,122,138,0.16); border-color: rgba(255,122,138,0.4); color: var(--neg);
+    }
+    .type-filter button.on-transfer {
+      background: rgba(126,182,255,0.14); border-color: rgba(126,182,255,0.4); color: var(--xfer);
+    }
+    .window-hint {
+      font-size: 10px; color: var(--muted); line-height: 1.35; padding: 0 2px;
+    }
+
+    .scroll {
+      flex: 1; overflow-y: auto; padding: 12px 12px 88px;
+      scrollbar-width: thin; scrollbar-color: var(--stroke-strong) transparent;
+    }
+
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+    .stat {
+      background: var(--surface); border: 1px solid var(--stroke);
+      border-radius: var(--radius); padding: 12px;
+    }
+    .stat .lbl { font-size: 11px; color: var(--muted); font-weight: 600; }
+    .stat .val { font-size: 16px; font-weight: 800; margin-top: 4px; }
+    .stat .val .cnt { font-size: 11px; font-weight: 600; color: var(--muted); }
+    .stat .delta { font-size: 10px; margin-top: 4px; color: var(--muted); line-height: 1.35; }
+    .pos { color: var(--pos); }
+    .neg { color: var(--neg); }
+    .neu { color: var(--text); }
+    .xfer { color: var(--xfer); }
+
+    .section-label {
+      font-size: 12px; font-weight: 700; color: var(--muted);
+      margin: 14px 0 8px; text-transform: uppercase; letter-spacing: 0.06em;
+      display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+    }
+    .section-label span { font-size: 10px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+
+    .spark {
+      display: flex; align-items: flex-end; gap: 6px; height: 36px; margin-top: 8px;
+    }
+    .spark span {
+      flex: 1; border-radius: 4px 4px 0 0; background: var(--primary-soft);
+      min-height: 6px;
+    }
+    .spark span.hi { background: var(--primary); }
+
+    .rank-card {
+      background: var(--surface); border: 1px solid var(--stroke);
+      border-radius: var(--radius); padding: 10px 12px; margin-top: 8px;
+    }
+    .rank-row {
+      display: grid; grid-template-columns: 22px 1fr auto; gap: 8px;
+      align-items: center; padding: 7px 0;
+      border-bottom: 1px solid var(--stroke); cursor: pointer;
+    }
+    .rank-row:last-child { border-bottom: 0; }
+    .rank-row .n { font-size: 11px; color: var(--muted); font-weight: 700; }
+    .rank-row .t { font-size: 13px; font-weight: 700; }
+    .rank-row .s { font-size: 10px; color: var(--muted); margin-top: 1px; }
+    .rank-row .amt { font-size: 12px; font-weight: 800; text-align: right; }
+
+    .gallery { display: flex; flex-direction: column; gap: 8px; }
+    .g-card {
+      display: flex; align-items: center; gap: 12px;
+      background: var(--surface); border: 1px solid var(--stroke);
+      border-radius: var(--radius); padding: 12px; cursor: pointer; text-align: left;
+      width: 100%; color: inherit; font: inherit;
+    }
+    .g-card:hover { border-color: var(--stroke-strong); background: var(--surface-hi); }
+    .g-ico {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: var(--primary-soft); display: grid; place-items: center;
+      font-size: 16px; flex-shrink: 0;
+    }
+    .g-card .t { font-size: 14px; font-weight: 700; }
+    .g-card .d { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .chev { margin-left: auto; color: var(--muted); font-size: 16px; }
+
+    /* Roomier matrix — larger tap targets */
+    .matrix-wrap {
+      border: 1px solid var(--stroke); border-radius: var(--radius);
+      overflow: hidden; background: var(--surface);
+    }
+    .matrix-scroll { overflow-x: auto; }
+    table.matrix {
+      border-collapse: separate; border-spacing: 0 6px;
+      width: max-content; min-width: 100%;
+      font-size: 12px;
+    }
+    .matrix th, .matrix td {
+      padding: 14px 12px; border-bottom: 1px solid var(--stroke);
+      white-space: nowrap; text-align: right;
+    }
+    .matrix tbody tr {
+      background: rgba(255,255,255,0.02);
+    }
+    .matrix tbody td:first-child {
+      border-radius: 10px 0 0 10px;
+    }
+    .matrix tbody td:last-child {
+      border-radius: 0 10px 10px 0;
+    }
+    .matrix th {
+      background: var(--elevated); color: var(--muted); font-weight: 700;
+      position: sticky; top: 0; z-index: 2; vertical-align: bottom;
+      padding-top: 10px; padding-bottom: 10px;
+      border-bottom: 1px solid var(--stroke-strong);
+    }
+    .matrix th .subh {
+      display: block; font-size: 9px; font-weight: 600; color: var(--muted);
+      opacity: 0.85; margin-top: 3px; white-space: normal; max-width: 78px;
+      line-height: 1.25; margin-left: auto;
+    }
+    .matrix th.lbl, .matrix td.lbl {
+      text-align: left; position: sticky; left: 0; z-index: 3;
+      background: var(--surface); min-width: 128px; max-width: 140px;
+    }
+    .matrix th.lbl { background: var(--elevated); z-index: 4; }
+    .matrix th.tot, .matrix td.tot {
+      position: sticky; right: 0; z-index: 3;
+      background: var(--surface-hi); font-weight: 700; min-width: 78px;
+      box-shadow: -6px 0 8px rgba(0,0,0,0.25);
+    }
+    .matrix th.tot { background: #0c2448; z-index: 4; }
+    .matrix tr.cat td.lbl { font-weight: 700; }
+    .matrix tr.sub td.lbl { padding-left: 28px; color: var(--soft); font-weight: 500; }
+    .matrix td.cell {
+      cursor: pointer; color: var(--soft);
+      min-width: 76px;
+    }
+    .matrix td.cell:hover, .matrix td.cell:active {
+      background: var(--primary-soft); color: var(--text);
+    }
+    .matrix td.zero { color: var(--muted); cursor: default; min-width: 76px; }
+    .exp-btn {
+      border: 0; background: rgba(255,255,255,0.06); color: var(--soft); cursor: pointer;
+      font-size: 11px; width: 28px; height: 28px; border-radius: 8px;
+      display: inline-flex; align-items: center; justify-content: center;
+      margin-right: 6px; vertical-align: middle;
+    }
+
+    .bars { display: flex; flex-direction: column; gap: 10px; }
+    .bar-row { display: grid; grid-template-columns: 56px 1fr 64px; gap: 8px; align-items: center; }
+    .bar-row .n { font-size: 11px; color: var(--muted); font-weight: 600; }
+    .bar-track { height: 10px; background: rgba(255,255,255,0.06); border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; }
+    .bar-fill.exp { background: var(--neg); }
+    .bar-fill.inc { background: var(--pos); }
+    .bar-fill.xfer { background: var(--xfer); }
+    .bar-row .a { font-size: 11px; font-weight: 700; text-align: right; }
+
+    .list-row {
+      display: flex; align-items: center; gap: 10px;
+      padding: 12px 0; border-bottom: 1px solid var(--stroke); cursor: pointer;
+    }
+    .list-row .meta { flex: 1; min-width: 0; }
+    .list-row .t { font-size: 13px; font-weight: 700; }
+    .list-row .s { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .list-row .amt { font-size: 13px; font-weight: 800; }
+
+    .cal-nav {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 10px; gap: 8px;
+    }
+    .cal-nav button {
+      width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--stroke-strong);
+      background: var(--surface); color: var(--text); font-size: 16px; cursor: pointer;
+    }
+    .cal-nav .month { font-size: 15px; font-weight: 800; }
+    .cal-nav .sub { font-size: 10px; color: var(--muted); text-align: center; margin-top: 2px; }
+    .cal-weekdays {
+      display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; margin-bottom: 4px;
+    }
+    .cal-weekdays span {
+      text-align: center; font-size: 9px; font-weight: 700; color: var(--muted); padding: 4px 0;
+    }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+    .cal-cell {
+      min-height: 62px; border-radius: 8px; border: 1px solid var(--stroke);
+      background: var(--surface); padding: 3px 3px 4px; cursor: pointer;
+      display: flex; flex-direction: column; gap: 1px;
+    }
+    .cal-cell.empty { background: transparent; border-color: transparent; cursor: default; }
+    .cal-cell.today { border-color: rgba(28,108,255,0.55); }
+    .cal-cell .d {
+      font-size: 10px; font-weight: 800; color: var(--soft); line-height: 1;
+      margin-bottom: 2px;
+    }
+    .cal-cell .ln {
+      font-size: 7px; font-weight: 700; line-height: 1.15;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .cal-legend {
+      display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px;
+      font-size: 10px; color: var(--muted); font-weight: 600;
+    }
+    .cal-legend i { font-style: normal; font-weight: 800; margin-right: 3px; }
+
+    .acct-card {
+      background: var(--surface); border: 1px solid var(--stroke);
+      border-radius: var(--radius); padding: 12px; margin-bottom: 8px; cursor: pointer;
+      text-align: left; width: 100%; color: inherit; font: inherit;
+    }
+    .acct-card:hover { border-color: var(--stroke-strong); background: var(--surface-hi); }
+    .acct-card .name { font-size: 14px; font-weight: 800; }
+    .acct-card .hint { font-size: 10px; color: var(--primary-bright); margin-top: 6px; font-weight: 600; }
+    .acct-card .grid3 { margin-top: 8px; }
+    .acct-card .mini-lbl { font-size: 9px; color: var(--muted); font-weight: 600; }
+    .acct-card .mini-val { font-size: 12px; font-weight: 800; margin-top: 2px; }
+
+    .compare-pick {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px;
+    }
+    .compare-pick label {
+      display: block; font-size: 10px; color: var(--muted); font-weight: 700; margin-bottom: 4px;
+    }
+    .compare-table {
+      width: 100%; border-collapse: collapse; font-size: 12px;
+      background: var(--surface); border-radius: var(--radius); overflow: hidden;
+      border: 1px solid var(--stroke);
+    }
+    .compare-table th, .compare-table td {
+      padding: 10px 8px; text-align: right; border-bottom: 1px solid var(--stroke);
+    }
+    .compare-table th:first-child, .compare-table td:first-child { text-align: left; }
+    .compare-table th { background: var(--elevated); color: var(--muted); font-size: 10px; }
+
+    .report-tabs {
+      display: flex; gap: 6px; overflow-x: auto; padding: 0 0 8px;
+      scrollbar-width: none;
+    }
+    .report-tabs::-webkit-scrollbar { display: none; }
+    .report-tabs button {
+      flex: 0 0 auto; border: 1px solid var(--stroke-strong); background: transparent;
+      color: var(--muted); font: 600 11px var(--font); padding: 7px 11px;
+      border-radius: 999px; cursor: pointer;
+    }
+    .report-tabs button.on {
+      background: var(--primary); color: #fff; border-color: var(--primary);
+    }
+
+    .tabbar {
+      position: absolute; left: 12px; right: 12px; bottom: 12px;
+      display: flex; justify-content: space-evenly; gap: 6px;
+      pointer-events: none;
+    }
+    .tab-pill {
+      pointer-events: auto;
+      flex: 1; max-width: 78px; height: 48px;
+      border-radius: 999px; border: 1px solid rgba(255,255,255,0.22);
+      background: #0b0d12; color: var(--muted);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 2px; font: 600 9px var(--font); box-shadow: 0 0 0 1.5px rgba(255,255,255,0.28);
+    }
+    .tab-pill.active {
+      background: var(--primary); color: #fff;
+      border-color: rgba(255,255,255,0.45);
+      box-shadow: 0 0 0 1.5px rgba(255,255,255,0.4), 0 8px 20px rgba(28,108,255,0.35);
+    }
+    .tab-pill .ico { font-size: 14px; line-height: 1; }
+
+    .backdrop {
+      position: absolute; inset: 0; background: rgba(0, 8, 20, 0.72);
+      display: none; z-index: 20;
+    }
+    .backdrop.show { display: block; }
+    .sheet {
+      position: absolute; left: 0; right: 0; bottom: 0; z-index: 21;
+      background: var(--elevated); border-radius: 20px 20px 0 0;
+      border: 1px solid var(--stroke-strong); border-bottom: 0;
+      max-height: 62%; transform: translateY(110%); transition: transform 0.22s ease;
+      display: flex; flex-direction: column;
+    }
+    .sheet.show { transform: translateY(0); }
+    .sheet-handle {
+      width: 40px; height: 4px; border-radius: 999px; background: var(--stroke-strong);
+      margin: 10px auto 6px;
+    }
+    .sheet-head { padding: 4px 16px 10px; border-bottom: 1px solid var(--stroke); }
+    .sheet-head h3 { font-size: 15px; font-weight: 800; }
+    .sheet-head p { font-size: 11px; color: var(--muted); margin-top: 4px; }
+    .sheet-body { overflow-y: auto; padding: 8px 16px 24px; }
+
+    .notes {
+      width: 360px; max-width: 100%;
+      background: rgba(10, 31, 61, 0.55);
+      border: 1px solid var(--stroke); border-radius: 16px; padding: 14px;
+      font-size: 12px; color: var(--soft); line-height: 1.5;
+    }
+    .notes h2 { font-size: 13px; color: var(--text); margin-bottom: 8px; }
+    .notes ul { padding-left: 16px; }
+    .notes li { margin-bottom: 6px; }
+    .notes code {
+      font-size: 11px; background: rgba(0,0,0,0.35); padding: 1px 5px; border-radius: 4px;
+    }
+
+    .switcher {
+      position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%);
+      z-index: 100; display: flex; align-items: center; gap: 10px;
+      background: #f0f4fa; color: #041028; border-radius: 999px;
+      padding: 8px 12px; box-shadow: 0 10px 40px rgba(0,0,0,0.45);
+      font: 700 12px var(--font);
+    }
+    .switcher button {
+      width: 32px; height: 32px; border-radius: 999px; border: 0;
+      background: #041028; color: #f0f4fa; font-size: 14px; cursor: pointer;
+    }
+    .switcher .label { min-width: 190px; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="page-head">
+    <h1>Analysis hub — UI prototype</h1>
+    <p><strong>Yes — Analysis only visualizes data you already have</strong> (transactions, categories, accounts). No new data entry. The A/B/C bar is <em>prototype-only</em> to compare layouts; it will not exist in the real app.</p>
+    <span class="badge">PROTOTYPE — not production</span>
+  </div>
+
+  <div class="stage">
+    <div class="phone" id="phone">
+      <div class="status"><span>9:41</span><span>EM</span></div>
+      <div class="header" id="header"></div>
+      <div class="chrome" id="chrome"></div>
+      <div class="scroll" id="scroll"></div>
+      <div class="tabbar" id="tabbar"></div>
+      <div class="backdrop" id="backdrop"></div>
+      <div class="sheet" id="sheet">
+        <div class="sheet-handle"></div>
+        <div class="sheet-head" id="sheetHead"></div>
+        <div class="sheet-body" id="sheetBody"></div>
+      </div>
+    </div>
+
+    <aside class="notes">
+      <h2>This pass</h2>
+      <ul>
+        <li><strong>All accounts</strong> listed — tap → category matrix for that account only.</li>
+        <li>Matrix cells larger / more spaced for easier taps.</li>
+        <li>Overview always shows <strong>Income · Expense · Transfer</strong> cards with <strong>(count)</strong>.</li>
+        <li>Transfer = <strong>₹0</strong> on All accounts; amount when one account selected.</li>
+        <li>Trends always shows I + E + <strong>T</strong> (no duplicate type filter).</li>
+        <li><strong>Compare</strong> = pick two periods → side-by-side amounts + net.</li>
+        <li><strong>Top spends</strong> kept = largest transactions in the period.</li>
+      </ul>
+    </aside>
+  </div>
+
+  <div class="switcher" id="switcher">
+    <button type="button" id="prevVar" aria-label="Previous variant">←</button>
+    <div class="label" id="varLabel">A — Dashboard + gallery</div>
+    <button type="button" id="nextVar" aria-label="Next variant">→</button>
+  </div>
+
+  <script>
+    const VARIANTS = [
+      { key: 'A', name: 'Dashboard + gallery' },
+      { key: 'B', name: 'Flat report tabs' },
+      { key: 'C', name: 'Stacked scroll' },
+    ];
+    const GRAINS = ['Day', 'Week', 'Month', 'Quarter', 'Year'];
+    const PERIODS = {
+      Day: [
+        { label: '2 Aug', range: 'Sat 2 Aug 2025' },
+        { label: '1 Aug', range: 'Fri 1 Aug 2025' },
+        { label: '31 Jul', range: 'Thu 31 Jul 2025' },
+        { label: '30 Jul', range: 'Wed 30 Jul 2025' },
+      ],
+      Week: [
+        { label: 'This week', range: '28 Jul – 3 Aug' },
+        { label: 'Last week', range: '21 – 27 Jul' },
+        { label: '2 wks ago', range: '14 – 20 Jul' },
+        { label: '3 wks ago', range: '7 – 13 Jul' },
+      ],
+      Month: [
+        { label: 'Aug', range: '1 – 31 Aug' },
+        { label: 'Jul', range: '1 – 31 Jul' },
+        { label: 'Jun', range: '1 – 30 Jun' },
+        { label: 'May', range: '1 – 31 May' },
+      ],
+      Quarter: [
+        { label: 'Q1 FY26', range: 'Apr – Jun' },
+        { label: 'Q4 FY25', range: 'Jan – Mar' },
+        { label: 'Q3 FY25', range: 'Oct – Dec' },
+        { label: 'Q2 FY25', range: 'Jul – Sep' },
+      ],
+      Year: [
+        { label: 'FY26', range: 'Apr 25 – Mar 26' },
+        { label: 'FY25', range: 'Apr 24 – Mar 25' },
+        { label: 'FY24', range: 'Apr 23 – Mar 24' },
+        { label: 'FY23', range: 'Apr 22 – Mar 23' },
+      ],
+    };
+
+    const REPORTS = [
+      { id: 'categories', icon: '▦', title: 'Categories', desc: 'Cat × subcat matrix · last 4' },
+      { id: 'trends', icon: '📈', title: 'Trends', desc: 'Income, expense & transfer' },
+      { id: 'accounts', icon: '🏦', title: 'Accounts', desc: 'All accounts · tap for categories' },
+      { id: 'tags', icon: '🏷', title: 'Tags', desc: 'Tag totals across periods' },
+      { id: 'payees', icon: '👤', title: 'Payees', desc: 'Who you paid / received from' },
+      { id: 'modes', icon: '💳', title: 'Payment modes', desc: 'UPI, card, cash…' },
+      { id: 'top', icon: '★', title: 'Top spends', desc: 'Largest transactions in period' },
+      { id: 'cashflow', icon: '📅', title: 'Cash-flow calendar', desc: 'Monthly · E / I / T per day' },
+      { id: 'transfers', icon: '⇄', title: 'Transfers', desc: 'Isolated from I/E totals' },
+      { id: 'compare', icon: '⇄⇄', title: 'Compare periods', desc: 'Pick two periods · side-by-side + net' },
+    ];
+
+    const EXP_TREE = [
+      { name: 'Food', icon: '🍽', amounts: [12400, 15200, 9800, 11000], counts: [18, 22, 14, 16], subs: [
+        { name: 'Groceries', amounts: [8200, 9100, 7000, 7500] },
+        { name: 'Dining out', amounts: [4200, 6100, 2800, 3500] },
+      ]},
+      { name: 'Travel', icon: '🚕', amounts: [8600, 4200, 5100, 3900], counts: [12, 8, 9, 7], subs: [
+        { name: 'Cab / auto', amounts: [5100, 2800, 3200, 2100] },
+        { name: 'Fuel', amounts: [3500, 1400, 1900, 1800] },
+      ]},
+      { name: 'Shopping', icon: '🛍', amounts: [5400, 7200, 3100, 8800], counts: [6, 9, 4, 11], subs: [
+        { name: 'Online', amounts: [4000, 5500, 2100, 6000] },
+        { name: 'Offline', amounts: [1400, 1700, 1000, 2800] },
+      ]},
+      { name: 'Bills', icon: '📄', amounts: [3200, 3200, 3200, 3200], counts: [3, 3, 3, 3], subs: [
+        { name: 'Internet', amounts: [999, 999, 999, 999] },
+        { name: 'Mobile', amounts: [401, 401, 401, 401] },
+        { name: 'Electricity', amounts: [1800, 1800, 1800, 1800] },
+      ]},
+      { name: 'Health', icon: '💊', amounts: [2800, 900, 450, 2100], counts: [4, 2, 1, 3], subs: [
+        { name: 'Pharmacy', amounts: [800, 400, 200, 600] },
+        { name: 'Clinic', amounts: [2000, 500, 250, 1500] },
+      ]},
+      { name: 'Others', icon: '•', amounts: [900, 400, 1200, 600], counts: [2, 1, 3, 2], subs: [] },
+    ];
+
+    const INC_TREE = [
+      { name: 'Salary', icon: '💼', amounts: [85000, 85000, 85000, 82000], counts: [2, 2, 2, 2], subs: [
+        { name: 'Primary job', amounts: [80000, 80000, 80000, 78000] },
+        { name: 'Bonus', amounts: [5000, 5000, 5000, 4000] },
+      ]},
+      { name: 'Interest', icon: '📉', amounts: [1200, 1100, 1300, 900], counts: [1, 1, 1, 1], subs: [] },
+      { name: 'Freelance', icon: '💻', amounts: [8000, 0, 4500, 2000], counts: [2, 0, 1, 1], subs: [] },
+      { name: 'Refunds', icon: '↩', amounts: [450, 0, 890, 200], counts: [1, 0, 2, 1], subs: [] },
+      { name: 'Gifts', icon: '🎁', amounts: [0, 2000, 0, 500], counts: [0, 1, 0, 1], subs: [] },
+    ];
+
+    /** Per-account transfer volume (All accounts portfolio view = 0). */
+    const ACCOUNTS = [
+      { name: 'HDFC Salary', income: [82000, 80000, 81000, 78000], expense: [18200, 21000, 16500, 19000], transfer: [20000, 15000, 8000, 12000], incomeCount: [2, 2, 2, 2], expenseCount: [24, 28, 20, 22], transferCount: [2, 2, 1, 2], scale: 0.55 },
+      { name: 'SBI Savings', income: [3200, 4100, 2800, 3500], expense: [6400, 5200, 7100, 4800], transfer: [5000, 3000, 2000, 4000], incomeCount: [2, 3, 2, 2], expenseCount: [8, 7, 9, 6], transferCount: [1, 1, 1, 1], scale: 0.2 },
+      { name: 'Cash', income: [500, 0, 200, 0], expense: [2100, 1800, 2400, 1600], transfer: [0, 2000, 1000, 0], incomeCount: [1, 0, 1, 0], expenseCount: [5, 4, 6, 4], transferCount: [0, 1, 1, 0], scale: 0.08 },
+      { name: 'ICICI Credit', income: [0, 0, 0, 0], expense: [9800, 7200, 5400, 11000], transfer: [0, 0, 0, 0], incomeCount: [0, 0, 0, 0], expenseCount: [7, 5, 4, 8], transferCount: [0, 0, 0, 0], scale: 0.12 },
+      { name: 'Paytm Wallet', income: [0, 200, 0, 100], expense: [1450, 900, 1100, 800], transfer: [0, 0, 0, 0], incomeCount: [0, 1, 0, 1], expenseCount: [6, 4, 5, 3], transferCount: [0, 0, 0, 0], scale: 0.03 },
+      { name: 'Axis FD interest', income: [900, 900, 900, 900], expense: [0, 0, 0, 0], transfer: [0, 0, 0, 0], incomeCount: [1, 1, 1, 1], expenseCount: [0, 0, 0, 0], transferCount: [0, 0, 0, 0], scale: 0.02 },
+    ];
+
+    const CAL_AUG = {
+      1: { e: 2450, i: 0, t: 0 }, 2: { e: 680, i: 0, t: 20000 }, 3: { e: 320, i: 85000, t: 0 },
+      5: { e: 1890, i: 0, t: 0 }, 6: { e: 450, i: 0, t: 5000 }, 7: { e: 2100, i: 0, t: 0 },
+      8: { e: 999, i: 0, t: 0 }, 9: { e: 120, i: 450, t: 0 }, 11: { e: 3400, i: 0, t: 0 },
+      12: { e: 780, i: 0, t: 0 }, 13: { e: 210, i: 1200, t: 0 }, 15: { e: 1800, i: 0, t: 0 },
+      16: { e: 560, i: 0, t: 0 }, 17: { e: 90, i: 0, t: 0 }, 18: { e: 0, i: 8000, t: 0 },
+      19: { e: 1450, i: 0, t: 0 }, 20: { e: 2200, i: 0, t: 0 }, 22: { e: 670, i: 0, t: 0 },
+      23: { e: 310, i: 0, t: 0 }, 24: { e: 401, i: 0, t: 0 }, 26: { e: 5200, i: 0, t: 0 },
+      27: { e: 880, i: 0, t: 0 }, 28: { e: 150, i: 0, t: 0 }, 30: { e: 2100, i: 0, t: 0 }, 31: { e: 640, i: 0, t: 0 },
+    };
+    const CAL_JUL = {
+      1: { e: 1800, i: 0, t: 0 }, 5: { e: 920, i: 0, t: 10000 }, 8: { e: 4500, i: 0, t: 0 },
+      10: { e: 300, i: 85000, t: 0 }, 12: { e: 1600, i: 0, t: 0 }, 15: { e: 999, i: 0, t: 0 },
+      18: { e: 2700, i: 0, t: 5000 }, 22: { e: 1100, i: 1100, t: 0 }, 25: { e: 6800, i: 0, t: 0 },
+      28: { e: 400, i: 0, t: 0 }, 31: { e: 2200, i: 0, t: 0 },
+    };
+    const CAL_SEP = {
+      1: { e: 500, i: 0, t: 0 }, 2: { e: 0, i: 85000, t: 0 }, 5: { e: 3200, i: 0, t: 0 },
+      8: { e: 780, i: 0, t: 0 }, 12: { e: 1500, i: 0, t: 8000 }, 15: { e: 999, i: 0, t: 0 },
+      20: { e: 4100, i: 0, t: 0 }, 25: { e: 260, i: 2000, t: 0 }, 28: { e: 1900, i: 0, t: 0 },
+    };
+    const CAL_MONTHS = [
+      { key: '2025-07', title: 'July 2025', days: 31, startDow: 2, data: CAL_JUL },
+      { key: '2025-08', title: 'August 2025', days: 31, startDow: 5, data: CAL_AUG },
+      { key: '2025-09', title: 'September 2025', days: 30, startDow: 1, data: CAL_SEP },
+    ];
+
+    const TOP_SPENDS = [
+      { title: 'Landlord', sub: 'Rent · HDFC', amt: -18000, date: '1 Aug' },
+      { title: 'Big Bazaar', sub: 'Food · Groceries', amt: -2450, date: '2 Aug' },
+      { title: 'HP Petrol', sub: 'Travel · Fuel', amt: -2100, date: '30 Jul' },
+      { title: 'Apollo Clinic', sub: 'Health · Clinic', amt: -2000, date: '11 Aug' },
+      { title: 'Amazon', sub: 'Shopping · Online', amt: -1890, date: '5 Aug' },
+      { title: 'Electricity board', sub: 'Bills', amt: -1800, date: '15 Aug' },
+    ];
+
+    const state = {
+      variant: 'A',
+      grain: 'Month',
+      account: 'All accounts',
+      typeFilter: 'ie',
+      flow: 'expense',
+      screen: 'overview', // overview | reportId | account-cats
+      focusAccount: null,
+      returnTo: 'overview',
+      expanded: new Set(['Food']),
+      bTab: 'overview',
+      calMonthIdx: 1,
+      compareA: 0,
+      compareB: 1,
+    };
+
+    function money(n) {
+      const abs = Math.abs(n);
+      const s = abs.toLocaleString('en-IN');
+      if (n < 0) return '−₹' + s;
+      if (n > 0) return '+₹' + s;
+      return '₹0';
+    }
+    function moneyAbs(n) { return '₹' + Math.abs(n).toLocaleString('en-IN'); }
+    function moneyShort(n) {
+      const a = Math.abs(n);
+      if (a >= 100000) return '₹' + (a / 100000).toFixed(1).replace(/\.0$/, '') + 'L';
+      if (a >= 1000) return '₹' + (a / 1000).toFixed(a >= 10000 ? 0 : 1).replace(/\.0$/, '') + 'k';
+      return '₹' + a;
+    }
+    function sum4(arr) { return arr.reduce((a, b) => a + b, 0); }
+    function periods() { return PERIODS[state.grain]; }
+    function selectedAccount() {
+      return ACCOUNTS.find((a) => a.name === state.account) || null;
+    }
+
+    function totalsFromTree(t) {
+      const per = [0, 0, 0, 0];
+      t.forEach((c) => c.amounts.forEach((v, i) => { per[i] += v; }));
+      return per;
+    }
+    function countsFromTree(t) {
+      const per = [0, 0, 0, 0];
+      t.forEach((c) => (c.counts || [0, 0, 0, 0]).forEach((v, i) => { per[i] += v; }));
+      return per;
+    }
+
+    /** Scale global tree for a single account (fake). */
+    function scopedTree(base, scale) {
+      return base.map((c) => ({
+        ...c,
+        amounts: c.amounts.map((a) => Math.round(a * scale)),
+        counts: (c.counts || []).map((n) => Math.max(0, Math.round(n * scale))),
+        subs: (c.subs || []).map((s) => ({
+          ...s,
+          amounts: s.amounts.map((a) => Math.round(a * scale)),
+        })),
+      }));
+    }
+
+    function activeTree() {
+      const base = state.flow === 'expense' ? EXP_TREE : INC_TREE;
+      if (state.screen === 'account-cats' && state.focusAccount) {
+        const acct = ACCOUNTS.find((a) => a.name === state.focusAccount);
+        return scopedTree(base, acct ? acct.scale : 0.2);
+      }
+      if (state.account !== 'All accounts') {
+        const acct = selectedAccount();
+        return scopedTree(base, acct ? acct.scale : 0.2);
+      }
+      return base;
+    }
+
+    function overviewTotals() {
+      const acct = selectedAccount();
+      if (acct) {
+        return {
+          income: acct.income,
+          expense: acct.expense,
+          transfer: acct.transfer,
+          incomeCount: acct.incomeCount,
+          expenseCount: acct.expenseCount,
+          transferCount: acct.transferCount,
+        };
+      }
+      // All accounts: I/E sum across accounts; transfer portfolio = 0
+      const income = [0, 0, 0, 0];
+      const expense = [0, 0, 0, 0];
+      const incomeCount = [0, 0, 0, 0];
+      const expenseCount = [0, 0, 0, 0];
+      ACCOUNTS.forEach((a) => {
+        a.income.forEach((v, i) => { income[i] += v; });
+        a.expense.forEach((v, i) => { expense[i] += v; });
+        a.incomeCount.forEach((v, i) => { incomeCount[i] += v; });
+        a.expenseCount.forEach((v, i) => { expenseCount[i] += v; });
+      });
+      return {
+        income,
+        expense,
+        transfer: [0, 0, 0, 0],
+        incomeCount,
+        expenseCount,
+        transferCount: [0, 0, 0, 0],
+      };
+    }
+
+    function qsVariant() {
+      const v = new URLSearchParams(location.search).get('variant');
+      if (v && VARIANTS.some((x) => x.key === v)) state.variant = v;
+    }
+    function setVariant(key) {
+      state.variant = key;
+      state.screen = 'overview';
+      state.focusAccount = null;
+      const url = new URL(location.href);
+      url.searchParams.set('variant', key);
+      history.replaceState(null, '', url);
+      render();
+    }
+    function cycleVariant(dir) {
+      const i = VARIANTS.findIndex((v) => v.key === state.variant);
+      setVariant(VARIANTS[(i + dir + VARIANTS.length) % VARIANTS.length].key);
+    }
+
+    function typeFilterHtml() {
+      const items = [
+        { id: 'ie', label: 'I + E', cls: 'on-ie' },
+        { id: 'income', label: 'Income', cls: 'on-income' },
+        { id: 'expense', label: 'Expense', cls: 'on-expense' },
+        { id: 'transfer', label: 'Transfer', cls: 'on-transfer' },
+      ];
+      return `<div class="type-filter">
+        ${items.map((x) => `
+          <button type="button" class="${state.typeFilter === x.id ? x.cls : ''}" data-type="${x.id}">${x.label}</button>
+        `).join('')}
+      </div>`;
+    }
+
+    function windowHintHtml() {
+      const cols = periods();
+      return `<div class="window-hint">Last 4 ${state.grain.toLowerCase()}s · newest → oldest · ${cols[0].range} … ${cols[3].range}</div>`;
+    }
+
+    function renderChrome({ showTypeFilter, showFlow }) {
+      const grains = GRAINS.map((g) =>
+        `<button type="button" class="${state.grain === g ? 'on' : ''}" data-grain="${g}">${g}</button>`
+      ).join('');
+      const flow = showFlow
+        ? `<div class="flow-toggle">
+            <button type="button" class="${state.flow === 'expense' ? 'on expense' : ''}" data-flow="expense">Expense</button>
+            <button type="button" class="${state.flow === 'income' ? 'on income' : ''}" data-flow="income">Income</button>
+          </div>`
+        : '';
+      return `
+        <div class="seg">${grains}</div>
+        ${windowHintHtml()}
+        <div class="chrome-row">
+          <select class="select-like" id="accountSel">
+            <option ${state.account === 'All accounts' ? 'selected' : ''}>All accounts</option>
+            ${ACCOUNTS.map((a) => `<option ${state.account === a.name ? 'selected' : ''}>${a.name}</option>`).join('')}
+          </select>
+          ${flow}
+        </div>
+        ${showTypeFilter ? typeFilterHtml() : ''}`;
+    }
+
+    function renderTabBar() {
+      return [
+        { label: 'Home', ico: '⌂' },
+        { label: 'Txns', ico: '☰' },
+        { label: 'Analysis', ico: '▥', active: true },
+        { label: 'Settings', ico: '⚙' },
+      ].map((t) => `
+        <div class="tab-pill ${t.active ? 'active' : ''}">
+          <span class="ico">${t.ico}</span>${t.label}
+        </div>`).join('');
+    }
+
+    function overviewCardsHtml() {
+      const t = overviewTotals();
+      const p0 = periods()[0];
+      const net = t.income[0] - t.expense[0];
+      const all = state.account === 'All accounts';
+
+      const cards = `
+        <div class="grid3">
+          <div class="stat">
+            <div class="lbl">Income</div>
+            <div class="val pos">${moneyAbs(t.income[0])} <span class="cnt">(${t.incomeCount[0]})</span></div>
+            <div class="delta">${p0.label}</div>
+          </div>
+          <div class="stat">
+            <div class="lbl">Expense</div>
+            <div class="val neg">${moneyAbs(t.expense[0])} <span class="cnt">(${t.expenseCount[0]})</span></div>
+            <div class="delta">${p0.label}</div>
+          </div>
+          <div class="stat">
+            <div class="lbl">Transfer</div>
+            <div class="val xfer">${moneyAbs(t.transfer[0])} <span class="cnt">(${t.transferCount[0]})</span></div>
+            <div class="delta">${all ? 'All accts · net 0' : p0.label}</div>
+          </div>
+        </div>
+        <div class="stat" style="margin-top:8px">
+          <div class="lbl">Net (I − E) · transfers never mixed in</div>
+          <div class="val ${net >= 0 ? 'pos' : 'neg'}">${money(net)}</div>
+          <div class="delta">${p0.range} · ${state.account}</div>
+        </div>`;
+
+      const tf = state.typeFilter;
+      const grainWord = state.grain.toLowerCase();
+
+      let lists = '';
+      if (tf !== 'transfer') {
+        const tree = tf === 'income' ? INC_TREE : EXP_TREE;
+        const cats = [...tree].map((c) => ({
+          name: c.name, icon: c.icon, amt: c.amounts[0],
+        })).sort((a, b) => b.amt - a.amt).slice(0, 5);
+        lists += `
+          <div class="section-label">Top 5 ${tf === 'income' ? 'income' : 'expense'} categories <span>${p0.label}</span></div>
+          <div class="rank-card">
+            ${cats.map((c, i) => `
+              <div class="rank-row" data-open-sheet="1" data-sheet-title="${c.name}">
+                <div class="n">${i + 1}</div>
+                <div><div class="t">${c.icon} ${c.name}</div></div>
+                <div class="amt ${tf === 'income' ? 'pos' : 'neg'}">${moneyAbs(c.amt)}</div>
+              </div>`).join('')}
+          </div>`;
+
+        const changes = [...tree].map((c) => ({
+          name: c.name, icon: c.icon,
+          delta: c.amounts[0] - c.amounts[1],
+          abs: Math.abs(c.amounts[0] - c.amounts[1]),
+        })).sort((a, b) => b.abs - a.abs).slice(0, 5);
+        lists += `
+          <div class="section-label">Top 5 biggest changes <span>vs prior ${grainWord}</span></div>
+          <div class="rank-card">
+            ${changes.map((c, i) => `
+              <div class="rank-row">
+                <div class="n">${i + 1}</div>
+                <div><div class="t">${c.icon} ${c.name}</div>
+                  <div class="s">${c.delta >= 0 ? 'up' : 'down'} vs prior</div></div>
+                <div class="amt ${c.delta >= 0 ? (tf === 'income' ? 'pos' : 'neg') : (tf === 'income' ? 'neg' : 'pos')}">${c.delta >= 0 ? '↑' : '↓'} ${moneyAbs(c.delta)}</div>
+              </div>`).join('')}
+          </div>`;
+      }
+
+      lists += `
+        <div class="section-label">Accounts <span>all · tap → categories for that account</span></div>
+        ${ACCOUNTS.map((a) => accountCardHtml(a)).join('')}`;
+
+      return cards + typeFilterHtml() + lists;
+    }
+
+    function accountCardHtml(a) {
+      const all = state.account === 'All accounts';
+      // When global filter is All accounts, show this account's own transfer; when filtered to one account in chrome, still show each card's numbers
+      return `
+        <button type="button" class="acct-card" data-account-cats="${a.name}">
+          <div class="name">${a.name}</div>
+          <div class="grid3">
+            <div><div class="mini-lbl">Income</div><div class="mini-val pos">${moneyShort(a.income[0])} <span style="color:var(--muted);font-weight:600">(${a.incomeCount[0]})</span></div></div>
+            <div><div class="mini-lbl">Expense</div><div class="mini-val neg">${moneyShort(a.expense[0])} <span style="color:var(--muted);font-weight:600">(${a.expenseCount[0]})</span></div></div>
+            <div><div class="mini-lbl">Transfer</div><div class="mini-val xfer">${moneyShort(a.transfer[0])} <span style="color:var(--muted);font-weight:600">(${a.transferCount[0]})</span></div></div>
+          </div>
+          <div class="hint">View categories for this account ›</div>
+        </button>`;
+    }
+
+    function galleryHtml() {
+      return `
+        <div class="section-label">Reports</div>
+        <div class="gallery">
+          ${REPORTS.map((r) => `
+            <button type="button" class="g-card" data-report="${r.id}">
+              <div class="g-ico">${r.icon}</div>
+              <div><div class="t">${r.title}</div><div class="d">${r.desc}</div></div>
+              <span class="chev">›</span>
+            </button>`).join('')}
+        </div>`;
+    }
+
+    function matrixHtml(opts = {}) {
+      const cols = periods();
+      const data = activeTree();
+      const scopeNote = opts.account
+        ? `<p style="font-size:11px;color:var(--primary-bright);margin-bottom:8px;font-weight:600">Scoped to <strong>${opts.account}</strong> only</p>`
+        : '';
+      const head = `
+        <tr>
+          <th class="lbl">${state.flow === 'expense' ? 'Category' : 'Income cat'}</th>
+          ${cols.map((c) => `<th>${c.label}<span class="subh">${c.range}</span></th>`).join('')}
+          <th class="tot">Total</th>
+        </tr>`;
+      const rows = data.map((cat) => {
+        const open = state.expanded.has(cat.name);
+        const chev = cat.subs.length
+          ? `<button type="button" class="exp-btn" data-expand="${cat.name}">${open ? '▼' : '▶'}</button>`
+          : `<span class="exp-btn" style="visibility:hidden">·</span>`;
+        const catRow = `
+          <tr class="cat">
+            <td class="lbl">${chev}${cat.icon} ${cat.name}</td>
+            ${cat.amounts.map((a, i) => cellHtml(cat.name, null, a, cols[i].label)).join('')}
+            <td class="tot">${moneyAbs(sum4(cat.amounts))}</td>
+          </tr>`;
+        const subRows = open ? cat.subs.map((s) => `
+          <tr class="sub">
+            <td class="lbl">${s.name}</td>
+            ${s.amounts.map((a, i) => cellHtml(cat.name, s.name, a, cols[i].label)).join('')}
+            <td class="tot">${moneyAbs(sum4(s.amounts))}</td>
+          </tr>`).join('') : '';
+        return catRow + subRows;
+      }).join('');
+      return `
+        ${scopeNote}
+        <div class="matrix-wrap">
+          <div class="matrix-scroll">
+            <table class="matrix">
+              <thead>${head}</thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>
+        </div>
+        <p style="font-size:11px;color:var(--muted);margin-top:8px">Larger cells for easier taps. Newest → oldest columns.</p>`;
+    }
+
+    function cellHtml(cat, sub, amount, periodLabel) {
+      if (!amount) return `<td class="zero">—</td>`;
+      const cls = state.flow === 'expense' ? 'neg' : 'pos';
+      return `<td class="cell ${cls}" data-cat="${cat}" data-sub="${sub || ''}" data-period="${periodLabel}">${moneyAbs(amount)}</td>`;
+    }
+
+    function trendsHtml() {
+      const t = overviewTotals();
+      const max = Math.max(...t.income, ...t.expense, ...t.transfer, 1);
+      return `
+        <p style="font-size:11px;color:var(--muted);margin-bottom:10px">Always shows Income, Expense, and Transfer for the last 4 periods. Transfer is ₹0 when All accounts is selected.</p>
+        <div class="bars">
+          ${periods().map((p, i) => `
+            <div>
+              <div style="font-size:12px;font-weight:700;margin-bottom:2px">${p.label}</div>
+              <div style="font-size:10px;color:var(--muted);margin-bottom:6px">${p.range}</div>
+              <div class="bar-row"><span class="n">Income</span>
+                <div class="bar-track"><div class="bar-fill inc" style="width:${(t.income[i]/max)*100}%"></div></div>
+                <span class="a pos">${moneyAbs(t.income[i])}</span></div>
+              <div class="bar-row"><span class="n">Expense</span>
+                <div class="bar-track"><div class="bar-fill exp" style="width:${(t.expense[i]/max)*100}%"></div></div>
+                <span class="a neg">${moneyAbs(t.expense[i])}</span></div>
+              <div class="bar-row"><span class="n">Transfer</span>
+                <div class="bar-track"><div class="bar-fill xfer" style="width:${(t.transfer[i]/max)*100}%"></div></div>
+                <span class="a xfer">${moneyAbs(t.transfer[i])}</span></div>
+            </div>`).join('')}
+        </div>`;
+    }
+
+    function accountsReportHtml() {
+      return `
+        <div class="section-label">All accounts <span>tap a card → category matrix for that account</span></div>
+        ${ACCOUNTS.map((a) => accountCardHtml(a)).join('')}`;
+    }
+
+    function compareHtml() {
+      const cols = periods();
+      const t = overviewTotals();
+      const a = state.compareA;
+      const b = state.compareB;
+      const rows = [
+        { name: 'Income', va: t.income[a], vb: t.income[b], cls: 'pos' },
+        { name: 'Expense', va: t.expense[a], vb: t.expense[b], cls: 'neg' },
+        { name: 'Transfer', va: t.transfer[a], vb: t.transfer[b], cls: 'xfer' },
+        { name: 'Net (I − E)', va: t.income[a] - t.expense[a], vb: t.income[b] - t.expense[b], cls: 'neu' },
+      ];
+      return `
+        <p style="font-size:12px;color:var(--soft);margin-bottom:10px;line-height:1.4">
+          Pick <strong>two periods</strong> from the current grain’s last 4. See amounts side by side, then the difference (P1 − P2).
+        </p>
+        <div class="compare-pick">
+          <div>
+            <label>Period 1</label>
+            <select class="select-like" id="cmpA">
+              ${cols.map((c, i) => `<option value="${i}" ${a === i ? 'selected' : ''}>${c.label} · ${c.range}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label>Period 2</label>
+            <select class="select-like" id="cmpB">
+              ${cols.map((c, i) => `<option value="${i}" ${b === i ? 'selected' : ''}>${c.label} · ${c.range}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+        <table class="compare-table">
+          <thead>
+            <tr>
+              <th></th>
+              <th>P1<br><span style="font-weight:600">${cols[a].label}</span></th>
+              <th>P2<br><span style="font-weight:600">${cols[b].label}</span></th>
+              <th>Net<br><span style="font-weight:600">P1 − P2</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows.map((r) => {
+              const diff = r.va - r.vb;
+              return `<tr>
+                <td>${r.name}</td>
+                <td class="${r.cls}">${r.name === 'Net (I − E)' ? money(r.va) : moneyAbs(r.va)}</td>
+                <td class="${r.cls}">${r.name === 'Net (I − E)' ? money(r.vb) : moneyAbs(r.vb)}</td>
+                <td class="${diff === 0 ? 'neu' : diff > 0 ? 'pos' : 'neg'}">${money(diff)}</td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+        <div class="section-label" style="margin-top:14px">Category spend · side by side</div>
+        <table class="compare-table">
+          <thead><tr><th>Category</th><th>P1</th><th>P2</th><th>Net</th></tr></thead>
+          <tbody>
+            ${EXP_TREE.map((c) => {
+              const d = c.amounts[a] - c.amounts[b];
+              return `<tr>
+                <td>${c.icon} ${c.name}</td>
+                <td class="neg">${moneyAbs(c.amounts[a])}</td>
+                <td class="neg">${moneyAbs(c.amounts[b])}</td>
+                <td class="${d === 0 ? 'neu' : d > 0 ? 'neg' : 'pos'}">${money(d)}</td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>`;
+    }
+
+    function calendarHtml() {
+      const m = CAL_MONTHS[state.calMonthIdx];
+      const weekdays = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+      const startMon = (m.startDow + 6) % 7;
+      const cells = [];
+      for (let i = 0; i < startMon; i++) cells.push({ empty: true });
+      for (let d = 1; d <= m.days; d++) {
+        const flow = m.data[d] || { e: 0, i: 0, t: 0 };
+        cells.push({ empty: false, d, ...flow, today: m.key === '2025-08' && d === 2 });
+      }
+      return `
+        <div class="cal-nav">
+          <button type="button" id="calPrev" ${state.calMonthIdx === 0 ? 'disabled style="opacity:.35"' : ''}>‹</button>
+          <div style="text-align:center">
+            <div class="month">${m.title}</div>
+            <div class="sub">Monthly cash flow · E / I / T per day</div>
+          </div>
+          <button type="button" id="calNext" ${state.calMonthIdx === CAL_MONTHS.length - 1 ? 'disabled style="opacity:.35"' : ''}>›</button>
+        </div>
+        <div class="cal-weekdays">${weekdays.map((w) => `<span>${w}</span>`).join('')}</div>
+        <div class="cal-grid">
+          ${cells.map((c) => {
+            if (c.empty) return `<div class="cal-cell empty"></div>`;
+            const lines = [];
+            if (c.e) lines.push(`<div class="ln neg">E ${moneyShort(c.e)}</div>`);
+            if (c.i) lines.push(`<div class="ln pos">I ${moneyShort(c.i)}</div>`);
+            if (c.t) lines.push(`<div class="ln xfer">T ${moneyShort(c.t)}</div>`);
+            if (!lines.length) lines.push(`<div class="ln" style="color:var(--muted)">—</div>`);
+            return `<div class="cal-cell ${c.today ? 'today' : ''}" data-cal-day="${c.d}" data-cal-month="${m.title}">
+              <div class="d">${c.d}</div>${lines.join('')}
+            </div>`;
+          }).join('')}
+        </div>
+        <div class="cal-legend">
+          <span><i class="neg">E</i> Expense</span>
+          <span><i class="pos">I</i> Income</span>
+          <span><i class="xfer">T</i> Transfer</span>
+        </div>`;
+    }
+
+    function simpleRankHtml(items, cls) {
+      const max = Math.max(...items.map((x) => x.amt), 1);
+      const fill = cls === 'pos' ? 'inc' : 'exp';
+      return `<div class="bars">${items.map((x) => `
+        <div class="bar-row" style="grid-template-columns: 1fr 1.2fr 70px">
+          <span class="n" style="color:var(--text)">${x.name}</span>
+          <div class="bar-track"><div class="bar-fill ${fill}" style="width:${(x.amt/max)*100}%"></div></div>
+          <span class="a ${cls}">${moneyAbs(x.amt)}</span>
+        </div>`).join('')}</div>`;
+    }
+
+    function reportBody(id) {
+      switch (id) {
+        case 'categories': return matrixHtml();
+        case 'trends': return trendsHtml();
+        case 'accounts': return accountsReportHtml();
+        case 'tags': return simpleRankHtml([
+          { name: 'family', amt: 9200 }, { name: 'work', amt: 4100 }, { name: 'health', amt: 2800 },
+          { name: 'travel', amt: 2100 }, { name: 'subscriptions', amt: 1499 },
+        ], 'neg');
+        case 'payees': return simpleRankHtml([
+          { name: 'Landlord', amt: 18000 }, { name: 'Amazon', amt: 5400 }, { name: 'Swiggy', amt: 3200 },
+          { name: 'HP Petrol', amt: 2100 }, { name: 'Big Bazaar', amt: 2450 },
+        ], 'neg');
+        case 'modes': return simpleRankHtml([
+          { name: 'UPI', amt: 15600 }, { name: 'Card', amt: 9800 }, { name: 'Net banking', amt: 4000 },
+          { name: 'Cash', amt: 2100 }, { name: 'Wallet', amt: 1450 },
+        ], 'neg');
+        case 'top': return `
+          <div class="section-label">Top spends <span>largest transactions · ${periods()[0].label} · ${periods()[0].range}</span></div>
+          ${TOP_SPENDS.map((t) => `
+            <div class="list-row" data-open-sheet="1" data-sheet-title="${t.title}">
+              <div class="meta"><div class="t">${t.title}</div><div class="s">${t.sub} · ${t.date}</div></div>
+              <div class="amt neg">${money(t.amt)}</div>
+            </div>`).join('')}`;
+        case 'cashflow': return calendarHtml();
+        case 'transfers': {
+          const t = overviewTotals();
+          return `
+            <div class="stat"><div class="lbl">Transfer volume · ${periods()[0].label}</div>
+              <div class="val xfer">${moneyAbs(t.transfer[0])} <span class="cnt" style="font-size:12px;color:var(--muted)">(${t.transferCount[0]})</span></div>
+              <div class="delta">${state.account === 'All accounts' ? 'All accounts → ₹0 (moves cancel at portfolio level)' : periods()[0].range}</div></div>
+            <div class="list-row"><div class="meta"><div class="t">HDFC → SBI</div><div class="s">2 Aug</div></div><div class="amt neu">₹20,000</div></div>
+            <div class="list-row"><div class="meta"><div class="t">SBI → Cash</div><div class="s">6 Aug</div></div><div class="amt neu">₹5,000</div></div>`;
+        }
+        case 'compare': return compareHtml();
+        default: return '';
+      }
+    }
+
+    function needsFlow(id) {
+      return ['categories', 'tags', 'payees', 'modes', 'top', 'account-cats'].includes(id);
+    }
+
+    function renderA() {
+      if (state.screen === 'overview') {
+        document.getElementById('header').innerHTML =
+          `<div class="eyebrow">EXPENSE MANAGER</div><div class="title-row"><div class="title">Analysis</div></div>`;
+        // Type filter lives in the overview body (once) — not duplicated in chrome
+        document.getElementById('chrome').innerHTML = renderChrome({ showTypeFilter: false, showFlow: false });
+        document.getElementById('scroll').innerHTML = overviewCardsHtml() + galleryHtml();
+        return;
+      }
+      if (state.screen === 'account-cats') {
+        document.getElementById('header').innerHTML =
+          `<button type="button" class="back-btn" id="backBtn">‹ Accounts</button>
+           <div class="title-row"><div class="title">${state.focusAccount}</div></div>`;
+        document.getElementById('chrome').innerHTML = renderChrome({ showTypeFilter: false, showFlow: true });
+        document.getElementById('scroll').innerHTML = matrixHtml({ account: state.focusAccount });
+        return;
+      }
+      const report = REPORTS.find((r) => r.id === state.screen);
+      document.getElementById('header').innerHTML =
+        `<button type="button" class="back-btn" id="backBtn">‹ Overview</button>
+         <div class="title-row"><div class="title">${report.title}</div></div>`;
+      document.getElementById('chrome').innerHTML = renderChrome({
+        showTypeFilter: false,
+        showFlow: needsFlow(state.screen),
+      });
+      document.getElementById('scroll').innerHTML = reportBody(state.screen);
+    }
+
+    function renderB() {
+      document.getElementById('header').innerHTML =
+        `<div class="eyebrow">EXPENSE MANAGER</div><div class="title-row"><div class="title">Analysis</div></div>`;
+      if (state.screen === 'account-cats') {
+        document.getElementById('chrome').innerHTML = renderChrome({ showTypeFilter: false, showFlow: true });
+        document.getElementById('scroll').innerHTML =
+          `<button type="button" class="back-btn" id="backBtn" style="margin-bottom:8px">‹ Back</button>` +
+          matrixHtml({ account: state.focusAccount });
+        return;
+      }
+      document.getElementById('chrome').innerHTML = renderChrome({
+        showTypeFilter: false,
+        showFlow: needsFlow(state.bTab),
+      }) + `
+        <div class="report-tabs">
+          <button type="button" class="${state.bTab === 'overview' ? 'on' : ''}" data-btab="overview">Overview</button>
+          ${REPORTS.map((r) => `
+            <button type="button" class="${state.bTab === r.id ? 'on' : ''}" data-btab="${r.id}">${r.title}</button>
+          `).join('')}
+        </div>`;
+      document.getElementById('scroll').innerHTML =
+        state.bTab === 'overview' ? overviewCardsHtml() : reportBody(state.bTab);
+    }
+
+    function renderC() {
+      document.getElementById('header').innerHTML =
+        `<div class="eyebrow">EXPENSE MANAGER</div><div class="title-row"><div class="title">Analysis</div></div>`;
+      if (state.screen === 'account-cats') {
+        document.getElementById('chrome').innerHTML = renderChrome({ showTypeFilter: false, showFlow: true });
+        document.getElementById('scroll').innerHTML =
+          `<button type="button" class="back-btn" id="backBtn" style="margin-bottom:8px">‹ Back</button>` +
+          matrixHtml({ account: state.focusAccount });
+        return;
+      }
+      document.getElementById('chrome').innerHTML = renderChrome({ showTypeFilter: false, showFlow: true });
+      document.getElementById('scroll').innerHTML = `
+        ${overviewCardsHtml()}
+        <div class="section-label">Category matrix</div>
+        ${matrixHtml()}
+        <div class="section-label">Trends (I + E + T)</div>
+        ${trendsHtml()}
+        <div class="section-label">Cash-flow calendar</div>
+        ${calendarHtml()}
+      `;
+    }
+
+    function render() {
+      const v = VARIANTS.find((x) => x.key === state.variant);
+      document.getElementById('varLabel').textContent = `${v.key} — ${v.name}`;
+      document.getElementById('tabbar').innerHTML = renderTabBar();
+      if (state.variant === 'A') renderA();
+      else if (state.variant === 'B') renderB();
+      else renderC();
+      bind();
+    }
+
+    function openSheet(title, subtitle, list) {
+      const rows = list || [
+        { title: 'Sample txn', sub: 'Matched filter', amt: -500, date: '1 Aug' },
+        { title: 'Another txn', sub: 'Matched filter', amt: -1200, date: '28 Jul' },
+      ];
+      document.getElementById('sheetHead').innerHTML = `<h3>${title}</h3><p>${subtitle || state.account}</p>`;
+      document.getElementById('sheetBody').innerHTML = rows.map((t) => `
+        <div class="list-row">
+          <div class="meta"><div class="t">${t.title}</div><div class="s">${t.sub} · ${t.date}</div></div>
+          <div class="amt ${t.amt < 0 ? 'neg' : 'pos'}">${money(t.amt)}</div>
+        </div>`).join('');
+      document.getElementById('backdrop').classList.add('show');
+      document.getElementById('sheet').classList.add('show');
+    }
+    function closeSheet() {
+      document.getElementById('backdrop').classList.remove('show');
+      document.getElementById('sheet').classList.remove('show');
+    }
+
+    function bind() {
+      document.querySelectorAll('[data-grain]').forEach((el) => {
+        el.onclick = () => { state.grain = el.dataset.grain; render(); };
+      });
+      const acc = document.getElementById('accountSel');
+      if (acc) acc.onchange = () => { state.account = acc.value; render(); };
+      document.querySelectorAll('[data-flow]').forEach((el) => {
+        el.onclick = () => { state.flow = el.dataset.flow; render(); };
+      });
+      document.querySelectorAll('[data-type]').forEach((el) => {
+        el.onclick = () => { state.typeFilter = el.dataset.type; render(); };
+      });
+      document.querySelectorAll('[data-report]').forEach((el) => {
+        el.onclick = () => {
+          state.screen = el.dataset.report;
+          state.focusAccount = null;
+          render();
+        };
+      });
+      document.querySelectorAll('[data-account-cats]').forEach((el) => {
+        el.onclick = () => {
+          state.focusAccount = el.dataset.accountCats;
+          state.returnTo = (state.screen === 'accounts' || state.bTab === 'accounts') ? 'accounts' : 'overview';
+          state.screen = 'account-cats';
+          state.flow = 'expense';
+          render();
+        };
+      });
+      const back = document.getElementById('backBtn');
+      if (back) back.onclick = () => {
+        if (state.screen === 'account-cats') {
+          state.screen = state.returnTo === 'accounts' ? 'accounts' : 'overview';
+          if (state.variant !== 'A') state.bTab = state.returnTo === 'accounts' ? 'accounts' : 'overview';
+          state.focusAccount = null;
+        } else {
+          state.screen = 'overview';
+        }
+        render();
+      };
+      document.querySelectorAll('[data-expand]').forEach((el) => {
+        el.onclick = (e) => {
+          e.stopPropagation();
+          const n = el.dataset.expand;
+          if (state.expanded.has(n)) state.expanded.delete(n);
+          else state.expanded.add(n);
+          render();
+        };
+      });
+      document.querySelectorAll('td.cell').forEach((el) => {
+        el.onclick = () => openSheet(
+          `${el.dataset.cat}${el.dataset.sub ? ' · ' + el.dataset.sub : ''}`,
+          `${state.flow === 'expense' ? 'Expense' : 'Income'} · ${el.dataset.period} · ${state.focusAccount || state.account}`,
+        );
+      });
+      document.querySelectorAll('[data-open-sheet]').forEach((el) => {
+        el.onclick = () => openSheet(el.dataset.sheetTitle || 'Transactions', `${periods()[0].label} · ${periods()[0].range}`);
+      });
+      document.querySelectorAll('[data-btab]').forEach((el) => {
+        el.onclick = () => {
+          state.bTab = el.dataset.btab;
+          state.screen = 'overview';
+          state.focusAccount = null;
+          render();
+        };
+      });
+      const cmpA = document.getElementById('cmpA');
+      const cmpB = document.getElementById('cmpB');
+      if (cmpA) cmpA.onchange = () => { state.compareA = Number(cmpA.value); render(); };
+      if (cmpB) cmpB.onchange = () => { state.compareB = Number(cmpB.value); render(); };
+      const calPrev = document.getElementById('calPrev');
+      const calNext = document.getElementById('calNext');
+      if (calPrev) calPrev.onclick = () => { if (state.calMonthIdx > 0) { state.calMonthIdx--; render(); } };
+      if (calNext) calNext.onclick = () => { if (state.calMonthIdx < CAL_MONTHS.length - 1) { state.calMonthIdx++; render(); } };
+      document.querySelectorAll('[data-cal-day]').forEach((el) => {
+        el.onclick = () => openSheet(`${el.dataset.calMonth} · day ${el.dataset.calDay}`, 'E / I / T for this day');
+      });
+      document.getElementById('backdrop').onclick = closeSheet;
+    }
+
+    document.getElementById('prevVar').onclick = () => cycleVariant(-1);
+    document.getElementById('nextVar').onclick = () => cycleVariant(1);
+    document.addEventListener('keydown', (e) => {
+      const tag = (e.target && e.target.tagName) || '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target.isContentEditable) return;
+      if (e.key === 'ArrowLeft') cycleVariant(-1);
+      if (e.key === 'ArrowRight') cycleVariant(1);
+      if (e.key === 'Escape') closeSheet();
+    });
+
+    qsVariant();
+    render();
+  </script>
+</body>
+</html>

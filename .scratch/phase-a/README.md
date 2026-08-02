@@ -114,6 +114,7 @@ From `/clean-maintainable-code` audit — prefactor **before** transactions so 0
 | [issues/15-full-backup-restore.md](issues/15-full-backup-restore.md) | — | Full backup + restore | implemented | `.embackup` |
 | [issues/16-transaction-attachments.md](issues/16-transaction-attachments.md) | Attachments | Transaction attachments | implemented | A01–A07 done |
 | [issues/17-excel-masters-import-export.md](issues/17-excel-masters-import-export.md) | — | Excel masters | implemented | Import masters + export Include masters |
+| [issues/18-analysis-hub.md](issues/18-analysis-hub.md) | C | Analysis tab + reports | ready-for-agent | Overview + gallery; cat matrix; calendar; compare; `prototype/analysis/` |
 
 ## Seams (testing / modules — PRD §6.3)
 
