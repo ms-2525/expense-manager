@@ -1,5 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Platform, StyleSheet, Text, View } from 'react-native';
+import Animated, {
+  FadeIn,
+  FadeOut,
+  LinearTransition,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppPressable } from '@/ui/components/AppPressable';
 
@@ -9,7 +14,11 @@ import {
   tabBarBottomLift,
   tabBarScrollPadding,
 } from '@/ui/components/tabBarLayout';
+import { motionDuration } from '@/ui/motion/tokens';
 import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
+
+/** Shared layout spring for active pill expand / collapse. */
+const PILL_LAYOUT = LinearTransition.duration(motionDuration.fade);
 
 /** @deprecated Import from tabBarLayout — kept for existing imports. */
 export { FLOATING_TAB_BAR_HEIGHT } from '@/ui/components/tabBarLayout';
@@ -183,12 +192,15 @@ export function FloatingTabBar({
             {/*
               Rim shell = white light hugging the border (works on Android too;
               pure shadowColor white often vanishes on elevation-only platforms).
+              layout= animates width when the active pill expands with its label.
             */}
-            <View
+            <Animated.View
+              layout={PILL_LAYOUT}
               style={[styles.rimShell, focused && styles.rimShellFocused]}
               collapsable={false}
             >
-              <View
+              <Animated.View
+                layout={PILL_LAYOUT}
                 style={[
                   styles.pillFace,
                   focused ? styles.pillFaceFocused : styles.pillFaceCollapsed,
@@ -198,15 +210,17 @@ export function FloatingTabBar({
                 <Ionicons name={iconName} size={ICON_SIZE} color={labelColor} />
                 {/* Active only: label. Inactive: icon-only chip. */}
                 {focused ? (
-                  <Text
+                  <Animated.Text
+                    entering={FadeIn.duration(motionDuration.fade)}
+                    exiting={FadeOut.duration(Math.min(90, motionDuration.fade))}
                     style={[styles.label, { color: labelColor }]}
                     numberOfLines={1}
                   >
                     {label}
-                  </Text>
+                  </Animated.Text>
                 ) : null}
-              </View>
-            </View>
+              </Animated.View>
+            </Animated.View>
           </AppPressable>
         );
       })}

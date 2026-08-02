@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   StyleSheet,
   Text,
@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 
 import { AppPressable } from '@/ui/components/AppPressable';
+import { useSuppressPreKeyboardFocusScroll } from '@/ui/components/KeyboardAwareScroll';
 import { smsHelperText } from '@/ui/sms/smsHelperStyles';
 import { SmsTitleWithCount } from '@/ui/sms/SmsTitleWithCount';
 import {
@@ -237,8 +238,25 @@ export function SmsInlineKeywordAdd({
   onBlur,
   placeholder = 'Add keyword',
 }: SmsInlineKeywordAddProps) {
+  const inputRef = useRef<TextInput>(null);
+  const suppressPreKeyboardFocusScroll = useSuppressPreKeyboardFocusScroll();
+
+  // Lock scroll before focus so Android does not jump once, then again when the
+  // keyboard opens — KeyboardAwareScroll scrolls once on keyboardDidShow.
+  useEffect(() => {
+    const release = suppressPreKeyboardFocusScroll();
+    const frame = requestAnimationFrame(() => {
+      inputRef.current?.focus();
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      release();
+    };
+  }, [suppressPreKeyboardFocusScroll]);
+
   return (
     <TextInput
+      ref={inputRef}
       value={value}
       onChangeText={onChangeText}
       placeholder={placeholder}
@@ -246,7 +264,6 @@ export function SmsInlineKeywordAdd({
       returnKeyType="done"
       onSubmitEditing={onSubmit}
       onBlur={onBlur}
-      autoFocus
       style={styles.inlineInput}
       accessibilityLabel="New keyword"
     />

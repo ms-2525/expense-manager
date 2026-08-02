@@ -27,6 +27,8 @@ type TransactionLinkFieldProps = {
   /** Current transaction id when editing — excluded from pick results. */
   excludeTransactionId?: string | null;
   disabled?: boolean;
+  /** Drop bottom margin when parent group owns spacing. */
+  dense?: boolean;
   currencySymbol: string;
   dateDisplayFormat: DateDisplayFormat;
   amountDisplayFormat: AmountDisplayFormat;
@@ -40,6 +42,7 @@ export function TransactionLinkField({
   onOpenLinked,
   excludeTransactionId,
   disabled = false,
+  dense = false,
 }: TransactionLinkFieldProps) {
   const router = useRouter();
   const hasLink = linkedTransactionId != null && linkedTransactionLabel != null;
@@ -64,7 +67,7 @@ export function TransactionLinkField({
   }
 
   return (
-    <View style={fieldStyles.wrap}>
+    <View style={[fieldStyles.wrap, dense && fieldStyles.wrapDense]}>
       <FieldLabel label="Link to another transaction" />
       <View
         style={[

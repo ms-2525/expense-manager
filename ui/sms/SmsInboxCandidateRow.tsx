@@ -54,9 +54,10 @@ export const SmsInboxCandidateRow = memo(function SmsInboxCandidateRow({
   const handleCancel = useCallback(() => {
     if (dismissing) return;
     setDismissing(true);
+    // Slightly longer than fade so the slide reads cleanly before unmount.
     dismiss.value = withTiming(
       1,
-      { duration: motionDuration.fade, easing: motionEasing.exit },
+      { duration: motionDuration.sheet, easing: motionEasing.exit },
       (finished) => {
         if (finished) {
           runOnJS(finishCancel)();

@@ -4,7 +4,8 @@
  */
 
 import { Feather, Ionicons } from '@expo/vector-icons';
-import { StyleSheet, Text, View } from 'react-native';
+import { memo } from 'react';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import { AppPressable } from '@/ui/components/AppPressable';
 
 import {
@@ -26,10 +27,12 @@ import {
   transactionSourceIcon,
 } from '@/ui/components/transactionSourceIcon';
 import { resolveAccountEmoji } from '@/ui/components/EmojiIcon';
+import { GradientSurface } from '@/ui/components/GradientSurface';
 import { LeadingEmoji } from '@/ui/components/LeadingEmoji';
 import { Subtext } from '@/ui/components/Subtext';
 import { resolveMasterEmoji } from '@/ui/emoji/masterEmoji';
 import {
+  cardGradients,
   colors,
   fonts,
   fontSize,
@@ -48,6 +51,9 @@ export type TransactionLedgerCardLine = LedgerRowPresentation & {
   /** Source status for icon-only marker under amount (manual = omit). */
   status?: TransactionStatus | null;
 };
+
+/** Income / expense / transfer rail on the card’s outer left edge. */
+const TYPE_RAIL_WIDTH = 5;
 
 type TransactionLedgerCardProps = {
   line: TransactionLedgerCardLine;
@@ -78,7 +84,7 @@ function moneyColor(role: MoneyColorRole): string {
   return colors.textPrimary;
 }
 
-export function TransactionLedgerCard({
+export const TransactionLedgerCard = memo(function TransactionLedgerCard({
   line,
   amountMinor,
   currencySymbol,
@@ -132,173 +138,298 @@ export function TransactionLedgerCard({
   const showCatSubIcons = line.type !== 'transfer' && (catName || subName);
   const fromName = accountLabel?.trim() ?? '';
   const toName = accountToLabel?.trim() ?? '';
-  const showAccount = Boolean(fromName);
-  const fromEmoji = showAccount
-    ? resolveAccountEmoji(accountIcon, accountType)
-    : null;
-  const toEmoji = toName
-    ? resolveAccountEmoji(accountToIcon, accountToType)
+  /**
+   * Global transfer: absolute From → To with both icons.
+   * Account ledger: counterparty-only “From/To Federal” with other-account icon.
+   */
+  const showTransferPath =
+    line.type === 'transfer' && Boolean(fromName && toName);
+  const counterpartyName = line.counterpartyAccountName?.trim() ?? '';
+  const showTransferCounterparty =
+    line.type === 'transfer' && Boolean(counterpartyName) && !showTransferPath;
+  const transferDirectionLabel =
+    showTransferCounterparty
+      ? (line.deltaMinor ?? amountMinor) >= 0
+        ? 'From'
+        : 'To'
+      : null;
+  /** Account pill for global income/expense (single account) only. */
+  const showAccount = Boolean(fromName) && !showTransferPath;
+  const fromEmoji =
+    showAccount || showTransferPath
+      ? resolveAccountEmoji(accountIcon, accountType)
+      : null;
+  const toEmoji =
+    showTransferPath || toName
+      ? resolveAccountEmoji(accountToIcon, accountToType)
+      : null;
+  const counterpartyEmoji = showTransferCounterparty
+    ? resolveAccountEmoji(
+        line.counterpartyAccountIcon,
+        line.counterpartyAccountType,
+      )
     : null;
   const sourceIcon = transactionSourceIcon(line.status);
 
   return (
-    <AppPressable
-      accessibilityRole="button"
-      onPress={onPress}
-      style={({ pressed }) => [styles.card, pressed && styles.pressed]}
-    >
-      <View style={styles.row}>
-        <View style={[styles.story, { borderLeftColor: flow.solid }]}>
-          <View style={styles.kindRow}>
-            <Text style={[styles.kind, { color: flow.solid }]}>{kind}</Text>
-            {showAccount ? (
-              <View style={styles.accountPill}>
-                {fromEmoji ? (
-                  <LeadingEmoji emoji={fromEmoji} style={styles.accountGlyph} />
-                ) : null}
-                <Text style={styles.accountPillText} numberOfLines={1}>
-                  {fromName}
-                </Text>
-                {toName ? (
-                  <>
-                    <Text style={styles.accountArrow}>→</Text>
-                    {toEmoji ? (
-                      <LeadingEmoji
-                        emoji={toEmoji}
-                        style={styles.accountGlyph}
-                      />
-                    ) : null}
-                    <Text style={styles.accountPillText} numberOfLines={1}>
-                      {toName}
+    // Outer View owns the 12px inset — margin on Pressable does not reliably
+    // constrain the card when the list uses bleedHorizontal.
+    <View style={styles.cardInset}>
+      <AppPressable
+        accessibilityRole="button"
+        onPress={onPress}
+        style={({ pressed }) => pressed && styles.pressed}
+      >
+        {/*
+          Type rail = left border of a normal View (not a child strip, not
+          LinearGradient). Same borderRadius as the card so green/red/grey
+          follows the top-left and bottom-left curves. Gradient fill is only
+          the interior (custom variant, no own border).
+        */}
+        <View
+          style={[
+            styles.cardShell,
+            {
+              borderLeftWidth: TYPE_RAIL_WIDTH,
+              borderLeftColor: flow.solid,
+            },
+          ]}
+        >
+          <GradientSurface
+            variant="custom"
+            borderRadius={0}
+            borderWidth={0}
+          >
+            <View style={styles.row}>
+              <View style={styles.story}>
+                <View style={styles.kindRow}>
+                  <Text style={[styles.kind, { color: flow.solid }]}>
+                    {kind}
+                  </Text>
+                  {showAccount ? (
+                    <View style={styles.accountPill}>
+                      {fromEmoji ? (
+                        <LeadingEmoji
+                          emoji={fromEmoji}
+                          style={styles.accountGlyph}
+                        />
+                      ) : null}
+                      <Text style={styles.accountPillText} numberOfLines={1}>
+                        {fromName}
+                      </Text>
+                      {toName ? (
+                        <>
+                          <Text style={styles.accountArrow}>→</Text>
+                          {toEmoji ? (
+                            <LeadingEmoji
+                              emoji={toEmoji}
+                              style={styles.accountGlyph}
+                            />
+                          ) : null}
+                          <Text
+                            style={styles.accountPillText}
+                            numberOfLines={1}
+                          >
+                            {toName}
+                          </Text>
+                        </>
+                      ) : null}
+                    </View>
+                  ) : null}
+                </View>
+                {showTransferPath ? (
+                  <View style={styles.titleRow}>
+                    <View style={styles.titlePart}>
+                      {fromEmoji ? (
+                        <LeadingEmoji
+                          emoji={fromEmoji}
+                          style={styles.masterGlyph}
+                        />
+                      ) : null}
+                      <Text style={styles.title} numberOfLines={1}>
+                        {fromName}
+                      </Text>
+                    </View>
+                    <Text style={styles.transferArrow}>→</Text>
+                    <View style={styles.titlePart}>
+                      {toEmoji ? (
+                        <LeadingEmoji
+                          emoji={toEmoji}
+                          style={styles.masterGlyph}
+                        />
+                      ) : null}
+                      <Text style={styles.title} numberOfLines={1}>
+                        {toName}
+                      </Text>
+                    </View>
+                  </View>
+                ) : showTransferCounterparty ? (
+                  <View style={styles.titleRow}>
+                    <Text style={styles.transferDirection} numberOfLines={1}>
+                      {transferDirectionLabel}
                     </Text>
-                  </>
+                    <View style={styles.titlePart}>
+                      {counterpartyEmoji ? (
+                        <LeadingEmoji
+                          emoji={counterpartyEmoji}
+                          style={styles.masterGlyph}
+                        />
+                      ) : null}
+                      <Text style={styles.title} numberOfLines={1}>
+                        {counterpartyName}
+                      </Text>
+                    </View>
+                  </View>
+                ) : showCatSubIcons ? (
+                  <View style={styles.titleRow}>
+                    {catName ? (
+                      <View style={styles.titlePart}>
+                        {catEmoji ? (
+                          <LeadingEmoji
+                            emoji={catEmoji}
+                            style={styles.masterGlyph}
+                          />
+                        ) : null}
+                        <Text style={styles.title} numberOfLines={1}>
+                          {catName}
+                        </Text>
+                      </View>
+                    ) : null}
+                    {catName && subName ? (
+                      <Text style={styles.titleSep}> : </Text>
+                    ) : null}
+                    {subName ? (
+                      <View style={styles.titlePart}>
+                        {subEmoji ? (
+                          <LeadingEmoji
+                            emoji={subEmoji}
+                            style={styles.masterGlyph}
+                          />
+                        ) : null}
+                        <Text style={styles.title} numberOfLines={1}>
+                          {subName}
+                        </Text>
+                      </View>
+                    ) : null}
+                  </View>
+                ) : title ? (
+                  <Text style={styles.title} numberOfLines={1}>
+                    {title}
+                  </Text>
+                ) : null}
+                {pills.length > 0 ? (
+                  <View style={styles.pillRow}>
+                    {pills.map((pill) => (
+                      <View
+                        key={pill.key}
+                        style={[
+                          styles.pill,
+                          pill.variant === 'payee' && styles.pillPayee,
+                          pill.variant === 'mode' && styles.pillMode,
+                          pill.variant === 'cashback' && styles.pillCashback,
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.pillLabel,
+                            pill.variant === 'cashback' &&
+                              styles.pillLabelCashback,
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {pill.label}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
+                ) : null}
+                {notes ? (
+                  <Subtext style={styles.notes} numberOfLines={2}>
+                    {notes}
+                  </Subtext>
                 ) : null}
               </View>
-            ) : null}
-          </View>
-          {showCatSubIcons ? (
-            <View style={styles.titleRow}>
-              {catName ? (
-                <View style={styles.titlePart}>
-                  {catEmoji ? (
-                    <LeadingEmoji emoji={catEmoji} style={styles.masterGlyph} />
-                  ) : null}
-                  <Text style={styles.title} numberOfLines={1}>
-                    {catName}
-                  </Text>
-                </View>
-              ) : null}
-              {catName && subName ? (
-                <Text style={styles.titleSep}> : </Text>
-              ) : null}
-              {subName ? (
-                <View style={styles.titlePart}>
-                  {subEmoji ? (
-                    <LeadingEmoji emoji={subEmoji} style={styles.masterGlyph} />
-                  ) : null}
-                  <Text style={styles.title} numberOfLines={1}>
-                    {subName}
-                  </Text>
-                </View>
-              ) : null}
-            </View>
-          ) : title ? (
-            <Text style={styles.title} numberOfLines={1}>
-              {title}
-            </Text>
-          ) : null}
-          {pills.length > 0 ? (
-            <View style={styles.pillRow}>
-              {pills.map((pill) => (
-                <View
-                  key={pill.key}
-                  style={[
-                    styles.pill,
-                    pill.variant === 'payee' && styles.pillPayee,
-                    pill.variant === 'mode' && styles.pillMode,
-                    pill.variant === 'cashback' && styles.pillCashback,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.pillLabel,
-                      pill.variant === 'cashback' && styles.pillLabelCashback,
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {pill.label}
-                  </Text>
-                </View>
-              ))}
-            </View>
-          ) : null}
-          {notes ? (
-            <Subtext style={styles.notes} numberOfLines={2}>
-              {notes}
-            </Subtext>
-          ) : null}
-        </View>
 
-        <View style={styles.amountCol}>
-          <Text
-            style={[
-              styles.amount,
-              { color: moneyColor(moneyColorRoleForSigned(amount.minor)) },
-            ]}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.7}
-          >
-            {amount.text}
-          </Text>
-          {balance ? (
-            <Text
-              style={styles.balance}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.7}
-            >
-              ({balance.text})
-            </Text>
-          ) : null}
-          {sourceIcon ? (
-            <View
-              style={styles.sourceIcon}
-              accessible
-              accessibilityLabel={sourceIcon.accessibilityLabel}
-            >
-              {sourceIcon.library === 'feather' ? (
-                <Feather
-                  name={sourceIcon.name}
-                  size={TRANSACTION_SOURCE_ICON_SIZE}
-                  color={colors.textMuted}
-                />
-              ) : (
-                <Ionicons
-                  name={sourceIcon.name}
-                  size={TRANSACTION_SOURCE_ICON_SIZE}
-                  color={colors.textMuted}
-                />
-              )}
+              <View style={styles.amountCol}>
+                <Text
+                  style={[
+                    styles.amount,
+                    {
+                      color: moneyColor(
+                        moneyColorRoleForSigned(amount.minor),
+                      ),
+                    },
+                  ]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.7}
+                >
+                  {amount.text}
+                </Text>
+                {balance ? (
+                  <Text
+                    style={styles.balance}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.7}
+                  >
+                    ({balance.text})
+                  </Text>
+                ) : null}
+                {sourceIcon ? (
+                  <View
+                    style={styles.sourceIcon}
+                    accessible
+                    accessibilityLabel={sourceIcon.accessibilityLabel}
+                  >
+                    {sourceIcon.library === 'feather' ? (
+                      <Feather
+                        name={sourceIcon.name}
+                        size={TRANSACTION_SOURCE_ICON_SIZE}
+                        color={colors.textMuted}
+                      />
+                    ) : (
+                      <Ionicons
+                        name={sourceIcon.name}
+                        size={TRANSACTION_SOURCE_ICON_SIZE}
+                        color={colors.textMuted}
+                      />
+                    )}
+                  </View>
+                ) : null}
+              </View>
             </View>
-          ) : null}
+          </GradientSurface>
         </View>
-      </View>
-    </AppPressable>
+      </AppPressable>
+    </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
-  card: {
+  /**
+   * Re-apply Screen L/R inset when parent list uses `bleedHorizontal`
+   * (`layout.screenHorizontalPadding` = 12). Must be a View, not Pressable.
+   */
+  cardInset: {
     marginHorizontal: layout.screenHorizontalPadding,
-    borderRadius: radii.md,
-    borderWidth: 1.5,
-    borderColor: colors.strokeStrong,
-    backgroundColor: colors.surface,
-    overflow: 'hidden',
+    alignSelf: 'stretch',
   },
   pressed: {
     opacity: 0.88,
+  },
+  /**
+   * Card chrome on a normal View. Left border width/color set inline to the
+   * type rail (5px green/red/grey) so it shares this borderRadius curve.
+   * Other sides keep the thin custom card stroke.
+   */
+  cardShell: {
+    borderRadius: radii.md,
+    overflow: 'hidden',
+    borderTopWidth: 1.5,
+    borderRightWidth: 1.5,
+    borderBottomWidth: 1.5,
+    borderColor: cardGradients.custom.borderColor,
   },
   row: {
     flexDirection: 'row',
@@ -311,8 +442,6 @@ const styles = StyleSheet.create({
   story: {
     flex: 1,
     minWidth: 0,
-    borderLeftWidth: 3,
-    paddingLeft: space[10],
     gap: space[4],
   },
   kindRow: {
@@ -364,6 +493,8 @@ const styles = StyleSheet.create({
     flexWrap: 'nowrap',
     minWidth: 0,
     flexShrink: 1,
+    // Room for descenders (g/y) — tight lineHeight was clipping bottoms.
+    paddingVertical: 1,
   },
   titlePart: {
     flexDirection: 'row',
@@ -379,15 +510,34 @@ const styles = StyleSheet.create({
   titleSep: {
     fontFamily: fonts.semibold,
     fontSize: fontSize.body,
+    lineHeight: fontSize.body + 4,
     color: colors.textMuted,
     flexShrink: 0,
+  },
+  transferArrow: {
+    fontFamily: fonts.semibold,
+    fontSize: fontSize.body,
+    lineHeight: fontSize.body + 4,
+    color: colors.primaryBright,
+    flexShrink: 0,
+    marginHorizontal: space[4],
+  },
+  transferDirection: {
+    fontFamily: fonts.semibold,
+    fontSize: fontSize.body,
+    lineHeight: fontSize.body + 4,
+    color: colors.textSoft,
+    flexShrink: 0,
+    marginRight: space[4],
   },
   title: {
     fontFamily: fonts.semibold,
     fontSize: fontSize.body,
     color: colors.textPrimary,
-    lineHeight: fontSize.body + 2,
+    // body + 2 was clipping descenders on Android with numberOfLines={1}.
+    lineHeight: fontSize.body + 4,
     flexShrink: 1,
+    ...(Platform.OS === 'android' ? { includeFontPadding: false } : null),
   },
   pillRow: {
     flexDirection: 'row',
@@ -416,7 +566,7 @@ const styles = StyleSheet.create({
   },
   pillLabel: {
     fontFamily: fonts.medium,
-    fontSize: fontSize.xs,
+    fontSize: fontSize['2xs'],
     color: colors.textSoft,
   },
   pillLabelCashback: {
@@ -434,7 +584,7 @@ const styles = StyleSheet.create({
   },
   amount: {
     fontFamily: fonts.semibold,
-    fontSize: fontSize.md,
+    fontSize: fontSize.body,
     textAlign: 'right',
   },
   balance: {

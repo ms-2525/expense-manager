@@ -1,10 +1,14 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { type ReactNode } from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
 
 import { hasNativeLinearGradient } from '@/ui/components/hasNativeLinearGradient';
 import { KeyboardAwareScroll } from '@/ui/components/KeyboardAwareScroll';
+import { resolvedTopSafeInset } from '@/ui/components/tabBarLayout';
 import {
   colors,
   layout,
@@ -12,11 +16,13 @@ import {
   space,
 } from '@/ui/theme/tokens';
 
+type ScreenEdge = 'top' | 'right' | 'bottom' | 'left';
+
 type ScreenProps = {
   children: ReactNode;
   scroll?: boolean;
   /** Use in tab screens under a header — skip top inset. */
-  edges?: ('top' | 'right' | 'bottom' | 'left')[];
+  edges?: ScreenEdge[];
   /** Extra style on the padded content container. */
   contentStyle?: ViewStyle;
 };
@@ -26,6 +32,9 @@ type ScreenProps = {
  * Canvas uses a subtle vertical gradient (`screenCanvasGradient`) over `#000814`.
  * `scroll` uses keyboard-aware scrolling so focused fields stay above the soft keyboard.
  * Horizontal inset is always `layout.screenHorizontalPadding` (override via contentStyle).
+ *
+ * Top inset is applied with a floor (`resolvedTopSafeInset`) so tab scenes do not
+ * paint under the status bar for a frame and then jump down when insets settle.
  */
 export function Screen({
   children,
@@ -33,6 +42,14 @@ export function Screen({
   edges = ['top', 'right', 'bottom', 'left'],
   contentStyle,
 }: ScreenProps) {
+  const insets = useSafeAreaInsets();
+  const wantsTop = edges.includes('top');
+  // Manual top pad — SafeAreaView alone can start at 0 then expand (layout jump).
+  const safeEdges = wantsTop
+    ? (edges.filter((e) => e !== 'top') as ScreenEdge[])
+    : edges;
+  const paddingTop = wantsTop ? resolvedTopSafeInset(insets.top) : undefined;
+
   const canvas = hasNativeLinearGradient() ? (
     <LinearGradient
       pointerEvents="none"
@@ -50,7 +67,10 @@ export function Screen({
 
   if (scroll) {
     return (
-      <SafeAreaView style={styles.root} edges={edges}>
+      <SafeAreaView
+        style={[styles.root, paddingTop != null && { paddingTop }]}
+        edges={safeEdges}
+      >
         {canvas}
         <KeyboardAwareScroll
           style={styles.flex}
@@ -63,7 +83,10 @@ export function Screen({
   }
 
   return (
-    <SafeAreaView style={styles.root} edges={edges}>
+    <SafeAreaView
+      style={[styles.root, paddingTop != null && { paddingTop }]}
+      edges={safeEdges}
+    >
       {canvas}
       <View style={[styles.body, contentStyle]}>{children}</View>
     </SafeAreaView>

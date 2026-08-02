@@ -154,7 +154,7 @@ Vocabulary matches **PRD §6.4** (module / interface / seam / depth).
 
 | Module | Public interface (callers learn) | Implementation depth |
 |--------|----------------------------------|----------------------|
-| `domain/money` | minor units, amount formats, **running balance**, **calculator eval**, `currentBalanceMinor`, `formatMoneyMinor` | Signed deltas §9.3; left-to-right calc; grouping |
+| `domain/money` | minor units, amount formats, **running balance**, **calculator eval**, `currentBalanceMinor`, `accountBalanceDisplayMinor`, `formatMoneyMinor` | Signed deltas §9.3; card display flip for Home/list; left-to-right calc; grouping |
 | `domain/dates` | ISO ↔ display, statement period, payment grace | Civil calendar, clamp, weekday |
 | `domain/listOrder` | dense assign, `planAlphabeticalListOrder` (flat + partitioned), next order | Pure list math — single A→Z plan for UI + storage |
 | `domain/masters` | Others guards, subcategory↔category match, **scope** (owner account, filter, merge identity, warnings) | Invariants only — no SQL |
@@ -172,7 +172,7 @@ Vocabulary matches **PRD §6.4** (module / interface / seam / depth).
 | `ui/components/MasterEditorModal` | name + optional emoji + footer + children | CenteredOverlay shell |
 | `ui/components/ManageSortableList` | body render + drag | sortables grid; embedded mode for subs |
 | `ui/components/AccountForm` + `buildAccountInput` | form values → validated `AccountInput` | Card field visibility, Zod-ready payload |
-| `storage/local/transactions` | create/update/delete, T-id seq, tags join, `getAccountLedger`, `listAllTransactions`, `listAccountCurrentBalances`; status includes `excel_import` | Type matrix Zod; domain balances on read |
+| `storage/local/transactions` | create/update/delete, T-id seq, tags join, `getAccountLedger`, `listAllTransactions`, `listAccountCurrentBalances`, `listHomeAccountMoneyData`; status includes `excel_import` | Type matrix Zod; domain balances on read; Home one-pass money load |
 | `importExport/excel` | `validateImport` (no writes), `commitImport` (txn + `excel_import` status), `buildExportWorkbook` / `buildExportFileName`, template | ExcelJS + Zod; masters by name; freemium stub |
 | `domain/recurring` | Pattern next-due (date-fns), catch-up candidate list (cap 24), template validation | Pure; fixed “today” in tests |
 | `storage/local/recurringTemplates` | Template CRUD, pause/stop, accept/cancel catch-up, `skip_dates` | Reuses `createTransaction` with `status=recurring` |
@@ -449,21 +449,22 @@ Mode **dropdown** (SelectField-style sheet) + **`<` · window label · `>`** ste
 
 Centre label uses profile date display format for concrete dates (e.g. day `01-08-2026`); month = `August 2026`; FY = `Apr 2026 – Mar 2027`.
 
-**Account balances** = **current** running balance (not period-end).  
-**Period I/E/T** on each card = real sums/counts for the selected window (`aggregatePeriodStatsByAccount` + `listAccountPeriodStatLines`).
+**Account balances (domain)** = **current** running balance (not period-end). Credit-card domain sign = **positive outstanding** (§9.3).  
+**Account balances (Home/list display)** = `accountBalanceDisplayMinor(balance, isCreditCard)` — **flips card outstanding** so debt shows as **− amount / red**, not green wealth.  
+**Period I/E/T** on each card = real sums/counts for the selected window (`aggregatePeriodStatsByAccount` + `listAccountPeriodStatLines`). Home money load = one SQLite pass via `listHomeAccountMoneyData`.
 
 #### Summary widgets (only if ≥1 account)
 
 Horizontal pages, **2 widgets per page**, swipe + dots.
 
-| Widget | Amount | Hint |
-|--------|--------|------|
-| Liquid | Sum of balances where account is **not** credit-card type | Bank · cash · wallet |
-| Cards | Sum of balances where type is credit-card | Credit outstanding |
-| All accounts | Liquid + cards | Liquid + cards |
-| Period income | Sum of per-account period income | Active period label |
+One **full-width card per swipe page** (3 stats in a row):
 
-Money color: green if >0, soft red if <0, neutral if 0. **No “owed”** wording.
+| Page | Stats | Notes |
+|------|--------|--------|
+| 1 · Balances | **Balance** · **Outstanding** · **Net** | **As of selected period end** (opening + all signed deltas with date ≤ window end; all_time = full history). Display-signed (`accountBalanceDisplayMinor`). **Balance** = accounts with display > 0 + account count. **Outstanding** = display < 0 + account count. **Net** = all accounts + **total account count** (incl. zeros). Zero balance → neither Balance nor Outstanding count. |
+| 2 · Period flow | **Income** · **Expense** · **Transfer** | Selected Home period only (date in window); amount + `N txn(s)`; transfer undoubled (÷2 for two-sided lines) |
+
+Both pages recompute from pure helpers (`summarizeBalancePolarityAsOfPeriodEnd`, `summarizePeriodFlowInWindow`) whenever `periodKey` / `periodWindow` changes. **Period control picks are never overwritten** by a slow first load or focus refresh (`periodTouchedRef`). Page 2 Income/Expense/Transfer uses the **full window** (start + end). Page 1 Balance/Outstanding/Net is **as of period end** (step to a past day/month to see stock change; Day vs All time can match if all txs are on/before today). Pages use **measured ScrollView width**.
 
 #### Accounts section
 
@@ -473,7 +474,7 @@ Money color: green if >0, soft red if <0, neutral if 0. **No “owed”** wordin
 | Has accounts | List of `AccountCard` (variant `home`) in `accounts.sort_order` |
 | Tap card | → `/accounts/{id}/ledger` |
 
-Card shows: type, name, emoji icon (or type default), **current** balance, last txn date (or none), period I/E/T amounts + counts for the selected window.
+Card shows: type, name, emoji icon (or type default), **display-signed** balance (Outstanding vs Balance label), last txn date (or none), period I/E/T amounts + counts for the selected window. **Last txn** uses profile `date_display_format` via `formatIsoForDisplay` (**with weekday**, e.g. `05-01-2026 · Mon`); smaller than Balance (`fontSize.sm`). Both wells **horizontally centered**.
 
 #### Load errors
 
@@ -1164,43 +1165,47 @@ Keyboard-aware scroll keeps fields above sticky footer.
 
 ## 6a. Transaction form field matrix (`TransactionForm`)
 
-Used by **New + Edit** transaction (one form — no layout fork). Ticket **05a** layout Option A.
+Used by **New + Edit** transaction (one form — no layout fork). **Detail** mirrors the same order (read-only). Layout locked to prototype **Option A** (spec `docs/superpowers/specs/2026-08-03-transaction-form-hero-layout-design.md`).
 
-**Density:** form scroll horizontal inset `layout.screenHorizontalPadding` (12px); Screen body padding flushed so the form owns inset.  
-**Type wash:** `moneyFlow.*.screenTint` app-wide (~2–3× prior 0.08 alpha; expense `0.22`, income/transfer `0.18`).  
-**Icons:** account options use `resolveAccountEmoji` (type-default when empty); category/sub/mode/payee use `resolveMasterEmoji` in labels — same as rest of app, no custom side-well chrome.
+**Density:** form scroll horizontal inset `layout.screenHorizontalPadding` (12px); Screen body padding flushed so the form owns inset once.  
+**Type wash:** `moneyFlow.*.screenTint` full-bleed under content **and** stack header (`TransactionTypeHeaderWash`); footer solid navy (no tint).  
+**Hero:** spreadsheet only special surface — Amount · Date|Time · Account (+ To account on transfer); values date/time/account at **17px** (+1 vs body 16).  
+**Body groups:** identical outer wells (`TransactionFieldGroup`); gap 12 between groups.  
+**Icons:** account options use `resolveAccountEmoji`; category/sub/mode/payee use `resolveMasterEmoji` in labels.
 
 | Field | Expense | Income | Transfer | Notes |
 |-------|---------|--------|----------|-------|
-| **Account** | Required (outflow) | Required (inflow) | Required (outflow source) | Label always **Account**; SelectField + **gear** → Settings Accounts; above type chips |
-| **Type chips** | Expense / Income / Transfer | | | **Fixed position**; clears category when type family changes |
-| **Shared box** | **Category · Subcategory** | **Category · Subcategory** | **From · To** | One outer card; two stacked embedded SelectFields; **no** mini-labels inside; one `FieldLabel` + gear |
-| ↳ box row 1 | Category (required on save) | Category | **From** = disabled mirror of Account | Placeholders: Category / From |
-| ↳ box row 2 | Subcategory optional | Subcategory optional | **To** editable; options **exclude** From | Sub disabled (grey well) when no category; To ≠ From on save |
-| **Amount** | Calculator (signed OK) | Calculator (signed OK) | Calculator **> 0** on save | Full width; no gear |
-| **Date** | DateField | DateField | DateField | Full width **own row** (not beside amount); ISO storage; profile display |
-| **Payment mode** \| **Payee** | Optional \| optional | Optional \| optional | Optional \| optional | **Side by side**; each SelectField + gear → Settings list |
-| **Payee label** | Payee / Merchant | Payer / Source | Payee / Payer (Optional) | Same `payees` master (§10.4a) |
-| **Remarks** | Large multiline | Large multiline | Large multiline | **Above** SMS (when attached) + Tags |
-| **SMS** | Attached body block | same | — | Below Remarks; Remove SMS; see §5.20.5 |
-| **Tags** | MultiSelectPillRow | MultiSelectPillRow | MultiSelectPillRow | Title + gear; **pill strip** with compact **+ Choose** + selected chips + chevron (visually not DateField); no typing; sheet only; order = `sort_order` |
-| **Attachments** | Strip + Attach | Strip + Attach | Strip + Attach | Up to 5 files; camera/gallery/files; local-only; see attachments inventory |
-| **Cashback %** | Optional | Optional | Hidden | After Tags; stored as basis points |
-| **Link to another transaction** | Full-screen search (`mode=link`); tap sets link | Same | Same | Before reconcile; draft preserved |
-| **Reconciled** | Toggle (no edit lock) | Toggle | Toggle | Matched to statement marker only |
+| **Type chips** | Expense / Income / Transfer | | | **Above hero**; fixed position; clears category when type family changes |
+| **Hero · Amount** | Calculator (signed OK) | Calculator (signed OK) | Calculator **> 0** on save | Single compact row title+value+calc; full-row opens calculator |
+| **Hero · Date \| Time** | DateField + TimeField sheets | same | same | Side by side (date ~1.45 flex); icon + value same row; ISO storage; closed display without weekday |
+| **Hero · Account** | Required (outflow) | Required (inflow) | Required (outflow) | Emoji + name wrap; chevron Add/Edit; gear → Settings Accounts; full-row opens picker |
+| **Hero · To account** | — | — | Required (inflow) | Same chrome as Account; transfer only |
+| **Body · Category · Sub** | **Category · Subcategory** | **Category · Subcategory** | **From · To** | One group well; pair chrome; two stacked SelectFields; gear on pair title |
+| ↳ pair row 1 | Category (required on save) | Category | **From** = disabled mirror of Account | Placeholders: Category / From |
+| ↳ pair row 2 | Subcategory optional | Subcategory optional | **To** editable; options **exclude** From | Sub disabled when no category; To ≠ From on save |
+| **Body · Remarks** | Large multiline | Large multiline | Large multiline | Own group under category pair |
+| **Body · Payment mode** | Optional | Optional | Optional | Group with Payee + Tags; SelectField + gear |
+| **Body · Payee** | Optional | Optional | Optional | Dynamic label (Payee / Payer / …); gear → payees |
+| **Body · Tags** | MultiSelectPillRow chips | same | same | Dashed **Add** chip → multi-select sheet only; gear → tags |
+| **Body · Cashback %** | Optional SelectField | Optional SelectField | **Hidden** | Dropdown from cashback master rates; signed amount may appear in value label; gear → rates |
+| **Body · Link** | Add: **Link transaction** CTA when unlinked; else value field | Same | Same | Detail/Edit always value field; search `mode=link` |
+| **Body · Attachments** | Strip + Attach | Strip + Attach | Strip + Attach | Same group as cashback/link; up to 5 files |
+| **Body · SMS** | Only if attached | same | same | Own group; Remove SMS on Add/Edit; hidden when no body |
+| **Body · Reconciled** | Checkbox | Checkbox | Checkbox | Title line + checkbox only (no value shell); label **Reconciled** |
 
 #### Master gears (title line only)
 
 | Title | Opens (manage list root; user uses **+** to add) |
 |--------|--------------------------------------------------|
-| Account | `/settings/accounts` |
+| Account (hero) | `/settings/accounts` |
 | Category · Subcategory | `/settings/categories` |
 | From · To | `/settings/accounts` |
 | Payment mode | `/settings/payment-modes` |
 | Payee (dynamic label) | `/settings/payees` |
 | Tags | `/settings/tags` |
+| Cashback % | `/settings/cashback-rates` |
 
-**No gear** on: Amount, Date, Remarks, Cashback %, type chips, placeholders.  
+**No gear** on: Amount, Date, Time, Remarks, Link, Attachments, SMS, Reconciled, type chips.  
 **Round-trip:** `push` manage list → Back returns to same New/Edit screen; form draft preserved in `TransactionForm` state; parent reloads masters via `useFocusEffect` (does not remount form / wipe draft).
 
 #### Footer (matches AccountForm)
@@ -1220,6 +1225,7 @@ Save honesty: success only after SQLite confirms. Pure `buildTransactionInput` b
 - Asset: income +, expense − (negative expense refund +), transfer out − / in +.  
 - Credit card: spend + outstanding, payment transfer to card −, overpay may go negative.  
 - Running balance: never stored as authority; `computeRunningBalances` on read.  
+- **Home/list display:** `accountBalanceDisplayMinor` flips card outstanding for UI (debt = − / red). Ledger headers and export keep domain sign.  
 - Display ids: `T-000001`… from `user_profile.next_display_txn_seq`; never reuse after delete.
 
 ---
@@ -1275,22 +1281,25 @@ Use this when adding fields or auditing density. Every row must go through a sha
 
 | Screen / surface | Fields with title above control | Via |
 |------------------|---------------------------------|-----|
-| New transaction `/transactions/new` | Account, Category · Subcategory **or** From · To, Amount, Date, Payment mode, Payee, Remarks, Tags, Cashback % | `TransactionForm` |
-| Edit transaction `/transactions/[id]/edit` | same | `TransactionForm` |
+| New / Edit transaction | Hero (Amount, Date, Time, Account, To), Category·Sub / From·To, Remarks, Payment mode, Payee, Tags, Cashback %, Link, Attachments, SMS, Reconciled | `TransactionForm` |
+| Detail transaction | Same field order, read-only | `TransactionDetailView` |
 
 | TransactionForm field | Component | Notes |
 |-----------------------|-----------|--------|
-| Account | `SelectField` + gear | Always label **Account** |
-| Category · Subcategory / From · To | `FieldLabel` + pair chrome + embedded `SelectField`s | One title; rows hide own labels |
-| Amount | `AmountField` | Full width |
-| Date | `DateField` | Full width, own row |
-| Payment mode | `SelectField` + gear | Half row with Payee |
-| Payee / Payer (label by type) | `SelectField` + gear | Half row with Payment mode |
-| Remarks | `TextField` | Above Tags |
-| Tags | `MultiSelectPillRow` + gear | +Choose pill strip + chips (no typing) |
-| Cashback % | `TextField` | Expense/income only |
+| Amount (hero) | `TransactionFormHero` + `AmountCalculator` | Compact single-line; full-row → calculator |
+| Date / Time (hero) | `TransactionFormHero` + hidden `DateField` / `TimeField` | Sheets opened via `openRequestId` |
+| Account / To (hero) | `TransactionFormHero` + hidden `SelectField` | Gear on Account; chevrons Add/Edit |
+| Category · Subcategory / From · To | `FieldLabel` + pair chrome + embedded `SelectField`s | Body group; wrap values |
+| Remarks | `RemarksField` | Own body group |
+| Payment mode / Payee | `SelectField` + gear | Stacked in one body group |
+| Tags | `MultiSelectPillRow` presentation=`chips` + gear | Dashed Add → sheet only |
+| Cashback % | `SelectField` + gear | Master rates; hidden on transfer |
+| Link | `TransactionLinkCta` (Add unlinked) or `TransactionLinkField` | |
+| Attachments | `AttachmentFormSection` | Same group as cashback/link |
+| SMS | `TransactionSmsBlock` | Only when attached |
+| Reconciled | `TransactionReconciledRow` | Title + checkbox only |
 
-**Not title→control fields** (different pattern; not in this gap rule): Expense/Income/Transfer **type chips**; Link/Reconciled **placeholders**.
+**Not title→control fields** (different pattern; not in this gap rule): Expense/Income/Transfer **type chips**; hero Amount compact title row.
 
 #### Masters (create/edit modals)
 

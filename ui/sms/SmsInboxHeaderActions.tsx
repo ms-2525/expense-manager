@@ -7,20 +7,21 @@ import {
   stackHeaderActionsStyle,
 } from '@/ui/components/AppHeader';
 import { pushSettingsScreen } from '@/ui/navigation/settingsNavigation';
-import { smsFullRescanAccessibilityLabel } from '@/ui/sms/smsRescanCopy';
 
 type SmsInboxHeaderActionsProps = {
   pending: number;
   onCancelAll: () => void;
   onRefresh: () => void;
+  refreshDisabled?: boolean;
   router: typeof router;
 };
 
-/** Memoized stack header actions — stable across subtitle updates. */
+/** Memoized stack header actions — ↻ opens Soft/Hard chooser dialog. */
 export const SmsInboxHeaderActions = memo(function SmsInboxHeaderActions({
   pending,
   onCancelAll,
   onRefresh,
+  refreshDisabled = false,
   router,
 }: SmsInboxHeaderActionsProps) {
   return (
@@ -42,7 +43,8 @@ export const SmsInboxHeaderActions = memo(function SmsInboxHeaderActions({
       />
       <HeaderIconButton
         icon="refresh-outline"
-        accessibilityLabel={smsFullRescanAccessibilityLabel}
+        accessibilityLabel="Refresh SMS list. Choose Soft or Hard refresh."
+        disabled={refreshDisabled}
         onPress={onRefresh}
       />
     </View>

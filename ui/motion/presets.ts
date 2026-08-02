@@ -79,7 +79,7 @@ export function fadeSceneMotion() {
 
 export type PushDirection = 'forward' | 'back';
 
-/** In-screen drill when using a nested route is not warranted. Prefer fade on same stack screen. */
+/** In-screen horizontal push. Prefer real stack routes for full-screen drills. */
 export function pushSceneMotion(direction: PushDirection) {
   const duration = motionDuration.push;
   if (direction === 'forward') {

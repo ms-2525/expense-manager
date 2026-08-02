@@ -41,8 +41,15 @@ export default function TabsLayout() {
       screenOptions={{
         // One title only — in-screen AppHeader owns the chrome (no double headers).
         headerShown: false,
-        // Same-depth tab swap — fade, not horizontal push.
+        // Same-depth tab swap — short fade (screens stay mounted via detachInactiveScreens).
         animation: tabMotion.scene,
+        transitionSpec: {
+          animation: 'timing',
+          config: { duration: tabMotion.duration },
+        },
+        // Freeze inactive tab trees so background SQLite / provider updates
+        // do not re-render off-screen scenes mid-gesture.
+        freezeOnBlur: true,
         // Full-height scenes: clearance is scroll padding on Home/Settings, not a fixed empty strip.
         sceneStyle: {
           backgroundColor: colors.background,

@@ -4,12 +4,17 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   DEFAULT_DATE_DISPLAY_FORMAT,
   DEFAULT_FY_START_MONTH,
+  clampHomePeriodStateToBounds,
   defaultHomePeriodState,
   formatHomePeriodLabel,
+  homePeriodCanStepInDirection,
   homePeriodStateForMode,
+  resolveHomePeriodDataBounds,
   resolveHomePeriodWindow,
-  stepHomePeriod,
+  stepHomePeriodWithinBounds,
+  todayIsoLocal,
   type DateDisplayFormat,
+  type HomePeriodDataBounds,
   type HomePeriodMode,
   type HomePeriodState,
 } from '@/domain/dates';
@@ -17,17 +22,19 @@ import {
   aggregatePeriodStatsByAccount,
   DEFAULT_AMOUNT_DISPLAY_FORMAT,
   emptyLedgerPeriodTotals,
+  summarizeBalancePolarityAsOfPeriodEnd,
+  summarizePeriodFlowInWindow,
   type AmountDisplayFormat,
   type LedgerPeriodTotals,
 } from '@/domain/money';
 import {
-  listAccountCurrentBalances,
-  listAccountPeriodStatLines,
   listAccounts,
+  listHomeAccountMoneyData,
   listLastTransactionDates,
   openAppDatabase,
   updateHomePeriod,
   type Account,
+  type HomeAccountMoneyData,
 } from '@/storage/local';
 import { getUserProfile } from '@/storage/local/profile';
 import { useDataMode } from '@/storage/mode/DataModeContext';
@@ -52,12 +59,30 @@ export function moneyColor(role: MoneyColorRole): string {
   return colors.textPrimary;
 }
 
-export type HomeSummaryWidget = {
+/** One stat cell inside a full-width Home summary card. */
+export type HomeSummaryStat = {
   id: string;
   label: string;
   amountMinor: number;
-  hint: string;
+  /**
+   * Secondary line under amount.
+   * - balances page: account count (+ve / −ve accounts)
+   * - period page: txn count
+   */
+  subCount?: number;
+  subCountKind?: 'account' | 'txn';
+  /** Force amount colour; default = from amount sign. */
+  amountTone?: MoneyColorRole;
 };
+
+/** One swipe page = one card with three stats. */
+export type HomeSummaryPage = {
+  id: string;
+  stats: HomeSummaryStat[];
+};
+
+/** @deprecated Use HomeSummaryStat — kept for any external imports. */
+export type HomeSummaryWidget = HomeSummaryStat;
 
 export type HomeAccountBalance = {
   account: Account;
@@ -68,7 +93,7 @@ type HomeOverviewState = {
   accounts: Account[];
   lastTxnById: Map<string, string>;
   balancesById: Map<string, number>;
-  periodStatLines: Awaited<ReturnType<typeof listAccountPeriodStatLines>>;
+  periodStatLines: HomeAccountMoneyData['periodStatLines'];
   currencySymbol: string;
   dateDisplayFormat: DateDisplayFormat;
   amountDisplayFormat: AmountDisplayFormat;
@@ -83,6 +108,11 @@ type HomeOverviewState = {
 export function useHomeOverview() {
   const { userId } = useDataMode();
   const persistTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /**
+   * True once the user changes the period control. Prevents a slow first `load()`
+   * (or focus refresh) from overwriting their pick with the profile default.
+   */
+  const periodTouchedRef = useRef(false);
 
   const [state, setState] = useState<HomeOverviewState>({
     accounts: [],
@@ -121,25 +151,45 @@ export function useHomeOverview() {
         listLastTransactionDates(db, userId),
         getUserProfile(db, userId),
       ]);
-      const [balancesById, periodStatLines] = await Promise.all([
-        listAccountCurrentBalances(db, userId, accounts),
-        listAccountPeriodStatLines(db, userId, accounts),
-      ]);
-      setState({
+      // One full txn read for balances + period stats (was two parallel full scans).
+      const { balancesById, periodStatLines } = await listHomeAccountMoneyData(
+        db,
+        userId,
         accounts,
-        lastTxnById: lastDates,
-        balancesById,
-        periodStatLines,
-        currencySymbol: profile?.currencySymbol ?? '₹',
-        dateDisplayFormat:
-          profile?.dateDisplayFormat ?? DEFAULT_DATE_DISPLAY_FORMAT,
-        amountDisplayFormat:
-          profile?.amountDisplayFormat ?? DEFAULT_AMOUNT_DISPLAY_FORMAT,
-        fyStartMonth: profile?.fyStartMonth ?? DEFAULT_FY_START_MONTH,
-        period: profile?.homePeriod ?? defaultHomePeriodState(),
-        loading: false,
-        hasLoadedOnce: true,
-        error: null,
+      );
+      const fyStartMonth = profile?.fyStartMonth ?? DEFAULT_FY_START_MONTH;
+      const dataBounds = resolveHomePeriodDataBounds({
+        openingAsOfDates: accounts.map((a) => a.openingAsOfDate),
+        transactionDates: periodStatLines.map((l) => l.transactionDate),
+        todayIso: todayIsoLocal(),
+      });
+      setState((s) => {
+        // Keep user period if they already picked one (even before first load finished).
+        const rawPeriod =
+          periodTouchedRef.current || s.hasLoadedOnce
+            ? s.period
+            : (profile?.homePeriod ?? defaultHomePeriodState());
+        const period = clampHomePeriodStateToBounds(
+          rawPeriod,
+          dataBounds,
+          fyStartMonth,
+        );
+        return {
+          accounts,
+          lastTxnById: lastDates,
+          balancesById,
+          periodStatLines,
+          currencySymbol: profile?.currencySymbol ?? '₹',
+          dateDisplayFormat:
+            profile?.dateDisplayFormat ?? DEFAULT_DATE_DISPLAY_FORMAT,
+          amountDisplayFormat:
+            profile?.amountDisplayFormat ?? DEFAULT_AMOUNT_DISPLAY_FORMAT,
+          fyStartMonth,
+          period,
+          loading: false,
+          hasLoadedOnce: true,
+          error: null,
+        };
       });
     } catch (e) {
       setState((s) => ({
@@ -175,24 +225,62 @@ export function useHomeOverview() {
     [userId],
   );
 
-  const setPeriod = useCallback(
+  const dataBounds = useMemo((): HomePeriodDataBounds => {
+    return resolveHomePeriodDataBounds({
+      openingAsOfDates: state.accounts.map((a) => a.openingAsOfDate),
+      transactionDates: state.periodStatLines.map((l) => l.transactionDate),
+      todayIso: todayIsoLocal(),
+    });
+  }, [state.accounts, state.periodStatLines]);
+
+  const applyPeriod = useCallback(
     (next: HomePeriodState) => {
-      setState((s) => ({ ...s, period: next }));
-      persistPeriod(next);
+      periodTouchedRef.current = true;
+      setState((s) => {
+        const bounds = resolveHomePeriodDataBounds({
+          openingAsOfDates: s.accounts.map((a) => a.openingAsOfDate),
+          transactionDates: s.periodStatLines.map((l) => l.transactionDate),
+          todayIso: todayIsoLocal(),
+        });
+        const clamped = clampHomePeriodStateToBounds(
+          next,
+          bounds,
+          s.fyStartMonth,
+        );
+        persistPeriod(clamped);
+        return { ...s, period: clamped };
+      });
     },
     [persistPeriod],
+  );
+
+  const setPeriod = useCallback(
+    (next: HomePeriodState) => {
+      applyPeriod(next);
+    },
+    [applyPeriod],
   );
 
   const selectMode = useCallback(
     (mode: HomePeriodMode) => {
       setState((s) => {
-        // Fresh `today` each pick — day/week/month/FY windows re-centre on now.
-        // `previous` is only used to keep a valid custom range.
-        const next = homePeriodStateForMode(mode, {
-          today: new Date(),
-          previous: s.period,
-          fyStartMonth: s.fyStartMonth,
+        // Fresh `today` each pick — day/week/month/FY windows re-centre on now,
+        // then clamp into books so empty future / pre-opening windows are blocked.
+        const bounds = resolveHomePeriodDataBounds({
+          openingAsOfDates: s.accounts.map((a) => a.openingAsOfDate),
+          transactionDates: s.periodStatLines.map((l) => l.transactionDate),
+          todayIso: todayIsoLocal(),
         });
+        const next = clampHomePeriodStateToBounds(
+          homePeriodStateForMode(mode, {
+            today: new Date(),
+            previous: s.period,
+            fyStartMonth: s.fyStartMonth,
+          }),
+          bounds,
+          s.fyStartMonth,
+        );
+        periodTouchedRef.current = true;
         persistPeriod(next);
         return { ...s, period: next };
       });
@@ -203,7 +291,18 @@ export function useHomeOverview() {
   const stepPeriod = useCallback(
     (direction: 1 | -1) => {
       setState((s) => {
-        const next = stepHomePeriod(s.period, direction, s.fyStartMonth);
+        const bounds = resolveHomePeriodDataBounds({
+          openingAsOfDates: s.accounts.map((a) => a.openingAsOfDate),
+          transactionDates: s.periodStatLines.map((l) => l.transactionDate),
+          todayIso: todayIsoLocal(),
+        });
+        const next = stepHomePeriodWithinBounds(
+          s.period,
+          direction,
+          bounds,
+          s.fyStartMonth,
+        );
+        periodTouchedRef.current = true;
         persistPeriod(next);
         return { ...s, period: next };
       });
@@ -213,14 +312,35 @@ export function useHomeOverview() {
 
   const setCustomRange = useCallback(
     (startIso: string, endIso: string) => {
-      const next: HomePeriodState = {
+      applyPeriod({
         mode: 'custom',
         startIso,
         endIso,
-      };
-      setPeriod(next);
+      });
     },
-    [setPeriod],
+    [applyPeriod],
+  );
+
+  const canStepBack = useMemo(
+    () =>
+      homePeriodCanStepInDirection(
+        state.period,
+        -1,
+        dataBounds,
+        state.fyStartMonth,
+      ),
+    [state.period, state.fyStartMonth, dataBounds],
+  );
+
+  const canStepForward = useMemo(
+    () =>
+      homePeriodCanStepInDirection(
+        state.period,
+        1,
+        dataBounds,
+        state.fyStartMonth,
+      ),
+    [state.period, state.fyStartMonth, dataBounds],
   );
 
   const balances = useMemo(
@@ -232,9 +352,20 @@ export function useHomeOverview() {
     [state.accounts, state.balancesById],
   );
 
+  /**
+   * Stable string key so memoized widget stats always recompute when the
+   * dropdown / steppers change the active window (not only object identity).
+   */
+  const periodKey = useMemo(() => {
+    const p = state.period;
+    if (p.mode === 'all_time') return 'all_time';
+    if (p.mode === 'custom') return `custom:${p.startIso}:${p.endIso}`;
+    return `${p.mode}:${p.anchorIso}`;
+  }, [state.period]);
+
   const periodWindow = useMemo(
     () => resolveHomePeriodWindow(state.period, state.fyStartMonth),
-    [state.period, state.fyStartMonth],
+    [periodKey, state.period, state.fyStartMonth],
   );
 
   const periodLabel = useMemo(
@@ -245,12 +376,7 @@ export function useHomeOverview() {
         state.dateDisplayFormat,
         state.fyStartMonth,
       ),
-    [
-      state.period,
-      periodWindow,
-      state.dateDisplayFormat,
-      state.fyStartMonth,
-    ],
+    [state.period, periodWindow, state.dateDisplayFormat, state.fyStartMonth],
   );
 
   const periodStatsByAccountId = useMemo((): Map<
@@ -262,65 +388,90 @@ export function useHomeOverview() {
       state.accounts.map((a) => a.id),
       periodWindow,
     );
-  }, [state.accounts, state.periodStatLines, periodWindow]);
+  }, [state.accounts, state.periodStatLines, periodWindow, periodKey]);
 
-  const liquidTotal = useMemo(
+  /** Page 1 — balances as of selected period end (pure helper). */
+  const balancePolarity = useMemo(
     () =>
-      balances
-        .filter((b) => !b.account.isCreditCard)
-        .reduce((sum, b) => sum + b.balance, 0),
-    [balances],
+      summarizeBalancePolarityAsOfPeriodEnd(
+        state.accounts.map((a) => ({
+          id: a.id,
+          openingBalanceMinor: a.openingBalanceMinor,
+          isCreditCard: a.isCreditCard,
+        })),
+        state.periodStatLines,
+        periodWindow,
+      ),
+    [state.accounts, state.periodStatLines, periodWindow, periodKey],
   );
 
-  const cardTotal = useMemo(
-    () =>
-      balances
-        .filter((b) => b.account.isCreditCard)
-        .reduce((sum, b) => sum + b.balance, 0),
-    [balances],
+  /** Page 2 — income / expense / transfer strictly inside the window. */
+  const periodFlowTotals = useMemo(
+    () => summarizePeriodFlowInWindow(state.periodStatLines, periodWindow),
+    [state.periodStatLines, periodWindow, periodKey],
   );
 
-  const allTotal = useMemo(
-    () => balances.reduce((sum, b) => sum + b.balance, 0),
-    [balances],
-  );
-
-  const periodIncomeTotal = useMemo(() => {
-    let sum = 0;
-    for (const stats of periodStatsByAccountId.values()) {
-      sum += stats.incomeMinor;
-    }
-    return sum;
-  }, [periodStatsByAccountId]);
-
-  const widgets = useMemo((): HomeSummaryWidget[] => {
+  const summaryPages = useMemo((): HomeSummaryPage[] => {
     return [
       {
-        id: 'liquid',
-        label: 'Liquid',
-        amountMinor: liquidTotal,
-        hint: 'Bank · cash · wallet',
+        id: 'balances',
+        stats: [
+          {
+            id: 'balance',
+            label: 'Balance',
+            amountMinor: balancePolarity.positiveMinor,
+            subCount: balancePolarity.positiveAccounts,
+            subCountKind: 'account',
+            amountTone: 'positive',
+          },
+          {
+            id: 'outstanding',
+            label: 'Outstanding',
+            amountMinor: balancePolarity.negativeMinor,
+            subCount: balancePolarity.negativeAccounts,
+            subCountKind: 'account',
+            amountTone: 'negative',
+          },
+          {
+            id: 'net',
+            label: 'Net',
+            amountMinor: balancePolarity.netMinor,
+            subCount: balancePolarity.totalAccounts,
+            subCountKind: 'account',
+          },
+        ],
       },
       {
-        id: 'cards',
-        label: 'Cards',
-        amountMinor: cardTotal,
-        hint: 'Credit outstanding',
-      },
-      {
-        id: 'total',
-        label: 'All accounts',
-        amountMinor: allTotal,
-        hint: 'Liquid + cards',
-      },
-      {
-        id: 'period-income',
-        label: 'Period income',
-        amountMinor: periodIncomeTotal,
-        hint: periodLabel,
+        id: 'period-flow',
+        stats: [
+          {
+            id: 'period-income',
+            label: 'Income',
+            amountMinor: periodFlowTotals.incomeMinor,
+            subCount: periodFlowTotals.incomeCount,
+            subCountKind: 'txn',
+            amountTone: 'positive',
+          },
+          {
+            id: 'period-expense',
+            label: 'Expense',
+            amountMinor: periodFlowTotals.expenseMinor,
+            subCount: periodFlowTotals.expenseCount,
+            subCountKind: 'txn',
+            amountTone: 'negative',
+          },
+          {
+            id: 'period-transfer',
+            label: 'Transfer',
+            amountMinor: periodFlowTotals.transferMinor,
+            subCount: periodFlowTotals.transferCount,
+            subCountKind: 'txn',
+            amountTone: 'zero',
+          },
+        ],
       },
     ];
-  }, [liquidTotal, cardTotal, allTotal, periodIncomeTotal, periodLabel]);
+  }, [balancePolarity, periodFlowTotals, periodKey]);
 
   return {
     ...state,
@@ -328,7 +479,13 @@ export function useHomeOverview() {
     periodStatsByAccountId,
     periodWindow,
     periodLabel,
-    widgets,
+    /** Stable id for the active period — remount widget UI when it changes. */
+    periodKey,
+    /** Inclusive books span for steppers + custom date pickers. */
+    dataBounds,
+    canStepBack,
+    canStepForward,
+    summaryPages,
     setPeriod,
     selectMode,
     stepPeriod,

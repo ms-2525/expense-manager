@@ -28,6 +28,7 @@ import {
   type TransactionType,
 } from '@/domain/transactions';
 
+import { invalidateAccountLedgerMemoryCache } from './accountLedgerMemoryCache';
 import { getAccount, type Account } from './accounts';
 import {
   listAttachmentStorageKeysForTransaction,
@@ -769,6 +770,10 @@ export async function createTransaction(
     if (!created) {
       throw new Error('Transaction was not saved. Please try again.');
     }
+    invalidateAccountLedgerMemoryCache(userId, [
+      created.outflowAccountId,
+      created.inflowAccountId,
+    ]);
     return created;
   });
 }
@@ -849,6 +854,12 @@ export async function updateTransaction(
     if (!updated) {
       throw new Error('Transaction was not saved. Please try again.');
     }
+    invalidateAccountLedgerMemoryCache(userId, [
+      existing.outflowAccountId,
+      existing.inflowAccountId,
+      updated.outflowAccountId,
+      updated.inflowAccountId,
+    ]);
     return updated;
   });
 }
@@ -903,6 +914,11 @@ export async function deleteTransaction(
   });
 
   await purgeAttachmentBytesByKeys(attachmentKeys);
+
+  invalidateAccountLedgerMemoryCache(userId, [
+    existing.outflowAccountId,
+    existing.inflowAccountId,
+  ]);
 }
 
 export type AccountLedgerLine = Transaction & {
@@ -917,10 +933,12 @@ export type AccountLedgerLine = Transaction & {
   payeeName: string | null;
   tagNames: string[];
   /**
-   * Transfer only: the other account’s name for this ledger’s perspective.
+   * Transfer only: the other account for this ledger’s perspective.
    * Null for income/expense or if the other account is missing.
    */
   counterpartyAccountName: string | null;
+  counterpartyAccountIcon: string | null;
+  counterpartyAccountType: string | null;
 };
 
 export type AccountLedger = {
@@ -1016,6 +1034,7 @@ export async function getAccountLedger(
     if (row) tagNameMap.set(tid, row.name);
   }
 
+  /** Other leg of each transfer — name + icon for “From/To Federal” cards. */
   const counterpartyIds = new Set<string>();
   for (const t of txs) {
     if (t.type !== 'transfer') continue;
@@ -1027,10 +1046,19 @@ export async function getAccountLedger(
           : null;
     if (other) counterpartyIds.add(other);
   }
-  const accountNameMap = new Map<string, string>();
+  const counterpartyMetaMap = new Map<
+    string,
+    { name: string; icon: string | null; type: string | null }
+  >();
   for (const aid of counterpartyIds) {
     const a = await getAccount(db, userId, aid);
-    if (a) accountNameMap.set(aid, a.name);
+    if (a) {
+      counterpartyMetaMap.set(aid, {
+        name: a.name,
+        icon: a.icon,
+        type: a.type,
+      });
+    }
   }
 
   const lines: AccountLedgerLine[] = txs.map((t) => {
@@ -1038,6 +1066,8 @@ export async function getAccountLedger(
     const cat = t.categoryId ? catMap.get(t.categoryId) : undefined;
     const sub = t.subcategoryId ? subMap.get(t.subcategoryId) : undefined;
     let counterpartyAccountName: string | null = null;
+    let counterpartyAccountIcon: string | null = null;
+    let counterpartyAccountType: string | null = null;
     if (t.type === 'transfer') {
       const otherId =
         t.outflowAccountId === accountId
@@ -1045,9 +1075,10 @@ export async function getAccountLedger(
           : t.inflowAccountId === accountId
             ? t.outflowAccountId
             : null;
-      counterpartyAccountName = otherId
-        ? (accountNameMap.get(otherId) ?? null)
-        : null;
+      const other = otherId ? counterpartyMetaMap.get(otherId) : undefined;
+      counterpartyAccountName = other?.name ?? null;
+      counterpartyAccountIcon = other?.icon ?? null;
+      counterpartyAccountType = other?.type ?? null;
     }
     return {
       ...t,
@@ -1065,6 +1096,8 @@ export async function getAccountLedger(
         .map((id) => tagNameMap.get(id))
         .filter((n): n is string => Boolean(n)),
       counterpartyAccountName,
+      counterpartyAccountIcon,
+      counterpartyAccountType,
     };
   });
 
@@ -1077,39 +1110,6 @@ export async function getAccountLedger(
   };
 }
 
-/**
- * Current balances for all non-archived accounts (Home / Settings cards).
- * Loads all user txs once, then runs domain engine per account.
- */
-export async function listAccountCurrentBalances(
-  db: AppDatabase,
-  userId: string,
-  accounts: Account[],
-): Promise<Map<string, number>> {
-  const rows = await db.getAllAsync<TxRow>(
-    `${TX_SELECT} WHERE user_id = ? ${TX_ORDER}`,
-    userId,
-  );
-  const allDeltas = rows.map((r) => transactionToLedgerDelta(mapRow(r)));
-
-  const map = new Map<string, number>();
-  for (const account of accounts) {
-    const kind = accountMoneyKind(account.isCreditCard);
-    const relevant = allDeltas.filter(
-      (d) =>
-        d.outflowAccountId === account.id || d.inflowAccountId === account.id,
-    );
-    const { currentBalanceMinor } = computeRunningBalances(
-      account.openingBalanceMinor,
-      account.id,
-      kind,
-      relevant,
-    );
-    map.set(account.id, currentBalanceMinor);
-  }
-  return map;
-}
-
 /** One account’s signed line for Home period I/E/T aggregation. */
 export type AccountPeriodStatLine = {
   accountId: string;
@@ -1117,6 +1117,130 @@ export type AccountPeriodStatLine = {
   deltaMinor: number;
   transactionDate: string;
 };
+
+export type HomeAccountMoneyData = {
+  balancesById: Map<string, number>;
+  periodStatLines: AccountPeriodStatLine[];
+};
+
+type AccountMoneyNeeds = {
+  balances: boolean;
+  periodLines: boolean;
+};
+
+async function loadUserTransactionRows(
+  db: AppDatabase,
+  userId: string,
+): Promise<TxRow[]> {
+  return db.getAllAsync<TxRow>(
+    `${TX_SELECT} WHERE user_id = ? ${TX_ORDER}`,
+    userId,
+  );
+}
+
+/**
+ * Walk user txs once. Callers request only what they need so Settings
+ * balance cards do not allocate period lines, and vice versa.
+ */
+function aggregateAccountMoneyFromRows(
+  rows: TxRow[],
+  accounts: Account[],
+  needs: AccountMoneyNeeds,
+): HomeAccountMoneyData {
+  const balancesById = new Map<string, number>();
+  const periodStatLines: AccountPeriodStatLine[] = [];
+
+  if (accounts.length === 0) {
+    return { balancesById, periodStatLines };
+  }
+
+  const byId = new Map(accounts.map((a) => [a.id, a]));
+  /** Ledger-order deltas per account — only when balances are requested. */
+  const deltasByAccount = needs.balances
+    ? new Map<string, LedgerDeltaInput[]>()
+    : null;
+
+  for (const row of rows) {
+    const tx = mapRow(row);
+    const delta = transactionToLedgerDelta(tx);
+    const seen = new Set<string>();
+    for (const accountId of [delta.outflowAccountId, delta.inflowAccountId]) {
+      if (!accountId || seen.has(accountId)) continue;
+      seen.add(accountId);
+      const account = byId.get(accountId);
+      if (!account) continue;
+
+      if (deltasByAccount) {
+        let bucket = deltasByAccount.get(accountId);
+        if (!bucket) {
+          bucket = [];
+          deltasByAccount.set(accountId, bucket);
+        }
+        bucket.push(delta);
+      }
+
+      if (needs.periodLines) {
+        const kind = accountMoneyKind(account.isCreditCard);
+        periodStatLines.push({
+          accountId,
+          type: tx.type,
+          deltaMinor: signedDeltaForAccount(delta, accountId, kind),
+          transactionDate: tx.transactionDate,
+        });
+      }
+    }
+  }
+
+  if (deltasByAccount) {
+    for (const account of accounts) {
+      const kind = accountMoneyKind(account.isCreditCard);
+      const relevant = deltasByAccount.get(account.id) ?? [];
+      const { currentBalanceMinor } = computeRunningBalances(
+        account.openingBalanceMinor,
+        account.id,
+        kind,
+        relevant,
+      );
+      balancesById.set(account.id, currentBalanceMinor);
+    }
+  }
+
+  return { balancesById, periodStatLines };
+}
+
+/**
+ * Single SQLite read → current balances + period stat lines (Home).
+ */
+export async function listHomeAccountMoneyData(
+  db: AppDatabase,
+  userId: string,
+  accounts: Account[],
+): Promise<HomeAccountMoneyData> {
+  if (accounts.length === 0) {
+    return { balancesById: new Map(), periodStatLines: [] };
+  }
+  const rows = await loadUserTransactionRows(db, userId);
+  return aggregateAccountMoneyFromRows(rows, accounts, {
+    balances: true,
+    periodLines: true,
+  });
+}
+
+/**
+ * Current balances only (Settings account cards). Skips period-line work.
+ */
+export async function listAccountCurrentBalances(
+  db: AppDatabase,
+  userId: string,
+  accounts: Account[],
+): Promise<Map<string, number>> {
+  if (accounts.length === 0) return new Map();
+  const rows = await loadUserTransactionRows(db, userId);
+  return aggregateAccountMoneyFromRows(rows, accounts, {
+    balances: true,
+    periodLines: false,
+  }).balancesById;
+}
 
 /**
  * Global recent list row (Transactions tab) — ledger presentation fields
@@ -1419,8 +1543,9 @@ export async function listGlobalRecentTransactions(
 }
 
 /**
- * All account-touching signed deltas for Home period stats.
- * One SQLite read; UI filters by selected period ISO range.
+ * Period I/E/T lines only. Skips running-balance work.
+ * Prefer {@link listHomeAccountMoneyData} when balances are needed too.
+ * UI filters by selected period ISO range.
  */
 export async function listAccountPeriodStatLines(
   db: AppDatabase,
@@ -1428,32 +1553,11 @@ export async function listAccountPeriodStatLines(
   accounts: Account[],
 ): Promise<AccountPeriodStatLine[]> {
   if (accounts.length === 0) return [];
-
-  const rows = await db.getAllAsync<TxRow>(
-    `${TX_SELECT} WHERE user_id = ? ${TX_ORDER}`,
-    userId,
-  );
-  const byId = new Map(accounts.map((a) => [a.id, a]));
-  const out: AccountPeriodStatLine[] = [];
-
-  for (const row of rows) {
-    const tx = mapRow(row);
-    const delta = transactionToLedgerDelta(tx);
-    for (const accountId of [delta.outflowAccountId, delta.inflowAccountId]) {
-      if (!accountId) continue;
-      const account = byId.get(accountId);
-      if (!account) continue;
-      const kind = accountMoneyKind(account.isCreditCard);
-      out.push({
-        accountId,
-        type: tx.type,
-        deltaMinor: signedDeltaForAccount(delta, accountId, kind),
-        transactionDate: tx.transactionDate,
-      });
-    }
-  }
-
-  return out;
+  const rows = await loadUserTransactionRows(db, userId);
+  return aggregateAccountMoneyFromRows(rows, accounts, {
+    balances: false,
+    periodLines: true,
+  }).periodStatLines;
 }
 
 /** Signed amount for list display (domain delta for this account). */

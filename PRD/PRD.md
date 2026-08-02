@@ -538,15 +538,25 @@ Card-only optional fields (balances do **not** depend on them):
 
 **Asset accounts** (bank, cash, wallet): higher balance = more money you have.
 
-**Credit card:** balance number means **outstanding** when positive (UI never says “owed”).
+**Credit card (domain / storage):** balance number means **outstanding** when positive (never store “owed” wording; no “owed” product copy). Engine and SQLite use this sign so running balances stay consistent.
 
 | Event on card | Effect on card running balance |
 |---------------|--------------------------------|
-| Opening “I owe 12,000” | Start at **+12,000.00** |
+| Opening “I owe 12,000” | Start at **+12,000.00** (domain) |
 | Spend (expense, card outflow) | **+** expense amount |
 | Refund (negative expense) | **+** (negative amount) → reduces outstanding |
 | Payment (transfer **to** card) | **−** transfer amount |
-| Overpayment | Balance can go **negative** (credit). Show the number as-is (e.g. −500.00). User may interpret as overpaid; optional “Cr” label later. |
+| Overpayment | Domain balance can go **negative** (credit on the card). |
+
+**Credit card (Home / account-list UI display):** Domain outstanding is **flipped for display only** via `accountBalanceDisplayMinor` so debt is not mistaken for wealth:
+
+| Domain (card) | Home / list display | Color |
+|---------------|---------------------|--------|
+| +12,000 outstanding | **−12,000** (minus + amount) | Soft red |
+| −500 overpaid | **+500** | Green |
+| Asset balances | Unchanged | + green / − red |
+
+Ledger line running balances and export **current balance** keep **domain** sign (positive outstanding). Summary widgets: **Cards** = display-signed card total; **All accounts** = sum of display-signed balances (liquid − outstanding), not “liquid + positive dues.”
 
 **Asset effects:**
 
@@ -726,13 +736,14 @@ Canonical visual rules: **§28**. Summary:
 
 ### 11.1 Account cards
 
-- Each account with **current** running balance (as stored/computed).  
-- **No “owed” wording** on credit cards — show the signed amount only.  
-- **Color:** positive balances **green**; negative balances **soft red/pink** (see §28 tokens).  
-- No forced “assets − dues” net-worth formula.  
+- Each account with **current** running balance (domain as stored/computed).  
+- **Display amount** uses `accountBalanceDisplayMinor` (§9.3): assets as-is; **credit-card outstanding shown as negative** so debt is red with a minus. Label may say **Outstanding** (not “owed”).  
+- **Color (on the displayed amount):** positive **green**; negative **soft red/pink** (see §28 tokens).  
+- Home summary **All accounts** = sum of **display-signed** balances (liquid − card outstanding).  
 - For the **selected period**, each card also shows **Income / Expense / Transfer**:  
   - amount for that account in period, and  
   - **transaction count** for that type (e.g. `3 txns`).  
+- **Last txn** and **Balance/Outstanding** wells: content **horizontally centered**. Last txn date = profile date format + weekday (`formatIsoForDisplay`; smaller type than balance amount).
 
 ### 11.2 Period stats (on cards)
 
@@ -1289,7 +1300,7 @@ No second ledger. Use billing day, due day, credit limit + sum txs in date windo
 | **UI system** | **§28** (canonical). Inspiration only: **§31**, **§32** |
 | **Font** | **Manrope** (all Phase A UI) |
 | Default currency symbol | ₹ |
-| Money colors | Positive **green**; negative **soft red/pink**; no “owed” label |
+| Money colors | Display-signed amounts: + **green** / − **soft red/pink**; no “owed” label; cards use §9.3 display flip |
 
 ## 18. Screens (Phase A)
 
@@ -1484,7 +1495,7 @@ Budgets, **SMS helper** (product locked for Phase B — **§29**), AI chat, web 
 | Database schema | **§27** — 13 tables, full columns for Phase A (incl. `account_types`) |
 | UI design Phase A | **§28** — Manrope, tokens, home/add/ledger from prototype |
 | Payee field labels | Dynamic: Payee/Merchant · Payer/Source · optional on transfer |
-| Money colors | + green / − soft red; no “owed” copy |
+| Money colors | + green / − soft red on **display** amounts; card outstanding flipped for Home/list (§9.3); no “owed” copy |
 | Master icons | **Unified emoji** (accounts + cat/subcat/mode/payee); tags name-only; list icon = sub else cat; `EmojiIconField` + `ui/emoji` |
 | Date display | Profile `date_display_format`; storage always ISO |
 | Amount display | Profile `amount_display_format` (indian / western / integer) |
@@ -2099,8 +2110,8 @@ Do **not** implement marketing chrome (floating 3D chips, 112px heroes, Jokker/M
 |------|--------|
 | **Currency** | Symbol from profile (default ₹) + amount format `indian` \| `western` \| `integer`. |
 | **Decimals** | Max **2** when not integer; live grouping in amount fields. |
-| **Colors** | + green; − soft red; zero neutral. Transfer amounts neutral unless signed. |
-| **Credit cards** | Positive number = outstanding; **never** say “owed”. |
+| **Colors** | On **display** amounts: + green; − soft red; zero neutral. Transfer amounts neutral unless signed. |
+| **Credit cards** | Domain: positive = outstanding. **Home/list UI:** flip sign for display (`accountBalanceDisplayMinor`) so debt is − / red. **Never** say “owed” (Outstanding label OK). Ledger/export keep domain sign. |
 | **Dates** | Storage always **ISO `YYYY-MM-DD`**. Display via profile format. Fields may show `date · Day` (weekday after middle-dot). |
 
 ---

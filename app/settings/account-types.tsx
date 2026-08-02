@@ -3,7 +3,6 @@
  * List order via shared useManageSortableList + ManageSortableList (name = key).
  */
 
-import { Ionicons } from '@expo/vector-icons';
 import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
@@ -25,6 +24,7 @@ import {
   type AccountTypeRow,
 } from '@/storage/local';
 import { useDataMode } from '@/storage/mode/DataModeContext';
+import { CreditCardBadge } from '@/ui/components/CreditCardBadge';
 import { ManageListToolbar } from '@/ui/components/ManageListToolbar';
 import {
   ManageOriginChip,
@@ -40,14 +40,7 @@ import {
 } from '@/ui/components/WarningDialog';
 import { useManageSortableList } from '@/ui/hooks/useManageSortableList';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
-import {
-  colors,
-  fonts,
-  fontSize,
-  radii,
-  space,
-  textStyles,
-} from '@/ui/theme/tokens';
+import { colors, space, textStyles } from '@/ui/theme/tokens';
 
 type EditorState =
   | { mode: 'create' }
@@ -68,9 +61,13 @@ export default function AccountTypesScreen() {
   const [editor, setEditor] = useState<EditorState>(null);
   const [editName, setEditName] = useState('');
   const [editIsCard, setEditIsCard] = useState(false);
+  const [editorBusyAction, setEditorBusyAction] = useState<
+    'save' | 'delete' | null
+  >(null);
   const [pendingDelete, setPendingDelete] = useState<PendingTypeDelete | null>(
     null,
   );
+  const [deleteConfirmBusy, setDeleteConfirmBusy] = useState(false);
 
   const fetchRows = useCallback(
     (db: Parameters<typeof listAccountTypes>[0], uid: string) =>
@@ -82,7 +79,6 @@ export default function AccountTypesScreen() {
     rows,
     loading,
     busy,
-    setBusy,
     error,
     setError,
     load,
@@ -110,14 +106,14 @@ export default function AccountTypesScreen() {
   }, []);
 
   async function saveEditor() {
-    if (!userId || !editor) return;
+    if (!userId || !editor || editorBusyAction) return;
     const name = editName.trim();
     if (!name) {
       showNotice('Name required', 'Enter a type name.');
       return;
     }
     Keyboard.dismiss();
-    setBusy(true);
+    setEditorBusyAction('save');
     setError(null);
     try {
       const db = await openAppDatabase();
@@ -138,13 +134,15 @@ export default function AccountTypesScreen() {
     } catch (e) {
       showError('Could not save', e);
     } finally {
-      setBusy(false);
+      setEditorBusyAction(null);
     }
   }
 
   async function openDeleteWarning(type: AccountTypeRow) {
-    if (type.isSystem || !userId || busy) return;
-    setBusy(true);
+    if (type.isSystem || !userId || editorBusyAction || deleteConfirmBusy) {
+      return;
+    }
+    setEditorBusyAction('delete');
     setError(null);
     try {
       const db = await openAppDatabase();
@@ -153,14 +151,14 @@ export default function AccountTypesScreen() {
     } catch (e) {
       showError('Could not prepare delete', e);
     } finally {
-      setBusy(false);
+      setEditorBusyAction(null);
     }
   }
 
   async function doDelete() {
-    if (!userId || !pendingDelete) return;
+    if (!userId || !pendingDelete || deleteConfirmBusy) return;
     const name = pendingDelete.type.name;
-    setBusy(true);
+    setDeleteConfirmBusy(true);
     setError(null);
     try {
       const db = await openAppDatabase();
@@ -171,7 +169,7 @@ export default function AccountTypesScreen() {
     } catch (e) {
       showError('Could not delete', e);
     } finally {
-      setBusy(false);
+      setDeleteConfirmBusy(false);
     }
   }
 
@@ -226,7 +224,7 @@ export default function AccountTypesScreen() {
       />
 
       <Text style={base.hint}>
-        Drag the ☰ handle to reorder. Cards slide open a gap; dashed outline is
+        Tap ☰ to reorder, then Done. Cards slide open a gap; dashed outline is
         the drop slot.
       </Text>
 
@@ -254,19 +252,7 @@ export default function AccountTypesScreen() {
               <Text style={styles.rowTitle} numberOfLines={1}>
                 {item.name}
               </Text>
-              {item.isCreditCard ? (
-                <View
-                  style={styles.ccBadge}
-                  accessibilityLabel="Credit card behaviour on"
-                >
-                  <Text style={styles.ccBadgeText}>CC</Text>
-                  <Ionicons
-                    name="checkmark"
-                    size={13}
-                    color={colors.primaryBright}
-                  />
-                </View>
-              ) : null}
+              {item.isCreditCard ? <CreditCardBadge /> : null}
             </View>
             {item.isSystem ? (
               <ManageOriginChip label="System" variant="system" />
@@ -290,11 +276,14 @@ export default function AccountTypesScreen() {
             : null
         }
         extraSnapshot={{ isCard: editIsCard }}
-        busy={busy}
+        busy={editorBusyAction != null}
+        busyAction={editorBusyAction ?? 'save'}
         showDelete={
           editor?.mode === 'edit' && !editor.type.isSystem
         }
-        onCancel={() => setEditor(null)}
+        onCancel={() => {
+          if (!editorBusyAction) setEditor(null);
+        }}
         onSave={() => void saveEditor()}
         onDelete={
           editor?.mode === 'edit' && !editor.type.isSystem
@@ -307,7 +296,7 @@ export default function AccountTypesScreen() {
           <Toggle
             value={editIsCard}
             onValueChange={setEditIsCard}
-            disabled={busy}
+            disabled={editorBusyAction != null}
           />
         </View>
         <Text style={styles.switchHint}>
@@ -337,9 +326,9 @@ export default function AccountTypesScreen() {
         cancelLabel="Keep type"
         confirmLabel="Delete type"
         confirmDestructive
-        loading={busy}
+        loading={deleteConfirmBusy}
         onCancel={() => {
-          if (!busy) setPendingDelete(null);
+          if (!deleteConfirmBusy) setPendingDelete(null);
         }}
         onConfirm={() => void doDelete()}
       />
@@ -361,24 +350,6 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     lineHeight: 20,
     ...(Platform.OS === 'android' ? { includeFontPadding: false } : null),
-  },
-  ccBadge: {
-    flexShrink: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-    paddingHorizontal: space[8],
-    paddingVertical: space[4],
-    borderRadius: radii.pill,
-    backgroundColor: colors.primarySoft,
-    borderWidth: 1,
-    borderColor: 'rgba(61, 130, 255, 0.35)',
-  },
-  ccBadgeText: {
-    fontFamily: fonts.bold,
-    fontSize: fontSize['2xs'],
-    letterSpacing: 0.4,
-    color: colors.primaryBright,
   },
   switchRow: {
     flexDirection: 'row',

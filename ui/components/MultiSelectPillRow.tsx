@@ -9,10 +9,12 @@
 
 import { Ionicons } from '@expo/vector-icons';
 import { useCallback, useMemo, useState } from 'react';
-import {ScrollView,
+import {
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { AppPressable } from '@/ui/components/AppPressable';
@@ -21,6 +23,7 @@ import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
 import { FieldLabel } from '@/ui/components/FieldLabel';
 import { fieldInputPaddingX, fieldStyles, fieldValueMutedTypography } from '@/ui/components/fieldStyles';
 import type { OverflowPillOption } from '@/ui/components/OverflowPillRow';
+import { selectSheetListMaxHeight } from '@/ui/components/selectSheetStyles';
 import { type OverlayMotionVariant } from '@/ui/motion';
 import {
   colors,
@@ -52,6 +55,13 @@ type MultiSelectPillRowProps = {
   gearAccessibilityLabel?: string;
   /** Overlay enter/exit — default sheet (slide up). */
   motionVariant?: OverlayMotionVariant;
+  /**
+   * `field` = icon-well row (default).
+   * `chips` = Option A body well: wrap chips + dashed Add (sheet only).
+   */
+  presentation?: 'field' | 'chips';
+  /** Drop bottom margin when parent group owns spacing. */
+  dense?: boolean;
 };
 
 export function MultiSelectPillRow({
@@ -68,7 +78,10 @@ export function MultiSelectPillRow({
   onGearPress,
   gearAccessibilityLabel,
   motionVariant = 'sheet',
+  presentation = 'field',
+  dense = false,
 }: MultiSelectPillRowProps) {
+  const { height: windowHeight } = useWindowDimensions();
   const [sheetOpen, setSheetOpen] = useState(false);
   const [search, setSearch] = useState('');
 
@@ -87,6 +100,10 @@ export function MultiSelectPillRow({
   }, [options, search]);
 
   const showSearch = options.length >= searchThreshold;
+  const listMaxHeight = useMemo(
+    () => selectSheetListMaxHeight(filteredSheet.length, windowHeight),
+    [filteredSheet.length, windowHeight],
+  );
   const noMasters = options.length === 0;
   const chooseDisabled = disabled || noMasters;
 
@@ -112,9 +129,125 @@ export function MultiSelectPillRow({
       : `Tags: ${selectedOptions.map((o) => o.label).join(', ')}`;
 
   const iconColor = chooseDisabled ? colors.textMuted : accentColor;
+  const chipsMode = presentation === 'chips';
+
+  const closedControl = chipsMode ? (
+    <View style={[fieldStyles.shell, styles.chipsWell]}>
+      <AppPressable
+        accessibilityRole="button"
+        accessibilityLabel={a11ySummary}
+        accessibilityState={{ disabled: chooseDisabled }}
+        disabled={chooseDisabled}
+        onPress={openSheet}
+        style={styles.chipsHit}
+      >
+        {selectedOptions.length === 0 && chooseDisabled ? (
+          <Text style={fieldValueMutedTypography}>
+            {noMasters ? 'No tags yet' : '—'}
+          </Text>
+        ) : (
+          <View style={styles.chipRow}>
+            {selectedOptions.map((opt) => (
+              <View
+                key={opt.value}
+                style={[
+                  styles.chip,
+                  {
+                    backgroundColor: accentSoft,
+                    borderColor: accentColor,
+                  },
+                ]}
+                accessibilityElementsHidden
+                importantForAccessibility="no"
+              >
+                <Text style={styles.chipLabel}>{opt.label}</Text>
+              </View>
+            ))}
+            {!chooseDisabled ? (
+              <View style={[styles.chip, styles.tagAddChip]}>
+                <Ionicons
+                  name="add-outline"
+                  size={16}
+                  color={colors.textMuted}
+                />
+                <Text style={styles.tagAddText}>Add</Text>
+              </View>
+            ) : selectedOptions.length === 0 ? (
+              <Text style={fieldValueMutedTypography}>—</Text>
+            ) : null}
+          </View>
+        )}
+      </AppPressable>
+    </View>
+  ) : (
+    <View
+      style={[
+        fieldStyles.shellAffordance,
+        styles.fieldGrow,
+        chooseDisabled && fieldStyles.shellDisabled,
+      ]}
+    >
+      <View style={[styles.iconWell, { backgroundColor: accentSoft }]}>
+        <View style={styles.iconWellDivider} pointerEvents="none" />
+        <AppPressable
+          accessibilityRole="button"
+          accessibilityLabel="Open tags"
+          accessibilityState={{ disabled: chooseDisabled }}
+          disabled={chooseDisabled}
+          onPress={openSheet}
+          style={({ pressed }) => [
+            styles.iconWellHit,
+            pressed && !chooseDisabled && { backgroundColor: accentSoft },
+          ]}
+        >
+          <Ionicons
+            name="pricetags-outline"
+            size={iconSize.tags}
+            color={iconColor}
+          />
+        </AppPressable>
+      </View>
+
+      <AppPressable
+        accessibilityRole="button"
+        accessibilityLabel={a11ySummary}
+        accessibilityState={{ disabled: chooseDisabled }}
+        disabled={chooseDisabled}
+        onPress={openSheet}
+        style={styles.displayHit}
+      >
+        {selectedOptions.length === 0 ? (
+          <Text style={fieldValueMutedTypography} numberOfLines={1}>
+            {noMasters ? 'No tags yet' : chooseLabel}
+          </Text>
+        ) : (
+          <View style={styles.chipRow}>
+            {selectedOptions.map((opt) => (
+              <View
+                key={opt.value}
+                style={[
+                  styles.chip,
+                  {
+                    backgroundColor: accentSoft,
+                    borderColor: accentColor,
+                  },
+                ]}
+                accessibilityElementsHidden
+                importantForAccessibility="no"
+              >
+                <Text style={styles.chipLabel} numberOfLines={1}>
+                  {opt.label}
+                </Text>
+              </View>
+            ))}
+          </View>
+        )}
+      </AppPressable>
+    </View>
+  );
 
   return (
-    <View style={fieldStyles.wrap}>
+    <View style={[fieldStyles.wrap, dense && fieldStyles.wrapDense]}>
       {label ? (
         <FieldLabel
           label={label}
@@ -123,72 +256,7 @@ export function MultiSelectPillRow({
         />
       ) : null}
 
-      <View
-        style={[
-          fieldStyles.shellAffordance,
-          styles.fieldGrow,
-          chooseDisabled && fieldStyles.shellDisabled,
-        ]}
-      >
-        <View style={[styles.iconWell, { backgroundColor: accentSoft }]}>
-          {/* Same weight as DateField’s well edge, but field-border color (not accent). */}
-          <View style={styles.iconWellDivider} pointerEvents="none" />
-          <AppPressable
-            accessibilityRole="button"
-            accessibilityLabel="Open tags"
-            accessibilityState={{ disabled: chooseDisabled }}
-            disabled={chooseDisabled}
-            onPress={openSheet}
-            style={({ pressed }) => [
-              styles.iconWellHit,
-              pressed &&
-                !chooseDisabled && { backgroundColor: accentSoft },
-            ]}
-          >
-            <Ionicons
-              name="pricetags-outline"
-              size={iconSize.tags}
-              color={iconColor}
-            />
-          </AppPressable>
-        </View>
-
-        <AppPressable
-          accessibilityRole="button"
-          accessibilityLabel={a11ySummary}
-          accessibilityState={{ disabled: chooseDisabled }}
-          disabled={chooseDisabled}
-          onPress={openSheet}
-          style={styles.displayHit}
-        >
-          {selectedOptions.length === 0 ? (
-            <Text style={fieldValueMutedTypography} numberOfLines={1}>
-              {noMasters ? 'No tags yet' : chooseLabel}
-            </Text>
-          ) : (
-            <View style={styles.chipRow}>
-              {selectedOptions.map((opt) => (
-                <View
-                  key={opt.value}
-                  style={[
-                    styles.chip,
-                    {
-                      backgroundColor: accentSoft,
-                      borderColor: accentColor,
-                    },
-                  ]}
-                  accessibilityElementsHidden
-                  importantForAccessibility="no"
-                >
-                  <Text style={styles.chipLabel} numberOfLines={1}>
-                    {opt.label}
-                  </Text>
-                </View>
-              ))}
-            </View>
-          )}
-        </AppPressable>
-      </View>
+      {closedControl}
 
       <CenteredOverlay
         visible={sheetOpen}
@@ -211,7 +279,7 @@ export function MultiSelectPillRow({
         ) : null}
         <ScrollView
           keyboardShouldPersistTaps="handled"
-          style={styles.sheetList}
+          style={[styles.sheetList, { maxHeight: listMaxHeight }]}
         >
           {filteredSheet.map((opt) => (
             <SheetRow
@@ -271,6 +339,29 @@ const styles = StyleSheet.create({
   fieldGrow: {
     height: undefined,
     minHeight: space[52],
+  },
+  chipsWell: {
+    minHeight: 48,
+    height: undefined,
+    alignItems: 'stretch',
+    paddingVertical: space[10],
+  },
+  chipsHit: {
+    flex: 1,
+    minWidth: 0,
+  },
+  tagAddChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[4],
+    borderStyle: 'dashed',
+    borderColor: colors.textMuted,
+    backgroundColor: 'transparent',
+  },
+  tagAddText: {
+    fontFamily: fonts.semibold,
+    fontSize: fontSize.sm,
+    color: colors.textMuted,
   },
   iconWell: {
     width: space[52],

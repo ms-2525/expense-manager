@@ -1,23 +1,43 @@
 import {
   accountPathSegment,
+  currentStackPathSegment,
   formatStackPathTitle,
-  STACK_PATH_SEPARATOR,
 } from '@/ui/navigation/StackPathTitle';
 
 describe('formatStackPathTitle', () => {
-  it('joins segments with a path separator', () => {
+  it('uses only the current (last) segment', () => {
     expect(
       formatStackPathTitle([
         { label: 'Payees' },
         { label: 'HDFC Bank', emoji: '🏦' },
       ]),
-    ).toBe(`Payees${STACK_PATH_SEPARATOR}HDFC Bank`);
+    ).toBe('HDFC Bank');
   });
 
-  it('skips blank labels', () => {
+  it('skips blank labels when resolving current', () => {
     expect(
       formatStackPathTitle([{ label: '  ' }, { label: 'Tags' }]),
     ).toBe('Tags');
+  });
+
+  it('skips a blank last hop and uses the previous', () => {
+    expect(
+      formatStackPathTitle([
+        { label: 'Accounts' },
+        { label: '   ' },
+      ]),
+    ).toBe('Accounts');
+  });
+});
+
+describe('currentStackPathSegment', () => {
+  it('returns last non-empty hop with emoji', () => {
+    expect(
+      currentStackPathSegment([
+        { label: 'Accounts' },
+        { label: 'Cash', emoji: '💵' },
+      ]),
+    ).toEqual({ label: 'Cash', emoji: '💵' });
   });
 });
 

@@ -1,367 +1,292 @@
-import { FlatList, StyleSheet, Text, View } from 'react-native';
-import { useAnalysis } from './useAnalysis';
-import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
-import { formatMoneyMinor } from '@/domain/money';
-import { moneyColorRoleForMinor } from '@/ui/presentation';
+import { Ionicons } from '@expo/vector-icons';
+import { StyleSheet, Text, View } from 'react-native';
 import { AppPressable } from '@/ui/components/AppPressable';
+import { GradientSurface } from '@/ui/components/GradientSurface';
+import { MoneyText } from '@/ui/components/MoneyText';
+import { Subtext } from '@/ui/components/Subtext';
+import { MotionView } from '@/ui/motion';
+import { useAnalysis } from './useAnalysis';
+import { colors, fonts, fontSize, moneyFlow, radii, space, textStyles } from '@/ui/theme/tokens';
+import type { AnalysisTotals } from '@/domain/analysis/lines';
+import type { CategoryRankEntry } from '@/domain/analysis';
+import type { Account } from '@/storage/local';
 
 type Props = {
-  state: ReturnType<typeof useAnalysis>['state'];
-  data: ReturnType<typeof useAnalysis>['data'];
-  overviewTotals: ReturnType<typeof useAnalysis>['overviewTotals'];
-  accountTotals: ReturnType<typeof useAnalysis>['accountTotals'];
-  topCategories: ReturnType<typeof useAnalysis>['topCategories'];
-  topChanges: ReturnType<typeof useAnalysis>['topChanges'];
+  overviewTotals: AnalysisTotals;
+  accountTotals: { account: Account; totals: AnalysisTotals }[];
+  topCategories: CategoryRankEntry[];
+  topChanges: (CategoryRankEntry & { priorAmountMinor: number; deltaMinor: number })[];
+  typeFilter: string;
+  setTypeFilter: ReturnType<typeof useAnalysis>['setTypeFilter'];
+  currencySymbol: string;
+  amountDisplayFormat: string;
+  periodLabel: string;
+  periodRange: string;
+  accountName: string;
+  flow: 'expense' | 'income';
   openReport: ReturnType<typeof useAnalysis>['openReport'];
   openAccountCats: ReturnType<typeof useAnalysis>['openAccountCats'];
-  setTypeFilter: ReturnType<typeof useAnalysis>['setTypeFilter'];
-  reload: ReturnType<typeof useAnalysis>['reload'];
 };
 
-function moneyColorFor(role: string): string {
-  if (role === 'positive') return colors.moneyPositive;
-  if (role === 'negative') return colors.moneyNegative;
-  return colors.textPrimary;
-}
-
-function moneyAbs(minor: number, symbol: string, fmt: string): string {
-  return formatMoneyMinor(Math.abs(minor), symbol).text;
-}
-
-function moneySigned(minor: number, symbol: string): string {
-  const formatted = formatMoneyMinor(minor, symbol);
-  if (minor > 0) return `+${formatted.text}`;
-  return formatted.text;
-}
+const TYPE_CHIPS = [
+  { id: 'ie', label: 'I + E' },
+  { id: 'income', label: 'Income' },
+  { id: 'expense', label: 'Expense' },
+  { id: 'transfer', label: 'Transfer' },
+] as const;
 
 export function AnalysisOverview(props: Props) {
-  const { state, data, overviewTotals, accountTotals, topCategories, topChanges } = props;
-  const [typeFilterState, setTypeFilter] = [state.typeFilter, props.setTypeFilter] as const;
-  const cs = data.currencySymbol;
-  const grainWord = state.grain;
-  const period0 = data.window.periods[0];
+  const {
+    overviewTotals, accountTotals, topCategories, topChanges,
+    typeFilter, setTypeFilter, currencySymbol, amountDisplayFormat,
+    periodLabel, periodRange, accountName, flow,
+    openReport, openAccountCats,
+  } = props;
 
+  const cs = currencySymbol;
+  const af = amountDisplayFormat as any;
   const netMinor = overviewTotals.incomeMinor - overviewTotals.expenseMinor;
-  const allAccts = state.accountId === null;
-
-  const typeChips: { id: string; label: string }[] = [
-    { id: 'ie', label: 'I + E' },
-    { id: 'income', label: 'Income' },
-    { id: 'expense', label: 'Expense' },
-    { id: 'transfer', label: 'Transfer' },
-  ];
-
-  const filteredCats = typeFilterState === 'income'
-    ? topCategories : typeFilterState === 'expense'
-      ? topCategories : topCategories;
+  const allAccts = accountName === 'All accounts';
 
   return (
     <View style={styles.container}>
-      {/* Summary cards */}
-      <View style={styles.summaryGrid}>
-        <View style={styles.statCard}>
-          <Text style={styles.statLabel}>Income</Text>
-          <Text style={[styles.statValue, { color: colors.moneyPositive }]}>
-            {moneyAbs(overviewTotals.incomeMinor, cs, '')}{' '}
-            <Text style={styles.statCount}>({overviewTotals.incomeCount})</Text>
-          </Text>
-          <Text style={styles.statHint}>{period0.label}</Text>
+      {/* Summary cards row — same pattern as Home widget stat cols */}
+      <View style={styles.statsRow}>
+        <View style={styles.statWell}>
+          <Text style={styles.statKey}>Income</Text>
+          <MoneyText minor={overviewTotals.incomeMinor} currencySymbol={cs} amountDisplayFormat={af} size="md" numberOfLines={1} style={styles.statAmount} />
+          <Text style={styles.statCount}>{overviewTotals.incomeCount} txn{overviewTotals.incomeCount !== 1 ? 's' : ''}</Text>
         </View>
-        <View style={styles.statCard}>
-          <Text style={styles.statLabel}>Expense</Text>
-          <Text style={[styles.statValue, { color: colors.moneyNegative }]}>
-            {moneyAbs(overviewTotals.expenseMinor, cs, '')}{' '}
-            <Text style={styles.statCount}>({overviewTotals.expenseCount})</Text>
-          </Text>
-          <Text style={styles.statHint}>{period0.label}</Text>
+        <View style={styles.statWell}>
+          <Text style={styles.statKey}>Expense</Text>
+          <MoneyText minor={overviewTotals.expenseMinor} currencySymbol={cs} amountDisplayFormat={af} size="md" numberOfLines={1} style={styles.statAmount} />
+          <Text style={styles.statCount}>{overviewTotals.expenseCount} txn{overviewTotals.expenseCount !== 1 ? 's' : ''}</Text>
         </View>
-        <View style={styles.statCard}>
-          <Text style={styles.statLabel}>Transfer</Text>
-          <Text style={[styles.statValue, { color: colors.textMuted }]}>
-            {moneyAbs(overviewTotals.transferMinor, cs, '')}{' '}
-            <Text style={styles.statCount}>({overviewTotals.transferCount})</Text>
-          </Text>
-          <Text style={styles.statHint}>{allAccts ? 'All accts · net 0' : period0.label}</Text>
+        <View style={styles.statWell}>
+          <Text style={styles.statKey}>Transfer</Text>
+          <MoneyText minor={overviewTotals.transferMinor} currencySymbol={cs} amountDisplayFormat={af} size="md" numberOfLines={1} style={[styles.statAmount, { color: colors.textMuted }]} />
+          <Text style={styles.statCount}>{overviewTotals.transferCount} txn{overviewTotals.transferCount !== 1 ? 's' : ''}</Text>
         </View>
       </View>
 
-      <View style={styles.netCard}>
-        <Text style={styles.statLabel}>Net (I − E) · transfers never mixed in</Text>
-        <Text style={[styles.statValue, { color: netMinor >= 0 ? colors.moneyPositive : colors.moneyNegative }]}>
-          {moneySigned(netMinor, cs)}
-        </Text>
-        <Text style={styles.statHint}>{period0.range} · {state.accountName}</Text>
+      {/* Net row */}
+      <View style={[styles.statWell, styles.netWell]}>
+        <Text style={styles.statKey}>Net (I − E) · transfers never mixed in</Text>
+        <MoneyText minor={netMinor} currencySymbol={cs} amountDisplayFormat={af} size="md" numberOfLines={1} style={styles.statAmount} />
+        <Text style={styles.statHint}>{periodRange} · {accountName}</Text>
       </View>
 
       {/* Type filter chips */}
-      <View style={styles.typeFilterRow}>
-        {typeChips.map((c) => (
+      <View style={styles.chipRow}>
+        {TYPE_CHIPS.map((c) => (
           <AppPressable
             key={c.id}
-            style={[styles.typeChip, state.typeFilter === c.id && styles.typeChipOn]}
-            onPress={() => props.setTypeFilter(c.id as any)}
+            style={[styles.chip, typeFilter === c.id && styles.chipOn]}
+            onPress={() => setTypeFilter(c.id as any)}
           >
-            <Text style={[styles.typeChipLabel, state.typeFilter === c.id && styles.typeChipLabelOn]}>
-              {c.label}
-            </Text>
+            <Text style={[styles.chipLabel, typeFilter === c.id && styles.chipLabelOn]}>{c.label}</Text>
           </AppPressable>
         ))}
       </View>
 
-      {/* Top categories */}
-      {filteredCats.length > 0 && (
-        <>
-          <Text style={styles.sectionLabel}>
-            Top 5 {state.typeFilter === 'income' ? 'income' : 'expense'} categories{' '}
-            <Text style={styles.sectionSub}>{period0.label}</Text>
+      {/* Top 5 categories */}
+      {topCategories.length > 0 && (
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>
+            Top 5 {typeFilter === 'income' ? 'income' : 'expense'} categories
           </Text>
-          <View style={styles.rankCard}>
-            {filteredCats.map((c, i) => (
-              <View key={c.categoryId} style={[styles.rankRow, i < filteredCats.length - 1 && styles.rankRowBorder]}>
-                <Text style={styles.rankNum}>{i + 1}</Text>
+          <Subtext>{periodLabel}</Subtext>
+          <View style={[styles.rankCard, styles.rankCardFirst]}>
+            {topCategories.map((c, i) => (
+              <View key={c.categoryId} style={[styles.rankRow, i < topCategories.length - 1 && styles.rankBorder]}>
+                <Text style={styles.rankPos}>{i + 1}</Text>
                 <View style={styles.rankMeta}>
-                  <Text style={styles.rankTitle}>{c.categoryIcon ? `${c.categoryIcon} ` : ''}{c.categoryName}</Text>
+                  <Text style={styles.rankName}>{c.categoryIcon ? `${c.categoryIcon}  ` : ''}{c.categoryName}</Text>
                 </View>
-                <Text style={[styles.rankAmt, { color: state.typeFilter === 'income' ? colors.moneyPositive : colors.moneyNegative }]}>
-                  {moneyAbs(c.amountMinor, cs, '')}
-                </Text>
+                <MoneyText
+                  minor={c.amountMinor}
+                  currencySymbol={cs}
+                  amountDisplayFormat={af}
+                  size="md"
+                  style={styles.rankAmt}
+                  numberOfLines={1}
+                />
               </View>
             ))}
           </View>
-        </>
+        </View>
       )}
 
-      {/* Top changes */}
+      {/* Top 5 changes */}
       {topChanges.length > 0 && (
-        <>
-          <Text style={styles.sectionLabel}>
-            Top 5 biggest changes{' '}
-            <Text style={styles.sectionSub}>vs prior {grainWord}</Text>
-          </Text>
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Top 5 biggest changes</Text>
+          <Subtext>vs prior period</Subtext>
           <View style={styles.rankCard}>
             {topChanges.map((c, i) => (
-              <View key={c.categoryId} style={[styles.rankRow, i < topChanges.length - 1 && styles.rankRowBorder]}>
-                <Text style={styles.rankNum}>{i + 1}</Text>
+              <View key={c.categoryId} style={[styles.rankRow, i < topChanges.length - 1 && styles.rankBorder]}>
+                <Text style={styles.rankPos}>{i + 1}</Text>
                 <View style={styles.rankMeta}>
-                  <Text style={styles.rankTitle}>{c.categoryIcon ? `${c.categoryIcon} ` : ''}{c.categoryName}</Text>
-                  <Text style={styles.rankSub}>{c.deltaMinor >= 0 ? 'up' : 'down'} vs prior</Text>
+                  <Text style={styles.rankName}>{c.categoryIcon ? `${c.categoryIcon}  ` : ''}{c.categoryName}</Text>
+                  <Subtext>{c.deltaMinor >= 0 ? 'up' : 'down'} vs prior</Subtext>
                 </View>
-                <Text style={[styles.rankAmt, { color: c.deltaMinor >= 0 ? (state.typeFilter === 'income' ? colors.moneyPositive : colors.moneyNegative) : (state.typeFilter === 'income' ? colors.moneyNegative : colors.moneyPositive) }]}>
-                  {c.deltaMinor >= 0 ? '↑' : '↓'} {moneyAbs(c.deltaMinor, cs, '')}
+                <Text style={[styles.rankDelta, { color: c.deltaMinor >= 0 ? (flow === 'income' ? colors.moneyPositive : colors.moneyNegative) : (flow === 'income' ? colors.moneyNegative : colors.moneyPositive) }]}>
+                  {c.deltaMinor >= 0 ? '↑' : '↓'} ₹{Math.abs(c.deltaMinor).toLocaleString('en-IN')}
                 </Text>
               </View>
             ))}
           </View>
-        </>
+        </View>
       )}
 
-      {/* All account cards */}
-      <Text style={styles.sectionLabel}>
-        Accounts <Text style={styles.sectionSub}>all · tap → categories for that account</Text>
-      </Text>
-      {accountTotals.map((at) => (
-        <AppPressable
-          key={at.account.id}
-          style={styles.acctCard}
-          onPress={() => props.openAccountCats(at.account.name)}
-        >
-          <Text style={styles.acctName}>{at.account.name}</Text>
-          <View style={styles.acctMiniGrid}>
-            <View>
-              <Text style={styles.miniLabel}>Income</Text>
-              <Text style={[styles.miniVal, { color: colors.moneyPositive }]}>
-                {moneyAbs(at.totals.incomeMinor, cs, '')}{' '}
-                <Text style={styles.miniCount}>({at.totals.incomeCount})</Text>
-              </Text>
-            </View>
-            <View>
-              <Text style={styles.miniLabel}>Expense</Text>
-              <Text style={[styles.miniVal, { color: colors.moneyNegative }]}>
-                {moneyAbs(at.totals.expenseMinor, cs, '')}{' '}
-                <Text style={styles.miniCount}>({at.totals.expenseCount})</Text>
-              </Text>
-            </View>
-            <View>
-              <Text style={styles.miniLabel}>Transfer</Text>
-              <Text style={[styles.miniVal, { color: colors.textMuted }]}>
-                {moneyAbs(at.totals.transferMinor, cs, '')}{' '}
-                <Text style={styles.miniCount}>({at.totals.transferCount})</Text>
-              </Text>
-            </View>
-          </View>
-          <Text style={styles.acctHint}>View categories for this account ›</Text>
-        </AppPressable>
-      ))}
+      {/* Accounts section */}
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Accounts</Text>
+        <Subtext>All · tap a card → categories for that account</Subtext>
+        {accountTotals.map((at, index) => (
+          <MotionView key={at.account.id} index={index}>
+            <AppPressable onPress={() => openAccountCats(at.account.name)} style={styles.acctCardOuter}>
+              <GradientSurface variant="custom" borderRadius={radii.md} style={styles.acctCard}>
+                <View style={styles.acctHead}>
+                  <Text style={styles.acctName}>{at.account.name}</Text>
+                  <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+                </View>
+                <View style={styles.acctStats}>
+                  <View style={styles.acctStatCol}>
+                    <Text style={styles.microKey}>Income</Text>
+                    <MoneyText minor={at.totals.incomeMinor} currencySymbol={cs} amountDisplayFormat={af} size="md" numberOfLines={1} />
+                    <Text style={styles.microCount}>{at.totals.incomeCount}</Text>
+                  </View>
+                  <View style={styles.acctStatCol}>
+                    <Text style={styles.microKey}>Expense</Text>
+                    <MoneyText minor={at.totals.expenseMinor} currencySymbol={cs} amountDisplayFormat={af} size="md" numberOfLines={1} />
+                    <Text style={styles.microCount}>{at.totals.expenseCount}</Text>
+                  </View>
+                  <View style={styles.acctStatCol}>
+                    <Text style={styles.microKey}>Transfer</Text>
+                    <Text style={[styles.microVal, { color: colors.textMuted }]}>₹{Math.abs(at.totals.transferMinor).toLocaleString('en-IN')}</Text>
+                    <Text style={styles.microCount}>{at.totals.transferCount}</Text>
+                  </View>
+                </View>
+              </GradientSurface>
+            </AppPressable>
+          </MotionView>
+        ))}
+      </View>
     </View>
   );
 }
 
-const cardBg = colors.surface;
-const cardBorder = colors.stroke;
-
 const styles = StyleSheet.create({
-  container: {
-    paddingHorizontal: space[12],
-    paddingTop: space[10],
-    gap: space[8],
-  },
-  summaryGrid: {
-    flexDirection: 'row',
-    gap: space[8],
-  },
-  statCard: {
+  container: { paddingHorizontal: space[12], gap: space[8] },
+  statsRow: { flexDirection: 'row', gap: space[6], marginTop: space[4] },
+  statWell: {
     flex: 1,
-    backgroundColor: cardBg,
-    borderWidth: 1,
-    borderColor: cardBorder,
-    borderRadius: radii.card,
-    padding: space[12],
+    backgroundColor: colors.surface,
+    borderRadius: radii.sm,
+    borderWidth: 1.5,
+    borderColor: colors.strokeStrong,
+    paddingVertical: space[10],
+    paddingHorizontal: space[8],
+    alignItems: 'center',
   },
-  statLabel: {
+  statKey: {
     fontFamily: fonts.semibold,
-    fontSize: fontSize['2xs'],
-    color: colors.textMuted,
-  },
-  statValue: {
-    fontFamily: fonts.extrabold,
-    fontSize: fontSize.lg,
-    marginTop: space[4],
-  },
-  statCount: {
-    fontFamily: fonts.semibold,
-    fontSize: fontSize['2xs'],
-    color: colors.textMuted,
-  },
-  statHint: {
-    fontFamily: fonts.regular,
     fontSize: fontSize.xs,
     color: colors.textMuted,
-    marginTop: space[4],
-    lineHeight: 14,
+    textTransform: 'uppercase',
+    letterSpacing: 0.3,
+    marginBottom: space[0],
+    textAlign: 'center',
   },
-  netCard: {
-    backgroundColor: cardBg,
-    borderWidth: 1,
-    borderColor: cardBorder,
-    borderRadius: radii.card,
-    padding: space[12],
+  statAmount: { width: '100%', textAlign: 'center' },
+  statCount: {
+    marginTop: space[0],
+    fontFamily: fonts.medium,
+    fontSize: fontSize.xs,
+    color: colors.textSecondary,
+    textAlign: 'center',
   },
-  typeFilterRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: space[4],
+  netWell: {
+    width: '100%',
+    flex: undefined,
+    alignItems: 'flex-start',
   },
-  typeChip: {
-    paddingHorizontal: space[10],
-    paddingVertical: space[6],
+  statHint: {
+    marginTop: space[2],
+    fontFamily: fonts.regular,
+    fontSize: fontSize.sm,
+    color: colors.textMuted,
+  },
+  chipRow: { flexDirection: 'row', gap: space[6], marginTop: space[4] },
+  chip: {
+    paddingHorizontal: space[12],
+    paddingVertical: space[8],
     borderRadius: radii.pill,
     borderWidth: 1,
     borderColor: colors.strokeStrong,
+    backgroundColor: colors.surface,
   },
-  typeChipOn: {
+  chipOn: {
     backgroundColor: colors.primarySoft,
     borderColor: 'rgba(28, 108, 255, 0.45)',
   },
-  typeChipLabel: {
-    fontFamily: fonts.semibold,
-    fontSize: fontSize['2xs'],
-    color: colors.textMuted,
-  },
-  typeChipLabelOn: {
-    color: colors.primaryBright,
-  },
-  sectionLabel: {
-    fontFamily: fonts.bold,
-    fontSize: fontSize.sm,
-    color: colors.textMuted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
-    marginTop: space[6],
-  },
-  sectionSub: {
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.xs,
-    textTransform: 'none',
-    letterSpacing: 0,
-  },
+  chipLabel: { fontFamily: fonts.semibold, fontSize: fontSize.sm, color: colors.textMuted },
+  chipLabelOn: { color: colors.primaryBright },
+
+  section: { marginTop: space[8] },
+  sectionTitle: { ...textStyles.titleAboveSubtext },
+
   rankCard: {
-    backgroundColor: cardBg,
-    borderWidth: 1,
-    borderColor: cardBorder,
-    borderRadius: radii.card,
-    paddingVertical: space[6],
+    marginTop: space[6],
+    backgroundColor: colors.surface,
+    borderRadius: radii.md,
+    borderWidth: 1.5,
+    borderColor: colors.strokeStrong,
+    paddingVertical: space[4],
     paddingHorizontal: space[10],
   },
+  rankCardFirst: { marginTop: space[6] },
   rankRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: space[8],
-    gap: space[8],
+    paddingVertical: space[10],
+    gap: space[10],
   },
-  rankRowBorder: {
-    borderBottomWidth: 1,
-    borderBottomColor: cardBorder,
-  },
-  rankNum: {
-    fontFamily: fonts.bold,
-    fontSize: fontSize['2xs'],
-    color: colors.textMuted,
-    width: 22,
-  },
-  rankMeta: {
+  rankBorder: { borderBottomWidth: 1, borderBottomColor: colors.stroke },
+  rankPos: { fontFamily: fonts.bold, fontSize: fontSize.sm, color: colors.textMuted, width: 20 },
+  rankMeta: { flex: 1 },
+  rankName: { fontFamily: fonts.bold, fontSize: fontSize.base, color: colors.textPrimary },
+  rankAmt: { fontFamily: fonts.semibold },
+  rankDelta: { fontFamily: fonts.bold, fontSize: fontSize.sm },
+
+  acctCardOuter: { marginTop: space[4] },
+  acctCard: { gap: space[6], paddingHorizontal: space[10], paddingVertical: space[10] },
+  acctHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  acctName: { ...textStyles.titleAboveSubtext },
+  acctStats: { flexDirection: 'row', gap: space[6] },
+  acctStatCol: {
     flex: 1,
-  },
-  rankTitle: {
-    fontFamily: fonts.bold,
-    fontSize: fontSize.md,
-    color: colors.textPrimary,
-  },
-  rankSub: {
-    fontFamily: fonts.regular,
-    fontSize: fontSize.xs,
-    color: colors.textMuted,
-    marginTop: 2,
-  },
-  rankAmt: {
-    fontFamily: fonts.extrabold,
-    fontSize: fontSize.sm,
-  },
-  acctCard: {
-    backgroundColor: cardBg,
+    backgroundColor: 'rgba(0, 8, 20, 0.35)',
+    borderRadius: radii.sm,
     borderWidth: 1,
-    borderColor: cardBorder,
-    borderRadius: radii.card,
-    padding: space[12],
+    borderColor: colors.strokeStrong,
+    paddingVertical: space[6],
+    paddingHorizontal: space[6],
+    alignItems: 'center',
   },
-  acctName: {
-    fontFamily: fonts.extrabold,
-    fontSize: fontSize.base,
-    color: colors.textPrimary,
-  },
-  acctMiniGrid: {
-    flexDirection: 'row',
-    gap: space[12],
-    marginTop: space[8],
-  },
-  miniLabel: {
-    fontFamily: fonts.semibold,
-    fontSize: 9,
-    color: colors.textMuted,
-  },
-  miniVal: {
-    fontFamily: fonts.extrabold,
-    fontSize: fontSize.sm,
-    marginTop: space[2],
-  },
-  miniCount: {
-    fontFamily: fonts.semibold,
-    fontSize: 9,
-    color: colors.textMuted,
-  },
-  acctHint: {
+  microKey: {
     fontFamily: fonts.semibold,
     fontSize: fontSize.xs,
-    color: colors.primaryBright,
-    marginTop: space[6],
+    color: colors.textMuted,
+    textTransform: 'uppercase',
+    letterSpacing: 0.3,
+  },
+  microVal: { fontFamily: fonts.bold, fontSize: fontSize.sm, marginTop: 0 },
+  microCount: {
+    fontFamily: fonts.medium,
+    fontSize: fontSize.xs,
+    color: colors.textSecondary,
+    marginTop: 0,
   },
 });

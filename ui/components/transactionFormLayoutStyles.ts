@@ -9,7 +9,26 @@ import {
   space,
 } from '@/ui/theme/tokens';
 
-/** Shared layout chrome for transaction add / edit / detail screens. */
+/** Vertical rhythm between body groups (Option A). */
+const GROUP_GAP = space[12];
+
+/**
+ * Shared body surface — one recipe for every non-hero group so
+ * backgrounds, borders, padding, and gaps stay symmetrical.
+ */
+const BODY_SURFACE = {
+  borderRadius: radii.card,
+  backgroundColor: 'rgba(10, 31, 61, 0.55)',
+  borderWidth: 1,
+  borderColor: colors.stroke,
+  padding: space[12],
+  marginBottom: GROUP_GAP,
+  gap: space[12],
+} as const;
+
+const GRID = colors.fieldBorder;
+
+/** Shared layout chrome for transaction add / edit / detail screens (Option A). */
 export const transactionFormLayoutStyles = StyleSheet.create({
   root: {
     flex: 1,
@@ -18,47 +37,199 @@ export const transactionFormLayoutStyles = StyleSheet.create({
   flex: { flex: 1 },
   scroll: {
     paddingHorizontal: layout.screenHorizontalPadding,
-    paddingTop: space[12],
+    paddingTop: space[8],
     paddingBottom: space[24],
   },
+
+  /** Stack header wash (navy base + type tint). */
+  headerWashRoot: {
+    flex: 1,
+  },
+  headerWashBase: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: colors.background,
+  },
+  headerWashTint: {
+    ...StyleSheet.absoluteFill,
+  },
+
   typeRow: {
     flexDirection: 'row',
     gap: space[8],
-    marginBottom: space[16],
-  },
-  dateTimeRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: space[10],
-    marginBottom: space[16],
-  },
-  dateCol: {
-    flex: 1.35,
-    minWidth: 0,
-  },
-  timeCol: {
-    flex: 1,
-    minWidth: 0,
-    maxWidth: 148,
   },
   typeChip: {
     flex: 1,
-    minHeight: 44,
+    minHeight: 40,
     borderRadius: radii.pill,
     borderWidth: 1.5,
     borderColor: colors.strokeStrong,
     backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: space[6],
   },
   typeChipLabel: {
     fontFamily: fonts.semibold,
-    fontSize: fontSize.body,
+    fontSize: fontSize.sm,
     color: colors.textMuted,
   },
-  pairWrap: {
-    marginBottom: space[16],
+
+  /** Outer group container — identical for every non-hero block. */
+  group: {
+    ...BODY_SURFACE,
   },
+
+  /** Hero spreadsheet (only special surface). */
+  hero: {
+    marginTop: space[12],
+    marginBottom: GROUP_GAP,
+    borderRadius: radii.card,
+    borderWidth: 1.5,
+    overflow: 'hidden',
+    backgroundColor: 'rgba(10, 31, 61, 0.72)',
+  },
+  heroWash: {
+    ...StyleSheet.absoluteFill,
+  },
+  tableRow: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+  },
+  cell: {
+    position: 'relative',
+    paddingHorizontal: space[10],
+    paddingTop: space[6],
+    paddingBottom: space[8],
+  },
+  heroHit: {
+    ...StyleSheet.absoluteFill,
+  },
+  cellBorderRight: {
+    borderRightWidth: StyleSheet.hairlineWidth,
+    borderRightColor: GRID,
+  },
+  cellBorderBottom: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: GRID,
+  },
+  dateCell: {
+    flex: 1.45,
+    minWidth: 0,
+  },
+  timeCell: {
+    flex: 1,
+    minWidth: 0,
+  },
+  amountCell: {
+    position: 'relative',
+    paddingTop: space[8] + 3,
+    paddingBottom: space[8] + 3,
+    minHeight: 0,
+  },
+  amountRowInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[4],
+  },
+  amountLabel: {
+    fontFamily: fonts.bold,
+    fontSize: fontSize.fieldLabel,
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    color: colors.textMuted,
+    flexShrink: 0,
+  },
+  amountRequired: {
+    fontFamily: fonts.bold,
+    fontSize: fontSize.fieldLabel,
+    color: colors.moneyNegative,
+    flexShrink: 0,
+    marginRight: space[6],
+  },
+  amountText: {
+    flex: 1,
+    minWidth: 0,
+    fontFamily: fonts.extrabold,
+    fontSize: 25,
+    lineHeight: 28,
+    letterSpacing: -0.3,
+    textAlign: 'right',
+  },
+  amountEmpty: {
+    color: colors.textMuted,
+  },
+  whenRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-start',
+    gap: space[6],
+    minWidth: 0,
+    minHeight: 28,
+  },
+  whenText: {
+    fontFamily: fonts.semibold,
+    fontSize: fontSize.input + 1,
+    color: colors.textPrimary,
+    lineHeight: 22,
+    flexShrink: 1,
+    minWidth: 0,
+  },
+  /** Hero date / time / account values: body is 16; hero +1 → 17. */
+  heroValue: {
+    fontSize: fontSize.input + 1,
+    lineHeight: 22,
+  },
+  iconValueRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[8],
+    minWidth: 0,
+  },
+  iconValueMiddle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[8],
+    flex: 1,
+    minWidth: 0,
+  },
+  valueEmoji: {
+    fontSize: fontSize.emoji,
+    lineHeight: fontSize.emoji + 2,
+  },
+  valueFlex: {
+    flex: 1,
+    minWidth: 0,
+    fontFamily: fonts.semibold,
+    fontSize: fontSize.input,
+    color: colors.textPrimary,
+    lineHeight: 22,
+  },
+  valueMuted: {
+    color: colors.textMuted,
+    fontFamily: fonts.regular,
+  },
+  rowChevron: {
+    flexShrink: 0,
+  },
+  /** Title + optional gear above the full-cell press layer. */
+  heroTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    zIndex: 2,
+    minWidth: 0,
+  },
+  heroTitleLabel: {
+    flex: 1,
+    minWidth: 0,
+  },
+  heroGearHit: {
+    flexShrink: 0,
+    padding: space[2],
+    /** Match FieldLabel title→control margin so gear sits on the title line. */
+    marginBottom: space[3],
+  },
+
+  /** Live pair chrome (category · subcategory / From · To). */
   pairChrome: {
     borderRadius: radii.md,
     borderWidth: 1.5,
@@ -71,46 +242,70 @@ export const transactionFormLayoutStyles = StyleSheet.create({
     backgroundColor: colors.strokeStrong,
     marginHorizontal: space[14],
   },
-  halfRow: {
-    flexDirection: 'row',
-    gap: space[10],
-    alignItems: 'flex-start',
-    marginBottom: space[16],
+
+  /** Body field block (label + shell) — group owns field-to-field gap. */
+  fieldBlock: {
+    gap: space[3],
   },
-  half: {
-    flex: 1,
-    minWidth: 0,
+  fieldWell: {
+    borderRadius: radii.md,
+    borderWidth: 1.5,
+    borderColor: colors.fieldBorder,
+    backgroundColor: 'rgba(0, 8, 20, 0.45)',
+    paddingHorizontal: layout.fieldInputPaddingHorizontal,
+    paddingVertical: space[12],
+    minHeight: 48,
+    justifyContent: 'center',
   },
+  liveFieldValue: {
+    fontFamily: fonts.medium,
+    fontSize: fontSize.input,
+    color: colors.textPrimary,
+  },
+
   remarks: {
     minHeight: 96,
     textAlignVertical: 'top',
   },
-  cashbackBlock: {
-    marginBottom: space[16],
-    gap: space[8],
-  },
-  cashbackField: {
-    marginBottom: 0,
-  },
+
+  /** Title row only — checkbox at end of the label line. */
   reconcileRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: space[12],
-    marginBottom: space[16],
+    minWidth: 0,
   },
-  reconcileLabel: {
+  reconcileTitle: {
     flex: 1,
     minWidth: 0,
   },
-  smsBox: {
-    borderRadius: radii.card,
-    borderWidth: 1,
+  checkboxHit: {
+    flexShrink: 0,
+    paddingVertical: space[2],
+  },
+  checkbox: {
+    width: 24,
+    height: 24,
+    borderRadius: 6,
+    borderWidth: 1.5,
+    borderColor: colors.fieldBorder,
+    backgroundColor: colors.surfaceHighlight,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  checkboxOn: {
+    borderColor: colors.primary,
+    backgroundColor: colors.primarySoft,
+  },
+
+  /** Soft purple fill inside the same shell shape as other fields. */
+  smsWell: {
     borderColor: 'rgba(192, 132, 252, 0.35)',
     backgroundColor: colors.accentPurpleSoft,
-    padding: space[12],
     gap: space[8],
-    marginBottom: space[16],
+    alignItems: 'stretch',
   },
   smsBody: {
     fontFamily: fonts.regular,
@@ -118,9 +313,90 @@ export const transactionFormLayoutStyles = StyleSheet.create({
     lineHeight: 20,
     color: colors.textSoft,
   },
+  removeSmsBtn: {
+    alignSelf: 'flex-start',
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    borderColor: colors.strokeStrong,
+    paddingHorizontal: space[12],
+    paddingVertical: space[6],
+  },
+  removeSmsBtnPressed: {
+    opacity: 0.8,
+  },
+  removeSmsText: {
+    fontFamily: fonts.semibold,
+    fontSize: fontSize.sm,
+    color: colors.accentPurple,
+  },
+
+  /** Add-mode link CTA — not a select field. */
+  linkTxnBtn: {
+    minHeight: 48,
+    borderRadius: radii.md,
+    borderWidth: 1.5,
+    borderColor: colors.fieldBorder,
+    backgroundColor: colors.surface,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space[8],
+    paddingHorizontal: space[12],
+  },
+  linkTxnBtnPressed: {
+    opacity: 0.88,
+  },
+  linkTxnBtnLabel: {
+    fontFamily: fonts.semibold,
+    fontSize: fontSize.body,
+    color: colors.primaryBright,
+  },
+
+  tagRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: space[8],
+    alignItems: 'center',
+  },
+  tagChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[4],
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    backgroundColor: colors.primarySoft,
+    paddingHorizontal: space[12],
+    paddingVertical: space[6],
+    maxWidth: '100%',
+  },
+  tagText: {
+    fontFamily: fonts.semibold,
+    fontSize: fontSize.sm,
+    color: colors.textPrimary,
+  },
+  tagAddChip: {
+    borderStyle: 'dashed',
+    borderColor: colors.textMuted,
+    backgroundColor: 'transparent',
+  },
+  tagAddText: {
+    fontFamily: fonts.semibold,
+    fontSize: fontSize.sm,
+    color: colors.textMuted,
+  },
+
+  /** Zero-size hosts for Date/Time/Select sheets opened from hero cells. */
+  hiddenHost: {
+    position: 'absolute',
+    width: 0,
+    height: 0,
+    overflow: 'hidden',
+    opacity: 0,
+  },
+
   linkedList: {
     gap: space[10],
-    marginBottom: space[16],
   },
   linkedCard: {
     borderRadius: radii.md,
@@ -188,21 +464,5 @@ export const transactionFormLayoutStyles = StyleSheet.create({
     fontFamily: fonts.semibold,
     fontSize: fontSize.md,
     textAlign: 'right',
-  },
-  removeSmsBtn: {
-    alignSelf: 'flex-start',
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: colors.strokeStrong,
-    paddingHorizontal: space[12],
-    paddingVertical: space[6],
-  },
-  removeSmsBtnPressed: {
-    opacity: 0.8,
-  },
-  removeSmsText: {
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.sm,
-    color: colors.accentPurple,
   },
 });

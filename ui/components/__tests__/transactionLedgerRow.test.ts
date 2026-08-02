@@ -58,6 +58,18 @@ describe('ledgerCategoryTitle', () => {
       ),
     ).toBe('To HDFC Savings');
   });
+
+  it('transfer without counterparty leaves title empty for dual-icon path', () => {
+    expect(
+      ledgerCategoryTitle(
+        line({
+          type: 'transfer',
+          deltaMinor: -5000,
+          counterpartyAccountName: null,
+        }),
+      ),
+    ).toBe('');
+  });
 });
 
 describe('ledgerPills', () => {

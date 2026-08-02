@@ -69,7 +69,16 @@ export type ParseSmsInput = {
 export type DuplicateLedgerRow = {
   transactionDate: string;
   amountMinor: number;
+  /**
+   * Primary account used for compare (outflow for expense/transfer-out,
+   * inflow for income/transfer-in). Prefer `accountIds` when both legs exist.
+   */
   accountId: string | null;
+  /**
+   * Every account that touches the ledger row (outflow + inflow when set).
+   * Duplicate match succeeds if the candidate’s compare account is any of these.
+   */
+  accountIds?: readonly string[];
 };
 
 export type DuplicateCandidateRow = {

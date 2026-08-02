@@ -19,6 +19,7 @@ export default function SettingsStackLayout() {
       screenOptions={{
         ...stackHeaderScreenOptions,
         animation: stackMotion.shell,
+        animationDuration: stackMotion.shellDuration,
       }}
     >
       <Stack.Screen
@@ -106,6 +107,7 @@ export default function SettingsStackLayout() {
           title: 'New template',
           // Same sheet enter as New transaction (tool over list, not drill).
           animation: stackMotion.sheet,
+          animationDuration: stackMotion.sheetDuration,
         }}
       />
       <Stack.Screen
@@ -113,6 +115,17 @@ export default function SettingsStackLayout() {
         options={{
           title: 'Edit template',
           animation: stackMotion.sheet,
+          animationDuration: stackMotion.sheetDuration,
+        }}
+      />
+      {/* Throwaway: prototype/transaction-screens — remove with that folder */}
+      <Stack.Screen name="prototypes" options={{ title: 'Prototypes' }} />
+      <Stack.Screen
+        name="prototype-preview"
+        options={{
+          title: 'Prototype',
+          animation: stackMotion.sheet,
+          animationDuration: stackMotion.sheetDuration,
         }}
       />
     </Stack>

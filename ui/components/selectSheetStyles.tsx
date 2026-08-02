@@ -10,6 +10,38 @@ import { AppPressable } from '@/ui/components/AppPressable';
 
 import { colors, fonts, fontSize, layout, radii, space } from '@/ui/theme/tokens';
 
+/**
+ * Sheet option-row height (padding 14×2 + label line + margin) — used to size
+ * the list so more options grow the dropdown instead of staying at a short cap.
+ */
+export const SELECT_SHEET_ROW_HEIGHT = 56;
+
+/** Short lists stay compact; long lists expand toward most of the screen. */
+const SELECT_SHEET_SHORT_LIST_CAP = 360;
+/** Fraction of window height long pickers may use for the option list. */
+const SELECT_SHEET_LONG_LIST_FRACTION = 0.72;
+
+/**
+ * Dynamic maxHeight for centered picker option lists.
+ * Few options → short cap (sheet stays compact). Many options → taller list so
+ * more rows fit on one screen before scrolling (account / category pickers).
+ */
+export function selectSheetListMaxHeight(
+  optionCount: number,
+  windowHeight: number,
+): number {
+  const count = Math.max(optionCount, 0);
+  const contentH = Math.max(count, 1) * SELECT_SHEET_ROW_HEIGHT;
+  const longCap = Math.max(
+    SELECT_SHEET_SHORT_LIST_CAP,
+    Math.round(windowHeight * SELECT_SHEET_LONG_LIST_FRACTION),
+  );
+  if (count <= 6) {
+    return Math.min(SELECT_SHEET_SHORT_LIST_CAP, Math.max(contentH, 160));
+  }
+  return Math.min(Math.max(contentH, SELECT_SHEET_SHORT_LIST_CAP), longCap);
+}
+
 export const selectSheetStyles = StyleSheet.create({
   sheet: {
     paddingTop: space[16],
@@ -28,8 +60,9 @@ export const selectSheetStyles = StyleSheet.create({
     color: colors.textSoft,
     marginBottom: space[12],
   },
+  /** Default; prefer `selectSheetListMaxHeight` at the call site when option count varies. */
   sheetList: {
-    maxHeight: 360,
+    maxHeight: SELECT_SHEET_SHORT_LIST_CAP,
   },
   sheetRow: {
     flexDirection: 'row',

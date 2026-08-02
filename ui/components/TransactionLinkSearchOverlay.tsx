@@ -3,13 +3,14 @@
  * CenteredOverlay + select sheet chrome — same as SelectField (§28.4).
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 
@@ -20,6 +21,7 @@ import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
 import { fieldStyles } from '@/ui/components/fieldStyles';
 import {
   SelectSheetRow,
+  selectSheetListMaxHeight,
   selectSheetStyles,
 } from '@/ui/components/selectSheetStyles';
 import { formatTransactionLinkLabel } from '@/ui/presentation/transactionLinkLabels';
@@ -72,9 +74,15 @@ export function TransactionLinkSearchOverlay({
   dateDisplayFormat,
   amountDisplayFormat,
 }: TransactionLinkSearchOverlayProps) {
+  const { height: windowHeight } = useWindowDimensions();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<TransactionLinkSearchRow[]>([]);
   const [loading, setLoading] = useState(false);
+
+  const listMaxHeight = useMemo(
+    () => selectSheetListMaxHeight(results.length, windowHeight),
+    [results.length, windowHeight],
+  );
 
   useEffect(() => {
     if (!visible) {
@@ -130,7 +138,7 @@ export function TransactionLinkSearchOverlay({
       ) : (
         <ScrollView
           keyboardShouldPersistTaps="handled"
-          style={selectSheetStyles.sheetList}
+          style={[selectSheetStyles.sheetList, { maxHeight: listMaxHeight }]}
           removeClippedSubviews={false}
         >
           {results.map((row) => {

@@ -179,7 +179,7 @@ export default function NewTransactionScreen() {
     previewNextDisplayId: true,
     transactionId: isCopy ? copyFrom : undefined,
     linkedToId: isCopy || isCatchUpEdit ? undefined : linkedTo,
-    // Keep JS free during slide_from_bottom — SQLite starts after enter settles.
+    // Keep JS free during sheet enter — SQLite starts after enter settles.
     enabled: enterReady,
   });
 

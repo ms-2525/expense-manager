@@ -13,17 +13,12 @@ import {
   todayIsoLocal,
   type AnalysisGrain,
   type AnalysisWindow,
-  type CalendarDayCell,
   type CategoryMatrixRow,
-  type CategoryRankEntry,
   type CompareRow,
   type TrendSeriesPoint,
 } from '@/domain/analysis';
-import {
-  DEFAULT_AMOUNT_DISPLAY_FORMAT,
-  DEFAULT_FY_START_MONTH,
-  type AmountDisplayFormat,
-} from '@/domain/money';
+import { DEFAULT_AMOUNT_DISPLAY_FORMAT, type AmountDisplayFormat } from '@/domain/money';
+import { DEFAULT_FY_START_MONTH } from '@/domain/dates';
 import { listAnalysisLines, listAccounts, openAppDatabase, type Account } from '@/storage/local';
 import { getUserProfile } from '@/storage/local/profile';
 import { useDataMode } from '@/storage/mode/DataModeContext';
@@ -32,7 +27,7 @@ import type { AnalysisLine, AnalysisTotals } from '@/domain/analysis/lines';
 export const GRAINS: AnalysisGrain[] = ['day', 'week', 'month', 'quarter', 'year'];
 
 export const REPORT_GALLERY: { id: AnalysisReportId; icon: string; title: string; desc: string }[] = [
-  { id: 'categories', icon: '▦', title: 'Categories', desc: 'Cat × subcat matrix · last 4' },
+  { id: 'categories', icon: '🌐', title: 'Categories', desc: 'Cat × subcat matrix · last 4' },
   { id: 'trends', icon: '📈', title: 'Trends', desc: 'Income, expense & transfer' },
   { id: 'accounts', icon: '🏦', title: 'Accounts', desc: 'All accounts · tap for categories' },
   { id: 'tags', icon: '🏷', title: 'Tags', desc: 'Tag totals across periods' },
@@ -41,7 +36,7 @@ export const REPORT_GALLERY: { id: AnalysisReportId; icon: string; title: string
   { id: 'top', icon: '★', title: 'Top spends', desc: 'Largest transactions in period' },
   { id: 'cashflow', icon: '📅', title: 'Cash-flow calendar', desc: 'Monthly · E / I / T per day' },
   { id: 'transfers', icon: '⇄', title: 'Transfers', desc: 'Isolated from I/E totals' },
-  { id: 'compare', icon: '⇄⇄', title: 'Compare periods', desc: 'Pick two periods · side-by-side + net' },
+  { id: 'compare', icon: '⇆', title: 'Compare periods', desc: 'Pick two periods · side-by-side + net' },
 ];
 
 export type AnalysisReportId =
@@ -119,8 +114,6 @@ export function useAnalysis() {
       ]);
       const fyMonth = profile?.fyStartMonth ?? DEFAULT_FY_START_MONTH;
       const window = buildAnalysisWindow(state.grain, fyMonth);
-
-      // Span from earliest to latest period
       const allStart = window.periods[3].startIso;
       const allEnd = window.periods[0].endIso;
       const lines = await listAnalysisLines(db, userId, allStart, allEnd);
@@ -193,16 +186,13 @@ export function useAnalysis() {
     });
   }, []);
 
-  // Derived: filter lines for selected account
   const scopedLines = useMemo(() => {
     if (!state.accountId) return data.lines;
-    // For scoped view, we need lines that touch this account
     const account = data.accounts.find((a) => a.name === state.accountId);
     if (!account) return data.lines;
     return data.lines.filter((l) => l.accountId === account.id);
   }, [data.lines, state.accountId, data.accounts]);
 
-  // Overview totals for the newest period
   const overviewTotals = useMemo((): AnalysisTotals => {
     const latestPeriod = data.window.periods[0];
     const periodLines = scopedLines.filter(
@@ -211,7 +201,6 @@ export function useAnalysis() {
     return computeTransferTotals(periodLines, state.accountId);
   }, [scopedLines, data.window, state.accountId]);
 
-  // Account totals for each account card
   const accountTotals = useMemo(() => {
     const latestPeriod = data.window.periods[0];
     return data.accounts.map((a) => {
@@ -221,14 +210,10 @@ export function useAnalysis() {
           l.transactionDate >= latestPeriod.startIso &&
           l.transactionDate <= latestPeriod.endIso,
       );
-      return {
-        account: a,
-        totals: computeTransferTotals(lines, a.id),
-      };
+      return { account: a, totals: computeTransferTotals(lines, a.id) };
     });
   }, [data.accounts, data.lines, data.window]);
 
-  // Rankings
   const topCategories = useMemo(() => {
     const flow = state.typeFilter === 'income' ? 'income' : 'expense';
     return buildTopCategoryRankings(scopedLines, data.window.periods[0], flow);
@@ -239,57 +224,23 @@ export function useAnalysis() {
     return buildTopChanges(scopedLines, data.window, flow);
   }, [scopedLines, data.window, state.typeFilter]);
 
-  // Matrix
   const matrix = useMemo(() => {
     return buildCategoryMatrix(scopedLines, data.window, state.flow);
   }, [scopedLines, data.window, state.flow]);
 
-  // Trends
   const trendSeries = useMemo(() => {
     return buildTrendSeries(scopedLines, data.window, state.accountId);
   }, [scopedLines, data.window, state.accountId]);
 
-  // Compare
   const compareRows = useMemo(() => {
     return buildCompareRows(scopedLines, data.window, state.compareA, state.compareB, state.accountId);
   }, [scopedLines, data.window, state.compareA, state.compareB, state.accountId]);
 
-  // Calendar
   const calCells = useMemo(() => {
     const todayIso = todayIsoLocal();
     return buildCalendarDayCells(scopedLines, state.calYear, state.calMonth, todayIso);
   }, [scopedLines, state.calYear, state.calMonth]);
 
-  // Ranked reports: tags, payees, modes
-  const rankedByField = useMemo(() => {
-    const f = (field: 'tagNames' | 'payeeName' | 'paymentModeName') => {
-      const map = new Map<string, number>();
-      for (const l of scopedLines) {
-        if (l.type === 'transfer') continue;
-        const key = l[field];
-        if (!key) continue;
-        // For tags, iterate the array
-        if (field === 'tagNames') {
-          const tags = l.tagNames;
-          for (const t of tags) {
-            map.set(t, (map.get(t) ?? 0) + l.amountMinor);
-          }
-        } else {
-          map.set(key, (map.get(key) ?? 0) + l.amountMinor);
-        }
-      }
-      return Array.from(map.entries())
-        .map(([name, amt]) => ({ name, amt }))
-        .sort((a, b) => b.amt - a.amt);
-    };
-    return {
-      tags: f('tagNames'),
-      payees: f('payeeName'),
-      modes: f('paymentModeName'),
-    };
-  }, [scopedLines]);
-
-  // Top spends
   const topSpends = useMemo(() => {
     const latestPeriod = data.window.periods[0];
     return scopedLines
@@ -302,6 +253,38 @@ export function useAnalysis() {
       .sort((a, b) => b.amountMinor - a.amountMinor)
       .slice(0, 10);
   }, [scopedLines, data.window]);
+
+  const rankedByField = useMemo(() => {
+    const buildTagRanks = () => {
+      const map = new Map<string, number>();
+      for (const l of scopedLines) {
+        if (l.type === 'transfer') continue;
+        for (const t of l.tagNames) {
+          map.set(t, (map.get(t) ?? 0) + l.amountMinor);
+        }
+      }
+      return Array.from(map.entries())
+        .map(([name, amt]) => ({ name, amt }))
+        .sort((a, b) => b.amt - a.amt);
+    };
+    const buildFieldRanks = (field: 'payeeName' | 'paymentModeName') => {
+      const map = new Map<string, number>();
+      for (const l of scopedLines) {
+        if (l.type === 'transfer') continue;
+        const key = l[field];
+        if (!key) continue;
+        map.set(key, (map.get(key) ?? 0) + l.amountMinor);
+      }
+      return Array.from(map.entries())
+        .map(([name, amt]) => ({ name, amt }))
+        .sort((a, b) => b.amt - a.amt);
+    };
+    return {
+      tags: buildTagRanks(),
+      payees: buildFieldRanks('payeeName'),
+      modes: buildFieldRanks('paymentModeName'),
+    };
+  }, [scopedLines]);
 
   return {
     state,

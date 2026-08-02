@@ -20,6 +20,7 @@ import {
   estimatePillWidth,
   PILL_GAP,
 } from '@/ui/components/overflowPillVisibleCount';
+import { selectSheetListMaxHeight } from '@/ui/components/selectSheetStyles';
 import { type OverlayMotionVariant } from '@/ui/motion';
 import { colors, fonts, fontSize, layout, radii, space } from '@/ui/theme/tokens';
 
@@ -62,7 +63,7 @@ export function OverflowPillRow({
   searchThreshold = 8,
   motionVariant = 'sheet',
 }: OverflowPillRowProps) {
-  const { width: windowWidth } = useWindowDimensions();
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const [containerWidth, setContainerWidth] = useState(0);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -111,6 +112,10 @@ export function OverflowPillRow({
   }, [options, search]);
 
   const showSearch = options.length >= searchThreshold;
+  const listMaxHeight = useMemo(() => {
+    const count = filteredSheetOptions.length + (allowNone ? 1 : 0);
+    return selectSheetListMaxHeight(count, windowHeight);
+  }, [filteredSheetOptions.length, allowNone, windowHeight]);
 
   const openSheet = useCallback(() => {
     setSearch('');
@@ -176,7 +181,7 @@ export function OverflowPillRow({
         ) : null}
         <ScrollView
           keyboardShouldPersistTaps="handled"
-          style={styles.sheetList}
+          style={[styles.sheetList, { maxHeight: listMaxHeight }]}
           removeClippedSubviews={false}
         >
           {allowNone ? (

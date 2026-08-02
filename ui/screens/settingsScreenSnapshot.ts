@@ -57,6 +57,18 @@ function scopedMasterValue(
   return countLabel(count, singular, plural);
 }
 
+/** Placeholder scopes so Global/Account-wise pills reserve space before fetch. */
+function defaultMasterScopes(): Record<MasterType, MasterScope> {
+  return {
+    category: 'global',
+    subcategory: 'global',
+    payment_mode: 'global',
+    tag: 'global',
+    payee: 'global',
+    cashback_rate: 'global',
+  };
+}
+
 export function defaultSettingsScreenSnapshot(): SettingsScreenSnapshot {
   return {
     dateFormat: DEFAULT_DATE_DISPLAY_FORMAT,
@@ -73,7 +85,8 @@ export function defaultSettingsScreenSnapshot(): SettingsScreenSnapshot {
     cashbackSummary: '—',
     scopeSummary: '—',
     recurringSummary: '—',
-    masterScopes: null,
+    // Avoid a post-load layout jump when scope pills first appear.
+    masterScopes: defaultMasterScopes(),
   };
 }
 

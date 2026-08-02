@@ -80,6 +80,54 @@ export function clampFyStartMonth(month: number): number {
   return Math.min(12, Math.max(1, n));
 }
 
+/**
+ * FY start calendar year for a civil month (`YYYY-MM`).
+ * E.g. April FY: 2026-03 → 2025; 2026-04 → 2026.
+ */
+export function fyStartYearFromYearMonth(
+  yearMonth: string,
+  fyStartMonth: number = DEFAULT_FY_START_MONTH,
+): number {
+  const parts = yearMonth.split('-');
+  const year = Number(parts[0]);
+  const month = Number(parts[1]);
+  if (
+    !Number.isFinite(year) ||
+    !Number.isFinite(month) ||
+    month < 1 ||
+    month > 12
+  ) {
+    return Number.isFinite(year) ? year : new Date().getFullYear();
+  }
+  const fy = clampFyStartMonth(fyStartMonth);
+  return month >= fy ? year : year - 1;
+}
+
+/** Label like `Apr 2025 to Mar 2026` for the FY that starts in `fyStartYear`. */
+export function formatFinancialYearLabel(
+  fyStartYear: number,
+  fyStartMonth: number = DEFAULT_FY_START_MONTH,
+): string {
+  const fy = clampFyStartMonth(fyStartMonth);
+  const start = new Date(fyStartYear, fy - 1, 1);
+  const end = new Date(fyStartYear + 1, fy - 1, 0);
+  return `${format(start, 'MMM yyyy')} to ${format(end, 'MMM yyyy')}`;
+}
+
+/**
+ * Distinct FY start years that contain any of the given months, newest first.
+ */
+export function listFyStartYearsFromYearMonths(
+  yearMonths: readonly string[],
+  fyStartMonth: number = DEFAULT_FY_START_MONTH,
+): number[] {
+  const years = new Set<number>();
+  for (const ym of yearMonths) {
+    years.add(fyStartYearFromYearMonth(ym, fyStartMonth));
+  }
+  return [...years].sort((a, b) => b - a);
+}
+
 /** First launch / reset: current calendar month. */
 export function defaultHomePeriodState(today: Date = new Date()): HomePeriodState {
   return { mode: 'month', anchorIso: localDateToIso(today) };
@@ -433,6 +481,173 @@ export function formatHomePeriodLabel(
 
 export function homePeriodCanStep(state: HomePeriodState): boolean {
   return state.mode !== 'all_time';
+}
+
+/**
+ * Inclusive civil-date span where books exist: opening-as-of dates + transaction
+ * dates. Steppers and custom pickers must not leave this span.
+ *
+ * - Empty books → today only.
+ * - Back: earliest opening or transaction date.
+ * - Front: latest opening/transaction date, never past `todayIso` (no empty future).
+ */
+export type HomePeriodDataBounds = {
+  minIso: string;
+  maxIso: string;
+};
+
+/**
+ * Resolve navigable period bounds from account openings + transaction dates.
+ */
+export function resolveHomePeriodDataBounds(input: {
+  openingAsOfDates: readonly string[];
+  transactionDates: readonly string[];
+  todayIso: string;
+}): HomePeriodDataBounds {
+  const { todayIso } = input;
+  let min: string | null = null;
+  let maxData: string | null = null;
+
+  const consider = (iso: string | null | undefined) => {
+    if (!iso || iso.length < 10) return;
+    if (min == null || iso < min) min = iso;
+    if (maxData == null || iso > maxData) maxData = iso;
+  };
+
+  for (const d of input.openingAsOfDates) consider(d);
+  for (const d of input.transactionDates) consider(d);
+
+  if (min == null || maxData == null) {
+    return { minIso: todayIso, maxIso: todayIso };
+  }
+
+  // Never navigate into empty future past today; data-only when books end earlier.
+  const maxIso = maxData > todayIso ? todayIso : maxData;
+  if (maxIso < min) {
+    return { minIso: todayIso, maxIso: todayIso };
+  }
+  return { minIso: min, maxIso: maxIso };
+}
+
+/** True when a bounded window shares at least one day with the data span. */
+export function homePeriodWindowOverlapsBounds(
+  window: HomePeriodWindow,
+  bounds: HomePeriodDataBounds,
+): boolean {
+  if (!window.bounded) return true;
+  return window.startIso <= bounds.maxIso && window.endIso >= bounds.minIso;
+}
+
+function reanchorHomePeriod(
+  state: HomePeriodState,
+  anchorIso: string,
+): HomePeriodState {
+  if (state.mode === 'all_time') return state;
+  if (state.mode === 'custom') {
+    const span = customRangeDayCount(state.startIso, state.endIso);
+    // Place a same-length window ending at anchor (clamped by caller).
+    const endIso = anchorIso;
+    const startIso = localDateToIso(
+      addDays(isoToLocalDate(endIso), -(span - 1)),
+    );
+    return { mode: 'custom', startIso, endIso };
+  }
+  return { mode: state.mode, anchorIso };
+}
+
+/**
+ * If the active window sits entirely outside books, snap to the nearest
+ * in-bounds window (anchor on min or max data day).
+ */
+export function clampHomePeriodStateToBounds(
+  state: HomePeriodState,
+  bounds: HomePeriodDataBounds,
+  fyStartMonth: number = DEFAULT_FY_START_MONTH,
+): HomePeriodState {
+  if (state.mode === 'all_time') return state;
+
+  if (state.mode === 'custom') {
+    let start = state.startIso;
+    let end = state.endIso;
+    if (start > end) {
+      const t = start;
+      start = end;
+      end = t;
+    }
+    if (start < bounds.minIso) start = bounds.minIso;
+    if (end > bounds.maxIso) end = bounds.maxIso;
+    if (start > end) {
+      start = bounds.minIso;
+      end = bounds.maxIso;
+    }
+    // Honour max custom span after clamp.
+    try {
+      return { mode: 'custom', ...assertCustomRange(start, end) };
+    } catch {
+      // Span too long after expanding — pin to max end, pull start back ≤360.
+      const cappedStart = localDateToIso(
+        addDays(isoToLocalDate(end), -(MAX_CUSTOM_SPAN_DAYS - 1)),
+      );
+      const startIso = cappedStart < bounds.minIso ? bounds.minIso : cappedStart;
+      return { mode: 'custom', startIso, endIso: end };
+    }
+  }
+
+  const window = resolveHomePeriodWindow(state, fyStartMonth);
+  if (!window.bounded) return state;
+  if (homePeriodWindowOverlapsBounds(window, bounds)) return state;
+
+  // Entirely after data → land on last data day; entirely before → first.
+  if (window.startIso > bounds.maxIso) {
+    return reanchorHomePeriod(state, bounds.maxIso);
+  }
+  if (window.endIso < bounds.minIso) {
+    return reanchorHomePeriod(state, bounds.minIso);
+  }
+  return state;
+}
+
+/**
+ * Step one unit if the resulting window still overlaps books; otherwise no-op.
+ */
+export function stepHomePeriodWithinBounds(
+  state: HomePeriodState,
+  direction: 1 | -1,
+  bounds: HomePeriodDataBounds,
+  fyStartMonth: number = DEFAULT_FY_START_MONTH,
+): HomePeriodState {
+  if (state.mode === 'all_time') return state;
+  const next = stepHomePeriod(state, direction, fyStartMonth);
+  const window = resolveHomePeriodWindow(next, fyStartMonth);
+  if (homePeriodWindowOverlapsBounds(window, bounds)) return next;
+  return state;
+}
+
+/** Whether ‹ / › can move without leaving the data span. */
+export function homePeriodCanStepInDirection(
+  state: HomePeriodState,
+  direction: 1 | -1,
+  bounds: HomePeriodDataBounds,
+  fyStartMonth: number = DEFAULT_FY_START_MONTH,
+): boolean {
+  if (!homePeriodCanStep(state)) return false;
+  const next = stepHomePeriodWithinBounds(
+    state,
+    direction,
+    bounds,
+    fyStartMonth,
+  );
+  if (state.mode === 'custom' && next.mode === 'custom') {
+    return next.startIso !== state.startIso || next.endIso !== state.endIso;
+  }
+  if (
+    state.mode !== 'all_time' &&
+    state.mode !== 'custom' &&
+    next.mode === state.mode
+  ) {
+    return next.anchorIso !== state.anchorIso;
+  }
+  return next !== state;
 }
 
 /** Convenience: today’s ISO for callers that only need the string. */

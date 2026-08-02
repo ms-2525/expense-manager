@@ -1,7 +1,7 @@
 /**
  * Settings → Masters → Subcategories (grouped by parent category).
- * Reuses shared list/editor/reorder primitives (04b/04c); grouping +
- * categoryId scroll/highlight stay local.
+ * Lists stay static by default; at most one Sortable.Grid is mounted
+ * (per-group reorder mode) so Android back / open-close stay responsive.
  */
 
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
@@ -13,14 +13,12 @@ import {
   Text,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import Animated, {
   runOnUI,
   scrollTo,
   useAnimatedRef,
 } from 'react-native-reanimated';
 import type { SortableGridDragEndParams } from 'react-native-sortables';
-import { AppPressable } from '@/ui/components/AppPressable';
 
 import { planAlphabeticalListOrder } from '@/domain/listOrder';
 import type { CategoryKind } from '@/domain/masters';
@@ -38,18 +36,12 @@ import {
   type Subcategory,
 } from '@/storage/local';
 import { useDataMode } from '@/storage/mode/DataModeContext';
-import { LeadingEmoji } from '@/ui/components/LeadingEmoji';
+import { AppPressable } from '@/ui/components/AppPressable';
 import { ManageListToolbar } from '@/ui/components/ManageListToolbar';
-import {
-  ManageOriginChip,
-  ManageRowTitle,
-  ManageSortableList,
-} from '@/ui/components/ManageSortableList';
 import { manageListStyles as base } from '@/ui/components/manageListStyles';
 import { MasterEditorModal } from '@/ui/components/MasterEditorModal';
 import { Screen } from '@/ui/components/Screen';
 import { SelectField } from '@/ui/components/SelectField';
-import { Subtext, TitleAboveSubtext } from '@/ui/components/Subtext';
 import {
   WarningDialog,
   type WarningDetail,
@@ -58,6 +50,10 @@ import { resolveMasterEmoji } from '@/ui/emoji/masterEmoji';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
 import { useReorderWriteChain } from '@/ui/hooks/useReorderWriteChain';
 import { MasterScopeGateShell } from '@/ui/masters/MasterScopeGateShell';
+import {
+  SubcategoryGroupCard,
+  type SubcategoryGroup,
+} from '@/ui/masters/SubcategoryGroupCard';
 import { useOptionalAccountIdParam } from '@/ui/masters/useOptionalAccountIdParam';
 import type { StackPathSegment } from '@/ui/navigation/StackPathTitle';
 import { useAccountPathSegment } from '@/ui/navigation/useAccountPathTitle';
@@ -77,11 +73,6 @@ type EditorState =
   | { mode: 'edit'; row: Subcategory }
   | null;
 
-type Group = {
-  category: Category;
-  subs: Subcategory[];
-};
-
 const getId = (row: Subcategory) => row.id;
 
 export default function SubcategoriesScreen() {
@@ -97,6 +88,7 @@ export default function SubcategoriesScreen() {
   /** Content Y offsets for category boxes (for scroll-into-view from Categories). */
   const groupYRef = useRef<Record<string, number>>({});
   const pendingScrollIdRef = useRef<string | null>(null);
+  const hasLoadedRef = useRef(false);
 
   const [kindFilter, setKindFilter] = useState<KindFilter>('all');
   const [categories, setCategories] = useState<Category[]>([]);
@@ -113,15 +105,23 @@ export default function SubcategoriesScreen() {
   const [highlightCategoryId, setHighlightCategoryId] = useState<string | null>(
     null,
   );
+  /** Editor-only busy so Delete-prep spins Delete, not Save. */
+  const [editorBusyAction, setEditorBusyAction] = useState<
+    'save' | 'delete' | null
+  >(null);
   const [pendingDelete, setPendingDelete] = useState<{
     row: Subcategory;
     txnCount: number;
   } | null>(null);
+  const [deleteConfirmBusy, setDeleteConfirmBusy] = useState(false);
+  /** At most one group has Sortable.Grid mounted (drag reorder). */
+  const [reorderCategoryId, setReorderCategoryId] = useState<string | null>(
+    null,
+  );
 
   // Nested under Categories: Categories › [Account] › Subcategories
   const accountPathSeg = useAccountPathSegment(accountId);
   const pathSegments = useMemo((): StackPathSegment[] => {
-    // Account picker is the root of this hop — keep single title.
     if (needsAccountPicker) return [{ label: 'Subcategories' }];
     const segs: StackPathSegment[] = [{ label: 'Categories' }];
     if (accountPathSeg) segs.push(accountPathSeg);
@@ -131,15 +131,11 @@ export default function SubcategoriesScreen() {
 
   useStackPathTitle(pathSegments);
 
-  const scopeOpts = accountId ? { accountId } : undefined;
-
   const load = useCallback(async () => {
     if (!userId) return;
     setError(null);
     try {
       const db = await openAppDatabase();
-      // Prefer category scope for Option A parent path; subcategory scope alone
-      // also requires account when Account-wise.
       const [catScope, subScope] = await Promise.all([
         getMasterScope(db, userId, 'category'),
         getMasterScope(db, userId, 'subcategory'),
@@ -153,14 +149,13 @@ export default function SubcategoriesScreen() {
         return;
       }
       setNeedsAccountPicker(false);
-      // Parents follow category scope; subs follow subcategory (or category when
-      // category conversion cloned subs with account_id).
       const catListOpts =
         catScope === 'account_wise' && accountId
           ? { accountId }
           : undefined;
       const subListOpts =
-        (subScope === 'account_wise' || catScope === 'account_wise') && accountId
+        (subScope === 'account_wise' || catScope === 'account_wise') &&
+        accountId
           ? { accountId }
           : undefined;
       const [cats, allSubs] = await Promise.all([
@@ -169,6 +164,7 @@ export default function SubcategoriesScreen() {
       ]);
       setCategories(cats);
       setSubs(allSubs);
+      hasLoadedRef.current = true;
     } catch (e) {
       setError(
         e instanceof Error ? e.message : 'Could not load subcategories.',
@@ -180,8 +176,16 @@ export default function SubcategoriesScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      setLoading(true);
+      // Keep previous UI on re-focus — blanking the screen felt like a hang.
+      if (!hasLoadedRef.current) {
+        setLoading(true);
+      }
       void load();
+      return () => {
+        // Drop any Sortable before leave so Android back is not blocked by
+        // unmounting dozens of gesture trees during the pop animation.
+        setReorderCategoryId(null);
+      };
     }, [load]),
   );
 
@@ -202,7 +206,7 @@ export default function SubcategoriesScreen() {
    * Non-system parents in Categories order; each holds its own sorted subs.
    * Kind filter matches Categories screen (All / Expense / Income).
    */
-  const groups: Group[] = useMemo(() => {
+  const groups: SubcategoryGroup[] = useMemo(() => {
     const byParent = new Map<string, Subcategory[]>();
     for (const s of subs) {
       const list = byParent.get(s.categoryId) ?? [];
@@ -217,6 +221,11 @@ export default function SubcategoriesScreen() {
         subs: byParent.get(category.id) ?? [],
       }));
   }, [categories, subs, kindFilter]);
+
+  // Filter change ends reorder — avoids a Sortable pointing at hidden parents.
+  useEffect(() => {
+    setReorderCategoryId(null);
+  }, [kindFilter]);
 
   const tryScrollToCategory = useCallback(
     (categoryId: string) => {
@@ -250,6 +259,7 @@ export default function SubcategoriesScreen() {
   }, [paramCategoryId, loading, groups, tryScrollToCategory]);
 
   const openCreate = useCallback((categoryId: string) => {
+    setReorderCategoryId(null);
     setEditName('');
     setEditIcon('');
     setEditCategoryId(categoryId);
@@ -257,10 +267,19 @@ export default function SubcategoriesScreen() {
   }, []);
 
   const openEdit = useCallback((row: Subcategory) => {
+    setReorderCategoryId(null);
     setEditName(row.name);
     setEditIcon(row.icon ?? '');
     setEditCategoryId(row.categoryId);
     setEditor({ mode: 'edit', row });
+  }, []);
+
+  const startReorder = useCallback((categoryId: string) => {
+    setReorderCategoryId(categoryId);
+  }, []);
+
+  const endReorder = useCallback(() => {
+    setReorderCategoryId(null);
   }, []);
 
   /**
@@ -300,21 +319,32 @@ export default function SubcategoriesScreen() {
     [],
   );
 
-  const makeDragEnd = useCallback(
-    (categoryId: string) =>
-      ({ data, fromIndex, toIndex }: SortableGridDragEndParams<Subcategory>) => {
-        if (!userId || fromIndex === toIndex) return;
-        replaceGroupSubs(categoryId, data);
-        persistOrder(data.map(getId));
-      },
+  const onGroupDragEnd = useCallback(
+    (
+      categoryId: string,
+      { data, fromIndex, toIndex }: SortableGridDragEndParams<Subcategory>,
+    ) => {
+      if (!userId || fromIndex === toIndex) return;
+      replaceGroupSubs(categoryId, data);
+      persistOrder(data.map(getId));
+    },
     [userId, replaceGroupSubs, persistOrder],
+  );
+
+  const onMeasureGroupY = useCallback(
+    (categoryId: string, y: number) => {
+      groupYRef.current[categoryId] = y;
+      if (pendingScrollIdRef.current === categoryId) {
+        tryScrollToCategory(categoryId);
+      }
+    },
+    [tryScrollToCategory],
   );
 
   async function runAz(direction: 'asc' | 'desc') {
     if (!userId || busy) return;
     setError(null);
 
-    // Visible parents only; each parent is its own sort partition (app-wide plan).
     const visibleParentIds = new Set(groups.map((g) => g.category.id));
     const visibleSubs = subs.filter((s) => visibleParentIds.has(s.categoryId));
     const hiddenSubs = subs.filter((s) => !visibleParentIds.has(s.categoryId));
@@ -343,7 +373,7 @@ export default function SubcategoriesScreen() {
   }
 
   async function saveEditor() {
-    if (!userId || !editor) return;
+    if (!userId || !editor || editorBusyAction) return;
     const name = editName.trim();
     if (!name) {
       showNotice('Name required', 'Enter a subcategory name.');
@@ -354,11 +384,10 @@ export default function SubcategoriesScreen() {
       return;
     }
     Keyboard.dismiss();
-    setBusy(true);
+    setEditorBusyAction('save');
     setError(null);
     try {
       const db = await openAppDatabase();
-      // Icon normalize is storage write boundary (04a); pass raw field value.
       const payload = { name, icon: editIcon };
       if (editor.mode === 'create') {
         await createSubcategory(
@@ -374,19 +403,18 @@ export default function SubcategoriesScreen() {
           categoryId: editCategoryId,
         });
       }
-      // Reload under open modal, then unmount — Fabric-safe (no list+Modal race).
       await load();
       setEditor(null);
     } catch (e) {
       showError('Could not save', e);
     } finally {
-      setBusy(false);
+      setEditorBusyAction(null);
     }
   }
 
   async function openDeleteWarning(row: Subcategory) {
-    if (!userId || busy) return;
-    setBusy(true);
+    if (!userId || editorBusyAction || deleteConfirmBusy) return;
+    setEditorBusyAction('delete');
     try {
       const db = await openAppDatabase();
       const txnCount = await countTransactionsUsingSubcategory(
@@ -398,13 +426,13 @@ export default function SubcategoriesScreen() {
     } catch (e) {
       showError('Could not prepare delete', e);
     } finally {
-      setBusy(false);
+      setEditorBusyAction(null);
     }
   }
 
   async function doDelete() {
-    if (!userId || !pendingDelete) return;
-    setBusy(true);
+    if (!userId || !pendingDelete || deleteConfirmBusy) return;
+    setDeleteConfirmBusy(true);
     try {
       const db = await openAppDatabase();
       await deleteSubcategory(db, userId, pendingDelete.row.id);
@@ -414,7 +442,7 @@ export default function SubcategoriesScreen() {
     } catch (e) {
       showError('Could not delete', e);
     } finally {
-      setBusy(false);
+      setDeleteConfirmBusy(false);
     }
   }
 
@@ -431,7 +459,8 @@ export default function SubcategoriesScreen() {
       ]
     : undefined;
 
-  if (loading && !needsAccountPicker) {
+  // Only full-screen spinner on cold load — not every focus.
+  if (loading && !hasLoadedRef.current && !needsAccountPicker) {
     return (
       <Screen edges={['left', 'right', 'bottom']}>
         <View style={base.centered}>
@@ -454,230 +483,155 @@ export default function SubcategoriesScreen() {
         countPlural: 'subcategories',
       }}
     >
-    <Screen edges={['left', 'right', 'bottom']} contentStyle={base.body}>
-      <View style={styles.filterRow}>
-        {(['all', 'expense', 'income'] as KindFilter[]).map((k) => {
-          const active = kindFilter === k;
-          const label =
-            k === 'all' ? 'All' : k === 'expense' ? 'Expense' : 'Income';
-          const activeChip =
-            k === 'expense'
-              ? styles.filterChipExpenseActive
-              : k === 'income'
-                ? styles.filterChipIncomeActive
-                : styles.filterChipAllActive;
-          const activeText =
-            k === 'expense'
-              ? styles.filterChipTextExpenseActive
-              : k === 'income'
-                ? styles.filterChipTextIncomeActive
-                : styles.filterChipTextAllActive;
-          return (
-            <AppPressable
-              key={k}
-              onPress={() => setKindFilter(k)}
-              style={[styles.filterChip, active && activeChip]}
-              accessibilityRole="button"
-              accessibilityState={{ selected: active }}
-            >
-              <Text style={[styles.filterChipText, active && activeText]}>
-                {label}
-              </Text>
-            </AppPressable>
-          );
-        })}
-      </View>
-
-      <ManageListToolbar
-        busy={busy}
-        onAz={() => void runAz('asc')}
-        onZa={() => void runAz('desc')}
-        hideAdd
-      />
-      <Text style={base.hint}>
-        Each category is a box. Drag ☰ on a subcategory tile to reorder within
-        that category. Tap + on a box to add. Filters match Categories.
-      </Text>
-      {error ? <Text style={base.error}>{error}</Text> : null}
-
-      <Animated.ScrollView
-        ref={scrollableRef}
-        style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
-        keyboardShouldPersistTaps="handled"
-        removeClippedSubviews={false}
-      >
-        {groups.length === 0 ? (
-          <Text style={base.empty}>
-            {kindFilter === 'all'
-              ? 'No categories yet. Add categories first, then subcategories here.'
-              : `No ${kindFilter} categories to show.`}
-          </Text>
-        ) : (
-          groups.map((g) => {
-            const categoryEmoji = resolveMasterEmoji(g.category.icon);
-            const subCountLabel =
-              g.subs.length === 0
-                ? 'No subcategories'
-                : `${g.subs.length} subcategor${g.subs.length === 1 ? 'y' : 'ies'}`;
+      <Screen edges={['left', 'right', 'bottom']} contentStyle={base.body}>
+        <View style={styles.filterRow}>
+          {(['all', 'expense', 'income'] as KindFilter[]).map((k) => {
+            const active = kindFilter === k;
+            const label =
+              k === 'all' ? 'All' : k === 'expense' ? 'Expense' : 'Income';
+            const activeChip =
+              k === 'expense'
+                ? styles.filterChipExpenseActive
+                : k === 'income'
+                  ? styles.filterChipIncomeActive
+                  : styles.filterChipAllActive;
+            const activeText =
+              k === 'expense'
+                ? styles.filterChipTextExpenseActive
+                : k === 'income'
+                  ? styles.filterChipTextIncomeActive
+                  : styles.filterChipTextAllActive;
             return (
-            <View
-              key={g.category.id}
-              style={[
-                styles.categoryBox,
-                highlightCategoryId === g.category.id &&
-                  styles.categoryBoxHighlight,
-              ]}
-              onLayout={(e) => {
-                groupYRef.current[g.category.id] = e.nativeEvent.layout.y;
-                if (pendingScrollIdRef.current === g.category.id) {
-                  tryScrollToCategory(g.category.id);
-                }
-              }}
-            >
-              <View style={styles.categoryHeader}>
-                <View style={styles.categoryHeaderBody}>
-                  {/* Title 15 + subtext 12 — same pair as Categories manage rows */}
-                  <View style={styles.categoryTitleBlock}>
-                    <View style={styles.categoryTitleRow}>
-                      {categoryEmoji ? (
-                        <LeadingEmoji emoji={categoryEmoji} />
-                      ) : null}
-                      <TitleAboveSubtext
-                        style={styles.categoryTitle}
-                        numberOfLines={1}
-                      >
-                        {g.category.name}
-                      </TitleAboveSubtext>
-                    </View>
-                    <Subtext style={styles.categorySubCount} numberOfLines={1}>
-                      {subCountLabel}
-                    </Subtext>
-                  </View>
-                  <ManageOriginChip
-                    label={
-                      g.category.kind === 'income' ? 'Income' : 'Expense'
-                    }
-                    variant={
-                      g.category.kind === 'income' ? 'income' : 'expense'
-                    }
-                  />
-                </View>
-                <AppPressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Add subcategory under ${g.category.name}`}
-                  onPress={() => {
-                    if (!busy) openCreate(g.category.id);
-                  }}
-                  disabled={busy}
-                  hitSlop={8}
-                  style={({ pressed }) => [
-                    styles.groupAddBtn,
-                    pressed && styles.groupAddBtnPressed,
-                  ]}
-                >
-                  <View style={styles.groupAddRing} pointerEvents="none">
-                    <Ionicons
-                      name="add"
-                      size={20}
-                      color={colors.primaryBright}
-                    />
-                  </View>
-                </AppPressable>
-              </View>
-
-              <ManageSortableList
-                embedded
-                compact
-                scrollableRef={scrollableRef}
-                data={g.subs}
-                keyExtractor={getId}
-                busy={busy}
-                onDragEnd={makeDragEnd(g.category.id)}
-                onPressItem={openEdit}
-                rowChrome={() => 'custom'}
-                empty={
-                  <Subtext style={styles.groupEmpty}>
-                    No subcategories yet. Tap + to add under this category.
-                  </Subtext>
-                }
-                renderBody={(item) => (
-                  <ManageRowTitle title={item.name} icon={item.icon} />
-                )}
-              />
-            </View>
+              <AppPressable
+                key={k}
+                onPress={() => setKindFilter(k)}
+                style={[styles.filterChip, active && activeChip]}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+              >
+                <Text style={[styles.filterChipText, active && activeText]}>
+                  {label}
+                </Text>
+              </AppPressable>
             );
-          })
-        )}
-      </Animated.ScrollView>
+          })}
+        </View>
 
-      <MasterEditorModal
-        visible={editor != null}
-        title={
-          editor?.mode === 'edit' ? 'Edit subcategory' : 'New subcategory'
-        }
-        name={editName}
-        onChangeName={setEditName}
-        namePlaceholder="e.g. Groceries"
-        showIcon
-        icon={editIcon}
-        onChangeIcon={setEditIcon}
-        extraSnapshot={{ categoryId: editCategoryId }}
-        busy={busy}
-        showDelete={editor?.mode === 'edit'}
-        onCancel={() => setEditor(null)}
-        onSave={() => void saveEditor()}
-        onDelete={
-          editor?.mode === 'edit'
-            ? () => void openDeleteWarning(editor.row)
-            : undefined
-        }
-      >
-        <SelectField
-          label="Category"
-          hint={
-            editor?.mode === 'edit'
-              ? 'Move only among categories of the same kind (income or expense).'
-              : 'Choose any income or expense category.'
-          }
-          options={categorySelectOptions}
-          value={editCategoryId || null}
-          onChange={(v) => {
-            if (v) setEditCategoryId(v);
-          }}
-          allowNone={false}
-          disabled={busy}
-          sheetTitle="Parent category"
-          placeholder="Select category…"
-          searchThreshold={5}
+        <ManageListToolbar
+          busy={busy}
+          onAz={() => void runAz('asc')}
+          onZa={() => void runAz('desc')}
+          hideAdd
         />
-      </MasterEditorModal>
+        <Text style={base.hint}>
+          Each category is a box. Tap a name to edit, + to add. Tap ☰ in a box to
+          reorder that category (animated), then Done. Filters match Categories.
+        </Text>
+        {error ? <Text style={base.error}>{error}</Text> : null}
 
-      <WarningDialog
-        visible={pendingDelete != null}
-        tone="danger"
-        title="Delete this subcategory?"
-        message={
-          pendingDelete
-            ? pendingDelete.txnCount === 0
-              ? `Remove “${pendingDelete.row.name}”?`
-              : `Remove “${pendingDelete.row.name}”? Transactions will clear this subcategory.`
-            : ''
-        }
-        details={deleteDetails}
-        footnote="This cannot be undone."
-        cancelLabel="Keep subcategory"
-        confirmLabel="Delete subcategory"
-        confirmDestructive
-        loading={busy}
-        onCancel={() => {
-          if (!busy) setPendingDelete(null);
-        }}
-        onConfirm={() => void doDelete()}
-      />
+        <Animated.ScrollView
+          ref={scrollableRef}
+          style={styles.scroll}
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+          removeClippedSubviews={false}
+        >
+          {groups.length === 0 ? (
+            <Text style={base.empty}>
+              {kindFilter === 'all'
+                ? 'No categories yet. Add categories first, then subcategories here.'
+                : `No ${kindFilter} categories to show.`}
+            </Text>
+          ) : (
+            groups.map((g) => (
+              <SubcategoryGroupCard
+                key={g.category.id}
+                group={g}
+                highlighted={highlightCategoryId === g.category.id}
+                listBusy={busy}
+                reorderActive={reorderCategoryId === g.category.id}
+                scrollableRef={scrollableRef}
+                onMeasureY={onMeasureGroupY}
+                onAdd={openCreate}
+                onPressSub={openEdit}
+                onStartReorder={startReorder}
+                onEndReorder={endReorder}
+                onDragEnd={onGroupDragEnd}
+              />
+            ))
+          )}
+        </Animated.ScrollView>
 
-      {noticeDialog}
-    </Screen>
+        <MasterEditorModal
+          visible={editor != null}
+          title={
+            editor?.mode === 'edit' ? 'Edit subcategory' : 'New subcategory'
+          }
+          name={editName}
+          onChangeName={setEditName}
+          namePlaceholder="e.g. Groceries"
+          showIcon
+          icon={editIcon}
+          onChangeIcon={setEditIcon}
+          extraSnapshot={{ categoryId: editCategoryId }}
+          busy={editorBusyAction != null}
+          busyAction={editorBusyAction ?? 'save'}
+          showDelete={editor?.mode === 'edit'}
+          onCancel={() => {
+            if (!editorBusyAction) setEditor(null);
+          }}
+          onSave={() => void saveEditor()}
+          onDelete={
+            editor?.mode === 'edit'
+              ? () => void openDeleteWarning(editor.row)
+              : undefined
+          }
+        >
+          <SelectField
+            label="Category"
+            hint={
+              editor?.mode === 'edit'
+                ? 'Move only among categories of the same kind (income or expense).'
+                : 'Choose any income or expense category.'
+            }
+            options={categorySelectOptions}
+            value={editCategoryId || null}
+            onChange={(v) => {
+              if (v) setEditCategoryId(v);
+            }}
+            allowNone={false}
+            disabled={editorBusyAction != null}
+            sheetTitle="Parent category"
+            placeholder="Select category…"
+            searchThreshold={5}
+          />
+        </MasterEditorModal>
+
+        <WarningDialog
+          visible={pendingDelete != null}
+          tone="danger"
+          title="Delete this subcategory?"
+          message={
+            pendingDelete
+              ? pendingDelete.txnCount === 0
+                ? `Remove “${pendingDelete.row.name}”?`
+                : `Remove “${pendingDelete.row.name}”? Transactions will clear this subcategory.`
+              : ''
+          }
+          details={deleteDetails}
+          footnote="This cannot be undone."
+          cancelLabel="Keep subcategory"
+          confirmLabel="Delete subcategory"
+          confirmDestructive
+          loading={deleteConfirmBusy}
+          onCancel={() => {
+            if (!deleteConfirmBusy) setPendingDelete(null);
+          }}
+          onConfirm={() => void doDelete()}
+        />
+
+        {noticeDialog}
+      </Screen>
     </MasterScopeGateShell>
   );
 }
@@ -686,7 +640,6 @@ const styles = StyleSheet.create({
   filterRow: {
     flexDirection: 'row',
     gap: space[8],
-    // Match ManageListToolbar marginBottom so filter→sort and sort→list gaps equal.
     marginBottom: space[10],
   },
   filterChip: {
@@ -728,70 +681,4 @@ const styles = StyleSheet.create({
     paddingBottom: space[32],
     gap: space[14],
   },
-  /** Same surface language as other manage cards / rows. */
-  categoryBox: {
-    backgroundColor: colors.surface,
-    borderRadius: radii.card,
-    borderWidth: 1.5,
-    borderColor: colors.strokeStrong,
-    padding: space[12],
-    gap: space[10],
-  },
-  categoryBoxHighlight: {
-    borderColor: colors.primaryBright,
-    backgroundColor: colors.primarySoft,
-  },
-  categoryHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[10],
-    paddingBottom: space[4],
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.strokeStrong,
-  },
-  categoryHeaderBody: {
-    flex: 1,
-    minWidth: 0,
-    gap: space[6],
-  },
-  categoryTitleBlock: {
-    gap: space[4],
-    minWidth: 0,
-  },
-  categoryTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[8],
-    minWidth: 0,
-  },
-  /** Layout only — type from TitleAboveSubtext (15). */
-  categoryTitle: {
-    flexShrink: 1,
-    lineHeight: 20,
-  },
-  /** Layout only — type from Subtext (12). */
-  categorySubCount: {
-    lineHeight: 16,
-  },
-  groupAddBtn: {
-    flexShrink: 0,
-  },
-  groupAddBtnPressed: {
-    opacity: 0.75,
-  },
-  groupAddRing: {
-    width: space[36],
-    height: space[36],
-    borderRadius: radii.pill,
-    borderWidth: 1.5,
-    borderColor: colors.primaryBright,
-    backgroundColor: colors.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  groupEmpty: {
-    paddingVertical: space[8],
-    paddingHorizontal: space[4],
-  },
 });
-

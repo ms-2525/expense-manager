@@ -1,23 +1,20 @@
 import { useFocusEffect, useNavigation } from 'expo-router';
 import { Fragment, useCallback, useLayoutEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
+import { KeyboardAwareScroll } from '@/ui/components/KeyboardAwareScroll';
 import { Screen } from '@/ui/components/Screen';
 import { SmsAccountKeywordEditor } from '@/ui/sms/SmsAccountKeywordEditor';
 import { SmsDateFormatsSection } from '@/ui/sms/SmsDateFormatsSection';
-import { SmsHelperAction } from '@/ui/sms/SmsHelperAction';
 import { useSmsHelperPermissionsChrome } from '@/ui/sms/useSmsHelperPermissionsChrome';
 import { SmsKeywordSection } from '@/ui/sms/SmsKeywordSection';
 import type { SmsKeywordChipVariant } from '@/ui/sms/SmsKeywordChips';
 import { SmsPermissionCallout } from '@/ui/sms/SmsPermissionCallout';
 import { SmsSyncErrorBanner } from '@/ui/sms/SmsSyncErrorBanner';
+import { SmsRescanButtons } from '@/ui/sms/SmsRescanButtons';
+import { SmsRescanDialog } from '@/ui/sms/SmsRescanDialog';
 import { useSms } from '@/ui/sms/SmsProvider';
+import { useSmsRescan } from '@/ui/sms/useSmsRescan';
 import { smsHelperText } from '@/ui/sms/smsHelperStyles';
 import {
   getSmsHelperSettings,
@@ -101,12 +98,10 @@ export default function SmsHelperSettingsScreen() {
   const { userId } = useDataMode();
   const {
     featureAvailable,
-    permissionStatus,
     prepareSmsEntry,
     refreshPermission,
-    refreshFullRescan,
-    syncing,
   } = useSms();
+  const rescan = useSmsRescan();
   const [settings, setSettings] = useState<SmsHelperSettings | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -187,16 +182,10 @@ export default function SmsHelperSettingsScreen() {
     return null;
   }
 
-  const rescanDisabled = syncing || permissionStatus !== 'granted';
-
   return (
     <Screen edges={['bottom', 'left', 'right']}>
       {permissionsDialog}
-      <ScrollView
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-      >
+      <KeyboardAwareScroll contentContainerStyle={styles.content}>
         <SmsPermissionCallout />
         <SmsSyncErrorBanner />
 
@@ -252,23 +241,28 @@ export default function SmsHelperSettingsScreen() {
               ))
             )}
 
-            <SmsHelperAction
-              size="block"
-              disabled={rescanDisabled}
-              label={
-                syncing
-                  ? 'Scanning…'
-                  : '↻ Full Rescan (90 days · max 100 · restores Cancelled)'
-              }
-              accessibilityLabel="Full Rescan"
-              onPress={() => void refreshFullRescan()}
+            <SmsRescanButtons
+              disabled={rescan.rescanDisabled}
+              scanning={rescan.syncing}
+              onSoftPress={rescan.openSoft}
+              onHardPress={rescan.openHard}
             />
             {saving ? (
               <Text style={styles.savingHint}>Saving keywords…</Text>
             ) : null}
           </>
         )}
-      </ScrollView>
+      </KeyboardAwareScroll>
+      {/* Outside KeyboardAwareScroll so the confirm portal is never nested under it. */}
+      <SmsRescanDialog
+        kind={rescan.kind}
+        lastSyncAt={rescan.lastSmsSyncAt}
+        dateDisplayFormat={rescan.dateDisplayFormat}
+        timeDisplayFormat={rescan.timeDisplayFormat}
+        loading={rescan.syncing}
+        onCancel={rescan.close}
+        onConfirm={() => void rescan.confirm()}
+      />
     </Screen>
   );
 }

@@ -4,6 +4,7 @@
 
 import { forwardRef, type ReactElement, type ReactNode, type Ref } from 'react';
 import {
+  Platform,
   SectionList,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -73,6 +74,13 @@ function LedgerDaySectionListInner<T extends LedgerDaySectionLine>(
       ListFooterComponent={ListFooterComponent}
       contentContainerStyle={contentContainerStyle}
       refreshControl={refreshControl}
+      // Virtualization defaults are too greedy for dense ledger cards and
+      // fight scroll animations on mid-range Android.
+      initialNumToRender={8}
+      maxToRenderPerBatch={6}
+      windowSize={7}
+      updateCellsBatchingPeriod={50}
+      removeClippedSubviews={Platform.OS === 'android'}
       renderSectionHeader={({ section }) => (
         <LedgerDaySectionHeader
           title={section.title}
@@ -82,10 +90,14 @@ function LedgerDaySectionListInner<T extends LedgerDaySectionLine>(
           totalsDensity={dayTotalsDensity}
         />
       )}
-      ItemSeparatorComponent={() => <View style={styles.txnDivider} />}
+      ItemSeparatorComponent={TxnDivider}
       renderItem={renderItem}
     />
   );
+}
+
+function TxnDivider() {
+  return <View style={styles.txnDivider} />;
 }
 
 export const LedgerDaySectionList = forwardRef(LedgerDaySectionListInner) as <

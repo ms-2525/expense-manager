@@ -1,5 +1,5 @@
 /**
- * Compact primary action used on SMS Helper (permission Grant/Open, Full Rescan).
+ * Compact primary action used on SMS Helper (permission Grant/Open, Soft/Hard refresh).
  * Same chrome + type scale everywhere — not the global 48px `Button`.
  */
 

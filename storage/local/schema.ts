@@ -25,8 +25,10 @@ export const DATABASE_NAME = 'expense_manager.db';
  * v16: transaction_attachments (local-only file metadata; bytes on disk;
  *     never cloud-synced) — PRD-attachments / A01. No ALTER migration;
  *     CREATE TABLE is source of truth for new installs / wiped DBs.
+ * v17: indexes for master delete impact counts + reassignment updates
+ *     (transactions by category_id / subcategory_id / payee / payment_mode).
  */
-export const SCHEMA_VERSION = 16;
+export const SCHEMA_VERSION = 17;
 
 export const PHASE_A_TABLES = [
   'user_profile',
@@ -374,6 +376,15 @@ export function getCreateStatements(): string[] {
       ON transactions(recurring_template_id)`,
     `CREATE INDEX IF NOT EXISTS idx_transactions_linked
       ON transactions(linked_transaction_id)`,
+    // Master delete / reassignment paths (COUNT + UPDATE by foreign key).
+    `CREATE INDEX IF NOT EXISTS idx_transactions_user_category
+      ON transactions(user_id, category_id)`,
+    `CREATE INDEX IF NOT EXISTS idx_transactions_user_subcategory
+      ON transactions(user_id, subcategory_id)`,
+    `CREATE INDEX IF NOT EXISTS idx_transactions_user_payee
+      ON transactions(user_id, payee_id)`,
+    `CREATE INDEX IF NOT EXISTS idx_transactions_user_payment_mode
+      ON transactions(user_id, payment_mode_id)`,
 
     `CREATE TABLE IF NOT EXISTS transaction_tags (
       transaction_id TEXT NOT NULL REFERENCES transactions(id) ON DELETE CASCADE,

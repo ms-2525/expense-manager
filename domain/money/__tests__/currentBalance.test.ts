@@ -1,4 +1,8 @@
-import { currentBalanceMinor, accountMoneyKind } from '../currentBalance';
+import {
+  accountBalanceDisplayMinor,
+  accountMoneyKind,
+  currentBalanceMinor,
+} from '../currentBalance';
 import { MoneyFormatError } from '../minorUnits';
 import type { LedgerDeltaInput } from '../runningBalance';
 
@@ -43,5 +47,15 @@ describe('currentBalanceMinor (ticket 05)', () => {
   it('accountMoneyKind maps card flag', () => {
     expect(accountMoneyKind(false)).toBe('asset');
     expect(accountMoneyKind(true)).toBe('credit_card');
+  });
+
+  it('accountBalanceDisplayMinor flips credit-card outstanding for UI', () => {
+    // Domain +12k outstanding → display −12k (debt reads red with minus).
+    expect(accountBalanceDisplayMinor(12000, true)).toBe(-12000);
+    // Overpayment credit → display positive.
+    expect(accountBalanceDisplayMinor(-500, true)).toBe(500);
+    // Assets unchanged.
+    expect(accountBalanceDisplayMinor(999, false)).toBe(999);
+    expect(accountBalanceDisplayMinor(-100, false)).toBe(-100);
   });
 });

@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { AppState, LayoutAnimation, type AppStateStatus } from 'react-native';
+import { AppState, type AppStateStatus } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 
 import {
@@ -288,7 +288,8 @@ export function SmsProvider({ children }: { children: ReactNode }) {
   const cancelCandidate = useCallback(
     async (fingerprint: string) => {
       if (!userId) return;
-      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+      // Row already slides out via Reanimated before this runs — skip
+      // LayoutAnimation (JS-thread layout thrash felt choppy on Android).
       setCandidates((prev) => prev.filter((c) => c.fingerprint !== fingerprint));
       setParseContext((prev) =>
         prev
@@ -308,7 +309,6 @@ export function SmsProvider({ children }: { children: ReactNode }) {
   );
 
   const markCandidateAdded = useCallback((fingerprint: string) => {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setCandidates((prev) =>
       removeInboxCandidateAsAdded(prev, null, fingerprint).candidates,
     );
@@ -457,7 +457,27 @@ export function SmsProvider({ children }: { children: ReactNode }) {
     if (inAppAskState === 'pending') {
       setShowPermissionAsk(true);
     }
-  }, [featureAvailable, inAppAskState, refreshPermission, loadSyncState]);
+    // Refresh ledger duplicate keys so “Possible duplicate” reflects manual
+    // adds/edits without requiring a full SMS soft refresh.
+    if (userId && permissionStatus === 'granted') {
+      void (async () => {
+        try {
+          const db = await openAppDatabase();
+          const ctx = await loadSmsParseContext(db, userId);
+          setParseContext(ctx);
+        } catch {
+          // Non-fatal — next catch-up/rescan will reload context.
+        }
+      })();
+    }
+  }, [
+    featureAvailable,
+    inAppAskState,
+    refreshPermission,
+    loadSyncState,
+    userId,
+    permissionStatus,
+  ]);
 
   const dismissPermissionAsk = useCallback(() => {
     setShowPermissionAsk(false);

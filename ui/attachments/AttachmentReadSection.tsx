@@ -50,12 +50,15 @@ type AttachmentReadSectionProps = {
   userId: string;
   transactionId: string;
   planTier?: PlanTier;
+  /** Drop outer margin when parent group owns spacing. */
+  dense?: boolean;
 };
 
 export function AttachmentReadSection({
   userId,
   transactionId,
   planTier = 'subscribed',
+  dense = false,
 }: AttachmentReadSectionProps) {
   const [items, setItems] = useState<AttachmentListItem[]>([]);
   const [viewer, setViewer] = useState<AttachmentListItem | null>(null);
@@ -77,7 +80,7 @@ export function AttachmentReadSection({
   if (items.length === 0) return null;
 
   return (
-    <View style={styles.wrap}>
+    <View style={[styles.wrap, dense && styles.wrapDense]}>
       <FieldLabel label="Attachments" />
       <AttachmentStrip
         items={items}
@@ -114,5 +117,8 @@ const styles = StyleSheet.create({
   wrap: {
     marginBottom: space[16],
     gap: space[10],
+  },
+  wrapDense: {
+    marginBottom: 0,
   },
 });

@@ -77,6 +77,15 @@ type TimeFieldProps = {
   compact?: boolean;
   /** Overlay enter/exit — default sheet (slide up). */
   motionVariant?: OverlayMotionVariant;
+  /**
+   * Bump to open the sheet from outside (e.g. hero cell).
+   * Ignored while not editable.
+   */
+  openRequestId?: number;
+  /**
+   * Sheet only — no closed field chrome (hero / external trigger).
+   */
+  hideClosedField?: boolean;
   onChangeHm: (hm: string | null) => void;
 };
 
@@ -96,6 +105,8 @@ export function TimeField({
   style,
   compact = false,
   motionVariant = 'sheet',
+  openRequestId,
+  hideClosedField = false,
   onChangeHm,
 }: TimeFieldProps) {
   const is12h = timeDisplayFormat === '12h';
@@ -122,7 +133,7 @@ export function TimeField({
     }
   }
 
-  function openPicker() {
+  const openPicker = useCallback(() => {
     if (!editable) return;
     if (valueHm) {
       syncWheelsFromHm(valueHm);
@@ -137,7 +148,15 @@ export function TimeField({
     }
     setSheetError(null);
     setOpen(true);
-  }
+  }, [editable, valueHm, timeDisplayFormat]);
+
+  const prevOpenRequestId = useRef(openRequestId);
+  useEffect(() => {
+    if (openRequestId == null || openRequestId < 1) return;
+    if (prevOpenRequestId.current === openRequestId) return;
+    prevOpenRequestId.current = openRequestId;
+    openPicker();
+  }, [openRequestId, openPicker]);
 
   function cancelPicker() {
     setOpen(false);
@@ -269,36 +288,40 @@ export function TimeField({
   return (
     <View
       style={[
-        fieldStyles.wrap,
-        compact && fieldStyles.wrapDense,
+        !hideClosedField && fieldStyles.wrap,
+        !hideClosedField && compact && fieldStyles.wrapDense,
         style,
       ]}
     >
-      <FieldLabel label={label} hint={hint} required={required} />
+      {!hideClosedField ? (
+        <>
+          <FieldLabel label={label} hint={hint} required={required} />
 
-      <ClosedAffordanceField
-        accessibilityLabel={`${label}${displayText ? `, ${displayText}` : ''}`}
-        disabled={!editable}
-        onPress={openPicker}
-      >
-        <View style={pickerSheetStyles.closedValue}>
-          <Text
-            style={[
-              pickerSheetStyles.closedValueText,
-              !displayText && pickerSheetStyles.closedValueMuted,
-            ]}
-            numberOfLines={1}
+          <ClosedAffordanceField
+            accessibilityLabel={`${label}${displayText ? `, ${displayText}` : ''}`}
+            disabled={!editable}
+            onPress={openPicker}
           >
-            {displayText || placeholder}
-          </Text>
-        </View>
-        <FieldAffordanceWell
-          icon="time-outline"
-          side="right"
-          accentColor={accentColor}
-          accentSoft={accentSoft}
-        />
-      </ClosedAffordanceField>
+            <View style={pickerSheetStyles.closedValue}>
+              <Text
+                style={[
+                  pickerSheetStyles.closedValueText,
+                  !displayText && pickerSheetStyles.closedValueMuted,
+                ]}
+                numberOfLines={1}
+              >
+                {displayText || placeholder}
+              </Text>
+            </View>
+            <FieldAffordanceWell
+              icon="time-outline"
+              side="right"
+              accentColor={accentColor}
+              accentSoft={accentSoft}
+            />
+          </ClosedAffordanceField>
+        </>
+      ) : null}
 
       <CenteredOverlay
         visible={open}

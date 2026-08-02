@@ -6,7 +6,10 @@ import {
   View,
 } from 'react-native';
 
-import { matchesAccountInboxScope } from '@/domain/sms';
+import {
+  matchesAccountInboxScope,
+  withPossibleDuplicateFlags,
+} from '@/domain/sms';
 import type { SmsCandidate } from '@/domain/sms';
 import { totalsByIsoDate } from '@/domain/money';
 import { EmptyState } from '@/ui/components/EmptyState';
@@ -16,13 +19,14 @@ import { LedgerDaySectionList, LedgerDaySectionListEmpty } from '@/ui/components
 import { Screen } from '@/ui/components/Screen';
 import { useEnterTransitionReady } from '@/ui/navigation/useEnterTransitionReady';
 import { SmsCancelAllDialog } from '@/ui/sms/SmsCancelAllDialog';
-import { SmsFullRescanDialog } from '@/ui/sms/SmsFullRescanDialog';
 import { SmsInboxHeaderActions } from '@/ui/sms/SmsInboxHeaderActions';
 import { SmsInboxCandidateRow } from '@/ui/sms/SmsInboxCandidateRow';
 import { SmsInboxHeaderTitle } from '@/ui/sms/SmsInboxHeaderTitle';
 import { SmsPermissionCallout } from '@/ui/sms/SmsPermissionCallout';
+import { SmsRescanChooserDialog } from '@/ui/sms/SmsRescanChooserDialog';
 import { SmsSyncErrorBanner } from '@/ui/sms/SmsSyncErrorBanner';
 import { useSms } from '@/ui/sms/SmsProvider';
+import { useSmsRescan } from '@/ui/sms/useSmsRescan';
 import { colors, layout, space } from '@/ui/theme/tokens';
 
 type SmsInboxLine = SmsCandidate & {
@@ -89,7 +93,6 @@ export default function SmsInboxScreen() {
   const { accountId } = useLocalSearchParams<{ accountId?: string }>();
   const [cancelAllVisible, setCancelAllVisible] = useState(false);
   const [cancelAllBusy, setCancelAllBusy] = useState(false);
-  const [rescanVisible, setRescanVisible] = useState(false);
 
   const {
     featureAvailable,
@@ -102,13 +105,12 @@ export default function SmsInboxScreen() {
     dateDisplayFormat,
     timeDisplayFormat,
     syncing,
-    refreshFullRescan,
     cancelCandidate,
     cancelScopedCandidates,
     navigateToAdd,
     pendingCount,
-    lastSmsSyncAt,
   } = useSms();
+  const rescan = useSmsRescan();
 
   useFocusEffect(
     useCallback(() => {
@@ -119,10 +121,23 @@ export default function SmsInboxScreen() {
 
   const scopedCandidates = useMemo(() => {
     const sorted = sortCandidatesNewestFirst(candidates);
-    if (!accountId || !parseContext) return sorted;
-    const count = parseContext.accountKeywordCounts[accountId] ?? 0;
-    return sorted.filter((c) =>
-      matchesAccountInboxScope(c.accountMatch, accountId, count),
+    const scoped =
+      !accountId || !parseContext
+        ? sorted
+        : sorted.filter((c) =>
+            matchesAccountInboxScope(
+              c.accountMatch,
+              accountId,
+              parseContext.accountKeywordCounts[accountId] ?? 0,
+            ),
+          );
+    // Recompute dup flag from current ledger + optional account doorway id
+    // (parse-time flag can be stale; account scope needs inboxAccountId).
+    if (!parseContext) return scoped;
+    return withPossibleDuplicateFlags(
+      scoped,
+      parseContext.ledgerDuplicates,
+      accountId,
     );
   }, [candidates, accountId, parseContext]);
 
@@ -174,29 +189,6 @@ export default function SmsInboxScreen() {
     }
   }, [cancelAllBusy, pending, cancelScopedCandidates, accountId]);
 
-  const openRescanDialog = useCallback(() => {
-    setRescanVisible(true);
-  }, []);
-
-  const closeRescanDialog = useCallback(() => {
-    if (syncing) return;
-    setRescanVisible(false);
-  }, [syncing]);
-
-  const confirmRescan = useCallback(async () => {
-    if (syncing) return;
-    try {
-      await refreshFullRescan();
-      setRescanVisible(false);
-    } catch {
-      // SmsProvider records syncError; keep dialog open for retry or dismiss.
-    }
-  }, [syncing, refreshFullRescan]);
-
-  const handleRefresh = useCallback(() => {
-    openRescanDialog();
-  }, [openRescanDialog]);
-
   useLayoutEffect(() => {
     navigation.setOptions({
       headerTitle: () => (
@@ -207,7 +199,8 @@ export default function SmsInboxScreen() {
           <SmsInboxHeaderActions
             pending={pending}
             onCancelAll={openCancelAllDialog}
-            onRefresh={handleRefresh}
+            onRefresh={rescan.openChooser}
+            refreshDisabled={rescan.rescanDisabled}
             router={router}
           />
         ) : null,
@@ -218,7 +211,8 @@ export default function SmsInboxScreen() {
     subtitle,
     pending,
     openCancelAllDialog,
-    handleRefresh,
+    rescan.openChooser,
+    rescan.rescanDisabled,
     router,
   ]);
 
@@ -339,14 +333,16 @@ export default function SmsInboxScreen() {
         onCancel={closeCancelAllDialog}
         onConfirm={() => void confirmCancelAll()}
       />
-      <SmsFullRescanDialog
-        visible={rescanVisible}
-        lastSyncAt={lastSmsSyncAt}
-        dateDisplayFormat={dateDisplayFormat}
-        timeDisplayFormat={timeDisplayFormat}
-        loading={syncing}
-        onCancel={closeRescanDialog}
-        onConfirm={() => void confirmRescan()}
+      <SmsRescanChooserDialog
+        visible={rescan.chooserVisible}
+        lastSyncAt={rescan.lastSmsSyncAt}
+        dateDisplayFormat={rescan.dateDisplayFormat}
+        timeDisplayFormat={rescan.timeDisplayFormat}
+        loading={rescan.syncing}
+        activeKind={rescan.activeKind}
+        onCancel={rescan.close}
+        onSoft={() => void rescan.runSoft()}
+        onHard={() => void rescan.runHard()}
       />
     </Screen>
   );

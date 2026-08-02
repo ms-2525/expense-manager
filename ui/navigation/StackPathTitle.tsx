@@ -1,7 +1,7 @@
 /**
- * Shared stack header path (breadcrumb) for drill-down screens.
- * First segment stays fixed; the last segment truncates when space runs out.
- * Optional emoji on any segment (accounts, categories, etc.).
+ * Shared stack header title for drill-down screens.
+ * Callers may still pass a hop list for context, but only the **current**
+ * (last non-empty) segment is shown — full breadcrumbs do not fit the bar.
  */
 
 import { StyleSheet, Text, View } from 'react-native';
@@ -9,7 +9,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { resolveAccountEmoji } from '@/ui/components/EmojiIcon';
 import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
 
-/** Visible path hop separator (header + a11y string). */
+/** @deprecated Path separators are no longer shown; kept for call-site imports. */
 export const STACK_PATH_SEPARATOR = ' › ';
 
 export type StackPathSegment = {
@@ -30,59 +30,54 @@ export function accountPathSegment(account: {
   };
 }
 
-/** Plain-text path for `title` / a11y (no emoji). */
+/** Last non-empty hop — the screen currently on top of the stack. */
+export function currentStackPathSegment(
+  segments: StackPathSegment[],
+): StackPathSegment | null {
+  for (let i = segments.length - 1; i >= 0; i -= 1) {
+    const label = segments[i]!.label.trim();
+    if (label) {
+      return {
+        label,
+        emoji: segments[i]!.emoji ?? null,
+      };
+    }
+  }
+  return null;
+}
+
+/** Plain-text title for `title` / a11y (current screen only). */
 export function formatStackPathTitle(segments: StackPathSegment[]): string {
-  return segments
-    .map((s) => s.label.trim())
-    .filter(Boolean)
-    .join(STACK_PATH_SEPARATOR);
+  return currentStackPathSegment(segments)?.label ?? '';
 }
 
 /**
- * Native-stack `headerTitle` body: `Root › … › Last` with last segment ellipsis.
+ * Native-stack `headerTitle` body: current screen label (+ optional emoji).
  */
 export function StackPathTitle({
   segments,
 }: {
   segments: StackPathSegment[];
 }) {
-  const items = segments.filter((s) => s.label.trim().length > 0);
-  if (items.length === 0) return null;
+  const current = currentStackPathSegment(segments);
+  if (!current) return null;
+
+  const emoji = current.emoji?.trim() || null;
 
   return (
     <View
       style={styles.row}
       accessibilityRole="header"
-      accessibilityLabel={formatStackPathTitle(items)}
+      accessibilityLabel={current.label}
     >
-      {items.map((seg, index) => {
-        const isLast = index === items.length - 1;
-        const emoji = seg.emoji?.trim() || null;
-        return (
-          <View
-            key={`${index}:${seg.label}`}
-            style={[styles.segment, isLast && styles.segmentLast]}
-          >
-            {index > 0 ? (
-              <Text style={styles.separator} accessibilityElementsHidden>
-                {STACK_PATH_SEPARATOR}
-              </Text>
-            ) : null}
-            {emoji ? (
-              <Text style={styles.emoji} accessibilityElementsHidden>
-                {emoji}
-              </Text>
-            ) : null}
-            <Text
-              style={[styles.label, isLast && styles.labelLast]}
-              numberOfLines={1}
-              ellipsizeMode="tail"
-            >
-              {seg.label}
-            </Text>
-          </View>
-        );
-      })}
+      {emoji ? (
+        <Text style={styles.emoji} accessibilityElementsHidden>
+          {emoji}
+        </Text>
+      ) : null}
+      <Text style={styles.label} numberOfLines={1} ellipsizeMode="tail">
+        {current.label}
+      </Text>
     </View>
   );
 }
@@ -94,21 +89,6 @@ const styles = StyleSheet.create({
     minWidth: 0,
     flexShrink: 1,
   },
-  segment: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexShrink: 0,
-  },
-  /** Only the last hop shrinks / truncates (folder path UX). */
-  segmentLast: {
-    flexShrink: 1,
-    minWidth: 0,
-  },
-  separator: {
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.xl,
-    color: colors.textMuted,
-  },
   emoji: {
     fontSize: fontSize.lg,
     lineHeight: fontSize.xl + 2,
@@ -119,9 +99,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.semibold,
     fontSize: fontSize.xl,
     color: colors.textPrimary,
-    flexShrink: 0,
-  },
-  labelLast: {
     flexShrink: 1,
+    minWidth: 0,
   },
 });

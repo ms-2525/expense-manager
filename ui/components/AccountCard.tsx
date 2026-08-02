@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { memo } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import { AppPressable } from '@/ui/components/AppPressable';
 
@@ -8,6 +9,7 @@ import {
   type DateDisplayFormat,
 } from '@/domain/dates';
 import {
+  accountBalanceDisplayMinor,
   DEFAULT_AMOUNT_DISPLAY_FORMAT,
   formatMoneyMinor,
   type AmountDisplayFormat,
@@ -33,14 +35,16 @@ export function formatAccountTypeLabel(type: string | null): string {
   return type?.trim() ? type : 'No type';
 }
 
-function formatDateLabel(
-  iso: string | null | undefined,
+/**
+ * Profile date format + weekday (` · Mon`) — same as domain default
+ * (`formatIsoForDisplay`). No second date formatter.
+ */
+function formatLastTxnDate(
+  iso: string,
   dateDisplayFormat: DateDisplayFormat,
-  empty = '—',
 ): string {
-  if (!iso) return empty;
   try {
-    return formatIsoForDisplay(iso, dateDisplayFormat, { withWeekday: false });
+    return formatIsoForDisplay(iso, dateDisplayFormat);
   } catch {
     return iso;
   }
@@ -83,7 +87,7 @@ type AccountCardProps = {
  * Border lives on an inner View — Android often drops borders drawn on
  * Pressable (same fix as HeaderIconButton ring).
  */
-export function AccountCard({
+export const AccountCard = memo(function AccountCard({
   account,
   balanceMinor,
   currencySymbol,
@@ -107,16 +111,24 @@ export function AccountCard({
 
   const typeLabel = formatAccountTypeLabel(account.type);
   const emoji = resolveAccountEmoji(account.icon, account.type);
+  /**
+   * Domain stores card outstanding as +. Display flips so debt is − / red
+   * (not green “wealth”). Label stays “Outstanding” for cards.
+   */
+  const displayBalanceMinor = accountBalanceDisplayMinor(
+    balanceMinor,
+    account.isCreditCard,
+  );
   const balanceHint = account.isCreditCard ? 'Outstanding' : 'Balance';
   const a11yType = showType ? `, ${typeLabel}` : '';
   const lastTxnLabel = lastTransactionDate
-    ? formatDateLabel(lastTransactionDate, dateDisplayFormat)
+    ? formatLastTxnDate(lastTransactionDate, dateDisplayFormat)
     : 'No transactions';
-  /** Full well tint — subtle green / red by balance sign (zero stays neutral). */
+  /** Full well tint — subtle green / red by **display** sign (zero stays neutral). */
   const balanceWellTone =
-    balanceMinor > 0
+    displayBalanceMinor > 0
       ? styles.balanceWellPositive
-      : balanceMinor < 0
+      : displayBalanceMinor < 0
         ? styles.balanceWellNegative
         : null;
 
@@ -154,14 +166,19 @@ export function AccountCard({
             <View style={styles.metricRow}>
               <View style={styles.metricWellStart}>
                 <Text style={styles.metricKey}>Last txn</Text>
-                <Text style={styles.metricVal} numberOfLines={1}>
+                <Text
+                  style={styles.metricVal}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.65}
+                >
                   {lastTxnLabel}
                 </Text>
               </View>
               <View style={[styles.metricWellStart, balanceWellTone]}>
                 <Text style={styles.metricKey}>{balanceHint}</Text>
                 <MoneyText
-                  minor={balanceMinor}
+                  minor={displayBalanceMinor}
                   currencySymbol={currencySymbol}
                   amountDisplayFormat={amountDisplayFormat}
                   size="md"
@@ -232,7 +249,7 @@ export function AccountCard({
             <View style={styles.balanceBlock}>
               <Text style={styles.balanceHint}>{balanceHint}</Text>
               <MoneyText
-                minor={balanceMinor}
+                minor={displayBalanceMinor}
                 currencySymbol={currencySymbol}
                 amountDisplayFormat={amountDisplayFormat}
                 size="md"
@@ -250,7 +267,7 @@ export function AccountCard({
       </GradientSurface>
     </AppPressable>
   );
-}
+});
 
 function StatCell({
   label,
@@ -403,6 +420,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: space[6],
   },
+  /**
+   * Last txn + Balance wells (Home): equal flex, content centered horizontally.
+   * Balance keeps MoneyText md; Last txn date is smaller so `dd-mm · Day` fits.
+   */
   metricWellStart: {
     flex: 1,
     minWidth: 0,
@@ -412,6 +433,7 @@ const styles = StyleSheet.create({
     borderColor: colors.strokeStrong,
     paddingVertical: space[6],
     paddingHorizontal: space[8],
+    alignItems: 'center',
   },
   /** Balance well fill — soft tint over the full box (tokens §28). */
   balanceWellPositive: {
@@ -440,17 +462,24 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     letterSpacing: 0.3,
     marginBottom: space[0],
+    width: '100%',
+    textAlign: 'center',
   },
+  /** Profile date + weekday — denser than balance amount (base = 14). */
   metricVal: {
     fontFamily: fonts.semibold,
-    fontSize: fontSize.sm,
+    fontSize: fontSize.base,
+    lineHeight: fontSize.input + 2,
     color: colors.textSoft,
+    width: '100%',
+    textAlign: 'center',
     ...(Platform.OS === 'android' ? { includeFontPadding: false } : null),
   },
-  /** Full width so adjustsFontSizeToFit knows the cell bounds. */
+  /** Full width so adjustsFontSizeToFit knows the cell bounds; centered in well. */
   balanceAmount: {
     width: '100%',
     maxWidth: '100%',
+    textAlign: 'center',
   },
   statValue: {
     alignSelf: 'stretch',

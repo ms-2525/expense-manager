@@ -66,6 +66,14 @@ describe('Phase A schema inventory (§27)', () => {
     }
   });
 
+  it('indexes transactions by master FKs used in delete impact counts', () => {
+    const ddl = getCreateStatements().join('\n');
+    expect(ddl).toContain('idx_transactions_user_category');
+    expect(ddl).toContain('idx_transactions_user_subcategory');
+    expect(ddl).toContain('idx_transactions_user_payee');
+    expect(ddl).toContain('idx_transactions_user_payment_mode');
+  });
+
   it('includes icon columns where specified', () => {
     const ddl = getCreateStatements().join('\n');
     expect(ddl).toMatch(/CREATE TABLE IF NOT EXISTS accounts[\s\S]*?\bicon TEXT/);

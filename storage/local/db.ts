@@ -23,9 +23,27 @@ export { runDbWrite, withDbTransaction } from './dbWrite';
 
 let dbPromise: Promise<AppDatabase> | null = null;
 
+/**
+ * Connection-level SQLite tuning (safe defaults for a single-user mobile app).
+ * WAL improves concurrent read-while-write; NORMAL sync is plenty for local data.
+ */
+async function configureSqliteConnection(db: AppDatabase): Promise<void> {
+  // journal_mode returns a row; execAsync is fine for the rest.
+  await db.execAsync('PRAGMA journal_mode = WAL;');
+  await db.execAsync('PRAGMA synchronous = NORMAL;');
+  await db.execAsync('PRAGMA foreign_keys = ON;');
+  await db.execAsync('PRAGMA temp_store = MEMORY;');
+  // Negative cache_size = KiB; ~4 MiB page cache.
+  await db.execAsync('PRAGMA cache_size = -4000;');
+}
+
 export function openAppDatabase(): Promise<AppDatabase> {
   if (!dbPromise) {
-    dbPromise = SQLite.openDatabaseAsync(DATABASE_NAME);
+    dbPromise = (async () => {
+      const db = await SQLite.openDatabaseAsync(DATABASE_NAME);
+      await configureSqliteConnection(db);
+      return db;
+    })();
   }
   return dbPromise;
 }
@@ -142,6 +160,13 @@ async function runMigrations(db: AppDatabase): Promise<void> {
     version = 15;
   }
 
+  // v16: transaction_attachments is CREATE-only (new installs / wiped DBs).
+
+  if (version < 17) {
+    await migrateToV17TransactionMasterIndexes(db);
+    version = 17;
+  }
+
   if (!row || row.version < SCHEMA_VERSION) {
     await db.runAsync(
       'INSERT OR REPLACE INTO schema_migrations (version, applied_at) VALUES (?, ?)',
@@ -149,6 +174,25 @@ async function runMigrations(db: AppDatabase): Promise<void> {
       new Date().toISOString(),
     );
   }
+}
+
+/**
+ * v17: speed master delete impact counts + category reassignment UPDATEs.
+ * Without these, COUNT/UPDATE by category_id scans the whole ledger.
+ */
+async function migrateToV17TransactionMasterIndexes(
+  db: AppDatabase,
+): Promise<void> {
+  await db.execAsync(`
+    CREATE INDEX IF NOT EXISTS idx_transactions_user_category
+      ON transactions(user_id, category_id);
+    CREATE INDEX IF NOT EXISTS idx_transactions_user_subcategory
+      ON transactions(user_id, subcategory_id);
+    CREATE INDEX IF NOT EXISTS idx_transactions_user_payee
+      ON transactions(user_id, payee_id);
+    CREATE INDEX IF NOT EXISTS idx_transactions_user_payment_mode
+      ON transactions(user_id, payment_mode_id);
+  `);
 }
 
 /**

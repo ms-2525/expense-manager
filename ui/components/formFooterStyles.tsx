@@ -6,10 +6,10 @@
  * inner dividers; each action is icon + label stacked and centered.
  * Light action tint wells (amber / rose / green) + matching label/icon.
  *
- * Android layout note: Yoga often collapses flex sizing on Pressable.
- * Equal column width + tint live on a plain View (`segSlot`); Pressable
- * fills that slot with absoluteFill so icon+label stay centered and the
- * hit target is full-cell.
+ * Hit-target note: equal column width lives on a plain View (`segSlot`);
+ * Pressable fills with width/height 100% (not absoluteFill). absoluteFill
+ * often left only the icon/label touchable on Android while the tint still
+ * painted full-cell.
  *
  * Bottom safe-area is owned by this footer (pair with Screen edges that
  * omit `bottom`).
@@ -183,7 +183,11 @@ export function FormFooter({
                 {seg.loading ? (
                   <ActivityIndicator color={color} size="small" />
                 ) : (
-                  <View style={styles.segContent} collapsable={false}>
+                  <View
+                    style={styles.segContent}
+                    collapsable={false}
+                    pointerEvents="none"
+                  >
                     <Ionicons name={seg.icon} size={ICON} color={color} />
                     <Text
                       style={[styles.segLabel, { color }]}
@@ -247,17 +251,14 @@ const styles = StyleSheet.create({
     }),
   },
   /**
-   * Equal-width column + action tint. Pressable is absoluteFill so
-   * icon+label stay centered when Android collapses Pressable flex.
+   * Equal-width column + action tint. Sizes the cell; Pressable fills 100%.
    */
   segSlot: {
     flex: 1,
     minWidth: 0,
     height: FORM_FOOTER_DOCK_HEIGHT,
     position: 'relative',
-    // Tint applied inline per tone; center children as fallback.
-    alignItems: 'center',
-    justifyContent: 'center',
+    overflow: 'hidden',
   },
   divider: {
     position: 'absolute',
@@ -266,19 +267,22 @@ const styles = StyleSheet.create({
     bottom: 12,
     width: 1,
     backgroundColor: 'rgba(255, 255, 255, 0.14)',
-    zIndex: 2,
-  },
-  segPressable: {
-    ...StyleSheet.absoluteFill,
-    alignItems: 'center',
-    justifyContent: 'center',
     zIndex: 1,
   },
-  /** Icon above label — centered stack. */
+  /**
+   * Full-cell hit target via percentage size (not absoluteFill).
+   * Label/icon use pointerEvents none so the whole well receives presses.
+   */
+  segPressable: {
+    width: '100%',
+    height: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  /** Icon above label — centered stack (non-interactive; parent owns press). */
   segContent: {
     alignItems: 'center',
     justifyContent: 'center',
-    width: '100%',
   },
   segDisabled: {
     opacity: 0.45,

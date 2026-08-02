@@ -41,7 +41,10 @@ import { LedgerLoadNextButton } from '@/ui/components/LedgerLoadNextButton';
 import { RECENT_TXN_PAGE_SIZE } from '@/ui/components/recentTxnPaging';
 import { Screen } from '@/ui/components/Screen';
 import { TransactionLedgerCard } from '@/ui/components/TransactionLedgerCard';
+import { useSoftRefreshLoading } from '@/ui/hooks/useSoftRefreshLoading';
 import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
+
+const GLOBAL_TXN_PAINT_KEY = 'global-transactions';
 
 type GlobalLedgerLine = GlobalRecentTransaction & {
   deltaMinor: number;
@@ -65,7 +68,8 @@ export default function TransactionsTabScreen() {
     useState<AmountDisplayFormat>(DEFAULT_AMOUNT_DISPLAY_FORMAT);
   const [dateDisplayFormat, setDateDisplayFormat] =
     useState<DateDisplayFormat>(DEFAULT_DATE_DISPLAY_FORMAT);
-  const [loading, setLoading] = useState(true);
+  const { loading, setLoading, beginSoftLoad, markSoftPainted } =
+    useSoftRefreshLoading();
   const [error, setError] = useState<string | null>(null);
   const [limit, setLimit] = useState(RECENT_TXN_PAGE_SIZE);
   const [hasMore, setHasMore] = useState(false);
@@ -76,7 +80,7 @@ export default function TransactionsTabScreen() {
       setError('Profile not ready.');
       return;
     }
-    setLoading(true);
+    beginSoftLoad(GLOBAL_TXN_PAINT_KEY);
     setError(null);
     try {
       const db = await openAppDatabase();
@@ -91,6 +95,7 @@ export default function TransactionsTabScreen() {
       }
       setHasMore(list.length > limit);
       setRows(list.slice(0, limit));
+      markSoftPainted(GLOBAL_TXN_PAINT_KEY);
     } catch (e) {
       setError(
         e instanceof Error ? e.message : 'Could not load transactions.',
@@ -98,7 +103,7 @@ export default function TransactionsTabScreen() {
     } finally {
       setLoading(false);
     }
-  }, [userId, limit]);
+  }, [userId, limit, beginSoftLoad, markSoftPainted, setLoading]);
 
   useFocusEffect(
     useCallback(() => {

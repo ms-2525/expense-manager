@@ -6,14 +6,18 @@ import { WarningDialog } from '@/ui/components/WarningDialog';
 import { formatSmsLastSyncAt } from '@/ui/sms/formatSmsLastSyncAt';
 import { SmsRescanStatusWord } from '@/ui/sms/SmsRescanStatusWord';
 import {
-  smsFullRescanCalloutTitle,
-  smsFullRescanFootnote,
+  smsRescanCalloutSubtitle,
+  smsRescanCalloutTitle,
+  smsRescanConfirmLabel,
+  smsRescanDialogTitle,
+  smsRescanFootnote,
   smsRescanScanWindowShort,
+  type SmsRescanKind,
 } from '@/ui/sms/smsRescanCopy';
 import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
 
-type SmsFullRescanDialogProps = {
-  visible: boolean;
+type SmsRescanDialogProps = {
+  kind: SmsRescanKind | null;
   lastSyncAt: string | null;
   dateDisplayFormat: DateDisplayFormat;
   timeDisplayFormat: TimeDisplayFormat;
@@ -31,21 +35,33 @@ function RescanBullet({ children }: { children: ReactNode }) {
   );
 }
 
-/** Confirm before Full Rescan from the inbox header (same WarningDialog chrome). */
-export function SmsFullRescanDialog({
-  visible,
+/**
+ * Confirm Soft or Hard refresh — same chrome on SMS Inbox and SMS Helper.
+ * Soft: re-parse; Cancelled + already-added stay out.
+ * Hard: re-parse; Cancelled return; already-added stay out.
+ *
+ * Always mounts `WarningDialog` with `visible` (do not early-return null) so
+ * the overlay portal + exit animation stay reliable when opening from Helper.
+ */
+export function SmsRescanDialog({
+  kind,
   lastSyncAt,
   dateDisplayFormat,
   timeDisplayFormat,
   loading = false,
   onCancel,
   onConfirm,
-}: SmsFullRescanDialogProps) {
+}: SmsRescanDialogProps) {
+  const visible = kind != null;
+  // Content when hidden is unused; keep last kind for stable unmount text.
+  const activeKind: SmsRescanKind = kind ?? 'soft';
+  const isSoft = activeKind === 'soft';
+
   return (
     <WarningDialog
       visible={visible}
       tone="warning"
-      title="Refresh SMS inbox?"
+      title={smsRescanDialogTitle(activeKind)}
       details={[
         {
           label: 'Last processed',
@@ -56,40 +72,43 @@ export function SmsFullRescanDialog({
           ),
         },
       ]}
-      footnote={smsFullRescanFootnote}
+      footnote={smsRescanFootnote(activeKind)}
       cancelLabel="Not now"
-      confirmLabel="Refresh"
+      confirmLabel={smsRescanConfirmLabel(activeKind)}
+      confirmDestructive={!isSoft}
       loading={loading}
       onCancel={onCancel}
       onConfirm={onConfirm}
     >
       <View style={styles.bullets}>
         <RescanBullet>
-          {'Now showing: bank SMS from the '}
+          {'Scans bank SMS from the '}
           {smsRescanScanWindowShort}
-          {', except messages you already '}
-          <SmsRescanStatusWord visibility="hidden">added</SmsRescanStatusWord>
-          {' or '}
-          <SmsRescanStatusWord visibility="hidden">cancelled</SmsRescanStatusWord>
-          .
+          {' and re-matches with your current keywords and account chips.'}
         </RescanBullet>
         <RescanBullet>
-          {'After refresh: same window ('}
-          {smsRescanScanWindowShort}
-          {'). '}
-          <SmsRescanStatusWord visibility="hidden">Added</SmsRescanStatusWord>
-          {' transactions will not show; '}
-          <SmsRescanStatusWord visibility="shown">cancelled</SmsRescanStatusWord>
-          {' messages will appear again.'}
+          {'Already '}
+          <SmsRescanStatusWord visibility="hidden">added</SmsRescanStatusWord>
+          {' transactions never return to the inbox.'}
         </RescanBullet>
+        {isSoft ? (
+          <RescanBullet>
+            <SmsRescanStatusWord visibility="hidden">Cancelled</SmsRescanStatusWord>
+            {' messages stay hidden.'}
+          </RescanBullet>
+        ) : (
+          <RescanBullet>
+            <SmsRescanStatusWord visibility="shown">Cancelled</SmsRescanStatusWord>
+            {' messages will appear again.'}
+          </RescanBullet>
+        )}
       </View>
       <View style={styles.callout}>
-        <Text style={styles.calloutTitle}>{smsFullRescanCalloutTitle}</Text>
+        <Text style={styles.calloutTitle}>
+          {smsRescanCalloutTitle(activeKind)}
+        </Text>
         <Text style={styles.calloutSubtitle}>
-          <SmsRescanStatusWord visibility="shown" style={styles.calloutStatusWord}>
-            Cancelled
-          </SmsRescanStatusWord>
-          {' items will appear again'}
+          {smsRescanCalloutSubtitle(activeKind)}
         </Text>
       </View>
     </WarningDialog>
@@ -117,10 +136,6 @@ const styles = StyleSheet.create({
     fontSize: fontSize.sm,
     color: colors.btnWarningLabel,
     lineHeight: 18,
-  },
-  calloutStatusWord: {
-    fontFamily: fonts.bold,
-    fontSize: fontSize.sm,
   },
   bullets: {
     marginTop: space[12],

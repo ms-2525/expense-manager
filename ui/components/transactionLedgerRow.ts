@@ -13,8 +13,10 @@ export type LedgerRowPresentation = {
   payeeName?: string | null;
   paymentModeName?: string | null;
   cashbackPercentBp?: number | null;
-  /** Account-ledger transfer perspective only. */
+  /** Account-ledger transfer perspective only (other account). */
   counterpartyAccountName?: string | null;
+  counterpartyAccountIcon?: string | null;
+  counterpartyAccountType?: string | null;
   deltaMinor?: number;
 };
 
@@ -32,11 +34,14 @@ export function ledgerKindLabel(
   return 'Expense';
 }
 
-/** Primary title: Category : Subcategory, or transfer counterparty direction. */
+/**
+ * Primary title: Category : Subcategory, or transfer counterparty direction.
+ * Empty when transfer has no counterparty (global dual-path uses From → To instead).
+ */
 export function ledgerCategoryTitle(line: LedgerRowPresentation): string {
   if (line.type === 'transfer') {
     const name = line.counterpartyAccountName?.trim();
-    if (!name) return 'Transfer';
+    if (!name) return '';
     const delta = line.deltaMinor ?? 0;
     return delta >= 0 ? `From ${name}` : `To ${name}`;
   }

@@ -62,13 +62,18 @@ const detailScreenOptions = {
   ...stackHeaderScreenOptions,
   headerShown: true,
   animation: stackMotion.push,
+  animationDuration: stackMotion.pushDuration,
 };
 
-/** Transaction add/edit — sheet over ledger, not horizontal drill. */
-const transactionScreenOptions = {
+/**
+ * Tool screens — sheet (`fade_from_bottom`), same as Add transaction:
+ * txn new/search/detail/edit, account new/edit, and other form tools.
+ */
+const sheetScreenOptions = {
   ...stackHeaderScreenOptions,
   headerShown: true,
   animation: stackMotion.sheet,
+  animationDuration: stackMotion.sheetDuration,
 };
 
 export default function RootLayout() {
@@ -108,6 +113,7 @@ export default function RootLayout() {
                 headerShown: false,
                 contentStyle: { backgroundColor: colors.background },
                 animation: stackMotion.shell,
+                animationDuration: stackMotion.shellDuration,
               }}
             >
               <Stack.Screen name="index" />
@@ -118,32 +124,41 @@ export default function RootLayout() {
                 options={{
                   headerShown: false,
                   animation: stackMotion.shell,
+                  animationDuration: stackMotion.shellDuration,
                 }}
               />
 
               <Stack.Screen
                 name="accounts/new"
-                options={{ ...detailScreenOptions, title: 'New account' }}
+                options={{ ...sheetScreenOptions, title: 'New account' }}
               />
               <Stack.Screen
                 name="accounts/[id]/edit"
-                options={{ ...detailScreenOptions, title: 'Edit account' }}
+                options={{ ...sheetScreenOptions, title: 'Edit account' }}
               />
               <Stack.Screen
                 name="accounts/[id]/ledger"
                 options={{ ...detailScreenOptions, title: 'Ledger' }}
               />
               <Stack.Screen
+                name="accounts/[id]/month/[yearMonth]"
+                options={{ ...detailScreenOptions, title: 'Month' }}
+              />
+              <Stack.Screen
+                name="accounts/[id]/recent"
+                options={{ ...detailScreenOptions, title: 'Recent' }}
+              />
+              <Stack.Screen
                 name="transactions/new"
                 options={{
-                  ...transactionScreenOptions,
+                  ...sheetScreenOptions,
                   title: 'New transaction',
                 }}
               />
               <Stack.Screen
                 name="transactions/search"
                 options={{
-                  ...transactionScreenOptions,
+                  ...sheetScreenOptions,
                   headerShown: false,
                   title: 'Search',
                 }}
@@ -151,14 +166,14 @@ export default function RootLayout() {
               <Stack.Screen
                 name="transactions/[id]/index"
                 options={{
-                  ...detailScreenOptions,
+                  ...sheetScreenOptions,
                   title: 'Transaction',
                 }}
               />
               <Stack.Screen
                 name="transactions/[id]/edit"
                 options={{
-                  ...transactionScreenOptions,
+                  ...sheetScreenOptions,
                   title: 'Edit transaction',
                 }}
               />

@@ -11,6 +11,16 @@
  * the keyboard. We turn off that path and call `scrollToFocusedInput` after
  * the keyboard is shown so native scroll-to-keyboard runs with full offset.
  *
+ * The library only grows bottom `keyboardSpace` when `enableAutomaticScroll` is
+ * true — so with our Android override, bottom fields had no scroll room.
+ * We add a keyboard-height spacer under the content, then scroll once it lays out.
+ *
+ * Newly mounted auto-focused fields (e.g. SMS Helper “+” chips) also trigger
+ * a native pre-keyboard scroll-into-view, then our keyboardDidShow scroll —
+ * two jumps. Call `useSuppressPreKeyboardFocusScroll()` before focusing those
+ * inputs; we temporarily set `scrollEnabled={false}` so only the post-keyboard
+ * scroll runs.
+ *
  * Only acts when the focused input is a descendant of this scroll view so
  * portaled overlays (CenteredOverlay search/type fields) do not fight the form.
  *
@@ -19,13 +29,24 @@
  * ReactClippingViewManager reparent races were the addViewAt crash.
  */
 
-import { useEffect, useRef } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import {
   findNodeHandle,
   Keyboard,
   Platform,
   TextInput,
   UIManager,
+  View,
 } from 'react-native';
 import {
   KeyboardAwareScrollView,
@@ -37,9 +58,34 @@ export type KeyboardAwareScrollProps = KeyboardAwareScrollViewProps;
 /** Library default; kept explicit so Android focus offset matches the iOS path. */
 const DEFAULT_EXTRA_HEIGHT = 75;
 
+/** Failsafe so scroll never stays locked if keyboard never shows. */
+const FOCUS_SCROLL_LOCK_MS = 1500;
+
 type ScrollResponderLike = {
   getInnerViewNode?: () => number | null | undefined;
 };
+
+type FocusScrollLockApi = {
+  /**
+   * Block native scroll-into-view until the keyboard is shown (or timeout).
+   * Returns a release function for unmount/cancel cleanup.
+   */
+  suppressPreKeyboardFocusScroll: () => () => void;
+};
+
+const FocusScrollLockContext = createContext<FocusScrollLockApi | null>(null);
+
+/**
+ * For inputs that mount and focus immediately (inline “add” fields).
+ * No-ops when not under KeyboardAwareScroll or on iOS.
+ */
+export function useSuppressPreKeyboardFocusScroll(): () => () => void {
+  const api = useContext(FocusScrollLockContext);
+  return useCallback(() => {
+    if (!api) return () => {};
+    return api.suppressPreKeyboardFocusScroll();
+  }, [api]);
+}
 
 /**
  * Scroll view that keeps the focused field above the soft keyboard.
@@ -55,8 +101,12 @@ export function KeyboardAwareScroll({
   extraScrollHeight = 24,
   extraHeight = DEFAULT_EXTRA_HEIGHT,
   keyboardOpeningTime = 0,
+  // Keep scroll position on dismiss — long screens (SMS Helper) must not jump to top.
+  enableResetScrollToCoords = false,
+  scrollEnabled: scrollEnabledProp = true,
   // Caller may pass removeClippedSubviews; we always win with false after ...rest.
   removeClippedSubviews: _ignoredRemoveClipped,
+  children,
   ...rest
 }: KeyboardAwareScrollProps) {
   const scrollRef = useRef<KeyboardAwareScrollView>(null);
@@ -64,6 +114,49 @@ export function KeyboardAwareScroll({
   const extraHeightRef = useRef(extraHeight);
   extraScrollHeightRef.current = extraScrollHeight;
   extraHeightRef.current = extraHeight;
+
+  const lockCountRef = useRef(0);
+  const [focusScrollLocked, setFocusScrollLocked] = useState(false);
+  /**
+   * Extra content height while the keyboard is open so bottom fields can scroll
+   * into the remaining viewport (library skips this when automatic scroll is off).
+   */
+  const [keyboardScrollRoom, setKeyboardScrollRoom] = useState(0);
+  const scrollAfterRoomRef = useRef(false);
+  const scrollFocusedIntoViewRef = useRef<() => void>(() => {});
+
+  const clearFocusScrollLock = useCallback(() => {
+    if (lockCountRef.current === 0) return;
+    lockCountRef.current = 0;
+    setFocusScrollLocked(false);
+  }, []);
+
+  const suppressPreKeyboardFocusScroll = useCallback(() => {
+    if (Platform.OS !== 'android') {
+      return () => {};
+    }
+    lockCountRef.current += 1;
+    setFocusScrollLocked(true);
+    let released = false;
+    const release = () => {
+      if (released) return;
+      released = true;
+      lockCountRef.current = Math.max(0, lockCountRef.current - 1);
+      if (lockCountRef.current === 0) {
+        setFocusScrollLocked(false);
+      }
+    };
+    const timer = setTimeout(release, FOCUS_SCROLL_LOCK_MS);
+    return () => {
+      clearTimeout(timer);
+      release();
+    };
+  }, []);
+
+  const focusLockApi = useMemo<FocusScrollLockApi>(
+    () => ({ suppressPreKeyboardFocusScroll }),
+    [suppressPreKeyboardFocusScroll],
+  );
 
   useEffect(() => {
     if (Platform.OS !== 'android' || !enableOnAndroid) {
@@ -106,6 +199,8 @@ export function KeyboardAwareScroll({
       }
     };
 
+    scrollFocusedIntoViewRef.current = scrollFocusedIntoView;
+
     const runScrollToFocused = (node: number) => {
       const offset =
         (extraHeightRef.current ?? DEFAULT_EXTRA_HEIGHT) +
@@ -113,29 +208,76 @@ export function KeyboardAwareScroll({
       scrollRef.current?.scrollToFocusedInput(node, offset, 0);
     };
 
-    const sub = Keyboard.addListener('keyboardDidShow', () => {
-      // Two frames: window resize, then form + sticky footer reflow.
+    const subShow = Keyboard.addListener('keyboardDidShow', (e) => {
+      // Unlock first so programmatic scroll is allowed after the spacer lays out.
+      clearFocusScrollLock();
+      const kbHeight = e.endCoordinates?.height ?? 0;
+      // Breathing room above the keyboard edge (field not glued to the bottom).
+      const room =
+        kbHeight +
+        (extraHeightRef.current ?? DEFAULT_EXTRA_HEIGHT) +
+        (extraScrollHeightRef.current ?? 0);
+      scrollAfterRoomRef.current = true;
+      setKeyboardScrollRoom(room);
+      // If room was already at this height, layout may not re-run — scroll next frame.
       requestAnimationFrame(() => {
-        requestAnimationFrame(scrollFocusedIntoView);
+        requestAnimationFrame(() => {
+          if (scrollAfterRoomRef.current) {
+            scrollAfterRoomRef.current = false;
+            scrollFocusedIntoView();
+          }
+        });
       });
     });
 
-    return () => sub.remove();
-  }, [enableOnAndroid]);
+    const subHide = Keyboard.addListener('keyboardDidHide', () => {
+      clearFocusScrollLock();
+      scrollAfterRoomRef.current = false;
+      setKeyboardScrollRoom(0);
+    });
+
+    return () => {
+      subShow.remove();
+      subHide.remove();
+    };
+  }, [clearFocusScrollLock, enableOnAndroid]);
+
+  // Prefer scrolling after the keyboard spacer is committed to layout.
+  useLayoutEffect(() => {
+    if (keyboardScrollRoom <= 0 || !scrollAfterRoomRef.current) return;
+    scrollAfterRoomRef.current = false;
+    scrollFocusedIntoViewRef.current();
+  }, [keyboardScrollRoom]);
+
+  const scrollEnabled = scrollEnabledProp !== false && !focusScrollLocked;
 
   return (
-    <KeyboardAwareScrollView
-      ref={scrollRef}
-      enableOnAndroid={enableOnAndroid}
-      enableAutomaticScroll={enableAutomaticScroll}
-      keyboardShouldPersistTaps={keyboardShouldPersistTaps}
-      showsVerticalScrollIndicator={showsVerticalScrollIndicator}
-      bounces={bounces}
-      extraScrollHeight={extraScrollHeight}
-      extraHeight={extraHeight}
-      keyboardOpeningTime={keyboardOpeningTime}
-      {...rest}
-      removeClippedSubviews={false}
-    />
+    <FocusScrollLockContext.Provider value={focusLockApi}>
+      <KeyboardAwareScrollView
+        ref={scrollRef}
+        enableOnAndroid={enableOnAndroid}
+        enableAutomaticScroll={enableAutomaticScroll}
+        enableResetScrollToCoords={enableResetScrollToCoords}
+        keyboardShouldPersistTaps={keyboardShouldPersistTaps}
+        showsVerticalScrollIndicator={showsVerticalScrollIndicator}
+        bounces={bounces}
+        extraScrollHeight={extraScrollHeight}
+        extraHeight={extraHeight}
+        keyboardOpeningTime={keyboardOpeningTime}
+        scrollEnabled={scrollEnabled}
+        {...rest}
+        removeClippedSubviews={false}
+      >
+        {children as ReactNode}
+        {keyboardScrollRoom > 0 ? (
+          <View
+            style={{ height: keyboardScrollRoom }}
+            pointerEvents="none"
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          />
+        ) : null}
+      </KeyboardAwareScrollView>
+    </FocusScrollLockContext.Provider>
   );
 }

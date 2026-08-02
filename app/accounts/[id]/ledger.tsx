@@ -1,23 +1,14 @@
 /**
- * Per-account ledger: months hub → month detail, or Recent (page + Load next).
- * Hub has “Show recent transactions”; drill-in lists have no mode toggle.
- * Running balances always full-history (B1). Day totals always full calendar day (D3).
+ * Per-account months hub.
+ * Month + Recent open as separate root-stack screens (native `default` push —
+ * same animation as Home → this hub).
  */
 
 import { Ionicons } from '@expo/vector-icons';
-import { format, parse } from 'date-fns';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import {
-  useFocusEffect,
-  useLocalSearchParams,
-  useNavigation,
-  useRouter,
-  type Href,
-} from 'expo-router';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import {
-  ActivityIndicator,
   FlatList,
-  Platform,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   StyleSheet,
@@ -27,45 +18,26 @@ import {
 import { AppPressable } from '@/ui/components/AppPressable';
 
 import {
-  formatIsoForDisplay,
-  type DateDisplayFormat,
-  DEFAULT_DATE_DISPLAY_FORMAT,
+  formatFinancialYearLabel,
+  fyStartYearFromYearMonth,
+  listFyStartYearsFromYearMonths,
 } from '@/domain/dates';
+import { formatMoneyMinor } from '@/domain/money';
 import {
-  DEFAULT_AMOUNT_DISPLAY_FORMAT,
-  formatMoneyMinor,
-  totalsByIsoDate,
-  totalsByYearMonth,
-  yearMonthFromIsoDate,
-  type AmountDisplayFormat,
-} from '@/domain/money';
-import {
-  getAccountLedger,
-  openAppDatabase,
-  type AccountLedger,
-  type AccountLedgerLine,
-} from '@/storage/local';
-import { getUserProfile } from '@/storage/local/profile';
-import { useDataMode } from '@/storage/mode/DataModeContext';
-import { moneyColorRoleForMinor, type MoneyColorRole } from '@/ui/presentation';
-import { HeaderIconButton } from '@/ui/components/AppHeader';
-import { SmsHeaderIconButton } from '@/ui/sms/SmsHeaderIconButton';
+  AccountBalanceStack,
+  AccountLedgerError,
+  AccountLedgerLoading,
+  formatYearMonthLabel,
+  moneyColor,
+  useAccountLedgerHeaderActions,
+} from '@/ui/accounts/accountLedgerChrome';
+import { useAccountLedgerData } from '@/ui/accounts/useAccountLedgerData';
 import { Button } from '@/ui/components/Button';
 import { EmptyState } from '@/ui/components/EmptyState';
-import {
-  EmojiIcon,
-  resolveAccountEmoji,
-} from '@/ui/components/EmojiIcon';
-import { GradientSurface } from '@/ui/components/GradientSurface';
-import { buildDaySections } from '@/ui/components/ledgerDaySections';
-import { LedgerDaySectionList } from '@/ui/components/LedgerDaySectionList';
-import { LedgerLoadNextButton } from '@/ui/components/LedgerLoadNextButton';
-import { LedgerScrollToTop } from '@/ui/components/LedgerScrollToTop';
 import { LedgerPeriodTotalsRow } from '@/ui/components/LedgerPeriodTotalsRow';
-import { RECENT_TXN_PAGE_SIZE } from '@/ui/components/recentTxnPaging';
+import { LedgerScrollToTop } from '@/ui/components/LedgerScrollToTop';
 import { Screen } from '@/ui/components/Screen';
-import { TransactionLedgerCard } from '@/ui/components/TransactionLedgerCard';
-import { MotionScene } from '@/ui/motion';
+import { moneyColorRoleForMinor } from '@/ui/presentation';
 import {
   accountPathSegment,
   type StackPathSegment,
@@ -75,299 +47,113 @@ import {
   colors,
   fonts,
   fontSize,
-  layout,
   radii,
   space,
 } from '@/ui/theme/tokens';
 
 const SCROLL_TOP_THRESHOLD = 120;
 
-type BrowseMode = 'months' | 'recent';
-
-function moneyColor(role: MoneyColorRole): string {
-  if (role === 'positive') return colors.moneyPositive;
-  if (role === 'negative') return colors.moneyNegative;
-  return colors.textPrimary;
-}
-
-function formatYearMonthLabel(yearMonth: string): string {
-  try {
-    const d = parse(`${yearMonth}-01`, 'yyyy-MM-dd', new Date(2000, 0, 1));
-    return format(d, 'MMMM yyyy');
-  } catch {
-    return yearMonth;
-  }
-}
-
-function reverseChronoLines(lines: AccountLedgerLine[]): AccountLedgerLine[] {
-  return [...lines].reverse();
-}
-
-export default function AccountLedgerScreen() {
+export default function AccountLedgerMonthsHubScreen() {
   const router = useRouter();
-  const navigation = useNavigation();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { userId } = useDataMode();
+  const data = useAccountLedgerData(id);
 
-  const [ledger, setLedger] = useState<AccountLedger | null>(null);
-  const [currencySymbol, setCurrencySymbol] = useState('₹');
-  const [dateDisplayFormat, setDateDisplayFormat] =
-    useState<DateDisplayFormat>(DEFAULT_DATE_DISPLAY_FORMAT);
-  const [amountDisplayFormat, setAmountDisplayFormat] =
-    useState<AmountDisplayFormat>(DEFAULT_AMOUNT_DISPLAY_FORMAT);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const [browseMode, setBrowseMode] = useState<BrowseMode>('months');
-  const [selectedYearMonth, setSelectedYearMonth] = useState<string | null>(
+  const [selectedFyStartYear, setSelectedFyStartYear] = useState<number | null>(
     null,
   );
-  const [recentLimit, setRecentLimit] = useState(RECENT_TXN_PAGE_SIZE);
   const [showScrollTop, setShowScrollTop] = useState(false);
   const scrollRef = useRef<{
     scrollToOffset?: (opts: { offset: number; animated?: boolean }) => void;
   } | null>(null);
 
-  const load = useCallback(async () => {
-    if (!userId || !id) {
-      setError('Missing account or profile.');
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    setError(null);
-    try {
-      const db = await openAppDatabase();
-      const [result, profile] = await Promise.all([
-        getAccountLedger(db, userId, id),
-        getUserProfile(db, userId),
-      ]);
-      if (!result) {
-        setError('Account not found.');
-        setLedger(null);
-      } else {
-        setLedger(result);
-        if (profile) {
-          setCurrencySymbol(profile.currencySymbol);
-          setDateDisplayFormat(profile.dateDisplayFormat);
-          setAmountDisplayFormat(profile.amountDisplayFormat);
-        }
-      }
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not load ledger.');
-    } finally {
-      setLoading(false);
-    }
-  }, [userId, id]);
+  useAccountLedgerHeaderActions(id ?? data.ledger?.account.id);
 
-  useFocusEffect(
-    useCallback(() => {
-      void load();
-    }, [load]),
+  const fyStartYears = useMemo(
+    () =>
+      listFyStartYearsFromYearMonths(
+        data.monthSummaries.map((m) => m.yearMonth),
+        data.fyStartMonth,
+      ),
+    [data.monthSummaries, data.fyStartMonth],
   );
-
-  const backToMonths = useCallback(() => {
-    setBrowseMode('months');
-    setSelectedYearMonth(null);
-    setShowScrollTop(false);
-    scrollRef.current?.scrollToOffset?.({ offset: 0, animated: false });
-  }, []);
-
-  const openRecent = useCallback(() => {
-    setBrowseMode('recent');
-    setSelectedYearMonth(null);
-    setRecentLimit(RECENT_TXN_PAGE_SIZE);
-    setShowScrollTop(false);
-    scrollRef.current?.scrollToOffset?.({ offset: 0, animated: false });
-  }, []);
 
   useEffect(() => {
-    const unsub = navigation.addListener('beforeRemove', (e) => {
-      if (browseMode !== 'recent' && selectedYearMonth == null) return;
-      e.preventDefault();
-      backToMonths();
-    });
-    return unsub;
-  }, [navigation, browseMode, selectedYearMonth, backToMonths]);
-
-  const allLinesChrono = ledger?.lines ?? [];
-  const allLinesNewest = useMemo(
-    () => reverseChronoLines(allLinesChrono),
-    [allLinesChrono],
-  );
-
-  const dayTotalsAll = useMemo(
-    () =>
-      totalsByIsoDate(
-        allLinesChrono.map((l) => ({
-          transactionDate: l.transactionDate,
-          type: l.type,
-          deltaMinor: l.deltaMinor,
-        })),
-      ),
-    [allLinesChrono],
-  );
-
-  const monthSummaries = useMemo(() => {
-    const byMonth = totalsByYearMonth(
-      allLinesChrono.map((l) => ({
-        transactionDate: l.transactionDate,
-        type: l.type,
-        deltaMinor: l.deltaMinor,
-      })),
-    );
-    /** Last chrono line in each month → balance as at month end (B1). */
-    const closingByMonth = new Map<string, number>();
-    for (const l of allLinesChrono) {
-      closingByMonth.set(
-        yearMonthFromIsoDate(l.transactionDate),
-        l.balanceAfterMinor,
-      );
+    if (fyStartYears.length === 0) {
+      setSelectedFyStartYear(null);
+      return;
     }
-    return [...byMonth.entries()]
-      .map(([yearMonth, totals]) => ({
-        yearMonth,
-        totals,
-        closingBalanceMinor: closingByMonth.get(yearMonth) ?? 0,
-      }))
-      .sort((a, b) => (a.yearMonth < b.yearMonth ? 1 : -1));
-  }, [allLinesChrono]);
-
-  const monthLinesNewest = useMemo(() => {
-    if (!selectedYearMonth) return [];
-    return allLinesNewest.filter(
-      (l) => yearMonthFromIsoDate(l.transactionDate) === selectedYearMonth,
+    setSelectedFyStartYear((prev) =>
+      prev != null && fyStartYears.includes(prev) ? prev : fyStartYears[0]!,
     );
-  }, [allLinesNewest, selectedYearMonth]);
+  }, [fyStartYears]);
 
-  const recentLinesNewest = useMemo(
-    () => allLinesNewest.slice(0, recentLimit),
-    [allLinesNewest, recentLimit],
+  const monthsInSelectedFy = useMemo(() => {
+    if (selectedFyStartYear == null) return data.monthSummaries;
+    return data.monthSummaries.filter(
+      (m) =>
+        fyStartYearFromYearMonth(m.yearMonth, data.fyStartMonth) ===
+        selectedFyStartYear,
+    );
+  }, [data.monthSummaries, selectedFyStartYear, data.fyStartMonth]);
+
+  const fyIndex =
+    selectedFyStartYear == null
+      ? -1
+      : fyStartYears.indexOf(selectedFyStartYear);
+  const canPrevFy = fyIndex >= 0 && fyIndex < fyStartYears.length - 1;
+  const canNextFy = fyIndex > 0;
+  const fyLabel =
+    selectedFyStartYear != null
+      ? formatFinancialYearLabel(selectedFyStartYear, data.fyStartMonth)
+      : null;
+
+  const stepFy = useCallback(
+    (direction: -1 | 1) => {
+      if (fyIndex < 0) return;
+      const nextIndex = fyIndex - direction;
+      const nextYear = fyStartYears[nextIndex];
+      if (nextYear == null) return;
+      setSelectedFyStartYear(nextYear);
+      setShowScrollTop(false);
+      scrollRef.current?.scrollToOffset?.({ offset: 0, animated: false });
+    },
+    [fyIndex, fyStartYears],
   );
-
-  const recentHasMore = allLinesNewest.length > recentLimit;
-
-  const recentDateRangeLabel = useMemo(() => {
-    if (recentLinesNewest.length === 0) return null;
-    const dates = recentLinesNewest.map((l) => l.transactionDate);
-    const min = dates.reduce((a, b) => (a < b ? a : b));
-    const max = dates.reduce((a, b) => (a > b ? a : b));
-    const a = formatIsoForDisplay(min, dateDisplayFormat, {
-      withWeekday: false,
-    });
-    const b = formatIsoForDisplay(max, dateDisplayFormat, {
-      withWeekday: false,
-    });
-    return min === max ? a : `${a} – ${b}`;
-  }, [recentLinesNewest, dateDisplayFormat]);
-
-  const sections = useMemo(() => {
-    if (browseMode === 'recent') {
-      return buildDaySections(
-        recentLinesNewest,
-        dayTotalsAll,
-        dateDisplayFormat,
-      );
-    }
-    if (selectedYearMonth) {
-      return buildDaySections(
-        monthLinesNewest,
-        dayTotalsAll,
-        dateDisplayFormat,
-      );
-    }
-    return [];
-  }, [
-    browseMode,
-    selectedYearMonth,
-    recentLinesNewest,
-    monthLinesNewest,
-    dayTotalsAll,
-    dateDisplayFormat,
-  ]);
-
-  const headerBalance = useMemo(() => {
-    if (!ledger) return null;
-    return formatMoneyMinor(
-      ledger.currentBalanceMinor,
-      currencySymbol,
-      amountDisplayFormat,
-    );
-  }, [ledger, currencySymbol, amountDisplayFormat]);
 
   const pathSegments = useMemo((): StackPathSegment[] => {
-    const accountSeg = ledger?.account
-      ? accountPathSegment(ledger.account)
+    const accountSeg = data.ledger?.account
+      ? accountPathSegment(data.ledger.account)
       : null;
-    if (browseMode === 'recent') {
-      return accountSeg
-        ? [accountSeg, { label: 'Recent' }]
-        : [{ label: 'Recent' }];
-    }
-    if (selectedYearMonth) {
-      const monthLabel = formatYearMonthLabel(selectedYearMonth);
-      return accountSeg
-        ? [accountSeg, { label: monthLabel }]
-        : [{ label: monthLabel }];
-    }
-    // Months hub — account is the root of this ledger stack hop.
     return accountSeg ? [accountSeg] : [{ label: 'Ledger' }];
-  }, [browseMode, selectedYearMonth, ledger?.account]);
+  }, [data.ledger?.account]);
 
-  /** When nav title already is the account name, don't repeat it in the body. */
-  const showAccountNameInBody =
-    browseMode === 'recent' || selectedYearMonth != null;
-
-  const goAdd = useCallback(() => {
-    if (!ledger) return;
-    router.push(
-      `/transactions/new?accountId=${encodeURIComponent(ledger.account.id)}` as Href,
-    );
-  }, [ledger, router]);
-
-  // Path title is shared; header actions stay local to this screen.
   useStackPathTitle(pathSegments);
 
-  useLayoutEffect(() => {
-    navigation.setOptions({
-      headerRight: () => (
-        <View style={styles.headerActions}>
-          {Platform.OS === 'android' ? (
-            <SmsHeaderIconButton
-              accessibilityLabel="SMS inbox for this account"
-              accountId={ledger?.account.id}
-              onPress={() => {
-                if (!ledger) return;
-                router.push(
-                  `/sms-inbox?accountId=${encodeURIComponent(ledger.account.id)}` as Href,
-                );
-              }}
-            />
-          ) : null}
-          <HeaderIconButton
-            icon="add-outline"
-            accessibilityLabel="Add transaction"
-            onPress={goAdd}
-          />
-          <HeaderIconButton
-            icon="search-outline"
-            accessibilityLabel="Search transactions"
-            onPress={() => {
-              if (!ledger) return;
-              router.push(
-                `/transactions/search?accountId=${encodeURIComponent(ledger.account.id)}` as Href,
-              );
-            }}
-          />
-        </View>
-      ),
-    });
-  }, [navigation, goAdd, ledger, router]);
+  const goAdd = useCallback(() => {
+    if (!data.ledger) return;
+    router.push(
+      `/transactions/new?accountId=${encodeURIComponent(data.ledger.account.id)}` as Href,
+    );
+  }, [data.ledger, router]);
+
+  const openRecent = useCallback(() => {
+    if (!id) return;
+    router.push(`/accounts/${id}/recent` as Href);
+  }, [id, router]);
+
+  const openMonth = useCallback(
+    (yearMonth: string) => {
+      if (!id) return;
+      router.push(`/accounts/${id}/month/${yearMonth}` as Href);
+    },
+    [id, router],
+  );
 
   const handleScroll = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      const y = event.nativeEvent.contentOffset.y;
-      setShowScrollTop(y > SCROLL_TOP_THRESHOLD);
+      setShowScrollTop(
+        event.nativeEvent.contentOffset.y > SCROLL_TOP_THRESHOLD,
+      );
     },
     [],
   );
@@ -376,137 +162,98 @@ export default function AccountLedgerScreen() {
     scrollRef.current?.scrollToOffset?.({ offset: 0, animated: true });
   }, []);
 
-  if (loading && !ledger) {
-    return (
-      <Screen
-        edges={['left', 'right', 'bottom']}
-      >
-        <View style={styles.center}>
-          <ActivityIndicator color={colors.primary} />
-        </View>
-      </Screen>
-    );
+  if (data.loading && !data.ledger) return <AccountLedgerLoading />;
+  if (data.error && !data.ledger) {
+    return <AccountLedgerError message={data.error} />;
   }
+  if (!data.ledger) return null;
 
-  if (error && !ledger) {
-    return (
-      <Screen
-        edges={['left', 'right', 'bottom']}
-      >
-        <View style={styles.center}>
-          <Text style={styles.error}>{error}</Text>
-        </View>
-      </Screen>
-    );
-  }
+  const hasTransactions = data.allLinesNewest.length > 0;
+  const { ledger, currencySymbol, amountDisplayFormat } = data;
 
-  if (!ledger) return null;
-
-  const showMonthList = browseMode === 'months' && !selectedYearMonth;
-  const showTxnList =
-    browseMode === 'recent' ||
-    (browseMode === 'months' && selectedYearMonth != null);
-  const hasTransactions = allLinesNewest.length > 0;
-
-  const balanceBlock = headerBalance ? (
-    <Text
-      style={[
-        styles.balance,
-        styles.balanceSolo,
-        { color: moneyColor(moneyColorRoleForMinor(headerBalance.minor)) },
-      ]}
-      numberOfLines={1}
-      adjustsFontSizeToFit
-      minimumFontScale={0.7}
-    >
-      {headerBalance.text}
-    </Text>
-  ) : null;
+  const accountBalanceStack = (
+    <AccountBalanceStack
+      ledger={ledger}
+      headerBalance={data.headerBalance}
+      lastTxnDateLabel={data.lastTxnDateLabel}
+    />
+  );
 
   const monthListHeader = (
     <>
       <View style={styles.topBar}>
-        <View style={styles.topText}>{balanceBlock}</View>
+        <View style={styles.topText}>{accountBalanceStack}</View>
       </View>
       {hasTransactions ? (
         <>
-          <Button
-            label="Show recent transactions"
-            variant="secondary"
-            onPress={openRecent}
-            style={styles.recentBtn}
-          />
+          <View style={styles.hubControlsRow}>
+            {fyLabel ? (
+              <View style={styles.fyBar}>
+                {canPrevFy ? (
+                  <AppPressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Previous financial year"
+                    hitSlop={4}
+                    onPress={() => stepFy(-1)}
+                    style={({ pressed }) => [
+                      styles.fyStep,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <Ionicons
+                      name="chevron-back"
+                      size={24}
+                      color={colors.textPrimary}
+                    />
+                  </AppPressable>
+                ) : (
+                  <View style={styles.fyStep} pointerEvents="none" />
+                )}
+                <Text
+                  style={styles.fyLabel}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.85}
+                >
+                  {fyLabel}
+                </Text>
+                {canNextFy ? (
+                  <AppPressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Next financial year"
+                    hitSlop={4}
+                    onPress={() => stepFy(1)}
+                    style={({ pressed }) => [
+                      styles.fyStep,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <Ionicons
+                      name="chevron-forward"
+                      size={24}
+                      color={colors.textPrimary}
+                    />
+                  </AppPressable>
+                ) : (
+                  <View style={styles.fyStep} pointerEvents="none" />
+                )}
+              </View>
+            ) : (
+              <View style={styles.fyBarSpacer} />
+            )}
+            <Button
+              label="Recent"
+              accessibilityLabel="Show recent transactions"
+              variant="secondary"
+              compact
+              onPress={openRecent}
+              style={styles.recentBtn}
+            />
+          </View>
           <View style={styles.hubDivider} />
         </>
       ) : null}
     </>
-  );
-
-  const accountEmoji = resolveAccountEmoji(
-    ledger.account.icon,
-    ledger.account.type,
-  );
-
-  const txnListHeader = (
-    <View style={[styles.topBar, styles.bleedHeaderInset]}>
-      <View style={styles.topText}>
-        {showAccountNameInBody ? (
-          <View style={styles.accountNameChip}>
-            {/*
-              Top/bottom edges as solid Views — LinearGradient borders are
-              unreliable on Android (clipped / not painted with overflow:hidden).
-            */}
-            <View style={styles.accountNameEdge} />
-            <GradientSurface
-              variant="custom"
-              borderRadius={0}
-              borderWidth={0}
-              style={styles.accountNameChipFill}
-            >
-              <View style={styles.accountNameRow}>
-                <EmojiIcon emoji={accountEmoji} size="sm" />
-                <View style={styles.accountNameBalance}>
-                  <Text
-                    style={styles.accountName}
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                    minimumFontScale={0.8}
-                  >
-                    {ledger.account.name}
-                  </Text>
-                  {headerBalance ? (
-                    <>
-                      <Text style={styles.accountNameSep}>:</Text>
-                      <Text
-                        style={[
-                          styles.accountBalanceInline,
-                          {
-                            color: moneyColor(
-                              moneyColorRoleForMinor(headerBalance.minor),
-                            ),
-                          },
-                        ]}
-                        numberOfLines={1}
-                        adjustsFontSizeToFit
-                        minimumFontScale={0.7}
-                      >
-                        {headerBalance.text}
-                      </Text>
-                    </>
-                  ) : null}
-                </View>
-              </View>
-            </GradientSurface>
-            <View style={styles.accountNameEdge} />
-          </View>
-        ) : null}
-        {browseMode === 'recent' && recentDateRangeLabel ? (
-          <Text style={styles.dateRange} numberOfLines={1}>
-            {recentDateRangeLabel}
-          </Text>
-        ) : null}
-      </View>
-    </View>
   );
 
   return (
@@ -515,171 +262,93 @@ export default function AccountLedgerScreen() {
         edges={['left', 'right', 'bottom']}
         contentStyle={styles.screenFlex}
       >
-        {showMonthList ? (
-          <MotionScene sceneKey="months-hub">
-          <FlatList
-            ref={scrollRef as RefObject<FlatList>}
-            style={styles.listFlex}
-            data={monthSummaries}
-            keyExtractor={(m) => m.yearMonth}
-            onScroll={handleScroll}
-            scrollEventThrottle={16}
-            ListHeaderComponent={monthListHeader}
-            contentContainerStyle={
-              monthSummaries.length === 0
-                ? styles.emptyContainer
-                : styles.listPad
-            }
-            ListEmptyComponent={
-              <EmptyState
-                title="No transactions yet"
-                body="Add income, expense, or a transfer to start this ledger."
-                actionLabel="Add transaction"
-                onAction={goAdd}
-              />
-            }
-            renderItem={({ item: m }) => {
-              const closing = formatMoneyMinor(
-                m.closingBalanceMinor,
-                currencySymbol,
-                amountDisplayFormat,
-              );
-              return (
+        <FlatList
+          ref={scrollRef as RefObject<FlatList>}
+          style={styles.listFlex}
+          data={monthsInSelectedFy}
+          keyExtractor={(m) => m.yearMonth}
+          onScroll={handleScroll}
+          scrollEventThrottle={16}
+          ListHeaderComponent={monthListHeader}
+          contentContainerStyle={
+            data.monthSummaries.length === 0
+              ? styles.emptyContainer
+              : styles.listPad
+          }
+          ListEmptyComponent={
+            <EmptyState
+              title="No transactions yet"
+              body="Add income, expense, or a transfer to start this ledger."
+              actionLabel="Add transaction"
+              onAction={goAdd}
+            />
+          }
+          renderItem={({ item: m }) => {
+            const closing = formatMoneyMinor(
+              m.closingBalanceMinor,
+              currencySymbol,
+              amountDisplayFormat,
+            );
+            return (
               <AppPressable
                 accessibilityRole="button"
                 accessibilityLabel={`${formatYearMonthLabel(m.yearMonth)}, balance ${closing.text}, ${m.totals.netCount} transactions`}
-                onPress={() => {
-                  setSelectedYearMonth(m.yearMonth);
-                  setShowScrollTop(false);
-                  scrollRef.current?.scrollToOffset?.({
-                    offset: 0,
-                    animated: false,
-                  });
-                }}
+                onPress={() => openMonth(m.yearMonth)}
                 style={({ pressed }) => pressed && styles.pressed}
               >
                 <View style={styles.monthCard}>
-                  <View style={styles.monthTitleRow}>
-                    <Text style={styles.monthTitle} numberOfLines={1}>
-                      {formatYearMonthLabel(m.yearMonth)}
-                    </Text>
-                    <Text
-                      style={[
-                        styles.monthClosingBalance,
-                        { color: moneyColor(moneyColorRoleForMinor(closing.minor)) },
-                      ]}
-                      numberOfLines={1}
-                      adjustsFontSizeToFit
-                      minimumFontScale={0.7}
-                    >
-                      {closing.text}
-                    </Text>
-                    <Ionicons
-                      name="chevron-forward"
-                      size={18}
-                      color={colors.textMuted}
-                    />
+                  <View style={styles.monthCardBody}>
+                    <View style={styles.monthLeft}>
+                      <Text style={styles.monthTitle} numberOfLines={2}>
+                        {formatYearMonthLabel(m.yearMonth)}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.monthClosingBalance,
+                          {
+                            color: moneyColor(
+                              moneyColorRoleForMinor(closing.minor),
+                            ),
+                          },
+                        ]}
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.7}
+                      >
+                        {closing.text}
+                      </Text>
+                    </View>
+                    <View style={styles.monthRight}>
+                      <LedgerPeriodTotalsRow
+                        totals={m.totals}
+                        currencySymbol={currencySymbol}
+                        amountDisplayFormat={amountDisplayFormat}
+                        density="stack"
+                      />
+                      <Ionicons
+                        name="chevron-forward"
+                        size={16}
+                        color={colors.textMuted}
+                        style={styles.monthChevron}
+                      />
+                    </View>
                   </View>
-                  <LedgerPeriodTotalsRow
-                    totals={m.totals}
-                    currencySymbol={currencySymbol}
-                    amountDisplayFormat={amountDisplayFormat}
-                    density="compact"
-                  />
                 </View>
               </AppPressable>
-              );
-            }}
-          />
-          </MotionScene>
-        ) : null}
-
-        {showTxnList ? (
-          <MotionScene
-            sceneKey={
-              browseMode === 'recent'
-                ? 'recent'
-                : (selectedYearMonth ?? 'month-detail')
-            }
-          >
-          <LedgerDaySectionList
-            ref={scrollRef as never}
-            style={styles.listFlex}
-            bleedHorizontal
-            sections={sections}
-            keyExtractor={(item) => item.id}
-            onScroll={handleScroll}
-            currencySymbol={currencySymbol}
-            amountDisplayFormat={amountDisplayFormat}
-            ListHeaderComponent={txnListHeader}
-            contentContainerStyle={
-              sections.length === 0 ? styles.emptyContainer : styles.listPadBleed
-            }
-            ListEmptyComponent={
-              <EmptyState
-                title="No transactions yet"
-                body="Add income, expense, or a transfer to start this ledger."
-                actionLabel="Add transaction"
-                onAction={goAdd}
-              />
-            }
-            ListFooterComponent={
-              browseMode === 'recent' && recentHasMore ? (
-                <LedgerLoadNextButton
-                  onPress={() =>
-                    setRecentLimit((n) => n + RECENT_TXN_PAGE_SIZE)
-                  }
-                />
-              ) : null
-            }
-            renderItem={({ item }) => (
-              <TransactionLedgerCard
-                line={item}
-                amountMinor={item.deltaMinor}
-                currencySymbol={currencySymbol}
-                amountDisplayFormat={amountDisplayFormat}
-                onPress={() =>
-                  router.push(`/transactions/${item.id}` as Href)
-                }
-              />
-            )}
-          />
-          </MotionScene>
-        ) : null}
+            );
+          }}
+        />
       </Screen>
-
       <LedgerScrollToTop visible={showScrollTop} onPress={scrollToTop} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screenRoot: {
-    flex: 1,
-  },
-  screenFlex: {
-    flex: 1,
-  },
-  center: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: space[24],
-  },
-  error: {
-    fontFamily: fonts.medium,
-    fontSize: fontSize.base,
-    color: colors.moneyNegative,
-    textAlign: 'center',
-  },
-  headerActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[8],
-  },
-  pressed: {
-    opacity: 0.88,
-  },
+  screenRoot: { flex: 1 },
+  screenFlex: { flex: 1 },
+  listFlex: { flex: 1 },
+  pressed: { opacity: 0.88 },
   topBar: {
     paddingTop: space[6],
     paddingBottom: space[8],
@@ -690,85 +359,42 @@ const styles = StyleSheet.create({
     minWidth: 0,
     alignItems: 'center',
   },
-  /**
-   * Full-width identity band within screen L/R inset
-   * (`layout.screenHorizontalPadding` / 12 — from bleedHeaderInset).
-   * Same navy diagonal as category / manage rows (`cardGradients.custom`).
-   * Top/bottom edges are solid Views (LinearGradient borders are flaky on Android).
-   */
-  accountNameChip: {
+  hubControlsRow: {
     alignSelf: 'stretch',
-    width: '100%',
-    marginBottom: space[6],
-    overflow: 'hidden',
-  },
-  accountNameEdge: {
-    alignSelf: 'stretch',
-    height: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.38)',
-  },
-  accountNameChipFill: {
-    alignSelf: 'stretch',
-    paddingVertical: space[8],
-    paddingHorizontal: space[12],
-  },
-  accountNameRow: {
     flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[8],
+    marginBottom: space[12],
+  },
+  recentBtn: { flexShrink: 0 },
+  fyBar: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space[4],
+    paddingVertical: space[4],
+    paddingHorizontal: space[2],
+    borderRadius: radii.sm,
+    borderWidth: 1,
+    borderColor: colors.strokeStrong,
+    backgroundColor: colors.surface,
+  },
+  fyBarSpacer: { flex: 1, minWidth: 0 },
+  fyStep: {
+    width: space[36],
+    height: space[36],
     alignItems: 'center',
     justifyContent: 'center',
-    gap: space[8],
+  },
+  fyLabel: {
+    flex: 1,
     minWidth: 0,
-    width: '100%',
-  },
-  accountNameBalance: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexShrink: 1,
-    minWidth: 0,
-    gap: space[6],
-  },
-  accountName: {
-    flexShrink: 1,
-    minWidth: 0,
-    fontFamily: fonts.semibold,
-    fontSize: fontSize['2xl'],
-    color: colors.textPrimary,
-  },
-  accountNameSep: {
-    fontFamily: fonts.semibold,
-    fontSize: fontSize['2xl'],
-    color: colors.textMuted,
-    flexShrink: 0,
-  },
-  accountBalanceInline: {
-    flexShrink: 1,
-    minWidth: 0,
-    fontFamily: fonts.bold,
-    fontSize: fontSize['2xl'],
-  },
-  balance: {
-    fontFamily: fonts.bold,
-    fontSize: fontSize.xl,
-    flexShrink: 0,
-  },
-  balanceSolo: {
-    fontSize: fontSize['2xl'],
-  },
-  dateRange: {
-    alignSelf: 'stretch',
-    fontFamily: fonts.medium,
-    fontSize: fontSize.xs,
-    color: colors.textMuted,
-    marginTop: space[4],
     textAlign: 'center',
-  },
-  addBtnPressed: {
-    opacity: 0.8,
-  },
-  recentBtn: {
-    alignSelf: 'stretch',
-    width: '100%',
-    marginBottom: space[12],
+    fontFamily: fonts.semibold,
+    fontSize: fontSize.title,
+    color: colors.textPrimary,
   },
   hubDivider: {
     alignSelf: 'stretch',
@@ -776,19 +402,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.strokeStrong,
     marginBottom: space[12],
   },
-  listFlex: {
-    flex: 1,
-  },
-  /** Re-apply screen inset inside the bled SectionList (balance / account chrome). */
-  bleedHeaderInset: {
-    paddingHorizontal: layout.screenHorizontalPadding,
-  },
-  listPad: {
-    paddingBottom: space[52],
-  },
-  listPadBleed: {
-    paddingBottom: space[52],
-  },
+  listPad: { paddingBottom: space[52] },
   emptyContainer: {
     flexGrow: 1,
     paddingBottom: space[52],
@@ -801,26 +415,35 @@ const styles = StyleSheet.create({
     paddingVertical: space[10],
     paddingHorizontal: space[10],
     marginBottom: space[6],
-    gap: space[8],
   },
-  monthTitleRow: {
+  monthCardBody: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: space[8],
+    gap: space[10],
+    minWidth: 0,
   },
-  monthTitle: {
+  monthLeft: {
     flex: 1,
     minWidth: 0,
+    justifyContent: 'center',
+    gap: space[4],
+    paddingRight: space[4],
+  },
+  monthRight: {
+    flex: 1.15,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[4],
+  },
+  monthTitle: {
     fontFamily: fonts.semibold,
-    fontSize: fontSize.body,
+    fontSize: fontSize.title,
     color: colors.textPrimary,
   },
   monthClosingBalance: {
-    flexShrink: 0,
-    maxWidth: '42%',
     fontFamily: fonts.bold,
-    fontSize: fontSize.body,
-    textAlign: 'right',
+    fontSize: fontSize.lg,
   },
+  monthChevron: { flexShrink: 0 },
 });

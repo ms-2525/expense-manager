@@ -1,5 +1,5 @@
 /**
- * Add / Edit transaction form (PRD §10.4b / §28 · ticket 05a layout).
+ * Add / Edit transaction form (PRD §10.4b / §28 · Option A hero layout).
  * Layout only — conversion via buildTransactionInput; storage via parent.
  */
 
@@ -7,16 +7,19 @@ import { useNavigation, useRouter, type Href } from 'expo-router';
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type MutableRefObject,
 } from 'react';
-import { Keyboard, StyleSheet, Text, View } from 'react-native';
+import { Keyboard, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppPressable } from '@/ui/components/AppPressable';
 
 import {
+  formatHmForDisplay,
+  formatIsoForDisplay,
   nowLocalTimeHm,
   todayIsoLocal,
   type DateDisplayFormat,
@@ -32,6 +35,7 @@ import {
 } from '@/domain/masters';
 import {
   DEFAULT_AMOUNT_DISPLAY_FORMAT,
+  formatAmountFieldDisplay,
   formatBpAsPercent,
   formatPercentLabel,
   formatSignedCashback,
@@ -55,7 +59,6 @@ import type {
 } from '@/storage/local';
 import { transactionPrimaryAmountMinor } from '@/domain/transactions';
 import { AmountCalculator } from '@/ui/components/AmountCalculator';
-import { AmountField } from '@/ui/components/AmountField';
 import {
   buildTransactionInput,
   payeeLabelForType,
@@ -71,11 +74,16 @@ import {
 } from '@/ui/components/formFooterStyles';
 import { KeyboardAwareScroll } from '@/ui/components/KeyboardAwareScroll';
 import { MultiSelectPillRow } from '@/ui/components/MultiSelectPillRow';
-import { OverflowPillRow } from '@/ui/components/OverflowPillRow';
 import { SelectField, type SelectOption } from '@/ui/components/SelectField';
-import { TextField } from '@/ui/components/TextField';
 import { RemarksField } from '@/ui/components/RemarksField';
-import { Toggle } from '@/ui/components/Toggle';
+import {
+  TransactionFieldGroup,
+  TransactionFormHero,
+  TransactionLinkCta,
+  TransactionReconciledRow,
+  TransactionSmsBlock,
+  TransactionTypeHeaderWash,
+} from '@/ui/components/transactionFormChrome';
 import { TransactionLinkField } from '@/ui/components/TransactionLinkField';
 import { UnsavedChangesDialog } from '@/ui/components/UnsavedChangesDialog';
 import { WarningDialog } from '@/ui/components/WarningDialog';
@@ -96,15 +104,8 @@ import {
   useUnsavedLeaveGuard,
   type UnsavedLeaveGuardApi,
 } from '@/ui/navigation/useUnsavedLeaveGuard';
-import {
-  colors,
-  fonts,
-  fontSize,
-  layout,
-  moneyFlow,
-  radii,
-  space,
-} from '@/ui/theme/tokens';
+import { setTransactionLinkPickListener } from '@/ui/navigation/transactionLinkPick';
+import { moneyFlow } from '@/ui/theme/tokens';
 
 export type { TransactionFormValues } from '@/ui/components/buildTransactionInput';
 export { buildTransactionInput } from '@/ui/components/buildTransactionInput';
@@ -380,6 +381,10 @@ export function TransactionForm({
   const [postSaveWarning, setPostSaveWarning] = useState<string | null>(null);
   const [calcOpen, setCalcOpen] = useState(false);
   const [subOpenRequestId, setSubOpenRequestId] = useState(0);
+  const [dateOpenRequestId, setDateOpenRequestId] = useState(0);
+  const [timeOpenRequestId, setTimeOpenRequestId] = useState(0);
+  const [accountOpenRequestId, setAccountOpenRequestId] = useState(0);
+  const [transferToOpenRequestId, setTransferToOpenRequestId] = useState(0);
   const [attachmentDraft, setAttachmentDraft] = useState<AttachmentDraftItem[]>(
     initialAttachmentDraft,
   );
@@ -625,6 +630,26 @@ export function TransactionForm({
     currencySymbol,
   ]);
 
+  const cashbackSelectOptions = useMemo(() => {
+    const opts = [...cashbackRateOptions];
+    const current = values.cashbackPercent.trim();
+    if (current && !opts.some((o) => o.value === current)) {
+      opts.unshift({
+        value: current,
+        label: liveCashback
+          ? `${current}%  ·  ${liveCashback.text}`
+          : `${current}%`,
+      });
+    } else if (current && liveCashback) {
+      return opts.map((o) =>
+        o.value === current
+          ? { ...o, label: `${o.label}  ·  ${liveCashback.text}` }
+          : o,
+      );
+    }
+    return opts;
+  }, [cashbackRateOptions, values.cashbackPercent, liveCashback]);
+
   const flow =
     values.type === 'income'
       ? moneyFlow.income
@@ -632,6 +657,14 @@ export function TransactionForm({
         ? moneyFlow.expense
         : moneyFlow.transfer;
   const tint = flow.screenTint;
+
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerStyle: { backgroundColor: 'transparent' },
+      headerShadowVisible: false,
+      headerBackground: () => <TransactionTypeHeaderWash tint={tint} />,
+    });
+  }, [navigation, tint]);
 
   function openManage(
     path: (typeof MANAGE_PATH)[keyof typeof MANAGE_PATH],
@@ -709,6 +742,21 @@ export function TransactionForm({
     setLocalError(null);
   }
 
+  // Add-mode Link CTA (when unlinked) — TransactionLinkField registers when shown.
+  const showLinkCta = initial == null && values.linkedTransactionId == null;
+  useEffect(() => {
+    if (!showLinkCta) return;
+    setTransactionLinkPickListener((pick) => {
+      setValues((prev) => ({
+        ...prev,
+        linkedTransactionId: pick.id,
+        linkedTransactionLabel: pick.label,
+      }));
+      setLocalError(null);
+    });
+    return () => setTransactionLinkPickListener(null);
+  }, [showLinkCta]);
+
   async function handleSubmit() {
     // Dismiss before write/navigation so KASV is not mid-layout when the
     // screen unmounts (Fabric Android reparent crash).
@@ -765,35 +813,55 @@ export function TransactionForm({
     saving || !values.categoryId || subOptions.length === 0;
   const payeeFieldLabel = payeeLabelForType(values.type);
 
+  const amountFmt = formatAmountFieldDisplay(
+    values.amount,
+    amountDisplayFormat,
+  );
+  const selectedAccount = values.accountId
+    ? accounts.find((a) => a.id === values.accountId)
+    : null;
+  const accountLabel = selectedAccount ? selectedAccount.name : '';
+  const accountEmoji = selectedAccount
+    ? resolveAccountEmoji(selectedAccount.icon, selectedAccount.type)
+    : null;
+  const selectedTransferTo = values.transferToAccountId
+    ? accounts.find((a) => a.id === values.transferToAccountId)
+    : null;
+  const transferToLabel = selectedTransferTo ? selectedTransferTo.name : '';
+  const transferToEmoji = selectedTransferTo
+    ? resolveAccountEmoji(selectedTransferTo.icon, selectedTransferTo.type)
+    : null;
+
+  const dateLabel = values.transactionDate
+    ? formatIsoForDisplay(values.transactionDate, dateDisplayFormat, {
+        withWeekday: false,
+      })
+    : '';
+  const timeLabel = formatHmForDisplay(
+    values.transactionTime,
+    timeDisplayFormat,
+  );
+
+  function openLinkSearch() {
+    if (saving) return;
+    const qs = new URLSearchParams({ mode: 'link' });
+    if (initial?.id) qs.set('excludeId', initial.id);
+    router.push(`/transactions/search?${qs.toString()}` as Href);
+  }
+
   return (
     <View style={styles.root}>
-      {/* Type wash on the form body only — footer stays solid navy (no tint). */}
+      {/* Type wash on body; footer stays solid navy. Header wash via stack options. */}
       <KeyboardAwareScroll
         style={[styles.flex, { backgroundColor: tint }]}
         contentContainerStyle={styles.scroll}
-        // Sticky FormFooter sits outside the scroll; clear dock + pads + safe area.
         extraScrollHeight={footerScrollClearance}
       >
-        {/* 1. Account — always labeled Account; gear → Settings Accounts */}
-        <SelectField
-          label="Account"
-          required
-          options={accountOptions}
-          value={values.accountId}
-          onChange={(accountId) => patch({ accountId })}
-          placeholder="Select account"
-          sheetTitle="Choose account"
-          disabled={saving}
-          searchThreshold={6}
-          onGearPress={() => openManage(MANAGE_PATH.accounts)}
-          gearAccessibilityLabel="Manage accounts"
-        />
-
-        {/* 2. Type chips — fixed position (do not move when type changes) */}
+        {/* Type chips above hero */}
         <View style={styles.typeRow}>
           {TYPE_OPTIONS.map((opt) => {
             const selected = values.type === opt.key;
-            const flow =
+            const chipFlow =
               opt.key === 'income'
                 ? moneyFlow.income
                 : opt.key === 'expense'
@@ -809,15 +877,15 @@ export function TransactionForm({
                 style={[
                   styles.typeChip,
                   selected && {
-                    backgroundColor: flow.soft,
-                    borderColor: flow.border,
+                    backgroundColor: chipFlow.soft,
+                    borderColor: chipFlow.border,
                   },
                 ]}
               >
                 <Text
                   style={[
                     styles.typeChipLabel,
-                    selected && { color: flow.solid },
+                    selected && { color: chipFlow.solid },
                   ]}
                 >
                   {opt.label}
@@ -827,109 +895,36 @@ export function TransactionForm({
           })}
         </View>
 
-        {/* 3. Shared seamless box — Category·Sub or From·To */}
-        <View style={styles.pairWrap}>
-          <FieldLabel
-            label={isTransfer ? 'From' : 'Category'}
-            pairLabel={isTransfer ? 'To' : 'Subcategory'}
-            required
-            onGearPress={() =>
-              openManage(
-                isTransfer ? MANAGE_PATH.accounts : MANAGE_PATH.categories,
-                isTransfer ? 'global' : masterScopes.category,
-              )
-            }
-            gearAccessibilityLabel={
-              isTransfer ? 'Manage accounts' : 'Manage categories'
-            }
-          />
-          <View style={styles.pairChrome}>
-            {isTransfer ? (
-              <>
-                <SelectField
-                  hideLabel
-                  embedded
-                  dense
-                  options={accountOptions}
-                  value={values.accountId}
-                  onChange={() => {
-                    /* From is a disabled mirror of Account above */
-                  }}
-                  placeholder="From"
-                  sheetTitle="From"
-                  disabled
-                />
-                <View style={styles.pairDivider} />
-                <SelectField
-                  hideLabel
-                  embedded
-                  dense
-                  options={transferToOptions}
-                  value={values.transferToAccountId}
-                  onChange={(transferToAccountId) =>
-                    patch({ transferToAccountId })
-                  }
-                  placeholder="To"
-                  sheetTitle="To account"
-                  disabled={saving}
-                  searchThreshold={6}
-                />
-              </>
-            ) : (
-              <>
-                <SelectField
-                  hideLabel
-                  embedded
-                  dense
-                  options={categoryOptions}
-                  value={values.categoryId}
-                  onChange={onCategoryChange}
-                  placeholder="Category"
-                  sheetTitle="Category"
-                  disabled={saving}
-                  searchThreshold={6}
-                />
-                <View style={styles.pairDivider} />
-                <SelectField
-                  hideLabel
-                  embedded
-                  dense
-                  options={subOptions}
-                  value={values.subcategoryId}
-                  onChange={(subcategoryId) => patch({ subcategoryId })}
-                  placeholder="Subcategory"
-                  allowNone
-                  noneLabel="None"
-                  sheetTitle="Subcategory"
-                  disabled={subDisabled}
-                  searchThreshold={6}
-                  openRequestId={subOpenRequestId}
-                />
-              </>
-            )}
-          </View>
-        </View>
-
-        {/* 4–5. Amount and Date — full width, separate rows */}
-        <AmountField
-          label="Amount"
-          required
-          value={values.amount}
-          amountDisplayFormat={amountDisplayFormat}
+        <TransactionFormHero
+          borderColor={flow.border}
+          softWash={flow.soft}
+          accentSolid={flow.solid}
+          amountDisplay={amountFmt.text}
+          amountEmpty={amountFmt.empty}
           currencySymbol={currencySymbol}
-          accentColor={flow.solid}
+          dateLabel={dateLabel}
+          timeLabel={timeLabel}
+          accountLabel={accountLabel}
+          accountEmoji={accountEmoji}
+          showTransferTo={isTransfer}
+          transferToLabel={transferToLabel}
+          transferToEmoji={transferToEmoji}
           editable={!saving}
-          onChangeValue={(amount) => patch({ amount })}
-          onRequestCalculator={() => setCalcOpen(true)}
+          onAmountPress={() => setCalcOpen(true)}
+          onDatePress={() => setDateOpenRequestId((n) => n + 1)}
+          onTimePress={() => setTimeOpenRequestId((n) => n + 1)}
+          onAccountPress={() => setAccountOpenRequestId((n) => n + 1)}
+          onTransferToPress={() => setTransferToOpenRequestId((n) => n + 1)}
+          onAccountGearPress={() => openManage(MANAGE_PATH.accounts)}
         />
 
-        {/* Date (calendar left) · Time (clock right) — shared type accent */}
-        <View style={styles.dateTimeRow}>
+        {/* Hidden sheet hosts for hero cells */}
+        <View style={styles.hiddenHost} pointerEvents="none">
           <DateField
             label="Date"
             required
-            compact
-            style={styles.dateCol}
+            hideClosedField
+            openRequestId={dateOpenRequestId}
             valueIso={values.transactionDate}
             dateDisplayFormat={dateDisplayFormat}
             accentColor={flow.solid}
@@ -939,8 +934,8 @@ export function TransactionForm({
           />
           <TimeField
             label="Time"
-            compact
-            style={styles.timeCol}
+            hideClosedField
+            openRequestId={timeOpenRequestId}
             valueHm={values.transactionTime}
             timeDisplayFormat={timeDisplayFormat}
             accentColor={flow.solid}
@@ -948,120 +943,211 @@ export function TransactionForm({
             editable={!saving}
             onChangeHm={(transactionTime) => patch({ transactionTime })}
           />
-        </View>
-
-        {/* 6. Remarks — above payment mode / payee */}
-        <RemarksField
-          label="Remarks"
-          value={values.remarks}
-          onChangeText={(remarks) => patch({ remarks })}
-          accountId={values.accountId}
-          categoryId={isTransfer ? null : values.categoryId}
-          placeholder="Notes…"
-          numberOfLines={4}
-          style={styles.remarks}
-          editable={!saving}
-        />
-
-        {attachedSmsBody ? (
-          <View style={styles.smsBox}>
-            <FieldLabel label="SMS" />
-            <Text style={styles.smsBody}>{attachedSmsBody}</Text>
-            {onRemoveSms ? (
-              <AppPressable
-                onPress={onRemoveSms}
-                accessibilityRole="button"
-                accessibilityLabel="Remove SMS from transaction"
-                style={({ pressed }) => [
-                  styles.removeSmsBtn,
-                  pressed && styles.removeSmsBtnPressed,
-                ]}
-              >
-                <Text style={styles.removeSmsText}>Remove SMS</Text>
-              </AppPressable>
-            ) : null}
-          </View>
-        ) : null}
-
-        {/* 7. Payment mode | Payee side by side */}
-        <View style={styles.halfRow}>
-          <View style={styles.half}>
+          <SelectField
+            label="Account"
+            hideClosedField
+            openRequestId={accountOpenRequestId}
+            options={accountOptions}
+            value={values.accountId}
+            onChange={(accountId) => patch({ accountId })}
+            placeholder="Select account"
+            sheetTitle="Choose account"
+            disabled={saving}
+            searchThreshold={6}
+          />
+          {isTransfer ? (
             <SelectField
-              label="Payment mode"
-              options={modeOptions}
-              value={values.paymentModeId}
-              onChange={(paymentModeId) => patch({ paymentModeId })}
-              allowNone
-              noneLabel="None"
-              sheetTitle="Payment mode"
+              label="To account"
+              hideClosedField
+              openRequestId={transferToOpenRequestId}
+              options={transferToOptions}
+              value={values.transferToAccountId}
+              onChange={(transferToAccountId) =>
+                patch({ transferToAccountId })
+              }
+              placeholder="To account"
+              sheetTitle="To account"
               disabled={saving}
               searchThreshold={6}
-              onGearPress={() =>
-                openManage(MANAGE_PATH.paymentModes, masterScopes.payment_mode)
-              }
-              gearAccessibilityLabel="Manage payment modes"
             />
-          </View>
-          <View style={styles.half}>
-            <SelectField
-              label={payeeFieldLabel}
-              options={payeeOptions}
-              value={values.payeeId}
-              onChange={(payeeId) => patch({ payeeId })}
-              allowNone
-              noneLabel="None"
-              sheetTitle="Payee"
-              disabled={saving}
-              searchThreshold={6}
-              onGearPress={() =>
-                openManage(MANAGE_PATH.payees, masterScopes.payee)
-              }
-              gearAccessibilityLabel="Manage payees"
-            />
-          </View>
+          ) : null}
         </View>
 
-        {/* 8. Tags — icon well + display chips (flow accent; border-color divider) */}
-        <MultiSelectPillRow
-          label="Tags"
-          options={tagOptions}
-          values={values.tagIds}
-          onChange={(tagIds) => patch({ tagIds })}
-          disabled={saving}
-          sheetTitle="Tags"
-          chooseLabel="Choose tags"
-          accentColor={flow.solid}
-          accentSoft={flow.soft}
-          onGearPress={() => openManage(MANAGE_PATH.tags, masterScopes.tag)}
-          gearAccessibilityLabel="Manage tags"
-        />
+        {/* Category · Subcategory / From · To */}
+        <TransactionFieldGroup>
+          <View style={styles.fieldBlock}>
+            <FieldLabel
+              label={isTransfer ? 'From' : 'Category'}
+              pairLabel={isTransfer ? 'To' : 'Subcategory'}
+              required
+              onGearPress={() =>
+                openManage(
+                  isTransfer ? MANAGE_PATH.accounts : MANAGE_PATH.categories,
+                  isTransfer ? 'global' : masterScopes.category,
+                )
+              }
+              gearAccessibilityLabel={
+                isTransfer ? 'Manage accounts' : 'Manage categories'
+              }
+            />
+            <View style={styles.pairChrome}>
+              {isTransfer ? (
+                <>
+                  <SelectField
+                    hideLabel
+                    embedded
+                    dense
+                    wrapValue
+                    options={accountOptions}
+                    value={values.accountId}
+                    onChange={() => {
+                      /* From is a disabled mirror of Account in hero */
+                    }}
+                    placeholder="From"
+                    sheetTitle="From"
+                    disabled
+                  />
+                  <View style={styles.pairDivider} />
+                  <SelectField
+                    hideLabel
+                    embedded
+                    dense
+                    wrapValue
+                    options={transferToOptions}
+                    value={values.transferToAccountId}
+                    onChange={(transferToAccountId) =>
+                      patch({ transferToAccountId })
+                    }
+                    placeholder="To"
+                    sheetTitle="To account"
+                    disabled={saving}
+                    searchThreshold={6}
+                  />
+                </>
+              ) : (
+                <>
+                  <SelectField
+                    hideLabel
+                    embedded
+                    dense
+                    wrapValue
+                    options={categoryOptions}
+                    value={values.categoryId}
+                    onChange={onCategoryChange}
+                    placeholder="Category"
+                    sheetTitle="Category"
+                    disabled={saving}
+                    searchThreshold={6}
+                  />
+                  <View style={styles.pairDivider} />
+                  <SelectField
+                    hideLabel
+                    embedded
+                    dense
+                    wrapValue
+                    options={subOptions}
+                    value={values.subcategoryId}
+                    onChange={(subcategoryId) => patch({ subcategoryId })}
+                    placeholder="Subcategory"
+                    allowNone
+                    noneLabel="None"
+                    sheetTitle="Subcategory"
+                    disabled={subDisabled}
+                    searchThreshold={6}
+                    openRequestId={subOpenRequestId}
+                  />
+                </>
+              )}
+            </View>
+          </View>
+        </TransactionFieldGroup>
 
-        {/* 9. Cashback % — expense/income only; chips from master + free type */}
-        {!isTransfer ? (
-          <View style={styles.cashbackBlock}>
-            <TextField
+        <TransactionFieldGroup>
+          <RemarksField
+            label="Remarks"
+            value={values.remarks}
+            onChangeText={(remarks) => patch({ remarks })}
+            accountId={values.accountId}
+            categoryId={isTransfer ? null : values.categoryId}
+            placeholder="Notes…"
+            numberOfLines={4}
+            style={styles.remarks}
+            editable={!saving}
+            containerStyle={{ marginBottom: 0 }}
+          />
+        </TransactionFieldGroup>
+
+        <TransactionFieldGroup>
+          <SelectField
+            label="Payment mode"
+            dense
+            wrapValue
+            options={modeOptions}
+            value={values.paymentModeId}
+            onChange={(paymentModeId) => patch({ paymentModeId })}
+            allowNone
+            noneLabel="None"
+            sheetTitle="Payment mode"
+            disabled={saving}
+            searchThreshold={6}
+            onGearPress={() =>
+              openManage(MANAGE_PATH.paymentModes, masterScopes.payment_mode)
+            }
+            gearAccessibilityLabel="Manage payment modes"
+          />
+          <SelectField
+            label={payeeFieldLabel}
+            dense
+            wrapValue
+            options={payeeOptions}
+            value={values.payeeId}
+            onChange={(payeeId) => patch({ payeeId })}
+            allowNone
+            noneLabel="None"
+            sheetTitle="Payee"
+            disabled={saving}
+            searchThreshold={6}
+            onGearPress={() =>
+              openManage(MANAGE_PATH.payees, masterScopes.payee)
+            }
+            gearAccessibilityLabel="Manage payees"
+          />
+          <MultiSelectPillRow
+            label="Tags"
+            presentation="chips"
+            dense
+            options={tagOptions}
+            values={values.tagIds}
+            onChange={(tagIds) => patch({ tagIds })}
+            disabled={saving}
+            sheetTitle="Tags"
+            chooseLabel="Choose tags"
+            accentColor={flow.solid}
+            accentSoft={flow.soft}
+            onGearPress={() => openManage(MANAGE_PATH.tags, masterScopes.tag)}
+            gearAccessibilityLabel="Manage tags"
+          />
+        </TransactionFieldGroup>
+
+        <TransactionFieldGroup>
+          {!isTransfer ? (
+            <SelectField
               label="Cashback %"
-              hint={
-                liveCashback
-                  ? `Cashback Amt: ${liveCashback.text}`
-                  : undefined
-              }
-              hintBullet={liveCashback != null}
-              hintColor={
-                liveCashback
-                  ? liveCashback.positive
-                    ? colors.moneyPositive
-                    : colors.moneyNegative
-                  : undefined
-              }
-              value={values.cashbackPercent}
-              onChangeText={(cashbackPercent) => patch({ cashbackPercent })}
-              placeholder="e.g. 1.75"
-              keyboardType="decimal-pad"
-              editable={!saving}
-              suffix="%"
               dense
-              containerStyle={styles.cashbackField}
+              wrapValue
+              options={cashbackSelectOptions}
+              value={
+                values.cashbackPercent.trim()
+                  ? values.cashbackPercent.trim()
+                  : null
+              }
+              onChange={(next) => patch({ cashbackPercent: next ?? '' })}
+              allowNone
+              noneLabel="None"
+              placeholder="None"
+              sheetTitle="Cashback %"
+              disabled={saving}
+              searchThreshold={6}
               onGearPress={() =>
                 openManage(
                   MANAGE_PATH.cashbackRates,
@@ -1070,71 +1156,68 @@ export function TransactionForm({
               }
               gearAccessibilityLabel="Manage cashback rates"
             />
-            {cashbackRateOptions.length > 0 ? (
-              <OverflowPillRow
-                options={cashbackRateOptions}
-                value={
-                  values.cashbackPercent.trim()
-                    ? values.cashbackPercent.trim()
-                    : null
-                }
-                onChange={(next) =>
-                  patch({ cashbackPercent: next ?? '' })
-                }
-                allowNone
-                noneLabel="None"
-                // 4 rates + None on one line; further rates only via …
-                maxVisible={4}
-                disabled={saving}
-                searchThreshold={10}
-              />
-            ) : null}
-          </View>
+          ) : null}
+
+          {showLinkCta ? (
+            <TransactionLinkCta
+              onPress={openLinkSearch}
+              disabled={saving}
+            />
+          ) : (
+            <TransactionLinkField
+              dense
+              linkedTransactionId={values.linkedTransactionId}
+              linkedTransactionLabel={values.linkedTransactionLabel}
+              onChange={(id, label) =>
+                patch({
+                  linkedTransactionId: id,
+                  linkedTransactionLabel: label,
+                })
+              }
+              onOpenLinked={
+                values.linkedTransactionId
+                  ? () =>
+                      router.push(
+                        `/transactions/${values.linkedTransactionId}` as Href,
+                      )
+                  : undefined
+              }
+              excludeTransactionId={initial?.id ?? null}
+              disabled={saving}
+              currencySymbol={currencySymbol}
+              dateDisplayFormat={dateDisplayFormat}
+              amountDisplayFormat={amountDisplayFormat}
+            />
+          )}
+
+          <AttachmentFormSection
+            dense
+            draft={attachmentDraft}
+            onChange={handleAttachmentDraftChange}
+            disabled={saving}
+            onError={(message) => setLocalError(message)}
+            onOpenItem={(item) => setViewerItem(item)}
+            committedRef={attachmentsCommittedRef}
+          />
+        </TransactionFieldGroup>
+
+        {attachedSmsBody ? (
+          <TransactionFieldGroup>
+            <TransactionSmsBlock
+              body={attachedSmsBody}
+              showRemove={!!onRemoveSms}
+              onRemove={onRemoveSms}
+            />
+          </TransactionFieldGroup>
         ) : null}
 
-        {/* Link + reconcile (ticket 07) */}
-        <TransactionLinkField
-          linkedTransactionId={values.linkedTransactionId}
-          linkedTransactionLabel={values.linkedTransactionLabel}
-          onChange={(id, label) =>
-            patch({
-              linkedTransactionId: id,
-              linkedTransactionLabel: label,
-            })
-          }
-          onOpenLinked={
-            values.linkedTransactionId
-              ? () =>
-                  router.push(
-                    `/transactions/${values.linkedTransactionId}` as Href,
-                  )
-              : undefined
-          }
-          excludeTransactionId={initial?.id ?? null}
-          disabled={saving}
-          currencySymbol={currencySymbol}
-          dateDisplayFormat={dateDisplayFormat}
-          amountDisplayFormat={amountDisplayFormat}
-        />
-        <View style={styles.reconcileRow}>
-          <View style={styles.reconcileLabel}>
-            <FieldLabel label="Matched to statement" />
-          </View>
-          <Toggle
+        <TransactionFieldGroup>
+          <TransactionReconciledRow
             value={values.isReconciled}
-            onValueChange={(isReconciled) => patch({ isReconciled })}
-            disabled={saving}
+            readOnly={saving}
+            onChange={(isReconciled) => patch({ isReconciled })}
           />
-        </View>
-
-        <AttachmentFormSection
-          draft={attachmentDraft}
-          onChange={handleAttachmentDraftChange}
-          disabled={saving}
-          onError={(message) => setLocalError(message)}
-          onOpenItem={(item) => setViewerItem(item)}
-          committedRef={attachmentsCommittedRef}
-        />
+        </TransactionFieldGroup>
       </KeyboardAwareScroll>
 
       {/* Shared form footer; solid so type wash stays out of the bar */}

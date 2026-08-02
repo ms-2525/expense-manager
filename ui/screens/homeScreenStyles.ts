@@ -8,9 +8,6 @@ import {
   space,
 } from '@/ui/theme/tokens';
 
-export const HOME_WIDGET_GAP = space[8];
-export const HOME_SCREEN_PAD = space[16];
-
 export const homeScreenStyles = StyleSheet.create({
   flex: {
     flex: 1,
@@ -35,62 +32,100 @@ export const homeScreenStyles = StyleSheet.create({
     fontSize: fontSize.body,
     color: colors.primaryBright,
   },
+  /**
+   * Widget pager + dots. Keep vertical footprint tight so Accounts sits
+   * directly under the page indicator (no flex-grown empty band).
+   */
   widgetBlock: {
-    marginBottom: space[16],
+    marginBottom: space[2],
   },
+  /** Horizontal pager — flexGrow 0 so it wraps card height only. */
+  widgetPager: {
+    flexGrow: 0,
+  },
+  /** Full viewport width; one card fills the page. */
   widgetPage: {
-    flexDirection: 'row',
-    gap: HOME_WIDGET_GAP,
+    paddingHorizontal: 0,
   },
-  widget: {
+  /** Single card with three equal stat columns (Balance | Outstanding | Net, etc.). */
+  widgetCard: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    gap: space[6],
     borderRadius: radii.md,
     backgroundColor: colors.surface,
     borderWidth: 1.5,
     borderColor: colors.strokeStrong,
     paddingVertical: space[10],
-    paddingHorizontal: space[10],
+    paddingHorizontal: space[8],
     minHeight: space[72],
+    overflow: 'hidden',
+  },
+  widgetStat: {
+    flex: 1,
+    minWidth: 0,
+    alignItems: 'center',
+  },
+  widgetTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'center',
+    gap: space[4],
+    minWidth: 0,
+    width: '100%',
+    minHeight: space[20],
   },
   widgetLabel: {
+    flexShrink: 1,
+    minWidth: 0,
     fontFamily: fonts.semibold,
-    fontSize: fontSize.xs,
+    fontSize: fontSize.sm,
     color: colors.textSecondary,
     textTransform: 'uppercase',
     letterSpacing: 0.4,
+    textAlign: 'center',
   },
   widgetValue: {
     marginTop: space[4],
     fontFamily: fonts.extrabold,
-    fontSize: fontSize.xl,
-    letterSpacing: -0.4,
+    fontSize: fontSize.lg,
+    letterSpacing: -0.3,
+    textAlign: 'center',
+    width: '100%',
   },
-  widgetHint: {
+  /** Account / txn count under amount (xs 10 + 2px → sm 12). */
+  widgetTxnCount: {
     marginTop: space[2],
-    fontFamily: fonts.regular,
-    fontSize: fontSize.xs,
-    color: colors.textMuted,
+    fontFamily: fonts.medium,
+    fontSize: fontSize.sm,
+    color: colors.textSecondary,
+    textAlign: 'center',
   },
+
   dots: {
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    gap: space[6],
-    marginTop: space[10],
+    gap: space[4],
+    marginTop: space[4],
+    marginBottom: 0,
+    /** Compact row — dots only, no tall empty band. */
+    height: space[10],
   },
   dot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
     backgroundColor: colors.strokeStrong,
   },
   dotActive: {
-    width: 14,
+    width: 12,
     backgroundColor: colors.primaryBright,
   },
   sectionHead: {
     alignItems: 'center',
-    marginBottom: space[10],
+    marginTop: 0,
+    marginBottom: space[6],
   },
   sectionTitle: {
     fontFamily: fonts.bold,

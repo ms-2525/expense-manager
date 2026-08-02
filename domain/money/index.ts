@@ -11,9 +11,18 @@ export {
   type FormattedMoney,
 } from './formatDisplay';
 export {
+  accountBalanceDisplayMinor,
   accountMoneyKind,
   currentBalanceMinor,
 } from './currentBalance';
+export {
+  summarizeBalancePolarityAsOfPeriodEnd,
+  summarizePeriodFlowInWindow,
+  type HomeBalancePolarity,
+  type HomePeriodAccount,
+  type HomePeriodFlowTotals,
+  type HomePeriodStatLine,
+} from './homePeriodSummary';
 export {
   computeRunningBalances,
   signedDeltaForAccount,

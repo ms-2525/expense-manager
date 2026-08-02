@@ -365,7 +365,7 @@ When a screen needs **many** sort modes (name / size / extension / id), prefer a
 
 | Surface | Pattern |
 |---------|---------|
-| Account cards (Home) | `AccountCard` + `GradientSurface` custom; balance via money tokens |
+| Account cards (Home) | `AccountCard` + `GradientSurface` custom; balance via `accountBalanceDisplayMinor` + money tokens (card debt = − / red); Last txn = profile `formatIsoForDisplay` (+ weekday), smaller type; both wells centered |
 | Ledger rows | `TransactionLedgerCard` / day sections; expense red / income green; optional **source icon** (SMS / recurring / excel) |
 | Money text | `MoneyText` / `formatMoneyMinor` + profile amount format |
 | Period control | `HomePeriodControl` — field shell + steppers |

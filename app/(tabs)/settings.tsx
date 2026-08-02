@@ -267,7 +267,7 @@ export default function SettingsScreen() {
                 detail={
                   smsNeedsPermission
                     ? 'Allow SMS access on this device'
-                    : 'Keywords, account match, Full Rescan'
+                    : 'Keywords, account match, Soft / Hard refresh'
                 }
                 onPress={() => router.push('/settings/sms-helper' as Href)}
               />
@@ -286,6 +286,20 @@ export default function SettingsScreen() {
             value={pinLock?.pinEnabled ? 'On' : 'Off'}
             detail="Optional local PIN for privacy."
             onPress={() => router.push('/settings/app-pin' as Href)}
+          />
+        </SettingsGroup>
+
+        <SettingsGroup
+          label="Prototypes"
+          accent={settingsSectionAccents.intelligence}
+        >
+          <SettingsRow
+            accent={settingsSectionAccents.intelligence}
+            icon="color-palette-outline"
+            title="Transaction screens"
+            value="5"
+            detail="Throwaway Add / Edit / Detail UI options — delete when done"
+            onPress={() => router.push('/settings/prototypes' as Href)}
           />
         </SettingsGroup>
       </ScrollView>

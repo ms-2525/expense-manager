@@ -43,3 +43,24 @@ export function currentBalanceMinor(
 export function accountMoneyKind(isCreditCard: boolean): AccountMoneyKind {
   return isCreditCard ? 'credit_card' : 'asset';
 }
+
+/**
+ * Balance for **display** color and sign (Home cards, summary widgets).
+ *
+ * Domain storage (§9.3) keeps credit-card **outstanding as positive** for the
+ * running-balance engine. For UI, liability is shown as a **negative** amount
+ * so debt is red with a minus — not green wealth (positive).
+ *
+ * | Domain (card) | Display |
+ * |---------------|---------|
+ * | +12,000 outstanding | −12,000 (red) |
+ * | −500 overpaid credit | +500 (green) |
+ * | Asset balances | unchanged |
+ */
+export function accountBalanceDisplayMinor(
+  balanceMinor: number,
+  isCreditCard: boolean,
+): number {
+  assertIntegerMinor(balanceMinor);
+  return isCreditCard ? -balanceMinor : balanceMinor;
+}

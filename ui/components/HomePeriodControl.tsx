@@ -21,8 +21,10 @@ import {
   assertCustomRange,
   homePeriodCanStep,
   homePeriodModeTitle,
+  isoToLocalDate,
   todayIsoLocal,
   type DateDisplayFormat,
+  type HomePeriodDataBounds,
   type HomePeriodMode,
   type HomePeriodState,
 } from '@/domain/dates';
@@ -46,6 +48,10 @@ type HomePeriodControlProps = {
   period: HomePeriodState;
   periodLabel: string;
   dateDisplayFormat: DateDisplayFormat;
+  /** Books span — blocks empty past / future in steppers + custom pickers. */
+  dataBounds: HomePeriodDataBounds;
+  canStepBack: boolean;
+  canStepForward: boolean;
   onSelectMode: (mode: HomePeriodMode) => void;
   onStep: (direction: 1 | -1) => void;
   onCustomRange: (startIso: string, endIso: string) => void;
@@ -65,6 +71,9 @@ export function HomePeriodControl({
   period,
   periodLabel,
   dateDisplayFormat,
+  dataBounds,
+  canStepBack,
+  canStepForward,
   onSelectMode,
   onStep,
   onCustomRange,
@@ -78,6 +87,14 @@ export function HomePeriodControl({
   const canStep = homePeriodCanStep(period);
   const modeTitle = homePeriodModeTitle(period.mode);
   const labelText = periodLabel.trim() || modeTitle;
+  const minDate = isoToLocalDate(dataBounds.minIso);
+  const maxDate = isoToLocalDate(dataBounds.maxIso);
+
+  function clampDraftIso(iso: string): string {
+    if (iso < dataBounds.minIso) return dataBounds.minIso;
+    if (iso > dataBounds.maxIso) return dataBounds.maxIso;
+    return iso;
+  }
 
   function openModeSheet() {
     setModeOpen(true);
@@ -85,12 +102,14 @@ export function HomePeriodControl({
 
   function openCustomEditor() {
     if (period.mode === 'custom') {
-      setDraftStart(period.startIso);
-      setDraftEnd(period.endIso);
+      setDraftStart(clampDraftIso(period.startIso));
+      setDraftEnd(clampDraftIso(period.endIso));
     } else {
+      // Prefer today when inside books; otherwise land on latest data day.
       const today = todayIsoLocal();
-      setDraftStart(today);
-      setDraftEnd(today);
+      const seed = clampDraftIso(today);
+      setDraftStart(seed);
+      setDraftEnd(seed);
     }
     setCustomError(null);
     setCustomOpen(true);
@@ -123,19 +142,24 @@ export function HomePeriodControl({
       <View style={styles.wrap} collapsable={false}>
         <View collapsable={false} style={styles.fieldShell}>
           {canStep ? (
-            <AppPressable
-              accessibilityRole="button"
-              accessibilityLabel="Previous period"
-              hitSlop={4}
-              onPress={() => onStep(-1)}
-              style={styles.stepPress}
-            >
-              <Ionicons
-                name="chevron-back"
-                size={22}
-                color={colors.textPrimary}
-              />
-            </AppPressable>
+            canStepBack ? (
+              <AppPressable
+                accessibilityRole="button"
+                accessibilityLabel="Previous period"
+                hitSlop={4}
+                onPress={() => onStep(-1)}
+                style={styles.stepPress}
+              >
+                <Ionicons
+                  name="chevron-back"
+                  size={22}
+                  color={colors.textPrimary}
+                />
+              </AppPressable>
+            ) : (
+              // Same width as the chevron hit target so the centre field does not shift.
+              <View style={styles.stepPress} pointerEvents="none" />
+            )
           ) : null}
 
           {/*
@@ -175,19 +199,24 @@ export function HomePeriodControl({
           </View>
 
           {canStep ? (
-            <AppPressable
-              accessibilityRole="button"
-              accessibilityLabel="Next period"
-              hitSlop={4}
-              onPress={() => onStep(1)}
-              style={styles.stepPress}
-            >
-              <Ionicons
-                name="chevron-forward"
-                size={22}
-                color={colors.textPrimary}
-              />
-            </AppPressable>
+            canStepForward ? (
+              <AppPressable
+                accessibilityRole="button"
+                accessibilityLabel="Next period"
+                hitSlop={4}
+                onPress={() => onStep(1)}
+                style={styles.stepPress}
+              >
+                <Ionicons
+                  name="chevron-forward"
+                  size={22}
+                  color={colors.textPrimary}
+                />
+              </AppPressable>
+            ) : (
+              // Same width as the chevron hit target so the centre field does not shift.
+              <View style={styles.stepPress} pointerEvents="none" />
+            )
           ) : null}
         </View>
       </View>
@@ -252,19 +281,23 @@ export function HomePeriodControl({
       >
         <Text style={selectSheetStyles.sheetTitle}>Custom range</Text>
         <Text style={selectSheetStyles.sheetHint}>
-          Inclusive dates · at most 360 days
+          Inclusive dates · at most 360 days · within your books only
         </Text>
         <DateField
           label="Start"
           valueIso={draftStart}
           dateDisplayFormat={dateDisplayFormat}
-          onChangeIso={setDraftStart}
+          minimumDate={minDate}
+          maximumDate={maxDate}
+          onChangeIso={(iso) => setDraftStart(clampDraftIso(iso))}
         />
         <DateField
           label="End"
           valueIso={draftEnd}
           dateDisplayFormat={dateDisplayFormat}
-          onChangeIso={setDraftEnd}
+          minimumDate={minDate}
+          maximumDate={maxDate}
+          onChangeIso={(iso) => setDraftEnd(clampDraftIso(iso))}
         />
         {customError ? (
           <Text style={styles.customError}>{customError}</Text>

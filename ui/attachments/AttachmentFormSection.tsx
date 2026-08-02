@@ -41,6 +41,8 @@ export type AttachmentFormSectionProps = {
    * When true, unmount must not delete temp files (Save already promoted them).
    */
   committedRef?: MutableRefObject<boolean>;
+  /** Drop outer margin when parent group owns spacing. */
+  dense?: boolean;
 };
 
 export function AttachmentFormSection({
@@ -51,6 +53,7 @@ export function AttachmentFormSection({
   onOpenItem,
   planTier = 'subscribed',
   committedRef,
+  dense = false,
 }: AttachmentFormSectionProps) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -108,7 +111,7 @@ export function AttachmentFormSection({
   }
 
   return (
-    <View style={styles.wrap}>
+    <View style={[styles.wrap, dense && styles.wrapDense]}>
       <FieldLabel label="Attachments" />
       <AttachmentStrip
         items={draft}
@@ -179,6 +182,9 @@ const styles = StyleSheet.create({
   wrap: {
     marginBottom: space[16],
     gap: space[10],
+  },
+  wrapDense: {
+    marginBottom: 0,
   },
   attachBtn: {
     minHeight: 48,

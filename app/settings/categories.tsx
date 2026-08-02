@@ -18,7 +18,6 @@ import { AppPressable } from '@/ui/components/AppPressable';
 import type { CategoryKind } from '@/domain/masters';
 import {
   countSubcategoriesByCategory,
-  countSubcategoriesForCategory,
   countTransactionsUsingCategory,
   createCategory,
   deleteCategory,
@@ -91,11 +90,19 @@ export default function CategoriesScreen() {
   const [editName, setEditName] = useState('');
   const [editKind, setEditKind] = useState<CategoryKind>('expense');
   const [editIcon, setEditIcon] = useState('');
+  /**
+   * Editor-only busy (not list A→Z). Keeps Delete spinner on Delete and
+   * avoids freezing the sortable list while impact counts load.
+   */
+  const [editorBusyAction, setEditorBusyAction] = useState<
+    'save' | 'delete' | null
+  >(null);
   const [pendingDelete, setPendingDelete] = useState<{
     row: Category;
     txnCount: number;
     subCount: number;
   } | null>(null);
+  const [deleteConfirmBusy, setDeleteConfirmBusy] = useState(false);
 
   const scopeOpts = accountId ? { accountId } : undefined;
 
@@ -125,7 +132,6 @@ export default function CategoriesScreen() {
     loading,
     setLoading,
     busy,
-    setBusy,
     error,
     setError,
     load,
@@ -166,8 +172,54 @@ export default function CategoriesScreen() {
     [showNotice],
   );
 
+  // Stable list props so opening the editor does not re-render every row.
+  const rowChrome = useCallback(
+    (item: Category) => (item.isSystem ? 'system' as const : 'custom' as const),
+    [],
+  );
+  const rowAccessibilityLabel = useCallback(
+    (item: Category) =>
+      [
+        item.name,
+        item.kind,
+        item.isSystem ? 'System' : 'Custom',
+        `${subCounts.get(item.id) ?? 0} subcategories`,
+      ].join(', '),
+    [subCounts],
+  );
+  const renderRowBody = useCallback(
+    (item: Category) => {
+      const n = subCounts.get(item.id) ?? 0;
+      return (
+        <>
+          <ManageRowTitle
+            title={item.name}
+            icon={item.icon}
+            subtitle={
+              item.isSystem
+                ? 'No subcategories'
+                : n === 0
+                  ? 'No subcategories'
+                  : `${n} subcategor${n === 1 ? 'y' : 'ies'}`
+            }
+          />
+          <View style={styles.chipRow}>
+            <ManageOriginChip
+              label={item.kind === 'income' ? 'Income' : 'Expense'}
+              variant={item.kind === 'income' ? 'income' : 'expense'}
+            />
+            {item.isSystem ? (
+              <ManageOriginChip label="System" variant="system" />
+            ) : null}
+          </View>
+        </>
+      );
+    },
+    [subCounts],
+  );
+
   async function saveEditor() {
-    if (!userId || !editor) return;
+    if (!userId || !editor || editorBusyAction) return;
     if (editor.mode === 'edit' && editor.row.isSystem) {
       setEditor(null);
       return;
@@ -178,7 +230,7 @@ export default function CategoriesScreen() {
       return;
     }
     Keyboard.dismiss();
-    setBusy(true);
+    setEditorBusyAction('save');
     setError(null);
     try {
       const db = await openAppDatabase();
@@ -203,30 +255,35 @@ export default function CategoriesScreen() {
     } catch (e) {
       showError('Could not save', e);
     } finally {
-      setBusy(false);
+      setEditorBusyAction(null);
     }
   }
 
   async function openDeleteWarning(row: Category) {
-    if (row.isSystem || !userId || busy) return;
-    setBusy(true);
+    if (row.isSystem || !userId || editorBusyAction || deleteConfirmBusy) {
+      return;
+    }
+    setEditorBusyAction('delete');
     try {
       const db = await openAppDatabase();
-      const [txnCount, subCount] = await Promise.all([
-        countTransactionsUsingCategory(db, userId, row.id),
-        countSubcategoriesForCategory(db, userId, row.id),
-      ]);
+      // List already has per-parent sub counts; only hit the ledger for txns.
+      const txnCount = await countTransactionsUsingCategory(
+        db,
+        userId,
+        row.id,
+      );
+      const subCount = subCounts.get(row.id) ?? 0;
       setPendingDelete({ row, txnCount, subCount });
     } catch (e) {
       showError('Could not prepare delete', e);
     } finally {
-      setBusy(false);
+      setEditorBusyAction(null);
     }
   }
 
   async function doDelete() {
-    if (!userId || !pendingDelete) return;
-    setBusy(true);
+    if (!userId || !pendingDelete || deleteConfirmBusy) return;
+    setDeleteConfirmBusy(true);
     try {
       const db = await openAppDatabase();
       await deleteCategory(db, userId, pendingDelete.row.id);
@@ -236,7 +293,7 @@ export default function CategoriesScreen() {
     } catch (e) {
       showError('Could not delete', e);
     } finally {
-      setBusy(false);
+      setDeleteConfirmBusy(false);
     }
   }
 
@@ -352,42 +409,9 @@ export default function CategoriesScreen() {
         busy={busy}
         onDragEnd={onDragEnd}
         onPressItem={openEdit}
-        rowChrome={(item) => (item.isSystem ? 'system' : 'custom')}
-        accessibilityLabel={(item) =>
-          [
-            item.name,
-            item.kind,
-            item.isSystem ? 'System' : 'Custom',
-            `${subCounts.get(item.id) ?? 0} subcategories`,
-          ].join(', ')
-        }
-        renderBody={(item) => {
-          const n = subCounts.get(item.id) ?? 0;
-          return (
-            <>
-              <ManageRowTitle
-                title={item.name}
-                icon={item.icon}
-                subtitle={
-                  item.isSystem
-                    ? 'No subcategories'
-                    : n === 0
-                      ? 'No subcategories'
-                      : `${n} subcategor${n === 1 ? 'y' : 'ies'}`
-                }
-              />
-              <View style={styles.chipRow}>
-                <ManageOriginChip
-                  label={item.kind === 'income' ? 'Income' : 'Expense'}
-                  variant={item.kind === 'income' ? 'income' : 'expense'}
-                />
-                {item.isSystem ? (
-                  <ManageOriginChip label="System" variant="system" />
-                ) : null}
-              </View>
-            </>
-          );
-        }}
+        rowChrome={rowChrome}
+        accessibilityLabel={rowAccessibilityLabel}
+        renderBody={renderRowBody}
       />
 
       <MasterEditorModal
@@ -400,9 +424,12 @@ export default function CategoriesScreen() {
         icon={editIcon}
         onChangeIcon={setEditIcon}
         extraSnapshot={{ kind: editKind }}
-        busy={busy}
+        busy={editorBusyAction != null}
+        busyAction={editorBusyAction ?? 'save'}
         showDelete={editor?.mode === 'edit'}
-        onCancel={() => setEditor(null)}
+        onCancel={() => {
+          if (!editorBusyAction) setEditor(null);
+        }}
         onSave={() => void saveEditor()}
         onDelete={
           editor?.mode === 'edit'
@@ -458,9 +485,9 @@ export default function CategoriesScreen() {
         cancelLabel="Keep category"
         confirmLabel="Delete category"
         confirmDestructive
-        loading={busy}
+        loading={deleteConfirmBusy}
         onCancel={() => {
-          if (!busy) setPendingDelete(null);
+          if (!deleteConfirmBusy) setPendingDelete(null);
         }}
         onConfirm={() => void doDelete()}
       />

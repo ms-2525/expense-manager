@@ -64,7 +64,7 @@ export default function EditTransactionScreen() {
     loadError,
   } = useTransactionFormMasters({
     transactionId: id,
-    // Keep JS free during slide_from_bottom — SQLite starts after enter settles.
+    // Keep JS free during sheet enter — SQLite starts after enter settles.
     enabled: enterReady,
   });
 

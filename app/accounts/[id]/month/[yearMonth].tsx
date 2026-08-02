@@ -1,0 +1,69 @@
+/**
+ * Per-account month ledger — native stack push from months hub (same as Home → hub).
+ */
+
+import { useLocalSearchParams } from 'expo-router';
+import { useMemo } from 'react';
+
+import {
+  AccountLedgerTxnListScreen,
+} from '@/ui/accounts/AccountLedgerTxnListScreen';
+import {
+  formatYearMonthLabel,
+} from '@/ui/accounts/accountLedgerChrome';
+import {
+  monthLinesNewest,
+  useAccountLedgerData,
+} from '@/ui/accounts/useAccountLedgerData';
+import {
+  accountPathSegment,
+  type StackPathSegment,
+} from '@/ui/navigation/StackPathTitle';
+import { useStackPathTitle } from '@/ui/navigation/useStackPathTitle';
+
+export default function AccountMonthLedgerScreen() {
+  const { id, yearMonth: yearMonthParam } = useLocalSearchParams<{
+    id: string;
+    yearMonth: string;
+  }>();
+  const yearMonth = Array.isArray(yearMonthParam)
+    ? yearMonthParam[0]
+    : yearMonthParam;
+
+  const data = useAccountLedgerData(id);
+
+  const lines = useMemo(() => {
+    if (!yearMonth) return [];
+    return monthLinesNewest(data.allLinesNewest, yearMonth);
+  }, [data.allLinesNewest, yearMonth]);
+
+  const pathSegments = useMemo((): StackPathSegment[] => {
+    const accountSeg = data.ledger?.account
+      ? accountPathSegment(data.ledger.account)
+      : null;
+    const monthLabel = yearMonth
+      ? formatYearMonthLabel(yearMonth)
+      : 'Month';
+    return accountSeg
+      ? [accountSeg, { label: monthLabel }]
+      : [{ label: monthLabel }];
+  }, [data.ledger?.account, yearMonth]);
+
+  useStackPathTitle(pathSegments);
+
+  return (
+    <AccountLedgerTxnListScreen
+      loading={data.loading}
+      error={data.error}
+      ledger={data.ledger}
+      accountId={id}
+      linesNewest={lines}
+      dayTotalsAll={data.dayTotalsAll}
+      dateDisplayFormat={data.dateDisplayFormat}
+      amountDisplayFormat={data.amountDisplayFormat}
+      currencySymbol={data.currencySymbol}
+      headerBalance={data.headerBalance}
+      lastTxnDateLabel={data.lastTxnDateLabel}
+    />
+  );
+}

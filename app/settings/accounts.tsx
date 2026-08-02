@@ -14,11 +14,18 @@ import {
   Text,
   View,
 } from 'react-native';
-import Animated, { useAnimatedRef } from 'react-native-reanimated';
+import Animated, {
+  FadeIn,
+  FadeOut,
+  SlideInDown,
+  useAnimatedRef,
+} from 'react-native-reanimated';
 import Sortable, {
   type SortableGridDragEndParams,
   type SortableGridRenderItem,
 } from 'react-native-sortables';
+import { AppPressable } from '@/ui/components/AppPressable';
+import { motionDuration, motionEasing } from '@/ui/motion/tokens';
 
 import {
   DEFAULT_DATE_DISPLAY_FORMAT,
@@ -89,6 +96,8 @@ export default function SettingsAccountsScreen() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** On-demand Sortable — static by default for snappy back-nav (shared masters pattern). */
+  const [reorderActive, setReorderActive] = useState(false);
   const accountsRef = useRef(accounts);
   accountsRef.current = accounts;
 
@@ -125,6 +134,7 @@ export default function SettingsAccountsScreen() {
   useFocusEffect(
     useCallback(() => {
       void load();
+      return () => setReorderActive(false);
     }, [load]),
   );
 
@@ -203,8 +213,8 @@ export default function SettingsAccountsScreen() {
     [router],
   );
 
-  const renderItem = useCallback<SortableGridRenderItem<Account>>(
-    ({ item }) => {
+  const renderAccountCard = useCallback(
+    (item: Account, mode: 'static' | 'sortable') => {
       const emoji = resolveAccountEmoji(item.icon, item.type);
       const typeLabel = item.type?.trim() ? item.type.trim() : 'No type';
       const startDate = formatDate(item.openingAsOfDate, dateDisplayFormat);
@@ -224,112 +234,184 @@ export default function SettingsAccountsScreen() {
         currencySymbol,
         amountDisplayFormat,
       );
+      const canReorder = accounts.length >= 2 && !busy;
+
+      const head = (
+        <>
+          <EmojiIcon emoji={emoji} size="sm" />
+          <View style={styles.rowHeadText}>
+            <Text style={styles.typeLabel} numberOfLines={1}>
+              {typeLabel}
+            </Text>
+            <Text style={styles.rowTitle} numberOfLines={1}>
+              {item.name}
+            </Text>
+          </View>
+        </>
+      );
+
+      const metricsBody = (
+        <>
+          <View style={styles.metricRow}>
+            <View style={styles.metricCell}>
+              <Text style={styles.metricKey}>Start</Text>
+              <Text style={styles.metricVal} numberOfLines={1}>
+                {startDate}
+              </Text>
+            </View>
+            <View style={styles.metricCell}>
+              <Text style={styles.metricKey}>Opening</Text>
+              <Text
+                style={[
+                  styles.metricVal,
+                  styles.metricAmount,
+                  {
+                    color:
+                      moneyColorRoleForMinor(opening.minor) === 'positive'
+                        ? colors.moneyPositive
+                        : moneyColorRoleForMinor(opening.minor) === 'negative'
+                          ? colors.moneyNegative
+                          : colors.textPrimary,
+                  },
+                ]}
+                numberOfLines={1}
+              >
+                {opening.text}
+              </Text>
+            </View>
+          </View>
+          <View style={styles.metricRow}>
+            <View style={styles.metricCell}>
+              <Text style={styles.metricKey}>Last txn</Text>
+              <Text style={styles.metricVal} numberOfLines={1}>
+                {lastTxnDate}
+              </Text>
+            </View>
+            <View style={styles.metricCell}>
+              <Text style={styles.metricKey}>Current</Text>
+              <Text
+                style={[
+                  styles.metricVal,
+                  styles.metricAmount,
+                  {
+                    color:
+                      moneyColorRoleForMinor(current.minor) === 'positive'
+                        ? colors.moneyPositive
+                        : moneyColorRoleForMinor(current.minor) === 'negative'
+                          ? colors.moneyNegative
+                          : colors.textPrimary,
+                  },
+                ]}
+                numberOfLines={1}
+              >
+                {current.text}
+              </Text>
+            </View>
+          </View>
+        </>
+      );
 
       return (
         <View style={styles.row}>
-          {/* Top: type/name + › ☰ on the right. Metrics use full card width below. */}
           <View style={styles.rowTop}>
-            <Sortable.Touchable
-              onTap={() => openEdit(item.id)}
-              style={styles.rowHead}
-            >
-              <EmojiIcon emoji={emoji} size="sm" />
-              <View style={styles.rowHeadText}>
-                <Text style={styles.typeLabel} numberOfLines={1}>
-                  {typeLabel}
-                </Text>
-                <Text style={styles.rowTitle} numberOfLines={1}>
-                  {item.name}
-                </Text>
-              </View>
-            </Sortable.Touchable>
+            {mode === 'sortable' ? (
+              <Sortable.Touchable
+                onTap={() => openEdit(item.id)}
+                style={styles.rowHead}
+              >
+                {head}
+              </Sortable.Touchable>
+            ) : (
+              <AppPressable
+                onPress={() => openEdit(item.id)}
+                style={styles.rowHead}
+                accessibilityRole="button"
+              >
+                {head}
+              </AppPressable>
+            )}
             <View style={styles.rowTrail}>
               <Ionicons
                 name="chevron-forward"
                 size={18}
                 color={colors.textMuted}
               />
-              <Sortable.Handle style={styles.handleWrap}>
-                <View style={styles.handleHit} pointerEvents="none">
-                  <Ionicons name="menu" size={20} color={colors.textMuted} />
-                </View>
-              </Sortable.Handle>
+              {mode === 'sortable' ? (
+                <Sortable.Handle style={styles.handleWrap}>
+                  <View style={styles.handleHit} pointerEvents="none">
+                    <Ionicons name="menu" size={20} color={colors.textMuted} />
+                  </View>
+                </Sortable.Handle>
+              ) : (
+                <AppPressable
+                  onPress={() => {
+                    if (canReorder) setReorderActive(true);
+                  }}
+                  disabled={!canReorder}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel="Reorder accounts"
+                  style={styles.handleHit}
+                >
+                  <Ionicons
+                    name="menu"
+                    size={20}
+                    color={
+                      canReorder
+                        ? colors.textMuted
+                        : 'rgba(127, 139, 164, 0.45)'
+                    }
+                  />
+                </AppPressable>
+              )}
             </View>
           </View>
 
-          <Sortable.Touchable
-            onTap={() => openLedger(item.id)}
-            style={styles.metrics}
-          >
-            <View style={styles.metricRow}>
-              <View style={styles.metricCell}>
-                <Text style={styles.metricKey}>Start</Text>
-                <Text style={styles.metricVal} numberOfLines={1}>
-                  {startDate}
-                </Text>
-              </View>
-              <View style={styles.metricCell}>
-                <Text style={styles.metricKey}>Opening</Text>
-                <Text
-                  style={[
-                    styles.metricVal,
-                    styles.metricAmount,
-                    {
-                      color:
-                        moneyColorRoleForMinor(opening.minor) === 'positive'
-                          ? colors.moneyPositive
-                          : moneyColorRoleForMinor(opening.minor) === 'negative'
-                            ? colors.moneyNegative
-                            : colors.textPrimary,
-                    },
-                  ]}
-                  numberOfLines={1}
-                >
-                  {opening.text}
-                </Text>
-              </View>
-            </View>
-            <View style={styles.metricRow}>
-              <View style={styles.metricCell}>
-                <Text style={styles.metricKey}>Last txn</Text>
-                <Text style={styles.metricVal} numberOfLines={1}>
-                  {lastTxnDate}
-                </Text>
-              </View>
-              <View style={styles.metricCell}>
-                <Text style={styles.metricKey}>Current</Text>
-                <Text
-                  style={[
-                    styles.metricVal,
-                    styles.metricAmount,
-                    {
-                      color:
-                        moneyColorRoleForMinor(current.minor) === 'positive'
-                          ? colors.moneyPositive
-                          : moneyColorRoleForMinor(current.minor) === 'negative'
-                            ? colors.moneyNegative
-                            : colors.textPrimary,
-                    },
-                  ]}
-                  numberOfLines={1}
-                >
-                  {current.text}
-                </Text>
-              </View>
-            </View>
-          </Sortable.Touchable>
+          {mode === 'sortable' ? (
+            <Sortable.Touchable
+              onTap={() => openLedger(item.id)}
+              style={styles.metrics}
+            >
+              {metricsBody}
+            </Sortable.Touchable>
+          ) : (
+            <AppPressable
+              onPress={() => openLedger(item.id)}
+              style={styles.metrics}
+              accessibilityRole="button"
+            >
+              {metricsBody}
+            </AppPressable>
+          )}
         </View>
       );
     },
     [
+      accounts.length,
       amountDisplayFormat,
       balancesById,
+      busy,
       currencySymbol,
       dateDisplayFormat,
       lastTxnById,
       openEdit,
       openLedger,
     ],
+  );
+
+  const renderSortableItem = useCallback<SortableGridRenderItem<Account>>(
+    ({ item }) => renderAccountCard(item, 'sortable'),
+    [renderAccountCard],
+  );
+
+  const listEnter = FadeIn.duration(motionDuration.fade).easing(
+    motionEasing.enter,
+  );
+  const listExit = FadeOut.duration(motionDuration.fade).easing(
+    motionEasing.exit,
+  );
+  const doneEnter = SlideInDown.duration(motionDuration.fade).easing(
+    motionEasing.enter,
   );
 
   if (loading) {
@@ -353,7 +435,7 @@ export default function SettingsAccountsScreen() {
       />
 
       <Text style={styles.hint}>
-        A→Z and Z→A sort by account name. Drag ☰ for a custom order. Home shows
+        A→Z and Z→A sort by account name. Tap ☰ to reorder, then Done. Home shows
         accounts in the same order as this list.
       </Text>
 
@@ -376,27 +458,64 @@ export default function SettingsAccountsScreen() {
           showsVerticalScrollIndicator={false}
           removeClippedSubviews={false}
         >
-          <Sortable.Grid
-            columns={1}
-            data={accounts}
-            renderItem={renderItem}
-            keyExtractor={(item) => item.id}
-            rowGap={space[8]}
-            customHandle
-            sortEnabled={!busy}
-            strategy="insert"
-            reorderTriggerOrigin="center"
-            showDropIndicator
-            dropIndicatorStyle={styles.dropIndicator}
-            activeItemScale={1.04}
-            activeItemOpacity={1}
-            inactiveItemOpacity={0.55}
-            inactiveItemScale={0.98}
-            dragActivationDelay={120}
-            overDrag="vertical"
-            scrollableRef={scrollableRef}
-            onDragEnd={onDragEnd}
-          />
+          {reorderActive ? (
+            <Animated.View
+              key="accounts-sortable"
+              entering={listEnter}
+              exiting={listExit}
+            >
+              <Animated.View entering={doneEnter} style={styles.reorderBar}>
+                <Text style={styles.reorderHint} numberOfLines={1}>
+                  Drag ☰ to reorder
+                </Text>
+                <AppPressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Done reordering"
+                  onPress={() => setReorderActive(false)}
+                  style={({ pressed }) => [
+                    styles.doneBtn,
+                    pressed && styles.doneBtnPressed,
+                  ]}
+                >
+                  <Text style={styles.doneBtnText}>Done</Text>
+                </AppPressable>
+              </Animated.View>
+              <Sortable.Grid
+                columns={1}
+                data={accounts}
+                renderItem={renderSortableItem}
+                keyExtractor={(item) => item.id}
+                rowGap={space[8]}
+                customHandle
+                sortEnabled={!busy}
+                strategy="insert"
+                reorderTriggerOrigin="center"
+                showDropIndicator
+                dropIndicatorStyle={styles.dropIndicator}
+                activeItemScale={1.04}
+                activeItemOpacity={1}
+                inactiveItemOpacity={0.55}
+                inactiveItemScale={0.98}
+                dragActivationDelay={120}
+                overDrag="vertical"
+                scrollableRef={scrollableRef}
+                onDragEnd={onDragEnd}
+              />
+            </Animated.View>
+          ) : (
+            <Animated.View
+              key="accounts-static"
+              entering={listEnter}
+              exiting={listExit}
+              style={styles.staticList}
+            >
+              {accounts.map((item) => (
+                <View key={item.id}>
+                  {renderAccountCard(item, 'static')}
+                </View>
+              ))}
+            </Animated.View>
+          )}
         </Animated.ScrollView>
       )}
     </Screen>
@@ -414,6 +533,40 @@ const styles = StyleSheet.create({
   hint: {
     ...textStyles.subtext,
     marginBottom: space[12],
+  },
+  staticList: {
+    gap: space[8],
+  },
+  reorderBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space[10],
+    marginBottom: space[10],
+    paddingHorizontal: space[4],
+  },
+  reorderHint: {
+    flex: 1,
+    minWidth: 0,
+    fontFamily: fonts.medium,
+    fontSize: fontSize.sm,
+    color: colors.textMuted,
+  },
+  doneBtn: {
+    paddingHorizontal: space[12],
+    paddingVertical: space[6],
+    borderRadius: radii.pill,
+    borderWidth: 1.5,
+    borderColor: colors.primaryBright,
+    backgroundColor: colors.primarySoft,
+  },
+  doneBtnPressed: {
+    opacity: 0.75,
+  },
+  doneBtnText: {
+    fontFamily: fonts.semibold,
+    fontSize: fontSize.sm,
+    color: colors.primaryBright,
   },
   error: {
     fontFamily: fonts.medium,

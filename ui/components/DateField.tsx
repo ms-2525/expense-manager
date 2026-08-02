@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   StyleSheet,
   Text,
@@ -76,6 +76,15 @@ type DateFieldProps = {
   valueFontSize?: number;
   /** Overlay enter/exit — default sheet (slide up). */
   motionVariant?: OverlayMotionVariant;
+  /**
+   * Bump to open the sheet from outside (e.g. hero cell).
+   * Ignored while not editable.
+   */
+  openRequestId?: number;
+  /**
+   * Sheet only — no closed field chrome (hero / external trigger).
+   */
+  hideClosedField?: boolean;
   onChangeIso: (iso: string) => void;
 };
 
@@ -100,6 +109,8 @@ export function DateField({
   showIcon = true,
   valueFontSize,
   motionVariant = 'sheet',
+  openRequestId,
+  hideClosedField = false,
   onChangeIso,
 }: DateFieldProps) {
   const defaultStyles = useDefaultStyles('dark');
@@ -263,7 +274,7 @@ export function DateField({
     return localDateToIso(today);
   }
 
-  function openPicker() {
+  const openPicker = useCallback(() => {
     if (!editable) return;
     const startIso = valueIso || todayIsoLocal();
     setHighlightIso(startIso);
@@ -272,7 +283,15 @@ export function DateField({
     );
     setCalendarKey((k) => k + 1);
     setOpen(true);
-  }
+  }, [editable, valueIso, dateDisplayFormat]);
+
+  const prevOpenRequestId = useRef(openRequestId);
+  useEffect(() => {
+    if (openRequestId == null || openRequestId < 1) return;
+    if (prevOpenRequestId.current === openRequestId) return;
+    prevOpenRequestId.current = openRequestId;
+    openPicker();
+  }, [openRequestId, openPicker]);
 
   function cancelPicker() {
     setOpen(false);
@@ -337,45 +356,49 @@ export function DateField({
   return (
     <View
       style={[
-        fieldStyles.wrap,
-        compact && fieldStyles.wrapDense,
+        !hideClosedField && fieldStyles.wrap,
+        !hideClosedField && compact && fieldStyles.wrapDense,
         style,
       ]}
     >
-      <FieldLabel
-        label={label}
-        hint={titleHint}
-        hintBullet={titleHint != null && titleHint !== ''}
-        required={required}
-      />
-
-      <ClosedAffordanceField
-        accessibilityLabel={`${label}${displayText ? `, ${displayText}` : ''}`}
-        disabled={!editable}
-        onPress={openPicker}
-      >
-        {showIcon ? (
-          <FieldAffordanceWell
-            icon="calendar-outline"
-            side="left"
-            accentColor={accentColor}
-            accentSoft={accentSoft}
-            iconStyle={styles.calendarGlyph}
+      {!hideClosedField ? (
+        <>
+          <FieldLabel
+            label={label}
+            hint={titleHint}
+            hintBullet={titleHint != null && titleHint !== ''}
+            required={required}
           />
-        ) : null}
-        <View style={pickerSheetStyles.closedValue}>
-          <Text
-            style={[
-              pickerSheetStyles.closedValueText,
-              valueFontSize != null && { fontSize: valueFontSize },
-              !displayText && pickerSheetStyles.closedValueMuted,
-            ]}
-            numberOfLines={1}
+
+          <ClosedAffordanceField
+            accessibilityLabel={`${label}${displayText ? `, ${displayText}` : ''}`}
+            disabled={!editable}
+            onPress={openPicker}
           >
-            {displayText || placeholder}
-          </Text>
-        </View>
-      </ClosedAffordanceField>
+            {showIcon ? (
+              <FieldAffordanceWell
+                icon="calendar-outline"
+                side="left"
+                accentColor={accentColor}
+                accentSoft={accentSoft}
+                iconStyle={styles.calendarGlyph}
+              />
+            ) : null}
+            <View style={pickerSheetStyles.closedValue}>
+              <Text
+                style={[
+                  pickerSheetStyles.closedValueText,
+                  valueFontSize != null && { fontSize: valueFontSize },
+                  !displayText && pickerSheetStyles.closedValueMuted,
+                ]}
+                numberOfLines={1}
+              >
+                {displayText || placeholder}
+              </Text>
+            </View>
+          </ClosedAffordanceField>
+        </>
+      ) : null}
 
       <CenteredOverlay
         visible={open}

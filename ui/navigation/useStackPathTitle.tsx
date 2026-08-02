@@ -1,5 +1,5 @@
 /**
- * Sets the native stack header to a shared path title (breadcrumb).
+ * Sets the native stack header to the current screen title (last path hop).
  * Pass `null` / empty to leave the screen’s static layout title alone.
  */
 

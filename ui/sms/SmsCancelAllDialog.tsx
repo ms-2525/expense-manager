@@ -40,7 +40,7 @@ export function SmsCancelAllDialog({
           <SmsRescanStatusWord visibility="shown">Cancelled</SmsRescanStatusWord>
           {' messages will appear again. '}
           <SmsRescanStatusWord visibility="hidden">Added</SmsRescanStatusWord>
-          {' transactions will not show.'}
+          {' transactions never return. Soft refresh keeps cancelled hidden.'}
         </Text>
       }
       cancelLabel="Keep"

@@ -1,19 +1,54 @@
 import {
   assertCustomRange,
+  clampHomePeriodStateToBounds,
   customRangeDayCount,
   defaultHomePeriodState,
+  formatFinancialYearLabel,
   formatHomePeriodLabel,
+  fyStartYearFromYearMonth,
   homePeriodCanStep,
+  homePeriodCanStepInDirection,
   homePeriodModeTitle,
   homePeriodRange,
   homePeriodStateForMode,
+  homePeriodWindowOverlapsBounds,
   isoDateInHomeWindow,
   isoDateInInclusiveRange,
+  listFyStartYearsFromYearMonths,
   MAX_CUSTOM_SPAN_DAYS,
+  resolveHomePeriodDataBounds,
   resolveHomePeriodWindow,
   stepHomePeriod,
+  stepHomePeriodWithinBounds,
   type HomePeriodState,
 } from '../homePeriod';
+
+describe('financial year from year-month', () => {
+  it('maps months into April FY start years', () => {
+    expect(fyStartYearFromYearMonth('2026-03', 4)).toBe(2025);
+    expect(fyStartYearFromYearMonth('2026-04', 4)).toBe(2026);
+    expect(fyStartYearFromYearMonth('2026-12', 4)).toBe(2026);
+  });
+
+  it('respects custom FY start month', () => {
+    expect(fyStartYearFromYearMonth('2026-06', 7)).toBe(2025);
+    expect(fyStartYearFromYearMonth('2026-07', 7)).toBe(2026);
+  });
+
+  it('formats FY label', () => {
+    expect(formatFinancialYearLabel(2025, 4)).toBe('Apr 2025 to Mar 2026');
+    expect(formatFinancialYearLabel(2025, 7)).toBe('Jul 2025 to Jun 2026');
+  });
+
+  it('lists distinct FYs newest first', () => {
+    expect(
+      listFyStartYearsFromYearMonths(
+        ['2026-05', '2026-03', '2025-06', '2024-04'],
+        4,
+      ),
+    ).toEqual([2026, 2025, 2024]);
+  });
+});
 
 describe('homePeriodRange (legacy current-window)', () => {
   it('day is a single ISO date', () => {
@@ -358,5 +393,115 @@ describe('labels and titles', () => {
     expect(formatHomePeriodLabel(state, window, 'DD-MM-YYYY')).toBe(
       'August 2026',
     );
+  });
+});
+
+describe('home period data bounds', () => {
+  it('empty books → today only', () => {
+    expect(
+      resolveHomePeriodDataBounds({
+        openingAsOfDates: [],
+        transactionDates: [],
+        todayIso: '2026-08-03',
+      }),
+    ).toEqual({ minIso: '2026-08-03', maxIso: '2026-08-03' });
+  });
+
+  it('uses earliest opening / latest txn and never past today', () => {
+    expect(
+      resolveHomePeriodDataBounds({
+        openingAsOfDates: ['2025-01-15', '2024-06-01'],
+        transactionDates: ['2025-03-01', '2026-07-20'],
+        todayIso: '2026-08-03',
+      }),
+    ).toEqual({ minIso: '2024-06-01', maxIso: '2026-07-20' });
+  });
+
+  it('caps front at today when data is future-dated', () => {
+    expect(
+      resolveHomePeriodDataBounds({
+        openingAsOfDates: ['2026-01-01'],
+        transactionDates: ['2026-12-01'],
+        todayIso: '2026-08-03',
+      }),
+    ).toEqual({ minIso: '2026-01-01', maxIso: '2026-08-03' });
+  });
+
+  it('window overlap is inclusive on edges', () => {
+    const bounds = { minIso: '2026-01-01', maxIso: '2026-03-31' };
+    expect(
+      homePeriodWindowOverlapsBounds(
+        { bounded: true, startIso: '2026-03-01', endIso: '2026-03-31' },
+        bounds,
+      ),
+    ).toBe(true);
+    expect(
+      homePeriodWindowOverlapsBounds(
+        { bounded: true, startIso: '2026-04-01', endIso: '2026-04-30' },
+        bounds,
+      ),
+    ).toBe(false);
+    expect(
+      homePeriodWindowOverlapsBounds(
+        { bounded: true, startIso: '2025-12-01', endIso: '2025-12-31' },
+        bounds,
+      ),
+    ).toBe(false);
+  });
+
+  it('step forward stops at last data day', () => {
+    const bounds = { minIso: '2026-01-01', maxIso: '2026-08-01' };
+    const onMax: HomePeriodState = { mode: 'day', anchorIso: '2026-08-01' };
+    expect(stepHomePeriodWithinBounds(onMax, 1, bounds)).toEqual(onMax);
+    expect(homePeriodCanStepInDirection(onMax, 1, bounds)).toBe(false);
+    expect(homePeriodCanStepInDirection(onMax, -1, bounds)).toBe(true);
+  });
+
+  it('step backward stops at first data day', () => {
+    const bounds = { minIso: '2026-01-01', maxIso: '2026-08-01' };
+    const onMin: HomePeriodState = { mode: 'day', anchorIso: '2026-01-01' };
+    expect(stepHomePeriodWithinBounds(onMin, -1, bounds)).toEqual(onMin);
+    expect(homePeriodCanStepInDirection(onMin, -1, bounds)).toBe(false);
+    expect(stepHomePeriodWithinBounds(onMin, 1, bounds)).toEqual({
+      mode: 'day',
+      anchorIso: '2026-01-02',
+    });
+  });
+
+  it('month step allows a month that still overlaps books', () => {
+    const bounds = { minIso: '2026-01-15', maxIso: '2026-03-10' };
+    // February fully inside → ok; April starts after max → blocked
+    const feb: HomePeriodState = { mode: 'month', anchorIso: '2026-02-01' };
+    expect(homePeriodCanStepInDirection(feb, 1, bounds)).toBe(true);
+    const mar: HomePeriodState = { mode: 'month', anchorIso: '2026-03-01' };
+    // March overlaps (1–10), April does not
+    expect(homePeriodCanStepInDirection(mar, 1, bounds)).toBe(false);
+  });
+
+  it('clamps future month anchor back onto last data day', () => {
+    const bounds = { minIso: '2025-01-01', maxIso: '2026-07-20' };
+    const future: HomePeriodState = { mode: 'month', anchorIso: '2026-08-01' };
+    expect(clampHomePeriodStateToBounds(future, bounds)).toEqual({
+      mode: 'month',
+      anchorIso: '2026-07-20',
+    });
+  });
+
+  it('clamps custom range into bounds', () => {
+    const bounds = { minIso: '2026-02-01', maxIso: '2026-02-28' };
+    expect(
+      clampHomePeriodStateToBounds(
+        {
+          mode: 'custom',
+          startIso: '2026-01-01',
+          endIso: '2026-03-31',
+        },
+        bounds,
+      ),
+    ).toEqual({
+      mode: 'custom',
+      startIso: '2026-02-01',
+      endIso: '2026-02-28',
+    });
   });
 });

@@ -1,4 +1,4 @@
-import { Platform } from 'react-native';
+import { Platform, StatusBar } from 'react-native';
 import { initialWindowMetrics } from 'react-native-safe-area-context';
 
 import { layout, space } from '@/ui/theme/tokens';
@@ -18,6 +18,18 @@ const IOS_MIN_BOTTOM_LIFT = 8;
 export function resolvedBottomSafeInset(runtimeBottom: number): number {
   const initialBottom = initialWindowMetrics?.insets.bottom ?? 0;
   return Math.max(runtimeBottom, initialBottom);
+}
+
+/**
+ * Best-known top safe inset on the first frame.
+ * Same 0→status-bar flicker as bottom: content paints too high, then jumps down.
+ * Floor with launch metrics and Android `StatusBar.currentHeight`.
+ */
+export function resolvedTopSafeInset(runtimeTop: number): number {
+  const initialTop = initialWindowMetrics?.insets.top ?? 0;
+  const statusBar =
+    Platform.OS === 'android' ? (StatusBar.currentHeight ?? 0) : 0;
+  return Math.max(runtimeTop, initialTop, statusBar);
 }
 
 export function tabBarBottomLift(bottomInset: number): number {

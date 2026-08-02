@@ -1,18 +1,22 @@
 /**
- * Read-only transaction detail — mirrors TransactionForm field order + chrome.
+ * Read-only transaction detail — mirrors TransactionForm field order + Option A chrome.
  */
 
-import { useRouter, type Href } from 'expo-router';
+import { useNavigation, useRouter, type Href } from 'expo-router';
+import { useLayoutEffect } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { AppPressable } from '@/ui/components/AppPressable';
 
 import {
+  formatHmForDisplay,
   formatIsoForDisplay,
   type DateDisplayFormat,
   type TimeDisplayFormat,
 } from '@/domain/dates';
 import {
+  formatAmountFieldDisplay,
   formatBpAsPercent,
+  formatPercentLabel,
   formatSignedCashback,
   formatSignedMoneyMinor,
   minorToAmountInput,
@@ -21,22 +25,24 @@ import {
 } from '@/domain/money';
 import { transactionPrimaryAmountMinor } from '@/domain/transactions';
 import type { Transaction, TransactionType } from '@/storage/local';
-import { AmountField } from '@/ui/components/AmountField';
-import { DateField } from '@/ui/components/DateField';
 import { resolveAccountEmoji } from '@/ui/components/EmojiIcon';
 import { FieldLabel } from '@/ui/components/FieldLabel';
 import { LeadingEmoji } from '@/ui/components/LeadingEmoji';
 import { MultiSelectPillRow } from '@/ui/components/MultiSelectPillRow';
 import { SelectField, type SelectOption } from '@/ui/components/SelectField';
 import { Subtext } from '@/ui/components/Subtext';
-import { TextField } from '@/ui/components/TextField';
 import { RemarksField } from '@/ui/components/RemarksField';
-import { TimeField } from '@/ui/components/TimeField';
-import { Toggle } from '@/ui/components/Toggle';
-import { TransactionLinkField } from '@/ui/components/TransactionLinkField';
+import {
+  TransactionFieldGroup,
+  TransactionFormHero,
+  TransactionReconciledRow,
+  TransactionSmsBlock,
+  TransactionTypeHeaderWash,
+} from '@/ui/components/transactionFormChrome';
 import { transactionFormLayoutStyles as styles } from '@/ui/components/transactionFormLayoutStyles';
 import { ledgerKindLabel } from '@/ui/components/transactionLedgerRow';
 import { payeeLabelForType } from '@/ui/components/buildTransactionInput';
+import { TransactionLinkField } from '@/ui/components/TransactionLinkField';
 import type { LinkedChildDisplay } from '@/ui/hooks/useTransactionDetail';
 import { moneyColorRoleForSigned as moneyRole } from '@/ui/presentation';
 import { formatTransactionLinkLabel } from '@/ui/presentation/transactionLinkLabels';
@@ -89,16 +95,6 @@ function moneyTextColor(minor: number): string {
 function primaryAccountId(tx: Transaction): string | null {
   if (tx.type === 'income') return tx.inflowAccountId;
   return tx.outflowAccountId;
-}
-
-function accountDisplayLabel(
-  icon: string | null,
-  type: string | null,
-  name: string | null,
-): string | null {
-  const trimmed = name?.trim();
-  if (!trimmed) return null;
-  return `${resolveAccountEmoji(icon, type)} ${trimmed}`;
 }
 
 function masterDisplayLabel(
@@ -226,30 +222,51 @@ export function TransactionDetailView({
   attachmentUserId = null,
 }: TransactionDetailViewProps) {
   const router = useRouter();
+  const navigation = useNavigation();
   const flow =
     transaction.type === 'income'
       ? moneyFlow.income
       : transaction.type === 'expense'
         ? moneyFlow.expense
         : moneyFlow.transfer;
+  const tint = flow.screenTint;
+
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerStyle: { backgroundColor: 'transparent' },
+      headerShadowVisible: false,
+      headerBackground: () => <TransactionTypeHeaderWash tint={tint} />,
+    });
+  }, [navigation, tint]);
 
   const amountMinor = transactionPrimaryAmountMinor(transaction);
   const amountInput = minorToAmountInput(
     Math.abs(amountMinor),
     amountDisplayFormat,
   );
+  const amountFmt = formatAmountFieldDisplay(
+    amountInput,
+    amountDisplayFormat,
+  );
   const isTransfer = transaction.type === 'transfer';
   const accountId = primaryAccountId(transaction);
-  const accountLabel = accountDisplayLabel(
-    accountIcon,
-    accountType,
-    accountName,
-  );
+  const accountEmoji = accountName?.trim()
+    ? resolveAccountEmoji(accountIcon, accountType)
+    : null;
+  const transferToEmoji =
+    isTransfer && transferToName?.trim()
+      ? resolveAccountEmoji(transferToIcon, transferToType)
+      : null;
+
   const fromLabel = isTransfer
-    ? accountLabel
+    ? accountName?.trim()
+      ? `${resolveAccountEmoji(accountIcon, accountType)} ${accountName.trim()}`
+      : null
     : masterDisplayLabel(categoryIcon, categoryName);
   const toLabel = isTransfer
-    ? accountDisplayLabel(transferToIcon, transferToType, transferToName)
+    ? transferToName?.trim()
+      ? `${resolveAccountEmoji(transferToIcon, transferToType)} ${transferToName.trim()}`
+      : null
     : masterDisplayLabel(subcategoryIcon, subcategoryName);
   const modeLabel = masterDisplayLabel(paymentModeIcon, paymentModeName);
   const payeeLabel = masterDisplayLabel(payeeIcon, payeeName);
@@ -268,6 +285,13 @@ export function TransactionDetailView({
           amountDisplayFormat,
         )
       : null;
+
+  const cashbackDisplay =
+    cashbackBp > 0
+      ? liveCashback
+        ? `${formatPercentLabel(cashbackBp)}  ·  ${liveCashback.text}`
+        : formatBpAsPercent(cashbackBp)
+      : '';
 
   const linkedOriginalLabel = linkedOriginal
     ? formatTransactionLinkLabel(
@@ -288,24 +312,24 @@ export function TransactionDetailView({
     label: tagNames[index] ?? id,
   }));
 
+  const dateLabel = transaction.transactionDate
+    ? formatIsoForDisplay(transaction.transactionDate, dateDisplayFormat, {
+        withWeekday: false,
+      })
+    : '';
+  const timeLabel = formatHmForDisplay(
+    transaction.transactionTime,
+    timeDisplayFormat,
+  );
+
   return (
     <View style={styles.root}>
       <ScrollView
-        style={[styles.flex, { backgroundColor: flow.screenTint }]}
+        style={[styles.flex, { backgroundColor: tint }]}
         contentContainerStyle={styles.scroll}
         keyboardShouldPersistTaps="always"
         showsVerticalScrollIndicator={false}
       >
-        <SelectField
-          label="Account"
-          required
-          options={singleOption(accountId, accountLabel)}
-          value={accountId}
-          onChange={noop}
-          placeholder="Select account"
-          disabled
-        />
-
         <View style={styles.typeRow}>
           {TYPE_OPTIONS.map((opt) => {
             const selected = transaction.type === opt.key;
@@ -324,6 +348,7 @@ export function TransactionDetailView({
                     backgroundColor: chipFlow.soft,
                     borderColor: chipFlow.border,
                   },
+                  !selected && { opacity: 0.45 },
                 ]}
               >
                 <Text
@@ -339,211 +364,189 @@ export function TransactionDetailView({
           })}
         </View>
 
-        <View style={styles.pairWrap}>
-          <FieldLabel
-            label={isTransfer ? 'From' : 'Category'}
-            pairLabel={isTransfer ? 'To' : 'Subcategory'}
-            required
-          />
-          <View style={styles.pairChrome}>
-            <SelectField
-              hideLabel
-              embedded
-              dense
-              options={singleOption(
-                isTransfer ? accountId : transaction.categoryId,
-                fromLabel,
-              )}
-              value={isTransfer ? accountId : transaction.categoryId}
-              onChange={noop}
-              placeholder={isTransfer ? 'From' : 'Category'}
-              disabled
-            />
-            <View style={styles.pairDivider} />
-            <SelectField
-              hideLabel
-              embedded
-              dense
-              options={singleOption(
-                isTransfer
-                  ? transaction.inflowAccountId
-                  : transaction.subcategoryId,
-                toLabel,
-              )}
-              value={
-                isTransfer
-                  ? transaction.inflowAccountId
-                  : transaction.subcategoryId
-              }
-              onChange={noop}
-              placeholder={isTransfer ? 'To' : 'Subcategory'}
-              allowNone={!isTransfer}
-              noneLabel="None"
-              disabled
-            />
-          </View>
-        </View>
-
-        <AmountField
-          label="Amount"
-          required
-          value={amountInput}
-          amountDisplayFormat={amountDisplayFormat}
+        <TransactionFormHero
+          borderColor={flow.border}
+          softWash={flow.soft}
+          accentSolid={flow.solid}
+          amountDisplay={amountFmt.text}
+          amountEmpty={amountFmt.empty}
           currencySymbol={currencySymbol}
-          accentColor={flow.solid}
-          editable={false}
-          onChangeValue={noop}
-        />
-
-        <View style={styles.dateTimeRow}>
-          <DateField
-            label="Date"
-            required
-            compact
-            style={styles.dateCol}
-            valueIso={transaction.transactionDate}
-            dateDisplayFormat={dateDisplayFormat}
-            accentColor={flow.solid}
-            accentSoft={flow.soft}
-            editable={false}
-            onChangeIso={noop}
-          />
-          <TimeField
-            label="Time"
-            compact
-            style={styles.timeCol}
-            valueHm={transaction.transactionTime}
-            timeDisplayFormat={timeDisplayFormat}
-            accentColor={flow.solid}
-            accentSoft={flow.soft}
-            editable={false}
-            onChangeHm={noop}
-          />
-        </View>
-
-        <RemarksField
-          label="Remarks"
-          value={transaction.remarks ?? ''}
-          onChangeText={noop}
-          accountId={accountId}
-          categoryId={isTransfer ? null : transaction.categoryId}
-          placeholder="Notes…"
-          numberOfLines={4}
-          style={styles.remarks}
+          dateLabel={dateLabel}
+          timeLabel={timeLabel}
+          accountLabel={accountName?.trim() ?? ''}
+          accountEmoji={accountEmoji}
+          showTransferTo={isTransfer}
+          transferToLabel={transferToName?.trim() ?? ''}
+          transferToEmoji={transferToEmoji}
           editable={false}
         />
 
-        {transaction.smsBody ? (
-          <View style={styles.smsBox}>
-            <FieldLabel label="SMS" />
-            <Text style={styles.smsBody}>{transaction.smsBody}</Text>
-          </View>
-        ) : null}
-
-        <View style={styles.halfRow}>
-          <View style={styles.half}>
-            <SelectField
-              label="Payment mode"
-              options={singleOption(transaction.paymentModeId, modeLabel)}
-              value={transaction.paymentModeId}
-              onChange={noop}
-              allowNone
-              noneLabel="None"
-              disabled
+        <TransactionFieldGroup>
+          <View style={styles.fieldBlock}>
+            <FieldLabel
+              label={isTransfer ? 'From' : 'Category'}
+              pairLabel={isTransfer ? 'To' : 'Subcategory'}
+              required
             />
+            <View style={styles.pairChrome}>
+              <SelectField
+                hideLabel
+                embedded
+                dense
+                wrapValue
+                options={singleOption(
+                  isTransfer ? accountId : transaction.categoryId,
+                  fromLabel,
+                )}
+                value={isTransfer ? accountId : transaction.categoryId}
+                onChange={noop}
+                placeholder={isTransfer ? 'From' : 'Category'}
+                disabled
+              />
+              <View style={styles.pairDivider} />
+              <SelectField
+                hideLabel
+                embedded
+                dense
+                wrapValue
+                options={singleOption(
+                  isTransfer
+                    ? transaction.inflowAccountId
+                    : transaction.subcategoryId,
+                  toLabel,
+                )}
+                value={
+                  isTransfer
+                    ? transaction.inflowAccountId
+                    : transaction.subcategoryId
+                }
+                onChange={noop}
+                placeholder={isTransfer ? 'To' : 'Subcategory'}
+                allowNone={!isTransfer}
+                noneLabel="None"
+                disabled
+              />
+            </View>
           </View>
-          <View style={styles.half}>
-            <SelectField
-              label={payeeFieldLabel}
-              options={singleOption(transaction.payeeId, payeeLabel)}
-              value={transaction.payeeId}
-              onChange={noop}
-              allowNone
-              noneLabel="None"
-              disabled
-            />
-          </View>
-        </View>
+        </TransactionFieldGroup>
 
-        <MultiSelectPillRow
-          label="Tags"
-          options={tagOptions}
-          values={transaction.tagIds}
-          onChange={noop}
-          disabled
-          sheetTitle="Tags"
-          chooseLabel="Choose tags"
-          accentColor={flow.solid}
-          accentSoft={flow.soft}
-        />
+        <TransactionFieldGroup>
+          <RemarksField
+            label="Remarks"
+            value={transaction.remarks ?? ''}
+            onChangeText={noop}
+            accountId={accountId}
+            categoryId={isTransfer ? null : transaction.categoryId}
+            placeholder="Notes…"
+            numberOfLines={4}
+            style={styles.remarks}
+            editable={false}
+            containerStyle={{ marginBottom: 0 }}
+          />
+        </TransactionFieldGroup>
 
-        {!isTransfer ? (
-          <View style={styles.cashbackBlock}>
-            <TextField
-              label="Cashback %"
-              hint={
-                liveCashback ? `Cashback Amt: ${liveCashback.text}` : undefined
-              }
-              hintBullet={liveCashback != null}
-              hintColor={
-                liveCashback
-                  ? liveCashback.positive
-                    ? colors.moneyPositive
-                    : colors.moneyNegative
-                  : undefined
-              }
-              value={
-                cashbackBp > 0 ? formatBpAsPercent(cashbackBp) : ''
-              }
-              onChangeText={noop}
-              placeholder="e.g. 1.75"
-              editable={false}
-              suffix="%"
-              dense
-              containerStyle={styles.cashbackField}
-            />
-          </View>
-        ) : null}
-
-        <TransactionLinkField
-          readOnly
-          linkedTransactionId={transaction.linkedTransactionId}
-          linkedTransactionLabel={linkedOriginalLabel}
-          onChange={noop}
-          onOpenLinked={
-            linkedOriginal
-              ? () =>
-                  router.push(
-                    `/transactions/${linkedOriginal.id}` as Href,
-                  )
-              : undefined
-          }
-          excludeTransactionId={transaction.id}
-          currencySymbol={currencySymbol}
-          dateDisplayFormat={dateDisplayFormat}
-          amountDisplayFormat={amountDisplayFormat}
-        />
-
-        <View style={styles.reconcileRow}>
-          <View style={styles.reconcileLabel}>
-            <FieldLabel label="Matched to statement" />
-          </View>
-          <Toggle
-            value={transaction.isReconciled}
-            onValueChange={noop}
+        <TransactionFieldGroup>
+          <SelectField
+            label="Payment mode"
+            dense
+            wrapValue
+            options={singleOption(transaction.paymentModeId, modeLabel)}
+            value={transaction.paymentModeId}
+            onChange={noop}
+            allowNone
+            noneLabel="None"
             disabled
           />
-        </View>
-
-        {attachmentUserId ? (
-          <AttachmentReadSection
-            userId={attachmentUserId}
-            transactionId={transaction.id}
+          <SelectField
+            label={payeeFieldLabel}
+            dense
+            wrapValue
+            options={singleOption(transaction.payeeId, payeeLabel)}
+            value={transaction.payeeId}
+            onChange={noop}
+            allowNone
+            noneLabel="None"
+            disabled
           />
+          <MultiSelectPillRow
+            label="Tags"
+            presentation="chips"
+            dense
+            options={tagOptions}
+            values={transaction.tagIds}
+            onChange={noop}
+            disabled
+            sheetTitle="Tags"
+            chooseLabel="Choose tags"
+            accentColor={flow.solid}
+            accentSoft={flow.soft}
+          />
+        </TransactionFieldGroup>
+
+        <TransactionFieldGroup>
+          {!isTransfer ? (
+            <SelectField
+              label="Cashback %"
+              dense
+              wrapValue
+              options={
+                cashbackDisplay
+                  ? [{ value: 'cashback', label: cashbackDisplay }]
+                  : []
+              }
+              value={cashbackDisplay ? 'cashback' : null}
+              onChange={noop}
+              allowNone
+              noneLabel="None"
+              disabled
+            />
+          ) : null}
+
+          <TransactionLinkField
+            dense
+            readOnly
+            linkedTransactionId={transaction.linkedTransactionId}
+            linkedTransactionLabel={linkedOriginalLabel}
+            onChange={noop}
+            onOpenLinked={
+              linkedOriginal
+                ? () =>
+                    router.push(
+                      `/transactions/${linkedOriginal.id}` as Href,
+                    )
+                : undefined
+            }
+            excludeTransactionId={transaction.id}
+            currencySymbol={currencySymbol}
+            dateDisplayFormat={dateDisplayFormat}
+            amountDisplayFormat={amountDisplayFormat}
+          />
+
+          {attachmentUserId ? (
+            <AttachmentReadSection
+              dense
+              userId={attachmentUserId}
+              transactionId={transaction.id}
+            />
+          ) : null}
+        </TransactionFieldGroup>
+
+        {transaction.smsBody ? (
+          <TransactionFieldGroup>
+            <TransactionSmsBlock body={transaction.smsBody} />
+          </TransactionFieldGroup>
         ) : null}
 
+        <TransactionFieldGroup>
+          <TransactionReconciledRow
+            value={transaction.isReconciled}
+            readOnly
+            onChange={noop}
+          />
+        </TransactionFieldGroup>
+
         {linkedChildren.length > 0 ? (
-          <View>
+          <TransactionFieldGroup>
             <FieldLabel label="Linked transactions" />
             <View style={styles.linkedList}>
               {linkedChildren.map((child) => (
@@ -561,7 +564,7 @@ export function TransactionDetailView({
                 />
               ))}
             </View>
-          </View>
+          </TransactionFieldGroup>
         ) : null}
       </ScrollView>
     </View>

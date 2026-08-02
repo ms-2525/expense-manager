@@ -4,14 +4,7 @@
 
 import { format, parseISO } from 'date-fns';
 import { memo, useCallback, useState } from 'react';
-import {
-  LayoutAnimation,
-  Platform,
-  StyleSheet,
-  Text,
-  UIManager,
-  View,
-} from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { AppPressable } from '@/ui/components/AppPressable';
 
 import { accountLabelForHome, isMessageDateFarFromReceived } from '@/domain/sms';
@@ -49,19 +42,6 @@ type SmsCandidateCardProps = {
   /** Flatten bottom corners when action footer is attached below. */
   footerAttached?: boolean;
 };
-
-if (
-  Platform.OS === 'android' &&
-  UIManager.setLayoutAnimationEnabledExperimental
-) {
-  UIManager.setLayoutAnimationEnabledExperimental(true);
-}
-
-const EXPAND_ANIMATION = LayoutAnimation.create(
-  180,
-  LayoutAnimation.Types.easeInEaseOut,
-  LayoutAnimation.Properties.opacity,
-);
 
 function accountForPill(
   match: SmsCandidate['accountMatch'],
@@ -109,8 +89,9 @@ export const SmsCandidateCard = memo(function SmsCandidateCard({
 }: SmsCandidateCardProps) {
   const [expanded, setExpanded] = useState(false);
 
+  // Instant expand — LayoutAnimation here was a common source of list jank
+  // (JS-thread layout thrash on Android during scroll/tap).
   const toggleExpand = useCallback(() => {
-    LayoutAnimation.configureNext(EXPAND_ANIMATION);
     setExpanded((v) => !v);
   }, []);
   const type = candidate.typeGuess as TransactionType;

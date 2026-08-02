@@ -1,11 +1,10 @@
 import { useRouter, type Href } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import {
   ActivityIndicator,
   Platform,
   ScrollView,
   Text,
-  useWindowDimensions,
   View,
 } from 'react-native';
 import { AppPressable } from '@/ui/components/AppPressable';
@@ -30,29 +29,24 @@ import {
   useHomeOverview,
 } from '@/ui/hooks/useHomeOverview';
 import { moneyColorRoleForMinor } from '@/ui/presentation';
-import {
-  HOME_SCREEN_PAD,
-  HOME_WIDGET_GAP,
-  homeScreenStyles as styles,
-} from '@/ui/screens/homeScreenStyles';
+import { homeScreenStyles as styles } from '@/ui/screens/homeScreenStyles';
 import { colors } from '@/ui/theme/tokens';
-
-const WIDGET_GAP = HOME_WIDGET_GAP;
-const SCREEN_PAD = HOME_SCREEN_PAD;
 
 export default function HomeScreen() {
   const tabBarScrollPad = useTabBarScrollPadding();
   const router = useRouter();
-  const { width: windowWidth } = useWindowDimensions();
-  const pageWidth = windowWidth - SCREEN_PAD * 2;
-  const widgetWidth = (pageWidth - WIDGET_GAP) / 2;
-
+  /**
+   * Page width must match the horizontal ScrollView viewport exactly
+   * (Screen pad + safe area) so pages do not bleed into each other.
+   */
+  const [pageWidth, setPageWidth] = useState(0);
   const [widgetPage, setWidgetPage] = useState(0);
 
   const {
     balances,
     periodStatsByAccountId,
-    widgets,
+    summaryPages,
+    periodKey,
     lastTxnById,
     currencySymbol,
     dateDisplayFormat,
@@ -62,19 +56,14 @@ export default function HomeScreen() {
     selectMode,
     stepPeriod,
     setCustomRange,
+    dataBounds,
+    canStepBack,
+    canStepForward,
     loading,
     hasLoadedOnce,
     error,
     reload,
   } = useHomeOverview();
-
-  const widgetPages = useMemo(() => {
-    const pages: (typeof widgets)[] = [];
-    for (let i = 0; i < widgets.length; i += 2) {
-      pages.push(widgets.slice(i, i + 2));
-    }
-    return pages;
-  }, [widgets]);
 
   return (
     <Screen edges={['top', 'left', 'right']}>
@@ -125,12 +114,15 @@ export default function HomeScreen() {
             period={period}
             periodLabel={periodLabel}
             dateDisplayFormat={dateDisplayFormat}
+            dataBounds={dataBounds}
+            canStepBack={canStepBack}
+            canStepForward={canStepForward}
             onSelectMode={selectMode}
             onStep={stepPeriod}
             onCustomRange={setCustomRange}
           />
 
-          {/* Summary widgets — 2 per page, swipe for more. */}
+          {/* Summary — one full-width card per page (balances · period flow). */}
           {balances.length > 0 ? (
             <View style={styles.widgetBlock}>
               <ScrollView
@@ -139,62 +131,98 @@ export default function HomeScreen() {
                 showsHorizontalScrollIndicator={false}
                 decelerationRate="fast"
                 nestedScrollEnabled
+                style={styles.widgetPager}
+                onLayout={(e) => {
+                  const w = e.nativeEvent.layout.width;
+                  if (w > 0 && Math.abs(w - pageWidth) > 0.5) {
+                    setPageWidth(w);
+                  }
+                }}
                 onMomentumScrollEnd={(e) => {
+                  if (pageWidth <= 0) return;
                   const x = e.nativeEvent.contentOffset.x;
                   const page = Math.round(x / pageWidth);
                   setWidgetPage(
-                    Math.max(0, Math.min(page, widgetPages.length - 1)),
+                    Math.max(0, Math.min(page, summaryPages.length - 1)),
                   );
                 }}
               >
-                {widgetPages.map((pair, pageIndex) => (
-                  <View
-                    key={`page-${pageIndex}`}
-                    style={[styles.widgetPage, { width: pageWidth }]}
-                  >
-                    {pair.map((w) => {
-                      const formatted = formatMoneyMinor(
-                        w.amountMinor,
-                        currencySymbol,
-                        amountDisplayFormat,
-                      );
-                      return (
-                        <View
-                          key={w.id}
-                          style={[styles.widget, { width: widgetWidth }]}
-                        >
-                          <Text style={styles.widgetLabel} numberOfLines={1}>
-                            {w.label}
-                          </Text>
-                          <Text
-                            style={[
-                              styles.widgetValue,
-                              {
-                                color: moneyColor(
-                                  moneyColorRoleForMinor(w.amountMinor),
-                                ),
-                              },
-                            ]}
-                            numberOfLines={1}
-                            adjustsFontSizeToFit
-                            minimumFontScale={0.55}
-                          >
-                            {formatted.text}
-                          </Text>
-                          <Text style={styles.widgetHint} numberOfLines={1}>
-                            {w.hint}
-                          </Text>
+                {pageWidth > 0
+                  ? summaryPages.map((page) => (
+                      <View
+                        key={`${periodKey}:${page.id}`}
+                        style={[styles.widgetPage, { width: pageWidth }]}
+                      >
+                        <View style={styles.widgetCard}>
+                          {page.stats.map((stat) => {
+                            const formatted = formatMoneyMinor(
+                              stat.amountMinor,
+                              currencySymbol,
+                              amountDisplayFormat,
+                            );
+                            const amountRole =
+                              stat.amountTone ??
+                              moneyColorRoleForMinor(stat.amountMinor);
+                            let subLabel: string | null = null;
+                            if (
+                              stat.subCount != null &&
+                              stat.subCountKind === 'account'
+                            ) {
+                              subLabel =
+                                stat.subCount === 1
+                                  ? '1 account'
+                                  : `${stat.subCount} accounts`;
+                            } else if (
+                              stat.subCount != null &&
+                              stat.subCountKind === 'txn'
+                            ) {
+                              subLabel =
+                                stat.subCount === 1
+                                  ? '1 txn'
+                                  : `${stat.subCount} txns`;
+                            }
+                            return (
+                              <View key={stat.id} style={styles.widgetStat}>
+                                <View style={styles.widgetTitleRow}>
+                                  <Text
+                                    style={styles.widgetLabel}
+                                    numberOfLines={1}
+                                  >
+                                    {stat.label}
+                                  </Text>
+                                </View>
+                                <Text
+                                  style={[
+                                    styles.widgetValue,
+                                    { color: moneyColor(amountRole) },
+                                  ]}
+                                  numberOfLines={1}
+                                  adjustsFontSizeToFit
+                                  minimumFontScale={0.5}
+                                >
+                                  {formatted.text}
+                                </Text>
+                                {subLabel ? (
+                                  <Text
+                                    style={styles.widgetTxnCount}
+                                    numberOfLines={1}
+                                  >
+                                    {subLabel}
+                                  </Text>
+                                ) : null}
+                              </View>
+                            );
+                          })}
                         </View>
-                      );
-                    })}
-                  </View>
-                ))}
+                      </View>
+                    ))
+                  : null}
               </ScrollView>
-              {widgetPages.length > 1 ? (
+              {summaryPages.length > 1 ? (
                 <View style={styles.dots}>
-                  {widgetPages.map((_, i) => (
+                  {summaryPages.map((page, i) => (
                     <View
-                      key={`dot-${i}`}
+                      key={page.id}
                       style={[
                         styles.dot,
                         i === widgetPage && styles.dotActive,
@@ -219,14 +247,16 @@ export default function HomeScreen() {
               onAction={() => router.push('/accounts/new')}
             />
           ) : (
-            <View style={styles.stack}>
-              {balances.map(({ account, balance }, index) => {
-                const stats =
-                  periodStatsByAccountId.get(account.id) ??
-                  emptyLedgerPeriodTotals();
-                return (
-                  <MotionView key={account.id} index={index}>
+            // One section fade — not staggered per-card (multi-row enter feels laggy).
+            <MotionView>
+              <View style={styles.stack}>
+                {balances.map(({ account, balance }) => {
+                  const stats =
+                    periodStatsByAccountId.get(account.id) ??
+                    emptyLedgerPeriodTotals();
+                  return (
                     <AccountCard
+                      key={account.id}
                       account={account}
                       balanceMinor={balance}
                       currencySymbol={currencySymbol}
@@ -250,10 +280,10 @@ export default function HomeScreen() {
                         )
                       }
                     />
-                  </MotionView>
-                );
-              })}
-            </View>
+                  );
+                })}
+              </View>
+            </MotionView>
           )}
         </ScrollView>
       )}

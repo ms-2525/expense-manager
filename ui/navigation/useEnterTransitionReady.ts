@@ -1,16 +1,16 @@
 /**
  * Gates screen *content* until the navigator finishes animating in.
  *
- * Native stack transitions (esp. `slide_from_bottom`) start as soon as the
+ * Native stack transitions (esp. sheet `fade_from_bottom`) start as soon as the
  * route mounts. Showing a spinner, running SQLite, or mounting a heavy form
- * during the slide either chops the animation or feels mid-slide busy.
+ * during the enter either chops the animation or feels mid-transition busy.
  *
  * Pattern:
  * - While `false`: blank shell only; do not start heavy work yet.
  * - When `true`: load data / show spinner / mount form.
  *
  * Waits for the longer of InteractionManager settle and the sheet duration so
- * we do not paint content on the last frames of the native slide.
+ * we do not paint content on the last frames of the native enter.
  */
 
 import { useEffect, useState } from 'react';

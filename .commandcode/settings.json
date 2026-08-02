@@ -3,7 +3,10 @@
     "allow": [
       "Shell(npx jest --config jest.config.js domain/analysis/__tests__/analysis.test.ts --no-coverage 2>&1)",
       "Shell(npx jest --no-coverage domain/analysis/__tests__/analysis.test.ts 2>&1)",
-      "Shell(npx tsc --noEmit 2 >& 1)"
+      "Shell(npx tsc --noEmit 2 >& 1)",
+      "Shell(npx tsc --noEmit 2>&1)",
+      "Shell(npx jest --no-coverage 2>&1)",
+      "Shell(findstr:*)"
     ],
     "deny": [],
     "defaultMode": "default"

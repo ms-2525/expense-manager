@@ -1,4 +1,9 @@
-import type { SmsAccountChip, SmsKeywordGroups } from '@/domain/sms';
+import type {
+  DuplicateLedgerRow,
+  SmsAccountChip,
+  SmsKeywordGroups,
+} from '@/domain/sms';
+import { transactionPrimaryAmountMinor } from '@/domain/transactions';
 import type { AppDatabase } from '@/storage/local/db';
 import {
   getSmsHelperSettings,
@@ -7,6 +12,7 @@ import {
   listSmsFingerprints,
   listAllTransactions,
   type Account,
+  type Transaction,
 } from '@/storage/local';
 
 export type SmsParseContext = {
@@ -14,12 +20,25 @@ export type SmsParseContext = {
   accounts: SmsAccountChip[];
   fingerprintStates: Record<string, 'cancelled' | 'added'>;
   accountKeywordCounts: Record<string, number>;
-  ledgerDuplicates: {
-    transactionDate: string;
-    amountMinor: number;
-    accountId: string | null;
-  }[];
+  ledgerDuplicates: DuplicateLedgerRow[];
 };
+
+/** Map a ledger transaction into one duplicate-compare row (PRD §6.7). */
+export function toLedgerDuplicateRow(txn: Transaction): DuplicateLedgerRow {
+  const amountMinor = Math.abs(
+    Number(transactionPrimaryAmountMinor(txn)) || 0,
+  );
+  const accountIds = [
+    txn.outflowAccountId,
+    txn.inflowAccountId,
+  ].filter((id): id is string => !!id);
+  return {
+    transactionDate: txn.transactionDate,
+    amountMinor,
+    accountId: accountIds[0] ?? null,
+    accountIds,
+  };
+}
 
 function toDomainKeywords(
   settings: Awaited<ReturnType<typeof getSmsHelperSettings>>,
@@ -82,15 +101,7 @@ export async function loadSmsParseContext(
     fingerprintStates[fp.fingerprint] = fp.state;
   }
 
-  const ledgerDuplicates = ledger.map((txn) => ({
-    transactionDate: txn.transactionDate,
-    amountMinor: Math.abs(
-      txn.incomeAmountMinor ||
-        txn.expenseAmountMinor ||
-        txn.transferAmountMinor,
-    ),
-    accountId: txn.outflowAccountId ?? txn.inflowAccountId,
-  }));
+  const ledgerDuplicates = ledger.map(toLedgerDuplicateRow);
 
   return {
     keywords: toDomainKeywords(settings),

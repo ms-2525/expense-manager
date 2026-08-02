@@ -235,6 +235,7 @@ describe('parseSmsMessage pipeline', () => {
           transactionDate: '2026-07-31',
           amountMinor: 129900,
           accountId: 'acct-hdfc',
+          accountIds: ['acct-hdfc'],
         },
       ],
     });
@@ -255,6 +256,7 @@ describe('parseSmsMessage pipeline', () => {
           transactionDate: '2026-07-30',
           amountMinor: 45000,
           accountId: 'acct-other',
+          accountIds: ['acct-other'],
         },
       ],
     });
@@ -337,10 +339,84 @@ describe('duplicate helper', () => {
             transactionDate: '2026-07-31',
             amountMinor: 129900,
             accountId: 'acct-hdfc',
+            accountIds: ['acct-hdfc'],
           },
         ],
         [],
       ),
     ).toBe(true);
+  });
+
+  it('matches income on inflow account when unique chip is that account', () => {
+    expect(
+      isPossibleDuplicate(
+        {
+          transactionDate: '2026-07-31',
+          amountMinor: 500000,
+          accountMatch: {
+            kind: 'unique',
+            matchedAccountIds: ['acct-hdfc'],
+          },
+        },
+        [
+          {
+            transactionDate: '2026-07-31',
+            amountMinor: 500000,
+            // Primary id historically outflow-first; income only has inflow.
+            accountId: 'acct-hdfc',
+            accountIds: ['acct-hdfc'],
+          },
+        ],
+        [],
+      ),
+    ).toBe(true);
+  });
+
+  it('matches transfer when candidate account is the inflow leg', () => {
+    expect(
+      isPossibleDuplicate(
+        {
+          transactionDate: '2026-07-31',
+          amountMinor: 10000,
+          accountMatch: {
+            kind: 'unique',
+            matchedAccountIds: ['acct-cash'],
+          },
+        },
+        [
+          {
+            transactionDate: '2026-07-31',
+            amountMinor: 10000,
+            accountId: 'acct-hdfc',
+            accountIds: ['acct-hdfc', 'acct-cash'],
+          },
+        ],
+        [],
+      ),
+    ).toBe(true);
+  });
+
+  it('does not flag when unique account differs from ledger accounts', () => {
+    expect(
+      isPossibleDuplicate(
+        {
+          transactionDate: '2026-07-31',
+          amountMinor: 129900,
+          accountMatch: {
+            kind: 'unique',
+            matchedAccountIds: ['acct-hdfc'],
+          },
+        },
+        [
+          {
+            transactionDate: '2026-07-31',
+            amountMinor: 129900,
+            accountId: 'acct-other',
+            accountIds: ['acct-other'],
+          },
+        ],
+        [],
+      ),
+    ).toBe(false);
   });
 });

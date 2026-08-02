@@ -3,7 +3,7 @@
  * Canonical chrome shared by account ledger and Global Transactions tab.
  */
 
-import { StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 
 import {
   type AmountDisplayFormat,
@@ -76,19 +76,40 @@ const styles = StyleSheet.create({
   },
   dayPill: {
     flexShrink: 1,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.primarySoft,
     borderRadius: radii.pill,
-    paddingHorizontal: space[10],
-    paddingVertical: space[4],
+    paddingHorizontal: space[12],
+    paddingVertical: space[6],
     borderWidth: 1,
-    borderColor: colors.strokeStrong,
+    borderColor: colors.primaryGlow,
     // Wider so "31-Jul-2026 · Fri" fits without clipping the weekday.
     maxWidth: '62%',
+    // Soft blue glow — stronger on iOS (colored shadow); Android uses rim + elevation.
+    ...Platform.select({
+      ios: {
+        shadowColor: colors.primaryBright,
+        shadowOffset: { width: 0, height: 0 },
+        shadowOpacity: 0.55,
+        shadowRadius: 8,
+      },
+      android: {
+        elevation: 3,
+        // Colored halo substitute — elevation alone is neutral grey.
+        borderColor: 'rgba(61, 130, 255, 0.55)',
+        backgroundColor: 'rgba(28, 108, 255, 0.22)',
+      },
+      default: {
+        shadowColor: colors.primaryBright,
+        shadowOffset: { width: 0, height: 0 },
+        shadowOpacity: 0.4,
+        shadowRadius: 6,
+      },
+    }),
   },
   dayTitle: {
     fontFamily: fonts.semibold,
-    fontSize: Math.round(fontSize.xs * 1.15),
-    color: colors.textSoft,
+    fontSize: Math.round(fontSize.xs * 1.15) + 2,
+    color: colors.textPrimary,
     includeFontPadding: false,
   },
   dayHeaderBridge: {

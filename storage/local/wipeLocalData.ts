@@ -6,6 +6,7 @@
 
 import * as FileSystem from 'expo-file-system/legacy';
 
+import { clearAccountLedgerMemoryCache } from './accountLedgerMemoryCache';
 import { ensureSystemAccountTypes } from './accountTypes';
 import { ATTACHMENTS_DIR } from './attachments';
 import type { AppDatabase } from './dbWrite';
@@ -108,4 +109,5 @@ export async function wipeAllLocalUserData(
   await ensureStarterMasters(db, userId);
   await ensureSmsHelperStore(db, userId);
   await clearAttachmentFiles();
+  clearAccountLedgerMemoryCache();
 }

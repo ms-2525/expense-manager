@@ -1,124 +1,85 @@
+import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
-import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
+import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
+import { GradientSurface } from '@/ui/components/GradientSurface';
+import { MoneyText } from '@/ui/components/MoneyText';
+import { Subtext } from '@/ui/components/Subtext';
+import { colors, fonts, fontSize, space, textStyles } from '@/ui/theme/tokens';
 
 type Props = {
   visible: boolean;
   title: string;
   subtitle: string;
-  transactions: { title: string; sub?: string; amt: number; date?: string }[];
+  currencySymbol: string;
+  amountDisplayFormat: string;
+  transactions: { title: string; sub?: string; amt: number }[];
   onClose: () => void;
 };
 
-export function AnalysisTransactionSheet({ visible, title, subtitle, transactions, onClose }: Props) {
-  if (!visible) return null;
+export function AnalysisTransactionSheet({
+  visible, title, subtitle, currencySymbol, amountDisplayFormat, transactions, onClose,
+}: Props) {
   return (
-    <View style={styles.backdrop}>
-      <View style={styles.sheet}>
-        <View style={styles.handle} />
-        <View style={styles.head}>
-          <Text style={styles.sheetTitle}>{title}</Text>
-          <Text style={styles.sheetSub}>{subtitle}</Text>
-        </View>
-        <View style={styles.body}>
-          {transactions.length === 0 ? (
-            <Text style={styles.empty}>No transactions found for this selection.</Text>
-          ) : (
-            transactions.map((t, i) => (
-              <View key={i} style={[styles.row, i < transactions.length - 1 && styles.rowBorder]}>
-                <View style={styles.rowMeta}>
-                  <Text style={styles.rowTitle}>{t.title}</Text>
-                  {t.sub ? <Text style={styles.rowSub}>{t.sub}{t.date ? ` · ${t.date}` : ''}</Text> : null}
-                </View>
-                <Text style={[styles.rowAmt, { color: t.amt < 0 ? colors.moneyNegative : colors.moneyPositive }]}>
-                  {t.amt < 0 ? '−₹' : '+₹'}{Math.abs(t.amt).toLocaleString('en-IN')}
-                </Text>
+    <CenteredOverlay
+      visible={visible}
+      onDismiss={onClose}
+      motionVariant="sheet"
+    >
+      <Text style={selectSheetStyles.sheetTitle}>{title}</Text>
+      <Subtext>{subtitle}</Subtext>
+
+      <View style={selectSheetStyles.listGap}>
+        {transactions.length === 0 ? (
+          <Text style={selectSheetStyles.emptyText}>No transactions found for this selection.</Text>
+        ) : (
+          transactions.map((t, i) => (
+            <View key={i} style={[selectSheetStyles.txnRow, i < transactions.length - 1 && selectSheetStyles.txnBorder]}>
+              <View style={selectSheetStyles.txnMeta}>
+                <Text style={selectSheetStyles.txnTitle}>{t.title || '—'}</Text>
+                {t.sub ? <Subtext>{t.sub}</Subtext> : null}
               </View>
-            ))
-          )}
-        </View>
+              <MoneyText
+                minor={t.amt}
+                currencySymbol={currencySymbol}
+                amountDisplayFormat={amountDisplayFormat as any}
+                size="md"
+                numberOfLines={1}
+              />
+            </View>
+          ))
+        )}
       </View>
-    </View>
+    </CenteredOverlay>
   );
 }
 
-const styles = StyleSheet.create({
-  backdrop: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: colors.dialogBackdrop,
-    zIndex: 20,
-    justifyContent: 'flex-end',
-  },
-  sheet: {
-    backgroundColor: colors.backgroundElevated,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    borderWidth: 1,
-    borderBottomWidth: 0,
-    borderColor: colors.strokeStrong,
-    maxHeight: '62%',
-  },
-  handle: {
-    width: 40,
-    height: 4,
-    borderRadius: 999,
-    backgroundColor: colors.strokeStrong,
-    alignSelf: 'center',
-    marginTop: space[10],
-    marginBottom: space[6],
-  },
-  head: {
-    paddingHorizontal: space[16],
-    paddingBottom: space[10],
-    borderBottomWidth: 1,
-    borderBottomColor: colors.stroke,
-  },
+const selectSheetStyles = StyleSheet.create({
   sheetTitle: {
     fontFamily: fonts.bold,
-    fontSize: 15,
+    fontSize: fontSize.xl,
     color: colors.textPrimary,
+    marginBottom: space[4],
   },
-  sheetSub: {
+  listGap: { marginTop: space[12], gap: 0 },
+  emptyText: {
     fontFamily: fonts.regular,
-    fontSize: fontSize['2xs'],
-    color: colors.textMuted,
-    marginTop: space[4],
-  },
-  body: {
-    padding: space[16],
-  },
-  empty: {
-    fontFamily: fonts.regular,
-    fontSize: fontSize.sm,
+    fontSize: fontSize.base,
     color: colors.textMuted,
     textAlign: 'center',
     paddingVertical: space[24],
   },
-  row: {
+  txnRow: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: space[12],
     gap: space[10],
   },
-  rowBorder: {
-    borderBottomWidth: 1,
-    borderBottomColor: colors.stroke,
-  },
-  rowMeta: {
-    flex: 1,
-  },
-  rowTitle: {
+  txnBorder: { borderBottomWidth: 1, borderBottomColor: colors.stroke },
+  txnMeta: { flex: 1, minWidth: 0 },
+  txnTitle: {
     fontFamily: fonts.bold,
-    fontSize: fontSize.md,
+    fontSize: fontSize.base,
     color: colors.textPrimary,
-  },
-  rowSub: {
-    fontFamily: fonts.regular,
-    fontSize: fontSize['2xs'],
-    color: colors.textMuted,
-    marginTop: 2,
-  },
-  rowAmt: {
-    fontFamily: fonts.extrabold,
-    fontSize: fontSize.md,
+    marginBottom: 2,
   },
 });

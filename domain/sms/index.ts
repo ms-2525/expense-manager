@@ -8,7 +8,7 @@ export {
   bodyMatchesAnyKeyword,
   classifySmsType,
 } from './keywordGate';
-export { isPossibleDuplicate } from './duplicate';
+export { isPossibleDuplicate, withPossibleDuplicateFlags } from './duplicate';
 export {
   matchesAccountInboxScope,
   matchesHomeInboxScope,

@@ -54,6 +54,12 @@ export type MasterEditorModalProps = {
   /** Extra fields (kind SelectField, manage-subs link, etc.). */
   children?: ReactNode;
   busy: boolean;
+  /**
+   * Which footer action is working. Delete-prep must not spin Save
+   * (users hit Delete and saw a Save spinner for seconds).
+   * Default `'save'` preserves existing screens.
+   */
+  busyAction?: 'save' | 'delete';
   showDelete?: boolean;
   onCancel: () => void;
   onSave: () => void;
@@ -106,6 +112,7 @@ export function MasterEditorModal({
   extraSnapshot,
   children,
   busy,
+  busyAction = 'save',
   showDelete = false,
   onCancel,
   onSave,
@@ -113,6 +120,8 @@ export function MasterEditorModal({
 }: MasterEditorModalProps) {
   const baselineRef = useRef<EditorSnapshot | null>(null);
   const wasVisibleRef = useRef(false);
+  const saveLoading = busy && busyAction === 'save';
+  const deleteLoading = busy && busyAction === 'delete';
 
   if (visible && !wasVisibleRef.current) {
     baselineRef.current = buildSnapshot(name, icon, extraSnapshot);
@@ -187,6 +196,7 @@ export function MasterEditorModal({
               label="Delete"
               variant="danger"
               onPress={onDelete}
+              loading={deleteLoading}
               disabled={busy}
               style={styles.modalBtn}
             />
@@ -195,7 +205,7 @@ export function MasterEditorModal({
             label="Save"
             variant="success"
             onPress={onSave}
-            loading={busy}
+            loading={saveLoading}
             disabled={busy}
             style={styles.modalBtn}
           />

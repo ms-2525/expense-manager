@@ -9,13 +9,16 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { AppPressable } from '@/ui/components/AppPressable';
 
 import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
+import { CreditCardBadge } from '@/ui/components/CreditCardBadge';
 import { FieldLabel } from '@/ui/components/FieldLabel';
 import { fieldStyles } from '@/ui/components/fieldStyles';
+import { selectSheetListMaxHeight } from '@/ui/components/selectSheetStyles';
 import { type OverlayMotionVariant } from '@/ui/motion';
 import { colors, fonts, fontSize, layout, radii, space } from '@/ui/theme/tokens';
 
@@ -63,6 +66,14 @@ type SelectFieldProps = {
    * parent category that has subcategories). Ignored while disabled.
    */
   openRequestId?: number;
+  /**
+   * Sheet only — no closed field chrome (hero / external trigger).
+   */
+  hideClosedField?: boolean;
+  /**
+   * Allow long master names to wrap (transaction form body). Default single line.
+   */
+  wrapValue?: boolean;
 };
 
 export function SelectField({
@@ -85,7 +96,10 @@ export function SelectField({
   dense = false,
   motionVariant = 'sheet',
   openRequestId,
+  hideClosedField = false,
+  wrapValue = false,
 }: SelectFieldProps) {
+  const { height: windowHeight } = useWindowDimensions();
   const [sheetOpen, setSheetOpen] = useState(false);
   const [search, setSearch] = useState('');
 
@@ -101,6 +115,11 @@ export function SelectField({
   }, [options, search]);
 
   const showSearch = options.length >= searchThreshold;
+
+  const listMaxHeight = useMemo(() => {
+    const count = filtered.length + (allowNone ? 1 : 0);
+    return selectSheetListMaxHeight(count, windowHeight);
+  }, [filtered.length, allowNone, windowHeight]);
 
   const openSheet = useCallback(() => {
     if (disabled) return;
@@ -126,63 +145,66 @@ export function SelectField({
   const a11yLabel = label || sheetTitle;
 
   return (
-    <View style={[fieldStyles.wrap, dense && fieldStyles.wrapDense]}>
-      {!hideLabel && label ? (
-        <FieldLabel
-          label={label}
-          hint={hint}
-          required={required}
-          onGearPress={onGearPress}
-          gearAccessibilityLabel={gearAccessibilityLabel}
-        />
-      ) : null}
-      <AppPressable
-        accessibilityRole="button"
-        accessibilityState={{ disabled, expanded: sheetOpen }}
-        accessibilityLabel={
-          hasValue ? `${a11yLabel}: ${displayText}` : `${a11yLabel}: ${placeholder}`
-        }
-        disabled={disabled}
-        onPress={openSheet}
-        style={[
-          fieldStyles.shell,
-          embedded && styles.fieldEmbedded,
-          disabled && (embedded ? styles.fieldEmbeddedDisabled : styles.fieldDisabled),
-        ]}
-      >
-        <View style={styles.fieldMain}>
-          <Text
-            style={[
-              fieldStyles.valueTextFlex,
-              !hasValue && fieldStyles.valueMuted,
-              disabled && fieldStyles.valueMuted,
-            ]}
-            numberOfLines={1}
-          >
-            {hasValue ? displayText : placeholder}
-          </Text>
-          {selected?.isCreditCard ? (
-            <View style={styles.ccBadgeInline} accessibilityLabel="Credit card type">
-              <Text style={styles.ccBadgeText}>CC</Text>
-              <Ionicons
-                name="checkmark"
-                size={12}
-                color={colors.primaryBright}
-              />
-            </View>
+    <View
+      style={[
+        !hideClosedField && fieldStyles.wrap,
+        !hideClosedField && dense && fieldStyles.wrapDense,
+      ]}
+    >
+      {!hideClosedField ? (
+        <>
+          {!hideLabel && label ? (
+            <FieldLabel
+              label={label}
+              hint={hint}
+              required={required}
+              onGearPress={onGearPress}
+              gearAccessibilityLabel={gearAccessibilityLabel}
+            />
           ) : null}
-        </View>
-        {!disabled ? (
-          <Ionicons
-            name="chevron-down"
-            size={18}
-            color={colors.textMuted}
-            style={styles.chevron}
-          />
-        ) : (
-          <View style={styles.chevronSpacer} />
-        )}
-      </AppPressable>
+          <AppPressable
+            accessibilityRole="button"
+            accessibilityState={{ disabled, expanded: sheetOpen }}
+            accessibilityLabel={
+              hasValue
+                ? `${a11yLabel}: ${displayText}`
+                : `${a11yLabel}: ${placeholder}`
+            }
+            disabled={disabled}
+            onPress={openSheet}
+            style={[
+              fieldStyles.shell,
+              embedded && styles.fieldEmbedded,
+              disabled &&
+                (embedded
+                  ? styles.fieldEmbeddedDisabled
+                  : styles.fieldDisabled),
+            ]}
+          >
+            <View style={styles.fieldMain}>
+              <Text
+                style={[
+                  fieldStyles.valueTextFlex,
+                  !hasValue && fieldStyles.valueMuted,
+                  disabled && fieldStyles.valueMuted,
+                ]}
+                numberOfLines={wrapValue ? undefined : 1}
+              >
+                {hasValue ? displayText : placeholder}
+              </Text>
+              {selected?.isCreditCard ? <CreditCardBadge compact /> : null}
+            </View>
+            {!disabled ? (
+              <Ionicons
+                name="chevron-down"
+                size={18}
+                color={colors.textMuted}
+                style={styles.chevron}
+              />
+            ) : null}
+          </AppPressable>
+        </>
+      ) : null}
 
       <CenteredOverlay
         visible={sheetOpen}
@@ -204,7 +226,7 @@ export function SelectField({
         ) : null}
         <ScrollView
           keyboardShouldPersistTaps="handled"
-          style={styles.sheetList}
+          style={[styles.sheetList, { maxHeight: listMaxHeight }]}
         >
           {allowNone ? (
             <SheetRow
@@ -260,12 +282,7 @@ function SheetRow({
         {label}
       </Text>
       <View style={styles.sheetRowEnd}>
-        {isCreditCard ? (
-          <View style={styles.ccBadge} accessibilityLabel="Credit card">
-            <Text style={styles.ccBadgeText}>CC</Text>
-            <Ionicons name="checkmark" size={13} color={colors.primaryBright} />
-          </View>
-        ) : null}
+        {isCreditCard ? <CreditCardBadge /> : null}
         {selected ? (
           <Ionicons
             name="checkmark"
@@ -311,35 +328,7 @@ const styles = StyleSheet.create({
     width: 18,
     marginLeft: space[8],
   },
-  ccBadgeInline: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-    paddingHorizontal: space[8],
-    paddingVertical: space[2],
-    borderRadius: radii.pill,
-    backgroundColor: colors.primarySoft,
-    borderWidth: 1,
-    borderColor: 'rgba(61, 130, 255, 0.35)',
-  },
-  ccBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-    paddingHorizontal: space[8],
-    paddingVertical: space[4],
-    borderRadius: radii.pill,
-    backgroundColor: colors.primarySoft,
-    borderWidth: 1,
-    borderColor: 'rgba(61, 130, 255, 0.35)',
-  },
-  ccBadgeText: {
-    fontFamily: fonts.bold,
-    fontSize: fontSize['2xs'],
-    letterSpacing: 0.4,
-    color: colors.primaryBright,
-  },
-    sheet: {
+  sheet: {
     paddingTop: space[16],
     paddingBottom: space[16],
     paddingHorizontal: layout.screenHorizontalPadding,
@@ -351,6 +340,7 @@ const styles = StyleSheet.create({
     marginBottom: space[12],
   },
   sheetList: {
+    // Overridden at runtime via selectSheetListMaxHeight (grows with options).
     maxHeight: 360,
   },
   sheetRow: {
@@ -358,7 +348,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: space[10],
-    paddingVertical: space[14],
+    /** Trial: 1px tighter than space[14] top/bottom for denser option lists. */
+    paddingVertical: space[14] - 1,
     paddingHorizontal: space[12],
     borderRadius: radii.md,
     marginBottom: space[4],

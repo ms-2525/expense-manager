@@ -4,6 +4,8 @@ import {
   formatDisplayTxnId,
   getAccountLedger,
   getTransaction,
+  listAccountCurrentBalances,
+  listHomeAccountMoneyData,
   listLinkedChildren,
   searchTransactionsForLink,
   listTransactionsForAccount,
@@ -613,7 +615,30 @@ describe('transactions CRUD', () => {
     expect(ledger!.lines[1].balanceAfterMinor).toBe(10700);
   });
 
-  it('getAccountLedger sets transfer counterparty name', async () => {
+  it('listHomeAccountMoneyData matches ledger balances in one pass', async () => {
+    const { db } = createMemoryDb();
+    await createTransaction(db, 'user-1', incomeInput()); // +1000
+    await createTransaction(db, 'user-1', expenseInput()); // -300
+    const ledger = await getAccountLedger(db, 'user-1', 'acct-a');
+    expect(ledger).not.toBeNull();
+    const money = await listHomeAccountMoneyData(db, 'user-1', [
+      ledger!.account,
+    ]);
+    expect(money.balancesById.get('acct-a')).toBe(ledger!.currentBalanceMinor);
+    expect(money.periodStatLines.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('listAccountCurrentBalances skips needing period lines API shape', async () => {
+    const { db } = createMemoryDb();
+    await createTransaction(db, 'user-1', incomeInput());
+    const ledger = await getAccountLedger(db, 'user-1', 'acct-a');
+    const balances = await listAccountCurrentBalances(db, 'user-1', [
+      ledger!.account,
+    ]);
+    expect(balances.get('acct-a')).toBe(ledger!.currentBalanceMinor);
+  });
+
+  it('getAccountLedger sets transfer counterparty name and icon meta', async () => {
     const { db } = createMemoryDb();
     await createTransaction(db, 'user-1', {
       type: 'transfer',
@@ -630,6 +655,13 @@ describe('transactions CRUD', () => {
     expect(ledgerB!.lines[0].counterpartyAccountName).toBeTruthy();
     expect(ledgerA!.lines[0].counterpartyAccountName).not.toBe(
       ledgerB!.lines[0].counterpartyAccountName,
+    );
+    // Other account only — not the ledger you are viewing.
+    expect(ledgerA!.lines[0].counterpartyAccountName).toBe(
+      ledgerB!.account.name,
+    );
+    expect(ledgerB!.lines[0].counterpartyAccountName).toBe(
+      ledgerA!.account.name,
     );
   });
 

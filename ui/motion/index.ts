@@ -1,6 +1,9 @@
 export { MotionScene } from '@/ui/motion/MotionScene';
 export { MotionView } from '@/ui/motion/MotionView';
-export { stackMotion, tabMotion } from '@/ui/motion/navigation';
+export {
+  stackMotion,
+  tabMotion,
+} from '@/ui/motion/navigation';
 export {
   dialogOverlayMotion,
   fadeSceneMotion,

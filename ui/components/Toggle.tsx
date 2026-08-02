@@ -31,10 +31,12 @@ const THUMB_INSET_V = (INNER_H - THUMB) / 2;
 const H_PAD = 3;
 const TRAVEL = INNER_W - THUMB - H_PAD * 2;
 
+/** Tight spring — finishes fast, tiny overshoot only (PRD: spring toggle). */
 const SPRING = {
-  damping: 22,
-  stiffness: 340,
-  mass: 0.5,
+  damping: 28,
+  stiffness: 420,
+  mass: 0.4,
+  overshootClamping: false,
 } as const;
 
 type ToggleProps = {
@@ -87,9 +89,8 @@ export function Toggle({
         [0, 1],
         [colors.switchTrackBorderOff, colors.switchTrackBorderOn],
       ),
-      shadowOpacity: interpolate(p, [0, 1], [0, 0.38]),
-      shadowRadius: interpolate(p, [0, 1], [0, 9]),
-      elevation: interpolate(p, [0, 1], [0, 4]),
+      // Do not animate elevation/shadowRadius — Android elevation is discrete
+      // and causes frame drops mid-spring.
     };
   });
 
@@ -99,7 +100,8 @@ export function Toggle({
 
   const thumbStyle = useAnimatedStyle(() => {
     const p = progress.value;
-    const scale = interpolate(p, [0, 0.5, 1], [1, 1.06, 1], 'clamp');
+    // Subtle scale only — avoid large bounce that reads as jank on 60Hz panels.
+    const scale = interpolate(p, [0, 0.5, 1], [1, 1.04, 1], 'clamp');
     return {
       transform: [{ translateX: H_PAD + p * TRAVEL }, { scale }],
       backgroundColor: interpolateColor(
@@ -112,7 +114,6 @@ export function Toggle({
         [0, 1],
         [colors.switchThumbBorderOff, colors.switchThumbBorderOn],
       ),
-      shadowOpacity: interpolate(p, [0, 1], [0.18, 0.3]),
     };
   });
 
@@ -200,8 +201,12 @@ const styles = StyleSheet.create({
     height: TRACK_H,
     borderRadius: TRACK_H / 2,
     borderWidth: TRACK_BORDER,
+    // Static shadow only (animated elevation is choppy on Android).
     shadowColor: colors.primary,
     shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.22,
+    shadowRadius: 4,
+    elevation: 2,
   },
   trackHighlight: {
     ...StyleSheet.absoluteFill,
@@ -218,6 +223,7 @@ const styles = StyleSheet.create({
     borderWidth: THUMB_BORDER,
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.22,
     shadowRadius: 2,
     elevation: 2,
   },

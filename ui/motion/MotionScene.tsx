@@ -14,8 +14,8 @@ type MotionSceneProps = {
   /** Changes remount the scene and run enter/exit. */
   sceneKey: string;
   /**
-   * `fade` — same stack screen, swap content (ledger months ↔ month detail).
-   * `push` — reserved for true in-screen drill when not using the stack.
+   * `fade` — same stack screen, swap content.
+   * `push` — in-screen horizontal (prefer real stack routes when possible).
    */
   variant?: MotionSceneVariant;
   /** Only used when variant is `push`. */

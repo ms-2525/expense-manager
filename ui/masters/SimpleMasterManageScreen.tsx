@@ -131,10 +131,14 @@ export function SimpleMasterManageScreen<T>({
   const [editor, setEditor] = useState<EditorState<T>>(null);
   const [editName, setEditName] = useState('');
   const [editIcon, setEditIcon] = useState('');
+  const [editorBusyAction, setEditorBusyAction] = useState<
+    'save' | 'delete' | null
+  >(null);
   const [pendingDelete, setPendingDelete] = useState<{
     row: T;
     impactCount: number;
   } | null>(null);
+  const [deleteConfirmBusy, setDeleteConfirmBusy] = useState(false);
 
   useAccountScopedPathTitle(pathRoot ?? '', accountId);
 
@@ -147,7 +151,6 @@ export function SimpleMasterManageScreen<T>({
     rows,
     loading,
     busy,
-    setBusy,
     error,
     setError,
     load,
@@ -187,7 +190,7 @@ export function SimpleMasterManageScreen<T>({
   );
 
   async function saveEditor() {
-    if (!userId || !editor) return;
+    if (!userId || !editor || editorBusyAction) return;
     const name = config.normalizeName
       ? config.normalizeName(editName)
       : editName.trim();
@@ -197,7 +200,7 @@ export function SimpleMasterManageScreen<T>({
     }
     // Soft keyboard under CenteredOverlay can thrash mount ops on close.
     Keyboard.dismiss();
-    setBusy(true);
+    setEditorBusyAction('save');
     setError(null);
     try {
       const db = await openAppDatabase();
@@ -216,13 +219,13 @@ export function SimpleMasterManageScreen<T>({
     } catch (e) {
       showError('Could not save', e);
     } finally {
-      setBusy(false);
+      setEditorBusyAction(null);
     }
   }
 
   async function openDeleteWarning(row: T) {
-    if (!userId || busy) return;
-    setBusy(true);
+    if (!userId || editorBusyAction || deleteConfirmBusy) return;
+    setEditorBusyAction('delete');
     try {
       const db = await openAppDatabase();
       const impactCount = await config.countImpact(
@@ -234,13 +237,13 @@ export function SimpleMasterManageScreen<T>({
     } catch (e) {
       showError('Could not prepare delete', e);
     } finally {
-      setBusy(false);
+      setEditorBusyAction(null);
     }
   }
 
   async function doDelete() {
-    if (!userId || !pendingDelete) return;
-    setBusy(true);
+    if (!userId || !pendingDelete || deleteConfirmBusy) return;
+    setDeleteConfirmBusy(true);
     try {
       const db = await openAppDatabase();
       await config.remove(db, userId, config.getId(pendingDelete.row));
@@ -250,7 +253,7 @@ export function SimpleMasterManageScreen<T>({
     } catch (e) {
       showError('Could not delete', e);
     } finally {
-      setBusy(false);
+      setDeleteConfirmBusy(false);
     }
   }
 
@@ -332,9 +335,12 @@ export function SimpleMasterManageScreen<T>({
         showIcon={config.showIcon}
         icon={editIcon}
         onChangeIcon={config.showIcon ? setEditIcon : undefined}
-        busy={busy}
+        busy={editorBusyAction != null}
+        busyAction={editorBusyAction ?? 'save'}
         showDelete={editor?.mode === 'edit'}
-        onCancel={() => setEditor(null)}
+        onCancel={() => {
+          if (!editorBusyAction) setEditor(null);
+        }}
         onSave={() => void saveEditor()}
         onDelete={
           editor?.mode === 'edit'
@@ -359,9 +365,9 @@ export function SimpleMasterManageScreen<T>({
         cancelLabel={config.deleteCancelLabel}
         confirmLabel={config.deleteConfirmLabel}
         confirmDestructive
-        loading={busy}
+        loading={deleteConfirmBusy}
         onCancel={() => {
-          if (!busy) setPendingDelete(null);
+          if (!deleteConfirmBusy) setPendingDelete(null);
         }}
         onConfirm={() => void doDelete()}
       />

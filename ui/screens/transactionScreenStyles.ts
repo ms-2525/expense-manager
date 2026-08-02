@@ -9,7 +9,7 @@ export const transactionScreenStyles = StyleSheet.create({
   },
   /**
    * Enter-transition shell for sheet screens — solid fill only.
-   * Avoid Screen + LinearGradient while slide_from_bottom is running.
+   * Avoid Screen + LinearGradient while sheet enter is running.
    */
   enterShell: {
     flex: 1,

@@ -1,20 +1,31 @@
 /**
  * Stack / tab transition presets for Expo Router.
  *
- * - shell: fade — boot, onboarding, tab container, settings masters (gear)
- * - push: slide_from_right — drill into ledger, account forms
- * - sheet: slide_from_bottom — transaction add/edit over ledger (tool, not deeper nav)
+ * Three roles (durations from tokens):
+ * - **push** — drill deeper (ledger, accounts) → platform `default`
+ * - **sheet** — transaction tools (detail, edit, new) → `fade_from_bottom`
+ * - **shell / tabs** — same depth: shell fade; bottom tabs fade (snappier)
  *
- * Push timing is native-stack default; overlay/tab timing lives in motionDuration.
+ * Native-stack `animationDuration` and tab `transitionSpec` use motionDuration
+ * so stack, tabs, and Reanimated overlays share one clock.
  */
 
+import { motionDuration } from '@/ui/motion/tokens';
+
 export const stackMotion = {
+  /** Same-depth stack hops (settings masters, root shell). */
   shell: 'fade' as const,
-  push: 'slide_from_right' as const,
-  sheet: 'slide_from_bottom' as const,
+  /** Platform-native stack push. */
+  push: 'default' as const,
+  /** Soft rise + fade for temporary tools. */
+  sheet: 'fade_from_bottom' as const,
+  pushDuration: motionDuration.push,
+  sheetDuration: motionDuration.sheet,
+  shellDuration: motionDuration.fade,
 };
 
-/** Tab scenes swap in place — fade, not horizontal push. */
+/** Bottom-nav scene swap — fade, snappier than shell/dialog fade. */
 export const tabMotion = {
   scene: 'fade' as const,
+  duration: motionDuration.tab,
 };

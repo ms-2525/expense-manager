@@ -1,3 +1,6 @@
 - When providing design/UI direction to AI, prefers sharing screenshots of prototypes over HTML/CSS source code — screenshots communicate layout intent while the design system (UI.md + tokens) provides the implementation reference. Confidence: 0.85
 - Prefers AI implementations to follow the existing design system (UI.md + theme tokens) over prototype code, treating prototypes only as visual/layout reference, not as source to build upon. Confidence: 0.85
 - When delegating implementation to AI, prefers providing thorough, bundled context: a written spec, a design-system guide (UI.md), theme tokens, existing component examples, and relevant domain modules — not just a single prompt. Confidence: 0.75
+- When building UI, new components must reuse the exact same shipped primitives (GradientSurface, MoneyText, CenteredOverlay, AppPressable, MotionView, Subtext) and match the visual patterns of existing screens — ad-hoc raw Views with manual styling are unacceptable even if they reference the token palette. Confidence: 0.90
+- Before fixing UI issues, expects a thorough audit/gap-analysis against the existing shipped codebase first, then a systematic rebuild — not incremental patching. Confidence: 0.85
+- Values clean, maintainable code — explicitly invoked "/clean-maintainable code principles" as a quality bar for AI-produced implementations. Confidence: 0.80

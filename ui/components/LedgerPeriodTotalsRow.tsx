@@ -1,6 +1,7 @@
 /**
  * Exp / Inc / Xfer / NET with counts — month list & month cards (boxed grid).
  * Day headers use inline density → Net only.
+ * `stack` = one card, four label/amount lines (month hub trial layout).
  */
 
 import { StyleSheet, Text, View } from 'react-native';
@@ -13,7 +14,7 @@ import {
 import { moneyColorRoleForMinor, type MoneyColorRole } from '@/ui/presentation';
 import { colors, fonts, fontSize, moneyFlow, radii, space } from '@/ui/theme/tokens';
 
-type Density = 'default' | 'compact' | 'inline' | 'typeCounts';
+type Density = 'default' | 'compact' | 'inline' | 'typeCounts' | 'stack';
 
 type LedgerPeriodTotalsRowProps = {
   totals: LedgerPeriodTotals;
@@ -196,6 +197,93 @@ function GridTotals({
   );
 }
 
+/**
+ * Single surface card: Exp / Inc / Trf / Net as stacked label · amount lines.
+ * Used on account-ledger month hub (side-by-side with month + closing bal).
+ */
+function StackTotals({
+  totals,
+  currencySymbol,
+  amountDisplayFormat,
+}: Omit<LedgerPeriodTotalsRowProps, 'density'>) {
+  const lines = [
+    {
+      key: 'exp',
+      label: 'Exp',
+      labelColor: moneyFlow.expense.solid,
+      ...formatCell(
+        totals.expenseMinor,
+        totals.expenseCount,
+        currencySymbol,
+        amountDisplayFormat,
+      ),
+    },
+    {
+      key: 'inc',
+      label: 'Inc',
+      labelColor: moneyFlow.income.solid,
+      ...formatCell(
+        totals.incomeMinor,
+        totals.incomeCount,
+        currencySymbol,
+        amountDisplayFormat,
+      ),
+    },
+    {
+      key: 'trf',
+      label: 'Trf',
+      labelColor: moneyFlow.transfer.solid,
+      ...formatCell(
+        totals.transferMinor,
+        totals.transferCount,
+        currencySymbol,
+        amountDisplayFormat,
+      ),
+    },
+    {
+      key: 'net',
+      label: 'Net',
+      labelColor: colors.textSoft,
+      ...formatCell(
+        totals.netMinor,
+        totals.netCount,
+        currencySymbol,
+        amountDisplayFormat,
+      ),
+    },
+  ];
+
+  return (
+    <View style={styles.stackCard}>
+      {lines.map((line, index) => (
+        <View
+          key={line.key}
+          style={[
+            styles.stackRow,
+            line.key === 'net' && styles.stackRowNet,
+            index < lines.length - 1 && styles.stackRowDivider,
+          ]}
+        >
+          <Text
+            style={[styles.stackLabel, { color: line.labelColor }]}
+            numberOfLines={1}
+          >
+            {line.label}
+          </Text>
+          <Text
+            style={[styles.stackValue, { color: line.color }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.65}
+          >
+            {line.text}
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 export function LedgerPeriodTotalsRow({
   totals,
   currencySymbol,
@@ -214,6 +302,15 @@ export function LedgerPeriodTotalsRow({
       />
     );
   }
+  if (density === 'stack') {
+    return (
+      <StackTotals
+        totals={totals}
+        currencySymbol={currencySymbol}
+        amountDisplayFormat={amountDisplayFormat}
+      />
+    );
+  }
   return (
     <GridTotals
       totals={totals}
@@ -225,6 +322,47 @@ export function LedgerPeriodTotalsRow({
 }
 
 const styles = StyleSheet.create({
+  stackCard: {
+    flex: 1,
+    minWidth: 0,
+    borderRadius: radii.sm,
+    borderWidth: 1,
+    borderColor: colors.strokeStrong,
+    backgroundColor: 'rgba(0, 8, 20, 0.35)',
+    overflow: 'hidden',
+  },
+  stackRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space[6],
+    paddingVertical: space[3],
+    paddingHorizontal: space[8],
+    minHeight: space[22],
+  },
+  /** Soft highlight on Net only. */
+  stackRowNet: {
+    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+  },
+  stackRowDivider: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.strokeStrong,
+  },
+  stackLabel: {
+    fontFamily: fonts.semibold,
+    fontSize: fontSize.sm,
+    textTransform: 'uppercase',
+    letterSpacing: 0.3,
+    flexShrink: 0,
+    width: 32,
+  },
+  stackValue: {
+    flex: 1,
+    minWidth: 0,
+    fontFamily: fonts.semibold,
+    fontSize: fontSize.md,
+    textAlign: 'right',
+  },
   grid: {
     flexDirection: 'row',
     alignItems: 'stretch',
@@ -321,13 +459,13 @@ const styles = StyleSheet.create({
     color: colors.textSoft,
     fontFamily: fonts.bold,
   },
-  /** Matches ledger day date pill chrome for zero / neutral net. */
+  /** Match ledger day date pill size (padding + type). */
   netPill: {
     flexShrink: 1,
     maxWidth: '100%',
     borderRadius: radii.pill,
-    paddingHorizontal: space[10],
-    paddingVertical: space[4],
+    paddingHorizontal: space[12],
+    paddingVertical: space[6],
     borderWidth: 1,
   },
   netPillZero: {
@@ -344,7 +482,7 @@ const styles = StyleSheet.create({
   },
   netPillText: {
     fontFamily: fonts.semibold,
-    fontSize: Math.round(fontSize.xs * 1.15),
+    fontSize: Math.round(fontSize.xs * 1.15) + 2,
     includeFontPadding: false,
   },
   netPillTextZero: {
