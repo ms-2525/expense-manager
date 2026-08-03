@@ -26,8 +26,8 @@ import {
   type TransactionType,
 } from '@/domain/transactions';
 
-import { invalidateAccountLedgerMemoryCache } from './accountLedgerMemoryCache';
 import { getAccount, type Account } from './accounts';
+import { invalidatePaintsForAccounts } from './paintInvalidation';
 import {
   listAttachmentStorageKeysForTransaction,
   purgeAttachmentBytesByKeys,
@@ -754,7 +754,7 @@ export async function createTransaction(
     if (!created) {
       throw new Error('Transaction was not saved. Please try again.');
     }
-    invalidateAccountLedgerMemoryCache(userId, [
+    invalidatePaintsForAccounts(userId, [
       created.outflowAccountId,
       created.inflowAccountId,
     ]);
@@ -838,7 +838,7 @@ export async function updateTransaction(
     if (!updated) {
       throw new Error('Transaction was not saved. Please try again.');
     }
-    invalidateAccountLedgerMemoryCache(userId, [
+    invalidatePaintsForAccounts(userId, [
       existing.outflowAccountId,
       existing.inflowAccountId,
       updated.outflowAccountId,
@@ -899,7 +899,7 @@ export async function deleteTransaction(
 
   await purgeAttachmentBytesByKeys(attachmentKeys);
 
-  invalidateAccountLedgerMemoryCache(userId, [
+  invalidatePaintsForAccounts(userId, [
     existing.outflowAccountId,
     existing.inflowAccountId,
   ]);
@@ -1064,12 +1064,53 @@ type AccountMoneyNeeds = {
   lastDates: boolean;
 };
 
-async function loadUserTransactionRows(
+/**
+ * Slim columns for money aggregates (balances / period / last-date).
+ * Omits tags, sms_body, masters FKs unused by Home/Settings balance math.
+ */
+const TX_MONEY_SELECT = `
+  SELECT id, transaction_date, transaction_time, sort_key, created_at,
+         type, income_amount_minor, expense_amount_minor, transfer_amount_minor,
+         outflow_account_id, inflow_account_id
+  FROM transactions
+`;
+
+type TxMoneyRow = {
+  id: string;
+  transaction_date: string;
+  transaction_time: string | null;
+  sort_key: number;
+  created_at: string;
+  type: TransactionType;
+  income_amount_minor: number;
+  expense_amount_minor: number;
+  transfer_amount_minor: number;
+  outflow_account_id: string | null;
+  inflow_account_id: string | null;
+};
+
+function moneyRowToDelta(row: TxMoneyRow): LedgerDeltaInput {
+  return {
+    id: row.id,
+    transactionDate: row.transaction_date,
+    transactionTime: row.transaction_time,
+    sortKey: row.sort_key,
+    createdAt: row.created_at,
+    type: row.type,
+    incomeAmountMinor: row.income_amount_minor,
+    expenseAmountMinor: row.expense_amount_minor,
+    transferAmountMinor: row.transfer_amount_minor,
+    outflowAccountId: row.outflow_account_id,
+    inflowAccountId: row.inflow_account_id,
+  };
+}
+
+async function loadUserMoneyRows(
   db: AppDatabase,
   userId: string,
-): Promise<TxRow[]> {
-  return db.getAllAsync<TxRow>(
-    `${TX_SELECT} WHERE user_id = ? ${TX_ORDER}`,
+): Promise<TxMoneyRow[]> {
+  return db.getAllAsync<TxMoneyRow>(
+    `${TX_MONEY_SELECT} WHERE user_id = ? ${TX_ORDER}`,
     userId,
   );
 }
@@ -1079,7 +1120,7 @@ async function loadUserTransactionRows(
  * balance cards do not allocate period lines, and vice versa.
  */
 function aggregateAccountMoneyFromRows(
-  rows: TxRow[],
+  rows: TxMoneyRow[],
   accounts: Account[],
   needs: AccountMoneyNeeds,
 ): HomeAccountMoneyData {
@@ -1098,8 +1139,7 @@ function aggregateAccountMoneyFromRows(
     : null;
 
   for (const row of rows) {
-    const tx = mapRow(row);
-    const delta = transactionToLedgerDelta(tx);
+    const delta = moneyRowToDelta(row);
     const seen = new Set<string>();
     for (const accountId of [delta.outflowAccountId, delta.inflowAccountId]) {
       if (!accountId || seen.has(accountId)) continue;
@@ -1119,16 +1159,16 @@ function aggregateAccountMoneyFromRows(
       if (needs.periodLines) {
         periodStatLines.push({
           accountId,
-          type: tx.type,
+          type: delta.type,
           deltaMinor: signedDeltaForAccount(delta, accountId),
-          transactionDate: tx.transactionDate,
+          transactionDate: delta.transactionDate,
         });
       }
 
       if (needs.lastDates) {
         const prev = lastTxnDateById.get(accountId);
-        if (!prev || tx.transactionDate > prev) {
-          lastTxnDateById.set(accountId, tx.transactionDate);
+        if (!prev || delta.transactionDate > prev) {
+          lastTxnDateById.set(accountId, delta.transactionDate);
         }
       }
     }
@@ -1164,7 +1204,7 @@ export async function listHomeAccountMoneyData(
       lastTxnDateById: new Map(),
     };
   }
-  const rows = await loadUserTransactionRows(db, userId);
+  const rows = await loadUserMoneyRows(db, userId);
   return aggregateAccountMoneyFromRows(rows, accounts, {
     balances: true,
     periodLines: true,
@@ -1181,7 +1221,7 @@ export async function listAccountCurrentBalances(
   accounts: Account[],
 ): Promise<Map<string, number>> {
   if (accounts.length === 0) return new Map();
-  const rows = await loadUserTransactionRows(db, userId);
+  const rows = await loadUserMoneyRows(db, userId);
   return aggregateAccountMoneyFromRows(rows, accounts, {
     balances: true,
     periodLines: false,
@@ -1204,7 +1244,7 @@ export async function listAccountBalancesAndLastDates(
   if (accounts.length === 0) {
     return { balancesById: new Map(), lastTxnDateById: new Map() };
   }
-  const rows = await loadUserTransactionRows(db, userId);
+  const rows = await loadUserMoneyRows(db, userId);
   const money = aggregateAccountMoneyFromRows(rows, accounts, {
     balances: true,
     periodLines: false,
@@ -1544,7 +1584,7 @@ export async function listAccountPeriodStatLines(
   accounts: Account[],
 ): Promise<AccountPeriodStatLine[]> {
   if (accounts.length === 0) return [];
-  const rows = await loadUserTransactionRows(db, userId);
+  const rows = await loadUserMoneyRows(db, userId);
   return aggregateAccountMoneyFromRows(rows, accounts, {
     balances: false,
     periodLines: true,

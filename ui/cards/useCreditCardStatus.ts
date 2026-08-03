@@ -1,6 +1,9 @@
 /**
  * Cards tab data seam: load storage → domain status → present to UI.
  * No FIFO/CF math here — all numbers/status come from buildCreditCardStatus.
+ *
+ * Hub soft-paints from session memory cache (shared invalidation on write).
+ * Statement detail can use loadCreditCardStatementContext for one txn walk.
  */
 
 import { useFocusEffect } from 'expo-router';
@@ -19,6 +22,9 @@ import {
   loadCreditCardStatusForAccount,
   loadCreditCardStatusList,
   openAppDatabase,
+  readCardsHubPaintCache,
+  writeCardsHubPaintCache,
+  type CardsHubPaintCache,
 } from '@/storage/local';
 import { useDataMode } from '@/storage/mode/DataModeContext';
 
@@ -45,13 +51,30 @@ const emptyHub = (): Omit<CardsHubData, 'reload'> => ({
   error: null,
 });
 
+function hubFromPaint(paint: CardsHubPaintCache): Omit<CardsHubData, 'reload'> {
+  return {
+    active: paint.active,
+    archived: paint.archived,
+    currencySymbol: paint.currencySymbol,
+    dateDisplayFormat: paint.dateDisplayFormat,
+    amountDisplayFormat: paint.amountDisplayFormat,
+    todayIso: paint.todayIso,
+    loading: false,
+    error: null,
+  };
+}
+
 /**
  * Hub list of credit-card status snapshots (active + archived).
- * Soft-refresh on tab focus; errors surface for retry.
+ * Soft-paint from session cache on re-open; always revalidate on focus.
  */
 export function useCardsHub(): CardsHubData {
   const { userId } = useDataMode();
-  const [state, setState] = useState(emptyHub);
+  const [state, setState] = useState(() => {
+    if (!userId) return emptyHub();
+    const paint = readCardsHubPaintCache(userId);
+    return paint ? hubFromPaint(paint) : emptyHub();
+  });
 
   const load = useCallback(async () => {
     if (!userId) {
@@ -62,17 +85,20 @@ export function useCardsHub(): CardsHubData {
       }));
       return;
     }
-    setState((s) => ({
-      ...s,
-      loading: s.active.length === 0 && s.archived.length === 0,
-      error: s.active.length || s.archived.length ? s.error : null,
-    }));
+    setState((s) => {
+      if (s.active.length > 0 || s.archived.length > 0) {
+        return { ...s, loading: false };
+      }
+      const paint = readCardsHubPaintCache(userId);
+      if (paint) return hubFromPaint(paint);
+      return { ...s, loading: true, error: null };
+    });
     try {
       const db = await openAppDatabase();
       const result = await loadCreditCardStatusList(db, userId);
       const active = result.cards.filter((c) => !c.hub.archived);
       const archived = result.cards.filter((c) => c.hub.archived);
-      setState({
+      const next = {
         active,
         archived,
         currencySymbol: result.currencySymbol,
@@ -81,7 +107,16 @@ export function useCardsHub(): CardsHubData {
         todayIso: result.todayIso,
         loading: false,
         error: null,
+      };
+      writeCardsHubPaintCache(userId, {
+        active: next.active,
+        archived: next.archived,
+        currencySymbol: next.currencySymbol,
+        dateDisplayFormat: next.dateDisplayFormat,
+        amountDisplayFormat: next.amountDisplayFormat,
+        todayIso: next.todayIso,
       });
+      setState(next);
     } catch (e) {
       setState((s) => ({
         ...s,

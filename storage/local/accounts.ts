@@ -14,7 +14,7 @@ import {
 } from '@/domain/listOrder';
 import { assertIntegerMinor } from '@/domain/money';
 
-import { invalidateAccountLedgerMemoryCache } from './accountLedgerMemoryCache';
+import { invalidatePaintsForAccounts } from './paintInvalidation';
 import { isCreditCardType } from './accountTypes';
 import { ensureSystemOthersForAccount } from './categories';
 import type { AppDatabase } from './db';
@@ -401,7 +401,7 @@ export async function updateAccount(
   if (!updated) {
     throw new Error('Account was not updated. Please try again.');
   }
-  invalidateAccountLedgerMemoryCache(userId, [accountId]);
+  invalidatePaintsForAccounts(userId, [accountId]);
   return updated;
 }
 
@@ -523,7 +523,7 @@ export async function deleteAccount(
     });
   });
 
-  invalidateAccountLedgerMemoryCache(userId, [accountId]);
+  invalidatePaintsForAccounts(userId, [accountId]);
 }
 
 /**

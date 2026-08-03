@@ -1,5 +1,6 @@
 /**
  * Statement cycle ledger — Cycle charges + Paid groups (same windows as engine).
+ * One coordinated data load (ledger + status) — no dual full-history walks.
  */
 
 import { useLocalSearchParams } from 'expo-router';
@@ -16,9 +17,8 @@ import {
   AccountLedgerTxnListScreen,
   type LedgerLineGroup,
 } from '@/ui/accounts/AccountLedgerTxnListScreen';
-import { useAccountLedgerData } from '@/ui/accounts/useAccountLedgerData';
 import { formatPeriodRangeLabel } from '@/ui/cards/cardsCopy';
-import { useCardsDetail } from '@/ui/cards/useCreditCardStatus';
+import { useCardStatementData } from '@/ui/cards/useCardStatementData';
 import {
   accountPathSegment,
   type StackPathSegment,
@@ -38,16 +38,15 @@ export default function CardStatementLinesScreen() {
   const closeIso = paramStr(params.closeIso);
   const accountIdStr = paramStr(params.accountId);
 
-  const ledgerData = useAccountLedgerData(accountIdStr);
-  const cardsData = useCardsDetail(accountIdStr);
-  const todayIso = cardsData.todayIso || todayIsoLocal();
+  const data = useCardStatementData(accountIdStr);
+  const todayIso = data.todayIso || todayIsoLocal();
 
   const cycle = useMemo(() => {
-    if (!cardsData.status || !closeIso) return null;
+    if (!data.status || !closeIso) return null;
     return (
-      cardsData.status.cycles.find((c) => c.periodEndIso === closeIso) ?? null
+      data.status.cycles.find((c) => c.periodEndIso === closeIso) ?? null
     );
-  }, [cardsData.status, closeIso]);
+  }, [data.status, closeIso]);
 
   const lineGroups = useMemo((): LedgerLineGroup[] => {
     if (!cycle || !accountIdStr) return [];
@@ -59,7 +58,7 @@ export default function CardStatementLinesScreen() {
       : cycle.periodEndIso;
 
     const { charges, paid } = partitionStatementLines(
-      ledgerData.allLinesNewest as AccountLedgerLine[],
+      data.allLinesNewest as AccountLedgerLine[],
       {
         accountId: accountIdStr,
         periodStartIso: cycle.periodStartIso,
@@ -67,7 +66,7 @@ export default function CardStatementLinesScreen() {
         closeIso: cycle.periodEndIso,
         dueIso: cycle.dueDateIso,
         prevDueIso: prevDueIsoForCycle(
-          cardsData.status?.cycles ?? [],
+          data.status?.cycles ?? [],
           cycle.periodEndIso,
           cycle.isOpen,
         ),
@@ -84,8 +83,8 @@ export default function CardStatementLinesScreen() {
     cycle,
     accountIdStr,
     todayIso,
-    ledgerData.allLinesNewest,
-    cardsData.status?.cycles,
+    data.allLinesNewest,
+    data.status?.cycles,
   ]);
 
   const linesNewest = useMemo(
@@ -106,37 +105,37 @@ export default function CardStatementLinesScreen() {
   );
 
   const pathSegments = useMemo((): StackPathSegment[] => {
-    const accountSeg = ledgerData.ledger?.account
-      ? accountPathSegment(ledgerData.ledger.account)
+    const accountSeg = data.ledger?.account
+      ? accountPathSegment(data.ledger.account)
       : null;
     const periodLabel =
-      cycle && ledgerData.dateDisplayFormat
+      cycle && data.dateDisplayFormat
         ? formatPeriodRangeLabel(
             cycle.periodStartIso,
             cycle.periodEndIso,
-            ledgerData.dateDisplayFormat,
+            data.dateDisplayFormat,
           )
         : 'Statement';
     return accountSeg
       ? [accountSeg, { label: periodLabel }]
       : [{ label: periodLabel }];
-  }, [ledgerData.ledger?.account, ledgerData.dateDisplayFormat, cycle]);
+  }, [data.ledger?.account, data.dateDisplayFormat, cycle]);
 
   useStackPathTitle(pathSegments);
 
   return (
     <AccountLedgerTxnListScreen
-      loading={ledgerData.loading || cardsData.loading}
-      error={ledgerData.error ?? cardsData.error}
-      ledger={ledgerData.ledger}
+      loading={data.loading}
+      error={data.error}
+      ledger={data.ledger}
       accountId={accountIdStr}
       linesNewest={linesNewest}
       dayTotalsAll={dayTotalsAll}
-      dateDisplayFormat={ledgerData.dateDisplayFormat}
-      amountDisplayFormat={ledgerData.amountDisplayFormat}
-      currencySymbol={ledgerData.currencySymbol}
-      headerBalance={ledgerData.headerBalance}
-      lastTxnDateLabel={ledgerData.lastTxnDateLabel}
+      dateDisplayFormat={data.dateDisplayFormat}
+      amountDisplayFormat={data.amountDisplayFormat}
+      currencySymbol={data.currencySymbol}
+      headerBalance={data.headerBalance}
+      lastTxnDateLabel={data.lastTxnDateLabel}
       allowAddTransaction={false}
       showListHeader={false}
       waitForLoad

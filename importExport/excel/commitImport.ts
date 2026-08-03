@@ -6,6 +6,7 @@
 
 import type { AppDatabase } from '@/storage/local';
 import {
+  clearAllPaints,
   formatDisplayTxnId,
   runDbWrite,
   withDbTransaction,
@@ -146,6 +147,9 @@ export async function commitImport(
         userId,
       );
     });
+
+    // Bulk books write — clear all paints so pre-import snapshots cannot stick.
+    clearAllPaints();
 
     return {
       insertedCount: rows.length,

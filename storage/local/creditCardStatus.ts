@@ -1,6 +1,9 @@
 /**
  * Storage → domain inputs for Cards tab (credit-card status).
  * Read-only; no statement tables. Maps accounts + txs, then pure domain builds.
+ *
+ * Hub load uses one multi-account **slim** transaction query (status fields only).
+ * Statement context loads ledger once and derives status from the same walk.
  */
 
 import {
@@ -23,7 +26,8 @@ import type { Account } from './accounts';
 import type { AppDatabase } from './db';
 import { getUserProfile } from './profile';
 import {
-  listTransactionsForAccount,
+  getAccountLedger,
+  type AccountLedger,
   type Transaction,
 } from './transactions';
 
@@ -44,6 +48,19 @@ type AccountRow = {
   is_archived: number;
   created_at: string;
   updated_at: string;
+};
+
+/** Slim columns for credit-card status engine (no tags / sms / masters). */
+type StatusTxRow = {
+  id: string;
+  transaction_date: string;
+  type: 'income' | 'expense' | 'transfer';
+  expense_amount_minor: number;
+  income_amount_minor: number;
+  transfer_amount_minor: number;
+  outflow_account_id: string | null;
+  inflow_account_id: string | null;
+  cashback_percent_bp: number;
 };
 
 function mapAccountRow(row: AccountRow): Account {
@@ -110,7 +127,18 @@ export function mapAccountToStatusInput(
 }
 
 export function mapTxToStatusInput(
-  tx: Transaction,
+  tx: Pick<
+    Transaction,
+    | 'id'
+    | 'transactionDate'
+    | 'type'
+    | 'expenseAmountMinor'
+    | 'incomeAmountMinor'
+    | 'transferAmountMinor'
+    | 'outflowAccountId'
+    | 'inflowAccountId'
+    | 'cashbackPercentBp'
+  >,
 ): CreditCardStatusTxInput {
   return {
     id: tx.id,
@@ -125,6 +153,69 @@ export function mapTxToStatusInput(
   };
 }
 
+function mapStatusTxRow(row: StatusTxRow): CreditCardStatusTxInput {
+  return {
+    id: row.id,
+    transactionDate: row.transaction_date,
+    type: row.type,
+    expenseAmountMinor: row.expense_amount_minor,
+    incomeAmountMinor: row.income_amount_minor,
+    transferAmountMinor: row.transfer_amount_minor,
+    outflowAccountId: row.outflow_account_id,
+    inflowAccountId: row.inflow_account_id,
+    cashbackPercentBp: row.cashback_percent_bp,
+  };
+}
+
+/**
+ * One multi-account slim read of status-relevant transaction columns.
+ * Rows touching any listed account id (outflow or inflow).
+ */
+async function loadStatusTxsForAccounts(
+  db: AppDatabase,
+  userId: string,
+  accountIds: readonly string[],
+): Promise<Map<string, CreditCardStatusTxInput[]>> {
+  const byAccount = new Map<string, CreditCardStatusTxInput[]>();
+  for (const id of accountIds) {
+    byAccount.set(id, []);
+  }
+  if (accountIds.length === 0) return byAccount;
+
+  const placeholders = accountIds.map(() => '?').join(',');
+  const rows = await db.getAllAsync<StatusTxRow>(
+    `SELECT id, transaction_date, type,
+            expense_amount_minor, income_amount_minor, transfer_amount_minor,
+            outflow_account_id, inflow_account_id, cashback_percent_bp
+     FROM transactions
+     WHERE user_id = ?
+       AND (
+         outflow_account_id IN (${placeholders})
+         OR inflow_account_id IN (${placeholders})
+       )
+     ORDER BY transaction_date ASC,
+              CASE WHEN transaction_time IS NULL THEN 0 ELSE 1 END,
+              transaction_time ASC,
+              sort_key ASC,
+              created_at ASC`,
+    userId,
+    ...accountIds,
+    ...accountIds,
+  );
+
+  const idSet = new Set(accountIds);
+  for (const row of rows) {
+    const tx = mapStatusTxRow(row);
+    const seen = new Set<string>();
+    for (const accountId of [tx.outflowAccountId, tx.inflowAccountId]) {
+      if (!accountId || !idSet.has(accountId) || seen.has(accountId)) continue;
+      seen.add(accountId);
+      byAccount.get(accountId)!.push(tx);
+    }
+  }
+  return byAccount;
+}
+
 export type CreditCardStatusLoadResult = {
   cards: CreditCardStatusResult[];
   currencySymbol: string;
@@ -134,8 +225,9 @@ export type CreditCardStatusLoadResult = {
 };
 
 /**
- * Load all credit cards + ledger, build domain status snapshots.
+ * Load all credit cards + slim ledgers, build domain status snapshots.
  * Incomplete cards still included (hub badge row).
+ * Single multi-account query — not sequential full-history wide reads.
  */
 export async function loadCreditCardStatusList(
   db: AppDatabase,
@@ -147,17 +239,19 @@ export async function loadCreditCardStatusList(
     getUserProfile(db, userId),
   ]);
 
-  const cards: CreditCardStatusResult[] = [];
-  for (const account of accounts) {
-    const txs = await listTransactionsForAccount(db, userId, account.id);
-    cards.push(
-      buildCreditCardStatus(
-        mapAccountToStatusInput(account),
-        txs.map(mapTxToStatusInput),
-        todayIso,
-      ),
-    );
-  }
+  const txsByAccount = await loadStatusTxsForAccounts(
+    db,
+    userId,
+    accounts.map((a) => a.id),
+  );
+
+  const cards: CreditCardStatusResult[] = accounts.map((account) =>
+    buildCreditCardStatus(
+      mapAccountToStatusInput(account),
+      txsByAccount.get(account.id) ?? [],
+      todayIso,
+    ),
+  );
 
   return {
     cards,
@@ -171,6 +265,7 @@ export async function loadCreditCardStatusList(
 
 /**
  * One account’s status for detail. Returns null if not found or not a card.
+ * Slim single-account status columns (no tags / sms body).
  */
 export async function loadCreditCardStatusForAccount(
   db: AppDatabase,
@@ -188,17 +283,61 @@ export async function loadCreditCardStatusForAccount(
   const account = accounts.find((a) => a.id === accountId);
   if (!account) return null;
 
-  const [txs, profile] = await Promise.all([
-    listTransactionsForAccount(db, userId, account.id),
+  const [txsByAccount, profile] = await Promise.all([
+    loadStatusTxsForAccounts(db, userId, [account.id]),
     getUserProfile(db, userId),
   ]);
 
   return {
     status: buildCreditCardStatus(
       mapAccountToStatusInput(account),
-      txs.map(mapTxToStatusInput),
+      txsByAccount.get(account.id) ?? [],
       todayIso,
     ),
+    currencySymbol: profile?.currencySymbol ?? '₹',
+    dateDisplayFormat: profile?.dateDisplayFormat ?? DEFAULT_DATE_DISPLAY_FORMAT,
+    amountDisplayFormat:
+      profile?.amountDisplayFormat ?? DEFAULT_AMOUNT_DISPLAY_FORMAT,
+    todayIso,
+  };
+}
+
+export type CreditCardStatementContext = {
+  ledger: AccountLedger;
+  status: CreditCardStatusResult;
+  currencySymbol: string;
+  dateDisplayFormat: DateDisplayFormat;
+  amountDisplayFormat: AmountDisplayFormat;
+  todayIso: string;
+};
+
+/**
+ * One coordinated load for statement UI: full ledger presentation + status
+ * derived from the same transaction walk (no second history query).
+ * Returns null if account missing or not a credit card.
+ */
+export async function loadCreditCardStatementContext(
+  db: AppDatabase,
+  userId: string,
+  accountId: string,
+  todayIso: string = todayIsoLocal(),
+): Promise<CreditCardStatementContext | null> {
+  // Single full-account transaction walk (ledger) → status from same lines.
+  const [ledger, profile] = await Promise.all([
+    getAccountLedger(db, userId, accountId),
+    getUserProfile(db, userId),
+  ]);
+  if (!ledger || !ledger.account.isCreditCard) return null;
+
+  const status = buildCreditCardStatus(
+    mapAccountToStatusInput(ledger.account),
+    ledger.lines.map(mapTxToStatusInput),
+    todayIso,
+  );
+
+  return {
+    ledger,
+    status,
     currencySymbol: profile?.currencySymbol ?? '₹',
     dateDisplayFormat: profile?.dateDisplayFormat ?? DEFAULT_DATE_DISPLAY_FORMAT,
     amountDisplayFormat:

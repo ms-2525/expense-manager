@@ -508,14 +508,14 @@ export function resolveHomePeriodDataBounds(input: {
   let min: string | null = null;
   let maxData: string | null = null;
 
-  const consider = (iso: string | null | undefined) => {
-    if (!iso || iso.length < 10) return;
-    if (min == null || iso < min) min = iso;
-    if (maxData == null || iso > maxData) maxData = iso;
-  };
-
-  for (const d of input.openingAsOfDates) consider(d);
-  for (const d of input.transactionDates) consider(d);
+  for (const raw of [
+    ...input.openingAsOfDates,
+    ...input.transactionDates,
+  ]) {
+    if (!raw || raw.length < 10) continue;
+    if (min == null || raw < min) min = raw;
+    if (maxData == null || raw > maxData) maxData = raw;
+  }
 
   if (min == null || maxData == null) {
     return { minIso: todayIso, maxIso: todayIso };

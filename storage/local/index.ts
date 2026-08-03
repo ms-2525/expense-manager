@@ -228,6 +228,24 @@ export {
   type AccountLedgerPaintCache,
 } from './accountLedgerMemoryCache';
 export {
+  readHomeMoneyPaintCache,
+  writeHomeMoneyPaintCache,
+  invalidateHomeMoneyPaintCache,
+  clearHomeMoneyPaintCache,
+  type HomeMoneyPaintCache,
+} from './homeMoneyPaintCache';
+export {
+  readCardsHubPaintCache,
+  writeCardsHubPaintCache,
+  invalidateCardsHubPaintCache,
+  clearCardsHubPaintCache,
+  type CardsHubPaintCache,
+} from './cardsHubPaintCache';
+export {
+  invalidatePaintsForAccounts,
+  clearAllPaints,
+} from './paintInvalidation';
+export {
   countUserTransactions,
   createTransaction,
   deleteTransaction,
@@ -269,9 +287,11 @@ export {
   listCreditCardAccounts,
   loadCreditCardStatusForAccount,
   loadCreditCardStatusList,
+  loadCreditCardStatementContext,
   mapAccountToStatusInput,
   mapTxToStatusInput,
   type CreditCardStatusLoadResult,
+  type CreditCardStatementContext,
 } from './creditCardStatus';
 export {
   ATTACHMENTS_DIR,

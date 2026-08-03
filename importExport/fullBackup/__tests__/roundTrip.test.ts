@@ -28,6 +28,7 @@ jest.mock('@/storage/local', () => {
     ) => {
       await task();
     },
+    clearAllPaints: jest.fn(),
   };
 });
 

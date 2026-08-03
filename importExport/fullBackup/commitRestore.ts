@@ -7,7 +7,7 @@
  */
 
 import type { AppDatabase } from '@/storage/local';
-import { runDbWrite, withDbTransaction } from '@/storage/local';
+import { clearAllPaints, runDbWrite, withDbTransaction } from '@/storage/local';
 import {
   setDataMode,
   type DataMode,
@@ -109,6 +109,9 @@ export async function commitRestore(
       await db.execAsync('PRAGMA foreign_keys = ON');
     }
   });
+
+  // Books replaced — never keep pre-restore paints as truth.
+  clearAllPaints();
 
   // After this point the ledger is the backup. Gate sync must not undo that fact.
   let modeGateSynced = true;

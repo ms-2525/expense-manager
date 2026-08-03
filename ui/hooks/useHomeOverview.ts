@@ -36,15 +36,56 @@ import {
   listAccounts,
   listHomeAccountMoneyData,
   openAppDatabase,
+  readHomeMoneyPaintCache,
   updateHomePeriod,
+  writeHomeMoneyPaintCache,
   type Account,
   type AccountTypeRow,
   type HomeAccountMoneyData,
+  type HomeMoneyPaintCache,
 } from '@/storage/local';
 import { getUserProfile } from '@/storage/local/profile';
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import { type MoneyColorRole } from '@/ui/presentation';
 import { colors } from '@/ui/theme/tokens';
+
+function stateFromPaint(paint: HomeMoneyPaintCache): HomeOverviewState {
+  return {
+    accounts: paint.accounts,
+    accountTypes: paint.accountTypes,
+    groupAccountsByType: paint.groupAccountsByType,
+    lastTxnById: paint.lastTxnById,
+    balancesById: paint.balancesById,
+    periodStatLines: paint.periodStatLines,
+    currencySymbol: paint.currencySymbol,
+    dateDisplayFormat: paint.dateDisplayFormat,
+    amountDisplayFormat: paint.amountDisplayFormat,
+    fyStartMonth: paint.fyStartMonth,
+    period: paint.period,
+    loading: false,
+    hasLoadedOnce: true,
+    error: null,
+  };
+}
+
+function emptyHomeState(): HomeOverviewState {
+  return {
+    accounts: [],
+    accountTypes: [],
+    groupAccountsByType: false,
+    lastTxnById: new Map(),
+    balancesById: new Map(),
+    periodStatLines: [],
+    currencySymbol: '₹',
+    dateDisplayFormat: DEFAULT_DATE_DISPLAY_FORMAT,
+    amountDisplayFormat: DEFAULT_AMOUNT_DISPLAY_FORMAT,
+    fyStartMonth: DEFAULT_FY_START_MONTH,
+    period: defaultHomePeriodState(),
+    loading: true,
+    hasLoadedOnce: false,
+    error: null,
+  };
+}
 
 export const HOME_PERIOD_OPTIONS: {
   key: HomePeriodMode;
@@ -121,21 +162,10 @@ export function useHomeOverview() {
    */
   const periodTouchedRef = useRef(false);
 
-  const [state, setState] = useState<HomeOverviewState>({
-    accounts: [],
-    accountTypes: [],
-    groupAccountsByType: false,
-    lastTxnById: new Map(),
-    balancesById: new Map(),
-    periodStatLines: [],
-    currencySymbol: '₹',
-    dateDisplayFormat: DEFAULT_DATE_DISPLAY_FORMAT,
-    amountDisplayFormat: DEFAULT_AMOUNT_DISPLAY_FORMAT,
-    fyStartMonth: DEFAULT_FY_START_MONTH,
-    period: defaultHomePeriodState(),
-    loading: true,
-    hasLoadedOnce: false,
-    error: null,
+  const [state, setState] = useState<HomeOverviewState>(() => {
+    if (!userId) return emptyHomeState();
+    const paint = readHomeMoneyPaintCache(userId);
+    return paint ? stateFromPaint(paint) : emptyHomeState();
   });
 
   const load = useCallback(async () => {
@@ -147,12 +177,20 @@ export function useHomeOverview() {
       }));
       return;
     }
-    // Spinner only before the first successful paint — later focuses refresh in place.
-    setState((s) => ({
-      ...s,
-      loading: !s.hasLoadedOnce,
-      error: s.hasLoadedOnce ? s.error : null,
-    }));
+    // Soft-seed from session paint if state was cold but cache exists
+    // (e.g. remount after invalidate cleared React state only).
+    setState((s) => {
+      if (s.hasLoadedOnce) {
+        return {
+          ...s,
+          loading: false,
+          error: s.error,
+        };
+      }
+      const paint = readHomeMoneyPaintCache(userId);
+      if (paint) return stateFromPaint(paint);
+      return { ...s, loading: true, error: null };
+    });
     try {
       const db = await openAppDatabase();
       const [accounts, accountTypes, profile] = await Promise.all([
@@ -160,7 +198,7 @@ export function useHomeOverview() {
         listAccountTypes(db, userId),
         getUserProfile(db, userId),
       ]);
-      // One full txn read: balances + period stats + last-txn dates.
+      // Slim money projection: balances + period stats + last-txn dates.
       const { balancesById, periodStatLines, lastTxnDateById } =
         await listHomeAccountMoneyData(db, userId, accounts);
       const fyStartMonth = profile?.fyStartMonth ?? DEFAULT_FY_START_MONTH;
@@ -180,7 +218,7 @@ export function useHomeOverview() {
           dataBounds,
           fyStartMonth,
         );
-        return {
+        const next: HomeOverviewState = {
           accounts,
           accountTypes,
           groupAccountsByType: profile?.groupAccountsByType ?? false,
@@ -198,6 +236,20 @@ export function useHomeOverview() {
           hasLoadedOnce: true,
           error: null,
         };
+        writeHomeMoneyPaintCache(userId, {
+          accounts: next.accounts,
+          accountTypes: next.accountTypes,
+          groupAccountsByType: next.groupAccountsByType,
+          balancesById: next.balancesById,
+          periodStatLines: next.periodStatLines,
+          lastTxnById: next.lastTxnById,
+          currencySymbol: next.currencySymbol,
+          dateDisplayFormat: next.dateDisplayFormat,
+          amountDisplayFormat: next.amountDisplayFormat,
+          fyStartMonth: next.fyStartMonth,
+          period: next.period,
+        });
+        return next;
       });
     } catch (e) {
       setState((s) => ({
