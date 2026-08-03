@@ -22,14 +22,12 @@ function tx(
   };
 }
 
-const ASSET = 'asset' as const;
-const CARD = 'credit_card' as const;
 const A = 'acct-a';
 const B = 'acct-b';
 const C = 'card-c';
 
 describe('signedDeltaForAccount', () => {
-  it('asset: income / expense / transfer in-out', () => {
+  it('one path: income / expense / transfer in-out (any account)', () => {
     expect(
       signedDeltaForAccount(
         tx({
@@ -39,7 +37,6 @@ describe('signedDeltaForAccount', () => {
           inflowAccountId: A,
         }),
         A,
-        ASSET,
       ),
     ).toBe(1000);
 
@@ -52,7 +49,6 @@ describe('signedDeltaForAccount', () => {
           outflowAccountId: A,
         }),
         A,
-        ASSET,
       ),
     ).toBe(-300);
 
@@ -65,7 +61,6 @@ describe('signedDeltaForAccount', () => {
           outflowAccountId: A,
         }),
         A,
-        ASSET,
       ),
     ).toBe(50);
 
@@ -79,7 +74,6 @@ describe('signedDeltaForAccount', () => {
           inflowAccountId: B,
         }),
         A,
-        ASSET,
       ),
     ).toBe(-200);
 
@@ -93,12 +87,11 @@ describe('signedDeltaForAccount', () => {
           inflowAccountId: B,
         }),
         B,
-        ASSET,
       ),
     ).toBe(200);
   });
 
-  it('card: spend, refund, payment, income reduce outstanding', () => {
+  it('credit-card id uses the same signs as bank (spend −, payment +)', () => {
     expect(
       signedDeltaForAccount(
         tx({
@@ -108,9 +101,8 @@ describe('signedDeltaForAccount', () => {
           outflowAccountId: C,
         }),
         C,
-        CARD,
       ),
-    ).toBe(500);
+    ).toBe(-500);
 
     expect(
       signedDeltaForAccount(
@@ -121,9 +113,8 @@ describe('signedDeltaForAccount', () => {
           outflowAccountId: C,
         }),
         C,
-        CARD,
       ),
-    ).toBe(-200);
+    ).toBe(200);
 
     expect(
       signedDeltaForAccount(
@@ -135,9 +126,8 @@ describe('signedDeltaForAccount', () => {
           inflowAccountId: C,
         }),
         C,
-        CARD,
       ),
-    ).toBe(-1000);
+    ).toBe(1000);
 
     expect(
       signedDeltaForAccount(
@@ -148,9 +138,8 @@ describe('signedDeltaForAccount', () => {
           inflowAccountId: C,
         }),
         C,
-        CARD,
       ),
-    ).toBe(-100);
+    ).toBe(100);
   });
 });
 
@@ -179,30 +168,31 @@ describe('sortLedgerInputs', () => {
         createdAt: '2026-01-10T11:00:00.000Z',
       }),
       tx({
-        id: 'same-key-later-created',
+        id: 'timed',
         type: 'expense',
         transactionDate: '2026-01-10',
+        transactionTime: '09:00',
         sortKey: 1,
-        createdAt: '2026-01-10T12:00:00.000Z',
+        createdAt: '2026-01-10T08:00:00.000Z',
       }),
     ];
     expect(sortLedgerInputs(rows).map((r) => r.id)).toEqual([
       'early-a',
-      'same-key-later-created',
       'early-b',
+      'timed',
       'late',
     ]);
   });
 });
 
 describe('computeRunningBalances', () => {
-  it('returns opening when no rows', () => {
-    const r = computeRunningBalances(1200000, A, ASSET, []);
+  it('returns opening when empty', () => {
+    const r = computeRunningBalances(1200000, A, []);
     expect(r.currentBalanceMinor).toBe(1200000);
     expect(r.lines).toEqual([]);
   });
 
-  it('asset chain: income, expense, refund, transfer', () => {
+  it('chain: income, expense, refund, transfer', () => {
     const rows = [
       tx({
         id: 'i1',
@@ -234,15 +224,15 @@ describe('computeRunningBalances', () => {
         sortKey: 4,
       }),
     ];
-    const r = computeRunningBalances(0, A, ASSET, rows);
+    const r = computeRunningBalances(0, A, rows);
     expect(r.lines.map((l) => l.balanceAfterMinor)).toEqual([
       1000, 700, 750, 550,
     ]);
     expect(r.currentBalanceMinor).toBe(550);
   });
 
-  it('card: open 12000; spend 500 → 12500; pay 1000 → 11500; overpay to negative', () => {
-    const open = 12000;
+  it('card: same path — debt open −12000; spend → −12500; pay → −11500; overpay → +500', () => {
+    const open = -12_000;
     const spend = tx({
       id: 's1',
       type: 'expense',
@@ -261,25 +251,23 @@ describe('computeRunningBalances', () => {
     const overpay = tx({
       id: 'p2',
       type: 'transfer',
-      transferAmountMinor: 12000,
+      transferAmountMinor: 12_000,
       outflowAccountId: A,
       inflowAccountId: C,
       sortKey: 3,
     });
 
-    const afterSpend = computeRunningBalances(open, C, CARD, [spend]);
-    expect(afterSpend.currentBalanceMinor).toBe(12500);
+    const afterSpend = computeRunningBalances(open, C, [spend]);
+    expect(afterSpend.currentBalanceMinor).toBe(-12_500);
+    expect(afterSpend.lines[0]?.deltaMinor).toBe(-500);
 
-    const afterPay = computeRunningBalances(open, C, CARD, [spend, pay]);
-    expect(afterPay.currentBalanceMinor).toBe(11500);
+    const afterPay = computeRunningBalances(open, C, [spend, pay]);
+    expect(afterPay.currentBalanceMinor).toBe(-11_500);
+    expect(afterPay.lines[1]?.deltaMinor).toBe(1000);
 
-    const afterOver = computeRunningBalances(open, C, CARD, [
-      spend,
-      pay,
-      overpay,
-    ]);
-    // 11500 - 12000 = -500
-    expect(afterOver.currentBalanceMinor).toBe(-500);
+    const afterOver = computeRunningBalances(open, C, [spend, pay, overpay]);
+    // −11500 + 12000 = +500 (credit)
+    expect(afterOver.currentBalanceMinor).toBe(500);
   });
 
   it('mid-chain delete recomputes subsequent balances', () => {
@@ -305,10 +293,10 @@ describe('computeRunningBalances', () => {
       sortKey: 3,
     });
 
-    const full = computeRunningBalances(0, A, ASSET, [a, b, c]);
+    const full = computeRunningBalances(0, A, [a, b, c]);
     expect(full.lines.map((l) => l.balanceAfterMinor)).toEqual([1000, 800, 700]);
 
-    const withoutB = computeRunningBalances(0, A, ASSET, [a, c]);
+    const withoutB = computeRunningBalances(0, A, [a, c]);
     expect(withoutB.lines.map((l) => l.balanceAfterMinor)).toEqual([1000, 900]);
     expect(withoutB.currentBalanceMinor).toBe(900);
   });
@@ -321,8 +309,8 @@ describe('computeRunningBalances', () => {
       outflowAccountId: A,
       inflowAccountId: B,
     });
-    const fromA = computeRunningBalances(1000, A, ASSET, [t]);
-    const toB = computeRunningBalances(200, B, ASSET, [t]);
+    const fromA = computeRunningBalances(1000, A, [t]);
+    const toB = computeRunningBalances(200, B, [t]);
     expect(fromA.currentBalanceMinor).toBe(500);
     expect(toB.currentBalanceMinor).toBe(700);
     expect(fromA.lines[0]?.deltaMinor).toBe(-500);

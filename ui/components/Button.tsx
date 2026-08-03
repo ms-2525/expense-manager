@@ -7,7 +7,10 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import { AppPressable } from '@/ui/components/AppPressable';
+import {
+  AppPressable,
+  FORM_ACTION_PRESS_PROPS,
+} from '@/ui/components/AppPressable';
 
 import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
 
@@ -78,6 +81,9 @@ export function Button({
 
   return (
     <AppPressable
+      {...rest}
+      // Force after rest — CTAs never cancel on slight finger drift.
+      {...FORM_ACTION_PRESS_PROPS}
       accessibilityRole="button"
       disabled={isDisabled}
       style={({ pressed }) => [
@@ -88,10 +94,14 @@ export function Button({
         style,
         compact ? styles.heightLockCompact : styles.heightLock,
       ]}
-      {...rest}
     >
+      {/*
+        Non-interactive pill so Pressable owns the full hit target.
+        Masters (MasterEditorModal) + WarningDialog use this path.
+      */}
       <View
         collapsable={false}
+        pointerEvents="none"
         style={[
           styles.pill,
           compact && styles.pillCompact,

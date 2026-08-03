@@ -73,6 +73,8 @@ export const selectSheetStyles = StyleSheet.create({
     paddingHorizontal: space[12],
     borderRadius: radii.md,
     marginBottom: space[4],
+    borderWidth: 1,
+    borderColor: colors.strokeStrong,
   },
   sheetRowSelected: {
     backgroundColor: 'rgba(28, 108, 255, 0.32)',

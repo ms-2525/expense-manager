@@ -4,6 +4,7 @@
  */
 
 import { HeaderBackButton } from '@/ui/components/AppHeader';
+import { StackHeaderTitle } from '@/ui/navigation/StackPathTitle';
 import { colors, fonts, fontSize, layout } from '@/ui/theme/tokens';
 
 /** Options applied to every stack that shows a native header. */
@@ -13,6 +14,21 @@ export const stackHeaderScreenOptions = {
   headerTitleStyle: {
     fontFamily: fonts.semibold,
     fontSize: fontSize.xl,
+  },
+  /**
+   * Shrink long titles to fit the bar (statement periods, long account names).
+   * Screens that set a custom `headerTitle` (path title, SMS inbox) override this.
+   */
+  headerTitle: ({ children }: { children: string }) => (
+    <StackHeaderTitle>{children}</StackHeaderTitle>
+  ),
+  /**
+   * Give the title the remaining width between back and trailing actions
+   * so `adjustsFontSizeToFit` has a real layout bound.
+   */
+  headerTitleContainerStyle: {
+    flexGrow: 1,
+    flexShrink: 1,
   },
   headerShadowVisible: false,
   headerBackTitle: 'Back',

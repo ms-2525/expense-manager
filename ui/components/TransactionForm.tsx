@@ -97,15 +97,17 @@ import {
   type AttachmentDraftItem,
 } from '@/domain/attachments';
 
+import { afterOverlayExit } from '@/ui/motion';
 import { leaveAfterMutation } from '@/ui/navigation/leaveAfterMutation';
 import { formatTransactionLinkLabel } from '@/ui/presentation/transactionLinkLabels';
+import { transactionPrimaryAmountColorRole } from '@/ui/presentation';
 import { snapshotsEqual } from '@/ui/navigation/snapshotsEqual';
 import {
   useUnsavedLeaveGuard,
   type UnsavedLeaveGuardApi,
 } from '@/ui/navigation/useUnsavedLeaveGuard';
 import { setTransactionLinkPickListener } from '@/ui/navigation/transactionLinkPick';
-import { moneyFlow } from '@/ui/theme/tokens';
+import { colors, moneyFlow } from '@/ui/theme/tokens';
 
 export type { TransactionFormValues } from '@/ui/components/buildTransactionInput';
 export { buildTransactionInput } from '@/ui/components/buildTransactionInput';
@@ -381,6 +383,15 @@ export function TransactionForm({
   const [postSaveWarning, setPostSaveWarning] = useState<string | null>(null);
   const [calcOpen, setCalcOpen] = useState(false);
   const [subOpenRequestId, setSubOpenRequestId] = useState(0);
+  /** Cancel pending category → subcategory sheet open on unmount / re-pick. */
+  const cancelSubOpenRef = useRef<(() => void) | null>(null);
+  useEffect(
+    () => () => {
+      cancelSubOpenRef.current?.();
+      cancelSubOpenRef.current = null;
+    },
+    [],
+  );
   const [dateOpenRequestId, setDateOpenRequestId] = useState(0);
   const [timeOpenRequestId, setTimeOpenRequestId] = useState(0);
   const [accountOpenRequestId, setAccountOpenRequestId] = useState(0);
@@ -630,25 +641,27 @@ export function TransactionForm({
     currencySymbol,
   ]);
 
+  /** Percent labels only — signed amount is coloured via SelectField valueAccent. */
   const cashbackSelectOptions = useMemo(() => {
     const opts = [...cashbackRateOptions];
     const current = values.cashbackPercent.trim();
     if (current && !opts.some((o) => o.value === current)) {
       opts.unshift({
         value: current,
-        label: liveCashback
-          ? `${current}%  ·  ${liveCashback.text}`
-          : `${current}%`,
+        label: current.includes('%') ? current : `${current}%`,
       });
-    } else if (current && liveCashback) {
-      return opts.map((o) =>
-        o.value === current
-          ? { ...o, label: `${o.label}  ·  ${liveCashback.text}` }
-          : o,
-      );
     }
     return opts;
-  }, [cashbackRateOptions, values.cashbackPercent, liveCashback]);
+  }, [cashbackRateOptions, values.cashbackPercent]);
+
+  const cashbackAccent = liveCashback
+    ? {
+        text: liveCashback.text,
+        color: liveCashback.positive
+          ? colors.moneyPositive
+          : colors.moneyNegative,
+      }
+    : undefined;
 
   const flow =
     values.type === 'income'
@@ -676,11 +689,17 @@ export function TransactionForm({
   /** After category pick: open subcategory sheet when that parent has children. */
   function onCategoryChange(categoryId: string | null) {
     patch({ categoryId });
+    cancelSubOpenRef.current?.();
+    cancelSubOpenRef.current = null;
     if (
       categoryId &&
       scopedSubs.some((s) => s.categoryId === categoryId)
     ) {
-      setSubOpenRequestId((n) => n + 1);
+      // Wait for category sheet exit so two overlay Modals do not animate at once.
+      cancelSubOpenRef.current = afterOverlayExit(() => {
+        cancelSubOpenRef.current = null;
+        setSubOpenRequestId((n) => n + 1);
+      });
     }
   }
 
@@ -817,6 +836,18 @@ export function TransactionForm({
     values.amount,
     amountDisplayFormat,
   );
+  /** Live amount colour: expense refund green; negative income red. */
+  let amountFigureColor = flow.solid;
+  try {
+    const liveMinor = values.amount.trim()
+      ? parseAmountToMinor(values.amount, amountDisplayFormat)
+      : 0;
+    const role = transactionPrimaryAmountColorRole(values.type, liveMinor);
+    if (role === 'positive') amountFigureColor = colors.moneyPositive;
+    else if (role === 'negative') amountFigureColor = colors.moneyNegative;
+  } catch {
+    // Incomplete typing — keep type accent.
+  }
   const selectedAccount = values.accountId
     ? accounts.find((a) => a.id === values.accountId)
     : null;
@@ -832,10 +863,9 @@ export function TransactionForm({
     ? resolveAccountEmoji(selectedTransferTo.icon, selectedTransferTo.type)
     : null;
 
+  // Profile date format + weekday (same SSOT as DateField closed display).
   const dateLabel = values.transactionDate
-    ? formatIsoForDisplay(values.transactionDate, dateDisplayFormat, {
-        withWeekday: false,
-      })
+    ? formatIsoForDisplay(values.transactionDate, dateDisplayFormat)
     : '';
   const timeLabel = formatHmForDisplay(
     values.transactionTime,
@@ -901,6 +931,7 @@ export function TransactionForm({
           accentSolid={flow.solid}
           amountDisplay={amountFmt.text}
           amountEmpty={amountFmt.empty}
+          amountColor={amountFigureColor}
           currencySymbol={currencySymbol}
           dateLabel={dateLabel}
           timeLabel={timeLabel}
@@ -1070,8 +1101,6 @@ export function TransactionForm({
             accountId={values.accountId}
             categoryId={isTransfer ? null : values.categoryId}
             placeholder="Notes…"
-            numberOfLines={4}
-            style={styles.remarks}
             editable={!saving}
             containerStyle={{ marginBottom: 0 }}
           />
@@ -1148,6 +1177,7 @@ export function TransactionForm({
               sheetTitle="Cashback %"
               disabled={saving}
               searchThreshold={6}
+              valueAccent={cashbackAccent}
               onGearPress={() =>
                 openManage(
                   MANAGE_PATH.cashbackRates,

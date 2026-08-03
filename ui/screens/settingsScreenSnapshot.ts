@@ -100,6 +100,30 @@ export function writeSettingsScreenCache(snapshot: SettingsScreenSnapshot): void
   memoryCache = snapshot;
 }
 
+/** Test / logout helper — clears the in-memory Settings paint cache. */
+export function clearSettingsScreenCache(): void {
+  memoryCache = null;
+}
+
+/**
+ * Warm the Settings snapshot so the first tab visit does not paint format
+ * defaults while SQLite profile is still loading.
+ *
+ * No-ops when a snapshot is already cached. Safe to call from tabs shell.
+ */
+export async function warmSettingsScreenCache(userId: string): Promise<void> {
+  if (memoryCache != null) return;
+  try {
+    const next = await fetchSettingsScreenSnapshot(userId);
+    // Another caller may have written a fresher snapshot while we fetched.
+    if (memoryCache == null) {
+      memoryCache = next;
+    }
+  } catch {
+    // Leave cache empty — Settings will load on focus.
+  }
+}
+
 export async function fetchSettingsScreenSnapshot(
   userId: string,
 ): Promise<SettingsScreenSnapshot> {

@@ -1,4 +1,5 @@
 import { Redirect, Tabs } from 'expo-router';
+import { useEffect } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { useDataMode } from '@/storage/mode/DataModeContext';
@@ -7,6 +8,7 @@ import {
   type FloatingTabBarProps,
 } from '@/ui/components/FloatingTabBar';
 import { tabMotion } from '@/ui/motion';
+import { warmSettingsScreenCache } from '@/ui/screens/settingsScreenSnapshot';
 import { colors } from '@/ui/theme/tokens';
 
 /** Default tab is Home (`index`). */
@@ -15,7 +17,14 @@ export const unstable_settings = {
 };
 
 export default function TabsLayout() {
-  const { mode, isLoading } = useDataMode();
+  const { mode, isLoading, userId } = useDataMode();
+
+  // Warm Settings prefs/counts while the user is on Home so the first Settings
+  // visit paints the real profile instead of format defaults.
+  useEffect(() => {
+    if (!userId) return;
+    void warmSettingsScreenCache(userId);
+  }, [userId]);
 
   if (isLoading) {
     return (
@@ -75,6 +84,13 @@ export default function TabsLayout() {
         options={{
           title: 'Analysis',
           tabBarLabel: 'Analysis',
+        }}
+      />
+      <Tabs.Screen
+        name="cards"
+        options={{
+          title: 'Cards',
+          tabBarLabel: 'Cards',
         }}
       />
       <Tabs.Screen

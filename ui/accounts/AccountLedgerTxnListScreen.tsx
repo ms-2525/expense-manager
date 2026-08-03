@@ -24,7 +24,10 @@ import {
   AccountNameChip,
   useAccountLedgerHeaderActions,
 } from '@/ui/accounts/accountLedgerChrome';
-import { buildDaySections } from '@/ui/components/ledgerDaySections';
+import {
+  buildDaySections,
+  buildGroupedDaySections,
+} from '@/ui/components/ledgerDaySections';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { LedgerDaySectionList } from '@/ui/components/LedgerDaySectionList';
 import { LedgerLoadNextButton } from '@/ui/components/LedgerLoadNextButton';
@@ -35,6 +38,12 @@ import { TransactionLedgerCard } from '@/ui/components/TransactionLedgerCard';
 import { space } from '@/ui/theme/tokens';
 
 const SCROLL_TOP_THRESHOLD = 120;
+
+export type LedgerLineGroup = {
+  key: string;
+  title: string;
+  lines: AccountLedgerLine[];
+};
 
 type AccountLedgerTxnListScreenProps = {
   loading: boolean;
@@ -50,6 +59,29 @@ type AccountLedgerTxnListScreenProps = {
   lastTxnDateLabel: string | null;
   /** When set, show Load next and date range (recent mode). */
   recentPaging?: boolean;
+  /**
+   * When false, empty state has no Add action (read-only surfaces e.g. Cards).
+   * Default true — Account ledger month / recent.
+   */
+  allowAddTransaction?: boolean;
+  emptyTitle?: string;
+  emptyBody?: string;
+  /**
+   * Account name + balance stack above the list.
+   * Default true for account ledger; statement drill-down hides it.
+   */
+  showListHeader?: boolean;
+  /**
+   * When true, keep the loading chrome while `loading` even if a cached ledger
+   * exists. Statement needs cycle + ledger before filtering — avoids empty flash.
+   * Account ledger keeps default false (instant paint from cache).
+   */
+  waitForLoad?: boolean;
+  /**
+   * Outer groups (e.g. statement Cycle charges / Paid). When set, lines are
+   * taken from each group (not `linesNewest`); day sections sit under each title.
+   */
+  lineGroups?: LedgerLineGroup[];
 };
 
 export function AccountLedgerTxnListScreen({
@@ -65,6 +97,12 @@ export function AccountLedgerTxnListScreen({
   headerBalance,
   lastTxnDateLabel,
   recentPaging = false,
+  allowAddTransaction = true,
+  emptyTitle = 'No transactions yet',
+  emptyBody = 'Add income, expense, or a transfer to start this ledger.',
+  showListHeader = true,
+  waitForLoad = false,
+  lineGroups,
 }: AccountLedgerTxnListScreenProps): ReactElement | null {
   const router = useRouter();
   useAccountLedgerHeaderActions(accountId ?? ledger?.account.id);
@@ -75,13 +113,20 @@ export function AccountLedgerTxnListScreen({
     scrollToOffset?: (opts: { offset: number; animated?: boolean }) => void;
   } | null>(null);
 
+  const flatFromGroups = useMemo(() => {
+    if (!lineGroups) return null;
+    return lineGroups.flatMap((g) => g.lines);
+  }, [lineGroups]);
+
+  const sourceLines = flatFromGroups ?? linesNewest;
+
   const visibleLines = useMemo(() => {
-    if (!recentPaging) return linesNewest;
-    return linesNewest.slice(0, recentLimit);
-  }, [linesNewest, recentPaging, recentLimit]);
+    if (!recentPaging) return sourceLines;
+    return sourceLines.slice(0, recentLimit);
+  }, [sourceLines, recentPaging, recentLimit]);
 
   const recentHasMore =
-    recentPaging && linesNewest.length > recentLimit;
+    recentPaging && sourceLines.length > recentLimit;
 
   const dateRangeLabel = useMemo(() => {
     if (!recentPaging || visibleLines.length === 0) return null;
@@ -97,10 +142,16 @@ export function AccountLedgerTxnListScreen({
     return min === max ? a : `${a} – ${b}`;
   }, [recentPaging, visibleLines, dateDisplayFormat]);
 
-  const sections = useMemo(
-    () => buildDaySections(visibleLines, dayTotalsAll, dateDisplayFormat),
-    [visibleLines, dayTotalsAll, dateDisplayFormat],
-  );
+  const sections = useMemo(() => {
+    if (lineGroups) {
+      return buildGroupedDaySections(
+        lineGroups,
+        dayTotalsAll,
+        dateDisplayFormat,
+      );
+    }
+    return buildDaySections(visibleLines, dayTotalsAll, dateDisplayFormat);
+  }, [lineGroups, visibleLines, dayTotalsAll, dateDisplayFormat]);
 
   const goAdd = useCallback(() => {
     const id = accountId ?? ledger?.account.id;
@@ -123,11 +174,11 @@ export function AccountLedgerTxnListScreen({
     scrollRef.current?.scrollToOffset?.({ offset: 0, animated: true });
   }, []);
 
-  if (loading && !ledger) return <AccountLedgerLoading />;
+  if (loading && (waitForLoad || !ledger)) return <AccountLedgerLoading />;
   if (error && !ledger) return <AccountLedgerError message={error} />;
   if (!ledger) return null;
 
-  const listHeader = (
+  const listHeader = showListHeader ? (
     <AccountNameChip dateRangeLabel={dateRangeLabel}>
       <AccountBalanceStack
         ledger={ledger}
@@ -135,7 +186,7 @@ export function AccountLedgerTxnListScreen({
         lastTxnDateLabel={lastTxnDateLabel}
       />
     </AccountNameChip>
-  );
+  ) : null;
 
   return (
     <View style={styles.screenRoot}>
@@ -158,10 +209,10 @@ export function AccountLedgerTxnListScreen({
           }
           ListEmptyComponent={
             <EmptyState
-              title="No transactions yet"
-              body="Add income, expense, or a transfer to start this ledger."
-              actionLabel="Add transaction"
-              onAction={goAdd}
+              title={emptyTitle}
+              body={emptyBody}
+              actionLabel={allowAddTransaction ? 'Add transaction' : undefined}
+              onAction={allowAddTransaction ? goAdd : undefined}
             />
           }
           ListFooterComponent={

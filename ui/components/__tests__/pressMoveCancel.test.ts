@@ -1,3 +1,4 @@
+import { FORM_ACTION_PRESS_PROPS } from '@/ui/components/AppPressable';
 import {
   PRESS_MOVE_CANCEL_PX,
   movementExceedsPressCancel,
@@ -35,5 +36,12 @@ describe('movementExceedsPressCancel', () => {
   it('cancels on diagonal movement past threshold', () => {
     const d = PRESS_MOVE_CANCEL_PX + 1;
     expect(movementExceedsPressCancel(0, 0, d, d)).toBe(true);
+  });
+});
+
+describe('FORM_ACTION_PRESS_PROPS', () => {
+  it('disables cancel-on-move for form CTAs (Save/Cancel/Delete)', () => {
+    // Contract: Button + FormFooter spread this so deliberate taps always fire.
+    expect(FORM_ACTION_PRESS_PROPS.cancelOnMove).toBe(false);
   });
 });

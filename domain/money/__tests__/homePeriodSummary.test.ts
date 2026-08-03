@@ -4,8 +4,9 @@ import {
 } from '../homePeriodSummary';
 
 const accounts = [
-  { id: 'bank', openingBalanceMinor: 10000, isCreditCard: false },
-  { id: 'card', openingBalanceMinor: 5000, isCreditCard: true },
+  { id: 'bank', openingBalanceMinor: 10000 },
+  // Card debt opening in cash-flow polarity (same as bank signs).
+  { id: 'card', openingBalanceMinor: -5000 },
 ];
 
 const lines = [
@@ -24,7 +25,7 @@ const lines = [
   {
     accountId: 'card',
     type: 'expense' as const,
-    deltaMinor: 1000, // card spend increases outstanding
+    deltaMinor: -1000, // spend (same sign as bank expense)
     transactionDate: '2026-08-02',
   },
   {
@@ -36,7 +37,7 @@ const lines = [
   {
     accountId: 'card',
     type: 'transfer' as const,
-    deltaMinor: -500, // payment to card
+    deltaMinor: 500, // payment to card (inflow)
     transactionDate: '2026-08-02',
   },
 ];
@@ -80,7 +81,7 @@ describe('summarizeBalancePolarityAsOfPeriodEnd', () => {
       lines,
       { bounded: true, startIso: '2026-07-01', endIso: '2026-07-31' },
     );
-    // bank: 10000 - 3000 = 7000; card: 5000 (display -5000)
+    // bank: 10000 - 3000 = 7000; card: -5000
     expect(asOfJuly.positiveMinor).toBe(7000);
     expect(asOfJuly.negativeMinor).toBe(-5000);
     expect(asOfJuly.netMinor).toBe(2000);
@@ -93,7 +94,7 @@ describe('summarizeBalancePolarityAsOfPeriodEnd', () => {
       bounded: false,
     });
     // bank: 10000 - 3000 + 2000 - 500 = 8500
-    // card: 5000 + 1000 - 500 = 5500 domain → display -5500
+    // card: -5000 - 1000 + 500 = -5500
     expect(all.positiveMinor).toBe(8500);
     expect(all.negativeMinor).toBe(-5500);
     expect(all.netMinor).toBe(3000);

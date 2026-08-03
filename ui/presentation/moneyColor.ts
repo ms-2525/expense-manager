@@ -1,5 +1,7 @@
 /** UI colour roles for signed money amounts. */
 
+import type { TransactionType } from '@/domain/transactions';
+
 export type MoneyColorRole = 'positive' | 'negative' | 'zero';
 
 export function moneyColorRoleForMinor(minor: number): MoneyColorRole {
@@ -12,4 +14,23 @@ export function moneyColorRoleForMinor(minor: number): MoneyColorRole {
 export function moneyColorRoleForSigned(minor: number): MoneyColorRole {
   if (minor === 0) return 'zero';
   return minor > 0 ? 'positive' : 'negative';
+}
+
+/**
+ * Primary amount colour on transaction form / detail (not account delta).
+ *
+ * - Expense: positive spend → red; negative refund → green
+ * - Income: positive → green; negative → red
+ * - Transfer: neutral (caller keeps type accent)
+ */
+export function transactionPrimaryAmountColorRole(
+  type: TransactionType,
+  primaryAmountMinor: number,
+): MoneyColorRole {
+  if (primaryAmountMinor === 0 || type === 'transfer') return 'zero';
+  if (type === 'expense') {
+    // Positive stored spend is outflow (red); negative is refund (green).
+    return primaryAmountMinor < 0 ? 'positive' : 'negative';
+  }
+  return moneyColorRoleForSigned(primaryAmountMinor);
 }

@@ -6,11 +6,17 @@ import {
   isSystemOthersCategory,
   subcategoryMatchesCategory,
   SYSTEM_CATEGORY_NAME,
+  SYSTEM_OTHERS_ICON,
 } from '../index';
 
 describe('domain/masters Others rules', () => {
   const others = { name: SYSTEM_CATEGORY_NAME, isSystem: true };
   const food = { name: 'Food', isSystem: false };
+
+  it('uses negative circled S (U+1F162) for system Others', () => {
+    expect(SYSTEM_OTHERS_ICON).toBe('\u{1F162}');
+    expect(SYSTEM_OTHERS_ICON.codePointAt(0)).toBe(0x1f162);
+  });
 
   it('detects system Others', () => {
     expect(isSystemOthersCategory(others)).toBe(true);

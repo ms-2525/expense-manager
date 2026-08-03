@@ -5,19 +5,44 @@ import {
   type PressableProps,
 } from 'react-native';
 
-import { movementExceedsPressCancel } from '@/ui/components/pressMoveCancel';
+import {
+  PRESS_MOVE_CANCEL_PX,
+  movementExceedsPressCancel,
+} from '@/ui/components/pressMoveCancel';
 
-export type AppPressableProps = PressableProps;
+export type AppPressableProps = PressableProps & {
+  /**
+   * When true (default), finger movement beyond the threshold cancels the
+   * press so scroll/swipe on lists does not open the row under the finger.
+   *
+   * **Must be false for intentional CTAs** (Save / Cancel / Delete, form
+   * footers, dialog buttons). A 10–16px wiggle is normal on a real thumb;
+   * cancel-on-move makes those buttons feel dead until a “perfect” tap lands.
+   */
+  cancelOnMove?: boolean;
+  /**
+   * Movement threshold in px when `cancelOnMove` is true.
+   * Defaults to {@link PRESS_MOVE_CANCEL_PX}.
+   */
+  moveCancelPx?: number;
+};
+
+/**
+ * Shared props for form / dialog action pressables.
+ * Apply via AppPressable, Button, FormFooter — one place to fix CTA tap fidelity.
+ */
+export const FORM_ACTION_PRESS_PROPS = {
+  cancelOnMove: false,
+} as const satisfies Pick<AppPressableProps, 'cancelOnMove'>;
 
 type PressableRef = ComponentRef<typeof Pressable>;
 
 /**
- * Drop-in Pressable that does not fire `onPress` / `onLongPress` when the
- * finger moves more than a small threshold (any direction). Use this for every
- * tappable control so scroll/swipe never opens the item under the finger.
+ * Drop-in Pressable. Optionally cancels `onPress` / `onLongPress` when the
+ * finger moves more than a small threshold (list rows / scroll contexts).
  *
- * Forwards all Pressable props; composes caller `onPressIn` / `onTouchMove` /
- * `onPressOut` handlers.
+ * Form CTAs must pass `cancelOnMove={false}` (or spread
+ * {@link FORM_ACTION_PRESS_PROPS}) so deliberate taps always fire.
  */
 export const AppPressable = forwardRef<PressableRef, AppPressableProps>(
   function AppPressable(
@@ -27,12 +52,28 @@ export const AppPressable = forwardRef<PressableRef, AppPressableProps>(
       onPressIn,
       onPressOut,
       onTouchMove,
+      cancelOnMove = true,
+      moveCancelPx = PRESS_MOVE_CANCEL_PX,
       ...rest
     },
     ref,
   ) {
     const origin = useRef<{ x: number; y: number } | null>(null);
     const cancelled = useRef(false);
+
+    if (!cancelOnMove) {
+      return (
+        <Pressable
+          ref={ref}
+          {...rest}
+          onPress={onPress}
+          onLongPress={onLongPress}
+          onPressIn={onPressIn}
+          onPressOut={onPressOut}
+          onTouchMove={onTouchMove}
+        />
+      );
+    }
 
     return (
       <Pressable
@@ -55,6 +96,7 @@ export const AppPressable = forwardRef<PressableRef, AppPressableProps>(
                 start.y,
                 e.nativeEvent.pageX,
                 e.nativeEvent.pageY,
+                moveCancelPx,
               )
             ) {
               cancelled.current = true;

@@ -103,6 +103,10 @@ export function buildAccountInput(
   }
 
   const isCard = isCardType(form.type, accountTypes);
+  // Form “Outstanding amount” is positive debt; storage is cash-flow (debt −).
+  if (isCard) {
+    openingBalanceMinor = -openingBalanceMinor;
+  }
 
   let creditLimitMinor: number | null = null;
   if (isCard && form.creditLimit.trim()) {

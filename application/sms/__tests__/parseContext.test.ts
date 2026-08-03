@@ -1,4 +1,8 @@
-import { toLedgerDuplicateRow } from '../parseContext';
+import {
+  smsDuplicateLookbackStartIso,
+  toLedgerDuplicateRow,
+} from '../parseContext';
+import { FULL_RESCAN_DAYS } from '@/domain/sms';
 import type { Transaction } from '@/storage/local';
 
 function baseTxn(overrides: Partial<Transaction> = {}): Transaction {
@@ -93,5 +97,15 @@ describe('toLedgerDuplicateRow', () => {
         }),
       ).amountMinor,
     ).toBe(129900);
+  });
+});
+
+describe('smsDuplicateLookbackStartIso', () => {
+  it('matches FULL_RESCAN_DAYS (90) for SMS dupe window', () => {
+    expect(FULL_RESCAN_DAYS).toBe(90);
+    // Fixed clock: 2026-08-03 → 90 days earlier is 2026-05-05
+    expect(smsDuplicateLookbackStartIso(new Date('2026-08-03T12:00:00'))).toBe(
+      '2026-05-05',
+    );
   });
 });

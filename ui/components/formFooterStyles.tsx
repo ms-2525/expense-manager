@@ -1,15 +1,20 @@
 /**
  * Shared Cancel · Delete · Save footer for full-screen forms
- * (AccountForm, TransactionForm).
+ * (AccountForm, TransactionForm, RecurringTemplateForm).
  *
- * Segmented dock + icons (prototype/form-footer): one surface dock with
- * inner dividers; each action is icon + label stacked and centered.
- * Light action tint wells (amber / rose / green) + matching label/icon.
+ * Segmented dock + icons: one surface dock with inner dividers; each action
+ * is icon + label stacked. Soft tint wells (amber / rose / green).
  *
- * Hit-target note: equal column width lives on a plain View (`segSlot`);
- * Pressable fills with width/height 100% (not absoluteFill). absoluteFill
- * often left only the icon/label touchable on Android while the tint still
- * painted full-cell.
+ * Vertical centering:
+ * - Fixed dock height on `segSlot`.
+ * - Icon and label each sit in **fixed-height** boxes so Yoga always
+ *   accounts for both (Ionicons alone often measures as ~0 / text-only).
+ * - Equal paddingTop/paddingBottom = (dock − stack) / 2.
+ *
+ * Hit-target + press fidelity (DRY — one component for all form CTAs):
+ * - Pressable fills width/height 100% and owns label/icon children.
+ * - Uses {@link FORM_ACTION_PRESS_PROPS} so slight finger drift never
+ *   swallows Save/Cancel/Delete (list AppPressable cancel-on-move does).
  *
  * Bottom safe-area is owned by this footer (pair with Screen edges that
  * omit `bottom`).
@@ -25,7 +30,10 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppPressable } from '@/ui/components/AppPressable';
+import {
+  AppPressable,
+  FORM_ACTION_PRESS_PROPS,
+} from '@/ui/components/AppPressable';
 
 import { colors, fonts, fontSize, layout, space } from '@/ui/theme/tokens';
 
@@ -33,7 +41,15 @@ import { colors, fonts, fontSize, layout, space } from '@/ui/theme/tokens';
 export const FORM_FOOTER_DOCK_HEIGHT = 58;
 
 const FOOTER_V_PAD = space[10];
-const ICON = 22;
+/** Glyph size inside the fixed icon box. */
+const ICON = 20;
+const ICON_BOX = 22;
+const LABEL_SIZE = fontSize.sm;
+const LABEL_BOX = 16;
+const STACK_GAP = 2;
+/** icon box + gap + label box — used for equal vertical padding. */
+const STACK_H = ICON_BOX + STACK_GAP + LABEL_BOX;
+const STACK_PAD_V = Math.floor((FORM_FOOTER_DOCK_HEIGHT - STACK_H) / 2);
 
 /**
  * Bottom safe-area lift used by FormFooter (mirrors render math).
@@ -157,6 +173,7 @@ export function FormFooter({
         {segs.map((seg, i) => {
           const color = toneColor(seg.tone);
           const tint = toneTint(seg.tone);
+          const inactive = seg.disabled || !!seg.loading;
           return (
             <View
               key={seg.key}
@@ -166,37 +183,42 @@ export function FormFooter({
               {i > 0 ? (
                 <View style={styles.divider} pointerEvents="none" />
               ) : null}
+
               <AppPressable
                 accessibilityRole="button"
                 accessibilityLabel={seg.label}
-                disabled={seg.disabled || !!seg.loading}
+                disabled={inactive}
                 onPress={seg.onPress}
+                {...FORM_ACTION_PRESS_PROPS}
                 style={({ pressed }) => [
                   styles.segPressable,
-                  (seg.disabled || seg.loading) && styles.segDisabled,
-                  pressed &&
-                    !seg.disabled &&
-                    !seg.loading &&
-                    styles.segPressed,
+                  inactive && styles.segDisabled,
+                  pressed && !inactive && styles.segPressed,
                 ]}
               >
-                {seg.loading ? (
-                  <ActivityIndicator color={color} size="small" />
-                ) : (
-                  <View
-                    style={styles.segContent}
-                    collapsable={false}
-                    pointerEvents="none"
-                  >
-                    <Ionicons name={seg.icon} size={ICON} color={color} />
-                    <Text
-                      style={[styles.segLabel, { color }]}
-                      numberOfLines={1}
-                    >
-                      {seg.label}
-                    </Text>
-                  </View>
-                )}
+                <View
+                  style={styles.segContent}
+                  pointerEvents="none"
+                  collapsable={false}
+                >
+                  {seg.loading ? (
+                    <ActivityIndicator color={color} size="small" />
+                  ) : (
+                    <>
+                      <View style={styles.segIconBox} collapsable={false}>
+                        <Ionicons name={seg.icon} size={ICON} color={color} />
+                      </View>
+                      <View style={styles.segLabelBox} collapsable={false}>
+                        <Text
+                          style={[styles.segLabel, { color }]}
+                          numberOfLines={1}
+                        >
+                          {seg.label}
+                        </Text>
+                      </View>
+                    </>
+                  )}
+                </View>
               </AppPressable>
             </View>
           );
@@ -250,9 +272,7 @@ const styles = StyleSheet.create({
       default: {},
     }),
   },
-  /**
-   * Equal-width column + action tint. Sizes the cell; Pressable fills 100%.
-   */
+  /** Equal-width column + action tint. Owns fixed height for centering. */
   segSlot: {
     flex: 1,
     minWidth: 0,
@@ -270,17 +290,35 @@ const styles = StyleSheet.create({
     zIndex: 1,
   },
   /**
-   * Full-cell hit target via percentage size (not absoluteFill).
-   * Label/icon use pointerEvents none so the whole well receives presses.
+   * Full-cell hit target with **explicit** pixel height (not only %).
+   * Empty absoluteFill Pressables often never receive touches on Android;
+   * percentage-only height has also measured as 0 on some Fabric builds.
    */
   segPressable: {
     width: '100%',
-    height: '100%',
+    height: FORM_FOOTER_DOCK_HEIGHT,
+    minHeight: FORM_FOOTER_DOCK_HEIGHT,
+  },
+  /**
+   * Icon above label — equal pad centers the fixed stack. Non-interactive;
+   * parent Pressable owns the press.
+   */
+  segContent: {
+    flex: 1,
+    width: '100%',
+    paddingTop: STACK_PAD_V,
+    paddingBottom: STACK_PAD_V,
+    alignItems: 'center',
+  },
+  segIconBox: {
+    width: ICON_BOX,
+    height: ICON_BOX,
     alignItems: 'center',
     justifyContent: 'center',
+    marginBottom: STACK_GAP,
   },
-  /** Icon above label — centered stack (non-interactive; parent owns press). */
-  segContent: {
+  segLabelBox: {
+    height: LABEL_BOX,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -288,18 +326,16 @@ const styles = StyleSheet.create({
     opacity: 0.45,
   },
   segPressed: {
-    opacity: 0.85,
-    // Slight lift over the action tint on press.
     backgroundColor: 'rgba(255, 255, 255, 0.06)',
   },
   segLabel: {
-    marginTop: 3,
     fontFamily: fonts.bold,
-    fontSize: fontSize.sm,
+    fontSize: LABEL_SIZE,
+    lineHeight: LABEL_BOX,
+    height: LABEL_BOX,
     letterSpacing: 0.15,
     includeFontPadding: false,
     textAlign: 'center',
-    alignSelf: 'center',
     ...(Platform.OS === 'android'
       ? { textAlignVertical: 'center' as const }
       : null),

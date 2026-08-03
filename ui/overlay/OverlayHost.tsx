@@ -5,8 +5,15 @@
  * Sortable lists, or other clipping parents. Those reparent children and crash:
  *   addViewAt → "The specified child already has a parent"
  *
- * `OverlayPortal` teleports its children to this host (sibling of the app tree).
- * `CenteredOverlay` and `AmountCalculator` always go through the portal.
+ * `OverlayPortal` teleports its children next to the app tree (not under a
+ * screen ScrollView). All current portals wrap RN `Modal`, which opens its own
+ * native window — so we must **not** wrap them in an absoluteFill host.
+ * An empty (or Modal-only) absoluteFill layer has stolen form-footer
+ * Cancel/Delete/Save taps on some Android Fabric builds even with
+ * `pointerEvents="box-none"`.
+ *
+ * Consumers: `CenteredOverlay`, `AmountCalculator`, `AttachmentFullscreen`,
+ * PIN lock shell.
  */
 
 import {
@@ -19,7 +26,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 type PortalMap = Map<string, ReactNode>;
 
@@ -55,19 +62,14 @@ export function OverlayHostProvider({ children }: { children: ReactNode }) {
       {children}
       {/*
         Sibling of the whole app tree — never under a screen ScrollView / KASV.
-        pointerEvents box-none so empty host never steals taps.
+        No absoluteFill wrapper: Modals do not need layout space, and a
+        full-screen host (even empty + box-none) steals form-footer taps.
       */}
-      <View
-        style={styles.host}
-        pointerEvents="box-none"
-        collapsable={false}
-      >
-        {entries.map(([id, node]) => (
-          <View key={id} collapsable={false} pointerEvents="box-none">
-            {node}
-          </View>
-        ))}
-      </View>
+      {entries.map(([id, node]) => (
+        <View key={id} collapsable={false} pointerEvents="box-none">
+          {node}
+        </View>
+      ))}
     </OverlayHostContext.Provider>
   );
 }
@@ -94,10 +96,3 @@ export function OverlayPortal({ children }: { children: ReactNode }) {
 
   return null;
 }
-
-const styles = StyleSheet.create({
-  host: {
-    ...StyleSheet.absoluteFill,
-    zIndex: 1000,
-  },
-});

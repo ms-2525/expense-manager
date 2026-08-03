@@ -36,6 +36,11 @@ export type UserProfile = {
   timeDisplayFormat: TimeDisplayFormat;
   fyStartMonth: number;
   homePeriod: HomePeriodState;
+  /**
+   * When true, Home + Settings → Accounts list accounts under type headers
+   * (order from account_types). Default false.
+   */
+  groupAccountsByType: boolean;
 };
 
 type ProfileRow = {
@@ -51,6 +56,8 @@ type ProfileRow = {
   home_period_custom_start: string | null;
   home_period_custom_end: string | null;
   home_period_anchor: string | null;
+  /** 0/1; missing on pre-v18 rows until migration. */
+  group_accounts_by_type?: number | null;
 };
 
 function clampMonth(month: number | null | undefined): number {
@@ -158,13 +165,14 @@ function mapProfile(row: ProfileRow): UserProfile {
     timeDisplayFormat,
     fyStartMonth: clampMonth(row.fy_start_month),
     homePeriod: mapHomePeriodFromRow(row),
+    groupAccountsByType: row.group_accounts_by_type === 1,
   };
 }
 
 const PROFILE_SELECT = `SELECT id, currency_symbol, currency_code, data_mode,
             date_display_format, amount_display_format, time_display_format,
             fy_start_month, home_period_type, home_period_custom_start,
-            home_period_custom_end, home_period_anchor
+            home_period_custom_end, home_period_anchor, group_accounts_by_type
      FROM user_profile WHERE id = ?`;
 
 export async function getUserProfile(
@@ -354,6 +362,31 @@ export async function updateHomePeriod(
 
   if (result.changes === 0) {
     throw new Error('Could not save home period.');
+  }
+
+  return requireProfileAfterSave(db, userId);
+}
+
+/**
+ * Group Home + Settings → Accounts under account types (UI preference).
+ * Default off. Type order comes from the Account types list.
+ */
+export async function updateGroupAccountsByType(
+  db: AppDatabase,
+  userId: string,
+  groupAccountsByType: boolean,
+): Promise<UserProfile> {
+  const result = await db.runAsync(
+    `UPDATE user_profile
+     SET group_accounts_by_type = ?, updated_at = ?
+     WHERE id = ?`,
+    groupAccountsByType ? 1 : 0,
+    nowIso(),
+    userId,
+  );
+
+  if (result.changes === 0) {
+    throw new Error('Could not save account grouping preference.');
   }
 
   return requireProfileAfterSave(db, userId);

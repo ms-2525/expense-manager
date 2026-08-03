@@ -1,12 +1,13 @@
 /**
  * Masters → Accounts — Settings drill-down (PRD §12.9 / §12.10).
- * Flat list (same chrome as Account types) so A→Z / drag reorder is global.
- * Card: type, name, start date + opening balance, last txn date + current balance.
+ * Flat list by default; optional group-by-type (profile preference from
+ * Account types). A→Z / drag reorders accounts only — within a type when
+ * grouping is on. Card: type (when flat), name, start + opening, last txn + current.
  */
 
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Platform,
@@ -15,9 +16,6 @@ import {
   View,
 } from 'react-native';
 import Animated, {
-  FadeIn,
-  FadeOut,
-  SlideInDown,
   useAnimatedRef,
 } from 'react-native-reanimated';
 import Sortable, {
@@ -25,8 +23,13 @@ import Sortable, {
   type SortableGridRenderItem,
 } from 'react-native-sortables';
 import { AppPressable } from '@/ui/components/AppPressable';
-import { motionDuration, motionEasing } from '@/ui/motion/tokens';
+import { fadeSceneMotion, sheetChromeMotion } from '@/ui/motion';
 
+import {
+  accountTypeGroupKey,
+  groupAccountsByTypeOrder,
+  type AccountTypeGroup,
+} from '@/domain/accounts';
 import {
   DEFAULT_DATE_DISPLAY_FORMAT,
   formatIsoForDisplay,
@@ -40,21 +43,30 @@ import {
 } from '@/domain/money';
 import { moneyColorRoleForMinor } from '@/ui/presentation';
 import {
-  listAccountCurrentBalances,
+  listAccountBalancesAndLastDates,
+  listAccountTypes,
   listAccounts,
-  listLastTransactionDates,
   openAppDatabase,
   reorderAccounts,
   type Account,
+  type AccountTypeRow,
 } from '@/storage/local';
 import { getUserProfile } from '@/storage/local/profile';
 import { useDataMode } from '@/storage/mode/DataModeContext';
+import {
+  ACCOUNT_TYPE_FILTER_ALL,
+  AccountTypeFilterChips,
+  AccountTypeGroupSection,
+  buildAccountTypeFilterChips,
+  filterAccountTypeGroups,
+} from '@/ui/accounts/AccountTypeGroupingChrome';
 import {
   EmojiIcon,
   resolveAccountEmoji,
 } from '@/ui/components/EmojiIcon';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { ManageListToolbar } from '@/ui/components/ManageListToolbar';
+import { MANAGE_SORTABLE_GRID_DRAG_PROPS } from '@/ui/components/ManageSortableList';
 import { Screen } from '@/ui/components/Screen';
 import {
   colors,
@@ -82,6 +94,8 @@ export default function SettingsAccountsScreen() {
   const { userId } = useDataMode();
   const scrollableRef = useAnimatedRef<Animated.ScrollView>();
   const [accounts, setAccounts] = useState<Account[]>([]);
+  const [accountTypes, setAccountTypes] = useState<AccountTypeRow[]>([]);
+  const [groupAccountsByType, setGroupAccountsByType] = useState(false);
   const [lastTxnById, setLastTxnById] = useState<Map<string, string>>(
     () => new Map(),
   );
@@ -96,8 +110,15 @@ export default function SettingsAccountsScreen() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  /** On-demand Sortable — static by default for snappy back-nav (shared masters pattern). */
-  const [reorderActive, setReorderActive] = useState(false);
+  /**
+   * Flat mode: 'flat' when reordering whole list.
+   * Grouped mode: group key being reordered (at most one).
+   */
+  const [reorderKey, setReorderKey] = useState<string | null>(null);
+  const [typeFilter, setTypeFilter] = useState(ACCOUNT_TYPE_FILTER_ALL);
+  const [collapsedTypeKeys, setCollapsedTypeKeys] = useState(
+    () => new Set<string>(),
+  );
   const accountsRef = useRef(accounts);
   accountsRef.current = accounts;
 
@@ -110,15 +131,18 @@ export default function SettingsAccountsScreen() {
     setError(null);
     try {
       const db = await openAppDatabase();
-      const [rows, lastDates, profile] = await Promise.all([
+      const [rows, types, profile] = await Promise.all([
         listAccounts(db, userId),
-        listLastTransactionDates(db, userId),
+        listAccountTypes(db, userId),
         getUserProfile(db, userId),
       ]);
-      const balances = await listAccountCurrentBalances(db, userId, rows);
+      const { balancesById, lastTxnDateById } =
+        await listAccountBalancesAndLastDates(db, userId, rows);
       setAccounts(rows);
-      setLastTxnById(lastDates);
-      setBalancesById(balances);
+      setAccountTypes(types);
+      setLastTxnById(lastTxnDateById);
+      setBalancesById(balancesById);
+      setGroupAccountsByType(profile?.groupAccountsByType ?? false);
       if (profile) {
         setCurrencySymbol(profile.currencySymbol);
         setDateDisplayFormat(profile.dateDisplayFormat);
@@ -134,8 +158,75 @@ export default function SettingsAccountsScreen() {
   useFocusEffect(
     useCallback(() => {
       void load();
-      return () => setReorderActive(false);
+      return () => setReorderKey(null);
     }, [load]),
+  );
+
+  const groups: AccountTypeGroup<Account>[] = useMemo(() => {
+    if (!groupAccountsByType) return [];
+    return groupAccountsByTypeOrder(accounts, accountTypes);
+  }, [groupAccountsByType, accounts, accountTypes]);
+
+  useEffect(() => {
+    if (!groupAccountsByType) {
+      setTypeFilter(ACCOUNT_TYPE_FILTER_ALL);
+      setCollapsedTypeKeys(new Set());
+      setReorderKey(null);
+      return;
+    }
+    if (
+      typeFilter !== ACCOUNT_TYPE_FILTER_ALL &&
+      !groups.some((g) => g.key === typeFilter)
+    ) {
+      setTypeFilter(ACCOUNT_TYPE_FILTER_ALL);
+    }
+  }, [groupAccountsByType, groups, typeFilter]);
+
+  const typeFilterChips = useMemo(
+    () => buildAccountTypeFilterChips(groups, accounts.length),
+    [groups, accounts.length],
+  );
+
+  const visibleGroups = useMemo(
+    () => filterAccountTypeGroups(groups, typeFilter),
+    [groups, typeFilter],
+  );
+
+  const onSelectTypeFilter = useCallback((key: string) => {
+    setTypeFilter(key);
+    setReorderKey(null);
+    if (key !== ACCOUNT_TYPE_FILTER_ALL) {
+      setCollapsedTypeKeys((prev) => {
+        if (!prev.has(key)) return prev;
+        const next = new Set(prev);
+        next.delete(key);
+        return next;
+      });
+    }
+  }, []);
+
+  const toggleTypeCollapsed = useCallback((key: string) => {
+    setCollapsedTypeKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+    setReorderKey((current) => (current === key ? null : current));
+  }, []);
+
+  const replaceGroupAccounts = useCallback(
+    (groupKey: string, next: Account[]) => {
+      setAccounts((prev) => {
+        const rest = prev.filter(
+          (a) => accountTypeGroupKey(a.type) !== groupKey,
+        );
+        const merged = [...rest, ...next];
+        accountsRef.current = merged;
+        return merged;
+      });
+    },
+    [],
   );
 
   const persistNames = useCallback(
@@ -147,6 +238,7 @@ export default function SettingsAccountsScreen() {
           const db = await openAppDatabase();
           await reorderAccounts(db, userId, orderedIds);
           const rows = await listAccounts(db, userId);
+          accountsRef.current = rows;
           setAccounts(rows);
         } catch (e) {
           setError(e instanceof Error ? e.message : 'Could not save order.');
@@ -159,7 +251,7 @@ export default function SettingsAccountsScreen() {
     [userId, load],
   );
 
-  const onDragEnd = useCallback(
+  const onFlatDragEnd = useCallback(
     ({ data, fromIndex, toIndex }: SortableGridDragEndParams<Account>) => {
       if (!userId) return;
       if (fromIndex === toIndex) return;
@@ -170,15 +262,29 @@ export default function SettingsAccountsScreen() {
     [userId, persistNames],
   );
 
+  const onGroupDragEnd = useCallback(
+    (
+      groupKey: string,
+      { data, fromIndex, toIndex }: SortableGridDragEndParams<Account>,
+    ) => {
+      if (!userId || fromIndex === toIndex) return;
+      replaceGroupAccounts(groupKey, data);
+      persistNames(data.map((a) => a.id));
+    },
+    [userId, replaceGroupAccounts, persistNames],
+  );
+
   const runAz = useCallback(
     async (direction: 'asc' | 'desc') => {
       if (!userId || busy) return;
       setError(null);
-      // Same app-wide path as other manage lists: plan → paint → dense reorder.
       const plan = planAlphabeticalListOrder(accountsRef.current, {
         getId: (a) => a.id,
         getSortKey: (a) => a.name,
         direction,
+        getPartitionKey: groupAccountsByType
+          ? (a) => accountTypeGroupKey(a.type)
+          : undefined,
       });
       accountsRef.current = plan.rows;
       setAccounts(plan.rows);
@@ -196,7 +302,7 @@ export default function SettingsAccountsScreen() {
         setBusy(false);
       }
     },
-    [userId, busy, load],
+    [userId, busy, load, groupAccountsByType],
   );
 
   const openEdit = useCallback(
@@ -214,7 +320,11 @@ export default function SettingsAccountsScreen() {
   );
 
   const renderAccountCard = useCallback(
-    (item: Account, mode: 'static' | 'sortable') => {
+    (
+      item: Account,
+      mode: 'static' | 'sortable',
+      options: { showType: boolean; canStartReorder: boolean; onStartReorder: () => void },
+    ) => {
       const emoji = resolveAccountEmoji(item.icon, item.type);
       const typeLabel = item.type?.trim() ? item.type.trim() : 'No type';
       const startDate = formatDate(item.openingAsOfDate, dateDisplayFormat);
@@ -234,16 +344,21 @@ export default function SettingsAccountsScreen() {
         currencySymbol,
         amountDisplayFormat,
       );
-      const canReorder = accounts.length >= 2 && !busy;
+      const { showType, canStartReorder, onStartReorder } = options;
 
       const head = (
         <>
           <EmojiIcon emoji={emoji} size="sm" />
           <View style={styles.rowHeadText}>
-            <Text style={styles.typeLabel} numberOfLines={1}>
-              {typeLabel}
-            </Text>
-            <Text style={styles.rowTitle} numberOfLines={1}>
+            {showType ? (
+              <Text style={styles.typeLabel} numberOfLines={1}>
+                {typeLabel}
+              </Text>
+            ) : null}
+            <Text
+              style={[styles.rowTitle, !showType && styles.rowTitleSolo]}
+              numberOfLines={1}
+            >
               {item.name}
             </Text>
           </View>
@@ -338,16 +453,20 @@ export default function SettingsAccountsScreen() {
               />
               {mode === 'sortable' ? (
                 <Sortable.Handle style={styles.handleWrap}>
-                  <View style={styles.handleHit} pointerEvents="none">
+                  <View
+                    style={styles.handleHit}
+                    pointerEvents="none"
+                    collapsable={false}
+                  >
                     <Ionicons name="menu" size={20} color={colors.textMuted} />
                   </View>
                 </Sortable.Handle>
               ) : (
                 <AppPressable
                   onPress={() => {
-                    if (canReorder) setReorderActive(true);
+                    if (canStartReorder) onStartReorder();
                   }}
-                  disabled={!canReorder}
+                  disabled={!canStartReorder}
                   hitSlop={8}
                   accessibilityRole="button"
                   accessibilityLabel="Reorder accounts"
@@ -357,7 +476,7 @@ export default function SettingsAccountsScreen() {
                     name="menu"
                     size={20}
                     color={
-                      canReorder
+                      canStartReorder
                         ? colors.textMuted
                         : 'rgba(127, 139, 164, 0.45)'
                     }
@@ -387,10 +506,8 @@ export default function SettingsAccountsScreen() {
       );
     },
     [
-      accounts.length,
       amountDisplayFormat,
       balancesById,
-      busy,
       currencySymbol,
       dateDisplayFormat,
       lastTxnById,
@@ -399,20 +516,22 @@ export default function SettingsAccountsScreen() {
     ],
   );
 
-  const renderSortableItem = useCallback<SortableGridRenderItem<Account>>(
-    ({ item }) => renderAccountCard(item, 'sortable'),
+  const renderFlatSortableItem = useCallback<SortableGridRenderItem<Account>>(
+    ({ item }) =>
+      renderAccountCard(item, 'sortable', {
+        showType: true,
+        canStartReorder: false,
+        onStartReorder: () => {},
+      }),
     [renderAccountCard],
   );
 
-  const listEnter = FadeIn.duration(motionDuration.fade).easing(
-    motionEasing.enter,
-  );
-  const listExit = FadeOut.duration(motionDuration.fade).easing(
-    motionEasing.exit,
-  );
-  const doneEnter = SlideInDown.duration(motionDuration.fade).easing(
-    motionEasing.enter,
-  );
+  const listMotion = fadeSceneMotion();
+  const chromeMotion = sheetChromeMotion();
+
+  const hint = groupAccountsByType
+    ? 'All / type chips filter the list. Tap a type header to collapse. A→Z and ☰ only reorder inside a type.'
+    : 'A→Z and Z→A sort by account name. Drag ☰ to reorder. Home shows accounts in the same order as this list.';
 
   if (loading) {
     return (
@@ -434,10 +553,7 @@ export default function SettingsAccountsScreen() {
         onAdd={() => router.push('/accounts/new')}
       />
 
-      <Text style={styles.hint}>
-        A→Z and Z→A sort by account name. Tap ☰ to reorder, then Done. Home shows
-        accounts in the same order as this list.
-      </Text>
+      <Text style={styles.hint}>{hint}</Text>
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
 
@@ -458,63 +574,108 @@ export default function SettingsAccountsScreen() {
           showsVerticalScrollIndicator={false}
           removeClippedSubviews={false}
         >
-          {reorderActive ? (
-            <Animated.View
-              key="accounts-sortable"
-              entering={listEnter}
-              exiting={listExit}
-            >
-              <Animated.View entering={doneEnter} style={styles.reorderBar}>
-                <Text style={styles.reorderHint} numberOfLines={1}>
-                  Drag ☰ to reorder
-                </Text>
-                <AppPressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Done reordering"
-                  onPress={() => setReorderActive(false)}
-                  style={({ pressed }) => [
-                    styles.doneBtn,
-                    pressed && styles.doneBtnPressed,
-                  ]}
-                >
-                  <Text style={styles.doneBtnText}>Done</Text>
-                </AppPressable>
-              </Animated.View>
-              <Sortable.Grid
-                columns={1}
-                data={accounts}
-                renderItem={renderSortableItem}
-                keyExtractor={(item) => item.id}
-                rowGap={space[8]}
-                customHandle
-                sortEnabled={!busy}
-                strategy="insert"
-                reorderTriggerOrigin="center"
-                showDropIndicator
-                dropIndicatorStyle={styles.dropIndicator}
-                activeItemScale={1.04}
-                activeItemOpacity={1}
-                inactiveItemOpacity={0.55}
-                inactiveItemScale={0.98}
-                dragActivationDelay={120}
-                overDrag="vertical"
-                scrollableRef={scrollableRef}
-                onDragEnd={onDragEnd}
+          {groupAccountsByType ? (
+            <>
+              <AccountTypeFilterChips
+                chips={typeFilterChips}
+                selectedKey={typeFilter}
+                onSelect={onSelectTypeFilter}
               />
-            </Animated.View>
+              {visibleGroups.map((group) => {
+                const groupReordering = reorderKey === group.key;
+                const canReorderGroup = group.items.length >= 2 && !busy;
+                const sumMinor = group.items.reduce(
+                  (acc, item) =>
+                    acc +
+                    (balancesById.get(item.id) ?? item.openingBalanceMinor),
+                  0,
+                );
+                return (
+                  <AccountTypeGroupSection
+                    key={group.key || 'no-type'}
+                    groupKey={group.key}
+                    label={group.label}
+                    count={group.items.length}
+                    sumMinor={sumMinor}
+                    currencySymbol={currencySymbol}
+                    amountDisplayFormat={amountDisplayFormat}
+                    collapsed={collapsedTypeKeys.has(group.key)}
+                    onToggleCollapse={() => toggleTypeCollapsed(group.key)}
+                  >
+                    {groupReordering ? (
+                      <Animated.View
+                        key={`sortable-${group.key}`}
+                        entering={listMotion.entering}
+                        exiting={listMotion.exiting}
+                      >
+                        <Animated.View
+                          entering={chromeMotion.entering}
+                          style={styles.reorderBar}
+                        >
+                          <Text style={styles.reorderHint} numberOfLines={1}>
+                            Drag ☰ to reorder in {group.label}
+                          </Text>
+                          <AppPressable
+                            accessibilityRole="button"
+                            accessibilityLabel="Done reordering"
+                            onPress={() => setReorderKey(null)}
+                            style={({ pressed }) => [
+                              styles.doneBtn,
+                              pressed && styles.doneBtnPressed,
+                            ]}
+                          >
+                            <Text style={styles.doneBtnText}>Done</Text>
+                          </AppPressable>
+                        </Animated.View>
+                        <Sortable.Grid
+                          {...MANAGE_SORTABLE_GRID_DRAG_PROPS}
+                          data={group.items}
+                          renderItem={({ item }) =>
+                            renderAccountCard(item, 'sortable', {
+                              showType: false,
+                              canStartReorder: false,
+                              onStartReorder: () => {},
+                            })
+                          }
+                          keyExtractor={(item) => item.id}
+                          rowGap={space[8]}
+                          sortEnabled={!busy && group.items.length >= 2}
+                          dropIndicatorStyle={styles.dropIndicator}
+                          scrollableRef={scrollableRef}
+                          onDragEnd={(params) =>
+                            onGroupDragEnd(group.key, params)
+                          }
+                        />
+                      </Animated.View>
+                    ) : (
+                      <View style={styles.staticList}>
+                        {group.items.map((item) => (
+                          <View key={item.id}>
+                            {renderAccountCard(item, 'static', {
+                              showType: false,
+                              canStartReorder: canReorderGroup,
+                              onStartReorder: () => setReorderKey(group.key),
+                            })}
+                          </View>
+                        ))}
+                      </View>
+                    )}
+                  </AccountTypeGroupSection>
+                );
+              })}
+            </>
           ) : (
-            <Animated.View
-              key="accounts-static"
-              entering={listEnter}
-              exiting={listExit}
-              style={styles.staticList}
-            >
-              {accounts.map((item) => (
-                <View key={item.id}>
-                  {renderAccountCard(item, 'static')}
-                </View>
-              ))}
-            </Animated.View>
+            <Sortable.Grid
+              {...MANAGE_SORTABLE_GRID_DRAG_PROPS}
+              data={accounts}
+              renderItem={renderFlatSortableItem}
+              keyExtractor={(item) => item.id}
+              rowGap={space[8]}
+              sortEnabled={!busy && accounts.length >= 2}
+              dropIndicatorStyle={styles.dropIndicator}
+              scrollableRef={scrollableRef}
+              onDragEnd={onFlatDragEnd}
+            />
           )}
         </Animated.ScrollView>
       )}
@@ -611,13 +772,18 @@ const styles = StyleSheet.create({
   },
   handleWrap: {
     flexShrink: 0,
-  },
-  handleHit: {
-    padding: space[4],
+    minWidth: 40,
+    minHeight: 40,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  /** Was group header style — larger uppercase type label on each card. */
+  handleHit: {
+    minWidth: 40,
+    minHeight: 40,
+    padding: space[8],
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
   typeLabel: {
     fontFamily: fonts.semibold,
     fontSize: fontSize.base,
@@ -630,6 +796,9 @@ const styles = StyleSheet.create({
     marginTop: space[2],
     lineHeight: 20,
     ...(Platform.OS === 'android' ? { includeFontPadding: false } : null),
+  },
+  rowTitleSolo: {
+    marginTop: 0,
   },
   metrics: {
     gap: space[8],

@@ -16,6 +16,7 @@ export {
 export {
   moneyColorRoleForMinor,
   moneyColorRoleForSigned,
+  transactionPrimaryAmountColorRole,
   type MoneyColorRole,
 } from './moneyColor';
 export { TIME_DISPLAY_FORMAT_LABELS } from './timeFormatLabels';

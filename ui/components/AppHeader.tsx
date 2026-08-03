@@ -16,6 +16,22 @@ export type HeaderIconEnterMotion = 'none' | 'fade';
 
 type AppHeaderProps = {
   title: string;
+  /**
+   * When set, shows the standard circular back ring on the left
+   * (same chrome as stack `HeaderBackButton`). Used for in-tab drill-ins
+   * that are not real stack screens (e.g. Analysis report → overview).
+   *
+   * Stack-like mode also hides the app-name eyebrow — account month / ledger
+   * native headers show only back + title, not “Expense Manager”.
+   */
+  onBack?: () => void;
+  /** a11y label for the back control — defaults to "Go back". */
+  backAccessibilityLabel?: string;
+  /**
+   * Show `APP_NAME` eyebrow above the title.
+   * Defaults to true on root tabs; false when `onBack` is set (detail chrome).
+   */
+  showEyebrow?: boolean;
   /** Optional trailing actions (icon buttons). */
   right?: ReactNode;
   /** Extra style on the header row (e.g. tighter `marginBottom` on Settings). */
@@ -24,17 +40,43 @@ type AppHeaderProps = {
 
 /**
  * Single in-screen header — use with native `headerShown: false` on tabs.
- * Always shows the app name (eyebrow) + screen title so every tab starts at
- * the same vertical position when switching.
+ *
+ * Root tab: app name eyebrow + screen title (stable height when switching tabs).
+ * Drill-in with `onBack`: back ring + title only — matches native stack detail
+ * (Home → account → month).
  */
-export function AppHeader({ title, right, style }: AppHeaderProps) {
+export function AppHeader({
+  title,
+  onBack,
+  backAccessibilityLabel = 'Go back',
+  showEyebrow,
+  right,
+  style,
+}: AppHeaderProps) {
+  const eyebrowVisible = showEyebrow ?? onBack == null;
+
   return (
     <View style={[styles.row, style]}>
+      {onBack ? (
+        <HeaderIconButton
+          icon="chevron-back"
+          accessibilityLabel={backAccessibilityLabel}
+          onPress={onBack}
+        />
+      ) : null}
       <View style={styles.textCol}>
-        <Text style={styles.eyebrow} numberOfLines={1}>
-          {APP_NAME}
-        </Text>
-        <Text style={styles.title} numberOfLines={1}>
+        {eyebrowVisible ? (
+          <Text style={styles.eyebrow} numberOfLines={1}>
+            {APP_NAME}
+          </Text>
+        ) : null}
+        <Text
+          style={[styles.title, !eyebrowVisible && styles.titleDetail]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.6}
+          ellipsizeMode="tail"
+        >
           {title}
         </Text>
       </View>
@@ -160,6 +202,12 @@ const styles = StyleSheet.create({
     fontSize: fontSize['2xl'],
     letterSpacing: -0.4,
     color: colors.textPrimary,
+  },
+  /** Stack detail titles — match `stackHeaderScreenOptions.headerTitleStyle`. */
+  titleDetail: {
+    fontFamily: fonts.semibold,
+    fontSize: fontSize.xl,
+    letterSpacing: 0,
   },
   actions: {
     flexDirection: 'row',

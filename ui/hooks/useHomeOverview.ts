@@ -28,12 +28,17 @@ import {
   type LedgerPeriodTotals,
 } from '@/domain/money';
 import {
+  groupAccountsByTypeOrder,
+  type AccountTypeGroup,
+} from '@/domain/accounts';
+import {
+  listAccountTypes,
   listAccounts,
   listHomeAccountMoneyData,
-  listLastTransactionDates,
   openAppDatabase,
   updateHomePeriod,
   type Account,
+  type AccountTypeRow,
   type HomeAccountMoneyData,
 } from '@/storage/local';
 import { getUserProfile } from '@/storage/local/profile';
@@ -91,6 +96,8 @@ export type HomeAccountBalance = {
 
 type HomeOverviewState = {
   accounts: Account[];
+  accountTypes: AccountTypeRow[];
+  groupAccountsByType: boolean;
   lastTxnById: Map<string, string>;
   balancesById: Map<string, number>;
   periodStatLines: HomeAccountMoneyData['periodStatLines'];
@@ -116,6 +123,8 @@ export function useHomeOverview() {
 
   const [state, setState] = useState<HomeOverviewState>({
     accounts: [],
+    accountTypes: [],
+    groupAccountsByType: false,
     lastTxnById: new Map(),
     balancesById: new Map(),
     periodStatLines: [],
@@ -146,17 +155,14 @@ export function useHomeOverview() {
     }));
     try {
       const db = await openAppDatabase();
-      const [accounts, lastDates, profile] = await Promise.all([
+      const [accounts, accountTypes, profile] = await Promise.all([
         listAccounts(db, userId),
-        listLastTransactionDates(db, userId),
+        listAccountTypes(db, userId),
         getUserProfile(db, userId),
       ]);
-      // One full txn read for balances + period stats (was two parallel full scans).
-      const { balancesById, periodStatLines } = await listHomeAccountMoneyData(
-        db,
-        userId,
-        accounts,
-      );
+      // One full txn read: balances + period stats + last-txn dates.
+      const { balancesById, periodStatLines, lastTxnDateById } =
+        await listHomeAccountMoneyData(db, userId, accounts);
       const fyStartMonth = profile?.fyStartMonth ?? DEFAULT_FY_START_MONTH;
       const dataBounds = resolveHomePeriodDataBounds({
         openingAsOfDates: accounts.map((a) => a.openingAsOfDate),
@@ -176,7 +182,9 @@ export function useHomeOverview() {
         );
         return {
           accounts,
-          lastTxnById: lastDates,
+          accountTypes,
+          groupAccountsByType: profile?.groupAccountsByType ?? false,
+          lastTxnById: lastTxnDateById,
           balancesById,
           periodStatLines,
           currencySymbol: profile?.currencySymbol ?? '₹',
@@ -353,6 +361,30 @@ export function useHomeOverview() {
   );
 
   /**
+   * When groupAccountsByType is on: used types only (+ No type last).
+   * Empty when preference is off (Home renders the flat balances list).
+   */
+  const balanceGroups = useMemo((): AccountTypeGroup<HomeAccountBalance>[] => {
+    if (!state.groupAccountsByType) return [];
+    return groupAccountsByTypeOrder(state.accounts, state.accountTypes).map(
+      (group) => ({
+        key: group.key,
+        label: group.label,
+        items: group.items.map((account) => ({
+          account,
+          balance:
+            state.balancesById.get(account.id) ?? account.openingBalanceMinor,
+        })),
+      }),
+    );
+  }, [
+    state.groupAccountsByType,
+    state.accounts,
+    state.accountTypes,
+    state.balancesById,
+  ]);
+
+  /**
    * Stable string key so memoized widget stats always recompute when the
    * dropdown / steppers change the active window (not only object identity).
    */
@@ -397,7 +429,6 @@ export function useHomeOverview() {
         state.accounts.map((a) => ({
           id: a.id,
           openingBalanceMinor: a.openingBalanceMinor,
-          isCreditCard: a.isCreditCard,
         })),
         state.periodStatLines,
         periodWindow,
@@ -476,6 +507,7 @@ export function useHomeOverview() {
   return {
     ...state,
     balances,
+    balanceGroups,
     periodStatsByAccountId,
     periodWindow,
     periodLabel,

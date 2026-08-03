@@ -172,6 +172,11 @@ export function CenteredOverlay({
                 exiting={motion.backdropExiting}
                 pointerEvents="none"
               />
+              {/*
+                Backdrop dismiss sits under the card. Card uses pointerEvents
+                "auto" so master Cancel/Save/Delete (and other modal buttons)
+                always win the hit test over the full-screen dismiss layer.
+              */}
               <AppPressable
                 style={StyleSheet.absoluteFill}
                 onPress={dismissOnBackdrop ? onDismiss : undefined}
@@ -186,6 +191,8 @@ export function CenteredOverlay({
                   pointerEvents="box-none"
                 >
                   <View
+                    pointerEvents="auto"
+                    collapsable={false}
                     style={[
                       styles.card,
                       { maxHeight: maxCardHeight },
@@ -196,7 +203,7 @@ export function CenteredOverlay({
                       bounces={false}
                       nestedScrollEnabled
                       removeClippedSubviews={false}
-                      keyboardShouldPersistTaps="handled"
+                      keyboardShouldPersistTaps="always"
                       showsVerticalScrollIndicator
                       style={{ maxHeight: maxCardHeight }}
                       contentContainerStyle={[

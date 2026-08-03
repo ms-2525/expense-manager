@@ -2,6 +2,9 @@
  * Shared attachment fullscreen (form / detail / All attachments).
  * Image pinch+pan via @likashefqet/react-native-image-zoom (Reanimated + GH).
  * PDF/other: Preview not available + Open/Share. Missing: text hint only.
+ *
+ * Motion: global `screenFadeMotion` via useOverlayMount (same as full-screen tools).
+ * Modal animationType="none"; portals to OverlayHost (Fabric-safe).
  */
 
 import { Ionicons } from '@expo/vector-icons';
@@ -15,7 +18,8 @@ import {
   Text,
   View,
 } from 'react-native';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import Animated from 'react-native-reanimated';
 
 import {
   MISSING_FILE_HINT,
@@ -28,6 +32,8 @@ import {
 import { openAttachmentWithSystemApp } from '@/ui/attachments/openAttachment';
 import { shareAttachmentFile } from '@/ui/attachments/shareAttachment';
 import { AppPressable } from '@/ui/components/AppPressable';
+import { screenFadeMotion, useOverlayMount } from '@/ui/motion';
+import { OverlayPortal } from '@/ui/overlay/OverlayHost';
 import {
   colors,
   fonts,
@@ -66,12 +72,26 @@ export function AttachmentFullscreen({
 }: AttachmentFullscreenProps) {
   const insets = useSafeAreaInsets();
   const [busy, setBusy] = useState(false);
+  /** Keep last item through exit so fade can paint after parent clears `item`. */
+  const retainedItemRef = useRef<AttachmentViewerModel | null>(item);
+  if (item != null) {
+    retainedItemRef.current = item;
+  }
+  const displayItem = retainedItemRef.current;
 
-  if (!item) return null;
+  const { mounted, showContent } = useOverlayMount(visible);
+  const fadeMotion = screenFadeMotion();
 
-  const presence = filePresence(item.bytesPresent);
+  if (!mounted || !displayItem) {
+    return null;
+  }
+
+  const presence = filePresence(displayItem.bytesPresent);
   const chrome = fullscreenChrome({ presence, context, planTier });
-  const kind = previewKindFrom(item.contentType, item.originalFilename);
+  const kind = previewKindFrom(
+    displayItem.contentType,
+    displayItem.originalFilename,
+  );
 
   async function run(action: () => Promise<void>) {
     setBusy(true);
@@ -85,134 +105,147 @@ export function AttachmentFullscreen({
   }
 
   return (
-    <Modal
-      visible={visible}
-      animationType="fade"
-      presentationStyle="fullScreen"
-      onRequestClose={onClose}
-    >
-      <View
-        style={[
-          styles.root,
-          { paddingTop: insets.top, paddingBottom: insets.bottom },
-        ]}
+    <OverlayPortal>
+      <Modal
+        visible
+        transparent
+        animationType="none"
+        statusBarTranslucent
+        presentationStyle="fullScreen"
+        onRequestClose={onClose}
       >
-        <View style={styles.topBar}>
-          <AppPressable
-            accessibilityRole="button"
-            accessibilityLabel="Close"
-            onPress={onClose}
-            style={styles.iconBtn}
-            hitSlop={8}
+        {showContent ? (
+          <Animated.View
+            collapsable={false}
+            entering={fadeMotion.entering}
+            exiting={fadeMotion.exiting}
+            style={[
+              styles.root,
+              { paddingTop: insets.top, paddingBottom: insets.bottom },
+            ]}
           >
-            <Ionicons name="close" size={24} color={colors.textPrimary} />
-          </AppPressable>
-          <Text style={styles.title} numberOfLines={1}>
-            {item.originalFilename}
-          </Text>
-          <View style={styles.topActions}>
-            {chrome.showShare ? (
+            <View style={styles.topBar}>
               <AppPressable
                 accessibilityRole="button"
-                accessibilityLabel="Share"
-                disabled={busy}
-                onPress={() =>
-                  void run(() => shareAttachmentFile(item.localUri))
-                }
+                accessibilityLabel="Close"
+                onPress={onClose}
                 style={styles.iconBtn}
                 hitSlop={8}
               >
-                <Ionicons
-                  name="share-outline"
-                  size={22}
-                  color={colors.textPrimary}
-                />
+                <Ionicons name="close" size={24} color={colors.textPrimary} />
               </AppPressable>
-            ) : null}
-            {chrome.showDelete ? (
-              <AppPressable
-                accessibilityRole="button"
-                accessibilityLabel="Delete attachment"
-                disabled={busy}
-                onPress={() => {
-                  onDelete?.(item.id);
-                  onClose();
-                }}
-                style={styles.iconBtn}
-                hitSlop={8}
-              >
-                <Ionicons
-                  name="trash-outline"
-                  size={22}
-                  color={colors.moneyNegative}
-                />
-              </AppPressable>
-            ) : null}
-          </View>
-        </View>
+              <Text style={styles.title} numberOfLines={1}>
+                {displayItem.originalFilename}
+              </Text>
+              <View style={styles.topActions}>
+                {chrome.showShare ? (
+                  <AppPressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Share"
+                    disabled={busy}
+                    onPress={() =>
+                      void run(() => shareAttachmentFile(displayItem.localUri))
+                    }
+                    style={styles.iconBtn}
+                    hitSlop={8}
+                  >
+                    <Ionicons
+                      name="share-outline"
+                      size={22}
+                      color={colors.textPrimary}
+                    />
+                  </AppPressable>
+                ) : null}
+                {chrome.showDelete ? (
+                  <AppPressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Delete attachment"
+                    disabled={busy}
+                    onPress={() => {
+                      onDelete?.(displayItem.id);
+                      onClose();
+                    }}
+                    style={styles.iconBtn}
+                    hitSlop={8}
+                  >
+                    <Ionicons
+                      name="trash-outline"
+                      size={22}
+                      color={colors.moneyNegative}
+                    />
+                  </AppPressable>
+                ) : null}
+              </View>
+            </View>
 
-        <View style={styles.body}>
-          {chrome.showMissingHint ? (
-            <View style={styles.missingBox}>
-              <Ionicons
-                name="document-attach-outline"
-                size={40}
-                color={colors.textMuted}
-              />
-              <Text style={styles.missingTitle}>File not found</Text>
-              <Text style={styles.missingHint}>{MISSING_FILE_HINT}</Text>
-            </View>
-          ) : kind === 'image' ? (
-            <Zoomable
-              isDoubleTapEnabled
-              isPinchEnabled
-              isPanEnabled
-              style={styles.zoom}
-            >
-              <Image
-                source={{ uri: item.localUri }}
-                style={styles.image}
-                resizeMode="contain"
-              />
-            </Zoomable>
-          ) : (
-            <View style={styles.otherBox}>
-              <Ionicons
-                name={
-                  kind === 'pdf' ? 'document-text-outline' : 'document-outline'
-                }
-                size={48}
-                color={colors.textSoft}
-              />
-              <Text style={styles.otherTitle}>Preview not available</Text>
-              <Text style={styles.otherName}>{item.originalFilename}</Text>
-              {chrome.showOpen ? (
-                <AppPressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Open in system app"
-                  disabled={busy}
-                  onPress={() =>
-                    void run(() =>
-                      openAttachmentWithSystemApp(
-                        item.localUri,
-                        item.contentType,
-                      ),
-                    )
-                  }
-                  style={styles.openBtn}
+            <View style={styles.body}>
+              {chrome.showMissingHint ? (
+                <View style={styles.missingBox}>
+                  <Ionicons
+                    name="document-attach-outline"
+                    size={40}
+                    color={colors.textMuted}
+                  />
+                  <Text style={styles.missingTitle}>File not found</Text>
+                  <Text style={styles.missingHint}>{MISSING_FILE_HINT}</Text>
+                </View>
+              ) : kind === 'image' ? (
+                <Zoomable
+                  isDoubleTapEnabled
+                  isPinchEnabled
+                  isPanEnabled
+                  style={styles.zoom}
                 >
-                  {busy ? (
-                    <ActivityIndicator color={colors.primary} />
-                  ) : (
-                    <Text style={styles.openLabel}>Open in system app</Text>
-                  )}
-                </AppPressable>
-              ) : null}
+                  <Image
+                    source={{ uri: displayItem.localUri }}
+                    style={styles.image}
+                    resizeMode="contain"
+                  />
+                </Zoomable>
+              ) : (
+                <View style={styles.otherBox}>
+                  <Ionicons
+                    name={
+                      kind === 'pdf'
+                        ? 'document-text-outline'
+                        : 'document-outline'
+                    }
+                    size={48}
+                    color={colors.textSoft}
+                  />
+                  <Text style={styles.otherTitle}>Preview not available</Text>
+                  <Text style={styles.otherName}>
+                    {displayItem.originalFilename}
+                  </Text>
+                  {chrome.showOpen ? (
+                    <AppPressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Open in system app"
+                      disabled={busy}
+                      onPress={() =>
+                        void run(() =>
+                          openAttachmentWithSystemApp(
+                            displayItem.localUri,
+                            displayItem.contentType,
+                          ),
+                        )
+                      }
+                      style={styles.openBtn}
+                    >
+                      {busy ? (
+                        <ActivityIndicator color={colors.primary} />
+                      ) : (
+                        <Text style={styles.openLabel}>Open in system app</Text>
+                      )}
+                    </AppPressable>
+                  ) : null}
+                </View>
+              )}
             </View>
-          )}
-        </View>
-      </View>
-    </Modal>
+          </Animated.View>
+        ) : null}
+      </Modal>
+    </OverlayPortal>
   );
 }
 

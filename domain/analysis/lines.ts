@@ -14,8 +14,20 @@ export type AnalysisLine = {
   type: TransactionType;
   /** Always positive magnitude (the amount for I/E/T; not net or signed). */
   amountMinor: number;
+  /**
+   * Primary account for this line:
+   * - expense / transfer outflow → outflow account
+   * - income → inflow account
+   */
   accountId: string | null;
   accountName: string | null;
+  /**
+   * Other side of a transfer (inflow when accountId is outflow).
+   * Null for income/expense. Used so single-account filters include both
+   * ends of a transfer without double-emitting lines.
+   */
+  counterAccountId: string | null;
+  counterAccountName: string | null;
   categoryId: string | null;
   categoryName: string | null;
   categoryIcon: string | null;
@@ -30,6 +42,14 @@ export type AnalysisLine = {
   tagNames: string[];
   remarks: string | null;
 };
+
+/** True when this line touches the given account (primary or transfer counterparty). */
+export function lineTouchesAccount(
+  line: AnalysisLine,
+  accountId: string,
+): boolean {
+  return line.accountId === accountId || line.counterAccountId === accountId;
+}
 
 export type AnalysisTotals = {
   incomeMinor: number;

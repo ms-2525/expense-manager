@@ -1,8 +1,10 @@
 /**
  * Shared load + derived lists for account months hub, month ledger, and recent.
  *
- * Instant paint: seed from in-memory ledger cache when present (Settings-style),
- * then soft-revalidate on focus. Spinner only when there is no trusted paint yet.
+ * Instant paint: seed from in-memory ledger + presentation cache when present
+ * (Settings-style), then soft-revalidate on focus. Spinner only when there is
+ * no trusted paint yet. Presentation (date/amount format, currency) is always
+ * seeded with ledger so formats do not flash defaults → settings.
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -28,9 +30,12 @@ import {
   invalidateAccountLedgerMemoryCache,
   openAppDatabase,
   readAccountLedgerMemoryCache,
+  readAccountLedgerPresentationCache,
   writeAccountLedgerMemoryCache,
+  writeAccountLedgerPresentationCache,
   type AccountLedger,
   type AccountLedgerLine,
+  type AccountLedgerPaintCache,
 } from '@/storage/local';
 import { getUserProfile } from '@/storage/local/profile';
 import { useDataMode } from '@/storage/mode/DataModeContext';
@@ -40,28 +45,81 @@ function reverseChronoLines(lines: AccountLedgerLine[]): AccountLedgerLine[] {
   return [...lines].reverse();
 }
 
-function readCachedLedger(
+type Presentation = {
+  currencySymbol: string;
+  dateDisplayFormat: DateDisplayFormat;
+  amountDisplayFormat: AmountDisplayFormat;
+  fyStartMonth: number;
+};
+
+const DEFAULT_PRESENTATION: Presentation = {
+  currencySymbol: '₹',
+  dateDisplayFormat: DEFAULT_DATE_DISPLAY_FORMAT,
+  amountDisplayFormat: DEFAULT_AMOUNT_DISPLAY_FORMAT,
+  fyStartMonth: DEFAULT_FY_START_MONTH,
+};
+
+function presentationFromPaint(
+  paint: AccountLedgerPaintCache | null,
+  userId: string | null | undefined,
+): Presentation {
+  if (paint) {
+    return {
+      currencySymbol: paint.currencySymbol,
+      dateDisplayFormat: paint.dateDisplayFormat,
+      amountDisplayFormat: paint.amountDisplayFormat,
+      fyStartMonth: paint.fyStartMonth,
+    };
+  }
+  if (userId) {
+    const p = readAccountLedgerPresentationCache(userId);
+    if (p) return p;
+  }
+  return DEFAULT_PRESENTATION;
+}
+
+function readCachedPaint(
   userId: string | null | undefined,
   accountId: string | undefined,
-): AccountLedger | null {
+): AccountLedgerPaintCache | null {
   if (!userId || !accountId) return null;
   return readAccountLedgerMemoryCache(userId, accountId);
+}
+
+function applyPresentation(
+  p: Presentation,
+  setCurrencySymbol: (v: string) => void,
+  setDateDisplayFormat: (v: DateDisplayFormat) => void,
+  setAmountDisplayFormat: (v: AmountDisplayFormat) => void,
+  setFyStartMonth: (v: number) => void,
+) {
+  setCurrencySymbol(p.currencySymbol);
+  setDateDisplayFormat(p.dateDisplayFormat);
+  setAmountDisplayFormat(p.amountDisplayFormat);
+  setFyStartMonth(p.fyStartMonth);
 }
 
 export function useAccountLedgerData(accountId: string | undefined) {
   const { userId } = useDataMode();
 
-  const cachedOnMount = readCachedLedger(userId, accountId);
+  const cachedOnMount = readCachedPaint(userId, accountId);
+  const presentationOnMount = presentationFromPaint(cachedOnMount, userId);
 
   const [ledger, setLedger] = useState<AccountLedger | null>(
-    () => cachedOnMount,
+    () => cachedOnMount?.ledger ?? null,
   );
-  const [currencySymbol, setCurrencySymbol] = useState('₹');
-  const [dateDisplayFormat, setDateDisplayFormat] =
-    useState<DateDisplayFormat>(DEFAULT_DATE_DISPLAY_FORMAT);
-  const [amountDisplayFormat, setAmountDisplayFormat] =
-    useState<AmountDisplayFormat>(DEFAULT_AMOUNT_DISPLAY_FORMAT);
-  const [fyStartMonth, setFyStartMonth] = useState(DEFAULT_FY_START_MONTH);
+  const [currencySymbol, setCurrencySymbol] = useState(
+    presentationOnMount.currencySymbol,
+  );
+  const [dateDisplayFormat, setDateDisplayFormat] = useState(
+    presentationOnMount.dateDisplayFormat,
+  );
+  const [amountDisplayFormat, setAmountDisplayFormat] = useState(
+    presentationOnMount.amountDisplayFormat,
+  );
+  const [fyStartMonth, setFyStartMonth] = useState(
+    presentationOnMount.fyStartMonth,
+  );
   const {
     loading,
     setLoading,
@@ -80,11 +138,26 @@ export function useAccountLedgerData(accountId: string | undefined) {
     }
     const cached = readAccountLedgerMemoryCache(userId, accountId);
     if (cached) {
-      setLedger(cached);
+      setLedger(cached.ledger);
+      applyPresentation(
+        presentationFromPaint(cached, userId),
+        setCurrencySymbol,
+        setDateDisplayFormat,
+        setAmountDisplayFormat,
+        setFyStartMonth,
+      );
       markSoftPainted(accountId);
       setLoading(false);
     } else {
       setLedger(null);
+      // Keep last presentation if we know the user — avoids format flash on cold ledger.
+      applyPresentation(
+        presentationFromPaint(null, userId),
+        setCurrencySymbol,
+        setDateDisplayFormat,
+        setAmountDisplayFormat,
+        setFyStartMonth,
+      );
       clearSoftPainted();
     }
   }, [userId, accountId, markSoftPainted, clearSoftPainted, setLoading]);
@@ -115,15 +188,33 @@ export function useAccountLedgerData(accountId: string | undefined) {
         clearSoftPainted();
         invalidateAccountLedgerMemoryCache(userId, [accountId]);
       } else {
-        writeAccountLedgerMemoryCache(userId, accountId, result);
+        const presentation: Presentation = profile
+          ? {
+              currencySymbol: profile.currencySymbol,
+              dateDisplayFormat: profile.dateDisplayFormat,
+              amountDisplayFormat: profile.amountDisplayFormat,
+              fyStartMonth: profile.fyStartMonth ?? DEFAULT_FY_START_MONTH,
+            }
+          : presentationFromPaint(
+              readAccountLedgerMemoryCache(userId, accountId),
+              userId,
+            );
+
+        writeAccountLedgerMemoryCache(userId, accountId, {
+          ledger: result,
+          ...presentation,
+        });
+        writeAccountLedgerPresentationCache(userId, presentation);
+
         setLedger(result);
+        applyPresentation(
+          presentation,
+          setCurrencySymbol,
+          setDateDisplayFormat,
+          setAmountDisplayFormat,
+          setFyStartMonth,
+        );
         markSoftPainted(accountId);
-        if (profile) {
-          setCurrencySymbol(profile.currencySymbol);
-          setDateDisplayFormat(profile.dateDisplayFormat);
-          setAmountDisplayFormat(profile.amountDisplayFormat);
-          setFyStartMonth(profile.fyStartMonth ?? DEFAULT_FY_START_MONTH);
-        }
       }
     } catch (e) {
       // Keep last painted ledger if any — blanking mid-refresh is worse.

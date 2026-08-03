@@ -3,7 +3,7 @@
  * Reuses transaction field chrome (Amount, Date, Select, calculator).
  */
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppPressable } from '@/ui/components/AppPressable';
@@ -42,6 +42,7 @@ import type {
   RecurringTemplateInput,
   Subcategory,
 } from '@/storage/local';
+import { afterOverlayExit } from '@/ui/motion';
 import { AmountCalculator } from '@/ui/components/AmountCalculator';
 import { AmountField } from '@/ui/components/AmountField';
 import { DateField } from '@/ui/components/DateField';
@@ -225,6 +226,14 @@ export function RecurringTemplateForm({
   );
   const [calcOpen, setCalcOpen] = useState(false);
   const [subOpenRequestId, setSubOpenRequestId] = useState(0);
+  const cancelSubOpenRef = useRef<(() => void) | null>(null);
+  useEffect(
+    () => () => {
+      cancelSubOpenRef.current?.();
+      cancelSubOpenRef.current = null;
+    },
+    [],
+  );
   const [localError, setLocalError] = useState<string | null>(null);
 
   const displayError = error ?? localError;
@@ -339,11 +348,17 @@ export function RecurringTemplateForm({
   /** After category pick: open subcategory sheet when that parent has children. */
   function onCategoryChange(categoryId: string | null) {
     patch({ categoryId, subcategoryId: null });
+    cancelSubOpenRef.current?.();
+    cancelSubOpenRef.current = null;
     if (
       categoryId &&
       scopedSubs.some((s) => s.categoryId === categoryId)
     ) {
-      setSubOpenRequestId((n) => n + 1);
+      // Wait for category sheet exit so two overlay Modals do not animate at once.
+      cancelSubOpenRef.current = afterOverlayExit(() => {
+        cancelSubOpenRef.current = null;
+        setSubOpenRequestId((n) => n + 1);
+      });
     }
   }
 

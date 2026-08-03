@@ -1,5 +1,6 @@
 import type { SQLiteBindValue } from 'expo-sqlite';
 
+import { SYSTEM_OTHERS_ICON } from '@/domain/masters';
 import type { DataMode } from '@/storage/mode/dataMode';
 
 import { newId, nowIso } from './ids';
@@ -45,8 +46,8 @@ export function buildSeedPlan(dataMode: DataMode, userId = newId()): SeedPlan {
       home_period_type, home_period_custom_start, home_period_custom_end,
       pin_hash, lifetime_creates_used, lifetime_creates_limit, plan_tier,
       next_display_txn_seq, date_display_format, amount_display_format,
-      time_display_format, created_at, updated_at
-    ) VALUES (?, ?, NULL, NULL, '₹', 'INR', 4, 'month', NULL, NULL, NULL, 0, 100, 'free', 1, 'DD-MM-YYYY', 'indian', '24h', ?, ?)`,
+      time_display_format, group_accounts_by_type, created_at, updated_at
+    ) VALUES (?, ?, NULL, NULL, '₹', 'INR', 4, 'month', NULL, NULL, NULL, 0, 100, 'free', 1, 'DD-MM-YYYY', 'indian', '24h', 0, ?, ?)`,
     params: [userId, dataMode, createdAt, createdAt],
   });
 
@@ -66,8 +67,16 @@ export function buildSeedPlan(dataMode: DataMode, userId = newId()): SeedPlan {
     statements.push({
       sql: `INSERT INTO categories (
         id, user_id, name, kind, account_id, is_system, icon, sort_order, created_at, updated_at
-      ) VALUES (?, ?, 'Others', ?, NULL, 1, NULL, ?, ?, ?)`,
-      params: [newId(), userId, kind, sortOrder, createdAt, createdAt],
+      ) VALUES (?, ?, 'Others', ?, NULL, 1, ?, ?, ?, ?)`,
+      params: [
+        newId(),
+        userId,
+        kind,
+        SYSTEM_OTHERS_ICON,
+        sortOrder,
+        createdAt,
+        createdAt,
+      ],
     });
   }
 

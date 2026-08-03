@@ -1,5 +1,6 @@
 import {
   filterNoteSuggestions,
+  noteSuggestionMatchRank,
   NOTE_SUGGESTION_LIST_LIMIT,
 } from '../noteSuggestions';
 
@@ -18,9 +19,62 @@ describe('filterNoteSuggestions', () => {
 
   it('fuzzy-matches like search and dedupes case-insensitively', () => {
     const hits = filterNoteSuggestions('I', past, 1);
-    expect(hits[0]).toBe('Ice Cream [bigbasket]');
     expect(hits.some((h) => h.toLowerCase() === 'ice cream')).toBe(true);
     expect(hits.filter((h) => h.toLowerCase() === 'ice cream')).toHaveLength(1);
+    expect(hits.some((h) => h.startsWith('Ice Cream'))).toBe(true);
+  });
+
+  it('trims lead/trail space and collapses spaced variants to one option', () => {
+    const notes = [
+      'ice cream',
+      ' ice cream',
+      'ice cream ',
+      '   ice cream    ',
+      '\tice cream\n',
+      'Ice Cream',
+      'Natural Ice Cream',
+    ];
+    const hits = filterNoteSuggestions('ice cream', notes, 1);
+    const exact = hits.filter((h) => h.toLowerCase() === 'ice cream');
+    expect(exact).toHaveLength(1);
+    expect(exact[0]).toBe('ice cream'); // trimmed, first-seen casing among exact keys
+    expect(hits).toContain('Natural Ice Cream');
+  });
+
+  it('ranks exact and prefix matches before mid-string matches', () => {
+    // Order as loaded (newest-first) — deliberately not ranked.
+    const notes = [
+      'Natural Ice Cream',
+      'Corner House Ice Cream',
+      'Ice Cream for Mummy Papa',
+      'Ice Cream',
+      'Natural Ice Cream will Mummy Papa',
+      'Ice Cream for Rikij Bhaiya and Habhi',
+      'Natural Ice Cream for Ankit Ji and Ritiji',
+    ];
+    const hits = filterNoteSuggestions('ice cream', notes, 1);
+
+    expect(hits[0]).toBe('Ice Cream');
+    expect(hits.slice(0, 3)).toEqual([
+      'Ice Cream',
+      'Ice Cream for Mummy Papa',
+      'Ice Cream for Rikij Bhaiya and Habhi',
+    ]);
+    // Phrase matches still appear, after prefixes.
+    expect(hits).toContain('Natural Ice Cream');
+    expect(hits.indexOf('Ice Cream for Mummy Papa')).toBeLessThan(
+      hits.indexOf('Natural Ice Cream'),
+    );
+  });
+
+  it('within the same tier, keeps pastNotes order (recency)', () => {
+    const notes = [
+      'Ice Cream for A',
+      'Ice Cream for B',
+      'Natural Ice Cream',
+    ];
+    const hits = filterNoteSuggestions('ice cream', notes, 1);
+    expect(hits.slice(0, 2)).toEqual(['Ice Cream for A', 'Ice Cream for B']);
   });
 
   it('respects list limit', () => {
@@ -28,5 +82,38 @@ describe('filterNoteSuggestions', () => {
     expect(filterNoteSuggestions('Ice', many, 1)).toHaveLength(
       NOTE_SUGGESTION_LIST_LIMIT,
     );
+  });
+
+  it('limit keeps best matches, not only the first N by recency', () => {
+    // Many mid-string matches first (would fill a recency-only list), exact last.
+    const many = [
+      ...Array.from({ length: 15 }, (_, i) => `Natural Ice Cream ${i}`),
+      'Ice Cream',
+    ];
+    const hits = filterNoteSuggestions('ice cream', many, 1, 10);
+    expect(hits[0]).toBe('Ice Cream');
+    expect(hits).toHaveLength(10);
+  });
+
+  it('default list limit is 10', () => {
+    expect(NOTE_SUGGESTION_LIST_LIMIT).toBe(10);
+  });
+});
+
+describe('noteSuggestionMatchRank', () => {
+  it('scores exact > prefix > word-boundary > fuzzy', () => {
+    const q = 'ice cream';
+    const exact = noteSuggestionMatchRank(q, 'Ice Cream');
+    const prefix = noteSuggestionMatchRank(q, 'Ice Cream for Mummy');
+    const word = noteSuggestionMatchRank(q, 'Natural Ice Cream');
+    const fuzzyOnly = noteSuggestionMatchRank('icecrm', 'Ice Cream');
+    expect(exact).toBeGreaterThan(prefix);
+    expect(prefix).toBeGreaterThan(word);
+    expect(word).toBeGreaterThan(fuzzyOnly);
+    expect(fuzzyOnly).toBeGreaterThan(0);
+  });
+
+  it('returns 0 when no match', () => {
+    expect(noteSuggestionMatchRank('pizza', 'Ice Cream')).toBe(0);
   });
 });

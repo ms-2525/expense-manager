@@ -101,7 +101,6 @@ export async function loadExportData(
     accounts.map((a) => ({
       id: a.id,
       openingBalanceMinor: a.openingBalanceMinor,
-      isCreditCard: a.isCreditCard,
     })),
     deltas,
   );

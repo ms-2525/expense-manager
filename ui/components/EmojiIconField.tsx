@@ -9,7 +9,11 @@ import { AppPressable } from '@/ui/components/AppPressable';
 
 import { FieldLabel } from '@/ui/components/FieldLabel';
 import { fieldInputPaddingX, fieldStyles } from '@/ui/components/fieldStyles';
-import { emojiGlyphTextStyle } from '@/ui/components/LeadingEmoji';
+import {
+  emojiGlyphTextStyle,
+  LeadingEmoji,
+} from '@/ui/components/LeadingEmoji';
+import { isLetterOrNumberIcon } from '@/ui/emoji/letterIcon';
 import {
   MASTER_EMOJI_PICKER,
   normalizeMasterEmoji,
@@ -48,6 +52,7 @@ export function EmojiIconField({
   // Controlled display is always the normalized single grapheme.
   const emoji = commitEmoji(value);
   const hasEmoji = emoji.length > 0;
+  const monogram = hasEmoji && isLetterOrNumberIcon(emoji);
 
   return (
     <View style={styles.wrap}>
@@ -59,7 +64,11 @@ export function EmojiIconField({
           {showPreviewWell ? (
             <View style={styles.well}>
               {hasEmoji ? (
-                <Text style={styles.wellText}>{emoji}</Text>
+                monogram ? (
+                  <LeadingEmoji emoji={emoji} />
+                ) : (
+                  <Text style={styles.wellText}>{emoji}</Text>
+                )
               ) : (
                 <Text style={styles.wellEmpty}>—</Text>
               )}

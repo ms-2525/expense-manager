@@ -1,8 +1,10 @@
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
+import { SYSTEM_OTHERS_ICON } from '@/domain/masters';
 import { emojiGlyphTextStyle } from '@/ui/components/LeadingEmoji';
+import { isLetterOrNumberIcon } from '@/ui/emoji/letterIcon';
 import { resolveMasterEmoji } from '@/ui/emoji/masterEmoji';
-import { colors, radii, space } from '@/ui/theme/tokens';
+import { colors, fontSize, radii, space } from '@/ui/theme/tokens';
 
 /** Type defaults when the user has not set a custom emoji (by display name + legacy codes). */
 export const DEFAULT_ACCOUNT_EMOJI: Record<string, string> = {
@@ -69,12 +71,29 @@ const WELL = {
   md: space[44],
 } as const;
 
-/** Rounded well showing a single emoji (or short custom glyph). */
+/** Rounded well showing a single emoji (or letter monogram in a circle). */
 export function EmojiIcon({ emoji, size = 'md', style }: EmojiIconProps) {
   const dim = WELL[size];
+  const isSystemOthers = emoji === SYSTEM_OTHERS_ICON;
+  const monogram = isLetterOrNumberIcon(emoji);
   return (
-    <View style={[styles.well, { width: dim, height: dim }, style]}>
-      <Text style={styles.emoji}>{emoji}</Text>
+    <View
+      style={[
+        styles.well,
+        monogram && styles.letterWell,
+        { width: dim, height: dim, borderRadius: monogram ? dim / 2 : radii.sm },
+        style,
+      ]}
+    >
+      <Text
+        style={[
+          styles.emoji,
+          monogram && styles.letterGlyph,
+          isSystemOthers && styles.systemOthers,
+        ]}
+      >
+        {emoji}
+      </Text>
     </View>
   );
 }
@@ -88,8 +107,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  letterWell: {
+    backgroundColor: 'transparent',
+    borderColor: colors.textMuted,
+  },
   emoji: {
     ...emojiGlyphTextStyle,
     textAlign: 'center',
+  },
+  letterGlyph: {
+    fontSize: fontSize.lg,
+    lineHeight: fontSize.lg + 2,
+    fontWeight: '700',
+  },
+  systemOthers: {
+    color: colors.textMuted,
+    fontWeight: '700',
   },
 });

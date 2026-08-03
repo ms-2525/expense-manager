@@ -142,6 +142,13 @@ export function SmsProvider({ children }: { children: ReactNode }) {
   const refreshInFlight = useRef<Promise<void> | null>(null);
   const recheckInFlight = useRef(false);
   const syncInFlight = useRef(false);
+  /** Stable live-handler deps — avoid re-subscribing the SMS listener on every context refresh. */
+  const parseContextRef = useRef(parseContext);
+  parseContextRef.current = parseContext;
+  const currencySymbolRef = useRef(currencySymbol);
+  currencySymbolRef.current = currencySymbol;
+  /** In-flight live SMS bodies so concurrent duplicate broadcasts don't all notify. */
+  const liveSmsInFlightRef = useRef(new Set<string>());
 
   const applyGranted = useCallback((granted: boolean) => {
     setPermissionStatus(granted ? 'granted' : 'denied');
@@ -252,6 +259,9 @@ export function SmsProvider({ children }: { children: ReactNode }) {
   const handleLiveMessage = useCallback(
     async (message: CapturedSmsMessage) => {
       if (!userId) return;
+      const liveKey = `${message.originatingAddress ?? ''}|${message.body.trim()}`;
+      if (liveSmsInFlightRef.current.has(liveKey)) return;
+      liveSmsInFlightRef.current.add(liveKey);
       setLastCapturedSms(message);
       try {
         const db = await openAppDatabase();
@@ -267,22 +277,24 @@ export function SmsProvider({ children }: { children: ReactNode }) {
           return [candidate, ...rest];
         });
         const ctx =
-          parseContext ?? (await loadSmsParseContext(db, userId));
+          parseContextRef.current ?? (await loadSmsParseContext(db, userId));
         setParseContext(ctx);
         setSyncError(null);
         if (shouldNotify) {
           await showSmsCandidateNotification(
             candidate,
             ctx.accounts,
-            currencySymbol,
+            currencySymbolRef.current,
           );
         }
       } catch (error) {
         logSmsSyncError('live-sms', error);
         setSyncError(formatSmsSyncError(error));
+      } finally {
+        liveSmsInFlightRef.current.delete(liveKey);
       }
     },
-    [userId, parseContext, currencySymbol, loadSyncState],
+    [userId, loadSyncState],
   );
 
   const cancelCandidate = useCallback(

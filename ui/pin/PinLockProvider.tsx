@@ -1,6 +1,9 @@
 /**
  * App-wide PIN lock host (ticket 12A).
  * Locks on cold start and when returning from background after the grace window.
+ *
+ * Motion: global `screenFadeMotion` via useOverlayMount (same as full-screen tools).
+ * Modal animationType="none"; portals to OverlayHost (Fabric-safe).
  */
 
 import {
@@ -21,6 +24,7 @@ import {
   View,
   type AppStateStatus,
 } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { APP_PIN_LENGTH, shouldLockAfterBackground } from '@/domain/pin';
@@ -32,6 +36,8 @@ import {
 } from '@/storage/local';
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import { WarningDialog } from '@/ui/components/WarningDialog';
+import { screenFadeMotion, useOverlayMount } from '@/ui/motion';
+import { OverlayPortal } from '@/ui/overlay/OverlayHost';
 import { PinKeypad } from '@/ui/pin/PinKeypad';
 import { APP_NAME } from '@/ui/branding';
 import { colors, fonts, fontSize, layout, space } from '@/ui/theme/tokens';
@@ -238,69 +244,84 @@ export function PinLockProvider({ children }: { children: ReactNode }) {
     [pinEnabled, refreshPinStatus, markSessionUnlocked],
   );
 
+  const { mounted, showContent } = useOverlayMount(locked);
+  const fadeMotion = screenFadeMotion();
+
   return (
     <PinLockContext.Provider value={value}>
       {children}
-      <Modal
-        visible={locked}
-        animationType="fade"
-        presentationStyle="fullScreen"
-        onRequestClose={() => {
-          /* Block Android back while locked */
-        }}
-      >
-        <View
-          style={[
-            styles.lockRoot,
-            {
-              paddingTop: insets.top + space[12],
-              paddingBottom: insets.bottom + space[12],
-            },
-          ]}
-        >
-          <Text style={styles.eyebrow}>{APP_NAME}</Text>
-          <Text style={styles.title}>App PIN</Text>
-          <View style={styles.lockBody}>
-            <PinKeypad
-              label="Enter PIN"
-              value={buffer}
-              hint={hint}
-              hintTone={hintTone}
-              showForgot
-              onDigit={onDigit}
-              onDelete={onDelete}
-              onClear={onClear}
-              onForgot={() => setForgotStep('urge')}
-            />
-          </View>
-        </View>
+      {mounted ? (
+        <OverlayPortal>
+          <Modal
+            visible
+            transparent
+            animationType="none"
+            statusBarTranslucent
+            presentationStyle="fullScreen"
+            onRequestClose={() => {
+              /* Block Android back while locked */
+            }}
+          >
+            {showContent ? (
+              <Animated.View
+                collapsable={false}
+                entering={fadeMotion.entering}
+                exiting={fadeMotion.exiting}
+                style={[
+                  styles.lockRoot,
+                  {
+                    paddingTop: insets.top + space[12],
+                    paddingBottom: insets.bottom + space[12],
+                  },
+                ]}
+              >
+                <Text style={styles.eyebrow}>{APP_NAME}</Text>
+                <Text style={styles.title}>App PIN</Text>
+                <View style={styles.lockBody}>
+                  <PinKeypad
+                    label="Enter PIN"
+                    value={buffer}
+                    hint={hint}
+                    hintTone={hintTone}
+                    showForgot
+                    onDigit={onDigit}
+                    onDelete={onDelete}
+                    onClear={onClear}
+                    onForgot={() => setForgotStep('urge')}
+                  />
+                </View>
+              </Animated.View>
+            ) : null}
 
-        <WarningDialog
-          visible={forgotStep === 'urge'}
-          tone="warning"
-          title="Forgot PIN?"
-          message="This will erase all data on this device (accounts, transactions, settings)."
-          footnote="You will have to replace the last backup you have, if any. PIN will be turned off after wipe."
-          cancelLabel="Cancel"
-          confirmLabel="Continue"
-          confirmDestructive
-          onCancel={() => setForgotStep('none')}
-          onConfirm={() => setForgotStep('final')}
-        />
-        <WarningDialog
-          visible={forgotStep === 'final'}
-          tone="danger"
-          title="Erase everything?"
-          message="This cannot be undone. All local data will be wiped and App PIN will be turned off."
-          footnote="There is no undo."
-          cancelLabel="Go back"
-          confirmLabel="Wipe all data"
-          confirmDestructive
-          loading={wiping}
-          onCancel={() => setForgotStep('none')}
-          onConfirm={() => void doWipe()}
-        />
-      </Modal>
+            {/* Nested confirms portal via CenteredOverlay; keep mounted with shell. */}
+            <WarningDialog
+              visible={locked && forgotStep === 'urge'}
+              tone="warning"
+              title="Forgot PIN?"
+              message="This will erase all data on this device (accounts, transactions, settings)."
+              footnote="You will have to replace the last backup you have, if any. PIN will be turned off after wipe."
+              cancelLabel="Cancel"
+              confirmLabel="Continue"
+              confirmDestructive
+              onCancel={() => setForgotStep('none')}
+              onConfirm={() => setForgotStep('final')}
+            />
+            <WarningDialog
+              visible={locked && forgotStep === 'final'}
+              tone="danger"
+              title="Erase everything?"
+              message="This cannot be undone. All local data will be wiped and App PIN will be turned off."
+              footnote="There is no undo."
+              cancelLabel="Go back"
+              confirmLabel="Wipe all data"
+              confirmDestructive
+              loading={wiping}
+              onCancel={() => setForgotStep('none')}
+              onConfirm={() => void doWipe()}
+            />
+          </Modal>
+        </OverlayPortal>
+      ) : null}
     </PinLockContext.Provider>
   );
 }

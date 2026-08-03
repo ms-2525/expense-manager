@@ -1,8 +1,10 @@
 /**
  * Manage account types — Settings → Masters → Account types (PRD §12.9 / §28.11).
  * List order via shared useManageSortableList + ManageSortableList (name = key).
+ * Toggle: group Home + Accounts under these types (order = this list).
  */
 
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
@@ -17,10 +19,12 @@ import {
   countAccountsUsingType,
   createAccountType,
   deleteAccountType,
+  getUserProfile,
   listAccountTypes,
   openAppDatabase,
   reorderAccountTypes,
   updateAccountType,
+  updateGroupAccountsByType,
   type AccountTypeRow,
 } from '@/storage/local';
 import { useDataMode } from '@/storage/mode/DataModeContext';
@@ -40,7 +44,7 @@ import {
 } from '@/ui/components/WarningDialog';
 import { useManageSortableList } from '@/ui/hooks/useManageSortableList';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
-import { colors, space, textStyles } from '@/ui/theme/tokens';
+import { colors, fonts, fontSize, radii, space, textStyles } from '@/ui/theme/tokens';
 
 type EditorState =
   | { mode: 'create' }
@@ -68,6 +72,8 @@ export default function AccountTypesScreen() {
     null,
   );
   const [deleteConfirmBusy, setDeleteConfirmBusy] = useState(false);
+  const [groupAccountsByType, setGroupAccountsByType] = useState(false);
+  const [prefBusy, setPrefBusy] = useState(false);
 
   const fetchRows = useCallback(
     (db: Parameters<typeof listAccountTypes>[0], uid: string) =>
@@ -92,6 +98,42 @@ export default function AccountTypesScreen() {
     reorder: reorderAccountTypes,
     loadErrorFallback: 'Could not load types.',
   });
+
+  const loadPref = useCallback(async () => {
+    if (!userId) return;
+    try {
+      const db = await openAppDatabase();
+      const profile = await getUserProfile(db, userId);
+      setGroupAccountsByType(profile?.groupAccountsByType ?? false);
+    } catch {
+      // List still works; leave toggle at last known value.
+    }
+  }, [userId]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void loadPref();
+    }, [loadPref]),
+  );
+
+  const onToggleGroupAccounts = useCallback(
+    async (next: boolean) => {
+      if (!userId || prefBusy) return;
+      const previous = groupAccountsByType;
+      setGroupAccountsByType(next);
+      setPrefBusy(true);
+      try {
+        const db = await openAppDatabase();
+        await updateGroupAccountsByType(db, userId, next);
+      } catch (e) {
+        setGroupAccountsByType(previous);
+        showError('Could not save preference', e);
+      } finally {
+        setPrefBusy(false);
+      }
+    },
+    [userId, prefBusy, groupAccountsByType, showError],
+  );
 
   const openCreate = useCallback(() => {
     setEditName('');
@@ -213,6 +255,22 @@ export default function AccountTypesScreen() {
 
   return (
     <Screen edges={['left', 'right', 'bottom']} contentStyle={base.body}>
+      <View style={styles.prefCard}>
+        <View style={styles.prefText}>
+          <Text style={styles.prefTitle}>Group accounts by type</Text>
+          <Text style={styles.prefHint}>
+            When on, Home and Accounts show accounts under each type. Type order
+            follows this list; only accounts are sorted inside a type. Unused
+            types stay hidden.
+          </Text>
+        </View>
+        <Toggle
+          value={groupAccountsByType}
+          onValueChange={(next) => void onToggleGroupAccounts(next)}
+          disabled={prefBusy || busy}
+        />
+      </View>
+
       <ManageListToolbar
         busy={busy}
         addAccessibilityLabel="Add account type"
@@ -224,8 +282,8 @@ export default function AccountTypesScreen() {
       />
 
       <Text style={base.hint}>
-        Tap ☰ to reorder, then Done. Cards slide open a gap; dashed outline is
-        the drop slot.
+        Drag ☰ to reorder types. This order is the group order when grouping is
+        on. Cards slide open a gap; dashed outline is the drop slot.
       </Text>
 
       {error ? <Text style={base.error}>{error}</Text> : null}
@@ -339,6 +397,31 @@ export default function AccountTypesScreen() {
 }
 
 const styles = StyleSheet.create({
+  prefCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[12],
+    marginBottom: space[12],
+    paddingHorizontal: space[12],
+    paddingVertical: space[12],
+    borderRadius: radii.card,
+    backgroundColor: colors.surface,
+    borderWidth: 1.5,
+    borderColor: colors.strokeStrong,
+  },
+  prefText: {
+    flex: 1,
+    minWidth: 0,
+    gap: space[4],
+  },
+  prefTitle: {
+    fontFamily: fonts.semibold,
+    fontSize: fontSize.body,
+    color: colors.textPrimary,
+  },
+  prefHint: {
+    ...textStyles.subtext,
+  },
   titleRow: {
     flexDirection: 'row',
     alignItems: 'center',

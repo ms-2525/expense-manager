@@ -7,6 +7,14 @@ import type { AnalysisLine } from '@/domain/analysis';
 import type { TransactionType } from '@/domain/transactions';
 
 import type { AppDatabase } from './db';
+import {
+  loadAccountMetaMap,
+  loadCategoryNameIconMap,
+  loadPayeeNameMap,
+  loadPaymentModeNameMap,
+  loadSubcategoryNameIconMap,
+  loadTagNameMap,
+} from './masterLookups';
 
 type TxRow = {
   id: string;
@@ -59,7 +67,6 @@ export async function listAnalysisLines(
 
   if (rows.length === 0) return [];
 
-  // Collect all master IDs for batch lookup
   const accountIds = new Set<string>();
   const catIds = new Set<string>();
   const subIds = new Set<string>();
@@ -77,23 +84,25 @@ export async function listAnalysisLines(
     if (row.payee_id) payeeIds.add(row.payee_id);
   }
 
-  // Batch load names
   const [accountMap, catMap, subMap, modeMap, payeeMap, tagMap] =
     await Promise.all([
-      loadAccountNames(db, userId, [...accountIds]),
-      loadCategoryNames(db, userId, [...catIds]),
-      loadSubcategoryNames(db, userId, [...subIds]),
-      loadPaymentModeNames(db, userId, [...modeIds]),
-      loadPayeeNames(db, userId, [...payeeIds]),
-      loadTagIdsForMany(db, userId, rows.map((r) => r.id)),
+      loadAccountMetaMap(db, userId, [...accountIds]),
+      loadCategoryNameIconMap(db, userId, [...catIds]),
+      loadSubcategoryNameIconMap(db, userId, [...subIds]),
+      loadPaymentModeNameMap(db, userId, [...modeIds]),
+      loadPayeeNameMap(db, userId, [...payeeIds]),
+      loadTagIdsForMany(
+        db,
+        userId,
+        rows.map((r) => r.id),
+      ),
     ]);
 
-  // Batch load tag names
   const allTagIds = new Set<string>();
   for (const ids of tagMap.values()) {
     for (const tid of ids) allTagIds.add(tid);
   }
-  const tagNameMap = await loadTagNames(db, userId, [...allTagIds]);
+  const tagNameMap = await loadTagNameMap(db, userId, [...allTagIds]);
 
   return rows.map((row) => {
     const isTransfer = row.type === 'transfer';
@@ -103,9 +112,14 @@ export async function listAnalysisLines(
         ? row.income_amount_minor
         : row.expense_amount_minor;
 
-    const acctId = isTransfer || row.type === 'expense'
-      ? row.outflow_account_id
-      : row.inflow_account_id;
+    // Primary account: outflow for expense/transfer, inflow for income
+    const acctId =
+      isTransfer || row.type === 'expense'
+        ? row.outflow_account_id
+        : row.inflow_account_id;
+
+    // Transfer counterparty so single-account scope includes both ends
+    const counterId = isTransfer ? row.inflow_account_id : null;
 
     const catId = isTransfer ? null : (row.category_id ?? null);
     const subId = isTransfer ? null : (row.subcategory_id ?? null);
@@ -120,7 +134,11 @@ export async function listAnalysisLines(
       type: row.type,
       amountMinor,
       accountId: acctId,
-      accountName: acctId ? (accountMap.get(acctId) ?? null) : null,
+      accountName: acctId ? (accountMap.get(acctId)?.name ?? null) : null,
+      counterAccountId: counterId,
+      counterAccountName: counterId
+        ? (accountMap.get(counterId)?.name ?? null)
+        : null,
       categoryId: catId,
       categoryName: catInfo?.name ?? null,
       categoryIcon: catInfo?.icon ?? null,
@@ -132,9 +150,7 @@ export async function listAnalysisLines(
         ? (modeMap.get(row.payment_mode_id) ?? null)
         : null,
       payeeId: row.payee_id ?? null,
-      payeeName: row.payee_id
-        ? (payeeMap.get(row.payee_id) ?? null)
-        : null,
+      payeeName: row.payee_id ? (payeeMap.get(row.payee_id) ?? null) : null,
       tagIds: txnTagIds,
       tagNames: txnTagIds
         .map((id) => tagNameMap.get(id))
@@ -144,95 +160,7 @@ export async function listAnalysisLines(
   });
 }
 
-async function loadAccountNames(
-  db: AppDatabase,
-  userId: string,
-  ids: string[],
-): Promise<Map<string, string>> {
-  const map = new Map<string, string>();
-  if (ids.length === 0) return map;
-  const placeholders = ids.map(() => '?').join(',');
-  const rows = await db.getAllAsync<{ id: string; name: string }>(
-    `SELECT id, name FROM accounts WHERE user_id = ? AND id IN (${placeholders})`,
-    userId,
-    ...ids,
-  );
-  for (const r of rows) map.set(r.id, r.name);
-  return map;
-}
-
-type CatInfo = { name: string; icon: string | null };
-
-async function loadCategoryNames(
-  db: AppDatabase,
-  userId: string,
-  ids: string[],
-): Promise<Map<string, CatInfo>> {
-  const map = new Map<string, CatInfo>();
-  if (ids.length === 0) return map;
-  const placeholders = ids.map(() => '?').join(',');
-  const rows = await db.getAllAsync<{ id: string; name: string; icon: string | null }>(
-    `SELECT id, name, icon FROM categories WHERE user_id = ? AND id IN (${placeholders})`,
-    userId,
-    ...ids,
-  );
-  for (const r of rows) map.set(r.id, { name: r.name, icon: r.icon });
-  return map;
-}
-
-type SubInfo = { name: string; icon: string | null };
-
-async function loadSubcategoryNames(
-  db: AppDatabase,
-  userId: string,
-  ids: string[],
-): Promise<Map<string, SubInfo>> {
-  const map = new Map<string, SubInfo>();
-  if (ids.length === 0) return map;
-  const placeholders = ids.map(() => '?').join(',');
-  const rows = await db.getAllAsync<{ id: string; name: string; icon: string | null }>(
-    `SELECT id, name, icon FROM subcategories WHERE user_id = ? AND id IN (${placeholders})`,
-    userId,
-    ...ids,
-  );
-  for (const r of rows) map.set(r.id, { name: r.name, icon: r.icon });
-  return map;
-}
-
-async function loadPaymentModeNames(
-  db: AppDatabase,
-  userId: string,
-  ids: string[],
-): Promise<Map<string, string>> {
-  const map = new Map<string, string>();
-  if (ids.length === 0) return map;
-  const placeholders = ids.map(() => '?').join(',');
-  const rows = await db.getAllAsync<{ id: string; name: string }>(
-    `SELECT id, name FROM payment_modes WHERE user_id = ? AND id IN (${placeholders})`,
-    userId,
-    ...ids,
-  );
-  for (const r of rows) map.set(r.id, r.name);
-  return map;
-}
-
-async function loadPayeeNames(
-  db: AppDatabase,
-  userId: string,
-  ids: string[],
-): Promise<Map<string, string>> {
-  const map = new Map<string, string>();
-  if (ids.length === 0) return map;
-  const placeholders = ids.map(() => '?').join(',');
-  const rows = await db.getAllAsync<{ id: string; name: string }>(
-    `SELECT id, name FROM payees WHERE user_id = ? AND id IN (${placeholders})`,
-    userId,
-    ...ids,
-  );
-  for (const r of rows) map.set(r.id, r.name);
-  return map;
-}
-
+/** Junction-only; not in masterLookups (tags are many-to-many on transactions). */
 async function loadTagIdsForMany(
   db: AppDatabase,
   userId: string,
@@ -256,22 +184,5 @@ async function loadTagIdsForMany(
     const list = map.get(row.transaction_id);
     if (list) list.push(row.tag_id);
   }
-  return map;
-}
-
-async function loadTagNames(
-  db: AppDatabase,
-  userId: string,
-  ids: string[],
-): Promise<Map<string, string>> {
-  const map = new Map<string, string>();
-  if (ids.length === 0) return map;
-  const placeholders = ids.map(() => '?').join(',');
-  const rows = await db.getAllAsync<{ id: string; name: string }>(
-    `SELECT id, name FROM tags WHERE user_id = ? AND id IN (${placeholders})`,
-    userId,
-    ...ids,
-  );
-  for (const r of rows) map.set(r.id, r.name);
   return map;
 }

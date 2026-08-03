@@ -114,9 +114,9 @@ export function AttachmentReadSection({
 export { toListItems };
 
 const styles = StyleSheet.create({
+  /** No gap — FieldLabel.marginBottom is the only title→control spacing. */
   wrap: {
     marginBottom: space[16],
-    gap: space[10],
   },
   wrapDense: {
     marginBottom: 0,

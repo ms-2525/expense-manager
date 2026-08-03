@@ -9,11 +9,9 @@ import { z } from 'zod';
 import { assertIsoDate, DateFormatError } from '@/domain/dates';
 import { subcategoryMatchesCategory } from '@/domain/masters';
 import {
-  accountMoneyKind,
   assertIntegerMinor,
   computeRunningBalances,
   signedDeltaForAccount,
-  type AccountMoneyKind,
   type LedgerDeltaInput,
   type RunningBalanceLine,
 } from '@/domain/money';
@@ -38,6 +36,14 @@ import { getCategory } from './categories';
 import type { AppDatabase } from './db';
 import { runDbWrite, withDbTransaction } from './dbWrite';
 import { newId, nowIso } from './ids';
+import {
+  loadAccountMetaMap,
+  loadCategoryNameIconMap,
+  loadPayeeNameMap,
+  loadPaymentModeNameMap,
+  loadSubcategoryNameIconMap,
+  loadTagNameMap,
+} from './masterLookups';
 import { normalizeOptionalText } from './normalizeOptionalText';
 import { clearSmsFingerprintsForTransaction } from './smsHelper';
 import { getSubcategory } from './subcategories';
@@ -558,33 +564,11 @@ async function enrichLinkSearchRows(
   ];
   const allTagIds = [...new Set(rows.flatMap((r) => tagMap.get(r.id) ?? []))];
 
-  const modeMap = new Map<string, string>();
-  for (const mid of modeIds) {
-    const row = await db.getFirstAsync<{ name: string }>(
-      `SELECT name FROM payment_modes WHERE id = ? AND user_id = ?`,
-      mid,
-      userId,
-    );
-    if (row) modeMap.set(mid, row.name);
-  }
-  const payeeMap = new Map<string, string>();
-  for (const pid of payeeIds) {
-    const row = await db.getFirstAsync<{ name: string }>(
-      `SELECT name FROM payees WHERE id = ? AND user_id = ?`,
-      pid,
-      userId,
-    );
-    if (row) payeeMap.set(pid, row.name);
-  }
-  const tagNameMap = new Map<string, string>();
-  for (const tid of allTagIds) {
-    const row = await db.getFirstAsync<{ name: string }>(
-      `SELECT name FROM tags WHERE id = ? AND user_id = ?`,
-      tid,
-      userId,
-    );
-    if (row) tagNameMap.set(tid, row.name);
-  }
+  const [modeMap, payeeMap, tagNameMap] = await Promise.all([
+    loadPaymentModeNameMap(db, userId, modeIds),
+    loadPayeeNameMap(db, userId, payeeIds),
+    loadTagNameMap(db, userId, allTagIds),
+  ]);
 
   return rows.map((row) => {
     const tagIds = tagMap.get(row.id) ?? [];
@@ -943,15 +927,15 @@ export type AccountLedgerLine = Transaction & {
 
 export type AccountLedger = {
   account: Account;
-  accountKind: AccountMoneyKind;
   lines: AccountLedgerLine[];
   currentBalanceMinor: number;
   openingBalanceMinor: number;
 };
 
 /**
- * Convenience deep helper: load opening + kind + rows → running balances
+ * Convenience deep helper: load opening + rows → running balances
  * + display names so UI does not reassemble.
+ * One cash-flow path for every account type (bank, card, …).
  */
 export async function getAccountLedger(
   db: AppDatabase,
@@ -962,12 +946,10 @@ export async function getAccountLedger(
   if (!account) return null;
 
   const txs = await listTransactionsForAccount(db, userId, accountId);
-  const kind = accountMoneyKind(account.isCreditCard);
   const deltas = txs.map(transactionToLedgerDelta);
   const balance = computeRunningBalances(
     account.openingBalanceMinor,
     accountId,
-    kind,
     deltas,
   );
 
@@ -975,7 +957,7 @@ export async function getAccountLedger(
     balance.lines.map((l: RunningBalanceLine) => [l.transactionId, l]),
   );
 
-  // Batch master names for list density.
+  // Batch master names (one IN query each — not per-id N+1).
   const catIds = [
     ...new Set(txs.map((t) => t.categoryId).filter(Boolean) as string[]),
   ];
@@ -990,50 +972,6 @@ export async function getAccountLedger(
   ];
   const allTagIds = [...new Set(txs.flatMap((t) => t.tagIds))];
 
-  const catMap = new Map<
-    string,
-    { name: string; icon: string | null }
-  >();
-  for (const cid of catIds) {
-    const c = await getCategory(db, userId, cid);
-    if (c) catMap.set(cid, { name: c.name, icon: c.icon });
-  }
-  const subMap = new Map<
-    string,
-    { name: string; icon: string | null }
-  >();
-  for (const sid of subIds) {
-    const s = await getSubcategory(db, userId, sid);
-    if (s) subMap.set(sid, { name: s.name, icon: s.icon });
-  }
-  const modeMap = new Map<string, string>();
-  for (const mid of modeIds) {
-    const row = await db.getFirstAsync<{ name: string }>(
-      `SELECT name FROM payment_modes WHERE id = ? AND user_id = ?`,
-      mid,
-      userId,
-    );
-    if (row) modeMap.set(mid, row.name);
-  }
-  const payeeMap = new Map<string, string>();
-  for (const pid of payeeIds) {
-    const row = await db.getFirstAsync<{ name: string }>(
-      `SELECT name FROM payees WHERE id = ? AND user_id = ?`,
-      pid,
-      userId,
-    );
-    if (row) payeeMap.set(pid, row.name);
-  }
-  const tagNameMap = new Map<string, string>();
-  for (const tid of allTagIds) {
-    const row = await db.getFirstAsync<{ name: string }>(
-      `SELECT name FROM tags WHERE id = ? AND user_id = ?`,
-      tid,
-      userId,
-    );
-    if (row) tagNameMap.set(tid, row.name);
-  }
-
   /** Other leg of each transfer — name + icon for “From/To Federal” cards. */
   const counterpartyIds = new Set<string>();
   for (const t of txs) {
@@ -1046,20 +984,16 @@ export async function getAccountLedger(
           : null;
     if (other) counterpartyIds.add(other);
   }
-  const counterpartyMetaMap = new Map<
-    string,
-    { name: string; icon: string | null; type: string | null }
-  >();
-  for (const aid of counterpartyIds) {
-    const a = await getAccount(db, userId, aid);
-    if (a) {
-      counterpartyMetaMap.set(aid, {
-        name: a.name,
-        icon: a.icon,
-        type: a.type,
-      });
-    }
-  }
+
+  const [catMap, subMap, modeMap, payeeMap, tagNameMap, counterpartyMetaMap] =
+    await Promise.all([
+      loadCategoryNameIconMap(db, userId, catIds),
+      loadSubcategoryNameIconMap(db, userId, subIds),
+      loadPaymentModeNameMap(db, userId, modeIds),
+      loadPayeeNameMap(db, userId, payeeIds),
+      loadTagNameMap(db, userId, allTagIds),
+      loadAccountMetaMap(db, userId, [...counterpartyIds]),
+    ]);
 
   const lines: AccountLedgerLine[] = txs.map((t) => {
     const bl = balanceById.get(t.id);
@@ -1103,7 +1037,6 @@ export async function getAccountLedger(
 
   return {
     account,
-    accountKind: kind,
     lines,
     currentBalanceMinor: balance.currentBalanceMinor,
     openingBalanceMinor: account.openingBalanceMinor,
@@ -1121,11 +1054,14 @@ export type AccountPeriodStatLine = {
 export type HomeAccountMoneyData = {
   balancesById: Map<string, number>;
   periodStatLines: AccountPeriodStatLine[];
+  /** Max transaction_date per account (same pass as balances). */
+  lastTxnDateById: Map<string, string>;
 };
 
 type AccountMoneyNeeds = {
   balances: boolean;
   periodLines: boolean;
+  lastDates: boolean;
 };
 
 async function loadUserTransactionRows(
@@ -1149,9 +1085,10 @@ function aggregateAccountMoneyFromRows(
 ): HomeAccountMoneyData {
   const balancesById = new Map<string, number>();
   const periodStatLines: AccountPeriodStatLine[] = [];
+  const lastTxnDateById = new Map<string, string>();
 
   if (accounts.length === 0) {
-    return { balancesById, periodStatLines };
+    return { balancesById, periodStatLines, lastTxnDateById };
   }
 
   const byId = new Map(accounts.map((a) => [a.id, a]));
@@ -1180,32 +1117,36 @@ function aggregateAccountMoneyFromRows(
       }
 
       if (needs.periodLines) {
-        const kind = accountMoneyKind(account.isCreditCard);
         periodStatLines.push({
           accountId,
           type: tx.type,
-          deltaMinor: signedDeltaForAccount(delta, accountId, kind),
+          deltaMinor: signedDeltaForAccount(delta, accountId),
           transactionDate: tx.transactionDate,
         });
+      }
+
+      if (needs.lastDates) {
+        const prev = lastTxnDateById.get(accountId);
+        if (!prev || tx.transactionDate > prev) {
+          lastTxnDateById.set(accountId, tx.transactionDate);
+        }
       }
     }
   }
 
   if (deltasByAccount) {
     for (const account of accounts) {
-      const kind = accountMoneyKind(account.isCreditCard);
       const relevant = deltasByAccount.get(account.id) ?? [];
       const { currentBalanceMinor } = computeRunningBalances(
         account.openingBalanceMinor,
         account.id,
-        kind,
         relevant,
       );
       balancesById.set(account.id, currentBalanceMinor);
     }
   }
 
-  return { balancesById, periodStatLines };
+  return { balancesById, periodStatLines, lastTxnDateById };
 }
 
 /**
@@ -1217,12 +1158,17 @@ export async function listHomeAccountMoneyData(
   accounts: Account[],
 ): Promise<HomeAccountMoneyData> {
   if (accounts.length === 0) {
-    return { balancesById: new Map(), periodStatLines: [] };
+    return {
+      balancesById: new Map(),
+      periodStatLines: [],
+      lastTxnDateById: new Map(),
+    };
   }
   const rows = await loadUserTransactionRows(db, userId);
   return aggregateAccountMoneyFromRows(rows, accounts, {
     balances: true,
     periodLines: true,
+    lastDates: true,
   });
 }
 
@@ -1239,7 +1185,35 @@ export async function listAccountCurrentBalances(
   return aggregateAccountMoneyFromRows(rows, accounts, {
     balances: true,
     periodLines: false,
+    lastDates: false,
   }).balancesById;
+}
+
+/**
+ * Settings accounts: balances + last txn date in one full-user scan
+ * (drops separate listLastTransactionDates pass).
+ */
+export async function listAccountBalancesAndLastDates(
+  db: AppDatabase,
+  userId: string,
+  accounts: Account[],
+): Promise<{
+  balancesById: Map<string, number>;
+  lastTxnDateById: Map<string, string>;
+}> {
+  if (accounts.length === 0) {
+    return { balancesById: new Map(), lastTxnDateById: new Map() };
+  }
+  const rows = await loadUserTransactionRows(db, userId);
+  const money = aggregateAccountMoneyFromRows(rows, accounts, {
+    balances: true,
+    periodLines: false,
+    lastDates: true,
+  });
+  return {
+    balancesById: money.balancesById,
+    lastTxnDateById: money.lastTxnDateById,
+  };
 }
 
 /**
@@ -1301,6 +1275,57 @@ export async function listAllTransactions(
   return rows.map((r) => mapRow(r, tagMap.get(r.id) ?? []));
 }
 
+/**
+ * Slim rows for SMS possible-duplicate compare (PRD §6.7).
+ * Only columns needed for date + abs(amount) + accounts — no tags / masters.
+ * `startDateIso` inclusive (use last 90 days to match SMS full-rescan window).
+ */
+export async function listTransactionsForSmsDuplicateCheck(
+  db: AppDatabase,
+  userId: string,
+  startDateIso: string,
+): Promise<
+  Pick<
+    Transaction,
+    | 'transactionDate'
+    | 'type'
+    | 'incomeAmountMinor'
+    | 'expenseAmountMinor'
+    | 'transferAmountMinor'
+    | 'outflowAccountId'
+    | 'inflowAccountId'
+  >[]
+> {
+  const rows = await db.getAllAsync<{
+    transaction_date: string;
+    type: TransactionType;
+    income_amount_minor: number;
+    expense_amount_minor: number;
+    transfer_amount_minor: number;
+    outflow_account_id: string | null;
+    inflow_account_id: string | null;
+  }>(
+    `SELECT transaction_date, type,
+            income_amount_minor, expense_amount_minor, transfer_amount_minor,
+            outflow_account_id, inflow_account_id
+     FROM transactions
+     WHERE user_id = ?
+       AND transaction_date >= ?
+     ORDER BY transaction_date ASC`,
+    userId,
+    startDateIso,
+  );
+  return rows.map((r) => ({
+    transactionDate: r.transaction_date,
+    type: r.type,
+    incomeAmountMinor: r.income_amount_minor,
+    expenseAmountMinor: r.expense_amount_minor,
+    transferAmountMinor: r.transfer_amount_minor,
+    outflowAccountId: r.outflow_account_id,
+    inflowAccountId: r.inflow_account_id,
+  }));
+}
+
 /** Count of transaction rows (freemium remaining-creates / ticket 12). */
 export async function countUserTransactions(
   db: AppDatabase,
@@ -1333,7 +1358,12 @@ export async function getTransactionIdByDisplayId(
 
 /**
  * Distinct past remarks for Notes suggestions (same account + category).
- * Newest first; case-insensitive dedupe. Account matches outflow or inflow.
+ *
+ * Full history for that pair (not “last N txns”). Leading/trailing spaces are
+ * stripped; case-insensitive text is one option:
+ *   "ice cream" / " ice cream" / "ice cream " / "   ice cream    " → one row.
+ * SQLite groups first so 20k repeated notes stay cheap. Newest-first for
+ * ranking tie-breaks. UI cap: filterNoteSuggestions (top 10 best matches).
  */
 export async function listDistinctRemarksForAccountAndCategory(
   db: AppDatabase,
@@ -1341,20 +1371,24 @@ export async function listDistinctRemarksForAccountAndCategory(
   accountId: string,
   categoryId: string,
 ): Promise<string[]> {
+  // Index: idx_transactions_user_category (user_id, category_id).
+  // trim() so the stored casing we return is already free of lead/trail space.
   const rows = await db.getAllAsync<{ remarks: string }>(
-    `SELECT remarks FROM transactions
+    `SELECT trim(remarks) AS remarks
+     FROM transactions
      WHERE user_id = ?
        AND category_id = ?
        AND remarks IS NOT NULL
-       AND TRIM(remarks) != ''
+       AND trim(remarks) != ''
        AND (outflow_account_id = ? OR inflow_account_id = ?)
-     ORDER BY updated_at DESC
-     LIMIT 120`,
+     GROUP BY lower(trim(remarks))
+     ORDER BY MAX(updated_at) DESC`,
     userId,
     categoryId,
     accountId,
     accountId,
   );
+  // JS trim + case key: belt-and-suspenders if SQLite trim differs on whitespace.
   const seen = new Set<string>();
   const out: string[] = [];
   for (const row of rows) {
@@ -1364,7 +1398,6 @@ export async function listDistinctRemarksForAccountAndCategory(
     if (seen.has(key)) continue;
     seen.add(key);
     out.push(text);
-    if (out.length >= 40) break;
   }
   return out;
 }
@@ -1400,20 +1433,6 @@ export async function listGlobalRecentTransactions(
     if (r.outflow_account_id) accountIds.add(r.outflow_account_id);
     if (r.inflow_account_id) accountIds.add(r.inflow_account_id);
   }
-  const accountMetaMap = new Map<
-    string,
-    { name: string; icon: string | null; type: string | null }
-  >();
-  for (const aid of accountIds) {
-    const a = await getAccount(db, userId, aid);
-    if (a) {
-      accountMetaMap.set(aid, {
-        name: a.name,
-        icon: a.icon,
-        type: a.type,
-      });
-    }
-  }
 
   const catIds = [
     ...new Set(rows.map((r) => r.category_id).filter(Boolean) as string[]),
@@ -1427,45 +1446,17 @@ export async function listGlobalRecentTransactions(
   const payeeIds = [
     ...new Set(rows.map((r) => r.payee_id).filter(Boolean) as string[]),
   ];
-
-  const catMap = new Map<string, { name: string; icon: string | null }>();
-  for (const cid of catIds) {
-    const c = await getCategory(db, userId, cid);
-    if (c) catMap.set(cid, { name: c.name, icon: c.icon });
-  }
-  const subMap = new Map<string, { name: string; icon: string | null }>();
-  for (const sid of subIds) {
-    const s = await getSubcategory(db, userId, sid);
-    if (s) subMap.set(sid, { name: s.name, icon: s.icon });
-  }
-  const modeMap = new Map<string, string>();
-  for (const mid of modeIds) {
-    const row = await db.getFirstAsync<{ name: string }>(
-      `SELECT name FROM payment_modes WHERE id = ? AND user_id = ?`,
-      mid,
-      userId,
-    );
-    if (row) modeMap.set(mid, row.name);
-  }
-  const payeeMap = new Map<string, string>();
-  for (const pid of payeeIds) {
-    const row = await db.getFirstAsync<{ name: string }>(
-      `SELECT name FROM payees WHERE id = ? AND user_id = ?`,
-      pid,
-      userId,
-    );
-    if (row) payeeMap.set(pid, row.name);
-  }
   const allTagIds = [...new Set(rows.flatMap((r) => tagMap.get(r.id) ?? []))];
-  const tagNameMap = new Map<string, string>();
-  for (const tid of allTagIds) {
-    const row = await db.getFirstAsync<{ name: string }>(
-      `SELECT name FROM tags WHERE id = ? AND user_id = ?`,
-      tid,
-      userId,
-    );
-    if (row) tagNameMap.set(tid, row.name);
-  }
+
+  const [accountMetaMap, catMap, subMap, modeMap, payeeMap, tagNameMap] =
+    await Promise.all([
+      loadAccountMetaMap(db, userId, [...accountIds]),
+      loadCategoryNameIconMap(db, userId, catIds),
+      loadSubcategoryNameIconMap(db, userId, subIds),
+      loadPaymentModeNameMap(db, userId, modeIds),
+      loadPayeeNameMap(db, userId, payeeIds),
+      loadTagNameMap(db, userId, allTagIds),
+    ]);
 
   return rows.map((row) => {
     const tagIds = tagMap.get(row.id) ?? [];
@@ -1557,6 +1548,7 @@ export async function listAccountPeriodStatLines(
   return aggregateAccountMoneyFromRows(rows, accounts, {
     balances: false,
     periodLines: true,
+    lastDates: false,
   }).periodStatLines;
 }
 
@@ -1572,7 +1564,6 @@ export function displayAmountForAccount(
     | 'inflowAccountId'
   >,
   accountId: string,
-  accountKind: AccountMoneyKind,
 ): number {
   const delta: LedgerDeltaInput = {
     id: '_',
@@ -1587,5 +1578,5 @@ export function displayAmountForAccount(
     outflowAccountId: tx.outflowAccountId,
     inflowAccountId: tx.inflowAccountId,
   };
-  return signedDeltaForAccount(delta, accountId, accountKind);
+  return signedDeltaForAccount(delta, accountId);
 }

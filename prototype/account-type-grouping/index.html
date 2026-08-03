@@ -1,0 +1,1021 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PROTOTYPE — Account type grouping · 6 options</title>
+  <!--
+    PROTOTYPE (throwaway): visual options for “Group accounts by type”
+    on Home + Settings → Accounts. Pick a winner, then implement in app.
+    Open this file in a browser. Use A–F buttons or ← → keys.
+  -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #000814;
+      --bg-elevated: #041028;
+      --surface: #0a1f3d;
+      --surface-alt: #081b36;
+      --surface-hi: #0f2a52;
+      --stroke: rgba(255,255,255,0.07);
+      --stroke-strong: rgba(255,255,255,0.12);
+      --text: #f0f4fa;
+      --text-soft: #c5d0e0;
+      --muted: #7f8ba4;
+      --muted-2: #6d82a0;
+      --primary: #1c6cff;
+      --primary-2: #3d82ff;
+      --primary-soft: rgba(28,108,255,0.18);
+      --green: #3dde7a;
+      --green-soft: rgba(61,222,122,0.12);
+      --red: #ff7a8a;
+      --red-soft: rgba(255,122,138,0.12);
+      --orange: #f68002;
+      --font: "Manrope", system-ui, sans-serif;
+      --pill: 999px;
+      --radius: 14px;
+      --radius-sm: 10px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font);
+      background:
+        radial-gradient(1100px 520px at 12% -8%, #0a2748 0%, transparent 55%),
+        #02060f;
+      color: var(--text);
+      min-height: 100vh;
+      padding: 20px 16px 100px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .banner {
+      max-width: 1100px; margin: 0 auto 14px; padding: 14px 18px;
+      border-radius: 12px;
+      background: linear-gradient(90deg, #1a1408, #120c04);
+      border: 1px solid rgba(246,128,2,0.45);
+      color: #ffd8a8; font-size: 13px; line-height: 1.55;
+    }
+    .banner strong { color: #fff; }
+
+    h1 {
+      max-width: 1100px; margin: 0 auto 4px;
+      font-size: 24px; font-weight: 800; letter-spacing: -0.03em;
+    }
+    .sub {
+      max-width: 1100px; margin: 0 auto 16px;
+      color: var(--muted); font-size: 14px; line-height: 1.55;
+    }
+    .sub em { color: var(--text-soft); font-style: normal; font-weight: 600; }
+
+    .option-bar {
+      max-width: 1100px; margin: 0 auto 20px;
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    }
+    .option-bar button {
+      font-family: inherit; cursor: pointer;
+      border-radius: var(--pill); border: 1.5px solid var(--stroke-strong);
+      background: var(--surface); color: var(--text-soft);
+      padding: 8px 14px; font-size: 12px; font-weight: 700;
+      transition: border-color 0.15s, background 0.15s, color 0.15s;
+    }
+    .option-bar button:hover { border-color: rgba(61,130,255,0.45); color: var(--text); }
+    .option-bar button.active {
+      background: var(--primary-soft);
+      border-color: rgba(61,130,255,0.55);
+      color: var(--primary-2);
+    }
+    .option-meta {
+      max-width: 1100px; margin: 0 auto 22px;
+      padding: 12px 16px; border-radius: 12px;
+      background: rgba(10,31,61,0.65); border: 1px solid var(--stroke-strong);
+    }
+    .option-meta h2 {
+      font-size: 15px; font-weight: 750; margin-bottom: 4px;
+    }
+    .option-meta p {
+      font-size: 13px; color: var(--muted); line-height: 1.5;
+    }
+    .option-meta .tags {
+      display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px;
+    }
+    .option-meta .tag {
+      font-size: 11px; font-weight: 600; color: var(--text-soft);
+      padding: 3px 9px; border-radius: var(--pill);
+      background: rgba(255,255,255,0.06); border: 1px solid var(--stroke);
+    }
+
+    .phones {
+      max-width: 1100px; margin: 0 auto;
+      display: grid; grid-template-columns: 1fr 1fr; gap: 28px;
+      justify-items: center;
+    }
+    @media (max-width: 780px) {
+      .phones { grid-template-columns: 1fr; }
+    }
+
+    .phone-wrap { width: 100%; max-width: 360px; display: flex; flex-direction: column; gap: 10px; }
+    .phone-label {
+      text-align: center; font-size: 12px; font-weight: 700;
+      color: var(--text-soft); letter-spacing: 0.04em; text-transform: uppercase;
+    }
+    .phone {
+      width: 100%; height: 720px; overflow: hidden;
+      background: linear-gradient(180deg, #041028 0%, var(--bg) 22%, #00050d 100%);
+      border-radius: 36px; border: 2px solid #1a2d4a;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.55);
+      display: flex; flex-direction: column;
+    }
+    .status { height: 26px; flex-shrink: 0; }
+    .scroll {
+      flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin;
+      padding: 0 14px 28px;
+    }
+    .scroll::-webkit-scrollbar { width: 4px; }
+    .scroll::-webkit-scrollbar-thumb { background: var(--muted); border-radius: 4px; }
+
+    /* —— Shared phone chrome —— */
+    .hdr {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 2px 14px 10px; flex-shrink: 0;
+    }
+    .hdr h3 { font-size: 18px; font-weight: 750; letter-spacing: -0.02em; }
+    .hdr-actions { display: flex; gap: 6px; }
+    .icon-btn {
+      width: 34px; height: 34px; border-radius: 50%;
+      border: 1px solid var(--stroke-strong); background: var(--surface);
+      display: grid; place-items: center; font-size: 14px; color: var(--text-soft);
+    }
+    .widget {
+      margin: 0 0 10px; padding: 10px 8px;
+      border-radius: 12px; background: var(--surface);
+      border: 1.5px solid var(--stroke-strong);
+      display: flex; gap: 4px;
+    }
+    .widget .cell { flex: 1; text-align: center; min-width: 0; }
+    .widget .k {
+      font-size: 10px; font-weight: 700; color: var(--muted-2);
+      text-transform: uppercase; letter-spacing: 0.4px;
+    }
+    .widget .v {
+      margin-top: 3px; font-size: 15px; font-weight: 800; letter-spacing: -0.02em;
+    }
+    .widget .v.g { color: var(--green); }
+    .widget .v.r { color: var(--red); }
+    .section-title {
+      text-align: center; font-size: 16px; font-weight: 750;
+      margin: 4px 0 10px;
+    }
+    .toolbar {
+      display: flex; align-items: center; gap: 8px;
+      margin-bottom: 10px; flex-wrap: wrap;
+    }
+    .toolbar .lbl { font-size: 12px; font-weight: 600; color: var(--muted); }
+    .tool-chip {
+      font-size: 11px; font-weight: 700; padding: 5px 10px;
+      border-radius: 8px; border: 1.5px solid var(--stroke-strong);
+      background: var(--surface); color: var(--text-soft);
+    }
+    .tool-spacer { flex: 1; }
+    .tool-add {
+      width: 32px; height: 32px; border-radius: 50%;
+      background: var(--primary-soft); border: 1.5px solid rgba(61,130,255,0.45);
+      color: var(--primary-2); display: grid; place-items: center; font-weight: 800;
+    }
+    .hint {
+      font-size: 11px; color: var(--muted); line-height: 1.45; margin-bottom: 12px;
+    }
+
+    /* Account card (home-ish) */
+    .acct-card {
+      border-radius: var(--radius); background: var(--surface);
+      border: 1.5px solid var(--stroke-strong); padding: 12px;
+      margin-bottom: 8px;
+    }
+    .acct-card .top {
+      display: flex; align-items: center; gap: 10px; margin-bottom: 10px;
+    }
+    .emoji {
+      width: 34px; height: 34px; border-radius: 10px;
+      background: rgba(0,8,20,0.4); border: 1px solid var(--stroke-strong);
+      display: grid; place-items: center; font-size: 16px; flex-shrink: 0;
+    }
+    .acct-card .name {
+      flex: 1; min-width: 0; font-size: 15px; font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .acct-card .chev { color: var(--muted); font-size: 14px; }
+    .metrics {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+    }
+    .well {
+      border-radius: var(--radius-sm); padding: 8px 10px;
+      background: rgba(0,8,20,0.35); border: 1px solid var(--stroke-strong);
+    }
+    .well .k {
+      font-size: 9px; font-weight: 700; color: var(--muted);
+      text-transform: uppercase; letter-spacing: 0.3px; margin-bottom: 2px;
+    }
+    .well .v { font-size: 13px; font-weight: 700; color: var(--text-soft); }
+    .well .v.g { color: var(--green); }
+    .well .v.r { color: var(--red); }
+    .stats3 {
+      display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-top: 6px;
+    }
+    .stat {
+      text-align: center; padding: 6px 4px; border-radius: 8px;
+      background: rgba(0,8,20,0.25); border: 1px solid var(--stroke);
+    }
+    .stat .k { font-size: 9px; font-weight: 700; color: var(--muted); text-transform: uppercase; }
+    .stat .v { font-size: 11px; font-weight: 750; margin-top: 2px; }
+    .stat .v.g { color: var(--green); }
+    .stat .v.r { color: var(--red); }
+    .stat .c { font-size: 9px; color: var(--muted); margin-top: 1px; }
+
+    /* Manage row (settings accounts) */
+    .m-row {
+      border-radius: var(--radius); background: var(--surface);
+      border: 1.5px solid var(--stroke-strong); padding: 12px;
+      margin-bottom: 8px;
+    }
+    .m-row .top {
+      display: flex; align-items: center; gap: 8px; margin-bottom: 10px;
+    }
+    .m-row .name { flex: 1; font-size: 15px; font-weight: 700; }
+    .m-row .trail { display: flex; align-items: center; gap: 2px; color: var(--muted); }
+    .m-row .handle {
+      width: 28px; height: 28px; display: grid; place-items: center;
+      font-size: 16px; color: var(--muted);
+    }
+    .m-metrics {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+      padding-top: 8px; border-top: 1px solid var(--stroke-strong);
+    }
+
+    /* ========== OPTION A — Refined rail label (current+, not bare uppercase) ========== */
+    .opt-a .g-head {
+      display: flex; align-items: baseline; gap: 8px;
+      margin: 14px 0 8px; padding: 0 2px;
+    }
+    .opt-a .g-head:first-child { margin-top: 2px; }
+    .opt-a .g-title {
+      font-size: 12px; font-weight: 800; letter-spacing: 0.08em;
+      text-transform: uppercase; color: var(--muted-2);
+    }
+    .opt-a .g-count {
+      font-size: 11px; font-weight: 600; color: var(--muted);
+    }
+    .opt-a .g-line {
+      flex: 1; height: 1px; background: var(--stroke-strong); align-self: center;
+    }
+
+    /* ========== OPTION B — Nested type shell (one card wraps all accounts) ========== */
+    .opt-b .shell {
+      border-radius: 16px; background: var(--surface-alt);
+      border: 1.5px solid var(--stroke-strong);
+      margin-bottom: 12px; overflow: hidden;
+    }
+    .opt-b .shell-head {
+      display: flex; align-items: center; gap: 10px;
+      padding: 12px 12px 10px;
+      background: linear-gradient(180deg, rgba(15,42,82,0.9), rgba(10,31,61,0.4));
+      border-bottom: 1px solid var(--stroke-strong);
+    }
+    .opt-b .shell-icon {
+      width: 36px; height: 36px; border-radius: 11px;
+      background: var(--primary-soft); border: 1px solid rgba(61,130,255,0.35);
+      display: grid; place-items: center; font-size: 17px;
+    }
+    .opt-b .shell-title { flex: 1; min-width: 0; }
+    .opt-b .shell-title .t { font-size: 14px; font-weight: 750; }
+    .opt-b .shell-title .s { font-size: 11px; color: var(--muted); margin-top: 1px; }
+    .opt-b .shell-sum {
+      text-align: right; font-size: 13px; font-weight: 800; color: var(--green);
+    }
+    .opt-b .shell-sum.r { color: var(--red); }
+    .opt-b .shell-body { padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+    .opt-b .acct-card, .opt-b .m-row {
+      margin-bottom: 0;
+      background: rgba(0,8,20,0.35);
+      border-color: var(--stroke);
+    }
+
+    /* ========== OPTION C — Accent spine + sticky frosted header ========== */
+    .opt-c .g-block {
+      margin-bottom: 14px;
+      border-left: 3px solid var(--primary-2);
+      padding-left: 10px;
+    }
+    .opt-c .g-block.cash { border-left-color: #00cc4b; }
+    .opt-c .g-block.card { border-left-color: #f68002; }
+    .opt-c .g-block.none { border-left-color: var(--muted); }
+    .opt-c .g-sticky {
+      position: sticky; top: 0; z-index: 2;
+      display: flex; align-items: center; gap: 8px;
+      padding: 8px 10px; margin: 0 0 8px -2px;
+      border-radius: 10px;
+      background: rgba(4,16,40,0.92);
+      border: 1px solid var(--stroke-strong);
+      backdrop-filter: blur(10px);
+    }
+    .opt-c .g-sticky .t { flex: 1; font-size: 13px; font-weight: 750; }
+    .opt-c .g-sticky .badge {
+      font-size: 10px; font-weight: 700; padding: 2px 8px;
+      border-radius: var(--pill); background: var(--primary-soft); color: var(--primary-2);
+    }
+    .opt-c .g-sticky .sum { font-size: 12px; font-weight: 800; color: var(--green); }
+    .opt-c .g-sticky .sum.r { color: var(--red); }
+
+    /* ========== OPTION D — Type chip strip + stacked compact rows ========== */
+    .opt-d .chip-strip {
+      display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 12px;
+      margin: 0 -2px 4px; scrollbar-width: none;
+    }
+    .opt-d .chip-strip::-webkit-scrollbar { display: none; }
+    .opt-d .chip {
+      flex-shrink: 0; display: flex; align-items: center; gap: 6px;
+      padding: 7px 12px; border-radius: var(--pill);
+      border: 1.5px solid var(--stroke-strong); background: var(--surface);
+      font-size: 12px; font-weight: 700; color: var(--text-soft); white-space: nowrap;
+    }
+    .opt-d .chip.on {
+      background: var(--primary-soft); border-color: rgba(61,130,255,0.5);
+      color: var(--primary-2);
+    }
+    .opt-d .chip .n {
+      font-size: 10px; font-weight: 700; min-width: 18px; height: 18px;
+      border-radius: var(--pill); display: grid; place-items: center;
+      background: rgba(255,255,255,0.08); color: var(--muted);
+    }
+    .opt-d .chip.on .n { background: rgba(28,108,255,0.35); color: var(--primary-2); }
+    .opt-d .panel {
+      border-radius: 16px; border: 1.5px solid var(--stroke-strong);
+      background: var(--surface); overflow: hidden;
+    }
+    .opt-d .panel-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 14px; border-bottom: 1px solid var(--stroke-strong);
+      background: rgba(15,42,82,0.5);
+    }
+    .opt-d .panel-head .t { font-size: 14px; font-weight: 750; }
+    .opt-d .panel-head .s { font-size: 11px; color: var(--muted); }
+    .opt-d .compact-row {
+      display: flex; align-items: center; gap: 10px;
+      padding: 12px 14px; border-bottom: 1px solid var(--stroke);
+    }
+    .opt-d .compact-row:last-child { border-bottom: none; }
+    .opt-d .compact-row .meta { flex: 1; min-width: 0; }
+    .opt-d .compact-row .meta .n { font-size: 14px; font-weight: 700; }
+    .opt-d .compact-row .meta .d { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .opt-d .compact-row .bal { font-size: 14px; font-weight: 800; color: var(--green); text-align: right; }
+    .opt-d .compact-row .bal.r { color: var(--red); }
+    .opt-d .compact-row .handle { color: var(--muted); font-size: 16px; padding: 0 2px; }
+
+    /* ========== OPTION E — Soft well + icon pill header (editorial) ========== */
+    .opt-e .g-well {
+      margin-bottom: 16px; padding: 10px;
+      border-radius: 18px;
+      background: linear-gradient(160deg, rgba(28,108,255,0.08), rgba(0,8,20,0.2));
+      border: 1px solid rgba(61,130,255,0.18);
+    }
+    .opt-e .g-well.cash {
+      background: linear-gradient(160deg, rgba(0,204,75,0.08), rgba(0,8,20,0.2));
+      border-color: rgba(0,204,75,0.2);
+    }
+    .opt-e .g-well.card {
+      background: linear-gradient(160deg, rgba(246,128,2,0.1), rgba(0,8,20,0.2));
+      border-color: rgba(246,128,2,0.22);
+    }
+    .opt-e .g-well.none {
+      background: linear-gradient(160deg, rgba(127,139,164,0.1), rgba(0,8,20,0.2));
+      border-color: rgba(127,139,164,0.2);
+    }
+    .opt-e .g-pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 12px 6px 6px; margin-bottom: 10px;
+      border-radius: var(--pill);
+      background: rgba(0,8,20,0.45); border: 1px solid var(--stroke-strong);
+    }
+    .opt-e .g-pill .ico {
+      width: 28px; height: 28px; border-radius: 50%;
+      background: var(--surface-hi); display: grid; place-items: center; font-size: 14px;
+    }
+    .opt-e .g-pill .t { font-size: 13px; font-weight: 750; }
+    .opt-e .g-pill .n {
+      font-size: 11px; font-weight: 600; color: var(--muted);
+      padding-left: 6px; border-left: 1px solid var(--stroke-strong); margin-left: 2px;
+    }
+    .opt-e .g-pill .sum {
+      margin-left: 4px; font-size: 12px; font-weight: 800; color: var(--green);
+    }
+    .opt-e .g-pill .sum.r { color: var(--red); }
+    .opt-e .acct-card, .opt-e .m-row { margin-bottom: 6px; }
+    .opt-e .acct-card:last-child, .opt-e .m-row:last-child { margin-bottom: 0; }
+
+    /* ========== OPTION F — chips (All first) + small collapsible type headers ========== */
+    .opt-f .chip-strip {
+      display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 10px;
+      margin: 0 -2px 2px; scrollbar-width: none;
+    }
+    .opt-f .chip-strip::-webkit-scrollbar { display: none; }
+    .opt-f .chip {
+      flex-shrink: 0; display: flex; align-items: center; gap: 5px;
+      padding: 6px 11px; border-radius: var(--pill);
+      border: 1.5px solid var(--stroke-strong); background: var(--surface);
+      font-size: 12px; font-weight: 700; color: var(--text-soft); white-space: nowrap;
+      cursor: pointer; user-select: none;
+    }
+    .opt-f .chip.on {
+      background: var(--primary-soft); border-color: rgba(61,130,255,0.5);
+      color: var(--primary-2);
+    }
+    .opt-f .chip .n {
+      font-size: 10px; font-weight: 700; min-width: 18px; height: 18px;
+      border-radius: var(--pill); display: grid; place-items: center;
+      background: rgba(255,255,255,0.08); color: var(--muted);
+    }
+    .opt-f .chip.on .n { background: rgba(28,108,255,0.35); color: var(--primary-2); }
+
+    .opt-f .f-groups {
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .opt-f .panel {
+      border-radius: 14px; overflow: hidden;
+      border: 1px solid rgba(61,130,255,0.22);
+      background: linear-gradient(160deg, rgba(28,108,255,0.08), rgba(0,8,20,0.25));
+    }
+    .opt-f .panel.cash {
+      border-color: rgba(0,204,75,0.22);
+      background: linear-gradient(160deg, rgba(0,204,75,0.08), rgba(0,8,20,0.25));
+    }
+    .opt-f .panel.card {
+      border-color: rgba(246,128,2,0.24);
+      background: linear-gradient(160deg, rgba(246,128,2,0.1), rgba(0,8,20,0.25));
+    }
+    .opt-f .panel.none {
+      border-color: rgba(127,139,164,0.22);
+      background: linear-gradient(160deg, rgba(127,139,164,0.1), rgba(0,8,20,0.25));
+    }
+    .opt-f .panel.is-hidden { display: none; }
+
+    /* Small end-to-end header (no subtitle), collapsible */
+    .opt-f .panel-head {
+      display: flex; align-items: center; gap: 8px;
+      width: 100%;
+      padding: 7px 10px;
+      border: none; border-bottom: 1px solid var(--stroke-strong);
+      background: rgba(0,8,20,0.45);
+      color: inherit; font-family: inherit; text-align: left;
+      cursor: pointer;
+    }
+    .opt-f .panel.is-collapsed .panel-head {
+      border-bottom-color: transparent;
+    }
+    .opt-f .panel-head .ico {
+      width: 24px; height: 24px; border-radius: 50%; flex-shrink: 0;
+      background: var(--surface-hi); border: 1px solid var(--stroke-strong);
+      display: grid; place-items: center; font-size: 12px;
+    }
+    .opt-f .panel-head .t {
+      flex: 1; min-width: 0;
+      font-size: 12px; font-weight: 750; letter-spacing: -0.01em;
+    }
+    .opt-f .panel-head .n {
+      font-size: 10px; font-weight: 700; color: var(--muted);
+      padding: 2px 7px; border-radius: var(--pill);
+      background: rgba(255,255,255,0.06); border: 1px solid var(--stroke);
+      flex-shrink: 0;
+    }
+    .opt-f .panel-head .sum {
+      font-size: 12px; font-weight: 800; color: var(--green);
+      flex-shrink: 0; letter-spacing: -0.02em;
+    }
+    .opt-f .panel-head .sum.r { color: var(--red); }
+    .opt-f .panel-head .chev {
+      flex-shrink: 0; width: 18px; height: 18px;
+      display: grid; place-items: center;
+      font-size: 10px; color: var(--muted); font-weight: 800;
+      transition: transform 0.15s ease;
+    }
+    .opt-f .panel.is-collapsed .panel-head .chev {
+      transform: rotate(-90deg);
+    }
+
+    .opt-f .compact-row {
+      display: flex; align-items: center; gap: 10px;
+      padding: 12px 14px; border-bottom: 1px solid var(--stroke);
+      background: rgba(0,8,20,0.2);
+    }
+    .opt-f .compact-row:last-child { border-bottom: none; }
+    .opt-f .compact-row .meta { flex: 1; min-width: 0; }
+    .opt-f .compact-row .meta .n { font-size: 14px; font-weight: 700; }
+    .opt-f .compact-row .meta .d { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .opt-f .compact-row .bal { font-size: 14px; font-weight: 800; color: var(--green); text-align: right; }
+    .opt-f .compact-row .bal.r { color: var(--red); }
+    .opt-f .compact-row .handle { color: var(--muted); font-size: 16px; padding: 0 2px; }
+
+    /* Home: same full account cards as E */
+    .opt-f .panel-body {
+      padding: 6px 8px 8px;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .opt-f .panel.is-collapsed .panel-body { display: none; }
+    .opt-f .panel-body .acct-card {
+      margin-bottom: 0;
+      background: rgba(0,8,20,0.35);
+      border-color: var(--stroke);
+    }
+    .opt-f .panel-body.compact {
+      padding: 0; gap: 0;
+    }
+
+    .switcher {
+      position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%);
+      z-index: 50; display: flex; align-items: center; gap: 10px;
+      padding: 8px 10px; border-radius: var(--pill);
+      background: #0c1628; border: 1.5px solid rgba(246,128,2,0.55);
+      box-shadow: 0 12px 40px rgba(0,0,0,0.55);
+    }
+    .switcher button {
+      width: 36px; height: 36px; border-radius: 50%; border: none;
+      background: rgba(246,128,2,0.2); color: #ffd8a8;
+      font-size: 16px; font-weight: 800; cursor: pointer; font-family: inherit;
+    }
+    .switcher .label {
+      min-width: 160px; text-align: center; font-size: 12px; font-weight: 750;
+      color: #ffd8a8;
+    }
+    .switcher .label small {
+      display: block; font-weight: 500; font-size: 10px; color: #c9a06a; margin-top: 1px;
+    }
+  </style>
+</head>
+<body>
+  <div class="banner">
+    <strong>PROTOTYPE — throwaway.</strong>
+    Six grouping styles for when “Group accounts by type” is on.
+    Each option shows <strong>Home</strong> and <strong>Settings → Accounts</strong> with the same structure.
+    <strong>F</strong> = D chips + panel with E-style full-width header. Not production code.
+  </div>
+
+  <h1>Account type grouping</h1>
+  <p class="sub">
+    Question: <em>How should type groups look</em> on Home and the Accounts master list?
+    Rules stay the same: type order from Account types · sort only inside group · hide unused types · “No type” last.
+  </p>
+
+  <div class="option-bar" id="optionBar"></div>
+  <div class="option-meta" id="optionMeta"></div>
+
+  <div class="phones">
+    <div class="phone-wrap">
+      <div class="phone-label">Home</div>
+      <div class="phone" id="phoneHome"></div>
+    </div>
+    <div class="phone-wrap">
+      <div class="phone-label">Accounts (master)</div>
+      <div class="phone" id="phoneAccounts"></div>
+    </div>
+  </div>
+
+  <div class="switcher" aria-label="Variant switcher">
+    <button type="button" id="prevBtn" aria-label="Previous">←</button>
+    <div class="label" id="switcherLabel"></div>
+    <button type="button" id="nextBtn" aria-label="Next">→</button>
+  </div>
+
+  <script>
+    const OPTIONS = [
+      {
+        id: 'A',
+        name: 'Rail + hairline',
+        blurb: 'Closest to today’s list, but not bare: uppercase title, count, and a hairline rail so groups read as sections without boxing every account.',
+        tags: ['Minimal change', 'Light chrome', 'Familiar'],
+      },
+      {
+        id: 'B',
+        name: 'Nested type shell',
+        blurb: 'Each type is one elevated shell: icon, title, account count, optional type total. Accounts live inside as nested cards. Strong “folder” hierarchy.',
+        tags: ['Clear containment', 'Type total', 'Slightly taller'],
+      },
+      {
+        id: 'C',
+        name: 'Accent spine + sticky head',
+        blurb: 'Left color spine per type (Bank blue / Cash green / Card orange). Sticky frosted header with count + sum while you scroll. Great for long lists.',
+        tags: ['Scroll-friendly', 'Color cues', 'Sticky labels'],
+      },
+      {
+        id: 'D',
+        name: 'Chip strip + panel',
+        blurb: 'Horizontal type chips on top; one active panel of compact rows. Feels like a filter, but chips only list types in use. Best if you jump between types often.',
+        tags: ['Focus one type', 'Dense rows', 'Different IA'],
+      },
+      {
+        id: 'E',
+        name: 'Soft well + icon pill',
+        blurb: 'Soft tinted wells per type, pill header with emoji + count + sum. Cards sit inside a gentle wash — more editorial, still scannable.',
+        tags: ['Polished', 'Type personality', 'Balanced density'],
+      },
+      {
+        id: 'F',
+        name: 'Chips + E header (full-bleed)',
+        blurb: 'Mix of D + E: filter chips with All first, then types. Small end-to-end type headers (icon · title · count · sum only — no subtitle), tap to collapse/expand. Home keeps full E account cards. Accounts master uses dense compact rows.',
+        tags: ['All filter first', 'Small collapsible header', 'Home cards = E'],
+      },
+    ];
+
+    const GROUPS = [
+      {
+        key: 'bank', tone: 'bank', icon: '🏦', title: 'Bank', count: 2,
+        sum: '₹1,24,800', sumNeg: false,
+        accounts: [
+          { emoji: '🏛️', name: 'HDFC Salary', last: '2 Aug · Mon', bal: '₹98,400', balNeg: false, open: '₹80,000', start: '01 Apr', inc: '₹45k', exp: '₹12k', trf: '₹0' },
+          { emoji: '🏦', name: 'SBI Savings', last: '28 Jul · Mon', bal: '₹26,400', balNeg: false, open: '₹20,000', start: '01 Apr', inc: '₹8k', exp: '₹2k', trf: '₹5k' },
+        ],
+      },
+      {
+        key: 'cash', tone: 'cash', icon: '💵', title: 'Cash', count: 1,
+        sum: '₹3,250', sumNeg: false,
+        accounts: [
+          { emoji: '💵', name: 'Pocket cash', last: '1 Aug · Sun', bal: '₹3,250', balNeg: false, open: '₹5,000', start: '15 Mar', inc: '₹0', exp: '₹1.8k', trf: '₹0' },
+        ],
+      },
+      {
+        key: 'card', tone: 'card', icon: '💳', title: 'Credit card', count: 1,
+        sum: '−₹18,640', sumNeg: true,
+        accounts: [
+          { emoji: '💳', name: 'Axis Ace', last: '3 Aug · Sun', bal: '−₹18,640', balNeg: true, open: '₹0', start: '01 Jan', inc: '₹0', exp: '₹18.6k', trf: '₹0', outstanding: true },
+        ],
+      },
+      {
+        key: 'none', tone: 'none', icon: '📁', title: 'No type', count: 1,
+        sum: '₹1,200', sumNeg: false,
+        accounts: [
+          { emoji: '📦', name: 'Misc wallet', last: 'No transactions', bal: '₹1,200', balNeg: false, open: '₹1,200', start: '10 Jun', inc: '₹0', exp: '₹0', trf: '₹0' },
+        ],
+      },
+    ];
+
+    function homeCard(a) {
+      const balClass = a.balNeg ? 'r' : 'g';
+      const balLabel = a.outstanding ? 'Outstanding' : 'Balance';
+      return `
+        <div class="acct-card">
+          <div class="top">
+            <div class="emoji">${a.emoji}</div>
+            <div class="name">${a.name}</div>
+            <span class="chev">›</span>
+          </div>
+          <div class="metrics">
+            <div class="well"><div class="k">Last txn</div><div class="v">${a.last}</div></div>
+            <div class="well"><div class="k">${balLabel}</div><div class="v ${balClass}">${a.bal}</div></div>
+          </div>
+          <div class="stats3">
+            <div class="stat"><div class="k">Income</div><div class="v g">${a.inc}</div><div class="c">2 txns</div></div>
+            <div class="stat"><div class="k">Expense</div><div class="v r">${a.exp}</div><div class="c">5 txns</div></div>
+            <div class="stat"><div class="k">Transfer</div><div class="v">${a.trf}</div><div class="c">1 txn</div></div>
+          </div>
+        </div>`;
+    }
+
+    function manageRow(a) {
+      const balClass = a.balNeg ? 'r' : 'g';
+      return `
+        <div class="m-row">
+          <div class="top">
+            <div class="emoji">${a.emoji}</div>
+            <div class="name">${a.name}</div>
+            <div class="trail"><span>›</span><span class="handle">☰</span></div>
+          </div>
+          <div class="m-metrics">
+            <div class="well"><div class="k">Start</div><div class="v">${a.start}</div></div>
+            <div class="well"><div class="k">Opening</div><div class="v">${a.open}</div></div>
+            <div class="well"><div class="k">Last txn</div><div class="v">${a.last.split(' · ')[0]}</div></div>
+            <div class="well"><div class="k">Current</div><div class="v ${balClass}">${a.bal}</div></div>
+          </div>
+        </div>`;
+    }
+
+    function homeChrome() {
+      return `
+        <div class="status"></div>
+        <div class="hdr">
+          <h3>Overview</h3>
+          <div class="hdr-actions">
+            <div class="icon-btn">+</div>
+            <div class="icon-btn">⌕</div>
+          </div>
+        </div>
+        <div style="padding:0 14px 0">
+          <div class="widget">
+            <div class="cell"><div class="k">Balance</div><div class="v g">₹1.29L</div></div>
+            <div class="cell"><div class="k">Outstanding</div><div class="v r">₹18.6k</div></div>
+            <div class="cell"><div class="k">Net</div><div class="v">₹1.11L</div></div>
+          </div>
+          <div class="section-title">Accounts</div>
+        </div>`;
+    }
+
+    function accountsChrome() {
+      return `
+        <div class="status"></div>
+        <div class="hdr"><h3>Accounts</h3><div class="hdr-actions"></div></div>
+        <div style="padding:0 14px 0">
+          <div class="toolbar">
+            <span class="lbl">Sort:</span>
+            <span class="tool-chip">A→Z</span>
+            <span class="tool-chip">Z→A</span>
+            <span class="tool-spacer"></span>
+            <span class="tool-add">+</span>
+          </div>
+          <p class="hint">A→Z sorts inside each type. Tap ☰ to reorder within a type. Type order is set on Account types.</p>
+        </div>`;
+    }
+
+    function renderA(mode) {
+      const card = mode === 'home' ? homeCard : manageRow;
+      return GROUPS.map((g) => `
+        <div class="g-head">
+          <span class="g-title">${g.title}</span>
+          <span class="g-count">${g.count}</span>
+          <span class="g-line"></span>
+        </div>
+        ${g.accounts.map(card).join('')}
+      `).join('');
+    }
+
+    function renderB(mode) {
+      const card = mode === 'home' ? homeCard : manageRow;
+      return GROUPS.map((g) => `
+        <div class="shell">
+          <div class="shell-head">
+            <div class="shell-icon">${g.icon}</div>
+            <div class="shell-title">
+              <div class="t">${g.title}</div>
+              <div class="s">${g.count} account${g.count > 1 ? 's' : ''}</div>
+            </div>
+            <div class="shell-sum ${g.sumNeg ? 'r' : ''}">${g.sum}</div>
+          </div>
+          <div class="shell-body">
+            ${g.accounts.map(card).join('')}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderC(mode) {
+      const card = mode === 'home' ? homeCard : manageRow;
+      return GROUPS.map((g) => `
+        <div class="g-block ${g.tone}">
+          <div class="g-sticky">
+            <span class="t">${g.title}</span>
+            <span class="badge">${g.count}</span>
+            <span class="sum ${g.sumNeg ? 'r' : ''}">${g.sum}</span>
+          </div>
+          ${g.accounts.map(card).join('')}
+        </div>
+      `).join('');
+    }
+
+    function renderD(mode) {
+      // Active type = Bank (first)
+      const active = GROUPS[0];
+      const chips = GROUPS.map((g, i) => `
+        <div class="chip ${i === 0 ? 'on' : ''}">
+          <span>${g.icon}</span>
+          <span>${g.title}</span>
+          <span class="n">${g.count}</span>
+        </div>
+      `).join('');
+
+      if (mode === 'home') {
+        const rows = active.accounts.map((a) => `
+          <div class="compact-row">
+            <div class="emoji">${a.emoji}</div>
+            <div class="meta">
+              <div class="n">${a.name}</div>
+              <div class="d">Last txn · ${a.last}</div>
+            </div>
+            <div class="bal ${a.balNeg ? 'r' : ''}">${a.bal}</div>
+          </div>
+        `).join('');
+        return `
+          <div class="chip-strip">${chips}</div>
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <div class="t">${active.title}</div>
+                <div class="s">${active.count} accounts · period stats on open</div>
+              </div>
+              <div class="bal ${active.sumNeg ? 'r' : ''}" style="font-weight:800;font-size:14px">${active.sum}</div>
+            </div>
+            ${rows}
+          </div>
+          <p class="hint" style="margin-top:12px">Prototype shows one type focused. In app, tap a chip to switch; long-press still opens ledger.</p>
+        `;
+      }
+
+      const rows = active.accounts.map((a) => `
+        <div class="compact-row">
+          <div class="emoji">${a.emoji}</div>
+          <div class="meta">
+            <div class="n">${a.name}</div>
+            <div class="d">Start ${a.start} · Open ${a.open}</div>
+          </div>
+          <div class="bal ${a.balNeg ? 'r' : ''}">${a.bal}</div>
+          <span class="handle">☰</span>
+        </div>
+      `).join('');
+      return `
+        <div class="chip-strip">${chips}</div>
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <div class="t">${active.title}</div>
+              <div class="s">Reorder with ☰ inside this type only</div>
+            </div>
+            <div style="font-weight:800;font-size:14px;color:var(--green)">${active.sum}</div>
+          </div>
+          ${rows}
+        </div>
+      `;
+    }
+
+    function renderE(mode) {
+      const card = mode === 'home' ? homeCard : manageRow;
+      return GROUPS.map((g) => `
+        <div class="g-well ${g.tone}">
+          <div class="g-pill">
+            <span class="ico">${g.icon}</span>
+            <span class="t">${g.title}</span>
+            <span class="n">${g.count}</span>
+            <span class="sum ${g.sumNeg ? 'r' : ''}">${g.sum}</span>
+          </div>
+          ${g.accounts.map(card).join('')}
+        </div>
+      `).join('');
+    }
+
+    function renderF(mode) {
+      // Filter chips: All first, then types. Small collapsible type headers
+      // (icon · title · count · sum only). Home = E full cards; Accounts = compact rows.
+      const totalCount = GROUPS.reduce((n, g) => n + g.count, 0);
+      const chips = `
+        <div class="chip on" data-filter="all" role="button" tabindex="0">
+          <span>All</span>
+          <span class="n">${totalCount}</span>
+        </div>
+        ${GROUPS.map((g) => `
+          <div class="chip" data-filter="${g.key}" role="button" tabindex="0">
+            <span>${g.icon}</span>
+            <span>${g.title}</span>
+            <span class="n">${g.count}</span>
+          </div>
+        `).join('')}
+      `;
+
+      const panels = GROUPS.map((g) => {
+        const head = `
+          <button type="button" class="panel-head" aria-expanded="true">
+            <span class="ico">${g.icon}</span>
+            <span class="t">${g.title}</span>
+            <span class="n">${g.count}</span>
+            <span class="sum ${g.sumNeg ? 'r' : ''}">${g.sum}</span>
+            <span class="chev" aria-hidden="true">▼</span>
+          </button>`;
+
+        if (mode === 'home') {
+          return `
+            <div class="panel ${g.tone}" data-type="${g.key}">
+              ${head}
+              <div class="panel-body">
+                ${g.accounts.map(homeCard).join('')}
+              </div>
+            </div>`;
+        }
+
+        const rows = g.accounts.map((a) => `
+          <div class="compact-row">
+            <div class="emoji">${a.emoji}</div>
+            <div class="meta">
+              <div class="n">${a.name}</div>
+              <div class="d">Start ${a.start} · Open ${a.open}</div>
+            </div>
+            <div class="bal ${a.balNeg ? 'r' : ''}">${a.bal}</div>
+            <span class="handle">☰</span>
+          </div>
+        `).join('');
+        return `
+          <div class="panel ${g.tone}" data-type="${g.key}">
+            ${head}
+            <div class="panel-body compact">${rows}</div>
+          </div>`;
+      }).join('');
+
+      return `
+        <div class="chip-strip">${chips}</div>
+        <div class="f-groups">${panels}</div>
+      `;
+    }
+
+    function wireOptF(root) {
+      if (!root) return;
+      root.querySelectorAll('.chip[data-filter]').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          const filter = chip.getAttribute('data-filter');
+          root.querySelectorAll('.chip[data-filter]').forEach((c) => {
+            c.classList.toggle('on', c === chip);
+          });
+          root.querySelectorAll('.panel[data-type]').forEach((panel) => {
+            const show = filter === 'all' || panel.getAttribute('data-type') === filter;
+            panel.classList.toggle('is-hidden', !show);
+            if (show && filter !== 'all') {
+              panel.classList.remove('is-collapsed');
+              const btn = panel.querySelector('.panel-head');
+              if (btn) btn.setAttribute('aria-expanded', 'true');
+            }
+          });
+        });
+      });
+      root.querySelectorAll('.panel-head').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const panel = btn.closest('.panel');
+          if (!panel) return;
+          const collapsed = panel.classList.toggle('is-collapsed');
+          btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+        });
+      });
+    }
+
+    const RENDERERS = { A: renderA, B: renderB, C: renderC, D: renderD, E: renderE, F: renderF };
+
+    let index = 0;
+
+    function paint() {
+      const opt = OPTIONS[index];
+      document.querySelectorAll('.option-bar button').forEach((b, i) => {
+        b.classList.toggle('active', i === index);
+      });
+      document.getElementById('optionMeta').innerHTML = `
+        <h2>${opt.id} — ${opt.name}</h2>
+        <p>${opt.blurb}</p>
+        <div class="tags">${opt.tags.map((t) => `<span class="tag">${t}</span>`).join('')}</div>
+      `;
+      document.getElementById('switcherLabel').innerHTML =
+        `${opt.id} — ${opt.name}<small>${index + 1} / ${OPTIONS.length} · ← → to switch</small>`;
+
+      const cls = `opt-${opt.id.toLowerCase()}`;
+      const homeBody = RENDERERS[opt.id]('home');
+      const acctBody = RENDERERS[opt.id]('accounts');
+
+      document.getElementById('phoneHome').innerHTML = `
+        ${homeChrome()}
+        <div class="scroll ${cls}">${homeBody}</div>
+      `;
+      document.getElementById('phoneAccounts').innerHTML = `
+        ${accountsChrome()}
+        <div class="scroll ${cls}">${acctBody}</div>
+      `;
+
+      if (opt.id === 'F') {
+        wireOptF(document.querySelector('#phoneHome .scroll'));
+        wireOptF(document.querySelector('#phoneAccounts .scroll'));
+      }
+
+      const url = new URL(location.href);
+      url.searchParams.set('variant', opt.id);
+      history.replaceState(null, '', url);
+    }
+
+    function go(delta) {
+      index = (index + delta + OPTIONS.length) % OPTIONS.length;
+      paint();
+    }
+
+    // Init bar
+    const bar = document.getElementById('optionBar');
+    OPTIONS.forEach((opt, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = `${opt.id} · ${opt.name}`;
+      b.addEventListener('click', () => { index = i; paint(); });
+      bar.appendChild(b);
+    });
+
+    document.getElementById('prevBtn').addEventListener('click', () => go(-1));
+    document.getElementById('nextBtn').addEventListener('click', () => go(1));
+    document.addEventListener('keydown', (e) => {
+      const t = e.target;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      if (e.key === 'ArrowLeft') go(-1);
+      if (e.key === 'ArrowRight') go(1);
+    });
+
+    const start = new URL(location.href).searchParams.get('variant');
+    const found = OPTIONS.findIndex((o) => o.id === (start || '').toUpperCase());
+    if (found >= 0) index = found;
+    paint();
+  </script>
+</body>
+</html>

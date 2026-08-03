@@ -1,20 +1,13 @@
 /**
- * Camera / Gallery / Files chooser — matches CenteredOverlay sheet chrome.
+ * Camera / Gallery / Files chooser — same sheet padding/title chrome as SelectField.
  */
 
-import { StyleSheet, Text, View } from 'react-native';
+import { Text } from 'react-native';
 
 import type { AttachSource } from '@/ui/attachments/prepareAttachment';
 import { AppPressable } from '@/ui/components/AppPressable';
 import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
-import { FieldLabel } from '@/ui/components/FieldLabel';
-import {
-  colors,
-  fonts,
-  fontSize,
-  radii,
-  space,
-} from '@/ui/theme/tokens';
+import { selectSheetStyles } from '@/ui/components/selectSheetStyles';
 
 type AttachSourceSheetProps = {
   visible: boolean;
@@ -34,50 +27,26 @@ export function AttachSourceSheet({
   onSelect,
 }: AttachSourceSheetProps) {
   return (
-    <CenteredOverlay visible={visible} onDismiss={onDismiss}>
-      <View style={styles.body}>
-        <FieldLabel label="Attach" />
-        <View style={styles.list}>
-          {OPTIONS.map((opt) => (
-            <AppPressable
-              key={opt.source}
-              accessibilityRole="button"
-              accessibilityLabel={opt.label}
-              onPress={() => {
-                onDismiss();
-                onSelect(opt.source);
-              }}
-              style={styles.row}
-            >
-              <Text style={styles.rowLabel}>{opt.label}</Text>
-            </AppPressable>
-          ))}
-        </View>
-      </View>
+    <CenteredOverlay
+      visible={visible}
+      onDismiss={onDismiss}
+      bodyStyle={selectSheetStyles.sheet}
+    >
+      <Text style={selectSheetStyles.sheetTitle}>Attach</Text>
+      {OPTIONS.map((opt) => (
+        <AppPressable
+          key={opt.source}
+          accessibilityRole="button"
+          accessibilityLabel={opt.label}
+          onPress={() => {
+            onDismiss();
+            onSelect(opt.source);
+          }}
+          style={selectSheetStyles.sheetRow}
+        >
+          <Text style={selectSheetStyles.sheetRowLabel}>{opt.label}</Text>
+        </AppPressable>
+      ))}
     </CenteredOverlay>
   );
 }
-
-const styles = StyleSheet.create({
-  body: {
-    gap: space[10],
-  },
-  list: {
-    gap: space[8],
-  },
-  row: {
-    minHeight: 48,
-    borderRadius: radii.md,
-    borderWidth: 1.5,
-    borderColor: colors.fieldBorder,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: space[16],
-  },
-  rowLabel: {
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.body,
-    color: colors.textPrimary,
-  },
-});

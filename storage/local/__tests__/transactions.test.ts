@@ -178,6 +178,62 @@ function createMemoryDb() {
             tag_id: tt.tag_id,
           })) as T[];
       }
+      // Batch master lookups (IN (...)) — mirrors storage/local/masterLookups.ts
+      if (sql.includes('FROM accounts') && sql.includes('IN (')) {
+        const userId = params[0] as string;
+        const ids = params.slice(1) as string[];
+        return accounts
+          .filter((a) => a.user_id === userId && ids.includes(a.id as string))
+          .map((a) => ({
+            id: a.id,
+            name: a.name,
+            icon: a.icon,
+            type: a.type,
+          })) as T[];
+      }
+      if (sql.includes('FROM categories') && sql.includes('IN (')) {
+        const userId = params[0] as string;
+        const ids = params.slice(1) as string[];
+        return categories
+          .filter((c) => c.user_id === userId && ids.includes(c.id as string))
+          .map((c) => ({
+            id: c.id,
+            name: c.name,
+            icon: c.icon,
+          })) as T[];
+      }
+      if (sql.includes('FROM subcategories') && sql.includes('IN (')) {
+        const userId = params[0] as string;
+        const ids = params.slice(1) as string[];
+        return subcategories
+          .filter((s) => s.user_id === userId && ids.includes(s.id as string))
+          .map((s) => ({
+            id: s.id,
+            name: s.name,
+            icon: s.icon,
+          })) as T[];
+      }
+      if (sql.includes('FROM payment_modes') && sql.includes('IN (')) {
+        const userId = params[0] as string;
+        const ids = params.slice(1) as string[];
+        return paymentModes
+          .filter((m) => m.user_id === userId && ids.includes(m.id as string))
+          .map((m) => ({ id: m.id, name: m.name })) as T[];
+      }
+      if (sql.includes('FROM payees') && sql.includes('IN (')) {
+        const userId = params[0] as string;
+        const ids = params.slice(1) as string[];
+        return payees
+          .filter((p) => p.user_id === userId && ids.includes(p.id as string))
+          .map((p) => ({ id: p.id, name: p.name })) as T[];
+      }
+      if (sql.includes('FROM tags') && sql.includes('IN (')) {
+        const userId = params[0] as string;
+        const ids = params.slice(1) as string[];
+        return tags
+          .filter((t) => t.user_id === userId && ids.includes(t.id as string))
+          .map((t) => ({ id: t.id, name: t.name })) as T[];
+      }
       if (
         sql.includes('FROM transactions') &&
         sql.includes('outflow_account_id = ?')

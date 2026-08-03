@@ -1,10 +1,12 @@
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   InteractionManager,
   Platform,
   ScrollView,
   StyleSheet,
+  View,
 } from 'react-native';
 
 import {
@@ -25,7 +27,6 @@ import {
   SettingsRow,
 } from '@/ui/components/SettingsList';
 import {
-  defaultSettingsScreenSnapshot,
   fetchSettingsScreenSnapshot,
   readSettingsScreenCache,
   writeSettingsScreenCache,
@@ -33,7 +34,7 @@ import {
 } from '@/ui/screens/settingsScreenSnapshot';
 import { useSmsOptional } from '@/ui/sms/SmsProvider';
 import { usePinLockOptional } from '@/ui/pin/PinLockProvider';
-import { settingsSectionAccents, space } from '@/ui/theme/tokens';
+import { colors, settingsSectionAccents, space } from '@/ui/theme/tokens';
 
 const SAMPLE_ISO = '2026-01-05';
 const SAMPLE_HM = '14:30';
@@ -44,9 +45,12 @@ export default function SettingsScreen() {
   const sms = useSmsOptional();
   const pinLock = usePinLockOptional();
   const tabBarScrollPad = useTabBarScrollPadding();
-  const [snapshot, setSnapshot] = useState<SettingsScreenSnapshot>(() => {
-    return readSettingsScreenCache() ?? defaultSettingsScreenSnapshot();
-  });
+  // Cold cache must not paint format defaults (₹ / DD-MM-YYYY / …) — that
+  // flashes wrong prefs until profile fetch lands. Prefer cache or a spinner.
+  const [snapshot, setSnapshot] = useState<SettingsScreenSnapshot | null>(() =>
+    readSettingsScreenCache(),
+  );
+  const hasPaintedRef = useRef(snapshot != null);
 
   const smsNeedsPermission =
     Platform.OS === 'android' &&
@@ -58,15 +62,28 @@ export default function SettingsScreen() {
       void pinLock?.refreshPinStatus();
       if (!userId) return;
       let cancelled = false;
+      // Re-read: tabs shell may have warmed the cache after first mount.
+      if (!hasPaintedRef.current) {
+        const warmed = readSettingsScreenCache();
+        if (warmed) {
+          hasPaintedRef.current = true;
+          setSnapshot(warmed);
+        }
+      }
       void (async () => {
         try {
           const next = await fetchSettingsScreenSnapshot(userId);
           if (cancelled) return;
-          await new Promise<void>((resolve) => {
-            InteractionManager.runAfterInteractions(() => resolve());
-          });
-          if (cancelled) return;
+          // Defer only when replacing already-painted content (avoids mid-fade
+          // jitter). First real paint applies immediately — no default flash.
+          if (hasPaintedRef.current) {
+            await new Promise<void>((resolve) => {
+              InteractionManager.runAfterInteractions(() => resolve());
+            });
+            if (cancelled) return;
+          }
           writeSettingsScreenCache(next);
+          hasPaintedRef.current = true;
           setSnapshot(next);
         } catch {
           // Keep last painted snapshot — blanking mid-fade is worse than stale counts.
@@ -84,6 +101,17 @@ export default function SettingsScreen() {
     mode === 'online'
       ? 'Cloud account wiring lands in a later release. Mode stays fixed after setup.'
       : 'All data stays on this device. Excel backup is the safety net.';
+
+  if (!snapshot) {
+    return (
+      <Screen edges={['top', 'left', 'right']}>
+        <AppHeader title="Settings" style={{ marginBottom: space[8] }} />
+        <View style={styles.centered}>
+          <ActivityIndicator size="large" color={colors.primary} />
+        </View>
+      </Screen>
+    );
+  }
 
   const dateSample = formatIsoForDisplay(SAMPLE_ISO, snapshot.dateFormat, {
     withWeekday: false,
@@ -288,20 +316,6 @@ export default function SettingsScreen() {
             onPress={() => router.push('/settings/app-pin' as Href)}
           />
         </SettingsGroup>
-
-        <SettingsGroup
-          label="Prototypes"
-          accent={settingsSectionAccents.intelligence}
-        >
-          <SettingsRow
-            accent={settingsSectionAccents.intelligence}
-            icon="color-palette-outline"
-            title="Transaction screens"
-            value="5"
-            detail="Throwaway Add / Edit / Detail UI options — delete when done"
-            onPress={() => router.push('/settings/prototypes' as Href)}
-          />
-        </SettingsGroup>
       </ScrollView>
     </Screen>
   );
@@ -310,5 +324,10 @@ export default function SettingsScreen() {
 const styles = StyleSheet.create({
   flex: {
     flex: 1,
+  },
+  centered: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

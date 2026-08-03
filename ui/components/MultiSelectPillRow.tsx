@@ -152,6 +152,7 @@ export function MultiSelectPillRow({
                 key={opt.value}
                 style={[
                   styles.chip,
+                  styles.chipWrap,
                   {
                     backgroundColor: accentSoft,
                     borderColor: accentColor,
@@ -160,6 +161,7 @@ export function MultiSelectPillRow({
                 accessibilityElementsHidden
                 importantForAccessibility="no"
               >
+                {/* Chip text wraps when a tag name is long — no ellipsis. */}
                 <Text style={styles.chipLabel}>{opt.label}</Text>
               </View>
             ))}
@@ -408,6 +410,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     maxWidth: '100%',
   },
+  /** Allow long tag names to wrap inside the chip. */
+  chipWrap: {
+    flexShrink: 1,
+  },
   chipLabel: {
     fontFamily: fonts.semibold,
     fontSize: fontSize.md,
@@ -441,6 +447,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: space[12],
     borderRadius: radii.md,
     marginBottom: space[4],
+    borderWidth: 1,
+    borderColor: colors.strokeStrong,
   },
   sheetRowSelected: {
     backgroundColor: 'rgba(28, 108, 255, 0.32)',

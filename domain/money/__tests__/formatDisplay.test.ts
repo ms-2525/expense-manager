@@ -1,4 +1,8 @@
-import { formatMoneyMinor, formatSignedMoneyMinor } from '../formatDisplay';
+import {
+  formatCompactMoneyMinor,
+  formatMoneyMinor,
+  formatSignedMoneyMinor,
+} from '../formatDisplay';
 import { MoneyFormatError } from '../minorUnits';
 
 describe('formatMoneyMinor', () => {
@@ -58,5 +62,18 @@ describe('formatSignedMoneyMinor', () => {
       text: '₹0.00',
       minor: 0,
     });
+  });
+});
+
+describe('formatCompactMoneyMinor', () => {
+  it('abbreviates thousands, lakhs, and crores from minor units', () => {
+    expect(formatCompactMoneyMinor(150_000, '₹')).toBe('₹1.5k'); // ₹1,500
+    expect(formatCompactMoneyMinor(1_00_000 * 100, '₹')).toBe('₹1L');
+    expect(formatCompactMoneyMinor(1_00_00_000 * 100, '₹')).toBe('₹1Cr');
+  });
+
+  it('formats small amounts without k suffix', () => {
+    expect(formatCompactMoneyMinor(2450, '₹')).toBe('₹24.50');
+    expect(formatCompactMoneyMinor(0, '₹')).toBe('₹0');
   });
 });

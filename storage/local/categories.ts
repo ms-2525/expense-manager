@@ -16,6 +16,7 @@ import {
   assertCanEditCategory,
   type CategoryKind,
   SYSTEM_CATEGORY_NAME,
+  SYSTEM_OTHERS_ICON,
 } from '@/domain/masters';
 
 import { runDbWrite, withDbTransaction, type AppDatabase } from './dbWrite';
@@ -215,19 +216,32 @@ export async function ensureSystemOthersForAccount(
   const now = nowIso();
   for (const kind of ['expense', 'income'] as const) {
     const existing = await getOthersCategory(db, userId, kind, { accountId });
-    if (existing) continue;
+    if (existing) {
+      if (!existing.icon || existing.icon === 'S') {
+        await db.runAsync(
+          `UPDATE categories SET icon = ?, updated_at = ?
+           WHERE user_id = ? AND id = ?`,
+          SYSTEM_OTHERS_ICON,
+          now,
+          userId,
+          existing.id,
+        );
+      }
+      continue;
+    }
     const siblings = await listCategories(db, userId, { kind, accountId });
     const sortOrder = nextSortOrder(siblings.map((c) => c.sortOrder));
     await db.runAsync(
       `INSERT INTO categories (
         id, user_id, name, kind, account_id, is_system, icon, sort_order,
         created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, 1, NULL, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?)`,
       newId(),
       userId,
       SYSTEM_CATEGORY_NAME,
       kind,
       accountId,
+      SYSTEM_OTHERS_ICON,
       sortOrder,
       now,
       now,
@@ -478,12 +492,29 @@ export async function sortCategoriesAlphabetically(
 
 /**
  * Ensure global system Others exist for a user (existing profiles after migration).
+ * Also backfills the grey “S” icon on any system Others rows still missing one
+ * (global + account-wise).
  */
 export async function ensureSystemOthersCategories(
   db: AppDatabase,
   userId: string,
 ): Promise<void> {
   const now = nowIso();
+
+  // One-shot icon backfill: null/empty or legacy plain "S" → U+1F162 (all scopes).
+  await db.runAsync(
+    `UPDATE categories
+     SET icon = ?, updated_at = ?
+     WHERE user_id = ?
+       AND is_system = 1
+       AND name = ?
+       AND (icon IS NULL OR TRIM(icon) = '' OR icon = 'S')`,
+    SYSTEM_OTHERS_ICON,
+    now,
+    userId,
+    SYSTEM_CATEGORY_NAME,
+  );
+
   for (const kind of ['expense', 'income'] as const) {
     const existing = await getOthersCategory(db, userId, kind);
     if (existing) continue;
@@ -493,11 +524,12 @@ export async function ensureSystemOthersCategories(
       `INSERT INTO categories (
         id, user_id, name, kind, account_id, is_system, icon, sort_order,
         created_at, updated_at
-      ) VALUES (?, ?, ?, ?, NULL, 1, NULL, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, NULL, 1, ?, ?, ?, ?)`,
       newId(),
       userId,
       SYSTEM_CATEGORY_NAME,
       kind,
+      SYSTEM_OTHERS_ICON,
       sortOrder,
       now,
       now,

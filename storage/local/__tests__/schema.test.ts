@@ -130,6 +130,13 @@ describe('Phase A schema inventory (§27)', () => {
     expect(ddl).toContain("'24h'");
   });
 
+  it('includes group_accounts_by_type on user_profile (default off)', () => {
+    const ddl = getCreateStatements().join('\n');
+    expect(ddl).toMatch(
+      /CREATE TABLE IF NOT EXISTS user_profile[\s\S]*?group_accounts_by_type INTEGER NOT NULL DEFAULT 0/,
+    );
+  });
+
   it('defines account_types with card flag and sort_order', () => {
     const ddl = getCreateStatements().join('\n');
     expect(ddl).toMatch(/CREATE TABLE IF NOT EXISTS account_types/);
@@ -218,8 +225,10 @@ describe('seed plan', () => {
     // kind params for system Others (seed inserts expense then income)
     const kinds = othersSteps.map((s) => s.params[2]);
     expect(kinds).toEqual(['expense', 'income']);
+    // System Others icon: NEGATIVE CIRCLED LATIN CAPITAL LETTER S (U+1F162)
+    expect(othersSteps.map((s) => s.params[3])).toEqual(['\u{1F162}', '\u{1F162}']);
     // Others lead each kind at sort_order 0
-    expect(othersSteps.map((s) => s.params[3])).toEqual([0, 0]);
+    expect(othersSteps.map((s) => s.params[4])).toEqual([0, 0]);
 
     const starterCats = plan.statements.filter(
       (s) =>
@@ -283,7 +292,7 @@ describe('seed plan', () => {
     );
 
     /**
-     * Others: params [id, userId, kind, sortOrder, …]
+     * Others: params [id, userId, kind, icon, sortOrder, …]
      * Starter: params [id, userId, name, kind, icon, sortOrder, …]
      */
     function categoriesOfKind(kind: 'expense' | 'income') {
@@ -295,7 +304,7 @@ describe('seed plan', () => {
         )
         .map((s) =>
           s.sql.includes("'Others'")
-            ? { name: 'Others', sortOrder: s.params[3] as number }
+            ? { name: 'Others', sortOrder: s.params[4] as number }
             : {
                 name: s.params[2] as string,
                 sortOrder: s.params[5] as number,

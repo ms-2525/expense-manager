@@ -104,12 +104,12 @@ describe('buildAccountInput', () => {
     ).toThrow(/YYYY-MM-DD/);
   });
 
-  it('keeps card outstanding positive when type is card-kind', () => {
+  it('stores card outstanding as cash-flow debt (negative)', () => {
     const input = buildAccountInput(
       {
         name: 'Card',
         type: 'Credit card',
-        openingBalance: '12,000',
+        openingBalance: '12,000', // form: positive debt
         openingAsOfDate: '2026-07-01',
         creditLimit: '50,000.00',
         billingCycleDay: '15',
@@ -120,7 +120,8 @@ describe('buildAccountInput', () => {
       'YYYY-MM-DD',
       'western',
     );
-    expect(input.openingBalanceMinor).toBe(1200000);
+    // Same path as bank deltas: debt is negative balance.
+    expect(input.openingBalanceMinor).toBe(-1_200_000);
     expect(input.creditLimitMinor).toBe(5000000);
     expect(input.billingCycleDay).toBe(15);
     expect(input.paymentDueDay).toBe(20);

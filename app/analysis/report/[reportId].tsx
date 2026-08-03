@@ -1,0 +1,44 @@
+/** Analysis report — root stack route (`stackMotion.push`). */
+
+import { useLocalSearchParams, useNavigation } from 'expo-router';
+import { useLayoutEffect, useMemo } from 'react';
+
+import { AnalysisStackScreen } from '@/ui/analysis/AnalysisStackScreen';
+import {
+  analysisScopeFromParams,
+  isAnalysisReportId,
+} from '@/ui/analysis/analysisRoutes';
+import { analysisReportTitle } from '@/ui/analysis/analysisReports';
+import { useAnalysis } from '@/ui/analysis/useAnalysis';
+
+export default function AnalysisReportRoute() {
+  const navigation = useNavigation();
+  const raw = useLocalSearchParams<Record<string, string | string[]>>();
+  const reportIdParam = Array.isArray(raw.reportId)
+    ? raw.reportId[0]
+    : raw.reportId;
+  const reportId =
+    reportIdParam && isAnalysisReportId(reportIdParam)
+      ? reportIdParam
+      : 'trends';
+
+  const seed = useMemo(() => analysisScopeFromParams(raw), [raw]);
+
+  const analysis = useAnalysis({
+    mode: 'report',
+    reportId,
+    seed,
+  });
+
+  useLayoutEffect(() => {
+    navigation.setOptions({ title: analysisReportTitle(reportId) });
+  }, [navigation, reportId]);
+
+  return (
+    <AnalysisStackScreen
+      analysis={analysis}
+      variant="report"
+      reportId={reportId}
+    />
+  );
+}

@@ -70,6 +70,19 @@ describe('ledgerCategoryTitle', () => {
       ),
     ).toBe('');
   });
+
+  it('payment into any account (incl. card) is From counterparty', () => {
+    // Same cash-flow delta as bank: transfer in → positive.
+    expect(
+      ledgerCategoryTitle(
+        line({
+          type: 'transfer',
+          deltaMinor: 100_000,
+          counterpartyAccountName: 'Federal Bank',
+        }),
+      ),
+    ).toBe('From Federal Bank');
+  });
 });
 
 describe('ledgerPills', () => {

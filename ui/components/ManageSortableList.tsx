@@ -1,13 +1,12 @@
 /**
  * Shared manage-list shell for Settings masters (PRD §12.9 / §28.11).
+ * Drag engine: react-native-sortables Sortable.Grid + Sortable.Handle.
  *
- * Sortable.Grid is expensive to mount/unmount (gestures + layout). Nested
- * multi-grid screens (subcategories) froze for seconds on open/back.
+ * Nested multi-grid screens (subcategories) freeze if every group mounts a
+ * Sortable at once — those use `reorderMode="on-demand"` (static until ☰).
  *
- * Reorder modes:
- * - `on-demand` (default): static Pressable rows until user taps ☰, then one
- *   Sortable.Grid + Done. Fast back-nav; same dense reorder write path.
- * - `always`: Sortable always mounted (short lists / legacy).
+ * Flat master lists default to `always`: ☰ is always a real drag handle so
+ * gestures stay warm (measurements complete on open; no remount race).
  *
  * Controlled mode (`reorderActive` set): parent owns which list is sorting
  * (subcategory groups — at most one Sortable app-wide).
@@ -25,9 +24,6 @@ import {
   type ViewStyle,
 } from 'react-native';
 import Animated, {
-  FadeIn,
-  FadeOut,
-  SlideInDown,
   useAnimatedRef,
   type AnimatedRef,
 } from 'react-native-reanimated';
@@ -41,7 +37,7 @@ import { GradientSurface } from '@/ui/components/GradientSurface';
 import { LeadingEmoji } from '@/ui/components/LeadingEmoji';
 import { Subtext, TitleAboveSubtext } from '@/ui/components/Subtext';
 import { resolveMasterEmoji } from '@/ui/emoji/masterEmoji';
-import { motionDuration, motionEasing } from '@/ui/motion/tokens';
+import { fadeSceneMotion, sheetChromeMotion } from '@/ui/motion';
 import {
   colors,
   fonts,
@@ -54,6 +50,28 @@ import {
 export type ManageListRowChrome = 'system' | 'custom' | 'default';
 
 export type ManageListReorderMode = 'always' | 'on-demand';
+
+/**
+ * Shared Sortable.Grid props for custom-handle drag (flat masters + accounts).
+ * dragActivationDelay=0 matches the library custom-handle example — a short
+ * delay + 5px fail offset cancels real handle drags while the scroll view moves.
+ */
+export const MANAGE_SORTABLE_GRID_DRAG_PROPS = {
+  columns: 1 as const,
+  customHandle: true as const,
+  strategy: 'insert' as const,
+  reorderTriggerOrigin: 'center' as const,
+  showDropIndicator: true as const,
+  activeItemScale: 1.04,
+  activeItemOpacity: 1,
+  inactiveItemOpacity: 0.55,
+  inactiveItemScale: 0.98,
+  /** Immediate activate on handle (custom-handle path; no long-press needed). */
+  dragActivationDelay: 0,
+  /** Tolerate small finger jitter before activation completes. */
+  dragActivationFailOffset: 16,
+  overDrag: 'vertical' as const,
+};
 
 export type ManageSortableListProps<T> = {
   data: T[];
@@ -79,8 +97,8 @@ export type ManageSortableListProps<T> = {
   /** Tighter row height (subcategories inside category boxes). */
   compact?: boolean;
   /**
-   * `on-demand` (default): static until ☰; one Sortable while reordering.
-   * `always`: Sortable always mounted.
+   * `always` (default): Sortable always mounted — ☰ is the drag handle.
+   * `on-demand`: static until ☰; one Sortable while reordering (multi-grid).
    */
   reorderMode?: ManageListReorderMode;
   /**
@@ -93,18 +111,6 @@ export type ManageSortableListProps<T> = {
   /** Min items before ☰ enables drag (need 2+ to reorder). Default 2. */
   reorderMinItems?: number;
 };
-
-function modeEnter() {
-  return FadeIn.duration(motionDuration.fade).easing(motionEasing.enter);
-}
-
-function modeExit() {
-  return FadeOut.duration(motionDuration.fade).easing(motionEasing.exit);
-}
-
-function doneBarEnter() {
-  return SlideInDown.duration(motionDuration.fade).easing(motionEasing.enter);
-}
 
 function chromeToGradient(
   chrome: ManageListRowChrome,
@@ -156,7 +162,7 @@ function ManageSortableListInner<T>({
   embedded = false,
   scrollableRef: externalScrollRef,
   compact = false,
-  reorderMode = 'on-demand',
+  reorderMode = 'always',
   reorderActive: reorderActiveProp,
   onRequestReorder,
   onEndReorder,
@@ -219,9 +225,11 @@ function ManageSortableListInner<T>({
               color={colors.textMuted}
             />
             <Sortable.Handle style={styles.handleWrap}>
+              {/* pointerEvents none: icon must not steal hits from the handle detector */}
               <View
                 style={[styles.handleHit, compact && styles.handleHitCompact]}
                 pointerEvents="none"
+                collapsable={false}
               >
                 <Ionicons
                   name="menu"
@@ -251,23 +259,13 @@ function ManageSortableListInner<T>({
 
   const sortableGrid = (
     <Sortable.Grid
-      columns={1}
+      {...MANAGE_SORTABLE_GRID_DRAG_PROPS}
       data={data}
       renderItem={renderSortableItem}
       keyExtractor={keyExtractor}
       rowGap={gap}
-      customHandle
-      sortEnabled={!busy}
-      strategy="insert"
-      reorderTriggerOrigin="center"
-      showDropIndicator
+      sortEnabled={!busy && data.length >= reorderMinItems}
       dropIndicatorStyle={styles.dropIndicator}
-      activeItemScale={1.04}
-      activeItemOpacity={1}
-      inactiveItemOpacity={0.55}
-      inactiveItemScale={0.98}
-      dragActivationDelay={120}
-      overDrag="vertical"
       scrollableRef={scrollableRef}
       onDragEnd={onDragEnd}
     />
@@ -323,17 +321,19 @@ function ManageSortableListInner<T>({
   );
 
   const showOnDemandChrome = reorderMode === 'on-demand' && reorderActive;
+  const listMotion = fadeSceneMotion();
+  const chromeMotion = sheetChromeMotion();
 
   const listBody =
     reorderMode === 'always' || reorderActive ? (
       <Animated.View
         key="manage-list-sortable"
-        entering={modeEnter()}
-        exiting={modeExit()}
+        entering={listMotion.entering}
+        exiting={listMotion.exiting}
       >
         {showOnDemandChrome ? (
           <Animated.View
-            entering={doneBarEnter()}
+            entering={chromeMotion.entering}
             style={styles.reorderBar}
           >
             <Subtext style={styles.reorderHint} numberOfLines={1}>
@@ -357,8 +357,8 @@ function ManageSortableListInner<T>({
     ) : (
       <Animated.View
         key="manage-list-static"
-        entering={modeEnter()}
-        exiting={modeExit()}
+        entering={listMotion.entering}
+        exiting={listMotion.exiting}
       >
         {staticList}
       </Animated.View>
@@ -509,14 +509,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space[2],
   },
-  handleWrap: { flexShrink: 0 },
+  handleWrap: {
+    flexShrink: 0,
+    // Give the gesture detector a solid hit box (library measures this ref).
+    minWidth: 40,
+    minHeight: 40,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
   handleHit: {
-    padding: space[4],
+    minWidth: 40,
+    minHeight: 40,
+    padding: space[8],
     justifyContent: 'center',
     alignItems: 'center',
   },
   handleHitCompact: {
-    padding: space[2],
+    minWidth: 36,
+    minHeight: 36,
+    padding: space[6],
   },
   rowBody: {
     flex: 1,

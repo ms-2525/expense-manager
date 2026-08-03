@@ -149,6 +149,14 @@ export default function RootLayout() {
                 options={{ ...detailScreenOptions, title: 'Recent' }}
               />
               <Stack.Screen
+                name="analysis/report/[reportId]"
+                options={{ ...detailScreenOptions, title: 'Report' }}
+              />
+              <Stack.Screen
+                name="analysis/account/[accountId]"
+                options={{ ...detailScreenOptions, title: 'Account' }}
+              />
+              <Stack.Screen
                 name="transactions/new"
                 options={{
                   ...sheetScreenOptions,
@@ -175,6 +183,21 @@ export default function RootLayout() {
                 options={{
                   ...sheetScreenOptions,
                   title: 'Edit transaction',
+                }}
+              />
+              <Stack.Screen
+                name="cards/[accountId]/index"
+                options={{
+                  ...detailScreenOptions,
+                  headerShown: false,
+                  title: 'Card',
+                }}
+              />
+              <Stack.Screen
+                name="cards/[accountId]/statement/[closeIso]"
+                options={{
+                  ...detailScreenOptions,
+                  title: 'Statement',
                 }}
               />
               <Stack.Screen

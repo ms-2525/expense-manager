@@ -9,7 +9,6 @@ import {
   type DateDisplayFormat,
 } from '@/domain/dates';
 import {
-  accountBalanceDisplayMinor,
   DEFAULT_AMOUNT_DISPLAY_FORMAT,
   formatMoneyMinor,
   type AmountDisplayFormat,
@@ -111,20 +110,14 @@ export const AccountCard = memo(function AccountCard({
 
   const typeLabel = formatAccountTypeLabel(account.type);
   const emoji = resolveAccountEmoji(account.icon, account.type);
-  /**
-   * Domain stores card outstanding as +. Display flips so debt is − / red
-   * (not green “wealth”). Label stays “Outstanding” for cards.
-   */
-  const displayBalanceMinor = accountBalanceDisplayMinor(
-    balanceMinor,
-    account.isCreditCard,
-  );
+  /** Same cash-flow sign for every account; label only differs for cards. */
+  const displayBalanceMinor = balanceMinor;
   const balanceHint = account.isCreditCard ? 'Outstanding' : 'Balance';
   const a11yType = showType ? `, ${typeLabel}` : '';
   const lastTxnLabel = lastTransactionDate
     ? formatLastTxnDate(lastTransactionDate, dateDisplayFormat)
     : 'No transactions';
-  /** Full well tint — subtle green / red by **display** sign (zero stays neutral). */
+  /** Full well tint — subtle green / red by sign (zero stays neutral). */
   const balanceWellTone =
     displayBalanceMinor > 0
       ? styles.balanceWellPositive

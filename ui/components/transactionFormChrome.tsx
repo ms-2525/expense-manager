@@ -5,12 +5,22 @@
 
 import { Ionicons } from '@expo/vector-icons';
 import { type ReactNode } from 'react';
-import { Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import {
+  StyleSheet,
+  Text,
+  View,
+  type StyleProp,
+  type TextStyle,
+  type ViewStyle,
+} from 'react-native';
 
 import { AppPressable } from '@/ui/components/AppPressable';
+import { ClosedAffordanceField } from '@/ui/components/ClosedAffordanceField';
+import { FieldAffordanceWell } from '@/ui/components/FieldAffordanceWell';
 import { FieldLabel } from '@/ui/components/FieldLabel';
+import { pickerSheetStyles } from '@/ui/components/pickerSheetStyles';
 import { transactionFormLayoutStyles as styles } from '@/ui/components/transactionFormLayoutStyles';
-import { colors, iconSize } from '@/ui/theme/tokens';
+import { colors, fonts, fontSize, iconSize, space } from '@/ui/theme/tokens';
 
 export function TransactionFieldGroup({ children }: { children: ReactNode }) {
   return <View style={styles.group}>{children}</View>;
@@ -115,6 +125,7 @@ function HeroIconValue({
             empty && styles.valueMuted,
           ]}
         >
+          {/* No numberOfLines — one line when short, wrap + grow when long. */}
           {empty ? '—' : value}
         </Text>
       </View>
@@ -137,6 +148,11 @@ export type TransactionFormHeroProps = {
   amountDisplay: string;
   amountEmpty: boolean;
   currencySymbol: string;
+  /**
+   * Amount figure colour (e.g. refund expense green). Defaults to type accent.
+   * Calculator icon still uses accentSolid.
+   */
+  amountColor?: string;
   dateLabel: string;
   timeLabel: string;
   accountLabel: string;
@@ -166,6 +182,7 @@ export function TransactionFormHero({
   amountDisplay,
   amountEmpty,
   currencySymbol,
+  amountColor,
   dateLabel,
   timeLabel,
   accountLabel,
@@ -181,9 +198,13 @@ export function TransactionFormHero({
   onTransferToPress,
   onAccountGearPress,
 }: TransactionFormHeroProps) {
+  // Keep "₹-629.00" readable: sign stays on the number, not after the symbol.
   const amountText = amountEmpty
     ? `${currencySymbol}0`
-    : `${currencySymbol}${amountDisplay}`;
+    : amountDisplay.startsWith('-')
+      ? `-${currencySymbol}${amountDisplay.slice(1)}`
+      : `${currencySymbol}${amountDisplay}`;
+  const figureColor = amountColor ?? accentSolid;
 
   return (
     <View style={[styles.hero, { borderColor }]}>
@@ -201,7 +222,7 @@ export function TransactionFormHero({
           <Text
             style={[
               styles.amountText,
-              { color: accentSolid },
+              { color: figureColor },
               amountEmpty && styles.amountEmpty,
             ]}
             numberOfLines={1}
@@ -242,9 +263,7 @@ export function TransactionFormHero({
               size={iconSize.calendar}
               color={accentSolid}
             />
-            <Text style={styles.whenText} numberOfLines={1}>
-              {dateLabel}
-            </Text>
+            <Text style={styles.whenText}>{dateLabel}</Text>
           </View>
         </HeroCell>
         <HeroCell
@@ -261,9 +280,7 @@ export function TransactionFormHero({
               size={iconSize.calendar}
               color={accentSolid}
             />
-            <Text style={styles.whenText} numberOfLines={1}>
-              {timeLabel || '—'}
-            </Text>
+            <Text style={styles.whenText}>{timeLabel || '—'}</Text>
           </View>
         </HeroCell>
       </View>
@@ -319,7 +336,11 @@ export function TransactionReconciledRow({
   return (
     <View style={styles.reconcileRow}>
       <View style={styles.reconcileTitle}>
-        <FieldLabel label="Reconciled" />
+        <FieldLabel
+          label="Reconciled"
+          /** Bold is FieldLabel default; white when checked. */
+          color={value ? colors.textPrimary : undefined}
+        />
       </View>
       <AppPressable
         accessibilityRole="checkbox"
@@ -371,6 +392,9 @@ export function TransactionSmsBlock({
   );
 }
 
+/**
+ * Add-mode empty link — same file-picker chrome as Attach (icon well + value).
+ */
 export function TransactionLinkCta({
   onPress,
   disabled,
@@ -381,21 +405,18 @@ export function TransactionLinkCta({
   return (
     <View style={styles.fieldBlock}>
       <FieldLabel label="Link to another transaction" />
-      <AppPressable
-        accessibilityRole="button"
+      <ClosedAffordanceField
         accessibilityLabel="Link transaction"
-        accessibilityState={{ disabled: !!disabled }}
         disabled={disabled}
         onPress={onPress}
-        style={({ pressed }) => [
-          styles.linkTxnBtn,
-          pressed && !disabled && styles.linkTxnBtnPressed,
-          disabled && { opacity: 0.45 },
-        ]}
       >
-        <Ionicons name="link-outline" size={18} color={colors.primaryBright} />
-        <Text style={styles.linkTxnBtnLabel}>Link transaction</Text>
-      </AppPressable>
+        <FieldAffordanceWell icon="link-outline" side="left" />
+        <View style={pickerSheetStyles.closedValue}>
+          <Text style={pickerSheetStyles.closedValueText} numberOfLines={1}>
+            Link transaction
+          </Text>
+        </View>
+      </ClosedAffordanceField>
     </View>
   );
 }

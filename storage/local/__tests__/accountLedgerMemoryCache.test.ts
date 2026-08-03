@@ -3,7 +3,9 @@ import {
   clearAccountLedgerMemoryCache,
   invalidateAccountLedgerMemoryCache,
   readAccountLedgerMemoryCache,
+  readAccountLedgerPresentationCache,
   writeAccountLedgerMemoryCache,
+  writeAccountLedgerPresentationCache,
 } from '../accountLedgerMemoryCache';
 import type { AccountLedger } from '../transactions';
 
@@ -23,10 +25,23 @@ function stubLedger(accountId: string, balance: number): AccountLedger {
       createdAt: '',
       updatedAt: '',
     } as unknown as AccountLedger['account'],
-    accountKind: 'asset',
     lines: [],
     currentBalanceMinor: balance,
     openingBalanceMinor: 0,
+  };
+}
+
+function paint(
+  accountId: string,
+  balance: number,
+  amountFormat: 'indian' | 'western' | 'integer' = 'indian',
+) {
+  return {
+    ledger: stubLedger(accountId, balance),
+    currencySymbol: '₹',
+    dateDisplayFormat: 'DD-MM-YYYY' as const,
+    amountDisplayFormat: amountFormat,
+    fyStartMonth: 4,
   };
 }
 
@@ -35,29 +50,54 @@ describe('accountLedgerMemoryCache', () => {
     clearAccountLedgerMemoryCache();
   });
 
-  it('reads back what was written for user+account', () => {
-    const ledger = stubLedger('a1', 500);
-    writeAccountLedgerMemoryCache('u1', 'a1', ledger);
-    expect(readAccountLedgerMemoryCache('u1', 'a1')).toBe(ledger);
+  it('reads back ledger + presentation for user+account', () => {
+    const entry = paint('a1', 500, 'western');
+    writeAccountLedgerMemoryCache('u1', 'a1', entry);
+    const got = readAccountLedgerMemoryCache('u1', 'a1');
+    expect(got?.ledger).toBe(entry.ledger);
+    expect(got?.amountDisplayFormat).toBe('western');
+    expect(got?.dateDisplayFormat).toBe('DD-MM-YYYY');
     expect(readAccountLedgerMemoryCache('u1', 'a2')).toBeNull();
     expect(readAccountLedgerMemoryCache('u2', 'a1')).toBeNull();
   });
 
-  it('invalidates only listed accounts', () => {
-    writeAccountLedgerMemoryCache('u1', 'a1', stubLedger('a1', 1));
-    writeAccountLedgerMemoryCache('u1', 'a2', stubLedger('a2', 2));
-    invalidateAccountLedgerMemoryCache('u1', ['a1', null, '']);
-    expect(readAccountLedgerMemoryCache('u1', 'a1')).toBeNull();
-    expect(readAccountLedgerMemoryCache('u1', 'a2')?.currentBalanceMinor).toBe(
-      2,
+  it('stores user presentation for format seed without ledger', () => {
+    writeAccountLedgerPresentationCache('u1', {
+      currencySymbol: '$',
+      dateDisplayFormat: 'YYYY-MM-DD',
+      amountDisplayFormat: 'integer',
+      fyStartMonth: 1,
+    });
+    expect(readAccountLedgerPresentationCache('u1')?.currencySymbol).toBe('$');
+    expect(readAccountLedgerPresentationCache('u1')?.amountDisplayFormat).toBe(
+      'integer',
     );
   });
 
-  it('clear drops all entries', () => {
-    writeAccountLedgerMemoryCache('u1', 'a1', stubLedger('a1', 1));
-    writeAccountLedgerMemoryCache('u2', 'a9', stubLedger('a9', 9));
+  it('write paint also updates user presentation cache', () => {
+    writeAccountLedgerMemoryCache('u1', 'a1', paint('a1', 1, 'western'));
+    expect(readAccountLedgerPresentationCache('u1')?.amountDisplayFormat).toBe(
+      'western',
+    );
+  });
+
+  it('invalidates only listed accounts (keeps user presentation)', () => {
+    writeAccountLedgerMemoryCache('u1', 'a1', paint('a1', 1));
+    writeAccountLedgerMemoryCache('u1', 'a2', paint('a2', 2));
+    invalidateAccountLedgerMemoryCache('u1', ['a1', null, '']);
+    expect(readAccountLedgerMemoryCache('u1', 'a1')).toBeNull();
+    expect(
+      readAccountLedgerMemoryCache('u1', 'a2')?.ledger.currentBalanceMinor,
+    ).toBe(2);
+    expect(readAccountLedgerPresentationCache('u1')).not.toBeNull();
+  });
+
+  it('clear drops paint and presentation', () => {
+    writeAccountLedgerMemoryCache('u1', 'a1', paint('a1', 1));
+    writeAccountLedgerMemoryCache('u2', 'a9', paint('a9', 9));
     expect(accountLedgerMemoryCacheSizeForTests()).toBe(2);
     clearAccountLedgerMemoryCache();
     expect(accountLedgerMemoryCacheSizeForTests()).toBe(0);
+    expect(readAccountLedgerPresentationCache('u1')).toBeNull();
   });
 });

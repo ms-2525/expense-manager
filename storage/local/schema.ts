@@ -27,8 +27,11 @@ export const DATABASE_NAME = 'expense_manager.db';
  *     CREATE TABLE is source of truth for new installs / wiped DBs.
  * v17: indexes for master delete impact counts + reassignment updates
  *     (transactions by category_id / subcategory_id / payee / payment_mode).
+ * v18: user_profile.group_accounts_by_type (UI: group Home/Accounts by type)
+ * v19: credit-card opening_balance_minor flipped to cash-flow polarity
+ *     (debt negative; same signed-delta path as bank accounts)
  */
-export const SCHEMA_VERSION = 17;
+export const SCHEMA_VERSION = 19;
 
 export const PHASE_A_TABLES = [
   'user_profile',
@@ -93,6 +96,8 @@ export function getCreateStatements(): string[] {
         CHECK (amount_display_format IN ('indian', 'western', 'integer')),
       time_display_format TEXT NOT NULL DEFAULT '24h'
         CHECK (time_display_format IN ('12h', '24h')),
+      group_accounts_by_type INTEGER NOT NULL DEFAULT 0
+        CHECK (group_accounts_by_type IN (0, 1)),
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     )`,

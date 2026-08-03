@@ -15,7 +15,6 @@ import {
 } from '@/domain/dates';
 import {
   formatAmountFieldDisplay,
-  formatBpAsPercent,
   formatPercentLabel,
   formatSignedCashback,
   formatSignedMoneyMinor,
@@ -44,7 +43,10 @@ import { ledgerKindLabel } from '@/ui/components/transactionLedgerRow';
 import { payeeLabelForType } from '@/ui/components/buildTransactionInput';
 import { TransactionLinkField } from '@/ui/components/TransactionLinkField';
 import type { LinkedChildDisplay } from '@/ui/hooks/useTransactionDetail';
-import { moneyColorRoleForSigned as moneyRole } from '@/ui/presentation';
+import {
+  transactionPrimaryAmountColorRole,
+  type MoneyColorRole,
+} from '@/ui/presentation';
 import { formatTransactionLinkLabel } from '@/ui/presentation/transactionLinkLabels';
 import { resolveMasterEmoji } from '@/ui/emoji/masterEmoji';
 import { AttachmentReadSection } from '@/ui/attachments/AttachmentReadSection';
@@ -85,11 +87,19 @@ const TYPE_OPTIONS: { key: TransactionType; label: string }[] = [
 
 const noop = () => {};
 
-function moneyTextColor(minor: number): string {
-  const role = moneyRole(minor);
+function moneyTextColor(role: MoneyColorRole): string {
   if (role === 'positive') return colors.moneyPositive;
   if (role === 'negative') return colors.moneyNegative;
   return colors.textPrimary;
+}
+
+function primaryAmountTextColor(
+  type: TransactionType,
+  primaryAmountMinor: number,
+): string {
+  return moneyTextColor(
+    transactionPrimaryAmountColorRole(type, primaryAmountMinor),
+  );
 }
 
 function primaryAccountId(tx: Transaction): string | null {
@@ -182,7 +192,7 @@ function LinkedLedgerCard({
           <Text
             style={[
               styles.linkedAmount,
-              { color: moneyTextColor(amountMinor) },
+              { color: primaryAmountTextColor(tx.type, amountMinor) },
             ]}
             numberOfLines={1}
             adjustsFontSizeToFit
@@ -240,13 +250,15 @@ export function TransactionDetailView({
   }, [navigation, tint]);
 
   const amountMinor = transactionPrimaryAmountMinor(transaction);
-  const amountInput = minorToAmountInput(
-    Math.abs(amountMinor),
-    amountDisplayFormat,
-  );
+  // Keep the stored sign (refund expense is negative) — form edit path does too.
+  const amountInput = minorToAmountInput(amountMinor, amountDisplayFormat);
   const amountFmt = formatAmountFieldDisplay(
     amountInput,
     amountDisplayFormat,
+  );
+  const amountFigureColor = primaryAmountTextColor(
+    transaction.type,
+    amountMinor,
   );
   const isTransfer = transaction.type === 'transfer';
   const accountId = primaryAccountId(transaction);
@@ -286,12 +298,16 @@ export function TransactionDetailView({
         )
       : null;
 
-  const cashbackDisplay =
-    cashbackBp > 0
-      ? liveCashback
-        ? `${formatPercentLabel(cashbackBp)}  ·  ${liveCashback.text}`
-        : formatBpAsPercent(cashbackBp)
-      : '';
+  const cashbackPercentLabel =
+    cashbackBp > 0 ? formatPercentLabel(cashbackBp) : '';
+  const cashbackAccent = liveCashback
+    ? {
+        text: liveCashback.text,
+        color: liveCashback.positive
+          ? colors.moneyPositive
+          : colors.moneyNegative,
+      }
+    : undefined;
 
   const linkedOriginalLabel = linkedOriginal
     ? formatTransactionLinkLabel(
@@ -312,10 +328,9 @@ export function TransactionDetailView({
     label: tagNames[index] ?? id,
   }));
 
+  // Profile date format + weekday (same SSOT as DateField closed display).
   const dateLabel = transaction.transactionDate
-    ? formatIsoForDisplay(transaction.transactionDate, dateDisplayFormat, {
-        withWeekday: false,
-      })
+    ? formatIsoForDisplay(transaction.transactionDate, dateDisplayFormat)
     : '';
   const timeLabel = formatHmForDisplay(
     transaction.transactionTime,
@@ -370,6 +385,9 @@ export function TransactionDetailView({
           accentSolid={flow.solid}
           amountDisplay={amountFmt.text}
           amountEmpty={amountFmt.empty}
+          amountColor={
+            isTransfer || amountMinor === 0 ? flow.solid : amountFigureColor
+          }
           currencySymbol={currencySymbol}
           dateLabel={dateLabel}
           timeLabel={timeLabel}
@@ -401,7 +419,7 @@ export function TransactionDetailView({
                 value={isTransfer ? accountId : transaction.categoryId}
                 onChange={noop}
                 placeholder={isTransfer ? 'From' : 'Category'}
-                disabled
+                readOnly
               />
               <View style={styles.pairDivider} />
               <SelectField
@@ -424,7 +442,7 @@ export function TransactionDetailView({
                 placeholder={isTransfer ? 'To' : 'Subcategory'}
                 allowNone={!isTransfer}
                 noneLabel="None"
-                disabled
+                readOnly
               />
             </View>
           </View>
@@ -438,8 +456,6 @@ export function TransactionDetailView({
             accountId={accountId}
             categoryId={isTransfer ? null : transaction.categoryId}
             placeholder="Notes…"
-            numberOfLines={4}
-            style={styles.remarks}
             editable={false}
             containerStyle={{ marginBottom: 0 }}
           />
@@ -455,7 +471,7 @@ export function TransactionDetailView({
             onChange={noop}
             allowNone
             noneLabel="None"
-            disabled
+            readOnly
           />
           <SelectField
             label={payeeFieldLabel}
@@ -466,7 +482,7 @@ export function TransactionDetailView({
             onChange={noop}
             allowNone
             noneLabel="None"
-            disabled
+            readOnly
           />
           <MultiSelectPillRow
             label="Tags"
@@ -490,15 +506,16 @@ export function TransactionDetailView({
               dense
               wrapValue
               options={
-                cashbackDisplay
-                  ? [{ value: 'cashback', label: cashbackDisplay }]
+                cashbackPercentLabel
+                  ? [{ value: 'cashback', label: cashbackPercentLabel }]
                   : []
               }
-              value={cashbackDisplay ? 'cashback' : null}
+              value={cashbackPercentLabel ? 'cashback' : null}
               onChange={noop}
               allowNone
               noneLabel="None"
-              disabled
+              readOnly
+              valueAccent={cashbackAccent}
             />
           ) : null}
 

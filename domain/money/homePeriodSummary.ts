@@ -7,7 +7,6 @@ import {
   isoDateInHomeWindow,
   type HomePeriodWindow,
 } from '@/domain/dates/homePeriod';
-import { accountBalanceDisplayMinor } from './currentBalance';
 
 export type HomePeriodStatLine = {
   accountId: string;
@@ -19,7 +18,6 @@ export type HomePeriodStatLine = {
 export type HomePeriodAccount = {
   id: string;
   openingBalanceMinor: number;
-  isCreditCard: boolean;
 };
 
 export type HomeBalancePolarity = {
@@ -69,18 +67,14 @@ export function summarizeBalancePolarityAsOfPeriodEnd(
   let netMinor = 0;
 
   for (const account of accounts) {
-    const domainBal =
+    const bal =
       account.openingBalanceMinor + (deltaSumByAccount.get(account.id) ?? 0);
-    const display = accountBalanceDisplayMinor(
-      domainBal,
-      account.isCreditCard,
-    );
-    netMinor += display;
-    if (display > 0) {
-      positiveMinor += display;
+    netMinor += bal;
+    if (bal > 0) {
+      positiveMinor += bal;
       positiveAccounts += 1;
-    } else if (display < 0) {
-      negativeMinor += display;
+    } else if (bal < 0) {
+      negativeMinor += bal;
       negativeAccounts += 1;
     }
   }

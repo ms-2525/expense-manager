@@ -4,7 +4,7 @@
  */
 
 import type { AnalysisGrain, AnalysisPeriod, AnalysisWindow } from './periods';
-import { computeTransferTotals, emptyAnalysisTotals, type AnalysisLine, type AnalysisTotals } from './lines';
+import { computeTransferTotals, type AnalysisLine } from './lines';
 
 // ── Category Matrix ──────────────────────────────────────────────────────
 
@@ -12,7 +12,8 @@ export type CategoryMatrixRow = {
   categoryId: string;
   categoryName: string;
   categoryIcon: string | null;
-  amounts: [number, number, number, number]; // per period, 0 = newest
+  /** Per period (index 0 = newest); length matches window.periodCount. */
+  amounts: number[];
   rowTotal: number;
   subRows: SubCategoryMatrixRow[];
 };
@@ -20,14 +21,15 @@ export type CategoryMatrixRow = {
 export type SubCategoryMatrixRow = {
   subcategoryId: string;
   subcategoryName: string;
-  amounts: [number, number, number, number];
+  subcategoryIcon: string | null;
+  amounts: number[];
   rowTotal: number;
 };
 
 /**
  * Build the category × period matrix for a given flow (expense | income).
  * Filters lines to the given flow type, groups by category/subcategory,
- * and buckets amounts into the 4 periods. Categories without any
+ * and buckets amounts into window periods. Categories without any
  * non-zero amounts across all periods are excluded.
  */
 export function buildCategoryMatrix(
@@ -35,6 +37,7 @@ export function buildCategoryMatrix(
   window: AnalysisWindow,
   flow: 'expense' | 'income',
 ): CategoryMatrixRow[] {
+  const periodCount = window.periods.length;
   const relevant = lines.filter((l) => l.type === flow);
 
   // Group by category
@@ -42,11 +45,12 @@ export function buildCategoryMatrix(
     categoryId: string;
     categoryName: string;
     categoryIcon: string | null;
-    periodAmounts: [number, number, number, number];
+    periodAmounts: number[];
     subs: Map<string, {
       subcategoryId: string;
       subcategoryName: string;
-      periodAmounts: [number, number, number, number];
+      subcategoryIcon: string | null;
+      periodAmounts: number[];
     }>;
   }>();
 
@@ -61,16 +65,16 @@ export function buildCategoryMatrix(
         categoryId: catId,
         categoryName: catName,
         categoryIcon: catIcon,
-        periodAmounts: [0, 0, 0, 0],
+        periodAmounts: zeros(periodCount),
         subs: new Map(),
       };
       catMap.set(catId, cat);
     }
 
     // Bucket by period
-    for (let i = 0; i < window.periods.length; i++) {
-      if (inPeriod(line.transactionDate, window.periods[i])) {
-        cat.periodAmounts[i] += line.amountMinor;
+    for (let i = 0; i < periodCount; i++) {
+      if (inPeriod(line.transactionDate, window.periods[i]!)) {
+        cat.periodAmounts[i]! += line.amountMinor;
         break;
       }
     }
@@ -82,13 +86,16 @@ export function buildCategoryMatrix(
         sub = {
           subcategoryId: line.subcategoryId,
           subcategoryName: line.subcategoryName ?? '',
-          periodAmounts: [0, 0, 0, 0],
+          subcategoryIcon: line.subcategoryIcon,
+          periodAmounts: zeros(periodCount),
         };
         cat.subs.set(line.subcategoryId, sub);
+      } else if (!sub.subcategoryIcon && line.subcategoryIcon) {
+        sub.subcategoryIcon = line.subcategoryIcon;
       }
-      for (let i = 0; i < window.periods.length; i++) {
-        if (inPeriod(line.transactionDate, window.periods[i])) {
-          sub.periodAmounts[i] += line.amountMinor;
+      for (let i = 0; i < periodCount; i++) {
+        if (inPeriod(line.transactionDate, window.periods[i]!)) {
+          sub.periodAmounts[i]! += line.amountMinor;
           break;
         }
       }
@@ -98,14 +105,15 @@ export function buildCategoryMatrix(
   // Convert to rows
   const rows: CategoryMatrixRow[] = [];
   for (const cat of catMap.values()) {
-    const total = sum4(cat.periodAmounts);
+    const total = sumAmounts(cat.periodAmounts);
     const subRows: SubCategoryMatrixRow[] = [];
     for (const sub of cat.subs.values()) {
-      const subTotal = sum4(sub.periodAmounts);
+      const subTotal = sumAmounts(sub.periodAmounts);
       if (subTotal > 0) {
         subRows.push({
           subcategoryId: sub.subcategoryId,
           subcategoryName: sub.subcategoryName,
+          subcategoryIcon: sub.subcategoryIcon,
           amounts: sub.periodAmounts,
           rowTotal: subTotal,
         });
@@ -125,9 +133,9 @@ export function buildCategoryMatrix(
   }
 
   // Sort by newest period amount descending
-  rows.sort((a, b) => b.amounts[0] - a.amounts[0]);
+  rows.sort((a, b) => (b.amounts[0] ?? 0) - (a.amounts[0] ?? 0));
   for (const row of rows) {
-    row.subRows.sort((a, b) => b.amounts[0] - a.amounts[0]);
+    row.subRows.sort((a, b) => (b.amounts[0] ?? 0) - (a.amounts[0] ?? 0));
   }
 
   return rows;
@@ -376,6 +384,7 @@ export function buildTopChanges(
 ): (CategoryRankEntry & { priorAmountMinor: number; deltaMinor: number })[] {
   const latest = window.periods[0];
   const prior = window.periods[1];
+  if (!latest || !prior) return [];
 
   const latestMap = new Map<string, number>();
   const priorMap = new Map<string, number>();
@@ -415,14 +424,118 @@ export function buildTopChanges(
     .slice(0, 5);
 }
 
+// ── Field rankings (tags / payees / payment modes) ────────────────────────
+
+export type FieldRankEntry = {
+  name: string;
+  amountMinor: number;
+};
+
+/**
+ * Rank tags by total amount across the window for a given I/E flow.
+ * Transfers are excluded (no meaningful tag spend for T).
+ */
+export function buildTagRankings(
+  lines: readonly AnalysisLine[],
+  flow: 'expense' | 'income',
+): FieldRankEntry[] {
+  const map = new Map<string, number>();
+  for (const l of lines) {
+    if (l.type !== flow) continue;
+    for (const t of l.tagNames) {
+      map.set(t, (map.get(t) ?? 0) + l.amountMinor);
+    }
+  }
+  return Array.from(map.entries())
+    .map(([name, amountMinor]) => ({ name, amountMinor }))
+    .sort((a, b) => b.amountMinor - a.amountMinor);
+}
+
+/**
+ * Rank payees or payment modes by total amount for a given I/E flow.
+ */
+export function buildNameFieldRankings(
+  lines: readonly AnalysisLine[],
+  field: 'payeeName' | 'paymentModeName',
+  flow: 'expense' | 'income',
+): FieldRankEntry[] {
+  const map = new Map<string, number>();
+  for (const l of lines) {
+    if (l.type !== flow) continue;
+    const key = l[field];
+    if (!key) continue;
+    map.set(key, (map.get(key) ?? 0) + l.amountMinor);
+  }
+  return Array.from(map.entries())
+    .map(([name, amountMinor]) => ({ name, amountMinor }))
+    .sort((a, b) => b.amountMinor - a.amountMinor);
+}
+
+// ── Top spends ───────────────────────────────────────────────────────────
+
+/**
+ * Largest expense transactions in the newest period (by amount, desc).
+ */
+export function buildTopSpends(
+  lines: readonly AnalysisLine[],
+  newestPeriod: AnalysisPeriod,
+  limit = 10,
+): AnalysisLine[] {
+  return lines
+    .filter(
+      (l) =>
+        l.type === 'expense' &&
+        inPeriod(l.transactionDate, newestPeriod),
+    )
+    .slice()
+    .sort((a, b) => b.amountMinor - a.amountMinor)
+    .slice(0, limit);
+}
+
+// ── Transfer list ────────────────────────────────────────────────────────
+
+/**
+ * Transfer lines in the window (newest date first). Deduped by transactionId
+ * so dual-account awareness does not list the same move twice.
+ */
+export function buildTransferList(
+  lines: readonly AnalysisLine[],
+  window: AnalysisWindow,
+): AnalysisLine[] {
+  const start = window.periods[window.periods.length - 1].startIso;
+  const end = window.periods[0].endIso;
+  const seen = new Set<string>();
+  const out: AnalysisLine[] = [];
+  for (const l of lines) {
+    if (l.type !== 'transfer') continue;
+    if (l.transactionDate < start || l.transactionDate > end) continue;
+    if (seen.has(l.transactionId)) continue;
+    seen.add(l.transactionId);
+    out.push(l);
+  }
+  out.sort((a, b) => {
+    if (a.transactionDate !== b.transactionDate) {
+      return a.transactionDate < b.transactionDate ? 1 : -1;
+    }
+    return a.transactionId < b.transactionId ? 1 : -1;
+  });
+  return out;
+}
+
 // ── Helpers ──────────────────────────────────────────────────────────────
 
 function inPeriod(isoDate: string, period: AnalysisPeriod): boolean {
   return isoDate >= period.startIso && isoDate <= period.endIso;
 }
 
-function sum4(arr: [number, number, number, number]): number {
-  return arr[0] + arr[1] + arr[2] + arr[3];
+function zeros(n: number): number[] {
+  return Array.from({ length: n }, () => 0);
+}
+
+function sumAmounts(arr: readonly number[]): number {
+  let t = 0;
+  for (const v of arr) t += v;
+  return t;
 }
 
 function pad2(n: number): string {

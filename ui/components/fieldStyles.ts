@@ -13,6 +13,7 @@ export const fieldValueTypography = {
   fontFamily: fonts.medium,
   fontSize: fontSize.input,
   color: colors.textPrimary,
+  letterSpacing: 0.4,
 } as const;
 
 /** Placeholder / empty value state inside a field. */
@@ -96,6 +97,17 @@ export const fieldStyles = StyleSheet.create({
   valueTextFlex: {
     flex: 1,
     flexShrink: 1,
+    ...fieldValueTypography,
+    paddingVertical: space[12],
+  },
+  /**
+   * Wrapping field values (long master names on transaction form).
+   * One-line when short; shell grows when text needs more lines — no ellipsis.
+   */
+  valueTextWrap: {
+    flexGrow: 1,
+    flexShrink: 1,
+    minWidth: 0,
     ...fieldValueTypography,
     paddingVertical: space[12],
   },

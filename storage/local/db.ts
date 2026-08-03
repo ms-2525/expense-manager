@@ -167,6 +167,33 @@ async function runMigrations(db: AppDatabase): Promise<void> {
     version = 17;
   }
 
+  if (version < 18) {
+    const cols = await tableColumnsLocal(db, 'user_profile');
+    if (!cols.includes('group_accounts_by_type')) {
+      // UI preference: Home + Settings → Accounts group under account types.
+      await db.execAsync(
+        `ALTER TABLE user_profile ADD COLUMN group_accounts_by_type INTEGER NOT NULL DEFAULT 0`,
+      );
+    }
+    version = 18;
+  }
+
+  if (version < 19) {
+    // One money path for all accounts: openings use cash-flow signs
+    // (debt negative). Legacy card rows stored positive outstanding.
+    await db.execAsync(
+      `UPDATE accounts
+       SET opening_balance_minor = -opening_balance_minor
+       WHERE EXISTS (
+         SELECT 1 FROM account_types t
+         WHERE t.user_id = accounts.user_id
+           AND t.name = accounts.type
+           AND t.is_credit_card = 1
+       )`,
+    );
+    version = 19;
+  }
+
   if (!row || row.version < SCHEMA_VERSION) {
     await db.runAsync(
       'INSERT OR REPLACE INTO schema_migrations (version, applied_at) VALUES (?, ?)',

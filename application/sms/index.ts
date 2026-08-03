@@ -1,5 +1,10 @@
 export { parseCapturedMessages, selectMessagesForFullRescan } from './candidatePipeline';
-export { loadSmsParseContext, type SmsParseContext } from './parseContext';
+export {
+  loadSmsParseContext,
+  smsDuplicateLookbackStartIso,
+  toLedgerDuplicateRow,
+  type SmsParseContext,
+} from './parseContext';
 export { processLiveSms, runCatchUpSync, runFullRescan } from './sync';
 export {
   buildSmsTransactionSeed,

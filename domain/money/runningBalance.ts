@@ -1,14 +1,15 @@
 /**
  * Pure running-balance engine (PRD §9.3, §10.5–10.6).
  * No SQLite / no display formatting — storage maps rows in; UI formats out.
+ *
+ * One cash-flow polarity for every account type (bank, wallet, credit card, …):
+ * income / transfer-in → +; expense / transfer-out → −.
+ * Debt on a card is a negative balance (same sign rules as any other account).
  */
 
 import type { TransactionType } from '@/domain/transactions';
 
 import { assertIntegerMinor } from './minorUnits';
-
-/** Account kinds that affect how deltas apply (PRD §9.3). */
-export type AccountMoneyKind = 'asset' | 'credit_card';
 
 /** @deprecated Use `TransactionType` from `@/domain/transactions`. */
 export type LedgerTransactionType = TransactionType;
@@ -49,43 +50,18 @@ export type RunningBalanceResult = {
 };
 
 /**
- * Signed minor delta for one account from one transaction (PRD §9.3).
- * Returns 0 when the row does not touch the account.
- *
- * Credit-card income into the card reduces outstanding (− income).
+ * Signed minor delta for one account from one transaction.
+ * Same rules for every account type. Returns 0 when the row does not touch
+ * the account.
  */
 export function signedDeltaForAccount(
   tx: LedgerDeltaInput,
   accountId: string,
-  accountKind: AccountMoneyKind,
 ): number {
   assertIntegerMinor(tx.incomeAmountMinor);
   assertIntegerMinor(tx.expenseAmountMinor);
   assertIntegerMinor(tx.transferAmountMinor);
 
-  if (accountKind === 'credit_card') {
-    if (tx.type === 'expense' && tx.outflowAccountId === accountId) {
-      // Spend increases outstanding; negative expense (refund) reduces it.
-      return tx.expenseAmountMinor;
-    }
-    if (tx.type === 'transfer') {
-      if (tx.inflowAccountId === accountId) {
-        // Payment to card reduces outstanding.
-        return -tx.transferAmountMinor;
-      }
-      if (tx.outflowAccountId === accountId) {
-        // Cash-advance style outflow increases outstanding.
-        return tx.transferAmountMinor;
-      }
-    }
-    if (tx.type === 'income' && tx.inflowAccountId === accountId) {
-      // Rare; treat as reducing outstanding.
-      return -tx.incomeAmountMinor;
-    }
-    return 0;
-  }
-
-  // Asset accounts
   if (tx.type === 'income' && tx.inflowAccountId === accountId) {
     return tx.incomeAmountMinor;
   }
@@ -137,7 +113,6 @@ export function sortLedgerInputs(
 export function computeRunningBalances(
   openingMinor: number,
   accountId: string,
-  accountKind: AccountMoneyKind,
   rows: readonly LedgerDeltaInput[],
 ): RunningBalanceResult {
   assertIntegerMinor(openingMinor);
@@ -147,7 +122,7 @@ export function computeRunningBalances(
   let balance = openingMinor;
 
   for (const tx of ordered) {
-    const delta = signedDeltaForAccount(tx, accountId, accountKind);
+    const delta = signedDeltaForAccount(tx, accountId);
     // Skip rows that don't touch this account (caller may over-include).
     if (delta === 0 && !touchesAccount(tx, accountId)) {
       continue;

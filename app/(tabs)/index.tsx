@@ -1,5 +1,5 @@
 import { useRouter, type Href } from 'expo-router';
-import { useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Platform,
@@ -13,6 +13,13 @@ import {
   emptyLedgerPeriodTotals,
   formatMoneyMinor,
 } from '@/domain/money';
+import {
+  ACCOUNT_TYPE_FILTER_ALL,
+  AccountTypeFilterChips,
+  AccountTypeGroupSection,
+  buildAccountTypeFilterChips,
+  filterAccountTypeGroups,
+} from '@/ui/accounts/AccountTypeGroupingChrome';
 import { AccountCard } from '@/ui/components/AccountCard';
 import {
   AppHeader,
@@ -41,9 +48,16 @@ export default function HomeScreen() {
    */
   const [pageWidth, setPageWidth] = useState(0);
   const [widgetPage, setWidgetPage] = useState(0);
+  const [typeFilter, setTypeFilter] = useState(ACCOUNT_TYPE_FILTER_ALL);
+  /** Collapsed type keys when grouping is on. */
+  const [collapsedTypeKeys, setCollapsedTypeKeys] = useState(
+    () => new Set<string>(),
+  );
 
   const {
     balances,
+    balanceGroups,
+    groupAccountsByType,
     periodStatsByAccountId,
     summaryPages,
     periodKey,
@@ -64,6 +78,51 @@ export default function HomeScreen() {
     error,
     reload,
   } = useHomeOverview();
+
+  useEffect(() => {
+    if (!groupAccountsByType) {
+      setTypeFilter(ACCOUNT_TYPE_FILTER_ALL);
+      setCollapsedTypeKeys(new Set());
+      return;
+    }
+    if (
+      typeFilter !== ACCOUNT_TYPE_FILTER_ALL &&
+      !balanceGroups.some((g) => g.key === typeFilter)
+    ) {
+      setTypeFilter(ACCOUNT_TYPE_FILTER_ALL);
+    }
+  }, [groupAccountsByType, balanceGroups, typeFilter]);
+
+  const typeFilterChips = useMemo(
+    () => buildAccountTypeFilterChips(balanceGroups, balances.length),
+    [balanceGroups, balances.length],
+  );
+
+  const visibleBalanceGroups = useMemo(
+    () => filterAccountTypeGroups(balanceGroups, typeFilter),
+    [balanceGroups, typeFilter],
+  );
+
+  const onSelectTypeFilter = useCallback((key: string) => {
+    setTypeFilter(key);
+    if (key !== ACCOUNT_TYPE_FILTER_ALL) {
+      setCollapsedTypeKeys((prev) => {
+        if (!prev.has(key)) return prev;
+        const next = new Set(prev);
+        next.delete(key);
+        return next;
+      });
+    }
+  }, []);
+
+  const toggleTypeCollapsed = useCallback((key: string) => {
+    setCollapsedTypeKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }, []);
 
   return (
     <Screen edges={['top', 'left', 'right']}>
@@ -249,40 +308,107 @@ export default function HomeScreen() {
           ) : (
             // One section fade — not staggered per-card (multi-row enter feels laggy).
             <MotionView>
-              <View style={styles.stack}>
-                {balances.map(({ account, balance }) => {
-                  const stats =
-                    periodStatsByAccountId.get(account.id) ??
-                    emptyLedgerPeriodTotals();
-                  return (
-                    <AccountCard
-                      key={account.id}
-                      account={account}
-                      balanceMinor={balance}
-                      currencySymbol={currencySymbol}
-                      dateDisplayFormat={dateDisplayFormat}
-                      amountDisplayFormat={amountDisplayFormat}
-                      lastTransactionDate={
-                        lastTxnById.get(account.id) ?? null
-                      }
-                      periodStats={{
-                        incomeMinor: stats.incomeMinor,
-                        incomeCount: stats.incomeCount,
-                        expenseMinor: stats.expenseMinor,
-                        expenseCount: stats.expenseCount,
-                        transferMinor: stats.transferMinor,
-                        transferCount: stats.transferCount,
-                      }}
-                      variant="home"
-                      onPress={() =>
-                        router.push(
-                          `/accounts/${account.id}/ledger` as Href,
-                        )
-                      }
-                    />
-                  );
-                })}
-              </View>
+              {groupAccountsByType && balanceGroups.length > 0 ? (
+                <View>
+                  <AccountTypeFilterChips
+                    chips={typeFilterChips}
+                    selectedKey={typeFilter}
+                    onSelect={onSelectTypeFilter}
+                  />
+                  {visibleBalanceGroups.map((group) => {
+                    const sumMinor = group.items.reduce(
+                      (acc, row) => acc + row.balance,
+                      0,
+                    );
+                    return (
+                      <AccountTypeGroupSection
+                        key={group.key || 'no-type'}
+                        groupKey={group.key}
+                        label={group.label}
+                        count={group.items.length}
+                        sumMinor={sumMinor}
+                        currencySymbol={currencySymbol}
+                        amountDisplayFormat={amountDisplayFormat}
+                        collapsed={collapsedTypeKeys.has(group.key)}
+                        onToggleCollapse={() =>
+                          toggleTypeCollapsed(group.key)
+                        }
+                      >
+                        <View style={styles.stack}>
+                          {group.items.map(({ account, balance }) => {
+                            const stats =
+                              periodStatsByAccountId.get(account.id) ??
+                              emptyLedgerPeriodTotals();
+                            return (
+                              <AccountCard
+                                key={account.id}
+                                account={account}
+                                balanceMinor={balance}
+                                currencySymbol={currencySymbol}
+                                dateDisplayFormat={dateDisplayFormat}
+                                amountDisplayFormat={amountDisplayFormat}
+                                lastTransactionDate={
+                                  lastTxnById.get(account.id) ?? null
+                                }
+                                periodStats={{
+                                  incomeMinor: stats.incomeMinor,
+                                  incomeCount: stats.incomeCount,
+                                  expenseMinor: stats.expenseMinor,
+                                  expenseCount: stats.expenseCount,
+                                  transferMinor: stats.transferMinor,
+                                  transferCount: stats.transferCount,
+                                }}
+                                variant="home"
+                                showType={false}
+                                onPress={() =>
+                                  router.push(
+                                    `/accounts/${account.id}/ledger` as Href,
+                                  )
+                                }
+                              />
+                            );
+                          })}
+                        </View>
+                      </AccountTypeGroupSection>
+                    );
+                  })}
+                </View>
+              ) : (
+                <View style={styles.stack}>
+                  {balances.map(({ account, balance }) => {
+                    const stats =
+                      periodStatsByAccountId.get(account.id) ??
+                      emptyLedgerPeriodTotals();
+                    return (
+                      <AccountCard
+                        key={account.id}
+                        account={account}
+                        balanceMinor={balance}
+                        currencySymbol={currencySymbol}
+                        dateDisplayFormat={dateDisplayFormat}
+                        amountDisplayFormat={amountDisplayFormat}
+                        lastTransactionDate={
+                          lastTxnById.get(account.id) ?? null
+                        }
+                        periodStats={{
+                          incomeMinor: stats.incomeMinor,
+                          incomeCount: stats.incomeCount,
+                          expenseMinor: stats.expenseMinor,
+                          expenseCount: stats.expenseCount,
+                          transferMinor: stats.transferMinor,
+                          transferCount: stats.transferCount,
+                        }}
+                        variant="home"
+                        onPress={() =>
+                          router.push(
+                            `/accounts/${account.id}/ledger` as Href,
+                          )
+                        }
+                      />
+                    );
+                  })}
+                </View>
+              )}
             </MotionView>
           )}
         </ScrollView>

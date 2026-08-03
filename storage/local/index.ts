@@ -52,6 +52,7 @@ export {
   updateCurrency,
   updateDateDisplayFormat,
   updateFyStartMonth,
+  updateGroupAccountsByType,
   updateHomePeriod,
   updateTimeDisplayFormat,
   type UserProfile,
@@ -220,8 +221,11 @@ export type { SmsKeywordGroups } from './smsKeywordDefaults';
 export {
   readAccountLedgerMemoryCache,
   writeAccountLedgerMemoryCache,
+  writeAccountLedgerPresentationCache,
+  readAccountLedgerPresentationCache,
   invalidateAccountLedgerMemoryCache,
   clearAccountLedgerMemoryCache,
+  type AccountLedgerPaintCache,
 } from './accountLedgerMemoryCache';
 export {
   countUserTransactions,
@@ -234,12 +238,14 @@ export {
   getTransactionIdByDisplayId,
   peekNextDisplayTxnId,
   listAccountCurrentBalances,
+  listAccountBalancesAndLastDates,
   listAccountPeriodStatLines,
   listHomeAccountMoneyData,
   listAllTransactions,
   listDistinctRemarksForAccountAndCategory,
   listGlobalRecentTransactions,
   listTransactionsForAccount,
+  listTransactionsForSmsDuplicateCheck,
   listLinkedChildren,
   listLinkParticipantIds,
   searchTransactionsForLink,
@@ -259,6 +265,14 @@ export {
   type TransactionStatus,
   type TransactionType,
 } from './transactions';
+export {
+  listCreditCardAccounts,
+  loadCreditCardStatusForAccount,
+  loadCreditCardStatusList,
+  mapAccountToStatusInput,
+  mapTxToStatusInput,
+  type CreditCardStatusLoadResult,
+} from './creditCardStatus';
 export {
   ATTACHMENTS_DIR,
   absoluteAttachmentUri,

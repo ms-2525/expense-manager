@@ -43,6 +43,39 @@ export function formatMoneyMinor(
 }
 
 /**
+ * Compact absolute amount for dense UI (calendar day cells).
+ * Uses major units from integer minor; Indian-style L/Cr abbreviations.
+ */
+export function formatCompactMoneyMinor(
+  minor: number,
+  currencySymbol: string,
+): string {
+  assertIntegerMinor(minor);
+  const symbol = currencySymbol || '₹';
+  const major = Math.abs(minor) / 100;
+  if (major >= 1_00_00_000) {
+    return `${symbol}${(major / 1_00_00_000).toFixed(1).replace(/\.0$/, '')}Cr`;
+  }
+  if (major >= 1_00_000) {
+    return `${symbol}${(major / 1_00_000).toFixed(1).replace(/\.0$/, '')}L`;
+  }
+  if (major >= 10_000) {
+    return `${symbol}${(major / 1000).toFixed(0)}k`;
+  }
+  if (major >= 1000) {
+    return `${symbol}${(major / 1000).toFixed(1).replace(/\.0$/, '')}k`;
+  }
+  if (major >= 100) {
+    return `${symbol}${Math.round(major)}`;
+  }
+  if (major === 0) {
+    return `${symbol}0`;
+  }
+  // Sub-₹100: keep two decimals without grouping noise
+  return formatMoneyMinor(Math.abs(minor), symbol, 'integer').text;
+}
+
+/**
  * Ledger line amounts — always explicit + or − (transfer in/out, income, expense).
  * Zero uses neutral formatting without a sign.
  */

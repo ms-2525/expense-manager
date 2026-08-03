@@ -9,6 +9,14 @@ import { formatSignedMoneyMinor } from '@/domain/money';
 
 const SMS_CHANNEL_ID = 'sms-candidates';
 
+/**
+ * Session dedupe: Android SMS_RECEIVED can fire more than once for one message
+ * (OEM / dual-SIM quirks). Without this, each fire posts a separate tray item.
+ * Cleared only on process death — fine for live alerts.
+ */
+const notifiedFingerprints = new Set<string>();
+const notifiedBodyKeys = new Set<string>();
+
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
     shouldShowAlert: true,
@@ -34,11 +42,26 @@ export async function ensureSmsNotificationSetup(): Promise<boolean> {
   return true;
 }
 
-function buildNotificationTitle(
+/** Stable tray id so re-fires replace the same notification instead of stacking. */
+export function smsNotificationIdentifier(fingerprint: string): string {
+  return `sms-candidate:${fingerprint}`;
+}
+
+/** Body-only key when fingerprint may differ (enrich race: hash vs dev:id). */
+export function smsNotificationBodyKey(body: string): string {
+  return `body:${body.trim()}`;
+}
+
+/**
+ * Android titles are single-line and always truncate — they cannot wrap.
+ * Put the full parse summary + SMS into `body`, which expo-notifications
+ * presents with BigTextStyle so the user can expand and read every line.
+ */
+export function buildSmsNotificationContent(
   candidate: SmsCandidate,
   accounts: readonly SmsAccountChip[],
   currencySymbol: string,
-): string {
+): { title: string; body: string } {
   const amount =
     candidate.amountMinor != null
       ? formatSignedMoneyMinor(
@@ -56,20 +79,48 @@ function buildNotificationTitle(
         : 'No account match'
       : account;
   const date = format(parseISO(candidate.transactionDate), 'd MMM');
-  return `${amount} · ${accountPart} · ${date}`;
+  const summaryLine = `${amount} · ${accountPart} · ${date}`;
+  // Title stays short (amount only) so the shade always shows the money.
+  // Full summary + SMS wrap in the expandable body.
+  return {
+    title: amount,
+    body: `${summaryLine}\n\n${candidate.body}`,
+  };
 }
 
+/**
+ * @returns true if a new notification was scheduled, false if skipped as duplicate.
+ */
 export async function showSmsCandidateNotification(
   candidate: SmsCandidate,
   accounts: readonly SmsAccountChip[],
   currencySymbol: string,
-): Promise<void> {
-  if (Platform.OS !== 'android' || candidate.amountMinor == null) return;
+): Promise<boolean> {
+  if (Platform.OS !== 'android' || candidate.amountMinor == null) return false;
+
+  const fingerprintKey = candidate.fingerprint;
+  const bodyKey = smsNotificationBodyKey(candidate.body);
+  if (
+    notifiedFingerprints.has(fingerprintKey) ||
+    notifiedBodyKeys.has(bodyKey)
+  ) {
+    return false;
+  }
+  // Mark before await so concurrent re-fires of the same SMS are dropped.
+  notifiedFingerprints.add(fingerprintKey);
+  notifiedBodyKeys.add(bodyKey);
+
   await ensureSmsNotificationSetup();
+  const { title, body } = buildSmsNotificationContent(
+    candidate,
+    accounts,
+    currencySymbol,
+  );
   await Notifications.scheduleNotificationAsync({
+    identifier: smsNotificationIdentifier(fingerprintKey),
     content: {
-      title: buildNotificationTitle(candidate, accounts, currencySymbol),
-      body: candidate.body,
+      title,
+      body,
       data: { smsFingerprint: candidate.fingerprint },
       ...(Platform.OS === 'android'
         ? { channelId: SMS_CHANNEL_ID }
@@ -77,6 +128,13 @@ export async function showSmsCandidateNotification(
     },
     trigger: null,
   });
+  return true;
+}
+
+/** Test / dev only — clears session dedupe. */
+export function __resetSmsNotificationDedupeForTests(): void {
+  notifiedFingerprints.clear();
+  notifiedBodyKeys.clear();
 }
 
 export function addSmsNotificationResponseListener(

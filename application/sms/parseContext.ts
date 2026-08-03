@@ -1,8 +1,11 @@
+import { format, subDays } from 'date-fns';
+
 import type {
   DuplicateLedgerRow,
   SmsAccountChip,
   SmsKeywordGroups,
 } from '@/domain/sms';
+import { FULL_RESCAN_DAYS } from '@/domain/sms';
 import { transactionPrimaryAmountMinor } from '@/domain/transactions';
 import type { AppDatabase } from '@/storage/local/db';
 import {
@@ -10,7 +13,7 @@ import {
   listAccounts,
   listSmsAccountKeywords,
   listSmsFingerprints,
-  listAllTransactions,
+  listTransactionsForSmsDuplicateCheck,
   type Account,
   type Transaction,
 } from '@/storage/local';
@@ -23,8 +26,19 @@ export type SmsParseContext = {
   ledgerDuplicates: DuplicateLedgerRow[];
 };
 
+type DuplicateTxnSlice = Pick<
+  Transaction,
+  | 'transactionDate'
+  | 'type'
+  | 'incomeAmountMinor'
+  | 'expenseAmountMinor'
+  | 'transferAmountMinor'
+  | 'outflowAccountId'
+  | 'inflowAccountId'
+>;
+
 /** Map a ledger transaction into one duplicate-compare row (PRD §6.7). */
-export function toLedgerDuplicateRow(txn: Transaction): DuplicateLedgerRow {
+export function toLedgerDuplicateRow(txn: DuplicateTxnSlice): DuplicateLedgerRow {
   const amountMinor = Math.abs(
     Number(transactionPrimaryAmountMinor(txn)) || 0,
   );
@@ -38,6 +52,11 @@ export function toLedgerDuplicateRow(txn: Transaction): DuplicateLedgerRow {
     accountId: accountIds[0] ?? null,
     accountIds,
   };
+}
+
+/** Inclusive calendar start for SMS full-rescan / dupe window (90 days). */
+export function smsDuplicateLookbackStartIso(now: Date = new Date()): string {
+  return format(subDays(now, FULL_RESCAN_DAYS), 'yyyy-MM-dd');
 }
 
 function toDomainKeywords(
@@ -86,13 +105,15 @@ export async function loadSmsParseContext(
   db: AppDatabase,
   userId: string,
 ): Promise<SmsParseContext> {
-  const [settings, accounts, accountKeywords, fingerprints, ledger] =
+  const dupeStartIso = smsDuplicateLookbackStartIso();
+  const [settings, accounts, accountKeywords, fingerprints, ledgerSlice] =
     await Promise.all([
       getSmsHelperSettings(db, userId),
       listAccounts(db, userId),
       listSmsAccountKeywords(db, userId),
       listSmsFingerprints(db, userId),
-      listAllTransactions(db, userId),
+      // Match device SMS window (FULL_RESCAN_DAYS = 90) — not full ledger.
+      listTransactionsForSmsDuplicateCheck(db, userId, dupeStartIso),
     ]);
 
   const { chips, counts } = buildAccountChips(accounts, accountKeywords);
@@ -101,7 +122,7 @@ export async function loadSmsParseContext(
     fingerprintStates[fp.fingerprint] = fp.state;
   }
 
-  const ledgerDuplicates = ledger.map(toLedgerDuplicateRow);
+  const ledgerDuplicates = ledgerSlice.map(toLedgerDuplicateRow);
 
   return {
     keywords: toDomainKeywords(settings),

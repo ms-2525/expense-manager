@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PROTOTYPE — Cards · final (hub C + detail A)</title>
+  <!--
+    FINAL PROTOTYPE (throwaway) — single design lock:
+    · Hub = compact C
+    · Inside account = statement cards (variant A style)
+    Open in browser. No A/B/C switcher.
+  -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #000814;
+      --surface: #0a1f3d;
+      --stroke: rgba(255,255,255,0.08);
+      --text: #f0f4fa;
+      --muted: #7f8ba4;
+      --soft: #c5d0e0;
+      --primary: #1c6cff;
+      --blue: #3d8bff;
+      --blue-soft: rgba(61,139,255,0.16);
+      --green: #3dde7a;
+      --green-soft: rgba(61,222,122,0.14);
+      --red: #ff7a8a;
+      --red-soft: rgba(255,122,138,0.14);
+      --yellow: #f0c14a;
+      --font: "Manrope", system-ui, sans-serif;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font);
+      background:
+        radial-gradient(1000px 480px at 10% -10%, #0a2748 0%, transparent 55%),
+        #02060f;
+      color: var(--text);
+      min-height: 100vh;
+      padding: 16px 14px 40px;
+      -webkit-font-smoothing: antialiased;
+    }
+    .banner {
+      max-width: 480px; margin: 0 auto 12px; padding: 12px 16px;
+      border-radius: 12px; border: 1px solid rgba(246,128,2,0.45);
+      background: linear-gradient(90deg, #1a1408, #120c04);
+      color: #ffd8a8; font-size: 13px; line-height: 1.5;
+    }
+    h1 {
+      max-width: 480px; margin: 0 auto 4px;
+      font-size: 22px; font-weight: 800;
+    }
+    .sub {
+      max-width: 480px; margin: 0 auto 14px;
+      color: var(--muted); font-size: 13px; line-height: 1.5;
+    }
+    .phone {
+      max-width: 420px; margin: 0 auto;
+      background: #061428; border: 1px solid var(--stroke);
+      border-radius: 28px; overflow: hidden;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.45);
+      min-height: 720px; display: flex; flex-direction: column;
+    }
+    .status-bar {
+      display: flex; justify-content: space-between;
+      padding: 10px 18px 0;
+      font-size: 11px; color: var(--muted); font-weight: 600;
+    }
+    .app-header {
+      padding: 10px 14px 8px;
+      display: flex; align-items: center; gap: 10px;
+      border-bottom: 1px solid var(--stroke);
+    }
+    .app-header h2 { font-size: 16px; font-weight: 800; flex: 1; }
+    .back {
+      color: var(--primary); font-weight: 700; font-size: 14px; cursor: pointer;
+    }
+    .scroll { flex: 1; overflow: auto; padding: 8px 10px 14px; }
+    .tabbar {
+      display: flex; gap: 6px; justify-content: center;
+      padding: 10px 12px 14px;
+      border-top: 1px solid var(--stroke); background: #040c18;
+    }
+    .tab {
+      flex: 1; max-width: 72px; text-align: center;
+      font-size: 10px; color: var(--muted); font-weight: 600;
+      padding: 8px 4px; border-radius: 999px; background: #0b0d12;
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+    .tab.on { color: #fff; background: var(--primary); border-color: transparent; }
+
+    .amt { font-variant-numeric: tabular-nums; font-weight: 800; }
+    .amt.neg { color: var(--red); }
+    .amt.pos { color: var(--green); }
+
+    .badge {
+      display: inline-block; font-size: 11px; font-weight: 700;
+      padding: 4px 8px; border-radius: 999px;
+      background: rgba(246,128,2,0.18); color: #ffc78a;
+    }
+    .chip {
+      display: inline-block; font-size: 11px; font-weight: 700;
+      padding: 3px 8px; border-radius: 999px;
+    }
+    .chip.blue { background: var(--blue-soft); color: #9cc2ff; }
+    .chip.red { background: var(--red-soft); color: #ffb3bc; }
+    .chip.green { background: var(--green-soft); color: #8ef0b4; }
+    .chip.late-pay {
+      background: rgba(255,122,138,0.14);
+      color: #ffb3bc;
+      border: 1px solid rgba(255,122,138,0.35);
+    }
+    .days-pill {
+      display: inline-block; margin-top: 3px;
+      font-size: 10px; font-weight: 700;
+      padding: 2px 7px; border-radius: 999px; line-height: 1.2;
+    }
+    .days-pill.grey {
+      background: rgba(148, 163, 184, 0.18);
+      color: #c5cedd;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+    }
+    .days-pill.ok {
+      background: rgba(61,222,122,0.14);
+      color: #8ef0b4;
+    }
+    .days-pill.warn {
+      background: rgba(255,122,138,0.18);
+      color: #ffb3bc;
+      border: 1px solid rgba(255,122,138,0.28);
+    }
+
+    /* ── Hub (compact C) ── */
+    .c-card {
+      background: var(--surface);
+      border: 1px solid var(--stroke);
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+    }
+    .c-card .name-row {
+      display: flex; align-items: baseline;
+      justify-content: space-between; gap: 10px;
+    }
+    .c-card .name-row h3 {
+      font-size: 14px; font-weight: 800; margin: 0;
+      min-width: 0; flex: 1;
+    }
+    .c-card .name-row .amt { font-size: 15px; flex-shrink: 0; }
+    .c-strip { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+    .c-box {
+      background: rgba(0,0,0,0.26);
+      border: 1px solid var(--stroke);
+      border-radius: 10px;
+      padding: 7px 9px;
+    }
+    .c-box.current {
+      background: var(--blue-soft);
+      border-color: rgba(61,139,255,0.35);
+    }
+    .c-box-head {
+      font-size: 10px; font-weight: 800;
+      letter-spacing: 0.04em; text-transform: uppercase;
+      color: var(--muted); margin-bottom: 6px;
+    }
+    .c-row-3 {
+      display: grid; grid-template-columns: 1fr 1fr 1fr;
+      gap: 0; align-items: stretch;
+    }
+    .c-row-3 .cell {
+      position: relative; padding: 0 7px; min-width: 0;
+      display: flex; flex-direction: column;
+    }
+    .c-row-3 .cell:first-child { padding-left: 0; }
+    .c-row-3 .cell:last-child { padding-right: 0; }
+    .c-row-3 .cell + .cell::before {
+      content: ""; position: absolute;
+      left: 0; top: 0; bottom: 0;
+      border-left: 1px dotted rgba(255,255,255,0.3);
+    }
+    .c-row-3 .lab {
+      font-size: 9px; font-weight: 700; color: var(--muted);
+      text-transform: uppercase; letter-spacing: 0.03em; margin-bottom: 2px;
+    }
+    .c-row-3 .val {
+      font-size: 12px; font-weight: 800; line-height: 1.2;
+      font-variant-numeric: tabular-nums;
+    }
+    .c-row-3 .val.paid { color: var(--green); }
+    .c-row-3 .val.pend { color: var(--red); }
+    .c-period-2line {
+      font-size: 12px; font-weight: 800; line-height: 1.35;
+      color: var(--text);
+    }
+    .c-period-2line .d2 {
+      color: var(--text); /* same as top line */
+      font-weight: 800;
+    }
+    .c-in-days {
+      margin-top: 3px;
+    }
+    .c-last-line {
+      display: flex; align-items: center; flex-wrap: wrap;
+      gap: 6px 8px; margin-bottom: 6px; min-width: 0;
+    }
+    .c-last-line .abbr {
+      font-size: 10px; font-weight: 800; letter-spacing: 0.04em;
+      text-transform: uppercase; color: var(--muted); flex-shrink: 0;
+    }
+    .c-last-line .period {
+      font-size: 12px; font-weight: 800; color: var(--text);
+      flex: 1; min-width: 0; line-height: 1.25;
+    }
+    .c-last-line .status { flex-shrink: 0; margin-left: auto; }
+    .c-limit {
+      display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0;
+    }
+    .c-limit .cell { padding: 0 6px; position: relative; }
+    .c-limit .cell:first-child { padding-left: 0; }
+    .c-limit .cell:last-child { padding-right: 0; }
+    .c-limit .cell + .cell::before {
+      content: ""; position: absolute;
+      left: 0; top: 0; bottom: 0;
+      border-left: 1px dotted rgba(255,255,255,0.28);
+    }
+    .c-limit .lab {
+      font-size: 9px; font-weight: 700; color: var(--muted);
+      text-transform: uppercase; margin-bottom: 1px;
+    }
+    .c-limit .val { font-size: 11px; font-weight: 800; }
+    .c-limit .val.pos { color: var(--green); }
+    .c-badge-row { margin-top: 6px; }
+
+    .archive-toggle {
+      margin-top: 16px; width: 100%;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; padding: 12px 14px; border-radius: 12px;
+      border: 1px dashed rgba(255,255,255,0.18);
+      background: rgba(0,0,0,0.22); color: var(--soft);
+      font-family: inherit; font-size: 13px; font-weight: 700;
+      cursor: pointer; text-align: left;
+    }
+    .archive-toggle .chev { font-size: 12px; color: var(--muted); font-weight: 800; }
+    .archive-toggle .count { color: var(--muted); font-weight: 600; font-size: 12px; }
+    .archive-panel { margin-top: 10px; }
+    .dim { opacity: 0.72; }
+
+    /* ── Detail statements (variant A style) ── */
+    .a-cycle {
+      border-radius: var(--radius);
+      padding: 14px; margin-bottom: 10px;
+      border: 1.5px solid transparent;
+    }
+    .a-cycle.blue { background: var(--blue-soft); border-color: rgba(61,139,255,0.45); }
+    .a-cycle.red { background: var(--red-soft); border-color: rgba(255,122,138,0.45); }
+    .a-cycle.green { background: var(--green-soft); border-color: rgba(61,222,122,0.4); }
+    .a-cycle .title {
+      font-weight: 800; font-size: 13px; margin-bottom: 10px;
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 8px; flex-wrap: wrap;
+    }
+    .a-cycle .title-left {
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0;
+    }
+    .a-cycle .period-text { font-size: 14px; font-weight: 800; }
+    .a-line {
+      display: flex; justify-content: space-between;
+      font-size: 13px; padding: 3px 0; color: var(--soft);
+    }
+    .a-line.strong {
+      font-weight: 800; color: var(--text);
+      border-top: 1px dashed var(--stroke);
+      margin-top: 4px; padding-top: 8px;
+    }
+    .cy-money { margin-bottom: 10px; }
+    .cy-boxes { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+    .cy-box {
+      background: rgba(0,0,0,0.28);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 10px;
+      padding: 7px 10px;
+    }
+    .a-cycle.blue .cy-box { background: rgba(0,20,50,0.35); }
+    .a-cycle.red .cy-box { background: rgba(40,10,16,0.35); }
+    .a-cycle.green .cy-box { background: rgba(8,36,20,0.35); }
+    .cy-box-row {
+      display: grid; gap: 0; align-items: stretch;
+    }
+    .cy-box-row.cols-2 { grid-template-columns: 1fr 1fr; }
+    .cy-box-row.cols-3 { grid-template-columns: 1fr 1fr 1fr; }
+    .cy-box-row .cell {
+      position: relative; padding: 0 8px; min-width: 0;
+      min-height: 100%; display: flex; flex-direction: column;
+    }
+    .cy-box-row .cell:first-child { padding-left: 0; }
+    .cy-box-row .cell:last-child { padding-right: 0; }
+    .cy-box-row .cell + .cell::before {
+      content: ""; position: absolute;
+      left: 0; top: 0; bottom: 0;
+      border-left: 1px dotted rgba(255,255,255,0.32);
+      pointer-events: none;
+    }
+    .cy-box-row .cell .lab {
+      font-size: 9px; font-weight: 700; color: var(--muted);
+      text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 2px;
+    }
+    .cy-box-row .cell .val {
+      font-size: 12px; font-weight: 800; line-height: 1.25;
+    }
+    .cy-box-row .cell .val.on-time { color: var(--green); }
+    .cy-box-row .cell .val.late { color: var(--red); }
+    .cy-box-row .cell .val.partial { color: var(--yellow); }
+    .cy-box .cash-amt { font-size: 14px; font-weight: 800; color: var(--green); }
+    .cy-in-days { margin-top: 3px; }
+    .cy-note {
+      margin-top: 6px; font-size: 11px; color: var(--muted); line-height: 1.35;
+    }
+    .detail-hint {
+      font-size: 11px; color: var(--muted); margin-bottom: 8px; line-height: 1.4;
+    }
+  </style>
+</head>
+<body>
+  <div class="banner">
+    <strong>FINAL PROTOTYPE</strong> — Hub = compact C · Inside account = statement cards (A).
+    No variant switcher. Throwaway; production will reimplement.
+  </div>
+  <h1>Cards</h1>
+  <p class="sub">
+    Tap a configured card for statement history. Archive is collapsed until shown.
+  </p>
+
+  <div id="root"></div>
+
+  <script>
+    const cards = [
+      {
+        id: '1',
+        name: 'HDFC Millennia',
+        emoji: '💳',
+        outstanding: -12450,
+        periodStart: '21 Jun 2026',
+        periodEnd: '20 Jul 2026',
+        statementDate: '20 Jul 2026',
+        statementDays: 5,
+        openDueDate: '9 Aug 2026',
+        openDueDays: 25,
+        lastStatementPeriod: '21 May – 20 Jun 2026',
+        lastStmtDate: '20 Jun 2026',
+        lastDue: 18200,
+        lastPaid: 5750,
+        lastPending: 12450,
+        dueDate: '20 Jul 2026',
+        lastDueDays: 5,
+        lastDueOverdue: false,
+        lastPaymentDate: '28 Jun 2026',
+        fullyPaid: null,
+        limit: 50000,
+        used: 12450,
+        available: 37550,
+        incomplete: false,
+        archived: false,
+        cycles: [
+          {
+            color: 'blue',
+            period: '21 Jun – 20 Jul 2026',
+            stmtDate: '20 Jul 2026',
+            dueDate: '9 Aug 2026',
+            statementDays: 5,
+            dueDays: 25,
+            cf: 0,
+            activity: 6000,
+            dueAmt: 6000,
+            paid: null,
+            pending: null,
+            pos: 6000,
+            cb: 57,
+            note: 'Payment pot hidden until cycle closes',
+          },
+          {
+            color: 'red',
+            period: '21 May – 20 Jun 2026',
+            stmtDate: '20 Jun 2026',
+            dueDate: '10 Jul 2026',
+            daysPending: 5,
+            daysPendingKind: 'overdue',
+            lastPaymentDate: '28 Jun 2026',
+            fullyPaidDate: null,
+            cf: 5000,
+            activity: 13200,
+            dueAmt: 18200,
+            paid: 5750,
+            pending: 12450,
+            cb: 240,
+          },
+          {
+            color: 'green',
+            period: '21 Apr – 20 May 2026',
+            stmtDate: '20 May 2026',
+            dueDate: '9 Jun 2026',
+            daysPendingKind: 'paid',
+            lastPaymentDate: '25 May 2026',
+            fullyPaidDate: '25 May 2026',
+            paidLate: false,
+            cf: 5000,
+            activity: 10000,
+            dueAmt: 15000,
+            paid: 15000,
+            pending: 0,
+            cb: 100,
+          },
+          {
+            color: 'green',
+            period: '21 Mar – 20 Apr 2026',
+            stmtDate: '20 Apr 2026',
+            dueDate: '10 May 2026',
+            daysPendingKind: 'paid',
+            lastPaymentDate: '14 May 2026',
+            fullyPaidDate: '14 May 2026',
+            paidLate: true,
+            lateByDays: 4,
+            cf: 2000,
+            activity: 8000,
+            dueAmt: 10000,
+            paid: 10000,
+            pending: 0,
+            cb: 80,
+          },
+        ],
+      },
+      {
+        id: '2',
+        name: 'Amex Gold',
+        emoji: '✨',
+        outstanding: -3200,
+        incomplete: true,
+        archived: false,
+        limit: 200000,
+        used: 3200,
+        available: 196800,
+      },
+      {
+        id: '3',
+        name: 'Old SBI Card',
+        emoji: '🏦',
+        outstanding: 0,
+        incomplete: false,
+        archived: true,
+        periodStart: '—',
+        periodEnd: '—',
+        lastStatementPeriod: '16 Dec – 15 Jan 2026',
+        lastDue: 0,
+        lastPaid: 0,
+        lastPending: 0,
+        lastDueDays: 0,
+        lastDueOverdue: false,
+        fullyPaid: true,
+        limit: null,
+        cycles: [
+          {
+            color: 'green',
+            period: '16 Dec – 15 Jan 2026',
+            stmtDate: '15 Jan 2026',
+            dueDate: '4 Feb 2026',
+            daysPendingKind: 'paid',
+            lastPaymentDate: '28 Dec 2025',
+            fullyPaidDate: '28 Dec 2025',
+            paidLate: false,
+            coveredByPrior: 'Covered by payment(s) from last cycle',
+            cf: -200,
+            activity: 200,
+            dueAmt: 0,
+            paid: 0,
+            pending: 0,
+            cb: 12,
+          },
+        ],
+      },
+    ];
+
+    let view = 'hub';
+    let selectedId = '1';
+    let archiveOpen = false;
+
+    function money(n) {
+      const sign = n < 0 ? '−' : '';
+      return `₹${sign}${Math.abs(n).toLocaleString('en-IN')}`;
+    }
+    function moneyPlain(n) {
+      return '₹' + Math.abs(n).toLocaleString('en-IN') + (n < 0 ? ' cr' : '');
+    }
+
+    function tabBar() {
+      return `<div class="tabbar">
+        <div class="tab">Home</div>
+        <div class="tab">Txns</div>
+        <div class="tab">Analysis</div>
+        <div class="tab on">Cards</div>
+        <div class="tab">Settings</div>
+      </div>`;
+    }
+
+    function periodTwoLines(c) {
+      if (c.periodStart && c.periodEnd && c.periodStart !== '—') {
+        return `<div class="c-period-2line"><div>${c.periodStart}</div><div class="d2">${c.periodEnd}</div></div>`;
+      }
+      return `<div class="c-period-2line">—</div>`;
+    }
+
+    function archiveSection(renderCard) {
+      const arch = cards.filter((c) => c.archived);
+      if (!arch.length) return '';
+      const n = arch.length;
+      const label = n === 1 ? '1 archived card' : `${n} archived cards`;
+      return `
+        <button type="button" class="archive-toggle" data-toggle-archive>
+          <span>Archive <span class="count">· ${label}</span></span>
+          <span class="chev">${archiveOpen ? '▾ Hide' : '▸ Show'}</span>
+        </button>
+        ${
+          archiveOpen
+            ? `<div class="archive-panel">${arch
+                .map((c) => `<div class="dim">${renderCard(c)}</div>`)
+                .join('')}</div>`
+            : ''
+        }`;
+    }
+
+    // ── Hub (C) ──────────────────────────────────────────────────────────
+
+    function cardHub(c) {
+      if (c.incomplete) {
+        return `<div class="c-card">
+          <div class="name-row">
+            <h3>${c.emoji} ${c.name}</h3>
+            <span class="amt neg">${money(c.outstanding)}</span>
+          </div>
+          <div class="c-badge-row"><span class="badge">Set billing details</span></div>
+          ${
+            c.limit != null
+              ? `<div class="c-strip"><div class="c-box"><div class="c-limit">
+                  <div class="cell"><div class="lab">Limit</div><div class="val">${moneyPlain(c.limit)}</div></div>
+                  <div class="cell"><div class="lab">Used</div><div class="val">${moneyPlain(c.used)}</div></div>
+                  <div class="cell"><div class="lab">Avail</div><div class="val pos">${moneyPlain(c.available)}</div></div>
+                </div></div></div>`
+              : ''
+          }
+        </div>`;
+      }
+
+      const hasLast = c.lastStatementPeriod && c.lastStatementPeriod !== '—';
+      let statusHtml = '';
+      if (hasLast) {
+        if (c.fullyPaid || (c.lastPending === 0 && c.lastDue >= 0 && c.lastPaid >= c.lastDue && c.lastDue > 0)) {
+          statusHtml = `<span class="days-pill ok">Paid</span>`;
+        } else if (c.lastDueOverdue) {
+          const n = c.lastDueDays != null ? c.lastDueDays : 0;
+          statusHtml = `<span class="days-pill warn">Overdue ${n} day${n === 1 ? '' : 's'}</span>`;
+        } else {
+          const n = c.lastDueDays != null ? c.lastDueDays : 5;
+          statusHtml = `<span class="days-pill grey">Due in ${n} day${n === 1 ? '' : 's'}</span>`;
+        }
+      }
+
+      return `<div class="c-card" style="cursor:pointer" data-open="${c.id}">
+        <div class="name-row">
+          <h3>${c.emoji} ${c.name}</h3>
+          <span class="amt ${c.outstanding < 0 ? 'neg' : ''}">${money(c.outstanding)}</span>
+        </div>
+        <div class="c-strip">
+          <div class="c-box current">
+            <div class="c-box-head">Current statement</div>
+            <div class="c-row-3">
+              <div class="cell">
+                <div class="lab">Period</div>
+                ${periodTwoLines(c)}
+              </div>
+              <div class="cell">
+                <div class="lab">Statement date</div>
+                <div class="val">${c.statementDate || c.periodEnd || '—'}</div>
+                <div class="c-in-days">
+                  <span class="days-pill grey">in next ${c.statementDays} day${c.statementDays === 1 ? '' : 's'}</span>
+                </div>
+              </div>
+              <div class="cell">
+                <div class="lab">Due date</div>
+                <div class="val">${c.openDueDate || '—'}</div>
+                ${
+                  c.openDueDays != null
+                    ? `<div class="c-in-days"><span class="days-pill grey">in next ${c.openDueDays} day${c.openDueDays === 1 ? '' : 's'}</span></div>`
+                    : ''
+                }
+              </div>
+            </div>
+          </div>
+
+          <div class="c-box">
+            ${
+              hasLast
+                ? `<div class="c-last-line">
+                    <span class="abbr">Lst stmt</span>
+                    <span class="period">${c.lastStatementPeriod}</span>
+                    <span class="status">${statusHtml}</span>
+                  </div>
+                  <div class="c-row-3">
+                    <div class="cell"><div class="lab">Due</div><div class="val">${moneyPlain(c.lastDue)}</div></div>
+                    <div class="cell"><div class="lab">Paid</div><div class="val paid">${moneyPlain(c.lastPaid)}</div></div>
+                    <div class="cell"><div class="lab">Pending</div><div class="val pend">${moneyPlain(c.lastPending)}</div></div>
+                  </div>`
+                : `<div class="c-last-line">
+                    <span class="abbr">Lst stmt</span>
+                    <span class="period" style="color:var(--muted);font-weight:600">None yet</span>
+                  </div>`
+            }
+          </div>
+
+          ${
+            c.limit != null
+              ? `<div class="c-box"><div class="c-limit">
+                  <div class="cell"><div class="lab">Limit</div><div class="val">${moneyPlain(c.limit)}</div></div>
+                  <div class="cell"><div class="lab">Used</div><div class="val">${moneyPlain(c.used)}</div></div>
+                  <div class="cell"><div class="lab">Avail</div><div class="val pos">${moneyPlain(c.available)}</div></div>
+                </div></div>`
+              : ''
+          }
+        </div>
+      </div>`;
+    }
+
+    function hub() {
+      const active = cards.filter((c) => !c.archived);
+      return `
+        <div class="app-header"><h2>Cards</h2></div>
+        <div class="scroll">
+          ${active.map((c) => cardHub(c)).join('')}
+          ${archiveSection((c) => cardHub(c))}
+        </div>
+        ${tabBar()}`;
+    }
+
+    // ── Detail statements (A) ────────────────────────────────────────────
+
+    function cycleStatusPill(cy) {
+      if (cy.color === 'blue') return `<span class="chip blue">Open cycle</span>`;
+      if (cy.color === 'red') return `<span class="chip red">Payment pending</span>`;
+      if (cy.paidLate) return `<span class="chip late-pay">Late</span>`;
+      return `<span class="chip green">Paid</span>`;
+    }
+
+    function daysPendingPill(cy) {
+      if (cy.color === 'blue') return '';
+      if (cy.paidLate || cy.daysPendingKind === 'paid' || cy.color === 'green') return '';
+      const n = cy.daysPending;
+      if (cy.daysPendingKind === 'overdue') {
+        return `<span class="days-pill warn">Overdue ${n} day${n === 1 ? '' : 's'}</span>`;
+      }
+      if (n != null) {
+        return `<span class="days-pill grey">Due in ${n} day${n === 1 ? '' : 's'}</span>`;
+      }
+      return '';
+    }
+
+    function lateByPill(cy) {
+      if (!cy.paidLate || cy.lateByDays == null) return '';
+      const n = cy.lateByDays;
+      return `<span class="days-pill warn">Late by ${n} day${n === 1 ? '' : 's'}</span>`;
+    }
+
+    /**
+     * Payment date color:
+     * - payment pending (partial) → yellow until fully paid
+     * - fully paid on time → green
+     * - fully paid late → red
+     */
+    function paymentDateClass(cy, payDate) {
+      if (!payDate || payDate === '—') return '';
+      if (cy.color === 'red' || (cy.pending != null && cy.pending > 0)) {
+        return 'partial'; // yellow while not fully paid
+      }
+      if (cy.paidLate === true) return 'late';
+      if (cy.color === 'green' || cy.daysPendingKind === 'paid') return 'on-time';
+      const cmp = paymentOnTimeClass(payDate, cy.dueDate);
+      return cmp || '';
+    }
+
+    function paymentOnTimeClass(lastPay, dueDate) {
+      if (!lastPay || !dueDate || lastPay === '—') return '';
+      const a = Date.parse(lastPay);
+      const b = Date.parse(dueDate);
+      if (Number.isNaN(a) || Number.isNaN(b)) return '';
+      return a <= b ? 'on-time' : 'late';
+    }
+
+    function cashbackBox(cy) {
+      const amt = cy.cb != null ? cy.cb : 0;
+      return `
+        <div class="cy-box">
+          <div class="cy-box-row cols-2">
+            <div class="cell">
+              <div class="lab">Cashback (net)</div>
+              <div class="cash-amt">${moneyPlain(amt)}</div>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function closedDuePaymentsBox(cy) {
+      const payLabel =
+        cy.color === 'green' && cy.fullyPaidDate ? 'Fully paid on' : 'Last payment';
+      const payDate =
+        cy.color === 'green'
+          ? cy.fullyPaidDate || cy.lastPaymentDate || '—'
+          : cy.lastPaymentDate || '—';
+      const payClass = paymentDateClass(cy, payDate);
+
+      return `
+        <div class="cy-box">
+          <div class="cy-box-row cols-3">
+            <div class="cell">
+              <div class="lab">Statement date</div>
+              <div class="val">${cy.stmtDate || '—'}</div>
+            </div>
+            <div class="cell">
+              <div class="lab">Due date</div>
+              <div class="val">${cy.dueDate || '—'}</div>
+              ${daysPendingPill(cy)}
+            </div>
+            <div class="cell">
+              <div class="lab">${payLabel}</div>
+              <div class="val ${payClass}">${payDate}</div>
+              ${lateByPill(cy)}
+            </div>
+          </div>
+          ${
+            cy.coveredByPrior
+              ? `<p class="cy-note">${cy.coveredByPrior}${cy.lastPaymentDate ? ' · ' + cy.lastPaymentDate : ''}</p>`
+              : ''
+          }
+        </div>`;
+    }
+
+    function cycleCard(cy) {
+      const moneyBlock = `
+        <div class="cy-money">
+          <div class="a-line"><span>Carry-forward</span><span>${moneyPlain(cy.cf)}</span></div>
+          <div class="a-line"><span>${cy.color === 'blue' ? 'Current cycle' : 'Cycle charges'}</span><span>${moneyPlain(cy.activity)}</span></div>
+          <div class="a-line strong"><span>Due amount</span><span>${moneyPlain(cy.dueAmt)}</span></div>
+          ${
+            cy.color === 'blue'
+              ? `<div class="a-line strong"><span>Balance position</span><span>${moneyPlain(cy.pos)}</span></div>`
+              : `<div class="a-line"><span>Paid</span><span class="amt pos">${moneyPlain(cy.paid)}</span></div>
+                 <div class="a-line"><span>Pending</span><span class="amt neg">${moneyPlain(cy.pending)}</span></div>`
+          }
+        </div>`;
+
+      const dateBox =
+        cy.color === 'blue'
+          ? `<div class="cy-box">
+              <div class="cy-box-row cols-2">
+                <div class="cell">
+                  <div class="lab">Statement date</div>
+                  <div class="val">${cy.stmtDate}</div>
+                  <div class="cy-in-days">
+                    <span class="days-pill grey">in next ${cy.statementDays} day${cy.statementDays === 1 ? '' : 's'}</span>
+                  </div>
+                </div>
+                <div class="cell">
+                  <div class="lab">Due date</div>
+                  <div class="val">${cy.dueDate}</div>
+                  <div class="cy-in-days">
+                    <span class="days-pill grey">in next ${cy.dueDays} day${cy.dueDays === 1 ? '' : 's'}</span>
+                  </div>
+                </div>
+              </div>
+            </div>`
+          : closedDuePaymentsBox(cy);
+
+      return `<div class="a-cycle ${cy.color}">
+        <div class="title">
+          <div class="title-left">
+            <span class="period-text">${cy.period}</span>
+            ${cycleStatusPill(cy)}
+          </div>
+        </div>
+        ${moneyBlock}
+        <div class="cy-boxes">
+          ${dateBox}
+          ${cashbackBox(cy)}
+        </div>
+        ${cy.note && cy.color === 'blue' ? `<p class="cy-note">${cy.note}</p>` : ''}
+      </div>`;
+    }
+
+    function detail(c) {
+      return `
+        <div class="app-header">
+          <div class="back" data-back>← Cards</div>
+          <h2>${c.emoji} ${c.name}</h2>
+        </div>
+        <div class="scroll">
+          <p class="detail-hint">Open + last cycles · newest first · visualization only</p>
+          ${(c.cycles || []).map((cy) => cycleCard(cy)).join('')}
+        </div>
+        ${tabBar()}`;
+    }
+
+    function render() {
+      const root = document.getElementById('root');
+      const sel = cards.find((c) => c.id === selectedId) || cards[0];
+      let body;
+      if (view === 'hub') {
+        body = hub();
+      } else {
+        body = detail(sel.incomplete ? cards[0] : sel);
+      }
+      root.innerHTML = `<div class="phone">
+        <div class="status-bar"><span>9:41</span><span>Cards</span></div>
+        ${body}
+      </div>`;
+
+      root.querySelectorAll('[data-toggle-archive]').forEach((el) => {
+        el.addEventListener('click', (e) => {
+          e.stopPropagation();
+          archiveOpen = !archiveOpen;
+          render();
+        });
+      });
+      root.querySelectorAll('[data-open]').forEach((el) => {
+        el.addEventListener('click', () => {
+          const id = el.getAttribute('data-open');
+          const c = cards.find((x) => x.id === id);
+          if (!c || c.incomplete) return;
+          selectedId = id;
+          view = 'detail';
+          render();
+        });
+      });
+      root.querySelectorAll('[data-back]').forEach((el) => {
+        el.addEventListener('click', () => {
+          view = 'hub';
+          render();
+        });
+      });
+    }
+
+    render();
+  </script>
+</body>
+</html>

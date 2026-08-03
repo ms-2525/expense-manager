@@ -59,6 +59,16 @@ export {
 } from './paymentGrace';
 
 export {
+  buildStatementWindows,
+  buildStatementWindowsFromHistory,
+  DEFAULT_CLOSED_STATEMENT_WINDOWS,
+  openStatementWindow,
+  previousStatementCloseIso,
+  statementCloseIso,
+  type StatementWindow,
+} from './statementWindows';
+
+export {
   assertCustomRange,
   clampFyStartMonth,
   clampHomePeriodStateToBounds,

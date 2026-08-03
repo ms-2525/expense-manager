@@ -1,18 +1,17 @@
 /**
  * Per-transaction running balances for Excel export (PRD §14.4.1).
  * Balance is account-specific; transfers get both outflow and inflow after-values.
+ * Same cash-flow engine for every account type.
  */
 
 import {
   computeRunningBalances,
-  type AccountMoneyKind,
   type LedgerDeltaInput,
 } from '@/domain/money';
 
 export type ExportAccountBalanceInput = {
   id: string;
   openingBalanceMinor: number;
-  isCreditCard: boolean;
 };
 
 export type ExportRunningBalanceMaps = {
@@ -23,10 +22,6 @@ export type ExportRunningBalanceMaps = {
   /** account id → final current balance (opening + ledger) */
   currentBalanceByAccountId: Map<string, number>;
 };
-
-function accountKind(isCreditCard: boolean): AccountMoneyKind {
-  return isCreditCard ? 'credit_card' : 'asset';
-}
 
 /**
  * For each account, run the domain engine over the full ledger deltas,
@@ -46,7 +41,6 @@ export function buildExportRunningBalanceMaps(
     const result = computeRunningBalances(
       acc.openingBalanceMinor,
       acc.id,
-      accountKind(acc.isCreditCard),
       deltas,
     );
     currentBalanceByAccountId.set(acc.id, result.currentBalanceMinor);

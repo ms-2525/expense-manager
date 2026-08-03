@@ -23,7 +23,37 @@ export type LedgerDaySection<T extends LedgerDaySectionLine> = {
   dateIso: string;
   totals: LedgerPeriodTotals;
   data: T[];
+  /**
+   * Optional outer group label (e.g. statement “Cycle charges” / “Paid”).
+   * Rendered as center text above the day header on the first day of the group.
+   */
+  groupLabel?: string;
 };
+
+/**
+ * Day sections for several named groups (order preserved).
+ * First day section of each non-empty group gets `groupLabel`.
+ */
+export function buildGroupedDaySections<T extends LedgerDaySectionLine>(
+  groups: readonly { key: string; title: string; lines: T[] }[],
+  dayTotals: Map<string, LedgerPeriodTotals>,
+  dateDisplayFormat: DateDisplayFormat,
+): LedgerDaySection<T>[] {
+  const out: LedgerDaySection<T>[] = [];
+  for (const g of groups) {
+    if (g.lines.length === 0) continue;
+    const days = buildDaySections(g.lines, dayTotals, dateDisplayFormat);
+    for (let i = 0; i < days.length; i++) {
+      const day = days[i]!;
+      out.push({
+        ...day,
+        key: `${g.key}:${day.key}`,
+        groupLabel: i === 0 ? g.title : undefined,
+      });
+    }
+  }
+  return out;
+}
 
 /**
  * Group newest-first lines into day sections (newest days first).

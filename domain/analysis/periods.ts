@@ -24,7 +24,18 @@ import {
 export const ANALYSIS_GRAINS = ['day', 'week', 'month', 'quarter', 'year'] as const;
 export type AnalysisGrain = (typeof ANALYSIS_GRAINS)[number];
 
-const LAST_N = 4;
+/** Default last-N window (overview + reports). */
+export const DEFAULT_ANALYSIS_PERIOD_COUNT = 4;
+export const ANALYSIS_PERIOD_COUNT_MIN = 1;
+export const ANALYSIS_PERIOD_COUNT_MAX = 12;
+
+export function clampAnalysisPeriodCount(n: number): number {
+  if (!Number.isFinite(n)) return DEFAULT_ANALYSIS_PERIOD_COUNT;
+  return Math.min(
+    ANALYSIS_PERIOD_COUNT_MAX,
+    Math.max(ANALYSIS_PERIOD_COUNT_MIN, Math.floor(n)),
+  );
+}
 
 export type AnalysisPeriod = {
   /** Short label (e.g. "2 Aug", "Jul", "Q1 FY26") */
@@ -39,8 +50,23 @@ export type AnalysisPeriod = {
 
 export type AnalysisWindow = {
   grain: AnalysisGrain;
-  periods: [AnalysisPeriod, AnalysisPeriod, AnalysisPeriod, AnalysisPeriod];
+  /** Newest first; length is periodCount (1–12). */
+  periods: AnalysisPeriod[];
+  periodCount: number;
+  /**
+   * How many grain steps the newest column is shifted into the past
+   * (0 = ending at “now”, 1 = one period earlier, …).
+   */
+  periodOffset: number;
 };
+
+/** Cap how far back the window can slide (grain steps). */
+export const ANALYSIS_PERIOD_OFFSET_MAX = 120;
+
+export function clampAnalysisPeriodOffset(n: number): number {
+  if (!Number.isFinite(n)) return 0;
+  return Math.min(ANALYSIS_PERIOD_OFFSET_MAX, Math.max(0, Math.floor(n)));
+}
 
 function fyQuarterRange(fyMonth: number, quarterIndex: number): { start: Date; end: Date; label: string } {
   // quarterIndex 0 = current FY Q1 (first quarter after fyMonth), -1 = previous Q, etc.
@@ -102,18 +128,26 @@ function quarterRangeForOffset(fyMonth: number, offsetFromNow: number): { start:
   };
 }
 
+/**
+ * Last-N period window ending at `periodOffset` grain steps before “now”.
+ * periods[0] = newest column (at the anchor); periods[n-1] = oldest.
+ */
 export function buildAnalysisWindow(
   grain: AnalysisGrain,
   fyStartMonth: number = DEFAULT_FY_START_MONTH,
+  periodCount: number = DEFAULT_ANALYSIS_PERIOD_COUNT,
+  periodOffset: number = 0,
 ): AnalysisWindow {
   const fy = clampFyStartMonth(fyStartMonth);
+  const n = clampAnalysisPeriodCount(periodCount);
+  const offset = clampAnalysisPeriodOffset(periodOffset);
   const periods: AnalysisPeriod[] = [];
 
-  for (let i = 0; i < LAST_N; i++) {
-    periods.push(buildPeriod(grain, i, fy));
+  for (let i = 0; i < n; i++) {
+    periods.push(buildPeriod(grain, offset + i, fy));
   }
 
-  return { grain, periods: periods as [AnalysisPeriod, AnalysisPeriod, AnalysisPeriod, AnalysisPeriod] };
+  return { grain, periods, periodCount: n, periodOffset: offset };
 }
 
 function buildPeriod(grain: AnalysisGrain, offsetFromNow: number, fyMonth: number): AnalysisPeriod {
@@ -136,8 +170,11 @@ function buildPeriod(grain: AnalysisGrain, offsetFromNow: number, fyMonth: numbe
       const start = startOfWeek(anchor, { weekStartsOn: 1 });
       const end = endOfWeek(anchor, { weekStartsOn: 1 });
       return {
-        label: offsetFromNow === 0 ? 'This week' : `${offsetFromNow}w ago`,
-        range: `${format(start, 'd MMM')} – ${format(end, 'd MMM')}`,
+        label:
+          offsetFromNow === 0
+            ? 'This week'
+            : `${format(start, 'd MMM')}–${format(end, 'd MMM')}`,
+        range: `${format(start, 'd MMM')} – ${format(end, 'd MMM yyyy')}`,
         startIso: localDateToIso(start),
         endIso: localDateToIso(end),
       };
@@ -147,8 +184,9 @@ function buildPeriod(grain: AnalysisGrain, offsetFromNow: number, fyMonth: numbe
       const start = startOfMonth(anchor);
       const end = endOfMonth(anchor);
       return {
-        label: format(start, 'MMM'),
-        range: `${format(start, 'd')} – ${format(end, 'd MMM')}`,
+        // Include year so history is unambiguous when sliding the window.
+        label: format(start, 'MMM yy'),
+        range: `${format(start, 'd MMM')} – ${format(end, 'd MMM yyyy')}`,
         startIso: localDateToIso(start),
         endIso: localDateToIso(end),
       };
@@ -157,7 +195,7 @@ function buildPeriod(grain: AnalysisGrain, offsetFromNow: number, fyMonth: numbe
       const r = quarterRangeForOffset(fyMonth, -offsetFromNow);
       return {
         label: r.label,
-        range: `${format(r.start, 'MMM')} – ${format(r.end, 'MMM')}`,
+        range: `${format(r.start, 'MMM yy')} – ${format(r.end, 'MMM yy')}`,
         startIso: localDateToIso(r.start),
         endIso: localDateToIso(r.end),
       };
@@ -184,6 +222,15 @@ function buildPeriod(grain: AnalysisGrain, offsetFromNow: number, fyMonth: numbe
       throw new Error(`Unknown grain: ${_exhaustive}`);
     }
   }
+}
+
+/** Human label for the window navigator (newest → oldest range). */
+export function formatAnalysisWindowRange(window: AnalysisWindow): string {
+  const newest = window.periods[0];
+  const oldest = window.periods[window.periods.length - 1];
+  if (!newest) return '';
+  if (!oldest || oldest === newest) return newest.range;
+  return `${oldest.label} → ${newest.label}`;
 }
 
 export function formatGrainLabel(grain: AnalysisGrain): string {

@@ -1,161 +1,349 @@
 import { StyleSheet, Text, View } from 'react-native';
+
+import type { AnalysisWindow, CompareRow } from '@/domain/analysis';
+import { formatMoneyMinor, type AmountDisplayFormat } from '@/domain/money';
 import { AppPressable } from '@/ui/components/AppPressable';
-import { GradientSurface } from '@/ui/components/GradientSurface';
 import { MoneyText } from '@/ui/components/MoneyText';
 import { Subtext } from '@/ui/components/Subtext';
-import { useAnalysis } from './useAnalysis';
-import { colors, fonts, fontSize, radii, space, textStyles } from '@/ui/theme/tokens';
+import { colors, fonts, fontSize, moneyFlow, radii, space } from '@/ui/theme/tokens';
+
+import { AnalysisChartCard } from './AnalysisChartCard';
 
 type Props = {
-  compareRows: ReturnType<typeof useAnalysis>['compareRows'];
-  data: ReturnType<typeof useAnalysis>['data'];
+  compareRows: CompareRow[];
+  window: AnalysisWindow;
+  currencySymbol: string;
+  amountDisplayFormat: AmountDisplayFormat;
   compareA: number;
   compareB: number;
   setCompare: (a: number, b: number) => void;
 };
 
-export function AnalysisCompare({ compareRows, data, compareA, compareB, setCompare }: Props) {
-  const periods = data.window.periods;
-  const cs = data.currencySymbol;
-  const af = data.amountDisplayFormat as any;
-
-  const summaryRows = compareRows.filter((r) => ['income', 'expense', 'transfer', 'net'].includes(r.kind));
+export function AnalysisCompare({
+  compareRows,
+  window,
+  currencySymbol,
+  amountDisplayFormat,
+  compareA,
+  compareB,
+  setCompare,
+}: Props) {
+  const periods = window.periods;
+  const summaryRows = compareRows.filter((r) =>
+    ['income', 'expense', 'transfer', 'net'].includes(r.kind),
+  );
   const catRows = compareRows.filter((r) => r.kind === 'category');
+  const maxCat = Math.max(...catRows.map((r) => Math.max(r.p1Minor, r.p2Minor)), 1);
+
+  const signedForKind = (row: CompareRow, value: number): number => {
+    if (row.kind === 'expense') return -Math.abs(value);
+    if (row.kind === 'income' || row.kind === 'net') return value;
+    return value;
+  };
+
+  const netLabel = (netMinor: number, expenseContext: boolean) => {
+    const abs = formatMoneyMinor(Math.abs(netMinor), currencySymbol, amountDisplayFormat).text;
+    const prefix = netMinor > 0 ? '+' : netMinor < 0 ? '−' : '';
+    const color = expenseContext
+      ? netMinor > 0
+        ? colors.moneyNegative
+        : netMinor < 0
+          ? colors.moneyPositive
+          : colors.textPrimary
+      : netMinor > 0
+        ? colors.moneyPositive
+        : netMinor < 0
+          ? colors.moneyNegative
+          : colors.textPrimary;
+    return { text: `${prefix}${abs}`, color };
+  };
+
+  const p1 = periods[compareA];
+  const p2 = periods[compareB];
 
   return (
     <View style={styles.container}>
-      <Subtext>Pick two periods from the last 4. Amounts side by side, then the difference (P1 − P2).</Subtext>
+      <Subtext>
+        Pick two periods from the last {window.periodCount}. Side-by-side amounts, then the
+        difference (P1 − P2).
+      </Subtext>
 
-      {/* Period pickers */}
-      <View style={styles.pickerRow}>
-        <View style={styles.pickerCol}>
-          <Text style={styles.pickerLabel}>Period 1</Text>
-          <View style={styles.pickerOptions}>
-            {periods.map((p, i) => (
-              <AppPressable
-                key={i}
-                style={[styles.pickerChip, compareA === i && styles.pickerChipOn]}
-                onPress={() => setCompare(i, compareB)}
-              >
-                <Text style={[styles.pickerChipLabel, compareA === i && styles.pickerChipLabelOn]}>{p.label}</Text>
-              </AppPressable>
-            ))}
+      {/* Period pickers in a card */}
+      <AnalysisChartCard title="Compare periods" subtitle="Choose Period 1 and Period 2">
+        <View style={styles.pickerRow}>
+          <View style={styles.pickerCol}>
+            <Text style={styles.pickerLabel}>Period 1</Text>
+            <View style={styles.pickerOptions}>
+              {periods.map((p, i) => (
+                <AppPressable
+                  key={`a-${i}`}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: compareA === i }}
+                  style={[styles.pickerChip, compareA === i && styles.pickerChipOn]}
+                  onPress={() => setCompare(i, compareB)}
+                >
+                  <Text
+                    style={[
+                      styles.pickerChipLabel,
+                      compareA === i && styles.pickerChipLabelOn,
+                    ]}
+                  >
+                    {p.label}
+                  </Text>
+                </AppPressable>
+              ))}
+            </View>
+            {p1 ? <Text style={styles.rangeHint}>{p1.range}</Text> : null}
+          </View>
+          <View style={styles.pickerCol}>
+            <Text style={styles.pickerLabel}>Period 2</Text>
+            <View style={styles.pickerOptions}>
+              {periods.map((p, i) => (
+                <AppPressable
+                  key={`b-${i}`}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: compareB === i }}
+                  style={[styles.pickerChip, compareB === i && styles.pickerChipOn]}
+                  onPress={() => setCompare(compareA, i)}
+                >
+                  <Text
+                    style={[
+                      styles.pickerChipLabel,
+                      compareB === i && styles.pickerChipLabelOn,
+                    ]}
+                  >
+                    {p.label}
+                  </Text>
+                </AppPressable>
+              ))}
+            </View>
+            {p2 ? <Text style={styles.rangeHint}>{p2.range}</Text> : null}
           </View>
         </View>
-        <View style={styles.pickerCol}>
-          <Text style={styles.pickerLabel}>Period 2</Text>
-          <View style={styles.pickerOptions}>
-            {periods.map((p, i) => (
-              <AppPressable
-                key={i}
-                style={[styles.pickerChip, compareB === i && styles.pickerChipOn]}
-                onPress={() => setCompare(compareA, i)}
-              >
-                <Text style={[styles.pickerChipLabel, compareB === i && styles.pickerChipLabelOn]}>{p.label}</Text>
-              </AppPressable>
-            ))}
-          </View>
-        </View>
-      </View>
+      </AnalysisChartCard>
 
-      {/* Summary table */}
-      <GradientSurface variant="custom" borderRadius={radii.sm} style={styles.tableCard}>
+      {/* Summary metrics */}
+      <AnalysisChartCard
+        title="Summary"
+        subtitle={`${p1?.label ?? 'P1'} vs ${p2?.label ?? 'P2'}`}
+        legend={[
+          { label: 'Income', color: moneyFlow.income.solid },
+          { label: 'Expense', color: moneyFlow.expense.solid },
+          { label: 'Transfer', color: moneyFlow.transfer.solid },
+        ]}
+      >
         <View style={styles.tableHeader}>
-          <View style={styles.tableNameCol}><Text style={styles.tableTh} /></View>
-          <View style={styles.tableValCol}><Text style={styles.tableTh}>P1{'\n'}<Text style={styles.tableThSub}>{periods[compareA].label}</Text></Text></View>
-          <View style={styles.tableValCol}><Text style={styles.tableTh}>P2{'\n'}<Text style={styles.tableThSub}>{periods[compareB].label}</Text></Text></View>
-          <View style={styles.tableValCol}><Text style={styles.tableTh}>Net{'\n'}<Text style={styles.tableThSub}>P1−P2</Text></Text></View>
+          <View style={styles.tableNameCol}>
+            <Text style={styles.tableTh}>Metric</Text>
+          </View>
+          <View style={styles.tableValCol}>
+            <Text style={styles.tableTh}>P1</Text>
+          </View>
+          <View style={styles.tableValCol}>
+            <Text style={styles.tableTh}>P2</Text>
+          </View>
+          <View style={styles.tableValCol}>
+            <Text style={styles.tableTh}>Δ</Text>
+          </View>
         </View>
         {summaryRows.map((row) => {
-          const valColor = row.kind === 'income' ? colors.moneyPositive
-            : row.kind === 'expense' ? colors.moneyNegative
-              : row.kind === 'transfer' ? colors.textMuted
-                : row.p1Minor >= 0 ? colors.moneyPositive : colors.moneyNegative;
-          const netColor = row.netMinor > 0 ? colors.moneyPositive : row.netMinor < 0 ? colors.moneyNegative : colors.textPrimary;
-
+          const net = netLabel(row.netMinor, row.kind === 'expense');
+          const valStyle =
+            row.kind === 'transfer' ? { color: moneyFlow.transfer.solid } : undefined;
           return (
-            <View key={`sum-${row.kind}`} style={[styles.tableRow, styles.tableRowSummary]}>
+            <View key={`sum-${row.kind}`} style={styles.tableRow}>
               <View style={styles.tableNameCol}>
                 <Text style={[styles.tableName, styles.tableNameBold]}>{row.name}</Text>
               </View>
-              <MoneyText minor={row.p1Minor} currencySymbol={cs} amountDisplayFormat={af} size="md" numberOfLines={1} style={[styles.tableVal, { color: valColor }]} />
-              <MoneyText minor={row.p2Minor} currencySymbol={cs} amountDisplayFormat={af} size="md" numberOfLines={1} style={[styles.tableVal, { color: valColor }]} />
-              <Text style={[styles.tableNet, { color: netColor }]}>
-                {row.netMinor > 0 ? '+' : row.netMinor < 0 ? '−' : ''}{cs}{Math.abs(row.netMinor).toLocaleString('en-IN')}
+              <MoneyText
+                minor={signedForKind(row, row.p1Minor)}
+                currencySymbol={currencySymbol}
+                amountDisplayFormat={amountDisplayFormat}
+                size="md"
+                numberOfLines={1}
+                style={[styles.tableVal, valStyle]}
+              />
+              <MoneyText
+                minor={signedForKind(row, row.p2Minor)}
+                currencySymbol={currencySymbol}
+                amountDisplayFormat={amountDisplayFormat}
+                size="md"
+                numberOfLines={1}
+                style={[styles.tableVal, valStyle]}
+              />
+              <Text style={[styles.tableNet, { color: net.color }]} numberOfLines={1}>
+                {net.text}
               </Text>
             </View>
           );
         })}
-      </GradientSurface>
+      </AnalysisChartCard>
 
-      {/* Category rows */}
-      {catRows.length > 0 && (
-        <>
-          <Text style={styles.sectionTitle}>Category spend · side by side</Text>
-          <GradientSurface variant="custom" borderRadius={radii.sm} style={styles.tableCard}>
-            {catRows.map((row) => {
-              const netColor = row.netMinor > 0 ? colors.moneyNegative : row.netMinor < 0 ? colors.moneyPositive : colors.textPrimary;
-              return (
-                <View key={`cat-${row.name}`} style={styles.tableRow}>
-                  <View style={styles.tableNameCol}>
-                    <Text style={styles.tableName}>{row.categoryIcon ? `${row.categoryIcon}  ` : ''}{row.name}</Text>
-                  </View>
-                  <MoneyText minor={row.p1Minor} currencySymbol={cs} amountDisplayFormat={af} size="md" numberOfLines={1} style={styles.tableVal} />
-                  <MoneyText minor={row.p2Minor} currencySymbol={cs} amountDisplayFormat={af} size="md" numberOfLines={1} style={styles.tableVal} />
-                  <Text style={[styles.tableNet, { color: netColor }]}>
-                    {row.netMinor > 0 ? '+' : row.netMinor < 0 ? '−' : ''}{cs}{Math.abs(row.netMinor).toLocaleString('en-IN')}
+      {/* Category spend with dual bars */}
+      {catRows.length > 0 ? (
+        <AnalysisChartCard
+          title="Category spend"
+          subtitle="Expense only · dual bars for P1 / P2"
+          legend={[
+            { label: p1?.label ?? 'P1', color: colors.primaryBright },
+            { label: p2?.label ?? 'P2', color: colors.textMuted },
+          ]}
+        >
+          {catRows.map((row) => {
+            const net = netLabel(row.netMinor, true);
+            const p1Pct = Math.min(100, (row.p1Minor / maxCat) * 100);
+            const p2Pct = Math.min(100, (row.p2Minor / maxCat) * 100);
+            return (
+              <View key={`cat-${row.name}`} style={styles.catBlock}>
+                <View style={styles.catHead}>
+                  <Text style={styles.tableName} numberOfLines={1}>
+                    {row.categoryIcon ? `${row.categoryIcon}  ` : ''}
+                    {row.name}
+                  </Text>
+                  <Text style={[styles.tableNet, { color: net.color }]} numberOfLines={1}>
+                    {net.text}
                   </Text>
                 </View>
-              );
-            })}
-          </GradientSurface>
-        </>
+                <View style={styles.dualBars}>
+                  <View style={styles.dualTrack}>
+                    <View
+                      style={[
+                        styles.dualFill,
+                        { width: `${p1Pct}%`, backgroundColor: colors.primaryBright },
+                      ]}
+                    />
+                  </View>
+                  <View style={styles.dualTrack}>
+                    <View
+                      style={[
+                        styles.dualFill,
+                        { width: `${p2Pct}%`, backgroundColor: colors.textMuted },
+                      ]}
+                    />
+                  </View>
+                </View>
+                <View style={styles.catAmounts}>
+                  <MoneyText
+                    minor={-row.p1Minor}
+                    currencySymbol={currencySymbol}
+                    amountDisplayFormat={amountDisplayFormat}
+                    size="md"
+                    numberOfLines={1}
+                    style={styles.catAmt}
+                  />
+                  <MoneyText
+                    minor={-row.p2Minor}
+                    currencySymbol={currencySymbol}
+                    amountDisplayFormat={amountDisplayFormat}
+                    size="md"
+                    numberOfLines={1}
+                    style={styles.catAmt}
+                  />
+                </View>
+              </View>
+            );
+          })}
+        </AnalysisChartCard>
+      ) : (
+        <Subtext style={styles.emptyCats}>No category spend in either period.</Subtext>
       )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { paddingHorizontal: space[12], paddingTop: space[4], gap: space[12] },
-  pickerRow: { flexDirection: 'row', gap: space[8] },
-  pickerCol: { flex: 1 },
-  pickerLabel: { fontFamily: fonts.bold, fontSize: fontSize.xs, color: colors.textMuted, marginBottom: space[4], textTransform: 'uppercase' },
+  container: { paddingTop: space[4], gap: space[12] },
+  pickerRow: { flexDirection: 'row', gap: space[10] },
+  pickerCol: { flex: 1, gap: space[4] },
+  pickerLabel: {
+    fontFamily: fonts.bold,
+    fontSize: fontSize.xs,
+    color: colors.textMuted,
+    textTransform: 'uppercase',
+  },
   pickerOptions: { flexDirection: 'row', flexWrap: 'wrap', gap: space[4] },
   pickerChip: {
-    paddingHorizontal: space[10], paddingVertical: space[6],
-    borderRadius: radii.pill, borderWidth: 1, borderColor: colors.strokeStrong,
+    paddingHorizontal: space[10],
+    paddingVertical: space[6],
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    borderColor: colors.strokeStrong,
     backgroundColor: colors.surface,
   },
-  pickerChipOn: { backgroundColor: colors.primary, borderColor: colors.primary },
-  pickerChipLabel: { fontFamily: fonts.semibold, fontSize: fontSize.sm, color: colors.textMuted },
-  pickerChipLabelOn: { color: '#fff' },
+  pickerChipOn: {
+    backgroundColor: colors.primarySoft,
+    borderColor: colors.primaryGlow,
+  },
+  pickerChipLabel: {
+    fontFamily: fonts.semibold,
+    fontSize: fontSize.sm,
+    color: colors.textMuted,
+  },
+  pickerChipLabelOn: { color: colors.primaryBright },
+  rangeHint: {
+    fontFamily: fonts.regular,
+    fontSize: fontSize.xs,
+    color: colors.textSecondary,
+    marginTop: space[2],
+  },
 
-  sectionTitle: { ...textStyles.titleAboveSubtext, marginTop: space[4] },
-
-  tableCard: { overflow: 'hidden' },
   tableHeader: {
     flexDirection: 'row',
-    backgroundColor: colors.backgroundElevated,
-    paddingVertical: space[8],
-    paddingHorizontal: space[8],
+    paddingBottom: space[6],
     borderBottomWidth: 1,
     borderBottomColor: colors.stroke,
+    marginBottom: space[2],
   },
   tableRow: {
     flexDirection: 'row',
-    paddingVertical: space[8],
-    paddingHorizontal: space[8],
+    paddingVertical: space[10],
     borderBottomWidth: 1,
     borderBottomColor: colors.stroke,
     alignItems: 'center',
   },
-  tableRowSummary: { backgroundColor: 'rgba(255,255,255,0.03)' },
   tableNameCol: { flex: 1, minWidth: 0 },
-  tableValCol: { width: 72, alignItems: 'flex-end' },
-  tableTh: { fontFamily: fonts.semibold, fontSize: fontSize.xs, color: colors.textMuted, textAlign: 'right' },
-  tableThSub: { fontFamily: fonts.regular, fontSize: 9 },
-  tableName: { fontFamily: fonts.medium, fontSize: fontSize.base, color: colors.textPrimary },
-  tableNameBold: { fontFamily: fonts.bold, fontSize: fontSize.base },
-  tableVal: { width: 72, textAlign: 'right' },
-  tableNet: { fontFamily: fonts.bold, fontSize: fontSize.sm, width: 72, textAlign: 'right' },
+  tableValCol: { width: 68, alignItems: 'flex-end' },
+  tableTh: {
+    fontFamily: fonts.semibold,
+    fontSize: fontSize.xs,
+    color: colors.textMuted,
+    textAlign: 'right',
+  },
+  tableName: {
+    fontFamily: fonts.medium,
+    fontSize: fontSize.base,
+    color: colors.textPrimary,
+  },
+  tableNameBold: { fontFamily: fonts.bold },
+  tableVal: { width: 68, textAlign: 'right', fontSize: fontSize.sm },
+  tableNet: {
+    fontFamily: fonts.bold,
+    fontSize: fontSize.sm,
+    width: 68,
+    textAlign: 'right',
+  },
+
+  catBlock: {
+    paddingVertical: space[10],
+    borderBottomWidth: 1,
+    borderBottomColor: colors.stroke,
+    gap: space[4],
+  },
+  catHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space[8],
+  },
+  dualBars: { gap: 3 },
+  dualTrack: {
+    height: 6,
+    borderRadius: radii.pill,
+    backgroundColor: colors.stroke,
+    overflow: 'hidden',
+  },
+  dualFill: { height: '100%', borderRadius: radii.pill, minWidth: 0 },
+  catAmounts: { flexDirection: 'row', justifyContent: 'space-between' },
+  catAmt: { fontSize: fontSize.sm },
+  emptyCats: { paddingVertical: space[8] },
 });

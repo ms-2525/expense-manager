@@ -118,16 +118,6 @@ export default function SettingsStackLayout() {
           animationDuration: stackMotion.sheetDuration,
         }}
       />
-      {/* Throwaway: prototype/transaction-screens — remove with that folder */}
-      <Stack.Screen name="prototypes" options={{ title: 'Prototypes' }} />
-      <Stack.Screen
-        name="prototype-preview"
-        options={{
-          title: 'Prototype',
-          animation: stackMotion.sheet,
-          animationDuration: stackMotion.sheetDuration,
-        }}
-      />
     </Stack>
   );
 }

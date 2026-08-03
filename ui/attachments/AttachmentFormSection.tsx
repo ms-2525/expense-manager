@@ -20,15 +20,11 @@ import {
   prepareAttachmentFromSource,
   type AttachSource,
 } from '@/ui/attachments/prepareAttachment';
-import { AppPressable } from '@/ui/components/AppPressable';
+import { ClosedAffordanceField } from '@/ui/components/ClosedAffordanceField';
+import { FieldAffordanceWell } from '@/ui/components/FieldAffordanceWell';
 import { FieldLabel } from '@/ui/components/FieldLabel';
-import {
-  colors,
-  fonts,
-  fontSize,
-  radii,
-  space,
-} from '@/ui/theme/tokens';
+import { pickerSheetStyles } from '@/ui/components/pickerSheetStyles';
+import { colors, space } from '@/ui/theme/tokens';
 
 export type AttachmentFormSectionProps = {
   draft: AttachmentDraftItem[];
@@ -112,42 +108,49 @@ export function AttachmentFormSection({
 
   return (
     <View style={[styles.wrap, dense && styles.wrapDense]}>
+      {/* Title→control gap is FieldLabel.marginBottom only — no parent gap. */}
       <FieldLabel label="Attachments" />
-      <AttachmentStrip
-        items={draft}
-        removable
-        disabled={disabled || busy}
-        onRemove={handleRemove}
-        onPressItem={onOpenItem}
-      />
-      <AppPressable
-        accessibilityRole="button"
-        accessibilityLabel="Attach file"
-        disabled={disabled || busy || atCap || !canMutate}
-        onPress={() => {
-          if (!canMutate) {
-            onError('Subscribe to add or remove attachments.');
-            return;
-          }
-          setSheetOpen(true);
-        }}
-        style={[
-          styles.attachBtn,
-          (disabled || busy || atCap || !canMutate) && styles.attachBtnDisabled,
-        ]}
-      >
-        {busy ? (
-          <ActivityIndicator color={colors.primary} />
-        ) : (
-          <Text style={styles.attachLabel}>
-            {!canMutate
-              ? 'Subscribe to attach'
-              : atCap
-                ? `Limit ${MAX_ATTACHMENTS_PER_TRANSACTION} files`
-                : 'Attach'}
-          </Text>
-        )}
-      </AppPressable>
+      <View style={styles.controls}>
+        <AttachmentStrip
+          items={draft}
+          removable
+          disabled={disabled || busy}
+          onRemove={handleRemove}
+          onPressItem={onOpenItem}
+        />
+        <ClosedAffordanceField
+          accessibilityLabel="Attach file"
+          disabled={disabled || busy || atCap || !canMutate}
+          onPress={() => {
+            if (!canMutate) {
+              onError('Subscribe to add or remove attachments.');
+              return;
+            }
+            setSheetOpen(true);
+          }}
+        >
+          <FieldAffordanceWell icon="document-attach-outline" side="left" />
+          <View style={pickerSheetStyles.closedValue}>
+            {busy ? (
+              <ActivityIndicator color={colors.textPrimary} />
+            ) : (
+              <Text
+                style={[
+                  pickerSheetStyles.closedValueText,
+                  (!canMutate || atCap) && pickerSheetStyles.closedValueMuted,
+                ]}
+                numberOfLines={1}
+              >
+                {!canMutate
+                  ? 'Subscribe to attach'
+                  : atCap
+                    ? `Limit ${MAX_ATTACHMENTS_PER_TRANSACTION} files`
+                    : 'Attach file'}
+              </Text>
+            )}
+          </View>
+        </ClosedAffordanceField>
+      </View>
       <AttachSourceSheet
         visible={sheetOpen}
         onDismiss={() => setSheetOpen(false)}
@@ -181,26 +184,12 @@ export function draftItemsFromStored(
 const styles = StyleSheet.create({
   wrap: {
     marginBottom: space[16],
-    gap: space[10],
   },
   wrapDense: {
     marginBottom: 0,
   },
-  attachBtn: {
-    minHeight: 48,
-    borderRadius: radii.md,
-    borderWidth: 1.5,
-    borderColor: colors.fieldBorder,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  attachBtnDisabled: {
-    opacity: 0.45,
-  },
-  attachLabel: {
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.body,
-    color: colors.primary,
+  /** Strip ↔ attach field only — not title↔control (FieldLabel owns that). */
+  controls: {
+    gap: space[10],
   },
 });

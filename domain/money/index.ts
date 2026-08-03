@@ -6,15 +6,12 @@ export {
   roundTripDisplay,
 } from './minorUnits';
 export {
+  formatCompactMoneyMinor,
   formatMoneyMinor,
   formatSignedMoneyMinor,
   type FormattedMoney,
 } from './formatDisplay';
-export {
-  accountBalanceDisplayMinor,
-  accountMoneyKind,
-  currentBalanceMinor,
-} from './currentBalance';
+export { currentBalanceMinor } from './currentBalance';
 export {
   summarizeBalancePolarityAsOfPeriodEnd,
   summarizePeriodFlowInWindow,
@@ -27,7 +24,6 @@ export {
   computeRunningBalances,
   signedDeltaForAccount,
   sortLedgerInputs,
-  type AccountMoneyKind,
   type LedgerDeltaInput,
   type LedgerTransactionType,
   type RunningBalanceLine,

@@ -21,7 +21,8 @@ const BODY_SURFACE = {
   backgroundColor: 'rgba(10, 31, 61, 0.55)',
   borderWidth: 1,
   borderColor: colors.stroke,
-  padding: space[12],
+  /** Group edge → field shell (L/R/T/B). */
+  padding: space[10],
   marginBottom: GROUP_GAP,
   gap: space[12],
 } as const;
@@ -70,7 +71,8 @@ export const transactionFormLayoutStyles = StyleSheet.create({
   },
   typeChipLabel: {
     fontFamily: fonts.semibold,
-    fontSize: fontSize.sm,
+    /** Was fontSize.sm (12); +3px total → body (15). */
+    fontSize: fontSize.body,
     color: colors.textMuted,
   },
 
@@ -160,7 +162,7 @@ export const transactionFormLayoutStyles = StyleSheet.create({
   },
   whenRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'flex-start',
     gap: space[6],
     minWidth: 0,
@@ -171,6 +173,7 @@ export const transactionFormLayoutStyles = StyleSheet.create({
     fontSize: fontSize.input + 1,
     color: colors.textPrimary,
     lineHeight: 22,
+    flex: 1,
     flexShrink: 1,
     minWidth: 0,
   },
@@ -181,13 +184,13 @@ export const transactionFormLayoutStyles = StyleSheet.create({
   },
   iconValueRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: space[8],
     minWidth: 0,
   },
   iconValueMiddle: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: space[8],
     flex: 1,
     minWidth: 0,
@@ -196,8 +199,10 @@ export const transactionFormLayoutStyles = StyleSheet.create({
     fontSize: fontSize.emoji,
     lineHeight: fontSize.emoji + 2,
   },
+  /** One line when short; wraps (no ellipsis) when the name is long. */
   valueFlex: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 1,
     minWidth: 0,
     fontFamily: fonts.semibold,
     fontSize: fontSize.input,
@@ -210,6 +215,7 @@ export const transactionFormLayoutStyles = StyleSheet.create({
   },
   rowChevron: {
     flexShrink: 0,
+    marginTop: 2,
   },
   /** Title + optional gear above the full-cell press layer. */
   heroTitleRow: {
@@ -243,10 +249,11 @@ export const transactionFormLayoutStyles = StyleSheet.create({
     marginHorizontal: space[14],
   },
 
-  /** Body field block (label + shell) — group owns field-to-field gap. */
-  fieldBlock: {
-    gap: space[3],
-  },
+  /**
+   * Body field block (label + shell).
+   * No gap here — FieldLabel.marginBottom is the only title→control spacing.
+   */
+  fieldBlock: {},
   fieldWell: {
     borderRadius: radii.md,
     borderWidth: 1.5,
@@ -261,11 +268,6 @@ export const transactionFormLayoutStyles = StyleSheet.create({
     fontFamily: fonts.medium,
     fontSize: fontSize.input,
     color: colors.textPrimary,
-  },
-
-  remarks: {
-    minHeight: 96,
-    textAlignVertical: 'top',
   },
 
   /** Title row only — checkbox at end of the label line. */
@@ -328,28 +330,6 @@ export const transactionFormLayoutStyles = StyleSheet.create({
     fontFamily: fonts.semibold,
     fontSize: fontSize.sm,
     color: colors.accentPurple,
-  },
-
-  /** Add-mode link CTA — not a select field. */
-  linkTxnBtn: {
-    minHeight: 48,
-    borderRadius: radii.md,
-    borderWidth: 1.5,
-    borderColor: colors.fieldBorder,
-    backgroundColor: colors.surface,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: space[8],
-    paddingHorizontal: space[12],
-  },
-  linkTxnBtnPressed: {
-    opacity: 0.88,
-  },
-  linkTxnBtnLabel: {
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.body,
-    color: colors.primaryBright,
   },
 
   tagRow: {

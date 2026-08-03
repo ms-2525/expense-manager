@@ -89,11 +89,15 @@ function fromAccount(
   account: Account,
   amountDisplayFormat: AmountDisplayFormat,
 ): AccountFormValues {
+  // Card field is “Outstanding” (positive debt); storage is cash-flow (debt −).
+  const openingForField = account.isCreditCard
+    ? -account.openingBalanceMinor
+    : account.openingBalanceMinor;
   return {
     name: account.name,
     type: account.type,
     openingBalance: minorToAmountInput(
-      account.openingBalanceMinor,
+      openingForField,
       amountDisplayFormat,
     ),
     openingAsOfDate: account.openingAsOfDate,

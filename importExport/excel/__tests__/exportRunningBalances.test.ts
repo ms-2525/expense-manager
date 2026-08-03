@@ -43,8 +43,8 @@ describe('buildExportRunningBalanceMaps', () => {
 
     const maps = buildExportRunningBalanceMaps(
       [
-        { id: cash, openingBalanceMinor: 50_000, isCreditCard: false },
-        { id: bank, openingBalanceMinor: 100_000, isCreditCard: false },
+        { id: cash, openingBalanceMinor: 50_000 },
+        { id: bank, openingBalanceMinor: 100_000 },
       ],
       rows,
     );

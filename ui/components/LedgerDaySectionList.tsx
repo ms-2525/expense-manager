@@ -6,6 +6,7 @@ import { forwardRef, type ReactElement, type ReactNode, type Ref } from 'react';
 import {
   Platform,
   SectionList,
+  Text,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   type RefreshControlProps,
@@ -18,7 +19,13 @@ import {
 import type { LedgerDaySection, LedgerDaySectionLine } from '@/ui/components/ledgerDaySections';
 import { LedgerDaySectionHeader } from '@/ui/components/LedgerDaySectionHeader';
 import type { AmountDisplayFormat } from '@/domain/money';
-import { layout, space } from '@/ui/theme/tokens';
+import {
+  colors,
+  fonts,
+  fontSize,
+  layout,
+  space,
+} from '@/ui/theme/tokens';
 
 type LedgerDaySectionListProps<T extends LedgerDaySectionLine> = {
   sections: LedgerDaySection<T>[];
@@ -82,13 +89,18 @@ function LedgerDaySectionListInner<T extends LedgerDaySectionLine>(
       updateCellsBatchingPeriod={50}
       removeClippedSubviews={Platform.OS === 'android'}
       renderSectionHeader={({ section }) => (
-        <LedgerDaySectionHeader
-          title={section.title}
-          totals={section.totals}
-          currencySymbol={currencySymbol}
-          amountDisplayFormat={amountDisplayFormat}
-          totalsDensity={dayTotalsDensity}
-        />
+        <View>
+          {section.groupLabel ? (
+            <Text style={styles.groupLabel}>{section.groupLabel}</Text>
+          ) : null}
+          <LedgerDaySectionHeader
+            title={section.title}
+            totals={section.totals}
+            currencySymbol={currencySymbol}
+            amountDisplayFormat={amountDisplayFormat}
+            totalsDensity={dayTotalsDensity}
+          />
+        </View>
       )}
       ItemSeparatorComponent={TxnDivider}
       renderItem={renderItem}
@@ -130,6 +142,15 @@ const styles = StyleSheet.create({
     marginVertical: space[6],
   },
   emptyInset: {
+    paddingHorizontal: layout.screenHorizontalPadding,
+  },
+  groupLabel: {
+    textAlign: 'center',
+    fontFamily: fonts.semibold,
+    fontSize: fontSize.base,
+    color: colors.textMuted,
+    paddingTop: space[16],
+    paddingBottom: space[8],
     paddingHorizontal: layout.screenHorizontalPadding,
   },
 });

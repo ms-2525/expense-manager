@@ -10,7 +10,7 @@
 | **Stack** | Expo ~57 (RN) · TypeScript · Expo Router · NativeWind · expo-sqlite · Manrope · Zod · date-fns |
 | **Data path today** | **Offline SQLite only** (Offline/Online picker **hidden**; first launch auto-selects Offline; onboarding code retained for later Online) |
 | **Schema** | `SCHEMA_VERSION = 16` (`storage/local/schema.ts`) — through v16: masters/scope, periods, SMS store, recurring `skip_dates`, local-only `transaction_attachments` (file metadata; bytes under app documents, never cloud-synced). Dev: wipe local DB for CHECK/DDL changes (no alter migration; CREATE is source of truth). |
-| **Last inventory** | 2026-08-02 (App PIN 12A shipped — Settings → Security; lock every foreground; forgot wipe; Excel masters; SMS OS permissions; full backup; attachments; schema v16) |
+| **Last inventory** | 2026-08-03 (Cards tab — credit-card statement status hub + detail; domain windows/FIFO/CF; no new statement tables; derive-only, no schema bump for Cards) |
 | **Related** | Requirements: `PRD/PRD.md` · **UI/UX theme:** [`docs/UI.md`](UI.md) (code-synced) · tokens: `ui/theme/tokens.ts` · Depth: §6.4 · Legacy pointer: `prototype/ui-screens/UI_DECISIONS.md` |
 | **PRD policy** | **`PRD/PRD.md` §0.1** — this file is the **only** as-built inventory; **must be updated** whenever user-visible behaviour ships. Feature is not done without that update. |
 
@@ -45,7 +45,8 @@ Legend: **Shipped** = usable in app · **Partial** = UI or domain only · **Stub
 | Shared manage-list chrome | **Shipped** | `ManageListToolbar`, `ManageSortableList` (gradient rows: custom vs system), `useManageSortableList` (inject `getSortKey` / optional partition + `reorder`), `useReorderWriteChain`, `MasterEditorModal`, `SimpleMasterManageScreen` (tags/payees/modes/cashback rates) |
 | Starter seeds | **Shipped** | Categories + payment modes (emoji) + cashback rates 1–5% + system Others/types |
 | Home overview + account cards | **Shipped** | Period dropdown + `<>` steppers; real I/E/T stats; period remembered on profile |
-| Transactions tab (global recent) | **Shipped** | Tab **Home · Transactions · Settings**; ledger-style rows with account context |
+| Transactions tab (global recent) | **Shipped** | Tab **Home · Transactions · Analysis · Cards · Settings**; ledger-style rows with account context |
+| Cards tab (credit-card status) | **Shipped** | Viz-only hub + statement detail; pure domain `buildCreditCardStatus`; open + 12 closed; FIFO/CF; incomplete badge; archive collapsed |
 | Currency + FY settings | **Shipped** | Editable currency symbol/code; FY start month (drives Current financial year) |
 | Home / global search entry | **Shipped** | Full-screen `/transactions/search` — fuzzy notes+T-id + full filter sheet |
 | Amount calculator screen | **Shipped** | Tap any `AmountField` → full-screen calc (+ − × ÷, ±, tick/cross); domain-safe eval |
@@ -73,8 +74,13 @@ Legend: **Shipped** = usable in app · **Partial** = UI or domain only · **Stub
 /(tabs)
 ├── index          Home (Overview)
 ├── transactions   Global recent transactions
+├── analysis       Analysis reports
+├── cards          Credit-card status hub (viz-only)
 ├── settings       Settings root
 └── accounts       (legacy redirect) → /settings/accounts
+
+/cards
+└── [accountId]    Statement cycles for one credit card (stack detail)
 
 /accounts
 ├── new            New account
@@ -155,7 +161,8 @@ Vocabulary matches **PRD §6.4** (module / interface / seam / depth).
 | Module | Public interface (callers learn) | Implementation depth |
 |--------|----------------------------------|----------------------|
 | `domain/money` | minor units, amount formats, **running balance**, **calculator eval**, `currentBalanceMinor`, `accountBalanceDisplayMinor`, `formatMoneyMinor` | Signed deltas §9.3; card display flip for Home/list; left-to-right calc; grouping |
-| `domain/dates` | ISO ↔ display, statement period, payment grace | Civil calendar, clamp, weekday |
+| `domain/dates` | ISO ↔ display, statement period, payment grace, **statement windows** (`buildStatementWindows`) | Civil calendar, clamp, open-through-close-day |
+| `domain/creditCardStatus` | `buildCreditCardStatus(account, txs, today)` → hub + cycles | FIFO/CF/open-no-pay; no SQLite/React |
 | `domain/listOrder` | dense assign, `planAlphabeticalListOrder` (flat + partitioned), next order | Pure list math — single A→Z plan for UI + storage |
 | `domain/masters` | Others guards, subcategory↔category match, **scope** (owner account, filter, merge identity, warnings) | Invariants only — no SQL |
 | `storage/local/*` entities | `list/create/update/delete/reorder` + impact counts; optional `accountId` / `allAccounts`; thin `sort*Alphabetically` = plan + reorder (tests / API) | Zod at write, uniques, cascades, dense sort SQL |
@@ -256,7 +263,7 @@ Examples: category name + “3 subcategories”; date format option **DD-MM-YYYY
 | List / account cards | `GradientSurface` — `custom` (navy diagonal + blue edge) vs `system` (slate); tokens `cardGradients` |
 | Header on tabs | `AppHeader`: eyebrow `APP_NAME` + screen title |
 | Stack screens | Native stack header; title = screen name; back |
-| Bottom tabs | Floating pill `FloatingTabBar`; **Home · Transactions · Settings**; scroll content pads via `useTabBarScrollPadding` |
+| Bottom tabs | Floating pill `FloatingTabBar`; **Home · Transactions · Analysis · Cards · Settings**; scroll content pads via `useTabBarScrollPadding` |
 | Extra bottom pad | `layout.extraBottomPadding` + safe-area math in tab bar / `FormFooter` |
 | Form CRUD footer | Segmented `FormFooter` dock (Cancel · Delete · Save) — soft wells; see `formFooterStyles` |
 | Style guide | **`docs/UI.md`** — colors, type scale, Settings accents, field chrome, do/don’t |
@@ -495,6 +502,76 @@ Global **recent** list across all accounts (not a second Home).
 | Load more | +40 rows when more exist |
 
 Ordering: reverse chronological (`transaction_date` / `sort_key` / `created_at` DESC).
+
+---
+
+### 5.3b2 Cards tab — `/(tabs)/cards` + `/cards/[accountId]`
+
+**Purpose:** Visualization-only credit-card **statement status** (hub + cycle detail).  
+**Spec:** `docs/superpowers/specs/2026-08-03-credit-card-status-design.md` · throwaway UI lock `prototype/credit-card-status/ui.html`.  
+**No new DB tables/columns** — all derived from account settings + ledger + calendar.
+
+#### Scope
+
+| In | Out |
+|----|-----|
+| Accounts with `is_credit_card` behaviour | Bank/cash/wallet |
+| Hub compact card list + optional limit strip | Add / edit / pay from Cards |
+| Detail: open + **all** closed cycles from opening/first txn (no 12-cap) | Minimum due, statement overrides, PDF/bank sync |
+| Incomplete badge when cycle day **or** grace missing | Settings-history (v1 re-lenses on current cycle/grace) |
+
+#### Hub (`/(tabs)/cards`)
+
+| Element | Behavior |
+|---------|----------|
+| Name \| outstanding | One row; display-signed debt (red −); **no** “Outstanding” label |
+| Current statement | Period (2 lines, same weight) · Statement date + grey **in next N days** · Due date + grey **in next N days** |
+| Lst stmt | Abbreviation · period range · status pill (`Due in N` / `Overdue N` / `Paid`); Due · Paid · Pending amounts |
+| Limit strip | Limit · Used · Avail when `credit_limit` set |
+| Incomplete | **Set billing details** badge; not tappable |
+| Archive | Collapsed control at end; expand shows archived cards |
+| Empty | No Add button — point user to Settings |
+| Tap complete card | → `/cards/{accountId}` |
+| Tap statement cycle | → `/cards/{accountId}/statement/{closeIso}` — same ledger list chrome as account month (charges in period + payments after close); viz-only empty state (no Add) |
+
+#### Detail (`/cards/[accountId]`)
+
+| Element | Behavior |
+|---------|----------|
+| Title | Card emoji + name; back to hub |
+| Cycles | Newest first: open (blue) then closed red/green |
+| Open | CF · Current cycle · Due · Balance position; no payment pot; statement/due + **in next N days** |
+| Pending (red) | CF · charges · Due · Paid · Pending; Last payment date **yellow**; under Due: Due in N / Overdue N |
+| Paid (green) | Fully paid on green (on time) or red + **Late by N days** under Fully paid on when late; Late chip when late |
+| Cashback | Net signed cashback box per cycle (open capped ≤ today) |
+
+#### Domain seam
+
+| Piece | Location |
+|-------|----------|
+| Statement windows | `domain/dates/statementWindows.ts` — open + N closed, close inclusive, open through close civil day, due = close + grace |
+| Status engine | `domain/creditCardStatus/buildCreditCardStatus.ts` — FIFO closed pots only, CF, opening pot, hub + cycles |
+| Storage load | `storage/local/creditCardStatus.ts` — list CC accounts (incl. archived), map txs, call domain |
+| Hooks | `ui/cards/useCreditCardStatus.ts` — `useCardsHub` / `useCardsDetail` |
+
+**Money rules (simple signed balance — `domain/creditCardStatus/engineLogic.md`):**
+
+```
+CF (opening) + cycle charges = Due
+Due − payments = Pending   ← closing, SIGNED (may be negative if overpaid)
+Pending → next cycle CF
+```
+
+1. **History** = open + all closed cycles from opening as-of / earliest txn (no 12-cap).
+2. **Opening outstanding** = first CF.
+3. **Paid** = actual payment total in window (not capped at Due).
+4. **Pending** can be any amount: **&gt;0** owed, **0** exact, **&lt;0** excess credit.
+5. Open cycle: CF + charges so far; no Paid/Pending pot.
+6. Outstanding header = full ledger balance (same as Home).
+
+#### Load errors
+
+Message + **Retry** (hub and detail).
 
 ---
 
@@ -1177,13 +1254,13 @@ Used by **New + Edit** transaction (one form — no layout fork). **Detail** mir
 |-------|---------|--------|----------|-------|
 | **Type chips** | Expense / Income / Transfer | | | **Above hero**; fixed position; clears category when type family changes |
 | **Hero · Amount** | Calculator (signed OK) | Calculator (signed OK) | Calculator **> 0** on save | Single compact row title+value+calc; full-row opens calculator |
-| **Hero · Date \| Time** | DateField + TimeField sheets | same | same | Side by side (date ~1.45 flex); icon + value same row; ISO storage; closed display without weekday |
+| **Hero · Date \| Time** | DateField + TimeField sheets | same | same | Side by side (date ~1.45 flex); icon + value same row; ISO storage; closed display via `formatIsoForDisplay` (profile format + ` · Day`) |
 | **Hero · Account** | Required (outflow) | Required (inflow) | Required (outflow) | Emoji + name wrap; chevron Add/Edit; gear → Settings Accounts; full-row opens picker |
 | **Hero · To account** | — | — | Required (inflow) | Same chrome as Account; transfer only |
 | **Body · Category · Sub** | **Category · Subcategory** | **Category · Subcategory** | **From · To** | One group well; pair chrome; two stacked SelectFields; gear on pair title |
 | ↳ pair row 1 | Category (required on save) | Category | **From** = disabled mirror of Account | Placeholders: Category / From |
 | ↳ pair row 2 | Subcategory optional | Subcategory optional | **To** editable; options **exclude** From | Sub disabled when no category; To ≠ From on save |
-| **Body · Remarks** | Large multiline | Large multiline | Large multiline | Own group under category pair |
+| **Body · Remarks** | Auto-grow notes | Auto-grow notes | Auto-grow notes | Own group; one-line floor then grow with content (max 8 lines then scroll) |
 | **Body · Payment mode** | Optional | Optional | Optional | Group with Payee + Tags; SelectField + gear |
 | **Body · Payee** | Optional | Optional | Optional | Dynamic label (Payee / Payer / …); gear → payees |
 | **Body · Tags** | MultiSelectPillRow chips | same | same | Dashed **Add** chip → multi-select sheet only; gear → tags |
@@ -1290,7 +1367,7 @@ Use this when adding fields or auditing density. Every row must go through a sha
 | Date / Time (hero) | `TransactionFormHero` + hidden `DateField` / `TimeField` | Sheets opened via `openRequestId` |
 | Account / To (hero) | `TransactionFormHero` + hidden `SelectField` | Gear on Account; chevrons Add/Edit |
 | Category · Subcategory / From · To | `FieldLabel` + pair chrome + embedded `SelectField`s | Body group; wrap values |
-| Remarks | `RemarksField` | Own body group |
+| Remarks | `RemarksField` | Own body group; one-line floor, expands with text |
 | Payment mode / Payee | `SelectField` + gear | Stacked in one body group |
 | Tags | `MultiSelectPillRow` presentation=`chips` + gear | Dashed Add → sheet only |
 | Cashback % | `SelectField` + gear | Master rates; hidden on transfer |
@@ -1347,7 +1424,9 @@ Use this when adding fields or auditing density. Every row must go through a sha
 | Module | Owns | Does not own |
 |--------|------|--------------|
 | `domain/money` | Minor units, display formats, running balance, calculator eval | SQLite, screens |
-| `domain/dates` | ISO parse/format, statement period, payment grace | UI chrome |
+| `domain/dates` | ISO parse/format, statement period, payment grace, statement windows | UI chrome |
+| `domain/creditCardStatus` | Card hub/cycle snapshots (FIFO, CF, cashback nets) | UI layout, SQLite |
+| `storage/local/creditCardStatus` | List CC accounts + load → domain | Business rules (delegates to domain) |
 | `domain/listOrder` | Dense assign, `planAlphabeticalListOrder` (flat + partitioned A→Z), next order | SQL |
 | `domain/masters` | Others guards, subcategory match, scope resolution | Cascades / conversion I/O |
 | `storage/local` | SQLite CRUD incl. transactions + T-id, seeds, dense reorder (A→Z uses same UPDATE as drag) | Business inventing in screens |
@@ -1427,6 +1506,10 @@ Profile row also has `data_mode` in SQLite after DB init — product path is off
 
 Day · Week · Month · Current financial year · Custom ≤360 · All time (shipped ticket 08)
 
+### Cards hub status pills
+
+`Due in N days` · `Overdue N days` · `Paid` (from domain `HubLastStatus`)
+
 ### Account type card flag
 
 On / Off per type → drives account form card fields + Home liquid vs cards split.
@@ -1446,7 +1529,7 @@ Do not document these as working:
 3. Freemium create limits / paywall (unlimited stubs; ticket **12**)  
 4. Multi-device simultaneous edit / session  
 5. Web UI  
-6. Charts / budgets / CC statement visualization product  
+6. Charts / budgets (Analysis has reports; **Cards tab** ships CC statement status viz — no charts/budgets)  
 7. AI chat / AI quick-add  
 8. Creating a recurring template **from an existing transaction**  
 9. SMS on iOS (feature hidden)  

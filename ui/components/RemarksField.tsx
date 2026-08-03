@@ -2,19 +2,24 @@
  * Remarks / Notes field with optional past-note suggestions.
  * Single place for transaction + recurring forms (and read-only detail).
  *
+ * Layout: one-line floor (same density as other form shells); grows with
+ * content as the user types or when a long value is loaded — no fixed 4-line box.
+ *
  * Suggestions: same account + category, fuzzy match like Search, after 1 char.
  * Tick inside the field keeps typed text and closes the list.
  * Blur / pick also closes the list.
  */
 
 import { Ionicons } from '@expo/vector-icons';
-import { useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   StyleSheet,
   Text,
   TextInput,
   View,
+  type NativeSyntheticEvent,
   type StyleProp,
+  type TextInputContentSizeChangeEventData,
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
@@ -22,9 +27,19 @@ import {
 import { filterNoteSuggestions } from '@/domain/transactions';
 import { AppPressable } from '@/ui/components/AppPressable';
 import { FieldLabel } from '@/ui/components/FieldLabel';
-import { fieldStyles } from '@/ui/components/fieldStyles';
+import {
+  fieldStyles,
+  fieldValueTypography,
+} from '@/ui/components/fieldStyles';
 import { useRemarkSuggestions } from '@/ui/hooks/useRemarkSuggestions';
 import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
+
+/** One line of Manrope input text — matches field value density. */
+const LINE_HEIGHT = 22;
+/** Content height for a single empty/short line. */
+const MIN_CONTENT_HEIGHT = LINE_HEIGHT;
+/** Default grow cap so the form cannot be pushed endlessly. */
+const DEFAULT_MAX_LINES = 8;
 
 export type RemarksFieldProps = {
   label?: string;
@@ -35,7 +50,12 @@ export type RemarksFieldProps = {
   categoryId?: string | null;
   placeholder?: string;
   editable?: boolean;
-  multiline?: boolean;
+  /**
+   * Max lines before the field scrolls instead of growing further.
+   * Default 8. (Legacy `numberOfLines` still accepted as this cap.)
+   */
+  maxLines?: number;
+  /** @deprecated Use `maxLines` — kept so existing call sites keep working. */
   numberOfLines?: number;
   style?: StyleProp<TextStyle>;
   containerStyle?: StyleProp<ViewStyle>;
@@ -49,11 +69,14 @@ export function RemarksField({
   categoryId = null,
   placeholder = 'Notes…',
   editable = true,
-  multiline = true,
-  numberOfLines = 4,
+  maxLines,
+  numberOfLines,
   style,
   containerStyle,
 }: RemarksFieldProps) {
+  const lineCap = maxLines ?? numberOfLines ?? DEFAULT_MAX_LINES;
+  const maxContentHeight = LINE_HEIGHT * Math.max(1, lineCap);
+
   const suggestionsEnabled = editable && !!accountId && !!categoryId;
   const pastNotes = useRemarkSuggestions(
     accountId,
@@ -62,12 +85,34 @@ export function RemarksField({
   );
 
   const [listHidden, setListHidden] = useState(false);
+  const [contentHeight, setContentHeight] = useState(MIN_CONTENT_HEIGHT);
   const blurCloseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const suggestions = suggestionsEnabled
     ? filterNoteSuggestions(value, pastNotes, 1)
     : [];
   const showList = suggestions.length > 0 && !listHidden;
+  const atMax = contentHeight >= maxContentHeight - 0.5;
+
+  // Empty value collapses back to one line.
+  useEffect(() => {
+    if (!value.trim()) {
+      setContentHeight(MIN_CONTENT_HEIGHT);
+    }
+  }, [value]);
+
+  const onContentSizeChange = useCallback(
+    (e: NativeSyntheticEvent<TextInputContentSizeChangeEventData>) => {
+      const next = e.nativeEvent.contentSize.height;
+      if (!Number.isFinite(next) || next <= 0) return;
+      const clamped = Math.min(
+        maxContentHeight,
+        Math.max(MIN_CONTENT_HEIGHT, Math.ceil(next)),
+      );
+      setContentHeight((prev) => (prev === clamped ? prev : clamped));
+    },
+    [maxContentHeight],
+  );
 
   function clearBlurTimer() {
     if (blurCloseTimer.current) {
@@ -110,19 +155,14 @@ export function RemarksField({
   }
 
   return (
-    <View
-      style={[
-        fieldStyles.wrap,
-        containerStyle,
-      ]}
-    >
+    <View style={[fieldStyles.wrap, containerStyle]}>
       <FieldLabel label={label} />
       <View style={styles.fieldStack}>
         <View
           style={[
             fieldStyles.shell,
             styles.shell,
-            !editable && fieldStyles.shellDisabled,
+            // Detail uses editable={false} — keep full value color (no grey shell).
           ]}
         >
           <TextInput
@@ -130,12 +170,18 @@ export function RemarksField({
             onChangeText={handleChange}
             onBlur={handleBlur}
             onFocus={handleFocus}
+            onContentSizeChange={onContentSizeChange}
             placeholder={placeholder}
             placeholderTextColor={colors.textMuted}
             editable={editable}
-            multiline={multiline}
-            numberOfLines={numberOfLines}
-            style={[styles.input, style]}
+            multiline
+            scrollEnabled={atMax}
+            // Android: omit fixed numberOfLines so height is driven by style.
+            style={[
+              styles.input,
+              { height: contentHeight },
+              style,
+            ]}
           />
           {showList ? (
             <AppPressable
@@ -181,24 +227,31 @@ const styles = StyleSheet.create({
     position: 'relative',
     zIndex: 2,
   },
+  /**
+   * Same one-line floor as other form shells (minHeight 52 from fieldStyles.shell).
+   * Grows with the input; no fixed multi-line box.
+   */
   shell: {
     alignItems: 'flex-start',
-    minHeight: 88,
-    paddingVertical: space[8],
+    paddingVertical: space[12],
+    height: undefined,
+    maxHeight: undefined,
   },
   input: {
     flex: 1,
-    minHeight: 72,
+    minWidth: 0,
+    width: '100%',
     padding: 0,
     margin: 0,
     textAlignVertical: 'top',
-    fontFamily: fonts.regular,
-    fontSize: fontSize.input,
-    color: colors.textPrimary,
+    includeFontPadding: false,
+    /** Same value chrome as Select/TextField (weight, size, color, letterSpacing). */
+    ...fieldValueTypography,
+    lineHeight: LINE_HEIGHT,
   },
   tickBtn: {
     marginLeft: space[8],
-    marginTop: space[2],
+    marginTop: 0,
     padding: space[2],
   },
   dropdown: {

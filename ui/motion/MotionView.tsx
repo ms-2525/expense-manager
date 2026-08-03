@@ -5,9 +5,10 @@
  */
 
 import { type ReactNode } from 'react';
-import Animated, { FadeIn } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 
-import { motionDuration, motionEasing, motionStagger } from '@/ui/motion/tokens';
+import { fadeSceneMotion } from '@/ui/motion/presets';
+import { motionStagger } from '@/ui/motion/tokens';
 
 type MotionViewProps = {
   children: ReactNode;
@@ -17,13 +18,13 @@ type MotionViewProps = {
 
 export function MotionView({ children, index = 0 }: MotionViewProps) {
   const delay = Math.min(index, motionStagger.maxItems) * motionStagger.item;
+  const entering =
+    delay > 0
+      ? fadeSceneMotion().entering.delay(delay)
+      : fadeSceneMotion().entering;
 
   return (
-    <Animated.View
-      entering={FadeIn.duration(motionDuration.fade)
-        .delay(delay)
-        .easing(motionEasing.enter)}
-    >
+    <Animated.View entering={entering}>
       {children}
     </Animated.View>
   );

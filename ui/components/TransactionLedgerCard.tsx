@@ -76,6 +76,11 @@ type TransactionLedgerCardProps = {
   accountToType?: string | null;
   /** Account ledger shows running balance; global list hides it. */
   showRunningBalance?: boolean;
+  /**
+   * When true (default), card re-applies Screen L/R inset for bleed lists.
+   * Set false when the parent is already padded (e.g. Analysis reports).
+   */
+  applyScreenInset?: boolean;
 };
 
 function moneyColor(role: MoneyColorRole): string {
@@ -97,6 +102,7 @@ export const TransactionLedgerCard = memo(function TransactionLedgerCard({
   accountToIcon,
   accountToType,
   showRunningBalance = true,
+  applyScreenInset = true,
 }: TransactionLedgerCardProps) {
   const amount = formatSignedMoneyMinor(
     amountMinor,
@@ -174,7 +180,7 @@ export const TransactionLedgerCard = memo(function TransactionLedgerCard({
   return (
     // Outer View owns the 12px inset — margin on Pressable does not reliably
     // constrain the card when the list uses bleedHorizontal.
-    <View style={styles.cardInset}>
+    <View style={applyScreenInset ? styles.cardInset : styles.cardFlush}>
       <AppPressable
         accessibilityRole="button"
         onPress={onPress}
@@ -413,6 +419,9 @@ const styles = StyleSheet.create({
    */
   cardInset: {
     marginHorizontal: layout.screenHorizontalPadding,
+    alignSelf: 'stretch',
+  },
+  cardFlush: {
     alignSelf: 'stretch',
   },
   pressed: {

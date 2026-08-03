@@ -1,19 +1,22 @@
 /**
  * Link-to-another-transaction control on transaction form (PRD §10.8 / 08a).
  * Opens shared full-screen search; pick returns via transactionLinkPick bridge.
- * Field chrome matches SelectField (§28.4 / fieldStyles).
+ * Empty / pick chrome matches Attach (ClosedAffordanceField + icon well).
  */
 
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, type Href } from 'expo-router';
 import { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { AppPressable } from '@/ui/components/AppPressable';
 
 import type { DateDisplayFormat } from '@/domain/dates';
 import type { AmountDisplayFormat } from '@/domain/money';
+import { AppPressable } from '@/ui/components/AppPressable';
+import { ClosedAffordanceField } from '@/ui/components/ClosedAffordanceField';
+import { FieldAffordanceWell } from '@/ui/components/FieldAffordanceWell';
 import { FieldLabel } from '@/ui/components/FieldLabel';
 import { fieldStyles } from '@/ui/components/fieldStyles';
+import { pickerSheetStyles } from '@/ui/components/pickerSheetStyles';
 import { setTransactionLinkPickListener } from '@/ui/navigation/transactionLinkPick';
 import { colors, space } from '@/ui/theme/tokens';
 
@@ -69,107 +72,96 @@ export function TransactionLinkField({
   return (
     <View style={[fieldStyles.wrap, dense && fieldStyles.wrapDense]}>
       <FieldLabel label="Link to another transaction" />
-      <View
-        style={[
-          fieldStyles.shell,
-          locked && fieldStyles.shellDisabled,
-        ]}
-      >
-        {hasLink ? (
-          <>
-            <AppPressable
-              accessibilityRole="button"
-              accessibilityLabel={`Linked: ${linkedTransactionLabel}`}
-              disabled={!onOpenLinked}
-              onPress={onOpenLinked}
-              style={styles.valueTap}
-            >
-              <Text style={fieldStyles.valueTextFlex} numberOfLines={2}>
-                {linkedTransactionLabel}
-              </Text>
-            </AppPressable>
-            {!locked ? (
-              <View style={styles.trailing}>
-                <AppPressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Clear link"
-                  onPress={() => onChange(null, null)}
-                  hitSlop={8}
-                  style={styles.iconBtn}
-                >
-                  <Ionicons
-                    name="close-circle"
-                    size={22}
-                    color={colors.textMuted}
-                  />
-                </AppPressable>
-                <AppPressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Change link"
-                  onPress={openSearch}
-                  hitSlop={8}
-                  style={styles.iconBtn}
-                >
-                  <Ionicons
-                    name="chevron-down"
-                    size={18}
-                    color={colors.textMuted}
-                  />
-                </AppPressable>
-              </View>
-            ) : (
-              <View style={styles.chevronSpacer} />
-            )}
-          </>
-        ) : readOnly ? (
-          <Text style={[fieldStyles.valueTextFlex, fieldStyles.valueMuted]}>
-            None
-          </Text>
-        ) : (
+
+      {hasLink ? (
+        <View
+          style={[
+            fieldStyles.shellAffordance,
+            // Form busy greys; detail readOnly keeps full value color.
+            disabled && fieldStyles.shellDisabled,
+          ]}
+        >
+          <FieldAffordanceWell icon="link-outline" side="left" />
           <AppPressable
             accessibilityRole="button"
-            accessibilityLabel="Search transactions to link"
-            accessibilityState={{ disabled: locked }}
-            disabled={locked}
-            onPress={openSearch}
-            style={styles.emptyTap}
+            accessibilityLabel={`Linked: ${linkedTransactionLabel}`}
+            disabled={!onOpenLinked}
+            onPress={onOpenLinked}
+            style={pickerSheetStyles.closedValue}
           >
             <Text
-              style={[fieldStyles.valueTextFlex, fieldStyles.valueMuted]}
+              style={pickerSheetStyles.closedValueText}
               numberOfLines={1}
             >
-              Search transactions…
+              {linkedTransactionLabel}
             </Text>
-            <Ionicons name="chevron-down" size={18} color={colors.textMuted} />
           </AppPressable>
-        )}
-      </View>
+          {!locked ? (
+            <View style={styles.trailing}>
+              <AppPressable
+                accessibilityRole="button"
+                accessibilityLabel="Clear link"
+                onPress={() => onChange(null, null)}
+                hitSlop={8}
+                style={styles.iconBtn}
+              >
+                <Ionicons
+                  name="close-circle"
+                  size={22}
+                  color={colors.textMuted}
+                />
+              </AppPressable>
+              <AppPressable
+                accessibilityRole="button"
+                accessibilityLabel="Change link"
+                onPress={openSearch}
+                hitSlop={8}
+                style={styles.iconBtn}
+              >
+                <Ionicons
+                  name="search-outline"
+                  size={18}
+                  color={colors.textMuted}
+                />
+              </AppPressable>
+            </View>
+          ) : null}
+        </View>
+      ) : (
+        <ClosedAffordanceField
+          accessibilityLabel={
+            readOnly ? 'No linked transaction' : 'Link transaction'
+          }
+          disabled={locked}
+          onPress={openSearch}
+        >
+          <FieldAffordanceWell icon="link-outline" side="left" />
+          <View style={pickerSheetStyles.closedValue}>
+            <Text
+              style={[
+                pickerSheetStyles.closedValueText,
+                readOnly && pickerSheetStyles.closedValueMuted,
+              ]}
+              numberOfLines={1}
+            >
+              {readOnly ? 'None' : 'Link transaction'}
+            </Text>
+          </View>
+        </ClosedAffordanceField>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  valueTap: {
-    flex: 1,
-    minWidth: 0,
-  },
-  emptyTap: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    minWidth: 0,
-  },
   trailing: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexShrink: 0,
     gap: space[4],
-    marginLeft: space[8],
+    paddingRight: space[8],
   },
   iconBtn: {
     padding: space[4],
-  },
-  chevronSpacer: {
-    width: 18,
-    marginLeft: space[8],
   },
 });

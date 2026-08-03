@@ -1,9 +1,11 @@
 /**
  * Portal host: children of OverlayPortal must not stay under the call site.
+ * Empty absoluteFill hosts must not mount — they steal form-footer taps on
+ * some Android Fabric builds.
  */
 
 import React from 'react';
-import { Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import renderer, { act } from 'react-test-renderer';
 
 import { OverlayHostProvider, OverlayPortal } from '@/ui/overlay/OverlayHost';
@@ -46,5 +48,64 @@ describe('OverlayHost', () => {
     expect(texts.some((n) => n.props.children === 'inline-fallback')).toBe(
       true,
     );
+  });
+
+  it('does not mount a full-screen host when no portals are open', () => {
+    let tree: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(
+        <OverlayHostProvider>
+          <View testID="app">
+            <Text>app-body</Text>
+          </View>
+        </OverlayHostProvider>,
+      );
+    });
+
+    const views = tree!.root.findAllByType(View);
+    const coveringHost = views.find((v) => {
+      const style = StyleSheet.flatten(v.props.style);
+      if (!style || typeof style !== 'object') return false;
+      // absoluteFillObject / absoluteFill → position absolute + all edges 0
+      return (
+        style.position === 'absolute' &&
+        style.top === 0 &&
+        style.left === 0 &&
+        style.right === 0 &&
+        style.bottom === 0
+      );
+    });
+    expect(coveringHost).toBeUndefined();
+  });
+
+  it('does not wrap open portals in an absoluteFill host (Modal siblings only)', () => {
+    let tree: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(
+        <OverlayHostProvider>
+          <View testID="app">
+            <OverlayPortal>
+              <Text>portaled-body</Text>
+            </OverlayPortal>
+          </View>
+        </OverlayHostProvider>,
+      );
+    });
+
+    const views = tree!.root.findAllByType(View);
+    const coveringHost = views.find((v) => {
+      const style = StyleSheet.flatten(v.props.style);
+      if (!style || typeof style !== 'object') return false;
+      return (
+        style.position === 'absolute' &&
+        style.top === 0 &&
+        style.left === 0 &&
+        style.right === 0 &&
+        style.bottom === 0
+      );
+    });
+    // Portaled Modals create their own native windows; an absoluteFill
+    // wrapper in the main tree steals form-footer taps on Android Fabric.
+    expect(coveringHost).toBeUndefined();
   });
 });

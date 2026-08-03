@@ -708,7 +708,7 @@ function createMemoryDb() {
           kind,
           account_id: null,
           is_system: 1,
-          icon: null,
+          icon: '\u{1F162}',
           sort_order: 0,
           created_at: 't',
           updated_at: 't',

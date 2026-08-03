@@ -27,6 +27,11 @@ type FieldLabelProps = {
   /** Shows a red * after the primary label (before pairLabel / hint). */
   required?: boolean;
   /**
+   * Optional label color override (default muted). e.g. white when a
+   * related control is on (Reconciled checked).
+   */
+  color?: string;
+  /**
    * Optional settings gear on the title line (master pickers on transaction form).
    * Does not affect title→control gap (`marginBottom` on this row only).
    */
@@ -52,13 +57,14 @@ export function FieldLabel({
   hintColor,
   hintBullet = false,
   required = false,
+  color,
   onGearPress,
   gearAccessibilityLabel,
 }: FieldLabelProps) {
   return (
     <View style={styles.row}>
       <View style={styles.titleBlock}>
-        <Text style={styles.label}>{label}</Text>
+        <Text style={[styles.label, color != null && { color }]}>{label}</Text>
         {required ? (
           <Text
             style={styles.required}

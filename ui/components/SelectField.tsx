@@ -42,7 +42,15 @@ type SelectFieldProps = {
   placeholder?: string;
   allowNone?: boolean;
   noneLabel?: string;
+  /**
+   * Form busy / non-interactive + greyed well/value (e.g. while saving).
+   */
   disabled?: boolean;
+  /**
+   * Detail / non-editable: no interaction, but **same value color** as the
+   * form (`fieldStyles.valueText` / textPrimary). Empty placeholder stays muted.
+   */
+  readOnly?: boolean;
   sheetTitle?: string;
   /** Show search when option count ≥ this. */
   searchThreshold?: number;
@@ -74,6 +82,16 @@ type SelectFieldProps = {
    * Allow long master names to wrap (transaction form body). Default single line.
    */
   wrapValue?: boolean;
+  /**
+   * Closed-value text color for the whole label (legacy / simple).
+   * Prefer `valueAccent` when only a trailing part should be coloured.
+   */
+  valueColor?: string;
+  /**
+   * Trailing accent after the selected label (e.g. cashback signed amount).
+   * Renders as ` ·  {text}` in `color` when a value is selected.
+   */
+  valueAccent?: { text: string; color: string };
 };
 
 export function SelectField({
@@ -87,6 +105,7 @@ export function SelectField({
   allowNone = false,
   noneLabel = 'None',
   disabled = false,
+  readOnly = false,
   sheetTitle = 'Choose',
   searchThreshold = 8,
   onGearPress,
@@ -98,10 +117,15 @@ export function SelectField({
   openRequestId,
   hideClosedField = false,
   wrapValue = false,
+  valueColor,
+  valueAccent,
 }: SelectFieldProps) {
   const { height: windowHeight } = useWindowDimensions();
   const [sheetOpen, setSheetOpen] = useState(false);
   const [search, setSearch] = useState('');
+  /** No sheet / no chevron. `disabled` greys; `readOnly` keeps form value color. */
+  const locked = disabled || readOnly;
+  const muteChrome = disabled && !readOnly;
 
   const selected = useMemo(
     () => (value == null ? null : options.find((o) => o.value === value) ?? null),
@@ -122,10 +146,10 @@ export function SelectField({
   }, [filtered.length, allowNone, windowHeight]);
 
   const openSheet = useCallback(() => {
-    if (disabled) return;
+    if (locked) return;
     setSearch('');
     setSheetOpen(true);
-  }, [disabled]);
+  }, [locked]);
 
   const prevOpenRequestId = useRef(openRequestId);
   useEffect(() => {
@@ -143,6 +167,12 @@ export function SelectField({
   const displayText = selected?.label ?? (value == null && allowNone ? noneLabel : null);
   const hasValue = displayText != null;
   const a11yLabel = label || sheetTitle;
+  const a11yValue =
+    hasValue && valueAccent
+      ? `${displayText} · ${valueAccent.text}`
+      : hasValue
+        ? displayText
+        : placeholder;
 
   return (
     <View
@@ -164,42 +194,63 @@ export function SelectField({
           ) : null}
           <AppPressable
             accessibilityRole="button"
-            accessibilityState={{ disabled, expanded: sheetOpen }}
-            accessibilityLabel={
-              hasValue
-                ? `${a11yLabel}: ${displayText}`
-                : `${a11yLabel}: ${placeholder}`
-            }
-            disabled={disabled}
+            accessibilityState={{ disabled: locked, expanded: sheetOpen }}
+            accessibilityLabel={`${a11yLabel}: ${a11yValue}`}
+            disabled={locked}
             onPress={openSheet}
             style={[
               fieldStyles.shell,
+              // One-line min height; grow when value wraps (no maxHeight).
+              wrapValue && styles.shellExpand,
               embedded && styles.fieldEmbedded,
-              disabled &&
+              muteChrome &&
                 (embedded
                   ? styles.fieldEmbeddedDisabled
                   : styles.fieldDisabled),
             ]}
           >
-            <View style={styles.fieldMain}>
-              <Text
-                style={[
-                  fieldStyles.valueTextFlex,
-                  !hasValue && fieldStyles.valueMuted,
-                  disabled && fieldStyles.valueMuted,
-                ]}
-                numberOfLines={wrapValue ? undefined : 1}
-              >
-                {hasValue ? displayText : placeholder}
-              </Text>
+            <View
+              style={[styles.fieldMain, wrapValue && styles.fieldMainExpand]}
+            >
+              {hasValue && valueAccent ? (
+                <Text
+                  style={[
+                    wrapValue
+                      ? fieldStyles.valueTextWrap
+                      : fieldStyles.valueTextFlex,
+                    muteChrome && fieldStyles.valueMuted,
+                    valueColor ? { color: valueColor } : null,
+                  ]}
+                  {...(wrapValue ? null : { numberOfLines: 1 })}
+                >
+                  {displayText}
+                  <Text style={{ color: valueAccent.color }}>
+                    {`  ·  ${valueAccent.text}`}
+                  </Text>
+                </Text>
+              ) : (
+                <Text
+                  style={[
+                    wrapValue
+                      ? fieldStyles.valueTextWrap
+                      : fieldStyles.valueTextFlex,
+                    !hasValue && fieldStyles.valueMuted,
+                    muteChrome && fieldStyles.valueMuted,
+                    hasValue && valueColor ? { color: valueColor } : null,
+                  ]}
+                  {...(wrapValue ? null : { numberOfLines: 1 })}
+                >
+                  {hasValue ? displayText : placeholder}
+                </Text>
+              )}
               {selected?.isCreditCard ? <CreditCardBadge compact /> : null}
             </View>
-            {!disabled ? (
+            {!locked ? (
               <Ionicons
                 name="chevron-down"
                 size={18}
                 color={colors.textMuted}
-                style={styles.chevron}
+                style={[styles.chevron, wrapValue && styles.chevronExpand]}
               />
             ) : null}
           </AppPressable>
@@ -314,6 +365,15 @@ const styles = StyleSheet.create({
     opacity: 1,
     backgroundColor: 'rgba(28, 34, 48, 0.85)',
   },
+  /**
+   * Allow shell height to grow with wrapped value text.
+   * minHeight still comes from fieldStyles.shell (one-line floor).
+   */
+  shellExpand: {
+    alignItems: 'flex-start',
+    height: undefined,
+    maxHeight: undefined,
+  },
   fieldMain: {
     flex: 1,
     flexDirection: 'row',
@@ -321,8 +381,15 @@ const styles = StyleSheet.create({
     gap: space[8],
     minWidth: 0,
   },
+  fieldMainExpand: {
+    alignItems: 'flex-start',
+  },
   chevron: {
     marginLeft: space[8],
+  },
+  /** Keep chevron on the first line when value wraps. */
+  chevronExpand: {
+    marginTop: space[14],
   },
   chevronSpacer: {
     width: 18,
@@ -353,6 +420,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: space[12],
     borderRadius: radii.md,
     marginBottom: space[4],
+    borderWidth: 1,
+    borderColor: colors.strokeStrong,
   },
   sheetRowSelected: {
     backgroundColor: 'rgba(28, 108, 255, 0.32)',
