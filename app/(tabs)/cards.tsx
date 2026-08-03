@@ -137,18 +137,19 @@ export default function CardsHubScreen() {
         >
           <MotionView>
             {accountOptions.length > 1 ? (
-              <SelectField
-                label="Card"
-                sheetTitle="Select card"
-                placeholder="All cards"
-                allowNone
-                noneLabel="All cards"
-                options={accountOptions}
-                value={accountId}
-                onChange={setSelectedAccountId}
-                dense
-                searchThreshold={6}
-              />
+              <View style={styles.cardSelect}>
+                <SelectField
+                  sheetTitle="Select card"
+                  placeholder="All cards"
+                  allowNone
+                  noneLabel="All cards"
+                  options={accountOptions}
+                  value={accountId}
+                  onChange={setSelectedAccountId}
+                  dense
+                  searchThreshold={6}
+                />
+              </View>
             ) : null}
 
             <CardsHubFilterChips
@@ -249,6 +250,10 @@ const styles = StyleSheet.create({
   scroll: {
     paddingHorizontal: 0,
     gap: space[12],
+  },
+  /** Extra gap under card picker before payment chips. */
+  cardSelect: {
+    marginBottom: space[10],
   },
   list: {
     gap: space[12],
