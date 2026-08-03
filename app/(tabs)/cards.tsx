@@ -18,6 +18,7 @@ import { EmptyState } from '@/ui/components/EmptyState';
 import { useTabBarScrollPadding } from '@/ui/components/FloatingTabBar';
 import { Screen } from '@/ui/components/Screen';
 import { Button } from '@/ui/components/Button';
+import { SelectField, type SelectOption } from '@/ui/components/SelectField';
 import { MotionView } from '@/ui/motion';
 import { CardsHubCard } from '@/ui/cards/CardsHubCard';
 import { CardsHubFilterChips } from '@/ui/cards/CardsHubFilterChips';
@@ -40,6 +41,10 @@ export default function CardsHubScreen() {
   const router = useRouter();
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [filterKey, setFilterKey] = useState<CardsHubFilterKey>('all');
+  /** null = all cards (trial account dropdown). */
+  const [selectedAccountId, setSelectedAccountId] = useState<string | null>(
+    null,
+  );
   const {
     active,
     archived,
@@ -51,17 +56,53 @@ export default function CardsHubScreen() {
     reload,
   } = useCardsHub();
 
+  const accountOptions = useMemo((): SelectOption[] => {
+    const opts: SelectOption[] = [];
+    for (const status of active) {
+      opts.push({
+        value: status.hub.accountId,
+        label: status.hub.name,
+        isCreditCard: true,
+      });
+    }
+    for (const status of archived) {
+      opts.push({
+        value: status.hub.accountId,
+        label: `${status.hub.name} (archived)`,
+        isCreditCard: true,
+      });
+    }
+    return opts;
+  }, [active, archived]);
+
+  // Drop stale selection if the card was removed.
+  const accountId =
+    selectedAccountId != null &&
+    accountOptions.some((o) => o.value === selectedAccountId)
+      ? selectedAccountId
+      : null;
+
+  const activeByAccount = useMemo(() => {
+    if (accountId == null) return active;
+    return active.filter((c) => c.hub.accountId === accountId);
+  }, [active, accountId]);
+
+  const archivedByAccount = useMemo(() => {
+    if (accountId == null) return archived;
+    return archived.filter((c) => c.hub.accountId === accountId);
+  }, [archived, accountId]);
+
   const filterChips = useMemo(
-    () => buildCardsHubFilterChips(active),
-    [active],
+    () => buildCardsHubFilterChips(activeByAccount),
+    [activeByAccount],
   );
   const filteredActive = useMemo(
-    () => filterCardsByPaymentStatus(active, filterKey),
-    [active, filterKey],
+    () => filterCardsByPaymentStatus(activeByAccount, filterKey),
+    [activeByAccount, filterKey],
   );
   const filteredArchived = useMemo(
-    () => filterCardsByPaymentStatus(archived, filterKey),
-    [archived, filterKey],
+    () => filterCardsByPaymentStatus(archivedByAccount, filterKey),
+    [archivedByAccount, filterKey],
   );
 
   const empty = !loading && !error && active.length === 0 && archived.length === 0;
@@ -95,17 +136,37 @@ export default function CardsHubScreen() {
           showsVerticalScrollIndicator={false}
         >
           <MotionView>
+            {accountOptions.length > 1 ? (
+              <SelectField
+                label="Card"
+                sheetTitle="Select card"
+                placeholder="All cards"
+                allowNone
+                noneLabel="All cards"
+                options={accountOptions}
+                value={accountId}
+                onChange={setSelectedAccountId}
+                dense
+                searchThreshold={6}
+              />
+            ) : null}
+
             <CardsHubFilterChips
               chips={filterChips}
               selectedKey={filterKey}
               onSelect={setFilterKey}
             />
 
-            {filteredActive.length === 0 && filterKey !== 'all' ? (
+            {filteredActive.length === 0 &&
+            (filterKey !== 'all' || accountId != null) ? (
               <EmptyState
                 icon="filter-outline"
                 title="No cards in this filter"
-                body="Try All, or another payment status."
+                body={
+                  accountId != null
+                    ? 'Try All cards, or another payment status.'
+                    : 'Try All, or another payment status.'
+                }
               />
             ) : (
               <View style={styles.list}>
@@ -129,7 +190,7 @@ export default function CardsHubScreen() {
               </View>
             )}
 
-            {archived.length > 0 &&
+            {archivedByAccount.length > 0 &&
             (filterKey === 'all' || filteredArchived.length > 0) ? (
               <View style={styles.archiveSection}>
                 <AppPressable
@@ -145,7 +206,7 @@ export default function CardsHubScreen() {
                     <Text style={styles.archiveCount}>
                       ·{' '}
                       {filterKey === 'all'
-                        ? archived.length
+                        ? archivedByAccount.length
                         : filteredArchived.length}
                     </Text>
                   </Text>
