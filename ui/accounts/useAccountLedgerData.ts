@@ -27,10 +27,12 @@ import {
 } from '@/domain/money';
 import {
   getAccountLedger,
+  getPaintEpoch,
   invalidateAccountLedgerMemoryCache,
   openAppDatabase,
   readAccountLedgerMemoryCache,
   readAccountLedgerPresentationCache,
+  withPaintLoadTiming,
   writeAccountLedgerMemoryCache,
   writeAccountLedgerPresentationCache,
   type AccountLedger,
@@ -170,51 +172,72 @@ export function useAccountLedgerData(accountId: string | undefined) {
     }
     beginSoftLoad(accountId);
     setError(null);
+    const maxAttempts = 3;
     try {
-      const db = await openAppDatabase();
-      const [result, profile] = await Promise.all([
-        getAccountLedger(db, userId, accountId),
-        getUserProfile(db, userId),
-      ]);
+      for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        const epoch = getPaintEpoch();
+        const outcome = await withPaintLoadTiming(
+          `account-ledger:${accountId}`,
+          async () => {
+            const db = await openAppDatabase();
+            const [result, profile] = await Promise.all([
+              getAccountLedger(db, userId, accountId),
+              getUserProfile(db, userId),
+            ]);
 
-      // Prefer applying after transitions (same idea as Settings snapshot).
-      await new Promise<void>((resolve) => {
-        InteractionManager.runAfterInteractions(() => resolve());
-      });
+            // Prefer applying after transitions (same idea as Settings snapshot).
+            await new Promise<void>((resolve) => {
+              InteractionManager.runAfterInteractions(() => resolve());
+            });
 
-      if (!result) {
-        setError('Account not found.');
-        setLedger(null);
-        clearSoftPainted();
-        invalidateAccountLedgerMemoryCache(userId, [accountId]);
-      } else {
-        const presentation: Presentation = profile
-          ? {
-              currencySymbol: profile.currencySymbol,
-              dateDisplayFormat: profile.dateDisplayFormat,
-              amountDisplayFormat: profile.amountDisplayFormat,
-              fyStartMonth: profile.fyStartMonth ?? DEFAULT_FY_START_MONTH,
+            if (getPaintEpoch() !== epoch) return 'retry' as const;
+
+            if (!result) {
+              setError('Account not found.');
+              setLedger(null);
+              clearSoftPainted();
+              invalidateAccountLedgerMemoryCache(userId, [accountId]);
+              return 'done' as const;
             }
-          : presentationFromPaint(
-              readAccountLedgerMemoryCache(userId, accountId),
+
+            const presentation: Presentation = profile
+              ? {
+                  currencySymbol: profile.currencySymbol,
+                  dateDisplayFormat: profile.dateDisplayFormat,
+                  amountDisplayFormat: profile.amountDisplayFormat,
+                  fyStartMonth: profile.fyStartMonth ?? DEFAULT_FY_START_MONTH,
+                }
+              : presentationFromPaint(
+                  readAccountLedgerMemoryCache(userId, accountId),
+                  userId,
+                );
+
+            const wrote = writeAccountLedgerMemoryCache(
               userId,
+              accountId,
+              {
+                ledger: result,
+                ...presentation,
+              },
+              epoch,
             );
+            if (!wrote) return 'retry' as const;
 
-        writeAccountLedgerMemoryCache(userId, accountId, {
-          ledger: result,
-          ...presentation,
-        });
-        writeAccountLedgerPresentationCache(userId, presentation);
+            writeAccountLedgerPresentationCache(userId, presentation);
 
-        setLedger(result);
-        applyPresentation(
-          presentation,
-          setCurrencySymbol,
-          setDateDisplayFormat,
-          setAmountDisplayFormat,
-          setFyStartMonth,
+            setLedger(result);
+            applyPresentation(
+              presentation,
+              setCurrencySymbol,
+              setDateDisplayFormat,
+              setAmountDisplayFormat,
+              setFyStartMonth,
+            );
+            markSoftPainted(accountId);
+            return 'done' as const;
+          },
         );
-        markSoftPainted(accountId);
+        if (outcome === 'done') break;
       }
     } catch (e) {
       // Keep last painted ledger if any — blanking mid-refresh is worse.

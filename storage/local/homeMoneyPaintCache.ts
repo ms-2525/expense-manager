@@ -9,6 +9,7 @@ import type { AmountDisplayFormat } from '@/domain/money';
 
 import type { Account } from './accounts';
 import type { AccountTypeRow } from './accountTypes';
+import { getPaintEpoch } from './paintEpoch';
 import type { AccountPeriodStatLine } from './transactions';
 
 export type HomeMoneyPaintCache = {
@@ -36,12 +37,22 @@ export function readHomeMoneyPaintCache(
   return paintByUser.get(userId) ?? null;
 }
 
+/**
+ * Store paint. When `expectedEpoch` is set, no-op if generation advanced
+ * (stale revalidate after a write).
+ * @returns true if stored
+ */
 export function writeHomeMoneyPaintCache(
   userId: string,
   paint: HomeMoneyPaintCache,
-): void {
-  if (!userId.trim()) return;
+  expectedEpoch?: number,
+): boolean {
+  if (!userId.trim()) return false;
+  if (expectedEpoch !== undefined && expectedEpoch !== getPaintEpoch()) {
+    return false;
+  }
   paintByUser.set(userId, paint);
+  return true;
 }
 
 /** Home is whole-book money; any account touch drops the snapshot. */

@@ -8,6 +8,8 @@ import type { CreditCardStatusResult } from '@/domain/creditCardStatus';
 import type { DateDisplayFormat } from '@/domain/dates';
 import type { AmountDisplayFormat } from '@/domain/money';
 
+import { getPaintEpoch } from './paintEpoch';
+
 export type CardsHubPaintCache = {
   active: CreditCardStatusResult[];
   archived: CreditCardStatusResult[];
@@ -25,12 +27,21 @@ export function readCardsHubPaintCache(
   return paintByUser.get(userId) ?? null;
 }
 
+/**
+ * Store paint. When `expectedEpoch` is set, no-op if generation advanced.
+ * @returns true if stored
+ */
 export function writeCardsHubPaintCache(
   userId: string,
   paint: CardsHubPaintCache,
-): void {
-  if (!userId.trim()) return;
+  expectedEpoch?: number,
+): boolean {
+  if (!userId.trim()) return false;
+  if (expectedEpoch !== undefined && expectedEpoch !== getPaintEpoch()) {
+    return false;
+  }
   paintByUser.set(userId, paint);
+  return true;
 }
 
 /**

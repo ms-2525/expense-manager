@@ -1,6 +1,7 @@
 /**
  * Global recent transactions tab — day-sectioned list matching account ledger
  * chrome (Option E), with account labels on cards and no running balance.
+ * Soft-paints last session list; always revalidates on focus (epoch-safe).
  */
 
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
@@ -23,8 +24,11 @@ import {
   type AmountDisplayFormat,
 } from '@/domain/money';
 import {
+  getPaintEpoch,
   listGlobalRecentTransactions,
   openAppDatabase,
+  readGlobalRecentPaintCache,
+  writeGlobalRecentPaintCache,
   type GlobalRecentTransaction,
 } from '@/storage/local';
 import { getUserProfile } from '@/storage/local/profile';
@@ -36,7 +40,10 @@ import {
 import { EmptyState } from '@/ui/components/EmptyState';
 import { useTabBarScrollPadding } from '@/ui/components/FloatingTabBar';
 import { buildDaySections } from '@/ui/components/ledgerDaySections';
-import { LedgerDaySectionList, LedgerDaySectionListEmpty } from '@/ui/components/LedgerDaySectionList';
+import {
+  LedgerDaySectionList,
+  LedgerDaySectionListEmpty,
+} from '@/ui/components/LedgerDaySectionList';
 import { LedgerLoadNextButton } from '@/ui/components/LedgerLoadNextButton';
 import { RECENT_TXN_PAGE_SIZE } from '@/ui/components/recentTxnPaging';
 import { Screen } from '@/ui/components/Screen';
@@ -62,17 +69,31 @@ export default function TransactionsTabScreen() {
   const { userId } = useDataMode();
   const tabBarScrollPad = useTabBarScrollPadding();
 
-  const [rows, setRows] = useState<GlobalRecentTransaction[]>([]);
-  const [currencySymbol, setCurrencySymbol] = useState('₹');
+  const paintOnMount = userId ? readGlobalRecentPaintCache(userId) : null;
+
+  const [rows, setRows] = useState<GlobalRecentTransaction[]>(
+    () => paintOnMount?.rows ?? [],
+  );
+  const [currencySymbol, setCurrencySymbol] = useState(
+    () => paintOnMount?.currencySymbol ?? '₹',
+  );
   const [amountDisplayFormat, setAmountDisplayFormat] =
-    useState<AmountDisplayFormat>(DEFAULT_AMOUNT_DISPLAY_FORMAT);
+    useState<AmountDisplayFormat>(
+      () => paintOnMount?.amountDisplayFormat ?? DEFAULT_AMOUNT_DISPLAY_FORMAT,
+    );
   const [dateDisplayFormat, setDateDisplayFormat] =
-    useState<DateDisplayFormat>(DEFAULT_DATE_DISPLAY_FORMAT);
+    useState<DateDisplayFormat>(
+      () => paintOnMount?.dateDisplayFormat ?? DEFAULT_DATE_DISPLAY_FORMAT,
+    );
   const { loading, setLoading, beginSoftLoad, markSoftPainted } =
-    useSoftRefreshLoading();
+    useSoftRefreshLoading(paintOnMount == null);
   const [error, setError] = useState<string | null>(null);
-  const [limit, setLimit] = useState(RECENT_TXN_PAGE_SIZE);
-  const [hasMore, setHasMore] = useState(false);
+  const [limit, setLimit] = useState(
+    () => paintOnMount?.limit ?? RECENT_TXN_PAGE_SIZE,
+  );
+  const [hasMore, setHasMore] = useState(
+    () => paintOnMount?.hasMore ?? false,
+  );
 
   const load = useCallback(async () => {
     if (!userId) {
@@ -82,20 +103,49 @@ export default function TransactionsTabScreen() {
     }
     beginSoftLoad(GLOBAL_TXN_PAINT_KEY);
     setError(null);
+
+    const maxAttempts = 3;
     try {
-      const db = await openAppDatabase();
-      const [profile, list] = await Promise.all([
-        getUserProfile(db, userId),
-        listGlobalRecentTransactions(db, userId, { limit: limit + 1 }),
-      ]);
-      if (profile) {
-        setCurrencySymbol(profile.currencySymbol);
-        setAmountDisplayFormat(profile.amountDisplayFormat);
-        setDateDisplayFormat(profile.dateDisplayFormat);
+      for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        const epoch = getPaintEpoch();
+        const db = await openAppDatabase();
+        const [profile, list] = await Promise.all([
+          getUserProfile(db, userId),
+          listGlobalRecentTransactions(db, userId, { limit: limit + 1 }),
+        ]);
+        if (getPaintEpoch() !== epoch) continue;
+
+        const nextCurrency = profile?.currencySymbol ?? currencySymbol;
+        const nextAmount =
+          profile?.amountDisplayFormat ?? amountDisplayFormat;
+        const nextDate = profile?.dateDisplayFormat ?? dateDisplayFormat;
+        const nextHasMore = list.length > limit;
+        const nextRows = list.slice(0, limit);
+
+        const wrote = writeGlobalRecentPaintCache(
+          userId,
+          {
+            rows: nextRows,
+            limit,
+            hasMore: nextHasMore,
+            currencySymbol: nextCurrency,
+            dateDisplayFormat: nextDate,
+            amountDisplayFormat: nextAmount,
+          },
+          epoch,
+        );
+        if (!wrote) continue;
+
+        if (profile) {
+          setCurrencySymbol(profile.currencySymbol);
+          setAmountDisplayFormat(profile.amountDisplayFormat);
+          setDateDisplayFormat(profile.dateDisplayFormat);
+        }
+        setHasMore(nextHasMore);
+        setRows(nextRows);
+        markSoftPainted(GLOBAL_TXN_PAINT_KEY);
+        break;
       }
-      setHasMore(list.length > limit);
-      setRows(list.slice(0, limit));
-      markSoftPainted(GLOBAL_TXN_PAINT_KEY);
     } catch (e) {
       setError(
         e instanceof Error ? e.message : 'Could not load transactions.',
@@ -103,7 +153,16 @@ export default function TransactionsTabScreen() {
     } finally {
       setLoading(false);
     }
-  }, [userId, limit, beginSoftLoad, markSoftPainted, setLoading]);
+  }, [
+    userId,
+    limit,
+    currencySymbol,
+    amountDisplayFormat,
+    dateDisplayFormat,
+    beginSoftLoad,
+    markSoftPainted,
+    setLoading,
+  ]);
 
   useFocusEffect(
     useCallback(() => {

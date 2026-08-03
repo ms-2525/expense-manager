@@ -26,12 +26,14 @@ import {
   type FormattedMoney,
 } from '@/domain/money';
 import {
+  getPaintEpoch,
   loadCreditCardStatementContext,
   mapAccountToStatusInput,
   mapTxToStatusInput,
   openAppDatabase,
   readAccountLedgerMemoryCache,
   readAccountLedgerPresentationCache,
+  withPaintLoadTiming,
   writeAccountLedgerMemoryCache,
   writeAccountLedgerPresentationCache,
   type AccountLedger,
@@ -133,52 +135,71 @@ export function useCardStatementData(
 
     beginSoftLoad(accountId);
     setError(null);
+    const maxAttempts = 3;
     try {
-      const db = await openAppDatabase();
-      // One coordinated walk: ledger presentation + status from same txs.
-      const result = await loadCreditCardStatementContext(
-        db,
-        userId,
-        accountId,
-      );
+      for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        const epoch = getPaintEpoch();
+        const outcome = await withPaintLoadTiming(
+          `card-statement:${accountId}`,
+          async () => {
+            const db = await openAppDatabase();
+            // One coordinated walk: ledger presentation + status from same txs.
+            const result = await loadCreditCardStatementContext(
+              db,
+              userId,
+              accountId,
+            );
 
-      await new Promise<void>((resolve) => {
-        InteractionManager.runAfterInteractions(() => resolve());
-      });
+            await new Promise<void>((resolve) => {
+              InteractionManager.runAfterInteractions(() => resolve());
+            });
 
-      if (!result) {
-        setLedger(null);
-        setStatus(null);
-        setNotFound(true);
-        clearSoftPainted();
-        setLoading(false);
-        return;
+            if (getPaintEpoch() !== epoch) return 'retry' as const;
+
+            if (!result) {
+              setLedger(null);
+              setStatus(null);
+              setNotFound(true);
+              clearSoftPainted();
+              return 'done' as const;
+            }
+
+            const priorPresentation = readAccountLedgerPresentationCache(userId);
+            const presentation = {
+              currencySymbol: result.currencySymbol,
+              dateDisplayFormat: result.dateDisplayFormat,
+              amountDisplayFormat: result.amountDisplayFormat,
+              fyStartMonth:
+                priorPresentation?.fyStartMonth ?? DEFAULT_FY_START_MONTH,
+            };
+
+            const wrote = writeAccountLedgerMemoryCache(
+              userId,
+              accountId,
+              {
+                ledger: result.ledger,
+                ...presentation,
+              },
+              epoch,
+            );
+            if (!wrote) return 'retry' as const;
+
+            writeAccountLedgerPresentationCache(userId, presentation);
+
+            setLedger(result.ledger);
+            setStatus(result.status);
+            setCurrencySymbol(result.currencySymbol);
+            setDateDisplayFormat(result.dateDisplayFormat);
+            setAmountDisplayFormat(result.amountDisplayFormat);
+            setTodayIso(result.todayIso);
+            setNotFound(false);
+            setError(null);
+            markSoftPainted(accountId);
+            return 'done' as const;
+          },
+        );
+        if (outcome === 'done') break;
       }
-
-      const priorPresentation = readAccountLedgerPresentationCache(userId);
-      const presentation = {
-        currencySymbol: result.currencySymbol,
-        dateDisplayFormat: result.dateDisplayFormat,
-        amountDisplayFormat: result.amountDisplayFormat,
-        fyStartMonth:
-          priorPresentation?.fyStartMonth ?? DEFAULT_FY_START_MONTH,
-      };
-
-      writeAccountLedgerMemoryCache(userId, accountId, {
-        ledger: result.ledger,
-        ...presentation,
-      });
-      writeAccountLedgerPresentationCache(userId, presentation);
-
-      setLedger(result.ledger);
-      setStatus(result.status);
-      setCurrencySymbol(result.currencySymbol);
-      setDateDisplayFormat(result.dateDisplayFormat);
-      setAmountDisplayFormat(result.amountDisplayFormat);
-      setTodayIso(result.todayIso);
-      setNotFound(false);
-      setError(null);
-      markSoftPainted(accountId);
       setLoading(false);
     } catch (e) {
       setLoading(false);

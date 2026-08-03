@@ -2,15 +2,18 @@
  * Shared paint invalidation seam.
  *
  * All money/books write paths call here so in-memory paints (ledger, Home,
- * Cards, …) never stick as permanent truth after a write. Soft paint is OK;
- * stale-after-write is a ship blocker.
+ * Cards, global recent, …) never stick as permanent truth after a write.
+ * Soft paint is OK; stale-after-write is a ship blocker.
  *
  * Write-entry inventory (keep this list current when adding write paths):
  * - transactions.create / update / delete (covers SMS save + recurring accept)
- * - accounts.update / delete
+ * - accounts.create / update / delete
  * - wipeAllLocalUserData (full local wipe)
  * - commitRestore (full backup replace)
  * - commitImport (Excel bulk transaction insert)
+ *
+ * Each invalidate/clear bumps the paint generation epoch so in-flight
+ * revalidates cannot write pre-write snapshots back into session paint.
  *
  * UI hooks only seed paints and revalidate on focus; they do not invent
  * their own invalidate APIs for write paths.
@@ -25,9 +28,14 @@ import {
   invalidateCardsHubPaintCache,
 } from './cardsHubPaintCache';
 import {
+  clearGlobalRecentPaintCache,
+  invalidateGlobalRecentPaintCache,
+} from './globalRecentPaintCache';
+import {
   clearHomeMoneyPaintCache,
   invalidateHomeMoneyPaintCache,
 } from './homeMoneyPaintCache';
+import { bumpPaintEpoch } from './paintEpoch';
 
 function normalizeAccountIds(
   accountIds: readonly (string | null | undefined)[],
@@ -54,16 +62,20 @@ export function invalidatePaintsForAccounts(
   const ids = normalizeAccountIds(accountIds);
   if (!userId.trim() || ids.length === 0) return;
 
+  bumpPaintEpoch();
   invalidateAccountLedgerMemoryCache(userId, ids);
   invalidateHomeMoneyPaintCache(userId);
   invalidateCardsHubPaintCache(userId, ids);
+  invalidateGlobalRecentPaintCache(userId);
 }
 
 /**
  * Drop every in-memory paint (wipe / full restore / bulk books replace).
  */
 export function clearAllPaints(): void {
+  bumpPaintEpoch();
   clearAccountLedgerMemoryCache();
   clearHomeMoneyPaintCache();
   clearCardsHubPaintCache();
+  clearGlobalRecentPaintCache();
 }

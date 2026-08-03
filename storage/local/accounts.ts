@@ -327,6 +327,8 @@ export async function createAccount(
   if (!created) {
     throw new Error('Account was not saved. Please try again.');
   }
+  // Home / Cards / global list must not soft-paint without this account.
+  invalidatePaintsForAccounts(userId, [id]);
   return created;
 }
 

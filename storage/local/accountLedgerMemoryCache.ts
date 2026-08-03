@@ -8,6 +8,7 @@
 import type { DateDisplayFormat } from '@/domain/dates';
 import type { AmountDisplayFormat } from '@/domain/money';
 
+import { getPaintEpoch } from './paintEpoch';
 import type { AccountLedger } from './transactions';
 
 export type AccountLedgerPaintCache = {
@@ -37,11 +38,19 @@ export function readAccountLedgerMemoryCache(
   return paintByKey.get(cacheKey(userId, accountId)) ?? null;
 }
 
+/**
+ * Store ledger paint. When `expectedEpoch` is set, no-op if generation advanced.
+ * @returns true if stored
+ */
 export function writeAccountLedgerMemoryCache(
   userId: string,
   accountId: string,
   paint: AccountLedgerPaintCache,
-): void {
+  expectedEpoch?: number,
+): boolean {
+  if (expectedEpoch !== undefined && expectedEpoch !== getPaintEpoch()) {
+    return false;
+  }
   paintByKey.set(cacheKey(userId, accountId), paint);
   presentationByUser.set(userId, {
     currencySymbol: paint.currencySymbol,
@@ -49,6 +58,7 @@ export function writeAccountLedgerMemoryCache(
     amountDisplayFormat: paint.amountDisplayFormat,
     fyStartMonth: paint.fyStartMonth,
   });
+  return true;
 }
 
 /** Profile-only presentation (no ledger) — e.g. after any successful profile fetch. */

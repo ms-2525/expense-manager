@@ -19,10 +19,12 @@ import {
   type AmountDisplayFormat,
 } from '@/domain/money';
 import {
+  getPaintEpoch,
   loadCreditCardStatusForAccount,
   loadCreditCardStatusList,
   openAppDatabase,
   readCardsHubPaintCache,
+  withPaintLoadTiming,
   writeCardsHubPaintCache,
   type CardsHubPaintCache,
 } from '@/storage/local';
@@ -93,30 +95,44 @@ export function useCardsHub(): CardsHubData {
       if (paint) return hubFromPaint(paint);
       return { ...s, loading: true, error: null };
     });
+    const maxAttempts = 3;
     try {
-      const db = await openAppDatabase();
-      const result = await loadCreditCardStatusList(db, userId);
-      const active = result.cards.filter((c) => !c.hub.archived);
-      const archived = result.cards.filter((c) => c.hub.archived);
-      const next = {
-        active,
-        archived,
-        currencySymbol: result.currencySymbol,
-        dateDisplayFormat: result.dateDisplayFormat,
-        amountDisplayFormat: result.amountDisplayFormat,
-        todayIso: result.todayIso,
-        loading: false,
-        error: null,
-      };
-      writeCardsHubPaintCache(userId, {
-        active: next.active,
-        archived: next.archived,
-        currencySymbol: next.currencySymbol,
-        dateDisplayFormat: next.dateDisplayFormat,
-        amountDisplayFormat: next.amountDisplayFormat,
-        todayIso: next.todayIso,
-      });
-      setState(next);
+      for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        const epoch = getPaintEpoch();
+        const applied = await withPaintLoadTiming('cards-hub', async () => {
+          const db = await openAppDatabase();
+          const result = await loadCreditCardStatusList(db, userId);
+          if (getPaintEpoch() !== epoch) return false;
+          const active = result.cards.filter((c) => !c.hub.archived);
+          const archived = result.cards.filter((c) => c.hub.archived);
+          const next = {
+            active,
+            archived,
+            currencySymbol: result.currencySymbol,
+            dateDisplayFormat: result.dateDisplayFormat,
+            amountDisplayFormat: result.amountDisplayFormat,
+            todayIso: result.todayIso,
+            loading: false,
+            error: null,
+          };
+          const wrote = writeCardsHubPaintCache(
+            userId,
+            {
+              active: next.active,
+              archived: next.archived,
+              currencySymbol: next.currencySymbol,
+              dateDisplayFormat: next.dateDisplayFormat,
+              amountDisplayFormat: next.amountDisplayFormat,
+              todayIso: next.todayIso,
+            },
+            epoch,
+          );
+          if (!wrote) return false;
+          setState(next);
+          return true;
+        });
+        if (applied) return;
+      }
     } catch (e) {
       setState((s) => ({
         ...s,

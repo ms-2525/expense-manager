@@ -17,6 +17,13 @@ import {
   writeHomeMoneyPaintCache,
 } from '../homeMoneyPaintCache';
 import {
+  clearGlobalRecentPaintCache,
+  globalRecentPaintCacheSizeForTests,
+  readGlobalRecentPaintCache,
+  writeGlobalRecentPaintCache,
+} from '../globalRecentPaintCache';
+import { resetPaintEpochForTests } from '../paintEpoch';
+import {
   clearAllPaints,
   invalidatePaintsForAccounts,
 } from '../paintInvalidation';
@@ -28,20 +35,35 @@ function stubLedger(accountId: string): AccountLedger {
       id: accountId,
       userId: 'u1',
       name: 'Test',
-      accountTypeId: 't1',
+      type: 'Bank',
       isCreditCard: false,
       openingBalanceMinor: 0,
-      includeInTotal: true,
-      sortOrder: 0,
+      openingAsOfDate: '2020-01-01',
+      creditLimitMinor: null,
+      billingCycleDay: null,
+      paymentDueDay: null,
+      colorHex: null,
       icon: null,
-      archived: false,
+      sortOrder: 0,
+      isArchived: false,
       createdAt: '',
       updatedAt: '',
-    } as unknown as AccountLedger['account'],
+    },
     lines: [],
     currentBalanceMinor: 100,
     openingBalanceMinor: 0,
   };
+}
+
+function seedGlobal(userId: string) {
+  writeGlobalRecentPaintCache(userId, {
+    rows: [],
+    limit: 20,
+    hasMore: false,
+    currencySymbol: '₹',
+    dateDisplayFormat: 'DD-MM-YYYY',
+    amountDisplayFormat: 'indian',
+  });
 }
 
 function seedLedger(userId: string, accountId: string) {
@@ -84,6 +106,7 @@ function seedCards(userId: string) {
 describe('paintInvalidation', () => {
   beforeEach(() => {
     clearAllPaints();
+    resetPaintEpochForTests();
   });
 
   it('invalidatePaintsForAccounts drops ledger for listed accounts only', () => {
@@ -118,22 +141,34 @@ describe('paintInvalidation', () => {
     expect(readAccountLedgerMemoryCache('u1', 'to')).toBeNull();
   });
 
-  it('clearAllPaints empties ledger, Home, and Cards paints', () => {
+  it('clearAllPaints empties ledger, Home, Cards, and global recent paints', () => {
     seedLedger('u1', 'a1');
     seedHome('u1');
     seedCards('u1');
+    seedGlobal('u1');
     expect(accountLedgerMemoryCacheSizeForTests()).toBe(1);
     expect(homeMoneyPaintCacheSizeForTests()).toBe(1);
     expect(cardsHubPaintCacheSizeForTests()).toBe(1);
+    expect(globalRecentPaintCacheSizeForTests()).toBe(1);
 
     clearAllPaints();
 
     expect(accountLedgerMemoryCacheSizeForTests()).toBe(0);
     expect(homeMoneyPaintCacheSizeForTests()).toBe(0);
     expect(cardsHubPaintCacheSizeForTests()).toBe(0);
+    expect(globalRecentPaintCacheSizeForTests()).toBe(0);
     expect(readAccountLedgerMemoryCache('u1', 'a1')).toBeNull();
     expect(readHomeMoneyPaintCache('u1')).toBeNull();
     expect(readCardsHubPaintCache('u1')).toBeNull();
+    expect(readGlobalRecentPaintCache('u1')).toBeNull();
+  });
+
+  it('invalidatePaintsForAccounts drops global recent paint for that user', () => {
+    seedGlobal('u1');
+    seedGlobal('u2');
+    invalidatePaintsForAccounts('u1', ['a1']);
+    expect(readGlobalRecentPaintCache('u1')).toBeNull();
+    expect(readGlobalRecentPaintCache('u2')).not.toBeNull();
   });
 
   it('no-ops on empty account list without clearing other users', () => {
@@ -164,4 +199,6 @@ afterAll(() => {
   clearAccountLedgerMemoryCache();
   clearHomeMoneyPaintCache();
   clearCardsHubPaintCache();
+  clearGlobalRecentPaintCache();
+  resetPaintEpochForTests();
 });

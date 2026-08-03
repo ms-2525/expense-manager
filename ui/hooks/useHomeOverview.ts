@@ -32,12 +32,14 @@ import {
   type AccountTypeGroup,
 } from '@/domain/accounts';
 import {
+  getPaintEpoch,
   listAccountTypes,
   listAccounts,
   listHomeAccountMoneyData,
   openAppDatabase,
   readHomeMoneyPaintCache,
   updateHomePeriod,
+  withPaintLoadTiming,
   writeHomeMoneyPaintCache,
   type Account,
   type AccountTypeRow,
@@ -191,66 +193,85 @@ export function useHomeOverview() {
       if (paint) return stateFromPaint(paint);
       return { ...s, loading: true, error: null };
     });
+
+    const maxAttempts = 3;
     try {
-      const db = await openAppDatabase();
-      const [accounts, accountTypes, profile] = await Promise.all([
-        listAccounts(db, userId),
-        listAccountTypes(db, userId),
-        getUserProfile(db, userId),
-      ]);
-      // Slim money projection: balances + period stats + last-txn dates.
-      const { balancesById, periodStatLines, lastTxnDateById } =
-        await listHomeAccountMoneyData(db, userId, accounts);
-      const fyStartMonth = profile?.fyStartMonth ?? DEFAULT_FY_START_MONTH;
-      const dataBounds = resolveHomePeriodDataBounds({
-        openingAsOfDates: accounts.map((a) => a.openingAsOfDate),
-        transactionDates: periodStatLines.map((l) => l.transactionDate),
-        todayIso: todayIsoLocal(),
-      });
-      setState((s) => {
-        // Keep user period if they already picked one (even before first load finished).
-        const rawPeriod =
-          periodTouchedRef.current || s.hasLoadedOnce
-            ? s.period
-            : (profile?.homePeriod ?? defaultHomePeriodState());
-        const period = clampHomePeriodStateToBounds(
-          rawPeriod,
-          dataBounds,
-          fyStartMonth,
-        );
-        const next: HomeOverviewState = {
-          accounts,
-          accountTypes,
-          groupAccountsByType: profile?.groupAccountsByType ?? false,
-          lastTxnById: lastTxnDateById,
-          balancesById,
-          periodStatLines,
-          currencySymbol: profile?.currencySymbol ?? '₹',
-          dateDisplayFormat:
-            profile?.dateDisplayFormat ?? DEFAULT_DATE_DISPLAY_FORMAT,
-          amountDisplayFormat:
-            profile?.amountDisplayFormat ?? DEFAULT_AMOUNT_DISPLAY_FORMAT,
-          fyStartMonth,
-          period,
-          loading: false,
-          hasLoadedOnce: true,
-          error: null,
-        };
-        writeHomeMoneyPaintCache(userId, {
-          accounts: next.accounts,
-          accountTypes: next.accountTypes,
-          groupAccountsByType: next.groupAccountsByType,
-          balancesById: next.balancesById,
-          periodStatLines: next.periodStatLines,
-          lastTxnById: next.lastTxnById,
-          currencySymbol: next.currencySymbol,
-          dateDisplayFormat: next.dateDisplayFormat,
-          amountDisplayFormat: next.amountDisplayFormat,
-          fyStartMonth: next.fyStartMonth,
-          period: next.period,
+      for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        const epoch = getPaintEpoch();
+        const applied = await withPaintLoadTiming('home-overview', async () => {
+          const db = await openAppDatabase();
+          const [accounts, accountTypes, profile] = await Promise.all([
+            listAccounts(db, userId),
+            listAccountTypes(db, userId),
+            getUserProfile(db, userId),
+          ]);
+          // Slim money projection: balances + period stats + last-txn dates.
+          const { balancesById, periodStatLines, lastTxnDateById } =
+            await listHomeAccountMoneyData(db, userId, accounts);
+          const fyStartMonth = profile?.fyStartMonth ?? DEFAULT_FY_START_MONTH;
+          const dataBounds = resolveHomePeriodDataBounds({
+            openingAsOfDates: accounts.map((a) => a.openingAsOfDate),
+            transactionDates: periodStatLines.map((l) => l.transactionDate),
+            todayIso: todayIsoLocal(),
+          });
+
+          // Epoch advanced mid-flight — do not apply pre-write books.
+          if (getPaintEpoch() !== epoch) return false;
+
+          let wrote = false;
+          setState((s) => {
+            const rawPeriod =
+              periodTouchedRef.current || s.hasLoadedOnce
+                ? s.period
+                : (profile?.homePeriod ?? defaultHomePeriodState());
+            const period = clampHomePeriodStateToBounds(
+              rawPeriod,
+              dataBounds,
+              fyStartMonth,
+            );
+            const next: HomeOverviewState = {
+              accounts,
+              accountTypes,
+              groupAccountsByType: profile?.groupAccountsByType ?? false,
+              lastTxnById: lastTxnDateById,
+              balancesById,
+              periodStatLines,
+              currencySymbol: profile?.currencySymbol ?? '₹',
+              dateDisplayFormat:
+                profile?.dateDisplayFormat ?? DEFAULT_DATE_DISPLAY_FORMAT,
+              amountDisplayFormat:
+                profile?.amountDisplayFormat ?? DEFAULT_AMOUNT_DISPLAY_FORMAT,
+              fyStartMonth,
+              period,
+              loading: false,
+              hasLoadedOnce: true,
+              error: null,
+            };
+            wrote = writeHomeMoneyPaintCache(
+              userId,
+              {
+                accounts: next.accounts,
+                accountTypes: next.accountTypes,
+                groupAccountsByType: next.groupAccountsByType,
+                balancesById: next.balancesById,
+                periodStatLines: next.periodStatLines,
+                lastTxnById: next.lastTxnById,
+                currencySymbol: next.currencySymbol,
+                dateDisplayFormat: next.dateDisplayFormat,
+                amountDisplayFormat: next.amountDisplayFormat,
+                fyStartMonth: next.fyStartMonth,
+                period: next.period,
+              },
+              epoch,
+            );
+            // Refuse: keep prior settled UI; outer loop retries revalidate.
+            if (!wrote) return s;
+            return next;
+          });
+          return wrote;
         });
-        return next;
-      });
+        if (applied) return;
+      }
     } catch (e) {
       setState((s) => ({
         ...s,

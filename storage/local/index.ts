@@ -242,6 +242,24 @@ export {
   type CardsHubPaintCache,
 } from './cardsHubPaintCache';
 export {
+  readGlobalRecentPaintCache,
+  writeGlobalRecentPaintCache,
+  invalidateGlobalRecentPaintCache,
+  clearGlobalRecentPaintCache,
+  type GlobalRecentPaintCache,
+} from './globalRecentPaintCache';
+export {
+  getPaintEpoch,
+  bumpPaintEpoch,
+  isPaintEpochCurrent,
+  resetPaintEpochForTests,
+} from './paintEpoch';
+export {
+  setPaintLoadTimingEnabled,
+  isPaintLoadTimingEnabled,
+  withPaintLoadTiming,
+} from './paintLoadTiming';
+export {
   invalidatePaintsForAccounts,
   clearAllPaints,
 } from './paintInvalidation';
