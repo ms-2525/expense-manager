@@ -352,6 +352,12 @@ export const layout = {
   extraBottomPadding: 5,
   /** Left/right gap from the phone edge (Screen default, forms, ledger bleed). */
   screenHorizontalPadding: space[12],
+  /**
+   * Equal gap on both sides of a page title in the header bar:
+   * back control → title, and title → trailing actions.
+   * Title shrinks to fit inside the remaining middle width.
+   */
+  headerTitleSideGap: space[10],
   /** Width of calendar/clock wells on DateField + TimeField. */
   fieldAffordanceWidth: 42,
   /** Horizontal padding inside form field value areas. */

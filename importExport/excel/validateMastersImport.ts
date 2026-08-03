@@ -12,6 +12,11 @@ import {
 import { parsePercentToBp } from '@/domain/money';
 import { normalizeMasterIcon } from '@/storage/local/normalizeMasterIcon';
 
+import {
+  excelHeaderIndexMap,
+  excelHeaderKey,
+  missingExcelHeaders,
+} from './headers';
 import type { ImportRowError } from './types';
 import {
   CASHBACK_RATES_HEADERS,
@@ -107,21 +112,12 @@ function cellStr(v: unknown): string {
   return String(v).trim();
 }
 
-function headerMap(headers: string[]): Map<string, number> {
-  const m = new Map<string, number>();
-  headers.forEach((h, i) => {
-    const k = h.trim();
-    if (k) m.set(k, i);
-  });
-  return m;
-}
-
-function missingHeaders(
-  headers: string[],
-  required: readonly string[],
-): string[] {
-  const set = new Set(headers.map((h) => h.trim()));
-  return required.filter((h) => !set.has(h));
+function colIndex(col: Map<string, number>, header: string): number {
+  const i = col.get(excelHeaderKey(header));
+  if (i == null) {
+    throw new Error(`Internal error: missing column “${header}” after header check.`);
+  }
+  return i;
 }
 
 function parseKind(raw: string): 'income' | 'expense' | null {
@@ -186,7 +182,7 @@ export function validateMastersImport(
   // —— Categories ——
   const catSheet = byName.get(MASTER_SHEET_CATEGORIES);
   if (catSheet) {
-    const miss = missingHeaders(catSheet.headers, CATEGORIES_HEADERS);
+    const miss = missingExcelHeaders(catSheet.headers, CATEGORIES_HEADERS);
     if (miss.length) {
       for (const c of miss) {
         push(1, c, `Missing required column “${c}” on Categories.`);
@@ -201,12 +197,12 @@ export function validateMastersImport(
         );
       }
       checkAccountWise(MASTER_SHEET_CATEGORIES, 'category', data.length);
-      const col = headerMap(catSheet.headers);
+      const col = excelHeaderIndexMap(catSheet.headers);
       const seenInFile = new Set<string>();
       for (const { excelRow, row } of data) {
-        const name = cellStr(row[col.get('Name')!]);
-        const kindRaw = cellStr(row[col.get('Kind')!]);
-        const iconRaw = cellStr(row[col.get('Icon')!]);
+        const name = cellStr(row[colIndex(col, 'Name')]);
+        const kindRaw = cellStr(row[colIndex(col, 'Kind')]);
+        const iconRaw = cellStr(row[colIndex(col, 'Icon')]);
         if (!name) {
           push(excelRow, 'Name', 'Name is required.');
           continue;
@@ -267,7 +263,7 @@ export function validateMastersImport(
   for (const conf of simpleIconSheets) {
     const sh = byName.get(conf.sheet as MasterSheetName);
     if (!sh) continue;
-    const miss = missingHeaders(sh.headers, conf.headers);
+    const miss = missingExcelHeaders(sh.headers, conf.headers);
     if (miss.length) {
       for (const c of miss) {
         push(1, c, `Missing required column “${c}” on ${conf.sheet}.`);
@@ -283,11 +279,11 @@ export function validateMastersImport(
       );
     }
     checkAccountWise(conf.sheet, conf.masterType, data.length);
-    const col = headerMap(sh.headers);
+    const col = excelHeaderIndexMap(sh.headers);
     const seen = new Set<string>();
     for (const { excelRow, row } of data) {
-      const name = cellStr(row[col.get('Name')!]);
-      const iconRaw = cellStr(row[col.get('Icon')!]);
+      const name = cellStr(row[colIndex(col, 'Name')]);
+      const iconRaw = cellStr(row[colIndex(col, 'Icon')]);
       if (!name) {
         push(excelRow, 'Name', 'Name is required.');
         continue;
@@ -313,7 +309,7 @@ export function validateMastersImport(
 
   const tagSheet = byName.get(MASTER_SHEET_TAGS);
   if (tagSheet) {
-    const miss = missingHeaders(tagSheet.headers, TAGS_HEADERS);
+    const miss = missingExcelHeaders(tagSheet.headers, TAGS_HEADERS);
     if (miss.length) {
       for (const c of miss) {
         push(1, c, `Missing required column “${c}” on Tags.`);
@@ -328,10 +324,10 @@ export function validateMastersImport(
         );
       }
       checkAccountWise(MASTER_SHEET_TAGS, 'tag', data.length);
-      const col = headerMap(tagSheet.headers);
+      const col = excelHeaderIndexMap(tagSheet.headers);
       const seen = new Set<string>();
       for (const { excelRow, row } of data) {
-        const name = cellStr(row[col.get('Name')!]);
+        const name = cellStr(row[colIndex(col, 'Name')]);
         if (!name) {
           push(excelRow, 'Name', 'Name is required.');
           continue;
@@ -354,7 +350,7 @@ export function validateMastersImport(
 
   const cbSheet = byName.get(MASTER_SHEET_CASHBACK_RATES);
   if (cbSheet) {
-    const miss = missingHeaders(cbSheet.headers, CASHBACK_RATES_HEADERS);
+    const miss = missingExcelHeaders(cbSheet.headers, CASHBACK_RATES_HEADERS);
     if (miss.length) {
       for (const c of miss) {
         push(1, c, `Missing required column “${c}” on Cashback Rates.`);
@@ -369,10 +365,10 @@ export function validateMastersImport(
         );
       }
       checkAccountWise(MASTER_SHEET_CASHBACK_RATES, 'cashback_rate', data.length);
-      const col = headerMap(cbSheet.headers);
+      const col = excelHeaderIndexMap(cbSheet.headers);
       const seen = new Set<number>();
       for (const { excelRow, row } of data) {
-        const raw = cellStr(row[col.get('Percent')!]);
+        const raw = cellStr(row[colIndex(col, 'Percent')]);
         if (!raw) {
           push(excelRow, 'Percent', 'Percent is required.');
           continue;
@@ -410,7 +406,7 @@ export function validateMastersImport(
   // —— Subcategories (after categories pending) ——
   const subSheet = byName.get(MASTER_SHEET_SUBCATEGORIES);
   if (subSheet) {
-    const miss = missingHeaders(subSheet.headers, SUBCATEGORIES_HEADERS);
+    const miss = missingExcelHeaders(subSheet.headers, SUBCATEGORIES_HEADERS);
     if (miss.length) {
       for (const c of miss) {
         push(1, c, `Missing required column “${c}” on Subcategories.`);
@@ -425,13 +421,13 @@ export function validateMastersImport(
         );
       }
       checkAccountWise(MASTER_SHEET_SUBCATEGORIES, 'subcategory', data.length);
-      const col = headerMap(subSheet.headers);
+      const col = excelHeaderIndexMap(subSheet.headers);
       const seen = new Set<string>();
       for (const { excelRow, row } of data) {
-        const catKindRaw = cellStr(row[col.get('Category Kind')!]);
-        const catName = cellStr(row[col.get('Category')!]);
-        const name = cellStr(row[col.get('Name')!]);
-        const iconRaw = cellStr(row[col.get('Icon')!]);
+        const catKindRaw = cellStr(row[colIndex(col, 'Category Kind')]);
+        const catName = cellStr(row[colIndex(col, 'Category')]);
+        const name = cellStr(row[colIndex(col, 'Name')]);
+        const iconRaw = cellStr(row[colIndex(col, 'Icon')]);
         const catKind = parseKind(catKindRaw);
         if (!catKind) {
           push(

@@ -155,8 +155,8 @@ type HeaderBackButtonProps = {
 /**
  * Stack back control — same chrome as Search / Add (`HeaderIconButton`).
  * Wired as the default `headerLeft` in `stackHeaderScreenOptions`.
- * `marginRight` (not container padding) opens space before the title — native
- * stack often ignores `headerLeftContainerStyle.paddingRight`.
+ * `marginRight` opens the same gap as `layout.headerTitleSideGap` after the
+ * title — native stack often ignores `headerLeftContainerStyle.paddingRight`.
  */
 export function HeaderBackButton({
   onPress,
@@ -179,7 +179,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: space[12],
+    // Equal gap: back↔title and title↔trailing actions.
+    gap: layout.headerTitleSideGap,
     paddingTop: space[4],
     marginBottom: space[16],
     overflow: 'visible',
@@ -189,7 +190,6 @@ const styles = StyleSheet.create({
     minWidth: 0,
     // Prevent long titles from painting over the trailing action.
     overflow: 'hidden',
-    marginRight: space[4],
   },
   eyebrow: {
     fontFamily: fonts.semibold,
@@ -217,8 +217,8 @@ const styles = StyleSheet.create({
     zIndex: 1,
   },
   backBtn: {
-    /** Gap between back ring and header title (icon + label). */
-    marginRight: layout.screenHorizontalPadding,
+    /** Same gap as title→actions (`layout.headerTitleSideGap`). */
+    marginRight: layout.headerTitleSideGap,
   },
   iconBtn: {
     width: ICON_BTN_SIZE,

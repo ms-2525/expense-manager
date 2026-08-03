@@ -238,4 +238,48 @@ describe('validateImport', () => {
       true,
     );
   });
+
+  it('matches required headers case-insensitively (any column order)', () => {
+    const headers = [
+      'type',
+      'DATE',
+      'expense amount',
+      'Income Amount',
+      'Transfer Amount',
+      'outflow account',
+      'Inflow Account',
+      'category',
+      'Subcategory',
+      'Payment Mode',
+      'tags',
+      'Payee Payer',
+      'Remarks',
+      'cashback percent',
+      'Linked Transaction Id',
+    ];
+    // Values aligned to headers above (reordered vs IMPORT_HEADERS).
+    const row = [
+      'Expense',
+      '2026-07-15',
+      '100.50',
+      '',
+      '',
+      'Cash',
+      '',
+      'Food',
+      'Coffee',
+      'UPI',
+      'Work',
+      'Cafe',
+      'Latte',
+      '5',
+      '',
+    ];
+    const result = validateImport(sheet([row], headers), baseContext());
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.rows[0].type).toBe('expense');
+    expect(result.rows[0].expenseAmountMinor).toBe(10050);
+    expect(result.rows[0].categoryId).toBe('cat-food');
+  });
 });

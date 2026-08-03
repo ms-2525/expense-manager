@@ -27,6 +27,9 @@ import {
   DISPLAY_ID_PATTERN,
   IMPORT_HEADERS,
   MAX_IMPORT_DATA_ROWS,
+  excelHeaderIndexMap,
+  excelHeaderKey,
+  missingExcelHeaders,
 } from './headers';
 import {
   findAccountByName,
@@ -73,20 +76,6 @@ function pushError(
   message: string,
 ): void {
   errors.push({ excelRow, column, message });
-}
-
-function headerIndexMap(headers: string[]): Map<string, number> {
-  const map = new Map<string, number>();
-  headers.forEach((h, i) => {
-    const key = h.trim();
-    if (key) map.set(key, i);
-  });
-  return map;
-}
-
-function missingRequiredHeaders(headers: string[]): string[] {
-  const set = new Set(headers.map((h) => h.trim()));
-  return IMPORT_HEADERS.filter((h) => !set.has(h));
 }
 
 function buildAccountLabel(row: {
@@ -136,7 +125,7 @@ export function validateImport(
   const { fileName } = sheet;
   const errors: ImportRowError[] = [];
 
-  const missing = missingRequiredHeaders(sheet.headers);
+  const missing = missingExcelHeaders(sheet.headers, IMPORT_HEADERS);
   if (missing.length > 0) {
     return {
       ok: false,
@@ -208,9 +197,9 @@ export function validateImport(
     };
   }
 
-  const col = headerIndexMap(sheet.headers);
+  const col = excelHeaderIndexMap(sheet.headers);
   const get = (row: unknown[], header: string): unknown => {
-    const i = col.get(header);
+    const i = col.get(excelHeaderKey(header));
     if (i == null) return null;
     return row[i] ?? null;
   };

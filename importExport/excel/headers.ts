@@ -87,6 +87,38 @@ export function joinExportList(values: readonly string[]): string {
   return values.filter((v) => v.trim().length > 0).join(', ');
 }
 
+/**
+ * Normalize an Excel row-1 header for lookup (trim + case-insensitive).
+ * Import matches columns by this key; order of columns does not matter.
+ */
+export function excelHeaderKey(name: string): string {
+  return name.trim().toLowerCase();
+}
+
+/**
+ * Map row-1 header labels → 0-based column index (case-insensitive).
+ * First occurrence wins if the same key appears twice.
+ */
+export function excelHeaderIndexMap(headers: readonly string[]): Map<string, number> {
+  const map = new Map<string, number>();
+  headers.forEach((h, i) => {
+    const key = excelHeaderKey(h);
+    if (key && !map.has(key)) map.set(key, i);
+  });
+  return map;
+}
+
+/** Official headers that are missing from the sheet (case-insensitive). */
+export function missingExcelHeaders(
+  headers: readonly string[],
+  required: readonly string[],
+): string[] {
+  const present = new Set(
+    headers.map(excelHeaderKey).filter((k) => k.length > 0),
+  );
+  return required.filter((h) => !present.has(excelHeaderKey(h)));
+}
+
 /** Single transactions sheet name for import template and export (PRD §14). */
 export const DATA_SHEET_NAME = 'Transactions';
 export const TRANSACTIONS_SHEET_NAME = DATA_SHEET_NAME;

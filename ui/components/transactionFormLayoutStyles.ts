@@ -124,6 +124,11 @@ export const transactionFormLayoutStyles = StyleSheet.create({
     flex: 1.45,
     minWidth: 0,
   },
+  /** Full-width date row when Time is hidden (recurring start date). */
+  dateCellFull: {
+    flex: 1,
+    minWidth: 0,
+  },
   timeCell: {
     flex: 1,
     minWidth: 0,

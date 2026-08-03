@@ -62,28 +62,12 @@ function createTableStore(seed: Record<string, Row[]>) {
         return { changes: 1, lastInsertRowId: 0 };
       }
       if (sql.startsWith('UPDATE user_profile')) {
-        const cols = [
-          'data_mode',
-          'email',
-          'display_name',
-          'currency_symbol',
-          'currency_code',
-          'fy_start_month',
-          'home_period_type',
-          'home_period_custom_start',
-          'home_period_custom_end',
-          'home_period_anchor',
-          'pin_hash',
-          'lifetime_creates_used',
-          'lifetime_creates_limit',
-          'plan_tier',
-          'next_display_txn_seq',
-          'date_display_format',
-          'amount_display_format',
-          'time_display_format',
-          'created_at',
-          'updated_at',
-        ];
+        // Parse SET cols from SQL so the mock tracks TABLE_COLUMNS (no drift).
+        const setMatch = sql.match(/SET\s+(.+?)\s+WHERE/i);
+        const cols = (setMatch?.[1] ?? '')
+          .split(',')
+          .map((part) => part.trim().split(/\s*=/)[0]!.trim())
+          .filter(Boolean);
         const id = params[params.length - 1];
         const row = (store.user_profile ?? []).find((r) => r.id === id);
         if (row) {
@@ -139,6 +123,7 @@ describe('serializeBackup → commitRestore round-trip', () => {
           date_display_format: 'DD-MM-YYYY',
           amount_display_format: 'indian',
           time_display_format: '24h',
+          group_accounts_by_type: 1,
           created_at: '2026-01-01T00:00:00.000Z',
           updated_at: '2026-01-01T00:00:00.000Z',
         },
@@ -259,6 +244,9 @@ describe('serializeBackup → commitRestore round-trip', () => {
     expect(file.counts.attachments).toBe(1);
     expect(file.counts.attachmentsBytes).toBe(2048);
     expect(JSON.stringify(file)).not.toMatch(/base64|binary/i);
+    expect(file.tables.user_profile![0]!.group_accounts_by_type).toBe(1);
+    // Snapshot the file before mutating live store (rows may be shared refs).
+    const raw = stringifyBackup(file);
 
     // Mutate live DB so restore must replace
     store.transactions = [];
@@ -284,6 +272,8 @@ describe('serializeBackup → commitRestore round-trip', () => {
     ];
     store.user_profile![0]!.pin_hash = 'should-clear';
     store.user_profile![0]!.lifetime_creates_used = 0;
+    // Device pref flipped off — restore must bring backup value (1) back.
+    store.user_profile![0]!.group_accounts_by_type = 0;
     store.sms_fingerprint_state = [
       {
         id: 'fp-keep?',
@@ -295,7 +285,6 @@ describe('serializeBackup → commitRestore round-trip', () => {
       },
     ];
 
-    const raw = stringifyBackup(file);
     const parsed = parseBackupFile(raw);
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
@@ -311,6 +300,7 @@ describe('serializeBackup → commitRestore round-trip', () => {
     expect(store.user_profile![0]!.pin_hash).toBeNull();
     expect(store.user_profile![0]!.lifetime_creates_used).toBe(1);
     expect(store.user_profile![0]!.next_display_txn_seq).toBe(2);
+    expect(store.user_profile![0]!.group_accounts_by_type).toBe(1);
     expect(store.sms_helper_settings).toHaveLength(1);
     // SMS Cancel/Added memory restored from backup (not wiped).
     expect(store.sms_fingerprint_state).toHaveLength(1);

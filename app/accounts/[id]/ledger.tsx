@@ -269,6 +269,7 @@ export default function AccountLedgerMonthsHubScreen() {
           keyExtractor={(m) => m.yearMonth}
           onScroll={handleScroll}
           scrollEventThrottle={16}
+          showsVerticalScrollIndicator={false}
           ListHeaderComponent={monthListHeader}
           contentContainerStyle={
             data.monthSummaries.length === 0

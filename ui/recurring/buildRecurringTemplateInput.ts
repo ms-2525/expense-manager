@@ -52,7 +52,11 @@ export type RecurringTemplateFormValues = {
 };
 
 const formSchema = z.object({
-  name: z.string(),
+  name: z
+    .string()
+    .trim()
+    .min(1, 'Name is required.')
+    .max(120, 'Name is too long.'),
   type: z.enum(TRANSACTION_TYPES),
   accountId: z.string().trim().min(1).nullable(),
   transferToAccountId: z.string().trim().min(1).nullable(),
@@ -175,7 +179,7 @@ export function buildRecurringTemplateInput(
   }
 
   return recurringTemplateInputSchema.parse({
-    name: form.name.trim() || null,
+    name: form.name,
     type: form.type,
     incomeAmountMinor,
     expenseAmountMinor,

@@ -1,5 +1,6 @@
 import { type ReactElement, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { AppPressable } from '@/ui/components/AppPressable';
 
 import type {
@@ -111,6 +112,17 @@ function hubCardHue(hub: CreditCardHubFields): CycleShellColor | null {
   return null;
 }
 
+/**
+ * Closed statement exists, still unpaid, and today is on/before due date.
+ * (Overdue is not this cue — only “pay before due”.)
+ */
+function showDueSoonWarning(hub: CreditCardHubFields): boolean {
+  if (hub.incomplete || !hub.last) return false;
+  return (
+    hub.last.status.kind === 'due_in' && hub.last.pendingMinor >= 100
+  );
+}
+
 export function CardsHubCard({
   status,
   currencySymbol,
@@ -122,13 +134,25 @@ export function CardsHubCard({
   const emoji = resolveAccountEmoji(hub.icon, 'Credit card');
   const tappable = onPress != null && !hub.incomplete;
   const cardHue = hubCardHue(hub);
+  const dueSoon = showDueSoonWarning(hub);
 
   const body = (
     <View style={[styles.card, cardHue ? CARD_SHELL[cardHue] : null]}>
       <View style={styles.nameRow}>
-        <Text style={styles.name} numberOfLines={1}>
-          {emoji} {hub.name}
-        </Text>
+        <View style={styles.nameCluster}>
+          <Text style={styles.name} numberOfLines={1}>
+            {emoji} {hub.name}
+          </Text>
+          {dueSoon ? (
+            <Ionicons
+              name="warning"
+              size={18}
+              color={colors.accentOrange}
+              accessibilityLabel="Statement pending payment before due date"
+              style={styles.dueWarnIcon}
+            />
+          ) : null}
+        </View>
         <MoneyText
           minor={hub.outstandingDisplayMinor}
           currencySymbol={currencySymbol}
@@ -320,11 +344,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space[10],
   },
-  name: {
+  nameCluster: {
     flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[6],
+    minWidth: 0,
+  },
+  name: {
+    flexShrink: 1,
     fontFamily: fonts.bold,
     fontSize: fontSize.lg,
     color: colors.textPrimary,
+  },
+  dueWarnIcon: {
+    flexShrink: 0,
   },
   outstanding: {
     fontFamily: fonts.extrabold,

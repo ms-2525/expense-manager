@@ -60,6 +60,27 @@ describe('validateMastersImport icons', () => {
     ]);
   });
 
+  it('matches master headers case-insensitively (any column order)', () => {
+    const sheets: RawMasterSheet[] = [
+      {
+        sheetName: MASTER_SHEET_CATEGORIES,
+        headers: ['icon', 'KIND', 'Name'],
+        rows: [['🍔', 'Expense', 'Food']],
+      },
+    ];
+    const result = validateMastersImport(sheets, baseCtx());
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.toCreate).toEqual([
+      {
+        kind: 'category',
+        name: 'Food',
+        categoryKind: 'expense',
+        icon: '🍔',
+      },
+    ]);
+  });
+
   it('skips existing name without updating icon', () => {
     const sheets: RawMasterSheet[] = [
       {

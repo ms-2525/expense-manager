@@ -20,7 +20,10 @@ import {
   estimatePillWidth,
   PILL_GAP,
 } from '@/ui/components/overflowPillVisibleCount';
-import { selectSheetListMaxHeight } from '@/ui/components/selectSheetStyles';
+import {
+  selectSheetListMaxHeight,
+  selectSheetStyles,
+} from '@/ui/components/selectSheetStyles';
 import { type OverlayMotionVariant } from '@/ui/motion';
 import { colors, fonts, fontSize, layout, radii, space } from '@/ui/theme/tokens';
 
@@ -181,8 +184,15 @@ export function OverflowPillRow({
         ) : null}
         <ScrollView
           keyboardShouldPersistTaps="handled"
-          style={[styles.sheetList, { maxHeight: listMaxHeight }]}
+          nestedScrollEnabled
+          showsVerticalScrollIndicator
           removeClippedSubviews={false}
+          style={[
+            styles.sheetList,
+            selectSheetStyles.sheetListBleed,
+            { maxHeight: listMaxHeight },
+          ]}
+          contentContainerStyle={selectSheetStyles.sheetListContent}
         >
           {allowNone ? (
             <SheetRow

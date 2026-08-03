@@ -3,7 +3,7 @@
  */
 
 import { useRouter, type Href } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   ScrollView,
@@ -20,6 +20,12 @@ import { Screen } from '@/ui/components/Screen';
 import { Button } from '@/ui/components/Button';
 import { MotionView } from '@/ui/motion';
 import { CardsHubCard } from '@/ui/cards/CardsHubCard';
+import { CardsHubFilterChips } from '@/ui/cards/CardsHubFilterChips';
+import {
+  buildCardsHubFilterChips,
+  filterCardsByPaymentStatus,
+  type CardsHubFilterKey,
+} from '@/ui/cards/cardsHubFilter';
 import { useCardsHub } from '@/ui/cards/useCreditCardStatus';
 import {
   colors,
@@ -33,6 +39,7 @@ export default function CardsHubScreen() {
   const tabBarScrollPad = useTabBarScrollPadding();
   const router = useRouter();
   const [archiveOpen, setArchiveOpen] = useState(false);
+  const [filterKey, setFilterKey] = useState<CardsHubFilterKey>('all');
   const {
     active,
     archived,
@@ -43,6 +50,19 @@ export default function CardsHubScreen() {
     error,
     reload,
   } = useCardsHub();
+
+  const filterChips = useMemo(
+    () => buildCardsHubFilterChips(active),
+    [active],
+  );
+  const filteredActive = useMemo(
+    () => filterCardsByPaymentStatus(active, filterKey),
+    [active, filterKey],
+  );
+  const filteredArchived = useMemo(
+    () => filterCardsByPaymentStatus(archived, filterKey),
+    [archived, filterKey],
+  );
 
   const empty = !loading && !error && active.length === 0 && archived.length === 0;
 
@@ -75,27 +95,42 @@ export default function CardsHubScreen() {
           showsVerticalScrollIndicator={false}
         >
           <MotionView>
-            <View style={styles.list}>
-              {active.map((status) => (
-                <CardsHubCard
-                  key={status.hub.accountId}
-                  status={status}
-                  currencySymbol={currencySymbol}
-                  dateDisplayFormat={dateDisplayFormat}
-                  amountDisplayFormat={amountDisplayFormat}
-                  onPress={
-                    status.incomplete
-                      ? undefined
-                      : () =>
-                          router.push(
-                            `/cards/${status.hub.accountId}` as Href,
-                          )
-                  }
-                />
-              ))}
-            </View>
+            <CardsHubFilterChips
+              chips={filterChips}
+              selectedKey={filterKey}
+              onSelect={setFilterKey}
+            />
 
-            {archived.length > 0 ? (
+            {filteredActive.length === 0 && filterKey !== 'all' ? (
+              <EmptyState
+                icon="filter-outline"
+                title="No cards in this filter"
+                body="Try All, or another payment status."
+              />
+            ) : (
+              <View style={styles.list}>
+                {filteredActive.map((status) => (
+                  <CardsHubCard
+                    key={status.hub.accountId}
+                    status={status}
+                    currencySymbol={currencySymbol}
+                    dateDisplayFormat={dateDisplayFormat}
+                    amountDisplayFormat={amountDisplayFormat}
+                    onPress={
+                      status.incomplete
+                        ? undefined
+                        : () =>
+                            router.push(
+                              `/cards/${status.hub.accountId}` as Href,
+                            )
+                    }
+                  />
+                ))}
+              </View>
+            )}
+
+            {archived.length > 0 &&
+            (filterKey === 'all' || filteredArchived.length > 0) ? (
               <View style={styles.archiveSection}>
                 <AppPressable
                   onPress={() => setArchiveOpen((o) => !o)}
@@ -108,7 +143,10 @@ export default function CardsHubScreen() {
                   <Text style={styles.archiveLabel}>
                     Archive{' '}
                     <Text style={styles.archiveCount}>
-                      · {archived.length}
+                      ·{' '}
+                      {filterKey === 'all'
+                        ? archived.length
+                        : filteredArchived.length}
                     </Text>
                   </Text>
                   <Text style={styles.archiveChev}>
@@ -117,7 +155,7 @@ export default function CardsHubScreen() {
                 </AppPressable>
                 {archiveOpen ? (
                   <View style={styles.list}>
-                    {archived.map((status) => (
+                    {filteredArchived.map((status) => (
                       <View key={status.hub.accountId} style={styles.dim}>
                         <CardsHubCard
                           status={status}

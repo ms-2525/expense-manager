@@ -138,8 +138,15 @@ export function TransactionLinkSearchOverlay({
       ) : (
         <ScrollView
           keyboardShouldPersistTaps="handled"
-          style={[selectSheetStyles.sheetList, { maxHeight: listMaxHeight }]}
+          nestedScrollEnabled
+          showsVerticalScrollIndicator
           removeClippedSubviews={false}
+          style={[
+            selectSheetStyles.sheetList,
+            selectSheetStyles.sheetListBleed,
+            { maxHeight: listMaxHeight },
+          ]}
+          contentContainerStyle={selectSheetStyles.sheetListContent}
         >
           {results.map((row) => {
             const label = formatTransactionLinkLabel(

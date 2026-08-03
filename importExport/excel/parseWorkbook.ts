@@ -5,10 +5,7 @@
 import type ExcelJS from 'exceljs';
 
 import { DATA_SHEET_NAME, IMPORT_HEADERS } from './headers';
-import {
-  MASTER_SHEET_NAMES,
-  isMasterSheetName,
-} from './masterHeaders';
+import { MASTER_SHEET_NAMES } from './masterHeaders';
 import type { RawImportSheet } from './validateImport';
 import type { RawMasterSheet } from './validateMastersImport';
 
@@ -88,6 +85,7 @@ export function rawSheetFromWorkbook(
 
 /**
  * Extract present official master sheets only (PRD §14.6).
+ * Sheet tab match is case-insensitive; sheetName is always the official label.
  * Transactions / Instructions / unknown names are ignored.
  */
 export function rawMasterSheetsFromWorkbook(
@@ -97,10 +95,9 @@ export function rawMasterSheetsFromWorkbook(
   for (const official of MASTER_SHEET_NAMES) {
     const sheet = sheetByName(workbook, official);
     if (!sheet) continue;
-    const name = sheet.name.trim();
-    if (!isMasterSheetName(name)) continue;
     const { headers, rows } = readSheetMatrix(sheet, 1);
-    out.push({ sheetName: name, headers, rows });
+    // Canonical name so validateMastersImport keys match MASTER_SHEET_* constants.
+    out.push({ sheetName: official, headers, rows });
   }
   return out;
 }

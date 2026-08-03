@@ -11,7 +11,6 @@
 
 import { type ReactNode } from 'react';
 import {
-  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -19,6 +18,10 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { AppPressable } from '@/ui/components/AppPressable';
+import {
+  FilterChipStrip,
+  type FilterChipItem,
+} from '@/ui/components/FilterChipStrip';
 
 import {
   ACCOUNT_NO_TYPE_KEY,
@@ -93,58 +96,30 @@ export function AccountTypeFilterChips({
   onSelect,
   style,
 }: AccountTypeFilterChipsProps) {
+  const items: FilterChipItem[] = chips.map((chip) => ({
+    // Empty-string domain key is invalid as a React key — use a stable alias.
+    key: chip.key === ACCOUNT_NO_TYPE_KEY ? '__no_type__' : chip.key,
+    label: chip.label,
+    count: chip.count,
+    tone: 'blue',
+    accessibilityLabel:
+      chip.key === ACCOUNT_TYPE_FILTER_ALL
+        ? `All account types, ${chip.count}`
+        : `${chip.label}, ${chip.count} accounts`,
+  }));
+
+  const selected =
+    selectedKey === ACCOUNT_NO_TYPE_KEY ? '__no_type__' : selectedKey;
+
   return (
-    <View style={[styles.chipSection, style]}>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        nestedScrollEnabled
-        keyboardShouldPersistTaps="handled"
-        style={styles.chipScroll}
-        contentContainerStyle={styles.chipStrip}
-      >
-        {chips.map((chip) => {
-          const on = chip.key === selectedKey;
-          return (
-            <AppPressable
-              key={chip.key === ACCOUNT_NO_TYPE_KEY ? 'no-type' : chip.key}
-              accessibilityRole="button"
-              accessibilityState={{ selected: on }}
-              accessibilityLabel={
-                chip.key === ACCOUNT_TYPE_FILTER_ALL
-                  ? `All account types, ${chip.count}`
-                  : `${chip.label}, ${chip.count} accounts`
-              }
-              onPress={() => onSelect(chip.key)}
-              style={({ pressed }) => pressed && styles.pressed}
-            >
-              {/*
-                Spacing on the pill View (not Pressable) — margin on Pressable
-                is often ignored on Android, so chips looked stuck together.
-              */}
-              <View style={[styles.chipRow, on && styles.chipRowOn]}>
-                <Text
-                  style={[styles.chipLabel, on && styles.chipLabelOn]}
-                  numberOfLines={1}
-                >
-                  {chip.label}
-                </Text>
-                <View style={[styles.chipCount, on && styles.chipCountOn]}>
-                  <Text
-                    style={[
-                      styles.chipCountText,
-                      on && styles.chipCountTextOn,
-                    ]}
-                  >
-                    {chip.count}
-                  </Text>
-                </View>
-              </View>
-            </AppPressable>
-          );
-        })}
-      </ScrollView>
-    </View>
+    <FilterChipStrip
+      chips={items}
+      selectedKey={selected}
+      onSelect={(key) =>
+        onSelect(key === '__no_type__' ? ACCOUNT_NO_TYPE_KEY : key)
+      }
+      style={[styles.chipSection, style]}
+    />
   );
 }
 
@@ -234,59 +209,6 @@ export function AccountTypeGroupSection({
 const styles = StyleSheet.create({
   chipSection: {
     marginBottom: space[10],
-  },
-  chipScroll: {
-    flexGrow: 0,
-    flexShrink: 0,
-  },
-  chipStrip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: space[2],
-  },
-  chipRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginRight: space[4],
-    paddingVertical: space[6],
-    paddingHorizontal: space[10],
-    borderRadius: radii.pill,
-    borderWidth: 1.5,
-    borderColor: colors.strokeStrong,
-    backgroundColor: colors.surface,
-  },
-  chipRowOn: {
-    backgroundColor: colors.primarySoft,
-    borderColor: 'rgba(61, 130, 255, 0.5)',
-  },
-  chipLabel: {
-    fontFamily: fonts.bold,
-    fontSize: fontSize.sm,
-    color: colors.textSoft,
-    marginRight: space[4],
-  },
-  chipLabelOn: {
-    color: colors.primaryBright,
-  },
-  chipCount: {
-    minWidth: space[16],
-    height: space[16],
-    paddingHorizontal: space[4],
-    borderRadius: radii.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-  },
-  chipCountOn: {
-    backgroundColor: 'rgba(28, 108, 255, 0.35)',
-  },
-  chipCountText: {
-    fontFamily: fonts.bold,
-    fontSize: fontSize.xs,
-    color: colors.textMuted,
-  },
-  chipCountTextOn: {
-    color: colors.primaryBright,
   },
 
   panel: {

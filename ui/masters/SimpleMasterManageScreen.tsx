@@ -34,7 +34,8 @@ export type SimpleMasterManageConfig<T> = {
   entityLabel: string;
   loadErrorFallback: string;
   addAccessibilityLabel: string;
-  hint: string;
+  /** Optional instructional line under the toolbar. */
+  hint?: string;
   emptyText: string;
   namePlaceholder: string;
   nameRequiredBody: string;
@@ -294,7 +295,7 @@ export function SimpleMasterManageScreen<T>({
           if (!busy) openCreate();
         }}
       />
-      <Text style={styles.hint}>{config.hint}</Text>
+      {config.hint ? <Text style={styles.hint}>{config.hint}</Text> : null}
       {error ? <Text style={styles.error}>{error}</Text> : null}
 
       <ManageSortableList

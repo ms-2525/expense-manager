@@ -1,6 +1,7 @@
 /**
  * App-wide PIN lock host (ticket 12A).
- * Locks on cold start and when returning from background after the grace window.
+ * Locks on cold start and when returning from true background after the grace window.
+ * Mere `inactive` (notification shade, control center, etc.) does not start the timer.
  *
  * Motion: global `screenFadeMotion` via useOverlayMount (same as full-screen tools).
  * Modal animationType="none"; portals to OverlayHost (Fabric-safe).
@@ -27,7 +28,7 @@ import {
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { APP_PIN_LENGTH, shouldLockAfterBackground } from '@/domain/pin';
+import { APP_PIN_LENGTH, reducePinLockOnAppStateChange } from '@/domain/pin';
 import {
   isAppPinEnabled,
   openAppDatabase,
@@ -80,7 +81,7 @@ export function PinLockProvider({ children }: { children: ReactNode }) {
   const [forgotStep, setForgotStep] = useState<ForgotStep>('none');
   const [wiping, setWiping] = useState(false);
   const appStateRef = useRef<AppStateStatus>(AppState.currentState);
-  /** Wall-clock ms when we left `active`; null after handled return or cold start. */
+  /** Wall-clock ms when we entered true `background`; null after handled return or cold start. */
   const backgroundedAtMsRef = useRef<number | null>(null);
   const verifyingRef = useRef(false);
 
@@ -122,34 +123,18 @@ export function PinLockProvider({ children }: { children: ReactNode }) {
       const prev = appStateRef.current;
       appStateRef.current = next;
 
-      if (
-        prev === 'active' &&
-        (next === 'background' || next === 'inactive')
-      ) {
-        // Stamp leave time only — do not lock yet (30s grace).
-        if (backgroundedAtMsRef.current == null) {
-          backgroundedAtMsRef.current = Date.now();
-        }
-        return;
-      }
-
-      if (
-        next === 'active' &&
-        (prev === 'background' || prev === 'inactive')
-      ) {
-        const backgroundedAtMs = backgroundedAtMsRef.current;
-        backgroundedAtMsRef.current = null;
-        if (
-          shouldLockAfterBackground({
-            pinEnabled,
-            backgroundedAtMs,
-            nowMs: Date.now(),
-          })
-        ) {
-          setSessionUnlocked(false);
-          setBuffer('');
-          setHint(null);
-        }
+      const result = reducePinLockOnAppStateChange({
+        pinEnabled,
+        prev,
+        next,
+        backgroundedAtMs: backgroundedAtMsRef.current,
+        nowMs: Date.now(),
+      });
+      backgroundedAtMsRef.current = result.backgroundedAtMs;
+      if (result.shouldLock) {
+        setSessionUnlocked(false);
+        setBuffer('');
+        setHint(null);
       }
     });
     return () => sub.remove();

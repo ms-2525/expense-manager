@@ -1,6 +1,11 @@
 /**
  * Shared native-stack header chrome for root-level detail screens
  * (accounts / transactions) and nested stacks (settings).
+ *
+ * Title spacing: equal gutters on both sides of the title
+ * (`layout.headerTitleSideGap`) — back→title via HeaderBackButton margin,
+ * title→actions via title container paddingRight. Title shrinks to fit
+ * the middle.
  */
 
 import { HeaderBackButton } from '@/ui/components/AppHeader';
@@ -23,12 +28,13 @@ export const stackHeaderScreenOptions = {
     <StackHeaderTitle>{children}</StackHeaderTitle>
   ),
   /**
-   * Give the title the remaining width between back and trailing actions
-   * so `adjustsFontSizeToFit` has a real layout bound.
+   * Title takes the remaining middle width; equal end gutter matches
+   * HeaderBackButton’s margin (layout.headerTitleSideGap).
    */
   headerTitleContainerStyle: {
     flexGrow: 1,
     flexShrink: 1,
+    paddingRight: layout.headerTitleSideGap,
   },
   headerShadowVisible: false,
   headerBackTitle: 'Back',

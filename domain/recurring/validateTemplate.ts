@@ -43,6 +43,13 @@ export function collectRecurringTemplateRuleIssues(
 ): string[] {
   const issues: string[] = [];
 
+  const name = data.name?.trim() ?? '';
+  if (!name) {
+    issues.push('Name is required.');
+  } else if (name.length > 120) {
+    issues.push('Name is too long.');
+  }
+
   if (!(TRANSACTION_TYPES as readonly string[]).includes(data.type)) {
     issues.push('Type must be income, expense, or transfer.');
   }

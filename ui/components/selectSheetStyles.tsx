@@ -43,6 +43,11 @@ export function selectSheetListMaxHeight(
 }
 
 export const selectSheetStyles = StyleSheet.create({
+  /**
+   * CenteredOverlay `bodyStyle` when the whole card is one outer ScrollView
+   * (period pickers, analysis filters, short lists). Horizontal pad is fine
+   * here — the indicator tracks the ScrollView edge, not the padded content.
+   */
   sheet: {
     paddingTop: space[16],
     paddingBottom: space[16],
@@ -59,6 +64,21 @@ export const selectSheetStyles = StyleSheet.create({
     fontSize: fontSize.sm,
     color: colors.textSoft,
     marginBottom: space[12],
+  },
+  /**
+   * Nested option-list ScrollView inside a horizontally padded overlay body
+   * (SelectField category/account/… pickers).
+   *
+   * Bleed to the card edges so the scrollbar sits flush on the right, then
+   * re-apply the same horizontal inset on `contentContainerStyle` so rows
+   * keep the same visual padding as the title/search above.
+   */
+  sheetListBleed: {
+    marginHorizontal: -layout.screenHorizontalPadding,
+  },
+  /** Pair with `sheetListBleed` on nested option lists. */
+  sheetListContent: {
+    paddingHorizontal: layout.screenHorizontalPadding,
   },
   /** Default; prefer `selectSheetListMaxHeight` at the call site when option count varies. */
   sheetList: {

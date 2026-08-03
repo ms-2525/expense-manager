@@ -71,7 +71,11 @@ export type RecurringTemplate = {
 
 export const recurringTemplateInputSchema = z
   .object({
-    name: z.string().max(120).nullable().optional(),
+    name: z
+      .string()
+      .trim()
+      .min(1, 'Name is required.')
+      .max(120, 'Name is too long.'),
     type: z.enum(TRANSACTION_TYPES),
     incomeAmountMinor: z.number().int(),
     expenseAmountMinor: z.number().int(),
@@ -280,7 +284,7 @@ export function templateToSchedule(
 }
 
 type NormalizedTemplate = {
-  name: string | null;
+  name: string;
   type: TransactionType;
   incomeAmountMinor: number;
   expenseAmountMinor: number;
@@ -330,7 +334,7 @@ function normalizeInput(input: RecurringTemplateInput): NormalizedTemplate {
   const pattern = parsed.pattern;
   const fields = normalizePatternFields(pattern, parsed);
   return {
-    name: normalizeOptionalText(parsed.name ?? null),
+    name: parsed.name.trim(),
     type: parsed.type,
     incomeAmountMinor: parsed.incomeAmountMinor,
     expenseAmountMinor: parsed.expenseAmountMinor,

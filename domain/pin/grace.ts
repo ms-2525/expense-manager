@@ -1,10 +1,11 @@
-/** How long the app may stay backgrounded before PIN is required again. */
+/** How long the app may stay in true background before PIN is required again. */
 export const APP_PIN_BACKGROUND_GRACE_MS = 30_000;
 
 /**
  * Decide whether returning from background should show the PIN lock.
- * Cold start / process kill never call this with a live timestamp — those
- * paths start locked separately (fail closed).
+ * Prefer `reducePinLockOnAppStateChange` at the AppState boundary — it only
+ * starts this clock on `background` (not transitional `inactive`).
+ * Cold start / process kill start locked separately (fail closed).
  */
 export function shouldLockAfterBackground(input: {
   pinEnabled: boolean;

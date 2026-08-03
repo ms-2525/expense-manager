@@ -1,14 +1,16 @@
 /**
  * Settings → Intelligence → Recurring template form.
- * Reuses transaction field chrome (Amount, Date, Select, calculator).
+ * Same Option A chrome as TransactionForm (hero + field groups + type wash).
+ * Schedule / name / active are template-only; no tags, link, attachments, SMS.
  */
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigation, useRouter } from 'expo-router';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppPressable } from '@/ui/components/AppPressable';
 
 import {
+  formatIsoForDisplay,
   todayIsoLocal,
   type DateDisplayFormat,
   DEFAULT_DATE_DISPLAY_FORMAT,
@@ -21,8 +23,14 @@ import {
 } from '@/domain/masters';
 import {
   DEFAULT_AMOUNT_DISPLAY_FORMAT,
+  formatAmountFieldDisplay,
   formatBpAsPercent,
+  formatPercentLabel,
+  formatSignedCashback,
   minorToAmountInput,
+  parseAmountToMinor,
+  parsePercentToBp,
+  signedCashbackAmountMinor,
   type AmountDisplayFormat,
 } from '@/domain/money';
 import {
@@ -42,22 +50,35 @@ import type {
   RecurringTemplateInput,
   Subcategory,
 } from '@/storage/local';
-import { afterOverlayExit } from '@/ui/motion';
 import { AmountCalculator } from '@/ui/components/AmountCalculator';
-import { AmountField } from '@/ui/components/AmountField';
+import { AppPressable } from '@/ui/components/AppPressable';
+import { payeeLabelForType } from '@/ui/components/buildTransactionInput';
 import { DateField } from '@/ui/components/DateField';
+import { resolveAccountEmoji } from '@/ui/components/EmojiIcon';
 import { FieldLabel } from '@/ui/components/FieldLabel';
 import {
   FormFooter,
   formFooterScrollClearance,
 } from '@/ui/components/formFooterStyles';
 import { KeyboardAwareScroll } from '@/ui/components/KeyboardAwareScroll';
+import {
+  MANAGE_PATH,
+  manageHref,
+} from '@/ui/components/masterManagePaths';
+import { RemarksField } from '@/ui/components/RemarksField';
 import { SelectField, type SelectOption } from '@/ui/components/SelectField';
 import { TextField } from '@/ui/components/TextField';
-import { RemarksField } from '@/ui/components/RemarksField';
 import { Toggle } from '@/ui/components/Toggle';
-import { resolveAccountEmoji } from '@/ui/components/EmojiIcon';
+import {
+  TransactionFieldGroup,
+  TransactionFormHero,
+  TransactionTypeHeaderWash,
+} from '@/ui/components/transactionFormChrome';
+import { transactionFormLayoutStyles as styles } from '@/ui/components/transactionFormLayoutStyles';
+import { WarningDialog } from '@/ui/components/WarningDialog';
 import { resolveMasterEmoji } from '@/ui/emoji/masterEmoji';
+import { afterOverlayExit } from '@/ui/motion';
+import { transactionPrimaryAmountColorRole } from '@/ui/presentation';
 import {
   buildRecurringTemplateInput,
   type RecurringTemplateFormValues,
@@ -68,14 +89,7 @@ import {
   RECURRING_PATTERN_OPTIONS,
   WEEKDAY_OPTIONS,
 } from '@/ui/recurring/patternLabels';
-import {
-  colors,
-  fonts,
-  fontSize,
-  moneyFlow,
-  radii,
-  space,
-} from '@/ui/theme/tokens';
+import { colors, fonts, fontSize, moneyFlow, radii, space } from '@/ui/theme/tokens';
 
 export type MasterScopeMap = Record<MasterType, MasterScope>;
 
@@ -217,7 +231,11 @@ export function RecurringTemplateForm({
   onDelete,
   deleting,
 }: Props) {
+  const navigation = useNavigation();
+  const router = useRouter();
   const insets = useSafeAreaInsets();
+  const footerScrollClearance = formFooterScrollClearance(insets.bottom);
+
   const [values, setValues] = useState<RecurringTemplateFormValues>(() =>
     initial ? fromTemplate(initial, amountDisplayFormat) : emptyValues(),
   );
@@ -225,8 +243,13 @@ export function RecurringTemplateForm({
     () => initial?.endDate != null,
   );
   const [calcOpen, setCalcOpen] = useState(false);
+  const [dateOpenRequestId, setDateOpenRequestId] = useState(0);
+  const [accountOpenRequestId, setAccountOpenRequestId] = useState(0);
+  const [transferToOpenRequestId, setTransferToOpenRequestId] = useState(0);
   const [subOpenRequestId, setSubOpenRequestId] = useState(0);
   const cancelSubOpenRef = useRef<(() => void) | null>(null);
+  const [localError, setLocalError] = useState<string | null>(null);
+
   useEffect(
     () => () => {
       cancelSubOpenRef.current?.();
@@ -234,15 +257,29 @@ export function RecurringTemplateForm({
     },
     [],
   );
-  const [localError, setLocalError] = useState<string | null>(null);
 
-  const displayError = error ?? localError;
+  const displayError = localError ?? error;
+
+  function dismissError() {
+    setLocalError(null);
+    onClearError?.();
+  }
+
   const flow =
     values.type === 'income'
       ? moneyFlow.income
       : values.type === 'expense'
         ? moneyFlow.expense
         : moneyFlow.transfer;
+  const tint = flow.screenTint;
+
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerStyle: { backgroundColor: 'transparent' },
+      headerShadowVisible: false,
+      headerBackground: () => <TransactionTypeHeaderWash tint={tint} />,
+    });
+  }, [navigation, tint]);
 
   const masterOwnerAccountId = useMemo(() => {
     const outflow = values.type === 'income' ? null : values.accountId;
@@ -303,58 +340,168 @@ export function RecurringTemplateForm({
     [cashbackRates, masterScopes.cashback_rate, masterOwnerAccountId],
   );
 
-  const accountOptions: SelectOption[] = accounts.map((a) => ({
-    value: a.id,
-    label: accountOptionLabel(a),
-  }));
+  const accountOptions: SelectOption[] = useMemo(
+    () =>
+      accounts.map((a) => ({
+        value: a.id,
+        label: accountOptionLabel(a),
+      })),
+    [accounts],
+  );
 
-  const kindForCategories =
-    values.type === 'transfer' ? null : values.type;
+  const transferToOptions = useMemo(
+    () => accountOptions.filter((o) => o.value !== values.accountId),
+    [accountOptions, values.accountId],
+  );
 
-  const categoryOptions: SelectOption[] = kindForCategories
-    ? scopedCategories
-        .filter((c) => c.kind === kindForCategories)
-        .map((c) => ({
-          value: c.id,
-          label: masterOptionLabel(c.icon, c.name),
-        }))
-    : [];
+  const kindForCategories = values.type === 'transfer' ? null : values.type;
 
-  const subOptions: SelectOption[] = values.categoryId
-    ? scopedSubs
-        .filter((s) => s.categoryId === values.categoryId)
-        .map((s) => ({
-          value: s.id,
-          label: masterOptionLabel(s.icon, s.name),
-        }))
-    : [];
+  const categoryOptions: SelectOption[] = useMemo(
+    () =>
+      kindForCategories
+        ? scopedCategories
+            .filter((c) => c.kind === kindForCategories)
+            .map((c) => ({
+              value: c.id,
+              label: masterOptionLabel(c.icon, c.name),
+            }))
+        : [],
+    [kindForCategories, scopedCategories],
+  );
 
-  const modeOptions: SelectOption[] = scopedModes.map((m) => ({
-    value: m.id,
-    label: masterOptionLabel(m.icon, m.name),
-  }));
+  const subOptions: SelectOption[] = useMemo(
+    () =>
+      values.categoryId
+        ? scopedSubs
+            .filter((s) => s.categoryId === values.categoryId)
+            .map((s) => ({
+              value: s.id,
+              label: masterOptionLabel(s.icon, s.name),
+            }))
+        : [],
+    [values.categoryId, scopedSubs],
+  );
 
-  const payeeOptions: SelectOption[] = scopedPayees.map((p) => ({
-    value: p.id,
-    label: masterOptionLabel(p.icon, p.name),
-  }));
+  const modeOptions: SelectOption[] = useMemo(
+    () =>
+      scopedModes.map((m) => ({
+        value: m.id,
+        label: masterOptionLabel(m.icon, m.name),
+      })),
+    [scopedModes],
+  );
+
+  const payeeOptions: SelectOption[] = useMemo(
+    () =>
+      scopedPayees.map((p) => ({
+        value: p.id,
+        label: masterOptionLabel(p.icon, p.name),
+      })),
+    [scopedPayees],
+  );
+
+  const cashbackRateOptions = useMemo(
+    () =>
+      scopedCashback.map((r) => ({
+        value: formatBpAsPercent(r.percentBp),
+        label: formatPercentLabel(r.percentBp),
+      })),
+    [scopedCashback],
+  );
+
+  const liveCashback = useMemo(() => {
+    try {
+      const amountMinor = values.amount.trim()
+        ? parseAmountToMinor(values.amount, amountDisplayFormat)
+        : 0;
+      const bp = parsePercentToBp(values.cashbackPercent);
+      if (bp === 0 || amountMinor === 0) return null;
+      const minor = signedCashbackAmountMinor(amountMinor, bp, values.type);
+      if (minor === 0) return null;
+      return formatSignedCashback(minor, currencySymbol, amountDisplayFormat);
+    } catch {
+      return null;
+    }
+  }, [
+    values.amount,
+    values.cashbackPercent,
+    values.type,
+    amountDisplayFormat,
+    currencySymbol,
+  ]);
+
+  const cashbackSelectOptions = useMemo(() => {
+    const opts = [...cashbackRateOptions];
+    const current = values.cashbackPercent.trim();
+    if (current && !opts.some((o) => o.value === current)) {
+      opts.unshift({
+        value: current,
+        label: current.includes('%') ? current : `${current}%`,
+      });
+    }
+    return opts;
+  }, [cashbackRateOptions, values.cashbackPercent]);
+
+  const cashbackAccent = liveCashback
+    ? {
+        text: liveCashback.text,
+        color: liveCashback.positive
+          ? colors.moneyPositive
+          : colors.moneyNegative,
+      }
+    : undefined;
 
   function patch(partial: Partial<RecurringTemplateFormValues>) {
     onClearError?.();
     setLocalError(null);
-    setValues((prev) => ({ ...prev, ...partial }));
+    setValues((prev) => {
+      const next = { ...prev, ...partial };
+
+      if (partial.type != null && partial.type !== prev.type) {
+        next.categoryId = null;
+        next.subcategoryId = null;
+        if (partial.type !== 'transfer') {
+          next.transferToAccountId = null;
+        }
+      }
+
+      if (
+        partial.categoryId !== undefined &&
+        partial.categoryId !== prev.categoryId
+      ) {
+        if (next.subcategoryId) {
+          const sub = subcategories.find((s) => s.id === next.subcategoryId);
+          if (!sub || sub.categoryId !== next.categoryId) {
+            next.subcategoryId = null;
+          }
+        }
+      }
+
+      if (
+        partial.accountId !== undefined &&
+        partial.accountId !== prev.accountId &&
+        next.transferToAccountId != null &&
+        next.transferToAccountId === partial.accountId
+      ) {
+        next.transferToAccountId = null;
+      }
+
+      return next;
+    });
   }
 
-  /** After category pick: open subcategory sheet when that parent has children. */
+  function openManage(
+    path: (typeof MANAGE_PATH)[keyof typeof MANAGE_PATH],
+    scope: MasterScope = 'global',
+  ) {
+    router.push(manageHref(path, scope, masterOwnerAccountId));
+  }
+
   function onCategoryChange(categoryId: string | null) {
     patch({ categoryId, subcategoryId: null });
     cancelSubOpenRef.current?.();
     cancelSubOpenRef.current = null;
-    if (
-      categoryId &&
-      scopedSubs.some((s) => s.categoryId === categoryId)
-    ) {
-      // Wait for category sheet exit so two overlay Modals do not animate at once.
+    if (categoryId && scopedSubs.some((s) => s.categoryId === categoryId)) {
       cancelSubOpenRef.current = afterOverlayExit(() => {
         cancelSubOpenRef.current = null;
         setSubOpenRequestId((n) => n + 1);
@@ -380,389 +527,534 @@ export function RecurringTemplateForm({
     }
   }
 
+  const isTransfer = values.type === 'transfer';
+  const subDisabled = saving || !values.categoryId || subOptions.length === 0;
+  const payeeFieldLabel = payeeLabelForType(values.type);
+
+  const amountFmt = formatAmountFieldDisplay(
+    values.amount,
+    amountDisplayFormat,
+  );
+  let amountFigureColor = flow.solid;
+  try {
+    const liveMinor = values.amount.trim()
+      ? parseAmountToMinor(values.amount, amountDisplayFormat)
+      : 0;
+    const role = transactionPrimaryAmountColorRole(values.type, liveMinor);
+    if (role === 'positive') amountFigureColor = colors.moneyPositive;
+    else if (role === 'negative') amountFigureColor = colors.moneyNegative;
+  } catch {
+    // Incomplete typing — keep type accent.
+  }
+
+  const selectedAccount = values.accountId
+    ? accounts.find((a) => a.id === values.accountId)
+    : null;
+  const accountLabel = selectedAccount ? selectedAccount.name : '';
+  const accountEmoji = selectedAccount
+    ? resolveAccountEmoji(selectedAccount.icon, selectedAccount.type)
+    : null;
+  const selectedTransferTo = values.transferToAccountId
+    ? accounts.find((a) => a.id === values.transferToAccountId)
+    : null;
+  const transferToLabel = selectedTransferTo ? selectedTransferTo.name : '';
+  const transferToEmoji = selectedTransferTo
+    ? resolveAccountEmoji(selectedTransferTo.icon, selectedTransferTo.type)
+    : null;
+
+  const startDateLabel = values.startDate
+    ? formatIsoForDisplay(values.startDate, dateDisplayFormat)
+    : '';
+
   return (
     <View style={styles.root}>
-      <View
-        style={[styles.wash, { backgroundColor: flow.screenTint }]}
-        pointerEvents="none"
-      />
       <View style={styles.scrollHost} collapsable={false}>
-      <KeyboardAwareScroll
-        style={styles.scrollFlex}
-        contentContainerStyle={{
-          paddingHorizontal: space[16],
-          paddingTop: space[12],
-          paddingBottom: formFooterScrollClearance(insets.bottom),
-        }}
-        extraScrollHeight={formFooterScrollClearance(insets.bottom)}
-        keyboardShouldPersistTaps="handled"
-      >
-        <TextField
-          label="Name (optional)"
-          value={values.name}
-          onChangeText={(name) => patch({ name })}
-          placeholder="e.g. Rent, Salary"
-          autoCapitalize="sentences"
-        />
+        <KeyboardAwareScroll
+          style={[styles.flex, { backgroundColor: tint }]}
+          contentContainerStyle={styles.scroll}
+          extraScrollHeight={footerScrollClearance}
+          keyboardShouldPersistTaps="handled"
+        >
+          <TransactionFieldGroup>
+            <TextField
+              label="Name"
+              required
+              dense
+              value={values.name}
+              onChangeText={(name) => patch({ name })}
+              placeholder="e.g. Rent, Salary"
+              autoCapitalize="sentences"
+              editable={!saving}
+              containerStyle={{ marginBottom: 0 }}
+            />
+          </TransactionFieldGroup>
 
-        <FieldLabel label="Type" />
-        <View style={styles.typeRow}>
-          {TYPE_OPTIONS.map((opt) => {
-            const on = values.type === opt.key;
-            const tFlow =
-              opt.key === 'income'
-                ? moneyFlow.income
-                : opt.key === 'expense'
-                  ? moneyFlow.expense
-                  : moneyFlow.transfer;
-            return (
-              <AppPressable
-                key={opt.key}
-                accessibilityRole="button"
-                accessibilityState={{ selected: on }}
-                onPress={() =>
-                  patch({
-                    type: opt.key,
-                    categoryId: null,
-                    subcategoryId: null,
-                  })
-                }
-                style={[
-                  styles.typeChip,
-                  on && {
-                    backgroundColor: tFlow.soft,
-                    borderColor: tFlow.border,
-                  },
-                ]}
-              >
-                <Text
+          <View style={styles.typeRow}>
+            {TYPE_OPTIONS.map((opt) => {
+              const selected = values.type === opt.key;
+              const chipFlow =
+                opt.key === 'income'
+                  ? moneyFlow.income
+                  : opt.key === 'expense'
+                    ? moneyFlow.expense
+                    : moneyFlow.transfer;
+              return (
+                <AppPressable
+                  key={opt.key}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  disabled={saving}
+                  onPress={() => patch({ type: opt.key })}
                   style={[
-                    styles.typeChipLabel,
-                    on && { color: tFlow.solid },
+                    styles.typeChip,
+                    selected && {
+                      backgroundColor: chipFlow.soft,
+                      borderColor: chipFlow.border,
+                    },
                   ]}
                 >
-                  {opt.label}
-                </Text>
-              </AppPressable>
-            );
-          })}
-        </View>
+                  <Text
+                    style={[
+                      styles.typeChipLabel,
+                      selected && { color: chipFlow.solid },
+                    ]}
+                  >
+                    {opt.label}
+                  </Text>
+                </AppPressable>
+              );
+            })}
+          </View>
 
-        <SelectField
-          label={values.type === 'transfer' ? 'From account' : 'Account'}
-          required
-          value={values.accountId}
-          options={accountOptions}
-          onChange={(accountId) =>
-            patch({
-              accountId,
-              subcategoryId: null,
-            })
-          }
-          placeholder="Select account"
-          sheetTitle="Account"
-        />
-
-        {values.type === 'transfer' ? (
-          <SelectField
-            label="To account"
-            required
-            value={values.transferToAccountId}
-            options={accountOptions.filter(
-              (o) => o.value !== values.accountId,
-            )}
-            onChange={(transferToAccountId) =>
-              patch({ transferToAccountId })
-            }
-            placeholder="Select account"
-            sheetTitle="To account"
+          <TransactionFormHero
+            borderColor={flow.border}
+            softWash={flow.soft}
+            accentSolid={flow.solid}
+            amountDisplay={amountFmt.text}
+            amountEmpty={amountFmt.empty}
+            amountColor={amountFigureColor}
+            currencySymbol={currencySymbol}
+            dateFieldLabel="Start"
+            dateLabel={startDateLabel}
+            hideTime
+            accountLabel={accountLabel}
+            accountEmoji={accountEmoji}
+            showTransferTo={isTransfer}
+            transferToLabel={transferToLabel}
+            transferToEmoji={transferToEmoji}
+            editable={!saving}
+            onAmountPress={() => setCalcOpen(true)}
+            onDatePress={() => setDateOpenRequestId((n) => n + 1)}
+            onAccountPress={() => setAccountOpenRequestId((n) => n + 1)}
+            onTransferToPress={() => setTransferToOpenRequestId((n) => n + 1)}
+            onAccountGearPress={() => openManage(MANAGE_PATH.accounts)}
           />
-        ) : (
-          <>
-            <SelectField
-              label="Category"
+
+          {/* Hidden sheet hosts for hero cells */}
+          <View style={styles.hiddenHost} pointerEvents="none">
+            <DateField
+              label="Start date"
               required
-              value={values.categoryId}
-              options={categoryOptions}
-              onChange={onCategoryChange}
-              placeholder="Select category"
-              sheetTitle="Category"
+              hideClosedField
+              openRequestId={dateOpenRequestId}
+              valueIso={values.startDate}
+              dateDisplayFormat={dateDisplayFormat}
+              accentColor={flow.solid}
+              accentSoft={flow.soft}
+              editable={!saving}
+              onChangeIso={(startDate) => patch({ startDate })}
             />
             <SelectField
-              label="Subcategory (optional)"
-              value={values.subcategoryId}
-              options={subOptions}
-              onChange={(subcategoryId) => patch({ subcategoryId })}
-              placeholder="None"
-              allowNone
-              noneLabel="None"
-              sheetTitle="Subcategory"
-              openRequestId={subOpenRequestId}
+              label="Account"
+              hideClosedField
+              openRequestId={accountOpenRequestId}
+              options={accountOptions}
+              value={values.accountId}
+              onChange={(accountId) => patch({ accountId })}
+              placeholder="Select account"
+              sheetTitle="Choose account"
+              disabled={saving}
+              searchThreshold={6}
             />
-          </>
-        )}
+            {isTransfer ? (
+              <SelectField
+                label="To account"
+                hideClosedField
+                openRequestId={transferToOpenRequestId}
+                options={transferToOptions}
+                value={values.transferToAccountId}
+                onChange={(transferToAccountId) =>
+                  patch({ transferToAccountId })
+                }
+                placeholder="To account"
+                sheetTitle="To account"
+                disabled={saving}
+                searchThreshold={6}
+              />
+            ) : null}
+          </View>
 
-        <AmountField
-          label="Amount"
-          required
-          value={values.amount}
-          amountDisplayFormat={amountDisplayFormat}
-          currencySymbol={currencySymbol}
-          accentColor={flow.solid}
-          editable={!saving}
-          onChangeValue={(amount) => patch({ amount })}
-          onRequestCalculator={() => setCalcOpen(true)}
-        />
+          <TransactionFieldGroup>
+            <View style={styles.fieldBlock}>
+              <FieldLabel
+                label={isTransfer ? 'From' : 'Category'}
+                pairLabel={isTransfer ? 'To' : 'Subcategory'}
+                required
+                onGearPress={() =>
+                  openManage(
+                    isTransfer ? MANAGE_PATH.accounts : MANAGE_PATH.categories,
+                    isTransfer ? 'global' : masterScopes.category,
+                  )
+                }
+                gearAccessibilityLabel={
+                  isTransfer ? 'Manage accounts' : 'Manage categories'
+                }
+              />
+              <View style={styles.pairChrome}>
+                {isTransfer ? (
+                  <>
+                    <SelectField
+                      hideLabel
+                      embedded
+                      dense
+                      wrapValue
+                      options={accountOptions}
+                      value={values.accountId}
+                      onChange={() => {
+                        /* From mirrors Account in hero */
+                      }}
+                      placeholder="From"
+                      sheetTitle="From"
+                      disabled
+                    />
+                    <View style={styles.pairDivider} />
+                    <SelectField
+                      hideLabel
+                      embedded
+                      dense
+                      wrapValue
+                      options={transferToOptions}
+                      value={values.transferToAccountId}
+                      onChange={(transferToAccountId) =>
+                        patch({ transferToAccountId })
+                      }
+                      placeholder="To"
+                      sheetTitle="To account"
+                      disabled={saving}
+                      searchThreshold={6}
+                    />
+                  </>
+                ) : (
+                  <>
+                    <SelectField
+                      hideLabel
+                      embedded
+                      dense
+                      wrapValue
+                      options={categoryOptions}
+                      value={values.categoryId}
+                      onChange={onCategoryChange}
+                      placeholder="Category"
+                      sheetTitle="Category"
+                      disabled={saving}
+                      searchThreshold={6}
+                    />
+                    <View style={styles.pairDivider} />
+                    <SelectField
+                      hideLabel
+                      embedded
+                      dense
+                      wrapValue
+                      options={subOptions}
+                      value={values.subcategoryId}
+                      onChange={(subcategoryId) => patch({ subcategoryId })}
+                      placeholder="Subcategory"
+                      allowNone
+                      noneLabel="None"
+                      sheetTitle="Subcategory"
+                      disabled={subDisabled}
+                      searchThreshold={6}
+                      openRequestId={subOpenRequestId}
+                    />
+                  </>
+                )}
+              </View>
+            </View>
+          </TransactionFieldGroup>
 
-        {values.type !== 'transfer' ? (
-          <>
-            <SelectField
-              label="Payment mode (optional)"
-              value={values.paymentModeId}
-              options={modeOptions}
-              onChange={(paymentModeId) => patch({ paymentModeId })}
-              placeholder="None"
-              allowNone
-              noneLabel="None"
-              sheetTitle="Payment mode"
+          <TransactionFieldGroup>
+            <RemarksField
+              label="Remarks"
+              value={values.remarks}
+              onChangeText={(remarks) => patch({ remarks })}
+              accountId={values.accountId}
+              categoryId={isTransfer ? null : values.categoryId}
+              placeholder="Notes…"
+              editable={!saving}
+              containerStyle={{ marginBottom: 0 }}
             />
+          </TransactionFieldGroup>
+
+          {!isTransfer ? (
+            <TransactionFieldGroup>
+              <SelectField
+                label="Payment mode"
+                dense
+                wrapValue
+                options={modeOptions}
+                value={values.paymentModeId}
+                onChange={(paymentModeId) => patch({ paymentModeId })}
+                allowNone
+                noneLabel="None"
+                sheetTitle="Payment mode"
+                disabled={saving}
+                searchThreshold={6}
+                onGearPress={() =>
+                  openManage(
+                    MANAGE_PATH.paymentModes,
+                    masterScopes.payment_mode,
+                  )
+                }
+                gearAccessibilityLabel="Manage payment modes"
+              />
+              <SelectField
+                label={payeeFieldLabel}
+                dense
+                wrapValue
+                options={payeeOptions}
+                value={values.payeeId}
+                onChange={(payeeId) => patch({ payeeId })}
+                allowNone
+                noneLabel="None"
+                sheetTitle="Payee"
+                disabled={saving}
+                searchThreshold={6}
+                onGearPress={() =>
+                  openManage(MANAGE_PATH.payees, masterScopes.payee)
+                }
+                gearAccessibilityLabel="Manage payees"
+              />
+              <SelectField
+                label="Cashback %"
+                dense
+                wrapValue
+                options={cashbackSelectOptions}
+                value={
+                  values.cashbackPercent.trim()
+                    ? values.cashbackPercent.trim()
+                    : null
+                }
+                onChange={(next) => patch({ cashbackPercent: next ?? '' })}
+                allowNone
+                noneLabel="None"
+                placeholder="None"
+                sheetTitle="Cashback %"
+                disabled={saving}
+                searchThreshold={6}
+                valueAccent={cashbackAccent}
+                onGearPress={() =>
+                  openManage(
+                    MANAGE_PATH.cashbackRates,
+                    masterScopes.cashback_rate,
+                  )
+                }
+                gearAccessibilityLabel="Manage cashback rates"
+              />
+            </TransactionFieldGroup>
+          ) : null}
+
+          <TransactionFieldGroup>
             <SelectField
-              label={
-                values.type === 'income'
-                  ? 'Payer / Source (optional)'
-                  : 'Payee / Merchant (optional)'
+              label="Repeat"
+              required
+              dense
+              wrapValue
+              value={values.pattern}
+              options={RECURRING_PATTERN_OPTIONS.map((o) => ({
+                value: o.value,
+                label: o.label,
+              }))}
+              onChange={(pattern) =>
+                patch({
+                  pattern: (pattern ?? 'monthly_once') as RecurringPattern,
+                })
               }
-              value={values.payeeId}
-              options={payeeOptions}
-              onChange={(payeeId) => patch({ payeeId })}
-              placeholder="None"
-              allowNone
-              noneLabel="None"
-              sheetTitle="Payee"
+              placeholder="Pattern"
+              sheetTitle="Repeat"
+              disabled={saving}
             />
-            <TextField
-              label="Cashback % (optional)"
-              value={values.cashbackPercent}
-              onChangeText={(cashbackPercent) => patch({ cashbackPercent })}
-              placeholder="e.g. 5"
-              keyboardType="decimal-pad"
-            />
-            {scopedCashback.length > 0 ? (
-              <View style={styles.chipRow}>
-                {scopedCashback.slice(0, 6).map((r) => {
-                  const label = formatBpAsPercent(r.percentBp);
-                  return (
-                    <AppPressable
-                      key={r.id}
-                      onPress={() => patch({ cashbackPercent: label })}
-                      style={styles.miniChip}
-                    >
-                      <Text style={styles.miniChipLabel}>{label}%</Text>
-                    </AppPressable>
-                  );
-                })}
+
+            {values.pattern === 'weekly_once' ? (
+              <SelectField
+                label="Weekday"
+                required
+                dense
+                wrapValue
+                value={
+                  values.weeklyWeekday != null
+                    ? String(values.weeklyWeekday)
+                    : null
+                }
+                options={WEEKDAY_OPTIONS}
+                onChange={(v) =>
+                  patch({ weeklyWeekday: v != null ? Number(v) : null })
+                }
+                placeholder="Pick day"
+                sheetTitle="Weekday"
+                disabled={saving}
+              />
+            ) : null}
+
+            {values.pattern === 'weekly_multi' ? (
+              <View>
+                <FieldLabel label="Weekdays" />
+                <View style={localStyles.chipRow}>
+                  {WEEKDAY_OPTIONS.map((d) => {
+                    const day = Number(d.value);
+                    const on = weekdayMaskHas(values.weeklyDaysMask, day);
+                    return (
+                      <AppPressable
+                        key={d.value}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: on }}
+                        disabled={saving}
+                        onPress={() =>
+                          patch({
+                            weeklyDaysMask: setWeekdayMaskBit(
+                              values.weeklyDaysMask,
+                              day,
+                              !on,
+                            ),
+                          })
+                        }
+                        style={[
+                          localStyles.miniChip,
+                          on && localStyles.miniChipOn,
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            localStyles.miniChipLabel,
+                            on && localStyles.miniChipLabelOn,
+                          ]}
+                        >
+                          {d.label}
+                        </Text>
+                      </AppPressable>
+                    );
+                  })}
+                </View>
               </View>
             ) : null}
-          </>
-        ) : null}
 
-        <RemarksField
-          label="Notes (optional)"
-          value={values.remarks}
-          onChangeText={(remarks) => patch({ remarks })}
-          accountId={values.accountId}
-          categoryId={
-            values.type === 'transfer' ? null : values.categoryId
-          }
-          placeholder="Optional notes"
-        />
+            {values.pattern === 'monthly_once' ? (
+              <>
+                <SelectField
+                  label="Day of month"
+                  required
+                  dense
+                  wrapValue
+                  value={
+                    values.monthDay != null ? String(values.monthDay) : null
+                  }
+                  options={MONTH_DAY_OPTIONS}
+                  onChange={(v) =>
+                    patch({ monthDay: v != null ? Number(v) : null })
+                  }
+                  placeholder="Day"
+                  sheetTitle="Day of month"
+                  disabled={saving}
+                />
+                <Text style={localStyles.hint}>
+                  Day 31 lands on the last day of shorter months.
+                </Text>
+              </>
+            ) : null}
 
-        <Text style={styles.sectionTitle}>Schedule</Text>
+            {values.pattern === 'annually_once' ? (
+              <>
+                <SelectField
+                  label="Month"
+                  required
+                  dense
+                  wrapValue
+                  value={
+                    values.annualMonth != null
+                      ? String(values.annualMonth)
+                      : null
+                  }
+                  options={MONTH_OPTIONS}
+                  onChange={(v) =>
+                    patch({ annualMonth: v != null ? Number(v) : null })
+                  }
+                  placeholder="Month"
+                  sheetTitle="Month"
+                  disabled={saving}
+                />
+                <SelectField
+                  label="Day"
+                  required
+                  dense
+                  wrapValue
+                  value={
+                    values.annualDay != null ? String(values.annualDay) : null
+                  }
+                  options={MONTH_DAY_OPTIONS}
+                  onChange={(v) =>
+                    patch({ annualDay: v != null ? Number(v) : null })
+                  }
+                  placeholder="Day"
+                  sheetTitle="Day"
+                  disabled={saving}
+                />
+              </>
+            ) : null}
 
-        <SelectField
-          label="Repeat"
-          required
-          value={values.pattern}
-          options={RECURRING_PATTERN_OPTIONS.map((o) => ({
-            value: o.value,
-            label: o.label,
-          }))}
-          onChange={(pattern) =>
-            patch({ pattern: (pattern ?? 'monthly_once') as RecurringPattern })
-          }
-          placeholder="Pattern"
-          sheetTitle="Repeat"
-        />
-
-        {values.pattern === 'weekly_once' ? (
-          <SelectField
-            label="Weekday"
-            required
-            value={
-              values.weeklyWeekday != null
-                ? String(values.weeklyWeekday)
-                : null
-            }
-            options={WEEKDAY_OPTIONS}
-            onChange={(v) =>
-              patch({ weeklyWeekday: v != null ? Number(v) : null })
-            }
-            placeholder="Pick day"
-            sheetTitle="Weekday"
-          />
-        ) : null}
-
-        {values.pattern === 'weekly_multi' ? (
-          <>
-            <FieldLabel label="Weekdays" />
-            <View style={styles.chipRow}>
-              {WEEKDAY_OPTIONS.map((d) => {
-                const day = Number(d.value);
-                const on = weekdayMaskHas(values.weeklyDaysMask, day);
-                return (
-                  <AppPressable
-                    key={d.value}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: on }}
-                    onPress={() =>
-                      patch({
-                        weeklyDaysMask: setWeekdayMaskBit(
-                          values.weeklyDaysMask,
-                          day,
-                          !on,
-                        ),
-                      })
-                    }
-                    style={[styles.miniChip, on && styles.miniChipOn]}
-                  >
-                    <Text
-                      style={[
-                        styles.miniChipLabel,
-                        on && styles.miniChipLabelOn,
-                      ]}
-                    >
-                      {d.label}
-                    </Text>
-                  </AppPressable>
-                );
-              })}
+            <View style={localStyles.toggleRow}>
+              <View style={localStyles.toggleCopy}>
+                <Text style={localStyles.toggleTitle}>End date</Text>
+                <Text style={localStyles.toggleDetail}>
+                  Optional — leave off for no end.
+                </Text>
+              </View>
+              <Toggle
+                value={hasEndDate}
+                onValueChange={(on) => {
+                  setHasEndDate(on);
+                  if (on && !values.endDate) {
+                    patch({ endDate: values.startDate });
+                  }
+                  if (!on) patch({ endDate: null });
+                }}
+              />
             </View>
-          </>
-        ) : null}
 
-        {values.pattern === 'monthly_once' ? (
-          <>
-            <SelectField
-              label="Day of month"
-              required
-              value={
-                values.monthDay != null ? String(values.monthDay) : null
-              }
-              options={MONTH_DAY_OPTIONS}
-              onChange={(v) =>
-                patch({ monthDay: v != null ? Number(v) : null })
-              }
-              placeholder="Day"
-              sheetTitle="Day of month"
-            />
-            <Text style={styles.hint}>
-              Day 31 lands on the last day of shorter months.
-            </Text>
-          </>
-        ) : null}
+            {hasEndDate ? (
+              <DateField
+                label="Ends on"
+                valueIso={values.endDate ?? values.startDate}
+                dateDisplayFormat={dateDisplayFormat}
+                accentColor={flow.solid}
+                accentSoft={flow.soft}
+                editable={!saving}
+                onChangeIso={(endDate) => patch({ endDate })}
+              />
+            ) : null}
 
-        {values.pattern === 'annually_once' ? (
-          <>
-            <SelectField
-              label="Month"
-              required
-              value={
-                values.annualMonth != null
-                  ? String(values.annualMonth)
-                  : null
-              }
-              options={MONTH_OPTIONS}
-              onChange={(v) =>
-                patch({ annualMonth: v != null ? Number(v) : null })
-              }
-              placeholder="Month"
-              sheetTitle="Month"
-            />
-            <SelectField
-              label="Day"
-              required
-              value={
-                values.annualDay != null ? String(values.annualDay) : null
-              }
-              options={MONTH_DAY_OPTIONS}
-              onChange={(v) =>
-                patch({ annualDay: v != null ? Number(v) : null })
-              }
-              placeholder="Day"
-              sheetTitle="Day"
-            />
-          </>
-        ) : null}
-
-        <DateField
-          label="Start date"
-          required
-          valueIso={values.startDate}
-          dateDisplayFormat={dateDisplayFormat}
-          accentColor={flow.solid}
-          accentSoft={flow.soft}
-          editable={!saving}
-          onChangeIso={(startDate) => patch({ startDate })}
-        />
-
-        <View style={styles.toggleRow}>
-          <View style={styles.toggleCopy}>
-            <Text style={styles.toggleTitle}>End date</Text>
-            <Text style={styles.toggleDetail}>
-              Optional — leave off for no end.
-            </Text>
-          </View>
-          <Toggle
-            value={hasEndDate}
-            onValueChange={(on) => {
-              setHasEndDate(on);
-              if (on && !values.endDate) {
-                patch({ endDate: values.startDate });
-              }
-              if (!on) patch({ endDate: null });
-            }}
-          />
-        </View>
-
-        {hasEndDate ? (
-          <DateField
-            label="Ends on"
-            valueIso={values.endDate ?? values.startDate}
-            dateDisplayFormat={dateDisplayFormat}
-            accentColor={flow.solid}
-            accentSoft={flow.soft}
-            editable={!saving}
-            onChangeIso={(endDate) => patch({ endDate })}
-          />
-        ) : null}
-
-        <View style={styles.toggleRow}>
-          <View style={styles.toggleCopy}>
-            <Text style={styles.toggleTitle}>Active</Text>
-            <Text style={styles.toggleDetail}>
-              Pause to stop new posts; history stays.
-            </Text>
-          </View>
-          <Toggle
-            value={values.isActive}
-            onValueChange={(isActive) => patch({ isActive })}
-          />
-        </View>
-
-        {displayError ? (
-          <Text style={styles.error}>{displayError}</Text>
-        ) : null}
-      </KeyboardAwareScroll>
+            <View style={localStyles.toggleRow}>
+              <View style={localStyles.toggleCopy}>
+                <Text style={localStyles.toggleTitle}>Active</Text>
+                <Text style={localStyles.toggleDetail}>
+                  Pause to stop new posts; history stays.
+                </Text>
+              </View>
+              <Toggle
+                value={values.isActive}
+                onValueChange={(isActive) => patch({ isActive })}
+              />
+            </View>
+          </TransactionFieldGroup>
+        </KeyboardAwareScroll>
       </View>
 
       <FormFooter
@@ -774,6 +1066,15 @@ export function RecurringTemplateForm({
         saving={saving}
         deleting={deleting}
         saveDisabled={saving || deleting}
+      />
+
+      <WarningDialog
+        visible={displayError != null}
+        mode="notice"
+        tone="danger"
+        title={localError != null ? 'Check your details' : 'Could not complete'}
+        message={displayError ?? ''}
+        onCancel={dismissError}
       />
 
       <AmountCalculator
@@ -791,48 +1092,13 @@ export function RecurringTemplateForm({
   );
 }
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.background },
-  scrollHost: {
-    flex: 1,
-    minHeight: 0,
-    overflow: 'hidden',
-  },
-  scrollFlex: { flex: 1 },
-  wash: {
-    ...StyleSheet.absoluteFill,
-  },
-  typeRow: {
-    flexDirection: 'row',
-    gap: space[8],
-    marginBottom: space[12],
-  },
-  typeChip: {
-    flex: 1,
-    alignItems: 'center',
-    paddingVertical: space[10],
-    borderRadius: radii.sm,
-    borderWidth: 1,
-    borderColor: colors.fieldBorder,
-    backgroundColor: colors.surface,
-  },
-  typeChipLabel: {
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.sm,
-    color: colors.textMuted,
-  },
-  sectionTitle: {
-    marginTop: space[16],
-    marginBottom: space[8],
-    fontFamily: fonts.bold,
-    fontSize: fontSize.md,
-    color: colors.textPrimary,
-  },
+/** Recurring-only schedule chips / toggles (not used on transaction form). */
+const localStyles = StyleSheet.create({
   chipRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: space[8],
-    marginBottom: space[12],
+    marginTop: space[6],
   },
   miniChip: {
     paddingHorizontal: space[12],
@@ -856,7 +1122,6 @@ const styles = StyleSheet.create({
   },
   hint: {
     marginTop: -space[4],
-    marginBottom: space[12],
     fontFamily: fonts.regular,
     fontSize: fontSize.xs,
     color: colors.textMuted,
@@ -865,13 +1130,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space[12],
-    marginTop: space[8],
-    marginBottom: space[12],
-    padding: space[14],
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.strokeStrong,
-    backgroundColor: colors.surface,
   },
   toggleCopy: { flex: 1 },
   toggleTitle: {
@@ -884,11 +1142,5 @@ const styles = StyleSheet.create({
     fontFamily: fonts.regular,
     fontSize: fontSize.xs,
     color: colors.textMuted,
-  },
-  error: {
-    marginBottom: space[12],
-    fontFamily: fonts.medium,
-    fontSize: fontSize.sm,
-    color: colors.moneyNegative,
   },
 });

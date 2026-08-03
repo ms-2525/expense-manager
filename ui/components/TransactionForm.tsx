@@ -15,7 +15,6 @@ import {
 } from 'react';
 import { Keyboard, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppPressable } from '@/ui/components/AppPressable';
 
 import {
   formatHmForDisplay,
@@ -45,6 +44,7 @@ import {
   signedCashbackAmountMinor,
   type AmountDisplayFormat,
 } from '@/domain/money';
+import { transactionPrimaryAmountMinor } from '@/domain/transactions';
 import type {
   Account,
   CashbackRate,
@@ -57,15 +57,22 @@ import type {
   TransactionInput,
   TransactionType,
 } from '@/storage/local';
-import { transactionPrimaryAmountMinor } from '@/domain/transactions';
+import {
+  attachmentDraftFingerprint,
+  type AttachmentDraftItem,
+} from '@/domain/attachments';
 import { AmountCalculator } from '@/ui/components/AmountCalculator';
+import { AppPressable } from '@/ui/components/AppPressable';
+import {
+  AttachmentFormSection,
+} from '@/ui/attachments/AttachmentFormSection';
+import { AttachmentFullscreen } from '@/ui/attachments/AttachmentFullscreen';
 import {
   buildTransactionInput,
   payeeLabelForType,
   type TransactionFormValues,
 } from '@/ui/components/buildTransactionInput';
 import { DateField } from '@/ui/components/DateField';
-import { TimeField } from '@/ui/components/TimeField';
 import { resolveAccountEmoji } from '@/ui/components/EmojiIcon';
 import { FieldLabel } from '@/ui/components/FieldLabel';
 import {
@@ -73,9 +80,14 @@ import {
   formFooterScrollClearance,
 } from '@/ui/components/formFooterStyles';
 import { KeyboardAwareScroll } from '@/ui/components/KeyboardAwareScroll';
+import {
+  MANAGE_PATH,
+  manageHref,
+} from '@/ui/components/masterManagePaths';
 import { MultiSelectPillRow } from '@/ui/components/MultiSelectPillRow';
-import { SelectField, type SelectOption } from '@/ui/components/SelectField';
 import { RemarksField } from '@/ui/components/RemarksField';
+import { SelectField, type SelectOption } from '@/ui/components/SelectField';
+import { TimeField } from '@/ui/components/TimeField';
 import {
   TransactionFieldGroup,
   TransactionFormHero,
@@ -88,39 +100,21 @@ import { TransactionLinkField } from '@/ui/components/TransactionLinkField';
 import { UnsavedChangesDialog } from '@/ui/components/UnsavedChangesDialog';
 import { WarningDialog } from '@/ui/components/WarningDialog';
 import { resolveMasterEmoji } from '@/ui/emoji/masterEmoji';
-import {
-  AttachmentFormSection,
-} from '@/ui/attachments/AttachmentFormSection';
-import { AttachmentFullscreen } from '@/ui/attachments/AttachmentFullscreen';
-import {
-  attachmentDraftFingerprint,
-  type AttachmentDraftItem,
-} from '@/domain/attachments';
-
 import { afterOverlayExit } from '@/ui/motion';
 import { leaveAfterMutation } from '@/ui/navigation/leaveAfterMutation';
-import { formatTransactionLinkLabel } from '@/ui/presentation/transactionLinkLabels';
-import { transactionPrimaryAmountColorRole } from '@/ui/presentation';
+import { setTransactionLinkPickListener } from '@/ui/navigation/transactionLinkPick';
 import { snapshotsEqual } from '@/ui/navigation/snapshotsEqual';
 import {
   useUnsavedLeaveGuard,
   type UnsavedLeaveGuardApi,
 } from '@/ui/navigation/useUnsavedLeaveGuard';
-import { setTransactionLinkPickListener } from '@/ui/navigation/transactionLinkPick';
+import { transactionPrimaryAmountColorRole } from '@/ui/presentation';
+import { formatTransactionLinkLabel } from '@/ui/presentation/transactionLinkLabels';
 import { colors, moneyFlow } from '@/ui/theme/tokens';
 
 export type { TransactionFormValues } from '@/ui/components/buildTransactionInput';
 export { buildTransactionInput } from '@/ui/components/buildTransactionInput';
 
-/** Settings manage lists opened from title gears (list root, not create modal). */
-const MANAGE_PATH = {
-  accounts: '/settings/accounts',
-  categories: '/settings/categories',
-  paymentModes: '/settings/payment-modes',
-  payees: '/settings/payees',
-  tags: '/settings/tags',
-  cashbackRates: '/settings/cashback-rates',
-} as const;
 
 const DEFAULT_SCOPES: Record<MasterType, MasterScope> = {
   category: 'global',
@@ -130,17 +124,6 @@ const DEFAULT_SCOPES: Record<MasterType, MasterScope> = {
   payee: 'global',
   cashback_rate: 'global',
 };
-
-function manageHref(
-  path: string,
-  scope: MasterScope,
-  accountId: string | null,
-): Href {
-  if (scope === 'account_wise' && accountId) {
-    return `${path}?accountId=${encodeURIComponent(accountId)}` as Href;
-  }
-  return path as Href;
-}
 
 export type MasterScopeMap = Record<MasterType, MasterScope>;
 

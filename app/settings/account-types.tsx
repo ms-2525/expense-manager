@@ -281,11 +281,6 @@ export default function AccountTypesScreen() {
         }}
       />
 
-      <Text style={base.hint}>
-        Drag ☰ to reorder types. This order is the group order when grouping is
-        on. Cards slide open a gap; dashed outline is the drop slot.
-      </Text>
-
       {error ? <Text style={base.error}>{error}</Text> : null}
 
       <ManageSortableList

@@ -20,6 +20,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppPressable } from '@/ui/components/AppPressable';
@@ -158,90 +159,99 @@ export function CenteredOverlay({
         statusBarTranslucent
         onRequestClose={onDismiss}
       >
-        <View
-          collapsable={false}
-          style={[
-            styles.root,
-            {
-              width: windowWidth,
-              height: windowHeight,
-              paddingTop: topPad,
-              paddingBottom: bottomPad,
-            },
-          ]}
-          accessibilityViewIsModal
-        >
-          {showContent ? (
-            <>
-              <Animated.View
-                style={[styles.backdrop, StyleSheet.absoluteFill]}
-                entering={motion.backdropEntering}
-                exiting={motion.backdropExiting}
-                pointerEvents="none"
-              />
-              {/*
-                Backdrop dismiss under the card. Card is elevated + pointerEvents
-                auto so Cancel/Save/Delete (and other modal CTAs) always win the
-                hit test over this full-screen layer on Android Fabric.
-              */}
-              <AppPressable
-                cancelOnMove={false}
-                style={StyleSheet.absoluteFill}
-                onPress={dismissOnBackdrop ? onDismiss : undefined}
-                accessibilityRole="button"
-                accessibilityLabel="Dismiss"
-              />
-              {showCard ? (
+        {/*
+          RN Modal opens a separate native window — GH Pressable (dialog CTAs,
+          backdrop dismiss) needs its own root inside Modal or taps feel dead.
+        */}
+        <GestureHandlerRootView style={styles.ghRoot}>
+          <View
+            collapsable={false}
+            style={[
+              styles.root,
+              {
+                width: windowWidth,
+                height: windowHeight,
+                paddingTop: topPad,
+                paddingBottom: bottomPad,
+              },
+            ]}
+            accessibilityViewIsModal
+          >
+            {showContent ? (
+              <>
                 <Animated.View
-                  style={[styles.frame, { maxHeight: maxCardHeight }]}
-                  entering={motion.contentEntering}
-                  exiting={motion.contentExiting}
-                  pointerEvents="box-none"
-                >
-                  <View
-                    pointerEvents="auto"
-                    collapsable={false}
-                    style={[
-                      styles.card,
-                      { maxHeight: maxCardHeight },
-                      cardStyle,
-                    ]}
+                  style={[styles.backdrop, StyleSheet.absoluteFill]}
+                  entering={motion.backdropEntering}
+                  exiting={motion.backdropExiting}
+                  pointerEvents="none"
+                />
+                {/*
+                  Backdrop dismiss under the card. Card is elevated + pointerEvents
+                  auto so Cancel/Save/Delete (and other modal CTAs) always win the
+                  hit test over this full-screen layer on Android Fabric.
+                */}
+                <AppPressable
+                  cancelOnMove={false}
+                  style={StyleSheet.absoluteFill}
+                  onPress={dismissOnBackdrop ? onDismiss : undefined}
+                  accessibilityRole="button"
+                  accessibilityLabel="Dismiss"
+                />
+                {showCard ? (
+                  <Animated.View
+                    style={[styles.frame, { maxHeight: maxCardHeight }]}
+                    entering={motion.contentEntering}
+                    exiting={motion.contentExiting}
+                    pointerEvents="box-none"
                   >
-                    <ScrollView
-                      bounces={false}
-                      nestedScrollEnabled
-                      removeClippedSubviews={false}
-                      keyboardShouldPersistTaps="always"
-                      showsVerticalScrollIndicator
-                      style={footer ? styles.scrollWithFooter : undefined}
-                      contentContainerStyle={[
-                        styles.cardScrollContent,
-                        bodyStyle,
+                    <View
+                      pointerEvents="auto"
+                      collapsable={false}
+                      style={[
+                        styles.card,
+                        { maxHeight: maxCardHeight },
+                        cardStyle,
                       ]}
                     >
-                      {children}
-                    </ScrollView>
-                    {footer != null ? (
-                      <View
-                        collapsable={false}
-                        pointerEvents="auto"
-                        style={styles.footerSlot}
+                      <ScrollView
+                        bounces={false}
+                        nestedScrollEnabled
+                        removeClippedSubviews={false}
+                        keyboardShouldPersistTaps="always"
+                        showsVerticalScrollIndicator
+                        style={footer ? styles.scrollWithFooter : undefined}
+                        contentContainerStyle={[
+                          styles.cardScrollContent,
+                          bodyStyle,
+                        ]}
                       >
-                        {footer}
-                      </View>
-                    ) : null}
-                  </View>
-                </Animated.View>
-              ) : null}
-            </>
-          ) : null}
-        </View>
+                        {children}
+                      </ScrollView>
+                      {footer != null ? (
+                        <View
+                          collapsable={false}
+                          pointerEvents="auto"
+                          style={styles.footerSlot}
+                        >
+                          {footer}
+                        </View>
+                      ) : null}
+                    </View>
+                  </Animated.View>
+                ) : null}
+              </>
+            ) : null}
+          </View>
+        </GestureHandlerRootView>
       </Modal>
     </OverlayPortal>
   );
 }
 
 const styles = StyleSheet.create({
+  ghRoot: {
+    flex: 1,
+  },
   root: {
     justifyContent: 'center',
     alignItems: 'center',

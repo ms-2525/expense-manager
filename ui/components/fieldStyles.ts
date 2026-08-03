@@ -129,7 +129,8 @@ export const fieldStyles = StyleSheet.create({
     height: space[44],
     borderRadius: radii.md,
     borderWidth: 1.5,
-    borderColor: colors.strokeStrong,
+    // Match form fields (`fieldBorder`) so the search well reads on navy sheets.
+    borderColor: colors.fieldBorder,
     backgroundColor: colors.surface,
     paddingHorizontal: fieldInputPaddingX,
     ...fieldValueTypography,

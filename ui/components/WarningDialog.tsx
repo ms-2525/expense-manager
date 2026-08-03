@@ -96,6 +96,40 @@ export function WarningDialog(props: WarningDialogProps) {
     tone === 'danger' ? colors.dialogAccentDanger : colors.dialogAccentWarning;
   const dismissLabel = cancelLabel ?? (isNotice ? 'OK' : 'Cancel');
 
+  // Sticky under scroll (same as MasterEditorModal) — CTAs inside ScrollView
+  // lose hit-testing to the full-screen backdrop dismiss layer on Android Fabric.
+  const actionRow = (
+    <View style={styles.actions} collapsable={false} pointerEvents="auto">
+      {isNotice ? (
+        <Button
+          label={dismissLabel}
+          variant="warning"
+          onPress={onCancel}
+          disabled={loading}
+          style={styles.actionBtn}
+        />
+      ) : (
+        <>
+          <Button
+            label={dismissLabel}
+            variant="warning"
+            onPress={onCancel}
+            disabled={loading}
+            style={styles.actionBtn}
+          />
+          <Button
+            label={props.confirmLabel ?? 'Continue'}
+            variant={props.confirmDestructive ? 'danger' : 'success'}
+            onPress={props.onConfirm}
+            loading={loading}
+            disabled={loading}
+            style={styles.actionBtn}
+          />
+        </>
+      )}
+    </View>
+  );
+
   return (
     <CenteredOverlay
       visible={visible}
@@ -104,6 +138,7 @@ export function WarningDialog(props: WarningDialogProps) {
       motionVariant="dialog"
       cardStyle={[{ borderColor: accent }, style]}
       bodyStyle={styles.body}
+      footer={actionRow}
     >
       <View accessibilityRole="alert">
         <Text style={styles.title}>{title}</Text>
@@ -130,36 +165,6 @@ export function WarningDialog(props: WarningDialogProps) {
         {footnote != null ? (
           <Text style={styles.footnote}>{footnote}</Text>
         ) : null}
-
-        <View style={styles.actions}>
-          {isNotice ? (
-            <Button
-              label={dismissLabel}
-              variant="warning"
-              onPress={onCancel}
-              disabled={loading}
-              style={styles.actionBtn}
-            />
-          ) : (
-            <>
-              <Button
-                label={dismissLabel}
-                variant="warning"
-                onPress={onCancel}
-                disabled={loading}
-                style={styles.actionBtn}
-              />
-              <Button
-                label={props.confirmLabel ?? 'Continue'}
-                variant={props.confirmDestructive ? 'danger' : 'success'}
-                onPress={props.onConfirm}
-                loading={loading}
-                disabled={loading}
-                style={styles.actionBtn}
-              />
-            </>
-          )}
-        </View>
       </View>
     </CenteredOverlay>
   );
@@ -226,9 +231,11 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
   },
   actions: {
-    marginTop: space[16],
     flexDirection: 'row',
     gap: space[10],
+    paddingHorizontal: space[16],
+    paddingTop: space[12],
+    paddingBottom: space[14],
   },
   actionBtn: {
     flex: 1,

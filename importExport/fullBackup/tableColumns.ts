@@ -26,6 +26,7 @@ export const TABLE_COLUMNS: Record<BackupTableKey, readonly string[]> = {
     'date_display_format',
     'amount_display_format',
     'time_display_format',
+    'group_accounts_by_type',
     'created_at',
     'updated_at',
   ],

@@ -523,10 +523,6 @@ export default function SubcategoriesScreen() {
           onZa={() => void runAz('desc')}
           hideAdd
         />
-        <Text style={base.hint}>
-          Each category is a box. Tap a name to edit, + to add. Tap ☰ in a box to
-          reorder that category (animated), then Done. Filters match Categories.
-        </Text>
         {error ? <Text style={base.error}>{error}</Text> : null}
 
         <Animated.ScrollView

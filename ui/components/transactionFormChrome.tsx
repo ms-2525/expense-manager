@@ -154,7 +154,13 @@ export type TransactionFormHeroProps = {
    */
   amountColor?: string;
   dateLabel: string;
-  timeLabel: string;
+  /** Closed field title for the date cell (default "Date"). Recurring uses "Start". */
+  dateFieldLabel?: string;
+  timeLabel?: string;
+  /**
+   * When true, hide the Time half of the date row (recurring templates — start date only).
+   */
+  hideTime?: boolean;
   accountLabel: string;
   accountEmoji?: string | null;
   /** Transfer only — show To account row even when empty. */
@@ -174,6 +180,7 @@ export type TransactionFormHeroProps = {
 /**
  * Spreadsheet hero: Amount · Date|Time · Account (+ To on transfer).
  * Presses open the same tools as the body fields (calculator / sheets).
+ * Recurring templates: `hideTime` + `dateFieldLabel="Start"` for start-date-only.
  */
 export function TransactionFormHero({
   borderColor,
@@ -184,7 +191,9 @@ export function TransactionFormHero({
   currencySymbol,
   amountColor,
   dateLabel,
-  timeLabel,
+  dateFieldLabel = 'Date',
+  timeLabel = '',
+  hideTime = false,
   accountLabel,
   accountEmoji,
   showTransferTo = false,
@@ -249,12 +258,12 @@ export function TransactionFormHero({
 
       <View style={styles.tableRow}>
         <HeroCell
-          label="Date"
+          label={dateFieldLabel}
           required
-          style={styles.dateCell}
-          lastCol={false}
+          style={hideTime ? styles.dateCellFull : styles.dateCell}
+          lastCol={hideTime}
           lastRow={false}
-          accessibilityLabel={`Date ${dateLabel}`}
+          accessibilityLabel={`${dateFieldLabel} ${dateLabel}`}
           onPress={editable ? onDatePress : undefined}
         >
           <View style={styles.whenRow}>
@@ -266,23 +275,25 @@ export function TransactionFormHero({
             <Text style={styles.whenText}>{dateLabel}</Text>
           </View>
         </HeroCell>
-        <HeroCell
-          label="Time"
-          style={styles.timeCell}
-          lastCol
-          lastRow={false}
-          accessibilityLabel={`Time ${timeLabel || 'none'}`}
-          onPress={editable ? onTimePress : undefined}
-        >
-          <View style={styles.whenRow}>
-            <Ionicons
-              name="time-outline"
-              size={iconSize.calendar}
-              color={accentSolid}
-            />
-            <Text style={styles.whenText}>{timeLabel || '—'}</Text>
-          </View>
-        </HeroCell>
+        {hideTime ? null : (
+          <HeroCell
+            label="Time"
+            style={styles.timeCell}
+            lastCol
+            lastRow={false}
+            accessibilityLabel={`Time ${timeLabel || 'none'}`}
+            onPress={editable ? onTimePress : undefined}
+          >
+            <View style={styles.whenRow}>
+              <Ionicons
+                name="time-outline"
+                size={iconSize.calendar}
+                color={accentSolid}
+              />
+              <Text style={styles.whenText}>{timeLabel || '—'}</Text>
+            </View>
+          </HeroCell>
+        )}
       </View>
 
       <HeroCell

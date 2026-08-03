@@ -1,10 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import type { AnalysisTotals, CategoryRankEntry } from '@/domain/analysis';
 import { formatMoneyMinor, type AmountDisplayFormat } from '@/domain/money';
 import type { Account } from '@/storage/local';
 import { AppPressable } from '@/ui/components/AppPressable';
+import { FilterChipStrip } from '@/ui/components/FilterChipStrip';
 import { GradientSurface } from '@/ui/components/GradientSurface';
 import { MoneyText } from '@/ui/components/MoneyText';
 import { Subtext } from '@/ui/components/Subtext';
@@ -65,6 +67,15 @@ export function AnalysisOverview(props: Props) {
 
   const netMinor = overviewTotals.incomeMinor - overviewTotals.expenseMinor;
   const catLabel = rankingFlow === 'income' ? 'income' : 'expense';
+  const typeFilterChips = useMemo(
+    () =>
+      TYPE_CHIPS.map((c) => ({
+        key: c.id,
+        label: c.label,
+        tone: 'blue' as const,
+      })),
+    [],
+  );
 
   return (
     <View style={styles.container}>
@@ -130,22 +141,12 @@ export function AnalysisOverview(props: Props) {
       </View>
 
       {/* Type filter chips — shapes ranked lists only */}
-      <View style={styles.chipRow}>
-        {TYPE_CHIPS.map((c) => {
-          const on = typeFilter === c.id;
-          return (
-            <AppPressable
-              key={c.id}
-              accessibilityRole="button"
-              accessibilityState={{ selected: on }}
-              style={[styles.chip, on && styles.chipOn]}
-              onPress={() => setTypeFilter(c.id)}
-            >
-              <Text style={[styles.chipLabel, on && styles.chipLabelOn]}>{c.label}</Text>
-            </AppPressable>
-          );
-        })}
-      </View>
+      <FilterChipStrip
+        style={styles.typeChipStrip}
+        chips={typeFilterChips}
+        selectedKey={typeFilter}
+        onSelect={(key) => setTypeFilter(key as TypeFilter)}
+      />
 
       {/* Top categories chart */}
       {rankingFlow ? (
@@ -326,21 +327,10 @@ const styles = StyleSheet.create({
     fontSize: fontSize.sm,
     color: colors.textMuted,
   },
-  chipRow: { flexDirection: 'row', gap: space[6], marginTop: space[4], flexWrap: 'wrap' },
-  chip: {
-    paddingHorizontal: space[12],
-    paddingVertical: space[8],
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: colors.strokeStrong,
-    backgroundColor: colors.surface,
+  typeChipStrip: {
+    marginTop: space[4],
+    marginBottom: 0,
   },
-  chipOn: {
-    backgroundColor: colors.primarySoft,
-    borderColor: colors.primaryGlow,
-  },
-  chipLabel: { fontFamily: fonts.semibold, fontSize: fontSize.sm, color: colors.textMuted },
-  chipLabelOn: { color: colors.primaryBright },
 
   section: { marginTop: space[8] },
   sectionTitle: { ...textStyles.titleAboveSubtext },

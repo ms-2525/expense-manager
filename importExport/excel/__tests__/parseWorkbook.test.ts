@@ -84,4 +84,23 @@ describe('rawMasterSheetsFromWorkbook', () => {
     expect(sheets.map((s) => s.sheetName)).toEqual([MASTER_SHEET_CATEGORIES]);
     expect(sheets[0].rows).toHaveLength(1);
   });
+
+  it('matches master sheet tabs case-insensitively and canonicalizes the name', () => {
+    const wb = workbook([
+      sheet('categories', ['Name', 'Kind', 'Icon'], [
+        ['Food', 'Expense', '🍔'],
+      ]),
+      sheet('PAYMENT MODES', ['Name', 'Icon'], [['UPI', '📱']]),
+      sheet('cashback rates', ['Percent'], [[1.5]]),
+    ]);
+    const sheets = rawMasterSheetsFromWorkbook(wb);
+    expect(sheets.map((s) => s.sheetName)).toEqual([
+      MASTER_SHEET_CATEGORIES,
+      'Payment Modes',
+      'Cashback Rates',
+    ]);
+    expect(sheets[0].rows).toEqual([['Food', 'Expense', '🍔']]);
+    expect(sheets[1].rows).toEqual([['UPI', '📱']]);
+    expect(sheets[2].rows).toEqual([[1.5]]);
+  });
 });

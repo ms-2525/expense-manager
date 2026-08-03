@@ -67,7 +67,7 @@ const styles = StyleSheet.create({
   text: {
     fontFamily: fonts.semibold,
     fontSize: fontSize.sm,
-    color: colors.textMuted,
+    color: colors.textPrimary,
   },
   textOk: {
     color: colors.moneyPositive,

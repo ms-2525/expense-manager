@@ -18,7 +18,10 @@ import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
 import { CreditCardBadge } from '@/ui/components/CreditCardBadge';
 import { FieldLabel } from '@/ui/components/FieldLabel';
 import { fieldStyles } from '@/ui/components/fieldStyles';
-import { selectSheetListMaxHeight } from '@/ui/components/selectSheetStyles';
+import {
+  selectSheetListMaxHeight,
+  selectSheetStyles,
+} from '@/ui/components/selectSheetStyles';
 import { type OverlayMotionVariant } from '@/ui/motion';
 import { colors, fonts, fontSize, layout, radii, space } from '@/ui/theme/tokens';
 
@@ -277,7 +280,15 @@ export function SelectField({
         ) : null}
         <ScrollView
           keyboardShouldPersistTaps="handled"
-          style={[styles.sheetList, { maxHeight: listMaxHeight }]}
+          nestedScrollEnabled
+          showsVerticalScrollIndicator
+          // Full-bleed list: indicator flush to card right (see selectSheetStyles).
+          style={[
+            styles.sheetList,
+            selectSheetStyles.sheetListBleed,
+            { maxHeight: listMaxHeight },
+          ]}
+          contentContainerStyle={selectSheetStyles.sheetListContent}
         >
           {allowNone ? (
             <SheetRow

@@ -23,7 +23,10 @@ import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
 import { FieldLabel } from '@/ui/components/FieldLabel';
 import { fieldInputPaddingX, fieldStyles, fieldValueMutedTypography } from '@/ui/components/fieldStyles';
 import type { OverflowPillOption } from '@/ui/components/OverflowPillRow';
-import { selectSheetListMaxHeight } from '@/ui/components/selectSheetStyles';
+import {
+  selectSheetListMaxHeight,
+  selectSheetStyles,
+} from '@/ui/components/selectSheetStyles';
 import { type OverlayMotionVariant } from '@/ui/motion';
 import {
   colors,
@@ -281,7 +284,14 @@ export function MultiSelectPillRow({
         ) : null}
         <ScrollView
           keyboardShouldPersistTaps="handled"
-          style={[styles.sheetList, { maxHeight: listMaxHeight }]}
+          nestedScrollEnabled
+          showsVerticalScrollIndicator
+          style={[
+            styles.sheetList,
+            selectSheetStyles.sheetListBleed,
+            { maxHeight: listMaxHeight },
+          ]}
+          contentContainerStyle={selectSheetStyles.sheetListContent}
         >
           {filteredSheet.map((opt) => (
             <SheetRow
