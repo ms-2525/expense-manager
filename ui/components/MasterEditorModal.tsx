@@ -147,6 +147,36 @@ export function MasterEditorModal({
     leave.requestLeave(onCancel);
   }
 
+  const actionRow = (
+    <View style={styles.modalActions}>
+      <Button
+        label="Cancel"
+        variant="warning"
+        onPress={onCancel}
+        disabled={busy}
+        style={styles.modalBtn}
+      />
+      {showDelete && onDelete ? (
+        <Button
+          label="Delete"
+          variant="danger"
+          onPress={onDelete}
+          loading={deleteLoading}
+          disabled={busy}
+          style={styles.modalBtn}
+        />
+      ) : null}
+      <Button
+        label="Save"
+        variant="success"
+        onPress={onSave}
+        loading={saveLoading}
+        disabled={busy}
+        style={styles.modalBtn}
+      />
+    </View>
+  );
+
   return (
     <>
       <CenteredOverlay
@@ -154,6 +184,8 @@ export function MasterEditorModal({
         onDismiss={handleAmbiguousDismiss}
         dismissOnBackdrop={!busy}
         bodyStyle={styles.body}
+        // Sticky under scroll — avoids backdrop/scroll stealing CTA taps.
+        footer={actionRow}
       >
         <Text style={styles.modalTitle}>{title}</Text>
         <TextField
@@ -183,33 +215,6 @@ export function MasterEditorModal({
             editable={!busy}
           />
         ) : null}
-        <View style={styles.modalActions}>
-          <Button
-            label="Cancel"
-            variant="warning"
-            onPress={onCancel}
-            disabled={busy}
-            style={styles.modalBtn}
-          />
-          {showDelete && onDelete ? (
-            <Button
-              label="Delete"
-              variant="danger"
-              onPress={onDelete}
-              loading={deleteLoading}
-              disabled={busy}
-              style={styles.modalBtn}
-            />
-          ) : null}
-          <Button
-            label="Save"
-            variant="success"
-            onPress={onSave}
-            loading={saveLoading}
-            disabled={busy}
-            style={styles.modalBtn}
-          />
-        </View>
       </CenteredOverlay>
 
       <UnsavedChangesDialog
@@ -240,7 +245,9 @@ const styles = StyleSheet.create({
   modalActions: {
     flexDirection: 'row',
     gap: space[10],
-    marginTop: space[8],
+    paddingHorizontal: space[16],
+    paddingTop: space[12],
+    paddingBottom: space[14],
   },
   modalBtn: {
     flex: 1,

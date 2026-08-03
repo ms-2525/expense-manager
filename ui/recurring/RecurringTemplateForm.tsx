@@ -386,13 +386,16 @@ export function RecurringTemplateForm({
         style={[styles.wash, { backgroundColor: flow.screenTint }]}
         pointerEvents="none"
       />
+      <View style={styles.scrollHost} collapsable={false}>
       <KeyboardAwareScroll
+        style={styles.scrollFlex}
         contentContainerStyle={{
           paddingHorizontal: space[16],
           paddingTop: space[12],
           paddingBottom: formFooterScrollClearance(insets.bottom),
         }}
         extraScrollHeight={formFooterScrollClearance(insets.bottom)}
+        keyboardShouldPersistTaps="handled"
       >
         <TextField
           label="Name (optional)"
@@ -760,6 +763,7 @@ export function RecurringTemplateForm({
           <Text style={styles.error}>{displayError}</Text>
         ) : null}
       </KeyboardAwareScroll>
+      </View>
 
       <FormFooter
         solid
@@ -789,6 +793,12 @@ export function RecurringTemplateForm({
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
+  scrollHost: {
+    flex: 1,
+    minHeight: 0,
+    overflow: 'hidden',
+  },
+  scrollFlex: { flex: 1 },
   wash: {
     ...StyleSheet.absoluteFill,
   },

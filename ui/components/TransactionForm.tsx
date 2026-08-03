@@ -882,10 +882,12 @@ export function TransactionForm({
   return (
     <View style={styles.root}>
       {/* Type wash on body; footer stays solid navy. Header wash via stack options. */}
+      <View style={styles.scrollHost} collapsable={false}>
       <KeyboardAwareScroll
         style={[styles.flex, { backgroundColor: tint }]}
         contentContainerStyle={styles.scroll}
         extraScrollHeight={footerScrollClearance}
+        keyboardShouldPersistTaps="handled"
       >
         {/* Type chips above hero */}
         <View style={styles.typeRow}>
@@ -1249,6 +1251,7 @@ export function TransactionForm({
           />
         </TransactionFieldGroup>
       </KeyboardAwareScroll>
+      </View>
 
       {/* Shared form footer; solid so type wash stays out of the bar */}
       <FormFooter

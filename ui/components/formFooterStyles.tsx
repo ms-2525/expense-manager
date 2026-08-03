@@ -5,16 +5,10 @@
  * Segmented dock + icons: one surface dock with inner dividers; each action
  * is icon + label stacked. Soft tint wells (amber / rose / green).
  *
- * Vertical centering:
- * - Fixed dock height on `segSlot`.
- * - Icon and label each sit in **fixed-height** boxes so Yoga always
- *   accounts for both (Ionicons alone often measures as ~0 / text-only).
- * - Equal paddingTop/paddingBottom = (dock − stack) / 2.
- *
- * Hit-target + press fidelity (DRY — one component for all form CTAs):
- * - Pressable fills width/height 100% and owns label/icon children.
- * - Uses {@link FORM_ACTION_PRESS_PROPS} so slight finger drift never
- *   swallows Save/Cancel/Delete (list AppPressable cancel-on-move does).
+ * Hit-target rules (Android Fabric + GestureHandlerRootView):
+ * - Footer sits in its own elevated layer above the scroll sibling.
+ * - Equal column width on plain View slots; Pressable uses explicit px size.
+ * - AppPressable + FORM_ACTION_PRESS_PROPS (RNGH Pressable, no cancel-on-move).
  *
  * Bottom safe-area is owned by this footer (pair with Screen edges that
  * omit `bottom`).
@@ -159,8 +153,10 @@ export function FormFooter({
 
   return (
     <View
+      collapsable={false}
+      pointerEvents="box-none"
       style={[
-        styles.footer,
+        styles.footerShell,
         solid && styles.footerSolid,
         {
           paddingTop: FOOTER_V_PAD,
@@ -169,7 +165,11 @@ export function FormFooter({
       ]}
     >
       {/* Border / fill on View — Android often drops borders on Pressable. */}
-      <View style={styles.dock} accessibilityRole="toolbar">
+      <View
+        style={styles.dock}
+        accessibilityRole="toolbar"
+        collapsable={false}
+      >
         {segs.map((seg, i) => {
           const color = toneColor(seg.tone);
           const tint = toneTint(seg.tone);
@@ -187,9 +187,12 @@ export function FormFooter({
               <AppPressable
                 accessibilityRole="button"
                 accessibilityLabel={seg.label}
+                accessibilityState={{ disabled: inactive }}
                 disabled={inactive}
                 onPress={seg.onPress}
                 {...FORM_ACTION_PRESS_PROPS}
+                // Fill the slot; explicit min sizes so Fabric cannot collapse
+                // the hit box to icon-only.
                 style={({ pressed }) => [
                   styles.segPressable,
                   inactive && styles.segDisabled,
@@ -242,10 +245,23 @@ function toneTint(tone: SegTone): string {
 }
 
 const styles = StyleSheet.create({
-  footer: {
+  /**
+   * Elevated above KeyboardAwareScroll sibling so the scroll view never
+   * wins hit-testing over Cancel/Delete/Save (common Android Fabric issue).
+   */
+  footerShell: {
     backgroundColor: 'transparent',
     paddingHorizontal: layout.screenHorizontalPadding,
     flexShrink: 0,
+    zIndex: 50,
+    ...Platform.select({
+      android: { elevation: 24 },
+      ios: {
+        // Keep footer above scroll without a heavy shadow cast.
+        zIndex: 50,
+      },
+      default: {},
+    }),
   },
   footerSolid: {
     backgroundColor: colors.background,
@@ -267,7 +283,7 @@ const styles = StyleSheet.create({
         shadowRadius: 12,
       },
       android: {
-        elevation: 4,
+        elevation: 8,
       },
       default: {},
     }),
@@ -290,7 +306,7 @@ const styles = StyleSheet.create({
     zIndex: 1,
   },
   /**
-   * Full-cell hit target with **explicit** pixel height (not only %).
+   * Full-cell hit target with explicit pixel size (not absoluteFill, not %).
    * Empty absoluteFill Pressables often never receive touches on Android;
    * percentage-only height has also measured as 0 on some Fabric builds.
    */
@@ -298,6 +314,8 @@ const styles = StyleSheet.create({
     width: '100%',
     height: FORM_FOOTER_DOCK_HEIGHT,
     minHeight: FORM_FOOTER_DOCK_HEIGHT,
+    justifyContent: 'center',
+    alignItems: 'stretch',
   },
   /**
    * Icon above label — equal pad centers the fixed stack. Non-interactive;
@@ -309,6 +327,7 @@ const styles = StyleSheet.create({
     paddingTop: STACK_PAD_V,
     paddingBottom: STACK_PAD_V,
     alignItems: 'center',
+    justifyContent: 'flex-start',
   },
   segIconBox: {
     width: ICON_BOX,

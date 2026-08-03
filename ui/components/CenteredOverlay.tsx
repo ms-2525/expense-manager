@@ -46,6 +46,12 @@ export type CenteredOverlayProps = {
   cardStyle?: StyleProp<ViewStyle>;
   /** Padding / gap for the scroll body (inside the card, under the scrollbar). */
   bodyStyle?: StyleProp<ViewStyle>;
+  /**
+   * Sticky actions under the scroll body (Cancel · Delete · Save).
+   * Kept outside ScrollView so master CTAs never lose hit-testing to the
+   * full-screen backdrop dismiss layer or scroll gesture arena.
+   */
+  footer?: ReactNode;
   /** When false, backdrop taps do not dismiss (e.g. busy dialogs). */
   dismissOnBackdrop?: boolean;
   /**
@@ -61,6 +67,7 @@ export function CenteredOverlay({
   children,
   cardStyle,
   bodyStyle,
+  footer,
   dismissOnBackdrop = true,
   motionVariant = 'sheet',
 }: CenteredOverlayProps) {
@@ -173,11 +180,12 @@ export function CenteredOverlay({
                 pointerEvents="none"
               />
               {/*
-                Backdrop dismiss sits under the card. Card uses pointerEvents
-                "auto" so master Cancel/Save/Delete (and other modal buttons)
-                always win the hit test over the full-screen dismiss layer.
+                Backdrop dismiss under the card. Card is elevated + pointerEvents
+                auto so Cancel/Save/Delete (and other modal CTAs) always win the
+                hit test over this full-screen layer on Android Fabric.
               */}
               <AppPressable
+                cancelOnMove={false}
                 style={StyleSheet.absoluteFill}
                 onPress={dismissOnBackdrop ? onDismiss : undefined}
                 accessibilityRole="button"
@@ -205,7 +213,7 @@ export function CenteredOverlay({
                       removeClippedSubviews={false}
                       keyboardShouldPersistTaps="always"
                       showsVerticalScrollIndicator
-                      style={{ maxHeight: maxCardHeight }}
+                      style={footer ? styles.scrollWithFooter : undefined}
                       contentContainerStyle={[
                         styles.cardScrollContent,
                         bodyStyle,
@@ -213,6 +221,15 @@ export function CenteredOverlay({
                     >
                       {children}
                     </ScrollView>
+                    {footer != null ? (
+                      <View
+                        collapsable={false}
+                        pointerEvents="auto"
+                        style={styles.footerSlot}
+                      >
+                        {footer}
+                      </View>
+                    ) : null}
                   </View>
                 </Animated.View>
               ) : null}
@@ -235,6 +252,12 @@ const styles = StyleSheet.create({
   frame: {
     width: '100%',
     paddingHorizontal: EDGE_PAD,
+    // Above the absoluteFill dismiss Pressable (sibling drawn earlier).
+    zIndex: 2,
+    ...Platform.select({
+      android: { elevation: 24 },
+      default: {},
+    }),
   },
   card: {
     width: '100%',
@@ -243,6 +266,15 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderWidth: 1.5,
     borderColor: colors.strokeStrong,
+  },
+  scrollWithFooter: {
+    flexGrow: 0,
+    flexShrink: 1,
+  },
+  footerSlot: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.strokeStrong,
+    backgroundColor: colors.surface,
   },
   cardScrollContent: {
     flexGrow: 0,

@@ -36,6 +36,12 @@ export const transactionFormLayoutStyles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   flex: { flex: 1 },
+  /** Clips KASV so it cannot paint/hit-test over the sticky FormFooter. */
+  scrollHost: {
+    flex: 1,
+    minHeight: 0,
+    overflow: 'hidden',
+  },
   scroll: {
     paddingHorizontal: layout.screenHorizontalPadding,
     paddingTop: space[8],

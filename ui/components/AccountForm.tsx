@@ -254,11 +254,17 @@ export function AccountForm({
 
   return (
     <View style={styles.flex}>
+      {/*
+        Scroll in a clipped flex child so KASV cannot extend under / over the
+        sticky FormFooter and steal Cancel · Delete · Save hits on Android.
+      */}
+      <View style={styles.scrollHost} collapsable={false}>
       <KeyboardAwareScroll
         style={styles.flex}
         contentContainerStyle={styles.scroll}
         // Sticky FormFooter sits outside the scroll; clear dock + pads + safe area.
         extraScrollHeight={footerScrollClearance}
+        keyboardShouldPersistTaps="handled"
       >
         <TextField
           label="Name"
@@ -365,11 +371,14 @@ export function AccountForm({
           editable={!saving}
         />
       </KeyboardAwareScroll>
+      </View>
 
       <FormFooter
         onCancel={handleCancel}
         onDelete={onDelete}
-        onSave={handleSubmit}
+        onSave={() => {
+          void handleSubmit();
+        }}
         saveLabel={submitLabel}
         saving={saving}
         deleting={deleting}
@@ -417,6 +426,12 @@ export function AccountForm({
 const styles = StyleSheet.create({
   flex: {
     flex: 1,
+  },
+  /** Clips KASV so it cannot paint/hit-test over the sticky footer. */
+  scrollHost: {
+    flex: 1,
+    minHeight: 0,
+    overflow: 'hidden',
   },
   scroll: {
     paddingTop: space[8],
