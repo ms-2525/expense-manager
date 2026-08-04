@@ -35,6 +35,7 @@ import Sortable, {
 import { AppPressable } from '@/ui/components/AppPressable';
 import { GradientSurface } from '@/ui/components/GradientSurface';
 import { LeadingEmoji } from '@/ui/components/LeadingEmoji';
+import { SORTABLE_TAP_FAIL_DISTANCE } from '@/ui/components/pressMoveCancel';
 import { Subtext, TitleAboveSubtext } from '@/ui/components/Subtext';
 import { resolveMasterEmoji } from '@/ui/emoji/masterEmoji';
 import { fadeSceneMotion, sheetChromeMotion } from '@/ui/motion';
@@ -148,6 +149,26 @@ function ManageListRowShell({
   );
 }
 
+/** Title + chevron inside the open-row tap target (☰ stays in `trail`). */
+function ManageRowOpenContent({
+  compact,
+  children,
+}: {
+  compact: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <>
+      <View style={styles.rowBody}>{children}</View>
+      <Ionicons
+        name="chevron-forward"
+        size={compact ? 16 : 18}
+        color={colors.textMuted}
+      />
+    </>
+  );
+}
+
 function ManageSortableListInner<T>({
   data,
   keyExtractor,
@@ -218,34 +239,30 @@ function ManageSortableListInner<T>({
         chrome={chrome}
         accessibilityLabel={accessibilityLabel?.(item)}
         trail={
-          <>
-            <Ionicons
-              name="chevron-forward"
-              size={compact ? 16 : 18}
-              color={colors.textMuted}
-            />
-            <Sortable.Handle style={styles.handleWrap}>
-              {/* pointerEvents none: icon must not steal hits from the handle detector */}
-              <View
-                style={[styles.handleHit, compact && styles.handleHitCompact]}
-                pointerEvents="none"
-                collapsable={false}
-              >
-                <Ionicons
-                  name="menu"
-                  size={compact ? 18 : 20}
-                  color={colors.textMuted}
-                />
-              </View>
-            </Sortable.Handle>
-          </>
+          <Sortable.Handle style={styles.handleWrap}>
+            {/* pointerEvents none: icon must not steal hits from the handle detector */}
+            <View
+              style={[styles.handleHit, compact && styles.handleHitCompact]}
+              pointerEvents="none"
+              collapsable={false}
+            >
+              <Ionicons
+                name="menu"
+                size={compact ? 18 : 20}
+                color={colors.textMuted}
+              />
+            </View>
+          </Sortable.Handle>
         }
       >
         <Sortable.Touchable
           onTap={() => onPressItem(item)}
-          style={styles.rowBody}
+          failDistance={SORTABLE_TAP_FAIL_DISTANCE}
+          style={styles.rowPress}
         >
-          {renderBody(item)}
+          <ManageRowOpenContent compact={compact}>
+            {renderBody(item)}
+          </ManageRowOpenContent>
         </Sortable.Touchable>
       </ManageListRowShell>
     );
@@ -282,37 +299,32 @@ function ManageSortableListInner<T>({
             chrome={chrome}
             accessibilityLabel={accessibilityLabel?.(item)}
             trail={
-              <>
+              <AppPressable
+                onPress={startReorder}
+                disabled={!canReorder}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Reorder list"
+                accessibilityState={{ disabled: !canReorder }}
+                style={[styles.handleHit, compact && styles.handleHitCompact]}
+              >
                 <Ionicons
-                  name="chevron-forward"
-                  size={compact ? 16 : 18}
-                  color={colors.textMuted}
+                  name="menu"
+                  size={compact ? 18 : 20}
+                  color={canReorder ? colors.textMuted : 'rgba(127, 139, 164, 0.45)'}
                 />
-                <AppPressable
-                  onPress={startReorder}
-                  disabled={!canReorder}
-                  hitSlop={8}
-                  accessibilityRole="button"
-                  accessibilityLabel="Reorder list"
-                  accessibilityState={{ disabled: !canReorder }}
-                  style={[styles.handleHit, compact && styles.handleHitCompact]}
-                >
-                  <Ionicons
-                    name="menu"
-                    size={compact ? 18 : 20}
-                    color={canReorder ? colors.textMuted : 'rgba(127, 139, 164, 0.45)'}
-                  />
-                </AppPressable>
-              </>
+              </AppPressable>
             }
           >
             <AppPressable
               onPress={() => onPressItem(item)}
               disabled={busy}
-              style={styles.rowBody}
+              style={styles.rowPress}
               accessibilityRole="button"
             >
-              {renderBody(item)}
+              <ManageRowOpenContent compact={compact}>
+                {renderBody(item)}
+              </ManageRowOpenContent>
             </AppPressable>
           </ManageListRowShell>
         );
@@ -528,6 +540,15 @@ const styles = StyleSheet.create({
     minWidth: 36,
     minHeight: 36,
     padding: space[6],
+  },
+  /** Full-height tap band (title + chevron); ☰ stays in the trail. */
+  rowPress: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'stretch',
+    gap: space[2],
   },
   rowBody: {
     flex: 1,

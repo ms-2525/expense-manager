@@ -82,6 +82,24 @@ export function filterAccountTypeGroups<T>(
   return groups.filter((g) => g.key === filterKey);
 }
 
+/**
+ * Shared a11y label for type section headers.
+ * Pass `sumText` on Home / Accounts; omit for count-only (master picker).
+ */
+export function accountTypeGroupHeaderAccessibilityLabel(opts: {
+  label: string;
+  count: number;
+  sumText?: string;
+  collapsed: boolean;
+}): string {
+  const { label, count, sumText, collapsed } = opts;
+  const action = collapsed ? 'Expand' : 'Collapse';
+  if (sumText != null && sumText.length > 0) {
+    return `${label}, ${count} accounts, ${sumText}. ${action}`;
+  }
+  return `${label}, ${count} accounts. ${action}`;
+}
+
 type AccountTypeFilterChipsProps = {
   chips: readonly AccountTypeFilterChipModel[];
   selectedKey: string;
@@ -127,10 +145,13 @@ type AccountTypeGroupSectionProps = {
   groupKey: string;
   label: string;
   count: number;
-  /** Sum of account balances (or outstanding) for this type. */
-  sumMinor: number;
-  currencySymbol: string;
-  amountDisplayFormat: AmountDisplayFormat;
+  /**
+   * Sum of account balances (or outstanding) for this type.
+   * Omit with currency/format for count-only headers (master account picker).
+   */
+  sumMinor?: number;
+  currencySymbol?: string;
+  amountDisplayFormat?: AmountDisplayFormat;
   collapsed: boolean;
   onToggleCollapse: () => void;
   children: ReactNode;
@@ -139,7 +160,7 @@ type AccountTypeGroupSectionProps = {
 
 /**
  * Soft panel + small end-to-end collapsible header.
- * Header: triangle bullet · title · count · sum (types have no icon).
+ * Header: triangle bullet · title · count · optional sum (types have no icon).
  * Triangle points down when open, right when collapsed.
  */
 export function AccountTypeGroupSection({
@@ -154,8 +175,14 @@ export function AccountTypeGroupSection({
   children,
   style,
 }: AccountTypeGroupSectionProps) {
-  const sum = formatMoneyMinor(sumMinor, currencySymbol, amountDisplayFormat);
-  const sumRole = moneyColorRoleForMinor(sum.minor);
+  const showSum =
+    sumMinor != null &&
+    currencySymbol != null &&
+    amountDisplayFormat != null;
+  const sum = showSum
+    ? formatMoneyMinor(sumMinor, currencySymbol, amountDisplayFormat)
+    : null;
+  const sumRole = sum ? moneyColorRoleForMinor(sum.minor) : null;
   const sumColor =
     sumRole === 'positive'
       ? colors.moneyPositive
@@ -168,9 +195,12 @@ export function AccountTypeGroupSection({
       <AppPressable
         accessibilityRole="button"
         accessibilityState={{ expanded: !collapsed }}
-        accessibilityLabel={`${label}, ${count} accounts, ${sum.text}. ${
-          collapsed ? 'Expand' : 'Collapse'
-        }`}
+        accessibilityLabel={accountTypeGroupHeaderAccessibilityLabel({
+          label,
+          count,
+          sumText: sum?.text,
+          collapsed,
+        })}
         onPress={onToggleCollapse}
         style={({ pressed }) => [
           styles.headerHit,
@@ -193,12 +223,17 @@ export function AccountTypeGroupSection({
           <View style={styles.headerCount}>
             <Text style={styles.headerCountText}>{count}</Text>
           </View>
-          <Text
-            style={[styles.headerSum, { color: sumColor }]}
-            numberOfLines={1}
-          >
-            {sum.text}
-          </Text>
+          {sum ? (
+            <>
+              <View style={styles.headerSpacer} />
+              <Text
+                style={[styles.headerSum, { color: sumColor }]}
+                numberOfLines={1}
+              >
+                {sum.text}
+              </Text>
+            </>
+          ) : null}
         </View>
       </AppPressable>
       {collapsed ? null : <View style={styles.body}>{children}</View>}
@@ -248,9 +283,9 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: fontSize.body + 2,
   },
-  /** Title row: type name, count, balance total — all 15 bold (fontSize.body). */
+  /** Type name sits tight with the count badge (not stretched to the far edge). */
   headerTitle: {
-    flexGrow: 1,
+    flexGrow: 0,
     flexShrink: 1,
     minWidth: 0,
     fontFamily: fonts.bold,
@@ -277,6 +312,12 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     textAlign: 'center',
     includeFontPadding: false,
+  },
+  /** Pushes optional money sum to the trailing edge. */
+  headerSpacer: {
+    flexGrow: 1,
+    flexShrink: 1,
+    minWidth: space[8],
   },
   headerSum: {
     flexShrink: 0,

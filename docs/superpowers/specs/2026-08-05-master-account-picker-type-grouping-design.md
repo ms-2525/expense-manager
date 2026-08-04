@@ -20,7 +20,7 @@ When the preference is on, the Account-wise **account picker** uses the same gro
 |---|---|
 | Off | Flat list; type line under account name (unchanged). |
 | On | Type filter chips (All first); collapsible type sections; order from account-types list; “No type” last. |
-| Group header | Triangle · type name · **account count only** — **no** balance sum, **no** master-item totals. |
+| Group header | Triangle · type name · **account count only** — **no** balance sum (Accounts master + Account-wise picker), **no** master-item totals. |
 | Account row (grouped) | Emoji, name, per-account master count, chevron; **hide** type under name (same as Accounts). |
 | Chips / collapse | Match Accounts: selecting a type chip expands that group. |
 
@@ -28,10 +28,10 @@ Applies to every Account-wise master that uses `MasterAccountPicker` / `MasterSc
 
 ## Out of scope
 
-- Drag reorder / A→Z on this picker  
-- Loading balances for this screen  
+- Drag reorder / A→Z on the Account-wise picker  
+- Loading balances for the Account-wise picker  
 - Changing Global master flows  
-- Changing Home or Settings → Accounts grouping itself  
+- Changing Home grouping (Home keeps balance totals on type headers)  
 
 ## Approach (Option A)
 

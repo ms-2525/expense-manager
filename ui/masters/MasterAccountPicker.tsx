@@ -1,10 +1,11 @@
 /**
  * Option A intermediate hop when a master type is Account-wise:
  * Settings → master tile → choose account → manage list.
+ * Respects “Group accounts by type” (same chrome as Accounts; count-only headers).
  */
 
 import { useRouter, type Href } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   StyleSheet,
@@ -14,14 +15,28 @@ import {
 import { useFocusEffect } from 'expo-router';
 import { AppPressable } from '@/ui/components/AppPressable';
 
+import {
+  groupAccountsByTypeOrder,
+  type AccountTypeGroup,
+} from '@/domain/accounts';
 import type { MasterType } from '@/domain/masters';
 import {
   countMasterRows,
+  listAccountTypes,
   listAccounts,
   openAppDatabase,
   type Account,
+  type AccountTypeRow,
 } from '@/storage/local';
+import { getUserProfile } from '@/storage/local/profile';
 import { useDataMode } from '@/storage/mode/DataModeContext';
+import {
+  ACCOUNT_TYPE_FILTER_ALL,
+  AccountTypeFilterChips,
+  AccountTypeGroupSection,
+  buildAccountTypeFilterChips,
+  filterAccountTypeGroups,
+} from '@/ui/accounts/AccountTypeGroupingChrome';
 import { resolveAccountEmoji } from '@/ui/components/EmojiIcon';
 import { GradientSurface } from '@/ui/components/GradientSurface';
 import { emojiGlyphTextStyle } from '@/ui/components/LeadingEmoji';
@@ -58,11 +73,17 @@ export function MasterAccountPicker({
   const router = useRouter();
   const { userId } = useDataMode();
   const [accounts, setAccounts] = useState<Account[]>([]);
+  const [accountTypes, setAccountTypes] = useState<AccountTypeRow[]>([]);
+  const [groupAccountsByType, setGroupAccountsByType] = useState(false);
   const [countsByAccountId, setCountsByAccountId] = useState<
     Record<string, number>
   >({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [typeFilter, setTypeFilter] = useState(ACCOUNT_TYPE_FILTER_ALL);
+  const [collapsedTypeKeys, setCollapsedTypeKeys] = useState<Set<string>>(
+    () => new Set(),
+  );
 
   useFocusEffect(
     useCallback(() => {
@@ -77,7 +98,11 @@ export function MasterAccountPicker({
         }
         try {
           const db = await openAppDatabase();
-          const list = await listAccounts(db, userId);
+          const [list, types, profile] = await Promise.all([
+            listAccounts(db, userId),
+            listAccountTypes(db, userId),
+            getUserProfile(db, userId),
+          ]);
           const counts = await Promise.all(
             list.map(async (account) => {
               const n = await countMasterRows(db, userId, masterType, {
@@ -88,6 +113,8 @@ export function MasterAccountPicker({
           );
           if (!cancelled) {
             setAccounts(list);
+            setAccountTypes(types);
+            setGroupAccountsByType(profile?.groupAccountsByType ?? false);
             setCountsByAccountId(Object.fromEntries(counts));
             setError(null);
             setLoading(false);
@@ -105,6 +132,105 @@ export function MasterAccountPicker({
         cancelled = true;
       };
     }, [userId, masterType]),
+  );
+
+  const groups: AccountTypeGroup<Account>[] = useMemo(() => {
+    if (!groupAccountsByType) return [];
+    return groupAccountsByTypeOrder(accounts, accountTypes);
+  }, [groupAccountsByType, accounts, accountTypes]);
+
+  useEffect(() => {
+    if (!groupAccountsByType) {
+      setTypeFilter(ACCOUNT_TYPE_FILTER_ALL);
+      setCollapsedTypeKeys(new Set());
+      return;
+    }
+    if (
+      typeFilter !== ACCOUNT_TYPE_FILTER_ALL &&
+      !groups.some((g) => g.key === typeFilter)
+    ) {
+      setTypeFilter(ACCOUNT_TYPE_FILTER_ALL);
+    }
+  }, [groupAccountsByType, groups, typeFilter]);
+
+  const typeFilterChips = useMemo(
+    () => buildAccountTypeFilterChips(groups, accounts.length),
+    [groups, accounts.length],
+  );
+
+  const visibleGroups = useMemo(
+    () => filterAccountTypeGroups(groups, typeFilter),
+    [groups, typeFilter],
+  );
+
+  const onSelectTypeFilter = useCallback((key: string) => {
+    setTypeFilter(key);
+    if (key !== ACCOUNT_TYPE_FILTER_ALL) {
+      setCollapsedTypeKeys((prev) => {
+        if (!prev.has(key)) return prev;
+        const next = new Set(prev);
+        next.delete(key);
+        return next;
+      });
+    }
+  }, []);
+
+  const toggleTypeCollapsed = useCallback((key: string) => {
+    setCollapsedTypeKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }, []);
+
+  const openAccount = useCallback(
+    (accountId: string) => {
+      const href =
+        `${listPath}?accountId=${encodeURIComponent(accountId)}` as Href;
+      router.push(href);
+    },
+    [listPath, router],
+  );
+
+  const renderAccountRow = useCallback(
+    (account: Account, showType: boolean) => {
+      const count = countsByAccountId[account.id] ?? 0;
+      return (
+        <AppPressable
+          key={account.id}
+          accessibilityRole="button"
+          accessibilityLabel={`Manage ${entityLabel} for ${account.name}, ${countLabel(count, countSingular, countPlural)}`}
+          onPress={() => openAccount(account.id)}
+          style={({ pressed }) => pressed && styles.pressed}
+        >
+          <GradientSurface variant="custom" style={styles.row}>
+            <Text style={styles.emoji}>
+              {resolveAccountEmoji(account.icon, account.type)}
+            </Text>
+            <View style={styles.rowBody}>
+              <TitleAboveSubtext numberOfLines={1}>
+                {account.name}
+              </TitleAboveSubtext>
+              {showType && account.type ? (
+                <Subtext numberOfLines={1}>{account.type}</Subtext>
+              ) : null}
+            </View>
+            <Text style={styles.count} numberOfLines={1}>
+              {countLabel(count, countSingular, countPlural)}
+            </Text>
+            <Text style={styles.chevron}>›</Text>
+          </GradientSurface>
+        </AppPressable>
+      );
+    },
+    [
+      countsByAccountId,
+      countPlural,
+      countSingular,
+      entityLabel,
+      openAccount,
+    ],
   );
 
   if (loading) {
@@ -128,7 +254,14 @@ export function MasterAccountPicker({
   }
 
   return (
-    <Screen edges={['left', 'right', 'bottom']} contentStyle={styles.body}>
+    // Must scroll: account-type groups routinely exceed the viewport (cashback, tags, …).
+    // Extra bottom pad (beyond Screen’s default) so the last card can lift clear of the
+    // gesture bar — same breathing room as ledger lists. Avoid flex:1 (blocks overflow).
+    <Screen
+      scroll
+      edges={['left', 'right', 'bottom']}
+      contentStyle={styles.scrollBody}
+    >
       <Text style={manageListStyles.hint}>
         Choose an account to manage its {entityLabel}. Each account has its own
         list.
@@ -137,42 +270,33 @@ export function MasterAccountPicker({
         <Text style={manageListStyles.empty}>
           No accounts yet. Add an account first, then come back here.
         </Text>
+      ) : groupAccountsByType && groups.length > 0 ? (
+        <View style={styles.list}>
+          <AccountTypeFilterChips
+            chips={typeFilterChips}
+            selectedKey={typeFilter}
+            onSelect={onSelectTypeFilter}
+          />
+          {visibleGroups.map((group) => (
+            <AccountTypeGroupSection
+              key={group.key || 'no-type'}
+              groupKey={group.key}
+              label={group.label}
+              count={group.items.length}
+              collapsed={collapsedTypeKeys.has(group.key)}
+              onToggleCollapse={() => toggleTypeCollapsed(group.key)}
+            >
+              <View style={styles.list}>
+                {group.items.map((account) =>
+                  renderAccountRow(account, false),
+                )}
+              </View>
+            </AccountTypeGroupSection>
+          ))}
+        </View>
       ) : (
         <View style={styles.list}>
-          {accounts.map((account) => {
-            const count = countsByAccountId[account.id] ?? 0;
-            return (
-              <AppPressable
-                key={account.id}
-                accessibilityRole="button"
-                accessibilityLabel={`Manage ${entityLabel} for ${account.name}, ${countLabel(count, countSingular, countPlural)}`}
-                onPress={() => {
-                  const href =
-                    `${listPath}?accountId=${encodeURIComponent(account.id)}` as Href;
-                  router.push(href);
-                }}
-                style={({ pressed }) => pressed && styles.pressed}
-              >
-                <GradientSurface variant="custom" style={styles.row}>
-                  <Text style={styles.emoji}>
-                    {resolveAccountEmoji(account.icon, account.type)}
-                  </Text>
-                  <View style={styles.rowBody}>
-                    <TitleAboveSubtext numberOfLines={1}>
-                      {account.name}
-                    </TitleAboveSubtext>
-                    {account.type ? (
-                      <Subtext numberOfLines={1}>{account.type}</Subtext>
-                    ) : null}
-                  </View>
-                  <Text style={styles.count} numberOfLines={1}>
-                    {countLabel(count, countSingular, countPlural)}
-                  </Text>
-                  <Text style={styles.chevron}>›</Text>
-                </GradientSurface>
-              </AppPressable>
-            );
-          })}
+          {accounts.map((account) => renderAccountRow(account, true))}
         </View>
       )}
     </Screen>
@@ -180,9 +304,9 @@ export function MasterAccountPicker({
 }
 
 const styles = StyleSheet.create({
-  /** Match SimpleMasterManageScreen — stack header already owns top inset. */
-  body: {
-    flex: 1,
+  /** Overrides Screen scrollContent paddingBottom so end of list isn’t flush. */
+  scrollBody: {
+    paddingBottom: space[52],
   },
   center: {
     flex: 1,

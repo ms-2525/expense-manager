@@ -25,6 +25,7 @@ import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppPressable } from '@/ui/components/AppPressable';
 
+import { overlayScrollMaxHeight } from '@/ui/components/overlayScrollMaxHeight';
 import {
   overlayMotionPresets,
   useOverlayMount,
@@ -142,6 +143,8 @@ export function CenteredOverlay({
     () => Math.max(windowHeight - topPad - bottomPad, 120),
     [windowHeight, topPad, bottomPad],
   );
+  const hasFooter = footer != null;
+  const scrollMaxHeight = overlayScrollMaxHeight(maxCardHeight, hasFooter);
 
   const showCard =
     showContent && (motionVariant !== 'sheet' || sheetLayoutReady);
@@ -213,21 +216,33 @@ export function CenteredOverlay({
                         cardStyle,
                       ]}
                     >
-                      <ScrollView
-                        bounces={false}
-                        nestedScrollEnabled
-                        removeClippedSubviews={false}
-                        keyboardShouldPersistTaps="always"
-                        showsVerticalScrollIndicator
-                        style={footer ? styles.scrollWithFooter : undefined}
-                        contentContainerStyle={[
-                          styles.cardScrollContent,
-                          bodyStyle,
+                      {/*
+                        Cap via wrapper, not ScrollView.style — Android treats
+                        ScrollView maxHeight as layout height and stretches body.
+                      */}
+                      <View
+                        collapsable={false}
+                        style={[
+                          styles.scrollSlot,
+                          { maxHeight: scrollMaxHeight },
                         ]}
                       >
-                        {children}
-                      </ScrollView>
-                      {footer != null ? (
+                        <ScrollView
+                          bounces={false}
+                          nestedScrollEnabled
+                          removeClippedSubviews={false}
+                          keyboardShouldPersistTaps="always"
+                          showsVerticalScrollIndicator
+                          style={styles.scrollView}
+                          contentContainerStyle={[
+                            styles.cardScrollContent,
+                            bodyStyle,
+                          ]}
+                        >
+                          {children}
+                        </ScrollView>
+                      </View>
+                      {hasFooter ? (
                         <View
                           collapsable={false}
                           pointerEvents="auto"
@@ -277,9 +292,16 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: colors.strokeStrong,
   },
-  scrollWithFooter: {
+  /**
+   * Shrink-wrap to content; flexShrink yields to sticky footer under card maxHeight.
+   */
+  scrollSlot: {
+    width: '100%',
     flexGrow: 0,
     flexShrink: 1,
+  },
+  scrollView: {
+    flexGrow: 0,
   },
   footerSlot: {
     borderTopWidth: StyleSheet.hairlineWidth,

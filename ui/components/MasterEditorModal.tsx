@@ -230,6 +230,7 @@ const styles = StyleSheet.create({
   body: {
     padding: space[16],
     gap: space[10],
+    flexGrow: 0,
   },
   modalTitle: {
     fontFamily: fonts.bold,

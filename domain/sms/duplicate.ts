@@ -38,10 +38,6 @@ function ledgerAccountIds(row: DuplicateLedgerRow): readonly (string | null)[] {
   return [row.accountId];
 }
 
-function openCandidateAccountIds(row: DuplicateCandidateRow): readonly string[] {
-  return candidateCompareAccountIds(row);
-}
-
 function accountsIntersect(
   candidateIds: readonly string[],
   otherIds: readonly (string | null)[],
@@ -131,7 +127,7 @@ function matchesOpenCandidate(
   }
   return accountsIntersect(
     candidateCompareAccountIds(candidate),
-    openCandidateAccountIds(other),
+    candidateCompareAccountIds(other),
   );
 }
 

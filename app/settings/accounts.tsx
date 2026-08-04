@@ -23,6 +23,7 @@ import Sortable, {
   type SortableGridRenderItem,
 } from 'react-native-sortables';
 import { AppPressable } from '@/ui/components/AppPressable';
+import { SORTABLE_TAP_FAIL_DISTANCE } from '@/ui/components/pressMoveCancel';
 import { fadeSceneMotion, sheetChromeMotion } from '@/ui/motion';
 
 import {
@@ -446,6 +447,7 @@ export default function SettingsAccountsScreen() {
             {mode === 'sortable' ? (
               <Sortable.Touchable
                 onTap={() => openEdit(item.id)}
+                failDistance={SORTABLE_TAP_FAIL_DISTANCE}
                 style={styles.rowHead}
               >
                 {head}
@@ -507,6 +509,7 @@ export default function SettingsAccountsScreen() {
           {mode === 'sortable' ? (
             <Sortable.Touchable
               onTap={() => openLedger(item.id)}
+              failDistance={SORTABLE_TAP_FAIL_DISTANCE}
               style={styles.metrics}
             >
               {metricsBody}
@@ -604,21 +607,12 @@ export default function SettingsAccountsScreen() {
               {visibleGroups.map((group) => {
                 const groupReordering = reorderKey === group.key;
                 const canReorderGroup = group.items.length >= 2 && !busy;
-                const sumMinor = group.items.reduce(
-                  (acc, item) =>
-                    acc +
-                    (balancesById.get(item.id) ?? item.openingBalanceMinor),
-                  0,
-                );
                 return (
                   <AccountTypeGroupSection
                     key={group.key || 'no-type'}
                     groupKey={group.key}
                     label={group.label}
                     count={group.items.length}
-                    sumMinor={sumMinor}
-                    currencySymbol={currencySymbol}
-                    amountDisplayFormat={amountDisplayFormat}
                     collapsed={collapsedTypeKeys.has(group.key)}
                     onToggleCollapse={() => toggleTypeCollapsed(group.key)}
                   >

@@ -140,7 +140,7 @@ export function WarningDialog(props: WarningDialogProps) {
       bodyStyle={styles.body}
       footer={actionRow}
     >
-      <View accessibilityRole="alert">
+      <View style={styles.alertBody} accessibilityRole="alert">
         <Text style={styles.title}>{title}</Text>
         {message ? <Text style={styles.message}>{message}</Text> : null}
         {children}
@@ -176,6 +176,11 @@ const styles = StyleSheet.create({
     paddingTop: space[16],
     paddingBottom: space[14],
   },
+  /** Shrink-wrap so Android does not stretch details into empty vertical space. */
+  alertBody: {
+    flexGrow: 0,
+    width: '100%',
+  },
   title: {
     fontFamily: fonts.bold,
     fontSize: fontSize.xl,
@@ -200,7 +205,7 @@ const styles = StyleSheet.create({
   },
   detailRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
     gap: space[12],
     paddingVertical: space[8],
@@ -211,15 +216,19 @@ const styles = StyleSheet.create({
     borderBottomWidth: 0,
   },
   detailLabel: {
-    flexShrink: 1,
+    flexShrink: 0,
+    maxWidth: '42%',
     fontFamily: fonts.medium,
     fontSize: fontSize.base,
     color: colors.textMuted,
   },
   detailValue: {
-    flexShrink: 0,
+    flex: 1,
+    flexShrink: 1,
+    minWidth: 0,
     fontFamily: fonts.semibold,
     fontSize: fontSize.base,
+    lineHeight: 20,
     color: colors.textPrimary,
     textAlign: 'right',
   },

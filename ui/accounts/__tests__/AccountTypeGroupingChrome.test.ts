@@ -5,6 +5,7 @@ import {
 } from '@/domain/accounts';
 import {
   ACCOUNT_TYPE_FILTER_ALL,
+  accountTypeGroupHeaderAccessibilityLabel,
   buildAccountTypeFilterChips,
   filterAccountTypeGroups,
 } from '@/ui/accounts/AccountTypeGroupingChrome';
@@ -63,5 +64,28 @@ describe('filterAccountTypeGroups', () => {
     expect(visible).toHaveLength(1);
     expect(visible[0]?.key).toBe('Cash');
     expect(visible[0]?.items).toHaveLength(1);
+  });
+});
+
+describe('accountTypeGroupHeaderAccessibilityLabel', () => {
+  it('includes money when sumText is provided', () => {
+    expect(
+      accountTypeGroupHeaderAccessibilityLabel({
+        label: 'Bank',
+        count: 2,
+        sumText: '₹100.00',
+        collapsed: false,
+      }),
+    ).toBe('Bank, 2 accounts, ₹100.00. Collapse');
+  });
+
+  it('omits money when sumText is omitted (count-only header)', () => {
+    expect(
+      accountTypeGroupHeaderAccessibilityLabel({
+        label: 'Bank',
+        count: 2,
+        collapsed: true,
+      }),
+    ).toBe('Bank, 2 accounts. Expand');
   });
 });
