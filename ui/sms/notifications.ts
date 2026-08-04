@@ -127,7 +127,7 @@ export async function showSmsCandidateNotification(
       body,
       data: { smsFingerprint: candidate.fingerprint },
       ...(Platform.OS === 'android'
-        ? { channelId: SMS_CHANNEL_ID }
+        ? { channelId: SMS_CHANNEL_ID, color: '#00B4FF' }
         : undefined),
     },
     trigger: null,

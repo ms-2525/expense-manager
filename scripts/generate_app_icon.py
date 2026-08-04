@@ -178,6 +178,9 @@ def main() -> None:
     mono_scaled.paste(resized_m, (off, off), resized_m)
     save_png(mono_scaled, os.path.join(OUT, "android-icon-monochrome.png"), SIZE)
 
+    # Android status-bar / tray icons must be white-only + transparent (no dark fill).
+    save_png(mono, os.path.join(OUT, "notification-icon.png"), SIZE)
+
     splash = make_symbol_layer(SIZE, transparent=True, monochrome=False)
     save_png(splash, os.path.join(OUT, "splash-icon.png"), SIZE)
 

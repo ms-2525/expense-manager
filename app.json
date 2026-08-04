@@ -66,15 +66,15 @@
       [
         "expo-notifications",
         {
-          "icon": "./assets/images/icon.png",
-          "color": "#000814"
+          "icon": "./assets/images/notification-icon.png",
+          "color": "#00B4FF"
         }
       ],
       [
         "./plugins/withAndroidSmsPermissions.js",
         {
-          "notificationIcon": "./assets/images/icon.png",
-          "notificationColor": "#000814"
+          "notificationIcon": "./assets/images/notification-icon.png",
+          "notificationColor": "#00B4FF"
         }
       ]
     ],

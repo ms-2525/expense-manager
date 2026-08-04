@@ -41,8 +41,9 @@ const { Colors } = AndroidConfig;
  * Ensures permissions and expo-notifications manifest meta-data survive prebuild.
  */
 function withAndroidSmsPermissions(config, props = {}) {
-  const notificationColor = props.notificationColor ?? '#000814';
-  const notificationIcon = props.notificationIcon ?? './assets/images/icon.png';
+  const notificationColor = props.notificationColor ?? '#00B4FF';
+  const notificationIcon =
+    props.notificationIcon ?? './assets/images/notification-icon.png';
 
   config = withAndroidManifest(config, (config) => {
     // ensurePermissions mutates the manifest and returns a status map — do not assign it.
