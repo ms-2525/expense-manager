@@ -14,10 +14,12 @@ import {
 import type { AppDatabase } from '@/storage/local/db';
 import {
   clearCancelledSmsFingerprints,
+  getSmsHelperSettings,
   getSmsSyncState,
   migrateSmsFingerprintState,
   updateSmsSyncWatermark,
 } from '@/storage/local';
+import { shouldNotifyLiveSms } from '@/domain/sms/featureGates';
 import { parseCapturedMessages, selectMessagesForFullRescan } from './candidatePipeline';
 import { loadSmsParseContext } from './parseContext';
 
@@ -54,6 +56,16 @@ async function rebuildPendingInbox(
   db: AppDatabase,
   userId: string,
 ): Promise<RebuildResult> {
+  const settings = await getSmsHelperSettings(db, userId);
+  if (!settings?.parsingEnabled) {
+    const sync = await getSmsSyncState(db, userId);
+    return {
+      candidates: [],
+      messages: [],
+      lastSmsSyncAt: sync?.lastSmsSyncAt ?? null,
+    };
+  }
+
   const [sync, ctx] = await Promise.all([
     getSmsSyncState(db, userId),
     loadSmsParseContext(db, userId),
@@ -105,6 +117,11 @@ export async function processLiveSms(
   userId: string,
   message: CapturedSmsMessage,
 ): Promise<{ candidate: SmsCandidate | null; shouldNotify: boolean }> {
+  const settings = await getSmsHelperSettings(db, userId);
+  if (!settings?.parsingEnabled) {
+    return { candidate: null, shouldNotify: false };
+  }
+
   const enriched = await enrichLiveSmsFromInbox(message);
   if (enriched.deviceSmsId && !message.deviceSmsId) {
     const hashFp = buildSmsHashFingerprint({
@@ -125,6 +142,6 @@ export async function processLiveSms(
   );
   return {
     candidate: candidate ?? null,
-    shouldNotify: Boolean(candidate?.amountMinor != null),
+    shouldNotify: shouldNotifyLiveSms(settings, candidate),
   };
 }

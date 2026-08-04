@@ -209,6 +209,7 @@ export {
   removeSmsAccountKeyword,
   clearSmsAccountKeywords,
   updateSmsHelperSettings,
+  updateSmsHelperFeatureToggles,
   updateSmsSyncWatermark,
   upsertSmsFingerprintAdded,
   upsertSmsFingerprintCancelled,
@@ -216,6 +217,7 @@ export {
   type SmsFingerprintRow,
   type SmsFingerprintState,
   type SmsHelperSettings,
+  type SmsHelperFeatureToggles,
   type SmsSyncState,
 } from './smsHelper';
 export type { SmsKeywordGroups } from './smsKeywordDefaults';

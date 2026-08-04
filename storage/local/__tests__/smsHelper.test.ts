@@ -14,6 +14,7 @@ import {
   migrateSmsFingerprintState,
   removeSmsAccountKeyword,
   updateSmsHelperSettings,
+  updateSmsHelperFeatureToggles,
   updateSmsSyncWatermark,
   upsertSmsFingerprintAdded,
   upsertSmsFingerprintCancelled,
@@ -48,6 +49,8 @@ describe('smsHelper store (S01)', () => {
     expect(settings!.skip).toEqual(DEFAULT_SMS_KEYWORDS.skip);
     expect(settings!.currency).toEqual(DEFAULT_SMS_KEYWORDS.currency);
     expect(settings!.excludeAccountNumbers).toEqual([]);
+    expect(settings!.parsingEnabled).toBe(false);
+    expect(settings!.liveNotificationsEnabled).toBe(false);
   });
 
   it('updates sync watermark', async () => {
@@ -188,6 +191,26 @@ describe('smsHelper store (S01)', () => {
     const merged = await getSmsFingerprint(db, USER_ID, 'dev:7');
     expect(merged?.state).toBe('added');
     expect(merged?.transactionId).toBe('txn-live');
+  });
+
+  it('persists feature toggles with defaults off', async () => {
+    const db = createSmsTestDb();
+    await ensureSmsHelperStore(db, USER_ID);
+
+    const seeded = await getSmsHelperSettings(db, USER_ID);
+    expect(seeded!.parsingEnabled).toBe(false);
+    expect(seeded!.liveNotificationsEnabled).toBe(false);
+
+    const updated = await updateSmsHelperFeatureToggles(db, USER_ID, {
+      parsingEnabled: true,
+      liveNotificationsEnabled: true,
+    });
+    expect(updated.parsingEnabled).toBe(true);
+    expect(updated.liveNotificationsEnabled).toBe(true);
+
+    const loaded = await getSmsHelperSettings(db, USER_ID);
+    expect(loaded!.parsingEnabled).toBe(true);
+    expect(loaded!.liveNotificationsEnabled).toBe(true);
   });
 
   it('ensureSmsHelperStore is idempotent', async () => {

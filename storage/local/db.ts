@@ -205,6 +205,21 @@ async function runMigrations(db: AppDatabase): Promise<void> {
     version = 20;
   }
 
+  if (version < 21) {
+    const cols = await tableColumnsLocal(db, 'sms_helper_settings');
+    if (!cols.includes('parsing_enabled')) {
+      await db.execAsync(
+        `ALTER TABLE sms_helper_settings ADD COLUMN parsing_enabled INTEGER NOT NULL DEFAULT 0`,
+      );
+    }
+    if (!cols.includes('live_notifications_enabled')) {
+      await db.execAsync(
+        `ALTER TABLE sms_helper_settings ADD COLUMN live_notifications_enabled INTEGER NOT NULL DEFAULT 0`,
+      );
+    }
+    version = 21;
+  }
+
   if (!row || row.version < SCHEMA_VERSION) {
     await db.runAsync(
       'INSERT OR REPLACE INTO schema_migrations (version, applied_at) VALUES (?, ?)',

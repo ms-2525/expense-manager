@@ -107,6 +107,7 @@ export default function SmsInboxScreen() {
     dateDisplayFormat,
     timeDisplayFormat,
     syncing,
+    parsingEnabled,
     cancelCandidate,
     cancelScopedCandidates,
     navigateToAdd,
@@ -272,7 +273,7 @@ export default function SmsInboxScreen() {
     );
   }
 
-  const showList = permissionStatus === 'granted';
+  const showList = permissionStatus === 'granted' && parsingEnabled;
 
   return (
     <Screen edges={['bottom', 'left', 'right']}>
@@ -321,7 +322,15 @@ export default function SmsInboxScreen() {
       ) : (
         <View style={styles.fallback}>
           {listHeader}
-          {permissionStatus === 'denied' ? null : (
+          {!parsingEnabled && permissionStatus === 'granted' ? (
+            <LedgerDaySectionListEmpty>
+              <EmptyState
+                icon="cellular-outline"
+                title="SMS parsing is off"
+                body="Turn on SMS parsing in SMS Helper settings to scan bank messages on this device."
+              />
+            </LedgerDaySectionListEmpty>
+          ) : permissionStatus === 'denied' ? null : (
             <EmptyState
               icon="chatbubble-ellipses-outline"
               title="Checking SMS permission"

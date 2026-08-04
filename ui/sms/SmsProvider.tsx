@@ -44,7 +44,7 @@ import {
   type SmsInAppAskState,
 } from '@/storage/sms/permissionAsk';
 import { openAppDatabase, upsertSmsFingerprintCancelled } from '@/storage/local';
-import { getSmsSyncState } from '@/storage/local/smsHelper';
+import { getSmsHelperSettings, getSmsSyncState } from '@/storage/local/smsHelper';
 import { getUserProfile } from '@/storage/local/profile';
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import {
@@ -70,6 +70,8 @@ type SmsContextValue = {
   syncing: boolean;
   syncError: string | null;
   lastSmsSyncAt: string | null;
+  parsingEnabled: boolean;
+  liveNotificationsEnabled: boolean;
   parseContext: SmsParseContext | null;
   currencySymbol: string;
   amountDisplayFormat: AmountDisplayFormat;
@@ -82,6 +84,7 @@ type SmsContextValue = {
   prepareSmsEntry: () => void;
   dismissPermissionAsk: () => void;
   clearSyncError: () => void;
+  refreshFeatureToggles: () => Promise<void>;
   refreshCatchUp: () => Promise<void>;
   refreshFullRescan: () => Promise<void>;
   cancelCandidate: (fingerprint: string) => Promise<void>;
@@ -125,6 +128,8 @@ export function SmsProvider({ children }: { children: ReactNode }) {
   const [syncing, setSyncing] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [lastSmsSyncAt, setLastSmsSyncAt] = useState<string | null>(null);
+  const [parsingEnabled, setParsingEnabled] = useState(false);
+  const [liveNotificationsEnabled, setLiveNotificationsEnabled] = useState(false);
   const [parseContext, setParseContext] = useState<SmsParseContext | null>(null);
   const [currencySymbol, setCurrencySymbol] = useState('₹');
   const [amountDisplayFormat, setAmountDisplayFormat] = useState(
@@ -209,9 +214,28 @@ export function SmsProvider({ children }: { children: ReactNode }) {
     setLastSmsSyncAt(sync?.lastSmsSyncAt ?? null);
   }, [userId]);
 
+  const refreshFeatureToggles = useCallback(async () => {
+    if (!userId) return;
+    const db = await openAppDatabase();
+    const settings = await getSmsHelperSettings(db, userId);
+    const parsing = settings?.parsingEnabled ?? false;
+    const live = settings?.liveNotificationsEnabled ?? false;
+    setParsingEnabled(parsing);
+    setLiveNotificationsEnabled(live);
+    if (!parsing) {
+      setCandidates([]);
+    }
+  }, [userId]);
+
   /** Foreground / permission — full 90d∩100 inbox rebuild (same scan as ↻ minus clearing cancelled). */
   const refreshCatchUp = useCallback(async () => {
     if (!userId || !featureAvailable || permissionStatus !== 'granted') return;
+    const db = await openAppDatabase();
+    const settings = await getSmsHelperSettings(db, userId);
+    if (!settings?.parsingEnabled) {
+      setCandidates([]);
+      return;
+    }
     if (syncInFlight.current) return;
     syncInFlight.current = true;
     setSyncing(true);
@@ -236,6 +260,12 @@ export function SmsProvider({ children }: { children: ReactNode }) {
 
   const refreshFullRescan = useCallback(async () => {
     if (!userId || !featureAvailable || permissionStatus !== 'granted') return;
+    const db = await openAppDatabase();
+    const settings = await getSmsHelperSettings(db, userId);
+    if (!settings?.parsingEnabled) {
+      setCandidates([]);
+      return;
+    }
     if (syncInFlight.current) return;
     syncInFlight.current = true;
     setSyncing(true);
@@ -400,10 +430,10 @@ export function SmsProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     void loadAskState();
-    // Permission check is cheap and must not wait on DB seed / ask-state I/O.
     void refreshPermission();
     void loadProfileDisplayPrefs();
-  }, [loadAskState, refreshPermission, loadProfileDisplayPrefs]);
+    void refreshFeatureToggles();
+  }, [loadAskState, refreshPermission, loadProfileDisplayPrefs, refreshFeatureToggles]);
 
   useEffect(() => {
     const onChange = (next: AppStateStatus) => {
@@ -417,7 +447,7 @@ export function SmsProvider({ children }: { children: ReactNode }) {
   }, [refreshPermission, refreshCatchUp]);
 
   useEffect(() => {
-    if (!featureAvailable || permissionStatus !== 'granted') {
+    if (!featureAvailable || permissionStatus !== 'granted' || !parsingEnabled) {
       listenerRef.current?.remove();
       listenerRef.current = null;
       return;
@@ -432,13 +462,15 @@ export function SmsProvider({ children }: { children: ReactNode }) {
       listenerRef.current?.remove();
       listenerRef.current = null;
     };
-  }, [featureAvailable, permissionStatus, handleLiveMessage]);
+  }, [featureAvailable, permissionStatus, parsingEnabled, handleLiveMessage]);
 
   useEffect(() => {
-    if (permissionStatus === 'granted') {
+    if (permissionStatus === 'granted' && parsingEnabled) {
       void refreshCatchUp();
+    } else if (!parsingEnabled) {
+      setCandidates([]);
     }
-  }, [permissionStatus, refreshCatchUp]);
+  }, [permissionStatus, parsingEnabled, refreshCatchUp]);
 
   useEffect(() => {
     const sub = addSmsNotificationResponseListener((fingerprint) => {
@@ -471,12 +503,13 @@ export function SmsProvider({ children }: { children: ReactNode }) {
     void loadProfileDisplayPrefs();
     // Always re-check OS permission — do not block on the in-app Yes/No ask.
     void refreshPermission();
+    void refreshFeatureToggles();
     if (inAppAskState === 'pending') {
       setShowPermissionAsk(true);
     }
     // Refresh ledger duplicate keys so “Possible duplicate” reflects manual
     // adds/edits without requiring a full SMS soft refresh.
-    if (userId && permissionStatus === 'granted') {
+    if (userId && permissionStatus === 'granted' && parsingEnabled) {
       void (async () => {
         try {
           const db = await openAppDatabase();
@@ -493,8 +526,10 @@ export function SmsProvider({ children }: { children: ReactNode }) {
     refreshPermission,
     loadSyncState,
     loadProfileDisplayPrefs,
+    refreshFeatureToggles,
     userId,
     permissionStatus,
+    parsingEnabled,
   ]);
 
   const dismissPermissionAsk = useCallback(() => {
@@ -513,6 +548,8 @@ export function SmsProvider({ children }: { children: ReactNode }) {
       syncing,
       syncError,
       lastSmsSyncAt,
+      parsingEnabled,
+      liveNotificationsEnabled,
       parseContext,
       currencySymbol,
       amountDisplayFormat,
@@ -525,6 +562,7 @@ export function SmsProvider({ children }: { children: ReactNode }) {
       prepareSmsEntry,
       dismissPermissionAsk,
       clearSyncError,
+      refreshFeatureToggles,
       refreshCatchUp,
       refreshFullRescan,
       cancelCandidate,
@@ -545,6 +583,8 @@ export function SmsProvider({ children }: { children: ReactNode }) {
       syncing,
       syncError,
       lastSmsSyncAt,
+      parsingEnabled,
+      liveNotificationsEnabled,
       parseContext,
       currencySymbol,
       amountDisplayFormat,
@@ -557,6 +597,7 @@ export function SmsProvider({ children }: { children: ReactNode }) {
       prepareSmsEntry,
       dismissPermissionAsk,
       clearSyncError,
+      refreshFeatureToggles,
       refreshCatchUp,
       refreshFullRescan,
       cancelCandidate,

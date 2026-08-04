@@ -29,10 +29,16 @@ export type SmsSyncState = {
   updatedAt: string;
 };
 
-export type SmsHelperSettings = SmsKeywordGroups & {
-  userId: string;
-  updatedAt: string;
+export type SmsHelperFeatureToggles = {
+  parsingEnabled: boolean;
+  liveNotificationsEnabled: boolean;
 };
+
+export type SmsHelperSettings = SmsKeywordGroups &
+  SmsHelperFeatureToggles & {
+    userId: string;
+    updatedAt: string;
+  };
 
 export type SmsAccountKeyword = {
   id: string;
@@ -60,8 +66,16 @@ type SettingsDbRow = {
   merchant_keywords_json: string;
   balance_keywords_json: string;
   exclude_account_numbers_json: string;
+  parsing_enabled?: number | null;
+  live_notifications_enabled?: number | null;
   updated_at: string;
 };
+
+function boolFromDb(value: unknown, defaultValue = false): boolean {
+  if (value === 1 || value === true) return true;
+  if (value === 0 || value === false) return false;
+  return defaultValue;
+}
 
 type AccountKeywordDbRow = {
   id: string;
@@ -108,6 +122,8 @@ function mapSettingsRow(row: SettingsDbRow): SmsHelperSettings {
       row.exclude_account_numbers_json,
       'exclude_account_numbers_json',
     ),
+    parsingEnabled: boolFromDb(row.parsing_enabled),
+    liveNotificationsEnabled: boolFromDb(row.live_notifications_enabled),
     updatedAt: row.updated_at,
   };
 }
@@ -191,8 +207,10 @@ export async function ensureSmsHelperStore(
         merchant_keywords_json,
         balance_keywords_json,
         exclude_account_numbers_json,
+        parsing_enabled,
+        live_notifications_enabled,
         updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       userId,
       json.expense_keywords_json,
       json.income_keywords_json,
@@ -201,6 +219,8 @@ export async function ensureSmsHelperStore(
       json.merchant_keywords_json,
       json.balance_keywords_json,
       json.exclude_account_numbers_json,
+      0,
+      0,
       now,
     );
   }
@@ -260,6 +280,8 @@ export async function getSmsHelperSettings(
        merchant_keywords_json,
        balance_keywords_json,
        exclude_account_numbers_json,
+       parsing_enabled,
+       live_notifications_enabled,
        updated_at
      FROM sms_helper_settings WHERE user_id = ?`,
     userId,
@@ -303,6 +325,44 @@ export async function updateSmsHelperSettings(
   const updated = await getSmsHelperSettings(db, userId);
   if (!updated) {
     throw new Error('SMS helper settings missing after update.');
+  }
+  return updated;
+}
+
+export async function updateSmsHelperFeatureToggles(
+  db: AppDatabase,
+  userId: string,
+  toggles: Partial<SmsHelperFeatureToggles>,
+): Promise<SmsHelperSettings> {
+  const current = await getSmsHelperSettings(db, userId);
+  if (!current) {
+    throw new Error(
+      'SMS helper settings missing — call ensureSmsHelperStore first.',
+    );
+  }
+  const now = nowIso();
+  const parsingEnabled = toggles.parsingEnabled ?? current.parsingEnabled;
+  const liveNotificationsEnabled =
+    toggles.liveNotificationsEnabled ?? current.liveNotificationsEnabled;
+  const result = await db.runAsync(
+    `UPDATE sms_helper_settings SET
+       parsing_enabled = ?,
+       live_notifications_enabled = ?,
+       updated_at = ?
+     WHERE user_id = ?`,
+    parsingEnabled ? 1 : 0,
+    liveNotificationsEnabled ? 1 : 0,
+    now,
+    userId,
+  );
+  if (result.changes === 0) {
+    throw new Error(
+      'SMS helper settings missing — call ensureSmsHelperStore first.',
+    );
+  }
+  const updated = await getSmsHelperSettings(db, userId);
+  if (!updated) {
+    throw new Error('SMS helper settings missing after toggle update.');
   }
   return updated;
 }

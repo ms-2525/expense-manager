@@ -96,8 +96,10 @@ export function createSmsTestDb() {
           merchant,
           balance,
           exclude,
+          parsingEnabled,
+          liveNotificationsEnabled,
           updatedAt,
-        ] = params as string[];
+        ] = params as Array<string | number>;
         helperSettings.push({
           user_id: userId,
           expense_keywords_json: expense,
@@ -107,8 +109,21 @@ export function createSmsTestDb() {
           merchant_keywords_json: merchant,
           balance_keywords_json: balance,
           exclude_account_numbers_json: exclude,
+          parsing_enabled: parsingEnabled ?? 0,
+          live_notifications_enabled: liveNotificationsEnabled ?? 0,
           updated_at: updatedAt,
         });
+        return { changes: 1 };
+      }
+
+      if (sql.includes('UPDATE sms_helper_settings') && sql.includes('parsing_enabled')) {
+        const [parsingEnabled, liveNotificationsEnabled, updatedAt, userId] =
+          params as [number, number, string, string];
+        const row = helperSettings.find((r) => r.user_id === userId);
+        if (!row) return { changes: 0 };
+        row.parsing_enabled = parsingEnabled;
+        row.live_notifications_enabled = liveNotificationsEnabled;
+        row.updated_at = updatedAt;
         return { changes: 1 };
       }
 

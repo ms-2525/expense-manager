@@ -6,6 +6,7 @@ import type { CapturedSmsMessage } from '@/capture/smsTypes';
 import { createSmsTestDb } from '@/storage/local/__tests__/smsTestDb';
 import {
   ensureSmsHelperStore,
+  updateSmsHelperFeatureToggles,
   upsertSmsFingerprintCancelled,
 } from '@/storage/local/smsHelper';
 import { parseCapturedMessages } from '../candidatePipeline';
@@ -120,5 +121,36 @@ describe('processLiveSms fingerprint identity', () => {
       emptyParseContext({ [hashFp]: 'cancelled' }),
     );
     expect(rescanned).toHaveLength(0);
+  });
+
+  it('does not notify when parsing is off', async () => {
+    const db = createSmsTestDb();
+    await ensureSmsHelperStore(db, USER_ID);
+    await updateSmsHelperFeatureToggles(db, USER_ID, {
+      parsingEnabled: false,
+      liveNotificationsEnabled: true,
+    });
+
+    enrichLiveSmsFromInbox.mockResolvedValue(inboxMessage());
+    loadSmsParseContext.mockResolvedValue(emptyParseContext());
+
+    const { candidate, shouldNotify } = await processLiveSms(db, USER_ID, liveMessage());
+    expect(candidate).toBeNull();
+    expect(shouldNotify).toBe(false);
+  });
+
+  it('does not notify when live notifications are off', async () => {
+    const db = createSmsTestDb();
+    await ensureSmsHelperStore(db, USER_ID);
+    await updateSmsHelperFeatureToggles(db, USER_ID, {
+      parsingEnabled: true,
+      liveNotificationsEnabled: false,
+    });
+
+    enrichLiveSmsFromInbox.mockResolvedValue(inboxMessage());
+    loadSmsParseContext.mockResolvedValue(emptyParseContext());
+
+    const { shouldNotify } = await processLiveSms(db, USER_ID, liveMessage());
+    expect(shouldNotify).toBe(false);
   });
 });

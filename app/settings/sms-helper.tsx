@@ -4,9 +4,11 @@ import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { KeyboardAwareScroll } from '@/ui/components/KeyboardAwareScroll';
 import { Screen } from '@/ui/components/Screen';
+import { stackHeaderActionsStyle } from '@/ui/components/AppHeader';
 import { SmsAccountKeywordEditor } from '@/ui/sms/SmsAccountKeywordEditor';
 import { SmsDateFormatsSection } from '@/ui/sms/SmsDateFormatsSection';
 import { useSmsHelperPermissionsChrome } from '@/ui/sms/useSmsHelperPermissionsChrome';
+import { useSmsHelperFeatureChrome } from '@/ui/sms/useSmsHelperFeatureChrome';
 import { SmsKeywordSection } from '@/ui/sms/SmsKeywordSection';
 import type { SmsKeywordChipVariant } from '@/ui/sms/SmsKeywordChips';
 import { SmsPermissionCallout } from '@/ui/sms/SmsPermissionCallout';
@@ -100,6 +102,8 @@ export default function SmsHelperSettingsScreen() {
     featureAvailable,
     prepareSmsEntry,
     refreshPermission,
+    refreshCatchUp,
+    refreshFeatureToggles,
   } = useSms();
   const rescan = useSmsRescan();
   const [settings, setSettings] = useState<SmsHelperSettings | null>(null);
@@ -109,14 +113,45 @@ export default function SmsHelperSettingsScreen() {
   const [accountsVersion, setAccountsVersion] = useState(0);
   const [permsRefreshToken, setPermsRefreshToken] = useState(0);
   const accent = settingsSectionAccents.intelligence;
-  const { headerButton, dialog: permissionsDialog } =
+  const { headerButton: permissionsButton, dialog: permissionsDialog } =
     useSmsHelperPermissionsChrome(permsRefreshToken);
+
+  const featureToggles = {
+    parsingEnabled: settings?.parsingEnabled ?? false,
+    liveNotificationsEnabled: settings?.liveNotificationsEnabled ?? false,
+  };
+
+  const onParsingTurnedOn = useCallback(async () => {
+    await refreshFeatureToggles();
+    await refreshCatchUp();
+  }, [refreshFeatureToggles, refreshCatchUp]);
+
+  const onFeatureTogglesChange = useCallback(
+    (next: { parsingEnabled: boolean; liveNotificationsEnabled: boolean }) => {
+      setSettings((prev) => (prev ? { ...prev, ...next } : prev));
+      void refreshFeatureToggles();
+    },
+    [refreshFeatureToggles],
+  );
+
+  const { headerButton: featureButton, dialog: featureDialog } =
+    useSmsHelperFeatureChrome({
+      userId,
+      toggles: featureToggles,
+      onTogglesChange: onFeatureTogglesChange,
+      onParsingTurnedOn,
+    });
 
   useLayoutEffect(() => {
     navigation.setOptions({
-      headerRight: () => headerButton,
+      headerRight: () => (
+        <View style={stackHeaderActionsStyle.row}>
+          {featureButton}
+          {permissionsButton}
+        </View>
+      ),
     });
-  }, [navigation, headerButton]);
+  }, [navigation, featureButton, permissionsButton]);
 
   const load = useCallback(async () => {
     if (!userId) {
@@ -184,6 +219,7 @@ export default function SmsHelperSettingsScreen() {
 
   return (
     <Screen edges={['bottom', 'left', 'right']}>
+      {featureDialog}
       {permissionsDialog}
       <KeyboardAwareScroll contentContainerStyle={styles.content}>
         <SmsPermissionCallout />
