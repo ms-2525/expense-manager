@@ -66,11 +66,10 @@ const TYPE_RAIL_WIDTH = 5;
 /**
  * Reconciled mark — absolute on the card shell (no layout shift).
  * Width = half of row paddingRight (space[10] → 5). Height ≈ 25% of card.
- * Top-right so it sits beside the amount; square; darker green + glow.
+ * Single capsule only — no halo layer (reads as a second bar on device).
  */
 const RECONCILED_MARK_WIDTH = space[10] / 2;
 const RECONCILED_MARK_COLOR = '#157a3d';
-const RECONCILED_MARK_GLOW = 'rgba(21, 122, 61, 0.85)';
 
 type TransactionLedgerCardProps = {
   line: TransactionLedgerCardLine;
@@ -489,9 +488,8 @@ const styles = StyleSheet.create({
     borderBottomWidth: 0,
   },
   /**
-   * Top-right reconciled stub — absolute so card content never moves.
-   * Outer right edge (inside border); beside the amount; width = half padding.
-   * Glow via shadow (iOS) + elevation (Android).
+   * Top-right reconciled capsule — absolute so card content never moves.
+   * Single view only (no halo / shadow layers).
    */
   reconciledMark: {
     position: 'absolute',
@@ -500,14 +498,9 @@ const styles = StyleSheet.create({
     top: space[10],
     width: RECONCILED_MARK_WIDTH,
     height: '25%',
+    borderRadius: 999,
     backgroundColor: RECONCILED_MARK_COLOR,
-    borderRadius: 0,
     zIndex: 1,
-    shadowColor: RECONCILED_MARK_GLOW,
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 1,
-    shadowRadius: 8,
-    elevation: 6,
   },
   row: {
     flexDirection: 'row',
