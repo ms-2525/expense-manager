@@ -63,6 +63,7 @@ export function parseCapturedMessages(
     openDuplicateRows.push({
       transactionDate: candidate.transactionDate,
       amountMinor: candidate.amountMinor,
+      typeGuess: candidate.typeGuess,
       accountMatch: candidate.accountMatch,
       inboxAccountId,
     });

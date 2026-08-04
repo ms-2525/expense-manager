@@ -1,23 +1,34 @@
+import { differenceInCalendarDays, parseISO } from 'date-fns';
+
+import { cashFlowListSignedAmountMinor } from '@/domain/transactions';
+
 import type {
   AccountMatchResult,
   DuplicateCandidateRow,
   DuplicateLedgerRow,
   SmsCandidate,
+  SmsTypeGuess,
 } from './types';
 
 export type DuplicateCheckInput = {
   transactionDate: string;
   amountMinor: number | null;
+  typeGuess: SmsTypeGuess;
   accountMatch: AccountMatchResult;
   inboxAccountId?: string;
 };
 
-function resolveCompareAccountId(input: DuplicateCheckInput): string | null {
-  if (input.inboxAccountId) return input.inboxAccountId;
-  if (input.accountMatch.kind === 'unique') {
-    return input.accountMatch.matchedAccountIds[0] ?? null;
+function candidateCompareAccountIds(
+  input: DuplicateCheckInput | DuplicateCandidateRow,
+): readonly string[] {
+  if (input.inboxAccountId) return [input.inboxAccountId];
+  if (
+    input.accountMatch.kind === 'unique' ||
+    input.accountMatch.kind === 'multiple'
+  ) {
+    return input.accountMatch.matchedAccountIds;
   }
-  return null;
+  return [];
 }
 
 function ledgerAccountIds(row: DuplicateLedgerRow): readonly (string | null)[] {
@@ -27,42 +38,104 @@ function ledgerAccountIds(row: DuplicateLedgerRow): readonly (string | null)[] {
   return [row.accountId];
 }
 
+function openCandidateAccountIds(row: DuplicateCandidateRow): readonly string[] {
+  return candidateCompareAccountIds(row);
+}
+
+function accountsIntersect(
+  candidateIds: readonly string[],
+  otherIds: readonly (string | null)[],
+): boolean {
+  if (candidateIds.length === 0) return false;
+  const known = otherIds.filter((id): id is string => !!id);
+  if (known.length === 0) return false;
+  return candidateIds.some((id) => known.includes(id));
+}
+
+function datesWithinDuplicateWindow(dateA: string, dateB: string): boolean {
+  const a = parseISO(dateA);
+  const b = parseISO(dateB);
+  return Math.abs(differenceInCalendarDays(a, b)) <= 1;
+}
+
 function amountsMatch(
+  candidateType: SmsTypeGuess,
   candidateMinor: number,
-  otherMinor: number | null | undefined,
+  otherType: SmsTypeGuess | DuplicateLedgerRow['type'],
+  otherMinor: number,
+  otherIsTransfer: boolean,
 ): boolean {
-  if (otherMinor == null) return false;
-  const a = Math.abs(Number(candidateMinor));
-  const b = Math.abs(Number(otherMinor));
-  if (!Number.isFinite(a) || !Number.isFinite(b)) return false;
-  return a === b;
+  const aAbs = Math.abs(candidateMinor);
+  const bAbs = Math.abs(otherMinor);
+  if (!Number.isFinite(aAbs) || !Number.isFinite(bAbs)) return false;
+  if (aAbs !== bAbs) return false;
+  if (otherIsTransfer) return true;
+
+  const signedA = cashFlowListSignedAmountMinor(candidateType, candidateMinor);
+  const signedB = cashFlowListSignedAmountMinor(
+    otherType as 'expense' | 'income',
+    otherMinor,
+  );
+  if (signedA === 0 || signedB === 0) return false;
+  return Math.sign(signedA) === Math.sign(signedB);
 }
 
-function accountMatches(
-  compareAccountId: string | null,
-  rowAccountIds: readonly (string | null)[],
-): boolean {
-  // No single account on the candidate → amount + date only (PRD §6.7).
-  if (!compareAccountId) return true;
-  // Incomplete ledger row with no accounts → cannot require account match.
-  const known = rowAccountIds.filter((id): id is string => !!id);
-  if (known.length === 0) return true;
-  return known.includes(compareAccountId);
-}
-
-function matchesDuplicateKey(
+function matchesLedgerRow(
   candidate: DuplicateCheckInput,
-  date: string,
-  amountMinor: number | null | undefined,
-  rowAccountIds: readonly (string | null)[],
+  row: DuplicateLedgerRow,
 ): boolean {
   if (candidate.amountMinor === null) return false;
-  if (date !== candidate.transactionDate) return false;
-  if (!amountsMatch(candidate.amountMinor, amountMinor)) return false;
-  return accountMatches(resolveCompareAccountId(candidate), rowAccountIds);
+  if (!datesWithinDuplicateWindow(candidate.transactionDate, row.transactionDate)) {
+    return false;
+  }
+  if (
+    !amountsMatch(
+      candidate.typeGuess,
+      candidate.amountMinor,
+      row.type,
+      row.amountMinor,
+      row.type === 'transfer',
+    )
+  ) {
+    return false;
+  }
+  return accountsIntersect(
+    candidateCompareAccountIds(candidate),
+    ledgerAccountIds(row),
+  );
 }
 
-/** Possible duplicate flag — date + abs(amount) + account when known (PRD §6.7). */
+function matchesOpenCandidate(
+  candidate: DuplicateCheckInput,
+  other: DuplicateCandidateRow,
+): boolean {
+  if (candidate.amountMinor === null || other.amountMinor === null) return false;
+  if (
+    !datesWithinDuplicateWindow(
+      candidate.transactionDate,
+      other.transactionDate,
+    )
+  ) {
+    return false;
+  }
+  if (
+    !amountsMatch(
+      candidate.typeGuess,
+      candidate.amountMinor,
+      other.typeGuess,
+      other.amountMinor,
+      false,
+    )
+  ) {
+    return false;
+  }
+  return accountsIntersect(
+    candidateCompareAccountIds(candidate),
+    openCandidateAccountIds(other),
+  );
+}
+
+/** Possible duplicate — date ±1 day, direction-aware amount, account required. */
 export function isPossibleDuplicate(
   candidate: DuplicateCheckInput,
   ledgerRows: readonly DuplicateLedgerRow[],
@@ -71,29 +144,11 @@ export function isPossibleDuplicate(
   if (candidate.amountMinor === null) return false;
 
   for (const row of ledgerRows) {
-    if (
-      matchesDuplicateKey(
-        candidate,
-        row.transactionDate,
-        row.amountMinor,
-        ledgerAccountIds(row),
-      )
-    ) {
-      return true;
-    }
+    if (matchesLedgerRow(candidate, row)) return true;
   }
 
   for (const other of openCandidates) {
-    if (
-      matchesDuplicateKey(
-        candidate,
-        other.transactionDate,
-        other.amountMinor,
-        [resolveCompareAccountId(other)],
-      )
-    ) {
-      return true;
-    }
+    if (matchesOpenCandidate(candidate, other)) return true;
   }
 
   return false;
@@ -108,25 +163,28 @@ export function withPossibleDuplicateFlags(
   ledgerRows: readonly DuplicateLedgerRow[],
   inboxAccountId?: string,
 ): SmsCandidate[] {
-  const openRows: DuplicateCandidateRow[] = [];
-  return candidates.map((candidate) => {
+  const openRows: DuplicateCandidateRow[] = candidates.map((candidate) => ({
+    transactionDate: candidate.transactionDate,
+    amountMinor: candidate.amountMinor,
+    typeGuess: candidate.typeGuess,
+    accountMatch: candidate.accountMatch,
+    inboxAccountId,
+  }));
+
+  return candidates.map((candidate, index) => {
     const input: DuplicateCheckInput = {
       transactionDate: candidate.transactionDate,
       amountMinor: candidate.amountMinor,
+      typeGuess: candidate.typeGuess,
       accountMatch: candidate.accountMatch,
       inboxAccountId,
     };
+    const otherOpen = openRows.filter((_, i) => i !== index);
     const possibleDuplicate = isPossibleDuplicate(
       input,
       ledgerRows,
-      openRows,
+      otherOpen,
     );
-    openRows.push({
-      transactionDate: candidate.transactionDate,
-      amountMinor: candidate.amountMinor,
-      accountMatch: candidate.accountMatch,
-      inboxAccountId,
-    });
     if (candidate.possibleDuplicate === possibleDuplicate) {
       return candidate;
     }

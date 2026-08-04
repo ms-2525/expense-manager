@@ -70,6 +70,7 @@ export function parseSmsMessage(input: ParseSmsInput): SmsParseOutcome {
     {
       transactionDate,
       amountMinor,
+      typeGuess: typeResult.kind,
       accountMatch,
       inboxAccountId: input.inboxAccountId,
     },

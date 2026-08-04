@@ -68,7 +68,9 @@ export type ParseSmsInput = {
 
 export type DuplicateLedgerRow = {
   transactionDate: string;
+  /** Primary amount; signed for expense/income refunds, positive for transfer. */
   amountMinor: number;
+  type: 'expense' | 'income' | 'transfer';
   /**
    * Primary account used for compare (outflow for expense/transfer-out,
    * inflow for income/transfer-in). Prefer `accountIds` when both legs exist.
@@ -84,6 +86,7 @@ export type DuplicateLedgerRow = {
 export type DuplicateCandidateRow = {
   transactionDate: string;
   amountMinor: number | null;
+  typeGuess: SmsTypeGuess;
   accountMatch: AccountMatchResult;
   inboxAccountId?: string;
 };

@@ -39,9 +39,7 @@ type DuplicateTxnSlice = Pick<
 
 /** Map a ledger transaction into one duplicate-compare row (PRD §6.7). */
 export function toLedgerDuplicateRow(txn: DuplicateTxnSlice): DuplicateLedgerRow {
-  const amountMinor = Math.abs(
-    Number(transactionPrimaryAmountMinor(txn)) || 0,
-  );
+  const amountMinor = Number(transactionPrimaryAmountMinor(txn)) || 0;
   const accountIds = [
     txn.outflowAccountId,
     txn.inflowAccountId,
@@ -49,6 +47,7 @@ export function toLedgerDuplicateRow(txn: DuplicateTxnSlice): DuplicateLedgerRow
   return {
     transactionDate: txn.transactionDate,
     amountMinor,
+    type: txn.type,
     accountId: accountIds[0] ?? null,
     accountIds,
   };

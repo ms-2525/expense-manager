@@ -258,6 +258,7 @@ describe('parseSmsMessage pipeline', () => {
         {
           transactionDate: '2026-07-31',
           amountMinor: 129900,
+          type: 'expense',
           accountId: 'acct-hdfc',
           accountIds: ['acct-hdfc'],
         },
@@ -268,7 +269,7 @@ describe('parseSmsMessage pipeline', () => {
     expect(outcome.candidate.possibleDuplicate).toBe(true);
   });
 
-  it('duplicate uses amount + date only when account unknown', () => {
+  it('does not flag duplicate when account unknown', () => {
     const outcome = parseSmsMessage({
       ...baseInput,
       message: {
@@ -279,6 +280,7 @@ describe('parseSmsMessage pipeline', () => {
         {
           transactionDate: '2026-07-30',
           amountMinor: 45000,
+          type: 'expense',
           accountId: 'acct-other',
           accountIds: ['acct-other'],
         },
@@ -286,7 +288,7 @@ describe('parseSmsMessage pipeline', () => {
     });
     expect(outcome.kind).toBe('candidate');
     if (outcome.kind !== 'candidate') return;
-    expect(outcome.candidate.possibleDuplicate).toBe(true);
+    expect(outcome.candidate.possibleDuplicate).toBe(false);
   });
 });
 
@@ -355,6 +357,7 @@ describe('duplicate helper', () => {
         {
           transactionDate: '2026-07-31',
           amountMinor: 129900,
+          typeGuess: 'expense',
           accountMatch: { kind: 'none', matchedAccountIds: [] },
           inboxAccountId: 'acct-hdfc',
         },
@@ -362,6 +365,7 @@ describe('duplicate helper', () => {
           {
             transactionDate: '2026-07-31',
             amountMinor: 129900,
+            type: 'expense',
             accountId: 'acct-hdfc',
             accountIds: ['acct-hdfc'],
           },
@@ -377,6 +381,7 @@ describe('duplicate helper', () => {
         {
           transactionDate: '2026-07-31',
           amountMinor: 500000,
+          typeGuess: 'income',
           accountMatch: {
             kind: 'unique',
             matchedAccountIds: ['acct-hdfc'],
@@ -386,6 +391,7 @@ describe('duplicate helper', () => {
           {
             transactionDate: '2026-07-31',
             amountMinor: 500000,
+            type: 'income',
             // Primary id historically outflow-first; income only has inflow.
             accountId: 'acct-hdfc',
             accountIds: ['acct-hdfc'],
@@ -402,6 +408,7 @@ describe('duplicate helper', () => {
         {
           transactionDate: '2026-07-31',
           amountMinor: 10000,
+          typeGuess: 'expense',
           accountMatch: {
             kind: 'unique',
             matchedAccountIds: ['acct-cash'],
@@ -411,6 +418,7 @@ describe('duplicate helper', () => {
           {
             transactionDate: '2026-07-31',
             amountMinor: 10000,
+            type: 'transfer',
             accountId: 'acct-hdfc',
             accountIds: ['acct-hdfc', 'acct-cash'],
           },
@@ -426,6 +434,7 @@ describe('duplicate helper', () => {
         {
           transactionDate: '2026-07-31',
           amountMinor: 129900,
+          typeGuess: 'expense',
           accountMatch: {
             kind: 'unique',
             matchedAccountIds: ['acct-hdfc'],
@@ -435,6 +444,7 @@ describe('duplicate helper', () => {
           {
             transactionDate: '2026-07-31',
             amountMinor: 129900,
+            type: 'expense',
             accountId: 'acct-other',
             accountIds: ['acct-other'],
           },

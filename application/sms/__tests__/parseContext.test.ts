@@ -42,6 +42,7 @@ describe('toLedgerDuplicateRow', () => {
     expect(toLedgerDuplicateRow(baseTxn())).toEqual({
       transactionDate: '2026-07-31',
       amountMinor: 129900,
+      type: 'expense',
       accountId: 'acct-hdfc',
       accountIds: ['acct-hdfc'],
     });
@@ -61,6 +62,7 @@ describe('toLedgerDuplicateRow', () => {
     ).toEqual({
       transactionDate: '2026-07-31',
       amountMinor: 500000,
+      type: 'income',
       accountId: 'acct-hdfc',
       accountIds: ['acct-hdfc'],
     });
@@ -80,6 +82,7 @@ describe('toLedgerDuplicateRow', () => {
     ).toEqual({
       transactionDate: '2026-07-31',
       amountMinor: 10000,
+      type: 'transfer',
       accountId: 'acct-hdfc',
       accountIds: ['acct-hdfc', 'acct-cash'],
     });
