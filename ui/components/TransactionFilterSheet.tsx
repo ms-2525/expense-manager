@@ -3,7 +3,7 @@
  * Draft edits until Apply; Cancel discards; Clear all + per-section ✕.
  */
 
-import { Ionicons } from '@expo/vector-icons';
+import { Feather, Ionicons } from '@expo/vector-icons';
 import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { AppPressable } from '@/ui/components/AppPressable';
@@ -17,9 +17,11 @@ import {
 import {
   emptyTransactionSearchFilters,
   pruneSubcategoryIdsForCategories,
+  type AttachmentPresenceFilter,
   type LinkPresenceFilter,
   type ReconciledFilter,
   type TransactionSearchFilters,
+  type TransactionSearchStatus,
   type TransactionType,
 } from '@/domain/transactions';
 import { AmountCalculator } from '@/ui/components/AmountCalculator';
@@ -28,8 +30,14 @@ import { Button } from '@/ui/components/Button';
 import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
 import { DateField } from '@/ui/components/DateField';
 import {
+  TRANSACTION_SOURCE_ICON_SIZE,
+  transactionSourceIcon,
+} from '@/ui/components/transactionSourceIcon';
+import {
+  ATTACHMENT_FILTER_OPTIONS,
   LINK_FILTER_OPTIONS,
   RECONCILED_FILTER_OPTIONS,
+  STATUS_FILTER_OPTIONS,
   TYPE_FILTER_OPTIONS,
   type FilterChipOption,
 } from '@/ui/presentation/transactionSearchLabels';
@@ -70,6 +78,13 @@ function toggleType(
   list: TransactionType[],
   id: TransactionType,
 ): TransactionType[] {
+  return list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
+}
+
+function toggleStatus(
+  list: TransactionSearchStatus[],
+  id: TransactionSearchStatus,
+): TransactionSearchStatus[] {
   return list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
 }
 
@@ -125,6 +140,47 @@ function Chip({
       >
         {label}
       </Text>
+    </AppPressable>
+  );
+}
+
+/** Icon-only (or M) source chip — matches ledger source markers. */
+function SourceChip({
+  status,
+  label,
+  selected,
+  onPress,
+}: {
+  status: TransactionSearchStatus;
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  const icon = transactionSourceIcon(status);
+  const color = selected ? colors.primaryBright : colors.textSoft;
+  return (
+    <AppPressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      style={[styles.sourceChip, selected && styles.chipSelected]}
+    >
+      {status === 'manual' ? (
+        <Text style={[styles.sourceManual, { color }]}>M</Text>
+      ) : icon?.library === 'feather' ? (
+        <Feather
+          name={icon.name}
+          size={TRANSACTION_SOURCE_ICON_SIZE}
+          color={color}
+        />
+      ) : icon ? (
+        <Ionicons
+          name={icon.name}
+          size={TRANSACTION_SOURCE_ICON_SIZE}
+          color={color}
+        />
+      ) : null}
     </AppPressable>
   );
 }
@@ -223,9 +279,13 @@ export function TransactionFilterSheet({
   }
 
   function handleClearAll() {
-    setDraft(emptyTransactionSearchFilters());
+    const cleared = emptyTransactionSearchFilters();
+    setDraft(cleared);
     setMinText('');
     setMaxText('');
+    // Clear all commits immediately — no Apply step (section ✕ stays draft-only).
+    onApply(cleared);
+    onDismiss();
   }
 
   function setLinkPresence(id: Exclude<LinkPresenceFilter, 'any'>) {
@@ -239,6 +299,13 @@ export function TransactionFilterSheet({
     setDraft((prev) => ({
       ...prev,
       reconciled: prev.reconciled === id ? 'any' : id,
+    }));
+  }
+
+  function setAttachmentPresence(id: Exclude<AttachmentPresenceFilter, 'any'>) {
+    setDraft((prev) => ({
+      ...prev,
+      attachmentPresence: prev.attachmentPresence === id ? 'any' : id,
     }));
   }
 
@@ -480,6 +547,41 @@ export function TransactionFilterSheet({
         ))}
       </View>
 
+      <SectionTitle
+        title="Attachment"
+        hasValue={draft.attachmentPresence !== 'any'}
+        onClear={() => patch({ attachmentPresence: 'any' })}
+      />
+      <View style={styles.chipRow}>
+        {ATTACHMENT_FILTER_OPTIONS.map((opt) => (
+          <Chip
+            key={opt.id}
+            label={opt.label}
+            selected={draft.attachmentPresence === opt.id}
+            onPress={() => setAttachmentPresence(opt.id)}
+          />
+        ))}
+      </View>
+
+      <SectionTitle
+        title="Source"
+        hasValue={draft.statuses.length > 0}
+        onClear={() => patch({ statuses: [] })}
+      />
+      <View style={styles.chipRow}>
+        {STATUS_FILTER_OPTIONS.map((opt) => (
+          <SourceChip
+            key={opt.id}
+            status={opt.id}
+            label={opt.label}
+            selected={draft.statuses.includes(opt.id)}
+            onPress={() =>
+              patch({ statuses: toggleStatus(draft.statuses, opt.id) })
+            }
+          />
+        ))}
+      </View>
+
       {/* Same soft Cancel · Apply row as MasterEditorModal / HomePeriodControl */}
       <View style={styles.footer}>
         <Button
@@ -580,6 +682,20 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.strokeStrong,
     maxWidth: '100%',
+  },
+  sourceChip: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: 40,
+    height: 40,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surfaceAlt,
+    borderWidth: 1,
+    borderColor: colors.strokeStrong,
+  },
+  sourceManual: {
+    fontFamily: fonts.bold,
+    fontSize: fontSize.sm,
   },
   chipSelected: {
     backgroundColor: colors.primarySoft,

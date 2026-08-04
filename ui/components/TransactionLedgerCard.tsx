@@ -34,6 +34,7 @@ import {
 import { resolveAccountEmoji } from '@/ui/components/EmojiIcon';
 import { GradientSurface } from '@/ui/components/GradientSurface';
 import { LeadingEmoji } from '@/ui/components/LeadingEmoji';
+import { ReconciledCheckBadge } from '@/ui/components/ReconciledCheckBadge';
 import { Subtext } from '@/ui/components/Subtext';
 import { resolveMasterEmoji } from '@/ui/emoji/masterEmoji';
 import {
@@ -56,20 +57,17 @@ export type TransactionLedgerCardLine = LedgerRowPresentation & {
   balanceAfterMinor?: number;
   /** Source status for icon-only marker under amount (manual = omit). */
   status?: TransactionStatus | null;
-  /** When true, thin reconciled mark sits on the right edge next to the amount. */
+  /** When true, show ReconciledCheckBadge on the kind row. */
   isReconciled?: boolean;
+  /**
+   * When true, show 🔗 at the card bottom-right (child with a link target
+   * or parent that has linked children).
+   */
+  isLinked?: boolean;
 };
 
 /** Income / expense / transfer rail on the card’s outer left edge. */
 const TYPE_RAIL_WIDTH = 5;
-
-/**
- * Reconciled mark — absolute on the card shell (no layout shift).
- * Width = half of row paddingRight (space[10] → 5). Height ≈ 25% of card.
- * Single capsule only — no halo layer (reads as a second bar on device).
- */
-const RECONCILED_MARK_WIDTH = space[10] / 2;
-const RECONCILED_MARK_COLOR = '#157a3d';
 
 type TransactionLedgerCardProps = {
   line: TransactionLedgerCardLine;
@@ -242,14 +240,6 @@ export const TransactionLedgerCard = memo(function TransactionLedgerCard({
             },
           ]}
         >
-          {line.isReconciled ? (
-            <View
-              pointerEvents="none"
-              accessibilityElementsHidden
-              importantForAccessibility="no-hide-descendants"
-              style={styles.reconciledMark}
-            />
-          ) : null}
           <GradientSurface
             variant="custom"
             borderRadius={0}
@@ -291,6 +281,7 @@ export const TransactionLedgerCard = memo(function TransactionLedgerCard({
                       ) : null}
                     </View>
                   ) : null}
+                  {line.isReconciled ? <ReconciledCheckBadge /> : null}
                 </View>
                 {showTransferPath ? (
                   <View style={styles.titleRow}>
@@ -448,6 +439,14 @@ export const TransactionLedgerCard = memo(function TransactionLedgerCard({
               </View>
             </View>
           </GradientSurface>
+          {line.isLinked ? (
+            <Text
+              style={styles.linkedMark}
+              accessibilityLabel="Linked transaction"
+            >
+              🔗
+            </Text>
+          ) : null}
         </View>
       </AppPressable>
     </View>
@@ -487,19 +486,13 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: 0,
     borderBottomWidth: 0,
   },
-  /**
-   * Top-right reconciled capsule — absolute so card content never moves.
-   * Single view only (no halo / shadow layers).
-   */
-  reconciledMark: {
+  /** Bottom-right link affordance — absolute so layout does not shift. */
+  linkedMark: {
     position: 'absolute',
-    right: 0,
-    // Align with amount band (row top padding) so the figure sits mid-mark.
-    top: space[10],
-    width: RECONCILED_MARK_WIDTH,
-    height: '25%',
-    borderRadius: 999,
-    backgroundColor: RECONCILED_MARK_COLOR,
+    right: space[8],
+    bottom: space[6],
+    fontSize: fontSize.sm,
+    lineHeight: fontSize.sm + 2,
     zIndex: 1,
   },
   row: {

@@ -19,8 +19,10 @@ export type HomeMoneyPaintCache = {
   /** Account id → current balance minor. */
   balancesById: Map<string, number>;
   periodStatLines: AccountPeriodStatLine[];
-  /** Account id → max transaction_date ISO. */
+  /** Account id → newest transaction_date ISO. */
   lastTxnById: Map<string, string>;
+  /** Account id → newest line is reconciled (Home Last-txn date colour). */
+  lastTxnReconciledById: Map<string, boolean>;
   currencySymbol: string;
   dateDisplayFormat: DateDisplayFormat;
   amountDisplayFormat: AmountDisplayFormat;

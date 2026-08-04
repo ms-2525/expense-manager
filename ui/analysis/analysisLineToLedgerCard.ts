@@ -42,6 +42,7 @@ export function analysisLineToLedgerCard(
       // Expense/income: match amount. Transfer: negative delta for “outflow” title fallback.
       deltaMinor: isTransfer ? -line.amountMinor : amountMinor,
       status: null,
+      isLinked: line.isLinked,
     },
     amountMinor,
     accountLabel: line.accountName,

@@ -24,8 +24,10 @@ export type GlobalLedgerCardItem = {
   cashbackPercentBp?: number | null;
   amountMinor: number;
   status?: TransactionStatus | null;
-  /** Drives bottom-right reconciled mark on the shared card. */
+  /** Drives ReconciledCheckBadge on the shared card kind row. */
   isReconciled?: boolean;
+  /** Parent or child in a link — drives bottom-right 🔗 on the card. */
+  isLinked?: boolean;
   accountLabel: string;
   accountIcon?: string | null;
   accountType?: string | null;
@@ -74,6 +76,7 @@ export function GlobalTransactionLedgerCard({
         deltaMinor: item.amountMinor,
         status: item.status,
         isReconciled: item.isReconciled,
+        isLinked: item.isLinked,
       }}
       amountMinor={item.amountMinor}
       currencySymbol={currencySymbol}

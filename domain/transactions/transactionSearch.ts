@@ -6,6 +6,13 @@
 import type { TransactionType } from './transactionType';
 import { splitSearchTokens } from './fuzzySubsequence';
 
+/** Mirrors storage `TransactionStatus` — kept here so search stays pure. */
+export type TransactionSearchStatus =
+  | 'manual'
+  | 'recurring'
+  | 'sms'
+  | 'excel_import';
+
 /** Candidate row shape for search/filter matching. */
 export type TransactionSearchCandidate = {
   id: string;
@@ -23,9 +30,11 @@ export type TransactionSearchCandidate = {
   paymentModeId: string | null;
   linkedTransactionId: string | null;
   isReconciled: boolean;
+  status: TransactionSearchStatus;
 };
 
 export type LinkPresenceFilter = 'any' | 'has' | 'none';
+export type AttachmentPresenceFilter = 'any' | 'has' | 'none';
 export type ReconciledFilter = 'any' | 'yes' | 'no';
 
 export type TransactionSearchFilters = {
@@ -42,6 +51,10 @@ export type TransactionSearchFilters = {
   /** Has link = either side of a link relationship. */
   linkPresence: LinkPresenceFilter;
   reconciled: ReconciledFilter;
+  /** Has file attachment(s) on the transaction. */
+  attachmentPresence: AttachmentPresenceFilter;
+  /** Empty = any source; otherwise OR across selected statuses. */
+  statuses: TransactionSearchStatus[];
 };
 
 export function emptyTransactionSearchFilters(): TransactionSearchFilters {
@@ -58,6 +71,8 @@ export function emptyTransactionSearchFilters(): TransactionSearchFilters {
     maxAmountMinor: null,
     linkPresence: 'any',
     reconciled: 'any',
+    attachmentPresence: 'any',
+    statuses: [],
   };
 }
 
@@ -111,6 +126,8 @@ export function countActiveFilterGroups(
   if (filters.minAmountMinor != null || filters.maxAmountMinor != null) n += 1;
   if (filters.linkPresence !== 'any') n += 1;
   if (filters.reconciled !== 'any') n += 1;
+  if (filters.attachmentPresence !== 'any') n += 1;
+  if (filters.statuses.length > 0) n += 1;
   return n;
 }
 
@@ -181,12 +198,14 @@ function idInList(id: string | null, ids: string[]): boolean {
 
 /**
  * @param linkParticipantIds Ids that either have an outbound link or are a link target.
+ * @param attachmentTxnIds Ids that have at least one file attachment row.
  */
 export function matchesTransactionSearch(
   row: TransactionSearchCandidate,
   query: string,
   filters: TransactionSearchFilters,
   linkParticipantIds: ReadonlySet<string> = new Set(),
+  attachmentTxnIds: ReadonlySet<string> = new Set(),
 ): boolean {
   if (!matchesTransactionNotesOrDisplayId(row, query)) return false;
 
@@ -233,6 +252,19 @@ export function matchesTransactionSearch(
   if (filters.reconciled !== 'any') {
     if (filters.reconciled === 'yes' && !row.isReconciled) return false;
     if (filters.reconciled === 'no' && row.isReconciled) return false;
+  }
+
+  if (filters.attachmentPresence !== 'any') {
+    const hasAttachment = attachmentTxnIds.has(row.id);
+    if (filters.attachmentPresence === 'has' && !hasAttachment) return false;
+    if (filters.attachmentPresence === 'none' && hasAttachment) return false;
+  }
+
+  if (
+    filters.statuses.length > 0 &&
+    !filters.statuses.includes(row.status)
+  ) {
+    return false;
   }
 
   return true;

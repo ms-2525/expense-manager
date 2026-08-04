@@ -20,6 +20,7 @@ import {
 } from '@/ui/components/EmojiIcon';
 import { GradientSurface } from '@/ui/components/GradientSurface';
 import { MoneyText } from '@/ui/components/MoneyText';
+import { ReconciledCheckBadge } from '@/ui/components/ReconciledCheckBadge';
 import {
   colors,
   fonts,
@@ -71,6 +72,11 @@ type AccountCardProps = {
    * ISO date of last transaction (Home). Null / missing → “No transactions”.
    */
   lastTransactionDate?: string | null;
+  /**
+   * When true, show a small reconciled badge beside the Last txn title
+   * (newest ledger line for this account is reconciled).
+   */
+  lastTransactionReconciled?: boolean;
   /** Period income / expense / transfer for Home (signed account deltas). */
   periodStats?: {
     incomeMinor: number;
@@ -96,6 +102,7 @@ export const AccountCard = memo(function AccountCard({
   variant = 'list',
   showType = true,
   lastTransactionDate = null,
+  lastTransactionReconciled = false,
   periodStats,
 }: AccountCardProps) {
   const asOfLabel = (() => {
@@ -158,7 +165,12 @@ export const AccountCard = memo(function AccountCard({
           <View style={styles.metrics}>
             <View style={styles.metricRow}>
               <View style={styles.metricWellStart}>
-                <Text style={styles.metricKey}>Last txn</Text>
+                <View style={styles.metricKeyRow}>
+                  <Text style={styles.metricKey}>Last txn</Text>
+                  {lastTransactionReconciled ? (
+                    <ReconciledCheckBadge />
+                  ) : null}
+                </View>
                 <Text
                   style={styles.metricVal}
                   numberOfLines={1}
@@ -448,14 +460,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: space[6],
     alignItems: 'center',
   },
+  metricKeyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space[4],
+    width: '100%',
+    marginBottom: space[0],
+  },
   metricKey: {
     fontFamily: fonts.semibold,
     fontSize: fontSize.xs,
     color: colors.textMuted,
     textTransform: 'uppercase',
     letterSpacing: 0.3,
-    marginBottom: space[0],
-    width: '100%',
     textAlign: 'center',
   },
   /** Profile date + weekday — denser than balance amount (base = 14). */

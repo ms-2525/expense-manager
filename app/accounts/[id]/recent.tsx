@@ -41,6 +41,7 @@ export default function AccountRecentLedgerScreen() {
       currencySymbol={data.currencySymbol}
       headerBalance={data.headerBalance}
       lastTxnDateLabel={data.lastTxnDateLabel}
+      lastTxnReconciled={data.lastTxnReconciled}
       recentPaging
     />
   );

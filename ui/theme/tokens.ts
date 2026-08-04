@@ -29,6 +29,10 @@ export const colors = {
   moneyPositive: '#3dde7a',
   moneyNegative: '#ff7a8a',
   moneyNeutral: '#f0f4fa',
+  /**
+   * ReconciledCheckBadge fill (Home Last-txn + ledger kind row).
+   */
+  reconciledMark: '#157a3d',
   stroke: 'rgba(255, 255, 255, 0.07)',
   strokeStrong: 'rgba(255, 255, 255, 0.12)',
   /**

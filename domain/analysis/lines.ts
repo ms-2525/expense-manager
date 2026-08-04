@@ -41,6 +41,8 @@ export type AnalysisLine = {
   tagIds: string[];
   tagNames: string[];
   remarks: string | null;
+  /** True when this txn is a link child or a parent with children. */
+  isLinked: boolean;
 };
 
 /** True when this line touches the given account (primary or transfer counterparty). */

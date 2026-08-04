@@ -286,7 +286,6 @@ export {
   listTransactionsForAccount,
   listTransactionsForSmsDuplicateCheck,
   listLinkedChildren,
-  listLinkParticipantIds,
   searchTransactionsForLink,
   transactionInputSchema,
   transactionStatusLabel,
@@ -306,6 +305,7 @@ export {
   type TransactionStatus,
   type TransactionType,
 } from './transactions';
+export { listLinkParticipantIds } from './linkParticipants';
 export {
   listCreditCardAccounts,
   loadCreditCardStatusForAccount,
@@ -329,6 +329,7 @@ export {
   listAllAttachments,
   listAttachmentStorageKeysForTransaction,
   listAttachmentsForTransaction,
+  listTransactionIdsWithAttachments,
   purgeAttachmentBytesByKeys,
   purgeAttachmentBytesForTransaction,
   relativeStorageKey,

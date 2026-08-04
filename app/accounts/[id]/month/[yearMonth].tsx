@@ -5,6 +5,7 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useMemo } from 'react';
 
+import { formatIsoForDisplay } from '@/domain/dates';
 import {
   AccountLedgerTxnListScreen,
 } from '@/ui/accounts/AccountLedgerTxnListScreen';
@@ -37,6 +38,17 @@ export default function AccountMonthLedgerScreen() {
     return monthLinesNewest(data.allLinesNewest, yearMonth);
   }, [data.allLinesNewest, yearMonth]);
 
+  const monthLastTxn = lines[0] ?? null;
+
+  const lastTxnDateLabel = useMemo(() => {
+    if (!monthLastTxn) return null;
+    return formatIsoForDisplay(
+      monthLastTxn.transactionDate,
+      data.dateDisplayFormat,
+      { withWeekday: false },
+    );
+  }, [monthLastTxn, data.dateDisplayFormat]);
+
   const pathSegments = useMemo((): StackPathSegment[] => {
     const accountSeg = data.ledger?.account
       ? accountPathSegment(data.ledger.account)
@@ -63,7 +75,8 @@ export default function AccountMonthLedgerScreen() {
       amountDisplayFormat={data.amountDisplayFormat}
       currencySymbol={data.currencySymbol}
       headerBalance={data.headerBalance}
-      lastTxnDateLabel={data.lastTxnDateLabel}
+      lastTxnDateLabel={lastTxnDateLabel}
+      lastTxnReconciled={monthLastTxn?.isReconciled === true}
     />
   );
 }

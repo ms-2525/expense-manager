@@ -62,6 +62,7 @@ export default function HomeScreen() {
     summaryPages,
     periodKey,
     lastTxnById,
+    lastTxnReconciledById,
     currencySymbol,
     dateDisplayFormat,
     amountDisplayFormat,
@@ -350,6 +351,9 @@ export default function HomeScreen() {
                                 lastTransactionDate={
                                   lastTxnById.get(account.id) ?? null
                                 }
+                                lastTransactionReconciled={
+                                  lastTxnReconciledById.get(account.id) === true
+                                }
                                 periodStats={{
                                   incomeMinor: stats.incomeMinor,
                                   incomeCount: stats.incomeCount,
@@ -389,6 +393,9 @@ export default function HomeScreen() {
                         amountDisplayFormat={amountDisplayFormat}
                         lastTransactionDate={
                           lastTxnById.get(account.id) ?? null
+                        }
+                        lastTransactionReconciled={
+                          lastTxnReconciledById.get(account.id) === true
                         }
                         periodStats={{
                           incomeMinor: stats.incomeMinor,

@@ -293,14 +293,23 @@ export function useAccountLedgerData(accountId: string | undefined) {
         l.balanceAfterMinor,
       );
     }
+    // Newest-first: first sighting per month is that month’s last txn.
+    const lastReconciledByMonth = new Map<string, boolean>();
+    for (const l of allLinesNewest) {
+      const ym = yearMonthFromIsoDate(l.transactionDate);
+      if (!lastReconciledByMonth.has(ym)) {
+        lastReconciledByMonth.set(ym, l.isReconciled);
+      }
+    }
     return [...byMonth.entries()]
       .map(([yearMonth, totals]) => ({
         yearMonth,
         totals,
         closingBalanceMinor: closingByMonth.get(yearMonth) ?? 0,
+        lastTxnReconciled: lastReconciledByMonth.get(yearMonth) ?? false,
       }))
       .sort((a, b) => (a.yearMonth < b.yearMonth ? 1 : -1));
-  }, [allLinesChrono]);
+  }, [allLinesChrono, allLinesNewest]);
 
   const headerBalance = useMemo(() => {
     if (!ledger) return null;
@@ -323,6 +332,11 @@ export function useAccountLedgerData(accountId: string | undefined) {
     });
   }, [lastTxnDateIso, dateDisplayFormat]);
 
+  const lastTxnReconciled = useMemo(() => {
+    if (allLinesNewest.length === 0) return false;
+    return allLinesNewest[0]!.isReconciled;
+  }, [allLinesNewest]);
+
   return {
     ledger,
     loading,
@@ -337,6 +351,7 @@ export function useAccountLedgerData(accountId: string | undefined) {
     monthSummaries,
     headerBalance,
     lastTxnDateLabel,
+    lastTxnReconciled,
   };
 }
 

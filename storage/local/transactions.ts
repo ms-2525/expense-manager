@@ -38,6 +38,7 @@ import {
 } from './attachments';
 import { getCategory } from './categories';
 import type { AppDatabase } from './db';
+import { listLinkParticipantIds } from './linkParticipants';
 import { runDbWrite, withDbTransaction } from './dbWrite';
 import { newId, nowIso } from './ids';
 import {
@@ -624,31 +625,6 @@ export async function searchTransactionsForLink(
   return enriched.filter((row) => matchesTransactionLinkSearch(row, query));
 }
 
-/**
- * Ids that participate in any link (outbound child or inbound target).
- * Used by search filter “Has link” (ticket 08a) — both ends match.
- */
-export async function listLinkParticipantIds(
-  db: AppDatabase,
-  userId: string,
-): Promise<Set<string>> {
-  const rows = await db.getAllAsync<{
-    id: string;
-    linked_transaction_id: string;
-  }>(
-    `SELECT id, linked_transaction_id
-     FROM transactions
-     WHERE user_id = ? AND linked_transaction_id IS NOT NULL`,
-    userId,
-  );
-  const set = new Set<string>();
-  for (const r of rows) {
-    set.add(r.id);
-    set.add(r.linked_transaction_id);
-  }
-  return set;
-}
-
 export type CreateTransactionOptions = {
   /** Default `manual`. Recurring posts use `recurring` + template id. */
   status?: TransactionStatus;
@@ -971,6 +947,8 @@ export type AccountLedgerLine = Transaction & {
   counterpartyAccountName: string | null;
   counterpartyAccountIcon: string | null;
   counterpartyAccountType: string | null;
+  /** True when this row is a link child or a parent with children. */
+  isLinked: boolean;
 };
 
 export type AccountLedger = {
@@ -1155,7 +1133,7 @@ export async function getAccountLedger(
     if (other) counterpartyIds.add(other);
   }
 
-  const [catMap, subMap, modeMap, payeeMap, tagNameMap, counterpartyMetaMap] =
+  const [catMap, subMap, modeMap, payeeMap, tagNameMap, counterpartyMetaMap, linkIds] =
     await Promise.all([
       loadCategoryNameIconMap(db, userId, catIds),
       loadSubcategoryNameIconMap(db, userId, subIds),
@@ -1163,6 +1141,7 @@ export async function getAccountLedger(
       loadPayeeNameMap(db, userId, payeeIds),
       loadTagNameMap(db, userId, allTagIds),
       loadAccountMetaMap(db, userId, [...counterpartyIds]),
+      listLinkParticipantIds(db, userId),
     ]);
 
   const lines: AccountLedgerLine[] = txs.map((t) => {
@@ -1202,6 +1181,7 @@ export async function getAccountLedger(
       counterpartyAccountName,
       counterpartyAccountIcon,
       counterpartyAccountType,
+      isLinked: linkIds.has(t.id),
     };
   });
 
@@ -1224,8 +1204,10 @@ export type AccountPeriodStatLine = {
 export type HomeAccountMoneyData = {
   balancesById: Map<string, number>;
   periodStatLines: AccountPeriodStatLine[];
-  /** Max transaction_date per account (same pass as balances). */
+  /** Newest ledger line’s date per account (same pass as balances). */
   lastTxnDateById: Map<string, string>;
+  /** Whether that newest line is reconciled (Home Last-txn green). */
+  lastTxnReconciledById: Map<string, boolean>;
 };
 
 type AccountMoneyNeeds = {
@@ -1241,7 +1223,7 @@ type AccountMoneyNeeds = {
 const TX_MONEY_SELECT = `
   SELECT id, transaction_date, transaction_time, sort_key, created_at,
          type, income_amount_minor, expense_amount_minor, transfer_amount_minor,
-         outflow_account_id, inflow_account_id
+         outflow_account_id, inflow_account_id, is_reconciled
   FROM transactions
 `;
 
@@ -1257,6 +1239,7 @@ type TxMoneyRow = {
   transfer_amount_minor: number;
   outflow_account_id: string | null;
   inflow_account_id: string | null;
+  is_reconciled: number;
 };
 
 function moneyRowToDelta(row: TxMoneyRow): LedgerDeltaInput {
@@ -1297,9 +1280,15 @@ function aggregateAccountMoneyFromRows(
   const balancesById = new Map<string, number>();
   const periodStatLines: AccountPeriodStatLine[] = [];
   const lastTxnDateById = new Map<string, string>();
+  const lastTxnReconciledById = new Map<string, boolean>();
 
   if (accounts.length === 0) {
-    return { balancesById, periodStatLines, lastTxnDateById };
+    return {
+      balancesById,
+      periodStatLines,
+      lastTxnDateById,
+      lastTxnReconciledById,
+    };
   }
 
   const byId = new Map(accounts.map((a) => [a.id, a]));
@@ -1336,10 +1325,10 @@ function aggregateAccountMoneyFromRows(
       }
 
       if (needs.lastDates) {
-        const prev = lastTxnDateById.get(accountId);
-        if (!prev || delta.transactionDate > prev) {
-          lastTxnDateById.set(accountId, delta.transactionDate);
-        }
+        // Rows are TX_ORDER ASC — last write per account is the newest line
+        // (date + time + sort_key + created_at), not max(date) alone.
+        lastTxnDateById.set(accountId, delta.transactionDate);
+        lastTxnReconciledById.set(accountId, row.is_reconciled === 1);
       }
     }
   }
@@ -1356,7 +1345,12 @@ function aggregateAccountMoneyFromRows(
     }
   }
 
-  return { balancesById, periodStatLines, lastTxnDateById };
+  return {
+    balancesById,
+    periodStatLines,
+    lastTxnDateById,
+    lastTxnReconciledById,
+  };
 }
 
 /**
@@ -1372,6 +1366,7 @@ export async function listHomeAccountMoneyData(
       balancesById: new Map(),
       periodStatLines: [],
       lastTxnDateById: new Map(),
+      lastTxnReconciledById: new Map(),
     };
   }
   const rows = await loadUserMoneyRows(db, userId);
@@ -1460,6 +1455,8 @@ export type GlobalRecentTransaction = Transaction & {
   outflowAccountName: string | null;
   /** Inflow account name (transfers + income). */
   inflowAccountName: string | null;
+  /** True when this row is a link child or a parent with children. */
+  isLinked: boolean;
 };
 
 const GLOBAL_RECENT_DEFAULT_LIMIT = 50;
@@ -1639,15 +1636,23 @@ export async function enrichTransactionsAsGlobalRecent(
     for (const tid of tx.tagIds) allTagIds.add(tid);
   }
 
-  const [accountMetaMap, catMap, subMap, modeMap, payeeMap, tagNameMap] =
-    await Promise.all([
-      loadAccountMetaMap(db, userId, [...accountIds]),
-      loadCategoryNameIconMap(db, userId, [...catIds]),
-      loadSubcategoryNameIconMap(db, userId, [...subIds]),
-      loadPaymentModeNameMap(db, userId, [...modeIds]),
-      loadPayeeNameMap(db, userId, [...payeeIds]),
-      loadTagNameMap(db, userId, [...allTagIds]),
-    ]);
+  const [
+    accountMetaMap,
+    catMap,
+    subMap,
+    modeMap,
+    payeeMap,
+    tagNameMap,
+    linkIds,
+  ] = await Promise.all([
+    loadAccountMetaMap(db, userId, [...accountIds]),
+    loadCategoryNameIconMap(db, userId, [...catIds]),
+    loadSubcategoryNameIconMap(db, userId, [...subIds]),
+    loadPaymentModeNameMap(db, userId, [...modeIds]),
+    loadPayeeNameMap(db, userId, [...payeeIds]),
+    loadTagNameMap(db, userId, [...allTagIds]),
+    listLinkParticipantIds(db, userId),
+  ]);
 
   return transactions.map((tx) => {
     const amountMinor = globalListSignedAmountMinor(tx);
@@ -1682,6 +1687,7 @@ export async function enrichTransactionsAsGlobalRecent(
         .map((id) => tagNameMap.get(id))
         .filter((n): n is string => Boolean(n)),
       ...accounts,
+      isLinked: linkIds.has(tx.id),
     };
   });
 }

@@ -274,6 +274,23 @@ function createMemoryDb() {
             return Number(a.sort_key) - Number(b.sort_key);
           }) as T[];
       }
+      if (
+        sql.includes('FROM transactions') &&
+        sql.includes('linked_transaction_id IS NOT NULL')
+      ) {
+        const [userId] = params as [string];
+        return transactions
+          .filter(
+            (t) =>
+              t.user_id === userId &&
+              t.linked_transaction_id != null &&
+              t.linked_transaction_id !== '',
+          )
+          .map((t) => ({
+            id: t.id,
+            linked_transaction_id: t.linked_transaction_id,
+          })) as T[];
+      }
       if (sql.includes('FROM transactions') && sql.includes('LIMIT')) {
         const [userId, limit] = params as [string, number];
         return transactions

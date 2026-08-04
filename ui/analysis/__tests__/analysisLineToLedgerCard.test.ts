@@ -25,6 +25,7 @@ function line(overrides: Partial<AnalysisLine> = {}): AnalysisLine {
     tagIds: [],
     tagNames: [],
     remarks: 'note',
+    isLinked: false,
     ...overrides,
   };
 }

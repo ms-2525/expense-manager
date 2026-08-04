@@ -57,6 +57,7 @@ function stateFromPaint(paint: HomeMoneyPaintCache): HomeOverviewState {
     accountTypes: paint.accountTypes,
     groupAccountsByType: paint.groupAccountsByType,
     lastTxnById: paint.lastTxnById,
+    lastTxnReconciledById: paint.lastTxnReconciledById ?? new Map(),
     balancesById: paint.balancesById,
     periodStatLines: paint.periodStatLines,
     currencySymbol: paint.currencySymbol,
@@ -76,6 +77,7 @@ function emptyHomeState(): HomeOverviewState {
     accountTypes: [],
     groupAccountsByType: false,
     lastTxnById: new Map(),
+    lastTxnReconciledById: new Map(),
     balancesById: new Map(),
     periodStatLines: [],
     currencySymbol: '₹',
@@ -142,6 +144,7 @@ type HomeOverviewState = {
   accountTypes: AccountTypeRow[];
   groupAccountsByType: boolean;
   lastTxnById: Map<string, string>;
+  lastTxnReconciledById: Map<string, boolean>;
   balancesById: Map<string, number>;
   periodStatLines: HomeAccountMoneyData['periodStatLines'];
   currencySymbol: string;
@@ -205,9 +208,13 @@ export function useHomeOverview() {
             listAccountTypes(db, userId),
             getUserProfile(db, userId),
           ]);
-          // Slim money projection: balances + period stats + last-txn dates.
-          const { balancesById, periodStatLines, lastTxnDateById } =
-            await listHomeAccountMoneyData(db, userId, accounts);
+          // Slim money projection: balances + period stats + last-txn meta.
+          const {
+            balancesById,
+            periodStatLines,
+            lastTxnDateById,
+            lastTxnReconciledById,
+          } = await listHomeAccountMoneyData(db, userId, accounts);
           const fyStartMonth = profile?.fyStartMonth ?? DEFAULT_FY_START_MONTH;
           const dataBounds = resolveHomePeriodDataBounds({
             openingAsOfDates: accounts.map((a) => a.openingAsOfDate),
@@ -234,6 +241,7 @@ export function useHomeOverview() {
               accountTypes,
               groupAccountsByType: profile?.groupAccountsByType ?? false,
               lastTxnById: lastTxnDateById,
+              lastTxnReconciledById,
               balancesById,
               periodStatLines,
               currencySymbol: profile?.currencySymbol ?? '₹',
@@ -256,6 +264,7 @@ export function useHomeOverview() {
                 balancesById: next.balancesById,
                 periodStatLines: next.periodStatLines,
                 lastTxnById: next.lastTxnById,
+                lastTxnReconciledById: next.lastTxnReconciledById,
                 currencySymbol: next.currencySymbol,
                 dateDisplayFormat: next.dateDisplayFormat,
                 amountDisplayFormat: next.amountDisplayFormat,

@@ -36,6 +36,7 @@ import { Button } from '@/ui/components/Button';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { LedgerPeriodTotalsRow } from '@/ui/components/LedgerPeriodTotalsRow';
 import { LedgerScrollToTop } from '@/ui/components/LedgerScrollToTop';
+import { ReconciledCheckBadge } from '@/ui/components/ReconciledCheckBadge';
 import { Screen } from '@/ui/components/Screen';
 import { moneyColorRoleForMinor } from '@/ui/presentation';
 import {
@@ -176,6 +177,7 @@ export default function AccountLedgerMonthsHubScreen() {
       ledger={ledger}
       headerBalance={data.headerBalance}
       lastTxnDateLabel={data.lastTxnDateLabel}
+      lastTxnReconciled={data.lastTxnReconciled}
     />
   );
 
@@ -293,16 +295,21 @@ export default function AccountLedgerMonthsHubScreen() {
             return (
               <AppPressable
                 accessibilityRole="button"
-                accessibilityLabel={`${formatYearMonthLabel(m.yearMonth)}, balance ${closing.text}, ${m.totals.netCount} transactions`}
+                accessibilityLabel={`${formatYearMonthLabel(m.yearMonth)}${m.lastTxnReconciled ? ', last transaction reconciled' : ''}, balance ${closing.text}, ${m.totals.netCount} transactions`}
                 onPress={() => openMonth(m.yearMonth)}
                 style={({ pressed }) => pressed && styles.pressed}
               >
                 <View style={styles.monthCard}>
                   <View style={styles.monthCardBody}>
                     <View style={styles.monthLeft}>
-                      <Text style={styles.monthTitle} numberOfLines={2}>
-                        {formatYearMonthLabel(m.yearMonth)}
-                      </Text>
+                      <View style={styles.monthTitleRow}>
+                        <Text style={styles.monthTitle} numberOfLines={2}>
+                          {formatYearMonthLabel(m.yearMonth)}
+                        </Text>
+                        {m.lastTxnReconciled ? (
+                          <ReconciledCheckBadge size={fontSize.title} />
+                        ) : null}
+                      </View>
                       <Text
                         style={[
                           styles.monthClosingBalance,
@@ -437,10 +444,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space[4],
   },
+  monthTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[6],
+    minWidth: 0,
+  },
   monthTitle: {
     fontFamily: fonts.semibold,
     fontSize: fontSize.title,
     color: colors.textPrimary,
+    flexShrink: 1,
   },
   monthClosingBalance: {
     fontFamily: fonts.bold,

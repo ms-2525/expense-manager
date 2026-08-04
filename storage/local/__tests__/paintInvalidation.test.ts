@@ -84,6 +84,7 @@ function seedHome(userId: string) {
     balancesById: new Map([['a1', 1]]),
     periodStatLines: [],
     lastTxnById: new Map(),
+    lastTxnReconciledById: new Map(),
     currencySymbol: '₹',
     dateDisplayFormat: 'DD-MM-YYYY',
     amountDisplayFormat: 'indian',

@@ -11,9 +11,11 @@ import {
   type AmountDisplayFormat,
 } from '@/domain/money';
 import type {
+  AttachmentPresenceFilter,
   LinkPresenceFilter,
   ReconciledFilter,
   TransactionSearchFilters,
+  TransactionSearchStatus,
 } from '@/domain/transactions';
 import type { TransactionType } from '@/domain/transactions';
 
@@ -35,12 +37,31 @@ export const LINK_FILTER_OPTIONS: {
   { id: 'none', label: 'No link' },
 ];
 
+export const ATTACHMENT_FILTER_OPTIONS: {
+  id: Exclude<AttachmentPresenceFilter, 'any'>;
+  label: string;
+}[] = [
+  { id: 'has', label: 'Has attachment' },
+  { id: 'none', label: 'No attachment' },
+];
+
 export const RECONCILED_FILTER_OPTIONS: {
   id: Exclude<ReconciledFilter, 'any'>;
   label: string;
 }[] = [
   { id: 'yes', label: 'Reco Tag ✓' },
   { id: 'no', label: 'Reco Tag ✕' },
+];
+
+/** Source chips — icons (or M) only in the sheet; labels for a11y + active row. */
+export const STATUS_FILTER_OPTIONS: {
+  id: TransactionSearchStatus;
+  label: string;
+}[] = [
+  { id: 'sms', label: 'SMS' },
+  { id: 'excel_import', label: 'Excel' },
+  { id: 'recurring', label: 'Recurring' },
+  { id: 'manual', label: 'Manual' },
 ];
 
 export type FilterChipOption = {
@@ -52,6 +73,8 @@ export type FilterChipOption = {
 export type ActiveFilterChip = {
   key: string;
   label: string;
+  /** Optional leading emoji — rendered in its own Text (Android clips emoji+latin in one node). */
+  emoji?: string | null;
   /** Which filter group to clear partially or wholly. */
   group:
     | 'types'
@@ -63,7 +86,9 @@ export type ActiveFilterChip = {
     | 'paymentModes'
     | 'amount'
     | 'link'
-    | 'reconciled';
+    | 'reconciled'
+    | 'attachment'
+    | 'statuses';
   /** When set, remove only this id from a multi-select group. */
   removeId?: string;
 };
@@ -109,10 +134,10 @@ export function buildActiveFilterChips(
 
   for (const id of filters.accountIds) {
     const opt = lookups.accountById.get(id);
-    const emoji = opt?.emoji ? `${opt.emoji} ` : '';
     chips.push({
       key: `acct-${id}`,
-      label: `${emoji}${opt?.label ?? 'Account'}`,
+      label: opt?.label ?? 'Account',
+      emoji: opt?.emoji ?? null,
       group: 'accounts',
       removeId: id,
     });
@@ -120,10 +145,10 @@ export function buildActiveFilterChips(
 
   for (const id of filters.categoryIds) {
     const opt = lookups.categoryById.get(id);
-    const emoji = opt?.emoji ? `${opt.emoji} ` : '';
     chips.push({
       key: `cat-${id}`,
-      label: `${emoji}${opt?.label ?? 'Category'}`,
+      label: opt?.label ?? 'Category',
+      emoji: opt?.emoji ?? null,
       group: 'categories',
       removeId: id,
     });
@@ -131,10 +156,10 @@ export function buildActiveFilterChips(
 
   for (const id of filters.subcategoryIds) {
     const opt = lookups.subcategoryById.get(id);
-    const emoji = opt?.emoji ? `${opt.emoji} ` : '';
     chips.push({
       key: `sub-${id}`,
-      label: `${emoji}${opt?.label ?? 'Subcategory'}`,
+      label: opt?.label ?? 'Subcategory',
+      emoji: opt?.emoji ?? null,
       group: 'subcategories',
       removeId: id,
     });
@@ -142,10 +167,10 @@ export function buildActiveFilterChips(
 
   for (const id of filters.payeeIds) {
     const opt = lookups.payeeById.get(id);
-    const emoji = opt?.emoji ? `${opt.emoji} ` : '';
     chips.push({
       key: `pay-${id}`,
-      label: `${emoji}${opt?.label ?? 'Payee'}`,
+      label: opt?.label ?? 'Payee',
+      emoji: opt?.emoji ?? null,
       group: 'payees',
       removeId: id,
     });
@@ -153,10 +178,10 @@ export function buildActiveFilterChips(
 
   for (const id of filters.paymentModeIds) {
     const opt = lookups.modeById.get(id);
-    const emoji = opt?.emoji ? `${opt.emoji} ` : '';
     chips.push({
       key: `mode-${id}`,
-      label: `${emoji}${opt?.label ?? 'Mode'}`,
+      label: opt?.label ?? 'Mode',
+      emoji: opt?.emoji ?? null,
       group: 'paymentModes',
       removeId: id,
     });
@@ -194,6 +219,30 @@ export function buildActiveFilterChips(
       key: 'reco-no',
       label: 'Reco Tag ✕',
       group: 'reconciled',
+    });
+  }
+
+  if (filters.attachmentPresence === 'has') {
+    chips.push({
+      key: 'att-has',
+      label: 'Has attachment',
+      group: 'attachment',
+    });
+  } else if (filters.attachmentPresence === 'none') {
+    chips.push({
+      key: 'att-none',
+      label: 'No attachment',
+      group: 'attachment',
+    });
+  }
+
+  for (const s of filters.statuses) {
+    const opt = STATUS_FILTER_OPTIONS.find((o) => o.id === s);
+    chips.push({
+      key: `status-${s}`,
+      label: opt?.label ?? s,
+      group: 'statuses',
+      removeId: s,
     });
   }
 
@@ -242,6 +291,12 @@ export function removeActiveFilterChip(
       break;
     case 'reconciled':
       next.reconciled = 'any';
+      break;
+    case 'attachment':
+      next.attachmentPresence = 'any';
+      break;
+    case 'statuses':
+      next.statuses = next.statuses.filter((s) => s !== chip.removeId);
       break;
   }
   return next;

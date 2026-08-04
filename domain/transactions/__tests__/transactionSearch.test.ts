@@ -33,6 +33,7 @@ const base = (
   paymentModeId: 'mode-upi',
   linkedTransactionId: null,
   isReconciled: false,
+  status: 'manual',
   ...partial,
 });
 
@@ -146,9 +147,11 @@ describe('countActiveFilterGroups', () => {
           accountIds: ['a'],
           linkPresence: 'has',
           reconciled: 'yes',
+          attachmentPresence: 'has',
+          statuses: ['sms'],
         }),
       ),
-    ).toBe(4);
+    ).toBe(6);
   });
 });
 
@@ -277,6 +280,62 @@ describe('matchesTransactionSearch', () => {
     expect(
       matchesTransactionSearch(row, '', filters({ reconciled: 'no' })),
     ).toBe(false);
+  });
+
+  it('attachment has / none', () => {
+    const withAtt = base({ id: 'tx-att' });
+    const without = base({ id: 'tx-bare' });
+    const ids = new Set(['tx-att']);
+    expect(
+      matchesTransactionSearch(
+        withAtt,
+        '',
+        filters({ attachmentPresence: 'has' }),
+        new Set(),
+        ids,
+      ),
+    ).toBe(true);
+    expect(
+      matchesTransactionSearch(
+        without,
+        '',
+        filters({ attachmentPresence: 'has' }),
+        new Set(),
+        ids,
+      ),
+    ).toBe(false);
+    expect(
+      matchesTransactionSearch(
+        without,
+        '',
+        filters({ attachmentPresence: 'none' }),
+        new Set(),
+        ids,
+      ),
+    ).toBe(true);
+    expect(
+      matchesTransactionSearch(
+        withAtt,
+        '',
+        filters({ attachmentPresence: 'none' }),
+        new Set(),
+        ids,
+      ),
+    ).toBe(false);
+  });
+
+  it('status multi-select OR', () => {
+    const sms = base({ status: 'sms' });
+    const manual = base({ status: 'manual' });
+    expect(
+      matchesTransactionSearch(sms, '', filters({ statuses: ['sms', 'excel_import'] })),
+    ).toBe(true);
+    expect(
+      matchesTransactionSearch(manual, '', filters({ statuses: ['sms'] })),
+    ).toBe(false);
+    expect(
+      matchesTransactionSearch(manual, '', filters({ statuses: ['manual'] })),
+    ).toBe(true);
   });
 
   it('combines query and filters', () => {

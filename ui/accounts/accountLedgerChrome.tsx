@@ -21,6 +21,7 @@ import {
   resolveAccountEmoji,
 } from '@/ui/components/EmojiIcon';
 import { GradientSurface } from '@/ui/components/GradientSurface';
+import { ReconciledCheckBadge } from '@/ui/components/ReconciledCheckBadge';
 import { Screen } from '@/ui/components/Screen';
 import { SmsHeaderIconButton } from '@/ui/sms/SmsHeaderIconButton';
 import { colors, fonts, fontSize, layout, space } from '@/ui/theme/tokens';
@@ -66,10 +67,13 @@ export function AccountBalanceStack({
   ledger,
   headerBalance,
   lastTxnDateLabel,
+  lastTxnReconciled = false,
 }: {
   ledger: AccountLedger;
   headerBalance: BalanceParts | null;
   lastTxnDateLabel: string | null;
+  /** Account-wide newest line is reconciled (months hub / recent header). */
+  lastTxnReconciled?: boolean;
 }) {
   const accountEmoji = resolveAccountEmoji(
     ledger.account.icon,
@@ -77,26 +81,31 @@ export function AccountBalanceStack({
   );
 
   const balanceLine = headerBalance ? (
-    <Text
-      style={styles.balanceLine}
-      numberOfLines={1}
-      adjustsFontSizeToFit
-      minimumFontScale={0.7}
-    >
-      <Text style={styles.balancePrefix}>
-        {lastTxnDateLabel ? `Bal on ${lastTxnDateLabel}: ` : 'Bal: '}
-      </Text>
+    <View style={styles.balanceRow}>
       <Text
-        style={[
-          styles.balanceAmount,
-          {
-            color: moneyColor(moneyColorRoleForMinor(headerBalance.minor)),
-          },
-        ]}
+        style={styles.balanceLine}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.7}
       >
-        {headerBalance.text}
+        <Text style={styles.balancePrefix}>
+          {lastTxnDateLabel ? `Bal on ${lastTxnDateLabel}: ` : 'Bal: '}
+        </Text>
+        <Text
+          style={[
+            styles.balanceAmount,
+            {
+              color: moneyColor(moneyColorRoleForMinor(headerBalance.minor)),
+            },
+          ]}
+        >
+          {headerBalance.text}
+        </Text>
       </Text>
-    </Text>
+      {lastTxnReconciled ? (
+        <ReconciledCheckBadge size={fontSize.xl} />
+      ) : null}
+    </View>
   ) : null;
 
   return (
@@ -276,6 +285,14 @@ const styles = StyleSheet.create({
     maxWidth: '100%',
     textAlign: 'center',
     color: colors.textSoft,
+  },
+  balanceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space[6],
+    maxWidth: '100%',
+    minWidth: 0,
   },
   balancePrefix: {
     fontFamily: fonts.medium,

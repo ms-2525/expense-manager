@@ -15,6 +15,7 @@ function paint(overrides: Partial<HomeMoneyPaintCache> = {}): HomeMoneyPaintCach
     balancesById: new Map([['a1', 500]]),
     periodStatLines: [],
     lastTxnById: new Map([['a1', '2026-08-01']]),
+    lastTxnReconciledById: new Map([['a1', false]]),
     currencySymbol: '₹',
     dateDisplayFormat: 'DD-MM-YYYY',
     amountDisplayFormat: 'indian',

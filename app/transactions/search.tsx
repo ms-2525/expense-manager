@@ -12,6 +12,7 @@ import {
 import { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -46,6 +47,7 @@ import {
   listLinkParticipantIds,
   listPayees,
   listPaymentModes,
+  listTransactionIdsWithAttachments,
   openAppDatabase,
   type GlobalRecentTransaction,
 } from '@/storage/local';
@@ -115,6 +117,7 @@ function toCandidate(row: GlobalRecentTransaction): TransactionSearchCandidate {
     paymentModeId: row.paymentModeId,
     linkedTransactionId: row.linkedTransactionId,
     isReconciled: row.isReconciled,
+    status: row.status,
   };
 }
 
@@ -142,6 +145,9 @@ export default function TransactionSearchScreen() {
   const [filterOpen, setFilterOpen] = useState(false);
   const [pool, setPool] = useState<GlobalRecentTransaction[]>([]);
   const [linkParticipants, setLinkParticipants] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const [attachmentTxnIds, setAttachmentTxnIds] = useState<Set<string>>(
     () => new Set(),
   );
   const [accounts, setAccounts] = useState<FilterChipOption[]>([]);
@@ -194,6 +200,7 @@ export default function TransactionSearchScreen() {
         profile,
         list,
         linkIds,
+        attachmentIds,
         accountRows,
         categoryRows,
         subRows,
@@ -203,6 +210,7 @@ export default function TransactionSearchScreen() {
         getUserProfile(db, userId),
         listGlobalRecentTransactions(db, userId, { limit: POOL }),
         listLinkParticipantIds(db, userId),
+        listTransactionIdsWithAttachments(db, userId),
         listAccounts(db, userId),
         listCategories(db, userId, { allAccounts: true }),
         listAllSubcategories(db, userId, { allAccounts: true }),
@@ -216,6 +224,7 @@ export default function TransactionSearchScreen() {
       }
       setPool(list);
       setLinkParticipants(linkIds);
+      setAttachmentTxnIds(attachmentIds);
       setAccounts(
         accountRows.map((a) => ({
           id: a.id,
@@ -273,9 +282,10 @@ export default function TransactionSearchScreen() {
         query,
         filters,
         linkParticipants,
+        attachmentTxnIds,
       );
     });
-  }, [pool, query, filters, linkParticipants, excludeId]);
+  }, [pool, query, filters, linkParticipants, attachmentTxnIds, excludeId]);
 
   // Same day-section chrome as Global Transactions (`app/(tabs)/transactions.tsx`).
   const lines = useMemo(() => results.map(toLedgerLine), [results]);
@@ -407,6 +417,9 @@ export default function TransactionSearchScreen() {
         >
           {activeChips.map((chip) => (
             <View key={chip.key} style={styles.activeChip}>
+              {chip.emoji ? (
+                <Text style={styles.activeChipEmoji}>{chip.emoji}</Text>
+              ) : null}
               <Text style={styles.activeChipLabel} numberOfLines={1}>
                 {chip.label}
               </Text>
@@ -415,6 +428,7 @@ export default function TransactionSearchScreen() {
                 accessibilityLabel={`Remove ${chip.label}`}
                 onPress={() => onRemoveChip(chip)}
                 hitSlop={6}
+                style={styles.activeChipRemove}
               >
                 <Ionicons name="close" size={14} color={colors.textSoft} />
               </AppPressable>
@@ -547,39 +561,49 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
   },
   activeChipScroll: {
-    // Do not cap height — emoji + Android font metrics overflowed maxHeight: 44
-    // and clipped label bottoms (especially home → global search with masters).
     flexGrow: 0,
     marginBottom: space[8],
   },
   activeChipRow: {
-    // Screen already insets the scroll view; pad content only if chips scroll.
     gap: space[8],
     alignItems: 'center',
-    // Small vertical buffer so glyph descenders / emoji are not flush-clipped.
     paddingVertical: space[2],
   },
   activeChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space[6],
-    paddingVertical: space[8],
+    // Explicit min height + equal pad — Android clips emoji+label when
+    // padding alone fights includeFontPadding / emoji metrics.
+    minHeight: 34,
+    paddingVertical: space[6],
     paddingLeft: space[10],
-    paddingRight: space[8],
+    paddingRight: space[6],
     borderRadius: radii.pill,
     backgroundColor: colors.primarySoft,
     borderWidth: 1,
     borderColor: colors.primaryBright,
     maxWidth: 220,
   },
+  activeChipEmoji: {
+    fontSize: fontSize.sm,
+    lineHeight: fontSize.sm + 4,
+    ...(Platform.OS === 'android' ? { includeFontPadding: false } : null),
+  },
   activeChipLabel: {
     fontFamily: fonts.medium,
     fontSize: fontSize.sm,
-    lineHeight: 16,
-    // Android extra font padding pushed text below the pill / scroll clip.
-    includeFontPadding: false,
+    lineHeight: fontSize.sm + 4,
+    ...(Platform.OS === 'android'
+      ? { includeFontPadding: false, textAlignVertical: 'center' as const }
+      : null),
     color: colors.primaryBright,
     flexShrink: 1,
+  },
+  activeChipRemove: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: space[2],
   },
   centered: {
     flex: 1,

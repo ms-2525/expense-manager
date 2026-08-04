@@ -57,6 +57,8 @@ type AccountLedgerTxnListScreenProps = {
   currencySymbol: string;
   headerBalance: { text: string; minor: number } | null;
   lastTxnDateLabel: string | null;
+  /** Newest line in this list’s scope is reconciled. */
+  lastTxnReconciled?: boolean;
   /** When set, show Load next and date range (recent mode). */
   recentPaging?: boolean;
   /**
@@ -96,6 +98,7 @@ export function AccountLedgerTxnListScreen({
   currencySymbol,
   headerBalance,
   lastTxnDateLabel,
+  lastTxnReconciled = false,
   recentPaging = false,
   allowAddTransaction = true,
   emptyTitle = 'No transactions yet',
@@ -184,6 +187,7 @@ export function AccountLedgerTxnListScreen({
         ledger={ledger}
         headerBalance={headerBalance}
         lastTxnDateLabel={lastTxnDateLabel}
+        lastTxnReconciled={lastTxnReconciled}
       />
     </AccountNameChip>
   ) : null;

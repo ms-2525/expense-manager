@@ -250,6 +250,23 @@ export async function deleteAttachment(
 }
 
 /**
+ * Distinct transaction ids that have at least one attachment row.
+ * Used by search filter “Has attachment” (both ends of the tri-state).
+ */
+export async function listTransactionIdsWithAttachments(
+  db: AppDatabase,
+  userId: string,
+): Promise<Set<string>> {
+  const rows = await db.getAllAsync<{ transaction_id: string }>(
+    `SELECT DISTINCT transaction_id
+     FROM transaction_attachments
+     WHERE user_id = ?`,
+    userId,
+  );
+  return new Set(rows.map((r) => r.transaction_id));
+}
+
+/**
  * List storage keys for a transaction’s attachments (for delete-after-cascade).
  */
 export async function listAttachmentStorageKeysForTransaction(

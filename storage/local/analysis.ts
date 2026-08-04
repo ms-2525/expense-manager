@@ -7,6 +7,7 @@ import type { AnalysisLine } from '@/domain/analysis';
 import type { TransactionType } from '@/domain/transactions';
 
 import type { AppDatabase } from './db';
+import { listLinkParticipantIds } from './linkParticipants';
 import {
   loadAccountMetaMap,
   loadCategoryNameIconMap,
@@ -84,7 +85,7 @@ export async function listAnalysisLines(
     if (row.payee_id) payeeIds.add(row.payee_id);
   }
 
-  const [accountMap, catMap, subMap, modeMap, payeeMap, tagMap] =
+  const [accountMap, catMap, subMap, modeMap, payeeMap, tagMap, linkIds] =
     await Promise.all([
       loadAccountMetaMap(db, userId, [...accountIds]),
       loadCategoryNameIconMap(db, userId, [...catIds]),
@@ -96,6 +97,7 @@ export async function listAnalysisLines(
         userId,
         rows.map((r) => r.id),
       ),
+      listLinkParticipantIds(db, userId),
     ]);
 
   const allTagIds = new Set<string>();
@@ -156,6 +158,7 @@ export async function listAnalysisLines(
         .map((id) => tagNameMap.get(id))
         .filter((n): n is string => Boolean(n)),
       remarks: row.remarks ?? null,
+      isLinked: linkIds.has(row.id),
     };
   });
 }
