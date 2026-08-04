@@ -1220,6 +1220,7 @@ Exact header strings (stable for template + docs):
 | Header | Required | Notes |
 |--------|----------|--------|
 | Date | Yes | YYYY-MM-DD or Excel date |
+| Time | No | Optional clock. Prefer `HH:mm` (24-hour). Excel time cells and text (`9:30`, `2:30 PM`, …) accepted. Blank = date-only. Stored as `HH:mm`. |
 | Type | Yes | Income / Expense / Transfer (case-insensitive) |
 | Income Amount | If income | 2 decimals |
 | Expense Amount | If expense | 2 decimals; negative = refund |
@@ -1235,7 +1236,7 @@ Exact header strings (stable for template + docs):
 | Cashback Percent | No | 0–100 |
 | Linked Transaction Id | No | `T-######` must exist if set |
 
-**Forbidden on import template / not applied on import:** Reconciled, Balance, Id (UUID), User Id, Money Flow, **Cashback Amount**, Created At, **SMS Text**, **Attachments**, Attachment Size, Display Id / Transaction Id, Status, Time, running balances, Updated At (export-only columns).  
+**Forbidden on import template / not applied on import:** Reconciled, Balance, Id (UUID), User Id, Money Flow, **Cashback Amount**, Created At, **SMS Text**, **Attachments**, Attachment Size, Display Id / Transaction Id, Status, running balances, Updated At (export-only columns).  
 If an **export** file is re-imported, the sheet is still **`Transactions`**; only §14.8 columns are used; export-only columns are **ignored** (not errors).
 
 ### 14.9 Dates (transactions)

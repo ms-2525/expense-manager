@@ -2,7 +2,37 @@ import {
   formatAttachedSmsBody,
   formatSmsCandidateDate,
   formatSmsReceivedLine,
+  smsCandidateDateTimeLabels,
 } from '../formatSmsDisplay';
+
+describe('smsCandidateDateTimeLabels', () => {
+  const base = {
+    transactionDate: '2026-08-03',
+    transactionTime: null as string | null,
+    dateSource: 'message' as const,
+  };
+
+  const withTime = {
+    ...base,
+    transactionTime: '13:45:00' as string | null,
+  };
+
+  it('returns date only when time was not parsed', () => {
+    expect(smsCandidateDateTimeLabels(base, 'DD-MMM-YYYY')).toEqual({
+      date: '03-Aug-2026',
+      time: null,
+    });
+  });
+
+  it('returns date and time on separate fields when time is parsed', () => {
+    expect(
+      smsCandidateDateTimeLabels(withTime, 'DD-MMM-YYYY', '24h'),
+    ).toEqual({ date: '03-Aug-2026', time: '13:45' });
+    expect(
+      smsCandidateDateTimeLabels(withTime, 'DD-MM-YYYY', '12h'),
+    ).toEqual({ date: '03-08-2026', time: '1:45 PM' });
+  });
+});
 
 describe('formatSmsCandidateDate', () => {
   const base = {
@@ -22,7 +52,7 @@ describe('formatSmsCandidateDate', () => {
     expect(formatSmsCandidateDate(base, 'YYYY-MM-DD')).toBe('2026-08-03');
   });
 
-  it('appends profile time when transactionTime is set', () => {
+  it('joins date · time for compact summaries when time is set', () => {
     expect(formatSmsCandidateDate(withTime, 'DD-MMM-YYYY', '24h')).toBe(
       '03-Aug-2026 · 13:45',
     );

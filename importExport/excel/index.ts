@@ -8,6 +8,8 @@
 
 export {
   IMPORT_HEADERS,
+  MANDATORY_IMPORT_HEADERS,
+  isMandatoryImportHeader,
   MAX_IMPORT_DATA_ROWS,
   EXPORT_HEADERS,
   joinExportList,
@@ -35,6 +37,8 @@ export {
 } from './exportCounts';
 export { validateImport, type RawImportSheet } from './validateImport';
 export { commitImport } from './commitImport';
+export { parseImportDateCell } from './parseImportDate';
+export { parseImportTimeCell } from './parseImportTime';
 export {
   validateMastersImport,
   type MasterCreateCandidate,
@@ -73,7 +77,6 @@ export {
 } from './loadImportContext';
 export { loadExportData, type LoadedExportData } from './loadExportData';
 export { getImportCreateAllowance, freemiumBlocksImport } from './freemium';
-export { parseImportDateCell } from './parseImportDate';
 export type {
   CommitImportResult,
   ExportAccountCounts,

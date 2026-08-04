@@ -91,7 +91,7 @@ export async function commitImport(
             linked_transaction_id, is_reconciled, status, sms_body, recurring_template_id,
             created_at, updated_at
           ) VALUES (
-            ?, ?, ?, ?, NULL, ?,
+            ?, ?, ?, ?, ?, ?,
             ?, ?, ?, ?,
             ?, ?, ?, ?,
             ?, ?, ?, ?,
@@ -102,6 +102,7 @@ export async function commitImport(
           userId,
           displayId,
           row.transactionDate,
+          row.transactionTime,
           nextSort,
           row.type,
           row.incomeAmountMinor,

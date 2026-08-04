@@ -3,9 +3,9 @@
  * (accounts / transactions) and nested stacks (settings).
  *
  * Title spacing: equal gutters on both sides of the title
- * (`layout.headerTitleSideGap`) — back→title via HeaderBackButton margin,
- * title→actions via title container paddingRight. Title shrinks to fit
- * the middle.
+ * (`layout.headerTitleSideGap`, 5px) — back→title via HeaderBackButton margin,
+ * title→actions via `stackHeaderActionsStyle.row` marginLeft (native-stack
+ * ignores headerRightContainerStyle padding with custom titles).
  */
 
 import { HeaderBackButton } from '@/ui/components/AppHeader';
@@ -28,13 +28,12 @@ export const stackHeaderScreenOptions = {
     <StackHeaderTitle>{children}</StackHeaderTitle>
   ),
   /**
-   * Title takes the remaining middle width; equal end gutter matches
-   * HeaderBackButton’s margin (layout.headerTitleSideGap).
+   * Title takes the remaining middle width. Trailing gutter is on
+   * headerRightContainerStyle (reliable with custom headerTitle).
    */
   headerTitleContainerStyle: {
     flexGrow: 1,
     flexShrink: 1,
-    paddingRight: layout.headerTitleSideGap,
   },
   headerShadowVisible: false,
   headerBackTitle: 'Back',

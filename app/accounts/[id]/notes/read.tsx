@@ -23,14 +23,14 @@ import { useDataMode } from '@/storage/mode/DataModeContext';
 import { accountNotesPadStyles } from '@/ui/accounts/accountNotesPadStyles';
 import { AttachmentFullscreen } from '@/ui/attachments/AttachmentFullscreen';
 import { AttachmentStrip } from '@/ui/attachments/AttachmentStrip';
+import { HeaderIconButton, stackHeaderActionsStyle } from '@/ui/components/AppHeader';
+import { Screen } from '@/ui/components/Screen';
+import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
+import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
 import {
   toListItems,
   type AttachmentListItem,
 } from '@/ui/attachments/AttachmentReadSection';
-import { HeaderIconButton } from '@/ui/components/AppHeader';
-import { Screen } from '@/ui/components/Screen';
-import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
-import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
 
 export default function AccountNotesReadScreen() {
   const router = useRouter();
@@ -81,14 +81,16 @@ export default function AccountNotesReadScreen() {
     navigation.setOptions({
       title: accountName,
       headerRight: () => (
-        <HeaderIconButton
-          icon="create-outline"
-          accessibilityLabel="Edit notes"
-          onPress={() => {
-            if (!id) return;
-            router.push(`/accounts/${id}/notes/edit` as Href);
-          }}
-        />
+        <View style={stackHeaderActionsStyle.row}>
+          <HeaderIconButton
+            icon="create-outline"
+            accessibilityLabel="Edit notes"
+            onPress={() => {
+              if (!id) return;
+              router.push(`/accounts/${id}/notes/edit` as Href);
+            }}
+          />
+        </View>
       ),
     });
   }, [navigation, accountName, id, router]);

@@ -1,54 +1,73 @@
 /**
- * Shared “CC ✓” pill — account type credit-card behaviour (SelectField, type list, Home).
+ * Soft blue credit-card marker — same chrome as Home account cards.
+ * With `onPress`: tappable doorway to Cards (Home only).
+ * Without: display-only marker (Account Types, type picker, …).
  */
 
 import { Ionicons } from '@expo/vector-icons';
-import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { AppPressable } from '@/ui/components/AppPressable';
 
-import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
+import { colors, radii, space } from '@/ui/theme/tokens';
 
 type CreditCardBadgeProps = {
-  /** Tighter padding for inline field chrome. */
-  compact?: boolean;
+  /** Home only — opens Cards for this account. Omit elsewhere (marker only). */
+  onPress?: () => void;
+  accessibilityLabel?: string;
   style?: StyleProp<ViewStyle>;
 };
 
-export function CreditCardBadge({ compact = false, style }: CreditCardBadgeProps) {
+export function CreditCardBadge({
+  onPress,
+  accessibilityLabel = 'Credit card',
+  style,
+}: CreditCardBadgeProps) {
+  const icon = (
+    <Ionicons name="card-outline" size={20} color={colors.primaryBright} />
+  );
+
+  if (onPress) {
+    return (
+      <AppPressable
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
+        onPress={onPress}
+        hitSlop={6}
+        style={({ pressed }) => [
+          styles.face,
+          style,
+          pressed && styles.pressed,
+        ]}
+      >
+        {icon}
+      </AppPressable>
+    );
+  }
+
   return (
     <View
-      style={[styles.badge, compact && styles.badgeCompact, style]}
-      accessibilityLabel="Credit card"
+      accessibilityLabel={accessibilityLabel}
+      accessible
+      style={[styles.face, style]}
     >
-      <Text style={styles.text}>CC</Text>
-      <Ionicons
-        name="checkmark"
-        size={compact ? 12 : 13}
-        color={colors.primaryBright}
-      />
+      {icon}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  badge: {
+  face: {
     flexShrink: 0,
-    flexDirection: 'row',
+    width: space[32],
+    height: space[32],
     alignItems: 'center',
-    gap: 2,
-    paddingHorizontal: space[8],
-    paddingVertical: space[4],
+    justifyContent: 'center',
     borderRadius: radii.pill,
     backgroundColor: colors.primarySoft,
     borderWidth: 1,
     borderColor: 'rgba(61, 130, 255, 0.35)',
   },
-  badgeCompact: {
-    paddingVertical: space[2],
-  },
-  text: {
-    fontFamily: fonts.bold,
-    fontSize: fontSize['2xs'],
-    letterSpacing: 0.4,
-    color: colors.primaryBright,
+  pressed: {
+    opacity: 0.88,
   },
 });

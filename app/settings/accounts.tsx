@@ -68,6 +68,7 @@ import {
   resolveAccountEmoji,
 } from '@/ui/components/EmojiIcon';
 import { EmptyState } from '@/ui/components/EmptyState';
+import { GradientSurface } from '@/ui/components/GradientSurface';
 import { ManageListToolbar } from '@/ui/components/ManageListToolbar';
 import { MANAGE_SORTABLE_GRID_DRAG_PROPS } from '@/ui/components/ManageSortableList';
 import { Screen } from '@/ui/components/Screen';
@@ -442,7 +443,7 @@ export default function SettingsAccountsScreen() {
       );
 
       return (
-        <View style={styles.row}>
+        <GradientSurface variant="custom" borderRadius={radii.md} style={styles.row}>
           <View style={styles.rowTop}>
             {mode === 'sortable' ? (
               <Sortable.Touchable
@@ -523,7 +524,7 @@ export default function SettingsAccountsScreen() {
               {metricsBody}
             </AppPressable>
           )}
-        </View>
+        </GradientSurface>
       );
     },
     [
@@ -652,7 +653,7 @@ export default function SettingsAccountsScreen() {
                             })
                           }
                           keyExtractor={(item) => item.id}
-                          rowGap={space[8]}
+                          rowGap={space[10]}
                           sortEnabled={!busy && group.items.length >= 2}
                           dropIndicatorStyle={styles.dropIndicator}
                           scrollableRef={scrollableRef}
@@ -684,7 +685,7 @@ export default function SettingsAccountsScreen() {
               data={accounts}
               renderItem={renderFlatSortableItem}
               keyExtractor={(item) => item.id}
-              rowGap={space[8]}
+              rowGap={space[10]}
               sortEnabled={!busy && accounts.length >= 2}
               dropIndicatorStyle={styles.dropIndicator}
               scrollableRef={scrollableRef}
@@ -710,7 +711,7 @@ const styles = StyleSheet.create({
     marginBottom: space[12],
   },
   staticList: {
-    gap: space[8],
+    gap: space[10],
   },
   reorderBar: {
     flexDirection: 'row',
@@ -754,12 +755,8 @@ const styles = StyleSheet.create({
   },
   row: {
     gap: space[10],
-    paddingHorizontal: space[12],
-    paddingVertical: space[12],
-    borderRadius: radii.card,
-    backgroundColor: colors.surface,
-    borderWidth: 1.5,
-    borderColor: colors.strokeStrong,
+    paddingHorizontal: space[14],
+    paddingVertical: space[14],
   },
   rowTop: {
     flexDirection: 'row',

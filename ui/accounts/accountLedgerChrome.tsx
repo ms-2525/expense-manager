@@ -17,8 +17,10 @@ import type { AccountLedger } from '@/storage/local';
 import { moneyColorRoleForMinor, type MoneyColorRole } from '@/ui/presentation';
 import { AccountNotesIconButton } from '@/ui/accounts/AccountNotesIconButton';
 import { accountLedgerHeaderActionFlags } from '@/ui/accounts/accountLedgerHeaderActions';
-import { accountCardsHref } from '@/ui/navigation/accountRoutes';
-import { HeaderIconButton } from '@/ui/components/AppHeader';
+import {
+  HeaderIconButton,
+  stackHeaderActionsStyle,
+} from '@/ui/components/AppHeader';
 import {
   EmojiIcon,
   resolveAccountEmoji,
@@ -177,14 +179,13 @@ export function AccountNameChip({
 /** SMS + add + search — same on months hub, month ledger, recent. */
 export function useAccountLedgerHeaderActions(
   accountId: string | undefined,
-  options: { allowAddTransaction?: boolean; isCreditCard?: boolean } = {},
+  options: { allowAddTransaction?: boolean } = {},
 ): void {
   const navigation = useNavigation();
   const router = useRouter();
   const allowAddTransaction = options.allowAddTransaction !== false;
   const flags = accountLedgerHeaderActionFlags({
     allowAddTransaction,
-    isCreditCard: options.isCreditCard,
   });
 
   const goAdd = useCallback(() => {
@@ -197,7 +198,7 @@ export function useAccountLedgerHeaderActions(
   useLayoutEffect(() => {
     navigation.setOptions({
       headerRight: () => (
-        <View style={styles.headerActions}>
+        <View style={stackHeaderActionsStyle.row}>
           {flags.showSms && Platform.OS === 'android' ? (
             <SmsHeaderIconButton
               accessibilityLabel="SMS inbox for this account"
@@ -229,16 +230,6 @@ export function useAccountLedgerHeaderActions(
               }}
             />
           ) : null}
-          {flags.showCards ? (
-            <HeaderIconButton
-              icon="card-outline"
-              accessibilityLabel="Card statements"
-              onPress={() => {
-                if (!accountId) return;
-                router.push(accountCardsHref(accountId));
-              }}
-            />
-          ) : null}
         </View>
       ),
     });
@@ -250,7 +241,6 @@ export function useAccountLedgerHeaderActions(
     flags.showAdd,
     flags.showSms,
     flags.showSearch,
-    flags.showCards,
   ]);
 }
 
@@ -266,11 +256,6 @@ const styles = StyleSheet.create({
     fontSize: fontSize.base,
     color: colors.moneyNegative,
     textAlign: 'center',
-  },
-  headerActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[8],
   },
   topBar: {
     paddingTop: space[6],
@@ -301,7 +286,7 @@ const styles = StyleSheet.create({
   accountHeaderStack: {
     alignSelf: 'stretch',
     width: '100%',
-    alignItems: 'center',
+    alignItems: 'stretch',
     gap: space[4],
     minWidth: 0,
   },
@@ -310,9 +295,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    alignSelf: 'stretch',
+    width: '100%',
     gap: space[8],
     minWidth: 0,
-    maxWidth: '100%',
     paddingHorizontal: space[40] + space[4],
   },
   notesSlot: {
@@ -321,6 +307,7 @@ const styles = StyleSheet.create({
     top: 0,
     bottom: 0,
     justifyContent: 'center',
+    zIndex: 1,
   },
   accountName: {
     flexShrink: 1,
@@ -337,12 +324,14 @@ const styles = StyleSheet.create({
     minWidth: 0,
     maxWidth: '100%',
     textAlign: 'center',
+    alignSelf: 'center',
     color: colors.textSoft,
   },
   balanceRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    alignSelf: 'center',
     gap: space[6],
     maxWidth: '100%',
     minWidth: 0,

@@ -5,6 +5,7 @@
 
 export const IMPORT_HEADERS = [
   'Date',
+  'Time',
   'Type',
   'Income Amount',
   'Expense Amount',
@@ -23,6 +24,27 @@ export const IMPORT_HEADERS = [
 
 export type ImportHeader = (typeof IMPORT_HEADERS)[number];
 
+/**
+ * Import columns that are required always or by transaction type (PRD §14.8).
+ * Template styles these headers bold + italic; optional columns are bold only.
+ */
+export const MANDATORY_IMPORT_HEADERS = [
+  'Date',
+  'Type',
+  'Income Amount',
+  'Expense Amount',
+  'Transfer Amount',
+  'Outflow Account',
+  'Inflow Account',
+  'Category',
+] as const satisfies readonly ImportHeader[];
+
+export type MandatoryImportHeader = (typeof MANDATORY_IMPORT_HEADERS)[number];
+
+export function isMandatoryImportHeader(name: string): boolean {
+  return (MANDATORY_IMPORT_HEADERS as readonly string[]).includes(name);
+}
+
 /** Columns that must never appear on the official import template. */
 export const FORBIDDEN_IMPORT_HEADERS = [
   'Reconciled',
@@ -39,7 +61,6 @@ export const FORBIDDEN_IMPORT_HEADERS = [
   'Display Id',
   'Transaction Id',
   'Status',
-  'Time',
   'Outflow Running Balance',
   'Inflow Running Balance',
   'Updated At',

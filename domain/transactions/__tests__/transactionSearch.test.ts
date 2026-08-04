@@ -7,6 +7,7 @@ import {
   normalizeAmountRange,
   normalizeIsoDateRange,
   pruneSubcategoryIdsForCategories,
+  searchPoolAccountId,
   type TransactionSearchCandidate,
   type TransactionSearchFilters,
 } from '../transactionSearch';
@@ -384,5 +385,19 @@ describe('matchesTransactionSearch', () => {
         filters({ types: ['income'] }),
       ),
     ).toBe(false);
+  });
+});
+
+describe('searchPoolAccountId', () => {
+  it('scopes the SQLite pool to a single selected account', () => {
+    expect(searchPoolAccountId(['acct-a'])).toBe('acct-a');
+  });
+
+  it('widens to the global pool when the account chip is cleared', () => {
+    expect(searchPoolAccountId([])).toBeUndefined();
+  });
+
+  it('uses the global pool when multiple accounts are selected', () => {
+    expect(searchPoolAccountId(['acct-a', 'acct-b'])).toBeUndefined();
   });
 });

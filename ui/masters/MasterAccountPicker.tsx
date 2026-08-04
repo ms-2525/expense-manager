@@ -255,13 +255,9 @@ export function MasterAccountPicker({
 
   return (
     // Must scroll: account-type groups routinely exceed the viewport (cashback, tags, …).
-    // Extra bottom pad (beyond Screen’s default) so the last card can lift clear of the
-    // gesture bar — same breathing room as ledger lists. Avoid flex:1 (blocks overflow).
-    <Screen
-      scroll
-      edges={['left', 'right', 'bottom']}
-      contentStyle={styles.scrollBody}
-    >
+    // End inset comes from Screen scrollContent (space[32]) — do not pass flex:1
+    // (pins height and blocks overflow).
+    <Screen scroll edges={['left', 'right', 'bottom']}>
       <Text style={manageListStyles.hint}>
         Choose an account to manage its {entityLabel}. Each account has its own
         list.
@@ -304,10 +300,6 @@ export function MasterAccountPicker({
 }
 
 const styles = StyleSheet.create({
-  /** Overrides Screen scrollContent paddingBottom so end of list isn’t flush. */
-  scrollBody: {
-    paddingBottom: space[52],
-  },
   center: {
     flex: 1,
     alignItems: 'center',

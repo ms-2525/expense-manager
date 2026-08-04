@@ -6,7 +6,12 @@
 import './polyfill';
 import ExcelJS from 'exceljs';
 
-import { DATA_SHEET_NAME, IMPORT_HEADERS, INSTRUCTIONS_SHEET_NAME } from './headers';
+import {
+  DATA_SHEET_NAME,
+  IMPORT_HEADERS,
+  INSTRUCTIONS_SHEET_NAME,
+  isMandatoryImportHeader,
+} from './headers';
 import {
   CASHBACK_RATES_HEADERS,
   CATEGORIES_HEADERS,
@@ -53,7 +58,9 @@ const INSTRUCTION_LINES = [
   '',
   'Transactions sheet (import columns only)',
   '• Max 1,000 data rows (excluding the header).',
-  '• Date: Excel date cells or text YYYY-MM-DD only.',
+  '• Header style: bold + italic = mandatory (always or by Type); bold only = optional.',
+  '• Date: required. Excel date cells or text YYYY-MM-DD only.',
+  '• Time: optional. Prefer HH:mm (24-hour). Excel time cells and text (including h:mm AM/PM) are accepted. Blank = date-only.',
   '• Type: Income, Expense, or Transfer (case-insensitive).',
   '• Account / category / mode / tag / payee names must already exist (or create masters first).',
   '• Tags: comma or semicolon (Tag1, Tag2).',
@@ -61,11 +68,15 @@ const INSTRUCTION_LINES = [
   '• Do not add export-only columns (Reconciled, SMS Text, running balances, Transaction Id, …).',
   '',
   'Columns on Transactions sheet for import (exact headers):',
-  ...IMPORT_HEADERS.map((h, i) => `${i + 1}. ${h}`),
+  ...IMPORT_HEADERS.map((h, i) => {
+    const mark = isMandatoryImportHeader(h) ? ' (mandatory)' : ' (optional)';
+    return `${i + 1}. ${h}${mark}`;
+  }),
 ];
 
 const SAMPLE_DATA_ROW: (string | number)[] = [
   '2026-07-15',
+  '',
   'Expense',
   '',
   250.5,
@@ -152,8 +163,11 @@ export function buildTemplateWorkbook(): ExcelJS.Workbook {
   const data = workbook.addWorksheet(DATA_SHEET_NAME);
   data.addRow([...IMPORT_HEADERS]);
   data.addRow(SAMPLE_DATA_ROW);
-  data.getRow(1).font = { bold: true };
   IMPORT_HEADERS.forEach((h, i) => {
+    const cell = data.getRow(1).getCell(i + 1);
+    cell.font = isMandatoryImportHeader(h)
+      ? { bold: true, italic: true }
+      : { bold: true };
     data.getColumn(i + 1).width = Math.max(14, h.length + 2);
   });
 

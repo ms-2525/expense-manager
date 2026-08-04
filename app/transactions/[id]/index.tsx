@@ -2,7 +2,7 @@ import { useLocalSearchParams, useNavigation, useRouter, type Href } from 'expo-
 import { useCallback, useLayoutEffect } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 
-import { HeaderIconButton } from '@/ui/components/AppHeader';
+import { HeaderIconButton, stackHeaderActionsStyle } from '@/ui/components/AppHeader';
 import { Screen } from '@/ui/components/Screen';
 import { TransactionDetailView } from '@/ui/components/TransactionDetailView';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
@@ -50,7 +50,7 @@ export default function TransactionDetailScreen() {
         : 'Transaction',
       headerRight: showActions
         ? () => (
-            <View style={styles.headerActions}>
+            <View style={stackHeaderActionsStyle.row}>
               <HeaderIconButton
                 icon="copy-outline"
                 accessibilityLabel="Copy transaction"

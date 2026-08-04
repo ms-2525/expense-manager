@@ -61,10 +61,11 @@ function sheet(
   return { headers, rows, fileName: 'test.xlsx' };
 }
 
-/** One expense row matching masters. */
+/** One expense row matching masters (IMPORT_HEADERS order, Time blank). */
 function goodExpenseRow(): unknown[] {
   return [
     '2026-07-15',
+    '',
     'Expense',
     '',
     '100.50',
@@ -93,6 +94,7 @@ describe('validateImport', () => {
     expect(result.rows[0].categoryId).toBe('cat-food');
     expect(result.rows[0].subcategoryId).toBe('sub-coffee');
     expect(result.rows[0].cashbackPercentBp).toBe(500);
+    expect(result.rows[0].transactionTime).toBeNull();
     expect(result.counts).toEqual({
       income: 0,
       expense: 1,
@@ -101,9 +103,34 @@ describe('validateImport', () => {
     });
   });
 
+  it('accepts text and Excel serial Time values', () => {
+    const withText = goodExpenseRow();
+    withText[1] = '09:30';
+    const withSerial = goodExpenseRow();
+    withSerial[1] = 9.5 / 24;
+    const result = validateImport(
+      sheet([withText, withSerial]),
+      baseContext(),
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.rows[0].transactionTime).toBe('09:30');
+    expect(result.rows[1].transactionTime).toBe('09:30');
+  });
+
+  it('fails invalid Time', () => {
+    const row = goodExpenseRow();
+    row[1] = 'not-a-time';
+    const result = validateImport(sheet([row]), baseContext());
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.errors.some((e) => e.column === 'Time')).toBe(true);
+  });
+
   it('accepts income and transfer rows with correct amount columns', () => {
     const income = [
       '2026-07-01',
+      '',
       'Income',
       '5000',
       '',
@@ -121,6 +148,7 @@ describe('validateImport', () => {
     ];
     const transfer = [
       '2026-07-02',
+      '14:00',
       'Transfer',
       '',
       '',
@@ -148,11 +176,12 @@ describe('validateImport', () => {
     expect(result.rows[0].incomeAmountMinor).toBe(500_000);
     expect(result.rows[1].transferAmountMinor).toBe(20_000);
     expect(result.rows[1].categoryId).toBeNull();
+    expect(result.rows[1].transactionTime).toBe('14:00');
   });
 
   it('fails entire file on unknown category and includes column name', () => {
     const row = goodExpenseRow();
-    row[7] = 'Grocerys';
+    row[8] = 'Grocerys';
     const result = validateImport(sheet([row]), baseContext());
     expect(result.ok).toBe(false);
     if (result.ok) return;
@@ -163,8 +192,8 @@ describe('validateImport', () => {
 
   it('fails when subcategory does not belong to category', () => {
     const row = goodExpenseRow();
-    row[7] = 'Food';
-    row[8] = 'NotUnderFood';
+    row[8] = 'Food';
+    row[9] = 'NotUnderFood';
     const result = validateImport(sheet([row]), baseContext());
     expect(result.ok).toBe(false);
     if (result.ok) return;
@@ -218,7 +247,7 @@ describe('validateImport', () => {
 
   it('requires existing linked display id when set', () => {
     const row = goodExpenseRow();
-    row[14] = 'T-999999';
+    row[15] = 'T-999999';
     const result = validateImport(sheet([row]), baseContext());
     expect(result.ok).toBe(false);
     if (result.ok) return;
@@ -243,6 +272,7 @@ describe('validateImport', () => {
     const headers = [
       'type',
       'DATE',
+      'Time',
       'expense amount',
       'Income Amount',
       'Transfer Amount',
@@ -261,6 +291,7 @@ describe('validateImport', () => {
     const row = [
       'Expense',
       '2026-07-15',
+      '09:30',
       '100.50',
       '',
       '',
@@ -281,5 +312,6 @@ describe('validateImport', () => {
     expect(result.rows[0].type).toBe('expense');
     expect(result.rows[0].expenseAmountMinor).toBe(10050);
     expect(result.rows[0].categoryId).toBe('cat-food');
+    expect(result.rows[0].transactionTime).toBe('09:30');
   });
 });

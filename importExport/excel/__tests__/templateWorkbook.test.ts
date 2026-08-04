@@ -7,6 +7,7 @@ jest.mock('exceljs', () => {
   class MockSheet {
     name: string;
     rows: unknown[][] = [];
+    cellFonts: Record<string, { bold?: boolean; italic?: boolean }> = {};
     constructor(name: string) {
       this.name = name;
     }
@@ -16,9 +17,27 @@ jest.mock('exceljs', () => {
     }
     getRow(n: number) {
       const vals = this.rows[n - 1] ?? [];
+      const sheet = this;
       return {
         font: {},
-        getCell: (i: number) => ({ value: vals[i - 1] }),
+        getCell: (i: number) => {
+          const key = `${n}:${i}`;
+          const cell = {
+            get value() {
+              return vals[i - 1];
+            },
+            set value(v: unknown) {
+              vals[i - 1] = v;
+            },
+            get font() {
+              return sheet.cellFonts[key] ?? {};
+            },
+            set font(f: { bold?: boolean; italic?: boolean }) {
+              sheet.cellFonts[key] = f;
+            },
+          };
+          return cell;
+        },
       };
     }
     getColumn() {
@@ -27,12 +46,20 @@ jest.mock('exceljs', () => {
     getCell(row: number, col: number) {
       if (!this.rows[row - 1]) this.rows[row - 1] = [];
       const r = this.rows[row - 1];
+      const key = `${row}:${col}`;
+      const sheet = this;
       const cell = {
         get value() {
           return r[col - 1];
         },
         set value(v: unknown) {
           r[col - 1] = v;
+        },
+        get font() {
+          return sheet.cellFonts[key] ?? {};
+        },
+        set font(f: { bold?: boolean; italic?: boolean }) {
+          sheet.cellFonts[key] = f;
         },
       };
       return cell;
@@ -57,7 +84,11 @@ jest.mock('exceljs', () => {
   return { __esModule: true, default: { Workbook }, Workbook };
 });
 
-import { FORBIDDEN_IMPORT_HEADERS, IMPORT_HEADERS } from '../headers';
+import {
+  FORBIDDEN_IMPORT_HEADERS,
+  IMPORT_HEADERS,
+  isMandatoryImportHeader,
+} from '../headers';
 import {
   CASHBACK_RATES_HEADERS,
   CATEGORIES_HEADERS,
@@ -143,5 +174,28 @@ describe('buildTemplateWorkbook', () => {
     for (const forbidden of FORBIDDEN_IMPORT_HEADERS) {
       expect(txHeaders).not.toContain(forbidden);
     }
+  });
+
+  it('styles mandatory Transactions headers bold+italic; optional bold only', () => {
+    const wb = buildTemplateWorkbook() as unknown as {
+      getWorksheet: (name: string) => {
+        getRow: (n: number) => {
+          getCell: (i: number) => {
+            value: unknown;
+            font: { bold?: boolean; italic?: boolean };
+          };
+        };
+      };
+    };
+    const row = wb.getWorksheet('Transactions').getRow(1);
+    IMPORT_HEADERS.forEach((h, i) => {
+      const font = row.getCell(i + 1).font;
+      expect(font.bold).toBe(true);
+      if (isMandatoryImportHeader(h)) {
+        expect(font.italic).toBe(true);
+      } else {
+        expect(font.italic).toBeFalsy();
+      }
+    });
   });
 });

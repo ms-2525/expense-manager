@@ -81,6 +81,19 @@ export function emptyTransactionSearchFilters(): TransactionSearchFilters {
   };
 }
 
+/**
+ * Account id for the SQLite search pool.
+ * Exactly one selected account → full history for that account.
+ * None or multiple → global recent pool (client filter applies accountIds).
+ * Clearing the account chip must widen the pool — do not keep the doorway
+ * account frozen in storage load.
+ */
+export function searchPoolAccountId(
+  accountIds: readonly string[],
+): string | undefined {
+  return accountIds.length === 1 ? accountIds[0] : undefined;
+}
+
 /** Inclusive ISO range; blank sides open; swapped order normalized. */
 export function normalizeIsoDateRange(
   startDateIso: string | null | undefined,

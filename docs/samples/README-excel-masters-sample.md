@@ -9,7 +9,7 @@ Product name: **Expense Manager** only (never “Expanager”).
 | **[`ExpenseManager-excel-template-v4.21.xlsx`](./ExpenseManager-excel-template-v4.21.xlsx)** | **Documented** template with Export? / Import? legend rows |
 | **[`ExpenseManager-excel-template-import-ready-v4.21.xlsx`](./ExpenseManager-excel-template-import-ready-v4.21.xlsx)** | **Import-ready** — headers on row 1 only |
 
-In-app **Download template** = import-ready shape (`templateWorkbook.ts`).
+In-app **Download template** = import-ready shape (`templateWorkbook.ts`) and is the authority for headers (including optional **Time** after **Date**). Sample `.xlsx` files here may lag; prefer regenerating from the app when documenting.
 
 ---
 
@@ -22,7 +22,7 @@ In-app **Download template** = import-ready shape (`templateWorkbook.ts`).
 There is **no** separate `Data` sheet and **no** `Export Data (example)` sheet in the official product shape.  
 (Older samples that had both were documentation-only; they are obsolete.)
 
-- **Import template / Import:** fewer columns (§14.8) on sheet `Transactions`.  
+- **Import template / Import:** fewer columns (§14.8) on sheet `Transactions` — includes optional **Time** after **Date**.  
 - **Export:** more columns on the **same** sheet name `Transactions` (§14.4.1).  
 - Re-import of an export file: use §14.8 columns; export-only columns are ignored.
 

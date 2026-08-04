@@ -26,6 +26,8 @@ export type ValidatedImportRow = {
   fileRowIndex: number;
   excelRow: number;
   transactionDate: string;
+  /** Storage HH:mm, or null when date-only. */
+  transactionTime: string | null;
   type: TransactionType;
   incomeAmountMinor: number;
   expenseAmountMinor: number;

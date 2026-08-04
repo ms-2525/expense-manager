@@ -29,6 +29,7 @@ import {
 import type { GlobalRecentTransaction, Transaction, TransactionType } from '@/storage/local';
 import { resolveAccountEmoji } from '@/ui/components/EmojiIcon';
 import { FieldLabel } from '@/ui/components/FieldLabel';
+import { RelativeDayHint } from '@/ui/components/RelativeDayHint';
 import { GlobalTransactionLedgerCard } from '@/ui/components/GlobalTransactionLedgerCard';
 import { MultiSelectPillRow } from '@/ui/components/MultiSelectPillRow';
 import { SelectField, type SelectOption } from '@/ui/components/SelectField';
@@ -353,6 +354,11 @@ export function TransactionDetailView({
           }
           currencySymbol={currencySymbol}
           dateLabel={dateLabel}
+          dateLabelHint={
+            transaction.transactionDate ? (
+              <RelativeDayHint iso={transaction.transactionDate} />
+            ) : undefined
+          }
           timeLabel={timeLabel}
           accountLabel={accountName?.trim() ?? ''}
           accountEmoji={accountEmoji}

@@ -30,7 +30,8 @@ export type SelectOption = {
   value: string;
   label: string;
   /**
-   * When true, the sheet row shows a CC badge + tick (credit-card behaviour on).
+   * When true, the sheet row shows a credit-card icon marker
+   * (credit-card behaviour on).
    */
   isCreditCard?: boolean;
 };
@@ -246,7 +247,7 @@ export function SelectField({
                   {hasValue ? displayText : placeholder}
                 </Text>
               )}
-              {selected?.isCreditCard ? <CreditCardBadge compact /> : null}
+              {selected?.isCreditCard ? <CreditCardBadge /> : null}
             </View>
             {!locked ? (
               <Ionicons

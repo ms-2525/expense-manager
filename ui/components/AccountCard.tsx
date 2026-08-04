@@ -154,37 +154,20 @@ export const AccountCard = memo(function AccountCard({
                     {typeLabel}
                   </Text>
                 ) : null}
-                <View style={styles.nameRow}>
-                  <Text
-                    style={[styles.name, styles.nameHome]}
-                    numberOfLines={1}
-                  >
-                    {account.name}
-                  </Text>
-                  {account.isCreditCard ? (
-                    <CreditCardBadge compact style={styles.ccBadge} />
-                  ) : null}
-                </View>
+                <Text
+                  style={[styles.name, styles.nameHome]}
+                  numberOfLines={1}
+                >
+                  {account.name}
+                </Text>
               </View>
             </View>
             <View style={styles.homeTrail}>
               {onCardsPress ? (
-                <AppPressable
-                  accessibilityRole="button"
+                <CreditCardBadge
                   accessibilityLabel={`${account.name} card statements`}
                   onPress={onCardsPress}
-                  hitSlop={6}
-                  style={({ pressed }) => [
-                    styles.cardsIconBtn,
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <Ionicons
-                    name="card-outline"
-                    size={20}
-                    color={colors.primaryBright}
-                  />
-                </AppPressable>
+                />
               ) : null}
               <Ionicons
                 name="chevron-forward"
@@ -397,30 +380,11 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
   },
-  nameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[6],
-    minWidth: 0,
-  },
-  ccBadge: {
-    flexShrink: 0,
-  },
   homeTrail: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space[4],
     flexShrink: 0,
-  },
-  cardsIconBtn: {
-    width: space[32],
-    height: space[32],
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radii.pill,
-    backgroundColor: colors.primarySoft,
-    borderWidth: 1,
-    borderColor: 'rgba(61, 130, 255, 0.35)',
   },
   typeLabel: {
     fontFamily: fonts.semibold,

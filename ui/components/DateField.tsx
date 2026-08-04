@@ -16,10 +16,8 @@ import {
   isoToLocalDate,
   localDateToIso,
   parseDisplayDateToIso,
-  relativeDayFromToday,
   todayIsoLocal,
   type DateDisplayFormat,
-  type RelativeDayFromToday,
 } from '@/domain/dates';
 import { Button } from '@/ui/components/Button';
 import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
@@ -27,6 +25,7 @@ import { ClosedAffordanceField } from '@/ui/components/ClosedAffordanceField';
 import { FieldAffordanceWell } from '@/ui/components/FieldAffordanceWell';
 import { FieldLabel } from '@/ui/components/FieldLabel';
 import { fieldStyles } from '@/ui/components/fieldStyles';
+import { RelativeDayHint } from '@/ui/components/RelativeDayHint';
 import { PickerSheetTypeField } from '@/ui/components/PickerSheetTypeField';
 import { pickerSheetStyles } from '@/ui/components/pickerSheetStyles';
 import { type OverlayMotionVariant } from '@/ui/motion';
@@ -342,11 +341,10 @@ export function DateField({
    */
   const titleHint = useMemo(() => {
     if (!valueIso) return hint;
-    const relative = relativeDayFromToday(valueIso);
-    if (!hint) return <RelativeDayHintInner relative={relative} />;
+    if (!hint) return <RelativeDayHint iso={valueIso} />;
     return (
       <>
-        <RelativeDayHintInner relative={relative} />
+        <RelativeDayHint iso={valueIso} />
         {') • ('}
         {hint}
       </>
@@ -367,6 +365,7 @@ export function DateField({
             label={label}
             hint={titleHint}
             hintBullet={titleHint != null && titleHint !== ''}
+            hintColor={valueIso && !hint ? colors.accentPurple : undefined}
             required={required}
           />
 
@@ -547,53 +546,10 @@ function dateTypeToIso(date: DateType): string | null {
   return null;
 }
 
-/**
- * Inside FieldLabel brackets — day count is bold; future count is yellow.
- * FieldLabel wraps this in `(…)`.
- */
-function RelativeDayHintInner({
-  relative,
-}: {
-  relative: RelativeDayFromToday;
-}) {
-  if (relative.type === 'today') {
-    return <>today</>;
-  }
-
-  if (relative.type === 'past') {
-    const unit = relative.days === 1 ? 'day' : 'days';
-    return (
-      <>
-        <Text style={styles.relativeDaysBold}>{relative.days}</Text>
-        {` ${unit} ago`}
-      </>
-    );
-  }
-
-  const unit = relative.days === 1 ? 'Day' : 'Days';
-  return (
-    <>
-      {'in '}
-      <Text style={styles.relativeDaysFuture}>{relative.days}</Text>
-      {` ${unit}`}
-    </>
-  );
-}
-
 const styles = StyleSheet.create({
   calendarGlyph: {
     textAlign: 'center',
     marginTop: 1,
-  },
-  relativeDaysBold: {
-    fontFamily: fonts.bold,
-    fontSize: fontSize.sm,
-    color: colors.textSoft,
-  },
-  relativeDaysFuture: {
-    fontFamily: fonts.bold,
-    fontSize: fontSize.sm,
-    color: colors.btnWarningLabel,
   },
   calendarWrap: {
     paddingTop: space[8],

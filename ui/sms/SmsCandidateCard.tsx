@@ -6,7 +6,11 @@ import { memo, useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { AppPressable } from '@/ui/components/AppPressable';
 
-import { accountLabelForHome, collectSmsParseCautions } from '@/domain/sms';
+import {
+  accountLabelForHome,
+  collectSmsParseCautions,
+  type SmsParseCautionKind,
+} from '@/domain/sms';
 import type { SmsAccountChip, SmsCandidate } from '@/domain/sms';
 import type { DateDisplayFormat, TimeDisplayFormat } from '@/domain/dates';
 import {
@@ -21,8 +25,8 @@ import { ledgerKindLabel } from '@/ui/components/transactionLedgerRow';
 import { moneyColorRoleForSigned } from '@/ui/presentation';
 import { SmsParseCautionStrip } from '@/ui/sms/SmsParseCautionStrip';
 import {
-  formatSmsCandidateDate,
   formatSmsReceivedLine,
+  smsCandidateDateTimeLabels,
 } from '@/ui/sms/formatSmsDisplay';
 import {
   colors,
@@ -32,6 +36,12 @@ import {
   radii,
   space,
 } from '@/ui/theme/tokens';
+
+/** Shown under the date column, not in the left caution strip. */
+const DATE_SOURCE_KINDS: readonly SmsParseCautionKind[] = [
+  'dateSourceMessage',
+  'dateSourceReceived',
+];
 
 type SmsCandidateCardProps = {
   candidate: SmsCandidate;
@@ -81,9 +91,8 @@ export const SmsCandidateCard = memo(function SmsCandidateCard({
   footerAttached = false,
 }: SmsCandidateCardProps) {
   const [expanded, setExpanded] = useState(false);
+  const [metaWidth, setMetaWidth] = useState(96);
 
-  // Instant expand — LayoutAnimation here was a common source of list jank
-  // (JS-thread layout thrash on Android during scroll/tap).
   const toggleExpand = useCallback(() => {
     setExpanded((v) => !v);
   }, []);
@@ -107,8 +116,16 @@ export const SmsCandidateCard = memo(function SmsCandidateCard({
       ? resolveAccountEmoji(account.icon, account.type)
       : null;
   const parseCautions = collectSmsParseCautions(candidate);
+  const dateSourceCaution = parseCautions.find((c) =>
+    DATE_SOURCE_KINDS.includes(c.kind),
+  );
   const messageDateMismatch = parseCautions.some(
     (c) => c.kind === 'dateFarFromReceived',
+  );
+  const { date: dateLabel, time: timeLabel } = smsCandidateDateTimeLabels(
+    candidate,
+    dateDisplayFormat,
+    timeDisplayFormat,
   );
 
   return (
@@ -122,8 +139,65 @@ export const SmsCandidateCard = memo(function SmsCandidateCard({
         pressed && styles.pressed,
       ]}
     >
-      <View style={styles.row}>
-        <View style={[styles.story, { borderLeftColor: flow.solid }]}>
+      <View style={styles.body}>
+        <View
+          style={styles.amountCol}
+          onLayout={(e) => {
+            const w = Math.ceil(e.nativeEvent.layout.width);
+            setMetaWidth((prev) => (prev === w ? prev : w));
+          }}
+        >
+          {amount ? (
+            <Text
+              style={[
+                styles.amount,
+                {
+                  color:
+                    moneyColorRoleForSigned(amount.minor) === 'positive'
+                      ? colors.moneyPositive
+                      : colors.moneyNegative,
+                },
+              ]}
+              numberOfLines={1}
+            >
+              {amount.text}
+            </Text>
+          ) : (
+            <Text style={styles.amountMissing} numberOfLines={2}>
+              Amount not detected
+            </Text>
+          )}
+          <Text
+            style={[
+              styles.date,
+              messageDateMismatch && styles.dateMessageMismatch,
+            ]}
+          >
+            {dateLabel}
+          </Text>
+          {timeLabel ? (
+            <Text
+              style={[
+                styles.date,
+                messageDateMismatch && styles.dateMessageMismatch,
+              ]}
+            >
+              {timeLabel}
+            </Text>
+          ) : null}
+          {dateSourceCaution ? (
+            <View style={styles.dateSourceWrap}>
+              <SmsParseCautionStrip cautions={[dateSourceCaution]} />
+            </View>
+          ) : null}
+        </View>
+
+        <View
+          style={[
+            styles.story,
+            { borderLeftColor: flow.solid, paddingRight: metaWidth + space[10] },
+          ]}
+        >
           <View style={styles.kindRow}>
             <Text style={[styles.kind, { color: flow.solid }]}>{kind}</Text>
             {account ? (
@@ -137,7 +211,10 @@ export const SmsCandidateCard = memo(function SmsCandidateCard({
               </View>
             ) : null}
           </View>
-          <SmsParseCautionStrip cautions={parseCautions} />
+          <SmsParseCautionStrip
+            cautions={parseCautions}
+            excludeKinds={DATE_SOURCE_KINDS}
+          />
           <Subtext
             style={styles.smsBody}
             numberOfLines={expanded ? undefined : 3}
@@ -153,41 +230,6 @@ export const SmsCandidateCard = memo(function SmsCandidateCard({
               )}
             </Subtext>
           ) : null}
-        </View>
-
-        <View style={styles.amountCol}>
-          {amount ? (
-            <Text
-              style={[
-                styles.amount,
-                {
-                  color:
-                    moneyColorRoleForSigned(amount.minor) === 'positive'
-                      ? colors.moneyPositive
-                      : colors.moneyNegative,
-                },
-              ]}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.7}
-            >
-              {amount.text}
-            </Text>
-          ) : (
-            <Text style={styles.amountMissing}>Amount not detected</Text>
-          )}
-          <Text
-            style={[
-              styles.date,
-              messageDateMismatch && styles.dateMessageMismatch,
-            ]}
-          >
-            {formatSmsCandidateDate(
-              candidate,
-              dateDisplayFormat,
-              timeDisplayFormat,
-            )}
-          </Text>
         </View>
       </View>
     </AppPressable>
@@ -210,17 +252,13 @@ const styles = StyleSheet.create({
   pressed: {
     opacity: 0.88,
   },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: space[10],
+  body: {
+    position: 'relative',
     paddingVertical: space[10],
     paddingRight: space[10],
     paddingLeft: space[10],
   },
   story: {
-    flex: 1,
-    minWidth: 0,
     borderLeftWidth: 3,
     paddingLeft: space[10],
     gap: space[4],
@@ -253,12 +291,12 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(28, 108, 255, 0.42)',
   },
   accountGlyph: {
-    fontSize: fontSize['2xs'],
-    lineHeight: fontSize['2xs'] + 2,
+    fontSize: fontSize.base,
+    lineHeight: fontSize.base + 2,
   },
   accountPillText: {
     fontFamily: fonts.extrabold,
-    fontSize: fontSize['2xs'],
+    fontSize: fontSize.base,
     color: colors.primaryBright,
     flexShrink: 1,
   },
@@ -268,12 +306,13 @@ const styles = StyleSheet.create({
   smsReceived: {
     marginTop: space[4],
   },
+  // Absolute meta column; story paddingRight from onLayout width (Android flex gutters).
   amountCol: {
+    position: 'absolute',
+    top: space[10] + space[2],
+    right: space[10],
     alignItems: 'flex-end',
-    flexShrink: 0,
-    minWidth: 88,
-    maxWidth: '42%',
-    paddingTop: space[2],
+    zIndex: 1,
   },
   amount: {
     fontFamily: fonts.semibold,
@@ -286,13 +325,18 @@ const styles = StyleSheet.create({
     color: colors.btnWarningLabel,
     textAlign: 'right',
     lineHeight: fontSize.md + 4,
+    maxWidth: 120,
   },
   date: {
     fontFamily: fonts.bold,
-    fontSize: fontSize.sm,
+    fontSize: fontSize.base,
     color: colors.textSoft,
     textAlign: 'right',
     marginTop: space[2],
+  },
+  dateSourceWrap: {
+    marginTop: space[4],
+    alignItems: 'flex-end',
   },
   dateMessageMismatch: {
     color: colors.btnWarningLabel,

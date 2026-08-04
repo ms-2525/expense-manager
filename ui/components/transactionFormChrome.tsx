@@ -37,6 +37,7 @@ export function TransactionTypeHeaderWash({ tint }: { tint: string }) {
 
 function HeroCell({
   label,
+  labelHint,
   required,
   children,
   style,
@@ -48,6 +49,8 @@ function HeroCell({
   gearAccessibilityLabel,
 }: {
   label: string;
+  /** FieldLabel bracket hint — e.g. relative days from today on Date. */
+  labelHint?: ReactNode;
   required?: boolean;
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
@@ -70,7 +73,13 @@ function HeroCell({
       {/* Title row above hit layer so gear stays tappable. */}
       <View style={styles.heroTitleRow} pointerEvents="box-none">
         <View style={styles.heroTitleLabel} pointerEvents="none">
-          <FieldLabel label={label} required={required} />
+          <FieldLabel
+            label={label}
+            required={required}
+            hint={labelHint}
+            hintBullet={labelHint != null}
+            hintColor={labelHint != null ? colors.accentPurple : undefined}
+          />
         </View>
         {onGearPress ? (
           <AppPressable
@@ -192,6 +201,8 @@ export type TransactionFormHeroProps = {
    */
   amountColor?: string;
   dateLabel: string;
+  /** FieldLabel bracket on Date — e.g. relative days from today. */
+  dateLabelHint?: ReactNode;
   /** Closed field title for the date cell (default "Date"). Recurring uses "Start". */
   dateFieldLabel?: string;
   timeLabel?: string;
@@ -233,6 +244,7 @@ export function TransactionFormHero({
   currencySymbol,
   amountColor,
   dateLabel,
+  dateLabelHint,
   dateFieldLabel = 'Date',
   timeLabel = '',
   hideTime = false,
@@ -313,6 +325,7 @@ export function TransactionFormHero({
       <View style={styles.tableRow}>
         <HeroCell
           label={dateFieldLabel}
+          labelHint={dateLabelHint}
           required
           style={hideTime ? styles.dateCellFull : styles.dateCell}
           lastCol={hideTime}

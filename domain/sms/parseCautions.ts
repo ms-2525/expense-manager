@@ -21,7 +21,7 @@ export type SmsParseCautionInput = Pick<
   | 'receivedAt'
 >;
 
-/** Caution family shown on inbox cards and the SMS Add form (PRD §7.1). */
+/** Caution family for SMS inbox cards (and notification summaries). */
 export function collectSmsParseCautions(
   candidate: SmsParseCautionInput,
 ): SmsParseCaution[] {

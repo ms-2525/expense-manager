@@ -42,6 +42,7 @@ export {
   normalizeAmountRange,
   normalizeIsoDateRange,
   pruneSubcategoryIdsForCategories,
+  searchPoolAccountId,
   type LinkPresenceFilter,
   type AttachmentPresenceFilter,
   type ReconciledFilter,

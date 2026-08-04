@@ -27,6 +27,11 @@
  * Fabric: never nest `Modal` under this scroll (use OverlayPortal via
  * CenteredOverlay / AmountCalculator). removeClippedSubviews is forced off —
  * ReactClippingViewManager reparent races were the addViewAt crash.
+ *
+ * Android contentContainerStyle: the library reads `.paddingBottom` off a plain
+ * object and appends `{ paddingBottom: n + keyboardSpace }` last. Arrays / style
+ * IDs make that read `undefined` → paddingBottom 0 and flush list ends. Always
+ * flatten via {@link flattenKeyboardAwareContentStyle} before handing off.
  */
 
 import {
@@ -52,6 +57,8 @@ import {
   KeyboardAwareScrollView,
   type KeyboardAwareScrollViewProps,
 } from 'react-native-keyboard-aware-scroll-view';
+
+import { flattenKeyboardAwareContentStyle } from '@/ui/components/flattenKeyboardAwareContentStyle';
 
 export type KeyboardAwareScrollProps = KeyboardAwareScrollViewProps;
 
@@ -106,6 +113,7 @@ export function KeyboardAwareScroll({
   scrollEnabled: scrollEnabledProp = true,
   // Caller may pass removeClippedSubviews; we always win with false after ...rest.
   removeClippedSubviews: _ignoredRemoveClipped,
+  contentContainerStyle,
   children,
   ...rest
 }: KeyboardAwareScrollProps) {
@@ -114,6 +122,11 @@ export function KeyboardAwareScroll({
   const extraHeightRef = useRef(extraHeight);
   extraScrollHeightRef.current = extraScrollHeight;
   extraHeightRef.current = extraHeight;
+
+  const resolvedContentStyle = useMemo(
+    () => flattenKeyboardAwareContentStyle(contentContainerStyle),
+    [contentContainerStyle],
+  );
 
   const lockCountRef = useRef(0);
   const [focusScrollLocked, setFocusScrollLocked] = useState(false);
@@ -266,6 +279,7 @@ export function KeyboardAwareScroll({
         keyboardOpeningTime={keyboardOpeningTime}
         scrollEnabled={scrollEnabled}
         {...rest}
+        contentContainerStyle={resolvedContentStyle}
         removeClippedSubviews={false}
       >
         {children as ReactNode}

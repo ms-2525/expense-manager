@@ -31,7 +31,7 @@ import { getUserProfile } from '@/storage/local/profile';
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { GradientSurface } from '@/ui/components/GradientSurface';
-import { HeaderIconButton } from '@/ui/components/AppHeader';
+import { HeaderIconButton, stackHeaderActionsStyle } from '@/ui/components/AppHeader';
 import { Screen } from '@/ui/components/Screen';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
 import { patternSummary } from '@/ui/recurring/patternLabels';
@@ -114,7 +114,7 @@ export default function RecurringListScreen() {
   useLayoutEffect(() => {
     navigation.setOptions({
       headerRight: () => (
-        <View style={styles.headerActions}>
+        <View style={stackHeaderActionsStyle.row}>
           <View style={styles.catchUpHeaderWrap}>
             <HeaderIconButton
               icon="albums-outline"
@@ -262,11 +262,6 @@ export default function RecurringListScreen() {
 }
 
 const styles = StyleSheet.create({
-  headerActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[8],
-  },
   catchUpHeaderWrap: {
     position: 'relative',
   },

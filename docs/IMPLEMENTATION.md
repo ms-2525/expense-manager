@@ -680,7 +680,7 @@ Path: Settings → Data → Backup & Restore → Excel.
 
 | Control | Behavior |
 |---------|----------|
-| Header **Download template** | Import-only workbook: Instructions + six master sheets (Icon where schema allows) + **Transactions** (§14.8 headers only); **no** Accounts; **no** export-only columns; creator **Expense Manager**; file `ExpenseManager_import_template.xlsx` |
+| Header **Download template** | Import-only workbook: Instructions + six master sheets (Icon where schema allows) + **Transactions** (§14.8 headers including optional **Time**); **no** Accounts; **no** export-only columns; creator **Expense Manager**; file `ExpenseManager_import_template.xlsx` |
 | **Import transactions** | → `/settings/excel-import` — sheet **Transactions** only; ignore masters/unknown sheets |
 | **Import masters** | → `/settings/excel-import-masters` — six master sheets; create-missing; Icon on create; Account-wise data rows fail whole import; ≤150/sheet; preview = create counts |
 | **Export** | → `/settings/excel-export` — all txs; **Include masters** default **OFF**; when ON: **Accounts** (export-only) + six master sheets + Transactions |
@@ -698,7 +698,7 @@ Path: Settings → Data → Backup & Restore → Excel.
 | Validating | Spinner; ExcelJS load + `validateImport` |
 | Errors | All-or-nothing; count + up to 5 examples (Excel row + **column name** + message); re-pick |
 | Preview | Grand I/E/T; metadata; full virtualized list (Global Transactions chrome); day E/I/T counts |
-| Confirm | `commitImport` in one SQLite transaction; new `T-######`; status `excel_import` |
+| Confirm | `commitImport` in one SQLite transaction; new `T-######`; status `excel_import`; optional **Time** → `transaction_time` (`HH:mm` or null) |
 | Cap | ≤1000 data rows; freemium stub unlimited until ticket 12 |
 
 #### Import masters — `/settings/excel-import-masters`

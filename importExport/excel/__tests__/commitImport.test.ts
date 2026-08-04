@@ -49,8 +49,9 @@ function createMemoryDb() {
           user_id: params[1],
           display_id: params[2],
           transaction_date: params[3],
-          sort_key: params[4],
-          type: params[5],
+          transaction_time: params[4],
+          sort_key: params[5],
+          type: params[6],
           status: 'excel_import',
         });
         return { changes: 1, lastInsertRowId: 0 };
@@ -89,6 +90,7 @@ function validatedRow(
   return {
     fileRowIndex: 0,
     excelRow: 2,
+    transactionTime: null,
     incomeAmountMinor: 0,
     expenseAmountMinor: 0,
     transferAmountMinor: 0,
@@ -174,6 +176,21 @@ describe('commitImport', () => {
     expect(transactions[0].sort_key).toBe(1);
     expect(transactions[1].sort_key).toBe(2);
     expect(profile.next_display_txn_seq).toBe(3);
+  });
+
+  it('persists transaction_time when provided', async () => {
+    const { db, transactions } = createMemoryDb();
+    await commitImport(db, 'user-1', [
+      validatedRow({
+        transactionDate: '2026-07-15',
+        transactionTime: '09:30',
+        type: 'expense',
+        expenseAmountMinor: 1000,
+        outflowAccountId: 'acct-cash',
+        amountMinor: -1000,
+      }),
+    ]);
+    expect(transactions[0].transaction_time).toBe('09:30');
   });
 
   it('throws when there is nothing to import', async () => {

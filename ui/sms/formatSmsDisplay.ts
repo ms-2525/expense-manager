@@ -30,9 +30,33 @@ export function formatSmsTimestamp(
 }
 
 /**
- * Compact transaction date on candidate cards / notification summary.
+ * Compact transaction date/time on candidate cards / notification summary.
  * No weekday (day section headers already show it).
  */
+export function smsCandidateDateTimeLabels(
+  candidate: Pick<
+    SmsCandidate,
+    'transactionDate' | 'transactionTime' | 'dateSource'
+  >,
+  dateDisplayFormat: DateDisplayFormat,
+  timeDisplayFormat: TimeDisplayFormat = '24h',
+): { date: string; time: string | null } {
+  const date = formatIsoForDisplay(
+    candidate.transactionDate,
+    dateDisplayFormat,
+    { withWeekday: false },
+  );
+  if (!candidate.transactionTime) {
+    return { date, time: null };
+  }
+  const hm = candidate.transactionTime.slice(0, 5);
+  return {
+    date,
+    time: formatHmForDisplay(hm, timeDisplayFormat),
+  };
+}
+
+/** Single-line date · time for notifications / compact summaries. */
 export function formatSmsCandidateDate(
   candidate: Pick<
     SmsCandidate,
@@ -41,17 +65,12 @@ export function formatSmsCandidateDate(
   dateDisplayFormat: DateDisplayFormat,
   timeDisplayFormat: TimeDisplayFormat = '24h',
 ): string {
-  const dateLabel = formatIsoForDisplay(
-    candidate.transactionDate,
+  const { date, time } = smsCandidateDateTimeLabels(
+    candidate,
     dateDisplayFormat,
-    { withWeekday: false },
+    timeDisplayFormat,
   );
-  if (candidate.transactionTime) {
-    const hm = candidate.transactionTime.slice(0, 5);
-    const timeLabel = formatHmForDisplay(hm, timeDisplayFormat);
-    return `${dateLabel} · ${timeLabel}`;
-  }
-  return dateLabel;
+  return time ? `${date} · ${time}` : date;
 }
 
 /** Expanded card + stored notes line — one string contract. */

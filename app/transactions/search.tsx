@@ -39,6 +39,7 @@ import {
   countActiveFilterGroups,
   emptyTransactionSearchFilters,
   matchesTransactionSearch,
+  searchPoolAccountId,
   type TransactionSearchCandidate,
   type TransactionSearchFilters,
 } from '@/domain/transactions';
@@ -172,6 +173,13 @@ export default function TransactionSearchScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  /**
+   * Pool scope follows the account filter (not the doorway URL alone).
+   * Clearing the account chip reloads the global pool so other filters
+   * (e.g. Source = SMS) can match transactions on other accounts.
+   */
+  const poolAccountId = searchPoolAccountId(filters.accountIds);
+
   const accountById = useMemo(
     () => new Map(accounts.map((a) => [a.id, a])),
     [accounts],
@@ -221,7 +229,7 @@ export default function TransactionSearchScreen() {
       ] = await Promise.all([
         getUserProfile(db, userId),
         listTransactionsForSearch(db, userId, {
-          accountId: preselectAccountId,
+          accountId: poolAccountId,
           limit: POOL,
         }),
         listLinkParticipantIds(db, userId),
@@ -288,7 +296,7 @@ export default function TransactionSearchScreen() {
     } finally {
       setLoading(false);
     }
-  }, [userId, preselectAccountId]);
+  }, [userId, poolAccountId]);
 
   useFocusEffect(
     useCallback(() => {

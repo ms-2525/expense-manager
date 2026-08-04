@@ -255,5 +255,7 @@ export const stackHeaderActionsStyle = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space[8],
+    /** Native-stack ignores container padding; margin on the actions view is reliable. */
+    marginLeft: layout.headerTitleSideGap,
   },
 });

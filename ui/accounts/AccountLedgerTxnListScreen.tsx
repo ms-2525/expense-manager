@@ -84,6 +84,9 @@ type AccountLedgerTxnListScreenProps = {
    * taken from each group (not `linesNewest`); day sections sit under each title.
    */
   lineGroups?: LedgerLineGroup[];
+  /** Sticky-note entry on the account-name row (right end). */
+  hasNotes?: boolean;
+  onNotesPress?: () => void;
 };
 
 export function AccountLedgerTxnListScreen({
@@ -106,11 +109,13 @@ export function AccountLedgerTxnListScreen({
   showListHeader = true,
   waitForLoad = false,
   lineGroups,
+  hasNotes = false,
+  onNotesPress,
 }: AccountLedgerTxnListScreenProps): ReactElement | null {
   const router = useRouter();
+  // Cards doorway lives on the months hub only — not month / recent lists.
   useAccountLedgerHeaderActions(accountId ?? ledger?.account.id, {
     allowAddTransaction,
-    isCreditCard: ledger?.account.isCreditCard,
   });
 
   const [recentLimit, setRecentLimit] = useState(RECENT_TXN_PAGE_SIZE);
@@ -191,6 +196,8 @@ export function AccountLedgerTxnListScreen({
         headerBalance={headerBalance}
         lastTxnDateLabel={lastTxnDateLabel}
         lastTxnReconciled={lastTxnReconciled}
+        hasNotes={hasNotes}
+        onNotesPress={onNotesPress}
       />
     </AccountNameChip>
   ) : null;

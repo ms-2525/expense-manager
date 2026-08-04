@@ -4,7 +4,6 @@
  */
 
 import React from 'react';
-import { StyleSheet } from 'react-native';
 import renderer, { act } from 'react-test-renderer';
 
 const screenPropsLog: Array<Record<string, unknown>> = [];
@@ -126,10 +125,7 @@ describe('MasterAccountPicker scroll', () => {
     const loaded = screenPropsLog.find((p) => p.scroll === true);
     expect(loaded).toBeTruthy();
     expect(loaded!.scroll).toBe(true);
-    const pad = StyleSheet.flatten(loaded!.contentStyle as object);
-    // Extra end inset so the last card can lift clear of the gesture bar.
-    expect(pad.paddingBottom).toBeGreaterThan(32);
-    // flex:1 on scroll contentContainerStyle pins height and blocks overflow.
-    expect(pad.flex).toBeUndefined();
+    // Default Screen scroll end inset — no flex:1 contentStyle (blocks overflow).
+    expect(loaded!.contentStyle).toBeUndefined();
   });
 });

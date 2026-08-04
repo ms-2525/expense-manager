@@ -27,10 +27,4 @@ export const transactionScreenStyles = StyleSheet.create({
     color: colors.moneyNegative,
     textAlign: 'center',
   },
-  /** Stack headerRight: Copy + Edit (and similar multi-action rows). */
-  headerActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[8],
-  },
 });

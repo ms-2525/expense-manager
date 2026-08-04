@@ -78,18 +78,14 @@ function smsCandidateToHandoff(
   candidate: SmsCandidate,
   inboxAccountId: string | undefined,
   transferMode: boolean,
-): {
-  transaction: Transaction;
-  parseCautions: ReturnType<typeof buildSmsAddHandoff>['parseCautions'];
-} {
-  const { transactionSeed, parseCautions } = buildSmsAddHandoff({
+): { transaction: Transaction } {
+  const { transactionSeed } = buildSmsAddHandoff({
     candidate,
     inboxAccountId,
     transferMode,
   });
   const now = new Date().toISOString();
   return {
-    parseCautions,
     transaction: {
       id: `sms:${fingerprint}`,
       userId: '',
@@ -268,7 +264,6 @@ export default function NewTransactionScreen() {
   }, [isSmsAdd, smsCandidate, smsFingerprint, accountId, smsTransfer]);
 
   const smsSeed = smsHandoff?.transaction ?? null;
-  const smsParseCautions = smsHandoff?.parseCautions ?? [];
 
   const [attachedSmsBody, setAttachedSmsBody] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -465,7 +460,6 @@ export default function NewTransactionScreen() {
         amountDisplayFormat={amountDisplayFormat}
         // Copy / catch-up are independent — never carry refund link into the draft.
         linkedOriginal={isCopy || isCatchUpEdit || isSmsAdd ? null : linkedOriginal}
-        smsParseCautions={isSmsAdd ? smsParseCautions : undefined}
         attachedSmsBody={attachedSmsBody}
         onRemoveSms={() => setAttachedSmsBody(null)}
         initialAmountBlank={isSmsAdd && smsCandidate?.amountMinor == null}

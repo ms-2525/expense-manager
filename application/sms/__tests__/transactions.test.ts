@@ -34,7 +34,7 @@ describe('buildSmsTransactionSeed', () => {
 });
 
 describe('buildSmsAddHandoff', () => {
-  it('carries parse cautions alongside the transaction seed', () => {
+  it('builds a transaction seed for the Add form', () => {
     const candidate = baseCandidate({
       possibleDuplicate: true,
       transactionDate: '2026-08-01',
@@ -42,10 +42,5 @@ describe('buildSmsAddHandoff', () => {
     });
     const handoff = buildSmsAddHandoff({ candidate });
     expect(handoff.transactionSeed.expenseAmountMinor).toBe(12_900);
-    expect(handoff.parseCautions.map((c) => c.kind)).toEqual([
-      'possibleDuplicate',
-      'dateSourceMessage',
-      'dateFarFromReceived',
-    ]);
   });
 });

@@ -8,7 +8,6 @@ describe('accountLedgerHeaderActionFlags', () => {
       showAdd: false,
       showSms: false,
       showSearch: true,
-      showCards: false,
     });
   });
 
@@ -19,35 +18,6 @@ describe('accountLedgerHeaderActionFlags', () => {
       showAdd: true,
       showSms: true,
       showSearch: true,
-      showCards: false,
-    });
-  });
-
-  it('shows Cards for credit-card accounts', () => {
-    expect(
-      accountLedgerHeaderActionFlags({
-        allowAddTransaction: true,
-        isCreditCard: true,
-      }),
-    ).toEqual({
-      showAdd: true,
-      showSms: true,
-      showSearch: true,
-      showCards: true,
-    });
-  });
-
-  it('hides Cards on read-only CC statement (create affordances off)', () => {
-    expect(
-      accountLedgerHeaderActionFlags({
-        allowAddTransaction: false,
-        isCreditCard: true,
-      }),
-    ).toEqual({
-      showAdd: false,
-      showSms: false,
-      showSearch: true,
-      showCards: false,
     });
   });
 });

@@ -41,6 +41,7 @@ import {
   scopeFor,
 } from './masterResolve';
 import { parseImportDateCell } from './parseImportDate';
+import { parseImportTimeCell } from './parseImportTime';
 import type {
   ImportMasterContext,
   ImportRowError,
@@ -214,6 +215,20 @@ export function validateImport(
         e instanceof DateFormatError || e instanceof Error
           ? e.message
           : 'Invalid date.',
+      );
+    }
+
+    let transactionTime: string | null = null;
+    try {
+      transactionTime = parseImportTimeCell(get(rawRow, 'Time'));
+    } catch (e) {
+      pushError(
+        errors,
+        excelRow,
+        'Time',
+        e instanceof DateFormatError || e instanceof Error
+          ? e.message
+          : 'Invalid time.',
       );
     }
 
@@ -583,6 +598,7 @@ export function validateImport(
       fileRowIndex: index,
       excelRow,
       transactionDate,
+      transactionTime,
       type,
       incomeAmountMinor,
       expenseAmountMinor,

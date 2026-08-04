@@ -298,6 +298,7 @@ export const space = {
   2: 2,
   3: 3,
   4: 4,
+  5: 5,
   6: 6,
   8: 8,
   10: 10,
@@ -370,8 +371,9 @@ export const layout = {
    * Equal gap on both sides of a page title in the header bar:
    * back control → title, and title → trailing actions.
    * Title shrinks to fit inside the remaining middle width.
+   * Applied via HeaderBackButton margin + headerRightContainerStyle.
    */
-  headerTitleSideGap: space[10],
+  headerTitleSideGap: space[5],
   /** Width of calendar/clock wells on DateField + TimeField. */
   fieldAffordanceWidth: 42,
   /** Horizontal padding inside form field value areas. */

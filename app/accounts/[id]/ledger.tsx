@@ -4,7 +4,7 @@
  * same animation as Home → this hub).
  */
 
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialIcons } from '@expo/vector-icons';
 import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import {
@@ -37,7 +37,7 @@ import {
   useAccountLedgerHeaderActions,
 } from '@/ui/accounts/accountLedgerChrome';
 import { useAccountLedgerData } from '@/ui/accounts/useAccountLedgerData';
-import { Button } from '@/ui/components/Button';
+import { HEADER_ICON_PRESSED_OPACITY } from '@/ui/components/AppHeader';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { LedgerPeriodTotalsRow } from '@/ui/components/LedgerPeriodTotalsRow';
 import { LedgerScrollToTop } from '@/ui/components/LedgerScrollToTop';
@@ -58,6 +58,8 @@ import {
 } from '@/ui/theme/tokens';
 
 const SCROLL_TOP_THRESHOLD = 120;
+/** Same diameter as header Add / Search (`HeaderIconButton`). */
+const RECENT_BTN_SIZE = space[40];
 
 export default function AccountLedgerMonthsHubScreen() {
   const router = useRouter();
@@ -76,9 +78,7 @@ export default function AccountLedgerMonthsHubScreen() {
     scrollToOffset?: (opts: { offset: number; animated?: boolean }) => void;
   } | null>(null);
 
-  useAccountLedgerHeaderActions(id ?? data.ledger?.account.id, {
-    isCreditCard: data.ledger?.account.isCreditCard,
-  });
+  useAccountLedgerHeaderActions(id ?? data.ledger?.account.id);
 
   useFocusEffect(
     useCallback(() => {
@@ -272,14 +272,24 @@ export default function AccountLedgerMonthsHubScreen() {
             ) : (
               <View style={styles.fyBarSpacer} />
             )}
-            <Button
-              label="Recent"
+            <AppPressable
+              accessibilityRole="button"
               accessibilityLabel="Show recent transactions"
-              variant="secondary"
-              compact
               onPress={openRecent}
-              style={styles.recentBtn}
-            />
+              hitSlop={8}
+              style={({ pressed }) => [
+                styles.recentBtn,
+                pressed && styles.recentBtnPressed,
+              ]}
+            >
+              <View style={styles.recentBtnRing} pointerEvents="none">
+                <MaterialIcons
+                  name="history"
+                  size={22}
+                  color={colors.primaryBright}
+                />
+              </View>
+            </AppPressable>
           </View>
           <View style={styles.hubDivider} />
         </>
@@ -403,7 +413,26 @@ const styles = StyleSheet.create({
     gap: space[8],
     marginBottom: space[12],
   },
-  recentBtn: { flexShrink: 0 },
+  recentBtn: {
+    flexShrink: 0,
+    width: RECENT_BTN_SIZE,
+    height: RECENT_BTN_SIZE,
+    borderRadius: RECENT_BTN_SIZE / 2,
+    overflow: 'visible',
+  },
+  recentBtnPressed: {
+    opacity: HEADER_ICON_PRESSED_OPACITY,
+  },
+  recentBtnRing: {
+    width: RECENT_BTN_SIZE,
+    height: RECENT_BTN_SIZE,
+    borderRadius: RECENT_BTN_SIZE / 2,
+    borderWidth: 1,
+    borderColor: colors.primaryBright,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   fyBar: {
     flex: 1,
     minWidth: 0,

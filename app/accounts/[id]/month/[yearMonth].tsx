@@ -2,11 +2,16 @@
  * Per-account month ledger — native stack push from months hub (same as Home → hub).
  */
 
-import { useLocalSearchParams } from 'expo-router';
-import { useMemo } from 'react';
+import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
 
 import { formatIsoForDisplay } from '@/domain/dates';
 import { formatMoneyMinor } from '@/domain/money';
+import {
+  accountNoteHasContent,
+  openAppDatabase,
+} from '@/storage/local';
+import { useDataMode } from '@/storage/mode/DataModeContext';
 import {
   AccountLedgerTxnListScreen,
 } from '@/ui/accounts/AccountLedgerTxnListScreen';
@@ -25,6 +30,8 @@ import {
 import { useStackPathTitle } from '@/ui/navigation/useStackPathTitle';
 
 export default function AccountMonthLedgerScreen() {
+  const router = useRouter();
+  const { userId } = useDataMode();
   const { id, yearMonth: yearMonthParam } = useLocalSearchParams<{
     id: string;
     yearMonth: string;
@@ -34,6 +41,22 @@ export default function AccountMonthLedgerScreen() {
     : yearMonthParam;
 
   const data = useAccountLedgerData(id);
+  const [hasNotes, setHasNotes] = useState(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!userId || !id) return;
+      void (async () => {
+        const db = await openAppDatabase();
+        setHasNotes(await accountNoteHasContent(db, userId, id));
+      })();
+    }, [userId, id]),
+  );
+
+  const openNotes = useCallback(() => {
+    if (!id) return;
+    router.push(`/accounts/${id}/notes` as Href);
+  }, [id, router]);
 
   const lines = useMemo(() => {
     if (!yearMonth) return [];
@@ -98,6 +121,8 @@ export default function AccountMonthLedgerScreen() {
       headerBalance={headerBalance}
       lastTxnDateLabel={lastTxnDateLabel}
       lastTxnReconciled={monthLastTxn?.isReconciled === true}
+      hasNotes={hasNotes}
+      onNotesPress={openNotes}
     />
   );
 }

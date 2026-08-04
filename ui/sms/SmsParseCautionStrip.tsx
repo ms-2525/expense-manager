@@ -98,9 +98,11 @@ const styles = StyleSheet.create({
     color: colors.btnWarningLabel,
   },
   labelMessage: {
+    fontSize: fontSize.base,
     color: colors.primaryBright,
   },
   labelArrival: {
+    fontSize: fontSize.base,
     color: colors.textMuted,
   },
   labelNeutral: {

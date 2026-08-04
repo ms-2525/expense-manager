@@ -57,6 +57,7 @@ import { AmountCalculator } from '@/ui/components/AmountCalculator';
 import { AppPressable } from '@/ui/components/AppPressable';
 import { payeeLabelForType } from '@/ui/components/buildTransactionInput';
 import { DateField } from '@/ui/components/DateField';
+import { RelativeDayHint } from '@/ui/components/RelativeDayHint';
 import { resolveAccountEmoji } from '@/ui/components/EmojiIcon';
 import { FieldLabel } from '@/ui/components/FieldLabel';
 import {
@@ -649,6 +650,11 @@ export function RecurringTemplateForm({
             currencySymbol={currencySymbol}
             dateFieldLabel="Start"
             dateLabel={startDateLabel}
+            dateLabelHint={
+              values.startDate ? (
+                <RelativeDayHint iso={values.startDate} />
+              ) : undefined
+            }
             timeLabel={timeLabel}
             accountLabel={accountLabel}
             accountEmoji={accountEmoji}
