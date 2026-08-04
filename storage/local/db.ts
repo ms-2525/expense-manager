@@ -206,18 +206,15 @@ async function runMigrations(db: AppDatabase): Promise<void> {
   }
 
   if (version < 21) {
-    const cols = await tableColumnsLocal(db, 'sms_helper_settings');
-    if (!cols.includes('parsing_enabled')) {
-      await db.execAsync(
-        `ALTER TABLE sms_helper_settings ADD COLUMN parsing_enabled INTEGER NOT NULL DEFAULT 0`,
-      );
-    }
-    if (!cols.includes('live_notifications_enabled')) {
-      await db.execAsync(
-        `ALTER TABLE sms_helper_settings ADD COLUMN live_notifications_enabled INTEGER NOT NULL DEFAULT 0`,
-      );
-    }
+    await migrateSmsHelperFeatureToggleColumns(db);
     version = 21;
+  }
+
+  if (version < 22) {
+    // Repair DBs that recorded schema v21 before the ALTER existed
+    // (CREATE IF NOT EXISTS does not add columns to existing tables).
+    await migrateSmsHelperFeatureToggleColumns(db);
+    version = 22;
   }
 
   if (!row || row.version < SCHEMA_VERSION) {
@@ -225,6 +222,26 @@ async function runMigrations(db: AppDatabase): Promise<void> {
       'INSERT OR REPLACE INTO schema_migrations (version, applied_at) VALUES (?, ?)',
       SCHEMA_VERSION,
       new Date().toISOString(),
+    );
+  }
+}
+
+/**
+ * v21/v22: SMS Helper parsing + live notification toggles (default Off).
+ * Idempotent — safe when CREATE TABLE already included the columns.
+ */
+async function migrateSmsHelperFeatureToggleColumns(
+  db: AppDatabase,
+): Promise<void> {
+  const cols = await tableColumnsLocal(db, 'sms_helper_settings');
+  if (!cols.includes('parsing_enabled')) {
+    await db.execAsync(
+      `ALTER TABLE sms_helper_settings ADD COLUMN parsing_enabled INTEGER NOT NULL DEFAULT 0`,
+    );
+  }
+  if (!cols.includes('live_notifications_enabled')) {
+    await db.execAsync(
+      `ALTER TABLE sms_helper_settings ADD COLUMN live_notifications_enabled INTEGER NOT NULL DEFAULT 0`,
     );
   }
 }

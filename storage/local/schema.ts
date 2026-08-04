@@ -33,8 +33,10 @@ export const DATABASE_NAME = 'expense_manager.db';
  * v20: recurring_templates.transaction_time (optional HH:mm stamp for
  *     Accept / catch-up posts; schedule stay date-only)
  * v21: sms_helper_settings parsing_enabled + live_notifications_enabled (default Off)
+ * v22: repair — add parsing/live columns when v21 was stamped without ALTER
+ *     (notes commit bumped SCHEMA_VERSION + CREATE only; existing DBs skipped v21)
  */
-export const SCHEMA_VERSION = 21;
+export const SCHEMA_VERSION = 22;
 
 export const PHASE_A_TABLES = [
   'user_profile',
