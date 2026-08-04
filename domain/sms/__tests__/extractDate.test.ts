@@ -109,6 +109,36 @@ describe('extractTransactionDate', () => {
     });
   });
 
+  describe('comma or semicolon before time', () => {
+    it('parses dd-MM-yy, HH:mm:ss with comma', () => {
+      fromMessage('txn 02-08-26, 22:44:58 debited', '2026-08-02', '22:44');
+    });
+
+    it('parses dd-MM-yy; HH:mm:ss with semicolon', () => {
+      fromMessage('txn 02-08-26; 22:44:58 debited', '2026-08-02', '22:44');
+    });
+
+    it('parses spaced comma separator', () => {
+      fromMessage('txn 02-08-26 , 22:44:58 debited', '2026-08-02', '22:44');
+    });
+
+    it('parses spaced semicolon separator', () => {
+      fromMessage('txn 02-08-26 ; 22:44:58 debited', '2026-08-02', '22:44');
+    });
+
+    it('parses 12h after comma', () => {
+      fromMessage('txn 02-08-26, 10:44 PM debited', '2026-08-02', '22:44');
+    });
+
+    it('parses 12h after semicolon', () => {
+      fromMessage('txn 02-08-26; 10:44 PM debited', '2026-08-02', '22:44');
+    });
+
+    it('leaves time blank when date has no parseable time (no received backfill)', () => {
+      fromMessage('txn 02-08-26 debited', '2026-08-02', null);
+    });
+  });
+
   describe('fallback to receivedAt', () => {
     it('uses received local date and time when no date in SMS', () => {
       const receivedAt = localReceivedIso('2026-08-01', '14:30');

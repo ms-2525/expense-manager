@@ -26,9 +26,9 @@ import { parseTimeToHm } from '@/domain/dates/transactionTime';
 
 const PARSE_REF = new Date(2000, 0, 1, 12, 0, 0, 0);
 
-/** Optional trailing clock time after the date token (space-separated). */
+/** Optional trailing clock time after the date token (space, comma, or semicolon). */
 const TIME_CAPTURE =
-  '(?:\\s+(' +
+  '(?:(?:\\s+|\\s*[,;]\\s*)(' +
   '\\d{1,2}:\\d{2}\\s*[AaPp]\\.?\\s*\\.?\\s*[Mm]\\.?' +
   '|\\d{1,2}:\\d{2}(?::\\d{2})?' +
   '))?';

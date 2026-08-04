@@ -34,6 +34,8 @@ export const SMS_DATE_FORMAT_GROUPS: readonly SmsDateFormatGroup[] = [
     title: 'With time → stored as HH:mm',
     examples: [
       '01-01-2026 14:30',
+      '01-01-26, 14:30:45',
+      '01-01-26; 2:30 PM',
       '01 Jan 2026 2:30 PM',
       '2026-01-01T14:30:45+05:30',
     ],
@@ -82,6 +84,21 @@ export const SMS_DATE_FORMAT_CATALOG: readonly {
   { format: 'dMMMyyyy', example: '1Jan2026' },
   { format: 'dd-MM-yyyy HH:mm', example: '01-01-2026 14:30', expectTime: '14:30' },
   { format: 'dd-MM-yy HH:mm', example: '01-01-26 14:30', expectTime: '14:30' },
+  {
+    format: 'dd-MM-yy, HH:mm:ss',
+    example: '01-01-26, 14:30:45',
+    expectTime: '14:30',
+  },
+  {
+    format: 'dd-MM-yy; HH:mm:ss',
+    example: '01-01-26; 14:30:45',
+    expectTime: '14:30',
+  },
+  {
+    format: 'dd-MM-yy, h:mm a',
+    example: '01-01-26, 2:30 PM',
+    expectTime: '14:30',
+  },
   { format: 'dd/MM/yyyy HH:mm', example: '01/01/2026 14:30', expectTime: '14:30' },
   { format: 'dd.MM.yyyy HH:mm', example: '01.01.2026 14:30', expectTime: '14:30' },
   { format: 'dd-MMM-yyyy HH:mm', example: '01-Jan-2026 14:30', expectTime: '14:30' },
