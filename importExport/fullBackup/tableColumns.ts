@@ -223,6 +223,8 @@ export const TABLE_COLUMNS: Record<BackupTableKey, readonly string[]> = {
     'merchant_keywords_json',
     'balance_keywords_json',
     'exclude_account_numbers_json',
+    'parsing_enabled',
+    'live_notifications_enabled',
     'updated_at',
   ],
   sms_account_keywords: [

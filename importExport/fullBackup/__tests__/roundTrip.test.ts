@@ -243,6 +243,8 @@ describe('serializeBackup → commitRestore round-trip', () => {
           merchant_keywords_json: '[]',
           balance_keywords_json: '[]',
           exclude_account_numbers_json: '[]',
+          parsing_enabled: 1,
+          live_notifications_enabled: 0,
           updated_at: 't',
         },
       ],
@@ -335,6 +337,8 @@ describe('serializeBackup → commitRestore round-trip', () => {
     expect(store.user_profile![0]!.next_display_txn_seq).toBe(2);
     expect(store.user_profile![0]!.group_accounts_by_type).toBe(1);
     expect(store.sms_helper_settings).toHaveLength(1);
+    expect(store.sms_helper_settings![0]!.parsing_enabled).toBe(1);
+    expect(store.sms_helper_settings![0]!.live_notifications_enabled).toBe(0);
     // SMS Cancel/Added memory restored from backup (not wiped).
     expect(store.sms_fingerprint_state).toHaveLength(1);
     expect(store.sms_fingerprint_state![0]!.fingerprint).toBe('x');
