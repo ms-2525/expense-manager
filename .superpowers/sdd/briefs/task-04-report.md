@@ -37,6 +37,29 @@ Not touched: `package.json`, `package-lock.json`, `domain/sms/keywordGate.ts`.
 - **No dialog:** Auto path bypasses `useSmsRescan` / `SmsRescanDialog` entirely.
 - **syncInFlight:** Rapid edits while sync runs may skip a redundant catch-up (same guard as foreground catch-up); final state consistent after last completed refresh.
 
+## Review fix — pendingCatchUp coalescing
+
+**Finding:** `syncInFlight` caused overlapping `refreshCatchUp` calls to no-op; rapid keyword edits during in-flight catch-up could skip the second refresh.
+
+**Fix (`ui/sms/SmsProvider.tsx`):**
+- Added `pendingCatchUp` ref.
+- When `refreshCatchUp` is called while `syncInFlight`, set `pendingCatchUp` instead of returning silently.
+- In `refreshCatchUp` / `refreshFullRescan` `finally`, if `pendingCatchUp` is set, clear it and re-invoke `refreshCatchUp` once.
+
+Soft/Hard parsing gates and manual rescan entry points unchanged.
+
+### Verification
+
+```
+npm run typecheck
+```
+Exit 0 — clean.
+
+```
+npm test -- ui/sms/__tests__/catchUpCoalescing.test.ts application/sms/__tests__/sync.test.ts
+```
+**7 passed** (3 coalescing + 4 sync).
+
 ## Concerns
 
 1. **Parsing Off:** `refreshCatchUp` no-ops when parsing disabled (clears inbox). Keyword edits while parsing Off persist but inbox stays empty until parsing On — consistent with Task 03.

@@ -147,6 +147,8 @@ export function SmsProvider({ children }: { children: ReactNode }) {
   const refreshInFlight = useRef<Promise<void> | null>(null);
   const recheckInFlight = useRef(false);
   const syncInFlight = useRef(false);
+  /** Keyword / foreground catch-up requested while syncInFlight — rerun once after current sync. */
+  const pendingCatchUp = useRef(false);
   /** Stable live-handler deps — avoid re-subscribing the SMS listener on every context refresh. */
   const parseContextRef = useRef(parseContext);
   parseContextRef.current = parseContext;
@@ -236,7 +238,10 @@ export function SmsProvider({ children }: { children: ReactNode }) {
       setCandidates([]);
       return;
     }
-    if (syncInFlight.current) return;
+    if (syncInFlight.current) {
+      pendingCatchUp.current = true;
+      return;
+    }
     syncInFlight.current = true;
     setSyncing(true);
     try {
@@ -255,6 +260,10 @@ export function SmsProvider({ children }: { children: ReactNode }) {
     } finally {
       setSyncing(false);
       syncInFlight.current = false;
+      if (pendingCatchUp.current) {
+        pendingCatchUp.current = false;
+        void refreshCatchUp();
+      }
     }
   }, [userId, featureAvailable, permissionStatus, loadSyncState]);
 
@@ -285,8 +294,12 @@ export function SmsProvider({ children }: { children: ReactNode }) {
     } finally {
       setSyncing(false);
       syncInFlight.current = false;
+      if (pendingCatchUp.current) {
+        pendingCatchUp.current = false;
+        void refreshCatchUp();
+      }
     }
-  }, [userId, featureAvailable, permissionStatus, loadSyncState]);
+  }, [userId, featureAvailable, permissionStatus, loadSyncState, refreshCatchUp]);
 
   const handleLiveMessage = useCallback(
     async (message: CapturedSmsMessage) => {
