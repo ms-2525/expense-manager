@@ -33,6 +33,9 @@ import {
   type AmountDisplayFormat,
 } from '@/domain/money';
 import {
+  formatTagLabel,
+} from '@/domain/tags';
+import {
   countActiveFilterGroups,
   emptyTransactionSearchFilters,
   matchesTransactionSearch,
@@ -43,12 +46,14 @@ import {
   listAccounts,
   listAllSubcategories,
   listCategories,
-  listGlobalRecentTransactions,
   listLinkParticipantIds,
   listPayees,
   listPaymentModes,
+  listTags,
   listTransactionIdsWithAttachments,
+  listTransactionsForSearch,
   openAppDatabase,
+  TRANSACTION_SEARCH_POOL_LIMIT,
   type GlobalRecentTransaction,
 } from '@/storage/local';
 import { getUserProfile } from '@/storage/local/profile';
@@ -79,7 +84,7 @@ import {
   space,
 } from '@/ui/theme/tokens';
 
-const POOL = 400;
+const POOL = TRANSACTION_SEARCH_POOL_LIMIT;
 
 /** Same line shape as Global Transactions tab (day sections + ledger card). */
 type GlobalLedgerLine = GlobalRecentTransaction & {
@@ -118,6 +123,7 @@ function toCandidate(row: GlobalRecentTransaction): TransactionSearchCandidate {
     linkedTransactionId: row.linkedTransactionId,
     isReconciled: row.isReconciled,
     status: row.status,
+    tagIds: row.tagIds,
   };
 }
 
@@ -157,6 +163,7 @@ export default function TransactionSearchScreen() {
   >([]);
   const [payees, setPayees] = useState<FilterChipOption[]>([]);
   const [paymentModes, setPaymentModes] = useState<FilterChipOption[]>([]);
+  const [tags, setTags] = useState<FilterChipOption[]>([]);
   const [currencySymbol, setCurrencySymbol] = useState('₹');
   const [amountDisplayFormat, setAmountDisplayFormat] =
     useState<AmountDisplayFormat>(DEFAULT_AMOUNT_DISPLAY_FORMAT);
@@ -185,6 +192,10 @@ export default function TransactionSearchScreen() {
     () => new Map(paymentModes.map((m) => [m.id, m])),
     [paymentModes],
   );
+  const tagById = useMemo(
+    () => new Map(tags.map((t) => [t.id, t])),
+    [tags],
+  );
 
   const load = useCallback(async () => {
     if (!userId) {
@@ -206,9 +217,13 @@ export default function TransactionSearchScreen() {
         subRows,
         payeeRows,
         modeRows,
+        tagRows,
       ] = await Promise.all([
         getUserProfile(db, userId),
-        listGlobalRecentTransactions(db, userId, { limit: POOL }),
+        listTransactionsForSearch(db, userId, {
+          accountId: preselectAccountId,
+          limit: POOL,
+        }),
         listLinkParticipantIds(db, userId),
         listTransactionIdsWithAttachments(db, userId),
         listAccounts(db, userId),
@@ -216,6 +231,7 @@ export default function TransactionSearchScreen() {
         listAllSubcategories(db, userId, { allAccounts: true }),
         listPayees(db, userId, { allAccounts: true }),
         listPaymentModes(db, userId, { allAccounts: true }),
+        listTags(db, userId, { allAccounts: true }),
       ]);
       if (profile) {
         setCurrencySymbol(profile.currencySymbol);
@@ -261,12 +277,18 @@ export default function TransactionSearchScreen() {
           emoji: resolveMasterEmoji(m.icon),
         })),
       );
+      setTags(
+        tagRows.map((t) => ({
+          id: t.id,
+          label: formatTagLabel(t.name),
+        })),
+      );
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not load search.');
     } finally {
       setLoading(false);
     }
-  }, [userId]);
+  }, [userId, preselectAccountId]);
 
   useFocusEffect(
     useCallback(() => {
@@ -303,6 +325,7 @@ export default function TransactionSearchScreen() {
         subcategoryById,
         payeeById,
         modeById,
+        tagById,
         currencySymbol,
         amountDisplayFormat,
         dateDisplayFormat,
@@ -314,6 +337,7 @@ export default function TransactionSearchScreen() {
       subcategoryById,
       payeeById,
       modeById,
+      tagById,
       currencySymbol,
       amountDisplayFormat,
       dateDisplayFormat,
@@ -491,6 +515,7 @@ export default function TransactionSearchScreen() {
         subcategories={subcategories}
         payees={payees}
         paymentModes={paymentModes}
+        tags={tags}
         dateDisplayFormat={dateDisplayFormat}
         amountDisplayFormat={amountDisplayFormat}
         currencySymbol={currencySymbol}

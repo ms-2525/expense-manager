@@ -7,6 +7,7 @@ import type { AnalysisLine } from '@/domain/analysis';
 import type { TransactionType } from '@/domain/transactions';
 
 import type { AppDatabase } from './db';
+import { listTransactionIdsWithAttachments } from './attachments';
 import { listLinkParticipantIds } from './linkParticipants';
 import {
   loadAccountMetaMap,
@@ -33,6 +34,9 @@ type TxRow = {
   payment_mode_id: string | null;
   payee_id: string | null;
   remarks: string | null;
+  cashback_percent_bp: number;
+  is_reconciled: number;
+  status: 'manual' | 'recurring' | 'sms' | 'excel_import';
 };
 
 /**
@@ -55,7 +59,8 @@ export async function listAnalysisLines(
     `SELECT id, user_id, transaction_date, transaction_time,
             type, income_amount_minor, expense_amount_minor, transfer_amount_minor,
             outflow_account_id, inflow_account_id,
-            category_id, subcategory_id, payment_mode_id, payee_id, remarks
+            category_id, subcategory_id, payment_mode_id, payee_id, remarks,
+            cashback_percent_bp, is_reconciled, status
      FROM transactions
      WHERE user_id = ?
        AND transaction_date >= ?
@@ -85,7 +90,7 @@ export async function listAnalysisLines(
     if (row.payee_id) payeeIds.add(row.payee_id);
   }
 
-  const [accountMap, catMap, subMap, modeMap, payeeMap, tagMap, linkIds] =
+  const [accountMap, catMap, subMap, modeMap, payeeMap, tagMap, linkIds, attachmentIds] =
     await Promise.all([
       loadAccountMetaMap(db, userId, [...accountIds]),
       loadCategoryNameIconMap(db, userId, [...catIds]),
@@ -98,6 +103,7 @@ export async function listAnalysisLines(
         rows.map((r) => r.id),
       ),
       listLinkParticipantIds(db, userId),
+      listTransactionIdsWithAttachments(db, userId),
     ]);
 
   const allTagIds = new Set<string>();
@@ -130,17 +136,22 @@ export async function listAnalysisLines(
     const subInfo = subId ? subMap.get(subId) : undefined;
     const txnTagIds = tagMap.get(row.id) ?? [];
 
+    const acctMeta = acctId ? accountMap.get(acctId) : undefined;
+    const counterMeta = counterId ? accountMap.get(counterId) : undefined;
+
     return {
       transactionId: row.id,
       transactionDate: row.transaction_date,
       type: row.type,
       amountMinor,
       accountId: acctId,
-      accountName: acctId ? (accountMap.get(acctId)?.name ?? null) : null,
+      accountName: acctMeta?.name ?? null,
+      accountIcon: acctMeta?.icon ?? null,
+      accountType: acctMeta?.type ?? null,
       counterAccountId: counterId,
-      counterAccountName: counterId
-        ? (accountMap.get(counterId)?.name ?? null)
-        : null,
+      counterAccountName: counterMeta?.name ?? null,
+      counterAccountIcon: counterMeta?.icon ?? null,
+      counterAccountType: counterMeta?.type ?? null,
       categoryId: catId,
       categoryName: catInfo?.name ?? null,
       categoryIcon: catInfo?.icon ?? null,
@@ -159,6 +170,10 @@ export async function listAnalysisLines(
         .filter((n): n is string => Boolean(n)),
       remarks: row.remarks ?? null,
       isLinked: linkIds.has(row.id),
+      isReconciled: row.is_reconciled === 1,
+      cashbackPercentBp: row.cashback_percent_bp ?? 0,
+      status: row.status,
+      hasAttachment: attachmentIds.has(row.id),
     };
   });
 }

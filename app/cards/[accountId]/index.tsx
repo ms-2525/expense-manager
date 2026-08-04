@@ -17,6 +17,7 @@ import { Screen } from '@/ui/components/Screen';
 import { resolveAccountEmoji } from '@/ui/components/EmojiIcon';
 import { CardsCycleCard } from '@/ui/cards/CardsCycleCard';
 import { useCardsDetail } from '@/ui/cards/useCreditCardStatus';
+import { accountEditHref } from '@/ui/navigation/accountRoutes';
 import { MotionView } from '@/ui/motion';
 import {
   colors,
@@ -69,7 +70,17 @@ export default function CardsDetailScreen() {
             Set billing cycle day and payment grace in account settings to see
             statements.
           </Text>
-          <Button label="Back to Cards" onPress={() => router.back()} />
+          {accountId ? (
+            <Button
+              label="Set billing details"
+              onPress={() => router.push(accountEditHref(accountId))}
+            />
+          ) : null}
+          <Button
+            label="Back to Cards"
+            variant="secondary"
+            onPress={() => router.back()}
+          />
         </View>
       ) : (
         <ScrollView

@@ -1,3 +1,7 @@
+import {
+  collectSmsParseCautions,
+  type SmsParseCaution,
+} from '@/domain/sms';
 import type { SmsCandidate } from '@/domain/sms';
 import type { Transaction, TransactionInput } from '@/storage/local';
 import type { AppDatabase } from '@/storage/local/db';
@@ -58,6 +62,19 @@ export type SmsFormSeed = {
   inboxAccountId?: string;
   transferMode?: boolean;
 };
+
+export type SmsAddHandoff = {
+  transactionSeed: ReturnType<typeof buildSmsTransactionSeed>;
+  parseCautions: SmsParseCaution[];
+};
+
+/** Transaction draft + parse cautions for the SMS Add path. */
+export function buildSmsAddHandoff(seed: SmsFormSeed): SmsAddHandoff {
+  return {
+    transactionSeed: buildSmsTransactionSeed(seed),
+    parseCautions: collectSmsParseCautions(seed.candidate),
+  };
+}
 
 export function buildSmsTransactionSeed(
   seed: SmsFormSeed,

@@ -1,5 +1,5 @@
 import type { SmsCandidate } from '@/domain/sms';
-import { buildSmsTransactionSeed } from '../transactions';
+import { buildSmsAddHandoff, buildSmsTransactionSeed } from '../transactions';
 
 function baseCandidate(
   overrides: Partial<SmsCandidate> = {},
@@ -30,5 +30,22 @@ describe('buildSmsTransactionSeed', () => {
       candidate: baseCandidate({ amountMinor: null }),
     });
     expect(seed.expenseAmountMinor).toBe(0);
+  });
+});
+
+describe('buildSmsAddHandoff', () => {
+  it('carries parse cautions alongside the transaction seed', () => {
+    const candidate = baseCandidate({
+      possibleDuplicate: true,
+      transactionDate: '2026-08-01',
+      receivedAt: '2026-08-05T10:00:00.000Z',
+    });
+    const handoff = buildSmsAddHandoff({ candidate });
+    expect(handoff.transactionSeed.expenseAmountMinor).toBe(12_900);
+    expect(handoff.parseCautions.map((c) => c.kind)).toEqual([
+      'possibleDuplicate',
+      'dateSourceMessage',
+      'dateFarFromReceived',
+    ]);
   });
 });

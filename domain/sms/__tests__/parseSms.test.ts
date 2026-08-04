@@ -223,6 +223,30 @@ describe('parseSmsMessage pipeline', () => {
     expect(added.reason).toBe('fingerprint_added');
   });
 
+  it('skips inbox dev id when only hash alias is cancelled (live enrich race)', () => {
+    const msg = {
+      body: FIXTURE_SMS.hdfcDebit,
+      receivedAt: '2026-08-01T10:00:00.000Z',
+      deviceSmsId: 'fp-test',
+      originatingAddress: '+91999',
+    };
+    const hashOnly = {
+      body: msg.body,
+      receivedAt: msg.receivedAt,
+      originatingAddress: msg.originatingAddress,
+    };
+    const hashFp = buildSmsFingerprint(hashOnly);
+    const outcome = parseSmsMessage({
+      ...baseInput,
+      message: msg,
+      fingerprintStates: { [hashFp]: 'cancelled' },
+    });
+    expect(outcome.kind).toBe('skip');
+    if (outcome.kind !== 'skip') return;
+    expect(outcome.reason).toBe('fingerprint_cancelled');
+    expect(outcome.fingerprint).toBe('dev:fp-test');
+  });
+
   it('flags possible duplicate with date + amount + account', () => {
     const outcome = parseSmsMessage({
       ...baseInput,

@@ -32,8 +32,12 @@ function line(overrides: Partial<AnalysisLine> = {}): AnalysisLine {
     amountMinor: 1000,
     accountId: 'a1',
     accountName: 'HDFC',
+    accountIcon: null,
+    accountType: 'Bank',
     counterAccountId: null,
     counterAccountName: null,
+    counterAccountIcon: null,
+    counterAccountType: null,
     categoryId: 'c1',
     categoryName: 'Food',
     categoryIcon: '🍽',
@@ -48,6 +52,10 @@ function line(overrides: Partial<AnalysisLine> = {}): AnalysisLine {
     tagNames: [],
     remarks: null,
     isLinked: false,
+    isReconciled: false,
+    cashbackPercentBp: 0,
+    status: 'manual',
+    hasAttachment: false,
     ...overrides,
   };
 }

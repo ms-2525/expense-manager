@@ -8,7 +8,7 @@ import { ActivityIndicator, Text, View } from 'react-native';
 
 import { asTransactionCopySeed } from '@/domain/transactions';
 import {
-  buildSmsTransactionSeed,
+  buildSmsAddHandoff,
   saveSmsTransaction,
 } from '@/application/sms';
 import type { SmsCandidate } from '@/domain/sms';
@@ -78,40 +78,43 @@ function smsCandidateToSeed(
   candidate: SmsCandidate,
   inboxAccountId: string | undefined,
   transferMode: boolean,
-): Transaction {
-  const partial = buildSmsTransactionSeed({
+): { transaction: Transaction; parseCautions: ReturnType<typeof buildSmsAddHandoff>['parseCautions'] } {
+  const { transactionSeed, parseCautions } = buildSmsAddHandoff({
     candidate,
     inboxAccountId,
     transferMode,
   });
   const now = new Date().toISOString();
   return {
-    id: `sms:${fingerprint}`,
-    userId: '',
-    displayId: '',
-    sortKey: 0,
-    type: partial.type,
-    transactionDate: partial.transactionDate,
-    transactionTime: partial.transactionTime,
-    incomeAmountMinor: partial.incomeAmountMinor,
-    expenseAmountMinor: partial.expenseAmountMinor,
-    transferAmountMinor: partial.transferAmountMinor,
-    outflowAccountId: partial.outflowAccountId,
-    inflowAccountId: partial.inflowAccountId,
-    categoryId: null,
-    subcategoryId: null,
-    paymentModeId: null,
-    payeeId: null,
-    remarks: null,
-    cashbackPercentBp: 0,
-    linkedTransactionId: null,
-    isReconciled: false,
-    status: partial.status,
-    smsBody: partial.smsBody,
-    recurringTemplateId: null,
-    createdAt: now,
-    updatedAt: now,
-    tagIds: [],
+    parseCautions,
+    transaction: {
+      id: `sms:${fingerprint}`,
+      userId: '',
+      displayId: '',
+      sortKey: 0,
+      type: transactionSeed.type,
+      transactionDate: transactionSeed.transactionDate,
+      transactionTime: transactionSeed.transactionTime,
+      incomeAmountMinor: transactionSeed.incomeAmountMinor,
+      expenseAmountMinor: transactionSeed.expenseAmountMinor,
+      transferAmountMinor: transactionSeed.transferAmountMinor,
+      outflowAccountId: transactionSeed.outflowAccountId,
+      inflowAccountId: transactionSeed.inflowAccountId,
+      categoryId: null,
+      subcategoryId: null,
+      paymentModeId: null,
+      payeeId: null,
+      remarks: null,
+      cashbackPercentBp: 0,
+      linkedTransactionId: null,
+      isReconciled: false,
+      status: transactionSeed.status,
+      smsBody: transactionSeed.smsBody,
+      recurringTemplateId: null,
+      createdAt: now,
+      updatedAt: now,
+      tagIds: [],
+    },
   };
 }
 
@@ -251,7 +254,7 @@ export default function NewTransactionScreen() {
     [catchUpCandidate],
   );
 
-  const smsSeed = useMemo(() => {
+  const smsHandoff = useMemo(() => {
     if (!isSmsAdd || !smsCandidate || !smsFingerprint) return null;
     return smsCandidateToSeed(
       smsFingerprint,
@@ -260,6 +263,9 @@ export default function NewTransactionScreen() {
       smsTransfer === '1',
     );
   }, [isSmsAdd, smsCandidate, smsFingerprint, accountId, smsTransfer]);
+
+  const smsSeed = smsHandoff?.transaction ?? null;
+  const smsParseCautions = smsHandoff?.parseCautions ?? [];
 
   const [attachedSmsBody, setAttachedSmsBody] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -456,6 +462,7 @@ export default function NewTransactionScreen() {
         amountDisplayFormat={amountDisplayFormat}
         // Copy / catch-up are independent — never carry refund link into the draft.
         linkedOriginal={isCopy || isCatchUpEdit || isSmsAdd ? null : linkedOriginal}
+        smsParseCautions={isSmsAdd ? smsParseCautions : undefined}
         attachedSmsBody={attachedSmsBody}
         onRemoveSms={() => setAttachedSmsBody(null)}
         initialAmountBlank={isSmsAdd && smsCandidate?.amountMinor == null}

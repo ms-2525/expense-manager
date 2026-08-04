@@ -108,7 +108,10 @@ export function AccountLedgerTxnListScreen({
   lineGroups,
 }: AccountLedgerTxnListScreenProps): ReactElement | null {
   const router = useRouter();
-  useAccountLedgerHeaderActions(accountId ?? ledger?.account.id);
+  useAccountLedgerHeaderActions(accountId ?? ledger?.account.id, {
+    allowAddTransaction,
+    isCreditCard: ledger?.account.isCreditCard,
+  });
 
   const [recentLimit, setRecentLimit] = useState(RECENT_TXN_PAGE_SIZE);
   const [showScrollTop, setShowScrollTop] = useState(false);

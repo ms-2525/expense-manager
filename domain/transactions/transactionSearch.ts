@@ -31,6 +31,8 @@ export type TransactionSearchCandidate = {
   linkedTransactionId: string | null;
   isReconciled: boolean;
   status: TransactionSearchStatus;
+  /** Tag ids on the row — used by tag filter multi-select. */
+  tagIds: string[];
 };
 
 export type LinkPresenceFilter = 'any' | 'has' | 'none';
@@ -53,6 +55,8 @@ export type TransactionSearchFilters = {
   reconciled: ReconciledFilter;
   /** Has file attachment(s) on the transaction. */
   attachmentPresence: AttachmentPresenceFilter;
+  /** Empty = any; otherwise OR across selected tag ids. */
+  tagIds: string[];
   /** Empty = any source; otherwise OR across selected statuses. */
   statuses: TransactionSearchStatus[];
 };
@@ -72,6 +76,7 @@ export function emptyTransactionSearchFilters(): TransactionSearchFilters {
     linkPresence: 'any',
     reconciled: 'any',
     attachmentPresence: 'any',
+    tagIds: [],
     statuses: [],
   };
 }
@@ -127,6 +132,7 @@ export function countActiveFilterGroups(
   if (filters.linkPresence !== 'any') n += 1;
   if (filters.reconciled !== 'any') n += 1;
   if (filters.attachmentPresence !== 'any') n += 1;
+  if (filters.tagIds.length > 0) n += 1;
   if (filters.statuses.length > 0) n += 1;
   return n;
 }
@@ -196,6 +202,14 @@ function idInList(id: string | null, ids: string[]): boolean {
   return ids.includes(id);
 }
 
+/** OR across selected tags — row must have at least one match. */
+function tagsMatch(rowTagIds: string[], filterTagIds: string[]): boolean {
+  if (filterTagIds.length === 0) return true;
+  if (rowTagIds.length === 0) return false;
+  const set = new Set(filterTagIds);
+  return rowTagIds.some((id) => set.has(id));
+}
+
 /**
  * @param linkParticipantIds Ids that either have an outbound link or are a link target.
  * @param attachmentTxnIds Ids that have at least one file attachment row.
@@ -259,6 +273,8 @@ export function matchesTransactionSearch(
     if (filters.attachmentPresence === 'has' && !hasAttachment) return false;
     if (filters.attachmentPresence === 'none' && hasAttachment) return false;
   }
+
+  if (!tagsMatch(row.tagIds, filters.tagIds)) return false;
 
   if (
     filters.statuses.length > 0 &&

@@ -46,7 +46,7 @@ export function formatSmsCandidateDate(
     dateDisplayFormat,
     { withWeekday: false },
   );
-  if (candidate.dateSource === 'received' && candidate.transactionTime) {
+  if (candidate.transactionTime) {
     const hm = candidate.transactionTime.slice(0, 5);
     const timeLabel = formatHmForDisplay(hm, timeDisplayFormat);
     return `${dateLabel} · ${timeLabel}`;

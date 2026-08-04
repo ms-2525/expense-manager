@@ -37,6 +37,7 @@ export function SmsInboxRowActions({
         delayLongPress={400}
         disabled={disabled}
         accessibilityLabel="Add transaction from SMS"
+        accessibilityHint="Long press to add as transfer"
         style={styles.flexBtn}
       />
     </LedgerCardActionFooter>

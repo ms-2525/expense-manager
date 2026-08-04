@@ -15,6 +15,8 @@ import {
 
 import type { AccountLedger } from '@/storage/local';
 import { moneyColorRoleForMinor, type MoneyColorRole } from '@/ui/presentation';
+import { accountLedgerHeaderActionFlags } from '@/ui/accounts/accountLedgerHeaderActions';
+import { accountCardsHref } from '@/ui/navigation/accountRoutes';
 import { HeaderIconButton } from '@/ui/components/AppHeader';
 import {
   EmojiIcon,
@@ -162,9 +164,15 @@ export function AccountNameChip({
 /** SMS + add + search — same on months hub, month ledger, recent. */
 export function useAccountLedgerHeaderActions(
   accountId: string | undefined,
+  options: { allowAddTransaction?: boolean; isCreditCard?: boolean } = {},
 ): void {
   const navigation = useNavigation();
   const router = useRouter();
+  const allowAddTransaction = options.allowAddTransaction !== false;
+  const flags = accountLedgerHeaderActionFlags({
+    allowAddTransaction,
+    isCreditCard: options.isCreditCard,
+  });
 
   const goAdd = useCallback(() => {
     if (!accountId) return;
@@ -177,7 +185,7 @@ export function useAccountLedgerHeaderActions(
     navigation.setOptions({
       headerRight: () => (
         <View style={styles.headerActions}>
-          {Platform.OS === 'android' ? (
+          {flags.showSms && Platform.OS === 'android' ? (
             <SmsHeaderIconButton
               accessibilityLabel="SMS inbox for this account"
               accountId={accountId}
@@ -189,25 +197,48 @@ export function useAccountLedgerHeaderActions(
               }}
             />
           ) : null}
-          <HeaderIconButton
-            icon="add-outline"
-            accessibilityLabel="Add transaction"
-            onPress={goAdd}
-          />
-          <HeaderIconButton
-            icon="search-outline"
-            accessibilityLabel="Search transactions"
-            onPress={() => {
-              if (!accountId) return;
-              router.push(
-                `/transactions/search?accountId=${encodeURIComponent(accountId)}` as Href,
-              );
-            }}
-          />
+          {flags.showAdd ? (
+            <HeaderIconButton
+              icon="add-outline"
+              accessibilityLabel="Add transaction"
+              onPress={goAdd}
+            />
+          ) : null}
+          {flags.showSearch ? (
+            <HeaderIconButton
+              icon="search-outline"
+              accessibilityLabel="Search transactions"
+              onPress={() => {
+                if (!accountId) return;
+                router.push(
+                  `/transactions/search?accountId=${encodeURIComponent(accountId)}` as Href,
+                );
+              }}
+            />
+          ) : null}
+          {flags.showCards ? (
+            <HeaderIconButton
+              icon="card-outline"
+              accessibilityLabel="Card statements"
+              onPress={() => {
+                if (!accountId) return;
+                router.push(accountCardsHref(accountId));
+              }}
+            />
+          ) : null}
         </View>
       ),
     });
-  }, [navigation, goAdd, accountId, router]);
+  }, [
+    navigation,
+    goAdd,
+    accountId,
+    router,
+    flags.showAdd,
+    flags.showSms,
+    flags.showSearch,
+    flags.showCards,
+  ]);
 }
 
 const styles = StyleSheet.create({

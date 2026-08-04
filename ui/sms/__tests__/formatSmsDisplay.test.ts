@@ -7,8 +7,13 @@ import {
 describe('formatSmsCandidateDate', () => {
   const base = {
     transactionDate: '2026-08-03',
-    transactionTime: '13:45:00' as string | null,
+    transactionTime: null as string | null,
     dateSource: 'message' as const,
+  };
+
+  const withTime = {
+    ...base,
+    transactionTime: '13:45:00' as string | null,
   };
 
   it('uses profile date format without weekday', () => {
@@ -17,21 +22,36 @@ describe('formatSmsCandidateDate', () => {
     expect(formatSmsCandidateDate(base, 'YYYY-MM-DD')).toBe('2026-08-03');
   });
 
+  it('appends profile time when transactionTime is set', () => {
+    expect(formatSmsCandidateDate(withTime, 'DD-MMM-YYYY', '24h')).toBe(
+      '03-Aug-2026 · 13:45',
+    );
+    expect(formatSmsCandidateDate(withTime, 'DD-MM-YYYY', '12h')).toBe(
+      '03-08-2026 · 1:45 PM',
+    );
+  });
+
   it('appends profile time when date came from received-at', () => {
     expect(
       formatSmsCandidateDate(
-        { ...base, dateSource: 'received' },
+        { ...withTime, dateSource: 'received' },
         'DD-MMM-YYYY',
         '24h',
       ),
     ).toBe('03-Aug-2026 · 13:45');
     expect(
       formatSmsCandidateDate(
-        { ...base, dateSource: 'received' },
+        { ...withTime, dateSource: 'received' },
         'DD-MM-YYYY',
         '12h',
       ),
     ).toBe('03-08-2026 · 1:45 PM');
+  });
+
+  it('shows message-embedded time for message date source', () => {
+    expect(
+      formatSmsCandidateDate(withTime, 'DD-MMM-YYYY', '24h'),
+    ).toBe('03-Aug-2026 · 13:45');
   });
 });
 

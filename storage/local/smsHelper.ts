@@ -469,6 +469,37 @@ export async function upsertSmsFingerprintCancelled(
   return upsertSmsFingerprint(db, userId, fingerprint, 'cancelled', null);
 }
 
+/**
+ * Move Cancel/Added state from a pre-enrich `hash:…` key to canonical `dev:…`.
+ * Called when live inbox enrich succeeds so Soft/Hard rescan shares one identity.
+ */
+export async function migrateSmsFingerprintState(
+  db: AppDatabase,
+  userId: string,
+  fromFingerprint: string,
+  toFingerprint: string,
+): Promise<void> {
+  if (fromFingerprint === toFingerprint) return;
+  const from = await getSmsFingerprint(db, userId, fromFingerprint);
+  if (!from) return;
+  const to = await getSmsFingerprint(db, userId, toFingerprint);
+  if (!to) {
+    await upsertSmsFingerprint(
+      db,
+      userId,
+      toFingerprint,
+      from.state,
+      from.transactionId,
+    );
+  }
+  await db.runAsync(
+    `DELETE FROM sms_fingerprint_state
+     WHERE user_id = ? AND fingerprint = ?`,
+    userId,
+    fromFingerprint,
+  );
+}
+
 export async function upsertSmsFingerprintAdded(
   db: AppDatabase,
   userId: string,

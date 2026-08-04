@@ -5,6 +5,8 @@ import { readDeviceSmsInbox } from '@/capture/android/smsInbox';
 import type { CapturedSmsMessage } from '@/capture/smsTypes';
 import {
   advanceSyncWatermark,
+  buildSmsFingerprint,
+  buildSmsHashFingerprint,
   FULL_RESCAN_DAYS,
   FULL_RESCAN_MAX_MESSAGES,
   type SmsCandidate,
@@ -13,6 +15,7 @@ import type { AppDatabase } from '@/storage/local/db';
 import {
   clearCancelledSmsFingerprints,
   getSmsSyncState,
+  migrateSmsFingerprintState,
   updateSmsSyncWatermark,
 } from '@/storage/local';
 import { parseCapturedMessages, selectMessagesForFullRescan } from './candidatePipeline';
@@ -103,6 +106,15 @@ export async function processLiveSms(
   message: CapturedSmsMessage,
 ): Promise<{ candidate: SmsCandidate | null; shouldNotify: boolean }> {
   const enriched = await enrichLiveSmsFromInbox(message);
+  if (enriched.deviceSmsId && !message.deviceSmsId) {
+    const hashFp = buildSmsHashFingerprint({
+      body: message.body,
+      receivedAt: message.receivedAt,
+      originatingAddress: message.originatingAddress,
+    });
+    const devFp = buildSmsFingerprint(enriched);
+    await migrateSmsFingerprintState(db, userId, hashFp, devFp);
+  }
   const ctx = await loadSmsParseContext(db, userId);
   const [candidate] = parseCapturedMessages([enriched], ctx);
   const sync = await getSmsSyncState(db, userId);

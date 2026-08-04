@@ -34,6 +34,7 @@ import { readAccountLedgerMemoryCache } from './accountLedgerMemoryCache';
 import { invalidatePaintsForAccounts } from './paintInvalidation';
 import {
   listAttachmentStorageKeysForTransaction,
+  listTransactionIdsWithAttachments,
   purgeAttachmentBytesByKeys,
 } from './attachments';
 import { getCategory } from './categories';
@@ -949,6 +950,8 @@ export type AccountLedgerLine = Transaction & {
   counterpartyAccountType: string | null;
   /** True when this row is a link child or a parent with children. */
   isLinked: boolean;
+  /** True when the txn has at least one file attachment row. */
+  hasAttachment: boolean;
 };
 
 export type AccountLedger = {
@@ -1133,7 +1136,7 @@ export async function getAccountLedger(
     if (other) counterpartyIds.add(other);
   }
 
-  const [catMap, subMap, modeMap, payeeMap, tagNameMap, counterpartyMetaMap, linkIds] =
+  const [catMap, subMap, modeMap, payeeMap, tagNameMap, counterpartyMetaMap, linkIds, attachmentTxnIds] =
     await Promise.all([
       loadCategoryNameIconMap(db, userId, catIds),
       loadSubcategoryNameIconMap(db, userId, subIds),
@@ -1142,6 +1145,7 @@ export async function getAccountLedger(
       loadTagNameMap(db, userId, allTagIds),
       loadAccountMetaMap(db, userId, [...counterpartyIds]),
       listLinkParticipantIds(db, userId),
+      listTransactionIdsWithAttachments(db, userId),
     ]);
 
   const lines: AccountLedgerLine[] = txs.map((t) => {
@@ -1182,6 +1186,7 @@ export async function getAccountLedger(
       counterpartyAccountIcon,
       counterpartyAccountType,
       isLinked: linkIds.has(t.id),
+      hasAttachment: attachmentTxnIds.has(t.id),
     };
   });
 
@@ -1457,6 +1462,8 @@ export type GlobalRecentTransaction = Transaction & {
   inflowAccountName: string | null;
   /** True when this row is a link child or a parent with children. */
   isLinked: boolean;
+  /** True when the txn has at least one file attachment row. */
+  hasAttachment: boolean;
 };
 
 const GLOBAL_RECENT_DEFAULT_LIMIT = 50;
@@ -1644,6 +1651,7 @@ export async function enrichTransactionsAsGlobalRecent(
     payeeMap,
     tagNameMap,
     linkIds,
+    attachmentTxnIds,
   ] = await Promise.all([
     loadAccountMetaMap(db, userId, [...accountIds]),
     loadCategoryNameIconMap(db, userId, [...catIds]),
@@ -1652,6 +1660,7 @@ export async function enrichTransactionsAsGlobalRecent(
     loadPayeeNameMap(db, userId, [...payeeIds]),
     loadTagNameMap(db, userId, [...allTagIds]),
     listLinkParticipantIds(db, userId),
+    listTransactionIdsWithAttachments(db, userId),
   ]);
 
   return transactions.map((tx) => {
@@ -1688,6 +1697,7 @@ export async function enrichTransactionsAsGlobalRecent(
         .filter((n): n is string => Boolean(n)),
       ...accounts,
       isLinked: linkIds.has(tx.id),
+      hasAttachment: attachmentTxnIds.has(tx.id),
     };
   });
 }
@@ -1695,6 +1705,7 @@ export async function enrichTransactionsAsGlobalRecent(
 /**
  * Recent transactions across all accounts (Transactions tab).
  * Reverse-chronological; optional limit with “load more” in UI.
+ * Cap stays at 200 — browse paging, not search (see {@link listTransactionsForSearch}).
  */
 export async function listGlobalRecentTransactions(
   db: AppDatabase,
@@ -1709,6 +1720,54 @@ export async function listGlobalRecentTransactions(
     userId,
     limit,
     offset,
+  );
+  if (rows.length === 0) return [];
+
+  const tagMap = await loadTagIdsForMany(
+    db,
+    userId,
+    rows.map((r) => r.id),
+  );
+  const transactions = rows.map((row) => mapRow(row, tagMap.get(row.id) ?? []));
+  return enrichTransactionsAsGlobalRecent(db, userId, transactions);
+}
+
+/**
+ * Documented search pool size. UI and storage must use the same constant —
+ * no silent clamp below what the search screen requests.
+ */
+export const TRANSACTION_SEARCH_POOL_LIMIT = 400;
+
+/** Clamp a requested search pool size to the documented max (min 1). */
+export function resolveSearchPoolLimit(requested?: number): number {
+  if (requested == null) return TRANSACTION_SEARCH_POOL_LIMIT;
+  return Math.max(1, Math.min(requested, TRANSACTION_SEARCH_POOL_LIMIT));
+}
+
+/**
+ * Search / filter pool (Home, Global, account doorway, link mode).
+ * Global: newest N rows (aligned with {@link TRANSACTION_SEARCH_POOL_LIMIT}).
+ * Account-scoped: full history for that account (not global-recent ∩ filter).
+ */
+export async function listTransactionsForSearch(
+  db: AppDatabase,
+  userId: string,
+  options: { accountId?: string; limit?: number } = {},
+): Promise<GlobalRecentTransaction[]> {
+  const accountId = options.accountId?.trim() || undefined;
+
+  if (accountId) {
+    const accountTxs = await listTransactionsForAccount(db, userId, accountId);
+    // listTransactionsForAccount is chronological; search UI expects newest first.
+    const newestFirst = [...accountTxs].reverse();
+    return enrichTransactionsAsGlobalRecent(db, userId, newestFirst);
+  }
+
+  const limit = resolveSearchPoolLimit(options.limit);
+  const rows = await db.getAllAsync<TxRow>(
+    `${TX_SELECT} WHERE user_id = ? ${TX_ORDER_RECENT} LIMIT ?`,
+    userId,
+    limit,
   );
   if (rows.length === 0) return [];
 

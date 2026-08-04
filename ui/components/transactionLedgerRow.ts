@@ -4,6 +4,7 @@
  */
 
 import { formatPercentLabel } from '@/domain/money';
+import { formatTagLabel } from '@/domain/tags';
 import type { TransactionType } from '@/domain/transactions';
 
 export type LedgerRowPresentation = {
@@ -13,6 +14,8 @@ export type LedgerRowPresentation = {
   payeeName?: string | null;
   paymentModeName?: string | null;
   cashbackPercentBp?: number | null;
+  /** Resolved tag names for compact pills on ledger cards. */
+  tagNames?: string[] | null;
   /** Account-ledger transfer perspective only (other account). */
   counterpartyAccountName?: string | null;
   counterpartyAccountIcon?: string | null;
@@ -23,8 +26,11 @@ export type LedgerRowPresentation = {
 export type LedgerPill = {
   key: string;
   label: string;
-  variant: 'payee' | 'mode' | 'cashback';
+  variant: 'payee' | 'mode' | 'cashback' | 'tag';
 };
+
+/** Max tag chips before a +N overflow pill (keeps cards readable). */
+export const MAX_LEDGER_TAG_PILLS = 2;
 
 export function ledgerKindLabel(
   type: TransactionType,
@@ -51,6 +57,29 @@ export function ledgerCategoryTitle(line: LedgerRowPresentation): string {
   return cat || sub;
 }
 
+function ledgerTagPills(tagNames: string[] | null | undefined): LedgerPill[] {
+  const names = (tagNames ?? [])
+    .map((name) => name.trim())
+    .filter((name) => name.length > 0);
+  if (names.length === 0) return [];
+
+  const visible = names.slice(0, MAX_LEDGER_TAG_PILLS);
+  const pills = visible.map((label, index) => ({
+    key: `tag:${label}:${index}`,
+    label: formatTagLabel(label),
+    variant: 'tag' as const,
+  }));
+  const overflow = names.length - visible.length;
+  if (overflow > 0) {
+    pills.push({
+      key: 'tag:overflow',
+      label: `+${overflow}`,
+      variant: 'tag',
+    });
+  }
+  return pills;
+}
+
 export function ledgerPills(line: LedgerRowPresentation): LedgerPill[] {
   const pills: LedgerPill[] = [];
   const payee = line.payeeName?.trim();
@@ -69,5 +98,6 @@ export function ledgerPills(line: LedgerRowPresentation): LedgerPill[] {
       variant: 'cashback',
     });
   }
+  pills.push(...ledgerTagPills(line.tagNames));
   return pills;
 }

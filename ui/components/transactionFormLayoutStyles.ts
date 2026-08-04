@@ -65,6 +65,10 @@ export const transactionFormLayoutStyles = StyleSheet.create({
     flexDirection: 'row',
     gap: space[8],
   },
+  smsCautionStrip: {
+    marginTop: space[8],
+    paddingHorizontal: space[4],
+  },
   typeChip: {
     flex: 1,
     minHeight: 40,

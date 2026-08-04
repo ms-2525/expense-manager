@@ -34,6 +34,7 @@ const base = (
   linkedTransactionId: null,
   isReconciled: false,
   status: 'manual',
+  tagIds: [],
   ...partial,
 });
 
@@ -322,6 +323,35 @@ describe('matchesTransactionSearch', () => {
         ids,
       ),
     ).toBe(false);
+  });
+
+  it('tag multi-select matches when row has any selected tag', () => {
+    const tagged = base({ tagIds: ['tag-food', 'tag-home'] });
+    const bare = base({ tagIds: [] });
+    expect(
+      matchesTransactionSearch(
+        tagged,
+        '',
+        filters({ tagIds: ['tag-food'] }),
+      ),
+    ).toBe(true);
+    expect(
+      matchesTransactionSearch(
+        tagged,
+        '',
+        filters({ tagIds: ['tag-travel'] }),
+      ),
+    ).toBe(false);
+    expect(
+      matchesTransactionSearch(
+        bare,
+        '',
+        filters({ tagIds: ['tag-food'] }),
+      ),
+    ).toBe(false);
+    expect(
+      matchesTransactionSearch(tagged, '', filters({ tagIds: [] })),
+    ).toBe(true);
   });
 
   it('status multi-select OR', () => {

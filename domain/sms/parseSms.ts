@@ -1,7 +1,10 @@
 import { isPossibleDuplicate } from './duplicate';
 import { extractAmountMinor } from './extractAmount';
 import { extractTransactionDate } from './extractDate';
-import { buildSmsFingerprint } from './fingerprint';
+import {
+  buildSmsFingerprint,
+  fingerprintStateForMessage,
+} from './fingerprint';
 import {
   bodyMatchesAnyKeyword,
   classifySmsType,
@@ -17,7 +20,7 @@ export function parseSmsMessage(input: ParseSmsInput): SmsParseOutcome {
   const { message, keywords, accounts, fingerprintStates = {} } = input;
   const fingerprint = buildSmsFingerprint(message);
 
-  const fpState = fingerprintStates[fingerprint];
+  const fpState = fingerprintStateForMessage(message, fingerprintStates);
   if (fpState === 'cancelled') {
     return { kind: 'skip', reason: 'fingerprint_cancelled', fingerprint };
   }

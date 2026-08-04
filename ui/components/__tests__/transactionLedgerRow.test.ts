@@ -101,4 +101,25 @@ describe('ledgerPills', () => {
   it('omits cashback when bp is zero', () => {
     expect(ledgerPills(line({ type: 'expense' }))).toEqual([]);
   });
+
+  it('includes tag pills when tag names are set', () => {
+    const pills = ledgerPills(
+      line({
+        type: 'expense',
+        tagNames: ['Personal', 'Tax'],
+      }),
+    );
+    expect(pills.map((p) => p.label)).toEqual(['#Personal', '#Tax']);
+    expect(pills.every((p) => p.variant === 'tag')).toBe(true);
+  });
+
+  it('caps tag pills with overflow chip', () => {
+    const pills = ledgerPills(
+      line({
+        type: 'expense',
+        tagNames: ['A', 'B', 'C', 'D'],
+      }),
+    );
+    expect(pills.map((p) => p.label)).toEqual(['#A', '#B', '+2']);
+  });
 });

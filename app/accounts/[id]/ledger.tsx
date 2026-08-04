@@ -67,7 +67,9 @@ export default function AccountLedgerMonthsHubScreen() {
     scrollToOffset?: (opts: { offset: number; animated?: boolean }) => void;
   } | null>(null);
 
-  useAccountLedgerHeaderActions(id ?? data.ledger?.account.id);
+  useAccountLedgerHeaderActions(id ?? data.ledger?.account.id, {
+    isCreditCard: data.ledger?.account.isCreditCard,
+  });
 
   const fyStartYears = useMemo(
     () =>

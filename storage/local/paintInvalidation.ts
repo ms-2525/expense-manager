@@ -11,6 +11,7 @@
  * - wipeAllLocalUserData (full local wipe)
  * - commitRestore (full backup replace)
  * - commitImport (Excel bulk transaction insert)
+ * - attachments.create / delete (hasAttachment on ledger / global paints)
  *
  * Each invalidate/clear bumps the paint generation epoch so in-flight
  * revalidates cannot write pre-write snapshots back into session paint.
@@ -66,6 +67,27 @@ export function invalidatePaintsForAccounts(
   invalidateAccountLedgerMemoryCache(userId, ids);
   invalidateHomeMoneyPaintCache(userId);
   invalidateCardsHubPaintCache(userId, ids);
+  invalidateGlobalRecentPaintCache(userId);
+}
+
+/**
+ * Attachment create/delete changes `hasAttachment` on ledger + global cards.
+ * Always drops Home + global recent; also drops account ledger paints when
+ * account ids are known (empty ids still clear list paints that show the mark).
+ */
+export function invalidatePaintsForAttachmentChange(
+  userId: string,
+  accountIds: readonly (string | null | undefined)[],
+): void {
+  if (!userId.trim()) return;
+
+  const ids = normalizeAccountIds(accountIds);
+  bumpPaintEpoch();
+  if (ids.length > 0) {
+    invalidateAccountLedgerMemoryCache(userId, ids);
+    invalidateCardsHubPaintCache(userId, ids);
+  }
+  invalidateHomeMoneyPaintCache(userId);
   invalidateGlobalRecentPaintCache(userId);
 }
 

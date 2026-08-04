@@ -12,6 +12,7 @@ import { z } from 'zod';
 import type { AppDatabase } from './dbWrite';
 import { runDbWrite, withDbTransaction } from './dbWrite';
 import { newId, nowIso } from './ids';
+import { invalidatePaintsForAttachmentChange } from './paintInvalidation';
 
 /** Relative path under documentDirectory — never a cloud URL. */
 export const ATTACHMENTS_DIR = 'attachments';
@@ -26,6 +27,25 @@ export function absoluteAttachmentUri(storageKey: string): string {
     throw new Error('No document directory available on this device.');
   }
   return `${base}${storageKey}`;
+}
+
+/** Account legs for paint invalidation after attachment create/delete. */
+async function accountIdsForTransaction(
+  db: AppDatabase,
+  userId: string,
+  transactionId: string,
+): Promise<(string | null)[]> {
+  const row = await db.getFirstAsync<{
+    outflow_account_id: string | null;
+    inflow_account_id: string | null;
+  }>(
+    `SELECT outflow_account_id, inflow_account_id
+     FROM transactions WHERE id = ? AND user_id = ?`,
+    transactionId,
+    userId,
+  );
+  if (!row) return [];
+  return [row.outflow_account_id, row.inflow_account_id];
 }
 
 export async function attachmentBytesExist(
@@ -214,6 +234,12 @@ export async function createAttachment(
   if (!created) {
     throw new Error('Attachment was not saved. Please try again.');
   }
+  const accountIds = await accountIdsForTransaction(
+    db,
+    userId,
+    parsed.transactionId,
+  );
+  invalidatePaintsForAttachmentChange(userId, accountIds);
   return created;
 }
 
@@ -247,6 +273,12 @@ export async function deleteAttachment(
   });
 
   await deleteAttachmentBytes(existing.storageKey);
+  const accountIds = await accountIdsForTransaction(
+    db,
+    userId,
+    existing.transactionId,
+  );
+  invalidatePaintsForAttachmentChange(userId, accountIds);
 }
 
 /**

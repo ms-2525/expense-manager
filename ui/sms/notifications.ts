@@ -1,7 +1,11 @@
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
-import { accountLabelForHome } from '@/domain/sms';
+import {
+  accountLabelForHome,
+  collectSmsParseCautions,
+  smsParseCautionSummary,
+} from '@/domain/sms';
 import type { SmsCandidate, SmsAccountChip } from '@/domain/sms';
 import type { DateDisplayFormat } from '@/domain/dates';
 import { DEFAULT_DATE_DISPLAY_FORMAT } from '@/domain/dates';
@@ -82,11 +86,17 @@ export function buildSmsNotificationContent(
       : account;
   const date = formatSmsCandidateDate(candidate, dateDisplayFormat);
   const summaryLine = `${amount} · ${accountPart} · ${date}`;
+  const cautionLine = smsParseCautionSummary(
+    collectSmsParseCautions(candidate),
+  );
+  const bodyParts = [summaryLine];
+  if (cautionLine) bodyParts.push(cautionLine);
+  bodyParts.push('', candidate.body);
   // Title stays short (amount only) so the shade always shows the money.
-  // Full summary + SMS wrap in the expandable body.
+  // Full summary + cautions + SMS wrap in the expandable body.
   return {
     title: amount,
-    body: `${summaryLine}\n\n${candidate.body}`,
+    body: bodyParts.join('\n'),
   };
 }
 

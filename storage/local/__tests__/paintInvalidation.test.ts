@@ -26,6 +26,7 @@ import { resetPaintEpochForTests } from '../paintEpoch';
 import {
   clearAllPaints,
   invalidatePaintsForAccounts,
+  invalidatePaintsForAttachmentChange,
 } from '../paintInvalidation';
 import type { AccountLedger } from '../transactions';
 
@@ -192,6 +193,24 @@ describe('paintInvalidation', () => {
     expect(readAccountLedgerMemoryCache('u1', 'to')).toBeNull();
     expect(readHomeMoneyPaintCache('u1')).toBeNull();
     expect(readCardsHubPaintCache('u1')).toBeNull();
+  });
+
+  it('invalidatePaintsForAttachmentChange drops global recent even with empty accounts', () => {
+    seedGlobal('u1');
+    seedHome('u1');
+    seedLedger('u1', 'a1');
+    invalidatePaintsForAttachmentChange('u1', []);
+    expect(readGlobalRecentPaintCache('u1')).toBeNull();
+    expect(readHomeMoneyPaintCache('u1')).toBeNull();
+    expect(readAccountLedgerMemoryCache('u1', 'a1')).not.toBeNull();
+  });
+
+  it('invalidatePaintsForAttachmentChange drops ledger paints for known accounts', () => {
+    seedLedger('u1', 'a1');
+    seedGlobal('u1');
+    invalidatePaintsForAttachmentChange('u1', ['a1']);
+    expect(readAccountLedgerMemoryCache('u1', 'a1')).toBeNull();
+    expect(readGlobalRecentPaintCache('u1')).toBeNull();
   });
 });
 

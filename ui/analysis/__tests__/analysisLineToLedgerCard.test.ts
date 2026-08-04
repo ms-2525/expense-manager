@@ -10,8 +10,12 @@ function line(overrides: Partial<AnalysisLine> = {}): AnalysisLine {
     amountMinor: 2500,
     accountId: 'a1',
     accountName: 'HDFC',
+    accountIcon: '🏦',
+    accountType: 'Bank',
     counterAccountId: null,
     counterAccountName: null,
+    counterAccountIcon: null,
+    counterAccountType: null,
     categoryId: 'c1',
     categoryName: 'Food',
     categoryIcon: '🍽',
@@ -22,10 +26,14 @@ function line(overrides: Partial<AnalysisLine> = {}): AnalysisLine {
     paymentModeName: 'UPI',
     payeeId: 'p1',
     payeeName: 'Cafe',
-    tagIds: [],
-    tagNames: [],
+    tagIds: ['tag-1'],
+    tagNames: ['Personal'],
     remarks: 'note',
     isLinked: false,
+    isReconciled: true,
+    cashbackPercentBp: 500,
+    status: 'sms',
+    hasAttachment: true,
     ...overrides,
   };
 }
@@ -34,11 +42,21 @@ describe('analysisLineToLedgerCard', () => {
   it('signs expenses negative and keeps category masters', () => {
     const card = analysisLineToLedgerCard(line());
     expect(card.amountMinor).toBe(-2500);
-    expect(card.line.deltaMinor).toBe(-2500);
-    expect(card.line.type).toBe('expense');
-    expect(card.line.categoryName).toBe('Food');
+    expect(card.type).toBe('expense');
+    expect(card.categoryName).toBe('Food');
     expect(card.accountLabel).toBe('HDFC');
-    expect(card.accountToLabel).toBeNull();
+    expect(card.inflowAccountName).toBeNull();
+  });
+
+  it('passes reconciled, cashback, status, tags, attachment, and account icons', () => {
+    const card = analysisLineToLedgerCard(line());
+    expect(card.isReconciled).toBe(true);
+    expect(card.cashbackPercentBp).toBe(500);
+    expect(card.status).toBe('sms');
+    expect(card.tagNames).toEqual(['Personal']);
+    expect(card.hasAttachment).toBe(true);
+    expect(card.accountIcon).toBe('🏦');
+    expect(card.accountType).toBe('Bank');
   });
 
   it('signs income positive', () => {
@@ -46,7 +64,6 @@ describe('analysisLineToLedgerCard', () => {
       line({ type: 'income', amountMinor: 10000, categoryName: 'Salary' }),
     );
     expect(card.amountMinor).toBe(10000);
-    expect(card.line.deltaMinor).toBe(10000);
   });
 
   it('maps transfers as path from → to without categories', () => {
@@ -55,19 +72,25 @@ describe('analysisLineToLedgerCard', () => {
         type: 'transfer',
         amountMinor: 5000,
         accountName: 'HDFC',
+        accountIcon: '🏦',
+        accountType: 'Bank',
         counterAccountId: 'a2',
         counterAccountName: 'Cash',
+        counterAccountIcon: '💵',
+        counterAccountType: 'Cash',
         categoryId: null,
         categoryName: null,
         subcategoryId: null,
         subcategoryName: null,
+        cashbackPercentBp: 0,
       }),
     );
     expect(card.amountMinor).toBe(5000);
-    expect(card.line.deltaMinor).toBe(-5000);
-    expect(card.line.categoryName).toBeNull();
+    expect(card.categoryName).toBeNull();
     expect(card.accountLabel).toBe('HDFC');
-    expect(card.accountToLabel).toBe('Cash');
-    expect(card.line.counterpartyAccountName).toBe('Cash');
+    expect(card.outflowAccountName).toBe('HDFC');
+    expect(card.inflowAccountName).toBe('Cash');
+    expect(card.accountToIcon).toBe('💵');
+    expect(card.accountToType).toBe('Cash');
   });
 });

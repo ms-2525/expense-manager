@@ -6,7 +6,7 @@ import { memo, useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { AppPressable } from '@/ui/components/AppPressable';
 
-import { accountLabelForHome, isMessageDateFarFromReceived } from '@/domain/sms';
+import { accountLabelForHome, collectSmsParseCautions, isMessageDateFarFromReceived } from '@/domain/sms';
 import type { SmsAccountChip, SmsCandidate } from '@/domain/sms';
 import type { DateDisplayFormat, TimeDisplayFormat } from '@/domain/dates';
 import {
@@ -20,6 +20,7 @@ import { Subtext } from '@/ui/components/Subtext';
 import { ledgerKindLabel } from '@/ui/components/transactionLedgerRow';
 import { moneyColorRoleForSigned } from '@/ui/presentation';
 import { SmsDateSourceBadge } from '@/ui/sms/SmsDateSourceBadge';
+import { SmsParseCautionStrip } from '@/ui/sms/SmsParseCautionStrip';
 import {
   formatSmsCandidateDate,
   formatSmsReceivedLine,
@@ -106,10 +107,7 @@ export const SmsCandidateCard = memo(function SmsCandidateCard({
     candidate.accountMatch.kind === 'unique' && account
       ? resolveAccountEmoji(account.icon, account.type)
       : null;
-  const pills: { key: string; label: string }[] = [];
-  if (candidate.possibleDuplicate) {
-    pills.push({ key: 'dup', label: 'Possible duplicate' });
-  }
+  const parseCautions = collectSmsParseCautions(candidate);
   const messageDateMismatch = isMessageDateFarFromReceived(candidate);
 
   return (
@@ -138,17 +136,10 @@ export const SmsCandidateCard = memo(function SmsCandidateCard({
               </View>
             ) : null}
           </View>
-          {pills.length > 0 ? (
-            <View style={styles.pillRow}>
-              {pills.map((pill) => (
-                <View key={pill.key} style={[styles.pill, styles.pillDup]}>
-                  <Text style={[styles.pillLabel, styles.pillLabelDup]} numberOfLines={1}>
-                    {pill.label}
-                  </Text>
-                </View>
-              ))}
-            </View>
-          ) : null}
+          <SmsParseCautionStrip
+            cautions={parseCautions}
+            excludeKinds={['dateSourceMessage', 'dateSourceReceived']}
+          />
           <Subtext
             style={styles.smsBody}
             numberOfLines={expanded ? undefined : 3}
@@ -273,31 +264,6 @@ const styles = StyleSheet.create({
     fontSize: fontSize['2xs'],
     color: colors.primaryBright,
     flexShrink: 1,
-  },
-  pillRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: space[4],
-    marginTop: space[2],
-  },
-  pill: {
-    borderRadius: radii.pill,
-    paddingHorizontal: space[8],
-    paddingVertical: 2,
-    maxWidth: '100%',
-    borderWidth: 1,
-  },
-  pillDup: {
-    backgroundColor: colors.accentPurpleSoft,
-    borderColor: 'rgba(192, 132, 252, 0.35)',
-  },
-  pillLabel: {
-    fontFamily: fonts.medium,
-    fontSize: fontSize.xs,
-    color: colors.textSoft,
-  },
-  pillLabelDup: {
-    color: colors.accentPurple,
   },
   smsBody: {
     marginTop: space[2],

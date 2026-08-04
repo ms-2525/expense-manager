@@ -65,6 +65,7 @@ export type TransactionFilterSheetProps = {
   subcategories: (FilterChipOption & { categoryId: string })[];
   payees: FilterChipOption[];
   paymentModes: FilterChipOption[];
+  tags: FilterChipOption[];
   dateDisplayFormat: DateDisplayFormat;
   amountDisplayFormat: AmountDisplayFormat;
   currencySymbol: string;
@@ -195,6 +196,7 @@ export function TransactionFilterSheet({
   subcategories,
   payees,
   paymentModes,
+  tags,
   dateDisplayFormat,
   amountDisplayFormat,
   currencySymbol,
@@ -485,6 +487,27 @@ export function TransactionFilterSheet({
             }
           />
         ))}
+      </View>
+
+      <SectionTitle
+        title="Tags"
+        hasValue={draft.tagIds.length > 0}
+        onClear={() => patch({ tagIds: [] })}
+      />
+      <View style={styles.chipRow}>
+        {tags.map((opt) => (
+          <Chip
+            key={opt.id}
+            label={opt.label}
+            selected={draft.tagIds.includes(opt.id)}
+            onPress={() =>
+              patch({ tagIds: toggleId(draft.tagIds, opt.id) })
+            }
+          />
+        ))}
+        {tags.length === 0 ? (
+          <Text style={styles.hint}>No tags</Text>
+        ) : null}
       </View>
 
       <SectionTitle

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import {
   ActivityIndicator,
   StyleSheet,
+  Text,
   View,
 } from 'react-native';
 
@@ -27,6 +28,7 @@ import { SmsRescanChooserDialog } from '@/ui/sms/SmsRescanChooserDialog';
 import { SmsSyncErrorBanner } from '@/ui/sms/SmsSyncErrorBanner';
 import { useSms } from '@/ui/sms/SmsProvider';
 import { useSmsRescan } from '@/ui/sms/useSmsRescan';
+import { smsHelperText } from '@/ui/sms/smsHelperStyles';
 import { colors, layout, space } from '@/ui/theme/tokens';
 
 type SmsInboxLine = SmsCandidate & {
@@ -240,6 +242,9 @@ export default function SmsInboxScreen() {
       <View style={styles.listHeader}>
         <SmsPermissionCallout variant="inbox" />
         <SmsSyncErrorBanner />
+        <Text style={styles.transferTip} accessibilityRole="text">
+          Long-press Add for transfer
+        </Text>
       </View>
     ),
     [],
@@ -363,6 +368,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: layout.screenHorizontalPadding,
     paddingTop: space[8],
     paddingBottom: space[4],
+  },
+  transferTip: {
+    ...smsHelperText.body,
+    marginTop: space[6],
+    textAlign: 'center',
   },
   listContent: {
     flexGrow: 1,

@@ -6,12 +6,14 @@ import { useLocalSearchParams } from 'expo-router';
 import { useMemo } from 'react';
 
 import { formatIsoForDisplay } from '@/domain/dates';
+import { formatMoneyMinor } from '@/domain/money';
 import {
   AccountLedgerTxnListScreen,
 } from '@/ui/accounts/AccountLedgerTxnListScreen';
 import {
   formatYearMonthLabel,
 } from '@/ui/accounts/accountLedgerChrome';
+import { closingBalanceMinorForMonth } from '@/ui/accounts/monthClosingBalance';
 import {
   monthLinesNewest,
   useAccountLedgerData,
@@ -49,6 +51,25 @@ export default function AccountMonthLedgerScreen() {
     );
   }, [monthLastTxn, data.dateDisplayFormat]);
 
+  const headerBalance = useMemo(() => {
+    if (!yearMonth) return null;
+    const closingMinor = closingBalanceMinorForMonth(
+      data.monthSummaries,
+      yearMonth,
+    );
+    if (closingMinor == null) return null;
+    return formatMoneyMinor(
+      closingMinor,
+      data.currencySymbol,
+      data.amountDisplayFormat,
+    );
+  }, [
+    yearMonth,
+    data.monthSummaries,
+    data.currencySymbol,
+    data.amountDisplayFormat,
+  ]);
+
   const pathSegments = useMemo((): StackPathSegment[] => {
     const accountSeg = data.ledger?.account
       ? accountPathSegment(data.ledger.account)
@@ -74,7 +95,7 @@ export default function AccountMonthLedgerScreen() {
       dateDisplayFormat={data.dateDisplayFormat}
       amountDisplayFormat={data.amountDisplayFormat}
       currencySymbol={data.currencySymbol}
-      headerBalance={data.headerBalance}
+      headerBalance={headerBalance}
       lastTxnDateLabel={lastTxnDateLabel}
       lastTxnReconciled={monthLastTxn?.isReconciled === true}
     />

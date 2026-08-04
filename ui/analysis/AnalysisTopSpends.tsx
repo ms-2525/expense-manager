@@ -2,8 +2,8 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import type { AnalysisLine } from '@/domain/analysis';
 import type { AmountDisplayFormat } from '@/domain/money';
+import { GlobalTransactionLedgerCard } from '@/ui/components/GlobalTransactionLedgerCard';
 import { Subtext } from '@/ui/components/Subtext';
-import { TransactionLedgerCard } from '@/ui/components/TransactionLedgerCard';
 import { space, textStyles } from '@/ui/theme/tokens';
 
 import { analysisLineToLedgerCard } from './analysisLineToLedgerCard';
@@ -39,23 +39,16 @@ export function AnalysisTopSpends({
         <Subtext style={styles.empty}>No expenses in this period.</Subtext>
       ) : (
         <View style={styles.list}>
-          {spends.map((t) => {
-            const card = analysisLineToLedgerCard(t);
-            return (
-              <TransactionLedgerCard
-                key={t.transactionId}
-                applyScreenInset={false}
-                showRunningBalance={false}
-                line={card.line}
-                amountMinor={card.amountMinor}
-                currencySymbol={currencySymbol}
-                amountDisplayFormat={amountDisplayFormat}
-                accountLabel={card.accountLabel}
-                accountToLabel={card.accountToLabel}
-                onPress={() => onPressSpend(t)}
-              />
-            );
-          })}
+          {spends.map((t) => (
+            <GlobalTransactionLedgerCard
+              key={t.transactionId}
+              applyScreenInset={false}
+              item={analysisLineToLedgerCard(t)}
+              currencySymbol={currencySymbol}
+              amountDisplayFormat={amountDisplayFormat}
+              onPress={() => onPressSpend(t)}
+            />
+          ))}
         </View>
       )}
     </View>

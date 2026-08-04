@@ -5,11 +5,15 @@ import {
   getAccountLedger,
   getTransaction,
   listAccountCurrentBalances,
+  listGlobalRecentTransactions,
   listHomeAccountMoneyData,
   listLinkedChildren,
+  listTransactionsForSearch,
+  resolveSearchPoolLimit,
   searchTransactionsForLink,
   listTransactionsForAccount,
   setTransactionReconciled,
+  TRANSACTION_SEARCH_POOL_LIMIT,
   transactionInputSchema,
   updateTransaction,
   type TransactionInput,
@@ -815,6 +819,75 @@ describe('transactions CRUD', () => {
       query: original.displayId,
     });
     expect(hits.some((h) => h.id === original.id)).toBe(true);
+  });
+
+  it('resolveSearchPoolLimit aligns with TRANSACTION_SEARCH_POOL_LIMIT', () => {
+    expect(resolveSearchPoolLimit()).toBe(TRANSACTION_SEARCH_POOL_LIMIT);
+    expect(resolveSearchPoolLimit(TRANSACTION_SEARCH_POOL_LIMIT)).toBe(
+      TRANSACTION_SEARCH_POOL_LIMIT,
+    );
+    expect(resolveSearchPoolLimit(TRANSACTION_SEARCH_POOL_LIMIT + 100)).toBe(
+      TRANSACTION_SEARCH_POOL_LIMIT,
+    );
+    expect(resolveSearchPoolLimit(0)).toBe(1);
+  });
+
+  it('listTransactionsForSearch account scope includes older rows outside global recent', async () => {
+    const { db } = createMemoryDb();
+    const oldOnA = await createTransaction(
+      db,
+      'user-1',
+      expenseInput({
+        transactionDate: '2020-01-05',
+        outflowAccountId: 'acct-a',
+        expenseAmountMinor: 111,
+      }),
+    );
+    // Flood recent global list with another account so old acct-a falls off.
+    for (let i = 0; i < 210; i += 1) {
+      await createTransaction(
+        db,
+        'user-1',
+        expenseInput({
+          transactionDate: '2026-06-01',
+          outflowAccountId: 'acct-b',
+          expenseAmountMinor: 100 + (i % 50),
+        }),
+      );
+    }
+
+    const globalRecent = await listGlobalRecentTransactions(db, 'user-1', {
+      limit: 400,
+    });
+    expect(globalRecent.some((r) => r.id === oldOnA.id)).toBe(false);
+
+    const accountPool = await listTransactionsForSearch(db, 'user-1', {
+      accountId: 'acct-a',
+    });
+    expect(accountPool.some((r) => r.id === oldOnA.id)).toBe(true);
+  });
+
+  it('listTransactionsForSearch global pool honors documented limit (not 200 clamp)', async () => {
+    const { db } = createMemoryDb();
+    for (let i = 0; i < 250; i += 1) {
+      await createTransaction(
+        db,
+        'user-1',
+        expenseInput({
+          transactionDate: '2026-03-01',
+          expenseAmountMinor: 50 + (i % 40),
+        }),
+      );
+    }
+    const clampedBrowse = await listGlobalRecentTransactions(db, 'user-1', {
+      limit: 400,
+    });
+    expect(clampedBrowse.length).toBe(200);
+
+    const searchPool = await listTransactionsForSearch(db, 'user-1', {
+      limit: TRANSACTION_SEARCH_POOL_LIMIT,
+    });
+    expect(searchPool.length).toBe(250);
   });
 
   it('persists isReconciled on update', async () => {

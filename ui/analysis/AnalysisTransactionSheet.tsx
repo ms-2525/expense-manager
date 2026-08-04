@@ -3,8 +3,8 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { AnalysisLine } from '@/domain/analysis';
 import type { AmountDisplayFormat } from '@/domain/money';
 import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
+import { GlobalTransactionLedgerCard } from '@/ui/components/GlobalTransactionLedgerCard';
 import { selectSheetStyles } from '@/ui/components/selectSheetStyles';
-import { TransactionLedgerCard } from '@/ui/components/TransactionLedgerCard';
 import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
 
 import { analysisLineToLedgerCard } from './analysisLineToLedgerCard';
@@ -48,26 +48,19 @@ export function AnalysisTransactionSheet({
         {transactions.length === 0 ? (
           <Text style={styles.emptyText}>No transactions found for this selection.</Text>
         ) : (
-          transactions.map((t) => {
-            const card = analysisLineToLedgerCard(t);
-            return (
-              <TransactionLedgerCard
-                key={t.transactionId}
-                applyScreenInset={false}
-                showRunningBalance={false}
-                line={card.line}
-                amountMinor={card.amountMinor}
-                currencySymbol={currencySymbol}
-                amountDisplayFormat={amountDisplayFormat}
-                accountLabel={card.accountLabel}
-                accountToLabel={card.accountToLabel}
-                onPress={() => {
-                  onClose();
-                  onPressTransaction(t.transactionId);
-                }}
-              />
-            );
-          })
+          transactions.map((t) => (
+            <GlobalTransactionLedgerCard
+              key={t.transactionId}
+              applyScreenInset={false}
+              item={analysisLineToLedgerCard(t)}
+              currencySymbol={currencySymbol}
+              amountDisplayFormat={amountDisplayFormat}
+              onPress={() => {
+                onClose();
+                onPressTransaction(t.transactionId);
+              }}
+            />
+          ))
         )}
       </View>
     </CenteredOverlay>

@@ -16,6 +16,7 @@ import {
 import { Keyboard, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import type { SmsParseCaution } from '@/domain/sms';
 import {
   formatHmForDisplay,
   formatIsoForDisplay,
@@ -110,6 +111,7 @@ import {
 } from '@/ui/navigation/useUnsavedLeaveGuard';
 import { transactionPrimaryAmountColorRole } from '@/ui/presentation';
 import { formatTransactionLinkLabel } from '@/ui/presentation/transactionLinkLabels';
+import { SmsParseCautionStrip } from '@/ui/sms/SmsParseCautionStrip';
 import { colors, moneyFlow } from '@/ui/theme/tokens';
 
 export type { TransactionFormValues } from '@/ui/components/buildTransactionInput';
@@ -165,6 +167,8 @@ type TransactionFormProps = {
   leaveGuardRef?: MutableRefObject<UnsavedLeaveGuardApi | null>;
   /** Loaded original when editing a linked child or pre-filling Add refund. */
   linkedOriginal?: Transaction | null;
+  /** SMS parse cautions from inbox handoff (duplicate, date source, etc.). */
+  smsParseCautions?: readonly SmsParseCaution[];
   /** Attached bank SMS body (SMS path). */
   attachedSmsBody?: string | null;
   onRemoveSms?: () => void;
@@ -341,6 +345,7 @@ export function TransactionForm({
   deleting = false,
   leaveGuardRef,
   linkedOriginal = null,
+  smsParseCautions = [],
   attachedSmsBody = null,
   onRemoveSms,
   initialAmountBlank = false,
@@ -943,6 +948,12 @@ export function TransactionForm({
           onTransferToPress={() => setTransferToOpenRequestId((n) => n + 1)}
           onAccountGearPress={() => openManage(MANAGE_PATH.accounts)}
         />
+
+        {smsParseCautions.length > 0 ? (
+          <View style={styles.smsCautionStrip}>
+            <SmsParseCautionStrip cautions={smsParseCautions} />
+          </View>
+        ) : null}
 
         {/* Hidden sheet hosts for hero cells */}
         <View style={styles.hiddenHost} pointerEvents="none">

@@ -21,6 +21,7 @@ import {
 import { GradientSurface } from '@/ui/components/GradientSurface';
 import { MoneyText } from '@/ui/components/MoneyText';
 import { ReconciledCheckBadge } from '@/ui/components/ReconciledCheckBadge';
+import { CreditCardBadge } from '@/ui/components/CreditCardBadge';
 import {
   colors,
   fonts,
@@ -58,6 +59,8 @@ type AccountCardProps = {
   dateDisplayFormat?: DateDisplayFormat;
   amountDisplayFormat?: AmountDisplayFormat;
   onPress: () => void;
+  /** Home CC row — opens Cards for this account (ledger stays on card tap). */
+  onCardsPress?: () => void;
   /**
    * `list` — manage / settings row.
    * `home` — richer card with period I/E/T slots.
@@ -99,6 +102,7 @@ export const AccountCard = memo(function AccountCard({
   dateDisplayFormat = DEFAULT_DATE_DISPLAY_FORMAT,
   amountDisplayFormat = DEFAULT_AMOUNT_DISPLAY_FORMAT,
   onPress,
+  onCardsPress,
   variant = 'list',
   showType = true,
   lastTransactionDate = null,
@@ -150,16 +154,44 @@ export const AccountCard = memo(function AccountCard({
                     {typeLabel}
                   </Text>
                 ) : null}
-                <Text style={[styles.name, styles.nameHome]} numberOfLines={1}>
-                  {account.name}
-                </Text>
+                <View style={styles.nameRow}>
+                  <Text
+                    style={[styles.name, styles.nameHome]}
+                    numberOfLines={1}
+                  >
+                    {account.name}
+                  </Text>
+                  {account.isCreditCard ? (
+                    <CreditCardBadge compact style={styles.ccBadge} />
+                  ) : null}
+                </View>
               </View>
             </View>
-            <Ionicons
-              name="chevron-forward"
-              size={18}
-              color={colors.textMuted}
-            />
+            <View style={styles.homeTrail}>
+              {onCardsPress ? (
+                <AppPressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`${account.name} card statements`}
+                  onPress={onCardsPress}
+                  hitSlop={6}
+                  style={({ pressed }) => [
+                    styles.cardsIconBtn,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Ionicons
+                    name="card-outline"
+                    size={20}
+                    color={colors.primaryBright}
+                  />
+                </AppPressable>
+              ) : null}
+              <Ionicons
+                name="chevron-forward"
+                size={18}
+                color={colors.textMuted}
+              />
+            </View>
           </View>
 
           <View style={styles.metrics}>
@@ -365,6 +397,31 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
   },
+  nameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[6],
+    minWidth: 0,
+  },
+  ccBadge: {
+    flexShrink: 0,
+  },
+  homeTrail: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[4],
+    flexShrink: 0,
+  },
+  cardsIconBtn: {
+    width: space[32],
+    height: space[32],
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radii.pill,
+    backgroundColor: colors.primarySoft,
+    borderWidth: 1,
+    borderColor: 'rgba(61, 130, 255, 0.35)',
+  },
   typeLabel: {
     fontFamily: fonts.semibold,
     fontSize: fontSize.sm,
@@ -383,6 +440,7 @@ const styles = StyleSheet.create({
   },
   /** Home card: larger identity name (no subtext under the name). */
   nameHome: {
+    flexShrink: 1,
     fontSize: NAME_SIZE,
     lineHeight: NAME_LINE,
   },

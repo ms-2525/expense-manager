@@ -22,12 +22,15 @@ export type GlobalLedgerCardItem = {
   payeeName?: string | null;
   paymentModeName?: string | null;
   cashbackPercentBp?: number | null;
+  tagNames?: string[] | null;
   amountMinor: number;
   status?: TransactionStatus | null;
   /** Drives ReconciledCheckBadge on the shared card kind row. */
   isReconciled?: boolean;
   /** Parent or child in a link — drives bottom-right 🔗 on the card. */
   isLinked?: boolean;
+  /** Drives bottom-right 📎 when the txn has file attachments. */
+  hasAttachment?: boolean;
   accountLabel: string;
   accountIcon?: string | null;
   accountType?: string | null;
@@ -71,12 +74,14 @@ export function GlobalTransactionLedgerCard({
         payeeName: item.payeeName,
         paymentModeName: item.paymentModeName,
         cashbackPercentBp: item.cashbackPercentBp,
+        tagNames: item.tagNames,
         // Global transfer: full From → To on account pill, not counterparty.
         counterpartyAccountName: null,
         deltaMinor: item.amountMinor,
         status: item.status,
         isReconciled: item.isReconciled,
         isLinked: item.isLinked,
+        hasAttachment: item.hasAttachment,
       }}
       amountMinor={item.amountMinor}
       currencySymbol={currencySymbol}

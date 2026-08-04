@@ -1,4 +1,5 @@
 import type { RawSmsMessage } from './types';
+import type { SmsFingerprintState } from './types';
 
 /** Deterministic string hash (djb2) for fingerprint fallback. */
 function djb2Hash(input: string): string {
@@ -10,14 +11,45 @@ function djb2Hash(input: string): string {
 }
 
 /**
- * Stable SMS identity — device id when available, else hash(body + receivedAt).
+ * Hash-only SMS identity — `hash:{djb2(address|body)}`.
+ * Used before inbox enrich on the live path and as the alias for `dev:{_id}`.
+ * PRD-sms §12.2.4 / §13.
+ */
+export function buildSmsHashFingerprint(message: RawSmsMessage): string {
+  const address = message.originatingAddress?.trim() ?? '';
+  const normalized = `${address}|${message.body.trim()}`;
+  return `hash:${djb2Hash(normalized)}`;
+}
+
+/**
+ * Stable SMS identity — `dev:{_id}` when inbox row id is known, else hash alias.
  * PRD-sms §12.2.4 / §13.
  */
 export function buildSmsFingerprint(message: RawSmsMessage): string {
   if (message.deviceSmsId) {
     return `dev:${message.deviceSmsId}`;
   }
-  const address = message.originatingAddress?.trim() ?? '';
-  const normalized = `${address}|${message.body.trim()}`;
-  return `hash:${djb2Hash(normalized)}`;
+  return buildSmsHashFingerprint(message);
+}
+
+/**
+ * Pre-enrich hash fingerprint for a message that already has `deviceSmsId`.
+ * Returns null when no device id (hash is already the primary key).
+ */
+export function smsFingerprintHashAlias(message: RawSmsMessage): string | null {
+  if (!message.deviceSmsId) return null;
+  return buildSmsHashFingerprint(message);
+}
+
+/** Resolve Cancel/Added state — dev id first, then hash alias from live enrich race. */
+export function fingerprintStateForMessage(
+  message: RawSmsMessage,
+  fingerprintStates: Readonly<Record<string, SmsFingerprintState>>,
+): SmsFingerprintState | undefined {
+  const primary = buildSmsFingerprint(message);
+  const primaryState = fingerprintStates[primary];
+  if (primaryState) return primaryState;
+  const alias = smsFingerprintHashAlias(message);
+  if (alias) return fingerprintStates[alias];
+  return undefined;
 }

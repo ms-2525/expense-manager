@@ -21,6 +21,8 @@ export type AnalysisLine = {
    */
   accountId: string | null;
   accountName: string | null;
+  accountIcon: string | null;
+  accountType: string | null;
   /**
    * Other side of a transfer (inflow when accountId is outflow).
    * Null for income/expense. Used so single-account filters include both
@@ -28,6 +30,8 @@ export type AnalysisLine = {
    */
   counterAccountId: string | null;
   counterAccountName: string | null;
+  counterAccountIcon: string | null;
+  counterAccountType: string | null;
   categoryId: string | null;
   categoryName: string | null;
   categoryIcon: string | null;
@@ -43,6 +47,11 @@ export type AnalysisLine = {
   remarks: string | null;
   /** True when this txn is a link child or a parent with children. */
   isLinked: boolean;
+  isReconciled: boolean;
+  cashbackPercentBp: number;
+  status: 'manual' | 'recurring' | 'sms' | 'excel_import';
+  /** True when the txn has at least one file attachment. */
+  hasAttachment: boolean;
 };
 
 /** True when this line touches the given account (primary or transfer counterparty). */

@@ -61,7 +61,7 @@ describe('sms notification content', () => {
       'DD-MMM-YYYY',
     );
     expect(title).toBe('-₹1,250.00');
-    expect(body.startsWith('-₹1,250.00 · HDFC Salary · 03-Aug-2026')).toBe(
+    expect(body.startsWith('-₹1,250.00 · HDFC Salary · 03-Aug-2026 · 13:00')).toBe(
       true,
     );
     expect(body).toContain(
@@ -69,6 +69,20 @@ describe('sms notification content', () => {
     );
     // Multi-line: summary then blank line then SMS
     expect(body.split('\n\n')).toHaveLength(2);
+  });
+
+  it('includes duplicate and date-mismatch cautions in the body', () => {
+    const { body } = buildSmsNotificationContent(
+      makeCandidate({
+        possibleDuplicate: true,
+        transactionDate: '2026-08-01',
+        receivedAt: '2026-08-05T10:00:00.000Z',
+      }),
+      accounts,
+      '₹',
+      'DD-MMM-YYYY',
+    );
+    expect(body).toContain('Possible duplicate · Date far from received');
   });
 
   it('builds a stable identifier from fingerprint', () => {

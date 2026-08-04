@@ -205,6 +205,7 @@ export {
   getSmsSyncState,
   listSmsAccountKeywords,
   listSmsFingerprints,
+  migrateSmsFingerprintState,
   removeSmsAccountKeyword,
   clearSmsAccountKeywords,
   updateSmsHelperSettings,
@@ -261,6 +262,7 @@ export {
 } from './paintLoadTiming';
 export {
   invalidatePaintsForAccounts,
+  invalidatePaintsForAttachmentChange,
   clearAllPaints,
 } from './paintInvalidation';
 export {
@@ -282,6 +284,9 @@ export {
   listAllTransactions,
   listDistinctRemarksForAccountAndCategory,
   listGlobalRecentTransactions,
+  listTransactionsForSearch,
+  TRANSACTION_SEARCH_POOL_LIMIT,
+  resolveSearchPoolLimit,
   enrichTransactionsAsGlobalRecent,
   listTransactionsForAccount,
   listTransactionsForSmsDuplicateCheck,

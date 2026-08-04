@@ -84,6 +84,7 @@ export type ActiveFilterChip = {
     | 'subcategories'
     | 'payees'
     | 'paymentModes'
+    | 'tags'
     | 'amount'
     | 'link'
     | 'reconciled'
@@ -101,6 +102,7 @@ export function buildActiveFilterChips(
     subcategoryById: Map<string, FilterChipOption>;
     payeeById: Map<string, FilterChipOption>;
     modeById: Map<string, FilterChipOption>;
+    tagById: Map<string, FilterChipOption>;
     currencySymbol: string;
     amountDisplayFormat: AmountDisplayFormat;
     dateDisplayFormat: DateDisplayFormat;
@@ -183,6 +185,16 @@ export function buildActiveFilterChips(
       label: opt?.label ?? 'Mode',
       emoji: opt?.emoji ?? null,
       group: 'paymentModes',
+      removeId: id,
+    });
+  }
+
+  for (const id of filters.tagIds) {
+    const opt = lookups.tagById.get(id);
+    chips.push({
+      key: `tag-${id}`,
+      label: opt?.label ?? 'Tag',
+      group: 'tags',
       removeId: id,
     });
   }
@@ -281,6 +293,9 @@ export function removeActiveFilterChip(
       next.paymentModeIds = next.paymentModeIds.filter(
         (id) => id !== chip.removeId,
       );
+      break;
+    case 'tags':
+      next.tagIds = next.tagIds.filter((id) => id !== chip.removeId);
       break;
     case 'amount':
       next.minAmountMinor = null;

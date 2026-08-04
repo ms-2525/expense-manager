@@ -21,6 +21,7 @@ import {
   filterAccountTypeGroups,
 } from '@/ui/accounts/AccountTypeGroupingChrome';
 import { AccountCard } from '@/ui/components/AccountCard';
+import { accountCardsHref } from '@/ui/navigation/accountRoutes';
 import {
   AppHeader,
   HeaderIconButton,
@@ -369,6 +370,14 @@ export default function HomeScreen() {
                                     `/accounts/${account.id}/ledger` as Href,
                                   )
                                 }
+                                onCardsPress={
+                                  account.isCreditCard
+                                    ? () =>
+                                        router.push(
+                                          accountCardsHref(account.id),
+                                        )
+                                    : undefined
+                                }
                               />
                             );
                           })}
@@ -410,6 +419,12 @@ export default function HomeScreen() {
                           router.push(
                             `/accounts/${account.id}/ledger` as Href,
                           )
+                        }
+                        onCardsPress={
+                          account.isCreditCard
+                            ? () =>
+                                router.push(accountCardsHref(account.id))
+                            : undefined
                         }
                       />
                     );

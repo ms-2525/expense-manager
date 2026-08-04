@@ -64,6 +64,8 @@ export type TransactionLedgerCardLine = LedgerRowPresentation & {
    * or parent that has linked children).
    */
   isLinked?: boolean;
+  /** When true, show 📎 at the card bottom-right (has file attachment). */
+  hasAttachment?: boolean;
 };
 
 /** Income / expense / transfer rail on the card’s outer left edge. */
@@ -373,6 +375,7 @@ export const TransactionLedgerCard = memo(function TransactionLedgerCard({
                           pill.variant === 'payee' && styles.pillPayee,
                           pill.variant === 'mode' && styles.pillMode,
                           pill.variant === 'cashback' && styles.pillCashback,
+                          pill.variant === 'tag' && styles.pillTag,
                         ]}
                       >
                         <Text
@@ -380,6 +383,7 @@ export const TransactionLedgerCard = memo(function TransactionLedgerCard({
                             styles.pillLabel,
                             pill.variant === 'cashback' &&
                               styles.pillLabelCashback,
+                            pill.variant === 'tag' && styles.pillLabelTag,
                           ]}
                           numberOfLines={1}
                         >
@@ -439,13 +443,25 @@ export const TransactionLedgerCard = memo(function TransactionLedgerCard({
               </View>
             </View>
           </GradientSurface>
-          {line.isLinked ? (
-            <Text
-              style={styles.linkedMark}
-              accessibilityLabel="Linked transaction"
-            >
-              🔗
-            </Text>
+          {line.isLinked || line.hasAttachment ? (
+            <View style={styles.cardMarks}>
+              {line.hasAttachment ? (
+                <Text
+                  style={styles.attachmentMark}
+                  accessibilityLabel="Has attachment"
+                >
+                  📎
+                </Text>
+              ) : null}
+              {line.isLinked ? (
+                <Text
+                  style={styles.linkedMark}
+                  accessibilityLabel="Linked transaction"
+                >
+                  🔗
+                </Text>
+              ) : null}
+            </View>
           ) : null}
         </View>
       </AppPressable>
@@ -486,14 +502,23 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: 0,
     borderBottomWidth: 0,
   },
-  /** Bottom-right link affordance — absolute so layout does not shift. */
-  linkedMark: {
+  /** Bottom-right link / attachment affordances — absolute so layout does not shift. */
+  cardMarks: {
     position: 'absolute',
     right: space[8],
     bottom: space[6],
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[4],
+    zIndex: 1,
+  },
+  linkedMark: {
     fontSize: fontSize.sm,
     lineHeight: fontSize.sm + 2,
-    zIndex: 1,
+  },
+  attachmentMark: {
+    fontSize: fontSize.sm,
+    lineHeight: fontSize.sm + 2,
   },
   row: {
     flexDirection: 'row',
@@ -628,6 +653,10 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(201,173,85,0.14)',
     borderColor: 'rgba(201,173,85,0.42)',
   },
+  pillTag: {
+    backgroundColor: 'rgba(28, 108, 255, 0.1)',
+    borderColor: 'rgba(28, 108, 255, 0.35)',
+  },
   pillLabel: {
     fontFamily: fonts.medium,
     fontSize: fontSize['2xs'],
@@ -635,6 +664,9 @@ const styles = StyleSheet.create({
   },
   pillLabelCashback: {
     color: colors.btnWarningLabel,
+  },
+  pillLabelTag: {
+    color: colors.primaryBright,
   },
   notes: {
     marginTop: space[2],

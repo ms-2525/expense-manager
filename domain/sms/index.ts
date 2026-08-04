@@ -1,8 +1,20 @@
 export { isMessageDateFarFromReceived } from './messageDateMismatch';
+export {
+  collectSmsParseCautions,
+  smsParseCautionSummary,
+  type SmsParseCaution,
+  type SmsParseCautionInput,
+  type SmsParseCautionKind,
+} from './parseCautions';
 export { accountLabelForHome, matchAccounts } from './matchAccount';
 export { extractAmountMinor } from './extractAmount';
 export { extractTransactionDate, type ExtractedDate } from './extractDate';
-export { buildSmsFingerprint } from './fingerprint';
+export {
+  buildSmsFingerprint,
+  buildSmsHashFingerprint,
+  fingerprintStateForMessage,
+  smsFingerprintHashAlias,
+} from './fingerprint';
 export {
   bodyContainsKeyword,
   bodyMatchesAnyKeyword,
