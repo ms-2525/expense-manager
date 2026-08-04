@@ -15,7 +15,6 @@ import {
   attachmentBytesExist,
   listAttachmentsForTransaction,
   openAppDatabase,
-  type TransactionAttachment,
 } from '@/storage/local';
 import { AttachmentFullscreen } from '@/ui/attachments/AttachmentFullscreen';
 import { AttachmentStrip } from '@/ui/attachments/AttachmentStrip';
@@ -26,8 +25,17 @@ export type AttachmentListItem = AttachmentDraftItem & {
   bytesPresent: boolean;
 };
 
-async function toListItems(
-  rows: TransactionAttachment[],
+/** Minimal row shape for txn or account-note attachments. */
+export type AttachmentListSourceRow = {
+  id: string;
+  originalFilename: string;
+  contentType: string | null;
+  byteSize: number;
+  storageKey: string;
+};
+
+export async function toListItems(
+  rows: readonly AttachmentListSourceRow[],
 ): Promise<AttachmentListItem[]> {
   const out: AttachmentListItem[] = [];
   for (const row of rows) {
@@ -110,8 +118,6 @@ export function AttachmentReadSection({
     </View>
   );
 }
-
-export { toListItems };
 
 const styles = StyleSheet.create({
   /** No gap — FieldLabel.marginBottom is the only title→control spacing. */

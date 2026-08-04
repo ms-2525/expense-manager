@@ -19,6 +19,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
+  accountNotesDraftFingerprint,
   canSaveAccountNotes,
 } from '@/domain/accountNotes';
 import {
@@ -38,6 +39,7 @@ import {
   saveAccountNoteBody,
 } from '@/storage/local';
 import { useDataMode } from '@/storage/mode/DataModeContext';
+import { accountNotesPadStyles } from '@/ui/accounts/accountNotesPadStyles';
 import {
   AttachmentFormSection,
   draftItemsFromStored,
@@ -52,7 +54,7 @@ import {
   useUnsavedLeaveGuard,
   type UnsavedLeaveGuardApi,
 } from '@/ui/navigation/useUnsavedLeaveGuard';
-import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
+import { colors, space } from '@/ui/theme/tokens';
 
 export default function AccountNotesEditScreen() {
   const router = useRouter();
@@ -69,11 +71,10 @@ export default function AccountNotesEditScreen() {
   const [saving, setSaving] = useState(false);
   const [hadSavedNote, setHadSavedNote] = useState(false);
   const [body, setBody] = useState('');
-  const [initialBody, setInitialBody] = useState('');
   const [attachmentDraft, setAttachmentDraft] = useState<AttachmentDraftItem[]>(
     [],
   );
-  const [initialAttachmentFp, setInitialAttachmentFp] = useState('');
+  const [initialFingerprint, setInitialFingerprint] = useState('');
   const [planTier, setPlanTier] = useState<'free' | 'subscribed'>('free');
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -99,12 +100,17 @@ export default function AccountNotesEditScreen() {
           draft = draftItemsFromStored(rows);
         }
         if (cancelled) return;
+        const loadedBody = note?.body ?? '';
         setPlanTier(tiers);
         setHadSavedNote(note != null);
-        setBody(note?.body ?? '');
-        setInitialBody(note?.body ?? '');
+        setBody(loadedBody);
         setAttachmentDraft(draft);
-        setInitialAttachmentFp(attachmentDraftFingerprint(draft));
+        setInitialFingerprint(
+          accountNotesDraftFingerprint(
+            loadedBody,
+            attachmentDraftFingerprint(draft),
+          ),
+        );
       } catch (e) {
         if (!cancelled) {
           showError('Could not open notes editor', e);
@@ -122,11 +128,13 @@ export default function AccountNotesEditScreen() {
   const canSave = canSaveAccountNotes(body, activeAttachmentCount);
 
   const isDirty = useMemo(() => {
-    const bodyChanged = body !== initialBody;
-    const attChanged =
-      attachmentDraftFingerprint(attachmentDraft) !== initialAttachmentFp;
-    return bodyChanged || attChanged;
-  }, [body, initialBody, attachmentDraft, initialAttachmentFp]);
+    return (
+      accountNotesDraftFingerprint(
+        body,
+        attachmentDraftFingerprint(attachmentDraft),
+      ) !== initialFingerprint
+    );
+  }, [body, attachmentDraft, initialFingerprint]);
 
   const leave = useUnsavedLeaveGuard({
     isDirty,
@@ -225,10 +233,10 @@ export default function AccountNotesEditScreen() {
           textAlignVertical="top"
           placeholder="Type account notes…"
           placeholderTextColor={colors.textMuted}
-          style={styles.notepad}
+          style={[accountNotesPadStyles.notepad, accountNotesPadStyles.notepadInput]}
           accessibilityLabel="Account notes"
         />
-        <View style={styles.dock}>
+        <View style={accountNotesPadStyles.dock}>
           <AttachmentFormSection
             draft={attachmentDraft}
             onChange={setAttachmentDraft}
@@ -284,27 +292,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: space[16],
     paddingTop: space[8],
     flexGrow: 1,
-  },
-  notepad: {
-    flexGrow: 1,
-    minHeight: 220,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.strokeStrong,
-    backgroundColor: '#071526',
-    padding: space[12],
-    fontFamily: fonts.regular,
-    fontSize: fontSize.base,
-    lineHeight: 22,
-    color: colors.textPrimary,
-  },
-  dock: {
-    marginTop: space[12],
-    padding: space[10],
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: 'rgba(61,130,255,0.35)',
-    backgroundColor: 'rgba(28,108,255,0.1)',
   },
 });

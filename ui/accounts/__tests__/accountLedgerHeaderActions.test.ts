@@ -37,7 +37,7 @@ describe('accountLedgerHeaderActionFlags', () => {
     });
   });
 
-  it('shows Cards on read-only CC statement without Add/SMS', () => {
+  it('hides Cards on read-only CC statement (create affordances off)', () => {
     expect(
       accountLedgerHeaderActionFlags({
         allowAddTransaction: false,
@@ -47,7 +47,7 @@ describe('accountLedgerHeaderActionFlags', () => {
       showAdd: false,
       showSms: false,
       showSearch: true,
-      showCards: true,
+      showCards: false,
     });
   });
 });

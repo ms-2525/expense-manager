@@ -10,6 +10,7 @@ import {
   type FilePresence,
   type PlanTier,
 } from '@/domain/attachments';
+import { hasAccountNotesContent } from '@/domain/accountNotes';
 import { z } from 'zod';
 
 import {
@@ -120,13 +121,25 @@ export async function getAccountNoteById(
   return row ? mapNote(row) : null;
 }
 
-/** Account ids that have a saved notes row (icon filled state). */
+/**
+ * Account ids with real notes content (trimmed text and/or ≥1 attachment).
+ * Whitespace-only empty pads stay outline / edit — matches hasAccountNotesContent.
+ */
 export async function listAccountIdsWithNotes(
   db: AppDatabase,
   userId: string,
 ): Promise<Set<string>> {
   const rows = await db.getAllAsync<{ account_id: string }>(
-    `SELECT account_id FROM account_notes WHERE user_id = ?`,
+    `SELECT n.account_id AS account_id
+     FROM account_notes n
+     WHERE n.user_id = ?
+       AND (
+         LENGTH(TRIM(n.body)) > 0
+         OR EXISTS (
+           SELECT 1 FROM account_note_attachments a
+           WHERE a.account_note_id = n.id AND a.user_id = n.user_id
+         )
+       )`,
     userId,
   );
   return new Set(rows.map((r) => r.account_id));
@@ -197,6 +210,22 @@ export async function listAttachmentsForAccountNote(
     accountNoteId,
   );
   return rows.map(mapAtt);
+}
+
+/** True when the pad has trimmed text and/or attachments (empty row → false). */
+export async function accountNoteHasContent(
+  db: AppDatabase,
+  userId: string,
+  accountId: string,
+): Promise<boolean> {
+  const note = await getAccountNote(db, userId, accountId);
+  if (!note) return false;
+  const attachments = await listAttachmentsForAccountNote(
+    db,
+    userId,
+    note.id,
+  );
+  return hasAccountNotesContent(note.body, attachments.length);
 }
 
 export async function listAllAccountNoteAttachments(

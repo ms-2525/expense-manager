@@ -3,56 +3,25 @@
  */
 
 import {
-  activeDraftItems,
   type AttachmentDraftItem,
   type PlanTier,
 } from '@/domain/attachments';
 
-import {
-  attachmentBytesExist,
-} from './attachments';
 import {
   createAccountNoteAttachment,
   deleteAccountNoteAttachment,
   getAccountNoteAttachment,
 } from './accountNotes';
 import {
-  discardTempAttachment,
-  promoteTempAttachmentToPermanent,
-} from './attachmentFiles';
+  commitAttachmentDraftForParent,
+  type AttachmentDraftParentOps,
+} from './commitAttachmentDraft';
 import type { AppDatabase } from './dbWrite';
 
-export async function commitAccountNoteAttachmentDraft(
-  db: AppDatabase,
-  userId: string,
-  accountNoteId: string,
-  draft: readonly AttachmentDraftItem[],
-  planTier: PlanTier,
-): Promise<void> {
-  for (const item of draft) {
-    if (item.origin === 'existing' && item.pendingRemove) {
-      const stillThere = await getAccountNoteAttachment(db, userId, item.id);
-      if (stillThere) {
-        await deleteAccountNoteAttachment(db, userId, item.id, { planTier });
-      }
-    }
-  }
-
-  for (const item of activeDraftItems(draft)) {
-    if (item.origin !== 'new') continue;
-
-    const existing = await getAccountNoteAttachment(db, userId, item.id);
-    if (existing) {
-      const present = await attachmentBytesExist(existing.storageKey);
-      if (!present) {
-        await promoteTempAttachmentToPermanent(item.id);
-      } else {
-        await discardTempAttachment(item.id);
-      }
-      continue;
-    }
-
-    await promoteTempAttachmentToPermanent(item.id);
+const accountNoteAttachmentOps: AttachmentDraftParentOps = {
+  get: getAccountNoteAttachment,
+  delete: deleteAccountNoteAttachment,
+  create: async (db, userId, accountNoteId, item, opts) => {
     await createAccountNoteAttachment(
       db,
       userId,
@@ -62,7 +31,24 @@ export async function commitAccountNoteAttachmentDraft(
         contentType: item.contentType,
         byteSize: item.byteSize,
       },
-      { planTier, id: item.id },
+      opts,
     );
-  }
+  },
+};
+
+export async function commitAccountNoteAttachmentDraft(
+  db: AppDatabase,
+  userId: string,
+  accountNoteId: string,
+  draft: readonly AttachmentDraftItem[],
+  planTier: PlanTier,
+): Promise<void> {
+  await commitAttachmentDraftForParent(
+    db,
+    userId,
+    accountNoteId,
+    draft,
+    planTier,
+    accountNoteAttachmentOps,
+  );
 }

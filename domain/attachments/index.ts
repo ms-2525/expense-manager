@@ -50,3 +50,7 @@ export {
   type AttachmentViewerContext,
   type FullscreenChrome,
 } from './fullscreenChrome';
+export {
+  attachmentParentLabel,
+  type AttachmentParentKind,
+} from './parentLabel';

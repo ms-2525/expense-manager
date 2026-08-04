@@ -6,7 +6,7 @@ import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 
-import { getAccountNote, openAppDatabase } from '@/storage/local';
+import { accountNoteHasContent, openAppDatabase } from '@/storage/local';
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import { Screen } from '@/ui/components/Screen';
 import { colors } from '@/ui/theme/tokens';
@@ -23,9 +23,9 @@ export default function AccountNotesEntryScreen() {
     void (async () => {
       try {
         const db = await openAppDatabase();
-        const note = await getAccountNote(db, userId, id);
+        const hasContent = await accountNoteHasContent(db, userId, id);
         if (cancelled) return;
-        if (note) {
+        if (hasContent) {
           router.replace(`/accounts/${id}/notes/read` as Href);
         } else {
           router.replace(`/accounts/${id}/notes/edit` as Href);

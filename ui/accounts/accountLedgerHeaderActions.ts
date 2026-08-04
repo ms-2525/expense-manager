@@ -19,6 +19,7 @@ export function accountLedgerHeaderActionFlags(options: {
     showAdd: allowCreate,
     showSms: allowCreate,
     showSearch: true,
-    showCards: options.isCreditCard === true,
+    // Cards doorway is for editable account ledger chrome, not read-only statement.
+    showCards: allowCreate && options.isCreditCard === true,
   };
 }

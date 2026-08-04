@@ -1,5 +1,5 @@
 /**
- * Apply form attachment draft after the transaction row is saved.
+ * Apply form attachment draft after the parent row is saved.
  * Idempotent: safe to retry after a partial failure.
  */
 
@@ -21,18 +21,41 @@ import {
 } from './attachmentFiles';
 import type { AppDatabase } from './dbWrite';
 
-export async function commitAttachmentDraft(
+/** Parent-specific CRUD; shared promote/delete loop lives in commitAttachmentDraftForParent. */
+export type AttachmentDraftParentOps = {
+  get: (
+    db: AppDatabase,
+    userId: string,
+    id: string,
+  ) => Promise<{ storageKey: string } | null>;
+  delete: (
+    db: AppDatabase,
+    userId: string,
+    id: string,
+    opts: { planTier: PlanTier },
+  ) => Promise<void>;
+  create: (
+    db: AppDatabase,
+    userId: string,
+    parentId: string,
+    item: AttachmentDraftItem,
+    opts: { planTier: PlanTier; id: string },
+  ) => Promise<void>;
+};
+
+export async function commitAttachmentDraftForParent(
   db: AppDatabase,
   userId: string,
-  transactionId: string,
+  parentId: string,
   draft: readonly AttachmentDraftItem[],
   planTier: PlanTier,
+  ops: AttachmentDraftParentOps,
 ): Promise<void> {
   for (const item of draft) {
     if (item.origin === 'existing' && item.pendingRemove) {
-      const stillThere = await getAttachment(db, userId, item.id);
+      const stillThere = await ops.get(db, userId, item.id);
       if (stillThere) {
-        await deleteAttachment(db, userId, item.id, { planTier });
+        await ops.delete(db, userId, item.id, { planTier });
       }
     }
   }
@@ -40,7 +63,7 @@ export async function commitAttachmentDraft(
   for (const item of activeDraftItems(draft)) {
     if (item.origin !== 'new') continue;
 
-    const existing = await getAttachment(db, userId, item.id);
+    const existing = await ops.get(db, userId, item.id);
     if (existing) {
       const present = await attachmentBytesExist(existing.storageKey);
       if (!present) {
@@ -52,6 +75,17 @@ export async function commitAttachmentDraft(
     }
 
     await promoteTempAttachmentToPermanent(item.id);
+    await ops.create(db, userId, parentId, item, {
+      planTier,
+      id: item.id,
+    });
+  }
+}
+
+const transactionAttachmentOps: AttachmentDraftParentOps = {
+  get: getAttachment,
+  delete: deleteAttachment,
+  create: async (db, userId, transactionId, item, opts) => {
     await createAttachment(
       db,
       userId,
@@ -61,9 +95,26 @@ export async function commitAttachmentDraft(
         contentType: item.contentType,
         byteSize: item.byteSize,
       },
-      { planTier, id: item.id },
+      opts,
     );
-  }
+  },
+};
+
+export async function commitAttachmentDraft(
+  db: AppDatabase,
+  userId: string,
+  transactionId: string,
+  draft: readonly AttachmentDraftItem[],
+  planTier: PlanTier,
+): Promise<void> {
+  await commitAttachmentDraftForParent(
+    db,
+    userId,
+    transactionId,
+    draft,
+    planTier,
+    transactionAttachmentOps,
+  );
 }
 
 /** Drop uncommitted temp files (cancel / leave without save). */

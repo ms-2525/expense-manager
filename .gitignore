@@ -41,10 +41,9 @@ coverage/
 # TypeScript
 *.tsbuildinfo
 
-# Local scratch that is NOT tickets (keep phase-a tickets tracked)
-.scratch/**
-!.scratch/phase-a/
-!.scratch/phase-a/**
+# Track all ticket folders under .scratch; ignore only loose files at .scratch root
+.scratch/*
+!.scratch/*/
 
 # Local audit notes (never publish)
 github-check/

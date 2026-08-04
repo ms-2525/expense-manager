@@ -12,22 +12,25 @@ import {
   View,
 } from 'react-native';
 
+import { hasAccountNotesContent } from '@/domain/accountNotes';
 import {
-  absoluteAttachmentUri,
-  attachmentBytesExist,
   getAccount,
   getAccountNote,
   listAttachmentsForAccountNote,
   openAppDatabase,
 } from '@/storage/local';
 import { useDataMode } from '@/storage/mode/DataModeContext';
+import { accountNotesPadStyles } from '@/ui/accounts/accountNotesPadStyles';
 import { AttachmentFullscreen } from '@/ui/attachments/AttachmentFullscreen';
 import { AttachmentStrip } from '@/ui/attachments/AttachmentStrip';
-import type { AttachmentListItem } from '@/ui/attachments/AttachmentReadSection';
+import {
+  toListItems,
+  type AttachmentListItem,
+} from '@/ui/attachments/AttachmentReadSection';
 import { HeaderIconButton } from '@/ui/components/AppHeader';
 import { Screen } from '@/ui/components/Screen';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
-import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
+import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
 
 export default function AccountNotesReadScreen() {
   const router = useRouter();
@@ -54,23 +57,13 @@ export default function AccountNotesReadScreen() {
         router.replace(`/accounts/${id}/notes/edit` as Href);
         return;
       }
-      setBody(note.body);
       const rows = await listAttachmentsForAccountNote(db, userId, note.id);
-      const next: AttachmentListItem[] = [];
-      for (const row of rows) {
-        const present = await attachmentBytesExist(row.storageKey);
-        next.push({
-          id: row.id,
-          originalFilename: row.originalFilename,
-          contentType: row.contentType,
-          byteSize: row.byteSize,
-          localUri: absoluteAttachmentUri(row.storageKey),
-          origin: 'existing',
-          pendingRemove: false,
-          bytesPresent: present,
-        });
+      if (!hasAccountNotesContent(note.body, rows.length)) {
+        router.replace(`/accounts/${id}/notes/edit` as Href);
+        return;
       }
-      setItems(next);
+      setBody(note.body);
+      setItems(await toListItems(rows));
     } catch (e) {
       showError('Could not load notes', e);
     } finally {
@@ -114,13 +107,13 @@ export default function AccountNotesReadScreen() {
   return (
     <Screen edges={['bottom', 'left', 'right']}>
       <ScrollView contentContainerStyle={styles.pad}>
-        <View style={styles.notepad}>
-          <Text style={styles.body}>
+        <View style={accountNotesPadStyles.notepad}>
+          <Text style={accountNotesPadStyles.notepadInput}>
             {body.trim().length > 0 ? body : ' '}
           </Text>
         </View>
         {items.length > 0 ? (
-          <View style={styles.dock}>
+          <View style={[accountNotesPadStyles.dock, styles.dockGap]}>
             <Text style={styles.dockLabel}>
               {items.length} file{items.length === 1 ? '' : 's'}
             </Text>
@@ -169,29 +162,7 @@ const styles = StyleSheet.create({
     paddingBottom: space[24],
     flexGrow: 1,
   },
-  notepad: {
-    flexGrow: 1,
-    minHeight: 220,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.strokeStrong,
-    backgroundColor: '#071526',
-    padding: space[12],
-  },
-  body: {
-    fontFamily: fonts.regular,
-    fontSize: fontSize.base,
-    lineHeight: 22,
-    color: colors.textPrimary,
-  },
-  dock: {
-    marginTop: space[12],
-    padding: space[10],
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: 'rgba(61,130,255,0.35)',
-    backgroundColor: 'rgba(28,108,255,0.1)',
+  dockGap: {
     gap: space[8],
   },
   dockLabel: {

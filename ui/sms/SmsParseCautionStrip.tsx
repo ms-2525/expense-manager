@@ -8,35 +8,10 @@ type SmsParseCautionStripProps = {
   excludeKinds?: readonly SmsParseCautionKind[];
 };
 
-function pillStyle(kind: SmsParseCaution['kind']) {
-  switch (kind) {
-    case 'possibleDuplicate':
-      return styles.pillDup;
-    case 'dateFarFromReceived':
-      return styles.pillWarn;
-    case 'dateSourceMessage':
-      return styles.pillMessage;
-    case 'dateSourceReceived':
-      return styles.pillArrival;
-    default:
-      return styles.pillNeutral;
-  }
-}
-
-function labelStyle(kind: SmsParseCaution['kind']) {
-  switch (kind) {
-    case 'possibleDuplicate':
-      return styles.labelDup;
-    case 'dateFarFromReceived':
-      return styles.labelWarn;
-    case 'dateSourceMessage':
-      return styles.labelMessage;
-    case 'dateSourceReceived':
-      return styles.labelArrival;
-    default:
-      return styles.labelNeutral;
-  }
-}
+type CautionChrome = {
+  pill: object;
+  label: object;
+};
 
 /** Compact badges for SMS parse cautions — inbox card and Add form. */
 export function SmsParseCautionStrip({
@@ -49,18 +24,33 @@ export function SmsParseCautionStrip({
 
   return (
     <View style={styles.row} accessibilityRole="text">
-      {visible.map((caution) => (
-        <View key={caution.kind} style={[styles.pill, pillStyle(caution.kind)]}>
-          <Text
-            style={[styles.label, labelStyle(caution.kind)]}
-            numberOfLines={1}
-          >
-            {caution.label}
-          </Text>
-        </View>
-      ))}
+      {visible.map((caution) => {
+        const chrome = cautionChrome(caution.kind);
+        return (
+          <View key={caution.kind} style={[styles.pill, chrome.pill]}>
+            <Text style={[styles.label, chrome.label]} numberOfLines={1}>
+              {caution.label}
+            </Text>
+          </View>
+        );
+      })}
     </View>
   );
+}
+
+function cautionChrome(kind: SmsParseCautionKind): CautionChrome {
+  switch (kind) {
+    case 'possibleDuplicate':
+      return { pill: styles.pillDup, label: styles.labelDup };
+    case 'dateFarFromReceived':
+      return { pill: styles.pillWarn, label: styles.labelWarn };
+    case 'dateSourceMessage':
+      return { pill: styles.pillMessage, label: styles.labelMessage };
+    case 'dateSourceReceived':
+      return { pill: styles.pillArrival, label: styles.labelArrival };
+    default:
+      return { pill: styles.pillNeutral, label: styles.labelNeutral };
+  }
 }
 
 const styles = StyleSheet.create({

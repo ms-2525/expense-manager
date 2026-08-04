@@ -6,25 +6,25 @@ const items: SortableAttachment[] = [
     id: '1',
     originalFilename: 'zeta.pdf',
     byteSize: 300,
-    transactionDisplayId: 'T-000002',
+    linkedToLabel: 'T-000002',
   },
   {
     id: '2',
     originalFilename: 'alpha.JPG',
     byteSize: 100,
-    transactionDisplayId: 'T-000010',
+    linkedToLabel: 'T-000010',
   },
   {
     id: '3',
     originalFilename: 'image',
     byteSize: 200,
-    transactionDisplayId: 'T-000001',
+    linkedToLabel: 'T-000001',
   },
   {
     id: '4',
     originalFilename: 'image.exe.jpg',
     byteSize: 50,
-    transactionDisplayId: 'T-000005',
+    linkedToLabel: 'T-000005',
   },
 ];
 
@@ -75,14 +75,14 @@ describe('sortAttachments', () => {
     ]);
   });
 
-  it('sorts by transaction display id', () => {
-    expect(sortAttachments(items, 'txn_id_asc').map((i) => i.id)).toEqual([
+  it('sorts by linked-to label', () => {
+    expect(sortAttachments(items, 'linked_to_asc').map((i) => i.id)).toEqual([
       '3',
       '1',
       '4',
       '2',
     ]);
-    expect(sortAttachments(items, 'txn_id_desc').map((i) => i.id)).toEqual([
+    expect(sortAttachments(items, 'linked_to_desc').map((i) => i.id)).toEqual([
       '2',
       '4',
       '1',

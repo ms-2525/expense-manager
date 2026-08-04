@@ -1,11 +1,14 @@
 import {
+  accountNoteHasContent,
   createAccountNoteAttachment,
   deleteAccountNoteForAccount,
   getAccountNote,
   listAccountIdsWithNotes,
+  listAccountNoteAttachmentStorageKeysForAccount,
   listAttachmentsForAccountNote,
   saveAccountNoteBody,
 } from '../accountNotes';
+import { purgeAttachmentBytesByKeys } from '../attachments';
 import type { AppDatabase } from '../db';
 
 jest.mock('expo-crypto', () => {
@@ -53,6 +56,17 @@ function createMemoryDb() {
       if (sql === 'COMMIT' || sql === 'ROLLBACK') inTxn = false;
     },
     async getAllAsync<T>(sql: string, ...params: unknown[]): Promise<T[]> {
+      if (sql.includes('FROM account_notes n') && sql.includes('EXISTS')) {
+        const [userId] = params as [string];
+        return notes
+          .filter((n) => {
+            if (n.user_id !== userId) return false;
+            const body = String(n.body ?? '');
+            if (body.trim().length > 0) return true;
+            return attachments.some((a) => a.account_note_id === n.id);
+          })
+          .map((n) => ({ account_id: n.account_id })) as T[];
+      }
       if (sql.includes('FROM account_notes') && sql.includes('SELECT account_id')) {
         const [userId] = params as [string];
         return notes
@@ -263,5 +277,73 @@ describe('accountNotes storage', () => {
     expect(await getAccountNote(db, 'u1', 'acc1')).toBeNull();
     expect(mockDeletedKeys).toContain('attachments/att-wipe');
     expect(await listAccountIdsWithNotes(db, 'u1')).toEqual(new Set());
+  });
+
+  it('listAccountIdsWithNotes / accountNoteHasContent ignore whitespace-only empty pads', async () => {
+    const { db } = createMemoryDb();
+    await saveAccountNoteBody(db, 'u1', 'acc-empty', '   \n\t  ');
+    expect(await accountNoteHasContent(db, 'u1', 'acc-empty')).toBe(false);
+    expect(await listAccountIdsWithNotes(db, 'u1')).toEqual(new Set());
+
+    await saveAccountNoteBody(db, 'u1', 'acc-text', 'IFSC');
+    expect(await accountNoteHasContent(db, 'u1', 'acc-text')).toBe(true);
+    expect(await listAccountIdsWithNotes(db, 'u1')).toEqual(
+      new Set(['acc-text']),
+    );
+
+    const blank = await saveAccountNoteBody(db, 'u1', 'acc-att', '  ');
+    await createAccountNoteAttachment(
+      db,
+      'u1',
+      {
+        accountNoteId: blank.id,
+        originalFilename: 'passbook.jpg',
+        contentType: 'image/jpeg',
+        byteSize: 20,
+      },
+      { planTier: 'subscribed', id: 'att-only' },
+    );
+    expect(await accountNoteHasContent(db, 'u1', 'acc-att')).toBe(true);
+    expect(await listAccountIdsWithNotes(db, 'u1')).toEqual(
+      new Set(['acc-text', 'acc-att']),
+    );
+  });
+
+  it('account-delete cascade contract: collect keys, wipe note rows, purge bytes', async () => {
+    const { db, notes, attachments } = createMemoryDb();
+    const note = await saveAccountNoteBody(db, 'u1', 'acc1', 'rituals');
+    await createAccountNoteAttachment(
+      db,
+      'u1',
+      {
+        accountNoteId: note.id,
+        originalFilename: 'scan.pdf',
+        contentType: 'application/pdf',
+        byteSize: 40,
+      },
+      { planTier: 'subscribed', id: 'att-cascade' },
+    );
+
+    const keys = await listAccountNoteAttachmentStorageKeysForAccount(
+      db,
+      'u1',
+      'acc1',
+    );
+    expect(keys).toEqual(['attachments/att-cascade']);
+
+    // Mirrors deleteAccount: FK CASCADE removes note + attachment rows, then bytes.
+    const noteId = note.id;
+    for (let i = attachments.length - 1; i >= 0; i -= 1) {
+      if (attachments[i]!.account_note_id === noteId) {
+        attachments.splice(i, 1);
+      }
+    }
+    const noteIdx = notes.findIndex((n) => n.id === noteId);
+    if (noteIdx >= 0) notes.splice(noteIdx, 1);
+    await purgeAttachmentBytesByKeys(keys);
+
+    expect(await getAccountNote(db, 'u1', 'acc1')).toBeNull();
+    expect(await listAttachmentsForAccountNote(db, 'u1', noteId)).toEqual([]);
+    expect(mockDeletedKeys).toContain('attachments/att-cascade');
   });
 });

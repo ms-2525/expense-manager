@@ -41,6 +41,28 @@ export function smsFingerprintHashAlias(message: RawSmsMessage): string | null {
   return buildSmsHashFingerprint(message);
 }
 
+/**
+ * Resolve Cancel/Added when migrating `hash:…` → `dev:…`.
+ * `added` wins over `cancelled`; prefer the destination row’s transaction id.
+ */
+export function mergeMigratedFingerprintState(
+  from: { state: SmsFingerprintState; transactionId: string | null },
+  to: { state: SmsFingerprintState; transactionId: string | null } | null,
+): { state: SmsFingerprintState; transactionId: string | null } {
+  if (!to) {
+    return { state: from.state, transactionId: from.transactionId };
+  }
+  if (from.state === 'added' || to.state === 'added') {
+    return {
+      state: 'added',
+      transactionId:
+        (to.state === 'added' ? to.transactionId : null) ??
+        (from.state === 'added' ? from.transactionId : null),
+    };
+  }
+  return { state: 'cancelled', transactionId: null };
+}
+
 /** Resolve Cancel/Added state — dev id first, then hash alias from live enrich race. */
 export function fingerprintStateForMessage(
   message: RawSmsMessage,

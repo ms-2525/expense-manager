@@ -2,6 +2,7 @@ import {
   buildSmsFingerprint,
   buildSmsHashFingerprint,
   fingerprintStateForMessage,
+  mergeMigratedFingerprintState,
   smsFingerprintHashAlias,
 } from '../fingerprint';
 
@@ -100,5 +101,41 @@ describe('fingerprintStateForMessage', () => {
     expect(
       fingerprintStateForMessage(baseMessage, { [devFp]: 'cancelled' }),
     ).toBeUndefined();
+  });
+});
+
+describe('mergeMigratedFingerprintState', () => {
+  it('copies from when destination is empty', () => {
+    expect(
+      mergeMigratedFingerprintState(
+        { state: 'cancelled', transactionId: null },
+        null,
+      ),
+    ).toEqual({ state: 'cancelled', transactionId: null });
+  });
+
+  it('prefers added over cancelled and keeps destination txn id', () => {
+    expect(
+      mergeMigratedFingerprintState(
+        { state: 'added', transactionId: 'txn-from' },
+        { state: 'cancelled', transactionId: null },
+      ),
+    ).toEqual({ state: 'added', transactionId: 'txn-from' });
+
+    expect(
+      mergeMigratedFingerprintState(
+        { state: 'cancelled', transactionId: null },
+        { state: 'added', transactionId: 'txn-to' },
+      ),
+    ).toEqual({ state: 'added', transactionId: 'txn-to' });
+  });
+
+  it('when both added, prefers destination transaction id', () => {
+    expect(
+      mergeMigratedFingerprintState(
+        { state: 'added', transactionId: 'txn-from' },
+        { state: 'added', transactionId: 'txn-to' },
+      ),
+    ).toEqual({ state: 'added', transactionId: 'txn-to' });
   });
 });

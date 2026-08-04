@@ -6,6 +6,7 @@
 import { z } from 'zod';
 
 import type { SmsKeywordGroups } from '@/domain/sms';
+import { mergeMigratedFingerprintState } from '@/domain/sms';
 import type { AppDatabase } from './dbWrite';
 import { newId, nowIso } from './ids';
 import { DEFAULT_SMS_KEYWORDS } from './smsKeywordDefaults';
@@ -472,6 +473,7 @@ export async function upsertSmsFingerprintCancelled(
 /**
  * Move Cancel/Added state from a pre-enrich `hash:…` key to canonical `dev:…`.
  * Called when live inbox enrich succeeds so Soft/Hard rescan shares one identity.
+ * When both keys exist, merges so `added` is not dropped in favour of `cancelled`.
  */
 export async function migrateSmsFingerprintState(
   db: AppDatabase,
@@ -483,15 +485,19 @@ export async function migrateSmsFingerprintState(
   const from = await getSmsFingerprint(db, userId, fromFingerprint);
   if (!from) return;
   const to = await getSmsFingerprint(db, userId, toFingerprint);
-  if (!to) {
-    await upsertSmsFingerprint(
-      db,
-      userId,
-      toFingerprint,
-      from.state,
-      from.transactionId,
-    );
-  }
+  const merged = mergeMigratedFingerprintState(
+    { state: from.state, transactionId: from.transactionId },
+    to
+      ? { state: to.state, transactionId: to.transactionId }
+      : null,
+  );
+  await upsertSmsFingerprint(
+    db,
+    userId,
+    toFingerprint,
+    merged.state,
+    merged.transactionId,
+  );
   await db.runAsync(
     `DELETE FROM sms_fingerprint_state
      WHERE user_id = ? AND fingerprint = ?`,

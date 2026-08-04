@@ -126,6 +126,14 @@ export default function HomeScreen() {
     });
   }, []);
 
+  const cardsPressForAccount = useCallback(
+    (account: { id: string; isCreditCard: boolean }) =>
+      account.isCreditCard
+        ? () => router.push(accountCardsHref(account.id))
+        : undefined,
+    [router],
+  );
+
   return (
     <Screen edges={['top', 'left', 'right']}>
       <AppHeader
@@ -370,14 +378,7 @@ export default function HomeScreen() {
                                     `/accounts/${account.id}/ledger` as Href,
                                   )
                                 }
-                                onCardsPress={
-                                  account.isCreditCard
-                                    ? () =>
-                                        router.push(
-                                          accountCardsHref(account.id),
-                                        )
-                                    : undefined
-                                }
+                                onCardsPress={cardsPressForAccount(account)}
                               />
                             );
                           })}
@@ -420,12 +421,7 @@ export default function HomeScreen() {
                             `/accounts/${account.id}/ledger` as Href,
                           )
                         }
-                        onCardsPress={
-                          account.isCreditCard
-                            ? () =>
-                                router.push(accountCardsHref(account.id))
-                            : undefined
-                        }
+                        onCardsPress={cardsPressForAccount(account)}
                       />
                     );
                   })}

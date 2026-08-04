@@ -179,6 +179,15 @@ describe('smsHelper store (S01)', () => {
     expect(await getSmsFingerprint(db, USER_ID, 'hash:other')).toBeNull();
     const kept = await getSmsFingerprint(db, USER_ID, 'dev:99');
     expect(kept?.transactionId).toBe('txn-2');
+
+    // added on hash must not be dropped when dev is only cancelled
+    await upsertSmsFingerprintCancelled(db, USER_ID, 'dev:7');
+    await upsertSmsFingerprintAdded(db, USER_ID, 'hash:live', 'txn-live');
+    await migrateSmsFingerprintState(db, USER_ID, 'hash:live', 'dev:7');
+    expect(await getSmsFingerprint(db, USER_ID, 'hash:live')).toBeNull();
+    const merged = await getSmsFingerprint(db, USER_ID, 'dev:7');
+    expect(merged?.state).toBe('added');
+    expect(merged?.transactionId).toBe('txn-live');
   });
 
   it('ensureSmsHelperStore is idempotent', async () => {

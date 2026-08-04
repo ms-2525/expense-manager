@@ -345,6 +345,7 @@ export {
 } from './attachments';
 export {
   accountNoteAttachmentCreateInputSchema,
+  accountNoteHasContent,
   createAccountNoteAttachment,
   deleteAccountNoteAttachment,
   deleteAccountNoteForAccount,

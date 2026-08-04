@@ -13,6 +13,7 @@ import {
 
 import {
   attachmentAggregates,
+  attachmentParentLabel,
   sortAttachments,
   type AttachmentSortKey,
 } from '@/domain/attachments';
@@ -44,7 +45,7 @@ type Row = {
   contentType: string | null;
   byteSize: number;
   localUri: string;
-  transactionDisplayId: string;
+  linkedToLabel: string;
   bytesPresent: boolean;
 };
 
@@ -55,8 +56,8 @@ const SORT_OPTIONS: SelectOption[] = [
   { value: 'extension_desc', label: 'Extension Z→A' },
   { value: 'size_desc', label: 'Size (largest)' },
   { value: 'size_asc', label: 'Size (smallest)' },
-  { value: 'txn_id_asc', label: 'Linked to ↑' },
-  { value: 'txn_id_desc', label: 'Linked to ↓' },
+  { value: 'linked_to_asc', label: 'Linked to ↑' },
+  { value: 'linked_to_desc', label: 'Linked to ↓' },
 ];
 
 export default function AttachmentsAllScreen() {
@@ -90,7 +91,10 @@ export default function AttachmentsAllScreen() {
           contentType: a.contentType,
           byteSize: present ? a.byteSize : a.byteSize,
           localUri: absoluteAttachmentUri(a.storageKey),
-          transactionDisplayId: tx?.display_id ?? '—',
+          linkedToLabel: attachmentParentLabel(
+            'transaction',
+            tx?.display_id,
+          ),
           bytesPresent: present,
         });
       }
@@ -103,7 +107,10 @@ export default function AttachmentsAllScreen() {
           contentType: a.contentType,
           byteSize: a.byteSize,
           localUri: absoluteAttachmentUri(a.storageKey),
-          transactionDisplayId: `Notes · ${accountName}`,
+          linkedToLabel: attachmentParentLabel(
+            'account_note',
+            accountName,
+          ),
           bytesPresent: present,
         });
       }
@@ -184,7 +191,7 @@ export default function AttachmentsAllScreen() {
                   {!item.bytesPresent ? ' (missing)' : ''}
                 </Text>
                 <Text style={styles.rowSub}>
-                  {item.transactionDisplayId} · {formatBytes(item.byteSize)}
+                  {item.linkedToLabel} · {formatBytes(item.byteSize)}
                 </Text>
               </View>
             </AppPressable>

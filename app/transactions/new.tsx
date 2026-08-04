@@ -73,12 +73,15 @@ function candidateToSeed(c: CatchUpCandidate): Transaction {
   };
 }
 
-function smsCandidateToSeed(
+function smsCandidateToHandoff(
   fingerprint: string,
   candidate: SmsCandidate,
   inboxAccountId: string | undefined,
   transferMode: boolean,
-): { transaction: Transaction; parseCautions: ReturnType<typeof buildSmsAddHandoff>['parseCautions'] } {
+): {
+  transaction: Transaction;
+  parseCautions: ReturnType<typeof buildSmsAddHandoff>['parseCautions'];
+} {
   const { transactionSeed, parseCautions } = buildSmsAddHandoff({
     candidate,
     inboxAccountId,
@@ -256,7 +259,7 @@ export default function NewTransactionScreen() {
 
   const smsHandoff = useMemo(() => {
     if (!isSmsAdd || !smsCandidate || !smsFingerprint) return null;
-    return smsCandidateToSeed(
+    return smsCandidateToHandoff(
       smsFingerprint,
       smsCandidate,
       accountId,

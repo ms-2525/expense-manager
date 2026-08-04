@@ -13,6 +13,7 @@ export {
   buildSmsFingerprint,
   buildSmsHashFingerprint,
   fingerprintStateForMessage,
+  mergeMigratedFingerprintState,
   smsFingerprintHashAlias,
 } from './fingerprint';
 export {

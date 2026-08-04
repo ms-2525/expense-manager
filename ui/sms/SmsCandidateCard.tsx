@@ -6,7 +6,7 @@ import { memo, useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { AppPressable } from '@/ui/components/AppPressable';
 
-import { accountLabelForHome, collectSmsParseCautions, isMessageDateFarFromReceived } from '@/domain/sms';
+import { accountLabelForHome, collectSmsParseCautions } from '@/domain/sms';
 import type { SmsAccountChip, SmsCandidate } from '@/domain/sms';
 import type { DateDisplayFormat, TimeDisplayFormat } from '@/domain/dates';
 import {
@@ -19,7 +19,6 @@ import { LeadingEmoji } from '@/ui/components/LeadingEmoji';
 import { Subtext } from '@/ui/components/Subtext';
 import { ledgerKindLabel } from '@/ui/components/transactionLedgerRow';
 import { moneyColorRoleForSigned } from '@/ui/presentation';
-import { SmsDateSourceBadge } from '@/ui/sms/SmsDateSourceBadge';
 import { SmsParseCautionStrip } from '@/ui/sms/SmsParseCautionStrip';
 import {
   formatSmsCandidateDate,
@@ -108,7 +107,9 @@ export const SmsCandidateCard = memo(function SmsCandidateCard({
       ? resolveAccountEmoji(account.icon, account.type)
       : null;
   const parseCautions = collectSmsParseCautions(candidate);
-  const messageDateMismatch = isMessageDateFarFromReceived(candidate);
+  const messageDateMismatch = parseCautions.some(
+    (c) => c.kind === 'dateFarFromReceived',
+  );
 
   return (
     <AppPressable
@@ -136,10 +137,7 @@ export const SmsCandidateCard = memo(function SmsCandidateCard({
               </View>
             ) : null}
           </View>
-          <SmsParseCautionStrip
-            cautions={parseCautions}
-            excludeKinds={['dateSourceMessage', 'dateSourceReceived']}
-          />
+          <SmsParseCautionStrip cautions={parseCautions} />
           <Subtext
             style={styles.smsBody}
             numberOfLines={expanded ? undefined : 3}
@@ -190,7 +188,6 @@ export const SmsCandidateCard = memo(function SmsCandidateCard({
               timeDisplayFormat,
             )}
           </Text>
-          <SmsDateSourceBadge dateSource={candidate.dateSource} />
         </View>
       </View>
     </AppPressable>

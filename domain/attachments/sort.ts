@@ -7,14 +7,15 @@ export type AttachmentSortKey =
   | 'extension_desc'
   | 'size_asc'
   | 'size_desc'
-  | 'txn_id_asc'
-  | 'txn_id_desc';
+  | 'linked_to_asc'
+  | 'linked_to_desc';
 
 export type SortableAttachment = {
   id: string;
   originalFilename: string;
   byteSize: number;
-  transactionDisplayId: string;
+  /** All-attachments “Linked to” column (T-id or Account notes · name). */
+  linkedToLabel: string;
 };
 
 function compareText(a: string, b: string): number {
@@ -68,15 +69,13 @@ export function sortAttachments<T extends SortableAttachment>(
         return a.byteSize - b.byteSize || compareName(a, b);
       case 'size_desc':
         return b.byteSize - a.byteSize || compareName(a, b);
-      case 'txn_id_asc':
+      case 'linked_to_asc':
         return (
-          compareText(a.transactionDisplayId, b.transactionDisplayId) ||
-          compareName(a, b)
+          compareText(a.linkedToLabel, b.linkedToLabel) || compareName(a, b)
         );
-      case 'txn_id_desc':
+      case 'linked_to_desc':
         return (
-          compareText(b.transactionDisplayId, a.transactionDisplayId) ||
-          compareName(a, b)
+          compareText(b.linkedToLabel, a.linkedToLabel) || compareName(a, b)
         );
       default: {
         const _exhaustive: never = key;

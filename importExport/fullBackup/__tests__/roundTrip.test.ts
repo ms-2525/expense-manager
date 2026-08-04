@@ -210,6 +210,29 @@ describe('serializeBackup → commitRestore round-trip', () => {
           updated_at: 't',
         },
       ],
+      account_notes: [
+        {
+          id: 'note-1',
+          user_id: deviceUser,
+          account_id: 'acc-1',
+          body: 'IFSC: HDFC0001',
+          created_at: 't',
+          updated_at: 't',
+        },
+      ],
+      account_note_attachments: [
+        {
+          id: 'note-att-1',
+          user_id: deviceUser,
+          account_note_id: 'note-1',
+          original_filename: 'passbook.jpg',
+          content_type: 'image/jpeg',
+          byte_size: 512,
+          storage_key: 'attachments/note-att-1',
+          created_at: 't',
+          updated_at: 't',
+        },
+      ],
       sms_helper_settings: [
         {
           user_id: deviceUser,
@@ -240,10 +263,13 @@ describe('serializeBackup → commitRestore round-trip', () => {
 
     const file = await serializeBackup(db, deviceUser);
     expect(file.tables.transaction_attachments).toHaveLength(1);
+    expect(file.tables.account_notes).toHaveLength(1);
+    expect(file.tables.account_notes![0]!.body).toBe('IFSC: HDFC0001');
+    expect(file.tables.account_note_attachments).toHaveLength(1);
     expect(file.tables.sms_fingerprint_state).toHaveLength(1);
     expect(file.tables.sms_fingerprint_state![0]!.fingerprint).toBe('x');
-    expect(file.counts.attachments).toBe(1);
-    expect(file.counts.attachmentsBytes).toBe(2048);
+    expect(file.counts.attachments).toBe(2);
+    expect(file.counts.attachmentsBytes).toBe(2560);
     expect(JSON.stringify(file)).not.toMatch(/base64|binary/i);
     expect(file.tables.user_profile![0]!.group_accounts_by_type).toBe(1);
     // Snapshot the file before mutating live store (rows may be shared refs).
@@ -252,6 +278,8 @@ describe('serializeBackup → commitRestore round-trip', () => {
     // Mutate live DB so restore must replace
     store.transactions = [];
     store.transaction_attachments = [];
+    store.account_notes = [];
+    store.account_note_attachments = [];
     store.accounts = [
       {
         id: 'acc-old',
@@ -298,6 +326,10 @@ describe('serializeBackup → commitRestore round-trip', () => {
     expect(store.transactions).toHaveLength(1);
     expect(store.transaction_attachments).toHaveLength(1);
     expect(store.transaction_attachments![0]!.id).toBe('att-1');
+    expect(store.account_notes).toHaveLength(1);
+    expect(store.account_notes![0]!.body).toBe('IFSC: HDFC0001');
+    expect(store.account_note_attachments).toHaveLength(1);
+    expect(store.account_note_attachments![0]!.id).toBe('note-att-1');
     expect(store.user_profile![0]!.pin_hash).toBeNull();
     expect(store.user_profile![0]!.lifetime_creates_used).toBe(1);
     expect(store.user_profile![0]!.next_display_txn_seq).toBe(2);
