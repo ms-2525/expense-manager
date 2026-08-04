@@ -547,19 +547,23 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
   },
   activeChipScroll: {
-    maxHeight: 44,
-    marginBottom: space[6],
+    // Do not cap height — emoji + Android font metrics overflowed maxHeight: 44
+    // and clipped label bottoms (especially home → global search with masters).
+    flexGrow: 0,
+    marginBottom: space[8],
   },
   activeChipRow: {
     // Screen already insets the scroll view; pad content only if chips scroll.
     gap: space[8],
     alignItems: 'center',
+    // Small vertical buffer so glyph descenders / emoji are not flush-clipped.
+    paddingVertical: space[2],
   },
   activeChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space[6],
-    paddingVertical: space[6],
+    paddingVertical: space[8],
     paddingLeft: space[10],
     paddingRight: space[8],
     borderRadius: radii.pill,
@@ -570,7 +574,10 @@ const styles = StyleSheet.create({
   },
   activeChipLabel: {
     fontFamily: fonts.medium,
-    fontSize: fontSize.xs,
+    fontSize: fontSize.sm,
+    lineHeight: 16,
+    // Android extra font padding pushed text below the pill / scroll clip.
+    includeFontPadding: false,
     color: colors.primaryBright,
     flexShrink: 1,
   },

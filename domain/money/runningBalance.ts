@@ -142,6 +142,37 @@ export function computeRunningBalances(
   };
 }
 
+/**
+ * Balance of one account after a single transaction id (ledger sort order).
+ * Stops at that line — does not build the full line list (detail / point lookups).
+ * Returns null when the id never appears on this account’s chain.
+ */
+export function balanceAfterTransactionMinor(
+  openingMinor: number,
+  accountId: string,
+  rows: readonly LedgerDeltaInput[],
+  transactionId: string,
+): number | null {
+  assertIntegerMinor(openingMinor);
+
+  const ordered = sortLedgerInputs(rows);
+  let balance = openingMinor;
+
+  for (const tx of ordered) {
+    const delta = signedDeltaForAccount(tx, accountId);
+    if (delta === 0 && !touchesAccount(tx, accountId)) {
+      continue;
+    }
+    balance += delta;
+    assertIntegerMinor(balance);
+    if (tx.id === transactionId) {
+      return balance;
+    }
+  }
+
+  return null;
+}
+
 function touchesAccount(tx: LedgerDeltaInput, accountId: string): boolean {
   return (
     tx.outflowAccountId === accountId || tx.inflowAccountId === accountId

@@ -1,5 +1,5 @@
 /**
- * Load transaction detail + refund link graph (§10.8.1).
+ * Load transaction detail + refund link graph (§10.8.1) + running balances.
  */
 
 import { useFocusEffect } from 'expo-router';
@@ -23,6 +23,7 @@ import {
   getPaymentMode,
   getSubcategory,
   getTransaction,
+  getTransactionDetailRunningBalances,
   listLinkedChildren,
   listTags,
   openAppDatabase,
@@ -63,10 +64,22 @@ export function useTransactionDetail(transactionId: string | undefined) {
     useState<TimeDisplayFormat>(DEFAULT_TIME_DISPLAY_FORMAT);
   const [amountDisplayFormat, setAmountDisplayFormat] =
     useState<AmountDisplayFormat>(DEFAULT_AMOUNT_DISPLAY_FORMAT);
+  /** Primary / From account balance after this line; null = hide caption. */
+  const [balanceAfterMinor, setBalanceAfterMinor] = useState<number | null>(
+    null,
+  );
+  /** Transfer To account balance after this line; null = hide / non-transfer. */
+  const [transferToBalanceAfterMinor, setTransferToBalanceAfterMinor] =
+    useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   /** Avoid overlapping reconcile writes from rapid taps. */
   const reconcileBusyRef = useRef(false);
+
+  const clearBalances = useCallback(() => {
+    setBalanceAfterMinor(null);
+    setTransferToBalanceAfterMinor(null);
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
@@ -75,6 +88,7 @@ export function useTransactionDetail(transactionId: string | undefined) {
         if (!userId || !transactionId) {
           if (!cancelled) {
             setLoadError('Missing transaction.');
+            clearBalances();
             setLoading(false);
           }
           return;
@@ -86,24 +100,66 @@ export function useTransactionDetail(transactionId: string | undefined) {
             if (!cancelled) {
               setLoadError('Transaction not found.');
               setTransaction(null);
+              clearBalances();
               setLoading(false);
             }
             return;
           }
 
-          const children = await listLinkedChildren(db, userId, txn.id);
-          const original = txn.linkedTransactionId
-            ? await getTransaction(db, userId, txn.linkedTransactionId)
-            : null;
+          const primaryAccountId =
+            txn.type === 'income' ? txn.inflowAccountId : txn.outflowAccountId;
+
+          const [
+            children,
+            original,
+            profile,
+            account,
+            transferAccount,
+            category,
+            sub,
+            mode,
+            payee,
+            allTags,
+          ] = await Promise.all([
+            listLinkedChildren(db, userId, txn.id),
+            txn.linkedTransactionId
+              ? getTransaction(db, userId, txn.linkedTransactionId)
+              : Promise.resolve(null),
+            getUserProfile(db, userId),
+            primaryAccountId
+              ? getAccount(db, userId, primaryAccountId)
+              : Promise.resolve(null),
+            txn.type === 'transfer' && txn.inflowAccountId
+              ? getAccount(db, userId, txn.inflowAccountId)
+              : Promise.resolve(null),
+            txn.categoryId
+              ? getCategory(db, userId, txn.categoryId)
+              : Promise.resolve(null),
+            txn.subcategoryId
+              ? getSubcategory(db, userId, txn.subcategoryId)
+              : Promise.resolve(null),
+            txn.paymentModeId
+              ? getPaymentMode(db, userId, txn.paymentModeId)
+              : Promise.resolve(null),
+            txn.payeeId
+              ? getPayee(db, userId, txn.payeeId)
+              : Promise.resolve(null),
+            listTags(db, userId),
+          ]);
 
           const partnersRaw: Transaction[] = [];
           if (original) partnersRaw.push(original);
           partnersRaw.push(...children);
-          const partnersEnriched = await enrichTransactionsAsGlobalRecent(
-            db,
-            userId,
-            partnersRaw,
-          );
+
+          const [partnersEnriched, balances] = await Promise.all([
+            enrichTransactionsAsGlobalRecent(db, userId, partnersRaw),
+            // Cache-first + slim recompute; openings from accounts already loaded.
+            getTransactionDetailRunningBalances(db, userId, txn, {
+              primaryOpeningMinor: account?.openingBalanceMinor ?? null,
+              transferToOpeningMinor:
+                transferAccount?.openingBalanceMinor ?? null,
+            }),
+          ]);
           const linkedOriginalRow = original
             ? (partnersEnriched.find((p) => p.id === original.id) ?? null)
             : null;
@@ -111,29 +167,6 @@ export function useTransactionDetail(transactionId: string | undefined) {
             .map((c) => partnersEnriched.find((p) => p.id === c.id))
             .filter((p): p is GlobalRecentTransaction => p != null);
 
-          const profile = await getUserProfile(db, userId);
-          const primaryAccountId =
-            txn.type === 'income' ? txn.inflowAccountId : txn.outflowAccountId;
-          const account = primaryAccountId
-            ? await getAccount(db, userId, primaryAccountId)
-            : null;
-          const transferAccount =
-            txn.type === 'transfer' && txn.inflowAccountId
-              ? await getAccount(db, userId, txn.inflowAccountId)
-              : null;
-          const category = txn.categoryId
-            ? await getCategory(db, userId, txn.categoryId)
-            : null;
-          const sub = txn.subcategoryId
-            ? await getSubcategory(db, userId, txn.subcategoryId)
-            : null;
-          const mode = txn.paymentModeId
-            ? await getPaymentMode(db, userId, txn.paymentModeId)
-            : null;
-          const payee = txn.payeeId
-            ? await getPayee(db, userId, txn.payeeId)
-            : null;
-          const allTags = await listTags(db, userId);
           const tagNameList = txn.tagIds
             .map((id) => allTags.find((t) => t.id === id)?.name)
             .filter((n): n is string => Boolean(n));
@@ -158,6 +191,8 @@ export function useTransactionDetail(transactionId: string | undefined) {
           setPayeeName(payee?.name ?? null);
           setPayeeIcon(payee?.icon ?? null);
           setTagNames(tagNameList);
+          setBalanceAfterMinor(balances.primaryBalanceAfterMinor);
+          setTransferToBalanceAfterMinor(balances.transferToBalanceAfterMinor);
           if (profile) {
             setCurrencySymbol(profile.currencySymbol);
             setDateDisplayFormat(profile.dateDisplayFormat);
@@ -171,6 +206,7 @@ export function useTransactionDetail(transactionId: string | undefined) {
             setLoadError(
               e instanceof Error ? e.message : 'Could not load transaction.',
             );
+            clearBalances();
             setLoading(false);
           }
         }
@@ -178,7 +214,7 @@ export function useTransactionDetail(transactionId: string | undefined) {
       return () => {
         cancelled = true;
       };
-    }, [userId, transactionId]),
+    }, [userId, transactionId, clearBalances]),
   );
 
   /**
@@ -238,6 +274,8 @@ export function useTransactionDetail(transactionId: string | undefined) {
     dateDisplayFormat,
     timeDisplayFormat,
     amountDisplayFormat,
+    balanceAfterMinor,
+    transferToBalanceAfterMinor,
     loading,
     loadError,
     setIsReconciled,

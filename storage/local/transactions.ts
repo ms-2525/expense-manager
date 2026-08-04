@@ -10,6 +10,7 @@ import { assertIsoDate, DateFormatError } from '@/domain/dates';
 import { subcategoryMatchesCategory } from '@/domain/masters';
 import {
   assertIntegerMinor,
+  balanceAfterTransactionMinor,
   computeRunningBalances,
   signedDeltaForAccount,
   type LedgerDeltaInput,
@@ -29,6 +30,7 @@ import {
 } from '@/domain/transactions';
 
 import { getAccount, type Account } from './accounts';
+import { readAccountLedgerMemoryCache } from './accountLedgerMemoryCache';
 import { invalidatePaintsForAccounts } from './paintInvalidation';
 import {
   listAttachmentStorageKeysForTransaction,
@@ -977,6 +979,128 @@ export type AccountLedger = {
   currentBalanceMinor: number;
   openingBalanceMinor: number;
 };
+
+/**
+ * Prefer in-memory account ledger paint (already on Home/ledger path).
+ * Null = cache miss or line not present — caller falls back to SQLite.
+ */
+function balanceAfterFromLedgerPaintCache(
+  userId: string,
+  accountId: string,
+  transactionId: string,
+): number | null {
+  const paint = readAccountLedgerMemoryCache(userId, accountId);
+  if (!paint) return null;
+  const line = paint.ledger.lines.find((l) => l.id === transactionId);
+  return line?.balanceAfterMinor ?? null;
+}
+
+async function listMoneyDeltasForAccount(
+  db: AppDatabase,
+  userId: string,
+  accountId: string,
+): Promise<LedgerDeltaInput[]> {
+  const rows = await db.getAllAsync<TxMoneyRow>(
+    `${TX_MONEY_SELECT}
+     WHERE user_id = ?
+       AND (outflow_account_id = ? OR inflow_account_id = ?)
+     ${TX_ORDER}`,
+    userId,
+    accountId,
+    accountId,
+  );
+  return rows.map(moneyRowToDelta);
+}
+
+/**
+ * Balance of one account after a specific transaction line (ledger order).
+ * Cache → slim money columns + early-exit walk. No tags / master names.
+ */
+export async function getBalanceAfterForAccountTransaction(
+  db: AppDatabase,
+  userId: string,
+  accountId: string,
+  transactionId: string,
+  openingBalanceMinor?: number,
+): Promise<number | null> {
+  const cached = balanceAfterFromLedgerPaintCache(
+    userId,
+    accountId,
+    transactionId,
+  );
+  if (cached != null) return cached;
+
+  let opening = openingBalanceMinor;
+  if (opening === undefined) {
+    const account = await getAccount(db, userId, accountId);
+    if (!account) return null;
+    opening = account.openingBalanceMinor;
+  }
+
+  const deltas = await listMoneyDeltasForAccount(db, userId, accountId);
+  return balanceAfterTransactionMinor(
+    opening,
+    accountId,
+    deltas,
+    transactionId,
+  );
+}
+
+/** Detail hero: primary (Account / From) + optional transfer To. */
+export type TransactionDetailRunningBalances = {
+  primaryBalanceAfterMinor: number | null;
+  transferToBalanceAfterMinor: number | null;
+};
+
+/**
+ * Running balances for transaction detail (one SQLite path per missing cache).
+ * Failures resolve to null so detail UI can still paint.
+ */
+export async function getTransactionDetailRunningBalances(
+  db: AppDatabase,
+  userId: string,
+  tx: Pick<
+    Transaction,
+    'id' | 'type' | 'outflowAccountId' | 'inflowAccountId'
+  >,
+  options?: {
+    /** Opening already loaded for primary / From (skip extra getAccount). */
+    primaryOpeningMinor?: number | null;
+    /** Opening already loaded for transfer To. */
+    transferToOpeningMinor?: number | null;
+  },
+): Promise<TransactionDetailRunningBalances> {
+  const primaryAccountId =
+    tx.type === 'income' ? tx.inflowAccountId : tx.outflowAccountId;
+  const transferToAccountId =
+    tx.type === 'transfer' ? tx.inflowAccountId : null;
+
+  async function one(
+    accountId: string | null | undefined,
+    opening: number | null | undefined,
+  ): Promise<number | null> {
+    if (!accountId) return null;
+    try {
+      return await getBalanceAfterForAccountTransaction(
+        db,
+        userId,
+        accountId,
+        tx.id,
+        opening ?? undefined,
+      );
+    } catch {
+      return null;
+    }
+  }
+
+  const [primaryBalanceAfterMinor, transferToBalanceAfterMinor] =
+    await Promise.all([
+      one(primaryAccountId, options?.primaryOpeningMinor),
+      one(transferToAccountId, options?.transferToOpeningMinor),
+    ]);
+
+  return { primaryBalanceAfterMinor, transferToBalanceAfterMinor };
+}
 
 /**
  * Convenience deep helper: load opening + rows → running balances

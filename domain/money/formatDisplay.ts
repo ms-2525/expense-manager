@@ -43,6 +43,18 @@ export function formatMoneyMinor(
 }
 
 /**
+ * Running-balance caption for list cards + transaction detail account fields.
+ * Parentheses match account ledger UI: "(₹1,234.00)".
+ */
+export function formatRunningBalanceCaption(
+  balanceAfterMinor: number,
+  currencySymbol: string,
+  amountFormat: AmountDisplayFormat = DEFAULT_AMOUNT_DISPLAY_FORMAT,
+): string {
+  return `(${formatMoneyMinor(balanceAfterMinor, currencySymbol, amountFormat).text})`;
+}
+
+/**
  * Compact absolute amount for dense UI (calendar day cells).
  * Uses major units from integer minor; Indian-style L/Cr abbreviations.
  */

@@ -15,6 +15,7 @@ import {
 import {
   formatAmountFieldDisplay,
   formatPercentLabel,
+  formatRunningBalanceCaption,
   formatSignedCashback,
   formatSignedMoneyMinor,
   minorToAmountInput,
@@ -75,6 +76,10 @@ type TransactionDetailViewProps = {
   dateDisplayFormat: DateDisplayFormat;
   timeDisplayFormat: TimeDisplayFormat;
   amountDisplayFormat: AmountDisplayFormat;
+  /** Primary / From account balance after this line (Account field). */
+  balanceAfterMinor?: number | null;
+  /** Transfer To account balance after this line (To account field). */
+  transferToBalanceAfterMinor?: number | null;
   /** When set, show read-only attachments strip. */
   attachmentUserId?: string | null;
   /**
@@ -153,6 +158,8 @@ export function TransactionDetailView({
   dateDisplayFormat,
   timeDisplayFormat,
   amountDisplayFormat,
+  balanceAfterMinor = null,
+  transferToBalanceAfterMinor = null,
   attachmentUserId = null,
   onReconciledChange,
 }: TransactionDetailViewProps) {
@@ -276,6 +283,23 @@ export function TransactionDetailView({
     timeDisplayFormat,
   );
 
+  const runningBalanceLabel =
+    balanceAfterMinor != null
+      ? formatRunningBalanceCaption(
+          balanceAfterMinor,
+          currencySymbol,
+          amountDisplayFormat,
+        )
+      : null;
+  const transferToRunningBalanceLabel =
+    transferToBalanceAfterMinor != null
+      ? formatRunningBalanceCaption(
+          transferToBalanceAfterMinor,
+          currencySymbol,
+          amountDisplayFormat,
+        )
+      : null;
+
   return (
     <View style={styles.root}>
       <ScrollView
@@ -335,6 +359,8 @@ export function TransactionDetailView({
           showTransferTo={isTransfer}
           transferToLabel={transferToName?.trim() ?? ''}
           transferToEmoji={transferToEmoji}
+          runningBalanceLabel={runningBalanceLabel}
+          transferToRunningBalanceLabel={transferToRunningBalanceLabel}
           editable={false}
         />
 

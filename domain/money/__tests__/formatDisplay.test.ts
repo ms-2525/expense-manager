@@ -1,6 +1,7 @@
 import {
   formatCompactMoneyMinor,
   formatMoneyMinor,
+  formatRunningBalanceCaption,
   formatSignedMoneyMinor,
 } from '../formatDisplay';
 import { MoneyFormatError } from '../minorUnits';
@@ -45,6 +46,15 @@ describe('formatMoneyMinor', () => {
 
   it('rejects non-integer minor units', () => {
     expect(() => formatMoneyMinor(10.5, '₹')).toThrow(MoneyFormatError);
+  });
+});
+
+describe('formatRunningBalanceCaption', () => {
+  it('wraps formatMoneyMinor in parentheses', () => {
+    expect(formatRunningBalanceCaption(1050, '₹', 'indian')).toBe('(₹10.50)');
+    expect(formatRunningBalanceCaption(-50000, '₹', 'western')).toBe(
+      '(-₹500.00)',
+    );
   });
 });
 

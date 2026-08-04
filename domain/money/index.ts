@@ -8,6 +8,7 @@ export {
 export {
   formatCompactMoneyMinor,
   formatMoneyMinor,
+  formatRunningBalanceCaption,
   formatSignedMoneyMinor,
   type FormattedMoney,
 } from './formatDisplay';
@@ -21,6 +22,7 @@ export {
   type HomePeriodStatLine,
 } from './homePeriodSummary';
 export {
+  balanceAfterTransactionMinor,
   computeRunningBalances,
   signedDeltaForAccount,
   sortLedgerInputs,

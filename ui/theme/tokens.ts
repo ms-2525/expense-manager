@@ -339,6 +339,16 @@ export const textStyles = {
     fontSize: fontSize.body, // fontSize.sm + 3 → 15
     color: colors.textPrimary,
   },
+  /**
+   * Running balance after a line — account ledger cards + transaction detail.
+   * Base sm; detail hero may bump +1 for density next to account names.
+   */
+  runningBalance: {
+    fontFamily: fonts.medium,
+    fontSize: fontSize.sm,
+    color: colors.accentPurple,
+    textAlign: 'right' as const,
+  },
 } as const;
 
 /**

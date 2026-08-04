@@ -141,6 +141,44 @@ function HeroIconValue({
   );
 }
 
+/** Account / From / To value + optional right-aligned running balance. */
+function HeroAccountValueWithBalance({
+  emoji,
+  value,
+  dropdown,
+  runningBalanceLabel,
+}: {
+  emoji?: string | null;
+  value: string;
+  dropdown?: boolean;
+  runningBalanceLabel?: string | null;
+}) {
+  const balanceCaption = runningBalanceLabel?.trim() || null;
+  return (
+    <View style={styles.accountValueWithBalance}>
+      <View style={styles.accountValueMain}>
+        <HeroIconValue
+          emoji={emoji}
+          value={value}
+          dropdown={dropdown}
+          valueStyle={styles.heroValue}
+        />
+      </View>
+      {balanceCaption ? (
+        <Text
+          style={styles.accountRunningBalance}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.7}
+          accessibilityLabel={`Balance after ${balanceCaption}`}
+        >
+          {balanceCaption}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
 export type TransactionFormHeroProps = {
   borderColor: string;
   softWash: string;
@@ -167,6 +205,10 @@ export type TransactionFormHeroProps = {
   showTransferTo?: boolean;
   transferToLabel?: string;
   transferToEmoji?: string | null;
+  /** Account / From running-balance caption, e.g. "(₹1,234.00)". */
+  runningBalanceLabel?: string | null;
+  /** Transfer To running-balance caption. */
+  transferToRunningBalanceLabel?: string | null;
   /** Chevrons + editable press targets. */
   editable?: boolean;
   onAmountPress?: () => void;
@@ -199,6 +241,8 @@ export function TransactionFormHero({
   showTransferTo = false,
   transferToLabel = '',
   transferToEmoji = null,
+  runningBalanceLabel = null,
+  transferToRunningBalanceLabel = null,
   editable = true,
   onAmountPress,
   onDatePress,
@@ -216,6 +260,14 @@ export function TransactionFormHero({
   const figureColor = amountColor ?? accentSolid;
   // Transfer: pair labels From account · To account (income/expense stay Account).
   const fromAccountFieldLabel = showTransferTo ? 'From account' : 'Account';
+  const fromBalanceCaption = runningBalanceLabel?.trim() || null;
+  const toBalanceCaption = transferToRunningBalanceLabel?.trim() || null;
+  const accountA11y = fromBalanceCaption
+    ? `${fromAccountFieldLabel} ${accountLabel}. Balance after ${fromBalanceCaption}`
+    : `${fromAccountFieldLabel} ${accountLabel}`;
+  const transferToA11y = toBalanceCaption
+    ? `To account ${transferToLabel || 'none'}. Balance after ${toBalanceCaption}`
+    : `To account ${transferToLabel || 'none'}`;
 
   return (
     <View style={[styles.hero, { borderColor }]}>
@@ -303,16 +355,16 @@ export function TransactionFormHero({
         required
         lastCol
         lastRow={!showTransferTo}
-        accessibilityLabel={`${fromAccountFieldLabel} ${accountLabel}`}
+        accessibilityLabel={accountA11y}
         onPress={editable ? onAccountPress : undefined}
         onGearPress={editable ? onAccountGearPress : undefined}
         gearAccessibilityLabel="Manage accounts"
       >
-        <HeroIconValue
+        <HeroAccountValueWithBalance
           emoji={accountEmoji}
           value={accountLabel}
           dropdown={editable}
-          valueStyle={styles.heroValue}
+          runningBalanceLabel={fromBalanceCaption}
         />
       </HeroCell>
 
@@ -322,14 +374,14 @@ export function TransactionFormHero({
           required
           lastCol
           lastRow
-          accessibilityLabel={`To account ${transferToLabel || 'none'}`}
+          accessibilityLabel={transferToA11y}
           onPress={editable ? onTransferToPress : undefined}
         >
-          <HeroIconValue
+          <HeroAccountValueWithBalance
             emoji={transferToEmoji}
             value={transferToLabel}
             dropdown={editable}
-            valueStyle={styles.heroValue}
+            runningBalanceLabel={toBalanceCaption}
           />
         </HeroCell>
       ) : null}

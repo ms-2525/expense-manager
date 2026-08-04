@@ -7,6 +7,7 @@ import {
   layout,
   radii,
   space,
+  textStyles,
 } from '@/ui/theme/tokens';
 
 /** Vertical rhythm between body groups (Option A). */
@@ -170,6 +171,28 @@ export const transactionFormLayoutStyles = StyleSheet.create({
   },
   amountEmpty: {
     color: colors.textMuted,
+  },
+  /**
+   * Account row: name left, running balance right.
+   * flex-start: emoji is taller than the name; center would drop the figure.
+   */
+  accountValueWithBalance: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: space[8],
+    minWidth: 0,
+  },
+  accountValueMain: {
+    flex: 1,
+    minWidth: 0,
+  },
+  /** Running balance beside Account / From / To (detail). Base: textStyles.runningBalance. */
+  accountRunningBalance: {
+    ...textStyles.runningBalance,
+    fontSize: fontSize.sm + 1,
+    flexShrink: 0,
+    maxWidth: '46%',
+    includeFontPadding: false,
   },
   whenRow: {
     flexDirection: 'row',

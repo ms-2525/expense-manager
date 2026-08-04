@@ -10,6 +10,7 @@ import { AppPressable } from '@/ui/components/AppPressable';
 
 import {
   formatMoneyMinor,
+  formatRunningBalanceCaption,
   formatSignedMoneyMinor,
   type AmountDisplayFormat,
 } from '@/domain/money';
@@ -44,6 +45,7 @@ import {
   moneyFlow,
   radii,
   space,
+  textStyles,
 } from '@/ui/theme/tokens';
 
 export type TransactionLedgerCardLine = LedgerRowPresentation & {
@@ -132,12 +134,14 @@ export const TransactionLedgerCard = memo(function TransactionLedgerCard({
         currencySymbol,
         amountDisplayFormat,
       );
+  // Global transfer amount: neutral grey, a step brighter than textMuted so it
+  // stays secondary to income/expense but still readable on the navy list.
   const amountColor = transferNeutral
-    ? colors.textMuted
+    ? '#b6c0d4'
     : moneyColor(moneyColorRoleForSigned(amount.minor));
-  const balance =
+  const balanceCaption =
     showRunningBalance && line.balanceAfterMinor != null
-      ? formatMoneyMinor(
+      ? formatRunningBalanceCaption(
           line.balanceAfterMinor,
           currencySymbol,
           amountDisplayFormat,
@@ -392,14 +396,14 @@ export const TransactionLedgerCard = memo(function TransactionLedgerCard({
                 >
                   {amount.text}
                 </Text>
-                {balance ? (
+                {balanceCaption ? (
                   <Text
                     style={styles.balance}
                     numberOfLines={1}
                     adjustsFontSizeToFit
                     minimumFontScale={0.7}
                   >
-                    ({balance.text})
+                    {balanceCaption}
                   </Text>
                 ) : null}
                 {sourceIcon ? (
@@ -609,11 +613,18 @@ const styles = StyleSheet.create({
   notes: {
     marginTop: space[2],
   },
+  /**
+   * Amount (+ balance / source icon) — width follows content with a floor.
+   * No % max: left story (cat/sub, chips, remarks) takes remaining row width.
+   * Global lists (no balance, tiny source icon) stay tight; ledger can grow
+   * for amount + running-balance caption.
+   */
   amountCol: {
     alignItems: 'flex-end',
+    alignSelf: 'flex-start',
+    flexGrow: 0,
     flexShrink: 0,
-    minWidth: 88,
-    maxWidth: '42%',
+    minWidth: 80,
     paddingTop: space[2],
   },
   amount: {
@@ -622,11 +633,8 @@ const styles = StyleSheet.create({
     textAlign: 'right',
   },
   balance: {
-    fontFamily: fonts.medium,
-    fontSize: fontSize.sm,
-    color: colors.accentPurple,
+    ...textStyles.runningBalance,
     marginTop: space[2],
-    textAlign: 'right',
   },
   sourceIcon: {
     marginTop: space[6],

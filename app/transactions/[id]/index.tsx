@@ -122,6 +122,8 @@ export default function TransactionDetailScreen() {
         dateDisplayFormat={detail.dateDisplayFormat}
         timeDisplayFormat={detail.timeDisplayFormat}
         amountDisplayFormat={detail.amountDisplayFormat}
+        balanceAfterMinor={detail.balanceAfterMinor}
+        transferToBalanceAfterMinor={detail.transferToBalanceAfterMinor}
         attachmentUserId={detail.transaction.userId}
         onReconciledChange={handleReconciledChange}
       />

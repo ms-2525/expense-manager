@@ -1,4 +1,5 @@
 import {
+  balanceAfterTransactionMinor,
   computeRunningBalances,
   signedDeltaForAccount,
   sortLedgerInputs,
@@ -315,5 +316,49 @@ describe('computeRunningBalances', () => {
     expect(toB.currentBalanceMinor).toBe(700);
     expect(fromA.lines[0]?.deltaMinor).toBe(-500);
     expect(toB.lines[0]?.deltaMinor).toBe(500);
+  });
+});
+
+describe('balanceAfterTransactionMinor', () => {
+  it('matches full engine for a middle line and ignores later rows', () => {
+    const a = tx({
+      id: 'a',
+      type: 'income',
+      incomeAmountMinor: 1000,
+      inflowAccountId: A,
+      sortKey: 1,
+    });
+    const b = tx({
+      id: 'b',
+      type: 'expense',
+      expenseAmountMinor: 200,
+      outflowAccountId: A,
+      sortKey: 2,
+    });
+    const c = tx({
+      id: 'c',
+      type: 'expense',
+      expenseAmountMinor: 100,
+      outflowAccountId: A,
+      sortKey: 3,
+    });
+    const full = computeRunningBalances(0, A, [a, b, c]);
+    expect(balanceAfterTransactionMinor(0, A, [a, b, c], 'b')).toBe(
+      full.lines[1]?.balanceAfterMinor,
+    );
+    expect(balanceAfterTransactionMinor(0, A, [a, b, c], 'a')).toBe(1000);
+    expect(balanceAfterTransactionMinor(0, A, [a, b, c], 'missing')).toBeNull();
+  });
+
+  it('transfer: from and to perspectives', () => {
+    const t = tx({
+      id: 't',
+      type: 'transfer',
+      transferAmountMinor: 500,
+      outflowAccountId: A,
+      inflowAccountId: B,
+    });
+    expect(balanceAfterTransactionMinor(1000, A, [t], 't')).toBe(500);
+    expect(balanceAfterTransactionMinor(200, B, [t], 't')).toBe(700);
   });
 });
