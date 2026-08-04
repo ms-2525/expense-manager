@@ -56,10 +56,21 @@ export type TransactionLedgerCardLine = LedgerRowPresentation & {
   balanceAfterMinor?: number;
   /** Source status for icon-only marker under amount (manual = omit). */
   status?: TransactionStatus | null;
+  /** When true, thin reconciled mark sits on the right edge next to the amount. */
+  isReconciled?: boolean;
 };
 
 /** Income / expense / transfer rail on the card’s outer left edge. */
 const TYPE_RAIL_WIDTH = 5;
+
+/**
+ * Reconciled mark — absolute on the card shell (no layout shift).
+ * Width = half of row paddingRight (space[10] → 5). Height ≈ 25% of card.
+ * Top-right so it sits beside the amount; square; darker green + glow.
+ */
+const RECONCILED_MARK_WIDTH = space[10] / 2;
+const RECONCILED_MARK_COLOR = '#157a3d';
+const RECONCILED_MARK_GLOW = 'rgba(21, 122, 61, 0.85)';
 
 type TransactionLedgerCardProps = {
   line: TransactionLedgerCardLine;
@@ -232,6 +243,14 @@ export const TransactionLedgerCard = memo(function TransactionLedgerCard({
             },
           ]}
         >
+          {line.isReconciled ? (
+            <View
+              pointerEvents="none"
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+              style={styles.reconciledMark}
+            />
+          ) : null}
           <GradientSurface
             variant="custom"
             borderRadius={0}
@@ -468,6 +487,27 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: 0,
     borderBottomRightRadius: 0,
     borderBottomWidth: 0,
+  },
+  /**
+   * Top-right reconciled stub — absolute so card content never moves.
+   * Outer right edge (inside border); beside the amount; width = half padding.
+   * Glow via shadow (iOS) + elevation (Android).
+   */
+  reconciledMark: {
+    position: 'absolute',
+    right: 0,
+    // Align with amount band (row top padding) so the figure sits mid-mark.
+    top: space[10],
+    width: RECONCILED_MARK_WIDTH,
+    height: '25%',
+    backgroundColor: RECONCILED_MARK_COLOR,
+    borderRadius: 0,
+    zIndex: 1,
+    shadowColor: RECONCILED_MARK_GLOW,
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 1,
+    shadowRadius: 8,
+    elevation: 6,
   },
   row: {
     flexDirection: 'row',
