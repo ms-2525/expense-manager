@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 
 import { importAttachmentsZip } from '@/importExport/attachments';
-import { listAllAttachments, openAppDatabase } from '@/storage/local';
+import { listAllAccountNoteAttachments, listAllAttachments, openAppDatabase } from '@/storage/local';
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import { AppPressable } from '@/ui/components/AppPressable';
 import { FieldLabel } from '@/ui/components/FieldLabel';
@@ -44,8 +44,14 @@ export default function AttachmentsRestoreScreen() {
       if (picked.canceled || !picked.assets?.[0]) return;
 
       const db = await openAppDatabase();
-      const existing = await listAllAttachments(db, userId);
-      const existingIds = new Set(existing.map((r) => r.id));
+      const [txnExisting, noteExisting] = await Promise.all([
+        listAllAttachments(db, userId),
+        listAllAccountNoteAttachments(db, userId),
+      ]);
+      const existingIds = new Set([
+        ...txnExisting.map((r) => r.id),
+        ...noteExisting.map((r) => r.id),
+      ]);
       const result = await importAttachmentsZip(
         picked.assets[0].uri,
         existingIds,

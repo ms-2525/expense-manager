@@ -32,8 +32,9 @@ export const DATABASE_NAME = 'expense_manager.db';
  *     (debt negative; same signed-delta path as bank accounts)
  * v20: recurring_templates.transaction_time (optional HH:mm stamp for
  *     Accept / catch-up posts; schedule stay date-only)
+ * v21: sms_helper_settings parsing_enabled + live_notifications_enabled (default Off)
  */
-export const SCHEMA_VERSION = 20;
+export const SCHEMA_VERSION = 21;
 
 export const PHASE_A_TABLES = [
   'user_profile',
@@ -50,6 +51,8 @@ export const PHASE_A_TABLES = [
   'transactions',
   'transaction_tags',
   'transaction_attachments',
+  'account_notes',
+  'account_note_attachments',
   'recurring_templates',
   'sms_sync_state',
   'sms_helper_settings',
@@ -423,6 +426,40 @@ export function getCreateStatements(): string[] {
     `CREATE INDEX IF NOT EXISTS idx_transaction_attachments_user
       ON transaction_attachments(user_id)`,
 
+    /**
+     * One free-text notes pad per account (ticket 19).
+     */
+    `CREATE TABLE IF NOT EXISTS account_notes (
+      id TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL REFERENCES user_profile(id),
+      account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+      body TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`,
+
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_account_notes_user_account
+      ON account_notes(user_id, account_id)`,
+    `CREATE INDEX IF NOT EXISTS idx_account_notes_user
+      ON account_notes(user_id)`,
+
+    `CREATE TABLE IF NOT EXISTS account_note_attachments (
+      id TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL REFERENCES user_profile(id),
+      account_note_id TEXT NOT NULL REFERENCES account_notes(id) ON DELETE CASCADE,
+      original_filename TEXT NOT NULL,
+      content_type TEXT,
+      byte_size INTEGER NOT NULL CHECK (byte_size >= 0),
+      storage_key TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`,
+
+    `CREATE INDEX IF NOT EXISTS idx_account_note_attachments_user_note
+      ON account_note_attachments(user_id, account_note_id)`,
+    `CREATE INDEX IF NOT EXISTS idx_account_note_attachments_user
+      ON account_note_attachments(user_id)`,
+
     /** SMS helper — catch-up watermark (PRD-sms §12.2.1). */
     `CREATE TABLE IF NOT EXISTS sms_sync_state (
       user_id TEXT PRIMARY KEY NOT NULL REFERENCES user_profile(id),
@@ -440,6 +477,8 @@ export function getCreateStatements(): string[] {
       merchant_keywords_json TEXT NOT NULL,
       balance_keywords_json TEXT NOT NULL,
       exclude_account_numbers_json TEXT NOT NULL,
+      parsing_enabled INTEGER NOT NULL DEFAULT 0,
+      live_notifications_enabled INTEGER NOT NULL DEFAULT 0,
       updated_at TEXT NOT NULL
     )`,
 

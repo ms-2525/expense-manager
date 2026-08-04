@@ -5,7 +5,7 @@
  */
 
 import { Ionicons } from '@expo/vector-icons';
-import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import {
   FlatList,
@@ -23,6 +23,11 @@ import {
   listFyStartYearsFromYearMonths,
 } from '@/domain/dates';
 import { formatMoneyMinor } from '@/domain/money';
+import {
+  listAccountIdsWithNotes,
+  openAppDatabase,
+} from '@/storage/local';
+import { useDataMode } from '@/storage/mode/DataModeContext';
 import {
   AccountBalanceStack,
   AccountLedgerError,
@@ -57,7 +62,11 @@ const SCROLL_TOP_THRESHOLD = 120;
 export default function AccountLedgerMonthsHubScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
+  const { userId } = useDataMode();
   const data = useAccountLedgerData(id);
+  const [accountIdsWithNotes, setAccountIdsWithNotes] = useState<Set<string>>(
+    () => new Set(),
+  );
 
   const [selectedFyStartYear, setSelectedFyStartYear] = useState<number | null>(
     null,
@@ -70,6 +79,17 @@ export default function AccountLedgerMonthsHubScreen() {
   useAccountLedgerHeaderActions(id ?? data.ledger?.account.id, {
     isCreditCard: data.ledger?.account.isCreditCard,
   });
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!userId) return;
+      void (async () => {
+        const db = await openAppDatabase();
+        const ids = await listAccountIdsWithNotes(db, userId);
+        setAccountIdsWithNotes(ids);
+      })();
+    }, [userId]),
+  );
 
   const fyStartYears = useMemo(
     () =>
@@ -144,6 +164,11 @@ export default function AccountLedgerMonthsHubScreen() {
     router.push(`/accounts/${id}/recent` as Href);
   }, [id, router]);
 
+  const openNotes = useCallback(() => {
+    if (!id) return;
+    router.push(`/accounts/${id}/notes` as Href);
+  }, [id, router]);
+
   const openMonth = useCallback(
     (yearMonth: string) => {
       if (!id) return;
@@ -180,6 +205,8 @@ export default function AccountLedgerMonthsHubScreen() {
       headerBalance={data.headerBalance}
       lastTxnDateLabel={data.lastTxnDateLabel}
       lastTxnReconciled={data.lastTxnReconciled}
+      hasNotes={accountIdsWithNotes.has(ledger.account.id)}
+      onNotesPress={openNotes}
     />
   );
 

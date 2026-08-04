@@ -34,7 +34,7 @@ function expectedSeedStatementCount(): number {
 }
 
 describe('Phase A schema inventory (§27)', () => {
-  it('defines all 19 product tables (incl. SMS helper + attachments)', () => {
+  it('defines all 21 product tables (incl. SMS helper + attachments + account notes)', () => {
     expect(PHASE_A_PRODUCT_TABLES).toEqual([
       'user_profile',
       'device_session',
@@ -50,13 +50,15 @@ describe('Phase A schema inventory (§27)', () => {
       'transactions',
       'transaction_tags',
       'transaction_attachments',
+      'account_notes',
+      'account_note_attachments',
       'recurring_templates',
       'sms_sync_state',
       'sms_helper_settings',
       'sms_account_keywords',
       'sms_fingerprint_state',
     ]);
-    expect(PHASE_A_PRODUCT_TABLES).toHaveLength(19);
+    expect(PHASE_A_PRODUCT_TABLES).toHaveLength(21);
   });
 
   it('DDL creates every Phase A table including schema_migrations', () => {

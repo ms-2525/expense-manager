@@ -14,6 +14,8 @@ import {
 } from '@/domain/listOrder';
 import { assertIntegerMinor } from '@/domain/money';
 
+import { listAccountNoteAttachmentStorageKeysForAccount } from './accountNotes';
+import { purgeAttachmentBytesByKeys } from './attachments';
 import { invalidatePaintsForAccounts } from './paintInvalidation';
 import { isCreditCardType } from './accountTypes';
 import { ensureSystemOthersForAccount } from './categories';
@@ -426,6 +428,13 @@ export async function deleteAccount(
     throw new Error('Account not found.');
   }
 
+  const noteAttachmentKeys =
+    await listAccountNoteAttachmentStorageKeysForAccount(
+      db,
+      userId,
+      accountId,
+    );
+
   await runDbWrite(async () => {
     await withDbTransaction(db, async () => {
       // Clear refund links that pointed at txs we are about to delete.
@@ -525,6 +534,7 @@ export async function deleteAccount(
     });
   });
 
+  await purgeAttachmentBytesByKeys(noteAttachmentKeys);
   invalidatePaintsForAccounts(userId, [accountId]);
 }
 

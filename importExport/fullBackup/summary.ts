@@ -46,8 +46,10 @@ export function computeCountsFromTables(
   }
 
   let attachmentsBytes = 0;
-  const attachments = tables.transaction_attachments?.length ?? 0;
-  for (const row of tables.transaction_attachments ?? []) {
+  const txnAtt = tables.transaction_attachments ?? [];
+  const noteAtt = tables.account_note_attachments ?? [];
+  const attachments = txnAtt.length + noteAtt.length;
+  for (const row of [...txnAtt, ...noteAtt]) {
     const size = row.byte_size;
     if (typeof size === 'number' && Number.isFinite(size) && size >= 0) {
       attachmentsBytes += size;

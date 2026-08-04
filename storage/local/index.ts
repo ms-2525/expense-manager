@@ -344,6 +344,26 @@ export {
   type TransactionAttachmentWithPresence,
 } from './attachments';
 export {
+  accountNoteAttachmentCreateInputSchema,
+  createAccountNoteAttachment,
+  deleteAccountNoteAttachment,
+  deleteAccountNoteForAccount,
+  getAccountNote,
+  getAccountNoteAttachment,
+  getAccountNoteById,
+  listAccountIdsWithNotes,
+  listAccountNoteAttachmentLabels,
+  listAccountNoteAttachmentStorageKeysForAccount,
+  listAllAccountNoteAttachments,
+  listAttachmentsForAccountNote,
+  saveAccountNoteBody,
+  withAccountNoteAttachmentPresence,
+  type AccountNote,
+  type AccountNoteAttachment,
+  type AccountNoteAttachmentCreateInput,
+  type AccountNoteAttachmentWithPresence,
+} from './accountNotes';
+export {
   acceptRecurringCandidate,
   cancelRecurringCandidate,
   countRecurringTemplates,
@@ -368,6 +388,7 @@ export {
   commitAttachmentDraft,
   discardAttachmentDraftTemps,
 } from './commitAttachmentDraft';
+export { commitAccountNoteAttachmentDraft } from './commitAccountNoteAttachmentDraft';
 export {
   copyUriToAttachmentTemp,
   discardTempAttachment,

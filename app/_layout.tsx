@@ -141,6 +141,18 @@ export default function RootLayout() {
                 options={{ ...detailScreenOptions, title: 'Ledger' }}
               />
               <Stack.Screen
+                name="accounts/[id]/notes/index"
+                options={{ ...detailScreenOptions, title: 'Notes' }}
+              />
+              <Stack.Screen
+                name="accounts/[id]/notes/read"
+                options={{ ...detailScreenOptions, title: 'Notes' }}
+              />
+              <Stack.Screen
+                name="accounts/[id]/notes/edit"
+                options={{ ...sheetScreenOptions, title: 'Edit notes' }}
+              />
+              <Stack.Screen
                 name="accounts/[id]/month/[yearMonth]"
                 options={{ ...detailScreenOptions, title: 'Month' }}
               />

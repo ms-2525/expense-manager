@@ -44,6 +44,7 @@ import {
 import { moneyColorRoleForMinor } from '@/ui/presentation';
 import {
   listAccountBalancesAndLastDates,
+  listAccountIdsWithNotes,
   listAccountTypes,
   listAccounts,
   openAppDatabase,
@@ -60,6 +61,7 @@ import {
   buildAccountTypeFilterChips,
   filterAccountTypeGroups,
 } from '@/ui/accounts/AccountTypeGroupingChrome';
+import { AccountNotesIconButton } from '@/ui/accounts/AccountNotesIconButton';
 import {
   EmojiIcon,
   resolveAccountEmoji,
@@ -102,6 +104,9 @@ export default function SettingsAccountsScreen() {
   const [balancesById, setBalancesById] = useState<Map<string, number>>(
     () => new Map(),
   );
+  const [accountIdsWithNotes, setAccountIdsWithNotes] = useState<Set<string>>(
+    () => new Set(),
+  );
   const [currencySymbol, setCurrencySymbol] = useState('₹');
   const [dateDisplayFormat, setDateDisplayFormat] =
     useState<DateDisplayFormat>(DEFAULT_DATE_DISPLAY_FORMAT);
@@ -138,10 +143,12 @@ export default function SettingsAccountsScreen() {
       ]);
       const { balancesById, lastTxnDateById } =
         await listAccountBalancesAndLastDates(db, userId, rows);
+      const noteIds = await listAccountIdsWithNotes(db, userId);
       setAccounts(rows);
       setAccountTypes(types);
       setLastTxnById(lastTxnDateById);
       setBalancesById(balancesById);
+      setAccountIdsWithNotes(noteIds);
       setGroupAccountsByType(profile?.groupAccountsByType ?? false);
       if (profile) {
         setCurrencySymbol(profile.currencySymbol);
@@ -319,6 +326,13 @@ export default function SettingsAccountsScreen() {
     [router],
   );
 
+  const openNotes = useCallback(
+    (accountId: string) => {
+      router.push(`/accounts/${accountId}/notes` as Href);
+    },
+    [router],
+  );
+
   const renderAccountCard = useCallback(
     (
       item: Account,
@@ -446,6 +460,10 @@ export default function SettingsAccountsScreen() {
               </AppPressable>
             )}
             <View style={styles.rowTrail}>
+              <AccountNotesIconButton
+                hasNotes={accountIdsWithNotes.has(item.id)}
+                onPress={() => openNotes(item.id)}
+              />
               <Ionicons
                 name="chevron-forward"
                 size={18}
@@ -513,6 +531,8 @@ export default function SettingsAccountsScreen() {
       lastTxnById,
       openEdit,
       openLedger,
+      openNotes,
+      accountIdsWithNotes,
     ],
   );
 

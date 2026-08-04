@@ -15,6 +15,7 @@ import {
 
 import type { AccountLedger } from '@/storage/local';
 import { moneyColorRoleForMinor, type MoneyColorRole } from '@/ui/presentation';
+import { AccountNotesIconButton } from '@/ui/accounts/AccountNotesIconButton';
 import { accountLedgerHeaderActionFlags } from '@/ui/accounts/accountLedgerHeaderActions';
 import { accountCardsHref } from '@/ui/navigation/accountRoutes';
 import { HeaderIconButton } from '@/ui/components/AppHeader';
@@ -70,12 +71,16 @@ export function AccountBalanceStack({
   headerBalance,
   lastTxnDateLabel,
   lastTxnReconciled = false,
+  hasNotes = false,
+  onNotesPress,
 }: {
   ledger: AccountLedger;
   headerBalance: BalanceParts | null;
   lastTxnDateLabel: string | null;
   /** Account-wide newest line is reconciled (months hub / recent header). */
   lastTxnReconciled?: boolean;
+  hasNotes?: boolean;
+  onNotesPress?: () => void;
 }) {
   const accountEmoji = resolveAccountEmoji(
     ledger.account.icon,
@@ -122,6 +127,14 @@ export function AccountBalanceStack({
         >
           {ledger.account.name}
         </Text>
+        {onNotesPress ? (
+          <View style={styles.notesSlot}>
+            <AccountNotesIconButton
+              hasNotes={hasNotes}
+              onPress={onNotesPress}
+            />
+          </View>
+        ) : null}
       </View>
       {balanceLine}
     </View>
@@ -293,12 +306,21 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   accountNameLine: {
+    position: 'relative',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: space[8],
     minWidth: 0,
     maxWidth: '100%',
+    paddingHorizontal: space[40] + space[4],
+  },
+  notesSlot: {
+    position: 'absolute',
+    right: 0,
+    top: 0,
+    bottom: 0,
+    justifyContent: 'center',
   },
   accountName: {
     flexShrink: 1,

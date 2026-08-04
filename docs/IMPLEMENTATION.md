@@ -9,7 +9,7 @@
 | **App name (UI)** | `Expense Manager` (`ui/branding.ts` → `APP_NAME`) |
 | **Stack** | Expo ~57 (RN) · TypeScript · Expo Router · NativeWind · expo-sqlite · Manrope · Zod · date-fns |
 | **Data path today** | **Offline SQLite only** (Offline/Online picker **hidden**; first launch auto-selects Offline; onboarding code retained for later Online) |
-| **Schema** | `SCHEMA_VERSION = 16` (`storage/local/schema.ts`) — through v16: masters/scope, periods, SMS store, recurring `skip_dates`, local-only `transaction_attachments` (file metadata; bytes under app documents, never cloud-synced). Dev: wipe local DB for CHECK/DDL changes (no alter migration; CREATE is source of truth). |
+| **Schema** | `SCHEMA_VERSION = 21` (`storage/local/schema.ts`) — through v21: masters/scope, periods, SMS store, recurring `skip_dates`, `transaction_attachments`, **account_notes** + **account_note_attachments** (ticket 19). Dev: wipe local DB for CHECK/DDL changes (no alter migration; CREATE is source of truth). |
 | **Last inventory** | 2026-08-03 (Cards tab — credit-card statement status hub + detail; domain windows/FIFO/CF; no new statement tables; derive-only, no schema bump for Cards) |
 | **Related** | Requirements: `PRD/PRD.md` · **UI/UX theme:** [`docs/UI.md`](UI.md) (code-synced) · tokens: `ui/theme/tokens.ts` · Depth: §6.4 · Legacy pointer: `prototype/ui-screens/UI_DECISIONS.md` |
 | **PRD policy** | **`PRD/PRD.md` §0.1** — this file is the **only** as-built inventory; **must be updated** whenever user-visible behaviour ships. Feature is not done without that update. |
@@ -57,6 +57,7 @@ Legend: **Shipped** = usable in app · **Partial** = UI or domain only · **Stub
 | Master Global/Account-wise scope | **Shipped** | Settings → **Master scope** (**five** toggles: categories & subcategories share one). Conversions clone/merge + re-point FKs (cashback no tx rewrite). **Option A:** Account-wise manage = tile → choose account → list; form resolves by §12.8 owner account; gears deep-link with `accountId` when known |
 | Full app backup / restore | **Shipped** | `.embackup` create/share + restore replace; metadata only for attachment files (bytes via Attachments zip) |
 | Transaction file attachments | **Shipped** | Form strip + fullscreen + detail + missing state; zip backup/restore; All attachments index — `PRD/PRD.md` §30 |
+| Account notes pad | **Shipped** | One pad/account; Settings + months-hub entry; read→edit; attachments DRY with txn caps; ticket **19** |
 | Online auth + sync | **Not built** | Mode flag only |
 | Freemium / PIN | **Partial** | **App PIN shipped (12A)**. Freemium create limits = stubs; real paywall in ticket **12** |
 | Transaction search + filters | **Shipped** | Shared host: Home, Transactions tab, account ledger (account pre-selected), form link picker |

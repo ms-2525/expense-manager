@@ -20,6 +20,8 @@ export const BACKUP_TABLE_KEYS = [
   'transactions',
   'transaction_tags',
   'transaction_attachments',
+  'account_notes',
+  'account_note_attachments',
   'sms_helper_settings',
   'sms_account_keywords',
   'sms_sync_state',

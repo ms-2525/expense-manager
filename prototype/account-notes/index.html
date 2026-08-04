@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PROTOTYPE — Account notes UI (entry fidelity + B notepad)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    /* Tokens from ui/theme/tokens.ts — prototype only */
+    :root {
+      --bg: #000814;
+      --bg-elevated: #041028;
+      --surface: #0a1f3d;
+      --stroke: rgba(255,255,255,0.07);
+      --stroke-strong: rgba(255,255,255,0.12);
+      --field-border: rgba(255,255,255,0.26);
+      --text: #f0f4fa;
+      --text-soft: #c5d0e0;
+      --muted: #7f8ba4;
+      --primary: #1c6cff;
+      --primary-2: #3d82ff;
+      --money-pos: #3dde7a;
+      --money-neg: #ff7a8a;
+      --btn-success-bg: rgba(26,120,70,0.28);
+      --btn-success-border: rgba(61,180,110,0.38);
+      --btn-success: #6bcf8e;
+      --btn-warning-bg: rgba(160,120,30,0.22);
+      --btn-warning-border: rgba(200,160,50,0.36);
+      --btn-warning: #c9ad55;
+      --btn-danger-bg: rgba(140,40,55,0.28);
+      --btn-danger-border: rgba(220,90,110,0.36);
+      --btn-danger: #e88996;
+      --font: "Manrope", system-ui, sans-serif;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font);
+      background: radial-gradient(1000px 500px at 15% -10%, #0a2748 0%, transparent 55%), #02060f;
+      color: var(--text);
+      min-height: 100vh;
+      padding: 20px 16px 100px;
+      -webkit-font-smoothing: antialiased;
+    }
+    .banner {
+      max-width: 1180px; margin: 0 auto 14px; padding: 12px 16px;
+      border-radius: 12px;
+      background: linear-gradient(90deg, #081428, #041018);
+      border: 1px solid rgba(61,130,255,0.4);
+      color: #b8d4ff; font-size: 13px; line-height: 1.55;
+    }
+    .banner strong { color: #fff; }
+    h1 { max-width: 1180px; margin: 0 auto 4px; font-size: 22px; font-weight: 800; letter-spacing: -0.03em; }
+    .sub { max-width: 1180px; margin: 0 auto 18px; color: var(--muted); font-size: 13.5px; line-height: 1.55; }
+    .sub code { font-size: 12px; color: var(--text-soft); background: rgba(255,255,255,0.06); padding: 1px 6px; border-radius: 6px; }
+
+    .variant-root { display: none; max-width: 1180px; margin: 0 auto; }
+    .variant-root.active { display: block; }
+    .variant-label {
+      margin-bottom: 14px; padding: 10px 14px; border-radius: 12px;
+      background: rgba(28,108,255,0.12); border: 1px solid rgba(61,130,255,0.35);
+      font-size: 13px; color: #b8d4ff; line-height: 1.5;
+    }
+    .variant-label strong { color: #fff; }
+
+    .phones {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+    }
+    @media (max-width: 1100px) {
+      .phones { grid-template-columns: repeat(2, minmax(0, 280px)); justify-content: center; }
+    }
+    @media (max-width: 600px) {
+      .phones { grid-template-columns: minmax(0, 280px); }
+    }
+
+    .phone-wrap { display: flex; flex-direction: column; gap: 8px; align-items: center; }
+    .phone-cap {
+      font-size: 11px; font-weight: 700; letter-spacing: 0.04em;
+      text-transform: uppercase; color: var(--muted);
+    }
+    .phone {
+      width: 100%; max-width: 280px; height: 560px;
+      background: linear-gradient(180deg, var(--bg-elevated) 0%, var(--bg) 22%, #00050d 100%);
+      border-radius: 28px; border: 2px solid #1a2d4a;
+      box-shadow: 0 18px 50px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.06);
+      overflow: hidden; position: relative; display: flex; flex-direction: column;
+    }
+    .status {
+      display: flex; justify-content: space-between; padding: 8px 16px 2px;
+      font-size: 10px; font-weight: 650; color: var(--text-soft); flex-shrink: 0;
+    }
+    .screen-body {
+      flex: 1; overflow-y: auto; padding: 0 12px 12px;
+      scrollbar-width: thin; min-height: 0;
+    }
+    .screen-body.has-footer { padding-bottom: 72px; }
+
+    /* HeaderIconButton ring — matches AppHeader */
+    .hdr {
+      display: flex; align-items: center; gap: 6px;
+      padding: 6px 10px 8px; flex-shrink: 0;
+    }
+    .ring {
+      width: 34px; height: 34px; border-radius: 999px;
+      border: 1.5px solid var(--stroke-strong);
+      background: rgba(255,255,255,0.03);
+      display: grid; place-items: center; flex-shrink: 0; color: var(--text);
+    }
+    .ring svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+    .ring.filled-notes {
+      border-color: rgba(61,130,255,0.45);
+      background: rgba(28,108,255,0.16);
+      color: #fff;
+    }
+    /* Sticky note (MaterialCommunityIcons note / note-outline) */
+    .ring .sticky-outline { fill: none; stroke: currentColor; stroke-width: 1.6; }
+    .ring.filled-notes .sticky-fill { fill: currentColor; stroke: none; }
+    .ring.filled-notes .sticky-fold { fill: var(--bg-elevated); stroke: none; }
+    .hdr-title {
+      flex: 1; text-align: center; font-size: 14px; font-weight: 700;
+      letter-spacing: -0.02em; display: flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .hdr-actions { display: flex; gap: 6px; }
+
+    /* —— Settings Accounts card (as-built) —— */
+    .toolbar-row {
+      display: flex; align-items: center; gap: 6px; margin-bottom: 6px; flex-wrap: wrap;
+    }
+    .sort-lab { font-size: 11px; color: var(--muted); font-weight: 600; }
+    .pill {
+      padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700;
+      border: 1px solid rgba(61,130,255,0.45); color: var(--text-soft);
+    }
+    .pill.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .hint {
+      font-size: 9.5px; color: var(--muted); line-height: 1.35; margin: 4px 0 8px;
+    }
+    .type-group {
+      border: 1px solid rgba(61,130,255,0.35); border-radius: 14px; padding: 8px;
+      background: rgba(8,24,48,0.6);
+    }
+    .type-head {
+      display: flex; align-items: center; gap: 6px; margin-bottom: 8px;
+      font-size: 12px; font-weight: 700;
+    }
+    .type-count {
+      font-size: 10px; padding: 1px 7px; border-radius: 999px;
+      background: rgba(255,255,255,0.08); color: var(--muted);
+    }
+    .type-sum { margin-left: auto; color: var(--money-pos); font-size: 12px; font-weight: 700; }
+
+    .acct-card {
+      border-radius: 12px; border: 1px solid var(--stroke-strong);
+      background: linear-gradient(135deg, #0c2a52 0%, #0a1f3d 55%, #081830 100%);
+      padding: 10px; margin-bottom: 8px;
+    }
+    .acct-top {
+      display: flex; align-items: center; gap: 8px; margin-bottom: 8px;
+    }
+    .emoji-sq {
+      width: 32px; height: 32px; border-radius: 9px;
+      background: linear-gradient(145deg, #1a4a8a, #0d2f5c);
+      display: grid; place-items: center; font-size: 16px; flex-shrink: 0;
+    }
+    .acct-name { flex: 1; font-size: 13px; font-weight: 750; letter-spacing: -0.02em; }
+    .acct-trail { display: flex; align-items: center; gap: 4px; }
+    .metrics {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+    }
+    .metric {
+      border: 1px solid var(--stroke); border-radius: 8px; padding: 6px 7px;
+      background: rgba(0,0,0,0.18);
+    }
+    .metric-k {
+      font-size: 8px; font-weight: 750; letter-spacing: 0.06em;
+      text-transform: uppercase; color: var(--muted); margin-bottom: 2px;
+    }
+    .metric-v { font-size: 11px; font-weight: 650; color: var(--text); }
+    .metric-v.pos { color: var(--money-pos); }
+
+    /* —— Months hub (AccountBalanceStack) —— */
+    .hub-stack {
+      align-self: stretch; text-align: center; padding: 4px 0 10px;
+    }
+    .name-line {
+      display: flex; align-items: center; gap: 8px;
+      width: 100%; position: relative; min-height: 36px;
+      justify-content: center;
+    }
+    .name-line .emoji-sq { width: 36px; height: 36px; font-size: 18px; }
+    .name-line .nm {
+      font-size: 16px; font-weight: 750; letter-spacing: -0.02em;
+    }
+    .name-line .notes-slot {
+      position: absolute; right: 0; top: 50%; transform: translateY(-50%);
+    }
+    .bal-line {
+      margin-top: 4px; font-size: 13px; color: var(--text-soft); font-weight: 600;
+    }
+    .bal-line .amt { color: var(--money-pos); }
+    .fy-row {
+      display: flex; align-items: center; gap: 6px; margin: 8px 0;
+    }
+    .fy-bar {
+      flex: 1; display: flex; align-items: center; gap: 6px;
+      padding: 8px 10px; border-radius: 10px;
+      background: rgba(255,255,255,0.04); border: 1px solid var(--stroke);
+      font-size: 11px; font-weight: 650;
+    }
+    .recent-chip {
+      padding: 8px 10px; border-radius: 10px; font-size: 11px; font-weight: 700;
+      background: rgba(255,255,255,0.04); border: 1px solid var(--stroke);
+    }
+    .month-card {
+      display: flex; gap: 8px; align-items: stretch;
+      padding: 10px; border-radius: 12px; margin-bottom: 8px;
+      background: rgba(255,255,255,0.03); border: 1px solid var(--stroke-strong);
+    }
+    .month-left { flex: 1; min-width: 0; }
+    .month-title { font-size: 12px; font-weight: 750; }
+    .month-bal { margin-top: 4px; font-size: 14px; font-weight: 750; color: var(--money-pos); }
+    .month-stats {
+      border: 1px solid var(--stroke); border-radius: 8px; padding: 6px 8px;
+      font-size: 9px; line-height: 1.45; color: var(--text-soft); min-width: 108px;
+    }
+    .month-stats .neg { color: var(--money-neg); }
+    .month-stats .pos { color: var(--money-pos); }
+
+    /* —— Notes screens (B notepad) —— */
+    .notepad {
+      margin-top: 4px; flex: 1; min-height: 220px; border-radius: 12px;
+      background: #071526; border: 1px solid var(--stroke-strong);
+      padding: 12px; font-size: 13px; line-height: 1.6; color: var(--text);
+      white-space: pre-wrap;
+    }
+    .attach-dock {
+      margin-top: 10px; padding: 8px; border-radius: 12px;
+      background: rgba(28,108,255,0.1); border: 1px dashed rgba(61,130,255,0.35);
+      display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--text-soft);
+    }
+    .attach-dock .plus {
+      width: 28px; height: 28px; border-radius: 8px; background: var(--primary);
+      color: #fff; display: grid; place-items: center; font-weight: 800;
+    }
+    .thumb {
+      width: 40px; height: 40px; border-radius: 8px;
+      border: 1px solid var(--stroke-strong);
+      background: linear-gradient(145deg, #143056, #0a1f3d);
+      display: grid; place-items: center; font-size: 9px; color: var(--text-soft);
+    }
+
+    /* A/C body (secondary variants) */
+    .body-text {
+      margin-top: 8px; font-size: 13px; line-height: 1.55; color: var(--text-soft);
+      white-space: pre-wrap;
+    }
+    .attach-label {
+      margin-top: 14px; font-size: 10px; font-weight: 750;
+      letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted);
+    }
+    .attach-strip { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+    .thumb-lg {
+      width: 56px; height: 56px; border-radius: 10px;
+      border: 1px solid var(--stroke-strong);
+      background: linear-gradient(145deg, #143056, #0a1f3d);
+      display: grid; place-items: center; font-size: 9px; color: var(--text-soft);
+      text-align: center; padding: 4px;
+    }
+    .field {
+      margin-top: 8px; border-radius: var(--radius);
+      border: 1px solid var(--field-border);
+      background: rgba(0,0,0,0.25); padding: 10px;
+      min-height: 110px; font-size: 13px; line-height: 1.5; color: var(--text);
+      white-space: pre-wrap;
+    }
+    .section {
+      margin-top: 10px; border-radius: var(--radius);
+      background: var(--surface); border: 1px solid var(--stroke-strong);
+      padding: 12px;
+    }
+    .section h3 {
+      font-size: 10px; font-weight: 750; letter-spacing: 0.05em;
+      text-transform: uppercase; color: var(--muted); margin-bottom: 8px;
+    }
+
+    .footer {
+      position: absolute; left: 0; right: 0; bottom: 0;
+      display: flex; gap: 6px; padding: 8px 10px 12px;
+      background: linear-gradient(180deg, transparent, var(--bg) 30%);
+      border-top: 1px solid var(--stroke);
+    }
+    .seg {
+      flex: 1; height: 36px; border-radius: 999px;
+      display: grid; place-items: center; font-size: 11px; font-weight: 700;
+      border: 1px solid transparent;
+    }
+    .seg.cancel { background: var(--btn-warning-bg); border-color: var(--btn-warning-border); color: var(--btn-warning); }
+    .seg.delete { background: var(--btn-danger-bg); border-color: var(--btn-danger-border); color: var(--btn-danger); }
+    .seg.save { background: var(--btn-success-bg); border-color: var(--btn-success-border); color: var(--btn-success); }
+
+    .switcher {
+      position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
+      z-index: 50; display: flex; align-items: center; gap: 10px;
+      padding: 8px 10px; border-radius: 999px;
+      background: #f0f4fa; color: #041028;
+      box-shadow: 0 12px 40px rgba(0,0,0,0.45);
+      font-size: 13px; font-weight: 750; user-select: none;
+    }
+    .switcher button {
+      width: 34px; height: 34px; border-radius: 999px; border: none;
+      background: #041028; color: #f0f4fa; font-size: 16px; cursor: pointer;
+    }
+    .switcher .lab { min-width: 200px; text-align: center; white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <!--
+    PROTOTYPE — Entry chrome matches Settings Accounts + months hub screenshots.
+    Notes screens: B notepad is the product pick; A/C kept for comparison.
+    Notes affordance = HeaderIconButton ring + document outline/filled (Ionicons), NOT emoji.
+  -->
+  <div class="banner">
+    <strong>PROTOTYPE — throwaway.</strong>
+    Entry points now mirror your Screenshots (Settings Accounts card + months hub name row).
+    Notes icon = same circular ring as SMS / + / search, with MaterialCommunityIcons
+    <code>note-outline</code> (empty) vs <code>note</code> (has notes) — sticky-note pair (Ionicons has no sticky-note).
+    <strong>B</strong> is the notes-screen pick. A/C still switchable for layout compare.
+  </div>
+  <h1>Account notes — UI variants</h1>
+  <p class="sub">Default <code>?variant=B</code>. Cycle with the bar or ←/→.</p>
+
+  <!-- Shared SVG defs via inline icons in JS-less HTML -->
+
+  <div class="variant-root" data-variant="B" id="variant-B">
+    <div class="variant-label">
+      <strong>B — Notepad canvas (chosen for notes screens).</strong>
+      Entry: real manage card trail + hub name-row ring. Notes: full-bleed text + attach dock + Cancel·Delete·Save.
+    </div>
+    <div class="phones">
+      <!-- Settings Accounts -->
+      <div class="phone-wrap">
+        <div class="phone-cap">Settings · Accounts</div>
+        <div class="phone">
+          <div class="status"><span>11:22</span><span>78%</span></div>
+          <div class="hdr">
+            <div class="ring" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
+            </div>
+            <div class="hdr-title">Accounts</div>
+            <div class="ring" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+            </div>
+          </div>
+          <div class="screen-body">
+            <div class="toolbar-row">
+              <span class="sort-lab">Sort:</span>
+              <span class="pill on">A→Z</span>
+              <span class="pill">Z→A</span>
+            </div>
+            <p class="hint">All / type chips filter the list. Tap a type header to collapse. A→Z and ≡ only reorder inside a type.</p>
+            <div class="toolbar-row">
+              <span class="pill on">All 8</span>
+              <span class="pill">Bank 3</span>
+              <span class="pill">Credit card 5</span>
+            </div>
+            <div class="type-group">
+              <div class="type-head">
+                <span>▼ Bank</span>
+                <span class="type-count">3</span>
+                <span class="type-sum">₹1,18,719.85</span>
+              </div>
+              <div class="acct-card">
+                <div class="acct-top">
+                  <div class="emoji-sq">🏦</div>
+                  <div class="acct-name">AXIS BANK</div>
+                  <div class="acct-trail">
+                    <!-- Notes: HeaderIconButton ring — has content = filled -->
+                    <div class="ring filled-notes" title="Account notes"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="sticky-fill" d="M5 4.5h11.5L19 7.5V19.5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-14a1 1 0 0 1 1-1z"/><path class="sticky-fold" d="M16.5 4.5V7.5H19z"/><path class="sticky-outline" d="M8 11h8M8 14.5h8M8 18h5" style="stroke:#041028;stroke-width:1.4;opacity:0.55"/></svg>
+                    </div>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7f8ba4" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#7f8ba4" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+                  </div>
+                </div>
+                <div class="metrics">
+                  <div class="metric"><div class="metric-k">Start</div><div class="metric-v">31-Mar-2025</div></div>
+                  <div class="metric"><div class="metric-k">Opening</div><div class="metric-v pos">₹11,747.00</div></div>
+                  <div class="metric"><div class="metric-k">Last txn</div><div class="metric-v">02-Aug-2026</div></div>
+                  <div class="metric"><div class="metric-k">Current</div><div class="metric-v pos">₹97,597.10</div></div>
+                </div>
+              </div>
+              <div class="acct-card" style="opacity:0.85">
+                <div class="acct-top">
+                  <div class="emoji-sq">🏦</div>
+                  <div class="acct-name">FI FEDERAL BANK</div>
+                  <div class="acct-trail">
+                    <!-- Empty notes = outline -->
+                    <div class="ring" title="Account notes (empty)"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="sticky-outline" d="M5 4.5h11.5L19 7.5V19.5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-14a1 1 0 0 1 1-1z"/><path class="sticky-outline" d="M16.5 4.5V7.5H19"/><path class="sticky-outline" d="M8 11h8M8 14.5h8M8 18h5"/></svg>
+                    </div>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7f8ba4" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#7f8ba4" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+                  </div>
+                </div>
+                <div class="metrics">
+                  <div class="metric"><div class="metric-k">Start</div><div class="metric-v">01-Apr-2025</div></div>
+                  <div class="metric"><div class="metric-k">Opening</div><div class="metric-v pos">₹5,000.00</div></div>
+                  <div class="metric"><div class="metric-k">Last txn</div><div class="metric-v">30-Jul-2026</div></div>
+                  <div class="metric"><div class="metric-k">Current</div><div class="metric-v pos">₹9,375.75</div></div>
+                </div>
+              </div>
+            </div>
+            <p class="hint">Trail: notes ring → chevron → ≡. Filled ring = has notes; outline = empty → editor.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Months hub -->
+      <div class="phone-wrap">
+        <div class="phone-cap">Months hub · name row</div>
+        <div class="phone">
+          <div class="status"><span>11:22</span><span>78%</span></div>
+          <div class="hdr">
+            <div class="ring"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></div>
+            <div class="hdr-title">
+              <span style="font-size:12px">🏦</span> AXIS BANK
+            </div>
+            <div class="hdr-actions">
+              <div class="ring"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div>
+              <div class="ring"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></div>
+              <div class="ring"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></div>
+            </div>
+          </div>
+          <div class="screen-body">
+            <div class="hub-stack">
+              <div class="name-line">
+                <div class="emoji-sq">🏦</div>
+                <div class="nm">AXIS BANK</div>
+                <div class="notes-slot">
+                  <div class="ring filled-notes" title="Account notes"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="sticky-fill" d="M5 4.5h11.5L19 7.5V19.5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-14a1 1 0 0 1 1-1z"/><path class="sticky-fold" d="M16.5 4.5V7.5H19z"/><path class="sticky-outline" d="M8 11h8M8 14.5h8M8 18h5" style="stroke:#041028;stroke-width:1.4;opacity:0.55"/></svg>
+                  </div>
+                </div>
+              </div>
+              <div class="bal-line">Bal on 02-Aug-2026: <span class="amt">₹97,597.10</span> ✓</div>
+            </div>
+            <div class="fy-row">
+              <div class="fy-bar"><span>‹</span> Apr 2026 to Mar 2027</div>
+              <div class="recent-chip">Recent ▾</div>
+            </div>
+            <div class="month-card">
+              <div class="month-left">
+                <div class="month-title">August 2026 ✓</div>
+                <div class="month-bal">₹97,597.10</div>
+              </div>
+              <div class="month-stats">
+                <div>EXP <span class="neg">-₹2,950.00 (2)</span></div>
+                <div>INC <span class="pos">₹0.00 (0)</span></div>
+                <div>TRF <span class="pos">₹50,050.00 (1)</span></div>
+                <div>NET <span class="pos">₹47,100.00 (3)</span></div>
+              </div>
+            </div>
+            <div class="month-card">
+              <div class="month-left">
+                <div class="month-title">July 2026 ✓</div>
+                <div class="month-bal">₹50,497.10</div>
+              </div>
+              <div class="month-stats">
+                <div>EXP <span class="neg">-₹25,601.74 (19)</span></div>
+                <div>INC <span class="pos">₹61,099.00 (2)</span></div>
+                <div>NET <span class="pos">₹35,595.28 (22)</span></div>
+              </div>
+            </div>
+            <p class="hint">Notes ring on the account-name line, right end, above balance — same ring chrome as header actions.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Read B -->
+      <div class="phone-wrap">
+        <div class="phone-cap">Read · notepad</div>
+        <div class="phone">
+          <div class="status"><span>11:22</span><span>78%</span></div>
+          <div class="hdr">
+            <div class="ring"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></div>
+            <div class="hdr-title">AXIS BANK</div>
+            <div class="ring" title="Edit">
+              <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>
+            </div>
+          </div>
+          <div class="screen-body" style="display:flex;flex-direction:column">
+            <div class="notepad">IFSC: UTIB0000123
+Customer care: 1860-xxx
+
+Statement password = DOB
+Reconcile on 5th of each month.
+
+Branch: MG Road
+Safe locker #12</div>
+            <div class="attach-dock">
+              <span>2 files</span>
+              <div class="thumb">jpg</div>
+              <div class="thumb">pdf</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Edit B -->
+      <div class="phone-wrap">
+        <div class="phone-cap">Edit · notepad</div>
+        <div class="phone">
+          <div class="status"><span>11:22</span><span>78%</span></div>
+          <div class="hdr">
+            <div class="ring"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></div>
+            <div class="hdr-title">Edit notes</div>
+            <div class="ring" style="opacity:0;pointer-events:none"></div>
+          </div>
+          <div class="screen-body has-footer" style="display:flex;flex-direction:column">
+            <div class="notepad" contenteditable="true" style="outline:none">IFSC: UTIB0000123
+Customer care: 1860-xxx
+
+Statement password = DOB
+Reconcile on 5th of each month.</div>
+            <div class="attach-dock">
+              <div class="plus">+</div>
+              <span>Attachments · 2 files · tap to manage</span>
+            </div>
+          </div>
+          <div class="footer">
+            <div class="seg cancel">Cancel</div>
+            <div class="seg delete">Delete</div>
+            <div class="seg save">Save</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- A — same entry, txn-twin notes -->
+  <div class="variant-root" data-variant="A" id="variant-A">
+    <div class="variant-label">
+      <strong>A — Transaction twin (notes screens only).</strong>
+      Same entry chrome as B. Read/edit use txn-detail hierarchy (body → attachments section).
+    </div>
+    <div class="phones">
+      <div class="phone-wrap">
+        <div class="phone-cap">Settings · Accounts</div>
+        <div class="phone">
+          <div class="status"><span>11:22</span><span>78%</span></div>
+          <div class="hdr">
+            <div class="ring"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></div>
+            <div class="hdr-title">Accounts</div>
+            <div class="ring"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></div>
+          </div>
+          <div class="screen-body">
+            <div class="acct-card">
+              <div class="acct-top">
+                <div class="emoji-sq">🏦</div>
+                <div class="acct-name">AXIS BANK</div>
+                <div class="acct-trail">
+                  <div class="ring filled-notes"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="sticky-fill" d="M5 4.5h11.5L19 7.5V19.5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-14a1 1 0 0 1 1-1z"/><path class="sticky-fold" d="M16.5 4.5V7.5H19z"/><path class="sticky-outline" d="M8 11h8M8 14.5h8M8 18h5" style="stroke:#041028;stroke-width:1.4;opacity:0.55"/></svg></div>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7f8ba4" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+                </div>
+              </div>
+              <div class="metrics">
+                <div class="metric"><div class="metric-k">Start</div><div class="metric-v">31-Mar-2025</div></div>
+                <div class="metric"><div class="metric-k">Opening</div><div class="metric-v pos">₹11,747.00</div></div>
+                <div class="metric"><div class="metric-k">Last txn</div><div class="metric-v">02-Aug-2026</div></div>
+                <div class="metric"><div class="metric-k">Current</div><div class="metric-v pos">₹97,597.10</div></div>
+              </div>
+            </div>
+            <p class="hint">Entry identical to B — only notes screens differ.</p>
+          </div>
+        </div>
+      </div>
+      <div class="phone-wrap">
+        <div class="phone-cap">Months hub</div>
+        <div class="phone">
+          <div class="status"><span>11:22</span><span>78%</span></div>
+          <div class="hdr">
+            <div class="ring"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></div>
+            <div class="hdr-title">AXIS BANK</div>
+            <div class="hdr-actions">
+              <div class="ring"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></div>
+              <div class="ring"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></div>
+            </div>
+          </div>
+          <div class="screen-body">
+            <div class="hub-stack">
+              <div class="name-line">
+                <div class="emoji-sq">🏦</div>
+                <div class="nm">AXIS BANK</div>
+                <div class="notes-slot">
+                  <div class="ring filled-notes"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="sticky-fill" d="M5 4.5h11.5L19 7.5V19.5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-14a1 1 0 0 1 1-1z"/><path class="sticky-fold" d="M16.5 4.5V7.5H19z"/><path class="sticky-outline" d="M8 11h8M8 14.5h8M8 18h5" style="stroke:#041028;stroke-width:1.4;opacity:0.55"/></svg></div>
+                </div>
+              </div>
+              <div class="bal-line">Bal on 02-Aug-2026: <span class="amt">₹97,597.10</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="phone-wrap">
+        <div class="phone-cap">Read · txn twin</div>
+        <div class="phone">
+          <div class="status"><span>11:22</span><span>78%</span></div>
+          <div class="hdr">
+            <div class="ring"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></div>
+            <div class="hdr-title">Notes</div>
+            <div class="ring"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg></div>
+          </div>
+          <div class="screen-body">
+            <div class="body-text">IFSC: UTIB0000123
+Customer care: 1860-xxx
+
+Statement password = DOB</div>
+            <div class="attach-label">Attachments</div>
+            <div class="attach-strip">
+              <div class="thumb-lg">passbook.jpg</div>
+              <div class="thumb-lg">IFSC.pdf</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="phone-wrap">
+        <div class="phone-cap">Edit · txn twin</div>
+        <div class="phone">
+          <div class="status"><span>11:22</span><span>78%</span></div>
+          <div class="hdr">
+            <div class="ring"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></div>
+            <div class="hdr-title">Edit notes</div>
+            <div class="ring" style="opacity:0"></div>
+          </div>
+          <div class="screen-body has-footer">
+            <div class="field">IFSC: UTIB0000123
+Customer care: 1860-xxx</div>
+            <div class="attach-label">Attachments</div>
+            <div class="attach-strip">
+              <div class="thumb-lg">jpg</div>
+              <div class="thumb-lg">pdf</div>
+              <div class="thumb-lg" style="border-style:dashed;color:var(--primary-2)">+ Add</div>
+            </div>
+          </div>
+          <div class="footer">
+            <div class="seg cancel">Cancel</div>
+            <div class="seg delete">Delete</div>
+            <div class="seg save">Save</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- C -->
+  <div class="variant-root" data-variant="C" id="variant-C">
+    <div class="variant-label">
+      <strong>C — Section cards (notes screens only).</strong>
+      Same entry chrome. Notes + Attachments as stacked cards.
+    </div>
+    <div class="phones">
+      <div class="phone-wrap">
+        <div class="phone-cap">Settings · Accounts</div>
+        <div class="phone">
+          <div class="status"><span>11:22</span><span>78%</span></div>
+          <div class="hdr">
+            <div class="ring"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></div>
+            <div class="hdr-title">Accounts</div>
+            <div class="ring"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></div>
+          </div>
+          <div class="screen-body">
+            <div class="acct-card">
+              <div class="acct-top">
+                <div class="emoji-sq">🏦</div>
+                <div class="acct-name">AXIS BANK</div>
+                <div class="acct-trail">
+                  <div class="ring filled-notes"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="sticky-fill" d="M5 4.5h11.5L19 7.5V19.5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-14a1 1 0 0 1 1-1z"/><path class="sticky-fold" d="M16.5 4.5V7.5H19z"/><path class="sticky-outline" d="M8 11h8M8 14.5h8M8 18h5" style="stroke:#041028;stroke-width:1.4;opacity:0.55"/></svg></div>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7f8ba4" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="phone-wrap">
+        <div class="phone-cap">Months hub</div>
+        <div class="phone">
+          <div class="status"><span>11:22</span><span>78%</span></div>
+          <div class="hdr">
+            <div class="ring"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></div>
+            <div class="hdr-title">AXIS BANK</div>
+            <div class="ring" style="opacity:0"></div>
+          </div>
+          <div class="screen-body">
+            <div class="hub-stack">
+              <div class="name-line">
+                <div class="emoji-sq">🏦</div>
+                <div class="nm">AXIS BANK</div>
+                <div class="notes-slot">
+                  <div class="ring filled-notes"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="sticky-fill" d="M5 4.5h11.5L19 7.5V19.5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-14a1 1 0 0 1 1-1z"/><path class="sticky-fold" d="M16.5 4.5V7.5H19z"/><path class="sticky-outline" d="M8 11h8M8 14.5h8M8 18h5" style="stroke:#041028;stroke-width:1.4;opacity:0.55"/></svg></div>
+                </div>
+              </div>
+              <div class="bal-line">Bal on 02-Aug-2026: <span class="amt">₹97,597.10</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="phone-wrap">
+        <div class="phone-cap">Read · sections</div>
+        <div class="phone">
+          <div class="status"><span>11:22</span><span>78%</span></div>
+          <div class="hdr">
+            <div class="ring"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></div>
+            <div class="hdr-title">Notes</div>
+            <div class="ring"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg></div>
+          </div>
+          <div class="screen-body">
+            <div class="section">
+              <h3>Notes</h3>
+              <div class="body-text" style="margin:0">IFSC: UTIB0000123
+Customer care: 1860-xxx</div>
+            </div>
+            <div class="section">
+              <h3>Attachments</h3>
+              <div class="attach-strip" style="margin:0">
+                <div class="thumb-lg">jpg</div>
+                <div class="thumb-lg">pdf</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="phone-wrap">
+        <div class="phone-cap">Edit · sections</div>
+        <div class="phone">
+          <div class="status"><span>11:22</span><span>78%</span></div>
+          <div class="hdr">
+            <div class="ring"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></div>
+            <div class="hdr-title">Edit notes</div>
+            <div class="ring" style="opacity:0"></div>
+          </div>
+          <div class="screen-body has-footer">
+            <div class="section">
+              <h3>Notes</h3>
+              <div class="field" style="margin:0;min-height:90px">IFSC: UTIB0000123</div>
+            </div>
+            <div class="section">
+              <h3>Attachments</h3>
+              <div class="attach-strip" style="margin:0">
+                <div class="thumb-lg">jpg</div>
+                <div class="thumb-lg" style="border-style:dashed;color:var(--primary-2)">+</div>
+              </div>
+            </div>
+          </div>
+          <div class="footer">
+            <div class="seg cancel">Cancel</div>
+            <div class="seg delete">Delete</div>
+            <div class="seg save">Save</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="switcher" id="switcher">
+    <button type="button" id="prev" aria-label="Previous">←</button>
+    <div class="lab" id="lab">B — Notepad canvas</div>
+    <button type="button" id="next" aria-label="Next">→</button>
+  </div>
+
+  <script>
+    const VARIANTS = [
+      { key: 'B', name: 'Notepad canvas ★' },
+      { key: 'A', name: 'Transaction twin' },
+      { key: 'C', name: 'Section cards' },
+    ];
+    function currentKey() {
+      const v = (new URLSearchParams(location.search).get('variant') || 'B').toUpperCase();
+      return VARIANTS.some((x) => x.key === v) ? v : 'B';
+    }
+    function setVariant(key) {
+      const url = new URL(location.href);
+      url.searchParams.set('variant', key);
+      history.replaceState(null, '', url);
+      paint();
+    }
+    function paint() {
+      const key = currentKey();
+      document.querySelectorAll('.variant-root').forEach((el) => {
+        el.classList.toggle('active', el.getAttribute('data-variant') === key);
+      });
+      const meta = VARIANTS.find((x) => x.key === key);
+      document.getElementById('lab').textContent = key + ' — ' + meta.name;
+    }
+    function cycle(delta) {
+      const i = VARIANTS.findIndex((x) => x.key === currentKey());
+      setVariant(VARIANTS[(i + delta + VARIANTS.length) % VARIANTS.length].key);
+    }
+    document.getElementById('prev').onclick = () => cycle(-1);
+    document.getElementById('next').onclick = () => cycle(1);
+    document.addEventListener('keydown', (e) => {
+      const t = e.target;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      if (e.key === 'ArrowLeft') cycle(-1);
+      if (e.key === 'ArrowRight') cycle(1);
+    });
+    paint();
+  </script>
+</body>
+</html>

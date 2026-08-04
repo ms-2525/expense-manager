@@ -19,7 +19,9 @@ import {
 import {
   absoluteAttachmentUri,
   attachmentBytesExist,
+  listAllAccountNoteAttachments,
   listAllAttachments,
+  listAccountNoteAttachmentLabels,
   openAppDatabase,
 } from '@/storage/local';
 import { useDataMode } from '@/storage/mode/DataModeContext';
@@ -53,8 +55,8 @@ const SORT_OPTIONS: SelectOption[] = [
   { value: 'extension_desc', label: 'Extension Z→A' },
   { value: 'size_desc', label: 'Size (largest)' },
   { value: 'size_asc', label: 'Size (smallest)' },
-  { value: 'txn_id_asc', label: 'Transaction ID ↑' },
-  { value: 'txn_id_desc', label: 'Transaction ID ↓' },
+  { value: 'txn_id_asc', label: 'Linked to ↑' },
+  { value: 'txn_id_desc', label: 'Linked to ↓' },
 ];
 
 export default function AttachmentsAllScreen() {
@@ -69,7 +71,11 @@ export default function AttachmentsAllScreen() {
     setLoading(true);
     try {
       const db = await openAppDatabase();
-      const attachments = await listAllAttachments(db, userId);
+      const [attachments, noteAttachments, noteLabels] = await Promise.all([
+        listAllAttachments(db, userId),
+        listAllAccountNoteAttachments(db, userId),
+        listAccountNoteAttachmentLabels(db, userId),
+      ]);
       const next: Row[] = [];
       for (const a of attachments) {
         const tx = await db.getFirstAsync<{ display_id: string }>(
@@ -85,6 +91,19 @@ export default function AttachmentsAllScreen() {
           byteSize: present ? a.byteSize : a.byteSize,
           localUri: absoluteAttachmentUri(a.storageKey),
           transactionDisplayId: tx?.display_id ?? '—',
+          bytesPresent: present,
+        });
+      }
+      for (const a of noteAttachments) {
+        const accountName = noteLabels.get(a.id) ?? 'Account';
+        const present = await attachmentBytesExist(a.storageKey);
+        next.push({
+          id: a.id,
+          originalFilename: a.originalFilename,
+          contentType: a.contentType,
+          byteSize: a.byteSize,
+          localUri: absoluteAttachmentUri(a.storageKey),
+          transactionDisplayId: `Notes · ${accountName}`,
           bytesPresent: present,
         });
       }

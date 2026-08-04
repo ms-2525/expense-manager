@@ -115,6 +115,7 @@ From `/clean-maintainable-code` audit — prefactor **before** transactions so 0
 | [issues/16-transaction-attachments.md](issues/16-transaction-attachments.md) | Attachments | Transaction attachments | implemented | A01–A07 done |
 | [issues/17-excel-masters-import-export.md](issues/17-excel-masters-import-export.md) | — | Excel masters | implemented | Import masters + export Include masters |
 | [issues/18-analysis-hub.md](issues/18-analysis-hub.md) | C | Analysis tab + reports | ready-for-agent | Overview + gallery; cat matrix; calendar; compare; `prototype/analysis/` |
+| [issues/19-account-notes.md](issues/19-account-notes.md) | — | Account notes | ready-for-agent | Per-account pad + attachments; Settings + months hub entry; `prototype/account-notes/` |
 
 ## Seams (testing / modules — PRD §6.3)
 

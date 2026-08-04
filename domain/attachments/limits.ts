@@ -26,7 +26,7 @@ export function validateAddAttachment(
   if (existing.length >= MAX_ATTACHMENTS_PER_TRANSACTION) {
     return {
       code: 'count',
-      message: `You can attach at most ${MAX_ATTACHMENTS_PER_TRANSACTION} files per transaction.`,
+      message: `You can attach at most ${MAX_ATTACHMENTS_PER_TRANSACTION} files.`,
     };
   }
 
@@ -41,7 +41,7 @@ export function validateAddAttachment(
   if (existingTotal + candidate.byteSize > MAX_BYTES_PER_TRANSACTION) {
     return {
       code: 'total_size',
-      message: 'Attachments on one transaction must total 25 MB or less.',
+      message: 'Attachments must total 25 MB or less.',
     };
   }
 

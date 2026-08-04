@@ -19,6 +19,7 @@ import {
 import {
   absoluteAttachmentUri,
   attachmentBytesExist,
+  listAllAccountNoteAttachments,
   listAllAttachments,
   openAppDatabase,
 } from '@/storage/local';
@@ -46,7 +47,11 @@ export default function AttachmentsBackupScreen() {
   const refresh = useCallback(async () => {
     if (!userId) return;
     const db = await openAppDatabase();
-    const rows = await listAllAttachments(db, userId);
+    const [txnRows, noteRows] = await Promise.all([
+      listAllAttachments(db, userId),
+      listAllAccountNoteAttachments(db, userId),
+    ]);
+    const rows = [...txnRows, ...noteRows];
     let present = 0;
     let bytes = 0;
     for (const row of rows) {
@@ -69,7 +74,11 @@ export default function AttachmentsBackupScreen() {
     setBusy(true);
     try {
       const db = await openAppDatabase();
-      const rows = await listAllAttachments(db, userId);
+      const [txnRows, noteRows] = await Promise.all([
+        listAllAttachments(db, userId),
+        listAllAccountNoteAttachments(db, userId),
+      ]);
+      const rows = [...txnRows, ...noteRows];
       const entries = [];
       for (const row of rows) {
         if (!(await attachmentBytesExist(row.storageKey))) continue;
