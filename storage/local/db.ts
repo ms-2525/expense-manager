@@ -194,6 +194,17 @@ async function runMigrations(db: AppDatabase): Promise<void> {
     version = 19;
   }
 
+  if (version < 20) {
+    const cols = await tableColumnsLocal(db, 'recurring_templates');
+    if (!cols.includes('transaction_time')) {
+      // Optional HH:mm on template; stamped on catch-up Accept. Schedule stays date-only.
+      await db.execAsync(
+        `ALTER TABLE recurring_templates ADD COLUMN transaction_time TEXT`,
+      );
+    }
+    version = 20;
+  }
+
   if (!row || row.version < SCHEMA_VERSION) {
     await db.runAsync(
       'INSERT OR REPLACE INTO schema_migrations (version, applied_at) VALUES (?, ?)',

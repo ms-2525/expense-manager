@@ -82,6 +82,19 @@ export function yearMonthFromIsoDate(isoDate: string): string {
 }
 
 /**
+ * Multi-account (global list / search) day stats: a transfer is + for one
+ * account and − for another, so it must not move overall day net.
+ * Still counts as a transfer row (`transferCount` / `netCount`).
+ */
+export function globalListDayDeltaMinor(
+  type: LedgerTransactionType,
+  listSignedAmountMinor: number,
+): number {
+  if (type === 'transfer') return 0;
+  return listSignedAmountMinor;
+}
+
+/**
  * Group lines by calendar date (`YYYY-MM-DD`) and sum signed deltas.
  * Used for day headers (including D3 full-day totals from all history lines).
  */

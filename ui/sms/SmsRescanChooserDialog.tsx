@@ -4,7 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { DateDisplayFormat, TimeDisplayFormat } from '@/domain/dates';
 import { Button } from '@/ui/components/Button';
 import { WarningDialog } from '@/ui/components/WarningDialog';
-import { formatSmsLastSyncAt } from '@/ui/sms/formatSmsLastSyncAt';
+import { formatSmsLastSyncAt } from '@/ui/sms/formatSmsDisplay';
 import { SmsRescanStatusWord } from '@/ui/sms/SmsRescanStatusWord';
 import {
   smsHardRefreshAccessibilityLabel,

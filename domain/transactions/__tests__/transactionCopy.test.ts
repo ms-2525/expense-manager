@@ -2,6 +2,8 @@ import { asTransactionCopySeed } from '../transactionCopy';
 
 function sampleTx(
   overrides: Partial<{
+    id: string;
+    displayId: string;
     type: string;
     expenseAmountMinor: number;
     outflowAccountId: string | null;
@@ -20,6 +22,8 @@ function sampleTx(
   }> = {},
 ) {
   return {
+    id: 'src-tx-1',
+    displayId: 'T-0042',
     type: 'expense',
     expenseAmountMinor: 12_500,
     outflowAccountId: 'acc-out',
@@ -40,8 +44,10 @@ function sampleTx(
 }
 
 describe('asTransactionCopySeed', () => {
-  it('clears link, reconcile, and SMS body', () => {
+  it('clears identity, link, reconcile, and SMS body', () => {
     const seed = asTransactionCopySeed(sampleTx());
+    expect(seed.id).toBe('');
+    expect(seed.displayId).toBe('');
     expect(seed.linkedTransactionId).toBeNull();
     expect(seed.isReconciled).toBe(false);
     expect(seed.smsBody).toBeNull();
@@ -67,6 +73,8 @@ describe('asTransactionCopySeed', () => {
   it('does not mutate the source transaction', () => {
     const source = sampleTx();
     asTransactionCopySeed(source);
+    expect(source.id).toBe('src-tx-1');
+    expect(source.displayId).toBe('T-0042');
     expect(source.linkedTransactionId).toBe('parent-id');
     expect(source.isReconciled).toBe(true);
     expect(source.smsBody).toBe('Full SMS text here');

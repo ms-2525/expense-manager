@@ -58,6 +58,21 @@ describe('listCatchUpCandidatesForTemplate', () => {
       '2026-03-01',
     ]);
     expect(c.every((x) => x.templateId === 't1')).toBe(true);
+    // Empty/null template time → date-only candidates (catch-up still day-based).
+    expect(c.every((x) => x.transactionTime === null)).toBe(true);
+  });
+
+  it('stamps template transactionTime on candidates without affecting schedule', () => {
+    const t = baseTemplate({
+      startDate: '2026-01-01',
+      nextDueDate: '2026-01-01',
+      monthDay: 1,
+      transactionTime: '09:30',
+    });
+    const c = listCatchUpCandidatesForTemplate(t, '2026-01-01');
+    expect(c).toHaveLength(1);
+    expect(c[0]!.scheduledDate).toBe('2026-01-01');
+    expect(c[0]!.transactionTime).toBe('09:30');
   });
 
   it('caps at 24 candidates per template', () => {

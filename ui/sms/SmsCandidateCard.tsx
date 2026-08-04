@@ -2,7 +2,6 @@
  * SMS inbox candidate — Option E ledger chrome + SMS-specific fields (PRD §7.1).
  */
 
-import { format, parseISO } from 'date-fns';
 import { memo, useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { AppPressable } from '@/ui/components/AppPressable';
@@ -21,7 +20,10 @@ import { Subtext } from '@/ui/components/Subtext';
 import { ledgerKindLabel } from '@/ui/components/transactionLedgerRow';
 import { moneyColorRoleForSigned } from '@/ui/presentation';
 import { SmsDateSourceBadge } from '@/ui/sms/SmsDateSourceBadge';
-import { formatSmsTimestamp } from '@/ui/sms/formatSmsLastSyncAt';
+import {
+  formatSmsCandidateDate,
+  formatSmsReceivedLine,
+} from '@/ui/sms/formatSmsDisplay';
 import {
   colors,
   fonts,
@@ -66,15 +68,6 @@ function accountForPill(
     icon: null,
     type: null,
   };
-}
-
-function formatCandidateDate(candidate: SmsCandidate): string {
-  const date = parseISO(candidate.transactionDate);
-  if (candidate.dateSource === 'received' && candidate.transactionTime) {
-    const timePart = candidate.transactionTime.slice(0, 5);
-    return `${format(date, 'd MMM')} · ${timePart}`;
-  }
-  return format(date, 'd MMM yyyy');
 }
 
 export const SmsCandidateCard = memo(function SmsCandidateCard({
@@ -164,11 +157,11 @@ export const SmsCandidateCard = memo(function SmsCandidateCard({
           </Subtext>
           {expanded ? (
             <Subtext style={styles.smsReceived}>
-              {`[SMS Rcvd: ${formatSmsTimestamp(
+              {formatSmsReceivedLine(
                 candidate.receivedAt,
                 dateDisplayFormat,
                 timeDisplayFormat,
-              )}]`}
+              )}
             </Subtext>
           ) : null}
         </View>
@@ -200,7 +193,11 @@ export const SmsCandidateCard = memo(function SmsCandidateCard({
               messageDateMismatch && styles.dateMessageMismatch,
             ]}
           >
-            {formatCandidateDate(candidate)}
+            {formatSmsCandidateDate(
+              candidate,
+              dateDisplayFormat,
+              timeDisplayFormat,
+            )}
           </Text>
           <SmsDateSourceBadge dateSource={candidate.dateSource} />
         </View>

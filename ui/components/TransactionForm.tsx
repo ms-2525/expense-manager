@@ -855,10 +855,20 @@ export function TransactionForm({
     timeDisplayFormat,
   );
 
+  /**
+   * Link search must not hide the copy *source*. Only a real saved row being
+   * edited is excluded (cannot link a transaction to itself). Copy seeds clear
+   * id; empty / synthetic draft ids must not exclude anything real.
+   */
+  const linkExcludeTransactionId =
+    initial?.id && !initial.id.includes(':') ? initial.id : null;
+
   function openLinkSearch() {
     if (saving) return;
     const qs = new URLSearchParams({ mode: 'link' });
-    if (initial?.id) qs.set('excludeId', initial.id);
+    if (linkExcludeTransactionId) {
+      qs.set('excludeId', linkExcludeTransactionId);
+    }
     router.push(`/transactions/search?${qs.toString()}` as Href);
   }
 
@@ -960,14 +970,14 @@ export function TransactionForm({
             onChangeHm={(transactionTime) => patch({ transactionTime })}
           />
           <SelectField
-            label="Account"
+            label={isTransfer ? 'From account' : 'Account'}
             hideClosedField
             openRequestId={accountOpenRequestId}
             options={accountOptions}
             value={values.accountId}
             onChange={(accountId) => patch({ accountId })}
-            placeholder="Select account"
-            sheetTitle="Choose account"
+            placeholder={isTransfer ? 'From account' : 'Select account'}
+            sheetTitle={isTransfer ? 'From account' : 'Choose account'}
             disabled={saving}
             searchThreshold={6}
           />
@@ -989,94 +999,54 @@ export function TransactionForm({
           ) : null}
         </View>
 
-        {/* Category · Subcategory / From · To */}
-        <TransactionFieldGroup>
-          <View style={styles.fieldBlock}>
-            <FieldLabel
-              label={isTransfer ? 'From' : 'Category'}
-              pairLabel={isTransfer ? 'To' : 'Subcategory'}
-              required
-              onGearPress={() =>
-                openManage(
-                  isTransfer ? MANAGE_PATH.accounts : MANAGE_PATH.categories,
-                  isTransfer ? 'global' : masterScopes.category,
-                )
-              }
-              gearAccessibilityLabel={
-                isTransfer ? 'Manage accounts' : 'Manage categories'
-              }
-            />
-            <View style={styles.pairChrome}>
-              {isTransfer ? (
-                <>
-                  <SelectField
-                    hideLabel
-                    embedded
-                    dense
-                    wrapValue
-                    options={accountOptions}
-                    value={values.accountId}
-                    onChange={() => {
-                      /* From is a disabled mirror of Account in hero */
-                    }}
-                    placeholder="From"
-                    sheetTitle="From"
-                    disabled
-                  />
-                  <View style={styles.pairDivider} />
-                  <SelectField
-                    hideLabel
-                    embedded
-                    dense
-                    wrapValue
-                    options={transferToOptions}
-                    value={values.transferToAccountId}
-                    onChange={(transferToAccountId) =>
-                      patch({ transferToAccountId })
-                    }
-                    placeholder="To"
-                    sheetTitle="To account"
-                    disabled={saving}
-                    searchThreshold={6}
-                  />
-                </>
-              ) : (
-                <>
-                  <SelectField
-                    hideLabel
-                    embedded
-                    dense
-                    wrapValue
-                    options={categoryOptions}
-                    value={values.categoryId}
-                    onChange={onCategoryChange}
-                    placeholder="Category"
-                    sheetTitle="Category"
-                    disabled={saving}
-                    searchThreshold={6}
-                  />
-                  <View style={styles.pairDivider} />
-                  <SelectField
-                    hideLabel
-                    embedded
-                    dense
-                    wrapValue
-                    options={subOptions}
-                    value={values.subcategoryId}
-                    onChange={(subcategoryId) => patch({ subcategoryId })}
-                    placeholder="Subcategory"
-                    allowNone
-                    noneLabel="None"
-                    sheetTitle="Subcategory"
-                    disabled={subDisabled}
-                    searchThreshold={6}
-                    openRequestId={subOpenRequestId}
-                  />
-                </>
-              )}
+        {/* Category · Subcategory (income/expense only; transfer From/To live in hero) */}
+        {!isTransfer ? (
+          <TransactionFieldGroup>
+            <View style={styles.fieldBlock}>
+              <FieldLabel
+                label="Category"
+                pairLabel="Subcategory"
+                required
+                onGearPress={() =>
+                  openManage(MANAGE_PATH.categories, masterScopes.category)
+                }
+                gearAccessibilityLabel="Manage categories"
+              />
+              <View style={styles.pairChrome}>
+                <SelectField
+                  hideLabel
+                  embedded
+                  dense
+                  wrapValue
+                  options={categoryOptions}
+                  value={values.categoryId}
+                  onChange={onCategoryChange}
+                  placeholder="Category"
+                  sheetTitle="Category"
+                  disabled={saving}
+                  searchThreshold={6}
+                />
+                <View style={styles.pairDivider} />
+                <SelectField
+                  hideLabel
+                  embedded
+                  dense
+                  wrapValue
+                  options={subOptions}
+                  value={values.subcategoryId}
+                  onChange={(subcategoryId) => patch({ subcategoryId })}
+                  placeholder="Subcategory"
+                  allowNone
+                  noneLabel="None"
+                  sheetTitle="Subcategory"
+                  disabled={subDisabled}
+                  searchThreshold={6}
+                  openRequestId={subOpenRequestId}
+                />
+              </View>
             </View>
-          </View>
-        </TransactionFieldGroup>
+          </TransactionFieldGroup>
+        ) : null}
 
         <TransactionFieldGroup>
           <RemarksField
@@ -1197,7 +1167,7 @@ export function TransactionForm({
                       )
                   : undefined
               }
-              excludeTransactionId={initial?.id ?? null}
+              excludeTransactionId={linkExcludeTransactionId}
               disabled={saving}
               currencySymbol={currencySymbol}
               dateDisplayFormat={dateDisplayFormat}

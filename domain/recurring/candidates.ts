@@ -45,6 +45,11 @@ export type RecurringTemplateSchedule = RecurringScheduleConfig & {
   payeeId: string | null;
   remarks: string | null;
   cashbackPercentBp: number;
+  /**
+   * Optional clock time (HH:mm) for posted occurrences.
+   * Does not affect when catch-up is offered (date-only).
+   */
+  transactionTime?: string | null;
 };
 
 export type CatchUpCandidate = {
@@ -66,6 +71,8 @@ export type CatchUpCandidate = {
   remarks: string | null;
   cashbackPercentBp: number;
   pattern: RecurringPattern;
+  /** Template time stamp for Accept / Edit (null = date-only). */
+  transactionTime: string | null;
 };
 
 export function candidateKey(templateId: string, scheduledDate: string): string {
@@ -155,6 +162,7 @@ export function listCatchUpCandidatesForTemplate(
         remarks: template.remarks,
         cashbackPercentBp: template.cashbackPercentBp,
         pattern: template.pattern,
+        transactionTime: template.transactionTime ?? null,
       });
     }
     cursor = nextOccurrenceAfter(cursor, config);

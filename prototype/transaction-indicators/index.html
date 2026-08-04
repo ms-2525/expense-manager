@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PROTOTYPE — Transaction card indicators (reconciled + linked)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #000814;
+      --surface: #0a1f3d;
+      --surface-alt: #081b36;
+      --text: #f0f4fa;
+      --text-soft: #c5d0e0;
+      --text-muted: #7f8ba4;
+      --green: #3dde7a;
+      --red: #ff7a8a;
+      --slate: #7f8ba4;
+      --primary-bright: #3d82ff;
+      --primary-soft: rgba(28,108,255,0.18);
+      --stroke-strong: rgba(255,255,255,0.12);
+      --border-color: rgba(77,163,255,0.38);
+      --grad-start: rgba(20,52,95,0.98);
+      --grad-end: rgba(8,27,54,1);
+      --accent-purple: #c084fc;
+      --font: "Manrope", system-ui, sans-serif;
+      --mono: "JetBrains Mono", ui-monospace, monospace;
+      --pill-r: 999px;
+      --card-r: 14px;
+      --rail-w: 5px;
+      --screen-pad: 12px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font);
+      background: radial-gradient(1000px 500px at 15% -10%, #0a2748 0%, transparent 55%), #02060f;
+      color: var(--text);
+      min-height: 100vh;
+      padding: 20px 16px 48px;
+      -webkit-font-smoothing: antialiased;
+      display: flex; flex-direction: column; align-items: center;
+    }
+    .banner {
+      width: 100%; max-width: 420px; margin-bottom: 14px; padding: 14px 16px;
+      border-radius: 12px; background: linear-gradient(90deg,#081428,#041018);
+      border: 1px solid rgba(61,130,255,0.4); color: #b8d4ff; font-size: 13px; line-height: 1.55;
+    }
+    .banner strong { color: #fff; }
+    h1 { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 4px; text-align: center; }
+    .sub { color: var(--text-muted); font-size: 13px; text-align: center; max-width: 420px; line-height: 1.5; margin-bottom: 16px; }
+
+    .controls {
+      width: 100%; max-width: 420px; margin-bottom: 10px;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .controls label {
+      display: flex; align-items: center; gap: 10px;
+      font-size: 13px; color: var(--text-soft); font-weight: 600; cursor: pointer;
+      padding: 8px 12px; border-radius: 10px;
+      background: var(--surface); border: 1px solid rgba(255,255,255,0.07);
+    }
+    .controls input[type="checkbox"] { accent-color: var(--primary-bright); width: 16px; height: 16px; }
+    .controls select {
+      appearance: none; background: var(--surface); color: var(--text);
+      border: 1px solid var(--stroke-strong); border-radius: 10px; padding: 8px 12px;
+      font-family: var(--font); font-size: 13px; font-weight: 600; margin-left: auto;
+    }
+
+    /* === PHONE SHELL === */
+    .phone {
+      width: 100%; max-width: 390px; height: 700px; overflow: hidden;
+      background: linear-gradient(180deg, #041028 0%, var(--bg) 22%, #00050d 100%);
+      border-radius: 40px; border: 2px solid #1a2d4a;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.55);
+      display: flex; flex-direction: column; position: relative;
+    }
+    .status-bar { height: 36px; flex-shrink: 0; }
+    .screen {
+      flex: 1; min-height: 0; overflow-y: auto;
+      display: flex; flex-direction: column; gap: 10px;
+      padding: 8px 0 20px;
+    }
+
+    /* === DAY HEADER === */
+    .day-hdr {
+      padding: 6px var(--screen-pad) 4px;
+      display: flex; align-items: center;
+    }
+    .day-pill {
+      font-size: 10px; font-weight: 700;
+      padding: 2px 8px; border-radius: var(--pill-r);
+      background: var(--surface); border: 1px solid rgba(255,255,255,0.07);
+      color: var(--text-soft);
+    }
+
+    /* === CARD OUTER (mimics cardInset) === */
+    .card-outer {
+      margin: 0 var(--screen-pad);
+    }
+
+    /* === CARD SHELL (border + left rail) === */
+    .card-shell {
+      border-radius: var(--card-r);
+      overflow: hidden;
+      border-top: 1.5px solid var(--border-color);
+      border-right: 1.5px solid var(--border-color);
+      border-bottom: 1.5px solid var(--border-color);
+      border-left: var(--rail-w) solid var(--rail-color, var(--slate));
+      position: relative;
+    }
+
+    /* === CARD INNER (gradient) === */
+    .card-inner {
+      background: linear-gradient(145deg, var(--grad-start), var(--grad-end));
+      padding: 10px 10px 10px 10px;
+      position: relative;
+    }
+
+    /* === CARD ROW === */
+    .card-row {
+      display: flex; align-items: flex-start; gap: 10px;
+    }
+
+    /* === STORY COLUMN === */
+    .card-story {
+      flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px;
+    }
+
+    /* Kind row */
+    .kind-row {
+      display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-width: 0;
+    }
+    .kind-label {
+      font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.45px;
+      flex-shrink: 0;
+    }
+    .kind-label.expense { color: var(--red); }
+    .kind-label.income { color: var(--green); }
+    .kind-label.transfer { color: var(--slate); }
+
+    /* Account pill (global only) */
+    .acct-pill {
+      display: flex; align-items: center; gap: 2px;
+      max-width: 100%; flex-shrink: 1;
+      padding: 1px 6px; border-radius: var(--pill-r);
+      background: var(--primary-soft); border: 1px solid rgba(28,108,255,0.42);
+    }
+    .acct-pill-emoji { font-size: 13px; line-height: 1.2; }
+    .acct-pill-text {
+      font-size: 11px; font-weight: 800; color: var(--primary-bright);
+      flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .acct-arrow {
+      font-size: 11px; font-weight: 800; color: var(--primary-bright); flex-shrink: 0;
+    }
+
+    /* Transfer path (From → To) */
+    .transfer-path {
+      display: flex; align-items: center; gap: 0; min-width: 0;
+      padding: 1px 0;
+    }
+    .transfer-part {
+      display: flex; align-items: center; gap: 4px;
+      flex-shrink: 1; min-width: 0;
+    }
+    .transfer-arrow {
+      font-size: 15px; font-weight: 600; color: var(--primary-bright);
+      flex-shrink: 0; margin: 0 4px; line-height: 1.27;
+    }
+    .transfer-emoji { font-size: 16px; line-height: 1.25; }
+    .transfer-name {
+      font-size: 15px; font-weight: 600; color: var(--text);
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+
+    /* Category / title row */
+    .title-row {
+      display: flex; align-items: center; flex-wrap: nowrap;
+      min-width: 0; padding: 1px 0;
+    }
+    .title-part {
+      display: flex; align-items: center; gap: 4px; flex-shrink: 1; min-width: 0;
+    }
+    .title-emoji { font-size: 16px; line-height: 1.25; }
+    .title-text {
+      font-size: 15px; font-weight: 600; color: var(--text);
+      line-height: 1.27; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .title-sep {
+      font-size: 15px; font-weight: 600; color: var(--text-muted); flex-shrink: 0;
+    }
+
+    /* Transfer direction (account ledger) */
+    .transfer-dir {
+      font-size: 15px; font-weight: 600; color: var(--text-soft);
+      flex-shrink: 0; margin-right: 4px;
+    }
+
+    /* Pill row */
+    .pill-row {
+      display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px;
+    }
+    .pill {
+      font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: var(--pill-r);
+      max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      border: 1px solid var(--stroke-strong);
+    }
+    .pill.payee  { background: rgba(255,255,255,0.04); }
+    .pill.mode   { background: rgba(255,255,255,0.06); }
+    .pill.cb     { background: rgba(201,173,85,0.14); border-color: rgba(201,173,85,0.42); }
+    .pill-cb-text { color: #c9ad55; }
+
+    /* Notes */
+    .notes {
+      font-size: 12px; font-weight: 400; color: var(--text-soft); line-height: 1.45;
+      margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical; overflow: hidden;
+    }
+
+    /* === AMOUNT COLUMN === */
+    .amount-col {
+      display: flex; flex-direction: column; align-items: flex-end;
+      flex-shrink: 0; min-width: 88px; max-width: 42%; padding-top: 2px;
+    }
+    .amount {
+      font-family: var(--mono); font-size: 15px; font-weight: 600; text-align: right;
+      font-variant-numeric: tabular-nums; line-height: 1.2;
+    }
+    .amount.neg { color: var(--red); }
+    .amount.pos { color: var(--green); }
+    .amount.neutral { color: var(--text-muted); }
+    .balance {
+      font-family: var(--mono); font-size: 12px; font-weight: 500;
+      color: var(--accent-purple); margin-top: 2px; text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    .source-icon {
+      margin-top: 6px; opacity: 0.92; font-size: 14px; color: var(--text-muted);
+    }
+
+    /* ── RECONCILED: green dot at bottom-right corner of card ── */
+    .reconciled-dot {
+      position: absolute; bottom: 10px; right: 10px;
+      width: 10px; height: 10px; border-radius: 50%;
+      background: #3dde7a;
+      box-shadow: 0 0 6px rgba(61,222,122,0.5);
+    }
+
+    /* ── LINKED: 5 OPTIONS ── */
+
+    /* A — Link icon bottom-right of card */
+    .linked-a {
+      position: absolute; bottom: 10px; right: 10px;
+      font-size: 14px; color: var(--primary-bright);
+      line-height: 1; z-index: 3;
+    }
+
+    /* B — "Linked" pill badge */
+    .linked-b {
+      font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.3px;
+      color: var(--primary-bright); margin-top: 4px;
+      padding: 2px 7px; border-radius: var(--pill-r);
+      background: var(--primary-soft); border: 1px solid rgba(61,130,255,0.4);
+      align-self: flex-end;
+    }
+
+    /* C — Linked T-ID */
+    .linked-c {
+      font-family: var(--mono); font-size: 10px; font-weight: 500;
+      color: var(--primary-bright); margin-top: 4px; text-align: right;
+      max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+
+    /* D — Corner fold */
+    .linked-d-wrap {
+      position: absolute; top: -1px; right: -1px;
+      width: 22px; height: 22px; overflow: hidden;
+      z-index: 2;
+    }
+    .linked-d {
+      position: absolute; top: 0; right: 0;
+      width: 16px; height: 16px;
+      background: var(--primary-bright);
+      transform: rotate(45deg) translate(6px, -6px);
+      border-radius: 0 0 2px 0;
+    }
+
+    /* E — Count badge */
+    .linked-e {
+      position: absolute; bottom: 2px; right: 2px;
+      min-width: 16px; height: 16px; padding: 0 4px;
+      border-radius: var(--pill-r); background: var(--primary-bright); color: #fff;
+      font-size: 9px; font-weight: 800; display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 0 6px rgba(61,130,255,0.45);
+    }
+
+    /* When both indicators present, offset positioning so they don't overlap */
+    .amount-col.has-both .reconciled-dot { bottom: 2px; right: 22px; }
+    .amount-col.has-both .linked-a    { bottom: 2px; right: 2px; }
+    .amount-col.has-both .linked-e    { bottom: 2px; right: 2px; }
+
+    .section-label {
+      font-size: 11px; font-weight: 800; color: var(--text-muted);
+      text-transform: uppercase; letter-spacing: 0.4px;
+      padding: 2px var(--screen-pad) 0;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .section-label .dot {
+      width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+    }
+    .dot.green { background: var(--green); box-shadow: 0 0 3px rgba(61,222,122,0.55); }
+    .dot.blue { background: var(--primary-bright); box-shadow: 0 0 3px rgba(61,130,255,0.45); }
+
+    .legend {
+      width: 100%; max-width: 420px; margin-top: 18px; padding: 14px 16px;
+      border-radius: 12px; background: var(--surface-alt); border: 1px solid rgba(255,255,255,0.07);
+      font-size: 12px; color: var(--text-soft); line-height: 1.55;
+    }
+    .legend h2 { font-size: 13px; color: var(--text); margin-bottom: 8px; }
+    .legend ul { padding-left: 18px; }
+    .legend li { margin-bottom: 5px; }
+    .legend code { background: rgba(255,255,255,0.08); padding: 1px 5px; border-radius: 4px; font-family: var(--mono); font-size: 11px; }
+  </style>
+</head>
+<body>
+  <div class="banner">
+    <strong>PROTOTYPE — throwaway.</strong> Reconciled indicator = <span style="color:var(--green);font-weight:700">green dot</span> at bottom-right corner of amount column.
+    Linked = <strong>5 visual options</strong> in the same area. Toggle below.
+  </div>
+  <h1>Transaction card indicators</h1>
+  <p class="sub">Cards match the production <code>TransactionLedgerCard</code> layout exactly — including the type rail, gradient surface, account pill, source icon, and all token values.</p>
+
+  <div class="controls">
+    <label>
+      <input type="checkbox" id="showReconciled" checked />
+      Reconciled — green dot bottom-right
+    </label>
+    <label>
+      <input type="checkbox" id="showLinked" checked />
+      Linked indicator
+      <select id="linkedOption">
+        <option value="A">A — Link icon 🔗 (bottom-right)</option>
+        <option value="B">B — "Linked" pill badge</option>
+        <option value="C">C — Linked T-ID display</option>
+        <option value="D">D — Corner fold ribbon</option>
+        <option value="E" selected>E — Count badge (circle)</option>
+      </select>
+    </label>
+    <label>
+      <input type="checkbox" id="showBoth" />
+      Show both on same card (reconciled + linked together)
+    </label>
+  </div>
+
+  <div class="phone">
+    <div class="status-bar"></div>
+    <div class="screen" id="screen"></div>
+  </div>
+
+  <div class="legend">
+    <h2>Implementation notes</h2>
+    <ul>
+      <li><strong>Reconciled</strong> — <code>Transaction.isReconciled</code> (boolean). 10×10px green circle at <code>position:absolute; bottom:2; right:2</code> inside <code>amountCol</code>. When both indicators share the same card, the green dot shifts left (<code>right:22</code>) so the linked indicator sits beside it.</li>
+      <li><strong>Linked</strong> — <code>Transaction.linkedTransactionId</code> (string | null). Non-null = linked.</li>
+      <li>Both props are already in the data layer — just need to be threaded into <code>TransactionLedgerCardLine</code> and rendered.</li>
+    </ul>
+  </div>
+
+  <script>
+    const CARD_SPECS = {
+      income: {
+        rail: '#3dde7a', kindLabel: 'INCOME', kindCls: 'income',
+        emoji: '📈', title: 'Interest : Bonds',
+        pills: [{ text: 'Edelweiss', cls: 'payee' }, { text: 'NEFT', cls: 'mode' }],
+        notes: 'Quarterly coupon credit',
+        amount: '+₹902.00', amtCls: 'pos',
+        balance: '(₹24,056.00)',
+        source: null,
+      },
+      expense: {
+        rail: '#ff7a8a', kindLabel: 'EXPENSE', kindCls: 'expense',
+        emoji: '🛒', title: 'Food : Groceries',
+        pills: [{ text: 'Swiggy', cls: 'payee' }, { text: 'UPI', cls: 'mode' }],
+        notes: 'Weekly stock-up — milk, eggs, bread',
+        amount: '−₹847.50', amtCls: 'neg',
+        balance: '(₹23,154.00)',
+        source: '🗪 SMS',
+      },
+      transfer: {
+        rail: '#7f8ba4', kindLabel: 'TRANSFER', kindCls: 'transfer',
+        emoji: null,
+        // Transfer uses From → To path
+        fromIcon: '🏦', fromName: 'AXIS Bank',
+        toIcon: '💳', toName: 'HDFC Savings',
+        pills: [{ text: 'IMPS', cls: 'mode' }],
+        notes: 'Month-end sweep',
+        amount: '₹5,000.00', amtCls: 'neutral',
+        balance: '(₹53,210.00)',
+        source: '📄 Manual',
+      },
+    };
+
+    const ACCOUNT = { emoji: '🏦', name: 'AXIS Bank', type: null };
+
+    const LINKED_ID = 'T-1042';
+    const LINKED_COUNT = 2;
+
+    function cardHtml(spec, key, opts) {
+      const showRec = opts.reconciled;
+      const showLink = opts.linked;
+      const linkOpt = opts.linkedOption;
+      const hasBoth = showRec && showLink;
+
+      let indicators = '';
+      if (showRec) {
+        indicators += '<span class="reconciled-dot"></span>';
+      }
+      if (showLink) {
+        if (linkOpt === 'A') {
+          indicators += '<span class="linked-a">🔗</span>';
+        } else if (linkOpt === 'B') {
+          indicators += '<span class="linked-b">Linked</span>';
+        } else if (linkOpt === 'C') {
+          indicators += `<span class="linked-c">→ ${LINKED_ID}</span>`;
+        } else if (linkOpt === 'D') {
+          // D is rendered on the card-shell, not inside amount-col
+        } else if (linkOpt === 'E') {
+          indicators += `<span class="linked-e">${LINKED_COUNT}</span>`;
+        }
+      }
+
+      const sourceHtml = spec.source ? `<span class="source-icon">${spec.source}</span>` : '';
+
+      // Build story content
+      let storyHtml = '';
+      const isTransfer = spec.rail === '#7f8ba4';
+
+      if (isTransfer && spec.fromName && spec.toName) {
+        // Show account pill with from → to in kindRow
+        storyHtml += `
+          <div class="kind-row">
+            <span class="kind-label ${spec.kindCls}">${spec.kindLabel}</span>
+            <span class="acct-pill">
+              <span class="acct-pill-emoji">${spec.fromIcon}</span>
+              <span class="acct-pill-text">${spec.fromName}</span>
+              <span class="acct-arrow">→</span>
+              <span class="acct-pill-emoji">${spec.toIcon}</span>
+              <span class="acct-pill-text">${spec.toName}</span>
+            </span>
+          </div>`;
+        // Transfer path as title
+        storyHtml += `
+          <div class="transfer-path">
+            <div class="transfer-part">
+              <span class="transfer-emoji">${spec.fromIcon}</span>
+              <span class="transfer-name">${spec.fromName}</span>
+            </div>
+            <span class="transfer-arrow">→</span>
+            <div class="transfer-part">
+              <span class="transfer-emoji">${spec.toIcon}</span>
+              <span class="transfer-name">${spec.toName}</span>
+            </div>
+          </div>`;
+      } else {
+        // Income/expense: kind row + account pill
+        storyHtml += `
+          <div class="kind-row">
+            <span class="kind-label ${spec.kindCls}">${spec.kindLabel}</span>
+            <span class="acct-pill">
+              <span class="acct-pill-emoji">${ACCOUNT.emoji}</span>
+              <span class="acct-pill-text">${ACCOUNT.name}</span>
+            </span>
+          </div>`;
+        // Category : Subcategory title
+        if (spec.emoji || spec.title) {
+          storyHtml += `
+            <div class="title-row">
+              <div class="title-part">
+                ${spec.emoji ? `<span class="title-emoji">${spec.emoji}</span>` : ''}
+                <span class="title-text">${spec.title}</span>
+              </div>
+            </div>`;
+        }
+      }
+
+      // Pills
+      if (spec.pills.length) {
+        storyHtml += `<div class="pill-row">`;
+        spec.pills.forEach(p => {
+          const labelCls = p.cls === 'cb' ? 'pill-cb-text' : '';
+          storyHtml += `<span class="pill ${p.cls}"><span class="${labelCls || ''}">${p.text}</span></span>`;
+        });
+        storyHtml += `</div>`;
+      }
+
+      // Notes
+      if (spec.notes) {
+        storyHtml += `<div class="notes">${spec.notes}</div>`;
+      }
+
+      // Corner fold (Option D) on the card shell
+      const cornerFold = (showLink && linkOpt === 'D')
+        ? '<div class="linked-d-wrap"><div class="linked-d"></div></div>'
+        : '';
+
+      return `
+        <div class="card-outer">
+          <div class="card-shell" style="--rail-color:${spec.rail}">
+            ${cornerFold}
+            <div class="card-inner">
+              <div class="card-row">
+                <div class="card-story">
+                  ${storyHtml}
+                </div>
+                <div class="amount-col${hasBoth ? ' has-both' : ''}">
+                  <span class="amount ${spec.amtCls}">${spec.amount}</span>
+                  <span class="balance">${spec.balance}</span>
+                  ${sourceHtml}
+                  ${indicators}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function sectionLabelHtml(opts) {
+      const parts = [];
+      if (opts.both) {
+        parts.push('<span class="dot green"></span> Reconciled + Linked');
+      } else if (opts.reconciled) {
+        parts.push('<span class="dot green"></span> Reconciled');
+      } else if (opts.linked) {
+        parts.push(`<span class="dot blue"></span> Linked (Option ${opts.linkedOption})`);
+      } else {
+        parts.push('No indicators');
+      }
+      return `<div class="section-label">${parts.join('')}</div>`;
+    }
+
+    function render() {
+      const showRec = document.getElementById('showReconciled').checked;
+      const showLink = document.getElementById('showLinked').checked;
+      const linkOpt = document.getElementById('linkedOption').value;
+      const showBoth = document.getElementById('showBoth').checked;
+
+      const screen = document.getElementById('screen');
+
+      // Scenario 1: Reconciled card
+      const recOpts = { reconciled: true, linked: false, linkedOption: linkOpt, both: false };
+      const recSpec = CARD_SPECS.expense;
+
+      // Scenario 2: Linked card
+      const linkOpts = { reconciled: false, linked: true, linkedOption: linkOpt, both: false };
+      const linkSpec = CARD_SPECS.income;
+
+      // Build the display based on toggles
+      const html = [];
+
+      if (showRec && showLink) {
+        // Show both scenarios separately, plus a combined card
+        html.push(sectionLabelHtml({ reconciled: false, linked: false, linkedOption: linkOpt, both: false }));
+
+        // Day header
+        html.push('<div class="day-hdr"><span class="day-pill">Mon, 22-Jul-2026</span></div>');
+        html.push(sectionLabelHtml({ reconciled: true, linked: false, linkedOption: linkOpt, both: false }));
+        html.push(cardHtml(recSpec, 'rec', recOpts));
+
+        html.push('<div class="day-hdr"><span class="day-pill">Mon, 22-Jul-2026</span></div>');
+        html.push(sectionLabelHtml({ reconciled: false, linked: true, linkedOption: linkOpt, both: false }));
+        html.push(cardHtml(linkSpec, 'link', linkOpts));
+
+        if (showBoth) {
+          html.push('<div class="day-hdr"><span class="day-pill">Sat, 15-Jul-2026</span></div>');
+          html.push(sectionLabelHtml({ reconciled: true, linked: true, linkedOption: linkOpt, both: true }));
+          html.push(cardHtml(CARD_SPECS.expense, 'both', {
+            reconciled: true, linked: true, linkedOption: linkOpt, both: true,
+          }));
+        }
+      } else if (showRec) {
+        html.push('<div class="day-hdr"><span class="day-pill">Mon, 22-Jul-2026</span></div>');
+        html.push(sectionLabelHtml({ reconciled: true, linked: false, linkedOption: linkOpt, both: false }));
+        html.push(cardHtml(recSpec, 'rec', recOpts));
+        html.push(cardHtml(CARD_SPECS.transfer, 'rec-trf', recOpts));
+      } else if (showLink) {
+        html.push('<div class="day-hdr"><span class="day-pill">Mon, 22-Jul-2026</span></div>');
+        html.push(sectionLabelHtml({ reconciled: false, linked: true, linkedOption: linkOpt, both: false }));
+        html.push(cardHtml(linkSpec, 'link', linkOpts));
+        html.push(cardHtml(CARD_SPECS.transfer, 'link-trf', linkOpts));
+      } else {
+        html.push('<div class="day-hdr"><span class="day-pill">Mon, 22-Jul-2026</span></div>');
+        html.push(sectionLabelHtml({ reconciled: false, linked: false, linkedOption: linkOpt, both: false }));
+        html.push(cardHtml(recSpec, 'none1', { reconciled: false, linked: false, linkedOption: linkOpt, both: false }));
+        html.push(cardHtml(linkSpec, 'none2', { reconciled: false, linked: false, linkedOption: linkOpt, both: false }));
+      }
+
+      screen.innerHTML = html.join('');
+    }
+
+    document.getElementById('showReconciled').addEventListener('change', render);
+    document.getElementById('showLinked').addEventListener('change', render);
+    document.getElementById('linkedOption').addEventListener('change', render);
+    document.getElementById('showBoth').addEventListener('change', render);
+
+    render();
+  </script>
+</body>
+</html>

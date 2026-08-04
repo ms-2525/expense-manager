@@ -74,6 +74,8 @@ function LedgerDaySectionListInner<T extends LedgerDaySectionLine>(
       sections={sections}
       keyExtractor={keyExtractor}
       stickySectionHeadersEnabled={false}
+      // Search / link picker: first tap on a row must select, not only dismiss keyboard.
+      keyboardShouldPersistTaps="handled"
       onScroll={onScroll}
       scrollEventThrottle={scrollEventThrottle}
       ListHeaderComponent={ListHeaderComponent}

@@ -148,6 +148,7 @@ export const TABLE_COLUMNS: Record<BackupTableKey, readonly string[]> = {
     'annual_month',
     'annual_day',
     'start_date',
+    'transaction_time',
     'end_date',
     'last_posted_date',
     'next_due_date',

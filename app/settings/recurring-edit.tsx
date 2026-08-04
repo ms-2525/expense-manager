@@ -39,6 +39,7 @@ export default function RecurringEditScreen() {
     masterScopes,
     currencySymbol,
     dateDisplayFormat,
+    timeDisplayFormat,
     amountDisplayFormat,
     loading: mastersLoading,
   } = useTransactionFormMasters();
@@ -140,6 +141,7 @@ export default function RecurringEditScreen() {
         onClearError={() => setError(null)}
         currencySymbol={currencySymbol}
         dateDisplayFormat={dateDisplayFormat}
+        timeDisplayFormat={timeDisplayFormat}
         amountDisplayFormat={amountDisplayFormat}
         onSubmit={handleSubmit}
         onCancel={() => router.back()}

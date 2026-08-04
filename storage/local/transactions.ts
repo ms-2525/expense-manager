@@ -20,6 +20,8 @@ import {
   collectTransactionInputRuleIssues,
   assertCategoryKindForTransactionType,
   assertSubcategoryRequiresCategory,
+  globalListAccountPresentation,
+  globalListSignedAmountMinor,
   matchesTransactionLinkSearch,
   transactionPrimaryAmountMinor,
   type TransactionLinkSearchRow,
@@ -849,6 +851,50 @@ export async function updateTransaction(
 }
 
 /**
+ * Detail-screen quick toggle: only `is_reconciled` (+ `updated_at`).
+ * Avoids full update validation when the rest of the form is read-only.
+ */
+export async function setTransactionReconciled(
+  db: AppDatabase,
+  userId: string,
+  transactionId: string,
+  isReconciled: boolean,
+): Promise<Transaction> {
+  const existing = await getTransaction(db, userId, transactionId);
+  if (!existing) {
+    throw new Error('Transaction not found.');
+  }
+  if (existing.isReconciled === isReconciled) {
+    return existing;
+  }
+
+  const now = nowIso();
+  return runDbWrite(async () => {
+    const result = await db.runAsync(
+      `UPDATE transactions SET is_reconciled = ?, updated_at = ?
+       WHERE id = ? AND user_id = ?`,
+      isReconciled ? 1 : 0,
+      now,
+      transactionId,
+      userId,
+    );
+    if (result.changes === 0) {
+      throw new Error('Transaction not found.');
+    }
+
+    const updated = await getTransaction(db, userId, transactionId);
+    if (!updated) {
+      throw new Error('Transaction was not saved. Please try again.');
+    }
+    invalidatePaintsForAccounts(userId, [
+      existing.outflowAccountId,
+      existing.inflowAccountId,
+    ]);
+    return updated;
+  });
+}
+
+/**
  * Hard-delete one transaction. Clears reverse refund links pointing at it.
  * Display id sequence is never reused.
  */
@@ -1443,6 +1489,80 @@ export async function listDistinctRemarksForAccountAndCategory(
 }
 
 /**
+ * Enrich raw transactions with the same masters/account labels as the
+ * global Transactions list (detail linked cards, etc.).
+ */
+export async function enrichTransactionsAsGlobalRecent(
+  db: AppDatabase,
+  userId: string,
+  transactions: Transaction[],
+): Promise<GlobalRecentTransaction[]> {
+  if (transactions.length === 0) return [];
+
+  const accountIds = new Set<string>();
+  const catIds = new Set<string>();
+  const subIds = new Set<string>();
+  const modeIds = new Set<string>();
+  const payeeIds = new Set<string>();
+  const allTagIds = new Set<string>();
+  for (const tx of transactions) {
+    if (tx.outflowAccountId) accountIds.add(tx.outflowAccountId);
+    if (tx.inflowAccountId) accountIds.add(tx.inflowAccountId);
+    if (tx.categoryId) catIds.add(tx.categoryId);
+    if (tx.subcategoryId) subIds.add(tx.subcategoryId);
+    if (tx.paymentModeId) modeIds.add(tx.paymentModeId);
+    if (tx.payeeId) payeeIds.add(tx.payeeId);
+    for (const tid of tx.tagIds) allTagIds.add(tid);
+  }
+
+  const [accountMetaMap, catMap, subMap, modeMap, payeeMap, tagNameMap] =
+    await Promise.all([
+      loadAccountMetaMap(db, userId, [...accountIds]),
+      loadCategoryNameIconMap(db, userId, [...catIds]),
+      loadSubcategoryNameIconMap(db, userId, [...subIds]),
+      loadPaymentModeNameMap(db, userId, [...modeIds]),
+      loadPayeeNameMap(db, userId, [...payeeIds]),
+      loadTagNameMap(db, userId, [...allTagIds]),
+    ]);
+
+  return transactions.map((tx) => {
+    const amountMinor = globalListSignedAmountMinor(tx);
+    const cat = tx.categoryId ? catMap.get(tx.categoryId) : undefined;
+    const sub = tx.subcategoryId ? subMap.get(tx.subcategoryId) : undefined;
+    const outflowMeta = tx.outflowAccountId
+      ? accountMetaMap.get(tx.outflowAccountId)
+      : undefined;
+    const inflowMeta = tx.inflowAccountId
+      ? accountMetaMap.get(tx.inflowAccountId)
+      : undefined;
+    const accounts = globalListAccountPresentation(
+      tx.type,
+      tx.outflowAccountId,
+      tx.inflowAccountId,
+      outflowMeta,
+      inflowMeta,
+    );
+
+    return {
+      ...tx,
+      amountMinor,
+      categoryName: cat?.name ?? null,
+      subcategoryName: sub?.name ?? null,
+      categoryIcon: cat?.icon ?? null,
+      subcategoryIcon: sub?.icon ?? null,
+      paymentModeName: tx.paymentModeId
+        ? (modeMap.get(tx.paymentModeId) ?? null)
+        : null,
+      payeeName: tx.payeeId ? (payeeMap.get(tx.payeeId) ?? null) : null,
+      tagNames: tx.tagIds
+        .map((id) => tagNameMap.get(id))
+        .filter((n): n is string => Boolean(n)),
+      ...accounts,
+    };
+  });
+}
+
+/**
  * Recent transactions across all accounts (Transactions tab).
  * Reverse-chronological; optional limit with “load more” in UI.
  */
@@ -1467,110 +1587,8 @@ export async function listGlobalRecentTransactions(
     userId,
     rows.map((r) => r.id),
   );
-
-  const accountIds = new Set<string>();
-  for (const r of rows) {
-    if (r.outflow_account_id) accountIds.add(r.outflow_account_id);
-    if (r.inflow_account_id) accountIds.add(r.inflow_account_id);
-  }
-
-  const catIds = [
-    ...new Set(rows.map((r) => r.category_id).filter(Boolean) as string[]),
-  ];
-  const subIds = [
-    ...new Set(rows.map((r) => r.subcategory_id).filter(Boolean) as string[]),
-  ];
-  const modeIds = [
-    ...new Set(rows.map((r) => r.payment_mode_id).filter(Boolean) as string[]),
-  ];
-  const payeeIds = [
-    ...new Set(rows.map((r) => r.payee_id).filter(Boolean) as string[]),
-  ];
-  const allTagIds = [...new Set(rows.flatMap((r) => tagMap.get(r.id) ?? []))];
-
-  const [accountMetaMap, catMap, subMap, modeMap, payeeMap, tagNameMap] =
-    await Promise.all([
-      loadAccountMetaMap(db, userId, [...accountIds]),
-      loadCategoryNameIconMap(db, userId, catIds),
-      loadSubcategoryNameIconMap(db, userId, subIds),
-      loadPaymentModeNameMap(db, userId, modeIds),
-      loadPayeeNameMap(db, userId, payeeIds),
-      loadTagNameMap(db, userId, allTagIds),
-    ]);
-
-  return rows.map((row) => {
-    const tagIds = tagMap.get(row.id) ?? [];
-    const tx = mapRow(row, tagIds);
-    // Signed for list colour: spend red (−), income green (+), refund expense flips.
-    // Transfer shows magnitude; direction is in accountLabel.
-    const amountMinor =
-      tx.type === 'expense'
-        ? -tx.expenseAmountMinor
-        : tx.type === 'income'
-          ? tx.incomeAmountMinor
-          : tx.transferAmountMinor;
-    const cat = tx.categoryId ? catMap.get(tx.categoryId) : undefined;
-    const sub = tx.subcategoryId ? subMap.get(tx.subcategoryId) : undefined;
-    const outflowMeta = tx.outflowAccountId
-      ? accountMetaMap.get(tx.outflowAccountId)
-      : undefined;
-    const inflowMeta = tx.inflowAccountId
-      ? accountMetaMap.get(tx.inflowAccountId)
-      : undefined;
-    const outflowName = outflowMeta?.name ?? null;
-    const inflowName = inflowMeta?.name ?? null;
-
-    let accountLabel = '—';
-    let primaryAccountId: string | null = null;
-    let accountIcon: string | null = null;
-    let accountType: string | null = null;
-    let accountToIcon: string | null = null;
-    let accountToType: string | null = null;
-    if (tx.type === 'transfer') {
-      const from = outflowName ?? 'Account';
-      const to = inflowName ?? 'Account';
-      accountLabel = `${from} → ${to}`;
-      primaryAccountId = tx.outflowAccountId;
-      accountIcon = outflowMeta?.icon ?? null;
-      accountType = outflowMeta?.type ?? null;
-      accountToIcon = inflowMeta?.icon ?? null;
-      accountToType = inflowMeta?.type ?? null;
-    } else if (tx.type === 'expense') {
-      accountLabel = outflowName ?? 'Account';
-      primaryAccountId = tx.outflowAccountId;
-      accountIcon = outflowMeta?.icon ?? null;
-      accountType = outflowMeta?.type ?? null;
-    } else {
-      accountLabel = inflowName ?? 'Account';
-      primaryAccountId = tx.inflowAccountId;
-      accountIcon = inflowMeta?.icon ?? null;
-      accountType = inflowMeta?.type ?? null;
-    }
-
-    return {
-      ...tx,
-      amountMinor,
-      categoryName: cat?.name ?? null,
-      subcategoryName: sub?.name ?? null,
-      categoryIcon: cat?.icon ?? null,
-      subcategoryIcon: sub?.icon ?? null,
-      paymentModeName: tx.paymentModeId
-        ? (modeMap.get(tx.paymentModeId) ?? null)
-        : null,
-      payeeName: tx.payeeId ? (payeeMap.get(tx.payeeId) ?? null) : null,
-      tagNames: tagIds
-        .map((id) => tagNameMap.get(id))
-        .filter((n): n is string => Boolean(n)),
-      accountLabel,
-      accountIcon,
-      accountType,
-      accountToIcon,
-      accountToType,
-      primaryAccountId,
-      outflowAccountName: outflowName,
-      inflowAccountName: inflowName,
-    };
-  });
+  const transactions = rows.map((row) => mapRow(row, tagMap.get(row.id) ?? []));
+  return enrichTransactionsAsGlobalRecent(db, userId, transactions);
 }
 
 /**

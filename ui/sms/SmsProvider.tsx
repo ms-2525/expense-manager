@@ -147,6 +147,8 @@ export function SmsProvider({ children }: { children: ReactNode }) {
   parseContextRef.current = parseContext;
   const currencySymbolRef = useRef(currencySymbol);
   currencySymbolRef.current = currencySymbol;
+  const dateDisplayFormatRef = useRef(dateDisplayFormat);
+  dateDisplayFormatRef.current = dateDisplayFormat;
   /** In-flight live SMS bodies so concurrent duplicate broadcasts don't all notify. */
   const liveSmsInFlightRef = useRef(new Set<string>());
 
@@ -285,6 +287,7 @@ export function SmsProvider({ children }: { children: ReactNode }) {
             candidate,
             ctx.accounts,
             currencySymbolRef.current,
+            dateDisplayFormatRef.current,
           );
         }
       } catch (error) {
@@ -464,6 +467,8 @@ export function SmsProvider({ children }: { children: ReactNode }) {
   const prepareSmsEntry = useCallback(() => {
     if (!featureAvailable) return;
     void loadSyncState();
+    // Settings may have changed date/amount/time format since last mount.
+    void loadProfileDisplayPrefs();
     // Always re-check OS permission — do not block on the in-app Yes/No ask.
     void refreshPermission();
     if (inAppAskState === 'pending') {
@@ -487,6 +492,7 @@ export function SmsProvider({ children }: { children: ReactNode }) {
     inAppAskState,
     refreshPermission,
     loadSyncState,
+    loadProfileDisplayPrefs,
     userId,
     permissionStatus,
   ]);

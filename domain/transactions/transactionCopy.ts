@@ -3,11 +3,17 @@
  * Pure — no storage, no navigation.
  *
  * Keeps money/master fields; drops side channels that must not follow into a
- * new draft (link, reconcile, SMS body).
+ * new draft (identity, link, reconcile, SMS body).
+ *
+ * Clearing `id` / `displayId` is required: the form uses `initial.id` as
+ * "this row" for link-search exclude. A copy is a new draft — the source must
+ * stay pickable as a link target (refund / related pair).
  */
 
 /** Fields cleared when opening New from an existing row. */
 export type TransactionCopyStripFields = {
+  id: string;
+  displayId: string;
   linkedTransactionId: string | null;
   isReconciled: boolean;
   smsBody: string | null;
@@ -22,6 +28,8 @@ export function asTransactionCopySeed<T extends TransactionCopyStripFields>(
 ): T {
   return {
     ...source,
+    id: '',
+    displayId: '',
     linkedTransactionId: null,
     isReconciled: false,
     smsBody: null,

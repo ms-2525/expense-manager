@@ -30,8 +30,10 @@ export const DATABASE_NAME = 'expense_manager.db';
  * v18: user_profile.group_accounts_by_type (UI: group Home/Accounts by type)
  * v19: credit-card opening_balance_minor flipped to cash-flow polarity
  *     (debt negative; same signed-delta path as bank accounts)
+ * v20: recurring_templates.transaction_time (optional HH:mm stamp for
+ *     Accept / catch-up posts; schedule stay date-only)
  */
-export const SCHEMA_VERSION = 19;
+export const SCHEMA_VERSION = 20;
 
 export const PHASE_A_TABLES = [
   'user_profile',
@@ -324,6 +326,8 @@ export function getCreateStatements(): string[] {
       annual_month INTEGER,
       annual_day INTEGER,
       start_date TEXT NOT NULL,
+      /** Optional clock time (HH:mm) stamped on Accept; catch-up is still date-based. */
+      transaction_time TEXT,
       end_date TEXT,
       last_posted_date TEXT,
       next_due_date TEXT,

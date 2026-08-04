@@ -20,6 +20,7 @@ import {
 } from '@/domain/dates';
 import {
   DEFAULT_AMOUNT_DISPLAY_FORMAT,
+  globalListDayDeltaMinor,
   totalsByIsoDate,
   type AmountDisplayFormat,
 } from '@/domain/money';
@@ -47,7 +48,7 @@ import {
 import { LedgerLoadNextButton } from '@/ui/components/LedgerLoadNextButton';
 import { RECENT_TXN_PAGE_SIZE } from '@/ui/components/recentTxnPaging';
 import { Screen } from '@/ui/components/Screen';
-import { TransactionLedgerCard } from '@/ui/components/TransactionLedgerCard';
+import { GlobalTransactionLedgerCard } from '@/ui/components/GlobalTransactionLedgerCard';
 import { useSoftRefreshLoading } from '@/ui/hooks/useSoftRefreshLoading';
 import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
 
@@ -60,7 +61,8 @@ type GlobalLedgerLine = GlobalRecentTransaction & {
 function toLedgerLine(row: GlobalRecentTransaction): GlobalLedgerLine {
   return {
     ...row,
-    deltaMinor: row.amountMinor,
+    // Day header net: transfers are 0 (wallet-neutral); still counted by type.
+    deltaMinor: globalListDayDeltaMinor(row.type, row.amountMinor),
   };
 }
 
@@ -240,40 +242,10 @@ export default function TransactionsTabScreen() {
             ) : null
           }
           renderItem={({ item }) => (
-            <TransactionLedgerCard
-              line={{
-                type: item.type,
-                remarks: item.remarks,
-                categoryName: item.categoryName,
-                subcategoryName: item.subcategoryName,
-                categoryIcon: item.categoryIcon,
-                subcategoryIcon: item.subcategoryIcon,
-                payeeName: item.payeeName,
-                paymentModeName: item.paymentModeName,
-                cashbackPercentBp: item.cashbackPercentBp,
-                // Global transfer: show full From → To in account pill, not counterparty.
-                counterpartyAccountName: null,
-                deltaMinor: item.deltaMinor,
-                status: item.status,
-              }}
-              amountMinor={item.amountMinor}
+            <GlobalTransactionLedgerCard
+              item={item}
               currencySymbol={currencySymbol}
               amountDisplayFormat={amountDisplayFormat}
-              accountLabel={
-                item.type === 'transfer'
-                  ? (item.outflowAccountName ?? item.accountLabel)
-                  : item.accountLabel
-              }
-              accountIcon={item.accountIcon}
-              accountType={item.accountType}
-              accountToLabel={
-                item.type === 'transfer'
-                  ? (item.inflowAccountName ?? null)
-                  : null
-              }
-              accountToIcon={item.accountToIcon}
-              accountToType={item.accountToType}
-              showRunningBalance={false}
               onPress={() =>
                 router.push(`/transactions/${item.id}` as Href)
               }

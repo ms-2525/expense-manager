@@ -1,10 +1,10 @@
 /**
- * Past-notes suggestion matching (same fuzzy brain as transaction search).
+ * Past-notes suggestion matching (same search brain as transaction search).
  * Ranked so the best match for what the user typed surfaces first.
  * Pure — no I/O.
  */
 
-import { isFuzzySubsequenceMatch } from './fuzzySubsequence';
+import { matchesSearchQuery } from './fuzzySubsequence';
 
 /** Max rows shown in the Remarks suggestion list (best matches first). */
 export const NOTE_SUGGESTION_LIST_LIMIT = 10;
@@ -14,10 +14,10 @@ export const NOTE_SUGGESTION_LIST_LIMIT = 10;
  *
  * Tiers (user expects prefix/"starts with" before buried phrase matches):
  * 1. Exact (case-insensitive)
- * 2. Prefix — note starts with query
- * 3. Word-boundary — query starts at a word boundary (space / punctuation)
- * 4. Contiguous substring anywhere
- * 5. Fuzzy subsequence only (same as search)
+ * 2. Prefix — note starts with full query
+ * 3. Word-boundary — full query starts at a word boundary
+ * 4. Contiguous substring of full query anywhere
+ * 5. Token match any order (same A1 brain as search; e.g. `cream ice` → Ice Cream)
  */
 export function noteSuggestionMatchRank(
   rawQuery: string,
@@ -52,12 +52,13 @@ export function noteSuggestionMatchRank(
       // Earlier word-boundary hits rank slightly higher.
       return 300 - Math.min(idx, 50);
     }
-    // Contiguous substring mid-token (rare for multi-word queries).
+    // Contiguous substring mid-token.
     return 200 - Math.min(idx, 50);
   }
 
-  if (isFuzzySubsequenceMatch(q, n)) {
-    return 100;
+  // Multi-word any-order (or tokens that only appear as separate chunks).
+  if (matchesSearchQuery(q, n)) {
+    return 150;
   }
 
   return 0;

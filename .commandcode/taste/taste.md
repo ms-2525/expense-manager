@@ -4,3 +4,4 @@
 - When building UI, new components must reuse the exact same shipped primitives (GradientSurface, MoneyText, CenteredOverlay, AppPressable, MotionView, Subtext) and match the visual patterns of existing screens — ad-hoc raw Views with manual styling are unacceptable even if they reference the token palette. Confidence: 0.90
 - Before fixing UI issues, expects a thorough audit/gap-analysis against the existing shipped codebase first, then a systematic rebuild — not incremental patching. Confidence: 0.85
 - Values clean, maintainable code — explicitly invoked "/clean-maintainable code principles" as a quality bar for AI-produced implementations. Confidence: 0.80
+- When designing new UI indicators or visual elements, prefers exploring multiple distinct options (e.g., 5 visual variants) before committing to one approach — wants to compare alternatives and pick the best one. Confidence: 0.75

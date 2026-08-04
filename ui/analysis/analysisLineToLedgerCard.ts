@@ -5,6 +5,7 @@
  */
 
 import type { AnalysisLine } from '@/domain/analysis';
+import { cashFlowListSignedAmountMinor } from '@/domain/transactions';
 import type { TransactionLedgerCardLine } from '@/ui/components/TransactionLedgerCard';
 
 export type AnalysisLedgerCardModel = {
@@ -15,13 +16,6 @@ export type AnalysisLedgerCardModel = {
   accountToLabel: string | null;
 };
 
-/** Signed magnitude for ledger amount + delta (transfers keep positive amount). */
-function signedAmountMinor(line: AnalysisLine): number {
-  if (line.type === 'expense') return -line.amountMinor;
-  if (line.type === 'income') return line.amountMinor;
-  return line.amountMinor;
-}
-
 /**
  * Build ledger-card props from a flattened analysis line.
  * Transfer path uses primary → counterparty labels (global-list style).
@@ -29,7 +23,8 @@ function signedAmountMinor(line: AnalysisLine): number {
 export function analysisLineToLedgerCard(
   line: AnalysisLine,
 ): AnalysisLedgerCardModel {
-  const amountMinor = signedAmountMinor(line);
+  // Analysis stores primary (form) amount; apply shared cash-flow sign.
+  const amountMinor = cashFlowListSignedAmountMinor(line.type, line.amountMinor);
   const isTransfer = line.type === 'transfer';
 
   return {

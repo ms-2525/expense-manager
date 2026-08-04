@@ -17,11 +17,17 @@ describe('filterNoteSuggestions', () => {
     expect(filterNoteSuggestions('I', past, 2)).toEqual([]);
   });
 
-  it('fuzzy-matches like search and dedupes case-insensitively', () => {
+  it('token-matches like search and dedupes case-insensitively', () => {
     const hits = filterNoteSuggestions('I', past, 1);
     expect(hits.some((h) => h.toLowerCase() === 'ice cream')).toBe(true);
     expect(hits.filter((h) => h.toLowerCase() === 'ice cream')).toHaveLength(1);
     expect(hits.some((h) => h.startsWith('Ice Cream'))).toBe(true);
+  });
+
+  it('matches multi-word tokens in any order', () => {
+    const hits = filterNoteSuggestions('daily 150', ['150times daily', 'weekly rent'], 1);
+    expect(hits).toEqual(['150times daily']);
+    expect(filterNoteSuggestions('dia 150', ['150times daily'], 1)).toEqual([]);
   });
 
   it('trims lead/trail space and collapses spaced variants to one option', () => {
@@ -101,16 +107,20 @@ describe('filterNoteSuggestions', () => {
 });
 
 describe('noteSuggestionMatchRank', () => {
-  it('scores exact > prefix > word-boundary > fuzzy', () => {
+  it('scores exact > prefix > word-boundary > any-order tokens', () => {
     const q = 'ice cream';
     const exact = noteSuggestionMatchRank(q, 'Ice Cream');
     const prefix = noteSuggestionMatchRank(q, 'Ice Cream for Mummy');
     const word = noteSuggestionMatchRank(q, 'Natural Ice Cream');
-    const fuzzyOnly = noteSuggestionMatchRank('icecrm', 'Ice Cream');
+    const anyOrder = noteSuggestionMatchRank('cream ice', 'Ice Cream');
     expect(exact).toBeGreaterThan(prefix);
     expect(prefix).toBeGreaterThan(word);
-    expect(word).toBeGreaterThan(fuzzyOnly);
-    expect(fuzzyOnly).toBeGreaterThan(0);
+    expect(word).toBeGreaterThan(anyOrder);
+    expect(anyOrder).toBeGreaterThan(0);
+  });
+
+  it('rejects letter-gap fuzzy that is not a continuous chunk', () => {
+    expect(noteSuggestionMatchRank('icecrm', 'Ice Cream')).toBe(0);
   });
 
   it('returns 0 when no match', () => {

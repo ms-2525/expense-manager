@@ -1,19 +1,23 @@
 /**
  * Full-screen catch-up modal (PRD §13.5 / ticket 10).
- * Global Transactions chrome; Accept / Edit / Cancel per row; batch + Close.
+ * Native stack header (circular back) like SMS inbox / other detail screens.
+ * Global card + SMS-style attached row actions per candidate.
  */
 
-import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import {
+  useFocusEffect,
+  useLocalSearchParams,
+  useNavigation,
+  useRouter,
+  type Href,
+} from 'expo-router';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppPressable } from '@/ui/components/AppPressable';
 
 import {
   DEFAULT_DATE_DISPLAY_FORMAT,
@@ -25,7 +29,10 @@ import {
   type AmountDisplayFormat,
 } from '@/domain/money';
 import type { CatchUpCandidate } from '@/domain/recurring';
-import { transactionPrimaryAmountMinor } from '@/domain/transactions';
+import {
+  globalListAccountPresentation,
+  globalListSignedAmountMinor,
+} from '@/domain/transactions';
 import {
   acceptRecurringCandidate,
   cancelRecurringCandidate,
@@ -43,41 +50,42 @@ import {
   type PaymentMode,
   type Subcategory,
 } from '@/storage/local';
+import { deferCatchUpPrompt } from '@/storage/local/recurringCatchUpPrompt';
 import { getUserProfile } from '@/storage/local/profile';
 import { useDataMode } from '@/storage/mode/DataModeContext';
+import { HeaderBackButton } from '@/ui/components/AppHeader';
 import { Button } from '@/ui/components/Button';
+import type { GlobalLedgerCardItem } from '@/ui/components/GlobalTransactionLedgerCard';
 import { buildDaySections } from '@/ui/components/ledgerDaySections';
 import { LedgerDaySectionList } from '@/ui/components/LedgerDaySectionList';
 import { Screen } from '@/ui/components/Screen';
-import { TransactionLedgerCard } from '@/ui/components/TransactionLedgerCard';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
+import { CatchUpCandidateRow } from '@/ui/recurring/CatchUpCandidateRow';
 import {
   colors,
   fonts,
   fontSize,
-  layout,
-  radii,
   space,
 } from '@/ui/theme/tokens';
 
-type CatchUpLine = CatchUpCandidate & {
-  id: string;
-  transactionDate: string;
-  deltaMinor: number;
-  amountMinor: number;
-  categoryName: string | null;
-  subcategoryName: string | null;
-  categoryIcon: string | null;
-  subcategoryIcon: string | null;
-  paymentModeName: string | null;
-  payeeName: string | null;
-  accountLabel: string | null;
-  accountIcon: string | null;
-  accountType: string | null;
-  accountToLabel: string | null;
-  accountToIcon: string | null;
-  accountToType: string | null;
-};
+/** Catch-up row: candidate + global card fields + list day key. */
+type CatchUpLine = CatchUpCandidate &
+  GlobalLedgerCardItem & {
+    id: string;
+    transactionDate: string;
+    deltaMinor: number;
+  };
+
+function accountMeta(
+  account: Account | null | undefined,
+): { name: string; icon: string | null; type: string | null } | null {
+  if (!account) return null;
+  return {
+    name: account.name,
+    icon: account.icon,
+    type: account.type,
+  };
+}
 
 function enrichCandidates(
   candidates: CatchUpCandidate[],
@@ -94,39 +102,20 @@ function enrichCandidates(
   const payeeMap = new Map(payees.map((p) => [p.id, p]));
 
   return candidates.map((c) => {
-    const amountMinor = transactionPrimaryAmountMinor(c);
-    const outflow = c.outflowAccountId
-      ? accMap.get(c.outflowAccountId)
-      : null;
-    const inflow = c.inflowAccountId ? accMap.get(c.inflowAccountId) : null;
+    const amountMinor = globalListSignedAmountMinor(c);
+    const accountsPres = globalListAccountPresentation(
+      c.type,
+      c.outflowAccountId,
+      c.inflowAccountId,
+      accountMeta(
+        c.outflowAccountId ? accMap.get(c.outflowAccountId) : null,
+      ),
+      accountMeta(c.inflowAccountId ? accMap.get(c.inflowAccountId) : null),
+    );
     const cat = c.categoryId ? catMap.get(c.categoryId) : null;
     const sub = c.subcategoryId ? subMap.get(c.subcategoryId) : null;
     const mode = c.paymentModeId ? modeMap.get(c.paymentModeId) : null;
     const payee = c.payeeId ? payeeMap.get(c.payeeId) : null;
-
-    let accountLabel: string | null = null;
-    let accountIcon: string | null = null;
-    let accountType: string | null = null;
-    let accountToLabel: string | null = null;
-    let accountToIcon: string | null = null;
-    let accountToType: string | null = null;
-
-    if (c.type === 'transfer') {
-      accountLabel = outflow?.name ?? 'From';
-      accountIcon = outflow?.icon ?? null;
-      accountType = outflow?.type ?? null;
-      accountToLabel = inflow?.name ?? 'To';
-      accountToIcon = inflow?.icon ?? null;
-      accountToType = inflow?.type ?? null;
-    } else if (c.type === 'income') {
-      accountLabel = inflow?.name ?? null;
-      accountIcon = inflow?.icon ?? null;
-      accountType = inflow?.type ?? null;
-    } else {
-      accountLabel = outflow?.name ?? null;
-      accountIcon = outflow?.icon ?? null;
-      accountType = outflow?.type ?? null;
-    }
 
     return {
       ...c,
@@ -140,19 +129,62 @@ function enrichCandidates(
       subcategoryIcon: sub?.icon ?? null,
       paymentModeName: mode?.name ?? null,
       payeeName: payee?.name ?? null,
-      accountLabel,
-      accountIcon,
-      accountType,
-      accountToLabel,
-      accountToIcon,
-      accountToType,
+      // Recurring source marker — same icon language as posted recurring txns.
+      status: 'recurring' as const,
+      ...accountsPres,
     };
   });
 }
 
+function CatchUpHeaderTitle({ subtitle }: { subtitle: string }) {
+  return (
+    <View style={headerTitleStyles.wrap}>
+      <Text
+        style={headerTitleStyles.title}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.6}
+        ellipsizeMode="tail"
+      >
+        Recurring catch-up
+      </Text>
+      {subtitle ? (
+        <Text
+          style={headerTitleStyles.subtitle}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.7}
+          ellipsizeMode="tail"
+        >
+          {subtitle}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+const headerTitleStyles = StyleSheet.create({
+  wrap: {
+    minWidth: 0,
+    width: '100%',
+  },
+  title: {
+    fontFamily: fonts.semibold,
+    fontSize: fontSize.xl,
+    color: colors.textPrimary,
+    letterSpacing: -0.3,
+  },
+  subtitle: {
+    fontFamily: fonts.semibold,
+    fontSize: fontSize.xs,
+    color: colors.textMuted,
+    marginTop: 1,
+  },
+});
+
 export default function RecurringCatchUpScreen() {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
+  const navigation = useNavigation();
   const { userId } = useDataMode();
   const { showError, showNotice, noticeDialog } = useNoticeDialog();
   const { editKey } = useLocalSearchParams<{ editKey?: string }>();
@@ -361,15 +393,33 @@ export default function RecurringCatchUpScreen() {
     }
   }
 
-  function leaveModal() {
+  const leaveModal = useCallback(() => {
+    // Back / leave defers unresolved rows (no Accept or Cancel writes).
+    // Persist fingerprint so app reload does not re-open the same list.
+    void deferCatchUpPrompt(candidates);
     if (router.canGoBack()) router.back();
     else router.replace('/(tabs)' as Href);
-  }
+  }, [router, candidates]);
 
-  function handleClose() {
-    // Close / Later = defer unresolved (no writes for remaining rows).
-    leaveModal();
-  }
+  const headerSubtitle = useMemo(() => {
+    if (loading) return 'Loading…';
+    if (candidates.length === 0) return 'All caught up';
+    if (candidates.length === 1) return '1 pending item · scheduled dates';
+    return `${candidates.length} pending items · scheduled dates`;
+  }, [loading, candidates.length]);
+
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      // Always show circular back (modal may not set canGoBack on some platforms).
+      headerLeft: () => (
+        <HeaderBackButton
+          onPress={leaveModal}
+          accessibilityLabel="Go back"
+        />
+      ),
+      headerTitle: () => <CatchUpHeaderTitle subtitle={headerSubtitle} />,
+    });
+  }, [navigation, leaveModal, headerSubtitle]);
 
   // After Accept cleared the list, optional summary then leave.
   useFocusEffect(
@@ -389,31 +439,9 @@ export default function RecurringCatchUpScreen() {
     }, [loading, candidates.length, showNotice]),
   );
 
+  // Native stack owns top safe area + circular back (same as SMS inbox / ledger).
   return (
-    <Screen edges={['top', 'left', 'right', 'bottom']}>
-      <View style={[styles.header, { paddingTop: Math.max(insets.top, 8) }]}>
-        <View style={styles.headerText}>
-          <Text style={styles.title}>Recurring catch-up</Text>
-          <Text style={styles.subtitle}>
-            {loading
-              ? 'Loading…'
-              : candidates.length === 0
-                ? 'All caught up'
-                : candidates.length === 1
-                  ? '1 pending item · scheduled dates'
-                  : `${candidates.length} pending items · scheduled dates`}
-          </Text>
-        </View>
-        <AppPressable
-          accessibilityRole="button"
-          accessibilityLabel="Close later"
-          onPress={handleClose}
-          style={styles.closeBtn}
-        >
-          <Ionicons name="close" size={22} color={colors.textSoft} />
-        </AppPressable>
-      </View>
-
+    <Screen edges={['bottom', 'left', 'right']}>
       {loading ? (
         <View style={styles.center}>
           <ActivityIndicator color={colors.primary} size="large" />
@@ -422,10 +450,14 @@ export default function RecurringCatchUpScreen() {
         <View style={styles.center}>
           <Text style={styles.emptyTitle}>Nothing pending</Text>
           <Text style={styles.emptyBody}>
-            Close to return. Unresolved items are only deferred when you leave
+            Go back to return. Unresolved items are only deferred when you leave
             with rows still listed.
           </Text>
-          <Button label="Close" onPress={handleClose} style={styles.emptyCta} />
+          <Button
+            label="Go back"
+            onPress={leaveModal}
+            style={styles.emptyCta}
+          />
         </View>
       ) : (
         <>
@@ -447,81 +479,28 @@ export default function RecurringCatchUpScreen() {
             />
           </View>
           <Text style={styles.deferHint}>
-            Close defers remaining items — no writes until Accept or Cancel.
+            Back defers remaining items — no writes until Accept or Cancel.
           </Text>
 
           <LedgerDaySectionList
             sections={sections}
             keyExtractor={(item) => item.id}
+            bleedHorizontal
             currencySymbol={currencySymbol}
             amountDisplayFormat={amountFormat}
             dayTotalsDensity="typeCounts"
             contentContainerStyle={styles.listContent}
             renderItem={({ item }) => (
-              <View style={styles.cardWrap}>
-                {item.templateName ? (
-                  <Text style={styles.templateTag} numberOfLines={1}>
-                    {item.templateName}
-                  </Text>
-                ) : null}
-                <TransactionLedgerCard
-                  line={item}
-                  amountMinor={item.amountMinor}
-                  currencySymbol={currencySymbol}
-                  amountDisplayFormat={amountFormat}
-                  showRunningBalance={false}
-                  accountLabel={item.accountLabel}
-                  accountIcon={item.accountIcon}
-                  accountType={item.accountType}
-                  accountToLabel={item.accountToLabel}
-                  accountToIcon={item.accountToIcon}
-                  accountToType={item.accountToType}
-                  onPress={() => handleEdit(item)}
-                />
-                <View style={styles.actions}>
-                  <AppPressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Accept"
-                    disabled={busyKey != null || batchBusy}
-                    onPress={() => void handleAccept(item)}
-                    style={({ pressed }) => [
-                      styles.actionBtn,
-                      styles.acceptBtn,
-                      pressed && styles.actionPressed,
-                    ]}
-                  >
-                    <Text style={styles.acceptLabel}>
-                      {busyKey === item.key ? '…' : 'Accept'}
-                    </Text>
-                  </AppPressable>
-                  <AppPressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Edit"
-                    disabled={busyKey != null || batchBusy}
-                    onPress={() => handleEdit(item)}
-                    style={({ pressed }) => [
-                      styles.actionBtn,
-                      styles.editBtn,
-                      pressed && styles.actionPressed,
-                    ]}
-                  >
-                    <Text style={styles.editLabel}>Edit</Text>
-                  </AppPressable>
-                  <AppPressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Cancel occurrence"
-                    disabled={busyKey != null || batchBusy}
-                    onPress={() => void handleCancel(item)}
-                    style={({ pressed }) => [
-                      styles.actionBtn,
-                      styles.cancelBtn,
-                      pressed && styles.actionPressed,
-                    ]}
-                  >
-                    <Text style={styles.cancelLabel}>Cancel</Text>
-                  </AppPressable>
-                </View>
-              </View>
+              <CatchUpCandidateRow
+                item={item}
+                currencySymbol={currencySymbol}
+                amountDisplayFormat={amountFormat}
+                disabled={busyKey != null || batchBusy}
+                acceptBusy={busyKey === item.key}
+                onAccept={() => void handleAccept(item)}
+                onEdit={() => handleEdit(item)}
+                onCancel={() => void handleCancel(item)}
+              />
             )}
           />
         </>
@@ -533,101 +512,22 @@ export default function RecurringCatchUpScreen() {
 }
 
 const styles = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    paddingHorizontal: layout.screenHorizontalPadding,
-    paddingBottom: space[10],
-    gap: space[12],
-  },
-  headerText: { flex: 1 },
-  title: {
-    fontFamily: fonts.bold,
-    fontSize: fontSize.xl,
-    color: colors.textPrimary,
-  },
-  subtitle: {
-    marginTop: 4,
-    fontFamily: fonts.regular,
-    fontSize: fontSize.sm,
-    color: colors.textMuted,
-  },
-  closeBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: radii.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.strokeStrong,
-  },
+  // Screen already applies the global 12px L/R inset for batch/hint.
+  // List uses bleedHorizontal + CatchUpCandidateRow shell for the same 12px.
   batchRow: {
     flexDirection: 'row',
     gap: space[10],
-    paddingHorizontal: layout.screenHorizontalPadding,
     marginBottom: space[6],
   },
   batchBtn: { flex: 1 },
   deferHint: {
-    paddingHorizontal: layout.screenHorizontalPadding,
     marginBottom: space[10],
     fontFamily: fonts.regular,
     fontSize: fontSize.xs,
     color: colors.textMuted,
   },
   listContent: {
-    paddingHorizontal: layout.screenHorizontalPadding,
     paddingBottom: space[40],
-  },
-  cardWrap: {
-    marginBottom: space[14],
-  },
-  templateTag: {
-    marginBottom: space[6],
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.xs,
-    color: colors.accentPurple,
-  },
-  actions: {
-    flexDirection: 'row',
-    gap: space[8],
-    marginTop: space[8],
-  },
-  actionBtn: {
-    flex: 1,
-    alignItems: 'center',
-    paddingVertical: space[10],
-    borderRadius: radii.sm,
-    borderWidth: 1,
-  },
-  actionPressed: { opacity: 0.85 },
-  acceptBtn: {
-    backgroundColor: colors.btnSuccessBg,
-    borderColor: colors.btnSuccessBorder,
-  },
-  acceptLabel: {
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.sm,
-    color: colors.btnSuccessLabel,
-  },
-  editBtn: {
-    backgroundColor: colors.primarySoft,
-    borderColor: 'rgba(28, 108, 255, 0.35)',
-  },
-  editLabel: {
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.sm,
-    color: colors.primaryBright,
-  },
-  cancelBtn: {
-    backgroundColor: colors.btnWarningBg,
-    borderColor: colors.btnWarningBorder,
-  },
-  cancelLabel: {
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.sm,
-    color: colors.btnWarningLabel,
   },
   center: {
     flex: 1,

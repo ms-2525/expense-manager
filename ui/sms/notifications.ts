@@ -1,11 +1,12 @@
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
-import { format, parseISO } from 'date-fns';
-
 import { accountLabelForHome } from '@/domain/sms';
 import type { SmsCandidate, SmsAccountChip } from '@/domain/sms';
+import type { DateDisplayFormat } from '@/domain/dates';
+import { DEFAULT_DATE_DISPLAY_FORMAT } from '@/domain/dates';
 import { formatSignedMoneyMinor } from '@/domain/money';
+import { formatSmsCandidateDate } from '@/ui/sms/formatSmsDisplay';
 
 const SMS_CHANNEL_ID = 'sms-candidates';
 
@@ -61,6 +62,7 @@ export function buildSmsNotificationContent(
   candidate: SmsCandidate,
   accounts: readonly SmsAccountChip[],
   currencySymbol: string,
+  dateDisplayFormat: DateDisplayFormat = DEFAULT_DATE_DISPLAY_FORMAT,
 ): { title: string; body: string } {
   const amount =
     candidate.amountMinor != null
@@ -78,7 +80,7 @@ export function buildSmsNotificationContent(
         ? 'Multiple'
         : 'No account match'
       : account;
-  const date = format(parseISO(candidate.transactionDate), 'd MMM');
+  const date = formatSmsCandidateDate(candidate, dateDisplayFormat);
   const summaryLine = `${amount} · ${accountPart} · ${date}`;
   // Title stays short (amount only) so the shade always shows the money.
   // Full summary + SMS wrap in the expandable body.
@@ -95,6 +97,7 @@ export async function showSmsCandidateNotification(
   candidate: SmsCandidate,
   accounts: readonly SmsAccountChip[],
   currencySymbol: string,
+  dateDisplayFormat: DateDisplayFormat = DEFAULT_DATE_DISPLAY_FORMAT,
 ): Promise<boolean> {
   if (Platform.OS !== 'android' || candidate.amountMinor == null) return false;
 
@@ -115,6 +118,7 @@ export async function showSmsCandidateNotification(
     candidate,
     accounts,
     currencySymbol,
+    dateDisplayFormat,
   );
   await Notifications.scheduleNotificationAsync({
     identifier: smsNotificationIdentifier(fingerprintKey),

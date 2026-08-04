@@ -10,7 +10,11 @@ import {
   type TransactionSearchCandidate,
   type TransactionSearchFilters,
 } from '../transactionSearch';
-import { isFuzzySubsequenceMatch } from '../fuzzySubsequence';
+import {
+  matchesSearchQuery,
+  matchesSearchQueryInFields,
+  splitSearchTokens,
+} from '../fuzzySubsequence';
 
 const base = (
   partial: Partial<TransactionSearchCandidate> = {},
@@ -38,17 +42,29 @@ function filters(
   return { ...emptyTransactionSearchFilters(), ...partial };
 }
 
-describe('isFuzzySubsequenceMatch', () => {
-  it('is case-insensitive and allows gaps', () => {
-    expect(isFuzzySubsequenceMatch('mlk', 'milk')).toBe(true);
-    expect(isFuzzySubsequenceMatch('MLK', 'Coffee Milk')).toBe(true);
-    expect(isFuzzySubsequenceMatch('cfe', 'Coffee')).toBe(true);
-    expect(isFuzzySubsequenceMatch('xyz', 'Coffee')).toBe(false);
+describe('matchesSearchQuery (A1 tokens)', () => {
+  it('splits tokens and requires continuous chunks any order', () => {
+    expect(splitSearchTokens('  daily   150 ')).toEqual(['daily', '150']);
+    expect(matchesSearchQuery('daily 150', '150times daily')).toBe(true);
+    expect(matchesSearchQuery('150 daily', '150times daily')).toBe(true);
+    expect(matchesSearchQuery('dia 150', '150times daily')).toBe(false);
+    expect(matchesSearchQuery('COFFEE', 'Coffee shop milk')).toBe(true);
+    expect(matchesSearchQuery('cfe', 'Coffee')).toBe(false);
+    expect(matchesSearchQuery('mlk', 'milk')).toBe(false);
   });
 
   it('empty query matches anything including null', () => {
-    expect(isFuzzySubsequenceMatch('', 'x')).toBe(true);
-    expect(isFuzzySubsequenceMatch('  ', null)).toBe(true);
+    expect(matchesSearchQuery('', 'x')).toBe(true);
+    expect(matchesSearchQuery('  ', null)).toBe(true);
+  });
+
+  it('matches tokens across fields', () => {
+    expect(
+      matchesSearchQueryInFields('42 milk', ['T-000042', 'Coffee shop milk']),
+    ).toBe(true);
+    expect(
+      matchesSearchQueryInFields('upi milk', ['T-000042', 'Coffee shop milk']),
+    ).toBe(false);
   });
 });
 
@@ -57,12 +73,25 @@ describe('matchesTransactionNotesOrDisplayId', () => {
     expect(matchesTransactionNotesOrDisplayId(base(), '')).toBe(true);
   });
 
-  it('fuzzy-matches remarks and T-id', () => {
-    expect(matchesTransactionNotesOrDisplayId(base(), 'cfe')).toBe(true);
+  it('token-matches remarks and T-id (continuous, any order)', () => {
+    expect(matchesTransactionNotesOrDisplayId(base(), 'cfe')).toBe(false);
     expect(matchesTransactionNotesOrDisplayId(base(), 'COFFEE')).toBe(true);
+    expect(matchesTransactionNotesOrDisplayId(base(), 'milk shop')).toBe(true);
     expect(matchesTransactionNotesOrDisplayId(base(), 'T-000042')).toBe(true);
     expect(matchesTransactionNotesOrDisplayId(base(), '42')).toBe(true);
     expect(matchesTransactionNotesOrDisplayId(base(), '0042')).toBe(true);
+    expect(
+      matchesTransactionNotesOrDisplayId(
+        base({ remarks: '150times daily' }),
+        'daily 150',
+      ),
+    ).toBe(true);
+    expect(
+      matchesTransactionNotesOrDisplayId(
+        base({ remarks: '150times daily' }),
+        'dia 150',
+      ),
+    ).toBe(false);
   });
 
   it('does not match masters via the search box', () => {
@@ -255,14 +284,14 @@ describe('matchesTransactionSearch', () => {
     expect(
       matchesTransactionSearch(
         row,
-        'mlk',
+        'milk',
         filters({ types: ['expense'], accountIds: ['acct-a'] }),
       ),
     ).toBe(true);
     expect(
       matchesTransactionSearch(
         row,
-        'mlk',
+        'milk',
         filters({ types: ['income'] }),
       ),
     ).toBe(false);

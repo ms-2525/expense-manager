@@ -281,7 +281,7 @@ export const transactionFormLayoutStyles = StyleSheet.create({
     color: colors.textPrimary,
   },
 
-  /** Title row only — checkbox at end of the label line. */
+  /** Title row only — checkbox (or net amount) at end of the label line. */
   reconcileRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -292,6 +292,14 @@ export const transactionFormLayoutStyles = StyleSheet.create({
   reconcileTitle: {
     flex: 1,
     minWidth: 0,
+  },
+  /** Detail-only net of this txn + linked partners (same row chrome as Reconciled). */
+  netAmount: {
+    flexShrink: 0,
+    fontFamily: fonts.semibold,
+    fontSize: fontSize.input,
+    textAlign: 'right',
+    maxWidth: '55%',
   },
   checkboxHit: {
     flexShrink: 0,

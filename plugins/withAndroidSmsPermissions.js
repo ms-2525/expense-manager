@@ -45,15 +45,13 @@ function withAndroidSmsPermissions(config, props = {}) {
   const notificationIcon = props.notificationIcon ?? './assets/images/icon.png';
 
   config = withAndroidManifest(config, (config) => {
-    config.modResults = AndroidConfig.Permissions.ensurePermissions(
-      config.modResults,
-      [
-        'android.permission.READ_SMS',
-        'android.permission.RECEIVE_SMS',
-        'android.permission.POST_NOTIFICATIONS',
-        'android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS',
-      ],
-    );
+    // ensurePermissions mutates the manifest and returns a status map — do not assign it.
+    AndroidConfig.Permissions.ensurePermissions(config.modResults, [
+      'android.permission.READ_SMS',
+      'android.permission.RECEIVE_SMS',
+      'android.permission.POST_NOTIFICATIONS',
+      'android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS',
+    ]);
 
     const mainApplication = getMainApplicationOrThrow(config.modResults);
     addMetaDataItemToMainApplication(

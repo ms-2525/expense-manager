@@ -207,9 +207,9 @@ export default function RootLayout() {
               <Stack.Screen
                 name="recurring-catch-up"
                 options={{
-                  headerShown: false,
+                  ...sheetScreenOptions,
+                  title: 'Recurring catch-up',
                   presentation: 'fullScreenModal',
-                  animation: stackMotion.sheet,
                 }}
               />
             </Stack>

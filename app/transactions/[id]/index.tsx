@@ -5,6 +5,7 @@ import { ActivityIndicator, Text, View } from 'react-native';
 import { HeaderIconButton } from '@/ui/components/AppHeader';
 import { Screen } from '@/ui/components/Screen';
 import { TransactionDetailView } from '@/ui/components/TransactionDetailView';
+import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
 import { useTransactionDetail } from '@/ui/hooks/useTransactionDetail';
 import { transactionScreenStyles as styles } from '@/ui/screens/transactionScreenStyles';
 import { colors } from '@/ui/theme/tokens';
@@ -13,6 +14,7 @@ export default function TransactionDetailScreen() {
   const router = useRouter();
   const navigation = useNavigation();
   const { id } = useLocalSearchParams<{ id: string }>();
+  const { showError, noticeDialog } = useNoticeDialog();
 
   const detail = useTransactionDetail(id);
 
@@ -27,6 +29,15 @@ export default function TransactionDetailScreen() {
       params: { copyFrom: id },
     } as Href);
   }, [router, id]);
+
+  const handleReconciledChange = useCallback(
+    (next: boolean) => {
+      void detail.setIsReconciled(next).catch((e) => {
+        showError('Could not update reconciled', e);
+      });
+    },
+    [detail.setIsReconciled, showError],
+  );
 
   useLayoutEffect(() => {
     const showActions =
@@ -112,7 +123,9 @@ export default function TransactionDetailScreen() {
         timeDisplayFormat={detail.timeDisplayFormat}
         amountDisplayFormat={detail.amountDisplayFormat}
         attachmentUserId={detail.transaction.userId}
+        onReconciledChange={handleReconciledChange}
       />
+      {noticeDialog}
     </Screen>
   );
 }

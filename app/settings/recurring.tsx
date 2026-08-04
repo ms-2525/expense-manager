@@ -39,7 +39,6 @@ import {
   colors,
   fonts,
   fontSize,
-  layout,
   radii,
   settingsSectionAccents,
   space,
@@ -288,8 +287,8 @@ const styles = StyleSheet.create({
     fontSize: 10,
     color: colors.background,
   },
+  // Screen already applies the global 12px L/R inset — do not pad again.
   hint: {
-    paddingHorizontal: layout.screenHorizontalPadding,
     paddingTop: space[8],
     paddingBottom: space[10],
     fontFamily: fonts.regular,
@@ -297,7 +296,6 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
   },
   list: {
-    paddingHorizontal: layout.screenHorizontalPadding,
     paddingBottom: space[32],
     gap: space[10],
   },

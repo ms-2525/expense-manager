@@ -31,6 +31,7 @@ export default function RecurringNewScreen() {
     masterScopes,
     currencySymbol,
     dateDisplayFormat,
+    timeDisplayFormat,
     amountDisplayFormat,
     loading,
     loadError,
@@ -92,6 +93,7 @@ export default function RecurringNewScreen() {
         onClearError={() => setError(null)}
         currencySymbol={currencySymbol}
         dateDisplayFormat={dateDisplayFormat}
+        timeDisplayFormat={timeDisplayFormat}
         amountDisplayFormat={amountDisplayFormat}
         onSubmit={handleSubmit}
         onCancel={() => router.back()}

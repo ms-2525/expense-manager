@@ -2,6 +2,7 @@ import {
   aggregateAccountPeriodStats,
   aggregatePeriodStatsByAccount,
   emptyLedgerPeriodTotals,
+  globalListDayDeltaMinor,
   summarizeLedgerLines,
   totalsByIsoDate,
   totalsByYearMonth,
@@ -53,6 +54,34 @@ describe('ledgerPeriodStats', () => {
     expect(map.get('2026-07-22')?.netMinor).toBe(400);
     expect(map.get('2026-07-22')?.netCount).toBe(2);
     expect(map.get('2026-07-21')?.transferMinor).toBe(-50);
+  });
+
+  it('globalListDayDeltaMinor zeros transfers for multi-account day net', () => {
+    expect(globalListDayDeltaMinor('transfer', 50_000)).toBe(0);
+    expect(globalListDayDeltaMinor('expense', -10_000)).toBe(-10_000);
+    expect(globalListDayDeltaMinor('income', 5_000)).toBe(5_000);
+
+    const map = totalsByIsoDate([
+      {
+        transactionDate: '2026-07-22',
+        type: 'expense',
+        deltaMinor: globalListDayDeltaMinor('expense', -10_000),
+      },
+      {
+        transactionDate: '2026-07-22',
+        type: 'transfer',
+        deltaMinor: globalListDayDeltaMinor('transfer', 50_000),
+      },
+      {
+        transactionDate: '2026-07-22',
+        type: 'income',
+        deltaMinor: globalListDayDeltaMinor('income', 2_000),
+      },
+    ]);
+    expect(map.get('2026-07-22')?.netMinor).toBe(-8_000);
+    expect(map.get('2026-07-22')?.transferCount).toBe(1);
+    expect(map.get('2026-07-22')?.netCount).toBe(3);
+    expect(map.get('2026-07-22')?.transferMinor).toBe(0);
   });
 
   it('totalsByYearMonth groups months', () => {

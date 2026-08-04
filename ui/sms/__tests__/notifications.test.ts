@@ -58,9 +58,12 @@ describe('sms notification content', () => {
       makeCandidate(),
       accounts,
       '₹',
+      'DD-MMM-YYYY',
     );
     expect(title).toBe('-₹1,250.00');
-    expect(body.startsWith('-₹1,250.00 · HDFC Salary · 3 Aug')).toBe(true);
+    expect(body.startsWith('-₹1,250.00 · HDFC Salary · 03-Aug-2026')).toBe(
+      true,
+    );
     expect(body).toContain(
       'INR 1,250.00 debited from A/c XX1234 on 03-08-26. Avl Bal INR 10,000.00',
     );

@@ -178,7 +178,7 @@ export type TransactionFormHeroProps = {
 };
 
 /**
- * Spreadsheet hero: Amount · Date|Time · Account (+ To on transfer).
+ * Spreadsheet hero: Amount · Date|Time · Account (+ From/To account on transfer).
  * Presses open the same tools as the body fields (calculator / sheets).
  * Recurring templates: `hideTime` + `dateFieldLabel="Start"` for start-date-only.
  */
@@ -214,6 +214,8 @@ export function TransactionFormHero({
       ? `-${currencySymbol}${amountDisplay.slice(1)}`
       : `${currencySymbol}${amountDisplay}`;
   const figureColor = amountColor ?? accentSolid;
+  // Transfer: pair labels From account · To account (income/expense stay Account).
+  const fromAccountFieldLabel = showTransferTo ? 'From account' : 'Account';
 
   return (
     <View style={[styles.hero, { borderColor }]}>
@@ -297,11 +299,11 @@ export function TransactionFormHero({
       </View>
 
       <HeroCell
-        label="Account"
+        label={fromAccountFieldLabel}
         required
         lastCol
         lastRow={!showTransferTo}
-        accessibilityLabel={`Account ${accountLabel}`}
+        accessibilityLabel={`${fromAccountFieldLabel} ${accountLabel}`}
         onPress={editable ? onAccountPress : undefined}
         onGearPress={editable ? onAccountGearPress : undefined}
         gearAccessibilityLabel="Manage accounts"

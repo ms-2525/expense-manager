@@ -15,7 +15,11 @@ import {
 } from '@/domain/money';
 import type { TransactionType } from '@/domain/transactions';
 import type { TransactionStatus } from '@/storage/local';
-import { moneyColorRoleForSigned, type MoneyColorRole } from '@/ui/presentation';
+import {
+  isGlobalTransferAmountNeutral,
+  moneyColorRoleForSigned,
+  type MoneyColorRole,
+} from '@/ui/presentation';
 import {
   ledgerCategoryTitle,
   ledgerKindLabel,
@@ -74,13 +78,22 @@ type TransactionLedgerCardProps = {
   accountToLabel?: string | null;
   accountToIcon?: string | null;
   accountToType?: string | null;
-  /** Account ledger shows running balance; global list hides it. */
+  /**
+   * Account ledger shows running balance; multi-account lists hide it.
+   * When hidden, transfer amounts are absolute + muted gray (no +/−) — a
+   * transfer is + for one account and − for the other.
+   */
   showRunningBalance?: boolean;
   /**
    * When true (default), card re-applies Screen L/R inset for bleed lists.
    * Set false when the parent is already padded (e.g. Analysis reports).
    */
   applyScreenInset?: boolean;
+  /**
+   * Flatten bottom corners / border so a {@link LedgerCardActionFooter}
+   * can attach under the card (SMS inbox + catch-up).
+   */
+  footerAttached?: boolean;
 };
 
 function moneyColor(role: MoneyColorRole): string {
@@ -103,12 +116,25 @@ export const TransactionLedgerCard = memo(function TransactionLedgerCard({
   accountToType,
   showRunningBalance = true,
   applyScreenInset = true,
+  footerAttached = false,
 }: TransactionLedgerCardProps) {
-  const amount = formatSignedMoneyMinor(
-    amountMinor,
-    currencySymbol,
-    amountDisplayFormat,
-  );
+  // Multi-account lists omit running balance → global transfer presentation.
+  const listScope = showRunningBalance ? 'account' : 'global';
+  const transferNeutral = isGlobalTransferAmountNeutral(line.type, listScope);
+  const amount = transferNeutral
+    ? formatMoneyMinor(
+        Math.abs(amountMinor),
+        currencySymbol,
+        amountDisplayFormat,
+      )
+    : formatSignedMoneyMinor(
+        amountMinor,
+        currencySymbol,
+        amountDisplayFormat,
+      );
+  const amountColor = transferNeutral
+    ? colors.textMuted
+    : moneyColor(moneyColorRoleForSigned(amount.minor));
   const balance =
     showRunningBalance && line.balanceAfterMinor != null
       ? formatMoneyMinor(
@@ -195,6 +221,7 @@ export const TransactionLedgerCard = memo(function TransactionLedgerCard({
         <View
           style={[
             styles.cardShell,
+            footerAttached && styles.cardShellFooterAttached,
             {
               borderLeftWidth: TYPE_RAIL_WIDTH,
               borderLeftColor: flow.solid,
@@ -358,14 +385,7 @@ export const TransactionLedgerCard = memo(function TransactionLedgerCard({
 
               <View style={styles.amountCol}>
                 <Text
-                  style={[
-                    styles.amount,
-                    {
-                      color: moneyColor(
-                        moneyColorRoleForSigned(amount.minor),
-                      ),
-                    },
-                  ]}
+                  style={[styles.amount, { color: amountColor }]}
                   numberOfLines={1}
                   adjustsFontSizeToFit
                   minimumFontScale={0.7}
@@ -439,6 +459,11 @@ const styles = StyleSheet.create({
     borderRightWidth: 1.5,
     borderBottomWidth: 1.5,
     borderColor: cardGradients.custom.borderColor,
+  },
+  cardShellFooterAttached: {
+    borderBottomLeftRadius: 0,
+    borderBottomRightRadius: 0,
+    borderBottomWidth: 0,
   },
   row: {
     flexDirection: 'row',

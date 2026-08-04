@@ -27,6 +27,7 @@ import {
 } from '@/domain/dates';
 import {
   DEFAULT_AMOUNT_DISPLAY_FORMAT,
+  globalListDayDeltaMinor,
   totalsByIsoDate,
   type AmountDisplayFormat,
 } from '@/domain/money';
@@ -56,7 +57,7 @@ import { buildDaySections } from '@/ui/components/ledgerDaySections';
 import { LedgerDaySectionList, LedgerDaySectionListEmpty } from '@/ui/components/LedgerDaySectionList';
 import { Screen } from '@/ui/components/Screen';
 import { TransactionFilterSheet } from '@/ui/components/TransactionFilterSheet';
-import { TransactionLedgerCard } from '@/ui/components/TransactionLedgerCard';
+import { GlobalTransactionLedgerCard } from '@/ui/components/GlobalTransactionLedgerCard';
 import { resolveAccountEmoji } from '@/ui/components/EmojiIcon';
 import { resolveMasterEmoji } from '@/ui/emoji/masterEmoji';
 import { publishTransactionLinkPick } from '@/ui/navigation/transactionLinkPick';
@@ -86,7 +87,8 @@ type GlobalLedgerLine = GlobalRecentTransaction & {
 function toLedgerLine(row: GlobalRecentTransaction): GlobalLedgerLine {
   return {
     ...row,
-    deltaMinor: row.amountMinor,
+    // Day header net: transfers are 0 (wallet-neutral); still counted by type.
+    deltaMinor: globalListDayDeltaMinor(row.type, row.amountMinor),
   };
 }
 
@@ -399,6 +401,7 @@ export default function TransactionSearchScreen() {
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
           contentContainerStyle={styles.activeChipRow}
           style={styles.activeChipScroll}
         >
@@ -448,46 +451,16 @@ export default function TransactionSearchScreen() {
                 body={
                   query.trim() || filterBadge > 0
                     ? 'Try different notes, T-id, or clear filters.'
-                    : 'Search matches remarks and transaction ids (fuzzy). Use filters for the rest.'
+                    : 'Search matches remarks and transaction ids (words in any order). Use filters for the rest.'
                 }
               />
             </LedgerDaySectionListEmpty>
           }
           renderItem={({ item }) => (
-            <TransactionLedgerCard
-              line={{
-                type: item.type,
-                remarks: item.remarks,
-                categoryName: item.categoryName,
-                subcategoryName: item.subcategoryName,
-                categoryIcon: item.categoryIcon,
-                subcategoryIcon: item.subcategoryIcon,
-                payeeName: item.payeeName,
-                paymentModeName: item.paymentModeName,
-                cashbackPercentBp: item.cashbackPercentBp,
-                // Global list: full From → To on account pill, not counterparty.
-                counterpartyAccountName: null,
-                deltaMinor: item.deltaMinor,
-                status: item.status,
-              }}
-              amountMinor={item.amountMinor}
+            <GlobalTransactionLedgerCard
+              item={item}
               currencySymbol={currencySymbol}
               amountDisplayFormat={amountDisplayFormat}
-              accountLabel={
-                item.type === 'transfer'
-                  ? (item.outflowAccountName ?? item.accountLabel)
-                  : item.accountLabel
-              }
-              accountIcon={item.accountIcon}
-              accountType={item.accountType}
-              accountToLabel={
-                item.type === 'transfer'
-                  ? (item.inflowAccountName ?? null)
-                  : null
-              }
-              accountToIcon={item.accountToIcon}
-              accountToType={item.accountToType}
-              showRunningBalance={false}
               onPress={() => onSelectRow(item)}
             />
           )}

@@ -4,7 +4,7 @@
  */
 
 import type { TransactionType } from './transactionType';
-import { isFuzzySubsequenceMatch } from './fuzzySubsequence';
+import { splitSearchTokens } from './fuzzySubsequence';
 
 /** Candidate row shape for search/filter matching. */
 export type TransactionSearchCandidate = {
@@ -133,7 +133,8 @@ export function pruneSubcategoryIdsForCategories(
 
 /**
  * Search box: notes (remarks) + display T-id only.
- * Case-insensitive fuzzy subsequence. Accepts `T-1042` or bare `1042`.
+ * Shared A1 token match (continuous chunks, any order). Accepts `T-1042` or bare `1042`.
+ * Each token may hit remarks or T-id (e.g. `42 milk` works across fields).
  */
 export function matchesTransactionNotesOrDisplayId(
   row: {
@@ -142,18 +143,23 @@ export function matchesTransactionNotesOrDisplayId(
   },
   rawQuery: string,
 ): boolean {
-  const query = rawQuery.trim();
-  if (!query) return true;
+  const tokens = splitSearchTokens(rawQuery);
+  if (tokens.length === 0) return true;
 
-  if (isFuzzySubsequenceMatch(query, row.displayId)) return true;
+  const displayId = row.displayId.toLowerCase();
+  const bareId = displayId.replace(/^t-?/, '');
+  const remarks = row.remarks?.toLowerCase() ?? '';
 
-  // Bare id fragment against display id (strip optional T- prefix both sides).
-  const bareQuery = query.toLowerCase().replace(/^t-?/, '');
-  const bareId = row.displayId.toLowerCase().replace(/^t-?/, '');
-  if (bareQuery && isFuzzySubsequenceMatch(bareQuery, bareId)) return true;
-
-  if (isFuzzySubsequenceMatch(query, row.remarks)) return true;
-  return false;
+  return tokens.every((token) => {
+    if (displayId.includes(token) || bareId.includes(token)) return true;
+    if (remarks && remarks.includes(token)) return true;
+    // `T-42` / `t42` → strip leading T- and match bare id digits.
+    const bareToken = token.replace(/^t-?/, '');
+    if (bareToken && bareToken !== token && bareId.includes(bareToken)) {
+      return true;
+    }
+    return false;
+  });
 }
 
 function accountMatches(

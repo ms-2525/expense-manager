@@ -6,7 +6,9 @@ import { z } from 'zod';
 
 import {
   assertIsoDate,
+  assertTransactionTime,
   DateFormatError,
+  parseTimeToHm,
   type DateDisplayFormat,
   DEFAULT_DATE_DISPLAY_FORMAT,
 } from '@/domain/dates';
@@ -47,6 +49,8 @@ export type RecurringTemplateFormValues = {
   annualMonth: number | null;
   annualDay: number | null;
   startDate: string;
+  /** HH:mm or null/empty for date-only. */
+  transactionTime: string | null;
   endDate: string | null;
   isActive: boolean;
 };
@@ -74,6 +78,7 @@ const formSchema = z.object({
   annualMonth: z.number().int().min(1).max(12).nullable(),
   annualDay: z.number().int().min(1).max(31).nullable(),
   startDate: z.string().trim().min(1, 'Start date is required.'),
+  transactionTime: z.string().nullable(),
   endDate: z.string().nullable(),
   isActive: z.boolean(),
 });
@@ -113,6 +118,18 @@ export function buildRecurringTemplateInput(
   let startDate: string;
   try {
     startDate = assertIsoDate(form.startDate);
+  } catch (e) {
+    if (e instanceof DateFormatError) throw new Error(e.message);
+    throw e;
+  }
+
+  let transactionTime: string | null = null;
+  try {
+    const raw =
+      form.transactionTime == null ? '' : String(form.transactionTime);
+    const parsed = parseTimeToHm(raw);
+    transactionTime =
+      parsed == null ? null : assertTransactionTime(parsed);
   } catch (e) {
     if (e instanceof DateFormatError) throw new Error(e.message);
     throw e;
@@ -200,6 +217,7 @@ export function buildRecurringTemplateInput(
     annualMonth: form.pattern === 'annually_once' ? form.annualMonth : null,
     annualDay: form.pattern === 'annually_once' ? form.annualDay : null,
     startDate,
+    transactionTime,
     endDate,
     isActive: form.isActive,
   });

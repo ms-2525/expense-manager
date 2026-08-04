@@ -34,6 +34,7 @@ export {
   aggregateAccountPeriodStats,
   aggregatePeriodStatsByAccount,
   emptyLedgerPeriodTotals,
+  globalListDayDeltaMinor,
   summarizeLedgerLines,
   totalsByIsoDate,
   totalsByYearMonth,

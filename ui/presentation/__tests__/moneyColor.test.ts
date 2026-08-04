@@ -1,4 +1,5 @@
 import {
+  isGlobalTransferAmountNeutral,
   moneyColorRoleForSigned,
   transactionPrimaryAmountColorRole,
 } from '../moneyColor';
@@ -33,5 +34,14 @@ describe('moneyColorRoleForSigned', () => {
     expect(moneyColorRoleForSigned(1)).toBe('positive');
     expect(moneyColorRoleForSigned(-1)).toBe('negative');
     expect(moneyColorRoleForSigned(0)).toBe('zero');
+  });
+});
+
+describe('isGlobalTransferAmountNeutral', () => {
+  it('only global multi-account transfers are neutral', () => {
+    expect(isGlobalTransferAmountNeutral('transfer', 'global')).toBe(true);
+    expect(isGlobalTransferAmountNeutral('transfer', 'account')).toBe(false);
+    expect(isGlobalTransferAmountNeutral('expense', 'global')).toBe(false);
+    expect(isGlobalTransferAmountNeutral('income', 'global')).toBe(false);
   });
 });

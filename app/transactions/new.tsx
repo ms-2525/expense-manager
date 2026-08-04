@@ -36,7 +36,7 @@ import {
 } from '@/ui/hooks/useTransactionFormMasters';
 import { useEnterTransitionReady } from '@/ui/navigation/useEnterTransitionReady';
 import { useSms } from '@/ui/sms/SmsProvider';
-import { formatAttachedSmsBody } from '@/ui/sms/formatSmsLastSyncAt';
+import { formatAttachedSmsBody } from '@/ui/sms/formatSmsDisplay';
 import { transactionScreenStyles as styles } from '@/ui/screens/transactionScreenStyles';
 import { colors } from '@/ui/theme/tokens';
 
@@ -48,7 +48,7 @@ function candidateToSeed(c: CatchUpCandidate): Transaction {
     userId: '',
     displayId: '',
     transactionDate: c.scheduledDate,
-    transactionTime: null,
+    transactionTime: c.transactionTime ?? null,
     sortKey: 0,
     type: c.type,
     incomeAmountMinor: c.incomeAmountMinor,
@@ -220,6 +220,7 @@ export default function NewTransactionScreen() {
           remarks: template.remarks,
           cashbackPercentBp: template.cashbackPercentBp,
           pattern: template.pattern,
+          transactionTime: template.transactionTime,
         };
         if (!cancelled) setCatchUpCandidate(candidate);
       } catch {

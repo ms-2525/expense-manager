@@ -11,6 +11,7 @@ import {ScrollView,
   useWindowDimensions,
   View,
 } from 'react-native';
+import { matchesSearchQuery } from '@/domain/transactions';
 import { AppPressable } from '@/ui/components/AppPressable';
 
 import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
@@ -108,10 +109,9 @@ export function OverflowPillRow({
   }, [needsOverflow, options, selectedIndex, visibleCount]);
 
   const filteredSheetOptions = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return options;
-    // Filter keeps relative sort_order among matches.
-    return options.filter((o) => o.label.toLowerCase().includes(q));
+    if (!search.trim()) return options;
+    // Filter keeps relative sort_order among matches (A1 token search).
+    return options.filter((o) => matchesSearchQuery(search, o.label));
   }, [options, search]);
 
   const showSearch = options.length >= searchThreshold;

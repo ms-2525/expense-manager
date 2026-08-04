@@ -9,6 +9,7 @@ import {
   listLinkedChildren,
   searchTransactionsForLink,
   listTransactionsForAccount,
+  setTransactionReconciled,
   transactionInputSchema,
   updateTransaction,
   type TransactionInput,
@@ -484,6 +485,24 @@ function createMemoryDb() {
         row.updated_at = params[17];
         return { changes: 1, lastInsertRowId: 0 };
       }
+      if (
+        sql.startsWith('UPDATE transactions SET is_reconciled') ||
+        (sql.includes('SET is_reconciled') && sql.includes('WHERE id'))
+      ) {
+        const [isReconciled, updatedAt, txId, userId] = params as [
+          number,
+          string,
+          string,
+          string,
+        ];
+        const row = transactions.find(
+          (t) => t.id === txId && t.user_id === userId,
+        );
+        if (!row) return { changes: 0, lastInsertRowId: 0 };
+        row.is_reconciled = isReconciled;
+        row.updated_at = updatedAt;
+        return { changes: 1, lastInsertRowId: 0 };
+      }
       if (sql.startsWith('UPDATE transactions') && sql.includes('linked_transaction_id = NULL')) {
         const now = params[0] as string;
         const userId = params[1] as string;
@@ -789,5 +808,21 @@ describe('transactions CRUD', () => {
       isReconciled: true,
     });
     expect(updated.isReconciled).toBe(true);
+  });
+
+  it('setTransactionReconciled toggles only the flag', async () => {
+    const { db } = createMemoryDb();
+    const created = await createTransaction(db, 'user-1', expenseInput());
+    expect(created.isReconciled).toBe(false);
+
+    const on = await setTransactionReconciled(db, 'user-1', created.id, true);
+    expect(on.isReconciled).toBe(true);
+    expect(on.expenseAmountMinor).toBe(created.expenseAmountMinor);
+
+    const off = await setTransactionReconciled(db, 'user-1', created.id, false);
+    expect(off.isReconciled).toBe(false);
+
+    const same = await setTransactionReconciled(db, 'user-1', created.id, false);
+    expect(same.id).toBe(created.id);
   });
 });

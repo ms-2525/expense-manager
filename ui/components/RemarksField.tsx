@@ -5,7 +5,7 @@
  * Layout: one-line floor (same density as other form shells); grows with
  * content as the user types or when a long value is loaded — no fixed 4-line box.
  *
- * Suggestions: same account + category, fuzzy match like Search, after 1 char.
+ * Suggestions: same account + category, same token search as Search, after 1 char.
  * Tick inside the field keeps typed text and closes the list.
  * Blur / pick also closes the list.
  */

@@ -4,6 +4,12 @@ import type { TransactionType } from '@/domain/transactions';
 
 export type MoneyColorRole = 'positive' | 'negative' | 'zero';
 
+/**
+ * Account ledger = one account’s +/− polarity.
+ * Global = multi-account lists (home txn list, search, analysis, …).
+ */
+export type LedgerListScope = 'account' | 'global';
+
 export function moneyColorRoleForMinor(minor: number): MoneyColorRole {
   if (minor > 0) return 'positive';
   if (minor < 0) return 'negative';
@@ -14,6 +20,17 @@ export function moneyColorRoleForMinor(minor: number): MoneyColorRole {
 export function moneyColorRoleForSigned(minor: number): MoneyColorRole {
   if (minor === 0) return 'zero';
   return minor > 0 ? 'positive' : 'negative';
+}
+
+/**
+ * True when transfer amount should be absolute + muted (no +/−).
+ * On a multi-account list a transfer is + for one account and − for another.
+ */
+export function isGlobalTransferAmountNeutral(
+  type: TransactionType,
+  scope: LedgerListScope,
+): boolean {
+  return scope === 'global' && type === 'transfer';
 }
 
 /**

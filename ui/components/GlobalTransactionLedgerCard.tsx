@@ -1,0 +1,96 @@
+/**
+ * Global Transactions list card — shared by tab list, search, detail links,
+ * and recurring catch-up. Single place for multi-account amount/account wiring.
+ */
+
+import type { AmountDisplayFormat } from '@/domain/money';
+import type { TransactionType } from '@/domain/transactions';
+import type { TransactionStatus } from '@/storage/local';
+import { TransactionLedgerCard } from '@/ui/components/TransactionLedgerCard';
+
+/**
+ * Lean row shape for multi-account cards.
+ * `GlobalRecentTransaction` and catch-up enriched rows both satisfy this.
+ */
+export type GlobalLedgerCardItem = {
+  type: TransactionType;
+  remarks?: string | null;
+  categoryName?: string | null;
+  subcategoryName?: string | null;
+  categoryIcon?: string | null;
+  subcategoryIcon?: string | null;
+  payeeName?: string | null;
+  paymentModeName?: string | null;
+  cashbackPercentBp?: number | null;
+  amountMinor: number;
+  status?: TransactionStatus | null;
+  accountLabel: string;
+  accountIcon?: string | null;
+  accountType?: string | null;
+  accountToIcon?: string | null;
+  accountToType?: string | null;
+  outflowAccountName?: string | null;
+  inflowAccountName?: string | null;
+};
+
+type GlobalTransactionLedgerCardProps = {
+  item: GlobalLedgerCardItem;
+  currencySymbol: string;
+  amountDisplayFormat: AmountDisplayFormat;
+  onPress: () => void;
+  /**
+   * Detail / nested lists are already padded — skip card L/R inset.
+   * Global tab list keeps default inset.
+   */
+  applyScreenInset?: boolean;
+  /** Flatten bottom for attached action footer (catch-up). */
+  footerAttached?: boolean;
+};
+
+export function GlobalTransactionLedgerCard({
+  item,
+  currencySymbol,
+  amountDisplayFormat,
+  onPress,
+  applyScreenInset = true,
+  footerAttached = false,
+}: GlobalTransactionLedgerCardProps) {
+  return (
+    <TransactionLedgerCard
+      line={{
+        type: item.type,
+        remarks: item.remarks,
+        categoryName: item.categoryName,
+        subcategoryName: item.subcategoryName,
+        categoryIcon: item.categoryIcon,
+        subcategoryIcon: item.subcategoryIcon,
+        payeeName: item.payeeName,
+        paymentModeName: item.paymentModeName,
+        cashbackPercentBp: item.cashbackPercentBp,
+        // Global transfer: full From → To on account pill, not counterparty.
+        counterpartyAccountName: null,
+        deltaMinor: item.amountMinor,
+        status: item.status,
+      }}
+      amountMinor={item.amountMinor}
+      currencySymbol={currencySymbol}
+      amountDisplayFormat={amountDisplayFormat}
+      accountLabel={
+        item.type === 'transfer'
+          ? (item.outflowAccountName ?? item.accountLabel)
+          : item.accountLabel
+      }
+      accountIcon={item.accountIcon}
+      accountType={item.accountType}
+      accountToLabel={
+        item.type === 'transfer' ? (item.inflowAccountName ?? null) : null
+      }
+      accountToIcon={item.accountToIcon}
+      accountToType={item.accountToType}
+      showRunningBalance={false}
+      applyScreenInset={applyScreenInset}
+      footerAttached={footerAttached}
+      onPress={onPress}
+    />
+  );
+}

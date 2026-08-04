@@ -11,11 +11,24 @@ export {
   type TransactionInputRules,
 } from './validateTransactionInput';
 export {
+  cashFlowListSignedAmountMinor,
+  globalListSignedAmountMinor,
+  linkedNetAmountMinor,
   matchesTransactionLinkSearch,
   transactionPrimaryAmountMinor,
   type TransactionLinkSearchRow,
 } from './linkSearch';
-export { isFuzzySubsequenceMatch } from './fuzzySubsequence';
+export {
+  globalListAccountPresentation,
+  type GlobalListAccountMeta,
+  type GlobalListAccountPresentation,
+} from './globalListPresentation';
+export {
+  isFuzzySubsequenceMatch,
+  matchesSearchQuery,
+  matchesSearchQueryInFields,
+  splitSearchTokens,
+} from './fuzzySubsequence';
 export {
   filterNoteSuggestions,
   NOTE_SUGGESTION_LIST_LIMIT,

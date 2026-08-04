@@ -10,10 +10,13 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
+  DEFAULT_DATE_DISPLAY_FORMAT,
+  DEFAULT_TIME_DISPLAY_FORMAT,
+  formatHmForDisplay,
   formatIsoForDisplay,
   todayIsoLocal,
   type DateDisplayFormat,
-  DEFAULT_DATE_DISPLAY_FORMAT,
+  type TimeDisplayFormat,
 } from '@/domain/dates';
 import {
   filterMastersForScope,
@@ -68,6 +71,7 @@ import {
 import { RemarksField } from '@/ui/components/RemarksField';
 import { SelectField, type SelectOption } from '@/ui/components/SelectField';
 import { TextField } from '@/ui/components/TextField';
+import { TimeField } from '@/ui/components/TimeField';
 import { Toggle } from '@/ui/components/Toggle';
 import {
   TransactionFieldGroup,
@@ -123,6 +127,7 @@ type Props = {
   onClearError?: () => void;
   currencySymbol?: string;
   dateDisplayFormat?: DateDisplayFormat;
+  timeDisplayFormat?: TimeDisplayFormat;
   amountDisplayFormat?: AmountDisplayFormat;
   onSubmit: (input: RecurringTemplateInput) => Promise<void>;
   onCancel?: () => void;
@@ -170,6 +175,7 @@ function fromTemplate(
     annualMonth: t.annualMonth,
     annualDay: t.annualDay,
     startDate: t.startDate,
+    transactionTime: t.transactionTime,
     endDate: t.endDate,
     isActive: t.isActive,
   };
@@ -196,6 +202,7 @@ function emptyValues(): RecurringTemplateFormValues {
     annualMonth: Number(start.slice(5, 7)),
     annualDay: Number(start.slice(8, 10)),
     startDate: start,
+    transactionTime: null,
     endDate: null,
     isActive: true,
   };
@@ -225,6 +232,7 @@ export function RecurringTemplateForm({
   onClearError,
   currencySymbol = '₹',
   dateDisplayFormat = DEFAULT_DATE_DISPLAY_FORMAT,
+  timeDisplayFormat = DEFAULT_TIME_DISPLAY_FORMAT,
   amountDisplayFormat = DEFAULT_AMOUNT_DISPLAY_FORMAT,
   onSubmit,
   onCancel,
@@ -244,6 +252,7 @@ export function RecurringTemplateForm({
   );
   const [calcOpen, setCalcOpen] = useState(false);
   const [dateOpenRequestId, setDateOpenRequestId] = useState(0);
+  const [timeOpenRequestId, setTimeOpenRequestId] = useState(0);
   const [accountOpenRequestId, setAccountOpenRequestId] = useState(0);
   const [transferToOpenRequestId, setTransferToOpenRequestId] = useState(0);
   const [subOpenRequestId, setSubOpenRequestId] = useState(0);
@@ -565,6 +574,10 @@ export function RecurringTemplateForm({
   const startDateLabel = values.startDate
     ? formatIsoForDisplay(values.startDate, dateDisplayFormat)
     : '';
+  const timeLabel = formatHmForDisplay(
+    values.transactionTime,
+    timeDisplayFormat,
+  );
 
   return (
     <View style={styles.root}>
@@ -636,7 +649,7 @@ export function RecurringTemplateForm({
             currencySymbol={currencySymbol}
             dateFieldLabel="Start"
             dateLabel={startDateLabel}
-            hideTime
+            timeLabel={timeLabel}
             accountLabel={accountLabel}
             accountEmoji={accountEmoji}
             showTransferTo={isTransfer}
@@ -645,6 +658,7 @@ export function RecurringTemplateForm({
             editable={!saving}
             onAmountPress={() => setCalcOpen(true)}
             onDatePress={() => setDateOpenRequestId((n) => n + 1)}
+            onTimePress={() => setTimeOpenRequestId((n) => n + 1)}
             onAccountPress={() => setAccountOpenRequestId((n) => n + 1)}
             onTransferToPress={() => setTransferToOpenRequestId((n) => n + 1)}
             onAccountGearPress={() => openManage(MANAGE_PATH.accounts)}
@@ -664,15 +678,26 @@ export function RecurringTemplateForm({
               editable={!saving}
               onChangeIso={(startDate) => patch({ startDate })}
             />
+            <TimeField
+              label="Time"
+              hideClosedField
+              openRequestId={timeOpenRequestId}
+              valueHm={values.transactionTime}
+              timeDisplayFormat={timeDisplayFormat}
+              accentColor={flow.solid}
+              accentSoft={flow.soft}
+              editable={!saving}
+              onChangeHm={(transactionTime) => patch({ transactionTime })}
+            />
             <SelectField
-              label="Account"
+              label={isTransfer ? 'From account' : 'Account'}
               hideClosedField
               openRequestId={accountOpenRequestId}
               options={accountOptions}
               value={values.accountId}
               onChange={(accountId) => patch({ accountId })}
-              placeholder="Select account"
-              sheetTitle="Choose account"
+              placeholder={isTransfer ? 'From account' : 'Select account'}
+              sheetTitle={isTransfer ? 'From account' : 'Choose account'}
               disabled={saving}
               searchThreshold={6}
             />
@@ -694,93 +719,54 @@ export function RecurringTemplateForm({
             ) : null}
           </View>
 
-          <TransactionFieldGroup>
-            <View style={styles.fieldBlock}>
-              <FieldLabel
-                label={isTransfer ? 'From' : 'Category'}
-                pairLabel={isTransfer ? 'To' : 'Subcategory'}
-                required
-                onGearPress={() =>
-                  openManage(
-                    isTransfer ? MANAGE_PATH.accounts : MANAGE_PATH.categories,
-                    isTransfer ? 'global' : masterScopes.category,
-                  )
-                }
-                gearAccessibilityLabel={
-                  isTransfer ? 'Manage accounts' : 'Manage categories'
-                }
-              />
-              <View style={styles.pairChrome}>
-                {isTransfer ? (
-                  <>
-                    <SelectField
-                      hideLabel
-                      embedded
-                      dense
-                      wrapValue
-                      options={accountOptions}
-                      value={values.accountId}
-                      onChange={() => {
-                        /* From mirrors Account in hero */
-                      }}
-                      placeholder="From"
-                      sheetTitle="From"
-                      disabled
-                    />
-                    <View style={styles.pairDivider} />
-                    <SelectField
-                      hideLabel
-                      embedded
-                      dense
-                      wrapValue
-                      options={transferToOptions}
-                      value={values.transferToAccountId}
-                      onChange={(transferToAccountId) =>
-                        patch({ transferToAccountId })
-                      }
-                      placeholder="To"
-                      sheetTitle="To account"
-                      disabled={saving}
-                      searchThreshold={6}
-                    />
-                  </>
-                ) : (
-                  <>
-                    <SelectField
-                      hideLabel
-                      embedded
-                      dense
-                      wrapValue
-                      options={categoryOptions}
-                      value={values.categoryId}
-                      onChange={onCategoryChange}
-                      placeholder="Category"
-                      sheetTitle="Category"
-                      disabled={saving}
-                      searchThreshold={6}
-                    />
-                    <View style={styles.pairDivider} />
-                    <SelectField
-                      hideLabel
-                      embedded
-                      dense
-                      wrapValue
-                      options={subOptions}
-                      value={values.subcategoryId}
-                      onChange={(subcategoryId) => patch({ subcategoryId })}
-                      placeholder="Subcategory"
-                      allowNone
-                      noneLabel="None"
-                      sheetTitle="Subcategory"
-                      disabled={subDisabled}
-                      searchThreshold={6}
-                      openRequestId={subOpenRequestId}
-                    />
-                  </>
-                )}
+          {/* Category · Subcategory (income/expense only; transfer From/To live in hero) */}
+          {!isTransfer ? (
+            <TransactionFieldGroup>
+              <View style={styles.fieldBlock}>
+                <FieldLabel
+                  label="Category"
+                  pairLabel="Subcategory"
+                  required
+                  onGearPress={() =>
+                    openManage(MANAGE_PATH.categories, masterScopes.category)
+                  }
+                  gearAccessibilityLabel="Manage categories"
+                />
+                <View style={styles.pairChrome}>
+                  <SelectField
+                    hideLabel
+                    embedded
+                    dense
+                    wrapValue
+                    options={categoryOptions}
+                    value={values.categoryId}
+                    onChange={onCategoryChange}
+                    placeholder="Category"
+                    sheetTitle="Category"
+                    disabled={saving}
+                    searchThreshold={6}
+                  />
+                  <View style={styles.pairDivider} />
+                  <SelectField
+                    hideLabel
+                    embedded
+                    dense
+                    wrapValue
+                    options={subOptions}
+                    value={values.subcategoryId}
+                    onChange={(subcategoryId) => patch({ subcategoryId })}
+                    placeholder="Subcategory"
+                    allowNone
+                    noneLabel="None"
+                    sheetTitle="Subcategory"
+                    disabled={subDisabled}
+                    searchThreshold={6}
+                    openRequestId={subOpenRequestId}
+                  />
+                </View>
               </View>
-            </View>
-          </TransactionFieldGroup>
+            </TransactionFieldGroup>
+          ) : null}
 
           <TransactionFieldGroup>
             <RemarksField

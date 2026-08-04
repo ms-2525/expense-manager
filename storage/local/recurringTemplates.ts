@@ -5,7 +5,12 @@
 
 import { z } from 'zod';
 
-import { assertIsoDate, DateFormatError, todayIsoLocal } from '@/domain/dates';
+import {
+  assertIsoDate,
+  assertTransactionTime,
+  DateFormatError,
+  todayIsoLocal,
+} from '@/domain/dates';
 import { freemiumBlocksCreate } from '@/domain/freemium';
 import {
   CATCH_UP_CANDIDATE_CAP,
@@ -60,6 +65,8 @@ export type RecurringTemplate = {
   annualMonth: number | null;
   annualDay: number | null;
   startDate: string;
+  /** Optional HH:mm stamped on catch-up Accept; null = date-only. */
+  transactionTime: string | null;
   endDate: string | null;
   lastPostedDate: string | null;
   nextDueDate: string | null;
@@ -107,6 +114,8 @@ export const recurringTemplateInputSchema = z
         });
       }
     }),
+    /** Optional HH:mm (same as transactions.transaction_time). Empty → null. */
+    transactionTime: z.string().trim().min(1).max(16).nullable().optional(),
     endDate: z.string().nullable().optional(),
     isActive: z.boolean().optional(),
   })
@@ -121,6 +130,19 @@ export const recurringTemplateInputSchema = z
             e instanceof DateFormatError
               ? e.message
               : 'End date must be YYYY-MM-DD',
+        });
+      }
+    }
+    if (data.transactionTime != null && data.transactionTime !== '') {
+      try {
+        assertTransactionTime(data.transactionTime);
+      } catch (e) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message:
+            e instanceof DateFormatError
+              ? e.message
+              : 'Time must be HH:mm (24-hour).',
         });
       }
     }
@@ -175,6 +197,7 @@ type TemplateRow = {
   annual_month: number | null;
   annual_day: number | null;
   start_date: string;
+  transaction_time: string | null;
   end_date: string | null;
   last_posted_date: string | null;
   next_due_date: string | null;
@@ -189,7 +212,7 @@ const TEMPLATE_SELECT = `
          outflow_account_id, inflow_account_id, category_id, subcategory_id,
          payment_mode_id, payee_id, remarks, cashback_percent_bp,
          pattern, weekly_weekday, weekly_days_mask, month_day,
-         annual_month, annual_day, start_date, end_date,
+         annual_month, annual_day, start_date, transaction_time, end_date,
          last_posted_date, next_due_date, skip_dates, created_at, updated_at
   FROM recurring_templates
 `;
@@ -241,6 +264,7 @@ function mapRow(row: TemplateRow): RecurringTemplate {
     annualMonth: row.annual_month,
     annualDay: row.annual_day,
     startDate: row.start_date,
+    transactionTime: row.transaction_time,
     endDate: row.end_date,
     lastPostedDate: row.last_posted_date,
     nextDueDate: row.next_due_date,
@@ -280,6 +304,7 @@ export function templateToSchedule(
     payeeId: t.payeeId,
     remarks: t.remarks,
     cashbackPercentBp: t.cashbackPercentBp,
+    transactionTime: t.transactionTime,
   };
 }
 
@@ -304,6 +329,7 @@ type NormalizedTemplate = {
   annualMonth: number | null;
   annualDay: number | null;
   startDate: string;
+  transactionTime: string | null;
   endDate: string | null;
   isActive: boolean;
 };
@@ -350,6 +376,11 @@ function normalizeInput(input: RecurringTemplateInput): NormalizedTemplate {
     pattern,
     ...fields,
     startDate: parsed.startDate.trim(),
+    transactionTime: (() => {
+      const raw = parsed.transactionTime;
+      if (raw == null || String(raw).trim() === '') return null;
+      return assertTransactionTime(String(raw).trim());
+    })(),
     endDate:
       parsed.endDate != null && parsed.endDate !== ''
         ? parsed.endDate.trim()
@@ -436,7 +467,7 @@ export async function createRecurringTemplate(
         outflow_account_id, inflow_account_id, category_id, subcategory_id,
         payment_mode_id, payee_id, remarks, cashback_percent_bp,
         pattern, weekly_weekday, weekly_days_mask, month_day,
-        annual_month, annual_day, start_date, end_date,
+        annual_month, annual_day, start_date, transaction_time, end_date,
         last_posted_date, next_due_date, skip_dates, created_at, updated_at
       ) VALUES (
         ?, ?, ?, ?, ?,
@@ -444,7 +475,7 @@ export async function createRecurringTemplate(
         ?, ?, ?, ?,
         ?, ?, ?, ?,
         ?, ?, ?, ?,
-        ?, ?, ?, ?,
+        ?, ?, ?, ?, ?,
         NULL, ?, NULL, ?, ?
       )`,
       id,
@@ -470,6 +501,7 @@ export async function createRecurringTemplate(
       data.annualMonth,
       data.annualDay,
       data.startDate,
+      data.transactionTime,
       data.endDate,
       nextDue,
       now,
@@ -538,7 +570,7 @@ export async function updateRecurringTemplate(
         category_id = ?, subcategory_id = ?,
         payment_mode_id = ?, payee_id = ?, remarks = ?, cashback_percent_bp = ?,
         pattern = ?, weekly_weekday = ?, weekly_days_mask = ?, month_day = ?,
-        annual_month = ?, annual_day = ?, start_date = ?, end_date = ?,
+        annual_month = ?, annual_day = ?, start_date = ?, transaction_time = ?, end_date = ?,
         next_due_date = ?, updated_at = ?
        WHERE id = ? AND user_id = ?`,
       data.name,
@@ -562,6 +594,7 @@ export async function updateRecurringTemplate(
       data.annualMonth,
       data.annualDay,
       data.startDate,
+      data.transactionTime,
       data.endDate,
       nextDue,
       now,
@@ -655,7 +688,10 @@ function candidateToTransactionInput(
   return {
     type: overrides?.type ?? candidate.type,
     transactionDate: overrides?.transactionDate ?? candidate.scheduledDate,
-    transactionTime: overrides?.transactionTime ?? null,
+    transactionTime:
+      overrides?.transactionTime !== undefined
+        ? overrides.transactionTime
+        : (candidate.transactionTime ?? null),
     incomeAmountMinor:
       overrides?.incomeAmountMinor ?? candidate.incomeAmountMinor,
     expenseAmountMinor:

@@ -9,6 +9,7 @@ import { z } from 'zod';
 import {
   assertCategoryKindForTransactionType,
   collectTransactionInputRuleIssues,
+  globalListSignedAmountMinor,
   isTransactionType,
   type TransactionType,
 } from '@/domain/transactions';
@@ -101,17 +102,6 @@ function buildAccountLabel(row: {
     accountLabel: row.inflowName ?? 'Account',
     accountToLabel: null,
   };
-}
-
-function signedAmountMinor(
-  type: TransactionType,
-  income: number,
-  expense: number,
-  transfer: number,
-): number {
-  if (type === 'expense') return -expense;
-  if (type === 'income') return income;
-  return transfer;
 }
 
 /**
@@ -628,12 +618,12 @@ export function validateImport(
       accountToLabel: labels.accountToLabel,
       accountToIcon: type === 'transfer' ? (inflowMeta?.icon ?? null) : null,
       accountToType: type === 'transfer' ? (inflowMeta?.type ?? null) : null,
-      amountMinor: signedAmountMinor(
+      amountMinor: globalListSignedAmountMinor({
         type,
         incomeAmountMinor,
         expenseAmountMinor,
         transferAmountMinor,
-      ),
+      }),
     });
 
     counts.total += 1;

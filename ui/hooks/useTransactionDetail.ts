@@ -3,7 +3,7 @@
  */
 
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 
 import {
   DEFAULT_DATE_DISPLAY_FORMAT,
@@ -16,6 +16,7 @@ import {
   type AmountDisplayFormat,
 } from '@/domain/money';
 import {
+  enrichTransactionsAsGlobalRecent,
   getAccount,
   getCategory,
   getPayee,
@@ -25,22 +26,21 @@ import {
   listLinkedChildren,
   listTags,
   openAppDatabase,
+  setTransactionReconciled,
+  type GlobalRecentTransaction,
   type Transaction,
 } from '@/storage/local';
 import { getUserProfile } from '@/storage/local/profile';
 import { useDataMode } from '@/storage/mode/DataModeContext';
 
-export type LinkedChildDisplay = {
-  transaction: Transaction;
-  categoryName: string | null;
-  categoryIcon: string | null;
-};
-
 export function useTransactionDetail(transactionId: string | undefined) {
   const { userId } = useDataMode();
   const [transaction, setTransaction] = useState<Transaction | null>(null);
-  const [linkedChildren, setLinkedChildren] = useState<LinkedChildDisplay[]>([]);
-  const [linkedOriginal, setLinkedOriginal] = useState<Transaction | null>(null);
+  const [linkedChildren, setLinkedChildren] = useState<GlobalRecentTransaction[]>(
+    [],
+  );
+  const [linkedOriginal, setLinkedOriginal] =
+    useState<GlobalRecentTransaction | null>(null);
   const [accountName, setAccountName] = useState<string | null>(null);
   const [accountIcon, setAccountIcon] = useState<string | null>(null);
   const [accountType, setAccountType] = useState<string | null>(null);
@@ -65,6 +65,8 @@ export function useTransactionDetail(transactionId: string | undefined) {
     useState<AmountDisplayFormat>(DEFAULT_AMOUNT_DISPLAY_FORMAT);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  /** Avoid overlapping reconcile writes from rapid taps. */
+  const reconcileBusyRef = useRef(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -90,20 +92,24 @@ export function useTransactionDetail(transactionId: string | undefined) {
           }
 
           const children = await listLinkedChildren(db, userId, txn.id);
-          const linkedChildRows: LinkedChildDisplay[] = [];
-          for (const child of children) {
-            const childCat = child.categoryId
-              ? await getCategory(db, userId, child.categoryId)
-              : null;
-            linkedChildRows.push({
-              transaction: child,
-              categoryName: childCat?.name ?? null,
-              categoryIcon: childCat?.icon ?? null,
-            });
-          }
           const original = txn.linkedTransactionId
             ? await getTransaction(db, userId, txn.linkedTransactionId)
             : null;
+
+          const partnersRaw: Transaction[] = [];
+          if (original) partnersRaw.push(original);
+          partnersRaw.push(...children);
+          const partnersEnriched = await enrichTransactionsAsGlobalRecent(
+            db,
+            userId,
+            partnersRaw,
+          );
+          const linkedOriginalRow = original
+            ? (partnersEnriched.find((p) => p.id === original.id) ?? null)
+            : null;
+          const linkedChildRows = children
+            .map((c) => partnersEnriched.find((p) => p.id === c.id))
+            .filter((p): p is GlobalRecentTransaction => p != null);
 
           const profile = await getUserProfile(db, userId);
           const primaryAccountId =
@@ -136,7 +142,7 @@ export function useTransactionDetail(transactionId: string | undefined) {
 
           setTransaction(txn);
           setLinkedChildren(linkedChildRows);
-          setLinkedOriginal(original);
+          setLinkedOriginal(linkedOriginalRow);
           setAccountName(account?.name ?? null);
           setAccountIcon(account?.icon ?? null);
           setAccountType(account?.type ?? null);
@@ -175,6 +181,40 @@ export function useTransactionDetail(transactionId: string | undefined) {
     }, [userId, transactionId]),
   );
 
+  /**
+   * Detail-only quick toggle: optimistic UI, reverts and throws on failure.
+   */
+  const setIsReconciled = useCallback(
+    async (next: boolean) => {
+      if (!userId || !transaction) {
+        throw new Error('Transaction not loaded.');
+      }
+      if (transaction.isReconciled === next) return;
+      if (reconcileBusyRef.current) return;
+
+      const previous = transaction.isReconciled;
+      const txnId = transaction.id;
+      reconcileBusyRef.current = true;
+      setTransaction((prev) =>
+        prev ? { ...prev, isReconciled: next } : prev,
+      );
+
+      try {
+        const db = await openAppDatabase();
+        const saved = await setTransactionReconciled(db, userId, txnId, next);
+        setTransaction(saved);
+      } catch (e) {
+        setTransaction((prev) =>
+          prev ? { ...prev, isReconciled: previous } : prev,
+        );
+        throw e;
+      } finally {
+        reconcileBusyRef.current = false;
+      }
+    },
+    [userId, transaction],
+  );
+
   return {
     transaction,
     linkedChildren,
@@ -200,5 +240,6 @@ export function useTransactionDetail(transactionId: string | undefined) {
     amountDisplayFormat,
     loading,
     loadError,
+    setIsReconciled,
   };
 }
