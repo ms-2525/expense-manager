@@ -16,6 +16,7 @@ import { SmsSyncErrorBanner } from '@/ui/sms/SmsSyncErrorBanner';
 import { SmsRescanButtons } from '@/ui/sms/SmsRescanButtons';
 import { SmsRescanDialog } from '@/ui/sms/SmsRescanDialog';
 import { useSms } from '@/ui/sms/SmsProvider';
+import { useSmsKeywordAutoRefresh } from '@/ui/sms/useSmsKeywordAutoRefresh';
 import { useSmsRescan } from '@/ui/sms/useSmsRescan';
 import { smsHelperText } from '@/ui/sms/smsHelperStyles';
 import {
@@ -106,6 +107,7 @@ export default function SmsHelperSettingsScreen() {
     refreshFeatureToggles,
   } = useSms();
   const rescan = useSmsRescan();
+  const refreshAfterKeywords = useSmsKeywordAutoRefresh();
   const [settings, setSettings] = useState<SmsHelperSettings | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -201,6 +203,7 @@ export default function SmsHelperSettingsScreen() {
         excludeAccountNumbers: next.excludeAccountNumbers,
       });
       setSettings(saved);
+      await refreshAfterKeywords();
     } finally {
       setSaving(false);
     }
@@ -270,6 +273,7 @@ export default function SmsHelperSettingsScreen() {
                   accountName={row.name}
                   accountIcon={row.icon}
                   accountType={row.type}
+                  onKeywordsPersisted={refreshAfterKeywords}
                   onChanged={() => {
                     setAccountsVersion((v) => v + 1);
                   }}

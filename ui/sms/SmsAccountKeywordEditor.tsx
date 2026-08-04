@@ -28,6 +28,8 @@ type SmsAccountKeywordEditorProps = {
   accountIcon?: string | null;
   accountType?: string | null;
   onChanged: () => void;
+  /** Silent Soft refresh after keyword add/remove/reset persist succeeds. */
+  onKeywordsPersisted: () => void | Promise<void>;
 };
 
 export function SmsAccountKeywordEditor({
@@ -37,6 +39,7 @@ export function SmsAccountKeywordEditor({
   accountIcon,
   accountType,
   onChanged,
+  onKeywordsPersisted,
 }: SmsAccountKeywordEditorProps) {
   const [keywords, setKeywords] = useState<{ id: string; keyword: string }[]>(
     [],
@@ -60,6 +63,7 @@ export function SmsAccountKeywordEditor({
     await addSmsAccountKeyword(db, userId, accountId, trimmed);
     await reload();
     onChanged();
+    await onKeywordsPersisted();
   });
 
   async function removeKeyword(keywordId: string) {
@@ -67,6 +71,7 @@ export function SmsAccountKeywordEditor({
     await removeSmsAccountKeyword(db, userId, keywordId);
     await reload();
     onChanged();
+    await onKeywordsPersisted();
   }
 
   async function resetToDefaults() {
@@ -75,6 +80,7 @@ export function SmsAccountKeywordEditor({
     await clearSmsAccountKeywords(db, userId, accountId);
     await reload();
     onChanged();
+    await onKeywordsPersisted();
   }
 
   const atDefaults = !loading && keywords.length === 0;
