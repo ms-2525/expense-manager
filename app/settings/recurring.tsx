@@ -186,7 +186,7 @@ export default function RecurringListScreen() {
               <AppPressable
                 key={t.id}
                 accessibilityRole="button"
-                accessibilityLabel={`Edit ${title}`}
+                accessibilityLabel={`View ${title}`}
                 onPress={() =>
                   router.push(
                     `/settings/recurring-detail?id=${encodeURIComponent(t.id)}` as Href,

@@ -15,6 +15,7 @@ export {
 } from './masterScopeLabels';
 export {
   isGlobalTransferAmountNeutral,
+  moneyColor,
   moneyColorRoleForMinor,
   moneyColorRoleForSigned,
   transactionPrimaryAmountColorRole,

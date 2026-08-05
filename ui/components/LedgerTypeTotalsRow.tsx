@@ -9,7 +9,7 @@ import {
   type AmountDisplayFormat,
   type LedgerPeriodTotals,
 } from '@/domain/money';
-import { moneyColorRoleForMinor, type MoneyColorRole } from '@/ui/presentation';
+import { moneyColor, moneyColorRoleForMinor } from '@/ui/presentation';
 import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
 
 type Density = 'default' | 'compact';
@@ -20,12 +20,6 @@ type LedgerTypeTotalsRowProps = {
   amountDisplayFormat: AmountDisplayFormat;
   density?: Density;
 };
-
-function moneyColor(role: MoneyColorRole): string {
-  if (role === 'positive') return colors.moneyPositive;
-  if (role === 'negative') return colors.moneyNegative;
-  return colors.textPrimary;
-}
 
 type CellDef = {
   key: string;

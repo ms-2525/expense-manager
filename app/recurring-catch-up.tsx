@@ -453,11 +453,13 @@ export default function RecurringCatchUpScreen() {
             Go back to return. Unresolved items are only deferred when you leave
             with rows still listed.
           </Text>
-          <Button
-            label="Go back"
-            onPress={leaveModal}
-            style={styles.emptyCta}
-          />
+          <View style={styles.emptyCtaWrap}>
+            <Button
+              label="Go back"
+              onPress={leaveModal}
+              style={styles.emptyCta}
+            />
+          </View>
         </View>
       ) : (
         <>
@@ -539,6 +541,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bold,
     fontSize: fontSize.lg,
     color: colors.textPrimary,
+    textAlign: 'center',
     marginBottom: space[8],
   },
   emptyBody: {
@@ -547,6 +550,11 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     textAlign: 'center',
     marginBottom: space[16],
+  },
+  /** Stretch wrap so Button (pill width 100%) centers under the copy. */
+  emptyCtaWrap: {
+    alignSelf: 'stretch',
+    alignItems: 'center',
   },
   emptyCta: { minWidth: 160 },
 });

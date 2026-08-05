@@ -1,6 +1,7 @@
 /** UI colour roles for signed money amounts. */
 
 import type { TransactionType } from '@/domain/transactions';
+import { colors } from '@/ui/theme/tokens';
 
 export type MoneyColorRole = 'positive' | 'negative' | 'zero';
 
@@ -20,6 +21,13 @@ export function moneyColorRoleForMinor(minor: number): MoneyColorRole {
 export function moneyColorRoleForSigned(minor: number): MoneyColorRole {
   if (minor === 0) return 'zero';
   return minor > 0 ? 'positive' : 'negative';
+}
+
+/** Map role → token colour (green / red / primary). */
+export function moneyColor(role: MoneyColorRole): string {
+  if (role === 'positive') return colors.moneyPositive;
+  if (role === 'negative') return colors.moneyNegative;
+  return colors.textPrimary;
 }
 
 /**

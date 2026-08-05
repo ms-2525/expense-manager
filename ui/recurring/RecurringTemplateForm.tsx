@@ -717,7 +717,7 @@ export function RecurringTemplateForm({
               placeholder={isTransfer ? 'From account' : 'Select account'}
               sheetTitle={isTransfer ? 'From account' : 'Choose account'}
               disabled={saving}
-              readOnly={readOnly}
+                readOnly={readOnly}
               searchThreshold={6}
             />
             {isTransfer ? (
@@ -733,7 +733,7 @@ export function RecurringTemplateForm({
                 placeholder="To account"
                 sheetTitle="To account"
                 disabled={saving}
-              readOnly={readOnly}
+                readOnly={readOnly}
                 searchThreshold={6}
               />
             ) : null}
@@ -770,7 +770,7 @@ export function RecurringTemplateForm({
                     placeholder="Category"
                     sheetTitle="Category"
                     disabled={saving}
-              readOnly={readOnly}
+                readOnly={readOnly}
                     searchThreshold={6}
                   />
                   <View style={styles.pairDivider} />
@@ -907,7 +907,7 @@ export function RecurringTemplateForm({
               placeholder="Pattern"
               sheetTitle="Repeat"
               disabled={saving}
-              readOnly={readOnly}
+                readOnly={readOnly}
             />
 
             {values.pattern === 'weekly_once' ? (
@@ -928,7 +928,7 @@ export function RecurringTemplateForm({
                 placeholder="Pick day"
                 sheetTitle="Weekday"
                 disabled={saving}
-              readOnly={readOnly}
+                readOnly={readOnly}
               />
             ) : null}
 
@@ -991,7 +991,7 @@ export function RecurringTemplateForm({
                   placeholder="Day"
                   sheetTitle="Day of month"
                   disabled={saving}
-              readOnly={readOnly}
+                readOnly={readOnly}
                 />
                 <Text style={localStyles.hint}>
                   Day 31 lands on the last day of shorter months.
@@ -1018,7 +1018,7 @@ export function RecurringTemplateForm({
                   placeholder="Month"
                   sheetTitle="Month"
                   disabled={saving}
-              readOnly={readOnly}
+                readOnly={readOnly}
                 />
                 <SelectField
                   label="Day"
@@ -1035,7 +1035,7 @@ export function RecurringTemplateForm({
                   placeholder="Day"
                   sheetTitle="Day"
                   disabled={saving}
-              readOnly={readOnly}
+                readOnly={readOnly}
                 />
               </>
             ) : null}

@@ -33,7 +33,6 @@ import {
   AccountLedgerError,
   AccountLedgerLoading,
   formatYearMonthLabel,
-  moneyColor,
   useAccountLedgerHeaderActions,
 } from '@/ui/accounts/accountLedgerChrome';
 import { useAccountLedgerData } from '@/ui/accounts/useAccountLedgerData';
@@ -43,7 +42,7 @@ import { LedgerPeriodTotalsRow } from '@/ui/components/LedgerPeriodTotalsRow';
 import { LedgerScrollToTop } from '@/ui/components/LedgerScrollToTop';
 import { ReconciledCheckBadge } from '@/ui/components/ReconciledCheckBadge';
 import { Screen } from '@/ui/components/Screen';
-import { moneyColorRoleForMinor } from '@/ui/presentation';
+import { moneyColor, moneyColorRoleForMinor } from '@/ui/presentation';
 import {
   accountPathSegment,
   type StackPathSegment,

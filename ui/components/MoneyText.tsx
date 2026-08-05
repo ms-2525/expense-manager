@@ -5,8 +5,8 @@ import {
   formatMoneyMinor,
   type AmountDisplayFormat,
 } from '@/domain/money';
-import { moneyColorRoleForMinor, type MoneyColorRole } from '@/ui/presentation';
-import { colors, fonts, fontSize } from '@/ui/theme/tokens';
+import { moneyColor, moneyColorRoleForMinor } from '@/ui/presentation';
+import { fonts, fontSize } from '@/ui/theme/tokens';
 
 type MoneyTextProps = {
   minor: number;
@@ -17,12 +17,6 @@ type MoneyTextProps = {
   size?: 'md' | 'lg';
   numberOfLines?: number;
 };
-
-function colorForRole(role: MoneyColorRole): string {
-  if (role === 'positive') return colors.moneyPositive;
-  if (role === 'negative') return colors.moneyNegative;
-  return colors.textPrimary;
-}
 
 /** Signed amount with currency symbol and §28.2 colors (no “owed” label). */
 export function MoneyText({
@@ -47,7 +41,7 @@ export function MoneyText({
       style={[
         styles.base,
         size === 'lg' ? styles.lg : styles.md,
-        { color: colorForRole(moneyColorRoleForMinor(formatted.minor)) },
+        { color: moneyColor(moneyColorRoleForMinor(formatted.minor)) },
         style,
       ]}
     >

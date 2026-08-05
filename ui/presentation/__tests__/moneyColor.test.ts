@@ -1,8 +1,10 @@
 import {
   isGlobalTransferAmountNeutral,
+  moneyColor,
   moneyColorRoleForSigned,
   transactionPrimaryAmountColorRole,
 } from '../moneyColor';
+import { colors } from '@/ui/theme/tokens';
 
 describe('transactionPrimaryAmountColorRole', () => {
   it('expense: spend red, refund green', () => {
@@ -34,6 +36,14 @@ describe('moneyColorRoleForSigned', () => {
     expect(moneyColorRoleForSigned(1)).toBe('positive');
     expect(moneyColorRoleForSigned(-1)).toBe('negative');
     expect(moneyColorRoleForSigned(0)).toBe('zero');
+  });
+});
+
+describe('moneyColor', () => {
+  it('maps roles to tokens', () => {
+    expect(moneyColor('positive')).toBe(colors.moneyPositive);
+    expect(moneyColor('negative')).toBe(colors.moneyNegative);
+    expect(moneyColor('zero')).toBe(colors.textPrimary);
   });
 });
 

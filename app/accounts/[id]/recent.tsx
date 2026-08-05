@@ -7,6 +7,7 @@ import { useMemo } from 'react';
 
 import { AccountLedgerTxnListScreen } from '@/ui/accounts/AccountLedgerTxnListScreen';
 import { useAccountLedgerData } from '@/ui/accounts/useAccountLedgerData';
+import { useAccountNotesEntry } from '@/ui/accounts/useAccountNotesEntry';
 import {
   accountPathSegment,
   type StackPathSegment,
@@ -16,6 +17,7 @@ import { useStackPathTitle } from '@/ui/navigation/useStackPathTitle';
 export default function AccountRecentLedgerScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const data = useAccountLedgerData(id);
+  const { hasNotes, openNotes } = useAccountNotesEntry(id);
 
   const pathSegments = useMemo((): StackPathSegment[] => {
     const accountSeg = data.ledger?.account
@@ -43,6 +45,8 @@ export default function AccountRecentLedgerScreen() {
       lastTxnDateLabel={data.lastTxnDateLabel}
       lastTxnReconciled={data.lastTxnReconciled}
       recentPaging
+      hasNotes={hasNotes}
+      onNotesPress={openNotes}
     />
   );
 }

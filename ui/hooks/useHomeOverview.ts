@@ -49,7 +49,6 @@ import {
 import { getUserProfile } from '@/storage/local/profile';
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import { type MoneyColorRole } from '@/ui/presentation';
-import { colors } from '@/ui/theme/tokens';
 
 function stateFromPaint(paint: HomeMoneyPaintCache): HomeOverviewState {
   return {
@@ -102,12 +101,6 @@ export const HOME_PERIOD_OPTIONS: {
   { key: 'custom', title: 'Custom range' },
   { key: 'all_time', title: 'All time' },
 ];
-
-export function moneyColor(role: MoneyColorRole): string {
-  if (role === 'positive') return colors.moneyPositive;
-  if (role === 'negative') return colors.moneyNegative;
-  return colors.textPrimary;
-}
 
 /** One stat cell inside a full-width Home summary card. */
 export type HomeSummaryStat = {

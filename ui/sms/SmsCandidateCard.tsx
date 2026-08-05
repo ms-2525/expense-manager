@@ -22,7 +22,7 @@ import { resolveAccountEmoji } from '@/ui/components/EmojiIcon';
 import { LeadingEmoji } from '@/ui/components/LeadingEmoji';
 import { Subtext } from '@/ui/components/Subtext';
 import { ledgerKindLabel } from '@/ui/components/transactionLedgerRow';
-import { moneyColorRoleForSigned } from '@/ui/presentation';
+import { moneyColor, moneyColorRoleForSigned } from '@/ui/presentation';
 import { SmsParseCautionStrip } from '@/ui/sms/SmsParseCautionStrip';
 import {
   formatSmsReceivedLine,
@@ -165,10 +165,7 @@ export const SmsCandidateCard = memo(function SmsCandidateCard({
               style={[
                 styles.amount,
                 {
-                  color:
-                    moneyColorRoleForSigned(amount.minor) === 'positive'
-                      ? colors.moneyPositive
-                      : colors.moneyNegative,
+                  color: moneyColor(moneyColorRoleForSigned(amount.minor)),
                 },
               ]}
               numberOfLines={1}

@@ -11,7 +11,7 @@ import {
   type AmountDisplayFormat,
   type LedgerPeriodTotals,
 } from '@/domain/money';
-import { moneyColorRoleForMinor, type MoneyColorRole } from '@/ui/presentation';
+import { moneyColor, moneyColorRoleForMinor } from '@/ui/presentation';
 import { colors, fonts, fontSize, moneyFlow, radii, space } from '@/ui/theme/tokens';
 
 type Density = 'default' | 'compact' | 'inline' | 'typeCounts' | 'stack';
@@ -22,12 +22,6 @@ type LedgerPeriodTotalsRowProps = {
   amountDisplayFormat: AmountDisplayFormat;
   density?: Density;
 };
-
-function moneyColor(role: MoneyColorRole): string {
-  if (role === 'positive') return colors.moneyPositive;
-  if (role === 'negative') return colors.moneyNegative;
-  return colors.textPrimary;
-}
 
 function formatCell(
   minor: number,

@@ -45,9 +45,9 @@ import { transactionFormLayoutStyles as styles } from '@/ui/components/transacti
 import { payeeLabelForType } from '@/ui/components/buildTransactionInput';
 import { TransactionLinkField } from '@/ui/components/TransactionLinkField';
 import {
+  moneyColor,
   moneyColorRoleForSigned,
   transactionPrimaryAmountColorRole,
-  type MoneyColorRole,
 } from '@/ui/presentation';
 import { formatTransactionLinkLabel } from '@/ui/presentation/transactionLinkLabels';
 import { resolveMasterEmoji } from '@/ui/emoji/masterEmoji';
@@ -98,17 +98,11 @@ const TYPE_OPTIONS: { key: TransactionType; label: string }[] = [
 
 const noop = () => {};
 
-function moneyTextColor(role: MoneyColorRole): string {
-  if (role === 'positive') return colors.moneyPositive;
-  if (role === 'negative') return colors.moneyNegative;
-  return colors.textPrimary;
-}
-
 function primaryAmountTextColor(
   type: TransactionType,
   primaryAmountMinor: number,
 ): string {
-  return moneyTextColor(
+  return moneyColor(
     transactionPrimaryAmountColorRole(type, primaryAmountMinor),
   );
 }
@@ -267,7 +261,7 @@ export function TransactionDetailView({
       : null;
   const netColor =
     netMinor != null
-      ? moneyTextColor(moneyColorRoleForSigned(netMinor))
+      ? moneyColor(moneyColorRoleForSigned(netMinor))
       : colors.textPrimary;
 
   const tagOptions = transaction.tagIds.map((id, index) => ({

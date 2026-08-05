@@ -24,7 +24,6 @@ import Sortable, {
 } from 'react-native-sortables';
 import { AppPressable } from '@/ui/components/AppPressable';
 import { SORTABLE_TAP_FAIL_DISTANCE } from '@/ui/components/pressMoveCancel';
-import { fadeSceneMotion, sheetChromeMotion } from '@/ui/motion';
 
 import {
   accountTypeGroupKey,
@@ -42,7 +41,7 @@ import {
   formatMoneyMinor,
   type AmountDisplayFormat,
 } from '@/domain/money';
-import { moneyColorRoleForMinor } from '@/ui/presentation';
+import { moneyColor, moneyColorRoleForMinor } from '@/ui/presentation';
 import {
   listAccountBalancesAndLastDates,
   listAccountIdsWithNotes,
@@ -70,7 +69,10 @@ import {
 import { EmptyState } from '@/ui/components/EmptyState';
 import { GradientSurface } from '@/ui/components/GradientSurface';
 import { ManageListToolbar } from '@/ui/components/ManageListToolbar';
-import { MANAGE_SORTABLE_GRID_DRAG_PROPS } from '@/ui/components/ManageSortableList';
+import {
+  MANAGE_SORTABLE_GRID_DRAG_PROPS,
+  shouldMountManageSortable,
+} from '@/ui/components/ManageSortableList';
 import { Screen } from '@/ui/components/Screen';
 import {
   colors,
@@ -117,11 +119,8 @@ export default function SettingsAccountsScreen() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  /**
-   * Flat mode: 'flat' when reordering whole list.
-   * Grouped mode: group key being reordered (at most one).
-   */
-  const [reorderKey, setReorderKey] = useState<string | null>(null);
+  /** False on blur — drop Sortable trees before stack pop (grouped mode). */
+  const [sortableEnabled, setSortableEnabled] = useState(true);
   const [typeFilter, setTypeFilter] = useState(ACCOUNT_TYPE_FILTER_ALL);
   const [collapsedTypeKeys, setCollapsedTypeKeys] = useState(
     () => new Set<string>(),
@@ -166,8 +165,9 @@ export default function SettingsAccountsScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      setSortableEnabled(true);
       void load();
-      return () => setReorderKey(null);
+      return () => setSortableEnabled(false);
     }, [load]),
   );
 
@@ -180,7 +180,6 @@ export default function SettingsAccountsScreen() {
     if (!groupAccountsByType) {
       setTypeFilter(ACCOUNT_TYPE_FILTER_ALL);
       setCollapsedTypeKeys(new Set());
-      setReorderKey(null);
       return;
     }
     if (
@@ -203,7 +202,6 @@ export default function SettingsAccountsScreen() {
 
   const onSelectTypeFilter = useCallback((key: string) => {
     setTypeFilter(key);
-    setReorderKey(null);
     if (key !== ACCOUNT_TYPE_FILTER_ALL) {
       setCollapsedTypeKeys((prev) => {
         if (!prev.has(key)) return prev;
@@ -221,7 +219,6 @@ export default function SettingsAccountsScreen() {
       else next.add(key);
       return next;
     });
-    setReorderKey((current) => (current === key ? null : current));
   }, []);
 
   const replaceGroupAccounts = useCallback(
@@ -339,7 +336,7 @@ export default function SettingsAccountsScreen() {
     (
       item: Account,
       mode: 'static' | 'sortable',
-      options: { showType: boolean; canStartReorder: boolean; onStartReorder: () => void },
+      options: { showType: boolean },
     ) => {
       const emoji = resolveAccountEmoji(item.icon, item.type);
       const typeLabel = item.type?.trim() ? item.type.trim() : 'No type';
@@ -360,7 +357,7 @@ export default function SettingsAccountsScreen() {
         currencySymbol,
         amountDisplayFormat,
       );
-      const { showType, canStartReorder, onStartReorder } = options;
+      const { showType } = options;
 
       const head = (
         <>
@@ -397,12 +394,7 @@ export default function SettingsAccountsScreen() {
                   styles.metricVal,
                   styles.metricAmount,
                   {
-                    color:
-                      moneyColorRoleForMinor(opening.minor) === 'positive'
-                        ? colors.moneyPositive
-                        : moneyColorRoleForMinor(opening.minor) === 'negative'
-                          ? colors.moneyNegative
-                          : colors.textPrimary,
+                    color: moneyColor(moneyColorRoleForMinor(opening.minor)),
                   },
                 ]}
                 numberOfLines={1}
@@ -425,12 +417,7 @@ export default function SettingsAccountsScreen() {
                   styles.metricVal,
                   styles.metricAmount,
                   {
-                    color:
-                      moneyColorRoleForMinor(current.minor) === 'positive'
-                        ? colors.moneyPositive
-                        : moneyColorRoleForMinor(current.minor) === 'negative'
-                          ? colors.moneyNegative
-                          : colors.textPrimary,
+                    color: moneyColor(moneyColorRoleForMinor(current.minor)),
                   },
                 ]}
                 numberOfLines={1}
@@ -483,26 +470,17 @@ export default function SettingsAccountsScreen() {
                   </View>
                 </Sortable.Handle>
               ) : (
-                <AppPressable
-                  onPress={() => {
-                    if (canStartReorder) onStartReorder();
-                  }}
-                  disabled={!canStartReorder}
-                  hitSlop={8}
-                  accessibilityRole="button"
-                  accessibilityLabel="Reorder accounts"
+                <View
                   style={styles.handleHit}
+                  accessibilityElementsHidden
+                  importantForAccessibility="no"
                 >
                   <Ionicons
                     name="menu"
                     size={20}
-                    color={
-                      canStartReorder
-                        ? colors.textMuted
-                        : 'rgba(127, 139, 164, 0.45)'
-                    }
+                    color="rgba(127, 139, 164, 0.45)"
                   />
-                </AppPressable>
+                </View>
               )}
             </View>
           </View>
@@ -541,20 +519,12 @@ export default function SettingsAccountsScreen() {
   );
 
   const renderFlatSortableItem = useCallback<SortableGridRenderItem<Account>>(
-    ({ item }) =>
-      renderAccountCard(item, 'sortable', {
-        showType: true,
-        canStartReorder: false,
-        onStartReorder: () => {},
-      }),
+    ({ item }) => renderAccountCard(item, 'sortable', { showType: true }),
     [renderAccountCard],
   );
 
-  const listMotion = fadeSceneMotion();
-  const chromeMotion = sheetChromeMotion();
-
   const hint = groupAccountsByType
-    ? 'All / type chips filter the list. Tap a type header to collapse. A→Z and ☰ only reorder inside a type.'
+    ? 'All / type chips filter the list. Tap a type header to collapse. Drag ☰ to reorder inside a type.'
     : 'A→Z and Z→A sort by account name. Drag ☰ to reorder. Home shows accounts in the same order as this list.';
 
   if (loading) {
@@ -606,8 +576,10 @@ export default function SettingsAccountsScreen() {
                 onSelect={onSelectTypeFilter}
               />
               {visibleGroups.map((group) => {
-                const groupReordering = reorderKey === group.key;
-                const canReorderGroup = group.items.length >= 2 && !busy;
+                const mountSortable = shouldMountManageSortable({
+                  itemCount: group.items.length,
+                  enabled: sortableEnabled && !busy,
+                });
                 return (
                   <AccountTypeGroupSection
                     key={group.key || 'no-type'}
@@ -617,59 +589,30 @@ export default function SettingsAccountsScreen() {
                     collapsed={collapsedTypeKeys.has(group.key)}
                     onToggleCollapse={() => toggleTypeCollapsed(group.key)}
                   >
-                    {groupReordering ? (
-                      <Animated.View
-                        key={`sortable-${group.key}`}
-                        entering={listMotion.entering}
-                        exiting={listMotion.exiting}
-                      >
-                        <Animated.View
-                          entering={chromeMotion.entering}
-                          style={styles.reorderBar}
-                        >
-                          <Text style={styles.reorderHint} numberOfLines={1}>
-                            Drag ☰ to reorder in {group.label}
-                          </Text>
-                          <AppPressable
-                            accessibilityRole="button"
-                            accessibilityLabel="Done reordering"
-                            onPress={() => setReorderKey(null)}
-                            style={({ pressed }) => [
-                              styles.doneBtn,
-                              pressed && styles.doneBtnPressed,
-                            ]}
-                          >
-                            <Text style={styles.doneBtnText}>Done</Text>
-                          </AppPressable>
-                        </Animated.View>
-                        <Sortable.Grid
-                          {...MANAGE_SORTABLE_GRID_DRAG_PROPS}
-                          data={group.items}
-                          renderItem={({ item }) =>
-                            renderAccountCard(item, 'sortable', {
-                              showType: false,
-                              canStartReorder: false,
-                              onStartReorder: () => {},
-                            })
-                          }
-                          keyExtractor={(item) => item.id}
-                          rowGap={space[10]}
-                          sortEnabled={!busy && group.items.length >= 2}
-                          dropIndicatorStyle={styles.dropIndicator}
-                          scrollableRef={scrollableRef}
-                          onDragEnd={(params) =>
-                            onGroupDragEnd(group.key, params)
-                          }
-                        />
-                      </Animated.View>
+                    {mountSortable ? (
+                      <Sortable.Grid
+                        {...MANAGE_SORTABLE_GRID_DRAG_PROPS}
+                        data={group.items}
+                        renderItem={({ item }) =>
+                          renderAccountCard(item, 'sortable', {
+                            showType: false,
+                          })
+                        }
+                        keyExtractor={(item) => item.id}
+                        rowGap={space[10]}
+                        sortEnabled
+                        dropIndicatorStyle={styles.dropIndicator}
+                        scrollableRef={scrollableRef}
+                        onDragEnd={(params) =>
+                          onGroupDragEnd(group.key, params)
+                        }
+                      />
                     ) : (
                       <View style={styles.staticList}>
                         {group.items.map((item) => (
                           <View key={item.id}>
                             {renderAccountCard(item, 'static', {
                               showType: false,
-                              canStartReorder: canReorderGroup,
-                              onStartReorder: () => setReorderKey(group.key),
                             })}
                           </View>
                         ))}
@@ -712,37 +655,6 @@ const styles = StyleSheet.create({
   },
   staticList: {
     gap: space[10],
-  },
-  reorderBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: space[10],
-    marginBottom: space[10],
-    paddingHorizontal: space[4],
-  },
-  reorderHint: {
-    flex: 1,
-    minWidth: 0,
-    fontFamily: fonts.medium,
-    fontSize: fontSize.sm,
-    color: colors.textMuted,
-  },
-  doneBtn: {
-    paddingHorizontal: space[12],
-    paddingVertical: space[6],
-    borderRadius: radii.pill,
-    borderWidth: 1.5,
-    borderColor: colors.primaryBright,
-    backgroundColor: colors.primarySoft,
-  },
-  doneBtnPressed: {
-    opacity: 0.75,
-  },
-  doneBtnText: {
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.sm,
-    color: colors.primaryBright,
   },
   error: {
     fontFamily: fonts.medium,

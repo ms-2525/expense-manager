@@ -115,12 +115,12 @@ export default function CardsHubScreen() {
           <ActivityIndicator size="large" color={colors.primary} />
         </View>
       ) : error ? (
-        <View style={styles.centeredPad}>
+        <View style={styles.centered}>
           <Text style={styles.errorText}>{error}</Text>
           <Button label="Retry" onPress={reload} />
         </View>
       ) : empty ? (
-        <View style={styles.centeredPad}>
+        <View style={styles.centered}>
           <EmptyState
             icon="card-outline"
             title="No credit cards"
@@ -262,11 +262,6 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  centeredPad: {
-    flex: 1,
-    paddingTop: space[24],
-    justifyContent: 'flex-start',
   },
   errorText: {
     fontFamily: fonts.medium,

@@ -31,7 +31,7 @@ import {
   formatMoneyMinor,
   type AmountDisplayFormat,
 } from '@/domain/money';
-import { moneyColorRoleForMinor } from '@/ui/presentation';
+import { moneyColor, moneyColorRoleForMinor } from '@/ui/presentation';
 import {
   colors,
   fonts,
@@ -183,12 +183,7 @@ export function AccountTypeGroupSection({
     ? formatMoneyMinor(sumMinor, currencySymbol, amountDisplayFormat)
     : null;
   const sumRole = sum ? moneyColorRoleForMinor(sum.minor) : null;
-  const sumColor =
-    sumRole === 'positive'
-      ? colors.moneyPositive
-      : sumRole === 'negative'
-        ? colors.moneyNegative
-        : colors.textPrimary;
+  const sumColor = sumRole ? moneyColor(sumRole) : colors.textPrimary;
 
   return (
     <View style={[styles.panel, style]}>

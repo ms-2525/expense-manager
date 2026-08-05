@@ -14,7 +14,6 @@ import {
 import type { SmsCandidate } from '@/domain/sms';
 import { totalsByIsoDate } from '@/domain/money';
 import { EmptyState } from '@/ui/components/EmptyState';
-import { useTabBarScrollPadding } from '@/ui/components/FloatingTabBar';
 import { buildDaySections } from '@/ui/components/ledgerDaySections';
 import { LedgerDaySectionList, LedgerDaySectionListEmpty } from '@/ui/components/LedgerDaySectionList';
 import { Screen } from '@/ui/components/Screen';
@@ -89,7 +88,6 @@ function useSmsInboxContentReady(
 
 export default function SmsInboxScreen() {
   const enterReady = useEnterTransitionReady();
-  const tabBarScrollPad = useTabBarScrollPadding();
   const navigation = useNavigation();
   const router = useRouter();
   const { accountId } = useLocalSearchParams<{ accountId?: string }>();
@@ -240,12 +238,21 @@ export default function SmsInboxScreen() {
       <>
         <SmsPermissionCallout variant="inbox" />
         <SmsSyncErrorBanner />
+      </>
+    ),
+    [],
+  );
+
+  const listHeaderWithTip = useMemo(
+    () => (
+      <>
+        {listHeader}
         <Text style={styles.transferTip} accessibilityRole="text">
           Long-press Add for transfer
         </Text>
       </>
     ),
-    [],
+    [listHeader],
   );
 
   const accounts = parseContext?.accounts ?? [];
@@ -285,11 +292,11 @@ export default function SmsInboxScreen() {
           currencySymbol={currencySymbol}
           amountDisplayFormat={amountDisplayFormat}
           ListHeaderComponent={
-            <View style={styles.listHeaderBleed}>{listHeader}</View>
+            <View style={styles.listHeaderBleed}>{listHeaderWithTip}</View>
           }
           contentContainerStyle={[
             styles.listContent,
-            { paddingBottom: tabBarScrollPad },
+            { paddingBottom: space[40] },
           ]}
           ListEmptyComponent={
             <LedgerDaySectionListEmpty>

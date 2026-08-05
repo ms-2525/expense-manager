@@ -32,11 +32,11 @@ import { HomePeriodControl } from '@/ui/components/HomePeriodControl';
 import { MotionView } from '@/ui/motion';
 import { Screen } from '@/ui/components/Screen';
 import { SmsHeaderIconButton } from '@/ui/sms/SmsHeaderIconButton';
+import { useHomeOverview } from '@/ui/hooks/useHomeOverview';
 import {
   moneyColor,
-  useHomeOverview,
-} from '@/ui/hooks/useHomeOverview';
-import { moneyColorRoleForMinor } from '@/ui/presentation';
+  moneyColorRoleForMinor,
+} from '@/ui/presentation';
 import { RecurringCatchUpHeaderButton } from '@/ui/recurring/RecurringCatchUpHeaderButton';
 import { usePendingCatchUpCount } from '@/ui/recurring/usePendingCatchUpCount';
 import { homeScreenStyles as styles } from '@/ui/screens/homeScreenStyles';

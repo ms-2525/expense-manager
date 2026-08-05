@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 
 import type { AccountLedger } from '@/storage/local';
-import { moneyColorRoleForMinor, type MoneyColorRole } from '@/ui/presentation';
+import { moneyColor, moneyColorRoleForMinor } from '@/ui/presentation';
 import { AccountNotesIconButton } from '@/ui/accounts/AccountNotesIconButton';
 import { accountLedgerHeaderActionFlags } from '@/ui/accounts/accountLedgerHeaderActions';
 import {
@@ -38,12 +38,6 @@ export function formatYearMonthLabel(yearMonth: string): string {
   } catch {
     return yearMonth;
   }
-}
-
-export function moneyColor(role: MoneyColorRole): string {
-  if (role === 'positive') return colors.moneyPositive;
-  if (role === 'negative') return colors.moneyNegative;
-  return colors.textPrimary;
 }
 
 export function AccountLedgerLoading() {

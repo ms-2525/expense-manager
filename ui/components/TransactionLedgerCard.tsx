@@ -18,8 +18,8 @@ import type { TransactionType } from '@/domain/transactions';
 import type { TransactionStatus } from '@/storage/local';
 import {
   isGlobalTransferAmountNeutral,
+  moneyColor,
   moneyColorRoleForSigned,
-  type MoneyColorRole,
 } from '@/ui/presentation';
 import {
   ledgerCategoryTitle,
@@ -107,12 +107,6 @@ type TransactionLedgerCardProps = {
    */
   footerAttached?: boolean;
 };
-
-function moneyColor(role: MoneyColorRole): string {
-  if (role === 'positive') return colors.moneyPositive;
-  if (role === 'negative') return colors.moneyNegative;
-  return colors.textPrimary;
-}
 
 export const TransactionLedgerCard = memo(function TransactionLedgerCard({
   line,
