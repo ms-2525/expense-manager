@@ -1,8 +1,8 @@
 /**
  * One parent-category box on the Subcategories manage screen.
  *
- * Uses shared ManageSortableList on-demand reorder (static until ☰) so only
- * one Sortable.Grid is ever parent-controlled across groups.
+ * Uses shared ManageSortableList with warm ☰ handles (same as other masters).
+ * Parent may pass sortableEnabled=false on blur to drop gesture trees cheaply.
  */
 
 import { memo, useCallback, useMemo } from 'react';
@@ -48,9 +48,6 @@ const styles = StyleSheet.create({
   categoryBoxHighlight: {
     borderColor: colors.primaryBright,
     backgroundColor: colors.primarySoft,
-  },
-  categoryBoxReordering: {
-    borderColor: colors.primaryBright,
   },
   categoryHeader: {
     flexDirection: 'row',
@@ -114,17 +111,12 @@ export type SubcategoryGroupCardProps = {
   group: SubcategoryGroup;
   highlighted: boolean;
   listBusy: boolean;
-  /**
-   * When true, this group is the active on-demand Sortable.
-   * Parent ensures only one group is active (back-nav safety).
-   */
-  reorderActive: boolean;
+  /** When false, force static rows (screen blurred — cheap stack pop). */
+  sortableEnabled: boolean;
   scrollableRef: AnimatedRef<Animated.ScrollView>;
   onMeasureY: (categoryId: string, y: number) => void;
   onAdd: (categoryId: string) => void;
   onPressSub: (row: Subcategory) => void;
-  onStartReorder: (categoryId: string) => void;
-  onEndReorder: () => void;
   onDragEnd: (
     categoryId: string,
     params: SortableGridDragEndParams<Subcategory>,
@@ -135,13 +127,11 @@ function SubcategoryGroupCardInner({
   group,
   highlighted,
   listBusy,
-  reorderActive,
+  sortableEnabled,
   scrollableRef,
   onMeasureY,
   onAdd,
   onPressSub,
-  onStartReorder,
-  onEndReorder,
   onDragEnd,
 }: SubcategoryGroupCardProps) {
   const { category, subs } = group;
@@ -165,16 +155,11 @@ function SubcategoryGroupCardInner({
     if (!listBusy) onAdd(category.id);
   }, [listBusy, onAdd, category.id]);
 
-  const handleRequestReorder = useCallback(() => {
-    onStartReorder(category.id);
-  }, [onStartReorder, category.id]);
-
   return (
     <View
       style={[
         styles.categoryBox,
         highlighted && styles.categoryBoxHighlight,
-        reorderActive && styles.categoryBoxReordering,
       ]}
       onLayout={(e) => {
         onMeasureY(category.id, e.nativeEvent.layout.y);
@@ -202,7 +187,7 @@ function SubcategoryGroupCardInner({
           accessibilityRole="button"
           accessibilityLabel={`Add subcategory under ${category.name}`}
           onPress={handleAdd}
-          disabled={listBusy || reorderActive}
+          disabled={listBusy}
           hitSlop={8}
           style={({ pressed }) => [
             styles.groupAddBtn,
@@ -218,10 +203,7 @@ function SubcategoryGroupCardInner({
       <ManageSortableList
         embedded
         compact
-        reorderMode="on-demand"
-        reorderActive={reorderActive}
-        onRequestReorder={handleRequestReorder}
-        onEndReorder={onEndReorder}
+        sortableEnabled={sortableEnabled}
         scrollableRef={scrollableRef}
         data={subs}
         keyExtractor={getId}

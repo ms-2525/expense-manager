@@ -2,19 +2,14 @@
  * Shared manage-list shell for Settings masters (PRD §12.9 / §28.11).
  * Drag engine: react-native-sortables Sortable.Grid + Sortable.Handle.
  *
- * Nested multi-grid screens (subcategories) freeze if every group mounts a
- * Sortable at once — those use `reorderMode="on-demand"` (static until ☰).
- *
- * Flat master lists default to `always`: ☰ is always a real drag handle so
- * gestures stay warm (measurements complete on open; no remount race).
- *
- * Controlled mode (`reorderActive` set): parent owns which list is sorting
- * (subcategory groups — at most one Sortable app-wide).
+ * ☰ is always a real drag handle when the list has 2+ rows (warm gestures —
+ * measurements complete on open; no tap-then-remount race). Nested multi-group
+ * screens pass `sortableEnabled={false}` on blur to drop gesture trees before
+ * stack pop. Single-item groups stay static (nothing to reorder).
  */
 
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect } from 'expo-router';
-import { memo, useCallback, useState, type ReactNode } from 'react';
+import { memo, type ReactNode } from 'react';
 import {
   Platform,
   StyleSheet,
@@ -36,9 +31,9 @@ import { AppPressable } from '@/ui/components/AppPressable';
 import { GradientSurface } from '@/ui/components/GradientSurface';
 import { LeadingEmoji } from '@/ui/components/LeadingEmoji';
 import { SORTABLE_TAP_FAIL_DISTANCE } from '@/ui/components/pressMoveCancel';
+import { shouldMountManageSortable } from '@/ui/components/shouldMountManageSortable';
 import { Subtext, TitleAboveSubtext } from '@/ui/components/Subtext';
 import { resolveMasterEmoji } from '@/ui/emoji/masterEmoji';
-import { fadeSceneMotion, sheetChromeMotion } from '@/ui/motion';
 import {
   colors,
   fonts,
@@ -50,7 +45,7 @@ import {
 
 export type ManageListRowChrome = 'system' | 'custom' | 'default';
 
-export type ManageListReorderMode = 'always' | 'on-demand';
+export { shouldMountManageSortable } from '@/ui/components/shouldMountManageSortable';
 
 /**
  * Shared Sortable.Grid props for custom-handle drag (flat masters + accounts).
@@ -97,20 +92,13 @@ export type ManageSortableListProps<T> = {
   scrollableRef?: AnimatedRef<Animated.ScrollView>;
   /** Tighter row height (subcategories inside category boxes). */
   compact?: boolean;
-  /**
-   * `always` (default): Sortable always mounted — ☰ is the drag handle.
-   * `on-demand`: static until ☰; one Sortable while reordering (multi-grid).
-   */
-  reorderMode?: ManageListReorderMode;
-  /**
-   * Controlled on-demand flag. When provided, parent owns start/end
-   * (e.g. only one subcategory group sorts at a time).
-   */
-  reorderActive?: boolean;
-  onRequestReorder?: () => void;
-  onEndReorder?: () => void;
-  /** Min items before ☰ enables drag (need 2+ to reorder). Default 2. */
+  /** Min items before Sortable mounts (need 2+ to reorder). Default 2. */
   reorderMinItems?: number;
+  /**
+   * When false, force static rows (e.g. screen blurred — drop gesture trees
+   * before Android back / stack pop). Default true.
+   */
+  sortableEnabled?: boolean;
 };
 
 function chromeToGradient(
@@ -169,6 +157,22 @@ function ManageRowOpenContent({
   );
 }
 
+function DisabledHandle({ compact }: { compact: boolean }) {
+  return (
+    <View
+      style={[styles.handleHit, compact && styles.handleHitCompact]}
+      accessibilityElementsHidden
+      importantForAccessibility="no"
+    >
+      <Ionicons
+        name="menu"
+        size={compact ? 18 : 20}
+        color="rgba(127, 139, 164, 0.45)"
+      />
+    </View>
+  );
+}
+
 function ManageSortableListInner<T>({
   data,
   keyExtractor,
@@ -183,53 +187,17 @@ function ManageSortableListInner<T>({
   embedded = false,
   scrollableRef: externalScrollRef,
   compact = false,
-  reorderMode = 'always',
-  reorderActive: reorderActiveProp,
-  onRequestReorder,
-  onEndReorder,
   reorderMinItems = 2,
+  sortableEnabled = true,
 }: ManageSortableListProps<T>) {
   const internalScrollRef = useAnimatedRef<Animated.ScrollView>();
   const scrollableRef = externalScrollRef ?? internalScrollRef;
 
-  const isControlled = reorderActiveProp !== undefined;
-  const [internalReorder, setInternalReorder] = useState(false);
-  const reorderActive =
-    reorderMode === 'always'
-      ? true
-      : isControlled
-        ? Boolean(reorderActiveProp)
-        : internalReorder;
-
-  const canReorder = data.length >= reorderMinItems && !busy;
-
-  const startReorder = useCallback(() => {
-    if (!canReorder) return;
-    if (isControlled) {
-      onRequestReorder?.();
-      return;
-    }
-    setInternalReorder(true);
-  }, [canReorder, isControlled, onRequestReorder]);
-
-  const endReorder = useCallback(() => {
-    if (isControlled) {
-      onEndReorder?.();
-      return;
-    }
-    setInternalReorder(false);
-  }, [isControlled, onEndReorder]);
-
-  // Uncontrolled: drop Sortable on blur so stack pops stay cheap.
-  useFocusEffect(
-    useCallback(() => {
-      return () => {
-        if (!isControlled && reorderMode === 'on-demand') {
-          setInternalReorder(false);
-        }
-      };
-    }, [isControlled, reorderMode]),
-  );
+  const mountSortable = shouldMountManageSortable({
+    itemCount: data.length,
+    reorderMinItems,
+    enabled: sortableEnabled && !busy,
+  });
 
   const renderSortableItem = (({ item }: { item: T }) => {
     const chrome = rowChrome?.(item) ?? 'default';
@@ -274,21 +242,19 @@ function ManageSortableListInner<T>({
 
   const gap = compact ? space[6] : space[8];
 
-  const sortableGrid = (
+  const listBody = mountSortable ? (
     <Sortable.Grid
       {...MANAGE_SORTABLE_GRID_DRAG_PROPS}
       data={data}
       renderItem={renderSortableItem}
       keyExtractor={keyExtractor}
       rowGap={gap}
-      sortEnabled={!busy && data.length >= reorderMinItems}
+      sortEnabled
       dropIndicatorStyle={styles.dropIndicator}
       scrollableRef={scrollableRef}
       onDragEnd={onDragEnd}
     />
-  );
-
-  const staticList = (
+  ) : (
     <View style={[styles.staticList, { gap }]}>
       {data.map((item) => {
         const chrome = rowChrome?.(item) ?? 'default';
@@ -298,23 +264,7 @@ function ManageSortableListInner<T>({
             compact={compact}
             chrome={chrome}
             accessibilityLabel={accessibilityLabel?.(item)}
-            trail={
-              <AppPressable
-                onPress={startReorder}
-                disabled={!canReorder}
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel="Reorder list"
-                accessibilityState={{ disabled: !canReorder }}
-                style={[styles.handleHit, compact && styles.handleHitCompact]}
-              >
-                <Ionicons
-                  name="menu"
-                  size={compact ? 18 : 20}
-                  color={canReorder ? colors.textMuted : 'rgba(127, 139, 164, 0.45)'}
-                />
-              </AppPressable>
-            }
+            trail={<DisabledHandle compact={compact} />}
           >
             <AppPressable
               onPress={() => onPressItem(item)}
@@ -331,50 +281,6 @@ function ManageSortableListInner<T>({
       })}
     </View>
   );
-
-  const showOnDemandChrome = reorderMode === 'on-demand' && reorderActive;
-  const listMotion = fadeSceneMotion();
-  const chromeMotion = sheetChromeMotion();
-
-  const listBody =
-    reorderMode === 'always' || reorderActive ? (
-      <Animated.View
-        key="manage-list-sortable"
-        entering={listMotion.entering}
-        exiting={listMotion.exiting}
-      >
-        {showOnDemandChrome ? (
-          <Animated.View
-            entering={chromeMotion.entering}
-            style={styles.reorderBar}
-          >
-            <Subtext style={styles.reorderHint} numberOfLines={1}>
-              Drag ☰ to reorder
-            </Subtext>
-            <AppPressable
-              accessibilityRole="button"
-              accessibilityLabel="Done reordering"
-              onPress={endReorder}
-              style={({ pressed }) => [
-                styles.doneBtn,
-                pressed && styles.doneBtnPressed,
-              ]}
-            >
-              <Text style={styles.doneBtnText}>Done</Text>
-            </AppPressable>
-          </Animated.View>
-        ) : null}
-        {sortableGrid}
-      </Animated.View>
-    ) : (
-      <Animated.View
-        key="manage-list-static"
-        entering={listMotion.entering}
-        exiting={listMotion.exiting}
-      >
-        {staticList}
-      </Animated.View>
-    );
 
   if (embedded) {
     return <View style={listStyle}>{listBody}</View>;
@@ -471,35 +377,6 @@ const styles = StyleSheet.create({
   },
   staticList: {
     // gap set inline from compact
-  },
-  reorderBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: space[10],
-    marginBottom: space[10],
-    paddingHorizontal: space[4],
-  },
-  reorderHint: {
-    flex: 1,
-    minWidth: 0,
-    color: colors.textMuted,
-  },
-  doneBtn: {
-    paddingHorizontal: space[12],
-    paddingVertical: space[6],
-    borderRadius: radii.pill,
-    borderWidth: 1.5,
-    borderColor: colors.primaryBright,
-    backgroundColor: colors.primarySoft,
-  },
-  doneBtnPressed: {
-    opacity: 0.75,
-  },
-  doneBtnText: {
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.sm,
-    color: colors.primaryBright,
   },
   row: {
     minHeight: 72,

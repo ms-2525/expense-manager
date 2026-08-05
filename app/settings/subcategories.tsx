@@ -1,7 +1,7 @@
 /**
  * Settings → Masters → Subcategories (grouped by parent category).
- * Lists stay static by default; at most one Sortable.Grid is mounted
- * (per-group reorder mode) so Android back / open-close stay responsive.
+ * Drag ☰ works like other masters (warm Sortable handles). On blur we detach
+ * Sortables so Android back is not blocked by dozens of gesture trees.
  */
 
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
@@ -114,10 +114,8 @@ export default function SubcategoriesScreen() {
     txnCount: number;
   } | null>(null);
   const [deleteConfirmBusy, setDeleteConfirmBusy] = useState(false);
-  /** At most one group has Sortable.Grid mounted (drag reorder). */
-  const [reorderCategoryId, setReorderCategoryId] = useState<string | null>(
-    null,
-  );
+  /** False on blur — SubcategoryGroupCard drops Sortable.Grid trees. */
+  const [sortableEnabled, setSortableEnabled] = useState(true);
 
   // Nested under Categories: Categories › [Account] › Subcategories
   const accountPathSeg = useAccountPathSegment(accountId);
@@ -180,11 +178,12 @@ export default function SubcategoriesScreen() {
       if (!hasLoadedRef.current) {
         setLoading(true);
       }
+      setSortableEnabled(true);
       void load();
       return () => {
-        // Drop any Sortable before leave so Android back is not blocked by
+        // Drop Sortables before leave so Android back is not blocked by
         // unmounting dozens of gesture trees during the pop animation.
-        setReorderCategoryId(null);
+        setSortableEnabled(false);
       };
     }, [load]),
   );
@@ -222,11 +221,6 @@ export default function SubcategoriesScreen() {
       }));
   }, [categories, subs, kindFilter]);
 
-  // Filter change ends reorder — avoids a Sortable pointing at hidden parents.
-  useEffect(() => {
-    setReorderCategoryId(null);
-  }, [kindFilter]);
-
   const tryScrollToCategory = useCallback(
     (categoryId: string) => {
       if (pendingScrollIdRef.current !== categoryId) return;
@@ -259,7 +253,6 @@ export default function SubcategoriesScreen() {
   }, [paramCategoryId, loading, groups, tryScrollToCategory]);
 
   const openCreate = useCallback((categoryId: string) => {
-    setReorderCategoryId(null);
     setEditName('');
     setEditIcon('');
     setEditCategoryId(categoryId);
@@ -267,19 +260,10 @@ export default function SubcategoriesScreen() {
   }, []);
 
   const openEdit = useCallback((row: Subcategory) => {
-    setReorderCategoryId(null);
     setEditName(row.name);
     setEditIcon(row.icon ?? '');
     setEditCategoryId(row.categoryId);
     setEditor({ mode: 'edit', row });
-  }, []);
-
-  const startReorder = useCallback((categoryId: string) => {
-    setReorderCategoryId(categoryId);
-  }, []);
-
-  const endReorder = useCallback(() => {
-    setReorderCategoryId(null);
   }, []);
 
   /**
@@ -545,13 +529,11 @@ export default function SubcategoriesScreen() {
                 group={g}
                 highlighted={highlightCategoryId === g.category.id}
                 listBusy={busy}
-                reorderActive={reorderCategoryId === g.category.id}
+                sortableEnabled={sortableEnabled}
                 scrollableRef={scrollableRef}
                 onMeasureY={onMeasureGroupY}
                 onAdd={openCreate}
                 onPressSub={openEdit}
-                onStartReorder={startReorder}
-                onEndReorder={endReorder}
                 onDragEnd={onGroupDragEnd}
               />
             ))

@@ -622,18 +622,29 @@ export default function SettingsAccountsScreen() {
                 );
               })}
             </>
-          ) : (
+          ) : shouldMountManageSortable({
+              itemCount: accounts.length,
+              enabled: sortableEnabled && !busy,
+            }) ? (
             <Sortable.Grid
               {...MANAGE_SORTABLE_GRID_DRAG_PROPS}
               data={accounts}
               renderItem={renderFlatSortableItem}
               keyExtractor={(item) => item.id}
               rowGap={space[10]}
-              sortEnabled={!busy && accounts.length >= 2}
+              sortEnabled
               dropIndicatorStyle={styles.dropIndicator}
               scrollableRef={scrollableRef}
               onDragEnd={onFlatDragEnd}
             />
+          ) : (
+            <View style={styles.staticList}>
+              {accounts.map((item) => (
+                <View key={item.id}>
+                  {renderAccountCard(item, 'static', { showType: true })}
+                </View>
+              ))}
+            </View>
           )}
         </Animated.ScrollView>
       )}
