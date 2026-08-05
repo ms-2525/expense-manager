@@ -160,7 +160,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   pad: {
-    paddingHorizontal: space[16],
+    // Screen already applies layout.screenHorizontalPadding (12).
     paddingBottom: space[24],
     flexGrow: 1,
   },

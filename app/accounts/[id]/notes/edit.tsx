@@ -1,6 +1,7 @@
 /**
  * Account notes editor (ticket 19 · prototype B).
  * Cancel · Delete · Save + dirty leave — same chrome as transactions.
+ * Layout: large notepad fills space; attachments dock sits above the footer.
  */
 
 import {
@@ -11,7 +12,6 @@ import {
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  ScrollView,
   StyleSheet,
   TextInput,
   View,
@@ -44,6 +44,7 @@ import {
   AttachmentFormSection,
   draftItemsFromStored,
 } from '@/ui/attachments/AttachmentFormSection';
+import { AttachmentFullscreen } from '@/ui/attachments/AttachmentFullscreen';
 import { FormFooter, formFooterScrollClearance } from '@/ui/components/formFooterStyles';
 import { Screen } from '@/ui/components/Screen';
 import { UnsavedChangesDialog } from '@/ui/components/UnsavedChangesDialog';
@@ -54,7 +55,7 @@ import {
   useUnsavedLeaveGuard,
   type UnsavedLeaveGuardApi,
 } from '@/ui/navigation/useUnsavedLeaveGuard';
-import { colors, space } from '@/ui/theme/tokens';
+import { colors, layout, space } from '@/ui/theme/tokens';
 
 export default function AccountNotesEditScreen() {
   const router = useRouter();
@@ -66,6 +67,7 @@ export default function AccountNotesEditScreen() {
 
   const leaveGuardRef = useRef<UnsavedLeaveGuardApi | null>(null);
   const committedRef = useRef(false);
+  const attachmentDraftRef = useRef<AttachmentDraftItem[]>([]);
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -77,6 +79,11 @@ export default function AccountNotesEditScreen() {
   const [initialFingerprint, setInitialFingerprint] = useState('');
   const [planTier, setPlanTier] = useState<'free' | 'subscribed'>('free');
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [viewerItem, setViewerItem] = useState<AttachmentDraftItem | null>(
+    null,
+  );
+
+  attachmentDraftRef.current = attachmentDraft;
 
   useLayoutEffect(() => {
     navigation.setOptions({ title: 'Edit notes' });
@@ -140,6 +147,33 @@ export default function AccountNotesEditScreen() {
     isDirty,
     leaveGuardRef,
   });
+
+  function handleAttachmentDraftChange(next: AttachmentDraftItem[]) {
+    setAttachmentDraft(next);
+    setViewerItem((prev) => {
+      if (!prev) return null;
+      const stillVisible = next.find(
+        (d) => d.id === prev.id && !d.pendingRemove,
+      );
+      return stillVisible ?? null;
+    });
+  }
+
+  function removeAttachmentFromDraft(attachmentId: string) {
+    const current = attachmentDraftRef.current;
+    const item = current.find((d) => d.id === attachmentId);
+    if (!item) return;
+    if (item.origin === 'new') {
+      void discardAttachmentDraftTemps([item]);
+      handleAttachmentDraftChange(current.filter((d) => d.id !== attachmentId));
+      return;
+    }
+    handleAttachmentDraftChange(
+      current.map((d) =>
+        d.id === attachmentId ? { ...d, pendingRemove: true } : d,
+      ),
+    );
+  }
 
   async function handleSave() {
     if (!userId || !id || saving) return;
@@ -222,10 +256,7 @@ export default function AccountNotesEditScreen() {
 
   return (
     <Screen edges={['left', 'right']} contentStyle={styles.screenFlush}>
-      <ScrollView
-        contentContainerStyle={[styles.pad, { paddingBottom: footerPad }]}
-        keyboardShouldPersistTaps="handled"
-      >
+      <View style={[styles.body, { paddingBottom: footerPad }]}>
         <TextInput
           value={body}
           onChangeText={setBody}
@@ -233,22 +264,27 @@ export default function AccountNotesEditScreen() {
           textAlignVertical="top"
           placeholder="Type account notes…"
           placeholderTextColor={colors.textMuted}
-          style={[accountNotesPadStyles.notepad, accountNotesPadStyles.notepadInput]}
+          style={[
+            accountNotesPadStyles.notepad,
+            accountNotesPadStyles.notepadInput,
+            styles.notepadFlex,
+          ]}
           accessibilityLabel="Account notes"
         />
         <View style={accountNotesPadStyles.dock}>
           <AttachmentFormSection
             draft={attachmentDraft}
-            onChange={setAttachmentDraft}
+            onChange={handleAttachmentDraftChange}
             onError={(message) =>
               showError('Attachments', new Error(message))
             }
+            onOpenItem={(item) => setViewerItem(item)}
             planTier={planTier}
             committedRef={committedRef}
             dense
           />
         </View>
-      </ScrollView>
+      </View>
 
       <FormFooter
         onCancel={handleCancel}
@@ -256,6 +292,29 @@ export default function AccountNotesEditScreen() {
         onSave={() => void handleSave()}
         saveDisabled={!canSave || saving}
         saving={saving}
+      />
+
+      <AttachmentFullscreen
+        visible={viewerItem != null}
+        item={
+          viewerItem
+            ? {
+                id: viewerItem.id,
+                originalFilename: viewerItem.originalFilename,
+                contentType: viewerItem.contentType,
+                localUri: viewerItem.localUri,
+                bytesPresent: true,
+              }
+            : null
+        }
+        context="form"
+        planTier={planTier}
+        onClose={() => setViewerItem(null)}
+        onDelete={(attachmentId) => {
+          removeAttachmentFromDraft(attachmentId);
+          setViewerItem(null);
+        }}
+        onError={(message) => showError('Attachments', new Error(message))}
       />
 
       <UnsavedChangesDialog
@@ -288,9 +347,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  pad: {
-    paddingHorizontal: space[16],
+  body: {
+    flex: 1,
+    paddingHorizontal: layout.screenHorizontalPadding,
     paddingTop: space[8],
-    flexGrow: 1,
+  },
+  notepadFlex: {
+    flex: 1,
+    minHeight: 0,
   },
 });

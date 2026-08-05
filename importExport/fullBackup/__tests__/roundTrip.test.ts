@@ -344,6 +344,90 @@ describe('serializeBackup → commitRestore round-trip', () => {
     expect(store.sms_fingerprint_state![0]!.fingerprint).toBe('x');
   });
 
+  it('defaults sms parsing flags omitted from older backups', async () => {
+    const deviceUser = 'device-user';
+    const { db, store } = createTableStore({
+      user_profile: [
+        {
+          id: deviceUser,
+          data_mode: 'offline',
+          email: null,
+          display_name: null,
+          currency_symbol: '₹',
+          currency_code: 'INR',
+          fy_start_month: 4,
+          home_period_type: 'month',
+          home_period_custom_start: null,
+          home_period_custom_end: null,
+          home_period_anchor: null,
+          pin_hash: null,
+          lifetime_creates_used: 0,
+          lifetime_creates_limit: 100,
+          plan_tier: 'free',
+          next_display_txn_seq: 1,
+          date_display_format: 'DD-MM-YYYY',
+          amount_display_format: 'indian',
+          time_display_format: '24h',
+          group_accounts_by_type: 0,
+          created_at: 't',
+          updated_at: 't',
+        },
+      ],
+      account_types: [],
+      accounts: [],
+      master_scope_settings: [],
+      categories: [],
+      subcategories: [],
+      payment_modes: [],
+      tags: [],
+      payees: [],
+      cashback_rates: [],
+      recurring_templates: [],
+      transactions: [],
+      transaction_tags: [],
+      transaction_attachments: [],
+      account_notes: [],
+      account_note_attachments: [],
+      sms_helper_settings: [
+        {
+          user_id: deviceUser,
+          expense_keywords_json: '["debited"]',
+          income_keywords_json: '[]',
+          skip_keywords_json: '[]',
+          currency_keywords_json: '[]',
+          merchant_keywords_json: '[]',
+          balance_keywords_json: '[]',
+          exclude_account_numbers_json: '[]',
+          // pre–v21 backup: no parsing_enabled / live_notifications_enabled
+          updated_at: 't',
+        },
+      ],
+      sms_account_keywords: [],
+      sms_fingerprint_state: [],
+      device_session: [],
+      sms_sync_state: [],
+    });
+
+    const file = await serializeBackup(db, deviceUser);
+    // Simulate an older .embackup that never had the v21 columns.
+    const settings = file.tables.sms_helper_settings![0]!;
+    delete settings.parsing_enabled;
+    delete settings.live_notifications_enabled;
+
+    const parsed = parseBackupFile(stringifyBackup(file));
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+
+    await commitRestore(db, deviceUser, parsed.file);
+
+    expect(store.sms_helper_settings).toHaveLength(1);
+    expect(store.sms_helper_settings![0]!.parsing_enabled).toBe(0);
+    expect(store.sms_helper_settings![0]!.live_notifications_enabled).toBe(0);
+    expect(store.sms_helper_settings![0]!.expense_keywords_json).toBe(
+      '["debited"]',
+    );
+  });
+
   it('accepts older backups without attachments key', async () => {
     const deviceUser = 'device-user';
     const { db, store } = createTableStore({

@@ -672,6 +672,7 @@ Groups with Copilot accents (blue Data / orange Display / green Masters / purple
 | **Create backup** | Summary (masters + I/E/T + attachments count/size) → Create & share → `.embackup` |
 | **Restore** | Pick file → validate (forward-only schema) → preview → confirm full replace → clear `attachments/` after SQLite commit → success → Home |
 | Scope | Transactions, masters, prefs, recurring, SMS keywords + **fingerprints/sync**, attachment **metadata**; excludes PIN, freemium used (recalc), file **bytes**, device_session |
+| Older backups | Missing columns filled from `RESTORE_COLUMN_DEFAULTS` (e.g. SMS `parsing_enabled` / `live_notifications_enabled` → Off; `group_accounts_by_type` → 0) so pre-v21 `.embackup` restores without NOT NULL errors |
 | Format | JSON `.embackup`, `ExpenseManager-backup-YYYY-MM-DD_HH-MM.embackup` |
 
 ### 5.4a Excel hub — `/settings/excel` (ticket **09** + **17** / PRD §14)

@@ -22,9 +22,10 @@ import {
 import {
   DELETE_ORDER,
   INSERT_ORDER,
+  RESTORE_COLUMN_DEFAULTS,
   TABLE_COLUMNS,
 } from './tableColumns';
-import type { FullBackupFileV1 } from './types';
+import type { BackupTableKey, FullBackupFileV1 } from './types';
 
 function toBindValue(v: unknown): string | number | null {
   if (v === undefined || v === null) return null;
@@ -33,6 +34,18 @@ function toBindValue(v: unknown): string | number | null {
   if (typeof v === 'bigint') return Number(v);
   if (typeof v === 'string') return v;
   return JSON.stringify(v);
+}
+
+/** Bind a cell for restore; fill schema defaults when older backups omit a column. */
+function bindRestoreValue(
+  table: BackupTableKey,
+  column: string,
+  raw: unknown,
+): string | number | null {
+  const bound = toBindValue(raw);
+  if (bound !== null) return bound;
+  const fallback = RESTORE_COLUMN_DEFAULTS[table]?.[column];
+  return fallback === undefined ? null : fallback;
 }
 
 function resolveRestoredDataMode(profile: Record<string, unknown>): DataMode {
@@ -100,7 +113,7 @@ export async function commitRestore(
           const placeholders = cols.map(() => '?').join(', ');
           const sql = `INSERT INTO ${table} (${cols.join(', ')}) VALUES (${placeholders})`;
           for (const row of rows) {
-            const values = cols.map((c) => toBindValue(row[c]));
+            const values = cols.map((c) => bindRestoreValue(table, c, row[c]));
             await db.runAsync(sql, ...values);
           }
         }
@@ -131,7 +144,9 @@ async function updateProfile(
 ): Promise<void> {
   const cols = TABLE_COLUMNS.user_profile.filter((c) => c !== 'id');
   const assignments = cols.map((c) => `${c} = ?`).join(', ');
-  const values = cols.map((c) => toBindValue(profile[c]));
+  const values = cols.map((c) =>
+    bindRestoreValue('user_profile', c, profile[c]),
+  );
   await db.runAsync(
     `UPDATE user_profile SET ${assignments} WHERE id = ?`,
     ...values,

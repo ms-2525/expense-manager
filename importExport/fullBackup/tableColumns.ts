@@ -5,6 +5,23 @@
 
 import type { BackupTableKey } from './types';
 
+/**
+ * Defaults for columns added after older `.embackup` files were written.
+ * Used when restore binds a missing/null value into a NOT NULL column
+ * (matches CREATE TABLE DEFAULT — do not invent new semantics here).
+ */
+export const RESTORE_COLUMN_DEFAULTS: Partial<
+  Record<BackupTableKey, Readonly<Record<string, string | number>>>
+> = {
+  user_profile: {
+    group_accounts_by_type: 0,
+  },
+  sms_helper_settings: {
+    parsing_enabled: 0,
+    live_notifications_enabled: 0,
+  },
+};
+
 export const TABLE_COLUMNS: Record<BackupTableKey, readonly string[]> = {
   user_profile: [
     'id',

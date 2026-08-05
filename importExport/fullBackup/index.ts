@@ -28,6 +28,12 @@ export {
   formatAttachmentBytes,
 } from './summary';
 export {
+  DELETE_ORDER,
+  INSERT_ORDER,
+  RESTORE_COLUMN_DEFAULTS,
+  TABLE_COLUMNS,
+} from './tableColumns';
+export {
   BACKUP_TABLE_KEYS,
   FULL_BACKUP_FORMAT_VERSION,
   type BackupMasterCounts,

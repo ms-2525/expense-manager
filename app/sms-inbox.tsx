@@ -235,21 +235,21 @@ export default function SmsInboxScreen() {
     [navigateToAdd, accountId],
   );
 
-  const accounts = parseContext?.accounts ?? [];
-  const showAccountLabel = !accountId;
-
   const listHeader = useMemo(
     () => (
-      <View style={styles.listHeader}>
+      <>
         <SmsPermissionCallout variant="inbox" />
         <SmsSyncErrorBanner />
         <Text style={styles.transferTip} accessibilityRole="text">
           Long-press Add for transfer
         </Text>
-      </View>
+      </>
     ),
     [],
   );
+
+  const accounts = parseContext?.accounts ?? [];
+  const showAccountLabel = !accountId;
 
   if (!featureAvailable) {
     return null;
@@ -284,7 +284,9 @@ export default function SmsInboxScreen() {
           bleedHorizontal
           currencySymbol={currencySymbol}
           amountDisplayFormat={amountDisplayFormat}
-          ListHeaderComponent={listHeader}
+          ListHeaderComponent={
+            <View style={styles.listHeaderBleed}>{listHeader}</View>
+          }
           contentContainerStyle={[
             styles.listContent,
             { paddingBottom: tabBarScrollPad },
@@ -321,15 +323,15 @@ export default function SmsInboxScreen() {
         />
       ) : (
         <View style={styles.fallback}>
-          {listHeader}
+          <View style={styles.listHeader}>{listHeader}</View>
           {!parsingEnabled && permissionStatus === 'granted' ? (
-            <LedgerDaySectionListEmpty>
-              <EmptyState
-                icon="cellular-outline"
-                title="SMS parsing is off"
-                body="Turn on SMS parsing in SMS Helper settings to scan bank messages on this device."
-              />
-            </LedgerDaySectionListEmpty>
+            // Screen already applies 12px L/R — do not wrap in
+            // LedgerDaySectionListEmpty (that inset is for bleed lists only).
+            <EmptyState
+              icon="cellular-outline"
+              title="SMS parsing is off"
+              body="Turn on SMS parsing in SMS Helper settings to scan bank messages on this device."
+            />
           ) : permissionStatus === 'denied' ? null : (
             <EmptyState
               icon="chatbubble-ellipses-outline"
@@ -374,6 +376,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   listHeader: {
+    paddingTop: space[8],
+    paddingBottom: space[4],
+  },
+  /** Bleed list cancels Screen inset — restore 12px for header tip/banners. */
+  listHeaderBleed: {
     paddingHorizontal: layout.screenHorizontalPadding,
     paddingTop: space[8],
     paddingBottom: space[4],
