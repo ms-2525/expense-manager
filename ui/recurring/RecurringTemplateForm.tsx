@@ -122,15 +122,17 @@ type Props = {
   payees: Payee[];
   cashbackRates?: CashbackRate[];
   masterScopes?: MasterScopeMap;
+  /** Non-editable detail — same field layout as edit (DRY with TransactionDetail pattern). */
+  readOnly?: boolean;
   submitLabel?: string;
-  saving: boolean;
-  error: string | null;
+  saving?: boolean;
+  error?: string | null;
   onClearError?: () => void;
   currencySymbol?: string;
   dateDisplayFormat?: DateDisplayFormat;
   timeDisplayFormat?: TimeDisplayFormat;
   amountDisplayFormat?: AmountDisplayFormat;
-  onSubmit: (input: RecurringTemplateInput) => Promise<void>;
+  onSubmit?: (input: RecurringTemplateInput) => Promise<void>;
   onCancel?: () => void;
   onDelete?: () => void;
   deleting?: boolean;
@@ -227,9 +229,10 @@ export function RecurringTemplateForm({
   payees,
   cashbackRates = [],
   masterScopes = DEFAULT_SCOPES,
+  readOnly = false,
   submitLabel = 'Save',
-  saving,
-  error,
+  saving = false,
+  error = null,
   onClearError,
   currencySymbol = '₹',
   dateDisplayFormat = DEFAULT_DATE_DISPLAY_FORMAT,
@@ -238,12 +241,15 @@ export function RecurringTemplateForm({
   onSubmit,
   onCancel,
   onDelete,
-  deleting,
+  deleting = false,
 }: Props) {
   const navigation = useNavigation();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const footerScrollClearance = formFooterScrollClearance(insets.bottom);
+  const footerScrollClearance = readOnly
+    ? space[24] + insets.bottom
+    : formFooterScrollClearance(insets.bottom);
+  const canEdit = !saving && !readOnly;
 
   const [values, setValues] = useState<RecurringTemplateFormValues>(() =>
     initial ? fromTemplate(initial, amountDisplayFormat) : emptyValues(),
@@ -520,6 +526,7 @@ export function RecurringTemplateForm({
   }
 
   async function handleSave() {
+    if (!onSubmit) return;
     setLocalError(null);
     try {
       const input = buildRecurringTemplateInput(
@@ -538,7 +545,8 @@ export function RecurringTemplateForm({
   }
 
   const isTransfer = values.type === 'transfer';
-  const subDisabled = saving || !values.categoryId || subOptions.length === 0;
+  const subDisabled =
+    !canEdit || !values.categoryId || subOptions.length === 0;
   const payeeFieldLabel = payeeLabelForType(values.type);
 
   const amountFmt = formatAmountFieldDisplay(
@@ -598,7 +606,7 @@ export function RecurringTemplateForm({
               onChangeText={(name) => patch({ name })}
               placeholder="e.g. Rent, Salary"
               autoCapitalize="sentences"
-              editable={!saving}
+              editable={canEdit}
               containerStyle={{ marginBottom: 0 }}
             />
           </TransactionFieldGroup>
@@ -617,7 +625,7 @@ export function RecurringTemplateForm({
                   key={opt.key}
                   accessibilityRole="button"
                   accessibilityState={{ selected }}
-                  disabled={saving}
+                  disabled={!canEdit}
                   onPress={() => patch({ type: opt.key })}
                   style={[
                     styles.typeChip,
@@ -661,13 +669,17 @@ export function RecurringTemplateForm({
             showTransferTo={isTransfer}
             transferToLabel={transferToLabel}
             transferToEmoji={transferToEmoji}
-            editable={!saving}
+            editable={canEdit}
             onAmountPress={() => setCalcOpen(true)}
             onDatePress={() => setDateOpenRequestId((n) => n + 1)}
             onTimePress={() => setTimeOpenRequestId((n) => n + 1)}
             onAccountPress={() => setAccountOpenRequestId((n) => n + 1)}
             onTransferToPress={() => setTransferToOpenRequestId((n) => n + 1)}
-            onAccountGearPress={() => openManage(MANAGE_PATH.accounts)}
+            onAccountGearPress={
+              readOnly
+                ? undefined
+                : () => openManage(MANAGE_PATH.accounts)
+            }
           />
 
           {/* Hidden sheet hosts for hero cells */}
@@ -681,7 +693,7 @@ export function RecurringTemplateForm({
               dateDisplayFormat={dateDisplayFormat}
               accentColor={flow.solid}
               accentSoft={flow.soft}
-              editable={!saving}
+              editable={canEdit}
               onChangeIso={(startDate) => patch({ startDate })}
             />
             <TimeField
@@ -692,7 +704,7 @@ export function RecurringTemplateForm({
               timeDisplayFormat={timeDisplayFormat}
               accentColor={flow.solid}
               accentSoft={flow.soft}
-              editable={!saving}
+              editable={canEdit}
               onChangeHm={(transactionTime) => patch({ transactionTime })}
             />
             <SelectField
@@ -705,6 +717,7 @@ export function RecurringTemplateForm({
               placeholder={isTransfer ? 'From account' : 'Select account'}
               sheetTitle={isTransfer ? 'From account' : 'Choose account'}
               disabled={saving}
+              readOnly={readOnly}
               searchThreshold={6}
             />
             {isTransfer ? (
@@ -720,6 +733,7 @@ export function RecurringTemplateForm({
                 placeholder="To account"
                 sheetTitle="To account"
                 disabled={saving}
+              readOnly={readOnly}
                 searchThreshold={6}
               />
             ) : null}
@@ -733,8 +747,14 @@ export function RecurringTemplateForm({
                   label="Category"
                   pairLabel="Subcategory"
                   required
-                  onGearPress={() =>
-                    openManage(MANAGE_PATH.categories, masterScopes.category)
+                  onGearPress={
+                    readOnly
+                      ? undefined
+                      : () =>
+                          openManage(
+                            MANAGE_PATH.categories,
+                            masterScopes.category,
+                          )
                   }
                   gearAccessibilityLabel="Manage categories"
                 />
@@ -750,6 +770,7 @@ export function RecurringTemplateForm({
                     placeholder="Category"
                     sheetTitle="Category"
                     disabled={saving}
+              readOnly={readOnly}
                     searchThreshold={6}
                   />
                   <View style={styles.pairDivider} />
@@ -766,6 +787,7 @@ export function RecurringTemplateForm({
                     noneLabel="None"
                     sheetTitle="Subcategory"
                     disabled={subDisabled}
+                    readOnly={readOnly}
                     searchThreshold={6}
                     openRequestId={subOpenRequestId}
                   />
@@ -782,7 +804,7 @@ export function RecurringTemplateForm({
               accountId={values.accountId}
               categoryId={isTransfer ? null : values.categoryId}
               placeholder="Notes…"
-              editable={!saving}
+              editable={canEdit}
               containerStyle={{ marginBottom: 0 }}
             />
           </TransactionFieldGroup>
@@ -800,12 +822,16 @@ export function RecurringTemplateForm({
                 noneLabel="None"
                 sheetTitle="Payment mode"
                 disabled={saving}
+                readOnly={readOnly}
                 searchThreshold={6}
-                onGearPress={() =>
-                  openManage(
-                    MANAGE_PATH.paymentModes,
-                    masterScopes.payment_mode,
-                  )
+                onGearPress={
+                  readOnly
+                    ? undefined
+                    : () =>
+                        openManage(
+                          MANAGE_PATH.paymentModes,
+                          masterScopes.payment_mode,
+                        )
                 }
                 gearAccessibilityLabel="Manage payment modes"
               />
@@ -820,9 +846,12 @@ export function RecurringTemplateForm({
                 noneLabel="None"
                 sheetTitle="Payee"
                 disabled={saving}
+                readOnly={readOnly}
                 searchThreshold={6}
-                onGearPress={() =>
-                  openManage(MANAGE_PATH.payees, masterScopes.payee)
+                onGearPress={
+                  readOnly
+                    ? undefined
+                    : () => openManage(MANAGE_PATH.payees, masterScopes.payee)
                 }
                 gearAccessibilityLabel="Manage payees"
               />
@@ -842,13 +871,17 @@ export function RecurringTemplateForm({
                 placeholder="None"
                 sheetTitle="Cashback %"
                 disabled={saving}
+                readOnly={readOnly}
                 searchThreshold={6}
                 valueAccent={cashbackAccent}
-                onGearPress={() =>
-                  openManage(
-                    MANAGE_PATH.cashbackRates,
-                    masterScopes.cashback_rate,
-                  )
+                onGearPress={
+                  readOnly
+                    ? undefined
+                    : () =>
+                        openManage(
+                          MANAGE_PATH.cashbackRates,
+                          masterScopes.cashback_rate,
+                        )
                 }
                 gearAccessibilityLabel="Manage cashback rates"
               />
@@ -874,6 +907,7 @@ export function RecurringTemplateForm({
               placeholder="Pattern"
               sheetTitle="Repeat"
               disabled={saving}
+              readOnly={readOnly}
             />
 
             {values.pattern === 'weekly_once' ? (
@@ -894,6 +928,7 @@ export function RecurringTemplateForm({
                 placeholder="Pick day"
                 sheetTitle="Weekday"
                 disabled={saving}
+              readOnly={readOnly}
               />
             ) : null}
 
@@ -909,7 +944,7 @@ export function RecurringTemplateForm({
                         key={d.value}
                         accessibilityRole="button"
                         accessibilityState={{ selected: on }}
-                        disabled={saving}
+                        disabled={!canEdit}
                         onPress={() =>
                           patch({
                             weeklyDaysMask: setWeekdayMaskBit(
@@ -956,6 +991,7 @@ export function RecurringTemplateForm({
                   placeholder="Day"
                   sheetTitle="Day of month"
                   disabled={saving}
+              readOnly={readOnly}
                 />
                 <Text style={localStyles.hint}>
                   Day 31 lands on the last day of shorter months.
@@ -982,6 +1018,7 @@ export function RecurringTemplateForm({
                   placeholder="Month"
                   sheetTitle="Month"
                   disabled={saving}
+              readOnly={readOnly}
                 />
                 <SelectField
                   label="Day"
@@ -998,6 +1035,7 @@ export function RecurringTemplateForm({
                   placeholder="Day"
                   sheetTitle="Day"
                   disabled={saving}
+              readOnly={readOnly}
                 />
               </>
             ) : null}
@@ -1011,6 +1049,7 @@ export function RecurringTemplateForm({
               </View>
               <Toggle
                 value={hasEndDate}
+                disabled={!canEdit}
                 onValueChange={(on) => {
                   setHasEndDate(on);
                   if (on && !values.endDate) {
@@ -1028,7 +1067,7 @@ export function RecurringTemplateForm({
                 dateDisplayFormat={dateDisplayFormat}
                 accentColor={flow.solid}
                 accentSoft={flow.soft}
-                editable={!saving}
+                editable={canEdit}
                 onChangeIso={(endDate) => patch({ endDate })}
               />
             ) : null}
@@ -1042,6 +1081,7 @@ export function RecurringTemplateForm({
               </View>
               <Toggle
                 value={values.isActive}
+                disabled={!canEdit}
                 onValueChange={(isActive) => patch({ isActive })}
               />
             </View>
@@ -1049,16 +1089,18 @@ export function RecurringTemplateForm({
         </KeyboardAwareScroll>
       </View>
 
-      <FormFooter
-        solid
-        onCancel={onCancel}
-        onDelete={onDelete}
-        onSave={() => void handleSave()}
-        saveLabel={submitLabel}
-        saving={saving}
-        deleting={deleting}
-        saveDisabled={saving || deleting}
-      />
+      {!readOnly ? (
+        <FormFooter
+          solid
+          onCancel={onCancel}
+          onDelete={onDelete}
+          onSave={() => void handleSave()}
+          saveLabel={submitLabel}
+          saving={saving}
+          deleting={deleting}
+          saveDisabled={saving || deleting}
+        />
+      ) : null}
 
       <WarningDialog
         visible={displayError != null}
@@ -1069,17 +1111,19 @@ export function RecurringTemplateForm({
         onCancel={dismissError}
       />
 
-      <AmountCalculator
-        visible={calcOpen}
-        seedValue={values.amount}
-        amountDisplayFormat={amountDisplayFormat}
-        currencySymbol={currencySymbol}
-        onConfirm={(amount) => {
-          patch({ amount });
-          setCalcOpen(false);
-        }}
-        onDiscard={() => setCalcOpen(false)}
-      />
+      {!readOnly ? (
+        <AmountCalculator
+          visible={calcOpen}
+          seedValue={values.amount}
+          amountDisplayFormat={amountDisplayFormat}
+          currencySymbol={currencySymbol}
+          onConfirm={(amount) => {
+            patch({ amount });
+            setCalcOpen(false);
+          }}
+          onDiscard={() => setCalcOpen(false)}
+        />
+      ) : null}
     </View>
   );
 }

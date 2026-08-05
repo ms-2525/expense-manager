@@ -2,22 +2,20 @@
  * Settings → Intelligence → Recurring → Edit template (future only).
  */
 
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 
 import {
   deleteRecurringTemplate,
-  getRecurringTemplate,
   openAppDatabase,
   updateRecurringTemplate,
-  type RecurringTemplate,
   type RecurringTemplateInput,
 } from '@/storage/local';
-import { useDataMode } from '@/storage/mode/DataModeContext';
 import { Screen } from '@/ui/components/Screen';
 import { WarningDialog } from '@/ui/components/WarningDialog';
 import { RecurringTemplateForm } from '@/ui/recurring/RecurringTemplateForm';
+import { useRecurringTemplate } from '@/ui/recurring/useRecurringTemplate';
 import { useTransactionFormMasters } from '@/ui/hooks/useTransactionFormMasters';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
 import { transactionScreenStyles as styles } from '@/ui/screens/transactionScreenStyles';
@@ -25,9 +23,10 @@ import { colors } from '@/ui/theme/tokens';
 
 export default function RecurringEditScreen() {
   const router = useRouter();
-  const { userId } = useDataMode();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { showError, noticeDialog } = useNoticeDialog();
+  const { userId, template, loading, error: loadError } =
+    useRecurringTemplate(id);
 
   const {
     accounts,
@@ -44,32 +43,10 @@ export default function RecurringEditScreen() {
     loading: mastersLoading,
   } = useTransactionFormMasters();
 
-  const [template, setTemplate] = useState<RecurringTemplate | null>(null);
-  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
-
-  const load = useCallback(async () => {
-    if (!userId || !id) {
-      setLoading(false);
-      return;
-    }
-    try {
-      const db = await openAppDatabase();
-      const row = await getRecurringTemplate(db, userId, id);
-      setTemplate(row);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not load template.');
-    } finally {
-      setLoading(false);
-    }
-  }, [userId, id]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
 
   async function handleSubmit(input: RecurringTemplateInput) {
     if (!userId || !id) {
@@ -95,7 +72,8 @@ export default function RecurringEditScreen() {
       const db = await openAppDatabase();
       await deleteRecurringTemplate(db, userId, id);
       setConfirmDelete(false);
-      router.back();
+      // Pop past detail (if present) back to the list.
+      router.replace('/settings/recurring' as Href);
     } catch (e) {
       setDeleting(false);
       setConfirmDelete(false);
@@ -117,7 +95,7 @@ export default function RecurringEditScreen() {
     return (
       <Screen contentStyle={styles.screenFlush}>
         <View style={styles.center}>
-          <Text style={styles.error}>{error ?? 'Template not found.'}</Text>
+          <Text style={styles.error}>{error ?? loadError ?? 'Template not found.'}</Text>
         </View>
       </Screen>
     );
@@ -126,6 +104,7 @@ export default function RecurringEditScreen() {
   return (
     <Screen edges={['left', 'right']} contentStyle={styles.screenFlush}>
       <RecurringTemplateForm
+        key={template.updatedAt}
         initial={template}
         accounts={accounts}
         categories={categories}

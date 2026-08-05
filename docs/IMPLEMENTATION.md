@@ -106,7 +106,7 @@ Legend: **Shipped** = usable in app · **Partial** = UI or domain only · **Stub
 ├── accounts · account-types · categories · subcategories
 ├── payment-modes · tags · payees · cashback-rates
 ├── master-scope                (five Global/Account-wise switches; cat+sub paired)
-├── recurring · recurring-new · recurring-edit
+├── recurring · recurring-detail · recurring-new · recurring-edit
 ├── sms-helper                  (Android) SMS Helper + OS permissions header
 └── app-pin                     App PIN (set / change / turn off)
 

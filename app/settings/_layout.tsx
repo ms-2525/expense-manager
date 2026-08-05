@@ -102,6 +102,12 @@ export default function SettingsStackLayout() {
       <Stack.Screen name="app-pin" options={{ title: 'App PIN' }} />
       <Stack.Screen name="recurring" options={{ title: 'Recurring' }} />
       <Stack.Screen
+        name="recurring-detail"
+        options={{
+          title: 'Template',
+        }}
+      />
+      <Stack.Screen
         name="recurring-new"
         options={{
           title: 'New template',

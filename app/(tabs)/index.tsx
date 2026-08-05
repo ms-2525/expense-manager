@@ -37,12 +37,15 @@ import {
   useHomeOverview,
 } from '@/ui/hooks/useHomeOverview';
 import { moneyColorRoleForMinor } from '@/ui/presentation';
+import { RecurringCatchUpHeaderButton } from '@/ui/recurring/RecurringCatchUpHeaderButton';
+import { usePendingCatchUpCount } from '@/ui/recurring/usePendingCatchUpCount';
 import { homeScreenStyles as styles } from '@/ui/screens/homeScreenStyles';
 import { colors } from '@/ui/theme/tokens';
 
 export default function HomeScreen() {
   const tabBarScrollPad = useTabBarScrollPadding();
   const router = useRouter();
+  const pendingCatchUp = usePendingCatchUpCount();
   /**
    * Page width must match the horizontal ScrollView viewport exactly
    * (Screen pad + safe area) so pages do not bleed into each other.
@@ -144,6 +147,12 @@ export default function HomeScreen() {
               <SmsHeaderIconButton
                 accessibilityLabel="SMS inbox"
                 onPress={() => router.push('/sms-inbox' as Href)}
+              />
+            ) : null}
+            {pendingCatchUp > 0 ? (
+              <RecurringCatchUpHeaderButton
+                pendingCount={pendingCatchUp}
+                onPress={() => router.push('/recurring-catch-up' as Href)}
               />
             ) : null}
             <HeaderIconButton

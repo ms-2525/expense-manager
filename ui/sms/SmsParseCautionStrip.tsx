@@ -99,10 +99,12 @@ const styles = StyleSheet.create({
   },
   labelMessage: {
     fontSize: fontSize.base,
+    lineHeight: fontSize.base + 4,
     color: colors.primaryBright,
   },
   labelArrival: {
     fontSize: fontSize.base,
+    lineHeight: fontSize.base + 4,
     color: colors.textMuted,
   },
   labelNeutral: {

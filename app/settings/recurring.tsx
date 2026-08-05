@@ -35,6 +35,7 @@ import { HeaderIconButton, stackHeaderActionsStyle } from '@/ui/components/AppHe
 import { Screen } from '@/ui/components/Screen';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
 import { patternSummary } from '@/ui/recurring/patternLabels';
+import { RecurringCatchUpHeaderButton } from '@/ui/recurring/RecurringCatchUpHeaderButton';
 import {
   colors,
   fonts,
@@ -115,24 +116,10 @@ export default function RecurringListScreen() {
     navigation.setOptions({
       headerRight: () => (
         <View style={stackHeaderActionsStyle.row}>
-          <View style={styles.catchUpHeaderWrap}>
-            <HeaderIconButton
-              icon="albums-outline"
-              accessibilityLabel={
-                pendingCatchUp > 0
-                  ? `Review catch-up, ${pendingCatchUp} pending`
-                  : 'Review catch-up'
-              }
-              onPress={openCatchUp}
-            />
-            {pendingCatchUp > 0 ? (
-              <View style={styles.headerBadge} pointerEvents="none">
-                <Text style={styles.headerBadgeText}>
-                  {pendingCatchUp > 99 ? '99+' : String(pendingCatchUp)}
-                </Text>
-              </View>
-            ) : null}
-          </View>
+          <RecurringCatchUpHeaderButton
+            pendingCount={pendingCatchUp}
+            onPress={openCatchUp}
+          />
           <HeaderIconButton
             icon="add-outline"
             accessibilityLabel="Add recurring template"
@@ -202,7 +189,7 @@ export default function RecurringListScreen() {
                 accessibilityLabel={`Edit ${title}`}
                 onPress={() =>
                   router.push(
-                    `/settings/recurring-edit?id=${encodeURIComponent(t.id)}` as Href,
+                    `/settings/recurring-detail?id=${encodeURIComponent(t.id)}` as Href,
                   )
                 }
                 style={({ pressed }) => [
@@ -262,26 +249,6 @@ export default function RecurringListScreen() {
 }
 
 const styles = StyleSheet.create({
-  catchUpHeaderWrap: {
-    position: 'relative',
-  },
-  headerBadge: {
-    position: 'absolute',
-    top: -2,
-    right: -4,
-    minWidth: 16,
-    height: 16,
-    paddingHorizontal: 4,
-    borderRadius: radii.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: accent.solid,
-  },
-  headerBadgeText: {
-    fontFamily: fonts.bold,
-    fontSize: 10,
-    color: colors.background,
-  },
   // Screen already applies the global 12px L/R inset — do not pad again.
   hint: {
     paddingTop: space[8],

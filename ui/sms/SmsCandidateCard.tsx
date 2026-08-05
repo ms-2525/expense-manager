@@ -43,6 +43,9 @@ const DATE_SOURCE_KINDS: readonly SmsParseCautionKind[] = [
   'dateSourceReceived',
 ];
 
+/** Matches `amountCol.top` — body must clear absolute meta (amount/date/source). */
+const META_COL_TOP = space[10] + space[2];
+
 type SmsCandidateCardProps = {
   candidate: SmsCandidate;
   accounts: readonly SmsAccountChip[];
@@ -92,6 +95,7 @@ export const SmsCandidateCard = memo(function SmsCandidateCard({
 }: SmsCandidateCardProps) {
   const [expanded, setExpanded] = useState(false);
   const [metaWidth, setMetaWidth] = useState(96);
+  const [metaHeight, setMetaHeight] = useState(0);
 
   const toggleExpand = useCallback(() => {
     setExpanded((v) => !v);
@@ -128,6 +132,12 @@ export const SmsCandidateCard = memo(function SmsCandidateCard({
     timeDisplayFormat,
   );
 
+  // Absolute meta column does not stretch the card — grow body to fit amount/date/"In message".
+  const bodyMinHeight =
+    metaHeight > 0
+      ? META_COL_TOP + metaHeight + space[10]
+      : undefined;
+
   return (
     <AppPressable
       accessibilityRole="button"
@@ -139,12 +149,15 @@ export const SmsCandidateCard = memo(function SmsCandidateCard({
         pressed && styles.pressed,
       ]}
     >
-      <View style={styles.body}>
+      <View style={[styles.body, bodyMinHeight != null && { minHeight: bodyMinHeight }]}>
         <View
           style={styles.amountCol}
           onLayout={(e) => {
-            const w = Math.ceil(e.nativeEvent.layout.width);
+            const { width, height } = e.nativeEvent.layout;
+            const w = Math.ceil(width);
+            const h = Math.ceil(height);
             setMetaWidth((prev) => (prev === w ? prev : w));
+            setMetaHeight((prev) => (prev === h ? prev : h));
           }}
         >
           {amount ? (
@@ -309,7 +322,7 @@ const styles = StyleSheet.create({
   // Absolute meta column; story paddingRight from onLayout width (Android flex gutters).
   amountCol: {
     position: 'absolute',
-    top: space[10] + space[2],
+    top: META_COL_TOP,
     right: space[10],
     alignItems: 'flex-end',
     zIndex: 1,
@@ -336,6 +349,7 @@ const styles = StyleSheet.create({
   },
   dateSourceWrap: {
     marginTop: space[4],
+    marginBottom: space[2],
     alignItems: 'flex-end',
   },
   dateMessageMismatch: {
