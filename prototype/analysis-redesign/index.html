@@ -1,0 +1,1411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <title>PROTOTYPE — Analysis redesign (CA dense)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <style>
+    /* Tokens mirror ui/theme/tokens.ts — visual reference only */
+    :root {
+      --bg: #000814;
+      --elevated: #041028;
+      --surface: #0a1f3d;
+      --surface-hi: #0f2a52;
+      --stroke: rgba(255, 255, 255, 0.07);
+      --stroke-strong: rgba(255, 255, 255, 0.12);
+      --field: rgba(255, 255, 255, 0.26);
+      --text: #f0f4fa;
+      --soft: #c5d0e0;
+      --muted: #7f8ba4;
+      --primary: #1c6cff;
+      --primary-bright: #3d82ff;
+      --primary-soft: rgba(28, 108, 255, 0.18);
+      --pos: #3dde7a;
+      --neg: #ff7a8a;
+      --xfer: #7f8ba4;
+      --orange: #f68002;
+      --purple: #c084fc;
+      --font: "Manrope", system-ui, sans-serif;
+      --mono: "JetBrains Mono", ui-monospace, monospace;
+      --radius: 14px;
+      --phone-w: 360px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font);
+      background: linear-gradient(180deg, #041028, #000814 40%, #00050d);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 20px 16px 110px;
+      -webkit-font-smoothing: antialiased;
+    }
+    .page-head { max-width: 920px; margin: 0 auto 16px; }
+    .page-head h1 { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
+    .page-head p { color: var(--muted); font-size: 13px; line-height: 1.5; margin-top: 6px; }
+    .badge {
+      display: inline-block; margin-top: 10px; padding: 4px 10px; border-radius: 999px;
+      background: rgba(255, 51, 170, 0.14); color: #ff33aa; font-size: 11px; font-weight: 700;
+    }
+    .lock {
+      max-width: 920px; margin: 0 auto 18px; padding: 10px 12px;
+      border: 1px solid rgba(28, 108, 255, 0.35); border-radius: 12px;
+      background: rgba(28, 108, 255, 0.08); font-size: 12px; color: var(--soft); line-height: 1.45;
+    }
+    .lock strong { color: var(--text); }
+    .stage { display: flex; flex-wrap: wrap; gap: 20px; justify-content: center; }
+
+    /* Phone shell */
+    .phone {
+      width: var(--phone-w); max-width: 100%; height: 760px;
+      background: var(--bg); border: 1px solid var(--stroke-strong);
+      border-radius: 32px; overflow: hidden;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.5);
+      display: flex; flex-direction: column; position: relative;
+    }
+    .status {
+      height: 28px; background: var(--elevated);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 18px; font-size: 11px; color: var(--muted); font-weight: 600;
+    }
+    .header {
+      padding: 8px 14px 6px;
+      border-bottom: 1px solid var(--stroke);
+      background: linear-gradient(180deg, var(--elevated), transparent);
+    }
+    .eyebrow { font-size: 10px; color: var(--muted); font-weight: 600; letter-spacing: 0.04em; }
+    .title-row { display: flex; align-items: center; gap: 8px; min-height: 28px; }
+    .title { font-size: 17px; font-weight: 800; flex: 1; }
+    .back {
+      border: 0; background: none; color: var(--primary-bright);
+      font: 600 13px var(--font); cursor: pointer; padding: 0 4px 0 0;
+    }
+
+    /* Dense chrome */
+    .chrome {
+      padding: 8px 12px; border-bottom: 1px solid var(--stroke);
+      background: rgba(4, 16, 40, 0.94); display: flex; flex-direction: column; gap: 6px;
+    }
+    .chrome-row { display: flex; gap: 6px; align-items: center; }
+    .pill {
+      flex: 1; border: 1px solid var(--field); background: var(--surface);
+      color: var(--text); border-radius: 10px; padding: 7px 8px;
+      font: 600 11px var(--font); cursor: pointer; text-align: left;
+      display: flex; align-items: center; gap: 4px; min-width: 0;
+    }
+    .pill span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .period-nav {
+      display: flex; align-items: center; gap: 4px;
+      border: 1px solid var(--stroke-strong); border-radius: 10px;
+      background: var(--surface); padding: 2px;
+    }
+    .period-nav button {
+      border: 0; background: transparent; color: var(--text);
+      width: 28px; height: 28px; border-radius: 8px; cursor: pointer; font-size: 14px;
+    }
+    .period-nav .label {
+      flex: 1; text-align: center; font: 700 12px var(--font); min-width: 0;
+    }
+    .period-nav .sub {
+      display: block; font: 500 9px var(--font); color: var(--muted); margin-top: 1px;
+    }
+    .flow {
+      display: flex; border: 1px solid var(--stroke-strong); border-radius: 10px; overflow: hidden;
+    }
+    .flow button {
+      flex: 1; border: 0; background: transparent; color: var(--muted);
+      font: 700 10px var(--font); padding: 7px 6px; cursor: pointer;
+    }
+    .flow button.on.exp { background: rgba(255, 122, 138, 0.16); color: var(--neg); }
+    .flow button.on.inc { background: rgba(61, 222, 122, 0.14); color: var(--pos); }
+
+    .scroll {
+      flex: 1; overflow-y: auto; padding: 10px 12px 72px;
+      scrollbar-width: thin; scrollbar-color: var(--stroke-strong) transparent;
+    }
+    .scroll.tight { padding: 6px 8px 72px; }
+
+    /* CA density primitives */
+    .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+    .pos { color: var(--pos); }
+    .neg { color: var(--neg); }
+    .muted { color: var(--muted); }
+    .soft { color: var(--soft); }
+    .sec {
+      font-size: 10px; font-weight: 700; color: var(--muted);
+      text-transform: uppercase; letter-spacing: 0.06em;
+      margin: 12px 0 6px; display: flex; justify-content: space-between; align-items: baseline;
+    }
+    .sec span { text-transform: none; letter-spacing: 0; font-weight: 600; font-size: 10px; }
+
+    /* Statement metrics */
+    .metrics4 {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
+      border: 1px solid var(--stroke); border-radius: 10px; overflow: hidden;
+      background: var(--surface);
+    }
+    .m4 {
+      padding: 8px 4px; text-align: center; border-right: 1px solid var(--stroke);
+    }
+    .m4:last-child { border-right: 0; }
+    .m4 .k { font-size: 9px; font-weight: 700; color: var(--muted); text-transform: uppercase; }
+    .m4 .v { font-family: var(--mono); font-size: 11px; font-weight: 600; margin-top: 3px; }
+    .m4 .c { font-size: 9px; color: var(--muted); margin-top: 2px; }
+
+    /* Ruled statement table */
+    table.stmt {
+      width: 100%; border-collapse: collapse; font-size: 11px;
+      background: var(--surface); border: 1px solid var(--stroke); border-radius: 10px; overflow: hidden;
+    }
+    table.stmt th, table.stmt td {
+      padding: 6px 8px; border-bottom: 1px solid var(--stroke); text-align: right;
+      white-space: nowrap;
+    }
+    table.stmt th {
+      background: var(--elevated); color: var(--muted); font-weight: 700; font-size: 9px;
+      text-transform: uppercase; letter-spacing: 0.04em;
+    }
+    table.stmt td.lbl, table.stmt th.lbl { text-align: left; }
+    table.stmt tr:last-child td { border-bottom: 0; }
+    table.stmt tr.total td { font-weight: 700; background: rgba(255, 255, 255, 0.02); }
+    table.stmt td.amt { font-family: var(--mono); font-weight: 600; font-size: 11px; }
+    table.stmt tr.tap { cursor: pointer; }
+    table.stmt tr.tap:active { background: var(--surface-hi); }
+
+    /* Rank / list rows (expandable categories) */
+    .rank {
+      border: 1px solid var(--stroke); border-radius: 10px; background: var(--surface); overflow: hidden;
+    }
+    .rank-row {
+      display: grid; grid-template-columns: 18px 1fr auto 14px; gap: 6px;
+      align-items: center; padding: 7px 8px; border-bottom: 1px solid var(--stroke);
+      font-size: 11px; width: 100%; border-left: 0; border-right: 0; border-top: 0;
+      background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
+    }
+    .rank-row:last-child { border-bottom: 0; }
+    .rank-row:active { background: var(--surface-hi); }
+    .rank-row .n { color: var(--muted); font-weight: 700; font-size: 10px; }
+    .rank-row .t { font-weight: 700; font-size: 12px; }
+    .rank-row .s { color: var(--muted); font-size: 9px; margin-top: 1px; }
+    .rank-row .a { font-family: var(--mono); font-weight: 600; font-size: 11px; text-align: right; }
+    .rank-row .exp { color: var(--muted); font-size: 10px; text-align: center; }
+    .rank-sub {
+      display: grid; grid-template-columns: 18px 1fr auto; gap: 6px;
+      align-items: center; padding: 5px 8px 5px 8px; border-bottom: 1px solid var(--stroke);
+      background: rgba(0, 0, 0, 0.18);
+    }
+    .rank-sub .indent { color: var(--muted); font-size: 10px; text-align: center; }
+    .rank-sub .t { font-weight: 600; font-size: 11px; color: var(--soft); padding-left: 4px; }
+    .rank-sub .a { font-family: var(--mono); font-weight: 600; font-size: 10px; text-align: right; }
+    .view-all {
+      display: block; width: 100%; margin-top: 6px; padding: 8px;
+      border: 1px dashed var(--stroke-strong); border-radius: 10px;
+      background: transparent; color: var(--primary-bright);
+      font: 700 11px var(--font); cursor: pointer; text-align: center;
+    }
+    .view-all:active { background: var(--primary-soft); }
+
+    /* Report list (A) */
+    .rlist { display: flex; flex-direction: column; gap: 4px; }
+    .rrow {
+      display: flex; align-items: center; gap: 8px; width: 100%;
+      border: 1px solid var(--stroke); background: var(--surface);
+      border-radius: 10px; padding: 8px 10px; cursor: pointer;
+      color: inherit; font: inherit; text-align: left;
+    }
+    .rrow:hover { border-color: var(--stroke-strong); background: var(--surface-hi); }
+    .rrow .ico {
+      width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center;
+      font-size: 13px; flex-shrink: 0; background: var(--primary-soft);
+    }
+    .rrow .meta { flex: 1; min-width: 0; }
+    .rrow .t { font-size: 12px; font-weight: 700; }
+    .rrow .d { font-size: 10px; color: var(--muted); margin-top: 1px; }
+    .chev { color: var(--muted); font-size: 14px; margin-left: 2px; }
+
+    /* Report portal grid (B) */
+    .portal {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+    }
+    .ptile {
+      border: 1px solid var(--stroke); background: var(--surface);
+      border-radius: 12px; padding: 10px; cursor: pointer; text-align: left;
+      color: inherit; font: inherit; min-height: 88px;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .ptile:hover { border-color: var(--stroke-strong); background: var(--surface-hi); }
+    .ptile .ico { font-size: 16px; }
+    .ptile .t { font-size: 12px; font-weight: 800; }
+    .ptile .hint { font-size: 9px; color: var(--muted); line-height: 1.3; }
+    .ptile .stat { font-family: var(--mono); font-size: 13px; font-weight: 700; margin-top: auto; }
+    .ptile.wide { grid-column: 1 / -1; min-height: 64px; flex-direction: row; align-items: center; gap: 10px; }
+    .ptile.wide .body { flex: 1; }
+
+    /* In-place slice chips (C) */
+    .slices {
+      display: flex; gap: 4px; overflow-x: auto; padding-bottom: 2px;
+      scrollbar-width: none;
+    }
+    .slices::-webkit-scrollbar { display: none; }
+    .slices button {
+      flex: 0 0 auto; border: 1px solid var(--stroke-strong); background: transparent;
+      color: var(--muted); font: 700 10px var(--font); padding: 6px 9px;
+      border-radius: 999px; cursor: pointer; white-space: nowrap;
+    }
+    .slices button.on {
+      background: var(--primary-soft); border-color: rgba(28, 108, 255, 0.45);
+      color: var(--primary-bright);
+    }
+    .push-row { display: flex; gap: 6px; margin-top: 8px; }
+    .push-row button {
+      flex: 1; border: 1px solid var(--stroke); background: var(--surface);
+      color: var(--text); border-radius: 10px; padding: 10px 8px;
+      font: 700 11px var(--font); cursor: pointer; text-align: left;
+    }
+    .push-row button span { display: block; font: 500 9px var(--font); color: var(--muted); margin-top: 2px; }
+
+    /* Workbook tabs (D) */
+    .tabs {
+      display: flex; gap: 0; overflow-x: auto; border-bottom: 1px solid var(--stroke);
+      background: var(--elevated); scrollbar-width: none;
+    }
+    .tabs::-webkit-scrollbar { display: none; }
+    .tabs button {
+      flex: 0 0 auto; border: 0; border-right: 1px solid var(--stroke);
+      background: transparent; color: var(--muted);
+      font: 700 10px var(--font); padding: 8px 10px; cursor: pointer; white-space: nowrap;
+    }
+    .tabs button.on {
+      background: var(--bg); color: var(--primary-bright);
+      box-shadow: inset 0 -2px 0 var(--primary);
+    }
+
+    /* Matrix */
+    .matrix-wrap {
+      border: 1px solid var(--stroke); border-radius: 10px; overflow: hidden; background: var(--surface);
+    }
+    .matrix-scroll { overflow-x: auto; }
+    table.matrix {
+      border-collapse: collapse; width: max-content; min-width: 100%; font-size: 11px;
+    }
+    .matrix th, .matrix td {
+      padding: 7px 8px; border-bottom: 1px solid var(--stroke); text-align: right; white-space: nowrap;
+    }
+    .matrix th {
+      background: var(--elevated); color: var(--muted); font-weight: 700; font-size: 9px;
+      text-transform: uppercase;
+    }
+    .matrix th.lbl, .matrix td.lbl {
+      text-align: left; position: sticky; left: 0; z-index: 2;
+      background: var(--surface); min-width: 118px; max-width: 132px;
+      border-right: 1px solid var(--stroke-strong);
+    }
+    .matrix th.lbl { background: var(--elevated); z-index: 3; }
+    .matrix th.tot, .matrix td.tot {
+      position: sticky; right: 0; z-index: 2;
+      background: var(--surface); border-left: 1px solid var(--stroke-strong);
+    }
+    .matrix th.tot { background: var(--elevated); z-index: 3; }
+    .matrix td.amt { font-family: var(--mono); font-weight: 600; min-width: 72px; }
+    .matrix tr.cat td.lbl { font-weight: 700; cursor: pointer; }
+    .matrix tr.sub td.lbl { padding-left: 14px; color: var(--soft); font-weight: 500; }
+    .matrix tr.tap { cursor: pointer; }
+    .matrix .dash { color: var(--muted); font-weight: 500; }
+    .matrix .ph { display: block; font-size: 9px; font-weight: 600; color: var(--muted); margin-top: 2px; text-transform: none; letter-spacing: 0; }
+
+    /* Same controls as shipped Analysis reports */
+    .filter-chip {
+      display: flex; align-items: center; gap: 6px;
+      border: 1px solid var(--field); background: var(--surface);
+      border-radius: 10px; padding: 8px 10px; margin-bottom: 8px;
+      font: 600 11px var(--font); color: var(--text); cursor: default;
+    }
+    .filter-chip .muted { font-weight: 500; color: var(--muted); margin-left: auto; }
+    .title-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px;
+    }
+    .title-row h3 { font-size: 13px; font-weight: 700; }
+    .period-count {
+      display: flex; align-items: center; gap: 4px;
+      border: 1px solid var(--stroke-strong); background: var(--surface);
+      border-radius: 10px; padding: 5px 8px;
+      font: 700 10px var(--font); color: var(--primary-bright); cursor: default;
+    }
+    .report-hint { font-size: 10px; color: var(--muted); margin-bottom: 8px; line-height: 1.35; }
+
+    /* Ranked list (Tags / Payees / Modes) — mirrors AnalysisRankedList */
+    .chart-card {
+      border: 1px solid var(--stroke); border-radius: 12px; background: var(--surface);
+      padding: 10px; margin-top: 6px;
+    }
+    .chart-card .ct { font-size: 12px; font-weight: 700; }
+    .chart-card .cs { font-size: 10px; color: var(--muted); margin-top: 2px; }
+    .chart-card .leg {
+      display: flex; gap: 10px; margin: 8px 0 6px; font-size: 9px; color: var(--muted);
+    }
+    .chart-card .leg i {
+      display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; vertical-align: middle;
+    }
+    .rbar-row {
+      display: grid; grid-template-columns: 18px 1fr auto; gap: 6px;
+      align-items: center; padding: 8px 0; border-bottom: 1px solid var(--stroke);
+    }
+    .rbar-row:last-child { border-bottom: 0; }
+    .rbar-row .pos { font-size: 10px; font-weight: 700; color: var(--muted); }
+    .rbar-row .name { font-size: 12px; font-weight: 700; }
+    .rbar-row .share { font-size: 10px; color: var(--muted); font-weight: 600; }
+    .rbar-row .name-row { display: flex; justify-content: space-between; gap: 6px; align-items: baseline; }
+    .bar-track {
+      height: 4px; border-radius: 99px; background: rgba(255,255,255,0.06); margin-top: 5px; overflow: hidden;
+    }
+    .bar-fill { height: 100%; border-radius: 99px; background: var(--neg); }
+    .rbar-row .val { font-family: var(--mono); font-size: 11px; font-weight: 600; }
+
+    /* Top spends — ledger-card-ish */
+    .ledger-card {
+      border: 1px solid var(--stroke); border-radius: 12px; background: var(--surface);
+      padding: 10px; margin-bottom: 6px;
+    }
+    .ledger-card .top { display: flex; justify-content: space-between; gap: 8px; }
+    .ledger-card .payee { font-size: 13px; font-weight: 700; }
+    .ledger-card .amt { font-family: var(--mono); font-size: 13px; font-weight: 700; color: var(--neg); }
+    .ledger-card .meta { font-size: 10px; color: var(--muted); margin-top: 3px; }
+
+    /* Compare dual bars */
+    .cat-block { padding: 8px 0; border-bottom: 1px solid var(--stroke); }
+    .cat-block:last-child { border-bottom: 0; }
+    .cat-head { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+    .cat-head .n { font-size: 12px; font-weight: 700; }
+    .cat-head .d { font-family: var(--mono); font-size: 11px; font-weight: 600; }
+    .dual-track {
+      height: 4px; border-radius: 99px; background: rgba(255,255,255,0.06);
+      margin-top: 3px; overflow: hidden;
+    }
+    .dual-fill { height: 100%; border-radius: 99px; }
+
+    /* Calendar */
+    .cal-nav {
+      display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;
+    }
+    .cal-nav button {
+      border: 1px solid var(--stroke-strong); background: var(--surface);
+      color: var(--text); width: 30px; height: 30px; border-radius: 8px; cursor: pointer;
+    }
+    .cal-nav .m { font: 800 13px var(--font); }
+    .cal-legend {
+      display: flex; gap: 10px; font-size: 9px; color: var(--muted); margin-bottom: 6px;
+    }
+    .cal-legend i { font-style: normal; font-weight: 700; }
+    .cal-grid {
+      display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px;
+      background: var(--stroke-strong); border: 1px solid var(--stroke-strong); border-radius: 10px; overflow: hidden;
+    }
+    .cal-hd {
+      background: var(--elevated); text-align: center; font-size: 9px; font-weight: 700;
+      color: var(--muted); padding: 5px 0;
+    }
+    .cal-cell {
+      background: var(--surface); min-height: 52px; padding: 3px 2px; cursor: pointer;
+    }
+    .cal-cell.empty { background: rgba(4, 16, 40, 0.6); cursor: default; }
+    .cal-cell .d { font-size: 9px; font-weight: 700; color: var(--muted); margin-bottom: 1px; }
+    .cal-cell .e, .cal-cell .i, .cal-cell .t {
+      font-family: var(--mono); font-size: 8px; font-weight: 600; line-height: 1.25;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .cal-cell .e { color: var(--neg); }
+    .cal-cell .i { color: var(--pos); }
+    .cal-cell .t { color: var(--muted); }
+
+    /* Compare period pick */
+    .pick-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+    .pick {
+      border: 1px solid var(--stroke); background: var(--surface); border-radius: 10px; padding: 8px;
+    }
+    .pick .k { font-size: 9px; font-weight: 700; color: var(--muted); text-transform: uppercase; }
+    .pick select {
+      width: 100%; margin-top: 4px; border: 1px solid var(--field); background: var(--elevated);
+      color: var(--text); border-radius: 8px; padding: 6px; font: 600 11px var(--font);
+    }
+
+    .hint {
+      font-size: 10px; color: var(--muted); line-height: 1.4; margin-top: 8px;
+    }
+    .tabbar-fake {
+      position: absolute; left: 12px; right: 12px; bottom: 10px;
+      height: 50px; border-radius: 999px;
+      background: rgba(10, 31, 61, 0.95); border: 1px solid var(--stroke-strong);
+      display: flex; align-items: center; justify-content: space-around;
+      font-size: 9px; color: var(--muted); font-weight: 600;
+      pointer-events: none;
+    }
+    .tabbar-fake .on { color: var(--primary-bright); }
+
+    /* Prototype switcher — not product chrome */
+    .switcher {
+      position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%);
+      z-index: 100; display: flex; align-items: center; gap: 10px;
+      padding: 10px 14px; border-radius: 999px;
+      background: #f0f4fa; color: #000814;
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.45);
+      font: 700 12px var(--font); user-select: none;
+    }
+    .switcher button {
+      border: 0; background: #041028; color: #f0f4fa;
+      width: 34px; height: 34px; border-radius: 999px; cursor: pointer; font-size: 16px;
+    }
+    .switcher .meta { text-align: center; min-width: 168px; }
+    .switcher .meta small { display: block; font-weight: 600; color: #5a6a82; margin-top: 2px; }
+  </style>
+</head>
+<body>
+  <div class="page-head">
+    <h1>Analysis redesign — CA dense</h1>
+    <p>
+      Throwaway prototype. <strong>Hub redesign only</strong> — report screens mock the
+      same shipped reports (columns &amp; behaviour). Use ← → for variants A–D.
+    </p>
+    <span class="badge">PROTOTYPE · not production</span>
+  </div>
+
+  <div class="lock">
+    <strong>Locked:</strong> Hub + focused reports · default <strong>this month</strong> on hub ·
+    keep Categories, Calendar, Tags, Payees, Modes, Top spends, Compare (totals + categories) ·
+    remove Trends / Accounts / Transfers ·
+    <strong>reports stay product-same</strong> (multi-period matrix, calendar E/I/T, ranked bars) —
+    only hub chrome; report UI aligned with the app, not reinvented.
+  </div>
+
+  <div class="stage">
+    <div class="phone" id="phone" aria-label="Analysis prototype phone"></div>
+  </div>
+
+  <div class="switcher" id="switcher" role="toolbar" aria-label="Prototype variant switcher">
+    <button type="button" id="prevVar" aria-label="Previous variant">←</button>
+    <div class="meta">
+      <div id="varLabel">A — Statement hub</div>
+      <small id="varHint">Dense metrics + report list</small>
+    </div>
+    <button type="button" id="nextVar" aria-label="Next variant">→</button>
+  </div>
+
+  <script>
+    /**
+     * PROTOTYPE — Analysis redesign
+     * Question: What should Analysis look like under locked product scope?
+     * Variants: A Statement hub | B Report portal | C In-place slices | D Workbook tabs
+     * Clean layout: sample data → formatters → shared report HTML → 4 shells → router
+     */
+
+    // ── Sample data (fixed; no persistence) ───────────────────────────
+    const PERIOD = { label: 'Aug 2026', range: '1 Aug – 6 Aug', grain: 'Month' };
+    const ACCOUNT = 'All accounts';
+
+    const TOTALS = {
+      income: 18500000, // minor units (paisa) → display as ₹
+      expense: 12450000,
+      transfer: 0, // all-accounts cancel
+      incomeCount: 6,
+      expenseCount: 48,
+      transferCount: 0,
+    };
+
+    const PRIOR = {
+      income: 17200000,
+      expense: 13120000,
+    };
+
+    /**
+     * Category matrix sample — same shape as shipped AnalysisMatrix:
+     * amounts[i] = period column i (newest → oldest), rowTotal across window.
+     */
+    const MATRIX_PERIODS = [
+      { label: 'Aug 26', range: '1–6 Aug' },
+      { label: 'Jul 26', range: '1–31 Jul' },
+      { label: 'Jun 26', range: '1–30 Jun' },
+      { label: 'May 26', range: '1–31 May' },
+    ];
+
+    const CATEGORIES = [
+      { name: 'Housing', amounts: [4500000, 4500000, 4500000, 4500000], subs: [
+        { name: 'Rent', amounts: [4000000, 4000000, 4000000, 4000000] },
+        { name: 'Utilities', amounts: [500000, 500000, 500000, 500000] },
+      ]},
+      { name: 'Food & Dining', amounts: [3200000, 2800000, 3100000, 2500000], subs: [
+        { name: 'Restaurants', amounts: [1800000, 1500000, 1700000, 1200000] },
+        { name: 'Groceries', amounts: [1400000, 1300000, 1400000, 1300000] },
+      ]},
+      { name: 'Shopping', amounts: [1450000, 900000, 1100000, 800000], subs: [
+        { name: 'Online', amounts: [1100000, 600000, 800000, 500000] },
+        { name: 'Offline', amounts: [350000, 300000, 300000, 300000] },
+      ]},
+      { name: 'Transport', amounts: [980000, 1200000, 1050000, 990000], subs: [
+        { name: 'Fuel', amounts: [620000, 800000, 700000, 650000] },
+        { name: 'Cab / metro', amounts: [360000, 400000, 350000, 340000] },
+      ]},
+      { name: 'Health', amounts: [420000, 380000, 0, 410000], subs: [
+        { name: 'Pharmacy', amounts: [220000, 180000, 0, 200000] },
+        { name: 'Clinic', amounts: [200000, 200000, 0, 210000] },
+      ]},
+      { name: 'Subscriptions', amounts: [310000, 290000, 290000, 290000], subs: [
+        { name: 'Streaming', amounts: [180000, 170000, 170000, 170000] },
+        { name: 'Cloud / software', amounts: [130000, 120000, 120000, 120000] },
+      ]},
+      { name: 'Education', amounts: [250000, 0, 0, 150000], subs: [
+        { name: 'Courses', amounts: [200000, 0, 0, 100000] },
+        { name: 'Books', amounts: [50000, 0, 0, 50000] },
+      ]},
+      { name: 'Entertainment', amounts: [180000, 220000, 190000, 200000], subs: [
+        { name: 'Movies', amounts: [100000, 120000, 100000, 110000] },
+        { name: 'Events', amounts: [80000, 100000, 90000, 90000] },
+      ]},
+    ];
+
+    function rowTotal(amounts) {
+      return amounts.reduce((s, a) => s + a, 0);
+    }
+
+    function catAmount(c) {
+      return c.amounts[0];
+    }
+
+    function catPrior(c) {
+      return c.amounts[1] ?? 0;
+    }
+
+    const TAGS = [
+      { name: 'Family', amount: 2100000, count: 12 },
+      { name: 'Work', amount: 860000, count: 9 },
+      { name: 'Travel', amount: 540000, count: 4 },
+      { name: 'Tax', amount: 1200000, count: 2 },
+    ];
+
+    const PAYEES = [
+      { name: 'Amazon', amount: 780000, count: 7 },
+      { name: 'Swiggy', amount: 420000, count: 11 },
+      { name: 'Landlord', amount: 4000000, count: 1 },
+      { name: 'BPCL', amount: 310000, count: 4 },
+    ];
+
+    const MODES = [
+      { name: 'UPI', amount: 5200000, count: 31 },
+      { name: 'Credit card', amount: 3800000, count: 12 },
+      { name: 'Net banking', amount: 2500000, count: 3 },
+      { name: 'Cash', amount: 950000, count: 2 },
+    ];
+
+    const TOP_SPENDS = [
+      { payee: 'Landlord', cat: 'Housing · Rent', amount: 4000000, date: '1 Aug' },
+      { payee: 'Apple Store', cat: 'Shopping · Online', amount: 890000, date: '3 Aug' },
+      { payee: 'IRCTC', cat: 'Transport · Travel', amount: 420000, date: '2 Aug' },
+      { payee: 'Apollo Pharmacy', cat: 'Health · Pharmacy', amount: 185000, date: '5 Aug' },
+      { payee: 'BigBasket', cat: 'Food · Groceries', amount: 162000, date: '4 Aug' },
+    ];
+
+    const COMPARE_PERIODS = [
+      { id: 0, label: 'Aug 2026' },
+      { id: 1, label: 'Jul 2026' },
+      { id: 2, label: 'Jun 2026' },
+      { id: 3, label: 'May 2026' },
+    ];
+
+    const CAL_DAYS = (() => {
+      // Aug 2026 starts Saturday (approx for mock). Sparse E/I for density demo.
+      const cells = [];
+      const startPad = 5; // Mon=0 … pad so 1 is Sat
+      for (let i = 0; i < startPad; i++) cells.push(null);
+      for (let d = 1; d <= 31; d++) {
+        const expense = d <= 6 ? [120000, 45000, 890000, 62000, 38000, 210000][d - 1] : 0;
+        const income = d === 1 ? 8500000 : d === 5 ? 10000000 : 0;
+        const transfer = d === 2 ? 500000 : 0;
+        cells.push({ day: d, expense, income, transfer });
+      }
+      return cells;
+    })();
+
+    /** Gallery copy matches analysisReports.ts (no reinvented report names). */
+    const REPORTS = [
+      { id: 'categories', icon: '🌐', title: 'Categories', desc: 'Cat × subcat matrix · last N periods' },
+      { id: 'cashflow', icon: '📅', title: 'Cash-flow calendar', desc: 'Monthly · E / I / T per day' },
+      { id: 'tags', icon: '🏷', title: 'Tags', desc: 'Tag totals across periods' },
+      { id: 'payees', icon: '👤', title: 'Payees', desc: 'Who you paid / received from' },
+      { id: 'modes', icon: '💳', title: 'Payment modes', desc: 'UPI, card, cash…' },
+      { id: 'top', icon: '★', title: 'Top spends', desc: 'Largest transactions in period' },
+      { id: 'compare', icon: '⇆', title: 'Compare periods', desc: 'Totals + categories side-by-side' },
+    ];
+
+    const VARIANTS = [
+      { key: 'A', name: 'Statement hub', hint: 'Top cats expand · reports no amounts' },
+      { key: 'B', name: 'Report portal', hint: 'Tiles with live mini-stats' },
+      { key: 'C', name: 'In-place slices', hint: 'P&L + chips; cal/compare push' },
+      { key: 'D', name: 'Workbook tabs', hint: 'Excel-like worksheets' },
+    ];
+
+    // ── Formatters ────────────────────────────────────────────────────
+    function fmt(minor) {
+      const rupees = Math.round(minor / 100);
+      return '₹' + rupees.toLocaleString('en-IN');
+    }
+
+    function fmtShort(minor) {
+      const r = Math.abs(minor) / 100;
+      if (r >= 100000) return '₹' + (r / 100000).toFixed(r >= 1000000 ? 1 : 2) + 'L';
+      if (r >= 1000) return '₹' + (r / 1000).toFixed(r >= 10000 ? 0 : 1) + 'k';
+      return '₹' + Math.round(r);
+    }
+
+    function netMinor() {
+      return TOTALS.income - TOTALS.expense;
+    }
+
+    function deltaClass(current, prior) {
+      const d = current - prior;
+      if (d === 0) return 'muted';
+      // expense context: higher spend = worse (red)
+      return d > 0 ? 'neg' : 'pos';
+    }
+
+    // ── Shared HTML fragments ─────────────────────────────────────────
+    function statusBar() {
+      return `<div class="status"><span>9:41</span><span>LTE · 84%</span></div>`;
+    }
+
+    function headerBar(title, { back = false } = {}) {
+      return `
+        <div class="header">
+          <div class="eyebrow">EXPENSE MANAGER</div>
+          <div class="title-row">
+            ${back ? `<button type="button" class="back" data-nav="hub">‹ Back</button>` : ''}
+            <div class="title">${title}</div>
+          </div>
+        </div>`;
+    }
+
+    function periodChrome({ showFlow = false, flow = 'expense' } = {}) {
+      return `
+        <div class="chrome">
+          <div class="chrome-row">
+            <button type="button" class="pill" tabindex="-1"><span>📅 ${PERIOD.grain}</span></button>
+            <button type="button" class="pill" tabindex="-1"><span>🏦 ${ACCOUNT}</span></button>
+          </div>
+          <div class="period-nav">
+            <button type="button" tabindex="-1">‹</button>
+            <div class="label">${PERIOD.label}<span class="sub">${PERIOD.range} · this month</span></div>
+            <button type="button" tabindex="-1">›</button>
+          </div>
+          ${showFlow ? `
+            <div class="flow">
+              <button type="button" class="${flow === 'expense' ? 'on exp' : ''}" data-flow="expense">Expense</button>
+              <button type="button" class="${flow === 'income' ? 'on inc' : ''}" data-flow="income">Income</button>
+            </div>` : ''}
+        </div>`;
+    }
+
+    function metricsStrip() {
+      const n = netMinor();
+      return `
+        <div class="metrics4">
+          <div class="m4">
+            <div class="k">Income</div>
+            <div class="v pos">${fmtShort(TOTALS.income)}</div>
+            <div class="c">${TOTALS.incomeCount} txn</div>
+          </div>
+          <div class="m4">
+            <div class="k">Expense</div>
+            <div class="v neg">${fmtShort(TOTALS.expense)}</div>
+            <div class="c">${TOTALS.expenseCount} txn</div>
+          </div>
+          <div class="m4">
+            <div class="k">Xfer</div>
+            <div class="v muted">${fmtShort(TOTALS.transfer)}</div>
+            <div class="c">All accts</div>
+          </div>
+          <div class="m4">
+            <div class="k">Net</div>
+            <div class="v ${n >= 0 ? 'pos' : 'neg'}">${fmtShort(n)}</div>
+            <div class="c">I − E</div>
+          </div>
+        </div>`;
+    }
+
+    function pnlTable() {
+      const n = netMinor();
+      return `
+        <table class="stmt">
+          <thead>
+            <tr>
+              <th class="lbl">Line</th>
+              <th>Amount</th>
+              <th>Count</th>
+              <th>vs prior</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="lbl">Income</td>
+              <td class="amt pos">${fmt(TOTALS.income)}</td>
+              <td class="muted">${TOTALS.incomeCount}</td>
+              <td class="amt pos">+${fmtShort(TOTALS.income - PRIOR.income)}</td>
+            </tr>
+            <tr>
+              <td class="lbl">Expense</td>
+              <td class="amt neg">${fmt(TOTALS.expense)}</td>
+              <td class="muted">${TOTALS.expenseCount}</td>
+              <td class="amt pos">${fmtShort(TOTALS.expense - PRIOR.expense)}</td>
+            </tr>
+            <tr>
+              <td class="lbl">Transfer</td>
+              <td class="amt muted">${fmt(TOTALS.transfer)}</td>
+              <td class="muted">0</td>
+              <td class="muted">—</td>
+            </tr>
+            <tr class="total">
+              <td class="lbl">Net (I − E)</td>
+              <td class="amt ${n >= 0 ? 'pos' : 'neg'}">${fmt(n)}</td>
+              <td class="muted"></td>
+              <td class="muted">excl. xfer</td>
+            </tr>
+          </tbody>
+        </table>`;
+    }
+
+    /** Hub top-cats: newest period amount; subcats by that amount. */
+    function sortedCategories() {
+      return CATEGORIES
+        .slice()
+        .sort((a, b) => catAmount(b) - catAmount(a))
+        .map((c) => ({
+          ...c,
+          subs: c.subs.slice().sort((a, b) => catAmount(b) - catAmount(a)),
+        }));
+    }
+
+    /**
+     * Hub expandable category list (not the Categories report).
+     * @param {{ limit?: number|null, expanded: Set<string>, showViewAll?: boolean }} opts
+     */
+    function categoryRankList({ limit = 5, expanded, showViewAll = false } = {}) {
+      const list = sortedCategories();
+      const shown = limit == null ? list : list.slice(0, limit);
+      const rows = shown.map((c, i) => {
+        const isOpen = expanded.has(c.name);
+        const amt = catAmount(c);
+        const prior = catPrior(c);
+        const d = amt - prior;
+        const dTxt = d === 0 ? '—' : (d > 0 ? '+' : '−') + fmtShort(Math.abs(d));
+        const subRows = isOpen
+          ? c.subs.map((s) => `
+              <div class="rank-sub">
+                <div class="indent">·</div>
+                <div class="t">${s.name}</div>
+                <div class="a neg">${fmt(catAmount(s))}</div>
+              </div>`).join('')
+          : '';
+        return `
+          <button type="button" class="rank-row" data-toggle-cat="${c.name}" aria-expanded="${isOpen}">
+            <div class="n">${i + 1}</div>
+            <div>
+              <div class="t">${c.name}</div>
+              <div class="s">${c.subs.length} subcat · vs prior ${dTxt}</div>
+            </div>
+            <div class="a neg">${fmt(amt)}</div>
+            <div class="exp">${isOpen ? '▾' : '▸'}</div>
+          </button>
+          ${subRows}`;
+      }).join('');
+
+      const viewAllBtn = showViewAll
+        ? `<button type="button" class="view-all" data-nav="cats-all">View all categories</button>`
+        : '';
+
+      return `<div class="rank">${rows}</div>${viewAllBtn}`;
+    }
+
+    function allCategoriesBody() {
+      return periodChrome({ showFlow: true }) + `
+        <div class="scroll">
+          <div class="sec">All categories <span>this month · largest → smallest</span></div>
+          ${categoryRankList({ limit: null, expanded: state.expandedCats, showViewAll: false })}
+          <p class="hint">Hub list only. Full multi-period matrix is the Categories report.</p>
+        </div>`;
+    }
+
+    function amtCell(minor) {
+      if (!minor || minor <= 0) return `<span class="dash">—</span>`;
+      return fmtShort(minor);
+    }
+
+    /**
+     * Shipped Categories report mock — AnalysisMatrix:
+     * category filter · N periods control · sticky Category · period cols · Total · expand subcats.
+     */
+    function categoriesMatrix() {
+      const periods = MATRIX_PERIODS;
+      const expanded = state.matrixExpanded;
+      const sorted = CATEGORIES
+        .slice()
+        .sort((a, b) => catAmount(b) - catAmount(a));
+
+      const headCols = periods.map((p) =>
+        `<th>${p.label}<span class="ph">${p.range}</span></th>`
+      ).join('') + `<th class="tot">Total</th>`;
+
+      const rows = sorted.flatMap((c) => {
+        const open = expanded.has(c.name);
+        const total = rowTotal(c.amounts);
+        const periodCells = c.amounts.map((a) =>
+          `<td class="amt neg">${amtCell(a)}</td>`
+        ).join('');
+        const cat = `
+          <tr class="cat">
+            <td class="lbl" data-toggle-matrix="${c.name}">${open ? '▾' : '▸'} ${c.name}</td>
+            ${periodCells}
+            <td class="amt tot neg">${amtCell(total)}</td>
+          </tr>`;
+        const subs = open
+          ? c.subs
+              .slice()
+              .sort((a, b) => catAmount(b) - catAmount(a))
+              .map((s) => {
+                const st = rowTotal(s.amounts);
+                const sc = s.amounts.map((a) =>
+                  `<td class="amt neg">${amtCell(a)}</td>`
+                ).join('');
+                return `
+                  <tr class="sub">
+                    <td class="lbl">${s.name}</td>
+                    ${sc}
+                    <td class="amt tot neg">${amtCell(st)}</td>
+                  </tr>`;
+              }).join('')
+          : '';
+        return cat + subs;
+      }).join('');
+
+      return `
+        <div class="filter-chip">
+          <span>Category filter</span>
+          <span class="muted">All categories ▾</span>
+        </div>
+        <div class="title-row">
+          <h3>Category</h3>
+          <div class="period-count">⚙ ${periods.length} periods ▾</div>
+        </div>
+        <p class="report-hint">Tap headers to sort · expand category · scroll sideways · tap amount for transactions</p>
+        <div class="matrix-wrap">
+          <div class="matrix-scroll">
+            <table class="matrix">
+              <thead>
+                <tr>
+                  <th class="lbl">Category</th>
+                  ${headCols}
+                </tr>
+              </thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>
+        </div>
+        <p class="hint">Same report as production AnalysisMatrix (columns = last N periods + Total). Zeros → —.</p>`;
+    }
+
+    /** Shipped Cash-flow calendar mock — category filter · month nav · E/I/T cells. */
+    function calendarGrid() {
+      const heads = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+        .map((d) => `<div class="cal-hd">${d}</div>`).join('');
+      const activeDays = CAL_DAYS.filter((c) => c && (c.expense || c.income || c.transfer)).length;
+      const cells = CAL_DAYS.map((cell) => {
+        if (!cell) return `<div class="cal-cell empty"></div>`;
+        return `
+          <div class="cal-cell" data-day="${cell.day}">
+            <div class="d">${cell.day}</div>
+            ${cell.expense ? `<div class="e">${fmtShort(cell.expense)}</div>` : ''}
+            ${cell.income ? `<div class="i">${fmtShort(cell.income)}</div>` : ''}
+            ${cell.transfer ? `<div class="t">${fmtShort(cell.transfer)}</div>` : ''}
+          </div>`;
+      }).join('');
+      return `
+        <div class="filter-chip">
+          <span>Category filter</span>
+          <span class="muted">All categories ▾</span>
+        </div>
+        <div class="cal-nav">
+          <button type="button" tabindex="-1">‹</button>
+          <div class="m">August 2026
+            <span class="sub" style="display:block;font:500 9px var(--font);color:var(--muted);font-weight:500">
+              ${activeDays} days with activity · tap a day
+            </span>
+          </div>
+          <button type="button" tabindex="-1">›</button>
+        </div>
+        <div class="cal-legend">
+          <span><i class="neg">■</i> Expense</span>
+          <span><i class="pos">■</i> Income</span>
+          <span><i class="muted">■</i> Transfer</span>
+        </div>
+        <div class="cal-grid">${heads}${cells}</div>
+        <p class="hint">Same as production AnalysisCalendar — monthly grid, E/I/T per day (not a heatmap).</p>`;
+    }
+
+    /** Shipped Tags / Payees / Modes — AnalysisRankedList (rank · bar · share% · amount). */
+    function rankedListReport(title, subtitle, items) {
+      const maxAmt = Math.max(...items.map((i) => i.amount), 1);
+      const sumAmt = items.reduce((s, i) => s + i.amount, 0) || 1;
+      const sorted = items.slice().sort((a, b) => b.amount - a.amount);
+      const rows = sorted.map((item, i) => {
+        const barPct = Math.min(100, (item.amount / maxAmt) * 100);
+        const sharePct = Math.round((item.amount / sumAmt) * 100);
+        return `
+          <div class="rbar-row">
+            <div class="pos">${i + 1}</div>
+            <div>
+              <div class="name-row">
+                <span class="name">${item.name}</span>
+                <span class="share">${sharePct}%</span>
+              </div>
+              <div class="bar-track"><div class="bar-fill" style="width:${barPct}%"></div></div>
+            </div>
+            <div class="val neg">${fmt(item.amount)}</div>
+          </div>`;
+      }).join('');
+      return `
+        <div class="sec" style="margin-top:0">${title} <span>${subtitle}</span></div>
+        <div class="chart-card">
+          <div class="ct">Ranked by amount</div>
+          <div class="cs">${sorted.length} items · share of list total</div>
+          <div class="leg"><span><i style="background:var(--neg)"></i>Expense</span></div>
+          ${rows}
+        </div>`;
+    }
+
+    /** Shipped Top spends — ledger cards (not a spreadsheet table). */
+    function topSpendsList() {
+      return `
+        <div class="sec" style="margin-top:0">Top spends <span>${PERIOD.label} · largest expenses</span></div>
+        ${TOP_SPENDS.map((t) => `
+          <div class="ledger-card">
+            <div class="top">
+              <div class="payee">${t.payee}</div>
+              <div class="amt">${fmt(t.amount)}</div>
+            </div>
+            <div class="meta">${t.cat} · ${t.date}</div>
+          </div>`).join('')}
+        <p class="hint">Same as production — GlobalTransactionLedgerCard style list.</p>`;
+    }
+
+    /**
+     * Shipped Compare — period pickers · Summary Metric/P1/P2/Δ · Category dual bars.
+     * Product lock: totals + categories only.
+     */
+    function compareBody() {
+      const p1 = COMPARE_PERIODS[0];
+      const p2 = COMPARE_PERIODS[1];
+      const n1 = TOTALS.income - TOTALS.expense;
+      const n2 = PRIOR.income - PRIOR.expense;
+      const maxCat = Math.max(...CATEGORIES.map((c) => Math.max(catAmount(c), catPrior(c))), 1);
+
+      const catBlocks = CATEGORIES
+        .slice()
+        .sort((a, b) => catAmount(b) - catAmount(a))
+        .map((c) => {
+          const a = catAmount(c);
+          const b = catPrior(c);
+          const d = a - b;
+          const p1Pct = Math.min(100, (a / maxCat) * 100);
+          const p2Pct = Math.min(100, (b / maxCat) * 100);
+          const dTxt = d === 0 ? '—' : (d > 0 ? '+' : '') + fmtShort(d);
+          return `
+            <div class="cat-block">
+              <div class="cat-head">
+                <span class="n">${c.name}</span>
+                <span class="d ${deltaClass(a, b)}">${dTxt}</span>
+              </div>
+              <div class="dual-track"><div class="dual-fill" style="width:${p1Pct}%;background:var(--primary-bright)"></div></div>
+              <div class="dual-track"><div class="dual-fill" style="width:${p2Pct}%;background:var(--muted)"></div></div>
+            </div>`;
+        }).join('');
+
+      return `
+        <div class="chart-card" style="margin-top:0">
+          <div class="ct">Compare periods</div>
+          <div class="cs">Choose Period 1 and Period 2</div>
+          <div class="pick-grid" style="margin-top:8px;margin-bottom:0">
+            <div class="pick">
+              <div class="k">Period 1</div>
+              <select>
+                ${COMPARE_PERIODS.map((p) => `<option ${p.id === 0 ? 'selected' : ''}>${p.label}</option>`).join('')}
+              </select>
+            </div>
+            <div class="pick">
+              <div class="k">Period 2</div>
+              <select>
+                ${COMPARE_PERIODS.map((p) => `<option ${p.id === 1 ? 'selected' : ''}>${p.label}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="chart-card">
+          <div class="ct">Summary</div>
+          <div class="cs">${p1.label} vs ${p2.label}</div>
+          <div class="leg" style="margin-top:6px">
+            <span><i style="background:var(--pos)"></i>Income</span>
+            <span><i style="background:var(--neg)"></i>Expense</span>
+            <span><i style="background:var(--muted)"></i>Transfer</span>
+          </div>
+          <table class="stmt" style="border:0;background:transparent">
+            <thead>
+              <tr>
+                <th class="lbl">Metric</th>
+                <th>P1</th>
+                <th>P2</th>
+                <th>Δ</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="lbl">Income</td>
+                <td class="amt pos">${fmt(TOTALS.income)}</td>
+                <td class="amt pos">${fmt(PRIOR.income)}</td>
+                <td class="amt pos">+${fmtShort(TOTALS.income - PRIOR.income)}</td>
+              </tr>
+              <tr>
+                <td class="lbl">Expense</td>
+                <td class="amt neg">${fmt(TOTALS.expense)}</td>
+                <td class="amt neg">${fmt(PRIOR.expense)}</td>
+                <td class="amt pos">${fmtShort(TOTALS.expense - PRIOR.expense)}</td>
+              </tr>
+              <tr>
+                <td class="lbl">Transfer</td>
+                <td class="amt muted">${fmt(0)}</td>
+                <td class="amt muted">${fmt(0)}</td>
+                <td class="muted">—</td>
+              </tr>
+              <tr class="total">
+                <td class="lbl">Net</td>
+                <td class="amt pos">${fmt(n1)}</td>
+                <td class="amt pos">${fmt(n2)}</td>
+                <td class="amt pos">+${fmtShort(n1 - n2)}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="chart-card">
+          <div class="ct">Category spend</div>
+          <div class="cs">Expense only · dual bars for P1 / P2</div>
+          <div class="leg">
+            <span><i style="background:var(--primary-bright)"></i>${p1.label}</span>
+            <span><i style="background:var(--muted)"></i>${p2.label}</span>
+          </div>
+          ${catBlocks}
+        </div>
+        <p class="hint">Same as production Compare (totals + categories). No tags/payees/modes here.</p>`;
+    }
+
+    function fakeTabBar() {
+      return `
+        <div class="tabbar-fake">
+          <span>Home</span><span>Txns</span><span class="on">Analysis</span><span>Settings</span>
+        </div>`;
+    }
+
+    /** Report gallery rows — title + desc only (no amounts). */
+    function reportListRows() {
+      return `
+        <div class="rlist">
+          ${REPORTS.map((r) => `
+            <button type="button" class="rrow" data-nav="${r.id}">
+              <div class="ico">${r.icon}</div>
+              <div class="meta">
+                <div class="t">${r.title}</div>
+                <div class="d">${r.desc}</div>
+              </div>
+              <span class="chev">›</span>
+            </button>`).join('')}
+        </div>`;
+    }
+
+    function portalTiles() {
+      return `
+        <div class="portal">
+          ${REPORTS.map((r) => `
+            <button type="button" class="ptile" data-nav="${r.id}">
+              <div class="ico">${r.icon}</div>
+              <div class="t">${r.title}</div>
+              <div class="hint">${r.desc}</div>
+            </button>`).join('')}
+        </div>`;
+    }
+
+    // ── Screen bodies — same reports for every hub variant ────────────
+    function screenReport(reportId) {
+      switch (reportId) {
+        case 'categories':
+          return periodChrome({ showFlow: true }) +
+            `<div class="scroll">${categoriesMatrix()}</div>`;
+        case 'cashflow':
+          return periodChrome() +
+            `<div class="scroll">${calendarGrid()}</div>`;
+        case 'tags':
+          return periodChrome({ showFlow: true }) +
+            `<div class="scroll">${rankedListReport('Tags', 'expense · last 4 months', TAGS)}</div>`;
+        case 'payees':
+          return periodChrome({ showFlow: true }) +
+            `<div class="scroll">${rankedListReport('Payees', 'expense · last 4 months', PAYEES)}</div>`;
+        case 'modes':
+          return periodChrome({ showFlow: true }) +
+            `<div class="scroll">${rankedListReport('Payment modes', 'expense · last 4 months', MODES)}</div>`;
+        case 'top':
+          return periodChrome() +
+            `<div class="scroll">${topSpendsList()}</div>`;
+        case 'compare':
+          return periodChrome() +
+            `<div class="scroll">${compareBody()}</div>`;
+        default:
+          return `<div class="scroll"><p class="hint">Unknown report</p></div>`;
+      }
+    }
+
+    function reportTitle(id) {
+      return REPORTS.find((r) => r.id === id)?.title ?? 'Report';
+    }
+
+    // ── Variant hubs ──────────────────────────────────────────────────
+    function hubA() {
+      return periodChrome() + `
+        <div class="scroll">
+          <div class="sec">Top categories <span>expense · this month</span></div>
+          ${categoryRankList({
+            limit: 5,
+            expanded: state.expandedCats,
+            showViewAll: true,
+          })}
+          <div class="sec">Reports <span>7 focused views</span></div>
+          ${reportListRows()}
+        </div>`;
+    }
+
+    function hubB() {
+      return periodChrome() + `
+        <div class="scroll">
+          <p class="hint" style="margin:0 0 8px">Portal first — open a report. Period defaults to this month.</p>
+          ${portalTiles()}
+        </div>`;
+    }
+
+    function hubC(slice) {
+      const sliceBody = {
+        categories: categoriesMatrix(),
+        tags: rankedListReport('Tags', 'expense · last 4 months', TAGS),
+        payees: rankedListReport('Payees', 'expense · last 4 months', PAYEES),
+        modes: rankedListReport('Payment modes', 'expense · last 4 months', MODES),
+        top: topSpendsList(),
+      }[slice] ?? categoriesMatrix();
+
+      const chips = [
+        ['categories', 'Categories'],
+        ['tags', 'Tags'],
+        ['payees', 'Payees'],
+        ['modes', 'Modes'],
+        ['top', 'Top'],
+      ].map(([id, label]) =>
+        `<button type="button" class="${slice === id ? 'on' : ''}" data-slice="${id}">${label}</button>`
+      ).join('');
+
+      return periodChrome({ showFlow: slice === 'categories' || slice === 'tags' || slice === 'payees' || slice === 'modes' }) + `
+        <div class="scroll">
+          ${pnlTable()}
+          <div class="sec">Breakdown <span>in-place</span></div>
+          <div class="slices">${chips}</div>
+          <div style="margin-top:8px">${sliceBody}</div>
+          <div class="push-row">
+            <button type="button" data-nav="cashflow">📅 Calendar<span>Full month grid</span></button>
+            <button type="button" data-nav="compare">⇆ Compare<span>Totals + categories</span></button>
+          </div>
+        </div>`;
+    }
+
+    function hubD(tab) {
+      const tabs = [
+        ['overview', 'Overview'],
+        ['categories', 'Categories'],
+        ['cashflow', 'Calendar'],
+        ['tags', 'Tags'],
+        ['payees', 'Payees'],
+        ['modes', 'Modes'],
+        ['top', 'Top'],
+        ['compare', 'Compare'],
+      ];
+      const tabBar = `
+        <div class="tabs">
+          ${tabs.map(([id, label]) =>
+            `<button type="button" class="${tab === id ? 'on' : ''}" data-tab="${id}">${label}</button>`
+          ).join('')}
+        </div>`;
+
+      let body;
+      if (tab === 'overview') {
+        body = `
+          <div class="scroll tight">
+            ${pnlTable()}
+            <div class="sec">Top 5 expense</div>
+            ${categoryRankList({ limit: 5, expanded: state.expandedCats, showViewAll: false })}
+            <p class="hint">Workbook model: every report is a tab. Same ruled-table language throughout.</p>
+          </div>`;
+      } else if (tab === 'cashflow') {
+        body = `<div class="scroll tight">${calendarGrid()}</div>`;
+      } else if (tab === 'compare') {
+        body = `<div class="scroll tight">${compareBody()}</div>`;
+      } else if (tab === 'categories') {
+        body = `<div class="scroll tight">${categoriesMatrix()}</div>`;
+      } else if (tab === 'tags') {
+        body = `<div class="scroll tight">${rankedListReport('Tags', 'expense · last 4 months', TAGS)}</div>`;
+      } else if (tab === 'payees') {
+        body = `<div class="scroll tight">${rankedListReport('Payees', 'expense · last 4 months', PAYEES)}</div>`;
+      } else if (tab === 'modes') {
+        body = `<div class="scroll tight">${rankedListReport('Payment modes', 'expense · last 4 months', MODES)}</div>`;
+      } else if (tab === 'top') {
+        body = `<div class="scroll tight">${topSpendsList()}</div>`;
+      } else {
+        body = `<div class="scroll tight"><p class="hint">Empty</p></div>`;
+      }
+
+      return periodChrome() + tabBar + body;
+    }
+
+    // ── App state + router ────────────────────────────────────────────
+    const state = {
+      variantIndex: 0,
+      screen: 'hub', // hub | report id | cats-all
+      slice: 'categories', // variant C
+      tab: 'overview', // variant D
+      flow: 'expense',
+      /** Hub top-cats expand (this month list). */
+      expandedCats: new Set(),
+      /** Categories report matrix expand (same as AnalysisMatrix). */
+      matrixExpanded: new Set(),
+    };
+
+    function currentVariant() {
+      return VARIANTS[state.variantIndex];
+    }
+
+    function render() {
+      const phone = document.getElementById('phone');
+      const v = currentVariant();
+      let html = statusBar();
+
+      if (state.screen === 'hub') {
+        html += headerBar('Analysis');
+        if (v.key === 'A') html += hubA();
+        else if (v.key === 'B') html += hubB();
+        else if (v.key === 'C') html += hubC(state.slice);
+        else html += hubD(state.tab);
+        html += fakeTabBar();
+      } else if (state.screen === 'cats-all') {
+        html += headerBar('All categories', { back: true });
+        html += allCategoriesBody();
+      } else {
+        // Full-screen report (A/B always; C for calendar/compare)
+        html += headerBar(reportTitle(state.screen), { back: true });
+        html += screenReport(state.screen);
+      }
+
+      phone.innerHTML = html;
+      bindPhone(phone);
+
+      document.getElementById('varLabel').textContent = `${v.key} — ${v.name}`;
+      document.getElementById('varHint').textContent = v.hint;
+      history.replaceState(null, '', `?variant=${v.key}&screen=${state.screen}`);
+    }
+
+    function bindPhone(root) {
+      root.querySelectorAll('[data-nav]').forEach((el) => {
+        el.addEventListener('click', () => {
+          const nav = el.getAttribute('data-nav');
+          if (nav === 'hub') {
+            state.screen = 'hub';
+          } else {
+            state.screen = nav;
+          }
+          render();
+        });
+      });
+      root.querySelectorAll('[data-toggle-cat]').forEach((el) => {
+        el.addEventListener('click', () => {
+          const name = el.getAttribute('data-toggle-cat');
+          if (state.expandedCats.has(name)) state.expandedCats.delete(name);
+          else state.expandedCats.add(name);
+          render();
+        });
+      });
+      root.querySelectorAll('[data-toggle-matrix]').forEach((el) => {
+        el.addEventListener('click', () => {
+          const name = el.getAttribute('data-toggle-matrix');
+          if (state.matrixExpanded.has(name)) state.matrixExpanded.delete(name);
+          else state.matrixExpanded.add(name);
+          render();
+        });
+      });
+      root.querySelectorAll('[data-slice]').forEach((el) => {
+        el.addEventListener('click', () => {
+          state.slice = el.getAttribute('data-slice');
+          state.screen = 'hub';
+          render();
+        });
+      });
+      root.querySelectorAll('[data-tab]').forEach((el) => {
+        el.addEventListener('click', () => {
+          state.tab = el.getAttribute('data-tab');
+          state.screen = 'hub';
+          render();
+        });
+      });
+      root.querySelectorAll('[data-flow]').forEach((el) => {
+        el.addEventListener('click', () => {
+          state.flow = el.getAttribute('data-flow');
+          render();
+        });
+      });
+    }
+
+    function stepVariant(dir) {
+      state.variantIndex = (state.variantIndex + dir + VARIANTS.length) % VARIANTS.length;
+      state.screen = 'hub';
+      state.slice = 'categories';
+      state.tab = 'overview';
+      state.expandedCats = new Set();
+      state.matrixExpanded = new Set();
+      render();
+    }
+
+    function bootFromUrl() {
+      const params = new URLSearchParams(location.search);
+      const key = (params.get('variant') || 'A').toUpperCase();
+      const idx = VARIANTS.findIndex((v) => v.key === key);
+      if (idx >= 0) state.variantIndex = idx;
+      const screen = params.get('screen');
+      if (screen === 'cats-all') {
+        state.screen = 'cats-all';
+      } else if (screen && screen !== 'hub' && REPORTS.some((r) => r.id === screen)) {
+        state.screen = screen;
+      }
+    }
+
+    document.getElementById('prevVar').addEventListener('click', () => stepVariant(-1));
+    document.getElementById('nextVar').addEventListener('click', () => stepVariant(1));
+
+    document.addEventListener('keydown', (e) => {
+      const t = e.target;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) {
+        return;
+      }
+      if (e.key === 'ArrowLeft') stepVariant(-1);
+      if (e.key === 'ArrowRight') stepVariant(1);
+    });
+
+    bootFromUrl();
+    render();
+  </script>
+</body>
+</html>

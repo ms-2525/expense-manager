@@ -1,5 +1,6 @@
 /**
- * Pending catch-up row count for header badges (Home / Recurring list).
+ * Pending catch-up row count for header badges (Home + Settings → Recurring).
+ * Manual entry only — catch-up is never auto-opened on app launch.
  */
 
 import { useFocusEffect } from 'expo-router';

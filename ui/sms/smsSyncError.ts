@@ -7,6 +7,6 @@ export function formatSmsSyncError(error: unknown): string {
 
 export function logSmsSyncError(scope: string, error: unknown): void {
   if (__DEV__) {
-    console.warn(`[SmsProvider] ${scope}`, error);
+    console.warn(`[sms] ${scope}`, error);
   }
 }

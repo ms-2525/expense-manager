@@ -1,6 +1,6 @@
 /**
- * Analysis tab — overview only.
- * Reports / account matrix: real stack routes (`stackMotion.push`).
+ * Analysis tab — hub Variant A.
+ * Top categories (expandable) + report gallery; reports stay stack routes.
  */
 
 import { useRouter } from 'expo-router';
@@ -16,13 +16,12 @@ import { AnalysisChrome } from '@/ui/analysis/AnalysisChrome';
 import { AnalysisOverview } from '@/ui/analysis/AnalysisOverview';
 import { AnalysisReportGallery } from '@/ui/analysis/AnalysisReportGallery';
 import {
-  analysisAccountHref,
+  analysisAllCategoriesHref,
   analysisReportHref,
   scopeFromAnalysisState,
 } from '@/ui/analysis/analysisRoutes';
 import type { AnalysisReportId } from '@/ui/analysis/analysisReports';
 import { useAnalysis } from '@/ui/analysis/useAnalysis';
-import type { Account } from '@/storage/local';
 import { AppHeader } from '@/ui/components/AppHeader';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { useTabBarScrollPadding } from '@/ui/components/FloatingTabBar';
@@ -44,19 +43,9 @@ export default function AnalysisTabScreen() {
     [router, state],
   );
 
-  const openAccountCats = useCallback(
-    (account: Account) => {
-      router.push(
-        analysisAccountHref(
-          account.id,
-          account.name,
-          scopeFromAnalysisState(state),
-          'overview',
-        ),
-      );
-    },
-    [router, state],
-  );
+  const openAllCategories = useCallback(() => {
+    router.push(analysisAllCategoriesHref(scopeFromAnalysisState(state)));
+  }, [router, state]);
 
   const accountNames = ['All accounts', ...data.accounts.map((a) => a.name)];
   const period0 = data.window.periods[0];
@@ -97,7 +86,7 @@ export default function AnalysisTabScreen() {
         accountName={state.accountName}
         accountNames={accountNames}
         flow={state.flow}
-        showFlow={false}
+        showFlow
         newestPeriodLabel={period0?.label ?? '—'}
         windowRangeLabel={analysis.windowRangeLabel}
         periodOffset={state.periodOffset}
@@ -119,19 +108,13 @@ export default function AnalysisTabScreen() {
         keyboardShouldPersistTaps="handled"
       >
         <AnalysisOverview
-          overviewTotals={analysis.overviewTotals}
-          accountTotals={analysis.accountTotals}
-          topCategories={analysis.topCategories}
-          topChanges={analysis.topChanges}
-          typeFilter={state.typeFilter}
-          setTypeFilter={analysis.setTypeFilter}
+          categories={analysis.hubCategories}
+          flow={state.flow}
           currencySymbol={data.currencySymbol}
           amountDisplayFormat={data.amountDisplayFormat}
           periodLabel={period0?.label ?? ''}
           periodRange={period0?.range ?? ''}
-          accountName={state.accountName}
-          rankingFlow={analysis.rankingFlow}
-          openAccountCats={openAccountCats}
+          onViewAllCategories={openAllCategories}
         />
         <AnalysisReportGallery openReport={openReport} />
       </ScrollView>

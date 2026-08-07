@@ -141,6 +141,59 @@ export function buildCategoryMatrix(
   return rows;
 }
 
+// ── Hub category tree (Analysis overview · this period) ──────────────────
+
+export type HubSubCategoryRow = {
+  subcategoryId: string;
+  subcategoryName: string;
+  subcategoryIcon: string | null;
+  amountMinor: number;
+};
+
+export type HubCategoryRow = {
+  categoryId: string;
+  categoryName: string;
+  categoryIcon: string | null;
+  /** Newest period amount. */
+  amountMinor: number;
+  /** Prior period amount (0 when window has only one period). */
+  priorAmountMinor: number;
+  subs: HubSubCategoryRow[];
+};
+
+/**
+ * Flatten a multi-period matrix into hub list rows for the newest period.
+ * Keeps categories with amount in the newest column only; subs sorted desc.
+ */
+export function hubCategoryRowsFromMatrix(
+  matrix: readonly CategoryMatrixRow[],
+): HubCategoryRow[] {
+  const rows: HubCategoryRow[] = [];
+  for (const cat of matrix) {
+    const amountMinor = cat.amounts[0] ?? 0;
+    if (amountMinor <= 0) continue;
+    const subs = cat.subRows
+      .map((s) => ({
+        subcategoryId: s.subcategoryId,
+        subcategoryName: s.subcategoryName,
+        subcategoryIcon: s.subcategoryIcon,
+        amountMinor: s.amounts[0] ?? 0,
+      }))
+      .filter((s) => s.amountMinor > 0)
+      .sort((a, b) => b.amountMinor - a.amountMinor);
+    rows.push({
+      categoryId: cat.categoryId,
+      categoryName: cat.categoryName,
+      categoryIcon: cat.categoryIcon,
+      amountMinor,
+      priorAmountMinor: cat.amounts[1] ?? 0,
+      subs,
+    });
+  }
+  rows.sort((a, b) => b.amountMinor - a.amountMinor);
+  return rows;
+}
+
 // ── Trend Series ─────────────────────────────────────────────────────────
 
 export type TrendSeriesPoint = {

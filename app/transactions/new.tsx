@@ -13,6 +13,11 @@ import {
 } from '@/application/sms';
 import type { SmsCandidate } from '@/domain/sms';
 import {
+  recordSmsAutofillFromSave,
+  useSmsAutofillSeed,
+  useSmsAutofillTransactionSeed,
+} from '@/features/smsAutofill';
+import {
   acceptRecurringCandidate,
   commitAttachmentDraft,
   createTransaction,
@@ -30,6 +35,7 @@ import { useDataMode } from '@/storage/mode/DataModeContext';
 import type { AttachmentDraftItem } from '@/domain/attachments';
 import { Screen } from '@/ui/components/Screen';
 import { TransactionForm } from '@/ui/components/TransactionForm';
+import { resolveGuidedEntryMode } from '@/ui/components/transactionGuidedEntry';
 import {
   titleWithTxnId,
   useTransactionFormMasters,
@@ -263,7 +269,18 @@ export default function NewTransactionScreen() {
     );
   }, [isSmsAdd, smsCandidate, smsFingerprint, accountId, smsTransfer]);
 
-  const smsSeed = smsHandoff?.transaction ?? null;
+  // features/smsAutofill — discard by removing this hook + record call below.
+  const { suggestion: smsAutofill, ready: smsAutofillReady } =
+    useSmsAutofillSeed({
+      enabled: isSmsAdd,
+      userId,
+      smsBody: smsCandidate?.body,
+      isTransfer: smsTransfer === '1',
+    });
+  const smsSeed = useSmsAutofillTransactionSeed(
+    smsHandoff?.transaction ?? null,
+    smsAutofill,
+  );
 
   const [attachedSmsBody, setAttachedSmsBody] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -336,6 +353,22 @@ export default function NewTransactionScreen() {
         );
         markCandidateAdded(smsCandidate.fingerprint);
         transactionId = created.id;
+        // features/smsAutofill — train from final labels (raw body for signal).
+        try {
+          await recordSmsAutofillFromSave(
+            db,
+            userId,
+            smsCandidate.body,
+            {
+              categoryId: input.categoryId ?? null,
+              subcategoryId: input.subcategoryId ?? null,
+              payeeId: input.payeeId ?? null,
+            },
+            { transactionId: created.id },
+          );
+        } catch {
+          // Non-fatal: transaction already saved.
+        }
       } else {
         const created = await createTransaction(db, userId, input);
         transactionId = created.id;
@@ -385,7 +418,7 @@ export default function NewTransactionScreen() {
     return <View style={styles.enterShell} />;
   }
 
-  if (loading || catchUpLoading) {
+  if (loading || catchUpLoading || (isSmsAdd && !smsAutofillReady)) {
     return (
       <Screen contentStyle={styles.screenFlush}>
         <View style={styles.center}>
@@ -463,6 +496,12 @@ export default function NewTransactionScreen() {
         attachedSmsBody={attachedSmsBody}
         onRemoveSms={() => setAttachedSmsBody(null)}
         initialAmountBlank={isSmsAdd && smsCandidate?.amountMinor == null}
+        guidedEntry={resolveGuidedEntryMode({
+          isSmsAdd,
+          isCopy,
+          isCatchUpEdit,
+          hasLinkedTo: Boolean(linkedTo),
+        })}
         onSubmit={handleSubmit}
         onCancel={() => router.back()}
       />

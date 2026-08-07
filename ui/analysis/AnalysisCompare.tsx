@@ -5,9 +5,17 @@ import { formatMoneyMinor, type AmountDisplayFormat } from '@/domain/money';
 import { AppPressable } from '@/ui/components/AppPressable';
 import { MoneyText } from '@/ui/components/MoneyText';
 import { Subtext } from '@/ui/components/Subtext';
-import { colors, fonts, fontSize, moneyFlow, radii, space } from '@/ui/theme/tokens';
+import {
+  colors,
+  fonts,
+  fontSize,
+  moneyFlow,
+  radii,
+  space,
+} from '@/ui/theme/tokens';
 
 import { AnalysisChartCard } from './AnalysisChartCard';
+import { analysisPanelStyles } from './analysisPanelStyles';
 
 type Props = {
   compareRows: CompareRow[];
@@ -62,14 +70,17 @@ export function AnalysisCompare({
   const p2 = periods[compareB];
 
   return (
-    <View style={styles.container}>
-      <Subtext>
-        Pick two periods from the last {window.periodCount}. Side-by-side amounts, then the
-        difference (P1 − P2).
-      </Subtext>
+    <View style={analysisPanelStyles.reportBody}>
+      <View>
+        <Text style={analysisPanelStyles.sectionTitle}>Compare periods</Text>
+        <Subtext style={analysisPanelStyles.sectionSub}>
+          Pick two periods from the last {window.periodCount}. Side-by-side amounts,
+          then the difference (P1 − P2).
+        </Subtext>
+      </View>
 
-      {/* Period pickers in a card */}
-      <AnalysisChartCard title="Compare periods" subtitle="Choose Period 1 and Period 2">
+      {/* Period pickers — same panel chrome as other reports */}
+      <AnalysisChartCard title="Periods" subtitle="Choose Period 1 and Period 2">
         <View style={styles.pickerRow}>
           <View style={styles.pickerCol}>
             <Text style={styles.pickerLabel}>Period 1</Text>
@@ -252,7 +263,6 @@ export function AnalysisCompare({
 }
 
 const styles = StyleSheet.create({
-  container: { paddingTop: space[4], gap: space[12] },
   pickerRow: { flexDirection: 'row', gap: space[10] },
   pickerCol: { flex: 1, gap: space[4] },
   pickerLabel: {
@@ -265,14 +275,14 @@ const styles = StyleSheet.create({
   pickerChip: {
     paddingHorizontal: space[10],
     paddingVertical: space[6],
-    borderRadius: radii.pill,
-    borderWidth: 1,
+    borderRadius: radii.sm,
+    borderWidth: 1.5,
     borderColor: colors.strokeStrong,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.background,
   },
   pickerChipOn: {
     backgroundColor: colors.primarySoft,
-    borderColor: colors.primaryGlow,
+    borderColor: 'rgba(28, 108, 255, 0.45)',
   },
   pickerChipLabel: {
     fontFamily: fonts.semibold,
@@ -337,7 +347,7 @@ const styles = StyleSheet.create({
   },
   dualBars: { gap: 3 },
   dualTrack: {
-    height: 6,
+    height: 4,
     borderRadius: radii.pill,
     backgroundColor: colors.stroke,
     overflow: 'hidden',

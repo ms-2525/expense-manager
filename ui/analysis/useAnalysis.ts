@@ -8,11 +8,10 @@ import {
   buildCompareRows,
   buildNameFieldRankings,
   buildTagRankings,
-  buildTopCategoryRankings,
-  buildTopChanges,
   buildTopSpends,
   buildTransferList,
   buildTrendSeries,
+  hubCategoryRowsFromMatrix,
   ANALYSIS_PERIOD_OFFSET_MAX,
   clampAnalysisPeriodCount,
   clampAnalysisPeriodOffset,
@@ -23,23 +22,18 @@ import {
   todayIsoLocal,
   type AnalysisGrain,
   type AnalysisWindow,
+  type HubCategoryRow,
 } from '@/domain/analysis';
 import { DEFAULT_AMOUNT_DISPLAY_FORMAT, type AmountDisplayFormat } from '@/domain/money';
 import { DEFAULT_FY_START_MONTH } from '@/domain/dates';
 import { listAnalysisLines, listAccounts, openAppDatabase, type Account } from '@/storage/local';
 import { getUserProfile } from '@/storage/local/profile';
 import { useDataMode } from '@/storage/mode/DataModeContext';
-import type { AnalysisLine, AnalysisTotals } from '@/domain/analysis/lines';
+import type { AnalysisLine } from '@/domain/analysis/lines';
 
-import {
-  ANALYSIS_REPORTS,
-  type AnalysisReportId,
-} from './analysisReports';
+import type { AnalysisReportId } from './analysisReports';
 
 export const GRAINS: AnalysisGrain[] = ['day', 'week', 'month', 'quarter', 'year'];
-
-/** @deprecated Prefer ANALYSIS_REPORTS from analysisReports. */
-export const REPORT_GALLERY = ANALYSIS_REPORTS;
 
 export type { AnalysisReportId };
 export type AnalysisScreen = 'overview' | 'report' | 'account-cats';
@@ -319,10 +313,6 @@ export function useAnalysis(options?: UseAnalysisOptions) {
     setState((s) => ({ ...s, flow, matrixCategoryId: null }));
   }, []);
 
-  const setTypeFilter = useCallback((tf: AnalysisState['typeFilter']) => {
-    setState((s) => ({ ...s, typeFilter: tf }));
-  }, []);
-
   const setCompare = useCallback((a: number, b: number) => {
     setState((s) => ({ ...s, compareA: a, compareB: b }));
   }, []);
@@ -351,15 +341,7 @@ export function useAnalysis(options?: UseAnalysisOptions) {
     return scopedLines;
   }, [data.lines, scopedLines, state.screen, state.focusAccountId]);
 
-  const overviewTotals = useMemo((): AnalysisTotals => {
-    const latestPeriod = data.window.periods[0];
-    if (!latestPeriod) return computeTransferTotals([], state.accountId);
-    const periodLines = scopedLines.filter(
-      (l) => l.transactionDate >= latestPeriod.startIso && l.transactionDate <= latestPeriod.endIso,
-    );
-    return computeTransferTotals(periodLines, state.accountId);
-  }, [scopedLines, data.window, state.accountId]);
-
+  /** Per-account I/E/T for the Accounts report (newest period). */
   const accountTotals = useMemo(() => {
     const latestPeriod = data.window.periods[0];
     if (!latestPeriod) {
@@ -379,25 +361,8 @@ export function useAnalysis(options?: UseAnalysisOptions) {
     });
   }, [data.accounts, data.lines, data.window]);
 
-  /** Category ranking flow from Overview type chips. Transfer → empty (no categories). */
-  const rankingFlow = useMemo((): 'expense' | 'income' | null => {
-    if (state.typeFilter === 'transfer') return null;
-    if (state.typeFilter === 'income') return 'income';
-    return 'expense'; // ie + expense
-  }, [state.typeFilter]);
-
-  const topCategories = useMemo(() => {
-    if (!rankingFlow || !data.window.periods[0]) return [];
-    return buildTopCategoryRankings(scopedLines, data.window.periods[0], rankingFlow);
-  }, [scopedLines, data.window, rankingFlow]);
-
-  const topChanges = useMemo(() => {
-    if (!rankingFlow) return [];
-    return buildTopChanges(scopedLines, data.window, rankingFlow);
-  }, [scopedLines, data.window, rankingFlow]);
-
   /**
-   * Shared category filter options (I/E only) for Categories matrix + calendar.
+   * Category filter options (I/E only) for Categories matrix + calendar.
    * Sorted A→Z; includes any category present in the scoped account lines.
    */
   const categoryFilterOptions = useMemo((): MatrixCategoryOption[] => {
@@ -418,9 +383,6 @@ export function useAnalysis(options?: UseAnalysisOptions) {
     );
   }, [scopedLines]);
 
-  /** @deprecated Prefer categoryFilterOptions — same list for matrix + calendar. */
-  const matrixCategoryOptions = categoryFilterOptions;
-
   /** Full matrix before category filter. */
   const matrixAll = useMemo(() => {
     return buildCategoryMatrix(matrixLines, data.window, state.flow);
@@ -430,6 +392,14 @@ export function useAnalysis(options?: UseAnalysisOptions) {
     if (!state.matrixCategoryId) return matrixAll;
     return matrixAll.filter((r) => r.categoryId === state.matrixCategoryId);
   }, [matrixAll, state.matrixCategoryId]);
+
+  /**
+   * Hub top-categories tree — newest period only, largest → smallest,
+   * with expandable subcats (shared by overview + “View all” screen).
+   */
+  const hubCategories = useMemo((): HubCategoryRow[] => {
+    return hubCategoryRowsFromMatrix(matrixAll);
+  }, [matrixAll]);
 
   const trendSeries = useMemo(() => {
     return buildTrendSeries(scopedLines, data.window, state.accountId);
@@ -495,16 +465,12 @@ export function useAnalysis(options?: UseAnalysisOptions) {
     setMatrixCategoryId,
     setAccount,
     setFlow,
-    setTypeFilter,
     setCompare,
     stepCalMonth,
     scopedLines,
-    overviewTotals,
     accountTotals,
-    topCategories,
-    topChanges,
+    hubCategories,
     matrix,
-    matrixCategoryOptions,
     categoryFilterOptions,
     calendarLines,
     trendSeries,
@@ -513,7 +479,6 @@ export function useAnalysis(options?: UseAnalysisOptions) {
     rankedByField,
     topSpends,
     transferList,
-    rankingFlow,
     windowRangeLabel,
     canStepPeriodForward,
     canStepPeriodBack,

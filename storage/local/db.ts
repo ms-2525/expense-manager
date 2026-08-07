@@ -17,6 +17,7 @@ import { newId } from './ids';
 import { DATABASE_NAME, getCreateStatements, SCHEMA_VERSION } from './schema';
 import { buildSeedPlan } from './seed';
 import { ensureSmsHelperStore } from './smsHelper';
+import { getSmsAutofillCreateStatements } from '@/features/smsAutofill/storage/tables';
 
 export type { AppDatabase } from './dbWrite';
 export { runDbWrite, withDbTransaction } from './dbWrite';
@@ -217,12 +218,34 @@ async function runMigrations(db: AppDatabase): Promise<void> {
     version = 22;
   }
 
+  if (version < 23) {
+    // SMS autofill learning tables (features/smsAutofill).
+    await migrateSmsAutofillTables(db);
+    version = 23;
+  }
+
+  if (version < 24) {
+    // Observations linked to transaction_id for edit/correction upserts.
+    await migrateSmsAutofillTables(db);
+    version = 24;
+  }
+
   if (!row || row.version < SCHEMA_VERSION) {
     await db.runAsync(
       'INSERT OR REPLACE INTO schema_migrations (version, applied_at) VALUES (?, ?)',
       SCHEMA_VERSION,
       new Date().toISOString(),
     );
+  }
+}
+
+/**
+ * v23: SMS autofill settings + observation memory (discardable feature).
+ * CREATE IF NOT EXISTS — safe if already present from a fresh install.
+ */
+async function migrateSmsAutofillTables(db: AppDatabase): Promise<void> {
+  for (const sql of getSmsAutofillCreateStatements()) {
+    await db.execAsync(sql);
   }
 }
 

@@ -1,5 +1,6 @@
 /**
  * Full-screen catch-up modal (PRD §13.5 / ticket 10).
+ * Opened only from Home / Settings → Recurring — not on cold start.
  * Native stack header (circular back) like SMS inbox / other detail screens.
  * Global card + SMS-style attached row actions per candidate.
  */
@@ -50,7 +51,6 @@ import {
   type PaymentMode,
   type Subcategory,
 } from '@/storage/local';
-import { deferCatchUpPrompt } from '@/storage/local/recurringCatchUpPrompt';
 import { getUserProfile } from '@/storage/local/profile';
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import { HeaderBackButton } from '@/ui/components/AppHeader';
@@ -394,12 +394,9 @@ export default function RecurringCatchUpScreen() {
   }
 
   const leaveModal = useCallback(() => {
-    // Back / leave defers unresolved rows (no Accept or Cancel writes).
-    // Persist fingerprint so app reload does not re-open the same list.
-    void deferCatchUpPrompt(candidates);
     if (router.canGoBack()) router.back();
     else router.replace('/(tabs)' as Href);
-  }, [router, candidates]);
+  }, [router]);
 
   const headerSubtitle = useMemo(() => {
     if (loading) return 'Loading…';

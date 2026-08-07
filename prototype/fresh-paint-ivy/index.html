@@ -1,0 +1,1562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PROTOTYPE — Fresh paint (Ivy-inspired) · 10 screens</title>
+  <!--
+    THROWAWAY PROTOTYPE — not production.
+    Question: Does an Ivy Wallet–style chrome work for our feature set?
+    Open this file in a browser. Click the rail or in-phone links to switch screens.
+  -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      /* Ivy-inspired light skin */
+      --ivy-bg: #f3f2f8;
+      --ivy-bg-2: #ebe9f4;
+      --ivy-card: #ffffff;
+      --ivy-ink: #1b1b24;
+      --ivy-ink-soft: #5c5a6e;
+      --ivy-muted: #8b889c;
+      --ivy-line: rgba(27, 27, 36, 0.08);
+      --ivy-purple: #7a5af8;
+      --ivy-purple-2: #9b7cff;
+      --ivy-purple-soft: rgba(122, 90, 248, 0.12);
+      --ivy-green: #14b87a;
+      --ivy-green-soft: rgba(20, 184, 122, 0.12);
+      --ivy-red: #ef5b6b;
+      --ivy-red-soft: rgba(239, 91, 107, 0.12);
+      --ivy-orange: #f5a524;
+      --ivy-blue: #3d8bfd;
+      --ivy-radius: 20px;
+      --ivy-radius-sm: 14px;
+      --ivy-pill: 999px;
+      --font: "Plus Jakarta Sans", system-ui, sans-serif;
+      --shadow: 0 8px 28px rgba(40, 30, 80, 0.08);
+      --shadow-fab: 0 10px 28px rgba(122, 90, 248, 0.38);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font);
+      background:
+        radial-gradient(900px 480px at 0% 0%, #ddd6ff 0%, transparent 50%),
+        radial-gradient(700px 400px at 100% 10%, #f3e8ff 0%, transparent 45%),
+        #eceaf6;
+      color: var(--ivy-ink);
+      min-height: 100vh;
+      padding: 20px 16px 48px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .banner {
+      max-width: 1120px;
+      margin: 0 auto 14px;
+      padding: 12px 16px;
+      border-radius: 14px;
+      background: linear-gradient(90deg, #2a1840, #1a1230);
+      border: 1px solid rgba(155, 124, 255, 0.45);
+      color: #e8dcff;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .banner strong { color: #fff; }
+
+    h1 {
+      max-width: 1120px;
+      margin: 0 auto 4px;
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+    }
+    .sub {
+      max-width: 1120px;
+      margin: 0 auto 20px;
+      color: var(--ivy-ink-soft);
+      font-size: 14px;
+      line-height: 1.55;
+    }
+    .sub em { font-style: normal; font-weight: 700; color: var(--ivy-ink); }
+
+    .layout {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      gap: 28px;
+      align-items: start;
+    }
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; justify-items: center; }
+      .rail { width: 100%; max-width: 390px; }
+    }
+
+    .rail {
+      background: rgba(255,255,255,0.72);
+      border: 1px solid rgba(122, 90, 248, 0.14);
+      border-radius: 20px;
+      padding: 14px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(10px);
+      position: sticky;
+      top: 16px;
+    }
+    .rail h2 {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--ivy-muted);
+      margin: 4px 8px 10px;
+      font-weight: 700;
+    }
+    .rail button {
+      width: 100%;
+      text-align: left;
+      border: 0;
+      background: transparent;
+      padding: 11px 12px;
+      border-radius: 12px;
+      font: inherit;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--ivy-ink-soft);
+      cursor: pointer;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 2px;
+    }
+    .rail button span.num {
+      width: 22px; height: 22px; border-radius: 8px;
+      background: var(--ivy-bg-2); color: var(--ivy-muted);
+      display: grid; place-items: center;
+      font-size: 11px; font-weight: 800;
+      flex-shrink: 0;
+    }
+    .rail button.active {
+      background: var(--ivy-purple-soft);
+      color: var(--ivy-purple);
+    }
+    .rail button.active span.num {
+      background: var(--ivy-purple);
+      color: #fff;
+    }
+    .rail .hint {
+      margin: 12px 8px 4px;
+      font-size: 12px;
+      color: var(--ivy-muted);
+      line-height: 1.45;
+    }
+
+    .phone-wrap { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+    .phone-label {
+      font-size: 13px; font-weight: 700; color: var(--ivy-ink-soft);
+    }
+    .phone {
+      width: 390px;
+      height: 820px;
+      background: var(--ivy-bg);
+      border-radius: 42px;
+      border: 3px solid #d8d4ea;
+      box-shadow:
+        0 30px 90px rgba(60, 40, 120, 0.18),
+        inset 0 1px 0 rgba(255,255,255,0.9);
+      overflow: hidden;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .status {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 22px 4px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ivy-ink);
+      flex-shrink: 0;
+    }
+    .status .dots { letter-spacing: 2px; opacity: 0.55; }
+
+    .screen {
+      display: none;
+      flex: 1;
+      min-height: 0;
+      flex-direction: column;
+      position: relative;
+    }
+    .screen.active { display: flex; }
+
+    .scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0 16px 100px;
+      scrollbar-width: thin;
+    }
+    .scroll::-webkit-scrollbar { width: 4px; }
+    .scroll::-webkit-scrollbar-thumb { background: #d0cce0; border-radius: 4px; }
+
+    /* —— shared chrome —— */
+    .top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 6px 0 10px;
+    }
+    .icon-btn {
+      width: 40px; height: 40px;
+      border-radius: 14px;
+      border: 0;
+      background: var(--ivy-card);
+      box-shadow: var(--shadow);
+      display: grid; place-items: center;
+      cursor: pointer;
+      font-size: 16px;
+      color: var(--ivy-ink);
+      flex-shrink: 0;
+    }
+    .icon-btn.ghost {
+      background: transparent;
+      box-shadow: none;
+      font-size: 20px;
+      color: var(--ivy-purple);
+    }
+    .title-block { flex: 1; min-width: 0; }
+    .eyebrow {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--ivy-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .screen-title {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+    }
+    .screen-title.sm { font-size: 17px; }
+
+    .card {
+      background: var(--ivy-card);
+      border-radius: var(--ivy-radius);
+      box-shadow: var(--shadow);
+      padding: 16px;
+    }
+    .card + .card { margin-top: 12px; }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: var(--ivy-pill);
+      font-size: 12px;
+      font-weight: 700;
+      background: var(--ivy-purple-soft);
+      color: var(--ivy-purple);
+    }
+    .pill.green { background: var(--ivy-green-soft); color: var(--ivy-green); }
+    .pill.red { background: var(--ivy-red-soft); color: var(--ivy-red); }
+    .pill.muted { background: var(--ivy-bg-2); color: var(--ivy-ink-soft); }
+    .pill.outline {
+      background: transparent;
+      border: 1.5px solid var(--ivy-line);
+      color: var(--ivy-ink-soft);
+    }
+
+    .chip-row {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 2px 0 4px;
+      scrollbar-width: none;
+    }
+    .chip-row::-webkit-scrollbar { display: none; }
+
+    .section-label {
+      margin: 18px 2px 10px;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--ivy-ink);
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+    }
+    .section-label a, .section-label button.link {
+      border: 0; background: none; font: inherit;
+      font-size: 12px; font-weight: 700;
+      color: var(--ivy-purple); cursor: pointer;
+    }
+
+    .money { font-variant-numeric: tabular-nums; font-weight: 800; letter-spacing: -0.02em; }
+    .money.pos { color: var(--ivy-green); }
+    .money.neg { color: var(--ivy-red); }
+    .money.neu { color: var(--ivy-ink); }
+
+    /* Bottom tabs */
+    .tabbar {
+      position: absolute;
+      left: 14px; right: 14px; bottom: 14px;
+      height: 64px;
+      background: rgba(255,255,255,0.94);
+      border-radius: 22px;
+      box-shadow: 0 10px 30px rgba(40, 30, 80, 0.12);
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      align-items: center;
+      padding: 0 4px;
+      z-index: 5;
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255,255,255,0.8);
+    }
+    .tab {
+      border: 0; background: transparent;
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+      font: inherit; font-size: 10px; font-weight: 700;
+      color: var(--ivy-muted); cursor: pointer; padding: 8px 0;
+    }
+    .tab .glyph { font-size: 18px; line-height: 1; }
+    .tab.active { color: var(--ivy-purple); }
+
+    .fab {
+      position: absolute;
+      right: 22px; bottom: 92px;
+      width: 58px; height: 58px;
+      border-radius: 50%;
+      border: 0;
+      background: linear-gradient(145deg, var(--ivy-purple-2), var(--ivy-purple));
+      color: #fff;
+      font-size: 28px;
+      font-weight: 400;
+      box-shadow: var(--shadow-fab);
+      cursor: pointer;
+      z-index: 6;
+      display: grid; place-items: center;
+      line-height: 1;
+    }
+
+    /* —— HOME —— */
+    .balance-hero {
+      text-align: center;
+      padding: 8px 8px 4px;
+    }
+    .balance-hero .label {
+      font-size: 13px; font-weight: 600; color: var(--ivy-muted);
+    }
+    .balance-hero .amount {
+      font-size: 36px; font-weight: 800; letter-spacing: -0.04em;
+      margin: 4px 0 6px; color: var(--ivy-ink);
+    }
+    .balance-hero .period {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 13px; font-weight: 700; color: var(--ivy-purple);
+      background: var(--ivy-purple-soft);
+      padding: 6px 12px; border-radius: var(--ivy-pill);
+      border: 0; cursor: pointer; font-family: inherit;
+    }
+    .io-row {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+      margin-top: 14px;
+    }
+    .io-card {
+      background: var(--ivy-card);
+      border-radius: 18px;
+      padding: 14px;
+      box-shadow: var(--shadow);
+    }
+    .io-card .k { font-size: 12px; font-weight: 700; color: var(--ivy-muted); margin-bottom: 4px; }
+    .io-card .v { font-size: 18px; font-weight: 800; }
+    .io-card.income .v { color: var(--ivy-green); }
+    .io-card.expense .v { color: var(--ivy-red); }
+
+    .acct-scroll {
+      display: flex; gap: 10px; overflow-x: auto;
+      padding: 2px 2px 6px; scrollbar-width: none;
+    }
+    .acct-scroll::-webkit-scrollbar { display: none; }
+    .acct-card {
+      min-width: 148px;
+      border-radius: 18px;
+      padding: 14px;
+      color: #fff;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(40,30,80,0.12);
+      border: 0; text-align: left; font: inherit;
+    }
+    .acct-card .emoji { font-size: 22px; margin-bottom: 10px; display: block; }
+    .acct-card .name { font-size: 13px; font-weight: 700; opacity: 0.95; }
+    .acct-card .bal { font-size: 16px; font-weight: 800; margin-top: 4px; }
+
+    .txn-row {
+      display: flex; align-items: center; gap: 12px;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--ivy-line);
+      cursor: pointer;
+      background: transparent; border-left: 0; border-right: 0; border-top: 0;
+      width: 100%; text-align: left; font: inherit; color: inherit;
+    }
+    .txn-row:last-child { border-bottom: 0; }
+    .cat-orb {
+      width: 44px; height: 44px; border-radius: 16px;
+      display: grid; place-items: center;
+      font-size: 20px; flex-shrink: 0;
+    }
+    .txn-mid { flex: 1; min-width: 0; }
+    .txn-mid .t { font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .txn-mid .s { font-size: 12px; color: var(--ivy-muted); font-weight: 500; margin-top: 2px; }
+    .txn-amt { text-align: right; font-size: 14px; font-weight: 800; flex-shrink: 0; }
+
+    .day-head {
+      font-size: 12px; font-weight: 800; color: var(--ivy-muted);
+      margin: 14px 2px 4px; text-transform: uppercase; letter-spacing: 0.04em;
+    }
+
+    /* —— Month hub —— */
+    .hub-stats {
+      display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px;
+      margin-top: 12px;
+    }
+    .hub-stat {
+      background: var(--ivy-card); border-radius: 16px; padding: 12px 10px;
+      box-shadow: var(--shadow); text-align: center;
+    }
+    .hub-stat .k { font-size: 11px; font-weight: 700; color: var(--ivy-muted); }
+    .hub-stat .v { font-size: 14px; font-weight: 800; margin-top: 4px; }
+
+    .month-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+    }
+    .month-tile {
+      background: var(--ivy-card);
+      border-radius: 18px;
+      padding: 14px;
+      box-shadow: var(--shadow);
+      border: 0; text-align: left; font: inherit; cursor: pointer;
+      color: inherit;
+    }
+    .month-tile.current {
+      outline: 2px solid var(--ivy-purple);
+      outline-offset: 0;
+    }
+    .month-tile .m { font-size: 15px; font-weight: 800; }
+    .month-tile .y { font-size: 11px; color: var(--ivy-muted); font-weight: 600; }
+    .month-tile .close {
+      margin-top: 10px; font-size: 14px; font-weight: 800;
+    }
+    .month-tile .delta {
+      font-size: 11px; font-weight: 700; margin-top: 2px;
+    }
+
+    /* —— Forms —— */
+    .type-switch {
+      display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px;
+      background: var(--ivy-bg-2);
+      padding: 5px; border-radius: 16px; margin-bottom: 14px;
+    }
+    .type-switch button {
+      border: 0; background: transparent; border-radius: 12px;
+      padding: 10px 6px; font: inherit; font-size: 13px; font-weight: 800;
+      color: var(--ivy-ink-soft); cursor: pointer;
+    }
+    .type-switch button.on-expense { background: #fff; color: var(--ivy-red); box-shadow: var(--shadow); }
+    .type-switch button.on-income { background: #fff; color: var(--ivy-green); box-shadow: var(--shadow); }
+    .type-switch button.on-transfer { background: #fff; color: var(--ivy-blue); box-shadow: var(--shadow); }
+
+    .amount-stage {
+      text-align: center;
+      padding: 18px 8px 8px;
+      margin-bottom: 8px;
+    }
+    .amount-stage .cur {
+      font-size: 18px; font-weight: 700; color: var(--ivy-muted); vertical-align: top;
+    }
+    .amount-stage .num {
+      font-size: 42px; font-weight: 800; letter-spacing: -0.04em;
+    }
+    .amount-stage.expense .num { color: var(--ivy-red); }
+    .amount-stage.income .num { color: var(--ivy-green); }
+    .amount-stage.transfer .num { color: var(--ivy-blue); }
+
+    .field {
+      background: var(--ivy-card);
+      border-radius: 16px;
+      padding: 12px 14px;
+      box-shadow: var(--shadow);
+      margin-bottom: 10px;
+      display: flex; align-items: center; gap: 12px;
+      cursor: pointer;
+    }
+    .field .ico {
+      width: 38px; height: 38px; border-radius: 12px;
+      display: grid; place-items: center; font-size: 16px; flex-shrink: 0;
+    }
+    .field .meta { flex: 1; min-width: 0; }
+    .field .meta .l { font-size: 11px; font-weight: 700; color: var(--ivy-muted); }
+    .field .meta .v { font-size: 14px; font-weight: 700; margin-top: 1px; }
+    .field .chev { color: var(--ivy-muted); font-size: 16px; }
+
+    .form-footer {
+      display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px;
+      padding: 12px 0 8px;
+    }
+    .btn {
+      border: 0; border-radius: 16px; padding: 14px;
+      font: inherit; font-size: 14px; font-weight: 800; cursor: pointer;
+    }
+    .btn.cancel { background: var(--ivy-bg-2); color: var(--ivy-ink-soft); }
+    .btn.save {
+      background: linear-gradient(145deg, var(--ivy-purple-2), var(--ivy-purple));
+      color: #fff; box-shadow: var(--shadow-fab);
+    }
+    .btn.save.green { background: linear-gradient(145deg, #2fd48f, var(--ivy-green)); box-shadow: 0 10px 24px rgba(20,184,122,0.3); }
+    .btn.save.red { background: linear-gradient(145deg, #ff7a88, var(--ivy-red)); box-shadow: 0 10px 24px rgba(239,91,107,0.3); }
+    .btn.save.blue { background: linear-gradient(145deg, #6aa8ff, var(--ivy-blue)); box-shadow: 0 10px 24px rgba(61,139,253,0.3); }
+
+    /* Search */
+    .search-box {
+      display: flex; align-items: center; gap: 10px;
+      background: var(--ivy-card);
+      border-radius: 16px;
+      padding: 12px 14px;
+      box-shadow: var(--shadow);
+      margin-bottom: 12px;
+    }
+    .search-box input {
+      border: 0; outline: 0; background: transparent;
+      font: inherit; font-size: 15px; font-weight: 600;
+      width: 100%; color: var(--ivy-ink);
+    }
+    .search-box input::placeholder { color: var(--ivy-muted); font-weight: 500; }
+
+    /* Credit card */
+    .cc-hero {
+      border-radius: 22px;
+      padding: 18px;
+      color: #fff;
+      background: linear-gradient(145deg, #5b3fd4 0%, #7a5af8 45%, #b388ff 100%);
+      box-shadow: 0 14px 36px rgba(122, 90, 248, 0.35);
+      position: relative;
+      overflow: hidden;
+    }
+    .cc-hero::after {
+      content: "";
+      position: absolute; right: -20px; top: -20px;
+      width: 120px; height: 120px; border-radius: 50%;
+      background: rgba(255,255,255,0.12);
+    }
+    .cc-hero .bank { font-size: 12px; font-weight: 700; opacity: 0.9; }
+    .cc-hero .name { font-size: 18px; font-weight: 800; margin: 6px 0 16px; }
+    .cc-hero .row { display: flex; justify-content: space-between; gap: 10px; }
+    .cc-hero .k { font-size: 11px; opacity: 0.8; font-weight: 600; }
+    .cc-hero .v { font-size: 16px; font-weight: 800; margin-top: 2px; }
+
+    .progress {
+      height: 8px; border-radius: 99px; background: var(--ivy-bg-2); overflow: hidden; margin-top: 8px;
+    }
+    .progress > i {
+      display: block; height: 100%; border-radius: 99px;
+      background: linear-gradient(90deg, var(--ivy-purple), #c4b0ff);
+    }
+
+    .stat-list .row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 12px 0; border-bottom: 1px solid var(--ivy-line);
+      font-size: 13.5px;
+    }
+    .stat-list .row:last-child { border-bottom: 0; }
+    .stat-list .k { color: var(--ivy-ink-soft); font-weight: 600; }
+    .stat-list .v { font-weight: 800; }
+
+    /* Settings */
+    .settings-group { margin-bottom: 16px; }
+    .settings-group .g-label {
+      font-size: 11px; font-weight: 800; color: var(--ivy-muted);
+      text-transform: uppercase; letter-spacing: 0.06em;
+      margin: 0 4px 8px;
+    }
+    .settings-list {
+      background: var(--ivy-card);
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .settings-row {
+      display: flex; align-items: center; gap: 12px;
+      padding: 14px 14px;
+      border-bottom: 1px solid var(--ivy-line);
+      cursor: pointer; background: transparent; border-left: 0; border-right: 0; border-top: 0;
+      width: 100%; text-align: left; font: inherit; color: inherit;
+    }
+    .settings-row:last-child { border-bottom: 0; }
+    .settings-row .orb {
+      width: 36px; height: 36px; border-radius: 12px;
+      display: grid; place-items: center; font-size: 16px; flex-shrink: 0;
+    }
+    .settings-row .txt { flex: 1; font-size: 14px; font-weight: 700; }
+    .settings-row .subtxt { font-size: 11px; color: var(--ivy-muted); font-weight: 500; margin-top: 1px; }
+    .settings-row .chev { color: var(--ivy-muted); }
+
+    .filter-bar {
+      display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px;
+    }
+
+    .empty-mini {
+      text-align: center; padding: 28px 12px; color: var(--ivy-muted);
+      font-size: 13px; font-weight: 600;
+    }
+
+    .linkish { color: var(--ivy-purple); font-weight: 700; cursor: pointer; border: 0; background: none; font: inherit; }
+  </style>
+</head>
+<body>
+  <div class="banner">
+    <strong>PROTOTYPE — throwaway.</strong>
+    Fresh coat of paint inspired by <em>Ivy Wallet</em> (light + purple chrome).
+    Features are yours (accounts, months, CC, search, settings) — only look &amp; layout change.
+    Not production code.
+  </div>
+
+  <h1>Fresh paint · Ivy-inspired · 10 screens</h1>
+  <p class="sub">
+    Open in a browser. Use the left rail or in-phone taps.
+    <em>Question:</em> does this chrome feel right before we wire tokens in the app?
+  </p>
+
+  <div class="layout">
+    <aside class="rail" id="rail">
+      <h2>Screens</h2>
+      <!-- filled by JS -->
+      <p class="hint">In-phone: Home tabs, account cards, FAB, month tiles, and back arrows also navigate.</p>
+    </aside>
+
+    <div class="phone-wrap">
+      <div class="phone-label" id="phoneLabel">1 · Home</div>
+      <div class="phone" id="phone">
+        <div class="status">
+          <span>9:41</span>
+          <span class="dots">●●● ▉</span>
+        </div>
+
+        <!-- ========== 1 HOME ========== -->
+        <section class="screen active" data-screen="home" aria-label="Home">
+          <div class="scroll">
+            <div class="top-row">
+              <div class="title-block">
+                <div class="eyebrow">Expense Manager</div>
+                <div class="screen-title">Overview</div>
+              </div>
+              <button class="icon-btn" type="button" title="SMS" onclick="go('global')">💬</button>
+              <button class="icon-btn" type="button" title="Search" onclick="go('search')">🔍</button>
+            </div>
+
+            <div class="balance-hero">
+              <div class="label">Total balance</div>
+              <div class="amount money">₹4,82,350</div>
+              <button class="period" type="button">◀ Aug 2026 ▶</button>
+            </div>
+
+            <div class="io-row">
+              <div class="io-card income">
+                <div class="k">Income</div>
+                <div class="v money">+₹1,20,000</div>
+              </div>
+              <div class="io-card expense">
+                <div class="k">Expense</div>
+                <div class="v money">−₹64,280</div>
+              </div>
+            </div>
+
+            <div class="section-label">
+              Accounts
+              <button class="link" type="button" onclick="go('settings')">Manage</button>
+            </div>
+            <div class="acct-scroll">
+              <button class="acct-card" type="button" style="background:linear-gradient(145deg,#3d8bfd,#1a5fd4)" onclick="go('month-hub')">
+                <span class="emoji">🏦</span>
+                <span class="name">HDFC Savings</span>
+                <span class="bal">₹2,14,500</span>
+              </button>
+              <button class="acct-card" type="button" style="background:linear-gradient(145deg,#7a5af8,#5b3fd4)" onclick="go('credit-card')">
+                <span class="emoji">💳</span>
+                <span class="name">Axis Ace</span>
+                <span class="bal">−₹38,420</span>
+              </button>
+              <button class="acct-card" type="button" style="background:linear-gradient(145deg,#14b87a,#0d8a5a)" onclick="go('month-hub')">
+                <span class="emoji">💵</span>
+                <span class="name">Cash</span>
+                <span class="bal">₹12,450</span>
+              </button>
+              <button class="acct-card" type="button" style="background:linear-gradient(145deg,#f5a524,#d4840a)" onclick="go('month-hub')">
+                <span class="emoji">📈</span>
+                <span class="name">Groww</span>
+                <span class="bal">₹2,93,820</span>
+              </button>
+            </div>
+
+            <div class="section-label">
+              Recent
+              <button class="link" type="button" onclick="go('global')">See all</button>
+            </div>
+            <div class="card" style="padding: 4px 14px;">
+              <button class="txn-row" type="button">
+                <div class="cat-orb" style="background:#ffe4e8">🛒</div>
+                <div class="txn-mid">
+                  <div class="t">BigBasket groceries</div>
+                  <div class="s">HDFC · Food</div>
+                </div>
+                <div class="txn-amt money neg">−₹2,480</div>
+              </button>
+              <button class="txn-row" type="button">
+                <div class="cat-orb" style="background:#e4f8ef">💰</div>
+                <div class="txn-mid">
+                  <div class="t">Salary · ACME</div>
+                  <div class="s">HDFC · Income</div>
+                </div>
+                <div class="txn-amt money pos">+₹1,20,000</div>
+              </button>
+              <button class="txn-row" type="button">
+                <div class="cat-orb" style="background:#ebe4ff">⛽</div>
+                <div class="txn-mid">
+                  <div class="t">Indian Oil</div>
+                  <div class="s">Axis Ace · Transport</div>
+                </div>
+                <div class="txn-amt money neg">−₹3,200</div>
+              </button>
+              <button class="txn-row" type="button">
+                <div class="cat-orb" style="background:#e4f0ff">🔁</div>
+                <div class="txn-mid">
+                  <div class="t">To Cash wallet</div>
+                  <div class="s">Transfer</div>
+                </div>
+                <div class="txn-amt money neu">₹5,000</div>
+              </button>
+            </div>
+          </div>
+
+          <button class="fab" type="button" onclick="go('txn-expense')" title="New transaction">+</button>
+          <nav class="tabbar">
+            <button class="tab active" type="button" onclick="go('home')"><span class="glyph">⌂</span>Home</button>
+            <button class="tab" type="button" onclick="go('global')"><span class="glyph">☰</span>Txns</button>
+            <button class="tab" type="button" onclick="go('txn-expense')"><span class="glyph">＋</span>Add</button>
+            <button class="tab" type="button" onclick="go('credit-card')"><span class="glyph">▣</span>Cards</button>
+            <button class="tab" type="button" onclick="go('settings')"><span class="glyph">⚙</span>More</button>
+          </nav>
+        </section>
+
+        <!-- ========== 2 ACCOUNT MONTH HUB ========== -->
+        <section class="screen" data-screen="month-hub" aria-label="Account month hub">
+          <div class="scroll">
+            <div class="top-row">
+              <button class="icon-btn ghost" type="button" onclick="go('home')">‹</button>
+              <div class="title-block">
+                <div class="eyebrow">Bank account</div>
+                <div class="screen-title sm">HDFC Savings</div>
+              </div>
+              <button class="icon-btn" type="button">📝</button>
+            </div>
+
+            <div class="card" style="background:linear-gradient(145deg,#3d8bfd,#1a5fd4);color:#fff;box-shadow:0 12px 32px rgba(61,139,253,0.28)">
+              <div style="font-size:12px;font-weight:700;opacity:.9">Current balance</div>
+              <div style="font-size:28px;font-weight:800;margin:4px 0 12px" class="money">₹2,14,500</div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <span class="pill" style="background:rgba(255,255,255,.18);color:#fff">🏦 Bank</span>
+                <span class="pill" style="background:rgba(255,255,255,.18);color:#fff">INR</span>
+              </div>
+            </div>
+
+            <div class="hub-stats">
+              <div class="hub-stat">
+                <div class="k">This month in</div>
+                <div class="v money pos">+₹1.2L</div>
+              </div>
+              <div class="hub-stat">
+                <div class="k">This month out</div>
+                <div class="v money neg">−₹42k</div>
+              </div>
+              <div class="hub-stat">
+                <div class="k">Net</div>
+                <div class="v money pos">+₹78k</div>
+              </div>
+            </div>
+
+            <div class="section-label">
+              Months
+              <span style="font-size:11px;color:var(--ivy-muted);font-weight:600">Tap a month</span>
+            </div>
+            <div class="month-grid">
+              <button class="month-tile current" type="button" onclick="go('month-list')">
+                <div class="m">August</div>
+                <div class="y">2026 · current</div>
+                <div class="close money">₹2,14,500</div>
+                <div class="delta money pos">+₹78,120</div>
+              </button>
+              <button class="month-tile" type="button" onclick="go('month-list')">
+                <div class="m">July</div>
+                <div class="y">2026</div>
+                <div class="close money">₹1,36,380</div>
+                <div class="delta money pos">+₹22,400</div>
+              </button>
+              <button class="month-tile" type="button" onclick="go('month-list')">
+                <div class="m">June</div>
+                <div class="y">2026</div>
+                <div class="close money">₹1,13,980</div>
+                <div class="delta money neg">−₹8,200</div>
+              </button>
+              <button class="month-tile" type="button" onclick="go('month-list')">
+                <div class="m">May</div>
+                <div class="y">2026</div>
+                <div class="close money">₹1,22,180</div>
+                <div class="delta money pos">+₹15,600</div>
+              </button>
+              <button class="month-tile" type="button" onclick="go('month-list')">
+                <div class="m">April</div>
+                <div class="y">2026</div>
+                <div class="close money">₹1,06,580</div>
+                <div class="delta money neu">₹0</div>
+              </button>
+              <button class="month-tile" type="button" onclick="go('month-list')">
+                <div class="m">March</div>
+                <div class="y">2026</div>
+                <div class="close money">₹1,06,580</div>
+                <div class="delta money pos">+₹41,000</div>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ========== 3 MONTH TRANSACTION LIST ========== -->
+        <section class="screen" data-screen="month-list" aria-label="Month transactions">
+          <div class="scroll">
+            <div class="top-row">
+              <button class="icon-btn ghost" type="button" onclick="go('month-hub')">‹</button>
+              <div class="title-block">
+                <div class="eyebrow">HDFC Savings</div>
+                <div class="screen-title sm">Aug 2026</div>
+              </div>
+              <button class="icon-btn" type="button" onclick="go('search')">🔍</button>
+            </div>
+
+            <div class="card" style="padding:14px">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <div>
+                  <div style="font-size:11px;font-weight:700;color:var(--ivy-muted)">Closing balance</div>
+                  <div class="money" style="font-size:22px">₹2,14,500</div>
+                </div>
+                <div style="text-align:right">
+                  <div class="pill green">+₹78,120 net</div>
+                </div>
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px">
+                <div style="background:var(--ivy-green-soft);border-radius:12px;padding:10px">
+                  <div style="font-size:11px;font-weight:700;color:var(--ivy-green)">In</div>
+                  <div class="money pos" style="font-size:15px">₹1,20,000</div>
+                </div>
+                <div style="background:var(--ivy-red-soft);border-radius:12px;padding:10px">
+                  <div style="font-size:11px;font-weight:700;color:var(--ivy-red)">Out</div>
+                  <div class="money neg" style="font-size:15px">₹41,880</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="filter-bar" style="margin-top:12px">
+              <span class="pill">All</span>
+              <span class="pill outline">Expense</span>
+              <span class="pill outline">Income</span>
+              <span class="pill outline">Transfer</span>
+            </div>
+
+            <div class="day-head">Today · 6 Aug</div>
+            <div class="card" style="padding:4px 14px">
+              <button class="txn-row" type="button">
+                <div class="cat-orb" style="background:#ffe4e8">🛒</div>
+                <div class="txn-mid">
+                  <div class="t">BigBasket</div>
+                  <div class="s">Food · 10:24</div>
+                </div>
+                <div class="txn-amt money neg">−₹2,480</div>
+              </button>
+              <button class="txn-row" type="button">
+                <div class="cat-orb" style="background:#e4f0ff">☕</div>
+                <div class="txn-mid">
+                  <div class="t">Starbucks</div>
+                  <div class="s">Food · 09:05</div>
+                </div>
+                <div class="txn-amt money neg">−₹420</div>
+              </button>
+            </div>
+
+            <div class="day-head">Yesterday · 5 Aug</div>
+            <div class="card" style="padding:4px 14px">
+              <button class="txn-row" type="button">
+                <div class="cat-orb" style="background:#e4f8ef">💰</div>
+                <div class="txn-mid">
+                  <div class="t">Salary · ACME</div>
+                  <div class="s">Income · 00:12</div>
+                </div>
+                <div class="txn-amt money pos">+₹1,20,000</div>
+              </button>
+              <button class="txn-row" type="button">
+                <div class="cat-orb" style="background:#ebe4ff">🏠</div>
+                <div class="txn-mid">
+                  <div class="t">Rent</div>
+                  <div class="s">Housing · 08:00</div>
+                </div>
+                <div class="txn-amt money neg">−₹28,000</div>
+              </button>
+              <button class="txn-row" type="button">
+                <div class="cat-orb" style="background:#e4f0ff">🔁</div>
+                <div class="txn-mid">
+                  <div class="t">To Cash</div>
+                  <div class="s">Transfer · 19:40</div>
+                </div>
+                <div class="txn-amt money neu">₹5,000</div>
+              </button>
+            </div>
+
+            <div class="day-head">3 Aug</div>
+            <div class="card" style="padding:4px 14px">
+              <button class="txn-row" type="button">
+                <div class="cat-orb" style="background:#fff0db">🔌</div>
+                <div class="txn-mid">
+                  <div class="t">Electricity bill</div>
+                  <div class="s">Utilities</div>
+                </div>
+                <div class="txn-amt money neg">−₹1,890</div>
+              </button>
+            </div>
+          </div>
+          <button class="fab" type="button" onclick="go('txn-expense')">+</button>
+        </section>
+
+        <!-- ========== 4 NEW TXN EXPENSE ========== -->
+        <section class="screen" data-screen="txn-expense" aria-label="New expense">
+          <div class="scroll">
+            <div class="top-row">
+              <button class="icon-btn ghost" type="button" onclick="go('home')">‹</button>
+              <div class="title-block">
+                <div class="screen-title sm">New transaction</div>
+              </div>
+              <span style="width:40px"></span>
+            </div>
+
+            <div class="type-switch">
+              <button type="button" class="on-expense" onclick="go('txn-expense')">Expense</button>
+              <button type="button" onclick="go('txn-income')">Income</button>
+              <button type="button" onclick="go('txn-transfer')">Transfer</button>
+            </div>
+
+            <div class="amount-stage expense">
+              <span class="cur">₹</span><span class="num">2,480</span>
+              <div style="margin-top:6px"><span class="pill red">Expense</span></div>
+            </div>
+
+            <div class="field">
+              <div class="ico" style="background:#e4f0ff">🏦</div>
+              <div class="meta"><div class="l">Account</div><div class="v">HDFC Savings</div></div>
+              <div class="chev">›</div>
+            </div>
+            <div class="field">
+              <div class="ico" style="background:#ffe4e8">🛒</div>
+              <div class="meta"><div class="l">Category</div><div class="v">Food · Groceries</div></div>
+              <div class="chev">›</div>
+            </div>
+            <div class="field">
+              <div class="ico" style="background:#ebe4ff">🏷</div>
+              <div class="meta"><div class="l">Payee</div><div class="v">BigBasket</div></div>
+              <div class="chev">›</div>
+            </div>
+            <div class="field">
+              <div class="ico" style="background:#e4f8ef">📅</div>
+              <div class="meta"><div class="l">Date &amp; time</div><div class="v">6 Aug 2026 · 10:24</div></div>
+              <div class="chev">›</div>
+            </div>
+            <div class="field">
+              <div class="ico" style="background:#fff0db">💳</div>
+              <div class="meta"><div class="l">Payment mode</div><div class="v">UPI</div></div>
+              <div class="chev">›</div>
+            </div>
+            <div class="field">
+              <div class="ico" style="background:#f0f0f5">📝</div>
+              <div class="meta"><div class="l">Remarks</div><div class="v" style="color:var(--ivy-muted);font-weight:500">Weekly veggies…</div></div>
+              <div class="chev">›</div>
+            </div>
+
+            <div class="form-footer">
+              <button class="btn cancel" type="button" onclick="go('home')">Cancel</button>
+              <button class="btn save red" type="button" onclick="go('home')">Save expense</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ========== 5 NEW TXN INCOME ========== -->
+        <section class="screen" data-screen="txn-income" aria-label="New income">
+          <div class="scroll">
+            <div class="top-row">
+              <button class="icon-btn ghost" type="button" onclick="go('home')">‹</button>
+              <div class="title-block">
+                <div class="screen-title sm">New transaction</div>
+              </div>
+              <span style="width:40px"></span>
+            </div>
+
+            <div class="type-switch">
+              <button type="button" onclick="go('txn-expense')">Expense</button>
+              <button type="button" class="on-income" onclick="go('txn-income')">Income</button>
+              <button type="button" onclick="go('txn-transfer')">Transfer</button>
+            </div>
+
+            <div class="amount-stage income">
+              <span class="cur">₹</span><span class="num">1,20,000</span>
+              <div style="margin-top:6px"><span class="pill green">Income</span></div>
+            </div>
+
+            <div class="field">
+              <div class="ico" style="background:#e4f0ff">🏦</div>
+              <div class="meta"><div class="l">Account</div><div class="v">HDFC Savings</div></div>
+              <div class="chev">›</div>
+            </div>
+            <div class="field">
+              <div class="ico" style="background:#e4f8ef">💰</div>
+              <div class="meta"><div class="l">Category</div><div class="v">Salary</div></div>
+              <div class="chev">›</div>
+            </div>
+            <div class="field">
+              <div class="ico" style="background:#ebe4ff">🏢</div>
+              <div class="meta"><div class="l">Payee</div><div class="v">ACME Corp</div></div>
+              <div class="chev">›</div>
+            </div>
+            <div class="field">
+              <div class="ico" style="background:#e4f8ef">📅</div>
+              <div class="meta"><div class="l">Date &amp; time</div><div class="v">5 Aug 2026 · 00:12</div></div>
+              <div class="chev">›</div>
+            </div>
+            <div class="field">
+              <div class="ico" style="background:#f0f0f5">📝</div>
+              <div class="meta"><div class="l">Remarks</div><div class="v">August payroll</div></div>
+              <div class="chev">›</div>
+            </div>
+
+            <div class="form-footer">
+              <button class="btn cancel" type="button" onclick="go('home')">Cancel</button>
+              <button class="btn save green" type="button" onclick="go('home')">Save income</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ========== 6 NEW TXN TRANSFER ========== -->
+        <section class="screen" data-screen="txn-transfer" aria-label="New transfer">
+          <div class="scroll">
+            <div class="top-row">
+              <button class="icon-btn ghost" type="button" onclick="go('home')">‹</button>
+              <div class="title-block">
+                <div class="screen-title sm">New transaction</div>
+              </div>
+              <span style="width:40px"></span>
+            </div>
+
+            <div class="type-switch">
+              <button type="button" onclick="go('txn-expense')">Expense</button>
+              <button type="button" onclick="go('txn-income')">Income</button>
+              <button type="button" class="on-transfer" onclick="go('txn-transfer')">Transfer</button>
+            </div>
+
+            <div class="amount-stage transfer">
+              <span class="cur">₹</span><span class="num">5,000</span>
+              <div style="margin-top:6px"><span class="pill" style="background:rgba(61,139,253,.12);color:var(--ivy-blue)">Transfer</span></div>
+            </div>
+
+            <div class="field">
+              <div class="ico" style="background:#e4f0ff">↑</div>
+              <div class="meta"><div class="l">From</div><div class="v">HDFC Savings</div></div>
+              <div class="chev">›</div>
+            </div>
+            <div style="text-align:center;margin:-4px 0 6px">
+              <span class="pill muted">⇅ swap</span>
+            </div>
+            <div class="field">
+              <div class="ico" style="background:#e4f8ef">↓</div>
+              <div class="meta"><div class="l">To</div><div class="v">Cash</div></div>
+              <div class="chev">›</div>
+            </div>
+            <div class="field">
+              <div class="ico" style="background:#e4f8ef">📅</div>
+              <div class="meta"><div class="l">Date &amp; time</div><div class="v">5 Aug 2026 · 19:40</div></div>
+              <div class="chev">›</div>
+            </div>
+            <div class="field">
+              <div class="ico" style="background:#f0f0f5">📝</div>
+              <div class="meta"><div class="l">Remarks</div><div class="v" style="color:var(--ivy-muted);font-weight:500">ATM cash…</div></div>
+              <div class="chev">›</div>
+            </div>
+
+            <div class="form-footer">
+              <button class="btn cancel" type="button" onclick="go('home')">Cancel</button>
+              <button class="btn save blue" type="button" onclick="go('home')">Save transfer</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ========== 7 GLOBAL TRANSACTIONS ========== -->
+        <section class="screen" data-screen="global" aria-label="Global transactions">
+          <div class="scroll">
+            <div class="top-row">
+              <div class="title-block">
+                <div class="eyebrow">All accounts</div>
+                <div class="screen-title">Transactions</div>
+              </div>
+              <button class="icon-btn" type="button" onclick="go('search')">🔍</button>
+            </div>
+
+            <div class="chip-row" style="margin-bottom:10px">
+              <span class="pill">Aug 2026</span>
+              <span class="pill outline">All types</span>
+              <span class="pill outline">All accounts</span>
+              <span class="pill outline">Filters</span>
+            </div>
+
+            <div class="card" style="padding:12px 14px;margin-bottom:12px">
+              <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;text-align:center">
+                <div>
+                  <div style="font-size:11px;font-weight:700;color:var(--ivy-muted)">In</div>
+                  <div class="money pos" style="font-size:14px">₹1.2L</div>
+                </div>
+                <div>
+                  <div style="font-size:11px;font-weight:700;color:var(--ivy-muted)">Out</div>
+                  <div class="money neg" style="font-size:14px">₹64k</div>
+                </div>
+                <div>
+                  <div style="font-size:11px;font-weight:700;color:var(--ivy-muted)">Net</div>
+                  <div class="money pos" style="font-size:14px">+₹56k</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="day-head">Today</div>
+            <div class="card" style="padding:4px 14px">
+              <button class="txn-row" type="button">
+                <div class="cat-orb" style="background:#ffe4e8">🛒</div>
+                <div class="txn-mid">
+                  <div class="t">BigBasket</div>
+                  <div class="s">HDFC · Food</div>
+                </div>
+                <div class="txn-amt money neg">−₹2,480</div>
+              </button>
+              <button class="txn-row" type="button">
+                <div class="cat-orb" style="background:#ebe4ff">⛽</div>
+                <div class="txn-mid">
+                  <div class="t">Indian Oil</div>
+                  <div class="s">Axis Ace · Transport</div>
+                </div>
+                <div class="txn-amt money neg">−₹3,200</div>
+              </button>
+            </div>
+
+            <div class="day-head">Yesterday</div>
+            <div class="card" style="padding:4px 14px">
+              <button class="txn-row" type="button">
+                <div class="cat-orb" style="background:#e4f8ef">💰</div>
+                <div class="txn-mid">
+                  <div class="t">Salary · ACME</div>
+                  <div class="s">HDFC · Income</div>
+                </div>
+                <div class="txn-amt money pos">+₹1,20,000</div>
+              </button>
+              <button class="txn-row" type="button">
+                <div class="cat-orb" style="background:#ebe4ff">🏠</div>
+                <div class="txn-mid">
+                  <div class="t">Rent</div>
+                  <div class="s">HDFC · Housing</div>
+                </div>
+                <div class="txn-amt money neg">−₹28,000</div>
+              </button>
+              <button class="txn-row" type="button">
+                <div class="cat-orb" style="background:#fff0db">🎬</div>
+                <div class="txn-mid">
+                  <div class="t">Netflix</div>
+                  <div class="s">Axis Ace · Subs</div>
+                </div>
+                <div class="txn-amt money neg">−₹649</div>
+              </button>
+              <button class="txn-row" type="button">
+                <div class="cat-orb" style="background:#e4f0ff">🔁</div>
+                <div class="txn-mid">
+                  <div class="t">HDFC → Cash</div>
+                  <div class="s">Transfer</div>
+                </div>
+                <div class="txn-amt money neu">₹5,000</div>
+              </button>
+            </div>
+          </div>
+          <button class="fab" type="button" onclick="go('txn-expense')">+</button>
+          <nav class="tabbar">
+            <button class="tab" type="button" onclick="go('home')"><span class="glyph">⌂</span>Home</button>
+            <button class="tab active" type="button" onclick="go('global')"><span class="glyph">☰</span>Txns</button>
+            <button class="tab" type="button" onclick="go('txn-expense')"><span class="glyph">＋</span>Add</button>
+            <button class="tab" type="button" onclick="go('credit-card')"><span class="glyph">▣</span>Cards</button>
+            <button class="tab" type="button" onclick="go('settings')"><span class="glyph">⚙</span>More</button>
+          </nav>
+        </section>
+
+        <!-- ========== 8 SEARCH ========== -->
+        <section class="screen" data-screen="search" aria-label="Search">
+          <div class="scroll">
+            <div class="top-row">
+              <button class="icon-btn ghost" type="button" onclick="go('global')">‹</button>
+              <div class="title-block">
+                <div class="screen-title sm">Search</div>
+              </div>
+              <span style="width:40px"></span>
+            </div>
+
+            <div class="search-box">
+              <span>🔍</span>
+              <input type="search" value="big" placeholder="Payee, note, amount…" autocomplete="off" />
+              <span style="color:var(--ivy-muted);font-weight:700;font-size:12px;cursor:pointer">✕</span>
+            </div>
+
+            <div class="chip-row" style="margin-bottom:12px">
+              <span class="pill">All</span>
+              <span class="pill outline">Expense</span>
+              <span class="pill outline">Income</span>
+              <span class="pill outline">This year</span>
+            </div>
+
+            <div class="section-label" style="margin-top:4px">
+              3 results
+              <span style="font-size:11px;color:var(--ivy-muted);font-weight:600">matching “big”</span>
+            </div>
+
+            <div class="card" style="padding:4px 14px">
+              <button class="txn-row" type="button">
+                <div class="cat-orb" style="background:#ffe4e8">🛒</div>
+                <div class="txn-mid">
+                  <div class="t">BigBasket groceries</div>
+                  <div class="s">6 Aug · HDFC · −₹2,480</div>
+                </div>
+                <div class="txn-amt money neg">−₹2,480</div>
+              </button>
+              <button class="txn-row" type="button">
+                <div class="cat-orb" style="background:#ffe4e8">🛒</div>
+                <div class="txn-mid">
+                  <div class="t">BigBasket</div>
+                  <div class="s">28 Jul · HDFC · −₹1,120</div>
+                </div>
+                <div class="txn-amt money neg">−₹1,120</div>
+              </button>
+              <button class="txn-row" type="button">
+                <div class="cat-orb" style="background:#ebe4ff">🏷</div>
+                <div class="txn-mid">
+                  <div class="t">Payee · BigBasket</div>
+                  <div class="s">Master · 12 txns</div>
+                </div>
+                <div class="txn-amt" style="color:var(--ivy-purple);font-size:12px">Open ›</div>
+              </button>
+            </div>
+
+            <div class="section-label">Recent searches</div>
+            <div class="chip-row">
+              <span class="pill outline">rent</span>
+              <span class="pill outline">salary</span>
+              <span class="pill outline">netflix</span>
+              <span class="pill outline">axis</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- ========== 9 CREDIT CARD ========== -->
+        <section class="screen" data-screen="credit-card" aria-label="Credit card">
+          <div class="scroll">
+            <div class="top-row">
+              <button class="icon-btn ghost" type="button" onclick="go('home')">‹</button>
+              <div class="title-block">
+                <div class="eyebrow">Credit cards</div>
+                <div class="screen-title sm">Axis Ace</div>
+              </div>
+              <button class="icon-btn" type="button" onclick="go('month-list')">☰</button>
+            </div>
+
+            <div class="cc-hero">
+              <div class="bank">AXIS BANK</div>
+              <div class="name">Axis Ace · ••4291</div>
+              <div class="row">
+                <div>
+                  <div class="k">Outstanding</div>
+                  <div class="v">₹38,420</div>
+                </div>
+                <div style="text-align:right">
+                  <div class="k">Available</div>
+                  <div class="v">₹1,61,580</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card" style="margin-top:12px">
+              <div style="display:flex;justify-content:space-between;align-items:baseline">
+                <div style="font-size:13px;font-weight:800">Limit used</div>
+                <div style="font-size:12px;font-weight:700;color:var(--ivy-purple)">19%</div>
+              </div>
+              <div class="progress"><i style="width:19%"></i></div>
+              <div style="display:flex;justify-content:space-between;margin-top:6px;font-size:11px;color:var(--ivy-muted);font-weight:600">
+                <span>Limit ₹2,00,000</span>
+                <span>Soft utilization</span>
+              </div>
+            </div>
+
+            <div class="card stat-list" style="margin-top:12px;padding:4px 16px">
+              <div class="row"><span class="k">Statement cycle</span><span class="v">15 → 14</span></div>
+              <div class="row"><span class="k">Payment due</span><span class="v" style="color:var(--ivy-orange)">12 Aug</span></div>
+              <div class="row"><span class="k">Min due</span><span class="v">₹1,920</span></div>
+              <div class="row"><span class="k">Total due</span><span class="v money neg">₹38,420</span></div>
+              <div class="row"><span class="k">Cashback (est.)</span><span class="v money pos">₹420</span></div>
+            </div>
+
+            <div class="section-label">
+              This cycle
+              <button class="link" type="button" onclick="go('month-list')">Ledger</button>
+            </div>
+            <div class="card" style="padding:4px 14px">
+              <button class="txn-row" type="button">
+                <div class="cat-orb" style="background:#ebe4ff">⛽</div>
+                <div class="txn-mid">
+                  <div class="t">Indian Oil</div>
+                  <div class="s">Transport · 6 Aug</div>
+                </div>
+                <div class="txn-amt money neg">−₹3,200</div>
+              </button>
+              <button class="txn-row" type="button">
+                <div class="cat-orb" style="background:#fff0db">🎬</div>
+                <div class="txn-mid">
+                  <div class="t">Netflix</div>
+                  <div class="s">Subscriptions · 5 Aug</div>
+                </div>
+                <div class="txn-amt money neg">−₹649</div>
+              </button>
+              <button class="txn-row" type="button">
+                <div class="cat-orb" style="background:#e4f8ef">✅</div>
+                <div class="txn-mid">
+                  <div class="t">Payment received</div>
+                  <div class="s">From HDFC · 2 Aug</div>
+                </div>
+                <div class="txn-amt money pos">+₹25,000</div>
+              </button>
+            </div>
+          </div>
+          <button class="fab" type="button" onclick="go('txn-expense')">+</button>
+          <nav class="tabbar">
+            <button class="tab" type="button" onclick="go('home')"><span class="glyph">⌂</span>Home</button>
+            <button class="tab" type="button" onclick="go('global')"><span class="glyph">☰</span>Txns</button>
+            <button class="tab" type="button" onclick="go('txn-expense')"><span class="glyph">＋</span>Add</button>
+            <button class="tab active" type="button" onclick="go('credit-card')"><span class="glyph">▣</span>Cards</button>
+            <button class="tab" type="button" onclick="go('settings')"><span class="glyph">⚙</span>More</button>
+          </nav>
+        </section>
+
+        <!-- ========== 10 SETTINGS ========== -->
+        <section class="screen" data-screen="settings" aria-label="Settings">
+          <div class="scroll">
+            <div class="top-row">
+              <div class="title-block">
+                <div class="eyebrow">Expense Manager</div>
+                <div class="screen-title">Settings</div>
+              </div>
+            </div>
+
+            <div class="card" style="display:flex;gap:14px;align-items:center;margin-bottom:16px">
+              <div style="width:48px;height:48px;border-radius:16px;background:linear-gradient(145deg,#9b7cff,#7a5af8);display:grid;place-items:center;color:#fff;font-weight:800;font-size:18px">EM</div>
+              <div style="flex:1">
+                <div style="font-weight:800;font-size:15px">Fresh paint preview</div>
+                <div style="font-size:12px;color:var(--ivy-muted);font-weight:600">Ivy-inspired · light theme</div>
+              </div>
+              <span class="pill">Skin B</span>
+            </div>
+
+            <div class="settings-group">
+              <div class="g-label">Money setup</div>
+              <div class="settings-list">
+                <button class="settings-row" type="button">
+                  <div class="orb" style="background:#e4f0ff">🏦</div>
+                  <div class="txt">Accounts<div class="subtxt">4 accounts</div></div>
+                  <div class="chev">›</div>
+                </button>
+                <button class="settings-row" type="button">
+                  <div class="orb" style="background:#ebe4ff">📁</div>
+                  <div class="txt">Categories<div class="subtxt">Income &amp; expense</div></div>
+                  <div class="chev">›</div>
+                </button>
+                <button class="settings-row" type="button">
+                  <div class="orb" style="background:#e4f8ef">🏷</div>
+                  <div class="txt">Payees &amp; tags</div>
+                  <div class="chev">›</div>
+                </button>
+                <button class="settings-row" type="button">
+                  <div class="orb" style="background:#fff0db">🔁</div>
+                  <div class="txt">Recurring<div class="subtxt">2 pending catch-up</div></div>
+                  <div class="chev">›</div>
+                </button>
+              </div>
+            </div>
+
+            <div class="settings-group">
+              <div class="g-label">Import &amp; backup</div>
+              <div class="settings-list">
+                <button class="settings-row" type="button">
+                  <div class="orb" style="background:#e4f8ef">📊</div>
+                  <div class="txt">Excel import / export</div>
+                  <div class="chev">›</div>
+                </button>
+                <button class="settings-row" type="button">
+                  <div class="orb" style="background:#e4f0ff">💾</div>
+                  <div class="txt">Full backup</div>
+                  <div class="chev">›</div>
+                </button>
+                <button class="settings-row" type="button">
+                  <div class="orb" style="background:#ffe4e8">📎</div>
+                  <div class="txt">Attachments</div>
+                  <div class="chev">›</div>
+                </button>
+              </div>
+            </div>
+
+            <div class="settings-group">
+              <div class="g-label">Preferences</div>
+              <div class="settings-list">
+                <button class="settings-row" type="button">
+                  <div class="orb" style="background:#ebe4ff">💬</div>
+                  <div class="txt">SMS helper</div>
+                  <div class="chev">›</div>
+                </button>
+                <button class="settings-row" type="button">
+                  <div class="orb" style="background:#e4f0ff">🔐</div>
+                  <div class="txt">App PIN</div>
+                  <div class="chev">›</div>
+                </button>
+                <button class="settings-row" type="button">
+                  <div class="orb" style="background:#fff0db">₹</div>
+                  <div class="txt">Currency &amp; formats<div class="subtxt">INR · Indian grouping</div></div>
+                  <div class="chev">›</div>
+                </button>
+                <button class="settings-row" type="button">
+                  <div class="orb" style="background:var(--ivy-purple-soft)">🎨</div>
+                  <div class="txt">Theme<div class="subtxt">Fresh (Ivy-inspired)</div></div>
+                  <div class="chev">›</div>
+                </button>
+              </div>
+            </div>
+          </div>
+          <nav class="tabbar">
+            <button class="tab" type="button" onclick="go('home')"><span class="glyph">⌂</span>Home</button>
+            <button class="tab" type="button" onclick="go('global')"><span class="glyph">☰</span>Txns</button>
+            <button class="tab" type="button" onclick="go('txn-expense')"><span class="glyph">＋</span>Add</button>
+            <button class="tab" type="button" onclick="go('credit-card')"><span class="glyph">▣</span>Cards</button>
+            <button class="tab active" type="button" onclick="go('settings')"><span class="glyph">⚙</span>More</button>
+          </nav>
+        </section>
+
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SCREENS = [
+      { id: 'home', label: 'Home' },
+      { id: 'month-hub', label: 'Account · month hub' },
+      { id: 'month-list', label: 'Month · transactions' },
+      { id: 'txn-expense', label: 'New · Expense' },
+      { id: 'txn-income', label: 'New · Income' },
+      { id: 'txn-transfer', label: 'New · Transfer' },
+      { id: 'global', label: 'Global transactions' },
+      { id: 'search', label: 'Search' },
+      { id: 'credit-card', label: 'Credit card' },
+      { id: 'settings', label: 'Settings' },
+    ];
+
+    const rail = document.getElementById('rail');
+    const phoneLabel = document.getElementById('phoneLabel');
+    const h2 = rail.querySelector('h2');
+
+    SCREENS.forEach((s, i) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.dataset.target = s.id;
+      btn.innerHTML = '<span class="num">' + (i + 1) + '</span>' + s.label;
+      if (i === 0) btn.classList.add('active');
+      btn.addEventListener('click', () => go(s.id));
+      h2.insertAdjacentElement('afterend', btn);
+      // Insert in reverse order after h2 would reverse list — rebuild properly:
+    });
+
+    // Rebuild rail in correct order (buttons were inserted after h2, reversing)
+    (function rebuildRail() {
+      const hint = rail.querySelector('.hint');
+      rail.innerHTML = '';
+      const title = document.createElement('h2');
+      title.textContent = 'Screens';
+      rail.appendChild(title);
+      SCREENS.forEach((s, i) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.target = s.id;
+        btn.innerHTML = '<span class="num">' + (i + 1) + '</span>' + s.label;
+        if (i === 0) btn.classList.add('active');
+        btn.addEventListener('click', () => go(s.id));
+        rail.appendChild(btn);
+      });
+      if (hint) rail.appendChild(hint);
+      else {
+        const p = document.createElement('p');
+        p.className = 'hint';
+        p.textContent = 'In-phone: Home tabs, account cards, FAB, month tiles, and back arrows also navigate.';
+        rail.appendChild(p);
+      }
+    })();
+
+    function go(id) {
+      const screen = SCREENS.find((s) => s.id === id);
+      if (!screen) return;
+      document.querySelectorAll('.screen').forEach((el) => {
+        el.classList.toggle('active', el.dataset.screen === id);
+      });
+      document.querySelectorAll('.rail button[data-target]').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.target === id);
+      });
+      const idx = SCREENS.findIndex((s) => s.id === id) + 1;
+      phoneLabel.textContent = idx + ' · ' + screen.label;
+      // Scroll active screen to top
+      const active = document.querySelector('.screen.active .scroll');
+      if (active) active.scrollTop = 0;
+      // Reflect in hash for shareable state
+      if (location.hash !== '#' + id) {
+        history.replaceState(null, '', '#' + id);
+      }
+    }
+
+    // Deep link
+    const initial = (location.hash || '#home').slice(1);
+    if (SCREENS.some((s) => s.id === initial)) go(initial);
+
+    // Keyboard: 1-0 or arrows
+    document.addEventListener('keydown', (e) => {
+      if (e.target.matches('input, textarea')) return;
+      const cur = SCREENS.findIndex((s) => document.querySelector('.screen.active')?.dataset.screen === s.id);
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        go(SCREENS[(cur + 1) % SCREENS.length].id);
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        go(SCREENS[(cur - 1 + SCREENS.length) % SCREENS.length].id);
+      } else if (e.key >= '1' && e.key <= '9') {
+        const i = Number(e.key) - 1;
+        if (SCREENS[i]) go(SCREENS[i].id);
+      } else if (e.key === '0') {
+        go(SCREENS[9].id);
+      }
+    });
+  </script>
+</body>
+</html>

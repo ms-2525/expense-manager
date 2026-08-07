@@ -80,6 +80,11 @@ type SelectFieldProps = {
    */
   openRequestId?: number;
   /**
+   * Backdrop / back dismiss without choosing a row (not called after a pick).
+   * Used by guided add-entry to stop the auto-open chain.
+   */
+  onDismissWithoutSelection?: () => void;
+  /**
    * Sheet only — no closed field chrome (hero / external trigger).
    */
   hideClosedField?: boolean;
@@ -120,6 +125,7 @@ export function SelectField({
   dense = false,
   motionVariant = 'sheet',
   openRequestId,
+  onDismissWithoutSelection,
   hideClosedField = false,
   wrapValue = false,
   valueColor,
@@ -166,6 +172,11 @@ export function SelectField({
   function pick(next: string | null) {
     onChange(next);
     setSheetOpen(false);
+  }
+
+  function dismissWithoutSelection() {
+    setSheetOpen(false);
+    onDismissWithoutSelection?.();
   }
 
   const displayText = selected?.label ?? (value == null && allowNone ? noneLabel : null);
@@ -263,7 +274,7 @@ export function SelectField({
 
       <CenteredOverlay
         visible={sheetOpen}
-        onDismiss={() => setSheetOpen(false)}
+        onDismiss={dismissWithoutSelection}
         bodyStyle={styles.sheet}
         motionVariant={motionVariant}
       >

@@ -149,7 +149,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderRadius: radii.sm,
     backgroundColor: colors.surface,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: colors.strokeStrong,
     paddingHorizontal: space[8],
   },

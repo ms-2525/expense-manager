@@ -26,6 +26,7 @@ export {
   buildNameFieldRankings,
   buildTopSpends,
   buildTransferList,
+  hubCategoryRowsFromMatrix,
   type CategoryMatrixRow,
   type SubCategoryMatrixRow,
   type CompareRow,
@@ -33,6 +34,8 @@ export {
   type TrendSeriesPoint,
   type CategoryRankEntry,
   type FieldRankEntry,
+  type HubCategoryRow,
+  type HubSubCategoryRow,
 } from './aggregation';
 
 export {

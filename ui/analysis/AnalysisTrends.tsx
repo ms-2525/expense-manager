@@ -1,10 +1,10 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import type { AnalysisWindow, TrendSeriesPoint } from '@/domain/analysis';
 import type { AmountDisplayFormat } from '@/domain/money';
 import { Subtext } from '@/ui/components/Subtext';
-import { space, textStyles } from '@/ui/theme/tokens';
 
+import { analysisPanelStyles } from './analysisPanelStyles';
 import { AnalysisTrendChart } from './AnalysisTrendChart';
 
 type Props = {
@@ -21,12 +21,14 @@ export function AnalysisTrends({
   amountDisplayFormat,
 }: Props) {
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Trends</Text>
-      <Subtext>
-        Income, expense, and transfer across the last {window.periodCount} periods. Transfer is ₹0
-        when All accounts is selected.
-      </Subtext>
+    <View style={analysisPanelStyles.reportBody}>
+      <View>
+        <Text style={analysisPanelStyles.sectionTitle}>Trends</Text>
+        <Subtext style={analysisPanelStyles.sectionSub}>
+          Income, expense, and transfer across the last {window.periodCount}{' '}
+          periods. Transfer is ₹0 when All accounts is selected.
+        </Subtext>
+      </View>
       <AnalysisTrendChart
         trendSeries={trendSeries}
         window={window}
@@ -36,8 +38,3 @@ export function AnalysisTrends({
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { paddingTop: space[4], gap: space[8] },
-  title: { ...textStyles.titleAboveSubtext },
-});

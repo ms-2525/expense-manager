@@ -5,10 +5,11 @@ import type { AnalysisTotals } from '@/domain/analysis';
 import type { AmountDisplayFormat } from '@/domain/money';
 import type { Account } from '@/storage/local';
 import { AppPressable } from '@/ui/components/AppPressable';
-import { GradientSurface } from '@/ui/components/GradientSurface';
 import { MoneyText } from '@/ui/components/MoneyText';
 import { Subtext } from '@/ui/components/Subtext';
 import { colors, fonts, fontSize, moneyFlow, radii, space, textStyles } from '@/ui/theme/tokens';
+
+import { analysisPanelStyles } from './analysisPanelStyles';
 
 type Props = {
   accountTotals: { account: Account; totals: AnalysisTotals }[];
@@ -40,13 +41,15 @@ export function AnalysisAccountsReport({
   );
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.sectionTitle}>Accounts</Text>
-      <Subtext>
-        {periodLabel} · {periodRange} · tap a card → categories for that account
-      </Subtext>
+    <View style={analysisPanelStyles.reportBody}>
+      <View>
+        <Text style={analysisPanelStyles.sectionTitle}>Accounts</Text>
+        <Subtext style={analysisPanelStyles.sectionSub}>
+          {periodLabel} · {periodRange} · tap a card → categories for that account
+        </Subtext>
+      </View>
       {accountTotals.length === 0 ? (
-        <Subtext style={styles.empty}>No accounts yet.</Subtext>
+        <Subtext style={analysisPanelStyles.empty}>No accounts yet.</Subtext>
       ) : (
         accountTotals.map((at) => {
           const net = at.totals.incomeMinor - at.totals.expenseMinor;
@@ -58,7 +61,7 @@ export function AnalysisAccountsReport({
               onPress={() => onAccountPress(at.account)}
               style={styles.cardOuter}
             >
-              <GradientSurface variant="custom" borderRadius={radii.md} style={styles.card}>
+              <View style={[analysisPanelStyles.panel, styles.card]}>
                 <View style={styles.head}>
                   <View style={styles.headText}>
                     <Text style={styles.name} numberOfLines={1}>
@@ -141,7 +144,7 @@ export function AnalysisAccountsReport({
                     </Text>
                   </View>
                 </View>
-              </GradientSurface>
+              </View>
             </AppPressable>
           );
         })
@@ -171,10 +174,7 @@ function MiniBar({
 }
 
 const styles = StyleSheet.create({
-  container: { paddingTop: space[4], gap: space[6] },
-  sectionTitle: { ...textStyles.titleAboveSubtext },
-  empty: { paddingVertical: space[12] },
-  cardOuter: { marginTop: space[4] },
+  cardOuter: { marginTop: space[2] },
   card: { gap: space[8], paddingHorizontal: space[10], paddingVertical: space[12] },
   head: {
     flexDirection: 'row',

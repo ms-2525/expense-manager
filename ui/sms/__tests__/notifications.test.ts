@@ -59,6 +59,7 @@ describe('sms notification content', () => {
       accounts,
       '₹',
       'DD-MMM-YYYY',
+      '24h',
     );
     expect(title).toBe('-₹1,250.00');
     expect(body.startsWith('-₹1,250.00 · HDFC Salary · 03-Aug-2026 · 13:00')).toBe(
@@ -71,6 +72,18 @@ describe('sms notification content', () => {
     expect(body.split('\n\n')).toHaveLength(2);
   });
 
+  it('formats time with AM/PM when profile uses 12h', () => {
+    const { body } = buildSmsNotificationContent(
+      makeCandidate({ transactionTime: '06:52:00' }),
+      accounts,
+      '₹',
+      'DD-MMM-YYYY',
+      '12h',
+    );
+    expect(body).toContain('03-Aug-2026 · 6:52 AM');
+    expect(body).not.toContain('06:52');
+  });
+
   it('includes duplicate and date-mismatch cautions in the body', () => {
     const { body } = buildSmsNotificationContent(
       makeCandidate({
@@ -81,6 +94,7 @@ describe('sms notification content', () => {
       accounts,
       '₹',
       'DD-MMM-YYYY',
+      '24h',
     );
     expect(body).toContain('Possible duplicate · Date far from received');
   });

@@ -22,7 +22,6 @@ import {
 } from '@/domain/money';
 import { transactionPrimaryAmountMinor } from '@/domain/transactions';
 import {
-  listCatchUpCandidates,
   listRecurringTemplates,
   openAppDatabase,
   type RecurringTemplate,
@@ -36,6 +35,7 @@ import { Screen } from '@/ui/components/Screen';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
 import { patternSummary } from '@/ui/recurring/patternLabels';
 import { RecurringCatchUpHeaderButton } from '@/ui/recurring/RecurringCatchUpHeaderButton';
+import { usePendingCatchUpCount } from '@/ui/recurring/usePendingCatchUpCount';
 import {
   colors,
   fonts,
@@ -56,8 +56,8 @@ export default function RecurringListScreen() {
   const navigation = useNavigation();
   const { userId } = useDataMode();
   const { showNotice, noticeDialog } = useNoticeDialog();
+  const pendingCatchUp = usePendingCatchUpCount();
   const [rows, setRows] = useState<RecurringTemplate[]>([]);
-  const [pendingCatchUp, setPendingCatchUp] = useState(0);
   const [currencySymbol, setCurrencySymbol] = useState('₹');
   const [amountFormat, setAmountFormat] = useState<AmountDisplayFormat>(
     DEFAULT_AMOUNT_DISPLAY_FORMAT,
@@ -74,13 +74,11 @@ export default function RecurringListScreen() {
     setError(null);
     try {
       const db = await openAppDatabase();
-      const [list, profile, candidates] = await Promise.all([
+      const [list, profile] = await Promise.all([
         listRecurringTemplates(db, userId),
         getUserProfile(db, userId),
-        listCatchUpCandidates(db, userId),
       ]);
       setRows(list);
-      setPendingCatchUp(candidates.length);
       if (profile) {
         setCurrencySymbol(profile.currencySymbol);
         setAmountFormat(profile.amountDisplayFormat);
@@ -99,8 +97,7 @@ export default function RecurringListScreen() {
   );
 
   const openCatchUp = useCallback(() => {
-    // Pending = all scheduled dues from each template’s cursor through *today*
-    // (cap 24 per template) — not “only transactions dated exactly today”.
+    // Pending = scheduled dues through *today* (cap per template), not “today only”.
     if (pendingCatchUp > 0) {
       router.push('/recurring-catch-up' as Href);
       return;
@@ -152,7 +149,7 @@ export default function RecurringListScreen() {
         <EmptyState
           icon="repeat-outline"
           title="No recurring templates"
-          body="Add rent, salary, or transfers that repeat. Catch-up will offer missed posts when you open the app."
+          body="Add rent, salary, or transfers that repeat. Use catch-up from Home or this screen when posts are due."
           actionLabel="Add template"
           onAction={() => router.push('/settings/recurring-new' as Href)}
         />

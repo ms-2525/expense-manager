@@ -4,9 +4,10 @@ import type { AnalysisLine } from '@/domain/analysis';
 import type { AmountDisplayFormat } from '@/domain/money';
 import { GlobalTransactionLedgerCard } from '@/ui/components/GlobalTransactionLedgerCard';
 import { Subtext } from '@/ui/components/Subtext';
-import { space, textStyles } from '@/ui/theme/tokens';
+import { space } from '@/ui/theme/tokens';
 
 import { analysisLineToLedgerCard } from './analysisLineToLedgerCard';
+import { analysisPanelStyles } from './analysisPanelStyles';
 
 type Props = {
   spends: AnalysisLine[];
@@ -30,13 +31,17 @@ export function AnalysisTopSpends({
   onPressSpend,
 }: Props) {
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Top spends</Text>
-      <Subtext>
-        {periodLabel} · {periodRange} · largest expenses
-      </Subtext>
+    <View style={analysisPanelStyles.reportBody}>
+      <View>
+        <Text style={analysisPanelStyles.sectionTitle}>Top spends</Text>
+        <Subtext style={analysisPanelStyles.sectionSub}>
+          {periodLabel} · {periodRange} · largest expenses
+        </Subtext>
+      </View>
       {spends.length === 0 ? (
-        <Subtext style={styles.empty}>No expenses in this period.</Subtext>
+        <Subtext style={analysisPanelStyles.empty}>
+          No expenses in this period.
+        </Subtext>
       ) : (
         <View style={styles.list}>
           {spends.map((t) => (
@@ -56,8 +61,5 @@ export function AnalysisTopSpends({
 }
 
 const styles = StyleSheet.create({
-  container: { paddingTop: space[4], gap: space[6] },
-  title: { ...textStyles.titleAboveSubtext },
-  empty: { paddingVertical: space[12] },
-  list: { gap: space[8], marginTop: space[4] },
+  list: { gap: space[8] },
 });

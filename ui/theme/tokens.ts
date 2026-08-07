@@ -222,6 +222,11 @@ export const screenCanvasGradient = {
 /**
  * Type scale (px). Prefer semantic keys over raw fontSize numbers.
  *
+ * App-wide hard lock: system / OEM font scale is ignored so Samsung vs Vivo
+ * "Standard" sizes match these tokens (see plugins/withLockFontScale.js +
+ * patches/react-native+0.86.2.patch). Do not re-enable allowFontScaling
+ * globally without product approval.
+ *
  * | key        | size | Typical use              |
  * |------------|------|--------------------------|
  * | xs         | 10   | Tab bar labels           |

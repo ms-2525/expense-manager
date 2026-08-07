@@ -1,5 +1,5 @@
 /**
- * Generate Android notification_icon drawable assets (expo-notifications shape).
+ * Generate Android notification drawable assets (small silhouette + large colour).
  * Run after npm install or when icon changes: node scripts/generate-notification-icon.js
  */
 
@@ -11,8 +11,11 @@ const { generateImageAsync } = require('@expo/image-utils');
 const PROJECT_ROOT = path.resolve(__dirname, '..');
 // Must be all-white + transparent (Android status-bar silhouette rules).
 const ICON = path.join(PROJECT_ROOT, 'assets/images/notification-icon.png');
+// Full-colour launcher-style large icon for the notification shade card.
+const LARGE_ICON = path.join(PROJECT_ROOT, 'assets/images/icon.png');
 const ANDROID_RES = path.join(PROJECT_ROOT, 'android/app/src/main/res');
 const NOTIFICATION_ICON = 'notification_icon';
+const NOTIFICATION_LARGE_ICON = 'notification_large_icon';
 const NOTIFICATION_COLOR = '#00B4FF';
 const COLORS_XML = path.join(
   PROJECT_ROOT,
@@ -44,6 +47,29 @@ function updateNotificationColor() {
   console.log(`Updated ${COLORS_XML} → ${NOTIFICATION_COLOR}`);
 }
 
+async function writeScaledIcons(src, name, baselineDp, cacheType) {
+  for (const [folder, scale] of Object.entries(DPI)) {
+    const dir = path.join(ANDROID_RES, folder);
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
+    const size = Math.round(baselineDp * scale);
+    const { source } = await generateImageAsync(
+      { projectRoot: PROJECT_ROOT, cacheType },
+      {
+        src,
+        width: size,
+        height: size,
+        resizeMode: 'cover',
+        backgroundColor: 'transparent',
+      },
+    );
+    const out = path.join(dir, `${name}.png`);
+    fs.writeFileSync(out, source);
+    console.log(`Wrote ${out}`);
+  }
+}
+
 async function main() {
   if (!fs.existsSync(ICON)) {
     console.error(
@@ -51,27 +77,18 @@ async function main() {
     );
     process.exit(1);
   }
-
-  for (const [folder, scale] of Object.entries(DPI)) {
-    const dir = path.join(ANDROID_RES, folder);
-    if (!fs.existsSync(dir)) {
-      fs.mkdirSync(dir, { recursive: true });
-    }
-    const size = Math.round(24 * scale);
-    const { source } = await generateImageAsync(
-      { projectRoot: PROJECT_ROOT, cacheType: 'android-notification' },
-      {
-        src: ICON,
-        width: size,
-        height: size,
-        resizeMode: 'cover',
-        backgroundColor: 'transparent',
-      },
-    );
-    const out = path.join(dir, `${NOTIFICATION_ICON}.png`);
-    fs.writeFileSync(out, source);
-    console.log(`Wrote ${out}`);
+  if (!fs.existsSync(LARGE_ICON)) {
+    console.error('Missing app icon at assets/images/icon.png');
+    process.exit(1);
   }
+
+  await writeScaledIcons(ICON, NOTIFICATION_ICON, 24, 'android-notification');
+  await writeScaledIcons(
+    LARGE_ICON,
+    NOTIFICATION_LARGE_ICON,
+    64,
+    'android-notification-large',
+  );
 
   updateNotificationColor();
 }

@@ -109,8 +109,10 @@ import {
   useUnsavedLeaveGuard,
   type UnsavedLeaveGuardApi,
 } from '@/ui/navigation/useUnsavedLeaveGuard';
+import { useGuidedTransactionEntry } from '@/ui/hooks/useGuidedTransactionEntry';
 import { transactionPrimaryAmountColorRole } from '@/ui/presentation';
 import { formatTransactionLinkLabel } from '@/ui/presentation/transactionLinkLabels';
+import type { GuidedEntryMode } from '@/ui/components/transactionGuidedEntry';
 import { colors, moneyFlow } from '@/ui/theme/tokens';
 
 export type { TransactionFormValues } from '@/ui/components/buildTransactionInput';
@@ -171,6 +173,12 @@ type TransactionFormProps = {
   onRemoveSms?: () => void;
   /** SMS add when amount was not parsed — keep amount field empty (not 0). */
   initialAmountBlank?: boolean;
+  /**
+   * Auto-open the next incomplete field (type → account → amount → cat → sub).
+   * `blank`: brand-new + (type sheet first). `sms`: skip fields SMS already filled.
+   * Omit / null for edit, copy, catch-up, refund-link.
+   */
+  guidedEntry?: GuidedEntryMode | null;
   /** Existing attachment draft when editing. */
   initialAttachmentDraft?: import('@/domain/attachments').AttachmentDraftItem[];
 };
@@ -345,6 +353,7 @@ export function TransactionForm({
   attachedSmsBody = null,
   onRemoveSms,
   initialAmountBlank = false,
+  guidedEntry = null,
   initialAttachmentDraft = [],
 }: TransactionFormProps) {
   const router = useRouter();
@@ -363,10 +372,10 @@ export function TransactionForm({
     ),
   );
   const baselineRef = useRef(values);
+  const valuesRef = useRef(values);
+  valuesRef.current = values;
   const [localError, setLocalError] = useState<string | null>(null);
   const [postSaveWarning, setPostSaveWarning] = useState<string | null>(null);
-  const [calcOpen, setCalcOpen] = useState(false);
-  const [subOpenRequestId, setSubOpenRequestId] = useState(0);
   /** Cancel pending category → subcategory sheet open on unmount / re-pick. */
   const cancelSubOpenRef = useRef<(() => void) | null>(null);
   useEffect(
@@ -378,8 +387,6 @@ export function TransactionForm({
   );
   const [dateOpenRequestId, setDateOpenRequestId] = useState(0);
   const [timeOpenRequestId, setTimeOpenRequestId] = useState(0);
-  const [accountOpenRequestId, setAccountOpenRequestId] = useState(0);
-  const [transferToOpenRequestId, setTransferToOpenRequestId] = useState(0);
   const [attachmentDraft, setAttachmentDraft] = useState<AttachmentDraftItem[]>(
     initialAttachmentDraft,
   );
@@ -495,6 +502,25 @@ export function TransactionForm({
       filterMastersForScope(subcategories, subScope, masterOwnerAccountId),
     [subcategories, subScope, masterOwnerAccountId],
   );
+
+  const guided = useGuidedTransactionEntry({
+    mode: guidedEntry,
+    getFields: () => {
+      const v = valuesRef.current;
+      return {
+        type: v.type,
+        accountId: v.accountId,
+        transferToAccountId: v.transferToAccountId,
+        amount: v.amount,
+        categoryId: v.categoryId,
+        subcategoryId: v.subcategoryId,
+      };
+    },
+    categoryHasSubs: (categoryId) =>
+      Boolean(
+        categoryId && scopedSubs.some((s) => s.categoryId === categoryId),
+      ),
+  });
 
   const scopedModes = useMemo(
     () =>
@@ -675,16 +701,17 @@ export function TransactionForm({
     patch({ categoryId });
     cancelSubOpenRef.current?.();
     cancelSubOpenRef.current = null;
-    if (
-      categoryId &&
-      scopedSubs.some((s) => s.categoryId === categoryId)
-    ) {
-      // Wait for category sheet exit so two overlay Modals do not animate at once.
-      cancelSubOpenRef.current = afterOverlayExit(() => {
-        cancelSubOpenRef.current = null;
-        setSubOpenRequestId((n) => n + 1);
-      });
-    }
+    const hasSubs = Boolean(
+      categoryId && scopedSubs.some((s) => s.categoryId === categoryId),
+    );
+    const { openSubcategory } = guided.afterCategoryPicked(hasSubs);
+    if (!openSubcategory) return;
+    // Wait for category sheet exit so two overlay Modals do not animate at once.
+    cancelSubOpenRef.current = afterOverlayExit(() => {
+      cancelSubOpenRef.current = null;
+      guided.markAwaitingSubcategory();
+      guided.requestSubOpen();
+    });
   }
 
   function patch(partial: Partial<TransactionFormValues>) {
@@ -899,7 +926,13 @@ export function TransactionForm({
                 accessibilityRole="button"
                 accessibilityState={{ selected }}
                 disabled={saving}
-                onPress={() => patch({ type: opt.key })}
+                onPress={() => {
+                  patch({ type: opt.key });
+                  guided.completeStep('type', {
+                    type: opt.key,
+                    typeNeedsPick: false,
+                  });
+                }}
                 style={[
                   styles.typeChip,
                   selected && {
@@ -942,16 +975,37 @@ export function TransactionForm({
           transferToLabel={transferToLabel}
           transferToEmoji={transferToEmoji}
           editable={!saving}
-          onAmountPress={() => setCalcOpen(true)}
+          onAmountPress={() => guided.setCalcOpen(true)}
           onDatePress={() => setDateOpenRequestId((n) => n + 1)}
           onTimePress={() => setTimeOpenRequestId((n) => n + 1)}
-          onAccountPress={() => setAccountOpenRequestId((n) => n + 1)}
-          onTransferToPress={() => setTransferToOpenRequestId((n) => n + 1)}
+          onAccountPress={guided.requestAccountOpen}
+          onTransferToPress={guided.requestTransferToOpen}
           onAccountGearPress={() => openManage(MANAGE_PATH.accounts)}
         />
 
-        {/* Hidden sheet hosts for hero cells */}
+        {/* Hidden sheet hosts for hero cells + guided type picker */}
         <View style={styles.hiddenHost} pointerEvents="none">
+          <SelectField
+            label="Type"
+            hideClosedField
+            openRequestId={guided.typeOpenRequestId}
+            options={TYPE_OPTIONS.map((o) => ({
+              value: o.key,
+              label: o.label,
+            }))}
+            value={values.type}
+            onChange={(next) => {
+              if (next == null) return;
+              const type = next as TransactionType;
+              patch({ type });
+              guided.completeStep('type', { type, typeNeedsPick: false });
+            }}
+            onDismissWithoutSelection={() => guided.dismissStep('type')}
+            placeholder="Type"
+            sheetTitle="What do you want to add?"
+            disabled={saving}
+            searchThreshold={99}
+          />
           <DateField
             label="Date"
             required
@@ -978,31 +1032,35 @@ export function TransactionForm({
           <SelectField
             label={isTransfer ? 'From account' : 'Account'}
             hideClosedField
-            openRequestId={accountOpenRequestId}
+            openRequestId={guided.accountOpenRequestId}
             options={accountOptions}
             value={values.accountId}
-            onChange={(accountId) => patch({ accountId })}
+            onChange={(accountId) => {
+              patch({ accountId });
+              guided.completeStep('account', { accountId });
+            }}
+            onDismissWithoutSelection={() => guided.dismissStep('account')}
             placeholder={isTransfer ? 'From account' : 'Select account'}
             sheetTitle={isTransfer ? 'From account' : 'Choose account'}
             disabled={saving}
             searchThreshold={6}
           />
-          {isTransfer ? (
-            <SelectField
-              label="To account"
-              hideClosedField
-              openRequestId={transferToOpenRequestId}
-              options={transferToOptions}
-              value={values.transferToAccountId}
-              onChange={(transferToAccountId) =>
-                patch({ transferToAccountId })
-              }
-              placeholder="To account"
-              sheetTitle="To account"
-              disabled={saving}
-              searchThreshold={6}
-            />
-          ) : null}
+          <SelectField
+            label="To account"
+            hideClosedField
+            openRequestId={guided.transferToOpenRequestId}
+            options={transferToOptions}
+            value={values.transferToAccountId}
+            onChange={(transferToAccountId) => {
+              patch({ transferToAccountId });
+              guided.completeStep('transferTo', { transferToAccountId });
+            }}
+            onDismissWithoutSelection={() => guided.dismissStep('transferTo')}
+            placeholder="To account"
+            sheetTitle="To account"
+            disabled={saving}
+            searchThreshold={6}
+          />
         </View>
 
         {/* Category · Subcategory (income/expense only; transfer From/To live in hero) */}
@@ -1027,10 +1085,14 @@ export function TransactionForm({
                   options={categoryOptions}
                   value={values.categoryId}
                   onChange={onCategoryChange}
+                  onDismissWithoutSelection={() =>
+                    guided.dismissStep('category')
+                  }
                   placeholder="Category"
                   sheetTitle="Category"
                   disabled={saving}
                   searchThreshold={6}
+                  openRequestId={guided.categoryOpenRequestId}
                 />
                 <View style={styles.pairDivider} />
                 <SelectField
@@ -1040,14 +1102,20 @@ export function TransactionForm({
                   wrapValue
                   options={subOptions}
                   value={values.subcategoryId}
-                  onChange={(subcategoryId) => patch({ subcategoryId })}
+                  onChange={(subcategoryId) => {
+                    patch({ subcategoryId });
+                    guided.completeStep('subcategory', { subcategoryId });
+                  }}
+                  onDismissWithoutSelection={() =>
+                    guided.dismissStep('subcategory')
+                  }
                   placeholder="Subcategory"
                   allowNone
                   noneLabel="None"
                   sheetTitle="Subcategory"
                   disabled={subDisabled}
                   searchThreshold={6}
-                  openRequestId={subOpenRequestId}
+                  openRequestId={guided.subOpenRequestId}
                 />
               </View>
             </View>
@@ -1286,15 +1354,19 @@ export function TransactionForm({
 
       {/* Outside KeyboardAwareScroll — Fabric-safe Modal host. */}
       <AmountCalculator
-        visible={calcOpen}
+        visible={guided.calcOpen}
         seedValue={values.amount}
         amountDisplayFormat={amountDisplayFormat}
         currencySymbol={currencySymbol}
         onConfirm={(next) => {
           patch({ amount: next });
-          setCalcOpen(false);
+          guided.setCalcOpen(false);
+          guided.completeStep('amount', { amount: next });
         }}
-        onDiscard={() => setCalcOpen(false)}
+        onDiscard={() => {
+          guided.setCalcOpen(false);
+          guided.dismissStep('amount');
+        }}
       />
     </View>
   );

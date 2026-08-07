@@ -10,6 +10,7 @@ import {
   detachSmsFromTransaction,
   fingerprintForSmsTransaction,
 } from '@/application/sms';
+import { recordSmsAutofillFromSave } from '@/features/smsAutofill';
 import {
   commitAttachmentDraft,
   deleteTransaction,
@@ -154,6 +155,24 @@ export default function EditTransactionScreen() {
           id,
           smsFingerprintRef.current,
         );
+      }
+      // features/smsAutofill — re-learn labels when SMS is still attached (corrections).
+      if (txn?.status === 'sms' && attachedSmsBody) {
+        try {
+          await recordSmsAutofillFromSave(
+            db,
+            userId,
+            attachedSmsBody,
+            {
+              categoryId: input.categoryId ?? null,
+              subcategoryId: input.subcategoryId ?? null,
+              payeeId: input.payeeId ?? null,
+            },
+            { transactionId: id },
+          );
+        } catch {
+          // Non-fatal: edit already saved.
+        }
       }
       try {
         const planTier = await getAttachmentMutatePlanTier(db, userId);

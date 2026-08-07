@@ -1,8 +1,11 @@
+/**
+ * Analysis hub report gallery (Variant A) — title + description only (no amounts).
+ */
+
 import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { AppPressable } from '@/ui/components/AppPressable';
-import { GradientSurface } from '@/ui/components/GradientSurface';
 import { Subtext } from '@/ui/components/Subtext';
 import {
   colors,
@@ -14,8 +17,9 @@ import {
   textStyles,
 } from '@/ui/theme/tokens';
 
+import { analysisPanelStyles } from './analysisPanelStyles';
 import {
-  ANALYSIS_REPORTS,
+  ANALYSIS_HUB_GALLERY,
   type AnalysisReportId,
 } from './analysisReports';
 
@@ -24,16 +28,13 @@ type Props = {
 };
 
 /** Soft accent wells so the gallery is easier to scan. */
-const GALLERY_ACCENT: Record<AnalysisReportId, string> = {
+const GALLERY_ACCENT: Partial<Record<AnalysisReportId, string>> = {
   categories: colors.primarySoft,
-  trends: moneyFlow.income.soft,
-  accounts: colors.accentBlueSoft,
+  cashflow: colors.primarySoft,
   tags: colors.accentPurpleSoft,
   payees: colors.accentOrangeSoft,
   modes: colors.accentGreenSoft,
   top: moneyFlow.expense.soft,
-  cashflow: colors.primarySoft,
-  transfers: moneyFlow.transfer.soft,
   compare: colors.accentPurpleSoft,
 };
 
@@ -43,14 +44,14 @@ export function AnalysisReportGallery({ openReport }: Props) {
       <Text style={styles.sectionTitle}>Reports</Text>
       <Subtext>Open a focused view of your transaction data</Subtext>
       <View style={styles.gallery}>
-        {ANALYSIS_REPORTS.map((r) => (
+        {ANALYSIS_HUB_GALLERY.map((r) => (
           <AppPressable
             key={r.id}
             accessibilityRole="button"
             accessibilityLabel={r.title}
             onPress={() => openReport(r.id)}
           >
-            <GradientSurface variant="custom" borderRadius={radii.md} style={styles.card}>
+            <View style={[analysisPanelStyles.panel, styles.card]}>
               <View style={styles.cardInner}>
                 <View
                   style={[
@@ -66,7 +67,7 @@ export function AnalysisReportGallery({ openReport }: Props) {
                 </View>
                 <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
               </View>
-            </GradientSurface>
+            </View>
           </AppPressable>
         ))}
       </View>

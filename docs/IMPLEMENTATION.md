@@ -1105,7 +1105,7 @@ Stack title: **Edit transaction**. Footer: Cancel · **Delete** · Save.
 |------|---------|------|------------|---------------|
 | **Foreground catch-up** | App → `active`; SMS permission granted | `SmsProvider.refreshCatchUp` → `runCatchUpSync` | Full rebuild: 90 days ∩ 100 SMS | None |
 | **Full Rescan** | Inbox ↻ (after dialog) or Settings **Full Rescan** | `runFullRescan` — clears `cancelled` fingerprints first, then same rebuild | Same window; cancelled return | None |
-| **Live** | SMS arrives while app process alive | `subscribeToIncomingSms` → `processLiveSms` | Prepends **one** candidate to provider state | System tray if `amountMinor != null` |
+| **Live** | SMS arrives while app process alive | Foreground: `subscribeToIncomingSms` → `processLiveSms` + tray. Background: `SmsLiveReceiver` → `SmsLiveTaskService` → headless `smsLiveHeadless` → same `processLiveSms` + tray (deduped) | Prepends **one** candidate when UI path runs; catch-up rebuilds list on return | System tray if amount + live toggles On (works while UI backgrounded) |
 
 **Shared rebuild** (`application/sms/sync.ts` → `rebuildPendingInbox`):
 
@@ -1126,10 +1126,12 @@ Stack title: **Edit transaction**. Footer: Cancel · **Delete** · Save.
 | Parse | Same rules as inbox (`parseSmsMessage`) — honour cancelled/added |
 | Skip | No tray alert; watermark may still advance |
 | Candidate + amount | Prepend to `candidates` state; `scheduleNotificationAsync` |
-| Title | `formatSignedMoneyMinor` · account label (`accountLabelForHome`) · `d MMM` |
-| Body | Full SMS text |
+| Title | Signed amount only |
+| Body | Amount · account · **date/time from profile display prefs (12h → AM/PM)** + cautions + full SMS |
+| Icon | Small: white silhouette + `#00B4FF`; large: full-colour app icon (`notification_large_icon`) |
 | Channel | `sms-candidates` / Bank SMS / HIGH |
 | Tap | `addSmsNotificationResponseListener` → `/transactions/new?smsFingerprint=` |
+| Background | Headless `SmsLiveTask` so tray posts even when UI is frozen in another app (process alive) |
 
 **Dismiss vs Cancel (locked behaviour):**
 

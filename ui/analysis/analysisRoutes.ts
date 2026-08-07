@@ -130,6 +130,17 @@ export function analysisAccountHref(
   } as Href;
 }
 
+/** Stack href: hub “View all categories” (this-period expandable list). */
+export function analysisAllCategoriesHref(scope: AnalysisScopeParams): Href {
+  // Cast via unknown: typed routes lag until Expo regenerates after new files.
+  return {
+    pathname: '/analysis/all-categories',
+    params: {
+      ...analysisScopeToParams(scope),
+    },
+  } as unknown as Href;
+}
+
 export function scopeFromAnalysisState(
   state: Pick<
     AnalysisState,

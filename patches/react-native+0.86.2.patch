@@ -1,0 +1,29 @@
+diff --git a/node_modules/react-native/Libraries/Components/TextInput/TextInput.js b/node_modules/react-native/Libraries/Components/TextInput/TextInput.js
+index adca4e3..f0fa5b0 100644
+--- a/node_modules/react-native/Libraries/Components/TextInput/TextInput.js
++++ b/node_modules/react-native/Libraries/Components/TextInput/TextInput.js
+@@ -903,7 +903,8 @@ const TextInput: component(
+   ...props: React.ElementConfig<typeof InternalTextInput>
+ ) = function TextInput({
+   ref: forwardedRef,
+-  allowFontScaling = true,
++  // Expense Manager: hard-lock type to design tokens (match Text default).
++  allowFontScaling = false,
+   rejectResponderTermination = true,
+   underlineColorAndroid = 'transparent',
+   autoComplete,
+diff --git a/node_modules/react-native/Libraries/Text/Text.js b/node_modules/react-native/Libraries/Text/Text.js
+index 8e7b29c..6ae48a1 100644
+--- a/node_modules/react-native/Libraries/Text/Text.js
++++ b/node_modules/react-native/Libraries/Text/Text.js
+@@ -286,7 +286,9 @@ const TextImpl: component(
+   let nativeText = null;
+ 
+   processedProps.accessible = _accessible;
+-  processedProps.allowFontScaling = allowFontScaling !== false;
++  // Expense Manager: hard-lock type to design tokens (OEM fontScale differs).
++  // Default off; pass allowFontScaling={true} only if a screen must opt in.
++  processedProps.allowFontScaling = allowFontScaling === true;
+   processedProps.disabled = _disabled;
+   processedProps.ellipsizeMode = ellipsizeMode ?? 'tail';
+   processedProps.children = children;

@@ -1,4 +1,5 @@
 import {
+  ANALYSIS_HUB_GALLERY,
   ANALYSIS_REPORT_IDS,
   ANALYSIS_REPORTS,
   analysisReportShowsFlow,
@@ -13,6 +14,22 @@ describe('analysisReports catalog', () => {
     for (const id of ANALYSIS_REPORT_IDS) {
       expect(ids).toContain(id);
     }
+  });
+
+  it('hub gallery is the locked Variant A set only', () => {
+    const ids = ANALYSIS_HUB_GALLERY.map((r) => r.id);
+    expect(ids).toEqual([
+      'categories',
+      'cashflow',
+      'tags',
+      'payees',
+      'modes',
+      'top',
+      'compare',
+    ]);
+    expect(ids).not.toContain('trends');
+    expect(ids).not.toContain('accounts');
+    expect(ids).not.toContain('transfers');
   });
 
   it('exposes stable titles for header chrome', () => {

@@ -4,9 +4,10 @@ import type { AnalysisLine } from '@/domain/analysis';
 import type { AmountDisplayFormat } from '@/domain/money';
 import { GlobalTransactionLedgerCard } from '@/ui/components/GlobalTransactionLedgerCard';
 import { Subtext } from '@/ui/components/Subtext';
-import { space, textStyles } from '@/ui/theme/tokens';
+import { space } from '@/ui/theme/tokens';
 
 import { analysisLineToLedgerCard } from './analysisLineToLedgerCard';
+import { analysisPanelStyles } from './analysisPanelStyles';
 
 type Props = {
   transfers: AnalysisLine[];
@@ -34,17 +35,21 @@ export function AnalysisTransfersReport({
   onPressTransfer,
 }: Props) {
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Transfers</Text>
-      <Subtext>
-        {periodLabel} · {periodRange}
-        {allAccounts
-          ? ' · portfolio totals stay ₹0 (internal moves cancel)'
-          : ` · volume for ${accountName}`}
-      </Subtext>
+    <View style={analysisPanelStyles.reportBody}>
+      <View>
+        <Text style={analysisPanelStyles.sectionTitle}>Transfers</Text>
+        <Subtext style={analysisPanelStyles.sectionSub}>
+          {periodLabel} · {periodRange}
+          {allAccounts
+            ? ' · portfolio totals stay ₹0 (internal moves cancel)'
+            : ` · volume for ${accountName}`}
+        </Subtext>
+      </View>
 
       {transfers.length === 0 ? (
-        <Subtext style={styles.empty}>No transfers in this window.</Subtext>
+        <Subtext style={analysisPanelStyles.empty}>
+          No transfers in this window.
+        </Subtext>
       ) : (
         <View style={styles.list}>
           {transfers.map((t) => (
@@ -64,8 +69,5 @@ export function AnalysisTransfersReport({
 }
 
 const styles = StyleSheet.create({
-  container: { paddingTop: space[4], gap: space[6] },
-  title: { ...textStyles.titleAboveSubtext },
-  empty: { paddingVertical: space[12] },
-  list: { gap: space[8], marginTop: space[4] },
+  list: { gap: space[8] },
 });

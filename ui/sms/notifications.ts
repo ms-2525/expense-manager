@@ -7,8 +7,11 @@ import {
   smsParseCautionSummary,
 } from '@/domain/sms';
 import type { SmsCandidate, SmsAccountChip } from '@/domain/sms';
-import type { DateDisplayFormat } from '@/domain/dates';
-import { DEFAULT_DATE_DISPLAY_FORMAT } from '@/domain/dates';
+import type { DateDisplayFormat, TimeDisplayFormat } from '@/domain/dates';
+import {
+  DEFAULT_DATE_DISPLAY_FORMAT,
+  DEFAULT_TIME_DISPLAY_FORMAT,
+} from '@/domain/dates';
 import { formatSignedMoneyMinor } from '@/domain/money';
 import { formatSmsCandidateDate } from '@/ui/sms/formatSmsDisplay';
 
@@ -67,6 +70,7 @@ export function buildSmsNotificationContent(
   accounts: readonly SmsAccountChip[],
   currencySymbol: string,
   dateDisplayFormat: DateDisplayFormat = DEFAULT_DATE_DISPLAY_FORMAT,
+  timeDisplayFormat: TimeDisplayFormat = DEFAULT_TIME_DISPLAY_FORMAT,
 ): { title: string; body: string } {
   const amount =
     candidate.amountMinor != null
@@ -84,7 +88,11 @@ export function buildSmsNotificationContent(
         ? 'Multiple'
         : 'No account match'
       : account;
-  const date = formatSmsCandidateDate(candidate, dateDisplayFormat);
+  const date = formatSmsCandidateDate(
+    candidate,
+    dateDisplayFormat,
+    timeDisplayFormat,
+  );
   const summaryLine = `${amount} · ${accountPart} · ${date}`;
   const cautionLine = smsParseCautionSummary(
     collectSmsParseCautions(candidate),
@@ -108,6 +116,7 @@ export async function showSmsCandidateNotification(
   accounts: readonly SmsAccountChip[],
   currencySymbol: string,
   dateDisplayFormat: DateDisplayFormat = DEFAULT_DATE_DISPLAY_FORMAT,
+  timeDisplayFormat: TimeDisplayFormat = DEFAULT_TIME_DISPLAY_FORMAT,
 ): Promise<boolean> {
   if (Platform.OS !== 'android' || candidate.amountMinor == null) return false;
 
@@ -129,6 +138,7 @@ export async function showSmsCandidateNotification(
     accounts,
     currencySymbol,
     dateDisplayFormat,
+    timeDisplayFormat,
   );
   await Notifications.scheduleNotificationAsync({
     identifier: smsNotificationIdentifier(fingerprintKey),

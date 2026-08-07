@@ -1,0 +1,236 @@
+/**
+ * Auto-open next incomplete field while adding a transaction (blank / SMS).
+ * Keeps TransactionForm free of chain state machines.
+ */
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+import { afterOverlayExit } from '@/ui/motion';
+import {
+  buildGuidedEntrySnapshot,
+  nextGuidedEntryStep,
+  type GuidedEntryFields,
+  type GuidedEntryMode,
+  type GuidedEntrySnapshot,
+  type GuidedEntryStep,
+} from '@/ui/components/transactionGuidedEntry';
+
+export type UseGuidedTransactionEntryArgs = {
+  mode: GuidedEntryMode | null | undefined;
+  /** Latest form values (read from a ref so timers see fresh data). */
+  getFields: () => GuidedEntryFields;
+  categoryHasSubs: (categoryId: string | null) => boolean;
+};
+
+export type UseGuidedTransactionEntryResult = {
+  typeOpenRequestId: number;
+  accountOpenRequestId: number;
+  transferToOpenRequestId: number;
+  categoryOpenRequestId: number;
+  subOpenRequestId: number;
+  calcOpen: boolean;
+  setCalcOpen: (open: boolean) => void;
+  /** Hero / manual: bump account sheet open. */
+  requestAccountOpen: () => void;
+  requestTransferToOpen: () => void;
+  /** Non-guided category→sub (and guided after category with children). */
+  requestSubOpen: () => void;
+  completeStep: (
+    step: GuidedEntryStep,
+    overrides?: Partial<GuidedEntrySnapshot>,
+  ) => void;
+  dismissStep: (step: GuidedEntryStep) => void;
+  /**
+   * After a category pick: if guided was waiting on category, either arm
+   * subcategory or end the chain. Always returns whether caller should open sub.
+   */
+  afterCategoryPicked: (hasSubs: boolean) => { openSubcategory: boolean };
+  /** Call when subcategory sheet was opened after category (guided hand-off). */
+  markAwaitingSubcategory: () => void;
+};
+
+export function useGuidedTransactionEntry({
+  mode,
+  getFields,
+  categoryHasSubs,
+}: UseGuidedTransactionEntryArgs): UseGuidedTransactionEntryResult {
+  const [typeOpenRequestId, setTypeOpenRequestId] = useState(0);
+  const [accountOpenRequestId, setAccountOpenRequestId] = useState(0);
+  const [transferToOpenRequestId, setTransferToOpenRequestId] = useState(0);
+  const [categoryOpenRequestId, setCategoryOpenRequestId] = useState(0);
+  const [subOpenRequestId, setSubOpenRequestId] = useState(0);
+  const [calcOpen, setCalcOpen] = useState(false);
+
+  const cancelOpenRef = useRef<(() => void) | null>(null);
+  const guidedRef = useRef({
+    active: Boolean(mode),
+    typeConfirmed: mode !== 'blank',
+    awaiting: null as GuidedEntryStep | null,
+  });
+
+  const getFieldsRef = useRef(getFields);
+  getFieldsRef.current = getFields;
+  const categoryHasSubsRef = useRef(categoryHasSubs);
+  categoryHasSubsRef.current = categoryHasSubs;
+
+  const stop = useCallback(() => {
+    guidedRef.current.active = false;
+    guidedRef.current.awaiting = null;
+    cancelOpenRef.current?.();
+    cancelOpenRef.current = null;
+  }, []);
+
+  useEffect(
+    () => () => {
+      cancelOpenRef.current?.();
+      cancelOpenRef.current = null;
+    },
+    [],
+  );
+
+  const snapshot = useCallback(
+    (overrides?: Partial<GuidedEntrySnapshot>): GuidedEntrySnapshot => {
+      const fields = getFieldsRef.current();
+      const categoryId = overrides?.categoryId ?? fields.categoryId;
+      return buildGuidedEntrySnapshot(
+        fields,
+        !guidedRef.current.typeConfirmed,
+        categoryHasSubsRef.current(categoryId),
+        overrides,
+      );
+    },
+    [],
+  );
+
+  const openStep = useCallback(
+    (step: GuidedEntryStep) => {
+      if (!guidedRef.current.active) return;
+      if (step === 'done') {
+        stop();
+        return;
+      }
+      guidedRef.current.awaiting = step;
+      switch (step) {
+        case 'type':
+          setTypeOpenRequestId((n) => n + 1);
+          break;
+        case 'account':
+          setAccountOpenRequestId((n) => n + 1);
+          break;
+        case 'transferTo':
+          setTransferToOpenRequestId((n) => n + 1);
+          break;
+        case 'amount':
+          setCalcOpen(true);
+          break;
+        case 'category':
+          setCategoryOpenRequestId((n) => n + 1);
+          break;
+        case 'subcategory':
+          setSubOpenRequestId((n) => n + 1);
+          break;
+        default:
+          break;
+      }
+    },
+    [stop],
+  );
+
+  const scheduleAdvance = useCallback(
+    (overrides?: Partial<GuidedEntrySnapshot>) => {
+      if (!guidedRef.current.active) return;
+      cancelOpenRef.current?.();
+      cancelOpenRef.current = afterOverlayExit(() => {
+        cancelOpenRef.current = null;
+        if (!guidedRef.current.active) return;
+        openStep(nextGuidedEntryStep(snapshot(overrides)));
+      });
+    },
+    [openStep, snapshot],
+  );
+
+  const completeStep = useCallback(
+    (step: GuidedEntryStep, overrides?: Partial<GuidedEntrySnapshot>) => {
+      if (!guidedRef.current.active) return;
+      if (guidedRef.current.awaiting !== step) return;
+      if (step === 'type') {
+        guidedRef.current.typeConfirmed = true;
+      }
+      if (step === 'subcategory') {
+        stop();
+        return;
+      }
+      scheduleAdvance(
+        step === 'type'
+          ? { typeNeedsPick: false, ...overrides }
+          : overrides,
+      );
+    },
+    [scheduleAdvance, stop],
+  );
+
+  const dismissStep = useCallback(
+    (step: GuidedEntryStep) => {
+      if (!guidedRef.current.active) return;
+      if (guidedRef.current.awaiting !== step) return;
+      stop();
+    },
+    [stop],
+  );
+
+  const afterCategoryPicked = useCallback(
+    (hasSubs: boolean): { openSubcategory: boolean } => {
+      const waiting =
+        guidedRef.current.active && guidedRef.current.awaiting === 'category';
+      if (!hasSubs) {
+        if (waiting) stop();
+        return { openSubcategory: false };
+      }
+      return { openSubcategory: true };
+    },
+    [stop],
+  );
+
+  const markAwaitingSubcategory = useCallback(() => {
+    if (!guidedRef.current.active) return;
+    if (guidedRef.current.awaiting !== 'category') return;
+    guidedRef.current.awaiting = 'subcategory';
+  }, []);
+
+  // Start chain once when form mounts in blank/sms mode.
+  useEffect(() => {
+    if (!mode) return;
+    guidedRef.current.active = true;
+    guidedRef.current.typeConfirmed = mode !== 'blank';
+    const cancel = afterOverlayExit(() => {
+      if (!guidedRef.current.active) return;
+      openStep(nextGuidedEntryStep(snapshot()));
+    });
+    cancelOpenRef.current = cancel;
+    return () => {
+      cancel();
+      if (cancelOpenRef.current === cancel) {
+        cancelOpenRef.current = null;
+      }
+    };
+    // Mount-time start only for the given mode.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- start chain once
+  }, [mode]);
+
+  return {
+    typeOpenRequestId,
+    accountOpenRequestId,
+    transferToOpenRequestId,
+    categoryOpenRequestId,
+    subOpenRequestId,
+    calcOpen,
+    setCalcOpen,
+    requestAccountOpen: () => setAccountOpenRequestId((n) => n + 1),
+    requestTransferToOpen: () => setTransferToOpenRequestId((n) => n + 1),
+    requestSubOpen: () => setSubOpenRequestId((n) => n + 1),
+    completeStep,
+    dismissStep,
+    afterCategoryPicked,
+    markAwaitingSubcategory,
+  };
+}

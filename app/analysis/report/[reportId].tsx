@@ -20,7 +20,7 @@ export default function AnalysisReportRoute() {
   const reportId =
     reportIdParam && isAnalysisReportId(reportIdParam)
       ? reportIdParam
-      : 'trends';
+      : 'categories';
 
   const seed = useMemo(() => analysisScopeFromParams(raw), [raw]);
 

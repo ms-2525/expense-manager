@@ -25,6 +25,8 @@ const WIPE_DELETE_ORDER = [
   'sms_account_keywords',
   'sms_helper_settings',
   'sms_fingerprint_state',
+  'sms_autofill_observations',
+  'sms_autofill_settings',
   'sms_sync_state',
   'cashback_rates',
   'tags',

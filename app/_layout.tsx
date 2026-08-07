@@ -32,7 +32,6 @@ import { PinLockProvider } from '@/ui/pin/PinLockProvider';
 import { stackMotion } from '@/ui/motion';
 import { stackHeaderScreenOptions } from '@/ui/navigation/stackScreenOptions';
 import { OverlayHostProvider } from '@/ui/overlay/OverlayHost';
-import { RecurringCatchUpHost } from '@/ui/recurring/RecurringCatchUpHost';
 import { colors, layout } from '@/ui/theme/tokens';
 
 export { ErrorBoundary } from 'expo-router';
@@ -169,6 +168,10 @@ export default function RootLayout() {
                 options={{ ...detailScreenOptions, title: 'Account' }}
               />
               <Stack.Screen
+                name="analysis/all-categories"
+                options={{ ...detailScreenOptions, title: 'All categories' }}
+              />
+              <Stack.Screen
                 name="transactions/new"
                 options={{
                   ...sheetScreenOptions,
@@ -225,7 +228,6 @@ export default function RootLayout() {
                 }}
               />
             </Stack>
-            <RecurringCatchUpHost />
             <SmsPermissionAskDialog />
           </View>
           </SmsProvider>

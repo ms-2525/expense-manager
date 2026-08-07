@@ -10,6 +10,7 @@ import {
   buildNameFieldRankings,
   buildTopSpends,
   buildTransferList,
+  hubCategoryRowsFromMatrix,
 } from '../aggregation';
 import { computeTransferTotals, emptyAnalysisTotals, lineTouchesAccount } from '../lines';
 import type { AnalysisLine } from '../lines';
@@ -219,6 +220,48 @@ describe('buildCategoryMatrix', () => {
     ];
     const matrix = buildCategoryMatrix(lines, window, 'expense');
     expect(matrix.length).toBe(0);
+  });
+});
+
+describe('hubCategoryRowsFromMatrix', () => {
+  it('keeps only newest-period amounts and expandable subs sorted desc', () => {
+    const window = buildAnalysisWindow('month');
+    const lines = [
+      line({
+        type: 'expense',
+        amountMinor: 2000,
+        categoryId: 'c1',
+        categoryName: 'Food',
+        subcategoryId: 's1',
+        subcategoryName: 'Groceries',
+        transactionDate: window.periods[0].startIso,
+      }),
+      line({
+        type: 'expense',
+        amountMinor: 1000,
+        categoryId: 'c1',
+        categoryName: 'Food',
+        subcategoryId: 's2',
+        subcategoryName: 'Dining',
+        transactionDate: window.periods[0].startIso,
+      }),
+      line({
+        type: 'expense',
+        amountMinor: 800,
+        categoryId: 'c2',
+        categoryName: 'Travel',
+        transactionDate: window.periods[1].startIso,
+      }),
+    ];
+    const matrix = buildCategoryMatrix(lines, window, 'expense');
+    const hub = hubCategoryRowsFromMatrix(matrix);
+    expect(hub.map((r) => r.categoryName)).toEqual(['Food']);
+    expect(hub[0]!.amountMinor).toBe(3000);
+    expect(hub[0]!.subs.map((s) => s.subcategoryName)).toEqual([
+      'Groceries',
+      'Dining',
+    ]);
+    expect(hub[0]!.subs[0]!.amountMinor).toBe(2000);
   });
 });
 

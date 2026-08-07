@@ -2,6 +2,8 @@
  * Phase A SQLite DDL — column names match PRD §27 (shared with Supabase later).
  */
 
+import { getSmsAutofillCreateStatements } from '@/features/smsAutofill/storage/tables';
+
 export const DATABASE_NAME = 'expense_manager.db';
 /**
  * v2: date_display_format
@@ -35,8 +37,10 @@ export const DATABASE_NAME = 'expense_manager.db';
  * v21: sms_helper_settings parsing_enabled + live_notifications_enabled (default Off)
  * v22: repair — add parsing/live columns when v21 was stamped without ALTER
  *     (notes commit bumped SCHEMA_VERSION + CREATE only; existing DBs skipped v21)
+ * v23: SMS autofill learning tables (features/smsAutofill — discardable)
+ * v24: sms_autofill_observations.transaction_id (correction upsert)
  */
-export const SCHEMA_VERSION = 22;
+export const SCHEMA_VERSION = 24;
 
 export const PHASE_A_TABLES = [
   'user_profile',
@@ -60,6 +64,8 @@ export const PHASE_A_TABLES = [
   'sms_helper_settings',
   'sms_account_keywords',
   'sms_fingerprint_state',
+  'sms_autofill_settings',
+  'sms_autofill_observations',
   'schema_migrations',
 ] as const;
 
@@ -517,5 +523,8 @@ export function getCreateStatements(): string[] {
 
     `CREATE INDEX IF NOT EXISTS idx_sms_fingerprint_transaction
       ON sms_fingerprint_state(transaction_id)`,
+
+    // Single source of truth: features/smsAutofill/storage/tables.ts
+    ...getSmsAutofillCreateStatements(),
   ];
 }

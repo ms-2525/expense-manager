@@ -156,6 +156,8 @@ export function SmsProvider({ children }: { children: ReactNode }) {
   currencySymbolRef.current = currencySymbol;
   const dateDisplayFormatRef = useRef(dateDisplayFormat);
   dateDisplayFormatRef.current = dateDisplayFormat;
+  const timeDisplayFormatRef = useRef(timeDisplayFormat);
+  timeDisplayFormatRef.current = timeDisplayFormat;
   /** In-flight live SMS bodies so concurrent duplicate broadcasts don't all notify. */
   const liveSmsInFlightRef = useRef(new Set<string>());
 
@@ -331,6 +333,7 @@ export function SmsProvider({ children }: { children: ReactNode }) {
             ctx.accounts,
             currencySymbolRef.current,
             dateDisplayFormatRef.current,
+            timeDisplayFormatRef.current,
           );
         }
       } catch (error) {

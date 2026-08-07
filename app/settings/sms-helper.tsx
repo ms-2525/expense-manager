@@ -5,6 +5,7 @@ import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { KeyboardAwareScroll } from '@/ui/components/KeyboardAwareScroll';
 import { Screen } from '@/ui/components/Screen';
 import { stackHeaderActionsStyle } from '@/ui/components/AppHeader';
+import { SmsAutofillSettingsSection } from '@/features/smsAutofill/ui/SmsAutofillSettingsSection';
 import { SmsAccountKeywordEditor } from '@/ui/sms/SmsAccountKeywordEditor';
 import { SmsDateFormatsSection } from '@/ui/sms/SmsDateFormatsSection';
 import { useSmsHelperPermissionsChrome } from '@/ui/sms/useSmsHelperPermissionsChrome';
@@ -253,6 +254,8 @@ export default function SmsHelperSettingsScreen() {
                 {section.key === 'currency' ? <SmsDateFormatsSection /> : null}
               </Fragment>
             ))}
+
+            {userId ? <SmsAutofillSettingsSection userId={userId} /> : null}
 
             <Text style={[styles.sectionLabel, { color: accent.solid }]}>
               Account keywords

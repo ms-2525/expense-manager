@@ -1,0 +1,130 @@
+Expense Manager
+User Feature Guide
+A plain-language tour of what the app can do today
+Version for sharing · August 2026
+This guide explains Expense Manager in everyday language. You do not need to know programming. It describes features that already work in the app on your phone.
+1. What is Expense Manager?
+Expense Manager is a personal money app for one person. It helps you:
+Keep accounts (bank, cash, wallet, credit card, and more)
+Record income, expenses, and transfers between your own accounts
+See clear balances that stay correct after every change
+Search and filter your history
+Import and export Excel files
+Back up everything on the phone
+Optionally turn bank SMS messages into transactions (Android)
+Attach photos or files (like receipts) to a transaction
+It is not meant for businesses, GST invoicing, or managing money for many clients.
+2. Getting started
+2.1 First launch
+The first time you open the app, you choose how data is stored:
+Offline — everything stays on this phone (recommended today). Full features work without an internet account.
+Online — reserved for a future cloud sign-in. Selecting it today still keeps data on the phone; cloud sync is not built yet.
+This choice is made once at setup.
+2.2 Main screens
+Home — overview of your accounts and money for a time period you choose
+Transactions — recent money movements across all accounts
+Settings — display options, lists (categories, payees, and more), backup, recurring, SMS Helper
+3. Accounts
+An account is a money bucket — for example Salary Bank, Cash, or a credit card.
+Create, rename, reorder, and delete accounts from Settings → Masters → Accounts
+Each account has an opening balance and an as-of date
+Credit cards can store credit limit, billing cycle day, and payment grace days
+You can pick an emoji icon for each account
+Open an account ledger to see its transactions and running balance
+Account types (Bank, Cash, Wallet, Credit card, plus your own types) live under Settings → Account types.
+4. Recording money
+4.1 Types of transactions
+Expense — money you spend
+Income — money you receive
+Transfer — move money between two of your accounts (not income or expense)
+4.2 What you can fill in
+Account, category, subcategory, amount, date
+Payment mode, payee/payer, tags, remarks
+Optional cashback percentage (expense/income)
+Optional link to another transaction (useful for refunds)
+Reconciled toggle — a personal "I matched this to my statement" marker (does not lock the row)
+File attachments — photos, PDFs, or other files (stored on the phone)
+4.3 Amount calculator
+Tap any amount field to open a full calculator. Use +, -, x, and divide, then the green tick to accept or the red cross to cancel. Money is stored safely in whole paise/cents — not floating-point guesswork.
+4.4 Running balances
+Every line in a ledger shows the balance after that transaction. If you edit or delete something earlier, later balances update so the story stays honest.
+5. Home and periods
+On Home you pick a time window:
+Day, week, month, current financial year, custom range (up to 360 days), or all time
+Step forward/back with the arrows (hidden for "all time")
+Each account card shows its current balance plus income / expense / transfer totals for the selected window
+Your financial year start month (for example April) is set under Settings → Financial year.
+6. Finding transactions
+Search from Home, the Transactions tab, or an account ledger
+Type notes or a display id like T-000123
+Open the filter sheet for accounts, types, categories, dates, tags, reconciliation, and more
+Tap a row to see details; edit when you need to change something
+7. Lists you manage (masters)
+These are the pick-lists used on forms. Manage them under Settings → Masters:
+Categories and subcategories (income vs expense; system "Others" is protected)
+Payment modes, tags, payees, cashback rate shortcuts
+Drag to reorder, or sort A to Z / Z to A
+Master scope — each list can be Global (shared) or Account-wise (separate per account)
+8. Recurring money
+Under Settings → Intelligence → Recurring you create templates for rent, salary, or regular transfers.
+Patterns: daily, weekly, monthly, annually
+Pause or stop a template anytime
+When the app opens and due items are waiting, a catch-up screen appears
+You Accept, Edit, or Cancel each due item — nothing posts silently
+9. Excel import and export
+Path: Settings → Backup &amp; Restore → Excel.
+Download a ready-made Excel template
+Import transactions — the app validates the whole file first; if anything is wrong, nothing is saved
+Import masters — create missing categories, modes, tags, and so on from Excel sheets
+Export — share an Excel workbook of your data (optional masters sheets)
+10. Backup and restore
+10.1 Full app backup
+Create a .embackup file and share it (Drive, Files, WhatsApp, and similar)
+Restore replaces local data with the backup (careful — this overwrites)
+Attachment file bytes are not inside the full backup; use the Attachments zip for those
+10.2 Attachments zip
+Back up and restore receipt files separately as a .zip under Backup &amp; Restore → Attachments. There is also an "All attachments" index.
+11. SMS Helper (Android)
+On Android, bank/UPI SMS can become transactions without typing the amount by hand.
+Open the SMS inbox from the Home or account header icon
+Review candidates — Add (opens the normal form, pre-filled) or Cancel
+Live notifications can appear when a matching SMS arrives while the app can run
+Settings → Intelligence → SMS Helper — keywords, per-account hints, Full Rescan
+Permissions icon (top right) covers SMS read, notifications, and battery unrestricted
+Scan window: roughly last 90 days, up to 100 messages
+Not available on iOS (Apple does not allow reading SMS this way)
+12. Display preferences
+Currency symbol and code (display only — does not convert foreign currencies)
+Date and time formats
+Amount format (Indian / Western grouping, decimals)
+Financial year start month
+13. Look and feel
+The app uses a dark theme inspired by modern personal-finance apps, with clear income/expense colours, soft buttons, and consistent forms. If you leave a form with unsaved changes, you are asked before discarding.
+14. App PIN (privacy lock)
+Under Settings → Security → App PIN you can turn on an optional 4-digit PIN so others cannot open your ledger if they pick up your phone.
+Turn On: create a PIN, then enter it again to confirm
+The lock screen appears every time you open the app or return to it from the background
+Change or turn off the PIN only after entering the current PIN
+Forgot PIN: two warnings, then wipe all local data on this phone (PIN turns Off) — back up first
+No fingerprint or Face ID in this version
+15. What is not ready yet
+Cloud sign-in and sync across devices
+Paid freemium limits (currently open / stubbed)
+Web version
+Budgets, charts, and investment-specific tools
+AI chat helpers
+16. Quick tips
+Export Excel or create a full backup before big changes or a phone wipe
+Use transfers for moving money between your accounts — not expense + income
+Keep categories simple; use tags for extra labels
+On Android, grant SMS permission only if you want SMS Helper
+Reconciled is a personal checklist — it does not freeze the transaction
+If you use App PIN, keep a backup — Forgot PIN wipes this phone's data
+17. Need more technical detail?
+Developers and power users can read:
+docs/IMPLEMENTATION.md — exact as-built behaviour
+PRD/PRD.md — full product rules
+PRD/PRD.md §29 — SMS Helper rules
+PRD/PRD.md §30 — Attachments rules
+docs/Code-File-Inventory.xlsx — source file list with line counts
+— End of User Feature Guide —

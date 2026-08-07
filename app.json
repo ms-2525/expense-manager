@@ -57,10 +57,8 @@
       [
         "expo-image-picker",
         {
-          photosPermission:
-            "Allow Expense Manager to attach receipt photos from your library.",
-          cameraPermission:
-            "Allow Expense Manager to take receipt photos for transactions."
+          "photosPermission": "Allow Expense Manager to attach receipt photos from your library.",
+          "cameraPermission": "Allow Expense Manager to take receipt photos for transactions."
         }
       ],
       [
@@ -74,9 +72,11 @@
         "./plugins/withAndroidSmsPermissions.js",
         {
           "notificationIcon": "./assets/images/notification-icon.png",
+          "largeNotificationIcon": "./assets/images/icon.png",
           "notificationColor": "#00B4FF"
         }
-      ]
+      ],
+      "./plugins/withLockFontScale.js"
     ],
     "experiments": {
       "typedRoutes": true
