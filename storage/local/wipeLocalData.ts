@@ -20,6 +20,9 @@ import { ensureSmsHelperStore } from './smsHelper';
 const WIPE_DELETE_ORDER = [
   'transaction_tags',
   'transaction_attachments',
+  'account_note_attachments',
+  'account_notes',
+  'sms_autofill_observations',
   'transactions',
   'recurring_templates',
   'sms_account_keywords',

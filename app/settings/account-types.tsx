@@ -4,8 +4,8 @@
  * Toggle: group Home + Accounts under these types (order = this list).
  */
 
-import { useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useFocusEffect, useNavigation } from 'expo-router';
+import { useCallback, useLayoutEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Keyboard,
@@ -44,6 +44,8 @@ import {
 } from '@/ui/components/WarningDialog';
 import { useManageSortableList } from '@/ui/hooks/useManageSortableList';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
+import { useCardPaymentReminderChrome } from '@/ui/cards/useCardPaymentReminderChrome';
+import { stackHeaderActionsStyle } from '@/ui/components/AppHeader';
 import { colors, fonts, fontSize, radii, space, textStyles } from '@/ui/theme/tokens';
 
 type EditorState =
@@ -60,6 +62,7 @@ type PendingTypeDelete = {
 const getId = (row: AccountTypeRow) => row.name;
 
 export default function AccountTypesScreen() {
+  const navigation = useNavigation();
   const { userId } = useDataMode();
   const { showNotice, showError, noticeDialog } = useNoticeDialog();
   const [editor, setEditor] = useState<EditorState>(null);
@@ -74,6 +77,23 @@ export default function AccountTypesScreen() {
   const [deleteConfirmBusy, setDeleteConfirmBusy] = useState(false);
   const [groupAccountsByType, setGroupAccountsByType] = useState(false);
   const [prefBusy, setPrefBusy] = useState(false);
+
+  const cardReminderChrome = useCardPaymentReminderChrome(
+    userId ? { userId } : null,
+  );
+
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerRight: () =>
+        cardReminderChrome.headerButton
+          ? (
+            <View style={stackHeaderActionsStyle.row}>
+              {cardReminderChrome.headerButton}
+            </View>
+          )
+          : undefined,
+    });
+  }, [navigation, cardReminderChrome.headerButton]);
 
   const fetchRows = useCallback(
     (db: Parameters<typeof listAccountTypes>[0], uid: string) =>
@@ -387,6 +407,7 @@ export default function AccountTypesScreen() {
       />
 
       {noticeDialog}
+      {cardReminderChrome.dialog}
     </Screen>
   );
 }

@@ -4,7 +4,7 @@
 
 export const FULL_BACKUP_FORMAT_VERSION = 1 as const;
 
-/** Tables exported into `.embackup` (excludes device_session only). */
+/** Tables exported into `.embackup` (excludes `device_session` only). */
 export const BACKUP_TABLE_KEYS = [
   'user_profile',
   'account_types',
@@ -26,6 +26,8 @@ export const BACKUP_TABLE_KEYS = [
   'sms_account_keywords',
   'sms_sync_state',
   'sms_fingerprint_state',
+  'sms_autofill_settings',
+  'sms_autofill_observations',
 ] as const;
 
 export type BackupTableKey = (typeof BACKUP_TABLE_KEYS)[number];

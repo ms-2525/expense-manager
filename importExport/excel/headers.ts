@@ -68,7 +68,7 @@ export const FORBIDDEN_IMPORT_HEADERS = [
 
 /**
  * Export Transactions sheet columns (PRD §14.4.1).
- * Multi-value cells (Tags, Attachments): comma + space, e.g. `Tag1, Tag2`.
+ * Multi-value cells (Tags, Attachments, Linked Transaction Id): comma + space, e.g. `Tag1, Tag2`.
  * Transaction Id = user-facing `T-######` (not internal UUID).
  * Attachment Size (MB) = sum of byte_size for all attachments on that transaction,
  * displayed as MB with two decimals (e.g. 0.22).

@@ -15,6 +15,8 @@ export const RESTORE_COLUMN_DEFAULTS: Partial<
 > = {
   user_profile: {
     group_accounts_by_type: 0,
+    card_payment_reminder_enabled: 0,
+    card_payment_reminder_time: '09:00',
   },
   sms_helper_settings: {
     parsing_enabled: 0,
@@ -47,6 +49,8 @@ export const TABLE_COLUMNS: Record<BackupTableKey, readonly string[]> = {
     'amount_display_format',
     'time_display_format',
     'group_accounts_by_type',
+    'card_payment_reminder_enabled',
+    'card_payment_reminder_time',
     'created_at',
     'updated_at',
   ],
@@ -264,12 +268,29 @@ export const TABLE_COLUMNS: Record<BackupTableKey, readonly string[]> = {
     'transaction_id',
     'updated_at',
   ],
+  sms_autofill_settings: [
+    'user_id',
+    'category_autofill_enabled',
+    'payee_autofill_enabled',
+    'updated_at',
+  ],
+  sms_autofill_observations: [
+    'id',
+    'user_id',
+    'signal_key',
+    'category_id',
+    'subcategory_id',
+    'payee_id',
+    'transaction_id',
+    'created_at',
+  ],
 };
 
 /** Delete children first when foreign_keys are on (fallback if PRAGMA fails). */
 export const DELETE_ORDER: readonly string[] = [
   'transaction_tags',
   'transaction_attachments',
+  'sms_autofill_observations',
   'transactions',
   'account_note_attachments',
   'account_notes',
@@ -278,6 +299,7 @@ export const DELETE_ORDER: readonly string[] = [
   'sms_helper_settings',
   'sms_fingerprint_state',
   'sms_sync_state',
+  'sms_autofill_settings',
   'cashback_rates',
   'tags',
   'payees',
@@ -311,4 +333,6 @@ export const INSERT_ORDER: readonly BackupTableKey[] = [
   'sms_account_keywords',
   'sms_sync_state',
   'sms_fingerprint_state',
+  'sms_autofill_settings',
+  'sms_autofill_observations',
 ];

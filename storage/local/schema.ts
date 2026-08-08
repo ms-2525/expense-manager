@@ -40,8 +40,9 @@ export const DATABASE_NAME = 'expense_manager.db';
  * v23: SMS autofill learning tables (features/smsAutofill — discardable)
  * v24: sms_autofill_observations.transaction_id (correction upsert)
  * v25: categories.is_investment (expense categories only; reporting flag)
+ * v26: user_profile card payment reminder prefs (Android daily tray)
  */
-export const SCHEMA_VERSION = 25;
+export const SCHEMA_VERSION = 26;
 
 export const PHASE_A_TABLES = [
   'user_profile',
@@ -112,6 +113,9 @@ export function getCreateStatements(): string[] {
         CHECK (time_display_format IN ('12h', '24h')),
       group_accounts_by_type INTEGER NOT NULL DEFAULT 0
         CHECK (group_accounts_by_type IN (0, 1)),
+      card_payment_reminder_enabled INTEGER NOT NULL DEFAULT 0
+        CHECK (card_payment_reminder_enabled IN (0, 1)),
+      card_payment_reminder_time TEXT NOT NULL DEFAULT '09:00',
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     )`,

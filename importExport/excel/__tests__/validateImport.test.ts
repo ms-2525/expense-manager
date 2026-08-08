@@ -256,6 +256,41 @@ describe('validateImport', () => {
     ).toBe(true);
   });
 
+  it('ignores multiple linked ids (parent export row) without error', () => {
+    const row = goodExpenseRow();
+    row[15] = 'T-000001, T-000002';
+    const result = validateImport(
+      sheet([row]),
+      baseContext({
+        displayIdToUuid: new Map([
+          ['T-000001', 'tx-1'],
+          ['T-000002', 'tx-2'],
+        ]),
+      }),
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.rows[0]!.linkedTransactionId).toBeNull();
+  });
+
+  it('rejects invalid token in linked id list', () => {
+    const row = goodExpenseRow();
+    row[15] = 'T-000001, not-an-id';
+    const result = validateImport(
+      sheet([row]),
+      baseContext({ displayIdToUuid: new Map([['T-000001', 'tx-1']]) }),
+    );
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(
+      result.errors.some(
+        (e) =>
+          e.column === 'Linked Transaction Id' &&
+          e.message.includes('not-an-id'),
+      ),
+    ).toBe(true);
+  });
+
   it('fails missing required headers', () => {
     const result = validateImport(
       sheet([goodExpenseRow()], ['Date', 'Type']),

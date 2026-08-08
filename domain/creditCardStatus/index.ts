@@ -26,6 +26,13 @@ export {
   type StatementLineBounds,
   type StatementLineCandidate,
 } from './statementLines';
+export {
+  buildCardPaymentReminderNotification,
+  collectCardsNeedingPaymentReminder,
+  DEFAULT_CARD_PAYMENT_REMINDER_TIME_HM,
+  type CardPaymentReminderNotificationInput,
+  type CardPaymentReminderRow,
+} from './paymentReminder';
 export type {
   CoveredByPrior,
   CreditCardCycleSnapshot,

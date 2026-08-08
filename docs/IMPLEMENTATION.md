@@ -9,8 +9,8 @@
 | **App name (UI)** | `Expense Manager` (`ui/branding.ts` → `APP_NAME`) |
 | **Stack** | Expo ~57 (RN) · TypeScript · Expo Router · NativeWind · expo-sqlite · Manrope · Zod · date-fns |
 | **Data path today** | **Offline SQLite only** (Offline/Online picker **hidden**; first launch auto-selects Offline; onboarding code retained for later Online) |
-| **Schema** | `SCHEMA_VERSION = 24` (`storage/local/schema.ts`) — through v24: masters/scope, periods, SMS store, recurring `skip_dates` + `transaction_time`, `transaction_attachments`, **account_notes** + **account_note_attachments**, SMS parsing/live toggles (v21–v22), **SMS autofill** tables (v23) + observation `transaction_id` (v24). Dev: wipe local DB for hard CHECK/DDL changes when CREATE is source of truth (see schema comments for which versions ALTER). |
-| **Last inventory** | 2026-08-07 (doc sync: schema **24**; tabs Home·Transactions·Analysis·Cards·Settings; Analysis hub; SMS autofill feature; catch-up = `/recurring-catch-up` route. Cards still derive-only / no statement tables.) |
+| **Schema** | `SCHEMA_VERSION = 26` (`storage/local/schema.ts`) — through v26: … v25 `categories.is_investment`; **v26** `user_profile.card_payment_reminder_*` (Android daily tray). Dev: wipe local DB for hard CHECK/DDL changes when CREATE is source of truth (see schema comments for which versions ALTER). |
+| **Last inventory** | 2026-08-08 (schema **26**; Android daily card payment reminder on Account types) |
 | **Related** | Requirements: `PRD/PRD.md` · **UI/UX theme:** [`docs/UI.md`](UI.md) · tokens: `ui/theme/tokens.ts` · Agent rules: [`AGENTS.md`](../AGENTS.md) · Maintainability: [`docs/AI-MAINTAINABILITY-AUDIT.md`](AI-MAINTAINABILITY-AUDIT.md) · Depth: §6.4 · Legacy pointer: `prototype/ui-screens/UI_DECISIONS.md` |
 | **PRD policy** | **`PRD/PRD.md` §0.1** — this file is the **only** as-built inventory; **must be updated** whenever user-visible behaviour ships. Feature is not done without that update. |
 
@@ -54,7 +54,7 @@ Legend: **Shipped** = usable in app · **Partial** = UI or domain only · **Stub
 | Amount calculator screen | **Shipped** | Tap any `AmountField` → full-screen calc (+ − × ÷, ±, tick/cross); domain-safe eval |
 | Transactions / transfers / ledger | **Shipped** | Offline CRUD; T-ids; per-account ledger (By month + Recent); dual-account transfers; `status=sms` + `sms_body` on SMS save |
 | SMS Helper (Android) | **Shipped** | `PRD/PRD.md` §29 — §5.20; three sync paths; live `expo-notifications`; inbox ↻ dialog; Settings header **OS permissions** popup (SMS read · Notifications · Battery unrestricted) |
-| SMS autofill (learn labels) | **Shipped** | Discardable `features/smsAutofill` — learns category/subcategory/payee from SMS-linked saves; Settings → SMS Helper toggles + relearn/clear; not in full backup (relearn after restore). See feature README. |
+| SMS autofill (learn labels) | **Shipped** | Discardable `features/smsAutofill` — learns category/subcategory/payee from SMS-linked saves; Settings → SMS Helper toggles + relearn/clear; **included in full backup** (settings + observations). See feature README. |
 | Recurring | **Shipped** | `domain/recurring` schedule + candidates; Settings → Intelligence → Recurring CRUD/pause/stop; catch-up full-screen **`/recurring-catch-up`** (Accept/Edit/Cancel, Accept all/Cancel all, Close=defer); posts `status=recurring` + template id; freemium stub (ticket 12). No “from existing tx” in Phase A. |
 | Excel import/export | **Shipped** | Hub: Import transactions · **Import masters** · Export; import-only template (no Accounts / no export-only cols); Transactions import; masters create-missing; export §14.4.1 + Include masters (**Accounts** export-only + six masters). Categories masters include **Investment** Yes/No (income + Yes fails validation). **PRD:** §14. Name: **Expense Manager** only. |
 | Master Global/Account-wise scope | **Shipped** | Settings → **Master scope** (**five** toggles: categories & subcategories share one). Conversions clone/merge + re-point FKs (cashback no tx rewrite). **Option A:** Account-wise manage = tile → choose account → list; form resolves by §12.8 owner account; gears deep-link with `accountId` when known |
@@ -549,6 +549,20 @@ Ordering: reverse chronological (`transaction_date` / `sort_key` / `created_at` 
 | Empty | No Add button — point user to Settings |
 | Tap complete card | → `/cards/{accountId}` |
 | Tap statement cycle | → `/cards/{accountId}/statement/{closeIso}` — same ledger list chrome as account month (charges in period + payments after close); viz-only empty state (no Add) |
+| Daily payment reminder (Android) | Optional tray alert when last closed statement unsettled — see §5.10 header bell + `application/cards/syncCardPaymentReminderSchedule` |
+
+#### Daily payment reminder (Android tray)
+
+| Rule | Behavior |
+|------|----------|
+| Platform | **Android only** (`expo-notifications`); iOS hidden |
+| Settings | Account types → header **bell** → overlay: on/off + local time (default **off**, **09:00**) |
+| Who | Non-archived, complete cards; **last closed** statement `pending ≥ ₹1` |
+| Schedule | Daily at saved local time; resync on app foreground + after save |
+| Silent day | If nothing owes at sync time → no scheduled notification that cycle |
+| Copy | One tray item: count title; multi-card intro + bullets (`name — amount pending · due date · Due in N / Overdue N`); single card omits intro |
+| Tap | → Cards tab `/(tabs)/cards` |
+| Permission | On without grant → save blocked; bell **!** when on but permission missing |
 
 #### Detail (`/cards/[accountId]`)
 
@@ -660,7 +674,7 @@ Groups with Copilot accents (blue Data / orange Display / green Masters / purple
 |------|-------------|-------|
 | App PIN | Off / On | `/settings/app-pin` |
 
-**App PIN (ticket 12A):** Optional 4-digit PIN hashed in `user_profile.pin_hash` (`expo-crypto` salted SHA-256, wire `v1$salt$digest`). Lock screen on every cold start and every return to foreground (`PinLockProvider` in root layout). Set (enter twice) / change / turn off require confirm or current PIN. **Forgot PIN** → two WarningDialogs → `wipeAllLocalUserData` (delete product tables, clear attachment files, reseed starters, `pin_hash` null). No biometrics. Full backup excludes / clears `pin_hash` on restore so a restored device does not inherit the old PIN.
+**App PIN (ticket 12A):** Optional 4-digit PIN hashed in `user_profile.pin_hash` (`expo-crypto` salted SHA-256, wire `v1$salt$digest`). Lock screen on every cold start and every return to foreground (`PinLockProvider` in root layout). Set (enter twice) / change / turn off require confirm or current PIN. **Forgot PIN** → two WarningDialogs → `wipeAllLocalUserData` (delete product tables including **account notes**, clear attachment files, reseed starters, `pin_hash` null). No biometrics. Full backup excludes / clears `pin_hash` on restore so a restored device does not inherit the old PIN.
 
 #### App PIN detail — `/settings/app-pin`
 
@@ -687,7 +701,7 @@ Groups with Copilot accents (blue Data / orange Display / green Masters / purple
 |------|----------|
 | **Create backup** | Summary (masters + I/E/T + attachments count/size) → Create & share → `.embackup` |
 | **Restore** | Pick file → validate (forward-only schema) → preview → confirm full replace → clear `attachments/` after SQLite commit → success → Home |
-| Scope | Transactions, masters, prefs, recurring, SMS keywords + **fingerprints/sync**, attachment **metadata**; excludes PIN, freemium used (recalc), file **bytes**, device_session |
+| Scope | Transactions, masters, prefs, recurring, SMS keywords + **fingerprints/sync**, **SMS autofill** (settings + observations), attachment **metadata**; excludes PIN, freemium used (recalc), file **bytes**, device_session |
 | Older backups | Missing columns filled from `RESTORE_COLUMN_DEFAULTS` (e.g. SMS `parsing_enabled` / `live_notifications_enabled` → Off; `group_accounts_by_type` → 0) so pre-v21 `.embackup` restores without NOT NULL errors |
 | Format | JSON `.embackup`, `ExpenseManager-backup-YYYY-MM-DD_HH-MM.embackup` |
 
@@ -715,7 +729,7 @@ Path: Settings → Data → Backup & Restore → Excel.
 | Validating | Spinner; ExcelJS load + `validateImport` |
 | Errors | All-or-nothing; count + up to 5 examples (Excel row + **column name** + message); re-pick |
 | Preview | Grand I/E/T; metadata; full virtualized list (Global Transactions chrome); day E/I/T counts |
-| Confirm | `commitImport` in one SQLite transaction; new `T-######`; status `excel_import`; optional **Time** → `transaction_time` (`HH:mm` or null) |
+| Confirm | `commitImport` in one SQLite transaction; new `T-######`; status `excel_import`; optional **Time** → `transaction_time` (`HH:mm` or null); **Linked Transaction Id** — single `T-######` sets child→parent link; comma/semicolon lists with **multiple** ids (parent export rows) import with no link |
 | Cap | ≤1000 data rows; freemium stub unlimited until ticket 12 |
 
 #### Import masters — `/settings/excel-import-masters`
@@ -737,7 +751,7 @@ Path: Settings → Data → Backup & Restore → Excel.
 | Display only | Grand I/E/T + per-account I/E/T |
 | File name | `all_transactions_export_YYYY-MM-DD_HH-MM.xlsx` — 24h stamp |
 | Export & share | ExcelJS → system share |
-| Data columns | PRD §14.4.1 (Transaction Id, Time, running balances, Tags `a, b`, Cashback Amount, SMS Text, Attachments, Attachment Size MB 2dp, Created/Updated, …) |
+| Data columns | PRD §14.4.1 (Transaction Id, Time, running balances, Tags `a, b`, Linked Transaction Id child→parent + parent→children `a, b`, Cashback Amount, SMS Text, Attachments, Attachment Size MB 2dp, Created/Updated, …) |
 | Include masters | Default **off**; when on: **Accounts** sheet (name, type, icon, opening, as-of, current balance, card fields, archived) + global master sheets + Icon; Account-wise empty + tip; template unchanged (no Accounts) |
 
 **Module:** `importExport/excel` — `validateImport` / `commitImport` · `validateMastersImport` / `commitMastersImport` · `buildExportWorkbook` · template. Stack: ExcelJS + Zod + expo-document-picker / sharing.
@@ -865,8 +879,18 @@ Impact uses `getAccountDeleteImpact` (txn + transfer counts). Counts become non-
 | Drag | Optimistic paint + background write chain |
 | + | Create modal |
 | Tap | Edit modal |
+| Header (Android) | **Bell** → card payment reminder overlay (on/off, time, notification permission) |
 
-#### Create / edit modal fields
+#### Card payment reminder (Android)
+
+| Control | Behavior |
+|---------|----------|
+| Entry | Top-right header bell (`CardPaymentReminderHeaderButton`) |
+| Overlay | `CenteredOverlay` in screen body (Fabric-safe): toggle, `TimeField`, Save/Cancel |
+| Default | Off; time **09:00** local |
+| Permission | Enable requires notification grant; **!** badge when on but missing |
+| Storage | `user_profile.card_payment_reminder_enabled` · `card_payment_reminder_time` (HH:mm) |
+
 
 | Field | Rules |
 |-------|--------|

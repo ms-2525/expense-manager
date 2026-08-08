@@ -27,7 +27,6 @@
 - Extra bank patterns: `UPI/P2M/…`, `VPA …`
 
 ### Intentionally deferred
-- Autofill **not** in full backup (relearn after restore)
 - No sparkle / “auto-filled” UI hint yet (product: silent learning)
 - Large bank SMS fixture corpus
 

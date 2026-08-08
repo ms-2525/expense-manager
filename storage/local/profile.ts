@@ -12,6 +12,7 @@ import {
   defaultHomePeriodState,
   isDateDisplayFormat,
   isTimeDisplayFormat,
+  parseTimeToHm,
   todayIsoLocal,
   type DateDisplayFormat,
   type HomePeriodState,
@@ -22,6 +23,9 @@ import {
   isAmountDisplayFormat,
   type AmountDisplayFormat,
 } from '@/domain/money';
+import {
+  DEFAULT_CARD_PAYMENT_REMINDER_TIME_HM,
+} from '@/domain/creditCardStatus';
 
 import type { AppDatabase } from './db';
 import { nowIso } from './ids';
@@ -41,6 +45,10 @@ export type UserProfile = {
    * (order from account_types). Default false.
    */
   groupAccountsByType: boolean;
+  /** Android daily tray reminder for unsettled last card statements. Default off. */
+  cardPaymentReminderEnabled: boolean;
+  /** Local reminder fire time (HH:mm 24h). Default 09:00. */
+  cardPaymentReminderTimeHm: string;
 };
 
 type ProfileRow = {
@@ -58,6 +66,8 @@ type ProfileRow = {
   home_period_anchor: string | null;
   /** 0/1; missing on pre-v18 rows until migration. */
   group_accounts_by_type?: number | null;
+  card_payment_reminder_enabled?: number | null;
+  card_payment_reminder_time?: string | null;
 };
 
 function clampMonth(month: number | null | undefined): number {
@@ -166,13 +176,25 @@ function mapProfile(row: ProfileRow): UserProfile {
     fyStartMonth: clampMonth(row.fy_start_month),
     homePeriod: mapHomePeriodFromRow(row),
     groupAccountsByType: row.group_accounts_by_type === 1,
+    cardPaymentReminderEnabled: row.card_payment_reminder_enabled === 1,
+    cardPaymentReminderTimeHm: normalizeReminderTimeHm(
+      row.card_payment_reminder_time,
+    ),
   };
+}
+
+function normalizeReminderTimeHm(raw: string | null | undefined): string {
+  const parsed = parseTimeToHm(
+    raw?.trim() || DEFAULT_CARD_PAYMENT_REMINDER_TIME_HM,
+  );
+  return parsed ?? DEFAULT_CARD_PAYMENT_REMINDER_TIME_HM;
 }
 
 const PROFILE_SELECT = `SELECT id, currency_symbol, currency_code, data_mode,
             date_display_format, amount_display_format, time_display_format,
             fy_start_month, home_period_type, home_period_custom_start,
-            home_period_custom_end, home_period_anchor, group_accounts_by_type
+            home_period_custom_end, home_period_anchor, group_accounts_by_type,
+            card_payment_reminder_enabled, card_payment_reminder_time
      FROM user_profile WHERE id = ?`;
 
 export async function getUserProfile(
@@ -387,6 +409,43 @@ export async function updateGroupAccountsByType(
 
   if (result.changes === 0) {
     throw new Error('Could not save account grouping preference.');
+  }
+
+  return requireProfileAfterSave(db, userId);
+}
+
+export type CardPaymentReminderPrefs = {
+  enabled: boolean;
+  timeHm: string;
+};
+
+/**
+ * Android daily card payment reminder — on/off + local fire time (HH:mm).
+ */
+export async function updateCardPaymentReminderPrefs(
+  db: AppDatabase,
+  userId: string,
+  prefs: CardPaymentReminderPrefs,
+): Promise<UserProfile> {
+  const timeHm = parseTimeToHm(prefs.timeHm.trim());
+  if (!timeHm) {
+    throw new Error('Enter a valid reminder time.');
+  }
+
+  const result = await db.runAsync(
+    `UPDATE user_profile
+     SET card_payment_reminder_enabled = ?,
+         card_payment_reminder_time = ?,
+         updated_at = ?
+     WHERE id = ?`,
+    prefs.enabled ? 1 : 0,
+    timeHm,
+    nowIso(),
+    userId,
+  );
+
+  if (result.changes === 0) {
+    throw new Error('Could not save card payment reminder.');
   }
 
   return requireProfileAfterSave(db, userId);

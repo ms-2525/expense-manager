@@ -84,6 +84,39 @@ function attachmentBytesDisplay(
   return formatAttachmentBytesAsMb(total);
 }
 
+/** Parent uuid → linked child display ids (export row order). */
+export function buildLinkedChildDisplayIdsByParent(
+  transactions: readonly Transaction[],
+  displayIdByUuid: Map<string, string>,
+): Map<string, string[]> {
+  const map = new Map<string, string[]>();
+  for (const tx of transactions) {
+    if (!tx.linkedTransactionId) continue;
+    const childDisplay = displayIdByUuid.get(tx.id);
+    if (!childDisplay) continue;
+    const list = map.get(tx.linkedTransactionId) ?? [];
+    list.push(childDisplay);
+    map.set(tx.linkedTransactionId, list);
+  }
+  return map;
+}
+
+/** Linked Transaction Id column: parent on child rows; children on parent rows. */
+export function formatLinkedTransactionIdsForExport(
+  tx: Transaction,
+  displayIdByUuid: Map<string, string>,
+  childDisplayIdsByParent: Map<string, string[]>,
+): string {
+  const ids: string[] = [];
+  if (tx.linkedTransactionId) {
+    const parentDisplay = displayIdByUuid.get(tx.linkedTransactionId);
+    if (parentDisplay) ids.push(parentDisplay);
+  }
+  const children = childDisplayIdsByParent.get(tx.id);
+  if (children) ids.push(...children);
+  return joinExportList(ids);
+}
+
 export type BuildExportWorkbookOptions = {
   /** When true, append global master sheets (Icon column where applicable). */
   includeMasters?: boolean;
@@ -109,14 +142,21 @@ export function buildExportWorkbook(
   const header = sheet.getRow(1);
   header.font = { bold: true };
 
+  const linkedChildDisplayIdsByParent = buildLinkedChildDisplayIdsByParent(
+    transactions,
+    names.displayIdByUuid,
+  );
+
   for (const tx of transactions) {
     const tags = joinExportList(names.tagNames.get(tx.id) ?? []);
     const attachments = joinExportList(
       names.attachmentNames.get(tx.id) ?? [],
     );
-    const linkedDisplay = tx.linkedTransactionId
-      ? (names.displayIdByUuid.get(tx.linkedTransactionId) ?? '')
-      : '';
+    const linkedDisplay = formatLinkedTransactionIdsForExport(
+      tx,
+      names.displayIdByUuid,
+      linkedChildDisplayIdsByParent,
+    );
 
     sheet.addRow([
       tx.displayId,

@@ -20,12 +20,12 @@ import {
   cellToMinorAmount,
   cellToOptionalString,
   cellToRequiredString,
+  parseLinkedTransactionDisplayIds,
   parseTagNames,
   unwrapCellValue,
 } from './cellValue';
 import { freemiumBlocksImport } from './freemium';
 import {
-  DISPLAY_ID_PATTERN,
   IMPORT_HEADERS,
   MAX_IMPORT_DATA_ROWS,
   excelHeaderIndexMap,
@@ -301,9 +301,7 @@ export function validateImport(
     const payeeName = cellToOptionalString(get(rawRow, 'Payee Payer'));
     const remarks = cellToOptionalString(get(rawRow, 'Remarks'));
     const tagNames = parseTagNames(cellToOptionalString(get(rawRow, 'Tags')));
-    const linkedDisplayId = cellToOptionalString(
-      get(rawRow, 'Linked Transaction Id'),
-    );
+    const linkedRaw = cellToOptionalString(get(rawRow, 'Linked Transaction Id'));
 
     let cashbackPercentBp = 0;
     try {
@@ -550,38 +548,40 @@ export function validateImport(
     }
 
     let linkedTransactionId: string | null = null;
-    if (linkedDisplayId) {
-      if (!DISPLAY_ID_PATTERN.test(linkedDisplayId)) {
+    const parsedLinked = parseLinkedTransactionDisplayIds(linkedRaw);
+    if (!parsedLinked.ok) {
+      pushError(
+        errors,
+        excelRow,
+        'Linked Transaction Id',
+        `“${parsedLinked.invalidToken}” must look like T-000001.`,
+      );
+    } else if (parsedLinked.ids.length === 1) {
+      const linkedDisplayId = parsedLinked.ids[0]!;
+      const uuid = context.displayIdToUuid.get(linkedDisplayId.toUpperCase())
+        ?? context.displayIdToUuid.get(linkedDisplayId);
+      let found: string | undefined = uuid;
+      if (!found) {
+        for (const [k, v] of context.displayIdToUuid) {
+          if (k.toUpperCase() === linkedDisplayId.toUpperCase()) {
+            found = v;
+            break;
+          }
+        }
+      }
+      if (!found) {
         pushError(
           errors,
           excelRow,
           'Linked Transaction Id',
-          'Linked Transaction Id must look like T-000001.',
+          `“${linkedDisplayId}” does not match an existing transaction.`,
         );
       } else {
-        const uuid = context.displayIdToUuid.get(linkedDisplayId.toUpperCase())
-          ?? context.displayIdToUuid.get(linkedDisplayId);
-        // Case-insensitive display id lookup
-        let found: string | undefined = uuid;
-        if (!found) {
-          for (const [k, v] of context.displayIdToUuid) {
-            if (k.toUpperCase() === linkedDisplayId.toUpperCase()) {
-              found = v;
-              break;
-            }
-          }
-        }
-        if (!found) {
-          pushError(
-            errors,
-            excelRow,
-            'Linked Transaction Id',
-            `“${linkedDisplayId}” does not match an existing transaction.`,
-          );
-        } else {
-          linkedTransactionId = found;
-        }
+        linkedTransactionId = found;
       }
+    } else if (parsedLinked.ids.length > 1) {
+      // Parent export rows list child T-ids (reverse links). Storage is child→parent only.
+      linkedTransactionId = null;
     }
 
     if (errors.length > rowErrorsBefore) {

@@ -241,6 +241,21 @@ async function runMigrations(db: AppDatabase): Promise<void> {
     version = 25;
   }
 
+  if (version < 26) {
+    const cols = await tableColumnsLocal(db, 'user_profile');
+    if (!cols.includes('card_payment_reminder_enabled')) {
+      await db.execAsync(
+        `ALTER TABLE user_profile ADD COLUMN card_payment_reminder_enabled INTEGER NOT NULL DEFAULT 0`,
+      );
+    }
+    if (!cols.includes('card_payment_reminder_time')) {
+      await db.execAsync(
+        `ALTER TABLE user_profile ADD COLUMN card_payment_reminder_time TEXT NOT NULL DEFAULT '09:00'`,
+      );
+    }
+    version = 26;
+  }
+
   if (!row || row.version < SCHEMA_VERSION) {
     await db.runAsync(
       'INSERT OR REPLACE INTO schema_migrations (version, applied_at) VALUES (?, ?)',

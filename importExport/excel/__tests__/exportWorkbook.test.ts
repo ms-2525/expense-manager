@@ -44,7 +44,9 @@ import type { Transaction } from '@/storage/local';
 
 import {
   buildExportWorkbook,
+  buildLinkedChildDisplayIdsByParent,
   formatAttachmentBytesAsMb,
+  formatLinkedTransactionIdsForExport,
   type ExportNameMaps,
 } from '../exportWorkbook';
 import { EXPORT_HEADERS, joinExportList } from '../headers';
@@ -119,6 +121,76 @@ describe('formatAttachmentBytesAsMb', () => {
     // 500 bytes → rounds to 0.00 MB
     expect(formatAttachmentBytesAsMb(500)).toBe('0.00');
     expect(formatAttachmentBytesAsMb(0)).toBe('');
+  });
+});
+
+describe('formatLinkedTransactionIdsForExport', () => {
+  const displayIdByUuid = new Map([
+    ['parent', 'T-000001'],
+    ['child-1', 'T-000002'],
+    ['child-2', 'T-000003'],
+    ['solo', 'T-000004'],
+  ]);
+
+  it('shows parent on child row and children on parent row', () => {
+    const childrenByParent = buildLinkedChildDisplayIdsByParent(
+      [
+        baseTx({
+          id: 'parent',
+          displayId: 'T-000001',
+          linkedTransactionId: null,
+        }),
+        baseTx({
+          id: 'child-1',
+          displayId: 'T-000002',
+          linkedTransactionId: 'parent',
+        }),
+        baseTx({
+          id: 'child-2',
+          displayId: 'T-000003',
+          linkedTransactionId: 'parent',
+        }),
+      ],
+      displayIdByUuid,
+    );
+
+    expect(
+      formatLinkedTransactionIdsForExport(
+        baseTx({
+          id: 'child-1',
+          displayId: 'T-000002',
+          linkedTransactionId: 'parent',
+        }),
+        displayIdByUuid,
+        childrenByParent,
+      ),
+    ).toBe('T-000001');
+
+    expect(
+      formatLinkedTransactionIdsForExport(
+        baseTx({
+          id: 'parent',
+          displayId: 'T-000001',
+          linkedTransactionId: null,
+        }),
+        displayIdByUuid,
+        childrenByParent,
+      ),
+    ).toBe('T-000002, T-000003');
+  });
+
+  it('is blank when no links', () => {
+    const childrenByParent = buildLinkedChildDisplayIdsByParent(
+      [baseTx({ id: 'solo', displayId: 'T-000004', linkedTransactionId: null })],
+      displayIdByUuid,
+    );
+    expect(
+      formatLinkedTransactionIdsForExport(
+        baseTx({ id: 'solo', displayId: 'T-000004', linkedTransactionId: null }),
+        displayIdByUuid,
+        childrenByParent,
+      ),
+    ).toBe('');
   });
 });
 
@@ -201,6 +273,37 @@ describe('buildExportWorkbook', () => {
 
     expect(wb.getWorksheet('Categories')).toBeDefined();
     expect(wb.getWorksheet('Transactions')).toBeDefined();
+  });
+
+  it('writes linked transaction ids on child and parent rows', () => {
+    const maps = emptyMaps();
+    maps.displayIdByUuid = new Map([
+      ['parent', 'T-000010'],
+      ['child', 'T-000011'],
+    ]);
+
+    const wb = buildExportWorkbook(
+      [
+        baseTx({
+          id: 'parent',
+          displayId: 'T-000010',
+          linkedTransactionId: null,
+        }),
+        baseTx({
+          id: 'child',
+          displayId: 'T-000011',
+          linkedTransactionId: 'parent',
+        }),
+      ],
+      maps,
+    );
+
+    const sheet = wb.getWorksheet('Transactions') as {
+      getRow: (n: number) => { getCell: (i: number) => { value: unknown } };
+    };
+    const linkedIdx = EXPORT_HEADERS.indexOf('Linked Transaction Id') + 1;
+    expect(sheet.getRow(2).getCell(linkedIdx).value).toBe('T-000011');
+    expect(sheet.getRow(3).getCell(linkedIdx).value).toBe('T-000010');
   });
 
   it('omits Accounts when Include masters is off', () => {

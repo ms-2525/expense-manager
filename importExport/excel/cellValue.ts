@@ -5,6 +5,8 @@
 import { displayToMinor, MoneyFormatError } from '@/domain/money';
 import { parsePercentToBp } from '@/domain/money';
 
+import { DISPLAY_ID_PATTERN } from './headers';
+
 /** Unwrap ExcelJS formula / rich-text wrappers to a primitive. */
 export function unwrapCellValue(value: unknown): unknown {
   if (value == null) return null;
@@ -96,4 +98,28 @@ export function parseTagNames(raw: string | null): string[] {
     .split(/[;,]/)
     .map((s) => s.trim())
     .filter(Boolean);
+}
+
+export type ParsedLinkedTransactionIds =
+  | { ok: true; ids: string[] }
+  | { ok: false; invalidToken: string };
+
+/**
+ * Split Linked Transaction Id on comma/semicolon (same as Tags).
+ * Each non-empty piece must match T-######.
+ */
+export function parseLinkedTransactionDisplayIds(
+  raw: string | null,
+): ParsedLinkedTransactionIds {
+  if (!raw) return { ok: true, ids: [] };
+  const ids: string[] = [];
+  for (const piece of raw.split(/[;,]/)) {
+    const id = piece.trim();
+    if (!id) continue;
+    if (!DISPLAY_ID_PATTERN.test(id)) {
+      return { ok: false, invalidToken: id };
+    }
+    ids.push(id);
+  }
+  return { ok: true, ids };
 }

@@ -29,6 +29,7 @@ import { DataModeProvider } from '@/storage/mode/DataModeContext';
 import { SmsPermissionAskDialog } from '@/ui/sms/SmsPermissionAskDialog';
 import { SmsProvider } from '@/ui/sms/SmsProvider';
 import { PinLockProvider } from '@/ui/pin/PinLockProvider';
+import { CardPaymentReminderProvider } from '@/ui/cards/CardPaymentReminderProvider';
 import { stackMotion } from '@/ui/motion';
 import { stackHeaderScreenOptions } from '@/ui/navigation/stackScreenOptions';
 import { OverlayHostProvider } from '@/ui/overlay/OverlayHost';
@@ -105,6 +106,7 @@ export default function RootLayout() {
         <DataModeProvider>
           <PinLockProvider>
           <SmsProvider>
+          <CardPaymentReminderProvider>
           <View style={styles.root}>
             <StatusBar style="light" />
             <Stack
@@ -230,6 +232,7 @@ export default function RootLayout() {
             </Stack>
             <SmsPermissionAskDialog />
           </View>
+          </CardPaymentReminderProvider>
           </SmsProvider>
           </PinLockProvider>
         </DataModeProvider>

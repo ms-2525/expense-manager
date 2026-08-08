@@ -53,8 +53,10 @@ export {
   updateDateDisplayFormat,
   updateFyStartMonth,
   updateGroupAccountsByType,
+  updateCardPaymentReminderPrefs,
   updateHomePeriod,
   updateTimeDisplayFormat,
+  type CardPaymentReminderPrefs,
   type UserProfile,
 } from './profile';
 export {

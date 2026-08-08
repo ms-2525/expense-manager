@@ -259,6 +259,26 @@ describe('serializeBackup → commitRestore round-trip', () => {
           updated_at: 't',
         },
       ],
+      sms_autofill_settings: [
+        {
+          user_id: deviceUser,
+          category_autofill_enabled: 1,
+          payee_autofill_enabled: 0,
+          updated_at: 't',
+        },
+      ],
+      sms_autofill_observations: [
+        {
+          id: 'obs-1',
+          user_id: deviceUser,
+          signal_key: 'swiggy@upi',
+          category_id: null,
+          subcategory_id: null,
+          payee_id: null,
+          transaction_id: 'tx-1',
+          created_at: 't',
+        },
+      ],
       device_session: [],
       sms_sync_state: [],
     });
@@ -270,6 +290,8 @@ describe('serializeBackup → commitRestore round-trip', () => {
     expect(file.tables.account_note_attachments).toHaveLength(1);
     expect(file.tables.sms_fingerprint_state).toHaveLength(1);
     expect(file.tables.sms_fingerprint_state![0]!.fingerprint).toBe('x');
+    expect(file.tables.sms_autofill_settings).toHaveLength(1);
+    expect(file.tables.sms_autofill_observations).toHaveLength(1);
     expect(file.counts.attachments).toBe(2);
     expect(file.counts.attachmentsBytes).toBe(2560);
     expect(JSON.stringify(file)).not.toMatch(/base64|binary/i);
@@ -315,6 +337,8 @@ describe('serializeBackup → commitRestore round-trip', () => {
         updated_at: 't',
       },
     ];
+    store.sms_autofill_settings = [];
+    store.sms_autofill_observations = [];
 
     const parsed = parseBackupFile(raw);
     expect(parsed.ok).toBe(true);
@@ -342,6 +366,10 @@ describe('serializeBackup → commitRestore round-trip', () => {
     // SMS Cancel/Added memory restored from backup (not wiped).
     expect(store.sms_fingerprint_state).toHaveLength(1);
     expect(store.sms_fingerprint_state![0]!.fingerprint).toBe('x');
+    expect(store.sms_autofill_settings).toHaveLength(1);
+    expect(store.sms_autofill_settings![0]!.category_autofill_enabled).toBe(1);
+    expect(store.sms_autofill_observations).toHaveLength(1);
+    expect(store.sms_autofill_observations![0]!.signal_key).toBe('swiggy@upi');
   });
 
   it('defaults categories is_investment omitted from older backups', async () => {
