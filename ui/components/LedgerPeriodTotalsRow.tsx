@@ -1,20 +1,85 @@
 /**
- * Exp / Inv / Inc / Xfer / NET with counts — month list & month cards (boxed grid).
+ * Exp / Inv / Inc / Xfer / NET with counts — month list, month cards, Home widget.
  * Day headers use inline density → Net only.
  * `stack` = one card, label/amount lines (month hub: Exp · Inv · Inc · Trf · Net).
+ * `homeWidget` = Home swipe page 2 (2×2 colored wells, signed amounts).
  */
 
 import { StyleSheet, Text, View } from 'react-native';
 
 import {
   formatMoneyMinor,
+  formatSignedMoneyMinor,
   type AmountDisplayFormat,
   type LedgerPeriodTotals,
 } from '@/domain/money';
-import { moneyColor, moneyColorRoleForMinor } from '@/ui/presentation';
+import {
+  moneyColor,
+  moneyColorRoleForMinor,
+  moneyColorRoleForSigned,
+} from '@/ui/presentation';
 import { colors, fonts, fontSize, moneyFlow, radii, space } from '@/ui/theme/tokens';
 
-type Density = 'default' | 'compact' | 'inline' | 'typeCounts' | 'stack';
+type Density = 'default' | 'compact' | 'inline' | 'typeCounts' | 'stack' | 'homeWidget';
+
+type PeriodFlowBucket = 'expense' | 'investment' | 'income' | 'transfer';
+
+type PeriodFlowGridCell = {
+  key: string;
+  label: string;
+  labelColor: string;
+  bucket: PeriodFlowBucket;
+  minor: (totals: LedgerPeriodTotals) => number;
+  count: (totals: LedgerPeriodTotals) => number;
+};
+
+const PERIOD_FLOW_GRID_CELLS: PeriodFlowGridCell[] = [
+  {
+    key: 'exp',
+    label: 'Exp',
+    labelColor: moneyFlow.expense.solid,
+    bucket: 'expense',
+    minor: (t) => t.expenseMinor,
+    count: (t) => t.expenseCount,
+  },
+  {
+    key: 'inv',
+    label: 'Inv',
+    labelColor: colors.accentOrange,
+    bucket: 'investment',
+    minor: (t) => t.investmentMinor,
+    count: (t) => t.investmentCount,
+  },
+  {
+    key: 'inc',
+    label: 'Inc',
+    labelColor: moneyFlow.income.solid,
+    bucket: 'income',
+    minor: (t) => t.incomeMinor,
+    count: (t) => t.incomeCount,
+  },
+  {
+    key: 'xfer',
+    label: 'Xfer',
+    labelColor: moneyFlow.transfer.solid,
+    bucket: 'transfer',
+    minor: (t) => t.transferMinor,
+    count: (t) => t.transferCount,
+  },
+];
+
+function periodFlowBoxStyle(bucket: PeriodFlowBucket) {
+  switch (bucket) {
+    case 'expense':
+      return styles.boxExpense;
+    case 'investment':
+      return styles.boxInvestment;
+    case 'income':
+      return styles.boxIncome;
+    case 'transfer':
+      return styles.boxTransfer;
+  }
+}
 
 type LedgerPeriodTotalsRowProps = {
   totals: LedgerPeriodTotals;
@@ -33,6 +98,36 @@ function formatCell(
   return {
     text: `${formatted.text} (${count})`,
     color: moneyColor(moneyColorRoleForMinor(formatted.minor)),
+  };
+}
+
+/** Home widget: signed amounts; investment amount uses orange (not polarity red). */
+function formatHomeWidgetCell(
+  minor: number,
+  count: number,
+  bucket: PeriodFlowBucket,
+  currencySymbol: string,
+  amountDisplayFormat: AmountDisplayFormat,
+): { text: string; color: string } {
+  if (bucket === 'investment') {
+    const formatted = formatMoneyMinor(
+      minor,
+      currencySymbol,
+      amountDisplayFormat,
+    );
+    return {
+      text: `${formatted.text} (${count})`,
+      color: colors.accentOrange,
+    };
+  }
+  const formatted = formatSignedMoneyMinor(
+    minor,
+    currencySymbol,
+    amountDisplayFormat,
+  );
+  return {
+    text: `${formatted.text} (${count})`,
+    color: moneyColor(moneyColorRoleForSigned(formatted.minor)),
   };
 }
 
@@ -108,54 +203,18 @@ function GridTotals({
   compact,
 }: Omit<LedgerPeriodTotalsRowProps, 'density'> & { compact: boolean }) {
   const cells = [
-    {
-      key: 'exp',
-      label: 'Exp',
-      box: styles.boxExpense,
-      labelColor: moneyFlow.expense.solid,
+    ...PERIOD_FLOW_GRID_CELLS.map((cell) => ({
+      key: cell.key,
+      label: cell.label,
+      box: periodFlowBoxStyle(cell.bucket),
+      labelColor: cell.labelColor,
       ...formatCell(
-        totals.expenseMinor,
-        totals.expenseCount,
+        cell.minor(totals),
+        cell.count(totals),
         currencySymbol,
         amountDisplayFormat,
       ),
-    },
-    {
-      key: 'inv',
-      label: 'Inv',
-      box: styles.boxInvestment,
-      labelColor: colors.accentOrange,
-      ...formatCell(
-        totals.investmentMinor,
-        totals.investmentCount,
-        currencySymbol,
-        amountDisplayFormat,
-      ),
-    },
-    {
-      key: 'inc',
-      label: 'Inc',
-      box: styles.boxIncome,
-      labelColor: moneyFlow.income.solid,
-      ...formatCell(
-        totals.incomeMinor,
-        totals.incomeCount,
-        currencySymbol,
-        amountDisplayFormat,
-      ),
-    },
-    {
-      key: 'xfer',
-      label: 'Xfer',
-      box: styles.boxTransfer,
-      labelColor: moneyFlow.transfer.solid,
-      ...formatCell(
-        totals.transferMinor,
-        totals.transferCount,
-        currencySymbol,
-        amountDisplayFormat,
-      ),
-    },
+    })),
     {
       key: 'net',
       label: 'NET',
@@ -303,6 +362,53 @@ function StackTotals({
   );
 }
 
+/** Home swipe widget page 2 — compact 2×2 colored wells (Exp·Inv / Inc·Xfer). */
+function HomeWidgetTotals({
+  totals,
+  currencySymbol,
+  amountDisplayFormat,
+}: Omit<LedgerPeriodTotalsRowProps, 'density'>) {
+  return (
+    <View style={styles.homeWidgetCard}>
+      {PERIOD_FLOW_GRID_CELLS.map((cell) => {
+        const { text, color } = formatHomeWidgetCell(
+          cell.minor(totals),
+          cell.count(totals),
+          cell.bucket,
+          currencySymbol,
+          amountDisplayFormat,
+        );
+        return (
+          <View
+            key={cell.key}
+            style={[
+              styles.gridCell,
+              styles.gridCellCompact,
+              styles.homeWidgetCell,
+              periodFlowBoxStyle(cell.bucket),
+            ]}
+          >
+            <Text
+              style={[styles.gridLabel, { color: cell.labelColor }]}
+              numberOfLines={1}
+            >
+              {cell.label}
+            </Text>
+            <Text
+              style={[styles.gridValue, styles.gridValueCompact, { color }]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.55}
+            >
+              {text}
+            </Text>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
 export function LedgerPeriodTotalsRow({
   totals,
   currencySymbol,
@@ -324,6 +430,15 @@ export function LedgerPeriodTotalsRow({
   if (density === 'stack') {
     return (
       <StackTotals
+        totals={totals}
+        currencySymbol={currencySymbol}
+        amountDisplayFormat={amountDisplayFormat}
+      />
+    );
+  }
+  if (density === 'homeWidget') {
+    return (
+      <HomeWidgetTotals
         totals={totals}
         currencySymbol={currencySymbol}
         amountDisplayFormat={amountDisplayFormat}
@@ -438,6 +553,24 @@ const styles = StyleSheet.create({
   },
   gridValueCompact: {
     fontSize: fontSize['2xs'],
+  },
+  /** Home summary widget — 2×2 flow grid inside one surface card. */
+  homeWidgetCard: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'stretch',
+    gap: space[6],
+    borderRadius: radii.md,
+    backgroundColor: colors.surface,
+    borderWidth: 1.5,
+    borderColor: colors.strokeStrong,
+    paddingVertical: space[8],
+    paddingHorizontal: space[8],
+    overflow: 'hidden',
+  },
+  homeWidgetCell: {
+    flexGrow: 1,
+    flexBasis: '46%',
   },
   /** Sizes to content so the day-header bridge can fill the gap. */
   inlineWrap: {

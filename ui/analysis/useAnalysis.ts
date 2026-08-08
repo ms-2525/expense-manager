@@ -16,6 +16,8 @@ import {
   buildTopTransactions,
   buildTransferList,
   buildTrendSeries,
+  buildInvestmentCategoryMatrix,
+  computeInvestmentInflowOutflowTotals,
   hubCategoryRowsFromMatrix,
   linesInAnalysisWindow,
   ANALYSIS_PERIOD_OFFSET_MAX,
@@ -31,6 +33,7 @@ import {
   type AnalysisPeriod,
   type AnalysisWindow,
   type HubCategoryRow,
+  type InvestmentMatrixView,
 } from '@/domain/analysis';
 import type { OrderedAccountType } from '@/domain/accounts';
 import { DEFAULT_AMOUNT_DISPLAY_FORMAT, type AmountDisplayFormat } from '@/domain/money';
@@ -93,6 +96,8 @@ export type AnalysisState = {
   compareB: number;
   calYear: number;
   calMonth: number;
+  /** Investments report matrix pill — outflows | inflows | net. */
+  investmentMatrixView: InvestmentMatrixView;
 };
 
 type AnalysisData = {
@@ -137,6 +142,7 @@ const defaults = (): AnalysisState => ({
   compareB: 1,
   calYear: new Date().getFullYear(),
   calMonth: new Date().getMonth() + 1,
+  investmentMatrixView: 'outflows',
 });
 
 function isCustomPeriodState(
@@ -250,6 +256,10 @@ function initialState(options?: UseAnalysisOptions): AnalysisState {
   if (cal) {
     merged.calYear = cal.calYear;
     merged.calMonth = cal.calMonth;
+  }
+  if (options?.reportId === 'investments') {
+    merged.flow = 'investment';
+    merged.investmentMatrixView = 'outflows';
   }
   return merged;
 }
@@ -440,6 +450,10 @@ export function useAnalysis(options?: UseAnalysisOptions) {
     setState((s) => ({ ...s, flow, matrixCategoryId: null }));
   }, []);
 
+  const setInvestmentMatrixView = useCallback((view: InvestmentMatrixView) => {
+    setState((s) => ({ ...s, investmentMatrixView: view }));
+  }, []);
+
   const setCompare = useCallback((a: number, b: number) => {
     setState((s) => ({ ...s, compareA: a, compareB: b }));
   }, []);
@@ -507,13 +521,15 @@ export function useAnalysis(options?: UseAnalysisOptions) {
    */
   const categoryFilterOptions = useMemo((): MatrixCategoryOption[] => {
     const cashflowAllCats = state.reportId === 'cashflow';
+    const effectiveFlow =
+      state.reportId === 'investments' ? 'investment' : state.flow;
     const map = new Map<string, MatrixCategoryOption>();
     for (const l of scopedLines) {
       if (l.type === 'transfer') continue;
       if (
         !cashflowAllCats &&
-        state.flow !== 'transfer' &&
-        !analysisLineMatchesFlow(l, state.flow)
+        effectiveFlow !== 'transfer' &&
+        !analysisLineMatchesFlow(l, effectiveFlow)
       ) {
         continue;
       }
@@ -540,6 +556,25 @@ export function useAnalysis(options?: UseAnalysisOptions) {
     if (!state.matrixCategoryId) return matrixAll;
     return matrixAll.filter((r) => r.categoryId === state.matrixCategoryId);
   }, [matrixAll, state.matrixCategoryId]);
+
+  const investmentMatrixAll = useMemo(() => {
+    return buildInvestmentCategoryMatrix(
+      matrixLines,
+      data.window,
+      state.investmentMatrixView,
+    );
+  }, [matrixLines, data.window, state.investmentMatrixView]);
+
+  const investmentMatrix = useMemo(() => {
+    if (!state.matrixCategoryId) return investmentMatrixAll;
+    return investmentMatrixAll.filter(
+      (r) => r.categoryId === state.matrixCategoryId,
+    );
+  }, [investmentMatrixAll, state.matrixCategoryId]);
+
+  const investmentInflowOutflowTotals = useMemo(() => {
+    return computeInvestmentInflowOutflowTotals(matrixLines, data.window);
+  }, [matrixLines, data.window]);
 
   /**
    * Hub top-categories tree — newest period only, largest → smallest,
@@ -647,12 +682,15 @@ export function useAnalysis(options?: UseAnalysisOptions) {
     setMatrixCategoryId,
     setAccount,
     setFlow,
+    setInvestmentMatrixView,
     setCompare,
     stepCalMonth,
     scopedLines,
     accountTotals,
     hubCategories,
     matrix,
+    investmentMatrix,
+    investmentInflowOutflowTotals,
     categoryFilterOptions,
     calendarLines,
     trendSeries,

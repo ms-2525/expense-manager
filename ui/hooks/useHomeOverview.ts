@@ -556,43 +556,10 @@ export function useHomeOverview() {
       },
       {
         id: 'period-flow',
-        stats: [
-          {
-            id: 'period-expense',
-            label: 'Expense',
-            amountMinor: periodFlowTotals.expenseMinor,
-            subCount: periodFlowTotals.expenseCount,
-            subCountKind: 'txn',
-            amountTone: 'negative',
-          },
-          {
-            id: 'period-investment',
-            label: 'Investment',
-            amountMinor: periodFlowTotals.investmentMinor,
-            subCount: periodFlowTotals.investmentCount,
-            subCountKind: 'txn',
-            amountTone: 'zero',
-          },
-          {
-            id: 'period-income',
-            label: 'Income',
-            amountMinor: periodFlowTotals.incomeMinor,
-            subCount: periodFlowTotals.incomeCount,
-            subCountKind: 'txn',
-            amountTone: 'positive',
-          },
-          {
-            id: 'period-transfer',
-            label: 'Transfer',
-            amountMinor: periodFlowTotals.transferMinor,
-            subCount: periodFlowTotals.transferCount,
-            subCountKind: 'txn',
-            amountTone: 'zero',
-          },
-        ],
+        stats: [],
       },
     ];
-  }, [balancePolarity, periodFlowTotals, periodKey]);
+  }, [balancePolarity, periodKey]);
 
   return {
     ...state,
@@ -607,6 +574,7 @@ export function useHomeOverview() {
     dataBounds,
     canStepBack,
     canStepForward,
+    periodFlowTotals,
     summaryPages,
     setPeriod,
     selectMode,

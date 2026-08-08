@@ -47,7 +47,7 @@ Legend: **Shipped** = usable in app · **Partial** = UI or domain only · **Stub
 | Home overview + account cards | **Shipped** | Period dropdown + `<>` steppers; period-flow **2×2** Expense · Investment / Income · Transfer (shared reporting SSOT); period remembered on profile |
 | Transaction list kind tag | **Shipped** | Shared ledger card kind line shows **Investment** (orange) for expense + investment-category flag; stored type remains expense; Global / account ledger / search / analysis drill use the same card |
 | Transactions tab (global recent) | **Shipped** | Tab **Home · Transactions · Analysis · Cards · Settings**; ledger-style rows with account context |
-| Analysis tab (reports hub) | **Shipped** | Hub overview + report gallery; stack routes `/analysis/report/[reportId]`, `/analysis/all-categories`, `/analysis/account/[accountId]`; pure aggregation in `domain/analysis` + `ui/analysis/*`; flow chip **Expense · Investment · Income · Transfer** (presentation only; no dedicated Investment report tile) |
+| Analysis tab (reports hub) | **Shipped** | Hub overview + report gallery; stack routes `/analysis/report/[reportId]`, `/analysis/all-categories`, `/analysis/account/[accountId]`; pure aggregation in `domain/analysis` + `ui/analysis/*`; flow chip **Expense · Investment · Income · Transfer** on hub + flow reports; dedicated **Investments** gallery tile — category matrix (investment-flagged cats only) + **Inflow / Outflow** KPI + view pills (outflows · inflows · net) |
 | Cards tab (credit-card status) | **Shipped** | Viz-only hub + statement detail; pure domain `buildCreditCardStatus`; open + 12 closed; FIFO/CF; incomplete badge; archive collapsed |
 | Currency + FY settings | **Shipped** | Editable currency symbol/code; FY start month (drives Current financial year) |
 | Home / global search entry | **Shipped** | Full-screen `/transactions/search` — fuzzy notes+T-id + full filter sheet |
@@ -474,7 +474,7 @@ Centre label uses profile date display format for concrete dates (e.g. day `01-0
 
 **Account balances (domain)** = **current** running balance (not period-end). Credit-card domain sign = **positive outstanding** (§9.3).  
 **Account balances (Home/list display)** = `accountBalanceDisplayMinor(balance, isCreditCard)` — **flips card outstanding** so debt shows as **− amount / red**, not green wealth.  
-**Period Expense · Investment · Income · Transfer** on each card = form-signed sums/counts for the selected window via shared SSOT (`summarizeAccountPeriodFlowInWindow` + `domain/money/reportingFlow`; period lines carry live `categoryIsInvestment`). Home money load = one SQLite pass via `listHomeAccountMoneyData` (joins category investment flags).
+**Period Expense · Investment · Income · Transfer** on each account card = **signed cash-flow** totals for the selected window (Rule B — same math as that account’s ledger period stats via `cashflowPeriodTotalsFromHomeLines` / `aggregateAccountPeriodStats`; investment split via `classifyReportingFlow`). Portfolio period-flow page (swipe page 2) uses Rule A: signed I/E/Inv, **transfer net ₹0**, transfer count = unique transfer txns. Display: **+ green inflow / − red outflow** (`formatSignedMoneyMinor`). Home money load = one SQLite pass via `listHomeAccountMoneyData` (joins category investment flags).
 
 #### Summary widgets (only if ≥1 account)
 
@@ -485,7 +485,7 @@ One **full-width card per swipe page** (balances: 3 stats in a row; period flow:
 | Page | Stats | Notes |
 |------|--------|--------|
 | 1 · Balances | **Balance** · **Outstanding** · **Net** | **As of selected period end** (opening + all signed deltas with date ≤ window end; all_time = full history). Display-signed (`accountBalanceDisplayMinor`). **Balance** = accounts with display > 0 + account count. **Outstanding** = display < 0 + account count. **Net** = all accounts + **total account count** (incl. zeros). Zero balance → neither Balance nor Outstanding count. |
-| 2 · Period flow | **Expense** · **Investment** / **Income** · **Transfer** (compact 2×2) | Selected Home period only; amount + `N txn(s)`; investment = expense txs whose category has `is_investment`; lifestyle Expense excludes those; transfer undoubled (÷2 for two-sided lines). Shared pure fold: `domain/money/reportingFlow` |
+| 2 · Period flow | **Exp** · **Inv** / **Inc** · **Xfer** (compact 2×2 colored wells) | Selected Home period only; **signed** cash-flow amounts + txn count in one line `amt (n)`; investment = orange unsigned amount; portfolio transfer amount **0** (legs cancel). SSOT: `domain/money/cashflowScope` · UI: `LedgerPeriodTotalsRow` `density="homeWidget"` |
 
 Both pages recompute from pure helpers (`summarizeBalancePolarityAsOfPeriodEnd`, `summarizePeriodFlowInWindow`) whenever `periodKey` / `periodWindow` changes. **Period control picks are never overwritten** by a slow first load or focus refresh (`periodTouchedRef`). Page 2 Income/Expense/Transfer uses the **full window** (start + end). Page 1 Balance/Outstanding/Net is **as of period end** (step to a past day/month to see stock change; Day vs All time can match if all txs are on/before today). Pages use **measured ScrollView width**.
 

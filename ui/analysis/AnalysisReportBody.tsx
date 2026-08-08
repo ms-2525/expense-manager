@@ -7,6 +7,7 @@ import type { Account } from '@/storage/local';
 import { AnalysisAccountsReport } from '@/ui/analysis/AnalysisAccountsReport';
 import { AnalysisCalendar } from '@/ui/analysis/AnalysisCalendar';
 import { AnalysisCategoriesReport } from '@/ui/analysis/AnalysisCategoriesReport';
+import { AnalysisInvestmentsReport } from '@/ui/analysis/AnalysisInvestmentsReport';
 import { AnalysisCompare } from '@/ui/analysis/AnalysisCompare';
 import {
   AnalysisBreakdownReport,
@@ -57,6 +58,13 @@ export function AnalysisReportBody({
           onCellPress={onCellPress}
         />
       );
+    case 'investments':
+      return (
+        <AnalysisInvestmentsReport
+          analysis={analysis}
+          onCellPress={onCellPress}
+        />
+      );
     case 'trends':
       return (
         <AnalysisTrends
@@ -100,6 +108,7 @@ export function AnalysisReportBody({
           dateDisplayFormat={data.dateDisplayFormat}
           periodLabel={period0.label}
           periodRange={period0.range}
+          accountFilterId={state.accountId}
           onPressSpend={(line: AnalysisLine) =>
             onOpenTransaction(line.transactionId)
           }
@@ -140,6 +149,7 @@ export function AnalysisReportBody({
           dateDisplayFormat={data.dateDisplayFormat}
           periodLabel={period0.label}
           periodRange={`${data.window.periods[data.window.periods.length - 1]?.startIso ?? period0.startIso} – ${period0.endIso}`}
+          accountFilterId={state.accountId}
           onPressTransfer={(line: AnalysisLine) =>
             onOpenTransaction(line.transactionId)
           }

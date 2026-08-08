@@ -3,7 +3,7 @@
  * and recurring catch-up. Single place for multi-account amount/account wiring.
  */
 
-import type { AmountDisplayFormat } from '@/domain/money';
+import type { AmountDisplayFormat, LedgerListScope } from '@/domain/money';
 import type { TransactionType } from '@/domain/transactions';
 import type { TransactionStatus } from '@/storage/local';
 import { TransactionLedgerCard } from '@/ui/components/TransactionLedgerCard';
@@ -47,6 +47,8 @@ type GlobalTransactionLedgerCardProps = {
   currencySymbol: string;
   amountDisplayFormat: AmountDisplayFormat;
   onPress: () => void;
+  /** Portfolio vs account cash-flow scope for transfer row presentation. */
+  ledgerScope?: LedgerListScope;
   /**
    * Detail / nested lists are already padded — skip card L/R inset.
    * Global tab list keeps default inset.
@@ -70,6 +72,7 @@ export function GlobalTransactionLedgerCard({
   currencySymbol,
   amountDisplayFormat,
   onPress,
+  ledgerScope = 'global',
   applyScreenInset = true,
   footerAttached = false,
   contentPaddingHorizontal,
@@ -113,6 +116,7 @@ export function GlobalTransactionLedgerCard({
       accountToIcon={item.accountToIcon}
       accountToType={item.accountToType}
       showRunningBalance={false}
+      ledgerScope={ledgerScope}
       applyScreenInset={applyScreenInset}
       footerAttached={footerAttached}
       contentPaddingHorizontal={contentPaddingHorizontal}

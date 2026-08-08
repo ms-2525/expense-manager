@@ -23,6 +23,7 @@ describe('analysisReports catalog', () => {
     const ids = ANALYSIS_HUB_GALLERY.map((r) => r.id);
     expect(ids).toEqual([
       'categories',
+      'investments',
       'accounts',
       'cashflow',
       'top',
@@ -59,6 +60,7 @@ describe('analysisReports catalog', () => {
 
   it('marks only matrix + calendar for category chrome chip', () => {
     expect(analysisReportShowsCategory('categories')).toBe(true);
+    expect(analysisReportShowsCategory('investments')).toBe(true);
     expect(analysisReportShowsCategory('cashflow')).toBe(true);
     expect(analysisReportShowsCategory('breakdown')).toBe(false);
     expect(analysisReportShowsCategory('top')).toBe(false);
@@ -66,6 +68,7 @@ describe('analysisReports catalog', () => {
 
   it('marks only categories matrix for period-count chrome chip', () => {
     expect(analysisReportShowsPeriodCount('categories')).toBe(true);
+    expect(analysisReportShowsPeriodCount('investments')).toBe(true);
     expect(analysisReportShowsPeriodCount('cashflow')).toBe(false);
     expect(analysisReportShowsPeriodCount('top')).toBe(false);
     expect(analysisReportShowsPeriodCount('breakdown')).toBe(false);
@@ -84,6 +87,11 @@ describe('analysisReports catalog', () => {
     });
     expect(analysisScopeChromeFlags('report', 'categories')).toEqual({
       showFlow: true,
+      showCategory: true,
+      showPeriodCount: true,
+    });
+    expect(analysisScopeChromeFlags('report', 'investments')).toEqual({
+      showFlow: false,
       showCategory: true,
       showPeriodCount: true,
     });

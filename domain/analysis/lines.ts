@@ -173,6 +173,8 @@ export type CategoryPeriodLineFilter = {
   subcategoryId?: string | null;
   startIso: string;
   endIso: string;
+  /** Investments report — match outflow-only / inflow-only pill when set. */
+  investmentView?: 'outflows' | 'inflows' | 'net';
 };
 
 /** Synthetic id for “No subcategory” matrix/filter bucket (not a master id). */
@@ -197,6 +199,15 @@ export function filterAnalysisLinesForCategoryPeriod(
       !analysisDateInRange(l.transactionDate, filter.startIso, filter.endIso)
     ) {
       return false;
+    }
+    if (
+      filter.investmentView != null &&
+      filter.investmentView !== 'net' &&
+      filter.flow === 'investment'
+    ) {
+      const cf = analysisLineAggregateCashflowMinor(l);
+      if (filter.investmentView === 'outflows' && cf >= 0) return false;
+      if (filter.investmentView === 'inflows' && cf <= 0) return false;
     }
     return true;
   });

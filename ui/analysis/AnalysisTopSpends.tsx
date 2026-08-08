@@ -17,6 +17,7 @@ type Props = {
   dateDisplayFormat: DateDisplayFormat;
   periodLabel: string;
   periodRange: string;
+  accountFilterId?: string | null;
   onPressSpend: (line: AnalysisLine) => void;
 };
 
@@ -31,6 +32,7 @@ export function AnalysisTopSpends({
   dateDisplayFormat,
   periodLabel,
   periodRange,
+  accountFilterId = null,
   onPressSpend,
 }: Props) {
   const noun = analysisFlowNoun(flow);
@@ -45,6 +47,7 @@ export function AnalysisTopSpends({
         currencySymbol={currencySymbol}
         amountDisplayFormat={amountDisplayFormat}
         dateDisplayFormat={dateDisplayFormat}
+        accountFilterId={accountFilterId}
         empty={{
           icon: 'receipt-outline',
           title: `No ${noun}`,

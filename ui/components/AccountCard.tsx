@@ -11,9 +11,11 @@ import {
 import {
   DEFAULT_AMOUNT_DISPLAY_FORMAT,
   formatMoneyMinor,
+  formatSignedMoneyMinor,
   type AmountDisplayFormat,
 } from '@/domain/money';
 import type { Account } from '@/storage/local';
+import { moneyColor, moneyColorRoleForSigned } from '@/ui/presentation';
 import {
   EmojiIcon,
   resolveAccountEmoji,
@@ -217,7 +219,7 @@ export const AccountCard = memo(function AccountCard({
                 count={periodStats?.expenseCount ?? 0}
                 currencySymbol={currencySymbol}
                 amountDisplayFormat={amountDisplayFormat}
-                tone="negative"
+                tone="signed"
               />
               <StatCell
                 label="Investment"
@@ -233,7 +235,7 @@ export const AccountCard = memo(function AccountCard({
                 count={periodStats?.incomeCount ?? 0}
                 currencySymbol={currencySymbol}
                 amountDisplayFormat={amountDisplayFormat}
-                tone="positive"
+                tone="signed"
               />
               <StatCell
                 label="Transfer"
@@ -241,7 +243,7 @@ export const AccountCard = memo(function AccountCard({
                 count={periodStats?.transferCount ?? 0}
                 currencySymbol={currencySymbol}
                 amountDisplayFormat={amountDisplayFormat}
-                tone="neutral"
+                tone="signed"
               />
             </View>
           </View>
@@ -312,21 +314,24 @@ function StatCell({
   count: number;
   currencySymbol: string;
   amountDisplayFormat: AmountDisplayFormat;
-  tone: 'positive' | 'negative' | 'neutral' | 'investment';
+  tone: 'signed' | 'investment';
 }) {
+  const formatted =
+    tone === 'investment'
+      ? formatMoneyMinor(
+          amountMinor,
+          currencySymbol,
+          amountDisplayFormat,
+        )
+      : formatSignedMoneyMinor(
+          amountMinor,
+          currencySymbol,
+          amountDisplayFormat,
+        );
   const color =
-    tone === 'positive'
-      ? colors.moneyPositive
-      : tone === 'negative'
-        ? colors.moneyNegative
-        : tone === 'investment'
-          ? colors.accentOrange
-          : colors.moneyNeutral;
-  const formatted = formatMoneyMinor(
-    amountMinor,
-    currencySymbol,
-    amountDisplayFormat,
-  );
+    tone === 'investment'
+      ? colors.accentOrange
+      : moneyColor(moneyColorRoleForSigned(formatted.minor));
   const txnLabel = count === 1 ? '1 txn' : `${count} txns`;
 
   return (

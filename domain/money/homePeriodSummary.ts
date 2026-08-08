@@ -4,14 +4,11 @@
  */
 
 import {
-  isoDateInHomeWindow,
   type HomePeriodWindow,
 } from '@/domain/dates/homePeriod';
 
-import {
-  foldReportingFlowTotals,
-  type ReportingFlowLine,
-} from './reportingFlow';
+import { cashflowPeriodTotalsFromHomeLines } from './cashflowScope';
+import type { LedgerPeriodTotals } from './ledgerPeriodStats';
 
 export type HomePeriodStatLine = {
   accountId: string;
@@ -59,27 +56,6 @@ export function emptyHomePeriodFlowTotals(): HomePeriodFlowTotals {
     investmentCount: 0,
     transferMinor: 0,
     transferCount: 0,
-  };
-}
-
-/**
- * Cash-flow signed delta → form amount for reporting fold.
- * expense spend delta −X → form +X; refund +X → form −X.
- * income/transfer: abs of cash-flow delta (volume) for Home display consistency.
- */
-function formAmountFromHomeDelta(
-  type: HomePeriodStatLine['type'],
-  deltaMinor: number,
-): number {
-  if (type === 'expense') return -deltaMinor;
-  return Math.abs(deltaMinor);
-}
-
-function toReportingLine(line: HomePeriodStatLine): ReportingFlowLine {
-  return {
-    type: line.type,
-    amountMinor: formAmountFromHomeDelta(line.type, line.deltaMinor),
-    categoryIsInvestment: line.categoryIsInvestment === true,
   };
 }
 
@@ -134,52 +110,53 @@ export function summarizeBalancePolarityAsOfPeriodEnd(
 
 /**
  * Income / expense / investment / transfer **inside** the selected window.
- * Expense vs investment split uses shared {@link foldReportingFlowTotals} (E1/R1).
- * Transfer lines hit two accounts — amounts and counts are halved.
+ * Signed cash-flow minors — portfolio scope (Rule A) via {@link cashflowPeriodTotalsFromHomeLines}.
  */
 export function summarizePeriodFlowInWindow(
   lines: readonly HomePeriodStatLine[],
   window: HomePeriodWindow,
 ): HomePeriodFlowTotals {
-  const inWindow = lines.filter((line) =>
-    isoDateInHomeWindow(line.transactionDate, window),
-  );
-  const folded = foldReportingFlowTotals(inWindow.map(toReportingLine));
-  return {
-    incomeMinor: folded.incomeMinor,
-    incomeCount: folded.incomeCount,
-    expenseMinor: folded.expenseMinor,
-    expenseCount: folded.expenseCount,
-    investmentMinor: folded.investmentMinor,
-    investmentCount: folded.investmentCount,
-    transferMinor: Math.round(folded.transferMinor / 2),
-    transferCount: Math.round(folded.transferCount / 2),
-  };
+  return cashflowPeriodTotalsFromHomeLines('portfolio', lines, window);
 }
 
 /**
- * Per-account period flow (no transfer undouble — one leg per account).
- * Same SSOT split as the portfolio summary.
+ * Per-account period flow — account scope (Rule B); matches ledger period stats.
  */
 export function summarizeAccountPeriodFlowInWindow(
   lines: readonly HomePeriodStatLine[],
   accountId: string,
   window: HomePeriodWindow,
 ): HomePeriodFlowTotals {
-  const filtered = lines.filter(
-    (line) =>
-      line.accountId === accountId &&
-      isoDateInHomeWindow(line.transactionDate, window),
+  return cashflowPeriodTotalsFromHomeLines(
+    'account',
+    lines,
+    window,
+    accountId,
   );
-  const folded = foldReportingFlowTotals(filtered.map(toReportingLine));
+}
+
+/** Map Home period-flow totals into ledger period shape (e.g. Home widget grid). */
+export function homePeriodFlowToLedgerTotals(
+  flow: HomePeriodFlowTotals,
+): LedgerPeriodTotals {
   return {
-    incomeMinor: folded.incomeMinor,
-    incomeCount: folded.incomeCount,
-    expenseMinor: folded.expenseMinor,
-    expenseCount: folded.expenseCount,
-    investmentMinor: folded.investmentMinor,
-    investmentCount: folded.investmentCount,
-    transferMinor: folded.transferMinor,
-    transferCount: folded.transferCount,
+    expenseMinor: flow.expenseMinor,
+    expenseCount: flow.expenseCount,
+    investmentMinor: flow.investmentMinor,
+    investmentCount: flow.investmentCount,
+    incomeMinor: flow.incomeMinor,
+    incomeCount: flow.incomeCount,
+    transferMinor: flow.transferMinor,
+    transferCount: flow.transferCount,
+    netMinor:
+      flow.incomeMinor +
+      flow.expenseMinor +
+      flow.investmentMinor +
+      flow.transferMinor,
+    netCount:
+      flow.expenseCount +
+      flow.investmentCount +
+      flow.incomeCount +
+      flow.transferCount,
   };
 }

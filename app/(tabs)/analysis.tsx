@@ -43,8 +43,14 @@ export default function AnalysisTabScreen() {
 
   const openReport = useCallback(
     (reportId: AnalysisReportId) => {
+      const scope = scopeFromAnalysisState(state);
       router.push(
-        analysisReportHref(reportId, scopeFromAnalysisState(state)),
+        analysisReportHref(
+          reportId,
+          reportId === 'investments'
+            ? { ...scope, flow: 'investment' }
+            : scope,
+        ),
       );
     },
     [router, state],

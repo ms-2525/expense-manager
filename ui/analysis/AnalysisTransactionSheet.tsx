@@ -6,7 +6,7 @@ import {
   formatRelativeDayFromTodayLabel,
   type DateDisplayFormat,
 } from '@/domain/dates';
-import type { AmountDisplayFormat } from '@/domain/money';
+import type { AmountDisplayFormat, LedgerListScope } from '@/domain/money';
 import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { GlobalTransactionLedgerCard } from '@/ui/components/GlobalTransactionLedgerCard';
@@ -37,6 +37,8 @@ type Props = {
   amountDisplayFormat: AmountDisplayFormat;
   /** Profile date format — same labels as detail linked cards. */
   dateDisplayFormat: DateDisplayFormat;
+  /** When set, drill cards use account-scope transfer signing. */
+  accountFilterId?: string | null;
   /** Full analysis lines — same ledger cards as Global Transactions. */
   transactions: AnalysisLine[];
   onClose: () => void;
@@ -57,10 +59,13 @@ export function AnalysisTransactionSheet({
   currencySymbol,
   amountDisplayFormat,
   dateDisplayFormat,
+  accountFilterId = null,
   transactions,
   onClose,
   onPressTransaction,
 }: Props) {
+  const ledgerScope: LedgerListScope =
+    accountFilterId != null ? 'account' : 'global';
   const dayIso =
     titleDateIso != null && titleDateIso.length >= 10 ? titleDateIso : null;
   const displayTitle = dayIso
@@ -112,7 +117,8 @@ export function AnalysisTransactionSheet({
               key={t.transactionId}
               applyScreenInset={false}
               contentPaddingHorizontal={CARD_CONTENT_PAD_H}
-              item={analysisLineToLedgerCard(t)}
+              item={analysisLineToLedgerCard(t, accountFilterId)}
+              ledgerScope={ledgerScope}
               currencySymbol={currencySymbol}
               amountDisplayFormat={amountDisplayFormat}
               dateLabel={formatIsoForDisplay(

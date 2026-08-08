@@ -19,6 +19,15 @@ export {
 } from './periods';
 
 export {
+  buildInvestmentCategoryMatrix,
+  computeInvestmentInflowOutflowTotals,
+  transformCategoryMatrixForInvestmentView,
+  filterAnalysisLinesForInvestmentView,
+  type InvestmentInflowOutflowTotals,
+  type InvestmentMatrixView,
+} from './investmentReport';
+
+export {
   buildCategoryMatrix,
   buildCompareRows,
   buildCalendarDayCells,

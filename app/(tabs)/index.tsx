@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { AppPressable } from '@/ui/components/AppPressable';
 
-import { formatMoneyMinor } from '@/domain/money';
+import { homePeriodFlowToLedgerTotals } from '@/domain/money';
 import {
   ACCOUNT_TYPE_FILTER_ALL,
   AccountTypeFilterChips,
@@ -25,15 +25,13 @@ import {
 } from '@/ui/components/AppHeader';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { useTabBarScrollPadding } from '@/ui/components/FloatingTabBar';
+import { HomeBalancesSummary } from '@/ui/components/HomeBalancesSummary';
 import { HomePeriodControl } from '@/ui/components/HomePeriodControl';
+import { LedgerPeriodTotalsRow } from '@/ui/components/LedgerPeriodTotalsRow';
 import { MotionView } from '@/ui/motion';
 import { Screen } from '@/ui/components/Screen';
 import { SmsHeaderIconButton } from '@/ui/sms/SmsHeaderIconButton';
 import { useHomeOverview } from '@/ui/hooks/useHomeOverview';
-import {
-  moneyColor,
-  moneyColorRoleForMinor,
-} from '@/ui/presentation';
 import { RecurringCatchUpHeaderButton } from '@/ui/recurring/RecurringCatchUpHeaderButton';
 import { usePendingCatchUpCount } from '@/ui/recurring/usePendingCatchUpCount';
 import { homeScreenStyles as styles } from '@/ui/screens/homeScreenStyles';
@@ -62,6 +60,7 @@ export default function HomeScreen() {
     periodStatsByAccountId,
     emptyStats,
     summaryPages,
+    periodFlowTotals,
     periodKey,
     lastTxnById,
     lastTxnReconciledById,
@@ -229,79 +228,22 @@ export default function HomeScreen() {
                         key={`${periodKey}:${page.id}`}
                         style={[styles.widgetPage, { width: pageWidth }]}
                       >
-                        <View style={styles.widgetCard}>
-                          {page.stats.map((stat) => {
-                            const formatted = formatMoneyMinor(
-                              stat.amountMinor,
-                              currencySymbol,
-                              amountDisplayFormat,
-                            );
-                            const isInvestment =
-                              stat.id === 'period-investment';
-                            const amountRole =
-                              stat.amountTone ??
-                              moneyColorRoleForMinor(stat.amountMinor);
-                            const amountColor = isInvestment
-                              ? colors.accentOrange
-                              : moneyColor(amountRole);
-                            const halfWidth = page.stats.length >= 4;
-                            let subLabel: string | null = null;
-                            if (
-                              stat.subCount != null &&
-                              stat.subCountKind === 'account'
-                            ) {
-                              subLabel =
-                                stat.subCount === 1
-                                  ? '1 account'
-                                  : `${stat.subCount} accounts`;
-                            } else if (
-                              stat.subCount != null &&
-                              stat.subCountKind === 'txn'
-                            ) {
-                              subLabel =
-                                stat.subCount === 1
-                                  ? '1 txn'
-                                  : `${stat.subCount} txns`;
-                            }
-                            return (
-                              <View
-                                key={stat.id}
-                                style={[
-                                  styles.widgetStat,
-                                  halfWidth ? styles.widgetStatHalf : null,
-                                ]}
-                              >
-                                <View style={styles.widgetTitleRow}>
-                                  <Text
-                                    style={styles.widgetLabel}
-                                    numberOfLines={1}
-                                  >
-                                    {stat.label}
-                                  </Text>
-                                </View>
-                                <Text
-                                  style={[
-                                    styles.widgetValue,
-                                    { color: amountColor },
-                                  ]}
-                                  numberOfLines={1}
-                                  adjustsFontSizeToFit
-                                  minimumFontScale={0.5}
-                                >
-                                  {formatted.text}
-                                </Text>
-                                {subLabel ? (
-                                  <Text
-                                    style={styles.widgetTxnCount}
-                                    numberOfLines={1}
-                                  >
-                                    {subLabel}
-                                  </Text>
-                                ) : null}
-                              </View>
-                            );
-                          })}
-                        </View>
+                        {page.id === 'period-flow' ? (
+                          <LedgerPeriodTotalsRow
+                            totals={homePeriodFlowToLedgerTotals(
+                              periodFlowTotals,
+                            )}
+                            currencySymbol={currencySymbol}
+                            amountDisplayFormat={amountDisplayFormat}
+                            density="homeWidget"
+                          />
+                        ) : (
+                          <HomeBalancesSummary
+                            stats={page.stats}
+                            currencySymbol={currencySymbol}
+                            amountDisplayFormat={amountDisplayFormat}
+                          />
+                        )}
                       </View>
                     ))
                   : null}

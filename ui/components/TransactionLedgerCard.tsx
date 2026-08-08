@@ -20,6 +20,7 @@ import {
   isGlobalTransferAmountNeutral,
   moneyColor,
   moneyColorRoleForSigned,
+  type LedgerListScope,
 } from '@/ui/presentation';
 import {
   ledgerCategoryTitle,
@@ -92,10 +93,13 @@ type TransactionLedgerCardProps = {
   accountToType?: string | null;
   /**
    * Account ledger shows running balance; multi-account lists hide it.
-   * When hidden, transfer amounts are absolute + muted gray (no +/−) — a
-   * transfer is + for one account and − for the other.
    */
   showRunningBalance?: boolean;
+  /**
+   * Cash-flow list scope. Defaults from `showRunningBalance` when omitted.
+   * Portfolio (global): transfer unsigned; account: transfer signed +/−.
+   */
+  ledgerScope?: LedgerListScope;
   /**
    * When true (default), card re-applies Screen L/R inset for bleed lists.
    * Set false when the parent is already padded (e.g. Analysis reports).
@@ -132,13 +136,15 @@ export const TransactionLedgerCard = memo(function TransactionLedgerCard({
   accountToIcon,
   accountToType,
   showRunningBalance = true,
+  ledgerScope: ledgerScopeProp,
   applyScreenInset = true,
   footerAttached = false,
   contentPaddingHorizontal = space[10],
   dateLabel = null,
 }: TransactionLedgerCardProps) {
-  // Multi-account lists omit running balance → global transfer presentation.
-  const listScope = showRunningBalance ? 'account' : 'global';
+  // Multi-account lists omit running balance → portfolio transfer presentation.
+  const listScope: LedgerListScope =
+    ledgerScopeProp ?? (showRunningBalance ? 'account' : 'global');
   const transferNeutral = isGlobalTransferAmountNeutral(line.type, listScope);
   const amount = transferNeutral
     ? formatMoneyMinor(

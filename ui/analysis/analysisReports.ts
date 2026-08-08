@@ -8,6 +8,7 @@
 
 export const ANALYSIS_REPORT_IDS = [
   'categories',
+  'investments',
   'trends',
   'accounts',
   /** Merged Payees · Modes · Tags (hub). */
@@ -44,6 +45,14 @@ export const ANALYSIS_REPORTS: readonly AnalysisReportDef[] = [
     title: 'Categories',
     desc: 'Cat × subcat matrix · last N periods',
     showFlow: true,
+    showInHubGallery: true,
+  },
+  {
+    id: 'investments',
+    icon: '📊',
+    title: 'Investments',
+    desc: 'Investment cats · inflow & outflow by month',
+    showFlow: false,
     showInHubGallery: true,
   },
   {
@@ -165,14 +174,14 @@ export function analysisReportIsBreakdown(id: AnalysisReportId): boolean {
   );
 }
 
-/** Category scope chip — Categories matrix + cash-flow calendar only. */
+/** Category scope chip — Categories matrix + cash-flow calendar + Investments. */
 export function analysisReportShowsCategory(id: AnalysisReportId): boolean {
-  return id === 'categories' || id === 'cashflow';
+  return id === 'categories' || id === 'cashflow' || id === 'investments';
 }
 
-/** Period-count chip (“4 periods”) — Categories matrix only. */
+/** Period-count chip (“4 periods”) — Categories + Investments matrix. */
 export function analysisReportShowsPeriodCount(id: AnalysisReportId): boolean {
-  return id === 'categories';
+  return id === 'categories' || id === 'investments';
 }
 
 export type AnalysisScopeChromeFlags = {

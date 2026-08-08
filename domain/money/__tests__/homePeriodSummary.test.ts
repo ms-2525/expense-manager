@@ -1,4 +1,5 @@
 import {
+  homePeriodFlowToLedgerTotals,
   summarizeAccountPeriodFlowInWindow,
   summarizeBalancePolarityAsOfPeriodEnd,
   summarizePeriodFlowInWindow,
@@ -52,13 +53,13 @@ describe('summarizePeriodFlowInWindow', () => {
     });
     expect(day.incomeMinor).toBe(2000);
     expect(day.incomeCount).toBe(1);
-    expect(day.expenseMinor).toBe(1000); // only card spend on that day
+    expect(day.expenseMinor).toBe(-1000);
     expect(day.expenseCount).toBe(1);
-    expect(day.transferMinor).toBe(500);
+    expect(day.transferMinor).toBe(0);
     expect(day.transferCount).toBe(1);
 
     const all = summarizePeriodFlowInWindow(lines, { bounded: false });
-    expect(all.expenseMinor).toBe(4000); // bank 3000 + card 1000
+    expect(all.expenseMinor).toBe(-4000); // bank −3000 + card −1000
     expect(all.expenseCount).toBe(2);
     expect(all.incomeMinor).toBe(2000);
   });
@@ -69,7 +70,7 @@ describe('summarizePeriodFlowInWindow', () => {
       startIso: '2026-07-01',
       endIso: '2026-07-31',
     });
-    expect(july.expenseMinor).toBe(3000);
+    expect(july.expenseMinor).toBe(-3000);
     expect(july.incomeMinor).toBe(0);
     expect(july.transferCount).toBe(0);
   });
@@ -92,9 +93,9 @@ describe('summarizePeriodFlowInWindow', () => {
       },
     ];
     const t = summarizePeriodFlowInWindow(mixed, { bounded: false });
-    expect(t.expenseMinor).toBe(3000);
-    expect(t.investmentMinor).toBe(2000);
-    expect(t.expenseMinor + t.investmentMinor).toBe(5000);
+    expect(t.expenseMinor).toBe(-3000);
+    expect(t.investmentMinor).toBe(-2000);
+    expect(t.expenseMinor + t.investmentMinor).toBe(-5000);
   });
 
   it('R1: refund on investment category reduces investment only', () => {
@@ -117,7 +118,7 @@ describe('summarizePeriodFlowInWindow', () => {
       },
     ];
     const t = summarizePeriodFlowInWindow(refunds, { bounded: false });
-    expect(t.investmentMinor).toBe(3500);
+    expect(t.investmentMinor).toBe(-3500);
     expect(t.expenseMinor).toBe(0);
     expect(t.incomeMinor).toBe(0);
   });
@@ -133,7 +134,7 @@ describe('summarizeAccountPeriodFlowInWindow', () => {
     expect(t.incomeMinor).toBe(2000);
     expect(t.expenseMinor).toBe(0);
     // One transfer leg only (no ÷2)
-    expect(t.transferMinor).toBe(500);
+    expect(t.transferMinor).toBe(-500);
     expect(t.transferCount).toBe(1);
   });
 
@@ -164,14 +165,14 @@ describe('summarizeAccountPeriodFlowInWindow', () => {
     const bank = summarizeAccountPeriodFlowInWindow(mixed, 'bank', {
       bounded: false,
     });
-    expect(bank.expenseMinor).toBe(1000);
-    expect(bank.investmentMinor).toBe(4000);
-    expect(bank.expenseMinor + bank.investmentMinor).toBe(5000);
+    expect(bank.expenseMinor).toBe(-1000);
+    expect(bank.investmentMinor).toBe(-4000);
+    expect(bank.expenseMinor + bank.investmentMinor).toBe(-5000);
 
     const card = summarizeAccountPeriodFlowInWindow(mixed, 'card', {
       bounded: false,
     });
-    expect(card.investmentMinor).toBe(900);
+    expect(card.investmentMinor).toBe(-900);
     expect(card.expenseMinor).toBe(0);
   });
 });
@@ -200,5 +201,25 @@ describe('summarizeBalancePolarityAsOfPeriodEnd', () => {
     expect(all.positiveMinor).toBe(8500);
     expect(all.negativeMinor).toBe(-5500);
     expect(all.netMinor).toBe(3000);
+  });
+});
+
+describe('homePeriodFlowToLedgerTotals', () => {
+  it('maps flow fields and derives net from signed legs', () => {
+    const ledger = homePeriodFlowToLedgerTotals({
+      expenseMinor: -3000,
+      expenseCount: 2,
+      investmentMinor: -1000,
+      investmentCount: 1,
+      incomeMinor: 5000,
+      incomeCount: 1,
+      transferMinor: 0,
+      transferCount: 3,
+    });
+    expect(ledger.expenseMinor).toBe(-3000);
+    expect(ledger.investmentMinor).toBe(-1000);
+    expect(ledger.incomeMinor).toBe(5000);
+    expect(ledger.netMinor).toBe(1000);
+    expect(ledger.netCount).toBe(7);
   });
 });

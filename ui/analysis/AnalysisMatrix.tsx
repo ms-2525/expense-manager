@@ -144,6 +144,8 @@ type Props = {
   categoryOptions: MatrixCategoryOption[];
   matrixCategoryId: string | null;
   onCellPress: (cell: AnalysisMatrixCellPress) => void;
+  /** Heat + header styling override (investments inflow pill → green). */
+  displayFlow?: AnalysisFlow;
 };
 
 export function AnalysisMatrix({
@@ -156,25 +158,27 @@ export function AnalysisMatrix({
   categoryOptions,
   matrixCategoryId,
   onCellPress,
+  displayFlow,
 }: Props) {
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [sort, setSort] = useState<SortState>(DEFAULT_SORT);
   const periods = window.periods;
+  const styleFlow = displayFlow ?? flow;
   // Domain matrix amounts are already Global cash-flow signed — display as-is.
   const labelHeader =
-    flow === 'income'
+    styleFlow === 'income'
       ? 'Income cat'
-      : flow === 'transfer'
+      : styleFlow === 'transfer'
         ? 'Transfer'
-        : flow === 'investment'
+        : styleFlow === 'investment'
           ? 'Investment'
           : 'Category';
   const flowSolid =
-    flow === 'income'
+    styleFlow === 'income'
       ? moneyFlow.income.solid
-      : flow === 'transfer'
+      : styleFlow === 'transfer'
         ? moneyFlow.transfer.solid
-        : flow === 'investment'
+        : styleFlow === 'investment'
           ? colors.accentOrange
           : moneyFlow.expense.solid;
 
@@ -270,7 +274,7 @@ export function AnalysisMatrix({
     const isZero = amt === 0;
     const heat =
       !isZero && opts.heatMax != null && !opts.isFooter
-        ? heatBackground(amt, opts.heatMax, flow)
+        ? heatBackground(amt, opts.heatMax, styleFlow)
         : undefined;
     const shellStyle = [
       styles.amountCell,

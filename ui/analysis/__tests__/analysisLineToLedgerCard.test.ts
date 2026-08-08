@@ -77,6 +77,36 @@ describe('analysisLineToLedgerCard', () => {
     expect(card.amountMinor).toBe(10000);
   });
 
+  it('account filter: transfer out is negative for outflow account', () => {
+    const card = analysisLineToLedgerCard(
+      line({
+        type: 'transfer',
+        amountMinor: 5000,
+        accountId: 'bank',
+        accountName: 'HDFC',
+        counterAccountId: 'cash',
+        counterAccountName: 'Cash',
+      }),
+      'bank',
+    );
+    expect(card.amountMinor).toBe(-5000);
+  });
+
+  it('account filter: transfer in is positive for inflow account', () => {
+    const card = analysisLineToLedgerCard(
+      line({
+        type: 'transfer',
+        amountMinor: 5000,
+        accountId: 'bank',
+        accountName: 'HDFC',
+        counterAccountId: 'cash',
+        counterAccountName: 'Cash',
+      }),
+      'cash',
+    );
+    expect(card.amountMinor).toBe(5000);
+  });
+
   it('maps transfers as path from → to without categories', () => {
     const card = analysisLineToLedgerCard(
       line({

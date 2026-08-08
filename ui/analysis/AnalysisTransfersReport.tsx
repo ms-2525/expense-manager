@@ -17,6 +17,7 @@ type Props = {
   dateDisplayFormat: DateDisplayFormat;
   periodLabel: string;
   periodRange: string;
+  accountFilterId?: string | null;
   onPressTransfer: (line: AnalysisLine) => void;
 };
 
@@ -32,6 +33,7 @@ export function AnalysisTransfersReport({
   dateDisplayFormat,
   periodLabel,
   periodRange,
+  accountFilterId = null,
   onPressTransfer,
 }: Props) {
   const scopeNote = allAccounts
@@ -49,6 +51,7 @@ export function AnalysisTransfersReport({
         currencySymbol={currencySymbol}
         amountDisplayFormat={amountDisplayFormat}
         dateDisplayFormat={dateDisplayFormat}
+        accountFilterId={accountFilterId}
         empty={{
           icon: 'swap-horizontal-outline',
           title: 'No transfers',

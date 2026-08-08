@@ -6,22 +6,24 @@
 
 import {
   analysisFormToCashflowDisplayMinor,
+  analysisLineCashflowMinor,
   type AnalysisLine,
 } from '@/domain/analysis';
+import type { LedgerListScope } from '@/domain/money';
 import type { GlobalLedgerCardItem } from '@/ui/components/GlobalTransactionLedgerCard';
 
 /**
  * Build global ledger-card props from a flattened analysis line.
- * Amount sign = Global Transactions SSOT ({@link analysisFormToCashflowDisplayMinor}).
- * Transfer path uses primary → counterparty labels (global-list style).
+ * Amount sign follows cash-flow scope: portfolio = Global list; account = ledger.
  */
 export function analysisLineToLedgerCard(
   line: AnalysisLine,
+  accountFilterId: string | null = null,
 ): GlobalLedgerCardItem {
-  const amountMinor = analysisFormToCashflowDisplayMinor(
-    line.type,
-    line.amountMinor,
-  );
+  const amountMinor =
+    accountFilterId != null
+      ? analysisLineCashflowMinor(line, accountFilterId)
+      : analysisFormToCashflowDisplayMinor(line.type, line.amountMinor);
   const isTransfer = line.type === 'transfer';
 
   return {

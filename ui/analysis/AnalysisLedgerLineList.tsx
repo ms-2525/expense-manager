@@ -12,7 +12,7 @@ import {
   formatIsoForDisplay,
   type DateDisplayFormat,
 } from '@/domain/dates';
-import type { AmountDisplayFormat } from '@/domain/money';
+import type { AmountDisplayFormat, LedgerListScope } from '@/domain/money';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { GlobalTransactionLedgerCard } from '@/ui/components/GlobalTransactionLedgerCard';
 import { space } from '@/ui/theme/tokens';
@@ -30,6 +30,8 @@ type Props = {
   currencySymbol: string;
   amountDisplayFormat: AmountDisplayFormat;
   dateDisplayFormat: DateDisplayFormat;
+  /** When set, list cards use account-scope transfer signing (Rule B). */
+  accountFilterId?: string | null;
   empty: EmptyConfig;
   onPressLine: (line: AnalysisLine) => void;
 };
@@ -39,9 +41,13 @@ export function AnalysisLedgerLineList({
   currencySymbol,
   amountDisplayFormat,
   dateDisplayFormat,
+  accountFilterId = null,
   empty,
   onPressLine,
 }: Props) {
+  const ledgerScope: LedgerListScope =
+    accountFilterId != null ? 'account' : 'global';
+
   if (lines.length === 0) {
     return (
       <EmptyState icon={empty.icon} title={empty.title} body={empty.body} />
@@ -54,7 +60,8 @@ export function AnalysisLedgerLineList({
         <GlobalTransactionLedgerCard
           key={t.transactionId}
           applyScreenInset={false}
-          item={analysisLineToLedgerCard(t)}
+          item={analysisLineToLedgerCard(t, accountFilterId)}
+          ledgerScope={ledgerScope}
           currencySymbol={currencySymbol}
           amountDisplayFormat={amountDisplayFormat}
           dateLabel={formatIsoForDisplay(t.transactionDate, dateDisplayFormat)}

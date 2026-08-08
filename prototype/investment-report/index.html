@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <title>PROTOTYPE — Investments report</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <style>
+    /* Tokens mirror ui/theme/tokens.ts */
+    :root {
+      --bg: #000814;
+      --elevated: #041028;
+      --surface: #0a1f3d;
+      --surface-hi: #0f2a52;
+      --stroke: rgba(255, 255, 255, 0.07);
+      --stroke-strong: rgba(255, 255, 255, 0.12);
+      --field: rgba(255, 255, 255, 0.26);
+      --text: #f0f4fa;
+      --soft: #c5d0e0;
+      --muted: #7f8ba4;
+      --primary: #1c6cff;
+      --primary-bright: #3d82ff;
+      --primary-soft: rgba(28, 108, 255, 0.18);
+      --pos: #3dde7a;
+      --neg: #ff7a8a;
+      --orange: #f68002;
+      --orange-soft: rgba(246, 128, 2, 0.16);
+      --font: "Manrope", system-ui, sans-serif;
+      --mono: "JetBrains Mono", ui-monospace, monospace;
+      --phone-w: 360px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font);
+      background: linear-gradient(180deg, #041028, #000814 40%, #00050d);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 20px 16px 100px;
+      -webkit-font-smoothing: antialiased;
+    }
+    .page-head { max-width: 920px; margin: 0 auto 16px; }
+    .page-head h1 { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
+    .page-head p { color: var(--muted); font-size: 13px; line-height: 1.55; margin-top: 6px; }
+    .badge {
+      display: inline-block; margin-top: 10px; padding: 4px 10px; border-radius: 999px;
+      background: var(--orange-soft); color: var(--orange); font-size: 11px; font-weight: 700;
+    }
+    .note {
+      max-width: 920px; margin: 0 auto 18px; padding: 10px 12px;
+      border: 1px solid rgba(246, 128, 2, 0.35); border-radius: 12px;
+      background: rgba(246, 128, 2, 0.08); font-size: 12px; color: var(--soft); line-height: 1.5;
+    }
+    .note strong { color: var(--text); }
+    .stage { display: flex; flex-wrap: wrap; gap: 20px; justify-content: center; align-items: flex-start; }
+
+    .phone {
+      width: var(--phone-w); max-width: 100%; height: 780px;
+      background: var(--bg); border: 1px solid var(--stroke-strong);
+      border-radius: 32px; overflow: hidden;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.5);
+      display: flex; flex-direction: column;
+    }
+    .status {
+      height: 28px; background: var(--elevated);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 18px; font-size: 11px; color: var(--muted); font-weight: 600;
+    }
+    .header {
+      padding: 8px 14px 6px;
+      border-bottom: 1px solid var(--stroke);
+      background: linear-gradient(180deg, var(--elevated), transparent);
+    }
+    .eyebrow { font-size: 10px; color: var(--muted); font-weight: 600; letter-spacing: 0.04em; }
+    .title-row { display: flex; align-items: center; gap: 8px; min-height: 28px; }
+    .title { font-size: 17px; font-weight: 800; flex: 1; }
+    .back {
+      border: 0; background: none; color: var(--primary-bright);
+      font: 600 13px var(--font); cursor: pointer; padding: 0 4px 0 0;
+    }
+
+    .chrome {
+      padding: 8px 12px; border-bottom: 1px solid var(--stroke);
+      background: rgba(4, 16, 40, 0.94); display: flex; flex-direction: column; gap: 6px;
+    }
+    .period-nav {
+      display: flex; align-items: center; gap: 4px;
+      border: 1px solid var(--stroke-strong); border-radius: 10px;
+      background: var(--surface); padding: 2px;
+    }
+    .period-nav button {
+      border: 0; background: transparent; color: var(--text);
+      width: 28px; height: 28px; border-radius: 8px; cursor: pointer; font-size: 14px;
+    }
+    .period-nav .label {
+      flex: 1; text-align: center; font: 700 12px var(--font); min-width: 0;
+    }
+    .period-nav .sub {
+      display: block; font: 500 9px var(--font); color: var(--muted); margin-top: 1px;
+    }
+
+  /* View pills — Outflows | Inflows | Net */
+    .view-pills {
+      display: flex; gap: 4px;
+    }
+    .view-pills button {
+      flex: 1; border: 1px solid var(--stroke-strong); background: transparent;
+      color: var(--muted); font: 700 10px var(--font); padding: 7px 6px;
+      border-radius: 999px; cursor: pointer;
+    }
+    .view-pills button.on.out {
+      background: var(--orange-soft); border-color: rgba(246, 128, 2, 0.45); color: var(--orange);
+    }
+    .view-pills button.on.in {
+      background: rgba(61, 222, 122, 0.14); border-color: rgba(61, 222, 122, 0.35); color: var(--pos);
+    }
+    .view-pills button.on.net {
+      background: var(--primary-soft); border-color: rgba(28, 108, 255, 0.45); color: var(--primary-bright);
+    }
+
+    .scroll {
+      flex: 1; overflow-y: auto; padding: 10px 12px 72px;
+      scrollbar-width: thin; scrollbar-color: var(--stroke-strong) transparent;
+    }
+
+    /* Summary — invested vs matured */
+    .summary {
+      display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px;
+      border: 1px solid var(--stroke); border-radius: 10px; overflow: hidden;
+      background: var(--surface); margin-bottom: 10px;
+    }
+    .sum-cell {
+      padding: 10px 6px; text-align: center; border-right: 1px solid var(--stroke);
+    }
+    .sum-cell:last-child { border-right: 0; }
+    .sum-cell .k {
+      font-size: 9px; font-weight: 700; color: var(--muted);
+      text-transform: uppercase; letter-spacing: 0.04em;
+    }
+    .sum-cell .v {
+      font-family: var(--mono); font-size: 13px; font-weight: 700; margin-top: 4px;
+    }
+    .sum-cell .c { font-size: 9px; color: var(--muted); margin-top: 3px; line-height: 1.3; }
+    .sum-cell.out .v { color: var(--orange); }
+    .sum-cell.in .v { color: var(--pos); }
+    .sum-cell.net .v { color: var(--text); }
+
+    .hint {
+      font-size: 10px; color: var(--muted); line-height: 1.45; margin-bottom: 8px;
+    }
+
+    .title-row-matrix {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 4px;
+    }
+    .title-row-matrix h3 { font-size: 12px; font-weight: 800; }
+    .period-count {
+      font: 700 10px var(--font); color: var(--primary-bright);
+      border: 1px solid var(--stroke-strong); background: var(--surface);
+      border-radius: 8px; padding: 5px 8px;
+    }
+
+    /* Matrix — same shape as Categories report */
+    .matrix-wrap {
+      border: 1px solid var(--stroke); border-radius: 10px; overflow: hidden; background: var(--surface);
+    }
+    .matrix-scroll { overflow-x: auto; }
+    table.matrix {
+      border-collapse: collapse; width: max-content; min-width: 100%; font-size: 11px;
+    }
+    .matrix th, .matrix td {
+      padding: 7px 8px; border-bottom: 1px solid var(--stroke); text-align: right; white-space: nowrap;
+    }
+    .matrix th {
+      background: var(--elevated); color: var(--muted); font-weight: 700; font-size: 9px;
+      text-transform: uppercase;
+    }
+    .matrix th.lbl, .matrix td.lbl {
+      text-align: left; position: sticky; left: 0; z-index: 2;
+      background: var(--surface); min-width: 118px; max-width: 140px;
+      border-right: 1px solid var(--stroke-strong);
+    }
+    .matrix th.lbl { background: var(--elevated); z-index: 3; }
+    .matrix th.tot, .matrix td.tot {
+      position: sticky; right: 0; z-index: 2;
+      background: var(--surface); border-left: 1px solid var(--stroke-strong);
+    }
+    .matrix th.tot { background: var(--elevated); z-index: 3; }
+    .matrix td.amt { font-family: var(--mono); font-weight: 600; min-width: 72px; }
+    .matrix tr.cat td.lbl { font-weight: 700; cursor: pointer; }
+    .matrix tr.sub td.lbl { padding-left: 14px; color: var(--soft); font-weight: 500; }
+    .matrix tr.footer td { font-weight: 700; background: rgba(255, 255, 255, 0.03); }
+    .matrix .dash { color: var(--muted); font-weight: 500; }
+    .matrix .ph {
+      display: block; font-size: 9px; font-weight: 600; color: var(--muted);
+      margin-top: 2px; text-transform: none; letter-spacing: 0;
+    }
+    .matrix .inv-badge {
+      display: inline-block; font-size: 8px; font-weight: 800;
+      color: var(--orange); background: var(--orange-soft);
+      padding: 1px 4px; border-radius: 4px; margin-left: 4px; vertical-align: middle;
+    }
+    .matrix .pair-hint {
+      display: block; font-size: 9px; color: var(--muted); font-weight: 500; margin-top: 2px;
+    }
+    .pos { color: var(--pos); }
+    .neg { color: var(--neg); }
+    .outflow { color: var(--orange); }
+    .muted { color: var(--muted); }
+
+    /* Legend under matrix */
+    .leg {
+      display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px;
+      font-size: 10px; color: var(--muted);
+    }
+    .leg i {
+      display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px;
+      vertical-align: middle;
+    }
+
+    /* Side notes panel */
+    .side {
+      max-width: 340px; padding: 14px;
+      border: 1px solid var(--stroke); border-radius: 14px;
+      background: var(--surface); font-size: 12px; line-height: 1.55; color: var(--soft);
+    }
+    .side h2 { font-size: 14px; color: var(--text); margin-bottom: 8px; }
+    .side ul { padding-left: 18px; margin: 8px 0; }
+    .side li { margin-bottom: 6px; }
+    .side code {
+      font-family: var(--mono); font-size: 10px;
+      background: rgba(0,0,0,0.25); padding: 1px 4px; border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="page-head">
+    <h1>Investments report — HTML prototype</h1>
+    <p>
+      Month-by-month matrix like <strong>Categories</strong>, but only investment-flagged categories.
+      Three view pills switch the column values. Summary row answers: <em>how much did I put in?</em> vs <em>how much came back (maturity)?</em>
+    </p>
+    <span class="badge">PROTOTYPE — not shipped</span>
+  </div>
+
+  <div class="note">
+    <strong>Data model (proposal):</strong>
+    <strong>Outflows</strong> = expense transactions on categories marked Investment (SIP, FD booking, etc.).
+  <strong>Inflows</strong> = income transactions tagged to the same investment category (FD maturity, redemption credited to bank).
+    <strong>Net</strong> = inflows − outflows per cell (green if money back &gt; money in).
+    Open question: income categories are not “investment” today — we may need paired income categories or a link field for maturities.
+  </div>
+
+  <div class="stage">
+    <div class="phone" id="phone">
+      <div class="status"><span>11:17</span><span>▮▮▮ WiFi</span></div>
+      <div class="header">
+        <div class="eyebrow">Analysis</div>
+        <div class="title-row">
+          <button type="button" class="back" tabindex="-1">‹ Back</button>
+          <div class="title">Investments</div>
+        </div>
+      </div>
+
+      <div class="chrome">
+        <div class="period-nav">
+          <button type="button" tabindex="-1">‹</button>
+          <div class="label">
+            Jan – Jun 2026
+            <span class="sub">6 months · monthly columns</span>
+          </div>
+          <button type="button" tabindex="-1">›</button>
+        </div>
+        <div class="view-pills" id="viewPills">
+          <button type="button" data-view="outflows" class="on out">Outflows only</button>
+          <button type="button" data-view="inflows" class="in">Inflows only</button>
+          <button type="button" data-view="net" class="net">Net</button>
+        </div>
+      </div>
+
+      <div class="scroll" id="scroll"></div>
+    </div>
+
+    <aside class="side">
+      <h2>Try it</h2>
+      <ul>
+        <li>Tap the three pills — matrix amounts and colours change.</li>
+        <li>Tap a category row to expand subcategories (e.g. MF → Equity / Debt).</li>
+        <li>Tap an amount cell → would open transaction drill (not wired here).</li>
+      </ul>
+      <h2>vs Categories report</h2>
+      <ul>
+        <li>Same sticky label + scrollable month columns + Total column.</li>
+        <li>No Expense/Income flow chip — this report is investment-only.</li>
+        <li>Summary strip shows <strong>Invested</strong> / <strong>Matured</strong> / <strong>Net</strong> for the whole window.</li>
+        <li>Each category row can show invested vs matured in the Total column subtitle when on Net view.</li>
+      </ul>
+      <h2>Sample story in mock data</h2>
+      <ul>
+        <li><strong>MF SIP</strong> — steady ₹10k/month outflow; no maturity yet.</li>
+        <li><strong>Fixed Deposit</strong> — ₹1L booked in Jan; ₹1.08L matures in Jun.</li>
+        <li><strong>PPF</strong> — annual lump sum in Apr.</li>
+        <li><strong>Stocks</strong> — irregular buys + small dividend inflows.</li>
+      </ul>
+    </aside>
+  </div>
+
+  <script>
+    const MINOR = 100;
+    const fmt = (minor) => {
+      if (!minor) return '—';
+      const abs = Math.abs(minor);
+      const rupees = abs / MINOR;
+      if (rupees >= 100000) return (rupees / 100000).toFixed(2).replace(/\.00$/, '') + 'L';
+      if (rupees >= 1000) return (rupees / 1000).toFixed(1).replace(/\.0$/, '') + 'k';
+      return String(Math.round(rupees));
+    };
+    const fmtSigned = (minor) => {
+      if (!minor) return '<span class="dash">—</span>';
+      const sign = minor > 0 ? '+' : '−';
+      const cls = minor > 0 ? 'pos' : (minor < 0 ? 'outflow' : 'muted');
+      return `<span class="${cls}">${sign}${fmt(minor)}</span>`;
+    };
+    const fmtOut = (minor) => {
+      if (!minor) return '<span class="dash">—</span>';
+      return `<span class="outflow">${fmt(minor)}</span>`;
+    };
+    const fmtIn = (minor) => {
+      if (!minor) return '<span class="dash">—</span>';
+      return `<span class="pos">${fmt(minor)}</span>`;
+    };
+
+    const PERIODS = [
+      { label: 'Jan', range: '2026' },
+      { label: 'Feb', range: '2026' },
+      { label: 'Mar', range: '2026' },
+      { label: 'Apr', range: '2026' },
+      { label: 'May', range: '2026' },
+      { label: 'Jun', range: '2026' },
+    ];
+
+    /** minors per month — outflows and inflows separate */
+    const CATEGORIES = [
+      {
+        name: 'Mutual Fund SIP',
+        subs: [
+          { name: 'Equity', out: [10000, 10000, 10000, 10000, 10000, 10000], in: [0, 0, 0, 0, 0, 0] },
+          { name: 'Debt', out: [5000, 5000, 5000, 5000, 5000, 5000], in: [0, 0, 0, 0, 0, 0] },
+        ],
+      },
+      {
+        name: 'Fixed Deposit',
+        subs: [
+          { name: 'HDFC FD', out: [100000, 0, 0, 0, 0, 0], in: [0, 0, 0, 0, 0, 108000] },
+        ],
+      },
+      {
+        name: 'PPF',
+        subs: [
+          { name: 'Annual', out: [0, 0, 0, 150000, 0, 0], in: [0, 0, 0, 0, 0, 0] },
+        ],
+      },
+      {
+        name: 'Stocks',
+        subs: [
+          { name: 'Buy', out: [0, 25000, 0, 0, 18000, 0], in: [0, 0, 0, 0, 0, 0] },
+          { name: 'Dividend', out: [0, 0, 0, 0, 0, 0], in: [0, 0, 1200, 0, 0, 800] },
+        ],
+      },
+    ];
+
+    const state = { view: 'outflows', expanded: new Set(['Mutual Fund SIP', 'Fixed Deposit']) };
+
+    function sum(arr) { return arr.reduce((s, v) => s + v, 0); }
+
+    function catTotals(cat) {
+      const out = PERIODS.map((_, i) =>
+        cat.subs.reduce((s, sub) => s + sub.out[i], 0)
+      );
+      const inArr = PERIODS.map((_, i) =>
+        cat.subs.reduce((s, sub) => s + sub.in[i], 0)
+      );
+      const net = out.map((o, i) => inArr[i] - o);
+      return { out, in: inArr, net };
+    }
+
+    function allTotals() {
+      const out = PERIODS.map((_, i) =>
+        CATEGORIES.reduce((s, c) => s + catTotals(c).out[i], 0)
+      );
+      const inArr = PERIODS.map((_, i) =>
+        CATEGORIES.reduce((s, c) => s + catTotals(c).in[i], 0)
+      );
+      const net = out.map((o, i) => inArr[i] - o);
+      return {
+        out: sum(out),
+        in: sum(inArr),
+        net: sum(net),
+        outCols: out,
+        inCols: inArr,
+        netCols: net,
+      };
+    }
+
+    function cellValue(totals, i) {
+      if (state.view === 'outflows') return fmtOut(totals.out[i]);
+      if (state.view === 'inflows') return fmtIn(totals.in[i]);
+      return fmtSigned(totals.net[i]);
+    }
+
+    function totalValue(totals) {
+      if (state.view === 'outflows') return fmtOut(sum(totals.out));
+      if (state.view === 'inflows') return fmtIn(sum(totals.in));
+      return fmtSigned(sum(totals.net));
+    }
+
+    function totalSubtitle(totals) {
+      if (state.view !== 'net') return '';
+      const invested = sum(totals.out);
+      const matured = sum(totals.in);
+      return `<span class="pair-hint">in ${fmt(invested)} · out ${fmt(matured)}</span>`;
+    }
+
+    function render() {
+      const totals = allTotals();
+      const viewLabel =
+        state.view === 'outflows' ? 'money invested (out)' :
+        state.view === 'inflows' ? 'maturity / redemption (in)' : 'net per month';
+
+      const summary = `
+        <div class="summary">
+          <div class="sum-cell out">
+            <div class="k">Invested</div>
+            <div class="v">${fmt(totals.out)}</div>
+            <div class="c">Total outflows<br>in window</div>
+          </div>
+          <div class="sum-cell in">
+            <div class="k">Matured</div>
+            <div class="v">${fmt(totals.in)}</div>
+            <div class="c">Total inflows<br>(maturity + div)</div>
+          </div>
+          <div class="sum-cell net">
+            <div class="k">Net</div>
+            <div class="v">${fmtSigned(totals.net)}</div>
+            <div class="c">Matured − invested<br>for window</div>
+          </div>
+        </div>`;
+
+      const headCols = PERIODS.map((p) =>
+        `<th>${p.label}<span class="ph">${p.range}</span></th>`
+      ).join('') + `<th class="tot">Total</th>`;
+
+      const sorted = CATEGORIES.slice().sort((a, b) => sum(catTotals(b).out) - sum(catTotals(a).out));
+
+      const bodyRows = sorted.flatMap((cat) => {
+        const t = catTotals(cat);
+        const open = state.expanded.has(cat.name);
+        const periodCells = PERIODS.map((_, i) =>
+          `<td class="amt">${cellValue(t, i)}</td>`
+        ).join('');
+        const catRow = `
+          <tr class="cat" data-cat="${cat.name}">
+            <td class="lbl">${open ? '▾' : '▸'} ${cat.name}<span class="inv-badge">Inv</span></td>
+            ${periodCells}
+            <td class="amt tot">${totalValue(t)}${totalSubtitle(t)}</td>
+          </tr>`;
+        const subs = open
+          ? cat.subs.map((sub) => {
+              const st = {
+                out: sub.out,
+                in: sub.in,
+                net: sub.out.map((o, i) => sub.in[i] - o),
+              };
+              const sc = PERIODS.map((_, i) =>
+                `<td class="amt">${cellValue(st, i)}</td>`
+              ).join('');
+              return `
+                <tr class="sub">
+                  <td class="lbl">${sub.name}</td>
+                  ${sc}
+                  <td class="amt tot">${totalValue(st)}${totalSubtitle(st)}</td>
+                </tr>`;
+            }).join('')
+          : '';
+        return catRow + subs;
+      }).join('');
+
+      const footCells = PERIODS.map((_, i) => {
+        const col = {
+          out: totals.outCols[i],
+          in: totals.inCols[i],
+          net: totals.netCols[i],
+        };
+        return `<td class="amt">${cellValue(col, 0)}</td>`;
+      }).join('');
+
+      const foot = `
+        <tr class="footer">
+          <td class="lbl">All investments</td>
+          ${footCells}
+          <td class="amt tot">${totalValue({ out: totals.outCols, in: totals.inCols, net: totals.netCols })}</td>
+        </tr>`;
+
+      const leg =
+        state.view === 'outflows'
+          ? '<span><i style="background:var(--orange)"></i> Outflow = invested</span>'
+          : state.view === 'inflows'
+          ? '<span><i style="background:var(--pos)"></i> Inflow = matured / redeemed</span>'
+          : '<span><i style="background:var(--pos)"></i> + in</span><span><i style="background:var(--orange)"></i> − out</span>';
+
+      document.getElementById('scroll').innerHTML = `
+        ${summary}
+        <p class="hint">Showing <strong>${viewLabel}</strong>. Tap headers to sort · expand row · scroll sideways · tap amount for transactions.</p>
+        <div class="title-row-matrix">
+          <h3>Category</h3>
+          <div class="period-count">⚙ ${PERIODS.length} periods ▾</div>
+        </div>
+        <div class="matrix-wrap">
+          <div class="matrix-scroll">
+            <table class="matrix">
+              <thead>
+                <tr>
+                  <th class="lbl">Category</th>
+                  ${headCols}
+                </tr>
+              </thead>
+              <tbody>${bodyRows}${foot}</tbody>
+            </table>
+          </div>
+        </div>
+        <div class="leg">${leg}</div>
+      `;
+
+      document.querySelectorAll('.matrix tr.cat').forEach((row) => {
+        row.addEventListener('click', () => {
+          const name = row.dataset.cat;
+          if (state.expanded.has(name)) state.expanded.delete(name);
+          else state.expanded.add(name);
+          render();
+        });
+      });
+    }
+
+    document.getElementById('viewPills').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-view]');
+      if (!btn) return;
+      state.view = btn.dataset.view;
+      document.querySelectorAll('#viewPills button').forEach((b) => b.classList.remove('on'));
+      btn.classList.add('on');
+      render();
+    });
+
+    render();
+  </script>
+</body>
+</html>

@@ -13,12 +13,22 @@ export {
   formatSignedMoneyMinor,
   type FormattedMoney,
 } from './formatDisplay';
+export {
+  cashflowListLineMinor,
+  cashflowPeriodTotalsFromHomeLines,
+  cashflowScopeToLedgerListScope,
+  cashflowTransferNeutral,
+  ledgerListScopeToCashflowScope,
+  type CashflowScope,
+  type LedgerListScope,
+} from './cashflowScope';
 export { currentBalanceMinor } from './currentBalance';
 export {
   emptyHomePeriodFlowTotals,
   summarizeAccountPeriodFlowInWindow,
   summarizeBalancePolarityAsOfPeriodEnd,
   summarizePeriodFlowInWindow,
+  homePeriodFlowToLedgerTotals,
   type HomeBalancePolarity,
   type HomePeriodAccount,
   type HomePeriodFlowTotals,

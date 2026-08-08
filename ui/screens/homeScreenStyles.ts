@@ -48,8 +48,8 @@ export const homeScreenStyles = StyleSheet.create({
     paddingHorizontal: 0,
   },
   /**
-   * Summary card: 3 cols for balances (Balance | Outstanding | Net);
-   * period-flow uses 2×2 (Expense · Investment / Income · Transfer) via wrap.
+   * Summary card: 3 cols for balances (Balance | Outstanding | Net).
+   * Period flow uses {@link HomePeriodFlowSummary} (compact 2×2 colored wells).
    */
   widgetCard: {
     flexDirection: 'row',
@@ -70,11 +70,6 @@ export const homeScreenStyles = StyleSheet.create({
     flexBasis: '30%',
     minWidth: 0,
     alignItems: 'center',
-  },
-  /** Half-width cells for period-flow 2×2. */
-  widgetStatHalf: {
-    flexBasis: '46%',
-    flexGrow: 1,
   },
   widgetTitleRow: {
     flexDirection: 'row',

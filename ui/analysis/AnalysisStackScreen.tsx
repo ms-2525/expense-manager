@@ -117,6 +117,9 @@ export function AnalysisStackScreen({
         subcategoryId: cell.subcategoryId,
         startIso: periodData.startIso,
         endIso: periodData.endIso,
+        ...(reportId === 'investments'
+          ? { investmentView: state.investmentMatrixView }
+          : {}),
       });
       const scopeName =
         variant === 'account-cats' && state.focusAccountName
@@ -131,7 +134,7 @@ export function AnalysisStackScreen({
         matching,
       );
     },
-    [data.window, data.lines, scopedLines, state, openSheet, variant],
+    [data.window, data.lines, scopedLines, state, openSheet, variant, reportId],
   );
 
   const handleDayPress = useCallback(
@@ -239,6 +242,7 @@ export function AnalysisStackScreen({
         amountDisplayFormat={data.amountDisplayFormat}
         dateDisplayFormat={data.dateDisplayFormat}
         transactions={sheet.transactions}
+        accountFilterId={state.accountId}
         onClose={() => setSheet((s) => ({ ...s, visible: false }))}
         onPressTransaction={openTransaction}
       />

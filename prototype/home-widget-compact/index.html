@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PROTOTYPE — Home widget 2 · compact 2×2 matrix</title>
+  <!--
+    THROWAWAY. Keep 2×2 matrix (Exp·Inv / Inc·Xfer) but same card height+width as
+    widget 1 (Balance·Outstanding·Net). Shortforms match LedgerPeriodTotalsRow /
+  account month hub: Exp · Inv · Inc · Xfer. Amount + count merged like grid cells.
+  -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #000814;
+      --bg-elev: #041028;
+      --surface: #0a1f3d;
+      --stroke: rgba(255,255,255,0.12);
+      --text: #f0f4fa;
+      --text-sec: #6d82a0;
+      --green: #3dde7a;
+      --red: #ff7a8a;
+      --orange: #f68002;
+      --muted: #7f8ba4;
+      --primary: #3d82ff;
+      --exp-soft: rgba(255, 122, 138, 0.12);
+      --exp-border: rgba(255, 122, 138, 0.4);
+      --inc-soft: rgba(61, 222, 122, 0.12);
+      --inc-border: rgba(61, 222, 122, 0.4);
+      --inv-soft: rgba(246, 128, 2, 0.16);
+      --inv-border: rgba(246, 128, 2, 0.45);
+      --xfer-soft: rgba(127, 139, 164, 0.18);
+      --xfer-border: rgba(127, 139, 164, 0.4);
+      --font: "Plus Jakarta Sans", system-ui, sans-serif;
+      --radius: 12px;
+      /* Widget 1 shipped metrics (homeScreenStyles) */
+      --w1-py: 10px;
+      --w1-px: 8px;
+      --w1-gap: 6px;
+      --w1-label: 12px;
+      --w1-value: 16px;
+      --w1-sub: 12px;
+      --w1-label-h: 20px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font);
+      background:
+        radial-gradient(900px 500px at 0% 0%, #0a2040 0%, transparent 55%),
+        linear-gradient(180deg, var(--bg-elev) 0%, var(--bg) 40%, #00050d 100%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 20px 16px 80px;
+      -webkit-font-smoothing: antialiased;
+    }
+    .banner {
+      max-width: 1100px; margin: 0 auto 14px; padding: 12px 16px;
+      border-radius: 14px; background: rgba(10,31,61,0.9);
+      border: 1px solid rgba(61,130,255,0.35); color: #c5d0e0;
+      font-size: 13px; line-height: 1.55;
+    }
+    .banner strong { color: var(--text); }
+    h1 { max-width: 1100px; margin: 0 auto 6px; font-size: 22px; font-weight: 800; letter-spacing: -0.03em; }
+    .sub {
+      max-width: 1100px; margin: 0 auto 20px;
+      color: var(--text-sec); font-size: 14px; line-height: 1.55;
+    }
+    .sub em { font-style: normal; font-weight: 700; color: var(--text); }
+    .sub code { font-size: 12px; color: #9ec4ff; }
+
+    .layout {
+      max-width: 1100px; margin: 0 auto;
+      display: grid; grid-template-columns: 290px 1fr; gap: 22px; align-items: start;
+    }
+    @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } .rail { position: static !important; } }
+
+    .rail {
+      background: rgba(10,31,61,0.65); border: 1px solid var(--stroke);
+      border-radius: 16px; padding: 10px; position: sticky; top: 14px;
+    }
+    .rail h2 {
+      font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em;
+      color: var(--text-sec); font-weight: 800; margin: 4px 8px 10px;
+    }
+    .rail button {
+      width: 100%; text-align: left; border: 0; background: transparent;
+      padding: 10px; border-radius: 12px; font: inherit; cursor: pointer;
+      display: flex; gap: 10px; align-items: flex-start; margin-bottom: 2px; color: var(--text-sec);
+    }
+    .rail button .letter {
+      width: 26px; height: 26px; border-radius: 8px; flex-shrink: 0;
+      display: grid; place-items: center; font-size: 12px; font-weight: 800;
+      background: rgba(255,255,255,0.06); color: var(--text-sec);
+    }
+    .rail button .name { font-size: 13px; font-weight: 800; color: var(--text); }
+    .rail button .desc { font-size: 11px; font-weight: 500; color: var(--text-sec); margin-top: 2px; line-height: 1.35; }
+    .rail button.active { background: rgba(28,108,255,0.18); }
+    .rail button.active .letter { background: var(--primary); color: #fff; }
+    .rail button.active .name { color: #9ec4ff; }
+    .rail .note {
+      margin: 12px 8px 4px; padding-top: 12px; border-top: 1px solid var(--stroke);
+      font-size: 11px; color: var(--text-sec); line-height: 1.45;
+    }
+
+    .stage { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; }
+    .stage-label { font-size: 13px; font-weight: 700; color: var(--text-sec); text-align: center; max-width: 360px; line-height: 1.45; }
+    .stage-label strong { color: var(--text); }
+
+    .compare { width: 100%; max-width: 360px; display: grid; gap: 12px; }
+    .compare-tag {
+      font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em;
+      color: var(--text-sec); margin-bottom: 6px; display: flex; align-items: center; gap: 8px;
+    }
+    .pill { font-size: 9px; padding: 2px 6px; border-radius: 6px; background: rgba(255,255,255,0.06); }
+    .pill.ref { color: #9ec4ff; background: rgba(28,108,255,0.2); }
+    .pill.bad { color: #ff9aa6; background: rgba(255,122,138,0.15); }
+    .pill.good { color: #6ee99a; background: rgba(61,222,122,0.15); }
+
+    .height-ruler { display: flex; align-items: stretch; gap: 10px; }
+    .ruler {
+      width: 28px; flex-shrink: 0; position: relative;
+      border-left: 2px dashed rgba(61,130,255,0.5);
+    }
+    .ruler::before, .ruler::after {
+      content: ""; position: absolute; left: -5px; width: 8px; height: 2px; background: rgba(61,130,255,0.7);
+    }
+    .ruler::before { top: 0; } .ruler::after { bottom: 0; }
+    .ruler span {
+      position: absolute; left: 6px; top: 50%; transform: translateY(-50%) rotate(-90deg);
+      font-size: 9px; font-weight: 800; white-space: nowrap; letter-spacing: 0.06em;
+    }
+    .ruler.match span { color: #6ee99a; }
+    .ruler.tall span { color: #ff9aa6; }
+
+    .dots { display: flex; justify-content: center; gap: 4px; margin-top: 6px; }
+    .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--stroke); }
+    .dot.on { width: 12px; border-radius: 3px; background: var(--primary); }
+
+    /* ── Widget 1 reference (unchanged shipped) ── */
+    .widget-1 {
+      display: flex; gap: var(--w1-gap);
+      border-radius: var(--radius); background: var(--surface);
+      border: 1.5px solid var(--stroke);
+      padding: var(--w1-py) var(--w1-px);
+    }
+    .w1-stat { flex: 1; min-width: 0; text-align: center; }
+    .w1-label {
+      font-size: var(--w1-label); font-weight: 700; color: var(--text-sec);
+      text-transform: uppercase; letter-spacing: 0.04em;
+      min-height: var(--w1-label-h); display: flex; align-items: center; justify-content: center;
+    }
+    .w1-value { margin-top: 4px; font-size: var(--w1-value); font-weight: 800; letter-spacing: -0.3px; }
+    .w1-sub { margin-top: 2px; font-size: var(--w1-sub); font-weight: 600; color: var(--text-sec); }
+    .pos { color: var(--green); } .neg { color: var(--red); } .inv { color: var(--orange); } .neu { color: var(--muted); }
+
+    /* ── Shared 2×2 matrix shell — target: same outer box as widget-1 ── */
+    .matrix-card {
+      border-radius: var(--radius); background: var(--surface);
+      border: 1.5px solid var(--stroke);
+      padding: var(--w1-py) var(--w1-px);
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: var(--w1-gap);
+    }
+    .matrix-row-label {
+      grid-column: 1 / -1;
+      font-size: 9px; font-weight: 800; color: var(--text-sec);
+      text-transform: uppercase; letter-spacing: 0.1em;
+      text-align: center; margin: -2px 0 -4px;
+      display: none; /* only shown in option that uses row hints */
+    }
+
+    /* Current (tall) — full words, 3 lines per cell */
+    .matrix-current .cell {
+      flex-basis: 46%; display: flex; flex-direction: column; align-items: center; text-align: center;
+    }
+    .matrix-current {
+      display: flex; flex-wrap: wrap; gap: var(--w1-gap);
+      border-radius: var(--radius); background: var(--surface);
+      border: 1.5px solid var(--stroke); padding: var(--w1-py) var(--w1-px);
+    }
+    .matrix-current .cell { width: calc(50% - 3px); }
+    .matrix-current .lbl {
+      font-size: var(--w1-label); font-weight: 700; color: var(--text-sec);
+      text-transform: uppercase; letter-spacing: 0.04em; min-height: var(--w1-label-h);
+      display: flex; align-items: center;
+    }
+    .matrix-current .val { margin-top: 4px; font-size: var(--w1-value); font-weight: 800; }
+    .matrix-current .sub { margin-top: 2px; font-size: var(--w1-sub); font-weight: 600; color: var(--text-sec); }
+
+    /* A — Ledger compact wells (month hub grid, 2×2 subset) */
+    .opt-a .cell {
+      border-radius: 8px; border: 1.5px solid; padding: 6px 4px;
+      display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0;
+    }
+    .opt-a .cell.exp { background: var(--exp-soft); border-color: var(--exp-border); }
+    .opt-a .cell.inv { background: var(--inv-soft); border-color: var(--inv-border); }
+    .opt-a .cell.inc { background: var(--inc-soft); border-color: var(--inc-border); }
+    .opt-a .cell.xfer { background: var(--xfer-soft); border-color: var(--xfer-border); }
+    .opt-a .lbl { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.3px; }
+    .opt-a .lbl.exp { color: var(--red); }
+    .opt-a .lbl.inv { color: var(--orange); }
+    .opt-a .lbl.inc { color: var(--green); }
+    .opt-a .lbl.xfer { color: var(--muted); }
+    .opt-a .val { font-size: 11px; font-weight: 700; text-align: center; width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* A+ — colored wells with separate + / − amount rows per cell */
+    .opt-a-plus .matrix-card {
+      gap: 4px;
+      padding: 7px var(--w1-px);
+    }
+    .opt-a-plus .cell {
+      border-radius: 8px; border: 1.5px solid; padding: 4px 3px 3px;
+      display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0;
+    }
+    .opt-a-plus .cell.exp { background: var(--exp-soft); border-color: var(--exp-border); }
+    .opt-a-plus .cell.inv { background: var(--inv-soft); border-color: var(--inv-border); }
+    .opt-a-plus .cell.inc { background: var(--inc-soft); border-color: var(--inc-border); }
+    .opt-a-plus .cell.xfer { background: var(--xfer-soft); border-color: var(--xfer-border); }
+    .opt-a-plus .lbl {
+      font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.35px; line-height: 1.1;
+    }
+    .opt-a-plus .lbl.exp { color: var(--red); }
+    .opt-a-plus .lbl.inv { color: var(--orange); }
+    .opt-a-plus .lbl.inc { color: var(--green); }
+    .opt-a-plus .lbl.xfer { color: var(--muted); }
+    .opt-a-plus .leg {
+      font-size: 10px; font-weight: 700; line-height: 1.15;
+      width: 100%; text-align: center;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      font-variant-numeric: tabular-nums;
+    }
+    .opt-a-plus .leg.pos { color: var(--green); }
+    .opt-a-plus .leg.neg { color: var(--red); }
+    .opt-a-plus .leg.inv { color: var(--orange); }
+    .opt-a-plus .leg.neu { color: var(--muted); }
+    .opt-a-plus .leg.zero { color: rgba(109,130,160,0.55); font-weight: 600; }
+
+    .height-badge {
+      display: inline-block; margin-left: 6px; font-size: 9px; font-weight: 800;
+      padding: 2px 6px; border-radius: 6px; vertical-align: middle;
+    }
+    .height-badge.ok { color: #6ee99a; background: rgba(61,222,122,0.15); }
+    .height-badge.warn { color: #ffcc80; background: rgba(255,180,80,0.15); }
+
+    /* B — Flat matrix: same outer chrome as widget 1, no inner wells */
+    .opt-b .matrix-card { gap: 4px var(--w1-gap); padding: 8px var(--w1-px); }
+    .opt-b .cell { text-align: center; min-width: 0; padding: 2px 0; }
+    .opt-b .lbl { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.3px; line-height: 1.1; }
+    .opt-b .lbl.exp { color: var(--red); } .opt-b .lbl.inv { color: var(--orange); }
+    .opt-b .lbl.inc { color: var(--green); } .opt-b .lbl.xfer { color: var(--muted); }
+    .opt-b .val { font-size: 12px; font-weight: 800; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* C — Single-line cells: label + amount(count) on one row */
+    .opt-c .matrix-card { gap: 3px var(--w1-gap); padding: 9px var(--w1-px); }
+    .opt-c .cell {
+      display: flex; align-items: baseline; justify-content: center; gap: 4px;
+      min-width: 0; font-size: 11px; font-weight: 700; white-space: nowrap; overflow: hidden;
+    }
+    .opt-c .lbl { flex-shrink: 0; font-size: 10px; text-transform: uppercase; letter-spacing: 0.2px; }
+    .opt-c .lbl.exp { color: var(--red); } .opt-c .lbl.inv { color: var(--orange); }
+    .opt-c .lbl.inc { color: var(--green); } .opt-c .lbl.xfer { color: var(--muted); }
+    .opt-c .val { font-weight: 800; overflow: hidden; text-overflow: ellipsis; }
+
+    /* D — AccountCard-style inner wells, abbreviated (home card stat grid) */
+    .opt-d .matrix-card { gap: 5px; padding: 7px var(--w1-px); }
+    .opt-d .cell {
+      background: rgba(0, 8, 20, 0.35); border: 1px solid var(--stroke);
+      border-radius: 8px; padding: 4px 4px; text-align: center; min-width: 0;
+    }
+    .opt-d .lbl {
+      font-size: 10px; font-weight: 700; color: var(--text-sec);
+      text-transform: uppercase; letter-spacing: 0.3px;
+    }
+    .opt-d .val { font-size: 12px; font-weight: 800; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .opt-d .cnt { font-size: 10px; font-weight: 600; color: var(--text-sec); }
+
+    .trade {
+      max-width: 360px; margin-top: 8px; padding: 10px 12px; border-radius: 12px;
+      background: rgba(10,31,61,0.8); border: 1px solid var(--stroke);
+      font-size: 12px; line-height: 1.5; color: var(--text-sec);
+    }
+    .trade strong { color: var(--text); }
+    .pro { color: #6ee99a; } .con { color: #ff9aa6; }
+
+    .panel { display: none; } .panel.active { display: block; }
+
+    .matrix-order {
+      max-width: 360px; margin: 0 auto 16px; padding: 8px 12px;
+      border-radius: 10px; border: 1px dashed var(--stroke);
+      font-size: 11px; color: var(--text-sec); text-align: center; line-height: 1.5;
+    }
+    .matrix-order strong { color: var(--text); }
+  </style>
+</head>
+<body>
+  <div class="banner">
+    <strong>Home widget 2 — compact 2×2 matrix.</strong>
+    Keep <strong>Exp · Inv</strong> on top row, <strong>Inc · Xfer</strong> on bottom —
+    same outer card size as widget 1. Shortforms from <code>LedgerPeriodTotalsRow</code>
+    (account month hub). Count merged into amount line like <code>₹X (n)</code>.
+  </div>
+  <h1>Compact 2×2 — 4 options</h1>
+  <p class="sub">
+    Every option uses the matrix order you asked for. Widget 1 is the height ruler on each panel.
+    Open <code>prototype/home-widget-compact/index.html</code> in a browser.
+  </p>
+
+  <div class="matrix-order">
+    <strong>Matrix order (all options)</strong><br>
+    Row 1 → <em>Exp</em> &nbsp;|&nbsp; <em>Inv</em> &nbsp;&nbsp;·&nbsp;&nbsp;
+    Row 2 → <em>Inc</em> &nbsp;|&nbsp; <em>Xfer</em>
+  </div>
+
+  <div class="layout">
+    <aside class="rail">
+      <h2>Options</h2>
+      <button type="button" data-panel="current">
+        <span class="letter">—</span>
+        <span><div class="name">Current (shipped)</div><div class="desc">Full labels · 3 lines/cell · too tall</div></span>
+      </button>
+      <button type="button" class="active" data-panel="a-plus">
+        <span class="letter">A</span>
+        <span><div class="name">A · + / − rows</div><div class="desc">Colored wells · Exp/Inv/Inc/Xfer · + row & − row each</div></span>
+      </button>
+      <button type="button" data-panel="a">
+        <span class="letter">A′</span>
+        <span><div class="name">A · single net line</div><div class="desc">Same wells · one amt (n) line per cell</div></span>
+      </button>
+      <button type="button" data-panel="b">
+        <span class="letter">B</span>
+        <span><div class="name">Flat matrix</div><div class="desc">No inner boxes · tinted labels · amt (n)</div></span>
+      </button>
+      <button type="button" data-panel="c">
+        <span class="letter">C</span>
+        <span><div class="name">Single-line cells</div><div class="desc">Exp −₹42k (28) per cell · densest 2×2</div></span>
+      </button>
+      <button type="button" data-panel="d">
+        <span class="letter">D</span>
+        <span><div class="name">AccountCard wells</div><div class="desc">Neutral inner wells like home cards · short label</div></span>
+      </button>
+      <p class="note">
+        Shipped order is already Exp·Inv / Inc·Xfer in <code>useHomeOverview</code>.
+        Implementation = tighten styles on period-flow page only + swap labels to Exp/Inv/Inc/Xfer.
+      </p>
+    </aside>
+
+    <main class="stage">
+      <!-- REF snippet reused via copy -->
+      <!-- CURRENT -->
+      <section class="panel" id="panel-current">
+        <p class="stage-label"><strong>Current</strong> — 2×2 correct order but ~1.8× taller than widget 1</p>
+        <div class="compare">
+          <div>
+            <div class="compare-tag"><span class="pill ref">Widget 1</span> Balances</div>
+            <div class="height-ruler">
+              <div class="ruler match"><span>MATCH</span></div>
+              <div style="flex:1" id="ref-w1">
+                <div class="widget-1">
+                  <div class="w1-stat"><div class="w1-label">Balance</div><div class="w1-value pos">₹2,45,800</div><div class="w1-sub">4 accounts</div></div>
+                  <div class="w1-stat"><div class="w1-label">Outstanding</div><div class="w1-value neg">−₹38,200</div><div class="w1-sub">2 accounts</div></div>
+                  <div class="w1-stat"><div class="w1-label">Net</div><div class="w1-value pos">₹2,07,600</div><div class="w1-sub">6 accounts</div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div>
+            <div class="compare-tag"><span class="pill bad">Widget 2</span> Today</div>
+            <div class="height-ruler">
+              <div class="ruler tall"><span>TALL</span></div>
+              <div style="flex:1">
+                <div class="matrix-current">
+                  <div class="cell"><div class="lbl">Expense</div><div class="val neg">−₹42,150</div><div class="sub">28 txns</div></div>
+                  <div class="cell"><div class="lbl">Investment</div><div class="val inv">−₹12,000</div><div class="sub">3 txns</div></div>
+                  <div class="cell"><div class="lbl">Income</div><div class="val pos">+₹85,000</div><div class="sub">2 txns</div></div>
+                  <div class="cell"><div class="lbl">Transfer</div><div class="val neu">₹0</div><div class="sub">5 txns</div></div>
+                </div>
+                <div class="dots"><span class="dot"></span><span class="dot on"></span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="trade"><span class="con">Problem:</span> full words + separate txn line × 2 rows = card grows vertically.</div>
+      </section>
+
+      <!-- A+ user pick: +/- dual rows -->
+      <section class="panel active" id="panel-a-plus">
+        <p class="stage-label">
+          <strong>A — Colored wells + / − rows</strong> · separate inflow &amp; outflow per bucket
+          <span class="height-badge ok" id="height-verdict">measuring…</span>
+        </p>
+        <div class="compare opt-a-plus">
+          <div>
+            <div class="compare-tag"><span class="pill ref">Widget 1</span> <span id="h-w1">—</span></div>
+            <div class="height-ruler">
+              <div class="ruler match"><span>MATCH</span></div>
+              <div style="flex:1">
+                <div class="widget-1" id="ref-widget-1">
+                  <div class="w1-stat"><div class="w1-label">Balance</div><div class="w1-value pos">₹2,45,800</div><div class="w1-sub">4 accounts</div></div>
+                  <div class="w1-stat"><div class="w1-label">Outstanding</div><div class="w1-value neg">−₹38,200</div><div class="w1-sub">2 accounts</div></div>
+                  <div class="w1-stat"><div class="w1-label">Net</div><div class="w1-value pos">₹2,07,600</div><div class="w1-sub">6 accounts</div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div>
+            <div class="compare-tag"><span class="pill good">Widget 2</span> Option A +/− <span id="h-w2">—</span></div>
+            <div class="height-ruler">
+              <div class="ruler match" id="ruler-w2"><span>MATCH</span></div>
+              <div style="flex:1">
+                <div class="matrix-card" id="matrix-a-plus">
+                  <div class="cell exp">
+                    <div class="lbl exp">Exp</div>
+                    <div class="leg pos">+₹1,200 (2)</div>
+                    <div class="leg neg">−₹43,350 (26)</div>
+                  </div>
+                  <div class="cell inv">
+                    <div class="lbl inv">Inv</div>
+                    <div class="leg zero">— (0)</div>
+                    <div class="leg inv">−₹12,000 (3)</div>
+                  </div>
+                  <div class="cell inc">
+                    <div class="lbl inc">Inc</div>
+                    <div class="leg pos">+₹85,000 (2)</div>
+                    <div class="leg zero">— (0)</div>
+                  </div>
+                  <div class="cell xfer">
+                    <div class="lbl xfer">Xfer</div>
+                    <div class="leg pos">+₹1,10,000 (5)</div>
+                    <div class="leg neg">−₹1,10,000 (5)</div>
+                  </div>
+                </div>
+                <div class="dots"><span class="dot"></span><span class="dot on"></span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="trade">
+          <strong>Layout per cell:</strong> short label · <span class="pro">+ row</span> (inflow / refunds) · <span class="con">− row</span> (outflow).<br>
+          <strong>Height:</strong> fits widget 1 when zero legs show <code>— (0)</code> at 10px and card padding is 7px — typically <strong>±2px</strong> of widget 1 on a 360px phone.<br>
+          <strong>Data note:</strong> today we only store net per type (<code>expenseMinor</code> etc.). +/− split needs a small domain helper that sums positive vs negative deltas per reporting flow.
+        </div>
+      </section>
+
+      <!-- A single net line -->
+      <section class="panel" id="panel-a">
+        <p class="stage-label"><strong>A′ — Colored wells</strong> · one net <code>amt (n)</code> line (simpler data)</p>
+        <div class="compare opt-a">
+          <div>
+            <div class="compare-tag"><span class="pill ref">Widget 1</span></div>
+            <div class="height-ruler"><div class="ruler match"><span>MATCH</span></div><div style="flex:1">
+              <div class="widget-1 ref-target">
+                <div class="w1-stat"><div class="w1-label">Balance</div><div class="w1-value pos">₹2,45,800</div><div class="w1-sub">4 accounts</div></div>
+                <div class="w1-stat"><div class="w1-label">Outstanding</div><div class="w1-value neg">−₹38,200</div><div class="w1-sub">2 accounts</div></div>
+                <div class="w1-stat"><div class="w1-label">Net</div><div class="w1-value pos">₹2,07,600</div><div class="w1-sub">6 accounts</div></div>
+              </div>
+            </div></div>
+          </div>
+          <div>
+            <div class="compare-tag"><span class="pill good">Widget 2</span> Option A</div>
+            <div class="height-ruler"><div class="ruler match"><span>MATCH</span></div><div style="flex:1">
+              <div class="matrix-card">
+                <div class="cell exp"><div class="lbl exp">Exp</div><div class="val neg">−₹42,150 (28)</div></div>
+                <div class="cell inv"><div class="lbl inv">Inv</div><div class="val inv">₹12,000 (3)</div></div>
+                <div class="cell inc"><div class="lbl inc">Inc</div><div class="val pos">+₹85,000 (2)</div></div>
+                <div class="cell xfer"><div class="lbl xfer">Xfer</div><div class="val neu">₹0 (5)</div></div>
+              </div>
+              <div class="dots"><span class="dot"></span><span class="dot on"></span></div>
+            </div></div>
+          </div>
+        </div>
+        <div class="trade"><span class="pro">✓ Familiar</span> — same colored cells as ledger month cards. <span class="pro">✓ Exp/Inv/Inc/Xfer</span> + <code>amt (n)</code>.<br><span class="con">✗</span> Busier than widget 1 (inner borders + tints).</div>
+      </section>
+
+      <!-- B -->
+      <section class="panel" id="panel-b">
+        <p class="stage-label"><strong>B — Flat matrix</strong> · same outer card as balances, tinted short labels</p>
+        <div class="compare opt-b">
+          <div>
+            <div class="compare-tag"><span class="pill ref">Widget 1</span></div>
+            <div class="height-ruler"><div class="ruler match"><span>MATCH</span></div><div style="flex:1">
+              <div class="widget-1">
+                <div class="w1-stat"><div class="w1-label">Balance</div><div class="w1-value pos">₹2,45,800</div><div class="w1-sub">4 accounts</div></div>
+                <div class="w1-stat"><div class="w1-label">Outstanding</div><div class="w1-value neg">−₹38,200</div><div class="w1-sub">2 accounts</div></div>
+                <div class="w1-stat"><div class="w1-label">Net</div><div class="w1-value pos">₹2,07,600</div><div class="w1-sub">6 accounts</div></div>
+              </div>
+            </div></div>
+          </div>
+          <div>
+            <div class="compare-tag"><span class="pill good">Widget 2</span> Option B <span class="pill" style="margin-left:4px">recommended</span></div>
+            <div class="height-ruler"><div class="ruler match"><span>MATCH</span></div><div style="flex:1">
+              <div class="matrix-card">
+                <div class="cell"><div class="lbl exp">Exp</div><div class="val neg">−₹42,150 (28)</div></div>
+                <div class="cell"><div class="lbl inv">Inv</div><div class="val inv">₹12,000 (3)</div></div>
+                <div class="cell"><div class="lbl inc">Inc</div><div class="val pos">+₹85,000 (2)</div></div>
+                <div class="cell"><div class="lbl xfer">Xfer</div><div class="val neu">₹0 (5)</div></div>
+              </div>
+              <div class="dots"><span class="dot"></span><span class="dot on"></span></div>
+            </div></div>
+          </div>
+        </div>
+        <div class="trade"><span class="pro">✓ Best match</span> to widget 1 chrome — one surface, 2×2 grid inside. <span class="pro">✓ Minimal new UI</span>.<br>Label row + amount(count) row per cell; 3px row gap keeps height aligned.</div>
+      </section>
+
+      <!-- C -->
+      <section class="panel" id="panel-c">
+        <p class="stage-label"><strong>C — Single-line cells</strong> · one text line per matrix cell</p>
+        <div class="compare opt-c">
+          <div>
+            <div class="compare-tag"><span class="pill ref">Widget 1</span></div>
+            <div class="height-ruler"><div class="ruler match"><span>MATCH</span></div><div style="flex:1">
+              <div class="widget-1">
+                <div class="w1-stat"><div class="w1-label">Balance</div><div class="w1-value pos">₹2,45,800</div><div class="w1-sub">4 accounts</div></div>
+                <div class="w1-stat"><div class="w1-label">Outstanding</div><div class="w1-value neg">−₹38,200</div><div class="w1-sub">2 accounts</div></div>
+                <div class="w1-stat"><div class="w1-label">Net</div><div class="w1-value pos">₹2,07,600</div><div class="w1-sub">6 accounts</div></div>
+              </div>
+            </div></div>
+          </div>
+          <div>
+            <div class="compare-tag"><span class="pill good">Widget 2</span> Option C</div>
+            <div class="height-ruler"><div class="ruler match"><span>MATCH</span></div><div style="flex:1">
+              <div class="matrix-card">
+                <div class="cell"><span class="lbl exp">Exp</span><span class="val neg">−₹42,150 (28)</span></div>
+                <div class="cell"><span class="lbl inv">Inv</span><span class="val inv">₹12,000 (3)</span></div>
+                <div class="cell"><span class="lbl inc">Inc</span><span class="val pos">+₹85,000 (2)</span></div>
+                <div class="cell"><span class="lbl xfer">Xfer</span><span class="val neu">₹0 (5)</span></div>
+              </div>
+              <div class="dots"><span class="dot"></span><span class="dot on"></span></div>
+            </div></div>
+          </div>
+        </div>
+        <div class="trade"><span class="pro">✓ Densest</span> — only 2 text rows total. <span class="con">✗</span> Long amounts truncate on narrow phones; harder scan than label-above-amount.</div>
+      </section>
+
+      <!-- D -->
+      <section class="panel" id="panel-d">
+        <p class="stage-label"><strong>D — AccountCard wells</strong> · matches home account card stat grid</p>
+        <div class="compare opt-d">
+          <div>
+            <div class="compare-tag"><span class="pill ref">Widget 1</span></div>
+            <div class="height-ruler"><div class="ruler match"><span>MATCH</span></div><div style="flex:1">
+              <div class="widget-1">
+                <div class="w1-stat"><div class="w1-label">Balance</div><div class="w1-value pos">₹2,45,800</div><div class="w1-sub">4 accounts</div></div>
+                <div class="w1-stat"><div class="w1-label">Outstanding</div><div class="w1-value neg">−₹38,200</div><div class="w1-sub">2 accounts</div></div>
+                <div class="w1-stat"><div class="w1-label">Net</div><div class="w1-value pos">₹2,07,600</div><div class="w1-sub">6 accounts</div></div>
+              </div>
+            </div></div>
+          </div>
+          <div>
+            <div class="compare-tag"><span class="pill good">Widget 2</span> Option D</div>
+            <div class="height-ruler"><div class="ruler match"><span>MATCH</span></div><div style="flex:1">
+              <div class="matrix-card">
+                <div class="cell"><div class="lbl">Exp</div><div class="val neg">−₹42,150</div><div class="cnt">28 txns</div></div>
+                <div class="cell"><div class="lbl">Inv</div><div class="val inv">₹12,000</div><div class="cnt">3 txns</div></div>
+                <div class="cell"><div class="lbl">Inc</div><div class="val pos">+₹85,000</div><div class="cnt">2 txns</div></div>
+                <div class="cell"><div class="lbl">Xfer</div><div class="val neu">₹0</div><div class="cnt">5 txns</div></div>
+              </div>
+              <div class="dots"><span class="dot"></span><span class="dot on"></span></div>
+            </div></div>
+          </div>
+        </div>
+        <div class="trade"><span class="pro">✓ Consistent</span> with home <code>AccountCard</code> wells. <span class="con">✗</span> 3 lines/cell needs tighter padding than today — borderline on height vs widget 1 unless count merges to one line (hybrid: D + amt(n)).</div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const buttons = document.querySelectorAll('.rail button[data-panel]');
+    const panels = document.querySelectorAll('.panel');
+    buttons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.panel;
+        buttons.forEach((b) => b.classList.toggle('active', b === btn));
+        panels.forEach((p) => p.classList.toggle('active', p.id === `panel-${id}`));
+      });
+    });
+
+    function measureHeights() {
+      const ref = document.getElementById('ref-widget-1');
+      const matrix = document.getElementById('matrix-a-plus');
+      const hW1 = document.getElementById('h-w1');
+      const hW2 = document.getElementById('h-w2');
+      const verdict = document.getElementById('height-verdict');
+      const ruler = document.getElementById('ruler-w2');
+      if (!ref || !matrix) return;
+      const r = ref.offsetHeight;
+      const m = matrix.offsetHeight;
+      const delta = m - r;
+      if (hW1) hW1.textContent = r + 'px';
+      if (hW2) hW2.textContent = m + 'px (' + (delta >= 0 ? '+' : '') + delta + 'px)';
+      if (verdict && ruler) {
+        if (Math.abs(delta) <= 2) {
+          verdict.textContent = 'same height ✓';
+          verdict.className = 'height-badge ok';
+          ruler.className = 'ruler match';
+          ruler.querySelector('span').textContent = 'MATCH';
+        } else if (delta <= 6) {
+          verdict.textContent = '+' + delta + 'px — close';
+          verdict.className = 'height-badge warn';
+          ruler.className = 'ruler';
+          ruler.querySelector('span').textContent = '+' + delta + 'px';
+        } else {
+          verdict.textContent = '+' + delta + 'px — too tall';
+          verdict.className = 'height-badge warn';
+          ruler.className = 'ruler tall';
+          ruler.querySelector('span').textContent = 'TALL';
+        }
+      }
+    }
+    window.addEventListener('load', measureHeights);
+    window.addEventListener('resize', measureHeights);
+  </script>
+</body>
+</html>
