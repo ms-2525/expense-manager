@@ -1170,7 +1170,7 @@ Stack title: **Edit transaction**. Footer: Cancel · **Delete** · Save.
 | Candidate + amount | Prepend to `candidates` state; `scheduleNotificationAsync` |
 | Title | Signed amount only |
 | Body | Amount · account · **date/time from profile display prefs (12h → AM/PM)** + cautions + full SMS |
-| Icon | Small: white silhouette + `#00B4FF`; large: full-colour app icon (`notification_large_icon`) |
+| Icon | Small tray icon: white `$` ring silhouette on transparent, tinted `#00B4FF` (no large icon on the right) |
 | Channel | `sms-candidates` / Bank SMS / HIGH |
 | Tap | `addSmsNotificationResponseListener` → `/transactions/new?smsFingerprint=` |
 | Background | Headless `SmsLiveTask` so tray posts even when UI is frozen in another app (process alive) |

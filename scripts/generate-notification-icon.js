@@ -1,5 +1,5 @@
 /**
- * Generate Android notification drawable assets (small silhouette + large colour).
+ * Generate Android notification small-icon drawable assets.
  * Run after npm install or when icon changes: node scripts/generate-notification-icon.js
  */
 
@@ -9,13 +9,10 @@ const path = require('path');
 const { generateImageAsync } = require('@expo/image-utils');
 
 const PROJECT_ROOT = path.resolve(__dirname, '..');
-// Must be all-white + transparent (Android status-bar silhouette rules).
+// Must be all-white + transparent (Android status-bar / tray silhouette rules).
 const ICON = path.join(PROJECT_ROOT, 'assets/images/notification-icon.png');
-// Full-colour launcher-style large icon for the notification shade card.
-const LARGE_ICON = path.join(PROJECT_ROOT, 'assets/images/icon.png');
 const ANDROID_RES = path.join(PROJECT_ROOT, 'android/app/src/main/res');
 const NOTIFICATION_ICON = 'notification_icon';
-const NOTIFICATION_LARGE_ICON = 'notification_large_icon';
 const NOTIFICATION_COLOR = '#00B4FF';
 const COLORS_XML = path.join(
   PROJECT_ROOT,
@@ -77,18 +74,8 @@ async function main() {
     );
     process.exit(1);
   }
-  if (!fs.existsSync(LARGE_ICON)) {
-    console.error('Missing app icon at assets/images/icon.png');
-    process.exit(1);
-  }
 
   await writeScaledIcons(ICON, NOTIFICATION_ICON, 24, 'android-notification');
-  await writeScaledIcons(
-    LARGE_ICON,
-    NOTIFICATION_LARGE_ICON,
-    64,
-    'android-notification-large',
-  );
 
   updateNotificationColor();
 }

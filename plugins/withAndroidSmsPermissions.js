@@ -12,14 +12,11 @@ const { generateImageAsync } = require('@expo/image-utils');
 
 const ANDROID_RES_PATH = 'android/app/src/main/res/';
 const NOTIFICATION_ICON = 'notification_icon';
-const NOTIFICATION_LARGE_ICON = 'notification_large_icon';
 const NOTIFICATION_ICON_COLOR = 'notification_icon_color';
 const META_DATA_FCM_NOTIFICATION_ICON =
   'com.google.firebase.messaging.default_notification_icon';
 const META_DATA_LOCAL_NOTIFICATION_ICON =
   'expo.modules.notifications.default_notification_icon';
-const META_DATA_LOCAL_NOTIFICATION_LARGE_ICON =
-  'expo.modules.notifications.large_notification_icon';
 const META_DATA_FCM_NOTIFICATION_ICON_COLOR =
   'com.google.firebase.messaging.default_notification_color';
 const META_DATA_LOCAL_NOTIFICATION_ICON_COLOR =
@@ -47,8 +44,6 @@ function withAndroidSmsPermissions(config, props = {}) {
   const notificationColor = props.notificationColor ?? '#00B4FF';
   const notificationIcon =
     props.notificationIcon ?? './assets/images/notification-icon.png';
-  const largeNotificationIcon =
-    props.largeNotificationIcon ?? './assets/images/icon.png';
 
   config = withAndroidManifest(config, (config) => {
     // ensurePermissions mutates the manifest and returns a status map — do not assign it.
@@ -71,12 +66,6 @@ function withAndroidSmsPermissions(config, props = {}) {
       mainApplication,
       META_DATA_LOCAL_NOTIFICATION_ICON,
       `@drawable/${NOTIFICATION_ICON}`,
-      'resource',
-    );
-    addMetaDataItemToMainApplication(
-      mainApplication,
-      META_DATA_LOCAL_NOTIFICATION_LARGE_ICON,
-      `@drawable/${NOTIFICATION_LARGE_ICON}`,
       'resource',
     );
     addMetaDataItemToMainApplication(
@@ -108,10 +97,9 @@ function withAndroidSmsPermissions(config, props = {}) {
   config = withDangerousMod(config, [
     'android',
     async (config) => {
-      await writeNotificationIconsAsync(
+      await writeNotificationIconAsync(
         config.modRequest.projectRoot,
         notificationIcon,
-        largeNotificationIcon,
       );
       return config;
     },
@@ -163,58 +151,15 @@ function ensureSmsLiveComponents(mainApplication) {
   }
 }
 
-async function writeNotificationIconsAsync(
-  projectRoot,
-  iconPath,
-  largeIconPath,
-) {
+async function writeNotificationIconAsync(projectRoot, iconPath) {
   const icon = path.resolve(projectRoot, iconPath);
   if (!fs.existsSync(icon)) {
     console.warn(
       `[withAndroidSmsPermissions] Notification icon not found: ${icon}`,
     );
-  } else {
-    await Promise.all(
-      Object.values(DPI_VALUES).map(async ({ folderName, scale }) => {
-        const drawableFolder = folderName.replace('mipmap', 'drawable');
-        const dpiFolderPath = path.resolve(
-          projectRoot,
-          ANDROID_RES_PATH,
-          drawableFolder,
-        );
-        if (!fs.existsSync(dpiFolderPath)) {
-          fs.mkdirSync(dpiFolderPath, { recursive: true });
-        }
-        const iconSizePx = Math.round(24 * scale);
-        const resizedIcon = (
-          await generateImageAsync(
-            { projectRoot, cacheType: 'android-notification' },
-            {
-              src: icon,
-              width: iconSizePx,
-              height: iconSizePx,
-              resizeMode: 'cover',
-              backgroundColor: 'transparent',
-            },
-          )
-        ).source;
-        fs.writeFileSync(
-          path.resolve(dpiFolderPath, `${NOTIFICATION_ICON}.png`),
-          resizedIcon,
-        );
-      }),
-    );
-  }
-
-  const largeIcon = path.resolve(projectRoot, largeIconPath);
-  if (!fs.existsSync(largeIcon)) {
-    console.warn(
-      `[withAndroidSmsPermissions] Large notification icon not found: ${largeIcon}`,
-    );
     return;
   }
 
-  // Full-colour launcher-style large icon (shown on the left of shade cards).
   await Promise.all(
     Object.values(DPI_VALUES).map(async ({ folderName, scale }) => {
       const drawableFolder = folderName.replace('mipmap', 'drawable');
@@ -226,13 +171,12 @@ async function writeNotificationIconsAsync(
       if (!fs.existsSync(dpiFolderPath)) {
         fs.mkdirSync(dpiFolderPath, { recursive: true });
       }
-      // Android large icon ~64dp baseline.
-      const iconSizePx = Math.round(64 * scale);
+      const iconSizePx = Math.round(24 * scale);
       const resizedIcon = (
         await generateImageAsync(
-          { projectRoot, cacheType: 'android-notification-large' },
+          { projectRoot, cacheType: 'android-notification' },
           {
-            src: largeIcon,
+            src: icon,
             width: iconSizePx,
             height: iconSizePx,
             resizeMode: 'cover',
@@ -241,7 +185,7 @@ async function writeNotificationIconsAsync(
         )
       ).source;
       fs.writeFileSync(
-        path.resolve(dpiFolderPath, `${NOTIFICATION_LARGE_ICON}.png`),
+        path.resolve(dpiFolderPath, `${NOTIFICATION_ICON}.png`),
         resizedIcon,
       );
     }),
@@ -251,5 +195,5 @@ async function writeNotificationIconsAsync(
 module.exports = createRunOncePlugin(
   withAndroidSmsPermissions,
   'with-android-sms-permissions',
-  '1.1.0',
+  '1.2.0',
 );

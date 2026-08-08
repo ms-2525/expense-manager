@@ -25,7 +25,6 @@ const REQUIRED_PERMISSIONS = [
 const REQUIRED_META = [
   'expo.modules.notifications.default_notification_icon',
   'expo.modules.notifications.default_notification_color',
-  'expo.modules.notifications.large_notification_icon',
 ];
 
 const REQUIRED_MANIFEST_PARTS = [
@@ -40,11 +39,6 @@ const REQUIRED_DRAWABLES = [
   'drawable-xhdpi/notification_icon.png',
   'drawable-xxhdpi/notification_icon.png',
   'drawable-xxxhdpi/notification_icon.png',
-  'drawable-mdpi/notification_large_icon.png',
-  'drawable-hdpi/notification_large_icon.png',
-  'drawable-xhdpi/notification_large_icon.png',
-  'drawable-xxhdpi/notification_large_icon.png',
-  'drawable-xxxhdpi/notification_large_icon.png',
 ];
 
 function fail(msg) {
