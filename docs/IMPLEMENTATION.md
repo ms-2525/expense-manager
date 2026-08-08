@@ -9,9 +9,9 @@
 | **App name (UI)** | `Expense Manager` (`ui/branding.ts` → `APP_NAME`) |
 | **Stack** | Expo ~57 (RN) · TypeScript · Expo Router · NativeWind · expo-sqlite · Manrope · Zod · date-fns |
 | **Data path today** | **Offline SQLite only** (Offline/Online picker **hidden**; first launch auto-selects Offline; onboarding code retained for later Online) |
-| **Schema** | `SCHEMA_VERSION = 21` (`storage/local/schema.ts`) — through v21: masters/scope, periods, SMS store, recurring `skip_dates`, `transaction_attachments`, **account_notes** + **account_note_attachments** (ticket 19). Dev: wipe local DB for CHECK/DDL changes (no alter migration; CREATE is source of truth). |
-| **Last inventory** | 2026-08-03 (Cards tab — credit-card statement status hub + detail; domain windows/FIFO/CF; no new statement tables; derive-only, no schema bump for Cards) |
-| **Related** | Requirements: `PRD/PRD.md` · **UI/UX theme:** [`docs/UI.md`](UI.md) (code-synced) · tokens: `ui/theme/tokens.ts` · Depth: §6.4 · Legacy pointer: `prototype/ui-screens/UI_DECISIONS.md` |
+| **Schema** | `SCHEMA_VERSION = 24` (`storage/local/schema.ts`) — through v24: masters/scope, periods, SMS store, recurring `skip_dates` + `transaction_time`, `transaction_attachments`, **account_notes** + **account_note_attachments**, SMS parsing/live toggles (v21–v22), **SMS autofill** tables (v23) + observation `transaction_id` (v24). Dev: wipe local DB for hard CHECK/DDL changes when CREATE is source of truth (see schema comments for which versions ALTER). |
+| **Last inventory** | 2026-08-07 (doc sync: schema **24**; tabs Home·Transactions·Analysis·Cards·Settings; Analysis hub; SMS autofill feature; catch-up = `/recurring-catch-up` route. Cards still derive-only / no statement tables.) |
+| **Related** | Requirements: `PRD/PRD.md` · **UI/UX theme:** [`docs/UI.md`](UI.md) · tokens: `ui/theme/tokens.ts` · Agent rules: [`AGENTS.md`](../AGENTS.md) · Maintainability: [`docs/AI-MAINTAINABILITY-AUDIT.md`](AI-MAINTAINABILITY-AUDIT.md) · Depth: §6.4 · Legacy pointer: `prototype/ui-screens/UI_DECISIONS.md` |
 | **PRD policy** | **`PRD/PRD.md` §0.1** — this file is the **only** as-built inventory; **must be updated** whenever user-visible behaviour ships. Feature is not done without that update. |
 
 ---
@@ -41,18 +41,20 @@ Legend: **Shipped** = usable in app · **Partial** = UI or domain only · **Stub
 | Masters: categories + subs | **Shipped** | Global **or Account-wise** (scope switch); Others protected; **emoji** icons; subs **grouped by parent** |
 | Masters: modes / tags / payees | **Shipped** | Global **or Account-wise**; modes/payees emoji; tags name-only (**UI `#` prefix**, DB bare name); empty tags/payees until user adds |
 | Masters: cashback rates | **Shipped** | Global **or Account-wise**; `percent_bp` identity; starters 1–5%; txs store number not FK; chips + free type on form; live cashback ₹ |
-| Unified emoji icons | **Shipped** | `EmojiIconField` + `ui/emoji/masterEmoji`; **storage write** also normalizes via `normalizeMasterIcon` |
+| Unified emoji icons | **Shipped** | Pure normalize in `domain/masters` (`normalizeMasterEmoji`); picker presets in `ui/emoji/masterEmoji`; **storage write** via `normalizeMasterIcon` → domain |
 | Shared manage-list chrome | **Shipped** | `ManageListToolbar`, `ManageSortableList` (gradient rows: custom vs system), `useManageSortableList` (inject `getSortKey` / optional partition + `reorder`), `useReorderWriteChain`, `MasterEditorModal`, `SimpleMasterManageScreen` (tags/payees/modes/cashback rates) |
 | Starter seeds | **Shipped** | Categories + payment modes (emoji) + cashback rates 1–5% + system Others/types |
 | Home overview + account cards | **Shipped** | Period dropdown + `<>` steppers; real I/E/T stats; period remembered on profile |
 | Transactions tab (global recent) | **Shipped** | Tab **Home · Transactions · Analysis · Cards · Settings**; ledger-style rows with account context |
+| Analysis tab (reports hub) | **Shipped** | Hub overview + report gallery; stack routes `/analysis/report/[reportId]`, `/analysis/all-categories`, `/analysis/account/[accountId]`; pure aggregation in `domain/analysis` + `ui/analysis/*` |
 | Cards tab (credit-card status) | **Shipped** | Viz-only hub + statement detail; pure domain `buildCreditCardStatus`; open + 12 closed; FIFO/CF; incomplete badge; archive collapsed |
 | Currency + FY settings | **Shipped** | Editable currency symbol/code; FY start month (drives Current financial year) |
 | Home / global search entry | **Shipped** | Full-screen `/transactions/search` — fuzzy notes+T-id + full filter sheet |
 | Amount calculator screen | **Shipped** | Tap any `AmountField` → full-screen calc (+ − × ÷, ±, tick/cross); domain-safe eval |
 | Transactions / transfers / ledger | **Shipped** | Offline CRUD; T-ids; per-account ledger (By month + Recent); dual-account transfers; `status=sms` + `sms_body` on SMS save |
 | SMS Helper (Android) | **Shipped** | `PRD/PRD.md` §29 — §5.20; three sync paths; live `expo-notifications`; inbox ↻ dialog; Settings header **OS permissions** popup (SMS read · Notifications · Battery unrestricted) |
-| Recurring | **Shipped** | `domain/recurring` schedule + candidates; Settings → Intelligence → Recurring CRUD/pause/stop; app-open catch-up full-screen modal (Accept/Edit/Cancel, Accept all/Cancel all, Close=defer); posts `status=recurring` + template id; freemium stub (ticket 12). No “from existing tx” in Phase A. |
+| SMS autofill (learn labels) | **Shipped** | Discardable `features/smsAutofill` — learns category/subcategory/payee from SMS-linked saves; Settings → SMS Helper toggles + relearn/clear; not in full backup (relearn after restore). See feature README. |
+| Recurring | **Shipped** | `domain/recurring` schedule + candidates; Settings → Intelligence → Recurring CRUD/pause/stop; catch-up full-screen **`/recurring-catch-up`** (Accept/Edit/Cancel, Accept all/Cancel all, Close=defer); posts `status=recurring` + template id; freemium stub (ticket 12). No “from existing tx” in Phase A. |
 | Excel import/export | **Shipped** | Hub: Import transactions · **Import masters** · Export; import-only template (no Accounts / no export-only cols); Transactions import; masters create-missing; export §14.4.1 + Include masters (**Accounts** export-only + six masters). **PRD:** §14. Name: **Expense Manager** only. |
 | Master Global/Account-wise scope | **Shipped** | Settings → **Master scope** (**five** toggles: categories & subcategories share one). Conversions clone/merge + re-point FKs (cashback no tx rewrite). **Option A:** Account-wise manage = tile → choose account → list; form resolves by §12.8 owner account; gears deep-link with `accountId` when known |
 | Full app backup / restore | **Shipped** | `.embackup` create/share + restore replace; metadata only for attachment files (bytes via Attachments zip) |
@@ -75,13 +77,19 @@ Legend: **Shipped** = usable in app · **Partial** = UI or domain only · **Stub
 /(tabs)
 ├── index          Home (Overview)
 ├── transactions   Global recent transactions
-├── analysis       Analysis reports
+├── analysis       Analysis hub (overview + report gallery)
 ├── cards          Credit-card status hub (viz-only)
 ├── settings       Settings root
 └── accounts       (legacy redirect) → /settings/accounts
 
+/analysis
+├── report/[reportId]     Named analysis report body
+├── all-categories        Full category list
+└── account/[accountId]   Per-account analysis drill-down
+
 /cards
 └── [accountId]    Statement cycles for one credit card (stack detail)
+    └── statement/[closeIso]   One closed (or open) cycle detail
 
 /accounts
 ├── new            New account
@@ -115,11 +123,11 @@ Legend: **Shipped** = usable in app · **Partial** = UI or domain only · **Stub
 /sms-inbox                 SMS candidate inbox (?accountId= for account scope)
 ```
 
-**App PIN:** `PinLockProvider` wraps the app (root layout). Full-screen lock Modal when `pin_hash` set and session locked.
-**SMS entry points:** Home header `SmsHeaderIconButton` → `/sms-inbox`; account ledger header → `/sms-inbox?accountId=`; Settings → Intelligence → SMS Helper (`/settings/sms-helper`). `SmsProvider` wraps root layout (`app/_layout.tsx`).
+**App PIN:** `PinLockProvider` wraps the app (root layout). Full-screen lock Modal when `pin_hash` set and session locked.  
+**SMS entry points:** Home header `SmsHeaderIconButton` → `/sms-inbox`; account ledger header → `/sms-inbox?accountId=`; Settings → Intelligence → SMS Helper (`/settings/sms-helper`). `SmsProvider` wraps root layout (`app/_layout.tsx`).  
+**SMS autofill settings:** inside SMS Helper screen (`features/smsAutofill` UI section).
 
-**Tab bar (visible):** Home · Transactions · Settings.  
-**Future tab (not coded):** CC Tracker.  
+**Tab bar (visible):** **Home · Transactions · Analysis · Cards · Settings**.  
 **Deep link legacy:** Tab `accounts` redirects to Settings → Accounts.
 
 ### 2.1 Recurring (ticket 10) — as-built
@@ -129,7 +137,7 @@ Legend: **Shipped** = usable in app · **Partial** = UI or domain only · **Stub
 | **Settings → Intelligence → Recurring** | Only Phase A path to create/edit/pause/stop templates (purple accent) |
 | **Template form** | Income / expense / transfer; patterns daily, weekly once/multi, monthly once (day 31 → last day), annually; start required; end optional; Active toggle (pause); amount calculator + category-scoped subs |
 | **Posted occurrences** | Normal ledger rows: `status=recurring`, `recurring_template_id`, T-ids, balances |
-| **Catch-up** | On app open (`RecurringCatchUpHost`): if candidates &gt; 0 → full-screen modal. Cap **24 per template**. Scheduled dates. Never silent post. |
+| **Catch-up** | Full-screen route **`/recurring-catch-up`** (also linked from Home / Recurring list). Cap **24 per template**. Scheduled dates. Never silent post. |
 | **Modal actions** | Accept / Edit / Cancel per row; Accept all / Cancel all; Close = defer (no write). Cancel persists via `next_due` + `skip_dates`. Edit → transaction form prefill → Save creates. |
 | **Instance vs template** | Ledger edit = instance only. Template edit = future only (does not rewrite past posts). |
 | **Freemium** | `getTransactionCreateAllowance` stub (`remaining: null`); Accept/Save path ready for ticket 12 |
@@ -146,14 +154,16 @@ Vocabulary matches **PRD §6.4** (module / interface / seam / depth).
 ┌─────────────────────────────────────────────────────────┐
 │  app/**  (thin screens — composition only)              │
 ├─────────────────────────────────────────────────────────┤
-│  ui/components + ui/hooks + ui/emoji + ui/theme         │
-│  (shared chrome; no money/master business rules)        │
+│  ui/**  (chrome, forms, hooks; feature UI folders)      │
+│  features/*  (optional discardable; e.g. smsAutofill)   │
 ├─────────────────────────────────────────────────────────┤
-│  importExport/excel  (template, validate, commit, export)│
-│  domain/*  (pure: money, dates, listOrder, masters)     │
+│  application/*  (SMS pipeline orchestration)            │
+│  importExport/*  (excel, full backup, attachments zip)  │
+│  domain/*  (pure: money, dates, SMS, analysis, …)       │
 ├─────────────────────────────────────────────────────────┤
 │  storage/local  (SQLite CRUD, seeds, cascades, reorder) │
 │  storage/mode   (AsyncStorage onboarding gate + context)│
+│  capture/*      (Android SMS OS I/O only)               │
 └─────────────────────────────────────────────────────────┘
 ```
 
@@ -164,18 +174,22 @@ Vocabulary matches **PRD §6.4** (module / interface / seam / depth).
 | `domain/money` | minor units, amount formats, **running balance**, **calculator eval**, `currentBalanceMinor`, `accountBalanceDisplayMinor`, `formatMoneyMinor` | Signed deltas §9.3; card display flip for Home/list; left-to-right calc; grouping |
 | `domain/dates` | ISO ↔ display, statement period, payment grace, **statement windows** (`buildStatementWindows`) | Civil calendar, clamp, open-through-close-day |
 | `domain/creditCardStatus` | `buildCreditCardStatus(account, txs, today)` → hub + cycles | FIFO/CF/open-no-pay; no SQLite/React |
+| `domain/analysis` | Period windows + aggregation for Analysis hub/reports | Pure; no SQLite/React |
+| `ui/analysis/*` + `useAnalysis` | Hub chrome, report gallery, report bodies | Thin UI over domain aggregation |
+| `features/smsAutofill` | Learn category/sub/payee from SMS saves; high-confidence prefill | Discardable vertical slice; knobs in `config.ts` — see feature README |
 | `domain/listOrder` | dense assign, `planAlphabeticalListOrder` (flat + partitioned), next order | Pure list math — single A→Z plan for UI + storage |
 | `domain/masters` | Others guards, subcategory↔category match, **scope** (owner account, filter, merge identity, warnings) | Invariants only — no SQL |
 | `storage/local/*` entities | `list/create/update/delete/reorder` + impact counts; optional `accountId` / `allAccounts`; thin `sort*Alphabetically` = plan + reorder (tests / API) | Zod at write, uniques, cascades, dense sort SQL |
 | `storage/local/masterScope` + `masterScopeConversion` | six scope rows in DB; **five** product switches (category+subcategory always convert together); Global↔Account-wise clone/merge + FK re-point (cashback rows only); scope value `account_wise` | Transactional convert; no silent partial |
 | `storage/local/simpleMasters` | shared list/get/create/update/reorder (+ thin A→Z via domain plan) for tags · payees · payment modes | Entity modules keep delete cascades + messages |
-| `storage/local/normalizeMasterIcon` | one grapheme or null at write | Reuses `normalizeMasterEmoji` rules (legacy Ionicon map) |
+| `storage/local/normalizeMasterIcon` | one grapheme or null at write | Calls `domain/masters.normalizeMasterEmoji` (no UI import) |
 | `storage/local/dbWrite` | `runDbWrite`, `withDbTransaction` | Serial write queue; safe txn rollback |
 | `storage/local/denseSortUpdate` | `buildDenseSortOrderUpdate` | Whitelisted tables |
 | `storage/local/sqliteErrors` | `isUniqueConstraintError` (tight UNIQUE/PK only) | FK/CHECK/bare “constraint” are not “name exists” |
 | `ui/hooks/useManageSortableList` | inject `fetchRows` + `reorder` + `getSortKey` (+ optional `getSortPartition`) | Focus load; A→Z = plan → paint → dense `reorder` (same writes as drag); `useReorderWriteChain` for drag |
 | `ui/hooks/useReorderWriteChain` | serial reorder writes ± latest-wins coalesce | Flat lists coalesce; multi-group lists do not |
-| `ui/emoji/masterEmoji` | `normalizeMasterEmoji`, picker constants | Legacy Ionicon map, grapheme cut |
+| `domain/masters` emoji | `normalizeMasterEmoji` / `resolveMasterEmoji` / legacy map | Pure; grapheme via `domain/text/firstGrapheme` |
+| `ui/emoji/masterEmoji` | `MASTER_EMOJI_PICKER` + re-exports domain normalize | UI picker only; no storage→UI edge |
 | `ui/masters/SimpleMasterManageScreen` | config-driven tags/payees/modes manage | List + toolbar + editor + delete WarningDialog |
 | `ui/components/MasterEditorModal` | name + optional emoji + footer + children | CenteredOverlay shell |
 | `ui/components/ManageSortableList` | body render + drag | sortables grid; embedded mode for subs |

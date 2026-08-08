@@ -52,6 +52,15 @@ type GlobalTransactionLedgerCardProps = {
   applyScreenInset?: boolean;
   /** Flatten bottom for attached action footer (catch-up). */
   footerAttached?: boolean;
+  /**
+   * Inner L/R padding of the card row (default 10).
+   * Analysis transaction sheet uses half so more content fits.
+   */
+  contentPaddingHorizontal?: number;
+  /**
+   * Pre-formatted date under kind / account pill (detail linked partners).
+   */
+  dateLabel?: string | null;
 };
 
 export function GlobalTransactionLedgerCard({
@@ -61,6 +70,8 @@ export function GlobalTransactionLedgerCard({
   onPress,
   applyScreenInset = true,
   footerAttached = false,
+  contentPaddingHorizontal,
+  dateLabel,
 }: GlobalTransactionLedgerCardProps) {
   return (
     <TransactionLedgerCard
@@ -101,6 +112,8 @@ export function GlobalTransactionLedgerCard({
       showRunningBalance={false}
       applyScreenInset={applyScreenInset}
       footerAttached={footerAttached}
+      contentPaddingHorizontal={contentPaddingHorizontal}
+      dateLabel={dateLabel}
       onPress={onPress}
     />
   );

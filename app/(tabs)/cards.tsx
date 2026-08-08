@@ -120,7 +120,9 @@ export default function CardsHubScreen() {
           <Button label="Retry" onPress={reload} />
         </View>
       ) : empty ? (
-        <View style={styles.centered}>
+        // Top of content band (not screen-center) — floating tab bar would
+        // otherwise pull a flex-centered empty state too low.
+        <View style={styles.empty}>
           <EmptyState
             icon="card-outline"
             title="No credit cards"
@@ -262,6 +264,11 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  /** Match Home / Transactions list empties: sit under the header, not mid-screen. */
+  empty: {
+    flex: 1,
+    paddingTop: space[16],
   },
   errorText: {
     fontFamily: fonts.medium,

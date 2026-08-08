@@ -1,65 +1,62 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { View } from 'react-native';
 
-import type { AnalysisLine } from '@/domain/analysis';
+import type { AnalysisFlow, AnalysisLine } from '@/domain/analysis';
+import type { DateDisplayFormat } from '@/domain/dates';
 import type { AmountDisplayFormat } from '@/domain/money';
-import { GlobalTransactionLedgerCard } from '@/ui/components/GlobalTransactionLedgerCard';
-import { Subtext } from '@/ui/components/Subtext';
-import { space } from '@/ui/theme/tokens';
 
-import { analysisLineToLedgerCard } from './analysisLineToLedgerCard';
+import { AnalysisLedgerLineList } from './AnalysisLedgerLineList';
+import { AnalysisReportHeader } from './AnalysisReportHeader';
 import { analysisPanelStyles } from './analysisPanelStyles';
 
 type Props = {
   spends: AnalysisLine[];
+  flow: AnalysisFlow;
   currencySymbol: string;
   amountDisplayFormat: AmountDisplayFormat;
+  dateDisplayFormat: DateDisplayFormat;
   periodLabel: string;
   periodRange: string;
   onPressSpend: (line: AnalysisLine) => void;
 };
 
+function flowNoun(flow: AnalysisFlow): string {
+  if (flow === 'income') return 'income';
+  if (flow === 'transfer') return 'transfers';
+  return 'expenses';
+}
+
 /**
- * Top spends — same transaction card chrome as Global Transactions (DRY),
- * flat list (not grouped by date), largest expenses in the newest period.
+ * Top transactions — largest of the selected type in the newest period.
  */
 export function AnalysisTopSpends({
   spends,
+  flow,
   currencySymbol,
   amountDisplayFormat,
+  dateDisplayFormat,
   periodLabel,
   periodRange,
   onPressSpend,
 }: Props) {
+  const noun = flowNoun(flow);
   return (
     <View style={analysisPanelStyles.reportBody}>
-      <View>
-        <Text style={analysisPanelStyles.sectionTitle}>Top spends</Text>
-        <Subtext style={analysisPanelStyles.sectionSub}>
-          {periodLabel} · {periodRange} · largest expenses
-        </Subtext>
-      </View>
-      {spends.length === 0 ? (
-        <Subtext style={analysisPanelStyles.empty}>
-          No expenses in this period.
-        </Subtext>
-      ) : (
-        <View style={styles.list}>
-          {spends.map((t) => (
-            <GlobalTransactionLedgerCard
-              key={t.transactionId}
-              applyScreenInset={false}
-              item={analysisLineToLedgerCard(t)}
-              currencySymbol={currencySymbol}
-              amountDisplayFormat={amountDisplayFormat}
-              onPress={() => onPressSpend(t)}
-            />
-          ))}
-        </View>
-      )}
+      <AnalysisReportHeader
+        title="Top transactions"
+        subtitle={`${periodLabel} · ${periodRange} · largest ${noun}`}
+      />
+      <AnalysisLedgerLineList
+        lines={spends}
+        currencySymbol={currencySymbol}
+        amountDisplayFormat={amountDisplayFormat}
+        dateDisplayFormat={dateDisplayFormat}
+        empty={{
+          icon: 'receipt-outline',
+          title: `No ${noun}`,
+          body: `No ${noun} in this period. Change the type, period, or account.`,
+        }}
+        onPressLine={onPressSpend}
+      />
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  list: { gap: space[8] },
-});

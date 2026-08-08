@@ -1,8 +1,13 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import type { AnalysisWindow, CompareRow } from '@/domain/analysis';
+import {
+  analysisFormToCashflowDisplayMinor,
+  type AnalysisWindow,
+  type CompareRow,
+} from '@/domain/analysis';
 import { formatMoneyMinor, type AmountDisplayFormat } from '@/domain/money';
 import { AppPressable } from '@/ui/components/AppPressable';
+import { EmptyState } from '@/ui/components/EmptyState';
 import { MoneyText } from '@/ui/components/MoneyText';
 import { Subtext } from '@/ui/components/Subtext';
 import {
@@ -15,6 +20,7 @@ import {
 } from '@/ui/theme/tokens';
 
 import { AnalysisChartCard } from './AnalysisChartCard';
+import { AnalysisReportHeader } from './AnalysisReportHeader';
 import { analysisPanelStyles } from './analysisPanelStyles';
 
 type Props = {
@@ -41,11 +47,23 @@ export function AnalysisCompare({
     ['income', 'expense', 'transfer', 'net'].includes(r.kind),
   );
   const catRows = compareRows.filter((r) => r.kind === 'category');
-  const maxCat = Math.max(...catRows.map((r) => Math.max(r.p1Minor, r.p2Minor)), 1);
+  const maxCat = Math.max(
+    1,
+    ...catRows.map((r) => Math.max(Math.abs(r.p1Minor), Math.abs(r.p2Minor))),
+  );
 
+  /** Form → cash-flow via Global list SSOT (categories are expense nets). */
   const signedForKind = (row: CompareRow, value: number): number => {
-    if (row.kind === 'expense') return -Math.abs(value);
-    if (row.kind === 'income' || row.kind === 'net') return value;
+    if (row.kind === 'expense' || row.kind === 'category') {
+      return analysisFormToCashflowDisplayMinor('expense', value);
+    }
+    if (row.kind === 'income') {
+      return analysisFormToCashflowDisplayMinor('income', value);
+    }
+    if (row.kind === 'transfer') {
+      return analysisFormToCashflowDisplayMinor('transfer', value);
+    }
+    // Net (I − E form) is already cash-flow shaped.
     return value;
   };
 
@@ -71,13 +89,10 @@ export function AnalysisCompare({
 
   return (
     <View style={analysisPanelStyles.reportBody}>
-      <View>
-        <Text style={analysisPanelStyles.sectionTitle}>Compare periods</Text>
-        <Subtext style={analysisPanelStyles.sectionSub}>
-          Pick two periods from the last {window.periodCount}. Side-by-side amounts,
-          then the difference (P1 − P2).
-        </Subtext>
-      </View>
+      <AnalysisReportHeader
+        title="Compare periods"
+        subtitle={`Pick two periods from the last ${window.periodCount}. Side-by-side amounts, then the difference (P1 − P2).`}
+      />
 
       {/* Period pickers — same panel chrome as other reports */}
       <AnalysisChartCard title="Periods" subtitle="Choose Period 1 and Period 2">
@@ -202,8 +217,8 @@ export function AnalysisCompare({
         >
           {catRows.map((row) => {
             const net = netLabel(row.netMinor, true);
-            const p1Pct = Math.min(100, (row.p1Minor / maxCat) * 100);
-            const p2Pct = Math.min(100, (row.p2Minor / maxCat) * 100);
+            const p1Pct = Math.min(100, (Math.abs(row.p1Minor) / maxCat) * 100);
+            const p2Pct = Math.min(100, (Math.abs(row.p2Minor) / maxCat) * 100);
             return (
               <View key={`cat-${row.name}`} style={styles.catBlock}>
                 <View style={styles.catHead}>
@@ -235,7 +250,10 @@ export function AnalysisCompare({
                 </View>
                 <View style={styles.catAmounts}>
                   <MoneyText
-                    minor={-row.p1Minor}
+                    minor={analysisFormToCashflowDisplayMinor(
+                      'expense',
+                      row.p1Minor,
+                    )}
                     currencySymbol={currencySymbol}
                     amountDisplayFormat={amountDisplayFormat}
                     size="md"
@@ -243,7 +261,10 @@ export function AnalysisCompare({
                     style={styles.catAmt}
                   />
                   <MoneyText
-                    minor={-row.p2Minor}
+                    minor={analysisFormToCashflowDisplayMinor(
+                      'expense',
+                      row.p2Minor,
+                    )}
                     currencySymbol={currencySymbol}
                     amountDisplayFormat={amountDisplayFormat}
                     size="md"
@@ -256,7 +277,11 @@ export function AnalysisCompare({
           })}
         </AnalysisChartCard>
       ) : (
-        <Subtext style={styles.emptyCats}>No category spend in either period.</Subtext>
+        <EmptyState
+          icon="git-compare-outline"
+          title="No category spend"
+          body="No category spend in either period. Pick two periods with expenses, or change the account."
+        />
       )}
     </View>
   );
@@ -355,5 +380,5 @@ const styles = StyleSheet.create({
   dualFill: { height: '100%', borderRadius: radii.pill, minWidth: 0 },
   catAmounts: { flexDirection: 'row', justifyContent: 'space-between' },
   catAmt: { fontSize: fontSize.sm },
-  emptyCats: { paddingVertical: space[8] },
+
 });

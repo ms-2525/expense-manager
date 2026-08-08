@@ -1,10 +1,12 @@
 import {
   formatCompactMoneyMinor,
+  formatMinorAmountDense,
   formatMoneyMinor,
   formatRunningBalanceCaption,
   formatSignedMoneyMinor,
 } from '../formatDisplay';
 import { MoneyFormatError } from '../minorUnits';
+
 
 describe('formatMoneyMinor', () => {
   it('formats positive minor units with symbol (indian default)', () => {
@@ -85,5 +87,14 @@ describe('formatCompactMoneyMinor', () => {
   it('formats small amounts without k suffix', () => {
     expect(formatCompactMoneyMinor(2450, '₹')).toBe('₹24.50');
     expect(formatCompactMoneyMinor(0, '₹')).toBe('₹0');
+  });
+});
+
+describe('formatMinorAmountDense', () => {
+  it('keeps full digits and drops trailing .00 only (no k/L/Cr)', () => {
+    expect(formatMinorAmountDense(100_000, 'indian')).toBe('1,000'); // ₹1,000
+    expect(formatMinorAmountDense(100_050, 'indian')).toBe('1,000.50');
+    expect(formatMinorAmountDense(150_000, 'indian')).toBe('1,500');
+    expect(formatMinorAmountDense(85_00_000, 'indian')).toBe('85,000');
   });
 });

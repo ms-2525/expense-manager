@@ -3,14 +3,12 @@
  * No I/O — storage owns SQLite cascades.
  */
 
-export const SYSTEM_CATEGORY_NAME = 'Others' as const;
+import { SYSTEM_CATEGORY_NAME } from './systemCategory';
 
-/**
- * Fixed glyph for system Others (expense + income).
- * NEGATIVE CIRCLED LATIN CAPITAL LETTER S (U+1F162).
- * UI still applies muted grey when the platform tints the glyph.
- */
-export const SYSTEM_OTHERS_ICON = '\u{1F162}' as const;
+export {
+  SYSTEM_CATEGORY_NAME,
+  SYSTEM_OTHERS_ICON,
+} from './systemCategory';
 
 export type CategoryKind = 'income' | 'expense';
 
@@ -31,6 +29,19 @@ export {
   type MasterType,
   type TxnTypeForMasters,
 } from './scope';
+export {
+  LEGACY_IONICON_TO_EMOJI,
+  normalizeMasterEmoji,
+  resolveMasterEmoji,
+} from './masterEmoji';
+export { isLetterOrNumberIcon } from './letterIcon';
+export {
+  bumpMasterEmojiPicker,
+  MASTER_EMOJI_PICKER_CAP,
+  MASTER_EMOJI_PICKER_DEFAULTS,
+  resolveMasterEmojiPicker,
+  type MasterPickerEmoji,
+} from './masterEmojiPicker';
 
 /** System Others: not editable, not deletable, no subcategories. */
 export function isSystemOthersCategory(row: {

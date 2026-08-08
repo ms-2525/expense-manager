@@ -1,6 +1,7 @@
 /**
  * Field-label bracket content: days from today (DateField / account as-of / txn hero).
  * FieldLabel wraps this in `(…)`. Color matches running-balance captions.
+ * Copy is SSOT via {@link formatRelativeDayFromTodayLabel} / relativeDayFromToday.
  */
 
 import { StyleSheet, Text } from 'react-native';

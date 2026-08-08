@@ -372,7 +372,7 @@ When a screen needs **many** sort modes (name / size / extension / id), prefer a
 | Day headers | `LedgerDaySectionHeader` + type counts density where Excel/Global lists use it |
 | Search / filters | Shared transaction search + `TransactionFilterSheet` (Home, ledger, link picker) |
 | SMS inbox | `/sms-inbox` — cards/actions in `ui/sms/*`; Home/account header `SmsHeaderIconButton` |
-| Recurring catch-up | Full-screen host `RecurringCatchUpHost` on app open |
+| Recurring catch-up | Full-screen route `/recurring-catch-up` |
 
 ---
 

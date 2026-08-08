@@ -1,8 +1,6 @@
 /**
  * SMS Autofill — learn category/subcategory/payee from SMS transactions.
- * Discard: see ./README.md
- *
- * Confidence / sample knobs: ./config.ts
+ * Discard: see ./README.md · knobs: ./config.ts
  */
 
 export {
@@ -13,6 +11,8 @@ export {
   SMS_AUTOFILL_ALLOW_WEAK_TOKEN,
   SMS_AUTOFILL_MAX_OBSERVATIONS_PER_SIGNAL,
 } from './config';
+
+export { SMS_AUTOFILL_SETTINGS_PATH } from './routes';
 
 export type {
   SmsAutofillLabels,
@@ -37,7 +37,11 @@ export {
 } from './storage/tables';
 
 export { predictSmsAutofill } from './application/predict';
-export { recordSmsAutofillFromSave } from './application/record';
+export {
+  recordSmsAutofillFromSave,
+  tryRecordSmsAutofillFromSave,
+  labelsFromTxnFields,
+} from './application/record';
 export { relearnSmsAutofillFromTransactions } from './application/relearn';
 
 export {
@@ -45,3 +49,5 @@ export {
   useSmsAutofillTransactionSeed,
   applySmsAutofillToSeed,
 } from './ui/useSmsAutofillSeed';
+
+export { SmsAutofillSettingsSection } from './ui/SmsAutofillSettingsSection';

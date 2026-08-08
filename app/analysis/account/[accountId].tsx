@@ -17,8 +17,7 @@ export default function AnalysisAccountRoute() {
     ? raw.accountName[0]
     : raw.accountName;
   const fromRaw = Array.isArray(raw.from) ? raw.from[0] : raw.from;
-  const from =
-    fromRaw === 'accounts' ? ('accounts' as const) : ('overview' as const);
+  const fromAccounts = fromRaw === 'accounts';
 
   const seed = useMemo(() => analysisScopeFromParams(raw), [raw]);
   const focusId = accountId && accountId.length > 0 ? accountId : null;
@@ -29,8 +28,8 @@ export default function AnalysisAccountRoute() {
     mode: 'account-cats',
     focusAccountId: focusId,
     focusAccountName: focusName,
-    accountCatsReturn: from,
-    reportId: from === 'accounts' ? 'accounts' : null,
+    // When opened from Accounts report, keep reportId for stack context only.
+    reportId: fromAccounts ? 'accounts' : null,
     seed,
   });
 

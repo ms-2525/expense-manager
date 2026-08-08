@@ -25,6 +25,7 @@ import {
 } from '@/domain/money';
 import type { Account, AccountInput } from '@/storage/local';
 import type { AccountTypeRow } from '@/storage/local/accountTypes';
+import { recordMasterEmojiUsed } from '@/storage/prefs/masterEmojiPicker';
 import { AmountCalculator } from '@/ui/components/AmountCalculator';
 import { AmountField } from '@/ui/components/AmountField';
 import {
@@ -227,6 +228,8 @@ export function AccountForm({
         amountDisplayFormat,
       );
       await onSubmit(input);
+      // Real save only — picker MRU, not on every grid tap.
+      void recordMasterEmojiUsed(input.icon);
       leave.allowLeaveOnce();
       leaveAfterMutation(() => {
         if (onCancel) onCancel();

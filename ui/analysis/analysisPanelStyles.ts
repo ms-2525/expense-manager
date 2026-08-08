@@ -27,9 +27,6 @@ export const analysisPanelStyles = StyleSheet.create({
   sectionSub: {
     marginTop: -space[2],
   },
-  empty: {
-    paddingVertical: space[12],
-  },
   /** Flat panel — same language as hub category list / Home widget wells. */
   panel: {
     backgroundColor: colors.surface,

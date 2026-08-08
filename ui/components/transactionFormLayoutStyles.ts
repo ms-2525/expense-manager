@@ -71,7 +71,8 @@ export const transactionFormLayoutStyles = StyleSheet.create({
     borderRadius: radii.pill,
     borderWidth: 1.5,
     borderColor: colors.strokeStrong,
-    backgroundColor: colors.surface,
+    /** Match new/edit transaction page canvas (not elevated surface). */
+    backgroundColor: colors.background,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: space[6],

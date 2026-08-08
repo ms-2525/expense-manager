@@ -5,7 +5,7 @@
 
 import type { Href } from 'expo-router';
 
-import type { AnalysisGrain } from '@/domain/analysis';
+import type { AnalysisFlow, AnalysisGrain } from '@/domain/analysis';
 import {
   ANALYSIS_REPORT_IDS,
   type AnalysisReportId,
@@ -16,10 +16,11 @@ export type AnalysisScopeParams = {
   grain: AnalysisGrain;
   accountId: string | null;
   accountName: string;
-  flow: 'expense' | 'income';
-  typeFilter: AnalysisState['typeFilter'];
+  flow: AnalysisFlow;
   periodCount: number;
   periodOffset: number;
+  customStartIso: string | null;
+  customEndIso: string | null;
   matrixCategoryId: string | null;
 };
 
@@ -32,9 +33,10 @@ export function analysisScopeToParams(
     accountId: scope.accountId ?? '',
     accountName: scope.accountName,
     flow: scope.flow,
-    typeFilter: scope.typeFilter,
     periodCount: String(scope.periodCount),
     periodOffset: String(scope.periodOffset),
+    customStartIso: scope.customStartIso ?? '',
+    customEndIso: scope.customEndIso ?? '',
     matrixCategoryId: scope.matrixCategoryId ?? '',
   };
 }
@@ -49,12 +51,13 @@ export function analysisScopeFromParams(
 
   const grain = one('grain') as AnalysisGrain | undefined;
   const flow = one('flow');
-  const typeFilter = one('typeFilter') as AnalysisState['typeFilter'] | undefined;
   const periodCountRaw = one('periodCount');
   const periodOffsetRaw = one('periodOffset');
   const accountId = one('accountId');
   const accountName = one('accountName');
   const matrixCategoryId = one('matrixCategoryId');
+  const customStartIso = one('customStartIso');
+  const customEndIso = one('customEndIso');
 
   const out: Partial<AnalysisScopeParams> = {};
   if (
@@ -66,14 +69,8 @@ export function analysisScopeFromParams(
   ) {
     out.grain = grain;
   }
-  if (flow === 'expense' || flow === 'income') out.flow = flow;
-  if (
-    typeFilter === 'ie' ||
-    typeFilter === 'income' ||
-    typeFilter === 'expense' ||
-    typeFilter === 'transfer'
-  ) {
-    out.typeFilter = typeFilter;
+  if (flow === 'expense' || flow === 'income' || flow === 'transfer') {
+    out.flow = flow;
   }
   if (periodCountRaw != null && periodCountRaw !== '') {
     const n = Number(periodCountRaw);
@@ -90,6 +87,20 @@ export function analysisScopeFromParams(
   if (matrixCategoryId != null) {
     out.matrixCategoryId =
       matrixCategoryId === '' ? null : matrixCategoryId;
+  }
+  if (customStartIso != null && customStartIso !== '') {
+    out.customStartIso = customStartIso;
+  }
+  if (customEndIso != null && customEndIso !== '') {
+    out.customEndIso = customEndIso;
+  }
+  // Require both ends for custom mode; drop partials.
+  if (
+    (out.customStartIso != null && out.customEndIso == null) ||
+    (out.customStartIso == null && out.customEndIso != null)
+  ) {
+    out.customStartIso = null;
+    out.customEndIso = null;
   }
   return out;
 }
@@ -148,9 +159,10 @@ export function scopeFromAnalysisState(
     | 'accountId'
     | 'accountName'
     | 'flow'
-    | 'typeFilter'
     | 'periodCount'
     | 'periodOffset'
+    | 'customStartIso'
+    | 'customEndIso'
     | 'matrixCategoryId'
   >,
 ): AnalysisScopeParams {
@@ -159,9 +171,10 @@ export function scopeFromAnalysisState(
     accountId: state.accountId,
     accountName: state.accountName,
     flow: state.flow,
-    typeFilter: state.typeFilter,
     periodCount: state.periodCount,
     periodOffset: state.periodOffset,
+    customStartIso: state.customStartIso,
+    customEndIso: state.customEndIso,
     matrixCategoryId: state.matrixCategoryId,
   };
 }

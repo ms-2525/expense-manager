@@ -5,7 +5,12 @@
 
 import { StyleSheet, Text, View } from 'react-native';
 
+import {
+  analysisFormToCashflowDisplayMinor,
+  type AnalysisFlow,
+} from '@/domain/analysis';
 import type { AmountDisplayFormat } from '@/domain/money';
+import { EmptyState } from '@/ui/components/EmptyState';
 import { MoneyText } from '@/ui/components/MoneyText';
 import { Subtext } from '@/ui/components/Subtext';
 import {
@@ -17,6 +22,7 @@ import {
   space,
 } from '@/ui/theme/tokens';
 
+import { AnalysisReportHeader } from './AnalysisReportHeader';
 import { analysisPanelStyles } from './analysisPanelStyles';
 
 export type RankedListItem = {
@@ -27,6 +33,17 @@ export type RankedListItem = {
   sub?: string;
 };
 
+/** Map domain ranking rows into list items (tags / payees / modes). */
+export function rankedListItemsFromNames(
+  rows: readonly { name: string; amountMinor: number }[],
+): RankedListItem[] {
+  return rows.map((t) => ({
+    key: t.name,
+    name: t.name,
+    amountMinor: t.amountMinor,
+  }));
+}
+
 type Props = {
   title: string;
   subtitle?: string;
@@ -34,7 +51,7 @@ type Props = {
   currencySymbol: string;
   amountDisplayFormat: AmountDisplayFormat;
   /** When set, amounts are signed for polarity (expense → negative). */
-  flow?: 'expense' | 'income';
+  flow?: 'expense' | 'income' | 'transfer';
   emptyText?: string;
 };
 
@@ -47,27 +64,37 @@ export function AnalysisRankedList({
   flow,
   emptyText = 'No data for this window.',
 }: Props) {
-  const maxAmt = Math.max(...items.map((i) => i.amountMinor), 1);
-  const sumAmt = items.reduce((s, i) => s + i.amountMinor, 0) || 1;
+  const maxAmt = Math.max(1, ...items.map((i) => Math.abs(i.amountMinor)));
+  // Share uses |amounts| so refunds still contribute to bar scale; sum of
+  // signed nets can be small when refunds cancel spends.
+  const sumAmt =
+    items.reduce((s, i) => s + Math.abs(i.amountMinor), 0) || 1;
   const barColor =
     flow === 'income'
       ? moneyFlow.income.solid
       : flow === 'expense'
         ? moneyFlow.expense.solid
-        : colors.primary;
+        : flow === 'transfer'
+          ? moneyFlow.transfer.solid
+          : colors.primary;
   const legendLabel =
-    flow === 'income' ? 'Income' : flow === 'expense' ? 'Expense' : 'Amount';
+    flow === 'income'
+      ? 'Income'
+      : flow === 'expense'
+        ? 'Expense'
+        : flow === 'transfer'
+          ? 'Transfer'
+          : 'Amount';
 
   return (
     <View style={analysisPanelStyles.reportBody}>
-      <View>
-        <Text style={analysisPanelStyles.sectionTitle}>{title}</Text>
-        {subtitle ? (
-          <Subtext style={analysisPanelStyles.sectionSub}>{subtitle}</Subtext>
-        ) : null}
-      </View>
+      <AnalysisReportHeader title={title} subtitle={subtitle} />
       {items.length === 0 ? (
-        <Subtext style={analysisPanelStyles.empty}>{emptyText}</Subtext>
+        <EmptyState
+          icon="list-outline"
+          title="No data"
+          body={emptyText}
+        />
       ) : (
         <View style={analysisPanelStyles.panel}>
           <View style={styles.panelHead}>
@@ -82,10 +109,18 @@ export function AnalysisRankedList({
             </View>
           </View>
           {items.map((item, i) => {
+            // Form → cash-flow (Global Transactions SSOT).
             const displayMinor =
-              flow === 'expense' ? -item.amountMinor : item.amountMinor;
-            const barPct = Math.min(100, (item.amountMinor / maxAmt) * 100);
-            const sharePct = Math.round((item.amountMinor / sumAmt) * 100);
+              flow == null
+                ? item.amountMinor
+                : analysisFormToCashflowDisplayMinor(flow, item.amountMinor);
+            const barPct = Math.min(
+              100,
+              (Math.abs(item.amountMinor) / maxAmt) * 100,
+            );
+            const sharePct = Math.round(
+              (Math.abs(item.amountMinor) / sumAmt) * 100,
+            );
             return (
               <View
                 key={item.key}

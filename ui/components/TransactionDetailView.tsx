@@ -4,7 +4,7 @@
 
 import { useNavigation, useRouter, type Href } from 'expo-router';
 import { useLayoutEffect, useMemo } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import {
   formatHmForDisplay,
@@ -52,7 +52,18 @@ import {
 import { formatTransactionLinkLabel } from '@/ui/presentation/transactionLinkLabels';
 import { resolveMasterEmoji } from '@/ui/emoji/masterEmoji';
 import { AttachmentReadSection } from '@/ui/attachments/AttachmentReadSection';
-import { colors, moneyFlow } from '@/ui/theme/tokens';
+import {
+  colors,
+  fonts,
+  fontSize,
+  layout,
+  moneyFlow,
+  space,
+} from '@/ui/theme/tokens';
+
+/** Sticky under stack header — permanent until a global toast system exists. */
+const VIEW_ONLY_HINT =
+  'View only page · Tap Edit (top right) to change';
 
 type TransactionDetailViewProps = {
   transaction: Transaction;
@@ -296,7 +307,14 @@ export function TransactionDetailView({
       : null;
 
   return (
-    <View style={styles.root}>
+    <View style={[styles.root, { backgroundColor: tint }]}>
+      <View
+        style={viewOnlyStyles.strip}
+        accessibilityRole="text"
+        accessibilityLabel={VIEW_ONLY_HINT}
+      >
+        <Text style={viewOnlyStyles.text}>{VIEW_ONLY_HINT}</Text>
+      </View>
       <ScrollView
         style={[styles.flex, { backgroundColor: tint }]}
         contentContainerStyle={styles.scroll}
@@ -529,6 +547,14 @@ export function TransactionDetailView({
                   currencySymbol={currencySymbol}
                   amountDisplayFormat={amountDisplayFormat}
                   applyScreenInset={false}
+                  dateLabel={
+                    partner.transactionDate
+                      ? formatIsoForDisplay(
+                          partner.transactionDate,
+                          dateDisplayFormat,
+                        )
+                      : null
+                  }
                   onPress={() =>
                     router.push(`/transactions/${partner.id}` as Href)
                   }
@@ -556,3 +582,20 @@ export function TransactionDetailView({
     </View>
   );
 }
+
+const viewOnlyStyles = StyleSheet.create({
+  strip: {
+    paddingHorizontal: layout.screenHorizontalPadding,
+    paddingVertical: space[8],
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.strokeStrong,
+    backgroundColor: colors.primarySoft,
+  },
+  text: {
+    fontFamily: fonts.medium,
+    fontSize: fontSize.sm,
+    color: colors.textSoft,
+    textAlign: 'center',
+  },
+});
+

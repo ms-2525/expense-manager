@@ -1,11 +1,14 @@
-import { useFocusEffect, useNavigation } from 'expo-router';
+import { useFocusEffect, useNavigation, useRouter, type Href } from 'expo-router';
 import { Fragment, useCallback, useLayoutEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
+import { SMS_AUTOFILL_SETTINGS_PATH } from '@/features/smsAutofill';
 import { KeyboardAwareScroll } from '@/ui/components/KeyboardAwareScroll';
 import { Screen } from '@/ui/components/Screen';
-import { stackHeaderActionsStyle } from '@/ui/components/AppHeader';
-import { SmsAutofillSettingsSection } from '@/features/smsAutofill/ui/SmsAutofillSettingsSection';
+import {
+  HeaderIconButton,
+  stackHeaderActionsStyle,
+} from '@/ui/components/AppHeader';
 import { SmsAccountKeywordEditor } from '@/ui/sms/SmsAccountKeywordEditor';
 import { SmsDateFormatsSection } from '@/ui/sms/SmsDateFormatsSection';
 import { useSmsHelperPermissionsChrome } from '@/ui/sms/useSmsHelperPermissionsChrome';
@@ -98,6 +101,7 @@ type AccountRow = {
 
 export default function SmsHelperSettingsScreen() {
   const navigation = useNavigation();
+  const router = useRouter();
   const { userId } = useDataMode();
   const {
     featureAvailable,
@@ -116,6 +120,10 @@ export default function SmsHelperSettingsScreen() {
   const accent = settingsSectionAccents.intelligence;
   const { headerButton: permissionsButton, dialog: permissionsDialog } =
     useSmsHelperPermissionsChrome(permsRefreshToken);
+
+  const openSmsAutofill = useCallback(() => {
+    router.push(SMS_AUTOFILL_SETTINGS_PATH as Href);
+  }, [router]);
 
   const featureToggles = {
     parsingEnabled: settings?.parsingEnabled ?? false,
@@ -147,12 +155,17 @@ export default function SmsHelperSettingsScreen() {
     navigation.setOptions({
       headerRight: () => (
         <View style={stackHeaderActionsStyle.row}>
+          <HeaderIconButton
+            icon="sparkles-outline"
+            accessibilityLabel="SMS autofill"
+            onPress={openSmsAutofill}
+          />
           {featureButton}
           {permissionsButton}
         </View>
       ),
     });
-  }, [navigation, featureButton, permissionsButton]);
+  }, [navigation, featureButton, permissionsButton, openSmsAutofill]);
 
   const load = useCallback(async () => {
     if (!userId) {
@@ -254,8 +267,6 @@ export default function SmsHelperSettingsScreen() {
                 {section.key === 'currency' ? <SmsDateFormatsSection /> : null}
               </Fragment>
             ))}
-
-            {userId ? <SmsAutofillSettingsSection userId={userId} /> : null}
 
             <Text style={[styles.sectionLabel, { color: accent.solid }]}>
               Account keywords

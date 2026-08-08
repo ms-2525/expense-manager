@@ -233,17 +233,6 @@ export async function upsertSmsAutofillObservation(
   await trimSignalWindow(db, userId, signalKey);
 }
 
-/** @deprecated use upsertSmsAutofillObservation — kept name for call sites. */
-export async function insertSmsAutofillObservation(
-  db: AppDatabase,
-  userId: string,
-  signalKey: string,
-  labels: SmsAutofillLabels,
-  options?: { transactionId?: string | null },
-): Promise<void> {
-  return upsertSmsAutofillObservation(db, userId, signalKey, labels, options);
-}
-
 export async function listObservationsForSignal(
   db: AppDatabase,
   userId: string,

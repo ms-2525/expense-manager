@@ -2,16 +2,21 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 
 import {
+  ANALYSIS_GRAINS,
   buildAnalysisWindow,
+  buildCustomAnalysisWindow,
   buildCategoryMatrix,
   buildCalendarDayCells,
   buildCompareRows,
   buildNameFieldRankings,
   buildTagRankings,
-  buildTopSpends,
+  analysisDateOnly,
+  buildCashbackReport,
+  buildTopTransactions,
   buildTransferList,
   buildTrendSeries,
   hubCategoryRowsFromMatrix,
+  linesInAnalysisWindow,
   ANALYSIS_PERIOD_OFFSET_MAX,
   clampAnalysisPeriodCount,
   clampAnalysisPeriodOffset,
@@ -20,12 +25,19 @@ import {
   formatAnalysisWindowRange,
   lineTouchesAccount,
   todayIsoLocal,
+  type AnalysisFlow,
   type AnalysisGrain,
+  type AnalysisPeriod,
   type AnalysisWindow,
   type HubCategoryRow,
 } from '@/domain/analysis';
 import { DEFAULT_AMOUNT_DISPLAY_FORMAT, type AmountDisplayFormat } from '@/domain/money';
-import { DEFAULT_FY_START_MONTH } from '@/domain/dates';
+import {
+  DEFAULT_DATE_DISPLAY_FORMAT,
+  DEFAULT_FY_START_MONTH,
+  pad2,
+  type DateDisplayFormat,
+} from '@/domain/dates';
 import { listAnalysisLines, listAccounts, openAppDatabase, type Account } from '@/storage/local';
 import { getUserProfile } from '@/storage/local/profile';
 import { useDataMode } from '@/storage/mode/DataModeContext';
@@ -33,7 +45,8 @@ import type { AnalysisLine } from '@/domain/analysis/lines';
 
 import type { AnalysisReportId } from './analysisReports';
 
-export const GRAINS: AnalysisGrain[] = ['day', 'week', 'month', 'quarter', 'year'];
+/** UI re-export of domain grain list (stable import path for screens). */
+export const GRAINS: readonly AnalysisGrain[] = ANALYSIS_GRAINS;
 
 export type { AnalysisReportId };
 export type AnalysisScreen = 'overview' | 'report' | 'account-cats';
@@ -48,21 +61,24 @@ export type AnalysisState = {
   grain: AnalysisGrain;
   accountId: string | null;
   accountName: string;
-  flow: 'expense' | 'income';
-  typeFilter: 'ie' | 'income' | 'expense' | 'transfer';
+  flow: AnalysisFlow;
   screen: AnalysisScreen;
   reportId: AnalysisReportId | null;
   focusAccountId: string | null;
   focusAccountName: string | null;
-  /** Where account-cats was opened from (for back navigation). */
-  accountCatsReturn: 'overview' | 'accounts';
-  /** Last-N period columns in the analysis window (1–12). */
+  /** Last-N period columns in the analysis window (1–12). Ignored in custom mode. */
   periodCount: number;
   /**
    * Shift the last-N window into the past by this many grain steps
-   * (0 = window ends at “now”).
+   * (0 = window ends at “now”). Always 0 in custom mode.
    */
   periodOffset: number;
+  /**
+   * Inclusive custom range (Home rules, max 360 days). When both set, the
+   * analysis window is that single period instead of last-N grain buckets.
+   */
+  customStartIso: string | null;
+  customEndIso: string | null;
   /** Categories matrix filter; null = all categories. */
   matrixCategoryId: string | null;
   compareA: number;
@@ -77,14 +93,12 @@ type AnalysisData = {
   window: AnalysisWindow;
   currencySymbol: string;
   amountDisplayFormat: AmountDisplayFormat;
+  /** Profile date format — same SSOT as detail linked-card labels. */
+  dateDisplayFormat: DateDisplayFormat;
   fyStartMonth: number;
   loading: boolean;
   error: string | null;
 };
-
-function pad2(n: number): string {
-  return String(n).padStart(2, '0');
-}
 
 /** Inclusive ISO span covering a calendar month (1–12). */
 function calendarMonthSpan(year: number, month: number): { startIso: string; endIso: string } {
@@ -100,20 +114,66 @@ const defaults = (): AnalysisState => ({
   accountId: null,
   accountName: 'All accounts',
   flow: 'expense',
-  typeFilter: 'ie',
   screen: 'overview',
   reportId: null,
   focusAccountId: null,
   focusAccountName: null,
-  accountCatsReturn: 'overview',
   periodCount: DEFAULT_ANALYSIS_PERIOD_COUNT,
   periodOffset: 0,
+  customStartIso: null,
+  customEndIso: null,
   matrixCategoryId: null,
   compareA: 0,
   compareB: 1,
   calYear: new Date().getFullYear(),
   calMonth: new Date().getMonth() + 1,
 });
+
+function isCustomPeriodState(
+  s: Pick<AnalysisState, 'customStartIso' | 'customEndIso'>,
+): s is { customStartIso: string; customEndIso: string } {
+  return s.customStartIso != null && s.customEndIso != null;
+}
+
+function resolveAnalysisWindow(
+  state: Pick<
+    AnalysisState,
+    | 'grain'
+    | 'periodCount'
+    | 'periodOffset'
+    | 'customStartIso'
+    | 'customEndIso'
+  >,
+  fyStartMonth: number,
+): AnalysisWindow {
+  if (isCustomPeriodState(state)) {
+    return buildCustomAnalysisWindow(
+      state.customStartIso,
+      state.customEndIso,
+      state.grain,
+    );
+  }
+  return buildAnalysisWindow(
+    state.grain,
+    fyStartMonth,
+    state.periodCount,
+    state.periodOffset,
+  );
+}
+
+/** Point cash-flow calendar at the month covering a period’s end date. */
+function calMonthFromPeriod(
+  period: AnalysisPeriod | undefined,
+): { calYear: number; calMonth: number } | null {
+  if (!period) return null;
+  const end = analysisDateOnly(period.endIso);
+  const y = Number(end.slice(0, 4));
+  const m = Number(end.slice(5, 7));
+  if (!Number.isFinite(y) || !Number.isFinite(m) || m < 1 || m > 12) {
+    return null;
+  }
+  return { calYear: y, calMonth: m };
+}
 
 function clampCompareIndices(
   periodCount: number,
@@ -135,7 +195,6 @@ export type UseAnalysisOptions = {
   reportId?: AnalysisReportId | null;
   focusAccountId?: string | null;
   focusAccountName?: string | null;
-  accountCatsReturn?: 'overview' | 'accounts';
   seed?: Partial<
     Pick<
       AnalysisState,
@@ -143,9 +202,10 @@ export type UseAnalysisOptions = {
       | 'accountId'
       | 'accountName'
       | 'flow'
-      | 'typeFilter'
       | 'periodCount'
       | 'periodOffset'
+      | 'customStartIso'
+      | 'customEndIso'
       | 'matrixCategoryId'
     >
   >;
@@ -161,7 +221,7 @@ function initialState(options?: UseAnalysisOptions): AnalysisState {
     seed.periodOffset ?? d.periodOffset,
   );
   const { compareA, compareB } = clampCompareIndices(periodCount, 0, 1);
-  return {
+  const merged: AnalysisState = {
     ...d,
     ...seed,
     periodCount,
@@ -172,8 +232,16 @@ function initialState(options?: UseAnalysisOptions): AnalysisState {
     reportId: options?.reportId ?? d.reportId,
     focusAccountId: options?.focusAccountId ?? d.focusAccountId,
     focusAccountName: options?.focusAccountName ?? d.focusAccountName,
-    accountCatsReturn: options?.accountCatsReturn ?? d.accountCatsReturn,
   };
+  // Align cash-flow month with the scoped window (not “today” alone), so
+  // opening a report with a stepped/custom period does not show a blank month.
+  const window = resolveAnalysisWindow(merged, DEFAULT_FY_START_MONTH);
+  const cal = calMonthFromPeriod(window.periods[0]);
+  if (cal) {
+    merged.calYear = cal.calYear;
+    merged.calMonth = cal.calMonth;
+  }
+  return merged;
 }
 
 export function useAnalysis(options?: UseAnalysisOptions) {
@@ -185,6 +253,7 @@ export function useAnalysis(options?: UseAnalysisOptions) {
     window: buildAnalysisWindow('month'),
     currencySymbol: '₹',
     amountDisplayFormat: DEFAULT_AMOUNT_DISPLAY_FORMAT,
+    dateDisplayFormat: DEFAULT_DATE_DISPLAY_FORMAT,
     fyStartMonth: DEFAULT_FY_START_MONTH,
     loading: true,
     error: null,
@@ -203,14 +272,9 @@ export function useAnalysis(options?: UseAnalysisOptions) {
         getUserProfile(db, userId),
       ]);
       const fyMonth = profile?.fyStartMonth ?? DEFAULT_FY_START_MONTH;
-      const window = buildAnalysisWindow(
-        state.grain,
-        fyMonth,
-        state.periodCount,
-        state.periodOffset,
-      );
+      const window = resolveAnalysisWindow(state, fyMonth);
 
-      // Load enough history for the grain window and the calendar month being viewed
+      // Load enough history for the grain/custom window and the calendar month.
       const calSpan = calendarMonthSpan(state.calYear, state.calMonth);
       const oldest = window.periods[window.periods.length - 1]!;
       const newest = window.periods[0]!;
@@ -227,6 +291,7 @@ export function useAnalysis(options?: UseAnalysisOptions) {
         window,
         currencySymbol: profile?.currencySymbol ?? '₹',
         amountDisplayFormat: profile?.amountDisplayFormat ?? DEFAULT_AMOUNT_DISPLAY_FORMAT,
+        dateDisplayFormat: profile?.dateDisplayFormat ?? DEFAULT_DATE_DISPLAY_FORMAT,
         fyStartMonth: fyMonth,
         loading: false,
         error: null,
@@ -243,6 +308,8 @@ export function useAnalysis(options?: UseAnalysisOptions) {
     state.grain,
     state.periodCount,
     state.periodOffset,
+    state.customStartIso,
+    state.customEndIso,
     state.calYear,
     state.calMonth,
   ]);
@@ -253,20 +320,51 @@ export function useAnalysis(options?: UseAnalysisOptions) {
     }, [load]),
   );
 
-  const setGrain = useCallback((grain: AnalysisGrain) => {
-    // Changing grain resets the window to “ending now”.
-    setState((s) => ({
-      ...s,
-      grain,
-      periodOffset: 0,
-      compareA: 0,
-      compareB: Math.min(1, s.periodCount - 1),
-    }));
+  const setGrain = useCallback(
+    (grain: AnalysisGrain) => {
+      // Grain mode clears custom range and resets the window to “ending now”.
+      setState((s) => {
+        const next = {
+          ...s,
+          grain,
+          periodOffset: 0,
+          customStartIso: null as string | null,
+          customEndIso: null as string | null,
+          compareA: 0,
+          compareB: Math.min(1, s.periodCount - 1),
+        };
+        const window = resolveAnalysisWindow(next, data.fyStartMonth);
+        const cal = calMonthFromPeriod(window.periods[0]);
+        return cal ? { ...next, ...cal } : next;
+      });
+    },
+    [data.fyStartMonth],
+  );
+
+  /** Inclusive custom range — single period window (Home max 360 days). */
+  const setCustomRange = useCallback((startIso: string, endIso: string) => {
+    setState((s) => {
+      const window = buildCustomAnalysisWindow(startIso, endIso, s.grain);
+      const range = window.customRange!;
+      const cal = calMonthFromPeriod(window.periods[0]);
+      return {
+        ...s,
+        customStartIso: range.startIso,
+        customEndIso: range.endIso,
+        periodOffset: 0,
+        periodCount: 1,
+        compareA: 0,
+        compareB: 0,
+        ...(cal ?? {}),
+      };
+    });
   }, []);
 
   const setPeriodCount = useCallback((raw: number) => {
     const periodCount = clampAnalysisPeriodCount(raw);
     setState((s) => {
+      // Period-count only applies to grain mode.
+      if (isCustomPeriodState(s)) return s;
       const { compareA, compareB } = clampCompareIndices(
         periodCount,
         s.compareA,
@@ -278,18 +376,31 @@ export function useAnalysis(options?: UseAnalysisOptions) {
 
   /**
    * Slide the last-N window: +1 = one grain step further into the past,
-   * −1 = toward the present (clamped at 0).
+   * −1 = toward the present (clamped at 0). No-op in custom mode.
+   * Also moves cash-flow calendar to the newest period’s month.
    */
-  const stepPeriodOffset = useCallback((dir: 1 | -1) => {
-    setState((s) => ({
-      ...s,
-      periodOffset: clampAnalysisPeriodOffset(s.periodOffset + dir),
-    }));
-  }, []);
+  const stepPeriodOffset = useCallback(
+    (dir: 1 | -1) => {
+      setState((s) => {
+        if (isCustomPeriodState(s)) return s;
+        const periodOffset = clampAnalysisPeriodOffset(s.periodOffset + dir);
+        const next = { ...s, periodOffset };
+        const window = resolveAnalysisWindow(next, data.fyStartMonth);
+        const cal = calMonthFromPeriod(window.periods[0]);
+        return cal ? { ...next, ...cal } : next;
+      });
+    },
+    [data.fyStartMonth],
+  );
 
   const resetPeriodOffset = useCallback(() => {
-    setState((s) => ({ ...s, periodOffset: 0 }));
-  }, []);
+    setState((s) => {
+      const next = { ...s, periodOffset: 0 };
+      const window = resolveAnalysisWindow(next, data.fyStartMonth);
+      const cal = calMonthFromPeriod(window.periods[0]);
+      return cal ? { ...next, ...cal } : next;
+    });
+  }, [data.fyStartMonth]);
 
   const setMatrixCategoryId = useCallback((categoryId: string | null) => {
     setState((s) => ({ ...s, matrixCategoryId: categoryId }));
@@ -308,8 +419,9 @@ export function useAnalysis(options?: UseAnalysisOptions) {
     }));
   }, []);
 
-  const setFlow = useCallback((flow: 'expense' | 'income') => {
-    // Flow change invalidates a single-category filter (ids are per I/E set).
+  const setFlow = useCallback((flow: AnalysisFlow) => {
+    // Flow change invalidates a single-category filter (ids are per I/E set;
+    // transfers have no category).
     setState((s) => ({ ...s, flow, matrixCategoryId: null }));
   }, []);
 
@@ -329,6 +441,15 @@ export function useAnalysis(options?: UseAnalysisOptions) {
     if (!state.accountId) return data.lines;
     return data.lines.filter((l) => lineTouchesAccount(l, state.accountId!));
   }, [data.lines, state.accountId]);
+
+  /**
+   * Account-scoped lines limited to the active analysis window span.
+   * Rankings must not include the extra calendar-month padding load.
+   */
+  const windowScopedLines = useMemo(
+    () => linesInAnalysisWindow(scopedLines, data.window),
+    [scopedLines, data.window],
+  );
 
   /**
    * Lines for the category matrix: when drilling into an account card,
@@ -354,8 +475,10 @@ export function useAnalysis(options?: UseAnalysisOptions) {
       const lines = data.lines.filter(
         (l) =>
           lineTouchesAccount(l, a.id) &&
-          l.transactionDate >= latestPeriod.startIso &&
-          l.transactionDate <= latestPeriod.endIso,
+          analysisDateOnly(l.transactionDate) >=
+            analysisDateOnly(latestPeriod.startIso) &&
+          analysisDateOnly(l.transactionDate) <=
+            analysisDateOnly(latestPeriod.endIso),
       );
       return { account: a, totals: computeTransferTotals(lines, a.id) };
     });
@@ -409,13 +532,21 @@ export function useAnalysis(options?: UseAnalysisOptions) {
     return buildCompareRows(scopedLines, data.window, state.compareA, state.compareB, state.accountId);
   }, [scopedLines, data.window, state.compareA, state.compareB, state.accountId]);
 
-  /** Lines for calendar day cells — optional single-category scope. */
+  /**
+   * Lines for cash-flow calendar day cells.
+   *
+   * Always includes Expense + Income + Transfer for the month grid (product:
+   * cash-flow shows E/I/T per day). Type chip does **not** hide other types
+   * here — it still drives Categories / Top transactions / hub.
+   *
+   * Optional category chip: keep I/E in that category; drop transfers (no cat).
+   */
   const calendarLines = useMemo(() => {
     if (!state.matrixCategoryId) return scopedLines;
+    const catId = state.matrixCategoryId;
     return scopedLines.filter(
       (l) =>
-        l.type !== 'transfer' &&
-        (l.categoryId ?? '__others__') === state.matrixCategoryId,
+        l.type !== 'transfer' && (l.categoryId ?? '__others__') === catId,
     );
   }, [scopedLines, state.matrixCategoryId]);
 
@@ -426,39 +557,65 @@ export function useAnalysis(options?: UseAnalysisOptions) {
       state.calYear,
       state.calMonth,
       todayIso,
+      // Account scope signs transfers; portfolio zeros them (same as list cash flow).
+      state.accountId,
     );
-  }, [calendarLines, state.calYear, state.calMonth]);
+  }, [calendarLines, state.calYear, state.calMonth, state.accountId]);
 
   const topSpends = useMemo(() => {
     if (!data.window.periods[0]) return [];
-    return buildTopSpends(scopedLines, data.window.periods[0], 10);
-  }, [scopedLines, data.window]);
+    return buildTopTransactions(
+      scopedLines,
+      data.window.periods[0],
+      state.flow,
+      10,
+    );
+  }, [scopedLines, data.window, state.flow]);
 
   const transferList = useMemo(() => {
     return buildTransferList(scopedLines, data.window);
   }, [scopedLines, data.window]);
 
+  const cashbackReport = useMemo(() => {
+    return buildCashbackReport(scopedLines, data.window, 40);
+  }, [scopedLines, data.window]);
+
   const rankedByField = useMemo(() => {
     const flow = state.flow;
+    const withEmpty = { includeEmpty: true } as const;
+    // Window-scoped — not the full load span (which also covers calendar month).
     return {
-      tags: buildTagRankings(scopedLines, flow),
-      payees: buildNameFieldRankings(scopedLines, 'payeeName', flow),
-      modes: buildNameFieldRankings(scopedLines, 'paymentModeName', flow),
+      tags: buildTagRankings(windowScopedLines, flow, withEmpty),
+      payees: buildNameFieldRankings(
+        windowScopedLines,
+        'payeeName',
+        flow,
+        withEmpty,
+      ),
+      modes: buildNameFieldRankings(
+        windowScopedLines,
+        'paymentModeName',
+        flow,
+        withEmpty,
+      ),
     };
-  }, [scopedLines, state.flow]);
+  }, [windowScopedLines, state.flow]);
 
   const windowRangeLabel = useMemo(
     () => formatAnalysisWindowRange(data.window),
     [data.window],
   );
 
-  const canStepPeriodForward = state.periodOffset > 0;
-  const canStepPeriodBack = state.periodOffset < ANALYSIS_PERIOD_OFFSET_MAX;
+  const isCustomPeriod = isCustomPeriodState(state);
+  const canStepPeriodForward = !isCustomPeriod && state.periodOffset > 0;
+  const canStepPeriodBack =
+    !isCustomPeriod && state.periodOffset < ANALYSIS_PERIOD_OFFSET_MAX;
 
   return {
     state,
     data,
     setGrain,
+    setCustomRange,
     setPeriodCount,
     stepPeriodOffset,
     resetPeriodOffset,
@@ -479,7 +636,9 @@ export function useAnalysis(options?: UseAnalysisOptions) {
     rankedByField,
     topSpends,
     transferList,
+    cashbackReport,
     windowRangeLabel,
+    isCustomPeriod,
     canStepPeriodForward,
     canStepPeriodBack,
     reload: load,

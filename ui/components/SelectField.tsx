@@ -11,6 +11,8 @@ import {
   TextInput,
   useWindowDimensions,
   View,
+  type StyleProp,
+  type ViewStyle,
 } from 'react-native';
 import { matchesSearchQuery } from '@/domain/transactions';
 import { AppPressable } from '@/ui/components/AppPressable';
@@ -26,6 +28,18 @@ import {
 import { type OverlayMotionVariant } from '@/ui/motion';
 import { colors, fonts, fontSize, layout, radii, space } from '@/ui/theme/tokens';
 
+/**
+ * Optional per-option sheet row chrome (idle + selected).
+ * Matches `moneyFlow` / type chips: soft fill when selected, solid label/border.
+ */
+export type SelectOptionRowAccent = {
+  solid: string;
+  soft: string;
+  border: string;
+  /** Idle fill; defaults to transparent (card shows through). */
+  idleBackground?: string;
+};
+
 export type SelectOption = {
   value: string;
   label: string;
@@ -34,6 +48,11 @@ export type SelectOption = {
    * (credit-card behaviour on).
    */
   isCreditCard?: boolean;
+  /**
+   * When set, idle + selected rows use this accent instead of primary blue.
+   * (e.g. type picker Expense/Income/Transfer.)
+   */
+  rowAccent?: SelectOptionRowAccent;
 };
 
 type SelectFieldProps = {
@@ -102,6 +121,10 @@ type SelectFieldProps = {
    * Renders as ` ·  {text}` in `color` when a value is selected.
    */
   valueAccent?: { text: string; color: string };
+  /**
+   * Override CenteredOverlay card chrome (e.g. match transaction page canvas).
+   */
+  sheetCardStyle?: StyleProp<ViewStyle>;
 };
 
 export function SelectField({
@@ -130,6 +153,7 @@ export function SelectField({
   wrapValue = false,
   valueColor,
   valueAccent,
+  sheetCardStyle,
 }: SelectFieldProps) {
   const { height: windowHeight } = useWindowDimensions();
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -276,6 +300,7 @@ export function SelectField({
         visible={sheetOpen}
         onDismiss={dismissWithoutSelection}
         bodyStyle={styles.sheet}
+        cardStyle={sheetCardStyle}
         motionVariant={motionVariant}
       >
         <Text style={styles.sheetTitle}>{sheetTitle}</Text>
@@ -316,6 +341,7 @@ export function SelectField({
               label={opt.label}
               selected={value === opt.value}
               isCreditCard={!!opt.isCreditCard}
+              rowAccent={opt.rowAccent}
               onPress={() => pick(opt.value)}
             />
           ))}
@@ -332,13 +358,27 @@ function SheetRow({
   label,
   selected,
   isCreditCard,
+  rowAccent,
   onPress,
 }: {
   label: string;
   selected: boolean;
   isCreditCard: boolean;
+  rowAccent?: SelectOptionRowAccent;
   onPress: () => void;
 }) {
+  const accentChrome = rowAccent
+    ? {
+        backgroundColor: selected
+          ? rowAccent.soft
+          : (rowAccent.idleBackground ?? undefined),
+        borderColor: rowAccent.border,
+        borderWidth: selected ? 1.5 : 1,
+      }
+    : null;
+  const accentLabelColor = rowAccent?.solid;
+  const checkColor = accentLabelColor ?? colors.primaryBright;
+
   return (
     <AppPressable
       accessibilityRole="button"
@@ -347,10 +387,18 @@ function SheetRow({
         isCreditCard ? `${label}, credit card behaviour on` : label
       }
       onPress={onPress}
-      style={[styles.sheetRow, selected && styles.sheetRowSelected]}
+      style={[
+        styles.sheetRow,
+        accentChrome,
+        selected && !rowAccent ? styles.sheetRowSelected : null,
+      ]}
     >
       <Text
-        style={[styles.sheetRowLabel, selected && styles.sheetRowLabelSelected]}
+        style={[
+          styles.sheetRowLabel,
+          accentLabelColor != null ? { color: accentLabelColor } : null,
+          selected && !rowAccent ? styles.sheetRowLabelSelected : null,
+        ]}
         numberOfLines={1}
       >
         {label}
@@ -361,7 +409,7 @@ function SheetRow({
           <Ionicons
             name="checkmark"
             size={20}
-            color={colors.primaryBright}
+            color={checkColor}
             style={styles.selectedCheck}
           />
         ) : (

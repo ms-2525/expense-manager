@@ -28,6 +28,7 @@ import {
   type Category,
 } from '@/storage/local';
 import { useDataMode } from '@/storage/mode/DataModeContext';
+import { recordMasterEmojiUsed } from '@/storage/prefs/masterEmojiPicker';
 import { Button } from '@/ui/components/Button';
 import { ManageListToolbar } from '@/ui/components/ManageListToolbar';
 import {
@@ -249,6 +250,7 @@ export default function CategoriesScreen() {
       } else {
         await updateCategory(db, userId, editor.row.id, payload);
       }
+      void recordMasterEmojiUsed(payload.icon);
       // Reload under open modal, then unmount — Fabric-safe (no list+Modal race).
       await load();
       setEditor(null);

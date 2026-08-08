@@ -55,36 +55,61 @@ export function formatRunningBalanceCaption(
 }
 
 /**
- * Compact absolute amount for dense UI (calendar day cells).
- * Uses major units from integer minor; Indian-style L/Cr abbreviations.
+ * Full amount for dense cells (calendar days, tight columns): same grouping as
+ * settings, but drops trailing `.00` so "1,000" stays readable.
+ * Non-zero paise keep two decimals ("1,000.50").
+ * **No k / L / Cr** — calendar and ledger must never round magnitudes.
+ */
+export function formatMinorAmountDense(
+  minor: number,
+  amountFormat: AmountDisplayFormat = DEFAULT_AMOUNT_DISPLAY_FORMAT,
+): string {
+  assertIntegerMinor(minor);
+  const full = formatMinorAmount(Math.abs(minor), amountFormat);
+  return full.endsWith('.00') ? full.slice(0, -3) : full;
+}
+
+/**
+ * Compact absolute amount **without** currency symbol (k / L / Cr).
+ * Charts / sparklines only — never calendar or ledger totals.
+ */
+function formatCompactMinorAmountBody(minor: number): string {
+  assertIntegerMinor(minor);
+  const major = Math.abs(minor) / 100;
+  if (major >= 1_00_00_000) {
+    return `${(major / 1_00_00_000).toFixed(1).replace(/\.0$/, '')}Cr`;
+  }
+  if (major >= 1_00_000) {
+    return `${(major / 1_00_000).toFixed(1).replace(/\.0$/, '')}L`;
+  }
+  if (major >= 10_000) {
+    return `${(major / 1000).toFixed(0)}k`;
+  }
+  if (major >= 1000) {
+    return `${(major / 1000).toFixed(1).replace(/\.0$/, '')}k`;
+  }
+  if (major >= 100) {
+    return `${Math.round(major)}`;
+  }
+  if (major === 0) {
+    return '0';
+  }
+  // Sub-₹100: two decimals without grouping (e.g. "42.50")
+  const full = formatMinorAmount(Math.abs(minor), 'integer');
+  return full.endsWith('.00') ? full.slice(0, -3) : full;
+}
+
+/**
+ * Compact absolute amount for dense charts / sparklines only.
+ * Calendar and ledger always use full `formatMoneyMinor` / `formatMinorAmountDense`.
+ * Indian-style L/Cr abbreviations; includes currency symbol.
  */
 export function formatCompactMoneyMinor(
   minor: number,
   currencySymbol: string,
 ): string {
-  assertIntegerMinor(minor);
   const symbol = currencySymbol || '₹';
-  const major = Math.abs(minor) / 100;
-  if (major >= 1_00_00_000) {
-    return `${symbol}${(major / 1_00_00_000).toFixed(1).replace(/\.0$/, '')}Cr`;
-  }
-  if (major >= 1_00_000) {
-    return `${symbol}${(major / 1_00_000).toFixed(1).replace(/\.0$/, '')}L`;
-  }
-  if (major >= 10_000) {
-    return `${symbol}${(major / 1000).toFixed(0)}k`;
-  }
-  if (major >= 1000) {
-    return `${symbol}${(major / 1000).toFixed(1).replace(/\.0$/, '')}k`;
-  }
-  if (major >= 100) {
-    return `${symbol}${Math.round(major)}`;
-  }
-  if (major === 0) {
-    return `${symbol}0`;
-  }
-  // Sub-₹100: keep two decimals without grouping noise
-  return formatMoneyMinor(Math.abs(minor), symbol, 'integer').text;
+  return `${symbol}${formatCompactMinorAmountBody(minor)}`;
 }
 
 /**

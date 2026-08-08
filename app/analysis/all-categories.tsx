@@ -13,10 +13,13 @@ import {
   View,
 } from 'react-native';
 
-import { AnalysisChrome } from '@/ui/analysis/AnalysisChrome';
 import { AnalysisHubCategoryList } from '@/ui/analysis/AnalysisHubCategoryList';
+import { AnalysisScopeChrome } from '@/ui/analysis/AnalysisScopeChrome';
+import { AnalysisTransactionSheet } from '@/ui/analysis/AnalysisTransactionSheet';
 import { analysisScopeFromParams } from '@/ui/analysis/analysisRoutes';
+import { analysisScopeChromeFlags } from '@/ui/analysis/analysisReports';
 import { useAnalysis } from '@/ui/analysis/useAnalysis';
+import { useAnalysisHubTransactionSheet } from '@/ui/analysis/useAnalysisHubTransactionSheet';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { Screen } from '@/ui/components/Screen';
 import { Subtext } from '@/ui/components/Subtext';
@@ -33,8 +36,13 @@ export default function AnalysisAllCategoriesRoute() {
   });
   const { state, data } = analysis;
   const period0 = data.window.periods[0];
-  const accountNames = ['All accounts', ...data.accounts.map((a) => a.name)];
-  const flowLabel = state.flow === 'income' ? 'income' : 'expense';
+  const flowLabel =
+    state.flow === 'income'
+      ? 'income'
+      : state.flow === 'transfer'
+        ? 'transfer'
+        : 'expense';
+  const hubSheet = useAnalysisHubTransactionSheet(analysis);
 
   useLayoutEffect(() => {
     navigation.setOptions({ title: 'All categories' });
@@ -42,7 +50,7 @@ export default function AnalysisAllCategoriesRoute() {
 
   if (data.loading) {
     return (
-      <Screen edges={['top', 'left', 'right', 'bottom']}>
+      <Screen edges={['left', 'right', 'bottom']}>
         <View style={styles.centered}>
           <ActivityIndicator size="large" color={colors.primary} />
         </View>
@@ -52,7 +60,7 @@ export default function AnalysisAllCategoriesRoute() {
 
   if (data.error && !data.accounts.length) {
     return (
-      <Screen edges={['top', 'left', 'right', 'bottom']}>
+      <Screen edges={['left', 'right', 'bottom']}>
         <View style={styles.centered}>
           <EmptyState
             icon="alert-circle-outline"
@@ -67,23 +75,12 @@ export default function AnalysisAllCategoriesRoute() {
   }
 
   return (
-    <Screen edges={['top', 'left', 'right', 'bottom']}>
-      <AnalysisChrome
-        grain={state.grain}
-        accountName={state.accountName}
-        accountNames={accountNames}
-        flow={state.flow}
-        showFlow
-        newestPeriodLabel={period0?.label ?? '—'}
-        windowRangeLabel={analysis.windowRangeLabel}
-        periodOffset={state.periodOffset}
-        canStepBack={analysis.canStepPeriodBack}
-        canStepForward={analysis.canStepPeriodForward}
-        onGrainChange={analysis.setGrain}
-        onAccountChange={(name) => analysis.setAccount(name, data.accounts)}
-        onFlowChange={analysis.setFlow}
-        onStepPeriod={analysis.stepPeriodOffset}
-        onResetPeriod={analysis.resetPeriodOffset}
+    // Stack header owns top inset — same as AnalysisStackScreen reports.
+    // Do not include `top` here or the period chrome sits too far down.
+    <Screen edges={['left', 'right', 'bottom']}>
+      <AnalysisScopeChrome
+        analysis={analysis}
+        {...analysisScopeChromeFlags('hub')}
       />
       <ScrollView
         style={styles.flex}
@@ -101,9 +98,22 @@ export default function AnalysisAllCategoriesRoute() {
           flow={state.flow}
           currencySymbol={data.currencySymbol}
           amountDisplayFormat={data.amountDisplayFormat}
-          emptyText={`No ${flowLabel} categories in this period.`}
+          emptyText={`No ${flowLabel} categories in this period. Change the period or account, or add transactions.`}
+          onSubcategoryPress={hubSheet.openSubcategory}
         />
       </ScrollView>
+
+      <AnalysisTransactionSheet
+        visible={hubSheet.sheet.visible}
+        title={hubSheet.sheet.title}
+        subtitle={hubSheet.sheet.subtitle}
+        currencySymbol={hubSheet.currencySymbol}
+        amountDisplayFormat={hubSheet.amountDisplayFormat}
+        dateDisplayFormat={hubSheet.dateDisplayFormat}
+        transactions={hubSheet.sheet.transactions}
+        onClose={hubSheet.closeSheet}
+        onPressTransaction={hubSheet.openTransaction}
+      />
     </Screen>
   );
 }

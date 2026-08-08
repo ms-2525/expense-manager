@@ -1,6 +1,7 @@
 /**
  * Add / Edit transaction form (PRD §10.4b / §28 · Option A hero layout).
- * Layout only — conversion via buildTransactionInput; storage via parent.
+ * Shell only — sections/hooks extracted (R4); conversion via buildTransactionInput;
+ * storage via parent.
  */
 
 import { useNavigation, useRouter, type Href } from 'expo-router';
@@ -8,43 +9,28 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
   type MutableRefObject,
 } from 'react';
-import { Keyboard, Text, View } from 'react-native';
+import { Keyboard, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   formatHmForDisplay,
   formatIsoForDisplay,
-  nowLocalTimeHm,
-  todayIsoLocal,
   type DateDisplayFormat,
   type TimeDisplayFormat,
   DEFAULT_DATE_DISPLAY_FORMAT,
   DEFAULT_TIME_DISPLAY_FORMAT,
 } from '@/domain/dates';
-import {
-  filterMastersForScope,
-  resolveMasterOwnerAccountId,
-  type MasterScope,
-  type MasterType,
-} from '@/domain/masters';
+import type { MasterScope } from '@/domain/masters';
 import {
   DEFAULT_AMOUNT_DISPLAY_FORMAT,
   formatAmountFieldDisplay,
-  formatBpAsPercent,
-  formatPercentLabel,
-  formatSignedCashback,
-  minorToAmountInput,
   parseAmountToMinor,
-  parsePercentToBp,
-  signedCashbackAmountMinor,
   type AmountDisplayFormat,
 } from '@/domain/money';
-import { transactionPrimaryAmountMinor } from '@/domain/transactions';
 import type {
   Account,
   CashbackRate,
@@ -61,21 +47,7 @@ import {
   attachmentDraftFingerprint,
   type AttachmentDraftItem,
 } from '@/domain/attachments';
-import { AmountCalculator } from '@/ui/components/AmountCalculator';
-import { AppPressable } from '@/ui/components/AppPressable';
-import {
-  AttachmentFormSection,
-} from '@/ui/attachments/AttachmentFormSection';
-import { AttachmentFullscreen } from '@/ui/attachments/AttachmentFullscreen';
-import {
-  buildTransactionInput,
-  payeeLabelForType,
-  type TransactionFormValues,
-} from '@/ui/components/buildTransactionInput';
-import { DateField } from '@/ui/components/DateField';
-import { RelativeDayHint } from '@/ui/components/RelativeDayHint';
 import { resolveAccountEmoji } from '@/ui/components/EmojiIcon';
-import { FieldLabel } from '@/ui/components/FieldLabel';
 import {
   FormFooter,
   formFooterScrollClearance,
@@ -85,50 +57,53 @@ import {
   MANAGE_PATH,
   manageHref,
 } from '@/ui/components/masterManagePaths';
-import { MultiSelectPillRow } from '@/ui/components/MultiSelectPillRow';
-import { RemarksField } from '@/ui/components/RemarksField';
-import { SelectField, type SelectOption } from '@/ui/components/SelectField';
-import { TimeField } from '@/ui/components/TimeField';
 import {
-  TransactionFieldGroup,
+  buildTransactionInput,
+  payeeLabelForType,
+  type TransactionFormValues,
+} from '@/ui/components/buildTransactionInput';
+import { RelativeDayHint } from '@/ui/components/RelativeDayHint';
+import { TransactionFormCategoryPair } from '@/ui/components/TransactionFormCategoryPair';
+import { TransactionFormHeroSheets } from '@/ui/components/TransactionFormHeroSheets';
+import { TransactionFormMetaSection } from '@/ui/components/TransactionFormMetaSection';
+import { TransactionFormOverlays } from '@/ui/components/TransactionFormOverlays';
+import { TransactionFormSecondaryFields } from '@/ui/components/TransactionFormSecondaryFields';
+import { TransactionFormTypeChips } from '@/ui/components/TransactionFormTypeChips';
+import {
   TransactionFormHero,
-  TransactionLinkCta,
-  TransactionReconciledRow,
-  TransactionSmsBlock,
   TransactionTypeHeaderWash,
 } from '@/ui/components/transactionFormChrome';
-import { TransactionLinkField } from '@/ui/components/TransactionLinkField';
-import { UnsavedChangesDialog } from '@/ui/components/UnsavedChangesDialog';
-import { WarningDialog } from '@/ui/components/WarningDialog';
-import { resolveMasterEmoji } from '@/ui/emoji/masterEmoji';
+import {
+  categoryHasSubcategories,
+  DEFAULT_MASTER_SCOPES,
+  isTransactionFormDirty,
+  linkExcludeTransactionId as resolveLinkExcludeId,
+  nextValuesForDefaultAccountSeed,
+  nextValuesForLinkedOriginal,
+  shouldShowLinkCta,
+} from '@/ui/components/transactionFormDerived';
+import { transactionFormLayoutStyles as styles } from '@/ui/components/transactionFormLayoutStyles';
+import {
+  applyTransactionFormPatch,
+  type MasterScopeMap,
+} from '@/ui/components/transactionFormPatch';
+import { seedFormValues } from '@/ui/components/transactionFormSeed';
+import { useTransactionFormOptions } from '@/ui/components/useTransactionFormOptions';
 import { afterOverlayExit } from '@/ui/motion';
 import { leaveAfterMutation } from '@/ui/navigation/leaveAfterMutation';
 import { setTransactionLinkPickListener } from '@/ui/navigation/transactionLinkPick';
-import { snapshotsEqual } from '@/ui/navigation/snapshotsEqual';
 import {
   useUnsavedLeaveGuard,
   type UnsavedLeaveGuardApi,
 } from '@/ui/navigation/useUnsavedLeaveGuard';
 import { useGuidedTransactionEntry } from '@/ui/hooks/useGuidedTransactionEntry';
 import { transactionPrimaryAmountColorRole } from '@/ui/presentation';
-import { formatTransactionLinkLabel } from '@/ui/presentation/transactionLinkLabels';
 import type { GuidedEntryMode } from '@/ui/components/transactionGuidedEntry';
-import { colors, moneyFlow } from '@/ui/theme/tokens';
+import { colors } from '@/ui/theme/tokens';
 
 export type { TransactionFormValues } from '@/ui/components/buildTransactionInput';
 export { buildTransactionInput } from '@/ui/components/buildTransactionInput';
-
-
-const DEFAULT_SCOPES: Record<MasterType, MasterScope> = {
-  category: 'global',
-  subcategory: 'global',
-  payment_mode: 'global',
-  tag: 'global',
-  payee: 'global',
-  cashback_rate: 'global',
-};
-
-export type MasterScopeMap = Record<MasterType, MasterScope>;
+export type { MasterScopeMap } from '@/ui/components/transactionFormPatch';
 
 type TransactionFormProps = {
   initial?: Transaction | null;
@@ -183,148 +158,6 @@ type TransactionFormProps = {
   initialAttachmentDraft?: import('@/domain/attachments').AttachmentDraftItem[];
 };
 
-function primaryAccountId(tx: Transaction): string | null {
-  if (tx.type === 'income') return tx.inflowAccountId;
-  return tx.outflowAccountId;
-}
-
-function amountFromTx(
-  tx: Transaction,
-  format: AmountDisplayFormat,
-): string {
-  let minor = 0;
-  if (tx.type === 'income') minor = tx.incomeAmountMinor;
-  else if (tx.type === 'expense') minor = tx.expenseAmountMinor;
-  else minor = tx.transferAmountMinor;
-  return minorToAmountInput(minor, format);
-}
-
-function fromTransaction(
-  tx: Transaction,
-  format: AmountDisplayFormat,
-  linkedOriginal?: Transaction | null,
-  dateFormat?: DateDisplayFormat,
-  currency?: string,
-): TransactionFormValues {
-  const bp = tx.cashbackPercentBp ?? 0;
-  const cashbackPercent = bp === 0 ? '' : formatBpAsPercent(bp);
-  const linkedTransactionLabel =
-    tx.linkedTransactionId &&
-    linkedOriginal &&
-    dateFormat &&
-    currency
-      ? formatTransactionLinkLabel(
-          {
-            displayId: linkedOriginal.displayId,
-            transactionDate: linkedOriginal.transactionDate,
-            amountMinor: transactionPrimaryAmountMinor(linkedOriginal),
-            remarks: linkedOriginal.remarks,
-          },
-          currency,
-          format,
-          dateFormat,
-        )
-      : null;
-  return {
-    type: tx.type,
-    accountId: primaryAccountId(tx),
-    transferToAccountId: tx.type === 'transfer' ? tx.inflowAccountId : null,
-    categoryId: tx.categoryId,
-    subcategoryId: tx.subcategoryId,
-    amount: amountFromTx(tx, format),
-    transactionDate: tx.transactionDate,
-    transactionTime: tx.transactionTime,
-    paymentModeId: tx.paymentModeId,
-    payeeId: tx.payeeId,
-    tagIds: [...tx.tagIds],
-    remarks: tx.remarks ?? '',
-    cashbackPercent,
-    linkedTransactionId: tx.linkedTransactionId,
-    linkedTransactionLabel,
-    isReconciled: tx.isReconciled,
-  };
-}
-
-function seedFormValues(
-  initial: Transaction | null | undefined,
-  defaultAccountId: string | null,
-  linkedOriginal: Transaction | null | undefined,
-  amountDisplayFormat: AmountDisplayFormat,
-  dateDisplayFormat: DateDisplayFormat,
-  currencySymbol: string,
-  initialAmountBlank = false,
-): TransactionFormValues {
-  if (initial) {
-    const values = fromTransaction(
-      initial,
-      amountDisplayFormat,
-      linkedOriginal,
-      dateDisplayFormat,
-      currencySymbol,
-    );
-    if (initialAmountBlank) {
-      return { ...values, amount: '' };
-    }
-    return values;
-  }
-  const base = emptyValues(defaultAccountId);
-  if (!linkedOriginal) return base;
-  return {
-    ...base,
-    type: 'expense',
-    linkedTransactionId: linkedOriginal.id,
-    linkedTransactionLabel: formatTransactionLinkLabel(
-      {
-        displayId: linkedOriginal.displayId,
-        transactionDate: linkedOriginal.transactionDate,
-        amountMinor: transactionPrimaryAmountMinor(linkedOriginal),
-        remarks: linkedOriginal.remarks,
-      },
-      currencySymbol,
-      amountDisplayFormat,
-      dateDisplayFormat,
-    ),
-    accountId: linkedOriginal.outflowAccountId ?? defaultAccountId,
-  };
-}
-
-function emptyValues(defaultAccountId: string | null): TransactionFormValues {
-  return {
-    type: 'expense',
-    accountId: defaultAccountId,
-    transferToAccountId: null,
-    categoryId: null,
-    subcategoryId: null,
-    amount: '',
-    transactionDate: todayIsoLocal(),
-    /** Default now so same-day ordering is meaningful; user can clear. */
-    transactionTime: nowLocalTimeHm(),
-    paymentModeId: null,
-    payeeId: null,
-    tagIds: [],
-    remarks: '',
-    cashbackPercent: '',
-    linkedTransactionId: null,
-    linkedTransactionLabel: null,
-    isReconciled: false,
-  };
-}
-
-function masterOptionLabel(icon: string | null | undefined, name: string): string {
-  const emoji = resolveMasterEmoji(icon);
-  return emoji ? `${emoji} ${name}` : name;
-}
-
-function accountOptionLabel(account: Account): string {
-  return `${resolveAccountEmoji(account.icon, account.type)} ${account.name}`;
-}
-
-const TYPE_OPTIONS: { key: TransactionType; label: string }[] = [
-  { key: 'expense', label: 'Expense' },
-  { key: 'income', label: 'Income' },
-  { key: 'transfer', label: 'Transfer' },
-];
-
 export function TransactionForm({
   initial,
   defaultAccountId = null,
@@ -335,7 +168,7 @@ export function TransactionForm({
   payees,
   tags,
   cashbackRates = [],
-  masterScopes = DEFAULT_SCOPES,
+  masterScopes = DEFAULT_MASTER_SCOPES,
   submitLabel,
   saving,
   error,
@@ -408,10 +241,12 @@ export function TransactionForm({
     [],
   );
 
-  const isDirty =
-    !snapshotsEqual(values, baselineRef.current) ||
-    attachmentDraftFingerprint(attachmentDraft) !==
-      attachmentBaselineRef.current;
+  const isDirty = isTransactionFormDirty(
+    values,
+    baselineRef.current,
+    attachmentDraft,
+    attachmentBaselineRef.current,
+  );
   const leave = useUnsavedLeaveGuard({
     isDirty,
     enabled: true,
@@ -420,34 +255,15 @@ export function TransactionForm({
   useEffect(() => {
     if (!linkedOriginal) return;
     setValues((prev) => {
-      const label = formatTransactionLinkLabel(
-        {
-          displayId: linkedOriginal.displayId,
-          transactionDate: linkedOriginal.transactionDate,
-          amountMinor: transactionPrimaryAmountMinor(linkedOriginal),
-          remarks: linkedOriginal.remarks,
-        },
+      const next = nextValuesForLinkedOriginal(
+        prev,
+        linkedOriginal,
+        initial,
         currencySymbol,
         amountDisplayFormat,
         dateDisplayFormat,
       );
-      if (
-        prev.linkedTransactionId === linkedOriginal.id &&
-        prev.linkedTransactionLabel === label
-      ) {
-        return prev;
-      }
-      if (initial?.linkedTransactionId === linkedOriginal.id) {
-        return { ...prev, linkedTransactionLabel: label };
-      }
-      if (initial) return prev;
-      return {
-        ...prev,
-        type: 'expense',
-        linkedTransactionId: linkedOriginal.id,
-        linkedTransactionLabel: label,
-        accountId: prev.accountId ?? linkedOriginal.outflowAccountId ?? null,
-      };
+      return next ?? prev;
     });
   }, [
     linkedOriginal,
@@ -460,48 +276,46 @@ export function TransactionForm({
   // Seed account once when masters load for new form.
   useEffect(() => {
     if (initial) return;
-    if (values.accountId == null && defaultAccountId) {
-      setValues((prev) => {
-        const next = { ...prev, accountId: defaultAccountId };
-        baselineRef.current = next;
-        return next;
-      });
-    }
+    if (values.accountId != null || !defaultAccountId) return;
+    setValues((prev) => {
+      const next = nextValuesForDefaultAccountSeed(
+        prev,
+        initial,
+        defaultAccountId,
+      );
+      if (!next) return prev;
+      baselineRef.current = next;
+      return next;
+    });
   }, [defaultAccountId, initial, values.accountId]);
 
-  /** Owning account for Account-wise master lists (§12.8). */
-  const masterOwnerAccountId = useMemo(() => {
-    const outflow =
-      values.type === 'income' ? null : values.accountId;
-    const inflow =
-      values.type === 'income'
-        ? values.accountId
-        : values.type === 'transfer'
-          ? values.transferToAccountId
-          : null;
-    return resolveMasterOwnerAccountId(values.type, outflow, inflow);
-  }, [values.type, values.accountId, values.transferToAccountId]);
-
-  const scopedCategories = useMemo(
-    () =>
-      filterMastersForScope(
-        categories,
-        masterScopes.category,
-        masterOwnerAccountId,
-      ),
-    [categories, masterScopes.category, masterOwnerAccountId],
-  );
-  // Category G→AW clones subs with account_id; treat as Account-wise for pickers.
-  const subScope: MasterScope =
-    masterScopes.category === 'account_wise' ||
-    masterScopes.subcategory === 'account_wise'
-      ? 'account_wise'
-      : 'global';
-  const scopedSubs = useMemo(
-    () =>
-      filterMastersForScope(subcategories, subScope, masterOwnerAccountId),
-    [subcategories, subScope, masterOwnerAccountId],
-  );
+  const {
+    masterOwnerAccountId,
+    scopedSubs,
+    categoryOptions,
+    subOptions,
+    accountOptions,
+    transferToOptions,
+    modeOptions,
+    payeeOptions,
+    tagOptions,
+    cashbackSelectOptions,
+    cashbackAccent,
+    flow,
+    tint,
+  } = useTransactionFormOptions({
+    values,
+    accounts,
+    categories,
+    subcategories,
+    paymentModes,
+    payees,
+    tags,
+    cashbackRates,
+    masterScopes,
+    amountDisplayFormat,
+    currencySymbol,
+  });
 
   const guided = useGuidedTransactionEntry({
     mode: guidedEntry,
@@ -517,169 +331,8 @@ export function TransactionForm({
       };
     },
     categoryHasSubs: (categoryId) =>
-      Boolean(
-        categoryId && scopedSubs.some((s) => s.categoryId === categoryId),
-      ),
+      categoryHasSubcategories(scopedSubs, categoryId),
   });
-
-  const scopedModes = useMemo(
-    () =>
-      filterMastersForScope(
-        paymentModes,
-        masterScopes.payment_mode,
-        masterOwnerAccountId,
-      ),
-    [paymentModes, masterScopes.payment_mode, masterOwnerAccountId],
-  );
-  const scopedPayees = useMemo(
-    () =>
-      filterMastersForScope(
-        payees,
-        masterScopes.payee,
-        masterOwnerAccountId,
-      ),
-    [payees, masterScopes.payee, masterOwnerAccountId],
-  );
-  const scopedTags = useMemo(
-    () =>
-      filterMastersForScope(tags, masterScopes.tag, masterOwnerAccountId),
-    [tags, masterScopes.tag, masterOwnerAccountId],
-  );
-  const scopedCashback = useMemo(
-    () =>
-      filterMastersForScope(
-        cashbackRates,
-        masterScopes.cashback_rate,
-        masterOwnerAccountId,
-      ),
-    [cashbackRates, masterScopes.cashback_rate, masterOwnerAccountId],
-  );
-
-  const kindForCategories =
-    values.type === 'transfer' ? null : values.type;
-
-  const categoryOptions: SelectOption[] = useMemo(() => {
-    if (!kindForCategories) return [];
-    return scopedCategories
-      .filter((c) => c.kind === kindForCategories)
-      .map((c) => ({
-        value: c.id,
-        label: masterOptionLabel(c.icon, c.name),
-      }));
-  }, [scopedCategories, kindForCategories]);
-
-  const subOptions: SelectOption[] = useMemo(() => {
-    if (!values.categoryId) return [];
-    return scopedSubs
-      .filter((s) => s.categoryId === values.categoryId)
-      .map((s) => ({
-        value: s.id,
-        label: masterOptionLabel(s.icon, s.name),
-      }));
-  }, [scopedSubs, values.categoryId]);
-
-  const accountOptions: SelectOption[] = useMemo(
-    () =>
-      accounts.map((a) => ({
-        value: a.id,
-        label: accountOptionLabel(a),
-      })),
-    [accounts],
-  );
-
-  /** Transfer To: hide From account so user cannot pick same account. */
-  const transferToOptions: SelectOption[] = useMemo(
-    () => accountOptions.filter((o) => o.value !== values.accountId),
-    [accountOptions, values.accountId],
-  );
-
-  const modeOptions: SelectOption[] = useMemo(
-    () =>
-      scopedModes.map((m) => ({
-        value: m.id,
-        label: masterOptionLabel(m.icon, m.name),
-      })),
-    [scopedModes],
-  );
-
-  const payeeOptions: SelectOption[] = useMemo(
-    () =>
-      scopedPayees.map((p) => ({
-        value: p.id,
-        label: masterOptionLabel(p.icon, p.name),
-      })),
-    [scopedPayees],
-  );
-
-  const tagOptions = useMemo(
-    () => scopedTags.map((t) => ({ value: t.id, label: t.name })),
-    [scopedTags],
-  );
-
-  const cashbackRateOptions = useMemo(
-    () =>
-      scopedCashback.map((r) => ({
-        value: formatBpAsPercent(r.percentBp),
-        label: formatPercentLabel(r.percentBp),
-      })),
-    [scopedCashback],
-  );
-
-  /**
-   * Live cashback ₹ from amount × % (display only).
-   * Expense: same sign as amount; income: flipped (shows − on normal income).
-   * Always rendered with an explicit + or −.
-   */
-  const liveCashback = useMemo(() => {
-    try {
-      const amountMinor = values.amount.trim()
-        ? parseAmountToMinor(values.amount, amountDisplayFormat)
-        : 0;
-      const bp = parsePercentToBp(values.cashbackPercent);
-      if (bp === 0 || amountMinor === 0) return null;
-      const minor = signedCashbackAmountMinor(amountMinor, bp, values.type);
-      if (minor === 0) return null;
-      return formatSignedCashback(minor, currencySymbol, amountDisplayFormat);
-    } catch {
-      return null;
-    }
-  }, [
-    values.amount,
-    values.cashbackPercent,
-    values.type,
-    amountDisplayFormat,
-    currencySymbol,
-  ]);
-
-  /** Percent labels only — signed amount is coloured via SelectField valueAccent. */
-  const cashbackSelectOptions = useMemo(() => {
-    const opts = [...cashbackRateOptions];
-    const current = values.cashbackPercent.trim();
-    if (current && !opts.some((o) => o.value === current)) {
-      opts.unshift({
-        value: current,
-        label: current.includes('%') ? current : `${current}%`,
-      });
-    }
-    return opts;
-  }, [cashbackRateOptions, values.cashbackPercent]);
-
-  const cashbackAccent = liveCashback
-    ? {
-        text: liveCashback.text,
-        color: liveCashback.positive
-          ? colors.moneyPositive
-          : colors.moneyNegative,
-      }
-    : undefined;
-
-  const flow =
-    values.type === 'income'
-      ? moneyFlow.income
-      : values.type === 'expense'
-        ? moneyFlow.expense
-        : moneyFlow.transfer;
-  const tint = flow.screenTint;
 
   useLayoutEffect(() => {
     navigation.setOptions({
@@ -701,9 +354,7 @@ export function TransactionForm({
     patch({ categoryId });
     cancelSubOpenRef.current?.();
     cancelSubOpenRef.current = null;
-    const hasSubs = Boolean(
-      categoryId && scopedSubs.some((s) => s.categoryId === categoryId),
-    );
+    const hasSubs = categoryHasSubcategories(scopedSubs, categoryId);
     const { openSubcategory } = guided.afterCategoryPicked(hasSubs);
     if (!openSubcategory) return;
     // Wait for category sheet exit so two overlay Modals do not animate at once.
@@ -715,65 +366,17 @@ export function TransactionForm({
   }
 
   function patch(partial: Partial<TransactionFormValues>) {
-    setValues((prev) => {
-      const next = { ...prev, ...partial };
-
-      // Type change: clear category/sub when switching income↔expense/transfer.
-      if (partial.type != null && partial.type !== prev.type) {
-        next.categoryId = null;
-        next.subcategoryId = null;
-        if (partial.type !== 'transfer') {
-          next.transferToAccountId = null;
-        }
-      }
-
-      // Category change: clear subcategory if parent no longer matches.
-      if (
-        partial.categoryId !== undefined &&
-        partial.categoryId !== prev.categoryId
-      ) {
-        if (next.subcategoryId) {
-          const sub = subcategories.find((s) => s.id === next.subcategoryId);
-          if (!sub || sub.categoryId !== next.categoryId) {
-            next.subcategoryId = null;
-          }
-        }
-      }
-
-      // If From account changes and To matched old From, clear To.
-      if (
-        partial.accountId !== undefined &&
-        partial.accountId !== prev.accountId &&
-        next.transferToAccountId != null &&
-        next.transferToAccountId === partial.accountId
-      ) {
-        next.transferToAccountId = null;
-      }
-
-      // Account-wise masters: account change invalidates previous account's picks.
-      if (
-        partial.accountId !== undefined &&
-        partial.accountId !== prev.accountId
-      ) {
-        const anyAccountWise = Object.values(masterScopes).some(
-          (s) => s === 'account_wise',
-        );
-        if (anyAccountWise) {
-          next.categoryId = null;
-          next.subcategoryId = null;
-          next.paymentModeId = null;
-          next.payeeId = null;
-          next.tagIds = [];
-        }
-      }
-
-      return next;
-    });
+    setValues((prev) =>
+      applyTransactionFormPatch(prev, partial, {
+        subcategories,
+        masterScopes,
+      }),
+    );
     setLocalError(null);
   }
 
   // Add-mode Link CTA (when unlinked) — TransactionLinkField registers when shown.
-  const showLinkCta = initial == null && values.linkedTransactionId == null;
+  const showLinkCta = shouldShowLinkCta(initial, values.linkedTransactionId);
   useEffect(() => {
     if (!showLinkCta) return;
     setTransactionLinkPickListener((pick) => {
@@ -888,8 +491,7 @@ export function TransactionForm({
    * edited is excluded (cannot link a transaction to itself). Copy seeds clear
    * id; empty / synthetic draft ids must not exclude anything real.
    */
-  const linkExcludeTransactionId =
-    initial?.id && !initial.id.includes(':') ? initial.id : null;
+  const linkExcludeTransactionId = resolveLinkExcludeId(initial);
 
   function openLinkSearch() {
     if (saving) return;
@@ -900,384 +502,209 @@ export function TransactionForm({
     router.push(`/transactions/search?${qs.toString()}` as Href);
   }
 
+  function handleDeleteAttachment(id: string) {
+    const current = attachmentDraftRef.current;
+    const item = current.find((d) => d.id === id);
+    if (!item) return;
+    if (item.origin === 'new') {
+      void import('@/storage/local/commitAttachmentDraft').then(
+        ({ discardAttachmentDraftTemps }) =>
+          discardAttachmentDraftTemps([item]),
+      );
+      handleAttachmentDraftChange(current.filter((d) => d.id !== id));
+      return;
+    }
+    handleAttachmentDraftChange(
+      current.map((d) =>
+        d.id === id ? { ...d, pendingRemove: true } : d,
+      ),
+    );
+  }
+
   return (
     <View style={styles.root}>
       {/* Type wash on body; footer stays solid navy. Header wash via stack options. */}
       <View style={styles.scrollHost} collapsable={false}>
-      <KeyboardAwareScroll
-        style={[styles.flex, { backgroundColor: tint }]}
-        contentContainerStyle={styles.scroll}
-        extraScrollHeight={footerScrollClearance}
-        keyboardShouldPersistTaps="handled"
-      >
-        {/* Type chips above hero */}
-        <View style={styles.typeRow}>
-          {TYPE_OPTIONS.map((opt) => {
-            const selected = values.type === opt.key;
-            const chipFlow =
-              opt.key === 'income'
-                ? moneyFlow.income
-                : opt.key === 'expense'
-                  ? moneyFlow.expense
-                  : moneyFlow.transfer;
-            return (
-              <AppPressable
-                key={opt.key}
-                accessibilityRole="button"
-                accessibilityState={{ selected }}
-                disabled={saving}
-                onPress={() => {
-                  patch({ type: opt.key });
-                  guided.completeStep('type', {
-                    type: opt.key,
-                    typeNeedsPick: false,
-                  });
-                }}
-                style={[
-                  styles.typeChip,
-                  selected && {
-                    backgroundColor: chipFlow.soft,
-                    borderColor: chipFlow.border,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.typeChipLabel,
-                    selected && { color: chipFlow.solid },
-                  ]}
-                >
-                  {opt.label}
-                </Text>
-              </AppPressable>
-            );
-          })}
-        </View>
-
-        <TransactionFormHero
-          borderColor={flow.border}
-          softWash={flow.soft}
-          accentSolid={flow.solid}
-          amountDisplay={amountFmt.text}
-          amountEmpty={amountFmt.empty}
-          amountColor={amountFigureColor}
-          currencySymbol={currencySymbol}
-          dateLabel={dateLabel}
-          dateLabelHint={
-            values.transactionDate ? (
-              <RelativeDayHint iso={values.transactionDate} />
-            ) : undefined
-          }
-          timeLabel={timeLabel}
-          accountLabel={accountLabel}
-          accountEmoji={accountEmoji}
-          showTransferTo={isTransfer}
-          transferToLabel={transferToLabel}
-          transferToEmoji={transferToEmoji}
-          editable={!saving}
-          onAmountPress={() => guided.setCalcOpen(true)}
-          onDatePress={() => setDateOpenRequestId((n) => n + 1)}
-          onTimePress={() => setTimeOpenRequestId((n) => n + 1)}
-          onAccountPress={guided.requestAccountOpen}
-          onTransferToPress={guided.requestTransferToOpen}
-          onAccountGearPress={() => openManage(MANAGE_PATH.accounts)}
-        />
-
-        {/* Hidden sheet hosts for hero cells + guided type picker */}
-        <View style={styles.hiddenHost} pointerEvents="none">
-          <SelectField
-            label="Type"
-            hideClosedField
-            openRequestId={guided.typeOpenRequestId}
-            options={TYPE_OPTIONS.map((o) => ({
-              value: o.key,
-              label: o.label,
-            }))}
+        <KeyboardAwareScroll
+          style={[styles.flex, { backgroundColor: tint }]}
+          contentContainerStyle={styles.scroll}
+          extraScrollHeight={footerScrollClearance}
+          keyboardShouldPersistTaps="handled"
+        >
+          <TransactionFormTypeChips
             value={values.type}
-            onChange={(next) => {
-              if (next == null) return;
-              const type = next as TransactionType;
+            disabled={saving}
+            onSelect={(type) => {
+              patch({ type });
+              guided.completeStep('type', {
+                type,
+                typeNeedsPick: false,
+              });
+            }}
+          />
+
+          <TransactionFormHero
+            borderColor={flow.border}
+            softWash={flow.soft}
+            accentSolid={flow.solid}
+            amountDisplay={amountFmt.text}
+            amountEmpty={amountFmt.empty}
+            amountColor={amountFigureColor}
+            currencySymbol={currencySymbol}
+            dateLabel={dateLabel}
+            dateLabelHint={
+              values.transactionDate ? (
+                <RelativeDayHint iso={values.transactionDate} />
+              ) : undefined
+            }
+            timeLabel={timeLabel}
+            accountLabel={accountLabel}
+            accountEmoji={accountEmoji}
+            showTransferTo={isTransfer}
+            transferToLabel={transferToLabel}
+            transferToEmoji={transferToEmoji}
+            editable={!saving}
+            onAmountPress={() => guided.setCalcOpen(true)}
+            onDatePress={() => setDateOpenRequestId((n) => n + 1)}
+            onTimePress={() => setTimeOpenRequestId((n) => n + 1)}
+            onAccountPress={guided.requestAccountOpen}
+            onTransferToPress={guided.requestTransferToOpen}
+            onAccountGearPress={() => openManage(MANAGE_PATH.accounts)}
+          />
+
+          <TransactionFormHeroSheets
+            type={values.type}
+            isTransfer={isTransfer}
+            saving={saving}
+            flow={flow}
+            dateDisplayFormat={dateDisplayFormat}
+            timeDisplayFormat={timeDisplayFormat}
+            transactionDate={values.transactionDate}
+            transactionTime={values.transactionTime}
+            accountId={values.accountId}
+            transferToAccountId={values.transferToAccountId}
+            accountOptions={accountOptions}
+            transferToOptions={transferToOptions}
+            typeOpenRequestId={guided.typeOpenRequestId}
+            dateOpenRequestId={dateOpenRequestId}
+            timeOpenRequestId={timeOpenRequestId}
+            accountOpenRequestId={guided.accountOpenRequestId}
+            transferToOpenRequestId={guided.transferToOpenRequestId}
+            onTypeChange={(type: TransactionType) => {
               patch({ type });
               guided.completeStep('type', { type, typeNeedsPick: false });
             }}
-            onDismissWithoutSelection={() => guided.dismissStep('type')}
-            placeholder="Type"
-            sheetTitle="What do you want to add?"
-            disabled={saving}
-            searchThreshold={99}
-          />
-          <DateField
-            label="Date"
-            required
-            hideClosedField
-            openRequestId={dateOpenRequestId}
-            valueIso={values.transactionDate}
-            dateDisplayFormat={dateDisplayFormat}
-            accentColor={flow.solid}
-            accentSoft={flow.soft}
-            editable={!saving}
-            onChangeIso={(transactionDate) => patch({ transactionDate })}
-          />
-          <TimeField
-            label="Time"
-            hideClosedField
-            openRequestId={timeOpenRequestId}
-            valueHm={values.transactionTime}
-            timeDisplayFormat={timeDisplayFormat}
-            accentColor={flow.solid}
-            accentSoft={flow.soft}
-            editable={!saving}
-            onChangeHm={(transactionTime) => patch({ transactionTime })}
-          />
-          <SelectField
-            label={isTransfer ? 'From account' : 'Account'}
-            hideClosedField
-            openRequestId={guided.accountOpenRequestId}
-            options={accountOptions}
-            value={values.accountId}
-            onChange={(accountId) => {
+            onTypeDismiss={() => guided.dismissStep('type')}
+            onDateChange={(transactionDate) => patch({ transactionDate })}
+            onTimeChange={(transactionTime) => patch({ transactionTime })}
+            onAccountChange={(accountId) => {
               patch({ accountId });
               guided.completeStep('account', { accountId });
             }}
-            onDismissWithoutSelection={() => guided.dismissStep('account')}
-            placeholder={isTransfer ? 'From account' : 'Select account'}
-            sheetTitle={isTransfer ? 'From account' : 'Choose account'}
-            disabled={saving}
-            searchThreshold={6}
-          />
-          <SelectField
-            label="To account"
-            hideClosedField
-            openRequestId={guided.transferToOpenRequestId}
-            options={transferToOptions}
-            value={values.transferToAccountId}
-            onChange={(transferToAccountId) => {
+            onAccountDismiss={() => guided.dismissStep('account')}
+            onTransferToChange={(transferToAccountId) => {
               patch({ transferToAccountId });
               guided.completeStep('transferTo', { transferToAccountId });
             }}
-            onDismissWithoutSelection={() => guided.dismissStep('transferTo')}
-            placeholder="To account"
-            sheetTitle="To account"
-            disabled={saving}
-            searchThreshold={6}
+            onTransferToDismiss={() => guided.dismissStep('transferTo')}
           />
-        </View>
 
-        {/* Category · Subcategory (income/expense only; transfer From/To live in hero) */}
-        {!isTransfer ? (
-          <TransactionFieldGroup>
-            <View style={styles.fieldBlock}>
-              <FieldLabel
-                label="Category"
-                pairLabel="Subcategory"
-                required
-                onGearPress={() =>
-                  openManage(MANAGE_PATH.categories, masterScopes.category)
-                }
-                gearAccessibilityLabel="Manage categories"
-              />
-              <View style={styles.pairChrome}>
-                <SelectField
-                  hideLabel
-                  embedded
-                  dense
-                  wrapValue
-                  options={categoryOptions}
-                  value={values.categoryId}
-                  onChange={onCategoryChange}
-                  onDismissWithoutSelection={() =>
-                    guided.dismissStep('category')
-                  }
-                  placeholder="Category"
-                  sheetTitle="Category"
-                  disabled={saving}
-                  searchThreshold={6}
-                  openRequestId={guided.categoryOpenRequestId}
-                />
-                <View style={styles.pairDivider} />
-                <SelectField
-                  hideLabel
-                  embedded
-                  dense
-                  wrapValue
-                  options={subOptions}
-                  value={values.subcategoryId}
-                  onChange={(subcategoryId) => {
-                    patch({ subcategoryId });
-                    guided.completeStep('subcategory', { subcategoryId });
-                  }}
-                  onDismissWithoutSelection={() =>
-                    guided.dismissStep('subcategory')
-                  }
-                  placeholder="Subcategory"
-                  allowNone
-                  noneLabel="None"
-                  sheetTitle="Subcategory"
-                  disabled={subDisabled}
-                  searchThreshold={6}
-                  openRequestId={guided.subOpenRequestId}
-                />
-              </View>
-            </View>
-          </TransactionFieldGroup>
-        ) : null}
-
-        <TransactionFieldGroup>
-          <RemarksField
-            label="Remarks"
-            value={values.remarks}
-            onChangeText={(remarks) => patch({ remarks })}
-            accountId={values.accountId}
-            categoryId={isTransfer ? null : values.categoryId}
-            placeholder="Notes…"
-            editable={!saving}
-            containerStyle={{ marginBottom: 0 }}
-          />
-        </TransactionFieldGroup>
-
-        <TransactionFieldGroup>
-          <SelectField
-            label="Payment mode"
-            dense
-            wrapValue
-            options={modeOptions}
-            value={values.paymentModeId}
-            onChange={(paymentModeId) => patch({ paymentModeId })}
-            allowNone
-            noneLabel="None"
-            sheetTitle="Payment mode"
-            disabled={saving}
-            searchThreshold={6}
-            onGearPress={() =>
-              openManage(MANAGE_PATH.paymentModes, masterScopes.payment_mode)
-            }
-            gearAccessibilityLabel="Manage payment modes"
-          />
-          <SelectField
-            label={payeeFieldLabel}
-            dense
-            wrapValue
-            options={payeeOptions}
-            value={values.payeeId}
-            onChange={(payeeId) => patch({ payeeId })}
-            allowNone
-            noneLabel="None"
-            sheetTitle="Payee"
-            disabled={saving}
-            searchThreshold={6}
-            onGearPress={() =>
-              openManage(MANAGE_PATH.payees, masterScopes.payee)
-            }
-            gearAccessibilityLabel="Manage payees"
-          />
-          <MultiSelectPillRow
-            label="Tags"
-            presentation="chips"
-            dense
-            options={tagOptions}
-            values={values.tagIds}
-            onChange={(tagIds) => patch({ tagIds })}
-            disabled={saving}
-            sheetTitle="Tags"
-            chooseLabel="Choose tags"
-            accentColor={flow.solid}
-            accentSoft={flow.soft}
-            onGearPress={() => openManage(MANAGE_PATH.tags, masterScopes.tag)}
-            gearAccessibilityLabel="Manage tags"
-          />
-        </TransactionFieldGroup>
-
-        <TransactionFieldGroup>
           {!isTransfer ? (
-            <SelectField
-              label="Cashback %"
-              dense
-              wrapValue
-              options={cashbackSelectOptions}
-              value={
-                values.cashbackPercent.trim()
-                  ? values.cashbackPercent.trim()
-                  : null
+            <TransactionFormCategoryPair
+              categoryOptions={categoryOptions}
+              subOptions={subOptions}
+              categoryId={values.categoryId}
+              subcategoryId={values.subcategoryId}
+              saving={saving}
+              subDisabled={subDisabled}
+              categoryOpenRequestId={guided.categoryOpenRequestId}
+              subOpenRequestId={guided.subOpenRequestId}
+              onCategoryChange={onCategoryChange}
+              onCategoryDismiss={() => guided.dismissStep('category')}
+              onSubcategoryChange={(subcategoryId) => {
+                patch({ subcategoryId });
+                guided.completeStep('subcategory', { subcategoryId });
+              }}
+              onSubcategoryDismiss={() => guided.dismissStep('subcategory')}
+              onManageCategories={() =>
+                openManage(MANAGE_PATH.categories, masterScopes.category)
               }
-              onChange={(next) => patch({ cashbackPercent: next ?? '' })}
-              allowNone
-              noneLabel="None"
-              placeholder="None"
-              sheetTitle="Cashback %"
-              disabled={saving}
-              searchThreshold={6}
-              valueAccent={cashbackAccent}
-              onGearPress={() =>
-                openManage(
-                  MANAGE_PATH.cashbackRates,
-                  masterScopes.cashback_rate,
-                )
-              }
-              gearAccessibilityLabel="Manage cashback rates"
             />
           ) : null}
 
-          {showLinkCta ? (
-            <TransactionLinkCta
-              onPress={openLinkSearch}
-              disabled={saving}
-            />
-          ) : (
-            <TransactionLinkField
-              dense
-              linkedTransactionId={values.linkedTransactionId}
-              linkedTransactionLabel={values.linkedTransactionLabel}
-              onChange={(id, label) =>
-                patch({
-                  linkedTransactionId: id,
-                  linkedTransactionLabel: label,
-                })
-              }
-              onOpenLinked={
-                values.linkedTransactionId
-                  ? () =>
-                      router.push(
-                        `/transactions/${values.linkedTransactionId}` as Href,
-                      )
-                  : undefined
-              }
-              excludeTransactionId={linkExcludeTransactionId}
-              disabled={saving}
-              currencySymbol={currencySymbol}
-              dateDisplayFormat={dateDisplayFormat}
-              amountDisplayFormat={amountDisplayFormat}
-            />
-          )}
-
-          <AttachmentFormSection
-            dense
-            draft={attachmentDraft}
-            onChange={handleAttachmentDraftChange}
-            disabled={saving}
-            onError={(message) => setLocalError(message)}
-            onOpenItem={(item) => setViewerItem(item)}
-            committedRef={attachmentsCommittedRef}
+          <TransactionFormSecondaryFields
+            remarks={values.remarks}
+            accountId={values.accountId}
+            categoryId={values.categoryId}
+            isTransfer={isTransfer}
+            saving={saving}
+            paymentModeId={values.paymentModeId}
+            payeeId={values.payeeId}
+            tagIds={values.tagIds}
+            modeOptions={modeOptions}
+            payeeOptions={payeeOptions}
+            tagOptions={tagOptions}
+            payeeFieldLabel={payeeFieldLabel}
+            flow={flow}
+            onRemarksChange={(remarks) => patch({ remarks })}
+            onPaymentModeChange={(paymentModeId) => patch({ paymentModeId })}
+            onPayeeChange={(payeeId) => patch({ payeeId })}
+            onTagsChange={(tagIds) => patch({ tagIds })}
+            onManagePaymentModes={() =>
+              openManage(MANAGE_PATH.paymentModes, masterScopes.payment_mode)
+            }
+            onManagePayees={() =>
+              openManage(MANAGE_PATH.payees, masterScopes.payee)
+            }
+            onManageTags={() => openManage(MANAGE_PATH.tags, masterScopes.tag)}
           />
-        </TransactionFieldGroup>
 
-        {attachedSmsBody ? (
-          <TransactionFieldGroup>
-            <TransactionSmsBlock
-              body={attachedSmsBody}
-              showRemove={!!onRemoveSms}
-              onRemove={onRemoveSms}
-            />
-          </TransactionFieldGroup>
-        ) : null}
-
-        <TransactionFieldGroup>
-          <TransactionReconciledRow
-            value={values.isReconciled}
-            readOnly={saving}
-            onChange={(isReconciled) => patch({ isReconciled })}
+          <TransactionFormMetaSection
+            isTransfer={isTransfer}
+            saving={saving}
+            cashbackPercent={values.cashbackPercent}
+            cashbackSelectOptions={cashbackSelectOptions}
+            cashbackAccent={cashbackAccent}
+            showLinkCta={showLinkCta}
+            linkedTransactionId={values.linkedTransactionId}
+            linkedTransactionLabel={values.linkedTransactionLabel}
+            linkExcludeTransactionId={linkExcludeTransactionId}
+            currencySymbol={currencySymbol}
+            dateDisplayFormat={dateDisplayFormat}
+            amountDisplayFormat={amountDisplayFormat}
+            attachmentDraft={attachmentDraft}
+            attachmentsCommittedRef={attachmentsCommittedRef}
+            attachedSmsBody={attachedSmsBody}
+            onRemoveSms={onRemoveSms}
+            isReconciled={values.isReconciled}
+            onCashbackChange={(cashbackPercent) => patch({ cashbackPercent })}
+            onManageCashback={() =>
+              openManage(
+                MANAGE_PATH.cashbackRates,
+                masterScopes.cashback_rate,
+              )
+            }
+            onOpenLinkSearch={openLinkSearch}
+            onLinkChange={(id, label) =>
+              patch({
+                linkedTransactionId: id,
+                linkedTransactionLabel: label,
+              })
+            }
+            onOpenLinked={
+              values.linkedTransactionId
+                ? () =>
+                    router.push(
+                      `/transactions/${values.linkedTransactionId}` as Href,
+                    )
+                : undefined
+            }
+            onAttachmentDraftChange={handleAttachmentDraftChange}
+            onAttachmentError={(message) => setLocalError(message)}
+            onOpenAttachmentItem={(item) => setViewerItem(item)}
+            onReconciledChange={(isReconciled) => patch({ isReconciled })}
           />
-        </TransactionFieldGroup>
-      </KeyboardAwareScroll>
+        </KeyboardAwareScroll>
       </View>
 
       {/* Shared form footer; solid so type wash stays out of the bar */}
@@ -1291,79 +718,29 @@ export function TransactionForm({
         deleting={deleting}
       />
 
-      <WarningDialog
-        visible={displayError != null}
-        mode="notice"
-        tone="danger"
-        title={localError != null ? 'Check your details' : 'Could not complete'}
-        message={displayError ?? ''}
-        onCancel={dismissError}
-      />
-
-      <WarningDialog
-        visible={postSaveWarning != null}
-        mode="notice"
-        tone="warning"
-        title="Transaction saved"
-        message={postSaveWarning ?? ''}
-        onCancel={finishAfterPostSaveWarning}
-      />
-
-      <UnsavedChangesDialog
-        visible={leave.dialogVisible}
-        onKeepEditing={leave.keepEditing}
-        onDiscard={leave.discardAndLeave}
-      />
-
-      <AttachmentFullscreen
-        visible={viewerItem != null}
-        item={
-          viewerItem
-            ? {
-                id: viewerItem.id,
-                originalFilename: viewerItem.originalFilename,
-                contentType: viewerItem.contentType,
-                localUri: viewerItem.localUri,
-                bytesPresent: true,
-              }
-            : null
-        }
-        context="form"
-        planTier="subscribed"
-        onClose={() => setViewerItem(null)}
-        onDelete={(id) => {
-          const current = attachmentDraftRef.current;
-          const item = current.find((d) => d.id === id);
-          if (!item) return;
-          if (item.origin === 'new') {
-            void import('@/storage/local/commitAttachmentDraft').then(
-              ({ discardAttachmentDraftTemps }) =>
-                discardAttachmentDraftTemps([item]),
-            );
-            handleAttachmentDraftChange(current.filter((d) => d.id !== id));
-            return;
-          }
-          handleAttachmentDraftChange(
-            current.map((d) =>
-              d.id === id ? { ...d, pendingRemove: true } : d,
-            ),
-          );
-        }}
-        onError={(message) => setLocalError(message)}
-      />
-
-      {/* Outside KeyboardAwareScroll — Fabric-safe Modal host. */}
-      <AmountCalculator
-        visible={guided.calcOpen}
-        seedValue={values.amount}
+      <TransactionFormOverlays
+        displayError={displayError}
+        localError={localError}
+        postSaveWarning={postSaveWarning}
+        leaveDialogVisible={leave.dialogVisible}
+        viewerItem={viewerItem}
+        calcOpen={guided.calcOpen}
+        amountSeed={values.amount}
         amountDisplayFormat={amountDisplayFormat}
         currencySymbol={currencySymbol}
-        onConfirm={(next) => {
+        onDismissError={dismissError}
+        onFinishPostSaveWarning={finishAfterPostSaveWarning}
+        onKeepEditing={leave.keepEditing}
+        onDiscard={leave.discardAndLeave}
+        onCloseViewer={() => setViewerItem(null)}
+        onDeleteAttachment={handleDeleteAttachment}
+        onViewerError={(message) => setLocalError(message)}
+        onCalcConfirm={(next) => {
           patch({ amount: next });
           guided.setCalcOpen(false);
           guided.completeStep('amount', { amount: next });
         }}
-        onDiscard={() => {
+        onCalcDiscard={() => {
           guided.setCalcOpen(false);
           guided.dismissStep('amount');
         }}
@@ -1371,5 +748,3 @@ export function TransactionForm({
     </View>
   );
 }
-
-import { transactionFormLayoutStyles as styles } from '@/ui/components/transactionFormLayoutStyles';

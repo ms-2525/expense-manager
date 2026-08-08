@@ -6,11 +6,15 @@
 import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import type { HubCategoryRow } from '@/domain/analysis';
+import {
+  analysisFormToCashflowDisplayMinor,
+  type HubCategoryRow,
+  type HubSubCategoryRow,
+} from '@/domain/analysis';
 import { formatMoneyMinor, type AmountDisplayFormat } from '@/domain/money';
 import { AppPressable } from '@/ui/components/AppPressable';
+import { EmptyState } from '@/ui/components/EmptyState';
 import { MoneyText } from '@/ui/components/MoneyText';
-import { Subtext } from '@/ui/components/Subtext';
 import {
   colors,
   fonts,
@@ -25,13 +29,22 @@ type Props = {
   categories: HubCategoryRow[];
   /** When set, only the first N rows (e.g. hub top 5). */
   limit?: number | null;
-  flow: 'expense' | 'income';
+  flow: 'expense' | 'income' | 'transfer';
   currencySymbol: string;
   amountDisplayFormat: AmountDisplayFormat;
+  /** Body copy for the shared EmptyState card (SMS / Home language). */
   emptyText: string;
   /** Optional “View all” under the list (hub). */
   onViewAll?: () => void;
   viewAllLabel?: string;
+  /**
+   * Tap a subcategory row → open transactions for that sub in the current period.
+   * When omitted, sub rows are display-only.
+   */
+  onSubcategoryPress?: (
+    category: HubCategoryRow,
+    sub: HubSubCategoryRow,
+  ) => void;
 };
 
 function deltaCaption(
@@ -39,9 +52,9 @@ function deltaCaption(
   priorAmountMinor: number,
   currencySymbol: string,
   amountDisplayFormat: AmountDisplayFormat,
-  flow: 'expense' | 'income',
+  flow: 'expense' | 'income' | 'transfer',
 ): { text: string; color: string } | null {
-  if (priorAmountMinor <= 0 && amountMinor <= 0) return null;
+  if (priorAmountMinor === 0 && amountMinor === 0) return null;
   const delta = amountMinor - priorAmountMinor;
   if (delta === 0) {
     return { text: 'vs prior —', color: colors.textMuted };
@@ -52,15 +65,17 @@ function deltaCaption(
     amountDisplayFormat,
   ).text;
   const up = delta > 0;
-  // Expense up = worse (red); income up = better (green)
+  // Expense up = worse (red); income up = better (green); transfer = muted
   const color =
-    flow === 'income'
-      ? up
-        ? colors.moneyPositive
-        : colors.moneyNegative
-      : up
-        ? colors.moneyNegative
-        : colors.moneyPositive;
+    flow === 'transfer'
+      ? colors.textMuted
+      : flow === 'income'
+        ? up
+          ? colors.moneyPositive
+          : colors.moneyNegative
+        : up
+          ? colors.moneyNegative
+          : colors.moneyPositive;
   return {
     text: `vs prior ${up ? '+' : '−'}${abs}`,
     color,
@@ -76,9 +91,14 @@ export function AnalysisHubCategoryList({
   emptyText,
   onViewAll,
   viewAllLabel = 'View all categories',
+  onSubcategoryPress,
 }: Props) {
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
-  const sign = flow === 'expense' ? -1 : 1;
+  const toCashflow = (formMinor: number) =>
+    analysisFormToCashflowDisplayMinor(
+      flow === 'transfer' ? 'transfer' : flow,
+      formMinor,
+    );
   const shown =
     limit == null ? categories : categories.slice(0, Math.max(0, limit));
   const hasMore =
@@ -94,7 +114,13 @@ export function AnalysisHubCategoryList({
   }, []);
 
   if (shown.length === 0) {
-    return <Subtext style={styles.empty}>{emptyText}</Subtext>;
+    return (
+      <EmptyState
+        icon="pie-chart-outline"
+        title="No categories"
+        body={emptyText}
+      />
+    );
   }
 
   return (
@@ -142,7 +168,7 @@ export function AnalysisHubCategoryList({
                   </Text>
                 </View>
                 <MoneyText
-                  minor={cat.amountMinor * sign}
+                  minor={toCashflow(cat.amountMinor)}
                   currencySymbol={currencySymbol}
                   amountDisplayFormat={amountDisplayFormat}
                   size="md"
@@ -152,23 +178,45 @@ export function AnalysisHubCategoryList({
                 <Text style={styles.caret}>{hasSubs ? (open ? '▾' : '▸') : ' '}</Text>
               </AppPressable>
               {open
-                ? cat.subs.map((sub) => (
-                    <View key={sub.subcategoryId} style={styles.subRow}>
-                      <Text style={styles.subIndent}>·</Text>
-                      <Text style={styles.subName} numberOfLines={2}>
-                        {sub.subcategoryIcon ? `${sub.subcategoryIcon}  ` : ''}
-                        {sub.subcategoryName}
-                      </Text>
-                      <MoneyText
-                        minor={sub.amountMinor * sign}
-                        currencySymbol={currencySymbol}
-                        amountDisplayFormat={amountDisplayFormat}
-                        size="md"
-                        numberOfLines={1}
-                        style={styles.subAmt}
-                      />
-                    </View>
-                  ))
+                ? cat.subs.map((sub) => {
+                    const subBody = (
+                      <>
+                        <Text style={styles.subIndent}>·</Text>
+                        <Text style={styles.subName} numberOfLines={2}>
+                          {sub.subcategoryIcon
+                            ? `${sub.subcategoryIcon}  `
+                            : ''}
+                          {sub.subcategoryName}
+                        </Text>
+                        <MoneyText
+                          minor={toCashflow(sub.amountMinor)}
+                          currencySymbol={currencySymbol}
+                          amountDisplayFormat={amountDisplayFormat}
+                          size="md"
+                          numberOfLines={1}
+                          style={styles.subAmt}
+                        />
+                      </>
+                    );
+                    if (!onSubcategoryPress) {
+                      return (
+                        <View key={sub.subcategoryId} style={styles.subRow}>
+                          {subBody}
+                        </View>
+                      );
+                    }
+                    return (
+                      <AppPressable
+                        key={sub.subcategoryId}
+                        accessibilityRole="button"
+                        accessibilityLabel={`View transactions for ${sub.subcategoryName}`}
+                        onPress={() => onSubcategoryPress(cat, sub)}
+                        style={styles.subRow}
+                      >
+                        {subBody}
+                      </AppPressable>
+                    );
+                  })
                 : null}
             </View>
           );
@@ -189,7 +237,6 @@ export function AnalysisHubCategoryList({
 }
 
 const styles = StyleSheet.create({
-  empty: { paddingVertical: space[8] },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

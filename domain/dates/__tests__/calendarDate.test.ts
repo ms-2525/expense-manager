@@ -3,6 +3,7 @@ import {
   calendarDaysFromToday,
   DateFormatError,
   formatIsoForDisplay,
+  formatRelativeDayFromTodayLabel,
   isoToLocalDate,
   localDateToIso,
   parseDisplayDateToIso,
@@ -131,5 +132,21 @@ describe('relative days from today', () => {
       type: 'future',
       days: 10,
     });
+  });
+
+  it('formatRelativeDayFromTodayLabel matches RelativeDayHint copy', () => {
+    expect(formatRelativeDayFromTodayLabel('2026-07-31', today)).toBe('today');
+    expect(formatRelativeDayFromTodayLabel('2026-07-30', today)).toBe(
+      '1 day ago',
+    );
+    expect(formatRelativeDayFromTodayLabel('2026-07-01', today)).toBe(
+      '30 days ago',
+    );
+    expect(formatRelativeDayFromTodayLabel('2026-08-01', today)).toBe(
+      'in 1 Day',
+    );
+    expect(formatRelativeDayFromTodayLabel('2026-08-10', today)).toBe(
+      'in 10 Days',
+    );
   });
 });

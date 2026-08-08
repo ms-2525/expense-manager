@@ -582,7 +582,7 @@ async function migrateToV6MasterEmojiIcons(db: AppDatabase): Promise<void> {
     }
   }
 
-  // Legacy starter Ionicons keys → emoji (same map as ui/emoji/masterEmoji).
+  // Legacy starter Ionicons keys → emoji (same map as domain/masters masterEmoji).
   const legacy: [string, string][] = [
     ['restaurant-outline', '🍔'],
     ['car-outline', '🚗'],

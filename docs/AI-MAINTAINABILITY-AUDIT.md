@@ -4,12 +4,12 @@
 **Audience:** Future AI agents + the non-coder owner (vibe-coded app via natural language only).  
 **How to use:** Agents read this before big refactors. Owner uses §8–9 as a change backlog.  
 **Authority:** If this file disagrees with running code, **code wins** — update this file.  
-**Related:** Product intent = `PRD/PRD.md`. As-built behaviour = `docs/IMPLEMENTATION.md`. UI chrome = `docs/UI.md`. Agent rules (to be built from this) = `AGENTS.md`.
+**Related:** Product intent = `PRD/PRD.md`. As-built behaviour = `docs/IMPLEMENTATION.md`. UI chrome = `docs/UI.md`. Agent rules = `AGENTS.md` (**published** from §9 of this audit).
 
 | Meta | Value |
 |------|--------|
 | **Started** | 2026-08-07 |
-| **Last updated** | 2026-08-07 (full pass + deeper evidence pass) |
+| **Last updated** | 2026-08-08 (R4 + test belt expansion 1151 tests) |
 | **Audit goal** | Clean / modular / library-first / AI-navigable without breaking a working app |
 | **Owner skill level** | Non-coder; all code AI-generated from natural language |
 | **Stack** | Expo ~57 · RN 0.86 · TypeScript · Expo Router · NativeWind · expo-sqlite · Zod · date-fns |
@@ -119,7 +119,7 @@ Need…                         Read first…
 What exists today              docs/IMPLEMENTATION.md
 What product wants later       PRD/PRD.md
 How UI must look               docs/UI.md + ui/theme/tokens.ts
-How to place new code          AGENTS.md (to be strengthened) + this audit §7
+How to place new code          AGENTS.md + this audit §8–9
 Discardable SMS autofill       features/smsAutofill/README.md
 Run / test commands            COMMANDS.md + package.json scripts
 ```
@@ -128,12 +128,12 @@ Run / test commands            COMMANDS.md + package.json scripts
 
 | ID | Sev | Finding |
 |----|-----|---------|
-| A1 | P0 | `AGENTS.md` too thin for multi-agent use |
-| A2 | P1 | README ticket narrative outdated |
-| A3 | P1 | IMPLEMENTATION “Last inventory” can lag uncommitted work — process risk |
+| A1 | P0 | ~~`AGENTS.md` too thin~~ → **fixed** (full guide published 2026-08-07; keep in sync with this audit) |
+| A2 | P1 | ~~README ticket narrative outdated~~ → **fixed** 2026-08-07 (current tabs/features) |
+| A3 | P1 | IMPLEMENTATION can still lag future uncommitted work — process: update same session as ship |
 | A4 | OK | One-file IMPLEMENTATION policy is correct for AI (don’t split) |
 | A5 | P2 | Many `docs/superpowers/*` design notes — agents may over-index on old designs |
-| A6 | P1 | **Doc/schema lag:** `IMPLEMENTATION.md` header said `SCHEMA_VERSION = 21`; code is **`SCHEMA_VERSION = 24`** (`storage/local/schema.ts`) — agents will trust wrong schema |
+| A6 | P1 | ~~Doc/schema lag SCHEMA 21 vs 24~~ → **fixed** 2026-08-07 (header + Analysis/autofill/nav sync) |
 
 ### 2.4 App route size distribution (evidence)
 
@@ -243,7 +243,7 @@ storage/sms/     Permission-ask persistence helper
 
 | File | ~Lines | Exports / role | Recommendation |
 |------|--------|----------------|----------------|
-| `transactions.ts` | **~1829** | CRUD, ledger, search, home money, enrich | **Split** into submodules; keep barrel re-exports |
+| `transactions.ts` | **thin barrel** | Public re-exports only | ✅ **Split** 2026-08-08 → types / crud / ledger / search / homeMoney |
 | `masterScopeConversion.ts` | **~1342** | Global ↔ account-wise convert | Split by master type or phase; keep one entry API |
 | `recurringTemplates.ts` | **~837** | Templates + catch-up write | OK-ish; split if growing |
 | `db.ts` | **~797** | Open, migrate, seed hooks | Document migration rules; avoid drive-by edits |
@@ -255,14 +255,14 @@ storage/sms/     Permission-ask persistence helper
 
 Includes among others: `createTransaction`, `updateTransaction`, `deleteTransaction`, `getAccountLedger`, `listHomeAccountMoneyData`, `listGlobalRecentTransactions`, `listTransactionsForSearch`, `searchTransactionsForLink`, `enrichTransactionsAsGlobalRecent`, balance helpers, status labels.
 
-**Natural split (same public names via barrel):**
+**Natural split (same public names via barrel) — ✅ done 2026-08-08:**
 
-1. `transactionTypes.ts` / schema + mapRow  
-2. `transactionCrud.ts`  
-3. `transactionLedger.ts`  
-4. `transactionSearch.ts`  
-5. `transactionHomeMoney.ts`  
-6. `transactions.ts` thin re-export **or** keep names on `index.ts`
+1. `transactionTypes.ts` — schema + mapRow + SQL fragments  
+2. `transactionCrud.ts` — create/update/delete + basic reads  
+3. `transactionLedger.ts` — account ledger + running balances  
+4. `transactionSearch.ts` — link search + global recent + search pool  
+5. `transactionHomeMoney.ts` — Home/Settings money aggregates  
+6. `transactions.ts` thin re-export (public path unchanged)
 
 ### 4.5 Paint caches (Debt / document heavily)
 
@@ -304,13 +304,13 @@ Documented as discardable, but **core schema file knows the feature**. Acceptabl
 
 | ID | Sev | Finding |
 |----|-----|---------|
-| C1 | P0 | Split `transactions.ts` without API change |
+| C1 | P0 | ~~Split `transactions.ts` without API change~~ → **fixed** 2026-08-08 |
 | C2 | P1 | Split or section-document `masterScopeConversion.ts` |
 | C3 | Debt | Paint caches stay; document “do not reinvent” |
 | C4 | OK | Barrel + Zod + write queue are solid |
 | C5 | P2 | Prefer `@/storage/local` barrel over deep imports in UI |
-| C6 | P1 | **Fix layer inversion:** emoji normalize should not live under `ui` if storage imports it |
-| C7 | P1 | Schema version in IMPLEMENTATION must match code (24, not 21) |
+| C6 | P1 | ~~Fix layer inversion: emoji normalize under ui~~ → **fixed** 2026-08-08 (`domain/masters` + `domain/text/firstGrapheme`) |
+| C7 | P1 | ~~Schema version in IMPLEMENTATION must match code~~ → **fixed** (header = 24) |
 | C8 | OK | Paint invalidation at storage writes is the right seam |
 | C9 | Debt | `features/smsAutofill` tables registered from core `schema.ts` — keep discard list updated |
 
@@ -351,7 +351,7 @@ Documented as discardable, but **core schema file knows the feature**. Acceptabl
 
 | Path | ~Lines | Note |
 |------|--------|------|
-| `ui/components/TransactionForm.tsx` | **~1375** | Layout + state; extract sections/hooks |
+| `ui/components/TransactionForm.tsx` | **~750** shell | ✅ R4: sections + `useTransactionFormOptions`; pure seed/patch/derived |
 | `ui/recurring/RecurringTemplateForm.tsx` | **~1182** | Same class of form |
 | `ui/analysis/AnalysisMatrix.tsx` | ~776 | Dense report UI |
 | `ui/components/TransactionFilterSheet.tsx` | ~771 | Filters |
@@ -378,16 +378,40 @@ Hooks open DB via `openAppDatabase` + `useDataMode` — repeated but clear.
 
 **Not a violation** for this codebase: there is no separate “repository injected into UI” layer beyond storage modules. Adding one would be YAGNI.
 
-### 5.7 Part D findings
+### 5.7 UI folder shape (evidence)
+
+| Folder | Src files | Tests | Note |
+|--------|----------:|------:|------|
+| components | 79 | 13 | Largest; many solid primitives |
+| sms | 35 | 5 | Feature chrome heavy |
+| analysis | 24 | 2 | Report UIs |
+| hooks / navigation / cards / accounts | 9–12 | some | OK |
+| attachments / recurring | 7–8 | **0** | Mostly manual/integration coverage |
+| masters | 8 | 1 | SimpleMaster pattern **gold** |
+
+### 5.8 Cross-UI quality signals
+
+| Check | Result |
+|-------|--------|
+| Live `Alert.alert` in app/ui | **None** (only comments: prefer WarningDialog) ✅ |
+| Hardcoded hex outside tokens | **Few** (e.g. `accountNotesPadStyles`, `CardsCycleCard`) — P2 → tokens |
+| `openAppDatabase` in routes/hooks | **Widespread** — intentional; don’t invent React Query without product need |
+| Simple masters DRY | tags/payees/modes/cashback via `simpleMasterConfigs` ✅ |
+| Categories/accounts manage | Still custom screens (P1 when next edited) |
+
+### 5.9 Part D findings
 
 | ID | Sev | Finding |
 |----|-----|---------|
-| D1 | P0 | Shrink `TransactionForm` via hooks/sections |
+| D1 | OK | ✅ R4: `TransactionForm` shell + section components + options hook |
 | D2 | P1 | Thin out accounts/categories manage screens toward shared manage primitives |
 | D3 | P1 | Extract search / catch-up hosts into `ui/*` so routes stay thin |
 | D4 | OK | Analysis hub composition is the template |
-| D5 | P2 | `SmsProvider` is large — document as intentional app shell, or move orchestration toward `application/sms` carefully |
+| D5 | P2 | `SmsProvider` is large — document as intentional app shell, or move orchestration carefully |
 | D6 | OK | Tokens + UI.md prevent visual drift if agents obey them |
+| D7 | OK | No system Alert.alert product chrome — keep it that way |
+| D8 | P2 | Migrate stray hex colors into `tokens.ts` |
+| D9 | P2 | Attachments/recurring UI lack unit tests — add when refactoring |
 
 ---
 
@@ -501,31 +525,33 @@ Ordered for a non-coder owning multi-AI workflows. Prefer **docs and splits** ov
 
 | # | Change | Why | How you’ll know it’s done |
 |---|--------|-----|---------------------------|
-| R1 | **Write full `AGENTS.md`** from §9 of this doc | Every AI starts the same way | New agent can place a feature without inventing folders |
-| R2 | **Keep this audit file** and update when big refactors land | Single memory for agents | Findings not only in chat |
-| R3 | **Split `storage/local/transactions.ts`** into focused modules; re-export same names | AI context + safer edits | `npm test` + `typecheck` green; app balances unchanged |
-| R4 | **Split `TransactionForm.tsx`** into section components + hooks | Same | Form still saves/edits; tests/typecheck green |
+| R1 | **Write full `AGENTS.md`** from §9 of this doc | Every AI starts the same way | ✅ **Done** 2026-08-07 — root `AGENTS.md` |
+| R2 | **Keep this audit file** and update when big refactors land | Single memory for agents | ✅ Living doc exists; update on big refactors |
+| R3 | **Split `storage/local/transactions.ts`** into focused modules; re-export same names | AI context + safer edits | ✅ **Done** 2026-08-08 — barrel + 5 modules; 46 tests + typecheck green |
+| R4 | **Split `TransactionForm.tsx`** into section components + hooks | Same | ✅ **Done** 2026-08-08 — shell + sections + options hook; pure helpers; tests + typecheck green |
 
 ### 8.2 Do next (P1)
 
 | # | Change | Why |
 |---|--------|-----|
-| R5 | Sync `README.md` to current tabs/features (stop “ticket 04 next”) | Stop false agent assumptions |
-| R6 | Bump IMPLEMENTATION inventory date + any lagging sections after features ship | Code/docs agreement |
-| R7 | Extract thick settings manage (accounts/categories) toward shared manage primitives **when next editing them** | DRY without big-bang |
-| R8 | Move search / catch-up bulk logic from `app/*` into `ui/*` hosts | Thin routes |
-| R9 | Section or split `masterScopeConversion.ts` | Safer scope work |
-| R10 | Explicit rule: `features/*` only for discardable experiments | Avoid architecture fork |
+| R5 | Sync `README.md` to current tabs/features (stop “ticket 04 next”) | ✅ **Done** 2026-08-07 |
+| R6 | Fix IMPLEMENTATION header: **SCHEMA_VERSION = 24**, inventory date, lagging sections | ✅ **Done** 2026-08-07 (Analysis/autofill/tabs/nav/layers) |
+| R7 | **Move emoji normalize out of UI** so storage does not import `@/ui` (finding C6) | ✅ **Done** 2026-08-08 |
+| R8 | Extract thick settings manage (accounts/categories) toward shared manage primitives **when next editing them** | DRY without big-bang |
+| R9 | Move search / catch-up bulk logic from `app/*` into `ui/*` hosts | Thin routes |
+| R10 | Section or split `masterScopeConversion.ts` | Safer scope work |
+| R11 | Explicit rule: `features/*` only for discardable experiments | Avoid architecture fork |
 
 ### 8.3 Opportunistic (P2)
 
 | # | Change |
 |---|--------|
-| R11 | Prefer storage barrel imports in UI |
-| R12 | Analysis period helpers via `domain/dates` |
-| R13 | More `engineLogic.md`-style notes for SMS parse edge cases |
-| R14 | Reduce `SmsProvider` size only with careful application-layer moves |
-| R15 | Archive or clearly mark obsolete `docs/superpowers` designs |
+| R12 | Prefer storage barrel imports in UI |
+| R13 | Analysis period helpers via `domain/dates` |
+| R14 | More `engineLogic.md`-style notes for SMS parse edge cases |
+| R15 | Reduce `SmsProvider` size only with careful application-layer moves |
+| R16 | Archive or clearly mark obsolete `docs/superpowers` designs |
+| R17 | Stray hex → `tokens.ts`; freemium tests when real limits ship |
 
 ### 8.4 Explicitly do NOT
 
@@ -541,10 +567,11 @@ Ordered for a non-coder owning multi-AI workflows. Prefer **docs and splits** ov
 ### 8.5 Suggested phased workplan
 
 ```
-Phase 1 (docs)     R1 + R2 + R5 + R6     ← safest, multi-AI win
-Phase 2 (split)    R3 then R4            ← highest code maintainability
-Phase 3 (thin UI)  R7–R9 when touching those screens
-Phase 4 (polish)   R10–R15 opportunistic
+Phase 1 (docs)     R1✅ R2✅ R5✅ R6✅   ← complete
+Phase 2 (layers)   R7✅ emoji · pre-R3 tests ✅ · R3✅ split transactions
+Phase 3 (forms)    pre-R4 pure helpers+tests ✅ · R4 TransactionForm UI split ✅
+Phase 4 (thin UI)  R8–R10 when touching those screens
+Phase 5 (polish)   R11–R17 opportunistic
 ```
 
 Each phase: **no user-visible behaviour change** unless the task is a product feature.
@@ -607,8 +634,8 @@ You are editing a **production personal finance app** (Expo/React Native) fully 
 
 ### 9.6 God files (read fully or split; don’t partial-edit blindly)
 
-- `storage/local/transactions.ts`  
-- `ui/components/TransactionForm.tsx`  
+- `storage/local/transactions.ts` (barrel → types/crud/ledger/search/homeMoney)  
+- `ui/components/TransactionForm.tsx` (shell → sections + options hook + pure helpers)  
 - `storage/local/masterScopeConversion.ts`  
 - `ui/recurring/RecurringTemplateForm.tsx`  
 
@@ -629,8 +656,8 @@ Approx. largest production files (excluding pure tests / prototype):
 
 | Lines | Path |
 |------:|------|
-| 1829 | `storage/local/transactions.ts` |
-| 1375 | `ui/components/TransactionForm.tsx` |
+| (barrel) | `storage/local/transactions.ts` → types/crud/ledger/search/homeMoney |
+| (shell+sections) | `ui/components/TransactionForm.tsx` → TypeChips/HeroSheets/CategoryPair/Secondary/Meta/Overlays + `useTransactionFormOptions` + seed/patch/derived |
 | 1342 | `storage/local/masterScopeConversion.ts` |
 | 1182 | `ui/recurring/RecurringTemplateForm.tsx` |
 | 837 | `storage/local/recurringTemplates.ts` |
@@ -659,6 +686,15 @@ Largest `app/` routes alone: accounts 781, excel-import 667, subcategories 662, 
 | Date | What changed in this doc |
 |------|--------------------------|
 | 2026-08-07 | Created plan; completed Parts A–G in first full pass; recommendations + AGENTS draft material |
+| 2026-08-07 | Deeper pass: domain package test matrix; storage→ui emoji inversion; SCHEMA_VERSION 24 vs docs 21; app route size distribution; Alert.alert clean; paint invalidation at write boundary; UI folder stats; refined R-list + phases |
+| 2026-08-07 | Published root `AGENTS.md` from §9 (R1 complete). A1 marked fixed. |
+| 2026-08-07 | Phase 1 docs: README rewrite (R5); IMPLEMENTATION schema 24 + Analysis/SMS autofill/tabs/nav/layer diagram (R6); UI.md catch-up route note. |
+| 2026-08-08 | R7: `normalizeMasterEmoji` + `firstGrapheme` → domain; storage imports domain only; UI keeps picker + re-exports. |
+| 2026-08-08 | Pre-R3: expanded `storage/local/__tests__/transactions.test.ts` (46 tests) covering public transaction APIs before file split. |
+| 2026-08-08 | **R3 done:** split `storage/local/transactions.ts` into `transactionTypes`, `transactionCrud`, `transactionLedger`, `transactionSearch`, `transactionHomeMoney`; thin barrel re-exports same public API. 46 tests + typecheck green. |
+| 2026-08-08 | **Pre-R4:** extracted pure `transactionFormSeed` / `transactionFormPatch` / `transactionFormDerived`; form wired to them; expanded `buildTransactionInput` + new patch/seed/derived tests (logic failure modes locked). R4 UI section split not started. |
+| 2026-08-08 | **R4 done:** split `TransactionForm.tsx` into section components (`TypeChips`, `HeroSheets`, `CategoryPair`, `SecondaryFields`, `MetaSection`, `Overlays`), `useTransactionFormOptions`, `transactionFormOptionLabels`; shell keeps state/save/leave/guided. Same public exports. transactionForm* + buildTransactionInput tests + typecheck green. |
+| 2026-08-08 | **Test belt expansion:** pure-domain/storage/UI gap fill — freemium, recurring template rules, firstGrapheme, card classify, masterListWhere, denseSort, linkParticipants, SMS pipeline/amount extras, form option labels, analysis period clamps, etc. Suite **141 → 158** files, **1085 → 1151** tests (all green). |
 
 ---
 

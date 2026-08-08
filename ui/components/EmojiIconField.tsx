@@ -1,10 +1,10 @@
 /**
  * App-wide emoji icon picker (accounts + masters).
- * Type/paste · clear · 30 quick picks. List-row preview lives on the name field.
+ * Type/paste · clear · 28 quick picks. List-row preview lives on the name field.
  */
 
 import { Ionicons } from '@expo/vector-icons';
-import {StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { AppPressable } from '@/ui/components/AppPressable';
 
 import { FieldLabel } from '@/ui/components/FieldLabel';
@@ -14,10 +14,8 @@ import {
   LeadingEmoji,
 } from '@/ui/components/LeadingEmoji';
 import { isLetterOrNumberIcon } from '@/ui/emoji/letterIcon';
-import {
-  MASTER_EMOJI_PICKER,
-  normalizeMasterEmoji,
-} from '@/ui/emoji/masterEmoji';
+import { normalizeMasterEmoji } from '@/ui/emoji/masterEmoji';
+import { useMasterEmojiPicker } from '@/ui/emoji/useMasterEmojiPicker';
 import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
 
 export type EmojiIconFieldProps = {
@@ -53,6 +51,8 @@ export function EmojiIconField({
   const emoji = commitEmoji(value);
   const hasEmoji = emoji.length > 0;
   const monogram = hasEmoji && isLetterOrNumberIcon(emoji);
+  // Live 28-slot MRU list (bumped only after a successful form save).
+  const pickerEmojis = useMasterEmojiPicker();
 
   return (
     <View style={styles.wrap}>
@@ -116,7 +116,7 @@ export function EmojiIconField({
 
         <Text style={styles.pickerCaption}>Quick picks</Text>
         <View style={styles.picker}>
-          {MASTER_EMOJI_PICKER.map((pick) => {
+          {pickerEmojis.map((pick) => {
             const selected = emoji === pick;
             return (
               <AppPressable

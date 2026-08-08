@@ -36,6 +36,7 @@ import {
   type Subcategory,
 } from '@/storage/local';
 import { useDataMode } from '@/storage/mode/DataModeContext';
+import { recordMasterEmojiUsed } from '@/storage/prefs/masterEmojiPicker';
 import { AppPressable } from '@/ui/components/AppPressable';
 import { ManageListToolbar } from '@/ui/components/ManageListToolbar';
 import { manageListStyles as base } from '@/ui/components/manageListStyles';
@@ -387,6 +388,7 @@ export default function SubcategoriesScreen() {
           categoryId: editCategoryId,
         });
       }
+      void recordMasterEmojiUsed(payload.icon);
       await load();
       setEditor(null);
     } catch (e) {

@@ -12,20 +12,26 @@ import {
   View,
 } from 'react-native';
 
-import { lineTouchesAccount, type AnalysisLine } from '@/domain/analysis';
-import { AnalysisChrome } from '@/ui/analysis/AnalysisChrome';
+import {
+  analysisDateOnly,
+  lineTouchesAccount,
+  sortAnalysisLinesByAmountDesc,
+  type AnalysisLine,
+} from '@/domain/analysis';
+import { pad2 } from '@/domain/dates';
+import { AnalysisCategoriesReport } from '@/ui/analysis/AnalysisCategoriesReport';
 import { AnalysisReportBody } from '@/ui/analysis/AnalysisReportBody';
+import { AnalysisScopeChrome } from '@/ui/analysis/AnalysisScopeChrome';
 import { AnalysisTransactionSheet } from '@/ui/analysis/AnalysisTransactionSheet';
 import {
   analysisAccountHref,
   scopeFromAnalysisState,
 } from '@/ui/analysis/analysisRoutes';
 import {
-  analysisReportShowsFlow,
+  analysisScopeChromeFlags,
   type AnalysisReportId,
 } from '@/ui/analysis/analysisReports';
 import type { useAnalysis } from '@/ui/analysis/useAnalysis';
-import { AnalysisMatrix } from '@/ui/analysis/AnalysisMatrix';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { Screen } from '@/ui/components/Screen';
 import type { Account } from '@/storage/local';
@@ -48,17 +54,35 @@ export function AnalysisStackScreen({
   const router = useRouter();
   const { state, data, scopedLines } = analysis;
 
-  const [sheetVisible, setSheetVisible] = useState(false);
-  const [sheetTitle, setSheetTitle] = useState('');
-  const [sheetSubtitle, setSheetSubtitle] = useState('');
-  const [sheetTxns, setSheetTxns] = useState<AnalysisLine[]>([]);
+  const [sheet, setSheet] = useState<{
+    visible: boolean;
+    title: string;
+    /** Cash-flow day drill — profile date format + relative days from today. */
+    titleDateIso: string | null;
+    subtitle: string;
+    transactions: AnalysisLine[];
+  }>({
+    visible: false,
+    title: '',
+    titleDateIso: null,
+    subtitle: '',
+    transactions: [],
+  });
 
   const openSheet = useCallback(
-    (title: string, subtitle: string, matchingLines: readonly AnalysisLine[]) => {
-      setSheetTitle(title);
-      setSheetSubtitle(subtitle);
-      setSheetTxns(matchingLines.slice(0, 40));
-      setSheetVisible(true);
+    (
+      title: string,
+      subtitle: string,
+      matchingLines: readonly AnalysisLine[],
+      opts?: { titleDateIso?: string },
+    ) => {
+      setSheet({
+        visible: true,
+        title,
+        titleDateIso: opts?.titleDateIso ?? null,
+        subtitle,
+        transactions: sortAnalysisLinesByAmountDesc(matchingLines).slice(0, 40),
+      });
     },
     [],
   );
@@ -80,14 +104,18 @@ export function AnalysisStackScreen({
               lineTouchesAccount(l, state.focusAccountId!),
             )
           : scopedLines;
-      const matching = source.filter(
-        (l) =>
-          l.type === state.flow &&
-          l.categoryName === cat &&
-          (sub ? l.subcategoryName === sub : true) &&
-          l.transactionDate >= periodData.startIso &&
-          l.transactionDate <= periodData.endIso,
-      );
+      const matching = source.filter((l) => {
+        if (l.type !== state.flow) return false;
+        if (state.flow !== 'transfer') {
+          if (l.categoryName !== cat) return false;
+          if (sub && l.subcategoryName !== sub) return false;
+        }
+        const d = analysisDateOnly(l.transactionDate);
+        return (
+          d >= analysisDateOnly(periodData.startIso) &&
+          d <= analysisDateOnly(periodData.endIso)
+        );
+      });
       const scopeName =
         variant === 'account-cats' && state.focusAccountName
           ? state.focusAccountName
@@ -103,24 +131,15 @@ export function AnalysisStackScreen({
 
   const handleDayPress = useCallback(
     (day: number) => {
-      const iso = `${String(state.calYear).padStart(4, '0')}-${String(state.calMonth).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      const iso = `${String(state.calYear).padStart(4, '0')}-${pad2(state.calMonth)}-${pad2(day)}`;
+      // Full cash-flow day list (E + I + T) matching the grid cells.
       const dayLines = analysis.calendarLines.filter(
-        (l) => l.transactionDate === iso,
+        (l) => analysisDateOnly(l.transactionDate) === iso,
       );
-      const monthLabel = `${state.calYear}-${String(state.calMonth).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-      const catHint =
-        state.matrixCategoryId == null
-          ? 'E / I / T for this day'
-          : 'Filtered category · this day';
-      openSheet(monthLabel, catHint, dayLines);
+      // titleDateIso → settings date format + RelativeDayHint; no type subtitle.
+      openSheet(iso, '', dayLines, { titleDateIso: iso });
     },
-    [
-      analysis.calendarLines,
-      state.calYear,
-      state.calMonth,
-      state.matrixCategoryId,
-      openSheet,
-    ],
+    [analysis.calendarLines, state.calYear, state.calMonth, openSheet],
   );
 
   const openAccount = useCallback(
@@ -137,13 +156,7 @@ export function AnalysisStackScreen({
     [router, state],
   );
 
-  const accountNames = ['All accounts', ...data.accounts.map((a) => a.name)];
-  const showFlow =
-    (variant === 'report' &&
-      reportId != null &&
-      analysisReportShowsFlow(reportId)) ||
-    variant === 'account-cats';
-  const period0 = data.window.periods[0];
+  const chromeFlags = analysisScopeChromeFlags(variant, reportId);
 
   if (data.loading) {
     return (
@@ -173,22 +186,11 @@ export function AnalysisStackScreen({
 
   return (
     <Screen edges={['left', 'right', 'bottom']}>
-      <AnalysisChrome
-        grain={state.grain}
-        accountName={state.accountName}
-        accountNames={accountNames}
-        flow={state.flow}
-        showFlow={showFlow}
-        newestPeriodLabel={period0?.label ?? '—'}
-        windowRangeLabel={analysis.windowRangeLabel}
-        periodOffset={state.periodOffset}
-        canStepBack={analysis.canStepPeriodBack}
-        canStepForward={analysis.canStepPeriodForward}
-        onGrainChange={analysis.setGrain}
-        onAccountChange={(name) => analysis.setAccount(name, data.accounts)}
-        onFlowChange={analysis.setFlow}
-        onStepPeriod={analysis.stepPeriodOffset}
-        onResetPeriod={analysis.resetPeriodOffset}
+      <AnalysisScopeChrome
+        analysis={analysis}
+        showFlow={chromeFlags.showFlow}
+        showCategory={chromeFlags.showCategory}
+        showPeriodCount={chromeFlags.showPeriodCount}
       />
 
       <ScrollView
@@ -200,17 +202,8 @@ export function AnalysisStackScreen({
         keyboardShouldPersistTaps="handled"
       >
         {variant === 'account-cats' ? (
-          <AnalysisMatrix
-            matrix={analysis.matrix}
-            window={data.window}
-            currencySymbol={data.currencySymbol}
-            amountDisplayFormat={data.amountDisplayFormat}
-            flow={state.flow}
-            periodCount={state.periodCount}
-            onPeriodCountChange={analysis.setPeriodCount}
-            categoryOptions={analysis.categoryFilterOptions}
-            matrixCategoryId={state.matrixCategoryId}
-            onMatrixCategoryChange={analysis.setMatrixCategoryId}
+          <AnalysisCategoriesReport
+            analysis={analysis}
             onCellPress={handleCellPress}
           />
         ) : reportId ? (
@@ -226,13 +219,15 @@ export function AnalysisStackScreen({
       </ScrollView>
 
       <AnalysisTransactionSheet
-        visible={sheetVisible}
-        title={sheetTitle}
-        subtitle={sheetSubtitle}
+        visible={sheet.visible}
+        title={sheet.title}
+        titleDateIso={sheet.titleDateIso}
+        subtitle={sheet.subtitle}
         currencySymbol={data.currencySymbol}
         amountDisplayFormat={data.amountDisplayFormat}
-        transactions={sheetTxns}
-        onClose={() => setSheetVisible(false)}
+        dateDisplayFormat={data.dateDisplayFormat}
+        transactions={sheet.transactions}
+        onClose={() => setSheet((s) => ({ ...s, visible: false }))}
         onPressTransaction={openTransaction}
       />
     </Screen>

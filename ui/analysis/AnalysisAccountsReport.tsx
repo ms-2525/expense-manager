@@ -1,14 +1,18 @@
 import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
 
-import type { AnalysisTotals } from '@/domain/analysis';
+import {
+  analysisFormToCashflowDisplayMinor,
+  type AnalysisTotals,
+} from '@/domain/analysis';
 import type { AmountDisplayFormat } from '@/domain/money';
 import type { Account } from '@/storage/local';
 import { AppPressable } from '@/ui/components/AppPressable';
+import { EmptyState } from '@/ui/components/EmptyState';
 import { MoneyText } from '@/ui/components/MoneyText';
-import { Subtext } from '@/ui/components/Subtext';
 import { colors, fonts, fontSize, moneyFlow, radii, space, textStyles } from '@/ui/theme/tokens';
 
+import { AnalysisReportHeader } from './AnalysisReportHeader';
 import { analysisPanelStyles } from './analysisPanelStyles';
 
 type Props = {
@@ -32,24 +36,26 @@ export function AnalysisAccountsReport({
   onAccountPress,
 }: Props) {
   const maxFlow = Math.max(
-    ...accountTotals.flatMap((at) => [
-      at.totals.incomeMinor,
-      at.totals.expenseMinor,
-      at.totals.transferMinor,
-    ]),
     1,
+    ...accountTotals.flatMap((at) => [
+      Math.abs(at.totals.incomeMinor),
+      Math.abs(at.totals.expenseMinor),
+      Math.abs(at.totals.transferMinor),
+    ]),
   );
 
   return (
     <View style={analysisPanelStyles.reportBody}>
-      <View>
-        <Text style={analysisPanelStyles.sectionTitle}>Accounts</Text>
-        <Subtext style={analysisPanelStyles.sectionSub}>
-          {periodLabel} · {periodRange} · tap a card → categories for that account
-        </Subtext>
-      </View>
+      <AnalysisReportHeader
+        title="Accounts"
+        subtitle={`${periodLabel} · ${periodRange} · tap a card → categories for that account`}
+      />
       {accountTotals.length === 0 ? (
-        <Subtext style={analysisPanelStyles.empty}>No accounts yet.</Subtext>
+        <EmptyState
+          icon="wallet-outline"
+          title="No accounts"
+          body="Add an account in Settings to see income, expense, and transfer totals here."
+        />
       ) : (
         accountTotals.map((at) => {
           const net = at.totals.incomeMinor - at.totals.expenseMinor;
@@ -88,17 +94,17 @@ export function AnalysisAccountsReport({
                   <MiniBar
                     label="I"
                     color={moneyFlow.income.solid}
-                    fraction={at.totals.incomeMinor / maxFlow}
+                    fraction={Math.abs(at.totals.incomeMinor) / maxFlow}
                   />
                   <MiniBar
                     label="E"
                     color={moneyFlow.expense.solid}
-                    fraction={at.totals.expenseMinor / maxFlow}
+                    fraction={Math.abs(at.totals.expenseMinor) / maxFlow}
                   />
                   <MiniBar
                     label="T"
                     color={moneyFlow.transfer.solid}
-                    fraction={at.totals.transferMinor / maxFlow}
+                    fraction={Math.abs(at.totals.transferMinor) / maxFlow}
                   />
                 </View>
 
@@ -106,7 +112,10 @@ export function AnalysisAccountsReport({
                   <View style={styles.statCol}>
                     <Text style={styles.microKey}>Income</Text>
                     <MoneyText
-                      minor={at.totals.incomeMinor}
+                      minor={analysisFormToCashflowDisplayMinor(
+                        'income',
+                        at.totals.incomeMinor,
+                      )}
                       currencySymbol={currencySymbol}
                       amountDisplayFormat={amountDisplayFormat}
                       size="md"
@@ -119,7 +128,10 @@ export function AnalysisAccountsReport({
                   <View style={styles.statCol}>
                     <Text style={styles.microKey}>Expense</Text>
                     <MoneyText
-                      minor={-at.totals.expenseMinor}
+                      minor={analysisFormToCashflowDisplayMinor(
+                        'expense',
+                        at.totals.expenseMinor,
+                      )}
                       currencySymbol={currencySymbol}
                       amountDisplayFormat={amountDisplayFormat}
                       size="md"
@@ -132,7 +144,10 @@ export function AnalysisAccountsReport({
                   <View style={styles.statCol}>
                     <Text style={styles.microKey}>Transfer</Text>
                     <MoneyText
-                      minor={at.totals.transferMinor}
+                      minor={analysisFormToCashflowDisplayMinor(
+                        'transfer',
+                        at.totals.transferMinor,
+                      )}
                       currencySymbol={currencySymbol}
                       amountDisplayFormat={amountDisplayFormat}
                       size="md"

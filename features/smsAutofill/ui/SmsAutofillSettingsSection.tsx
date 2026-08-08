@@ -1,6 +1,6 @@
 /**
- * SMS Helper settings block for learn-based autofill.
- * Self-contained so the parent only mounts this component.
+ * SMS Autofill settings body — used by `/settings/sms-autofill`.
+ * Stack title supplies the screen name; this file is toggles + actions only.
  */
 
 import { useCallback, useState } from 'react';
@@ -17,15 +17,15 @@ import {
   SMS_AUTOFILL_MIN_AGREEMENT_PERCENT,
   SMS_AUTOFILL_MIN_SAMPLES_STRONG,
   SMS_AUTOFILL_MIN_SAMPLES_WEAK,
-} from '@/features/smsAutofill/config';
+} from '../config';
+import type { SmsAutofillSettings } from '../domain';
+import { relearnSmsAutofillFromTransactions } from '../application/relearn';
 import {
   clearSmsAutofillLearnings,
   countSmsAutofillObservations,
   getSmsAutofillSettings,
-  relearnSmsAutofillFromTransactions,
   updateSmsAutofillSettings,
-  type SmsAutofillSettings,
-} from '@/features/smsAutofill';
+} from '../storage/store';
 import { openAppDatabase } from '@/storage/local';
 import { AppPressable } from '@/ui/components/AppPressable';
 import { Toggle } from '@/ui/components/Toggle';
@@ -44,6 +44,40 @@ type Props = {
 
 function errorMessage(e: unknown, fallback: string): string {
   return e instanceof Error && e.message ? e.message : fallback;
+}
+
+function sampleRequirementCopy(): string {
+  const strong = `${SMS_AUTOFILL_MIN_SAMPLES_STRONG}+`;
+  if (!SMS_AUTOFILL_ALLOW_WEAK_TOKEN) return strong;
+  return `${strong}; weaker signal: ${SMS_AUTOFILL_MIN_SAMPLES_WEAK}+`;
+}
+
+type ToggleRowProps = {
+  label: string;
+  hint: string;
+  value: boolean;
+  disabled: boolean;
+  last?: boolean;
+  onChange: (next: boolean) => void;
+};
+
+function ToggleRow({
+  label,
+  hint,
+  value,
+  disabled,
+  last,
+  onChange,
+}: ToggleRowProps) {
+  return (
+    <View style={[styles.toggleRow, last && styles.toggleRowLast]}>
+      <View style={styles.toggleText}>
+        <Text style={styles.toggleLabel}>{label}</Text>
+        <Text style={styles.toggleHint}>{hint}</Text>
+      </View>
+      <Toggle value={value} onValueChange={onChange} disabled={disabled} />
+    </View>
+  );
 }
 
 export function SmsAutofillSettingsSection({ userId }: Props) {
@@ -135,54 +169,34 @@ export function SmsAutofillSettingsSection({ userId }: Props) {
 
   return (
     <View style={styles.wrap}>
-      <Text style={[styles.sectionLabel, { color: accent.solid }]}>
-        SMS autofill
-      </Text>
       <Text style={styles.detail}>
         Silently learns how you label SMS transactions. Prefills category,
         subcategory, and payee only when past labels agree (≥
         {SMS_AUTOFILL_MIN_AGREEMENT_PERCENT}%) and there are enough clear-merchant
-        samples ({SMS_AUTOFILL_MIN_SAMPLES_STRONG}+
-        {SMS_AUTOFILL_ALLOW_WEAK_TOKEN
-          ? `; weaker signal: ${SMS_AUTOFILL_MIN_SAMPLES_WEAK}+`
-          : ''}
-        ). Generic bank SMS with no merchant signal stay blank. Editing an SMS
-        transaction updates that learning sample.
+        samples ({sampleRequirementCopy()}). Generic bank SMS with no merchant
+        signal stay blank. Editing an SMS transaction updates that learning
+        sample.
       </Text>
 
       {loading || !settings ? (
         <ActivityIndicator color={accent.solid} style={styles.loader} />
       ) : (
         <View style={styles.card}>
-          <View style={styles.toggleRow}>
-            <View style={styles.toggleText}>
-              <Text style={styles.toggleLabel}>Category & subcategory</Text>
-              <Text style={styles.toggleHint}>
-                Prefill when past SMS with the same merchant signal agree
-              </Text>
-            </View>
-            <Toggle
-              value={settings.categoryAutofillEnabled}
-              onValueChange={(v) =>
-                patchToggles({ categoryAutofillEnabled: v })
-              }
-              disabled={busy}
-            />
-          </View>
-
-          <View style={[styles.toggleRow, styles.toggleRowLast]}>
-            <View style={styles.toggleText}>
-              <Text style={styles.toggleLabel}>Payee</Text>
-              <Text style={styles.toggleHint}>
-                Prefill payee the same way (independent toggle)
-              </Text>
-            </View>
-            <Toggle
-              value={settings.payeeAutofillEnabled}
-              onValueChange={(v) => patchToggles({ payeeAutofillEnabled: v })}
-              disabled={busy}
-            />
-          </View>
+          <ToggleRow
+            label="Category & subcategory"
+            hint="Prefill when past SMS with the same merchant signal agree"
+            value={settings.categoryAutofillEnabled}
+            disabled={busy}
+            onChange={(v) => patchToggles({ categoryAutofillEnabled: v })}
+          />
+          <ToggleRow
+            label="Payee"
+            hint="Prefill payee the same way (independent toggle)"
+            value={settings.payeeAutofillEnabled}
+            disabled={busy}
+            last
+            onChange={(v) => patchToggles({ payeeAutofillEnabled: v })}
+          />
 
           <Text style={styles.memoryLine}>
             Memory: {obsCount} learned sample{obsCount === 1 ? '' : 's'}
@@ -251,13 +265,7 @@ export function SmsAutofillSettingsSection({ userId }: Props) {
 
 const styles = StyleSheet.create({
   wrap: {
-    marginTop: space[16],
     marginBottom: space[8],
-  },
-  sectionLabel: {
-    ...smsHelperText.sectionLabel,
-    marginBottom: space[8],
-    marginLeft: space[4],
   },
   detail: {
     ...smsHelperText.body,

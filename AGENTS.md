@@ -1,3 +1,187 @@
-# Expo HAS CHANGED
+# Agent guide — Expense Manager
 
-Read the exact versioned docs at https://docs.expo.dev/versions/v57.0.0/ before writing any code.
+This app is a **working personal finance product** built almost entirely by AI from natural language (owner is a non-coder).  
+Your job: **small, correct changes** that fit existing architecture. Do not rewrite, restyle the whole app, or invent parallel systems.
+
+**Expo version:** use [Expo SDK 57 docs](https://docs.expo.dev/versions/v57.0.0/) before writing Expo/RN APIs.
+
+---
+
+## 1. Read before you code
+
+| Priority | Document | Why |
+|----------|----------|-----|
+| 1 | `docs/IMPLEMENTATION.md` (§3 architecture) | **As-built truth** — what ships now |
+| 2 | `docs/UI.md` + `ui/theme/tokens.ts` | How UI must look |
+| 3 | `docs/AI-MAINTAINABILITY-AUDIT.md` | Maintainability findings + backlog |
+| 4 | `PRD/PRD.md` | Product intent / future (not always built) |
+| 5 | Feature README if present (e.g. `features/smsAutofill/README.md`) | Discard rules + integration points |
+
+**Conflict rule:** Running **code** wins for “what works today.” **PRD** wins for “what we still want.”  
+User-visible behaviour change → **update `docs/IMPLEMENTATION.md` in the same change set.**
+
+---
+
+## 2. Architecture (where code goes)
+
+```
+app/**              Thin routes only — compose hooks + components + navigate
+ui/**               Shared chrome, forms, hooks, feature UI folders
+domain/**           Pure rules (money, dates, SMS parse, masters, …) — NO SQLite, NO React
+storage/local/**    SQLite CRUD, Zod at write, schema, seeds, paint caches
+storage/mode/**     Offline/Online gate
+application/**      Multi-step orchestration (e.g. SMS pipeline)
+capture/**          OS SMS permissions / inbox / listener (no product rules)
+importExport/**     Excel, full backup, attachment zip
+features/**         Optional / discardable experiments only (see §4)
+```
+
+### 2.1 Placement table
+
+| Kind of change | Put it here |
+|----------------|-------------|
+| Money math, date rules, SMS parse, validation pure logic | `domain/<area>/` |
+| SQLite read/write, input Zod schemas | `storage/local/` |
+| Buttons, forms, lists, dialogs, screens chrome | `ui/` |
+| New screen route / wiring | `app/` (keep thin) |
+| SMS sync/live pipeline orchestration | `application/sms/` |
+| Android SMS OS APIs | `capture/android/` |
+| Import/export/backup | `importExport/` |
+| Removable experiment | `features/<name>/` + README with integration points |
+
+**Default = horizontal layers** (`domain` + `storage` + `ui`).  
+**Do not** create a new top-level architecture or a second state library unless the owner explicitly asks.
+
+### 2.2 Hard layer rules
+
+1. **`domain/**` must never import** `storage`, `ui`, `app`, `application`, or React/RN.
+2. **`storage/**` must not import `ui/**`**. Icon normalize lives in `domain/masters` (`normalizeMasterEmoji`); storage `normalizeMasterIcon` calls domain only.
+3. Screens must **not** import raw `dbWrite` / hand-edit DDL; use `storage/local` public APIs (barrel `@/storage/local` preferred).
+4. Prefer **deep modules**: small public interface, lots of behaviour inside; test at that interface.
+
+---
+
+## 3. Hard product rules (do not “simplify”)
+
+1. **Money:** integer **minor units** only; use `domain/money` + storage ledger/balance APIs. Never recompute balances in a screen.
+2. **Dates:** storage is always ISO `YYYY-MM-DD`. Display formats go through `domain/dates` (date-fns inside). Do not parse with bare `new Date(userString)`.
+3. **Validation:** Zod (or existing domain validators) at **write / import boundaries**.
+4. **UI chrome:** colors/spacing/type from `ui/theme/tokens.ts`. No new hex “just for this screen.”
+5. **Dialogs:** `WarningDialog` / `useNoticeDialog` — not system `Alert.alert` for product chrome.
+6. **Forms:** reuse `FormFooter`, field components, `TransactionForm` / builders — don’t fork a second form system.
+7. **Manage lists:** `useManageSortableList` + `domain/listOrder.planAlphabeticalListOrder` + dense reorder. Simple masters use `SimpleMasterManageScreen` + `simpleMasterConfigs`.
+8. **Modals / overlays:** `OverlayHost` / `CenteredOverlay` / portal pattern. **Never** nest `Modal` under keyboard-aware scroll (Fabric Android crash class).
+9. **Paint caches:** home/ledger/cards/global recent caches exist for fast paint. After writes, storage already calls `invalidatePaints*`. **Do not invent a second cache.** Do not delete paint code to “clean up.”
+10. **Schema:** `storage/local/schema.ts` + `SCHEMA_VERSION` are source of truth. Hard DDL/CHECK changes often need **dev DB wipe** (CREATE is source of truth; see schema comments). Bump version + IMPLEMENTATION when schema changes.
+11. **SMS:** parse/fingerprint in `domain/sms`; pipeline in `application/sms`; OS in `capture`; chrome in `ui/sms`. Never put bank regex only in a card component.
+12. **Prototypes:** `prototype/**` is flow exploration only — **not** production visual source of truth.
+
+---
+
+## 4. `features/*` vs core
+
+Use `features/<name>/` **only** for optional/discardable work that must not sprawl into core (example: `features/smsAutofill`).
+
+Requirements for any feature folder:
+
+- Own `README.md` with **what it does**, **config knobs**, and **integration points to remove**
+- Prefer self-contained domain/application/storage/ui under the feature
+- Do **not** move core ledger/accounts/transactions into `features/`
+
+---
+
+## 5. Patterns to copy (gold standards)
+
+| Need | Copy this |
+|------|-----------|
+| Thin tab/screen | `app/(tabs)/analysis.tsx` + `ui/analysis/*` |
+| Simple master Settings list | `ui/masters/SimpleMasterManageScreen` + configs |
+| A→Z / drag manage | `useManageSortableList` + `domain/listOrder` |
+| Transaction save payload | `ui/components/buildTransactionInput` + storage `createTransaction` / `updateTransaction` |
+| Excel import | `importExport/excel`: **validate (no write) → commit** |
+| Credit card status | pure `domain/creditCardStatus.buildCreditCardStatus` |
+| Notices / confirm delete | `useNoticeDialog` / `WarningDialog` |
+
+**Gold screen shape:** route loads data via hook/storage → renders shared UI → navigates. Business rules stay in domain/storage.
+
+---
+
+## 6. God files (extra care)
+
+These are large; **read the relevant section fully** or **split without behaviour change**. Do not partial-edit from a guessed middle.
+
+| File | Why dangerous |
+|------|----------------|
+| `storage/local/transactions.ts` | Thin barrel; impl in `transactionTypes` / `Crud` / `Ledger` / `Search` / `HomeMoney` |
+| `ui/components/TransactionForm.tsx` | Shell + state; sections in `TransactionForm*`; options hook + pure seed/patch/derived |
+| `storage/local/masterScopeConversion.ts` | Global ↔ account-wise masters |
+| `ui/recurring/RecurringTemplateForm.tsx` | Large form |
+| `storage/local/db.ts` / `schema.ts` | Migrations & DDL |
+
+If splitting: **same export names** (via barrel), tests green, no product redesign.
+
+Maintainability backlog and evidence: `docs/AI-MAINTAINABILITY-AUDIT.md`.
+
+---
+
+## 7. Libraries (prefer these; don’t reinvent)
+
+| Concern | Use |
+|---------|-----|
+| Validation | **Zod** |
+| Dates | **date-fns** via `domain/dates` |
+| Excel | **ExcelJS** (`importExport/excel`) |
+| Zip | **JSZip** |
+| Navigation | **Expo Router** |
+| Styling | **NativeWind** + **tokens** |
+| Lists drag | **react-native-sortables** |
+| SQLite | **expo-sqlite** via `storage/local` |
+
+**Stay custom (domain-specific):** money minor units, SMS body parse for this product, credit-card FIFO/status, master scope conversion.
+
+---
+
+## 8. Verify before you claim done
+
+```bash
+npm test
+npm run typecheck
+```
+
+Also:
+
+- [ ] Change is in the **right layer**
+- [ ] Reused an **existing primitive** (no parallel button/dialog/list)
+- [ ] **Paint / money / SMS** paths not casually rewritten
+- [ ] **IMPLEMENTATION.md** updated if user-visible
+- [ ] No drive-by restyle or unrelated refactors
+- [ ] No secrets / unrelated git commits
+
+---
+
+## 9. Owner context (for agents)
+
+- Owner gives **natural language** goals only; they cannot review TypeScript line-by-line.
+- **Tests + typecheck + IMPLEMENTATION** are the safety belt.
+- Prefer **boring consistency** over clever new abstractions.
+- When unsure: match a sibling shipped screen and the tables in this file.
+
+---
+
+## 10. Quick “where do I edit?” cheatsheet
+
+| User says… | Start here |
+|------------|------------|
+| Balance / amount format wrong | `domain/money`, then storage ledger readers |
+| Date display / period wrong | `domain/dates` |
+| Add field on transaction form | `TransactionForm` + `buildTransactionInput` + Zod/storage |
+| New Settings master list | Prefer SimpleMaster pattern |
+| SMS not parsing | `domain/sms` + fixtures/tests, then application |
+| Home / ledger flash stale | paint invalidation / caches — don’t invent new cache |
+| Excel import reject | `importExport/excel/validate*` |
+| Theme / color | `ui/theme/tokens.ts` + `docs/UI.md` only |
+| Optional AI-ish SMS labels | `features/smsAutofill` |
+
+---
+
+*Generated from the maintainability audit. If this file and the audit disagree with code, update docs after verifying code.*

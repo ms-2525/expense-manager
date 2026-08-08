@@ -268,6 +268,24 @@ export function relativeDayFromToday(
 }
 
 /**
+ * Plain-text relative day (matches {@link RelativeDayHint} copy).
+ * Use for sheet titles, a11y labels, and tests — UI keeps the styled component.
+ */
+export function formatRelativeDayFromTodayLabel(
+  iso: string,
+  todayIso: string = todayIsoLocal(),
+): string {
+  const relative = relativeDayFromToday(iso, todayIso);
+  if (relative.type === 'today') return 'today';
+  if (relative.type === 'past') {
+    const unit = relative.days === 1 ? 'day' : 'days';
+    return `${relative.days} ${unit} ago`;
+  }
+  const unit = relative.days === 1 ? 'Day' : 'Days';
+  return `in ${relative.days} ${unit}`;
+}
+
+/**
  * Convert storage ISO → local Date at noon local time.
  * Noon avoids DST edge cases when the native date picker mutates the Date.
  */

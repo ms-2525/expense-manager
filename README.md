@@ -1,32 +1,71 @@
 # Expense Manager
 
-Personal finance app (Phase A). Product rules live in `PRD/PRD.md` (**v4.17**). Design: `PRD/design-app.md` (Phase A overrides at bottom) + §28; architecture depth map §6.4. **As-built (single file, must stay current):** `docs/IMPLEMENTATION.md` (PRD §0.1). Implementation tickets: `.scratch/phase-a/` (**library-first**, soft semantic footers, masters domain/storage, unified emoji icons).
+Personal finance app (Phase A — **core largely shipped**). Built offline-first on device SQLite.
+
+| Doc | Role |
+|-----|------|
+| **`docs/IMPLEMENTATION.md`** | **As-built truth** — what the app does *today* (must stay current) |
+| **`PRD/PRD.md`** | Product intent / future rules |
+| **`docs/UI.md`** | UI chrome / theme (match shipped code + `ui/theme/tokens.ts`) |
+| **`AGENTS.md`** | Rules for AI agents editing this repo |
+| **`docs/AI-MAINTAINABILITY-AUDIT.md`** | Maintainability audit + backlog |
+| **`COMMANDS.md`** | Run / build / device cheat sheet |
 
 ## Stack
 
-Expo (React Native) · TypeScript · Expo Router · NativeWind · expo-sqlite (ticket 02+) · Supabase (ticket 11+)
+Expo ~57 · React Native · TypeScript · Expo Router · NativeWind · expo-sqlite · Zod · date-fns · ExcelJS · Manrope
+
+**Data today:** Offline SQLite only (Online/cloud not wired). SMS Helper is **Android**-oriented.
 
 ## Architecture (short)
 
 | Layer | Role |
 |-------|------|
-| `domain/*` | Pure money, dates, list order, masters rules |
-| `storage/local` | SQLite CRUD, seeds, cascades, reorder |
-| `storage/mode` | Offline/Online gate (AsyncStorage today) |
-| `ui/*` | Shared chrome; thin screens in `app/**` |
+| `domain/*` | Pure rules (money, dates, SMS parse, masters, analysis, …) |
+| `storage/local` | SQLite CRUD, schema, seeds, paint caches |
+| `storage/mode` | Offline/Online gate (AsyncStorage; picker hidden) |
+| `application/*` | Multi-step orchestration (e.g. SMS pipeline) |
+| `capture/*` | OS SMS permissions / inbox / listener |
+| `importExport/*` | Excel, full backup, attachment zip |
+| `ui/*` | Shared chrome, forms, hooks |
+| `app/**` | Thin routes (compose + navigate) |
+| `features/*` | Optional / discardable experiments (e.g. SMS autofill) |
 
-Prefer **deep modules** (small interface, lots of behaviour). Details: **PRD §6.4** + `docs/IMPLEMENTATION.md` §3.
+Prefer **deep modules** (small interface, lots of behaviour). Details: `docs/IMPLEMENTATION.md` §3 · PRD §6.4 · `AGENTS.md`.
 
-## Run on Android (Expo Go)
+## What’s shipped (high level)
 
-1. Same Wi‑Fi as your laptop.
-2. From this folder:
+| Area | Status |
+|------|--------|
+| Tabs | **Home · Transactions · Analysis · Cards · Settings** |
+| Accounts, masters, scope, list order | Shipped |
+| Transactions, transfers, ledger, search | Shipped |
+| Analysis reports hub | Shipped |
+| Cards (credit-card statement status) | Shipped (derive-only viz) |
+| SMS Helper + inbox (Android) | Shipped |
+| SMS autofill learnings | Shipped (optional; `features/smsAutofill`) |
+| Recurring + catch-up | Shipped |
+| Excel import/export + masters import | Shipped |
+| Full backup (`.embackup`) + attachments | Shipped |
+| App PIN | Shipped |
+| Online auth/sync · freemium paywall · web | **Not built** |
+
+Full matrix: `docs/IMPLEMENTATION.md` §1.
+
+## Schema
+
+`SCHEMA_VERSION` lives in `storage/local/schema.ts` (currently **24**).  
+CREATE is source of truth for many DDL/CHECK changes — dev may need a local DB wipe after hard schema edits. See schema file comments + IMPLEMENTATION.
+
+## Run
+
+### Dev server
 
 ```bash
 npm start
 ```
 
-3. Scan the QR code with Expo Go.
+For a **custom dev client / native SMS** path, use device build commands in [`COMMANDS.md`](./COMMANDS.md) (Expo Go alone may not cover all native modules).
 
 If PowerShell blocks `npm` scripts, use `npm.cmd start` or enable scripts for your user.
 
@@ -37,10 +76,21 @@ If PowerShell blocks `npm` scripts, use `npm.cmd start` or enable scripts for yo
 | `npm start` | Expo dev server |
 | `npm test` | Unit tests |
 | `npm run typecheck` | TypeScript check |
+| `npm run android` | Native Android run (`expo run:android`) |
 
-**Full cheat sheet (CMD vs PowerShell, APK, device rebuild):** see [`COMMANDS.md`](./COMMANDS.md).
+**Full cheat sheet (CMD vs PowerShell, APK, device rebuild):** [`COMMANDS.md`](./COMMANDS.md).
 
-## Ticket order
+## For AI agents
 
-**Done in code:** 01 (shell + mode + theme), 02 (SQLite schema + money helpers), 03/03b (accounts + account types), 04 (masters Global + Others + list order + Settings tiles + emoji icons).  
-**Next:** **04a–04d** (maintainability prefactor: master DRY, shared manage UI, unique-error honesty), then **05** transactions + balances + transfers. **Supabase is not required until ticket 11.**
+1. Read **`AGENTS.md`** first.  
+2. Prefer **`docs/IMPLEMENTATION.md`** over chat memory for “what exists.”  
+3. After user-visible changes, update IMPLEMENTATION the same session.  
+4. Run `npm test` and `npm run typecheck` before claiming done.
+
+## Still open (product)
+
+- Online auth + cloud sync (ticket-class **11**)  
+- Real freemium / paywall (**12**)  
+- Web UI  
+
+Do **not** treat old “ticket 04 next” notes as current — Phase A core is largely in the app already.

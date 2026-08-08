@@ -2,8 +2,11 @@ import {
   ANALYSIS_HUB_GALLERY,
   ANALYSIS_REPORT_IDS,
   ANALYSIS_REPORTS,
+  analysisReportShowsCategory,
   analysisReportShowsFlow,
+  analysisReportShowsPeriodCount,
   analysisReportTitle,
+  analysisScopeChromeFlags,
 } from '../analysisReports';
 
 describe('analysisReports catalog', () => {
@@ -21,12 +24,14 @@ describe('analysisReports catalog', () => {
     expect(ids).toEqual([
       'categories',
       'cashflow',
-      'tags',
-      'payees',
-      'modes',
       'top',
+      'breakdown',
+      'cashback',
       'compare',
     ]);
+    expect(ids).not.toContain('tags');
+    expect(ids).not.toContain('payees');
+    expect(ids).not.toContain('modes');
     expect(ids).not.toContain('trends');
     expect(ids).not.toContain('accounts');
     expect(ids).not.toContain('transfers');
@@ -34,17 +39,66 @@ describe('analysisReports catalog', () => {
 
   it('exposes stable titles for header chrome', () => {
     expect(analysisReportTitle('categories')).toBe('Categories');
+    expect(analysisReportTitle('breakdown')).toBe('Payees · modes · tags');
     expect(analysisReportTitle('modes')).toBe('Payment modes');
     expect(analysisReportTitle('cashflow')).toBe('Cash-flow calendar');
   });
 
-  it('marks only flow reports for Expense | Income chrome', () => {
+  it('marks flow reports for Expense | Income | Transfer type chip', () => {
     expect(analysisReportShowsFlow('categories')).toBe(true);
+    expect(analysisReportShowsFlow('breakdown')).toBe(true);
+    expect(analysisReportShowsFlow('cashflow')).toBe(true);
+    expect(analysisReportShowsFlow('top')).toBe(true);
     expect(analysisReportShowsFlow('tags')).toBe(true);
     expect(analysisReportShowsFlow('payees')).toBe(true);
     expect(analysisReportShowsFlow('modes')).toBe(true);
     expect(analysisReportShowsFlow('trends')).toBe(false);
-    expect(analysisReportShowsFlow('top')).toBe(false);
     expect(analysisReportShowsFlow('transfers')).toBe(false);
+  });
+
+  it('marks only matrix + calendar for category chrome chip', () => {
+    expect(analysisReportShowsCategory('categories')).toBe(true);
+    expect(analysisReportShowsCategory('cashflow')).toBe(true);
+    expect(analysisReportShowsCategory('breakdown')).toBe(false);
+    expect(analysisReportShowsCategory('top')).toBe(false);
+  });
+
+  it('marks only categories matrix for period-count chrome chip', () => {
+    expect(analysisReportShowsPeriodCount('categories')).toBe(true);
+    expect(analysisReportShowsPeriodCount('cashflow')).toBe(false);
+    expect(analysisReportShowsPeriodCount('top')).toBe(false);
+    expect(analysisReportShowsPeriodCount('breakdown')).toBe(false);
+  });
+
+  it('derives scope chrome flags per surface', () => {
+    expect(analysisScopeChromeFlags('hub')).toEqual({
+      showFlow: true,
+      showCategory: false,
+      showPeriodCount: false,
+    });
+    expect(analysisScopeChromeFlags('account-cats')).toEqual({
+      showFlow: true,
+      showCategory: true,
+      showPeriodCount: true,
+    });
+    expect(analysisScopeChromeFlags('report', 'categories')).toEqual({
+      showFlow: true,
+      showCategory: true,
+      showPeriodCount: true,
+    });
+    expect(analysisScopeChromeFlags('report', 'cashflow')).toEqual({
+      showFlow: true,
+      showCategory: true,
+      showPeriodCount: false,
+    });
+    expect(analysisScopeChromeFlags('report', 'top')).toEqual({
+      showFlow: true,
+      showCategory: false,
+      showPeriodCount: false,
+    });
+  });
+
+  it('renames top report to Top transactions', () => {
+    expect(analysisReportTitle('top')).toBe('Top transactions');
   });
 });

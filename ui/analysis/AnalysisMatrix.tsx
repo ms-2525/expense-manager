@@ -1,57 +1,50 @@
+/**
+ * Categories report — cat × period matrix.
+ * Sticky labels, scrollable periods, expandable subcats, sort + heat + totals.
+ */
+
 import { Ionicons } from '@expo/vector-icons';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import {
-  ANALYSIS_PERIOD_COUNT_MAX,
-  ANALYSIS_PERIOD_COUNT_MIN,
+  analysisFormToCashflowDisplayMinor,
+  type AnalysisFlow,
   type AnalysisWindow,
   type CategoryMatrixRow,
   type SubCategoryMatrixRow,
 } from '@/domain/analysis';
 import type { AmountDisplayFormat } from '@/domain/money';
 import { AppPressable } from '@/ui/components/AppPressable';
-import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
+import { EmptyState } from '@/ui/components/EmptyState';
 import { MoneyText } from '@/ui/components/MoneyText';
-import { selectSheetStyles } from '@/ui/components/selectSheetStyles';
-import { Subtext } from '@/ui/components/Subtext';
 import {
   colors,
   fonts,
   fontSize,
+  moneyFlow,
   radii,
   space,
-  textStyles,
 } from '@/ui/theme/tokens';
 
-import { AnalysisCategoryFilter } from './AnalysisCategoryFilter';
+import { AnalysisReportHeader } from './AnalysisReportHeader';
 import type { MatrixCategoryOption } from './useAnalysis';
 
-/** Fixed column widths — scroll horizontally so amounts stay readable. */
-const LABEL_W = 132;
-const PERIOD_W = 112;
-const TOTAL_W = 112;
-const ROW_H = 44;
-const HEADER_H = 42;
+/** Fixed column widths — horizontal scroll keeps amounts readable on phone. */
+const LABEL_W = 148;
+const PERIOD_W = 104;
+const TOTAL_W = 118;
+const ROW_H = 54;
+const HEADER_H = 50;
+const FOOTER_H = 48;
 const CELL_PAD_H = space[6];
-/** Category / period chrome — dense labels stay compact. */
-const MATRIX_FS = fontSize['2xs'];
-/** Period amounts — larger than labels so figures are readable. */
-const AMOUNT_FS = fontSize.md; // 13
 
-const PERIOD_COUNT_OPTIONS = Array.from(
-  { length: ANALYSIS_PERIOD_COUNT_MAX - ANALYSIS_PERIOD_COUNT_MIN + 1 },
-  (_, i) => ANALYSIS_PERIOD_COUNT_MIN + i,
-);
-
-/** Which column drives row order. */
 type SortKey =
   | { kind: 'name' }
   | { kind: 'period'; index: number }
   | { kind: 'total' };
 
 type SortDir = 'asc' | 'desc';
-
 type SortState = { key: SortKey; dir: SortDir };
 
 const DEFAULT_SORT: SortState = { key: { kind: 'period', index: 0 }, dir: 'desc' };
@@ -62,7 +55,6 @@ function sortKeyEquals(a: SortKey, b: SortKey): boolean {
   return true;
 }
 
-/** First tap defaults: name A→Z; amounts largest→smallest. */
 function defaultDirForKey(key: SortKey): SortDir {
   return key.kind === 'name' ? 'asc' : 'desc';
 }
@@ -92,7 +84,6 @@ function sortMatrixRows(
     }
     const diff = amountForSort(a, sort.key) - amountForSort(b, sort.key);
     if (diff !== 0) return mul * diff;
-    // Stable-ish tie-break by name
     return a.categoryName.localeCompare(b.categoryName, undefined, {
       sensitivity: 'base',
     });
@@ -119,17 +110,37 @@ function sortIndicator(
   return dir === 'asc' ? 'caret-up' : 'caret-down';
 }
 
+/** Soft cell wash from amount vs column max (scan heat, not a second chart). */
+function heatBackground(
+  amount: number,
+  columnMax: number,
+  flow: AnalysisFlow,
+): string | undefined {
+  const mag = Math.abs(amount);
+  if (mag <= 0 || columnMax <= 0) return undefined;
+  const t = Math.min(1, mag / columnMax);
+  const alpha = 0.05 + t * 0.22;
+  if (flow === 'income') return `rgba(61, 222, 122, ${alpha.toFixed(3)})`;
+  if (flow === 'transfer') return `rgba(127, 139, 164, ${alpha.toFixed(3)})`;
+  return `rgba(255, 122, 138, ${alpha.toFixed(3)})`;
+}
+
+function sharePct(part: number, whole: number): number {
+  const p = Math.abs(part);
+  const w = Math.abs(whole);
+  if (w <= 0 || p <= 0) return 0;
+  return Math.round((p / w) * 100);
+}
+
 type Props = {
   matrix: CategoryMatrixRow[];
   window: AnalysisWindow;
   currencySymbol: string;
   amountDisplayFormat: AmountDisplayFormat;
-  flow: 'expense' | 'income';
+  flow: AnalysisFlow;
   periodCount: number;
-  onPeriodCountChange: (n: number) => void;
   categoryOptions: MatrixCategoryOption[];
   matrixCategoryId: string | null;
-  onMatrixCategoryChange: (categoryId: string | null) => void;
   onCellPress: (cat: string, sub: string | null, periodLabel: string) => void;
 };
 
@@ -140,25 +151,43 @@ export function AnalysisMatrix({
   amountDisplayFormat,
   flow,
   periodCount,
-  onPeriodCountChange,
   categoryOptions,
   matrixCategoryId,
-  onMatrixCategoryChange,
   onCellPress,
 }: Props) {
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
-  const [periodOpen, setPeriodOpen] = useState(false);
   const [sort, setSort] = useState<SortState>(DEFAULT_SORT);
   const periods = window.periods;
-  const sign = flow === 'expense' ? -1 : 1;
-  const labelHeader = flow === 'expense' ? 'Category' : 'Income cat';
+  /** Form totals → Global list cash-flow sign (expense refunds stay +). */
+  const toCashflow = (formMinor: number) =>
+    analysisFormToCashflowDisplayMinor(
+      flow === 'transfer' ? 'transfer' : flow,
+      formMinor,
+    );
+  const labelHeader =
+    flow === 'income'
+      ? 'Income cat'
+      : flow === 'transfer'
+        ? 'Transfer'
+        : 'Category';
+  const flowSolid =
+    flow === 'income'
+      ? moneyFlow.income.solid
+      : flow === 'transfer'
+        ? moneyFlow.transfer.solid
+        : moneyFlow.expense.solid;
 
   const selectedCategory =
     matrixCategoryId == null
       ? null
       : categoryOptions.find((c) => c.id === matrixCategoryId) ?? null;
 
-  /** Clamp period sort index if user reduced period count. */
+  /** When chrome filters to one category, open its subcats automatically. */
+  useEffect(() => {
+    if (matrixCategoryId == null) return;
+    setExpanded(new Set([matrixCategoryId]));
+  }, [matrixCategoryId]);
+
   const effectiveSort = useMemo((): SortState => {
     if (sort.key.kind === 'period' && sort.key.index >= periods.length) {
       return { key: { kind: 'period', index: 0 }, dir: 'desc' };
@@ -170,6 +199,30 @@ export function AnalysisMatrix({
     () => sortMatrixRows(matrix, effectiveSort),
     [matrix, effectiveSort],
   );
+
+  const columnMax = useMemo(() => {
+    const maxes = periods.map((_, i) =>
+      Math.max(0, ...matrix.map((r) => Math.abs(r.amounts[i] ?? 0))),
+    );
+    const totalMax = Math.max(0, ...matrix.map((r) => Math.abs(r.rowTotal)));
+    return { periods: maxes, total: totalMax };
+  }, [matrix, periods]);
+
+  const columnTotals = useMemo(() => {
+    const periodSums = periods.map((_, i) =>
+      matrix.reduce((s, r) => s + (r.amounts[i] ?? 0), 0),
+    );
+    const grand = matrix.reduce((s, r) => s + r.rowTotal, 0);
+    return { periods: periodSums, grand };
+  }, [matrix, periods]);
+
+  const expandableIds = useMemo(
+    () => matrix.filter((r) => r.subRows.length > 0).map((r) => r.categoryId),
+    [matrix],
+  );
+  const anyExpandable = expandableIds.length > 0;
+  const allExpanded =
+    anyExpandable && expandableIds.every((id) => expanded.has(id));
 
   const selectSort = (key: SortKey) => {
     setSort((prev) => {
@@ -189,6 +242,10 @@ export function AnalysisMatrix({
     });
   };
 
+  const setExpandAll = (open: boolean) => {
+    setExpanded(open ? new Set(expandableIds) : new Set());
+  };
+
   const scrollContentW = periods.length * PERIOD_W + TOTAL_W;
   const nameActive = effectiveSort.key.kind === 'name';
   const totalActive = effectiveSort.key.kind === 'total';
@@ -202,13 +259,25 @@ export function AnalysisMatrix({
       onPress: (() => void) | null;
       isTotal?: boolean;
       isSub?: boolean;
+      isFooter?: boolean;
+      heatMax?: number;
+      shareOfGrand?: number | null;
+      emphasize?: boolean;
     },
   ) => {
-    const isZero = amt <= 0;
+    // Form-signed: refund nets can be negative — still a real amount to show.
+    const isZero = amt === 0;
+    const heat =
+      !isZero && opts.heatMax != null && !opts.isFooter
+        ? heatBackground(amt, opts.heatMax, flow)
+        : undefined;
     const shellStyle = [
       styles.amountCell,
       opts.isTotal && styles.totalCell,
       opts.isSub && styles.subAmountCell,
+      opts.isFooter && styles.footerAmountCell,
+      opts.emphasize && styles.newestPeriodCell,
+      heat ? { backgroundColor: heat } : null,
     ];
 
     if (isZero) {
@@ -220,14 +289,23 @@ export function AnalysisMatrix({
     }
 
     const body = (
-      <MoneyText
-        minor={amt * sign}
-        currencySymbol={currencySymbol}
-        amountDisplayFormat={amountDisplayFormat}
-        size="md"
-        numberOfLines={1}
-        style={styles.amountText}
-      />
+      <View style={styles.amountInner}>
+        <MoneyText
+          minor={toCashflow(amt)}
+          currencySymbol={currencySymbol}
+          amountDisplayFormat={amountDisplayFormat}
+          size="md"
+          numberOfLines={1}
+          style={[
+            styles.amountText,
+            opts.isFooter && styles.footerAmountText,
+            opts.isTotal && styles.totalAmountText,
+          ]}
+        />
+        {opts.shareOfGrand != null && opts.shareOfGrand > 0 ? (
+          <Text style={styles.shareText}>{opts.shareOfGrand}%</Text>
+        ) : null}
+      </View>
     );
 
     if (!opts.onPress) {
@@ -253,82 +331,117 @@ export function AnalysisMatrix({
 
   return (
     <View style={styles.container}>
-      <AnalysisCategoryFilter
-        options={categoryOptions}
-        categoryId={matrixCategoryId}
-        onChange={onMatrixCategoryChange}
-        sheetHint="Show one category in the matrix, or all."
+      <AnalysisReportHeader
+        title={labelHeader}
+        subtitle="Sort columns · expand for subcategories · tap an amount for transactions"
       />
 
-      {/* Title row + period-count control */}
-      <View style={styles.titleRow}>
-        <Text style={styles.sectionTitle}>{labelHeader}</Text>
-        <AppPressable
-          accessibilityRole="button"
-          accessibilityLabel={`Show ${periodCount} periods`}
-          onPress={() => setPeriodOpen(true)}
-          style={styles.periodBtn}
-        >
-          <Ionicons name="options-outline" size={16} color={colors.primaryBright} />
-          <Text style={styles.periodBtnLabel}>
-            {periodCount} period{periodCount !== 1 ? 's' : ''}
-          </Text>
-          <Ionicons name="chevron-down" size={14} color={colors.textMuted} />
-        </AppPressable>
-      </View>
-
-      <Subtext style={styles.hintTop}>
-        Tap headers to sort · expand category · scroll sideways · tap amount for
-        transactions
-      </Subtext>
-
       {sortedMatrix.length === 0 ? (
-        <Text style={styles.empty}>
-          {selectedCategory
-            ? `No ${flow} amounts for ${selectedCategory.name} in this window.`
-            : `No ${flow} transactions in this window.`}
-        </Text>
+        <EmptyState
+          icon="grid-outline"
+          title="No amounts"
+          body={
+            selectedCategory
+              ? `No ${flow} amounts for ${selectedCategory.name} in this window. Try another category or period.`
+              : `No ${flow} transactions in this window. Change the period, account, or flow filter.`
+          }
+        />
       ) : (
         <View style={styles.shell}>
+          {/* Meta toolbar */}
+          <View style={styles.toolbar}>
+            <View style={styles.toolbarLeft}>
+              <View style={[styles.flowDot, { backgroundColor: flowSolid }]} />
+              <Text style={styles.toolbarMeta} numberOfLines={1}>
+                {sortedMatrix.length} categor
+                {sortedMatrix.length === 1 ? 'y' : 'ies'}
+                {' · '}
+                {periodCount} period{periodCount !== 1 ? 's' : ''}
+              </Text>
+            </View>
+            {anyExpandable ? (
+              <AppPressable
+                accessibilityRole="button"
+                accessibilityLabel={
+                  allExpanded ? 'Collapse all subcategories' : 'Expand all subcategories'
+                }
+                onPress={() => setExpandAll(!allExpanded)}
+                style={styles.toolbarAction}
+              >
+                <Ionicons
+                  name={allExpanded ? 'contract-outline' : 'expand-outline'}
+                  size={14}
+                  color={colors.primaryBright}
+                />
+                <Text style={styles.toolbarActionLabel}>
+                  {allExpanded ? 'Collapse' : 'Expand'}
+                </Text>
+              </AppPressable>
+            ) : null}
+          </View>
+
           <View style={styles.tableRow}>
-            {/* Left: labels (fixed) */}
+            {/* Left: sticky labels */}
             <View style={styles.labelColumn}>
               <AppPressable
                 accessibilityRole="button"
                 accessibilityLabel={`Sort by ${labelHeader}`}
                 accessibilityState={{ selected: nameActive }}
                 onPress={() => selectSort({ kind: 'name' })}
-                style={[styles.labelHeader, styles.headerBand, nameActive && styles.headerActive]}
+                style={[
+                  styles.labelHeader,
+                  styles.headerBand,
+                  nameActive && styles.headerActive,
+                ]}
               >
                 <View style={styles.headerLabelInner}>
                   <Text style={styles.labelHeaderText} numberOfLines={1}>
                     {labelHeader}
                   </Text>
-                  {nameCaret ? (
-                    <Ionicons
-                      name={nameCaret}
-                      size={12}
-                      color={colors.primaryBright}
-                    />
-                  ) : (
-                    <Ionicons
-                      name="swap-vertical"
-                      size={12}
-                      color={colors.textMuted}
-                    />
-                  )}
+                  <Ionicons
+                    name={nameCaret ?? 'swap-vertical'}
+                    size={12}
+                    color={nameCaret ? colors.primaryBright : colors.textMuted}
+                  />
                 </View>
               </AppPressable>
 
-              {sortedMatrix.map((cat) => {
+              {sortedMatrix.map((cat, rowIndex) => {
                 const open = expanded.has(cat.categoryId);
                 const hasSubs = cat.subRows.length > 0;
+                const zebra = rowIndex % 2 === 1;
+                const share = sharePct(cat.rowTotal, columnTotals.grand);
+
                 const catLabel = (
-                  <View style={[styles.labelRow, styles.catLabelRow]}>
-                    <Text style={styles.catName} numberOfLines={2}>
-                      {cat.categoryIcon ? `${cat.categoryIcon} ` : ''}
-                      {cat.categoryName}
-                    </Text>
+                  <View
+                    style={[
+                      styles.labelRow,
+                      styles.catLabelRow,
+                      zebra && styles.zebraLabel,
+                      open && styles.catLabelRowOpen,
+                    ]}
+                  >
+                    <View style={styles.catLabelMain}>
+                      <Text style={styles.catName} numberOfLines={1}>
+                        {cat.categoryIcon ? `${cat.categoryIcon} ` : ''}
+                        {cat.categoryName}
+                      </Text>
+                      <Text style={styles.catMeta} numberOfLines={1}>
+                        {hasSubs
+                          ? `${cat.subRows.length} sub · ${share}% of total`
+                          : `${share}% of total`}
+                      </Text>
+                    </View>
+                    {hasSubs ? (
+                      <Ionicons
+                        name={open ? 'chevron-down' : 'chevron-forward'}
+                        size={14}
+                        color={colors.textMuted}
+                        style={styles.catCaret}
+                      />
+                    ) : (
+                      <View style={styles.catCaretSpacer} />
+                    )}
                   </View>
                 );
 
@@ -356,8 +469,11 @@ export function AnalysisMatrix({
                             key={`lbl-sub-${sub.subcategoryId}`}
                             style={[styles.labelRow, styles.subLabelRow]}
                           >
-                            <Text style={styles.subName} numberOfLines={2}>
-                              {sub.subcategoryIcon ? `${sub.subcategoryIcon} ` : ''}
+                            <View style={styles.subAccent} />
+                            <Text style={styles.subName} numberOfLines={1}>
+                              {sub.subcategoryIcon
+                                ? `${sub.subcategoryIcon} `
+                                : ''}
                               {sub.subcategoryName}
                             </Text>
                           </View>
@@ -366,9 +482,16 @@ export function AnalysisMatrix({
                   </View>
                 );
               })}
+
+              {/* Footer label */}
+              <View style={[styles.labelRow, styles.footerLabelRow]}>
+                <Text style={styles.footerLabelText} numberOfLines={1}>
+                  All categories
+                </Text>
+              </View>
             </View>
 
-            {/* Right: periods + total (horizontal scroll) */}
+            {/* Right: periods + total */}
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator
@@ -384,6 +507,7 @@ export function AnalysisMatrix({
                       effectiveSort.key.kind === 'period' &&
                       effectiveSort.key.index === i;
                     const caret = sortIndicator(active, effectiveSort.dir);
+                    const isNewest = i === 0;
                     return (
                       <AppPressable
                         key={`h-${i}`}
@@ -393,6 +517,7 @@ export function AnalysisMatrix({
                         onPress={() => selectSort({ kind: 'period', index: i })}
                         style={[
                           styles.periodHeader,
+                          isNewest && styles.newestPeriodHeader,
                           active && styles.headerActive,
                         ]}
                       >
@@ -406,9 +531,16 @@ export function AnalysisMatrix({
                               size={12}
                               color={colors.primaryBright}
                             />
+                          ) : isNewest ? (
+                            <View
+                              style={[
+                                styles.newestDot,
+                                { backgroundColor: flowSolid },
+                              ]}
+                            />
                           ) : null}
                         </View>
-                        <Text style={styles.periodRange} numberOfLines={2}>
+                        <Text style={styles.periodRange} numberOfLines={1}>
                           {p.range}
                         </Text>
                       </AppPressable>
@@ -436,16 +568,25 @@ export function AnalysisMatrix({
                       ) : null}
                     </View>
                     <Text style={styles.periodRange} numberOfLines={1}>
-                      {periodCount} period{periodCount !== 1 ? 's' : ''}
+                      all {periodCount}
                     </Text>
                   </AppPressable>
                 </View>
 
-                {sortedMatrix.map((cat) => {
+                {sortedMatrix.map((cat, rowIndex) => {
                   const open = expanded.has(cat.categoryId);
+                  const zebra = rowIndex % 2 === 1;
+                  const share = sharePct(cat.rowTotal, columnTotals.grand);
                   return (
                     <View key={`amt-${cat.categoryId}`}>
-                      <View style={[styles.amountRow, styles.catAmountRow]}>
+                      <View
+                        style={[
+                          styles.amountRow,
+                          styles.catAmountRow,
+                          zebra && styles.zebraAmount,
+                          open && styles.catAmountRowOpen,
+                        ]}
+                      >
                         {cat.amounts.map((amt, pi) =>
                           renderAmount(amt, {
                             key: `${cat.categoryId}-${pi}`,
@@ -455,12 +596,16 @@ export function AnalysisMatrix({
                                 null,
                                 periods[pi]!.label,
                               ),
+                            heatMax: columnMax.periods[pi],
+                            emphasize: pi === 0,
                           }),
                         )}
                         {renderAmount(cat.rowTotal, {
                           key: `${cat.categoryId}-tot`,
                           onPress: null,
                           isTotal: true,
+                          heatMax: columnMax.total,
+                          shareOfGrand: share,
                         })}
                       </View>
                       {open
@@ -479,6 +624,8 @@ export function AnalysisMatrix({
                                       periods[pi]!.label,
                                     ),
                                   isSub: true,
+                                  heatMax: columnMax.periods[pi],
+                                  emphasize: pi === 0,
                                 }),
                               )}
                               {renderAmount(sub.rowTotal, {
@@ -486,6 +633,11 @@ export function AnalysisMatrix({
                                 onPress: null,
                                 isTotal: true,
                                 isSub: true,
+                                heatMax: columnMax.total,
+                                shareOfGrand: sharePct(
+                                  sub.rowTotal,
+                                  columnTotals.grand,
+                                ),
                               })}
                             </View>
                           ))
@@ -493,65 +645,30 @@ export function AnalysisMatrix({
                     </View>
                   );
                 })}
+
+                {/* Column totals footer */}
+                <View style={[styles.amountRow, styles.footerAmountRow]}>
+                  {columnTotals.periods.map((amt, pi) =>
+                    renderAmount(amt, {
+                      key: `footer-${pi}`,
+                      onPress: null,
+                      isFooter: true,
+                      emphasize: pi === 0,
+                    }),
+                  )}
+                  {renderAmount(columnTotals.grand, {
+                    key: 'footer-tot',
+                    onPress: null,
+                    isTotal: true,
+                    isFooter: true,
+                    shareOfGrand: columnTotals.grand > 0 ? 100 : null,
+                  })}
+                </View>
               </View>
             </ScrollView>
           </View>
         </View>
       )}
-
-      <Text style={styles.hintBottom}>
-        {flow === 'expense' ? 'Expense' : 'Income'} · empty cells show — · headers
-        sort
-      </Text>
-
-      <CenteredOverlay
-        visible={periodOpen}
-        onDismiss={() => setPeriodOpen(false)}
-        motionVariant="sheet"
-        bodyStyle={selectSheetStyles.sheet}
-      >
-        <Text style={selectSheetStyles.sheetTitle}>Periods to show</Text>
-        <Text style={selectSheetStyles.sheetHint}>
-          Last N {window.grain} columns in the matrix (1–12).
-        </Text>
-        {PERIOD_COUNT_OPTIONS.map((n) => {
-          const selected = periodCount === n;
-          return (
-            <AppPressable
-              key={n}
-              accessibilityRole="button"
-              accessibilityState={{ selected }}
-              onPress={() => {
-                onPeriodCountChange(n);
-                setPeriodOpen(false);
-              }}
-              style={[
-                selectSheetStyles.sheetRow,
-                selected && selectSheetStyles.sheetRowSelected,
-              ]}
-            >
-              <Text
-                style={[
-                  selectSheetStyles.sheetRowLabel,
-                  selected && selectSheetStyles.sheetRowLabelSelected,
-                ]}
-              >
-                {n} period{n !== 1 ? 's' : ''}
-              </Text>
-              {selected ? (
-                <Ionicons
-                  name="checkmark"
-                  size={20}
-                  color={colors.primaryBright}
-                  style={selectSheetStyles.selectedCheck}
-                />
-              ) : (
-                <View style={selectSheetStyles.selectedCheckSpacer} />
-              )}
-            </AppPressable>
-          );
-        })}
-      </CenteredOverlay>
     </View>
   );
 }
@@ -559,51 +676,7 @@ export function AnalysisMatrix({
 const styles = StyleSheet.create({
   container: {
     paddingTop: space[2],
-    gap: space[4],
-  },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: space[8],
-    minHeight: 32,
-  },
-  sectionTitle: {
-    ...textStyles.titleAboveSubtext,
-    flex: 1,
-  },
-  periodBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[4],
-    paddingHorizontal: space[10],
-    paddingVertical: space[6],
-    borderRadius: radii.sm,
-    borderWidth: 1.5,
-    borderColor: colors.strokeStrong,
-    backgroundColor: colors.surface,
-  },
-  periodBtnLabel: {
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.sm,
-    color: colors.primaryBright,
-  },
-  empty: {
-    ...textStyles.subtext,
-    fontSize: MATRIX_FS,
-    textAlign: 'center',
-    paddingVertical: space[24],
-  },
-  hintTop: {
-    paddingHorizontal: space[2],
-    fontSize: MATRIX_FS,
-  },
-  hintBottom: {
-    fontFamily: fonts.regular,
-    fontSize: MATRIX_FS,
-    color: colors.textMuted,
-    lineHeight: 14,
-    paddingHorizontal: space[2],
+    gap: space[6],
   },
 
   shell: {
@@ -613,6 +686,51 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     overflow: 'hidden',
   },
+
+  toolbar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space[8],
+    paddingHorizontal: space[10],
+    paddingVertical: space[8],
+    backgroundColor: colors.backgroundElevated,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.strokeStrong,
+  },
+  toolbarLeft: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[6],
+  },
+  flowDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 2,
+  },
+  toolbarMeta: {
+    flex: 1,
+    fontFamily: fonts.medium,
+    fontSize: fontSize.xs,
+    color: colors.textMuted,
+  },
+  toolbarAction: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[4],
+    paddingVertical: space[4],
+    paddingHorizontal: space[8],
+    borderRadius: radii.sm,
+    backgroundColor: colors.primarySoft,
+  },
+  toolbarActionLabel: {
+    fontFamily: fonts.bold,
+    fontSize: fontSize.xs,
+    color: colors.primaryBright,
+  },
+
   tableRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -628,20 +746,20 @@ const styles = StyleSheet.create({
   labelHeader: {
     height: HEADER_H,
     justifyContent: 'flex-end',
-    paddingBottom: space[6],
-    paddingHorizontal: space[8],
+    paddingBottom: space[8],
+    paddingHorizontal: space[10],
   },
   headerLabelInner: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 2,
+    gap: 4,
   },
   labelHeaderText: {
     fontFamily: fonts.bold,
-    fontSize: MATRIX_FS,
+    fontSize: fontSize['2xs'],
     color: colors.textMuted,
     textTransform: 'uppercase',
-    letterSpacing: 0.3,
+    letterSpacing: 0.4,
     flexShrink: 1,
   },
   headerActive: {
@@ -651,37 +769,81 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 2,
+    gap: 3,
     width: '100%',
   },
   labelRow: {
     height: ROW_H,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: space[8],
+    paddingHorizontal: space[10],
     borderTopWidth: 1,
     borderTopColor: colors.stroke,
   },
   catLabelRow: {
     backgroundColor: colors.surface,
+    gap: space[4],
   },
-  subLabelRow: {
+  catLabelRowOpen: {
+    borderBottomColor: colors.strokeStrong,
+  },
+  zebraLabel: {
     backgroundColor: colors.surfaceAlt,
-    paddingLeft: space[12],
+  },
+  catLabelMain: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
   },
   catName: {
-    flex: 1,
     fontFamily: fonts.bold,
-    fontSize: MATRIX_FS,
+    fontSize: fontSize.sm,
     color: colors.textPrimary,
-    lineHeight: 14,
+    lineHeight: 16,
+  },
+  catMeta: {
+    fontFamily: fonts.medium,
+    fontSize: fontSize['2xs'],
+    color: colors.textMuted,
+    lineHeight: 13,
+  },
+  catCaret: {
+    marginLeft: 2,
+  },
+  catCaretSpacer: {
+    width: 14,
+  },
+  subLabelRow: {
+    backgroundColor: colors.background,
+    paddingLeft: space[8],
+    gap: space[6],
+  },
+  subAccent: {
+    width: 3,
+    height: 18,
+    borderRadius: 2,
+    backgroundColor: colors.strokeStrong,
   },
   subName: {
     flex: 1,
+    minWidth: 0,
     fontFamily: fonts.medium,
-    fontSize: MATRIX_FS,
+    fontSize: fontSize.xs,
     color: colors.textSoft,
-    lineHeight: 14,
+    lineHeight: 15,
+  },
+  footerLabelRow: {
+    height: FOOTER_H,
+    backgroundColor: colors.surfaceHighlight,
+    borderTopWidth: 1.5,
+    borderTopColor: colors.strokeStrong,
+  },
+  footerLabelText: {
+    fontFamily: fonts.bold,
+    fontSize: fontSize.xs,
+    color: colors.textPrimary,
+    textTransform: 'uppercase',
+    letterSpacing: 0.3,
   },
 
   hScroll: {
@@ -707,10 +869,20 @@ const styles = StyleSheet.create({
     borderTopColor: colors.stroke,
     backgroundColor: colors.surface,
   },
+  catAmountRowOpen: {},
+  zebraAmount: {
+    backgroundColor: colors.surfaceAlt,
+  },
   subAmountRow: {
     borderTopWidth: 1,
     borderTopColor: colors.stroke,
-    backgroundColor: colors.surfaceAlt,
+    backgroundColor: colors.background,
+  },
+  footerAmountRow: {
+    height: FOOTER_H,
+    borderTopWidth: 1.5,
+    borderTopColor: colors.strokeStrong,
+    backgroundColor: colors.surfaceHighlight,
   },
 
   periodHeader: {
@@ -719,7 +891,10 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
     alignItems: 'center',
     paddingHorizontal: CELL_PAD_H,
-    paddingBottom: space[4],
+    paddingBottom: space[6],
+  },
+  newestPeriodHeader: {
+    borderLeftWidth: 0,
   },
   totalHeader: {
     width: TOTAL_W,
@@ -729,19 +904,24 @@ const styles = StyleSheet.create({
   },
   periodLabel: {
     fontFamily: fonts.bold,
-    fontSize: MATRIX_FS,
+    fontSize: fontSize['2xs'],
     color: colors.textPrimary,
     textAlign: 'center',
-    width: '100%',
+    flexShrink: 1,
   },
   periodRange: {
-    marginTop: 1,
+    marginTop: 2,
     fontFamily: fonts.medium,
-    fontSize: MATRIX_FS,
+    fontSize: fontSize['2xs'],
     color: colors.textMuted,
     textAlign: 'center',
     width: '100%',
-    lineHeight: 13,
+    lineHeight: 12,
+  },
+  newestDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
   },
 
   amountCell: {
@@ -751,6 +931,10 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
     paddingHorizontal: CELL_PAD_H,
   },
+  newestPeriodCell: {
+    borderLeftWidth: StyleSheet.hairlineWidth,
+    borderLeftColor: colors.stroke,
+  },
   totalCell: {
     width: TOTAL_W,
     backgroundColor: colors.surfaceHighlight,
@@ -758,19 +942,40 @@ const styles = StyleSheet.create({
     borderLeftColor: colors.strokeStrong,
   },
   subAmountCell: {
-    backgroundColor: 'transparent',
+    // heat may override; keep base transparent for sub zebra inheritance
+  },
+  footerAmountCell: {
+    height: FOOTER_H,
+  },
+  amountInner: {
+    alignItems: 'flex-end',
+    gap: 1,
+    maxWidth: '100%',
   },
   amountText: {
     fontFamily: fonts.bold,
-    fontSize: AMOUNT_FS,
-    letterSpacing: -0.1,
+    fontSize: fontSize.md,
+    letterSpacing: -0.15,
+    textAlign: 'right',
+  },
+  totalAmountText: {
+    fontSize: fontSize.md,
+  },
+  footerAmountText: {
+    fontFamily: fonts.bold,
+    fontSize: fontSize.md,
+  },
+  shareText: {
+    fontFamily: fonts.medium,
+    fontSize: fontSize['2xs'],
+    color: colors.textMuted,
     textAlign: 'right',
   },
   zeroText: {
     fontFamily: fonts.medium,
-    fontSize: AMOUNT_FS,
+    fontSize: fontSize.md,
     color: colors.textMuted,
     textAlign: 'right',
-    width: '100%',
+    opacity: 0.55,
   },
 });

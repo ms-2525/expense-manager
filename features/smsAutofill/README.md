@@ -35,7 +35,7 @@ Signal ideas adapted from open-source `transaction-sms-parser` (UPI handles, “
 
 ## Settings
 
-Settings → Intelligence → SMS Helper → **SMS autofill** section:
+Settings → Intelligence → SMS Helper → header **sparkles** icon → **SMS Autofill**
 
 - Toggle **Category & subcategory autofill**
 - Toggle **Payee autofill**
@@ -47,10 +47,12 @@ Learning still records when toggles are off; toggles only control pre-fill.
 ## Integration points (remove these to discard)
 
 1. `storage/local/schema.ts` — `SCHEMA_VERSION`, `PHASE_A_TABLES` entries, import of `getSmsAutofillCreateStatements`
-2. `storage/local/db.ts` — `version < 23` migration + import of create statements
+2. `storage/local/db.ts` — `version < 23` / `v24` migration + import of create statements
 3. `storage/local/wipeLocalData.ts` — two table names in wipe order
-4. `app/settings/sms-helper.tsx` — `<SmsAutofillSettingsSection />`
-5. `app/transactions/new.tsx` — `useSmsAutofillSeed` / `useSmsAutofillTransactionSeed` + `recordSmsAutofillFromSave` on save
+4. `app/settings/sms-helper.tsx` — header sparkles → `SMS_AUTOFILL_SETTINGS_PATH`
+5. `app/settings/sms-autofill.tsx` + `app/settings/_layout.tsx` route
+6. `app/transactions/new.tsx` — seed hooks + `tryRecordSmsAutofillFromSave` on save
+7. `app/transactions/[id]/edit.tsx` — `tryRecordSmsAutofillFromSave` on SMS edit
 
 ## Tables
 

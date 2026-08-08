@@ -5,6 +5,7 @@ export {
   DEFAULT_DATE_DISPLAY_FORMAT,
   DateFormatError,
   formatIsoForDisplay,
+  formatRelativeDayFromTodayLabel,
   isDateDisplayFormat,
   isValidCalendarParts,
   ISO_DATE_PATTERN,

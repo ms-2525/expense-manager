@@ -1,0 +1,80 @@
+/**
+ * Wires useAnalysis → AnalysisChrome once.
+ * Tab hub, all-categories, and stack screens share this instead of re-spreading props.
+ */
+
+import { useMemo } from 'react';
+
+import { AnalysisChrome } from './AnalysisChrome';
+import type { useAnalysis } from './useAnalysis';
+
+type AnalysisApi = ReturnType<typeof useAnalysis>;
+
+type Props = {
+  analysis: AnalysisApi;
+  showFlow: boolean;
+  /** Category chip (matrix + cash-flow calendar). */
+  showCategory?: boolean;
+  /** Period-count chip (“4 periods”) — Categories matrix only. */
+  showPeriodCount?: boolean;
+};
+
+export function AnalysisScopeChrome({
+  analysis,
+  showFlow,
+  showCategory = false,
+  showPeriodCount = false,
+}: Props) {
+  const { state, data } = analysis;
+  const accountNames = useMemo(
+    () => ['All accounts', ...data.accounts.map((a) => a.name)],
+    [data.accounts],
+  );
+  const newestPeriodLabel = data.window.periods[0]?.label ?? '—';
+
+  return (
+    <AnalysisChrome
+      grain={state.grain}
+      isCustomPeriod={analysis.isCustomPeriod}
+      customStartIso={state.customStartIso}
+      customEndIso={state.customEndIso}
+      dateDisplayFormat={data.dateDisplayFormat}
+      accountName={state.accountName}
+      accountNames={accountNames}
+      flow={state.flow}
+      showFlow={showFlow}
+      showCategory={showCategory && state.flow !== 'transfer'}
+      categoryOptions={
+        showCategory && state.flow !== 'transfer'
+          ? analysis.categoryFilterOptions
+          : undefined
+      }
+      categoryId={
+        showCategory && state.flow !== 'transfer'
+          ? state.matrixCategoryId
+          : null
+      }
+      onCategoryChange={
+        showCategory && state.flow !== 'transfer'
+          ? analysis.setMatrixCategoryId
+          : undefined
+      }
+      showPeriodCount={showPeriodCount}
+      periodCount={showPeriodCount ? state.periodCount : undefined}
+      onPeriodCountChange={
+        showPeriodCount ? analysis.setPeriodCount : undefined
+      }
+      newestPeriodLabel={newestPeriodLabel}
+      windowRangeLabel={analysis.windowRangeLabel}
+      periodOffset={state.periodOffset}
+      canStepBack={analysis.canStepPeriodBack}
+      canStepForward={analysis.canStepPeriodForward}
+      onGrainChange={analysis.setGrain}
+      onCustomRange={analysis.setCustomRange}
+      onAccountChange={(name) => analysis.setAccount(name, data.accounts)}
+      onFlowChange={analysis.setFlow}
+      onStepPeriod={analysis.stepPeriodOffset}
+      onResetPeriod={analysis.resetPeriodOffset}
+    />
+  );
+}

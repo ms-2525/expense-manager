@@ -1,34 +1,23 @@
 import {
   LEGACY_IONICON_TO_EMOJI,
-  MASTER_EMOJI_PICKER,
+  MASTER_EMOJI_PICKER_DEFAULTS,
   normalizeMasterEmoji,
   resolveMasterEmoji,
 } from '../masterEmoji';
 
-describe('masterEmoji', () => {
-  it('ships exactly 30 quick-pick emojis', () => {
-    expect(MASTER_EMOJI_PICKER).toHaveLength(30);
+/**
+ * UI re-exports domain normalize + default presets.
+ * Live MRU order: storage/prefs + useMasterEmojiPicker.
+ * Full picker MRU cases: domain/masters/__tests__/masterEmojiPicker.test.ts.
+ */
+describe('ui/emoji masterEmoji', () => {
+  it('re-exports 28 default presets', () => {
+    expect(MASTER_EMOJI_PICKER_DEFAULTS).toHaveLength(28);
   });
 
-  it('normalizes to a single grapheme', () => {
-    expect(normalizeMasterEmoji('🍔🍕')).toBe('🍔');
-    expect(normalizeMasterEmoji('  🏦  ')).toBe('🏦');
-    expect(normalizeMasterEmoji('')).toBeNull();
-    expect(normalizeMasterEmoji(null)).toBeNull();
-  });
-
-  it('maps legacy Ionicons keys to emoji', () => {
-    expect(normalizeMasterEmoji('restaurant-outline')).toBe('🍔');
-    expect(resolveMasterEmoji('car-outline')).toBe('🚗');
-    expect(LEGACY_IONICON_TO_EMOJI['card-outline']).toBe('💳');
-  });
-
-  it('resolveMasterEmoji is the same function as normalize (DRY)', () => {
+  it('re-exports domain normalize (same function identity)', () => {
     expect(resolveMasterEmoji).toBe(normalizeMasterEmoji);
-  });
-
-  it('returns null for unknown Ionicons keys', () => {
-    expect(normalizeMasterEmoji('not-a-real-icon')).toBeNull();
-    expect(resolveMasterEmoji('foo-bar-baz')).toBeNull();
+    expect(normalizeMasterEmoji('🍔🍕')).toBe('🍔');
+    expect(LEGACY_IONICON_TO_EMOJI['card-outline']).toBe('💳');
   });
 });

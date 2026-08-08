@@ -15,6 +15,7 @@ import {
 } from 'date-fns';
 
 import {
+  assertCustomRange,
   clampFyStartMonth,
   DEFAULT_FY_START_MONTH,
   isoToLocalDate,
@@ -48,16 +49,26 @@ export type AnalysisPeriod = {
   endIso: string;
 };
 
+export type AnalysisCustomRange = {
+  startIso: string;
+  endIso: string;
+};
+
 export type AnalysisWindow = {
   grain: AnalysisGrain;
-  /** Newest first; length is periodCount (1–12). */
+  /** Newest first; length is periodCount (1–12). Custom mode always has 1. */
   periods: AnalysisPeriod[];
   periodCount: number;
   /**
    * How many grain steps the newest column is shifted into the past
-   * (0 = ending at “now”, 1 = one period earlier, …).
+   * (0 = ending at “now”, 1 = one period earlier, …). Always 0 in custom mode.
    */
   periodOffset: number;
+  /**
+   * When set, the window is one inclusive custom date range (Home custom
+   * rules: max 360 days via {@link assertCustomRange}).
+   */
+  customRange: AnalysisCustomRange | null;
 };
 
 /** Cap how far back the window can slide (grain steps). */
@@ -147,7 +158,53 @@ export function buildAnalysisWindow(
     periods.push(buildPeriod(grain, offset + i, fy));
   }
 
-  return { grain, periods, periodCount: n, periodOffset: offset };
+  return {
+    grain,
+    periods,
+    periodCount: n,
+    periodOffset: offset,
+    customRange: null,
+  };
+}
+
+/**
+ * Single-period window for an inclusive custom date range.
+ * Validates span with Home’s {@link assertCustomRange} (max 360 days).
+ * `previousGrain` is kept so leaving custom can restore the last grain.
+ */
+export function buildCustomAnalysisWindow(
+  startIso: string,
+  endIso: string,
+  previousGrain: AnalysisGrain = 'month',
+): AnalysisWindow {
+  const range = assertCustomRange(startIso, endIso);
+  const period = buildCustomPeriod(range.startIso, range.endIso);
+  return {
+    grain: previousGrain,
+    periods: [period],
+    periodCount: 1,
+    periodOffset: 0,
+    customRange: range,
+  };
+}
+
+function buildCustomPeriod(startIso: string, endIso: string): AnalysisPeriod {
+  const start = isoToLocalDate(startIso);
+  const end = isoToLocalDate(endIso);
+  if (startIso === endIso) {
+    return {
+      label: format(start, 'd MMM yy'),
+      range: format(start, 'd MMM yyyy'),
+      startIso,
+      endIso,
+    };
+  }
+  return {
+    label: `${format(start, 'd MMM')}–${format(end, 'd MMM')}`,
+    range: `${format(start, 'd MMM yyyy')} – ${format(end, 'd MMM yyyy')}`,
+    startIso,
+    endIso,
+  };
 }
 
 function buildPeriod(grain: AnalysisGrain, offsetFromNow: number, fyMonth: number): AnalysisPeriod {
@@ -245,6 +302,12 @@ export function formatGrainLabel(grain: AnalysisGrain): string {
       return _exhaustive;
     }
   }
+}
+
+/** Chip / sheet label for last-N columns (e.g. "4 periods"). */
+export function formatPeriodCountLabel(count: number): string {
+  const n = clampAnalysisPeriodCount(count);
+  return `${n} period${n !== 1 ? 's' : ''}`;
 }
 
 export function periodRangeLabel(period: AnalysisPeriod): string {

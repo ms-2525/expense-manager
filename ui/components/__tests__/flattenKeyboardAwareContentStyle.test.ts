@@ -24,8 +24,10 @@ describe('flattenKeyboardAwareContentStyle', () => {
 
     expect(flat?.paddingBottom).toBe(space[72]);
     // Mimic the library: read paddingBottom off the object we hand it.
-    const libraryPadding =
-      ((flat || {}).paddingBottom || 0) + /* keyboardSpace */ 0;
+    // ViewStyle.paddingBottom is string | number | AnimatedNode — narrow for the sum.
+    const rawPad = (flat || {}).paddingBottom;
+    const padNum = typeof rawPad === 'number' ? rawPad : 0;
+    const libraryPadding = padNum + /* keyboardSpace */ 0;
     expect(libraryPadding).toBe(space[72]);
   });
 

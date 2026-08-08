@@ -13,7 +13,7 @@ import {
 } from '@/application/sms';
 import type { SmsCandidate } from '@/domain/sms';
 import {
-  recordSmsAutofillFromSave,
+  tryRecordSmsAutofillFromSave,
   useSmsAutofillSeed,
   useSmsAutofillTransactionSeed,
 } from '@/features/smsAutofill';
@@ -354,21 +354,13 @@ export default function NewTransactionScreen() {
         markCandidateAdded(smsCandidate.fingerprint);
         transactionId = created.id;
         // features/smsAutofill — train from final labels (raw body for signal).
-        try {
-          await recordSmsAutofillFromSave(
-            db,
-            userId,
-            smsCandidate.body,
-            {
-              categoryId: input.categoryId ?? null,
-              subcategoryId: input.subcategoryId ?? null,
-              payeeId: input.payeeId ?? null,
-            },
-            { transactionId: created.id },
-          );
-        } catch {
-          // Non-fatal: transaction already saved.
-        }
+        await tryRecordSmsAutofillFromSave(
+          db,
+          userId,
+          smsCandidate.body,
+          input,
+          { transactionId: created.id },
+        );
       } else {
         const created = await createTransaction(db, userId, input);
         transactionId = created.id;

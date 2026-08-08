@@ -7,6 +7,7 @@ export {
 } from './minorUnits';
 export {
   formatCompactMoneyMinor,
+  formatMinorAmountDense,
   formatMoneyMinor,
   formatRunningBalanceCaption,
   formatSignedMoneyMinor,

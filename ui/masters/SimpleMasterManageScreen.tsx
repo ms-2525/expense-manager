@@ -12,6 +12,7 @@ import {
   type AppDatabase,
 } from '@/storage/local';
 import { useDataMode } from '@/storage/mode/DataModeContext';
+import { recordMasterEmojiUsed } from '@/storage/prefs/masterEmojiPicker';
 import { ManageListToolbar } from '@/ui/components/ManageListToolbar';
 import {
   ManageRowTitle,
@@ -212,6 +213,9 @@ export function SimpleMasterManageScreen<T>({
         await config.create(db, userId, payload);
       } else {
         await config.update(db, userId, config.getId(editor.row), payload);
+      }
+      if (config.showIcon) {
+        void recordMasterEmojiUsed(editIcon);
       }
       // Reload under open modal, then unmount — avoids Fabric addViewAt race
       // when Modal teardown and Sortable list rewrite land in the same frame.

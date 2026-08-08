@@ -1,6 +1,8 @@
 /**
  * Shared single-select filter chips — outline when idle, solid fill when selected.
- * Used by Cards hub, Home/Accounts type filters, Analysis type chips.
+ * Used by Cards hub and Home/Accounts type filters.
+ * Analysis scope chips (account / flow / category / periods) are multi-independent
+ * sheet triggers in AnalysisChrome, not this single-select strip.
  */
 
 import {

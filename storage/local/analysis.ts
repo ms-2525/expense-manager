@@ -3,7 +3,7 @@
  * from transactions + master lookups. Pure query; no write path.
  */
 
-import type { AnalysisLine } from '@/domain/analysis';
+import { analysisDateOnly, type AnalysisLine } from '@/domain/analysis';
 import type { TransactionType } from '@/domain/transactions';
 
 import type { AppDatabase } from './db';
@@ -141,7 +141,8 @@ export async function listAnalysisLines(
 
     return {
       transactionId: row.id,
-      transactionDate: row.transaction_date,
+      // Date-only — inclusive period/calendar compares break if a time suffix slips in.
+      transactionDate: analysisDateOnly(row.transaction_date),
       type: row.type,
       amountMinor,
       accountId: acctId,

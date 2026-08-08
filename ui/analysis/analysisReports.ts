@@ -10,11 +10,15 @@ export const ANALYSIS_REPORT_IDS = [
   'categories',
   'trends',
   'accounts',
+  /** Merged Payees · Modes · Tags (hub). */
+  'breakdown',
+  /** Legacy deep links — open breakdown on the matching dimension. */
   'tags',
   'payees',
   'modes',
   'top',
   'cashflow',
+  'cashback',
   'transfers',
   'compare',
 ] as const;
@@ -26,7 +30,7 @@ export type AnalysisReportDef = {
   icon: string;
   title: string;
   desc: string;
-  /** When true, Analysis chrome shows Expense | Income toggle. */
+  /** When true, Analysis chrome shows Expense | Income | Transfer type chip. */
   showFlow: boolean;
   /** When true, shown on Analysis hub report gallery (Variant A). */
   showInHubGallery: boolean;
@@ -47,38 +51,30 @@ export const ANALYSIS_REPORTS: readonly AnalysisReportDef[] = [
     icon: '📅',
     title: 'Cash-flow calendar',
     desc: 'Monthly · E / I / T per day',
-    showFlow: false,
-    showInHubGallery: true,
-  },
-  {
-    id: 'tags',
-    icon: '🏷',
-    title: 'Tags',
-    desc: 'Tag totals across periods',
-    showFlow: true,
-    showInHubGallery: true,
-  },
-  {
-    id: 'payees',
-    icon: '👤',
-    title: 'Payees',
-    desc: 'Who you paid / received from',
-    showFlow: true,
-    showInHubGallery: true,
-  },
-  {
-    id: 'modes',
-    icon: '💳',
-    title: 'Payment modes',
-    desc: 'UPI, card, cash…',
     showFlow: true,
     showInHubGallery: true,
   },
   {
     id: 'top',
     icon: '★',
-    title: 'Top spends',
-    desc: 'Largest transactions in period',
+    title: 'Top transactions',
+    desc: 'Largest by type in period',
+    showFlow: true,
+    showInHubGallery: true,
+  },
+  {
+    id: 'breakdown',
+    icon: '📑',
+    title: 'Payees · modes · tags',
+    desc: 'Ranked breakdown · includes “none”',
+    showFlow: true,
+    showInHubGallery: true,
+  },
+  {
+    id: 'cashback',
+    icon: '💸',
+    title: 'Cashback',
+    desc: 'Earn from rates on spends · this window',
     showFlow: false,
     showInHubGallery: true,
   },
@@ -91,6 +87,30 @@ export const ANALYSIS_REPORTS: readonly AnalysisReportDef[] = [
     showInHubGallery: true,
   },
   // Hidden from hub gallery (kept for stack deep-links / account drills)
+  {
+    id: 'tags',
+    icon: '🏷',
+    title: 'Tags',
+    desc: 'Tag totals across periods',
+    showFlow: true,
+    showInHubGallery: false,
+  },
+  {
+    id: 'payees',
+    icon: '👤',
+    title: 'Payees',
+    desc: 'Who you paid / received from',
+    showFlow: true,
+    showInHubGallery: false,
+  },
+  {
+    id: 'modes',
+    icon: '💳',
+    title: 'Payment modes',
+    desc: 'UPI, card, cash…',
+    showFlow: true,
+    showInHubGallery: false,
+  },
   {
     id: 'trends',
     icon: '📈',
@@ -117,7 +137,7 @@ export const ANALYSIS_REPORTS: readonly AnalysisReportDef[] = [
   },
 ];
 
-/** Hub gallery order — Categories · Calendar · Tags · Payees · Modes · Top · Compare. */
+/** Hub gallery order — Categories · Calendar · Top · Breakdown · Cashback · Compare. */
 export const ANALYSIS_HUB_GALLERY: readonly AnalysisReportDef[] =
   ANALYSIS_REPORTS.filter((r) => r.showInHubGallery);
 
@@ -137,5 +157,50 @@ export function analysisReportShowsFlow(id: AnalysisReportId): boolean {
   return BY_ID[id].showFlow;
 }
 
-/** @deprecated Prefer ANALYSIS_HUB_GALLERY for hub; ANALYSIS_REPORTS for full catalog. */
-export const REPORT_GALLERY = ANALYSIS_HUB_GALLERY;
+/** Merged payee / mode / tag breakdown (plus legacy deep-link ids). */
+export function analysisReportIsBreakdown(id: AnalysisReportId): boolean {
+  return (
+    id === 'breakdown' || id === 'tags' || id === 'payees' || id === 'modes'
+  );
+}
+
+/** Category scope chip — Categories matrix + cash-flow calendar only. */
+export function analysisReportShowsCategory(id: AnalysisReportId): boolean {
+  return id === 'categories' || id === 'cashflow';
+}
+
+/** Period-count chip (“4 periods”) — Categories matrix only. */
+export function analysisReportShowsPeriodCount(id: AnalysisReportId): boolean {
+  return id === 'categories';
+}
+
+export type AnalysisScopeChromeFlags = {
+  showFlow: boolean;
+  showCategory: boolean;
+  showPeriodCount: boolean;
+};
+
+/**
+ * Which scope chips the chrome shows for hub / report / account-matrix.
+ * Single source of truth — screens must not re-derive these booleans.
+ */
+export function analysisScopeChromeFlags(
+  variant: 'hub' | 'report' | 'account-cats',
+  reportId?: AnalysisReportId | null,
+): AnalysisScopeChromeFlags {
+  if (variant === 'hub') {
+    return { showFlow: true, showCategory: false, showPeriodCount: false };
+  }
+  if (variant === 'account-cats') {
+    return { showFlow: true, showCategory: true, showPeriodCount: true };
+  }
+  if (reportId == null) {
+    return { showFlow: false, showCategory: false, showPeriodCount: false };
+  }
+  return {
+    showFlow: analysisReportShowsFlow(reportId),
+    showCategory: analysisReportShowsCategory(reportId),
+    showPeriodCount: analysisReportShowsPeriodCount(reportId),
+  };
+}
+

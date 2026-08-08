@@ -1,9 +1,9 @@
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 
 import type { AnalysisWindow, TrendSeriesPoint } from '@/domain/analysis';
 import type { AmountDisplayFormat } from '@/domain/money';
-import { Subtext } from '@/ui/components/Subtext';
 
+import { AnalysisReportHeader } from './AnalysisReportHeader';
 import { analysisPanelStyles } from './analysisPanelStyles';
 import { AnalysisTrendChart } from './AnalysisTrendChart';
 
@@ -22,13 +22,10 @@ export function AnalysisTrends({
 }: Props) {
   return (
     <View style={analysisPanelStyles.reportBody}>
-      <View>
-        <Text style={analysisPanelStyles.sectionTitle}>Trends</Text>
-        <Subtext style={analysisPanelStyles.sectionSub}>
-          Income, expense, and transfer across the last {window.periodCount}{' '}
-          periods. Transfer is ₹0 when All accounts is selected.
-        </Subtext>
-      </View>
+      <AnalysisReportHeader
+        title="Trends"
+        subtitle={`Income, expense, and transfer across the last ${window.periodCount} periods. Transfer is ₹0 when All accounts is selected.`}
+      />
       <AnalysisTrendChart
         trendSeries={trendSeries}
         window={window}

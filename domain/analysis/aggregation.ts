@@ -3,8 +3,19 @@
  * window config and produce view models. No storage or UI imports.
  */
 
+import { cashbackAmountMinor } from '@/domain/money';
+
 import type { AnalysisGrain, AnalysisPeriod, AnalysisWindow } from './periods';
-import { computeTransferTotals, type AnalysisLine } from './lines';
+import {
+  analysisDateInRange,
+  analysisDateOnly,
+  analysisLineCashflowMinor,
+  computeTransferTotals,
+  type AnalysisLine,
+} from './lines';
+
+/** Expense | Income | Transfer — analysis type chip / flow filter. */
+export type AnalysisFlow = 'expense' | 'income' | 'transfer';
 
 // ── Category Matrix ──────────────────────────────────────────────────────
 
@@ -35,8 +46,10 @@ export type SubCategoryMatrixRow = {
 export function buildCategoryMatrix(
   lines: readonly AnalysisLine[],
   window: AnalysisWindow,
-  flow: 'expense' | 'income',
+  flow: AnalysisFlow,
 ): CategoryMatrixRow[] {
+  // Transfers have no category in product rules — empty matrix for that flow.
+  if (flow === 'transfer') return [];
   const periodCount = window.periods.length;
   const relevant = lines.filter((l) => l.type === flow);
 
@@ -71,7 +84,7 @@ export function buildCategoryMatrix(
       catMap.set(catId, cat);
     }
 
-    // Bucket by period
+    // Bucket by period — form-signed (expense refunds are negative, net spend).
     for (let i = 0; i < periodCount; i++) {
       if (inPeriod(line.transactionDate, window.periods[i]!)) {
         cat.periodAmounts[i]! += line.amountMinor;
@@ -102,14 +115,15 @@ export function buildCategoryMatrix(
     }
   }
 
-  // Convert to rows
+  // Convert to rows — keep non-zero nets (refund-only categories stay visible).
   const rows: CategoryMatrixRow[] = [];
   for (const cat of catMap.values()) {
     const total = sumAmounts(cat.periodAmounts);
+    const hasActivity = cat.periodAmounts.some((a) => a !== 0);
     const subRows: SubCategoryMatrixRow[] = [];
     for (const sub of cat.subs.values()) {
       const subTotal = sumAmounts(sub.periodAmounts);
-      if (subTotal > 0) {
+      if (subTotal !== 0) {
         subRows.push({
           subcategoryId: sub.subcategoryId,
           subcategoryName: sub.subcategoryName,
@@ -120,7 +134,7 @@ export function buildCategoryMatrix(
       }
     }
 
-    if (total > 0) {
+    if (hasActivity) {
       rows.push({
         categoryId: cat.categoryId,
         categoryName: cat.categoryName,
@@ -132,10 +146,14 @@ export function buildCategoryMatrix(
     }
   }
 
-  // Sort by newest period amount descending
-  rows.sort((a, b) => (b.amounts[0] ?? 0) - (a.amounts[0] ?? 0));
+  // Largest |newest period| first (refund nets still rank by size).
+  rows.sort(
+    (a, b) => Math.abs(b.amounts[0] ?? 0) - Math.abs(a.amounts[0] ?? 0),
+  );
   for (const row of rows) {
-    row.subRows.sort((a, b) => (b.amounts[0] ?? 0) - (a.amounts[0] ?? 0));
+    row.subRows.sort(
+      (a, b) => Math.abs(b.amounts[0] ?? 0) - Math.abs(a.amounts[0] ?? 0),
+    );
   }
 
   return rows;
@@ -171,7 +189,8 @@ export function hubCategoryRowsFromMatrix(
   const rows: HubCategoryRow[] = [];
   for (const cat of matrix) {
     const amountMinor = cat.amounts[0] ?? 0;
-    if (amountMinor <= 0) continue;
+    // Non-zero only — net refunds (negative form) still appear.
+    if (amountMinor === 0) continue;
     const subs = cat.subRows
       .map((s) => ({
         subcategoryId: s.subcategoryId,
@@ -179,8 +198,8 @@ export function hubCategoryRowsFromMatrix(
         subcategoryIcon: s.subcategoryIcon,
         amountMinor: s.amounts[0] ?? 0,
       }))
-      .filter((s) => s.amountMinor > 0)
-      .sort((a, b) => b.amountMinor - a.amountMinor);
+      .filter((s) => s.amountMinor !== 0)
+      .sort((a, b) => Math.abs(b.amountMinor) - Math.abs(a.amountMinor));
     rows.push({
       categoryId: cat.categoryId,
       categoryName: cat.categoryName,
@@ -190,7 +209,7 @@ export function hubCategoryRowsFromMatrix(
       subs,
     });
   }
-  rows.sort((a, b) => b.amountMinor - a.amountMinor);
+  rows.sort((a, b) => Math.abs(b.amountMinor) - Math.abs(a.amountMinor));
   return rows;
 }
 
@@ -330,42 +349,61 @@ export type CalendarDayCell = {
   day: number;
   isEmpty: boolean;
   isToday: boolean;
-  incomeMinor: number;
-  expenseMinor: number;
-  transferMinor: number;
+  /** Net cash flow for the day (+ inflow / − outflow). */
+  netMinor: number;
+  /** Sum of positive cash-flow contributions. */
+  inflowMinor: number;
+  /** Sum of absolute values of negative cash-flow contributions. */
+  outflowMinor: number;
 };
 
 /**
  * Build day cells for a monthly cash-flow calendar (independent of grain).
+ * Amounts use {@link analysisLineCashflowMinor} so expense refunds are inflows.
  * Month = 1-12. Returns array of 35-42 cells with leading empties.
+ *
+ * @param accountId Portfolio (`null`) zeros transfer cash-flow; single account
+ *   signs transfer out/in for that account.
  */
 export function buildCalendarDayCells(
   lines: readonly AnalysisLine[],
   year: number,
   month: number,
   todayIso: string,
+  accountId: string | null = null,
 ): CalendarDayCell[] {
   const firstDay = new Date(year, month - 1, 1);
   const daysInMonth = new Date(year, month, 0).getDate();
   // day of week: 0=Sun, 1=Mon, ..., 6=Sat → convert to Mon=0 start
   const startDow = (firstDay.getDay() + 6) % 7;
 
+  const emptyFlow = () => ({ net: 0, inflow: 0, outflow: 0 });
   const cells: CalendarDayCell[] = [];
 
   // Leading empties
   for (let i = 0; i < startDow; i++) {
-    cells.push({ day: 0, isEmpty: true, isToday: false, incomeMinor: 0, expenseMinor: 0, transferMinor: 0 });
+    cells.push({
+      day: 0,
+      isEmpty: true,
+      isToday: false,
+      netMinor: 0,
+      inflowMinor: 0,
+      outflowMinor: 0,
+    });
   }
 
-  // Day rollup
-  const dayMap = new Map<string, { income: number; expense: number; transfer: number }>();
+  // Day rollup (date-only keys — never compare full timestamps).
+  const monthPrefix = `${pad4(year)}-${pad2(month)}-`;
+  const dayMap = new Map<string, { net: number; inflow: number; outflow: number }>();
   for (const line of lines) {
-    const key = line.transactionDate.slice(0, 10);
-    if (!key.startsWith(`${pad4(year)}-${pad2(month)}-`)) continue;
-    const entry = dayMap.get(key) ?? { income: 0, expense: 0, transfer: 0 };
-    if (line.type === 'income') entry.income += line.amountMinor;
-    else if (line.type === 'expense') entry.expense += line.amountMinor;
-    else entry.transfer += line.amountMinor;
+    const key = analysisDateOnly(line.transactionDate);
+    if (!key.startsWith(monthPrefix)) continue;
+    const signed = analysisLineCashflowMinor(line, accountId);
+    if (signed === 0) continue;
+    const entry = dayMap.get(key) ?? emptyFlow();
+    entry.net += signed;
+    if (signed > 0) entry.inflow += signed;
+    else entry.outflow += -signed;
     dayMap.set(key, entry);
   }
 
@@ -376,9 +414,9 @@ export function buildCalendarDayCells(
       day: d,
       isEmpty: false,
       isToday: iso === todayIso,
-      incomeMinor: flow?.income ?? 0,
-      expenseMinor: flow?.expense ?? 0,
-      transferMinor: flow?.transfer ?? 0,
+      netMinor: flow?.net ?? 0,
+      inflowMinor: flow?.inflow ?? 0,
+      outflowMinor: flow?.outflow ?? 0,
     });
   }
 
@@ -421,7 +459,8 @@ export function buildTopCategoryRankings(
   }
 
   return Array.from(catMap.values())
-    .sort((a, b) => b.amountMinor - a.amountMinor)
+    .filter((e) => e.amountMinor !== 0)
+    .sort((a, b) => Math.abs(b.amountMinor) - Math.abs(a.amountMinor))
     .slice(0, 5);
 }
 
@@ -484,65 +523,217 @@ export type FieldRankEntry = {
   amountMinor: number;
 };
 
+/** Display labels for unassigned buckets in the breakdown report. */
+export const ANALYSIS_NONE_LABELS = {
+  payee: 'No payee',
+  paymentMode: 'No payment mode',
+  tags: 'No tags',
+} as const;
+
+function sortFieldRanks(map: Map<string, number>): FieldRankEntry[] {
+  return Array.from(map.entries())
+    .map(([name, amountMinor]) => ({ name, amountMinor }))
+    .filter((r) => r.amountMinor !== 0)
+    .sort((a, b) => Math.abs(b.amountMinor) - Math.abs(a.amountMinor));
+}
+
 /**
  * Rank tags by total amount across the window for a given I/E flow.
  * Transfers are excluded (no meaningful tag spend for T).
+ * When `includeEmpty` is true, lines with zero tags contribute to “No tags”.
  */
 export function buildTagRankings(
   lines: readonly AnalysisLine[],
-  flow: 'expense' | 'income',
+  flow: AnalysisFlow,
+  options?: { includeEmpty?: boolean },
 ): FieldRankEntry[] {
   const map = new Map<string, number>();
+  const emptyLabel = ANALYSIS_NONE_LABELS.tags;
   for (const l of lines) {
     if (l.type !== flow) continue;
+    if (l.tagNames.length === 0) {
+      if (options?.includeEmpty) {
+        map.set(emptyLabel, (map.get(emptyLabel) ?? 0) + l.amountMinor);
+      }
+      continue;
+    }
     for (const t of l.tagNames) {
-      map.set(t, (map.get(t) ?? 0) + l.amountMinor);
+      const name = t.trim();
+      if (!name) continue;
+      map.set(name, (map.get(name) ?? 0) + l.amountMinor);
     }
   }
-  return Array.from(map.entries())
-    .map(([name, amountMinor]) => ({ name, amountMinor }))
-    .sort((a, b) => b.amountMinor - a.amountMinor);
+  return sortFieldRanks(map);
 }
 
 /**
  * Rank payees or payment modes by total amount for a given I/E flow.
+ * When `includeEmpty` is true, missing values go to “No payee” / “No payment mode”.
  */
 export function buildNameFieldRankings(
   lines: readonly AnalysisLine[],
   field: 'payeeName' | 'paymentModeName',
-  flow: 'expense' | 'income',
+  flow: AnalysisFlow,
+  options?: { includeEmpty?: boolean },
 ): FieldRankEntry[] {
   const map = new Map<string, number>();
+  const emptyLabel =
+    field === 'payeeName'
+      ? ANALYSIS_NONE_LABELS.payee
+      : ANALYSIS_NONE_LABELS.paymentMode;
   for (const l of lines) {
     if (l.type !== flow) continue;
-    const key = l[field];
-    if (!key) continue;
+    const raw = l[field];
+    const key = raw?.trim() ? raw.trim() : null;
+    if (!key) {
+      if (options?.includeEmpty) {
+        map.set(emptyLabel, (map.get(emptyLabel) ?? 0) + l.amountMinor);
+      }
+      continue;
+    }
     map.set(key, (map.get(key) ?? 0) + l.amountMinor);
   }
-  return Array.from(map.entries())
-    .map(([name, amountMinor]) => ({ name, amountMinor }))
-    .sort((a, b) => b.amountMinor - a.amountMinor);
+  return sortFieldRanks(map);
 }
 
-// ── Top spends ───────────────────────────────────────────────────────────
+// ── Top transactions ─────────────────────────────────────────────────────
 
 /**
- * Largest expense transactions in the newest period (by amount, desc).
+ * Largest transactions of the given type in the newest period (by amount, desc).
  */
-export function buildTopSpends(
+export function buildTopTransactions(
   lines: readonly AnalysisLine[],
   newestPeriod: AnalysisPeriod,
+  flow: AnalysisFlow,
   limit = 10,
 ): AnalysisLine[] {
   return lines
     .filter(
       (l) =>
-        l.type === 'expense' &&
+        l.type === flow &&
+        l.amountMinor !== 0 &&
         inPeriod(l.transactionDate, newestPeriod),
     )
     .slice()
-    .sort((a, b) => b.amountMinor - a.amountMinor)
+    // Largest |form amount| first so refunds rank by size with spends.
+    .sort((a, b) => {
+      const byMag = Math.abs(b.amountMinor) - Math.abs(a.amountMinor);
+      if (byMag !== 0) return byMag;
+      return b.transactionDate.localeCompare(a.transactionDate);
+    })
     .slice(0, limit);
+}
+
+/** @deprecated Prefer {@link buildTopTransactions} with flow. */
+export function buildTopSpends(
+  lines: readonly AnalysisLine[],
+  newestPeriod: AnalysisPeriod,
+  limit = 10,
+): AnalysisLine[] {
+  return buildTopTransactions(lines, newestPeriod, 'expense', limit);
+}
+
+// ── Cashback report ──────────────────────────────────────────────────────
+
+export type CashbackReportRow = {
+  line: AnalysisLine;
+  /** Absolute cashback magnitude in minor units (display earn amount). */
+  cashbackMinor: number;
+  percentBp: number;
+};
+
+/**
+ * Cashback earn rolled up by rate only.
+ * Same % on multiple accounts (account-wise masters) → one row.
+ */
+export type CashbackByRateRow = {
+  percentBp: number;
+  cashbackMinor: number;
+  txnCount: number;
+};
+
+export type CashbackReport = {
+  /** Sum of cashbackMinor across all qualifying lines (before limit). */
+  totalCashbackMinor: number;
+  /** Count of txns with cashback in the window (before limit). */
+  txnCount: number;
+  /**
+   * Totals by cashback % (key = percentBp only — not account).
+   * Largest earn first; ties prefer higher %.
+   */
+  byRate: CashbackByRateRow[];
+  /** Largest cashback first (capped). */
+  rows: CashbackReportRow[];
+};
+
+/**
+ * Transactions with a cashback rate in the analysis window, ranked by
+ * cashback amount. Uses domain {@link cashbackAmountMinor} (not stored ₹).
+ * Transfers never earn cashback.
+ *
+ * {@link CashbackReport.byRate} groups by rate only so account-wise cashback
+ * masters with the same % still appear as a single total.
+ */
+export function buildCashbackReport(
+  lines: readonly AnalysisLine[],
+  window: AnalysisWindow,
+  limit = 40,
+): CashbackReport {
+  const inWin = linesInAnalysisWindow(lines, window);
+  const rows: CashbackReportRow[] = [];
+  // Dedupe by transactionId so dual-line loads never double-count earn.
+  const seenTxn = new Set<string>();
+  for (const line of inWin) {
+    if (line.type === 'transfer') continue;
+    if (line.cashbackPercentBp <= 0) continue;
+    if (seenTxn.has(line.transactionId)) continue;
+    const cashbackMinor = cashbackAmountMinor(
+      line.amountMinor,
+      line.cashbackPercentBp,
+    );
+    if (cashbackMinor <= 0) continue;
+    seenTxn.add(line.transactionId);
+    rows.push({
+      line,
+      cashbackMinor,
+      percentBp: line.cashbackPercentBp,
+    });
+  }
+  rows.sort((a, b) => {
+    const byCb = b.cashbackMinor - a.cashbackMinor;
+    if (byCb !== 0) return byCb;
+    return b.line.transactionDate.localeCompare(a.line.transactionDate);
+  });
+  const totalCashbackMinor = rows.reduce((s, r) => s + r.cashbackMinor, 0);
+  const txnCount = rows.length;
+
+  // Rate rollup: percentBp only (account-wise same % → single bucket).
+  const byRateMap = new Map<number, CashbackByRateRow>();
+  for (const r of rows) {
+    const prev = byRateMap.get(r.percentBp);
+    if (prev) {
+      prev.cashbackMinor += r.cashbackMinor;
+      prev.txnCount += 1;
+    } else {
+      byRateMap.set(r.percentBp, {
+        percentBp: r.percentBp,
+        cashbackMinor: r.cashbackMinor,
+        txnCount: 1,
+      });
+    }
+  }
+  const byRate = [...byRateMap.values()].sort((a, b) => {
+    const byCb = b.cashbackMinor - a.cashbackMinor;
+    if (byCb !== 0) return byCb;
+    return b.percentBp - a.percentBp;
+  });
+
+  return {
+    totalCashbackMinor,
+    txnCount,
+    byRate,
+    rows: rows.slice(0, Math.max(0, limit)),
+  };
 }
 
 // ── Transfer list ────────────────────────────────────────────────────────
@@ -555,30 +746,49 @@ export function buildTransferList(
   lines: readonly AnalysisLine[],
   window: AnalysisWindow,
 ): AnalysisLine[] {
-  const start = window.periods[window.periods.length - 1].startIso;
-  const end = window.periods[0].endIso;
+  const start = window.periods[window.periods.length - 1]!.startIso;
+  const end = window.periods[0]!.endIso;
   const seen = new Set<string>();
   const out: AnalysisLine[] = [];
   for (const l of lines) {
     if (l.type !== 'transfer') continue;
-    if (l.transactionDate < start || l.transactionDate > end) continue;
+    if (!analysisDateInRange(l.transactionDate, start, end)) continue;
     if (seen.has(l.transactionId)) continue;
     seen.add(l.transactionId);
     out.push(l);
   }
   out.sort((a, b) => {
-    if (a.transactionDate !== b.transactionDate) {
-      return a.transactionDate < b.transactionDate ? 1 : -1;
+    const da = analysisDateOnly(a.transactionDate);
+    const db = analysisDateOnly(b.transactionDate);
+    if (da !== db) {
+      return da < db ? 1 : -1;
     }
     return a.transactionId < b.transactionId ? 1 : -1;
   });
   return out;
 }
 
+/**
+ * Lines whose date falls in the inclusive span of the analysis window
+ * (oldest period start → newest period end). Use for rankings so extra
+ * calendar-month load does not inflate payee/tag/mode totals.
+ */
+export function linesInAnalysisWindow(
+  lines: readonly AnalysisLine[],
+  window: AnalysisWindow,
+): AnalysisLine[] {
+  if (window.periods.length === 0) return [];
+  const start = window.periods[window.periods.length - 1]!.startIso;
+  const end = window.periods[0]!.endIso;
+  return lines.filter((l) =>
+    analysisDateInRange(l.transactionDate, start, end),
+  );
+}
+
 // ── Helpers ──────────────────────────────────────────────────────────────
 
 function inPeriod(isoDate: string, period: AnalysisPeriod): boolean {
-  return isoDate >= period.startIso && isoDate <= period.endIso;
+  return analysisDateInRange(isoDate, period.startIso, period.endIso);
 }
 
 function zeros(n: number): number[] {

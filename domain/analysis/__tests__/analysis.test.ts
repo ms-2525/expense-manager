@@ -1,4 +1,4 @@
-import { buildAnalysisWindow } from '../periods';
+import { buildAnalysisWindow, buildCustomAnalysisWindow } from '../periods';
 import {
   buildCategoryMatrix,
   buildCompareRows,
@@ -8,11 +8,23 @@ import {
   buildTopChanges,
   buildTagRankings,
   buildNameFieldRankings,
+  buildCashbackReport,
   buildTopSpends,
+  buildTopTransactions,
   buildTransferList,
   hubCategoryRowsFromMatrix,
+  linesInAnalysisWindow,
 } from '../aggregation';
-import { computeTransferTotals, emptyAnalysisTotals, lineTouchesAccount } from '../lines';
+import {
+  analysisDateInRange,
+  analysisDateOnly,
+  analysisFormToCashflowDisplayMinor,
+  computeTransferTotals,
+  emptyAnalysisTotals,
+  filterAnalysisLinesForCategoryPeriod,
+  lineTouchesAccount,
+  sortAnalysisLinesByAmountDesc,
+} from '../lines';
 import type { AnalysisLine } from '../lines';
 import { formatCompactMoneyMinor } from '@/domain/money';
 
@@ -61,6 +73,16 @@ function line(overrides: Partial<AnalysisLine> = {}): AnalysisLine {
   };
 }
 
+describe('analysisFormToCashflowDisplayMinor', () => {
+  it('matches Global Transactions cashFlowListSignedAmountMinor', () => {
+    // Expense spend → outflow; refund → inflow
+    expect(analysisFormToCashflowDisplayMinor('expense', 10_000)).toBe(-10_000);
+    expect(analysisFormToCashflowDisplayMinor('expense', -5_000)).toBe(5_000);
+    expect(analysisFormToCashflowDisplayMinor('income', 8_000)).toBe(8_000);
+    expect(analysisFormToCashflowDisplayMinor('transfer', 2_000)).toBe(2_000);
+  });
+});
+
 describe('computeTransferTotals', () => {
   it('shows 0 transfer for All accounts (portfolio cancel-out)', () => {
     const lines = [
@@ -94,12 +116,46 @@ describe('computeTransferTotals', () => {
     expect(t.expenseCount).toBe(2);
   });
 
+  it('nets expense refunds into expense total (no abs)', () => {
+    const lines = [
+      line({ type: 'expense', amountMinor: 10_000, transactionId: 'tx1' }),
+      line({ type: 'expense', amountMinor: -4_000, transactionId: 'tx2' }),
+    ];
+    const t = computeTransferTotals(lines, 'a1');
+    expect(t.expenseMinor).toBe(6_000);
+    expect(t.expenseCount).toBe(2);
+  });
+
   it('empty totals are all zeros', () => {
     expect(emptyAnalysisTotals()).toEqual({
       incomeMinor: 0, incomeCount: 0,
       expenseMinor: 0, expenseCount: 0,
       transferMinor: 0, transferCount: 0,
     });
+  });
+});
+
+describe('buildCustomAnalysisWindow', () => {
+  it('builds a single-period inclusive range', () => {
+    const window = buildCustomAnalysisWindow(
+      '2026-08-01',
+      '2026-08-10',
+      'month',
+    );
+    expect(window.periodCount).toBe(1);
+    expect(window.periodOffset).toBe(0);
+    expect(window.customRange).toEqual({
+      startIso: '2026-08-01',
+      endIso: '2026-08-10',
+    });
+    expect(window.periods[0]!.startIso).toBe('2026-08-01');
+    expect(window.periods[0]!.endIso).toBe('2026-08-10');
+  });
+
+  it('rejects spans over 360 days via assertCustomRange', () => {
+    expect(() =>
+      buildCustomAnalysisWindow('2026-01-01', '2026-12-31', 'month'),
+    ).toThrow(/360/);
   });
 });
 
@@ -110,6 +166,7 @@ describe('buildAnalysisWindow', () => {
     expect(window.periodCount).toBe(4);
     expect(window.periodOffset).toBe(0);
     expect(window.grain).toBe('month');
+    expect(window.customRange).toBeNull();
   });
 
   it('respects custom periodCount (1–12)', () => {
@@ -221,6 +278,47 @@ describe('buildCategoryMatrix', () => {
     const matrix = buildCategoryMatrix(lines, window, 'expense');
     expect(matrix.length).toBe(0);
   });
+
+  it('nets expense refunds per category (spend − refund)', () => {
+    const window = buildAnalysisWindow('month');
+    const lines = [
+      line({
+        type: 'expense',
+        amountMinor: 10_000,
+        categoryId: 'c1',
+        categoryName: 'Food',
+        transactionDate: window.periods[0].startIso,
+      }),
+      line({
+        type: 'expense',
+        amountMinor: -3_000,
+        categoryId: 'c1',
+        categoryName: 'Food',
+        transactionDate: window.periods[0].startIso,
+      }),
+    ];
+    const matrix = buildCategoryMatrix(lines, window, 'expense');
+    const food = matrix.find((r) => r.categoryName === 'Food')!;
+    expect(food.amounts[0]).toBe(7_000);
+    expect(food.rowTotal).toBe(7_000);
+  });
+
+  it('keeps refund-only categories (negative form net)', () => {
+    const window = buildAnalysisWindow('month');
+    const lines = [
+      line({
+        type: 'expense',
+        amountMinor: -5_000,
+        categoryId: 'c1',
+        categoryName: 'Refunds',
+        transactionDate: window.periods[0].startIso,
+      }),
+    ];
+    const matrix = buildCategoryMatrix(lines, window, 'expense');
+    expect(matrix.find((r) => r.categoryName === 'Refunds')?.amounts[0]).toBe(
+      -5_000,
+    );
+  });
 });
 
 describe('hubCategoryRowsFromMatrix', () => {
@@ -262,6 +360,77 @@ describe('hubCategoryRowsFromMatrix', () => {
       'Dining',
     ]);
     expect(hub[0]!.subs[0]!.amountMinor).toBe(2000);
+  });
+});
+
+describe('sortAnalysisLinesByAmountDesc', () => {
+  it('orders largest magnitude first, then newest date', () => {
+    const sorted = sortAnalysisLinesByAmountDesc([
+      line({ transactionId: 'a', amountMinor: 500, transactionDate: '2026-08-01' }),
+      line({ transactionId: 'b', amountMinor: 2000, transactionDate: '2026-08-02' }),
+      line({ transactionId: 'c', amountMinor: 2000, transactionDate: '2026-08-05' }),
+      line({ transactionId: 'd', amountMinor: 100, transactionDate: '2026-08-10' }),
+      line({
+        transactionId: 'e',
+        amountMinor: -9_000,
+        transactionDate: '2026-08-03',
+      }),
+    ]);
+    // |9000| first, then |2000| newest first, then smaller.
+    expect(sorted.map((l) => l.transactionId)).toEqual([
+      'e',
+      'c',
+      'b',
+      'a',
+      'd',
+    ]);
+  });
+});
+
+describe('filterAnalysisLinesForCategoryPeriod', () => {
+  it('keeps matching flow, category, subcategory, and period', () => {
+    const lines = [
+      line({
+        transactionId: 'keep',
+        type: 'expense',
+        categoryId: 'c1',
+        subcategoryId: 's1',
+        amountMinor: 900,
+        transactionDate: '2026-08-05',
+      }),
+      line({
+        transactionId: 'wrong-sub',
+        type: 'expense',
+        categoryId: 'c1',
+        subcategoryId: 's2',
+        amountMinor: 100,
+        transactionDate: '2026-08-05',
+      }),
+      line({
+        transactionId: 'wrong-flow',
+        type: 'income',
+        categoryId: 'c1',
+        subcategoryId: 's1',
+        amountMinor: 500,
+        transactionDate: '2026-08-05',
+      }),
+      line({
+        transactionId: 'outside',
+        type: 'expense',
+        categoryId: 'c1',
+        subcategoryId: 's1',
+        amountMinor: 700,
+        transactionDate: '2026-07-01',
+      }),
+    ];
+    const filtered = filterAnalysisLinesForCategoryPeriod(lines, {
+      flow: 'expense',
+      categoryId: 'c1',
+      subcategoryId: 's1',
+      startIso: '2026-08-01',
+      endIso: '2026-08-31',
+    });
+    expect(filtered.map((l) => l.transactionId)).toEqual(['keep']);
   });
 });
 
@@ -362,8 +531,99 @@ describe('buildTopChanges', () => {
   });
 });
 
+describe('analysisDateOnly / analysisDateInRange', () => {
+  it('strips time so inclusive end-of-period compares stay correct', () => {
+    expect(analysisDateOnly('2026-08-31T18:30:00')).toBe('2026-08-31');
+    expect(
+      analysisDateInRange('2026-08-31T18:30:00', '2026-08-01', '2026-08-31'),
+    ).toBe(true);
+    // Raw timestamp string would fail lexicographic end compare without slice.
+    expect('2026-08-31T18:30:00' <= '2026-08-31').toBe(false);
+  });
+});
+
+describe('linesInAnalysisWindow', () => {
+  it('keeps only lines inside oldest→newest period span', () => {
+    const window = buildAnalysisWindow('month', 4, 2, 0);
+    const newest = window.periods[0]!;
+    const oldest = window.periods[1]!;
+    const lines = [
+      line({
+        transactionId: 'in-new',
+        transactionDate: newest.startIso,
+        amountMinor: 100,
+      }),
+      line({
+        transactionId: 'in-old',
+        transactionDate: oldest.startIso,
+        amountMinor: 200,
+      }),
+      line({
+        transactionId: 'outside',
+        // Far future — outside last-2 months
+        transactionDate: '2099-01-01',
+        amountMinor: 999,
+      }),
+    ];
+    const inWin = linesInAnalysisWindow(lines, window);
+    expect(inWin.map((l) => l.transactionId).sort()).toEqual([
+      'in-new',
+      'in-old',
+    ]);
+  });
+});
+
 describe('buildCalendarDayCells', () => {
-  it('builds monthly grid with leading empties', () => {
+  it('attributes lines with time suffixes to the correct day', () => {
+    const cells = buildCalendarDayCells(
+      [
+        line({
+          type: 'expense',
+          amountMinor: 2500,
+          transactionDate: '2026-08-15T09:00:00',
+          categoryId: 'inv',
+          categoryName: 'Investment',
+          transactionId: 't-inv',
+        }),
+      ],
+      2026,
+      8,
+      '2026-08-08',
+    );
+    const day = cells.find((c) => c.day === 15);
+    // Expense spend → cash-flow outflow (−)
+    expect(day?.outflowMinor).toBe(2500);
+    expect(day?.netMinor).toBe(-2500);
+  });
+
+  it('treats negative expense (refund) as inflow, not abs-added expense', () => {
+    const cells = buildCalendarDayCells(
+      [
+        line({
+          type: 'expense',
+          amountMinor: 10_000,
+          transactionDate: '2026-08-08',
+          transactionId: 't-spend',
+        }),
+        line({
+          type: 'expense',
+          amountMinor: -5_000,
+          transactionDate: '2026-08-08',
+          transactionId: 't-refund',
+        }),
+      ],
+      2026,
+      8,
+      '2026-08-08',
+    );
+    const day = cells.find((c) => c.day === 8);
+    // −100 + (+50 refund) → net −50; both legs shown as in/out
+    expect(day?.outflowMinor).toBe(10_000);
+    expect(day?.inflowMinor).toBe(5_000);
+    expect(day?.netMinor).toBe(-5_000);
+  });
+
+  it('builds monthly grid with cash-flow signs; portfolio zeros transfers', () => {
     const year = 2026;
     const month = 8; // Aug 2026
     const todayIso = '2026-08-02';
@@ -372,23 +632,47 @@ describe('buildCalendarDayCells', () => {
       line({ type: 'income', amountMinor: 85000, transactionDate: '2026-08-03' }),
       line({ type: 'transfer', amountMinor: 20000, transactionDate: '2026-08-02' }),
     ];
-    const cells = buildCalendarDayCells(lines, year, month, todayIso);
+    const cells = buildCalendarDayCells(lines, year, month, todayIso, null);
     expect(cells.length).toBeGreaterThan(31);
-    // Check specific day
     const day1 = cells.find((c) => c.day === 1)!;
-    expect(day1.expenseMinor).toBe(2450);
+    expect(day1.outflowMinor).toBe(2450);
+    expect(day1.netMinor).toBe(-2450);
     const day3 = cells.find((c) => c.day === 3)!;
-    expect(day3.incomeMinor).toBe(85000);
+    expect(day3.inflowMinor).toBe(85000);
+    expect(day3.netMinor).toBe(85000);
     const today = cells.find((c) => c.isToday)!;
     expect(today.day).toBe(2);
-    expect(today.transferMinor).toBe(20000);
+    // All accounts → transfer does not move portfolio cash flow
+    expect(today.netMinor).toBe(0);
+    expect(today.inflowMinor).toBe(0);
+    expect(today.outflowMinor).toBe(0);
+  });
+
+  it('signs transfers for a single account (out − / in +)', () => {
+    const lines = [
+      line({
+        type: 'transfer',
+        amountMinor: 20_000,
+        transactionDate: '2026-08-02',
+        accountId: 'a1',
+        counterAccountId: 'a2',
+      }),
+    ];
+    const out = buildCalendarDayCells(lines, 2026, 8, '2026-08-02', 'a1');
+    expect(out.find((c) => c.day === 2)?.netMinor).toBe(-20_000);
+    const inn = buildCalendarDayCells(lines, 2026, 8, '2026-08-02', 'a2');
+    expect(inn.find((c) => c.day === 2)?.netMinor).toBe(20_000);
   });
 
   it('shows empty cells', () => {
     const cells = buildCalendarDayCells([], 2026, 2, '2026-02-01');
     const nonEmpty = cells.filter((c) => !c.isEmpty);
     expect(nonEmpty.length).toBe(28);
-    expect(nonEmpty.every((c) => c.expenseMinor === 0 && c.incomeMinor === 0)).toBe(true);
+    expect(
+      nonEmpty.every(
+        (c) => c.netMinor === 0 && c.inflowMinor === 0 && c.outflowMinor === 0,
+      ),
+    ).toBe(true);
   });
 
   it('empty leading cells are marked isEmpty', () => {
@@ -433,20 +717,182 @@ describe('buildTagRankings / buildNameFieldRankings', () => {
     const ranks = buildNameFieldRankings(lines, 'payeeName', 'income');
     expect(ranks).toEqual([{ name: 'Client A', amountMinor: 1000 }]);
   });
+
+  it('includes No payee / No payment mode / No tags when includeEmpty', () => {
+    const lines = [
+      line({
+        type: 'expense',
+        amountMinor: 400,
+        payeeName: null,
+        paymentModeName: null,
+        tagNames: [],
+        transactionId: 't1',
+      }),
+      line({
+        type: 'expense',
+        amountMinor: 100,
+        payeeName: 'Cafe',
+        paymentModeName: 'UPI',
+        tagNames: ['food'],
+        transactionId: 't2',
+      }),
+    ];
+    const payees = buildNameFieldRankings(lines, 'payeeName', 'expense', {
+      includeEmpty: true,
+    });
+    const modes = buildNameFieldRankings(lines, 'paymentModeName', 'expense', {
+      includeEmpty: true,
+    });
+    const tags = buildTagRankings(lines, 'expense', { includeEmpty: true });
+    expect(payees.find((r) => r.name === 'No payee')?.amountMinor).toBe(400);
+    expect(modes.find((r) => r.name === 'No payment mode')?.amountMinor).toBe(
+      400,
+    );
+    expect(tags.find((r) => r.name === 'No tags')?.amountMinor).toBe(400);
+    expect(payees.find((r) => r.name === 'Cafe')?.amountMinor).toBe(100);
+  });
 });
 
-describe('buildTopSpends', () => {
-  it('returns largest expenses in newest period', () => {
+describe('buildTopTransactions', () => {
+  it('returns largest of selected type in newest period', () => {
     const window = buildAnalysisWindow('month');
     const lines = [
       line({ type: 'expense', amountMinor: 100, transactionId: 't1', transactionDate: window.periods[0].startIso }),
       line({ type: 'expense', amountMinor: 9000, transactionId: 't2', transactionDate: window.periods[0].startIso }),
       line({ type: 'expense', amountMinor: 500, transactionId: 't3', transactionDate: window.periods[1].startIso }),
       line({ type: 'income', amountMinor: 50000, transactionId: 't4', transactionDate: window.periods[0].startIso }),
+      line({ type: 'transfer', amountMinor: 12000, transactionId: 't5', transactionDate: window.periods[0].startIso }),
     ];
-    const top = buildTopSpends(lines, window.periods[0], 5);
-    expect(top.length).toBe(2);
-    expect(top[0].amountMinor).toBe(9000);
+    const topExp = buildTopTransactions(lines, window.periods[0]!, 'expense', 5);
+    expect(topExp.length).toBe(2);
+    expect(topExp[0]!.amountMinor).toBe(9000);
+    const topXfer = buildTopTransactions(lines, window.periods[0]!, 'transfer', 5);
+    expect(topXfer.map((t) => t.transactionId)).toEqual(['t5']);
+    // Legacy alias stays expense-only
+    const legacy = buildTopSpends(lines, window.periods[0]!, 5);
+    expect(legacy[0]!.amountMinor).toBe(9000);
+  });
+});
+
+describe('buildCashbackReport', () => {
+  it('ranks by cashback amount and totals earn in the window', () => {
+    const window = buildAnalysisWindow('month', 4, 1, 0);
+    const day = window.periods[0]!.startIso;
+    const lines = [
+      line({
+        transactionId: 'small',
+        type: 'expense',
+        amountMinor: 10_000,
+        cashbackPercentBp: 100, // 1% → 100
+        transactionDate: day,
+      }),
+      line({
+        transactionId: 'big',
+        type: 'expense',
+        amountMinor: 100_000,
+        cashbackPercentBp: 500, // 5% → 5000
+        transactionDate: day,
+      }),
+      line({
+        transactionId: 'no-cb',
+        type: 'expense',
+        amountMinor: 50_000,
+        cashbackPercentBp: 0,
+        transactionDate: day,
+      }),
+      line({
+        transactionId: 'xfer',
+        type: 'transfer',
+        amountMinor: 50_000,
+        cashbackPercentBp: 500,
+        transactionDate: day,
+      }),
+    ];
+    const report = buildCashbackReport(lines, window, 10);
+    expect(report.rows.map((r) => r.line.transactionId)).toEqual([
+      'big',
+      'small',
+    ]);
+    expect(report.rows[0]!.cashbackMinor).toBe(5000);
+    expect(report.totalCashbackMinor).toBe(5100);
+    expect(report.txnCount).toBe(2);
+    expect(report.byRate).toEqual([
+      { percentBp: 500, cashbackMinor: 5000, txnCount: 1 },
+      { percentBp: 100, cashbackMinor: 100, txnCount: 1 },
+    ]);
+  });
+
+  it('merges same cashback % across accounts into one byRate row', () => {
+    const window = buildAnalysisWindow('month', 4, 1, 0);
+    const day = window.periods[0]!.startIso;
+    // Account-wise masters can both define 5% — rollup keys by % only.
+    const lines = [
+      line({
+        transactionId: 'a1',
+        accountId: 'acc-a',
+        type: 'expense',
+        amountMinor: 10_000, // 5% → 500
+        cashbackPercentBp: 500,
+        transactionDate: day,
+      }),
+      line({
+        transactionId: 'b1',
+        accountId: 'acc-b',
+        type: 'expense',
+        amountMinor: 20_000, // 5% → 1000
+        cashbackPercentBp: 500,
+        transactionDate: day,
+      }),
+      line({
+        transactionId: 'a2',
+        accountId: 'acc-a',
+        type: 'expense',
+        amountMinor: 50_000, // 1% → 500
+        cashbackPercentBp: 100,
+        transactionDate: day,
+      }),
+    ];
+    const report = buildCashbackReport(lines, window, 10);
+    expect(report.byRate).toHaveLength(2);
+    expect(report.byRate[0]).toEqual({
+      percentBp: 500,
+      cashbackMinor: 1500,
+      txnCount: 2,
+    });
+    expect(report.byRate[1]).toEqual({
+      percentBp: 100,
+      cashbackMinor: 500,
+      txnCount: 1,
+    });
+    expect(report.totalCashbackMinor).toBe(2000);
+    expect(report.txnCount).toBe(3);
+  });
+
+  it('dedupes the same transactionId so earn is not double-counted', () => {
+    const window = buildAnalysisWindow('month', 4, 1, 0);
+    const day = window.periods[0]!.startIso;
+    const lines = [
+      line({
+        transactionId: 'dup',
+        type: 'expense',
+        amountMinor: 10_000,
+        cashbackPercentBp: 500,
+        transactionDate: day,
+      }),
+      line({
+        transactionId: 'dup',
+        type: 'expense',
+        amountMinor: 10_000,
+        cashbackPercentBp: 500,
+        transactionDate: day,
+      }),
+    ];
+    const report = buildCashbackReport(lines, window, 10);
+    expect(report.txnCount).toBe(1);
+    expect(report.totalCashbackMinor).toBe(500);
+    expect(report.byRate).toEqual([
+      { percentBp: 500, cashbackMinor: 500, txnCount: 1 },
+    ]);
   });
 });
 

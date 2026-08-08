@@ -49,6 +49,12 @@ export type CenteredOverlayProps = {
   /** Padding / gap for the scroll body (inside the card, under the scrollbar). */
   bodyStyle?: StyleProp<ViewStyle>;
   /**
+   * L/R gap from the phone edge to the overlay card.
+   * Default `space[24]`; pass `layout.screenHorizontalPadding` (12) when the
+   * sheet should align with Screen content width (e.g. transaction lists).
+   */
+  edgePaddingHorizontal?: number;
+  /**
    * Sticky actions under the scroll body (Cancel · Delete · Save).
    * Kept outside ScrollView so master CTAs never lose hit-testing to the
    * full-screen backdrop dismiss layer or scroll gesture arena.
@@ -69,6 +75,7 @@ export function CenteredOverlay({
   children,
   cardStyle,
   bodyStyle,
+  edgePaddingHorizontal = EDGE_PAD,
   footer,
   dismissOnBackdrop = true,
   motionVariant = 'sheet',
@@ -202,7 +209,13 @@ export function CenteredOverlay({
                 />
                 {showCard ? (
                   <Animated.View
-                    style={[styles.frame, { maxHeight: maxCardHeight }]}
+                    style={[
+                      styles.frame,
+                      {
+                        maxHeight: maxCardHeight,
+                        paddingHorizontal: edgePaddingHorizontal,
+                      },
+                    ]}
                     entering={motion.contentEntering}
                     exiting={motion.contentExiting}
                     pointerEvents="box-none"
@@ -276,7 +289,7 @@ const styles = StyleSheet.create({
   },
   frame: {
     width: '100%',
-    paddingHorizontal: EDGE_PAD,
+    // paddingHorizontal set inline via edgePaddingHorizontal (default EDGE_PAD).
     // Above the absoluteFill dismiss Pressable (sibling drawn earlier).
     zIndex: 2,
     ...Platform.select({

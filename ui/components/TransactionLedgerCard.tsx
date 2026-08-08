@@ -106,6 +106,17 @@ type TransactionLedgerCardProps = {
    * can attach under the card (SMS inbox + catch-up).
    */
   footerAttached?: boolean;
+  /**
+   * Inner L/R padding of the card row. Default `space[10]`.
+   * Pass half (e.g. `space[5]`) in tight overlays so content can use more width.
+   */
+  contentPaddingHorizontal?: number;
+  /**
+   * Optional pre-formatted date under the amount (right column).
+   * Used when day headers are absent: detail linked partners, Top spends,
+   * analysis drill sheets, transfers.
+   */
+  dateLabel?: string | null;
 };
 
 export const TransactionLedgerCard = memo(function TransactionLedgerCard({
@@ -123,6 +134,8 @@ export const TransactionLedgerCard = memo(function TransactionLedgerCard({
   showRunningBalance = true,
   applyScreenInset = true,
   footerAttached = false,
+  contentPaddingHorizontal = space[10],
+  dateLabel = null,
 }: TransactionLedgerCardProps) {
   // Multi-account lists omit running balance → global transfer presentation.
   const listScope = showRunningBalance ? 'account' : 'global';
@@ -241,7 +254,15 @@ export const TransactionLedgerCard = memo(function TransactionLedgerCard({
             borderRadius={0}
             borderWidth={0}
           >
-            <View style={styles.row}>
+            <View
+              style={[
+                styles.row,
+                {
+                  paddingLeft: contentPaddingHorizontal,
+                  paddingRight: contentPaddingHorizontal,
+                },
+              ]}
+            >
               <View style={styles.story}>
                 <View style={styles.kindRow}>
                   <Text style={[styles.kind, { color: flow.solid }]}>
@@ -403,6 +424,16 @@ export const TransactionLedgerCard = memo(function TransactionLedgerCard({
                 >
                   {amount.text}
                 </Text>
+                {dateLabel ? (
+                  <Text
+                    style={styles.dateLabel}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.7}
+                  >
+                    {dateLabel}
+                  </Text>
+                ) : null}
                 {balanceCaption ? (
                   <Text
                     style={styles.balance}
@@ -519,8 +550,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: space[10],
     paddingVertical: space[10],
-    paddingRight: space[10],
-    paddingLeft: space[10],
+    // L/R set inline via contentPaddingHorizontal (default space[10]).
   },
   story: {
     flex: 1,
@@ -569,6 +599,20 @@ const styles = StyleSheet.create({
     fontSize: fontSize['2xs'],
     color: colors.primaryBright,
     flexShrink: 0,
+  },
+  /**
+   * Date under amount — profile format + weekday (formatIsoForDisplay).
+   * Same brightness as remarks (`Subtext` / textSoft) so it reads clearly.
+   */
+  dateLabel: {
+    fontFamily: fonts.medium,
+    fontSize: fontSize.xs,
+    lineHeight: fontSize.xs + 3,
+    color: colors.textSoft,
+    textAlign: 'right',
+    marginTop: 1,
+    maxWidth: 130,
+    alignSelf: 'flex-end',
   },
   titleRow: {
     flexDirection: 'row',

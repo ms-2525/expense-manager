@@ -1,6 +1,10 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import type { AnalysisWindow, TrendSeriesPoint } from '@/domain/analysis';
+import {
+  analysisFormToCashflowDisplayMinor,
+  type AnalysisWindow,
+  type TrendSeriesPoint,
+} from '@/domain/analysis';
 import { formatCompactMoneyMinor, type AmountDisplayFormat } from '@/domain/money';
 import { MoneyText } from '@/ui/components/MoneyText';
 import { colors, fonts, fontSize, moneyFlow, space } from '@/ui/theme/tokens';
@@ -28,8 +32,12 @@ export function AnalysisTrendChart({
   amountDisplayFormat,
 }: Props) {
   const max = Math.max(
-    ...trendSeries.flatMap((s) => [s.incomeMinor, s.expenseMinor, s.transferMinor]),
     1,
+    ...trendSeries.flatMap((s) => [
+      Math.abs(s.incomeMinor),
+      Math.abs(s.expenseMinor),
+      Math.abs(s.transferMinor),
+    ]),
   );
 
   return (
@@ -45,9 +53,18 @@ export function AnalysisTrendChart({
       >
         <View style={styles.chartRow}>
           {trendSeries.map((point, i) => {
-            const incomeH = Math.max(2, (point.incomeMinor / max) * CHART_H);
-            const expenseH = Math.max(2, (point.expenseMinor / max) * CHART_H);
-            const transferH = Math.max(2, (point.transferMinor / max) * CHART_H);
+            const incomeH = Math.max(
+              2,
+              (Math.abs(point.incomeMinor) / max) * CHART_H,
+            );
+            const expenseH = Math.max(
+              2,
+              (Math.abs(point.expenseMinor) / max) * CHART_H,
+            );
+            const transferH = Math.max(
+              2,
+              (Math.abs(point.transferMinor) / max) * CHART_H,
+            );
             const period = window.periods[i];
             return (
               <View key={`${point.label}-${i}`} style={styles.group}>
@@ -99,7 +116,10 @@ export function AnalysisTrendChart({
             <View key={`tot-${i}`} style={styles.totalCol}>
               <Text style={styles.totalLabel}>{point.label}</Text>
               <MoneyText
-                minor={point.incomeMinor}
+                minor={analysisFormToCashflowDisplayMinor(
+                  'income',
+                  point.incomeMinor,
+                )}
                 currencySymbol={currencySymbol}
                 amountDisplayFormat={amountDisplayFormat}
                 size="md"
@@ -107,7 +127,10 @@ export function AnalysisTrendChart({
                 style={styles.totalAmt}
               />
               <MoneyText
-                minor={-point.expenseMinor}
+                minor={analysisFormToCashflowDisplayMinor(
+                  'expense',
+                  point.expenseMinor,
+                )}
                 currencySymbol={currencySymbol}
                 amountDisplayFormat={amountDisplayFormat}
                 size="md"
