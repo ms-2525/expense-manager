@@ -165,14 +165,24 @@ export const TransactionLedgerCard = memo(function TransactionLedgerCard({
         )
       : null;
 
-  const flow =
-    line.type === 'income'
+  const isInvestmentKind =
+    line.type === 'expense' && line.categoryIsInvestment === true;
+  const flow = isInvestmentKind
+    ? {
+        solid: colors.accentOrange,
+        soft: colors.accentOrangeSoft,
+        border: 'rgba(246, 128, 2, 0.45)',
+      }
+    : line.type === 'income'
       ? moneyFlow.income
       : line.type === 'expense'
         ? moneyFlow.expense
         : moneyFlow.transfer;
 
-  const kind = ledgerKindLabel(line.type as TransactionType);
+  const kind = ledgerKindLabel(
+    line.type as TransactionType,
+    line.categoryIsInvestment,
+  );
   const presentation: LedgerRowPresentation = {
     ...line,
     deltaMinor: line.deltaMinor ?? amountMinor,

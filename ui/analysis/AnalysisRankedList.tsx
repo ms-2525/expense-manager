@@ -5,10 +5,7 @@
 
 import { StyleSheet, Text, View } from 'react-native';
 
-import {
-  analysisFormToCashflowDisplayMinor,
-  type AnalysisFlow,
-} from '@/domain/analysis';
+import type { AnalysisFlow } from '@/domain/analysis';
 import type { AmountDisplayFormat } from '@/domain/money';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { MoneyText } from '@/ui/components/MoneyText';
@@ -51,7 +48,7 @@ type Props = {
   currencySymbol: string;
   amountDisplayFormat: AmountDisplayFormat;
   /** When set, amounts are signed for polarity (expense → negative). */
-  flow?: 'expense' | 'income' | 'transfer';
+  flow?: 'expense' | 'income' | 'transfer' | 'investment';
   emptyText?: string;
 };
 
@@ -76,7 +73,9 @@ export function AnalysisRankedList({
         ? moneyFlow.expense.solid
         : flow === 'transfer'
           ? moneyFlow.transfer.solid
-          : colors.primary;
+          : flow === 'investment'
+            ? colors.accentOrange
+            : colors.primary;
   const legendLabel =
     flow === 'income'
       ? 'Income'
@@ -84,7 +83,9 @@ export function AnalysisRankedList({
         ? 'Expense'
         : flow === 'transfer'
           ? 'Transfer'
-          : 'Amount';
+          : flow === 'investment'
+            ? 'Investment'
+            : 'Amount';
 
   return (
     <View style={analysisPanelStyles.reportBody}>
@@ -109,11 +110,8 @@ export function AnalysisRankedList({
             </View>
           </View>
           {items.map((item, i) => {
-            // Form → cash-flow (Global Transactions SSOT).
-            const displayMinor =
-              flow == null
-                ? item.amountMinor
-                : analysisFormToCashflowDisplayMinor(flow, item.amountMinor);
+            // Domain rankings already use Global cash-flow polarity.
+            const displayMinor = item.amountMinor;
             const barPct = Math.min(
               100,
               (Math.abs(item.amountMinor) / maxAmt) * 100,

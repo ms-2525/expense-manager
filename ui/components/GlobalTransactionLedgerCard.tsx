@@ -19,6 +19,8 @@ export type GlobalLedgerCardItem = {
   subcategoryName?: string | null;
   categoryIcon?: string | null;
   subcategoryIcon?: string | null;
+  /** Expense + flagged category → kind tag "Investment". */
+  categoryIsInvestment?: boolean;
   payeeName?: string | null;
   paymentModeName?: string | null;
   cashbackPercentBp?: number | null;
@@ -82,6 +84,7 @@ export function GlobalTransactionLedgerCard({
         subcategoryName: item.subcategoryName,
         categoryIcon: item.categoryIcon,
         subcategoryIcon: item.subcategoryIcon,
+        categoryIsInvestment: item.categoryIsInvestment === true,
         payeeName: item.payeeName,
         paymentModeName: item.paymentModeName,
         cashbackPercentBp: item.cashbackPercentBp,

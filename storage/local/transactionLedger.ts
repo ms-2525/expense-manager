@@ -44,6 +44,8 @@ export type AccountLedgerLine = Transaction & {
   subcategoryName: string | null;
   categoryIcon: string | null;
   subcategoryIcon: string | null;
+  /** Live category flag — expense + investment → kind tag "Investment". */
+  categoryIsInvestment: boolean;
   paymentModeName: string | null;
   payeeName: string | null;
   tagNames: string[];
@@ -281,6 +283,8 @@ export async function getAccountLedger(
       subcategoryName: sub?.name ?? null,
       categoryIcon: cat?.icon ?? null,
       subcategoryIcon: sub?.icon ?? null,
+      categoryIsInvestment:
+        t.type === 'expense' && cat?.isInvestment === true,
       paymentModeName: t.paymentModeId
         ? (modeMap.get(t.paymentModeId) ?? null)
         : null,

@@ -47,11 +47,20 @@ export const ANALYSIS_REPORTS: readonly AnalysisReportDef[] = [
     showInHubGallery: true,
   },
   {
+    id: 'accounts',
+    icon: '🏦',
+    title: 'Accounts',
+    desc: 'All accounts · tap for categories',
+    showFlow: false,
+    showInHubGallery: true,
+  },
+  {
     id: 'cashflow',
     icon: '📅',
     title: 'Cash-flow calendar',
     desc: 'Monthly · E / I / T per day',
-    showFlow: true,
+    // Grid is full cash-flow (all types); Type chip would not filter — hide it.
+    showFlow: false,
     showInHubGallery: true,
   },
   {
@@ -71,6 +80,14 @@ export const ANALYSIS_REPORTS: readonly AnalysisReportDef[] = [
     showInHubGallery: true,
   },
   {
+    id: 'trends',
+    icon: '📈',
+    title: 'Trends',
+    desc: 'Income, expense, investment & transfer',
+    showFlow: false,
+    showInHubGallery: true,
+  },
+  {
     id: 'cashback',
     icon: '💸',
     title: 'Cashback',
@@ -86,7 +103,7 @@ export const ANALYSIS_REPORTS: readonly AnalysisReportDef[] = [
     showFlow: false,
     showInHubGallery: true,
   },
-  // Hidden from hub gallery (kept for stack deep-links / account drills)
+  // Hidden from hub gallery (kept for stack deep-links)
   {
     id: 'tags',
     icon: '🏷',
@@ -112,22 +129,6 @@ export const ANALYSIS_REPORTS: readonly AnalysisReportDef[] = [
     showInHubGallery: false,
   },
   {
-    id: 'trends',
-    icon: '📈',
-    title: 'Trends',
-    desc: 'Income, expense & transfer',
-    showFlow: false,
-    showInHubGallery: false,
-  },
-  {
-    id: 'accounts',
-    icon: '🏦',
-    title: 'Accounts',
-    desc: 'All accounts · tap for categories',
-    showFlow: false,
-    showInHubGallery: false,
-  },
-  {
     id: 'transfers',
     icon: '⇄',
     title: 'Transfers',
@@ -137,7 +138,7 @@ export const ANALYSIS_REPORTS: readonly AnalysisReportDef[] = [
   },
 ];
 
-/** Hub gallery order — Categories · Calendar · Top · Breakdown · Cashback · Compare. */
+/** Hub gallery order follows ANALYSIS_REPORTS (showInHubGallery). */
 export const ANALYSIS_HUB_GALLERY: readonly AnalysisReportDef[] =
   ANALYSIS_REPORTS.filter((r) => r.showInHubGallery);
 

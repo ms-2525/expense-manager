@@ -14,6 +14,7 @@ import {
   differenceInCalendarDays,
   format,
   getDate,
+  getDaysInMonth,
   getMonth,
   getYear,
   isValid,
@@ -197,6 +198,37 @@ export function parseDisplayDateToIso(
     );
   }
   return partsToIso(parts);
+}
+
+/** Civil month key `YYYY-MM` (account month ledger / search pre-select). */
+export const YEAR_MONTH_PATTERN = /^(\d{4})-(\d{2})$/;
+
+/**
+ * Inclusive ISO date range for a calendar month (`YYYY-MM`).
+ * Returns null when the key is not a real civil month.
+ */
+export function inclusiveRangeForYearMonth(
+  yearMonth: string,
+): { startIso: string; endIso: string } | null {
+  const match = YEAR_MONTH_PATTERN.exec(yearMonth.trim());
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  if (
+    !Number.isInteger(year) ||
+    !Number.isInteger(month) ||
+    month < 1 ||
+    month > 12 ||
+    year < 1900 ||
+    year > 2100
+  ) {
+    return null;
+  }
+  const dim = getDaysInMonth(new Date(year, month - 1, 1));
+  return {
+    startIso: `${year}-${pad2(month)}-01`,
+    endIso: `${year}-${pad2(month)}-${pad2(dim)}`,
+  };
 }
 
 /** Ensure MMM token is title-case (Jan) for date-fns locale English. */

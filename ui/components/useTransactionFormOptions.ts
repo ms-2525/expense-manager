@@ -5,6 +5,7 @@
 
 import { useMemo } from 'react';
 
+import type { OrderedAccountType } from '@/domain/accounts';
 import {
   filterMastersForScope,
   resolveMasterOwnerAccountId,
@@ -21,20 +22,17 @@ import type {
   Tag,
   TransactionType,
 } from '@/storage/local';
+import { buildAccountSelectOptions } from '@/ui/components/buildAccountSelectOptions';
 import type { SelectOption } from '@/ui/components/SelectField';
 import type { TransactionFormValues } from '@/ui/components/buildTransactionInput';
 import {
   cashbackRateOptionsFromBp,
-  filterTransferToOptions,
   liveCashbackDisplay,
   mergeCashbackSelectOptions,
   resolveSubcategoryPickerScope,
 } from '@/ui/components/transactionFormDerived';
 import type { MasterScopeMap } from '@/ui/components/transactionFormPatch';
-import {
-  accountOptionLabel,
-  masterOptionLabel,
-} from '@/ui/components/transactionFormOptionLabels';
+import { masterOptionLabel } from '@/ui/components/transactionFormOptionLabels';
 import { colors, moneyFlow } from '@/ui/theme/tokens';
 
 export type UseTransactionFormOptionsArgs = {
@@ -48,6 +46,10 @@ export type UseTransactionFormOptionsArgs = {
     | 'cashbackPercent'
   >;
   accounts: Account[];
+  /** Settings account-type order for grouped pickers. */
+  accountTypes?: readonly OrderedAccountType[];
+  /** Profile “Group accounts by type”. */
+  groupAccountsByType?: boolean;
   categories: Category[];
   subcategories: Subcategory[];
   paymentModes: PaymentMode[];
@@ -81,6 +83,8 @@ export type UseTransactionFormOptionsResult = {
 export function useTransactionFormOptions({
   values,
   accounts,
+  accountTypes = [],
+  groupAccountsByType = false,
   categories,
   subcategories,
   paymentModes,
@@ -163,6 +167,8 @@ export function useTransactionFormOptions({
       .map((c) => ({
         value: c.id,
         label: masterOptionLabel(c.icon, c.name),
+        badgeLabel:
+          kindForCategories === 'expense' && c.isInvestment ? 'Inv' : undefined,
       }));
   }, [scopedCategories, kindForCategories]);
 
@@ -178,17 +184,25 @@ export function useTransactionFormOptions({
 
   const accountOptions: SelectOption[] = useMemo(
     () =>
-      accounts.map((a) => ({
-        value: a.id,
-        label: accountOptionLabel(a),
-      })),
-    [accounts],
+      buildAccountSelectOptions({
+        accounts,
+        groupByType: groupAccountsByType,
+        typeOrder: accountTypes,
+      }),
+    [accounts, groupAccountsByType, accountTypes],
   );
 
-  /** Transfer To: hide From account so user cannot pick same account. */
+  /** Transfer To: same grouping; hide From so user cannot pick same account. */
   const transferToOptions: SelectOption[] = useMemo(
-    () => filterTransferToOptions(accountOptions, values.accountId),
-    [accountOptions, values.accountId],
+    () =>
+      buildAccountSelectOptions({
+        accounts,
+        groupByType: groupAccountsByType,
+        typeOrder: accountTypes,
+        excludeIds:
+          values.accountId != null ? [values.accountId] : undefined,
+      }),
+    [accounts, groupAccountsByType, accountTypes, values.accountId],
   );
 
   const modeOptions: SelectOption[] = useMemo(

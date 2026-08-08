@@ -3,7 +3,14 @@
  */
 
 import { Ionicons } from '@expo/vector-icons';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   ScrollView,
   StyleSheet,
@@ -49,10 +56,20 @@ export type SelectOption = {
    */
   isCreditCard?: boolean;
   /**
+   * Compact trailing text badge (e.g. Inv for investment categories).
+   */
+  badgeLabel?: string;
+  /**
    * When set, idle + selected rows use this accent instead of primary blue.
    * (e.g. type picker Expense/Income/Transfer.)
    */
   rowAccent?: SelectOptionRowAccent;
+  /**
+   * Non-tappable group label (e.g. account type). Stamp the same header on
+   * every option in a group; the sheet shows it once when the value changes.
+   * Hidden while the user is searching (flat match list).
+   */
+  sectionHeader?: string;
 };
 
 type SelectFieldProps = {
@@ -167,17 +184,30 @@ export function SelectField({
     [options, value],
   );
 
+  const isSearching = search.trim().length > 0;
+
   const filtered = useMemo(() => {
-    if (!search.trim()) return options;
+    if (!isSearching) return options;
     return options.filter((o) => matchesSearchQuery(search, o.label));
-  }, [options, search]);
+  }, [options, search, isSearching]);
 
   const showSearch = options.length >= searchThreshold;
 
   const listMaxHeight = useMemo(() => {
-    const count = filtered.length + (allowNone ? 1 : 0);
+    // Headers only when not searching — count unique section labels for height.
+    let headerCount = 0;
+    if (!isSearching) {
+      const seen = new Set<string>();
+      for (const o of filtered) {
+        if (o.sectionHeader && !seen.has(o.sectionHeader)) {
+          seen.add(o.sectionHeader);
+          headerCount += 1;
+        }
+      }
+    }
+    const count = filtered.length + headerCount + (allowNone ? 1 : 0);
     return selectSheetListMaxHeight(count, windowHeight);
-  }, [filtered.length, allowNone, windowHeight]);
+  }, [filtered, allowNone, windowHeight, isSearching]);
 
   const openSheet = useCallback(() => {
     if (locked) return;
@@ -282,7 +312,16 @@ export function SelectField({
                   {hasValue ? displayText : placeholder}
                 </Text>
               )}
-              {selected?.isCreditCard ? <CreditCardBadge /> : null}
+              {selected?.isCreditCard ? (
+                <View style={styles.closedTrailing}>
+                  <CreditCardBadge />
+                </View>
+              ) : null}
+              {selected?.badgeLabel ? (
+                <View style={styles.closedTrailing}>
+                  <Text style={styles.closedBadge}>{selected.badgeLabel}</Text>
+                </View>
+              ) : null}
             </View>
             {!locked ? (
               <Ionicons
@@ -335,16 +374,34 @@ export function SelectField({
               onPress={() => pick(null)}
             />
           ) : null}
-          {filtered.map((opt) => (
-            <SheetRow
-              key={opt.value}
-              label={opt.label}
-              selected={value === opt.value}
-              isCreditCard={!!opt.isCreditCard}
-              rowAccent={opt.rowAccent}
-              onPress={() => pick(opt.value)}
-            />
-          ))}
+          {filtered.map((opt, index) => {
+            const prevHeader =
+              index > 0 ? filtered[index - 1]?.sectionHeader : undefined;
+            const showSectionHeader =
+              !isSearching &&
+              !!opt.sectionHeader &&
+              opt.sectionHeader !== prevHeader;
+            return (
+              <Fragment key={opt.value}>
+                {showSectionHeader ? (
+                  <Text
+                    style={styles.sectionHeader}
+                    accessibilityRole="header"
+                  >
+                    {opt.sectionHeader}
+                  </Text>
+                ) : null}
+                <SheetRow
+                  label={opt.label}
+                  selected={value === opt.value}
+                  isCreditCard={!!opt.isCreditCard}
+                  badgeLabel={opt.badgeLabel}
+                  rowAccent={opt.rowAccent}
+                  onPress={() => pick(opt.value)}
+                />
+              </Fragment>
+            );
+          })}
           {filtered.length === 0 ? (
             <Text style={styles.emptySearch}>No matches</Text>
           ) : null}
@@ -358,12 +415,14 @@ function SheetRow({
   label,
   selected,
   isCreditCard,
+  badgeLabel,
   rowAccent,
   onPress,
 }: {
   label: string;
   selected: boolean;
   isCreditCard: boolean;
+  badgeLabel?: string;
   rowAccent?: SelectOptionRowAccent;
   onPress: () => void;
 }) {
@@ -378,14 +437,19 @@ function SheetRow({
     : null;
   const accentLabelColor = rowAccent?.solid;
   const checkColor = accentLabelColor ?? colors.primaryBright;
+  const a11yBits = [
+    label,
+    isCreditCard ? 'credit card behaviour on' : null,
+    badgeLabel ? badgeLabel : null,
+  ]
+    .filter(Boolean)
+    .join(', ');
 
   return (
     <AppPressable
       accessibilityRole="button"
       accessibilityState={{ selected }}
-      accessibilityLabel={
-        isCreditCard ? `${label}, credit card behaviour on` : label
-      }
+      accessibilityLabel={a11yBits}
       onPress={onPress}
       style={[
         styles.sheetRow,
@@ -404,6 +468,9 @@ function SheetRow({
         {label}
       </Text>
       <View style={styles.sheetRowEnd}>
+        {badgeLabel ? (
+          <Text style={styles.optionBadge}>{badgeLabel}</Text>
+        ) : null}
         {isCreditCard ? <CreditCardBadge /> : null}
         {selected ? (
           <Ionicons
@@ -481,6 +548,17 @@ const styles = StyleSheet.create({
     // Overridden at runtime via selectSheetListMaxHeight (grows with options).
     maxHeight: 360,
   },
+  /** Simple non-tappable group label (account type, …). */
+  sectionHeader: {
+    fontFamily: fonts.semibold,
+    fontSize: fontSize.sm,
+    color: colors.textMuted,
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+    marginTop: space[10],
+    marginBottom: space[4],
+    paddingHorizontal: space[4],
+  },
   sheetRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -508,10 +586,49 @@ const styles = StyleSheet.create({
   sheetRowLabelSelected: {
     color: colors.primaryBright,
   },
+  /** Inv (and similar) pill in the picker sheet — larger than body xs for scan. */
+  optionBadge: {
+    fontFamily: fonts.bold,
+    fontSize: fontSize.sm,
+    letterSpacing: 0.3,
+    color: colors.accentOrange,
+    backgroundColor: colors.accentOrangeSoft,
+    paddingHorizontal: space[8],
+    paddingVertical: space[4],
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    borderColor: 'rgba(246, 128, 2, 0.45)',
+    overflow: 'hidden',
+    flexShrink: 0,
+  },
+  /**
+   * Trailing badge/CC on the closed field. `alignSelf: 'center'` keeps the
+   * chip vertically centered even when `wrapValue` forces fieldMain to
+   * `alignItems: 'flex-start'` (otherwise Inv sits above the value text).
+   */
+  closedTrailing: {
+    flexShrink: 0,
+    alignSelf: 'center',
+  },
+  /** Same pill chrome as sheet optionBadge (Inv on category field). */
+  closedBadge: {
+    fontFamily: fonts.bold,
+    fontSize: fontSize.sm,
+    letterSpacing: 0.3,
+    color: colors.accentOrange,
+    backgroundColor: colors.accentOrangeSoft,
+    paddingHorizontal: space[8],
+    paddingVertical: space[4],
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    borderColor: 'rgba(246, 128, 2, 0.45)',
+    overflow: 'hidden',
+  },
   sheetRowEnd: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space[8],
+    flexShrink: 0,
   },
   selectedCheck: {
     width: 20,

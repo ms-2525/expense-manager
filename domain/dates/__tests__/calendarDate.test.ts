@@ -4,6 +4,7 @@ import {
   DateFormatError,
   formatIsoForDisplay,
   formatRelativeDayFromTodayLabel,
+  inclusiveRangeForYearMonth,
   isoToLocalDate,
   localDateToIso,
   parseDisplayDateToIso,
@@ -30,6 +31,30 @@ describe('calendar date storage (ISO only)', () => {
   it('rejects non-ISO storage shapes', () => {
     expect(() => parseIsoDate('05-01-2026')).toThrow(DateFormatError);
     expect(() => parseIsoDate('01/05/2026')).toThrow(DateFormatError);
+  });
+});
+
+describe('inclusiveRangeForYearMonth', () => {
+  it('returns first and last civil day of the month', () => {
+    expect(inclusiveRangeForYearMonth('2026-03')).toEqual({
+      startIso: '2026-03-01',
+      endIso: '2026-03-31',
+    });
+    expect(inclusiveRangeForYearMonth('2024-02')).toEqual({
+      startIso: '2024-02-01',
+      endIso: '2024-02-29',
+    });
+    expect(inclusiveRangeForYearMonth('2025-02')).toEqual({
+      startIso: '2025-02-01',
+      endIso: '2025-02-28',
+    });
+  });
+
+  it('rejects bad keys', () => {
+    expect(inclusiveRangeForYearMonth('2026-13')).toBeNull();
+    expect(inclusiveRangeForYearMonth('26-03')).toBeNull();
+    expect(inclusiveRangeForYearMonth('2026-3')).toBeNull();
+    expect(inclusiveRangeForYearMonth('')).toBeNull();
   });
 });
 

@@ -344,7 +344,7 @@ export function ManageOriginChip({
 }: {
   label: string;
   /** income/expense use the same green/red scheme as signed amounts. */
-  variant?: 'system' | 'custom' | 'income' | 'expense';
+  variant?: 'system' | 'custom' | 'income' | 'expense' | 'investment';
 }) {
   const chipStyle =
     variant === 'system'
@@ -353,7 +353,9 @@ export function ManageOriginChip({
         ? styles.originChipIncome
         : variant === 'expense'
           ? styles.originChipExpense
-          : styles.originChipCustom;
+          : variant === 'investment'
+            ? styles.originChipInvestment
+            : styles.originChipCustom;
   const textStyle =
     variant === 'system'
       ? styles.originChipTextSystem
@@ -361,7 +363,9 @@ export function ManageOriginChip({
         ? styles.originChipTextIncome
         : variant === 'expense'
           ? styles.originChipTextExpense
-          : styles.originChipTextCustom;
+          : variant === 'investment'
+            ? styles.originChipTextInvestment
+            : styles.originChipTextCustom;
 
   return (
     <View style={[styles.originChip, chipStyle]}>
@@ -478,6 +482,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.dangerSoft,
     borderColor: 'rgba(255, 122, 138, 0.40)',
   },
+  originChipInvestment: {
+    backgroundColor: colors.accentOrangeSoft,
+    borderColor: 'rgba(246, 128, 2, 0.45)',
+  },
   originChipText: {
     fontFamily: fonts.semibold,
     fontSize: fontSize.sm,
@@ -488,6 +496,7 @@ const styles = StyleSheet.create({
   originChipTextCustom: { color: '#7ec4ff' },
   originChipTextIncome: { color: colors.moneyPositive },
   originChipTextExpense: { color: colors.moneyNegative },
+  originChipTextInvestment: { color: colors.accentOrange },
   dropIndicator: {
     backgroundColor: colors.primarySoft,
     borderColor: colors.primaryBright,

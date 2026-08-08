@@ -187,6 +187,59 @@ describe('matchesTransactionSearch', () => {
     ).toBe(false);
   });
 
+  it('splits expense vs investment type chips (presentation only)', () => {
+    const lifestyle = base({ type: 'expense', categoryIsInvestment: false });
+    const invest = base({
+      id: 'tx-inv',
+      type: 'expense',
+      categoryIsInvestment: true,
+      categoryId: 'cat-mf',
+    });
+
+    expect(
+      matchesTransactionSearch(lifestyle, '', filters({ types: ['expense'] })),
+    ).toBe(true);
+    expect(
+      matchesTransactionSearch(
+        lifestyle,
+        '',
+        filters({ types: ['investment'] }),
+      ),
+    ).toBe(false);
+
+    expect(
+      matchesTransactionSearch(invest, '', filters({ types: ['expense'] })),
+    ).toBe(false);
+    expect(
+      matchesTransactionSearch(invest, '', filters({ types: ['investment'] })),
+    ).toBe(true);
+
+    // OR: both chips ≈ all expenses
+    expect(
+      matchesTransactionSearch(
+        lifestyle,
+        '',
+        filters({ types: ['expense', 'investment'] }),
+      ),
+    ).toBe(true);
+    expect(
+      matchesTransactionSearch(
+        invest,
+        '',
+        filters({ types: ['expense', 'investment'] }),
+      ),
+    ).toBe(true);
+
+    // Income never matches investment chip even if flag is wrongly set
+    expect(
+      matchesTransactionSearch(
+        base({ type: 'income', categoryIsInvestment: true }),
+        '',
+        filters({ types: ['investment'] }),
+      ),
+    ).toBe(false);
+  });
+
   it('date range inclusive and single day', () => {
     const row = base({ transactionDate: '2026-01-15' });
     expect(

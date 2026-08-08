@@ -42,6 +42,11 @@ export {
   resolveMasterEmojiPicker,
   type MasterPickerEmoji,
 } from './masterEmojiPicker';
+export {
+  assertInvestmentCategoryWrite,
+  normalizeCategoryInvestmentFlag,
+  type InvestmentCategoryRuleInput,
+} from './investmentCategory';
 
 /** System Others: not editable, not deletable, no subcategories. */
 export function isSystemOthersCategory(row: {

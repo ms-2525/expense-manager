@@ -20,6 +20,9 @@ export const RESTORE_COLUMN_DEFAULTS: Partial<
     parsing_enabled: 0,
     live_notifications_enabled: 0,
   },
+  categories: {
+    is_investment: 0,
+  },
 };
 
 export const TABLE_COLUMNS: Record<BackupTableKey, readonly string[]> = {
@@ -88,6 +91,7 @@ export const TABLE_COLUMNS: Record<BackupTableKey, readonly string[]> = {
     'kind',
     'icon',
     'is_system',
+    'is_investment',
     'sort_order',
     'created_at',
     'updated_at',

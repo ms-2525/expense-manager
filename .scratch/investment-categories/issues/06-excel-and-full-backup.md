@@ -4,7 +4,7 @@
 
 **Blocked by:** 01 — Mark expense categories as Investment.
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Parent design:** design spec X1 + backup stories  
 **Code standard:** `/clean-maintainable-code` + `AGENTS.md` (mandatory).

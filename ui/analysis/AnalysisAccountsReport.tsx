@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
 
 import {
-  analysisFormToCashflowDisplayMinor,
+  analysisCashflowNetMinor,
   type AnalysisTotals,
 } from '@/domain/analysis';
 import type { AmountDisplayFormat } from '@/domain/money';
@@ -10,7 +10,15 @@ import type { Account } from '@/storage/local';
 import { AppPressable } from '@/ui/components/AppPressable';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { MoneyText } from '@/ui/components/MoneyText';
-import { colors, fonts, fontSize, moneyFlow, radii, space, textStyles } from '@/ui/theme/tokens';
+import {
+  colors,
+  fonts,
+  fontSize,
+  moneyFlow,
+  radii,
+  space,
+  textStyles,
+} from '@/ui/theme/tokens';
 
 import { AnalysisReportHeader } from './AnalysisReportHeader';
 import { analysisPanelStyles } from './analysisPanelStyles';
@@ -25,7 +33,8 @@ type Props = {
 };
 
 /**
- * Accounts report — I/E/T with proportional mini-bars; tap → category matrix.
+ * Accounts report — I/E/Inv/T with proportional mini-bars; tap → category matrix.
+ * Net = form income − expense − investment (matches Compare / Home period fold).
  */
 export function AnalysisAccountsReport({
   accountTotals,
@@ -40,6 +49,7 @@ export function AnalysisAccountsReport({
     ...accountTotals.flatMap((at) => [
       Math.abs(at.totals.incomeMinor),
       Math.abs(at.totals.expenseMinor),
+      Math.abs(at.totals.investmentMinor),
       Math.abs(at.totals.transferMinor),
     ]),
   );
@@ -54,11 +64,12 @@ export function AnalysisAccountsReport({
         <EmptyState
           icon="wallet-outline"
           title="No accounts"
-          body="Add an account in Settings to see income, expense, and transfer totals here."
+          body="Add an account in Settings to see income, expense, investment, and transfer totals here."
         />
       ) : (
         accountTotals.map((at) => {
-          const net = at.totals.incomeMinor - at.totals.expenseMinor;
+          // Totals already Global cash-flow signed; net = I + E + Inv.
+          const net = analysisCashflowNetMinor(at.totals);
           return (
             <AppPressable
               key={at.account.id}
@@ -75,7 +86,7 @@ export function AnalysisAccountsReport({
                       {at.account.name}
                     </Text>
                     <View style={styles.netRow}>
-                      <Text style={styles.netLabel}>Net </Text>
+                      <Text style={styles.netLabel}>Net cash flow </Text>
                       <MoneyText
                         minor={net}
                         currencySymbol={currencySymbol}
@@ -86,10 +97,13 @@ export function AnalysisAccountsReport({
                       />
                     </View>
                   </View>
-                  <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+                  <Ionicons
+                    name="chevron-forward"
+                    size={18}
+                    color={colors.textMuted}
+                  />
                 </View>
 
-                {/* Mini spark bars for relative I/E/T */}
                 <View style={styles.sparkRow}>
                   <MiniBar
                     label="I"
@@ -102,6 +116,11 @@ export function AnalysisAccountsReport({
                     fraction={Math.abs(at.totals.expenseMinor) / maxFlow}
                   />
                   <MiniBar
+                    label="Inv"
+                    color={colors.accentOrange}
+                    fraction={Math.abs(at.totals.investmentMinor) / maxFlow}
+                  />
+                  <MiniBar
                     label="T"
                     color={moneyFlow.transfer.solid}
                     fraction={Math.abs(at.totals.transferMinor) / maxFlow}
@@ -109,61 +128,75 @@ export function AnalysisAccountsReport({
                 </View>
 
                 <View style={styles.stats}>
-                  <View style={styles.statCol}>
-                    <Text style={styles.microKey}>Income</Text>
-                    <MoneyText
-                      minor={analysisFormToCashflowDisplayMinor(
-                        'income',
-                        at.totals.incomeMinor,
-                      )}
-                      currencySymbol={currencySymbol}
-                      amountDisplayFormat={amountDisplayFormat}
-                      size="md"
-                      numberOfLines={1}
-                    />
-                    <Text style={styles.microCount}>
-                      {at.totals.incomeCount} txn{at.totals.incomeCount !== 1 ? 's' : ''}
-                    </Text>
-                  </View>
-                  <View style={styles.statCol}>
-                    <Text style={styles.microKey}>Expense</Text>
-                    <MoneyText
-                      minor={analysisFormToCashflowDisplayMinor(
-                        'expense',
-                        at.totals.expenseMinor,
-                      )}
-                      currencySymbol={currencySymbol}
-                      amountDisplayFormat={amountDisplayFormat}
-                      size="md"
-                      numberOfLines={1}
-                    />
-                    <Text style={styles.microCount}>
-                      {at.totals.expenseCount} txn{at.totals.expenseCount !== 1 ? 's' : ''}
-                    </Text>
-                  </View>
-                  <View style={styles.statCol}>
-                    <Text style={styles.microKey}>Transfer</Text>
-                    <MoneyText
-                      minor={analysisFormToCashflowDisplayMinor(
-                        'transfer',
-                        at.totals.transferMinor,
-                      )}
-                      currencySymbol={currencySymbol}
-                      amountDisplayFormat={amountDisplayFormat}
-                      size="md"
-                      numberOfLines={1}
-                      style={{ color: moneyFlow.transfer.solid }}
-                    />
-                    <Text style={styles.microCount}>
-                      {at.totals.transferCount} txn{at.totals.transferCount !== 1 ? 's' : ''}
-                    </Text>
-                  </View>
+                  <StatCell
+                    label="Income"
+                    minor={at.totals.incomeMinor}
+                    count={at.totals.incomeCount}
+                    currencySymbol={currencySymbol}
+                    amountDisplayFormat={amountDisplayFormat}
+                  />
+                  <StatCell
+                    label="Expense"
+                    minor={at.totals.expenseMinor}
+                    count={at.totals.expenseCount}
+                    currencySymbol={currencySymbol}
+                    amountDisplayFormat={amountDisplayFormat}
+                  />
+                  <StatCell
+                    label="Investment"
+                    minor={at.totals.investmentMinor}
+                    count={at.totals.investmentCount}
+                    currencySymbol={currencySymbol}
+                    amountDisplayFormat={amountDisplayFormat}
+                    amountColor={colors.accentOrange}
+                  />
+                  <StatCell
+                    label="Transfer"
+                    minor={at.totals.transferMinor}
+                    count={at.totals.transferCount}
+                    currencySymbol={currencySymbol}
+                    amountDisplayFormat={amountDisplayFormat}
+                    amountColor={moneyFlow.transfer.solid}
+                  />
                 </View>
               </View>
             </AppPressable>
           );
         })
       )}
+    </View>
+  );
+}
+
+function StatCell({
+  label,
+  minor,
+  count,
+  currencySymbol,
+  amountDisplayFormat,
+  amountColor,
+}: {
+  label: string;
+  minor: number;
+  count: number;
+  currencySymbol: string;
+  amountDisplayFormat: AmountDisplayFormat;
+  amountColor?: string;
+}) {
+  return (
+    <View style={styles.statCol}>
+      <Text style={styles.microKey}>{label}</Text>
+      <MoneyText
+        minor={minor}
+        currencySymbol={currencySymbol}
+        amountDisplayFormat={amountDisplayFormat}
+        size="md"
+        numberOfLines={1}
+        style={amountColor ? { color: amountColor } : undefined}
+      />
+      <Text style={styles.microCount}>
+        {count} txn{count !== 1 ? 's' : ''}
+      </Text>
     </View>
   );
 }
@@ -182,7 +215,9 @@ function MiniBar({
     <View style={styles.miniCol}>
       <Text style={[styles.miniLabel, { color }]}>{label}</Text>
       <View style={styles.miniTrack}>
-        <View style={[styles.miniFill, { width: `${pct}%`, backgroundColor: color }]} />
+        <View
+          style={[styles.miniFill, { width: `${pct}%`, backgroundColor: color }]}
+        />
       </View>
     </View>
   );
@@ -208,7 +243,7 @@ const styles = StyleSheet.create({
   netInline: {
     fontSize: fontSize.sm,
   },
-  sparkRow: { flexDirection: 'row', gap: space[8] },
+  sparkRow: { flexDirection: 'row', gap: space[6] },
   miniCol: { flex: 1, gap: 3 },
   miniLabel: {
     fontFamily: fonts.bold,
@@ -225,9 +260,15 @@ const styles = StyleSheet.create({
     borderRadius: radii.pill,
     minWidth: 0,
   },
-  stats: { flexDirection: 'row', gap: space[6] },
+  stats: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: space[6],
+  },
   statCol: {
-    flex: 1,
+    // 2×2 grid so Investment fits without crushing labels on phone.
+    width: '47%',
+    flexGrow: 1,
     backgroundColor: colors.background,
     borderRadius: radii.sm,
     borderWidth: 1,

@@ -20,6 +20,13 @@ describe('ledgerKindLabel', () => {
     expect(ledgerKindLabel('income')).toBe('Income');
     expect(ledgerKindLabel('transfer')).toBe('Transfer');
   });
+
+  it('shows Investment for expense + category investment flag', () => {
+    expect(ledgerKindLabel('expense', true)).toBe('Investment');
+    expect(ledgerKindLabel('expense', false)).toBe('Expense');
+    expect(ledgerKindLabel('income', true)).toBe('Income');
+    expect(ledgerKindLabel('transfer', true)).toBe('Transfer');
+  });
 });
 
 describe('ledgerCategoryTitle', () => {

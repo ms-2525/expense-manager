@@ -1,7 +1,7 @@
 /**
- * Exp / Inc / Xfer / NET with counts — month list & month cards (boxed grid).
+ * Exp / Inv / Inc / Xfer / NET with counts — month list & month cards (boxed grid).
  * Day headers use inline density → Net only.
- * `stack` = one card, four label/amount lines (month hub trial layout).
+ * `stack` = one card, label/amount lines (month hub: Exp · Inv · Inc · Trf · Net).
  */
 
 import { StyleSheet, Text, View } from 'react-native';
@@ -89,6 +89,8 @@ function TypeCountTotals({ totals }: { totals: LedgerPeriodTotals }) {
       <Text style={styles.typeCountText} numberOfLines={1}>
         <Text style={styles.typeCountMuted}>E </Text>
         <Text style={styles.typeCountExpense}>{totals.expenseCount}</Text>
+        <Text style={styles.typeCountMuted}>  Inv </Text>
+        <Text style={styles.typeCountInvestment}>{totals.investmentCount}</Text>
         <Text style={styles.typeCountMuted}>  I </Text>
         <Text style={styles.typeCountIncome}>{totals.incomeCount}</Text>
         <Text style={styles.typeCountMuted}>  T </Text>
@@ -114,6 +116,18 @@ function GridTotals({
       ...formatCell(
         totals.expenseMinor,
         totals.expenseCount,
+        currencySymbol,
+        amountDisplayFormat,
+      ),
+    },
+    {
+      key: 'inv',
+      label: 'Inv',
+      box: styles.boxInvestment,
+      labelColor: colors.accentOrange,
+      ...formatCell(
+        totals.investmentMinor,
+        totals.investmentCount,
         currencySymbol,
         amountDisplayFormat,
       ),
@@ -192,7 +206,7 @@ function GridTotals({
 }
 
 /**
- * Single surface card: Exp / Inc / Trf / Net as stacked label · amount lines.
+ * Single surface card: Exp / Inv / Inc / Trf / Net as stacked label · amount lines.
  * Used on account-ledger month hub (side-by-side with month + closing bal).
  */
 function StackTotals({
@@ -208,6 +222,17 @@ function StackTotals({
       ...formatCell(
         totals.expenseMinor,
         totals.expenseCount,
+        currencySymbol,
+        amountDisplayFormat,
+      ),
+    },
+    {
+      key: 'inv',
+      label: 'Inv',
+      labelColor: colors.accentOrange,
+      ...formatCell(
+        totals.investmentMinor,
+        totals.investmentCount,
         currencySymbol,
         amountDisplayFormat,
       ),
@@ -380,6 +405,10 @@ const styles = StyleSheet.create({
     backgroundColor: moneyFlow.expense.soft,
     borderColor: moneyFlow.expense.border,
   },
+  boxInvestment: {
+    backgroundColor: colors.accentOrangeSoft,
+    borderColor: 'rgba(246, 128, 2, 0.45)',
+  },
   boxIncome: {
     backgroundColor: moneyFlow.income.soft,
     borderColor: moneyFlow.income.border,
@@ -439,6 +468,10 @@ const styles = StyleSheet.create({
   },
   typeCountExpense: {
     color: colors.moneyNegative,
+    fontFamily: fonts.bold,
+  },
+  typeCountInvestment: {
+    color: colors.accentOrange,
     fontFamily: fonts.bold,
   },
   typeCountIncome: {

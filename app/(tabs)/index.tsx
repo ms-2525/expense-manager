@@ -9,10 +9,7 @@ import {
 } from 'react-native';
 import { AppPressable } from '@/ui/components/AppPressable';
 
-import {
-  emptyLedgerPeriodTotals,
-  formatMoneyMinor,
-} from '@/domain/money';
+import { formatMoneyMinor } from '@/domain/money';
 import {
   ACCOUNT_TYPE_FILTER_ALL,
   AccountTypeFilterChips,
@@ -63,6 +60,7 @@ export default function HomeScreen() {
     balanceGroups,
     groupAccountsByType,
     periodStatsByAccountId,
+    emptyStats,
     summaryPages,
     periodKey,
     lastTxnById,
@@ -238,9 +236,15 @@ export default function HomeScreen() {
                               currencySymbol,
                               amountDisplayFormat,
                             );
+                            const isInvestment =
+                              stat.id === 'period-investment';
                             const amountRole =
                               stat.amountTone ??
                               moneyColorRoleForMinor(stat.amountMinor);
+                            const amountColor = isInvestment
+                              ? colors.accentOrange
+                              : moneyColor(amountRole);
+                            const halfWidth = page.stats.length >= 4;
                             let subLabel: string | null = null;
                             if (
                               stat.subCount != null &&
@@ -260,7 +264,13 @@ export default function HomeScreen() {
                                   : `${stat.subCount} txns`;
                             }
                             return (
-                              <View key={stat.id} style={styles.widgetStat}>
+                              <View
+                                key={stat.id}
+                                style={[
+                                  styles.widgetStat,
+                                  halfWidth ? styles.widgetStatHalf : null,
+                                ]}
+                              >
                                 <View style={styles.widgetTitleRow}>
                                   <Text
                                     style={styles.widgetLabel}
@@ -272,7 +282,7 @@ export default function HomeScreen() {
                                 <Text
                                   style={[
                                     styles.widgetValue,
-                                    { color: moneyColor(amountRole) },
+                                    { color: amountColor },
                                   ]}
                                   numberOfLines={1}
                                   adjustsFontSizeToFit
@@ -357,7 +367,7 @@ export default function HomeScreen() {
                           {group.items.map(({ account, balance }) => {
                             const stats =
                               periodStatsByAccountId.get(account.id) ??
-                              emptyLedgerPeriodTotals();
+                              emptyStats;
                             return (
                               <AccountCard
                                 key={account.id}
@@ -372,14 +382,7 @@ export default function HomeScreen() {
                                 lastTransactionReconciled={
                                   lastTxnReconciledById.get(account.id) === true
                                 }
-                                periodStats={{
-                                  incomeMinor: stats.incomeMinor,
-                                  incomeCount: stats.incomeCount,
-                                  expenseMinor: stats.expenseMinor,
-                                  expenseCount: stats.expenseCount,
-                                  transferMinor: stats.transferMinor,
-                                  transferCount: stats.transferCount,
-                                }}
+                                periodStats={stats}
                                 variant="home"
                                 showType={false}
                                 onPress={() =>
@@ -400,8 +403,7 @@ export default function HomeScreen() {
                 <View style={styles.stack}>
                   {balances.map(({ account, balance }) => {
                     const stats =
-                      periodStatsByAccountId.get(account.id) ??
-                      emptyLedgerPeriodTotals();
+                      periodStatsByAccountId.get(account.id) ?? emptyStats;
                     return (
                       <AccountCard
                         key={account.id}
@@ -416,14 +418,7 @@ export default function HomeScreen() {
                         lastTransactionReconciled={
                           lastTxnReconciledById.get(account.id) === true
                         }
-                        periodStats={{
-                          incomeMinor: stats.incomeMinor,
-                          incomeCount: stats.incomeCount,
-                          expenseMinor: stats.expenseMinor,
-                          expenseCount: stats.expenseCount,
-                          transferMinor: stats.transferMinor,
-                          transferCount: stats.transferCount,
-                        }}
+                        periodStats={stats}
                         variant="home"
                         onPress={() =>
                           router.push(

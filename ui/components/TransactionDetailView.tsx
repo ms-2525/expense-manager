@@ -77,6 +77,8 @@ type TransactionDetailViewProps = {
   transferToType: string | null;
   categoryName: string | null;
   categoryIcon: string | null;
+  /** Expense + investment category → show Inv badge on category field. */
+  categoryIsInvestment?: boolean;
   subcategoryName: string | null;
   subcategoryIcon: string | null;
   paymentModeName: string | null;
@@ -136,9 +138,16 @@ function masterDisplayLabel(
 function singleOption(
   id: string | null,
   label: string | null,
+  badgeLabel?: string,
 ): SelectOption[] {
   if (!id || !label?.trim()) return [];
-  return [{ value: id, label: label.trim() }];
+  return [
+    {
+      value: id,
+      label: label.trim(),
+      ...(badgeLabel ? { badgeLabel } : {}),
+    },
+  ];
 }
 
 export function TransactionDetailView({
@@ -153,6 +162,7 @@ export function TransactionDetailView({
   transferToType,
   categoryName,
   categoryIcon,
+  categoryIsInvestment = false,
   subcategoryName,
   subcategoryIcon,
   paymentModeName,
@@ -397,7 +407,13 @@ export function TransactionDetailView({
                   embedded
                   dense
                   wrapValue
-                  options={singleOption(transaction.categoryId, fromLabel)}
+                  options={singleOption(
+                    transaction.categoryId,
+                    fromLabel,
+                    transaction.type === 'expense' && categoryIsInvestment
+                      ? 'Inv'
+                      : undefined,
+                  )}
                   value={transaction.categoryId}
                   onChange={noop}
                   placeholder="Category"

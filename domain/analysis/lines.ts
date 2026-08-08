@@ -3,7 +3,12 @@
  * Pure domain type; storage layer produces these from transaction rows + master names.
  */
 
-import { globalListDayDeltaMinor } from '@/domain/money';
+import {
+  classifyReportingFlow,
+  foldReportingFlowTotals,
+  globalListDayDeltaMinor,
+  type ReportingFlow,
+} from '@/domain/money';
 import {
   cashFlowListSignedAmountMinor,
   type TransactionType,
@@ -43,6 +48,8 @@ export type AnalysisLine = {
   categoryId: string | null;
   categoryName: string | null;
   categoryIcon: string | null;
+  /** Live category flag (expense); false for income/transfer/missing. */
+  categoryIsInvestment: boolean;
   subcategoryId: string | null;
   subcategoryName: string | null;
   subcategoryIcon: string | null;
@@ -104,14 +111,24 @@ export function analysisLineCashflowMinor(
 }
 
 /**
- * Form aggregate → cash-flow display minor for Analysis chips/matrix/rankings.
- * Delegates to the Global list SSOT — do not reimplement as `flow === 'expense' ? -x : x`.
+ * Form amount → cash-flow minor via **Global list SSOT**
+ * ({@link cashFlowListSignedAmountMinor}). Do not reimplement polarity.
  */
 export function analysisFormToCashflowDisplayMinor(
   flow: TransactionType,
   formAmountMinor: number,
 ): number {
   return cashFlowListSignedAmountMinor(flow, formAmountMinor);
+}
+
+/**
+ * One line’s contribution to Analysis math (matrix, rankings, period totals).
+ * Same polarity as Global Transactions list cards — form amount is not used raw.
+ */
+export function analysisLineAggregateCashflowMinor(
+  line: Pick<AnalysisLine, 'type' | 'amountMinor'>,
+): number {
+  return cashFlowListSignedAmountMinor(line.type, line.amountMinor);
 }
 
 /**
@@ -150,7 +167,7 @@ export function sortAnalysisLinesByAmountDesc(
 }
 
 export type CategoryPeriodLineFilter = {
-  flow: 'expense' | 'income' | 'transfer';
+  flow: 'expense' | 'income' | 'transfer' | 'investment';
   categoryId: string;
   /** When set, only this subcategory; when null/omitted, whole category. */
   subcategoryId?: string | null;
@@ -158,20 +175,23 @@ export type CategoryPeriodLineFilter = {
   endIso: string;
 };
 
-/** Filter I/E lines for a category (and optional sub) inside a period window. */
+/** Synthetic id for “No subcategory” matrix/filter bucket (not a master id). */
+export const ANALYSIS_NONE_SUBCATEGORY_ID = '__none__';
+
+/** Filter lines for a category (and optional sub) inside a period window. */
 export function filterAnalysisLinesForCategoryPeriod(
   lines: readonly AnalysisLine[],
   filter: CategoryPeriodLineFilter,
 ): AnalysisLine[] {
   return lines.filter((l) => {
-    if (l.type !== filter.flow) return false;
+    if (!analysisLineMatchesFlow(l, filter.flow)) return false;
     if ((l.categoryId ?? '__others__') !== filter.categoryId) return false;
-    if (
-      filter.subcategoryId != null &&
-      filter.subcategoryId !== '' &&
-      l.subcategoryId !== filter.subcategoryId
-    ) {
-      return false;
+    if (filter.subcategoryId != null && filter.subcategoryId !== '') {
+      if (filter.subcategoryId === ANALYSIS_NONE_SUBCATEGORY_ID) {
+        if (l.subcategoryId != null && l.subcategoryId !== '') return false;
+      } else if (l.subcategoryId !== filter.subcategoryId) {
+        return false;
+      }
     }
     if (
       !analysisDateInRange(l.transactionDate, filter.startIso, filter.endIso)
@@ -187,6 +207,8 @@ export type AnalysisTotals = {
   incomeCount: number;
   expenseMinor: number;
   expenseCount: number;
+  investmentMinor: number;
+  investmentCount: number;
   transferMinor: number;
   transferCount: number;
 };
@@ -197,40 +219,69 @@ export function emptyAnalysisTotals(): AnalysisTotals {
     incomeCount: 0,
     expenseMinor: 0,
     expenseCount: 0,
+    investmentMinor: 0,
+    investmentCount: 0,
     transferMinor: 0,
     transferCount: 0,
   };
 }
 
+/** True when line belongs to presentation flow (shared SSOT classifier). */
+export function analysisLineMatchesFlow(
+  line: Pick<AnalysisLine, 'type' | 'categoryIsInvestment'>,
+  flow: ReportingFlow,
+): boolean {
+  return (
+    classifyReportingFlow(line.type, line.categoryIsInvestment === true) ===
+    flow
+  );
+}
+
 /**
- * Period I/E/T form totals (refunds net into expense/income sums).
+ * Period I/E/Inv/T totals in **Global cash-flow** polarity.
+ * Expense spend → negative; refund → positive; income/transfer as entered.
  * Transfer rule: portfolio (All accounts) shows 0; single-account is real.
+ * Investment split uses {@link classifyReportingFlow} (presentation only).
  *
- * Amounts are **form-signed** (expense spend +, refund −), not cash-flow
- * signed. UI multiplies expense by −1 for +in/−out display.
+ * Does not change Global — only reuses {@link cashFlowListSignedAmountMinor}.
  */
 export function computeTransferTotals(
   lines: readonly AnalysisLine[],
   accountId: string | null,
 ): AnalysisTotals {
-  const totals = emptyAnalysisTotals();
-  for (const line of lines) {
-    if (line.type === 'income') {
-      totals.incomeMinor += line.amountMinor;
-      totals.incomeCount += 1;
-    } else if (line.type === 'expense') {
-      // Do not abs — refunds reduce net expense.
-      totals.expenseMinor += line.amountMinor;
-      totals.expenseCount += 1;
-    } else if (line.type === 'transfer') {
-      totals.transferMinor += line.amountMinor;
-      totals.transferCount += 1;
-    }
-  }
+  // Fold cash-flow minors so E1 holds in cash-flow space:
+  // expenseMinor + investmentMinor === sum(cf of expense-type lines).
+  const folded = foldReportingFlowTotals(
+    lines.map((line) => ({
+      type: line.type,
+      amountMinor: analysisLineAggregateCashflowMinor(line),
+      categoryIsInvestment: line.categoryIsInvestment === true,
+    })),
+  );
+  const totals: AnalysisTotals = {
+    incomeMinor: folded.incomeMinor,
+    incomeCount: folded.incomeCount,
+    expenseMinor: folded.expenseMinor,
+    expenseCount: folded.expenseCount,
+    investmentMinor: folded.investmentMinor,
+    investmentCount: folded.investmentCount,
+    transferMinor: folded.transferMinor,
+    transferCount: folded.transferCount,
+  };
   if (accountId === null) {
-    // All accounts → portfolio cancel-out
+    // All accounts → portfolio cancel-out (same as Global multi-account day rule)
     totals.transferMinor = 0;
     totals.transferCount = 0;
   }
   return totals;
+}
+
+/**
+ * Portfolio net cash flow for a period: I + E + Inv (each already cash-flow signed).
+ * Expense/investment spends are negative, so this equals Global “money in − money out”.
+ */
+export function analysisCashflowNetMinor(totals: AnalysisTotals): number {
+  return (
+    totals.incomeMinor + totals.expenseMinor + totals.investmentMinor
+  );
 }

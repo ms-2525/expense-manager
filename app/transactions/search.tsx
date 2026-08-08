@@ -24,6 +24,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 import {
   DEFAULT_DATE_DISPLAY_FORMAT,
+  inclusiveRangeForYearMonth,
   type DateDisplayFormat,
 } from '@/domain/dates';
 import {
@@ -125,6 +126,7 @@ function toCandidate(row: GlobalRecentTransaction): TransactionSearchCandidate {
     isReconciled: row.isReconciled,
     status: row.status,
     tagIds: row.tagIds,
+    categoryIsInvestment: row.categoryIsInvestment,
   };
 }
 
@@ -135,19 +137,33 @@ export default function TransactionSearchScreen() {
     mode?: string | string[];
     accountId?: string | string[];
     excludeId?: string | string[];
+    /** Civil month from account month ledger — pre-select Time frame. */
+    yearMonth?: string | string[];
   }>();
 
   const mode = paramOne(params.mode) === 'link' ? 'link' : 'browse';
   const preselectAccountId = paramOne(params.accountId);
+  const preselectYearMonth = paramOne(params.yearMonth);
   const excludeId = paramOne(params.excludeId);
 
   const [query, setQuery] = useState('');
   const [filters, setFilters] = useState<TransactionSearchFilters>(() => {
     const base = emptyTransactionSearchFilters();
+    let next = base;
     if (preselectAccountId) {
-      return { ...base, accountIds: [preselectAccountId] };
+      next = { ...next, accountIds: [preselectAccountId] };
     }
-    return base;
+    if (preselectYearMonth) {
+      const range = inclusiveRangeForYearMonth(preselectYearMonth);
+      if (range) {
+        next = {
+          ...next,
+          startDateIso: range.startIso,
+          endDateIso: range.endIso,
+        };
+      }
+    }
+    return next;
   });
   const [filterOpen, setFilterOpen] = useState(false);
   const [pool, setPool] = useState<GlobalRecentTransaction[]>([]);

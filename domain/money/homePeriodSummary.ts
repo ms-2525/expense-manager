@@ -8,11 +8,18 @@ import {
   type HomePeriodWindow,
 } from '@/domain/dates/homePeriod';
 
+import {
+  foldReportingFlowTotals,
+  type ReportingFlowLine,
+} from './reportingFlow';
+
 export type HomePeriodStatLine = {
   accountId: string;
   type: 'income' | 'expense' | 'transfer';
   deltaMinor: number;
   transactionDate: string;
+  /** Live category flag (expense only); missing/false = lifestyle expense. */
+  categoryIsInvestment?: boolean;
 };
 
 export type HomePeriodAccount = {
@@ -36,9 +43,45 @@ export type HomePeriodFlowTotals = {
   incomeCount: number;
   expenseMinor: number;
   expenseCount: number;
+  investmentMinor: number;
+  investmentCount: number;
   transferMinor: number;
   transferCount: number;
 };
+
+export function emptyHomePeriodFlowTotals(): HomePeriodFlowTotals {
+  return {
+    incomeMinor: 0,
+    incomeCount: 0,
+    expenseMinor: 0,
+    expenseCount: 0,
+    investmentMinor: 0,
+    investmentCount: 0,
+    transferMinor: 0,
+    transferCount: 0,
+  };
+}
+
+/**
+ * Cash-flow signed delta → form amount for reporting fold.
+ * expense spend delta −X → form +X; refund +X → form −X.
+ * income/transfer: abs of cash-flow delta (volume) for Home display consistency.
+ */
+function formAmountFromHomeDelta(
+  type: HomePeriodStatLine['type'],
+  deltaMinor: number,
+): number {
+  if (type === 'expense') return -deltaMinor;
+  return Math.abs(deltaMinor);
+}
+
+function toReportingLine(line: HomePeriodStatLine): ReportingFlowLine {
+  return {
+    type: line.type,
+    amountMinor: formAmountFromHomeDelta(line.type, line.deltaMinor),
+    categoryIsInvestment: line.categoryIsInvestment === true,
+  };
+}
 
 /**
  * Balance / Outstanding / Net as of the **end** of the selected window
@@ -90,41 +133,53 @@ export function summarizeBalancePolarityAsOfPeriodEnd(
 }
 
 /**
- * Income / expense / transfer **inside** the selected window (start + end).
+ * Income / expense / investment / transfer **inside** the selected window.
+ * Expense vs investment split uses shared {@link foldReportingFlowTotals} (E1/R1).
  * Transfer lines hit two accounts — amounts and counts are halved.
  */
 export function summarizePeriodFlowInWindow(
   lines: readonly HomePeriodStatLine[],
   window: HomePeriodWindow,
 ): HomePeriodFlowTotals {
-  let incomeMinor = 0;
-  let incomeCount = 0;
-  let expenseMinor = 0;
-  let expenseCount = 0;
-  let transferMinor = 0;
-  let transferCount = 0;
-
-  for (const line of lines) {
-    if (!isoDateInHomeWindow(line.transactionDate, window)) continue;
-    const abs = Math.abs(line.deltaMinor);
-    if (line.type === 'income') {
-      incomeMinor += abs;
-      incomeCount += 1;
-    } else if (line.type === 'expense') {
-      expenseMinor += abs;
-      expenseCount += 1;
-    } else {
-      transferMinor += abs;
-      transferCount += 1;
-    }
-  }
-
+  const inWindow = lines.filter((line) =>
+    isoDateInHomeWindow(line.transactionDate, window),
+  );
+  const folded = foldReportingFlowTotals(inWindow.map(toReportingLine));
   return {
-    incomeMinor,
-    incomeCount,
-    expenseMinor,
-    expenseCount,
-    transferMinor: Math.round(transferMinor / 2),
-    transferCount: Math.round(transferCount / 2),
+    incomeMinor: folded.incomeMinor,
+    incomeCount: folded.incomeCount,
+    expenseMinor: folded.expenseMinor,
+    expenseCount: folded.expenseCount,
+    investmentMinor: folded.investmentMinor,
+    investmentCount: folded.investmentCount,
+    transferMinor: Math.round(folded.transferMinor / 2),
+    transferCount: Math.round(folded.transferCount / 2),
+  };
+}
+
+/**
+ * Per-account period flow (no transfer undouble — one leg per account).
+ * Same SSOT split as the portfolio summary.
+ */
+export function summarizeAccountPeriodFlowInWindow(
+  lines: readonly HomePeriodStatLine[],
+  accountId: string,
+  window: HomePeriodWindow,
+): HomePeriodFlowTotals {
+  const filtered = lines.filter(
+    (line) =>
+      line.accountId === accountId &&
+      isoDateInHomeWindow(line.transactionDate, window),
+  );
+  const folded = foldReportingFlowTotals(filtered.map(toReportingLine));
+  return {
+    incomeMinor: folded.incomeMinor,
+    incomeCount: folded.incomeCount,
+    expenseMinor: folded.expenseMinor,
+    expenseCount: folded.expenseCount,
+    investmentMinor: folded.investmentMinor,
+    investmentCount: folded.investmentCount,
+    transferMinor: folded.transferMinor,
+    transferCount: folded.transferCount,
   };
 }

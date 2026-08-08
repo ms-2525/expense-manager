@@ -66,8 +66,8 @@ export function buildSeedPlan(dataMode: DataMode, userId = newId()): SeedPlan {
     const sortOrder = kind === 'expense' ? expenseOrder++ : incomeOrder++;
     statements.push({
       sql: `INSERT INTO categories (
-        id, user_id, name, kind, account_id, is_system, icon, sort_order, created_at, updated_at
-      ) VALUES (?, ?, 'Others', ?, NULL, 1, ?, ?, ?, ?)`,
+        id, user_id, name, kind, account_id, is_system, is_investment, icon, sort_order, created_at, updated_at
+      ) VALUES (?, ?, 'Others', ?, NULL, 1, 0, ?, ?, ?, ?)`,
       params: [
         newId(),
         userId,
@@ -86,8 +86,8 @@ export function buildSeedPlan(dataMode: DataMode, userId = newId()): SeedPlan {
       cat.kind === 'expense' ? expenseOrder++ : incomeOrder++;
     statements.push({
       sql: `INSERT INTO categories (
-        id, user_id, name, kind, account_id, is_system, icon, sort_order, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, NULL, 0, ?, ?, ?, ?)`,
+        id, user_id, name, kind, account_id, is_system, is_investment, icon, sort_order, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, NULL, 0, 0, ?, ?, ?, ?)`,
       params: [
         categoryId,
         userId,

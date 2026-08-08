@@ -124,6 +124,8 @@ export type GlobalRecentTransaction = Transaction & {
   subcategoryName: string | null;
   categoryIcon: string | null;
   subcategoryIcon: string | null;
+  /** Live category flag — expense + investment → kind tag "Investment". */
+  categoryIsInvestment: boolean;
   paymentModeName: string | null;
   payeeName: string | null;
   tagNames: string[];
@@ -227,6 +229,8 @@ export async function enrichTransactionsAsGlobalRecent(
       subcategoryName: sub?.name ?? null,
       categoryIcon: cat?.icon ?? null,
       subcategoryIcon: sub?.icon ?? null,
+      categoryIsInvestment:
+        tx.type === 'expense' && cat?.isInvestment === true,
       paymentModeName: tx.paymentModeId
         ? (modeMap.get(tx.paymentModeId) ?? null)
         : null,

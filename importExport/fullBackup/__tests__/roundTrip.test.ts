@@ -344,6 +344,181 @@ describe('serializeBackup → commitRestore round-trip', () => {
     expect(store.sms_fingerprint_state![0]!.fingerprint).toBe('x');
   });
 
+  it('defaults categories is_investment omitted from older backups', async () => {
+    const deviceUser = 'device-user';
+    const { db, store } = createTableStore({
+      user_profile: [
+        {
+          id: deviceUser,
+          data_mode: 'offline',
+          email: null,
+          display_name: null,
+          currency_symbol: '₹',
+          currency_code: 'INR',
+          fy_start_month: 4,
+          home_period_type: 'month',
+          home_period_custom_start: null,
+          home_period_custom_end: null,
+          home_period_anchor: null,
+          pin_hash: null,
+          lifetime_creates_used: 0,
+          lifetime_creates_limit: 100,
+          plan_tier: 'free',
+          next_display_txn_seq: 1,
+          date_display_format: 'DD-MM-YYYY',
+          amount_display_format: 'indian',
+          time_display_format: '24h',
+          group_accounts_by_type: 0,
+          created_at: 't',
+          updated_at: 't',
+        },
+      ],
+      account_types: [],
+      accounts: [],
+      master_scope_settings: [],
+      categories: [
+        {
+          id: 'cat-sip',
+          user_id: deviceUser,
+          account_id: null,
+          name: 'SIP',
+          kind: 'expense',
+          icon: null,
+          is_system: 0,
+          is_investment: 1,
+          sort_order: 0,
+          created_at: 't',
+          updated_at: 't',
+        },
+        {
+          id: 'cat-food',
+          user_id: deviceUser,
+          account_id: null,
+          name: 'Food',
+          kind: 'expense',
+          icon: null,
+          is_system: 0,
+          is_investment: 0,
+          sort_order: 1,
+          created_at: 't',
+          updated_at: 't',
+        },
+      ],
+      subcategories: [],
+      payment_modes: [],
+      tags: [],
+      payees: [],
+      cashback_rates: [],
+      recurring_templates: [],
+      transactions: [],
+      transaction_tags: [],
+      transaction_attachments: [],
+      account_notes: [],
+      account_note_attachments: [],
+      sms_helper_settings: [],
+      sms_account_keywords: [],
+      sms_fingerprint_state: [],
+      device_session: [],
+      sms_sync_state: [],
+    });
+
+    const file = await serializeBackup(db, deviceUser);
+    // New backup keeps the flag
+    expect(file.tables.categories![0]!.is_investment).toBe(1);
+
+    // Simulate an older .embackup that never had is_investment
+    for (const cat of file.tables.categories ?? []) {
+      delete cat.is_investment;
+    }
+
+    const parsed = parseBackupFile(stringifyBackup(file));
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+
+    await commitRestore(db, deviceUser, parsed.file);
+
+    expect(store.categories).toHaveLength(2);
+    for (const cat of store.categories!) {
+      expect(cat.is_investment).toBe(0);
+    }
+  });
+
+  it('round-trips categories is_investment when present', async () => {
+    const deviceUser = 'device-user';
+    const { db, store } = createTableStore({
+      user_profile: [
+        {
+          id: deviceUser,
+          data_mode: 'offline',
+          email: null,
+          display_name: null,
+          currency_symbol: '₹',
+          currency_code: 'INR',
+          fy_start_month: 4,
+          home_period_type: 'month',
+          home_period_custom_start: null,
+          home_period_custom_end: null,
+          home_period_anchor: null,
+          pin_hash: null,
+          lifetime_creates_used: 0,
+          lifetime_creates_limit: 100,
+          plan_tier: 'free',
+          next_display_txn_seq: 1,
+          date_display_format: 'DD-MM-YYYY',
+          amount_display_format: 'indian',
+          time_display_format: '24h',
+          group_accounts_by_type: 0,
+          created_at: 't',
+          updated_at: 't',
+        },
+      ],
+      account_types: [],
+      accounts: [],
+      master_scope_settings: [],
+      categories: [
+        {
+          id: 'cat-sip',
+          user_id: deviceUser,
+          account_id: null,
+          name: 'SIP',
+          kind: 'expense',
+          icon: null,
+          is_system: 0,
+          is_investment: 1,
+          sort_order: 0,
+          created_at: 't',
+          updated_at: 't',
+        },
+      ],
+      subcategories: [],
+      payment_modes: [],
+      tags: [],
+      payees: [],
+      cashback_rates: [],
+      recurring_templates: [],
+      transactions: [],
+      transaction_tags: [],
+      transaction_attachments: [],
+      account_notes: [],
+      account_note_attachments: [],
+      sms_helper_settings: [],
+      sms_account_keywords: [],
+      sms_fingerprint_state: [],
+      device_session: [],
+      sms_sync_state: [],
+    });
+
+    const file = await serializeBackup(db, deviceUser);
+    const parsed = parseBackupFile(stringifyBackup(file));
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+
+    await commitRestore(db, deviceUser, parsed.file);
+    expect(store.categories).toHaveLength(1);
+    expect(store.categories![0]!.is_investment).toBe(1);
+    expect(store.categories![0]!.name).toBe('SIP');
+  });
+
   it('defaults sms parsing flags omitted from older backups', async () => {
     const deviceUser = 'device-user';
     const { db, store } = createTableStore({

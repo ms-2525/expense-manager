@@ -173,11 +173,19 @@ export function AccountNameChip({
 /** SMS + add + search — same on months hub, month ledger, recent. */
 export function useAccountLedgerHeaderActions(
   accountId: string | undefined,
-  options: { allowAddTransaction?: boolean } = {},
+  options: {
+    allowAddTransaction?: boolean;
+    /**
+     * When set (month ledger), search opens with that civil month pre-selected
+     * in Time frame — same pattern as account pre-select.
+     */
+    yearMonth?: string;
+  } = {},
 ): void {
   const navigation = useNavigation();
   const router = useRouter();
   const allowAddTransaction = options.allowAddTransaction !== false;
+  const yearMonth = options.yearMonth?.trim() || undefined;
   const flags = accountLedgerHeaderActionFlags({
     allowAddTransaction,
   });
@@ -188,6 +196,14 @@ export function useAccountLedgerHeaderActions(
       `/transactions/new?accountId=${encodeURIComponent(accountId)}` as Href,
     );
   }, [accountId, router]);
+
+  const goSearch = useCallback(() => {
+    if (!accountId) return;
+    const qs = new URLSearchParams();
+    qs.set('accountId', accountId);
+    if (yearMonth) qs.set('yearMonth', yearMonth);
+    router.push(`/transactions/search?${qs.toString()}` as Href);
+  }, [accountId, yearMonth, router]);
 
   useLayoutEffect(() => {
     navigation.setOptions({
@@ -216,12 +232,7 @@ export function useAccountLedgerHeaderActions(
             <HeaderIconButton
               icon="search-outline"
               accessibilityLabel="Search transactions"
-              onPress={() => {
-                if (!accountId) return;
-                router.push(
-                  `/transactions/search?accountId=${encodeURIComponent(accountId)}` as Href,
-                );
-              }}
+              onPress={goSearch}
             />
           ) : null}
         </View>
@@ -230,6 +241,7 @@ export function useAccountLedgerHeaderActions(
   }, [
     navigation,
     goAdd,
+    goSearch,
     accountId,
     router,
     flags.showAdd,

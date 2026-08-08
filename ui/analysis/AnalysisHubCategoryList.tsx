@@ -6,11 +6,7 @@
 import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import {
-  analysisFormToCashflowDisplayMinor,
-  type HubCategoryRow,
-  type HubSubCategoryRow,
-} from '@/domain/analysis';
+import type { HubCategoryRow, HubSubCategoryRow } from '@/domain/analysis';
 import { formatMoneyMinor, type AmountDisplayFormat } from '@/domain/money';
 import { AppPressable } from '@/ui/components/AppPressable';
 import { EmptyState } from '@/ui/components/EmptyState';
@@ -29,7 +25,7 @@ type Props = {
   categories: HubCategoryRow[];
   /** When set, only the first N rows (e.g. hub top 5). */
   limit?: number | null;
-  flow: 'expense' | 'income' | 'transfer';
+  flow: 'expense' | 'income' | 'transfer' | 'investment';
   currencySymbol: string;
   amountDisplayFormat: AmountDisplayFormat;
   /** Body copy for the shared EmptyState card (SMS / Home language). */
@@ -37,6 +33,10 @@ type Props = {
   /** Optional “View all” under the list (hub). */
   onViewAll?: () => void;
   viewAllLabel?: string;
+  /**
+   * Tap a parent category (leaf row, or amount when expandable) → whole-category txns.
+   */
+  onCategoryPress?: (category: HubCategoryRow) => void;
   /**
    * Tap a subcategory row → open transactions for that sub in the current period.
    * When omitted, sub rows are display-only.
@@ -52,7 +52,7 @@ function deltaCaption(
   priorAmountMinor: number,
   currencySymbol: string,
   amountDisplayFormat: AmountDisplayFormat,
-  flow: 'expense' | 'income' | 'transfer',
+  flow: 'expense' | 'income' | 'transfer' | 'investment',
 ): { text: string; color: string } | null {
   if (priorAmountMinor === 0 && amountMinor === 0) return null;
   const delta = amountMinor - priorAmountMinor;
@@ -64,8 +64,9 @@ function deltaCaption(
     currencySymbol,
     amountDisplayFormat,
   ).text;
+  // Amounts are Global cash-flow signed: expense spend is negative.
+  // More negative expense/investment = worse; more positive income = better.
   const up = delta > 0;
-  // Expense up = worse (red); income up = better (green); transfer = muted
   const color =
     flow === 'transfer'
       ? colors.textMuted
@@ -73,9 +74,10 @@ function deltaCaption(
         ? up
           ? colors.moneyPositive
           : colors.moneyNegative
-        : up
-          ? colors.moneyNegative
-          : colors.moneyPositive;
+        : // expense | investment: delta > 0 means less outflow (better)
+          up
+          ? colors.moneyPositive
+          : colors.moneyNegative;
   return {
     text: `vs prior ${up ? '+' : '−'}${abs}`,
     color,
@@ -91,14 +93,11 @@ export function AnalysisHubCategoryList({
   emptyText,
   onViewAll,
   viewAllLabel = 'View all categories',
+  onCategoryPress,
   onSubcategoryPress,
 }: Props) {
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
-  const toCashflow = (formMinor: number) =>
-    analysisFormToCashflowDisplayMinor(
-      flow === 'transfer' ? 'transfer' : flow,
-      formMinor,
-    );
+  // Hub amounts are already Global cash-flow signed from the matrix.
   const shown =
     limit == null ? categories : categories.slice(0, Math.max(0, limit));
   const hasMore =
@@ -136,19 +135,30 @@ export function AnalysisHubCategoryList({
             amountDisplayFormat,
             flow,
           );
+          const openCategory = onCategoryPress
+            ? () => onCategoryPress(cat)
+            : undefined;
+          // Leaf: whole row opens sheet. Expandable: name toggles; amount opens sheet.
+          const onRowPress = hasSubs
+            ? () => toggle(cat.categoryId)
+            : openCategory;
           return (
             <View key={cat.categoryId}>
               <AppPressable
                 accessibilityRole="button"
-                accessibilityState={{ expanded: open, disabled: !hasSubs }}
+                accessibilityState={{
+                  expanded: hasSubs ? open : undefined,
+                }}
                 accessibilityLabel={
                   hasSubs
                     ? open
                       ? `Collapse ${cat.categoryName}`
                       : `Expand ${cat.categoryName}`
-                    : cat.categoryName
+                    : openCategory
+                      ? `View transactions for ${cat.categoryName}`
+                      : cat.categoryName
                 }
-                onPress={hasSubs ? () => toggle(cat.categoryId) : undefined}
+                onPress={onRowPress}
                 style={[
                   styles.row,
                   i < shown.length - 1 || open ? styles.rowBorder : null,
@@ -163,19 +173,41 @@ export function AnalysisHubCategoryList({
                   <Text style={styles.subMeta} numberOfLines={1}>
                     {hasSubs
                       ? `${cat.subs.length} subcat${cat.subs.length !== 1 ? 's' : ''}`
-                      : 'No subcategories'}
+                      : openCategory
+                        ? 'Tap for transactions'
+                        : 'No subcategories'}
                     {delta ? ` · ${delta.text}` : ''}
                   </Text>
                 </View>
-                <MoneyText
-                  minor={toCashflow(cat.amountMinor)}
-                  currencySymbol={currencySymbol}
-                  amountDisplayFormat={amountDisplayFormat}
-                  size="md"
-                  numberOfLines={1}
-                  style={styles.amt}
-                />
-                <Text style={styles.caret}>{hasSubs ? (open ? '▾' : '▸') : ' '}</Text>
+                {hasSubs && openCategory ? (
+                  <AppPressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`View all transactions for ${cat.categoryName}`}
+                    onPress={openCategory}
+                    hitSlop={6}
+                  >
+                    <MoneyText
+                      minor={cat.amountMinor}
+                      currencySymbol={currencySymbol}
+                      amountDisplayFormat={amountDisplayFormat}
+                      size="md"
+                      numberOfLines={1}
+                      style={styles.amt}
+                    />
+                  </AppPressable>
+                ) : (
+                  <MoneyText
+                    minor={cat.amountMinor}
+                    currencySymbol={currencySymbol}
+                    amountDisplayFormat={amountDisplayFormat}
+                    size="md"
+                    numberOfLines={1}
+                    style={styles.amt}
+                  />
+                )}
+                <Text style={styles.caret}>
+                  {hasSubs ? (open ? '▾' : '▸') : ' '}
+                </Text>
               </AppPressable>
               {open
                 ? cat.subs.map((sub) => {
@@ -189,7 +221,7 @@ export function AnalysisHubCategoryList({
                           {sub.subcategoryName}
                         </Text>
                         <MoneyText
-                          minor={toCashflow(sub.amountMinor)}
+                          minor={sub.amountMinor}
                           currencySymbol={currencySymbol}
                           amountDisplayFormat={amountDisplayFormat}
                           size="md"

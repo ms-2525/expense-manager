@@ -56,6 +56,7 @@ describe('validateMastersImport icons', () => {
         name: 'Food',
         categoryKind: 'expense',
         icon: '🍔',
+        isInvestment: false,
       },
     ]);
   });
@@ -77,8 +78,84 @@ describe('validateMastersImport icons', () => {
         name: 'Food',
         categoryKind: 'expense',
         icon: '🍔',
+        isInvestment: false,
       },
     ]);
+  });
+
+  it('accepts Investment Yes on expense; rejects income + Yes', () => {
+    const okSheets: RawMasterSheet[] = [
+      {
+        sheetName: MASTER_SHEET_CATEGORIES,
+        headers: [...CATEGORIES_HEADERS],
+        rows: [['SIP', 'Expense', '', 'Yes']],
+      },
+    ];
+    const ok = validateMastersImport(okSheets, baseCtx());
+    expect(ok.ok).toBe(true);
+    if (ok.ok) {
+      expect(ok.toCreate[0]).toMatchObject({
+        name: 'SIP',
+        isInvestment: true,
+      });
+    }
+
+    const badSheets: RawMasterSheet[] = [
+      {
+        sheetName: MASTER_SHEET_CATEGORIES,
+        headers: [...CATEGORIES_HEADERS],
+        rows: [['Bonus', 'Income', '', 'Yes']],
+      },
+    ];
+    const bad = validateMastersImport(badSheets, baseCtx());
+    expect(bad.ok).toBe(false);
+  });
+
+  it('treats blank Investment as No; older sheets without column default off', () => {
+    const blankSheets: RawMasterSheet[] = [
+      {
+        sheetName: MASTER_SHEET_CATEGORIES,
+        headers: [...CATEGORIES_HEADERS],
+        rows: [['Travel', 'Expense', '🚗', '']],
+      },
+    ];
+    const blank = validateMastersImport(blankSheets, baseCtx());
+    expect(blank.ok).toBe(true);
+    if (blank.ok) {
+      expect(blank.toCreate[0]).toMatchObject({
+        name: 'Travel',
+        isInvestment: false,
+      });
+    }
+
+    // Pre–Investment column export (Name, Kind, Icon only)
+    const legacySheets: RawMasterSheet[] = [
+      {
+        sheetName: MASTER_SHEET_CATEGORIES,
+        headers: ['Name', 'Kind', 'Icon'],
+        rows: [['Food', 'Expense', '🍔']],
+      },
+    ];
+    const legacy = validateMastersImport(legacySheets, baseCtx());
+    expect(legacy.ok).toBe(true);
+    if (legacy.ok) {
+      expect(legacy.toCreate[0]).toMatchObject({
+        name: 'Food',
+        isInvestment: false,
+      });
+    }
+  });
+
+  it('rejects invalid Investment cell values', () => {
+    const sheets: RawMasterSheet[] = [
+      {
+        sheetName: MASTER_SHEET_CATEGORIES,
+        headers: [...CATEGORIES_HEADERS],
+        rows: [['SIP', 'Expense', '', 'Maybe']],
+      },
+    ];
+    const result = validateMastersImport(sheets, baseCtx());
+    expect(result.ok).toBe(false);
   });
 
   it('skips existing name without updating icon', () => {

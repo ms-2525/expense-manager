@@ -1,6 +1,6 @@
 /**
  * Transaction drill sheet for Analysis hub Top categories / All categories.
- * Subcategory tap → lines in the newest period, sorted largest → smallest.
+ * Category or subcategory tap → lines in the newest period, largest → smallest.
  */
 
 import { useRouter, type Href } from 'expo-router';
@@ -13,6 +13,7 @@ import {
   type HubCategoryRow,
   type HubSubCategoryRow,
 } from '@/domain/analysis';
+import { analysisFlowLabel } from '@/ui/analysis/analysisFlowLabels';
 import type { useAnalysis } from '@/ui/analysis/useAnalysis';
 
 type AnalysisApi = ReturnType<typeof useAnalysis>;
@@ -38,22 +39,26 @@ export function useAnalysisHubTransactionSheet(analysis: AnalysisApi) {
   const { state, data, scopedLines } = analysis;
   const [sheet, setSheet] = useState<SheetState>(EMPTY_SHEET);
 
-  const openSubcategory = useCallback(
-    (category: HubCategoryRow, sub: HubSubCategoryRow) => {
+  const openPeriodSheet = useCallback(
+    (
+      title: string,
+      categoryId: string,
+      subcategoryId: string | null | undefined,
+    ) => {
       const period = data.window.periods[0];
       if (!period) return;
       const matching = filterAnalysisLinesForCategoryPeriod(scopedLines, {
         flow: state.flow,
-        categoryId: category.categoryId,
-        subcategoryId: sub.subcategoryId,
+        categoryId,
+        subcategoryId: subcategoryId ?? null,
         startIso: period.startIso,
         endIso: period.endIso,
       });
       const scopeName = state.accountName || 'All accounts';
       setSheet({
         visible: true,
-        title: `${category.categoryName} · ${sub.subcategoryName}`,
-        subtitle: `${state.flow} · ${period.label} · ${scopeName} · by amount`,
+        title,
+        subtitle: `${analysisFlowLabel(state.flow)} · ${period.label} · ${scopeName} · by amount`,
         transactions: sortAnalysisLinesByAmountDesc(matching).slice(
           0,
           SHEET_LIMIT,
@@ -61,6 +66,25 @@ export function useAnalysisHubTransactionSheet(analysis: AnalysisApi) {
       });
     },
     [data.window.periods, scopedLines, state.flow, state.accountName],
+  );
+
+  /** Whole category (all subs + unsubbed) for the newest period. */
+  const openCategory = useCallback(
+    (category: HubCategoryRow) => {
+      openPeriodSheet(category.categoryName, category.categoryId, null);
+    },
+    [openPeriodSheet],
+  );
+
+  const openSubcategory = useCallback(
+    (category: HubCategoryRow, sub: HubSubCategoryRow) => {
+      openPeriodSheet(
+        `${category.categoryName} · ${sub.subcategoryName}`,
+        category.categoryId,
+        sub.subcategoryId,
+      );
+    },
+    [openPeriodSheet],
   );
 
   const closeSheet = useCallback(() => {
@@ -76,6 +100,7 @@ export function useAnalysisHubTransactionSheet(analysis: AnalysisApi) {
 
   return {
     sheet,
+    openCategory,
     openSubcategory,
     closeSheet,
     openTransaction,

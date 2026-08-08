@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useNavigation, useRouter, type Href } from 'expo-router';
-import { useCallback, useLayoutEffect } from 'react';
+import { useCallback, useEffect, useLayoutEffect } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 
 import { HeaderIconButton, stackHeaderActionsStyle } from '@/ui/components/AppHeader';
@@ -39,6 +39,22 @@ export default function TransactionDetailScreen() {
     [detail.setIsReconciled, showError],
   );
 
+  // After delete (or a stale link), leave instead of parking on "not found."
+  const missingTransaction =
+    !detail.loading &&
+    detail.transaction == null &&
+    (detail.loadError === 'Transaction not found.' ||
+      detail.loadError === 'Missing transaction.');
+
+  useEffect(() => {
+    if (!missingTransaction) return;
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/(tabs)' as Href);
+    }
+  }, [missingTransaction, router]);
+
   useLayoutEffect(() => {
     const showActions =
       !detail.loading && !detail.loadError && detail.transaction != null;
@@ -75,7 +91,7 @@ export default function TransactionDetailScreen() {
     handleEdit,
   ]);
 
-  if (detail.loading) {
+  if (detail.loading || missingTransaction) {
     return (
       <Screen contentStyle={styles.screenFlush}>
         <View style={styles.center}>
@@ -111,6 +127,7 @@ export default function TransactionDetailScreen() {
         transferToType={detail.transferToType}
         categoryName={detail.categoryName}
         categoryIcon={detail.categoryIcon}
+        categoryIsInvestment={detail.categoryIsInvestment}
         subcategoryName={detail.subcategoryName}
         subcategoryIcon={detail.subcategoryIcon}
         paymentModeName={detail.paymentModeName}

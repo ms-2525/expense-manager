@@ -41,24 +41,35 @@ export async function loadAccountMetaMap(
   return map;
 }
 
+export type MasterNameIconInvestment = MasterNameIcon & {
+  isInvestment: boolean;
+};
+
 export async function loadCategoryNameIconMap(
   db: AppDatabase,
   userId: string,
   ids: string[],
-): Promise<Map<string, MasterNameIcon>> {
-  const map = new Map<string, MasterNameIcon>();
+): Promise<Map<string, MasterNameIconInvestment>> {
+  const map = new Map<string, MasterNameIconInvestment>();
   if (ids.length === 0) return map;
   const rows = await db.getAllAsync<{
     id: string;
     name: string;
     icon: string | null;
+    is_investment: number;
   }>(
-    `SELECT id, name, icon FROM categories
+    `SELECT id, name, icon, is_investment FROM categories
      WHERE user_id = ? AND id IN (${placeholders(ids)})`,
     userId,
     ...ids,
   );
-  for (const r of rows) map.set(r.id, { name: r.name, icon: r.icon });
+  for (const r of rows) {
+    map.set(r.id, {
+      name: r.name,
+      icon: r.icon,
+      isInvestment: r.is_investment === 1,
+    });
+  }
   return map;
 }
 

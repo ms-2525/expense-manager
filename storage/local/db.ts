@@ -230,6 +230,17 @@ async function runMigrations(db: AppDatabase): Promise<void> {
     version = 24;
   }
 
+  if (version < 25) {
+    // Investment flag on expense categories (reporting only; default off).
+    const cols = await tableColumnsLocal(db, 'categories');
+    if (!cols.includes('is_investment')) {
+      await db.execAsync(
+        `ALTER TABLE categories ADD COLUMN is_investment INTEGER NOT NULL DEFAULT 0`,
+      );
+    }
+    version = 25;
+  }
+
   if (!row || row.version < SCHEMA_VERSION) {
     await db.runAsync(
       'INSERT OR REPLACE INTO schema_migrations (version, applied_at) VALUES (?, ?)',

@@ -80,12 +80,14 @@ type AccountCardProps = {
    * (newest ledger line for this account is reconciled).
    */
   lastTransactionReconciled?: boolean;
-  /** Period income / expense / transfer for Home (signed account deltas). */
+  /** Period expense / investment / income / transfer for Home (form-signed). */
   periodStats?: {
     incomeMinor: number;
     incomeCount: number;
     expenseMinor: number;
     expenseCount: number;
+    investmentMinor: number;
+    investmentCount: number;
     transferMinor: number;
     transferCount: number;
   };
@@ -208,15 +210,7 @@ export const AccountCard = memo(function AccountCard({
               </View>
             </View>
 
-            <View style={styles.statsRow}>
-              <StatCell
-                label="Income"
-                amountMinor={periodStats?.incomeMinor ?? 0}
-                count={periodStats?.incomeCount ?? 0}
-                currencySymbol={currencySymbol}
-                amountDisplayFormat={amountDisplayFormat}
-                tone="positive"
-              />
+            <View style={styles.statsGrid}>
               <StatCell
                 label="Expense"
                 amountMinor={periodStats?.expenseMinor ?? 0}
@@ -224,6 +218,22 @@ export const AccountCard = memo(function AccountCard({
                 currencySymbol={currencySymbol}
                 amountDisplayFormat={amountDisplayFormat}
                 tone="negative"
+              />
+              <StatCell
+                label="Investment"
+                amountMinor={periodStats?.investmentMinor ?? 0}
+                count={periodStats?.investmentCount ?? 0}
+                currencySymbol={currencySymbol}
+                amountDisplayFormat={amountDisplayFormat}
+                tone="investment"
+              />
+              <StatCell
+                label="Income"
+                amountMinor={periodStats?.incomeMinor ?? 0}
+                count={periodStats?.incomeCount ?? 0}
+                currencySymbol={currencySymbol}
+                amountDisplayFormat={amountDisplayFormat}
+                tone="positive"
               />
               <StatCell
                 label="Transfer"
@@ -302,14 +312,16 @@ function StatCell({
   count: number;
   currencySymbol: string;
   amountDisplayFormat: AmountDisplayFormat;
-  tone: 'positive' | 'negative' | 'neutral';
+  tone: 'positive' | 'negative' | 'neutral' | 'investment';
 }) {
   const color =
     tone === 'positive'
       ? colors.moneyPositive
       : tone === 'negative'
         ? colors.moneyNegative
-        : colors.moneyNeutral;
+        : tone === 'investment'
+          ? colors.accentOrange
+          : colors.moneyNeutral;
   const formatted = formatMoneyMinor(
     amountMinor,
     currencySymbol,
@@ -443,8 +455,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: space[6],
   },
-  statsRow: {
+  /** Compact 2×2: Expense · Investment / Income · Transfer. */
+  statsGrid: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: space[6],
   },
   /**
@@ -472,14 +486,15 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255, 122, 138, 0.35)',
   },
   metricWell: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: '46%',
     minWidth: 0,
     backgroundColor: 'rgba(0, 8, 20, 0.35)',
     borderRadius: radii.sm,
     borderWidth: 1,
     borderColor: colors.strokeStrong,
-    paddingVertical: space[6],
-    paddingHorizontal: space[6],
+    paddingVertical: space[4],
+    paddingHorizontal: space[4],
     alignItems: 'center',
   },
   metricKeyRow: {

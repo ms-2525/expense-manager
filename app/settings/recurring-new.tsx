@@ -23,6 +23,8 @@ export default function RecurringNewScreen() {
   const { userId } = useDataMode();
   const {
     accounts,
+    accountTypes,
+    groupAccountsByType,
     categories,
     subcategories,
     paymentModes,
@@ -81,6 +83,8 @@ export default function RecurringNewScreen() {
     <Screen edges={['left', 'right']} contentStyle={styles.screenFlush}>
       <RecurringTemplateForm
         accounts={accounts}
+        accountTypes={accountTypes}
+        groupAccountsByType={groupAccountsByType}
         categories={categories}
         subcategories={subcategories}
         paymentModes={paymentModes}

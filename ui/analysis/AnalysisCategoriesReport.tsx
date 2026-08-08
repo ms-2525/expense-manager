@@ -4,13 +4,14 @@
 
 import type { useAnalysis } from '@/ui/analysis/useAnalysis';
 
+import type { AnalysisMatrixCellPress } from './analysisMatrixCell';
 import { AnalysisMatrix } from './AnalysisMatrix';
 
 type AnalysisApi = ReturnType<typeof useAnalysis>;
 
 type Props = {
   analysis: AnalysisApi;
-  onCellPress: (cat: string, sub: string | null, periodLabel: string) => void;
+  onCellPress: (cell: AnalysisMatrixCellPress) => void;
 };
 
 export function AnalysisCategoriesReport({ analysis, onCellPress }: Props) {

@@ -23,6 +23,8 @@ export default function RecurringDetailScreen() {
 
   const {
     accounts,
+    accountTypes,
+    groupAccountsByType,
     categories,
     subcategories,
     paymentModes,
@@ -86,6 +88,8 @@ export default function RecurringDetailScreen() {
         readOnly
         initial={template}
         accounts={accounts}
+        accountTypes={accountTypes}
+        groupAccountsByType={groupAccountsByType}
         categories={categories}
         subcategories={subcategories}
         paymentModes={paymentModes}

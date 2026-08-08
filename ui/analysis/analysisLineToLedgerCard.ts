@@ -31,6 +31,8 @@ export function analysisLineToLedgerCard(
     subcategoryName: isTransfer ? null : line.subcategoryName,
     categoryIcon: isTransfer ? null : line.categoryIcon,
     subcategoryIcon: isTransfer ? null : line.subcategoryIcon,
+    categoryIsInvestment:
+      !isTransfer && line.categoryIsInvestment === true,
     payeeName: line.payeeName,
     paymentModeName: line.paymentModeName,
     cashbackPercentBp: line.cashbackPercentBp,

@@ -15,6 +15,8 @@ export {
 } from './formatDisplay';
 export { currentBalanceMinor } from './currentBalance';
 export {
+  emptyHomePeriodFlowTotals,
+  summarizeAccountPeriodFlowInWindow,
   summarizeBalancePolarityAsOfPeriodEnd,
   summarizePeriodFlowInWindow,
   type HomeBalancePolarity,
@@ -22,6 +24,16 @@ export {
   type HomePeriodFlowTotals,
   type HomePeriodStatLine,
 } from './homePeriodSummary';
+export {
+  classifyReportingFlow,
+  emptyReportingFlowTotals,
+  foldReportingFlowTotals,
+  reportingLineMatchesFlow,
+  type ReportingFlow,
+  type ReportingFlowLine,
+  type ReportingFlowTotals,
+  type ReportingTxnType,
+} from './reportingFlow';
 export {
   balanceAfterTransactionMinor,
   computeRunningBalances,

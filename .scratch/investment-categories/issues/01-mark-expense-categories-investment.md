@@ -4,7 +4,7 @@
 
 **Blocked by:** None — can start immediately (parallel with 02).
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Parent design:** `docs/superpowers/specs/2026-08-08-investment-categories-design.md`  
 **Code standard:** `/clean-maintainable-code` + `AGENTS.md` (mandatory).

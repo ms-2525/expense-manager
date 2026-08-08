@@ -50,6 +50,8 @@ export function useTransactionDetail(transactionId: string | undefined) {
   const [transferToType, setTransferToType] = useState<string | null>(null);
   const [categoryName, setCategoryName] = useState<string | null>(null);
   const [categoryIcon, setCategoryIcon] = useState<string | null>(null);
+  /** Expense category investment flag — Inv badge on detail category field. */
+  const [categoryIsInvestment, setCategoryIsInvestment] = useState(false);
   const [subcategoryName, setSubcategoryName] = useState<string | null>(null);
   const [subcategoryIcon, setSubcategoryIcon] = useState<string | null>(null);
   const [paymentModeName, setPaymentModeName] = useState<string | null>(null);
@@ -184,6 +186,7 @@ export function useTransactionDetail(transactionId: string | undefined) {
           setTransferToType(transferAccount?.type ?? null);
           setCategoryName(category?.name ?? null);
           setCategoryIcon(category?.icon ?? null);
+          setCategoryIsInvestment(category?.isInvestment === true);
           setSubcategoryName(sub?.name ?? null);
           setSubcategoryIcon(sub?.icon ?? null);
           setPaymentModeName(mode?.name ?? null);
@@ -263,6 +266,7 @@ export function useTransactionDetail(transactionId: string | undefined) {
     transferToType,
     categoryName,
     categoryIcon,
+    categoryIsInvestment,
     subcategoryName,
     subcategoryIcon,
     paymentModeName,

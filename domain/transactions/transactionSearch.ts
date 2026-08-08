@@ -13,6 +13,13 @@ export type TransactionSearchStatus =
   | 'sms'
   | 'excel_import';
 
+/**
+ * Type chips in search filters. `investment` is presentation-only
+ * (expense + live category `is_investment`) — stored type stays expense.
+ * Matches Home/Analysis: Expense chip excludes investment; Investment is its own chip.
+ */
+export type TransactionSearchTypeFilter = TransactionType | 'investment';
+
 /** Candidate row shape for search/filter matching. */
 export type TransactionSearchCandidate = {
   id: string;
@@ -33,6 +40,11 @@ export type TransactionSearchCandidate = {
   status: TransactionSearchStatus;
   /** Tag ids on the row — used by tag filter multi-select. */
   tagIds: string[];
+  /**
+   * Live category flag (expense only). Used by Investment type chip;
+   * default false when omitted (legacy callers / non-expense rows).
+   */
+  categoryIsInvestment?: boolean;
 };
 
 export type LinkPresenceFilter = 'any' | 'has' | 'none';
@@ -40,7 +52,7 @@ export type AttachmentPresenceFilter = 'any' | 'has' | 'none';
 export type ReconciledFilter = 'any' | 'yes' | 'no';
 
 export type TransactionSearchFilters = {
-  types: TransactionType[];
+  types: TransactionSearchTypeFilter[];
   startDateIso: string | null;
   endDateIso: string | null;
   accountIds: string[];
@@ -198,6 +210,34 @@ export function matchesTransactionNotesOrDisplayId(
   });
 }
 
+/**
+ * Multi-select type chips are OR'd.
+ * - expense → type expense and not investment category
+ * - investment → type expense and investment category
+ * - income / transfer → stored type
+ * Selecting both expense + investment ≈ all expense txs.
+ */
+export function matchesSearchTypeFilter(
+  row: Pick<TransactionSearchCandidate, 'type' | 'categoryIsInvestment'>,
+  types: readonly TransactionSearchTypeFilter[],
+): boolean {
+  if (types.length === 0) return true;
+  const isInvestment =
+    row.type === 'expense' && row.categoryIsInvestment === true;
+  for (const t of types) {
+    if (t === 'investment') {
+      if (isInvestment) return true;
+      continue;
+    }
+    if (t === 'expense') {
+      if (row.type === 'expense' && !isInvestment) return true;
+      continue;
+    }
+    if (row.type === t) return true;
+  }
+  return false;
+}
+
 function accountMatches(
   row: TransactionSearchCandidate,
   accountIds: string[],
@@ -236,7 +276,7 @@ export function matchesTransactionSearch(
 ): boolean {
   if (!matchesTransactionNotesOrDisplayId(row, query)) return false;
 
-  if (filters.types.length > 0 && !filters.types.includes(row.type)) {
+  if (filters.types.length > 0 && !matchesSearchTypeFilter(row, filters.types)) {
     return false;
   }
 

@@ -1,10 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import {
-  analysisFormToCashflowDisplayMinor,
-  type AnalysisWindow,
-  type TrendSeriesPoint,
-} from '@/domain/analysis';
+import type { AnalysisWindow, TrendSeriesPoint } from '@/domain/analysis';
 import { formatCompactMoneyMinor, type AmountDisplayFormat } from '@/domain/money';
 import { MoneyText } from '@/ui/components/MoneyText';
 import { colors, fonts, fontSize, moneyFlow, space } from '@/ui/theme/tokens';
@@ -22,7 +18,7 @@ type Props = {
 };
 
 /**
- * Grouped column chart: Income / Expense / Transfer for each of the last 4 periods.
+ * Grouped column chart: Income / Expense / Investment / Transfer per period.
  * Pure View layout (no extra chart dependency).
  */
 export function AnalysisTrendChart({
@@ -36,6 +32,7 @@ export function AnalysisTrendChart({
     ...trendSeries.flatMap((s) => [
       Math.abs(s.incomeMinor),
       Math.abs(s.expenseMinor),
+      Math.abs(s.investmentMinor),
       Math.abs(s.transferMinor),
     ]),
   );
@@ -48,6 +45,7 @@ export function AnalysisTrendChart({
         legend={[
           { label: 'Income', color: moneyFlow.income.solid },
           { label: 'Expense', color: moneyFlow.expense.solid },
+          { label: 'Investment', color: colors.accentOrange },
           { label: 'Transfer', color: moneyFlow.transfer.solid },
         ]}
       >
@@ -60,6 +58,10 @@ export function AnalysisTrendChart({
             const expenseH = Math.max(
               2,
               (Math.abs(point.expenseMinor) / max) * CHART_H,
+            );
+            const investmentH = Math.max(
+              2,
+              (Math.abs(point.investmentMinor) / max) * CHART_H,
             );
             const transferH = Math.max(
               2,
@@ -84,6 +86,15 @@ export function AnalysisTrendChart({
                       {
                         height: expenseH,
                         backgroundColor: moneyFlow.expense.solid,
+                      },
+                    ]}
+                  />
+                  <View
+                    style={[
+                      styles.bar,
+                      {
+                        height: investmentH,
+                        backgroundColor: colors.accentOrange,
                       },
                     ]}
                   />
@@ -116,10 +127,7 @@ export function AnalysisTrendChart({
             <View key={`tot-${i}`} style={styles.totalCol}>
               <Text style={styles.totalLabel}>{point.label}</Text>
               <MoneyText
-                minor={analysisFormToCashflowDisplayMinor(
-                  'income',
-                  point.incomeMinor,
-                )}
+                minor={point.incomeMinor}
                 currencySymbol={currencySymbol}
                 amountDisplayFormat={amountDisplayFormat}
                 size="md"
@@ -127,15 +135,20 @@ export function AnalysisTrendChart({
                 style={styles.totalAmt}
               />
               <MoneyText
-                minor={analysisFormToCashflowDisplayMinor(
-                  'expense',
-                  point.expenseMinor,
-                )}
+                minor={point.expenseMinor}
                 currencySymbol={currencySymbol}
                 amountDisplayFormat={amountDisplayFormat}
                 size="md"
                 numberOfLines={1}
                 style={styles.totalAmt}
+              />
+              <MoneyText
+                minor={point.investmentMinor}
+                currencySymbol={currencySymbol}
+                amountDisplayFormat={amountDisplayFormat}
+                size="md"
+                numberOfLines={1}
+                style={[styles.totalAmt, { color: colors.accentOrange }]}
               />
               <Text style={[styles.compactXfer, { color: moneyFlow.transfer.solid }]}>
                 T {formatCompactMoneyMinor(point.transferMinor, currencySymbol)}

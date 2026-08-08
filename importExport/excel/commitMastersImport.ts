@@ -51,6 +51,7 @@ export async function commitMastersImport(
       name: c.name,
       kind: c.categoryKind,
       icon: c.icon,
+      isInvestment: c.isInvestment,
     });
     created.categories += 1;
   }

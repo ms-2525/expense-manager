@@ -7,15 +7,19 @@ import { cashbackAmountMinor } from '@/domain/money';
 
 import type { AnalysisGrain, AnalysisPeriod, AnalysisWindow } from './periods';
 import {
+  ANALYSIS_NONE_SUBCATEGORY_ID,
+  analysisCashflowNetMinor,
   analysisDateInRange,
   analysisDateOnly,
+  analysisLineAggregateCashflowMinor,
   analysisLineCashflowMinor,
+  analysisLineMatchesFlow,
   computeTransferTotals,
   type AnalysisLine,
 } from './lines';
 
-/** Expense | Income | Transfer — analysis type chip / flow filter. */
-export type AnalysisFlow = 'expense' | 'income' | 'transfer';
+/** Expense | Income | Transfer | Investment — presentation flow chip. */
+export type AnalysisFlow = 'expense' | 'income' | 'transfer' | 'investment';
 
 // ── Category Matrix ──────────────────────────────────────────────────────
 
@@ -38,10 +42,8 @@ export type SubCategoryMatrixRow = {
 };
 
 /**
- * Build the category × period matrix for a given flow (expense | income).
- * Filters lines to the given flow type, groups by category/subcategory,
- * and buckets amounts into window periods. Categories without any
- * non-zero amounts across all periods are excluded.
+ * Build the category × period matrix for a given flow
+ * (expense | income | investment). Filters via shared classifier.
  */
 export function buildCategoryMatrix(
   lines: readonly AnalysisLine[],
@@ -51,7 +53,7 @@ export function buildCategoryMatrix(
   // Transfers have no category in product rules — empty matrix for that flow.
   if (flow === 'transfer') return [];
   const periodCount = window.periods.length;
-  const relevant = lines.filter((l) => l.type === flow);
+  const relevant = lines.filter((l) => analysisLineMatchesFlow(l, flow));
 
   // Group by category
   const catMap = new Map<string, {
@@ -84,33 +86,37 @@ export function buildCategoryMatrix(
       catMap.set(catId, cat);
     }
 
-    // Bucket by period — form-signed (expense refunds are negative, net spend).
+    // Bucket by period — Global cash-flow polarity (expense spend −, refund +).
+    const cf = analysisLineAggregateCashflowMinor(line);
     for (let i = 0; i < periodCount; i++) {
       if (inPeriod(line.transactionDate, window.periods[i]!)) {
-        cat.periodAmounts[i]! += line.amountMinor;
+        cat.periodAmounts[i]! += cf;
         break;
       }
     }
 
-    // Subcategory
-    if (line.subcategoryId) {
-      let sub = cat.subs.get(line.subcategoryId);
-      if (!sub) {
-        sub = {
-          subcategoryId: line.subcategoryId,
-          subcategoryName: line.subcategoryName ?? '',
-          subcategoryIcon: line.subcategoryIcon,
-          periodAmounts: zeros(periodCount),
-        };
-        cat.subs.set(line.subcategoryId, sub);
-      } else if (!sub.subcategoryIcon && line.subcategoryIcon) {
-        sub.subcategoryIcon = line.subcategoryIcon;
-      }
-      for (let i = 0; i < periodCount; i++) {
-        if (inPeriod(line.transactionDate, window.periods[i]!)) {
-          sub.periodAmounts[i]! += line.amountMinor;
-          break;
-        }
+    // Subcategory — unsubbed lines go to a synthetic “No subcategory” bucket
+    // so parent total always equals sum of sub rows when expanded.
+    const subId = line.subcategoryId ?? ANALYSIS_NONE_SUBCATEGORY_ID;
+    const subName = line.subcategoryId
+      ? (line.subcategoryName ?? '')
+      : ANALYSIS_NONE_SUBCATEGORY_NAME;
+    let sub = cat.subs.get(subId);
+    if (!sub) {
+      sub = {
+        subcategoryId: subId,
+        subcategoryName: subName,
+        subcategoryIcon: line.subcategoryId ? line.subcategoryIcon : null,
+        periodAmounts: zeros(periodCount),
+      };
+      cat.subs.set(subId, sub);
+    } else if (line.subcategoryId && !sub.subcategoryIcon && line.subcategoryIcon) {
+      sub.subcategoryIcon = line.subcategoryIcon;
+    }
+    for (let i = 0; i < periodCount; i++) {
+      if (inPeriod(line.transactionDate, window.periods[i]!)) {
+        sub.periodAmounts[i]! += cf;
+        break;
       }
     }
   }
@@ -219,12 +225,13 @@ export type TrendSeriesPoint = {
   label: string;
   incomeMinor: number;
   expenseMinor: number;
+  investmentMinor: number;
   transferMinor: number;
 };
 
 /**
- * Build trend bar series for I+E+T across the last-4 window.
- * Always shows all three series; no type filter duplication.
+ * Build trend bar series for I+E+Inv+T across the last-4 window.
+ * Always shows series via shared totals SSOT.
  * All-accounts transfer = 0 rule applied here via accountId param.
  */
 export function buildTrendSeries(
@@ -239,6 +246,7 @@ export function buildTrendSeries(
       label: period.label,
       incomeMinor: totals.incomeMinor,
       expenseMinor: totals.expenseMinor,
+      investmentMinor: totals.investmentMinor,
       transferMinor: totals.transferMinor,
     };
   });
@@ -248,7 +256,7 @@ export function buildTrendSeries(
 
 export type CompareRow = {
   name: string;
-  kind: 'income' | 'expense' | 'transfer' | 'net' | 'category';
+  kind: 'income' | 'expense' | 'investment' | 'transfer' | 'net' | 'category';
   p1Minor: number;
   p2Minor: number;
   netMinor: number;
@@ -257,7 +265,7 @@ export type CompareRow = {
 
 /**
  * Build compare rows for two selected periods from the window.
- * Returns the summary rows (I, E, T, Net) + category spend rows.
+ * Returns the summary rows (I, E, Inv, T, Net) + lifestyle category spend rows.
  */
 export function buildCompareRows(
   lines: readonly AnalysisLine[],
@@ -275,8 +283,17 @@ export function buildCompareRows(
   const p1Totals = computeTransferTotals(p1Lines, accountId);
   const p2Totals = computeTransferTotals(p2Lines, accountId);
 
-  const p1ExpenseLines = p1Lines.filter((l) => l.type === 'expense');
-  const p2ExpenseLines = p2Lines.filter((l) => l.type === 'expense');
+  // Lifestyle expense only in category breakdown (investment is its own row).
+  const p1ExpenseLines = p1Lines.filter((l) =>
+    analysisLineMatchesFlow(l, 'expense'),
+  );
+  const p2ExpenseLines = p2Lines.filter((l) =>
+    analysisLineMatchesFlow(l, 'expense'),
+  );
+
+  // Totals are already Global cash-flow signed (spend −, refund +).
+  const p1Net = analysisCashflowNetMinor(p1Totals);
+  const p2Net = analysisCashflowNetMinor(p2Totals);
 
   const rows: CompareRow[] = [
     {
@@ -294,6 +311,13 @@ export function buildCompareRows(
       netMinor: p1Totals.expenseMinor - p2Totals.expenseMinor,
     },
     {
+      name: 'Investment',
+      kind: 'investment',
+      p1Minor: p1Totals.investmentMinor,
+      p2Minor: p2Totals.investmentMinor,
+      netMinor: p1Totals.investmentMinor - p2Totals.investmentMinor,
+    },
+    {
       name: 'Transfer',
       kind: 'transfer',
       p1Minor: p1Totals.transferMinor,
@@ -301,31 +325,30 @@ export function buildCompareRows(
       netMinor: p1Totals.transferMinor - p2Totals.transferMinor,
     },
     {
-      name: 'Net (I − E)',
+      name: 'Net cash flow',
       kind: 'net',
-      p1Minor: p1Totals.incomeMinor - p1Totals.expenseMinor,
-      p2Minor: p2Totals.incomeMinor - p2Totals.expenseMinor,
-      netMinor:
-        (p1Totals.incomeMinor - p1Totals.expenseMinor) -
-        (p2Totals.incomeMinor - p2Totals.expenseMinor),
+      p1Minor: p1Net,
+      p2Minor: p2Net,
+      netMinor: p1Net - p2Net,
     },
   ];
 
-  // Category expense side-by-side
+  // Category lifestyle-expense side-by-side (cash-flow signed)
   const catMap = new Map<string, { name: string; icon: string | null; p1: number; p2: number }>();
   for (const l of p1ExpenseLines) {
     const key = l.categoryId ?? '__others__';
     const entry = catMap.get(key) ?? { name: l.categoryName ?? 'Others', icon: l.categoryIcon, p1: 0, p2: 0 };
-    entry.p1 += l.amountMinor;
+    entry.p1 += analysisLineAggregateCashflowMinor(l);
     catMap.set(key, entry);
   }
   for (const l of p2ExpenseLines) {
     const key = l.categoryId ?? '__others__';
     const entry = catMap.get(key);
+    const cf = analysisLineAggregateCashflowMinor(l);
     if (entry) {
-      entry.p2 += l.amountMinor;
+      entry.p2 += cf;
     } else {
-      catMap.set(key, { name: l.categoryName ?? 'Others', icon: l.categoryIcon, p1: 0, p2: l.amountMinor });
+      catMap.set(key, { name: l.categoryName ?? 'Others', icon: l.categoryIcon, p1: 0, p2: cf });
     }
   }
 
@@ -438,22 +461,28 @@ export type CategoryRankEntry = {
 export function buildTopCategoryRankings(
   lines: readonly AnalysisLine[],
   newestPeriod: AnalysisPeriod,
-  flow: 'expense' | 'income',
+  flow: AnalysisFlow,
 ): CategoryRankEntry[] {
-  const relevant = lines.filter((l) => l.type === flow && inPeriod(l.transactionDate, newestPeriod));
+  if (flow === 'transfer') return [];
+  const relevant = lines.filter(
+    (l) =>
+      analysisLineMatchesFlow(l, flow) &&
+      inPeriod(l.transactionDate, newestPeriod),
+  );
   const catMap = new Map<string, CategoryRankEntry>();
 
   for (const line of relevant) {
     const key = line.categoryId ?? '__others__';
+    const cf = analysisLineAggregateCashflowMinor(line);
     const entry = catMap.get(key);
     if (entry) {
-      entry.amountMinor += line.amountMinor;
+      entry.amountMinor += cf;
     } else {
       catMap.set(key, {
         categoryId: key,
         categoryName: line.categoryName ?? 'Others',
         categoryIcon: line.categoryIcon,
-        amountMinor: line.amountMinor,
+        amountMinor: cf,
       });
     }
   }
@@ -472,8 +501,9 @@ export function buildTopCategoryRankings(
 export function buildTopChanges(
   lines: readonly AnalysisLine[],
   window: AnalysisWindow,
-  flow: 'expense' | 'income',
+  flow: AnalysisFlow,
 ): (CategoryRankEntry & { priorAmountMinor: number; deltaMinor: number })[] {
+  if (flow === 'transfer') return [];
   const latest = window.periods[0];
   const prior = window.periods[1];
   if (!latest || !prior) return [];
@@ -483,16 +513,17 @@ export function buildTopChanges(
   const nameMap = new Map<string, { name: string; icon: string | null; id: string }>();
 
   for (const line of lines) {
-    if (line.type !== flow) continue;
+    if (!analysisLineMatchesFlow(line, flow)) continue;
     const key = line.categoryId ?? '__others__';
     if (!nameMap.has(key)) {
       nameMap.set(key, { name: line.categoryName ?? 'Others', icon: line.categoryIcon, id: key });
     }
+    const cf = analysisLineAggregateCashflowMinor(line);
     if (inPeriod(line.transactionDate, latest)) {
-      latestMap.set(key, (latestMap.get(key) ?? 0) + line.amountMinor);
+      latestMap.set(key, (latestMap.get(key) ?? 0) + cf);
     }
     if (inPeriod(line.transactionDate, prior)) {
-      priorMap.set(key, (priorMap.get(key) ?? 0) + line.amountMinor);
+      priorMap.set(key, (priorMap.get(key) ?? 0) + cf);
     }
   }
 
@@ -530,6 +561,12 @@ export const ANALYSIS_NONE_LABELS = {
   tags: 'No tags',
 } as const;
 
+/** Display label for {@link ANALYSIS_NONE_SUBCATEGORY_ID} matrix rows. */
+export const ANALYSIS_NONE_SUBCATEGORY_NAME = 'No subcategory';
+
+// Re-export filter id so UI can import from aggregation with labels.
+export { ANALYSIS_NONE_SUBCATEGORY_ID } from './lines';
+
 function sortFieldRanks(map: Map<string, number>): FieldRankEntry[] {
   return Array.from(map.entries())
     .map(([name, amountMinor]) => ({ name, amountMinor }))
@@ -550,17 +587,18 @@ export function buildTagRankings(
   const map = new Map<string, number>();
   const emptyLabel = ANALYSIS_NONE_LABELS.tags;
   for (const l of lines) {
-    if (l.type !== flow) continue;
+    if (!analysisLineMatchesFlow(l, flow)) continue;
+    const cf = analysisLineAggregateCashflowMinor(l);
     if (l.tagNames.length === 0) {
       if (options?.includeEmpty) {
-        map.set(emptyLabel, (map.get(emptyLabel) ?? 0) + l.amountMinor);
+        map.set(emptyLabel, (map.get(emptyLabel) ?? 0) + cf);
       }
       continue;
     }
     for (const t of l.tagNames) {
       const name = t.trim();
       if (!name) continue;
-      map.set(name, (map.get(name) ?? 0) + l.amountMinor);
+      map.set(name, (map.get(name) ?? 0) + cf);
     }
   }
   return sortFieldRanks(map);
@@ -569,6 +607,7 @@ export function buildTagRankings(
 /**
  * Rank payees or payment modes by total amount for a given I/E flow.
  * When `includeEmpty` is true, missing values go to “No payee” / “No payment mode”.
+ * Amounts are Global cash-flow signed.
  */
 export function buildNameFieldRankings(
   lines: readonly AnalysisLine[],
@@ -582,16 +621,17 @@ export function buildNameFieldRankings(
       ? ANALYSIS_NONE_LABELS.payee
       : ANALYSIS_NONE_LABELS.paymentMode;
   for (const l of lines) {
-    if (l.type !== flow) continue;
+    if (!analysisLineMatchesFlow(l, flow)) continue;
+    const cf = analysisLineAggregateCashflowMinor(l);
     const raw = l[field];
     const key = raw?.trim() ? raw.trim() : null;
     if (!key) {
       if (options?.includeEmpty) {
-        map.set(emptyLabel, (map.get(emptyLabel) ?? 0) + l.amountMinor);
+        map.set(emptyLabel, (map.get(emptyLabel) ?? 0) + cf);
       }
       continue;
     }
-    map.set(key, (map.get(key) ?? 0) + l.amountMinor);
+    map.set(key, (map.get(key) ?? 0) + cf);
   }
   return sortFieldRanks(map);
 }
@@ -610,7 +650,7 @@ export function buildTopTransactions(
   return lines
     .filter(
       (l) =>
-        l.type === flow &&
+        analysisLineMatchesFlow(l, flow) &&
         l.amountMinor !== 0 &&
         inPeriod(l.transactionDate, newestPeriod),
     )
@@ -691,7 +731,8 @@ export function buildCashbackReport(
       line.amountMinor,
       line.cashbackPercentBp,
     );
-    if (cashbackMinor <= 0) continue;
+    // Include refunds (negative cashback) so totals are net earn, not gross-only.
+    if (cashbackMinor === 0) continue;
     seenTxn.add(line.transactionId);
     rows.push({
       line,
@@ -699,9 +740,10 @@ export function buildCashbackReport(
       percentBp: line.cashbackPercentBp,
     });
   }
+  // Largest |earn| first (refunds rank with spends by magnitude).
   rows.sort((a, b) => {
-    const byCb = b.cashbackMinor - a.cashbackMinor;
-    if (byCb !== 0) return byCb;
+    const byMag = Math.abs(b.cashbackMinor) - Math.abs(a.cashbackMinor);
+    if (byMag !== 0) return byMag;
     return b.line.transactionDate.localeCompare(a.line.transactionDate);
   });
   const totalCashbackMinor = rows.reduce((s, r) => s + r.cashbackMinor, 0);
@@ -723,8 +765,8 @@ export function buildCashbackReport(
     }
   }
   const byRate = [...byRateMap.values()].sort((a, b) => {
-    const byCb = b.cashbackMinor - a.cashbackMinor;
-    if (byCb !== 0) return byCb;
+    const byMag = Math.abs(b.cashbackMinor) - Math.abs(a.cashbackMinor);
+    if (byMag !== 0) return byMag;
     return b.percentBp - a.percentBp;
   });
 

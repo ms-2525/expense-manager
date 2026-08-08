@@ -156,6 +156,7 @@ export async function listAnalysisLines(
       categoryId: catId,
       categoryName: catInfo?.name ?? null,
       categoryIcon: catInfo?.icon ?? null,
+      categoryIsInvestment: catInfo?.isInvestment === true,
       subcategoryId: subId,
       subcategoryName: subInfo?.name ?? null,
       subcategoryIcon: subInfo?.icon ?? null,

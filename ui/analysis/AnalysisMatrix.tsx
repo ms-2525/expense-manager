@@ -8,7 +8,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import {
-  analysisFormToCashflowDisplayMinor,
   type AnalysisFlow,
   type AnalysisWindow,
   type CategoryMatrixRow,
@@ -27,6 +26,8 @@ import {
   space,
 } from '@/ui/theme/tokens';
 
+import { analysisFlowLabel } from './analysisFlowLabels';
+import type { AnalysisMatrixCellPress } from './analysisMatrixCell';
 import { AnalysisReportHeader } from './AnalysisReportHeader';
 import type { MatrixCategoryOption } from './useAnalysis';
 
@@ -122,6 +123,7 @@ function heatBackground(
   const alpha = 0.05 + t * 0.22;
   if (flow === 'income') return `rgba(61, 222, 122, ${alpha.toFixed(3)})`;
   if (flow === 'transfer') return `rgba(127, 139, 164, ${alpha.toFixed(3)})`;
+  if (flow === 'investment') return `rgba(246, 128, 2, ${alpha.toFixed(3)})`;
   return `rgba(255, 122, 138, ${alpha.toFixed(3)})`;
 }
 
@@ -141,7 +143,7 @@ type Props = {
   periodCount: number;
   categoryOptions: MatrixCategoryOption[];
   matrixCategoryId: string | null;
-  onCellPress: (cat: string, sub: string | null, periodLabel: string) => void;
+  onCellPress: (cell: AnalysisMatrixCellPress) => void;
 };
 
 export function AnalysisMatrix({
@@ -158,24 +160,23 @@ export function AnalysisMatrix({
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [sort, setSort] = useState<SortState>(DEFAULT_SORT);
   const periods = window.periods;
-  /** Form totals → Global list cash-flow sign (expense refunds stay +). */
-  const toCashflow = (formMinor: number) =>
-    analysisFormToCashflowDisplayMinor(
-      flow === 'transfer' ? 'transfer' : flow,
-      formMinor,
-    );
+  // Domain matrix amounts are already Global cash-flow signed — display as-is.
   const labelHeader =
     flow === 'income'
       ? 'Income cat'
       : flow === 'transfer'
         ? 'Transfer'
-        : 'Category';
+        : flow === 'investment'
+          ? 'Investment'
+          : 'Category';
   const flowSolid =
     flow === 'income'
       ? moneyFlow.income.solid
       : flow === 'transfer'
         ? moneyFlow.transfer.solid
-        : moneyFlow.expense.solid;
+        : flow === 'investment'
+          ? colors.accentOrange
+          : moneyFlow.expense.solid;
 
   const selectedCategory =
     matrixCategoryId == null
@@ -291,7 +292,7 @@ export function AnalysisMatrix({
     const body = (
       <View style={styles.amountInner}>
         <MoneyText
-          minor={toCashflow(amt)}
+          minor={amt}
           currencySymbol={currencySymbol}
           amountDisplayFormat={amountDisplayFormat}
           size="md"
@@ -342,8 +343,8 @@ export function AnalysisMatrix({
           title="No amounts"
           body={
             selectedCategory
-              ? `No ${flow} amounts for ${selectedCategory.name} in this window. Try another category or period.`
-              : `No ${flow} transactions in this window. Change the period, account, or flow filter.`
+              ? `No ${analysisFlowLabel(flow)} amounts for ${selectedCategory.name} in this window. Try another category or period.`
+              : `No ${analysisFlowLabel(flow)} transactions in this window. Change the period, account, or type filter.`
           }
         />
       ) : (
@@ -591,11 +592,13 @@ export function AnalysisMatrix({
                           renderAmount(amt, {
                             key: `${cat.categoryId}-${pi}`,
                             onPress: () =>
-                              onCellPress(
-                                cat.categoryName,
-                                null,
-                                periods[pi]!.label,
-                              ),
+                              onCellPress({
+                                categoryId: cat.categoryId,
+                                categoryName: cat.categoryName,
+                                subcategoryId: null,
+                                subcategoryName: null,
+                                periodLabel: periods[pi]!.label,
+                              }),
                             heatMax: columnMax.periods[pi],
                             emphasize: pi === 0,
                           }),
@@ -618,11 +621,13 @@ export function AnalysisMatrix({
                                 renderAmount(amt, {
                                   key: `${sub.subcategoryId}-${pi}`,
                                   onPress: () =>
-                                    onCellPress(
-                                      cat.categoryName,
-                                      sub.subcategoryName,
-                                      periods[pi]!.label,
-                                    ),
+                                    onCellPress({
+                                      categoryId: cat.categoryId,
+                                      categoryName: cat.categoryName,
+                                      subcategoryId: sub.subcategoryId,
+                                      subcategoryName: sub.subcategoryName,
+                                      periodLabel: periods[pi]!.label,
+                                    }),
                                   isSub: true,
                                   heatMax: columnMax.periods[pi],
                                   emphasize: pi === 0,

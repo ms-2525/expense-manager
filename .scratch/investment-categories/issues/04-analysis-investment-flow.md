@@ -4,7 +4,7 @@
 
 **Blocked by:** 01 — Mark expense categories as Investment; 02 — Shared reporting SSOT.
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Parent design:** design spec Analysis stories; presentation-only flow  
 **Code standard:** `/clean-maintainable-code` + `AGENTS.md` + `docs/UI.md` (mandatory).

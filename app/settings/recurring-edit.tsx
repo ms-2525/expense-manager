@@ -30,6 +30,8 @@ export default function RecurringEditScreen() {
 
   const {
     accounts,
+    accountTypes,
+    groupAccountsByType,
     categories,
     subcategories,
     paymentModes,
@@ -107,6 +109,8 @@ export default function RecurringEditScreen() {
         key={template.updatedAt}
         initial={template}
         accounts={accounts}
+        accountTypes={accountTypes}
+        groupAccountsByType={groupAccountsByType}
         categories={categories}
         subcategories={subcategories}
         paymentModes={paymentModes}

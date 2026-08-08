@@ -6,6 +6,7 @@ import {
   listCategories,
   reorderCategories,
   sortCategoriesAlphabetically,
+  updateCategory,
 } from '../categories';
 import {
   createPayee,
@@ -55,6 +56,7 @@ type CatRow = {
   kind: 'income' | 'expense';
   account_id: string | null;
   is_system: number;
+  is_investment: number;
   icon: string | null;
   sort_order: number;
   created_at: string;
@@ -305,36 +307,65 @@ function createMemoryDb() {
 
     async runAsync(sql: string, ...params: unknown[]) {
       if (sql.startsWith('INSERT INTO categories')) {
-        const [
-          id,
-          userId,
-          name,
-          kind,
-          icon,
-          sortOrder,
-          createdAt,
-          updatedAt,
-        ] = params as [
-          string,
-          string,
-          string,
-          'income' | 'expense',
-          string | null,
-          number,
-          string,
-          string,
-        ];
-        const isSystem = sql.includes(', 1, NULL,') || sql.includes(', 1, ?,');
-        // create path: is_system literal 0; ensure path may use 1
-        const systemFlag = /VALUES \(\?, \?, \?, \?, NULL, 1,/.test(sql)
-          ? 1
-          : 0;
+        // create: id,user,name,kind,accountId,isInvestment,icon,sort,created,updated
+        // system Others: id,user,name,kind,icon,sort,created,updated (account NULL, system 1, inv 0 literals)
+        const isSystemPath = /VALUES \(\?, \?, \?, \?, NULL, 1,/.test(sql);
+        let id: string;
+        let userId: string;
+        let name: string;
+        let kind: 'income' | 'expense';
+        let icon: string | null;
+        let sortOrder: number;
+        let createdAt: string;
+        let updatedAt: string;
+        let isInvestment = 0;
+        let accountId: string | null = null;
+        if (isSystemPath) {
+          [id, userId, name, kind, icon, sortOrder, createdAt, updatedAt] =
+            params as [
+              string,
+              string,
+              string,
+              'income' | 'expense',
+              string | null,
+              number,
+              string,
+              string,
+            ];
+        } else {
+          let isInv: number;
+          [
+            id,
+            userId,
+            name,
+            kind,
+            accountId,
+            isInv,
+            icon,
+            sortOrder,
+            createdAt,
+            updatedAt,
+          ] = params as [
+            string,
+            string,
+            string,
+            'income' | 'expense',
+            string | null,
+            number,
+            string | null,
+            number,
+            string,
+            string,
+          ];
+          isInvestment = isInv ? 1 : 0;
+        }
+        const systemFlag = isSystemPath ? 1 : 0;
         const dup = categories.some(
           (c) =>
             c.user_id === userId &&
             c.kind === kind &&
             c.name.toLowerCase() === name.toLowerCase() &&
-            c.account_id === null,
+            c.account_id === accountId,
         );
         if (dup) throw new Error('UNIQUE constraint failed');
         categories.push({
@@ -342,13 +373,34 @@ function createMemoryDb() {
           user_id: userId,
           name,
           kind,
-          account_id: null,
+          account_id: accountId,
           is_system: systemFlag,
+          is_investment: isInvestment,
           icon: icon as string | null,
           sort_order: sortOrder,
           created_at: createdAt,
           updated_at: updatedAt,
         });
+        return { changes: 1, lastInsertRowId: 0 };
+      }
+
+      if (sql.startsWith('UPDATE categories') && sql.includes('is_investment')) {
+        const [name, kind, icon, isInv, , userId, id] = params as [
+          string,
+          'income' | 'expense',
+          string | null,
+          number,
+          string,
+          string,
+          string,
+        ];
+        const row = categories.find((c) => c.user_id === userId && c.id === id);
+        if (row) {
+          row.name = name;
+          row.kind = kind;
+          row.icon = icon;
+          row.is_investment = isInv ? 1 : 0;
+        }
         return { changes: 1, lastInsertRowId: 0 };
       }
 
@@ -708,6 +760,7 @@ function createMemoryDb() {
           kind,
           account_id: null,
           is_system: 1,
+          is_investment: 0,
           icon: '\u{1F162}',
           sort_order: 0,
           created_at: 't',
@@ -979,5 +1032,53 @@ describe('masters storage (ticket 04)', () => {
     });
     const listed = await listPaymentModes(db, userId);
     expect(listed[0].icon).toBe('📱');
+  });
+
+  it('investment flag: expense round-trip; income force-off; K2 blocks kind flip', async () => {
+    const mem = createMemoryDb();
+    const { db } = mem;
+    mem.seedOthers(userId);
+
+    const sip = await createCategory(db, userId, {
+      name: 'SIP',
+      kind: 'expense',
+      isInvestment: true,
+    });
+    expect(sip.isInvestment).toBe(true);
+    expect((await listCategories(db, userId, { kind: 'expense' })).find(
+      (c) => c.id === sip.id,
+    )?.isInvestment).toBe(true);
+
+    const salary = await createCategory(db, userId, {
+      name: 'Salary',
+      kind: 'income',
+      isInvestment: true,
+    });
+    expect(salary.isInvestment).toBe(false);
+
+    await expect(
+      updateCategory(db, userId, sip.id, {
+        kind: 'income',
+        isInvestment: true,
+      }),
+    ).rejects.toThrow(/Investment|Income|expense/i);
+
+    const off = await updateCategory(db, userId, sip.id, {
+      isInvestment: false,
+    });
+    expect(off.isInvestment).toBe(false);
+
+    // Default off when omitted
+    const travel = await createCategory(db, userId, {
+      name: 'Travel',
+      kind: 'expense',
+    });
+    expect(travel.isInvestment).toBe(false);
+
+    // Toggle on after create (F1 foundation — flag is live property)
+    const on = await updateCategory(db, userId, travel.id, {
+      isInvestment: true,
+    });
+    expect(on.isInvestment).toBe(true);
   });
 });

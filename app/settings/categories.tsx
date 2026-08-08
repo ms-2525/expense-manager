@@ -40,6 +40,7 @@ import { manageListStyles as base } from '@/ui/components/manageListStyles';
 import { MasterEditorModal } from '@/ui/components/MasterEditorModal';
 import { Screen } from '@/ui/components/Screen';
 import { SelectField } from '@/ui/components/SelectField';
+import { Toggle } from '@/ui/components/Toggle';
 import {
   WarningDialog,
   type WarningDetail,
@@ -91,6 +92,7 @@ export default function CategoriesScreen() {
   const [editName, setEditName] = useState('');
   const [editKind, setEditKind] = useState<CategoryKind>('expense');
   const [editIcon, setEditIcon] = useState('');
+  const [editIsInvestment, setEditIsInvestment] = useState(false);
   /**
    * Editor-only busy (not list A→Z). Keeps Delete spinner on Delete and
    * avoids freezing the sortable list while impact counts load.
@@ -153,6 +155,7 @@ export default function CategoriesScreen() {
     setEditName('');
     setEditKind(kindFilter === 'income' ? 'income' : 'expense');
     setEditIcon('');
+    setEditIsInvestment(false);
     setEditor({ mode: 'create' });
   }, [kindFilter]);
 
@@ -168,6 +171,7 @@ export default function CategoriesScreen() {
       setEditName(row.name);
       setEditKind(row.kind);
       setEditIcon(row.icon ?? '');
+      setEditIsInvestment(row.isInvestment);
       setEditor({ mode: 'edit', row });
     },
     [showNotice],
@@ -184,8 +188,11 @@ export default function CategoriesScreen() {
         item.name,
         item.kind,
         item.isSystem ? 'System' : 'Custom',
+        item.isInvestment ? 'Investment' : null,
         `${subCounts.get(item.id) ?? 0} subcategories`,
-      ].join(', '),
+      ]
+        .filter(Boolean)
+        .join(', '),
     [subCounts],
   );
   const renderRowBody = useCallback(
@@ -209,6 +216,9 @@ export default function CategoriesScreen() {
               label={item.kind === 'income' ? 'Income' : 'Expense'}
               variant={item.kind === 'income' ? 'income' : 'expense'}
             />
+            {item.isInvestment ? (
+              <ManageOriginChip label="Investment" variant="investment" />
+            ) : null}
             {item.isSystem ? (
               <ManageOriginChip label="System" variant="system" />
             ) : null}
@@ -239,6 +249,7 @@ export default function CategoriesScreen() {
         name,
         kind: editKind,
         icon: normalizeMasterEmoji(editIcon),
+        isInvestment: editKind === 'expense' ? editIsInvestment : false,
       };
       if (editor.mode === 'create') {
         await createCategory(
@@ -425,7 +436,7 @@ export default function CategoriesScreen() {
         showIcon
         icon={editIcon}
         onChangeIcon={setEditIcon}
-        extraSnapshot={{ kind: editKind }}
+        extraSnapshot={{ kind: editKind, isInvestment: editIsInvestment }}
         busy={editorBusyAction != null}
         busyAction={editorBusyAction ?? 'save'}
         showDelete={editor?.mode === 'edit'}
@@ -444,12 +455,31 @@ export default function CategoriesScreen() {
           options={KIND_OPTIONS}
           value={editKind}
           onChange={(v) => {
-            if (v === 'income' || v === 'expense') setEditKind(v);
+            if (v === 'income' || v === 'expense') {
+              setEditKind(v);
+              if (v === 'income') setEditIsInvestment(false);
+            }
           }}
           allowNone={false}
           disabled={busy || editor?.mode === 'edit'}
           sheetTitle="Category kind"
         />
+        {editKind === 'expense' ? (
+          <View style={styles.investmentRow}>
+            <View style={styles.investmentText}>
+              <Text style={styles.investmentTitle}>Investment</Text>
+              <Text style={styles.investmentHint}>
+                Report spends here as Investment on Home and Analysis (not
+                lifestyle Expense). Still saved as expense transactions.
+              </Text>
+            </View>
+            <Toggle
+              value={editIsInvestment}
+              onValueChange={setEditIsInvestment}
+              disabled={busy || editorBusyAction != null}
+            />
+          </View>
+        ) : null}
         {editor?.mode === 'edit' && !editor.row.isSystem ? (
           <Button
             label="Add / view subcategories"
@@ -545,5 +575,25 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: space[6],
+  },
+  investmentRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[12],
+    paddingVertical: space[4],
+  },
+  investmentText: {
+    flex: 1,
+    gap: space[4],
+  },
+  investmentTitle: {
+    fontFamily: fonts.semibold,
+    fontSize: fontSize.sm,
+    color: colors.textPrimary,
+  },
+  investmentHint: {
+    fontFamily: fonts.regular,
+    fontSize: fontSize.xs,
+    color: colors.textMuted,
   },
 });

@@ -48,6 +48,8 @@ export default function EditTransactionScreen() {
 
   const {
     accounts,
+    accountTypes,
+    groupAccountsByType,
     categories,
     subcategories,
     paymentModes,
@@ -202,7 +204,17 @@ export default function EditTransactionScreen() {
       const db = await openAppDatabase();
       await deleteTransaction(db, userId, id);
       leaveGuardRef.current?.allowLeaveOnce();
-      leaveAfterMutation(() => router.back());
+      // Edit is only opened from detail — pop both so detail does not
+      // re-focus and flash "Transaction not found."
+      leaveAfterMutation(() => {
+        if (router.canDismiss()) {
+          router.dismiss(2);
+        } else if (router.canGoBack()) {
+          router.back();
+        } else {
+          router.replace('/(tabs)');
+        }
+      });
     } catch (e) {
       setConfirmDelete(false);
       setError(
@@ -242,6 +254,8 @@ export default function EditTransactionScreen() {
       <TransactionForm
         initial={txn}
         accounts={accounts}
+        accountTypes={accountTypes}
+        groupAccountsByType={groupAccountsByType}
         categories={categories}
         subcategories={subcategories}
         paymentModes={paymentModes}

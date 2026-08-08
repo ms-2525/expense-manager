@@ -41,6 +41,7 @@ export type ExportCategoryRow = {
   name: string;
   kind: 'income' | 'expense';
   icon: string | null;
+  isInvestment: boolean;
 };
 
 export type ExportSubcategoryRow = {
@@ -142,6 +143,7 @@ export function appendMasterSheets(
         c.name,
         c.kind === 'income' ? 'Income' : 'Expense',
         c.icon ?? '',
+        c.isInvestment ? 'Yes' : 'No',
       ]);
   addSheet(workbook, MASTER_SHEET_CATEGORIES, CATEGORIES_HEADERS, catRows);
 

@@ -36,7 +36,7 @@ import { Button } from '@/ui/components/Button';
 import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
 import { DateField } from '@/ui/components/DateField';
 import { fieldStyles } from '@/ui/components/fieldStyles';
-import { SelectField } from '@/ui/components/SelectField';
+import { SelectField, type SelectOption } from '@/ui/components/SelectField';
 import { selectSheetStyles } from '@/ui/components/selectSheetStyles';
 import {
   colors,
@@ -79,7 +79,9 @@ const CHIP_TONES: Record<
   },
 };
 
-function flowChipTone(flow: 'expense' | 'income' | 'transfer'): ChipTone {
+function flowChipTone(
+  flow: 'expense' | 'income' | 'transfer' | 'investment',
+): ChipTone {
   if (flow === 'income') {
     return {
       solid: moneyFlow.income.solid,
@@ -94,6 +96,13 @@ function flowChipTone(flow: 'expense' | 'income' | 'transfer'): ChipTone {
       border: moneyFlow.transfer.border,
     };
   }
+  if (flow === 'investment') {
+    return {
+      solid: colors.accentOrange,
+      soft: colors.accentOrangeSoft,
+      border: 'rgba(246, 128, 2, 0.45)',
+    };
+  }
   return {
     solid: moneyFlow.expense.solid,
     soft: moneyFlow.expense.soft,
@@ -101,15 +110,18 @@ function flowChipTone(flow: 'expense' | 'income' | 'transfer'): ChipTone {
   };
 }
 
-function flowChipLabel(flow: 'expense' | 'income' | 'transfer'): string {
+function flowChipLabel(
+  flow: 'expense' | 'income' | 'transfer' | 'investment',
+): string {
   if (flow === 'income') return 'Income';
   if (flow === 'transfer') return 'Transfer';
+  if (flow === 'investment') return 'Investment';
   return 'Expense';
 }
 
 function toneForChip(
   key: ChipSheetKey,
-  flow: 'expense' | 'income' | 'transfer',
+  flow: 'expense' | 'income' | 'transfer' | 'investment',
 ): ChipTone {
   if (key === 'flow') return flowChipTone(flow);
   return CHIP_TONES[key];
@@ -125,6 +137,7 @@ const GRAIN_HINTS: Record<AnalysisGrain, string> = {
 
 const FLOW_OPTIONS = [
   { value: 'expense', label: 'Expense' },
+  { value: 'investment', label: 'Investment' },
   { value: 'income', label: 'Income' },
   { value: 'transfer', label: 'Transfer' },
 ] as const;
@@ -154,8 +167,9 @@ type AnalysisChromeProps = {
   customEndIso?: string | null;
   dateDisplayFormat: DateDisplayFormat;
   accountName: string;
-  accountNames: string[];
-  flow: 'expense' | 'income' | 'transfer';
+  /** Includes “All accounts” plus accounts (optionally type-grouped). */
+  accountOptions: SelectOption[];
+  flow: 'expense' | 'income' | 'transfer' | 'investment';
   showFlow: boolean;
   /** Category chip — Categories matrix + cash-flow calendar only. */
   showCategory?: boolean;
@@ -176,7 +190,7 @@ type AnalysisChromeProps = {
   onGrainChange: (g: AnalysisGrain) => void;
   onCustomRange: (startIso: string, endIso: string) => void;
   onAccountChange: (name: string) => void;
-  onFlowChange: (f: 'expense' | 'income' | 'transfer') => void;
+  onFlowChange: (f: 'expense' | 'income' | 'transfer' | 'investment') => void;
   /** +1 = further into the past; −1 = toward present. */
   onStepPeriod: (dir: 1 | -1) => void;
   onResetPeriod: () => void;
@@ -198,7 +212,7 @@ export function AnalysisChrome({
   customEndIso = null,
   dateDisplayFormat,
   accountName,
-  accountNames,
+  accountOptions,
   flow,
   showFlow,
   showCategory = false,
@@ -227,11 +241,6 @@ export function AnalysisChrome({
   const [customError, setCustomError] = useState<string | null>(null);
   const [sheetOpenId, setSheetOpenId] =
     useState<Record<ChipSheetKey, number>>(EMPTY_SHEET_IDS);
-
-  const accountOptions = useMemo(
-    () => accountNames.map((name) => ({ value: name, label: name })),
-    [accountNames],
-  );
 
   const categorySelectOptions = useMemo(
     () =>
@@ -488,7 +497,12 @@ export function AnalysisChrome({
           options={[...FLOW_OPTIONS]}
           value={flow}
           onChange={(v) => {
-            if (v === 'expense' || v === 'income' || v === 'transfer') {
+            if (
+              v === 'expense' ||
+              v === 'income' ||
+              v === 'transfer' ||
+              v === 'investment'
+            ) {
               onFlowChange(v);
             }
           }}

@@ -13,6 +13,7 @@ import {
   View,
 } from 'react-native';
 
+import { analysisFlowLabel } from '@/ui/analysis/analysisFlowLabels';
 import { AnalysisHubCategoryList } from '@/ui/analysis/AnalysisHubCategoryList';
 import { AnalysisScopeChrome } from '@/ui/analysis/AnalysisScopeChrome';
 import { AnalysisTransactionSheet } from '@/ui/analysis/AnalysisTransactionSheet';
@@ -36,12 +37,7 @@ export default function AnalysisAllCategoriesRoute() {
   });
   const { state, data } = analysis;
   const period0 = data.window.periods[0];
-  const flowLabel =
-    state.flow === 'income'
-      ? 'income'
-      : state.flow === 'transfer'
-        ? 'transfer'
-        : 'expense';
+  const flowLabel = analysisFlowLabel(state.flow);
   const hubSheet = useAnalysisHubTransactionSheet(analysis);
 
   useLayoutEffect(() => {
@@ -99,6 +95,7 @@ export default function AnalysisAllCategoriesRoute() {
           currencySymbol={data.currencySymbol}
           amountDisplayFormat={data.amountDisplayFormat}
           emptyText={`No ${flowLabel} categories in this period. Change the period or account, or add transactions.`}
+          onCategoryPress={hubSheet.openCategory}
           onSubcategoryPress={hubSheet.openSubcategory}
         />
       </ScrollView>

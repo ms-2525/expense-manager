@@ -24,7 +24,7 @@ export function AnalysisTrends({
     <View style={analysisPanelStyles.reportBody}>
       <AnalysisReportHeader
         title="Trends"
-        subtitle={`Income, expense, and transfer across the last ${window.periodCount} periods. Transfer is ₹0 when All accounts is selected.`}
+        subtitle={`Income, expense, investment, and transfer across the last ${window.periodCount} periods. Transfer is ₹0 when All accounts is selected.`}
       />
       <AnalysisTrendChart
         trendSeries={trendSeries}

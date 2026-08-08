@@ -1,10 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import {
-  analysisFormToCashflowDisplayMinor,
-  type AnalysisWindow,
-  type CompareRow,
-} from '@/domain/analysis';
+import type { AnalysisWindow, CompareRow } from '@/domain/analysis';
 import { formatMoneyMinor, type AmountDisplayFormat } from '@/domain/money';
 import { AppPressable } from '@/ui/components/AppPressable';
 import { EmptyState } from '@/ui/components/EmptyState';
@@ -31,6 +27,8 @@ type Props = {
   compareA: number;
   compareB: number;
   setCompare: (a: number, b: number) => void;
+  /** Custom range is a single period — side-by-side compare is unavailable. */
+  isCustomPeriod?: boolean;
 };
 
 export function AnalysisCompare({
@@ -41,10 +39,31 @@ export function AnalysisCompare({
   compareA,
   compareB,
   setCompare,
+  isCustomPeriod = false,
 }: Props) {
   const periods = window.periods;
+  if (isCustomPeriod || periods.length < 2) {
+    return (
+      <View style={analysisPanelStyles.reportBody}>
+        <AnalysisReportHeader
+          title="Compare periods"
+          subtitle="Side-by-side totals need at least two grain periods"
+        />
+        <EmptyState
+          icon="git-compare-outline"
+          title="Need two periods"
+          body={
+            isCustomPeriod
+              ? 'Custom range is a single window. Switch to a grain (month, week…) with 2+ periods to compare.'
+              : 'Increase the period count or step to a grain window with at least two columns.'
+          }
+        />
+      </View>
+    );
+  }
+
   const summaryRows = compareRows.filter((r) =>
-    ['income', 'expense', 'transfer', 'net'].includes(r.kind),
+    ['income', 'expense', 'investment', 'transfer', 'net'].includes(r.kind),
   );
   const catRows = compareRows.filter((r) => r.kind === 'category');
   const maxCat = Math.max(
@@ -52,31 +71,18 @@ export function AnalysisCompare({
     ...catRows.map((r) => Math.max(Math.abs(r.p1Minor), Math.abs(r.p2Minor))),
   );
 
-  /** Form → cash-flow via Global list SSOT (categories are expense nets). */
-  const signedForKind = (row: CompareRow, value: number): number => {
-    if (row.kind === 'expense' || row.kind === 'category') {
-      return analysisFormToCashflowDisplayMinor('expense', value);
-    }
-    if (row.kind === 'income') {
-      return analysisFormToCashflowDisplayMinor('income', value);
-    }
-    if (row.kind === 'transfer') {
-      return analysisFormToCashflowDisplayMinor('transfer', value);
-    }
-    // Net (I − E form) is already cash-flow shaped.
-    return value;
-  };
-
-  const netLabel = (netMinor: number, expenseContext: boolean) => {
+  /**
+   * Δ coloring in cash-flow space (Global polarity):
+   * - Income / net / transfer: + = better (green)
+   * - Expense / investment / category: Δ > 0 means less outflow (better green);
+   *   Δ < 0 means more outflow (worse red)
+   */
+  const netLabel = (netMinor: number, _kind: CompareRow['kind']) => {
     const abs = formatMoneyMinor(Math.abs(netMinor), currencySymbol, amountDisplayFormat).text;
     const prefix = netMinor > 0 ? '+' : netMinor < 0 ? '−' : '';
-    const color = expenseContext
-      ? netMinor > 0
-        ? colors.moneyNegative
-        : netMinor < 0
-          ? colors.moneyPositive
-          : colors.textPrimary
-      : netMinor > 0
+    // Cash-flow: positive delta is always “more money / less net outflow” → green
+    const color =
+      netMinor > 0
         ? colors.moneyPositive
         : netMinor < 0
           ? colors.moneyNegative
@@ -155,6 +161,7 @@ export function AnalysisCompare({
         legend={[
           { label: 'Income', color: moneyFlow.income.solid },
           { label: 'Expense', color: moneyFlow.expense.solid },
+          { label: 'Investment', color: colors.accentOrange },
           { label: 'Transfer', color: moneyFlow.transfer.solid },
         ]}
       >
@@ -173,16 +180,20 @@ export function AnalysisCompare({
           </View>
         </View>
         {summaryRows.map((row) => {
-          const net = netLabel(row.netMinor, row.kind === 'expense');
+          const net = netLabel(row.netMinor, row.kind);
           const valStyle =
-            row.kind === 'transfer' ? { color: moneyFlow.transfer.solid } : undefined;
+            row.kind === 'transfer'
+              ? { color: moneyFlow.transfer.solid }
+              : row.kind === 'investment'
+                ? { color: colors.accentOrange }
+                : undefined;
           return (
             <View key={`sum-${row.kind}`} style={styles.tableRow}>
               <View style={styles.tableNameCol}>
                 <Text style={[styles.tableName, styles.tableNameBold]}>{row.name}</Text>
               </View>
               <MoneyText
-                minor={signedForKind(row, row.p1Minor)}
+                minor={row.p1Minor}
                 currencySymbol={currencySymbol}
                 amountDisplayFormat={amountDisplayFormat}
                 size="md"
@@ -190,7 +201,7 @@ export function AnalysisCompare({
                 style={[styles.tableVal, valStyle]}
               />
               <MoneyText
-                minor={signedForKind(row, row.p2Minor)}
+                minor={row.p2Minor}
                 currencySymbol={currencySymbol}
                 amountDisplayFormat={amountDisplayFormat}
                 size="md"
@@ -209,14 +220,14 @@ export function AnalysisCompare({
       {catRows.length > 0 ? (
         <AnalysisChartCard
           title="Category spend"
-          subtitle="Expense only · dual bars for P1 / P2"
+          subtitle="Lifestyle expense · cash-flow signed · dual bars for P1 / P2"
           legend={[
             { label: p1?.label ?? 'P1', color: colors.primaryBright },
             { label: p2?.label ?? 'P2', color: colors.textMuted },
           ]}
         >
           {catRows.map((row) => {
-            const net = netLabel(row.netMinor, true);
+            const net = netLabel(row.netMinor, row.kind);
             const p1Pct = Math.min(100, (Math.abs(row.p1Minor) / maxCat) * 100);
             const p2Pct = Math.min(100, (Math.abs(row.p2Minor) / maxCat) * 100);
             return (
@@ -250,10 +261,7 @@ export function AnalysisCompare({
                 </View>
                 <View style={styles.catAmounts}>
                   <MoneyText
-                    minor={analysisFormToCashflowDisplayMinor(
-                      'expense',
-                      row.p1Minor,
-                    )}
+                    minor={row.p1Minor}
                     currencySymbol={currencySymbol}
                     amountDisplayFormat={amountDisplayFormat}
                     size="md"
@@ -261,10 +269,7 @@ export function AnalysisCompare({
                     style={styles.catAmt}
                   />
                   <MoneyText
-                    minor={analysisFormToCashflowDisplayMinor(
-                      'expense',
-                      row.p2Minor,
-                    )}
+                    minor={row.p2Minor}
                     currencySymbol={currencySymbol}
                     amountDisplayFormat={amountDisplayFormat}
                     size="md"

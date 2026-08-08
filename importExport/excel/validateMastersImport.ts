@@ -47,6 +47,7 @@ export type MasterCreateCandidate =
       name: string;
       categoryKind: 'income' | 'expense';
       icon: string | null;
+      isInvestment: boolean;
     }
   | {
       kind: 'subcategory';
@@ -127,6 +128,15 @@ function parseKind(raw: string): 'income' | 'expense' | null {
   return null;
 }
 
+/** Yes / No / blank; invalid strings → 'invalid'. Blank = No. */
+function parseYesNoBlank(raw: string): boolean | 'invalid' {
+  const k = raw.trim().toLowerCase();
+  if (!k) return false;
+  if (k === 'yes' || k === 'y' || k === 'true' || k === '1') return true;
+  if (k === 'no' || k === 'n' || k === 'false' || k === '0') return false;
+  return 'invalid';
+}
+
 function nonEmptyRows(rows: unknown[][]): { excelRow: number; row: unknown[] }[] {
   const out: { excelRow: number; row: unknown[] }[] = [];
   rows.forEach((row, i) => {
@@ -182,7 +192,9 @@ export function validateMastersImport(
   // —— Categories ——
   const catSheet = byName.get(MASTER_SHEET_CATEGORIES);
   if (catSheet) {
-    const miss = missingExcelHeaders(catSheet.headers, CATEGORIES_HEADERS);
+    // Investment is optional for older sheets; Name/Kind/Icon required.
+    const requiredCatHeaders = ['Name', 'Kind', 'Icon'] as const;
+    const miss = missingExcelHeaders(catSheet.headers, requiredCatHeaders);
     if (miss.length) {
       for (const c of miss) {
         push(1, c, `Missing required column “${c}” on Categories.`);
@@ -203,6 +215,9 @@ export function validateMastersImport(
         const name = cellStr(row[colIndex(col, 'Name')]);
         const kindRaw = cellStr(row[colIndex(col, 'Kind')]);
         const iconRaw = cellStr(row[colIndex(col, 'Icon')]);
+        const invIdx = col.get(excelHeaderKey('Investment'));
+        const invRaw =
+          invIdx != null && invIdx >= 0 ? cellStr(row[invIdx]) : '';
         if (!name) {
           push(excelRow, 'Name', 'Name is required.');
           continue;
@@ -212,6 +227,24 @@ export function validateMastersImport(
           push(excelRow, 'Kind', 'Kind must be Income or Expense.');
           continue;
         }
+        const invParsed = parseYesNoBlank(invRaw);
+        if (invParsed === 'invalid') {
+          push(
+            excelRow,
+            'Investment',
+            'Investment must be Yes, No, or blank.',
+          );
+          continue;
+        }
+        if (kind === 'income' && invParsed === true) {
+          push(
+            excelRow,
+            'Investment',
+            'Investment can only be Yes for Expense categories.',
+          );
+          continue;
+        }
+        const isInvestment = kind === 'expense' && invParsed === true;
         const key = `${kind}|${nameIdentityKey(name)}`;
         if (seenInFile.has(key)) {
           duplicatesCollapsed += 1;
@@ -228,6 +261,7 @@ export function validateMastersImport(
           name,
           categoryKind: kind,
           icon: normalizeMasterIcon(iconRaw || null),
+          isInvestment,
         });
       }
     }

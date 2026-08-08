@@ -16,6 +16,7 @@ import {
 import { Keyboard, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import type { OrderedAccountType } from '@/domain/accounts';
 import {
   formatHmForDisplay,
   formatIsoForDisplay,
@@ -110,6 +111,10 @@ type TransactionFormProps = {
   /** Preselect account when adding from ledger. */
   defaultAccountId?: string | null;
   accounts: Account[];
+  /** Settings account-type order (grouped account pickers). */
+  accountTypes?: readonly OrderedAccountType[];
+  /** Profile “Group accounts by type” for account SelectField sheets. */
+  groupAccountsByType?: boolean;
   categories: Category[];
   subcategories: Subcategory[];
   paymentModes: PaymentMode[];
@@ -162,6 +167,8 @@ export function TransactionForm({
   initial,
   defaultAccountId = null,
   accounts,
+  accountTypes = [],
+  groupAccountsByType = false,
   categories,
   subcategories,
   paymentModes,
@@ -306,6 +313,8 @@ export function TransactionForm({
   } = useTransactionFormOptions({
     values,
     accounts,
+    accountTypes,
+    groupAccountsByType,
     categories,
     subcategories,
     paymentModes,

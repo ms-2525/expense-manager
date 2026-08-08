@@ -14,12 +14,14 @@ import type { Account } from './accounts';
 import type { AppDatabase } from './db';
 import { TX_ORDER } from './transactionTypes';
 
-/** One account’s signed line for Home period I/E/T aggregation. */
+/** One account’s signed line for Home period I/E/Inv/T aggregation. */
 export type AccountPeriodStatLine = {
   accountId: string;
   type: TransactionType;
   deltaMinor: number;
   transactionDate: string;
+  /** Live category investment flag (expense); false when missing / income / transfer. */
+  categoryIsInvestment: boolean;
 };
 
 export type HomeAccountMoneyData = {
@@ -44,7 +46,7 @@ type AccountMoneyNeeds = {
 export const TX_MONEY_SELECT = `
   SELECT id, transaction_date, transaction_time, sort_key, created_at,
          type, income_amount_minor, expense_amount_minor, transfer_amount_minor,
-         outflow_account_id, inflow_account_id, is_reconciled
+         outflow_account_id, inflow_account_id, category_id, is_reconciled
   FROM transactions
 `;
 
@@ -60,6 +62,7 @@ export type TxMoneyRow = {
   transfer_amount_minor: number;
   outflow_account_id: string | null;
   inflow_account_id: string | null;
+  category_id: string | null;
   is_reconciled: number;
 };
 
@@ -97,6 +100,7 @@ function aggregateAccountMoneyFromRows(
   rows: TxMoneyRow[],
   accounts: Account[],
   needs: AccountMoneyNeeds,
+  investmentByCategoryId: ReadonlyMap<string, boolean> = new Map(),
 ): HomeAccountMoneyData {
   const balancesById = new Map<string, number>();
   const periodStatLines: AccountPeriodStatLine[] = [];
@@ -120,6 +124,10 @@ function aggregateAccountMoneyFromRows(
 
   for (const row of rows) {
     const delta = moneyRowToDelta(row);
+    const categoryIsInvestment =
+      delta.type === 'expense' &&
+      row.category_id != null &&
+      investmentByCategoryId.get(row.category_id) === true;
     const seen = new Set<string>();
     for (const accountId of [delta.outflowAccountId, delta.inflowAccountId]) {
       if (!accountId || seen.has(accountId)) continue;
@@ -142,6 +150,7 @@ function aggregateAccountMoneyFromRows(
           type: delta.type,
           deltaMinor: signedDeltaForAccount(delta, accountId),
           transactionDate: delta.transactionDate,
+          categoryIsInvestment,
         });
       }
 
@@ -174,6 +183,27 @@ function aggregateAccountMoneyFromRows(
   };
 }
 
+async function loadInvestmentFlagsByCategoryId(
+  db: AppDatabase,
+  userId: string,
+  categoryIds: string[],
+): Promise<Map<string, boolean>> {
+  const map = new Map<string, boolean>();
+  const ids = [...new Set(categoryIds.filter(Boolean))];
+  if (ids.length === 0) return map;
+  const placeholders = ids.map(() => '?').join(', ');
+  const rows = await db.getAllAsync<{ id: string; is_investment: number }>(
+    `SELECT id, is_investment FROM categories
+     WHERE user_id = ? AND id IN (${placeholders})`,
+    userId,
+    ...ids,
+  );
+  for (const r of rows) {
+    map.set(r.id, r.is_investment === 1);
+  }
+  return map;
+}
+
 /**
  * Single SQLite read → current balances + period stat lines (Home).
  */
@@ -191,11 +221,23 @@ export async function listHomeAccountMoneyData(
     };
   }
   const rows = await loadUserMoneyRows(db, userId);
-  return aggregateAccountMoneyFromRows(rows, accounts, {
-    balances: true,
-    periodLines: true,
-    lastDates: true,
-  });
+  const investmentByCategoryId = await loadInvestmentFlagsByCategoryId(
+    db,
+    userId,
+    rows
+      .filter((r) => r.type === 'expense' && r.category_id)
+      .map((r) => r.category_id as string),
+  );
+  return aggregateAccountMoneyFromRows(
+    rows,
+    accounts,
+    {
+      balances: true,
+      periodLines: true,
+      lastDates: true,
+    },
+    investmentByCategoryId,
+  );
 }
 
 /**

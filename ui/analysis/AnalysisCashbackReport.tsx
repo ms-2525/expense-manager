@@ -1,5 +1,5 @@
 /**
- * Cashback report — total earn, % rollups, ranked txns.
+ * Cashback report — total net earn, % rollups, ranked txns with earn ₹.
  * Amounts from domain cashbackAmountMinor (rate on txn, not a stored ₹).
  * Rate totals key by % only (account-wise masters with the same % merge).
  */
@@ -8,11 +8,16 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import type { CashbackReport } from '@/domain/analysis';
 import {
+  formatIsoForDisplay,
+  type DateDisplayFormat,
+} from '@/domain/dates';
+import {
   formatMoneyMinor,
   formatPercentLabel,
   type AmountDisplayFormat,
 } from '@/domain/money';
-import type { DateDisplayFormat } from '@/domain/dates';
+import { EmptyState } from '@/ui/components/EmptyState';
+import { GlobalTransactionLedgerCard } from '@/ui/components/GlobalTransactionLedgerCard';
 import { MoneyText } from '@/ui/components/MoneyText';
 import { Subtext } from '@/ui/components/Subtext';
 import {
@@ -24,7 +29,7 @@ import {
   space,
 } from '@/ui/theme/tokens';
 
-import { AnalysisLedgerLineList } from './AnalysisLedgerLineList';
+import { analysisLineToLedgerCard } from './analysisLineToLedgerCard';
 import { AnalysisReportHeader } from './AnalysisReportHeader';
 import { analysisPanelStyles } from './analysisPanelStyles';
 
@@ -45,27 +50,28 @@ export function AnalysisCashbackReport({
   windowRangeLabel,
   onPressLine,
 }: Props) {
-  const lines = report.rows.map((r) => r.line);
   const totalText = formatMoneyMinor(
     report.totalCashbackMinor,
     currencySymbol,
     amountDisplayFormat,
   ).text;
-  const maxRateEarn = Math.max(
+  const maxRateMag = Math.max(
     1,
-    ...report.byRate.map((r) => r.cashbackMinor),
+    ...report.byRate.map((r) => Math.abs(r.cashbackMinor)),
   );
+  const rateShareDenom =
+    report.byRate.reduce((s, r) => s + Math.abs(r.cashbackMinor), 0) || 1;
   const barColor = moneyFlow.income.solid;
 
   return (
     <View style={analysisPanelStyles.reportBody}>
       <AnalysisReportHeader
         title="Cashback"
-        subtitle={`${windowRangeLabel} · rates on spends · largest earn first`}
+        subtitle={`${windowRangeLabel} · net earn on rates · largest |earn| first`}
       />
 
       <View style={styles.totalCard}>
-        <Text style={styles.totalLabel}>Total cashback</Text>
+        <Text style={styles.totalLabel}>Total cashback (net)</Text>
         <MoneyText
           minor={report.totalCashbackMinor}
           currencySymbol={currencySymbol}
@@ -77,7 +83,7 @@ export function AnalysisCashbackReport({
         <Text style={styles.totalMeta} numberOfLines={1}>
           {report.txnCount === 0
             ? 'No cashback in this window'
-            : `${report.txnCount} txn${report.txnCount !== 1 ? 's' : ''} · ${totalText} earn`}
+            : `${report.txnCount} txn${report.txnCount !== 1 ? 's' : ''} · ${totalText} net`}
         </Text>
       </View>
 
@@ -92,7 +98,10 @@ export function AnalysisCashbackReport({
             </Text>
             <View style={analysisPanelStyles.legendItem}>
               <View
-                style={[analysisPanelStyles.swatch, { backgroundColor: barColor }]}
+                style={[
+                  analysisPanelStyles.swatch,
+                  { backgroundColor: barColor },
+                ]}
               />
               <Text style={analysisPanelStyles.legendLabel}>Earn</Text>
             </View>
@@ -100,14 +109,11 @@ export function AnalysisCashbackReport({
           {report.byRate.map((rate, i) => {
             const barPct = Math.min(
               100,
-              (rate.cashbackMinor / maxRateEarn) * 100,
+              (Math.abs(rate.cashbackMinor) / maxRateMag) * 100,
             );
-            const sharePct =
-              report.totalCashbackMinor > 0
-                ? Math.round(
-                    (rate.cashbackMinor / report.totalCashbackMinor) * 100,
-                  )
-                : 0;
+            const sharePct = Math.round(
+              (Math.abs(rate.cashbackMinor) / rateShareDenom) * 100,
+            );
             return (
               <View
                 key={rate.percentBp}
@@ -131,7 +137,10 @@ export function AnalysisCashbackReport({
                     <View
                       style={[
                         styles.barFill,
-                        { width: `${barPct}%`, backgroundColor: barColor },
+                        {
+                          width: `${barPct}%`,
+                          backgroundColor: barColor,
+                        },
                       ]}
                     />
                   </View>
@@ -140,7 +149,7 @@ export function AnalysisCashbackReport({
                   minor={rate.cashbackMinor}
                   currencySymbol={currencySymbol}
                   amountDisplayFormat={amountDisplayFormat}
-                  size="sm"
+                  size="md"
                   numberOfLines={1}
                   style={styles.rateAmount}
                 />
@@ -150,18 +159,48 @@ export function AnalysisCashbackReport({
         </View>
       ) : null}
 
-      <AnalysisLedgerLineList
-        lines={lines}
-        currencySymbol={currencySymbol}
-        amountDisplayFormat={amountDisplayFormat}
-        dateDisplayFormat={dateDisplayFormat}
-        empty={{
-          icon: 'gift-outline',
-          title: 'No cashback',
-          body: 'No transactions with a cashback rate in this window. Set a rate on spends, or change the period / account.',
-        }}
-        onPressLine={(line) => onPressLine(line.transactionId)}
-      />
+      {report.rows.length === 0 ? (
+        <EmptyState
+          icon="gift-outline"
+          title="No cashback"
+          body="No transactions with a cashback rate in this window. Set a rate on spends, or change the period / account."
+        />
+      ) : (
+        <View style={styles.txnList}>
+          <Text style={styles.txnListHead}>
+            Transactions · earn shown first
+          </Text>
+          {report.rows.map((row) => (
+            <View key={row.line.transactionId} style={styles.txnBlock}>
+              <View style={styles.earnRow}>
+                <Text style={styles.earnLabel}>Earn</Text>
+                <MoneyText
+                  minor={row.cashbackMinor}
+                  currencySymbol={currencySymbol}
+                  amountDisplayFormat={amountDisplayFormat}
+                  size="md"
+                  numberOfLines={1}
+                  style={styles.earnAmt}
+                />
+                <Text style={styles.earnPct}>
+                  {formatPercentLabel(row.percentBp)}
+                </Text>
+              </View>
+              <GlobalTransactionLedgerCard
+                applyScreenInset={false}
+                item={analysisLineToLedgerCard(row.line)}
+                currencySymbol={currencySymbol}
+                amountDisplayFormat={amountDisplayFormat}
+                dateLabel={formatIsoForDisplay(
+                  row.line.transactionDate,
+                  dateDisplayFormat,
+                )}
+                onPress={() => onPressLine(row.line.transactionId)}
+              />
+            </View>
+          ))}
+        </View>
+      )}
     </View>
   );
 }
@@ -197,9 +236,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: space[8],
     paddingHorizontal: space[10],
-    paddingVertical: space[8],
-    borderBottomWidth: 1,
-    borderBottomColor: colors.stroke,
+    paddingTop: space[10],
+    paddingBottom: space[6],
   },
   headMeta: {
     flex: 1,
@@ -210,36 +248,32 @@ const styles = StyleSheet.create({
   rateRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space[10],
-    paddingVertical: space[10],
+    gap: space[8],
     paddingHorizontal: space[10],
+    paddingVertical: space[10],
   },
   rateRowBorder: {
     borderBottomWidth: 1,
     borderBottomColor: colors.stroke,
   },
   pos: {
-    width: 22,
     fontFamily: fonts.bold,
     fontSize: fontSize.sm,
     color: colors.textMuted,
-    textAlign: 'center',
+    width: 18,
   },
-  rateMeta: {
-    flex: 1,
-    minWidth: 0,
-  },
+  rateMeta: { flex: 1, minWidth: 0, gap: space[4] },
   nameRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: space[6],
+    gap: space[8],
   },
   rateName: {
-    flex: 1,
     fontFamily: fonts.bold,
-    fontSize: fontSize.base,
+    fontSize: fontSize.md,
     color: colors.textPrimary,
+    flex: 1,
   },
   share: {
     fontFamily: fonts.semibold,
@@ -247,20 +281,45 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
   },
   barTrack: {
-    height: 4,
+    height: 6,
     borderRadius: radii.pill,
     backgroundColor: colors.stroke,
     overflow: 'hidden',
-    marginTop: space[4],
   },
   barFill: {
     height: '100%',
     borderRadius: radii.pill,
-    minWidth: 2,
   },
   rateAmount: {
     color: moneyFlow.income.solid,
-    fontFamily: fonts.semibold,
-    maxWidth: 96,
+  },
+  txnList: { gap: space[10] },
+  txnListHead: {
+    fontFamily: fonts.bold,
+    fontSize: fontSize.xs,
+    color: colors.textMuted,
+    textTransform: 'uppercase',
+    letterSpacing: 0.3,
+  },
+  txnBlock: { gap: space[4] },
+  earnRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[6],
+    paddingHorizontal: space[4],
+  },
+  earnLabel: {
+    fontFamily: fonts.bold,
+    fontSize: fontSize.xs,
+    color: colors.textMuted,
+    textTransform: 'uppercase',
+  },
+  earnAmt: {
+    color: moneyFlow.income.solid,
+  },
+  earnPct: {
+    fontFamily: fonts.medium,
+    fontSize: fontSize.xs,
+    color: colors.textSecondary,
   },
 });

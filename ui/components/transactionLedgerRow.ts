@@ -11,6 +11,11 @@ export type LedgerRowPresentation = {
   type: TransactionType;
   categoryName?: string | null;
   subcategoryName?: string | null;
+  /**
+   * Live category flag (expense only). When true, kind tag shows Investment
+   * instead of Expense — presentation only; stored type stays expense.
+   */
+  categoryIsInvestment?: boolean;
   payeeName?: string | null;
   paymentModeName?: string | null;
   cashbackPercentBp?: number | null;
@@ -32,11 +37,17 @@ export type LedgerPill = {
 /** Max tag chips before a +N overflow pill (keeps cards readable). */
 export const MAX_LEDGER_TAG_PILLS = 2;
 
+/**
+ * Kind tag on ledger cards.
+ * Expense + investment category → "Investment" (reporting chrome only).
+ */
 export function ledgerKindLabel(
   type: TransactionType,
-): 'Expense' | 'Income' | 'Transfer' {
+  categoryIsInvestment?: boolean | null,
+): 'Expense' | 'Income' | 'Transfer' | 'Investment' {
   if (type === 'income') return 'Income';
   if (type === 'transfer') return 'Transfer';
+  if (type === 'expense' && categoryIsInvestment === true) return 'Investment';
   return 'Expense';
 }
 

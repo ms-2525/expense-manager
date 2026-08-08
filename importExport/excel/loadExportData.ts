@@ -153,6 +153,7 @@ export async function loadExportData(
       name: c.name,
       kind: c.kind,
       icon: c.icon,
+      isInvestment: c.isInvestment,
     })),
     subcategories: isGlobalSub
       ? subcategories

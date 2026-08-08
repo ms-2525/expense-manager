@@ -4,7 +4,7 @@
 
 **Blocked by:** 03 — Home Investment 2×2; 04 — Analysis Investment flow; 05 — Form Inv badge; 06 — Excel + full backup.
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Parent design:** design spec quality stories + full locks table  
 **Code standard:** `/clean-maintainable-code` + `AGENTS.md` (mandatory).
@@ -41,12 +41,22 @@
 
 ### Acceptance criteria
 
-- [ ] IMPLEMENTATION.md updated for shipped behaviour
-- [ ] Full audit checklist completed; defects fixed or explicitly listed with follow-ups
-- [ ] `npm test` and `npm run typecheck` green
-- [ ] **Milestone audit — logic:** Entire checklist above signed off
-- [ ] **Milestone audit — UI:** Entire UI checklist above signed off
-- [ ] Brief “how to demo for the owner” (5 steps) written at bottom of this file or in IMPLEMENTATION
+- [x] IMPLEMENTATION.md updated for shipped behaviour
+- [x] Full audit checklist completed; defects fixed or explicitly listed with follow-ups
+- [x] `npm test` and `npm run typecheck` green
+- [x] **Milestone audit — logic:** Entire checklist above signed off
+- [x] **Milestone audit — UI:** Entire UI checklist above signed off
+- [x] Brief “how to demo for the owner” (5 steps) written at bottom of this file or in IMPLEMENTATION
+
+### How to demo (owner — 5 steps)
+
+1. **Settings → Categories → +** create “SIP” (Expense) → turn **Investment** on → Save. List shows orange **Investment** badge.
+2. **Add transaction** (Expense) → category **SIP** shows trailing **Inv** → save amount.
+3. **Home** → swipe period-flow summary: amount under **Investment** (not Expense). Account card same 2×2.
+4. **Analysis → Categories** (or any flow report) → chip **Investment** shows SIP spend; **Expense** excludes it.
+5. Optional: Excel masters export has Investment Yes/No; full backup restore of older file keeps flag off without crash.
+
+**Restore point:** git tag `pre-investment-categories`.
 
 ### Done means
 

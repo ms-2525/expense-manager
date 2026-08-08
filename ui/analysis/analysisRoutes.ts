@@ -69,7 +69,13 @@ export function analysisScopeFromParams(
   ) {
     out.grain = grain;
   }
-  if (flow === 'expense' || flow === 'income' || flow === 'transfer') {
+  // Presentation flows include investment (expense + category flag) — not only stored types.
+  if (
+    flow === 'expense' ||
+    flow === 'income' ||
+    flow === 'transfer' ||
+    flow === 'investment'
+  ) {
     out.flow = flow;
   }
   if (periodCountRaw != null && periodCountRaw !== '') {

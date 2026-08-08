@@ -167,6 +167,8 @@ export default function NewTransactionScreen() {
 
   const {
     accounts,
+    accountTypes,
+    groupAccountsByType,
     categories,
     subcategories,
     paymentModes,
@@ -468,6 +470,8 @@ export default function NewTransactionScreen() {
           isCopy || isCatchUpEdit || isSmsAdd ? null : (accountId ?? null)
         }
         accounts={accounts}
+        accountTypes={accountTypes}
+        groupAccountsByType={groupAccountsByType}
         categories={categories}
         subcategories={subcategories}
         paymentModes={paymentModes}

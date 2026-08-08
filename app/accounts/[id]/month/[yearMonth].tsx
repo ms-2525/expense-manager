@@ -98,6 +98,7 @@ export default function AccountMonthLedgerScreen() {
       lastTxnReconciled={monthLastTxn?.isReconciled === true}
       hasNotes={hasNotes}
       onNotesPress={openNotes}
+      searchYearMonth={yearMonth}
     />
   );
 }

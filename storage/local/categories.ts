@@ -14,6 +14,8 @@ import {
 import {
   assertCanDeleteCategory,
   assertCanEditCategory,
+  assertInvestmentCategoryWrite,
+  normalizeCategoryInvestmentFlag,
   type CategoryKind,
   SYSTEM_CATEGORY_NAME,
   SYSTEM_OTHERS_ICON,
@@ -21,10 +23,23 @@ import {
 
 import { runDbWrite, withDbTransaction, type AppDatabase } from './dbWrite';
 import { buildDenseSortOrderUpdate } from './denseSortUpdate';
+import { clearAccountLedgerMemoryCache } from './accountLedgerMemoryCache';
+import { invalidateGlobalRecentPaintCache } from './globalRecentPaintCache';
+import { invalidateHomeMoneyPaintCache } from './homeMoneyPaintCache';
 import { newId, nowIso } from './ids';
 import { masterListWhere, type MasterListOpts } from './masterListWhere';
 import { normalizeMasterIcon } from './normalizeMasterIcon';
+import { bumpPaintEpoch } from './paintEpoch';
 import { isUniqueConstraintError } from './sqliteErrors';
+
+/** Flag change rebuckets Home + list kind tags (Inv) without rewriting txs. */
+function invalidatePaintsForInvestmentFlagChange(userId: string): void {
+  bumpPaintEpoch();
+  invalidateHomeMoneyPaintCache(userId);
+  invalidateGlobalRecentPaintCache(userId);
+  // All account ledgers may show Inv kind tags for this category.
+  clearAccountLedgerMemoryCache();
+}
 
 export type Category = {
   id: string;
@@ -33,6 +48,8 @@ export type Category = {
   kind: CategoryKind;
   accountId: string | null;
   isSystem: boolean;
+  /** Expense-only reporting flag; never true for income / system Others. */
+  isInvestment: boolean;
   icon: string | null;
   sortOrder: number;
 };
@@ -44,9 +61,13 @@ type DbRow = {
   kind: CategoryKind;
   account_id: string | null;
   is_system: number;
+  is_investment: number;
   icon: string | null;
   sort_order: number;
 };
+
+const CATEGORY_SELECT =
+  'id, user_id, name, kind, account_id, is_system, is_investment, icon, sort_order';
 
 function mapRow(row: DbRow): Category {
   return {
@@ -56,6 +77,7 @@ function mapRow(row: DbRow): Category {
     kind: row.kind,
     accountId: row.account_id,
     isSystem: row.is_system === 1,
+    isInvestment: row.is_investment === 1,
     icon: row.icon,
     sortOrder: row.sort_order,
   };
@@ -70,6 +92,8 @@ export const categoryInputSchema = z.object({
   kind: z.enum(['income', 'expense']),
   /** Raw icon input; storage write normalizes to one grapheme or null. */
   icon: z.string().trim().max(40).nullable().optional(),
+  /** Expense categories only; ignored/false for income. */
+  isInvestment: z.boolean().optional(),
 });
 
 export type CategoryInput = z.input<typeof categoryInputSchema>;
@@ -97,7 +121,7 @@ export async function listCategories(
 ): Promise<Category[]> {
   const where = listWhereSql(opts);
   const rows = await db.getAllAsync<DbRow>(
-    `SELECT id, user_id, name, kind, account_id, is_system, icon, sort_order
+    `SELECT ${CATEGORY_SELECT}
      FROM categories
      WHERE ${where.sql}
      ORDER BY sort_order ASC, lower(name) ASC`,
@@ -113,7 +137,7 @@ export async function getCategory(
   id: string,
 ): Promise<Category | null> {
   const row = await db.getFirstAsync<DbRow>(
-    `SELECT id, user_id, name, kind, account_id, is_system, icon, sort_order
+    `SELECT ${CATEGORY_SELECT}
      FROM categories
      WHERE user_id = ? AND id = ?`,
     userId,
@@ -133,7 +157,7 @@ export async function getOthersCategory(
     opts?.accountId != null && opts.accountId !== '' ? opts.accountId : null;
   if (accountId) {
     const row = await db.getFirstAsync<DbRow>(
-      `SELECT id, user_id, name, kind, account_id, is_system, icon, sort_order
+      `SELECT ${CATEGORY_SELECT}
        FROM categories
        WHERE user_id = ? AND kind = ? AND is_system = 1 AND name = ?
          AND account_id = ?`,
@@ -145,7 +169,7 @@ export async function getOthersCategory(
     return row ? mapRow(row) : null;
   }
   const row = await db.getFirstAsync<DbRow>(
-    `SELECT id, user_id, name, kind, account_id, is_system, icon, sort_order
+    `SELECT ${CATEGORY_SELECT}
      FROM categories
      WHERE user_id = ? AND kind = ? AND is_system = 1 AND name = ?
        AND account_id IS NULL`,
@@ -164,6 +188,16 @@ export async function createCategory(
 ): Promise<Category> {
   const parsed = categoryInputSchema.parse(input);
   const icon = normalizeMasterIcon(parsed.icon);
+  const isInvestment = normalizeCategoryInvestmentFlag(
+    parsed.kind,
+    parsed.isInvestment,
+  );
+  assertInvestmentCategoryWrite({
+    kind: parsed.kind,
+    isInvestment,
+    name: parsed.name,
+    isSystem: false,
+  });
   const accountId =
     opts?.accountId != null && opts.accountId !== '' ? opts.accountId : null;
   const siblings = await listCategories(db, userId, {
@@ -178,14 +212,15 @@ export async function createCategory(
     await runDbWrite(async () => {
       await db.runAsync(
         `INSERT INTO categories (
-          id, user_id, name, kind, account_id, is_system, icon, sort_order,
+          id, user_id, name, kind, account_id, is_system, is_investment, icon, sort_order,
           created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?, ?)`,
+        ) VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)`,
         id,
         userId,
         parsed.name,
         parsed.kind,
         accountId,
+        isInvestment ? 1 : 0,
         icon,
         sortOrder,
         now,
@@ -201,6 +236,10 @@ export async function createCategory(
 
   const created = await getCategory(db, userId, id);
   if (!created) throw new Error('Category was not saved. Please try again.');
+  // Investment flag affects Home period-flow + list kind tags (F1).
+  if (created.isInvestment) {
+    invalidatePaintsForInvestmentFlagChange(userId);
+  }
   return created;
 }
 
@@ -233,9 +272,9 @@ export async function ensureSystemOthersForAccount(
     const sortOrder = nextSortOrder(siblings.map((c) => c.sortOrder));
     await db.runAsync(
       `INSERT INTO categories (
-        id, user_id, name, kind, account_id, is_system, icon, sort_order,
+        id, user_id, name, kind, account_id, is_system, is_investment, icon, sort_order,
         created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, 1, 0, ?, ?, ?, ?)`,
       newId(),
       userId,
       SYSTEM_CATEGORY_NAME,
@@ -263,19 +302,43 @@ export async function updateCategory(
     name: input.name ?? existing.name,
     kind: input.kind ?? existing.kind,
     icon: input.icon !== undefined ? input.icon : existing.icon,
+    isInvestment:
+      input.isInvestment !== undefined
+        ? input.isInvestment
+        : existing.isInvestment,
   });
   const icon = normalizeMasterIcon(merged.icon);
+  // K2: do not silent-clear — reject income + investment before normalize.
+  if (merged.kind === 'income' && merged.isInvestment === true) {
+    assertInvestmentCategoryWrite({
+      kind: 'income',
+      isInvestment: true,
+      name: merged.name,
+      isSystem: false,
+    });
+  }
+  const isInvestment = normalizeCategoryInvestmentFlag(
+    merged.kind,
+    merged.isInvestment,
+  );
+  assertInvestmentCategoryWrite({
+    kind: merged.kind,
+    isInvestment,
+    name: merged.name,
+    isSystem: false,
+  });
   const now = nowIso();
 
   try {
     await runDbWrite(async () => {
       await db.runAsync(
         `UPDATE categories
-         SET name = ?, kind = ?, icon = ?, updated_at = ?
+         SET name = ?, kind = ?, icon = ?, is_investment = ?, updated_at = ?
          WHERE user_id = ? AND id = ?`,
         merged.name,
         merged.kind,
         icon,
+        isInvestment ? 1 : 0,
         now,
         userId,
         id,
@@ -290,6 +353,10 @@ export async function updateCategory(
 
   const updated = await getCategory(db, userId, id);
   if (!updated) throw new Error('Category was not updated. Please try again.');
+  // Flag toggle rebuckets Home + list Inv tags without rewriting txs (F1).
+  if (existing.isInvestment !== updated.isInvestment) {
+    invalidatePaintsForInvestmentFlagChange(userId);
+  }
   return updated;
 }
 
@@ -434,6 +501,10 @@ export async function deleteCategory(
       );
     });
   });
+  // Reassign to Others may move investment spends back to lifestyle expense.
+  if (existing.isInvestment) {
+    invalidatePaintsForInvestmentFlagChange(userId);
+  }
 }
 
 export async function reorderCategories(
@@ -522,9 +593,9 @@ export async function ensureSystemOthersCategories(
     const sortOrder = nextSortOrder(siblings.map((c) => c.sortOrder));
     await db.runAsync(
       `INSERT INTO categories (
-        id, user_id, name, kind, account_id, is_system, icon, sort_order,
+        id, user_id, name, kind, account_id, is_system, is_investment, icon, sort_order,
         created_at, updated_at
-      ) VALUES (?, ?, ?, ?, NULL, 1, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, NULL, 1, 0, ?, ?, ?, ?)`,
       newId(),
       userId,
       SYSTEM_CATEGORY_NAME,

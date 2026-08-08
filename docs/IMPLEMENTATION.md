@@ -38,15 +38,16 @@ Legend: **Shipped** = usable in app · **Partial** = UI or domain only · **Stub
 | List order A→Z / Z→A / drag | **Shipped** | Accounts, types, all master lists (subs within parent). **A→Z = same path as drag:** domain plan → paint immediately → dense `reorder` (not a separate “wait on DB then re-list” path) |
 | Display date / amount formats | **Shipped** | Detail screens; auto-save on tap; load failure + Retry; save rolls back |
 | Settings IA (groups → tiles) | **Shipped** | Data (blue) / Display (orange) / Masters (green) / **Intelligence** (purple) / **Security** (pink). Intelligence: **Recurring** + **SMS Helper** (Android). Security: **App PIN**. Backup & Restore under Data. |
-| Masters: categories + subs | **Shipped** | Global **or Account-wise** (scope switch); Others protected; **emoji** icons; subs **grouped by parent** |
+| Masters: categories + subs | **Shipped** | Global **or Account-wise** (scope switch); Others protected; **emoji** icons; subs **grouped by parent**; expense categories can mark **Investment** (`is_investment`, reporting only) |
 | Masters: modes / tags / payees | **Shipped** | Global **or Account-wise**; modes/payees emoji; tags name-only (**UI `#` prefix**, DB bare name); empty tags/payees until user adds |
 | Masters: cashback rates | **Shipped** | Global **or Account-wise**; `percent_bp` identity; starters 1–5%; txs store number not FK; chips + free type on form; live cashback ₹ |
 | Unified emoji icons | **Shipped** | Pure normalize in `domain/masters` (`normalizeMasterEmoji`); picker presets in `ui/emoji/masterEmoji`; **storage write** via `normalizeMasterIcon` → domain |
 | Shared manage-list chrome | **Shipped** | `ManageListToolbar`, `ManageSortableList` (gradient rows: custom vs system), `useManageSortableList` (inject `getSortKey` / optional partition + `reorder`), `useReorderWriteChain`, `MasterEditorModal`, `SimpleMasterManageScreen` (tags/payees/modes/cashback rates) |
 | Starter seeds | **Shipped** | Categories + payment modes (emoji) + cashback rates 1–5% + system Others/types |
-| Home overview + account cards | **Shipped** | Period dropdown + `<>` steppers; real I/E/T stats; period remembered on profile |
+| Home overview + account cards | **Shipped** | Period dropdown + `<>` steppers; period-flow **2×2** Expense · Investment / Income · Transfer (shared reporting SSOT); period remembered on profile |
+| Transaction list kind tag | **Shipped** | Shared ledger card kind line shows **Investment** (orange) for expense + investment-category flag; stored type remains expense; Global / account ledger / search / analysis drill use the same card |
 | Transactions tab (global recent) | **Shipped** | Tab **Home · Transactions · Analysis · Cards · Settings**; ledger-style rows with account context |
-| Analysis tab (reports hub) | **Shipped** | Hub overview + report gallery; stack routes `/analysis/report/[reportId]`, `/analysis/all-categories`, `/analysis/account/[accountId]`; pure aggregation in `domain/analysis` + `ui/analysis/*` |
+| Analysis tab (reports hub) | **Shipped** | Hub overview + report gallery; stack routes `/analysis/report/[reportId]`, `/analysis/all-categories`, `/analysis/account/[accountId]`; pure aggregation in `domain/analysis` + `ui/analysis/*`; flow chip **Expense · Investment · Income · Transfer** (presentation only; no dedicated Investment report tile) |
 | Cards tab (credit-card status) | **Shipped** | Viz-only hub + statement detail; pure domain `buildCreditCardStatus`; open + 12 closed; FIFO/CF; incomplete badge; archive collapsed |
 | Currency + FY settings | **Shipped** | Editable currency symbol/code; FY start month (drives Current financial year) |
 | Home / global search entry | **Shipped** | Full-screen `/transactions/search` — fuzzy notes+T-id + full filter sheet |
@@ -55,7 +56,7 @@ Legend: **Shipped** = usable in app · **Partial** = UI or domain only · **Stub
 | SMS Helper (Android) | **Shipped** | `PRD/PRD.md` §29 — §5.20; three sync paths; live `expo-notifications`; inbox ↻ dialog; Settings header **OS permissions** popup (SMS read · Notifications · Battery unrestricted) |
 | SMS autofill (learn labels) | **Shipped** | Discardable `features/smsAutofill` — learns category/subcategory/payee from SMS-linked saves; Settings → SMS Helper toggles + relearn/clear; not in full backup (relearn after restore). See feature README. |
 | Recurring | **Shipped** | `domain/recurring` schedule + candidates; Settings → Intelligence → Recurring CRUD/pause/stop; catch-up full-screen **`/recurring-catch-up`** (Accept/Edit/Cancel, Accept all/Cancel all, Close=defer); posts `status=recurring` + template id; freemium stub (ticket 12). No “from existing tx” in Phase A. |
-| Excel import/export | **Shipped** | Hub: Import transactions · **Import masters** · Export; import-only template (no Accounts / no export-only cols); Transactions import; masters create-missing; export §14.4.1 + Include masters (**Accounts** export-only + six masters). **PRD:** §14. Name: **Expense Manager** only. |
+| Excel import/export | **Shipped** | Hub: Import transactions · **Import masters** · Export; import-only template (no Accounts / no export-only cols); Transactions import; masters create-missing; export §14.4.1 + Include masters (**Accounts** export-only + six masters). Categories masters include **Investment** Yes/No (income + Yes fails validation). **PRD:** §14. Name: **Expense Manager** only. |
 | Master Global/Account-wise scope | **Shipped** | Settings → **Master scope** (**five** toggles: categories & subcategories share one). Conversions clone/merge + re-point FKs (cashback no tx rewrite). **Option A:** Account-wise manage = tile → choose account → list; form resolves by §12.8 owner account; gears deep-link with `accountId` when known |
 | Full app backup / restore | **Shipped** | `.embackup` create/share + restore replace; metadata only for attachment files (bytes via Attachments zip) |
 | Transaction file attachments | **Shipped** | Form strip + fullscreen + detail + missing state; zip backup/restore; All attachments index — `PRD/PRD.md` §30 |
@@ -377,7 +378,7 @@ Shared pieces: `ManageListToolbar`, `ManageSortableList`, `useManageSortableList
 | `AmountCalculator` | Full-screen keypad: digits, `.`, + − × ÷, ±, C, ⌫, =; **green ✓** commits; **red ✕** discards; ÷0 blocks confirm |
 | `MultiSelectPillRow` | Tags: compact +Choose pill + chips on strip + sheet (order = `sort_order`; no typing) |
 | `DateField` | Type date in display format **or** open calendar sheet; storage always ISO; optional weekday in display |
-| `SelectField` | Bottom sheet single-select; optional **None**; search when many; badges (e.g. CC ✓) |
+| `SelectField` | Bottom sheet single-select; optional **None**; search when many; badges (e.g. CC ✓); optional **section headers** (`sectionHeader` on options — e.g. account type). Headers hidden while searching (flat matches) |
 | `Toggle` | Animated on/off (soft blue track when on) |
 | `EmojiIconField` | One grapheme; well preview; red ×; 30 quick picks; normalize via `normalizeMasterEmoji` |
 
@@ -473,18 +474,18 @@ Centre label uses profile date display format for concrete dates (e.g. day `01-0
 
 **Account balances (domain)** = **current** running balance (not period-end). Credit-card domain sign = **positive outstanding** (§9.3).  
 **Account balances (Home/list display)** = `accountBalanceDisplayMinor(balance, isCreditCard)` — **flips card outstanding** so debt shows as **− amount / red**, not green wealth.  
-**Period I/E/T** on each card = real sums/counts for the selected window (`aggregatePeriodStatsByAccount` + `listAccountPeriodStatLines`). Home money load = one SQLite pass via `listHomeAccountMoneyData`.
+**Period Expense · Investment · Income · Transfer** on each card = form-signed sums/counts for the selected window via shared SSOT (`summarizeAccountPeriodFlowInWindow` + `domain/money/reportingFlow`; period lines carry live `categoryIsInvestment`). Home money load = one SQLite pass via `listHomeAccountMoneyData` (joins category investment flags).
 
 #### Summary widgets (only if ≥1 account)
 
-Horizontal pages, **2 widgets per page**, swipe + dots.
+Horizontal pages, swipe + dots.
 
-One **full-width card per swipe page** (3 stats in a row):
+One **full-width card per swipe page** (balances: 3 stats in a row; period flow: compact **2×2**):
 
 | Page | Stats | Notes |
 |------|--------|--------|
 | 1 · Balances | **Balance** · **Outstanding** · **Net** | **As of selected period end** (opening + all signed deltas with date ≤ window end; all_time = full history). Display-signed (`accountBalanceDisplayMinor`). **Balance** = accounts with display > 0 + account count. **Outstanding** = display < 0 + account count. **Net** = all accounts + **total account count** (incl. zeros). Zero balance → neither Balance nor Outstanding count. |
-| 2 · Period flow | **Income** · **Expense** · **Transfer** | Selected Home period only (date in window); amount + `N txn(s)`; transfer undoubled (÷2 for two-sided lines) |
+| 2 · Period flow | **Expense** · **Investment** / **Income** · **Transfer** (compact 2×2) | Selected Home period only; amount + `N txn(s)`; investment = expense txs whose category has `is_investment`; lifestyle Expense excludes those; transfer undoubled (÷2 for two-sided lines). Shared pure fold: `domain/money/reportingFlow` |
 
 Both pages recompute from pure helpers (`summarizeBalancePolarityAsOfPeriodEnd`, `summarizePeriodFlowInWindow`) whenever `periodKey` / `periodWindow` changes. **Period control picks are never overwritten** by a slow first load or focus refresh (`periodTouchedRef`). Page 2 Income/Expense/Transfer uses the **full window** (start + end). Page 1 Balance/Outstanding/Net is **as of period end** (step to a past day/month to see stock change; Day vs All time can match if all txs are on/before today). Pages use **measured ScrollView width**.
 
@@ -599,13 +600,14 @@ Shared full-screen search for **Home**, **Transactions tab**, **account ledger**
 | Search field | **Notes + T-id only** — case-insensitive **fuzzy subsequence** (`matchesTransactionNotesOrDisplayId`) |
 | Filter button | Opens sheet; badge = count of active filter **groups** |
 | Active chips | Under search bar after Apply; ✕ removes one constraint immediately |
-| Filter sheet | Type · Time frame · Account · Category · Subcategory · Payee · Payment mode · Amount min~max · Link (Has/No) · Reconciled Marked (Reco Tag ✓/✕). Per-section ✕ · Clear all · Cancel · Apply |
+| Filter sheet | Type (**Expense · Investment · Income · Transfer**) · Time frame · Account · Category · Subcategory · Payee · Payment mode · Amount min~max · Link (Has/No) · Reconciled Marked (Reco Tag ✓/✕) · Attachment · Source. Per-section ✕ · Clear all · Cancel · Apply. **Investment** chip = expense + live category `is_investment` (same split as Home/Analysis); Expense chip excludes investment |
 | Account filter | **Always shown**. Ledger opens with that account **pre-selected** (changeable). Home/Transactions: none pre-selected |
+| Time frame | Account **month** ledger search also pre-selects that civil month (start/end of month). Months hub / recent: account only. Changeable like account. |
 | Link filter | **Has link** matches **either end** of a link (A→B shows both A and B) |
 | Results | Ledger-style rows (pool ~400 recent) |
 | Tap (browse) | → transaction detail |
 | Tap (`mode=link`) | Sets link on form via pick bridge + back (form draft preserved) |
-| Params | `accountId` (pre-select) · `mode=link` · `excludeId` (hide self when editing) |
+| Params | `accountId` (pre-select) · `yearMonth` (`YYYY-MM` → Time frame) · `mode=link` · `excludeId` (hide self when editing) |
 | Close | Back |
 
 ---
@@ -910,7 +912,7 @@ A→Z / drag / create respect current filter for list + sort scope.
 
 #### Row
 
-Emoji · Name · kind chip · system badge if Others · subcategory count · open subcategories affordance.
+Emoji · Name · kind chip · **Investment** badge when flagged (orange) · system badge if Others · subcategory count · open subcategories affordance.
 
 #### Create / edit (`MasterEditorModal`)
 
@@ -919,6 +921,7 @@ Emoji · Name · kind chip · system badge if Others · subcategory count · ope
 | Name | Required; unique per kind (global) |
 | Kind | SelectField Expense / Income (create defaults from filter) |
 | Icon | **`EmojiIconField`** (single emoji), optional |
+| Investment | Toggle on **expense** only (hidden for income). Marks category for Home/Analysis **reporting** split; transactions stay **expense** type. System **Others** cannot be investment. Turn off before changing kind to Income (K2). |
 
 #### System Others
 
@@ -928,6 +931,7 @@ Emoji · Name · kind chip · system badge if Others · subcategory count · ope
 | Edit | No — notice explaining catch-all |
 | Delete | No |
 | Add subcategories | No (blocked on sub screen too) |
+| Mark Investment | No |
 
 Two system rows: **Others** expense + **Others** income.
 
@@ -1028,13 +1032,13 @@ Switch: **By month | Recent** chips under the account header.
 | Nav title | Account name (month list) · month label (`MMMM yyyy`) · “Recent” |
 | Search | Header **search** icon → `/transactions/search?accountId=` (account pre-selected) |
 | **Recent only** | **Date range** of all **currently loaded** rows (min–max `transaction_date`, profile date format). **No** period Exp/Inc/Xfer/NET on Recent header |
-| Month detail | Exp / Inc / Xfer / **NET** for that month (+ counts); **Months** control returns to list |
-| Month list row | Month label + Exp / Inc / Xfer / NET with **count next to each amount**; **NET count = all txs in month** |
+| Month detail | Day headers show Net; month hub stack is Exp / Inv / Inc / Trf / Net (+ counts) |
+| Month list row | Month label + **Exp / Inv / Inc / Trf / Net** with **count next to each amount**; **NET count = all txs in month** |
 
 #### Totals math (T1)
 
-- Domain: `domain/money/ledgerPeriodStats.ts` — sums **signed account `deltaMinor`** by type.
-- **Expense / Income / Transfer(net) / NET**; NET = sum of all deltas in the window; NET count = all txs.
+- Domain: `domain/money/ledgerPeriodStats.ts` — sums **signed account `deltaMinor`** by type; **Inv** = expense + live category `is_investment` (same `classifyReportingFlow` as Home/Analysis); lifestyle **Exp** excludes those.
+- **Expense / Investment / Income / Transfer(net) / NET**; NET = sum of all deltas in the window; NET count = all txs.
 - **Day headers** (month + Recent): date **same row** as Exp/Inc/Xfer/NET + counts.
 - **Recent day totals (D3):** always from **full calendar day** in account history (not only loaded rows). List may show a subset of that day until Load more.
 
@@ -1273,10 +1277,10 @@ Used by **New + Edit** transaction (one form — no layout fork). **Detail** mir
 | **Type chips** | Expense / Income / Transfer | | | **Above hero**; fixed position; clears category when type family changes |
 | **Hero · Amount** | Calculator (signed OK) | Calculator (signed OK) | Calculator **> 0** on save | Single compact row title+value+calc; full-row opens calculator |
 | **Hero · Date \| Time** | DateField + TimeField sheets | same | same | Side by side (date ~1.45 flex); icon + value same row; ISO storage; closed display via `formatIsoForDisplay` (profile format + ` · Day`) |
-| **Hero · Account** | Required (outflow) | Required (inflow) | Required (outflow) | Emoji + name wrap; chevron Add/Edit; gear → Settings Accounts; full-row opens picker |
-| **Hero · To account** | — | — | Required (inflow) | Same chrome as Account; transfer only |
+| **Hero · Account** | Required (outflow) | Required (inflow) | Required (outflow) | Emoji + name wrap; chevron Add/Edit; gear → Settings Accounts; full-row opens picker. When **Group accounts by type** is on, sheet shows simple type section headers (Settings type order; accounts in Settings list order within type). Search flattens matches. Same helper: `buildAccountSelectOptions` (forms, recurring, analysis account chip). |
+| **Hero · To account** | — | — | Required (inflow) | Same chrome as Account; transfer only; To list excludes From; same type grouping when preference on |
 | **Body · Category · Sub** | **Category · Subcategory** | **Category · Subcategory** | **From · To** | One group well; pair chrome; two stacked SelectFields; gear on pair title |
-| ↳ pair row 1 | Category (required on save) | Category | **From** = disabled mirror of Account | Placeholders: Category / From |
+| ↳ pair row 1 | Category (required on save) | Category | **From** = disabled mirror of Account | Placeholders: Category / From. Expense + investment category → compact **Inv** pill on closed SelectField + sheet rows (Add/Edit + read-only detail) |
 | ↳ pair row 2 | Subcategory optional | Subcategory optional | **To** editable; options **exclude** From | Sub disabled when no category; To ≠ From on save |
 | **Body · Remarks** | Auto-grow notes | Auto-grow notes | Auto-grow notes | Own group; one-line floor then grow with content (max 8 lines then scroll) |
 | **Body · Payment mode** | Optional | Optional | Optional | Group with Payee + Tags; SelectField + gear |
@@ -1345,7 +1349,7 @@ Save honesty: success only after SQLite confirms. Pure `buildTransactionInput` b
 | **TextField** | `ui/components/TextField.tsx` | props `label` / `hint` | ✅ gap = `FieldLabel` only |
 | **AmountField** | `ui/components/AmountField.tsx` | props `label` / `hint` | ✅ |
 | **DateField** | `ui/components/DateField.tsx` | props `label` / `hint` | ✅ |
-| **SelectField** | `ui/components/SelectField.tsx` | props `label` / `hint` / optional gear | ✅; `hideLabel` + `embedded` + `dense` for pair box rows |
+| **SelectField** | `ui/components/SelectField.tsx` | props `label` / `hint` / optional gear | ✅; `hideLabel` + `embedded` + `dense` for pair box rows; optional `sectionHeader` on options |
 | **MultiSelectPillRow** | `ui/components/MultiSelectPillRow.tsx` | props `label` + optional gear | ✅ +Choose pill strip + chips (ticket 05a) |
 | **EmojiIconField** | `ui/components/EmojiIconField.tsx` | fixed `Icon (any emoji)` | ✅ label outside `controlBlock` so wrap/picker `gap` does not stack |
 | **MasterEditorModal Name** | `ui/components/MasterEditorModal.tsx` | fixed `Name` | ✅ label + input wrapped; body `gap` is field-to-field only |

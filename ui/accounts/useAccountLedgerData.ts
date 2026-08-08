@@ -273,6 +273,7 @@ export function useAccountLedgerData(accountId: string | undefined) {
           transactionDate: l.transactionDate,
           type: l.type,
           deltaMinor: l.deltaMinor,
+          categoryIsInvestment: l.categoryIsInvestment,
         })),
       ),
     [allLinesChrono],
@@ -284,6 +285,7 @@ export function useAccountLedgerData(accountId: string | undefined) {
         transactionDate: l.transactionDate,
         type: l.type,
         deltaMinor: l.deltaMinor,
+        categoryIsInvestment: l.categoryIsInvestment,
       })),
     );
     const closingByMonth = new Map<string, number>();

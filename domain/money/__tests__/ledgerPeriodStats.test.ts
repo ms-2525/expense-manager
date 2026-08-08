@@ -22,19 +22,48 @@ describe('ledgerPeriodStats', () => {
     expect(t.incomeCount).toBe(1);
     expect(t.expenseMinor).toBe(-2_500);
     expect(t.expenseCount).toBe(2);
+    expect(t.investmentMinor).toBe(0);
+    expect(t.investmentCount).toBe(0);
     expect(t.transferMinor).toBe(-5_000);
     expect(t.transferCount).toBe(1);
     expect(t.netMinor).toBe(2_500);
     expect(t.netCount).toBe(4);
   });
 
+  it('splits investment expenses out of lifestyle expense', () => {
+    const t = summarizeLedgerLines([
+      { type: 'expense', deltaMinor: -1_000 },
+      {
+        type: 'expense',
+        deltaMinor: -4_000,
+        categoryIsInvestment: true,
+      },
+      {
+        type: 'expense',
+        deltaMinor: 200,
+        categoryIsInvestment: true,
+      }, // investment refund
+      { type: 'income', deltaMinor: 500, categoryIsInvestment: true }, // flag ignored
+    ]);
+    expect(t.expenseMinor).toBe(-1_000);
+    expect(t.expenseCount).toBe(1);
+    expect(t.investmentMinor).toBe(-3_800);
+    expect(t.investmentCount).toBe(2);
+    expect(t.incomeMinor).toBe(500);
+    expect(t.incomeCount).toBe(1);
+    expect(t.netMinor).toBe(-4_300);
+    expect(t.netCount).toBe(4);
+  });
+
   it('empty is zeros', () => {
     expect(emptyLedgerPeriodTotals()).toEqual({
       expenseMinor: 0,
+      investmentMinor: 0,
       incomeMinor: 0,
       transferMinor: 0,
       netMinor: 0,
       expenseCount: 0,
+      investmentCount: 0,
       incomeCount: 0,
       transferCount: 0,
       netCount: 0,

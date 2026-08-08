@@ -12,6 +12,7 @@ import {
   type DateDisplayFormat,
   type TimeDisplayFormat,
 } from '@/domain/dates';
+import type { OrderedAccountType } from '@/domain/accounts';
 import type { MasterScope } from '@/domain/masters';
 import {
   DEFAULT_AMOUNT_DISPLAY_FORMAT,
@@ -20,6 +21,7 @@ import {
 import {
   getMasterScopeMap,
   getTransaction,
+  listAccountTypes,
   listAccounts,
   listAllSubcategories,
   listCashbackRates,
@@ -80,6 +82,8 @@ export function useTransactionFormMasters(
   const { userId } = useDataMode();
 
   const [accounts, setAccounts] = useState<Account[]>([]);
+  const [accountTypes, setAccountTypes] = useState<OrderedAccountType[]>([]);
+  const [groupAccountsByType, setGroupAccountsByType] = useState(false);
   const [categories, setCategories] = useState<Category[]>([]);
   const [subcategories, setSubcategories] = useState<Subcategory[]>([]);
   const [paymentModes, setPaymentModes] = useState<PaymentMode[]>([]);
@@ -128,6 +132,7 @@ export function useTransactionFormMasters(
 
           const masterLoads = Promise.all([
             listAccounts(db, userId),
+            listAccountTypes(db, userId),
             listCategories(db, userId, listOpts(scopes.category)),
             listAllSubcategories(db, userId, listOpts(subScope)),
             listPaymentModes(db, userId, listOpts(scopes.payment_mode)),
@@ -148,6 +153,7 @@ export function useTransactionFormMasters(
 
           const [
             accts,
+            types,
             cats,
             subs,
             modes,
@@ -172,6 +178,7 @@ export function useTransactionFormMasters(
           // Single paint after load — React 18 batches these; keep updates
           // contiguous so we do not thrash the form screen mid-mount.
           setAccounts(accts);
+          setAccountTypes(types.map((t) => ({ name: t.name })));
           setCategories(cats);
           setSubcategories(subs);
           setPaymentModes(modes);
@@ -202,6 +209,9 @@ export function useTransactionFormMasters(
             setDateDisplayFormat(profile.dateDisplayFormat);
             setTimeDisplayFormat(profile.timeDisplayFormat);
             setAmountDisplayFormat(profile.amountDisplayFormat);
+            setGroupAccountsByType(profile.groupAccountsByType);
+          } else {
+            setGroupAccountsByType(false);
           }
           setLoadError(null);
           setLoading(false);
@@ -222,6 +232,8 @@ export function useTransactionFormMasters(
 
   return {
     accounts,
+    accountTypes,
+    groupAccountsByType,
     categories,
     subcategories,
     paymentModes,

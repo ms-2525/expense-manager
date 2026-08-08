@@ -1,4 +1,5 @@
 import {
+  summarizeAccountPeriodFlowInWindow,
   summarizeBalancePolarityAsOfPeriodEnd,
   summarizePeriodFlowInWindow,
 } from '../homePeriodSummary';
@@ -71,6 +72,107 @@ describe('summarizePeriodFlowInWindow', () => {
     expect(july.expenseMinor).toBe(3000);
     expect(july.incomeMinor).toBe(0);
     expect(july.transferCount).toBe(0);
+  });
+
+  it('splits investment expense out of lifestyle expense (E1)', () => {
+    const mixed = [
+      {
+        accountId: 'bank',
+        type: 'expense' as const,
+        deltaMinor: -3000,
+        transactionDate: '2026-08-02',
+        categoryIsInvestment: false,
+      },
+      {
+        accountId: 'bank',
+        type: 'expense' as const,
+        deltaMinor: -2000,
+        transactionDate: '2026-08-02',
+        categoryIsInvestment: true,
+      },
+    ];
+    const t = summarizePeriodFlowInWindow(mixed, { bounded: false });
+    expect(t.expenseMinor).toBe(3000);
+    expect(t.investmentMinor).toBe(2000);
+    expect(t.expenseMinor + t.investmentMinor).toBe(5000);
+  });
+
+  it('R1: refund on investment category reduces investment only', () => {
+    const refunds = [
+      {
+        accountId: 'bank',
+        type: 'expense' as const,
+        // spend form +5000 → cash-flow delta −5000
+        deltaMinor: -5000,
+        transactionDate: '2026-08-02',
+        categoryIsInvestment: true,
+      },
+      {
+        accountId: 'bank',
+        type: 'expense' as const,
+        // refund form −1500 → cash-flow delta +1500
+        deltaMinor: 1500,
+        transactionDate: '2026-08-02',
+        categoryIsInvestment: true,
+      },
+    ];
+    const t = summarizePeriodFlowInWindow(refunds, { bounded: false });
+    expect(t.investmentMinor).toBe(3500);
+    expect(t.expenseMinor).toBe(0);
+    expect(t.incomeMinor).toBe(0);
+  });
+});
+
+describe('summarizeAccountPeriodFlowInWindow', () => {
+  it('scopes to one account without transfer undouble', () => {
+    const t = summarizeAccountPeriodFlowInWindow(lines, 'bank', {
+      bounded: true,
+      startIso: '2026-08-02',
+      endIso: '2026-08-02',
+    });
+    expect(t.incomeMinor).toBe(2000);
+    expect(t.expenseMinor).toBe(0);
+    // One transfer leg only (no ÷2)
+    expect(t.transferMinor).toBe(500);
+    expect(t.transferCount).toBe(1);
+  });
+
+  it('splits investment on that account (E1)', () => {
+    const mixed = [
+      {
+        accountId: 'bank',
+        type: 'expense' as const,
+        deltaMinor: -1000,
+        transactionDate: '2026-08-02',
+        categoryIsInvestment: false,
+      },
+      {
+        accountId: 'bank',
+        type: 'expense' as const,
+        deltaMinor: -4000,
+        transactionDate: '2026-08-02',
+        categoryIsInvestment: true,
+      },
+      {
+        accountId: 'card',
+        type: 'expense' as const,
+        deltaMinor: -900,
+        transactionDate: '2026-08-02',
+        categoryIsInvestment: true,
+      },
+    ];
+    const bank = summarizeAccountPeriodFlowInWindow(mixed, 'bank', {
+      bounded: false,
+    });
+    expect(bank.expenseMinor).toBe(1000);
+    expect(bank.investmentMinor).toBe(4000);
+    expect(bank.expenseMinor + bank.investmentMinor).toBe(5000);
+
+    const card = summarizeAccountPeriodFlowInWindow(mixed, 'card', {
+      bounded: false,
+    });
+    expect(card.investmentMinor).toBe(900);
+    expect(card.expenseMinor).toBe(0);
   });
 });
 

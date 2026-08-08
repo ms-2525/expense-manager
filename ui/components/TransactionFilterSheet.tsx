@@ -22,7 +22,7 @@ import {
   type ReconciledFilter,
   type TransactionSearchFilters,
   type TransactionSearchStatus,
-  type TransactionType,
+  type TransactionSearchTypeFilter,
 } from '@/domain/transactions';
 import { AmountCalculator } from '@/ui/components/AmountCalculator';
 import { AmountField } from '@/ui/components/AmountField';
@@ -76,9 +76,9 @@ function toggleId(list: string[], id: string): string[] {
 }
 
 function toggleType(
-  list: TransactionType[],
-  id: TransactionType,
-): TransactionType[] {
+  list: TransactionSearchTypeFilter[],
+  id: TransactionSearchTypeFilter,
+): TransactionSearchTypeFilter[] {
   return list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
 }
 

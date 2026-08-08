@@ -16,9 +16,11 @@ import {
   linesInAnalysisWindow,
 } from '../aggregation';
 import {
+  ANALYSIS_NONE_SUBCATEGORY_ID,
   analysisDateInRange,
   analysisDateOnly,
   analysisFormToCashflowDisplayMinor,
+  analysisLineMatchesFlow,
   computeTransferTotals,
   emptyAnalysisTotals,
   filterAnalysisLinesForCategoryPeriod,
@@ -54,6 +56,7 @@ function line(overrides: Partial<AnalysisLine> = {}): AnalysisLine {
     categoryId: 'c1',
     categoryName: 'Food',
     categoryIcon: '🍽',
+    categoryIsInvestment: false,
     subcategoryId: null,
     subcategoryName: null,
     subcategoryIcon: null,
@@ -103,7 +106,7 @@ describe('computeTransferTotals', () => {
     expect(t.transferCount).toBe(1);
   });
 
-  it('sums I/E/T correctly', () => {
+  it('sums I/E/T correctly (Global cash-flow: expense spend is −)', () => {
     const lines = [
       line({ type: 'income', amountMinor: 10000, transactionId: 'tx1' }),
       line({ type: 'expense', amountMinor: 3000, transactionId: 'tx2' }),
@@ -112,17 +115,18 @@ describe('computeTransferTotals', () => {
     const t = computeTransferTotals(lines, 'a1');
     expect(t.incomeMinor).toBe(10000);
     expect(t.incomeCount).toBe(1);
-    expect(t.expenseMinor).toBe(5000);
+    expect(t.expenseMinor).toBe(-5000);
     expect(t.expenseCount).toBe(2);
   });
 
-  it('nets expense refunds into expense total (no abs)', () => {
+  it('nets expense refunds into expense total (cash-flow: spend −, refund +)', () => {
     const lines = [
       line({ type: 'expense', amountMinor: 10_000, transactionId: 'tx1' }),
       line({ type: 'expense', amountMinor: -4_000, transactionId: 'tx2' }),
     ];
     const t = computeTransferTotals(lines, 'a1');
-    expect(t.expenseMinor).toBe(6_000);
+    // −10000 + (+4000) = −6000 net outflow
+    expect(t.expenseMinor).toBe(-6_000);
     expect(t.expenseCount).toBe(2);
   });
 
@@ -130,8 +134,102 @@ describe('computeTransferTotals', () => {
     expect(emptyAnalysisTotals()).toEqual({
       incomeMinor: 0, incomeCount: 0,
       expenseMinor: 0, expenseCount: 0,
+      investmentMinor: 0, investmentCount: 0,
       transferMinor: 0, transferCount: 0,
     });
+  });
+
+  it('splits investment expense out of lifestyle expense (E1, cash-flow)', () => {
+    const t = computeTransferTotals(
+      [
+        line({ type: 'expense', amountMinor: 3000, categoryIsInvestment: false }),
+        line({
+          type: 'expense',
+          amountMinor: 2000,
+          categoryIsInvestment: true,
+          transactionId: 'tx2',
+        }),
+      ],
+      'a1',
+    );
+    expect(t.expenseMinor).toBe(-3000);
+    expect(t.investmentMinor).toBe(-2000);
+    expect(t.expenseMinor + t.investmentMinor).toBe(-5000);
+  });
+
+  it('R1: investment refund reduces investment outflow (cash-flow +), not income', () => {
+    const t = computeTransferTotals(
+      [
+        line({
+          type: 'expense',
+          amountMinor: 5_000,
+          categoryIsInvestment: true,
+        }),
+        line({
+          type: 'expense',
+          amountMinor: -1_500,
+          categoryIsInvestment: true,
+          transactionId: 'tx2',
+        }),
+      ],
+      'a1',
+    );
+    // −5000 + (+1500) = −3500
+    expect(t.investmentMinor).toBe(-3_500);
+    expect(t.incomeMinor).toBe(0);
+    expect(t.expenseMinor).toBe(0);
+  });
+});
+
+describe('analysisLineMatchesFlow', () => {
+  it('classifies expense+flag as investment only', () => {
+    expect(
+      analysisLineMatchesFlow(
+        { type: 'expense', categoryIsInvestment: true },
+        'investment',
+      ),
+    ).toBe(true);
+    expect(
+      analysisLineMatchesFlow(
+        { type: 'expense', categoryIsInvestment: true },
+        'expense',
+      ),
+    ).toBe(false);
+    expect(
+      analysisLineMatchesFlow(
+        { type: 'expense', categoryIsInvestment: false },
+        'expense',
+      ),
+    ).toBe(true);
+  });
+
+  it('matrix cell drill must use presentation flow — type===investment never matches', () => {
+    // Regression for stack handleCellPress which used l.type !== state.flow.
+    const inv = line({
+      type: 'expense',
+      categoryIsInvestment: true,
+      categoryName: 'SIP',
+      amountMinor: 5_000,
+    });
+    const lifestyle = line({
+      type: 'expense',
+      categoryIsInvestment: false,
+      categoryName: 'Food',
+      amountMinor: 1_000,
+      transactionId: 'tx2',
+    });
+    expect(inv.type).toBe('expense');
+    // Stored type stays expense — Investment is presentation flow only.
+    expect(analysisLineMatchesFlow(inv, 'expense')).toBe(false);
+    expect(analysisLineMatchesFlow(inv, 'investment')).toBe(true);
+    expect(analysisLineMatchesFlow(lifestyle, 'investment')).toBe(false);
+
+    const drilled = [inv, lifestyle].filter(
+      (l) =>
+        analysisLineMatchesFlow(l, 'investment') &&
+        l.categoryName === 'SIP',
+    );
+    expect(drilled.map((l) => l.transactionId)).toEqual(['tx1']);
   });
 });
 
@@ -211,6 +309,37 @@ describe('buildAnalysisWindow', () => {
 });
 
 describe('buildCategoryMatrix', () => {
+  it('splits investment cats out of lifestyle expense matrix (and reverse)', () => {
+    const window = buildAnalysisWindow('month');
+    const day = window.periods[0]!.startIso;
+    const lines = [
+      line({
+        type: 'expense',
+        amountMinor: 2_000,
+        categoryId: 'c-food',
+        categoryName: 'Food',
+        categoryIsInvestment: false,
+        transactionDate: day,
+      }),
+      line({
+        type: 'expense',
+        amountMinor: 10_000,
+        categoryId: 'c-sip',
+        categoryName: 'SIP',
+        categoryIsInvestment: true,
+        transactionId: 'tx2',
+        transactionDate: day,
+      }),
+    ];
+    const lifestyle = buildCategoryMatrix(lines, window, 'expense');
+    expect(lifestyle.map((r) => r.categoryName)).toEqual(['Food']);
+    expect(lifestyle[0]!.amounts[0]).toBe(-2_000);
+
+    const inv = buildCategoryMatrix(lines, window, 'investment');
+    expect(inv.map((r) => r.categoryName)).toEqual(['SIP']);
+    expect(inv[0]!.amounts[0]).toBe(-10_000);
+  });
+
   it('buckets expense into category rows', () => {
     const window = buildAnalysisWindow('month');
     const lines = [
@@ -221,11 +350,11 @@ describe('buildCategoryMatrix', () => {
     const matrix = buildCategoryMatrix(lines, window, 'expense');
     expect(matrix.length).toBeGreaterThanOrEqual(2);
     const food = matrix.find((r) => r.categoryName === 'Food')!;
-    expect(food.amounts[0]).toBe(3500);
-    expect(food.rowTotal).toBe(3500);
+    expect(food.amounts[0]).toBe(-3500);
+    expect(food.rowTotal).toBe(-3500);
     const travel = matrix.find((r) => r.categoryName === 'Travel')!;
     expect(travel.amounts[0]).toBe(0);
-    expect(travel.amounts[1]).toBe(800);
+    expect(travel.amounts[1]).toBe(-800);
   });
 
   it('filters out income when flow is expense', () => {
@@ -237,6 +366,36 @@ describe('buildCategoryMatrix', () => {
     const matrix = buildCategoryMatrix(lines, window, 'expense');
     expect(matrix.every((r) => r.categoryName !== 'Salary')).toBe(true);
     expect(matrix.some((r) => r.categoryName === 'Food')).toBe(true);
+  });
+
+  it('expense flow excludes investment categories; investment flow keeps only them', () => {
+    const window = buildAnalysisWindow('month');
+    const lines = [
+      line({
+        type: 'expense',
+        amountMinor: 2000,
+        categoryId: 'c-food',
+        categoryName: 'Food',
+        categoryIsInvestment: false,
+        transactionDate: window.periods[0].startIso,
+      }),
+      line({
+        type: 'expense',
+        amountMinor: 7000,
+        categoryId: 'c-sip',
+        categoryName: 'SIP',
+        categoryIsInvestment: true,
+        transactionId: 'tx-sip',
+        transactionDate: window.periods[0].startIso,
+      }),
+    ];
+    const expenseMatrix = buildCategoryMatrix(lines, window, 'expense');
+    expect(expenseMatrix.map((r) => r.categoryName)).toEqual(['Food']);
+    expect(expenseMatrix[0]!.rowTotal).toBe(-2000);
+
+    const invMatrix = buildCategoryMatrix(lines, window, 'investment');
+    expect(invMatrix.map((r) => r.categoryName)).toEqual(['SIP']);
+    expect(invMatrix[0]!.rowTotal).toBe(-7000);
   });
 
   it('handles subcategories', () => {
@@ -254,7 +413,40 @@ describe('buildCategoryMatrix', () => {
     expect(food.subRows.length).toBe(1);
     expect(food.subRows[0].subcategoryName).toBe('Groceries');
     expect(food.subRows[0].subcategoryIcon).toBe('🛒');
-    expect(food.subRows[0].amounts[0]).toBe(1000);
+    expect(food.subRows[0].amounts[0]).toBe(-1000);
+  });
+
+  it('buckets unsubbed lines under No subcategory so parent = sum of subs', () => {
+    const window = buildAnalysisWindow('month');
+    const day = window.periods[0]!.startIso;
+    const lines = [
+      line({
+        type: 'expense',
+        amountMinor: 1_000,
+        categoryId: 'c1',
+        categoryName: 'Food',
+        subcategoryId: 's1',
+        subcategoryName: 'Groceries',
+        transactionDate: day,
+      }),
+      line({
+        type: 'expense',
+        amountMinor: 400,
+        categoryId: 'c1',
+        categoryName: 'Food',
+        subcategoryId: null,
+        subcategoryName: null,
+        transactionId: 'tx2',
+        transactionDate: day,
+      }),
+    ];
+    const matrix = buildCategoryMatrix(lines, window, 'expense');
+    const food = matrix.find((r) => r.categoryId === 'c1')!;
+    expect(food.amounts[0]).toBe(-1_400);
+    expect(food.subRows.map((s) => s.subcategoryName).sort()).toEqual(
+      ['Groceries', 'No subcategory'].sort(),
+    );
+    expect(food.subRows.reduce((s, r) => s + r.amounts[0]!, 0)).toBe(-1_400);
   });
 
   it('sorts categories by newest period amount descending', () => {
@@ -299,11 +491,12 @@ describe('buildCategoryMatrix', () => {
     ];
     const matrix = buildCategoryMatrix(lines, window, 'expense');
     const food = matrix.find((r) => r.categoryName === 'Food')!;
-    expect(food.amounts[0]).toBe(7_000);
-    expect(food.rowTotal).toBe(7_000);
+    // spend −10000 form → −10000 cf; refund −3000 form → +3000 cf → net −7000
+    expect(food.amounts[0]).toBe(-7_000);
+    expect(food.rowTotal).toBe(-7_000);
   });
 
-  it('keeps refund-only categories (negative form net)', () => {
+  it('keeps refund-only categories (cash-flow + for refund)', () => {
     const window = buildAnalysisWindow('month');
     const lines = [
       line({
@@ -315,8 +508,9 @@ describe('buildCategoryMatrix', () => {
       }),
     ];
     const matrix = buildCategoryMatrix(lines, window, 'expense');
+    // form refund −5000 → cash-flow +5000 (inflow)
     expect(matrix.find((r) => r.categoryName === 'Refunds')?.amounts[0]).toBe(
-      -5_000,
+      5_000,
     );
   });
 });
@@ -354,12 +548,12 @@ describe('hubCategoryRowsFromMatrix', () => {
     const matrix = buildCategoryMatrix(lines, window, 'expense');
     const hub = hubCategoryRowsFromMatrix(matrix);
     expect(hub.map((r) => r.categoryName)).toEqual(['Food']);
-    expect(hub[0]!.amountMinor).toBe(3000);
+    expect(hub[0]!.amountMinor).toBe(-3000);
     expect(hub[0]!.subs.map((s) => s.subcategoryName)).toEqual([
       'Groceries',
       'Dining',
     ]);
-    expect(hub[0]!.subs[0]!.amountMinor).toBe(2000);
+    expect(hub[0]!.subs[0]!.amountMinor).toBe(-2000);
   });
 });
 
@@ -432,19 +626,91 @@ describe('filterAnalysisLinesForCategoryPeriod', () => {
     });
     expect(filtered.map((l) => l.transactionId)).toEqual(['keep']);
   });
+
+  it('investment flow keeps only investment-flagged expense lines', () => {
+    const lines = [
+      line({
+        transactionId: 'sip',
+        type: 'expense',
+        categoryId: 'c1',
+        categoryIsInvestment: true,
+        amountMinor: 5000,
+        transactionDate: '2026-08-05',
+      }),
+      line({
+        transactionId: 'food',
+        type: 'expense',
+        categoryId: 'c1',
+        categoryIsInvestment: false,
+        amountMinor: 100,
+        transactionDate: '2026-08-05',
+      }),
+    ];
+    const inv = filterAnalysisLinesForCategoryPeriod(lines, {
+      flow: 'investment',
+      categoryId: 'c1',
+      startIso: '2026-08-01',
+      endIso: '2026-08-31',
+    });
+    expect(inv.map((l) => l.transactionId)).toEqual(['sip']);
+
+    const exp = filterAnalysisLinesForCategoryPeriod(lines, {
+      flow: 'expense',
+      categoryId: 'c1',
+      startIso: '2026-08-01',
+      endIso: '2026-08-31',
+    });
+    expect(exp.map((l) => l.transactionId)).toEqual(['food']);
+  });
+
+  it('No subcategory id keeps only unsubbed lines', () => {
+    const lines = [
+      line({
+        transactionId: 'bare',
+        type: 'expense',
+        categoryId: 'c1',
+        subcategoryId: null,
+        transactionDate: '2026-08-05',
+      }),
+      line({
+        transactionId: 'subbed',
+        type: 'expense',
+        categoryId: 'c1',
+        subcategoryId: 's1',
+        subcategoryName: 'Groceries',
+        transactionDate: '2026-08-05',
+      }),
+    ];
+    const filtered = filterAnalysisLinesForCategoryPeriod(lines, {
+      flow: 'expense',
+      categoryId: 'c1',
+      subcategoryId: ANALYSIS_NONE_SUBCATEGORY_ID,
+      startIso: '2026-08-01',
+      endIso: '2026-08-31',
+    });
+    expect(filtered.map((l) => l.transactionId)).toEqual(['bare']);
+  });
 });
 
 describe('buildTrendSeries', () => {
-  it('returns 4 points with I/E/T for each period', () => {
+  it('returns 4 points with I/E/Inv/T for each period', () => {
     const window = buildAnalysisWindow('month');
     const lines = [
       line({ type: 'income', amountMinor: 5000, transactionDate: window.periods[0].startIso }),
       line({ type: 'expense', amountMinor: 2000, transactionDate: window.periods[0].startIso }),
+      line({
+        type: 'expense',
+        amountMinor: 1500,
+        categoryIsInvestment: true,
+        transactionId: 'tx-inv',
+        transactionDate: window.periods[0].startIso,
+      }),
     ];
     const series = buildTrendSeries(lines, window, 'a1');
     expect(series.length).toBe(4);
     expect(series[0].incomeMinor).toBe(5000);
-    expect(series[0].expenseMinor).toBe(2000);
+    expect(series[0].expenseMinor).toBe(-2000);
+    expect(series[0].investmentMinor).toBe(-1500);
     expect(series[0].transferMinor).toBe(0);
   });
 
@@ -477,9 +743,60 @@ describe('buildCompareRows', () => {
     expect(net.p1Minor).toBe(7000);
     expect(net.p2Minor).toBe(6000);
     expect(net.netMinor).toBe(1000);
+
+    const inv = rows.find((r) => r.kind === 'investment')!;
+    expect(inv.p1Minor).toBe(0);
+    expect(inv.p2Minor).toBe(0);
   });
 
-  it('includes category expense rows', () => {
+  it('includes investment summary row and nets I − E − Inv', () => {
+    const window = buildAnalysisWindow('month');
+    const lines = [
+      line({
+        type: 'income',
+        amountMinor: 10000,
+        transactionDate: window.periods[0].startIso,
+      }),
+      line({
+        type: 'expense',
+        amountMinor: 2000,
+        categoryIsInvestment: false,
+        transactionDate: window.periods[0].startIso,
+      }),
+      line({
+        type: 'expense',
+        amountMinor: 3000,
+        categoryIsInvestment: true,
+        transactionId: 'tx-inv',
+        transactionDate: window.periods[0].startIso,
+      }),
+      line({
+        type: 'income',
+        amountMinor: 8000,
+        transactionId: 'tx-i2',
+        transactionDate: window.periods[1].startIso,
+      }),
+      line({
+        type: 'expense',
+        amountMinor: 1000,
+        categoryIsInvestment: true,
+        transactionId: 'tx-inv2',
+        transactionDate: window.periods[1].startIso,
+      }),
+    ];
+    const rows = buildCompareRows(lines, window, 0, 1, 'a1');
+    const expense = rows.find((r) => r.kind === 'expense')!;
+    const investment = rows.find((r) => r.kind === 'investment')!;
+    const net = rows.find((r) => r.kind === 'net')!;
+    expect(expense.p1Minor).toBe(-2000);
+    expect(investment.p1Minor).toBe(-3000);
+    expect(investment.p2Minor).toBe(-1000);
+    // Cash-flow net = I + E + Inv
+    expect(net.p1Minor).toBe(5000);
+    expect(net.p2Minor).toBe(7000);
+  });
+
+  it('includes category expense rows (cash-flow signed)', () => {
     const window = buildAnalysisWindow('month');
     const lines = [
       line({ type: 'expense', amountMinor: 500, categoryName: 'Food', transactionDate: window.periods[0].startIso }),
@@ -487,9 +804,9 @@ describe('buildCompareRows', () => {
     ];
     const rows = buildCompareRows(lines, window, 0, 1, 'a1');
     const food = rows.find((r) => r.kind === 'category' && r.name === 'Food')!;
-    expect(food.p1Minor).toBe(500);
-    expect(food.p2Minor).toBe(300);
-    expect(food.netMinor).toBe(200);
+    expect(food.p1Minor).toBe(-500);
+    expect(food.p2Minor).toBe(-300);
+    expect(food.netMinor).toBe(-200);
   });
 });
 
@@ -509,6 +826,40 @@ describe('buildTopCategoryRankings', () => {
     expect(rankings[0].categoryName).toBe('B');
     expect(rankings[4].categoryName).toBe('E');
   });
+
+  it('investment rankings ignore lifestyle expense', () => {
+    const window = buildAnalysisWindow('month');
+    const lines = [
+      line({
+        type: 'expense',
+        amountMinor: 9000,
+        categoryId: 'food',
+        categoryName: 'Food',
+        categoryIsInvestment: false,
+        transactionDate: window.periods[0].startIso,
+      }),
+      line({
+        type: 'expense',
+        amountMinor: 3000,
+        categoryId: 'sip',
+        categoryName: 'SIP',
+        categoryIsInvestment: true,
+        transactionId: 'tx-sip',
+        transactionDate: window.periods[0].startIso,
+      }),
+    ];
+    const inv = buildTopCategoryRankings(
+      lines,
+      window.periods[0],
+      'investment',
+    );
+    expect(inv).toHaveLength(1);
+    expect(inv[0]!.categoryName).toBe('SIP');
+    expect(inv[0]!.amountMinor).toBe(-3000);
+
+    const exp = buildTopCategoryRankings(lines, window.periods[0], 'expense');
+    expect(exp.map((r) => r.categoryName)).toEqual(['Food']);
+  });
 });
 
 describe('buildTopChanges', () => {
@@ -523,7 +874,8 @@ describe('buildTopChanges', () => {
     const changes = buildTopChanges(lines, window, 'expense');
     expect(changes.length).toBeGreaterThanOrEqual(1);
     const food = changes.find((c) => c.categoryName === 'Food')!;
-    expect(food.deltaMinor).toBe(4000);
+    // prior −1000, latest −5000 → delta −4000 (more outflow)
+    expect(food.deltaMinor).toBe(-4000);
     const travel = changes.find((c) => c.categoryName === 'Travel');
     if (travel) {
       expect(travel.deltaMinor).toBe(0);
@@ -705,7 +1057,7 @@ describe('buildTagRankings / buildNameFieldRankings', () => {
       line({ type: 'income', amountMinor: 9000, tagNames: ['salary'], transactionId: 't3' }),
     ];
     const tags = buildTagRankings(lines, 'expense');
-    expect(tags[0]).toEqual({ name: 'food', amountMinor: 800 });
+    expect(tags[0]).toEqual({ name: 'food', amountMinor: -800 });
     expect(tags.find((t) => t.name === 'salary')).toBeUndefined();
   });
 
@@ -744,12 +1096,12 @@ describe('buildTagRankings / buildNameFieldRankings', () => {
       includeEmpty: true,
     });
     const tags = buildTagRankings(lines, 'expense', { includeEmpty: true });
-    expect(payees.find((r) => r.name === 'No payee')?.amountMinor).toBe(400);
+    expect(payees.find((r) => r.name === 'No payee')?.amountMinor).toBe(-400);
     expect(modes.find((r) => r.name === 'No payment mode')?.amountMinor).toBe(
-      400,
+      -400,
     );
-    expect(tags.find((r) => r.name === 'No tags')?.amountMinor).toBe(400);
-    expect(payees.find((r) => r.name === 'Cafe')?.amountMinor).toBe(100);
+    expect(tags.find((r) => r.name === 'No tags')?.amountMinor).toBe(-400);
+    expect(payees.find((r) => r.name === 'Cafe')?.amountMinor).toBe(-100);
   });
 });
 
@@ -892,6 +1244,33 @@ describe('buildCashbackReport', () => {
     expect(report.totalCashbackMinor).toBe(500);
     expect(report.byRate).toEqual([
       { percentBp: 500, cashbackMinor: 500, txnCount: 1 },
+    ]);
+  });
+
+  it('nets refund cashback (negative) into totals', () => {
+    const window = buildAnalysisWindow('month', 4, 1, 0);
+    const day = window.periods[0]!.startIso;
+    const lines = [
+      line({
+        transactionId: 'spend',
+        type: 'expense',
+        amountMinor: 10_000,
+        cashbackPercentBp: 500, // +500
+        transactionDate: day,
+      }),
+      line({
+        transactionId: 'refund',
+        type: 'expense',
+        amountMinor: -4_000,
+        cashbackPercentBp: 500, // −200
+        transactionDate: day,
+      }),
+    ];
+    const report = buildCashbackReport(lines, window, 10);
+    expect(report.txnCount).toBe(2);
+    expect(report.totalCashbackMinor).toBe(300);
+    expect(report.byRate).toEqual([
+      { percentBp: 500, cashbackMinor: 300, txnCount: 2 },
     ]);
   });
 });

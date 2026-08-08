@@ -41,8 +41,13 @@ export const ACCOUNTS_HEADERS = [
 
 export type MasterSheetName = (typeof MASTER_SHEET_NAMES)[number];
 
-/** Categories: Name, Kind, Icon */
-export const CATEGORIES_HEADERS = ['Name', 'Kind', 'Icon'] as const;
+/** Categories: Name, Kind, Icon, Investment (Yes/No; blank = No) */
+export const CATEGORIES_HEADERS = [
+  'Name',
+  'Kind',
+  'Icon',
+  'Investment',
+] as const;
 
 /** Subcategories: Category Kind, Category, Name, Icon */
 export const SUBCATEGORIES_HEADERS = [

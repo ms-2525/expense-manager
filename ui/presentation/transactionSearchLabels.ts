@@ -16,15 +16,16 @@ import type {
   ReconciledFilter,
   TransactionSearchFilters,
   TransactionSearchStatus,
+  TransactionSearchTypeFilter,
 } from '@/domain/transactions';
-import type { TransactionType } from '@/domain/transactions';
 
 export const TYPE_FILTER_OPTIONS: {
-  id: TransactionType;
+  id: TransactionSearchTypeFilter;
   label: string;
   glyph: string;
 }[] = [
   { id: 'expense', label: 'Expense', glyph: '↓' },
+  { id: 'investment', label: 'Investment', glyph: '◈' },
   { id: 'income', label: 'Income', glyph: '↑' },
   { id: 'transfer', label: 'Transfer', glyph: '⇄' },
 ];

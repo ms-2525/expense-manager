@@ -19,21 +19,21 @@ describe('analysisReports catalog', () => {
     }
   });
 
-  it('hub gallery is the locked Variant A set only', () => {
+  it('hub gallery includes core reports plus accounts and trends', () => {
     const ids = ANALYSIS_HUB_GALLERY.map((r) => r.id);
     expect(ids).toEqual([
       'categories',
+      'accounts',
       'cashflow',
       'top',
       'breakdown',
+      'trends',
       'cashback',
       'compare',
     ]);
     expect(ids).not.toContain('tags');
     expect(ids).not.toContain('payees');
     expect(ids).not.toContain('modes');
-    expect(ids).not.toContain('trends');
-    expect(ids).not.toContain('accounts');
     expect(ids).not.toContain('transfers');
   });
 
@@ -44,10 +44,11 @@ describe('analysisReports catalog', () => {
     expect(analysisReportTitle('cashflow')).toBe('Cash-flow calendar');
   });
 
-  it('marks flow reports for Expense | Income | Transfer type chip', () => {
+  it('marks flow reports for presentation type chip (not cash-flow grid)', () => {
     expect(analysisReportShowsFlow('categories')).toBe(true);
     expect(analysisReportShowsFlow('breakdown')).toBe(true);
-    expect(analysisReportShowsFlow('cashflow')).toBe(true);
+    // Cash-flow is full E/I/T(Inv) per day — Type chip would not filter the grid.
+    expect(analysisReportShowsFlow('cashflow')).toBe(false);
     expect(analysisReportShowsFlow('top')).toBe(true);
     expect(analysisReportShowsFlow('tags')).toBe(true);
     expect(analysisReportShowsFlow('payees')).toBe(true);
@@ -87,7 +88,7 @@ describe('analysisReports catalog', () => {
       showPeriodCount: true,
     });
     expect(analysisScopeChromeFlags('report', 'cashflow')).toEqual({
-      showFlow: true,
+      showFlow: false,
       showCategory: true,
       showPeriodCount: false,
     });

@@ -87,6 +87,11 @@ type AccountLedgerTxnListScreenProps = {
   /** Sticky-note entry on the account-name row (right end). */
   hasNotes?: boolean;
   onNotesPress?: () => void;
+  /**
+   * Civil month (`YYYY-MM`) when this list is a month ledger — search pre-selects
+   * that month in Time frame (with the account).
+   */
+  searchYearMonth?: string;
 };
 
 export function AccountLedgerTxnListScreen({
@@ -111,11 +116,13 @@ export function AccountLedgerTxnListScreen({
   lineGroups,
   hasNotes = false,
   onNotesPress,
+  searchYearMonth,
 }: AccountLedgerTxnListScreenProps): ReactElement | null {
   const router = useRouter();
   // Cards doorway lives on the months hub only — not month / recent lists.
   useAccountLedgerHeaderActions(accountId ?? ledger?.account.id, {
     allowAddTransaction,
+    yearMonth: searchYearMonth,
   });
 
   const [recentLimit, setRecentLimit] = useState(RECENT_TXN_PAGE_SIZE);

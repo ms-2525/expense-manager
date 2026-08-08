@@ -575,6 +575,7 @@ async function cloneCategoriesAndSubs(
     name: string;
     kind: string;
     is_system: number;
+    is_investment: number;
     icon: string | null;
     sort_order: number;
   };
@@ -587,7 +588,7 @@ async function cloneCategoriesAndSubs(
   };
 
   const globals = await db.getAllAsync<CatRow>(
-    `SELECT id, name, kind, is_system, icon, sort_order FROM categories
+    `SELECT id, name, kind, is_system, is_investment, icon, sort_order FROM categories
      WHERE user_id = ? AND account_id IS NULL
      ORDER BY sort_order ASC, lower(name) ASC`,
     userId,
@@ -610,15 +611,16 @@ async function cloneCategoriesAndSubs(
       catClones.get(g.id)!.set(accountId, newCatId);
       await db.runAsync(
         `INSERT INTO categories (
-          id, user_id, name, kind, account_id, is_system, icon, sort_order,
+          id, user_id, name, kind, account_id, is_system, is_investment, icon, sort_order,
           created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         newCatId,
         userId,
         g.name,
         g.kind,
         accountId,
         g.is_system,
+        g.is_investment ?? 0,
         g.icon,
         g.sort_order,
         now,

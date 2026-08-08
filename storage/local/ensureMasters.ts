@@ -90,9 +90,9 @@ async function seedStarterCategories(
       const categoryId = newId();
       await db.runAsync(
         `INSERT INTO categories (
-          id, user_id, name, kind, account_id, is_system, icon, sort_order,
+          id, user_id, name, kind, account_id, is_system, is_investment, icon, sort_order,
           created_at, updated_at
-        ) VALUES (?, ?, ?, ?, NULL, 0, ?, ?, ?, ?)`,
+        ) VALUES (?, ?, ?, ?, NULL, 0, 0, ?, ?, ?, ?)`,
         categoryId,
         userId,
         cat.name,

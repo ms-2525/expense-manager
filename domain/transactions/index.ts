@@ -43,12 +43,14 @@ export {
   normalizeIsoDateRange,
   pruneSubcategoryIdsForCategories,
   searchPoolAccountId,
+  matchesSearchTypeFilter,
   type LinkPresenceFilter,
   type AttachmentPresenceFilter,
   type ReconciledFilter,
   type TransactionSearchCandidate,
   type TransactionSearchFilters,
   type TransactionSearchStatus,
+  type TransactionSearchTypeFilter,
 } from './transactionSearch';
 export {
   asTransactionCopySeed,

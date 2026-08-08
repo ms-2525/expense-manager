@@ -19,6 +19,7 @@ function line(overrides: Partial<AnalysisLine> = {}): AnalysisLine {
     categoryId: 'c1',
     categoryName: 'Food',
     categoryIcon: '🍽',
+    categoryIsInvestment: false,
     subcategoryId: 's1',
     subcategoryName: 'Lunch',
     subcategoryIcon: null,
@@ -44,8 +45,18 @@ describe('analysisLineToLedgerCard', () => {
     expect(card.amountMinor).toBe(-2500);
     expect(card.type).toBe('expense');
     expect(card.categoryName).toBe('Food');
+    expect(card.categoryIsInvestment).toBe(false);
     expect(card.accountLabel).toBe('HDFC');
     expect(card.inflowAccountName).toBeNull();
+  });
+
+  it('passes categoryIsInvestment for investment kind tag on cards', () => {
+    const card = analysisLineToLedgerCard(
+      line({ categoryIsInvestment: true, categoryName: 'SIP' }),
+    );
+    expect(card.type).toBe('expense');
+    expect(card.categoryIsInvestment).toBe(true);
+    expect(card.categoryName).toBe('SIP');
   });
 
   it('passes reconciled, cashback, status, tags, attachment, and account icons', () => {

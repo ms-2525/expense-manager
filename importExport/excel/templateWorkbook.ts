@@ -47,7 +47,7 @@ const INSTRUCTION_LINES = [
   'Master sheets (global lists only)',
   '• Create-missing only: new names are added; existing names are skipped (including Others).',
   '• Icon is a SEPARATE column (emoji). Never put the icon inside the Name cell.',
-  '• Categories: Name, Kind, Icon — Kind = Income or Expense.',
+  '• Categories: Name, Kind, Icon, Investment — Kind = Income or Expense; Investment = Yes/No (expense only).',
   '• Subcategories: Category Kind, Category, Name, Icon — parent must match a category.',
   '• Payment Modes / Payees: Name, Icon.',
   '• Tags: Name only (no icons in the app).',
@@ -123,9 +123,9 @@ export function buildTemplateWorkbook(): ExcelJS.Workbook {
   instructions.getColumn(1).width = 96;
 
   addHeaderedSheet(workbook, MASTER_SHEET_CATEGORIES, CATEGORIES_HEADERS, [
-    ['Food', 'Expense', '🍔'],
-    ['Salary', 'Income', '💰'],
-    ['Others', 'Expense', ''],
+    ['Food', 'Expense', '🍔', 'No'],
+    ['Salary', 'Income', '💰', 'No'],
+    ['Others', 'Expense', '', 'No'],
   ]);
   addHeaderedSheet(
     workbook,

@@ -5,6 +5,8 @@
 
 import { useMemo } from 'react';
 
+import { buildAccountSelectOptions } from '@/ui/components/buildAccountSelectOptions';
+
 import { AnalysisChrome } from './AnalysisChrome';
 import type { useAnalysis } from './useAnalysis';
 
@@ -26,9 +28,18 @@ export function AnalysisScopeChrome({
   showPeriodCount = false,
 }: Props) {
   const { state, data } = analysis;
-  const accountNames = useMemo(
-    () => ['All accounts', ...data.accounts.map((a) => a.name)],
-    [data.accounts],
+  const accountOptions = useMemo(
+    () => [
+      { value: 'All accounts', label: 'All accounts' },
+      ...buildAccountSelectOptions({
+        accounts: data.accounts,
+        groupByType: data.groupAccountsByType,
+        typeOrder: data.accountTypes,
+        getValue: (a) => a.name,
+        getLabel: (a) => a.name,
+      }),
+    ],
+    [data.accounts, data.groupAccountsByType, data.accountTypes],
   );
   const newestPeriodLabel = data.window.periods[0]?.label ?? '—';
 
@@ -40,7 +51,7 @@ export function AnalysisScopeChrome({
       customEndIso={state.customEndIso}
       dateDisplayFormat={data.dateDisplayFormat}
       accountName={state.accountName}
-      accountNames={accountNames}
+      accountOptions={accountOptions}
       flow={state.flow}
       showFlow={showFlow}
       showCategory={showCategory && state.flow !== 'transfer'}

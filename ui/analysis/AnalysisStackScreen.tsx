@@ -14,6 +14,8 @@ import {
 
 import {
   analysisDateOnly,
+  analysisLineCashflowMinor,
+  filterAnalysisLinesForCategoryPeriod,
   lineTouchesAccount,
   sortAnalysisLinesByAmountDesc,
   type AnalysisLine,
@@ -23,6 +25,8 @@ import { AnalysisCategoriesReport } from '@/ui/analysis/AnalysisCategoriesReport
 import { AnalysisReportBody } from '@/ui/analysis/AnalysisReportBody';
 import { AnalysisScopeChrome } from '@/ui/analysis/AnalysisScopeChrome';
 import { AnalysisTransactionSheet } from '@/ui/analysis/AnalysisTransactionSheet';
+import { analysisFlowLabel } from '@/ui/analysis/analysisFlowLabels';
+import type { AnalysisMatrixCellPress } from '@/ui/analysis/analysisMatrixCell';
 import {
   analysisAccountHref,
   scopeFromAnalysisState,
@@ -95,8 +99,10 @@ export function AnalysisStackScreen({
   );
 
   const handleCellPress = useCallback(
-    (cat: string, sub: string | null, periodLabel: string) => {
-      const periodData = data.window.periods.find((p) => p.label === periodLabel);
+    (cell: AnalysisMatrixCellPress) => {
+      const periodData = data.window.periods.find(
+        (p) => p.label === cell.periodLabel,
+      );
       if (!periodData) return;
       const source =
         variant === 'account-cats' && state.focusAccountId
@@ -104,25 +110,24 @@ export function AnalysisStackScreen({
               lineTouchesAccount(l, state.focusAccountId!),
             )
           : scopedLines;
-      const matching = source.filter((l) => {
-        if (l.type !== state.flow) return false;
-        if (state.flow !== 'transfer') {
-          if (l.categoryName !== cat) return false;
-          if (sub && l.subcategoryName !== sub) return false;
-        }
-        const d = analysisDateOnly(l.transactionDate);
-        return (
-          d >= analysisDateOnly(periodData.startIso) &&
-          d <= analysisDateOnly(periodData.endIso)
-        );
+      // Ids + presentation flow (same SSOT as hub subcategory sheet).
+      const matching = filterAnalysisLinesForCategoryPeriod(source, {
+        flow: state.flow,
+        categoryId: cell.categoryId,
+        subcategoryId: cell.subcategoryId,
+        startIso: periodData.startIso,
+        endIso: periodData.endIso,
       });
       const scopeName =
         variant === 'account-cats' && state.focusAccountName
           ? state.focusAccountName
           : state.accountName;
+      const title = cell.subcategoryName
+        ? `${cell.categoryName} · ${cell.subcategoryName}`
+        : cell.categoryName;
       openSheet(
-        `${cat}${sub ? ` · ${sub}` : ''}`,
-        `${state.flow} · ${periodLabel} · ${scopeName}`,
+        title,
+        `${analysisFlowLabel(state.flow)} · ${cell.periodLabel} · ${scopeName}`,
         matching,
       );
     },
@@ -132,14 +137,21 @@ export function AnalysisStackScreen({
   const handleDayPress = useCallback(
     (day: number) => {
       const iso = `${String(state.calYear).padStart(4, '0')}-${pad2(state.calMonth)}-${pad2(day)}`;
-      // Full cash-flow day list (E + I + T) matching the grid cells.
-      const dayLines = analysis.calendarLines.filter(
-        (l) => analysisDateOnly(l.transactionDate) === iso,
-      );
-      // titleDateIso → settings date format + RelativeDayHint; no type subtitle.
+      // Only lines that move cash-flow for the current account scope
+      // (portfolio zeros transfers — do not list them on All accounts).
+      const dayLines = analysis.calendarLines.filter((l) => {
+        if (analysisDateOnly(l.transactionDate) !== iso) return false;
+        return analysisLineCashflowMinor(l, state.accountId) !== 0;
+      });
       openSheet(iso, '', dayLines, { titleDateIso: iso });
     },
-    [analysis.calendarLines, state.calYear, state.calMonth, openSheet],
+    [
+      analysis.calendarLines,
+      state.calYear,
+      state.calMonth,
+      state.accountId,
+      openSheet,
+    ],
   );
 
   const openAccount = useCallback(

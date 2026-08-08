@@ -106,6 +106,7 @@ export default function AnalysisTabScreen() {
           periodLabel={period0?.label ?? ''}
           periodRange={period0?.range ?? ''}
           onViewAllCategories={openAllCategories}
+          onCategoryPress={hubSheet.openCategory}
           onSubcategoryPress={hubSheet.openSubcategory}
         />
         <AnalysisReportGallery openReport={openReport} />

@@ -19,13 +19,13 @@ import {
   type HomePeriodState,
 } from '@/domain/dates';
 import {
-  aggregatePeriodStatsByAccount,
   DEFAULT_AMOUNT_DISPLAY_FORMAT,
-  emptyLedgerPeriodTotals,
+  emptyHomePeriodFlowTotals,
+  summarizeAccountPeriodFlowInWindow,
   summarizeBalancePolarityAsOfPeriodEnd,
   summarizePeriodFlowInWindow,
   type AmountDisplayFormat,
-  type LedgerPeriodTotals,
+  type HomePeriodFlowTotals,
 } from '@/domain/money';
 import {
   groupAccountsByTypeOrder,
@@ -488,13 +488,20 @@ export function useHomeOverview() {
 
   const periodStatsByAccountId = useMemo((): Map<
     string,
-    LedgerPeriodTotals
+    HomePeriodFlowTotals
   > => {
-    return aggregatePeriodStatsByAccount(
-      state.periodStatLines,
-      state.accounts.map((a) => a.id),
-      periodWindow,
-    );
+    const map = new Map<string, HomePeriodFlowTotals>();
+    for (const account of state.accounts) {
+      map.set(
+        account.id,
+        summarizeAccountPeriodFlowInWindow(
+          state.periodStatLines,
+          account.id,
+          periodWindow,
+        ),
+      );
+    }
+    return map;
   }, [state.accounts, state.periodStatLines, periodWindow, periodKey]);
 
   /** Page 1 — balances as of selected period end (pure helper). */
@@ -551,20 +558,28 @@ export function useHomeOverview() {
         id: 'period-flow',
         stats: [
           {
-            id: 'period-income',
-            label: 'Income',
-            amountMinor: periodFlowTotals.incomeMinor,
-            subCount: periodFlowTotals.incomeCount,
-            subCountKind: 'txn',
-            amountTone: 'positive',
-          },
-          {
             id: 'period-expense',
             label: 'Expense',
             amountMinor: periodFlowTotals.expenseMinor,
             subCount: periodFlowTotals.expenseCount,
             subCountKind: 'txn',
             amountTone: 'negative',
+          },
+          {
+            id: 'period-investment',
+            label: 'Investment',
+            amountMinor: periodFlowTotals.investmentMinor,
+            subCount: periodFlowTotals.investmentCount,
+            subCountKind: 'txn',
+            amountTone: 'zero',
+          },
+          {
+            id: 'period-income',
+            label: 'Income',
+            amountMinor: periodFlowTotals.incomeMinor,
+            subCount: periodFlowTotals.incomeCount,
+            subCountKind: 'txn',
+            amountTone: 'positive',
           },
           {
             id: 'period-transfer',
@@ -597,7 +612,7 @@ export function useHomeOverview() {
     selectMode,
     stepPeriod,
     setCustomRange,
-    emptyStats: emptyLedgerPeriodTotals(),
+    emptyStats: emptyHomePeriodFlowTotals(),
     reload: load,
   };
 }

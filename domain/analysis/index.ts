@@ -26,6 +26,8 @@ export {
   buildTopCategoryRankings,
   buildTopChanges,
   ANALYSIS_NONE_LABELS,
+  ANALYSIS_NONE_SUBCATEGORY_ID,
+  ANALYSIS_NONE_SUBCATEGORY_NAME,
   buildTagRankings,
   buildNameFieldRankings,
   buildTopSpends,
@@ -50,11 +52,15 @@ export {
 } from './aggregation';
 
 export {
+  analysisCashflowNetMinor,
   analysisDateInRange,
   analysisDateOnly,
   analysisFormToCashflowDisplayMinor,
+  analysisLineAggregateCashflowMinor,
   analysisLineCashflowMinor,
+  analysisLineMatchesFlow,
   computeTransferTotals,
+  emptyAnalysisTotals,
   filterAnalysisLinesForCategoryPeriod,
   lineTouchesAccount,
   sortAnalysisLinesByAmountDesc,

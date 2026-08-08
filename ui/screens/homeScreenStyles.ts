@@ -47,9 +47,13 @@ export const homeScreenStyles = StyleSheet.create({
   widgetPage: {
     paddingHorizontal: 0,
   },
-  /** Single card with three equal stat columns (Balance | Outstanding | Net, etc.). */
+  /**
+   * Summary card: 3 cols for balances (Balance | Outstanding | Net);
+   * period-flow uses 2×2 (Expense · Investment / Income · Transfer) via wrap.
+   */
   widgetCard: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'stretch',
     gap: space[6],
     borderRadius: radii.md,
@@ -62,9 +66,15 @@ export const homeScreenStyles = StyleSheet.create({
     overflow: 'hidden',
   },
   widgetStat: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: '30%',
     minWidth: 0,
     alignItems: 'center',
+  },
+  /** Half-width cells for period-flow 2×2. */
+  widgetStatHalf: {
+    flexBasis: '46%',
+    flexGrow: 1,
   },
   widgetTitleRow: {
     flexDirection: 'row',

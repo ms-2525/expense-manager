@@ -11,6 +11,7 @@ import {
   buildNameFieldRankings,
   buildTagRankings,
   analysisDateOnly,
+  analysisLineMatchesFlow,
   buildCashbackReport,
   buildTopTransactions,
   buildTransferList,
@@ -31,6 +32,7 @@ import {
   type AnalysisWindow,
   type HubCategoryRow,
 } from '@/domain/analysis';
+import type { OrderedAccountType } from '@/domain/accounts';
 import { DEFAULT_AMOUNT_DISPLAY_FORMAT, type AmountDisplayFormat } from '@/domain/money';
 import {
   DEFAULT_DATE_DISPLAY_FORMAT,
@@ -38,7 +40,13 @@ import {
   pad2,
   type DateDisplayFormat,
 } from '@/domain/dates';
-import { listAnalysisLines, listAccounts, openAppDatabase, type Account } from '@/storage/local';
+import {
+  listAccountTypes,
+  listAnalysisLines,
+  listAccounts,
+  openAppDatabase,
+  type Account,
+} from '@/storage/local';
 import { getUserProfile } from '@/storage/local/profile';
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import type { AnalysisLine } from '@/domain/analysis/lines';
@@ -89,6 +97,8 @@ export type AnalysisState = {
 
 type AnalysisData = {
   accounts: Account[];
+  accountTypes: OrderedAccountType[];
+  groupAccountsByType: boolean;
   lines: AnalysisLine[];
   window: AnalysisWindow;
   currencySymbol: string;
@@ -249,6 +259,8 @@ export function useAnalysis(options?: UseAnalysisOptions) {
   const [state, setState] = useState<AnalysisState>(() => initialState(options));
   const [data, setData] = useState<AnalysisData>({
     accounts: [],
+    accountTypes: [],
+    groupAccountsByType: false,
     lines: [],
     window: buildAnalysisWindow('month'),
     currencySymbol: '₹',
@@ -267,8 +279,9 @@ export function useAnalysis(options?: UseAnalysisOptions) {
     setData((d) => ({ ...d, loading: !d.accounts.length, error: d.accounts.length ? d.error : null }));
     try {
       const db = await openAppDatabase();
-      const [accounts, profile] = await Promise.all([
+      const [accounts, accountTypes, profile] = await Promise.all([
         listAccounts(db, userId),
+        listAccountTypes(db, userId),
         getUserProfile(db, userId),
       ]);
       const fyMonth = profile?.fyStartMonth ?? DEFAULT_FY_START_MONTH;
@@ -287,6 +300,8 @@ export function useAnalysis(options?: UseAnalysisOptions) {
 
       setData({
         accounts,
+        accountTypes: accountTypes.map((t) => ({ name: t.name })),
+        groupAccountsByType: profile?.groupAccountsByType ?? false,
         lines,
         window,
         currencySymbol: profile?.currencySymbol ?? '₹',
@@ -485,13 +500,23 @@ export function useAnalysis(options?: UseAnalysisOptions) {
   }, [data.accounts, data.lines, data.window]);
 
   /**
-   * Category filter options (I/E only) for Categories matrix + calendar.
-   * Sorted A→Z; includes any category present in the scoped account lines.
+   * Category filter options for Categories matrix + cash-flow calendar.
+   * - Matrix / account-cats: scoped to current presentation flow (expense vs investment).
+   * - Cash-flow calendar: all non-transfer cats (grid is full E/I/Inv cash flow).
+   * Sorted A→Z.
    */
   const categoryFilterOptions = useMemo((): MatrixCategoryOption[] => {
+    const cashflowAllCats = state.reportId === 'cashflow';
     const map = new Map<string, MatrixCategoryOption>();
     for (const l of scopedLines) {
       if (l.type === 'transfer') continue;
+      if (
+        !cashflowAllCats &&
+        state.flow !== 'transfer' &&
+        !analysisLineMatchesFlow(l, state.flow)
+      ) {
+        continue;
+      }
       const id = l.categoryId ?? '__others__';
       if (!map.has(id)) {
         map.set(id, {
@@ -504,7 +529,7 @@ export function useAnalysis(options?: UseAnalysisOptions) {
     return Array.from(map.values()).sort((a, b) =>
       a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }),
     );
-  }, [scopedLines]);
+  }, [scopedLines, state.flow, state.reportId]);
 
   /** Full matrix before category filter. */
   const matrixAll = useMemo(() => {

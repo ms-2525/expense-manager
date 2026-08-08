@@ -1,20 +1,25 @@
 /**
  * Period totals for account ledger windows (month list, day headers, Home cards).
  * Uses signed account deltas only — same source as running balance (T1).
+ * Expense vs Investment presentation split matches `classifyReportingFlow`.
  */
 
 import type { HomePeriodWindow } from '@/domain/dates/homePeriod';
 import { isoDateInHomeWindow } from '@/domain/dates/homePeriod';
 
+import { classifyReportingFlow } from './reportingFlow';
 import type { LedgerTransactionType } from './runningBalance';
 
 export type LedgerPeriodTotals = {
   expenseMinor: number;
+  /** Expense txs on investment categories (signed deltas; lifestyle Exp excludes these). */
+  investmentMinor: number;
   incomeMinor: number;
   transferMinor: number;
   /** Sum of all signed deltas in the window (= balance change). */
   netMinor: number;
   expenseCount: number;
+  investmentCount: number;
   incomeCount: number;
   transferCount: number;
   /** All transactions in the window. */
@@ -24,6 +29,8 @@ export type LedgerPeriodTotals = {
 export type LedgerStatLine = {
   type: LedgerTransactionType;
   deltaMinor: number;
+  /** Live category flag — expense + investment → Inv bucket. */
+  categoryIsInvestment?: boolean;
 };
 
 /** Account-scoped signed line for Home period aggregation. */
@@ -35,10 +42,12 @@ export type AccountPeriodStatInput = LedgerStatLine & {
 export function emptyLedgerPeriodTotals(): LedgerPeriodTotals {
   return {
     expenseMinor: 0,
+    investmentMinor: 0,
     incomeMinor: 0,
     transferMinor: 0,
     netMinor: 0,
     expenseCount: 0,
+    investmentCount: 0,
     incomeCount: 0,
     transferCount: 0,
     netCount: 0,
@@ -53,10 +62,17 @@ export function addLedgerStatLine(
   const next = { ...totals };
   next.netMinor += line.deltaMinor;
   next.netCount += 1;
-  if (line.type === 'expense') {
+  const flow = classifyReportingFlow(
+    line.type,
+    line.categoryIsInvestment === true,
+  );
+  if (flow === 'expense') {
     next.expenseMinor += line.deltaMinor;
     next.expenseCount += 1;
-  } else if (line.type === 'income') {
+  } else if (flow === 'investment') {
+    next.investmentMinor += line.deltaMinor;
+    next.investmentCount += 1;
+  } else if (flow === 'income') {
     next.incomeMinor += line.deltaMinor;
     next.incomeCount += 1;
   } else {

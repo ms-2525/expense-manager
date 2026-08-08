@@ -10,18 +10,21 @@ import type { AmountDisplayFormat } from '@/domain/money';
 import { Subtext } from '@/ui/components/Subtext';
 import { space, textStyles } from '@/ui/theme/tokens';
 
+import { analysisFlowLabel } from './analysisFlowLabels';
 import { AnalysisHubCategoryList } from './AnalysisHubCategoryList';
 
 const HUB_TOP_LIMIT = 5;
 
 type Props = {
   categories: HubCategoryRow[];
-  flow: 'expense' | 'income' | 'transfer';
+  flow: 'expense' | 'income' | 'transfer' | 'investment';
   currencySymbol: string;
   amountDisplayFormat: AmountDisplayFormat;
   periodLabel: string;
   periodRange: string;
   onViewAllCategories: () => void;
+  /** Tap a parent category → all its transactions for this period. */
+  onCategoryPress?: (category: HubCategoryRow) => void;
   /** Tap a subcategory → open its transactions for this period. */
   onSubcategoryPress?: (
     category: HubCategoryRow,
@@ -37,10 +40,10 @@ export function AnalysisOverview({
   periodLabel,
   periodRange,
   onViewAllCategories,
+  onCategoryPress,
   onSubcategoryPress,
 }: Props) {
-  const flowLabel =
-    flow === 'income' ? 'income' : flow === 'transfer' ? 'transfer' : 'expense';
+  const flowLabel = analysisFlowLabel(flow);
 
   return (
     <View style={styles.container}>
@@ -59,6 +62,7 @@ export function AnalysisOverview({
         amountDisplayFormat={amountDisplayFormat}
         emptyText={`No ${flowLabel} categories in this period. Change the period or account, or add transactions.`}
         onViewAll={onViewAllCategories}
+        onCategoryPress={onCategoryPress}
         onSubcategoryPress={onSubcategoryPress}
       />
     </View>

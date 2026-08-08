@@ -13,9 +13,11 @@ import {
   breakdownDimensionFromReportId,
 } from '@/ui/analysis/AnalysisBreakdownReport';
 import { AnalysisCashbackReport } from '@/ui/analysis/AnalysisCashbackReport';
+import { analysisFlowLabel } from '@/ui/analysis/analysisFlowLabels';
 import { AnalysisTopSpends } from '@/ui/analysis/AnalysisTopSpends';
 import { AnalysisTransfersReport } from '@/ui/analysis/AnalysisTransfersReport';
 import { AnalysisTrends } from '@/ui/analysis/AnalysisTrends';
+import type { AnalysisMatrixCellPress } from '@/ui/analysis/analysisMatrixCell';
 import type { AnalysisReportId } from '@/ui/analysis/analysisReports';
 import type { useAnalysis } from '@/ui/analysis/useAnalysis';
 
@@ -26,7 +28,7 @@ type Props = {
   analysis: AnalysisApi;
   onOpenAccount: (account: Account) => void;
   onOpenTransaction: (transactionId: string) => void;
-  onCellPress: (cat: string, sub: string | null, periodLabel: string) => void;
+  onCellPress: (cell: AnalysisMatrixCellPress) => void;
   onDayPress: (day: number) => void;
 };
 
@@ -42,9 +44,10 @@ export function AnalysisReportBody({
   const period0 = data.window.periods[0];
   if (!period0) return null;
 
+  const flowLabel = analysisFlowLabel(state.flow);
   const flowSubtitle = analysis.isCustomPeriod
-    ? `${state.flow} · custom range`
-    : `${state.flow} · last ${state.periodCount} ${state.grain}s`;
+    ? `${flowLabel} · custom range`
+    : `${flowLabel} · last ${state.periodCount} ${state.grain}s`;
 
   switch (reportId) {
     case 'categories':
@@ -152,6 +155,7 @@ export function AnalysisReportBody({
           compareA={state.compareA}
           compareB={state.compareB}
           setCompare={analysis.setCompare}
+          isCustomPeriod={analysis.isCustomPeriod}
         />
       );
     default:

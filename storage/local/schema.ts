@@ -39,8 +39,9 @@ export const DATABASE_NAME = 'expense_manager.db';
  *     (notes commit bumped SCHEMA_VERSION + CREATE only; existing DBs skipped v21)
  * v23: SMS autofill learning tables (features/smsAutofill — discardable)
  * v24: sms_autofill_observations.transaction_id (correction upsert)
+ * v25: categories.is_investment (expense categories only; reporting flag)
  */
-export const SCHEMA_VERSION = 24;
+export const SCHEMA_VERSION = 25;
 
 export const PHASE_A_TABLES = [
   'user_profile',
@@ -190,6 +191,7 @@ export function getCreateStatements(): string[] {
       kind TEXT NOT NULL CHECK (kind IN ('income', 'expense')),
       account_id TEXT REFERENCES accounts(id),
       is_system INTEGER NOT NULL DEFAULT 0 CHECK (is_system IN (0, 1)),
+      is_investment INTEGER NOT NULL DEFAULT 0 CHECK (is_investment IN (0, 1)),
       icon TEXT,
       sort_order INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL,

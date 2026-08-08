@@ -9,6 +9,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import type { OrderedAccountType } from '@/domain/accounts';
 import {
   DEFAULT_DATE_DISPLAY_FORMAT,
   DEFAULT_TIME_DISPLAY_FORMAT,
@@ -55,6 +56,7 @@ import type {
 } from '@/storage/local';
 import { AmountCalculator } from '@/ui/components/AmountCalculator';
 import { AppPressable } from '@/ui/components/AppPressable';
+import { buildAccountSelectOptions } from '@/ui/components/buildAccountSelectOptions';
 import { payeeLabelForType } from '@/ui/components/buildTransactionInput';
 import { DateField } from '@/ui/components/DateField';
 import { RelativeDayHint } from '@/ui/components/RelativeDayHint';
@@ -116,6 +118,10 @@ const TYPE_OPTIONS: { key: TransactionType; label: string }[] = [
 type Props = {
   initial?: RecurringTemplate | null;
   accounts: Account[];
+  /** Settings account-type order (grouped account pickers). */
+  accountTypes?: readonly OrderedAccountType[];
+  /** Profile “Group accounts by type”. */
+  groupAccountsByType?: boolean;
   categories: Category[];
   subcategories: Subcategory[];
   paymentModes: PaymentMode[];
@@ -216,13 +222,11 @@ function masterOptionLabel(icon: string | null | undefined, name: string): strin
   return emoji ? `${emoji} ${name}` : name;
 }
 
-function accountOptionLabel(account: Account): string {
-  return `${resolveAccountEmoji(account.icon, account.type)} ${account.name}`;
-}
-
 export function RecurringTemplateForm({
   initial,
   accounts,
+  accountTypes = [],
+  groupAccountsByType = false,
   categories,
   subcategories,
   paymentModes,
@@ -358,16 +362,24 @@ export function RecurringTemplateForm({
 
   const accountOptions: SelectOption[] = useMemo(
     () =>
-      accounts.map((a) => ({
-        value: a.id,
-        label: accountOptionLabel(a),
-      })),
-    [accounts],
+      buildAccountSelectOptions({
+        accounts,
+        groupByType: groupAccountsByType,
+        typeOrder: accountTypes,
+      }),
+    [accounts, groupAccountsByType, accountTypes],
   );
 
   const transferToOptions = useMemo(
-    () => accountOptions.filter((o) => o.value !== values.accountId),
-    [accountOptions, values.accountId],
+    () =>
+      buildAccountSelectOptions({
+        accounts,
+        groupByType: groupAccountsByType,
+        typeOrder: accountTypes,
+        excludeIds:
+          values.accountId != null ? [values.accountId] : undefined,
+      }),
+    [accounts, groupAccountsByType, accountTypes, values.accountId],
   );
 
   const kindForCategories = values.type === 'transfer' ? null : values.type;
@@ -380,6 +392,8 @@ export function RecurringTemplateForm({
             .map((c) => ({
               value: c.id,
               label: masterOptionLabel(c.icon, c.name),
+              badgeLabel:
+                c.kind === 'expense' && c.isInvestment ? 'Inv' : undefined,
             }))
         : [],
     [kindForCategories, scopedCategories],
