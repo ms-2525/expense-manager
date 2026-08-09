@@ -9,6 +9,7 @@ const {
   createRunOncePlugin,
 } = require('expo/config-plugins');
 const { generateImageAsync } = require('@expo/image-utils');
+const { writeSmsLiveNativeSources } = require('./smsLiveNativeSources');
 
 const ANDROID_RES_PATH = 'android/app/src/main/res/';
 const NOTIFICATION_ICON = 'notification_icon';
@@ -37,13 +38,16 @@ const {
 const { Colors } = AndroidConfig;
 
 /**
- * SMS read + live listener + local notifications (committed android/ folder).
- * Ensures permissions and expo-notifications manifest meta-data survive prebuild.
+ * SMS read + live listener + local notifications.
+ * Writes notification icons + SmsLive native sources so they survive prebuild
+ * (android/ is gitignored).
  */
 function withAndroidSmsPermissions(config, props = {}) {
   const notificationColor = props.notificationColor ?? '#00B4FF';
   const notificationIcon =
     props.notificationIcon ?? './assets/images/notification-icon.png';
+  const androidPackage =
+    config.android?.package ?? 'com.expensemanager.app';
 
   config = withAndroidManifest(config, (config) => {
     // ensurePermissions mutates the manifest and returns a status map — do not assign it.
@@ -97,10 +101,9 @@ function withAndroidSmsPermissions(config, props = {}) {
   config = withDangerousMod(config, [
     'android',
     async (config) => {
-      await writeNotificationIconAsync(
-        config.modRequest.projectRoot,
-        notificationIcon,
-      );
+      const projectRoot = config.modRequest.projectRoot;
+      await writeNotificationIconAsync(projectRoot, notificationIcon);
+      writeSmsLiveNativeSources(projectRoot, androidPackage);
       return config;
     },
   ]);
@@ -195,5 +198,5 @@ async function writeNotificationIconAsync(projectRoot, iconPath) {
 module.exports = createRunOncePlugin(
   withAndroidSmsPermissions,
   'with-android-sms-permissions',
-  '1.2.0',
+  '1.3.1',
 );

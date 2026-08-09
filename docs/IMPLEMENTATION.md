@@ -563,6 +563,7 @@ Ordering: reverse chronological (`transaction_date` / `sort_key` / `created_at` 
 | Copy | One tray item: count title; multi-card intro + bullets (`name — amount pending · due date · Due in N / Overdue N`); single card omits intro |
 | Tap | → Cards tab `/(tabs)/cards` |
 | Permission | On without grant → save blocked; bell **!** when on but permission missing |
+| Icon / accent | Same small tray icon + `#00B4FF` as SMS live (`ui/notifications/androidTray.ts` + `expo-notifications` / SMS plugin meta-data) |
 
 #### Detail (`/cards/[accountId]`)
 
@@ -1173,7 +1174,9 @@ Stack title: **Edit transaction**. Footer: Cancel · **Delete** · Save.
 | Icon | Small tray icon: white `$` ring silhouette on transparent, tinted `#00B4FF` (no large icon on the right) |
 | Channel | `sms-candidates` / Bank SMS / HIGH |
 | Tap | `addSmsNotificationResponseListener` → `/transactions/new?smsFingerprint=` |
-| Background | Headless `SmsLiveTask` so tray posts even when UI is frozen in another app (process alive) |
+| Background | Headless `SmsLiveTask`: plugin writes `SmsLiveReceiver.kt` + `SmsLiveTaskService.kt` under `android/.../sms/` on prebuild (`android/` is gitignored). Missing those classes → SMS_RECEIVED cannot start the tray path. Verify with `npm run verify:android-sms`. |
+| Live toggle | Turning **Live notifications** On runs `ensureSmsNotificationSetup` first (POST_NOTIFICATIONS + Bank SMS channel). If permission denied, Live stays Off. |
+| Dedupe | Session fingerprint/body sets — only after permission/channel succeed (denied permission must not permanently silence that SMS). |
 
 **Dismiss vs Cancel (locked behaviour):**
 
@@ -1246,7 +1249,7 @@ Schema v14+ (`storage/local/schema.ts`). Fingerprints: `dev:{android_id}` or `ha
 | Inbox screen | `app/sms-inbox.tsx` |
 | Rescan copy | `ui/sms/smsRescanCopy.ts` |
 | Android capture | `capture/android/smsInbox.ts`, `smsListener.ts`, `enrichLiveSms.ts` |
-| Permissions plugin | `plugins/withAndroidSmsPermissions.js` |
+| Permissions plugin | `plugins/withAndroidSmsPermissions.js` (also writes `SmsLiveReceiver` / `SmsLiveTaskService` Kotlin on prebuild) |
 
 #### 5.20.8 Tests
 

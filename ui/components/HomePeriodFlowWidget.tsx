@@ -5,22 +5,16 @@
 
 import { StyleSheet, Text, View } from 'react-native';
 
+import type { AmountDisplayFormat, HomePeriodFlowTotals } from '@/domain/money';
 import {
-  formatMoneyMinor,
-  formatSignedMoneyMinor,
-  type AmountDisplayFormat,
-  type HomePeriodFlowTotals,
-} from '@/domain/money';
-import {
-  moneyColor,
-  moneyColorRoleForSigned,
+  homePeriodFlowLineDisplay,
+  periodFlowLabelColor,
+  type PeriodFlowBucket,
 } from '@/ui/presentation';
-import {
-  homeScreenStyles as homeStyles,
-} from '@/ui/screens/homeScreenStyles';
+import { homeScreenStyles as homeStyles } from '@/ui/screens/homeScreenStyles';
 import { colors, moneyFlow } from '@/ui/theme/tokens';
 
-type FlowBucket = 'expense' | 'investment' | 'income' | 'transfer';
+type FlowBucket = PeriodFlowBucket;
 
 const flowWellStyles = StyleSheet.create({
   expense: {
@@ -44,7 +38,6 @@ const flowWellStyles = StyleSheet.create({
 type FlowCell = {
   key: string;
   homeLabel: string;
-  labelColor: string;
   bucket: FlowBucket;
   minor: (t: HomePeriodFlowTotals) => number;
   count: (t: HomePeriodFlowTotals) => number;
@@ -56,7 +49,6 @@ const FLOW_ROWS: FlowCell[][] = [
     {
       key: 'exp',
       homeLabel: 'EXP',
-      labelColor: moneyFlow.expense.solid,
       bucket: 'expense',
       minor: (t) => t.expenseMinor,
       count: (t) => t.expenseCount,
@@ -65,7 +57,6 @@ const FLOW_ROWS: FlowCell[][] = [
     {
       key: 'inv',
       homeLabel: 'INV',
-      labelColor: colors.accentOrange,
       bucket: 'investment',
       minor: (t) => t.investmentMinor,
       count: (t) => t.investmentCount,
@@ -76,7 +67,6 @@ const FLOW_ROWS: FlowCell[][] = [
     {
       key: 'inc',
       homeLabel: 'INC',
-      labelColor: moneyFlow.income.solid,
       bucket: 'income',
       minor: (t) => t.incomeMinor,
       count: (t) => t.incomeCount,
@@ -85,7 +75,6 @@ const FLOW_ROWS: FlowCell[][] = [
     {
       key: 'xfer',
       homeLabel: 'TRF',
-      labelColor: moneyFlow.transfer.solid,
       bucket: 'transfer',
       minor: (t) => t.transferVolumeMinor,
       count: (t) => t.transferCount,
@@ -100,35 +89,6 @@ type HomePeriodFlowWidgetProps = {
   amountDisplayFormat: AmountDisplayFormat;
 };
 
-function formatLine(
-  minor: number,
-  count: number,
-  bucket: FlowBucket,
-  currencySymbol: string,
-  amountDisplayFormat: AmountDisplayFormat,
-): { text: string; color: string } {
-  if (bucket === 'transfer') {
-    const formatted = formatMoneyMinor(
-      minor,
-      currencySymbol,
-      amountDisplayFormat,
-    );
-    return {
-      text: `${formatted.text} (${count})`,
-      color: moneyFlow.transfer.solid,
-    };
-  }
-  const formatted = formatSignedMoneyMinor(
-    minor,
-    currencySymbol,
-    amountDisplayFormat,
-  );
-  return {
-    text: `${formatted.text} (${count})`,
-    color: moneyColor(moneyColorRoleForSigned(formatted.minor)),
-  };
-}
-
 /** Fixed-height 2×2 bordered wells — matches HomeBalancesSummary shell. */
 export function HomePeriodFlowWidget({
   totals,
@@ -141,7 +101,7 @@ export function HomePeriodFlowWidget({
         {FLOW_ROWS.map((row) => (
           <View key={row.map((c) => c.key).join('-')} style={homeStyles.widgetFlowRow}>
             {row.map((cell) => {
-              const { text, color } = formatLine(
+              const { text, color } = homePeriodFlowLineDisplay(
                 cell.minor(totals),
                 cell.count(totals),
                 cell.bucket,
@@ -162,7 +122,7 @@ export function HomePeriodFlowWidget({
                     <Text
                       style={[
                         homeStyles.widgetFlowLabel,
-                        { color: cell.labelColor },
+                        { color: periodFlowLabelColor(cell.bucket) },
                       ]}
                     >
                       {cell.homeLabel}:{' '}

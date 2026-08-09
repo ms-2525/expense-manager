@@ -14,6 +14,10 @@ import {
 } from '@/domain/creditCardStatus';
 import type { AmountDisplayFormat } from '@/domain/money';
 import { DEFAULT_AMOUNT_DISPLAY_FORMAT } from '@/domain/money';
+import {
+  ANDROID_TRAY_NOTIFICATION_COLOR,
+  ensureAndroidTrayNotificationPresentation,
+} from '@/ui/notifications/androidTray';
 
 export const CARD_PAYMENT_REMINDER_CHANNEL_ID = 'card-payment-reminder';
 export const CARD_PAYMENT_REMINDER_NOTIFICATION_ID = 'card-payment-reminder:daily';
@@ -21,6 +25,7 @@ export const CARD_PAYMENT_REMINDER_ROUTE_KEY = 'cards';
 
 export async function ensureCardPaymentReminderChannel(): Promise<void> {
   if (Platform.OS !== 'android') return;
+  ensureAndroidTrayNotificationPresentation();
   await Notifications.setNotificationChannelAsync(
     CARD_PAYMENT_REMINDER_CHANNEL_ID,
     {
@@ -64,7 +69,10 @@ export async function scheduleCardPaymentReminderDaily(
       body: input.body,
       data: { route: CARD_PAYMENT_REMINDER_ROUTE_KEY },
       ...(Platform.OS === 'android'
-        ? { channelId: CARD_PAYMENT_REMINDER_CHANNEL_ID, color: '#00B4FF' }
+        ? {
+            channelId: CARD_PAYMENT_REMINDER_CHANNEL_ID,
+            color: ANDROID_TRAY_NOTIFICATION_COLOR,
+          }
         : undefined),
     },
     trigger: {

@@ -41,6 +41,12 @@ const REQUIRED_DRAWABLES = [
   'drawable-xxxhdpi/notification_icon.png',
 ];
 
+/** Manifest declares these; without sources every SMS_RECEIVED fails to instantiate. */
+const REQUIRED_SMS_LIVE_SOURCES = [
+  'java/com/expensemanager/app/sms/SmsLiveReceiver.kt',
+  'java/com/expensemanager/app/sms/SmsLiveTaskService.kt',
+];
+
 function fail(msg) {
   console.error(`verify-android-sms: ${msg}`);
   process.exit(1);
@@ -86,6 +92,61 @@ for (const rel of REQUIRED_DRAWABLES) {
   }
 }
 
+const mainRoot = path.join(__dirname, '../android/app/src/main');
+for (const rel of REQUIRED_SMS_LIVE_SOURCES) {
+  const p = path.join(mainRoot, rel);
+  if (!fs.existsSync(p)) {
+    fail(
+      `Missing ${rel} — run: node -e "require('./plugins/smsLiveNativeSources').writeSmsLiveNativeSources(process.cwd(), 'com.expensemanager.app')" or npx expo prebuild --platform android`,
+    );
+  }
+  const src = fs.readFileSync(p, 'utf8');
+  if (!src.includes('package com.expensemanager.app.sms')) {
+    fail(`${rel} has unexpected package declaration`);
+  }
+  if (rel.includes('SmsLiveTaskService') && !src.includes('SmsLiveTask')) {
+    fail(`${rel} must reference headless task name SmsLiveTask`);
+  }
+  if (
+    rel.includes('SmsLiveTaskService') &&
+    !src.includes('putNull("originatingAddress")')
+  ) {
+    fail(`${rel} must null-safe originatingAddress for JS headless payload`);
+  }
+  if (
+    rel.includes('SmsLiveReceiver') &&
+    !src.includes('catch (_error: Exception)')
+  ) {
+    fail(`${rel} must soft-catch startService failures`);
+  }
+}
+
+const HEADLESS_TASK = 'SmsLiveTask';
+const indexJs = fs.readFileSync(path.join(__dirname, '../index.js'), 'utf8');
+const headlessTs = fs.readFileSync(
+  path.join(__dirname, '../capture/android/smsLiveHeadless.ts'),
+  'utf8',
+);
+const pkgJson = JSON.parse(
+  fs.readFileSync(path.join(__dirname, '../package.json'), 'utf8'),
+);
+if (pkgJson.main !== 'index.js') {
+  fail(`package.json main must be index.js (got ${pkgJson.main}) so headless registers first`);
+}
+if (!indexJs.includes('registerHeadlessTask')) {
+  fail('index.js must register the SMS headless task');
+}
+if (!headlessTs.includes(`SMS_LIVE_HEADLESS_TASK = '${HEADLESS_TASK}'`)) {
+  fail(`smsLiveHeadless.ts must export task name ${HEADLESS_TASK}`);
+}
+const serviceSrc = fs.readFileSync(
+  path.join(mainRoot, 'java/com/expensemanager/app/sms/SmsLiveTaskService.kt'),
+  'utf8',
+);
+if (!serviceSrc.includes(`const val TASK_NAME = "${HEADLESS_TASK}"`)) {
+  fail(`SmsLiveTaskService.kt TASK_NAME must be ${HEADLESS_TASK}`);
+}
+
 const getSmsGradle = path.join(
   __dirname,
   '../node_modules/react-native-get-sms-android/android/build.gradle',
@@ -99,4 +160,6 @@ if (fs.existsSync(getSmsGradle)) {
   }
 }
 
-console.log('verify-android-sms: OK — manifest, colors, notification icons, get-sms gradle');
+console.log(
+  'verify-android-sms: OK — manifest, colors, icons, SmsLive sources, headless task name lock, get-sms gradle',
+);

@@ -86,6 +86,7 @@ features/**         Optional / discardable experiments only (see §4)
 | Wrong balances | Re-sum in a screen | `domain/money` + storage ledger / home APIs |
 | Date bugs | `new Date(userString)` product parse | `domain/dates` |
 | SMS parse | Regex in a card / route | `domain/sms` → `application/sms` → `capture` |
+| Live SMS tray after prebuild | Manifest-only `SmsLive*` without Kotlin sources | Plugin must **write** `SmsLiveReceiver` + `SmsLiveTaskService`; `npm run verify:android-sms` |
 | Manage UI | New Sortable from scratch | `useManageSortableList` / `SimpleMasterManageScreen` |
 | Android crash | `Modal` under keyboard scroll | `OverlayHost` / `CenteredOverlay` |
 | `Error measuring text field` | Form KASV measuring search TextInput under stack | Descendant-only scroll in `KeyboardAwareScroll`; `Keyboard.dismiss` before link push |

@@ -41,6 +41,8 @@
 | `react-native-reanimated` / `gesture-handler` | Motion + gestures | Prefer `ui/motion` presets |
 | `expo-linear-gradient` | Card / screen gradients | Reuse `GradientSurface` / tokens |
 | Android SMS packages (`get-sms-android`, `sms-listener`) | OS inbox / live SMS | Only in `capture/android` |
+| Config plugin `plugins/withAndroidSmsPermissions.js` | SMS perms, tray icon, **writes** `SmsLiveReceiver` + `SmsLiveTaskService` Kotlin on prebuild | `/android` is gitignored — never hand-edit only; templates in `plugins/smsLiveNativeSources.js`; `npm run verify:android-sms` |
+| `ui/notifications/androidTray.ts` | Shared tray accent + `setNotificationHandler` for SMS + card reminders | Both `ui/sms/notifications` and `ui/cards/notifications` must call `ensureAndroidTrayNotificationPresentation` |
 
 ### Dependency Rules
 
@@ -136,6 +138,8 @@ Do **not** put dialog visibility or draft field text in the URL.
 | `TransactionSearchActiveChipStrip` | `ui/components/TransactionSearchActiveChipStrip.tsx` | Removable filter pills on `/transactions/search` (browse + link — do not fork) |
 | Manage lists | `ManageListToolbar`, `ManageSortableList`, `MasterEditorModal`, `SimpleMasterManageScreen` | Settings master manage |
 | `GradientSurface` | `ui/components/GradientSurface.tsx` | Card / Settings / manage row gradients |
+| `HomeBalancesSummary` / `HomePeriodFlowWidget` | `ui/components/HomeBalancesSummary.tsx`, `HomePeriodFlowWidget.tsx` | Home swipe widgets 1 & 2 — shared `HOME_WIDGET_CARD_HEIGHT` shell in `homeScreenStyles.ts` |
+| `signedCashFlowAmountDisplay` | `ui/presentation/cashFlowAmountDisplay.ts` | Signed +/− amount text + polarity colour — **Home widget + account cards** (do not fork) |
 | `KeyboardAwareScroll` | `ui/components/KeyboardAwareScroll.tsx` | Form soft-keyboard scroll — only measure descendant TextInputs (sibling search route must not trigger scroll) |
 
 Feature UI folders (do not re-home): `ui/sms`, `ui/recurring`, `ui/analysis`, `ui/cards`, `ui/accounts`, `ui/attachments`, `ui/masters`.
@@ -302,6 +306,7 @@ Prefer the barrel. Families (not every overload):
 | Wrong balances | Re-sum in a screen | `domain/money` + storage ledger / home APIs |
 | Date bugs | `new Date(userString)` product parse | `domain/dates` |
 | SMS parse | Regex in a card / route | `domain/sms` → `application/sms` → `capture` |
+| Live SMS tray after prebuild | Manifest-only `SmsLive*` without Kotlin sources | Plugin must **write** `SmsLiveReceiver` + `SmsLiveTaskService`; `npm run verify:android-sms` |
 | Manage UI | New Sortable from scratch | `useManageSortableList` / `SimpleMasterManageScreen` |
 | Android crash | `Modal` under keyboard scroll | `OverlayHost` / `CenteredOverlay` |
 | `Error measuring text field` | Form KASV measuring search TextInput under stack | Descendant-only scroll in `KeyboardAwareScroll`; `Keyboard.dismiss` before link push |
@@ -371,6 +376,12 @@ Tracked plan: `docs/superpowers/plans/2026-08-09-clean-maintainable-fixes.md`. L
 - **Changed:** Shared `TransactionSearchActiveChipStrip` (fixed-height Android-safe pill); `KeyboardAwareScroll` descendant-only measure; dismiss keyboard before link push; `parseSearchRouteAccountIds` so transfer link pre-selects both account chips.
 - **Reason:** Account emoji inflated `radii.pill` chips; form KASV measured search TextInput under stack (`Error measuring text field`); URL wrote `accountIds` but search only read singular `accountId`.
 - **Impact:** Browse + link search share one chip strip; do not fork link chrome.
+
+### 2026-08-09 — Live SMS native sources survive prebuild
+
+- **Changed:** `withAndroidSmsPermissions` writes `SmsLiveReceiver.kt` + `SmsLiveTaskService.kt` via `plugins/smsLiveNativeSources.js`; `verify-android-sms` fails if missing; shared `ui/notifications/androidTray.ts` for SMS + card reminder accent/handler. Live toggle arms notification permission/channel first; tray dedupe no longer consumes on permission deny.
+- **Reason:** Manifest declared `.sms.SmsLive*` but sources were never generated — logo-fix `expo prebuild` left a broken live-notification path. Card reminders share the same tray chrome. Permission-deny + early dedupe would permanently silence an SMS for the process.
+- **Impact:** After any Android prebuild, run `npm run verify:android-sms` before claiming live SMS works. Do not fork a second tray color/handler. Enabling Live without granting notifications leaves the toggle off.
 
 ---
 

@@ -5,6 +5,7 @@ import type { SmsHelperFeatureToggles } from '@/storage/local/smsHelper';
 import { openAppDatabase, updateSmsHelperFeatureToggles } from '@/storage/local';
 import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
 import { Toggle } from '@/ui/components/Toggle';
+import { ensureSmsNotificationSetup } from '@/ui/sms/notifications';
 import { SmsHelperFeatureHeaderButton } from '@/ui/sms/SmsHelperFeatureHeaderButton';
 import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
 
@@ -69,7 +70,14 @@ export function useSmsHelperFeatureChrome({
   const onLiveChange = useCallback(
     (next: boolean) => {
       if (!toggles.parsingEnabled) return;
-      void persistToggles({ liveNotificationsEnabled: next });
+      void (async () => {
+        if (next) {
+          // Arm tray channel + POST_NOTIFICATIONS before the first bank SMS.
+          const ready = await ensureSmsNotificationSetup();
+          if (!ready) return;
+        }
+        await persistToggles({ liveNotificationsEnabled: next });
+      })();
     },
     [persistToggles, toggles.parsingEnabled],
   );
@@ -117,7 +125,8 @@ export function useSmsHelperFeatureChrome({
         <View style={styles.toggleText}>
           <Text style={styles.toggleLabel}>Live notifications</Text>
           <Text style={styles.toggleHint}>
-            Tray alert when a new bank SMS matches your filters.
+            Tray alert when a new bank SMS matches your filters. Turning this on
+            asks for Android notification permission first.
           </Text>
         </View>
         <Toggle

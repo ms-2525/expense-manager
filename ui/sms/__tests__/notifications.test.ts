@@ -23,6 +23,8 @@ jest.mock('expo-notifications', () => ({
 
 const Notifications = jest.requireMock('expo-notifications') as {
   scheduleNotificationAsync: jest.Mock;
+  getPermissionsAsync: jest.Mock;
+  requestPermissionsAsync: jest.Mock;
 };
 
 const accounts: SmsAccountChip[] = [
@@ -114,6 +116,8 @@ describe('showSmsCandidateNotification dedupe', () => {
   beforeEach(() => {
     __resetSmsNotificationDedupeForTests();
     Notifications.scheduleNotificationAsync.mockClear();
+    Notifications.getPermissionsAsync.mockResolvedValue({ granted: true });
+    Notifications.requestPermissionsAsync.mockResolvedValue({ granted: true });
     Object.defineProperty(Platform, 'OS', {
       configurable: true,
       get: () => 'android',
@@ -228,5 +232,24 @@ describe('showSmsCandidateNotification dedupe', () => {
       );
     }
     expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(3);
+  });
+
+  it('does not consume dedupe when notification permission is denied', async () => {
+    Notifications.getPermissionsAsync.mockResolvedValue({ granted: false });
+    Notifications.requestPermissionsAsync.mockResolvedValue({
+      granted: false,
+    });
+    const candidate = makeCandidate({ fingerprint: 'dev:perm' });
+    await expect(
+      showSmsCandidateNotification(candidate, accounts, '₹'),
+    ).resolves.toBe(false);
+    expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
+
+    Notifications.getPermissionsAsync.mockResolvedValue({ granted: true });
+    Notifications.requestPermissionsAsync.mockResolvedValue({ granted: true });
+    await expect(
+      showSmsCandidateNotification(candidate, accounts, '₹'),
+    ).resolves.toBe(true);
+    expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
   });
 });

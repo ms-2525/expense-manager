@@ -10,12 +10,14 @@ import {
 } from '@/domain/dates';
 import {
   DEFAULT_AMOUNT_DISPLAY_FORMAT,
-  formatMoneyMinor,
-  formatSignedMoneyMinor,
   type AmountDisplayFormat,
 } from '@/domain/money';
 import type { Account } from '@/storage/local';
-import { moneyColor, moneyColorRoleForSigned } from '@/ui/presentation';
+import {
+  periodFlowLabelColor,
+  signedCashFlowAmountDisplay,
+  type PeriodFlowBucket,
+} from '@/ui/presentation';
 import {
   EmojiIcon,
   resolveAccountEmoji,
@@ -190,14 +192,16 @@ export const AccountCard = memo(function AccountCard({
                     <ReconciledCheckBadge />
                   ) : null}
                 </View>
-                <Text
-                  style={styles.metricVal}
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.65}
-                >
-                  {lastTxnLabel}
-                </Text>
+                <View style={styles.metricValSlot}>
+                  <Text
+                    style={styles.metricVal}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.65}
+                  >
+                    {lastTxnLabel}
+                  </Text>
+                </View>
               </View>
               <View style={[styles.metricWellStart, balanceWellTone]}>
                 <Text style={styles.metricKey}>{balanceHint}</Text>
@@ -214,36 +218,36 @@ export const AccountCard = memo(function AccountCard({
 
             <View style={styles.statsGrid}>
               <StatCell
+                flow="expense"
                 label="Expense"
                 amountMinor={periodStats?.expenseMinor ?? 0}
                 count={periodStats?.expenseCount ?? 0}
                 currencySymbol={currencySymbol}
                 amountDisplayFormat={amountDisplayFormat}
-                tone="signed"
               />
               <StatCell
+                flow="investment"
                 label="Investment"
                 amountMinor={periodStats?.investmentMinor ?? 0}
                 count={periodStats?.investmentCount ?? 0}
                 currencySymbol={currencySymbol}
                 amountDisplayFormat={amountDisplayFormat}
-                tone="investment"
               />
               <StatCell
+                flow="income"
                 label="Income"
                 amountMinor={periodStats?.incomeMinor ?? 0}
                 count={periodStats?.incomeCount ?? 0}
                 currencySymbol={currencySymbol}
                 amountDisplayFormat={amountDisplayFormat}
-                tone="signed"
               />
               <StatCell
+                flow="transfer"
                 label="Transfer"
                 amountMinor={periodStats?.transferMinor ?? 0}
                 count={periodStats?.transferCount ?? 0}
                 currencySymbol={currencySymbol}
                 amountDisplayFormat={amountDisplayFormat}
-                tone="signed"
               />
             </View>
           </View>
@@ -302,41 +306,32 @@ export const AccountCard = memo(function AccountCard({
 });
 
 function StatCell({
+  flow,
   label,
   amountMinor,
   count,
   currencySymbol,
   amountDisplayFormat,
-  tone,
 }: {
+  flow: PeriodFlowBucket;
   label: string;
   amountMinor: number;
   count: number;
   currencySymbol: string;
   amountDisplayFormat: AmountDisplayFormat;
-  tone: 'signed' | 'investment';
 }) {
-  const formatted =
-    tone === 'investment'
-      ? formatMoneyMinor(
-          amountMinor,
-          currencySymbol,
-          amountDisplayFormat,
-        )
-      : formatSignedMoneyMinor(
-          amountMinor,
-          currencySymbol,
-          amountDisplayFormat,
-        );
-  const color =
-    tone === 'investment'
-      ? colors.accentOrange
-      : moneyColor(moneyColorRoleForSigned(formatted.minor));
+  const { text, color } = signedCashFlowAmountDisplay(
+    amountMinor,
+    currencySymbol,
+    amountDisplayFormat,
+  );
   const txnLabel = count === 1 ? '1 txn' : `${count} txns`;
 
   return (
     <View style={styles.metricWell}>
-      <Text style={styles.metricKey}>{label}</Text>
+      <Text style={[styles.metricKey, { color: periodFlowLabelColor(flow) }]}>
+        {label}
+      </Text>
       <Text
         style={[styles.statValue, { color }]}
         numberOfLines={1}
@@ -344,7 +339,7 @@ function StatCell({
         adjustsFontSizeToFit
         minimumFontScale={0.55}
       >
-        {formatted.text}
+        {text}
       </Text>
       <Text style={styles.statCount}>{txnLabel}</Text>
     </View>
@@ -467,8 +462,8 @@ const styles = StyleSheet.create({
     gap: space[6],
   },
   /**
-   * Last txn + Balance wells (Home): equal flex, content centered horizontally.
-   * Balance keeps MoneyText md; Last txn date is smaller so `dd-mm · Day` fits.
+   * Last txn + Balance wells (Home): equal flex; Last txn date uses
+   * {@link metricValSlot} below the label.
    */
   metricWellStart: {
     flex: 1,
@@ -517,6 +512,14 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     letterSpacing: 0.3,
     textAlign: 'center',
+  },
+  /** Value region below the label — centers date/amount in remaining well height. */
+  metricValSlot: {
+    flex: 1,
+    width: '100%',
+    minHeight: 0,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   /** Profile date + weekday — denser than balance amount (base = 14). */
   metricVal: {

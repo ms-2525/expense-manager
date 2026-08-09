@@ -13,6 +13,10 @@ import {
   DEFAULT_TIME_DISPLAY_FORMAT,
 } from '@/domain/dates';
 import { formatSignedMoneyMinor } from '@/domain/money';
+import {
+  ANDROID_TRAY_NOTIFICATION_COLOR,
+  ensureAndroidTrayNotificationPresentation,
+} from '@/ui/notifications/androidTray';
 import { formatSmsCandidateDate } from '@/ui/sms/formatSmsDisplay';
 
 const SMS_CHANNEL_ID = 'sms-candidates';
@@ -25,18 +29,9 @@ const SMS_CHANNEL_ID = 'sms-candidates';
 const notifiedFingerprints = new Set<string>();
 const notifiedBodyKeys = new Set<string>();
 
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowAlert: true,
-    shouldPlaySound: true,
-    shouldSetBadge: false,
-    shouldShowBanner: true,
-    shouldShowList: true,
-  }),
-});
-
 export async function ensureSmsNotificationSetup(): Promise<boolean> {
   if (Platform.OS !== 'android') return false;
+  ensureAndroidTrayNotificationPresentation();
   const settings = await Notifications.getPermissionsAsync();
   if (!settings.granted) {
     const req = await Notifications.requestPermissionsAsync();
@@ -128,31 +123,51 @@ export async function showSmsCandidateNotification(
   ) {
     return false;
   }
-  // Mark before await so concurrent re-fires of the same SMS are dropped.
+
+  // Permission/channel first — never mark dedupe if we cannot post (otherwise
+  // one denied attempt permanently silences that SMS for the process lifetime).
+  const ready = await ensureSmsNotificationSetup();
+  if (!ready) return false;
+
+  if (
+    notifiedFingerprints.has(fingerprintKey) ||
+    notifiedBodyKeys.has(bodyKey)
+  ) {
+    return false;
+  }
+  // Mark before schedule so concurrent re-fires of the same SMS are dropped.
   notifiedFingerprints.add(fingerprintKey);
   notifiedBodyKeys.add(bodyKey);
 
-  await ensureSmsNotificationSetup();
-  const { title, body } = buildSmsNotificationContent(
-    candidate,
-    accounts,
-    currencySymbol,
-    dateDisplayFormat,
-    timeDisplayFormat,
-  );
-  await Notifications.scheduleNotificationAsync({
-    identifier: smsNotificationIdentifier(fingerprintKey),
-    content: {
-      title,
-      body,
-      data: { smsFingerprint: candidate.fingerprint },
-      ...(Platform.OS === 'android'
-        ? { channelId: SMS_CHANNEL_ID, color: '#00B4FF' }
-        : undefined),
-    },
-    trigger: null,
-  });
-  return true;
+  try {
+    const { title, body } = buildSmsNotificationContent(
+      candidate,
+      accounts,
+      currencySymbol,
+      dateDisplayFormat,
+      timeDisplayFormat,
+    );
+    await Notifications.scheduleNotificationAsync({
+      identifier: smsNotificationIdentifier(fingerprintKey),
+      content: {
+        title,
+        body,
+        data: { smsFingerprint: candidate.fingerprint },
+        ...(Platform.OS === 'android'
+          ? {
+              channelId: SMS_CHANNEL_ID,
+              color: ANDROID_TRAY_NOTIFICATION_COLOR,
+            }
+          : undefined),
+      },
+      trigger: null,
+    });
+    return true;
+  } catch (error) {
+    notifiedFingerprints.delete(fingerprintKey);
+    notifiedBodyKeys.delete(bodyKey);
+    throw error;
+  }
 }
 
 /** Test / dev only — clears session dedupe. */
