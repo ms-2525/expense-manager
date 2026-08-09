@@ -70,12 +70,14 @@ import { KeyboardAwareScroll } from '@/ui/components/KeyboardAwareScroll';
 import {
   MANAGE_PATH,
   manageHref,
+  manageSubcategoriesHref,
 } from '@/ui/components/masterManagePaths';
 import { RemarksField } from '@/ui/components/RemarksField';
 import { SelectField, type SelectOption } from '@/ui/components/SelectField';
 import { TextField } from '@/ui/components/TextField';
 import { TimeField } from '@/ui/components/TimeField';
 import { Toggle } from '@/ui/components/Toggle';
+import { TransactionFormCategoryPair } from '@/ui/components/TransactionFormCategoryPair';
 import {
   TransactionFieldGroup,
   TransactionFormHero,
@@ -731,8 +733,14 @@ export function RecurringTemplateForm({
               placeholder={isTransfer ? 'From account' : 'Select account'}
               sheetTitle={isTransfer ? 'From account' : 'Choose account'}
               disabled={saving}
-                readOnly={readOnly}
+              readOnly={readOnly}
               searchThreshold={6}
+              onGearPress={
+                readOnly
+                  ? undefined
+                  : () => openManage(MANAGE_PATH.accounts)
+              }
+              gearAccessibilityLabel="Manage accounts"
             />
             {isTransfer ? (
               <SelectField
@@ -755,59 +763,41 @@ export function RecurringTemplateForm({
 
           {/* Category · Subcategory (income/expense only; transfer From/To live in hero) */}
           {!isTransfer ? (
-            <TransactionFieldGroup>
-              <View style={styles.fieldBlock}>
-                <FieldLabel
-                  label="Category"
-                  pairLabel="Subcategory"
-                  required
-                  onGearPress={
-                    readOnly
-                      ? undefined
-                      : () =>
-                          openManage(
-                            MANAGE_PATH.categories,
-                            masterScopes.category,
-                          )
-                  }
-                  gearAccessibilityLabel="Manage categories"
-                />
-                <View style={styles.pairChrome}>
-                  <SelectField
-                    hideLabel
-                    embedded
-                    dense
-                    wrapValue
-                    options={categoryOptions}
-                    value={values.categoryId}
-                    onChange={onCategoryChange}
-                    placeholder="Category"
-                    sheetTitle="Category"
-                    disabled={saving}
-                readOnly={readOnly}
-                    searchThreshold={6}
-                  />
-                  <View style={styles.pairDivider} />
-                  <SelectField
-                    hideLabel
-                    embedded
-                    dense
-                    wrapValue
-                    options={subOptions}
-                    value={values.subcategoryId}
-                    onChange={(subcategoryId) => patch({ subcategoryId })}
-                    placeholder="Subcategory"
-                    allowNone
-                    noneLabel="None"
-                    sheetTitle="Subcategory"
-                    disabled={subDisabled}
-                    readOnly={readOnly}
-                    searchThreshold={6}
-                    openRequestId={subOpenRequestId}
-                  />
-                </View>
-              </View>
-            </TransactionFieldGroup>
+            <TransactionFormCategoryPair
+              categoryOptions={categoryOptions}
+              subOptions={subOptions}
+              categoryId={values.categoryId}
+              subcategoryId={values.subcategoryId}
+              saving={saving}
+              subDisabled={subDisabled}
+              readOnly={readOnly}
+              subOpenRequestId={subOpenRequestId}
+              onCategoryChange={onCategoryChange}
+              onSubcategoryChange={(subcategoryId) =>
+                patch({ subcategoryId })
+              }
+              onManageCategories={
+                readOnly
+                  ? undefined
+                  : () =>
+                      openManage(
+                        MANAGE_PATH.categories,
+                        masterScopes.category,
+                      )
+              }
+              onManageSubcategories={
+                readOnly
+                  ? undefined
+                  : () =>
+                      router.push(
+                        manageSubcategoriesHref({
+                          scope: masterScopes.category,
+                          accountId: masterOwnerAccountId,
+                          categoryId: values.categoryId,
+                        }),
+                      )
+              }
+            />
           ) : null}
 
           <TransactionFieldGroup>

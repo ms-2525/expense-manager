@@ -29,9 +29,11 @@ import { CreditCardBadge } from '@/ui/components/CreditCardBadge';
 import { FieldLabel } from '@/ui/components/FieldLabel';
 import { fieldStyles } from '@/ui/components/fieldStyles';
 import {
+  SelectSheetTitle,
   selectSheetListMaxHeight,
   selectSheetStyles,
 } from '@/ui/components/selectSheetStyles';
+import { useReopenSheetAfterManageGear } from '@/ui/hooks/useReopenSheetAfterManageGear';
 import { type OverlayMotionVariant } from '@/ui/motion';
 import { colors, fonts, fontSize, layout, radii, space } from '@/ui/theme/tokens';
 
@@ -215,6 +217,15 @@ export function SelectField({
     setSheetOpen(true);
   }, [locked]);
 
+  const closeSheet = useCallback(() => {
+    setSheetOpen(false);
+  }, []);
+
+  const { pressSheetGear } = useReopenSheetAfterManageGear(
+    openSheet,
+    closeSheet,
+  );
+
   const prevOpenRequestId = useRef(openRequestId);
   useEffect(() => {
     if (openRequestId == null || openRequestId < 1) return;
@@ -231,6 +242,11 @@ export function SelectField({
   function dismissWithoutSelection() {
     setSheetOpen(false);
     onDismissWithoutSelection?.();
+  }
+
+  function onOpenSheetGearPress() {
+    if (!onGearPress) return;
+    pressSheetGear(onGearPress);
   }
 
   const displayText = selected?.label ?? (value == null && allowNone ? noneLabel : null);
@@ -342,7 +358,11 @@ export function SelectField({
         cardStyle={sheetCardStyle}
         motionVariant={motionVariant}
       >
-        <Text style={styles.sheetTitle}>{sheetTitle}</Text>
+        <SelectSheetTitle
+          title={sheetTitle}
+          onGearPress={onGearPress ? onOpenSheetGearPress : undefined}
+          gearAccessibilityLabel={gearAccessibilityLabel}
+        />
         {showSearch ? (
           <TextInput
             value={search}
@@ -537,12 +557,6 @@ const styles = StyleSheet.create({
     paddingTop: space[16],
     paddingBottom: space[16],
     paddingHorizontal: layout.screenHorizontalPadding,
-  },
-  sheetTitle: {
-    fontFamily: fonts.bold,
-    fontSize: fontSize.xl,
-    color: colors.textPrimary,
-    marginBottom: space[12],
   },
   sheetList: {
     // Overridden at runtime via selectSheetListMaxHeight (grows with options).

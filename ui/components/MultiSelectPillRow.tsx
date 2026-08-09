@@ -25,9 +25,11 @@ import { FieldLabel } from '@/ui/components/FieldLabel';
 import { fieldInputPaddingX, fieldStyles, fieldValueMutedTypography } from '@/ui/components/fieldStyles';
 import type { OverflowPillOption } from '@/ui/components/OverflowPillRow';
 import {
+  SelectSheetTitle,
   selectSheetListMaxHeight,
   selectSheetStyles,
 } from '@/ui/components/selectSheetStyles';
+import { useReopenSheetAfterManageGear } from '@/ui/hooks/useReopenSheetAfterManageGear';
 import { type OverlayMotionVariant } from '@/ui/motion';
 import {
   colors,
@@ -115,6 +117,20 @@ export function MultiSelectPillRow({
     setSearch('');
     setSheetOpen(true);
   }, [chooseDisabled]);
+
+  const closeSheet = useCallback(() => {
+    setSheetOpen(false);
+  }, []);
+
+  const { pressSheetGear } = useReopenSheetAfterManageGear(
+    openSheet,
+    closeSheet,
+  );
+
+  function onOpenSheetGearPress() {
+    if (!onGearPress) return;
+    pressSheetGear(onGearPress);
+  }
 
   function toggle(id: string) {
     if (selectedSet.has(id)) {
@@ -269,7 +285,12 @@ export function MultiSelectPillRow({
         bodyStyle={styles.sheet}
         motionVariant={motionVariant}
       >
-        <Text style={styles.sheetTitle}>{sheetTitle}</Text>
+        <SelectSheetTitle
+          title={sheetTitle}
+          compactBottom
+          onGearPress={onGearPress ? onOpenSheetGearPress : undefined}
+          gearAccessibilityLabel={gearAccessibilityLabel}
+        />
         <Text style={styles.sheetHint}>Tap to toggle · order from Settings</Text>
         {showSearch ? (
           <TextInput
@@ -433,12 +454,6 @@ const styles = StyleSheet.create({
     paddingTop: space[16],
     paddingBottom: space[16],
     paddingHorizontal: layout.screenHorizontalPadding,
-  },
-  sheetTitle: {
-    fontFamily: fonts.bold,
-    fontSize: fontSize.xl,
-    color: colors.textPrimary,
-    marginBottom: space[4],
   },
   sheetHint: {
     fontFamily: fonts.regular,

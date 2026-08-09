@@ -63,6 +63,7 @@ type Props = {
   onTimeChange: (transactionTime: string | null) => void;
   onAccountChange: (accountId: string | null) => void;
   onAccountDismiss: () => void;
+  onAccountGearPress?: () => void;
   onTransferToChange: (transferToAccountId: string | null) => void;
   onTransferToDismiss: () => void;
 };
@@ -91,6 +92,7 @@ export function TransactionFormHeroSheets({
   onTimeChange,
   onAccountChange,
   onAccountDismiss,
+  onAccountGearPress,
   onTransferToChange,
   onTransferToDismiss,
 }: Props) {
@@ -148,6 +150,8 @@ export function TransactionFormHeroSheets({
         sheetTitle={isTransfer ? 'From account' : 'Choose account'}
         disabled={saving}
         searchThreshold={6}
+        onGearPress={onAccountGearPress}
+        gearAccessibilityLabel="Manage accounts"
       />
       <SelectField
         label="To account"

@@ -1,6 +1,6 @@
 /**
  * Category · Subcategory pair (income/expense only).
- * Extract-only from TransactionForm (R4).
+ * Shared by TransactionForm + RecurringTemplateForm — gears/manage live here once.
  */
 
 import { View } from 'react-native';
@@ -19,13 +19,18 @@ type Props = {
   subcategoryId: string | null;
   saving: boolean;
   subDisabled: boolean;
-  categoryOpenRequestId: number;
-  subOpenRequestId: number;
+  /** Detail / locked template — no gear, no sheet open. */
+  readOnly?: boolean;
+  categoryOpenRequestId?: number;
+  subOpenRequestId?: number;
   onCategoryChange: (categoryId: string | null) => void;
-  onCategoryDismiss: () => void;
+  onCategoryDismiss?: () => void;
   onSubcategoryChange: (subcategoryId: string | null) => void;
-  onSubcategoryDismiss: () => void;
-  onManageCategories: () => void;
+  onSubcategoryDismiss?: () => void;
+  /** Closed pair title + Category open-sheet gear → Categories list. */
+  onManageCategories?: () => void;
+  /** Subcategory open-sheet gear → Subcategories (optional category scroll). */
+  onManageSubcategories?: () => void;
 };
 
 export function TransactionFormCategoryPair({
@@ -35,6 +40,7 @@ export function TransactionFormCategoryPair({
   subcategoryId,
   saving,
   subDisabled,
+  readOnly = false,
   categoryOpenRequestId,
   subOpenRequestId,
   onCategoryChange,
@@ -42,7 +48,13 @@ export function TransactionFormCategoryPair({
   onSubcategoryChange,
   onSubcategoryDismiss,
   onManageCategories,
+  onManageSubcategories,
 }: Props) {
+  const categoryGear =
+    !readOnly && onManageCategories ? onManageCategories : undefined;
+  const subcategoryGear =
+    !readOnly && onManageSubcategories ? onManageSubcategories : undefined;
+
   return (
     <TransactionFieldGroup>
       <View style={styles.fieldBlock}>
@@ -50,7 +62,7 @@ export function TransactionFormCategoryPair({
           label="Category"
           pairLabel="Subcategory"
           required
-          onGearPress={onManageCategories}
+          onGearPress={categoryGear}
           gearAccessibilityLabel="Manage categories"
         />
         <View style={styles.pairChrome}>
@@ -66,8 +78,11 @@ export function TransactionFormCategoryPair({
             placeholder="Category"
             sheetTitle="Category"
             disabled={saving}
+            readOnly={readOnly}
             searchThreshold={6}
             openRequestId={categoryOpenRequestId}
+            onGearPress={categoryGear}
+            gearAccessibilityLabel="Manage categories"
           />
           <View style={styles.pairDivider} />
           <SelectField
@@ -84,8 +99,11 @@ export function TransactionFormCategoryPair({
             noneLabel="None"
             sheetTitle="Subcategory"
             disabled={subDisabled}
+            readOnly={readOnly}
             searchThreshold={6}
             openRequestId={subOpenRequestId}
+            onGearPress={subcategoryGear}
+            gearAccessibilityLabel="Manage subcategories"
           />
         </View>
       </View>

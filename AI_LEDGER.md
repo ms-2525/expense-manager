@@ -128,7 +128,11 @@ Do **not** put dialog visibility or draft field text in the URL.
 | `CenteredOverlay` + OverlayHost | `ui/components/CenteredOverlay.tsx`, `ui/overlay/OverlayHost.tsx` | Modals/sheets; never nest `Modal` under keyboard scroll |
 | `AppHeader` / `FloatingTabBar` | `ui/components/*` | Tab chrome |
 | Field primitives | `AmountField`, `DateField`, `TextField`, `SelectField`, `EmojiIconField`, `MoneyText`, … | Forms / money display |
+| `SelectSheetTitle` | `ui/components/selectSheetStyles.tsx` | Open picker title + optional Manage gear (right) |
+| `manageSubcategoriesHref` | `ui/components/masterManagePaths.ts` | Subcategories list + optional `categoryId` scroll deep link from Subcategory sheet gear |
+| `useReopenSheetAfterManageGear` | `ui/hooks/useReopenSheetAfterManageGear.ts` | Sheet-gear → Manage → Back reopens that picker; gate in `manageGearReopenGate.ts` |
 | `TransactionForm` + builders | `TransactionForm.tsx`, `buildTransactionInput.ts`, `buildAccountInput.ts` | Txn/account save payloads |
+| `TransactionFormCategoryPair` | `ui/components/TransactionFormCategoryPair.tsx` | Category · Subcategory UI + gears — **Transaction + Recurring** (do not fork a second pair) |
 | `TransactionSearchActiveChipStrip` | `ui/components/TransactionSearchActiveChipStrip.tsx` | Removable filter pills on `/transactions/search` (browse + link — do not fork) |
 | Manage lists | `ManageListToolbar`, `ManageSortableList`, `MasterEditorModal`, `SimpleMasterManageScreen` | Settings master manage |
 | `GradientSurface` | `ui/components/GradientSurface.tsx` | Card / Settings / manage row gradients |
@@ -194,6 +198,7 @@ Default display formats live in `domain/dates` / `domain/money` (`DEFAULT_DATE_D
 | `useTransactionFormMasters` | `ui/hooks/useTransactionFormMasters.ts` | Masters + scopes + format prefs for form |
 | `useTransactionFormOptions` | `ui/components/useTransactionFormOptions.ts` | Select options, cashback accent, `moneyFlow` tint |
 | `useGuidedTransactionEntry` | `ui/hooks/useGuidedTransactionEntry.ts` | Guided blank/SMS open-request ids + calc |
+| `useReopenSheetAfterManageGear` | `ui/hooks/useReopenSheetAfterManageGear.ts` | Open-sheet Manage gear → Back reopens that picker |
 | `useRemarkSuggestions` | `ui/hooks/useRemarkSuggestions.ts` | `string[]` past notes |
 | `useTransactionLinkSearch` | `ui/hooks/useTransactionLinkSearch.ts` | Async link-search callback |
 | `buildTransactionSearchHref` | `ui/navigation/transactionSearchRoute.ts` | Link/ledger doorway into `/transactions/search` (same screen — do not fork). Also `parseSearchRouteAccountIds` / `collectDraftTransactionAccountIds` |

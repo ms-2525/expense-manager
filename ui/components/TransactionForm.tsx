@@ -58,6 +58,7 @@ import { KeyboardAwareScroll } from '@/ui/components/KeyboardAwareScroll';
 import {
   MANAGE_PATH,
   manageHref,
+  manageSubcategoriesHref,
 } from '@/ui/components/masterManagePaths';
 import {
   buildTransactionInput,
@@ -363,6 +364,16 @@ export function TransactionForm({
     router.push(manageHref(path, scope, masterOwnerAccountId));
   }
 
+  function openManageSubcategories() {
+    router.push(
+      manageSubcategoriesHref({
+        scope: masterScopes.category,
+        accountId: masterOwnerAccountId,
+        categoryId: values.categoryId,
+      }),
+    );
+  }
+
   /** After category pick: open subcategory sheet when that parent has children. */
   function onCategoryChange(categoryId: string | null) {
     patch({ categoryId });
@@ -629,6 +640,7 @@ export function TransactionForm({
               guided.completeStep('account', { accountId });
             }}
             onAccountDismiss={() => guided.dismissStep('account')}
+            onAccountGearPress={() => openManage(MANAGE_PATH.accounts)}
             onTransferToChange={(transferToAccountId) => {
               patch({ transferToAccountId });
               guided.completeStep('transferTo', { transferToAccountId });
@@ -656,6 +668,7 @@ export function TransactionForm({
               onManageCategories={() =>
                 openManage(MANAGE_PATH.categories, masterScopes.category)
               }
+              onManageSubcategories={openManageSubcategories}
             />
           ) : null}
 

@@ -1316,12 +1316,13 @@ Used by **New + Edit** transaction (one form — no layout fork). **Detail** mir
 | **Body · SMS** | Only if attached | same | same | Own group; Remove SMS on Add/Edit; hidden when no body |
 | **Body · Reconciled** | Checkbox | Checkbox | Checkbox | Title line + checkbox only (no value shell); label **Reconciled** |
 
-#### Master gears (title line only)
+#### Master gears (title line + open sheet title)
 
 | Title | Opens (manage list root; user uses **+** to add) |
 |--------|--------------------------------------------------|
 | Account (hero) | `/settings/accounts` |
-| Category · Subcategory | `/settings/categories` |
+| Category · Subcategory (closed pair gear + **Category** open sheet) | `/settings/categories` |
+| **Subcategory** open sheet gear | `/settings/subcategories?categoryId={selected}` (+ `accountId` when account-wise); no category → `/settings/subcategories` (+ account if needed). Screen scrolls/highlights that parent group (`manageSubcategoriesHref`) |
 | From · To | `/settings/accounts` |
 | Payment mode | `/settings/payment-modes` |
 | Payee (dynamic label) | `/settings/payees` |
@@ -1329,7 +1330,8 @@ Used by **New + Edit** transaction (one form — no layout fork). **Detail** mir
 | Cashback % | `/settings/cashback-rates` |
 
 **No gear** on: Amount, Date, Time, Remarks, Link, Attachments, SMS, Reconciled, type chips.  
-**Round-trip:** `push` manage list → Back returns to same New/Edit screen; form draft preserved in `TransactionForm` state; parent reloads masters via `useFocusEffect` (does not remount form / wipe draft).
+**Open sheet:** When a master picker sheet is open, the same gear appears on the **sheet title** (right). Tap → Manage route above (Subcategory sheet is the only gear that deep-links to Subcategories).  
+**Round-trip:** `push` manage list → Back returns to same New/Edit (or Recurring template) screen; form draft preserved in form state; parent reloads masters via `useFocusEffect` (does not remount form / wipe draft). If Manage was opened from an **open** sheet gear, that picker sheet **reopens** after Back (`useReopenSheetAfterManageGear`). Closed-title gears leave the sheet closed.
 
 #### Footer (matches AccountForm)
 
@@ -1370,11 +1372,11 @@ Save honesty: success only after SQLite confirms. Pure `buildTransactionInput` b
 | Component | Path | Label source | Status |
 |-----------|------|--------------|--------|
 | **FieldLabel** | `ui/components/FieldLabel.tsx` | — | SSOT for title type + title→control gap; optional **gear** (`onGearPress`) on title line only |
+| **SelectField** | `ui/components/SelectField.tsx` | props `label` / `hint` / optional gear | ✅; `hideLabel` + `embedded` + `dense` for pair box rows; optional `sectionHeader` on options; open-sheet title gear + reopen-after-Manage |
+| **MultiSelectPillRow** | `ui/components/MultiSelectPillRow.tsx` | props `label` + optional gear | ✅ +Choose pill strip + chips (ticket 05a); open-sheet title gear + reopen-after-Manage |
 | **TextField** | `ui/components/TextField.tsx` | props `label` / `hint` | ✅ gap = `FieldLabel` only |
 | **AmountField** | `ui/components/AmountField.tsx` | props `label` / `hint` | ✅ |
 | **DateField** | `ui/components/DateField.tsx` | props `label` / `hint` | ✅ |
-| **SelectField** | `ui/components/SelectField.tsx` | props `label` / `hint` / optional gear | ✅; `hideLabel` + `embedded` + `dense` for pair box rows; optional `sectionHeader` on options |
-| **MultiSelectPillRow** | `ui/components/MultiSelectPillRow.tsx` | props `label` + optional gear | ✅ +Choose pill strip + chips (ticket 05a) |
 | **EmojiIconField** | `ui/components/EmojiIconField.tsx` | fixed `Icon (any emoji)` | ✅ label outside `controlBlock` so wrap/picker `gap` does not stack |
 | **MasterEditorModal Name** | `ui/components/MasterEditorModal.tsx` | fixed `Name` | ✅ label + input wrapped; body `gap` is field-to-field only |
 
@@ -1412,7 +1414,7 @@ Use this when adding fields or auditing density. Every row must go through a sha
 | Amount (hero) | `TransactionFormHero` + `AmountCalculator` | Compact single-line; full-row → calculator |
 | Date / Time (hero) | `TransactionFormHero` + hidden `DateField` / `TimeField` | Sheets opened via `openRequestId` |
 | Account / To (hero) | `TransactionFormHero` + hidden `SelectField` | Gear on Account; chevrons Add/Edit |
-| Category · Subcategory / From · To | `FieldLabel` + pair chrome + embedded `SelectField`s | Body group; wrap values |
+| Category · Subcategory / From · To | `TransactionFormCategoryPair` (txn + recurring) / transfer From·To elsewhere | Body group; wrap values; Subcategory sheet gear → Subcategories deep link |
 | Remarks | `RemarksField` | Own body group; one-line floor, expands with text |
 | Payment mode / Payee | `SelectField` + gear | Stacked in one body group |
 | Tags | `MultiSelectPillRow` presentation=`chips` + gear | Dashed Add → sheet only |

@@ -59,6 +59,31 @@ export const selectSheetStyles = StyleSheet.create({
     color: colors.textPrimary,
     marginBottom: space[12],
   },
+  /** Title + optional Manage gear (open picker sheet). */
+  sheetTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space[8],
+    marginBottom: space[12],
+  },
+  /** Tags sheet: tighter gap before the hint line. */
+  sheetTitleRowWithHint: {
+    marginBottom: space[4],
+  },
+  sheetTitleText: {
+    flex: 1,
+    fontFamily: fonts.bold,
+    fontSize: fontSize.xl,
+    color: colors.textPrimary,
+    minWidth: 0,
+  },
+  sheetTitleGearBtn: {
+    width: 32,
+    height: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   sheetHint: {
     fontFamily: fonts.regular,
     fontSize: fontSize.sm,
@@ -135,6 +160,51 @@ export const selectSheetStyles = StyleSheet.create({
     alignItems: 'center',
   },
 });
+
+type SelectSheetTitleProps = {
+  title: string;
+  onGearPress?: () => void;
+  gearAccessibilityLabel?: string;
+  /** Use when a hint line sits under the title (Tags). */
+  compactBottom?: boolean;
+};
+
+/**
+ * Open-picker title row — optional Manage gear on the right (same action as
+ * closed FieldLabel gear).
+ */
+export function SelectSheetTitle({
+  title,
+  onGearPress,
+  gearAccessibilityLabel,
+  compactBottom = false,
+}: SelectSheetTitleProps) {
+  return (
+    <View
+      style={[
+        selectSheetStyles.sheetTitleRow,
+        compactBottom && selectSheetStyles.sheetTitleRowWithHint,
+      ]}
+    >
+      <Text style={selectSheetStyles.sheetTitleText}>{title}</Text>
+      {onGearPress ? (
+        <AppPressable
+          accessibilityRole="button"
+          accessibilityLabel={gearAccessibilityLabel ?? `Manage ${title}`}
+          onPress={onGearPress}
+          hitSlop={10}
+          style={selectSheetStyles.sheetTitleGearBtn}
+        >
+          <Ionicons
+            name="settings-outline"
+            size={18}
+            color={colors.textMuted}
+          />
+        </AppPressable>
+      ) : null}
+    </View>
+  );
+}
 
 type SelectSheetRowProps = {
   label: string;
