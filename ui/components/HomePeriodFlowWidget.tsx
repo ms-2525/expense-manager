@@ -107,7 +107,7 @@ function formatLine(
   currencySymbol: string,
   amountDisplayFormat: AmountDisplayFormat,
 ): { text: string; color: string } {
-  if (bucket === 'investment' || bucket === 'transfer') {
+  if (bucket === 'transfer') {
     const formatted = formatMoneyMinor(
       minor,
       currencySymbol,
@@ -115,10 +115,7 @@ function formatLine(
     );
     return {
       text: `${formatted.text} (${count})`,
-      color:
-        bucket === 'investment'
-          ? colors.accentOrange
-          : moneyFlow.transfer.solid,
+      color: moneyFlow.transfer.solid,
     };
   }
   const formatted = formatSignedMoneyMinor(
