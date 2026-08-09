@@ -68,12 +68,27 @@ function ledgerTotalsToHomeFlow(
     investmentCount: totals.investmentCount,
     transferMinor: totals.transferMinor,
     transferCount: totals.transferCount,
+    transferVolumeMinor: Math.abs(totals.transferMinor),
   };
+}
+
+/** Sum outbound transfer legs in window (portfolio one-way volume). */
+function portfolioTransferVolumeMinor(
+  lines: readonly HomePeriodStatLine[],
+): number {
+  let volume = 0;
+  for (const line of lines) {
+    if (line.type === 'transfer' && line.deltaMinor < 0) {
+      volume += -line.deltaMinor;
+    }
+  }
+  return volume;
 }
 
 /**
  * Period I / E / Inv / T for Home widgets — signed cash-flow minors.
- * Portfolio: transferMinor 0, transferCount = unique transfer txns (legs ÷ 2).
+ * Portfolio: transferMinor 0, transferVolumeMinor = outbound leg sum,
+ * transferCount = unique transfer txns (legs ÷ 2).
  * Account: same math as account ledger period stats for that account.
  */
 export function cashflowPeriodTotalsFromHomeLines(
@@ -108,5 +123,6 @@ export function cashflowPeriodTotalsFromHomeLines(
     investmentCount: totals.investmentCount,
     transferMinor: 0,
     transferCount: Math.round(totals.transferCount / 2),
+    transferVolumeMinor: portfolioTransferVolumeMinor(inWindow),
   };
 }

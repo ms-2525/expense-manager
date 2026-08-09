@@ -29,6 +29,7 @@ import { GradientSurface } from '@/ui/components/GradientSurface';
 import { ReconciledCheckBadge } from '@/ui/components/ReconciledCheckBadge';
 import { Screen } from '@/ui/components/Screen';
 import { SmsHeaderIconButton } from '@/ui/sms/SmsHeaderIconButton';
+import { buildTransactionSearchHref } from '@/ui/navigation/transactionSearchRoute';
 import { colors, fonts, fontSize, layout, space } from '@/ui/theme/tokens';
 
 export function formatYearMonthLabel(yearMonth: string): string {
@@ -199,10 +200,12 @@ export function useAccountLedgerHeaderActions(
 
   const goSearch = useCallback(() => {
     if (!accountId) return;
-    const qs = new URLSearchParams();
-    qs.set('accountId', accountId);
-    if (yearMonth) qs.set('yearMonth', yearMonth);
-    router.push(`/transactions/search?${qs.toString()}` as Href);
+    router.push(
+      buildTransactionSearchHref({
+        accountIds: [accountId],
+        yearMonth,
+      }),
+    );
   }, [accountId, yearMonth, router]);
 
   useLayoutEffect(() => {

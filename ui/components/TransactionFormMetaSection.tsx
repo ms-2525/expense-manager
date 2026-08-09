@@ -34,6 +34,7 @@ type Props = {
   linkedTransactionId: string | null;
   linkedTransactionLabel: string | null;
   linkExcludeTransactionId: string | null;
+  searchAccountIds: readonly string[];
   currencySymbol: string;
   dateDisplayFormat: DateDisplayFormat;
   amountDisplayFormat: AmountDisplayFormat;
@@ -63,6 +64,7 @@ export function TransactionFormMetaSection({
   linkedTransactionId,
   linkedTransactionLabel,
   linkExcludeTransactionId,
+  searchAccountIds,
   currencySymbol,
   dateDisplayFormat,
   amountDisplayFormat,
@@ -117,6 +119,7 @@ export function TransactionFormMetaSection({
             onChange={onLinkChange}
             onOpenLinked={onOpenLinked}
             excludeTransactionId={linkExcludeTransactionId}
+            searchAccountIds={searchAccountIds}
             disabled={saving}
             currencySymbol={currencySymbol}
             dateDisplayFormat={dateDisplayFormat}

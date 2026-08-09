@@ -9,6 +9,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type MutableRefObject,
@@ -93,6 +94,10 @@ import { useTransactionFormOptions } from '@/ui/components/useTransactionFormOpt
 import { afterOverlayExit } from '@/ui/motion';
 import { leaveAfterMutation } from '@/ui/navigation/leaveAfterMutation';
 import { setTransactionLinkPickListener } from '@/ui/navigation/transactionLinkPick';
+import {
+  buildTransactionSearchHref,
+  collectDraftTransactionAccountIds,
+} from '@/ui/navigation/transactionSearchRoute';
 import {
   useUnsavedLeaveGuard,
   type UnsavedLeaveGuardApi,
@@ -501,14 +506,27 @@ export function TransactionForm({
    * id; empty / synthetic draft ids must not exclude anything real.
    */
   const linkExcludeTransactionId = resolveLinkExcludeId(initial);
+  const linkSearchAccountIds = useMemo(
+    () =>
+      collectDraftTransactionAccountIds(
+        values.accountId,
+        values.transferToAccountId,
+      ),
+    [values.accountId, values.transferToAccountId],
+  );
 
   function openLinkSearch() {
     if (saving) return;
-    const qs = new URLSearchParams({ mode: 'link' });
-    if (linkExcludeTransactionId) {
-      qs.set('excludeId', linkExcludeTransactionId);
-    }
-    router.push(`/transactions/search?${qs.toString()}` as Href);
+    // Same as TransactionLinkField — dismiss before push so form KASV
+    // does not measure the search TextInput under the stack.
+    Keyboard.dismiss();
+    router.push(
+      buildTransactionSearchHref({
+        mode: 'link',
+        excludeTransactionId: linkExcludeTransactionId,
+        accountIds: linkSearchAccountIds,
+      }),
+    );
   }
 
   function handleDeleteAttachment(id: string) {
@@ -678,6 +696,7 @@ export function TransactionForm({
             linkedTransactionId={values.linkedTransactionId}
             linkedTransactionLabel={values.linkedTransactionLabel}
             linkExcludeTransactionId={linkExcludeTransactionId}
+            searchAccountIds={linkSearchAccountIds}
             currencySymbol={currencySymbol}
             dateDisplayFormat={dateDisplayFormat}
             amountDisplayFormat={amountDisplayFormat}

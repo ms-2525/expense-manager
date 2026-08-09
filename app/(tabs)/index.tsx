@@ -9,7 +9,6 @@ import {
 } from 'react-native';
 import { AppPressable } from '@/ui/components/AppPressable';
 
-import { homePeriodFlowToLedgerTotals } from '@/domain/money';
 import {
   ACCOUNT_TYPE_FILTER_ALL,
   AccountTypeFilterChips,
@@ -27,7 +26,7 @@ import { EmptyState } from '@/ui/components/EmptyState';
 import { useTabBarScrollPadding } from '@/ui/components/FloatingTabBar';
 import { HomeBalancesSummary } from '@/ui/components/HomeBalancesSummary';
 import { HomePeriodControl } from '@/ui/components/HomePeriodControl';
-import { LedgerPeriodTotalsRow } from '@/ui/components/LedgerPeriodTotalsRow';
+import { HomePeriodFlowWidget } from '@/ui/components/HomePeriodFlowWidget';
 import { MotionView } from '@/ui/motion';
 import { Screen } from '@/ui/components/Screen';
 import { SmsHeaderIconButton } from '@/ui/sms/SmsHeaderIconButton';
@@ -228,14 +227,12 @@ export default function HomeScreen() {
                         key={`${periodKey}:${page.id}`}
                         style={[styles.widgetPage, { width: pageWidth }]}
                       >
+                        {/* Widget 2 — period flow; widget 1 uses HomeBalancesSummary below */}
                         {page.id === 'period-flow' ? (
-                          <LedgerPeriodTotalsRow
-                            totals={homePeriodFlowToLedgerTotals(
-                              periodFlowTotals,
-                            )}
+                          <HomePeriodFlowWidget
+                            totals={periodFlowTotals}
                             currencySymbol={currencySymbol}
                             amountDisplayFormat={amountDisplayFormat}
-                            density="homeWidget"
                           />
                         ) : (
                           <HomeBalancesSummary

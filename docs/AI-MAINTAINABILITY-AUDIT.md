@@ -9,11 +9,11 @@
 | Meta | Value |
 |------|--------|
 | **Started** | 2026-08-07 |
-| **Last updated** | 2026-08-08 (R4 + test belt expansion 1151 tests) |
+| **Last updated** | 2026-08-09 (CMC Phase 0: AI_LEDGER + AGENTS hazards; typecheck + 1276 tests green) |
 | **Audit goal** | Clean / modular / library-first / AI-navigable without breaking a working app |
 | **Owner skill level** | Non-coder; all code AI-generated from natural language |
 | **Stack** | Expo ~57 · RN 0.86 · TypeScript · Expo Router · NativeWind · expo-sqlite · Zod · date-fns |
-| **App size (approx.)** | ~437 non-test source files · ~71k LOC · ~137 test files |
+| **App size (approx.)** | ~555 non-test source files · ~172 test files · **1276 tests** (2026-08-09) |
 
 ---
 
@@ -512,7 +512,7 @@ Large files: `validateImport.ts` (~671), `validateMastersImport.ts` (~523) — a
 | ID | Sev | Finding |
 |----|-----|---------|
 | F1 | OK | Test belt is the non-coder’s safety net — never strip tests to “simplify” |
-| F2 | P0 | Hazard table must live in AGENTS.md |
+| F2 | P0 | ~~Hazard table must live in AGENTS.md~~ → **fixed** 2026-08-09 (`AGENTS.md` §3.1 + `AI_LEDGER.md` §6) |
 | F3 | P2 | Add targeted tests when splitting transactions/form |
 
 ---
@@ -572,6 +572,12 @@ Phase 2 (layers)   R7✅ emoji · pre-R3 tests ✅ · R3✅ split transactions
 Phase 3 (forms)    pre-R4 pure helpers+tests ✅ · R4 TransactionForm UI split ✅
 Phase 4 (thin UI)  R8–R10 when touching those screens
 Phase 5 (polish)   R11–R17 opportunistic
+
+CMC Phase 0 (2026-08-09) ✅
+  AI_LEDGER + AGENTS hazards/stack override
+  Plan: docs/superpowers/plans/2026-08-09-clean-maintainable-fixes.md
+  Verified: npm run typecheck + npm test (172 suites / 1276 tests)
+  Next: CMC Phases 1–4 = same as R8–R17 (opportunistic P1/P2 only)
 ```
 
 Each phase: **no user-visible behaviour change** unless the task is a product feature.

@@ -70,7 +70,41 @@ describe('cashflowPeriodTotalsFromHomeLines', () => {
     expect(t.incomeMinor).toBe(2000);
     expect(t.expenseMinor).toBe(-1000);
     expect(t.transferMinor).toBe(0);
+    expect(t.transferVolumeMinor).toBe(500);
     expect(t.transferCount).toBe(1);
+  });
+
+  it('portfolio: transfer volume sums outbound legs (unsigned)', () => {
+    const xferLines: HomePeriodStatLine[] = [
+      {
+        accountId: 'bank',
+        type: 'transfer',
+        deltaMinor: -1000,
+        transactionDate: '2026-08-02',
+      },
+      {
+        accountId: 'savings',
+        type: 'transfer',
+        deltaMinor: 1000,
+        transactionDate: '2026-08-02',
+      },
+      {
+        accountId: 'bank',
+        type: 'transfer',
+        deltaMinor: -2000,
+        transactionDate: '2026-08-02',
+      },
+      {
+        accountId: 'wallet',
+        type: 'transfer',
+        deltaMinor: 2000,
+        transactionDate: '2026-08-02',
+      },
+    ];
+    const t = cashflowPeriodTotalsFromHomeLines('portfolio', xferLines, window);
+    expect(t.transferMinor).toBe(0);
+    expect(t.transferVolumeMinor).toBe(3000);
+    expect(t.transferCount).toBe(2);
   });
 
   it('account: matches ledger period stats for that account', () => {

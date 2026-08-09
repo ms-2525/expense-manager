@@ -215,10 +215,12 @@ describe('homePeriodFlowToLedgerTotals', () => {
       incomeCount: 1,
       transferMinor: 0,
       transferCount: 3,
+      transferVolumeMinor: 7500,
     });
     expect(ledger.expenseMinor).toBe(-3000);
     expect(ledger.investmentMinor).toBe(-1000);
     expect(ledger.incomeMinor).toBe(5000);
+    expect(ledger.transferMinor).toBe(7500);
     expect(ledger.netMinor).toBe(1000);
     expect(ledger.netCount).toBe(7);
   });

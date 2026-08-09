@@ -9,11 +9,10 @@ import {
   useRouter,
   type Href,
 } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Platform,
-  ScrollView,
+  InteractionManager,
   StyleSheet,
   Text,
   TextInput,
@@ -66,10 +65,12 @@ import { buildDaySections } from '@/ui/components/ledgerDaySections';
 import { LedgerDaySectionList, LedgerDaySectionListEmpty } from '@/ui/components/LedgerDaySectionList';
 import { Screen } from '@/ui/components/Screen';
 import { TransactionFilterSheet } from '@/ui/components/TransactionFilterSheet';
+import { TransactionSearchActiveChipStrip } from '@/ui/components/TransactionSearchActiveChipStrip';
 import { GlobalTransactionLedgerCard } from '@/ui/components/GlobalTransactionLedgerCard';
 import { resolveAccountEmoji } from '@/ui/components/EmojiIcon';
 import { resolveMasterEmoji } from '@/ui/emoji/masterEmoji';
 import { publishTransactionLinkPick } from '@/ui/navigation/transactionLinkPick';
+import { parseSearchRouteAccountIds } from '@/ui/navigation/transactionSearchRoute';
 import {
   buildActiveFilterChips,
   removeActiveFilterChip,
@@ -81,7 +82,6 @@ import {
   colors,
   fonts,
   fontSize,
-  layout,
   radii,
   space,
 } from '@/ui/theme/tokens';
@@ -136,13 +136,18 @@ export default function TransactionSearchScreen() {
   const params = useLocalSearchParams<{
     mode?: string | string[];
     accountId?: string | string[];
+    /** Comma-separated multi-account doorway (transfer link picker). */
+    accountIds?: string | string[];
     excludeId?: string | string[];
     /** Civil month from account month ledger — pre-select Time frame. */
     yearMonth?: string | string[];
   }>();
 
   const mode = paramOne(params.mode) === 'link' ? 'link' : 'browse';
-  const preselectAccountId = paramOne(params.accountId);
+  const preselectAccountIds = parseSearchRouteAccountIds(
+    params.accountId,
+    params.accountIds,
+  );
   const preselectYearMonth = paramOne(params.yearMonth);
   const excludeId = paramOne(params.excludeId);
 
@@ -150,8 +155,8 @@ export default function TransactionSearchScreen() {
   const [filters, setFilters] = useState<TransactionSearchFilters>(() => {
     const base = emptyTransactionSearchFilters();
     let next = base;
-    if (preselectAccountId) {
-      next = { ...next, accountIds: [preselectAccountId] };
+    if (preselectAccountIds.length > 0) {
+      next = { ...next, accountIds: preselectAccountIds };
     }
     if (preselectYearMonth) {
       const range = inclusiveRangeForYearMonth(preselectYearMonth);
@@ -188,6 +193,16 @@ export default function TransactionSearchScreen() {
     useState<DateDisplayFormat>(DEFAULT_DATE_DISPLAY_FORMAT);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const searchInputRef = useRef<TextInput>(null);
+
+  // Focus after the stack enter settles so the form under this route does not
+  // race keyboard measure ("Error measuring text field") on Android.
+  useEffect(() => {
+    const task = InteractionManager.runAfterInteractions(() => {
+      searchInputRef.current?.focus();
+    });
+    return () => task.cancel();
+  }, []);
 
   /**
    * Pool scope follows the account filter (not the doorway URL alone).
@@ -405,12 +420,12 @@ export default function TransactionSearchScreen() {
         <View style={styles.searchWell}>
           <Ionicons name="search" size={18} color={colors.textMuted} />
           <TextInput
+            ref={searchInputRef}
             value={query}
             onChangeText={setQuery}
             placeholder="Notes or T-id"
             placeholderTextColor={colors.textMuted}
             style={styles.input}
-            autoFocus
             autoCorrect={false}
             autoCapitalize="none"
             returnKeyType="search"
@@ -456,33 +471,10 @@ export default function TransactionSearchScreen() {
       ) : null}
 
       {activeChips.length > 0 ? (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={styles.activeChipRow}
-          style={styles.activeChipScroll}
-        >
-          {activeChips.map((chip) => (
-            <View key={chip.key} style={styles.activeChip}>
-              {chip.emoji ? (
-                <Text style={styles.activeChipEmoji}>{chip.emoji}</Text>
-              ) : null}
-              <Text style={styles.activeChipLabel} numberOfLines={1}>
-                {chip.label}
-              </Text>
-              <AppPressable
-                accessibilityRole="button"
-                accessibilityLabel={`Remove ${chip.label}`}
-                onPress={() => onRemoveChip(chip)}
-                hitSlop={6}
-                style={styles.activeChipRemove}
-              >
-                <Ionicons name="close" size={14} color={colors.textSoft} />
-              </AppPressable>
-            </View>
-          ))}
-        </ScrollView>
+        <TransactionSearchActiveChipStrip
+          chips={activeChips}
+          onRemove={onRemoveChip}
+        />
       ) : null}
 
       {loading ? (
@@ -608,51 +600,6 @@ const styles = StyleSheet.create({
     fontFamily: fonts.regular,
     fontSize: fontSize.xs,
     color: colors.textMuted,
-  },
-  activeChipScroll: {
-    flexGrow: 0,
-    marginBottom: space[8],
-  },
-  activeChipRow: {
-    gap: space[8],
-    alignItems: 'center',
-    paddingVertical: space[2],
-  },
-  activeChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[6],
-    // Explicit min height + equal pad — Android clips emoji+label when
-    // padding alone fights includeFontPadding / emoji metrics.
-    minHeight: 34,
-    paddingVertical: space[6],
-    paddingLeft: space[10],
-    paddingRight: space[6],
-    borderRadius: radii.pill,
-    backgroundColor: colors.primarySoft,
-    borderWidth: 1,
-    borderColor: colors.primaryBright,
-    maxWidth: 220,
-  },
-  activeChipEmoji: {
-    fontSize: fontSize.sm,
-    lineHeight: fontSize.sm + 4,
-    ...(Platform.OS === 'android' ? { includeFontPadding: false } : null),
-  },
-  activeChipLabel: {
-    fontFamily: fonts.medium,
-    fontSize: fontSize.sm,
-    lineHeight: fontSize.sm + 4,
-    ...(Platform.OS === 'android'
-      ? { includeFontPadding: false, textAlignVertical: 'center' as const }
-      : null),
-    color: colors.primaryBright,
-    flexShrink: 1,
-  },
-  activeChipRemove: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: space[2],
   },
   centered: {
     flex: 1,

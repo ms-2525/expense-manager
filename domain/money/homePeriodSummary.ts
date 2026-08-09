@@ -42,8 +42,11 @@ export type HomePeriodFlowTotals = {
   expenseCount: number;
   investmentMinor: number;
   investmentCount: number;
+  /** Signed net (account scope); portfolio keeps 0 — legs cancel. */
   transferMinor: number;
   transferCount: number;
+  /** One-way transfer volume (sum of outbound legs); portfolio widget display. */
+  transferVolumeMinor: number;
 };
 
 export function emptyHomePeriodFlowTotals(): HomePeriodFlowTotals {
@@ -56,6 +59,7 @@ export function emptyHomePeriodFlowTotals(): HomePeriodFlowTotals {
     investmentCount: 0,
     transferMinor: 0,
     transferCount: 0,
+    transferVolumeMinor: 0,
   };
 }
 
@@ -146,7 +150,7 @@ export function homePeriodFlowToLedgerTotals(
     investmentCount: flow.investmentCount,
     incomeMinor: flow.incomeMinor,
     incomeCount: flow.incomeCount,
-    transferMinor: flow.transferMinor,
+    transferMinor: flow.transferVolumeMinor,
     transferCount: flow.transferCount,
     netMinor:
       flow.incomeMinor +

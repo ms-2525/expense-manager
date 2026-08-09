@@ -22,7 +22,10 @@
  * scroll runs.
  *
  * Only acts when the focused input is a descendant of this scroll view so
- * portaled overlays (CenteredOverlay search/type fields) do not fight the form.
+ * portaled overlays (CenteredOverlay search/type fields) and sibling stack
+ * routes (e.g. `/transactions/search` while the form stays mounted) do not
+ * fight the form. Never call `scrollToFocusedInput` without that check —
+ * measuring a foreign field logs "Error measuring text field" on Android.
  *
  * Fabric: never nest `Modal` under this scroll (use OverlayPortal via
  * CenteredOverlay / AmountCalculator). removeClippedSubviews is forced off —
@@ -188,14 +191,13 @@ export function KeyboardAwareScroll({
         | undefined
         | null;
       const inner = responder?.getInnerViewNode?.();
-      if (inner == null) {
-        // Responder not ready; still try native scroll-to-keyboard.
-        runScrollToFocused(node);
-        return;
-      }
+      // Never measure a foreign TextInput (e.g. search screen focused while this
+      // form scroll is still mounted under the stack) — that logs
+      // "Error measuring text field" from scrollToFocusedInput.
+      if (inner == null) return;
 
-      // Same guard as the library: ignore focused inputs in portaled Modals.
-      // viewIsDescendantOf exists at runtime; typings omit it on UIManagerStatic.
+      // Same guard as the library: ignore focused inputs in portaled Modals /
+      // sibling routes. viewIsDescendantOf exists at runtime; typings omit it.
       const ui = UIManager as typeof UIManager & {
         viewIsDescendantOf?: (
           reactTag: number,
@@ -203,13 +205,10 @@ export function KeyboardAwareScroll({
           callback: (isAncestor: boolean) => void,
         ) => void;
       };
-      if (ui.viewIsDescendantOf) {
-        ui.viewIsDescendantOf(node, inner, (isAncestor) => {
-          if (isAncestor) runScrollToFocused(node);
-        });
-      } else {
-        runScrollToFocused(node);
-      }
+      if (!ui.viewIsDescendantOf) return;
+      ui.viewIsDescendantOf(node, inner, (isAncestor) => {
+        if (isAncestor) runScrollToFocused(node);
+      });
     };
 
     scrollFocusedIntoViewRef.current = scrollFocusedIntoView;

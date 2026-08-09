@@ -11,13 +11,15 @@ Your job: **small, correct changes** that fit existing architecture. Do not rewr
 
 | Priority | Document | Why |
 |----------|----------|-----|
-| 1 | `docs/IMPLEMENTATION.md` (§3 architecture) | **As-built truth** — what ships now |
-| 2 | `docs/UI.md` + `ui/theme/tokens.ts` | How UI must look |
-| 3 | `docs/AI-MAINTAINABILITY-AUDIT.md` | Maintainability findings + backlog |
-| 4 | `PRD/PRD.md` | Product intent / future (not always built) |
-| 5 | Feature README if present (e.g. `features/smsAutofill/README.md`) | Discard rules + integration points |
+| 1 | `AI_LEDGER.md` | AI map: stack, hooks, hazards, known debt — **read before edits** |
+| 2 | `docs/IMPLEMENTATION.md` (§3 architecture) | **As-built truth** — what ships now |
+| 3 | `docs/UI.md` + `ui/theme/tokens.ts` | How UI must look |
+| 4 | `docs/AI-MAINTAINABILITY-AUDIT.md` | Maintainability findings + backlog |
+| 5 | `PRD/PRD.md` | Product intent / future (not always built) |
+| 6 | Feature README if present (e.g. `features/smsAutofill/README.md`) | Discard rules + integration points |
 
 **Conflict rule:** Running **code** wins for “what works today.” **PRD** wins for “what we still want.”  
+**Stack rule:** Prefer `AI_LEDGER.md` over any skill text that assumes Vite/Zustand — this app is Expo/RN/SQLite.  
 User-visible behaviour change → **update `docs/IMPLEMENTATION.md` in the same change set.**
 
 ---
@@ -76,6 +78,21 @@ features/**         Optional / discardable experiments only (see §4)
 11. **SMS:** parse/fingerprint in `domain/sms`; pipeline in `application/sms`; OS in `capture`; chrome in `ui/sms`. Never put bank regex only in a card component.
 12. **Prototypes:** `prototype/**` is flow exploration only — **not** production visual source of truth.
 
+### 3.1 AI hazards (wrong move → right move)
+
+| Hazard | Wrong move | Right move |
+|--------|------------|------------|
+| Stale Home / ledger / Cards | Second cache or skip invalidation | Existing paint caches + `invalidatePaints*` only |
+| Wrong balances | Re-sum in a screen | `domain/money` + storage ledger / home APIs |
+| Date bugs | `new Date(userString)` product parse | `domain/dates` |
+| SMS parse | Regex in a card / route | `domain/sms` → `application/sms` → `capture` |
+| Manage UI | New Sortable from scratch | `useManageSortableList` / `SimpleMasterManageScreen` |
+| Android crash | `Modal` under keyboard scroll | `OverlayHost` / `CenteredOverlay` |
+| `Error measuring text field` | Form KASV measuring search TextInput under stack | Descendant-only scroll in `KeyboardAwareScroll`; `Keyboard.dismiss` before link push |
+| God-file edit | Mid-file rewrite | Read full module or split with same exports + tests |
+
+Full stack map + debt backlog: `AI_LEDGER.md` §6. Fix plan: `docs/superpowers/plans/2026-08-09-clean-maintainable-fixes.md`.
+
 ---
 
 ## 4. `features/*` vs core
@@ -98,6 +115,7 @@ Requirements for any feature folder:
 | Simple master Settings list | `ui/masters/SimpleMasterManageScreen` + configs |
 | A→Z / drag manage | `useManageSortableList` + `domain/listOrder` |
 | Transaction save payload | `ui/components/buildTransactionInput` + storage `createTransaction` / `updateTransaction` |
+| Search / link doorway | `buildTransactionSearchHref` + `TransactionSearchActiveChipStrip` (browse + link share one screen) |
 | Excel import | `importExport/excel`: **validate (no write) → commit** |
 | Credit card status | pure `domain/creditCardStatus.buildCreditCardStatus` |
 | Notices / confirm delete | `useNoticeDialog` / `WarningDialog` |
@@ -153,6 +171,7 @@ Also:
 - [ ] Change is in the **right layer**
 - [ ] Reused an **existing primitive** (no parallel button/dialog/list)
 - [ ] **Paint / money / SMS** paths not casually rewritten
+- [ ] **AI_LEDGER.md** updated if architecture / shared hooks / schema rules changed
 - [ ] **IMPLEMENTATION.md** updated if user-visible
 - [ ] No drive-by restyle or unrelated refactors
 - [ ] No secrets / unrelated git commits

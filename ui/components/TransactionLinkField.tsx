@@ -5,9 +5,9 @@
  */
 
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter, type Href } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useEffect } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Keyboard, StyleSheet, Text, View } from 'react-native';
 
 import type { DateDisplayFormat } from '@/domain/dates';
 import type { AmountDisplayFormat } from '@/domain/money';
@@ -18,6 +18,7 @@ import { FieldLabel } from '@/ui/components/FieldLabel';
 import { fieldStyles } from '@/ui/components/fieldStyles';
 import { pickerSheetStyles } from '@/ui/components/pickerSheetStyles';
 import { setTransactionLinkPickListener } from '@/ui/navigation/transactionLinkPick';
+import { buildTransactionSearchHref } from '@/ui/navigation/transactionSearchRoute';
 import { colors, space } from '@/ui/theme/tokens';
 
 type TransactionLinkFieldProps = {
@@ -29,6 +30,8 @@ type TransactionLinkFieldProps = {
   onOpenLinked?: () => void;
   /** Current transaction id when editing — excluded from pick results. */
   excludeTransactionId?: string | null;
+  /** Pre-select account filter(s) in link search. */
+  searchAccountIds?: readonly string[];
   disabled?: boolean;
   /** Drop bottom margin when parent group owns spacing. */
   dense?: boolean;
@@ -44,6 +47,7 @@ export function TransactionLinkField({
   onChange,
   onOpenLinked,
   excludeTransactionId,
+  searchAccountIds = [],
   disabled = false,
   dense = false,
 }: TransactionLinkFieldProps) {
@@ -62,11 +66,16 @@ export function TransactionLinkField({
 
   function openSearch() {
     if (locked) return;
-    const qs = new URLSearchParams({ mode: 'link' });
-    if (excludeTransactionId) {
-      qs.set('excludeId', excludeTransactionId);
-    }
-    router.push(`/transactions/search?${qs.toString()}` as Href);
+    // Dismiss form field focus before push — avoids Android
+    // "Error measuring text field" from the form KeyboardAwareScroll.
+    Keyboard.dismiss();
+    router.push(
+      buildTransactionSearchHref({
+        mode: 'link',
+        excludeTransactionId,
+        accountIds: searchAccountIds,
+      }),
+    );
   }
 
   return (

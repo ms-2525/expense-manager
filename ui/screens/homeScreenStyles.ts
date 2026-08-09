@@ -8,6 +8,22 @@ import {
   space,
 } from '@/ui/theme/tokens';
 
+/**
+ * Fixed home widget card height — derived from widget 1 anatomy (label + amount + sub).
+ * Both swipe pages MUST use this so the pager does not jump.
+ *
+ *   paddingTop 10 + label row 20 + value gap 4 + amount 16
+ *   + sub gap 2 + sub 12 + paddingBottom 10 + line buffer 4 = 78
+ */
+export const HOME_WIDGET_CARD_HEIGHT =
+  space[10] * 2 +
+  space[20] +
+  space[4] +
+  fontSize.lg +
+  space[2] +
+  fontSize.sm +
+  space[4];
+
 export const homeScreenStyles = StyleSheet.create({
   flex: {
     flex: 1,
@@ -49,7 +65,7 @@ export const homeScreenStyles = StyleSheet.create({
   },
   /**
    * Summary card: 3 cols for balances (Balance | Outstanding | Net).
-   * Period flow uses {@link HomePeriodFlowSummary} (compact 2×2 colored wells).
+   * Period flow reuses this shell — 2×2 single-line `EXP: amt (n)` cells.
    */
   widgetCard: {
     flexDirection: 'row',
@@ -62,7 +78,7 @@ export const homeScreenStyles = StyleSheet.create({
     borderColor: colors.strokeStrong,
     paddingVertical: space[10],
     paddingHorizontal: space[8],
-    minHeight: space[72],
+    height: HOME_WIDGET_CARD_HEIGHT,
     overflow: 'hidden',
   },
   widgetStat: {
@@ -70,6 +86,44 @@ export const homeScreenStyles = StyleSheet.create({
     flexBasis: '30%',
     minWidth: 0,
     alignItems: 'center',
+    justifyContent: 'center',
+  },
+  /** Widget 2 — fills card inner box; two equal rows × two equal columns. */
+  widgetFlowGrid: {
+    flexBasis: '100%',
+    flexGrow: 1,
+    flexDirection: 'column',
+    gap: space[6],
+    minHeight: 0,
+  },
+  widgetFlowRow: {
+    flex: 1,
+    flexDirection: 'row',
+    gap: space[6],
+    minHeight: 0,
+  },
+  widgetFlowCell: {
+    flex: 1,
+    minWidth: 0,
+    borderRadius: radii.sm,
+    borderWidth: 1.5,
+    paddingHorizontal: space[4],
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  widgetFlowLine: {
+    width: '100%',
+    textAlign: 'center',
+  },
+  widgetFlowLabel: {
+    fontFamily: fonts.semibold,
+    fontSize: fontSize.sm,
+    letterSpacing: 0.3,
+  },
+  widgetFlowAmount: {
+    fontFamily: fonts.semibold,
+    fontSize: fontSize.sm,
+    fontVariant: ['tabular-nums'],
   },
   widgetTitleRow: {
     flexDirection: 'row',
