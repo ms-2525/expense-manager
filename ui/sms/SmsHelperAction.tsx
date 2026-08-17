@@ -1,9 +1,8 @@
 /**
- * Compact primary action used on SMS Helper (permission Grant/Open, Soft/Hard refresh).
- * Same chrome + type scale everywhere — not the global 48px `Button`.
+ * Compact primary action for long Soft/Hard refresh labels (2 lines).
+ * Grant / Open / Relearn / Clear use the shared 48px `Button`.
  */
 
-import { type ReactNode } from 'react';
 import {
   StyleSheet,
   Text,
@@ -72,15 +71,6 @@ export function SmsHelperAction({
       </View>
     </AppPressable>
   );
-}
-
-type SmsHelperActionRowProps = {
-  children: ReactNode;
-};
-
-/** Side-by-side actions (Grant + Open settings). */
-export function SmsHelperActionRow({ children }: SmsHelperActionRowProps) {
-  return <View style={smsHelperChrome.actionRow}>{children}</View>;
 }
 
 const styles = StyleSheet.create({

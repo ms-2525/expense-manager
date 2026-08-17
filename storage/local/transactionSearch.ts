@@ -149,6 +149,10 @@ export type GlobalRecentTransaction = Transaction & {
   outflowAccountName: string | null;
   /** Inflow account name (transfers + income). */
   inflowAccountName: string | null;
+  /** Primary / from account on the global pill is archived. */
+  accountArchived: boolean;
+  /** Transfer to-account on the global pill is archived. */
+  accountToArchived: boolean;
   /** True when this row is a link child or a parent with children. */
   isLinked: boolean;
   /** True when the txn has at least one file attachment row. */
@@ -276,49 +280,71 @@ export async function listGlobalRecentTransactions(
 }
 
 /**
- * Documented search pool size. UI and storage must use the same constant —
- * no silent clamp below what the search screen requests.
+ * First-page / Load-next page size for global search (browse + link).
+ * Not a hard ceiling — Load next grows the window past this.
  */
 export const TRANSACTION_SEARCH_POOL_LIMIT = 400;
 
-/** Clamp a requested search pool size to the documented max (min 1). */
+/** Safety ceiling so a runaway window cannot pull the whole ledger at once. */
+const SEARCH_POOL_WINDOW_MAX = 10_000;
+
+/** Resolve a search window size (min 1). Default = first page (400). */
 export function resolveSearchPoolLimit(requested?: number): number {
   if (requested == null) return TRANSACTION_SEARCH_POOL_LIMIT;
-  return Math.max(1, Math.min(requested, TRANSACTION_SEARCH_POOL_LIMIT));
+  return Math.max(1, Math.min(requested, SEARCH_POOL_WINDOW_MAX));
 }
+
+/** One page of the global search pool (account scope is the full history). */
+export type TransactionSearchPoolPage = {
+  rows: GlobalRecentTransaction[];
+  hasMore: boolean;
+};
 
 /**
  * Search / filter pool (Home, Global, account doorway, link mode).
- * Global: newest N rows (aligned with {@link TRANSACTION_SEARCH_POOL_LIMIT}).
+ * Global: newest `limit` rows from `offset` (page size
+ * {@link TRANSACTION_SEARCH_POOL_LIMIT}); `hasMore` when older rows exist.
  * Account-scoped: full history for that account (not global-recent ∩ filter).
  */
 export async function listTransactionsForSearch(
   db: AppDatabase,
   userId: string,
-  options: { accountId?: string; limit?: number } = {},
-): Promise<GlobalRecentTransaction[]> {
+  options: { accountId?: string; limit?: number; offset?: number } = {},
+): Promise<TransactionSearchPoolPage> {
   const accountId = options.accountId?.trim() || undefined;
 
   if (accountId) {
     const accountTxs = await listTransactionsForAccount(db, userId, accountId);
     // listTransactionsForAccount is chronological; search UI expects newest first.
     const newestFirst = [...accountTxs].reverse();
-    return enrichTransactionsAsGlobalRecent(db, userId, newestFirst);
+    const rows = await enrichTransactionsAsGlobalRecent(
+      db,
+      userId,
+      newestFirst,
+    );
+    return { rows, hasMore: false };
   }
 
   const limit = resolveSearchPoolLimit(options.limit);
+  const offset = Math.max(0, options.offset ?? 0);
   const rows = await db.getAllAsync<TxRow>(
-    `${TX_SELECT} WHERE user_id = ? ${TX_ORDER_RECENT} LIMIT ?`,
+    `${TX_SELECT} WHERE user_id = ? ${TX_ORDER_RECENT} LIMIT ? OFFSET ?`,
     userId,
-    limit,
+    limit + 1,
+    offset,
   );
-  if (rows.length === 0) return [];
+  const hasMore = rows.length > limit;
+  const page = hasMore ? rows.slice(0, limit) : rows;
+  if (page.length === 0) return { rows: [], hasMore: false };
 
   const tagMap = await loadTagIdsForMany(
     db,
     userId,
-    rows.map((r) => r.id),
+    page.map((r) => r.id),
   );
-  const transactions = rows.map((row) => mapRow(row, tagMap.get(row.id) ?? []));
-  return enrichTransactionsAsGlobalRecent(db, userId, transactions);
+  const transactions = page.map((row) => mapRow(row, tagMap.get(row.id) ?? []));
+  return {
+    rows: await enrichTransactionsAsGlobalRecent(db, userId, transactions),
+    hasMore,
+  };
 }

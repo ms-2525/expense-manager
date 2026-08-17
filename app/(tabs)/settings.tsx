@@ -1,7 +1,6 @@
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   InteractionManager,
   Platform,
   ScrollView,
@@ -26,6 +25,7 @@ import {
   SettingsGroup,
   SettingsRow,
 } from '@/ui/components/SettingsList';
+import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import {
   fetchSettingsScreenSnapshot,
   readSettingsScreenCache,
@@ -107,7 +107,7 @@ export default function SettingsScreen() {
       <Screen edges={['top', 'left', 'right']}>
         <AppHeader title="Settings" style={{ marginBottom: space[8] }} />
         <View style={styles.centered}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <LoadingSpinner />
         </View>
       </Screen>
     );

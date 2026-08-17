@@ -34,6 +34,11 @@ export type RecurringTemplateSchedule = RecurringScheduleConfig & {
    * Candidates never re-offer these.
    */
   skipDates?: string[];
+  /**
+   * Scheduled dates that already have a posted occurrence (Accept / Edit→Save).
+   * Candidates never re-offer these. Derived at list time — not a template column.
+   */
+  postedDates?: string[];
   incomeAmountMinor: number;
   expenseAmountMinor: number;
   transferAmountMinor: number;
@@ -50,6 +55,8 @@ export type RecurringTemplateSchedule = RecurringScheduleConfig & {
    * Does not affect when catch-up is offered (date-only).
    */
   transactionTime?: string | null;
+  /** Tag ids copied onto Accept / Edit→Save posts. */
+  tagIds?: string[];
 };
 
 export type CatchUpCandidate = {
@@ -73,10 +80,31 @@ export type CatchUpCandidate = {
   pattern: RecurringPattern;
   /** Template time stamp for Accept / Edit (null = date-only). */
   transactionTime: string | null;
+  /** Copied from the rule onto the posted transaction. */
+  tagIds: string[];
 };
 
 export function candidateKey(templateId: string, scheduledDate: string): string {
   return `${templateId}::${scheduledDate}`;
+}
+
+/**
+ * Occurrence dates already posted for a template, plus last_posted_date
+ * (scheduled date of the latest Accept — may differ from the txn calendar date
+ * after Edit). Used when listing and when advancing the cursor.
+ */
+export function collectPostedDates(
+  occurrenceDates: readonly string[],
+  lastPostedDate?: string | null,
+): string[] {
+  const posted: string[] = [];
+  for (const date of occurrenceDates) {
+    if (!posted.includes(date)) posted.push(date);
+  }
+  if (lastPostedDate && !posted.includes(lastPostedDate)) {
+    posted.push(lastPostedDate);
+  }
+  return posted;
 }
 
 function scheduleConfigOf(
@@ -119,7 +147,8 @@ export function listCatchUpCandidatesForTemplate(
     from = template.nextDueDate;
   } else if (
     template.lastPostedDate ||
-    (template.skipDates?.length ?? 0) > 0
+    (template.skipDates?.length ?? 0) > 0 ||
+    (template.postedDates?.length ?? 0) > 0
   ) {
     return [];
   } else {
@@ -133,17 +162,22 @@ export function listCatchUpCandidatesForTemplate(
   if (!cursor) return [];
 
   const skipped = new Set(template.skipDates ?? []);
+  const posted = new Set(template.postedDates ?? []);
   const out: CatchUpCandidate[] = [];
   // Safety: never infinite-loop on bad config.
   let guard = 0;
-  // Extra room to walk past skipped dates toward the cap.
-  const maxGuard = cap + skipped.size + 400;
+  // Extra room to walk past skipped / posted dates toward the cap.
+  const maxGuard = cap + skipped.size + posted.size + 400;
 
   while (cursor && out.length < cap && guard < maxGuard) {
     guard += 1;
     if (cursor > todayIso) break;
     if (template.endDate && cursor > template.endDate) break;
-    if (cursor >= template.startDate && !skipped.has(cursor)) {
+    if (
+      cursor >= template.startDate &&
+      !skipped.has(cursor) &&
+      !posted.has(cursor)
+    ) {
       out.push({
         key: candidateKey(template.id, cursor),
         templateId: template.id,
@@ -163,6 +197,7 @@ export function listCatchUpCandidatesForTemplate(
         cashbackPercentBp: template.cashbackPercentBp,
         pattern: template.pattern,
         transactionTime: template.transactionTime ?? null,
+        tagIds: template.tagIds ?? [],
       });
     }
     cursor = nextOccurrenceAfter(cursor, config);
@@ -201,9 +236,12 @@ export function listAllCatchUpCandidates(
 /**
  * After Accept or Cancel of `resolvedDate`, compute the new next_due_date.
  *
- * - If earlier unresolved candidates remain for this template (same open list),
- *   next due is the earliest remaining scheduled date.
- * - Otherwise next due is the next occurrence after `resolvedDate` (may be future).
+ * - Remaining rows that are already posted or skipped are ignored (stale UI list).
+ * - If earlier unfinished candidates remain, next due is the earliest of those
+ *   (pointer may sit on an earlier open date while a later date is already posted).
+ * - Otherwise next due is the next occurrence after the latest known resolved
+ *   date: this tap, last posted, posted dates, and skips. Never land back on a
+ *   finished date.
  * - Returns null when no further occurrence exists (e.g. past end_date).
  */
 export function nextDueAfterResolve(args: {
@@ -215,15 +253,29 @@ export function nextDueAfterResolve(args: {
   const { template, resolvedDate, remainingScheduledDates } = args;
   assertIsoDate(resolvedDate);
 
+  const posted = new Set(template.postedDates ?? []);
+  const skipped = new Set(template.skipDates ?? []);
+
   const remaining = [...remainingScheduledDates]
     .filter((d) => d !== resolvedDate)
+    .filter((d) => !posted.has(d) && !skipped.has(d))
     .sort();
   if (remaining.length > 0) {
     return remaining[0]!;
   }
 
+  const knownDates = [
+    template.lastPostedDate,
+    ...posted,
+    ...skipped,
+    resolvedDate,
+  ]
+    .filter((d): d is string => typeof d === 'string' && d.length > 0)
+    .sort();
+  const latestKnown = knownDates[knownDates.length - 1]!;
+
   const config = scheduleConfigOf(template);
-  const next = nextOccurrenceAfter(resolvedDate, config);
+  const next = nextOccurrenceAfter(latestKnown, config);
   if (!next) return null;
   if (template.endDate && next > template.endDate) return null;
   return next;

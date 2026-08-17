@@ -30,6 +30,13 @@ export { AnalysisTrendChart } from './AnalysisTrendChart';
 export { analysisPanelStyles } from './analysisPanelStyles';
 export { analysisLineToLedgerCard } from './analysisLineToLedgerCard';
 export {
+  ANALYSIS_SHEET_PAGE_SIZE,
+  analysisSheetCountLabel,
+  analysisSheetHasMore,
+  analysisSheetNextLimit,
+  analysisSheetVisibleLimit,
+} from './analysisSheetPaging';
+export {
   analysisAccountHref,
   analysisAllCategoriesHref,
   analysisReportHref,
@@ -47,6 +54,7 @@ export {
   analysisReportShowsFlow,
   analysisReportShowsCategory,
   analysisReportShowsPeriodCount,
+  analysisReportShowsPeriodField,
   analysisReportIsBreakdown,
   analysisScopeChromeFlags,
 } from './analysisReports';
@@ -59,3 +67,8 @@ export { useAnalysis, GRAINS } from './useAnalysis';
 export type { AnalysisScreen, UseAnalysisOptions } from './useAnalysis';
 export { AnalysisReportBody } from './AnalysisReportBody';
 export { AnalysisStackScreen } from './AnalysisStackScreen';
+export {
+  calendarTransactionSheetHost,
+  landscapeOverlayBackAction,
+} from './calendarSheetHost';
+export type { CalendarSheetHost } from './calendarSheetHost';

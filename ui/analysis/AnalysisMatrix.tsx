@@ -26,7 +26,7 @@ import {
   space,
 } from '@/ui/theme/tokens';
 
-import { analysisFlowLabel } from './analysisFlowLabels';
+import { analysisFlowNoun } from './analysisFlowLabels';
 import type { AnalysisMatrixCellPress } from './analysisMatrixCell';
 import { AnalysisReportHeader } from './AnalysisReportHeader';
 import type { MatrixCategoryOption } from './useAnalysis';
@@ -121,7 +121,12 @@ function heatBackground(
   if (mag <= 0 || columnMax <= 0) return undefined;
   const t = Math.min(1, mag / columnMax);
   const alpha = 0.05 + t * 0.22;
-  if (flow === 'income') return `rgba(61, 222, 122, ${alpha.toFixed(3)})`;
+  if (flow === 'income' || (flow === 'all' && amount > 0)) {
+    return `rgba(61, 222, 122, ${alpha.toFixed(3)})`;
+  }
+  if (flow === 'all' && amount < 0) {
+    return `rgba(255, 122, 138, ${alpha.toFixed(3)})`;
+  }
   if (flow === 'transfer') return `rgba(127, 139, 164, ${alpha.toFixed(3)})`;
   if (flow === 'investment') return `rgba(246, 128, 2, ${alpha.toFixed(3)})`;
   return `rgba(255, 122, 138, ${alpha.toFixed(3)})`;
@@ -172,7 +177,9 @@ export function AnalysisMatrix({
         ? 'Transfer'
         : styleFlow === 'investment'
           ? 'Investment'
-          : 'Category';
+          : styleFlow === 'all'
+            ? 'All types'
+            : 'Category';
   const flowSolid =
     styleFlow === 'income'
       ? moneyFlow.income.solid
@@ -180,7 +187,9 @@ export function AnalysisMatrix({
         ? moneyFlow.transfer.solid
         : styleFlow === 'investment'
           ? colors.accentOrange
-          : moneyFlow.expense.solid;
+          : styleFlow === 'all'
+            ? colors.primaryBright
+            : moneyFlow.expense.solid;
 
   const selectedCategory =
     matrixCategoryId == null
@@ -347,8 +356,8 @@ export function AnalysisMatrix({
           title="No amounts"
           body={
             selectedCategory
-              ? `No ${analysisFlowLabel(flow)} amounts for ${selectedCategory.name} in this window. Try another category or period.`
-              : `No ${analysisFlowLabel(flow)} transactions in this window. Change the period, account, or type filter.`
+              ? `No ${analysisFlowNoun(flow)} for ${selectedCategory.name} in this window. Try another category or period.`
+              : `No ${analysisFlowNoun(flow)} in this window. Change the period, account, or type filter.`
           }
         />
       ) : (

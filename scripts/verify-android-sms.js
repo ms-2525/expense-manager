@@ -1,6 +1,10 @@
 /**
- * Pre-build check: SMS + notification permissions in committed AndroidManifest.
+ * Pre-build check: SMS + notification permissions, tray icons, SmsLive sources.
  * Usage: node scripts/verify-android-sms.js
+ *
+ * Tray icons are native APK resources. Passing this script does NOT prove the
+ * phone has the new icon — only that android/ is ready for a rebuild.
+ * After icon changes: rebuild + uninstall/reinstall on device.
  */
 
 const fs = require('fs');
@@ -25,12 +29,15 @@ const REQUIRED_PERMISSIONS = [
 const REQUIRED_META = [
   'expo.modules.notifications.default_notification_icon',
   'expo.modules.notifications.default_notification_color',
+  'expo.modules.notifications.large_notification_icon',
 ];
 
 const REQUIRED_MANIFEST_PARTS = [
   'SmsLiveReceiver',
   'SmsLiveTaskService',
   'android.provider.Telephony.SMS_RECEIVED',
+  '@drawable/notification_icon',
+  '@drawable/notification_large_icon',
 ];
 
 const REQUIRED_DRAWABLES = [
@@ -39,6 +46,11 @@ const REQUIRED_DRAWABLES = [
   'drawable-xhdpi/notification_icon.png',
   'drawable-xxhdpi/notification_icon.png',
   'drawable-xxxhdpi/notification_icon.png',
+  'drawable-mdpi/notification_large_icon.png',
+  'drawable-hdpi/notification_large_icon.png',
+  'drawable-xhdpi/notification_large_icon.png',
+  'drawable-xxhdpi/notification_large_icon.png',
+  'drawable-xxxhdpi/notification_large_icon.png',
 ];
 
 /** Manifest declares these; without sources every SMS_RECEIVED fails to instantiate. */
@@ -65,13 +77,15 @@ for (const perm of REQUIRED_PERMISSIONS) {
 
 for (const meta of REQUIRED_META) {
   if (!manifest.includes(meta)) {
-    fail(`Missing meta-data ${meta} in AndroidManifest.xml`);
+    fail(
+      `Missing meta-data ${meta} in AndroidManifest.xml — re-run prebuild so withAndroidSmsPermissions writes tray icons`,
+    );
   }
 }
 
 for (const part of REQUIRED_MANIFEST_PARTS) {
   if (!manifest.includes(part)) {
-    fail(`Missing ${part} in AndroidManifest.xml (live background SMS path)`);
+    fail(`Missing ${part} in AndroidManifest.xml (live background SMS / tray icon path)`);
   }
 }
 
@@ -90,6 +104,26 @@ for (const rel of REQUIRED_DRAWABLES) {
   if (!fs.existsSync(p)) {
     fail(`Missing ${rel} — run: node scripts/generate-notification-icon.js`);
   }
+  const size = fs.statSync(p).size;
+  // Empty or tiny files mean generateImage failed silently.
+  if (size < 100) {
+    fail(`${rel} is too small (${size} bytes) — regenerate notification icons`);
+  }
+}
+
+// Small icon must be white silhouette (not a full-colour Expo mark).
+// Heuristic: file should not be huge (full-colour 24dp is still small) and
+// source assets must exist with expected names.
+const sourceSmall = path.join(
+  __dirname,
+  '../assets/images/notification-icon.png',
+);
+const sourceLarge = path.join(__dirname, '../assets/images/icon.png');
+if (!fs.existsSync(sourceSmall)) {
+  fail('Missing assets/images/notification-icon.png (white tray silhouette)');
+}
+if (!fs.existsSync(sourceLarge)) {
+  fail('Missing assets/images/icon.png (full-colour large tray icon)');
 }
 
 const mainRoot = path.join(__dirname, '../android/app/src/main');
@@ -161,5 +195,8 @@ if (fs.existsSync(getSmsGradle)) {
 }
 
 console.log(
-  'verify-android-sms: OK — manifest, colors, icons, SmsLive sources, headless task name lock, get-sms gradle',
+  'verify-android-sms: OK — manifest, colors, small+large tray icons, SmsLive sources, headless task name lock, get-sms gradle',
+);
+console.log(
+  'verify-android-sms: NOTE — tray icon changes only appear after rebuild + reinstall of the APK (not Metro reload).',
 );

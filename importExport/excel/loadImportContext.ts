@@ -10,7 +10,7 @@ import {
 import type { AppDatabase } from '@/storage/local';
 import {
   getMasterScopeMap,
-  listAccounts,
+  listAccountsIncludingArchived,
   listAllSubcategories,
   listAllTransactions,
   listCashbackRates,
@@ -39,7 +39,7 @@ export async function loadImportMasterContext(
     transactions,
     freemium,
   ] = await Promise.all([
-    listAccounts(db, userId),
+    listAccountsIncludingArchived(db, userId),
     listCategories(db, userId, { allAccounts: true }),
     listAllSubcategories(db, userId, { allAccounts: true }),
     listPaymentModes(db, userId, { allAccounts: true }),
@@ -61,6 +61,7 @@ export async function loadImportMasterContext(
       name: a.name,
       icon: a.icon,
       type: a.type,
+      isArchived: a.isArchived,
     })),
     categories: categories.map((c) => ({
       id: c.id,

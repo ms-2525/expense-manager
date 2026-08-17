@@ -21,7 +21,7 @@ import {
 } from '@/ui/components/ManageSortableList';
 import { Subtext, TitleAboveSubtext } from '@/ui/components/Subtext';
 import { resolveMasterEmoji } from '@/ui/emoji/masterEmoji';
-import { colors, radii, space } from '@/ui/theme/tokens';
+import { colors, iconSize, radii, space } from '@/ui/theme/tokens';
 
 export type SubcategoryGroup = {
   category: Category;
@@ -195,7 +195,7 @@ function SubcategoryGroupCardInner({
           ]}
         >
           <View style={styles.groupAddRing} pointerEvents="none">
-            <Ionicons name="add" size={20} color={colors.primaryBright} />
+            <Ionicons name="add" size={iconSize.header} color={colors.primaryBright} />
           </View>
         </AppPressable>
       </View>

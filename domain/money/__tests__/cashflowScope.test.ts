@@ -4,8 +4,11 @@ import {
   cashflowScopeToLedgerListScope,
   cashflowTransferNeutral,
 } from '../cashflowScope';
+import {
+  emptyHomePeriodFlowTotals,
+  type HomePeriodStatLine,
+} from '../homePeriodTypes';
 import { aggregateAccountPeriodStats } from '../ledgerPeriodStats';
-import type { HomePeriodStatLine } from '../homePeriodSummary';
 
 const window = {
   bounded: true,
@@ -105,6 +108,12 @@ describe('cashflowPeriodTotalsFromHomeLines', () => {
     expect(t.transferMinor).toBe(0);
     expect(t.transferVolumeMinor).toBe(3000);
     expect(t.transferCount).toBe(2);
+  });
+
+  it('account without accountId returns empty totals', () => {
+    expect(cashflowPeriodTotalsFromHomeLines('account', lines, window)).toEqual(
+      emptyHomePeriodFlowTotals(),
+    );
   });
 
   it('account: matches ledger period stats for that account', () => {

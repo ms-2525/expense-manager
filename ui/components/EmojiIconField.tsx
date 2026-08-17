@@ -16,7 +16,7 @@ import {
 import { isLetterOrNumberIcon } from '@/ui/emoji/letterIcon';
 import { normalizeMasterEmoji } from '@/ui/emoji/masterEmoji';
 import { useMasterEmojiPicker } from '@/ui/emoji/useMasterEmojiPicker';
-import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
+import { colors, fonts, fontSize, iconSize, radii, space } from '@/ui/theme/tokens';
 
 export type EmojiIconFieldProps = {
   /** Stored emoji string, or empty when none. */
@@ -108,7 +108,7 @@ export function EmojiIconField({
               ]}
             >
               <View style={styles.clearIconBox}>
-                <Ionicons name="close" size={22} color={colors.moneyNegative} />
+                <Ionicons name="close" size={iconSize.close} color={colors.moneyNegative} />
               </View>
             </AppPressable>
           ) : null}

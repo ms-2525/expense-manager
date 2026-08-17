@@ -3,8 +3,8 @@
  */
 
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { View } from 'react-native';
 
 import {
   deleteRecurringTemplate,
@@ -12,20 +12,22 @@ import {
   updateRecurringTemplate,
   type RecurringTemplateInput,
 } from '@/storage/local';
+import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { Screen } from '@/ui/components/Screen';
 import { WarningDialog } from '@/ui/components/WarningDialog';
+import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
+import type { UnsavedLeaveGuardApi } from '@/ui/navigation/useUnsavedLeaveGuard';
 import { RecurringTemplateForm } from '@/ui/recurring/RecurringTemplateForm';
 import { useRecurringTemplate } from '@/ui/recurring/useRecurringTemplate';
 import { useTransactionFormMasters } from '@/ui/hooks/useTransactionFormMasters';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
 import { transactionScreenStyles as styles } from '@/ui/screens/transactionScreenStyles';
-import { colors } from '@/ui/theme/tokens';
 
 export default function RecurringEditScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { showError, noticeDialog } = useNoticeDialog();
-  const { userId, template, loading, error: loadError } =
+  const { userId, template, loading, error: loadError, reload } =
     useRecurringTemplate(id);
 
   const {
@@ -36,6 +38,7 @@ export default function RecurringEditScreen() {
     subcategories,
     paymentModes,
     payees,
+    tags,
     cashbackRates,
     masterScopes,
     currencySymbol,
@@ -49,6 +52,7 @@ export default function RecurringEditScreen() {
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const leaveGuardRef = useRef<UnsavedLeaveGuardApi | null>(null);
 
   async function handleSubmit(input: RecurringTemplateInput) {
     if (!userId || !id) {
@@ -59,7 +63,6 @@ export default function RecurringEditScreen() {
     try {
       const db = await openAppDatabase();
       await updateRecurringTemplate(db, userId, id, input);
-      router.back();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save template.');
       setSaving(false);
@@ -74,6 +77,7 @@ export default function RecurringEditScreen() {
       const db = await openAppDatabase();
       await deleteRecurringTemplate(db, userId, id);
       setConfirmDelete(false);
+      leaveGuardRef.current?.allowLeaveOnce();
       // Pop past detail (if present) back to the list.
       router.replace('/settings/recurring' as Href);
     } catch (e) {
@@ -87,7 +91,7 @@ export default function RecurringEditScreen() {
     return (
       <Screen contentStyle={styles.screenFlush}>
         <View style={styles.center}>
-          <ActivityIndicator color={colors.primary} />
+          <LoadingSpinner />
         </View>
       </Screen>
     );
@@ -97,7 +101,11 @@ export default function RecurringEditScreen() {
     return (
       <Screen contentStyle={styles.screenFlush}>
         <View style={styles.center}>
-          <Text style={styles.error}>{error ?? loadError ?? 'Template not found.'}</Text>
+          <LoadErrorState
+            title="Could not load template"
+            body={error ?? loadError ?? 'Template not found.'}
+            onRetry={() => void reload()}
+          />
         </View>
       </Screen>
     );
@@ -115,6 +123,7 @@ export default function RecurringEditScreen() {
         subcategories={subcategories}
         paymentModes={paymentModes}
         payees={payees}
+        tags={tags}
         cashbackRates={cashbackRates}
         masterScopes={masterScopes ?? undefined}
         submitLabel="Save"
@@ -129,6 +138,7 @@ export default function RecurringEditScreen() {
         onSubmit={handleSubmit}
         onCancel={() => router.back()}
         onDelete={() => setConfirmDelete(true)}
+        leaveGuardRef={leaveGuardRef}
       />
       <WarningDialog
         visible={confirmDelete}

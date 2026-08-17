@@ -120,6 +120,19 @@ function headerRow(sheet: {
 }
 
 describe('buildTemplateWorkbook', () => {
+  it('marks the template as created by WM$G', () => {
+    const wb = buildTemplateWorkbook() as unknown as {
+      creator: string;
+      getWorksheet: (name: string) => {
+        getCell: (row: number, col: number) => { value: unknown };
+      };
+    };
+    expect(wb.creator).toBe('WM$G');
+    expect(wb.getWorksheet('Instructions').getCell(1, 1).value).toBe(
+      'WM$G — Excel import template (transactions + masters)',
+    );
+  });
+
   it('contains only Instructions + importable master sheets + Transactions', () => {
     const wb = buildTemplateWorkbook() as unknown as {
       worksheets: { name: string }[];

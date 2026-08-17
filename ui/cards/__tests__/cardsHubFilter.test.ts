@@ -18,6 +18,9 @@ function stub(
       : {
           periodStartIso: '2026-01-01',
           periodEndIso: '2026-01-31',
+          statementDateIso: '2026-01-31',
+          statementDays: -10,
+          dueDateIso: '2026-02-20',
           dueMinor: 10000,
           paidMinor: lastKind === 'paid' ? 10000 : 0,
           pendingMinor: lastKind === 'paid' ? 0 : 10000,

@@ -5,7 +5,7 @@
  */
 
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Keyboard, Text, View } from 'react-native';
+import { Keyboard, Text, View } from 'react-native';
 
 import {
   openAppDatabase,
@@ -13,6 +13,7 @@ import {
 } from '@/storage/local';
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import { recordMasterEmojiUsed } from '@/storage/prefs/masterEmojiPicker';
+import { ManageListSearchField } from '@/ui/components/ManageListSearchField';
 import { ManageListToolbar } from '@/ui/components/ManageListToolbar';
 import {
   ManageRowTitle,
@@ -25,7 +26,13 @@ import {
   WarningDialog,
   type WarningDetail,
 } from '@/ui/components/WarningDialog';
+import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { useManageSortableList } from '@/ui/hooks/useManageSortableList';
+import {
+  ManageListEmpty,
+  type ManageListEmptyIcon,
+} from '@/ui/masters/ManageListEmpty';
+import { useManageListSearch } from '@/ui/masters/useManageListSearch';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
 import { useAccountScopedPathTitle } from '@/ui/navigation/useAccountPathTitle';
 import { colors } from '@/ui/theme/tokens';
@@ -37,7 +44,9 @@ export type SimpleMasterManageConfig<T> = {
   addAccessibilityLabel: string;
   /** Optional instructional line under the toolbar. */
   hint?: string;
-  emptyText: string;
+  emptyTitle: string;
+  emptyBody: string;
+  emptyIcon: ManageListEmptyIcon;
   namePlaceholder: string;
   nameRequiredBody: string;
   editorTitleCreate: string;
@@ -178,6 +187,16 @@ export function SimpleMasterManageScreen<T>({
     [config],
   );
 
+  const {
+    searchOpen,
+    searchQuery,
+    setSearchQuery,
+    visibleRows,
+    searching,
+    toggleSearch,
+    closeSearch,
+  } = useManageListSearch(rows, displayName);
+
   const openEdit = useCallback(
     (row: T) => {
       // Editor value is always bare storage name (prefix is chrome only).
@@ -282,7 +301,7 @@ export function SimpleMasterManageScreen<T>({
     return (
       <Screen edges={['left', 'right', 'bottom']}>
         <View style={styles.centered}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <LoadingSpinner />
         </View>
       </Screen>
     );
@@ -295,21 +314,42 @@ export function SimpleMasterManageScreen<T>({
         addAccessibilityLabel={config.addAccessibilityLabel}
         onAz={() => void runAz('asc')}
         onZa={() => void runAz('desc')}
+        onSearch={toggleSearch}
+        searchActive={searchOpen}
         onAdd={() => {
           if (!busy) openCreate();
         }}
       />
+      {searchOpen ? (
+        <ManageListSearchField
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          onClose={closeSearch}
+        />
+      ) : null}
       {config.hint ? <Text style={styles.hint}>{config.hint}</Text> : null}
       {error ? <Text style={styles.error}>{error}</Text> : null}
 
       <ManageSortableList
-        data={rows}
+        data={visibleRows}
         keyExtractor={config.getId}
         busy={busy}
+        sortableEnabled={!searchOpen}
         onDragEnd={onDragEnd}
         onPressItem={openEdit}
         rowChrome={() => 'custom'}
-        empty={<Text style={styles.empty}>{config.emptyText}</Text>}
+        empty={
+          <ManageListEmpty
+            searching={searching}
+            icon={config.emptyIcon}
+            title={config.emptyTitle}
+            body={config.emptyBody}
+            actionLabel={config.addAccessibilityLabel}
+            onAction={() => {
+              if (!busy) openCreate();
+            }}
+          />
+        }
         renderBody={(item) => (
           <ManageRowTitle
             title={displayName(item)}

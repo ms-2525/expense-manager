@@ -195,6 +195,13 @@ describe('formatLinkedTransactionIdsForExport', () => {
 });
 
 describe('buildExportWorkbook', () => {
+  it('marks the workbook as created by WM$G', () => {
+    const wb = buildExportWorkbook([baseTx()], emptyMaps()) as unknown as {
+      creator: string;
+    };
+    expect(wb.creator).toBe('WM$G');
+  });
+
   it('writes PRD export headers and multi-value / export-only cells', () => {
     const wb = buildExportWorkbook([baseTx()], emptyMaps());
     const sheet = wb.getWorksheet('Transactions') as {

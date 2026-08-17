@@ -29,12 +29,13 @@ import {
 } from '@/domain/money';
 import {
   groupAccountsByTypeOrder,
+  partitionAccountsByArchived,
   type AccountTypeGroup,
 } from '@/domain/accounts';
 import {
   getPaintEpoch,
   listAccountTypes,
-  listAccounts,
+  listAccountsIncludingArchived,
   listHomeAccountMoneyData,
   openAppDatabase,
   readHomeMoneyPaintCache,
@@ -197,7 +198,7 @@ export function useHomeOverview() {
         const applied = await withPaintLoadTiming('home-overview', async () => {
           const db = await openAppDatabase();
           const [accounts, accountTypes, profile] = await Promise.all([
-            listAccounts(db, userId),
+            listAccountsIncludingArchived(db, userId),
             listAccountTypes(db, userId),
             getUserProfile(db, userId),
           ]);
@@ -209,9 +210,16 @@ export function useHomeOverview() {
             lastTxnReconciledById,
           } = await listHomeAccountMoneyData(db, userId, accounts);
           const fyStartMonth = profile?.fyStartMonth ?? DEFAULT_FY_START_MONTH;
+          const liveIds = new Set(
+            accounts.filter((a) => !a.isArchived).map((a) => a.id),
+          );
           const dataBounds = resolveHomePeriodDataBounds({
-            openingAsOfDates: accounts.map((a) => a.openingAsOfDate),
-            transactionDates: periodStatLines.map((l) => l.transactionDate),
+            openingAsOfDates: accounts
+              .filter((a) => !a.isArchived)
+              .map((a) => a.openingAsOfDate),
+            transactionDates: periodStatLines
+              .filter((l) => liveIds.has(l.accountId))
+              .map((l) => l.transactionDate),
             todayIso: todayIsoLocal(),
           });
 
@@ -308,21 +316,41 @@ export function useHomeOverview() {
     [userId],
   );
 
+  const { active: liveAccounts, archived: archivedAccounts } = useMemo(
+    () => partitionAccountsByArchived(state.accounts),
+    [state.accounts],
+  );
+
+  const liveAccountIds = useMemo(
+    () => new Set(liveAccounts.map((a) => a.id)),
+    [liveAccounts],
+  );
+
+  const livePeriodStatLines = useMemo(
+    () =>
+      state.periodStatLines.filter((line) => liveAccountIds.has(line.accountId)),
+    [state.periodStatLines, liveAccountIds],
+  );
+
   const dataBounds = useMemo((): HomePeriodDataBounds => {
     return resolveHomePeriodDataBounds({
-      openingAsOfDates: state.accounts.map((a) => a.openingAsOfDate),
-      transactionDates: state.periodStatLines.map((l) => l.transactionDate),
+      openingAsOfDates: liveAccounts.map((a) => a.openingAsOfDate),
+      transactionDates: livePeriodStatLines.map((l) => l.transactionDate),
       todayIso: todayIsoLocal(),
     });
-  }, [state.accounts, state.periodStatLines]);
+  }, [liveAccounts, livePeriodStatLines]);
 
   const applyPeriod = useCallback(
     (next: HomePeriodState) => {
       periodTouchedRef.current = true;
       setState((s) => {
+        const live = s.accounts.filter((a) => !a.isArchived);
+        const liveIds = new Set(live.map((a) => a.id));
         const bounds = resolveHomePeriodDataBounds({
-          openingAsOfDates: s.accounts.map((a) => a.openingAsOfDate),
-          transactionDates: s.periodStatLines.map((l) => l.transactionDate),
+          openingAsOfDates: live.map((a) => a.openingAsOfDate),
+          transactionDates: s.periodStatLines
+            .filter((l) => liveIds.has(l.accountId))
+            .map((l) => l.transactionDate),
           todayIso: todayIsoLocal(),
         });
         const clamped = clampHomePeriodStateToBounds(
@@ -349,9 +377,13 @@ export function useHomeOverview() {
       setState((s) => {
         // Fresh `today` each pick — day/week/month/FY windows re-centre on now,
         // then clamp into books so empty future / pre-opening windows are blocked.
+        const live = s.accounts.filter((a) => !a.isArchived);
+        const liveIds = new Set(live.map((a) => a.id));
         const bounds = resolveHomePeriodDataBounds({
-          openingAsOfDates: s.accounts.map((a) => a.openingAsOfDate),
-          transactionDates: s.periodStatLines.map((l) => l.transactionDate),
+          openingAsOfDates: live.map((a) => a.openingAsOfDate),
+          transactionDates: s.periodStatLines
+            .filter((l) => liveIds.has(l.accountId))
+            .map((l) => l.transactionDate),
           todayIso: todayIsoLocal(),
         });
         const next = clampHomePeriodStateToBounds(
@@ -374,9 +406,13 @@ export function useHomeOverview() {
   const stepPeriod = useCallback(
     (direction: 1 | -1) => {
       setState((s) => {
+        const live = s.accounts.filter((a) => !a.isArchived);
+        const liveIds = new Set(live.map((a) => a.id));
         const bounds = resolveHomePeriodDataBounds({
-          openingAsOfDates: s.accounts.map((a) => a.openingAsOfDate),
-          transactionDates: s.periodStatLines.map((l) => l.transactionDate),
+          openingAsOfDates: live.map((a) => a.openingAsOfDate),
+          transactionDates: s.periodStatLines
+            .filter((l) => liveIds.has(l.accountId))
+            .map((l) => l.transactionDate),
           todayIso: todayIsoLocal(),
         });
         const next = stepHomePeriodWithinBounds(
@@ -428,11 +464,20 @@ export function useHomeOverview() {
 
   const balances = useMemo(
     (): HomeAccountBalance[] =>
-      state.accounts.map((a) => ({
+      liveAccounts.map((a) => ({
         account: a,
         balance: state.balancesById.get(a.id) ?? a.openingBalanceMinor,
       })),
-    [state.accounts, state.balancesById],
+    [liveAccounts, state.balancesById],
+  );
+
+  const archivedBalances = useMemo(
+    (): HomeAccountBalance[] =>
+      archivedAccounts.map((a) => ({
+        account: a,
+        balance: state.balancesById.get(a.id) ?? a.openingBalanceMinor,
+      })),
+    [archivedAccounts, state.balancesById],
   );
 
   /**
@@ -441,7 +486,7 @@ export function useHomeOverview() {
    */
   const balanceGroups = useMemo((): AccountTypeGroup<HomeAccountBalance>[] => {
     if (!state.groupAccountsByType) return [];
-    return groupAccountsByTypeOrder(state.accounts, state.accountTypes).map(
+    return groupAccountsByTypeOrder(liveAccounts, state.accountTypes).map(
       (group) => ({
         key: group.key,
         label: group.label,
@@ -454,7 +499,7 @@ export function useHomeOverview() {
     );
   }, [
     state.groupAccountsByType,
-    state.accounts,
+    liveAccounts,
     state.accountTypes,
     state.balancesById,
   ]);
@@ -508,20 +553,20 @@ export function useHomeOverview() {
   const balancePolarity = useMemo(
     () =>
       summarizeBalancePolarityAsOfPeriodEnd(
-        state.accounts.map((a) => ({
+        liveAccounts.map((a) => ({
           id: a.id,
           openingBalanceMinor: a.openingBalanceMinor,
         })),
-        state.periodStatLines,
+        livePeriodStatLines,
         periodWindow,
       ),
-    [state.accounts, state.periodStatLines, periodWindow, periodKey],
+    [liveAccounts, livePeriodStatLines, periodWindow, periodKey],
   );
 
   /** Page 2 — income / expense / transfer strictly inside the window. */
   const periodFlowTotals = useMemo(
-    () => summarizePeriodFlowInWindow(state.periodStatLines, periodWindow),
-    [state.periodStatLines, periodWindow, periodKey],
+    () => summarizePeriodFlowInWindow(livePeriodStatLines, periodWindow),
+    [livePeriodStatLines, periodWindow, periodKey],
   );
 
   const summaryPages = useMemo((): HomeSummaryPage[] => {
@@ -564,6 +609,7 @@ export function useHomeOverview() {
   return {
     ...state,
     balances,
+    archivedBalances,
     balanceGroups,
     periodStatsByAccountId,
     periodWindow,

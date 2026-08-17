@@ -13,6 +13,7 @@ import {
   colors,
   fonts,
   fontSize,
+  iconSize,
   radii,
   space,
 } from '@/ui/theme/tokens';
@@ -113,7 +114,7 @@ function ActionCard({
               isPrimary ? styles.iconWellPrimary : styles.iconWellExport,
             ]}
           >
-            <Ionicons name={icon} size={26} color={iconColor} />
+            <Ionicons name={icon} size={iconSize.empty} color={iconColor} />
           </View>
           <View style={styles.cardBody}>
             <Text style={styles.cardTitle}>{title}</Text>
@@ -126,7 +127,7 @@ function ActionCard({
               isPrimary ? styles.chevronWellPrimary : styles.chevronWellExport,
             ]}
           >
-            <Ionicons name="chevron-forward" size={18} color={iconColor} />
+            <Ionicons name="chevron-forward" size={iconSize.chevron} color={iconColor} />
           </View>
         </GradientSurface>
       </AppPressable>

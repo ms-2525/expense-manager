@@ -8,7 +8,7 @@
  * - `motionVariant="dialog"`: delete confirms, notices — fade only
  */
 
-import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import {
   Keyboard,
   Modal,
@@ -26,6 +26,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppPressable } from '@/ui/components/AppPressable';
 
 import { overlayScrollMaxHeight } from '@/ui/components/overlayScrollMaxHeight';
+import {
+  imeHeightOpen,
+  sheetLayoutReadyOnOpen,
+} from '@/ui/components/overlaySheetReady';
 import {
   overlayMotionPresets,
   useOverlayMount,
@@ -83,15 +87,37 @@ export function CenteredOverlay({
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [keyboardHeight, setKeyboardHeight] = useState(0);
-  /** Sheet pickers wait for any form keyboard to clear so first paint is centered. */
+  /**
+   * Sheet cards wait for the IME to drop so the first paint is centered.
+   * Must be decided **before** the first committed paint: a useEffect flip
+   * (ready → not ready → ready) mounts a heavy sheet, tears it down, then
+   * remounts it — that is the 2–3s / missing-animation path on Expo dev.
+   */
   const [sheetLayoutReady, setSheetLayoutReady] = useState(true);
+  const [openVisible, setOpenVisible] = useState(visible);
   const { mounted, showContent } = useOverlayMount(visible);
   const motion = overlayMotionPresets(motionVariant);
 
-  useEffect(() => {
-    if (!visible) {
+  if (visible !== openVisible) {
+    setOpenVisible(visible);
+    if (visible && motionVariant === 'sheet') {
+      setKeyboardHeight(0);
+      setSheetLayoutReady(
+        sheetLayoutReadyOnOpen(motionVariant, Keyboard.metrics()?.height),
+      );
+    } else {
       setKeyboardHeight(0);
       setSheetLayoutReady(true);
+    }
+  }
+
+  useLayoutEffect(() => {
+    if (!visible || motionVariant !== 'sheet') return;
+    Keyboard.dismiss();
+  }, [visible, motionVariant]);
+
+  useEffect(() => {
+    if (!visible) {
       return;
     }
 
@@ -99,15 +125,6 @@ export function CenteredOverlay({
       Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
     const hideEvent =
       Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
-
-    if (motionVariant === 'sheet') {
-      Keyboard.dismiss();
-      setKeyboardHeight(0);
-      const metrics = Keyboard.metrics();
-      setSheetLayoutReady(!metrics?.height);
-    } else {
-      setSheetLayoutReady(true);
-    }
 
     const markSheetReady = () => {
       setSheetLayoutReady(true);
@@ -120,7 +137,7 @@ export function CenteredOverlay({
 
     const onShow = Keyboard.addListener(showEvent, (e) => {
       const h = e.endCoordinates?.height;
-      if (h != null && Number.isFinite(h) && h > 0) {
+      if (imeHeightOpen(h)) {
         setKeyboardHeight(h);
       }
     });
@@ -135,8 +152,6 @@ export function CenteredOverlay({
       clearTimeout(readyFallback);
       onShow.remove();
       onHide.remove();
-      setKeyboardHeight(0);
-      setSheetLayoutReady(true);
     };
   }, [visible, motionVariant]);
 

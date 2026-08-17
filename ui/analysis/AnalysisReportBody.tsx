@@ -2,7 +2,9 @@
  * Report body switch — shared by Analysis stack report route.
  */
 
-import type { AnalysisLine } from '@/domain/analysis';
+import type { ReactNode } from 'react';
+
+import type { AnalysisLine, CalendarSummaryKey } from '@/domain/analysis';
 import type { Account } from '@/storage/local';
 import { AnalysisAccountsReport } from '@/ui/analysis/AnalysisAccountsReport';
 import { AnalysisCalendar } from '@/ui/analysis/AnalysisCalendar';
@@ -24,6 +26,8 @@ import type { useAnalysis } from '@/ui/analysis/useAnalysis';
 
 type AnalysisApi = ReturnType<typeof useAnalysis>;
 
+function ignoreLandscapeChange(_active: boolean) {}
+
 type Props = {
   reportId: AnalysisReportId;
   analysis: AnalysisApi;
@@ -31,6 +35,13 @@ type Props = {
   onOpenTransaction: (transactionId: string) => void;
   onCellPress: (cell: AnalysisMatrixCellPress) => void;
   onDayPress: (day: number) => void;
+  onCalendarSummaryPress?: (key: CalendarSummaryKey) => void;
+  /** Reused on the cash-flow calendar landscape rail. */
+  calendarScopeChrome?: ReactNode;
+  calendarLandscape?: boolean;
+  onCalendarLandscapeChange?: (active: boolean) => void;
+  calendarLandscapePanel?: ReactNode;
+  onCalendarLandscapePanelDismiss?: () => void;
 };
 
 export function AnalysisReportBody({
@@ -40,6 +51,12 @@ export function AnalysisReportBody({
   onOpenTransaction,
   onCellPress,
   onDayPress,
+  onCalendarSummaryPress,
+  calendarScopeChrome,
+  calendarLandscape = false,
+  onCalendarLandscapeChange,
+  calendarLandscapePanel,
+  onCalendarLandscapePanelDismiss,
 }: Props) {
   const { state, data } = analysis;
   const period0 = data.window.periods[0];
@@ -120,11 +137,20 @@ export function AnalysisReportBody({
           calYear={state.calYear}
           calMonth={state.calMonth}
           calCells={analysis.calCells}
+          calendarLines={analysis.calendarLines}
           currencySymbol={data.currencySymbol}
           amountDisplayFormat={data.amountDisplayFormat}
           onPrev={() => analysis.stepCalMonth(-1)}
           onNext={() => analysis.stepCalMonth(1)}
           onDayPress={onDayPress}
+          onSummaryPress={onCalendarSummaryPress}
+          scopeChrome={calendarScopeChrome}
+          landscape={calendarLandscape}
+          onLandscapeChange={
+            onCalendarLandscapeChange ?? ignoreLandscapeChange
+          }
+          landscapePanel={calendarLandscapePanel}
+          onLandscapePanelDismiss={onCalendarLandscapePanelDismiss}
         />
       );
     case 'cashback':

@@ -2,6 +2,7 @@
  * Transaction CRUD, tags join, basic reads, T-id sequence helpers.
  */
 
+import { ARCHIVED_ACCOUNT_CLOSED_MESSAGE } from '@/domain/accounts';
 import { subcategoryMatchesCategory } from '@/domain/masters';
 import { assertIntegerMinor } from '@/domain/money';
 import {
@@ -125,14 +126,16 @@ async function normalizeAndValidate(
   const linkedTransactionId = parsed.linkedTransactionId?.trim() || null;
   const tagIds = [...new Set(parsed.tagIds ?? [])];
 
-  // Account existence
+  // Account existence + closed pot
   if (outflowAccountId) {
     const acct = await getAccount(db, userId, outflowAccountId);
     if (!acct) throw new Error('Outflow account not found.');
+    if (acct.isArchived) throw new Error(ARCHIVED_ACCOUNT_CLOSED_MESSAGE);
   }
   if (inflowAccountId) {
     const acct = await getAccount(db, userId, inflowAccountId);
     if (!acct) throw new Error('Inflow account not found.');
+    if (acct.isArchived) throw new Error(ARCHIVED_ACCOUNT_CLOSED_MESSAGE);
   }
 
   // Category kind + existence

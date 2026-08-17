@@ -77,4 +77,27 @@ describe('validateBackupForRestore', () => {
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.message).toMatch(/newer|update/i);
   });
+
+  it('blocks a file with no user profile', () => {
+    const result = validateBackupForRestore(
+      minimalBackup({ tables: {} }),
+      16,
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.message).toMatch(/user_profile/i);
+  });
+
+  it('blocks a transaction that points at a missing account', () => {
+    const result = validateBackupForRestore(
+      minimalBackup({
+        tables: {
+          user_profile: [{ id: 'u1' }],
+          transactions: [{ id: 't1', outflow_account_id: 'acc-missing' }],
+        },
+      }),
+      16,
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.message).toMatch(/broken links/i);
+  });
 });

@@ -2,7 +2,11 @@
  * Domain tests for fullscreen chrome rules.
  */
 
-import { fullscreenChrome, MISSING_FILE_HINT } from '../fullscreenChrome';
+import {
+  fullscreenChrome,
+  MISSING_FILE_HINT,
+  MISSING_FILE_LIST_LABEL,
+} from '../fullscreenChrome';
 
 describe('fullscreenChrome', () => {
   it('hides all actions on missing and shows hint', () => {
@@ -19,6 +23,7 @@ describe('fullscreenChrome', () => {
       showMissingHint: true,
     });
     expect(MISSING_FILE_HINT).toMatch(/Settings/i);
+    expect(MISSING_FILE_LIST_LABEL).toMatch(/not on this phone/i);
   });
 
   it('shows Delete only on form when subscribed', () => {

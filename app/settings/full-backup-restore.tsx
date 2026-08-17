@@ -1,12 +1,11 @@
 /**
- * Restore full backup — pick → preview → confirm → success → Home.
+ * Restore full backup — pick → preview → confirm → green success / red fail.
  */
 
 import * as DocumentPicker from 'expo-document-picker';
 import { useRouter, type Href } from 'expo-router';
 import { useCallback, useState } from 'react';
 import {
-  ActivityIndicator,
   ScrollView,
   StyleSheet,
   Text,
@@ -14,25 +13,42 @@ import {
 } from 'react-native';
 
 import {
+  pickAndImportAttachmentsZip,
+  shouldOfferRestoreAttachmentsZip,
+} from '@/importExport/attachments';
+import {
   buildBackupSummaryFromFile,
   clearAttachmentFilesAfterRestore,
   commitRestore,
   parseBackupFile,
   readBackupFile,
+  refreshLiveChromeAfterRestore,
   validateBackupForRestore,
   type FullBackupCounts,
   type FullBackupFileV1,
 } from '@/importExport/fullBackup';
 import { ensureSmsHelperStore, openAppDatabase, SCHEMA_VERSION } from '@/storage/local';
 import { useDataMode } from '@/storage/mode/DataModeContext';
+import { useCardPaymentReminderSync } from '@/ui/cards/CardPaymentReminderProvider';
 import { Button } from '@/ui/components/Button';
 import {
   AttachmentsZipTip,
   FullBackupSummaryTables,
 } from '@/ui/components/FullBackupSummaryTables';
+import { OutcomeFailedStep } from '@/ui/components/OutcomeFailedStep';
 import { Screen } from '@/ui/components/Screen';
 import { WarningDialog } from '@/ui/components/WarningDialog';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
+import { useAttachmentsZipImportConfirm } from '@/ui/attachments/useAttachmentsZipImportConfirm';
+import { useAttachmentsZipOverwriteConfirm } from '@/ui/attachments/useAttachmentsZipOverwriteConfirm';
+import { useOutcomeHeaderWash } from '@/ui/components/useOutcomeHeaderWash';
+import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
+import {
+  outcomeTitleColor,
+  outcomeWash,
+} from '@/ui/presentation/outcomePaint';
+import { usePinLockOptional } from '@/ui/pin/PinLockProvider';
+import { useSmsOptional } from '@/ui/sms/SmsProvider';
 import {
   colors,
   fonts,
@@ -41,7 +57,7 @@ import {
   space,
 } from '@/ui/theme/tokens';
 
-type Step = 'pick' | 'preview' | 'committing' | 'success';
+type Step = 'pick' | 'preview' | 'committing' | 'success' | 'failed';
 
 type SuccessNotes = {
   modeGateSynced: boolean;
@@ -51,7 +67,13 @@ type SuccessNotes = {
 export default function FullBackupRestoreScreen() {
   const router = useRouter();
   const { userId } = useDataMode();
-  const { showError, noticeDialog } = useNoticeDialog();
+  const { showError, showNotice, noticeDialog } = useNoticeDialog();
+  const { confirmImport, importDialog } = useAttachmentsZipImportConfirm();
+  const { confirmOverwrite, overwriteDialog } =
+    useAttachmentsZipOverwriteConfirm();
+  const pinLock = usePinLockOptional();
+  const sms = useSmsOptional();
+  const { refreshSchedule: refreshCardReminders } = useCardPaymentReminderSync();
 
   const [step, setStep] = useState<Step>('pick');
   const [fileName, setFileName] = useState<string | null>(null);
@@ -59,6 +81,9 @@ export default function FullBackupRestoreScreen() {
   const [counts, setCounts] = useState<FullBackupCounts | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [successNotes, setSuccessNotes] = useState<SuccessNotes | null>(null);
+  const [failMessage, setFailMessage] = useState<string | null>(null);
+  const [offerZip, setOfferZip] = useState(false);
+  const [zipBusy, setZipBusy] = useState(false);
 
   const reset = useCallback(() => {
     setStep('pick');
@@ -67,12 +92,19 @@ export default function FullBackupRestoreScreen() {
     setCounts(null);
     setConfirmOpen(false);
     setSuccessNotes(null);
+    setFailMessage(null);
+    setOfferZip(false);
+    setZipBusy(false);
   }, []);
+
+  const outcome =
+    step === 'success' ? 'success' : step === 'failed' ? 'failed' : null;
+  useOutcomeHeaderWash(outcome);
 
   const onPick = useCallback(async () => {
     try {
       const picked = await DocumentPicker.getDocumentAsync({
-        type: ['application/json', 'application/octet-stream', '*/*'],
+        type: ['application/json', 'application/octet-stream'],
         copyToCacheDirectory: true,
         multiple: false,
       });
@@ -121,28 +153,86 @@ export default function FullBackupRestoreScreen() {
         // Settings row may already exist from backup; ignore ensure failures.
       }
 
+      // Ledger is already replaced — chrome miss must not fail this screen.
+      await refreshLiveChromeAfterRestore({
+        refreshPinStatus: () =>
+          pinLock?.refreshPinStatus() ?? Promise.resolve(),
+        refreshSmsFeatureToggles: () =>
+          sms?.refreshFeatureToggles() ?? Promise.resolve(),
+        refreshSmsInbox: () => sms?.refreshCatchUp() ?? Promise.resolve(),
+        refreshCardReminders,
+      });
+
       setSuccessNotes({
         modeGateSynced: restoreResult.modeGateSynced,
         attachmentCleanupOk,
       });
+      if (shouldOfferRestoreAttachmentsZip(counts?.attachments ?? 0)) {
+        setOfferZip(true);
+      }
       setStep('success');
     } catch (e) {
-      setStep('preview');
-      showError(
-        'Restore failed',
-        e,
-        'Your ledger was not changed. Please try again.',
+      setFailMessage(
+        e instanceof Error
+          ? e.message
+          : 'Your ledger was not changed. Please try again.',
       );
+      setStep('failed');
     }
-  }, [userId, backup, showError]);
+  }, [userId, backup, counts, pinLock, sms, refreshCardReminders]);
+
+  const onRestoreAttachmentsZip = useCallback(async () => {
+    if (!userId || zipBusy) return;
+    setZipBusy(true);
+    try {
+      const result = await pickAndImportAttachmentsZip(userId, {
+        confirmImport,
+        confirmOverwrite,
+      });
+      if (result.status === 'cancelled') return;
+      setOfferZip(false);
+      showNotice(
+        'Attachments restored',
+        `Restored ${result.restored.length} file(s). Skipped ${result.skipped.length}.`,
+      );
+    } catch (e) {
+      showError(
+        'Attachments zip failed',
+        e,
+        'The ledger is still restored. You can pick another zip or tap Done.',
+      );
+    } finally {
+      setZipBusy(false);
+    }
+  }, [userId, zipBusy, showError, showNotice, confirmImport, confirmOverwrite]);
 
   if (step === 'committing') {
     return (
       <Screen edges={['bottom', 'left', 'right']}>
         <View style={styles.centered}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <LoadingSpinner />
           <Text style={styles.busyLabel}>Restoring backup…</Text>
         </View>
+      </Screen>
+    );
+  }
+
+  if (step === 'failed') {
+    return (
+      <Screen
+        edges={['bottom', 'left', 'right']}
+        canvasTint={outcomeWash('failed')}
+      >
+        <OutcomeFailedStep
+          title="Restore failed"
+          message="Your ledger was not changed. Please try again."
+          detail={failMessage}
+          onTryAgain={() => {
+            setFailMessage(null);
+            setStep(counts ? 'preview' : 'pick');
+          }}
+        />
+        {noticeDialog}
       </Screen>
     );
   }
@@ -150,9 +240,19 @@ export default function FullBackupRestoreScreen() {
   if (step === 'success' && counts) {
     const notes = successNotes;
     return (
-      <Screen edges={['bottom', 'left', 'right']}>
+      <Screen
+        edges={['bottom', 'left', 'right']}
+        canvasTint={outcomeWash('success')}
+      >
         <ScrollView contentContainerStyle={styles.pad}>
-          <Text style={styles.successTitle}>Restore complete</Text>
+          <Text
+            style={[
+              styles.successTitle,
+              { color: outcomeTitleColor('success') },
+            ]}
+          >
+            Restore complete
+          </Text>
           <Text style={styles.successSub}>
             Your ledger now matches this backup.
           </Text>
@@ -176,9 +276,27 @@ export default function FullBackupRestoreScreen() {
           <Button
             label="Done"
             variant="primary"
+            disabled={zipBusy}
             onPress={() => router.replace('/(tabs)' as Href)}
           />
         </View>
+        <WarningDialog
+          visible={offerZip}
+          tone="warning"
+          title="Restore photos now?"
+          message="The books are restored. This backup has attachment records. Restore the attachments zip to put the receipt photos back."
+          footnote="Skip keeps the restored ledger. You can restore the zip later from Backup & Restore → Attachments."
+          cancelLabel="Not now"
+          confirmLabel="Choose attachments zip"
+          loading={zipBusy}
+          onCancel={() => {
+            if (zipBusy) return;
+            setOfferZip(false);
+          }}
+          onConfirm={() => void onRestoreAttachmentsZip()}
+        />
+        {importDialog}
+        {overwriteDialog}
         {noticeDialog}
       </Screen>
     );
@@ -296,14 +414,14 @@ const styles = StyleSheet.create({
     marginBottom: space[16],
     padding: space[12],
     borderRadius: radii.sm,
-    backgroundColor: 'rgba(220,60,60,0.18)',
+    backgroundColor: colors.btnDangerBg,
     borderWidth: 1,
-    borderColor: 'rgba(220,60,60,0.4)',
+    borderColor: colors.btnDangerBorder,
   },
   warnBannerText: {
     fontFamily: fonts.bold,
     fontSize: fontSize.sm,
-    color: colors.moneyNegative,
+    color: colors.btnDangerLabel,
     lineHeight: 18,
   },
   successTitle: {

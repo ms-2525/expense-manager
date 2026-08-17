@@ -3,8 +3,8 @@
  * (soft Cancel · Delete · Save — §28.4–28.5).
  *
  * Soft keyboard + clamp/scroll: owned by `CenteredOverlay`.
- * Name + icon preview: `TextField` list-row mode; icon pick: `EmojiIconField`
- * without a left well (preview lives on the name row only).
+ * Name + icon preview: form `TextField` (same 16px / fieldBorder as Add txn);
+ * emoji sits in the value row. Icon pick: `EmojiIconField` without a left well.
  *
  * Ambiguous dismiss (backdrop / Android back) uses unsaved-changes guard.
  * Footer Cancel and Save always close without that dialog.
@@ -200,7 +200,6 @@ export function MasterEditorModal({
           prefix={namePrefix}
           prefixVariant={namePrefix ? 'accent' : 'soft'}
           suffix={nameSuffix}
-          listRowPreview={showIcon}
           leadingEmoji={showIcon ? resolveMasterEmoji(icon) : undefined}
           accessibilityLabel={
             namePrefix ? `${nameLabel}, starts with ${namePrefix}` : nameLabel

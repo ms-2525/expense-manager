@@ -20,6 +20,7 @@ export {
 } from './linkSearch';
 export {
   globalListAccountPresentation,
+  ledgerAccountPillIsArchived,
   type GlobalListAccountMeta,
   type GlobalListAccountPresentation,
 } from './globalListPresentation';

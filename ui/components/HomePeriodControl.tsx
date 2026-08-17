@@ -152,7 +152,7 @@ export function HomePeriodControl({
               >
                 <Ionicons
                   name="chevron-back"
-                  size={22}
+                  size={iconSize.header}
                   color={colors.textPrimary}
                 />
               </AppPressable>
@@ -191,7 +191,7 @@ export function HomePeriodControl({
               </Text>
               <Ionicons
                 name="chevron-down"
-                size={16}
+                size={iconSize.chevron}
                 color={colors.textMuted}
                 style={styles.chevron}
               />
@@ -209,7 +209,7 @@ export function HomePeriodControl({
               >
                 <Ionicons
                   name="chevron-forward"
-                  size={22}
+                  size={iconSize.header}
                   color={colors.textPrimary}
                 />
               </AppPressable>

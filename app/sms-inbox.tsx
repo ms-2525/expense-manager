@@ -1,7 +1,6 @@
 import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   StyleSheet,
   Text,
   View,
@@ -9,26 +8,57 @@ import {
 
 import {
   matchesAccountInboxScope,
+  smsInboxSearchHaystack,
   withPossibleDuplicateFlags,
 } from '@/domain/sms';
-import type { SmsCandidate } from '@/domain/sms';
+import type { SmsAccountChip, SmsCandidate } from '@/domain/sms';
 import { totalsByIsoDate } from '@/domain/money';
+import { openSmsSystemSettings } from '@/capture';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { buildDaySections } from '@/ui/components/ledgerDaySections';
 import { LedgerDaySectionList, LedgerDaySectionListEmpty } from '@/ui/components/LedgerDaySectionList';
+import { ManageListSearchField } from '@/ui/components/ManageListSearchField';
+import { manageListStyles } from '@/ui/components/manageListStyles';
 import { Screen } from '@/ui/components/Screen';
+import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
+import { MANAGE_LIST_NO_MATCHES } from '@/ui/masters/ManageListEmpty';
+import { useManageListSearch } from '@/ui/masters/useManageListSearch';
 import { useEnterTransitionReady } from '@/ui/navigation/useEnterTransitionReady';
 import { SmsCancelAllDialog } from '@/ui/sms/SmsCancelAllDialog';
 import { SmsInboxHeaderActions } from '@/ui/sms/SmsInboxHeaderActions';
 import { SmsInboxCandidateRow } from '@/ui/sms/SmsInboxCandidateRow';
 import { SmsInboxHeaderTitle } from '@/ui/sms/SmsInboxHeaderTitle';
-import { SmsPermissionCallout } from '@/ui/sms/SmsPermissionCallout';
 import { SmsRescanChooserDialog } from '@/ui/sms/SmsRescanChooserDialog';
 import { SmsSyncErrorBanner } from '@/ui/sms/SmsSyncErrorBanner';
 import { useSms } from '@/ui/sms/SmsProvider';
 import { useSmsRescan } from '@/ui/sms/useSmsRescan';
+import {
+  resolveSmsInboxEmptyKind,
+  smsInboxEmptyChrome,
+  type SmsInboxEmptyChrome,
+} from '@/ui/sms/smsInboxEmptyPaint';
 import { smsHelperText } from '@/ui/sms/smsHelperStyles';
 import { colors, layout, space } from '@/ui/theme/tokens';
+
+function SmsInboxEmptyState({
+  chrome,
+  onAction,
+}: {
+  chrome: SmsInboxEmptyChrome;
+  onAction: () => void;
+}) {
+  return (
+    <EmptyState
+      icon={chrome.icon}
+      title={chrome.title}
+      body={chrome.body}
+      actionLabel={chrome.actionLabel ?? undefined}
+      onAction={chrome.action ? onAction : undefined}
+    />
+  );
+}
+
+const EMPTY_SMS_ACCOUNTS: readonly SmsAccountChip[] = [];
 
 type SmsInboxLine = SmsCandidate & {
   id: string;
@@ -142,11 +172,26 @@ export default function SmsInboxScreen() {
     );
   }, [candidates, accountId, parseContext]);
 
+  const accounts = parseContext?.accounts ?? EMPTY_SMS_ACCOUNTS;
+  const getHaystack = useCallback(
+    (candidate: SmsCandidate) => smsInboxSearchHaystack(candidate, accounts),
+    [accounts],
+  );
+  const {
+    searchOpen,
+    searchQuery,
+    setSearchQuery,
+    visibleRows,
+    searching,
+    toggleSearch,
+    closeSearch,
+  } = useManageListSearch(scopedCandidates, getHaystack);
+
   const contentReady = useSmsInboxContentReady(enterReady, permissionStatus);
 
   const lines = useMemo(
-    () => scopedCandidates.map(toInboxLine),
-    [scopedCandidates],
+    () => visibleRows.map(toInboxLine),
+    [visibleRows],
   );
 
   const dayTotals = useMemo(() => totalsByIsoDate(lines), [lines]);
@@ -161,6 +206,7 @@ export default function SmsInboxScreen() {
     return account?.accountName ?? 'Account';
   }, [accountId, parseContext]);
 
+  const showList = permissionStatus === 'granted' && parsingEnabled;
   const pending = pendingCount(accountId);
 
   const subtitle = useMemo(() => {
@@ -202,6 +248,8 @@ export default function SmsInboxScreen() {
             onCancelAll={openCancelAllDialog}
             onRefresh={rescan.openChooser}
             refreshDisabled={rescan.rescanDisabled}
+            onSearch={showList ? toggleSearch : undefined}
+            searchActive={searchOpen}
             router={router}
           />
         ) : null,
@@ -214,6 +262,9 @@ export default function SmsInboxScreen() {
     openCancelAllDialog,
     rescan.openChooser,
     rescan.rescanDisabled,
+    toggleSearch,
+    searchOpen,
+    showList,
     router,
   ]);
 
@@ -233,29 +284,44 @@ export default function SmsInboxScreen() {
     [navigateToAdd, accountId],
   );
 
-  const listHeader = useMemo(
-    () => (
-      <>
-        <SmsPermissionCallout variant="inbox" />
-        <SmsSyncErrorBanner />
-      </>
-    ),
-    [],
+  const listHeader = useMemo(() => <SmsSyncErrorBanner />, []);
+
+  const emptyChrome = smsInboxEmptyChrome(
+    resolveSmsInboxEmptyKind({
+      permissionStatus,
+      parsingEnabled,
+      syncing,
+    }),
   );
 
-  const listHeaderWithTip = useMemo(
-    () => (
-      <>
-        {listHeader}
-        <Text style={styles.transferTip} accessibilityRole="text">
-          Long-press Add for transfer
-        </Text>
-      </>
-    ),
-    [listHeader],
+  const handleEmptyAction = useCallback(() => {
+    if (emptyChrome.action === 'scan') {
+      rescan.openChooser();
+      return;
+    }
+    if (emptyChrome.action === 'openSettings') {
+      openSmsSystemSettings();
+    }
+  }, [emptyChrome.action, rescan.openChooser]);
+
+  const listHeaderWithTip = (
+    <>
+      {listHeader}
+      {searchOpen ? (
+        <View style={styles.searchSlot}>
+          <ManageListSearchField
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            onClose={closeSearch}
+          />
+        </View>
+      ) : null}
+      <Text style={styles.transferTip} accessibilityRole="text">
+        Long-press Add for transfer
+      </Text>
+    </>
   );
 
-  const accounts = parseContext?.accounts ?? [];
   const showAccountLabel = !accountId;
 
   if (!featureAvailable) {
@@ -274,13 +340,11 @@ export default function SmsInboxScreen() {
     return (
       <Screen edges={['bottom', 'left', 'right']}>
         <View style={styles.loadingShell}>
-          <ActivityIndicator color={colors.primary} size="large" />
+          <LoadingSpinner />
         </View>
       </Screen>
     );
   }
-
-  const showList = permissionStatus === 'granted' && parsingEnabled;
 
   return (
     <Screen edges={['bottom', 'left', 'right']}>
@@ -300,17 +364,16 @@ export default function SmsInboxScreen() {
           ]}
           ListEmptyComponent={
             <LedgerDaySectionListEmpty>
-              <EmptyState
-                icon="mail-outline"
-                title={
-                  syncing ? 'Scanning SMS…' : 'No SMS candidates'
-                }
-                body={
-                  syncing
-                    ? 'Reading recent bank messages on this device.'
-                    : 'Tap refresh in the header to scan your inbox. Bank SMS must match your keyword filters.'
-                }
-              />
+              {searching ? (
+                <Text style={manageListStyles.empty}>
+                  {MANAGE_LIST_NO_MATCHES}
+                </Text>
+              ) : (
+                <SmsInboxEmptyState
+                  chrome={emptyChrome}
+                  onAction={handleEmptyAction}
+                />
+              )}
             </LedgerDaySectionListEmpty>
           }
           renderItem={({ item }) => (
@@ -331,21 +394,12 @@ export default function SmsInboxScreen() {
       ) : (
         <View style={styles.fallback}>
           <View style={styles.listHeader}>{listHeader}</View>
-          {!parsingEnabled && permissionStatus === 'granted' ? (
-            // Screen already applies 12px L/R — do not wrap in
-            // LedgerDaySectionListEmpty (that inset is for bleed lists only).
-            <EmptyState
-              icon="cellular-outline"
-              title="SMS parsing is off"
-              body="Turn on SMS parsing in SMS Helper settings to scan bank messages on this device."
-            />
-          ) : permissionStatus === 'denied' ? null : (
-            <EmptyState
-              icon="chatbubble-ellipses-outline"
-              title="Checking SMS permission"
-              body="One moment…"
-            />
-          )}
+          {/* Screen already applies 12px L/R — do not wrap in
+              LedgerDaySectionListEmpty (that inset is for bleed lists only). */}
+          <SmsInboxEmptyState
+            chrome={emptyChrome}
+            onAction={handleEmptyAction}
+          />
         </View>
       )}
       <SmsCancelAllDialog
@@ -391,6 +445,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: layout.screenHorizontalPadding,
     paddingTop: space[8],
     paddingBottom: space[4],
+  },
+  searchSlot: {
+    marginTop: space[6],
+    marginBottom: space[4],
   },
   transferTip: {
     ...smsHelperText.body,

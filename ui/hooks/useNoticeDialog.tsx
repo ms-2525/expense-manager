@@ -1,15 +1,18 @@
 /**
- * Shared notice state + WarningDialog (mode="notice") for validation / save
- * failures. Keeps masters screens off system Alert.alert.
+ * Shared notice state + WarningDialog (mode="notice").
+ * showNotice = amber (name required, backup ready). showError = red.
+ * Keeps masters screens off system Alert.alert.
  */
 
 import { useCallback, useMemo, useState, type ReactElement } from 'react';
 
+import { noticeDialogTone } from '@/ui/components/noticeDialogTone';
 import { WarningDialog } from '@/ui/components/WarningDialog';
 
 export type NoticeContent = {
   title: string;
   message: string;
+  kind: 'notice' | 'error';
 };
 
 export function useNoticeDialog(): {
@@ -21,7 +24,7 @@ export function useNoticeDialog(): {
   const [notice, setNotice] = useState<NoticeContent | null>(null);
 
   const showNotice = useCallback((title: string, message: string) => {
-    setNotice({ title, message });
+    setNotice({ title, message, kind: 'notice' });
   }, []);
 
   const showError = useCallback(
@@ -29,6 +32,7 @@ export function useNoticeDialog(): {
       setNotice({
         title,
         message: error instanceof Error ? error.message : fallback,
+        kind: 'error',
       });
     },
     [],
@@ -43,7 +47,7 @@ export function useNoticeDialog(): {
       <WarningDialog
         visible={notice != null}
         mode="notice"
-        tone="danger"
+        tone={noticeDialogTone(notice?.kind ?? 'notice')}
         title={notice?.title ?? ''}
         message={notice?.message ?? ''}
         onCancel={dismissNotice}

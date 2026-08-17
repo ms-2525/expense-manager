@@ -16,8 +16,10 @@ export {
   previewKindFrom,
   type PreviewKind,
 } from './previewKind';
-export { filenameExtension } from './filename';
+export { filenameExtension, filenameStem } from './filename';
+export { formatAttachmentBytes } from './bytes';
 export {
+  attachmentIsMissing,
   canMutateAttachments,
   filePresence,
   type FilePresence,
@@ -47,6 +49,7 @@ export {
 export {
   fullscreenChrome,
   MISSING_FILE_HINT,
+  MISSING_FILE_LIST_LABEL,
   type AttachmentViewerContext,
   type FullscreenChrome,
 } from './fullscreenChrome';

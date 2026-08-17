@@ -12,7 +12,7 @@ import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AppPressable } from '@/ui/components/AppPressable';
 import type { ActiveFilterChip } from '@/ui/presentation/transactionSearchLabels';
-import { colors, fontSize, fonts, space } from '@/ui/theme/tokens';
+import { colors, fontSize, fonts, iconSize, space } from '@/ui/theme/tokens';
 
 /** Keep in sync with padding math below — half = border radius. */
 const CHIP_HEIGHT = 34;
@@ -57,7 +57,7 @@ export function TransactionSearchActiveChipStrip({
             hitSlop={6}
             style={styles.remove}
           >
-            <Ionicons name="close" size={14} color={colors.textSoft} />
+            <Ionicons name="close" size={iconSize.close} color={colors.textSoft} />
           </AppPressable>
         </View>
       ))}

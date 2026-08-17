@@ -7,7 +7,6 @@
 import { useFocusEffect, useNavigation } from 'expo-router';
 import { useCallback, useLayoutEffect, useState } from 'react';
 import {
-  ActivityIndicator,
   Keyboard,
   Platform,
   StyleSheet,
@@ -29,6 +28,7 @@ import {
 } from '@/storage/local';
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import { CreditCardBadge } from '@/ui/components/CreditCardBadge';
+import { ManageListSearchField } from '@/ui/components/ManageListSearchField';
 import { ManageListToolbar } from '@/ui/components/ManageListToolbar';
 import {
   ManageOriginChip,
@@ -36,6 +36,7 @@ import {
 } from '@/ui/components/ManageSortableList';
 import { manageListStyles as base } from '@/ui/components/manageListStyles';
 import { MasterEditorModal } from '@/ui/components/MasterEditorModal';
+import { ManageListEmpty } from '@/ui/masters/ManageListEmpty';
 import { Screen } from '@/ui/components/Screen';
 import { Toggle } from '@/ui/components/Toggle';
 import {
@@ -43,9 +44,11 @@ import {
   type WarningDetail,
 } from '@/ui/components/WarningDialog';
 import { useManageSortableList } from '@/ui/hooks/useManageSortableList';
+import { useManageListSearch } from '@/ui/masters/useManageListSearch';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
 import { useCardPaymentReminderChrome } from '@/ui/cards/useCardPaymentReminderChrome';
 import { stackHeaderActionsStyle } from '@/ui/components/AppHeader';
+import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { colors, fonts, fontSize, radii, space, textStyles } from '@/ui/theme/tokens';
 
 type EditorState =
@@ -118,6 +121,17 @@ export default function AccountTypesScreen() {
     reorder: reorderAccountTypes,
     loadErrorFallback: 'Could not load types.',
   });
+
+  const getTypeName = useCallback((row: AccountTypeRow) => row.name, []);
+  const {
+    searchOpen,
+    searchQuery,
+    setSearchQuery,
+    visibleRows,
+    searching,
+    toggleSearch,
+    closeSearch,
+  } = useManageListSearch(rows, getTypeName);
 
   const loadPref = useCallback(async () => {
     if (!userId) return;
@@ -267,7 +281,7 @@ export default function AccountTypesScreen() {
     return (
       <Screen edges={['left', 'right', 'bottom']}>
         <View style={base.centered}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <LoadingSpinner />
         </View>
       </Screen>
     );
@@ -296,15 +310,37 @@ export default function AccountTypesScreen() {
         addAccessibilityLabel="Add account type"
         onAz={() => void runAz('asc')}
         onZa={() => void runAz('desc')}
+        onSearch={toggleSearch}
+        searchActive={searchOpen}
         onAdd={() => {
           if (!busy) openCreate();
         }}
       />
+      {searchOpen ? (
+        <ManageListSearchField
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          onClose={closeSearch}
+        />
+      ) : null}
 
       {error ? <Text style={base.error}>{error}</Text> : null}
 
       <ManageSortableList
-        data={rows}
+        data={visibleRows}
+        sortableEnabled={!searchOpen}
+        empty={
+          <ManageListEmpty
+            searching={searching}
+            icon="layers-outline"
+            title="No account types yet"
+            body="Add Bank, Card, or another group for Home and Accounts."
+            actionLabel="Add account type"
+            onAction={() => {
+              if (!busy) openCreate();
+            }}
+          />
+        }
         keyExtractor={getId}
         busy={busy}
         onDragEnd={onDragEnd}

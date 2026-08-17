@@ -4,17 +4,21 @@
 
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import {
-  ActivityIndicator,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 
+import { AccountNotesIconButton } from '@/ui/accounts/AccountNotesIconButton';
+import { useAccountNotesEntry } from '@/ui/accounts/useAccountNotesEntry';
 import { AppHeader } from '@/ui/components/AppHeader';
 import { Button } from '@/ui/components/Button';
+import { EmptyState } from '@/ui/components/EmptyState';
+import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { Screen } from '@/ui/components/Screen';
 import { resolveAccountEmoji } from '@/ui/components/EmojiIcon';
+import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { CardsCycleCard } from '@/ui/cards/CardsCycleCard';
 import { useCardsDetail } from '@/ui/cards/useCreditCardStatus';
 import { accountEditHref } from '@/ui/navigation/accountRoutes';
@@ -42,6 +46,7 @@ export default function CardsDetailScreen() {
     notFound,
     reload,
   } = useCardsDetail(accountId);
+  const { hasNotes, openNotes } = useAccountNotesEntry(accountId);
 
   const title = status
     ? `${resolveAccountEmoji(status.hub.icon, 'Credit card')} ${status.hub.name}`
@@ -49,20 +54,39 @@ export default function CardsDetailScreen() {
 
   return (
     <Screen>
-      <AppHeader title={title} onBack={() => router.back()} />
+      <AppHeader
+        title={title}
+        onBack={() => router.back()}
+        right={
+          accountId ? (
+            <AccountNotesIconButton
+              hasNotes={hasNotes}
+              onPress={openNotes}
+            />
+          ) : null
+        }
+      />
       {loading ? (
         <View style={styles.centered}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <LoadingSpinner />
         </View>
       ) : error ? (
         <View style={styles.centeredPad}>
-          <Text style={styles.errorText}>{error}</Text>
-          <Button label="Retry" onPress={reload} />
+          <LoadErrorState
+            title="Could not load card"
+            body={error}
+            onRetry={reload}
+          />
         </View>
       ) : notFound || !status ? (
         <View style={styles.centeredPad}>
-          <Text style={styles.errorText}>Card not found.</Text>
-          <Button label="Back to Cards" onPress={() => router.back()} />
+          <EmptyState
+            icon="card-outline"
+            title="Card not found"
+            body="This card is not on this phone."
+            actionLabel="Back to Cards"
+            onAction={() => router.back()}
+          />
         </View>
       ) : status.incomplete ? (
         <View style={styles.centeredPad}>

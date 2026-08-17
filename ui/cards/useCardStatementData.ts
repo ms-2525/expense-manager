@@ -15,13 +15,13 @@ import {
 import {
   DEFAULT_DATE_DISPLAY_FORMAT,
   DEFAULT_FY_START_MONTH,
-  formatIsoForDisplay,
+  formatLastTxnIsoForDisplay,
   todayIsoLocal,
   type DateDisplayFormat,
 } from '@/domain/dates';
 import {
   DEFAULT_AMOUNT_DISPLAY_FORMAT,
-  formatMoneyMinor,
+  formatSignedMoneyMinor,
   type AmountDisplayFormat,
   type FormattedMoney,
 } from '@/domain/money';
@@ -229,7 +229,7 @@ export function useCardStatementData(
 
   const headerBalance = useMemo(() => {
     if (!ledger) return null;
-    return formatMoneyMinor(
+    return formatSignedMoneyMinor(
       ledger.currentBalanceMinor,
       currencySymbol,
       amountDisplayFormat,
@@ -238,10 +238,9 @@ export function useCardStatementData(
 
   const lastTxnDateLabel = useMemo(() => {
     if (allLinesNewest.length === 0) return null;
-    return formatIsoForDisplay(
+    return formatLastTxnIsoForDisplay(
       allLinesNewest[0]!.transactionDate,
       dateDisplayFormat,
-      { withWeekday: false },
     );
   }, [allLinesNewest, dateDisplayFormat]);
 

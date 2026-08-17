@@ -3,6 +3,7 @@ import { StyleSheet, Text, type StyleProp, type TextStyle } from 'react-native';
 import {
   DEFAULT_AMOUNT_DISPLAY_FORMAT,
   formatMoneyMinor,
+  formatSignedMoneyMinor,
   type AmountDisplayFormat,
 } from '@/domain/money';
 import { moneyColor, moneyColorRoleForMinor } from '@/ui/presentation';
@@ -16,9 +17,11 @@ type MoneyTextProps = {
   /** Larger balance display on cards. */
   size?: 'md' | 'lg';
   numberOfLines?: number;
+  /** Prefix + on positive (stock balances). Zero stays unsigned. */
+  signed?: boolean;
 };
 
-/** Signed amount with currency symbol and §28.2 colors (no “owed” label). */
+/** Amount with currency symbol and §28.2 colors (no “owed” label). */
 export function MoneyText({
   minor,
   currencySymbol,
@@ -26,12 +29,11 @@ export function MoneyText({
   style,
   size = 'md',
   numberOfLines,
+  signed = false,
 }: MoneyTextProps) {
-  const formatted = formatMoneyMinor(
-    minor,
-    currencySymbol,
-    amountDisplayFormat,
-  );
+  const formatted = signed
+    ? formatSignedMoneyMinor(minor, currencySymbol, amountDisplayFormat)
+    : formatMoneyMinor(minor, currencySymbol, amountDisplayFormat);
   return (
     <Text
       numberOfLines={numberOfLines}

@@ -4,6 +4,7 @@ import type { AnalysisWindow, TrendSeriesPoint } from '@/domain/analysis';
 import type { AmountDisplayFormat } from '@/domain/money';
 
 import { AnalysisReportHeader } from './AnalysisReportHeader';
+import { analysisZeroAmountCopy } from './analysisFlowLabels';
 import { analysisPanelStyles } from './analysisPanelStyles';
 import { AnalysisTrendChart } from './AnalysisTrendChart';
 
@@ -24,7 +25,7 @@ export function AnalysisTrends({
     <View style={analysisPanelStyles.reportBody}>
       <AnalysisReportHeader
         title="Trends"
-        subtitle={`Income, expense, investment, and transfer across the last ${window.periodCount} periods. Transfer is ₹0 when All accounts is selected.`}
+        subtitle={`Income, expense, investment, and transfer across the last ${window.periodCount} periods. Transfer is ${analysisZeroAmountCopy(currencySymbol)} when All accounts is selected.`}
       />
       <AnalysisTrendChart
         trendSeries={trendSeries}

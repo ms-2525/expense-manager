@@ -36,18 +36,6 @@ export const homeScreenStyles = StyleSheet.create({
   pressed: {
     opacity: 0.88,
   },
-  error: {
-    fontFamily: fonts.medium,
-    fontSize: fontSize.body,
-    color: colors.moneyNegative,
-    textAlign: 'center',
-    marginBottom: space[12],
-  },
-  retry: {
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.body,
-    color: colors.primaryBright,
-  },
   /**
    * Widget pager + dots. Keep vertical footprint tight so Accounts sits
    * directly under the page indicator (no flex-grown empty band).
@@ -186,13 +174,27 @@ export const homeScreenStyles = StyleSheet.create({
     marginTop: 0,
     marginBottom: space[6],
   },
+  /** Group-by-type: **Accounts:** stays put; pills scroll in the leftover width. */
+  sectionHeadWithChips: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[8],
+    marginBottom: space[10],
+  },
   sectionTitle: {
     fontFamily: fonts.bold,
     fontSize: fontSize.lg,
     color: colors.textPrimary,
     textAlign: 'center',
   },
+  sectionTitleInline: {
+    textAlign: 'left',
+    flexShrink: 0,
+  },
   stack: {
     gap: space[6],
+  },
+  archivedCard: {
+    opacity: 0.78,
   },
 });

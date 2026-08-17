@@ -142,6 +142,7 @@ export default function CardStatementLinesScreen() {
       lineGroups={lineGroups}
       emptyTitle="No transactions in this statement"
       emptyBody="Cycle charges and payments for this statement will show here."
+      onRetry={data.reload}
     />
   );
 }

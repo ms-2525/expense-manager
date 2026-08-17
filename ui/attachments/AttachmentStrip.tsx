@@ -6,6 +6,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import {
+  attachmentIsMissing,
+  MISSING_FILE_LIST_LABEL,
   previewKindFrom,
   type AttachmentDraftItem,
 } from '@/domain/attachments';
@@ -39,16 +41,21 @@ export function AttachmentStrip({
     >
       {visible.map((item) => {
         const kind = previewKindFrom(item.contentType, item.originalFilename);
+        const missing = attachmentIsMissing(item.bytesPresent);
         return (
           <View key={item.id} style={styles.chipWrap}>
             <AppPressable
               accessibilityRole="button"
-              accessibilityLabel={item.originalFilename}
+              accessibilityLabel={
+                missing
+                  ? `${item.originalFilename}, ${MISSING_FILE_LIST_LABEL}`
+                  : item.originalFilename
+              }
               disabled={disabled || !onPressItem}
               onPress={() => onPressItem?.(item)}
-              style={styles.chip}
+              style={[styles.chip, missing && styles.chipMissing]}
             >
-              {kind === 'image' ? (
+              {kind === 'image' && !missing ? (
                 <Image
                   source={{ uri: item.localUri }}
                   style={styles.thumb}
@@ -63,13 +70,25 @@ export function AttachmentStrip({
                         : 'document-outline'
                     }
                     size={28}
-                    color={colors.textSoft}
+                    color={missing ? colors.btnWarningLabel : colors.textSoft}
                   />
-                  <Text style={styles.fileName} numberOfLines={2}>
+                  <Text
+                    style={[styles.fileName, missing && styles.fileNameMissing]}
+                    numberOfLines={2}
+                  >
                     {item.originalFilename}
                   </Text>
                 </View>
               )}
+              {missing ? (
+                <View style={styles.missingBadge} pointerEvents="none">
+                  <Ionicons
+                    name="alert-circle"
+                    size={14}
+                    color={colors.btnWarningLabel}
+                  />
+                </View>
+              ) : null}
             </AppPressable>
             {removable ? (
               <AppPressable
@@ -109,6 +128,19 @@ const styles = StyleSheet.create({
     borderColor: colors.fieldBorder,
     backgroundColor: colors.surface,
     overflow: 'hidden',
+  },
+  chipMissing: {
+    borderColor: colors.btnWarningBorder,
+    backgroundColor: colors.btnWarningBg,
+    opacity: 0.88,
+  },
+  missingBadge: {
+    position: 'absolute',
+    top: 3,
+    left: 3,
+  },
+  fileNameMissing: {
+    color: colors.btnWarningLabel,
   },
   thumb: {
     width: '100%',

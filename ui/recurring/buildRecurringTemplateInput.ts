@@ -53,6 +53,7 @@ export type RecurringTemplateFormValues = {
   transactionTime: string | null;
   endDate: string | null;
   isActive: boolean;
+  tagIds: string[];
 };
 
 const formSchema = z.object({
@@ -81,6 +82,7 @@ const formSchema = z.object({
   transactionTime: z.string().nullable(),
   endDate: z.string().nullable(),
   isActive: z.boolean(),
+  tagIds: z.array(z.string().trim().min(1)),
 });
 
 function firstZodMessage(error: z.ZodError): string {
@@ -220,5 +222,6 @@ export function buildRecurringTemplateInput(
     transactionTime,
     endDate,
     isActive: form.isActive,
+    tagIds: [...new Set(form.tagIds)],
   });
 }

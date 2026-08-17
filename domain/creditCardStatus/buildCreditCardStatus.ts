@@ -348,6 +348,12 @@ export function buildCreditCardStatus(
         ? {
             periodStartIso: lastClosed.periodStartIso,
             periodEndIso: lastClosed.periodEndIso,
+            statementDateIso: lastClosed.statementDateIso,
+            statementDays: calendarDaysFromToday(
+              lastClosed.statementDateIso,
+              todayIso,
+            ),
+            dueDateIso: lastClosed.dueDateIso,
             dueMinor: lastClosed.dueMinor,
             paidMinor: lastClosed.paidMinor ?? 0,
             pendingMinor: lastClosed.pendingMinor ?? 0,

@@ -1,7 +1,7 @@
 /**
  * Map AnalysisLine → Global ledger card item.
- * Top spends, Transfers, and the drill sheet stay in lockstep with Global
- * Transactions via {@link GlobalTransactionLedgerCard}.
+ * Account path + archived pill flags come from
+ * {@link globalListAccountPresentation} — same helper as global / catch-up.
  */
 
 import {
@@ -9,8 +9,28 @@ import {
   analysisLineCashflowMinor,
   type AnalysisLine,
 } from '@/domain/analysis';
-import type { LedgerListScope } from '@/domain/money';
+import {
+  globalListAccountPresentation,
+  type GlobalListAccountMeta,
+} from '@/domain/transactions';
 import type { GlobalLedgerCardItem } from '@/ui/components/GlobalTransactionLedgerCard';
+
+function analysisAccountMeta(
+  name: string | null,
+  icon: string | null,
+  type: string | null,
+  archived: boolean | undefined,
+): GlobalListAccountMeta | null {
+  if (name == null && icon == null && type == null && archived !== true) {
+    return null;
+  }
+  return {
+    name: name ?? '',
+    icon,
+    type,
+    isArchived: archived === true,
+  };
+}
 
 /**
  * Build global ledger-card props from a flattened analysis line.
@@ -25,6 +45,27 @@ export function analysisLineToLedgerCard(
       ? analysisLineCashflowMinor(line, accountFilterId)
       : analysisFormToCashflowDisplayMinor(line.type, line.amountMinor);
   const isTransfer = line.type === 'transfer';
+  const primary = analysisAccountMeta(
+    line.accountName,
+    line.accountIcon,
+    line.accountType,
+    line.accountArchived,
+  );
+  const counter = analysisAccountMeta(
+    line.counterAccountName,
+    line.counterAccountIcon,
+    line.counterAccountType,
+    line.counterAccountArchived,
+  );
+  const accounts = globalListAccountPresentation(
+    line.type,
+    line.type === 'income' ? null : line.accountId,
+    line.type === 'expense' ? null : isTransfer
+      ? line.counterAccountId
+      : line.accountId,
+    line.type === 'income' ? null : primary,
+    line.type === 'expense' ? null : isTransfer ? counter : primary,
+  );
 
   return {
     type: line.type,
@@ -44,12 +85,14 @@ export function analysisLineToLedgerCard(
     isReconciled: line.isReconciled,
     isLinked: line.isLinked,
     hasAttachment: line.hasAttachment,
-    accountLabel: line.accountName ?? '',
-    accountIcon: line.accountIcon,
-    accountType: line.accountType,
-    accountToIcon: isTransfer ? line.counterAccountIcon : null,
-    accountToType: isTransfer ? line.counterAccountType : null,
-    outflowAccountName: isTransfer ? line.accountName : null,
-    inflowAccountName: isTransfer ? line.counterAccountName : null,
+    accountLabel: accounts.accountLabel,
+    accountIcon: accounts.accountIcon,
+    accountType: accounts.accountType,
+    accountToIcon: accounts.accountToIcon,
+    accountToType: accounts.accountToType,
+    outflowAccountName: accounts.outflowAccountName,
+    inflowAccountName: accounts.inflowAccountName,
+    accountArchived: accounts.accountArchived,
+    accountToArchived: accounts.accountToArchived,
   };
 }

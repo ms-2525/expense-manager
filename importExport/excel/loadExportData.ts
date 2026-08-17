@@ -5,7 +5,7 @@
 import type { AppDatabase } from '@/storage/local';
 import {
   getMasterScopeMap,
-  listAccounts,
+  listAccountsIncludingArchived,
   listAllAttachments,
   listAllSubcategories,
   listAllTransactions,
@@ -53,7 +53,7 @@ export async function loadExportData(
     scopes,
   ] = await Promise.all([
     listAllTransactions(db, userId),
-    listAccounts(db, userId),
+    listAccountsIncludingArchived(db, userId),
     listCategories(db, userId, { allAccounts: true }),
     listAllSubcategories(db, userId, { allAccounts: true }),
     listPaymentModes(db, userId, { allAccounts: true }),

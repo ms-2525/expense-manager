@@ -18,11 +18,19 @@ export function useMasterScopeGate(
   /** True when Account-wise and no accountId → show account picker. */
   needsAccountPicker: boolean;
   error: string | null;
+  reload: () => void;
 } {
   const { userId } = useDataMode();
   const [loading, setLoading] = useState(true);
   const [scope, setScope] = useState<MasterScope>('global');
   const [error, setError] = useState<string | null>(null);
+  const [reloadToken, setReloadToken] = useState(0);
+
+  const reload = useCallback(() => {
+    setError(null);
+    setLoading(true);
+    setReloadToken((n) => n + 1);
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
@@ -55,11 +63,11 @@ export function useMasterScopeGate(
       return () => {
         cancelled = true;
       };
-    }, [userId, masterType]),
+    }, [userId, masterType, reloadToken]),
   );
 
   const needsAccountPicker =
     !loading && scope === 'account_wise' && (accountId == null || accountId === '');
 
-  return { loading, scope, needsAccountPicker, error };
+  return { loading, scope, needsAccountPicker, error, reload };
 }

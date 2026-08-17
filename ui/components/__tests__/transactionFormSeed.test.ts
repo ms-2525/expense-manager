@@ -146,6 +146,7 @@ describe('fromTransaction', () => {
     expect(values.linkedTransactionId).toBe('orig');
     expect(values.linkedTransactionLabel).toEqual(expect.any(String));
     expect(values.linkedTransactionLabel).toMatch(/T-000009/);
+    expect(values.linkedTransactionLabel).toMatch(/-₹20\.00/);
   });
 });
 

@@ -17,6 +17,7 @@ export const BACKUP_TABLE_KEYS = [
   'payees',
   'cashback_rates',
   'recurring_templates',
+  'recurring_template_tags',
   'transactions',
   'transaction_tags',
   'transaction_attachments',

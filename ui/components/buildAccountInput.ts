@@ -33,6 +33,7 @@ export type AccountFormValues = {
   billingCycleDay: string;
   paymentDueDay: string;
   icon: string | null;
+  isArchived: boolean;
 };
 
 function isCardType(
@@ -53,6 +54,7 @@ const accountFormValuesSchema = z.object({
   billingCycleDay: z.string(),
   paymentDueDay: z.string(),
   icon: z.string().trim().min(1).max(16).nullable(),
+  isArchived: z.boolean(),
 });
 
 function firstZodMessage(error: z.ZodError): string {
@@ -143,6 +145,7 @@ export function buildAccountInput(
       billingCycleDay,
       paymentDueDay,
       icon: form.icon,
+      isArchived: form.isArchived,
     });
   } catch (e) {
     if (e instanceof z.ZodError) {

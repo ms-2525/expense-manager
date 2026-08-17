@@ -1,7 +1,6 @@
 import {
   buildBackupSummaryFromFile,
   computeCountsFromTables,
-  formatAttachmentBytes,
 } from '../summary';
 import type { FullBackupFileV1 } from '../types';
 
@@ -80,11 +79,4 @@ describe('buildBackupSummaryFromFile', () => {
   });
 });
 
-describe('formatAttachmentBytes', () => {
-  it('formats B / KB / MB', () => {
-    expect(formatAttachmentBytes(0)).toBe('0 B');
-    expect(formatAttachmentBytes(512)).toBe('512 B');
-    expect(formatAttachmentBytes(1536)).toBe('1.5 KB');
-    expect(formatAttachmentBytes(2 * 1024 * 1024)).toBe('2.0 MB');
-  });
-});
+

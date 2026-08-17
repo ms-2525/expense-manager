@@ -9,8 +9,8 @@ import type { CycleShellColor } from '@/domain/creditCardStatus';
 /** Outer card wash + border by cycle status. */
 export const CARD_SHELL: Record<CycleShellColor, ViewStyle> = {
   blue: {
-    borderColor: 'rgba(61, 139, 255, 0.55)',
-    backgroundColor: 'rgba(61, 139, 255, 0.08)',
+    borderColor: 'rgba(28, 108, 255, 0.55)',
+    backgroundColor: 'rgba(28, 108, 255, 0.08)',
   },
   red: {
     borderColor: 'rgba(255, 122, 138, 0.5)',
@@ -25,8 +25,8 @@ export const CARD_SHELL: Record<CycleShellColor, ViewStyle> = {
 /** Inner panels — same hue, slightly stronger fill. */
 export const BOX_SHELL: Record<CycleShellColor, ViewStyle> = {
   blue: {
-    backgroundColor: 'rgba(61, 139, 255, 0.14)',
-    borderColor: 'rgba(61, 139, 255, 0.42)',
+    backgroundColor: 'rgba(28, 108, 255, 0.14)',
+    borderColor: 'rgba(28, 108, 255, 0.42)',
   },
   red: {
     backgroundColor: 'rgba(255, 122, 138, 0.14)',

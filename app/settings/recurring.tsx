@@ -5,9 +5,8 @@
 
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation, useRouter, type Href } from 'expo-router';
-import { useCallback, useLayoutEffect, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   ScrollView,
   StyleSheet,
   Text,
@@ -17,10 +16,8 @@ import { AppPressable } from '@/ui/components/AppPressable';
 
 import {
   DEFAULT_AMOUNT_DISPLAY_FORMAT,
-  formatMoneyMinor,
   type AmountDisplayFormat,
 } from '@/domain/money';
-import { transactionPrimaryAmountMinor } from '@/domain/transactions';
 import {
   listRecurringTemplates,
   openAppDatabase,
@@ -29,17 +26,31 @@ import {
 import { getUserProfile } from '@/storage/local/profile';
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import { EmptyState } from '@/ui/components/EmptyState';
+import {
+  FilterChipStrip,
+  type FilterChipTone,
+} from '@/ui/components/FilterChipStrip';
+import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { GradientSurface } from '@/ui/components/GradientSurface';
 import { HeaderIconButton, stackHeaderActionsStyle } from '@/ui/components/AppHeader';
 import { Screen } from '@/ui/components/Screen';
+import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
 import { patternSummary } from '@/ui/recurring/patternLabels';
+import { recurringListAmountDisplay } from '@/ui/recurring/recurringListAmount';
+import {
+  buildRecurringListFilterChips,
+  filterRecurringTemplates,
+  isRecurringListFilterKey,
+  type RecurringListFilterKey,
+} from '@/ui/recurring/recurringListFilter';
 import { RecurringCatchUpHeaderButton } from '@/ui/recurring/RecurringCatchUpHeaderButton';
 import { usePendingCatchUpCount } from '@/ui/recurring/usePendingCatchUpCount';
 import {
   colors,
   fonts,
   fontSize,
+  iconSize,
   radii,
   settingsSectionAccents,
   space,
@@ -47,9 +58,11 @@ import {
 
 const accent = settingsSectionAccents.intelligence;
 
-function amountMinor(t: RecurringTemplate): number {
-  return transactionPrimaryAmountMinor(t);
-}
+const CHIP_TONE: Record<RecurringListFilterKey, FilterChipTone> = {
+  all: 'blue',
+  active: 'green',
+  paused: 'amber',
+};
 
 export default function RecurringListScreen() {
   const router = useRouter();
@@ -64,6 +77,16 @@ export default function RecurringListScreen() {
   );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [filterKey, setFilterKey] = useState<RecurringListFilterKey>('all');
+
+  const filterChips = useMemo(
+    () => buildRecurringListFilterChips(rows),
+    [rows],
+  );
+  const visibleRows = useMemo(
+    () => filterRecurringTemplates(rows, filterKey),
+    [rows, filterKey],
+  );
 
   const load = useCallback(async () => {
     if (!userId) {
@@ -136,14 +159,15 @@ export default function RecurringListScreen() {
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator color={colors.primary} />
+          <LoadingSpinner />
         </View>
       ) : error ? (
         <View style={styles.center}>
-          <Text style={styles.error}>{error}</Text>
-          <AppPressable onPress={() => void load()}>
-            <Text style={styles.retry}>Try again</Text>
-          </AppPressable>
+          <LoadErrorState
+            title="Could not load templates"
+            body={error}
+            onRetry={() => void load()}
+          />
         </View>
       ) : rows.length === 0 ? (
         <EmptyState
@@ -154,11 +178,32 @@ export default function RecurringListScreen() {
           onAction={() => router.push('/settings/recurring-new' as Href)}
         />
       ) : (
+        <>
+        <FilterChipStrip
+          chips={filterChips.map((c) => ({
+            key: c.key,
+            label: c.label,
+            count: c.count,
+            tone: CHIP_TONE[c.key],
+            accessibilityLabel: `${c.label}, ${c.count} templates`,
+          }))}
+          selectedKey={filterKey}
+          onSelect={(key) => {
+            if (isRecurringListFilterKey(key)) setFilterKey(key);
+          }}
+        />
+        {visibleRows.length === 0 ? (
+          <EmptyState
+            icon="filter-outline"
+            title="No templates in this filter"
+            body="Try All, or the other status."
+          />
+        ) : (
         <ScrollView
           contentContainerStyle={styles.list}
           showsVerticalScrollIndicator={false}
         >
-          {rows.map((t) => {
+          {visibleRows.map((t) => {
             const title =
               t.name?.trim() ||
               (t.type === 'income'
@@ -166,11 +211,11 @@ export default function RecurringListScreen() {
                 : t.type === 'expense'
                   ? 'Expense'
                   : 'Transfer');
-            const amount = formatMoneyMinor(
-              amountMinor(t),
+            const amount = recurringListAmountDisplay(
+              t,
               currencySymbol,
               amountFormat,
-            ).text;
+            );
             const schedule = patternSummary({
               pattern: t.pattern,
               weeklyWeekday: t.weeklyWeekday,
@@ -219,7 +264,8 @@ export default function RecurringListScreen() {
                       ) : null}
                     </View>
                     <Text style={styles.meta} numberOfLines={1}>
-                      {schedule} · {amount}
+                      {schedule} ·{' '}
+                      <Text style={{ color: amount.color }}>{amount.text}</Text>
                     </Text>
                     <Text style={styles.typeLabel}>
                       {t.type === 'income'
@@ -231,7 +277,7 @@ export default function RecurringListScreen() {
                   </View>
                   <Ionicons
                     name="chevron-forward"
-                    size={18}
+                    size={iconSize.chevron}
                     color={colors.textMuted}
                   />
                 </GradientSurface>
@@ -239,6 +285,8 @@ export default function RecurringListScreen() {
             );
           })}
         </ScrollView>
+        )}
+        </>
       )}
       {noticeDialog}
     </Screen>
@@ -263,18 +311,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: space[24],
-  },
-  error: {
-    fontFamily: fonts.medium,
-    fontSize: fontSize.md,
-    color: colors.moneyNegative,
-    textAlign: 'center',
-    marginBottom: space[12],
-  },
-  retry: {
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.md,
-    color: colors.primaryBright,
   },
   rowPress: { borderRadius: radii.card },
   pressed: { opacity: 0.92 },

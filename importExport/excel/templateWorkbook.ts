@@ -6,6 +6,8 @@
 import './polyfill';
 import ExcelJS from 'exceljs';
 
+import { APP_SHORT_NAME } from '@/domain/branding';
+
 import {
   DATA_SHEET_NAME,
   IMPORT_HEADERS,
@@ -28,7 +30,7 @@ import {
 } from './masterHeaders';
 
 const INSTRUCTION_LINES = [
-  'Expense Manager — Excel import template (transactions + masters)',
+  `${APP_SHORT_NAME} — Excel import template (transactions + masters)`,
   '',
   'This file is import-only: only importable sheets and importable columns.',
   'It does NOT include Accounts or export-only transaction columns (balances, SMS, status, …).',
@@ -113,7 +115,7 @@ function addHeaderedSheet(
 
 export function buildTemplateWorkbook(): ExcelJS.Workbook {
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = 'Expense Manager';
+  workbook.creator = APP_SHORT_NAME;
   workbook.created = new Date();
 
   const instructions = workbook.addWorksheet(INSTRUCTIONS_SHEET_NAME);

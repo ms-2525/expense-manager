@@ -56,6 +56,8 @@ export type AccountLedgerLine = Transaction & {
   counterpartyAccountName: string | null;
   counterpartyAccountIcon: string | null;
   counterpartyAccountType: string | null;
+  /** Other account on this transfer is archived. */
+  counterpartyAccountArchived: boolean;
   /** True when this row is a link child or a parent with children. */
   isLinked: boolean;
   /** True when the txn has at least one file attachment row. */
@@ -263,6 +265,7 @@ export async function getAccountLedger(
     let counterpartyAccountName: string | null = null;
     let counterpartyAccountIcon: string | null = null;
     let counterpartyAccountType: string | null = null;
+    let counterpartyAccountArchived = false;
     if (t.type === 'transfer') {
       const otherId =
         t.outflowAccountId === accountId
@@ -274,6 +277,7 @@ export async function getAccountLedger(
       counterpartyAccountName = other?.name ?? null;
       counterpartyAccountIcon = other?.icon ?? null;
       counterpartyAccountType = other?.type ?? null;
+      counterpartyAccountArchived = other?.isArchived === true;
     }
     return {
       ...t,
@@ -295,6 +299,7 @@ export async function getAccountLedger(
       counterpartyAccountName,
       counterpartyAccountIcon,
       counterpartyAccountType,
+      counterpartyAccountArchived,
       isLinked: linkIds.has(t.id),
       hasAttachment: attachmentTxnIds.has(t.id),
     };

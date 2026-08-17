@@ -5,7 +5,11 @@
 
 import type { Href } from 'expo-router';
 
-import type { AnalysisFlow, AnalysisGrain } from '@/domain/analysis';
+import {
+  isAnalysisFlow,
+  type AnalysisFlow,
+  type AnalysisGrain,
+} from '@/domain/analysis';
 import {
   ANALYSIS_REPORT_IDS,
   type AnalysisReportId,
@@ -69,13 +73,8 @@ export function analysisScopeFromParams(
   ) {
     out.grain = grain;
   }
-  // Presentation flows include investment (expense + category flag) — not only stored types.
-  if (
-    flow === 'expense' ||
-    flow === 'income' ||
-    flow === 'transfer' ||
-    flow === 'investment'
-  ) {
+  // Presentation flows include All + investment (expense + category flag).
+  if (flow != null && isAnalysisFlow(flow)) {
     out.flow = flow;
   }
   if (periodCountRaw != null && periodCountRaw !== '') {

@@ -25,6 +25,9 @@ export const RESTORE_COLUMN_DEFAULTS: Partial<
   categories: {
     is_investment: 0,
   },
+  accounts: {
+    is_archived: 0,
+  },
 };
 
 export const TABLE_COLUMNS: Record<BackupTableKey, readonly string[]> = {
@@ -181,6 +184,7 @@ export const TABLE_COLUMNS: Record<BackupTableKey, readonly string[]> = {
     'created_at',
     'updated_at',
   ],
+  recurring_template_tags: ['template_id', 'tag_id', 'user_id'],
   transactions: [
     'id',
     'user_id',
@@ -294,6 +298,7 @@ export const DELETE_ORDER: readonly string[] = [
   'transactions',
   'account_note_attachments',
   'account_notes',
+  'recurring_template_tags',
   'recurring_templates',
   'sms_account_keywords',
   'sms_helper_settings',
@@ -324,6 +329,7 @@ export const INSERT_ORDER: readonly BackupTableKey[] = [
   'payees',
   'cashback_rates',
   'recurring_templates',
+  'recurring_template_tags',
   'transactions',
   'transaction_tags',
   'transaction_attachments',

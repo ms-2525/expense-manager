@@ -70,6 +70,15 @@ export function formatMinorAmountDense(
 }
 
 /**
+ * Exact digits, no grouping commas, drop trailing `.00`.
+ * Portrait cash-flow calendar cells only — landscape uses
+ * {@link formatMinorAmountDense} with the user's settings format.
+ */
+export function formatMinorAmountPlainDense(minor: number): string {
+  return formatMinorAmountDense(minor, 'integer');
+}
+
+/**
  * Compact absolute amount **without** currency symbol (k / L / Cr).
  * Charts / sparklines only — never calendar or ledger totals.
  */

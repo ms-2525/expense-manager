@@ -15,6 +15,7 @@ import {
   colors,
   fonts,
   fontSize,
+  iconSize,
   radii,
   space,
   textStyles,
@@ -157,7 +158,7 @@ export function SettingsRow({
           {navigable ? (
             <Ionicons
               name="chevron-forward"
-              size={16}
+              size={iconSize.chevron}
               color={colors.textMuted}
               style={styles.rowChevron}
             />

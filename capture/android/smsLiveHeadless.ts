@@ -6,6 +6,7 @@ import {
   DEFAULT_DATE_DISPLAY_FORMAT,
   DEFAULT_TIME_DISPLAY_FORMAT,
 } from '@/domain/dates';
+import { DEFAULT_AMOUNT_DISPLAY_FORMAT } from '@/domain/money';
 import { initializeLocalDatabase } from '@/storage/local';
 import { getUserProfile } from '@/storage/local/profile';
 import { getDataMode } from '@/storage/mode/dataMode';
@@ -73,6 +74,7 @@ export default async function smsLiveHeadlessTask(
       profile?.currencySymbol?.trim() || '₹',
       profile?.dateDisplayFormat ?? DEFAULT_DATE_DISPLAY_FORMAT,
       profile?.timeDisplayFormat ?? DEFAULT_TIME_DISPLAY_FORMAT,
+      profile?.amountDisplayFormat ?? DEFAULT_AMOUNT_DISPLAY_FORMAT,
     );
   } catch (error) {
     logSmsSyncError('live-sms-headless', error);

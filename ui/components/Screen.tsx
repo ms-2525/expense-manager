@@ -25,6 +25,11 @@ type ScreenProps = {
   edges?: ScreenEdge[];
   /** Extra style on the padded content container. */
   contentStyle?: ViewStyle;
+  /**
+   * Soft wash over the navy canvas (e.g. `outcomeWash('success')`).
+   * Pair with `useOutcomeHeaderWash` so the stack header matches.
+   */
+  canvasTint?: string;
 };
 
 /**
@@ -41,6 +46,7 @@ export function Screen({
   scroll = false,
   edges = ['top', 'right', 'bottom', 'left'],
   contentStyle,
+  canvasTint,
 }: ScreenProps) {
   const insets = useSafeAreaInsets();
   const wantsTop = edges.includes('top');
@@ -64,6 +70,13 @@ export function Screen({
       style={StyleSheet.absoluteFill}
     />
   ) : null;
+  const tint =
+    canvasTint != null && canvasTint !== '' ? (
+      <View
+        pointerEvents="none"
+        style={[StyleSheet.absoluteFill, { backgroundColor: canvasTint }]}
+      />
+    ) : null;
 
   if (scroll) {
     return (
@@ -72,6 +85,7 @@ export function Screen({
         edges={safeEdges}
       >
         {canvas}
+        {tint}
         <KeyboardAwareScroll
           style={styles.flex}
           contentContainerStyle={[styles.scrollContent, contentStyle]}
@@ -88,6 +102,7 @@ export function Screen({
       edges={safeEdges}
     >
       {canvas}
+      {tint}
       <View style={[styles.body, contentStyle]}>{children}</View>
     </SafeAreaView>
   );

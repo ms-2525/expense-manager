@@ -2,9 +2,10 @@ import {
   useLocalSearchParams,
   useNavigation,
   useRouter,
+  type Href,
 } from 'expo-router';
 import { useLayoutEffect, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { View } from 'react-native';
 
 import {
   detachSmsFromTransaction,
@@ -15,6 +16,7 @@ import {
   commitAttachmentDraft,
   deleteTransaction,
   discardAttachmentDraftTemps,
+  getAccount,
   getAttachmentMutatePlanTier,
   listAttachmentsForTransaction,
   openAppDatabase,
@@ -26,9 +28,12 @@ import {
   draftItemsFromStored,
 } from '@/ui/attachments/AttachmentFormSection';
 import type { AttachmentDraftItem } from '@/domain/attachments';
+import { EmptyState } from '@/ui/components/EmptyState';
+import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { Screen } from '@/ui/components/Screen';
 import { TransactionForm } from '@/ui/components/TransactionForm';
 import { WarningDialog } from '@/ui/components/WarningDialog';
+import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import {
   titleWithTxnId,
   useTransactionFormMasters,
@@ -65,6 +70,7 @@ export default function EditTransactionScreen() {
     linkedOriginal,
     loading,
     loadError,
+    reload,
   } = useTransactionFormMasters({
     transactionId: id,
     // Keep JS free during sheet enter — SQLite starts after enter settles.
@@ -87,6 +93,33 @@ export default function EditTransactionScreen() {
   }, [txn?.smsBody]);
 
   useEffect(() => {
+    if (!userId || !id || !txn) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const db = await openAppDatabase();
+        const ids = [txn.outflowAccountId, txn.inflowAccountId].filter(
+          (aid): aid is string => Boolean(aid),
+        );
+        for (const accountId of ids) {
+          const account = await getAccount(db, userId, accountId);
+          if (account?.isArchived) {
+            if (!cancelled) {
+              router.replace(`/transactions/${id}` as Href);
+            }
+            return;
+          }
+        }
+      } catch {
+        // Leave the form; Save still refuses archived accounts.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, id, txn, router]);
+
+  useEffect(() => {
     if (!userId || !id || !txn) {
       setInitialAttachmentDraft(null);
       return;
@@ -97,7 +130,7 @@ export default function EditTransactionScreen() {
         const db = await openAppDatabase();
         const rows = await listAttachmentsForTransaction(db, userId, id);
         if (!cancelled) {
-          setInitialAttachmentDraft(draftItemsFromStored(rows));
+          setInitialAttachmentDraft(await draftItemsFromStored(rows));
         }
       } catch {
         if (!cancelled) {
@@ -233,7 +266,23 @@ export default function EditTransactionScreen() {
     return (
       <Screen contentStyle={styles.screenFlush}>
         <View style={styles.center}>
-          <ActivityIndicator color={colors.primary} />
+          <LoadingSpinner />
+        </View>
+      </Screen>
+    );
+  }
+
+  if (loadError === 'Transaction not found.' || (!txn && !loadError)) {
+    return (
+      <Screen contentStyle={styles.screenFlush}>
+        <View style={styles.center}>
+          <EmptyState
+            icon="document-text-outline"
+            title="Transaction not found"
+            body="This transaction is not on this phone."
+            actionLabel="Go back"
+            onAction={() => router.back()}
+          />
         </View>
       </Screen>
     );
@@ -243,7 +292,11 @@ export default function EditTransactionScreen() {
     return (
       <Screen contentStyle={styles.screenFlush}>
         <View style={styles.center}>
-          <Text style={styles.error}>{loadError ?? 'Not found.'}</Text>
+          <LoadErrorState
+            title="Could not load transaction"
+            body={loadError ?? 'Could not load transaction.'}
+            onRetry={reload}
+          />
         </View>
       </Screen>
     );

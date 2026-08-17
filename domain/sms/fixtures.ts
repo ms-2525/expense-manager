@@ -38,4 +38,7 @@ export const FIXTURE_SMS = {
   excludeNumber: 'Alert: txn on account XX0000 declined.',
   unmappedExpense:
     'INR 450.00 debited on 30-Jul-26. UPI/DR to MERCHANT.',
+  /** Account number sits inside the INR lookback window — must not beat 42,000. */
+  saraswatCredit:
+    'Your A/c no. 0111074 is credited with INR 42,000.00 on 14-08-2026 towards TRF FROM KABRA POOJA PRAKASH. Current Bal is INR 67,272.16 CR. - Saraswat Co-op Bank Ltd.',
 } as const;

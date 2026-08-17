@@ -73,15 +73,20 @@ export async function countTransactionTagsUsingTag(
   tagId: string,
 ): Promise<number> {
   const row = await db.getFirstAsync<{ c: number }>(
-    `SELECT COUNT(*) AS c FROM transaction_tags
-     WHERE user_id = ? AND tag_id = ?`,
+    `SELECT
+       (SELECT COUNT(*) FROM transaction_tags
+        WHERE user_id = ? AND tag_id = ?)
+     + (SELECT COUNT(*) FROM recurring_template_tags
+        WHERE user_id = ? AND tag_id = ?) AS c`,
+    userId,
+    tagId,
     userId,
     tagId,
   );
   return row?.c ?? 0;
 }
 
-/** Delete tag → remove transaction_tags links. */
+/** Delete tag → remove transaction and recurring-rule links. */
 export async function deleteTag(
   db: AppDatabase,
   userId: string,
@@ -94,6 +99,11 @@ export async function deleteTag(
     await withDbTransaction(db, async () => {
       await db.runAsync(
         `DELETE FROM transaction_tags WHERE user_id = ? AND tag_id = ?`,
+        userId,
+        id,
+      );
+      await db.runAsync(
+        `DELETE FROM recurring_template_tags WHERE user_id = ? AND tag_id = ?`,
         userId,
         id,
       );

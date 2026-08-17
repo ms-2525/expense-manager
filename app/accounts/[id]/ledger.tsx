@@ -4,7 +4,7 @@
  * same animation as Home → this hub).
  */
 
-import { Ionicons, MaterialIcons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import {
@@ -22,7 +22,7 @@ import {
   fyStartYearFromYearMonth,
   listFyStartYearsFromYearMonths,
 } from '@/domain/dates';
-import { formatMoneyMinor } from '@/domain/money';
+
 import {
   listAccountIdsWithNotes,
   openAppDatabase,
@@ -36,13 +36,13 @@ import {
   useAccountLedgerHeaderActions,
 } from '@/ui/accounts/accountLedgerChrome';
 import { useAccountLedgerData } from '@/ui/accounts/useAccountLedgerData';
-import { HEADER_ICON_PRESSED_OPACITY } from '@/ui/components/AppHeader';
+import { HeaderIconButton } from '@/ui/components/AppHeader';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { LedgerPeriodTotalsRow } from '@/ui/components/LedgerPeriodTotalsRow';
 import { LedgerScrollToTop } from '@/ui/components/LedgerScrollToTop';
 import { ReconciledCheckBadge } from '@/ui/components/ReconciledCheckBadge';
 import { Screen } from '@/ui/components/Screen';
-import { moneyColor, moneyColorRoleForMinor } from '@/ui/presentation';
+import { stockBalanceAmountDisplay } from '@/ui/presentation';
 import {
   accountPathSegment,
   type StackPathSegment,
@@ -52,13 +52,12 @@ import {
   colors,
   fonts,
   fontSize,
+  iconSize,
   radii,
   space,
 } from '@/ui/theme/tokens';
 
 const SCROLL_TOP_THRESHOLD = 120;
-/** Same diameter as header Add / Search (`HeaderIconButton`). */
-const RECENT_BTN_SIZE = space[40];
 
 export default function AccountLedgerMonthsHubScreen() {
   const router = useRouter();
@@ -77,7 +76,9 @@ export default function AccountLedgerMonthsHubScreen() {
     scrollToOffset?: (opts: { offset: number; animated?: boolean }) => void;
   } | null>(null);
 
-  useAccountLedgerHeaderActions(id ?? data.ledger?.account.id);
+  useAccountLedgerHeaderActions(id ?? data.ledger?.account.id, {
+    allowAddTransaction: data.ledger?.account.isArchived !== true,
+  });
 
   useFocusEffect(
     useCallback(() => {
@@ -151,8 +152,10 @@ export default function AccountLedgerMonthsHubScreen() {
 
   useStackPathTitle(pathSegments);
 
+  const allowAdd = data.ledger?.account.isArchived !== true;
+
   const goAdd = useCallback(() => {
-    if (!data.ledger) return;
+    if (!data.ledger || data.ledger.account.isArchived) return;
     router.push(
       `/transactions/new?accountId=${encodeURIComponent(data.ledger.account.id)}` as Href,
     );
@@ -191,7 +194,9 @@ export default function AccountLedgerMonthsHubScreen() {
 
   if (data.loading && !data.ledger) return <AccountLedgerLoading />;
   if (data.error && !data.ledger) {
-    return <AccountLedgerError message={data.error} />;
+    return (
+      <AccountLedgerError message={data.error} onRetry={data.reload} />
+    );
   }
   if (!data.ledger) return null;
 
@@ -232,7 +237,7 @@ export default function AccountLedgerMonthsHubScreen() {
                   >
                     <Ionicons
                       name="chevron-back"
-                      size={24}
+                      size={iconSize.header}
                       color={colors.textPrimary}
                     />
                   </AppPressable>
@@ -260,7 +265,7 @@ export default function AccountLedgerMonthsHubScreen() {
                   >
                     <Ionicons
                       name="chevron-forward"
-                      size={24}
+                      size={iconSize.header}
                       color={colors.textPrimary}
                     />
                   </AppPressable>
@@ -271,24 +276,11 @@ export default function AccountLedgerMonthsHubScreen() {
             ) : (
               <View style={styles.fyBarSpacer} />
             )}
-            <AppPressable
-              accessibilityRole="button"
+            <HeaderIconButton
+              icon="time-outline"
               accessibilityLabel="Show recent transactions"
               onPress={openRecent}
-              hitSlop={8}
-              style={({ pressed }) => [
-                styles.recentBtn,
-                pressed && styles.recentBtnPressed,
-              ]}
-            >
-              <View style={styles.recentBtnRing} pointerEvents="none">
-                <MaterialIcons
-                  name="history"
-                  size={22}
-                  color={colors.primaryBright}
-                />
-              </View>
-            </AppPressable>
+            />
           </View>
           <View style={styles.hubDivider} />
         </>
@@ -319,13 +311,17 @@ export default function AccountLedgerMonthsHubScreen() {
           ListEmptyComponent={
             <EmptyState
               title="No transactions yet"
-              body="Add income, expense, or a transfer to start this ledger."
-              actionLabel="Add transaction"
-              onAction={goAdd}
+              body={
+                allowAdd
+                  ? 'Add income, expense, or a transfer to start this ledger.'
+                  : 'This account is archived. History stays here; unarchive it to add again.'
+              }
+              actionLabel={allowAdd ? 'Add transaction' : undefined}
+              onAction={allowAdd ? goAdd : undefined}
             />
           }
           renderItem={({ item: m }) => {
-            const closing = formatMoneyMinor(
+            const closing = stockBalanceAmountDisplay(
               m.closingBalanceMinor,
               currencySymbol,
               amountDisplayFormat,
@@ -352,9 +348,7 @@ export default function AccountLedgerMonthsHubScreen() {
                         style={[
                           styles.monthClosingBalance,
                           {
-                            color: moneyColor(
-                              moneyColorRoleForMinor(closing.minor),
-                            ),
+                            color: closing.color,
                           },
                         ]}
                         numberOfLines={1}
@@ -373,7 +367,7 @@ export default function AccountLedgerMonthsHubScreen() {
                       />
                       <Ionicons
                         name="chevron-forward"
-                        size={16}
+                        size={iconSize.chevron}
                         color={colors.textMuted}
                         style={styles.monthChevron}
                       />
@@ -411,26 +405,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space[8],
     marginBottom: space[12],
-  },
-  recentBtn: {
-    flexShrink: 0,
-    width: RECENT_BTN_SIZE,
-    height: RECENT_BTN_SIZE,
-    borderRadius: RECENT_BTN_SIZE / 2,
-    overflow: 'visible',
-  },
-  recentBtnPressed: {
-    opacity: HEADER_ICON_PRESSED_OPACITY,
-  },
-  recentBtnRing: {
-    width: RECENT_BTN_SIZE,
-    height: RECENT_BTN_SIZE,
-    borderRadius: RECENT_BTN_SIZE / 2,
-    borderWidth: 1,
-    borderColor: colors.primaryBright,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   fyBar: {
     flex: 1,

@@ -44,3 +44,6 @@ export function fullscreenChrome(input: {
 /** Tip copy for missing-file fullscreen (no navigation button). */
 export const MISSING_FILE_HINT =
   'If you have an attachments backup, restore it from Settings → Backup & Restore → Attachments.';
+
+/** Compact list / strip label when the record is linked but bytes are gone. */
+export const MISSING_FILE_LIST_LABEL = 'File not on this phone';

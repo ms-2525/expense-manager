@@ -3,7 +3,7 @@ import {StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppPressable } from '@/ui/components/AppPressable';
 
-import { colors, layout, space } from '@/ui/theme/tokens';
+import { colors, iconSize, layout, space } from '@/ui/theme/tokens';
 
 const BTN = 32;
 
@@ -27,7 +27,7 @@ export function LedgerScrollToTop({ visible, onPress }: LedgerScrollToTopProps) 
         pressed && styles.pressed,
       ]}
     >
-      <Ionicons name="chevron-up" size={16} color={colors.primaryBright} />
+      <Ionicons name="chevron-up" size={iconSize.chevron} color={colors.primaryBright} />
     </AppPressable>
   );
 }
@@ -43,7 +43,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: colors.primarySoft,
     borderWidth: 1,
-    borderColor: 'rgba(61, 130, 255, 0.45)',
+    borderColor: 'rgba(28, 108, 255, 0.45)',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.28,

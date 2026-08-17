@@ -103,6 +103,13 @@ export function useTransactionFormMasters(
   const [linkedOriginal, setLinkedOriginal] = useState<Transaction | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadToken, setReloadToken] = useState(0);
+
+  const reload = useCallback(() => {
+    setLoadError(null);
+    setLoading(true);
+    setReloadToken((n) => n + 1);
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
@@ -227,7 +234,14 @@ export function useTransactionFormMasters(
       return () => {
         cancelled = true;
       };
-    }, [enabled, userId, previewNextDisplayId, transactionId, linkedToId]),
+    }, [
+      enabled,
+      userId,
+      previewNextDisplayId,
+      transactionId,
+      linkedToId,
+      reloadToken,
+    ]),
   );
 
   return {
@@ -250,5 +264,6 @@ export function useTransactionFormMasters(
     linkedOriginal,
     loading,
     loadError,
+    reload,
   };
 }

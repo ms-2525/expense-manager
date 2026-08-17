@@ -1,6 +1,7 @@
 /**
  * Transaction drill sheet for Analysis hub Top categories / All categories.
  * Category or subcategory tap → lines in the newest period, largest → smallest.
+ * Pass the full sorted list — `AnalysisTransactionSheet` pages (do not slice).
  */
 
 import { useRouter, type Href } from 'expo-router';
@@ -17,8 +18,6 @@ import { analysisFlowLabel } from '@/ui/analysis/analysisFlowLabels';
 import type { useAnalysis } from '@/ui/analysis/useAnalysis';
 
 type AnalysisApi = ReturnType<typeof useAnalysis>;
-
-const SHEET_LIMIT = 40;
 
 type SheetState = {
   visible: boolean;
@@ -59,10 +58,7 @@ export function useAnalysisHubTransactionSheet(analysis: AnalysisApi) {
         visible: true,
         title,
         subtitle: `${analysisFlowLabel(state.flow)} · ${period.label} · ${scopeName} · by amount`,
-        transactions: sortAnalysisLinesByAmountDesc(matching).slice(
-          0,
-          SHEET_LIMIT,
-        ),
+        transactions: sortAnalysisLinesByAmountDesc(matching),
       });
     },
     [data.window.periods, scopedLines, state.flow, state.accountName],
@@ -91,6 +87,10 @@ export function useAnalysisHubTransactionSheet(analysis: AnalysisApi) {
     setSheet((s) => ({ ...s, visible: false }));
   }, []);
 
+  const reopenSheet = useCallback(() => {
+    setSheet((s) => ({ ...s, visible: true }));
+  }, []);
+
   const openTransaction = useCallback(
     (transactionId: string) => {
       router.push(`/transactions/${transactionId}` as Href);
@@ -103,6 +103,7 @@ export function useAnalysisHubTransactionSheet(analysis: AnalysisApi) {
     openCategory,
     openSubcategory,
     closeSheet,
+    reopenSheet,
     openTransaction,
     currencySymbol: data.currencySymbol,
     amountDisplayFormat: data.amountDisplayFormat,

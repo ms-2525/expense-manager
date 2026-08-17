@@ -26,7 +26,7 @@ type LedgerDaySectionHeaderProps = {
   amountDisplayFormat: AmountDisplayFormat;
   /**
    * `inline` = Net money (ledger / Global list).
-   * `typeCounts` = E/I/T counts (Excel import preview).
+   * `typeCounts` = Exp/Inv/Inc/Trf counts (Excel import preview + catch-up).
    */
   totalsDensity?: 'inline' | 'typeCounts';
 };
@@ -95,7 +95,7 @@ const styles = StyleSheet.create({
       android: {
         elevation: 3,
         // Colored halo substitute — elevation alone is neutral grey.
-        borderColor: 'rgba(61, 130, 255, 0.55)',
+        borderColor: 'rgba(28, 108, 255, 0.55)',
         backgroundColor: 'rgba(28, 108, 255, 0.22)',
       },
       default: {

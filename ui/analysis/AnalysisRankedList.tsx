@@ -48,7 +48,7 @@ type Props = {
   currencySymbol: string;
   amountDisplayFormat: AmountDisplayFormat;
   /** When set, amounts are signed for polarity (expense → negative). */
-  flow?: 'expense' | 'income' | 'transfer' | 'investment';
+  flow?: AnalysisFlow;
   emptyText?: string;
 };
 

@@ -5,6 +5,7 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 
+import { transactionTouchesArchivedAccount } from '@/domain/accounts';
 import {
   DEFAULT_DATE_DISPLAY_FORMAT,
   DEFAULT_TIME_DISPLAY_FORMAT,
@@ -75,6 +76,7 @@ export function useTransactionDetail(transactionId: string | undefined) {
     useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [touchesArchivedAccount, setTouchesArchivedAccount] = useState(false);
   /** Avoid overlapping reconcile writes from rapid taps. */
   const reconcileBusyRef = useRef(false);
 
@@ -184,6 +186,12 @@ export function useTransactionDetail(transactionId: string | undefined) {
           setTransferToName(transferAccount?.name ?? null);
           setTransferToIcon(transferAccount?.icon ?? null);
           setTransferToType(transferAccount?.type ?? null);
+          setTouchesArchivedAccount(
+            transactionTouchesArchivedAccount(
+              account?.isArchived === true,
+              transferAccount?.isArchived === true,
+            ),
+          );
           setCategoryName(category?.name ?? null);
           setCategoryIcon(category?.icon ?? null);
           setCategoryIsInvestment(category?.isInvestment === true);
@@ -282,6 +290,7 @@ export function useTransactionDetail(transactionId: string | undefined) {
     transferToBalanceAfterMinor,
     loading,
     loadError,
+    touchesArchivedAccount,
     setIsReconciled,
   };
 }

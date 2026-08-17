@@ -465,6 +465,31 @@ async function cloneSimpleNameMaster(
         link.tag_id,
       );
     }
+    const recLinks = await db.getAllAsync<{
+      template_id: string;
+      tag_id: string;
+      owner: string | null;
+    }>(
+      `SELECT rtt.template_id, rtt.tag_id, ${ownerAccountSql('r')} AS owner
+       FROM recurring_template_tags rtt
+       INNER JOIN recurring_templates r
+         ON r.id = rtt.template_id AND r.user_id = rtt.user_id
+       WHERE rtt.user_id = ?`,
+      userId,
+    );
+    for (const link of recLinks) {
+      if (!link.owner) continue;
+      const cloneId = clones.get(link.tag_id)?.get(link.owner);
+      if (!cloneId || cloneId === link.tag_id) continue;
+      await db.runAsync(
+        `UPDATE recurring_template_tags SET tag_id = ?
+         WHERE user_id = ? AND template_id = ? AND tag_id = ?`,
+        cloneId,
+        userId,
+        link.template_id,
+        link.tag_id,
+      );
+    }
   } else if (config.fkColumn) {
     // payment_mode / payee FKs — must alias transactions (same bug as bare t.type).
     const txs = await db.getAllAsync<{
@@ -944,6 +969,25 @@ async function mergeSimpleNameMaster(
       );
       await db.runAsync(
         `UPDATE transaction_tags SET tag_id = ?
+         WHERE user_id = ? AND tag_id = ?`,
+        survivorId,
+        userId,
+        oldId,
+      );
+      await db.runAsync(
+        `DELETE FROM recurring_template_tags
+         WHERE user_id = ? AND tag_id = ?
+           AND template_id IN (
+             SELECT template_id FROM recurring_template_tags
+             WHERE user_id = ? AND tag_id = ?
+           )`,
+        userId,
+        oldId,
+        userId,
+        survivorId,
+      );
+      await db.runAsync(
+        `UPDATE recurring_template_tags SET tag_id = ?
          WHERE user_id = ? AND tag_id = ?`,
         survivorId,
         userId,

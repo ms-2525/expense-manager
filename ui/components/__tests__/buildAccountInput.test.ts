@@ -38,6 +38,7 @@ describe('buildAccountInput', () => {
         billingCycleDay: '',
         paymentDueDay: '',
         icon: null,
+        isArchived: false,
       },
       TYPES,
       'DD-MM-YYYY',
@@ -46,6 +47,7 @@ describe('buildAccountInput', () => {
     expect(input.openingBalanceMinor).toBe(1050);
     expect(input.openingAsOfDate).toBe('2026-07-01');
     expect(input.type).toBe('Bank');
+    expect(input.isArchived).toBe(false);
   });
 
   it('parses Indian grouped amounts', () => {
@@ -59,6 +61,7 @@ describe('buildAccountInput', () => {
         billingCycleDay: '',
         paymentDueDay: '',
         icon: null,
+        isArchived: false,
       },
       TYPES,
       'DD-MM-YYYY',
@@ -79,6 +82,7 @@ describe('buildAccountInput', () => {
         billingCycleDay: '',
         paymentDueDay: '',
         icon: null,
+        isArchived: false,
       },
       TYPES,
     );
@@ -98,6 +102,7 @@ describe('buildAccountInput', () => {
           billingCycleDay: '',
           paymentDueDay: '',
           icon: null,
+        isArchived: false,
         },
         TYPES,
       ),
@@ -115,6 +120,7 @@ describe('buildAccountInput', () => {
         billingCycleDay: '15',
         paymentDueDay: '20', // grace days after statement
         icon: '💳',
+        isArchived: false,
       },
       TYPES,
       'YYYY-MM-DD',
@@ -141,6 +147,7 @@ describe('buildAccountInput', () => {
           billingCycleDay: '',
           paymentDueDay: '',
           icon: null,
+        isArchived: false,
         },
         TYPES,
       ),
@@ -157,6 +164,7 @@ describe('buildAccountInput', () => {
           billingCycleDay: '',
           paymentDueDay: '',
           icon: null,
+        isArchived: false,
         },
         TYPES,
       ),
@@ -173,6 +181,7 @@ describe('buildAccountInput', () => {
           billingCycleDay: '',
           paymentDueDay: '',
           icon: null,
+        isArchived: false,
         },
         TYPES,
       ),

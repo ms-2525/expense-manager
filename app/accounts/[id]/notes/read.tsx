@@ -5,7 +5,6 @@
 import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter, type Href } from 'expo-router';
 import { useCallback, useLayoutEffect, useState } from 'react';
 import {
-  ActivityIndicator,
   ScrollView,
   StyleSheet,
   Text,
@@ -21,32 +20,42 @@ import {
 } from '@/storage/local';
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import { accountNotesPadStyles } from '@/ui/accounts/accountNotesPadStyles';
+import {
+  notesReadLoadErrorMessage,
+  notesReadPaint,
+} from '@/ui/accounts/notesReadPaint';
 import { AttachmentFullscreen } from '@/ui/attachments/AttachmentFullscreen';
 import { AttachmentStrip } from '@/ui/attachments/AttachmentStrip';
 import { HeaderIconButton, stackHeaderActionsStyle } from '@/ui/components/AppHeader';
+import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { Screen } from '@/ui/components/Screen';
-import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
+import { ViewOnlyHintStrip } from '@/ui/components/ViewOnlyHintStrip';
+import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
 import {
-  toListItems,
+  toAttachmentDraftItems,
   type AttachmentListItem,
-} from '@/ui/attachments/AttachmentReadSection';
+} from '@/ui/attachments/toAttachmentDraftItems';
 
 export default function AccountNotesReadScreen() {
   const router = useRouter();
   const navigation = useNavigation();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { userId } = useDataMode();
-  const { showError, noticeDialog } = useNoticeDialog();
 
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [accountName, setAccountName] = useState('Notes');
   const [body, setBody] = useState('');
   const [items, setItems] = useState<AttachmentListItem[]>([]);
   const [viewer, setViewer] = useState<AttachmentListItem | null>(null);
 
   const reload = useCallback(async () => {
-    if (!userId || !id) return;
+    if (!userId || !id) {
+      setLoading(false);
+      setError(!id ? 'Account not found.' : 'Profile not ready.');
+      return;
+    }
     setLoading(true);
     try {
       const db = await openAppDatabase();
@@ -63,13 +72,14 @@ export default function AccountNotesReadScreen() {
         return;
       }
       setBody(note.body);
-      setItems(await toListItems(rows));
+      setItems(await toAttachmentDraftItems(rows));
+      setError(null);
     } catch (e) {
-      showError('Could not load notes', e);
+      setError(notesReadLoadErrorMessage(e));
     } finally {
       setLoading(false);
     }
-  }, [userId, id, router, showError]);
+  }, [userId, id, router]);
 
   useFocusEffect(
     useCallback(() => {
@@ -77,37 +87,56 @@ export default function AccountNotesReadScreen() {
     }, [reload]),
   );
 
+  const paint = notesReadPaint({ loading, error });
+
   useLayoutEffect(() => {
     navigation.setOptions({
       title: accountName,
-      headerRight: () => (
-        <View style={stackHeaderActionsStyle.row}>
-          <HeaderIconButton
-            icon="create-outline"
-            accessibilityLabel="Edit notes"
-            onPress={() => {
-              if (!id) return;
-              router.push(`/accounts/${id}/notes/edit` as Href);
-            }}
-          />
-        </View>
-      ),
+      headerRight:
+        paint === 'ready'
+          ? () => (
+              <View style={stackHeaderActionsStyle.row}>
+                <HeaderIconButton
+                  icon="create-outline"
+                  accessibilityLabel="Edit notes"
+                  onPress={() => {
+                    if (!id) return;
+                    router.push(`/accounts/${id}/notes/edit` as Href);
+                  }}
+                />
+              </View>
+            )
+          : undefined,
     });
-  }, [navigation, accountName, id, router]);
+  }, [navigation, accountName, id, router, paint]);
 
-  if (loading) {
+  if (paint === 'loading') {
     return (
       <Screen>
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <LoadingSpinner />
         </View>
-        {noticeDialog}
+      </Screen>
+    );
+  }
+
+  if (paint === 'error') {
+    return (
+      <Screen>
+        <View style={styles.errorWrap}>
+          <LoadErrorState
+            title="Could not load notes"
+            body={error ?? 'Could not load notes.'}
+            onRetry={() => void reload()}
+          />
+        </View>
       </Screen>
     );
   }
 
   return (
     <Screen edges={['bottom', 'left', 'right']}>
+      <ViewOnlyHintStrip />
       <ScrollView contentContainerStyle={styles.pad}>
         <View style={accountNotesPadStyles.notepad}>
           <Text style={accountNotesPadStyles.notepadInput}>
@@ -148,7 +177,6 @@ export default function AccountNotesReadScreen() {
         planTier="subscribed"
         onClose={() => setViewer(null)}
       />
-      {noticeDialog}
     </Screen>
   );
 }
@@ -158,6 +186,11 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  errorWrap: {
+    flex: 1,
+    justifyContent: 'center',
+    width: '100%',
   },
   pad: {
     // Screen already applies layout.screenHorizontalPadding (12).

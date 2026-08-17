@@ -14,12 +14,12 @@ import { useFocusEffect } from 'expo-router';
 import {
   DEFAULT_DATE_DISPLAY_FORMAT,
   DEFAULT_FY_START_MONTH,
-  formatIsoForDisplay,
+  formatLastTxnIsoForDisplay,
   type DateDisplayFormat,
 } from '@/domain/dates';
 import {
   DEFAULT_AMOUNT_DISPLAY_FORMAT,
-  formatMoneyMinor,
+  formatSignedMoneyMinor,
   totalsByIsoDate,
   totalsByYearMonth,
   yearMonthFromIsoDate,
@@ -315,7 +315,7 @@ export function useAccountLedgerData(accountId: string | undefined) {
 
   const headerBalance = useMemo(() => {
     if (!ledger) return null;
-    return formatMoneyMinor(
+    return formatSignedMoneyMinor(
       ledger.currentBalanceMinor,
       currencySymbol,
       amountDisplayFormat,
@@ -329,9 +329,7 @@ export function useAccountLedgerData(accountId: string | undefined) {
 
   const lastTxnDateLabel = useMemo(() => {
     if (!lastTxnDateIso) return null;
-    return formatIsoForDisplay(lastTxnDateIso, dateDisplayFormat, {
-      withWeekday: false,
-    });
+    return formatLastTxnIsoForDisplay(lastTxnDateIso, dateDisplayFormat);
   }, [lastTxnDateIso, dateDisplayFormat]);
 
   const lastTxnReconciled = useMemo(() => {
@@ -354,6 +352,9 @@ export function useAccountLedgerData(accountId: string | undefined) {
     headerBalance,
     lastTxnDateLabel,
     lastTxnReconciled,
+    reload: () => {
+      void load();
+    },
   };
 }
 

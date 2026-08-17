@@ -97,6 +97,7 @@ export function PinLockProvider({ children }: { children: ReactNode }) {
       setPinEnabled(enabled);
       if (!enabled) {
         setSessionUnlocked(true);
+        setForgotStep('none');
       }
     } catch {
       // Fail closed: if we cannot read, do not unlock a previously locked session.

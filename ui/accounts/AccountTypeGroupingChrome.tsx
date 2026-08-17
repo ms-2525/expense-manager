@@ -27,11 +27,8 @@ import {
   ACCOUNT_NO_TYPE_KEY,
   type AccountTypeGroup,
 } from '@/domain/accounts';
-import {
-  formatMoneyMinor,
-  type AmountDisplayFormat,
-} from '@/domain/money';
-import { moneyColor, moneyColorRoleForMinor } from '@/ui/presentation';
+import { type AmountDisplayFormat } from '@/domain/money';
+import { stockBalanceAmountDisplay } from '@/ui/presentation';
 import {
   colors,
   fonts,
@@ -105,6 +102,8 @@ type AccountTypeFilterChipsProps = {
   selectedKey: string;
   onSelect: (key: string) => void;
   style?: StyleProp<ViewStyle>;
+  /** Home section row: title stays put, chips take the rest and scroll. */
+  fill?: boolean;
 };
 
 /** Horizontal type filter: All first, then in-use types. */
@@ -113,6 +112,7 @@ export function AccountTypeFilterChips({
   selectedKey,
   onSelect,
   style,
+  fill = false,
 }: AccountTypeFilterChipsProps) {
   const items: FilterChipItem[] = chips.map((chip) => ({
     // Empty-string domain key is invalid as a React key — use a stable alias.
@@ -136,7 +136,8 @@ export function AccountTypeFilterChips({
       onSelect={(key) =>
         onSelect(key === '__no_type__' ? ACCOUNT_NO_TYPE_KEY : key)
       }
-      style={[styles.chipSection, style]}
+      fill={fill}
+      style={[styles.chipSection, fill && styles.chipSectionFill, style]}
     />
   );
 }
@@ -180,10 +181,9 @@ export function AccountTypeGroupSection({
     currencySymbol != null &&
     amountDisplayFormat != null;
   const sum = showSum
-    ? formatMoneyMinor(sumMinor, currencySymbol, amountDisplayFormat)
+    ? stockBalanceAmountDisplay(sumMinor, currencySymbol, amountDisplayFormat)
     : null;
-  const sumRole = sum ? moneyColorRoleForMinor(sum.minor) : null;
-  const sumColor = sumRole ? moneyColor(sumRole) : colors.textPrimary;
+  const sumColor = sum?.color ?? colors.textPrimary;
 
   return (
     <View style={[styles.panel, style]}>
@@ -239,6 +239,9 @@ export function AccountTypeGroupSection({
 const styles = StyleSheet.create({
   chipSection: {
     marginBottom: space[10],
+  },
+  chipSectionFill: {
+    marginBottom: 0,
   },
 
   panel: {

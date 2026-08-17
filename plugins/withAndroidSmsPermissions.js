@@ -12,12 +12,22 @@ const { generateImageAsync } = require('@expo/image-utils');
 const { writeSmsLiveNativeSources } = require('./smsLiveNativeSources');
 
 const ANDROID_RES_PATH = 'android/app/src/main/res/';
+/** Status-bar / small tray silhouette (white + transparent). */
 const NOTIFICATION_ICON = 'notification_icon';
+/**
+ * Full-colour app mark for the shade card (left avatar).
+ * expo-notifications reads this via META_DATA_LARGE_ICON_KEY.
+ * Without it, many OEMs show the *installed* launcher icon — which stays the
+ * default Expo mark until a full uninstall/reinstall of a rebuilt APK.
+ */
+const NOTIFICATION_LARGE_ICON = 'notification_large_icon';
 const NOTIFICATION_ICON_COLOR = 'notification_icon_color';
 const META_DATA_FCM_NOTIFICATION_ICON =
   'com.google.firebase.messaging.default_notification_icon';
 const META_DATA_LOCAL_NOTIFICATION_ICON =
   'expo.modules.notifications.default_notification_icon';
+const META_DATA_LOCAL_NOTIFICATION_LARGE_ICON =
+  'expo.modules.notifications.large_notification_icon';
 const META_DATA_FCM_NOTIFICATION_ICON_COLOR =
   'com.google.firebase.messaging.default_notification_color';
 const META_DATA_LOCAL_NOTIFICATION_ICON_COLOR =
@@ -39,13 +49,18 @@ const { Colors } = AndroidConfig;
 
 /**
  * SMS read + live listener + local notifications.
- * Writes notification icons + SmsLive native sources so they survive prebuild
- * (android/ is gitignored).
+ * Writes small + large notification icons + SmsLive native sources so they
+ * survive prebuild (android/ is gitignored).
+ *
+ * Icon changes do NOT apply via Metro reload — only after native rebuild +
+ * reinstall of the APK on the device.
  */
 function withAndroidSmsPermissions(config, props = {}) {
   const notificationColor = props.notificationColor ?? '#00B4FF';
   const notificationIcon =
     props.notificationIcon ?? './assets/images/notification-icon.png';
+  const largeNotificationIcon =
+    props.largeNotificationIcon ?? './assets/images/icon.png';
   const androidPackage =
     config.android?.package ?? 'com.expensemanager.app';
 
@@ -70,6 +85,12 @@ function withAndroidSmsPermissions(config, props = {}) {
       mainApplication,
       META_DATA_LOCAL_NOTIFICATION_ICON,
       `@drawable/${NOTIFICATION_ICON}`,
+      'resource',
+    );
+    addMetaDataItemToMainApplication(
+      mainApplication,
+      META_DATA_LOCAL_NOTIFICATION_LARGE_ICON,
+      `@drawable/${NOTIFICATION_LARGE_ICON}`,
       'resource',
     );
     addMetaDataItemToMainApplication(
@@ -102,7 +123,11 @@ function withAndroidSmsPermissions(config, props = {}) {
     'android',
     async (config) => {
       const projectRoot = config.modRequest.projectRoot;
-      await writeNotificationIconAsync(projectRoot, notificationIcon);
+      await writeNotificationIconsAsync(
+        projectRoot,
+        notificationIcon,
+        largeNotificationIcon,
+      );
       writeSmsLiveNativeSources(projectRoot, androidPackage);
       return config;
     },
@@ -154,15 +179,54 @@ function ensureSmsLiveComponents(mainApplication) {
   }
 }
 
-async function writeNotificationIconAsync(projectRoot, iconPath) {
+/**
+ * Small icon: 24dp white silhouette (status bar).
+ * Large icon: 64dp full-colour app mark (shade card avatar on the left).
+ */
+async function writeNotificationIconsAsync(
+  projectRoot,
+  iconPath,
+  largeIconPath,
+) {
   const icon = path.resolve(projectRoot, iconPath);
   if (!fs.existsSync(icon)) {
     console.warn(
       `[withAndroidSmsPermissions] Notification icon not found: ${icon}`,
     );
+  } else {
+    await writeScaledDrawable(
+      projectRoot,
+      icon,
+      NOTIFICATION_ICON,
+      24,
+      'android-notification',
+    );
+  }
+
+  const largeIcon = path.resolve(projectRoot, largeIconPath);
+  if (!fs.existsSync(largeIcon)) {
+    console.warn(
+      `[withAndroidSmsPermissions] Large notification icon not found: ${largeIcon}`,
+    );
     return;
   }
 
+  await writeScaledDrawable(
+    projectRoot,
+    largeIcon,
+    NOTIFICATION_LARGE_ICON,
+    64,
+    'android-notification-large',
+  );
+}
+
+async function writeScaledDrawable(
+  projectRoot,
+  srcPath,
+  resourceName,
+  baselineDp,
+  cacheType,
+) {
   await Promise.all(
     Object.values(DPI_VALUES).map(async ({ folderName, scale }) => {
       const drawableFolder = folderName.replace('mipmap', 'drawable');
@@ -174,12 +238,12 @@ async function writeNotificationIconAsync(projectRoot, iconPath) {
       if (!fs.existsSync(dpiFolderPath)) {
         fs.mkdirSync(dpiFolderPath, { recursive: true });
       }
-      const iconSizePx = Math.round(24 * scale);
+      const iconSizePx = Math.round(baselineDp * scale);
       const resizedIcon = (
         await generateImageAsync(
-          { projectRoot, cacheType: 'android-notification' },
+          { projectRoot, cacheType },
           {
-            src: icon,
+            src: srcPath,
             width: iconSizePx,
             height: iconSizePx,
             resizeMode: 'cover',
@@ -188,7 +252,7 @@ async function writeNotificationIconAsync(projectRoot, iconPath) {
         )
       ).source;
       fs.writeFileSync(
-        path.resolve(dpiFolderPath, `${NOTIFICATION_ICON}.png`),
+        path.resolve(dpiFolderPath, `${resourceName}.png`),
         resizedIcon,
       );
     }),
@@ -198,5 +262,6 @@ async function writeNotificationIconAsync(projectRoot, iconPath) {
 module.exports = createRunOncePlugin(
   withAndroidSmsPermissions,
   'with-android-sms-permissions',
-  '1.3.1',
+  // Bump when icon write paths change so prebuild re-applies this plugin.
+  '1.4.0',
 );

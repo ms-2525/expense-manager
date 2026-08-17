@@ -16,6 +16,7 @@ import {
 import * as Sharing from 'expo-sharing';
 
 import {
+  MAX_MASTER_SHEET_ROWS,
   buildTemplateFileName,
   buildTemplateWorkbook,
   cacheFileUri,
@@ -29,6 +30,7 @@ import {
   colors,
   fonts,
   fontSize,
+  iconSize,
   radii,
   space,
 } from '@/ui/theme/tokens';
@@ -92,7 +94,7 @@ export default function ExcelHubScreen() {
               <View style={styles.hdrBtnIcon}>
                 <Ionicons
                   name="download-outline"
-                  size={18}
+                  size={iconSize.chevron}
                   color={colors.primaryBright}
                 />
               </View>
@@ -134,7 +136,7 @@ export default function ExcelHubScreen() {
             icon="list-outline"
             title="Import masters"
             detail="Create-missing categories, subcategories, modes, tags, payees, and cashback rates. Existing names are skipped; Icon applies on create only."
-            meta="Global only · max 100 rows per sheet"
+            meta={`Global only · max ${MAX_MASTER_SHEET_ROWS} rows per sheet`}
             tone="masters"
             onPress={() =>
               router.push('/settings/excel-import-masters' as Href)
@@ -227,7 +229,7 @@ function ExcelActionCard({
               },
             ]}
           >
-            <Ionicons name={icon} size={26} color={palette.iconColor} />
+            <Ionicons name={icon} size={iconSize.empty} color={palette.iconColor} />
           </View>
           <View style={styles.cardBody}>
             <Text style={styles.cardTitle}>{title}</Text>
@@ -247,7 +249,7 @@ function ExcelActionCard({
           >
             <Ionicons
               name="chevron-forward"
-              size={18}
+              size={iconSize.chevron}
               color={palette.iconColor}
             />
           </View>

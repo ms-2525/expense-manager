@@ -11,7 +11,30 @@ export function pluralDays(n: number): string {
 }
 
 export function inNextDaysLabel(days: number): string {
+  if (days <= 0) return 'today';
+  if (days === 1) return 'tomorrow';
   return `in next ${pluralDays(days)}`;
+}
+
+export function pastDaysLabel(daysAgo: number): string {
+  if (daysAgo <= 0) return 'today';
+  if (daysAgo === 1) return 'yesterday';
+  return `${pluralDays(daysAgo)} ago`;
+}
+
+/** Last-statement close is almost always in the past. */
+export function lastStatementDaysLabel(statementDays: number): string {
+  if (statementDays >= 0) return inNextDaysLabel(statementDays);
+  return pastDaysLabel(-statementDays);
+}
+
+/** Countdown under due date until settled; then Paid. */
+export function lastDueDatePillLabel(status: HubLastStatus): string {
+  if (status.kind === 'paid') return 'Paid';
+  if (status.kind === 'overdue') {
+    return overdueDaysLabel(status.days ?? 0);
+  }
+  return inNextDaysLabel(status.days ?? 0);
 }
 
 export function hubLastStatusLabel(status: HubLastStatus): string {
@@ -34,7 +57,7 @@ export function lateByDaysLabel(days: number): string {
   return `Late by ${pluralDays(days)}`;
 }
 
-/** Compact period range for hub “Lst stmt” line. */
+/** Compact period range for cycle titles / statement stack header. */
 export function formatPeriodRangeLabel(
   startIso: string,
   endIso: string,

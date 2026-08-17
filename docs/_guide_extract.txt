@@ -1,130 +1,337 @@
-Expense Manager
+Where'd my money go (WM$G)
 User Feature Guide
 A plain-language tour of what the app can do today
-Version for sharing · August 2026
-This guide explains Expense Manager in everyday language. You do not need to know programming. It describes features that already work in the app on your phone.
-1. What is Expense Manager?
-Expense Manager is a personal money app for one person. It helps you:
-Keep accounts (bank, cash, wallet, credit card, and more)
+Matches the phone app · 17 August 2026
+
+This guide explains the app in everyday language. You do not need to know programming. It describes features that already work on your phone. Names of buttons and screens match what you see in the app.
+
+The name on the header is Where'd my money go (WM$G). Short mark WM$G appears on SMS permission text, Excel creator, and backup file names.
+
+1. What is this app?
+
+A personal money app for one person. It helps you:
+
+Keep accounts (bank, cash, wallet, credit card, and your own types)
 Record income, expenses, and transfers between your own accounts
-See clear balances that stay correct after every change
+Mark some expense categories as Investment so reports can split lifestyle spend from investing
+See signed balances that stay correct after every change
 Search and filter your history
+Review reports and a cash-flow calendar (Analysis)
+See credit-card statement status (Cards)
 Import and export Excel files
-Back up everything on the phone
-Optionally turn bank SMS messages into transactions (Android)
-Attach photos or files (like receipts) to a transaction
+Back up the books on the phone, and back up photos separately
+Optionally turn bank SMS into draft transactions (Android)
+Attach photos or files to a transaction or to an account note
+Lock the app with an optional 4-digit PIN
+
 It is not meant for businesses, GST invoicing, or managing money for many clients.
+
 2. Getting started
-2.1 First launch
-The first time you open the app, you choose how data is stored:
-Offline — everything stays on this phone (recommended today). Full features work without an internet account.
-Online — reserved for a future cloud sign-in. Selecting it today still keeps data on the phone; cloud sync is not built yet.
-This choice is made once at setup.
-2.2 Main screens
-Home — overview of your accounts and money for a time period you choose
-Transactions — recent money movements across all accounts
-Settings — display options, lists (categories, payees, and more), backup, recurring, SMS Helper
-3. Accounts
-An account is a money bucket — for example Salary Bank, Cash, or a credit card.
-Create, rename, reorder, and delete accounts from Settings → Masters → Accounts
-Each account has an opening balance and an as-of date
-Credit cards can store credit limit, billing cycle day, and payment grace days
-You can pick an emoji icon for each account
-Open an account ledger to see its transactions and running balance
-Account types (Bank, Cash, Wallet, Credit card, plus your own types) live under Settings → Account types.
-4. Recording money
-4.1 Types of transactions
+
+The first time you open the app, data is stored on this phone. There is no Offline / Online picker today. Cloud sign-in and sync across devices are not built yet.
+
+Everything works without an internet account.
+
+3. The five tabs
+
+The floating bar at the bottom has five tabs:
+
+Home (header title: Overview) — accounts and money for a time window you choose
+Transactions — recent movements across all accounts
+Analysis — reports, trends, investments, and a cash-flow calendar
+Cards — statement status for credit cards (a picture of the bills, not a second ledger)
+Settings — display options, lists (categories, payees, and more), backup, recurring, SMS Helper, PIN
+
+4. Home (Overview)
+
+On Home you pick a time window:
+
+Day, Week, Month, Current financial year, Custom range (up to 360 days), or All time
+Step forward / back with the arrows (hidden for All time)
+Month is the first-launch default
+Your financial year start month (for example April) is set under Settings → Financial year
+
+Swipe the top summary card:
+
+Page 1 — Balance · Outstanding · Net (as of the end of the selected window). Amounts show + or −
+Page 2 — EXP · INV / INC · TRF for that window (count next to each amount)
+
+Each account card shows:
+
+Current balance with + or −. Credit-card debt shows as a minus (red), not as green wealth
+Income / Expense / Investment / Transfer totals for the selected window
+Last txn date with the weekday (for example 05-01-2026 · Mon) and a purple hint such as 3 days ago
+
+Tap a card to open that account’s ledger.
+
+If you have no accounts yet, the empty card says Add account.
+
+Archived accounts sit under a dashed Show archive · N field at the bottom. Live totals ignore archived money.
+
+Header icons on Home: Search, Add, and (Android) SMS. Search from Home looks through all history — it is not limited to the Home time window. Filters live inside Search, not as chips on Home.
+
+5. Transactions tab
+
+A recent list across every account — not a second Home.
+
+Rows show the account (or From → To for a transfer). Archived accounts use a grey pill
+Tap a row to open the view-only detail page. Change or delete from Edit
+Header Search opens the same Search screen as Home
+Load next 50 at the bottom while older rows remain
+Empty list points you back to Home
+
+This tab does not have an SMS button. Capture SMS from Home or from an account ledger. This tab does not have filter chips — use Search when you want to narrow the list.
+
+6. Analysis
+
+Reports for a period you choose. Flow chips at the top: All · Expense · Investment · Income · Transfer.
+
+The gallery includes:
+
+Overview of the period
+Categories (and View all categories)
+Trends (bars plus exact period totals)
+Transfers
+Investments — only categories you marked as Investment
+Cash-flow calendar — default Type view (Income / Expense / Investment on each day); toggle to Cash flow (Inflow / Outflow / Net). Month arrows change the month. A rotate button opens a wide landscape grid. Other screens stay portrait
+
+Tap a day, a type column, or a cash-flow chip to see the transactions. Lists load 40 at a time (Showing N of M, then Load next 40). Tap a row to open the view-only transaction; Back returns to the same list.
+
+7. Cards
+
+A status picture of your credit cards — not a place to add payments.
+
+Hub list (Cards tab):
+
+Name and outstanding (signed minus when you owe)
+Current statement: period, statement date, due date, with today / tomorrow / in next N days
+Last statement: Due in N / Overdue N / Paid, plus Due · Paid · Pending
+Limit · Used · Avail when you set a credit limit
+Incomplete cards show Set billing details until cycle day and grace are filled
+Archived cards sit under the same Show archive control as Home
+Empty Cards has no Add button — add a credit-card account from Home or Settings → Accounts
+
+Tap a complete card to see every cycle (open first, then closed bills). The header has a notes icon for that card’s account pad. There is no Add, SMS, or Open ledger on this header.
+
+Tap a cycle to open that statement. Charges in the cycle and payments after close appear as ledger rows. If the cycle has no transactions, the empty card sits in from both sides like the rest of the app. You do not add transactions from a statement — use Home, the account ledger, or Transactions.
+
+Android: Settings → Account types → bell turns on an optional daily reminder when a closed bill is still unpaid, plus a “statement generated” ping the morning after close.
+
+Cards does not have its own search. Use Home or Transactions Search if you need to find a payment.
+
+8. Recording money
+
+8.1 Types
+
 Expense — money you spend
 Income — money you receive
-Transfer — move money between two of your accounts (not income or expense)
-4.2 What you can fill in
-Account, category, subcategory, amount, date
-Payment mode, payee/payer, tags, remarks
-Optional cashback percentage (expense/income)
-Optional link to another transaction (useful for refunds)
-Reconciled toggle — a personal "I matched this to my statement" marker (does not lock the row)
-File attachments — photos, PDFs, or other files (stored on the phone)
-4.3 Amount calculator
-Tap any amount field to open a full calculator. Use +, -, x, and divide, then the green tick to accept or the red cross to cancel. Money is stored safely in whole paise/cents — not floating-point guesswork.
-4.4 Running balances
-Every line in a ledger shows the balance after that transaction. If you edit or delete something earlier, later balances update so the story stays honest.
-5. Home and periods
-On Home you pick a time window:
-Day, week, month, current financial year, custom range (up to 360 days), or all time
-Step forward/back with the arrows (hidden for "all time")
-Each account card shows its current balance plus income / expense / transfer totals for the selected window
-Your financial year start month (for example April) is set under Settings → Financial year.
-6. Finding transactions
-Search from Home, the Transactions tab, or an account ledger
-Type notes or a display id like T-000123
-Open the filter sheet for accounts, types, categories, dates, tags, reconciliation, and more
-Tap a row to see details; edit when you need to change something
-7. Lists you manage (masters)
+Transfer — move money between two of your own accounts (not income or expense)
+Investment — not a fourth type. It is an expense whose category is marked Investment. Lists show an Investment tag so it does not sit with lifestyle spend
+
+8.2 What you can fill in
+
+Type chips, then the large amount, date and time, and account (plus To account on a transfer)
+Category and subcategory (or From / To on a transfer)
+Remarks, payment mode, payee / payer, tags
+Optional cashback percentage (expense / income)
+Optional link to another transaction (useful for refunds). The chip sign matches the ledger: a spend shows −, a refund shows +
+Reconciled — a personal “I matched this to my statement” tick. It does not lock the row
+File attachments — photos, PDFs, or other files (up to 5), stored on the phone
+SMS block — only if this row came from SMS Helper
+
+8.3 Amount calculator
+
+Tap any amount field. Use +, −, ×, and ÷, then the green tick to accept or the red cross to cancel. Money is stored as whole paise / cents — not floating-point guesswork.
+
+8.4 View, then Edit, then Delete
+
+Tap a row → view-only page (it says View only page · Tap Edit…). Edit opens the form. Delete is on the Edit footer, not on the view page.
+
+Copy from the detail page starts a new transaction. Save creates a new row; it does not change the original.
+
+8.5 Leaving a form
+
+If you leave with unsaved changes (Back or Cancel), you are asked: Keep editing (blue) or Discard (red). After a successful Save or Delete the app just leaves — there is no extra “saved” toast.
+
+9. Finding transactions
+
+Search from Home, the Transactions tab, or an account ledger. One shared screen.
+
+Type notes or a display id like T-000123 (fuzzy match)
+Open the filter sheet for type (Expense · Investment · Income · Transfer), time frame, accounts, hide archived, category, subcategory, payee, payment mode, amount range, link, reconciled, attachments, and source
+Active chips sit under the search box; tap × to drop one
+From an account ledger, that account (and the month, if you opened a month) is pre-selected. You can change it
+Home Search is unscoped on purpose — it does not lock to the Home period
+Tap a row to see details; Edit when you need to change it
+
+On a form, Link transaction uses the same Search in link mode.
+
+10. Accounts and ledgers
+
+An account is a money bucket — for example Salary Bank, Cash, or a credit card.
+
+Create, rename, reorder, archive, and delete from Settings → Masters → Accounts
+Each account has an opening balance (or outstanding, for a card) and an as-of date
+Credit cards can store credit limit, billing cycle day, and payment grace days
+You can pick an emoji icon
+Opening and current amounts show + or −
+Archive keeps history but hides the pot from Home live totals and from new-transaction pickers. Recurring rules on that account pause. Unarchive leaves those rules paused until you turn them back on
+Delete asks twice and removes the account’s transactions
+
+10.1 Account ledger
+
+Tap a Home card (or the metrics on Settings → Accounts).
+
+By month (default) — month list first; open a month for that month’s rows
+Recent — first 50 newest, then Load next 50
+Each line shows the running balance after that transaction
+Day headers show Net with + or − and a count
+Header: Search, Add, notes icon, and (Android) SMS. Recent also has a clock icon from the months list
+
+10.2 Account notes
+
+Each account has one notes pad (text + the same kind of attachments as a transaction).
+
+Open it from the ledger header, from Settings → Accounts, or from the notes icon on that card’s Cards detail page
+Read first, then Edit. The same View only hint as a transaction
+
+11. Lists you manage (masters)
+
 These are the pick-lists used on forms. Manage them under Settings → Masters:
-Categories and subcategories (income vs expense; system "Others" is protected)
+
+Master scope — each list can be Global (shared) or Account-wise (separate per account). Categories and subcategories switch together
+Accounts and Account types (Bank, Cash, Wallet, Credit card, plus your own). Account types has Group accounts by type — Home and pickers then group by type
+Categories and subcategories (income vs expense). Expense categories can mark Investment (reporting only). System Others is protected
 Payment modes, tags, payees, cashback rate shortcuts
-Drag to reorder, or sort A to Z / Z to A
-Master scope — each list can be Global (shared) or Account-wise (separate per account)
-8. Recurring money
-Under Settings → Intelligence → Recurring you create templates for rent, salary, or regular transfers.
-Patterns: daily, weekly, monthly, annually
+
+On every master list:
+
+Drag to reorder, or tap A→Z / Z→A (one-shot sort, then you can drag again)
+Search icon opens a Search… box; the close X shuts it. No matches when nothing hits
+An empty list shows the same empty card as Home, plus Add …
+A gear on a form field opens that list; Back returns to your half-filled form
+
+12. Recurring money
+
+Settings → Intelligence → Recurring.
+
+Chips: All / Active / Paused
+Patterns: daily, weekly (one day or several), monthly, annually
 Pause or stop a template anytime
-When the app opens and due items are waiting, a catch-up screen appears
-You Accept, Edit, or Cancel each due item — nothing posts silently
-9. Excel import and export
-Path: Settings → Backup &amp; Restore → Excel.
-Download a ready-made Excel template
-Import transactions — the app validates the whole file first; if anything is wrong, nothing is saved
+Tags on the rule are copied onto every future catch-up post
+You cannot start a rule from an existing transaction in this version
+
+When the app opens and due items are waiting, a catch-up screen appears (also linked from Home and the Recurring list).
+
+Accept, Edit, or Cancel each due item — nothing posts silently
+Accept all / Cancel all ask first
+Cancel on a row means Skip this date — it will not return
+Close defers the rest; they come back next time
+Accept all may show Created N… then you leave
+
+13. Excel import and export
+
+Path: Settings → Data → Backup & Restore → Excel.
+
+Download a ready-made Excel template (header chip)
+Import transactions — the app checks the whole file first; if anything is wrong, nothing is saved. Import is add-only (new T-ids). The same file again creates duplicates. This is not a phone migrate
 Import masters — create missing categories, modes, tags, and so on from Excel sheets
-Export — share an Excel workbook of your data (optional masters sheets)
-10. Backup and restore
-10.1 Full app backup
-Create a .embackup file and share it (Drive, Files, WhatsApp, and similar)
-Restore replaces local data with the backup (careful — this overwrites)
-Attachment file bytes are not inside the full backup; use the Attachments zip for those
-10.2 Attachments zip
-Back up and restore receipt files separately as a .zip under Backup &amp; Restore → Attachments. There is also an "All attachments" index.
-11. SMS Helper (Android)
-On Android, bank/UPI SMS can become transactions without typing the amount by hand.
-Open the SMS inbox from the Home or account header icon
-Review candidates — Add (opens the normal form, pre-filled) or Cancel
-Live notifications can appear when a matching SMS arrives while the app can run
-Settings → Intelligence → SMS Helper — keywords, per-account hints, Full Rescan
+Export — share a workbook of your transactions. Include masters is off unless you turn it on (then Accounts plus the six master sheets come too)
+
+The Excel title uses Expense Manager. The creator mark is WM$G.
+
+14. Backup and restore
+
+14.1 Full app backup
+
+Create a .embackup file (name starts WM$G-backup-…) and share it (Drive, Files, WhatsApp, and similar)
+Restore replaces local data with the backup (careful — this overwrites). You see a preview, then confirm
+Attachment file bytes are not inside the full backup; use the Attachments zip for those. After a books-only restore, missing photos show File not on this phone
+The backup does not copy your PIN. The restored phone starts with PIN off
+If the books have photo records, restore offers to pick the zip next
+
+14.2 Attachments zip
+
+Settings → Backup & Restore → Attachments.
+
+Backup shares a zip of files on this phone
+Restore: pick the zip → confirm N file(s) will rematch to transactions and notes → optional overwrite → import
+All attachments is an index of every file. Tap the blue T-12 or Account notes · … to open that row. Tap the filename to open the picture
+
+On Edit, trashing a photo only hides it until you Save. Cancel or Discard puts it back. A photo you just added this session is dropped immediately.
+
+15. SMS Helper (Android)
+
+Bank / UPI SMS can become draft transactions without typing the amount by hand. Hidden on iPhone (Apple does not allow reading SMS this way).
+
+Open the SMS inbox from the Home header or an account ledger header — not from the Transactions tab
+Review each card — Add transaction (opens the normal form, pre-filled) or Dismiss
+Dismiss hides that SMS until you Hard refresh. Hard refresh copy says the dismissed SMS will be shown again
+Dismiss all asks first, then dismisses every pending row in scope (not only the ones on screen)
+Search (header icon) uses the same Search… box as Settings masters. It matches the SMS text, the matched account name, expense / income, and the date. No matches when nothing hits
+Live notifications can appear when a matching SMS arrives while the app can run. Clearing the Android shade does not dismiss the inbox card
+Settings → Intelligence → SMS Helper — keywords, per-account hints, Soft / Hard refresh, and optional learn-labels (Relearn / Clear)
 Permissions icon (top right) covers SMS read, notifications, and battery unrestricted
 Scan window: roughly last 90 days, up to 100 messages
-Not available on iOS (Apple does not allow reading SMS this way)
-12. Display preferences
+
+The first permission ask says WM$G reads bank SMS. Messages stay on your phone.
+
+16. Display preferences
+
+Under Settings → Display:
+
 Currency symbol and code (display only — does not convert foreign currencies)
 Date and time formats
-Amount format (Indian / Western grouping, decimals)
-Financial year start month
-13. Look and feel
-The app uses a dark theme inspired by modern personal-finance apps, with clear income/expense colours, soft buttons, and consistent forms. If you leave a form with unsaved changes, you are asked before discarding.
-14. App PIN (privacy lock)
-Under Settings → Security → App PIN you can turn on an optional 4-digit PIN so others cannot open your ledger if they pick up your phone.
+Amount format (Indian grouping, Western grouping, or no commas)
+Financial year start month (drives Home → Current financial year)
+
+17. Look and feel
+
+Dark navy canvas, one action blue, green for money in / save, rose for money out / delete, amber for cancel and cautions. Soft wells, not neon buttons.
+
+If a list cannot load, you see the same error card and Try again — not a blank page.
+
+18. App PIN (privacy lock)
+
+Settings → Security → App PIN. Optional 4-digit PIN so others cannot open your ledger if they pick up your phone.
+
 Turn On: create a PIN, then enter it again to confirm
 The lock screen appears every time you open the app or return to it from the background
 Change or turn off the PIN only after entering the current PIN
 Forgot PIN: two warnings, then wipe all local data on this phone (PIN turns Off) — back up first
 No fingerprint or Face ID in this version
-15. What is not ready yet
+
+19. What is not ready yet
+
 Cloud sign-in and sync across devices
-Paid freemium limits (currently open / stubbed)
+Paid limits (everything is open today)
 Web version
-Budgets, charts, and investment-specific tools
+Budgets
+Creating a recurring rule from an existing transaction
+SMS Helper on iPhone
+Fingerprint or Face ID
 AI chat helpers
-16. Quick tips
-Export Excel or create a full backup before big changes or a phone wipe
-Use transfers for moving money between your accounts — not expense + income
-Keep categories simple; use tags for extra labels
-On Android, grant SMS permission only if you want SMS Helper
+
+20. Quick tips
+
+Export Excel or create a full backup before big changes or a phone wipe. If you use photos, also share the Attachments zip
+Use Transfer for moving money between your accounts — not expense + income
+Keep categories simple; use tags for extra labels. Mark investing categories as Investment
+On Android, grant SMS permission only if you want SMS Helper. Use Dismiss, not a hope that clearing the notification removes the card
 Reconciled is a personal checklist — it does not freeze the transaction
-If you use App PIN, keep a backup — Forgot PIN wipes this phone's data
-17. Need more technical detail?
+If you use App PIN, keep a backup — Forgot PIN wipes this phone’s data
+Home Search looks at all history. Ledger Search starts on that account
+Add credit cards from Home or Settings. Cards is for reading bills
+Tap a transaction to read it; Edit to change or delete it
+
+21. Need more technical detail?
+
 Developers and power users can read:
+
 docs/IMPLEMENTATION.md — exact as-built behaviour
+docs/UI.md — colours, type, and shared chrome
 PRD/PRD.md — full product rules
 PRD/PRD.md §29 — SMS Helper rules
 PRD/PRD.md §30 — Attachments rules
-docs/Code-File-Inventory.xlsx — source file list with line counts
+
 — End of User Feature Guide —

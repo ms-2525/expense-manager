@@ -6,11 +6,11 @@
 | Meta | Value |
 |------|--------|
 | **Document type** | Implementation inventory (as-built) |
-| **App name (UI)** | `Expense Manager` (`ui/branding.ts` → `APP_NAME`) |
+| **App name (UI)** | `Where'd my money go (WM$G)` (`APP_NAME`). Short mark **WM$G** (`APP_SHORT_NAME`) on SMS permission copy + Excel creator / template title + full-backup file prefix. Source: `domain/branding` (re-exported `ui/branding.ts`). |
 | **Stack** | Expo ~57 (RN) · TypeScript · Expo Router · NativeWind · expo-sqlite · Manrope · Zod · date-fns |
 | **Data path today** | **Offline SQLite only** (Offline/Online picker **hidden**; first launch auto-selects Offline; onboarding code retained for later Online) |
-| **Schema** | `SCHEMA_VERSION = 26` (`storage/local/schema.ts`) — through v26: … v25 `categories.is_investment`; **v26** `user_profile.card_payment_reminder_*` (Android daily tray). Dev: wipe local DB for hard CHECK/DDL changes when CREATE is source of truth (see schema comments for which versions ALTER). |
-| **Last inventory** | 2026-08-08 (schema **26**; Android daily card payment reminder on Account types) |
+| **Schema** | `SCHEMA_VERSION = 27` (`storage/local/schema.ts`) — through v26: … v25 `categories.is_investment`; **v26** `user_profile.card_payment_reminder_*` (Android daily tray); **v27** `recurring_template_tags` (rule tags inherited by catch-up posts; CREATE IF NOT EXISTS, no wipe). Dev: wipe local DB for hard CHECK/DDL changes when CREATE is source of truth (see schema comments for which versions ALTER). |
+| **Last inventory** | 2026-08-17 (schema **27**; calendar Type KPI matrix is locked) |
 | **Related** | Requirements: `PRD/PRD.md` · **UI/UX theme:** [`docs/UI.md`](UI.md) · tokens: `ui/theme/tokens.ts` · Agent rules: [`AGENTS.md`](../AGENTS.md) · Maintainability: [`docs/AI-MAINTAINABILITY-AUDIT.md`](AI-MAINTAINABILITY-AUDIT.md) · Depth: §6.4 · Legacy pointer: `prototype/ui-screens/UI_DECISIONS.md` |
 | **PRD policy** | **`PRD/PRD.md` §0.1** — this file is the **only** as-built inventory; **must be updated** whenever user-visible behaviour ships. Feature is not done without that update. |
 
@@ -39,32 +39,32 @@ Legend: **Shipped** = usable in app · **Partial** = UI or domain only · **Stub
 | Display date / amount formats | **Shipped** | Detail screens; auto-save on tap; load failure + Retry; save rolls back |
 | Settings IA (groups → tiles) | **Shipped** | Data (blue) / Display (orange) / Masters (green) / **Intelligence** (purple) / **Security** (pink). Intelligence: **Recurring** + **SMS Helper** (Android). Security: **App PIN**. Backup & Restore under Data. |
 | Masters: categories + subs | **Shipped** | Global **or Account-wise** (scope switch); Others protected; **emoji** icons; subs **grouped by parent**; expense categories can mark **Investment** (`is_investment`, reporting only) |
-| Masters: modes / tags / payees | **Shipped** | Global **or Account-wise**; modes/payees emoji; tags name-only (**UI `#` prefix**, DB bare name); empty tags/payees until user adds |
-| Masters: cashback rates | **Shipped** | Global **or Account-wise**; `percent_bp` identity; starters 1–5%; txs store number not FK; chips + free type on form; live cashback ₹ |
+| Masters: modes / tags / payees | **Shipped** | Global **or Account-wise**; modes/payees emoji; tags name-only (**UI `#` prefix**, DB bare name); empty tags/payees until user adds — empty list is shared `EmptyState` + **Add …** |
+| Masters: cashback rates | **Shipped** | Global **or Account-wise**; `percent_bp` identity; starters 1–5%; txs store number not FK; chips + free type on form; live cashback ₹; empty list = `EmptyState` + **Add cashback rate** |
 | Unified emoji icons | **Shipped** | Pure normalize in `domain/masters` (`normalizeMasterEmoji`); picker presets in `ui/emoji/masterEmoji`; **storage write** via `normalizeMasterIcon` → domain |
-| Shared manage-list chrome | **Shipped** | `ManageListToolbar`, `ManageSortableList` (gradient rows: custom vs system), `useManageSortableList` (inject `getSortKey` / optional partition + `reorder`), `useReorderWriteChain`, `MasterEditorModal`, `SimpleMasterManageScreen` (tags/payees/modes/cashback rates) |
+| Shared manage-list chrome | **Shipped** | `ManageListToolbar`, `ManageSortableList` (gradient rows: custom vs system), `useManageSortableList` (inject `getSortKey` / optional partition + `reorder`), `useReorderWriteChain`, `MasterEditorModal` (name box = form `TextField` 16px / `fieldBorder`; emoji in the value row), `SimpleMasterManageScreen` (tags/payees/modes/cashback rates), `ManageListEmpty` (true empty = `EmptyState` + **Add …**; search miss = **No matches**) |
 | Starter seeds | **Shipped** | Categories + payment modes (emoji) + cashback rates 1–5% + system Others/types |
 | Home overview + account cards | **Shipped** | Period dropdown + `<>` steppers; period-flow **2×2** single-line EXP · INV / INC · TRF (shared reporting SSOT); period remembered on profile |
 | Transaction list kind tag | **Shipped** | Shared ledger card kind line shows **Investment** (orange) for expense + investment-category flag; stored type remains expense; Global / account ledger / search / analysis drill use the same card |
-| Transactions tab (global recent) | **Shipped** | Tab **Home · Transactions · Analysis · Cards · Settings**; ledger-style rows with account context |
-| Analysis tab (reports hub) | **Shipped** | Hub overview + report gallery; stack routes `/analysis/report/[reportId]`, `/analysis/all-categories`, `/analysis/account/[accountId]`; pure aggregation in `domain/analysis` + `ui/analysis/*`; flow chip **Expense · Investment · Income · Transfer** on hub + flow reports; dedicated **Investments** gallery tile — category matrix (investment-flagged cats only) + **Inflow / Outflow** KPI + view pills (outflows · inflows · net) |
+| Transactions tab (global recent) | **Shipped** | Tab **Home · Transactions · Analysis · Cards · Settings**; ledger-style rows with account context. Load failure uses shared `LoadErrorState` + Try again (same card as Home / ledger / Cards). |
+| Analysis tab (reports hub) | **Shipped** | Hub overview + report gallery; stack routes `/analysis/report/[reportId]`, `/analysis/all-categories`, `/analysis/account/[accountId]`; pure aggregation in `domain/analysis` + `ui/analysis/*`; flow chip **All · Expense · Investment · Income · Transfer** on hub + flow reports (All = no type filter; Categories still omits transfers); dedicated **Investments** gallery tile — category matrix (investment-flagged cats only) + **Inflow / Outflow** KPI + view pills (outflows · inflows · net). **Cash-flow calendar:** default **Type** view (Income / Expense / Investment, up to 3 lines + 3 dots); toggle to **Cash flow** (Inflow / Outflow / Net). The shared Analysis period bar is **hidden** here — month arrows (and swipe) change the month; Account + Category chips stay. Type view KPI fold is a **locked** matrix (Inflow / Outflow / Net × Income / Expense / Investment, amount + `(count)` at regular type). Do not revert to three cards. Cash flow view chips stay one amount. Tap a type column or a cash-flow chip to open the same transaction sheet as a day cell, filtered to that kind for the visible month. Tapping a row in that sheet opens the view-only transaction; **Back returns to the same sheet** (not a closed calendar). Category / calendar / matrix sheets page **40** at a time (`ANALYSIS_SHEET_PAGE_SIZE`) with **Showing N of M** + dashed **Load next 40** (`LedgerLoadNextButton`) — do not silently `.slice(0, 40)` when opening. Portrait day cells: exact digits, **no grouping commas**; landscape (phone-rotate button, 25% chrome / 75% grid) uses Settings amount format and **locks the phone to landscape** (`app.json` orientation `default` + runtime lock; other screens stay portrait). Tapping a day or Type/Cash-flow chip **keeps landscape** and hosts the same transaction sheet in the 75% pane (not a second Modal). Rail / Android Back closes that list first, then the wide view. Opening a transaction still goes to the portrait view-only page; **Back restores landscape and that list**. Landscape day cells keep a min height so three Type lines stay in the cell; a 6-week month scrolls instead of crushing rows (do not set landscape `minHeight: 0`). Calendar grid uses the same 12px screen inset as the rest of the page (edge bleed clipped Monday/Sunday). Rotation needs a **native rebuild + reinstall** (`expo-screen-orientation`); Metro reload is not enough. Without that binary the wide overlay still opens and the phone stays portrait. Trends / Transfers / trend-chart “portfolio zero” copy uses the profile currency symbol (`analysisZeroAmountCopy`), not a hardcoded ₹. Trends **Period totals** use exact `MoneyText` (Settings grouping) for Income / Expense / Investment / Transfer — compact k/L/Cr is chart-bar only. |
 | Cards tab (credit-card status) | **Shipped** | Viz-only hub + statement detail; pure domain `buildCreditCardStatus`; open + 12 closed; FIFO/CF; incomplete badge; archive collapsed |
 | Currency + FY settings | **Shipped** | Editable currency symbol/code; FY start month (drives Current financial year) |
 | Home / global search entry | **Shipped** | Full-screen `/transactions/search` — fuzzy notes+T-id + full filter sheet |
 | Amount calculator screen | **Shipped** | Tap any `AmountField` → full-screen calc (+ − × ÷, ±, tick/cross); domain-safe eval |
 | Transactions / transfers / ledger | **Shipped** | Offline CRUD; T-ids; per-account ledger (By month + Recent); dual-account transfers; `status=sms` + `sms_body` on SMS save |
 | SMS Helper (Android) | **Shipped** | `PRD/PRD.md` §29 — §5.20; three sync paths; live `expo-notifications`; inbox ↻ dialog; Settings header **OS permissions** popup (SMS read · Notifications · Battery unrestricted) |
-| SMS autofill (learn labels) | **Shipped** | Discardable `features/smsAutofill` — learns category/subcategory/payee from SMS-linked saves; Settings → SMS Helper toggles + relearn/clear; **included in full backup** (settings + observations). See feature README. |
-| Recurring | **Shipped** | `domain/recurring` schedule + candidates; Settings → Intelligence → Recurring CRUD/pause/stop; catch-up full-screen **`/recurring-catch-up`** (Accept/Edit/Cancel, Accept all/Cancel all, Close=defer); posts `status=recurring` + template id; freemium stub (ticket 12). No “from existing tx” in Phase A. |
+| SMS autofill (learn labels) | **Shipped** | Discardable `features/smsAutofill` — learns category/subcategory/payee from SMS-linked saves; Settings → SMS Helper toggles + **Relearn** / **Clear** as 48px `Button` (primary / danger); **included in full backup** (settings + observations). See feature README. |
+| Recurring | **Shipped** | `domain/recurring` schedule + candidates; Settings → Intelligence → Recurring CRUD/pause/stop; catch-up full-screen **`/recurring-catch-up`** (Accept/Edit/Cancel, Accept all/Cancel all, Close=defer); posts `status=recurring` + template id; cursor never re-offers a posted/skipped date after Accept/Cancel in either order; freemium stub (ticket 12). No “from existing tx” in Phase A. |
 | Excel import/export | **Shipped** | Hub: Import transactions · **Import masters** · Export; import-only template (no Accounts / no export-only cols); Transactions import; masters create-missing; export §14.4.1 + Include masters (**Accounts** export-only + six masters). Categories masters include **Investment** Yes/No (income + Yes fails validation). **PRD:** §14. Name: **Expense Manager** only. |
 | Master Global/Account-wise scope | **Shipped** | Settings → **Master scope** (**five** toggles: categories & subcategories share one). Conversions clone/merge + re-point FKs (cashback no tx rewrite). **Option A:** Account-wise manage = tile → choose account → list; form resolves by §12.8 owner account; gears deep-link with `accountId` when known |
 | Full app backup / restore | **Shipped** | `.embackup` create/share + restore replace; metadata only for attachment files (bytes via Attachments zip) |
-| Transaction file attachments | **Shipped** | Form strip + fullscreen + detail + missing state; zip backup/restore; All attachments index — `PRD/PRD.md` §30 |
-| Account notes pad | **Shipped** | One pad/account; Settings + months-hub entry; read→edit; attachments DRY with txn caps; ticket **19** |
+| Transaction file attachments | **Shipped** | Form strip + fullscreen + detail + missing state; zip backup/restore; All attachments index (`showError` + `LoadErrorState` Try again on load fail; EmptyState when none; tap **T-12** / **Account notes · …** opens that transaction or note; filename still opens fullscreen) — `PRD/PRD.md` §30 |
+| Account notes pad | **Shipped** | One pad/account; Settings + months-hub + **Cards card-detail header** entry (`AccountNotesIconButton` + `useAccountNotesEntry`); read→edit (`ViewOnlyHintStrip` on read); doorway **and read** load failure show `LoadErrorState` + Try again (`notesReadPaint` — never an empty pad); attachments DRY with txn caps; ticket **19** |
 | Online auth + sync | **Not built** | Mode flag only |
 | Freemium / PIN | **Partial** | **App PIN shipped (12A)**. Freemium create limits = stubs; real paywall in ticket **12** |
 | Transaction search + filters | **Shipped** | Shared host: Home, Transactions tab, account ledger (account pre-selected), form link picker |
-| Unsaved leave guard | **Shipped** | Dirty forms prompt stay / discard before back navigate |
+| Unsaved leave guard | **Shipped** | Dirty forms prompt stay / discard on Back **and** footer Cancel (`UnsavedChangesDialog`: Keep editing blue, Discard red) |
 
 ---
 
@@ -95,10 +95,10 @@ Legend: **Shipped** = usable in app · **Partial** = UI or domain only · **Stub
 /accounts
 ├── new            New account
 ├── [id]/edit      Edit account
-└── [id]/ledger    Account ledger (By month list / month detail / Recent 100+Load more)
+└── [id]/ledger    Account ledger (By month list / month detail / Recent 50+Load next)
 
 /transactions
-├── new            New transaction (?accountId= / ?smsFingerprint=)
+├── new            New transaction (?accountId= / ?smsFingerprint= / ?copyFrom=)
 ├── search         Full-screen search + filter sheet (?accountId= / mode=link)
 ├── [id]/index     Transaction detail (read)
 └── [id]/edit      Edit / delete transaction
@@ -125,7 +125,7 @@ Legend: **Shipped** = usable in app · **Partial** = UI or domain only · **Stub
 ```
 
 **App PIN:** `PinLockProvider` wraps the app (root layout). Full-screen lock Modal when `pin_hash` set and session locked.  
-**SMS entry points:** Home header `SmsHeaderIconButton` → `/sms-inbox`; account ledger header → `/sms-inbox?accountId=`; Settings → Intelligence → SMS Helper (`/settings/sms-helper`). `SmsProvider` wraps root layout (`app/_layout.tsx`).  
+**SMS entry points:** Home header `SmsHeaderIconButton` (`HeaderIconButton` + badge) → `/sms-inbox`; account ledger header → `/sms-inbox?accountId=`; Settings → Intelligence → SMS Helper (`/settings/sms-helper`). `SmsProvider` wraps root layout (`app/_layout.tsx`).  
 **SMS autofill settings:** inside SMS Helper screen (`features/smsAutofill` UI section).
 
 **Tab bar (visible):** **Home · Transactions · Analysis · Cards · Settings**.  
@@ -135,11 +135,12 @@ Legend: **Shipped** = usable in app · **Partial** = UI or domain only · **Stub
 
 | Surface | Behavior |
 |---------|----------|
-| **Settings → Intelligence → Recurring** | Only Phase A path to create/edit/pause/stop templates (purple accent) |
-| **Template form** | Income / expense / transfer; patterns daily, weekly once/multi, monthly once (day 31 → last day), annually; start required; end optional; Active toggle (pause); amount calculator + category-scoped subs |
+| **Settings → Intelligence → Recurring** | Only Phase A path to create/edit/pause/stop templates (purple accent). List amount uses the same signed polarity + colour as catch-up / global ledger cards (`recurringListAmountDisplay`). List chips **All / Active / Paused** (`FilterChipStrip` + `recurringListFilter.ts`); empty filter uses `EmptyState` (not “No recurring templates”). |
+| **Template detail** | Read-only `RecurringTemplateForm`; same `ViewOnlyHintStrip` as transaction detail and account notes read (“View only page · Tap Edit…”) |
+| **Template form** | Income / expense / transfer; patterns daily, weekly once/multi, monthly once (day 31 → last day), annually; start required; end optional; Active toggle (pause); amount calculator + category-scoped subs; **tags** (`MultiSelectPillRow`, same as Add transaction) so every future catch-up post inherits them. Link / files / SMS / reconciled stay off the rule. **Weekly (multiple days)** weekday pills stay on one row (Mon–Sun) via `WeekdayMaskPills`. Create/edit uses the same `useUnsavedLeaveGuard` + `UnsavedChangesDialog` as other full-screen editors (header / Android back **and footer Cancel** when dirty). Read-only detail has no guard. |
 | **Posted occurrences** | Normal ledger rows: `status=recurring`, `recurring_template_id`, T-ids, balances |
-| **Catch-up** | Full-screen route **`/recurring-catch-up`** (also linked from Home / Recurring list). Cap **24 per template**. Scheduled dates. Never silent post. |
-| **Modal actions** | Accept / Edit / Cancel per row; Accept all / Cancel all; Close = defer (no write). Cancel persists via `next_due` + `skip_dates`. Edit → transaction form prefill → Save creates. |
+| **Catch-up** | Full-screen route **`/recurring-catch-up`** (also linked from Home / Recurring list). Cap **24 per template**. Scheduled dates. Never silent post. Pointer (`next_due`) is the next date that still needs a tap; **latest posted** is the latest Accept / Edit→Save date. When no open rows remain, the pointer steps to the next scheduled day after the latest posted or skipped date — it does not land on a date already saved. Already-posted occurrence dates are not listed. Day headers use the shared type-count pill (`Exp` / `Inv` / `Inc` / `Trf` — only types that have items that day; same chrome as Excel import preview). Cleared list → shared **`EmptyState`** + Go back. Load failure → `LoadErrorState` + Try again (not “Nothing pending”). |
+| **Modal actions** | Accept / Edit / Cancel per row; Accept all / Cancel all; Close = defer (no write). **Accept all** and **Cancel all** open `WarningDialog` first (Keep / Accept all, Keep / Cancel all) with pending count, template count, and impact — same confirm shape as SMS **Dismiss all**. **Row Cancel** also confirms first (“Skip this date — it will not return.” / Keep / Skip) because skip is permanent (SMS row **Dismiss** is reversible on Hard refresh). Cancel persists via `next_due` + `skip_dates`. Edit → transaction form prefill → Save creates (same cursor as Accept). Accept on a template + scheduled date that already has a recurring row does not create a second transaction. One Accept/Cancel at a time (not only a dimmed button). Either order (later date first, or mix Save/Cancel) must not resurrect a finished date. |
 | **Instance vs template** | Ledger edit = instance only. Template edit = future only (does not rewrite past posts). |
 | **Freemium** | `getTransactionCreateAllowance` stub (`remaining: null`); Accept/Save path ready for ticket 12 |
 
@@ -198,7 +199,8 @@ Vocabulary matches **PRD §6.4** (module / interface / seam / depth).
 | `storage/local/transactions` | create/update/delete, T-id seq, tags join, `getAccountLedger`, `listAllTransactions`, `listAccountCurrentBalances`, `listHomeAccountMoneyData`; status includes `excel_import` | Type matrix Zod; domain balances on read; Home one-pass money load |
 | `importExport/excel` | `validateImport` (no writes), `commitImport` (txn + `excel_import` status), `buildExportWorkbook` / `buildExportFileName`, template | ExcelJS + Zod; masters by name; freemium stub |
 | `domain/recurring` | Pattern next-due (date-fns), catch-up candidate list (cap 24), template validation | Pure; fixed “today” in tests |
-| `storage/local/recurringTemplates` | Template CRUD, pause/stop, accept/cancel catch-up, `skip_dates` | Reuses `createTransaction` with `status=recurring` |
+| `storage/local/recurringTemplates` | Template CRUD, pause/stop, `skip_dates` | Catch-up writes live in `recurringCatchUp` |
+| `storage/local/recurringCatchUp` | Catch-up list, Accept, Cancel; posted-date join; idempotent Accept | Reuses `createTransaction` with `status=recurring` |
 | `domain/sms` | Keyword gate, parse, fingerprint, duplicate flag, full-rescan window selection | Pure; no I/O |
 | `domain/pin` | 4-digit PIN format check | Pure |
 | `storage/local/pin` + `wipeLocalData` | Hash/verify PIN (`expo-crypto`); forgot wipe + reseed | UI |
@@ -214,7 +216,7 @@ Vocabulary matches **PRD §6.4** (module / interface / seam / depth).
 | `ui/sms/notifications.ts` | System tray posts + tap → Add form | `expo-notifications` |
 | `ui/components/TransactionForm` + `buildTransactionInput` | form draft → `TransactionInput` | Type tint, sub filter, dynamic payee label |
 | `ui/components/AmountCalculator` | keypad shell only | Calls domain reducers; tick commits / cross discards |
-| `ui/components/MultiSelectPillRow` | tags multi-select | Compact +Choose pill on pill strip + chips (no typing); sort_order; sheet |
+| `ui/components/MultiSelectPillRow` | tags multi-select | Compact +Choose pill on pill strip + chips (no typing); sort_order; sheet. **Transaction + Recurring** (do not fork a second tag picker) |
 
 ### 3.3 Thin modules (keep thin)
 
@@ -276,12 +278,15 @@ Examples: category name + “3 subcategories”; date format option **DD-MM-YYYY
 |---------|----------------|
 | Font | Manrope 400–800 |
 | Canvas | `#000814` base + subtle vertical gradient (`screenCanvasGradient` on `Screen`) |
+| Action blue | One hex `#1c6cff` (`primary` === `primaryBright`) for CTAs and everyday glow/ring (chips, card shells, calculator, ledger today, notes pad, Excel drop). Analysis may still show a leftover lighter blue until that tab is un-parked. Android tray `#00B4FF` is OS tint, not in-app chrome. |
+| Warning / danger / money hues | Everyday chrome uses `btnWarning*` (SMS date-far caution, card partial-pay date), `btnDanger*` (restore “replace all data” banner, Clear learnings), and `moneyFlow` / `moneyPositive`/`moneyNegative` (SMS expense/income keyword chips). Do not invent gold, Material yellow, pastel chip text, or a second red. |
 | List / account cards | `GradientSurface` — `custom` (navy diagonal + blue edge) vs `system` (slate); tokens `cardGradients` |
-| Header on tabs | `AppHeader`: eyebrow `APP_NAME` + screen title |
+| Header on tabs | `AppHeader`: eyebrow `APP_NAME` + screen title. Trailing actions are `HeaderIconButton` rings (optional badge). Ring glyph is `iconSize.header` (22). › is `iconSize.chevron` (18). Empty / Excel wells are `iconSize.empty` (28). Close X is `iconSize.close` (18). Excel **Download template** is the only labeled header chip. |
 | Stack screens | Native stack header; title = screen name; back |
 | Bottom tabs | Floating pill `FloatingTabBar`; **Home · Transactions · Analysis · Cards · Settings**; scroll content pads via `useTabBarScrollPadding` |
 | Extra bottom pad | `layout.extraBottomPadding` + safe-area math in tab bar / `FormFooter` |
-| Form CRUD footer | Segmented `FormFooter` dock (Cancel · Delete · Save) — soft wells; see `formFooterStyles` |
+| Form CRUD footer | Segmented `FormFooter` dock (Cancel · Delete · Save) — soft wells; dock corners `radii.card` (same 18 as cards); see `formFooterStyles` |
+| First-load spinner | Shared `LoadingSpinner` (large, `colors.primary`). Tabs, txn/account/recurring, SMS Helper, ledger, Settings lists. Button / footer / photo / load-more stay small. |
 | Style guide | **`docs/UI.md`** — colors, type scale, Settings accents, field chrome, do/don’t |
 
 ### 4.2 Buttons (`Button`)
@@ -303,9 +308,9 @@ One dialog system for confirms and notices (same card chrome / tone bar) on **`C
 | Mode | Use | Actions |
 |------|-----|---------|
 | **confirm** (default) | Quantified deletes (account, type, category, mode, tag, payee, subcategory) | Cancel + Confirm |
-| **notice** | Validation / save failures (“Name required”, “already exists”, …) | Single OK |
+| **notice** | Friendly / validation (“Name required”, “Nothing to catch up”, “backup ready”) **or** save / load failures | Single OK |
 
-Hook: `useNoticeDialog` — `showNotice` / `showError` + ready-to-render `noticeDialog`. Prefer this over system `Alert.alert` for in-app chrome.
+Hook: `useNoticeDialog` — `showNotice` (amber) / `showError` (red) + ready-to-render `noticeDialog`. Tone via `noticeDialogTone`. Transaction / account / recurring forms: “Check your details” = amber, “Could not complete” = red. Prefer this over system `Alert.alert` for in-app chrome.
 
 ### 4.4 Manage-list pattern (shared)
 
@@ -317,8 +322,10 @@ Subcategories reuse the **same row chrome + reorder write chain** inside **categ
 |---------|----------|
 | **Sort: A→Z** | **One-shot** dense rewrite (not a sticky alphabet mode). **App-wide path:** `planAlphabeticalListOrder` (pure) → **paint list immediately** → persist via same dense `reorder` UPDATE as drag. UI does **not** wait on cold SQLite to show the new order. Fail → error + reload storage truth. |
 | **Sort: Z→A** | Same, reverse |
-| **+ Add** | Opens create modal / navigates to new form |
+| **+ Add** | Outline plus (`add-outline`) — same glyph as Home / Transactions / ledger / Recurring. Opens create modal / navigates to new form |
 | **Drag ☰** | `react-native-sortables`; on drop → optimistic paint → `useReorderWriteChain` → dense `sort_order` UPDATE only |
+| **Search icon** | Same type-to-find as Add-transaction pickers (`matchesSearchQuery` + **Search…**). Box has a **close X** (same as transaction search). Drag lists unmount when the search box **opens** (not on the first letter). Subcategories search is one flat list. **No matches** when nothing hits. Query is not stored in the URL. |
+| **Empty list** | Shared `EmptyState` + **Add tag / payee / …** (`ManageListEmpty`). Same card as Home / Recurring / Settings → Accounts. Search miss stays the quiet **No matches** line — no Add on a miss. |
 | **Tap row body** | Edit (modal or stack form) |
 | **›** | Visual “open” affordance (with drag handle top-right) |
 
@@ -470,13 +477,13 @@ Mode **dropdown** (SelectField-style sheet) + **`<` · window label · `>`** ste
 | `custom` | Custom range | Inclusive start–end, **≤360 days** | Shift by span length |
 | `all_time` | All time | No date filter | Steppers **hidden** |
 
-Centre label uses profile date display format for concrete dates (e.g. day `01-08-2026`); month = `August 2026`; FY = `Apr 2026 – Mar 2027`.
+Centre label uses profile date display format for concrete dates (e.g. day `01-08-2026`); month = `August 2026`; FY = `Apr 2026 to Mar 2027`.
 
 **Account balances (domain)** = **current** running balance (not period-end). Credit-card domain sign = **positive outstanding** (§9.3).  
-**Account balances (Home/list display)** = `accountBalanceDisplayMinor(balance, isCreditCard)` — **flips card outstanding** so debt shows as **− amount / red**, not green wealth.  
+**Account balances (Home/list display)** = `accountBalanceDisplayMinor(balance, isCreditCard)` — **flips card outstanding** so debt shows as **− amount / red**, not green wealth. Painted with an explicit `+/−` (`stockBalanceAmountDisplay` / `MoneyText` `signed`) on Home cards, the Home Balance·Outstanding·Net widget, month-list closing, Settings Opening/Current, and type-group sums.  
 **Period Expense · Investment · Income · Transfer** on each account card = **signed cash-flow** totals for the selected window (Rule B — same math as that account’s ledger period stats via `cashflowPeriodTotalsFromHomeLines` / `aggregateAccountPeriodStats`; investment split via `classifyReportingFlow`). Portfolio period-flow page (swipe page 2) uses Rule A: signed I/E/Inv; **TRF** shows one-way volume (`transferVolumeMinor` = sum of outbound legs, unsigned). Display: **+ green inflow / − red outflow** (`formatSignedMoneyMinor`). Home money load = one SQLite pass via `listHomeAccountMoneyData` (joins category investment flags).
 
-#### Summary widgets (only if ≥1 account)
+#### Summary widgets (only if ≥1 **live** account)
 
 Horizontal pages, swipe + dots.
 
@@ -484,7 +491,7 @@ One **full-width card per swipe page** (balances: 3 stats in a row; period flow:
 
 | Page | Stats | Notes |
 |------|--------|--------|
-| 1 · Balances | **Balance** · **Outstanding** · **Net** | **As of selected period end** (opening + all signed deltas with date ≤ window end; all_time = full history). Display-signed (`accountBalanceDisplayMinor`). **Balance** = accounts with display > 0 + account count. **Outstanding** = display < 0 + account count. **Net** = all accounts + **total account count** (incl. zeros). Zero balance → neither Balance nor Outstanding count. |
+| 1 · Balances | **Balance** · **Outstanding** · **Net** | **As of selected period end** (opening + all signed deltas with date ≤ window end; all_time = full history). Display-signed (`accountBalanceDisplayMinor`). Amounts use `stockBalanceAmountDisplay` (`+₹` / `-₹`, same as ledger header). **Balance** = accounts with display > 0 + account count. **Outstanding** = display < 0 + account count. **Net** = all accounts + **total account count** (incl. zeros). Zero balance → neither Balance nor Outstanding count. |
 | 2 · Period flow | **EXP** · **INV** / **INC** · **TRF** (fixed-height 2×2 `EXP: amt (n)`) | Same fixed shell as page 1 (`HOME_WIDGET_CARD_HEIGHT`); **signed** I/E/Inv; **TRF** = one-way volume. UI: `HomePeriodFlowWidget` |
 
 Both pages recompute from pure helpers (`summarizeBalancePolarityAsOfPeriodEnd`, `summarizePeriodFlowInWindow`) whenever `periodKey` / `periodWindow` changes. **Period control picks are never overwritten** by a slow first load or focus refresh (`periodTouchedRef`). Page 2 Income/Expense/Transfer uses the **full window** (start + end). Page 1 Balance/Outstanding/Net is **as of period end** (step to a past day/month to see stock change; Day vs All time can match if all txs are on/before today). Pages use **measured ScrollView width**.
@@ -493,15 +500,16 @@ Both pages recompute from pure helpers (`summarizeBalancePolarityAsOfPeriodEnd`,
 
 | Case | Behavior |
 |------|----------|
-| No accounts | `EmptyState` → **Add account** → `/accounts/new` |
-| Has accounts | List of `AccountCard` (variant `home`) in `accounts.sort_order` |
+| No accounts at all | `EmptyState` → **Add account** → `/accounts/new` |
+| Live accounts | List of `AccountCard` (variant `home`) in `accounts.sort_order`. When **Group accounts by type** is on: **Accounts:** and the type chips share one row; chips scroll horizontally (`FilterChipStrip` `fill`). Settings → Accounts chips stay full-width under the toolbar. |
+| Archived accounts | Dashed **Show archive · N** field at the bottom (same chrome as Analysis **View all categories**). Expands to the same cards; tap → months hub (browse). Live widgets / polarity **exclude** archived money. |
 | Tap card | → `/accounts/{id}/ledger` |
 
-Card shows: type, name, emoji icon (or type default), **display-signed** balance (Outstanding vs Balance label), last txn date (or none), period I/E/T amounts + counts for the selected window. **Last txn** uses profile `date_display_format` via `formatIsoForDisplay` (**with weekday**, e.g. `05-01-2026 · Mon`); smaller than Balance (`fontSize.sm`). Both wells **horizontally centered**.
+Card shows: type, name, emoji icon (or type default), **display-signed** balance (Outstanding vs Balance label), last txn date (or none), period **Expense · Investment · Income · Transfer** as one line **`amt (count)`** (`ledgerPeriodFlowLineDisplay`, signed +/−) at the **same type size as Last txn date** (`fontSize.base`); the line **shrinks** if the amount + count cannot fit. **Last txn title** = `Last txn (today` / `N days ago` / `in N days)` in purple via `LastTxnMetricTitle` + `RelativeDayHint` (same copy as New Transaction date; unit always lowercase). Reconciled tick stays full size; the purple hint shrinks if tight. No date → title stays **Last txn** (no brackets). **Last txn date** (Home, ledger header, Settings accounts, Cards statement) uses `formatLastTxnIsoForDisplay` — profile date **with weekday** (e.g. `05-01-2026 · Mon`). Date **ranges** (search chips, ledger Recent) use `formatIsoRangeForDisplay` — **no weekday**, glue **`to`** (same as Home / Cards). Analysis still uses `–` / `→` until that tab is un-parked. Last txn date is smaller than Balance (`fontSize.base` vs amount `md`). Both wells **horizontally centered**.
 
 #### Load errors
 
-Message + **Try again**.
+Shared `LoadErrorState` card + **Try again**.
 
 ---
 
@@ -511,11 +519,11 @@ Global **recent** list across all accounts (not a second Home).
 
 | Case | Behavior |
 |------|----------|
-| Rows | Ledger-style `TransactionLedgerCard` + **account label** (or `From → To` for transfers); no running balance |
+| Rows | Ledger-style `TransactionLedgerCard` + **account pill** (or `From → To` for transfers); no running balance. Archived accounts use a **grey** pill on every posted transaction list (Transactions tab, search, Analysis lists/sheets, linked partners, catch-up). Flags come from `globalListAccountPresentation`. Account-ledger transfers mute the other account’s name when that pot is archived. SMS inbox stays a live-account chip (not posted txns). |
 | Tap row | → `/transactions/{id}` detail |
 | Search header | → `/transactions/search` |
 | Empty | EmptyState → Home |
-| Load more | +40 rows when more exist |
+| Load more | Dashed **Load next 50** field (same chrome as Archive / Analysis **View all categories**); adds `RECENT_TXN_PAGE_SIZE` |
 
 Ordering: reverse chronological (`transaction_date` / `sort_key` / `created_at` DESC).
 
@@ -541,14 +549,15 @@ Ordering: reverse chronological (`transaction_date` / `sort_key` / `created_at` 
 | Element | Behavior |
 |---------|----------|
 | Name \| outstanding | One row; display-signed debt (red −); **no** “Outstanding” label |
-| Current statement | Period (2 lines, same weight) · Statement date + grey **in next N days** · Due date + grey **in next N days** |
-| Lst stmt | Abbreviation · period range · status pill (`Due in N` / `Overdue N` / `Paid`); Due · Paid · Pending amounts |
+| Current statement | Period (2 lines, same weight) · Statement date + grey **today / tomorrow / in next N days** · Due date + same pills |
+| Last statement | Title + status pill top-right (`Due in N` / `Overdue N` **red**, `Paid` **green**). 3-col like current: Period (2 lines) · Statement date + past pill (**yesterday / N days ago**) · Due date + grey countdown (**today / tomorrow / in next N days**) / **Overdue N** red or **Paid** once settled. Then Due · Paid · Pending |
 | Limit strip | Limit · Used · Avail when `credit_limit` set |
 | Incomplete | **Set billing details** badge; not tappable |
 | Archive | Collapsed control at end; expand shows archived cards |
 | Empty | No Add button — point user to Settings |
 | Tap complete card | → `/cards/{accountId}` |
-| Tap statement cycle | → `/cards/{accountId}/statement/{closeIso}` — same ledger list chrome as account month (charges in period + payments after close); viz-only empty state (no Add) |
+| Card detail header | Same sticky-note ring as the account ledger / Settings → Accounts (`AccountNotesIconButton`). Opens that card’s notes pad. No + / SMS / Open ledger on this header (hub stays a picture). |
+| Tap statement cycle | → `/cards/{accountId}/statement/{closeIso}` — same ledger list chrome as account month (charges in period + payments after close); viz-only empty state (no Add). Empty card uses `LedgerDaySectionListEmpty` so it keeps Screen 12px L/R (list bleed is for cards only). |
 | Daily payment reminder (Android) | Optional tray alert when last closed statement unsettled — see §5.10 header bell + `application/cards/syncCardPaymentReminderSchedule` |
 
 #### Daily payment reminder (Android tray)
@@ -557,13 +566,14 @@ Ordering: reverse chronological (`transaction_date` / `sort_key` / `created_at` 
 |------|----------|
 | Platform | **Android only** (`expo-notifications`); iOS hidden |
 | Settings | Account types → header **bell** → overlay: on/off + local time (default **off**, **09:00**) |
-| Who | Non-archived, complete cards; **last closed** statement `pending ≥ ₹1` |
-| Schedule | Daily at saved local time; resync on app foreground + after save |
-| Silent day | If nothing owes at sync time → no scheduled notification that cycle |
-| Copy | One tray item: count title; multi-card intro + bullets (`name — amount pending · due date · Due in N / Overdue N`); single card omits intro |
-| Tap | → Cards tab `/(tabs)/cards` |
+| Who | Non-archived, complete cards. Two independent tray jobs (same bell + clock). |
+| Payment pending | Daily at the saved time if **any closed** cycle is still unpaid (red). Amount = Cards last unpaid bill (no CF double count). Open cycle ignored. Resync on open/leave and after every transaction add/edit/delete (debounced ~400ms). |
+| Statement generated | One ping **per card**, morning **after** close (cycle 13 → 14th), even if ₹0. Fires **5 seconds after** the saved time. Next **6 months** booked. Resync on first open of a new civil day and on account add/edit/delete — not on every transaction. |
+| Silent | Pending omitted when no closed statement owes. Statement pings still fire on those mornings. |
+| Copy | Pending: count title + bullets (`name — amount pending · due date · Due in N / Overdue N`). Statement: `Statement generated` / `{name} — new statement ready · closed {date}`. |
+| Tap | Either tray item → Cards tab `/(tabs)/cards` |
 | Permission | On without grant → save blocked; bell **!** when on but permission missing |
-| Icon / accent | Same small tray icon + `#00B4FF` as SMS live (`ui/notifications/androidTray.ts` + `expo-notifications` / SMS plugin meta-data) |
+| Icon / accent | Same small + large tray icons + `#00B4FF` as SMS live (`ui/notifications/androidTray.ts` + `expo-notifications` / SMS plugin meta-data). Native rebuild + reinstall required for icon changes. |
 
 #### Detail (`/cards/[accountId]`)
 
@@ -571,7 +581,7 @@ Ordering: reverse chronological (`transaction_date` / `sort_key` / `created_at` 
 |---------|----------|
 | Title | Card emoji + name; back to hub |
 | Cycles | Newest first: open (blue) then closed red/green |
-| Open | CF · Current cycle · Due · Balance position; no payment pot; statement/due + **in next N days** |
+| Open | CF · Current cycle · Due · Balance position; no payment pot; statement/due + **today / tomorrow / in next N days** |
 | Pending (red) | CF · charges · Due · Paid · Pending; Last payment date **yellow**; under Due: Due in N / Overdue N |
 | Paid (green) | Fully paid on green (on time) or red + **Late by N days** under Fully paid on when late; Late chip when late |
 | Cashback | Net signed cashback box per cycle (open capped ≤ today) |
@@ -602,7 +612,7 @@ Pending → next cycle CF
 
 #### Load errors
 
-Message + **Retry** (hub and detail).
+Shared `LoadErrorState` card + **Try again** (hub and detail).
 
 ---
 
@@ -613,13 +623,13 @@ Shared full-screen search for **Home**, **Transactions tab**, **account ledger**
 | Control | Behavior |
 |---------|----------|
 | Search field | **Notes + T-id only** — case-insensitive **fuzzy subsequence** (`matchesTransactionNotesOrDisplayId`) |
-| Filter button | Opens sheet; badge = count of active filter **groups** |
-| Active chips | Under search bar after Apply; ✕ removes one constraint immediately |
-| Filter sheet | Type (**Expense · Investment · Income · Transfer**) · Time frame · Account · Category · Subcategory · Payee · Payment mode · Amount min~max · Link (Has/No) · Reconciled Marked (Reco Tag ✓/✕) · Attachment · Source. Per-section ✕ · Clear all · Cancel · Apply. **Investment** chip = expense + live category `is_investment` (same split as Home/Analysis); Expense chip excludes investment |
+| Filter button | Blurs the search field + dismisses the keyboard, then opens the sheet; badge = count of active filter **groups** |
+| Active chips | Under search bar after Apply; ✕ removes one constraint immediately. Date-range chips use the same compact (no weekday) label as ledger Recent. |
+| Filter sheet | Type (**Expense · Investment · Income · Transfer**) · Time frame · Account · **Hide archived accounts** (default off — history includes them) · Category · Subcategory · Payee · Payment mode · Amount min~max · Link (Has/No) · Reconciled Marked (Reco Tag ✓/✕) · Attachment · Source. Per-section ✕ · Clear all. **Cancel · Apply stay pinned** under the scroll (`CenteredOverlay` `footer` — same as MasterEditorModal). Account chips are **live accounts only**. **Investment** chip = expense + live category `is_investment` (same split as Home/Analysis); Expense chip excludes investment |
 | Account filter | **Always shown**. Ledger opens with that account **pre-selected** (changeable). Home/Transactions: none pre-selected |
 | Time frame | Account **month** ledger search also pre-selects that civil month (start/end of month). Months hub / recent: account only. Changeable like account. |
 | Link filter | **Has link** matches **either end** of a link (A→B shows both A and B) |
-| Results | Ledger-style rows (pool ~400 recent) |
+| Results | Ledger-style rows. Global / link (no account chip): first page **400** newest (`TRANSACTION_SEARCH_POOL_LIMIT`); banner “Showing newest N” + dashed **Load next 400** field (same chrome as Archive / Analysis **View all categories**) while older rows exist. Account-scoped: full history, no cap. Load failure → `LoadErrorState` + Try again. |
 | Tap (browse) | → transaction detail |
 | Tap (`mode=link`) | Sets link on form via pick bridge + back (form draft preserved) |
 | Params | `accountId` (one account) · `accountIds` (comma-separated, multi) · `yearMonth` (`YYYY-MM` → Time frame) · `mode=link` · `excludeId` (hide self when editing). Link picker pre-selects the draft transaction's account(s) — both legs for transfers — using the same active filter chips as browse search |
@@ -692,19 +702,19 @@ Groups with Copilot accents (blue Data / orange Display / green Masters / purple
 
 | Card | Behavior |
 |------|----------|
-| **Excel** | → `/settings/excel` |
-| **Full backup** | → `/settings/full-backup` — Create / Restore `.embackup` (ticket **15**) |
-| **Attachments** | Backup / Restore zip + All attachments (epic **16** / A06) |
+| **Excel Export and Import** | → `/settings/excel` |
+| **Full Backup and Restore** | → `/settings/full-backup` — Create / Restore `.embackup` (ticket **15**) |
+| **Attachments** | Backup / Restore zip + All attachments (epic **16** / A06). Restore: pick zip → confirm “N file(s) will rematch to transactions and notes” → optional overwrite → import. All attachments: **Full file names** toggle, compact summary wells, and Sort all scroll with the list (not pinned). Three full-width split cards (stacked, compact): **Transactions \| Files** (all); **Found \| Transactions \| Total size** (Found number green; Transactions = txns with a file on this phone; size = found bytes only); **Not found \| Transactions** (Not found number amber; Transactions = txns with a missing file). Counts use grouping commas. Tap a card to filter; tap Found / Not found again = all. No chip strip. One row was tried and clipped large counts. Filename stem + extension **pill** at the end (e.g. `receipt` + `JPG`); filename → fullscreen; blue **T-12** / **Account notes · …** → that transaction or notes doorway. After a books-only full restore, records stay linked but bytes are gone — All list + txn/note strips **grey the chip/row + warning mark** and say **File not on this phone** (tap still opens File not found). |
 
 ### 5.4b Full backup — `/settings/full-backup` (ticket **15**)
 
 | Flow | Behavior |
 |------|----------|
-| **Create backup** | Summary (masters + I/E/T + attachments count/size) → Create & share → `.embackup` |
-| **Restore** | Pick file → validate (forward-only schema) → preview → confirm full replace → clear `attachments/` after SQLite commit → success → Home |
+| **Create backup** | Summary (masters + I/E/T/Total on one card row + attachments count/size) → Create & share → `.embackup`. Failed summary load → `LoadErrorState` + Try again (never a leftover spinner). After a successful share (or file written when share is unavailable), if any receipt **files** are on disk, WarningDialog asks to also share the attachments zip. Confirm = one tap of the shared zip runner (same as Attachments → Backup). Not now keeps the books file. Zip failure does not undo the `.embackup`. No offer when zero files are present. |
+| **Restore** | Pick file → validate (forward-only schema + required profile + no broken links) → preview → confirm full replace → write with FKs off (pragma in autocommit) then `PRAGMA foreign_key_check` before commit; orphans / missing profile **ROLLBACK** (ledger unchanged) → clear `attachments/` after SQLite commit → refresh live chrome (PIN status, SMS Helper toggles/inbox, Android card-reminder jobs including statement-generated; same-day statement-horizon memory is reset so restore is not skipped) → **green success screen** (same copy + summary; income wash + green title). Commit failure → **red fail screen** (“Restore failed” / ledger unchanged / Try again back to preview) — no `Alert.alert`. If the backup has attachment **records**, WarningDialog asks to restore the zip now (picker → **confirm N files will rematch** → optional overwrite → rematch). Skip / wrong zip / cancel does **not** undo the ledger. Done still goes Home. Restore still clears `pin_hash` and does not copy a PIN; the lock re-reads status so the keypad / Forgot PIN cannot appear after restore. Replace-or-nothing: a damaged file never installs a broken ledger. Pick/validate errors before confirm stay as notices. |
 | Scope | Transactions, masters, prefs, recurring, SMS keywords + **fingerprints/sync**, **SMS autofill** (settings + observations), attachment **metadata**; excludes PIN, freemium used (recalc), file **bytes**, device_session |
-| Older backups | Missing columns filled from `RESTORE_COLUMN_DEFAULTS` (e.g. SMS `parsing_enabled` / `live_notifications_enabled` → Off; `group_accounts_by_type` → 0) so pre-v21 `.embackup` restores without NOT NULL errors |
-| Format | JSON `.embackup`, `ExpenseManager-backup-YYYY-MM-DD_HH-MM.embackup` |
+| Older backups | Missing columns filled from `RESTORE_COLUMN_DEFAULTS` (e.g. SMS `parsing_enabled` / `live_notifications_enabled` → Off; `group_accounts_by_type` → 0; `accounts.is_archived` → 0; `categories.is_investment` → 0) so pre-archive / pre-v21 `.embackup` restores without NOT NULL errors |
+| Format | JSON `.embackup`, `WM$G-backup-YYYY-MM-DD_HH-MM.embackup` (prefix = `APP_SHORT_NAME`). Older `ExpenseManager-backup-…` files still restore — restore keys off contents, not the file name. |
 
 ### 5.4a Excel hub — `/settings/excel` (ticket **09** + **17** / PRD §14)
 
@@ -712,25 +722,26 @@ Path: Settings → Data → Backup & Restore → Excel.
 
 | Control | Behavior |
 |---------|----------|
-| Header **Download template** | Import-only workbook: Instructions + six master sheets (Icon where schema allows) + **Transactions** (§14.8 headers including optional **Time**); **no** Accounts; **no** export-only columns; creator **Expense Manager**; file `ExpenseManager_import_template.xlsx` |
-| **Import transactions** | → `/settings/excel-import` — sheet **Transactions** only; ignore masters/unknown sheets |
-| **Import masters** | → `/settings/excel-import-masters` — six master sheets; create-missing; Icon on create; Account-wise data rows fail whole import; ≤150/sheet; preview = create counts |
+| Header **Download template** | Import-only workbook: Instructions + six master sheets (Icon where schema allows) + **Transactions** (§14.8 headers including optional **Time**); **no** Accounts; **no** export-only columns; creator **WM$G**; file `ExpenseManager_import_template.xlsx` |
+| **Import transactions** | → `/settings/excel-import` — sheet **Transactions** only; ignore masters/unknown sheets. **Add-only** (new T-ids); same file again **duplicates**. Not a phone migrate — use full backup to replace. |
+| **Import masters** | → `/settings/excel-import-masters` — six master sheets; create-missing; Icon on create; Account-wise data rows fail whole import; ≤150/sheet (hub meta uses the same `MAX_MASTER_SHEET_ROWS` constant); preview = create counts |
 | **Export** | → `/settings/excel-export` — all txs; **Include masters** default **OFF**; when ON: **Accounts** (export-only) + six master sheets + Transactions |
-| Intro copy | Transactions + global masters (not “transactions only”) |
+| Intro copy | Transactions + global masters (not “transactions only”). Import-masters hub meta uses `MAX_MASTER_SHEET_ROWS` (**150**) |
 
 **Prototype (flow only):** `prototype/excel-masters/`. **Samples:** `docs/samples/ExpenseManager-excel-template-v4.21.xlsx` (+ import-ready twin).
 
 #### Import transactions — `/settings/excel-import`
 
-**Chrome:** shared `ui/excel/excelImportWizardShared.tsx` (pick / errors / step dots); this screen owns validate/commit/preview/success.
+**Chrome:** shared `ui/excel/excelImportWizardShared.tsx` (pick / errors / step dots); this screen owns validate/commit/preview/success. Corners use official `radii` only (`card` heroes, `sm` interiors, `pill` success circle). Type uses `fontSize` keys only (no 9 / 32 / 36 / 40). Drop / file glyphs are `fontSize.emoji`. Action-well icons are `iconSize.empty`; file X is `iconSize.close`; card › is `iconSize.chevron`.
 
 | Step | Behavior |
 |------|----------|
-| Pick | System document picker (`.xlsx`); rules list; **Validate file** (no DB write) |
+| Pick | System document picker (`.xlsx`); rules list; **Validate file** (no DB write). Amount text may include a currency symbol / spaces; commas are stripped; numeric cells unchanged |
 | Validating | Spinner; ExcelJS load + `validateImport` |
-| Errors | All-or-nothing; count + up to 5 examples (Excel row + **column name** + message); re-pick |
-| Preview | Grand I/E/T; metadata; full virtualized list (Global Transactions chrome); day E/I/T counts |
-| Confirm | `commitImport` in one SQLite transaction; new `T-######`; status `excel_import`; optional **Time** → `transaction_time` (`HH:mm` or null); **Linked Transaction Id** — single `T-######` sets child→parent link; comma/semicolon lists with **multiple** ids (parent export rows) import with no link |
+| Errors | All-or-nothing; count + up to 5 examples (Excel row + **column name** + message); re-pick. **Red** expense wash so the blocked file reads at a glance |
+| Preview | Grand I/E/T; metadata; full virtualized list (Global Transactions chrome); day Exp/Inv/Inc/Trf counts (zeros omitted; mixed days add `·` total) |
+| Confirm | `commitImport` in one SQLite transaction; new `T-######`; status `excel_import`; optional **Time** → `transaction_time` (`HH:mm` or null); **Linked Transaction Id** — single `T-######` links to an existing device T-id, else to a **Transaction Id** on another row in this sheet (export); file T-id is never stored as the new display id; comma/semicolon lists with **multiple** ids (parent export rows) import with no link |
+| Success / fail | **Green** success screen (same copy + check + stats). Commit throw → **red** “Import failed” / nothing saved / Try again back to preview. Pick/open errors stay notices |
 | Cap | ≤1000 data rows; freemium stub unlimited until ticket 12 |
 
 #### Import masters — `/settings/excel-import-masters`
@@ -741,19 +752,21 @@ Path: Settings → Data → Backup & Restore → Excel.
 |------|----------|
 | Pick | Same picker; master-sheet rules; Transactions ignored |
 | Validate | `rawMasterSheetsFromWorkbook` + `validateMastersImport` (no writes) |
-| Errors | Block entire masters import; examples with row + column |
+| Errors | Block entire masters import; examples with row + column. **Red** expense wash |
 | Preview | Create counts per type + skipped / collapsed metadata |
-| Confirm | `commitMastersImport` create-missing only; Icon on create; freemium does not count master creates |
+| Confirm | `commitMastersImport` create-missing only in **one SQLite transaction**; mid-fail rolls back all creates from that import; Icon on create; freemium does not count master creates |
+| Success / fail | **Green** “Masters imported” screen (same copy). Commit throw → **red** “Import failed” / nothing saved / Try again |
 
 #### Export summary — `/settings/excel-export`
 
 | Control | Behavior |
 |---------|----------|
-| Display only | Grand I/E/T + per-account I/E/T |
+| Display only | Grand I/E/T/Total on one card row + per-account I/E/T |
 | File name | `all_transactions_export_YYYY-MM-DD_HH-MM.xlsx` — 24h stamp |
 | Export & share | ExcelJS → system share |
 | Data columns | PRD §14.4.1 (Transaction Id, Time, running balances, Tags `a, b`, Linked Transaction Id child→parent + parent→children `a, b`, Cashback Amount, SMS Text, Attachments, Attachment Size MB 2dp, Created/Updated, …) |
-| Include masters | Default **off**; when on: **Accounts** sheet (name, type, icon, opening, as-of, current balance, card fields, archived) + global master sheets + Icon; Account-wise empty + tip; template unchanged (no Accounts) |
+| Include masters | Default **off**; when on: **Accounts** sheet (name, type, icon, opening, as-of, current balance, card fields, archived) + global master sheets + Icon; Account-wise empty + tip; template unchanged (no Accounts). **0 transactions + Include masters ON** still shares (lists only). **0 + OFF** stays empty state. |
+| Load failure | `LoadErrorState` + Try again (`excelExportPaint` — never paint a failed load as “No transactions yet”). Refresh fail with already-loaded rows keeps the summary. |
 
 **Module:** `importExport/excel` — `validateImport` / `commitImport` · `validateMastersImport` / `commitMastersImport` · `buildExportWorkbook` · template. Stack: ExcelJS + Zod + expo-document-picker / sharing.
 
@@ -791,7 +804,7 @@ Path: Settings → Data → Backup & Restore → Excel.
 
 **Default:** `DD-MM-YYYY`.  
 **Storage:** profile only; **never** rewrites ledger ISO dates.  
-**Load failure:** error + **Retry**. **Save failure:** reverts selection + error text.
+**Load failure:** `LoadErrorState` + **Try again**. **Save failure:** reverts selection + error text.
 
 ---
 
@@ -808,7 +821,7 @@ Path: Settings → Data → Backup & Restore → Excel.
 **Default:** `indian`.  
 **Effect:** AmountField, MoneyText, calculator commit, account forms, Home.  
 **Storage:** still integer **paise** minor units. Profile key remains `integer` for schema compatibility.  
-**Load failure:** error + **Retry**. **Save failure:** roll back selection + error text.
+**Load failure:** `LoadErrorState` + **Try again**. **Save failure:** roll back selection + error text.
 
 ---
 
@@ -818,15 +831,17 @@ Manage list (flat, global order = Home order).
 
 | Action | Behavior |
 |--------|----------|
-| A→Z / Z→A | By account **name** — same plan → paint → dense `reorderAccounts` path as other manage lists |
-| Drag | Optimistic paint + persist `accounts.sort_order` |
+| A→Z / Z→A | Live accounts only — by account **name** — same plan → paint → dense `reorderAccounts` path as other manage lists |
+| Drag | Live accounts only. Optimistic paint + persist `accounts.sort_order` |
 | + | → `/accounts/new` |
-| Empty | EmptyState → Add account |
+| Empty | EmptyState → Add account (only after a **successful** load with no live **or** archived accounts) |
+| Load failure | `LoadErrorState` + Try again when there are no rows (`accountsSettingsPaint` — never paint a failed load as empty). Refresh fail with rows keeps the list + inline error. |
 | Tap name/type | → `/accounts/{id}/edit` |
-| Tap metrics (Start / Opening / Last / Current) | → `/accounts/{id}/ledger` |
+| Tap metrics (Start / Opening / Last / Current) | → `/accounts/{id}/ledger` (archived rows: whole card → Edit) |
+| Archive | Dashed **Show archive · N** field at the end (same chrome as Analysis **View all categories**). Tap a card → Edit account (unarchive / delete). |
 
-**Row content:** Type (uppercase) · Name · Start date + Opening · Last txn / Current balance.  
-Current balance = domain running balance via `listAccountCurrentBalances`.  
+**Row content:** Type (uppercase) · Name · Start date + Opening · Last txn / Current balance. Last txn **title** uses the same purple relative-day hint as Home (`LastTxnMetricTitle` — `Last txn (3 days ago)`). Last txn **date** uses the Home weekday policy (`05-Aug-2026 · Tue`); Start date stays compact (no weekday).  
+Opening and Current use signed `+/−` (`stockBalanceAmountDisplay`). Current = domain running balance via `listAccountCurrentBalances`.  
 Emoji: account icon or type default via `EmojiIcon` / `resolveAccountEmoji`.
 
 ---
@@ -838,10 +853,11 @@ Form: `AccountForm` (see §6). Footer: Cancel · Save (no Delete).
 
 | Case | Behavior |
 |------|----------|
+| Types / profile fail | Spinner, then `LoadErrorState` + Try again (never an empty type list) |
 | Save OK | Create in SQLite; navigate back |
 | Validation fail | Inline error (Zod / domain messages) |
 | Duplicate name | Error (unique per user, case-insensitive) |
-| Cancel | Back without save |
+| Cancel | Same as Back: dirty → **Discard changes?** (Keep editing / Discard) |
 
 Default type: first type in list order (usually Bank after seed).
 
@@ -850,7 +866,8 @@ Default type: first type in list order (usually Bank after seed).
 ### 5.9 Edit account — `/accounts/{id}/edit`
 
 Stack title: **Edit account**.  
-Footer: Cancel · **Delete** · Save.
+Footer: Cancel · **Delete** · Save.  
+**Archived** switch (edit only). Save after flipping it confirms both ways: archive keeps history, hides pickers / Home live stack, and **pauses** recurring templates on that account; unarchive restores the pot and **leaves templates paused**. New account cannot start archived. `listAccounts` stays live-only; `listAccountsIncludingArchived` feeds Home / Settings Archive / search hide-filter. Create/update transaction and Excel import refuse archived accounts. Ledger `+` / SMS / transaction Edit+Copy hide when the pot (or either transfer leg) is archived.
 
 #### Delete (PRD §9.4 two warnings)
 
@@ -914,7 +931,8 @@ Impact uses `getAccountDeleteImpact` (txn + transfer counts). Counts become non-
 | Wallet | false | No |
 | Credit card | true | No |
 
-User may add custom types (optionally card-flagged).
+User may add custom types (optionally card-flagged).  
+**Empty:** shared `EmptyState` + **Add account type** (system seeds mean this is rare). Search miss = **No matches**.
 
 ---
 
@@ -928,7 +946,8 @@ User may add custom types (optionally card-flagged).
 | Expense | Expense only |
 | Income | Income only |
 
-A→Z / drag / create respect current filter for list + sort scope.
+A→Z / drag / create respect current filter for list + sort scope.  
+**Empty:** shared `EmptyState` + **Add category** (system Others usually keep the list from being empty). Search miss = **No matches**.
 
 | Filter | A→Z partition |
 |--------|----------------|
@@ -990,13 +1009,15 @@ Opens `/settings/subcategories?categoryId={id}` (scrolls/highlights that parent 
 
 CRUD: name + optional emoji (icon normalize at storage write). Parent can be changed in edit modal (SelectField of valid parents; same-kind only on edit).  
 Delete → nulls `transactions.subcategory_id` when txs exist (count shown).  
-Add: **+** on each category box header (toolbar Add hidden).
+Add: **+** on each category box header (toolbar Add hidden).  
+**No custom categories:** shared `EmptyState` + **Add category** (opens Categories). Search miss = **No matches**. A category box with no subs still uses the quiet in-box line (that box already has +).
 
 ---
 
 ### 5.13 Payment modes — `/settings/payment-modes`
 
-**Implementation:** thin route → `SimpleMasterManageScreen` + `paymentModesManageConfig` (shared with tags/payees). Storage via `simpleMasters` path.
+**Implementation:** thin route → `SimpleMasterManageScreen` + `paymentModesManageConfig` (shared with tags/payees). Storage via `simpleMasters` path.  
+**Empty:** shared `EmptyState` + **Add payment mode** (seeded modes mean this is rare).
 
 | Field | Rules |
 |-------|--------|
@@ -1021,8 +1042,8 @@ UPI 📱 · Card 💳 · Net banking 🏦 · Cash 💵 · Wallet 👛.
 |-------|--------|
 | Name | Required; unique global |
 
-**Delete:** clears `transaction_tags` links (count shown).  
-**Seed:** empty list (user creates).  
+**Delete:** clears `transaction_tags` and `recurring_template_tags` links (combined count shown).  
+**Seed:** empty list (user creates). Empty screen = shared `EmptyState` + **Add tag**.  
 **No icon.**
 
 ---
@@ -1031,7 +1052,7 @@ UPI 📱 · Card 💳 · Net banking 🏦 · Cash 💵 · Wallet 👛.
 
 **Implementation:** `SimpleMasterManageScreen` + `payeesManageConfig`. Name + optional emoji.  
 **Delete:** clears `payee_id` on txs.  
-**Seed:** empty.
+**Seed:** empty. Empty screen = shared `EmptyState` + **Add payee**.
 
 ---
 
@@ -1045,7 +1066,7 @@ Per-account transaction list with **domain-computed** running balance per line (
 | Mode | Entry | Load |
 |------|--------|------|
 | **By month** (default) | Month list first (not auto-open current month) | Full month when opened |
-| **Recent** | Switch control on screen | First **100** newest; **Load more** adds +100; **no page numbers** |
+| **Recent** | Switch control on screen | First **50** newest; dashed **Load next 50** field adds +50; **no page numbers** |
 
 Switch: **By month | Recent** chips under the account header.
 
@@ -1053,18 +1074,18 @@ Switch: **By month | Recent** chips under the account header.
 
 | Place | Content |
 |-------|---------|
-| Top | Account name + **current balance**; **+ Add** → new txn with `accountId` |
+| Top | Account name + **Bal on {last txn date}** (`accentPurple`) + **signed** amount (`+/−`, `formatSignedMoneyMinor`) in a **polarity pill** (`MoneyPolarityPill`, same green/red wash as day-header Net). Shared `AccountBalanceStack` on months hub, month list, Recent, card statement. **+ Add** → new txn with `accountId` |
 | Nav title | Account name (month list) · month label (`MMMM yyyy`) · “Recent” |
 | Search | Header **search** icon → `/transactions/search?accountId=` (account pre-selected) |
 | **Recent only** | **Date range** of all **currently loaded** rows (min–max `transaction_date`, profile date format). **No** period Exp/Inc/Xfer/NET on Recent header |
-| Month detail | Day headers show Net; month hub stack is Exp / Inv / Inc / Trf / Net (+ counts) |
-| Month list row | Month label + **Exp / Inv / Inc / Trf / Net** with **count next to each amount**; **NET count = all txs in month** |
+| Month detail | Day headers show **signed** Net (`+` inflow / `−` outflow, same as month-hub Net); month hub stack is Exp / Inv / Inc / Trf / Net (+ counts) |
+| Month list row | Month label + **signed closing balance** (`stockBalanceAmountDisplay`, same `+/−` as header Bal) + **Exp / Inv / Inc / Trf / Net** with **count next to each amount**; period amounts are **signed cash-flow** (`+` inflow / `−` outflow, same as Home / account cards); **NET count = all txs in month** |
 
 #### Totals math (T1)
 
 - Domain: `domain/money/ledgerPeriodStats.ts` — sums **signed account `deltaMinor`** by type; **Inv** = expense + live category `is_investment` (same `classifyReportingFlow` as Home/Analysis); lifestyle **Exp** excludes those.
 - **Expense / Investment / Income / Transfer(net) / NET**; NET = sum of all deltas in the window; NET count = all txs.
-- **Day headers** (month + Recent): date **same row** as Exp/Inc/Xfer/NET + counts.
+- **Day headers** (month + Recent + Global Transactions): date **same row** as signed **Net** (`ledgerDayHeaderNetDisplay`) + count.
 - **Recent day totals (D3):** always from **full calendar day** in account history (not only loaded rows). List may show a subset of that day until Load more.
 
 #### Sort / display
@@ -1093,25 +1114,29 @@ Switch: **By month | Recent** chips under the account header.
 | L/R pad | `layout.screenHorizontalPadding` (12) |
 | Mode switch | Full-width **segmented** control (By month / Recent) |
 | Account name | Omitted in body when stack title already is the account (month list); shown when title is month/Recent |
-| Day header | Date **pill** + **inline** E/I/X/N totals (same row, shrinks with `adjustsFontSizeToFit`) |
+| Day header | Date **pill** + **inline signed Net** (`Net +₹… (n)` / `Net -₹… (n)`, same row) |
 | Month list | Compact surface cards; 4 equal-width Exp/Inc/Xfer/NET cells; chevron |
 | Totals component | `LedgerPeriodTotalsRow` — `default` / `compact` grid, or `inline` for days |
+| Months-hub Recent | `HeaderIconButton` `time-outline` — same 40px ring as Add / Search |
 
 Tap row → `/transactions/{id}/edit`.  
 Empty → EmptyState → Add transaction.  
+Load failure (hub / month / Recent / statement) → `LoadErrorState` + Try again.  
 Transfer rows appear on **both** account ledgers with opposite signed deltas + each side’s counterparty name.
 
 ---
 
 ### 5.17 New transaction — `/transactions/new`
 
-Stack title: **New transaction**. Optional `?accountId=` preselects account.
+Stack title: **New transaction**. Optional `?accountId=` preselects account. Copy from a detail page uses `?copyFrom={sourceId}` (seed only — Save creates a **new** row).
 
 Form: `TransactionForm` — see §6a. Footer: Cancel · Save.
 
 | Case | Behavior |
 |------|----------|
-| Save OK | SQLite create + T-id allocate; navigate back |
+| Save OK (blank / SMS / catch-up) | SQLite create + T-id allocate; navigate back |
+| Save OK (copy) | Same create; **replace** New with `/transactions/{newId}` — do not pop back to the source detail |
+| Cancel (copy) | Back to the source detail (nothing saved) |
 | Validation fail | WarningDialog notice (matrix / amounts / accounts) |
 | Save fail | Notice; stay on form |
 
@@ -1169,22 +1194,22 @@ Stack title: **Edit transaction**. Footer: Cancel · **Delete** · Save.
 | Parse | Same rules as inbox (`parseSmsMessage`) — honour cancelled/added |
 | Skip | No tray alert; watermark may still advance |
 | Candidate + amount | Prepend to `candidates` state; `scheduleNotificationAsync` |
-| Title | Signed amount only |
-| Body | Amount · account · **date/time from profile display prefs (12h → AM/PM)** + cautions + full SMS |
-| Icon | Small tray icon: white `$` ring silhouette on transparent, tinted `#00B4FF` (no large icon on the right) |
+| Title | Signed amount only — same `amountDisplayFormat` as inbox cards |
+| Body | Amount · account · **date/time from profile display prefs (12h → AM/PM)** + cautions + full SMS. Amount grouping matches the inbox card. |
+| Icon | **Small** (status bar): white `$` ring silhouette, tinted `#00B4FF`. **Large** (shade card left avatar): full-colour app logo (`notification_large_icon` from `assets/images/icon.png`). Icons are **native APK resources** — Metro reload never updates them; rebuild + reinstall required. |
 | Channel | `sms-candidates` / Bank SMS / HIGH |
-| Tap | `addSmsNotificationResponseListener` → `/transactions/new?smsFingerprint=` |
+| Tap | Live listener **and** `consumeColdStartSmsNotificationTap` (last response that launched the app) → `/transactions/new?smsFingerprint=`. Add form waits for inbox rebuild (`inboxReady`) before “SMS candidate not found”. |
 | Background | Headless `SmsLiveTask`: plugin writes `SmsLiveReceiver.kt` + `SmsLiveTaskService.kt` under `android/.../sms/` on prebuild (`android/` is gitignored). Missing those classes → SMS_RECEIVED cannot start the tray path. Verify with `npm run verify:android-sms`. |
 | Live toggle | Turning **Live notifications** On runs `ensureSmsNotificationSetup` first (POST_NOTIFICATIONS + Bank SMS channel). If permission denied, Live stays Off. |
 | Dedupe | Session fingerprint/body sets — only after permission/channel succeed (denied permission must not permanently silence that SMS). |
 
-**Dismiss vs Cancel (locked behaviour):**
+**Dismiss vs tray Clear (locked behaviour):**
 
 | Action | Effect |
 |--------|--------|
 | Swipe / **Clear all** in Android shade | Removes notification UI only; candidate **stays** pending |
 | Later SMS | Posts **new** notification only — does **not** re-show cleared alerts |
-| **Cancel** on inbox card | `sms_fingerprint_state.cancelled` — hidden until Full Rescan |
+| **Dismiss** on inbox card | `sms_fingerprint_state.cancelled` — hidden until **Hard refresh** (dismissed SMS will be shown again) |
 
 **When live does not run:** app killed (catch-up on open); skip/OTP; no amount (no notify, may still list); cancelled/added fingerprint.
 
@@ -1193,25 +1218,29 @@ Stack title: **Edit transaction**. Footer: Cancel · **Delete** · Save.
 | Element | Behaviour |
 |---------|-----------|
 | Scope | No `accountId` → all candidates; `?accountId=` → §6.6 account filter (`matchesAccountInboxScope`) |
-| Header | Title + count; subtitle scope; actions: **Cancel all** (warning), **Settings** (fade), **Refresh ↻** |
+| Header | Title + count; subtitle scope; actions: **Search** (same type-to-find as Settings masters), **Dismiss all** (warning), **Settings** (fade), **Refresh ↻** |
+| Search | Header search icon opens the same **Search…** box (`ManageListSearchField` + `matchesSearchQuery`). Matches SMS body, linked account name, expense/income, and date. Miss → **No matches**. Query is not in the URL. Dismiss all still applies to every pending row in scope, not only the visible hits. No date filter / load more. |
 | Callout | Removed from list header — refresh guidance is in ↻ dialog (§7.2.1) only |
 | List | `LedgerDaySectionList` + `SmsInboxCandidateRow` / `SmsCandidateCard` |
-| Card | Tap expand → full SMS + `[SMS Rcvd: …]` (`formatSmsTimestamp`, display prefs) |
-| Footer | **Cancel** (warning) · **Add transaction** (success); long-press Add → transfer |
+| Card | Tap expand → full SMS + `[SMS Rcvd: …]` (`formatSmsTimestamp`, display prefs). Date on the card is parsed from the SMS text when a date is found (`In message`); otherwise the phone arrival day (`Arrived`). Amber **N days far received vs parsed** when that parsed date is more than one calendar day from arrival (or more than 24 hours when the SMS also has a time). Copy: `formatMessageDateFarLabel`. |
+| Footer | **Dismiss** (warning) · **Add transaction** (success); long-press Add → transfer. Hard refresh copy: dismissed SMS will be shown again (`smsRescanCopy`). |
 | Refresh ↻ | `SmsFullRescanDialog` — bullets, orange callout, last sync, visibility colours (green=shown, red=hidden) |
 | Pull-to-refresh | **Not shipped** |
-| Empty | Permission callout or `EmptyState` |
+| Empty | Shared `EmptyState` (`smsInboxEmptyPaint`). No candidates → **Scan inbox** (same Soft/Hard chooser as header ↻). Denied / unavailable → **Open settings** (not the settings permission strip). Parsing off and scanning have no button. |
 
 #### 5.20.4 Settings — `/settings/sms-helper`
 
 | Section | Content |
 |---------|---------|
-| **Header permissions** | Top-right icon (`SmsHelperPermissionsHeaderButton`) — purple `!` when incomplete. Opens in-screen dialog (not `headerRight` Modal — Fabric crash risk). Three rows: **SMS read**, **Notifications**, **Battery unrestricted**. Grant / Open settings. Battery “granted” is soft AsyncStorage reviewed flag (no PowerManager native check). Hook: `useSmsHelperPermissionsChrome`. |
-| Permission callout | `SmsPermissionCallout` — granted / denied badge (inbox/settings body; unchanged by header chrome) |
+| **In-app SMS ask** | First grant: `SmsPermissionAskDialog` — “**WM$G** reads bank SMS… Messages stay on your phone.” (`APP_SHORT_NAME`) |
+| **Header permissions** | Top-right `HeaderIconButton` (`SmsHelperPermissionsHeaderButton`) — purple `!` when incomplete. Opens in-screen dialog (not `headerRight` Modal — Fabric crash risk). Three rows: **SMS read**, **Notifications**, **Battery unrestricted**. Grant / Open settings. Battery “granted” is soft AsyncStorage reviewed flag (no PowerManager native check). Hook: `useSmsHelperPermissionsChrome`. |
+| Permission callout | `SmsPermissionCallout` — granted / denied badge on **SMS Helper settings only**. Inbox denied uses `EmptyState` + **Open settings**. **Grant permission** / **Open settings** here are 48px `Button` (success / warning), same as the header permissions dialog. |
 | Global keywords | Expense, income, skip, currency, merchant, balance, exclude account numbers (`SmsKeywordSection`) |
 | Account keywords | Per-account chips (`SmsAccountKeywordEditor`) |
 | Date formats | Supported patterns info (`SmsDateFormatsSection`) |
-| Full Rescan | One tap — no extra confirm (clears cancelled + rebuild) |
+| Soft / Hard refresh | Compact `SmsHelperAction` (2-line labels). Grant / Open / Relearn / Clear use 48px `Button`. |
+
+**Amount parse** (`extractAmountMinor`): use the **first** currency chip in the SMS (`INR`, `₹`, `Rs`, …). Scan ±24 chars around **that helper only**. Pick the **closest** full number. Equal distance → prefer the amount **after** the helper (typical `INR 42,000.00`, not `A/c no. 0111074`). Later chips (Avl Bal / limit) are ignored. No window hit → largest number only if a currency marker exists somewhere.
 
 #### 5.20.5 Transaction form (SMS path)
 
@@ -1247,6 +1276,7 @@ Schema v14+ (`storage/local/schema.ts`). Fingerprints: `dev:{android_id}` or `ha
 | Notifications | `ui/sms/notifications.ts` |
 | OS permissions chrome | `ui/sms/useSmsHelperPermissionsChrome.tsx`, `smsOsPermissions.ts`, `SmsHelperPermissionsHeaderButton.tsx` |
 | Inbox screen | `app/sms-inbox.tsx` |
+| Inbox empty chrome | `ui/sms/smsInboxEmptyPaint.ts` |
 | Rescan copy | `ui/sms/smsRescanCopy.ts` |
 | Android capture | `capture/android/smsInbox.ts`, `smsListener.ts`, `enrichLiveSms.ts` |
 | Permissions plugin | `plugins/withAndroidSmsPermissions.js` (also writes `SmsLiveReceiver` / `SmsLiveTaskService` Kotlin on prebuild) |
@@ -1269,8 +1299,9 @@ Used by New + Edit account.
 | **As-of date** | Yes | DateField | Defaults to **today** on new |
 | **Credit limit** | Card only | AmountField → calculator (optional) | Cleared if type not card |
 | **Billing cycle day** | Card only | 1–31 number | Live helper: statement period text |
-| **Payment grace period** | Card only | 1–45 days after statement | Live helper: example due date |
+| **Payment grace period** | Card only | 1–45 days after statement | Live helper: example due date in your Settings date format (`15-03-2026 → 04-04-2026`, not a fixed `15 Mar 2026`) |
 | **Icon** | Yes | `EmojiIconField` | Red × clears; type-default used on lists when empty |
+| **Archived** | Edit only | Toggle | Confirm on Save when the flag changed. Hide from pickers / Home live stack. History stays. |
 
 #### Card-kind detection
 
@@ -1302,7 +1333,7 @@ Used by **New + Edit** transaction (one form — no layout fork). **Detail** mir
 | Field | Expense | Income | Transfer | Notes |
 |-------|---------|--------|----------|-------|
 | **Type chips** | Expense / Income / Transfer | | | **Above hero**; fixed position; clears category when type family changes |
-| **Hero · Amount** | Calculator (signed OK) | Calculator (signed OK) | Calculator **> 0** on save | Single compact row title+value+calc; full-row opens calculator |
+| **Hero · Amount** | Calculator (signed OK) | Calculator (signed OK) | Calculator **> 0** on save | Single compact row title+value+calc; value is `fontSize['4xl']` (24). Full-row opens calculator (`5xl` result, same as Settings format preview) |
 | **Hero · Date \| Time** | DateField + TimeField sheets | same | same | Side by side (date ~1.45 flex); icon + value same row; ISO storage; closed display via `formatIsoForDisplay` (profile format + ` · Day`) |
 | **Hero · Account** | Required (outflow) | Required (inflow) | Required (outflow) | Emoji + name wrap; chevron Add/Edit; gear → Settings Accounts; full-row opens picker. When **Group accounts by type** is on, sheet shows simple type section headers (Settings type order; accounts in Settings list order within type). Search flattens matches. Same helper: `buildAccountSelectOptions` (forms, recurring, analysis account chip). |
 | **Hero · To account** | — | — | Required (inflow) | Same chrome as Account; transfer only; To list excludes From; same type grouping when preference on |
@@ -1314,8 +1345,8 @@ Used by **New + Edit** transaction (one form — no layout fork). **Detail** mir
 | **Body · Payee** | Optional | Optional | Optional | Dynamic label (Payee / Payer / …); gear → payees |
 | **Body · Tags** | MultiSelectPillRow chips | same | same | Dashed **Add** chip → multi-select sheet only; gear → tags |
 | **Body · Cashback %** | Optional SelectField | Optional SelectField | **Hidden** | Dropdown from cashback master rates; signed amount may appear in value label; gear → rates |
-| **Body · Link** | Add: **Link transaction** CTA when unlinked; else value field | Same | Same | Detail/Edit always value field; search `mode=link` |
-| **Body · Attachments** | Strip + Attach | Strip + Attach | Strip + Attach | Same group as cashback/link; up to 5 files |
+| **Body · Link** | Add: **Link transaction** CTA when unlinked; else value field | Same | Same | Detail/Edit always value field; search `mode=link`. Chip amount uses cash-flow sign (`formatTransactionLinkLabel`): spend **−**, refund **+**, transfer unsigned like the all-accounts list. Pass form/primary amount + type — not the already-signed search-row amount. |
+| **Body · Attachments** | Strip + Attach | Strip + Attach | Strip + Attach | Same group as cashback/link; up to 5 files. Missing bytes (books-only restore) grey the chip + warning mark — record stays linked. |
 | **Body · SMS** | Only if attached | same | same | Own group; Remove SMS on Add/Edit; hidden when no body |
 | **Body · Reconciled** | Checkbox | Checkbox | Checkbox | Title line + checkbox only (no value shell); label **Reconciled** |
 
@@ -1410,12 +1441,12 @@ Use this when adding fields or auditing density. Every row must go through a sha
 | Screen / surface | Fields with title above control | Via |
 |------------------|---------------------------------|-----|
 | New / Edit transaction | Hero (Amount, Date, Time, Account, To), Category·Sub / From·To, Remarks, Payment mode, Payee, Tags, Cashback %, Link, Attachments, SMS, Reconciled | `TransactionForm` |
-| Detail transaction | Same field order, read-only | `TransactionDetailView` |
+| Detail transaction | Same field order, read-only; `ViewOnlyHintStrip` | `TransactionDetailView` |
 
 | TransactionForm field | Component | Notes |
 |-----------------------|-----------|--------|
 | Amount (hero) | `TransactionFormHero` + `AmountCalculator` | Compact single-line; full-row → calculator |
-| Date / Time (hero) | `TransactionFormHero` + hidden `DateField` / `TimeField` | Sheets opened via `openRequestId` |
+| Date / Time (hero) | `TransactionFormHero` + hidden `DateField` / `TimeField` | Sheets opened via `openRequestId`. Time wheels (`TimeWheelColumn`): hours/minutes fling and wrap; AM/PM does not. Same `TimeField` on recurring + card reminder. |
 | Account / To (hero) | `TransactionFormHero` + hidden `SelectField` | Gear on Account; chevrons Add/Edit |
 | Category · Subcategory / From · To | `TransactionFormCategoryPair` (txn + recurring) / transfer From·To elsewhere | Body group; wrap values; Subcategory sheet gear → Subcategories deep link |
 | Remarks | `RemarksField` | Own body group; one-line floor, expands with text |
@@ -1547,7 +1578,7 @@ Profile row also has `data_mode` in SQLite after DB init — product path is off
 | Group | Tile | Options available in UI |
 |-------|------|-------------------------|
 | Data | Storage mode | Offline (auto; Online picker hidden today) |
-| Data | Backup & Restore | Excel · Full backup · Attachments |
+| Data | Backup & Restore | Excel Export and Import · Full Backup and Restore · Attachments |
 | Display | Currency / Date / Amount / FY | Editable preference screens |
 | Masters | Scope + 7 lists | Full CRUD + order (see §5.7–5.15); subs nested |
 | Intelligence | Recurring · SMS Helper (Android) | Template CRUD; SMS keywords/rescan |
@@ -1559,7 +1590,8 @@ Day · Week · Month · Current financial year · Custom ≤360 · All time (shi
 
 ### Cards hub status pills
 
-`Due in N days` · `Overdue N days` · `Paid` (from domain `HubLastStatus`)
+Header: `Due in N days` · `Overdue N days` · `Paid` (from domain `HubLastStatus`).  
+Under last statement date: `yesterday` / `N days ago`. Under last due date: `today` / `tomorrow` / `in next N days` / `Overdue N` until settled, then `Paid`.
 
 ### Account type card flag
 

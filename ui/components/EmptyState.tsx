@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { BUTTON_HEIGHT, Button } from '@/ui/components/Button';
 import { MotionView } from '@/ui/motion';
-import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
+import { colors, fonts, fontSize, iconSize, radii, space } from '@/ui/theme/tokens';
 
 type EmptyStateProps = {
   icon?: keyof typeof Ionicons.glyphMap;
@@ -21,30 +21,37 @@ export function EmptyState({
   onAction,
 }: EmptyStateProps) {
   return (
-    <MotionView>
-    <View style={styles.card}>
-      <View style={styles.iconWell}>
-        <Ionicons name={icon} size={28} color={colors.primaryBright} />
-      </View>
-      <Text style={styles.title}>{title}</Text>
-      <Text style={styles.body}>{body}</Text>
-      {actionLabel && onAction ? (
-        // Spacing lives on this wrapper — margin on Button's Pressable style
-        // is easy to lose in style-array merges / parent stretch.
-        <View style={styles.ctaWrap}>
-          <Button
-            label={actionLabel}
-            onPress={onAction}
-            style={styles.cta}
-          />
+    <View style={styles.root}>
+      <MotionView>
+        <View style={styles.card}>
+          <View style={styles.iconWell}>
+            <Ionicons name={icon} size={iconSize.empty} color={colors.primaryBright} />
+          </View>
+          <Text style={styles.title}>{title}</Text>
+          <Text style={styles.body}>{body}</Text>
+          {actionLabel && onAction ? (
+            // Spacing lives on this wrapper — margin on Button's Pressable style
+            // is easy to lose in style-array merges / parent stretch.
+            <View style={styles.ctaWrap}>
+              <Button
+                label={actionLabel}
+                onPress={onAction}
+                style={styles.cta}
+              />
+            </View>
+          ) : null}
         </View>
-      ) : null}
+      </MotionView>
     </View>
-    </MotionView>
   );
 }
 
 const styles = StyleSheet.create({
+  /** Fill the screen column so the CTA is not a shrink-wrapped left-aligned pill. */
+  root: {
+    alignSelf: 'stretch',
+    width: '100%',
+  },
   card: {
     borderRadius: radii.card,
     backgroundColor: colors.surface,

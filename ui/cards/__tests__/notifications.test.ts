@@ -9,6 +9,8 @@ import {
   CARD_PAYMENT_REMINDER_NOTIFICATION_ID,
   CARD_PAYMENT_REMINDER_ROUTE_KEY,
   scheduleCardPaymentReminderDaily,
+  scheduleCardStatementGeneratedOneshot,
+  cardStatementGeneratedId,
 } from '@/ui/cards/notifications';
 
 jest.mock('expo-notifications', () => ({
@@ -16,12 +18,13 @@ jest.mock('expo-notifications', () => ({
   setNotificationChannelAsync: jest.fn(async () => ({})),
   scheduleNotificationAsync: jest.fn(async () => 'id'),
   cancelScheduledNotificationAsync: jest.fn(async () => undefined),
+  getAllScheduledNotificationsAsync: jest.fn(async () => []),
   getLastNotificationResponseAsync: jest.fn(async () => null),
   addNotificationResponseReceivedListener: jest.fn(() => ({
     remove: jest.fn(),
   })),
   AndroidImportance: { HIGH: 4 },
-  SchedulableTriggerInputTypes: { DAILY: 'daily' },
+  SchedulableTriggerInputTypes: { DAILY: 'daily', DATE: 'date' },
 }));
 
 const Notifications = jest.requireMock('expo-notifications') as {
@@ -73,6 +76,26 @@ describe('card payment reminder notifications', () => {
         }),
       }),
     );
+  });
+
+  it('schedules statement-generated at clock + 5 seconds, per card', async () => {
+    await scheduleCardStatementGeneratedOneshot({
+      accountId: 'cc-17',
+      fireIso: '2099-08-18',
+      title: 'Statement generated',
+      body: 'HDFC — new statement ready',
+      hour: 10,
+      minute: 0,
+    });
+    const call = Notifications.scheduleNotificationAsync.mock.calls[0]?.[0] as {
+      identifier: string;
+      trigger: { type: string; date: Date };
+    };
+    expect(call.identifier).toBe(cardStatementGeneratedId('cc-17', '2099-08-18'));
+    expect(call.trigger.type).toBe('date');
+    expect(call.trigger.date.getSeconds()).toBe(5);
+    expect(call.trigger.date.getHours()).toBe(10);
+    expect(call.trigger.date.getMinutes()).toBe(0);
   });
 
   it('no-ops off Android', async () => {

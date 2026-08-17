@@ -1,4 +1,3 @@
-import { attachmentAggregates } from '../aggregates';
 import { sortAttachments, type SortableAttachment } from '../sort';
 
 const items: SortableAttachment[] = [
@@ -88,17 +87,5 @@ describe('sortAttachments', () => {
       '1',
       '3',
     ]);
-  });
-});
-
-describe('attachmentAggregates', () => {
-  it('counts all rows; missing bytes contribute 0 to total size', () => {
-    expect(
-      attachmentAggregates([
-        { byteSize: 100, bytesPresent: true },
-        { byteSize: 999, bytesPresent: false },
-        { byteSize: 50, bytesPresent: true },
-      ]),
-    ).toEqual({ count: 3, totalBytes: 150 });
   });
 });

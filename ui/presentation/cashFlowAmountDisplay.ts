@@ -1,5 +1,6 @@
 /**
- * Period-flow amount text + polarity colour — Home widget, account cards, ledger chrome.
+ * Period-flow + stock-balance amount text + polarity colour — Home widget,
+ * account cards, account month hub, day-header Net, ledger chrome.
  * SSOT for signed (+/− green/red) vs unsigned transfer volume display.
  */
 
@@ -53,6 +54,23 @@ export function signedCashFlowAmountDisplay(
   };
 }
 
+/**
+ * Stock balance (opening / current / closing / Home Balance·Outstanding·Net).
+ * Same +/− + polarity as the ledger header — do not use unsigned
+ * `formatMoneyMinor` on these surfaces.
+ */
+export function stockBalanceAmountDisplay(
+  minor: number,
+  currencySymbol: string,
+  amountDisplayFormat: AmountDisplayFormat,
+): CashFlowAmountDisplay {
+  return signedCashFlowAmountDisplay(
+    minor,
+    currencySymbol,
+    amountDisplayFormat,
+  );
+}
+
 /** Portfolio transfer volume — unsigned amount, transfer brand colour. */
 export function transferVolumeAmountDisplay(
   volumeMinor: number,
@@ -93,5 +111,48 @@ export function homePeriodFlowLineDisplay(
   return {
     text: `${amount.text} (${count})`,
     color: amount.color,
+  };
+}
+
+/**
+ * Account-scoped period cell (month hub Exp / Inv / Inc / Trf / Net).
+ * Always signed +/− — transfer is this account’s delta, not portfolio volume.
+ */
+export function ledgerPeriodFlowLineDisplay(
+  minor: number,
+  count: number,
+  currencySymbol: string,
+  amountDisplayFormat: AmountDisplayFormat,
+): CashFlowAmountDisplay {
+  const amount = signedCashFlowAmountDisplay(
+    minor,
+    currencySymbol,
+    amountDisplayFormat,
+  );
+  return {
+    text: `${amount.text} (${count})`,
+    color: amount.color,
+  };
+}
+
+/**
+ * Day-header Net pill copy — same signed `amt (count)` as month-hub Net.
+ * Example: `Net +₹250.00 (1)`.
+ */
+export function ledgerDayHeaderNetDisplay(
+  netMinor: number,
+  netCount: number,
+  currencySymbol: string,
+  amountDisplayFormat: AmountDisplayFormat,
+): CashFlowAmountDisplay {
+  const line = ledgerPeriodFlowLineDisplay(
+    netMinor,
+    netCount,
+    currencySymbol,
+    amountDisplayFormat,
+  );
+  return {
+    text: `Net ${line.text}`,
+    color: line.color,
   };
 }

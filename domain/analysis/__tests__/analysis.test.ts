@@ -16,11 +16,13 @@ import {
   linesInAnalysisWindow,
 } from '../aggregation';
 import {
+  ANALYSIS_FLOWS,
   ANALYSIS_NONE_SUBCATEGORY_ID,
   analysisDateInRange,
   analysisDateOnly,
   analysisFormToCashflowDisplayMinor,
   analysisLineMatchesFlow,
+  isAnalysisFlow,
   computeTransferTotals,
   emptyAnalysisTotals,
   filterAnalysisLinesForCategoryPeriod,
@@ -49,10 +51,12 @@ function line(overrides: Partial<AnalysisLine> = {}): AnalysisLine {
     accountName: 'HDFC',
     accountIcon: null,
     accountType: 'Bank',
+    accountArchived: false,
     counterAccountId: null,
     counterAccountName: null,
     counterAccountIcon: null,
     counterAccountType: null,
+    counterAccountArchived: false,
     categoryId: 'c1',
     categoryName: 'Food',
     categoryIcon: '🍽',
@@ -181,6 +185,22 @@ describe('computeTransferTotals', () => {
   });
 });
 
+describe('isAnalysisFlow', () => {
+  it('accepts the type-chip allowlist including all', () => {
+    expect(ANALYSIS_FLOWS).toEqual([
+      'all',
+      'expense',
+      'investment',
+      'income',
+      'transfer',
+    ]);
+    expect(isAnalysisFlow('all')).toBe(true);
+    expect(isAnalysisFlow('expense')).toBe(true);
+    expect(isAnalysisFlow('savings')).toBe(false);
+    expect(isAnalysisFlow(undefined)).toBe(false);
+  });
+});
+
 describe('analysisLineMatchesFlow', () => {
   it('classifies expense+flag as investment only', () => {
     expect(
@@ -199,6 +219,18 @@ describe('analysisLineMatchesFlow', () => {
       analysisLineMatchesFlow(
         { type: 'expense', categoryIsInvestment: false },
         'expense',
+      ),
+    ).toBe(true);
+    expect(
+      analysisLineMatchesFlow(
+        { type: 'income', categoryIsInvestment: false },
+        'all',
+      ),
+    ).toBe(true);
+    expect(
+      analysisLineMatchesFlow(
+        { type: 'transfer', categoryIsInvestment: false },
+        'all',
       ),
     ).toBe(true);
   });
@@ -338,6 +370,9 @@ describe('buildCategoryMatrix', () => {
     const inv = buildCategoryMatrix(lines, window, 'investment');
     expect(inv.map((r) => r.categoryName)).toEqual(['SIP']);
     expect(inv[0]!.amounts[0]).toBe(-10_000);
+
+    const all = buildCategoryMatrix(lines, window, 'all');
+    expect(all.map((r) => r.categoryName).sort()).toEqual(['Food', 'SIP']);
   });
 
   it('buckets expense into category rows', () => {
@@ -366,6 +401,37 @@ describe('buildCategoryMatrix', () => {
     const matrix = buildCategoryMatrix(lines, window, 'expense');
     expect(matrix.every((r) => r.categoryName !== 'Salary')).toBe(true);
     expect(matrix.some((r) => r.categoryName === 'Food')).toBe(true);
+  });
+
+  it('all flow includes I/E/Inv categories and drops transfers', () => {
+    const window = buildAnalysisWindow('month');
+    const day = window.periods[0]!.startIso;
+    const lines = [
+      line({
+        type: 'income',
+        amountMinor: 10_000,
+        categoryId: 'c-sal',
+        categoryName: 'Salary',
+        transactionDate: day,
+      }),
+      line({
+        type: 'expense',
+        amountMinor: 500,
+        categoryId: 'c-food',
+        categoryName: 'Food',
+        transactionDate: day,
+      }),
+      line({
+        type: 'transfer',
+        amountMinor: 3_000,
+        categoryId: 'c-wallet',
+        categoryName: 'Wallet',
+        transactionDate: day,
+        transactionId: 'tx3',
+      }),
+    ];
+    const matrix = buildCategoryMatrix(lines, window, 'all');
+    expect(matrix.map((r) => r.categoryName).sort()).toEqual(['Food', 'Salary']);
   });
 
   it('expense flow excludes investment categories; investment flow keeps only them', () => {
@@ -1022,7 +1088,13 @@ describe('buildCalendarDayCells', () => {
     expect(nonEmpty.length).toBe(28);
     expect(
       nonEmpty.every(
-        (c) => c.netMinor === 0 && c.inflowMinor === 0 && c.outflowMinor === 0,
+        (c) =>
+          c.netMinor === 0 &&
+          c.inflowMinor === 0 &&
+          c.outflowMinor === 0 &&
+          c.incomeMinor === 0 &&
+          c.expenseMinor === 0 &&
+          c.investmentMinor === 0,
       ),
     ).toBe(true);
   });
@@ -1032,6 +1104,41 @@ describe('buildCalendarDayCells', () => {
     const cells = buildCalendarDayCells([], 2026, 8, '2026-08-02');
     const leading = cells.slice(0, cells.findIndex((c) => c.day === 1));
     expect(leading.every((c) => c.isEmpty)).toBe(true);
+  });
+
+  it('splits type view buckets: income / expense / investment', () => {
+    const cells = buildCalendarDayCells(
+      [
+        line({
+          type: 'income',
+          amountMinor: 1_16_41_400,
+          transactionDate: '2026-08-06',
+          transactionId: 't-inc',
+        }),
+        line({
+          type: 'expense',
+          amountMinor: 5_84_358,
+          transactionDate: '2026-08-06',
+          transactionId: 't-exp',
+        }),
+        line({
+          type: 'expense',
+          amountMinor: 15_000,
+          categoryIsInvestment: true,
+          transactionDate: '2026-08-06',
+          transactionId: 't-inv',
+        }),
+      ],
+      2026,
+      8,
+      '2026-08-06',
+    );
+    const day = cells.find((c) => c.day === 6);
+    expect(day?.incomeMinor).toBe(1_16_41_400);
+    expect(day?.expenseMinor).toBe(-5_84_358);
+    expect(day?.investmentMinor).toBe(-15_000);
+    expect(day?.inflowMinor).toBe(1_16_41_400);
+    expect(day?.outflowMinor).toBe(5_84_358 + 15_000);
   });
 });
 
@@ -1120,6 +1227,8 @@ describe('buildTopTransactions', () => {
     expect(topExp[0]!.amountMinor).toBe(9000);
     const topXfer = buildTopTransactions(lines, window.periods[0]!, 'transfer', 5);
     expect(topXfer.map((t) => t.transactionId)).toEqual(['t5']);
+    const topAll = buildTopTransactions(lines, window.periods[0]!, 'all', 5);
+    expect(topAll.map((t) => t.transactionId)).toEqual(['t4', 't5', 't2', 't1']);
     // Legacy alias stays expense-only
     const legacy = buildTopSpends(lines, window.periods[0]!, 5);
     expect(legacy[0]!.amountMinor).toBe(9000);

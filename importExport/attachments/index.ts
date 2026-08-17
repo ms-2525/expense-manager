@@ -18,5 +18,21 @@ export {
 } from './exportZip';
 export {
   importAttachmentsZip,
+  planAttachmentsZipImport,
   type AttachmentsZipImportResult,
+  type AttachmentsZipPlanResult,
 } from './importZip';
+export {
+  shouldOfferCreateAttachmentsZip,
+  shouldOfferRestoreAttachmentsZip,
+} from './zipOffer';
+export {
+  pickAndImportAttachmentsZip,
+  type PickAndImportAttachmentsResult,
+} from './pickAndImport';
+export {
+  countPresentAttachmentFiles,
+  exportAndSharePresentAttachments,
+  listPresentAttachmentExportEntries,
+  type ExportAndSharePresentResult,
+} from './exportAndSharePresent';

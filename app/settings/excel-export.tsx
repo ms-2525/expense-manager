@@ -5,7 +5,6 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import {
-  ActivityIndicator,
   ScrollView,
   StyleSheet,
   Text,
@@ -28,9 +27,15 @@ import { useDataMode } from '@/storage/mode/DataModeContext';
 import { Button } from '@/ui/components/Button';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { resolveAccountEmoji } from '@/ui/components/EmojiIcon';
+import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { Toggle } from '@/ui/components/Toggle';
+import {
+  excelExportLoadErrorMessage,
+  excelExportPaint,
+} from '@/ui/excel/excelExportPaint';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
 import { Screen } from '@/ui/components/Screen';
+import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import {
   colors,
   fonts,
@@ -45,6 +50,7 @@ export default function ExcelExportScreen() {
   const { userId } = useDataMode();
   const { showError, showNotice, noticeDialog } = useNoticeDialog();
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [data, setData] = useState<LoadedExportData | null>(null);
   const [fileNamePreview, setFileNamePreview] = useState(buildExportFileName());
@@ -54,6 +60,7 @@ export default function ExcelExportScreen() {
   const load = useCallback(async () => {
     if (!userId) {
       setLoading(false);
+      setError('Profile not ready.');
       return;
     }
     setLoading(true);
@@ -62,12 +69,13 @@ export default function ExcelExportScreen() {
       const loaded = await loadExportData(db, userId);
       setData(loaded);
       setFileNamePreview(buildExportFileName());
+      setError(null);
     } catch (e) {
-      showError('Could not load export', e, 'Please try again.');
+      setError(excelExportLoadErrorMessage(e));
     } finally {
       setLoading(false);
     }
-  }, [userId, showError]);
+  }, [userId]);
 
   useFocusEffect(
     useCallback(() => {
@@ -108,18 +116,39 @@ export default function ExcelExportScreen() {
     }
   }, [data, exporting, includeMasters, showError, showNotice]);
 
-  if (loading) {
+  const paint = excelExportPaint({
+    loading,
+    error,
+    transactionCount: data?.summary.grand.total ?? 0,
+    includeMasters,
+  });
+
+  if (paint === 'loading') {
     return (
       <Screen edges={['bottom', 'left', 'right']}>
         <View style={styles.centered}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <LoadingSpinner />
+        </View>
+      </Screen>
+    );
+  }
+
+  if (paint === 'error') {
+    return (
+      <Screen edges={['bottom', 'left', 'right']}>
+        <View style={styles.centered}>
+          <LoadErrorState
+            title="Could not load export"
+            body={error ?? 'Could not load export.'}
+            onRetry={() => void load()}
+          />
         </View>
       </Screen>
     );
   }
 
   const summary: ExportSummary | null = data?.summary ?? null;
-  const empty = !summary || summary.grand.total === 0;
+  const empty = paint === 'empty';
 
   return (
     <Screen edges={['bottom', 'left', 'right']}>
@@ -173,7 +202,7 @@ export default function ExcelExportScreen() {
         {empty ? (
           <EmptyState
             title="No transactions yet"
-            body="Add or import transactions before exporting."
+            body="Turn on Include masters to export accounts and lists, or add transactions first."
           />
         ) : (
           <>
@@ -260,6 +289,7 @@ function CountGrid({
       <CountCell n={grand.expense} label="Expense" tone="exp" />
       <CountCell n={grand.income} label="Income" tone="inc" />
       <CountCell n={grand.transfer} label="Transfer" tone="xfer" />
+      <CountCell n={grand.total} label="Total" />
     </View>
   );
 }
@@ -271,7 +301,7 @@ function CountCell({
 }: {
   n: number;
   label: string;
-  tone: 'exp' | 'inc' | 'xfer';
+  tone?: 'exp' | 'inc' | 'xfer';
 }) {
   return (
     <View style={styles.countCell}>
@@ -388,14 +418,14 @@ const styles = StyleSheet.create({
   filenameBox: {
     marginTop: space[12],
     padding: space[10],
-    borderRadius: 10,
+    borderRadius: radii.sm,
     backgroundColor: 'rgba(0,0,0,0.22)',
     borderWidth: 1,
     borderColor: colors.strokeStrong,
   },
   filenameLabel: {
     fontFamily: fonts.bold,
-    fontSize: fontSize['2xs'] ?? 10,
+    fontSize: fontSize['2xs'],
     letterSpacing: 0.5,
     textTransform: 'uppercase',
     color: colors.textMuted,
@@ -430,13 +460,13 @@ const styles = StyleSheet.create({
   },
   countN: {
     fontFamily: fonts.bold,
-    fontSize: 20,
+    fontSize: fontSize['2xl'],
     letterSpacing: -0.5,
     color: colors.textPrimary,
   },
   countL: {
     fontFamily: fonts.bold,
-    fontSize: 10,
+    fontSize: fontSize.xs,
     letterSpacing: 0.4,
     textTransform: 'uppercase',
     color: colors.textMuted,
@@ -470,14 +500,14 @@ const styles = StyleSheet.create({
   acctEmoji: {
     width: 40,
     height: 40,
-    borderRadius: 12,
+    borderRadius: radii.sm,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'rgba(255,255,255,0.05)',
     borderWidth: 1,
     borderColor: colors.stroke,
   },
-  acctEmojiText: { fontSize: 20 },
+  acctEmojiText: { fontSize: fontSize.emoji },
   acctNameCol: { flex: 1, minWidth: 0 },
   acctName: {
     fontFamily: fonts.bold,
@@ -493,12 +523,12 @@ const styles = StyleSheet.create({
   acctTotal: { alignItems: 'flex-end' },
   acctTotalN: {
     fontFamily: fonts.bold,
-    fontSize: 18,
+    fontSize: fontSize.xl,
     color: colors.textPrimary,
   },
   acctTotalL: {
     fontFamily: fonts.bold,
-    fontSize: 9,
+    fontSize: fontSize.xs,
     letterSpacing: 0.4,
     textTransform: 'uppercase',
     color: colors.textMuted,
@@ -511,7 +541,7 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 8,
     paddingHorizontal: 6,
-    borderRadius: 10,
+    borderRadius: radii.sm,
     backgroundColor: 'rgba(0,0,0,0.18)',
     borderWidth: 1,
     borderColor: colors.stroke,
@@ -519,13 +549,13 @@ const styles = StyleSheet.create({
   },
   ietN: {
     fontFamily: fonts.bold,
-    fontSize: 15,
+    fontSize: fontSize.body,
     fontVariant: ['tabular-nums'],
     color: colors.textPrimary,
   },
   ietL: {
     fontFamily: fonts.bold,
-    fontSize: 9,
+    fontSize: fontSize.xs,
     letterSpacing: 0.4,
     textTransform: 'uppercase',
     color: colors.textMuted,

@@ -12,8 +12,8 @@ import {
   type AttachmentDraftItem,
   type PlanTier,
 } from '@/domain/attachments';
-import { absoluteAttachmentUri } from '@/storage/local/attachments';
 import { discardAttachmentDraftTemps } from '@/storage/local/commitAttachmentDraft';
+import { toAttachmentDraftItems } from '@/ui/attachments/toAttachmentDraftItems';
 import { AttachSourceSheet } from '@/ui/attachments/AttachSourceSheet';
 import { AttachmentStrip } from '@/ui/attachments/AttachmentStrip';
 import {
@@ -160,7 +160,7 @@ export function AttachmentFormSection({
   );
 }
 
-/** Map stored attachment rows into draft items for Edit. */
+/** Map stored attachment rows into draft items for Edit (includes disk presence). */
 export function draftItemsFromStored(
   rows: {
     id: string;
@@ -169,16 +169,8 @@ export function draftItemsFromStored(
     byteSize: number;
     storageKey: string;
   }[],
-): AttachmentDraftItem[] {
-  return rows.map((row) => ({
-    id: row.id,
-    originalFilename: row.originalFilename,
-    contentType: row.contentType,
-    byteSize: row.byteSize,
-    localUri: absoluteAttachmentUri(row.storageKey),
-    origin: 'existing' as const,
-    pendingRemove: false,
-  }));
+) {
+  return toAttachmentDraftItems(rows);
 }
 
 const styles = StyleSheet.create({

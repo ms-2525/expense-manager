@@ -41,6 +41,11 @@ type FilterChipStripProps = {
   style?: StyleProp<ViewStyle>;
   /** Extra style on the horizontal content row. */
   contentContainerStyle?: StyleProp<ViewStyle>;
+  /**
+   * Sit in the remaining width of a row (e.g. Home **Accounts:** + chips).
+   * Cards / Settings keep the default full-width strip.
+   */
+  fill?: boolean;
 };
 
 type ChipToneColors = {
@@ -58,10 +63,10 @@ type ChipToneColors = {
 
 const TONES: Record<FilterChipTone, ChipToneColors> = {
   blue: {
-    border: 'rgba(61, 139, 255, 0.4)',
+    border: 'rgba(28, 108, 255, 0.4)',
     bg: 'transparent',
     label: colors.primaryBright,
-    countBg: 'rgba(61, 139, 255, 0.14)',
+    countBg: 'rgba(28, 108, 255, 0.14)',
     countText: colors.primaryBright,
     borderOn: colors.primaryBright,
     bgOn: 'rgba(28, 108, 255, 0.92)',
@@ -121,15 +126,16 @@ export function FilterChipStrip({
   onSelect,
   style,
   contentContainerStyle,
+  fill = false,
 }: FilterChipStripProps) {
   return (
-    <View style={[styles.section, style]}>
+    <View style={[styles.section, fill && styles.sectionFill, style]}>
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
         nestedScrollEnabled
         keyboardShouldPersistTaps="handled"
-        style={styles.scroll}
+        style={[styles.scroll, fill && styles.scrollFill]}
         contentContainerStyle={[styles.strip, contentContainerStyle]}
       >
         {chips.map((chip) => {
@@ -203,9 +209,18 @@ const styles = StyleSheet.create({
   section: {
     marginBottom: space[4],
   },
+  sectionFill: {
+    flex: 1,
+    minWidth: 0,
+    marginBottom: 0,
+  },
   scroll: {
     flexGrow: 0,
     flexShrink: 0,
+  },
+  scrollFill: {
+    flexShrink: 1,
+    minWidth: 0,
   },
   strip: {
     flexDirection: 'row',

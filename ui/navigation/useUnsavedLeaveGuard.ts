@@ -1,8 +1,8 @@
 /**
  * Shared unsaved-changes leave guard for stack screens and modal editors.
  *
- * Ambiguous leave (back / backdrop) → dialog when dirty.
- * Cancel / Save call `allowLeaveOnce` before navigating (no dialog).
+ * Ambiguous leave (back / backdrop / footer Cancel) → dialog when dirty.
+ * Save / delete-success / confirmed Discard call `allowLeaveOnce` first.
  * Second back while dialog open → Keep editing.
  */
 

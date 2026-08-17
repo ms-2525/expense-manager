@@ -6,6 +6,7 @@ import type { AmountDisplayFormat } from '@/domain/money';
 
 import { AnalysisLedgerLineList } from './AnalysisLedgerLineList';
 import { AnalysisReportHeader } from './AnalysisReportHeader';
+import { analysisZeroAmountCopy } from './analysisFlowLabels';
 import { analysisPanelStyles } from './analysisPanelStyles';
 
 type Props = {
@@ -37,7 +38,7 @@ export function AnalysisTransfersReport({
   onPressTransfer,
 }: Props) {
   const scopeNote = allAccounts
-    ? 'portfolio totals stay ₹0 (internal moves cancel)'
+    ? `portfolio totals stay ${analysisZeroAmountCopy(currencySymbol)} (internal moves cancel)`
     : `volume for ${accountName}`;
 
   return (

@@ -1,13 +1,11 @@
 import { useRouter, type Href } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   Platform,
   ScrollView,
   Text,
   View,
 } from 'react-native';
-import { AppPressable } from '@/ui/components/AppPressable';
 
 import {
   ACCOUNT_TYPE_FILTER_ALL,
@@ -17,18 +15,21 @@ import {
   filterAccountTypeGroups,
 } from '@/ui/accounts/AccountTypeGroupingChrome';
 import { AccountCard } from '@/ui/components/AccountCard';
+import { CollapsedArchiveSection } from '@/ui/components/CollapsedArchiveSection';
 import { accountCardsHref } from '@/ui/navigation/accountRoutes';
 import {
   AppHeader,
   HeaderIconButton,
 } from '@/ui/components/AppHeader';
 import { EmptyState } from '@/ui/components/EmptyState';
+import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { useTabBarScrollPadding } from '@/ui/components/FloatingTabBar';
 import { HomeBalancesSummary } from '@/ui/components/HomeBalancesSummary';
 import { HomePeriodControl } from '@/ui/components/HomePeriodControl';
 import { HomePeriodFlowWidget } from '@/ui/components/HomePeriodFlowWidget';
 import { MotionView } from '@/ui/motion';
 import { Screen } from '@/ui/components/Screen';
+import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { SmsHeaderIconButton } from '@/ui/sms/SmsHeaderIconButton';
 import { useHomeOverview } from '@/ui/hooks/useHomeOverview';
 import { RecurringCatchUpHeaderButton } from '@/ui/recurring/RecurringCatchUpHeaderButton';
@@ -51,9 +52,11 @@ export default function HomeScreen() {
   const [collapsedTypeKeys, setCollapsedTypeKeys] = useState(
     () => new Set<string>(),
   );
+  const [archiveOpen, setArchiveOpen] = useState(false);
 
   const {
     balances,
+    archivedBalances,
     balanceGroups,
     groupAccountsByType,
     periodStatsByAccountId,
@@ -98,6 +101,11 @@ export default function HomeScreen() {
     () => buildAccountTypeFilterChips(balanceGroups, balances.length),
     [balanceGroups, balances.length],
   );
+
+  const showTypeFilterChips =
+    groupAccountsByType &&
+    balances.length > 0 &&
+    balanceGroups.length > 0;
 
   const visibleBalanceGroups = useMemo(
     () => filterAccountTypeGroups(balanceGroups, typeFilter),
@@ -167,14 +175,15 @@ export default function HomeScreen() {
 
       {loading ? (
         <View style={styles.centered}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <LoadingSpinner />
         </View>
       ) : error && !hasLoadedOnce ? (
         <View style={styles.centered}>
-          <Text style={styles.error}>{error}</Text>
-          <AppPressable onPress={() => void reload()}>
-            <Text style={styles.retry}>Try again</Text>
-          </AppPressable>
+          <LoadErrorState
+            title="Could not load Home"
+            body={error}
+            onRetry={() => void reload()}
+          />
         </View>
       ) : (
         <ScrollView
@@ -261,11 +270,32 @@ export default function HomeScreen() {
             </View>
           ) : null}
 
-          <View style={styles.sectionHead}>
-            <Text style={styles.sectionTitle}>Accounts</Text>
+          <View
+            style={[
+              styles.sectionHead,
+              showTypeFilterChips && styles.sectionHeadWithChips,
+            ]}
+          >
+            <Text
+              style={[
+                styles.sectionTitle,
+                showTypeFilterChips && styles.sectionTitleInline,
+              ]}
+              accessibilityRole="header"
+            >
+              {showTypeFilterChips ? 'Accounts:' : 'Accounts'}
+            </Text>
+            {showTypeFilterChips ? (
+              <AccountTypeFilterChips
+                chips={typeFilterChips}
+                selectedKey={typeFilter}
+                onSelect={onSelectTypeFilter}
+                fill
+              />
+            ) : null}
           </View>
 
-          {balances.length === 0 ? (
+          {balances.length === 0 && archivedBalances.length === 0 ? (
             <EmptyState
               icon="wallet-outline"
               title="Add your first account"
@@ -273,16 +303,11 @@ export default function HomeScreen() {
               actionLabel="Add account"
               onAction={() => router.push('/accounts/new')}
             />
-          ) : (
+          ) : balances.length > 0 ? (
             // One section fade — not staggered per-card (multi-row enter feels laggy).
             <MotionView>
               {groupAccountsByType && balanceGroups.length > 0 ? (
                 <View>
-                  <AccountTypeFilterChips
-                    chips={typeFilterChips}
-                    selectedKey={typeFilter}
-                    onSelect={onSelectTypeFilter}
-                  />
                   {visibleBalanceGroups.map((group) => {
                     const sumMinor = group.items.reduce(
                       (acc, row) => acc + row.balance,
@@ -371,7 +396,45 @@ export default function HomeScreen() {
                 </View>
               )}
             </MotionView>
-          )}
+          ) : null}
+
+          <CollapsedArchiveSection
+            count={archivedBalances.length}
+            open={archiveOpen}
+            onToggle={() => setArchiveOpen((o) => !o)}
+          >
+            <View style={styles.stack}>
+              {archivedBalances.map(({ account, balance }) => {
+                const stats =
+                  periodStatsByAccountId.get(account.id) ?? emptyStats;
+                return (
+                  <View key={account.id} style={styles.archivedCard}>
+                    <AccountCard
+                      account={account}
+                      balanceMinor={balance}
+                      currencySymbol={currencySymbol}
+                      dateDisplayFormat={dateDisplayFormat}
+                      amountDisplayFormat={amountDisplayFormat}
+                      lastTransactionDate={
+                        lastTxnById.get(account.id) ?? null
+                      }
+                      lastTransactionReconciled={
+                        lastTxnReconciledById.get(account.id) === true
+                      }
+                      periodStats={stats}
+                      variant="home"
+                      onPress={() =>
+                        router.push(
+                          `/accounts/${account.id}/ledger` as Href,
+                        )
+                      }
+                      onCardsPress={cardsPressForAccount(account)}
+                    />
+                  </View>
+                );
+              })}
+            </View>
+          </CollapsedArchiveSection>
         </ScrollView>
       )}
     </Screen>

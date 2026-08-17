@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 
 import {
   DEFAULT_DATE_DISPLAY_FORMAT,
@@ -19,8 +19,14 @@ import {
 } from '@/storage/local';
 import { getUserProfile } from '@/storage/local/profile';
 import { useDataMode } from '@/storage/mode/DataModeContext';
+import {
+  newAccountLoadErrorMessage,
+  newAccountPaint,
+} from '@/ui/accounts/newAccountPaint';
 import { AccountForm } from '@/ui/components/AccountForm';
+import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { Screen } from '@/ui/components/Screen';
+import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { colors } from '@/ui/theme/tokens';
 
 export default function NewAccountScreen() {
@@ -34,34 +40,39 @@ export default function NewAccountScreen() {
   const [amountDisplayFormat, setAmountDisplayFormat] =
     useState<AmountDisplayFormat>(DEFAULT_AMOUNT_DISPLAY_FORMAT);
   const [accountTypes, setAccountTypes] = useState<AccountTypeRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    if (!userId) {
+      setLoadError('Profile not ready. Restart the app and try again.');
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const db = await openAppDatabase();
+      const [profile, types] = await Promise.all([
+        getUserProfile(db, userId),
+        listAccountTypes(db, userId),
+      ]);
+      if (profile) {
+        setCurrencySymbol(profile.currencySymbol);
+        setDateDisplayFormat(profile.dateDisplayFormat);
+        setAmountDisplayFormat(profile.amountDisplayFormat);
+      }
+      setAccountTypes(types);
+    } catch (e) {
+      setLoadError(newAccountLoadErrorMessage(e));
+    } finally {
+      setLoading(false);
+    }
+  }, [userId]);
 
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      if (!userId) return;
-      try {
-        const db = await openAppDatabase();
-        const [profile, types] = await Promise.all([
-          getUserProfile(db, userId),
-          listAccountTypes(db, userId),
-        ]);
-        if (!cancelled) {
-          if (profile) {
-            setCurrencySymbol(profile.currencySymbol);
-            setDateDisplayFormat(profile.dateDisplayFormat);
-            setAmountDisplayFormat(profile.amountDisplayFormat);
-          }
-          setAccountTypes(types);
-        }
-      } catch {
-        // Non-fatal: form still works with default ₹ / formats.
-        // Types may also be empty until user retries (retry by re-opening).
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [userId]);
+    void load();
+  }, [load]);
 
   async function handleSubmit(input: AccountInput) {
     if (!userId) {
@@ -81,6 +92,32 @@ export default function NewAccountScreen() {
       setSaving(false);
       throw e instanceof Error ? e : new Error(message);
     }
+  }
+
+  const paint = newAccountPaint({ loading, error: loadError });
+
+  if (paint === 'loading') {
+    return (
+      <Screen edges={['left', 'right']} contentStyle={styles.body}>
+        <View style={styles.centered}>
+          <LoadingSpinner />
+        </View>
+      </Screen>
+    );
+  }
+
+  if (paint === 'error') {
+    return (
+      <Screen edges={['left', 'right']} contentStyle={styles.body}>
+        <View style={styles.centered}>
+          <LoadErrorState
+            title="Could not load account types"
+            body={loadError ?? 'Could not load account types.'}
+            onRetry={() => void load()}
+          />
+        </View>
+      </Screen>
+    );
   }
 
   // Bottom inset owned by FormFooter so Cancel/Save sit centered in the shelf.
@@ -106,5 +143,10 @@ const styles = StyleSheet.create({
   body: {
     flex: 1,
     backgroundColor: colors.background,
+  },
+  centered: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

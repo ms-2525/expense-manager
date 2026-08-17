@@ -49,7 +49,10 @@ export {
   getTransactionDetailRunningBalances,
 } from './transactionLedger';
 
-export type { GlobalRecentTransaction } from './transactionSearch';
+export type {
+  GlobalRecentTransaction,
+  TransactionSearchPoolPage,
+} from './transactionSearch';
 export {
   TRANSACTION_SEARCH_POOL_LIMIT,
   enrichTransactionsAsGlobalRecent,

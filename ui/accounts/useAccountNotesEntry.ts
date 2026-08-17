@@ -1,6 +1,6 @@
 /**
  * Account sticky-note entry — has-content badge + navigate to notes.
- * Shared by account month / recent list headers.
+ * Shared by account month / recent list headers and Cards card detail.
  */
 
 import { useFocusEffect, useRouter, type Href } from 'expo-router';

@@ -445,8 +445,8 @@ const styles = StyleSheet.create({
 
 const CHIP_SHELL: Record<PillTone, ViewStyle> = {
   blue: {
-    backgroundColor: 'rgba(61, 139, 255, 0.16)',
-    borderColor: 'rgba(61, 139, 255, 0.4)',
+    backgroundColor: 'rgba(28, 108, 255, 0.16)',
+    borderColor: 'rgba(28, 108, 255, 0.4)',
   },
   red: {
     backgroundColor: colors.dangerSoft,
@@ -470,7 +470,8 @@ const CHIP_LABEL: Record<PillTone, TextStyle> = {
 };
 
 const PAY_DATE_TONE: Record<PayDateTone, TextStyle> = {
-  partial: { color: '#f0c14a' },
+  /** Pending / partial payment — same amber as Cancel / warning chrome. */
+  partial: { color: colors.btnWarningLabel },
   'on-time': { color: colors.moneyPositive },
   late: { color: colors.moneyNegative },
 };

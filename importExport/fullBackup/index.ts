@@ -9,8 +9,18 @@ export {
   writeBackupFile,
 } from './backupIo';
 export { commitRestore, type CommitRestoreResult } from './commitRestore';
+export {
+  refreshLiveChromeAfterRestore,
+  type LiveChromeRefreshers,
+} from './refreshLiveChromeAfterRestore';
 export { clearAttachmentFilesAfterRestore } from './clearAttachmentFiles';
 export { parseBackupFile, validateBackupForRestore } from './parseBackup';
+export {
+  assertBackupReferentialIntegrity,
+  findBackupIntegrityProblem,
+  RESTORE_MISSING_PROFILE_MESSAGE,
+  RESTORE_ORPHAN_MESSAGE,
+} from './restoreIntegrity';
 export {
   applyProfileExclusions,
   remapTablesToUserId,

@@ -45,6 +45,8 @@ export type TransactionSearchCandidate = {
    * default false when omitted (legacy callers / non-expense rows).
    */
   categoryIsInvestment?: boolean;
+  /** True when outflow or inflow account is archived. */
+  touchesArchivedAccount?: boolean;
 };
 
 export type LinkPresenceFilter = 'any' | 'has' | 'none';
@@ -71,6 +73,8 @@ export type TransactionSearchFilters = {
   tagIds: string[];
   /** Empty = any source; otherwise OR across selected statuses. */
   statuses: TransactionSearchStatus[];
+  /** Default false — history includes archived-account rows. */
+  hideArchivedAccounts: boolean;
 };
 
 export function emptyTransactionSearchFilters(): TransactionSearchFilters {
@@ -90,6 +94,7 @@ export function emptyTransactionSearchFilters(): TransactionSearchFilters {
     attachmentPresence: 'any',
     tagIds: [],
     statuses: [],
+    hideArchivedAccounts: false,
   };
 }
 
@@ -159,6 +164,7 @@ export function countActiveFilterGroups(
   if (filters.attachmentPresence !== 'any') n += 1;
   if (filters.tagIds.length > 0) n += 1;
   if (filters.statuses.length > 0) n += 1;
+  if (filters.hideArchivedAccounts) n += 1;
   return n;
 }
 
@@ -275,6 +281,10 @@ export function matchesTransactionSearch(
   attachmentTxnIds: ReadonlySet<string> = new Set(),
 ): boolean {
   if (!matchesTransactionNotesOrDisplayId(row, query)) return false;
+
+  if (filters.hideArchivedAccounts && row.touchesArchivedAccount) {
+    return false;
+  }
 
   if (filters.types.length > 0 && !matchesSearchTypeFilter(row, filters.types)) {
     return false;

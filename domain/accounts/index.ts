@@ -7,3 +7,9 @@ export {
   type AccountTypeGroup,
   type OrderedAccountType,
 } from './groupByType';
+export {
+  ARCHIVED_ACCOUNT_CLOSED_MESSAGE,
+  EXCEL_ARCHIVED_ACCOUNT_MESSAGE,
+  partitionAccountsByArchived,
+  transactionTouchesArchivedAccount,
+} from './archive';

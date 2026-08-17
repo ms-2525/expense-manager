@@ -86,11 +86,17 @@ features/**         Optional / discardable experiments only (see §4)
 | Wrong balances | Re-sum in a screen | `domain/money` + storage ledger / home APIs |
 | Date bugs | `new Date(userString)` product parse | `domain/dates` |
 | SMS parse | Regex in a card / route | `domain/sms` → `application/sms` → `capture` |
+| SMS amount | Leftmost number in the window, or closest to *any* later `INR` (grabs balance) | **First** currency chip only, then closest number in its ±24 window (`extractAmount.ts`); equal distance → after the helper |
 | Live SMS tray after prebuild | Manifest-only `SmsLive*` without Kotlin sources | Plugin must **write** `SmsLiveReceiver` + `SmsLiveTaskService`; `npm run verify:android-sms` |
+| Tray still shows Expo logo | Edit `app.json` / plugin only and claim fixed | Icons are **APK resources**. Need small + large drawables + meta-data, then **rebuild + uninstall/reinstall**. Metro reload never changes tray icons. |
+| Analysis crash `Cannot find native module 'ExpoScreenOrientation'` | `import` / `require('expo-screen-orientation')` (Metro reports first failed require as fatal; try/catch cannot catch it) | `requireOptionalNativeModule` in `ui/orientation/screenOrientation.ts`. Overlay still opens. |
+| Calendar button does not rotate the phone | `app.json` `"orientation": "portrait"` (iOS Info.plist has no landscape) or Metro reload after adding the package | `"orientation": "default"` + lock portrait at launch + lock landscape before the wide view. Then **native rebuild + reinstall**. |
 | Manage UI | New Sortable from scratch | `useManageSortableList` / `SimpleMasterManageScreen` |
 | Android crash | `Modal` under keyboard scroll | `OverlayHost` / `CenteredOverlay` |
 | `Error measuring text field` | Form KASV measuring search TextInput under stack | Descendant-only scroll in `KeyboardAwareScroll`; `Keyboard.dismiss` before link push |
 | God-file edit | Mid-file rewrite | Read full module or split with same exports + tests |
+| Recurring catch-up third txn | Advance `next_due` only from the row just tapped | `nextDueAfterResolve` + posted dates + idempotent Accept; `createExclusiveActionLock` |
+| Filter sheet 2–3s / no animation | Let `useEffect` flip `sheetLayoutReady` after first paint (card mounts, unmounts, remounts) | Decide ready in the same render as `visible` (`sheetLayoutReadyOnOpen`); blur search before open; Cancel/Apply via `CenteredOverlay` `footer` |
 
 Full stack map + debt backlog: `AI_LEDGER.md` §6. Fix plan: `docs/superpowers/plans/2026-08-09-clean-maintainable-fixes.md`.
 

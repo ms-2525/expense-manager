@@ -13,4 +13,13 @@ describe('full backup sms autofill tables', () => {
     ]);
     expect(TABLE_COLUMNS.sms_autofill_observations).toContain('transaction_id');
   });
+
+  it('includes recurring rule tags in backup keys and column lists', () => {
+    expect(BACKUP_TABLE_KEYS).toContain('recurring_template_tags');
+    expect(TABLE_COLUMNS.recurring_template_tags).toEqual([
+      'template_id',
+      'tag_id',
+      'user_id',
+    ]);
+  });
 });

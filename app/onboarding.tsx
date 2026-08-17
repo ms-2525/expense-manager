@@ -1,7 +1,6 @@
 import { Redirect, useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 import {
-  ActivityIndicator,
   StyleSheet,
   Text,
   View,
@@ -13,6 +12,7 @@ import { useDataMode } from '@/storage/mode/DataModeContext';
 import { SHOW_DATA_MODE_ONBOARDING } from '@/storage/mode/dataModeFlags';
 import { Button } from '@/ui/components/Button';
 import { Screen } from '@/ui/components/Screen';
+import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
 import { leaveAfterMutation } from '@/ui/navigation/leaveAfterMutation';
 import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
@@ -50,7 +50,7 @@ export default function OnboardingScreen() {
   if (isLoading) {
     return (
       <View style={styles.centered}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <LoadingSpinner />
       </View>
     );
   }

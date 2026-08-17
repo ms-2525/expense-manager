@@ -187,6 +187,7 @@ export function nextValuesForLinkedOriginal(
       transactionDate: linkedOriginal.transactionDate,
       amountMinor: transactionPrimaryAmountMinor(linkedOriginal),
       remarks: linkedOriginal.remarks,
+      type: linkedOriginal.type,
     },
     currencySymbol,
     amountDisplayFormat,

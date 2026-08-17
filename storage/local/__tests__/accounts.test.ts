@@ -7,6 +7,7 @@ import {
   createAccount,
   getAccount,
   listAccounts,
+  listAccountsIncludingArchived,
   updateAccount,
   type AccountInput,
 } from '../accounts';
@@ -44,11 +45,24 @@ function createMemoryDb() {
     updated_at: 't',
   }));
 
+  const pausedTemplateSql: string[] = [];
+
   const db = {
+    async execAsync(_sql: string): Promise<void> {
+      return;
+    },
+    isInTransactionSync(): boolean {
+      return false;
+    },
     async getAllAsync<T>(sql: string, userId: string): Promise<T[]> {
       if (sql.includes('FROM accounts')) {
+        const activeOnly = sql.includes('is_archived = 0');
         const mapped: Row[] = accounts
-          .filter((a) => a.user_id === userId && a.is_archived === 0)
+          .filter(
+            (a) =>
+              a.user_id === userId &&
+              (!activeOnly || a.is_archived === 0),
+          )
           .map((a) => {
             const typeRow = accountTypes.find(
               (t) => t.user_id === userId && t.name === a.type,
@@ -143,6 +157,11 @@ function createMemoryDb() {
         return { changes: 1, lastInsertRowId: 0 };
       }
 
+      if (sql.startsWith('UPDATE recurring_templates')) {
+        pausedTemplateSql.push(sql);
+        return { changes: 1, lastInsertRowId: 0 };
+      }
+
       if (sql.startsWith('UPDATE accounts')) {
         const [
           name,
@@ -155,6 +174,7 @@ function createMemoryDb() {
           colorHex,
           icon,
           sortOrder,
+          isArchived,
           updatedAt,
           accountId,
           userId,
@@ -186,6 +206,7 @@ function createMemoryDb() {
           color_hex: colorHex,
           icon,
           sort_order: sortOrder,
+          is_archived: isArchived,
           updated_at: updatedAt,
         });
         return { changes: 1, lastInsertRowId: 0 };
@@ -195,7 +216,12 @@ function createMemoryDb() {
     },
   };
 
-  return { db: db as unknown as AppDatabase, accounts, accountTypes };
+  return {
+    db: db as unknown as AppDatabase,
+    accounts,
+    accountTypes,
+    pausedTemplateSql,
+  };
 }
 
 const baseBank: AccountInput = {
@@ -383,5 +409,27 @@ describe('accounts storage CRUD', () => {
     });
     expect(created.type).toBeNull();
     expect(created.isCreditCard).toBe(false);
+  });
+
+  it('archive hides from listAccounts and pauses templates; unarchive stays paused', async () => {
+    const { db, pausedTemplateSql } = createMemoryDb();
+    const created = await createAccount(db, userId, baseBank);
+
+    const archived = await updateAccount(db, userId, created.id, {
+      ...baseBank,
+      isArchived: true,
+    });
+    expect(archived.isArchived).toBe(true);
+    expect(await listAccounts(db, userId)).toHaveLength(0);
+    expect(await listAccountsIncludingArchived(db, userId)).toHaveLength(1);
+    expect(pausedTemplateSql).toHaveLength(1);
+
+    const live = await updateAccount(db, userId, created.id, {
+      ...baseBank,
+      isArchived: false,
+    });
+    expect(live.isArchived).toBe(false);
+    expect(await listAccounts(db, userId)).toHaveLength(1);
+    expect(pausedTemplateSql).toHaveLength(1);
   });
 });

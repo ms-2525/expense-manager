@@ -11,7 +11,10 @@ import {
   View,
 } from 'react-native';
 
-import { formatIsoForDisplay, type DateDisplayFormat } from '@/domain/dates';
+import {
+  formatIsoRangeForDisplay,
+  type DateDisplayFormat,
+} from '@/domain/dates';
 import type {
   AmountDisplayFormat,
   LedgerPeriodTotals,
@@ -29,7 +32,10 @@ import {
   buildGroupedDaySections,
 } from '@/ui/components/ledgerDaySections';
 import { EmptyState } from '@/ui/components/EmptyState';
-import { LedgerDaySectionList } from '@/ui/components/LedgerDaySectionList';
+import {
+  LedgerDaySectionList,
+  LedgerDaySectionListEmpty,
+} from '@/ui/components/LedgerDaySectionList';
 import { LedgerLoadNextButton } from '@/ui/components/LedgerLoadNextButton';
 import { LedgerScrollToTop } from '@/ui/components/LedgerScrollToTop';
 import { RECENT_TXN_PAGE_SIZE } from '@/ui/components/recentTxnPaging';
@@ -92,6 +98,7 @@ type AccountLedgerTxnListScreenProps = {
    * that month in Time frame (with the account).
    */
   searchYearMonth?: string;
+  onRetry: () => void;
 };
 
 export function AccountLedgerTxnListScreen({
@@ -117,6 +124,7 @@ export function AccountLedgerTxnListScreen({
   hasNotes = false,
   onNotesPress,
   searchYearMonth,
+  onRetry,
 }: AccountLedgerTxnListScreenProps): ReactElement | null {
   const router = useRouter();
   // Cards doorway lives on the months hub only — not month / recent lists.
@@ -151,13 +159,7 @@ export function AccountLedgerTxnListScreen({
     const dates = visibleLines.map((l) => l.transactionDate);
     const min = dates.reduce((a, b) => (a < b ? a : b));
     const max = dates.reduce((a, b) => (a > b ? a : b));
-    const a = formatIsoForDisplay(min, dateDisplayFormat, {
-      withWeekday: false,
-    });
-    const b = formatIsoForDisplay(max, dateDisplayFormat, {
-      withWeekday: false,
-    });
-    return min === max ? a : `${a} – ${b}`;
+    return formatIsoRangeForDisplay(min, max, dateDisplayFormat);
   }, [recentPaging, visibleLines, dateDisplayFormat]);
 
   const sections = useMemo(() => {
@@ -193,7 +195,9 @@ export function AccountLedgerTxnListScreen({
   }, []);
 
   if (loading && (waitForLoad || !ledger)) return <AccountLedgerLoading />;
-  if (error && !ledger) return <AccountLedgerError message={error} />;
+  if (error && !ledger) {
+    return <AccountLedgerError message={error} onRetry={onRetry} />;
+  }
   if (!ledger) return null;
 
   const listHeader = showListHeader ? (
@@ -229,12 +233,14 @@ export function AccountLedgerTxnListScreen({
             sections.length === 0 ? styles.emptyContainer : styles.listPadBleed
           }
           ListEmptyComponent={
-            <EmptyState
-              title={emptyTitle}
-              body={emptyBody}
-              actionLabel={allowAddTransaction ? 'Add transaction' : undefined}
-              onAction={allowAddTransaction ? goAdd : undefined}
-            />
+            <LedgerDaySectionListEmpty>
+              <EmptyState
+                title={emptyTitle}
+                body={emptyBody}
+                actionLabel={allowAddTransaction ? 'Add transaction' : undefined}
+                onAction={allowAddTransaction ? goAdd : undefined}
+              />
+            </LedgerDaySectionListEmpty>
           }
           ListFooterComponent={
             recentHasMore ? (

@@ -6,9 +6,11 @@
 
 import { z } from 'zod';
 
+import { EXCEL_ARCHIVED_ACCOUNT_MESSAGE } from '@/domain/accounts';
 import {
   assertCategoryKindForTransactionType,
   collectTransactionInputRuleIssues,
+  globalListAccountPresentation,
   globalListSignedAmountMinor,
   isTransactionType,
   type TransactionType,
@@ -26,6 +28,7 @@ import {
 } from './cellValue';
 import { freemiumBlocksImport } from './freemium';
 import {
+  DISPLAY_ID_PATTERN,
   IMPORT_HEADERS,
   MAX_IMPORT_DATA_ROWS,
   excelHeaderIndexMap,
@@ -80,30 +83,7 @@ function pushError(
   errors.push({ excelRow, column, message });
 }
 
-function buildAccountLabel(row: {
-  type: TransactionType;
-  outflowName: string | null;
-  inflowName: string | null;
-}): {
-  accountLabel: string;
-  accountToLabel: string | null;
-} {
-  if (row.type === 'transfer') {
-    const from = row.outflowName ?? 'Account';
-    const to = row.inflowName ?? 'Account';
-    return { accountLabel: from, accountToLabel: to };
-  }
-  if (row.type === 'expense') {
-    return {
-      accountLabel: row.outflowName ?? 'Account',
-      accountToLabel: null,
-    };
-  }
-  return {
-    accountLabel: row.inflowName ?? 'Account',
-    accountToLabel: null,
-  };
-}
+
 
 /**
  * Validate an already-parsed Transactions sheet against masters + freemium.
@@ -194,6 +174,14 @@ export function validateImport(
     if (i == null) return null;
     return row[i] ?? null;
   };
+
+  const fileDisplayIds = new Set<string>();
+  for (const rawRow of dataRows) {
+    const rawId = cellToOptionalString(get(rawRow, 'Transaction Id'));
+    if (rawId && DISPLAY_ID_PATTERN.test(rawId)) {
+      fileDisplayIds.add(rawId.toUpperCase());
+    }
+  }
 
   const validated: ValidatedImportRow[] = [];
   const counts: ImportTypeCounts = emptyTypeCounts();
@@ -329,6 +317,13 @@ export function validateImport(
           'Outflow Account',
           `“${outflowName}” does not match any account. Masters are not created on import.`,
         );
+      } else if (outflowMeta.isArchived) {
+        pushError(
+          errors,
+          excelRow,
+          'Outflow Account',
+          EXCEL_ARCHIVED_ACCOUNT_MESSAGE,
+        );
       } else {
         outflowAccountId = outflowMeta.id;
       }
@@ -341,6 +336,13 @@ export function validateImport(
           excelRow,
           'Inflow Account',
           `“${inflowName}” does not match any account. Masters are not created on import.`,
+        );
+      } else if (inflowMeta.isArchived) {
+        pushError(
+          errors,
+          excelRow,
+          'Inflow Account',
+          EXCEL_ARCHIVED_ACCOUNT_MESSAGE,
         );
       } else {
         inflowAccountId = inflowMeta.id;
@@ -548,6 +550,12 @@ export function validateImport(
     }
 
     let linkedTransactionId: string | null = null;
+    let linkedFileDisplayId: string | null = null;
+    const fileDisplayIdRaw = cellToOptionalString(get(rawRow, 'Transaction Id'));
+    const fileDisplayId =
+      fileDisplayIdRaw && DISPLAY_ID_PATTERN.test(fileDisplayIdRaw)
+        ? fileDisplayIdRaw.toUpperCase()
+        : null;
     const parsedLinked = parseLinkedTransactionDisplayIds(linkedRaw);
     if (!parsedLinked.ok) {
       pushError(
@@ -569,15 +577,17 @@ export function validateImport(
           }
         }
       }
-      if (!found) {
+      if (found) {
+        linkedTransactionId = found;
+      } else if (fileDisplayIds.has(linkedDisplayId.toUpperCase())) {
+        linkedFileDisplayId = linkedDisplayId.toUpperCase();
+      } else {
         pushError(
           errors,
           excelRow,
           'Linked Transaction Id',
-          `“${linkedDisplayId}” does not match an existing transaction.`,
+          `“${linkedDisplayId}” does not match an existing transaction or a Transaction Id in this file.`,
         );
-      } else {
-        linkedTransactionId = found;
       }
     } else if (parsedLinked.ids.length > 1) {
       // Parent export rows list child T-ids (reverse links). Storage is child→parent only.
@@ -588,11 +598,13 @@ export function validateImport(
       return;
     }
 
-    const labels = buildAccountLabel({
+    const accounts = globalListAccountPresentation(
       type,
-      outflowName: outflowMeta?.name ?? null,
-      inflowName: inflowMeta?.name ?? null,
-    });
+      outflowAccountId,
+      inflowAccountId,
+      outflowMeta,
+      inflowMeta,
+    );
 
     validated.push({
       fileRowIndex: index,
@@ -613,6 +625,8 @@ export function validateImport(
       remarks,
       cashbackPercentBp,
       linkedTransactionId,
+      fileDisplayId,
+      linkedFileDisplayId,
       outflowAccountName: outflowMeta?.name ?? null,
       inflowAccountName: inflowMeta?.name ?? null,
       categoryName: categoryMeta?.name ?? null,
@@ -622,18 +636,16 @@ export function validateImport(
       paymentModeName: paymentModeResolved,
       payeeName: payeeResolved,
       tagNames: resolvedTagNames,
-      accountLabel: labels.accountLabel,
-      accountIcon:
-        type === 'income'
-          ? (inflowMeta?.icon ?? null)
-          : (outflowMeta?.icon ?? null),
-      accountType:
-        type === 'income'
-          ? (inflowMeta?.type ?? null)
-          : (outflowMeta?.type ?? null),
-      accountToLabel: labels.accountToLabel,
-      accountToIcon: type === 'transfer' ? (inflowMeta?.icon ?? null) : null,
-      accountToType: type === 'transfer' ? (inflowMeta?.type ?? null) : null,
+      accountLabel:
+        type === 'transfer'
+          ? (accounts.outflowAccountName ?? accounts.accountLabel)
+          : accounts.accountLabel,
+      accountIcon: accounts.accountIcon,
+      accountType: accounts.accountType,
+      accountToLabel:
+        type === 'transfer' ? accounts.inflowAccountName : null,
+      accountToIcon: accounts.accountToIcon,
+      accountToType: accounts.accountToType,
       amountMinor: globalListSignedAmountMinor({
         type,
         incomeAmountMinor,

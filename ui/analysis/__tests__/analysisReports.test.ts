@@ -5,6 +5,7 @@ import {
   analysisReportShowsCategory,
   analysisReportShowsFlow,
   analysisReportShowsPeriodCount,
+  analysisReportShowsPeriodField,
   analysisReportTitle,
   analysisScopeChromeFlags,
 } from '../analysisReports';
@@ -74,36 +75,49 @@ describe('analysisReports catalog', () => {
     expect(analysisReportShowsPeriodCount('breakdown')).toBe(false);
   });
 
+  it('hides the shared period bar only on cash-flow calendar', () => {
+    expect(analysisReportShowsPeriodField('cashflow')).toBe(false);
+    expect(analysisReportShowsPeriodField('categories')).toBe(true);
+    expect(analysisReportShowsPeriodField('top')).toBe(true);
+    expect(analysisReportShowsPeriodField('investments')).toBe(true);
+  });
+
   it('derives scope chrome flags per surface', () => {
     expect(analysisScopeChromeFlags('hub')).toEqual({
       showFlow: true,
       showCategory: false,
       showPeriodCount: false,
+      showPeriodField: true,
     });
     expect(analysisScopeChromeFlags('account-cats')).toEqual({
       showFlow: true,
       showCategory: true,
       showPeriodCount: true,
+      showPeriodField: true,
     });
     expect(analysisScopeChromeFlags('report', 'categories')).toEqual({
       showFlow: true,
       showCategory: true,
       showPeriodCount: true,
+      showPeriodField: true,
     });
     expect(analysisScopeChromeFlags('report', 'investments')).toEqual({
       showFlow: false,
       showCategory: true,
       showPeriodCount: true,
+      showPeriodField: true,
     });
     expect(analysisScopeChromeFlags('report', 'cashflow')).toEqual({
       showFlow: false,
       showCategory: true,
       showPeriodCount: false,
+      showPeriodField: false,
     });
     expect(analysisScopeChromeFlags('report', 'top')).toEqual({
       showFlow: true,
       showCategory: false,
       showPeriodCount: false,
+      showPeriodField: true,
     });
   });
 

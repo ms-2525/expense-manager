@@ -20,6 +20,7 @@ export {
 
 export {
   candidateKey,
+  collectPostedDates,
   listAllCatchUpCandidates,
   listCatchUpCandidatesForTemplate,
   nextDueAfterResolve,

@@ -17,22 +17,18 @@ import {
 import type { ImportRowError } from '@/importExport/excel';
 import { AppPressable } from '@/ui/components/AppPressable';
 import { Button } from '@/ui/components/Button';
+import { type ExcelImportWizardStep } from '@/ui/excel/excelImportOutcome';
 import {
   colors,
   fonts,
   fontSize,
+  iconSize,
   layout,
   radii,
   space,
 } from '@/ui/theme/tokens';
 
-export type ExcelImportWizardStep =
-  | 'pick'
-  | 'validating'
-  | 'errors'
-  | 'preview'
-  | 'committing'
-  | 'success';
+export type { ExcelImportWizardStep } from '@/ui/excel/excelImportOutcome';
 
 export type ExcelPickedFile = {
   uri: string;
@@ -44,8 +40,6 @@ export const EXCEL_IMPORT_ERROR_EXAMPLES = 5;
 
 export const EXCEL_DOCUMENT_PICKER_TYPES = [
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  'application/vnd.ms-excel',
-  'application/octet-stream',
 ] as const;
 
 export async function pickExcelDocument(): Promise<ExcelPickedFile | null> {
@@ -202,7 +196,7 @@ export function ExcelImportPickStep({
               disabled={validating}
               style={excelImportWizardStyles.fileX}
             >
-              <Ionicons name="close" size={16} color={colors.textMuted} />
+              <Ionicons name="close" size={iconSize.close} color={colors.textMuted} />
             </AppPressable>
           </View>
         )}
@@ -358,7 +352,7 @@ export const excelImportWizardStyles = StyleSheet.create({
     backgroundColor: colors.primaryBright,
   },
   stepDotDone: {
-    backgroundColor: 'rgba(61,130,255,0.45)',
+    backgroundColor: 'rgba(28, 108, 255, 0.45)',
   },
   stepLabel: {
     paddingHorizontal: layout.screenHorizontalPadding,
@@ -377,13 +371,13 @@ export const excelImportWizardStyles = StyleSheet.create({
     borderRadius: radii.card,
     borderWidth: 1.5,
     borderStyle: 'dashed',
-    borderColor: 'rgba(61,130,255,0.45)',
+    borderColor: 'rgba(28, 108, 255, 0.45)',
     backgroundColor: 'rgba(28,108,255,0.08)',
     alignItems: 'center',
   },
   pressed: { opacity: 0.9 },
   bigIco: {
-    fontSize: 40,
+    fontSize: fontSize.emoji,
     marginBottom: 10,
     textAlign: 'center',
     width: '100%',
@@ -416,7 +410,7 @@ export const excelImportWizardStyles = StyleSheet.create({
     borderColor: 'rgba(28,108,255,0.35)',
     backgroundColor: colors.primarySoft,
   },
-  fileIco: { fontSize: 28 },
+  fileIco: { fontSize: fontSize.emoji },
   fileBody: { flex: 1, minWidth: 0 },
   fileName: {
     fontFamily: fonts.bold,
@@ -432,7 +426,7 @@ export const excelImportWizardStyles = StyleSheet.create({
   fileX: {
     width: 32,
     height: 32,
-    borderRadius: 10,
+    borderRadius: radii.sm,
     borderWidth: 1,
     borderColor: colors.strokeStrong,
     alignItems: 'center',
@@ -501,7 +495,7 @@ export const excelImportWizardStyles = StyleSheet.create({
     gap: space[10],
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.strokeStrong,
-    backgroundColor: colors.background,
+    backgroundColor: 'transparent',
   },
   errorHero: {
     marginHorizontal: layout.screenHorizontalPadding,

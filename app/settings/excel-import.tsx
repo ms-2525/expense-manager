@@ -35,10 +35,17 @@ import {
 import { openAppDatabase } from '@/storage/local';
 import { getUserProfile } from '@/storage/local/profile';
 import { useDataMode } from '@/storage/mode/DataModeContext';
+import {
+  EXCEL_ADD_ONLY_PICK_RULE,
+  EXCEL_ADD_ONLY_PREVIEW_SUB,
+} from '@/ui/excel/excelAddOnlyCopy';
+import { excelImportOutcome } from '@/ui/excel/excelImportOutcome';
+import { excelWorkbookOpenErrorMessage } from '@/ui/excel/excelPickerCopy';
 import { Button } from '@/ui/components/Button';
 import { buildDaySections } from '@/ui/components/ledgerDaySections';
 import { LedgerDaySectionList } from '@/ui/components/LedgerDaySectionList';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
+import { OutcomeFailedStep } from '@/ui/components/OutcomeFailedStep';
 import { Screen } from '@/ui/components/Screen';
 import { TransactionLedgerCard } from '@/ui/components/TransactionLedgerCard';
 import {
@@ -49,6 +56,11 @@ import {
   pickExcelDocument,
   useExcelImportWizardFileState,
 } from '@/ui/excel/excelImportWizardShared';
+import { useOutcomeHeaderWash } from '@/ui/components/useOutcomeHeaderWash';
+import {
+  outcomeTitleColor,
+  outcomeWash,
+} from '@/ui/presentation/outcomePaint';
 import {
   colors,
   fonts,
@@ -81,6 +93,7 @@ export default function ExcelImportScreen() {
   const [commitResult, setCommitResult] = useState<CommitImportResult | null>(
     null,
   );
+  const [failMessage, setFailMessage] = useState<string | null>(null);
   const [currencySymbol, setCurrencySymbol] = useState('₹');
   const [amountFormat, setAmountFormat] = useState<AmountDisplayFormat>(
     DEFAULT_AMOUNT_DISPLAY_FORMAT,
@@ -93,8 +106,12 @@ export default function ExcelImportScreen() {
     resetToPick();
     setValidated(null);
     setCommitResult(null);
+    setFailMessage(null);
     setRowCount(0);
   }, [resetToPick]);
+
+  const outcome = excelImportOutcome(step);
+  useOutcomeHeaderWash(outcome);
 
   const pickFile = useCallback(async () => {
     try {
@@ -142,7 +159,7 @@ export default function ExcelImportScreen() {
       showError(
         'Validation failed',
         e,
-        'Could not read or validate the Excel file.',
+        excelWorkbookOpenErrorMessage(file.name),
       );
     }
   }, [file, userId, showError, setStep, setErrors, setErrorCount]);
@@ -156,10 +173,14 @@ export default function ExcelImportScreen() {
       setCommitResult(result);
       setStep('success');
     } catch (e) {
-      setStep('preview');
-      showError('Import failed', e, 'Nothing was saved. Please try again.');
+      setFailMessage(
+        e instanceof Error
+          ? e.message
+          : 'Nothing was saved. Please try again.',
+      );
+      setStep('failed');
     }
-  }, [validated, userId, showError, setStep]);
+  }, [validated, userId, setStep]);
 
   const previewLines = useMemo(() => {
     if (!validated) return [];
@@ -189,7 +210,10 @@ export default function ExcelImportScreen() {
   );
 
   return (
-    <Screen edges={['bottom', 'left', 'right']}>
+    <Screen
+      edges={['bottom', 'left', 'right']}
+      canvasTint={outcome ? outcomeWash(outcome) : undefined}
+    >
       {step === 'pick' || step === 'validating' ? (
         <ExcelImportPickStep
           file={file}
@@ -205,6 +229,9 @@ export default function ExcelImportScreen() {
             'Account, category, payee names must already exist in the app',
             'Subcategory must belong to that row’s category',
             'Dates: YYYY-MM-DD or Excel date cells (not “01/08/26” text)',
+            'Amounts may include ₹ or $ (and spaces); still up to 2 decimals',
+            'A single Linked Transaction Id can be a live T-id or a Transaction Id in this file',
+            EXCEL_ADD_ONLY_PICK_RULE,
             'One bad row fails the whole file — fix and re-import',
           ]}
           spinnerColor={colors.primaryBright}
@@ -250,6 +277,18 @@ export default function ExcelImportScreen() {
         />
       ) : null}
 
+      {step === 'failed' ? (
+        <OutcomeFailedStep
+          title="Import failed"
+          message="Nothing was saved. Please try again."
+          detail={failMessage}
+          onTryAgain={() => {
+            setFailMessage(null);
+            setStep(validated ? 'preview' : 'pick');
+          }}
+        />
+      ) : null}
+
       {step === 'success' && commitResult ? (
         <SuccessStep
           result={commitResult}
@@ -291,7 +330,7 @@ function PreviewStep({
       <View style={styles.previewHero}>
         <Text style={styles.previewHeroTitle}>Ready to import</Text>
         <Text style={styles.previewHeroSub}>
-          Review every row below. Nothing is written until you confirm.
+          {EXCEL_ADD_ONLY_PREVIEW_SUB} Nothing is written until you confirm.
         </Text>
       </View>
       <CountGrid counts={counts} />
@@ -389,7 +428,14 @@ function SuccessStep({
         <View style={styles.successRing}>
           <Text style={styles.successCheck}>✓</Text>
         </View>
-        <Text style={styles.successTitle}>Import complete</Text>
+        <Text
+          style={[
+            styles.successTitle,
+            { color: outcomeTitleColor('success') },
+          ]}
+        >
+          Import complete
+        </Text>
         <Text style={styles.successSub}>
           {result.insertedCount} transaction
           {result.insertedCount === 1 ? '' : 's'} saved with source status Excel
@@ -531,12 +577,12 @@ const styles = StyleSheet.create({
   },
   countN: {
     fontFamily: fonts.bold,
-    fontSize: 20,
+    fontSize: fontSize['2xl'],
     color: colors.textPrimary,
   },
   countL: {
     fontFamily: fonts.bold,
-    fontSize: 10,
+    fontSize: fontSize.xs,
     letterSpacing: 0.4,
     textTransform: 'uppercase',
     color: colors.textMuted,
@@ -610,7 +656,7 @@ const styles = StyleSheet.create({
   successRing: {
     width: 72,
     height: 72,
-    borderRadius: 36,
+    borderRadius: radii.pill,
     backgroundColor: colors.successSoft,
     borderWidth: 2,
     borderColor: 'rgba(61,222,122,0.45)',
@@ -619,12 +665,12 @@ const styles = StyleSheet.create({
     marginBottom: 18,
   },
   successCheck: {
-    fontSize: 36,
+    fontSize: fontSize['5xl'],
     color: colors.moneyPositive,
   },
   successTitle: {
     fontFamily: fonts.bold,
-    fontSize: 22,
+    fontSize: fontSize['3xl'],
     color: colors.textPrimary,
     letterSpacing: -0.5,
   },

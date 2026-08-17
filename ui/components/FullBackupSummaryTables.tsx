@@ -8,6 +8,7 @@ import {
   formatAttachmentBytes,
   type FullBackupCounts,
 } from '@/importExport/fullBackup';
+import { CountCell, CountGrid } from '@/ui/components/CountCell';
 import {
   colors,
   fonts,
@@ -49,7 +50,7 @@ export function FullBackupSummaryTables({
       </View>
 
       <Text style={[styles.sectionTitle, styles.sectionGap]}>Transactions</Text>
-      <View style={styles.countGrid}>
+      <CountGrid>
         <CountCell
           n={counts.transactions.expense}
           label="Expense"
@@ -65,11 +66,8 @@ export function FullBackupSummaryTables({
           label="Transfer"
           tone="xfer"
         />
-      </View>
-      <View style={styles.totalRow}>
-        <Text style={styles.tdLabel}>Total</Text>
-        <Text style={styles.tdValue}>{counts.transactions.total}</Text>
-      </View>
+        <CountCell n={counts.transactions.total} label="Total" />
+      </CountGrid>
 
       <Text style={[styles.sectionTitle, styles.sectionGap]}>Attachments</Text>
       <View style={styles.table}>
@@ -92,32 +90,6 @@ export function AttachmentsZipTip({ visible }: { visible: boolean }) {
         File contents are not in this backup. Use Backup & Restore → Attachments
         to back up or restore the attachments .zip.
       </Text>
-    </View>
-  );
-}
-
-function CountCell({
-  n,
-  label,
-  tone,
-}: {
-  n: number;
-  label: string;
-  tone: 'exp' | 'inc' | 'xfer';
-}) {
-  return (
-    <View style={styles.countCell}>
-      <Text
-        style={[
-          styles.countN,
-          tone === 'exp' && styles.nExp,
-          tone === 'inc' && styles.nInc,
-          tone === 'xfer' && styles.nXfer,
-        ]}
-      >
-        {n}
-      </Text>
-      <Text style={styles.countL}>{label}</Text>
     </View>
   );
 }
@@ -157,39 +129,6 @@ const styles = StyleSheet.create({
     fontSize: fontSize.sm,
     color: colors.textPrimary,
   },
-  totalRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingVertical: space[8],
-    paddingHorizontal: space[4],
-  },
-  countGrid: {
-    flexDirection: 'row',
-    gap: space[8],
-  },
-  countCell: {
-    flex: 1,
-    borderRadius: radii.sm,
-    borderWidth: 1,
-    borderColor: colors.stroke,
-    paddingVertical: space[12],
-    alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.03)',
-  },
-  countN: {
-    fontFamily: fonts.bold,
-    fontSize: fontSize.xl,
-    color: colors.textPrimary,
-  },
-  countL: {
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.xs,
-    color: colors.textMuted,
-    marginTop: 4,
-  },
-  nExp: { color: colors.moneyNegative },
-  nInc: { color: colors.moneyPositive },
-  nXfer: { color: colors.primaryBright },
   softNote: {
     marginTop: space[12],
     padding: space[12],

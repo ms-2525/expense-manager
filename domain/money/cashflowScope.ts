@@ -21,7 +21,7 @@ import {
   emptyHomePeriodFlowTotals,
   type HomePeriodFlowTotals,
   type HomePeriodStatLine,
-} from './homePeriodSummary';
+} from './homePeriodTypes';
 
 /** Portfolio = all accounts; account = one account ledger perspective. */
 export type CashflowScope = 'portfolio' | 'account';

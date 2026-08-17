@@ -45,8 +45,10 @@ export default function AccountRecentLedgerScreen() {
       lastTxnDateLabel={data.lastTxnDateLabel}
       lastTxnReconciled={data.lastTxnReconciled}
       recentPaging
+      allowAddTransaction={data.ledger?.account.isArchived !== true}
       hasNotes={hasNotes}
       onNotesPress={openNotes}
+      onRetry={data.reload}
     />
   );
 }

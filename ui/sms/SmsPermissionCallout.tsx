@@ -1,10 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import { openSmsSystemSettings } from '@/capture';
-import {
-  SmsHelperAction,
-  SmsHelperActionRow,
-} from '@/ui/sms/SmsHelperAction';
+import { Button } from '@/ui/components/Button';
 import { useSms } from '@/ui/sms/SmsProvider';
 import { smsHelperText } from '@/ui/sms/smsHelperStyles';
 import {
@@ -16,14 +13,10 @@ import {
 
 /**
  * SMS permission status card — always visible on SMS Helper settings.
- * Grant / Open settings share `SmsHelperAction` chrome.
+ * Inbox denied uses `EmptyState` + Open settings (`smsInboxEmptyPaint`), not this strip.
+ * Grant / Open settings use the shared 48px `Button` (same as forms / dialogs).
  */
-export function SmsPermissionCallout({
-  variant = 'settings',
-}: {
-  /** Inbox: only show when permission is missing (compact). */
-  variant?: 'settings' | 'inbox';
-}) {
+export function SmsPermissionCallout() {
   const {
     featureAvailable,
     permissionStatus,
@@ -38,10 +31,6 @@ export function SmsPermissionCallout({
   const granted = permissionStatus === 'granted';
   const denied = permissionStatus === 'denied';
 
-  if (variant === 'inbox' && (granted || permissionStatus === 'unknown')) {
-    return null;
-  }
-
   const statusLabel =
     permissionStatus === 'granted'
       ? 'Granted'
@@ -50,31 +39,22 @@ export function SmsPermissionCallout({
         : 'Checking…';
 
   const actions = (
-    <SmsHelperActionRow>
-      <SmsHelperAction
-        grow
+    <View style={styles.actionRow}>
+      <Button
+        label="Open settings"
+        variant="warning"
+        onPress={() => openSmsSystemSettings()}
+        style={styles.actionBtn}
+      />
+      <Button
         label={permissionChecking ? 'Checking…' : 'Grant permission'}
+        variant="success"
         disabled={permissionChecking}
         onPress={() => void recheckPermission()}
+        style={styles.actionBtn}
       />
-      <SmsHelperAction
-        grow
-        label="Open settings"
-        onPress={() => openSmsSystemSettings()}
-      />
-    </SmsHelperActionRow>
+    </View>
   );
-
-  if (variant === 'inbox') {
-    return (
-      <View style={styles.inboxWrap}>
-        <Text style={styles.inboxMessage}>
-          SMS permission is needed to read bank messages on this device.
-        </Text>
-        {actions}
-      </View>
-    );
-  }
 
   return (
     <View style={styles.card}>
@@ -174,12 +154,12 @@ const styles = StyleSheet.create({
   actionsWrap: {
     marginTop: space[12],
   },
-  inboxWrap: {
-    gap: space[12],
-    marginBottom: space[16],
+  actionRow: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    gap: space[10],
   },
-  inboxMessage: {
-    ...smsHelperText.body,
-    color: colors.textSoft,
+  actionBtn: {
+    flex: 1,
   },
 });

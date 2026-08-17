@@ -71,8 +71,8 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(192, 132, 252, 0.35)',
   },
   pillWarn: {
-    backgroundColor: 'rgba(251, 191, 36, 0.12)',
-    borderColor: 'rgba(251, 191, 36, 0.35)',
+    backgroundColor: colors.btnWarningBg,
+    borderColor: colors.btnWarningBorder,
   },
   pillMessage: {
     backgroundColor: colors.primarySoft,

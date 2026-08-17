@@ -19,6 +19,7 @@ import {
   SMS_AUTOFILL_MIN_SAMPLES_WEAK,
 } from '../config';
 import type { SmsAutofillSettings } from '../domain';
+import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { relearnSmsAutofillFromTransactions } from '../application/relearn';
 import {
   clearSmsAutofillLearnings,
@@ -27,7 +28,7 @@ import {
   updateSmsAutofillSettings,
 } from '../storage/store';
 import { openAppDatabase } from '@/storage/local';
-import { AppPressable } from '@/ui/components/AppPressable';
+import { Button } from '@/ui/components/Button';
 import { Toggle } from '@/ui/components/Toggle';
 import { WarningDialog } from '@/ui/components/WarningDialog';
 import { smsHelperText } from '@/ui/sms/smsHelperStyles';
@@ -179,7 +180,7 @@ export function SmsAutofillSettingsSection({ userId }: Props) {
       </Text>
 
       {loading || !settings ? (
-        <ActivityIndicator color={accent.solid} style={styles.loader} />
+        <LoadingSpinner style={styles.loader} />
       ) : (
         <View style={styles.card}>
           <ToggleRow
@@ -203,30 +204,22 @@ export function SmsAutofillSettingsSection({ userId }: Props) {
           </Text>
 
           <View style={styles.actions}>
-            <AppPressable
-              style={[styles.actionBtn, busy && styles.actionDisabled]}
+            <Button
+              label="Relearn from SMS txs"
+              variant="primary"
+              disabled={busy}
               onPress={() => setConfirmRelearn(true)}
-              disabled={busy}
-              accessibilityRole="button"
               accessibilityLabel="Relearn from existing SMS transactions"
-            >
-              <Text style={styles.actionText}>Relearn from SMS txs</Text>
-            </AppPressable>
-            <AppPressable
-              style={[
-                styles.actionBtn,
-                styles.actionDanger,
-                busy && styles.actionDisabled,
-              ]}
-              onPress={() => setConfirmClear(true)}
+              style={styles.actionBtn}
+            />
+            <Button
+              label="Clear learnings"
+              variant="danger"
               disabled={busy}
-              accessibilityRole="button"
+              onPress={() => setConfirmClear(true)}
               accessibilityLabel="Clear autofill learnings"
-            >
-              <Text style={[styles.actionText, styles.actionDangerText]}>
-                Clear learnings
-              </Text>
-            </AppPressable>
+              style={styles.actionBtn}
+            />
           </View>
 
           {busy ? (
@@ -315,32 +308,11 @@ const styles = StyleSheet.create({
   },
   actions: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: space[8],
+    gap: space[10],
     marginTop: space[12],
   },
   actionBtn: {
-    paddingHorizontal: space[12],
-    paddingVertical: space[8],
-    borderRadius: radii.sm,
-    borderWidth: 1,
-    borderColor: settingsSectionAccents.intelligence.border,
-    backgroundColor: settingsSectionAccents.intelligence.soft,
-  },
-  actionDanger: {
-    borderColor: colors.btnDangerBorder,
-    backgroundColor: colors.btnDangerBg,
-  },
-  actionDisabled: {
-    opacity: 0.5,
-  },
-  actionText: {
-    ...smsHelperText.bodyStrong,
-    color: settingsSectionAccents.intelligence.solid,
-    fontSize: 13,
-  },
-  actionDangerText: {
-    color: colors.btnDangerLabel,
+    flex: 1,
   },
   busySpinner: {
     marginTop: space[10],

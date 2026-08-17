@@ -31,8 +31,8 @@ type WarningDialogBase = {
   footnote?: ReactNode;
   /**
    * Visual tone for the dialog accent.
-   * - danger: destructive deletes + validation / save failures
-   * - warning: caution / discard (default for confirms)
+   * - danger: destructive deletes + save / load failures
+   * - warning: caution / discard + friendly / validation notices (default)
    */
   tone?: 'warning' | 'danger';
   loading?: boolean;
@@ -45,6 +45,11 @@ export type WarningConfirmDialogProps = WarningDialogBase & {
   mode?: 'confirm';
   cancelLabel?: string;
   confirmLabel?: string;
+  /**
+   * Left button colour. Default `warning` (Cancel). Unsaved leave uses
+   * `primary` so Keep editing is not amber.
+   */
+  cancelVariant?: 'primary' | 'warning' | 'secondary';
   /** Confirm uses danger (red) when true; otherwise success (green). */
   confirmDestructive?: boolean;
   onCancel: () => void;
@@ -71,7 +76,8 @@ export type WarningDialogProps =
  * destructive paths. Prefer this over system `Alert.alert` for app chrome.
  *
  * - **confirm** (default): Cancel + Confirm — quantified impact deletes.
- * - **notice**: single OK — name required, already exists, save failures.
+ * - **notice**: single OK — name required / backup ready (warning);
+ *   save / load failures (danger).
  *
  * Parents own multi-step flows (e.g. account delete §9.4 two warnings) by
  * swapping title/message/details and re-opening.
@@ -112,7 +118,7 @@ export function WarningDialog(props: WarningDialogProps) {
         <>
           <Button
             label={dismissLabel}
-            variant="warning"
+            variant={props.cancelVariant ?? 'warning'}
             onPress={onCancel}
             disabled={loading}
             style={styles.actionBtn}

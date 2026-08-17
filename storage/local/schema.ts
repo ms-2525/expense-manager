@@ -41,8 +41,9 @@ export const DATABASE_NAME = 'expense_manager.db';
  * v24: sms_autofill_observations.transaction_id (correction upsert)
  * v25: categories.is_investment (expense categories only; reporting flag)
  * v26: user_profile card payment reminder prefs (Android daily tray)
+ * v27: recurring_template_tags (rule tags inherited by catch-up posts)
  */
-export const SCHEMA_VERSION = 26;
+export const SCHEMA_VERSION = 27;
 
 export const PHASE_A_TABLES = [
   'user_profile',
@@ -62,6 +63,7 @@ export const PHASE_A_TABLES = [
   'account_notes',
   'account_note_attachments',
   'recurring_templates',
+  'recurring_template_tags',
   'sms_sync_state',
   'sms_helper_settings',
   'sms_account_keywords',
@@ -77,6 +79,20 @@ export type PhaseATable = (typeof PHASE_A_TABLES)[number];
 export const PHASE_A_PRODUCT_TABLES = PHASE_A_TABLES.filter(
   (t) => t !== 'schema_migrations',
 );
+
+/** v27 join — also used by migrate so existing DBs pick it up without a wipe. */
+export function getRecurringTemplateTagsCreateStatements(): string[] {
+  return [
+    `CREATE TABLE IF NOT EXISTS recurring_template_tags (
+      template_id TEXT NOT NULL REFERENCES recurring_templates(id) ON DELETE CASCADE,
+      tag_id TEXT NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
+      user_id TEXT NOT NULL REFERENCES user_profile(id),
+      PRIMARY KEY (template_id, tag_id)
+    )`,
+    `CREATE INDEX IF NOT EXISTS idx_recurring_template_tags_user_tag
+      ON recurring_template_tags(user_id, tag_id)`,
+  ];
+}
 
 export function getCreateStatements(): string[] {
   return [
@@ -359,6 +375,8 @@ export function getCreateStatements(): string[] {
       ON recurring_templates(user_id, is_active)`,
     `CREATE INDEX IF NOT EXISTS idx_recurring_next_due
       ON recurring_templates(next_due_date)`,
+
+    ...getRecurringTemplateTagsCreateStatements(),
 
     `CREATE TABLE IF NOT EXISTS transactions (
       id TEXT PRIMARY KEY NOT NULL,

@@ -42,6 +42,13 @@ export type ValidatedImportRow = {
   remarks: string | null;
   cashbackPercentBp: number;
   linkedTransactionId: string | null;
+  /**
+   * Export-only Transaction Id on this row. File-local map only —
+   * never written as the new display id.
+   */
+  fileDisplayId: string | null;
+  /** Single Linked Transaction Id that matches another row in this sheet. */
+  linkedFileDisplayId: string | null;
   /** Display helpers for Global Transactions chrome. */
   outflowAccountName: string | null;
   inflowAccountName: string | null;
@@ -85,6 +92,7 @@ export type NamedAccount = {
   name: string;
   icon: string | null;
   type: string | null;
+  isArchived?: boolean;
 };
 
 export type NamedCategory = {

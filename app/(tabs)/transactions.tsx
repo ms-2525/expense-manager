@@ -6,13 +6,7 @@
 
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import {
-  ActivityIndicator,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-import { AppPressable } from '@/ui/components/AppPressable';
+import { StyleSheet, View } from 'react-native';
 
 import {
   DEFAULT_DATE_DISPLAY_FORMAT,
@@ -39,6 +33,7 @@ import {
   HeaderIconButton,
 } from '@/ui/components/AppHeader';
 import { EmptyState } from '@/ui/components/EmptyState';
+import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { useTabBarScrollPadding } from '@/ui/components/FloatingTabBar';
 import { buildDaySections } from '@/ui/components/ledgerDaySections';
 import {
@@ -49,8 +44,9 @@ import { LedgerLoadNextButton } from '@/ui/components/LedgerLoadNextButton';
 import { RECENT_TXN_PAGE_SIZE } from '@/ui/components/recentTxnPaging';
 import { Screen } from '@/ui/components/Screen';
 import { GlobalTransactionLedgerCard } from '@/ui/components/GlobalTransactionLedgerCard';
+import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { useSoftRefreshLoading } from '@/ui/hooks/useSoftRefreshLoading';
-import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
+import { colors, space } from '@/ui/theme/tokens';
 
 const GLOBAL_TXN_PAINT_KEY = 'global-transactions';
 
@@ -203,14 +199,15 @@ export default function TransactionsTabScreen() {
 
       {loading && rows.length === 0 ? (
         <View style={styles.centered}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <LoadingSpinner />
         </View>
       ) : error ? (
         <View style={styles.centered}>
-          <Text style={styles.error}>{error}</Text>
-          <AppPressable onPress={() => void load()}>
-            <Text style={styles.retry}>Try again</Text>
-          </AppPressable>
+          <LoadErrorState
+            title="Could not load transactions"
+            body={error}
+            onRetry={() => void load()}
+          />
         </View>
       ) : (
         <LedgerDaySectionList
@@ -263,17 +260,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: space[24],
-  },
-  error: {
-    fontFamily: fonts.medium,
-    fontSize: fontSize.body,
-    color: colors.moneyNegative,
-    textAlign: 'center',
-    marginBottom: space[12],
-  },
-  retry: {
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.body,
-    color: colors.primaryBright,
   },
 });

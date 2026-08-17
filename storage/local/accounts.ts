@@ -130,6 +130,8 @@ export const accountInputSchema = z.object({
   /** Raw icon input; storage write normalizes to one grapheme or null. */
   icon: z.string().trim().min(1).max(40).nullable().optional(),
   sortOrder: z.number().int().nullable().optional(),
+  /** Omit on create (always live). Edit persists when set. */
+  isArchived: z.boolean().optional(),
 });
 
 export type AccountInput = z.infer<typeof accountInputSchema>;
@@ -252,6 +254,24 @@ export async function listAccounts(
   return rows.map(mapRow);
 }
 
+/** Home / Settings archive sections + analysis history. Not for new-money pickers. */
+export async function listAccountsIncludingArchived(
+  db: AppDatabase,
+  userId: string,
+): Promise<Account[]> {
+  const rows = await db.getAllAsync<AccountRow>(
+    `${ACCOUNT_SELECT}
+     WHERE a.user_id = ?
+     ORDER BY
+       a.is_archived ASC,
+       CASE WHEN a.sort_order IS NULL THEN 1 ELSE 0 END,
+       a.sort_order ASC,
+       lower(a.name) ASC`,
+    userId,
+  );
+  return rows.map(mapRow);
+}
+
 export async function getAccount(
   db: AppDatabase,
   userId: string,
@@ -330,7 +350,7 @@ export async function createAccount(
     throw new Error('Account was not saved. Please try again.');
   }
   // Home / Cards / global list must not soft-paint without this account.
-  invalidatePaintsForAccounts(userId, [id]);
+  invalidatePaintsForAccounts(userId, [id], 'accounts');
   return created;
 }
 
@@ -354,42 +374,62 @@ export async function updateAccount(
     input.sortOrder !== undefined && input.sortOrder !== null
       ? data.sortOrder
       : existing.sortOrder;
+  const nextArchived = input.isArchived ?? existing.isArchived;
   const now = nowIso();
 
   try {
     await runDbWrite(async () => {
-      const result = await db.runAsync(
-        `UPDATE accounts SET
-          name = ?,
-          type = ?,
-          opening_balance_minor = ?,
-          opening_as_of_date = ?,
-          credit_limit_minor = ?,
-          billing_cycle_day = ?,
-          payment_due_day = ?,
-          color_hex = ?,
-          icon = ?,
-          sort_order = ?,
-          updated_at = ?
-        WHERE id = ? AND user_id = ?`,
-        data.name,
-        data.type,
-        data.openingBalanceMinor,
-        data.openingAsOfDate,
-        data.creditLimitMinor,
-        data.billingCycleDay,
-        data.paymentDueDay,
-        data.colorHex,
-        data.icon,
-        sortOrder,
-        now,
-        accountId,
-        userId,
-      );
+      await withDbTransaction(db, async () => {
+        const result = await db.runAsync(
+          `UPDATE accounts SET
+            name = ?,
+            type = ?,
+            opening_balance_minor = ?,
+            opening_as_of_date = ?,
+            credit_limit_minor = ?,
+            billing_cycle_day = ?,
+            payment_due_day = ?,
+            color_hex = ?,
+            icon = ?,
+            sort_order = ?,
+            is_archived = ?,
+            updated_at = ?
+          WHERE id = ? AND user_id = ?`,
+          data.name,
+          data.type,
+          data.openingBalanceMinor,
+          data.openingAsOfDate,
+          data.creditLimitMinor,
+          data.billingCycleDay,
+          data.paymentDueDay,
+          data.colorHex,
+          data.icon,
+          sortOrder,
+          nextArchived ? 1 : 0,
+          now,
+          accountId,
+          userId,
+        );
 
-      if (result.changes === 0) {
-        throw new Error('Account was not updated. Please try again.');
-      }
+        if (result.changes === 0) {
+          throw new Error('Account was not updated. Please try again.');
+        }
+
+        // Closed pot: stop new catch-up. Unarchive does not resume.
+        if (!existing.isArchived && nextArchived) {
+          await db.runAsync(
+            `UPDATE recurring_templates
+             SET is_active = 0, updated_at = ?
+             WHERE user_id = ?
+               AND is_active = 1
+               AND (outflow_account_id = ? OR inflow_account_id = ?)`,
+            now,
+            userId,
+            accountId,
+            accountId,
+          );
+        }
+      });
     });
   } catch (error) {
     if (error instanceof Error && error.message.startsWith('Account')) {
@@ -405,7 +445,7 @@ export async function updateAccount(
   if (!updated) {
     throw new Error('Account was not updated. Please try again.');
   }
-  invalidatePaintsForAccounts(userId, [accountId]);
+  invalidatePaintsForAccounts(userId, [accountId], 'accounts');
   return updated;
 }
 
@@ -535,7 +575,7 @@ export async function deleteAccount(
   });
 
   await purgeAttachmentBytesByKeys(noteAttachmentKeys);
-  invalidatePaintsForAccounts(userId, [accountId]);
+  invalidatePaintsForAccounts(userId, [accountId], 'accounts');
 }
 
 /**

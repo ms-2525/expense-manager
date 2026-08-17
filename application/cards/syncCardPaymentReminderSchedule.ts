@@ -1,35 +1,79 @@
 /**
- * Reschedule Android daily card-payment reminder from storage truth.
+ * Reschedule Android card tray jobs from storage truth.
+ * Payment-pending (daily) and statement-generated (6-month oneshots) are independent.
  */
 
 import { Platform } from 'react-native';
 
 import {
+  buildCardStatementGeneratedNotification,
   collectCardsNeedingPaymentReminder,
+  collectStatementGeneratedReminders,
+  planCardPaymentReminderTriggers,
+  STATEMENT_GENERATED_HORIZON_MONTHS,
 } from '@/domain/creditCardStatus';
-import { hmToParts, parseTimeToHm } from '@/domain/dates';
+import {
+  DEFAULT_DATE_DISPLAY_FORMAT,
+  hmToParts,
+  parseTimeToHm,
+  todayIsoLocal,
+  type DateDisplayFormat,
+} from '@/domain/dates';
 import { checkNotificationPermission } from '@/capture';
-import type { AppDatabase } from '@/storage/local/db';
-import { loadCreditCardStatusList } from '@/storage/local/creditCardStatus';
-import { getUserProfile } from '@/storage/local/profile';
+import {
+  getUserProfile,
+  listCreditCardAccounts,
+  loadCreditCardStatusList,
+  type AppDatabase,
+} from '@/storage/local';
 import {
   buildCardPaymentReminderTrayContent,
+  cancelCardPaymentPendingSchedule,
   cancelCardPaymentReminderSchedule,
+  cancelCardStatementGeneratedSchedule,
   scheduleCardPaymentReminderDaily,
+  scheduleCardStatementGeneratedOneshot,
 } from '@/ui/cards/notifications';
 
+export type CardPaymentReminderSyncScope = {
+  pending?: boolean;
+  statements?: boolean;
+};
+
+export function resolveCardPaymentReminderSyncScope(
+  scope?: CardPaymentReminderSyncScope,
+): { pending: boolean; statements: boolean } {
+  if (!scope || (scope.pending === undefined && scope.statements === undefined)) {
+    return { pending: true, statements: true };
+  }
+  return {
+    pending: scope.pending === true,
+    statements: scope.statements === true,
+  };
+}
+
 /**
- * Cancel any prior schedule, then schedule a fresh daily trigger when enabled,
- * permitted, and at least one card owes on the last closed statement.
- * Content reflects current ledger at sync time; refreshed on app foreground.
+ * Cancel then reschedule the requested jobs.
+ * Omit scope (or pass nothing) to refresh both — bell save / new civil day.
+ * Pass `{ pending: true }` or `{ statements: true }` for one job only.
  */
 export async function syncCardPaymentReminderSchedule(
   db: AppDatabase,
   userId: string,
+  scope?: CardPaymentReminderSyncScope,
 ): Promise<void> {
   if (Platform.OS !== 'android') return;
 
-  await cancelCardPaymentReminderSchedule();
+  const { pending, statements } = resolveCardPaymentReminderSyncScope(scope);
+  if (!pending && !statements) return;
+
+  if (pending && statements) {
+    await cancelCardPaymentReminderSchedule();
+  } else if (pending) {
+    await cancelCardPaymentPendingSchedule();
+  } else {
+    await cancelCardStatementGeneratedSchedule();
+  }
 
   const profile = await getUserProfile(db, userId);
   if (!profile?.cardPaymentReminderEnabled) return;
@@ -43,12 +87,29 @@ export async function syncCardPaymentReminderSchedule(
   const parts = hmToParts(timeHm);
   if (!parts) return;
 
+  const dateDisplayFormat: DateDisplayFormat =
+    profile.dateDisplayFormat ?? DEFAULT_DATE_DISPLAY_FORMAT;
+
+  if (pending) {
+    await syncPaymentPendingJob(db, userId, parts);
+  }
+  if (statements) {
+    await syncStatementGeneratedJobs(db, userId, parts, dateDisplayFormat);
+  }
+}
+
+async function syncPaymentPendingJob(
+  db: AppDatabase,
+  userId: string,
+  parts: { hour: number; minute: number },
+): Promise<void> {
   const { cards, currencySymbol, dateDisplayFormat, amountDisplayFormat } =
     await loadCreditCardStatusList(db, userId);
+  const owingRows = collectCardsNeedingPaymentReminder(cards);
+  if (planCardPaymentReminderTriggers({ owingRows }).kind !== 'daily') return;
 
-  const rows = collectCardsNeedingPaymentReminder(cards);
   const content = buildCardPaymentReminderTrayContent(
-    rows,
+    owingRows,
     currencySymbol,
     dateDisplayFormat,
     amountDisplayFormat,
@@ -61,4 +122,41 @@ export async function syncCardPaymentReminderSchedule(
     hour: parts.hour,
     minute: parts.minute,
   });
+}
+
+async function syncStatementGeneratedJobs(
+  db: AppDatabase,
+  userId: string,
+  parts: { hour: number; minute: number },
+  dateDisplayFormat: DateDisplayFormat,
+): Promise<void> {
+  const accounts = await listCreditCardAccounts(db, userId);
+  const shots = collectStatementGeneratedReminders(
+    accounts.map((account) => ({
+      accountId: account.id,
+      name: account.name,
+      billingCycleDay: account.billingCycleDay,
+      archived: account.isArchived,
+      incomplete:
+        account.billingCycleDay == null || account.paymentDueDay == null,
+    })),
+    todayIsoLocal(),
+    STATEMENT_GENERATED_HORIZON_MONTHS,
+  );
+
+  for (const shot of shots) {
+    const content = buildCardStatementGeneratedNotification({
+      name: shot.name,
+      closeIso: shot.closeIso,
+      dateDisplayFormat,
+    });
+    await scheduleCardStatementGeneratedOneshot({
+      accountId: shot.accountId,
+      fireIso: shot.fireIso,
+      title: content.title,
+      body: content.body,
+      hour: parts.hour,
+      minute: parts.minute,
+    });
+  }
 }

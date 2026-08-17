@@ -6,6 +6,7 @@
 import './polyfill';
 import ExcelJS from 'exceljs';
 
+import { APP_SHORT_NAME } from '@/domain/branding';
 import {
   formatBpAsPercent,
   minorToDisplay,
@@ -129,7 +130,7 @@ export function buildExportWorkbook(
   options?: BuildExportWorkbookOptions,
 ): ExcelJS.Workbook {
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = 'Expense Manager';
+  workbook.creator = APP_SHORT_NAME;
   workbook.created = new Date();
 
   if (options?.includeMasters && options.masters) {

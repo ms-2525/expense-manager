@@ -1,6 +1,6 @@
 /**
- * When Manage is opened from an open picker sheet gear, reopen that sheet
- * after Back (form draft already survives under the stack).
+ * Close an overlay, push a stack screen, reopen the overlay on Back.
+ * Used by picker Manage gears and Analysis transaction sheets.
  */
 
 import { useFocusEffect } from 'expo-router';

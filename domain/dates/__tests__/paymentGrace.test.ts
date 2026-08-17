@@ -1,5 +1,6 @@
 import {
   addCalendarDaysIso,
+  addCalendarMonthsIso,
   clampDayOfMonth,
   daysInMonth,
   paymentDueFromGraceLabel,
@@ -26,20 +27,41 @@ describe('addCalendarDaysIso', () => {
   });
 });
 
+describe('addCalendarMonthsIso', () => {
+  it('adds six months across year end', () => {
+    expect(addCalendarMonthsIso('2026-08-15', 6)).toBe('2027-02-15');
+  });
+});
+
 describe('paymentDueFromGraceLabel', () => {
   it('describes 15 cycle + 20 grace from a fixed reference month', () => {
     // Reference in March 2026 → statement 15 Mar → due 4 Apr
-    const label = paymentDueFromGraceLabel(15, 20, '2026-03-10');
+    const label = paymentDueFromGraceLabel(15, 20, 'DD-MM-YYYY', '2026-03-10');
     expect(label).toContain('Due 20 days after statement');
-    expect(label).toContain('15 Mar 2026');
-    expect(label).toContain('4 Apr 2026');
+    expect(label).toContain('15-03-2026');
+    expect(label).toContain('04-04-2026');
+  });
+
+  it('uses the Settings date format for the example dates', () => {
+    const mmDd = paymentDueFromGraceLabel(15, 20, 'MM-DD-YYYY', '2026-03-10');
+    expect(mmDd).toContain('03-15-2026');
+    expect(mmDd).toContain('04-04-2026');
+    expect(mmDd).not.toContain('15 Mar 2026');
+
+    const iso = paymentDueFromGraceLabel(15, 20, 'YYYY-MM-DD', '2026-03-10');
+    expect(iso).toContain('2026-03-15');
+    expect(iso).toContain('2026-04-04');
+
+    const mmm = paymentDueFromGraceLabel(15, 20, 'DD-MMM-YYYY', '2026-03-10');
+    expect(mmm).toContain('15-Mar-2026');
+    expect(mmm).toContain('04-Apr-2026');
   });
 
   it('clamps cycle day 31 in April (30 days) then adds grace', () => {
     // Statement 30 Apr 2026 + 18 = 18 May 2026
-    const label = paymentDueFromGraceLabel(31, 18, '2026-04-01');
-    expect(label).toContain('30 Apr 2026');
-    expect(label).toContain('18 May 2026');
+    const label = paymentDueFromGraceLabel(31, 18, 'DD-MM-YYYY', '2026-04-01');
+    expect(label).toContain('30-04-2026');
+    expect(label).toContain('18-05-2026');
   });
 });
 

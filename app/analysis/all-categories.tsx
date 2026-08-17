@@ -6,7 +6,6 @@
 import { useLocalSearchParams, useNavigation } from 'expo-router';
 import { useLayoutEffect, useMemo } from 'react';
 import {
-  ActivityIndicator,
   ScrollView,
   StyleSheet,
   Text,
@@ -21,9 +20,10 @@ import { analysisScopeFromParams } from '@/ui/analysis/analysisRoutes';
 import { analysisScopeChromeFlags } from '@/ui/analysis/analysisReports';
 import { useAnalysis } from '@/ui/analysis/useAnalysis';
 import { useAnalysisHubTransactionSheet } from '@/ui/analysis/useAnalysisHubTransactionSheet';
-import { EmptyState } from '@/ui/components/EmptyState';
+import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { Screen } from '@/ui/components/Screen';
 import { Subtext } from '@/ui/components/Subtext';
+import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { colors, space, textStyles } from '@/ui/theme/tokens';
 
 export default function AnalysisAllCategoriesRoute() {
@@ -48,7 +48,7 @@ export default function AnalysisAllCategoriesRoute() {
     return (
       <Screen edges={['left', 'right', 'bottom']}>
         <View style={styles.centered}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <LoadingSpinner />
         </View>
       </Screen>
     );
@@ -58,12 +58,10 @@ export default function AnalysisAllCategoriesRoute() {
     return (
       <Screen edges={['left', 'right', 'bottom']}>
         <View style={styles.centered}>
-          <EmptyState
-            icon="alert-circle-outline"
+          <LoadErrorState
             title="Could not load categories"
             body={data.error}
-            actionLabel="Try again"
-            onAction={() => void analysis.reload()}
+            onRetry={() => void analysis.reload()}
           />
         </View>
       </Screen>
@@ -109,6 +107,7 @@ export default function AnalysisAllCategoriesRoute() {
         dateDisplayFormat={hubSheet.dateDisplayFormat}
         transactions={hubSheet.sheet.transactions}
         onClose={hubSheet.closeSheet}
+        onReopen={hubSheet.reopenSheet}
         onPressTransaction={hubSheet.openTransaction}
       />
     </Screen>

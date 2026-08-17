@@ -1,19 +1,22 @@
 /**
  * Exp / Inv / Inc / Xfer / NET with counts — month list, month cards.
- * Day headers use inline density → Net only.
+ * Day headers use inline density → signed Net only.
  * `stack` = one card, label/amount lines (month hub: Exp · Inv · Inc · Trf · Net).
  */
 
 import { StyleSheet, Text, View } from 'react-native';
 
 import {
-  formatMoneyMinor,
   type AmountDisplayFormat,
   type LedgerPeriodTotals,
 } from '@/domain/money';
+import { MoneyPolarityPill } from '@/ui/components/MoneyPolarityPill';
 import {
-  moneyColor,
-  moneyColorRoleForMinor,
+  ledgerDayHeaderNetDisplay,
+  ledgerDayTypeCountSegments,
+  ledgerDayTypeCountSpokenLabel,
+  ledgerPeriodFlowLineDisplay,
+  type LedgerDayTypeCountKey,
 } from '@/ui/presentation';
 import { colors, fonts, fontSize, moneyFlow, radii, space } from '@/ui/theme/tokens';
 
@@ -91,11 +94,12 @@ function formatCell(
   currencySymbol: string,
   amountDisplayFormat: AmountDisplayFormat,
 ): { text: string; color: string } {
-  const formatted = formatMoneyMinor(minor, currencySymbol, amountDisplayFormat);
-  return {
-    text: `${formatted.text} (${count})`,
-    color: moneyColor(moneyColorRoleForMinor(formatted.minor)),
-  };
+  return ledgerPeriodFlowLineDisplay(
+    minor,
+    count,
+    currencySymbol,
+    amountDisplayFormat,
+  );
 }
 
 /** Day header: Net amount only (next to the date pill), in a polarity pill. */
@@ -104,63 +108,77 @@ function InlineTotals({
   currencySymbol,
   amountDisplayFormat,
 }: Omit<LedgerPeriodTotalsRowProps, 'density'>) {
-  const formatted = formatMoneyMinor(
+  const formatted = ledgerDayHeaderNetDisplay(
     totals.netMinor,
+    totals.netCount,
     currencySymbol,
     amountDisplayFormat,
   );
-  const role = moneyColorRoleForMinor(formatted.minor);
-  const label = `Net ${formatted.text} (${totals.netCount})`;
-
-  const pillTone =
-    role === 'positive'
-      ? styles.netPillPositive
-      : role === 'negative'
-        ? styles.netPillNegative
-        : styles.netPillZero;
-  const textTone =
-    role === 'positive'
-      ? styles.netPillTextPositive
-      : role === 'negative'
-        ? styles.netPillTextNegative
-        : styles.netPillTextZero;
 
   return (
     <View style={styles.inlineWrap}>
-      <View style={[styles.netPill, pillTone]}>
-        <Text
-          style={[styles.netPillText, textTone]}
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.7}
-        >
-          {label}
-        </Text>
-      </View>
+      <MoneyPolarityPill text={formatted.text} minor={totals.netMinor} />
     </View>
   );
 }
 
 /**
- * Import preview day header: E / I / T counts + day total (ticket 09).
- * No money amounts — volume scan only.
+ * Import preview + catch-up day header: Exp / Inv / Inc / Trf counts.
+ * Zero types omitted. No money amounts — volume scan only.
  */
 function TypeCountTotals({ totals }: { totals: LedgerPeriodTotals }) {
+  const segments = ledgerDayTypeCountSegments(totals);
   return (
-    <View style={styles.typeCountWrap}>
+    <View
+      style={styles.typeCountWrap}
+      accessibilityRole="text"
+      accessibilityLabel={ledgerDayTypeCountSpokenLabel(segments)}
+    >
       <Text style={styles.typeCountText} numberOfLines={1}>
-        <Text style={styles.typeCountMuted}>E </Text>
-        <Text style={styles.typeCountExpense}>{totals.expenseCount}</Text>
-        <Text style={styles.typeCountMuted}>  Inv </Text>
-        <Text style={styles.typeCountInvestment}>{totals.investmentCount}</Text>
-        <Text style={styles.typeCountMuted}>  I </Text>
-        <Text style={styles.typeCountIncome}>{totals.incomeCount}</Text>
-        <Text style={styles.typeCountMuted}>  T </Text>
-        <Text style={styles.typeCountTransfer}>{totals.transferCount}</Text>
-        <Text style={styles.typeCountTotal}>  · {totals.netCount}</Text>
+        {segments.map((segment, index) => (
+          <Text key={segment.key}>
+            <Text
+              style={
+                segment.key === 'total'
+                  ? styles.typeCountTotal
+                  : styles.typeCountMuted
+              }
+            >
+              {typeCountSegmentPrefix(segment.label, segment.key, index)}
+            </Text>
+            <Text style={typeCountValueStyle(segment.key)}>{segment.count}</Text>
+          </Text>
+        ))}
       </Text>
     </View>
   );
+}
+
+function typeCountSegmentPrefix(
+  label: string,
+  key: LedgerDayTypeCountKey,
+  index: number,
+): string {
+  const gap = index === 0 ? '' : '  ';
+  if (key === 'total') {
+    return `${gap}· `;
+  }
+  return `${gap}${label} `;
+}
+
+function typeCountValueStyle(key: LedgerDayTypeCountKey) {
+  switch (key) {
+    case 'expense':
+      return styles.typeCountExpense;
+    case 'investment':
+      return styles.typeCountInvestment;
+    case 'income':
+      return styles.typeCountIncome;
+    case 'transfer':
+      return styles.typeCountTransfer;
+    case 'total':
+      return styles.typeCountTotal;
+  }
 }
 
 function GridTotals({
@@ -445,7 +463,7 @@ const styles = StyleSheet.create({
   },
   boxNet: {
     backgroundColor: colors.primarySoft,
-    borderColor: 'rgba(61, 130, 255, 0.40)',
+    borderColor: 'rgba(28, 108, 255, 0.40)',
   },
   gridLabel: {
     fontFamily: fonts.semibold,
@@ -473,7 +491,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
     justifyContent: 'center',
   },
-  /** Import preview: E/I/T counts pill (ticket 09). */
+  /** Import preview + catch-up: Exp/Inv/Inc/Trf counts pill. */
   typeCountWrap: {
     flexShrink: 0,
     borderRadius: radii.pill,
@@ -511,40 +529,5 @@ const styles = StyleSheet.create({
   typeCountTotal: {
     color: colors.textSoft,
     fontFamily: fonts.bold,
-  },
-  /** Match ledger day date pill size (padding + type). */
-  netPill: {
-    flexShrink: 1,
-    maxWidth: '100%',
-    borderRadius: radii.pill,
-    paddingHorizontal: space[12],
-    paddingVertical: space[6],
-    borderWidth: 1,
-  },
-  netPillZero: {
-    backgroundColor: colors.surface,
-    borderColor: colors.strokeStrong,
-  },
-  netPillNegative: {
-    backgroundColor: moneyFlow.expense.soft,
-    borderColor: moneyFlow.expense.border,
-  },
-  netPillPositive: {
-    backgroundColor: moneyFlow.income.soft,
-    borderColor: moneyFlow.income.border,
-  },
-  netPillText: {
-    fontFamily: fonts.semibold,
-    fontSize: Math.round(fontSize.xs * 1.15) + 2,
-    includeFontPadding: false,
-  },
-  netPillTextZero: {
-    color: colors.textSoft,
-  },
-  netPillTextNegative: {
-    color: colors.moneyNegative,
-  },
-  netPillTextPositive: {
-    color: colors.moneyPositive,
   },
 });

@@ -65,7 +65,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.pill,
     backgroundColor: colors.primarySoft,
     borderWidth: 1,
-    borderColor: 'rgba(61, 130, 255, 0.35)',
+    borderColor: colors.primaryGlow,
   },
   pressed: {
     opacity: 0.88,

@@ -29,7 +29,7 @@ import {
   FORM_ACTION_PRESS_PROPS,
 } from '@/ui/components/AppPressable';
 
-import { colors, fonts, fontSize, layout, space } from '@/ui/theme/tokens';
+import { colors, fonts, fontSize, layout, radii, space } from '@/ui/theme/tokens';
 
 /** Dock height (icon + label). */
 export const FORM_FOOTER_DOCK_HEIGHT = 58;
@@ -270,7 +270,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'stretch',
     height: FORM_FOOTER_DOCK_HEIGHT,
-    borderRadius: 16,
+    borderRadius: radii.card,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.strokeStrong,

@@ -7,7 +7,6 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import {
-  ActivityIndicator,
   ScrollView,
   StyleSheet,
   Text,
@@ -37,6 +36,7 @@ import { GradientSurface } from '@/ui/components/GradientSurface';
 import { Screen } from '@/ui/components/Screen';
 import { Toggle } from '@/ui/components/Toggle';
 import { WarningDialog } from '@/ui/components/WarningDialog';
+import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
 import { colors, space, textStyles } from '@/ui/theme/tokens';
 
@@ -214,7 +214,7 @@ export default function MasterScopeScreen() {
     return (
       <Screen>
         <View style={styles.center}>
-          <ActivityIndicator color={colors.primary} size="large" />
+          <LoadingSpinner />
         </View>
       </Screen>
     );

@@ -6,53 +6,21 @@
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import type {
-  AttachmentDraftItem,
-  PlanTier,
-} from '@/domain/attachments';
+import type { PlanTier } from '@/domain/attachments';
 import {
-  absoluteAttachmentUri,
-  attachmentBytesExist,
   listAttachmentsForTransaction,
   openAppDatabase,
 } from '@/storage/local';
 import { AttachmentFullscreen } from '@/ui/attachments/AttachmentFullscreen';
 import { AttachmentStrip } from '@/ui/attachments/AttachmentStrip';
+import {
+  toAttachmentDraftItems,
+  type AttachmentListItem,
+} from '@/ui/attachments/toAttachmentDraftItems';
 import { FieldLabel } from '@/ui/components/FieldLabel';
 import { space } from '@/ui/theme/tokens';
 
-export type AttachmentListItem = AttachmentDraftItem & {
-  bytesPresent: boolean;
-};
-
-/** Minimal row shape for txn or account-note attachments. */
-export type AttachmentListSourceRow = {
-  id: string;
-  originalFilename: string;
-  contentType: string | null;
-  byteSize: number;
-  storageKey: string;
-};
-
-export async function toListItems(
-  rows: readonly AttachmentListSourceRow[],
-): Promise<AttachmentListItem[]> {
-  const out: AttachmentListItem[] = [];
-  for (const row of rows) {
-    const present = await attachmentBytesExist(row.storageKey);
-    out.push({
-      id: row.id,
-      originalFilename: row.originalFilename,
-      contentType: row.contentType,
-      byteSize: row.byteSize,
-      localUri: absoluteAttachmentUri(row.storageKey),
-      origin: 'existing',
-      pendingRemove: false,
-      bytesPresent: present,
-    });
-  }
-  return out;
-}
+export type { AttachmentListItem, AttachmentListSourceRow } from '@/ui/attachments/toAttachmentDraftItems';
 
 type AttachmentReadSectionProps = {
   userId: string;
@@ -78,7 +46,7 @@ export function AttachmentReadSection({
       userId,
       transactionId,
     );
-    setItems(await toListItems(rows));
+    setItems(await toAttachmentDraftItems(rows));
   }, [userId, transactionId]);
 
   useEffect(() => {

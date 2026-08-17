@@ -6,7 +6,6 @@ import { format, parse } from 'date-fns';
 import { useNavigation, useRouter, type Href } from 'expo-router';
 import { useCallback, useLayoutEffect, type ReactNode } from 'react';
 import {
-  ActivityIndicator,
   Platform,
   StyleSheet,
   Text,
@@ -14,7 +13,8 @@ import {
 } from 'react-native';
 
 import type { AccountLedger } from '@/storage/local';
-import { moneyColor, moneyColorRoleForMinor } from '@/ui/presentation';
+import { LoadingCenter } from '@/ui/components/LoadingSpinner';
+import { accountBalanceCaption } from '@/ui/accounts/accountBalanceCaption';
 import { AccountNotesIconButton } from '@/ui/accounts/AccountNotesIconButton';
 import { accountLedgerHeaderActionFlags } from '@/ui/accounts/accountLedgerHeaderActions';
 import {
@@ -26,6 +26,8 @@ import {
   resolveAccountEmoji,
 } from '@/ui/components/EmojiIcon';
 import { GradientSurface } from '@/ui/components/GradientSurface';
+import { LoadErrorState } from '@/ui/components/LoadErrorState';
+import { MoneyPolarityPill } from '@/ui/components/MoneyPolarityPill';
 import { ReconciledCheckBadge } from '@/ui/components/ReconciledCheckBadge';
 import { Screen } from '@/ui/components/Screen';
 import { SmsHeaderIconButton } from '@/ui/sms/SmsHeaderIconButton';
@@ -44,18 +46,26 @@ export function formatYearMonthLabel(yearMonth: string): string {
 export function AccountLedgerLoading() {
   return (
     <Screen edges={['left', 'right', 'bottom']}>
-      <View style={styles.center}>
-        <ActivityIndicator color={colors.primary} />
-      </View>
+      <LoadingCenter />
     </Screen>
   );
 }
 
-export function AccountLedgerError({ message }: { message: string }) {
+export function AccountLedgerError({
+  message,
+  onRetry,
+}: {
+  message: string;
+  onRetry: () => void;
+}) {
   return (
     <Screen edges={['left', 'right', 'bottom']}>
       <View style={styles.center}>
-        <Text style={styles.error}>{message}</Text>
+        <LoadErrorState
+          title="Could not load ledger"
+          body={message}
+          onRetry={onRetry}
+        />
       </View>
     </Screen>
   );
@@ -83,29 +93,35 @@ export function AccountBalanceStack({
     ledger.account.icon,
     ledger.account.type,
   );
+  const caption = accountBalanceCaption(lastTxnDateLabel);
+  const balanceA11y = headerBalance
+    ? caption.date
+      ? `${caption.prefix} ${caption.date}: ${headerBalance.text}`
+      : `${caption.prefix}: ${headerBalance.text}`
+    : undefined;
 
   const balanceLine = headerBalance ? (
-    <View style={styles.balanceRow}>
+    <View
+      style={styles.balanceRow}
+      accessibilityRole="text"
+      accessibilityLabel={balanceA11y}
+    >
       <Text
-        style={styles.balanceLine}
+        style={styles.balanceCaption}
         numberOfLines={1}
         adjustsFontSizeToFit
         minimumFontScale={0.7}
       >
-        <Text style={styles.balancePrefix}>
-          {lastTxnDateLabel ? `Bal on ${lastTxnDateLabel}: ` : 'Bal: '}
-        </Text>
-        <Text
-          style={[
-            styles.balanceAmount,
-            {
-              color: moneyColor(moneyColorRoleForMinor(headerBalance.minor)),
-            },
-          ]}
-        >
-          {headerBalance.text}
-        </Text>
+        <Text style={styles.balancePrefix}>{caption.prefix}</Text>
+        {caption.date ? (
+          <Text style={styles.balanceDate}>{` ${caption.date}`}</Text>
+        ) : null}
       </Text>
+      <MoneyPolarityPill
+        text={headerBalance.text}
+        minor={headerBalance.minor}
+        density="header"
+      />
       {lastTxnReconciled ? (
         <ReconciledCheckBadge size={fontSize.xl} />
       ) : null}
@@ -260,12 +276,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: space[24],
   },
-  error: {
-    fontFamily: fonts.medium,
-    fontSize: fontSize.base,
-    color: colors.moneyNegative,
-    textAlign: 'center',
-  },
   topBar: {
     paddingTop: space[6],
     paddingBottom: space[8],
@@ -326,16 +336,6 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
     textAlign: 'center',
   },
-  balanceLine: {
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.xl,
-    flexShrink: 1,
-    minWidth: 0,
-    maxWidth: '100%',
-    textAlign: 'center',
-    alignSelf: 'center',
-    color: colors.textSoft,
-  },
   balanceRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -344,15 +344,23 @@ const styles = StyleSheet.create({
     gap: space[6],
     maxWidth: '100%',
     minWidth: 0,
+    paddingHorizontal: space[4],
+  },
+  balanceCaption: {
+    flexShrink: 1,
+    minWidth: 0,
+    fontFamily: fonts.medium,
+    fontSize: fontSize.lg,
   },
   balancePrefix: {
     fontFamily: fonts.medium,
-    fontSize: fontSize.xl,
+    fontSize: fontSize.lg,
     color: colors.textSoft,
   },
-  balanceAmount: {
-    fontFamily: fonts.bold,
-    fontSize: fontSize.xl,
+  balanceDate: {
+    fontFamily: fonts.semibold,
+    fontSize: fontSize.lg,
+    color: colors.accentPurple,
   },
   dateRange: {
     alignSelf: 'stretch',

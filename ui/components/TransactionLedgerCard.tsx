@@ -3,7 +3,7 @@
  * surface card (Ivy-inspired separation: each txn reads as its own block).
  */
 
-import { Feather, Ionicons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { memo } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import { AppPressable } from '@/ui/components/AppPressable';
@@ -14,7 +14,10 @@ import {
   formatSignedMoneyMinor,
   type AmountDisplayFormat,
 } from '@/domain/money';
-import type { TransactionType } from '@/domain/transactions';
+import {
+  ledgerAccountPillIsArchived,
+  type TransactionType,
+} from '@/domain/transactions';
 import type { TransactionStatus } from '@/storage/local';
 import {
   isGlobalTransferAmountNeutral,
@@ -91,6 +94,10 @@ type TransactionLedgerCardProps = {
   accountToLabel?: string | null;
   accountToIcon?: string | null;
   accountToType?: string | null;
+  /** Grey the from / primary account pill (archived pot). */
+  accountArchived?: boolean;
+  /** Grey the transfer to-account on the pill. */
+  accountToArchived?: boolean;
   /**
    * Account ledger shows running balance; multi-account lists hide it.
    */
@@ -135,6 +142,8 @@ export const TransactionLedgerCard = memo(function TransactionLedgerCard({
   accountToLabel,
   accountToIcon,
   accountToType,
+  accountArchived = false,
+  accountToArchived = false,
   showRunningBalance = true,
   ledgerScope: ledgerScopeProp,
   applyScreenInset = true,
@@ -224,6 +233,10 @@ export const TransactionLedgerCard = memo(function TransactionLedgerCard({
       : null;
   /** Account pill for global income/expense (single account) only. */
   const showAccount = Boolean(fromName) && !showTransferPath;
+  const pillArchived = ledgerAccountPillIsArchived(
+    accountArchived,
+    Boolean(toName) && accountToArchived,
+  );
   const fromEmoji =
     showAccount || showTransferPath
       ? resolveAccountEmoji(accountIcon, accountType)
@@ -285,19 +298,37 @@ export const TransactionLedgerCard = memo(function TransactionLedgerCard({
                     {kind}
                   </Text>
                   {showAccount ? (
-                    <View style={styles.accountPill}>
+                    <View
+                      style={[
+                        styles.accountPill,
+                        pillArchived && styles.accountPillArchived,
+                      ]}
+                    >
                       {fromEmoji ? (
                         <LeadingEmoji
                           emoji={fromEmoji}
                           style={styles.accountGlyph}
                         />
                       ) : null}
-                      <Text style={styles.accountPillText} numberOfLines={1}>
+                      <Text
+                        style={[
+                          styles.accountPillText,
+                          accountArchived && styles.accountPillTextArchived,
+                        ]}
+                        numberOfLines={1}
+                      >
                         {fromName}
                       </Text>
                       {toName ? (
                         <>
-                          <Text style={styles.accountArrow}>→</Text>
+                          <Text
+                            style={[
+                              styles.accountArrow,
+                              pillArchived && styles.accountPillTextArchived,
+                            ]}
+                          >
+                            →
+                          </Text>
                           {toEmoji ? (
                             <LeadingEmoji
                               emoji={toEmoji}
@@ -305,7 +336,11 @@ export const TransactionLedgerCard = memo(function TransactionLedgerCard({
                             />
                           ) : null}
                           <Text
-                            style={styles.accountPillText}
+                            style={[
+                              styles.accountPillText,
+                              accountToArchived &&
+                                styles.accountPillTextArchived,
+                            ]}
                             numberOfLines={1}
                           >
                             {toName}
@@ -325,7 +360,13 @@ export const TransactionLedgerCard = memo(function TransactionLedgerCard({
                           style={styles.masterGlyph}
                         />
                       ) : null}
-                      <Text style={styles.title} numberOfLines={1}>
+                      <Text
+                        style={[
+                          styles.title,
+                          accountArchived && styles.titleArchived,
+                        ]}
+                        numberOfLines={1}
+                      >
                         {fromName}
                       </Text>
                     </View>
@@ -337,7 +378,13 @@ export const TransactionLedgerCard = memo(function TransactionLedgerCard({
                           style={styles.masterGlyph}
                         />
                       ) : null}
-                      <Text style={styles.title} numberOfLines={1}>
+                      <Text
+                        style={[
+                          styles.title,
+                          accountToArchived && styles.titleArchived,
+                        ]}
+                        numberOfLines={1}
+                      >
                         {toName}
                       </Text>
                     </View>
@@ -354,7 +401,14 @@ export const TransactionLedgerCard = memo(function TransactionLedgerCard({
                           style={styles.masterGlyph}
                         />
                       ) : null}
-                      <Text style={styles.title} numberOfLines={1}>
+                      <Text
+                        style={[
+                          styles.title,
+                          line.counterpartyAccountArchived &&
+                            styles.titleArchived,
+                        ]}
+                        numberOfLines={1}
+                      >
                         {counterpartyName}
                       </Text>
                     </View>
@@ -466,19 +520,11 @@ export const TransactionLedgerCard = memo(function TransactionLedgerCard({
                     accessible
                     accessibilityLabel={sourceIcon.accessibilityLabel}
                   >
-                    {sourceIcon.library === 'feather' ? (
-                      <Feather
-                        name={sourceIcon.name}
-                        size={TRANSACTION_SOURCE_ICON_SIZE}
-                        color={colors.textMuted}
-                      />
-                    ) : (
-                      <Ionicons
-                        name={sourceIcon.name}
-                        size={TRANSACTION_SOURCE_ICON_SIZE}
-                        color={colors.textMuted}
-                      />
-                    )}
+                    <Ionicons
+                      name={sourceIcon.name}
+                      size={TRANSACTION_SOURCE_ICON_SIZE}
+                      color={colors.textMuted}
+                    />
                   </View>
                 ) : null}
               </View>
@@ -600,6 +646,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(28, 108, 255, 0.42)',
   },
+  accountPillArchived: {
+    backgroundColor: moneyFlow.transfer.soft,
+    borderColor: moneyFlow.transfer.border,
+  },
   accountGlyph: {
     fontSize: fontSize['2xs'],
     lineHeight: fontSize['2xs'] + 2,
@@ -609,6 +659,9 @@ const styles = StyleSheet.create({
     fontSize: fontSize['2xs'],
     color: colors.primaryBright,
     flexShrink: 1,
+  },
+  accountPillTextArchived: {
+    color: colors.textMuted,
   },
   accountArrow: {
     fontFamily: fonts.extrabold,
@@ -681,6 +734,9 @@ const styles = StyleSheet.create({
     lineHeight: fontSize.body + 4,
     flexShrink: 1,
     ...(Platform.OS === 'android' ? { includeFontPadding: false } : null),
+  },
+  titleArchived: {
+    color: colors.textMuted,
   },
   pillRow: {
     flexDirection: 'row',

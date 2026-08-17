@@ -4,10 +4,9 @@
  * Sortables so Android back is not blocked by dozens of gesture trees.
  */
 
-import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Keyboard,
   StyleSheet,
   Text,
@@ -38,7 +37,12 @@ import {
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import { recordMasterEmojiUsed } from '@/storage/prefs/masterEmojiPicker';
 import { AppPressable } from '@/ui/components/AppPressable';
+import { ManageListSearchField } from '@/ui/components/ManageListSearchField';
 import { ManageListToolbar } from '@/ui/components/ManageListToolbar';
+import {
+  ManageRowTitle,
+  ManageSortableList,
+} from '@/ui/components/ManageSortableList';
 import { manageListStyles as base } from '@/ui/components/manageListStyles';
 import { MasterEditorModal } from '@/ui/components/MasterEditorModal';
 import { Screen } from '@/ui/components/Screen';
@@ -47,14 +51,24 @@ import {
   WarningDialog,
   type WarningDetail,
 } from '@/ui/components/WarningDialog';
+import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { resolveMasterEmoji } from '@/ui/emoji/masterEmoji';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
 import { useReorderWriteChain } from '@/ui/hooks/useReorderWriteChain';
+import {
+  ManageListEmpty,
+  MANAGE_LIST_NO_MATCHES,
+} from '@/ui/masters/ManageListEmpty';
 import { MasterScopeGateShell } from '@/ui/masters/MasterScopeGateShell';
+import {
+  filterSubcategoryGroupsByQuery,
+  flattenSubcategorySearchHits,
+} from '@/ui/masters/filterManageListByQuery';
 import {
   SubcategoryGroupCard,
   type SubcategoryGroup,
 } from '@/ui/masters/SubcategoryGroupCard';
+import { useManageListSearch } from '@/ui/masters/useManageListSearch';
 import { useOptionalAccountIdParam } from '@/ui/masters/useOptionalAccountIdParam';
 import type { StackPathSegment } from '@/ui/navigation/StackPathTitle';
 import { useAccountPathSegment } from '@/ui/navigation/useAccountPathTitle';
@@ -76,7 +90,12 @@ type EditorState =
 
 const getId = (row: Subcategory) => row.id;
 
+function ignoreSearchListDrag() {
+  // Search results are a flat static list — no reorder.
+}
+
 export default function SubcategoriesScreen() {
+  const router = useRouter();
   const { userId } = useDataMode();
   const { showNotice, showError, noticeDialog } = useNoticeDialog();
   const params = useLocalSearchParams<{
@@ -221,6 +240,26 @@ export default function SubcategoriesScreen() {
         subs: byParent.get(category.id) ?? [],
       }));
   }, [categories, subs, kindFilter]);
+
+  const getSubName = useCallback((row: Subcategory) => row.name, []);
+  const {
+    searchOpen,
+    searchQuery,
+    setSearchQuery,
+    searching,
+    toggleSearch,
+    closeSearch,
+  } = useManageListSearch(subs, getSubName);
+
+  const visibleGroups = useMemo(
+    () => filterSubcategoryGroupsByQuery(groups, searchQuery),
+    [groups, searchQuery],
+  );
+
+  const searchHits = useMemo(
+    () => (searching ? flattenSubcategorySearchHits(visibleGroups) : []),
+    [searching, visibleGroups],
+  );
 
   const tryScrollToCategory = useCallback(
     (categoryId: string) => {
@@ -450,7 +489,7 @@ export default function SubcategoriesScreen() {
     return (
       <Screen edges={['left', 'right', 'bottom']}>
         <View style={base.centered}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <LoadingSpinner />
         </View>
       </Screen>
     );
@@ -461,6 +500,7 @@ export default function SubcategoriesScreen() {
       loading={false}
       error={null}
       needsAccountPicker={needsAccountPicker}
+      onRetry={() => void load()}
       picker={{
         entityLabel: 'subcategories',
         listPath: '/settings/subcategories',
@@ -507,8 +547,17 @@ export default function SubcategoriesScreen() {
           busy={busy}
           onAz={() => void runAz('asc')}
           onZa={() => void runAz('desc')}
+          onSearch={toggleSearch}
+          searchActive={searchOpen}
           hideAdd
         />
+        {searchOpen ? (
+          <ManageListSearchField
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            onClose={closeSearch}
+          />
+        ) : null}
         {error ? <Text style={base.error}>{error}</Text> : null}
 
         <Animated.ScrollView
@@ -519,19 +568,57 @@ export default function SubcategoriesScreen() {
           removeClippedSubviews={false}
         >
           {groups.length === 0 ? (
-            <Text style={base.empty}>
-              {kindFilter === 'all'
-                ? 'No categories yet. Add categories first, then subcategories here.'
-                : `No ${kindFilter} categories to show.`}
-            </Text>
+            <ManageListEmpty
+              searching={false}
+              icon="grid-outline"
+              title={
+                kindFilter === 'all'
+                  ? 'No categories yet'
+                  : `No ${kindFilter} categories`
+              }
+              body={
+                kindFilter === 'all'
+                  ? 'Add categories first, then add subcategories here.'
+                  : 'Try All, or add a category of this kind first.'
+              }
+              actionLabel="Add category"
+              onAction={() => {
+                const href = accountId
+                  ? (`/settings/categories?accountId=${encodeURIComponent(accountId)}` as Href)
+                  : ('/settings/categories' as Href);
+                router.push(href);
+              }}
+            />
+          ) : searching && searchHits.length === 0 ? (
+            <Text style={base.empty}>{MANAGE_LIST_NO_MATCHES}</Text>
+          ) : searching ? (
+            <ManageSortableList
+              embedded
+              compact
+              sortableEnabled={false}
+              scrollableRef={scrollableRef}
+              data={searchHits}
+              keyExtractor={(hit) => hit.sub.id}
+              busy={busy}
+              onDragEnd={ignoreSearchListDrag}
+              onPressItem={(hit) => openEdit(hit.sub)}
+              rowChrome={() => 'custom'}
+              renderBody={(hit) => (
+                <ManageRowTitle
+                  title={hit.sub.name}
+                  icon={hit.sub.icon}
+                  subtitle={hit.category.name}
+                />
+              )}
+            />
           ) : (
-            groups.map((g) => (
+            visibleGroups.map((g) => (
               <SubcategoryGroupCard
                 key={g.category.id}
                 group={g}
                 highlighted={highlightCategoryId === g.category.id}
                 listBusy={busy}
-                sortableEnabled={sortableEnabled}
+                sortableEnabled={sortableEnabled && !searchOpen}
                 scrollableRef={scrollableRef}
                 onMeasureY={onMeasureGroupY}
                 onAdd={openCreate}

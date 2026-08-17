@@ -1,12 +1,13 @@
 import { Redirect, Tabs } from 'expo-router';
 import { useEffect } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import {
   FloatingTabBar,
   type FloatingTabBarProps,
 } from '@/ui/components/FloatingTabBar';
+import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { tabMotion } from '@/ui/motion';
 import { warmSettingsScreenCache } from '@/ui/screens/settingsScreenSnapshot';
 import { colors } from '@/ui/theme/tokens';
@@ -29,7 +30,7 @@ export default function TabsLayout() {
   if (isLoading) {
     return (
       <View style={styles.centered}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <LoadingSpinner />
       </View>
     );
   }

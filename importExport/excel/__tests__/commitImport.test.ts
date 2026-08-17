@@ -52,6 +52,7 @@ function createMemoryDb() {
           transaction_time: params[4],
           sort_key: params[5],
           type: params[6],
+          linked_transaction_id: params[18],
           status: 'excel_import',
         });
         return { changes: 1, lastInsertRowId: 0 };
@@ -66,6 +67,11 @@ function createMemoryDb() {
       }
       if (sql.includes('UPDATE user_profile')) {
         profile.next_display_txn_seq = params[0] as number;
+        return { changes: 1, lastInsertRowId: 0 };
+      }
+      if (sql.includes('UPDATE transactions SET linked_transaction_id')) {
+        const row = transactions.find((t) => t.id === params[1]);
+        if (row) row.linked_transaction_id = params[0];
         return { changes: 1, lastInsertRowId: 0 };
       }
       return { changes: 0, lastInsertRowId: 0 };
@@ -104,6 +110,8 @@ function validatedRow(
     remarks: null,
     cashbackPercentBp: 0,
     linkedTransactionId: null,
+    fileDisplayId: null,
+    linkedFileDisplayId: null,
     outflowAccountName: null,
     inflowAccountName: null,
     categoryName: null,
@@ -191,6 +199,35 @@ describe('commitImport', () => {
       }),
     ]);
     expect(transactions[0].transaction_time).toBe('09:30');
+  });
+
+  it('attaches a same-file link to the newly inserted parent, not the file T-id', async () => {
+    const { db, transactions } = createMemoryDb();
+    await commitImport(db, 'user-1', [
+      validatedRow({
+        fileRowIndex: 0,
+        transactionDate: '2026-07-15',
+        type: 'expense',
+        expenseAmountMinor: 1000,
+        outflowAccountId: 'acct-cash',
+        fileDisplayId: 'T-000100',
+        amountMinor: -1000,
+      }),
+      validatedRow({
+        fileRowIndex: 1,
+        excelRow: 3,
+        transactionDate: '2026-07-15',
+        type: 'expense',
+        expenseAmountMinor: 500,
+        outflowAccountId: 'acct-cash',
+        linkedFileDisplayId: 'T-000100',
+        amountMinor: -500,
+      }),
+    ]);
+    expect(transactions[0]!.display_id).toBe('T-000001');
+    expect(transactions[1]!.display_id).toBe('T-000002');
+    expect(transactions[1]!.linked_transaction_id).toBe(transactions[0]!.id);
+    expect(transactions[1]!.linked_transaction_id).not.toBe('T-000100');
   });
 
   it('throws when there is nothing to import', async () => {

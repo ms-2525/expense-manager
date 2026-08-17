@@ -8,6 +8,7 @@ export {
 export {
   formatCompactMoneyMinor,
   formatMinorAmountDense,
+  formatMinorAmountPlainDense,
   formatMoneyMinor,
   formatRunningBalanceCaption,
   formatSignedMoneyMinor,
@@ -25,14 +26,16 @@ export {
 export { currentBalanceMinor } from './currentBalance';
 export {
   emptyHomePeriodFlowTotals,
+  type HomePeriodFlowTotals,
+  type HomePeriodStatLine,
+} from './homePeriodTypes';
+export {
   summarizeAccountPeriodFlowInWindow,
   summarizeBalancePolarityAsOfPeriodEnd,
   summarizePeriodFlowInWindow,
   homePeriodFlowToLedgerTotals,
   type HomeBalancePolarity,
   type HomePeriodAccount,
-  type HomePeriodFlowTotals,
-  type HomePeriodStatLine,
 } from './homePeriodSummary';
 export {
   classifyReportingFlow,

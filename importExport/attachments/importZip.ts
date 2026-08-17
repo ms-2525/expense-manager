@@ -22,10 +22,27 @@ export type AttachmentsZipImportResult = {
   skipped: string[];
 };
 
-export async function importAttachmentsZip(
+export type AttachmentsZipPlanResult =
+  | { outcome: 'reject_all' }
+  | { outcome: 'apply'; matchedIds: string[]; skippedIds: string[] };
+
+export async function planAttachmentsZipImport(
   zipUri: string,
   existingAttachmentIds: ReadonlySet<string>,
-): Promise<AttachmentsZipImportResult> {
+): Promise<AttachmentsZipPlanResult> {
+  const { plan } = await loadZipPlan(zipUri, existingAttachmentIds);
+  if (plan.outcome === 'reject_all') return { outcome: 'reject_all' };
+  return {
+    outcome: 'apply',
+    matchedIds: [...plan.matchedIds],
+    skippedIds: [...plan.skippedIds],
+  };
+}
+
+async function loadZipPlan(
+  zipUri: string,
+  existingAttachmentIds: ReadonlySet<string>,
+) {
   const zipBase64 = await FileSystem.readAsStringAsync(zipUri, {
     encoding: FileSystem.EncodingType.Base64,
   });
@@ -59,6 +76,17 @@ export async function importAttachmentsZip(
 
   const plan = planZipRestore(
     manifest.files.map((f) => f.attachmentId),
+    existingAttachmentIds,
+  );
+  return { zip, manifest, plan };
+}
+
+export async function importAttachmentsZip(
+  zipUri: string,
+  existingAttachmentIds: ReadonlySet<string>,
+): Promise<AttachmentsZipImportResult> {
+  const { zip, manifest, plan } = await loadZipPlan(
+    zipUri,
     existingAttachmentIds,
   );
 

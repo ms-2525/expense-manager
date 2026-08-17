@@ -4,21 +4,16 @@
 
 import { useRouter, type Href } from 'expo-router';
 import { useMemo, useState } from 'react';
-import {
-  ActivityIndicator,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-import { AppPressable } from '@/ui/components/AppPressable';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { AppHeader } from '@/ui/components/AppHeader';
+import { CollapsedArchiveSection } from '@/ui/components/CollapsedArchiveSection';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { useTabBarScrollPadding } from '@/ui/components/FloatingTabBar';
+import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { Screen } from '@/ui/components/Screen';
-import { Button } from '@/ui/components/Button';
 import { SelectField, type SelectOption } from '@/ui/components/SelectField';
+import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { MotionView } from '@/ui/motion';
 import { CardsHubCard } from '@/ui/cards/CardsHubCard';
 import { CardsHubFilterChips } from '@/ui/cards/CardsHubFilterChips';
@@ -28,13 +23,7 @@ import {
   type CardsHubFilterKey,
 } from '@/ui/cards/cardsHubFilter';
 import { useCardsHub } from '@/ui/cards/useCreditCardStatus';
-import {
-  colors,
-  fonts,
-  fontSize,
-  radii,
-  space,
-} from '@/ui/theme/tokens';
+import { colors, space } from '@/ui/theme/tokens';
 
 export default function CardsHubScreen() {
   const tabBarScrollPad = useTabBarScrollPadding();
@@ -112,12 +101,15 @@ export default function CardsHubScreen() {
       <AppHeader title="Cards" />
       {loading ? (
         <View style={styles.centered}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <LoadingSpinner />
         </View>
       ) : error ? (
-        <View style={styles.centered}>
-          <Text style={styles.errorText}>{error}</Text>
-          <Button label="Retry" onPress={reload} />
+        <View style={styles.empty}>
+          <LoadErrorState
+            title="Could not load cards"
+            body={error}
+            onRetry={reload}
+          />
         </View>
       ) : empty ? (
         // Top of content band (not screen-center) — floating tab bar would
@@ -193,54 +185,30 @@ export default function CardsHubScreen() {
               </View>
             )}
 
-            {archivedByAccount.length > 0 &&
-            (filterKey === 'all' || filteredArchived.length > 0) ? (
-              <View style={styles.archiveSection}>
-                <AppPressable
-                  onPress={() => setArchiveOpen((o) => !o)}
-                  style={styles.archiveToggle}
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    archiveOpen ? 'Hide archive' : 'Show archive'
-                  }
-                >
-                  <Text style={styles.archiveLabel}>
-                    Archive{' '}
-                    <Text style={styles.archiveCount}>
-                      ·{' '}
-                      {filterKey === 'all'
-                        ? archivedByAccount.length
-                        : filteredArchived.length}
-                    </Text>
-                  </Text>
-                  <Text style={styles.archiveChev}>
-                    {archiveOpen ? '▾ Hide' : '▸ Show'}
-                  </Text>
-                </AppPressable>
-                {archiveOpen ? (
-                  <View style={styles.list}>
-                    {filteredArchived.map((status) => (
-                      <View key={status.hub.accountId} style={styles.dim}>
-                        <CardsHubCard
-                          status={status}
-                          currencySymbol={currencySymbol}
-                          dateDisplayFormat={dateDisplayFormat}
-                          amountDisplayFormat={amountDisplayFormat}
-                          onPress={
-                            status.incomplete
-                              ? undefined
-                              : () =>
-                                  router.push(
-                                    `/cards/${status.hub.accountId}` as Href,
-                                  )
-                          }
-                        />
-                      </View>
-                    ))}
-                  </View>
-                ) : null}
-              </View>
-            ) : null}
+            <CollapsedArchiveSection
+              count={filteredArchived.length}
+              open={archiveOpen}
+              onToggle={() => setArchiveOpen((o) => !o)}
+            >
+              {filteredArchived.map((status) => (
+                <View key={status.hub.accountId} style={styles.dim}>
+                  <CardsHubCard
+                    status={status}
+                    currencySymbol={currencySymbol}
+                    dateDisplayFormat={dateDisplayFormat}
+                    amountDisplayFormat={amountDisplayFormat}
+                    onPress={
+                      status.incomplete
+                        ? undefined
+                        : () =>
+                            router.push(
+                              `/cards/${status.hub.accountId}` as Href,
+                            )
+                    }
+                  />
+                </View>
+              ))}
+            </CollapsedArchiveSection>
           </MotionView>
         </ScrollView>
       )}
@@ -269,42 +237,6 @@ const styles = StyleSheet.create({
   empty: {
     flex: 1,
     paddingTop: space[16],
-  },
-  errorText: {
-    fontFamily: fonts.medium,
-    fontSize: fontSize.base,
-    color: colors.moneyNegative,
-    textAlign: 'center',
-    marginBottom: space[16],
-  },
-  archiveSection: {
-    marginTop: space[8],
-    gap: space[10],
-  },
-  archiveToggle: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: space[10],
-    paddingHorizontal: space[12],
-    borderRadius: radii.md,
-    backgroundColor: colors.surfaceAlt,
-    borderWidth: 1,
-    borderColor: colors.stroke,
-  },
-  archiveLabel: {
-    fontFamily: fonts.bold,
-    fontSize: fontSize.base,
-    color: colors.textSoft,
-  },
-  archiveCount: {
-    fontFamily: fonts.semibold,
-    color: colors.textMuted,
-  },
-  archiveChev: {
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.sm,
-    color: colors.primaryBright,
   },
   dim: {
     opacity: 0.72,

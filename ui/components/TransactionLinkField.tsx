@@ -19,7 +19,7 @@ import { fieldStyles } from '@/ui/components/fieldStyles';
 import { pickerSheetStyles } from '@/ui/components/pickerSheetStyles';
 import { setTransactionLinkPickListener } from '@/ui/navigation/transactionLinkPick';
 import { buildTransactionSearchHref } from '@/ui/navigation/transactionSearchRoute';
-import { colors, space } from '@/ui/theme/tokens';
+import { colors, iconSize, space } from '@/ui/theme/tokens';
 
 type TransactionLinkFieldProps = {
   /** Detail / edit — read-only link display; no search or clear. */
@@ -116,7 +116,7 @@ export function TransactionLinkField({
               >
                 <Ionicons
                   name="close-circle"
-                  size={22}
+                  size={iconSize.close}
                   color={colors.textMuted}
                 />
               </AppPressable>

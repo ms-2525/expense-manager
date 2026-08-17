@@ -20,6 +20,11 @@ import {
   resolveBackupUserId,
 } from './remap';
 import {
+  assertBackupReferentialIntegrity,
+  RESTORE_MISSING_PROFILE_MESSAGE,
+  RESTORE_ORPHAN_MESSAGE,
+} from './restoreIntegrity';
+import {
   DELETE_ORDER,
   INSERT_ORDER,
   RESTORE_COLUMN_DEFAULTS,
@@ -68,19 +73,22 @@ export async function commitRestore(
 ): Promise<CommitRestoreResult> {
   const backupUserId = resolveBackupUserId(file.tables);
   if (!backupUserId) {
-    throw new Error('Backup is missing user_profile.');
+    throw new Error(RESTORE_MISSING_PROFILE_MESSAGE);
   }
 
   let tables = remapTablesToUserId(file.tables, deviceUserId, backupUserId);
   const txnCount = tables.transactions?.length ?? 0;
   const profileRow = tables.user_profile?.[0];
   if (!profileRow) {
-    throw new Error('Backup is missing user_profile.');
+    throw new Error(RESTORE_MISSING_PROFILE_MESSAGE);
   }
   tables = {
     ...tables,
     user_profile: [applyProfileExclusions(profileRow, txnCount)],
   };
+
+  // Refuse before DELETE so a broken file never replaces the live ledger.
+  assertBackupReferentialIntegrity(tables);
 
   const gateMode = resolveRestoredDataMode(tables.user_profile![0]!);
   // Keep profile.data_mode aligned with the AsyncStorage gate we will write.
@@ -117,6 +125,9 @@ export async function commitRestore(
             await db.runAsync(sql, ...values);
           }
         }
+
+        // Still inside the txn: PRAGMA foreign_keys stays off (autocommit only).
+        await assertNoSqliteForeignKeyViolations(db);
       });
     } finally {
       await db.execAsync('PRAGMA foreign_keys = ON');
@@ -152,4 +163,22 @@ async function updateProfile(
     ...values,
     deviceUserId,
   );
+}
+
+/**
+ * `PRAGMA foreign_key_check` works while FKs are off.
+ * Must stay inside the write txn so a hit still ROLLBACK.
+ */
+async function assertNoSqliteForeignKeyViolations(
+  db: AppDatabase,
+): Promise<void> {
+  let rows: unknown[] = [];
+  try {
+    rows = await db.getAllAsync('PRAGMA foreign_key_check');
+  } catch {
+    return;
+  }
+  if (Array.isArray(rows) && rows.length > 0) {
+    throw new Error(RESTORE_ORPHAN_MESSAGE);
+  }
 }

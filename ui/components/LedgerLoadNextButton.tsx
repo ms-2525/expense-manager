@@ -1,61 +1,50 @@
 /**
- * Centered “Load next N” footer for recent transaction lists (global + ledger).
+ * “Load next N” footer — same dashed field as Archive / Analysis View all.
+ * Global Recent, search, account Recent, Analysis transaction sheet.
  */
 
-import { StyleSheet, Text, View } from 'react-native';
-import { AppPressable } from '@/ui/components/AppPressable';
+import { StyleSheet, View } from 'react-native';
 
+import { DashedFieldButton } from '@/ui/components/DashedFieldButton';
 import {
   RECENT_TXN_PAGE_SIZE,
   recentTxnLoadNextLabel,
 } from '@/ui/components/recentTxnPaging';
-import { colors, fonts, fontSize, layout, radii, space } from '@/ui/theme/tokens';
+import { layout, space } from '@/ui/theme/tokens';
 
 type LedgerLoadNextButtonProps = {
   onPress: () => void;
   /** Defaults to shared `RECENT_TXN_PAGE_SIZE`. */
   pageSize?: number;
+  /**
+   * Re-inset bleed lists (global Recent, search, account Recent).
+   * Sheets already padded: pass false so the dashed field matches card width.
+   */
+  bleedHorizontal?: boolean;
 };
 
 export function LedgerLoadNextButton({
   onPress,
   pageSize = RECENT_TXN_PAGE_SIZE,
+  bleedHorizontal = true,
 }: LedgerLoadNextButtonProps) {
   return (
-    <View style={styles.wrap}>
-      <AppPressable
-        accessibilityRole="button"
+    <View style={[styles.wrap, bleedHorizontal && styles.bleedInset]}>
+      <DashedFieldButton
+        label={recentTxnLoadNextLabel(pageSize)}
         onPress={onPress}
-        style={({ pressed }) => [styles.button, pressed && styles.pressed]}
-      >
-        <Text style={styles.label}>{recentTxnLoadNextLabel(pageSize)}</Text>
-      </AppPressable>
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   wrap: {
-    paddingHorizontal: layout.screenHorizontalPadding,
-    alignItems: 'center',
     marginTop: space[6],
     marginBottom: space[12],
   },
-  button: {
-    alignItems: 'center',
-    paddingVertical: space[10],
-    paddingHorizontal: space[24],
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: colors.primary,
-    backgroundColor: colors.primarySoft,
-  },
-  label: {
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.sm,
-    color: colors.primaryBright,
-  },
-  pressed: {
-    opacity: 0.88,
+  bleedInset: {
+    // Lists use bleedHorizontal — re-inset to Screen L/R like Archive.
+    paddingHorizontal: layout.screenHorizontalPadding,
   },
 });

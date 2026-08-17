@@ -1,8 +1,8 @@
 import { Text, View } from 'react-native';
 
-import { formatMoneyMinor, type AmountDisplayFormat } from '@/domain/money';
+import type { AmountDisplayFormat } from '@/domain/money';
 import type { HomeSummaryStat } from '@/ui/hooks/useHomeOverview';
-import { moneyColor, moneyColorRoleForMinor } from '@/ui/presentation';
+import { moneyColor, moneyColorRoleForMinor, stockBalanceAmountDisplay } from '@/ui/presentation';
 import { homeScreenStyles as styles } from '@/ui/screens/homeScreenStyles';
 
 type HomeBalancesSummaryProps = {
@@ -20,7 +20,7 @@ export function HomeBalancesSummary({
   return (
     <View style={styles.widgetCard}>
       {stats.map((stat) => {
-        const formatted = formatMoneyMinor(
+        const formatted = stockBalanceAmountDisplay(
           stat.amountMinor,
           currencySymbol,
           amountDisplayFormat,

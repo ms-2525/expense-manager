@@ -1,4 +1,7 @@
-import { isMessageDateFarFromReceived } from './messageDateMismatch';
+import {
+  formatMessageDateFarLabel,
+  measureMessageDateFromReceived,
+} from './messageDateMismatch';
 import type { SmsCandidate } from './types';
 
 export type SmsParseCautionKind =
@@ -40,10 +43,11 @@ export function collectSmsParseCautions(
     cautions.push({ kind: 'dateSourceReceived', label: 'Arrived' });
   }
 
-  if (isMessageDateFarFromReceived(candidate)) {
+  const mismatch = measureMessageDateFromReceived(candidate);
+  if (mismatch.far) {
     cautions.push({
       kind: 'dateFarFromReceived',
-      label: 'Date far from received',
+      label: formatMessageDateFarLabel(mismatch.calendarDays),
     });
   }
 

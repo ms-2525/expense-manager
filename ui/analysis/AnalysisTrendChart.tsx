@@ -1,10 +1,11 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import type { AnalysisWindow, TrendSeriesPoint } from '@/domain/analysis';
-import { formatCompactMoneyMinor, type AmountDisplayFormat } from '@/domain/money';
+import type { AmountDisplayFormat } from '@/domain/money';
 import { MoneyText } from '@/ui/components/MoneyText';
 import { colors, fonts, fontSize, moneyFlow, space } from '@/ui/theme/tokens';
 
+import { analysisZeroAmountCopy } from './analysisFlowLabels';
 import { AnalysisChartCard } from './AnalysisChartCard';
 
 const CHART_H = 128;
@@ -41,7 +42,7 @@ export function AnalysisTrendChart({
     <View style={styles.wrap}>
       <AnalysisChartCard
         title="Cash flow by period"
-        subtitle="Newest → oldest · transfer is ₹0 at All accounts"
+        subtitle={`Newest → oldest · transfer is ${analysisZeroAmountCopy(currencySymbol)} at All accounts`}
         legend={[
           { label: 'Income', color: moneyFlow.income.solid },
           { label: 'Expense', color: moneyFlow.expense.solid },
@@ -120,7 +121,7 @@ export function AnalysisTrendChart({
         </View>
       </AnalysisChartCard>
 
-      {/* Compact totals under the chart for precise amounts */}
+      {/* Exact totals under the chart — compact k/L/Cr stays on bars only. */}
       <AnalysisChartCard title="Period totals" subtitle="Same window as the chart">
         <View style={styles.totalsGrid}>
           {trendSeries.map((point, i) => (
@@ -150,9 +151,14 @@ export function AnalysisTrendChart({
                 numberOfLines={1}
                 style={[styles.totalAmt, { color: colors.accentOrange }]}
               />
-              <Text style={[styles.compactXfer, { color: moneyFlow.transfer.solid }]}>
-                T {formatCompactMoneyMinor(point.transferMinor, currencySymbol)}
-              </Text>
+              <MoneyText
+                minor={point.transferMinor}
+                currencySymbol={currencySymbol}
+                amountDisplayFormat={amountDisplayFormat}
+                size="md"
+                numberOfLines={1}
+                style={[styles.totalAmt, { color: moneyFlow.transfer.solid }]}
+              />
             </View>
           ))}
         </View>
@@ -215,10 +221,5 @@ const styles = StyleSheet.create({
   },
   totalAmt: {
     fontSize: fontSize.sm,
-  },
-  compactXfer: {
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.xs,
-    marginTop: 2,
   },
 });

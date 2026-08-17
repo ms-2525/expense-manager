@@ -189,8 +189,9 @@ export function useCardPaymentReminderChrome(
       <View accessibilityRole="alert">
         <Text style={styles.title}>Card payment reminder</Text>
         <Text style={styles.message}>
-          Daily Android notification when the last closed statement on a credit
-          card is not fully paid. Tap the alert to open the Cards tab.
+          Two Android alerts at this time: payment pending (if any closed
+          statement still owes), then statement generated 5 seconds later
+          (morning after cycle day — 13 → 14th). Tap either to open Cards.
         </Text>
 
         <View style={styles.toggleRow}>

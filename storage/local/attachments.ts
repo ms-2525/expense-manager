@@ -285,6 +285,38 @@ export async function deleteAttachment(
  * Distinct transaction ids that have at least one attachment row.
  * Used by search filter “Has attachment” (both ends of the tri-state).
  */
+/** Parent transaction for an All-attachments row (T-id + open target). */
+export type TransactionAttachmentLabel = {
+  transactionId: string;
+  displayId: string;
+};
+
+/** Display-id labels + ids for All attachments index. */
+export async function listTransactionAttachmentLabels(
+  db: AppDatabase,
+  userId: string,
+): Promise<Map<string, TransactionAttachmentLabel>> {
+  const rows = await db.getAllAsync<{
+    attachment_id: string;
+    transaction_id: string;
+    display_id: string;
+  }>(
+    `SELECT ta.id AS attachment_id, t.id AS transaction_id, t.display_id AS display_id
+     FROM transaction_attachments ta
+     INNER JOIN transactions t ON t.id = ta.transaction_id AND t.user_id = ta.user_id
+     WHERE ta.user_id = ?`,
+    userId,
+  );
+  const map = new Map<string, TransactionAttachmentLabel>();
+  for (const row of rows) {
+    map.set(row.attachment_id, {
+      transactionId: row.transaction_id,
+      displayId: row.display_id,
+    });
+  }
+  return map;
+}
+
 export async function listTransactionIdsWithAttachments(
   db: AppDatabase,
   userId: string,

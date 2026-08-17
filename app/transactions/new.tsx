@@ -4,7 +4,7 @@ import {
   useRouter,
 } from 'expo-router';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { View } from 'react-native';
 
 import { asTransactionCopySeed } from '@/domain/transactions';
 import {
@@ -33,15 +33,20 @@ import {
 } from '@/storage/local';
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import type { AttachmentDraftItem } from '@/domain/attachments';
+import { EmptyState } from '@/ui/components/EmptyState';
+import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { Screen } from '@/ui/components/Screen';
 import { TransactionForm } from '@/ui/components/TransactionForm';
 import { resolveGuidedEntryMode } from '@/ui/components/transactionGuidedEntry';
+import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import {
   titleWithTxnId,
   useTransactionFormMasters,
 } from '@/ui/hooks/useTransactionFormMasters';
+import { hrefAfterNewTransactionSave } from '@/ui/navigation/afterNewTransactionSave';
 import { useEnterTransitionReady } from '@/ui/navigation/useEnterTransitionReady';
 import { useSms } from '@/ui/sms/SmsProvider';
+import { resolveSmsAddPaint } from '@/ui/sms/smsAddPaint';
 import { formatAttachedSmsBody } from '@/ui/sms/formatSmsDisplay';
 import { transactionScreenStyles as styles } from '@/ui/screens/transactionScreenStyles';
 import { colors } from '@/ui/theme/tokens';
@@ -75,7 +80,7 @@ function candidateToSeed(c: CatchUpCandidate): Transaction {
     recurringTemplateId: c.templateId,
     createdAt: now,
     updatedAt: now,
-    tagIds: [],
+    tagIds: [...c.tagIds],
   };
 }
 
@@ -149,7 +154,8 @@ export default function NewTransactionScreen() {
     smsTransfer?: string;
   }>();
   const { userId } = useDataMode();
-  const { getCandidate, markCandidateAdded, candidates } = useSms();
+  const { getCandidate, markCandidateAdded, candidates, inboxReady } =
+    useSms();
   const pinnedSmsCandidateRef = useRef<SmsCandidate | null>(null);
 
   const isCatchUpEdit = Boolean(
@@ -185,6 +191,7 @@ export default function NewTransactionScreen() {
     linkedOriginal,
     loading,
     loadError,
+    reload,
   } = useTransactionFormMasters({
     previewNextDisplayId: true,
     transactionId: isCopy ? copyFrom : undefined,
@@ -231,6 +238,7 @@ export default function NewTransactionScreen() {
           cashbackPercentBp: template.cashbackPercentBp,
           pattern: template.pattern,
           transactionTime: template.transactionTime,
+          tagIds: template.tagIds,
         };
         if (!cancelled) setCatchUpCandidate(candidate);
       } catch {
@@ -270,6 +278,12 @@ export default function NewTransactionScreen() {
       smsTransfer === '1',
     );
   }, [isSmsAdd, smsCandidate, smsFingerprint, accountId, smsTransfer]);
+
+  const smsPaint = resolveSmsAddPaint({
+    isSmsAdd,
+    hasCandidate: Boolean(smsCandidate),
+    inboxReady,
+  });
 
   // features/smsAutofill — discard by removing this hook + record call below.
   const { suggestion: smsAutofill, ready: smsAutofillReady } =
@@ -319,7 +333,7 @@ export default function NewTransactionScreen() {
   async function handleSubmit(
     input: TransactionInput,
     attachmentDraft: AttachmentDraftItem[],
-  ): Promise<void | { warning?: string }> {
+  ): Promise<void | { warning?: string; replaceHref?: string }> {
     if (!userId) {
       throw new Error('Profile not ready. Restart the app and try again.');
     }
@@ -368,6 +382,12 @@ export default function NewTransactionScreen() {
         transactionId = created.id;
       }
 
+      const replaceHref =
+        hrefAfterNewTransactionSave({
+          isCopy,
+          createdTransactionId: transactionId,
+        }) ?? undefined;
+
       const hasNewAttachments = attachmentDraft.some(
         (a) => a.origin === 'new' && !a.pendingRemove,
       );
@@ -392,8 +412,13 @@ export default function NewTransactionScreen() {
           return {
             warning:
               'The transaction was saved, but attachments could not be added. Open it again to attach files.',
+            replaceHref,
           };
         }
+      }
+
+      if (replaceHref) {
+        return { replaceHref };
       }
     } catch (e) {
       const msg = isFreemiumLimitError(e)
@@ -412,11 +437,25 @@ export default function NewTransactionScreen() {
     return <View style={styles.enterShell} />;
   }
 
-  if (loading || catchUpLoading || (isSmsAdd && !smsAutofillReady)) {
+  if (smsPaint === 'waiting-inbox') {
     return (
       <Screen contentStyle={styles.screenFlush}>
         <View style={styles.center}>
-          <ActivityIndicator color={colors.primary} />
+          <LoadingSpinner />
+        </View>
+      </Screen>
+    );
+  }
+
+  if (
+    loading ||
+    catchUpLoading ||
+    (smsPaint === 'ready' && !smsAutofillReady)
+  ) {
+    return (
+      <Screen contentStyle={styles.screenFlush}>
+        <View style={styles.center}>
+          <LoadingSpinner />
         </View>
       </Screen>
     );
@@ -426,7 +465,11 @@ export default function NewTransactionScreen() {
     return (
       <Screen contentStyle={styles.screenFlush}>
         <View style={styles.center}>
-          <Text style={styles.error}>{loadError}</Text>
+          <LoadErrorState
+            title="Could not load"
+            body={loadError}
+            onRetry={reload}
+          />
         </View>
       </Screen>
     );
@@ -436,7 +479,13 @@ export default function NewTransactionScreen() {
     return (
       <Screen contentStyle={styles.screenFlush}>
         <View style={styles.center}>
-          <Text style={styles.error}>Transaction not found.</Text>
+          <EmptyState
+            icon="document-text-outline"
+            title="Transaction not found"
+            body="This copy source is not on this phone."
+            actionLabel="Go back"
+            onAction={() => router.back()}
+          />
         </View>
       </Screen>
     );
@@ -446,17 +495,29 @@ export default function NewTransactionScreen() {
     return (
       <Screen contentStyle={styles.screenFlush}>
         <View style={styles.center}>
-          <Text style={styles.error}>Recurring item not found.</Text>
+          <EmptyState
+            icon="repeat-outline"
+            title="Recurring item not found"
+            body="This catch-up row is no longer pending."
+            actionLabel="Go back"
+            onAction={() => router.back()}
+          />
         </View>
       </Screen>
     );
   }
 
-  if (isSmsAdd && !smsSeed) {
+  if (smsPaint === 'missing' || (isSmsAdd && !smsSeed)) {
     return (
       <Screen contentStyle={styles.screenFlush}>
         <View style={styles.center}>
-          <Text style={styles.error}>SMS candidate not found.</Text>
+          <EmptyState
+            icon="chatbubble-ellipses-outline"
+            title="SMS candidate not found"
+            body="This bank text is no longer in the inbox."
+            actionLabel="Go back"
+            onAction={() => router.back()}
+          />
         </View>
       </Screen>
     );

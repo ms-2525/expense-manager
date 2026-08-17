@@ -1,12 +1,20 @@
 /**
  * Settings → Intelligence → Recurring template form.
  * Same Option A chrome as TransactionForm (hero + field groups + type wash).
- * Schedule / name / active are template-only; no tags, link, attachments, SMS.
+ * Schedule / name / active are template-only; no link, attachments, SMS.
+ * Tags are on the rule so catch-up posts inherit them.
  */
 
 import { useNavigation, useRouter } from 'expo-router';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MutableRefObject,
+} from 'react';
+import { Keyboard, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { OrderedAccountType } from '@/domain/accounts';
@@ -39,8 +47,6 @@ import {
 } from '@/domain/money';
 import {
   prdWeekdayFromIso,
-  setWeekdayMaskBit,
-  weekdayMaskHas,
   type RecurringPattern,
 } from '@/domain/recurring';
 import type { TransactionType } from '@/domain/transactions';
@@ -53,6 +59,7 @@ import type {
   RecurringTemplate,
   RecurringTemplateInput,
   Subcategory,
+  Tag,
 } from '@/storage/local';
 import { AmountCalculator } from '@/ui/components/AmountCalculator';
 import { AppPressable } from '@/ui/components/AppPressable';
@@ -67,6 +74,7 @@ import {
   formFooterScrollClearance,
 } from '@/ui/components/formFooterStyles';
 import { KeyboardAwareScroll } from '@/ui/components/KeyboardAwareScroll';
+import { MultiSelectPillRow } from '@/ui/components/MultiSelectPillRow';
 import {
   MANAGE_PATH,
   manageHref,
@@ -77,6 +85,7 @@ import { SelectField, type SelectOption } from '@/ui/components/SelectField';
 import { TextField } from '@/ui/components/TextField';
 import { TimeField } from '@/ui/components/TimeField';
 import { Toggle } from '@/ui/components/Toggle';
+import { ViewOnlyHintStrip } from '@/ui/components/ViewOnlyHintStrip';
 import { TransactionFormCategoryPair } from '@/ui/components/TransactionFormCategoryPair';
 import {
   TransactionFieldGroup,
@@ -84,7 +93,15 @@ import {
   TransactionTypeHeaderWash,
 } from '@/ui/components/transactionFormChrome';
 import { transactionFormLayoutStyles as styles } from '@/ui/components/transactionFormLayoutStyles';
+import { UnsavedChangesDialog } from '@/ui/components/UnsavedChangesDialog';
+import { noticeDialogTone } from '@/ui/components/noticeDialogTone';
 import { WarningDialog } from '@/ui/components/WarningDialog';
+import { formFooterCancelLeave } from '@/ui/navigation/formFooterCancelLeave';
+import { leaveAfterMutation } from '@/ui/navigation/leaveAfterMutation';
+import {
+  useUnsavedLeaveGuard,
+  type UnsavedLeaveGuardApi,
+} from '@/ui/navigation/useUnsavedLeaveGuard';
 import { resolveMasterEmoji } from '@/ui/emoji/masterEmoji';
 import { afterOverlayExit } from '@/ui/motion';
 import { transactionPrimaryAmountColorRole } from '@/ui/presentation';
@@ -92,13 +109,15 @@ import {
   buildRecurringTemplateInput,
   type RecurringTemplateFormValues,
 } from '@/ui/recurring/buildRecurringTemplateInput';
+import { isRecurringTemplateFormDirty } from '@/ui/recurring/recurringTemplateFormDirty';
+import { WeekdayMaskPills } from '@/ui/recurring/WeekdayMaskPills';
 import {
   MONTH_DAY_OPTIONS,
   MONTH_OPTIONS,
   RECURRING_PATTERN_OPTIONS,
   WEEKDAY_OPTIONS,
 } from '@/ui/recurring/patternLabels';
-import { colors, fonts, fontSize, moneyFlow, radii, space } from '@/ui/theme/tokens';
+import { colors, fonts, fontSize, moneyFlow, space } from '@/ui/theme/tokens';
 
 export type MasterScopeMap = Record<MasterType, MasterScope>;
 
@@ -128,6 +147,7 @@ type Props = {
   subcategories: Subcategory[];
   paymentModes: PaymentMode[];
   payees: Payee[];
+  tags?: Tag[];
   cashbackRates?: CashbackRate[];
   masterScopes?: MasterScopeMap;
   /** Non-editable detail — same field layout as edit (DRY with TransactionDetail pattern). */
@@ -140,10 +160,15 @@ type Props = {
   dateDisplayFormat?: DateDisplayFormat;
   timeDisplayFormat?: TimeDisplayFormat;
   amountDisplayFormat?: AmountDisplayFormat;
+  /**
+   * Persist only — do not navigate. Form leaves after resolve via onCancel/goBack.
+   */
   onSubmit?: (input: RecurringTemplateInput) => Promise<void>;
   onCancel?: () => void;
   onDelete?: () => void;
   deleting?: boolean;
+  /** Parent delete-success path: call allowLeaveOnce before navigating away. */
+  leaveGuardRef?: MutableRefObject<UnsavedLeaveGuardApi | null>;
 };
 
 function primaryAccountId(t: RecurringTemplate): string | null {
@@ -189,6 +214,7 @@ function fromTemplate(
     transactionTime: t.transactionTime,
     endDate: t.endDate,
     isActive: t.isActive,
+    tagIds: [...t.tagIds],
   };
 }
 
@@ -216,6 +242,7 @@ function emptyValues(): RecurringTemplateFormValues {
     transactionTime: null,
     endDate: null,
     isActive: true,
+    tagIds: [],
   };
 }
 
@@ -233,6 +260,7 @@ export function RecurringTemplateForm({
   subcategories,
   paymentModes,
   payees,
+  tags = [],
   cashbackRates = [],
   masterScopes = DEFAULT_SCOPES,
   readOnly = false,
@@ -248,6 +276,7 @@ export function RecurringTemplateForm({
   onCancel,
   onDelete,
   deleting = false,
+  leaveGuardRef,
 }: Props) {
   const navigation = useNavigation();
   const router = useRouter();
@@ -263,6 +292,16 @@ export function RecurringTemplateForm({
   const [hasEndDate, setHasEndDate] = useState(
     () => initial?.endDate != null,
   );
+  const baselineRef = useRef({ values, hasEndDate });
+  const isDirty = isRecurringTemplateFormDirty(
+    { values, hasEndDate },
+    baselineRef.current,
+  );
+  const leave = useUnsavedLeaveGuard({
+    isDirty,
+    enabled: !readOnly,
+    leaveGuardRef,
+  });
   const [calcOpen, setCalcOpen] = useState(false);
   const [dateOpenRequestId, setDateOpenRequestId] = useState(0);
   const [timeOpenRequestId, setTimeOpenRequestId] = useState(0);
@@ -352,6 +391,12 @@ export function RecurringTemplateForm({
     [payees, masterScopes.payee, masterOwnerAccountId],
   );
 
+  const scopedTags = useMemo(
+    () =>
+      filterMastersForScope(tags, masterScopes.tag, masterOwnerAccountId),
+    [tags, masterScopes.tag, masterOwnerAccountId],
+  );
+
   const scopedCashback = useMemo(
     () =>
       filterMastersForScope(
@@ -430,6 +475,11 @@ export function RecurringTemplateForm({
         label: masterOptionLabel(p.icon, p.name),
       })),
     [scopedPayees],
+  );
+
+  const tagOptions = useMemo(
+    () => scopedTags.map((t) => ({ value: t.id, label: t.name })),
+    [scopedTags],
   );
 
   const cashbackRateOptions = useMemo(
@@ -543,6 +593,7 @@ export function RecurringTemplateForm({
 
   async function handleSave() {
     if (!onSubmit) return;
+    Keyboard.dismiss();
     setLocalError(null);
     try {
       const input = buildRecurringTemplateInput(
@@ -555,9 +606,22 @@ export function RecurringTemplateForm({
         amountDisplayFormat,
       );
       await onSubmit(input);
+      leave.allowLeaveOnce();
+      leaveAfterMutation(() => {
+        if (onCancel) onCancel();
+        else navigation.goBack();
+      });
     } catch (e) {
       setLocalError(e instanceof Error ? e.message : 'Could not save.');
     }
+  }
+
+  function handleCancel() {
+    formFooterCancelLeave({
+      requestLeave: leave.requestLeave,
+      onCancel,
+      goBack: () => navigation.goBack(),
+    });
   }
 
   const isTransfer = values.type === 'transfer';
@@ -596,6 +660,28 @@ export function RecurringTemplateForm({
     ? resolveAccountEmoji(selectedTransferTo.icon, selectedTransferTo.type)
     : null;
 
+  const tagsField = (
+    <MultiSelectPillRow
+      label="Tags"
+      presentation="chips"
+      dense
+      options={tagOptions}
+      values={values.tagIds}
+      onChange={(tagIds) => patch({ tagIds })}
+      disabled={!canEdit}
+      sheetTitle="Tags"
+      chooseLabel="Choose tags"
+      accentColor={flow.solid}
+      accentSoft={flow.soft}
+      onGearPress={
+        readOnly
+          ? undefined
+          : () => openManage(MANAGE_PATH.tags, masterScopes.tag)
+      }
+      gearAccessibilityLabel="Manage tags"
+    />
+  );
+
   const startDateLabel = values.startDate
     ? formatIsoForDisplay(values.startDate, dateDisplayFormat)
     : '';
@@ -606,6 +692,7 @@ export function RecurringTemplateForm({
 
   return (
     <View style={styles.root}>
+      {readOnly ? <ViewOnlyHintStrip /> : null}
       <View style={styles.scrollHost} collapsable={false}>
         <KeyboardAwareScroll
           style={[styles.flex, { backgroundColor: tint }]}
@@ -813,6 +900,10 @@ export function RecurringTemplateForm({
             />
           </TransactionFieldGroup>
 
+          {isTransfer ? (
+            <TransactionFieldGroup>{tagsField}</TransactionFieldGroup>
+          ) : null}
+
           {!isTransfer ? (
             <TransactionFieldGroup>
               <SelectField
@@ -859,6 +950,7 @@ export function RecurringTemplateForm({
                 }
                 gearAccessibilityLabel="Manage payees"
               />
+              {tagsField}
               <SelectField
                 label="Cashback %"
                 dense
@@ -939,42 +1031,11 @@ export function RecurringTemplateForm({
             {values.pattern === 'weekly_multi' ? (
               <View>
                 <FieldLabel label="Weekdays" />
-                <View style={localStyles.chipRow}>
-                  {WEEKDAY_OPTIONS.map((d) => {
-                    const day = Number(d.value);
-                    const on = weekdayMaskHas(values.weeklyDaysMask, day);
-                    return (
-                      <AppPressable
-                        key={d.value}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: on }}
-                        disabled={!canEdit}
-                        onPress={() =>
-                          patch({
-                            weeklyDaysMask: setWeekdayMaskBit(
-                              values.weeklyDaysMask,
-                              day,
-                              !on,
-                            ),
-                          })
-                        }
-                        style={[
-                          localStyles.miniChip,
-                          on && localStyles.miniChipOn,
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            localStyles.miniChipLabel,
-                            on && localStyles.miniChipLabelOn,
-                          ]}
-                        >
-                          {d.label}
-                        </Text>
-                      </AppPressable>
-                    );
-                  })}
-                </View>
+                <WeekdayMaskPills
+                  mask={values.weeklyDaysMask}
+                  onChange={(weeklyDaysMask) => patch({ weeklyDaysMask })}
+                  disabled={!canEdit}
+                />
               </View>
             ) : null}
 
@@ -1096,7 +1157,7 @@ export function RecurringTemplateForm({
       {!readOnly ? (
         <FormFooter
           solid
-          onCancel={onCancel}
+          onCancel={handleCancel}
           onDelete={onDelete}
           onSave={() => void handleSave()}
           saveLabel={submitLabel}
@@ -1109,10 +1170,16 @@ export function RecurringTemplateForm({
       <WarningDialog
         visible={displayError != null}
         mode="notice"
-        tone="danger"
+        tone={noticeDialogTone(localError != null ? 'notice' : 'error')}
         title={localError != null ? 'Check your details' : 'Could not complete'}
         message={displayError ?? ''}
         onCancel={dismissError}
+      />
+
+      <UnsavedChangesDialog
+        visible={leave.dialogVisible}
+        onKeepEditing={leave.keepEditing}
+        onDiscard={leave.discardAndLeave}
       />
 
       {!readOnly ? (
@@ -1134,32 +1201,6 @@ export function RecurringTemplateForm({
 
 /** Recurring-only schedule chips / toggles (not used on transaction form). */
 const localStyles = StyleSheet.create({
-  chipRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: space[8],
-    marginTop: space[6],
-  },
-  miniChip: {
-    paddingHorizontal: space[12],
-    paddingVertical: space[8],
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: colors.fieldBorder,
-    backgroundColor: colors.surface,
-  },
-  miniChipOn: {
-    backgroundColor: colors.accentPurpleSoft,
-    borderColor: colors.accentPurple,
-  },
-  miniChipLabel: {
-    fontFamily: fonts.medium,
-    fontSize: fontSize.sm,
-    color: colors.textSoft,
-  },
-  miniChipLabelOn: {
-    color: colors.accentPurple,
-  },
   hint: {
     marginTop: -space[4],
     fontFamily: fonts.regular,

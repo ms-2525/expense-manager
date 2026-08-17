@@ -1,4 +1,7 @@
 /**
  * Display name shown in the app chrome (top of every screen).
+ * Source: `domain/branding` so Excel (importExport) can use APP_SHORT_NAME
+ * without importing `ui`.
  */
-export const APP_NAME = "Where'd my money go (WM$G)";
+
+export { APP_NAME, APP_SHORT_NAME } from '@/domain/branding';

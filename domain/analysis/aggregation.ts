@@ -3,7 +3,7 @@
  * window config and produce view models. No storage or UI imports.
  */
 
-import { cashbackAmountMinor } from '@/domain/money';
+import { cashbackAmountMinor, classifyReportingFlow } from '@/domain/money';
 
 import type { AnalysisGrain, AnalysisPeriod, AnalysisWindow } from './periods';
 import {
@@ -15,11 +15,21 @@ import {
   analysisLineCashflowMinor,
   analysisLineMatchesFlow,
   computeTransferTotals,
+  type AnalysisFlow,
   type AnalysisLine,
 } from './lines';
 
-/** Expense | Income | Transfer | Investment — presentation flow chip. */
-export type AnalysisFlow = 'expense' | 'income' | 'transfer' | 'investment';
+/** Category reports ignore transfers (no category). `all` = I + E + Inv. */
+function linesForCategoryFlow(
+  lines: readonly AnalysisLine[],
+  flow: AnalysisFlow,
+): AnalysisLine[] {
+  if (flow === 'transfer') return [];
+  return lines.filter((l) => {
+    if (l.type === 'transfer') return false;
+    return analysisLineMatchesFlow(l, flow);
+  });
+}
 
 // ── Category Matrix ──────────────────────────────────────────────────────
 
@@ -43,17 +53,16 @@ export type SubCategoryMatrixRow = {
 
 /**
  * Build the category × period matrix for a given flow
- * (expense | income | investment). Filters via shared classifier.
+ * (expense | income | investment | all). Filters via shared classifier.
+ * `all` mixes I / E / Inv (transfers have no category).
  */
 export function buildCategoryMatrix(
   lines: readonly AnalysisLine[],
   window: AnalysisWindow,
   flow: AnalysisFlow,
 ): CategoryMatrixRow[] {
-  // Transfers have no category in product rules — empty matrix for that flow.
-  if (flow === 'transfer') return [];
   const periodCount = window.periods.length;
-  const relevant = lines.filter((l) => analysisLineMatchesFlow(l, flow));
+  const relevant = linesForCategoryFlow(lines, flow);
 
   // Group by category
   const catMap = new Map<string, {
@@ -378,11 +387,20 @@ export type CalendarDayCell = {
   inflowMinor: number;
   /** Sum of absolute values of negative cash-flow contributions. */
   outflowMinor: number;
+  /** Cash-flow-signed income (type view). */
+  incomeMinor: number;
+  /** Cash-flow-signed lifestyle expense — excludes investment (type view). */
+  expenseMinor: number;
+  /** Cash-flow-signed investment (type view). */
+  investmentMinor: number;
 };
 
 /**
  * Build day cells for a monthly cash-flow calendar (independent of grain).
  * Amounts use {@link analysisLineCashflowMinor} so expense refunds are inflows.
+ * Type buckets (income / expense / investment) use the same cash-flow polarity
+ * as Home / Analysis via {@link classifyReportingFlow}. Transfers never enter
+ * type buckets (they only move cash-flow when an account is selected).
  * Month = 1-12. Returns array of 35-42 cells with leading empties.
  *
  * @param accountId Portfolio (`null`) zeros transfer cash-flow; single account
@@ -400,47 +418,65 @@ export function buildCalendarDayCells(
   // day of week: 0=Sun, 1=Mon, ..., 6=Sat → convert to Mon=0 start
   const startDow = (firstDay.getDay() + 6) % 7;
 
-  const emptyFlow = () => ({ net: 0, inflow: 0, outflow: 0 });
+  const emptyFlow = () => ({
+    net: 0,
+    inflow: 0,
+    outflow: 0,
+    income: 0,
+    expense: 0,
+    investment: 0,
+  });
+  type DayFlow = ReturnType<typeof emptyFlow>;
+  const emptyCell = (
+    day: number,
+    isEmpty: boolean,
+    isToday: boolean,
+    flow?: DayFlow,
+  ): CalendarDayCell => ({
+    day,
+    isEmpty,
+    isToday,
+    netMinor: flow?.net ?? 0,
+    inflowMinor: flow?.inflow ?? 0,
+    outflowMinor: flow?.outflow ?? 0,
+    incomeMinor: flow?.income ?? 0,
+    expenseMinor: flow?.expense ?? 0,
+    investmentMinor: flow?.investment ?? 0,
+  });
   const cells: CalendarDayCell[] = [];
 
   // Leading empties
   for (let i = 0; i < startDow; i++) {
-    cells.push({
-      day: 0,
-      isEmpty: true,
-      isToday: false,
-      netMinor: 0,
-      inflowMinor: 0,
-      outflowMinor: 0,
-    });
+    cells.push(emptyCell(0, true, false));
   }
 
   // Day rollup (date-only keys — never compare full timestamps).
   const monthPrefix = `${pad4(year)}-${pad2(month)}-`;
-  const dayMap = new Map<string, { net: number; inflow: number; outflow: number }>();
+  const dayMap = new Map<string, DayFlow>();
   for (const line of lines) {
     const key = analysisDateOnly(line.transactionDate);
     if (!key.startsWith(monthPrefix)) continue;
     const signed = analysisLineCashflowMinor(line, accountId);
-    if (signed === 0) continue;
+    const flow = classifyReportingFlow(
+      line.type,
+      line.categoryIsInvestment === true,
+    );
+    const typeCf =
+      flow === 'transfer' ? 0 : analysisLineAggregateCashflowMinor(line);
+    if (signed === 0 && typeCf === 0) continue;
     const entry = dayMap.get(key) ?? emptyFlow();
     entry.net += signed;
     if (signed > 0) entry.inflow += signed;
-    else entry.outflow += -signed;
+    else if (signed < 0) entry.outflow += -signed;
+    if (flow === 'income') entry.income += typeCf;
+    else if (flow === 'expense') entry.expense += typeCf;
+    else if (flow === 'investment') entry.investment += typeCf;
     dayMap.set(key, entry);
   }
 
   for (let d = 1; d <= daysInMonth; d++) {
     const iso = `${pad4(year)}-${pad2(month)}-${pad2(d)}`;
-    const flow = dayMap.get(iso);
-    cells.push({
-      day: d,
-      isEmpty: false,
-      isToday: iso === todayIso,
-      netMinor: flow?.net ?? 0,
-      inflowMinor: flow?.inflow ?? 0,
-      outflowMinor: flow?.outflow ?? 0,
-    });
+    cells.push(emptyCell(d, false, iso === todayIso, dayMap.get(iso)));
   }
 
   return cells;
@@ -463,11 +499,8 @@ export function buildTopCategoryRankings(
   newestPeriod: AnalysisPeriod,
   flow: AnalysisFlow,
 ): CategoryRankEntry[] {
-  if (flow === 'transfer') return [];
-  const relevant = lines.filter(
-    (l) =>
-      analysisLineMatchesFlow(l, flow) &&
-      inPeriod(l.transactionDate, newestPeriod),
+  const relevant = linesForCategoryFlow(lines, flow).filter((l) =>
+    inPeriod(l.transactionDate, newestPeriod),
   );
   const catMap = new Map<string, CategoryRankEntry>();
 
@@ -503,7 +536,6 @@ export function buildTopChanges(
   window: AnalysisWindow,
   flow: AnalysisFlow,
 ): (CategoryRankEntry & { priorAmountMinor: number; deltaMinor: number })[] {
-  if (flow === 'transfer') return [];
   const latest = window.periods[0];
   const prior = window.periods[1];
   if (!latest || !prior) return [];
@@ -512,8 +544,7 @@ export function buildTopChanges(
   const priorMap = new Map<string, number>();
   const nameMap = new Map<string, { name: string; icon: string | null; id: string }>();
 
-  for (const line of lines) {
-    if (!analysisLineMatchesFlow(line, flow)) continue;
+  for (const line of linesForCategoryFlow(lines, flow)) {
     const key = line.categoryId ?? '__others__';
     if (!nameMap.has(key)) {
       nameMap.set(key, { name: line.categoryName ?? 'Others', icon: line.categoryIcon, id: key });

@@ -18,6 +18,9 @@
  *
  * UI hooks only seed paints and revalidate on focus; they do not invent
  * their own invalidate APIs for write paths.
+ *
+ * Card payment reminders subscribe via {@link subscribeAccountBooksInvalidation}
+ * (account books writes only — not attachment-only).
  */
 
 import {
@@ -37,6 +40,49 @@ import {
   invalidateHomeMoneyPaintCache,
 } from './homeMoneyPaintCache';
 import { bumpPaintEpoch } from './paintEpoch';
+
+/** Wipe / restore / Excel — every signed-in user should treat books as dirty. */
+export const ACCOUNT_BOOKS_INVALIDATION_ALL_USERS = '*';
+
+export type AccountBooksInvalidationKind = 'ledger' | 'accounts' | 'all';
+
+export type AccountBooksInvalidationListener = (
+  userId: string,
+  kind: AccountBooksInvalidationKind,
+) => void;
+
+const accountBooksInvalidationListeners = new Set<AccountBooksInvalidationListener>();
+
+/**
+ * Notify when ledger / account books changed (txn, account, wipe, restore, Excel).
+ * Not fired for attachment-only paints (those do not change card dues).
+ */
+export function subscribeAccountBooksInvalidation(
+  listener: AccountBooksInvalidationListener,
+): () => void {
+  accountBooksInvalidationListeners.add(listener);
+  return () => {
+    accountBooksInvalidationListeners.delete(listener);
+  };
+}
+
+/** Test helper — drop leaked listeners between suites. */
+export function resetAccountBooksInvalidationListenersForTests(): void {
+  accountBooksInvalidationListeners.clear();
+}
+
+function notifyAccountBooksInvalidation(
+  userId: string,
+  kind: AccountBooksInvalidationKind,
+): void {
+  for (const listener of accountBooksInvalidationListeners) {
+    try {
+      listener(userId, kind);
+    } catch {
+      // Listener must not break paint invalidation.
+    }
+  }
+}
 
 function normalizeAccountIds(
   accountIds: readonly (string | null | undefined)[],
@@ -59,6 +105,7 @@ function normalizeAccountIds(
 export function invalidatePaintsForAccounts(
   userId: string,
   accountIds: readonly (string | null | undefined)[],
+  kind: AccountBooksInvalidationKind = 'ledger',
 ): void {
   const ids = normalizeAccountIds(accountIds);
   if (!userId.trim() || ids.length === 0) return;
@@ -68,6 +115,7 @@ export function invalidatePaintsForAccounts(
   invalidateHomeMoneyPaintCache(userId);
   invalidateCardsHubPaintCache(userId, ids);
   invalidateGlobalRecentPaintCache(userId);
+  notifyAccountBooksInvalidation(userId, kind);
 }
 
 /**
@@ -100,4 +148,5 @@ export function clearAllPaints(): void {
   clearHomeMoneyPaintCache();
   clearCardsHubPaintCache();
   clearGlobalRecentPaintCache();
+  notifyAccountBooksInvalidation(ACCOUNT_BOOKS_INVALIDATION_ALL_USERS, 'all');
 }

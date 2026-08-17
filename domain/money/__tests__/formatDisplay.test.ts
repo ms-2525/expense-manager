@@ -1,6 +1,7 @@
 import {
   formatCompactMoneyMinor,
   formatMinorAmountDense,
+  formatMinorAmountPlainDense,
   formatMoneyMinor,
   formatRunningBalanceCaption,
   formatSignedMoneyMinor,
@@ -96,5 +97,13 @@ describe('formatMinorAmountDense', () => {
     expect(formatMinorAmountDense(100_050, 'indian')).toBe('1,000.50');
     expect(formatMinorAmountDense(150_000, 'indian')).toBe('1,500');
     expect(formatMinorAmountDense(85_00_000, 'indian')).toBe('85,000');
+  });
+});
+
+describe('formatMinorAmountPlainDense', () => {
+  it('drops grouping commas and trailing .00', () => {
+    expect(formatMinorAmountPlainDense(1_16_41_400)).toBe('116414');
+    expect(formatMinorAmountPlainDense(1_12_80_258)).toBe('112802.58');
+    expect(formatMinorAmountPlainDense(70_24_000)).toBe('70240');
   });
 });

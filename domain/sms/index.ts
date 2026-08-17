@@ -1,4 +1,8 @@
-export { isMessageDateFarFromReceived } from './messageDateMismatch';
+export {
+  formatMessageDateFarLabel,
+  isMessageDateFarFromReceived,
+  measureMessageDateFromReceived,
+} from './messageDateMismatch';
 export {
   collectSmsParseCautions,
   smsParseCautionSummary,
@@ -26,6 +30,10 @@ export {
   matchesAccountInboxScope,
   matchesHomeInboxScope,
 } from './inboxScope';
+export {
+  smsInboxSearchHaystack,
+  type SmsInboxSearchAccount,
+} from './inboxSearch';
 export { parseSmsMessage } from './parseSms';
 export {
   advanceSyncWatermark,

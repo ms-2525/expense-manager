@@ -7,12 +7,16 @@ import {
   stackHeaderActionsStyle,
 } from '@/ui/components/AppHeader';
 import { pushSettingsScreen } from '@/ui/navigation/settingsNavigation';
+import { smsDismissAllAccessibilityLabel } from '@/ui/sms/smsRescanCopy';
+import { colors } from '@/ui/theme/tokens';
 
 type SmsInboxHeaderActionsProps = {
   pending: number;
   onCancelAll: () => void;
   onRefresh: () => void;
   refreshDisabled?: boolean;
+  onSearch?: () => void;
+  searchActive?: boolean;
   router: typeof router;
 };
 
@@ -22,14 +26,24 @@ export const SmsInboxHeaderActions = memo(function SmsInboxHeaderActions({
   onCancelAll,
   onRefresh,
   refreshDisabled = false,
+  onSearch,
+  searchActive = false,
   router,
 }: SmsInboxHeaderActionsProps) {
   return (
     <View style={stackHeaderActionsStyle.row}>
+      {onSearch ? (
+        <HeaderIconButton
+          icon="search"
+          accessibilityLabel={searchActive ? 'Close search' : 'Search'}
+          onPress={onSearch}
+          iconColor={searchActive ? colors.primary : undefined}
+        />
+      ) : null}
       <HeaderIconButton
         variant="warning"
         icon="close-circle-outline"
-        accessibilityLabel="Cancel all SMS candidates"
+        accessibilityLabel={smsDismissAllAccessibilityLabel}
         disabled={pending === 0}
         onPress={onCancelAll}
       />

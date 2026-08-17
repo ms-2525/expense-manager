@@ -2,21 +2,13 @@
  * Optional transaction time — closed field is display-only; tap opens sheet.
  * Storage: HH:mm (24h) or null. Companion to DateField (calendar well left).
  *
- * Picker: type box + snap-to-center wheels (B1).
+ * Picker: type box + fling wheels (hours/minutes loop; AM/PM does not).
  * 24h → Hour 00–23 · Min; 12h → Hour 1–12 · Min · AM/PM.
  * Buttons: Cancel (yellow), Now (secondary), Clear (red), Done (green).
  */
 
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  NativeScrollEvent,
-  NativeSyntheticEvent,
-  ScrollView,
-  Text,
-  View,
-  type StyleProp,
-  type ViewStyle,
-} from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import {
   DateFormatError,
   DEFAULT_TIME_DISPLAY_FORMAT,
@@ -37,28 +29,21 @@ import { FieldAffordanceWell } from '@/ui/components/FieldAffordanceWell';
 import { FieldLabel } from '@/ui/components/FieldLabel';
 import { fieldStyles } from '@/ui/components/fieldStyles';
 import { PickerSheetTypeField } from '@/ui/components/PickerSheetTypeField';
-import {
-  pickerSheetStyles,
-  TIME_WHEEL_ROW,
-  TIME_WHEEL_VISIBLE_ROWS,
-} from '@/ui/components/pickerSheetStyles';
+import { pickerSheetStyles } from '@/ui/components/pickerSheetStyles';
+import { TimeWheelColumn } from '@/ui/components/TimeWheelColumn';
 import { type OverlayMotionVariant } from '@/ui/motion';
 import { colors } from '@/ui/theme/tokens';
 
 const HOURS_24 = Array.from({ length: 24 }, (_, i) => i);
 const HOURS_12 = Array.from({ length: 12 }, (_, i) => i + 1);
 const MINUTES = Array.from({ length: 60 }, (_, i) => i);
-/** AM = 0, PM = 1 — numeric so WheelColumn stays number[]. */
+/** AM = 0, PM = 1 — numeric so TimeWheelColumn stays number[]. */
 const PERIOD_CODES = [0, 1] as const;
 
 const formatHour12 = (n: number) => String(n);
 const formatHour24 = (n: number) => n.toString().padStart(2, '0');
 const formatMinute = (n: number) => n.toString().padStart(2, '0');
 const formatPeriod = (n: number) => (n === 0 ? 'AM' : 'PM');
-
-/** Vertical padding so first/last items can sit in the center band. */
-const WHEEL_PAD =
-  TIME_WHEEL_ROW * Math.floor(TIME_WHEEL_VISIBLE_ROWS / 2);
 
 type TimeFieldProps = {
   label?: string;
@@ -360,7 +345,7 @@ export function TimeField({
 
         <View style={[pickerSheetStyles.body, pickerSheetStyles.pickerRow]}>
           {is12h ? (
-            <WheelColumn
+            <TimeWheelColumn
               data={hour12Data}
               selected={pickHour12}
               onSelect={selectHour12}
@@ -370,7 +355,7 @@ export function TimeField({
               accentSoft={accentSoft}
             />
           ) : (
-            <WheelColumn
+            <TimeWheelColumn
               data={hour24Data}
               selected={pickHour}
               onSelect={selectHour}
@@ -380,7 +365,7 @@ export function TimeField({
             />
           )}
           <Text style={pickerSheetStyles.colon}>:</Text>
-          <WheelColumn
+          <TimeWheelColumn
             data={minuteData}
             selected={pickMinute}
             onSelect={selectMinute}
@@ -390,7 +375,7 @@ export function TimeField({
             accentSoft={accentSoft}
           />
           {is12h ? (
-            <WheelColumn
+            <TimeWheelColumn
               data={periodData}
               selected={pickPeriod === 'AM' ? 0 : 1}
               onSelect={selectPeriodCode}
@@ -420,124 +405,3 @@ export function TimeField({
     </View>
   );
 }
-
-/**
- * Snap-to-center wheel (B1): scroll; the value in the middle band is selected.
- * Memoized so type-box keystrokes (sheetText only) do not re-render wheels.
- */
-const WheelColumn = memo(function WheelColumn({
-  data,
-  selected,
-  onSelect,
-  format,
-  label,
-  narrow = false,
-  accentSoft,
-}: {
-  data: number[];
-  selected: number;
-  onSelect: (n: number) => void;
-  format: (n: number) => string;
-  label: string;
-  narrow?: boolean;
-  accentSoft: string;
-}) {
-  // ScrollView (not FlatList) — nested inside CenteredOverlay’s ScrollView.
-  const scrollRef = useRef<ScrollView>(null);
-  const selectedIndex = Math.max(0, data.indexOf(selected));
-  /** Skip re-scroll when selection came from this wheel’s own snap. */
-  const ignoreScrollSync = useRef(false);
-
-  const scrollToIndex = useCallback((index: number, animated: boolean) => {
-    const y = Math.max(0, index * TIME_WHEEL_ROW);
-    scrollRef.current?.scrollTo({ y, animated });
-  }, []);
-
-  useEffect(() => {
-    if (ignoreScrollSync.current) {
-      ignoreScrollSync.current = false;
-      return;
-    }
-    // Defer until layout so open + typed values land on the center row.
-    requestAnimationFrame(() => {
-      scrollToIndex(selectedIndex, false);
-    });
-  }, [selectedIndex, scrollToIndex]);
-
-  function commitOffset(y: number) {
-    const raw = Math.round(y / TIME_WHEEL_ROW);
-    const index = Math.max(0, Math.min(data.length - 1, raw));
-    const next = data[index];
-    scrollToIndex(index, true);
-    if (next !== selected) {
-      ignoreScrollSync.current = true;
-      onSelect(next);
-    }
-  }
-
-  function onMomentumScrollEnd(e: NativeSyntheticEvent<NativeScrollEvent>) {
-    commitOffset(e.nativeEvent.contentOffset.y);
-  }
-
-  /** If the drag ends with no fling, snap immediately (no momentum event). */
-  function onScrollEndDrag(e: NativeSyntheticEvent<NativeScrollEvent>) {
-    const vy = e.nativeEvent.velocity?.y ?? 0;
-    if (Math.abs(vy) < 0.05) {
-      commitOffset(e.nativeEvent.contentOffset.y);
-    }
-  }
-
-  return (
-    <View
-      style={[
-        pickerSheetStyles.wheelCol,
-        narrow && pickerSheetStyles.wheelColNarrow,
-      ]}
-    >
-      <Text style={pickerSheetStyles.wheelLabel}>{label}</Text>
-      <View style={pickerSheetStyles.wheelList}>
-        <View
-          pointerEvents="none"
-          style={[
-            pickerSheetStyles.wheelCenterBand,
-            { backgroundColor: accentSoft },
-          ]}
-        />
-        <ScrollView
-          ref={scrollRef}
-          showsVerticalScrollIndicator={false}
-          nestedScrollEnabled
-          snapToInterval={TIME_WHEEL_ROW}
-          snapToAlignment="start"
-          decelerationRate="fast"
-          disableIntervalMomentum
-          keyboardShouldPersistTaps="handled"
-          onMomentumScrollEnd={onMomentumScrollEnd}
-          onScrollEndDrag={onScrollEndDrag}
-          contentContainerStyle={{ paddingVertical: WHEEL_PAD }}
-        >
-          {data.map((item) => {
-            const on = item === selected;
-            return (
-              <View
-                key={String(item)}
-                style={pickerSheetStyles.wheelItem}
-                accessibilityRole="text"
-                accessibilityState={{ selected: on }}
-              >
-                <Text
-                  style={[
-                    pickerSheetStyles.wheelItemText,
-                    on && pickerSheetStyles.wheelItemTextOn,
-                  ]}
-                >
-                  {format(item)}
-                </Text>
-              </View>
-            );
-          })}
-        </ScrollView>
-      </View>
-    </View>
-  );
-});

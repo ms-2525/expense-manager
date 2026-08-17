@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 
+import { isoToLocalDate } from '@/domain/dates/calendarDate';
 import type { SmsCandidate, SmsAccountChip } from '@/domain/sms';
 import {
   buildSmsNotificationContent,
@@ -19,6 +20,8 @@ jest.mock('expo-notifications', () => ({
   addNotificationResponseReceivedListener: jest.fn(() => ({
     remove: jest.fn(),
   })),
+  getLastNotificationResponseAsync: jest.fn(async () => null),
+  clearLastNotificationResponse: jest.fn(),
 }));
 
 const Notifications = jest.requireMock('expo-notifications') as {
@@ -74,6 +77,19 @@ describe('sms notification content', () => {
     expect(body.split('\n\n')).toHaveLength(2);
   });
 
+  it('uses profile amount display format', () => {
+    const { title, body } = buildSmsNotificationContent(
+      makeCandidate(),
+      accounts,
+      '₹',
+      'DD-MMM-YYYY',
+      '24h',
+      'integer',
+    );
+    expect(title).toBe('-₹1250.00');
+    expect(body.startsWith('-₹1250.00 · HDFC Salary')).toBe(true);
+  });
+
   it('formats time with AM/PM when profile uses 12h', () => {
     const { body } = buildSmsNotificationContent(
       makeCandidate({ transactionTime: '06:52:00' }),
@@ -91,14 +107,18 @@ describe('sms notification content', () => {
       makeCandidate({
         possibleDuplicate: true,
         transactionDate: '2026-08-01',
-        receivedAt: '2026-08-05T10:00:00.000Z',
+        receivedAt: (() => {
+          const day = isoToLocalDate('2026-08-05');
+          day.setHours(10, 0, 0, 0);
+          return day.toISOString();
+        })(),
       }),
       accounts,
       '₹',
       'DD-MMM-YYYY',
       '24h',
     );
-    expect(body).toContain('Possible duplicate · Date far from received');
+    expect(body).toContain('Possible duplicate · 4 days far received vs parsed');
   });
 
   it('builds a stable identifier from fingerprint', () => {

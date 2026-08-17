@@ -9,7 +9,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Platform,
   StyleSheet,
   Text,
@@ -28,25 +27,26 @@ import { SORTABLE_TAP_FAIL_DISTANCE } from '@/ui/components/pressMoveCancel';
 import {
   accountTypeGroupKey,
   groupAccountsByTypeOrder,
+  partitionAccountsByArchived,
   type AccountTypeGroup,
 } from '@/domain/accounts';
 import {
   DEFAULT_DATE_DISPLAY_FORMAT,
   formatIsoForDisplay,
+  formatLastTxnIsoForDisplay,
   type DateDisplayFormat,
 } from '@/domain/dates';
 import { planAlphabeticalListOrder } from '@/domain/listOrder';
 import {
   DEFAULT_AMOUNT_DISPLAY_FORMAT,
-  formatMoneyMinor,
   type AmountDisplayFormat,
 } from '@/domain/money';
-import { moneyColor, moneyColorRoleForMinor } from '@/ui/presentation';
+import { stockBalanceAmountDisplay } from '@/ui/presentation';
 import {
   listAccountBalancesAndLastDates,
   listAccountIdsWithNotes,
   listAccountTypes,
-  listAccounts,
+  listAccountsIncludingArchived,
   openAppDatabase,
   reorderAccounts,
   type Account,
@@ -61,23 +61,35 @@ import {
   buildAccountTypeFilterChips,
   filterAccountTypeGroups,
 } from '@/ui/accounts/AccountTypeGroupingChrome';
+import { filterRowsBySearchQuery } from '@/ui/masters/filterManageListByQuery';
+import { useManageListSearch } from '@/ui/masters/useManageListSearch';
 import { AccountNotesIconButton } from '@/ui/accounts/AccountNotesIconButton';
+import {
+  accountsSettingsLoadErrorMessage,
+  accountsSettingsPaint,
+} from '@/ui/accounts/accountsSettingsPaint';
 import {
   EmojiIcon,
   resolveAccountEmoji,
 } from '@/ui/components/EmojiIcon';
+import { CollapsedArchiveSection } from '@/ui/components/CollapsedArchiveSection';
 import { EmptyState } from '@/ui/components/EmptyState';
+import { LoadErrorState } from '@/ui/components/LoadErrorState';
+import { LastTxnMetricTitle } from '@/ui/components/LastTxnMetricTitle';
 import { GradientSurface } from '@/ui/components/GradientSurface';
+import { ManageListSearchField } from '@/ui/components/ManageListSearchField';
 import { ManageListToolbar } from '@/ui/components/ManageListToolbar';
 import {
   MANAGE_SORTABLE_GRID_DRAG_PROPS,
   shouldMountManageSortable,
 } from '@/ui/components/ManageSortableList';
 import { Screen } from '@/ui/components/Screen';
+import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import {
   colors,
   fonts,
   fontSize,
+  iconSize,
   radii,
   space,
   textStyles,
@@ -100,6 +112,8 @@ export default function SettingsAccountsScreen() {
   const { userId } = useDataMode();
   const scrollableRef = useAnimatedRef<Animated.ScrollView>();
   const [accounts, setAccounts] = useState<Account[]>([]);
+  const [archivedAccounts, setArchivedAccounts] = useState<Account[]>([]);
+  const [archiveOpen, setArchiveOpen] = useState(false);
   const [accountTypes, setAccountTypes] = useState<AccountTypeRow[]>([]);
   const [groupAccountsByType, setGroupAccountsByType] = useState(false);
   const [lastTxnById, setLastTxnById] = useState<Map<string, string>>(
@@ -134,18 +148,19 @@ export default function SettingsAccountsScreen() {
       setError('Profile not ready. Restart the app and try again.');
       return;
     }
-    setError(null);
     try {
       const db = await openAppDatabase();
       const [rows, types, profile] = await Promise.all([
-        listAccounts(db, userId),
+        listAccountsIncludingArchived(db, userId),
         listAccountTypes(db, userId),
         getUserProfile(db, userId),
       ]);
       const { balancesById, lastTxnDateById } =
         await listAccountBalancesAndLastDates(db, userId, rows);
       const noteIds = await listAccountIdsWithNotes(db, userId);
-      setAccounts(rows);
+      const { active, archived } = partitionAccountsByArchived(rows);
+      setAccounts(active);
+      setArchivedAccounts(archived);
       setAccountTypes(types);
       setLastTxnById(lastTxnDateById);
       setBalancesById(balancesById);
@@ -156,8 +171,9 @@ export default function SettingsAccountsScreen() {
         setDateDisplayFormat(profile.dateDisplayFormat);
         setAmountDisplayFormat(profile.amountDisplayFormat);
       }
+      setError(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not load accounts.');
+      setError(accountsSettingsLoadErrorMessage(e));
     } finally {
       setLoading(false);
     }
@@ -195,10 +211,37 @@ export default function SettingsAccountsScreen() {
     [groups, accounts.length],
   );
 
-  const visibleGroups = useMemo(
-    () => filterAccountTypeGroups(groups, typeFilter),
-    [groups, typeFilter],
+  const getAccountName = useCallback((row: Account) => row.name, []);
+  const {
+    searchOpen,
+    searchQuery,
+    setSearchQuery,
+    visibleRows,
+    searching,
+    toggleSearch,
+    closeSearch,
+  } = useManageListSearch(accounts, getAccountName);
+
+  const visibleArchived = useMemo(
+    () =>
+      filterRowsBySearchQuery(
+        archivedAccounts,
+        searchQuery,
+        getAccountName,
+      ),
+    [archivedAccounts, searchQuery, getAccountName],
   );
+
+  const visibleGroups = useMemo(() => {
+    const typeVisible = filterAccountTypeGroups(groups, typeFilter);
+    if (!searching) return typeVisible;
+    return typeVisible
+      .map((g) => ({
+        ...g,
+        items: filterRowsBySearchQuery(g.items, searchQuery, getAccountName),
+      }))
+      .filter((g) => g.items.length > 0);
+  }, [groups, typeFilter, searching, searchQuery, getAccountName]);
 
   const onSelectTypeFilter = useCallback((key: string) => {
     setTypeFilter(key);
@@ -243,9 +286,11 @@ export default function SettingsAccountsScreen() {
         try {
           const db = await openAppDatabase();
           await reorderAccounts(db, userId, orderedIds);
-          const rows = await listAccounts(db, userId);
-          accountsRef.current = rows;
-          setAccounts(rows);
+          const rows = await listAccountsIncludingArchived(db, userId);
+          const { active, archived } = partitionAccountsByArchived(rows);
+          accountsRef.current = active;
+          setAccounts(active);
+          setArchivedAccounts(archived);
         } catch (e) {
           setError(e instanceof Error ? e.message : 'Could not save order.');
           await load();
@@ -342,17 +387,25 @@ export default function SettingsAccountsScreen() {
       const typeLabel = item.type?.trim() ? item.type.trim() : 'No type';
       const startDate = formatDate(item.openingAsOfDate, dateDisplayFormat);
       const lastTxnIso = lastTxnById.get(item.id);
-      const lastTxnDate = lastTxnIso
-        ? formatDate(lastTxnIso, dateDisplayFormat)
-        : 'No transactions';
-      const opening = formatMoneyMinor(
+      let lastTxnDate = 'No transactions';
+      if (lastTxnIso) {
+        try {
+          lastTxnDate = formatLastTxnIsoForDisplay(
+            lastTxnIso,
+            dateDisplayFormat,
+          );
+        } catch {
+          lastTxnDate = lastTxnIso;
+        }
+      }
+      const opening = stockBalanceAmountDisplay(
         item.openingBalanceMinor,
         currencySymbol,
         amountDisplayFormat,
       );
       const currentMinor =
         balancesById.get(item.id) ?? item.openingBalanceMinor;
-      const current = formatMoneyMinor(
+      const current = stockBalanceAmountDisplay(
         currentMinor,
         currencySymbol,
         amountDisplayFormat,
@@ -394,7 +447,7 @@ export default function SettingsAccountsScreen() {
                   styles.metricVal,
                   styles.metricAmount,
                   {
-                    color: moneyColor(moneyColorRoleForMinor(opening.minor)),
+                    color: opening.color,
                   },
                 ]}
                 numberOfLines={1}
@@ -405,7 +458,10 @@ export default function SettingsAccountsScreen() {
           </View>
           <View style={styles.metricRow}>
             <View style={styles.metricCell}>
-              <Text style={styles.metricKey}>Last txn</Text>
+              <LastTxnMetricTitle
+                lastTxnIso={lastTxnIso ?? null}
+                style={styles.lastTxnTitle}
+              />
               <Text style={styles.metricVal} numberOfLines={1}>
                 {lastTxnDate}
               </Text>
@@ -417,7 +473,7 @@ export default function SettingsAccountsScreen() {
                   styles.metricVal,
                   styles.metricAmount,
                   {
-                    color: moneyColor(moneyColorRoleForMinor(current.minor)),
+                    color: current.color,
                   },
                 ]}
                 numberOfLines={1}
@@ -456,7 +512,7 @@ export default function SettingsAccountsScreen() {
               />
               <Ionicons
                 name="chevron-forward"
-                size={18}
+                size={iconSize.chevron}
                 color={colors.textMuted}
               />
               {mode === 'sortable' ? (
@@ -495,7 +551,9 @@ export default function SettingsAccountsScreen() {
             </Sortable.Touchable>
           ) : (
             <AppPressable
-              onPress={() => openLedger(item.id)}
+              onPress={() =>
+                item.isArchived ? openEdit(item.id) : openLedger(item.id)
+              }
               style={styles.metrics}
               accessibilityRole="button"
             >
@@ -527,11 +585,34 @@ export default function SettingsAccountsScreen() {
     ? 'All / type chips filter the list. Tap a type header to collapse. Drag ☰ to reorder inside a type.'
     : 'A→Z and Z→A sort by account name. Drag ☰ to reorder. Home shows accounts in the same order as this list.';
 
-  if (loading) {
+  const paint = accountsSettingsPaint({
+    loading,
+    error,
+    rowCount: accounts.length + archivedAccounts.length,
+  });
+
+  if (paint === 'loading') {
     return (
       <Screen edges={['left', 'right', 'bottom']}>
         <View style={styles.centered}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <LoadingSpinner />
+        </View>
+      </Screen>
+    );
+  }
+
+  if (paint === 'error') {
+    return (
+      <Screen edges={['left', 'right', 'bottom']}>
+        <View style={styles.centered}>
+          <LoadErrorState
+            title="Could not load accounts"
+            body={error ?? 'Could not load accounts.'}
+            onRetry={() => {
+              setLoading(true);
+              void load();
+            }}
+          />
         </View>
       </Screen>
     );
@@ -544,14 +625,23 @@ export default function SettingsAccountsScreen() {
         addAccessibilityLabel="Add account"
         onAz={() => void runAz('asc')}
         onZa={() => void runAz('desc')}
+        onSearch={toggleSearch}
+        searchActive={searchOpen}
         onAdd={() => router.push('/accounts/new')}
       />
+      {searchOpen ? (
+        <ManageListSearchField
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          onClose={closeSearch}
+        />
+      ) : null}
 
       <Text style={styles.hint}>{hint}</Text>
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
 
-      {accounts.length === 0 ? (
+      {accounts.length === 0 && archivedAccounts.length === 0 ? (
         <EmptyState
           icon="card-outline"
           title="No accounts yet"
@@ -559,6 +649,10 @@ export default function SettingsAccountsScreen() {
           actionLabel="Add account"
           onAction={() => router.push('/accounts/new')}
         />
+      ) : searching &&
+        visibleRows.length === 0 &&
+        visibleArchived.length === 0 ? (
+        <Text style={styles.empty}>No matches</Text>
       ) : (
         <Animated.ScrollView
           ref={scrollableRef}
@@ -578,7 +672,7 @@ export default function SettingsAccountsScreen() {
               {visibleGroups.map((group) => {
                 const mountSortable = shouldMountManageSortable({
                   itemCount: group.items.length,
-                  enabled: sortableEnabled && !busy,
+                  enabled: sortableEnabled && !busy && !searchOpen,
                 });
                 return (
                   <AccountTypeGroupSection
@@ -623,12 +717,12 @@ export default function SettingsAccountsScreen() {
               })}
             </>
           ) : shouldMountManageSortable({
-              itemCount: accounts.length,
-              enabled: sortableEnabled && !busy,
+              itemCount: visibleRows.length,
+              enabled: sortableEnabled && !busy && !searchOpen,
             }) ? (
             <Sortable.Grid
               {...MANAGE_SORTABLE_GRID_DRAG_PROPS}
-              data={accounts}
+              data={visibleRows}
               renderItem={renderFlatSortableItem}
               keyExtractor={(item) => item.id}
               rowGap={space[10]}
@@ -639,13 +733,27 @@ export default function SettingsAccountsScreen() {
             />
           ) : (
             <View style={styles.staticList}>
-              {accounts.map((item) => (
+              {visibleRows.map((item) => (
                 <View key={item.id}>
                   {renderAccountCard(item, 'static', { showType: true })}
                 </View>
               ))}
             </View>
           )}
+
+          <CollapsedArchiveSection
+            count={visibleArchived.length}
+            open={archiveOpen}
+            onToggle={() => setArchiveOpen((o) => !o)}
+          >
+            <View style={styles.staticList}>
+              {visibleArchived.map((item) => (
+                <View key={item.id} style={styles.archivedCard}>
+                  {renderAccountCard(item, 'static', { showType: true })}
+                </View>
+              ))}
+            </View>
+          </CollapsedArchiveSection>
         </Animated.ScrollView>
       )}
     </Screen>
@@ -667,11 +775,21 @@ const styles = StyleSheet.create({
   staticList: {
     gap: space[10],
   },
+  archivedCard: {
+    opacity: 0.78,
+  },
   error: {
     fontFamily: fonts.medium,
     fontSize: fontSize.sm,
     color: colors.moneyNegative,
     marginBottom: space[8],
+  },
+  empty: {
+    fontFamily: fonts.regular,
+    fontSize: fontSize.base,
+    color: colors.textMuted,
+    textAlign: 'center',
+    marginTop: space[24],
   },
   list: {
     paddingBottom: space[24],
@@ -760,6 +878,9 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     textTransform: 'uppercase',
     letterSpacing: 0.3,
+    marginBottom: space[2],
+  },
+  lastTxnTitle: {
     marginBottom: space[2],
   },
   metricVal: {

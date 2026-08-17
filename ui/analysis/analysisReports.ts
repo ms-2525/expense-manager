@@ -1,6 +1,6 @@
 /**
  * Single catalog for Analysis reports — gallery tiles, header titles,
- * and which screens show the Expense | Income flow chrome.
+ * and which screens show the All | Expense | Income type chip.
  *
  * Hub gallery (Variant A) shows a subset; stack routes still accept all ids
  * so old deep links / account drills keep working.
@@ -184,10 +184,19 @@ export function analysisReportShowsPeriodCount(id: AnalysisReportId): boolean {
   return id === 'categories' || id === 'investments';
 }
 
+/**
+ * Shared Analysis period bar (grain + ‹ ›).
+ * Hidden on cash-flow calendar — that page’s month nav is the period control.
+ */
+export function analysisReportShowsPeriodField(id: AnalysisReportId): boolean {
+  return id !== 'cashflow';
+}
+
 export type AnalysisScopeChromeFlags = {
   showFlow: boolean;
   showCategory: boolean;
   showPeriodCount: boolean;
+  showPeriodField: boolean;
 };
 
 /**
@@ -199,18 +208,34 @@ export function analysisScopeChromeFlags(
   reportId?: AnalysisReportId | null,
 ): AnalysisScopeChromeFlags {
   if (variant === 'hub') {
-    return { showFlow: true, showCategory: false, showPeriodCount: false };
+    return {
+      showFlow: true,
+      showCategory: false,
+      showPeriodCount: false,
+      showPeriodField: true,
+    };
   }
   if (variant === 'account-cats') {
-    return { showFlow: true, showCategory: true, showPeriodCount: true };
+    return {
+      showFlow: true,
+      showCategory: true,
+      showPeriodCount: true,
+      showPeriodField: true,
+    };
   }
   if (reportId == null) {
-    return { showFlow: false, showCategory: false, showPeriodCount: false };
+    return {
+      showFlow: false,
+      showCategory: false,
+      showPeriodCount: false,
+      showPeriodField: false,
+    };
   }
   return {
     showFlow: analysisReportShowsFlow(reportId),
     showCategory: analysisReportShowsCategory(reportId),
     showPeriodCount: analysisReportShowsPeriodCount(reportId),
+    showPeriodField: analysisReportShowsPeriodField(reportId),
   };
 }
 

@@ -93,6 +93,7 @@ import {
 import { seedFormValues } from '@/ui/components/transactionFormSeed';
 import { useTransactionFormOptions } from '@/ui/components/useTransactionFormOptions';
 import { afterOverlayExit } from '@/ui/motion';
+import { formFooterCancelLeave } from '@/ui/navigation/formFooterCancelLeave';
 import { leaveAfterMutation } from '@/ui/navigation/leaveAfterMutation';
 import { setTransactionLinkPickListener } from '@/ui/navigation/transactionLinkPick';
 import {
@@ -138,15 +139,17 @@ type TransactionFormProps = {
   timeDisplayFormat?: TimeDisplayFormat;
   amountDisplayFormat?: AmountDisplayFormat;
   /**
-   * Persist only — do not navigate. Form leaves after resolve via onCancel/goBack.
+   * Persist only — do not navigate. Form leaves after resolve via
+   * `replaceHref` (if returned) or onCancel/goBack.
    * Second arg is the attachment draft to commit after the transaction row exists.
    * Optional `warning`: row saved but something secondary failed (e.g. attachments);
-   * form shows a notice then leaves — caller must not delete the saved row.
+   * form shows a notice then leaves on the same destination — caller must not
+   * delete the saved row.
    */
   onSubmit: (
     input: TransactionInput,
     attachmentDraft: import('@/domain/attachments').AttachmentDraftItem[],
-  ) => Promise<void | { warning?: string }>;
+  ) => Promise<void | { warning?: string; replaceHref?: string }>;
   onCancel?: () => void;
   onDelete?: () => void;
   deleting?: boolean;
@@ -222,6 +225,8 @@ export function TransactionForm({
   valuesRef.current = values;
   const [localError, setLocalError] = useState<string | null>(null);
   const [postSaveWarning, setPostSaveWarning] = useState<string | null>(null);
+  /** Copy-save (and similar) may replace this sheet instead of goBack. */
+  const afterSaveReplaceHrefRef = useRef<string | null>(null);
   /** Cancel pending category → subcategory sheet open on unmount / re-pick. */
   const cancelSubOpenRef = useRef<(() => void) | null>(null);
   useEffect(
@@ -430,14 +435,13 @@ export function TransactionForm({
       const result = await onSubmit(input, attachmentDraftRef.current);
       attachmentsCommittedRef.current = true;
       leave.allowLeaveOnce();
+      afterSaveReplaceHrefRef.current =
+        result?.replaceHref?.trim() || null;
       if (result?.warning) {
         setPostSaveWarning(result.warning);
         return;
       }
-      leaveAfterMutation(() => {
-        if (onCancel) onCancel();
-        else navigation.goBack();
-      });
+      leaveAfterSuccessfulSave();
     } catch (e) {
       const message =
         e instanceof Error ? e.message : 'Could not save. Please try again.';
@@ -445,18 +449,29 @@ export function TransactionForm({
     }
   }
 
-  function finishAfterPostSaveWarning() {
-    setPostSaveWarning(null);
+  function leaveAfterSuccessfulSave() {
+    const replaceHref = afterSaveReplaceHrefRef.current;
     leaveAfterMutation(() => {
+      if (replaceHref) {
+        router.replace(replaceHref as Href);
+        return;
+      }
       if (onCancel) onCancel();
       else navigation.goBack();
     });
   }
 
+  function finishAfterPostSaveWarning() {
+    setPostSaveWarning(null);
+    leaveAfterSuccessfulSave();
+  }
+
   function handleCancel() {
-    leave.allowLeaveOnce();
-    if (onCancel) onCancel();
-    else navigation.goBack();
+    formFooterCancelLeave({
+      requestLeave: leave.requestLeave,
+      onCancel,
+      goBack: () => navigation.goBack(),
+    });
   }
 
   const displayError = localError ?? error;

@@ -13,8 +13,14 @@ export const colors = {
   surface: '#0a1f3d',
   surfaceAlt: '#081b36',
   surfaceHighlight: '#0f2a52',
+  /**
+   * Official action blue — CTA fill, links, AND glow/ring accents.
+   * `primaryBright` is the same hex. Do not reintroduce a lighter second
+   * blue on everyday chrome (audit #20). Analysis may still have leftover
+   * light rgba until that tab is un-parked.
+   */
   primary: '#1c6cff',
-  primaryBright: '#3d82ff',
+  primaryBright: '#1c6cff',
   primaryGlow: 'rgba(28, 108, 255, 0.35)',
   textPrimary: '#f0f4fa',
   textSoft: '#c5d0e0',
@@ -45,7 +51,9 @@ export const colors = {
   primarySoft: 'rgba(28, 108, 255, 0.18)',
   /**
    * Semantic footer buttons (Cancel / Save / Delete) — soft wells + calm labels.
-   * Avoid neon solid fills on the dark canvas; keep hue for meaning only.
+   * Also the everyday warning / danger chrome (SMS caution, partial card date,
+   * restore banner). Do not invent gold, Material yellow, pastel chip text,
+   * or a second red (audit #21).
    */
   btnSuccessBg: 'rgba(26, 120, 70, 0.28)',
   btnSuccessBorder: 'rgba(61, 180, 110, 0.38)',
@@ -242,9 +250,9 @@ export const screenCanvasGradient = {
  * | xl         | 18   | Section / nav headers    |
  * | '2xl'      | 20   | Emphasis title           |
  * | '3xl'      | 22   | Large money              |
- * | '4xl'      | 24   | Screen titles            |
+ * | '4xl'      | 24   | Screen titles / form amount |
  * | emoji      | 24   | Master/account emoji     |
- * | '5xl'      | 28   | Onboarding hero          |
+ * | '5xl'      | 28   | Onboarding / calculator result |
  *
  * Form fields (TextField, SelectField, AmountField, DateField, …):
  * - titles → `FieldLabel` / `fontSize.fieldLabel` (never hardcode)
@@ -290,6 +298,14 @@ export const iconSize = {
   calculator: 22,
   /** Tags well icon on MultiSelectPillRow. */
   tags: 22,
+  /** Header ring glyphs (Add / Search / Back / SMS) + period steppers. */
+  header: 22,
+  /** › / ▼ on cards, settings, Excel, forms. */
+  chevron: 18,
+  /** Empty-state + Excel / backup action wells. */
+  empty: 28,
+  /** Close X (search, filter, Excel file, chips, field clear). */
+  close: 18,
 } as const;
 
 /**

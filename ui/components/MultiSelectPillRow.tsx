@@ -188,7 +188,7 @@ export function MultiSelectPillRow({
               <View style={[styles.chip, styles.tagAddChip]}>
                 <Ionicons
                   name="add-outline"
-                  size={16}
+                  size={iconSize.chevron}
                   color={colors.textMuted}
                 />
                 <Text style={styles.tagAddText}>Add</Text>

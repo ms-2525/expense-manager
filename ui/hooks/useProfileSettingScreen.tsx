@@ -6,14 +6,15 @@
 
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState, type ReactNode } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { openAppDatabase, type AppDatabase } from '@/storage/local';
 import { getUserProfile, type UserProfile } from '@/storage/local/profile';
 import { useDataMode } from '@/storage/mode/DataModeContext';
-import { Button } from '@/ui/components/Button';
+import { LoadErrorState } from '@/ui/components/LoadErrorState';
+import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { Screen } from '@/ui/components/Screen';
-import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
+import { space } from '@/ui/theme/tokens';
 
 type UseProfileSettingScreenOptions = {
   /** Copy profile fields into local screen state. */
@@ -157,7 +158,7 @@ export function ProfileSettingLoadGate({
     return (
       <Screen edges={['left', 'right', 'bottom']}>
         <View style={gateStyles.centered}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <LoadingSpinner />
         </View>
       </Screen>
     );
@@ -167,14 +168,10 @@ export function ProfileSettingLoadGate({
     return (
       <Screen edges={['left', 'right', 'bottom']}>
         <View style={gateStyles.centered}>
-          <Text style={gateStyles.loadError}>
-            {error ?? loadErrorFallback}
-          </Text>
-          <Button
-            label="Retry"
-            variant="primary"
-            onPress={onRetry}
-            style={gateStyles.retryBtn}
+          <LoadErrorState
+            title="Could not load settings"
+            body={error ?? loadErrorFallback}
+            onRetry={onRetry}
           />
         </View>
       </Screen>
@@ -191,14 +188,5 @@ const gateStyles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: space[24],
     gap: space[16],
-  },
-  loadError: {
-    fontFamily: fonts.medium,
-    fontSize: fontSize.base,
-    color: colors.moneyNegative,
-    textAlign: 'center',
-  },
-  retryBtn: {
-    minWidth: 140,
   },
 });

@@ -1,4 +1,5 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import type { AnalysisLine } from '@/domain/analysis';
 import {
@@ -7,14 +8,24 @@ import {
   type DateDisplayFormat,
 } from '@/domain/dates';
 import type { AmountDisplayFormat, LedgerListScope } from '@/domain/money';
+import { HeaderIconButton } from '@/ui/components/AppHeader';
 import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
 import { EmptyState } from '@/ui/components/EmptyState';
+import { LedgerLoadNextButton } from '@/ui/components/LedgerLoadNextButton';
 import { GlobalTransactionLedgerCard } from '@/ui/components/GlobalTransactionLedgerCard';
 import { RelativeDayHint } from '@/ui/components/RelativeDayHint';
 import { selectSheetStyles } from '@/ui/components/selectSheetStyles';
-import { colors, fonts, fontSize, layout, space } from '@/ui/theme/tokens';
+import { useReopenSheetAfterManageGear } from '@/ui/hooks/useReopenSheetAfterManageGear';
+import { colors, fonts, fontSize, layout, radii, space } from '@/ui/theme/tokens';
 
 import { analysisLineToLedgerCard } from './analysisLineToLedgerCard';
+import {
+  ANALYSIS_SHEET_PAGE_SIZE,
+  analysisSheetCountLabel,
+  analysisSheetHasMore,
+  analysisSheetNextLimit,
+  analysisSheetVisibleLimit,
+} from './analysisSheetPaging';
 
 /**
  * Sheet body: same vertical pad as select sheets; horizontal pad is half of
@@ -39,10 +50,17 @@ type Props = {
   dateDisplayFormat: DateDisplayFormat;
   /** When set, drill cards use account-scope transfer signing. */
   accountFilterId?: string | null;
-  /** Full analysis lines — same ledger cards as Global Transactions. */
+  /** Full sorted analysis lines — this sheet pages them. Do not pre-slice. */
   transactions: AnalysisLine[];
   onClose: () => void;
+  /** Show this sheet again after Back from a tapped transaction. */
+  onReopen: () => void;
   onPressTransaction: (transactionId: string) => void;
+  /**
+   * Render the list inside an already-open overlay (landscape calendar Modal).
+   * Do not wrap in CenteredOverlay — that would nest Modals.
+   */
+  hosted?: boolean;
 };
 
 /**
@@ -62,8 +80,41 @@ export function AnalysisTransactionSheet({
   accountFilterId = null,
   transactions,
   onClose,
+  onReopen,
   onPressTransaction,
+  hosted = false,
 }: Props) {
+  // Same close → push → Back reopen as picker Manage gears (do not leave
+  // this Modal up while the transaction stack screen mounts).
+  const { pressSheetGear } = useReopenSheetAfterManageGear(onReopen, onClose);
+  const [visibleLimit, setVisibleLimit] = useState(ANALYSIS_SHEET_PAGE_SIZE);
+
+  useEffect(() => {
+    setVisibleLimit(ANALYSIS_SHEET_PAGE_SIZE);
+  }, [transactions]);
+
+  const total = transactions.length;
+  const limit = analysisSheetVisibleLimit(total, visibleLimit);
+  const pageRows = transactions.slice(0, limit);
+  const hasMore = analysisSheetHasMore(limit, total);
+  const countLabel = analysisSheetCountLabel(limit, total);
+
+  const loadMore = useCallback(() => {
+    setVisibleLimit((current) => analysisSheetNextLimit(current, total));
+  }, [total]);
+
+  const handlePressTransaction = useCallback(
+    (transactionId: string) => {
+      // Hosted list unmounts when the sheet closes — parent owns the
+      // reopen gate so navigate is not cancelled.
+      if (hosted) {
+        onPressTransaction(transactionId);
+        return;
+      }
+      pressSheetGear(() => onPressTransaction(transactionId));
+    },
+    [hosted, pressSheetGear, onPressTransaction],
+  );
   const ledgerScope: LedgerListScope =
     accountFilterId != null ? 'account' : 'global';
   const dayIso =
@@ -75,14 +126,8 @@ export function AnalysisTransactionSheet({
     ? `${displayTitle} · ${formatRelativeDayFromTodayLabel(dayIso)}`
     : displayTitle;
 
-  return (
-    <CenteredOverlay
-      visible={visible}
-      onDismiss={onClose}
-      motionVariant="sheet"
-      edgePaddingHorizontal={layout.screenHorizontalPadding}
-      bodyStyle={styles.sheetBody}
-    >
+  const body = (
+    <>
       {dayIso ? (
         <View
           style={styles.dayTitleRow}
@@ -101,18 +146,28 @@ export function AnalysisTransactionSheet({
         <Text style={selectSheetStyles.sheetTitle}>{displayTitle}</Text>
       )}
       {subtitle.trim().length > 0 ? (
-        <Text style={selectSheetStyles.sheetHint}>{subtitle}</Text>
+        <Text
+          style={[
+            selectSheetStyles.sheetHint,
+            countLabel ? styles.subtitleAboveCount : null,
+          ]}
+        >
+          {subtitle}
+        </Text>
+      ) : null}
+      {countLabel ? (
+        <Text style={selectSheetStyles.sheetHint}>{countLabel}</Text>
       ) : null}
 
       <View style={styles.list}>
-        {transactions.length === 0 ? (
+        {total === 0 ? (
           <EmptyState
             icon="receipt-outline"
             title="No transactions"
             body="No transactions found for this selection."
           />
         ) : (
-          transactions.map((t) => (
+          pageRows.map((t) => (
             <GlobalTransactionLedgerCard
               key={t.transactionId}
               applyScreenInset={false}
@@ -125,14 +180,54 @@ export function AnalysisTransactionSheet({
                 t.transactionDate,
                 dateDisplayFormat,
               )}
-              onPress={() => {
-                onClose();
-                onPressTransaction(t.transactionId);
-              }}
+              onPress={() => handlePressTransaction(t.transactionId)}
             />
           ))
         )}
       </View>
+      {hasMore ? (
+        <LedgerLoadNextButton
+          bleedHorizontal={false}
+          pageSize={ANALYSIS_SHEET_PAGE_SIZE}
+          onPress={loadMore}
+        />
+      ) : null}
+    </>
+  );
+
+  if (hosted) {
+    if (!visible) return null;
+    return (
+      <View style={styles.hostedRoot}>
+        <View style={styles.hostedHead}>
+          <View style={styles.hostedHeadSpacer} />
+          <HeaderIconButton
+            icon="close"
+            accessibilityLabel="Close transaction list"
+            onPress={onClose}
+          />
+        </View>
+        <ScrollView
+          style={styles.hostedScroll}
+          contentContainerStyle={styles.sheetBody}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator
+        >
+          {body}
+        </ScrollView>
+      </View>
+    );
+  }
+
+  return (
+    <CenteredOverlay
+      visible={visible}
+      onDismiss={onClose}
+      motionVariant="sheet"
+      edgePaddingHorizontal={layout.screenHorizontalPadding}
+      bodyStyle={styles.sheetBody}
+    >
+      {body}
     </CenteredOverlay>
   );
 }
@@ -165,4 +260,31 @@ const styles = StyleSheet.create({
     color: colors.accentPurple,
   },
   list: { marginTop: space[8], gap: space[8] },
+  /** Keep the count line tight under the period / scope hint. */
+  subtitleAboveCount: {
+    marginBottom: space[2],
+  },
+  hostedRoot: {
+    flex: 1,
+    minHeight: 0,
+    borderRadius: radii.md,
+    overflow: 'hidden',
+    borderWidth: 1.5,
+    borderColor: colors.strokeStrong,
+    backgroundColor: colors.surface,
+  },
+  hostedHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    paddingHorizontal: space[8],
+    paddingTop: space[8],
+  },
+  hostedHeadSpacer: {
+    flex: 1,
+  },
+  hostedScroll: {
+    flex: 1,
+    minHeight: 0,
+  },
 });

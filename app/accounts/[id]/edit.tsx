@@ -1,9 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
 
@@ -29,11 +27,14 @@ import {
 import { getUserProfile } from '@/storage/local/profile';
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import { AccountForm } from '@/ui/components/AccountForm';
+import { EmptyState } from '@/ui/components/EmptyState';
+import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { Screen } from '@/ui/components/Screen';
 import {
   WarningDialog,
   type WarningDetail,
 } from '@/ui/components/WarningDialog';
+import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { leaveAfterMutation } from '@/ui/navigation/leaveAfterMutation';
 import {
   accountPathSegment,
@@ -41,7 +42,7 @@ import {
 } from '@/ui/navigation/StackPathTitle';
 import { useStackPathTitle } from '@/ui/navigation/useStackPathTitle';
 import type { UnsavedLeaveGuardApi } from '@/ui/navigation/useUnsavedLeaveGuard';
-import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
+import { colors, space } from '@/ui/theme/tokens';
 
 type DeleteStep = 'impact' | 'final';
 
@@ -80,50 +81,45 @@ export default function EditAccountScreen() {
 
   useStackPathTitle(pathSegments);
 
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      if (!userId || !id) {
-        if (!cancelled) {
-          setLoadError('Missing account or profile.');
-          setLoading(false);
-        }
-        return;
-      }
-      try {
-        const db = await openAppDatabase();
-        const [row, profile, types] = await Promise.all([
-          getAccount(db, userId, id),
-          getUserProfile(db, userId),
-          listAccountTypes(db, userId),
-        ]);
-        if (!cancelled) {
-          if (!row) {
-            setLoadError('Account not found.');
-          } else {
-            setAccount(row);
-            setAccountTypes(types);
-            if (profile) {
-              setCurrencySymbol(profile.currencySymbol);
-              setDateDisplayFormat(profile.dateDisplayFormat);
-              setAmountDisplayFormat(profile.amountDisplayFormat);
-            }
-          }
-          setLoading(false);
-        }
-      } catch (e) {
-        if (!cancelled) {
-          setLoadError(
-            e instanceof Error ? e.message : 'Could not load account.',
-          );
-          setLoading(false);
+  const load = useCallback(async () => {
+    if (!userId || !id) {
+      setLoadError('Missing account or profile.');
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const db = await openAppDatabase();
+      const [row, profile, types] = await Promise.all([
+        getAccount(db, userId, id),
+        getUserProfile(db, userId),
+        listAccountTypes(db, userId),
+      ]);
+      if (!row) {
+        setAccount(null);
+        setLoadError('Account not found.');
+      } else {
+        setAccount(row);
+        setAccountTypes(types);
+        if (profile) {
+          setCurrencySymbol(profile.currencySymbol);
+          setDateDisplayFormat(profile.dateDisplayFormat);
+          setAmountDisplayFormat(profile.amountDisplayFormat);
         }
       }
-    })();
-    return () => {
-      cancelled = true;
-    };
+    } catch (e) {
+      setLoadError(
+        e instanceof Error ? e.message : 'Could not load account.',
+      );
+    } finally {
+      setLoading(false);
+    }
   }, [userId, id]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   async function handleSubmit(input: AccountInput) {
     if (!userId || !id) {
@@ -227,7 +223,23 @@ export default function EditAccountScreen() {
     return (
       <Screen edges={['left', 'right', 'bottom']}>
         <View style={styles.centered}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <LoadingSpinner />
+        </View>
+      </Screen>
+    );
+  }
+
+  if (loadError === 'Account not found.' || (!account && !loadError)) {
+    return (
+      <Screen edges={['left', 'right', 'bottom']}>
+        <View style={styles.centered}>
+          <EmptyState
+            icon="wallet-outline"
+            title="Account not found"
+            body="This account is not on this phone."
+            actionLabel="Go back"
+            onAction={() => router.back()}
+          />
         </View>
       </Screen>
     );
@@ -237,7 +249,11 @@ export default function EditAccountScreen() {
     return (
       <Screen edges={['left', 'right', 'bottom']}>
         <View style={styles.centered}>
-          <Text style={styles.error}>{loadError ?? 'Account not found.'}</Text>
+          <LoadErrorState
+            title="Could not load account"
+            body={loadError ?? 'Could not load account.'}
+            onRetry={() => void load()}
+          />
         </View>
       </Screen>
     );
@@ -346,11 +362,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: space[20],
-  },
-  error: {
-    fontFamily: fonts.medium,
-    fontSize: fontSize.body,
-    color: colors.moneyNegative,
-    textAlign: 'center',
   },
 });

@@ -10,7 +10,7 @@ import type { SmsRescanKind } from '@/ui/sms/smsRescanCopy';
  * - **Helper:** openSoft / openHard → single-kind confirm (`kind`) → confirm().
  * - **Inbox:** openChooser → chooser dialog with Soft + Hard → runSoft / runHard.
  *
- * Soft → catch-up (Cancelled stay hidden). Hard → full rescan (Cancelled return).
+ * Soft → catch-up (dismissed stay hidden). Hard → full rescan (dismissed SMS shown again).
  * Already-added never return in either path.
  */
 export function useSmsRescan() {

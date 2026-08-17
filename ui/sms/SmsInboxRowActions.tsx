@@ -2,6 +2,10 @@ import { StyleSheet } from 'react-native';
 
 import { Button } from '@/ui/components/Button';
 import { LedgerCardActionFooter } from '@/ui/components/LedgerCardActionFooter';
+import {
+  smsDismissAccessibilityLabel,
+  smsDismissLabel,
+} from '@/ui/sms/smsRescanCopy';
 
 type SmsInboxRowActionsProps = {
   onCancel: () => void;
@@ -20,12 +24,12 @@ export function SmsInboxRowActions({
   return (
     <LedgerCardActionFooter>
       <Button
-        label="Cancel"
+        label={smsDismissLabel}
         variant="warning"
         compact
         onPress={onCancel}
         disabled={disabled}
-        accessibilityLabel="Cancel SMS candidate"
+        accessibilityLabel={smsDismissAccessibilityLabel}
         style={styles.flexBtn}
       />
       <Button

@@ -24,9 +24,12 @@ import {
 } from '../globalRecentPaintCache';
 import { resetPaintEpochForTests } from '../paintEpoch';
 import {
+  ACCOUNT_BOOKS_INVALIDATION_ALL_USERS,
   clearAllPaints,
   invalidatePaintsForAccounts,
   invalidatePaintsForAttachmentChange,
+  resetAccountBooksInvalidationListenersForTests,
+  subscribeAccountBooksInvalidation,
 } from '../paintInvalidation';
 import type { AccountLedger } from '../transactions';
 
@@ -107,8 +110,13 @@ function seedCards(userId: string) {
 
 describe('paintInvalidation', () => {
   beforeEach(() => {
+    resetAccountBooksInvalidationListenersForTests();
     clearAllPaints();
     resetPaintEpochForTests();
+  });
+
+  afterEach(() => {
+    resetAccountBooksInvalidationListenersForTests();
   });
 
   it('invalidatePaintsForAccounts drops ledger for listed accounts only', () => {
@@ -203,6 +211,53 @@ describe('paintInvalidation', () => {
     expect(readGlobalRecentPaintCache('u1')).toBeNull();
     expect(readHomeMoneyPaintCache('u1')).toBeNull();
     expect(readAccountLedgerMemoryCache('u1', 'a1')).not.toBeNull();
+  });
+
+  it('subscribeAccountBooksInvalidation fires on account books writes, not attachments', () => {
+    const seen: string[] = [];
+    const unsubscribe = subscribeAccountBooksInvalidation((userId) => {
+      seen.push(userId);
+    });
+
+    invalidatePaintsForAccounts('u1', []);
+    invalidatePaintsForAccounts('u1', [null, '']);
+    invalidatePaintsForAttachmentChange('u1', ['a1']);
+    expect(seen).toEqual([]);
+
+    invalidatePaintsForAccounts('u1', ['a1']);
+    expect(seen).toEqual(['u1']);
+
+    clearAllPaints();
+    expect(seen).toEqual(['u1', ACCOUNT_BOOKS_INVALIDATION_ALL_USERS]);
+
+    unsubscribe();
+    invalidatePaintsForAccounts('u1', ['a1']);
+    expect(seen).toEqual(['u1', ACCOUNT_BOOKS_INVALIDATION_ALL_USERS]);
+  });
+
+  it('tags account-master writes separately from ledger writes', () => {
+    const kinds: string[] = [];
+    subscribeAccountBooksInvalidation((_userId, kind) => {
+      kinds.push(kind);
+    });
+    invalidatePaintsForAccounts('u1', ['a1']);
+    invalidatePaintsForAccounts('u1', ['a1'], 'accounts');
+    clearAllPaints();
+    expect(kinds).toEqual(['ledger', 'accounts', 'all']);
+  });
+
+  it('a throwing books listener does not block paint drop or later listeners', () => {
+    const second = jest.fn();
+    subscribeAccountBooksInvalidation(() => {
+      throw new Error('listener boom');
+    });
+    subscribeAccountBooksInvalidation(second);
+
+    seedLedger('u1', 'a1');
+    invalidatePaintsForAccounts('u1', ['a1']);
+
+    expect(readAccountLedgerMemoryCache('u1', 'a1')).toBeNull();
+    expect(second).toHaveBeenCalledWith('u1', 'ledger');
   });
 
   it('invalidatePaintsForAttachmentChange drops ledger paints for known accounts', () => {

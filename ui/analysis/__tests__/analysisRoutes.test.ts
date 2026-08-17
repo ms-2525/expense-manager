@@ -11,7 +11,8 @@ describe('analysisScopeFromParams', () => {
     expect(seed.flow).toBe('investment');
   });
 
-  it('still seeds expense | income | transfer', () => {
+  it('still seeds all | expense | income | transfer', () => {
+    expect(analysisScopeFromParams({ flow: 'all' }).flow).toBe('all');
     expect(analysisScopeFromParams({ flow: 'expense' }).flow).toBe('expense');
     expect(analysisScopeFromParams({ flow: 'income' }).flow).toBe('income');
     expect(analysisScopeFromParams({ flow: 'transfer' }).flow).toBe('transfer');

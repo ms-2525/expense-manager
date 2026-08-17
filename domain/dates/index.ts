@@ -5,7 +5,10 @@ export {
   DEFAULT_DATE_DISPLAY_FORMAT,
   DateFormatError,
   formatIsoForDisplay,
+  formatIsoRangeForDisplay,
+  formatLastTxnIsoForDisplay,
   formatRelativeDayFromTodayLabel,
+  relativeDayUnitWord,
   inclusiveRangeForYearMonth,
   isDateDisplayFormat,
   isValidCalendarParts,
@@ -51,6 +54,7 @@ export {
 
 export {
   addCalendarDaysIso,
+  addCalendarMonthsIso,
   clampDayOfMonth,
   daysInMonth,
   MAX_PAYMENT_GRACE_DAYS,
@@ -65,6 +69,7 @@ export {
   buildStatementWindows,
   buildStatementWindowsFromHistory,
   DEFAULT_CLOSED_STATEMENT_WINDOWS,
+  listUpcomingStatementCloseIsos,
   openStatementWindow,
   previousStatementCloseIso,
   statementCloseIso,

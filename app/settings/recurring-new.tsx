@@ -4,7 +4,7 @@
 
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { View } from 'react-native';
 
 import {
   createRecurringTemplate,
@@ -12,11 +12,12 @@ import {
   type RecurringTemplateInput,
 } from '@/storage/local';
 import { useDataMode } from '@/storage/mode/DataModeContext';
+import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { Screen } from '@/ui/components/Screen';
+import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { RecurringTemplateForm } from '@/ui/recurring/RecurringTemplateForm';
 import { useTransactionFormMasters } from '@/ui/hooks/useTransactionFormMasters';
 import { transactionScreenStyles as styles } from '@/ui/screens/transactionScreenStyles';
-import { colors } from '@/ui/theme/tokens';
 
 export default function RecurringNewScreen() {
   const router = useRouter();
@@ -29,6 +30,7 @@ export default function RecurringNewScreen() {
     subcategories,
     paymentModes,
     payees,
+    tags,
     cashbackRates,
     masterScopes,
     currencySymbol,
@@ -37,6 +39,7 @@ export default function RecurringNewScreen() {
     amountDisplayFormat,
     loading,
     loadError,
+    reload,
   } = useTransactionFormMasters();
 
   const [saving, setSaving] = useState(false);
@@ -51,7 +54,6 @@ export default function RecurringNewScreen() {
     try {
       const db = await openAppDatabase();
       await createRecurringTemplate(db, userId, input);
-      router.back();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save template.');
       setSaving(false);
@@ -63,7 +65,7 @@ export default function RecurringNewScreen() {
     return (
       <Screen contentStyle={styles.screenFlush}>
         <View style={styles.center}>
-          <ActivityIndicator color={colors.primary} />
+          <LoadingSpinner />
         </View>
       </Screen>
     );
@@ -73,7 +75,11 @@ export default function RecurringNewScreen() {
     return (
       <Screen contentStyle={styles.screenFlush}>
         <View style={styles.center}>
-          <Text style={styles.error}>{loadError}</Text>
+          <LoadErrorState
+            title="Could not load"
+            body={loadError}
+            onRetry={reload}
+          />
         </View>
       </Screen>
     );
@@ -89,6 +95,7 @@ export default function RecurringNewScreen() {
         subcategories={subcategories}
         paymentModes={paymentModes}
         payees={payees}
+        tags={tags}
         cashbackRates={cashbackRates}
         masterScopes={masterScopes ?? undefined}
         submitLabel="Save"

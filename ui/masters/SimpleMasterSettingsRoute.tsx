@@ -37,7 +37,7 @@ export function SimpleMasterSettingsRoute<T>({
   createConfig,
 }: SimpleMasterSettingsRouteProps<T>) {
   const accountId = useOptionalAccountIdParam();
-  const { loading, needsAccountPicker, error } = useMasterScopeGate(
+  const { loading, needsAccountPicker, error, reload } = useMasterScopeGate(
     masterType,
     accountId,
   );
@@ -52,6 +52,7 @@ export function SimpleMasterSettingsRoute<T>({
       loading={loading}
       error={error}
       needsAccountPicker={needsAccountPicker}
+      onRetry={reload}
       picker={{
         entityLabel,
         listPath,

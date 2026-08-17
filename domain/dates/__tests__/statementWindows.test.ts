@@ -1,6 +1,7 @@
 import {
   buildStatementWindows,
   buildStatementWindowsFromHistory,
+  listUpcomingStatementCloseIsos,
   openStatementWindow,
   previousStatementCloseIso,
   statementCloseIso,
@@ -60,6 +61,25 @@ describe('openStatementWindow — period inclusive + open-through-close-day', ()
     expect(open.closeIso).toBe('2026-09-15');
     expect(open.startIso).toBe('2026-08-16');
     expect(open.dueIso).toBe('2026-10-05'); // 15 Sep + 20
+  });
+});
+
+describe('listUpcomingStatementCloseIsos', () => {
+  it('returns closes whose morning-after fire sits in the 6-month window', () => {
+    expect(listUpcomingStatementCloseIsos('2026-08-15', 17, 6)).toEqual([
+      '2026-08-17',
+      '2026-09-17',
+      '2026-10-17',
+      '2026-11-17',
+      '2026-12-17',
+      '2027-01-17',
+    ]);
+  });
+
+  it('starts at next month when today is already past this month close', () => {
+    expect(listUpcomingStatementCloseIsos('2026-08-18', 5, 6)[0]).toBe(
+      '2026-09-05',
+    );
   });
 });
 

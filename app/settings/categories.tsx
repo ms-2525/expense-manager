@@ -7,7 +7,6 @@
 import { useRouter, type Href } from 'expo-router';
 import { useCallback, useState } from 'react';
 import {
-  ActivityIndicator,
   Keyboard,
   StyleSheet,
   Text,
@@ -30,6 +29,7 @@ import {
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import { recordMasterEmojiUsed } from '@/storage/prefs/masterEmojiPicker';
 import { Button } from '@/ui/components/Button';
+import { ManageListSearchField } from '@/ui/components/ManageListSearchField';
 import { ManageListToolbar } from '@/ui/components/ManageListToolbar';
 import {
   ManageOriginChip,
@@ -45,7 +45,10 @@ import {
   WarningDialog,
   type WarningDetail,
 } from '@/ui/components/WarningDialog';
+import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { useManageSortableList } from '@/ui/hooks/useManageSortableList';
+import { ManageListEmpty } from '@/ui/masters/ManageListEmpty';
+import { useManageListSearch } from '@/ui/masters/useManageListSearch';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
 import { normalizeMasterEmoji } from '@/ui/emoji/masterEmoji';
 import { MasterScopeGateShell } from '@/ui/masters/MasterScopeGateShell';
@@ -77,6 +80,7 @@ export default function CategoriesScreen() {
     loading: scopeLoading,
     needsAccountPicker,
     error: scopeError,
+    reload: reloadScope,
   } = useMasterScopeGate('category', accountId);
 
   // Account-wise list: Categories › Account (shared path title).
@@ -150,6 +154,17 @@ export default function CategoriesScreen() {
     reorder: reorderCategories,
     loadErrorFallback: 'Could not load categories.',
   });
+
+  const getCategoryName = useCallback((row: Category) => row.name, []);
+  const {
+    searchOpen,
+    searchQuery,
+    setSearchQuery,
+    visibleRows,
+    searching,
+    toggleSearch,
+    closeSearch,
+  } = useManageListSearch(rows, getCategoryName);
 
   const openCreate = useCallback(() => {
     setEditName('');
@@ -336,7 +351,7 @@ export default function CategoriesScreen() {
     return (
       <Screen edges={['left', 'right', 'bottom']}>
         <View style={base.centered}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <LoadingSpinner />
         </View>
       </Screen>
     );
@@ -351,6 +366,7 @@ export default function CategoriesScreen() {
       loading={scopeLoading}
       error={scopeError}
       needsAccountPicker={needsAccountPicker}
+      onRetry={reloadScope}
       picker={{
         entityLabel: 'categories',
         listPath: '/settings/categories',
@@ -403,6 +419,8 @@ export default function CategoriesScreen() {
         addAccessibilityLabel="Add category"
         onAz={() => void runAz('asc')}
         onZa={() => void runAz('desc')}
+        onSearch={toggleSearch}
+        searchActive={searchOpen}
         onAdd={() => {
           if (!busy) openCreate();
         }}
@@ -414,10 +432,38 @@ export default function CategoriesScreen() {
           }
         }}
       />
+      {searchOpen ? (
+        <ManageListSearchField
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          onClose={closeSearch}
+        />
+      ) : null}
       {error ? <Text style={base.error}>{error}</Text> : null}
 
       <ManageSortableList
-        data={rows}
+        data={visibleRows}
+        sortableEnabled={!searchOpen}
+        empty={
+          <ManageListEmpty
+            searching={searching}
+            icon="grid-outline"
+            title={
+              kindFilter === 'all'
+                ? 'No categories yet'
+                : `No ${kindFilter} categories`
+            }
+            body={
+              kindFilter === 'all'
+                ? 'Add Food, Salary, or another group you spend or earn in.'
+                : 'Try All, or add a category of this kind.'
+            }
+            actionLabel="Add category"
+            onAction={() => {
+              if (!busy) openCreate();
+            }}
+          />
+        }
         keyExtractor={getId}
         busy={busy}
         onDragEnd={onDragEnd}

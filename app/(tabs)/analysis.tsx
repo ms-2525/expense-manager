@@ -6,7 +6,6 @@
 import { useRouter } from 'expo-router';
 import { useCallback } from 'react';
 import {
-  ActivityIndicator,
   ScrollView,
   StyleSheet,
   View,
@@ -28,9 +27,10 @@ import {
 import { useAnalysis } from '@/ui/analysis/useAnalysis';
 import { useAnalysisHubTransactionSheet } from '@/ui/analysis/useAnalysisHubTransactionSheet';
 import { AppHeader } from '@/ui/components/AppHeader';
-import { EmptyState } from '@/ui/components/EmptyState';
+import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { useTabBarScrollPadding } from '@/ui/components/FloatingTabBar';
 import { Screen } from '@/ui/components/Screen';
+import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { colors } from '@/ui/theme/tokens';
 
 export default function AnalysisTabScreen() {
@@ -65,7 +65,7 @@ export default function AnalysisTabScreen() {
       <Screen edges={['top', 'left', 'right']}>
         <AppHeader title="Analysis" />
         <View style={localStyles.centered}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <LoadingSpinner />
         </View>
       </Screen>
     );
@@ -76,12 +76,10 @@ export default function AnalysisTabScreen() {
       <Screen edges={['top', 'left', 'right']}>
         <AppHeader title="Analysis" />
         <View style={localStyles.centered}>
-          <EmptyState
-            icon="alert-circle-outline"
+          <LoadErrorState
             title="Could not load analysis data"
             body={data.error}
-            actionLabel="Try again"
-            onAction={() => void analysis.reload()}
+            onRetry={() => void analysis.reload()}
           />
         </View>
       </Screen>
@@ -127,6 +125,7 @@ export default function AnalysisTabScreen() {
         dateDisplayFormat={hubSheet.dateDisplayFormat}
         transactions={hubSheet.sheet.transactions}
         onClose={hubSheet.closeSheet}
+        onReopen={hubSheet.reopenSheet}
         onPressTransaction={hubSheet.openTransaction}
       />
     </Screen>

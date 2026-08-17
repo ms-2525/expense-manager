@@ -2,22 +2,22 @@
  * Restore attachments from a .zip (UUID rematch). Free tier allowed.
  */
 
-import * as DocumentPicker from 'expo-document-picker';
 import { useState } from 'react';
 import {
-  ActivityIndicator,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 
-import { importAttachmentsZip } from '@/importExport/attachments';
-import { listAllAccountNoteAttachments, listAllAttachments, openAppDatabase } from '@/storage/local';
+import { pickAndImportAttachmentsZip } from '@/importExport/attachments';
+import { useAttachmentsZipImportConfirm } from '@/ui/attachments/useAttachmentsZipImportConfirm';
+import { useAttachmentsZipOverwriteConfirm } from '@/ui/attachments/useAttachmentsZipOverwriteConfirm';
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import { AppPressable } from '@/ui/components/AppPressable';
 import { FieldLabel } from '@/ui/components/FieldLabel';
 import { Screen } from '@/ui/components/Screen';
+import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
 import {
   colors,
@@ -30,32 +30,19 @@ import {
 export default function AttachmentsRestoreScreen() {
   const { userId } = useDataMode();
   const { showError, showNotice, noticeDialog } = useNoticeDialog();
+  const { confirmImport, importDialog } = useAttachmentsZipImportConfirm();
+  const { confirmOverwrite, overwriteDialog } = useAttachmentsZipOverwriteConfirm();
   const [busy, setBusy] = useState(false);
 
   async function handleRestore() {
     if (!userId || busy) return;
     setBusy(true);
     try {
-      const picked = await DocumentPicker.getDocumentAsync({
-        type: 'application/zip',
-        copyToCacheDirectory: true,
-        multiple: false,
+      const result = await pickAndImportAttachmentsZip(userId, {
+        confirmImport,
+        confirmOverwrite,
       });
-      if (picked.canceled || !picked.assets?.[0]) return;
-
-      const db = await openAppDatabase();
-      const [txnExisting, noteExisting] = await Promise.all([
-        listAllAttachments(db, userId),
-        listAllAccountNoteAttachments(db, userId),
-      ]);
-      const existingIds = new Set([
-        ...txnExisting.map((r) => r.id),
-        ...noteExisting.map((r) => r.id),
-      ]);
-      const result = await importAttachmentsZip(
-        picked.assets[0].uri,
-        existingIds,
-      );
+      if (result.status === 'cancelled') return;
       showNotice(
         'Restore complete',
         `Restored ${result.restored.length} file(s). Skipped ${result.skipped.length}.`,
@@ -73,8 +60,9 @@ export default function AttachmentsRestoreScreen() {
         <FieldLabel label="Format" />
         <Text style={styles.format}>.zip</Text>
         <Text style={styles.hint}>
-          Pick an attachments backup zip. Files rematch by attachment id. If
-          nothing matches, the whole import is rejected.
+          Pick an attachments backup zip. After you choose it, confirm how
+          many files will rematch. Files rematch by attachment id. If nothing
+          matches, the whole import is rejected.
         </Text>
         <AppPressable
           accessibilityRole="button"
@@ -84,12 +72,14 @@ export default function AttachmentsRestoreScreen() {
           style={[styles.btn, busy && styles.btnDisabled]}
         >
           {busy ? (
-            <ActivityIndicator color={colors.primary} />
+            <LoadingSpinner />
           ) : (
             <Text style={styles.btnLabel}>Choose .zip</Text>
           )}
         </AppPressable>
       </ScrollView>
+      {importDialog}
+      {overwriteDialog}
       {noticeDialog}
     </Screen>
   );

@@ -1,6 +1,6 @@
 /**
  * Recurring templates storage (PRD §13, §27.13).
- * CRUD + pause/stop; catch-up Accept posts via createTransaction.
+ * CRUD + pause/stop. Catch-up list / Accept / Cancel live in recurringCatchUp.ts.
  */
 
 import { z } from 'zod';
@@ -9,21 +9,14 @@ import {
   assertIsoDate,
   assertTransactionTime,
   DateFormatError,
-  todayIsoLocal,
 } from '@/domain/dates';
-import { freemiumBlocksCreate } from '@/domain/freemium';
 import {
-  CATCH_UP_CANDIDATE_CAP,
   collectRecurringTemplateRuleIssues,
   firstOccurrenceOnOrAfter,
   isRecurringPattern,
-  listAllCatchUpCandidates,
-  nextDueAfterResolve,
   nextOccurrenceAfter,
   RECURRING_PATTERNS,
-  type CatchUpCandidate,
   type RecurringPattern,
-  type RecurringTemplateSchedule,
 } from '@/domain/recurring';
 import {
   TRANSACTION_TYPES,
@@ -32,14 +25,8 @@ import {
 
 import type { AppDatabase } from './db';
 import { runDbWrite, withDbTransaction } from './dbWrite';
-import { getTransactionCreateAllowance } from './freemium';
 import { newId, nowIso } from './ids';
 import { normalizeOptionalText } from './normalizeOptionalText';
-import {
-  createTransaction,
-  type Transaction,
-  type TransactionInput,
-} from './transactions';
 
 export type RecurringTemplate = {
   id: string;
@@ -72,6 +59,8 @@ export type RecurringTemplate = {
   nextDueDate: string | null;
   /** ISO dates cancelled without posting (catch-up Cancel mid-list). */
   skipDates: string[];
+  /** Tag ids copied onto every future catch-up post. */
+  tagIds: string[];
   createdAt: string;
   updatedAt: string;
 };
@@ -118,6 +107,7 @@ export const recurringTemplateInputSchema = z
     transactionTime: z.string().trim().min(1).max(16).nullable().optional(),
     endDate: z.string().nullable().optional(),
     isActive: z.boolean().optional(),
+    tagIds: z.array(z.string().trim().min(1)).optional(),
   })
   .superRefine((data, ctx) => {
     if (data.endDate != null && data.endDate !== '') {
@@ -269,43 +259,92 @@ function mapRow(row: TemplateRow): RecurringTemplate {
     lastPostedDate: row.last_posted_date,
     nextDueDate: row.next_due_date,
     skipDates: parseSkipDates(row.skip_dates),
+    tagIds: [],
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
 }
 
-export function templateToSchedule(
-  t: RecurringTemplate,
-): RecurringTemplateSchedule {
-  return {
-    id: t.id,
-    name: t.name,
-    isActive: t.isActive,
-    type: t.type,
-    pattern: t.pattern,
-    weeklyWeekday: t.weeklyWeekday,
-    weeklyDaysMask: t.weeklyDaysMask,
-    monthDay: t.monthDay,
-    annualMonth: t.annualMonth,
-    annualDay: t.annualDay,
-    startDate: t.startDate,
-    endDate: t.endDate,
-    nextDueDate: t.nextDueDate,
-    lastPostedDate: t.lastPostedDate,
-    skipDates: t.skipDates,
-    incomeAmountMinor: t.incomeAmountMinor,
-    expenseAmountMinor: t.expenseAmountMinor,
-    transferAmountMinor: t.transferAmountMinor,
-    outflowAccountId: t.outflowAccountId,
-    inflowAccountId: t.inflowAccountId,
-    categoryId: t.categoryId,
-    subcategoryId: t.subcategoryId,
-    paymentModeId: t.paymentModeId,
-    payeeId: t.payeeId,
-    remarks: t.remarks,
-    cashbackPercentBp: t.cashbackPercentBp,
-    transactionTime: t.transactionTime,
-  };
+async function loadTemplateTagIdsForMany(
+  db: AppDatabase,
+  userId: string,
+  templateIds: string[],
+): Promise<Map<string, string[]>> {
+  const map = new Map<string, string[]>();
+  for (const id of templateIds) map.set(id, []);
+  if (templateIds.length === 0) return map;
+
+  const placeholders = templateIds.map(() => '?').join(',');
+  const rows = await db.getAllAsync<{
+    template_id: string;
+    tag_id: string;
+  }>(
+    `SELECT rtt.template_id, rtt.tag_id
+     FROM recurring_template_tags rtt
+     INNER JOIN tags t ON t.id = rtt.tag_id AND t.user_id = rtt.user_id
+     WHERE rtt.user_id = ? AND rtt.template_id IN (${placeholders})
+     ORDER BY t.sort_order ASC, lower(t.name) ASC`,
+    userId,
+    ...templateIds,
+  );
+  for (const row of rows) {
+    const list = map.get(row.template_id);
+    if (list) list.push(row.tag_id);
+  }
+  return map;
+}
+
+async function attachTagIds(
+  db: AppDatabase,
+  userId: string,
+  templates: RecurringTemplate[],
+): Promise<RecurringTemplate[]> {
+  const tagMap = await loadTemplateTagIdsForMany(
+    db,
+    userId,
+    templates.map((t) => t.id),
+  );
+  return templates.map((t) => ({
+    ...t,
+    tagIds: tagMap.get(t.id) ?? [],
+  }));
+}
+
+async function replaceTemplateTags(
+  db: AppDatabase,
+  userId: string,
+  templateId: string,
+  tagIds: string[],
+): Promise<void> {
+  await db.runAsync(
+    `DELETE FROM recurring_template_tags WHERE template_id = ? AND user_id = ?`,
+    templateId,
+    userId,
+  );
+  for (const tagId of tagIds) {
+    await db.runAsync(
+      `INSERT INTO recurring_template_tags (template_id, tag_id, user_id)
+       VALUES (?, ?, ?)`,
+      templateId,
+      tagId,
+      userId,
+    );
+  }
+}
+
+async function assertTagsExist(
+  db: AppDatabase,
+  userId: string,
+  tagIds: string[],
+): Promise<void> {
+  for (const tagId of tagIds) {
+    const row = await db.getFirstAsync<{ id: string }>(
+      `SELECT id FROM tags WHERE id = ? AND user_id = ?`,
+      tagId,
+      userId,
+    );
+    if (!row) throw new Error('Tag not found.');
+  }
 }
 
 type NormalizedTemplate = {
@@ -332,6 +371,7 @@ type NormalizedTemplate = {
   transactionTime: string | null;
   endDate: string | null;
   isActive: boolean;
+  tagIds: string[];
 };
 
 function normalizePatternFields(
@@ -386,6 +426,7 @@ function normalizeInput(input: RecurringTemplateInput): NormalizedTemplate {
         ? parsed.endDate.trim()
         : null,
     isActive: parsed.isActive ?? true,
+    tagIds: [...new Set(parsed.tagIds ?? [])],
   };
 }
 
@@ -413,7 +454,7 @@ export async function listRecurringTemplates(
      ORDER BY is_active DESC, lower(COALESCE(name, '')) ASC, created_at ASC`,
     userId,
   );
-  return rows.map(mapRow);
+  return attachTagIds(db, userId, rows.map(mapRow));
 }
 
 export async function countRecurringTemplates(
@@ -446,7 +487,9 @@ export async function getRecurringTemplate(
     userId,
     id,
   );
-  return row ? mapRow(row) : null;
+  if (!row) return null;
+  const [mapped] = await attachTagIds(db, userId, [mapRow(row)]);
+  return mapped ?? null;
 }
 
 export async function createRecurringTemplate(
@@ -458,6 +501,8 @@ export async function createRecurringTemplate(
   const id = newId();
   const now = nowIso();
   const nextDue = initialNextDue(data);
+
+  await assertTagsExist(db, userId, data.tagIds);
 
   return runDbWrite(async () => {
     await db.runAsync(
@@ -507,6 +552,7 @@ export async function createRecurringTemplate(
       now,
       now,
     );
+    await replaceTemplateTags(db, userId, id, data.tagIds);
 
     const created = await getRecurringTemplate(db, userId, id);
     if (!created) {
@@ -561,6 +607,8 @@ export async function updateRecurringTemplate(
     }
   }
 
+  await assertTagsExist(db, userId, data.tagIds);
+
   return runDbWrite(async () => {
     await db.runAsync(
       `UPDATE recurring_templates SET
@@ -601,6 +649,7 @@ export async function updateRecurringTemplate(
       id,
       userId,
     );
+    await replaceTemplateTags(db, userId, id, data.tagIds);
 
     const updated = await getRecurringTemplate(db, userId, id);
     if (!updated) throw new Error('Template was not updated. Please try again.');
@@ -659,179 +708,15 @@ export async function deleteRecurringTemplate(
         id,
       );
       await db.runAsync(
+        `DELETE FROM recurring_template_tags WHERE template_id = ? AND user_id = ?`,
+        id,
+        userId,
+      );
+      await db.runAsync(
         `DELETE FROM recurring_templates WHERE id = ? AND user_id = ?`,
         id,
         userId,
       );
     });
   });
-}
-
-export async function listCatchUpCandidates(
-  db: AppDatabase,
-  userId: string,
-  todayIso: string = todayIsoLocal(),
-  capPerTemplate: number = CATCH_UP_CANDIDATE_CAP,
-): Promise<CatchUpCandidate[]> {
-  const templates = await listRecurringTemplates(db, userId);
-  return listAllCatchUpCandidates(
-    templates.map(templateToSchedule),
-    todayIso,
-    capPerTemplate,
-  );
-}
-
-function candidateToTransactionInput(
-  candidate: CatchUpCandidate,
-  overrides?: Partial<TransactionInput>,
-): TransactionInput {
-  return {
-    type: overrides?.type ?? candidate.type,
-    transactionDate: overrides?.transactionDate ?? candidate.scheduledDate,
-    transactionTime:
-      overrides?.transactionTime !== undefined
-        ? overrides.transactionTime
-        : (candidate.transactionTime ?? null),
-    incomeAmountMinor:
-      overrides?.incomeAmountMinor ?? candidate.incomeAmountMinor,
-    expenseAmountMinor:
-      overrides?.expenseAmountMinor ?? candidate.expenseAmountMinor,
-    transferAmountMinor:
-      overrides?.transferAmountMinor ?? candidate.transferAmountMinor,
-    outflowAccountId:
-      overrides?.outflowAccountId ?? candidate.outflowAccountId,
-    inflowAccountId: overrides?.inflowAccountId ?? candidate.inflowAccountId,
-    categoryId: overrides?.categoryId ?? candidate.categoryId,
-    subcategoryId: overrides?.subcategoryId ?? candidate.subcategoryId,
-    paymentModeId: overrides?.paymentModeId ?? candidate.paymentModeId,
-    payeeId: overrides?.payeeId ?? candidate.payeeId,
-    remarks: overrides?.remarks ?? candidate.remarks,
-    cashbackPercentBp:
-      overrides?.cashbackPercentBp ?? candidate.cashbackPercentBp,
-    tagIds: overrides?.tagIds ?? [],
-    isReconciled: overrides?.isReconciled ?? false,
-    linkedTransactionId: overrides?.linkedTransactionId ?? null,
-  };
-}
-
-async function advanceTemplateCursor(
-  db: AppDatabase,
-  userId: string,
-  templateId: string,
-  resolvedDate: string,
-  remainingScheduledDates: string[],
-  didPost: boolean,
-): Promise<void> {
-  const template = await getRecurringTemplate(db, userId, templateId);
-  if (!template) throw new Error('Template not found.');
-
-  const nextDue = nextDueAfterResolve({
-    template: templateToSchedule(template),
-    resolvedDate,
-    remainingScheduledDates,
-  });
-  const now = nowIso();
-  const lastPosted =
-    didPost
-      ? template.lastPostedDate == null || resolvedDate > template.lastPostedDate
-        ? resolvedDate
-        : template.lastPostedDate
-      : template.lastPostedDate;
-
-  // Accept: drop from skip set. Cancel: add to skip set (mid-list safe).
-  let skipDates = template.skipDates.filter((d) => d !== resolvedDate);
-  if (!didPost) {
-    skipDates = [...skipDates, resolvedDate];
-  }
-  // Prune skips at/before continuous cursor when next_due advanced past them.
-  if (nextDue) {
-    skipDates = skipDates.filter((d) => d >= nextDue);
-  }
-
-  await db.runAsync(
-    `UPDATE recurring_templates
-     SET next_due_date = ?, last_posted_date = ?, skip_dates = ?, updated_at = ?
-     WHERE id = ? AND user_id = ?`,
-    nextDue,
-    lastPosted,
-    serializeSkipDates(skipDates),
-    now,
-    templateId,
-    userId,
-  );
-}
-
-export type AcceptRecurringResult = {
-  transaction: Transaction;
-  freemiumBlocked?: boolean;
-};
-
-/**
- * Accept one catch-up candidate: create occurrence + advance cursor.
- * `remainingScheduledDates` = other open candidates for this template (same open).
- */
-export async function acceptRecurringCandidate(
-  db: AppDatabase,
-  userId: string,
-  candidate: CatchUpCandidate,
-  remainingScheduledDates: string[],
-  inputOverrides?: Partial<TransactionInput>,
-): Promise<AcceptRecurringResult> {
-  const allowance = await getTransactionCreateAllowance(db, userId);
-  if (freemiumBlocksCreate(1, allowance.remaining)) {
-    throw new FreemiumLimitError(
-      'Free plan create limit reached. Subscribe to add more transactions.',
-    );
-  }
-
-  const input = candidateToTransactionInput(candidate, inputOverrides);
-  // Single write chain: createTransaction already uses runDbWrite; nest advance after.
-  const transaction = await createTransaction(db, userId, input, {
-    status: 'recurring',
-    recurringTemplateId: candidate.templateId,
-  });
-
-  await runDbWrite(async () => {
-    await advanceTemplateCursor(
-      db,
-      userId,
-      candidate.templateId,
-      candidate.scheduledDate,
-      remainingScheduledDates,
-      true,
-    );
-  });
-
-  return { transaction };
-}
-
-/** Cancel (skip) one candidate — no txn write; advance cursor past that due. */
-export async function cancelRecurringCandidate(
-  db: AppDatabase,
-  userId: string,
-  candidate: CatchUpCandidate,
-  remainingScheduledDates: string[],
-): Promise<void> {
-  await runDbWrite(async () => {
-    await advanceTemplateCursor(
-      db,
-      userId,
-      candidate.templateId,
-      candidate.scheduledDate,
-      remainingScheduledDates,
-      false,
-    );
-  });
-}
-
-export class FreemiumLimitError extends Error {
-  readonly code = 'freemium_limit' as const;
-  constructor(message: string) {
-    super(message);
-    this.name = 'FreemiumLimitError';
-  }
-}
-
-export function isFreemiumLimitError(e: unknown): e is FreemiumLimitError {
-  return e instanceof FreemiumLimitError;
 }

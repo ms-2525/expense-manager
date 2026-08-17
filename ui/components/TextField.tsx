@@ -36,8 +36,9 @@ type TextFieldProps = TextInputProps & {
    */
   leadingEmoji?: string | null;
   /**
-   * Name fields with an icon: ManageRowTitle type + emoji gap.
-   * Icon well stays off on the separate EmojiIconField (`showPreviewWell={false}`).
+   * Opt-in list-row type (15 / titleAboveSubtext) — Account form name only.
+   * Manage editors omit this so the box matches other form fields (16 / input).
+   * Leading emoji + gap still come from `leadingEmoji` without this flag.
    */
   listRowPreview?: boolean;
   /** Drop bottom margin (e.g. parent modal owns spacing via `gap`). */
@@ -108,7 +109,11 @@ export function TextField({
         ) : null}
         <TextInput
           placeholderTextColor={colors.textMuted}
-          style={[fieldStyles.valueInput, showListRow && styles.inputListRow, style]}
+          style={[
+            fieldStyles.valueInput,
+            listRowPreview && styles.inputListRow,
+            style,
+          ]}
           editable={editable}
           {...rest}
         />

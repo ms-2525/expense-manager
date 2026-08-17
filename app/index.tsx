@@ -1,5 +1,6 @@
+import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { Redirect, type Href } from 'expo-router';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import { SHOW_DATA_MODE_ONBOARDING } from '@/storage/mode/dataModeFlags';
@@ -19,7 +20,7 @@ export default function Index() {
   if (isLoading) {
     return (
       <View style={styles.centered}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <LoadingSpinner />
       </View>
     );
   }
@@ -33,7 +34,7 @@ export default function Index() {
   if (mode === null) {
     return (
       <View style={styles.centered}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <LoadingSpinner />
       </View>
     );
   }

@@ -1,6 +1,6 @@
 /**
  * Backup & Restore hub — Settings → Data → Backup & Restore.
- * Data card (Excel, Full backup) + Attachments card (Backup / Restore / All).
+ * Data card (Excel Export and Import, Full Backup and Restore) + Attachments card (Backup / Restore / All).
  */
 
 import { useRouter, type Href } from 'expo-router';
@@ -38,7 +38,7 @@ export default function BackupRestoreScreen() {
           <SettingsRow
             accent={accent}
             icon="document-text-outline"
-            title="Excel"
+            title="Excel Export and Import"
             value=""
             detail="Transactions + masters import, full export & share"
             onPress={() => router.push('/settings/excel' as Href)}
@@ -47,7 +47,7 @@ export default function BackupRestoreScreen() {
           <SettingsRow
             accent={accent}
             icon="archive-outline"
-            title="Full backup"
+            title="Full Backup and Restore"
             value=""
             detail="Create or restore .embackup — masters, prefs, transactions…"
             onPress={() => router.push('/settings/full-backup' as Href)}

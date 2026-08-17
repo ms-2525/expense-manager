@@ -50,6 +50,19 @@ export function cellToRequiredString(value: unknown, column: string): string {
 }
 
 /**
+ * Strip grouping commas, currency symbols, and spaces so typed
+ * `₹1,234.50` can use the existing minor-unit parser.
+ * Does not touch numeric cells.
+ */
+export function normalizeExcelAmountText(raw: string): string {
+  return raw
+    .trim()
+    .replace(/,/g, '')
+    .replace(/\p{Sc}/gu, '')
+    .replace(/\s+/g, '');
+}
+
+/**
  * Money cell → integer minor units (2 dp). Accepts number or decimal text.
  */
 export function cellToMinorAmount(value: unknown, column: string): number {
@@ -66,7 +79,7 @@ export function cellToMinorAmount(value: unknown, column: string): number {
       return Math.round(v * 100);
     }
     if (typeof v === 'string') {
-      const t = v.trim().replace(/,/g, '');
+      const t = normalizeExcelAmountText(v);
       if (!t) return 0;
       return displayToMinor(t);
     }

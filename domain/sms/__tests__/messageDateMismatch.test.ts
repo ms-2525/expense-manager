@@ -1,5 +1,9 @@
 import { isoToLocalDate } from '@/domain/dates/calendarDate';
-import { isMessageDateFarFromReceived } from '../messageDateMismatch';
+import {
+  formatMessageDateFarLabel,
+  isMessageDateFarFromReceived,
+  measureMessageDateFromReceived,
+} from '../messageDateMismatch';
 
 function localReceivedIso(isoDate: string, timeHm: string): string {
   const day = isoToLocalDate(isoDate);
@@ -73,5 +77,38 @@ describe('isMessageDateFarFromReceived', () => {
         receivedAt: localReceivedIso('2026-08-01', '10:00'),
       }),
     ).toBe(true);
+  });
+});
+
+describe('measureMessageDateFromReceived', () => {
+  it('reports the civil-day gap when the parsed date is far', () => {
+    expect(
+      measureMessageDateFromReceived({
+        dateSource: 'message',
+        transactionDate: '2026-07-29',
+        transactionTime: null,
+        receivedAt: localReceivedIso('2026-08-01', '09:00'),
+      }),
+    ).toEqual({ far: true, calendarDays: 3 });
+  });
+
+  it('keeps a 1-day gap when the 24-hour rule flags adjacent days', () => {
+    expect(
+      measureMessageDateFromReceived({
+        dateSource: 'message',
+        transactionDate: '2026-07-31',
+        transactionTime: '08:00',
+        receivedAt: localReceivedIso('2026-08-01', '10:00'),
+      }),
+    ).toEqual({ far: true, calendarDays: 1 });
+  });
+});
+
+describe('formatMessageDateFarLabel', () => {
+  it('uses the shared day/days word', () => {
+    expect(formatMessageDateFarLabel(1)).toBe('1 day far received vs parsed');
+    expect(formatMessageDateFarLabel(3)).toBe('3 days far received vs parsed');
+    expect(formatMessageDateFarLabel(4)).toBe('4 days far received vs parsed');
+    expect(formatMessageDateFarLabel(5)).toBe('5 days far received vs parsed');
   });
 });

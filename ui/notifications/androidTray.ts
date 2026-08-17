@@ -1,7 +1,8 @@
 /**
  * Shared Android tray presentation for local notifications (SMS live + card reminders).
- * Icon/color meta-data come from app.json + withAndroidSmsPermissions; this module
- * only covers the JS-side handler + accent used in schedule payloads.
+ * Icon/color meta-data come from app.json + withAndroidSmsPermissions
+ * (small silhouette + large app mark in the APK). This module only covers the
+ * JS-side handler + accent used in schedule payloads — it cannot change tray icons.
  */
 
 import * as Notifications from 'expo-notifications';

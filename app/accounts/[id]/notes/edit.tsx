@@ -11,7 +11,6 @@ import {
 } from 'expo-router';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   StyleSheet,
   TextInput,
   View,
@@ -25,6 +24,7 @@ import {
 import {
   activeDraftItems,
   attachmentDraftFingerprint,
+  attachmentIsMissing,
   type AttachmentDraftItem,
 } from '@/domain/attachments';
 import {
@@ -49,7 +49,9 @@ import { FormFooter, formFooterScrollClearance } from '@/ui/components/formFoote
 import { Screen } from '@/ui/components/Screen';
 import { UnsavedChangesDialog } from '@/ui/components/UnsavedChangesDialog';
 import { WarningDialog } from '@/ui/components/WarningDialog';
+import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
+import { formFooterCancelLeave } from '@/ui/navigation/formFooterCancelLeave';
 import { leaveAfterMutation } from '@/ui/navigation/leaveAfterMutation';
 import {
   useUnsavedLeaveGuard,
@@ -104,7 +106,7 @@ export default function AccountNotesEditScreen() {
         let draft: AttachmentDraftItem[] = [];
         if (note) {
           const rows = await listAttachmentsForAccountNote(db, userId, note.id);
-          draft = draftItemsFromStored(rows);
+          draft = await draftItemsFromStored(rows);
         }
         if (cancelled) return;
         const loadedBody = note?.body ?? '';
@@ -235,9 +237,9 @@ export default function AccountNotesEditScreen() {
   }
 
   function handleCancel() {
-    leave.requestLeave(() => {
-      leave.allowLeaveOnce();
-      router.back();
+    formFooterCancelLeave({
+      requestLeave: leave.requestLeave,
+      goBack: () => router.back(),
     });
   }
 
@@ -245,7 +247,7 @@ export default function AccountNotesEditScreen() {
     return (
       <Screen>
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <LoadingSpinner />
         </View>
         {noticeDialog}
       </Screen>
@@ -303,7 +305,7 @@ export default function AccountNotesEditScreen() {
                 originalFilename: viewerItem.originalFilename,
                 contentType: viewerItem.contentType,
                 localUri: viewerItem.localUri,
-                bytesPresent: true,
+                bytesPresent: !attachmentIsMissing(viewerItem.bytesPresent),
               }
             : null
         }

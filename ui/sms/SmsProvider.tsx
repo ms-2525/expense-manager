@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { AppState, type AppStateStatus } from 'react-native';
+import { AppState, InteractionManager, type AppStateStatus } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 
 import {
@@ -49,6 +49,7 @@ import { getUserProfile } from '@/storage/local/profile';
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import {
   addSmsNotificationResponseListener,
+  consumeColdStartSmsNotificationTap,
   showSmsCandidateNotification,
 } from '@/ui/sms/notifications';
 import { removeInboxCandidateAsAdded } from '@/ui/sms/inboxCandidateState';
@@ -68,6 +69,8 @@ type SmsContextValue = {
   lastCapturedSms: CapturedSmsMessage | null;
   candidates: SmsCandidate[];
   syncing: boolean;
+  /** True after first inbox rebuild (or we know we will not load). */
+  inboxReady: boolean;
   syncError: string | null;
   lastSmsSyncAt: string | null;
   parsingEnabled: boolean;
@@ -126,6 +129,7 @@ export function SmsProvider({ children }: { children: ReactNode }) {
     useState<CapturedSmsMessage | null>(null);
   const [candidates, setCandidates] = useState<SmsCandidate[]>([]);
   const [syncing, setSyncing] = useState(false);
+  const [inboxReady, setInboxReady] = useState(!featureAvailable);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [lastSmsSyncAt, setLastSmsSyncAt] = useState<string | null>(null);
   const [parsingEnabled, setParsingEnabled] = useState(false);
@@ -154,6 +158,8 @@ export function SmsProvider({ children }: { children: ReactNode }) {
   parseContextRef.current = parseContext;
   const currencySymbolRef = useRef(currencySymbol);
   currencySymbolRef.current = currencySymbol;
+  const amountDisplayFormatRef = useRef(amountDisplayFormat);
+  amountDisplayFormatRef.current = amountDisplayFormat;
   const dateDisplayFormatRef = useRef(dateDisplayFormat);
   dateDisplayFormatRef.current = dateDisplayFormat;
   const timeDisplayFormatRef = useRef(timeDisplayFormat);
@@ -168,6 +174,7 @@ export function SmsProvider({ children }: { children: ReactNode }) {
   const refreshPermission = useCallback(async () => {
     if (!featureAvailable) {
       setPermissionStatus('unavailable');
+      setInboxReady(true);
       return;
     }
     if (refreshInFlight.current) return refreshInFlight.current;
@@ -228,6 +235,7 @@ export function SmsProvider({ children }: { children: ReactNode }) {
     setLiveNotificationsEnabled(live);
     if (!parsing) {
       setCandidates([]);
+      setInboxReady(true);
     }
   }, [userId]);
 
@@ -238,6 +246,7 @@ export function SmsProvider({ children }: { children: ReactNode }) {
     const settings = await getSmsHelperSettings(db, userId);
     if (!settings?.parsingEnabled) {
       setCandidates([]);
+      setInboxReady(true);
       return;
     }
     if (syncInFlight.current) {
@@ -262,6 +271,7 @@ export function SmsProvider({ children }: { children: ReactNode }) {
     } finally {
       setSyncing(false);
       syncInFlight.current = false;
+      setInboxReady(true);
       if (pendingCatchUp.current) {
         pendingCatchUp.current = false;
         void refreshCatchUp();
@@ -275,6 +285,7 @@ export function SmsProvider({ children }: { children: ReactNode }) {
     const settings = await getSmsHelperSettings(db, userId);
     if (!settings?.parsingEnabled) {
       setCandidates([]);
+      setInboxReady(true);
       return;
     }
     if (syncInFlight.current) return;
@@ -296,6 +307,7 @@ export function SmsProvider({ children }: { children: ReactNode }) {
     } finally {
       setSyncing(false);
       syncInFlight.current = false;
+      setInboxReady(true);
       if (pendingCatchUp.current) {
         pendingCatchUp.current = false;
         void refreshCatchUp();
@@ -334,6 +346,7 @@ export function SmsProvider({ children }: { children: ReactNode }) {
             currencySymbolRef.current,
             dateDisplayFormatRef.current,
             timeDisplayFormatRef.current,
+            amountDisplayFormatRef.current,
           );
         }
       } catch (error) {
@@ -485,6 +498,11 @@ export function SmsProvider({ children }: { children: ReactNode }) {
       void refreshCatchUp();
     } else if (!parsingEnabled) {
       setCandidates([]);
+    } else if (
+      permissionStatus === 'denied' ||
+      permissionStatus === 'unavailable'
+    ) {
+      setInboxReady(true);
     }
   }, [permissionStatus, parsingEnabled, refreshCatchUp]);
 
@@ -494,6 +512,28 @@ export function SmsProvider({ children }: { children: ReactNode }) {
     });
     return () => sub.remove();
   }, [navigateToAdd]);
+
+  useEffect(() => {
+    if (!userId || !featureAvailable) return;
+    let cancelled = false;
+    let capTimer: ReturnType<typeof setTimeout> | null = null;
+    void consumeColdStartSmsNotificationTap((fingerprint) => {
+      if (cancelled) return;
+      const open = () => {
+        if (cancelled) return;
+        cancelled = true;
+        if (capTimer) clearTimeout(capTimer);
+        navigateToAdd(fingerprint);
+      };
+      InteractionManager.runAfterInteractions(open);
+      // Some Android builds never fire runAfterInteractions.
+      capTimer = setTimeout(open, 600);
+    });
+    return () => {
+      cancelled = true;
+      if (capTimer) clearTimeout(capTimer);
+    };
+  }, [userId, featureAvailable, navigateToAdd]);
 
   const acceptInAppPermissionAsk = useCallback(async () => {
     setShowPermissionAsk(false);
@@ -562,6 +602,7 @@ export function SmsProvider({ children }: { children: ReactNode }) {
       lastCapturedSms,
       candidates,
       syncing,
+      inboxReady,
       syncError,
       lastSmsSyncAt,
       parsingEnabled,
@@ -597,6 +638,7 @@ export function SmsProvider({ children }: { children: ReactNode }) {
       lastCapturedSms,
       candidates,
       syncing,
+      inboxReady,
       syncError,
       lastSmsSyncAt,
       parsingEnabled,

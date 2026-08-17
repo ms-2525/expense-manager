@@ -35,7 +35,7 @@ import {
 } from '@/ui/components/selectSheetStyles';
 import { useReopenSheetAfterManageGear } from '@/ui/hooks/useReopenSheetAfterManageGear';
 import { type OverlayMotionVariant } from '@/ui/motion';
-import { colors, fonts, fontSize, layout, radii, space } from '@/ui/theme/tokens';
+import { colors, fonts, fontSize, iconSize, layout, radii, space } from '@/ui/theme/tokens';
 
 /**
  * Optional per-option sheet row chrome (idle + selected).
@@ -342,7 +342,7 @@ export function SelectField({
             {!locked ? (
               <Ionicons
                 name="chevron-down"
-                size={18}
+                size={iconSize.chevron}
                 color={colors.textMuted}
                 style={[styles.chevron, wrapValue && styles.chevronExpand]}
               />

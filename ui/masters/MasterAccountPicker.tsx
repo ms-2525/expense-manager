@@ -7,7 +7,6 @@
 import { useRouter, type Href } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   StyleSheet,
   Text,
   View,
@@ -38,11 +37,13 @@ import {
   filterAccountTypeGroups,
 } from '@/ui/accounts/AccountTypeGroupingChrome';
 import { resolveAccountEmoji } from '@/ui/components/EmojiIcon';
+import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { GradientSurface } from '@/ui/components/GradientSurface';
 import { emojiGlyphTextStyle } from '@/ui/components/LeadingEmoji';
 import { Screen } from '@/ui/components/Screen';
 import { Subtext, TitleAboveSubtext } from '@/ui/components/Subtext';
 import { manageListStyles } from '@/ui/components/manageListStyles';
+import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
 
 type Props = {
@@ -85,53 +86,44 @@ export function MasterAccountPicker({
     () => new Set(),
   );
 
+  const load = useCallback(async () => {
+    if (!userId) {
+      setError('Profile not ready.');
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      const db = await openAppDatabase();
+      const [list, types, profile] = await Promise.all([
+        listAccounts(db, userId),
+        listAccountTypes(db, userId),
+        getUserProfile(db, userId),
+      ]);
+      const counts = await Promise.all(
+        list.map(async (account) => {
+          const n = await countMasterRows(db, userId, masterType, {
+            accountId: account.id,
+          });
+          return [account.id, n] as const;
+        }),
+      );
+      setAccounts(list);
+      setAccountTypes(types);
+      setGroupAccountsByType(profile?.groupAccountsByType ?? false);
+      setCountsByAccountId(Object.fromEntries(counts));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not load accounts.');
+    } finally {
+      setLoading(false);
+    }
+  }, [userId, masterType]);
+
   useFocusEffect(
     useCallback(() => {
-      let cancelled = false;
-      (async () => {
-        if (!userId) {
-          if (!cancelled) {
-            setError('Profile not ready.');
-            setLoading(false);
-          }
-          return;
-        }
-        try {
-          const db = await openAppDatabase();
-          const [list, types, profile] = await Promise.all([
-            listAccounts(db, userId),
-            listAccountTypes(db, userId),
-            getUserProfile(db, userId),
-          ]);
-          const counts = await Promise.all(
-            list.map(async (account) => {
-              const n = await countMasterRows(db, userId, masterType, {
-                accountId: account.id,
-              });
-              return [account.id, n] as const;
-            }),
-          );
-          if (!cancelled) {
-            setAccounts(list);
-            setAccountTypes(types);
-            setGroupAccountsByType(profile?.groupAccountsByType ?? false);
-            setCountsByAccountId(Object.fromEntries(counts));
-            setError(null);
-            setLoading(false);
-          }
-        } catch (e) {
-          if (!cancelled) {
-            setError(
-              e instanceof Error ? e.message : 'Could not load accounts.',
-            );
-            setLoading(false);
-          }
-        }
-      })();
-      return () => {
-        cancelled = true;
-      };
-    }, [userId, masterType]),
+      void load();
+    }, [load]),
   );
 
   const groups: AccountTypeGroup<Account>[] = useMemo(() => {
@@ -237,7 +229,7 @@ export function MasterAccountPicker({
     return (
       <Screen edges={['left', 'right', 'bottom']}>
         <View style={styles.center}>
-          <ActivityIndicator color={colors.primary} />
+          <LoadingSpinner />
         </View>
       </Screen>
     );
@@ -247,7 +239,11 @@ export function MasterAccountPicker({
     return (
       <Screen edges={['left', 'right', 'bottom']}>
         <View style={styles.center}>
-          <Text style={styles.error}>{error}</Text>
+          <LoadErrorState
+            title="Could not load accounts"
+            body={error}
+            onRetry={() => void load()}
+          />
         </View>
       </Screen>
     );
@@ -305,12 +301,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: space[24],
-  },
-  error: {
-    fontFamily: fonts.medium,
-    fontSize: fontSize.body,
-    color: colors.moneyNegative,
-    textAlign: 'center',
   },
   list: {
     gap: space[10],

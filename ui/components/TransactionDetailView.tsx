@@ -4,7 +4,7 @@
 
 import { useNavigation, useRouter, type Href } from 'expo-router';
 import { useLayoutEffect, useMemo } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 
 import {
   formatHmForDisplay,
@@ -52,18 +52,8 @@ import {
 import { formatTransactionLinkLabel } from '@/ui/presentation/transactionLinkLabels';
 import { resolveMasterEmoji } from '@/ui/emoji/masterEmoji';
 import { AttachmentReadSection } from '@/ui/attachments/AttachmentReadSection';
-import {
-  colors,
-  fonts,
-  fontSize,
-  layout,
-  moneyFlow,
-  space,
-} from '@/ui/theme/tokens';
-
-/** Sticky under stack header — permanent until a global toast system exists. */
-const VIEW_ONLY_HINT =
-  'View only page · Tap Edit (top right) to change';
+import { ViewOnlyHintStrip } from '@/ui/components/ViewOnlyHintStrip';
+import { colors, moneyFlow } from '@/ui/theme/tokens';
 
 type TransactionDetailViewProps = {
   transaction: Transaction;
@@ -101,6 +91,8 @@ type TransactionDetailViewProps = {
    * When omitted, Reconciled stays locked.
    */
   onReconciledChange?: (next: boolean) => void;
+  /** Override the default “Tap Edit” strip (archived pot has no Edit). */
+  viewOnlyHint?: string;
 };
 
 const TYPE_OPTIONS: { key: TransactionType; label: string }[] = [
@@ -178,6 +170,7 @@ export function TransactionDetailView({
   transferToBalanceAfterMinor = null,
   attachmentUserId = null,
   onReconciledChange,
+  viewOnlyHint,
 }: TransactionDetailViewProps) {
   const router = useRouter();
   const navigation = useNavigation();
@@ -256,6 +249,7 @@ export function TransactionDetailView({
           transactionDate: linkedOriginal.transactionDate,
           amountMinor: transactionPrimaryAmountMinor(linkedOriginal),
           remarks: linkedOriginal.remarks,
+          type: linkedOriginal.type,
         },
         currencySymbol,
         amountDisplayFormat,
@@ -318,13 +312,7 @@ export function TransactionDetailView({
 
   return (
     <View style={[styles.root, { backgroundColor: tint }]}>
-      <View
-        style={viewOnlyStyles.strip}
-        accessibilityRole="text"
-        accessibilityLabel={VIEW_ONLY_HINT}
-      >
-        <Text style={viewOnlyStyles.text}>{VIEW_ONLY_HINT}</Text>
-      </View>
+      <ViewOnlyHintStrip message={viewOnlyHint} />
       <ScrollView
         style={[styles.flex, { backgroundColor: tint }]}
         contentContainerStyle={styles.scroll}
@@ -598,20 +586,4 @@ export function TransactionDetailView({
     </View>
   );
 }
-
-const viewOnlyStyles = StyleSheet.create({
-  strip: {
-    paddingHorizontal: layout.screenHorizontalPadding,
-    paddingVertical: space[8],
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.strokeStrong,
-    backgroundColor: colors.primarySoft,
-  },
-  text: {
-    fontFamily: fonts.medium,
-    fontSize: fontSize.sm,
-    color: colors.textSoft,
-    textAlign: 'center',
-  },
-});
 

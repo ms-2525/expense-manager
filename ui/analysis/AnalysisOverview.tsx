@@ -5,7 +5,11 @@
 
 import { StyleSheet, Text, View } from 'react-native';
 
-import type { HubCategoryRow, HubSubCategoryRow } from '@/domain/analysis';
+import type {
+  AnalysisFlow,
+  HubCategoryRow,
+  HubSubCategoryRow,
+} from '@/domain/analysis';
 import type { AmountDisplayFormat } from '@/domain/money';
 import { Subtext } from '@/ui/components/Subtext';
 import { space, textStyles } from '@/ui/theme/tokens';
@@ -17,7 +21,7 @@ const HUB_TOP_LIMIT = 5;
 
 type Props = {
   categories: HubCategoryRow[];
-  flow: 'expense' | 'income' | 'transfer' | 'investment';
+  flow: AnalysisFlow;
   currencySymbol: string;
   amountDisplayFormat: AmountDisplayFormat;
   periodLabel: string;
@@ -60,7 +64,11 @@ export function AnalysisOverview({
         flow={flow}
         currencySymbol={currencySymbol}
         amountDisplayFormat={amountDisplayFormat}
-        emptyText={`No ${flowLabel} categories in this period. Change the period or account, or add transactions.`}
+        emptyText={
+          flow === 'all'
+            ? 'No categories in this period. Change the period or account, or add transactions.'
+            : `No ${flowLabel} categories in this period. Change the period or account, or add transactions.`
+        }
         onViewAll={onViewAllCategories}
         onCategoryPress={onCategoryPress}
         onSubcategoryPress={onSubcategoryPress}

@@ -1,9 +1,10 @@
 import { useFocusEffect, useNavigation, useRouter, type Href } from 'expo-router';
 import { Fragment, useCallback, useLayoutEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { SMS_AUTOFILL_SETTINGS_PATH } from '@/features/smsAutofill';
 import { KeyboardAwareScroll } from '@/ui/components/KeyboardAwareScroll';
+import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { Screen } from '@/ui/components/Screen';
 import {
   HeaderIconButton,
@@ -250,7 +251,7 @@ export default function SmsHelperSettingsScreen() {
         </View>
 
         {loading || !settings ? (
-          <ActivityIndicator color={accent.solid} style={styles.loader} />
+          <LoadingSpinner style={styles.loader} />
         ) : (
           <>
             {KEYWORD_SECTIONS.map((section) => (

@@ -1,10 +1,12 @@
 import { useLocalSearchParams, useNavigation, useRouter, type Href } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
+import { ARCHIVED_ACCOUNT_VIEW_ONLY_HINT } from '@/ui/accounts/archiveCopy';
 import { HeaderIconButton, stackHeaderActionsStyle } from '@/ui/components/AppHeader';
 import { Screen } from '@/ui/components/Screen';
 import { TransactionDetailView } from '@/ui/components/TransactionDetailView';
+import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
 import { useTransactionDetail } from '@/ui/hooks/useTransactionDetail';
 import { transactionScreenStyles as styles } from '@/ui/screens/transactionScreenStyles';
@@ -57,7 +59,10 @@ export default function TransactionDetailScreen() {
 
   useLayoutEffect(() => {
     const showActions =
-      !detail.loading && !detail.loadError && detail.transaction != null;
+      !detail.loading &&
+      !detail.loadError &&
+      detail.transaction != null &&
+      !detail.touchesArchivedAccount;
 
     navigation.setOptions({
       // Compact label — full "Transaction (ID: …)" truncates with copy+edit icons.
@@ -87,6 +92,7 @@ export default function TransactionDetailScreen() {
     detail.loading,
     detail.loadError,
     detail.transaction,
+    detail.touchesArchivedAccount,
     handleCopy,
     handleEdit,
   ]);
@@ -95,7 +101,7 @@ export default function TransactionDetailScreen() {
     return (
       <Screen contentStyle={styles.screenFlush}>
         <View style={styles.center}>
-          <ActivityIndicator color={colors.primary} />
+          <LoadingSpinner />
         </View>
       </Screen>
     );
@@ -117,6 +123,11 @@ export default function TransactionDetailScreen() {
     <Screen edges={['left', 'right', 'bottom']} contentStyle={styles.screenFlush}>
       <TransactionDetailView
         transaction={txn}
+        viewOnlyHint={
+          detail.touchesArchivedAccount
+            ? ARCHIVED_ACCOUNT_VIEW_ONLY_HINT
+            : undefined
+        }
         linkedChildren={detail.linkedChildren}
         linkedOriginal={detail.linkedOriginal}
         accountName={detail.accountName}

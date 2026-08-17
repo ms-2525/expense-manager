@@ -14,7 +14,6 @@ import {
 } from 'expo-router';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   StyleSheet,
   Text,
   View,
@@ -22,6 +21,7 @@ import {
 
 import {
   DEFAULT_DATE_DISPLAY_FORMAT,
+  formatIsoForDisplay,
   type DateDisplayFormat,
 } from '@/domain/dates';
 import {
@@ -38,7 +38,7 @@ import {
   acceptRecurringCandidate,
   cancelRecurringCandidate,
   isFreemiumLimitError,
-  listAccounts,
+  listAccountsIncludingArchived,
   listCatchUpCandidates,
   listCategories,
   listPayees,
@@ -55,12 +55,22 @@ import { getUserProfile } from '@/storage/local/profile';
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import { HeaderBackButton } from '@/ui/components/AppHeader';
 import { Button } from '@/ui/components/Button';
+import { EmptyState } from '@/ui/components/EmptyState';
+import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import type { GlobalLedgerCardItem } from '@/ui/components/GlobalTransactionLedgerCard';
 import { buildDaySections } from '@/ui/components/ledgerDaySections';
 import { LedgerDaySectionList } from '@/ui/components/LedgerDaySectionList';
 import { Screen } from '@/ui/components/Screen';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
+import { WarningDialog } from '@/ui/components/WarningDialog';
+import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
+import { CatchUpBatchConfirmDialog } from '@/ui/recurring/CatchUpBatchConfirmDialog';
+import {
+  catchUpRowCancelCopy,
+  type CatchUpBatchKind,
+} from '@/ui/recurring/catchUpBatchCopy';
 import { CatchUpCandidateRow } from '@/ui/recurring/CatchUpCandidateRow';
+import { createExclusiveActionLock } from '@/ui/recurring/exclusiveActionLock';
 import {
   colors,
   fonts,
@@ -75,17 +85,6 @@ type CatchUpLine = CatchUpCandidate &
     transactionDate: string;
     deltaMinor: number;
   };
-
-function accountMeta(
-  account: Account | null | undefined,
-): { name: string; icon: string | null; type: string | null } | null {
-  if (!account) return null;
-  return {
-    name: account.name,
-    icon: account.icon,
-    type: account.type,
-  };
-}
 
 function enrichCandidates(
   candidates: CatchUpCandidate[],
@@ -107,10 +106,8 @@ function enrichCandidates(
       c.type,
       c.outflowAccountId,
       c.inflowAccountId,
-      accountMeta(
-        c.outflowAccountId ? accMap.get(c.outflowAccountId) : null,
-      ),
-      accountMeta(c.inflowAccountId ? accMap.get(c.inflowAccountId) : null),
+      c.outflowAccountId ? accMap.get(c.outflowAccountId) : null,
+      c.inflowAccountId ? accMap.get(c.inflowAccountId) : null,
     );
     const cat = c.categoryId ? catMap.get(c.categoryId) : null;
     const sub = c.subcategoryId ? subMap.get(c.subcategoryId) : null;
@@ -199,10 +196,16 @@ export default function RecurringCatchUpScreen() {
     DEFAULT_DATE_DISPLAY_FORMAT,
   );
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [batchBusy, setBatchBusy] = useState(false);
+  const [batchConfirm, setBatchConfirm] = useState<CatchUpBatchKind | null>(
+    null,
+  );
+  const [rowCancel, setRowCancel] = useState<CatchUpLine | null>(null);
   const acceptedCountRef = useRef(0);
   const hydratedEditRef = useRef(false);
+  const actionLockRef = useRef(createExclusiveActionLock());
 
   const load = useCallback(async () => {
     if (!userId) {
@@ -210,13 +213,14 @@ export default function RecurringCatchUpScreen() {
       return;
     }
     setLoading(true);
+    setLoadError(null);
     try {
       const db = await openAppDatabase();
       const [profile, list, accounts, categories, subs, modes, payees] =
         await Promise.all([
           getUserProfile(db, userId),
           listCatchUpCandidates(db, userId),
-          listAccounts(db, userId),
+          listAccountsIncludingArchived(db, userId),
           listCategories(db, userId, { allAccounts: true }),
           listAllSubcategories(db, userId, { allAccounts: true }),
           listPaymentModes(db, userId, { allAccounts: true }),
@@ -232,7 +236,10 @@ export default function RecurringCatchUpScreen() {
         enrichCandidates(list, accounts, categories, subs, modes, payees),
       );
     } catch (e) {
-      showError('Catch-up failed', e, 'Could not load pending items.');
+      const message =
+        e instanceof Error ? e.message : 'Could not load pending items.';
+      setLoadError(message);
+      showError('Catch-up failed', e, message);
     } finally {
       setLoading(false);
     }
@@ -259,6 +266,27 @@ export default function RecurringCatchUpScreen() {
     () => buildDaySections(lines, dayTotals, dateFormat),
     [lines, dayTotals, dateFormat],
   );
+  const templateCount = useMemo(
+    () => new Set(candidates.map((c) => c.templateId)).size,
+    [candidates],
+  );
+  const actionsLocked =
+    busyKey != null || batchBusy || batchConfirm != null || rowCancel != null;
+  const rowCancelCopy = useMemo(
+    () =>
+      catchUpRowCancelCopy(
+        rowCancel
+          ? {
+              dateLabel: formatIsoForDisplay(
+                rowCancel.scheduledDate,
+                dateFormat,
+              ),
+              templateName: rowCancel.templateName,
+            }
+          : undefined,
+      ),
+    [rowCancel, dateFormat],
+  );
 
   function remainingForTemplate(
     templateId: string,
@@ -275,7 +303,8 @@ export default function RecurringCatchUpScreen() {
   }
 
   async function handleAccept(line: CatchUpLine) {
-    if (!userId || busyKey || batchBusy) return;
+    if (!userId || batchBusy || batchConfirm != null) return;
+    if (!actionLockRef.current.tryAcquire()) return;
     setBusyKey(line.key);
     try {
       const db = await openAppDatabase();
@@ -294,12 +323,14 @@ export default function RecurringCatchUpScreen() {
         showError('Accept failed', e);
       }
     } finally {
+      actionLockRef.current.release();
       setBusyKey(null);
     }
   }
 
   async function handleCancel(line: CatchUpLine) {
-    if (!userId || busyKey || batchBusy) return;
+    if (!userId || batchBusy || batchConfirm != null) return;
+    if (!actionLockRef.current.tryAcquire()) return;
     setBusyKey(line.key);
     try {
       const db = await openAppDatabase();
@@ -313,11 +344,13 @@ export default function RecurringCatchUpScreen() {
     } catch (e) {
       showError('Cancel failed', e);
     } finally {
+      actionLockRef.current.release();
       setBusyKey(null);
     }
   }
 
   function handleEdit(line: CatchUpLine) {
+    if (batchBusy || batchConfirm != null) return;
     router.push({
       pathname: '/transactions/new',
       params: {
@@ -328,8 +361,32 @@ export default function RecurringCatchUpScreen() {
     } as Href);
   }
 
+  function openBatchConfirm(kind: CatchUpBatchKind) {
+    if (batchBusy || candidates.length === 0) return;
+    setBatchConfirm(kind);
+  }
+
+  function closeBatchConfirm() {
+    if (batchBusy) return;
+    setBatchConfirm(null);
+  }
+
+  async function confirmBatch() {
+    if (batchConfirm === 'accept') {
+      await handleAcceptAll();
+      return;
+    }
+    if (batchConfirm === 'cancel') {
+      await handleCancelAll();
+    }
+  }
+
   async function handleAcceptAll() {
-    if (!userId || batchBusy || candidates.length === 0) return;
+    if (!userId || batchBusy || candidates.length === 0) {
+      setBatchConfirm(null);
+      return;
+    }
+    if (!actionLockRef.current.tryAcquire()) return;
     setBatchBusy(true);
     try {
       const db = await openAppDatabase();
@@ -361,12 +418,18 @@ export default function RecurringCatchUpScreen() {
         }
       }
     } finally {
+      actionLockRef.current.release();
       setBatchBusy(false);
+      setBatchConfirm(null);
     }
   }
 
   async function handleCancelAll() {
-    if (!userId || batchBusy || candidates.length === 0) return;
+    if (!userId || batchBusy || candidates.length === 0) {
+      setBatchConfirm(null);
+      return;
+    }
+    if (!actionLockRef.current.tryAcquire()) return;
     setBatchBusy(true);
     try {
       const db = await openAppDatabase();
@@ -389,7 +452,9 @@ export default function RecurringCatchUpScreen() {
     } catch (e) {
       showError('Cancel all failed', e);
     } finally {
+      actionLockRef.current.release();
       setBatchBusy(false);
+      setBatchConfirm(null);
     }
   }
 
@@ -440,23 +505,26 @@ export default function RecurringCatchUpScreen() {
   return (
     <Screen edges={['bottom', 'left', 'right']}>
       {loading ? (
-        <View style={styles.center}>
-          <ActivityIndicator color={colors.primary} size="large" />
+        <View style={styles.loading}>
+          <LoadingSpinner />
+        </View>
+      ) : loadError ? (
+        <View style={styles.empty}>
+          <LoadErrorState
+            title="Could not load catch-up"
+            body={loadError}
+            onRetry={() => void load()}
+          />
         </View>
       ) : candidates.length === 0 ? (
-        <View style={styles.center}>
-          <Text style={styles.emptyTitle}>Nothing pending</Text>
-          <Text style={styles.emptyBody}>
-            Go back to return. Unresolved items are only deferred when you leave
-            with rows still listed.
-          </Text>
-          <View style={styles.emptyCtaWrap}>
-            <Button
-              label="Go back"
-              onPress={leaveModal}
-              style={styles.emptyCta}
-            />
-          </View>
+        <View style={styles.empty}>
+          <EmptyState
+            icon="repeat-outline"
+            title="Nothing pending"
+            body="Go back to return. Unresolved items are only deferred when you leave with rows still listed."
+            actionLabel="Go back"
+            onAction={leaveModal}
+          />
         </View>
       ) : (
         <>
@@ -464,16 +532,16 @@ export default function RecurringCatchUpScreen() {
             <Button
               label="Accept all"
               variant="success"
-              disabled={batchBusy || busyKey != null}
-              loading={batchBusy}
-              onPress={() => void handleAcceptAll()}
+              disabled={actionsLocked}
+              loading={batchBusy && batchConfirm === 'accept'}
+              onPress={() => openBatchConfirm('accept')}
               style={styles.batchBtn}
             />
             <Button
               label="Cancel all"
               variant="warning"
-              disabled={batchBusy || busyKey != null}
-              onPress={() => void handleCancelAll()}
+              disabled={actionsLocked}
+              onPress={() => openBatchConfirm('cancel')}
               style={styles.batchBtn}
             />
           </View>
@@ -494,11 +562,14 @@ export default function RecurringCatchUpScreen() {
                 item={item}
                 currencySymbol={currencySymbol}
                 amountDisplayFormat={amountFormat}
-                disabled={busyKey != null || batchBusy}
+                disabled={actionsLocked}
                 acceptBusy={busyKey === item.key}
                 onAccept={() => void handleAccept(item)}
                 onEdit={() => handleEdit(item)}
-                onCancel={() => void handleCancel(item)}
+                onCancel={() => {
+                  if (actionsLocked) return;
+                  setRowCancel(item);
+                }}
               />
             )}
           />
@@ -506,6 +577,35 @@ export default function RecurringCatchUpScreen() {
       )}
 
       {noticeDialog}
+      <WarningDialog
+        visible={rowCancel != null}
+        tone="warning"
+        title={rowCancelCopy.title}
+        message={rowCancelCopy.message}
+        details={rowCancelCopy.details}
+        footnote={rowCancelCopy.footnote}
+        cancelLabel="Keep"
+        confirmLabel={rowCancelCopy.confirmLabel}
+        confirmDestructive={rowCancelCopy.confirmDestructive}
+        loading={busyKey != null && rowCancel != null}
+        onCancel={() => {
+          if (busyKey != null) return;
+          setRowCancel(null);
+        }}
+        onConfirm={() => {
+          if (!rowCancel) return;
+          void handleCancel(rowCancel).finally(() => setRowCancel(null));
+        }}
+      />
+      <CatchUpBatchConfirmDialog
+        visible={batchConfirm != null}
+        kind={batchConfirm ?? 'accept'}
+        pendingCount={candidates.length}
+        templateCount={templateCount}
+        loading={batchBusy}
+        onCancel={closeBatchConfirm}
+        onConfirm={() => void confirmBatch()}
+      />
     </Screen>
   );
 }
@@ -528,30 +628,15 @@ const styles = StyleSheet.create({
   listContent: {
     paddingBottom: space[40],
   },
-  center: {
+  loading: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: space[24],
   },
-  emptyTitle: {
-    fontFamily: fonts.bold,
-    fontSize: fontSize.lg,
-    color: colors.textPrimary,
-    textAlign: 'center',
-    marginBottom: space[8],
-  },
-  emptyBody: {
-    fontFamily: fonts.regular,
-    fontSize: fontSize.sm,
-    color: colors.textMuted,
-    textAlign: 'center',
-    marginBottom: space[16],
-  },
-  /** Stretch wrap so Button (pill width 100%) centers under the copy. */
-  emptyCtaWrap: {
+  empty: {
+    flex: 1,
+    justifyContent: 'center',
     alignSelf: 'stretch',
-    alignItems: 'center',
+    width: '100%',
   },
-  emptyCta: { minWidth: 160 },
 });

@@ -10,7 +10,7 @@ export type AmbiguousLeaveDecision =
 export function decideAmbiguousLeave(args: {
   enabled: boolean;
   isDirty: boolean;
-  /** One-shot bypass after Cancel / Save / Discard. */
+  /** One-shot bypass after Save / confirmed Discard / delete-success. */
   allowOnce: boolean;
   dialogVisible: boolean;
 }): AmbiguousLeaveDecision {

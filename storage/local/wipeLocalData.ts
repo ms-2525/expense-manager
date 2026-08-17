@@ -24,6 +24,7 @@ const WIPE_DELETE_ORDER = [
   'account_notes',
   'sms_autofill_observations',
   'transactions',
+  'recurring_template_tags',
   'recurring_templates',
   'sms_account_keywords',
   'sms_helper_settings',

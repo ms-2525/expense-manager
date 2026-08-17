@@ -11,6 +11,7 @@ export type AccountListMeta = {
   name: string;
   icon: string | null;
   type: string | null;
+  isArchived: boolean;
 };
 
 function placeholders(ids: string[]): string {
@@ -29,14 +30,20 @@ export async function loadAccountMetaMap(
     name: string;
     icon: string | null;
     type: string | null;
+    is_archived: number;
   }>(
-    `SELECT id, name, icon, type FROM accounts
+    `SELECT id, name, icon, type, is_archived FROM accounts
      WHERE user_id = ? AND id IN (${placeholders(ids)})`,
     userId,
     ...ids,
   );
   for (const r of rows) {
-    map.set(r.id, { name: r.name, icon: r.icon, type: r.type });
+    map.set(r.id, {
+      name: r.name,
+      icon: r.icon,
+      type: r.type,
+      isArchived: r.is_archived === 1,
+    });
   }
   return map;
 }

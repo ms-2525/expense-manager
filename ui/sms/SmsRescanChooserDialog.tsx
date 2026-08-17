@@ -7,6 +7,7 @@ import { WarningDialog } from '@/ui/components/WarningDialog';
 import { formatSmsLastSyncAt } from '@/ui/sms/formatSmsDisplay';
 import { SmsRescanStatusWord } from '@/ui/sms/SmsRescanStatusWord';
 import {
+  smsDismissedStatusWord,
   smsHardRefreshAccessibilityLabel,
   smsRescanScanWindowShort,
   smsSoftRefreshAccessibilityLabel,
@@ -77,14 +78,18 @@ export function SmsRescanChooserDialog({
         <Bullet>
           <Text style={styles.kindLabel}>Soft refresh</Text>
           {' — re-match keywords; '}
-          <SmsRescanStatusWord visibility="hidden">Cancelled</SmsRescanStatusWord>
-          {' stay hidden.'}
+          <SmsRescanStatusWord visibility="hidden">
+            {smsDismissedStatusWord}
+          </SmsRescanStatusWord>
+          {' SMS stay hidden.'}
         </Bullet>
         <Bullet>
           <Text style={styles.kindLabel}>Hard refresh</Text>
           {' — same re-match; '}
-          <SmsRescanStatusWord visibility="shown">Cancelled</SmsRescanStatusWord>
-          {' appear again.'}
+          <SmsRescanStatusWord visibility="shown">
+            {smsDismissedStatusWord}
+          </SmsRescanStatusWord>
+          {' SMS will be shown again.'}
         </Bullet>
       </View>
 

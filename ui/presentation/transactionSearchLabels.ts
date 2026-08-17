@@ -3,7 +3,7 @@
  */
 
 import {
-  formatIsoForDisplay,
+  formatIsoRangeForDisplay,
   type DateDisplayFormat,
 } from '@/domain/dates';
 import {
@@ -90,7 +90,8 @@ export type ActiveFilterChip = {
     | 'link'
     | 'reconciled'
     | 'attachment'
-    | 'statuses';
+    | 'statuses'
+    | 'archived';
   /** When set, remove only this id from a multi-select group. */
   removeId?: string;
 };
@@ -122,15 +123,13 @@ export function buildActiveFilterChips(
   }
 
   if (filters.startDateIso || filters.endDateIso) {
-    const start = filters.startDateIso
-      ? formatIsoForDisplay(filters.startDateIso, lookups.dateDisplayFormat)
-      : '…';
-    const end = filters.endDateIso
-      ? formatIsoForDisplay(filters.endDateIso, lookups.dateDisplayFormat)
-      : '…';
     chips.push({
       key: 'dates',
-      label: start === end ? start : `${start} – ${end}`,
+      label: formatIsoRangeForDisplay(
+        filters.startDateIso,
+        filters.endDateIso,
+        lookups.dateDisplayFormat,
+      ),
       group: 'dates',
     });
   }
@@ -249,6 +248,14 @@ export function buildActiveFilterChips(
     });
   }
 
+  if (filters.hideArchivedAccounts) {
+    chips.push({
+      key: 'hide-archived',
+      label: 'Hide archived accounts',
+      group: 'archived',
+    });
+  }
+
   for (const s of filters.statuses) {
     const opt = STATUS_FILTER_OPTIONS.find((o) => o.id === s);
     chips.push({
@@ -313,6 +320,9 @@ export function removeActiveFilterChip(
       break;
     case 'statuses':
       next.statuses = next.statuses.filter((s) => s !== chip.removeId);
+      break;
+    case 'archived':
+      next.hideArchivedAccounts = false;
       break;
   }
   return next;

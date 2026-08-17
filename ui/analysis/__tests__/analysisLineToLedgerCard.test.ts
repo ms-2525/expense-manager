@@ -12,10 +12,12 @@ function line(overrides: Partial<AnalysisLine> = {}): AnalysisLine {
     accountName: 'HDFC',
     accountIcon: '🏦',
     accountType: 'Bank',
+    accountArchived: false,
     counterAccountId: null,
     counterAccountName: null,
     counterAccountIcon: null,
     counterAccountType: null,
+    counterAccountArchived: false,
     categoryId: 'c1',
     categoryName: 'Food',
     categoryIcon: '🍽',
@@ -48,6 +50,28 @@ describe('analysisLineToLedgerCard', () => {
     expect(card.categoryIsInvestment).toBe(false);
     expect(card.accountLabel).toBe('HDFC');
     expect(card.inflowAccountName).toBeNull();
+    expect(card.accountArchived).toBe(false);
+    expect(card.accountToArchived).toBe(false);
+  });
+
+  it('passes archived flags for the grey account pill', () => {
+    const card = analysisLineToLedgerCard(
+      line({ accountArchived: true }),
+    );
+    expect(card.accountArchived).toBe(true);
+    expect(card.accountToArchived).toBe(false);
+
+    const transfer = analysisLineToLedgerCard(
+      line({
+        type: 'transfer',
+        accountArchived: true,
+        counterAccountId: 'a2',
+        counterAccountName: 'Cash',
+        counterAccountArchived: true,
+      }),
+    );
+    expect(transfer.accountArchived).toBe(true);
+    expect(transfer.accountToArchived).toBe(true);
   });
 
   it('passes categoryIsInvestment for investment kind tag on cards', () => {
@@ -128,7 +152,7 @@ describe('analysisLineToLedgerCard', () => {
     );
     expect(card.amountMinor).toBe(5000);
     expect(card.categoryName).toBeNull();
-    expect(card.accountLabel).toBe('HDFC');
+    expect(card.accountLabel).toBe('HDFC → Cash');
     expect(card.outflowAccountName).toBe('HDFC');
     expect(card.inflowAccountName).toBe('Cash');
     expect(card.accountToIcon).toBe('💵');

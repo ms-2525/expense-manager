@@ -3,7 +3,10 @@ import {
   calendarDaysFromToday,
   DateFormatError,
   formatIsoForDisplay,
+  formatIsoRangeForDisplay,
+  formatLastTxnIsoForDisplay,
   formatRelativeDayFromTodayLabel,
+  relativeDayUnitWord,
   inclusiveRangeForYearMonth,
   isoToLocalDate,
   localDateToIso,
@@ -112,6 +115,24 @@ describe('display format does not flip day/month', () => {
     expect(formatIsoForDisplay(isoJan5, 'MM-DD-YYYY')).toBe('01-05-2026 · Mon');
   });
 
+  it('formats last-txn with weekday (Home policy)', () => {
+    expect(formatLastTxnIsoForDisplay(isoJan5, 'DD-MMM-YYYY')).toBe(
+      '05-Jan-2026 · Mon',
+    );
+  });
+
+  it('formats ranges without weekday (ledger Recent / search chips)', () => {
+    expect(
+      formatIsoRangeForDisplay('2026-08-01', '2026-08-07', 'DD-MM-YYYY'),
+    ).toBe('01-08-2026 to 07-08-2026');
+    expect(
+      formatIsoRangeForDisplay('2026-08-01', '2026-08-01', 'DD-MM-YYYY'),
+    ).toBe('01-08-2026');
+    expect(formatIsoRangeForDisplay('2026-08-01', null, 'DD-MM-YYYY')).toBe(
+      '01-08-2026 to …',
+    );
+  });
+
   it('parses display that already includes weekday suffix', () => {
     expect(parseDisplayDateToIso('05-01-2026 · Mon', 'DD-MM-YYYY')).toBe(
       isoJan5,
@@ -168,10 +189,12 @@ describe('relative days from today', () => {
       '30 days ago',
     );
     expect(formatRelativeDayFromTodayLabel('2026-08-01', today)).toBe(
-      'in 1 Day',
+      'in 1 day',
     );
     expect(formatRelativeDayFromTodayLabel('2026-08-10', today)).toBe(
-      'in 10 Days',
+      'in 10 days',
     );
+    expect(relativeDayUnitWord(1)).toBe('day');
+    expect(relativeDayUnitWord(2)).toBe('days');
   });
 });

@@ -42,7 +42,7 @@ type LedgerDaySectionListProps<T extends LedgerDaySectionLine> = {
   scrollEventThrottle?: number;
   /** When true, list bleeds horizontally like account ledger txn list. */
   bleedHorizontal?: boolean;
-  /** Day header totals mode — import preview uses type counts. */
+  /** Day header totals mode — import preview + catch-up use type counts. */
   dayTotalsDensity?: 'inline' | 'typeCounts';
   refreshControl?: ReactElement<RefreshControlProps>;
 };

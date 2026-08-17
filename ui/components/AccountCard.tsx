@@ -6,6 +6,7 @@ import { AppPressable } from '@/ui/components/AppPressable';
 import {
   DEFAULT_DATE_DISPLAY_FORMAT,
   formatIsoForDisplay,
+  formatLastTxnIsoForDisplay,
   type DateDisplayFormat,
 } from '@/domain/dates';
 import {
@@ -14,8 +15,8 @@ import {
 } from '@/domain/money';
 import type { Account } from '@/storage/local';
 import {
+  ledgerPeriodFlowLineDisplay,
   periodFlowLabelColor,
-  signedCashFlowAmountDisplay,
   type PeriodFlowBucket,
 } from '@/ui/presentation';
 import {
@@ -24,12 +25,13 @@ import {
 } from '@/ui/components/EmojiIcon';
 import { GradientSurface } from '@/ui/components/GradientSurface';
 import { MoneyText } from '@/ui/components/MoneyText';
-import { ReconciledCheckBadge } from '@/ui/components/ReconciledCheckBadge';
+import { LastTxnMetricTitle } from '@/ui/components/LastTxnMetricTitle';
 import { CreditCardBadge } from '@/ui/components/CreditCardBadge';
 import {
   colors,
   fonts,
   fontSize,
+  iconSize,
   radii,
   space,
   textStyles,
@@ -41,15 +43,14 @@ export function formatAccountTypeLabel(type: string | null): string {
 }
 
 /**
- * Profile date format + weekday (` · Mon`) — same as domain default
- * (`formatIsoForDisplay`). No second date formatter.
+ * Profile date format + weekday (` · Mon`) — Home last-txn policy.
  */
 function formatLastTxnDate(
   iso: string,
   dateDisplayFormat: DateDisplayFormat,
 ): string {
   try {
-    return formatIsoForDisplay(iso, dateDisplayFormat);
+    return formatLastTxnIsoForDisplay(iso, dateDisplayFormat);
   } catch {
     return iso;
   }
@@ -177,7 +178,7 @@ export const AccountCard = memo(function AccountCard({
               ) : null}
               <Ionicons
                 name="chevron-forward"
-                size={18}
+                size={iconSize.chevron}
                 color={colors.textMuted}
               />
             </View>
@@ -186,12 +187,11 @@ export const AccountCard = memo(function AccountCard({
           <View style={styles.metrics}>
             <View style={styles.metricRow}>
               <View style={styles.metricWellStart}>
-                <View style={styles.metricKeyRow}>
-                  <Text style={styles.metricKey}>Last txn</Text>
-                  {lastTransactionReconciled ? (
-                    <ReconciledCheckBadge />
-                  ) : null}
-                </View>
+                <LastTxnMetricTitle
+                  lastTxnIso={lastTransactionDate}
+                  reconciled={lastTransactionReconciled}
+                  align="center"
+                />
                 <View style={styles.metricValSlot}>
                   <Text
                     style={styles.metricVal}
@@ -211,6 +211,7 @@ export const AccountCard = memo(function AccountCard({
                   amountDisplayFormat={amountDisplayFormat}
                   size="md"
                   numberOfLines={1}
+                  signed
                   style={styles.balanceAmount}
                 />
               </View>
@@ -290,11 +291,12 @@ export const AccountCard = memo(function AccountCard({
                 amountDisplayFormat={amountDisplayFormat}
                 size="md"
                 numberOfLines={1}
+                signed
               />
             </View>
             <Ionicons
               name="chevron-forward"
-              size={18}
+              size={iconSize.chevron}
               color={colors.textMuted}
               style={styles.chevron}
             />
@@ -320,12 +322,12 @@ function StatCell({
   currencySymbol: string;
   amountDisplayFormat: AmountDisplayFormat;
 }) {
-  const { text, color } = signedCashFlowAmountDisplay(
+  const { text, color } = ledgerPeriodFlowLineDisplay(
     amountMinor,
+    count,
     currencySymbol,
     amountDisplayFormat,
   );
-  const txnLabel = count === 1 ? '1 txn' : `${count} txns`;
 
   return (
     <View style={styles.metricWell}>
@@ -333,15 +335,13 @@ function StatCell({
         {label}
       </Text>
       <Text
-        style={[styles.statValue, { color }]}
+        style={[styles.metricVal, { color }]}
         numberOfLines={1}
-        // Phone thirds are narrow — scale down big crores instead of clipping.
         adjustsFontSizeToFit
         minimumFontScale={0.55}
       >
         {text}
       </Text>
-      <Text style={styles.statCount}>{txnLabel}</Text>
     </View>
   );
 }
@@ -497,14 +497,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: space[4],
     alignItems: 'center',
   },
-  metricKeyRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: space[4],
-    width: '100%',
-    marginBottom: space[0],
-  },
   metricKey: {
     fontFamily: fonts.semibold,
     fontSize: fontSize.xs,
@@ -536,19 +528,5 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: '100%',
     textAlign: 'center',
-  },
-  statValue: {
-    alignSelf: 'stretch',
-    width: '100%',
-    textAlign: 'center',
-    fontFamily: fonts.bold,
-    fontSize: fontSize.sm,
-    ...(Platform.OS === 'android' ? { includeFontPadding: false } : null),
-  },
-  statCount: {
-    marginTop: 0,
-    fontFamily: fonts.medium,
-    fontSize: fontSize.xs,
-    color: colors.textSecondary,
   },
 });

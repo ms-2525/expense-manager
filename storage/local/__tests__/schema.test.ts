@@ -2,6 +2,7 @@ import {
   getCreateStatements,
   PHASE_A_PRODUCT_TABLES,
   PHASE_A_TABLES,
+  SCHEMA_VERSION,
 } from '../schema';
 import {
   STARTER_CASHBACK_PERCENTS,
@@ -34,7 +35,7 @@ function expectedSeedStatementCount(): number {
 }
 
 describe('Phase A schema inventory (§27)', () => {
-  it('defines all 23 product tables (incl. SMS helper + autofill + attachments + account notes)', () => {
+  it('defines all 24 product tables (incl. SMS helper + autofill + attachments + account notes)', () => {
     expect(PHASE_A_PRODUCT_TABLES).toEqual([
       'user_profile',
       'device_session',
@@ -53,6 +54,7 @@ describe('Phase A schema inventory (§27)', () => {
       'account_notes',
       'account_note_attachments',
       'recurring_templates',
+      'recurring_template_tags',
       'sms_sync_state',
       'sms_helper_settings',
       'sms_account_keywords',
@@ -60,7 +62,14 @@ describe('Phase A schema inventory (§27)', () => {
       'sms_autofill_settings',
       'sms_autofill_observations',
     ]);
-    expect(PHASE_A_PRODUCT_TABLES).toHaveLength(23);
+    expect(PHASE_A_PRODUCT_TABLES).toHaveLength(24);
+  });
+
+  it('v27 adds recurring_template_tags without a DB wipe', () => {
+    expect(SCHEMA_VERSION).toBe(27);
+    const ddl = getCreateStatements().join('\n');
+    expect(ddl).toContain('CREATE TABLE IF NOT EXISTS recurring_template_tags');
+    expect(ddl).toContain('PRIMARY KEY (template_id, tag_id)');
   });
 
   it('DDL creates every Phase A table including schema_migrations', () => {

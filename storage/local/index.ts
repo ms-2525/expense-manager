@@ -19,6 +19,7 @@ export {
   getAccount,
   getAccountDeleteImpact,
   listAccounts,
+  listAccountsIncludingArchived,
   listLastTransactionDates,
   reorderAccounts,
   sortAccountsAlphabetically,
@@ -265,9 +266,13 @@ export {
   withPaintLoadTiming,
 } from './paintLoadTiming';
 export {
+  ACCOUNT_BOOKS_INVALIDATION_ALL_USERS,
   invalidatePaintsForAccounts,
   invalidatePaintsForAttachmentChange,
   clearAllPaints,
+  subscribeAccountBooksInvalidation,
+  resetAccountBooksInvalidationListenersForTests,
+  type AccountBooksInvalidationKind,
 } from './paintInvalidation';
 export {
   countUserTransactions,
@@ -308,6 +313,7 @@ export {
   type TransactionDetailRunningBalances,
   type CreateTransactionOptions,
   type GlobalRecentTransaction,
+  type TransactionSearchPoolPage,
   type Transaction,
   type TransactionInput,
   type TransactionLinkSearchRow,
@@ -338,6 +344,7 @@ export {
   listAllAttachments,
   listAttachmentStorageKeysForTransaction,
   listAttachmentsForTransaction,
+  listTransactionAttachmentLabels,
   listTransactionIdsWithAttachments,
   purgeAttachmentBytesByKeys,
   purgeAttachmentBytesForTransaction,
@@ -345,6 +352,7 @@ export {
   withAttachmentPresence,
   type AttachmentCreateInput,
   type TransactionAttachment,
+  type TransactionAttachmentLabel,
   type TransactionAttachmentWithPresence,
 } from './attachments';
 export {
@@ -366,27 +374,30 @@ export {
   type AccountNote,
   type AccountNoteAttachment,
   type AccountNoteAttachmentCreateInput,
+  type AccountNoteAttachmentLabel,
   type AccountNoteAttachmentWithPresence,
 } from './accountNotes';
 export {
-  acceptRecurringCandidate,
-  cancelRecurringCandidate,
   countRecurringTemplates,
   createRecurringTemplate,
   deleteRecurringTemplate,
-  FreemiumLimitError,
   getRecurringTemplate,
-  isFreemiumLimitError,
-  listCatchUpCandidates,
   listRecurringTemplates,
   recurringTemplateInputSchema,
   setRecurringTemplateActive,
-  templateToSchedule,
   updateRecurringTemplate,
-  type AcceptRecurringResult,
   type RecurringTemplate,
   type RecurringTemplateInput,
 } from './recurringTemplates';
+export {
+  acceptRecurringCandidate,
+  cancelRecurringCandidate,
+  FreemiumLimitError,
+  isFreemiumLimitError,
+  listCatchUpCandidates,
+  templateToSchedule,
+  type AcceptRecurringResult,
+} from './recurringCatchUp';
 export { getTransactionCreateAllowance } from './freemium';
 export { getAttachmentMutatePlanTier } from './attachmentFreemium';
 export {

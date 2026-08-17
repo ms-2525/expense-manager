@@ -4,10 +4,14 @@
  * Extract-only from TransactionForm (R4).
  */
 
-import type { AttachmentDraftItem } from '@/domain/attachments';
+import {
+  attachmentIsMissing,
+  type AttachmentDraftItem,
+} from '@/domain/attachments';
 import type { AmountDisplayFormat } from '@/domain/money';
 import { AmountCalculator } from '@/ui/components/AmountCalculator';
 import { AttachmentFullscreen } from '@/ui/attachments/AttachmentFullscreen';
+import { noticeDialogTone } from '@/ui/components/noticeDialogTone';
 import { UnsavedChangesDialog } from '@/ui/components/UnsavedChangesDialog';
 import { WarningDialog } from '@/ui/components/WarningDialog';
 
@@ -57,7 +61,7 @@ export function TransactionFormOverlays({
       <WarningDialog
         visible={displayError != null}
         mode="notice"
-        tone="danger"
+        tone={noticeDialogTone(localError != null ? 'notice' : 'error')}
         title={localError != null ? 'Check your details' : 'Could not complete'}
         message={displayError ?? ''}
         onCancel={onDismissError}
@@ -87,7 +91,7 @@ export function TransactionFormOverlays({
                 originalFilename: viewerItem.originalFilename,
                 contentType: viewerItem.contentType,
                 localUri: viewerItem.localUri,
-                bytesPresent: true,
+                bytesPresent: !attachmentIsMissing(viewerItem.bytesPresent),
               }
             : null
         }

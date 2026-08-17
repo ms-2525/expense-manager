@@ -156,6 +156,36 @@ export function formatIsoForDisplay(
 }
 
 /**
+ * Last-txn labels (Home, ledger, Settings accounts, Cards statement).
+ * Single-day fact — always weekday, same as Home AccountCard.
+ */
+export function formatLastTxnIsoForDisplay(
+  iso: string,
+  displayFormat: DateDisplayFormat,
+): string {
+  return formatIsoForDisplay(iso, displayFormat, { withWeekday: true });
+}
+
+/**
+ * Inclusive date-range labels (search chips, ledger Recent).
+ * Compact — no weekday. Glue is **`to`** (same as Home / Cards).
+ * Analysis still uses `–` / `→` until that tab is un-parked.
+ */
+export function formatIsoRangeForDisplay(
+  startIso: string | null | undefined,
+  endIso: string | null | undefined,
+  displayFormat: DateDisplayFormat,
+): string {
+  const start = startIso
+    ? formatIsoForDisplay(startIso, displayFormat, { withWeekday: false })
+    : '…';
+  const end = endIso
+    ? formatIsoForDisplay(endIso, displayFormat, { withWeekday: false })
+    : '…';
+  return start === end ? start : `${start} to ${end}`;
+}
+
+/**
  * Parse a user-typed date using the **known** display format into storage ISO.
  * Never guesses locale: 05-01-2026 with DD-MM-YYYY → 2026-01-05 (not May).
  */
@@ -299,6 +329,11 @@ export function relativeDayFromToday(
   return { type: 'future', days: delta };
 }
 
+/** Always lowercase — past and future share this word (audit #26). */
+export function relativeDayUnitWord(count: number): 'day' | 'days' {
+  return count === 1 ? 'day' : 'days';
+}
+
 /**
  * Plain-text relative day (matches {@link RelativeDayHint} copy).
  * Use for sheet titles, a11y labels, and tests — UI keeps the styled component.
@@ -309,11 +344,10 @@ export function formatRelativeDayFromTodayLabel(
 ): string {
   const relative = relativeDayFromToday(iso, todayIso);
   if (relative.type === 'today') return 'today';
+  const unit = relativeDayUnitWord(relative.days);
   if (relative.type === 'past') {
-    const unit = relative.days === 1 ? 'day' : 'days';
     return `${relative.days} ${unit} ago`;
   }
-  const unit = relative.days === 1 ? 'Day' : 'Days';
   return `in ${relative.days} ${unit}`;
 }
 

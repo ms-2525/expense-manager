@@ -5,7 +5,6 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   ScrollView,
   StyleSheet,
   Text,
@@ -24,6 +23,7 @@ import {
   selectSheetListMaxHeight,
   selectSheetStyles,
 } from '@/ui/components/selectSheetStyles';
+import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { formatTransactionLinkLabel } from '@/ui/presentation/transactionLinkLabels';
 import { colors, fonts, fontSize, moneyFlow, radii, space } from '@/ui/theme/tokens';
 
@@ -133,7 +133,7 @@ export function TransactionLinkSearchOverlay({
       />
       {loading ? (
         <View style={selectSheetStyles.loading}>
-          <ActivityIndicator color={colors.primary} />
+          <LoadingSpinner />
         </View>
       ) : (
         <ScrollView

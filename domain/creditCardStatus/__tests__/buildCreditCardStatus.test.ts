@@ -103,4 +103,20 @@ describe('buildCreditCardStatus', () => {
     expect(r.cycles[0]!.color).toBe('blue');
     expect(r.cycles[0]!.activityMinor).toBe(100_00);
   });
+
+  it('hub last carries statement and due dates from the closed cycle', () => {
+    const r = buildCreditCardStatus(
+      account({ openingBalanceMinor: 0, openingAsOfDate: '2026-04-01' }),
+      [expense('e', '2026-04-20', 4_000_00)],
+      '2026-06-01',
+    );
+    expect(r.hub.last).toEqual(
+      expect.objectContaining({
+        periodEndIso: '2026-05-13',
+        statementDateIso: '2026-05-13',
+        statementDays: -19,
+        dueDateIso: '2026-06-02',
+      }),
+    );
+  });
 });

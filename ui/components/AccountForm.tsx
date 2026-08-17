@@ -43,8 +43,15 @@ import {
 import { KeyboardAwareScroll } from '@/ui/components/KeyboardAwareScroll';
 import { SelectField, type SelectOption } from '@/ui/components/SelectField';
 import { TextField } from '@/ui/components/TextField';
+import { Toggle } from '@/ui/components/Toggle';
+import { noticeDialogTone } from '@/ui/components/noticeDialogTone';
 import { UnsavedChangesDialog } from '@/ui/components/UnsavedChangesDialog';
 import { WarningDialog } from '@/ui/components/WarningDialog';
+import {
+  ARCHIVE_ACCOUNT_CONFIRM,
+  UNARCHIVE_ACCOUNT_CONFIRM,
+} from '@/ui/accounts/archiveCopy';
+import { formFooterCancelLeave } from '@/ui/navigation/formFooterCancelLeave';
 import { leaveAfterMutation } from '@/ui/navigation/leaveAfterMutation';
 import { snapshotsEqual } from '@/ui/navigation/snapshotsEqual';
 import {
@@ -111,6 +118,7 @@ function fromAccount(
     paymentDueDay:
       account.paymentDueDay != null ? String(account.paymentDueDay) : '',
     icon: account.icon,
+    isArchived: account.isArchived,
   };
 }
 
@@ -124,6 +132,7 @@ function emptyValues(defaultType: string | null): AccountFormValues {
     billingCycleDay: '',
     paymentDueDay: '',
     icon: null,
+    isArchived: false,
   };
 }
 
@@ -155,6 +164,9 @@ export function AccountForm({
   const baselineRef = useRef(values);
   const [localError, setLocalError] = useState<string | null>(null);
   const [calcField, setCalcField] = useState<AccountCalcField | null>(null);
+  const [archiveConfirm, setArchiveConfirm] = useState<
+    'archive' | 'unarchive' | null
+  >(null);
 
   const isDirty = !snapshotsEqual(values, baselineRef.current);
   const leave = useUnsavedLeaveGuard({
@@ -207,26 +219,16 @@ export function AccountForm({
     const cycle = parseBillingCycleDayInput(values.billingCycleDay);
     const grace = parsePaymentGraceDaysInput(values.paymentDueDay);
     if (cycle == null || grace == null) return null;
-    return paymentDueFromGraceLabel(cycle, grace);
-  }, [values.billingCycleDay, values.paymentDueDay]);
+    return paymentDueFromGraceLabel(cycle, grace, dateDisplayFormat);
+  }, [values.billingCycleDay, values.paymentDueDay, dateDisplayFormat]);
 
   function patch(partial: Partial<AccountFormValues>) {
     setValues((prev) => ({ ...prev, ...partial }));
     setLocalError(null);
   }
 
-  async function handleSubmit() {
-    // Dismiss before write/navigation so KASV is not mid-layout when the
-    // screen unmounts (Fabric Android reparent crash).
-    Keyboard.dismiss();
-    setLocalError(null);
+  async function persist(input: ReturnType<typeof buildAccountInput>) {
     try {
-      const input = buildAccountInput(
-        values,
-        accountTypes,
-        dateDisplayFormat,
-        amountDisplayFormat,
-      );
       await onSubmit(input);
       // Real save only — picker MRU, not on every grid tap.
       void recordMasterEmojiUsed(input.icon);
@@ -242,10 +244,55 @@ export function AccountForm({
     }
   }
 
+  async function handleSubmit() {
+    // Dismiss before write/navigation so KASV is not mid-layout when the
+    // screen unmounts (Fabric Android reparent crash).
+    Keyboard.dismiss();
+    setLocalError(null);
+    try {
+      const input = buildAccountInput(
+        values,
+        accountTypes,
+        dateDisplayFormat,
+        amountDisplayFormat,
+      );
+      if (initial && values.isArchived !== initial.isArchived) {
+        setArchiveConfirm(values.isArchived ? 'archive' : 'unarchive');
+        return;
+      }
+      await persist(input);
+    } catch (e) {
+      const message =
+        e instanceof Error ? e.message : 'Could not save. Please try again.';
+      setLocalError(message);
+    }
+  }
+
+  async function confirmArchiveChange() {
+    setArchiveConfirm(null);
+    Keyboard.dismiss();
+    setLocalError(null);
+    try {
+      const input = buildAccountInput(
+        values,
+        accountTypes,
+        dateDisplayFormat,
+        amountDisplayFormat,
+      );
+      await persist(input);
+    } catch (e) {
+      const message =
+        e instanceof Error ? e.message : 'Could not save. Please try again.';
+      setLocalError(message);
+    }
+  }
+
   function handleCancel() {
-    leave.allowLeaveOnce();
-    if (onCancel) onCancel();
-    else navigation.goBack();
+    formFooterCancelLeave({
+      requestLeave: leave.requestLeave,
+      onCancel,
+      goBack: () => navigation.goBack(),
+    });
   }
 
   const displayError = localError ?? error;
@@ -373,6 +420,22 @@ export function AccountForm({
           onChange={(emoji) => patch({ icon: emoji || null })}
           editable={!saving}
         />
+
+        {initial ? (
+          <View style={styles.toggleRow}>
+            <View style={styles.toggleCopy}>
+              <Text style={styles.toggleTitle}>Archived</Text>
+              <Text style={styles.toggleDetail}>
+                Hide from pickers and Home. History stays.
+              </Text>
+            </View>
+            <Toggle
+              value={values.isArchived}
+              disabled={saving}
+              onValueChange={(isArchived) => patch({ isArchived })}
+            />
+          </View>
+        ) : null}
       </KeyboardAwareScroll>
       </View>
 
@@ -390,10 +453,32 @@ export function AccountForm({
       <WarningDialog
         visible={displayError != null}
         mode="notice"
-        tone="danger"
+        tone={noticeDialogTone(localError != null ? 'notice' : 'error')}
         title={localError != null ? 'Check your details' : 'Could not complete'}
         message={displayError ?? ''}
         onCancel={dismissError}
+      />
+
+      <WarningDialog
+        visible={archiveConfirm != null}
+        tone="warning"
+        title={
+          archiveConfirm === 'unarchive'
+            ? UNARCHIVE_ACCOUNT_CONFIRM.title
+            : ARCHIVE_ACCOUNT_CONFIRM.title
+        }
+        message={
+          archiveConfirm === 'unarchive'
+            ? UNARCHIVE_ACCOUNT_CONFIRM.message
+            : ARCHIVE_ACCOUNT_CONFIRM.message
+        }
+        confirmLabel={
+          archiveConfirm === 'unarchive'
+            ? UNARCHIVE_ACCOUNT_CONFIRM.confirmLabel
+            : ARCHIVE_ACCOUNT_CONFIRM.confirmLabel
+        }
+        onCancel={() => setArchiveConfirm(null)}
+        onConfirm={() => void confirmArchiveChange()}
       />
 
       <UnsavedChangesDialog
@@ -465,5 +550,23 @@ const styles = StyleSheet.create({
     fontFamily: fonts.medium,
     fontSize: fontSize.sm,
     color: colors.primaryBright,
+  },
+  toggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[12],
+    marginTop: space[8],
+  },
+  toggleCopy: { flex: 1 },
+  toggleTitle: {
+    fontFamily: fonts.semibold,
+    fontSize: fontSize.md,
+    color: colors.textPrimary,
+  },
+  toggleDetail: {
+    marginTop: 2,
+    fontFamily: fonts.regular,
+    fontSize: fontSize.xs,
+    color: colors.textMuted,
   },
 });

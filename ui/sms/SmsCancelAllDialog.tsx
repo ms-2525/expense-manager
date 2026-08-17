@@ -1,6 +1,9 @@
 import {
-  smsCancelAllFootnoteIntro,
-  smsCancelAllMessage,
+  smsDismissAllFootnoteIntro,
+  smsDismissAllLabel,
+  smsDismissAllMessage,
+  smsDismissAllTitle,
+  smsDismissedStatusWord,
 } from '@/ui/sms/smsRescanCopy';
 import { WarningDialog } from '@/ui/components/WarningDialog';
 import { SmsRescanStatusWord } from '@/ui/sms/SmsRescanStatusWord';
@@ -15,7 +18,7 @@ type SmsCancelAllDialogProps = {
   onConfirm: () => void;
 };
 
-/** Confirm before batch-cancel SMS candidates (same WarningDialog chrome as the rest of the app). */
+/** Confirm before batch-dismiss SMS candidates (same WarningDialog chrome as the rest of the app). */
 export function SmsCancelAllDialog({
   visible,
   pendingCount,
@@ -28,23 +31,25 @@ export function SmsCancelAllDialog({
     <WarningDialog
       visible={visible}
       tone="warning"
-      title="Cancel all SMS candidates?"
-      message={smsCancelAllMessage}
+      title={smsDismissAllTitle}
+      message={smsDismissAllMessage}
       details={[
         { label: 'Pending', value: String(pendingCount) },
         { label: 'Scope', value: scopeLabel },
       ]}
       footnote={
         <Text>
-          {smsCancelAllFootnoteIntro}{' '}
-          <SmsRescanStatusWord visibility="shown">Cancelled</SmsRescanStatusWord>
-          {' messages will appear again. '}
+          {smsDismissAllFootnoteIntro}{' '}
+          <SmsRescanStatusWord visibility="shown">
+            {smsDismissedStatusWord}
+          </SmsRescanStatusWord>
+          {' SMS will be shown again. '}
           <SmsRescanStatusWord visibility="hidden">Added</SmsRescanStatusWord>
-          {' transactions never return. Soft refresh keeps cancelled hidden.'}
+          {' transactions never return. Soft refresh keeps dismissed hidden.'}
         </Text>
       }
       cancelLabel="Keep"
-      confirmLabel="Cancel all"
+      confirmLabel={smsDismissAllLabel}
       confirmDestructive
       loading={loading}
       onCancel={onCancel}

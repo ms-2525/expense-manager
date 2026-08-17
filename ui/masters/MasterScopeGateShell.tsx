@@ -5,12 +5,13 @@
  */
 
 import type { ReactNode } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import type { MasterType } from '@/domain/masters';
+import { LoadErrorState } from '@/ui/components/LoadErrorState';
+import { LoadingCenter } from '@/ui/components/LoadingSpinner';
 import { Screen } from '@/ui/components/Screen';
 import { MasterAccountPicker } from '@/ui/masters/MasterAccountPicker';
-import { colors } from '@/ui/theme/tokens';
 
 export type MasterAccountPickerCopy = {
   entityLabel: string;
@@ -25,6 +26,7 @@ type Props = {
   error: string | null;
   needsAccountPicker: boolean;
   picker: MasterAccountPickerCopy;
+  onRetry: () => void;
   children: ReactNode;
 };
 
@@ -33,14 +35,13 @@ export function MasterScopeGateShell({
   error,
   needsAccountPicker,
   picker,
+  onRetry,
   children,
 }: Props) {
   if (loading) {
     return (
       <Screen edges={['left', 'right', 'bottom']}>
-        <View style={styles.center}>
-          <ActivityIndicator color={colors.primary} />
-        </View>
+        <LoadingCenter />
       </Screen>
     );
   }
@@ -49,7 +50,11 @@ export function MasterScopeGateShell({
     return (
       <Screen edges={['left', 'right', 'bottom']}>
         <View style={styles.centerPad}>
-          <Text style={styles.error}>{error}</Text>
+          <LoadErrorState
+            title="Could not load"
+            body={error}
+            onRetry={onRetry}
+          />
         </View>
       </Screen>
     );
@@ -71,17 +76,9 @@ export function MasterScopeGateShell({
 }
 
 const styles = StyleSheet.create({
-  center: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   centerPad: {
     flex: 1,
     padding: 24,
     justifyContent: 'center',
-  },
-  error: {
-    color: colors.moneyNegative,
   },
 });

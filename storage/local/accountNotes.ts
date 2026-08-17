@@ -404,25 +404,35 @@ export async function deleteAccountNoteForAccount(
   await purgeAttachmentBytesByKeys(keys);
 }
 
-/** Account-name labels for All attachments index. */
+/** Parent account for an All-attachments note row (label + open target). */
+export type AccountNoteAttachmentLabel = {
+  accountId: string;
+  accountName: string;
+};
+
+/** Account-name labels + ids for All attachments index. */
 export async function listAccountNoteAttachmentLabels(
   db: AppDatabase,
   userId: string,
-): Promise<Map<string, string>> {
+): Promise<Map<string, AccountNoteAttachmentLabel>> {
   const rows = await db.getAllAsync<{
     attachment_id: string;
+    account_id: string;
     account_name: string;
   }>(
-    `SELECT ana.id AS attachment_id, a.name AS account_name
+    `SELECT ana.id AS attachment_id, a.id AS account_id, a.name AS account_name
      FROM account_note_attachments ana
      INNER JOIN account_notes an ON an.id = ana.account_note_id
      INNER JOIN accounts a ON a.id = an.account_id
      WHERE ana.user_id = ?`,
     userId,
   );
-  const map = new Map<string, string>();
+  const map = new Map<string, AccountNoteAttachmentLabel>();
   for (const row of rows) {
-    map.set(row.attachment_id, row.account_name);
+    map.set(row.attachment_id, {
+      accountId: row.account_id,
+      accountName: row.account_name,
+    });
   }
   return map;
 }

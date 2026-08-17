@@ -6,7 +6,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useMemo } from 'react';
 
 import { formatIsoForDisplay } from '@/domain/dates';
-import { formatMoneyMinor } from '@/domain/money';
+import { formatSignedMoneyMinor } from '@/domain/money';
 import { AccountLedgerTxnListScreen } from '@/ui/accounts/AccountLedgerTxnListScreen';
 import { formatYearMonthLabel } from '@/ui/accounts/accountLedgerChrome';
 import { closingBalanceMinorForMonth } from '@/ui/accounts/monthClosingBalance';
@@ -45,7 +45,7 @@ export default function AccountMonthLedgerScreen() {
     return formatIsoForDisplay(
       monthLastTxn.transactionDate,
       data.dateDisplayFormat,
-      { withWeekday: false },
+      { withWeekday: true },
     );
   }, [monthLastTxn, data.dateDisplayFormat]);
 
@@ -56,7 +56,7 @@ export default function AccountMonthLedgerScreen() {
       yearMonth,
     );
     if (closingMinor == null) return null;
-    return formatMoneyMinor(
+    return formatSignedMoneyMinor(
       closingMinor,
       data.currencySymbol,
       data.amountDisplayFormat,
@@ -99,6 +99,8 @@ export default function AccountMonthLedgerScreen() {
       hasNotes={hasNotes}
       onNotesPress={openNotes}
       searchYearMonth={yearMonth}
+      allowAddTransaction={data.ledger?.account.isArchived !== true}
+      onRetry={data.reload}
     />
   );
 }

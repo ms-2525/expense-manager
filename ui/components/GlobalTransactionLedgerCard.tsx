@@ -40,6 +40,10 @@ export type GlobalLedgerCardItem = {
   accountToType?: string | null;
   outflowAccountName?: string | null;
   inflowAccountName?: string | null;
+  /** Grey the from / primary account name on the pill. */
+  accountArchived?: boolean;
+  /** Grey the transfer to-account name on the pill. */
+  accountToArchived?: boolean;
 };
 
 type GlobalTransactionLedgerCardProps = {
@@ -115,6 +119,8 @@ export function GlobalTransactionLedgerCard({
       }
       accountToIcon={item.accountToIcon}
       accountToType={item.accountToType}
+      accountArchived={item.accountArchived === true}
+      accountToArchived={item.accountToArchived === true}
       showRunningBalance={false}
       ledgerScope={ledgerScope}
       applyScreenInset={applyScreenInset}

@@ -25,9 +25,10 @@ import {
 import { CardsColumnStrip } from './CardsColumnStrip';
 import {
   formatCardDate,
-  formatPeriodRangeLabel,
   hubLastStatusLabel,
   inNextDaysLabel,
+  lastDueDatePillLabel,
+  lastStatementDaysLabel,
 } from './cardsCopy';
 import { BOX_NEUTRAL, BOX_SHELL, CARD_SHELL } from './cardsStatusChrome';
 import { DaysPill, type DaysPillTone } from './DaysPill';
@@ -97,10 +98,54 @@ function lastStatusShell(status: HubLastStatus): CycleShellColor {
   return 'red';
 }
 
+/** Header status: unpaid (due / overdue) is red; paid is green. */
 function lastStatusPillTone(status: HubLastStatus): DaysPillTone {
+  if (status.kind === 'paid') return 'ok';
+  return 'warn';
+}
+
+/** Under due date: countdown stays grey like Current statement. */
+function lastDueDatePillTone(status: HubLastStatus): DaysPillTone {
   if (status.kind === 'paid') return 'ok';
   if (status.kind === 'overdue') return 'warn';
   return 'grey';
+}
+
+function HubStatementDatesRow({
+  periodStartIso,
+  periodEndIso,
+  statementDateIso,
+  statementPill,
+  dueDateIso,
+  duePill,
+  dateDisplayFormat,
+}: {
+  periodStartIso: string;
+  periodEndIso: string;
+  statementDateIso: string;
+  statementPill: { label: string; tone: DaysPillTone };
+  dueDateIso: string;
+  duePill: { label: string; tone: DaysPillTone };
+  dateDisplayFormat: DateDisplayFormat;
+}): ReactElement {
+  return (
+    <CardsColumnStrip columns={3}>
+      <HubCol label="Period">
+        <Text style={styles.periodLine}>
+          {formatCardDate(periodStartIso, dateDisplayFormat)}
+        </Text>
+        <Text style={styles.periodLine}>
+          {formatCardDate(periodEndIso, dateDisplayFormat)}
+        </Text>
+      </HubCol>
+      <HubCol label="Statement date" pill={statementPill}>
+        <HubVal>{formatCardDate(statementDateIso, dateDisplayFormat)}</HubVal>
+      </HubCol>
+      <HubCol label="Due date" pill={duePill}>
+        <HubVal>{formatCardDate(dueDateIso, dateDisplayFormat)}</HubVal>
+      </HubCol>
+    </CardsColumnStrip>
+  );
 }
 
 /** Outer hub card hue: overdue/pending red, else open current blue, else paid green. */
@@ -173,44 +218,21 @@ export function CardsHubCard({
       {!hub.incomplete && hub.current ? (
         <View style={[styles.box, BOX_SHELL.blue]}>
           <Text style={styles.boxHead}>Current statement</Text>
-          <CardsColumnStrip columns={3}>
-            <HubCol label="Period">
-              <Text style={styles.periodLine}>
-                {formatCardDate(
-                  hub.current.periodStartIso,
-                  dateDisplayFormat,
-                )}
-              </Text>
-              <Text style={styles.periodLine}>
-                {formatCardDate(hub.current.periodEndIso, dateDisplayFormat)}
-              </Text>
-            </HubCol>
-            <HubCol
-              label="Statement date"
-              pill={{
-                label: inNextDaysLabel(Math.max(0, hub.current.statementDays)),
-                tone: 'grey',
-              }}
-            >
-              <HubVal>
-                {formatCardDate(
-                  hub.current.statementDateIso,
-                  dateDisplayFormat,
-                )}
-              </HubVal>
-            </HubCol>
-            <HubCol
-              label="Due date"
-              pill={{
-                label: inNextDaysLabel(Math.max(0, hub.current.dueDays)),
-                tone: 'grey',
-              }}
-            >
-              <HubVal>
-                {formatCardDate(hub.current.dueDateIso, dateDisplayFormat)}
-              </HubVal>
-            </HubCol>
-          </CardsColumnStrip>
+          <HubStatementDatesRow
+            periodStartIso={hub.current.periodStartIso}
+            periodEndIso={hub.current.periodEndIso}
+            statementDateIso={hub.current.statementDateIso}
+            statementPill={{
+              label: inNextDaysLabel(Math.max(0, hub.current.statementDays)),
+              tone: 'grey',
+            }}
+            dueDateIso={hub.current.dueDateIso}
+            duePill={{
+              label: inNextDaysLabel(Math.max(0, hub.current.dueDays)),
+              tone: 'grey',
+            }}
+            dateDisplayFormat={dateDisplayFormat}
+          />
         </View>
       ) : null}
 
@@ -226,12 +248,8 @@ export function CardsHubCard({
           {hub.last ? (
             <>
               <View style={styles.lastHead}>
-                <Text style={styles.lastTitle} numberOfLines={2}>
-                  {`Lst stmt: ${formatPeriodRangeLabel(
-                    hub.last.periodStartIso,
-                    hub.last.periodEndIso,
-                    dateDisplayFormat,
-                  )}`}
+                <Text style={[styles.boxHead, styles.lastBoxHead]}>
+                  Last statement
                 </Text>
                 <DaysPill
                   label={hubLastStatusLabel(hub.last.status)}
@@ -239,41 +257,58 @@ export function CardsHubCard({
                   style={styles.lastPill}
                 />
               </View>
-              <CardsColumnStrip columns={3}>
-                <HubCol label="Due">
-                  <HubVal>
-                    {plainMoney(
-                      hub.last.dueMinor,
-                      currencySymbol,
-                      amountDisplayFormat,
-                    )}
-                  </HubVal>
-                </HubCol>
-                <HubCol label="Paid">
-                  <HubVal tone="paid">
-                    {plainMoney(
-                      hub.last.paidMinor,
-                      currencySymbol,
-                      amountDisplayFormat,
-                    )}
-                  </HubVal>
-                </HubCol>
-                <HubCol label="Pending">
-                  <HubVal
-                    tone={hub.last.pendingMinor >= 100 ? 'pend' : 'paid'}
-                  >
-                    {plainMoney(
-                      hub.last.pendingMinor,
-                      currencySymbol,
-                      amountDisplayFormat,
-                    )}
-                  </HubVal>
-                </HubCol>
-              </CardsColumnStrip>
+              <HubStatementDatesRow
+                periodStartIso={hub.last.periodStartIso}
+                periodEndIso={hub.last.periodEndIso}
+                statementDateIso={hub.last.statementDateIso}
+                statementPill={{
+                  label: lastStatementDaysLabel(hub.last.statementDays),
+                  tone: 'grey',
+                }}
+                dueDateIso={hub.last.dueDateIso}
+                duePill={{
+                  label: lastDueDatePillLabel(hub.last.status),
+                  tone: lastDueDatePillTone(hub.last.status),
+                }}
+                dateDisplayFormat={dateDisplayFormat}
+              />
+              <View style={styles.lastMoney}>
+                <CardsColumnStrip columns={3}>
+                  <HubCol label="Due">
+                    <HubVal>
+                      {plainMoney(
+                        hub.last.dueMinor,
+                        currencySymbol,
+                        amountDisplayFormat,
+                      )}
+                    </HubVal>
+                  </HubCol>
+                  <HubCol label="Paid">
+                    <HubVal tone="paid">
+                      {plainMoney(
+                        hub.last.paidMinor,
+                        currencySymbol,
+                        amountDisplayFormat,
+                      )}
+                    </HubVal>
+                  </HubCol>
+                  <HubCol label="Pending">
+                    <HubVal
+                      tone={hub.last.pendingMinor >= 100 ? 'pend' : 'paid'}
+                    >
+                      {plainMoney(
+                        hub.last.pendingMinor,
+                        currencySymbol,
+                        amountDisplayFormat,
+                      )}
+                    </HubVal>
+                  </HubCol>
+                </CardsColumnStrip>
+              </View>
             </>
           ) : (
-            <Text style={[styles.lastTitle, styles.lastTitleOnly]}>
-              Lst stmt: None yet
+            <Text style={[styles.boxHead, styles.lastTitleOnly]}>
+              Last statement: none yet
             </Text>
           )}
         </View>
@@ -431,13 +466,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space[8],
   },
-  lastTitle: {
+  lastBoxHead: {
     flex: 1,
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.base,
-    color: colors.textPrimary,
-    /** Center in the row area left of the status pill. */
-    textAlign: 'center',
+    textAlign: 'left',
   },
   lastTitleOnly: {
     flex: undefined,
@@ -446,5 +477,10 @@ const styles = StyleSheet.create({
   lastPill: {
     marginTop: 0,
     alignSelf: 'center',
+  },
+  lastMoney: {
+    paddingTop: space[6],
+    borderTopWidth: 1,
+    borderTopColor: colors.fieldBorder,
   },
 });

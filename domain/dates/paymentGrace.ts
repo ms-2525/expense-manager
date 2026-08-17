@@ -3,13 +3,15 @@
  * Calendar arithmetic via date-fns (PRD §6.2 / §19.1).
  */
 
-import { addDays, format, getDaysInMonth, parse } from 'date-fns';
+import { addDays, addMonths, format, getDaysInMonth, parse } from 'date-fns';
 
 import {
+  formatIsoForDisplay,
   parseIsoDate,
   partsToIso,
   todayIsoLocal,
   type CalendarParts,
+  type DateDisplayFormat,
 } from './calendarDate';
 
 /** Typical issuer grace is ~15–25; allow a wider safe range. */
@@ -55,19 +57,22 @@ export function addCalendarDaysIso(iso: string, days: number): string {
   return format(addDays(base, days), 'yyyy-MM-dd');
 }
 
-function formatDayMonth(iso: string): string {
+/** Add whole calendar months to an ISO date (civil arithmetic via date-fns). */
+export function addCalendarMonthsIso(iso: string, months: number): string {
+  parseIsoDate(iso);
   const base = parse(iso, 'yyyy-MM-dd', PARSE_REF);
-  // e.g. "15 Mar 2026" / "4 Apr 2026" (no leading zero on day — matches prior UX)
-  return format(base, 'd MMM yyyy');
+  return format(addMonths(base, months), 'yyyy-MM-dd');
 }
 
 /**
  * Human copy for payment due from statement close + grace days.
  * Uses this calendar month’s statement day as the example (clamped for short months).
+ * Dates follow Settings (`formatIsoForDisplay`, no weekday) — not a hardcoded `d MMM`.
  */
 export function paymentDueFromGraceLabel(
   billingCycleDay: number,
   graceDays: number,
+  displayFormat: DateDisplayFormat,
   referenceIso: string = todayIsoLocal(),
 ): string | null {
   if (
@@ -93,10 +98,16 @@ export function paymentDueFromGraceLabel(
   );
   const statementIso = partsToIso(statementParts);
   const dueIso = addCalendarDaysIso(statementIso, graceDays);
+  const statementLabel = formatIsoForDisplay(statementIso, displayFormat, {
+    withWeekday: false,
+  });
+  const dueLabel = formatIsoForDisplay(dueIso, displayFormat, {
+    withWeekday: false,
+  });
 
   return (
     `Due ${graceDays} days after statement ` +
-    `(e.g. statement ${formatDayMonth(statementIso)} → due ${formatDayMonth(dueIso)})`
+    `(e.g. statement ${statementLabel} → due ${dueLabel})`
   );
 }
 

@@ -25,6 +25,7 @@ import { openAppDatabase } from '@/storage/local';
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import { Button } from '@/ui/components/Button';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
+import { OutcomeFailedStep } from '@/ui/components/OutcomeFailedStep';
 import { Screen } from '@/ui/components/Screen';
 import {
   ExcelImportErrorsStep,
@@ -34,6 +35,13 @@ import {
   pickExcelDocument,
   useExcelImportWizardFileState,
 } from '@/ui/excel/excelImportWizardShared';
+import { excelImportOutcome } from '@/ui/excel/excelImportOutcome';
+import { excelWorkbookOpenErrorMessage } from '@/ui/excel/excelPickerCopy';
+import { useOutcomeHeaderWash } from '@/ui/components/useOutcomeHeaderWash';
+import {
+  outcomeTitleColor,
+  outcomeWash,
+} from '@/ui/presentation/outcomePaint';
 import {
   colors,
   fonts,
@@ -66,12 +74,17 @@ export default function ExcelImportMastersScreen() {
   );
   const [commitResult, setCommitResult] =
     useState<CommitMastersImportResult | null>(null);
+  const [failMessage, setFailMessage] = useState<string | null>(null);
 
   const resetAll = useCallback(() => {
     resetToPick();
     setValidated(null);
     setCommitResult(null);
+    setFailMessage(null);
   }, [resetToPick]);
+
+  const outcome = excelImportOutcome(step);
+  useOutcomeHeaderWash(outcome);
 
   const pickFile = useCallback(async () => {
     try {
@@ -110,7 +123,7 @@ export default function ExcelImportMastersScreen() {
       showError(
         'Validation failed',
         e,
-        'Could not read or validate the Excel file.',
+        excelWorkbookOpenErrorMessage(file.name),
       );
     }
   }, [file, userId, showError, setStep, setErrors, setErrorCount]);
@@ -124,13 +137,20 @@ export default function ExcelImportMastersScreen() {
       setCommitResult(result);
       setStep('success');
     } catch (e) {
-      setStep('preview');
-      showError('Import failed', e, 'Nothing was saved. Please try again.');
+      setFailMessage(
+        e instanceof Error
+          ? e.message
+          : 'Nothing was saved. Please try again.',
+      );
+      setStep('failed');
     }
-  }, [validated, userId, showError, setStep]);
+  }, [validated, userId, setStep]);
 
   return (
-    <Screen edges={['bottom', 'left', 'right']}>
+    <Screen
+      edges={['bottom', 'left', 'right']}
+      canvasTint={outcome ? outcomeWash(outcome) : undefined}
+    >
       {step === 'pick' || step === 'validating' ? (
         <ExcelImportPickStep
           file={file}
@@ -175,6 +195,18 @@ export default function ExcelImportMastersScreen() {
           committing={step === 'committing'}
           onConfirm={() => void runCommit()}
           onCancel={resetAll}
+        />
+      ) : null}
+
+      {step === 'failed' ? (
+        <OutcomeFailedStep
+          title="Import failed"
+          message="Nothing was saved. Please try again."
+          detail={failMessage}
+          onTryAgain={() => {
+            setFailMessage(null);
+            setStep(validated ? 'preview' : 'pick');
+          }}
         />
       ) : null}
 
@@ -298,7 +330,14 @@ function SuccessStep({
         <View style={styles.successRing}>
           <Text style={styles.successCheck}>✓</Text>
         </View>
-        <Text style={styles.successTitle}>Masters imported</Text>
+        <Text
+          style={[
+            styles.successTitle,
+            { color: outcomeTitleColor('success') },
+          ]}
+        >
+          Masters imported
+        </Text>
         <Text style={styles.successSub}>
           {total} new master{total === 1 ? '' : 's'} created. Existing names were
           left unchanged.
@@ -389,13 +428,13 @@ const styles = StyleSheet.create({
   },
   countN: {
     fontFamily: fonts.bold,
-    fontSize: 20,
+    fontSize: fontSize['2xl'],
     color: colors.btnWarningLabel,
     letterSpacing: -0.3,
   },
   countL: {
     fontFamily: fonts.bold,
-    fontSize: 10,
+    fontSize: fontSize.xs,
     color: colors.textMuted,
     textTransform: 'uppercase',
     letterSpacing: 0.4,
@@ -446,7 +485,7 @@ const styles = StyleSheet.create({
   successRing: {
     width: 64,
     height: 64,
-    borderRadius: 20,
+    borderRadius: radii.card,
     alignSelf: 'center',
     alignItems: 'center',
     justifyContent: 'center',
@@ -456,14 +495,14 @@ const styles = StyleSheet.create({
     marginBottom: space[16],
   },
   successCheck: {
-    fontSize: 32,
+    fontSize: fontSize['5xl'],
     color: colors.btnWarningLabel,
     fontFamily: fonts.bold,
   },
   successTitle: {
     textAlign: 'center',
     fontFamily: fonts.bold,
-    fontSize: 20,
+    fontSize: fontSize['2xl'],
     color: colors.textPrimary,
     letterSpacing: -0.3,
   },

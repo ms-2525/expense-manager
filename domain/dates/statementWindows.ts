@@ -19,6 +19,7 @@ import {
 } from './calendarDate';
 import {
   addCalendarDaysIso,
+  addCalendarMonthsIso,
   MAX_PAYMENT_GRACE_DAYS,
   MIN_PAYMENT_GRACE_DAYS,
   statementCloseParts,
@@ -206,6 +207,45 @@ export function buildStatementWindowsFromHistory(
   }
 
   return out;
+}
+
+/**
+ * Upcoming statement close dates whose morning-after fire falls in
+ * `[todayIso, todayIso + horizonMonths]`. Close day itself is still open.
+ */
+export function listUpcomingStatementCloseIsos(
+  todayIso: string,
+  billingCycleDay: number,
+  horizonMonths: number,
+): string[] {
+  assertBillingCycleDay(billingCycleDay);
+  parseIsoDate(todayIso);
+  if (!Number.isInteger(horizonMonths) || horizonMonths < 1) {
+    throw new Error(
+      `horizonMonths must be a positive integer; got ${horizonMonths}.`,
+    );
+  }
+
+  const horizonEndIso = addCalendarMonthsIso(todayIso, horizonMonths);
+  const t = parseIsoDate(todayIso);
+  let closeIso = closeIsoInMonth(t.year, t.month, billingCycleDay);
+  if (todayIso > closeIso) {
+    const next = addMonthsParts(t.year, t.month, 1);
+    closeIso = closeIsoInMonth(next.year, next.month, billingCycleDay);
+  }
+
+  const closes: string[] = [];
+  for (let i = 0; i < horizonMonths + 2; i++) {
+    const fireIso = addCalendarDaysIso(closeIso, 1);
+    if (fireIso >= todayIso && fireIso <= horizonEndIso) {
+      closes.push(closeIso);
+    }
+    if (fireIso > horizonEndIso) break;
+    const parts = parseIsoDate(closeIso);
+    const next = addMonthsParts(parts.year, parts.month, 1);
+    closeIso = closeIsoInMonth(next.year, next.month, billingCycleDay);
+  }
+  return closes;
 }
 
 /** Parts helper for tests / callers that already have year-month. */

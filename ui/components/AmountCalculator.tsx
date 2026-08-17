@@ -490,7 +490,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontFamily: fonts.semibold,
-    fontSize: 25,
+    fontSize: fontSize['4xl'],
     color: colors.textMuted,
     textAlign: 'center',
     width: '100%',
@@ -521,7 +521,7 @@ const styles = StyleSheet.create({
   },
   result: {
     fontFamily: fonts.bold,
-    fontSize: 40,
+    fontSize: fontSize['5xl'],
     color: colors.textPrimary,
     textAlign: 'right',
     width: '100%',
@@ -563,7 +563,7 @@ const styles = StyleSheet.create({
   },
   faceOp: {
     backgroundColor: colors.primarySoft,
-    borderColor: 'rgba(61, 130, 255, 0.4)',
+    borderColor: 'rgba(28, 108, 255, 0.4)',
   },
   faceUtil: {
     backgroundColor: colors.surfaceAlt,

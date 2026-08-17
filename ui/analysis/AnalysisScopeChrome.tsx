@@ -19,6 +19,8 @@ type Props = {
   showCategory?: boolean;
   /** Period-count chip (“4 periods”) — Categories matrix only. */
   showPeriodCount?: boolean;
+  /** Shared grain + ‹ › bar. False on cash-flow calendar. */
+  showPeriodField?: boolean;
 };
 
 export function AnalysisScopeChrome({
@@ -26,6 +28,7 @@ export function AnalysisScopeChrome({
   showFlow,
   showCategory = false,
   showPeriodCount = false,
+  showPeriodField = true,
 }: Props) {
   const { state, data } = analysis;
   const accountOptions = useMemo(
@@ -71,6 +74,7 @@ export function AnalysisScopeChrome({
           : undefined
       }
       showPeriodCount={showPeriodCount}
+      showPeriodField={showPeriodField}
       periodCount={showPeriodCount ? state.periodCount : undefined}
       onPeriodCountChange={
         showPeriodCount ? analysis.setPeriodCount : undefined

@@ -33,6 +33,7 @@ import { CardPaymentReminderProvider } from '@/ui/cards/CardPaymentReminderProvi
 import { stackMotion } from '@/ui/motion';
 import { stackHeaderScreenOptions } from '@/ui/navigation/stackScreenOptions';
 import { OverlayHostProvider } from '@/ui/overlay/OverlayHost';
+import { lockPortrait } from '@/ui/orientation/screenOrientation';
 import { colors, layout } from '@/ui/theme/tokens';
 
 export { ErrorBoundary } from 'expo-router';
@@ -94,6 +95,10 @@ export default function RootLayout() {
       SplashScreen.hideAsync();
     }
   }, [fontsLoaded]);
+
+  useEffect(() => {
+    void lockPortrait();
+  }, []);
 
   if (!fontsLoaded) {
     return null;

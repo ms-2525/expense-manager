@@ -7,7 +7,6 @@ import {
   classifyReportingFlow,
   foldReportingFlowTotals,
   globalListDayDeltaMinor,
-  type ReportingFlow,
 } from '@/domain/money';
 import {
   cashFlowListSignedAmountMinor,
@@ -16,6 +15,24 @@ import {
 
 // Re-export for convenience
 export { todayIsoLocal } from '@/domain/dates';
+
+/** Type-chip values — `all` means do not filter by presentation flow. */
+export const ANALYSIS_FLOWS = [
+  'all',
+  'expense',
+  'investment',
+  'income',
+  'transfer',
+] as const;
+
+/** Expense | Income | Transfer | Investment | All — presentation type chip. */
+export type AnalysisFlow = (typeof ANALYSIS_FLOWS)[number];
+
+export function isAnalysisFlow(
+  value: string | null | undefined,
+): value is AnalysisFlow {
+  return value != null && (ANALYSIS_FLOWS as readonly string[]).includes(value);
+}
 
 export type AnalysisLine = {
   transactionId: string;
@@ -36,6 +53,8 @@ export type AnalysisLine = {
   accountName: string | null;
   accountIcon: string | null;
   accountType: string | null;
+  /** Primary account is archived — grey pill on Analysis lists. */
+  accountArchived: boolean;
   /**
    * Other side of a transfer (inflow when accountId is outflow).
    * Null for income/expense. Used so single-account filters include both
@@ -45,6 +64,8 @@ export type AnalysisLine = {
   counterAccountName: string | null;
   counterAccountIcon: string | null;
   counterAccountType: string | null;
+  /** Transfer inflow account is archived. */
+  counterAccountArchived: boolean;
   categoryId: string | null;
   categoryName: string | null;
   categoryIcon: string | null;
@@ -167,7 +188,7 @@ export function sortAnalysisLinesByAmountDesc(
 }
 
 export type CategoryPeriodLineFilter = {
-  flow: 'expense' | 'income' | 'transfer' | 'investment';
+  flow: AnalysisFlow;
   categoryId: string;
   /** When set, only this subcategory; when null/omitted, whole category. */
   subcategoryId?: string | null;
@@ -240,8 +261,9 @@ export function emptyAnalysisTotals(): AnalysisTotals {
 /** True when line belongs to presentation flow (shared SSOT classifier). */
 export function analysisLineMatchesFlow(
   line: Pick<AnalysisLine, 'type' | 'categoryIsInvestment'>,
-  flow: ReportingFlow,
+  flow: AnalysisFlow,
 ): boolean {
+  if (flow === 'all') return true;
   return (
     classifyReportingFlow(line.type, line.categoryIsInvestment === true) ===
     flow

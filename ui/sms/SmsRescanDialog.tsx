@@ -6,6 +6,7 @@ import { WarningDialog } from '@/ui/components/WarningDialog';
 import { formatSmsLastSyncAt } from '@/ui/sms/formatSmsDisplay';
 import { SmsRescanStatusWord } from '@/ui/sms/SmsRescanStatusWord';
 import {
+  smsDismissedStatusWord,
   smsRescanCalloutSubtitle,
   smsRescanCalloutTitle,
   smsRescanConfirmLabel,
@@ -37,8 +38,8 @@ function RescanBullet({ children }: { children: ReactNode }) {
 
 /**
  * Confirm Soft or Hard refresh — same chrome on SMS Inbox and SMS Helper.
- * Soft: re-parse; Cancelled + already-added stay out.
- * Hard: re-parse; Cancelled return; already-added stay out.
+ * Soft: re-parse; dismissed + already-added stay out.
+ * Hard: re-parse; dismissed SMS will be shown again; already-added stay out.
  *
  * Always mounts `WarningDialog` with `visible` (do not early-return null) so
  * the overlay portal + exit animation stay reliable when opening from Helper.
@@ -93,13 +94,17 @@ export function SmsRescanDialog({
         </RescanBullet>
         {isSoft ? (
           <RescanBullet>
-            <SmsRescanStatusWord visibility="hidden">Cancelled</SmsRescanStatusWord>
-            {' messages stay hidden.'}
+            <SmsRescanStatusWord visibility="hidden">
+              {smsDismissedStatusWord}
+            </SmsRescanStatusWord>
+            {' SMS stay hidden.'}
           </RescanBullet>
         ) : (
           <RescanBullet>
-            <SmsRescanStatusWord visibility="shown">Cancelled</SmsRescanStatusWord>
-            {' messages will appear again.'}
+            <SmsRescanStatusWord visibility="shown">
+              {smsDismissedStatusWord}
+            </SmsRescanStatusWord>
+            {' SMS will be shown again.'}
           </RescanBullet>
         )}
       </View>

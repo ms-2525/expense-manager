@@ -1,5 +1,6 @@
 import {
   CATCH_UP_CANDIDATE_CAP,
+  collectPostedDates,
   listAllCatchUpCandidates,
   listCatchUpCandidatesForTemplate,
   nextDueAfterResolve,
@@ -38,6 +39,21 @@ function baseTemplate(
   };
 }
 
+describe('collectPostedDates', () => {
+  it('adds lastPostedDate when it is missing from occurrence dates', () => {
+    expect(collectPostedDates(['2026-02-05'], '2026-02-01')).toEqual([
+      '2026-02-05',
+      '2026-02-01',
+    ]);
+  });
+
+  it('does not duplicate lastPostedDate already in occurrence dates', () => {
+    expect(collectPostedDates(['2026-02-01'], '2026-02-01')).toEqual([
+      '2026-02-01',
+    ]);
+  });
+});
+
 describe('listCatchUpCandidatesForTemplate', () => {
   it('returns empty for inactive templates', () => {
     const t = baseTemplate({ isActive: false, nextDueDate: '2026-01-01' });
@@ -60,6 +76,22 @@ describe('listCatchUpCandidatesForTemplate', () => {
     expect(c.every((x) => x.templateId === 't1')).toBe(true);
     // Empty/null template time → date-only candidates (catch-up still day-based).
     expect(c.every((x) => x.transactionTime === null)).toBe(true);
+    expect(c.every((x) => x.tagIds.length === 0)).toBe(true);
+  });
+
+  it('copies template tag ids onto each candidate', () => {
+    const t = baseTemplate({
+      startDate: '2026-01-01',
+      nextDueDate: '2026-01-01',
+      monthDay: 1,
+      tagIds: ['tag-home', 'tag-rent'],
+    });
+    const c = listCatchUpCandidatesForTemplate(t, '2026-02-01');
+    expect(c).toHaveLength(2);
+    expect(c.map((x) => x.tagIds)).toEqual([
+      ['tag-home', 'tag-rent'],
+      ['tag-home', 'tag-rent'],
+    ]);
   });
 
   it('stamps template transactionTime on candidates without affecting schedule', () => {
@@ -172,6 +204,18 @@ describe('listCatchUpCandidatesForTemplate', () => {
       '2026-01-03',
     ]);
   });
+
+  it('excludes postedDates so an already-saved occurrence is not re-offered', () => {
+    const t = baseTemplate({
+      startDate: '2026-01-01',
+      nextDueDate: '2026-01-01',
+      monthDay: 1,
+      lastPostedDate: '2026-02-01',
+      postedDates: ['2026-02-01'],
+    });
+    const c = listCatchUpCandidatesForTemplate(t, '2026-02-15');
+    expect(c.map((x) => x.scheduledDate)).toEqual(['2026-01-01']);
+  });
 });
 
 describe('listAllCatchUpCandidates', () => {
@@ -235,5 +279,119 @@ describe('nextDueAfterResolve', () => {
         remainingScheduledDates: [],
       }),
     ).toBeNull();
+  });
+
+  it('after later-first Accept then earlier Accept, pointer is next after latest posted', () => {
+    const t = baseTemplate({
+      startDate: '2026-01-01',
+      nextDueDate: '2026-01-01',
+      monthDay: 1,
+      lastPostedDate: '2026-02-01',
+      postedDates: ['2026-02-01'],
+    });
+    expect(
+      nextDueAfterResolve({
+        template: t,
+        resolvedDate: '2026-01-01',
+        remainingScheduledDates: [],
+      }),
+    ).toBe('2026-03-01');
+  });
+
+  it('ignores stale remaining that still lists an already-posted date', () => {
+    const t = baseTemplate({
+      startDate: '2026-01-01',
+      nextDueDate: '2026-01-01',
+      monthDay: 1,
+      lastPostedDate: '2026-02-01',
+      postedDates: ['2026-02-01'],
+    });
+    expect(
+      nextDueAfterResolve({
+        template: t,
+        resolvedDate: '2026-01-01',
+        remainingScheduledDates: ['2026-02-01'],
+      }),
+    ).toBe('2026-03-01');
+  });
+
+  it('after Accept later then Cancel earlier, pointer is next after latest posted', () => {
+    const t = baseTemplate({
+      startDate: '2026-01-01',
+      nextDueDate: '2026-01-01',
+      monthDay: 1,
+      lastPostedDate: '2026-02-01',
+      postedDates: ['2026-02-01'],
+      skipDates: [],
+    });
+    expect(
+      nextDueAfterResolve({
+        template: t,
+        resolvedDate: '2026-01-01',
+        remainingScheduledDates: [],
+      }),
+    ).toBe('2026-03-01');
+  });
+
+  it('later-first then earlier Accept does not re-list either posted date', () => {
+    const today = '2026-02-15';
+    let t = baseTemplate({
+      startDate: '2026-01-01',
+      nextDueDate: '2026-01-01',
+      monthDay: 1,
+    });
+    expect(
+      nextDueAfterResolve({
+        template: t,
+        resolvedDate: '2026-02-01',
+        remainingScheduledDates: ['2026-01-01'],
+      }),
+    ).toBe('2026-01-01');
+
+    t = {
+      ...t,
+      nextDueDate: '2026-01-01',
+      lastPostedDate: '2026-02-01',
+      postedDates: ['2026-02-01'],
+    };
+    expect(
+      listCatchUpCandidatesForTemplate(t, today).map((x) => x.scheduledDate),
+    ).toEqual(['2026-01-01']);
+
+    expect(
+      nextDueAfterResolve({
+        template: t,
+        resolvedDate: '2026-01-01',
+        remainingScheduledDates: [],
+      }),
+    ).toBe('2026-03-01');
+
+    t = {
+      ...t,
+      nextDueDate: '2026-03-01',
+      lastPostedDate: '2026-02-01',
+      postedDates: ['2026-01-01', '2026-02-01'],
+    };
+    expect(
+      listCatchUpCandidatesForTemplate(t, today).map((x) => x.scheduledDate),
+    ).toEqual([]);
+  });
+
+  it('after Cancel later then Accept earlier, pointer steps past the skipped later date', () => {
+    const t = baseTemplate({
+      startDate: '2026-01-01',
+      nextDueDate: '2026-01-01',
+      monthDay: 1,
+      lastPostedDate: '2026-01-01',
+      postedDates: ['2026-01-01'],
+      skipDates: ['2026-02-01'],
+    });
+    expect(
+      nextDueAfterResolve({
+        template: t,
+        resolvedDate: '2026-01-01',
+        remainingScheduledDates: ['2026-02-01'],
+      }),
+    ).toBe('2026-03-01');
   });
 });

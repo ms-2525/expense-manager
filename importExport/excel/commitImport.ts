@@ -53,6 +53,9 @@ export async function commitImport(
     const counts: ImportTypeCounts = emptyTypeCounts();
 
     await withDbTransaction(db, async () => {
+      const fileDisplayToNewId = new Map<string, string>();
+      const insertedIds: string[] = [];
+
       const profile = await db.getFirstAsync<{
         next_display_txn_seq: number;
       }>(`SELECT next_display_txn_seq FROM user_profile WHERE id = ?`, userId);
@@ -81,6 +84,12 @@ export async function commitImport(
         sortCursor.set(row.transactionDate, nextSort);
 
         const id = newId();
+        if (row.fileDisplayId) {
+          const key = row.fileDisplayId.toUpperCase();
+          if (!fileDisplayToNewId.has(key)) {
+            fileDisplayToNewId.set(key, id);
+          }
+        }
 
         await db.runAsync(
           `INSERT INTO transactions (
@@ -120,6 +129,7 @@ export async function commitImport(
           now,
           now,
         );
+        insertedIds.push(id);
 
         for (const tagId of row.tagIds) {
           await db.runAsync(
@@ -137,6 +147,21 @@ export async function commitImport(
         else counts.transfer += 1;
 
         seq += 1;
+      }
+
+      for (let i = 0; i < rows.length; i += 1) {
+        const row = rows[i]!;
+        if (row.linkedTransactionId || !row.linkedFileDisplayId) continue;
+        const parentId = fileDisplayToNewId.get(
+          row.linkedFileDisplayId.toUpperCase(),
+        );
+        const childId = insertedIds[i];
+        if (!parentId || !childId) continue;
+        await db.runAsync(
+          `UPDATE transactions SET linked_transaction_id = ? WHERE id = ?`,
+          parentId,
+          childId,
+        );
       }
 
       await db.runAsync(

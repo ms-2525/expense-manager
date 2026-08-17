@@ -162,6 +162,25 @@ describe('matchesTransactionSearch', () => {
     expect(matchesTransactionSearch(base(), '', filters())).toBe(true);
   });
 
+  it('hides archived-account rows only when that filter is on', () => {
+    const archived = base({ touchesArchivedAccount: true });
+    expect(matchesTransactionSearch(archived, '', filters())).toBe(true);
+    expect(
+      matchesTransactionSearch(
+        archived,
+        '',
+        filters({ hideArchivedAccounts: true }),
+      ),
+    ).toBe(false);
+    expect(
+      matchesTransactionSearch(
+        base({ touchesArchivedAccount: false }),
+        '',
+        filters({ hideArchivedAccounts: true }),
+      ),
+    ).toBe(true);
+  });
+
   it('filters type / account / category / payee / mode', () => {
     const row = base();
     expect(

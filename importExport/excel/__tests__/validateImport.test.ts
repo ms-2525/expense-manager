@@ -256,6 +256,46 @@ describe('validateImport', () => {
     ).toBe(true);
   });
 
+  it('resolves a single link to a Transaction Id in the same export file', () => {
+    const headers = ['Transaction Id', ...IMPORT_HEADERS];
+    const parent = ['T-000100', ...goodExpenseRow()];
+    const child = ['T-000101', ...goodExpenseRow()];
+    child[child.length - 1] = 'T-000100';
+    const result = validateImport(
+      sheet([parent, child], headers),
+      baseContext({ displayIdToUuid: new Map() }),
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.rows[0]!.fileDisplayId).toBe('T-000100');
+    expect(result.rows[0]!.linkedTransactionId).toBeNull();
+    expect(result.rows[1]!.linkedFileDisplayId).toBe('T-000100');
+    expect(result.rows[1]!.linkedTransactionId).toBeNull();
+  });
+
+  it('prefers an existing device T-id over the same id in this file', () => {
+    const headers = ['Transaction Id', ...IMPORT_HEADERS];
+    const parent = ['T-000001', ...goodExpenseRow()];
+    const child = ['T-000101', ...goodExpenseRow()];
+    child[child.length - 1] = 'T-000001';
+    const result = validateImport(
+      sheet([parent, child], headers),
+      baseContext(),
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.rows[1]!.linkedTransactionId).toBe('uuid-1');
+    expect(result.rows[1]!.linkedFileDisplayId).toBeNull();
+  });
+
+  it('still imports a template without a Transaction Id column', () => {
+    const result = validateImport(sheet([goodExpenseRow()]), baseContext());
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.rows[0]!.fileDisplayId).toBeNull();
+    expect(result.rows[0]!.linkedFileDisplayId).toBeNull();
+  });
+
   it('ignores multiple linked ids (parent export row) without error', () => {
     const row = goodExpenseRow();
     row[15] = 'T-000001, T-000002';

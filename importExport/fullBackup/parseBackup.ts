@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { findBackupIntegrityProblem } from './restoreIntegrity';
 import {
   FULL_BACKUP_FORMAT_VERSION,
   type FullBackupFileV1,
@@ -80,6 +81,10 @@ export function validateBackupForRestore(
       message:
         'This backup was made with a newer app version. Please update the app, then try again.',
     };
+  }
+  const integrity = findBackupIntegrityProblem(file.tables);
+  if (integrity) {
+    return { ok: false, message: integrity };
   }
   return { ok: true };
 }

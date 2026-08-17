@@ -16,6 +16,7 @@ import {
   colors,
   fonts,
   fontSize,
+  moneyFlow,
   radii,
   space,
 } from '@/ui/theme/tokens';
@@ -28,22 +29,21 @@ export type SmsKeywordChipVariant =
   | 'neutral';
 
 /**
- * Chip fills — prototype sms-helper palette.
- * Soft fills are a bit stronger than bare moneyFlow.* so pills read on navy.
+ * Chip fills — same money / action hues as the rest of the app.
  * Exported so read-only date-format chips share the same currency look.
  */
 export const smsKeywordChipPalette = {
   expense: {
-    borderColor: 'rgba(255, 122, 138, 0.45)',
-    backgroundColor: 'rgba(255, 122, 138, 0.16)',
-    textColor: '#ffb0ba',
-    xColor: '#ffb0ba',
+    borderColor: moneyFlow.expense.border,
+    backgroundColor: moneyFlow.expense.soft,
+    textColor: colors.moneyNegative,
+    xColor: colors.moneyNegative,
   },
   income: {
-    borderColor: 'rgba(61, 222, 122, 0.45)',
-    backgroundColor: 'rgba(61, 222, 122, 0.16)',
-    textColor: '#9af0c0',
-    xColor: '#9af0c0',
+    borderColor: moneyFlow.income.border,
+    backgroundColor: moneyFlow.income.soft,
+    textColor: colors.moneyPositive,
+    xColor: colors.moneyPositive,
   },
   skip: {
     borderColor: 'rgba(127, 139, 164, 0.45)',
@@ -402,7 +402,7 @@ const styles = StyleSheet.create({
   addBtn: {
     width: 28,
     height: 28,
-    borderRadius: 9,
+    borderRadius: radii.sm,
     borderWidth: 1,
     borderColor: 'rgba(28, 108, 255, 0.45)',
     backgroundColor: colors.primarySoft,
@@ -427,7 +427,7 @@ const styles = StyleSheet.create({
   resetBtn: {
     width: 28,
     height: 28,
-    borderRadius: 9,
+    borderRadius: radii.sm,
     borderWidth: 1.5,
     borderColor: 'rgba(255, 255, 255, 0.72)',
     backgroundColor: 'rgba(255, 255, 255, 0.06)',

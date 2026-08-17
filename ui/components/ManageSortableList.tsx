@@ -38,6 +38,7 @@ import {
   colors,
   fonts,
   fontSize,
+  iconSize,
   radii,
   space,
   type CardGradientVariant,
@@ -150,7 +151,7 @@ function ManageRowOpenContent({
       <View style={styles.rowBody}>{children}</View>
       <Ionicons
         name="chevron-forward"
-        size={compact ? 16 : 18}
+        size={iconSize.chevron}
         color={colors.textMuted}
       />
     </>

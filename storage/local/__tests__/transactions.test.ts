@@ -103,6 +103,23 @@ function createMemoryDb() {
       created_at: 't',
       updated_at: 't',
     },
+    {
+      id: 'acct-archived',
+      user_id: 'user-1',
+      name: 'Old bank',
+      type: 'Bank',
+      opening_balance_minor: 0,
+      opening_as_of_date: '2026-01-01',
+      credit_limit_minor: null,
+      billing_cycle_day: null,
+      payment_due_day: null,
+      color_hex: null,
+      icon: null,
+      sort_order: 3,
+      is_archived: 1,
+      created_at: 't',
+      updated_at: 't',
+    },
   ];
   const accountTypes: Row[] = [
     { user_id: 'user-1', name: 'Bank', is_credit_card: 0 },
@@ -228,6 +245,7 @@ function createMemoryDb() {
             name: a.name,
             icon: a.icon,
             type: a.type,
+            is_archived: a.is_archived ?? 0,
           })) as T[];
       }
       if (sql.includes('FROM categories') && sql.includes('IN (')) {
@@ -892,6 +910,8 @@ describe('transactions CRUD', () => {
     expect(ledgerB!.lines[0].counterpartyAccountName).toBe(
       ledgerA!.account.name,
     );
+    expect(ledgerA!.lines[0].counterpartyAccountArchived).toBe(false);
+    expect(ledgerB!.lines[0].counterpartyAccountArchived).toBe(false);
   });
 
   it('update keeps display_id', async () => {
@@ -954,13 +974,13 @@ describe('transactions CRUD', () => {
     expect(hits.some((h) => h.id === original.id)).toBe(true);
   });
 
-  it('resolveSearchPoolLimit aligns with TRANSACTION_SEARCH_POOL_LIMIT', () => {
+  it('resolveSearchPoolLimit defaults to the first page and allows a larger window', () => {
     expect(resolveSearchPoolLimit()).toBe(TRANSACTION_SEARCH_POOL_LIMIT);
     expect(resolveSearchPoolLimit(TRANSACTION_SEARCH_POOL_LIMIT)).toBe(
       TRANSACTION_SEARCH_POOL_LIMIT,
     );
     expect(resolveSearchPoolLimit(TRANSACTION_SEARCH_POOL_LIMIT + 100)).toBe(
-      TRANSACTION_SEARCH_POOL_LIMIT,
+      TRANSACTION_SEARCH_POOL_LIMIT + 100,
     );
     expect(resolveSearchPoolLimit(0)).toBe(1);
   });
@@ -997,7 +1017,8 @@ describe('transactions CRUD', () => {
     const accountPool = await listTransactionsForSearch(db, 'user-1', {
       accountId: 'acct-a',
     });
-    expect(accountPool.some((r) => r.id === oldOnA.id)).toBe(true);
+    expect(accountPool.hasMore).toBe(false);
+    expect(accountPool.rows.some((r) => r.id === oldOnA.id)).toBe(true);
   });
 
   it('listTransactionsForSearch global pool honors documented limit (not 200 clamp)', async () => {
@@ -1020,7 +1041,40 @@ describe('transactions CRUD', () => {
     const searchPool = await listTransactionsForSearch(db, 'user-1', {
       limit: TRANSACTION_SEARCH_POOL_LIMIT,
     });
-    expect(searchPool.length).toBe(250);
+    expect(searchPool.rows.length).toBe(250);
+    expect(searchPool.hasMore).toBe(false);
+  });
+
+  it('listTransactionsForSearch global pages past the first window and reports hasMore', async () => {
+    const { db } = createMemoryDb();
+    for (let i = 0; i < 5; i += 1) {
+      await createTransaction(
+        db,
+        'user-1',
+        expenseInput({
+          transactionDate: `2026-03-0${i + 1}`,
+          expenseAmountMinor: 50 + i,
+        }),
+      );
+    }
+    const first = await listTransactionsForSearch(db, 'user-1', {
+      limit: 3,
+    });
+    expect(first.rows).toHaveLength(3);
+    expect(first.hasMore).toBe(true);
+
+    const next = await listTransactionsForSearch(db, 'user-1', {
+      limit: 3,
+      offset: 3,
+    });
+    expect(next.rows).toHaveLength(2);
+    expect(next.hasMore).toBe(false);
+
+    const ids = new Set([
+      ...first.rows.map((r) => r.id),
+      ...next.rows.map((r) => r.id),
+    ]);
+    expect(ids.size).toBe(5);
   });
 
   it('persists isReconciled on update', async () => {
@@ -1512,6 +1566,8 @@ describe('transactions coverage belt (pre-split)', () => {
     expect(enriched[0].payeeName).toBe('Cafe');
     expect(enriched[0].tagNames).toEqual(['Work']);
     expect(enriched[0].accountLabel).toBeTruthy();
+    expect(enriched[0].accountArchived).toBe(false);
+    expect(enriched[0].accountToArchived).toBe(false);
     expect(enriched[0].isLinked).toBe(true);
     expect(enriched[0].hasAttachment).toBe(false);
     expect(enriched[0].amountMinor).toBe(-300);
@@ -1519,6 +1575,13 @@ describe('transactions coverage belt (pre-split)', () => {
     expect(
       await enrichTransactionsAsGlobalRecent(db, 'user-1', []),
     ).toEqual([]);
+
+    const onArchived = await enrichTransactionsAsGlobalRecent(db, 'user-1', [
+      { ...original, outflowAccountId: 'acct-archived' },
+    ]);
+    expect(onArchived[0].accountLabel).toBe('Old bank');
+    expect(onArchived[0].accountArchived).toBe(true);
+    expect(onArchived[0].accountToArchived).toBe(false);
   });
 
   it('listGlobalRecentTransactions supports offset paging', async () => {

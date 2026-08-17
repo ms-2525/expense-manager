@@ -3,10 +3,10 @@
  * (report / account matrix). Route animation: root `stackMotion.push`.
  */
 
-import { useRouter, type Href } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { format } from 'date-fns';
+import { useFocusEffect, useRouter, type Href } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   ScrollView,
   StyleSheet,
   View,
@@ -16,9 +16,11 @@ import {
   analysisDateOnly,
   analysisLineCashflowMinor,
   filterAnalysisLinesForCategoryPeriod,
+  filterCalendarLinesForSummary,
   lineTouchesAccount,
   sortAnalysisLinesByAmountDesc,
   type AnalysisLine,
+  type CalendarSummaryKey,
 } from '@/domain/analysis';
 import { pad2 } from '@/domain/dates';
 import { AnalysisCategoriesReport } from '@/ui/analysis/AnalysisCategoriesReport';
@@ -35,9 +37,12 @@ import {
   analysisScopeChromeFlags,
   type AnalysisReportId,
 } from '@/ui/analysis/analysisReports';
+import { calendarTransactionSheetHost } from '@/ui/analysis/calendarSheetHost';
 import type { useAnalysis } from '@/ui/analysis/useAnalysis';
-import { EmptyState } from '@/ui/components/EmptyState';
+import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { Screen } from '@/ui/components/Screen';
+import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
+import { useReopenSheetAfterManageGear } from '@/ui/hooks/useReopenSheetAfterManageGear';
 import type { Account } from '@/storage/local';
 import { colors } from '@/ui/theme/tokens';
 
@@ -85,10 +90,33 @@ export function AnalysisStackScreen({
         title,
         titleDateIso: opts?.titleDateIso ?? null,
         subtitle,
-        transactions: sortAnalysisLinesByAmountDesc(matchingLines).slice(0, 40),
+        transactions: sortAnalysisLinesByAmountDesc(matchingLines),
       });
     },
     [],
+  );
+
+  const closeSheet = useCallback(() => {
+    setSheet((s) => ({ ...s, visible: false }));
+  }, []);
+
+  const reopenSheet = useCallback(() => {
+    setSheet((s) => ({ ...s, visible: true }));
+  }, []);
+
+  const [calendarLandscape, setCalendarLandscape] = useState(false);
+  const restoreLandscapeRef = useRef(false);
+  const { pressSheetGear } = useReopenSheetAfterManageGear(
+    reopenSheet,
+    closeSheet,
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!restoreLandscapeRef.current) return;
+      restoreLandscapeRef.current = false;
+      setCalendarLandscape(true);
+    }, []),
   );
 
   const openTransaction = useCallback(
@@ -96,6 +124,22 @@ export function AnalysisStackScreen({
       router.push(`/transactions/${transactionId}` as Href);
     },
     [router],
+  );
+
+  const openHostedTransaction = useCallback(
+    (transactionId: string) => {
+      restoreLandscapeRef.current = true;
+      pressSheetGear(() => {
+        setCalendarLandscape(false);
+        router.push(`/transactions/${transactionId}` as Href);
+      });
+    },
+    [pressSheetGear, router],
+  );
+
+  const sheetHost = calendarTransactionSheetHost(
+    calendarLandscape,
+    sheet.visible,
   );
 
   const handleCellPress = useCallback(
@@ -157,6 +201,42 @@ export function AnalysisStackScreen({
     ],
   );
 
+  const handleSummaryPress = useCallback(
+    (key: CalendarSummaryKey) => {
+      const matching = filterCalendarLinesForSummary(analysis.calendarLines, {
+        year: state.calYear,
+        month: state.calMonth,
+        accountId: state.accountId,
+        key,
+      });
+      const titles: Record<CalendarSummaryKey, string> = {
+        income: 'Income',
+        expense: 'Expense',
+        investment: 'Investment',
+        inflow: 'Inflow',
+        outflow: 'Outflow',
+        net: 'Net',
+      };
+      const monthLabel = format(
+        new Date(state.calYear, state.calMonth - 1, 1),
+        'MMMM yyyy',
+      );
+      openSheet(
+        titles[key],
+        `${monthLabel} · ${state.accountName}`,
+        matching,
+      );
+    },
+    [
+      analysis.calendarLines,
+      state.calYear,
+      state.calMonth,
+      state.accountId,
+      state.accountName,
+      openSheet,
+    ],
+  );
+
   const openAccount = useCallback(
     (account: Account) => {
       router.push(
@@ -171,13 +251,11 @@ export function AnalysisStackScreen({
     [router, state],
   );
 
-  const chromeFlags = analysisScopeChromeFlags(variant, reportId);
-
   if (data.loading) {
     return (
       <Screen edges={['left', 'right', 'bottom']}>
         <View style={styles.centered}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <LoadingSpinner />
         </View>
       </Screen>
     );
@@ -187,26 +265,30 @@ export function AnalysisStackScreen({
     return (
       <Screen edges={['left', 'right', 'bottom']}>
         <View style={styles.centered}>
-          <EmptyState
-            icon="alert-circle-outline"
+          <LoadErrorState
             title="Could not load analysis data"
             body={data.error}
-            actionLabel="Try again"
-            onAction={() => void analysis.reload()}
+            onRetry={() => void analysis.reload()}
           />
         </View>
       </Screen>
     );
   }
 
+  const chromeFlags = analysisScopeChromeFlags(variant, reportId);
+  const renderScopeChrome = () => (
+    <AnalysisScopeChrome
+      analysis={analysis}
+      showFlow={chromeFlags.showFlow}
+      showCategory={chromeFlags.showCategory}
+      showPeriodCount={chromeFlags.showPeriodCount}
+      showPeriodField={chromeFlags.showPeriodField}
+    />
+  );
+
   return (
     <Screen edges={['left', 'right', 'bottom']}>
-      <AnalysisScopeChrome
-        analysis={analysis}
-        showFlow={chromeFlags.showFlow}
-        showCategory={chromeFlags.showCategory}
-        showPeriodCount={chromeFlags.showPeriodCount}
-      />
+      {renderScopeChrome()}
 
       <ScrollView
         style={styles.flex}
@@ -229,12 +311,38 @@ export function AnalysisStackScreen({
             onOpenTransaction={openTransaction}
             onCellPress={handleCellPress}
             onDayPress={handleDayPress}
+            onCalendarSummaryPress={handleSummaryPress}
+            calendarScopeChrome={
+              reportId === 'cashflow' ? renderScopeChrome() : undefined
+            }
+            calendarLandscape={calendarLandscape}
+            onCalendarLandscapeChange={setCalendarLandscape}
+            calendarLandscapePanel={
+              sheetHost === 'hosted' ? (
+                <AnalysisTransactionSheet
+                  hosted
+                  visible
+                  title={sheet.title}
+                  titleDateIso={sheet.titleDateIso}
+                  subtitle={sheet.subtitle}
+                  currencySymbol={data.currencySymbol}
+                  amountDisplayFormat={data.amountDisplayFormat}
+                  dateDisplayFormat={data.dateDisplayFormat}
+                  transactions={sheet.transactions}
+                  accountFilterId={state.accountId}
+                  onClose={closeSheet}
+                  onReopen={reopenSheet}
+                  onPressTransaction={openHostedTransaction}
+                />
+              ) : undefined
+            }
+            onCalendarLandscapePanelDismiss={closeSheet}
           />
         ) : null}
       </ScrollView>
 
       <AnalysisTransactionSheet
-        visible={sheet.visible}
+        visible={sheetHost === 'modal'}
         title={sheet.title}
         titleDateIso={sheet.titleDateIso}
         subtitle={sheet.subtitle}
@@ -243,7 +351,8 @@ export function AnalysisStackScreen({
         dateDisplayFormat={data.dateDisplayFormat}
         transactions={sheet.transactions}
         accountFilterId={state.accountId}
-        onClose={() => setSheet((s) => ({ ...s, visible: false }))}
+        onClose={closeSheet}
+        onReopen={reopenSheet}
         onPressTransaction={openTransaction}
       />
     </Screen>

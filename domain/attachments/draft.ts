@@ -21,6 +21,11 @@ export type AttachmentDraftItem = {
   origin: AttachmentDraftOrigin;
   /** Edit: remove on Save. New items use remove-from-draft instead. */
   pendingRemove: boolean;
+  /**
+   * Disk bytes. false = linked record, file gone (books-only restore).
+   * Omit or true = present. New picks omit the flag.
+   */
+  bytesPresent?: boolean;
 };
 
 /** Items that still count toward caps / will remain after Save. */

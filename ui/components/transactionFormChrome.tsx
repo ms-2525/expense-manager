@@ -141,7 +141,7 @@ function HeroIconValue({
       {dropdown ? (
         <Ionicons
           name="chevron-down"
-          size={18}
+          size={iconSize.chevron}
           color={colors.textMuted}
           style={styles.rowChevron}
         />

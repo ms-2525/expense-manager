@@ -12,7 +12,11 @@ import {
   DEFAULT_DATE_DISPLAY_FORMAT,
   DEFAULT_TIME_DISPLAY_FORMAT,
 } from '@/domain/dates';
-import { formatSignedMoneyMinor } from '@/domain/money';
+import {
+  DEFAULT_AMOUNT_DISPLAY_FORMAT,
+  formatSignedMoneyMinor,
+  type AmountDisplayFormat,
+} from '@/domain/money';
 import {
   ANDROID_TRAY_NOTIFICATION_COLOR,
   ensureAndroidTrayNotificationPresentation,
@@ -66,6 +70,7 @@ export function buildSmsNotificationContent(
   currencySymbol: string,
   dateDisplayFormat: DateDisplayFormat = DEFAULT_DATE_DISPLAY_FORMAT,
   timeDisplayFormat: TimeDisplayFormat = DEFAULT_TIME_DISPLAY_FORMAT,
+  amountDisplayFormat: AmountDisplayFormat = DEFAULT_AMOUNT_DISPLAY_FORMAT,
 ): { title: string; body: string } {
   const amount =
     candidate.amountMinor != null
@@ -74,6 +79,7 @@ export function buildSmsNotificationContent(
             ? candidate.amountMinor
             : -candidate.amountMinor,
           currencySymbol,
+          amountDisplayFormat,
         ).text
       : 'Amount unknown';
   const account = accountLabelForHome(candidate.accountMatch, accounts);
@@ -112,6 +118,7 @@ export async function showSmsCandidateNotification(
   currencySymbol: string,
   dateDisplayFormat: DateDisplayFormat = DEFAULT_DATE_DISPLAY_FORMAT,
   timeDisplayFormat: TimeDisplayFormat = DEFAULT_TIME_DISPLAY_FORMAT,
+  amountDisplayFormat: AmountDisplayFormat = DEFAULT_AMOUNT_DISPLAY_FORMAT,
 ): Promise<boolean> {
   if (Platform.OS !== 'android' || candidate.amountMinor == null) return false;
 
@@ -146,6 +153,7 @@ export async function showSmsCandidateNotification(
       currencySymbol,
       dateDisplayFormat,
       timeDisplayFormat,
+      amountDisplayFormat,
     );
     await Notifications.scheduleNotificationAsync({
       identifier: smsNotificationIdentifier(fingerprintKey),
@@ -170,19 +178,86 @@ export async function showSmsCandidateNotification(
   }
 }
 
+const handledTapIds = new Set<string>();
+
 /** Test / dev only — clears session dedupe. */
 export function __resetSmsNotificationDedupeForTests(): void {
   notifiedFingerprints.clear();
   notifiedBodyKeys.clear();
+  handledTapIds.clear();
+}
+
+type NotificationTapResponse = {
+  notification?: {
+    request?: {
+      identifier?: string;
+      content?: { data?: Record<string, unknown> | null };
+    };
+  };
+} | null;
+
+/**
+ * SMS id from a tray tap. Prefer payload; fall back to our stable identifier
+ * (`sms-candidate:{fingerprint}`) when extras are missing.
+ */
+export function smsFingerprintFromNotificationResponse(
+  response: NotificationTapResponse,
+): string | null {
+  const data = response?.notification?.request?.content?.data;
+  const fromData = data?.smsFingerprint;
+  if (typeof fromData === 'string' && fromData.length > 0) {
+    return fromData;
+  }
+  const identifier = response?.notification?.request?.identifier;
+  if (
+    typeof identifier === 'string' &&
+    identifier.startsWith('sms-candidate:')
+  ) {
+    const fromId = identifier.slice('sms-candidate:'.length);
+    if (fromId.length > 0) return fromId;
+  }
+  return null;
+}
+
+function takeUnseenSmsFingerprint(
+  response: NotificationTapResponse,
+): string | null {
+  const fp = smsFingerprintFromNotificationResponse(response);
+  if (!fp) return null;
+  const id =
+    response?.notification?.request?.identifier ?? `sms-fingerprint:${fp}`;
+  if (handledTapIds.has(id)) return null;
+  handledTapIds.add(id);
+  return fp;
+}
+
+function clearHandledSmsTap(): void {
+  Notifications.clearLastNotificationResponse();
 }
 
 export function addSmsNotificationResponseListener(
   onFingerprint: (fingerprint: string) => void,
 ): Notifications.EventSubscription {
   return Notifications.addNotificationResponseReceivedListener((response) => {
-    const fp = response.notification.request.content.data?.smsFingerprint;
-    if (typeof fp === 'string' && fp.length > 0) {
-      onFingerprint(fp);
-    }
+    const fp = takeUnseenSmsFingerprint(response);
+    if (!fp) return;
+    onFingerprint(fp);
+    clearHandledSmsTap();
   });
+}
+
+/**
+ * Tap that launched the process is not delivered to the live listener.
+ * Same pattern as `consumeColdStartCardPaymentReminderTap`.
+ */
+export async function consumeColdStartSmsNotificationTap(
+  onFingerprint: (fingerprint: string) => void,
+): Promise<void> {
+  if (Platform.OS !== 'android') return;
+  const last = await Notifications.getLastNotificationResponseAsync();
+  const fp = smsFingerprintFromNotificationResponse(last);
+  if (!fp) return;
+  const unseen = takeUnseenSmsFingerprint(last);
+  if (unseen) onFingerprint(unseen);
+  clearHandledSmsTap();
 }

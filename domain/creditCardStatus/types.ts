@@ -59,6 +59,10 @@ export type HubLastStatus = {
 export type HubLastStatement = {
   periodStartIso: string;
   periodEndIso: string;
+  statementDateIso: string;
+  /** Calendar days from today to last statement close. Negative = past. */
+  statementDays: number;
+  dueDateIso: string;
   dueMinor: number;
   paidMinor: number;
   pendingMinor: number;

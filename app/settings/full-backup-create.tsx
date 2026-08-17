@@ -6,13 +6,17 @@ import * as Sharing from 'expo-sharing';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import {
-  ActivityIndicator,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 
+import {
+  countPresentAttachmentFiles,
+  exportAndSharePresentAttachments,
+  shouldOfferCreateAttachmentsZip,
+} from '@/importExport/attachments';
 import {
   buildBackupFileName,
   buildBackupSummary,
@@ -24,12 +28,19 @@ import {
 } from '@/importExport/fullBackup';
 import { openAppDatabase } from '@/storage/local';
 import { useDataMode } from '@/storage/mode/DataModeContext';
+import {
+  fullBackupCreateLoadErrorMessage,
+  fullBackupCreatePaint,
+} from '@/ui/backup/fullBackupCreatePaint';
 import { Button } from '@/ui/components/Button';
 import {
   AttachmentsZipTip,
   FullBackupSummaryTables,
 } from '@/ui/components/FullBackupSummaryTables';
+import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { Screen } from '@/ui/components/Screen';
+import { WarningDialog } from '@/ui/components/WarningDialog';
+import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
 import {
   colors,
@@ -45,26 +56,32 @@ export default function FullBackupCreateScreen() {
   const { showError, showNotice, noticeDialog } = useNoticeDialog();
   const [loading, setLoading] = useState(true);
   const [sharing, setSharing] = useState(false);
+  const [zipSharing, setZipSharing] = useState(false);
+  const [offerZip, setOfferZip] = useState(false);
   const [counts, setCounts] = useState<FullBackupCounts | null>(null);
   const [fileName, setFileName] = useState(buildBackupFileName());
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!userId) {
+      setLoadError('Profile not ready. Restart the app and try again.');
       setLoading(false);
       return;
     }
     setLoading(true);
+    setLoadError(null);
     try {
       const db = await openAppDatabase();
       const summary = await buildBackupSummary(db, userId);
       setCounts(summary);
       setFileName(buildBackupFileName());
     } catch (e) {
-      showError('Could not load backup summary', e, 'Please try again.');
+      setCounts(null);
+      setLoadError(fullBackupCreateLoadErrorMessage(e));
     } finally {
       setLoading(false);
     }
-  }, [userId, showError]);
+  }, [userId]);
 
   useFocusEffect(
     useCallback(() => {
@@ -85,16 +102,25 @@ export default function FullBackupCreateScreen() {
       await writeBackupFile(uri, stringifyBackup(file));
       const canShare = await Sharing.isAvailableAsync();
       if (!canShare) {
-        showNotice(
-          'Backup ready',
-          `File written as ${name}, but sharing is not available on this device.`,
-        );
-        return;
+        const present = await countPresentAttachmentFiles(db, userId);
+        if (shouldOfferCreateAttachmentsZip(present)) {
+          setOfferZip(true);
+        } else {
+          showNotice(
+            'Backup ready',
+            `File written as ${name}, but sharing is not available on this device.`,
+          );
+        }
+      } else {
+        await Sharing.shareAsync(uri, {
+          mimeType: 'application/json',
+          dialogTitle: 'Share full backup',
+        });
+        const present = await countPresentAttachmentFiles(db, userId);
+        if (shouldOfferCreateAttachmentsZip(present)) {
+          setOfferZip(true);
+        }
       }
-      await Sharing.shareAsync(uri, {
-        mimeType: 'application/json',
-        dialogTitle: 'Share full backup',
-      });
     } catch (e) {
       showError('Backup failed', e, 'Could not create the backup file.');
     } finally {
@@ -102,11 +128,59 @@ export default function FullBackupCreateScreen() {
     }
   }, [userId, sharing, showError, showNotice]);
 
-  if (loading || !counts) {
+  const onShareAttachmentsZip = useCallback(async () => {
+    if (!userId || zipSharing) return;
+    setZipSharing(true);
+    try {
+      const db = await openAppDatabase();
+      const result = await exportAndSharePresentAttachments(db, userId);
+      setOfferZip(false);
+      if (result.status === 'empty') {
+        showNotice(
+          'Nothing to back up',
+          'No attachment files are present on this device.',
+        );
+        return;
+      }
+      if (result.status === 'saved') {
+        showNotice('Attachments zip ready', 'Zip written to app cache.');
+      }
+    } catch (e) {
+      showError(
+        'Attachments zip failed',
+        e,
+        'The books backup is still saved. You can try the zip later from Attachments.',
+      );
+    } finally {
+      setZipSharing(false);
+    }
+  }, [userId, zipSharing, showError, showNotice]);
+
+  const paint = fullBackupCreatePaint({
+    loading,
+    error: loadError,
+    hasCounts: counts != null,
+  });
+
+  if (paint === 'loading') {
     return (
       <Screen edges={['bottom', 'left', 'right']}>
         <View style={styles.centered}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <LoadingSpinner />
+        </View>
+      </Screen>
+    );
+  }
+
+  if (paint === 'error' || !counts) {
+    return (
+      <Screen edges={['bottom', 'left', 'right']}>
+        <View style={styles.centered}>
+          <LoadErrorState
+            title="Could not load backup summary"
+            body={loadError ?? 'Could not load backup summary.'}
+            onRetry={() => void load()}
+          />
         </View>
       </Screen>
     );
@@ -127,17 +201,32 @@ export default function FullBackupCreateScreen() {
           label={sharing ? 'Building…' : 'Create & share'}
           variant="primary"
           loading={sharing}
-          disabled={sharing}
+          disabled={sharing || zipSharing}
           onPress={() => void onShare()}
         />
         <Button
           label="Cancel"
           variant="secondary"
-          disabled={sharing}
+          disabled={sharing || zipSharing}
           onPress={() => router.back()}
           style={styles.footerSecondary}
         />
       </View>
+      <WarningDialog
+        visible={offerZip}
+        tone="warning"
+        title="Also save the photos?"
+        message="The books file is records only. This zip is the receipt photos on this phone."
+        footnote="Not now keeps the books backup you already saved. You can still make the zip later from Backup & Restore → Attachments."
+        cancelLabel="Not now"
+        confirmLabel="Share attachments zip"
+        loading={zipSharing}
+        onCancel={() => {
+          if (zipSharing) return;
+          setOfferZip(false);
+        }}
+        onConfirm={() => void onShareAttachmentsZip()}
+      />
       {noticeDialog}
     </Screen>
   );

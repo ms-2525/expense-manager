@@ -2,23 +2,20 @@
  * Backup attachments — export present file bytes as .zip and share.
  */
 
-import * as Sharing from 'expo-sharing';
 import { useCallback, useEffect, useState } from 'react';
 import {
-  ActivityIndicator,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 
+import { formatAttachmentBytes } from '@/domain/attachments';
 import {
-  attachmentsZipCacheUri,
-  exportAttachmentsZip,
+  exportAndSharePresentAttachments,
+  listPresentAttachmentExportEntries,
 } from '@/importExport/attachments';
 import {
-  absoluteAttachmentUri,
-  attachmentBytesExist,
   listAllAccountNoteAttachments,
   listAllAttachments,
   openAppDatabase,
@@ -27,6 +24,7 @@ import { useDataMode } from '@/storage/mode/DataModeContext';
 import { AppPressable } from '@/ui/components/AppPressable';
 import { FieldLabel } from '@/ui/components/FieldLabel';
 import { Screen } from '@/ui/components/Screen';
+import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
 import {
   colors,
@@ -52,17 +50,12 @@ export default function AttachmentsBackupScreen() {
       listAllAccountNoteAttachments(db, userId),
     ]);
     const rows = [...txnRows, ...noteRows];
-    let present = 0;
-    let bytes = 0;
-    for (const row of rows) {
-      if (await attachmentBytesExist(row.storageKey)) {
-        present += 1;
-        bytes += row.byteSize;
-      }
-    }
+    const presentEntries = await listPresentAttachmentExportEntries(db, userId);
     setCount(rows.length);
-    setPresentCount(present);
-    setTotalBytes(bytes);
+    setPresentCount(presentEntries.length);
+    setTotalBytes(
+      presentEntries.reduce((sum, entry) => sum + entry.byteSize, 0),
+    );
   }, [userId]);
 
   useEffect(() => {
@@ -74,42 +67,17 @@ export default function AttachmentsBackupScreen() {
     setBusy(true);
     try {
       const db = await openAppDatabase();
-      const [txnRows, noteRows] = await Promise.all([
-        listAllAttachments(db, userId),
-        listAllAccountNoteAttachments(db, userId),
-      ]);
-      const rows = [...txnRows, ...noteRows];
-      const entries = [];
-      for (const row of rows) {
-        if (!(await attachmentBytesExist(row.storageKey))) continue;
-        entries.push({
-          attachmentId: row.id,
-          originalFilename: row.originalFilename,
-          contentType: row.contentType,
-          byteSize: row.byteSize,
-          fileUri: absoluteAttachmentUri(row.storageKey),
-        });
-      }
-      if (entries.length === 0) {
+      const result = await exportAndSharePresentAttachments(db, userId);
+      if (result.status === 'empty') {
         showNotice(
           'Nothing to back up',
           'No attachment files are present on this device.',
         );
         return;
       }
-      const destUri = attachmentsZipCacheUri(
-        `attachments_backup_${Date.now()}.zip`,
-      );
-      await exportAttachmentsZip(entries, destUri);
-      const canShare = await Sharing.isAvailableAsync();
-      if (!canShare) {
+      if (result.status === 'saved') {
         showNotice('Backup saved', 'Zip written to app cache.');
-        return;
       }
-      await Sharing.shareAsync(destUri, {
-        mimeType: 'application/zip',
-        dialogTitle: 'Backup attachments',
-      });
     } catch (e) {
       showError('Backup failed', e, 'Could not create attachments zip.');
     } finally {
@@ -128,7 +96,7 @@ export default function AttachmentsBackupScreen() {
           </View>
           <View style={styles.card}>
             <FieldLabel label="Present size" />
-            <Text style={styles.stat}>{formatBytes(totalBytes)}</Text>
+            <Text style={styles.stat}>{formatAttachmentBytes(totalBytes)}</Text>
             <Text style={styles.sub}>Format: .zip</Text>
           </View>
         </View>
@@ -141,7 +109,7 @@ export default function AttachmentsBackupScreen() {
           style={[styles.btn, busy && styles.btnDisabled]}
         >
           {busy ? (
-            <ActivityIndicator color={colors.primary} />
+            <LoadingSpinner />
           ) : (
             <Text style={styles.btnLabel}>Backup & share</Text>
           )}
@@ -150,12 +118,6 @@ export default function AttachmentsBackupScreen() {
       {noticeDialog}
     </Screen>
   );
-}
-
-function formatBytes(n: number): string {
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 const styles = StyleSheet.create({

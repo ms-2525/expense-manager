@@ -2,7 +2,7 @@
  * Analysis scope chrome — period field (Home geometry) + search-style filter chips.
  *
  * Filters are compact pills (not 52px dropdowns):
- *   [All accounts] [Expense] [All categories] [4 periods]
+ *   [All accounts] [All] [All categories] [4 periods]
  * Tap a chip → SelectField sheet (same picker as forms / search filters).
  */
 
@@ -23,6 +23,8 @@ import {
   DEFAULT_ANALYSIS_PERIOD_COUNT,
   formatGrainLabel,
   formatPeriodCountLabel,
+  isAnalysisFlow,
+  type AnalysisFlow,
   type AnalysisGrain,
 } from '@/domain/analysis';
 import {
@@ -79,9 +81,14 @@ const CHIP_TONES: Record<
   },
 };
 
-function flowChipTone(
-  flow: 'expense' | 'income' | 'transfer' | 'investment',
-): ChipTone {
+function flowChipTone(flow: AnalysisFlow): ChipTone {
+  if (flow === 'all') {
+    return {
+      solid: colors.primaryBright,
+      soft: colors.primarySoft,
+      border: 'rgba(61, 139, 255, 0.55)',
+    };
+  }
   if (flow === 'income') {
     return {
       solid: moneyFlow.income.solid,
@@ -110,19 +117,7 @@ function flowChipTone(
   };
 }
 
-function flowChipLabel(
-  flow: 'expense' | 'income' | 'transfer' | 'investment',
-): string {
-  if (flow === 'income') return 'Income';
-  if (flow === 'transfer') return 'Transfer';
-  if (flow === 'investment') return 'Investment';
-  return 'Expense';
-}
-
-function toneForChip(
-  key: ChipSheetKey,
-  flow: 'expense' | 'income' | 'transfer' | 'investment',
-): ChipTone {
+function toneForChip(key: ChipSheetKey, flow: AnalysisFlow): ChipTone {
   if (key === 'flow') return flowChipTone(flow);
   return CHIP_TONES[key];
 }
@@ -135,12 +130,22 @@ const GRAIN_HINTS: Record<AnalysisGrain, string> = {
   year: 'From your FY start month',
 };
 
-const FLOW_OPTIONS = [
+/**
+ * Keep this list here (do not map a new import at module load).
+ * Metro HMR leaves newly added named exports undefined and crashes the tab.
+ * Order must match `ANALYSIS_FLOWS` in `domain/analysis/lines.ts`.
+ */
+const FLOW_OPTIONS: readonly { value: AnalysisFlow; label: string }[] = [
+  { value: 'all', label: 'All' },
   { value: 'expense', label: 'Expense' },
   { value: 'investment', label: 'Investment' },
   { value: 'income', label: 'Income' },
   { value: 'transfer', label: 'Transfer' },
-] as const;
+];
+
+function flowChipLabel(flow: AnalysisFlow): string {
+  return FLOW_OPTIONS.find((o) => o.value === flow)?.label ?? 'Expense';
+}
 
 const PERIOD_COUNT_OPTIONS = Array.from(
   { length: ANALYSIS_PERIOD_COUNT_MAX - ANALYSIS_PERIOD_COUNT_MIN + 1 },
@@ -169,7 +174,7 @@ type AnalysisChromeProps = {
   accountName: string;
   /** Includes “All accounts” plus accounts (optionally type-grouped). */
   accountOptions: SelectOption[];
-  flow: 'expense' | 'income' | 'transfer' | 'investment';
+  flow: AnalysisFlow;
   showFlow: boolean;
   /** Category chip — Categories matrix + cash-flow calendar only. */
   showCategory?: boolean;
@@ -178,6 +183,11 @@ type AnalysisChromeProps = {
   onCategoryChange?: (categoryId: string | null) => void;
   /** Period-count chip — Categories matrix only (“4 periods”). Hidden in custom. */
   showPeriodCount?: boolean;
+  /**
+   * Shared grain + ‹ › period bar. False on cash-flow calendar (month nav
+   * below is the period control). Default true.
+   */
+  showPeriodField?: boolean;
   periodCount?: number;
   onPeriodCountChange?: (n: number) => void;
   /** Newest period label (e.g. "Aug 26") — centre of the period field. */
@@ -190,7 +200,7 @@ type AnalysisChromeProps = {
   onGrainChange: (g: AnalysisGrain) => void;
   onCustomRange: (startIso: string, endIso: string) => void;
   onAccountChange: (name: string) => void;
-  onFlowChange: (f: 'expense' | 'income' | 'transfer' | 'investment') => void;
+  onFlowChange: (f: AnalysisFlow) => void;
   /** +1 = further into the past; −1 = toward present. */
   onStepPeriod: (dir: 1 | -1) => void;
   onResetPeriod: () => void;
@@ -220,6 +230,7 @@ export function AnalysisChrome({
   categoryId = null,
   onCategoryChange,
   showPeriodCount = false,
+  showPeriodField = true,
   periodCount = DEFAULT_ANALYSIS_PERIOD_COUNT,
   onPeriodCountChange,
   newestPeriodLabel,
@@ -281,7 +292,7 @@ export function AnalysisChrome({
       list.push({
         key: 'flow',
         label: flowChipLabel(flow),
-        active: true,
+        active: flow !== 'all',
         accessibilityLabel: `Type: ${flowChipLabel(flow)}. Tap to change`,
       });
     }
@@ -350,6 +361,7 @@ export function AnalysisChrome({
     <>
       <View style={styles.wrap} collapsable={false}>
         {/* Period — same shell geometry as HomePeriodControl */}
+        {showPeriodField ? (
         <View collapsable={false} style={styles.fieldShell}>
           {canStepBack ? (
             <AppPressable
@@ -420,8 +432,9 @@ export function AnalysisChrome({
             <View style={styles.stepPress} pointerEvents="none" />
           )}
         </View>
+        ) : null}
 
-        {periodOffset !== 0 ? (
+        {showPeriodField && periodOffset !== 0 ? (
           <AppPressable
             accessibilityRole="button"
             accessibilityLabel={`Jump to current period. Window: ${windowRangeLabel}`}
@@ -497,14 +510,7 @@ export function AnalysisChrome({
           options={[...FLOW_OPTIONS]}
           value={flow}
           onChange={(v) => {
-            if (
-              v === 'expense' ||
-              v === 'income' ||
-              v === 'transfer' ||
-              v === 'investment'
-            ) {
-              onFlowChange(v);
-            }
+            if (isAnalysisFlow(v)) onFlowChange(v);
           }}
           sheetTitle="Transaction type"
           searchThreshold={99}

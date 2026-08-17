@@ -3,7 +3,7 @@
  * Draft edits until Apply; Cancel discards; Clear all + per-section ✕.
  */
 
-import { Feather, Ionicons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { AppPressable } from '@/ui/components/AppPressable';
@@ -29,6 +29,7 @@ import { AmountField } from '@/ui/components/AmountField';
 import { Button } from '@/ui/components/Button';
 import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
 import { DateField } from '@/ui/components/DateField';
+import { Toggle } from '@/ui/components/Toggle';
 import {
   TRANSACTION_SOURCE_ICON_SIZE,
   transactionSourceIcon,
@@ -45,6 +46,7 @@ import {
   colors,
   fonts,
   fontSize,
+  iconSize,
   layout,
   radii,
   space,
@@ -109,7 +111,7 @@ function SectionTitle({
           hitSlop={8}
           style={styles.sectionClear}
         >
-          <Ionicons name="close-circle" size={18} color={colors.textMuted} />
+          <Ionicons name="close-circle" size={iconSize.close} color={colors.textMuted} />
         </AppPressable>
       ) : null}
     </View>
@@ -169,12 +171,6 @@ function SourceChip({
     >
       {status === 'manual' ? (
         <Text style={[styles.sourceManual, { color }]}>M</Text>
-      ) : icon?.library === 'feather' ? (
-        <Feather
-          name={icon.name}
-          size={TRANSACTION_SOURCE_ICON_SIZE}
-          color={color}
-        />
       ) : icon ? (
         <Ionicons
           name={icon.name}
@@ -319,6 +315,22 @@ export function TransactionFilterSheet({
       motionVariant="sheet"
       cardStyle={styles.card}
       bodyStyle={styles.body}
+      footer={
+        <View style={styles.footer}>
+          <Button
+            label="Cancel"
+            variant="warning"
+            onPress={onDismiss}
+            style={styles.footerBtn}
+          />
+          <Button
+            label="Apply"
+            variant="success"
+            onPress={handleApply}
+            style={styles.footerBtn}
+          />
+        </View>
+      }
     >
       <View style={styles.header}>
         <Text style={styles.title}>Filters</Text>
@@ -398,6 +410,21 @@ export function TransactionFilterSheet({
         {accounts.length === 0 ? (
           <Text style={styles.hint}>No accounts</Text>
         ) : null}
+      </View>
+
+      <View style={styles.archiveToggleRow}>
+        <View style={styles.archiveToggleCopy}>
+          <Text style={styles.archiveToggleTitle}>Hide archived accounts</Text>
+          <Text style={styles.archiveToggleHint}>
+            History includes them unless this is on
+          </Text>
+        </View>
+        <Toggle
+          value={draft.hideArchivedAccounts}
+          onValueChange={(hideArchivedAccounts) =>
+            patch({ hideArchivedAccounts })
+          }
+        />
       </View>
 
       <SectionTitle
@@ -604,22 +631,6 @@ export function TransactionFilterSheet({
           />
         ))}
       </View>
-
-      {/* Same soft Cancel · Apply row as MasterEditorModal / HomePeriodControl */}
-      <View style={styles.footer}>
-        <Button
-          label="Cancel"
-          variant="warning"
-          onPress={onDismiss}
-          style={styles.footerBtn}
-        />
-        <Button
-          label="Apply"
-          variant="success"
-          onPress={handleApply}
-          style={styles.footerBtn}
-        />
-      </View>
     </CenteredOverlay>
 
     {/* One calculator for Min/Max — same host pattern as AccountForm. */}
@@ -736,6 +747,25 @@ const styles = StyleSheet.create({
     color: colors.primaryBright,
     fontFamily: fonts.semibold,
   },
+  archiveToggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[12],
+    marginTop: space[12],
+    marginBottom: space[8],
+  },
+  archiveToggleCopy: { flex: 1 },
+  archiveToggleTitle: {
+    fontFamily: fonts.semibold,
+    fontSize: fontSize.sm,
+    color: colors.textPrimary,
+  },
+  archiveToggleHint: {
+    marginTop: 2,
+    fontFamily: fonts.regular,
+    fontSize: fontSize.xs,
+    color: colors.textMuted,
+  },
   hint: {
     fontFamily: fonts.regular,
     fontSize: fontSize.xs,
@@ -759,11 +789,13 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
   },
-  /** MasterEditorModal / HomePeriodControl action row. */
+  /** Same soft Cancel · Apply row as MasterEditorModal — sticky via overlay footer. */
   footer: {
     flexDirection: 'row',
     gap: space[10],
-    marginTop: space[16],
+    paddingHorizontal: layout.screenHorizontalPadding,
+    paddingTop: space[12],
+    paddingBottom: space[14],
   },
   footerBtn: {
     flex: 1,

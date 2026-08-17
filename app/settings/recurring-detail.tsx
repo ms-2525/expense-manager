@@ -5,21 +5,22 @@
 
 import { useLocalSearchParams, useNavigation, useRouter, type Href } from 'expo-router';
 import { useCallback, useLayoutEffect } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { View } from 'react-native';
 
 import { HeaderIconButton } from '@/ui/components/AppHeader';
+import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { Screen } from '@/ui/components/Screen';
+import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { useTransactionFormMasters } from '@/ui/hooks/useTransactionFormMasters';
 import { RecurringTemplateForm } from '@/ui/recurring/RecurringTemplateForm';
 import { useRecurringTemplate } from '@/ui/recurring/useRecurringTemplate';
 import { transactionScreenStyles as styles } from '@/ui/screens/transactionScreenStyles';
-import { colors } from '@/ui/theme/tokens';
 
 export default function RecurringDetailScreen() {
   const router = useRouter();
   const navigation = useNavigation();
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const { template, loading, error } = useRecurringTemplate(id);
+  const { template, loading, error, reload } = useRecurringTemplate(id);
 
   const {
     accounts,
@@ -29,6 +30,7 @@ export default function RecurringDetailScreen() {
     subcategories,
     paymentModes,
     payees,
+    tags,
     cashbackRates,
     masterScopes,
     currencySymbol,
@@ -65,7 +67,7 @@ export default function RecurringDetailScreen() {
     return (
       <Screen contentStyle={styles.screenFlush}>
         <View style={styles.center}>
-          <ActivityIndicator color={colors.primary} />
+          <LoadingSpinner />
         </View>
       </Screen>
     );
@@ -75,7 +77,11 @@ export default function RecurringDetailScreen() {
     return (
       <Screen contentStyle={styles.screenFlush}>
         <View style={styles.center}>
-          <Text style={styles.error}>{error ?? 'Template not found.'}</Text>
+          <LoadErrorState
+            title="Could not load template"
+            body={error ?? 'Template not found.'}
+            onRetry={() => void reload()}
+          />
         </View>
       </Screen>
     );
@@ -94,6 +100,7 @@ export default function RecurringDetailScreen() {
         subcategories={subcategories}
         paymentModes={paymentModes}
         payees={payees}
+        tags={tags}
         cashbackRates={cashbackRates}
         masterScopes={masterScopes ?? undefined}
         currencySymbol={currencySymbol}

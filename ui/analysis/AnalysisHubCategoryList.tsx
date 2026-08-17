@@ -6,18 +6,17 @@
 import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import type { HubCategoryRow, HubSubCategoryRow } from '@/domain/analysis';
+import type {
+  AnalysisFlow,
+  HubCategoryRow,
+  HubSubCategoryRow,
+} from '@/domain/analysis';
 import { formatMoneyMinor, type AmountDisplayFormat } from '@/domain/money';
 import { AppPressable } from '@/ui/components/AppPressable';
+import { DashedFieldButton } from '@/ui/components/DashedFieldButton';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { MoneyText } from '@/ui/components/MoneyText';
-import {
-  colors,
-  fonts,
-  fontSize,
-  radii,
-  space,
-} from '@/ui/theme/tokens';
+import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
 
 import { analysisPanelStyles } from './analysisPanelStyles';
 
@@ -25,7 +24,7 @@ type Props = {
   categories: HubCategoryRow[];
   /** When set, only the first N rows (e.g. hub top 5). */
   limit?: number | null;
-  flow: 'expense' | 'income' | 'transfer' | 'investment';
+  flow: AnalysisFlow;
   currencySymbol: string;
   amountDisplayFormat: AmountDisplayFormat;
   /** Body copy for the shared EmptyState card (SMS / Home language). */
@@ -52,7 +51,7 @@ function deltaCaption(
   priorAmountMinor: number,
   currencySymbol: string,
   amountDisplayFormat: AmountDisplayFormat,
-  flow: 'expense' | 'income' | 'transfer' | 'investment',
+  flow: AnalysisFlow,
 ): { text: string; color: string } | null {
   if (priorAmountMinor === 0 && amountMinor === 0) return null;
   const delta = amountMinor - priorAmountMinor;
@@ -254,15 +253,12 @@ export function AnalysisHubCategoryList({
           );
         })}
       </View>
-      {hasMore ? (
-        <AppPressable
-          accessibilityRole="button"
-          accessibilityLabel={viewAllLabel}
+      {hasMore && onViewAll ? (
+        <DashedFieldButton
+          label={viewAllLabel}
           onPress={onViewAll}
           style={styles.viewAll}
-        >
-          <Text style={styles.viewAllLabel}>{viewAllLabel}</Text>
-        </AppPressable>
+        />
       ) : null}
     </View>
   );
@@ -334,16 +330,5 @@ const styles = StyleSheet.create({
   subAmt: { maxWidth: 100 },
   viewAll: {
     marginTop: space[6],
-    paddingVertical: space[10],
-    borderRadius: radii.md,
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: colors.strokeStrong,
-    alignItems: 'center',
-  },
-  viewAllLabel: {
-    fontFamily: fonts.bold,
-    fontSize: fontSize.sm,
-    color: colors.primaryBright,
   },
 });

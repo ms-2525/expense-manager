@@ -24,6 +24,9 @@ export type ManageListToolbarProps = {
   secondaryIcon?: ComponentProps<typeof Ionicons>['name'];
   secondaryAccessibilityLabel?: string;
   onSecondary?: () => void;
+  /** Type-to-find — same Search… field as pickers. Icon left of secondary / +. */
+  onSearch?: () => void;
+  searchActive?: boolean;
   /** When true, hide the primary + button (group-level add only). */
   hideAdd?: boolean;
 };
@@ -37,6 +40,8 @@ export const ManageListToolbar = memo(function ManageListToolbar({
   secondaryIcon,
   secondaryAccessibilityLabel,
   onSecondary,
+  onSearch,
+  searchActive = false,
   hideAdd = false,
 }: ManageListToolbarProps) {
   const showSecondary =
@@ -72,6 +77,15 @@ export const ManageListToolbar = memo(function ManageListToolbar({
         </View>
       </AppPressable>
       <View style={styles.toolbarSpacer} />
+      {onSearch ? (
+        <HeaderIconButton
+          icon="search"
+          accessibilityLabel={searchActive ? 'Close search' : 'Search'}
+          onPress={onSearch}
+          disabled={busy}
+          iconColor={searchActive ? colors.primary : undefined}
+        />
+      ) : null}
       {showSecondary ? (
         <HeaderIconButton
           icon={secondaryIcon}
@@ -81,7 +95,7 @@ export const ManageListToolbar = memo(function ManageListToolbar({
       ) : null}
       {showAdd ? (
         <HeaderIconButton
-          icon="add"
+          icon="add-outline"
           accessibilityLabel={addAccessibilityLabel}
           onPress={onAdd}
         />

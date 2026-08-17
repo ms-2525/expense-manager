@@ -16,7 +16,10 @@ export {
   formatPeriodRangeLabel,
   hubLastStatusLabel,
   inNextDaysLabel,
+  lastDueDatePillLabel,
+  lastStatementDaysLabel,
   lateByDaysLabel,
   overdueDaysLabel,
+  pastDaysLabel,
   pluralDays,
 } from './cardsCopy';

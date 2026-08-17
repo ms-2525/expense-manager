@@ -3,12 +3,13 @@
     "name": "WM$G",
     "slug": "expense-manager",
     "version": "1.0.0",
-    "orientation": "portrait",
+    "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "expensemanager",
     "userInterfaceStyle": "dark",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "requireFullScreen": true
     },
     "android": {
       "package": "com.expensemanager.app",
@@ -72,10 +73,17 @@
         "./plugins/withAndroidSmsPermissions.js",
         {
           "notificationIcon": "./assets/images/notification-icon.png",
+          "largeNotificationIcon": "./assets/images/icon.png",
           "notificationColor": "#00B4FF"
         }
       ],
-      "./plugins/withLockFontScale.js"
+      "./plugins/withLockFontScale.js",
+      [
+        "expo-screen-orientation",
+        {
+          "initialOrientation": "PORTRAIT_UP"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

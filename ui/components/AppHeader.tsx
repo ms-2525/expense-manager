@@ -6,13 +6,14 @@ import { AppPressable } from '@/ui/components/AppPressable';
 
 import { APP_NAME } from '@/ui/branding';
 import { MotionView } from '@/ui/motion';
-import { colors, fonts, fontSize, layout, space } from '@/ui/theme/tokens';
+import { colors, fonts, fontSize, iconSize, layout, radii, space } from '@/ui/theme/tokens';
 
 /** Matches `Button` soft semantic press feedback app-wide. */
 export const HEADER_ICON_PRESSED_OPACITY = 0.88;
 
-export type HeaderIconVariant = 'default' | 'warning';
+export type HeaderIconVariant = 'default' | 'warning' | 'alert';
 export type HeaderIconEnterMotion = 'none' | 'fade';
+export type HeaderIconBadgeTone = 'count' | 'alert';
 
 type AppHeaderProps = {
   title: string;
@@ -86,31 +87,48 @@ export function AppHeader({
 }
 
 type HeaderIconButtonProps = {
-  icon: keyof typeof Ionicons.glyphMap;
+  icon?: keyof typeof Ionicons.glyphMap;
+  /** Replaces the Ionicons glyph (MCI sticky-note — Ionicons has no pair). */
+  iconElement?: ReactNode;
   accessibilityLabel: string;
   onPress: () => void;
   disabled?: boolean;
   /** Soft amber well — same tokens as `Button` variant `warning`. */
   variant?: HeaderIconVariant;
+  /** Override glyph colour (e.g. muted when a feature is off). */
+  iconColor?: string;
   /** Mount fade — settings gear opening the fade settings stack. */
   enterMotion?: HeaderIconEnterMotion;
+  /** Corner badge (`!` or a count from `headerIconBadgeText`). */
+  badge?: string | null;
+  badgeTone?: HeaderIconBadgeTone;
 };
 
 const ICON_BTN_SIZE = space[40];
 
 /**
- * Circular header action (Add / Search / Back) — one ring style app-wide.
+ * Circular header action (Add / Search / Back / SMS / notes) — one ring app-wide.
+ * Excel Download stays the labeled chip; do not fork another ring.
  */
 export function HeaderIconButton({
   icon,
+  iconElement,
   accessibilityLabel,
   onPress,
   disabled = false,
   variant = 'default',
+  iconColor: iconColorProp,
   enterMotion = 'none',
+  badge,
+  badgeTone = 'count',
 }: HeaderIconButtonProps) {
   const iconColor =
-    variant === 'warning' ? colors.btnWarningLabel : colors.textPrimary;
+    iconColorProp ??
+    (variant === 'warning'
+      ? colors.btnWarningLabel
+      : variant === 'alert'
+        ? colors.accentPurple
+        : colors.textPrimary);
 
   const button = (
     <AppPressable
@@ -131,19 +149,42 @@ export function HeaderIconButton({
         style={[
           styles.iconBtnRing,
           variant === 'warning' && styles.iconBtnRingWarning,
+          variant === 'alert' && styles.iconBtnRingAlert,
         ]}
         pointerEvents="none"
       >
-        <Ionicons name={icon} size={22} color={iconColor} />
+        {iconElement ??
+          (icon ? <Ionicons name={icon} size={iconSize.header} color={iconColor} /> : null)}
       </View>
     </AppPressable>
   );
 
-  if (enterMotion === 'fade') {
-    return <MotionView>{button}</MotionView>;
-  }
+  const withMotion =
+    enterMotion === 'fade' ? <MotionView>{button}</MotionView> : button;
 
-  return button;
+  return (
+    <View style={styles.iconBtnWrap}>
+      {withMotion}
+      {badge ? (
+        <View
+          style={[
+            styles.badge,
+            badgeTone === 'alert' && styles.badgeAlert,
+          ]}
+          pointerEvents="none"
+        >
+          <Text
+            style={[
+              styles.badgeText,
+              badgeTone === 'alert' && styles.badgeTextAlert,
+            ]}
+          >
+            {badge}
+          </Text>
+        </View>
+      ) : null}
+    </View>
+  );
 }
 
 type HeaderBackButtonProps = {
@@ -220,6 +261,10 @@ const styles = StyleSheet.create({
     /** Same gap as title→actions (`layout.headerTitleSideGap`). */
     marginRight: layout.headerTitleSideGap,
   },
+  iconBtnWrap: {
+    position: 'relative',
+    overflow: 'visible',
+  },
   iconBtn: {
     width: ICON_BTN_SIZE,
     height: ICON_BTN_SIZE,
@@ -240,6 +285,36 @@ const styles = StyleSheet.create({
   iconBtnRingWarning: {
     borderColor: colors.btnWarningBorder,
     backgroundColor: colors.btnWarningBg,
+  },
+  iconBtnRingAlert: {
+    borderColor: colors.accentPurple,
+    backgroundColor: colors.accentPurpleSoft,
+  },
+  badge: {
+    position: 'absolute',
+    top: -2,
+    right: -4,
+    minWidth: 16,
+    height: 16,
+    paddingHorizontal: space[4],
+    borderRadius: radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.primaryBright,
+    borderWidth: 1.5,
+    borderColor: colors.background,
+  },
+  badgeAlert: {
+    backgroundColor: colors.accentPurple,
+  },
+  badgeText: {
+    fontFamily: fonts.bold,
+    fontSize: 10,
+    lineHeight: 12,
+    color: colors.textPrimary,
+  },
+  badgeTextAlert: {
+    color: colors.background,
   },
   iconBtnPressed: {
     opacity: HEADER_ICON_PRESSED_OPACITY,

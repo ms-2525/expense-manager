@@ -2,7 +2,7 @@ import { StyleSheet } from 'react-native';
 
 import { colors, fonts, fontSize, layout, radii, space } from '@/ui/theme/tokens';
 
-/** Time wheel row height — keep in sync with TimeField WheelColumn. */
+/** Time wheel row height — keep in sync with TimeWheelColumn. */
 export const TIME_WHEEL_ROW = 44;
 /** Visible rows in the wheel window (odd so one is centered). */
 export const TIME_WHEEL_VISIBLE_ROWS = 5;
@@ -145,7 +145,12 @@ export const pickerSheetStyles = StyleSheet.create({
     borderRadius: radii.sm,
     zIndex: 1,
   },
-  wheelItem: {
+  /** Absolutely placed looping-wheel row (transform from the top of the window). */
+  wheelItemAbs: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
     height: TIME_WHEEL_ROW,
     alignItems: 'center',
     justifyContent: 'center',

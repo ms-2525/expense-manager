@@ -25,6 +25,8 @@ export type LedgerRowPresentation = {
   counterpartyAccountName?: string | null;
   counterpartyAccountIcon?: string | null;
   counterpartyAccountType?: string | null;
+  /** Other account on an account-ledger transfer is archived. */
+  counterpartyAccountArchived?: boolean;
   deltaMinor?: number;
 };
 

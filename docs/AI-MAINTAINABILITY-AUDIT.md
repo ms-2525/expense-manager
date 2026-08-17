@@ -245,7 +245,7 @@ storage/sms/     Permission-ask persistence helper
 |------|--------|----------------|----------------|
 | `transactions.ts` | **thin barrel** | Public re-exports only | ✅ **Split** 2026-08-08 → types / crud / ledger / search / homeMoney |
 | `masterScopeConversion.ts` | **~1342** | Global ↔ account-wise convert | Split by master type or phase; keep one entry API |
-| `recurringTemplates.ts` | **~837** | Templates + catch-up write | OK-ish; split if growing |
+| `recurringTemplates.ts` | **~621** | Template CRUD only | ✅ Catch-up write extracted to `recurringCatchUp.ts` (2026-08-15) |
 | `db.ts` | **~797** | Open, migrate, seed hooks | Document migration rules; avoid drive-by edits |
 | `smsHelper.ts` | **~653** | Fingerprints + settings | OK |
 | `accounts.ts` | **~645** | Account CRUD | OK |
