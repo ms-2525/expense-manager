@@ -116,6 +116,8 @@ def heuristic_purpose(rel: str) -> str:
         return f"Import/export: {p[len('importExport/') :]}"
     if p.startswith("capture/"):
         return f"Device capture (SMS/platform): {p[len('capture/') :]}"
+    if p.startswith("features/"):
+        return f"Optional feature: {p[len('features/') :]}"
     if p.startswith("scripts/"):
         return f"Repo script: {name}"
     if p.startswith("plugins/"):

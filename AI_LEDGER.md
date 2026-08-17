@@ -20,6 +20,7 @@
 - **Description:** Offline-first personal finance app (accounts, ledger, analysis, credit-card status, SMS Helper, recurring, Excel/backup). Built almost entirely by AI for a non-coder owner.
 - **Tech Stack:** Expo SDK ~57 · React Native 0.86 · React 19 · TypeScript · Expo Router · NativeWind (Tailwind) · expo-sqlite · Zod · date-fns · Manrope
 - **UI/UX:** Dark finance chrome (deep navy canvas, blue primary CTAs, soft wells). Tokens in `ui/theme/tokens.ts`; style guide in `docs/UI.md`. No parallel design system.
+- **Owner-facing tour:** `docs/Expense-Manager-User-Feature-Guide.docx` + `docs/_guide_extract.txt` — button names must match the phone (Dismiss, Keep editing, Load next). Rebuild with `python scripts/build-user-guide.py`. Do not restore the old “Expense Manager / three tabs / SMS Cancel / charts not ready” tour.
 
 ---
 
@@ -418,6 +419,24 @@ Tracked plan: `docs/superpowers/plans/2026-08-09-clean-maintainable-fixes.md`. L
 ## 7. AI MODIFICATION LOG
 
 > Record **ONLY significant changes** that future AI sessions need to know.
+
+### 2026-08-17 — UI.md full sync to shipped chrome
+
+- **Changed:** Rewrote `docs/UI.md` against `tokens.ts` + live tabs / Settings / Cards / Analysis / empty-bleed / switch. Last synced **2026-08-17**.
+- **Reason:** Guide still said three tabs, PIN “coming soon”, and missed Cards / Analysis / `LedgerDaySectionListEmpty`.
+- **Impact:** Copy chrome from this file + tokens. Five tabs. Security group (pink `soon` token) is App PIN. Bleed empties wrap `LedgerDaySectionListEmpty`. Off-switch thumb is `#dce3ed`.
+
+### 2026-08-17 — Style guide switch thumb matches live tokens
+
+- **Changed:** `docs/UI.md` §2.7 off-thumb is `#dce3ed` (`switchThumbOff` in `tokens.ts`). Last synced **2026-08-17**. **Superseded** by the full UI.md sync above — same hex, now in the full guide.
+- **Reason:** Audit #40 — notes still listed `#9aacbf`; the live `Toggle` uses the lighter knob.
+- **Impact:** Copy `switchThumbOff` from tokens / this row. Do not restore `#9aacbf`.
+
+### 2026-08-17 — Owner-facing user guide matches the shipped app
+
+- **Changed:** Rewrote `docs/Expense-Manager-User-Feature-Guide.docx` + `docs/_guide_extract.txt`. Rebuild: `python scripts/build-user-guide.py`.
+- **Reason:** The sharing guide still described three tabs, SMS Cancel, a first-launch Offline picker, and “charts not ready.”
+- **Impact:** Tour must use phone copy (WM$G, five tabs, Dismiss, Keep editing / Discard, Investment as a reporting flag). Do not list Analysis / Cards / notes / recurring tags as missing.
 
 ### 2026-08-17 — SMS inbox far-date pill shows the day count
 

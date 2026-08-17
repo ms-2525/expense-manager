@@ -11,7 +11,7 @@
 | **Data path today** | **Offline SQLite only** (Offline/Online picker **hidden**; first launch auto-selects Offline; onboarding code retained for later Online) |
 | **Schema** | `SCHEMA_VERSION = 27` (`storage/local/schema.ts`) — through v26: … v25 `categories.is_investment`; **v26** `user_profile.card_payment_reminder_*` (Android daily tray); **v27** `recurring_template_tags` (rule tags inherited by catch-up posts; CREATE IF NOT EXISTS, no wipe). Dev: wipe local DB for hard CHECK/DDL changes when CREATE is source of truth (see schema comments for which versions ALTER). |
 | **Last inventory** | 2026-08-17 (schema **27**; calendar Type KPI matrix is locked) |
-| **Related** | Requirements: `PRD/PRD.md` · **UI/UX theme:** [`docs/UI.md`](UI.md) · tokens: `ui/theme/tokens.ts` · Agent rules: [`AGENTS.md`](../AGENTS.md) · Maintainability: [`docs/AI-MAINTAINABILITY-AUDIT.md`](AI-MAINTAINABILITY-AUDIT.md) · Depth: §6.4 · Legacy pointer: `prototype/ui-screens/UI_DECISIONS.md` |
+| **Related** | Requirements: `PRD/PRD.md` · **UI/UX theme:** [`docs/UI.md`](UI.md) · tokens: `ui/theme/tokens.ts` · Agent rules: [`AGENTS.md`](../AGENTS.md) · Maintainability: [`docs/AI-MAINTAINABILITY-AUDIT.md`](AI-MAINTAINABILITY-AUDIT.md) · Owner-facing tour: [`docs/Expense-Manager-User-Feature-Guide.docx`](Expense-Manager-User-Feature-Guide.docx) (plain extract [`_guide_extract.txt`](_guide_extract.txt); rebuild `python scripts/build-user-guide.py`) · Depth: §6.4 · Legacy pointer: `prototype/ui-screens/UI_DECISIONS.md` |
 | **PRD policy** | **`PRD/PRD.md` §0.1** — this file is the **only** as-built inventory; **must be updated** whenever user-visible behaviour ships. Feature is not done without that update. |
 
 ---

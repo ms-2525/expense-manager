@@ -6,7 +6,7 @@
 | **Updated** | 2026-08-17 |
 | **Who this is for** | You. No coding needed to decide. |
 | **Your priority** | Fix everyday screens first. **Analysis tab is parked** at the bottom. |
-| **Shipped this pass** | **35** items — see **Already fixed** below. Numbers stay the same so you can still say `#3`. |
+| **Shipped this pass** | **36** items — see **Already fixed** below. Numbers stay the same so you can still say `#3`. |
 
 This is a review of places where **two screens do the same job differently**, so the app can feel like two products. It is not a crash list. Most items are “this looks wrong / this is harder than the sister screen.”
 
@@ -74,6 +74,7 @@ These shipped. You do not need to tag them again.
 | **18** | Empty payee / tag / mode lists were a quiet sentence, no button | Same empty card as Home + **Add payee** (etc.). Search still says **No matches**. Categories and types already have seeds, so you rarely see those empty. |
 | **41** | Cards statements list had no notes | Same sticky-note icon as the ledger / Settings → Accounts. Opens that card’s notes. No Open ledger, and no second notes icon on each bill. |
 | **42** | SMS inbox looked like a ledger with no find | Same search icon + **Search…** box as Settings masters. Type to find in the message, account name, type, or date. No date filter or load more. |
+| **40** | Design notes had the old off-switch grey | Notes now use the live light knob (`#dce3ed`). Last-synced date is 17 August 2026. |
 
 ---
 
@@ -112,18 +113,6 @@ Home, Transactions, Cards, Settings, SMS, notes, forms, files, backup, recurring
 **Why it feels off:** Related security actions, different caution.
 
 **If we fix it:** Optional “Turn off PIN?” after you enter the PIN. The PIN itself is already a gate — this may be fine to ignore.
-
----
-
-### 40. The written style guide has the old switch colour · Easy
-
-**Where:** The design notes (`docs/UI.md`), not the live app.
-
-**What you see:** Notes say the off-switch knob is one grey. The live app uses a lighter grey.
-
-**Why it feels off:** The next AI session will copy the **old** colour.
-
-**If we fix it:** Update the notes to match the live switch. Refresh the “last synced” date.
 
 ---
 
@@ -307,8 +296,8 @@ These are not bugs. Do not “fix” them unless you change your mind.
 
 | | Open | Meaning |
 |---|---:|---|
-| **Already fixed** | **33** | Table at the top (#1, #6–#8, #11, #13–#18, #19–#27, #30, #32, #34, #36–#39 + 6 earlier load/sign items) |
-| **Everyday still open** | **5** | P3: #31, #35, #40–#42 (5) |
+| **Already fixed** | **36** | Table at the top (#1 #6–#8 #11 #13–#27 #30 #32 #34 #36–#42 + earlier load/sign items) |
+| **Everyday still open** | **2** | P3: #31, #35 |
 | **Analysis (parked)** | **11** | A1–A11 |
 
 ---
