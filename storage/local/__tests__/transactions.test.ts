@@ -21,11 +21,8 @@ import {
   listTransactionsForSearch,
   listTransactionsForSmsDuplicateCheck,
   peekNextDisplayTxnId,
-  resolveSearchPoolLimit,
-  searchTransactionsForLink,
   listTransactionsForAccount,
   setTransactionReconciled,
-  TRANSACTION_SEARCH_POOL_LIMIT,
   transactionInputSchema,
   transactionStatusLabel,
   transactionToLedgerDelta,
@@ -965,26 +962,6 @@ describe('transactions CRUD', () => {
     expect(child?.linkedTransactionId).toBeNull();
   });
 
-  it('searchTransactionsForLink filters by display id', async () => {
-    const { db } = createMemoryDb();
-    const original = await createTransaction(db, 'user-1', expenseInput());
-    const hits = await searchTransactionsForLink(db, 'user-1', {
-      query: original.displayId,
-    });
-    expect(hits.some((h) => h.id === original.id)).toBe(true);
-  });
-
-  it('resolveSearchPoolLimit defaults to the first page and allows a larger window', () => {
-    expect(resolveSearchPoolLimit()).toBe(TRANSACTION_SEARCH_POOL_LIMIT);
-    expect(resolveSearchPoolLimit(TRANSACTION_SEARCH_POOL_LIMIT)).toBe(
-      TRANSACTION_SEARCH_POOL_LIMIT,
-    );
-    expect(resolveSearchPoolLimit(TRANSACTION_SEARCH_POOL_LIMIT + 100)).toBe(
-      TRANSACTION_SEARCH_POOL_LIMIT + 100,
-    );
-    expect(resolveSearchPoolLimit(0)).toBe(1);
-  });
-
   it('listTransactionsForSearch account scope includes older rows outside global recent', async () => {
     const { db } = createMemoryDb();
     const oldOnA = await createTransaction(
@@ -1017,11 +994,10 @@ describe('transactions CRUD', () => {
     const accountPool = await listTransactionsForSearch(db, 'user-1', {
       accountId: 'acct-a',
     });
-    expect(accountPool.hasMore).toBe(false);
-    expect(accountPool.rows.some((r) => r.id === oldOnA.id)).toBe(true);
+    expect(accountPool.some((r) => r.id === oldOnA.id)).toBe(true);
   });
 
-  it('listTransactionsForSearch global pool honors documented limit (not 200 clamp)', async () => {
+  it('listTransactionsForSearch global pool is the full history (not the 200 browse cap)', async () => {
     const { db } = createMemoryDb();
     for (let i = 0; i < 250; i += 1) {
       await createTransaction(
@@ -1038,15 +1014,20 @@ describe('transactions CRUD', () => {
     });
     expect(clampedBrowse.length).toBe(200);
 
-    const searchPool = await listTransactionsForSearch(db, 'user-1', {
-      limit: TRANSACTION_SEARCH_POOL_LIMIT,
-    });
-    expect(searchPool.rows.length).toBe(250);
-    expect(searchPool.hasMore).toBe(false);
+    const searchPool = await listTransactionsForSearch(db, 'user-1');
+    expect(searchPool.length).toBe(250);
   });
 
-  it('listTransactionsForSearch global pages past the first window and reports hasMore', async () => {
+  it('listTransactionsForSearch global pool includes old rows', async () => {
     const { db } = createMemoryDb();
+    const old = await createTransaction(
+      db,
+      'user-1',
+      expenseInput({
+        transactionDate: '2019-01-01',
+        expenseAmountMinor: 77,
+      }),
+    );
     for (let i = 0; i < 5; i += 1) {
       await createTransaction(
         db,
@@ -1057,24 +1038,9 @@ describe('transactions CRUD', () => {
         }),
       );
     }
-    const first = await listTransactionsForSearch(db, 'user-1', {
-      limit: 3,
-    });
-    expect(first.rows).toHaveLength(3);
-    expect(first.hasMore).toBe(true);
-
-    const next = await listTransactionsForSearch(db, 'user-1', {
-      limit: 3,
-      offset: 3,
-    });
-    expect(next.rows).toHaveLength(2);
-    expect(next.hasMore).toBe(false);
-
-    const ids = new Set([
-      ...first.rows.map((r) => r.id),
-      ...next.rows.map((r) => r.id),
-    ]);
-    expect(ids.size).toBe(5);
+    const pool = await listTransactionsForSearch(db, 'user-1');
+    expect(pool).toHaveLength(6);
+    expect(pool.some((r) => r.id === old.id)).toBe(true);
   });
 
   it('persists isReconciled on update', async () => {
@@ -1609,22 +1575,6 @@ describe('transactions coverage belt (pre-split)', () => {
     expect(page1[0].id).not.toBe(page2[0].id);
     // Newest first: April 5 before April 4
     expect(page1[0].transactionDate >= page1[1].transactionDate).toBe(true);
-  });
-
-  it('searchTransactionsForLink excludes self and empty query returns pool', async () => {
-    const { db } = createMemoryDb();
-    const a = await createTransaction(db, 'user-1', expenseInput());
-    const b = await createTransaction(
-      db,
-      'user-1',
-      expenseInput({ expenseAmountMinor: 50 }),
-    );
-    const empty = await searchTransactionsForLink(db, 'user-1', {
-      query: '',
-      excludeId: a.id,
-    });
-    expect(empty.some((h) => h.id === a.id)).toBe(false);
-    expect(empty.some((h) => h.id === b.id)).toBe(true);
   });
 
   it('getAccountLedger returns null for unknown account', async () => {

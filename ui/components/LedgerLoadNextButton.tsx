@@ -1,6 +1,6 @@
 /**
  * “Load next N” footer — same dashed field as Archive / Analysis View all.
- * Global Recent, search, account Recent, Analysis transaction sheet.
+ * Global Recent, account Recent, Analysis transaction sheet.
  */
 
 import { StyleSheet, View } from 'react-native';
@@ -17,7 +17,7 @@ type LedgerLoadNextButtonProps = {
   /** Defaults to shared `RECENT_TXN_PAGE_SIZE`. */
   pageSize?: number;
   /**
-   * Re-inset bleed lists (global Recent, search, account Recent).
+   * Re-inset bleed lists (global Recent, account Recent).
    * Sheets already padded: pass false so the dashed field matches card width.
    */
   bleedHorizontal?: boolean;

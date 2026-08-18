@@ -45,6 +45,7 @@
 | Android SMS packages (`get-sms-android`, `sms-listener`) | OS inbox / live SMS | Only in `capture/android` |
 | Config plugin `plugins/withAndroidSmsPermissions.js` | SMS perms, **small + large tray icons**, **writes** `SmsLiveReceiver` + `SmsLiveTaskService` Kotlin on prebuild | `/android` is gitignored — never hand-edit only; templates in `plugins/smsLiveNativeSources.js`; `npm run verify:android-sms`. **Tray icons are APK resources — never claim icon fixed without rebuild + reinstall on device.** |
 | `ui/notifications/androidTray.ts` | Shared tray accent + `setNotificationHandler` for SMS + card reminders | Both `ui/sms/notifications` and `ui/cards/notifications` must call `ensureAndroidTrayNotificationPresentation` |
+| `ui/sms/smsNotificationTap.ts` | In-memory SMS tray-tap queue + Add href | Remember the fingerprint immediately. Open Add only from `useSmsNotificationTapOpen` when `inboxReady`. Do not `router.push` from the listener/consume callbacks. |
 
 ### Dependency Rules
 
@@ -134,20 +135,21 @@ Do **not** put dialog visibility or draft field text in the URL.
 | `Screen` | `ui/components/Screen.tsx` | Any screen shell (`scroll`, `edges`, `contentStyle`) |
 | `Button` / `AppPressable` | `ui/components/Button.tsx` | Any CTA — no second button system (`BUTTON_HEIGHT = 48`) |
 | `EmptyState` | `ui/components/EmptyState.tsx` | List / overlay empty (icon + title + body + optional CTA) — Home, Recurring, catch-up, SMS inbox (Scan inbox / Open settings via `smsInboxEmptyPaint`), Analysis, ledgers, **All attachments**, **Settings master lists** (`ManageListEmpty`). Bleed lists (`LedgerDaySectionList` `bleedHorizontal`) wrap empty in `LedgerDaySectionListEmpty` so the card keeps Screen 12px L/R. Do not fork a second empty card. |
-| `DashedFieldButton` | `ui/components/DashedFieldButton.tsx` | Full-width dashed outline field. **View all categories**, Archive **Show/Hide**, **Load next N**. Do not fork another dashed field. |
+| `DashedFieldButton` | `ui/components/DashedFieldButton.tsx` | Full-width dashed outline field. **View all categories**, Archive **Show/Hide**, **Load next N**, months-hub **Recent Transactions**. Do not fork another dashed field. |
 | `CollapsedArchiveSection` | `ui/components/CollapsedArchiveSection.tsx` | Archive **Show archive · N** / **Hide archive · N** — wraps `DashedFieldButton`. Home + Settings → Accounts + Cards. Do not fork another archive header. |
-| `LedgerLoadNextButton` | `ui/components/LedgerLoadNextButton.tsx` | Recent / search / Analysis sheet **Load next N** footer — wraps `DashedFieldButton`. Global tab + ledger Recent (`RECENT_TXN_PAGE_SIZE`) + search (`TRANSACTION_SEARCH_POOL_LIMIT`) + Analysis sheet (`ANALYSIS_SHEET_PAGE_SIZE`, `bleedHorizontal={false}`). |
-| `MoneyPolarityPill` | `ui/components/MoneyPolarityPill.tsx` | Green / red / zero amount pill. Day-header **Net** + account header **Bal** amount. Tone via `moneyPolarityPillTone` in the same file. Do not fork another polarity pill. |
+| `LedgerLoadNextButton` | `ui/components/LedgerLoadNextButton.tsx` | Recent / Analysis sheet **Load next N** footer — wraps `DashedFieldButton`. Global tab + ledger Recent (`RECENT_TXN_PAGE_SIZE`) + Analysis sheet (`ANALYSIS_SHEET_PAGE_SIZE`, `bleedHorizontal={false}`). Search has **no** Load next (full history). |
+| `MoneyPolarityPill` | `ui/components/MoneyPolarityPill.tsx` | Green / red / zero amount pill. Day-header **Net** + account header **Bal** + card-statement **Paid** / **Cycle charges** group totals. Tone via `moneyPolarityPillTone` in the same file. Do not fork another polarity pill. |
 | `AccountBalanceStack` | `ui/accounts/accountLedgerChrome.tsx` | Account header: name + **Bal on {date}** (`accentPurple`) + **signed** `+/−` amount in `MoneyPolarityPill`. Caption split: `accountBalanceCaption.ts`. Months hub, month list, Recent, card statement. Same stock sign as Home / Settings (`stockBalanceAmountDisplay`). Do not restyle this line back to plain muted text. |
 | `GlobalTransactionLedgerCard` | `ui/components/GlobalTransactionLedgerCard.tsx` | Multi-account txn row (tab, search, Analysis lists, catch-up, linked partners). Archived pots: `accountArchived` / `accountToArchived` from `globalListAccountPresentation`. Do not map those flags by hand. |
 | `LoadErrorState` | `ui/components/LoadErrorState.tsx` | Load-failure card (`EmptyState` + **Try again**). Use on any screen that can reload (tabs, ledger, search, notes doorway **and read**, attachments, catch-up, recurring detail/edit, profile Settings gate, **Settings → Accounts**, **Excel export**, **Create backup**, **New account**, **New/edit txn**, **New recurring**, **Edit account**, master scope gate / account picker). Not-found uses `EmptyState` + Back (no Try again). Do not fork muted “Try again” text or a “Retry” button. |
 | `LoadingSpinner` / `LoadingCenter` | `ui/components/LoadingSpinner.tsx` | First-load / full-screen wait — always **large** + `colors.primary`. Tabs, forms, SMS Helper, ledger, Settings lists. Do **not** use inside `Button`, `FormFooter`, photo decode, or list “load more”. |
 | `FormFooter` | `ui/components/formFooterStyles.tsx` | Form Cancel / Delete / Save shelf. Dock corners are `radii.card` (same 18 as cards). |
-| `WarningDialog` | `ui/components/WarningDialog.tsx` | Confirm / notice — **not** `Alert.alert` |
-| `UnsavedChangesDialog` | `ui/components/UnsavedChangesDialog.tsx` | Dirty leave (Keep editing / Discard) — Transaction, Account, notes, masters, **recurring template**. Footer **Cancel** uses the same dialog as Back (`requestLeave`). Keep editing = primary; Discard = danger. Do not fork. |
+| `WarningDialog` | `ui/components/WarningDialog.tsx` | Confirm / notice — **not** `Alert.alert`. Actions stack full-width. Colour = action via `dialogActionPaint`: stay/dismiss **primary**, go-forward **success+filled**, destructive **danger+filled**. |
+| `dialogActionPaint` | `ui/components/dialogActionPaint.ts` | One popup colour rule. SMS refresh chooser Soft/Hard uses the same helper. Do not hand-pick Button variants on a new confirm. |
+| `UnsavedChangesDialog` | `ui/components/UnsavedChangesDialog.tsx` | Dirty leave (Keep editing / Discard) — Transaction, Account, notes, masters, **recurring template**. Footer **Cancel** uses the same dialog as Back (`requestLeave`). Same paint rule as every other popup. Do not fork. |
 | `CatchUpBatchConfirmDialog` | `ui/recurring/CatchUpBatchConfirmDialog.tsx` | Catch-up Accept all / Cancel all — WarningDialog + Keep + count/impact. Do not fire those writes without this. Row Cancel uses `catchUpRowCancelCopy` + the same WarningDialog (Keep / Skip). SMS inbox uses **Dismiss** (not Cancel) — different word, reversible on Hard refresh. |
 | `CenteredOverlay` + OverlayHost | `ui/components/CenteredOverlay.tsx`, `ui/overlay/OverlayHost.tsx` | Modals/sheets; never nest `Modal` under keyboard scroll |
-| `AppHeader` / `HeaderIconButton` / `FloatingTabBar` | `ui/components/AppHeader.tsx` | Tab chrome. Circular header actions (Add / Search / SMS / catch-up / notes / reminder / ledger Recent) use **one** `HeaderIconButton` + optional `badge`. Glyph size is `iconSize.header` (22). Add is always **`add-outline`** (never solid `add`) — Home, Transactions, ledger, Recurring, and Settings `ManageListToolbar`. Press opacity `HEADER_ICON_PRESSED_OPACITY` (0.88). Excel **Download template** stays the labeled chip — do not fork another ring or labeled header CTA. |
+| `AppHeader` / `HeaderIconButton` / `FloatingTabBar` | `ui/components/AppHeader.tsx` | Tab chrome. Circular header actions (Add / Search / SMS / catch-up / notes / reminder) use **one** `HeaderIconButton` + optional `badge`. Glyph size is `iconSize.header` (22). Add is always **`add-outline`** (never solid `add`) — Home, Transactions, ledger, Recurring, and Settings `ManageListToolbar`. Press opacity `HEADER_ICON_PRESSED_OPACITY` (0.88). Excel **Download template** stays the labeled chip — do not fork another ring or labeled header CTA. Months-hub Recent is a dashed **Recent Transactions** field, not a header ring. |
 | Field primitives | `AmountField`, `DateField`, `TimeField` (`TimeWheelColumn` + `timeWheel.ts`), `TextField`, `SelectField`, `EmojiIconField`, `MoneyText`, … | Forms / money display. Do not add a second time picker. Worklet math must be passed `TIME_WHEEL_ROW` — do not default to that import (UI runtime crash). |
 | `SelectSheetTitle` | `ui/components/selectSheetStyles.tsx` | Open picker title + optional Manage gear (right) |
 | `manageSubcategoriesHref` | `ui/components/masterManagePaths.ts` | Subcategories list + optional `categoryId` scroll deep link from Subcategory sheet gear |
@@ -177,7 +179,7 @@ Do **not** put dialog visibility or draft field text in the URL.
 | `useAttachmentsZipImportConfirm` / `useAttachmentsZipOverwriteConfirm` | `ui/attachments/useAttachmentsZipImportConfirm.tsx`, `useAttachmentsZipOverwriteConfirm.tsx` | After pick: rematch confirm, then overwrite if files exist. Both wrap `useCountWarningConfirm` — do not copy a third promise+WarningDialog. Copy: `attachmentsZipImportCopy.ts` / `attachmentsZipOverwriteCopy.ts`. |
 | `attachmentParentHref` | `ui/attachments/attachmentParentHref.ts` | All-attachments **T-12** / note label → `/transactions/{id}` or `/accounts/{id}/notes`. Filename still opens fullscreen. |
 | `CountCell` / `CountGrid` / `CountSplitCard` | `ui/components/CountCell.tsx` | Compact count well (number on top, small label). `CountGrid` + `CountCell` = separate wells (Create backup / Restore). `CountSplitCard` = one well with vertical dividers (All attachments). Integers use `formatGroupedCount` (en-IN). Tones: `exp`/`inc`/`xfer` (money), `ok` (green), `warn` (amber). Color the **number only** unless `selected` (soft well wash). Do not use `FieldLabel` for these counts. Excel export/import still have a taller local copy — do not silently restyle those pages by swapping them. |
-| `AttachmentsAllScreen` / `AttachmentsAllListRow` | `ui/attachments/AttachmentsAllScreen.tsx`, `AttachmentsAllListRow.tsx` | Host + one list row. Route stays thin. Summary + sort live in the list header (scroll away). Three full-width `CountSplitCard`s (stacked). Do not squeeze these onto one row — large counts clip. |
+| `AttachmentsAllScreen` / `AttachmentsAllListRow` | `ui/attachments/AttachmentsAllScreen.tsx`, `AttachmentsAllListRow.tsx` | Host + one list row. Route stays thin. Summary + sort live in the list header (scroll away). Three full-width `CountSplitCard`s (stacked). Do not squeeze these onto one row — large counts clip. Reloads on focus (`useFocusEffect` + `useSoftRefreshLoading`) so re-attaching a missing file updates when you come back — do not go back to mount-only `useEffect`. |
 | `filenameExtension` / `filenameStem` | `domain/attachments/filename.ts` | Last suffix + name without it. All attachments shows stem + extension pill. Do not parse dots in the screen. |
 | `formatAttachmentBytes` | `domain/attachments/bytes.ts` | KB → MB → GB (1 decimal) for All attachments, Attachments backup, and full-backup summary. `importExport/fullBackup` re-exports. Do not copy a local `formatBytes`. Excel export still uses always-MB `formatAttachmentBytesAsMb`. |
 | `attachmentAggregates` | `domain/attachments/aggregates.ts` | All-attachments cards: file count, found / not found, unique txns (all / found / missing), size (missing = 0 bytes). |
@@ -200,8 +202,8 @@ Feature UI folders (do not re-home): `ui/sms`, `ui/recurring`, `ui/analysis`, `u
 |---|---|---|
 | `APP_NAME` | `ui/branding.ts` (re-export of `domain/branding`) | Chrome eyebrow / product display name: `Where'd my money go (WM$G)` |
 | `APP_SHORT_NAME` | `domain/branding.ts` (also `ui/branding`) | **WM$G** — SMS permission copy, Excel workbook `creator`, template Instructions title, full-backup file prefix (`WM$G-backup-…embackup`). Do not hardcode `Expense Manager` on those surfaces. |
-| `colors`, `moneyFlow`, `settingsSectionAccents` | `ui/theme/tokens.ts` | Canvas, polarity, Settings group accents. **Action blue is one hex:** `primary` === `primaryBright` === `#1c6cff`. Everyday glow/ring rgba uses `28, 108, 255`. Do not reintroduce `#3d82ff` or `61, 139, 255` on everyday chrome. Analysis leftover light rgba stays until that tab is un-parked. Android tray `#00B4FF` is OS tint, not in-app chrome. Warning / danger / money: `btnWarning*`, `btnDanger*`, `moneyPositive`/`moneyNegative` — no gold `#f0c14a`, Material yellow `251,191,36`, pastel chip text, or extra-red `220,60,60`. |
-| `radii`, `space`, `fonts`, `fontSize`, `iconSize`, `textStyles`, `layout` | `ui/theme/tokens.ts` | Spacing / type / screen padding. Corners: `card` 18 (cards + form footer dock), `md` 14 (fields), `sm` 12 (compact wells / Excel interiors / SMS keyword + and reset), `pill` 9999 (circles / chips). Type: Excel + form amount + calculator use `fontSize` keys only (`xs`…`5xl`, `emoji`). Do not invent 9 / 25 / 32 / 36 / 40. Form amount is `4xl`; calculator result is `5xl` (same as Settings format preview). Icons: `header` 22, `chevron` 18, `empty` 28, `close` 18 — do not invent 14 / 16 / 20 / 26 on those jobs. Analysis leftover sizes stay until that tab is un-parked. |
+| `colors`, `moneyFlow`, `settingsSectionAccents` | `ui/theme/tokens.ts` | Canvas, polarity, Settings group accents. **Action blue is one hex:** `primary` === `primaryBright` === `#1c6cff`. Everyday glow/ring rgba uses `28, 108, 255` — including Analysis All-accounts / All-type chips. Do not reintroduce `#3d82ff` or `61, 139, 255` on everyday chrome. Android tray `#00B4FF` is OS tint, not in-app chrome. Warning / danger / money: `btnWarning*`, `btnDanger*`, `moneyPositive`/`moneyNegative` — no gold `#f0c14a`, Material yellow `251,191,36`, pastel chip text, or extra-red `220,60,60`. |
+| `radii`, `space`, `fonts`, `fontSize`, `iconSize`, `textStyles`, `layout` | `ui/theme/tokens.ts` | Spacing / type / screen padding. Corners: `card` 18 (cards + form footer dock), `md` 14 (fields), `sm` 12 (compact wells / Excel interiors / SMS keyword + and reset), `pill` 9999 (circles / chips). Type: Excel + form amount + calculator use `fontSize` keys only (`xs`…`5xl`, `emoji`). Do not invent 9 / 25 / 32 / 36 / 40. Form amount is `4xl`; calculator result is `5xl` (same as Settings format preview). Icons: `header` 22, `chevron` 18, `empty` 28, `close` 18 — do not invent 14 / 16 / 20 / 26 on those jobs. Analysis period / calendar / hub carets use those keys. Calendar month-arrow wells stay **36×36** (not `HeaderIconButton`). |
 | `cardGradients`, `screenCanvasGradient` | `ui/theme/tokens.ts` | Via `GradientSurface` / `Screen` |
 | `motionDuration`, `motionStagger`, `motionDistance`, `motionEasing`, `overlayExitDuration` | `ui/motion/tokens.ts` | Single motion clock |
 | `stackMotion`, `tabMotion` | `ui/motion/navigation.ts` | Expo Router transition presets |
@@ -217,7 +219,8 @@ Feature UI folders (do not re-home): `ui/sms`, `ui/recurring`, `ui/analysis`, `u
 | `emptyHomePeriodFlowTotals`, `HomePeriodStatLine`, `HomePeriodFlowTotals` | `domain/money/homePeriodTypes.ts` | Shared Home line/totals shapes. Barrel exports these from here — do not import them across `cashflowScope` ↔ `homePeriodSummary` (Metro require-cycle). |
 | `RECENT_TXN_PAGE_SIZE` (50) | `ui/components/recentTxnPaging.ts` | Recent list paging |
 | `ANALYSIS_SHEET_PAGE_SIZE` (40) | `ui/analysis/analysisSheetPaging.ts` | Analysis txn sheet first page + Load next. Parents pass the **full** sorted list — `AnalysisTransactionSheet` pages. Do **not** `.slice(0, 40)` at open. |
-| `TRANSACTION_SEARCH_POOL_LIMIT` | `storage/local` (transactions barrel) | Search **page size** (400). Global/link Load next grows the window; not a silent ceiling. Account-scoped search is full history. |
+| `searchEmptyBody` | `ui/presentation/searchEmptyCopy.ts` | Search empty copy. Full history — do not mention newest-N or Load next. Do not restore `searchPoolCap`. |
+| `searchLoadAccountId` | `domain/transactions/transactionSearch.ts` | One selected account → load that account only; none or 2+ → full ledger then client filter. Not a 400-row window. |
 | `headerIconBadgeText` | `ui/components/headerIconBadge.ts` | Header ring count (`9+` / `99+`). Pass the string as `HeaderIconButton` `badge`. |
 | `analysisZeroAmountCopy` | `ui/analysis/analysisFlowLabels.ts` | Analysis “₹0” / “$0” copy from `currencySymbol`. Not for formatted money. |
 | `attachmentsAllPaint` | `ui/attachments/attachmentsAllPaint.ts` | All-attachments chrome: error never paints as empty. |
@@ -234,7 +237,7 @@ Feature UI folders (do not re-home): `ui/sms`, `ui/recurring`, `ui/analysis`, `u
 | `BUTTON_HEIGHT` / `COMPACT_BUTTON_HEIGHT` | `ui/components/Button.tsx` | CTA heights. SMS Helper **Grant / Open / Relearn / Clear** use this `Button`. Soft/Hard refresh stay `SmsHelperAction` (long wrapping labels). |
 | `smsKeywordChipPalette` | `ui/sms/SmsKeywordChips.tsx` | Expense/income chips = `moneyFlow` + money polarity. |
 | `BACKUP_FILE_EXT` / `FULL_BACKUP_FORMAT_VERSION` | `importExport/fullBackup` | `.embackup` |
-| `inNextDaysLabel` / `lastStatementDaysLabel` / `lastDueDatePillLabel` | `ui/cards/cardsCopy.ts` | Cards date pills. **0 → today**, **1 → tomorrow**, else `in next N days`. Last close uses **yesterday / N days ago**. Last due countdown then **Paid**. Do not print `in next 0 days`. Hub current + last share `HubStatementDatesRow` in `CardsHubCard` — do not fork a second date triple. |
+| `inNextDaysLabel` / `lastStatementDaysLabel` / `lastDueDatePillLabel` | `ui/cards/cardsCopy.ts` | Cards date pills. **0 → today**, **1 → tomorrow**, else `in next N days`. Last close uses **yesterday / N days ago**. Last due countdown then **Paid**. Do not print `in next 0 days`. Hub last box is **first**, then current. Last title centers in leftover space before the status pill (`textAlign: 'center'` on the flex title — do not left-align). Hub current + last share `HubStatementDatesRow` in `CardsHubCard` — do not fork a second date triple. |
 
 Default display formats live in `domain/dates` / `domain/money` (`DEFAULT_DATE_DISPLAY_FORMAT`, `DEFAULT_AMOUNT_DISPLAY_FORMAT`, `DEFAULT_FY_START_MONTH`, …).
 
@@ -247,9 +250,11 @@ Default display formats live in `domain/dates` / `domain/money` (`DEFAULT_DATE_D
 | `useDataMode` | `storage/mode/DataModeContext.tsx` | `mode`, `userId`, `isLoading`, `saveMode` |
 | `usePinLock` | `ui/pin/PinLockProvider.tsx` | PIN session |
 | `useSms` | `ui/sms/SmsProvider.tsx` | Full SMS Helper session API |
+| `useSmsNotificationTapOpen` | `ui/sms/useSmsNotificationTapOpen.ts` | Queues tray tap; opens Add after `inboxReady`. One tap router. |
 | `useNoticeDialog` | `ui/hooks/useNoticeDialog.tsx` | `{ showNotice, showError, dismissNotice, noticeDialog }`. `showNotice` = amber (`noticeDialogTone`); `showError` = red. Forms use the same helper for Check your details vs Could not complete. |
 | `useOverlayMount` | `ui/motion/useOverlayMount.ts` | Keep overlay mounted through exit animation |
-| `useEnterTransitionReady` | `ui/navigation/useEnterTransitionReady.ts` | `boolean` — gate after enter transition |
+| `useEnterTransitionReady` | `ui/navigation/useEnterTransitionReady.ts` | `boolean` — gate after enter transition. Sheet tools return `SheetEnterShell` and skip SQLite until true (Search, Add/Edit txn, txn view, New/Edit account, notes edit, New/Edit recurring, catch-up). |
+| `SheetEnterShell` | `ui/navigation/SheetEnterShell.tsx` | Solid canvas fill during stack enter. Do not wrap in `Screen` on sheet routes. Do not put this style on `transactionScreenStyles`. |
 | `useStackPathTitle` | `ui/navigation/useStackPathTitle.tsx` | Set stack title from path |
 | `useAccountPathSegment` / `useAccountScopedPathTitle` | `ui/navigation/useAccountPathTitle.ts` | Account-scoped titles |
 | `useUnsavedLeaveGuard` | `ui/navigation/useUnsavedLeaveGuard.ts` | `{ dialogVisible, keepEditing, discardAndLeave, allowLeaveOnce, requestLeave }` |
@@ -271,7 +276,6 @@ Default display formats live in `domain/dates` / `domain/money` (`DEFAULT_DATE_D
 | `useGuidedTransactionEntry` | `ui/hooks/useGuidedTransactionEntry.ts` | Guided blank/SMS open-request ids + calc |
 | `useReopenSheetAfterManageGear` | `ui/hooks/useReopenSheetAfterManageGear.ts` | Close overlay → push → Back reopens. Picker Manage gears **and** `AnalysisTransactionSheet` (pass `onReopen`; do not arm from report-line taps that skip the sheet) |
 | `useRemarkSuggestions` | `ui/hooks/useRemarkSuggestions.ts` | `string[]` past notes |
-| `useTransactionLinkSearch` | `ui/hooks/useTransactionLinkSearch.ts` | Async link-search callback |
 | `buildTransactionSearchHref` | `ui/navigation/transactionSearchRoute.ts` | Link/ledger doorway into `/transactions/search` (same screen — do not fork). Also `parseSearchRouteAccountIds` / `collectDraftTransactionAccountIds` |
 | `publishTransactionLinkPick` | `ui/navigation/transactionLinkPick.ts` | Link pick bridge back to form |
 | `useAnalysis` | `ui/analysis/useAnalysis.ts` | Analysis hub/report state + aggregations + setters |
@@ -299,7 +303,7 @@ Default display formats live in `domain/dates` / `domain/money` (`DEFAULT_DATE_D
 | Folder | Purpose |
 |---|---|
 | `domain/money` | Minor units, formats, running balance, calculator, reporting/home flow. Home line/totals: `homePeriodTypes.ts`. |
-| `domain/dates` | ISO dates, home/analysis periods, statement windows, payment grace. Last-txn: `formatLastTxnIsoForDisplay` (weekday). Everyday ranges: `formatIsoRangeForDisplay` (no weekday, glue **`to`** — Home / Cards / Search / ledger). Card form due-date example: `paymentDueFromGraceLabel` takes Settings `DateDisplayFormat` (no weekday) — do not hardcode `d MMM yyyy`. Analysis still uses `–` / `→` until un-parked. |
+| `domain/dates` | ISO dates, home/analysis periods, statement windows, payment grace. Last-txn: `formatLastTxnIsoForDisplay` (weekday). Everyday ranges: `formatIsoRangeForDisplay` (no weekday, glue **`to`** — Home / Cards / Search / ledger). Analysis period `range` + window navigator also join with **`to`** (`buildAnalysisWindow` / `formatAnalysisWindowRange`). Compact period **labels** may stay `1 Aug–3 Aug`. Card form due-date example: `paymentDueFromGraceLabel` takes Settings `DateDisplayFormat` (no weekday) — do not hardcode `d MMM yyyy`. Settings date-format on Analysis titles is still later work. |
 | `domain/masters` | Scope, Others guards, emoji normalize, investment category flag |
 | `domain/listOrder` | Dense sort + alphabetical plan |
 | `domain/transactions` | Type matrix helpers, search/link presentation |
@@ -382,16 +386,18 @@ Prefer the barrel. Families (not every overload):
 | `Error measuring text field` | Form KASV measuring search TextInput under stack | Descendant-only scroll in `KeyboardAwareScroll`; `Keyboard.dismiss` before link push |
 | God-file edit | Mid-file rewrite | Read full module or split with same exports + tests |
 | Recurring catch-up third txn | Advance `next_due` only from the row just tapped, or rely on React `busyKey` | `nextDueAfterResolve` + `postedDates` listing + idempotent Accept; `createExclusiveActionLock` on the catch-up screen |
-| Filter sheet 2–3s / no animation | Let `useEffect` flip `sheetLayoutReady` after first paint (card mounts, unmounts, remounts) | Decide ready in the same render as `visible` (`sheetLayoutReadyOnOpen`); blur search before open; Cancel/Apply via `CenteredOverlay` `footer` |
+| Filter sheet 2–3s / no animation | Let `useEffect` flip `sheetLayoutReady` after first paint, or fire a short (~120ms) IME fallback that paints the card while the keyboard is still sliding | Decide ready in the same render as `visible` (`sheetLayoutReadyOnOpen`); blur search before open; hold **backdrop + card** until IME hide (fallback = `motionDuration.sheet`); Cancel/Apply via `CenteredOverlay` `footer` |
+| SMS tray tap opens Home | `router.push` from listener/consume, or 600ms + cancel on remount | Queue in `smsNotificationTap.ts`; open only from `useSmsNotificationTapOpen` when `inboxReady` |
 | Metro require-cycle WARN | File A imports B and B imports A | Shared types/empty factories in a third file (`homePeriodTypes.ts`). Cycles can leave exports undefined at load. |
 
 ### Known maintainability debt (do not big-bang rewrite)
 
-Tracked plan: `docs/superpowers/plans/2026-08-09-clean-maintainable-fixes.md`. Living audit: `docs/AI-MAINTAINABILITY-AUDIT.md`.
+Tracked plan: `docs/superpowers/plans/2026-08-09-clean-maintainable-fixes.md`. Living audit: `docs/AI-MAINTAINABILITY-AUDIT.md`. Near-duplicate map: `docs/NEAR-DUPLICATE-LOGIC-AUDIT.md` — **document only; owner: do not implement a cleanup pass.**
 
 | Debt | Sev | Status |
 |------|-----|--------|
 | Paint / money / SMS agent hazards | P0 process | ✅ Phase 0 closed 2026-08-09 — Ledger + AGENTS hazards; typecheck + 1276 tests green |
+| Near-duplicate helpers (clamp, Excel unwrap, paint error strings, …) | P2 | Catalogued 2026-08-18. **Do not schedule a merge pass.** Fold a listed pair only when already editing that file. Do not merge §5 false positives (money sign, SMS keywords, paint caches, byte formatters). |
 | Manage-list forks (accounts / categories / subs / account-types) | P1 | Fix when next editing those screens |
 | Thick routes (search, catch-up, excel-import, new txn) | P1 | Extract to `ui/*` hosts when next editing |
 | God files (`masterScopeConversion`, `RecurringTemplateForm`, AnalysisMatrix, …) | P1 | Split only when touching; preserve exports |
@@ -419,6 +425,102 @@ Tracked plan: `docs/superpowers/plans/2026-08-09-clean-maintainable-fixes.md`. L
 ## 7. AI MODIFICATION LOG
 
 > Record **ONLY significant changes** that future AI sessions need to know.
+
+### 2026-08-18 — Analysis chrome un-parked (official blue, to-glue, tokens)
+
+- **Changed:** Analysis scope chips use official `28, 108, 255` (not leftover `61, 139, 255`). Period field uses `iconSize.header` / `calendar` / `chevron`. Custom-range Cancel / Apply sit in `CenteredOverlay` `footer`. Period `range` + window navigator + Trends subtitle join with **`to`**. Transfers subtitle uses `windowRangeLabel` (no raw ISO). Calendar day amounts use `fontSize.xs`; month-nav uses `iconSize.header`; landscape glyphs use `iconSize.chevron`; grey wash is `moneyFlow.transfer.soft`. Investments KPI/pills use `fonts.bold`. Accounts mini-bars **Inc / Exp / Inv / Trf**. Cash-flow gallery desc is Type vs Cash flow. Hub expand carets are Ionicons. Report stack pad is `space[24]`.
+- **Reason:** Consistency leftover chrome — tab no longer looks like a parked prototype.
+- **Impact:** Do not merge Home vs Analysis period engines. Do not revert the calendar Type KPI matrix or merge it with `AnalysisMatrix`. Do not merge calendar Type / Cash-flow pills with Investments Outflows / Inflows / Net pills. Do not sign Analysis `MoneyText` or calendar month chips. Do not replace Analysis scope chips with `FilterChipStrip`. Do not nest `CenteredOverlay` in the landscape calendar Modal. Do not add PDF / print. Do not map `ANALYSIS_FLOWS` at module load in `AnalysisChrome` (keep inlined `FLOW_OPTIONS`). Settings date-format on Analysis titles is still later work.
+
+### 2026-08-18 — Months-hub Recent is a dashed field under the FY bar
+
+- **Changed:** Account months hub (`app/accounts/[id]/ledger.tsx`) no longer puts a `time-outline` `HeaderIconButton` beside the FY period field. **Recent Transactions** is a full-width `DashedFieldButton` under that field. The FY bar stretches to Screen L/R pad.
+- **Reason:** Owner: clock icon was cramped; period field should use the leftover width.
+- **Impact:** Do not put Recent back on a header ring on this hub. Same `/accounts/{id}/recent` push.
+
+### 2026-08-18 — Popup button colour matches the action
+
+- **Changed:** `dialogActionPaint` is the one rule: stay/dismiss = primary blue; go-forward = solid green; destructive = solid red. `WarningDialog` (and SMS Soft/Hard) use it. `Button` `filled` works for success and danger.
+- **Reason:** Owner: restore and other popup buttons did not match the action; Keep editing / Discard were the intended pair.
+- **Impact:** Do not hand-pick Button colours on a new popup. Do not add `cancelVariant` / `confirmFilled` knobs — colour is only `confirmDestructive` + `dialogActionPaint`. Form footer Cancel/Save/Delete stay soft wells.
+
+### 2026-08-18 — Dialog actions show full labels; Discard matches Keep editing
+
+- **Changed:** `WarningDialog` stacks confirm actions full-width. `Button` shrinks long labels (`adjustsFontSizeToFit`) instead of clipping. Discard uses `danger` + `filled` (solid `accentRed`, white bold — same chrome as Keep editing primary).
+- **Reason:** Owner: “Share attachments zip” was truncated; Discard looked unlike Keep editing.
+- **Impact:** Do not put dialog CTAs back in a 50/50 row. Destructive popup confirms are solid red (see dialog-action paint).
+
+### 2026-08-18 — SheetEnterShell lives next to the enter gate
+
+- **Changed:** Shared `SheetEnterShell` in `ui/navigation`. Removed `enterShell` from `transactionScreenStyles` and the SMS inbox local copy. Account / notes / catch-up no longer import transaction form styles.
+- **Reason:** `/clean-maintainable-code` — the blank fill is not a transaction-form style; future AIs were copying it from the wrong file.
+- **Impact:** New sheet tools import `SheetEnterShell` + `useEnterTransitionReady`. Do not add a third enter-fill style.
+
+### 2026-08-18 — Sheet tools wait for enter (same as Search)
+
+- **Changed:** New/Edit account, Edit notes, New/Edit recurring, catch-up, and transaction view now use `useEnterTransitionReady` + `SheetEnterShell` before SQLite / spinner / form. `useTransactionDetail` and `useRecurringTemplate` take optional `{ enabled }` (edit only — recurring **detail** stays default-on).
+- **Reason:** Those sheet routes were the same miss as Search — load and spinner ran during `fade_from_bottom`.
+- **Impact:** Do not start those loads in `useEffect`/`useFocusEffect` without the enter gate. Recurring **detail** is a Settings fade hop — do not wait the sheet clock there.
+
+### 2026-08-18 — Near-duplicate audit documented, not implemented
+
+- **Changed:** Wrote `docs/NEAR-DUPLICATE-LOGIC-AUDIT.md` (true duplicates vs lookalikes that must stay). No code merges.
+- **Reason:** Owner asked for the map, then chose not to consolidate while the app works. Saving is ~lines for future AIs, not user-visible.
+- **Impact:** Do not start a cleanup session from that file. Do not merge SMS search with keyword matching, Home vs Analysis periods, the two byte formatters, or paint caches. Fold a listed pair only when already editing that file for a real request.
+
+### 2026-08-18 — Search + filter sheet use the shared motion clock
+
+- **Changed:** `/transactions/search` waits for `useEnterTransitionReady` before SQLite, spinner, and search-field focus (same gate as Add/Edit). Re-focus uses `useSoftRefreshLoading`. `CenteredOverlay` holds **backdrop + card** until the IME is gone; IME-hide fallback is `motionDuration.sheet` (not 120ms). Helpers: `sheetOverlayChromeVisible`, `sheetImeHideFallbackMs`.
+- **Reason:** Native `fade_from_bottom` was fighting the opening keyboard, and the filter popup started its sheet enter while the IME was still sliding (backdrop first, card later).
+- **Impact:** Do not focus Search or start the full-history load during the stack enter. Do not restore a short IME fallback or paint the filter backdrop without the card.
+
+### 2026-08-18 — Jest Reanimated 4 / Worklets setup
+
+- **Changed:** `jest.setup.js` now mocks `react-native-worklets` (`lib/module/mock`) then calls `require('react-native-reanimated').setUpTests()`. Removed the Reanimated 3 `react-native-reanimated/mock` factory.
+- **Reason:** That factory loaded NativeWorklets and crashed `MasterAccountPicker.scroll` (`loadUnpackers` of undefined). Official Worklets + Reanimated 4 Jest setup.
+- **Impact:** Do not restore a Reanimated-only `jest.mock` without the Worklets mock first.
+
+### 2026-08-18 — Removed unused OverflowPillRow
+
+- **Changed:** Deleted unused single-select `OverflowPillRow` and its overflow-width helper (`overflowPillVisibleCount` + test). Tags stay on live `MultiSelectPillRow`. Option `{ value, label }` type now lives next to that component.
+- **Reason:** Owner asked to drop OverflowPill if MultiSelectPillRow already covers the live screens. Zero product callers.
+- **Impact:** Do not restore OverflowPillRow. Tags / recurring tags = `MultiSelectPillRow` only.
+
+### 2026-08-18 — Dead-code sweep (safe list only)
+
+- **Changed:** Deleted unused `LedgerTypeTotalsRow`, unused `ui/text/firstGrapheme` re-export, unused `ui/analysis/index.ts` + `ui/cards/index.ts` barrels, unused SpaceMono font, unused aliases (`TYPE_LABELS`, deprecated `*ManageConfig` consts, SMS Cancel/Full-rescan aliases, `isFuzzySubsequenceMatch`, Excel sheet-name helpers, `SelectSheetRow`, unused motion-layer helpers), and unused packages `expo-symbols`, `expo-web-browser`, `prettier-plugin-tailwindcss`.
+- **Reason:** Owner approved only the 1000% safe dead-code list (zero live callers).
+- **Impact:** Import Analysis / Cards files by path, not `@/ui/analysis` or `@/ui/cards` barrels. Settings masters use `create…ManageConfig()`. Do not restore SpaceMono or the Expo template packages.
+
+### 2026-08-18 — Removed unused in-form link search (250 cap)
+
+- **Changed:** Deleted unused `useTransactionLinkSearch`, `searchTransactionsForLink` (250-row cap), and unused `TransactionLinkSearchOverlay`. Live link pick is `/transactions/search?mode=link` only.
+- **Reason:** Owner asked to delete the leftover only if nothing used it. Zero live imports.
+- **Impact:** Do not restore an in-form link overlay or a 250-row link pool. Link = shared Search screen.
+
+### 2026-08-18 — Search loads the full history
+
+- **Changed:** `listTransactionsForSearch` returns every matching-scope row (all accounts, or one account). Removed `TRANSACTION_SEARCH_POOL_LIMIT`, `resolveSearchPoolLimit`, `TransactionSearchPoolPage`, the Search banner, and Search **Load next 400**. Empty copy is `searchEmptyBody` (`searchEmptyCopy.ts`) — no “pool/cap” names. Load scope helper is `searchLoadAccountId`. `LedgerLoadNextButton` stays for Recent / Analysis only.
+- **Reason:** Owner asked to drop the 400 cap everywhere in Search and not add a size-picker icon.
+- **Impact:** Do not restore a 400 / 10k search window. Transactions tab Recent and Analysis sheets still page. Opening Search on a very large ledger may take a few seconds.
+
+### 2026-08-18 — SMS tray tap waits until the app is hot
+
+- **Changed:** Tray tap still uses the same listener + `consumeColdStartSmsNotificationTap` pair, but those only **queue** the SMS id (`ui/sms/smsNotificationTap.ts`). `useSmsNotificationTapOpen` (called from `SmsProvider`) pushes `/transactions/new?smsFingerprint=` after `userId` + `inboxReady`. Last OS response is cleared only after that push.
+- **Reason:** The 600ms / `runAfterInteractions` open was cancelled when `navigateToAdd` remounted (and it ran before the inbox existed). Android then only brought the process to Home.
+- **Impact:** Do not navigate from the consume callback. Do not add a second tap router. Metro reload is enough (no native rebuild).
+
+### 2026-08-17 — Cards hub last statement first + leftover-centered title
+
+- **Changed:** `CardsHubCard` paints Last statement above Current statement. Last title uses leftover-space `textAlign: 'center'` (left edge → status pill), not left-align.
+- **Reason:** Owner asked last bill first, and the heading centered in the space before Due in N / Paid.
+- **Impact:** Do not restore Current-first or left-aligned Last title. Shared date row is still `HubStatementDatesRow`.
+
+### 2026-08-17 — All attachments reloads when you come back
+
+- **Changed:** `AttachmentsAllScreen` uses `useFocusEffect` + `useSoftRefreshLoading` (same as Global Transactions). Mount-only `useEffect` left a stale **File not found** after re-attaching from T-id and pressing Back.
+- **Reason:** Owner re-attached a missing file, pressed Back, and the index still showed not found until they left the page and opened it again.
+- **Impact:** Do not revert this screen to mount-only load. Re-focus must re-check file bytes; first visit still shows the spinner.
 
 ### 2026-08-17 — UI.md full sync to shipped chrome
 
@@ -494,7 +596,7 @@ Tracked plan: `docs/superpowers/plans/2026-08-09-clean-maintainable-fixes.md`. L
 
 ### 2026-08-17 — Form Cancel asks like Back
 
-- **Changed:** Transaction / Account / Recurring / notes footer **Cancel** uses `formFooterCancelLeave` → `requestLeave` (same dialog as Back). Keep editing is `primary`; Discard is `danger` (`cancelVariant` on `WarningDialog`). Other confirms stay amber Cancel + green/red confirm.
+- **Changed:** Transaction / Account / Recurring / notes footer **Cancel** uses `formFooterCancelLeave` → `requestLeave` (same dialog as Back). Keep editing / Discard use the same `dialogActionPaint` as every other popup.
 - **Reason:** Consistency audit #14 + owner: yellow Keep editing / green Discard felt backwards.
 - **Impact:** Do not call `allowLeaveOnce` on footer Cancel. Do not paint Discard as success green. Do not copy a fourth handleCancel — import `formFooterCancelLeave`.
 
@@ -526,7 +628,7 @@ Tracked plan: `docs/superpowers/plans/2026-08-09-clean-maintainable-fixes.md`. L
 
 - **Changed:** `formatIsoRangeForDisplay` joins with **`to`** (Search chips, ledger Recent). Same word as Home / Cards. Amount chips and Analysis ranges unchanged.
 - **Reason:** Consistency audit #24 — owner chose **to**, not an en-dash.
-- **Impact:** Do not reintroduce ` – ` on everyday date ranges. Analysis `–` / `→` stay until that tab is un-parked.
+- **Impact:** Do not reintroduce ` – ` on everyday date ranges. Analysis period ranges now also say **to** (see 2026-08-18 un-park).
 
 ### 2026-08-17 — Home search, Transactions filters, txn delete path, export-this-list, amount-sort, SMS-on-Transactions, Cards search/Add are owner choices
 
@@ -542,7 +644,7 @@ Tracked plan: `docs/superpowers/plans/2026-08-09-clean-maintainable-fixes.md`. L
 
 ### 2026-08-17 — One official action blue on everyday chrome
 
-- **Changed:** `colors.primaryBright` is now the same `#1c6cff` as `primary`. Everyday glow/ring rgba (Home/Cards chips, card shells, calculator, ledger today, notes pad, Excel drop) uses `28, 108, 255` (or `primaryGlow`). Analysis still has leftover `61, 139, 255` until that tab is un-parked.
+- **Changed:** `colors.primaryBright` is now the same `#1c6cff` as `primary`. Everyday glow/ring rgba (Home/Cards chips, card shells, calculator, ledger today, notes pad, Excel drop) uses `28, 108, 255` (or `primaryGlow`). Analysis All-accounts / All-type chips now use the same official RGB (see 2026-08-18 un-park).
 - **Reason:** Consistency audit #20 — two blues (CTA vs lighter rings).
 - **Impact:** Do not paint `#3d82ff` or `rgba(61, 139, 255, …)` on everyday screens. Tray `#00B4FF` stays OS-only.
 

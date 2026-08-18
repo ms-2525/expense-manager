@@ -4,7 +4,7 @@
 **Audience:** Future AI agents + the non-coder owner (vibe-coded app via natural language only).  
 **How to use:** Agents read this before big refactors. Owner uses §8–9 as a change backlog.  
 **Authority:** If this file disagrees with running code, **code wins** — update this file.  
-**Related:** Product intent = `PRD/PRD.md`. As-built behaviour = `docs/IMPLEMENTATION.md`. UI chrome = `docs/UI.md`. Agent rules = `AGENTS.md` (**published** from §9 of this audit).
+**Related:** Product intent = `PRD/PRD.md`. As-built behaviour = `docs/IMPLEMENTATION.md`. UI chrome = `docs/UI.md`. Agent rules = `AGENTS.md` (**published** from §9 of this audit). Lookalike helpers = `docs/NEAR-DUPLICATE-LOGIC-AUDIT.md` (**document only — do not run a merge pass**).
 
 | Meta | Value |
 |------|--------|
@@ -253,7 +253,7 @@ storage/sms/     Permission-ask persistence helper
 
 ### 4.4 `transactions.ts` export surface (evidence of multi-responsibility)
 
-Includes among others: `createTransaction`, `updateTransaction`, `deleteTransaction`, `getAccountLedger`, `listHomeAccountMoneyData`, `listGlobalRecentTransactions`, `listTransactionsForSearch`, `searchTransactionsForLink`, `enrichTransactionsAsGlobalRecent`, balance helpers, status labels.
+Includes among others: `createTransaction`, `updateTransaction`, `deleteTransaction`, `getAccountLedger`, `listHomeAccountMoneyData`, `listGlobalRecentTransactions`, `listTransactionsForSearch`, `enrichTransactionsAsGlobalRecent`, balance helpers, status labels.
 
 **Natural split (same public names via barrel) — ✅ done 2026-08-08:**
 

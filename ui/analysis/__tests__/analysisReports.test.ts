@@ -124,4 +124,10 @@ describe('analysisReports catalog', () => {
   it('renames top report to Top transactions', () => {
     expect(analysisReportTitle('top')).toBe('Top transactions');
   });
+
+  it('describes cash-flow gallery as Type vs Cash flow, not E / I / T', () => {
+    const cashflow = ANALYSIS_REPORTS.find((r) => r.id === 'cashflow');
+    expect(cashflow?.desc).not.toContain('E / I / T');
+    expect(cashflow?.desc).toMatch(/Type|Cash flow/);
+  });
 });

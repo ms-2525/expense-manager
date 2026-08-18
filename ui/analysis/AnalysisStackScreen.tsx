@@ -44,7 +44,7 @@ import { Screen } from '@/ui/components/Screen';
 import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { useReopenSheetAfterManageGear } from '@/ui/hooks/useReopenSheetAfterManageGear';
 import type { Account } from '@/storage/local';
-import { colors } from '@/ui/theme/tokens';
+import { colors, space } from '@/ui/theme/tokens';
 
 type AnalysisApi = ReturnType<typeof useAnalysis>;
 
@@ -361,6 +361,6 @@ export function AnalysisStackScreen({
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  scrollPad: { paddingBottom: 24 },
+  scrollPad: { paddingBottom: space[24] },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 });

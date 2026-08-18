@@ -11,7 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppPressable } from '@/ui/components/AppPressable';
 import { OverlayPortal } from '@/ui/overlay/OverlayHost';
-import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
+import { colors, fonts, fontSize, iconSize, radii, space } from '@/ui/theme/tokens';
 
 type Props = {
   visible: boolean;
@@ -75,7 +75,7 @@ export function AnalysisCalendarLandscape({
                 >
                   <Ionicons
                     name="phone-portrait-outline"
-                    size={18}
+                    size={iconSize.chevron}
                     color={colors.textPrimary}
                   />
                   <Text style={styles.backBtnLabel}>Back</Text>

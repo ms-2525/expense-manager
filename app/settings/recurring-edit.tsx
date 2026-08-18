@@ -20,6 +20,8 @@ import type { UnsavedLeaveGuardApi } from '@/ui/navigation/useUnsavedLeaveGuard'
 import { RecurringTemplateForm } from '@/ui/recurring/RecurringTemplateForm';
 import { useRecurringTemplate } from '@/ui/recurring/useRecurringTemplate';
 import { useTransactionFormMasters } from '@/ui/hooks/useTransactionFormMasters';
+import { SheetEnterShell } from '@/ui/navigation/SheetEnterShell';
+import { useEnterTransitionReady } from '@/ui/navigation/useEnterTransitionReady';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
 import { transactionScreenStyles as styles } from '@/ui/screens/transactionScreenStyles';
 
@@ -27,8 +29,9 @@ export default function RecurringEditScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { showError, noticeDialog } = useNoticeDialog();
+  const enterReady = useEnterTransitionReady();
   const { userId, template, loading, error: loadError, reload } =
-    useRecurringTemplate(id);
+    useRecurringTemplate(id, { enabled: enterReady });
 
   const {
     accounts,
@@ -46,7 +49,9 @@ export default function RecurringEditScreen() {
     timeDisplayFormat,
     amountDisplayFormat,
     loading: mastersLoading,
-  } = useTransactionFormMasters();
+  } = useTransactionFormMasters({
+    enabled: enterReady,
+  });
 
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -85,6 +90,10 @@ export default function RecurringEditScreen() {
       setConfirmDelete(false);
       showError('Could not delete', e);
     }
+  }
+
+  if (!enterReady) {
+    return <SheetEnterShell />;
   }
 
   if (loading || mastersLoading) {

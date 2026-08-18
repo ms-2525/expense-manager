@@ -9,10 +9,12 @@ import { Platform } from 'react-native';
 
 import {
   addSmsNotificationResponseListener,
+  clearSmsNotificationTapResponse,
   consumeColdStartSmsNotificationTap,
   smsFingerprintFromNotificationResponse,
   __resetSmsNotificationDedupeForTests,
 } from '@/ui/sms/notifications';
+import { peekSmsNotificationTap } from '@/ui/sms/smsNotificationTap';
 
 jest.mock('expo-notifications', () => ({
   addNotificationResponseReceivedListener: jest.fn(() => ({
@@ -29,7 +31,7 @@ const Notifications = jest.requireMock('expo-notifications') as {
 };
 
 function tapResponse(
-  data: Record<string, unknown>,
+  data: Record<string, unknown> | string,
   identifier = 'sms-candidate:dev:42',
 ) {
   return {
@@ -88,14 +90,23 @@ describe('SMS notification tap routing', () => {
     ).toBeNull();
   });
 
-  it('opens Add when a tap arrives after the listener is attached', () => {
+  it('queues the SMS id when a tap arrives after the listener is attached', () => {
     const onFingerprint = jest.fn();
     addSmsNotificationResponseListener(onFingerprint);
     const listener =
       Notifications.addNotificationResponseReceivedListener.mock.calls[0]![0];
     listener(tapResponse({ smsFingerprint: 'dev:42' }));
     expect(onFingerprint).toHaveBeenCalledWith('dev:42');
-    expect(Notifications.clearLastNotificationResponse).toHaveBeenCalled();
+    expect(peekSmsNotificationTap()).toBe('dev:42');
+    expect(Notifications.clearLastNotificationResponse).not.toHaveBeenCalled();
+  });
+
+  it('reads the SMS id when Android delivers data as a JSON string', () => {
+    expect(
+      smsFingerprintFromNotificationResponse(
+        tapResponse('{"smsFingerprint":"dev:42"}'),
+      ),
+    ).toBe('dev:42');
   });
 
   it('does nothing when the tap has no SMS id (app just comes to front)', () => {
@@ -107,7 +118,7 @@ describe('SMS notification tap routing', () => {
     expect(onFingerprint).not.toHaveBeenCalled();
   });
 
-  it('opens Add from the tap that launched the app (last response)', async () => {
+  it('queues the SMS id from the tap that launched the app (last response)', async () => {
     Notifications.getLastNotificationResponseAsync.mockResolvedValue(
       tapResponse({ smsFingerprint: 'dev:42' }),
     );
@@ -115,7 +126,18 @@ describe('SMS notification tap routing', () => {
     addSmsNotificationResponseListener(onFingerprint);
     await consumeColdStartSmsNotificationTap(onFingerprint);
     expect(onFingerprint).toHaveBeenCalledWith('dev:42');
-    expect(Notifications.clearLastNotificationResponse).toHaveBeenCalled();
+    expect(peekSmsNotificationTap()).toBe('dev:42');
+    expect(Notifications.clearLastNotificationResponse).not.toHaveBeenCalled();
+  });
+
+  it('keeps the queued SMS id if the React callback is dropped', async () => {
+    Notifications.getLastNotificationResponseAsync.mockResolvedValue(
+      tapResponse({ smsFingerprint: 'dev:42' }),
+    );
+    await consumeColdStartSmsNotificationTap(() => {
+      // SmsProvider used to bail here when the effect remounted.
+    });
+    expect(peekSmsNotificationTap()).toBe('dev:42');
   });
 
   it('does not open Add twice for the same launch tap (listener + last response)', async () => {
@@ -128,6 +150,12 @@ describe('SMS notification tap routing', () => {
     listener(response);
     await consumeColdStartSmsNotificationTap(onFingerprint);
     expect(onFingerprint).toHaveBeenCalledTimes(1);
+    expect(peekSmsNotificationTap()).toBe('dev:42');
+  });
+
+  it('clears the OS last-response only after Add is opened', () => {
+    clearSmsNotificationTapResponse();
+    expect(Notifications.clearLastNotificationResponse).toHaveBeenCalledTimes(1);
   });
 
   it('ignores a last response that is not an SMS tap', async () => {

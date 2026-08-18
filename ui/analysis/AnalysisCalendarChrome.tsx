@@ -16,6 +16,7 @@ import {
   colors,
   fonts,
   fontSize,
+  iconSize,
   radii,
   space,
   textStyles,
@@ -76,7 +77,7 @@ export function AnalysisCalendarChrome({
           onPress={onPrev}
           hitSlop={4}
         >
-          <Ionicons name="chevron-back" size={20} color={colors.textPrimary} />
+          <Ionicons name="chevron-back" size={iconSize.header} color={colors.textPrimary} />
         </AppPressable>
         <View style={styles.navCenter}>
           <Text style={styles.navTitle}>{monthTitle}</Text>
@@ -93,7 +94,7 @@ export function AnalysisCalendarChrome({
           onPress={onNext}
           hitSlop={4}
         >
-          <Ionicons name="chevron-forward" size={20} color={colors.textPrimary} />
+          <Ionicons name="chevron-forward" size={iconSize.header} color={colors.textPrimary} />
         </AppPressable>
       </View>
 

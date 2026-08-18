@@ -53,6 +53,8 @@ import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
 import { formFooterCancelLeave } from '@/ui/navigation/formFooterCancelLeave';
 import { leaveAfterMutation } from '@/ui/navigation/leaveAfterMutation';
+import { SheetEnterShell } from '@/ui/navigation/SheetEnterShell';
+import { useEnterTransitionReady } from '@/ui/navigation/useEnterTransitionReady';
 import {
   useUnsavedLeaveGuard,
   type UnsavedLeaveGuardApi,
@@ -66,6 +68,7 @@ export default function AccountNotesEditScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { userId } = useDataMode();
   const { showError, noticeDialog } = useNoticeDialog();
+  const enterReady = useEnterTransitionReady();
 
   const leaveGuardRef = useRef<UnsavedLeaveGuardApi | null>(null);
   const committedRef = useRef(false);
@@ -92,7 +95,7 @@ export default function AccountNotesEditScreen() {
   }, [navigation]);
 
   useEffect(() => {
-    if (!userId || !id) return;
+    if (!enterReady || !userId || !id) return;
     let cancelled = false;
     void (async () => {
       try {
@@ -131,7 +134,7 @@ export default function AccountNotesEditScreen() {
     return () => {
       cancelled = true;
     };
-  }, [userId, id, showError]);
+  }, [enterReady, userId, id, showError]);
 
   const activeAttachmentCount = activeDraftItems(attachmentDraft).length;
   const canSave = canSaveAccountNotes(body, activeAttachmentCount);
@@ -241,6 +244,10 @@ export default function AccountNotesEditScreen() {
       requestLeave: leave.requestLeave,
       goBack: () => router.back(),
     });
+  }
+
+  if (!enterReady) {
+    return <SheetEnterShell />;
   }
 
   if (loading) {

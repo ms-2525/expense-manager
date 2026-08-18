@@ -2,8 +2,8 @@
  * All attachments index host — Settings → Backup & Restore → All attachments.
  */
 
-import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 
 import {
@@ -45,6 +45,7 @@ import { SelectField, type SelectOption } from '@/ui/components/SelectField';
 import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { Toggle } from '@/ui/components/Toggle';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
+import { useSoftRefreshLoading } from '@/ui/hooks/useSoftRefreshLoading';
 import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
 
 type Row = {
@@ -74,7 +75,8 @@ export function AttachmentsAllScreen() {
   const router = useRouter();
   const { userId } = useDataMode();
   const { showError, noticeDialog } = useNoticeDialog();
-  const [loading, setLoading] = useState(true);
+  const { loading, setLoading, beginSoftLoad, markSoftPainted } =
+    useSoftRefreshLoading(true);
   const [error, setError] = useState<string | null>(null);
   const [rows, setRows] = useState<Row[]>([]);
   const [sortKey, setSortKey] = useState<AttachmentSortKey>('name_asc');
@@ -85,7 +87,7 @@ export function AttachmentsAllScreen() {
 
   const reload = useCallback(async () => {
     if (!userId) return;
-    setLoading(true);
+    beginSoftLoad(userId);
     setError(null);
     try {
       const db = await openAppDatabase();
@@ -134,6 +136,7 @@ export function AttachmentsAllScreen() {
         });
       }
       setRows(next);
+      markSoftPainted(userId);
     } catch (e) {
       const message = attachmentsAllLoadErrorMessage(e);
       setError(message);
@@ -141,11 +144,13 @@ export function AttachmentsAllScreen() {
     } finally {
       setLoading(false);
     }
-  }, [userId, showError]);
+  }, [userId, showError, beginSoftLoad, markSoftPainted, setLoading]);
 
-  useEffect(() => {
-    void reload();
-  }, [reload]);
+  useFocusEffect(
+    useCallback(() => {
+      void reload();
+    }, [reload]),
+  );
 
   const sorted = useMemo(
     () => sortAttachments(filterAttachmentsAll(rows, filterKey), sortKey),

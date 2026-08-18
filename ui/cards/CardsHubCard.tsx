@@ -215,27 +215,6 @@ export function CardsHubCard({
         </View>
       ) : null}
 
-      {!hub.incomplete && hub.current ? (
-        <View style={[styles.box, BOX_SHELL.blue]}>
-          <Text style={styles.boxHead}>Current statement</Text>
-          <HubStatementDatesRow
-            periodStartIso={hub.current.periodStartIso}
-            periodEndIso={hub.current.periodEndIso}
-            statementDateIso={hub.current.statementDateIso}
-            statementPill={{
-              label: inNextDaysLabel(Math.max(0, hub.current.statementDays)),
-              tone: 'grey',
-            }}
-            dueDateIso={hub.current.dueDateIso}
-            duePill={{
-              label: inNextDaysLabel(Math.max(0, hub.current.dueDays)),
-              tone: 'grey',
-            }}
-            dateDisplayFormat={dateDisplayFormat}
-          />
-        </View>
-      ) : null}
-
       {!hub.incomplete ? (
         <View
           style={[
@@ -311,6 +290,27 @@ export function CardsHubCard({
               Last statement: none yet
             </Text>
           )}
+        </View>
+      ) : null}
+
+      {!hub.incomplete && hub.current ? (
+        <View style={[styles.box, BOX_SHELL.blue]}>
+          <Text style={styles.boxHead}>Current statement</Text>
+          <HubStatementDatesRow
+            periodStartIso={hub.current.periodStartIso}
+            periodEndIso={hub.current.periodEndIso}
+            statementDateIso={hub.current.statementDateIso}
+            statementPill={{
+              label: inNextDaysLabel(Math.max(0, hub.current.statementDays)),
+              tone: 'grey',
+            }}
+            dueDateIso={hub.current.dueDateIso}
+            duePill={{
+              label: inNextDaysLabel(Math.max(0, hub.current.dueDays)),
+              tone: 'grey',
+            }}
+            dateDisplayFormat={dateDisplayFormat}
+          />
         </View>
       ) : null}
 
@@ -468,11 +468,12 @@ const styles = StyleSheet.create({
   },
   lastBoxHead: {
     flex: 1,
-    textAlign: 'left',
+    minWidth: 0,
+    textAlign: 'center',
   },
   lastTitleOnly: {
     flex: undefined,
-    textAlign: 'left',
+    textAlign: 'center',
   },
   lastPill: {
     marginTop: 0,

@@ -11,8 +11,6 @@ import {
 } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
-  InteractionManager,
   Keyboard,
   StyleSheet,
   Text,
@@ -41,7 +39,7 @@ import {
   countActiveFilterGroups,
   emptyTransactionSearchFilters,
   matchesTransactionSearch,
-  searchPoolAccountId,
+  searchLoadAccountId,
   transactionPrimaryAmountMinor,
   type TransactionSearchCandidate,
   type TransactionSearchFilters,
@@ -57,7 +55,6 @@ import {
   listTransactionIdsWithAttachments,
   listTransactionsForSearch,
   openAppDatabase,
-  TRANSACTION_SEARCH_POOL_LIMIT,
   type GlobalRecentTransaction,
 } from '@/storage/local';
 import { getUserProfile } from '@/storage/local/profile';
@@ -69,19 +66,17 @@ import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { buildDaySections } from '@/ui/components/ledgerDaySections';
 import { LedgerDaySectionList, LedgerDaySectionListEmpty } from '@/ui/components/LedgerDaySectionList';
-import { LedgerLoadNextButton } from '@/ui/components/LedgerLoadNextButton';
 import { Screen } from '@/ui/components/Screen';
 import { TransactionFilterSheet } from '@/ui/components/TransactionFilterSheet';
 import { TransactionSearchActiveChipStrip } from '@/ui/components/TransactionSearchActiveChipStrip';
 import { GlobalTransactionLedgerCard } from '@/ui/components/GlobalTransactionLedgerCard';
 import { resolveAccountEmoji } from '@/ui/components/EmojiIcon';
 import { resolveMasterEmoji } from '@/ui/emoji/masterEmoji';
+import { useSoftRefreshLoading } from '@/ui/hooks/useSoftRefreshLoading';
+import { useEnterTransitionReady } from '@/ui/navigation/useEnterTransitionReady';
 import { publishTransactionLinkPick } from '@/ui/navigation/transactionLinkPick';
 import { parseSearchRouteAccountIds } from '@/ui/navigation/transactionSearchRoute';
-import {
-  searchPoolCapBannerText,
-  searchPoolEmptyBody,
-} from '@/ui/presentation/searchPoolCap';
+import { searchEmptyBody } from '@/ui/presentation/searchEmptyCopy';
 import {
   buildActiveFilterChips,
   removeActiveFilterChip,
@@ -97,8 +92,6 @@ import {
   radii,
   space,
 } from '@/ui/theme/tokens';
-
-const POOL = TRANSACTION_SEARCH_POOL_LIMIT;
 
 /** Same line shape as Global Transactions tab (day sections + ledger card). */
 type GlobalLedgerLine = GlobalRecentTransaction & {
@@ -153,6 +146,7 @@ function toCandidate(
 export default function TransactionSearchScreen() {
   const router = useRouter();
   const { userId } = useDataMode();
+  const enterReady = useEnterTransitionReady();
   const params = useLocalSearchParams<{
     mode?: string | string[];
     accountId?: string | string[];
@@ -214,31 +208,24 @@ export default function TransactionSearchScreen() {
     useState<AmountDisplayFormat>(DEFAULT_AMOUNT_DISPLAY_FORMAT);
   const [dateDisplayFormat, setDateDisplayFormat] =
     useState<DateDisplayFormat>(DEFAULT_DATE_DISPLAY_FORMAT);
-  const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
+  const { loading, setLoading, beginSoftLoad, markSoftPainted } =
+    useSoftRefreshLoading(true);
   const [error, setError] = useState<string | null>(null);
-  const [moreError, setMoreError] = useState<string | null>(null);
-  const [poolHasMore, setPoolHasMore] = useState(false);
   const searchInputRef = useRef<TextInput>(null);
-  const windowSizeRef = useRef(POOL);
-  const loadingMoreRef = useRef(false);
-  const poolHasMoreRef = useRef(false);
 
-  // Focus after the stack enter settles so the form under this route does not
-  // race keyboard measure ("Error measuring text field") on Android.
+  // After the native sheet enter — same gate as Add transaction. Focusing
+  // during fade_from_bottom opens the IME mid-slide and chops the animation.
   useEffect(() => {
-    const task = InteractionManager.runAfterInteractions(() => {
-      searchInputRef.current?.focus();
-    });
-    return () => task.cancel();
-  }, []);
+    if (!enterReady || filterOpen) return;
+    searchInputRef.current?.focus();
+  }, [enterReady, filterOpen]);
 
   /**
-   * Pool scope follows the account filter (not the doorway URL alone).
-   * Clearing the account chip reloads the global pool so other filters
+   * Load scope follows the account filter (not the doorway URL alone).
+   * Clearing the account chip reloads the full ledger so other filters
    * (e.g. Source = SMS) can match transactions on other accounts.
    */
-  const poolAccountId = searchPoolAccountId(filters.accountIds);
+  const loadAccountId = searchLoadAccountId(filters.accountIds);
 
   const accountById = useMemo(
     () => new Map(accounts.map((a) => [a.id, a])),
@@ -265,28 +252,21 @@ export default function TransactionSearchScreen() {
     [tags],
   );
 
-  const load = useCallback(async (mode: 'full' | 'more' = 'full') => {
+  const searchLoadKey = loadAccountId ?? 'all';
+
+  const load = useCallback(async () => {
     if (!userId) {
       setLoading(false);
       setError('Profile not ready.');
       return;
     }
-    if (mode === 'more') {
-      if (loadingMoreRef.current || !poolHasMoreRef.current) return;
-      loadingMoreRef.current = true;
-      setLoadingMore(true);
-      setMoreError(null);
-      windowSizeRef.current += POOL;
-    } else {
-      setLoading(true);
-      setError(null);
-      setMoreError(null);
-    }
+    beginSoftLoad(searchLoadKey);
+    setError(null);
     try {
       const db = await openAppDatabase();
       const [
         profile,
-        page,
+        searchRows,
         linkIds,
         attachmentIds,
         accountRows,
@@ -298,8 +278,7 @@ export default function TransactionSearchScreen() {
       ] = await Promise.all([
         getUserProfile(db, userId),
         listTransactionsForSearch(db, userId, {
-          accountId: poolAccountId,
-          limit: poolAccountId ? undefined : windowSizeRef.current,
+          accountId: loadAccountId,
         }),
         listLinkParticipantIds(db, userId),
         listTransactionIdsWithAttachments(db, userId),
@@ -315,9 +294,7 @@ export default function TransactionSearchScreen() {
         setAmountDisplayFormat(profile.amountDisplayFormat);
         setDateDisplayFormat(profile.dateDisplayFormat);
       }
-      setPool(page.rows);
-      poolHasMoreRef.current = Boolean(page.hasMore);
-      setPoolHasMore(poolHasMoreRef.current);
+      setPool(searchRows);
       setLinkParticipants(linkIds);
       setAttachmentTxnIds(attachmentIds);
       const { active, archived } = partitionAccountsByArchived(accountRows);
@@ -364,34 +341,19 @@ export default function TransactionSearchScreen() {
           label: formatTagLabel(t.name),
         })),
       );
+      markSoftPainted(searchLoadKey);
     } catch (e) {
-      const message =
-        e instanceof Error ? e.message : 'Could not load search.';
-      if (mode === 'more') {
-        windowSizeRef.current = Math.max(
-          POOL,
-          windowSizeRef.current - POOL,
-        );
-        setMoreError(message);
-      } else {
-        setError(message);
-      }
+      setError(e instanceof Error ? e.message : 'Could not load search.');
     } finally {
       setLoading(false);
-      setLoadingMore(false);
-      loadingMoreRef.current = false;
     }
-  }, [userId, poolAccountId]);
-
-  useEffect(() => {
-    windowSizeRef.current = POOL;
-    poolHasMoreRef.current = false;
-  }, [poolAccountId]);
+  }, [userId, loadAccountId, searchLoadKey, beginSoftLoad, markSoftPainted, setLoading]);
 
   useFocusEffect(
     useCallback(() => {
+      if (!enterReady) return;
       void load();
-    }, [load]),
+    }, [enterReady, load]),
   );
 
   const results = useMemo(() => {
@@ -541,13 +503,9 @@ export default function TransactionSearchScreen() {
         />
       ) : null}
 
-      {!loading && !error && !poolAccountId && poolHasMore ? (
-        <Text style={styles.modeHint}>
-          {searchPoolCapBannerText(pool.length)}
-        </Text>
-      ) : null}
-
-      {loading ? (
+      {!enterReady ? (
+        <View style={styles.centered} />
+      ) : loading ? (
         <View style={styles.centered}>
           <LoadingSpinner />
         </View>
@@ -576,29 +534,11 @@ export default function TransactionSearchScreen() {
                     ? 'No matches'
                     : 'Search transactions'
                 }
-                body={searchPoolEmptyBody({
+                body={searchEmptyBody({
                   hasQueryOrFilters: Boolean(query.trim() || filterBadge > 0),
-                  poolHasMore,
                 })}
               />
             </LedgerDaySectionListEmpty>
-          }
-          ListFooterComponent={
-            !poolAccountId && (poolHasMore || moreError) ? (
-              <View>
-                {moreError ? (
-                  <Text style={styles.moreError}>{moreError}</Text>
-                ) : null}
-                <LedgerLoadNextButton
-                  pageSize={POOL}
-                  onPress={() => void load('more')}
-                />
-              </View>
-            ) : loadingMore ? (
-              <View style={styles.moreBusy}>
-                <ActivityIndicator color={colors.primary} />
-              </View>
-            ) : null
           }
           renderItem={({ item }) => (
             <GlobalTransactionLedgerCard
@@ -676,18 +616,6 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     width: '100%',
-  },
-  moreError: {
-    marginHorizontal: space[12],
-    marginTop: space[12],
-    fontFamily: fonts.medium,
-    fontSize: fontSize.sm,
-    color: colors.moneyNegative,
-    textAlign: 'center',
-  },
-  moreBusy: {
-    paddingVertical: space[16],
-    alignItems: 'center',
   },
   list: {
     paddingBottom: space[40],

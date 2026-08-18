@@ -168,8 +168,7 @@ export function formatLastTxnIsoForDisplay(
 
 /**
  * Inclusive date-range labels (search chips, ledger Recent).
- * Compact — no weekday. Glue is **`to`** (same as Home / Cards).
- * Analysis still uses `–` / `→` until that tab is un-parked.
+ * Compact — no weekday. Glue is **`to`** (same as Home / Cards / Analysis).
  */
 export function formatIsoRangeForDisplay(
   startIso: string | null | undefined,

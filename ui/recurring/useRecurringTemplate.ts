@@ -1,5 +1,6 @@
 /**
  * Load one recurring template by id — shared by detail + edit screens.
+ * Sheet edit passes `enabled: enterReady`. Read-only detail stays default-on (fade hop).
  */
 
 import { useFocusEffect } from 'expo-router';
@@ -22,7 +23,9 @@ type UseRecurringTemplateResult = {
 
 export function useRecurringTemplate(
   id: string | undefined,
+  options?: { enabled?: boolean },
 ): UseRecurringTemplateResult {
+  const enabled = options?.enabled ?? true;
   const { userId } = useDataMode();
   const [template, setTemplate] = useState<RecurringTemplate | null>(null);
   const [loading, setLoading] = useState(true);
@@ -51,8 +54,9 @@ export function useRecurringTemplate(
 
   useFocusEffect(
     useCallback(() => {
+      if (!enabled) return;
       void reload();
-    }, [reload]),
+    }, [enabled, reload]),
   );
 
   return { userId, template, loading, error, reload };

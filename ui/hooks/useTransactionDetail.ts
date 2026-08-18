@@ -1,5 +1,6 @@
 /**
  * Load transaction detail + refund link graph (§10.8.1) + running balances.
+ * Pass `enabled: enterReady` on the sheet route so SQLite waits for the slide.
  */
 
 import { useFocusEffect } from 'expo-router';
@@ -35,7 +36,11 @@ import {
 import { getUserProfile } from '@/storage/local/profile';
 import { useDataMode } from '@/storage/mode/DataModeContext';
 
-export function useTransactionDetail(transactionId: string | undefined) {
+export function useTransactionDetail(
+  transactionId: string | undefined,
+  options?: { enabled?: boolean },
+) {
+  const enabled = options?.enabled ?? true;
   const { userId } = useDataMode();
   const [transaction, setTransaction] = useState<Transaction | null>(null);
   const [linkedChildren, setLinkedChildren] = useState<GlobalRecentTransaction[]>(
@@ -87,6 +92,7 @@ export function useTransactionDetail(transactionId: string | undefined) {
 
   useFocusEffect(
     useCallback(() => {
+      if (!enabled) return;
       let cancelled = false;
       (async () => {
         if (!userId || !transactionId) {
@@ -225,7 +231,7 @@ export function useTransactionDetail(transactionId: string | undefined) {
       return () => {
         cancelled = true;
       };
-    }, [userId, transactionId, clearBalances]),
+    }, [enabled, userId, transactionId, clearBalances]),
   );
 
   /**

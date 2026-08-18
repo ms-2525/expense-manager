@@ -25,7 +25,6 @@ export {
   type GlobalListAccountPresentation,
 } from './globalListPresentation';
 export {
-  isFuzzySubsequenceMatch,
   matchesSearchQuery,
   matchesSearchQueryInFields,
   splitSearchTokens,
@@ -43,7 +42,7 @@ export {
   normalizeAmountRange,
   normalizeIsoDateRange,
   pruneSubcategoryIdsForCategories,
-  searchPoolAccountId,
+  searchLoadAccountId,
   matchesSearchTypeFilter,
   type LinkPresenceFilter,
   type AttachmentPresenceFilter,

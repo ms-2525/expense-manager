@@ -67,21 +67,3 @@ export const TAGS_HEADERS = ['Name'] as const;
 export const CASHBACK_RATES_HEADERS = ['Percent'] as const;
 
 export const MAX_MASTER_SHEET_ROWS = 150;
-
-/**
- * Map a sheet tab name to the official master sheet label (case-insensitive).
- * e.g. "categories" / "CATEGORIES" → "Categories".
- */
-export function resolveMasterSheetName(name: string): MasterSheetName | null {
-  const key = name.trim().toLowerCase();
-  if (!key) return null;
-  return (
-    MASTER_SHEET_NAMES.find((official) => official.toLowerCase() === key) ??
-    null
-  );
-}
-
-/** True if `name` is an importable master sheet (case-insensitive). */
-export function isMasterSheetName(name: string): boolean {
-  return resolveMasterSheetName(name) !== null;
-}

@@ -44,6 +44,7 @@ import {
   useTransactionFormMasters,
 } from '@/ui/hooks/useTransactionFormMasters';
 import { hrefAfterNewTransactionSave } from '@/ui/navigation/afterNewTransactionSave';
+import { SheetEnterShell } from '@/ui/navigation/SheetEnterShell';
 import { useEnterTransitionReady } from '@/ui/navigation/useEnterTransitionReady';
 import { useSms } from '@/ui/sms/SmsProvider';
 import { resolveSmsAddPaint } from '@/ui/sms/smsAddPaint';
@@ -434,7 +435,7 @@ export default function NewTransactionScreen() {
 
   // During the sheet slide: solid fill only (no gradient, spinner, or form).
   if (!enterReady) {
-    return <View style={styles.enterShell} />;
+    return <SheetEnterShell />;
   }
 
   if (smsPaint === 'waiting-inbox') {

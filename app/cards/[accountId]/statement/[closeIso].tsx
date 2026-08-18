@@ -11,7 +11,7 @@ import {
   prevDueIsoForCycle,
 } from '@/domain/creditCardStatus';
 import { todayIsoLocal } from '@/domain/dates';
-import { totalsByIsoDate } from '@/domain/money';
+import { summarizeLedgerLines, totalsByIsoDate } from '@/domain/money';
 import type { AccountLedgerLine } from '@/storage/local';
 import {
   AccountLedgerTxnListScreen,
@@ -76,8 +76,18 @@ export default function CardStatementLinesScreen() {
 
     // Newest → oldest overall: Paid (after statement) first, then Cycle charges.
     return [
-      { key: 'paid', title: 'Paid', lines: paid },
-      { key: 'charges', title: 'Cycle charges', lines: charges },
+      {
+        key: 'paid',
+        title: 'Paid',
+        lines: paid,
+        totalMinor: summarizeLedgerLines(paid).netMinor,
+      },
+      {
+        key: 'charges',
+        title: 'Cycle charges',
+        lines: charges,
+        totalMinor: summarizeLedgerLines(charges).netMinor,
+      },
     ];
   }, [
     cycle,

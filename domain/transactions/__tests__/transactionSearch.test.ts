@@ -7,7 +7,7 @@ import {
   normalizeAmountRange,
   normalizeIsoDateRange,
   pruneSubcategoryIdsForCategories,
-  searchPoolAccountId,
+  searchLoadAccountId,
   type TransactionSearchCandidate,
   type TransactionSearchFilters,
 } from '../transactionSearch';
@@ -460,16 +460,16 @@ describe('matchesTransactionSearch', () => {
   });
 });
 
-describe('searchPoolAccountId', () => {
-  it('scopes the SQLite pool to a single selected account', () => {
-    expect(searchPoolAccountId(['acct-a'])).toBe('acct-a');
+describe('searchLoadAccountId', () => {
+  it('scopes the SQLite load to a single selected account', () => {
+    expect(searchLoadAccountId(['acct-a'])).toBe('acct-a');
   });
 
-  it('widens to the global pool when the account chip is cleared', () => {
-    expect(searchPoolAccountId([])).toBeUndefined();
+  it('loads the full ledger when the account chip is cleared', () => {
+    expect(searchLoadAccountId([])).toBeUndefined();
   });
 
-  it('uses the global pool when multiple accounts are selected', () => {
-    expect(searchPoolAccountId(['acct-a', 'acct-b'])).toBeUndefined();
+  it('loads the full ledger when multiple accounts are selected', () => {
+    expect(searchLoadAccountId(['acct-a', 'acct-b'])).toBeUndefined();
   });
 });

@@ -22,6 +22,10 @@ import {
   ensureAndroidTrayNotificationPresentation,
 } from '@/ui/notifications/androidTray';
 import { formatSmsCandidateDate } from '@/ui/sms/formatSmsDisplay';
+import {
+  rememberSmsNotificationTap,
+  __resetSmsNotificationTapForTests,
+} from '@/ui/sms/smsNotificationTap';
 
 const SMS_CHANNEL_ID = 'sms-candidates';
 
@@ -180,21 +184,46 @@ export async function showSmsCandidateNotification(
 
 const handledTapIds = new Set<string>();
 
-/** Test / dev only — clears session dedupe. */
+/** Test / dev only — clears session dedupe + queued tap. */
 export function __resetSmsNotificationDedupeForTests(): void {
   notifiedFingerprints.clear();
   notifiedBodyKeys.clear();
   handledTapIds.clear();
+  __resetSmsNotificationTapForTests();
 }
 
 type NotificationTapResponse = {
   notification?: {
     request?: {
       identifier?: string;
-      content?: { data?: Record<string, unknown> | null };
+      content?: { data?: Record<string, unknown> | string | null };
     };
   };
 } | null;
+
+function readNotificationDataRecord(
+  data: Record<string, unknown> | string | null | undefined,
+): Record<string, unknown> | null {
+  if (data && typeof data === 'object' && !Array.isArray(data)) {
+    return data;
+  }
+  if (typeof data !== 'string' || data.length === 0) return null;
+  try {
+    const parsed: unknown = JSON.parse(data);
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return parsed as Record<string, unknown>;
+    }
+  } catch {
+    // Android sometimes delivers a non-JSON string; identifier fallback still works.
+  }
+  return null;
+}
+
+function readFingerprintString(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
 
 /**
  * SMS id from a tray tap. Prefer payload; fall back to our stable identifier
@@ -203,11 +232,11 @@ type NotificationTapResponse = {
 export function smsFingerprintFromNotificationResponse(
   response: NotificationTapResponse,
 ): string | null {
-  const data = response?.notification?.request?.content?.data;
-  const fromData = data?.smsFingerprint;
-  if (typeof fromData === 'string' && fromData.length > 0) {
-    return fromData;
-  }
+  const data = readNotificationDataRecord(
+    response?.notification?.request?.content?.data,
+  );
+  const fromData = readFingerprintString(data?.smsFingerprint);
+  if (fromData) return fromData;
   const identifier = response?.notification?.request?.identifier;
   if (
     typeof identifier === 'string' &&
@@ -228,10 +257,12 @@ function takeUnseenSmsFingerprint(
     response?.notification?.request?.identifier ?? `sms-fingerprint:${fp}`;
   if (handledTapIds.has(id)) return null;
   handledTapIds.add(id);
+  rememberSmsNotificationTap(fp);
   return fp;
 }
 
-function clearHandledSmsTap(): void {
+/** Call only after Add has been opened so a remount can still replay. */
+export function clearSmsNotificationTapResponse(): void {
   Notifications.clearLastNotificationResponse();
 }
 
@@ -242,13 +273,13 @@ export function addSmsNotificationResponseListener(
     const fp = takeUnseenSmsFingerprint(response);
     if (!fp) return;
     onFingerprint(fp);
-    clearHandledSmsTap();
   });
 }
 
 /**
  * Tap that launched the process is not delivered to the live listener.
- * Same pattern as `consumeColdStartCardPaymentReminderTap`.
+ * Queues the SMS id only — do not navigate here (UI may still be cold).
+ * Same consume + listener pair as `consumeColdStartCardPaymentReminderTap`.
  */
 export async function consumeColdStartSmsNotificationTap(
   onFingerprint: (fingerprint: string) => void,
@@ -259,5 +290,4 @@ export async function consumeColdStartSmsNotificationTap(
   if (!fp) return;
   const unseen = takeUnseenSmsFingerprint(last);
   if (unseen) onFingerprint(unseen);
-  clearHandledSmsTap();
 }

@@ -39,6 +39,7 @@ import {
   useTransactionFormMasters,
 } from '@/ui/hooks/useTransactionFormMasters';
 import { leaveAfterMutation } from '@/ui/navigation/leaveAfterMutation';
+import { SheetEnterShell } from '@/ui/navigation/SheetEnterShell';
 import { useEnterTransitionReady } from '@/ui/navigation/useEnterTransitionReady';
 import type { UnsavedLeaveGuardApi } from '@/ui/navigation/useUnsavedLeaveGuard';
 import { transactionScreenStyles as styles } from '@/ui/screens/transactionScreenStyles';
@@ -259,7 +260,7 @@ export default function EditTransactionScreen() {
 
   // During the sheet slide: solid fill only (no gradient, spinner, or form).
   if (!enterReady) {
-    return <View style={styles.enterShell} />;
+    return <SheetEnterShell />;
   }
 
   if (loading || initialAttachmentDraft == null) {

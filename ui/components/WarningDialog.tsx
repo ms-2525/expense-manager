@@ -9,6 +9,10 @@ import {
 
 import { Button } from '@/ui/components/Button';
 import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
+import {
+  DIALOG_DISMISS_VARIANT,
+  dialogConfirmPaint,
+} from '@/ui/components/dialogActionPaint';
 import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
 
 export type WarningDetail = {
@@ -45,11 +49,6 @@ export type WarningConfirmDialogProps = WarningDialogBase & {
   mode?: 'confirm';
   cancelLabel?: string;
   confirmLabel?: string;
-  /**
-   * Left button colour. Default `warning` (Cancel). Unsaved leave uses
-   * `primary` so Keep editing is not amber.
-   */
-  cancelVariant?: 'primary' | 'warning' | 'secondary';
   /** Confirm uses danger (red) when true; otherwise success (green). */
   confirmDestructive?: boolean;
   onCancel: () => void;
@@ -101,6 +100,9 @@ export function WarningDialog(props: WarningDialogProps) {
   const accent =
     tone === 'danger' ? colors.dialogAccentDanger : colors.dialogAccentWarning;
   const dismissLabel = cancelLabel ?? (isNotice ? 'OK' : 'Cancel');
+  const confirmPaint = dialogConfirmPaint(
+    !isNotice && props.confirmDestructive === true,
+  );
 
   // Sticky under scroll (same as MasterEditorModal) — CTAs inside ScrollView
   // lose hit-testing to the full-screen backdrop dismiss layer on Android Fabric.
@@ -109,7 +111,7 @@ export function WarningDialog(props: WarningDialogProps) {
       {isNotice ? (
         <Button
           label={dismissLabel}
-          variant="warning"
+          variant={DIALOG_DISMISS_VARIANT}
           onPress={onCancel}
           disabled={loading}
           style={styles.actionBtn}
@@ -118,14 +120,15 @@ export function WarningDialog(props: WarningDialogProps) {
         <>
           <Button
             label={dismissLabel}
-            variant={props.cancelVariant ?? 'warning'}
+            variant={DIALOG_DISMISS_VARIANT}
             onPress={onCancel}
             disabled={loading}
             style={styles.actionBtn}
           />
           <Button
             label={props.confirmLabel ?? 'Continue'}
-            variant={props.confirmDestructive ? 'danger' : 'success'}
+            variant={confirmPaint.variant}
+            filled={confirmPaint.filled}
             onPress={props.onConfirm}
             loading={loading}
             disabled={loading}
@@ -246,13 +249,14 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
   },
   actions: {
-    flexDirection: 'row',
+    // Full-width stack so long labels (Share attachments zip) are not clipped.
+    flexDirection: 'column',
     gap: space[10],
     paddingHorizontal: space[16],
     paddingTop: space[12],
     paddingBottom: space[14],
   },
   actionBtn: {
-    flex: 1,
+    alignSelf: 'stretch',
   },
 });

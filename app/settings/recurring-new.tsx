@@ -17,11 +17,14 @@ import { Screen } from '@/ui/components/Screen';
 import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { RecurringTemplateForm } from '@/ui/recurring/RecurringTemplateForm';
 import { useTransactionFormMasters } from '@/ui/hooks/useTransactionFormMasters';
+import { SheetEnterShell } from '@/ui/navigation/SheetEnterShell';
+import { useEnterTransitionReady } from '@/ui/navigation/useEnterTransitionReady';
 import { transactionScreenStyles as styles } from '@/ui/screens/transactionScreenStyles';
 
 export default function RecurringNewScreen() {
   const router = useRouter();
   const { userId } = useDataMode();
+  const enterReady = useEnterTransitionReady();
   const {
     accounts,
     accountTypes,
@@ -40,7 +43,10 @@ export default function RecurringNewScreen() {
     loading,
     loadError,
     reload,
-  } = useTransactionFormMasters();
+  } = useTransactionFormMasters({
+    // Keep JS free during sheet enter — same gate as New transaction.
+    enabled: enterReady,
+  });
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -59,6 +65,10 @@ export default function RecurringNewScreen() {
       setSaving(false);
       throw e;
     }
+  }
+
+  if (!enterReady) {
+    return <SheetEnterShell />;
   }
 
   if (loading) {

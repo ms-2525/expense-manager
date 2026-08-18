@@ -4,8 +4,6 @@ export type SmsRescanKind = 'soft' | 'hard';
 
 export const smsRescanScanWindowShort = `last ${FULL_RESCAN_DAYS} days · up to ${FULL_RESCAN_MAX_MESSAGES} bank SMS`;
 
-export const smsRescanScanWindowLabel = `Last ${FULL_RESCAN_DAYS} days · up to ${FULL_RESCAN_MAX_MESSAGES} SMS`;
-
 /** Status word on refresh / dismiss-all dialogs (coloured by SmsRescanStatusWord). */
 export const smsDismissedStatusWord = 'Dismissed';
 
@@ -26,12 +24,6 @@ export const smsDismissAllMessage =
 
 /** Shown under Dismiss all confirm — scan window + Soft/Hard rules. */
 export const smsDismissAllFootnoteIntro = `Hard refresh scans ${smsRescanScanWindowShort}.`;
-
-/** @deprecated Use smsDismissAllMessage. */
-export const smsCancelAllMessage = smsDismissAllMessage;
-
-/** @deprecated Use smsDismissAllFootnoteIntro. */
-export const smsCancelAllFootnoteIntro = smsDismissAllFootnoteIntro;
 
 // --- Button labels (SMS Helper + SMS Inbox) ---
 
@@ -75,6 +67,3 @@ export function smsRescanFootnote(kind: SmsRescanKind): string {
     ? 'Same scan window as Hard refresh. Use Soft after changing keywords or account chips.'
     : 'Use Hard only when you want dismissed SMS to be shown again.';
 }
-
-/** @deprecated Prefer soft/hard labels — kept for any lingering imports. */
-export const smsFullRescanAccessibilityLabel = smsHardRefreshAccessibilityLabel;

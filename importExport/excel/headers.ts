@@ -142,7 +142,6 @@ export function missingExcelHeaders(
 
 /** Single transactions sheet name for import template and export (PRD §14). */
 export const DATA_SHEET_NAME = 'Transactions';
-export const TRANSACTIONS_SHEET_NAME = DATA_SHEET_NAME;
 export const INSTRUCTIONS_SHEET_NAME = 'Instructions';
 
 export const MAX_IMPORT_DATA_ROWS = 1000;

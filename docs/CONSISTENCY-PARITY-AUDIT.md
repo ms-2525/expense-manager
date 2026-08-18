@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | **App** | Where'd my money go (WM$G) |
-| **Updated** | 2026-08-17 |
+| **Updated** | 2026-08-18 |
 | **Who this is for** | You. No coding needed to decide. |
-| **Your priority** | Fix everyday screens first. **Analysis tab is parked** at the bottom. |
+| **Your priority** | Fix everyday screens first. **Analysis leftover chrome is un-parked** (official blue, **to** date glue, official icon sizes). Remaining Analysis items (A1–A11 except shipped glue/Transfers ISO) still need a tag. |
 | **Shipped this pass** | **36** items — see **Already fixed** below. Numbers stay the same so you can still say `#3`. |
 
 This is a review of places where **two screens do the same job differently**, so the app can feel like two products. It is not a crash list. Most items are “this looks wrong / this is harder than the sister screen.”
@@ -29,7 +29,7 @@ When you decide, reply with the **number**:
 - **`[Fix] #3`** — go ahead and fix that one
 - **`[Deliberate - Ignore] #3`** — leave it; you like it this way
 
-Do not start the Analysis section unless you un-park it.
+Analysis leftover blue / leftover sizes / en-dash ranges shipped 2026-08-18. Do not start the remaining Analysis items (Settings date-format on titles, PDF, chip-system merge, …) unless tagged.
 
 ---
 
@@ -54,11 +54,11 @@ These shipped. You do not need to tag them again.
 | **16** | New account hid a failed type load as an empty list | Spinner, then **Could not load + Try again** |
 | **17** | New/edit txn, edit account, new recurring, pick-account used a grey/red line | **Could not load + Try again**, or **Not found + Back** |
 | **19** | SMS permission + Excel “created by” said **Expense Manager** | Both say **WM$G**. In-app title and phone icon are unchanged. |
-| **20** | Chips, card badges, calculator, ledger “today”, notes pad, Excel drop used a **lighter** blue than the buttons | Same official blue as the buttons. Analysis may still look a bit lighter until that tab is un-parked. |
+| **20** | Chips, card badges, calculator, ledger “today”, notes pad, Excel drop used a **lighter** blue than the buttons | Same official blue as the buttons — including Analysis All-accounts / All-type chips. |
 | **21** | Gold dates, Material-yellow SMS caution, pastel keyword chips, extra-red restore banner | Warning amber / money green-red / Delete red — same hues as Cancel, income/expense, and Delete |
 | **22** | SMS Helper Relearn / Clear / Grant were small custom tiles | Those are the tall Save-style buttons. Soft / Hard refresh stay a bit shorter so the long labels still wrap |
 | **23** | Rename-a-payee box was shorter / smaller type than Add transaction | Manage name box matches the form field (same size and border). Emoji can still sit in the box |
-| **24** | Search / ledger Recent used an en-dash between dates; Home / Cards said **to** | Everyday ranges say **to** (`01-08-2026 to 31-08-2026`). Analysis may still use `–` / `→` until that tab is un-parked. |
+| **24** | Search / ledger Recent used an en-dash between dates; Home / Cards said **to** | Everyday ranges and Analysis period ranges say **to**. Compact Analysis week labels may still be `1 Aug–3 Aug`. |
 | **25** | Card billing helper said **15 Mar 2026** even if Settings was **MM-DD-YYYY** | Example uses your format (`03-15-2026` / `15-03-2026` / …) |
 | **26** | Purple hint said **3 days ago** but **in 3 Days** | Both lowercase: **3 days ago** / **in 3 days** |
 | **30** | Empty SMS inbox had no button; denied was only a small strip | Empty → **Scan inbox**. Denied → same empty card + **Open settings**. Search / Excel / All attachments stay button-less |
@@ -69,7 +69,7 @@ These shipped. You do not need to tag them again.
 | **37** | Settings manage **+** was a solid plus; Home / Transactions / ledger / Recurring used an outline plus | One outline plus on every header ring |
 | **38** | Form footer, Excel boxes, and SMS + / reset were a bit less round than cards | Same official corners as cards (18) / compact wells (12) / circles |
 | **39** | Excel used 9px labels and a 40px drop icon; Add transaction amount was 25 / calculator 40 | Same type scale as the rest of the app. Amount is the big title size; calculator matches Settings format preview |
-| **36** | Plus / chevron / close / empty / Excel icons were 14, 16, 18, 20, 22, 26, 28 | Official sizes: header 22, chevron 18, empty 28, close 18. Analysis icons stay until that tab is un-parked. |
+| **36** | Plus / chevron / close / empty / Excel icons were 14, 16, 18, 20, 22, 26, 28 | Official sizes: header 22, chevron 18, empty 28, close 18. Analysis period / calendar / hub carets use those keys. Calendar month-arrow wells stay 36×36. |
 | **27** | A recurring rule had no tags; catch-up posts were untagged | Same **Tags** chips as Add transaction. Every future Accept / Edit→Save copies those tags. Already-posted rows stay as they were. Link / files / SMS / reconciled stay off the rule. |
 | **18** | Empty payee / tag / mode lists were a quiet sentence, no button | Same empty card as Home + **Add payee** (etc.). Search still says **No matches**. Categories and types already have seeds, so you rarely see those empty. |
 | **41** | Cards statements list had no notes | Same sticky-note icon as the ledger / Settings → Accounts. Opens that card’s notes. No Open ledger, and no second notes icon on each bill. |
@@ -166,11 +166,11 @@ Leave these until you say “do Analysis.”
 
 **Where:** Analysis titles, matrix columns, trend axis, Compare chips, Transfers report.
 
-**What you see:** Most Analysis dates are English **1 Aug – 31 Aug 2026**. Transfers shows storage dates **2026-08-01 – 2026-08-31**. Home / ledger / Cards follow your Settings (DD-MM, MM-DD, …).
+**What you see:** Most Analysis dates are English **1 Aug to 31 Aug 2026**. Transfers uses that same human window. Home / ledger / Cards follow your Settings (DD-MM, MM-DD, …).
 
-**Why it feels off:** You picked MM-DD-YYYY and Analysis still looks day-first, then suddenly computer-style on Transfers.
+**Why it feels off:** You picked MM-DD-YYYY and Analysis still looks day-first.
 
-**If we fix it:** Analysis ranges use your Settings format. Transfers never prints raw `2026-08-01`.
+**If we fix it:** Analysis ranges use your Settings format. Transfers already uses the human window (not raw `2026-08-01`).
 
 ---
 
@@ -198,15 +198,11 @@ Leave these until you say “do Analysis.”
 
 ---
 
-### A7. Analysis date ranges use an arrow · Easy
+### A7. Analysis date ranges use an arrow · Easy — shipped 2026-08-18
 
 **Where:** Analysis period label vs Home vs Search.
 
-**What you see:** Analysis: `1 Aug → 31 Aug`. Home / Search / Cards: **to**.
-
-**Why it feels off:** Third style for the same idea.
-
-**If we fix it:** Same **to** as Home / Search / Cards, once A4 is done.
+**What you see now:** Window navigator and period `range` lines say **to**. Compact week labels may stay `1 Aug–3 Aug`. Settings date-format on titles is still A4.
 
 ---
 
@@ -310,4 +306,4 @@ Reply with numbers, for example:
 - `[Fix] all P2` (still-open P2 only)
 - `[Deliberate - Ignore] #35`
 
-I will only change what you tag. Analysis stays parked until you say otherwise.
+I will only change what you tag. Analysis leftover chrome shipped; remaining Analysis items still need a tag.

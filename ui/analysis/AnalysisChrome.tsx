@@ -45,6 +45,7 @@ import {
   fonts,
   fontSize,
   iconSize,
+  layout,
   moneyFlow,
   radii,
   space,
@@ -67,7 +68,7 @@ const CHIP_TONES: Record<
   account: {
     solid: colors.primaryBright,
     soft: colors.primarySoft,
-    border: 'rgba(61, 139, 255, 0.55)',
+    border: 'rgba(28, 108, 255, 0.45)',
   },
   category: {
     solid: colors.accentPurple,
@@ -86,7 +87,7 @@ function flowChipTone(flow: AnalysisFlow): ChipTone {
     return {
       solid: colors.primaryBright,
       soft: colors.primarySoft,
-      border: 'rgba(61, 139, 255, 0.55)',
+      border: 'rgba(28, 108, 255, 0.45)',
     };
   }
   if (flow === 'income') {
@@ -373,7 +374,7 @@ export function AnalysisChrome({
             >
               <Ionicons
                 name="chevron-back"
-                size={22}
+                size={iconSize.header}
                 color={colors.textPrimary}
               />
             </AppPressable>
@@ -407,7 +408,7 @@ export function AnalysisChrome({
               </Text>
               <Ionicons
                 name="chevron-down"
-                size={16}
+                size={iconSize.chevron}
                 color={colors.textMuted}
                 style={styles.chevron}
               />
@@ -424,7 +425,7 @@ export function AnalysisChrome({
             >
               <Ionicons
                 name="chevron-forward"
-                size={22}
+                size={iconSize.header}
                 color={colors.textPrimary}
               />
             </AppPressable>
@@ -648,6 +649,22 @@ export function AnalysisChrome({
         onDismiss={() => setCustomOpen(false)}
         motionVariant="sheet"
         bodyStyle={selectSheetStyles.sheet}
+        footer={
+          <View style={styles.customFooter}>
+            <Button
+              label="Cancel"
+              variant="warning"
+              onPress={() => setCustomOpen(false)}
+              style={styles.customFooterBtn}
+            />
+            <Button
+              label="Apply"
+              variant="success"
+              onPress={applyCustom}
+              style={styles.customFooterBtn}
+            />
+          </View>
+        }
       >
         <Text style={selectSheetStyles.sheetTitle}>Custom range</Text>
         <Text style={selectSheetStyles.sheetHint}>
@@ -670,20 +687,6 @@ export function AnalysisChrome({
         {customError ? (
           <Text style={styles.customError}>{customError}</Text>
         ) : null}
-        <View style={styles.customActions}>
-          <Button
-            label="Cancel"
-            variant="warning"
-            onPress={() => setCustomOpen(false)}
-            style={styles.customBtn}
-          />
-          <Button
-            label="Apply"
-            variant="success"
-            onPress={applyCustom}
-            style={styles.customBtn}
-          />
-        </View>
       </CenteredOverlay>
     </>
   );
@@ -808,12 +811,15 @@ const styles = StyleSheet.create({
     fontSize: fontSize.sm,
     color: colors.moneyNegative,
   },
-  customActions: {
+  /** Same soft Cancel · Apply row as Search filters — sticky via overlay footer. */
+  customFooter: {
     flexDirection: 'row',
-    gap: space[8],
-    marginTop: space[16],
+    gap: space[10],
+    paddingHorizontal: layout.screenHorizontalPadding,
+    paddingTop: space[12],
+    paddingBottom: space[14],
   },
-  customBtn: {
+  customFooterBtn: {
     flex: 1,
   },
 });

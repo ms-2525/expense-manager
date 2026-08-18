@@ -6,8 +6,12 @@
  * during the enter either chops the animation or feels mid-transition busy.
  *
  * Pattern:
- * - While `false`: blank shell only; do not start heavy work yet.
+ * - While `false`: `<SheetEnterShell />` only; do not start heavy work yet.
  * - When `true`: load data / show spinner / mount form.
+ *
+ * Sheet tools that use this: Search, Add/Edit transaction, transaction view,
+ * New/Edit account, Edit notes, New/Edit recurring, catch-up. SMS inbox also
+ * waits (push route). Do not add it to Settings fade hops.
  *
  * Waits for the longer of InteractionManager settle and the sheet duration so
  * we do not paint content on the last frames of the native enter.

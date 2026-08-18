@@ -28,7 +28,9 @@ import { AppPressable } from '@/ui/components/AppPressable';
 import { overlayScrollMaxHeight } from '@/ui/components/overlayScrollMaxHeight';
 import {
   imeHeightOpen,
+  sheetImeHideFallbackMs,
   sheetLayoutReadyOnOpen,
+  sheetOverlayChromeVisible,
 } from '@/ui/components/overlaySheetReady';
 import {
   overlayMotionPresets,
@@ -88,7 +90,7 @@ export function CenteredOverlay({
   const insets = useSafeAreaInsets();
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   /**
-   * Sheet cards wait for the IME to drop so the first paint is centered.
+   * Sheet chrome waits for the IME to drop so backdrop + card enter together.
    * Must be decided **before** the first committed paint: a useEffect flip
    * (ready → not ready → ready) mounts a heavy sheet, tears it down, then
    * remounts it — that is the 2–3s / missing-animation path on Expo dev.
@@ -131,9 +133,15 @@ export function CenteredOverlay({
       setKeyboardHeight(0);
     };
 
-    const readyFallback = setTimeout(() => {
-      if (motionVariant === 'sheet') markSheetReady();
-    }, 120);
+    const imeWasOpen =
+      motionVariant === 'sheet' && imeHeightOpen(Keyboard.metrics()?.height);
+    const fallbackMs = sheetImeHideFallbackMs(imeWasOpen);
+    const readyFallback =
+      fallbackMs != null
+        ? setTimeout(() => {
+            markSheetReady();
+          }, fallbackMs)
+        : null;
 
     const onShow = Keyboard.addListener(showEvent, (e) => {
       const h = e.endCoordinates?.height;
@@ -149,7 +157,7 @@ export function CenteredOverlay({
     });
 
     return () => {
-      clearTimeout(readyFallback);
+      if (readyFallback != null) clearTimeout(readyFallback);
       onShow.remove();
       onHide.remove();
     };
@@ -168,8 +176,11 @@ export function CenteredOverlay({
   const hasFooter = footer != null;
   const scrollMaxHeight = overlayScrollMaxHeight(maxCardHeight, hasFooter);
 
-  const showCard =
-    showContent && (motionVariant !== 'sheet' || sheetLayoutReady);
+  const showChrome = sheetOverlayChromeVisible(
+    showContent,
+    motionVariant,
+    sheetLayoutReady,
+  );
 
   if (!mounted) {
     return null;
@@ -202,7 +213,7 @@ export function CenteredOverlay({
             ]}
             accessibilityViewIsModal
           >
-            {showContent ? (
+            {showChrome ? (
               <>
                 <Animated.View
                   style={[styles.backdrop, StyleSheet.absoluteFill]}
@@ -222,66 +233,64 @@ export function CenteredOverlay({
                   accessibilityRole="button"
                   accessibilityLabel="Dismiss"
                 />
-                {showCard ? (
-                  <Animated.View
+                <Animated.View
+                  style={[
+                    styles.frame,
+                    {
+                      maxHeight: maxCardHeight,
+                      paddingHorizontal: edgePaddingHorizontal,
+                    },
+                  ]}
+                  entering={motion.contentEntering}
+                  exiting={motion.contentExiting}
+                  pointerEvents="box-none"
+                >
+                  <View
+                    pointerEvents="auto"
+                    collapsable={false}
                     style={[
-                      styles.frame,
-                      {
-                        maxHeight: maxCardHeight,
-                        paddingHorizontal: edgePaddingHorizontal,
-                      },
+                      styles.card,
+                      { maxHeight: maxCardHeight },
+                      cardStyle,
                     ]}
-                    entering={motion.contentEntering}
-                    exiting={motion.contentExiting}
-                    pointerEvents="box-none"
                   >
+                    {/*
+                      Cap via wrapper, not ScrollView.style — Android treats
+                      ScrollView maxHeight as layout height and stretches body.
+                    */}
                     <View
-                      pointerEvents="auto"
                       collapsable={false}
                       style={[
-                        styles.card,
-                        { maxHeight: maxCardHeight },
-                        cardStyle,
+                        styles.scrollSlot,
+                        { maxHeight: scrollMaxHeight },
                       ]}
                     >
-                      {/*
-                        Cap via wrapper, not ScrollView.style — Android treats
-                        ScrollView maxHeight as layout height and stretches body.
-                      */}
-                      <View
-                        collapsable={false}
-                        style={[
-                          styles.scrollSlot,
-                          { maxHeight: scrollMaxHeight },
+                      <ScrollView
+                        bounces={false}
+                        nestedScrollEnabled
+                        removeClippedSubviews={false}
+                        keyboardShouldPersistTaps="always"
+                        showsVerticalScrollIndicator
+                        style={styles.scrollView}
+                        contentContainerStyle={[
+                          styles.cardScrollContent,
+                          bodyStyle,
                         ]}
                       >
-                        <ScrollView
-                          bounces={false}
-                          nestedScrollEnabled
-                          removeClippedSubviews={false}
-                          keyboardShouldPersistTaps="always"
-                          showsVerticalScrollIndicator
-                          style={styles.scrollView}
-                          contentContainerStyle={[
-                            styles.cardScrollContent,
-                            bodyStyle,
-                          ]}
-                        >
-                          {children}
-                        </ScrollView>
-                      </View>
-                      {hasFooter ? (
-                        <View
-                          collapsable={false}
-                          pointerEvents="auto"
-                          style={styles.footerSlot}
-                        >
-                          {footer}
-                        </View>
-                      ) : null}
+                        {children}
+                      </ScrollView>
                     </View>
-                  </Animated.View>
-                ) : null}
+                    {hasFooter ? (
+                      <View
+                        collapsable={false}
+                        pointerEvents="auto"
+                        style={styles.footerSlot}
+                      >
+                        {footer}
+                      </View>
+                    ) : null}
+                  </View>
+                </Animated.View>
               </>
             ) : null}
           </View>

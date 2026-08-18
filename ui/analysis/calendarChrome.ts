@@ -22,7 +22,7 @@ export const CALENDAR_INFLOW_SOFT = 'rgba(61, 222, 122, 0.26)';
 export const CALENDAR_OUTFLOW_SOFT = 'rgba(255, 122, 138, 0.28)';
 /** Same orange as `accentOrange`, at calendar-wash strength (not 16% Settings soft). */
 export const CALENDAR_INVEST_SOFT = 'rgba(246, 128, 2, 0.30)';
-export const CALENDAR_NEUTRAL_SOFT = 'rgba(154, 171, 204, 0.22)';
+export const CALENDAR_NEUTRAL_SOFT = moneyFlow.transfer.soft;
 
 export const CALENDAR_LINE_COLOR: Record<CalendarCellLineKey, string> = {
   income: moneyFlow.income.solid,

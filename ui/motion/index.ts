@@ -27,7 +27,6 @@ export {
   motionEasing,
   motionStagger,
   overlayExitDuration,
-  type MotionLayer,
 } from '@/ui/motion/tokens';
 export { useOverlayMount } from '@/ui/motion/useOverlayMount';
 

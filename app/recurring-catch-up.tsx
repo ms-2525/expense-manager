@@ -62,6 +62,8 @@ import { buildDaySections } from '@/ui/components/ledgerDaySections';
 import { LedgerDaySectionList } from '@/ui/components/LedgerDaySectionList';
 import { Screen } from '@/ui/components/Screen';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
+import { SheetEnterShell } from '@/ui/navigation/SheetEnterShell';
+import { useEnterTransitionReady } from '@/ui/navigation/useEnterTransitionReady';
 import { WarningDialog } from '@/ui/components/WarningDialog';
 import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { CatchUpBatchConfirmDialog } from '@/ui/recurring/CatchUpBatchConfirmDialog';
@@ -184,6 +186,7 @@ export default function RecurringCatchUpScreen() {
   const navigation = useNavigation();
   const { userId } = useDataMode();
   const { showError, showNotice, noticeDialog } = useNoticeDialog();
+  const enterReady = useEnterTransitionReady();
   const { editKey } = useLocalSearchParams<{ editKey?: string }>();
 
   const [candidates, setCandidates] = useState<CatchUpCandidate[]>([]);
@@ -247,9 +250,10 @@ export default function RecurringCatchUpScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      if (!enterReady) return;
       // Return from Edit→Save: parent reloads remaining candidates.
       void load();
-    }, [load]),
+    }, [enterReady, load]),
   );
 
   // Optional deep-link editKey after return — clear param noise
@@ -471,6 +475,7 @@ export default function RecurringCatchUpScreen() {
   }, [loading, candidates.length]);
 
   useLayoutEffect(() => {
+    if (!enterReady) return;
     navigation.setOptions({
       // Always show circular back (modal may not set canGoBack on some platforms).
       headerLeft: () => (
@@ -481,7 +486,7 @@ export default function RecurringCatchUpScreen() {
       ),
       headerTitle: () => <CatchUpHeaderTitle subtitle={headerSubtitle} />,
     });
-  }, [navigation, leaveModal, headerSubtitle]);
+  }, [navigation, leaveModal, headerSubtitle, enterReady]);
 
   // After Accept cleared the list, optional summary then leave.
   useFocusEffect(
@@ -500,6 +505,10 @@ export default function RecurringCatchUpScreen() {
       }
     }, [loading, candidates.length, showNotice]),
   );
+
+  if (!enterReady) {
+    return <SheetEnterShell />;
+  }
 
   // Native stack owns top safe area + circular back (same as SMS inbox / ledger).
   return (

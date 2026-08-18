@@ -16,8 +16,7 @@ export const colors = {
   /**
    * Official action blue — CTA fill, links, AND glow/ring accents.
    * `primaryBright` is the same hex. Do not reintroduce a lighter second
-   * blue on everyday chrome (audit #20). Analysis may still have leftover
-   * light rgba until that tab is un-parked.
+   * blue on everyday chrome (audit #20), including Analysis chips.
    */
   primary: '#1c6cff',
   primaryBright: '#1c6cff',

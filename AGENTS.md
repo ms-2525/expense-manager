@@ -15,6 +15,7 @@ Your job: **small, correct changes** that fit existing architecture. Do not rewr
 | 2 | `docs/IMPLEMENTATION.md` (§3 architecture) | **As-built truth** — what ships now |
 | 3 | `docs/UI.md` + `ui/theme/tokens.ts` | How UI must look |
 | 4 | `docs/AI-MAINTAINABILITY-AUDIT.md` | Maintainability findings + backlog |
+| 4b | `docs/NEAR-DUPLICATE-LOGIC-AUDIT.md` | Lookalike helpers: true duplicates vs must-stay-separate. **Document only — do not run a merge pass.** |
 | 5 | `PRD/PRD.md` | Product intent / future (not always built) |
 | 6 | Feature README if present (e.g. `features/smsAutofill/README.md`) | Discard rules + integration points |
 
@@ -96,7 +97,8 @@ features/**         Optional / discardable experiments only (see §4)
 | `Error measuring text field` | Form KASV measuring search TextInput under stack | Descendant-only scroll in `KeyboardAwareScroll`; `Keyboard.dismiss` before link push |
 | God-file edit | Mid-file rewrite | Read full module or split with same exports + tests |
 | Recurring catch-up third txn | Advance `next_due` only from the row just tapped | `nextDueAfterResolve` + posted dates + idempotent Accept; `createExclusiveActionLock` |
-| Filter sheet 2–3s / no animation | Let `useEffect` flip `sheetLayoutReady` after first paint (card mounts, unmounts, remounts) | Decide ready in the same render as `visible` (`sheetLayoutReadyOnOpen`); blur search before open; Cancel/Apply via `CenteredOverlay` `footer` |
+| Filter sheet 2–3s / no animation | Let `useEffect` flip `sheetLayoutReady` after first paint, or fire a short (~120ms) IME fallback that paints the card while the keyboard is still sliding | Decide ready in the same render as `visible` (`sheetLayoutReadyOnOpen`); blur search before open; hold **backdrop + card** until IME hide (fallback = `motionDuration.sheet`); Cancel/Apply via `CenteredOverlay` `footer` |
+| SMS tray tap opens Home | `router.push` from listener/consume, or 600ms + cancel on remount | Queue in `smsNotificationTap.ts`; open only from `useSmsNotificationTapOpen` when `inboxReady` |
 
 Full stack map + debt backlog: `AI_LEDGER.md` §6. Fix plan: `docs/superpowers/plans/2026-08-09-clean-maintainable-fixes.md`.
 
@@ -203,6 +205,7 @@ Also:
 | Add field on transaction form | `TransactionForm` + `buildTransactionInput` + Zod/storage |
 | New Settings master list | Prefer SimpleMaster pattern |
 | SMS not parsing | `domain/sms` + fixtures/tests, then application |
+| SMS notification tap opens Home | `ui/sms/smsNotificationTap.ts` + `useSmsNotificationTapOpen` — do not `router.push` from the consume callback |
 | Home / ledger flash stale | paint invalidation / caches — don’t invent new cache |
 | Excel import reject | `importExport/excel/validate*` |
 | Theme / color | `ui/theme/tokens.ts` + `docs/UI.md` only |

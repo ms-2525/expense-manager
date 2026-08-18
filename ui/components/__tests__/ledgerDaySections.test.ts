@@ -1,4 +1,4 @@
-import { buildDaySections } from '../ledgerDaySections';
+import { buildDaySections, buildGroupedDaySections } from '../ledgerDaySections';
 import { emptyLedgerPeriodTotals, type LedgerPeriodTotals } from '@/domain/money';
 
 type Line = {
@@ -44,5 +44,45 @@ describe('buildDaySections', () => {
     const sections = buildDaySections(lines, new Map(), 'DD-MMM-YYYY');
     expect(sections).toHaveLength(1);
     expect(sections[0]?.totals).toEqual(emptyLedgerPeriodTotals());
+  });
+});
+
+describe('buildGroupedDaySections', () => {
+  it('puts title + amount on the first day of each non-empty group', () => {
+    const sections = buildGroupedDaySections(
+      [
+        {
+          key: 'paid',
+          title: 'Paid',
+          totalMinor: 3_000_00,
+          lines: [
+            { id: 'p1', transactionDate: '2026-04-02' },
+            { id: 'p2', transactionDate: '2026-03-20' },
+          ],
+        },
+        {
+          key: 'charges',
+          title: 'Cycle charges',
+          totalMinor: -7_000_00,
+          lines: [{ id: 'c1', transactionDate: '2026-03-10' }],
+        },
+        {
+          key: 'empty',
+          title: 'Empty',
+          totalMinor: 0,
+          lines: [],
+        },
+      ],
+      new Map(),
+      'DD-MMM-YYYY',
+    );
+
+    expect(sections).toHaveLength(3);
+    expect(sections[0]?.groupLabel).toBe('Paid');
+    expect(sections[0]?.groupAmountMinor).toBe(3_000_00);
+    expect(sections[1]?.groupLabel).toBeUndefined();
+    expect(sections[1]?.groupAmountMinor).toBeUndefined();
+    expect(sections[2]?.groupLabel).toBe('Cycle charges');
+    expect(sections[2]?.groupAmountMinor).toBe(-7_000_00);
   });
 });

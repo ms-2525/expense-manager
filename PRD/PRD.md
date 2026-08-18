@@ -2370,7 +2370,7 @@ Unchanged product rules: §10.4b, §10.12. Visual: global §28.0–28.5 + ledger
 | Manage lists | `ManageListToolbar`, `ManageSortableList`, `manageListStyles`, `useManageSortableList`, `useReorderWriteChain` |
 | Master create/edit modal | `MasterEditorModal` (name + optional emoji + soft footer) |
 | Money display | `MoneyText` |
-| Multi-select pills | `OverflowPillRow` / `MultiSelectPillRow` (tags on txn form) |
+| Multi-select pills | `MultiSelectPillRow` (tags on txn form) |
 | Emoji normalize | `ui/emoji/masterEmoji.ts` |
 | Tab bar | `FloatingTabBar` (allowlist routes only) |
 | Domain | `domain/money`, `domain/dates`, `domain/listOrder` (`planAlphabeticalListOrder`), `domain/masters` |
@@ -4002,7 +4002,7 @@ Screens only document **deltas** (layout order, special fields). Implementers re
 | Fields | `FieldLabel`, `TextField`, `AmountField`, `DateField`, `SelectField`, `Toggle`, `EmojiIconField` |
 | Account form / card | `AccountForm`, `AccountCard`, `EmojiIcon`, `buildAccountInput` |
 | Emoji normalize | `ui/emoji/masterEmoji.ts` |
-| Money display / pills | `MoneyText`, `OverflowPillRow` |
+| Money display / pills | `MoneyText`, `MultiSelectPillRow` |
 | Domain | `domain/money`, `domain/dates`, `domain/listOrder`, `domain/masters` |
 | Storage | `storage/local` (accounts, types, masters, seeds, dense sort, dbWrite) |
 | Mode | `storage/mode` |

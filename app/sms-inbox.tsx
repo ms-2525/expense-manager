@@ -23,6 +23,7 @@ import { Screen } from '@/ui/components/Screen';
 import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { MANAGE_LIST_NO_MATCHES } from '@/ui/masters/ManageListEmpty';
 import { useManageListSearch } from '@/ui/masters/useManageListSearch';
+import { SheetEnterShell } from '@/ui/navigation/SheetEnterShell';
 import { useEnterTransitionReady } from '@/ui/navigation/useEnterTransitionReady';
 import { SmsCancelAllDialog } from '@/ui/sms/SmsCancelAllDialog';
 import { SmsInboxHeaderActions } from '@/ui/sms/SmsInboxHeaderActions';
@@ -331,7 +332,7 @@ export default function SmsInboxScreen() {
   if (!enterReady) {
     return (
       <Screen edges={['bottom', 'left', 'right']}>
-        <View style={styles.enterShell} />
+        <SheetEnterShell />
       </Screen>
     );
   }
@@ -426,10 +427,6 @@ export default function SmsInboxScreen() {
 }
 
 const styles = StyleSheet.create({
-  enterShell: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
   loadingShell: {
     flex: 1,
     alignItems: 'center',

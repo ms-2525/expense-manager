@@ -11,6 +11,7 @@ import {
   CALENDAR_INFLOW_SOFT,
   CALENDAR_INVEST_SOFT,
   CALENDAR_LINE_COLOR,
+  CALENDAR_NEUTRAL_SOFT,
   CALENDAR_OUTFLOW_SOFT,
 } from '../calendarChrome';
 
@@ -66,6 +67,7 @@ describe('buildCalendarSummaryItems', () => {
       text: '-₹20.00',
     });
     expect(CALENDAR_INVEST_SOFT).not.toBe(colors.accentOrangeSoft);
+    expect(CALENDAR_NEUTRAL_SOFT).toBe(moneyFlow.transfer.soft);
   });
 
   it('cash-flow view lists inflow / outflow / net and hides zeros', () => {

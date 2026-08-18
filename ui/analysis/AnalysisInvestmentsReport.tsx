@@ -158,15 +158,14 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   kpiLabel: {
-    fontFamily: fonts.regular,
+    fontFamily: fonts.bold,
     fontSize: fontSize.xs,
-    fontWeight: '700',
     color: colors.textMuted,
     textTransform: 'uppercase',
     letterSpacing: 0.4,
   },
   kpiAmount: {
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     marginTop: 2,
   },
   pillRow: {
@@ -189,9 +188,8 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(28, 108, 255, 0.45)',
   },
   pillText: {
-    fontFamily: fonts.regular,
+    fontFamily: fonts.bold,
     fontSize: fontSize.xs,
-    fontWeight: '700',
     color: colors.textMuted,
     textAlign: 'center',
   },

@@ -16,9 +16,11 @@ import {
   type ViewStyle,
 } from 'react-native';
 
+import type { AmountDisplayFormat } from '@/domain/money';
 import type { LedgerDaySection, LedgerDaySectionLine } from '@/ui/components/ledgerDaySections';
 import { LedgerDaySectionHeader } from '@/ui/components/LedgerDaySectionHeader';
-import type { AmountDisplayFormat } from '@/domain/money';
+import { MoneyPolarityPill } from '@/ui/components/MoneyPolarityPill';
+import { signedCashFlowAmountDisplay } from '@/ui/presentation';
 import {
   colors,
   fonts,
@@ -93,7 +95,12 @@ function LedgerDaySectionListInner<T extends LedgerDaySectionLine>(
       renderSectionHeader={({ section }) => (
         <View>
           {section.groupLabel ? (
-            <Text style={styles.groupLabel}>{section.groupLabel}</Text>
+            <LedgerGroupLabel
+              title={section.groupLabel}
+              amountMinor={section.groupAmountMinor}
+              currencySymbol={currencySymbol}
+              amountDisplayFormat={amountDisplayFormat}
+            />
           ) : null}
           <LedgerDaySectionHeader
             title={section.title}
@@ -107,6 +114,40 @@ function LedgerDaySectionListInner<T extends LedgerDaySectionLine>(
       ItemSeparatorComponent={TxnDivider}
       renderItem={renderItem}
     />
+  );
+}
+
+function LedgerGroupLabel({
+  title,
+  amountMinor,
+  currencySymbol,
+  amountDisplayFormat,
+}: {
+  title: string;
+  amountMinor?: number;
+  currencySymbol: string;
+  amountDisplayFormat: AmountDisplayFormat;
+}) {
+  const amount =
+    amountMinor != null
+      ? signedCashFlowAmountDisplay(
+          amountMinor,
+          currencySymbol,
+          amountDisplayFormat,
+        )
+      : null;
+
+  return (
+    <View
+      style={styles.groupLabelRow}
+      accessibilityRole="header"
+      accessibilityLabel={amount ? `${title} ${amount.text}` : title}
+    >
+      <Text style={styles.groupLabel}>{title}</Text>
+      {amount != null && amountMinor != null ? (
+        <MoneyPolarityPill text={amount.text} minor={amountMinor} />
+      ) : null}
+    </View>
   );
 }
 
@@ -146,13 +187,19 @@ const styles = StyleSheet.create({
   emptyInset: {
     paddingHorizontal: layout.screenHorizontalPadding,
   },
-  groupLabel: {
-    textAlign: 'center',
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.base,
-    color: colors.textMuted,
+  groupLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexWrap: 'wrap',
+    gap: space[8],
     paddingTop: space[16],
     paddingBottom: space[8],
     paddingHorizontal: layout.screenHorizontalPadding,
+  },
+  groupLabel: {
+    fontFamily: fonts.semibold,
+    fontSize: fontSize.base,
+    color: colors.textMuted,
   },
 });

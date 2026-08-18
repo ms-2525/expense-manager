@@ -45,31 +45,8 @@ export const motionEasing = {
   exit: Easing.bezier(0.3, 0, 1, 1),
 } as const;
 
-export type MotionLayer = 'fade' | 'sheet' | 'screenSheet';
-
 /** Longest overlay exit — keep Modal mounted until animations finish. */
 export const overlayExitDuration = Math.max(
   motionDuration.fade,
   motionDuration.sheet,
 );
-
-export function motionDurationForLayer(layer: MotionLayer): number {
-  switch (layer) {
-    case 'fade':
-      return motionDuration.fade;
-    case 'sheet':
-    case 'screenSheet':
-      return motionDuration.sheet;
-  }
-}
-
-export function motionDistanceForLayer(layer: MotionLayer): number {
-  switch (layer) {
-    case 'fade':
-      return 0;
-    case 'sheet':
-      return motionDistance.card;
-    case 'screenSheet':
-      return motionDistance.screen;
-  }
-}

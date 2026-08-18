@@ -52,14 +52,3 @@ export function matchesSearchQueryInFields(
 
   return tokens.every((t) => hays.some((h) => h.includes(t)));
 }
-
-/**
- * @deprecated Prefer `matchesSearchQuery`. Same A1 token behavior.
- * Kept so older call sites / exports keep working.
- */
-export function isFuzzySubsequenceMatch(
-  rawQuery: string,
-  rawHaystack: string | null | undefined,
-): boolean {
-  return matchesSearchQuery(rawQuery, rawHaystack);
-}

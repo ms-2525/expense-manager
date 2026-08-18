@@ -9,6 +9,8 @@ import { TransactionDetailView } from '@/ui/components/TransactionDetailView';
 import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
 import { useTransactionDetail } from '@/ui/hooks/useTransactionDetail';
+import { SheetEnterShell } from '@/ui/navigation/SheetEnterShell';
+import { useEnterTransitionReady } from '@/ui/navigation/useEnterTransitionReady';
 import { transactionScreenStyles as styles } from '@/ui/screens/transactionScreenStyles';
 import { colors } from '@/ui/theme/tokens';
 
@@ -17,8 +19,9 @@ export default function TransactionDetailScreen() {
   const navigation = useNavigation();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { showError, noticeDialog } = useNoticeDialog();
+  const enterReady = useEnterTransitionReady();
 
-  const detail = useTransactionDetail(id);
+  const detail = useTransactionDetail(id, { enabled: enterReady });
 
   const handleEdit = useCallback(() => {
     router.push(`/transactions/${id}/edit` as Href);
@@ -58,6 +61,7 @@ export default function TransactionDetailScreen() {
   }, [missingTransaction, router]);
 
   useLayoutEffect(() => {
+    if (!enterReady) return;
     const showActions =
       !detail.loading &&
       !detail.loadError &&
@@ -95,7 +99,12 @@ export default function TransactionDetailScreen() {
     detail.touchesArchivedAccount,
     handleCopy,
     handleEdit,
+    enterReady,
   ]);
+
+  if (!enterReady) {
+    return <SheetEnterShell />;
+  }
 
   if (detail.loading || missingTransaction) {
     return (

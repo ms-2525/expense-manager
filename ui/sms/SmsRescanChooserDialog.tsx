@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import type { DateDisplayFormat, TimeDisplayFormat } from '@/domain/dates';
 import { Button } from '@/ui/components/Button';
+import { dialogConfirmPaint } from '@/ui/components/dialogActionPaint';
 import { WarningDialog } from '@/ui/components/WarningDialog';
 import { formatSmsLastSyncAt } from '@/ui/sms/formatSmsDisplay';
 import { SmsRescanStatusWord } from '@/ui/sms/SmsRescanStatusWord';
@@ -100,7 +101,7 @@ export function SmsRescanChooserDialog({
       <View style={styles.choiceRow}>
         <Button
           label={loading && activeKind === 'soft' ? 'Scanning…' : 'Soft refresh'}
-          variant="success"
+          {...dialogConfirmPaint(false)}
           accessibilityLabel={smsSoftRefreshAccessibilityLabel}
           onPress={onSoft}
           loading={loading && activeKind === 'soft'}
@@ -109,7 +110,7 @@ export function SmsRescanChooserDialog({
         />
         <Button
           label={loading && activeKind === 'hard' ? 'Scanning…' : 'Hard refresh'}
-          variant="danger"
+          {...dialogConfirmPaint(true)}
           accessibilityLabel={smsHardRefreshAccessibilityLabel}
           onPress={onHard}
           loading={loading && activeKind === 'hard'}
@@ -187,10 +188,10 @@ const styles = StyleSheet.create({
   },
   choiceRow: {
     marginTop: space[14],
-    flexDirection: 'row',
+    flexDirection: 'column',
     gap: space[10],
   },
   choiceBtn: {
-    flex: 1,
+    alignSelf: 'stretch',
   },
 });

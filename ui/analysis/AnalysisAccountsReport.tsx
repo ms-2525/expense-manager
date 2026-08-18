@@ -106,12 +106,12 @@ export function AnalysisAccountsReport({
 
                 <View style={styles.sparkRow}>
                   <MiniBar
-                    label="I"
+                    label="Inc"
                     color={moneyFlow.income.solid}
                     fraction={Math.abs(at.totals.incomeMinor) / maxFlow}
                   />
                   <MiniBar
-                    label="E"
+                    label="Exp"
                     color={moneyFlow.expense.solid}
                     fraction={Math.abs(at.totals.expenseMinor) / maxFlow}
                   />
@@ -121,7 +121,7 @@ export function AnalysisAccountsReport({
                     fraction={Math.abs(at.totals.investmentMinor) / maxFlow}
                   />
                   <MiniBar
-                    label="T"
+                    label="Trf"
                     color={moneyFlow.transfer.solid}
                     fraction={Math.abs(at.totals.transferMinor) / maxFlow}
                   />

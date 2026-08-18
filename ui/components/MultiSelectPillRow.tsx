@@ -23,7 +23,6 @@ import { AppPressable } from '@/ui/components/AppPressable';
 import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
 import { FieldLabel } from '@/ui/components/FieldLabel';
 import { fieldInputPaddingX, fieldStyles, fieldValueMutedTypography } from '@/ui/components/fieldStyles';
-import type { OverflowPillOption } from '@/ui/components/OverflowPillRow';
 import {
   SelectSheetTitle,
   selectSheetListMaxHeight,
@@ -41,9 +40,14 @@ import {
   space,
 } from '@/ui/theme/tokens';
 
+type MultiSelectPillOption = {
+  value: string;
+  label: string;
+};
+
 type MultiSelectPillRowProps = {
   label?: string;
-  options: OverflowPillOption[];
+  options: MultiSelectPillOption[];
   values: string[];
   onChange: (next: string[]) => void;
   disabled?: boolean;

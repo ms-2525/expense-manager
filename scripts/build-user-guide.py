@@ -425,8 +425,8 @@ def build() -> None:
         doc,
         [
             "Name and outstanding (signed minus when you owe)",
+            "Last statement first: Due in N / Overdue N / Paid, plus Due · Paid · Pending",
             "Current statement: period, statement date, due date, with today / tomorrow / in next N days",
-            "Last statement: Due in N / Overdue N / Paid, plus Due · Paid · Pending",
             "Limit · Used · Avail when you set a credit limit",
             "Incomplete cards show Set billing details until cycle day and grace are filled",
             "Archived cards sit under the same Show archive control as Home",
@@ -444,7 +444,7 @@ def build() -> None:
     )
     para(
         doc,
-        "Tap a cycle to open that statement. Charges in the cycle and payments after close appear as ledger rows. If the cycle has no transactions, the empty card sits in from both sides like the rest of the app. You do not add transactions from a statement — use Home, the account ledger, or Transactions.",
+        "Tap a cycle to open that statement. Charges in the cycle and payments after close appear as ledger rows under Paid and Cycle charges; each title shows that group’s total in a green or red amount pill. If the cycle has no transactions, the empty card sits in from both sides like the rest of the app. You do not add transactions from a statement — use Home, the account ledger, or Transactions.",
     )
     para(
         doc,
@@ -544,7 +544,7 @@ def build() -> None:
             "Recent — first 50 newest, then Load next 50",
             "Each line shows the running balance after that transaction",
             "Day headers show Net with + or − and a count",
-            "Header: Search, Add, notes icon, and (Android) SMS. Recent also has a clock icon from the months list",
+            "Header: Search, Add, notes icon, and (Android) SMS. On the months list, Recent Transactions is a full-width dashed button under the year picker",
         ],
     )
 

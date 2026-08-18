@@ -30,6 +30,7 @@ import {
 import {
   buildDaySections,
   buildGroupedDaySections,
+  type LedgerDayLineGroup,
 } from '@/ui/components/ledgerDaySections';
 import { EmptyState } from '@/ui/components/EmptyState';
 import {
@@ -45,11 +46,7 @@ import { space } from '@/ui/theme/tokens';
 
 const SCROLL_TOP_THRESHOLD = 120;
 
-export type LedgerLineGroup = {
-  key: string;
-  title: string;
-  lines: AccountLedgerLine[];
-};
+export type LedgerLineGroup = LedgerDayLineGroup<AccountLedgerLine>;
 
 type AccountLedgerTxnListScreenProps = {
   loading: boolean;

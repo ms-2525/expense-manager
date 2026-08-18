@@ -42,7 +42,7 @@ export function AnalysisTrendChart({
     <View style={styles.wrap}>
       <AnalysisChartCard
         title="Cash flow by period"
-        subtitle={`Newest → oldest · transfer is ${analysisZeroAmountCopy(currencySymbol)} at All accounts`}
+        subtitle={`Newest to oldest · transfer is ${analysisZeroAmountCopy(currencySymbol)} at All accounts`}
         legend={[
           { label: 'Income', color: moneyFlow.income.solid },
           { label: 'Expense', color: moneyFlow.expense.solid },

@@ -21,6 +21,7 @@ import {
   colors,
   fonts,
   fontSize,
+  iconSize,
   moneyFlow,
   radii,
   space,
@@ -449,7 +450,7 @@ export function AnalysisMatrix({
                     {hasSubs ? (
                       <Ionicons
                         name={open ? 'chevron-down' : 'chevron-forward'}
-                        size={14}
+                        size={iconSize.chevron}
                         color={colors.textMuted}
                         style={styles.catCaret}
                       />

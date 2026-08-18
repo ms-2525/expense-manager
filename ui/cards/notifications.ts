@@ -33,11 +33,6 @@ export function cardStatementGeneratedId(
   return `${CARD_STATEMENT_GENERATED_ID_PREFIX}${accountId}:${fireIso}`;
 }
 
-/** @deprecated Use {@link cardStatementGeneratedId} — kept for old oneshot ids on cancel. */
-export function cardPaymentReminderOneshotId(fireIso: string): string {
-  return `${CARD_PAYMENT_REMINDER_ID_PREFIX}oneshot:${fireIso}`;
-}
-
 export async function ensureCardPaymentReminderChannel(): Promise<void> {
   if (Platform.OS !== 'android') return;
   ensureAndroidTrayNotificationPresentation();
@@ -182,9 +177,4 @@ export async function consumeColdStartCardPaymentReminderTap(
   if (route === CARD_PAYMENT_REMINDER_ROUTE_KEY) {
     onOpenCards();
   }
-}
-
-/** Test helper — clears scheduled reminder. */
-export async function __cancelCardPaymentReminderForTests(): Promise<void> {
-  await cancelCardPaymentReminderSchedule();
 }

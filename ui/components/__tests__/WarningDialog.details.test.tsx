@@ -32,7 +32,19 @@ jest.mock('@/ui/components/Button', () => {
   const React = require('react');
   const { Text } = require('react-native');
   return {
-    Button: ({ label }: { label: string }) => <Text>{label}</Text>,
+    Button: ({
+      label,
+      variant,
+      filled,
+    }: {
+      label: string;
+      variant?: string;
+      filled?: boolean;
+    }) => (
+      <Text>
+        {[label, variant, filled ? 'filled' : null].filter(Boolean).join('|')}
+      </Text>
+    ),
   };
 });
 
@@ -75,9 +87,63 @@ describe('WarningDialog details', () => {
         '1%',
         'Transactions',
         'None (value is copied onto each transaction)',
-        'Keep rate',
-        'Delete rate',
+        'Keep rate|primary',
+        'Delete rate|danger|filled',
       ]),
     );
+  });
+
+  it('paints stay blue and constructive confirm solid green', () => {
+    let tree: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(
+        <WarningDialog
+          visible
+          title="Also save the photos?"
+          message="The books file is records only."
+          cancelLabel="Not now"
+          confirmLabel="Share attachments zip"
+          onCancel={() => {}}
+          onConfirm={() => {}}
+        />,
+      );
+    });
+
+    const texts = tree!.root
+      .findAllByType(Text)
+      .map((n) => n.props.children)
+      .flat()
+      .map(String);
+
+    expect(texts).toEqual(
+      expect.arrayContaining([
+        'Not now|primary',
+        'Share attachments zip|success|filled',
+      ]),
+    );
+  });
+
+  it('paints notice OK as primary dismiss', () => {
+    let tree: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(
+        <WarningDialog
+          visible
+          mode="notice"
+          tone="danger"
+          title="Could not complete"
+          message="Please try again."
+          onCancel={() => {}}
+        />,
+      );
+    });
+
+    const texts = tree!.root
+      .findAllByType(Text)
+      .map((n) => n.props.children)
+      .flat()
+      .map(String);
+
+    expect(texts).toEqual(expect.arrayContaining(['OK|primary']));
   });
 });

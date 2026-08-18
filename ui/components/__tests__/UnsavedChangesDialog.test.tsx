@@ -24,7 +24,7 @@ jest.mock('@/ui/components/CenteredOverlay', () => {
 });
 
 describe('UnsavedChangesDialog', () => {
-  it('paints Keep editing as primary and Discard as danger', () => {
+  it('paints Keep editing as primary and Discard as solid danger', () => {
     let tree: renderer.ReactTestRenderer;
     act(() => {
       tree = renderer.create(
@@ -42,5 +42,6 @@ describe('UnsavedChangesDialog', () => {
     expect(buttons[0].props.variant).toBe('primary');
     expect(buttons[1].props.label).toBe('Discard');
     expect(buttons[1].props.variant).toBe('danger');
+    expect(buttons[1].props.filled).toBe(true);
   });
 });

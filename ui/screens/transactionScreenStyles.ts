@@ -7,14 +7,6 @@ export const transactionScreenStyles = StyleSheet.create({
   screenFlush: {
     paddingHorizontal: 0,
   },
-  /**
-   * Enter-transition shell for sheet screens — solid fill only.
-   * Avoid Screen + LinearGradient while sheet enter is running.
-   */
-  enterShell: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
   center: {
     flex: 1,
     alignItems: 'center',

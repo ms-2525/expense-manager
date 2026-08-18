@@ -1,10 +1,9 @@
 /**
- * Shared CenteredOverlay picker list chrome (SelectField, OverflowPillRow, …).
+ * Shared CenteredOverlay picker list chrome (SelectField, MultiSelectPillRow, …).
  * Single source for sheet title, search, and option rows (§28.4).
  */
 
 import { Ionicons } from '@expo/vector-icons';
-import { type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { AppPressable } from '@/ui/components/AppPressable';
 
@@ -203,63 +202,5 @@ export function SelectSheetTitle({
         </AppPressable>
       ) : null}
     </View>
-  );
-}
-
-type SelectSheetRowProps = {
-  label: string;
-  selected: boolean;
-  onPress: () => void;
-  numberOfLines?: number;
-  accessibilityLabel?: string;
-  /** Optional trailing slot (CC badge, type chip, …) before the check column. */
-  trailing?: ReactNode;
-};
-
-/**
- * Single option row inside a centered picker sheet — matches SelectField rows.
- */
-export function SelectSheetRow({
-  label,
-  selected,
-  onPress,
-  numberOfLines = 1,
-  accessibilityLabel,
-  trailing,
-}: SelectSheetRowProps) {
-  return (
-    <AppPressable
-      accessibilityRole="button"
-      accessibilityState={{ selected }}
-      accessibilityLabel={accessibilityLabel ?? label}
-      onPress={onPress}
-      style={[
-        selectSheetStyles.sheetRow,
-        selected && selectSheetStyles.sheetRowSelected,
-      ]}
-    >
-      <Text
-        style={[
-          selectSheetStyles.sheetRowLabel,
-          selected && selectSheetStyles.sheetRowLabelSelected,
-        ]}
-        numberOfLines={numberOfLines}
-      >
-        {label}
-      </Text>
-      <View style={selectSheetStyles.sheetRowEnd}>
-        {trailing}
-        {selected ? (
-          <Ionicons
-            name="checkmark"
-            size={20}
-            color={colors.primaryBright}
-            style={selectSheetStyles.selectedCheck}
-          />
-        ) : (
-          <View style={selectSheetStyles.selectedCheckSpacer} />
-        )}
-      </View>
-    </AppPressable>
   );
 }

@@ -27,11 +27,14 @@ import { AccountForm } from '@/ui/components/AccountForm';
 import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { Screen } from '@/ui/components/Screen';
 import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
+import { SheetEnterShell } from '@/ui/navigation/SheetEnterShell';
+import { useEnterTransitionReady } from '@/ui/navigation/useEnterTransitionReady';
 import { colors } from '@/ui/theme/tokens';
 
 export default function NewAccountScreen() {
   const router = useRouter();
   const { userId } = useDataMode();
+  const enterReady = useEnterTransitionReady();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [currencySymbol, setCurrencySymbol] = useState('₹');
@@ -71,8 +74,9 @@ export default function NewAccountScreen() {
   }, [userId]);
 
   useEffect(() => {
+    if (!enterReady) return;
     void load();
-  }, [load]);
+  }, [enterReady, load]);
 
   async function handleSubmit(input: AccountInput) {
     if (!userId) {
@@ -92,6 +96,10 @@ export default function NewAccountScreen() {
       setSaving(false);
       throw e instanceof Error ? e : new Error(message);
     }
+  }
+
+  if (!enterReady) {
+    return <SheetEnterShell />;
   }
 
   const paint = newAccountPaint({ loading, error: loadError });

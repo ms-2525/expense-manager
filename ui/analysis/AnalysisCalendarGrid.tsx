@@ -355,7 +355,7 @@ const styles = StyleSheet.create({
   },
   dayLine: {
     fontFamily: fonts.semibold,
-    fontSize: 10,
+    fontSize: fontSize.xs,
     lineHeight: 12,
     letterSpacing: -0.3,
   },

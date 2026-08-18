@@ -30,7 +30,7 @@ describe('DashedFieldButton', () => {
     act(() => {
       tree = renderer.create(
         <>
-          <LedgerLoadNextButton pageSize={400} onPress={onLoad} />
+          <LedgerLoadNextButton pageSize={50} onPress={onLoad} />
           <CollapsedArchiveSection count={2} open={false} onToggle={onToggle}>
             {null}
           </CollapsedArchiveSection>
@@ -40,7 +40,7 @@ describe('DashedFieldButton', () => {
 
     const fields = tree!.root.findAllByType(DashedFieldButton);
     expect(fields.map((n) => n.props.label)).toEqual([
-      'Load next 400',
+      'Load next 50',
       'Show archive · 2',
     ]);
   });

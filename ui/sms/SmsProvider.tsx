@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { AppState, InteractionManager, type AppStateStatus } from 'react-native';
+import { AppState, type AppStateStatus } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 
 import {
@@ -47,11 +47,9 @@ import { openAppDatabase, upsertSmsFingerprintCancelled } from '@/storage/local'
 import { getSmsHelperSettings, getSmsSyncState } from '@/storage/local/smsHelper';
 import { getUserProfile } from '@/storage/local/profile';
 import { useDataMode } from '@/storage/mode/DataModeContext';
-import {
-  addSmsNotificationResponseListener,
-  consumeColdStartSmsNotificationTap,
-  showSmsCandidateNotification,
-} from '@/ui/sms/notifications';
+import { showSmsCandidateNotification } from '@/ui/sms/notifications';
+import { buildSmsAddHref } from '@/ui/sms/smsNotificationTap';
+import { useSmsNotificationTapOpen } from '@/ui/sms/useSmsNotificationTapOpen';
 import { removeInboxCandidateAsAdded } from '@/ui/sms/inboxCandidateState';
 import {
   formatSmsSyncError,
@@ -436,17 +434,17 @@ export function SmsProvider({ children }: { children: ReactNode }) {
       fingerprint: string,
       options?: { accountId?: string; transfer?: boolean },
     ) => {
-      const params = new URLSearchParams({ smsFingerprint: fingerprint });
-      if (options?.accountId) {
-        params.set('accountId', options.accountId);
-      }
-      if (options?.transfer) {
-        params.set('smsTransfer', '1');
-      }
-      router.push(`/transactions/new?${params.toString()}` as Href);
+      router.push(buildSmsAddHref(fingerprint, options) as Href);
     },
     [router],
   );
+
+  useSmsNotificationTapOpen({
+    userId,
+    featureAvailable,
+    inboxReady,
+    openAdd: navigateToAdd,
+  });
 
   const loadAskState = useCallback(async () => {
     const state = await getSmsInAppAskState();
@@ -505,35 +503,6 @@ export function SmsProvider({ children }: { children: ReactNode }) {
       setInboxReady(true);
     }
   }, [permissionStatus, parsingEnabled, refreshCatchUp]);
-
-  useEffect(() => {
-    const sub = addSmsNotificationResponseListener((fingerprint) => {
-      navigateToAdd(fingerprint);
-    });
-    return () => sub.remove();
-  }, [navigateToAdd]);
-
-  useEffect(() => {
-    if (!userId || !featureAvailable) return;
-    let cancelled = false;
-    let capTimer: ReturnType<typeof setTimeout> | null = null;
-    void consumeColdStartSmsNotificationTap((fingerprint) => {
-      if (cancelled) return;
-      const open = () => {
-        if (cancelled) return;
-        cancelled = true;
-        if (capTimer) clearTimeout(capTimer);
-        navigateToAdd(fingerprint);
-      };
-      InteractionManager.runAfterInteractions(open);
-      // Some Android builds never fire runAfterInteractions.
-      capTimer = setTimeout(open, 600);
-    });
-    return () => {
-      cancelled = true;
-      if (capTimer) clearTimeout(capTimer);
-    };
-  }, [userId, featureAvailable, navigateToAdd]);
 
   const acceptInAppPermissionAsk = useCallback(async () => {
     setShowPermissionAsk(false);

@@ -5,7 +5,7 @@
 **Canonical tokens:** `ui/theme/tokens.ts` (mirrored in Tailwind).  
 **Canonical components:** `ui/components/*`, `ui/masters/*`, plus feature folders `ui/sms/*`, `ui/recurring/*`, `ui/analysis/*`, `ui/cards/*`, `ui/attachments/*`, `ui/accounts/*`.  
 **Inventory of screens / behaviour:** `docs/IMPLEMENTATION.md` (what exists; not a second design system).  
-**Last synced from code:** **2026-08-17** (full pass: tokens + five tabs + Security PIN + Cards / Analysis chrome + empty-bleed inset + switch thumbs)
+**Last synced from code:** **2026-08-18** (popup buttons: stay blue / go green / destroy red; stacked full-width)
 
 ---
 
@@ -187,7 +187,7 @@ OEM / Samsung “font scale” is **locked off** (`plugins/withLockFontScale.js`
 | `calculator` | 22 | Amount affordance |
 | `tags` | 22 | Tags well |
 
-**Exceptions (do not “fix” to header 22):** tab-bar glyphs are **20** (`FloatingTabBar`). Ledger **source** markers (SMS / recurring / excel_import) are `TRANSACTION_SOURCE_ICON_SIZE` **15** (`transactionSourceIcon.ts`). Analysis leftover icon sizes stay until that tab is un-parked.
+**Exceptions (do not “fix” to header 22):** tab-bar glyphs are **20** (`FloatingTabBar`). Ledger **source** markers (SMS / recurring / excel_import) are `TRANSACTION_SOURCE_ICON_SIZE` **15** (`transactionSourceIcon.ts`). Cash-flow calendar month-arrow wells stay **36×36** (not `HeaderIconButton`).
 
 ### 3.3 Shared text recipes
 
@@ -265,10 +265,12 @@ Bleed lists (`LedgerDaySectionList` `bleedHorizontal`) use **negative** 12px so 
 
 | Variant | Look | Typical use |
 |---------|------|-------------|
-| `primary` | Solid `#1c6cff` + white label | Main CTA, **Keep editing** |
-| `success` | Soft green well + green label | Save, Add transaction (SMS), Accept |
-| `warning` | Soft amber well + amber label | Cancel, **Dismiss**, Soft/Hard refresh companion |
-| `danger` | Soft rose well + rose label | Delete, **Discard**, Clear learnings |
+| `primary` | Solid `#1c6cff` + white label | Main CTA; popup **stay / dismiss** (Keep editing, Not now, Cancel, OK) |
+| `success` | Soft green well + green label | Form Save; SMS Add |
+| `success` + `filled` | Solid `accentGreen` + white label | Popup **go-forward** (Share zip, Restore, Accept all, Yes, Soft refresh) |
+| `warning` | Soft amber well + amber label | Form Cancel, **Dismiss**, Soft/Hard refresh companion |
+| `danger` | Soft rose well + rose label | Form Delete, Clear learnings |
+| `danger` + `filled` | Solid `accentRed` + white label | Popup **destructive** (Discard, Delete, Replace, Wipe, Hard refresh) |
 | `secondary` / `ghost` / `light` | Outline / transparent / white label | Lower emphasis |
 
 Height always **48** except `Button` `compact` (SMS inbox row) and `SmsHelperAction` (Soft/Hard refresh). Never size a colored pill with bare `flex:1` on Pressable (Android Yoga collapse).
@@ -284,7 +286,7 @@ Footer **Cancel** uses the same leave guard as Back (`UnsavedChangesDialog`).
 
 Circular header actions: `HeaderIconButton` (40px ring, press 0.88, optional badge). Add is always the **outline** plus (`add-outline`) — Home, Transactions, ledger, Recurring, and Settings manage toolbar. Never solid `add` on a header ring.
 
-SMS / catch-up / notes / card reminder / search / ledger Recent use that ring — do not copy a second one.
+SMS / catch-up / notes / card reminder / search use that ring — do not copy a second one. Months-hub Recent is a dashed **Recent Transactions** field under the FY period bar, not a header ring.
 
 - Cards **card detail** (all statements) uses the same notes ring as the ledger (`AccountNotesIconButton`).  
 - SMS inbox search is the same icon + **Search…** well as Settings masters (`ManageListSearchField`).  
@@ -324,9 +326,9 @@ All share `fieldStyles.shell` / `shellAffordance`:
 
 | Primitive | Use |
 |-----------|-----|
-| `WarningDialog` on `CenteredOverlay` | **confirm** (Cancel+Confirm) for quantified deletes; **notice** (OK) for friendly / validation / save fail |
-| `useNoticeDialog` | Prefer over `Alert.alert`. `showNotice` = amber; `showError` = red (`noticeDialogTone`) |
-| `UnsavedChangesDialog` | Leave-guard on dirty forms (transaction, account, notes, masters, recurring template). Footer Cancel and Back share it. Keep editing = **primary**; Discard = **danger**. |
+| `WarningDialog` on `CenteredOverlay` | **confirm** (Cancel+Confirm) for quantified deletes; **notice** (OK) for friendly / validation / save fail. Actions **stack full-width**. Button colour = action via `dialogActionPaint`: stay **blue**, go-forward **solid green**, destructive **solid red**. |
+| `useNoticeDialog` | Prefer over `Alert.alert`. `showNotice` = amber card; `showError` = red card (`noticeDialogTone`). OK is always **primary** (dismiss). |
+| `UnsavedChangesDialog` | Leave-guard on dirty forms (transaction, account, notes, masters, recurring template). Footer Cancel and Back share it. Keep editing = **primary**; Discard = **danger** + `filled`. Same paint rule as every other popup. |
 | `EmptyState` | Lists with no rows (Home / Recurring / Accounts / Settings masters via `ManageListEmpty` + **Add …**; SMS inbox Scan inbox / Open settings; card statement / ledger empty) |
 | `LedgerDaySectionListEmpty` | **Required** wrapper when `bleedHorizontal` is set — restores Screen 12px so the empty card is not edge-to-edge |
 | `LoadErrorState` | Load failure + **Try again** (wraps `EmptyState`). Not-found = `EmptyState` + Back (no Try again) |
@@ -434,18 +436,18 @@ Tap a posted row → **view-only** first. Delete lives on the **Edit** footer on
 | Ledger rows | `TransactionLedgerCard` / day sections; expense red / income green / investment orange kind; optional **source icon** (SMS / recurring / excel). Running balance uses `textStyles.runningBalance` (purple). |
 | Day headers | `LedgerDaySectionHeader` + signed Net (`ledgerDayHeaderNetDisplay`). Type-counts density on Excel import preview + catch-up: **Exp / Inv / Inc / Trf** (zeros omitted). |
 | Bleed + empty | `LedgerDaySectionList` `bleedHorizontal` for txn cards. Empty = `LedgerDaySectionListEmpty` + `EmptyState`. |
-| Archive / Load more / View all | `DashedFieldButton` / `CollapsedArchiveSection` / `LedgerLoadNextButton` — one dashed field. Do not fork. |
+| Archive / Load more / View all / months-hub Recent | `DashedFieldButton` / `CollapsedArchiveSection` / `LedgerLoadNextButton` — one dashed field. Months hub: FY bar full width, then **Recent Transactions**. Do not fork. |
 | Filter chips | `FilterChipStrip` — Home / Accounts type chips, Cards hub, Recurring All/Active/Paused, some Analysis breakdowns. Outline idle, solid selected. |
 | Money text | `MoneyText` / `formatMoneyMinor` + profile amount format |
-| Date ranges | Everyday ranges use `formatIsoRangeForDisplay` with glue **`to`** (no weekday). Relative-day units are lowercase (**3 days ago**). |
+| Date ranges | Everyday ranges use `formatIsoRangeForDisplay` with glue **`to`** (no weekday). Analysis period `range` + window navigator use the same word **to**. Compact period labels may stay `1 Aug–3 Aug`. Relative-day units are lowercase (**3 days ago**). |
 | Period control | `HomePeriodControl` — field shell + steppers (hidden on All time) |
 | Search / filters | Shared `/transactions/search` + `TransactionFilterSheet` (Home, Transactions tab, ledger, link picker). Home Search is **unscoped** (all history — owner choice). Transactions tab has **no** filter chips and **no** SMS icon (owner choice). Cancel · Apply are the overlay sticky footer. |
 | SMS inbox | `/sms-inbox` — `ui/sms/*`; Home/account header `SmsHeaderIconButton`. Actions: **Add transaction** / **Dismiss** (not Cancel). Search = masters `ManageListSearchField`. |
 | Recurring catch-up | Full-screen `/recurring-catch-up`; cleared list = shared `EmptyState` |
-| Cards hub | Viz-only. Outstanding signed minus. Status pills `Due in N` / `Overdue N` / `Paid`. Empty hub has **no Add**. No bill-only search. Archive collapsed. |
+| Cards hub | Viz-only. Outstanding signed minus. Last statement box first, then Current. Last title centered in leftover space before the status pill. Status pills `Due in N` / `Overdue N` / `Paid`. Empty hub has **no Add**. No bill-only search. Archive collapsed. |
 | Cards card detail | Cycle list (open blue, unpaid red, paid green). Header notes ring only — no + / SMS / Open ledger. |
-| Card statement | Same ledger list as an account month. Empty card uses `LedgerDaySectionListEmpty`. No Add on the statement. |
-| Analysis | Hub + report gallery (`ui/analysis/*`). Flow chips **All · Expense · Investment · Income · Transfer**. Calendar: Type vs Cash flow; 12px inset (no Monday/Sunday bleed); Type KPI is a **locked matrix**; sheets page 40 + **Load next 40**. Wide view locks landscape (`ui/orientation/screenOrientation.ts` — never `import`/`require('expo-screen-orientation')`). Date-range glue and leftover icon sizes on this tab stay until Analysis is un-parked. |
+| Card statement | Same ledger list as an account month. **Paid** / **Cycle charges** titles include a signed `MoneyPolarityPill` (green paid / red charges). Empty card uses `LedgerDaySectionListEmpty`. No Add on the statement. |
+| Analysis | Hub + report gallery (`ui/analysis/*`). Flow chips **All · Expense · Investment · Income · Transfer** (All-accounts / All-type borders = official `28, 108, 255`). Period field uses Home icon sizes; custom-range **Cancel · Apply** sit in the overlay footer. Period ranges say **to**. Accounts mini-bars **Inc / Exp / Inv / Trf**. Cash-flow gallery tile: Type vs Cash flow. Calendar: Type vs Cash flow; 12px inset (no Monday/Sunday bleed); Type KPI is a **locked matrix**; month-arrow wells **36×36**; sheets page 40 + **Load next 40**. Wide view locks landscape (`ui/orientation/screenOrientation.ts` — never `import`/`require('expo-screen-orientation')`). Do not merge Home vs Analysis period engines. No PDF / print. |
 
 ---
 

@@ -1,7 +1,11 @@
 import {
   imeHeightOpen,
+  SHEET_IME_HIDE_FALLBACK_MS,
+  sheetImeHideFallbackMs,
   sheetLayoutReadyOnOpen,
+  sheetOverlayChromeVisible,
 } from '@/ui/components/overlaySheetReady';
+import { motionDuration } from '@/ui/motion/tokens';
 
 describe('imeHeightOpen', () => {
   it('is false when the IME reports no height', () => {
@@ -28,5 +32,34 @@ describe('sheetLayoutReadyOnOpen', () => {
 
   it('holds the sheet card until the IME height clears', () => {
     expect(sheetLayoutReadyOnOpen('sheet', 320)).toBe(false);
+  });
+});
+
+describe('sheetImeHideFallbackMs', () => {
+  it('uses the sheet clock when the IME was up — not a shorter guess', () => {
+    expect(SHEET_IME_HIDE_FALLBACK_MS).toBe(motionDuration.sheet);
+    expect(sheetImeHideFallbackMs(true)).toBe(motionDuration.sheet);
+  });
+
+  it('starts no timer when the IME was already gone', () => {
+    expect(sheetImeHideFallbackMs(false)).toBeNull();
+  });
+});
+
+describe('sheetOverlayChromeVisible', () => {
+  it('paints backdrop and card together after the sheet is ready', () => {
+    expect(sheetOverlayChromeVisible(true, 'sheet', true)).toBe(true);
+  });
+
+  it('holds all sheet chrome while the IME is still up', () => {
+    expect(sheetOverlayChromeVisible(true, 'sheet', false)).toBe(false);
+  });
+
+  it('lets dialogs paint without waiting on IME', () => {
+    expect(sheetOverlayChromeVisible(true, 'dialog', false)).toBe(true);
+  });
+
+  it('hides chrome while the overlay is exiting', () => {
+    expect(sheetOverlayChromeVisible(false, 'sheet', true)).toBe(false);
   });
 });

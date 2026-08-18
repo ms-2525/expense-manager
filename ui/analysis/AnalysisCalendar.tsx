@@ -23,7 +23,7 @@ import type { AmountDisplayFormat } from '@/domain/money';
 import { AppPressable } from '@/ui/components/AppPressable';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { lockLandscape } from '@/ui/orientation/screenOrientation';
-import { colors, radii, space } from '@/ui/theme/tokens';
+import { colors, iconSize, radii, space } from '@/ui/theme/tokens';
 
 import { AnalysisCalendarChrome } from './AnalysisCalendarChrome';
 import { AnalysisCalendarGrid } from './AnalysisCalendarGrid';
@@ -206,7 +206,7 @@ export function AnalysisCalendar({
               >
                 <Ionicons
                   name="phone-landscape-outline"
-                  size={18}
+                  size={iconSize.chevron}
                   color={colors.textPrimary}
                 />
               </AppPressable>

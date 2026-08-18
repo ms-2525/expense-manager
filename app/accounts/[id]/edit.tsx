@@ -36,6 +36,8 @@ import {
 } from '@/ui/components/WarningDialog';
 import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { leaveAfterMutation } from '@/ui/navigation/leaveAfterMutation';
+import { SheetEnterShell } from '@/ui/navigation/SheetEnterShell';
+import { useEnterTransitionReady } from '@/ui/navigation/useEnterTransitionReady';
 import {
   accountPathSegment,
   type StackPathSegment,
@@ -54,6 +56,7 @@ export default function EditAccountScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { userId } = useDataMode();
+  const enterReady = useEnterTransitionReady();
   const [account, setAccount] = useState<Account | null>(null);
   const [accountTypes, setAccountTypes] = useState<AccountTypeRow[]>([]);
   const [currencySymbol, setCurrencySymbol] = useState('₹');
@@ -118,8 +121,9 @@ export default function EditAccountScreen() {
   }, [userId, id]);
 
   useEffect(() => {
+    if (!enterReady) return;
     void load();
-  }, [load]);
+  }, [enterReady, load]);
 
   async function handleSubmit(input: AccountInput) {
     if (!userId || !id) {
@@ -217,6 +221,10 @@ export default function EditAccountScreen() {
       setDeleteStep(null);
       setDeleting(false);
     }
+  }
+
+  if (!enterReady) {
+    return <SheetEnterShell />;
   }
 
   if (loading) {

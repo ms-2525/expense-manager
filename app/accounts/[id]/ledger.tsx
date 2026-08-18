@@ -36,7 +36,7 @@ import {
   useAccountLedgerHeaderActions,
 } from '@/ui/accounts/accountLedgerChrome';
 import { useAccountLedgerData } from '@/ui/accounts/useAccountLedgerData';
-import { HeaderIconButton } from '@/ui/components/AppHeader';
+import { DashedFieldButton } from '@/ui/components/DashedFieldButton';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { LedgerPeriodTotalsRow } from '@/ui/components/LedgerPeriodTotalsRow';
 import { LedgerScrollToTop } from '@/ui/components/LedgerScrollToTop';
@@ -221,7 +221,7 @@ export default function AccountLedgerMonthsHubScreen() {
       </View>
       {hasTransactions ? (
         <>
-          <View style={styles.hubControlsRow}>
+          <View style={styles.hubControls}>
             {fyLabel ? (
               <View style={styles.fyBar}>
                 {canPrevFy ? (
@@ -273,12 +273,9 @@ export default function AccountLedgerMonthsHubScreen() {
                   <View style={styles.fyStep} pointerEvents="none" />
                 )}
               </View>
-            ) : (
-              <View style={styles.fyBarSpacer} />
-            )}
-            <HeaderIconButton
-              icon="time-outline"
-              accessibilityLabel="Show recent transactions"
+            ) : null}
+            <DashedFieldButton
+              label="Recent Transactions"
               onPress={openRecent}
             />
           </View>
@@ -399,16 +396,13 @@ const styles = StyleSheet.create({
     minWidth: 0,
     alignItems: 'center',
   },
-  hubControlsRow: {
+  hubControls: {
     alignSelf: 'stretch',
-    flexDirection: 'row',
-    alignItems: 'center',
     gap: space[8],
     marginBottom: space[12],
   },
   fyBar: {
-    flex: 1,
-    minWidth: 0,
+    alignSelf: 'stretch',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -420,7 +414,6 @@ const styles = StyleSheet.create({
     borderColor: colors.strokeStrong,
     backgroundColor: colors.surface,
   },
-  fyBarSpacer: { flex: 1, minWidth: 0 },
   fyStep: {
     width: space[36],
     height: space[36],

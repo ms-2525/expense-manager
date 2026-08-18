@@ -61,7 +61,7 @@ export type UseTransactionFormMastersOptions = {
   linkedToId?: string;
   /**
    * When false, skip SQLite work (keep JS free during enter animation).
-   * Default true. New/edit pass enter-ready so masters load after the sheet settles.
+   * Default true. Sheet tools pass enter-ready so masters load after the slide settles.
    */
   enabled?: boolean;
 };

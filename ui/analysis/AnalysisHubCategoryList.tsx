@@ -3,6 +3,7 @@
  * Newest-period amounts, largest → smallest; tap expands subcats.
  */
 
+import { Ionicons } from '@expo/vector-icons';
 import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -16,7 +17,7 @@ import { AppPressable } from '@/ui/components/AppPressable';
 import { DashedFieldButton } from '@/ui/components/DashedFieldButton';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { MoneyText } from '@/ui/components/MoneyText';
-import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
+import { colors, fonts, fontSize, iconSize, space } from '@/ui/theme/tokens';
 
 import { analysisPanelStyles } from './analysisPanelStyles';
 
@@ -204,9 +205,16 @@ export function AnalysisHubCategoryList({
                     style={styles.amt}
                   />
                 )}
-                <Text style={styles.caret}>
-                  {hasSubs ? (open ? '▾' : '▸') : ' '}
-                </Text>
+                {hasSubs ? (
+                  <Ionicons
+                    name={open ? 'chevron-down' : 'chevron-forward'}
+                    size={iconSize.chevron}
+                    color={colors.textMuted}
+                    style={styles.caret}
+                  />
+                ) : (
+                  <View style={styles.caretSpacer} />
+                )}
               </AppPressable>
               {open
                 ? cat.subs.map((sub) => {
@@ -296,11 +304,11 @@ const styles = StyleSheet.create({
   },
   amt: { maxWidth: 100 },
   caret: {
-    width: 14,
-    fontFamily: fonts.bold,
-    fontSize: fontSize.sm,
-    color: colors.textMuted,
+    width: iconSize.chevron,
     textAlign: 'center',
+  },
+  caretSpacer: {
+    width: iconSize.chevron,
   },
   subRow: {
     flexDirection: 'row',

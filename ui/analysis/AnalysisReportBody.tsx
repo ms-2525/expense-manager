@@ -174,7 +174,7 @@ export function AnalysisReportBody({
           amountDisplayFormat={data.amountDisplayFormat}
           dateDisplayFormat={data.dateDisplayFormat}
           periodLabel={period0.label}
-          periodRange={`${data.window.periods[data.window.periods.length - 1]?.startIso ?? period0.startIso} – ${period0.endIso}`}
+          periodRange={analysis.windowRangeLabel}
           accountFilterId={state.accountId}
           onPressTransfer={(line: AnalysisLine) =>
             onOpenTransaction(line.transactionId)

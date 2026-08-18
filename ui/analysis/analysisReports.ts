@@ -67,7 +67,7 @@ export const ANALYSIS_REPORTS: readonly AnalysisReportDef[] = [
     id: 'cashflow',
     icon: '📅',
     title: 'Cash-flow calendar',
-    desc: 'Monthly · E / I / T per day',
+    desc: 'Monthly · Type vs Cash flow',
     // Grid is full cash-flow (all types); Type chip would not filter — hide it.
     showFlow: false,
     showInHubGallery: true,

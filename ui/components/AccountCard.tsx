@@ -346,18 +346,6 @@ function StatCell({
   );
 }
 
-/** @deprecated Use formatAccountTypeLabel — types are free-text names now. */
-export const TYPE_LABELS: Record<string, string> = {
-  Bank: 'Bank',
-  'Credit card': 'Credit card',
-  Cash: 'Cash',
-  Wallet: 'Wallet',
-  bank: 'Bank',
-  credit_card: 'Credit card',
-  cash: 'Cash',
-  wallet: 'Wallet',
-};
-
 /** Name was 18; +15% ≈ 21. */
 const NAME_SIZE = 21;
 const NAME_LINE = 28;

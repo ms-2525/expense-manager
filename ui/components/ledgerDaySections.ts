@@ -28,14 +28,24 @@ export type LedgerDaySection<T extends LedgerDaySectionLine> = {
    * Rendered as center text above the day header on the first day of the group.
    */
   groupLabel?: string;
+  /** Signed total for the group-title polarity pill. Set with `groupLabel`. */
+  groupAmountMinor?: number;
+};
+
+export type LedgerDayLineGroup<T extends LedgerDaySectionLine> = {
+  key: string;
+  title: string;
+  lines: T[];
+  /** Signed group total shown next to the title in a polarity pill. */
+  totalMinor?: number;
 };
 
 /**
  * Day sections for several named groups (order preserved).
- * First day section of each non-empty group gets `groupLabel`.
+ * First day section of each non-empty group gets `groupLabel` (+ amount).
  */
 export function buildGroupedDaySections<T extends LedgerDaySectionLine>(
-  groups: readonly { key: string; title: string; lines: T[] }[],
+  groups: readonly LedgerDayLineGroup<T>[],
   dayTotals: Map<string, LedgerPeriodTotals>,
   dateDisplayFormat: DateDisplayFormat,
 ): LedgerDaySection<T>[] {
@@ -49,6 +59,7 @@ export function buildGroupedDaySections<T extends LedgerDaySectionLine>(
         ...day,
         key: `${g.key}:${day.key}`,
         groupLabel: i === 0 ? g.title : undefined,
+        groupAmountMinor: i === 0 ? g.totalMinor : undefined,
       });
     }
   }

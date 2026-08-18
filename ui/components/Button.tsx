@@ -36,6 +36,11 @@ type ButtonProps = Omit<PressableProps, 'children' | 'style'> & {
   loading?: boolean;
   /** Half-height CTA (24px) for dense inline rows e.g. SMS inbox footer. */
   compact?: boolean;
+  /**
+   * Solid fill + white bold label (same chrome as `primary`).
+   * Popup confirms use this: green go-forward, red destructive.
+   */
+  filled?: boolean;
   /** Width / margin only. Height is set by `compact` or default. */
   style?: StyleProp<ViewStyle>;
 };
@@ -57,27 +62,34 @@ export function Button({
   loading = false,
   disabled,
   compact = false,
+  filled = false,
   style,
   ...rest
 }: ButtonProps) {
   const isDisabled = disabled || loading;
+  const isFilledDanger = filled && variant === 'danger';
+  const isFilledSuccess = filled && variant === 'success';
+  const isFilledSemantic = isFilledDanger || isFilledSuccess;
 
   const spinnerColor =
-    variant === 'success'
-      ? colors.btnSuccessLabel
-      : variant === 'danger'
-        ? colors.btnDangerLabel
-        : variant === 'warning'
-          ? colors.btnWarningLabel
-          : variant === 'light' || variant === 'primary'
-            ? '#ffffff'
-            : colors.primaryBright;
+    isFilledSemantic
+      ? '#ffffff'
+      : variant === 'success'
+        ? colors.btnSuccessLabel
+        : variant === 'danger'
+          ? colors.btnDangerLabel
+          : variant === 'warning'
+            ? colors.btnWarningLabel
+            : variant === 'light' || variant === 'primary'
+              ? '#ffffff'
+              : colors.primaryBright;
 
   const isSoftSemantic =
-    variant === 'success' ||
-    variant === 'warning' ||
-    variant === 'danger' ||
-    variant === 'light';
+    !isFilledSemantic &&
+    (variant === 'success' ||
+      variant === 'warning' ||
+      variant === 'danger' ||
+      variant === 'light');
 
   return (
     <AppPressable
@@ -109,9 +121,11 @@ export function Button({
           variant === 'secondary' && styles.pillSecondary,
           variant === 'ghost' && styles.pillGhost,
           variant === 'light' && styles.pillLight,
-          variant === 'success' && styles.pillSuccess,
+          variant === 'success' &&
+            (isFilledSuccess ? styles.pillSuccessFilled : styles.pillSuccess),
           variant === 'warning' && styles.pillWarning,
-          variant === 'danger' && styles.pillDanger,
+          variant === 'danger' &&
+            (isFilledDanger ? styles.pillDangerFilled : styles.pillDanger),
         ]}
       >
         {loading ? (
@@ -125,12 +139,16 @@ export function Button({
               variant === 'secondary' && styles.labelSecondary,
               variant === 'primary' && styles.labelOnSolid,
               variant === 'light' && styles.labelLight,
-              variant === 'success' && styles.labelSuccess,
+              variant === 'success' &&
+                (isFilledSuccess ? styles.labelOnSolid : styles.labelSuccess),
               variant === 'warning' && styles.labelWarning,
-              variant === 'danger' && styles.labelDanger,
+              variant === 'danger' &&
+                (isFilledDanger ? styles.labelOnSolid : styles.labelDanger),
               isSoftSemantic && styles.labelSemantic,
             ]}
             numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.75}
           >
             {label}
           </Text>
@@ -197,6 +215,12 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: colors.btnSuccessBorder,
   },
+  /** Constructive popup confirm — solid fill + white label, same chrome as primary. */
+  pillSuccessFilled: {
+    backgroundColor: colors.accentGreen,
+    borderWidth: 1.5,
+    borderColor: colors.accentGreen,
+  },
   /** Cancel — muted amber well. */
   pillWarning: {
     backgroundColor: colors.btnWarningBg,
@@ -208,6 +232,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.btnDangerBg,
     borderWidth: 1.5,
     borderColor: colors.btnDangerBorder,
+  },
+  /** Discard — solid fill + white label, same chrome as primary. */
+  pillDangerFilled: {
+    backgroundColor: colors.accentRed,
+    borderWidth: 1.5,
+    borderColor: colors.accentRed,
   },
   disabled: {
     opacity: 0.45,

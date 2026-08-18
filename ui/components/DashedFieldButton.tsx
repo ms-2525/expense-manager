@@ -1,6 +1,7 @@
 /**
  * Full-width dashed field — Analysis “View all categories”,
- * Archive Show/Hide, Load next N. Do not fork another dashed outline.
+ * Archive Show/Hide, Load next N, months-hub Recent Transactions.
+ * Do not fork another dashed outline.
  */
 
 import {

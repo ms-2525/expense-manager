@@ -1,4 +1,8 @@
-import { buildAnalysisWindow, buildCustomAnalysisWindow } from '../periods';
+import {
+  buildAnalysisWindow,
+  buildCustomAnalysisWindow,
+  formatAnalysisWindowRange,
+} from '../periods';
 import {
   buildCategoryMatrix,
   buildCompareRows,
@@ -280,6 +284,19 @@ describe('buildCustomAnalysisWindow', () => {
     });
     expect(window.periods[0]!.startIso).toBe('2026-08-01');
     expect(window.periods[0]!.endIso).toBe('2026-08-10');
+    expect(window.periods[0]!.range).toContain(' to ');
+    expect(window.periods[0]!.range).not.toContain(' – ');
+  });
+
+  it('keeps a single-day custom range as one date (no to)', () => {
+    const window = buildCustomAnalysisWindow(
+      '2026-08-01',
+      '2026-08-01',
+      'month',
+    );
+    expect(window.periods[0]!.range).not.toContain(' to ');
+    expect(window.periods[0]!.startIso).toBe('2026-08-01');
+    expect(window.periods[0]!.endIso).toBe('2026-08-01');
   });
 
   it('rejects spans over 360 days via assertCustomRange', () => {
@@ -337,6 +354,27 @@ describe('buildAnalysisWindow', () => {
   it('produces 4 periods for Year grain', () => {
     const window = buildAnalysisWindow('year');
     expect(window.periods.length).toBe(4);
+  });
+
+  it('joins multi-day range strings with to, not an en-dash', () => {
+    for (const grain of ['week', 'month', 'quarter', 'year'] as const) {
+      const range = buildAnalysisWindow(grain, 4, 1).periods[0]!.range;
+      expect(range).toContain(' to ');
+      expect(range).not.toContain(' – ');
+    }
+  });
+
+  it('keeps a single-day grain range as one date (no to)', () => {
+    const range = buildAnalysisWindow('day', 4, 1).periods[0]!.range;
+    expect(range).not.toContain(' to ');
+    expect(range).not.toContain(' – ');
+  });
+
+  it('joins the window navigator with to', () => {
+    const window = buildAnalysisWindow('month', 4, 4);
+    const label = formatAnalysisWindowRange(window);
+    expect(label).toContain(' to ');
+    expect(label).not.toContain('→');
   });
 });
 

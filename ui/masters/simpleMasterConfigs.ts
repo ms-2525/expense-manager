@@ -91,9 +91,6 @@ export function createTagsManageConfig(
   };
 }
 
-/** @deprecated Prefer createTagsManageConfig() — Global default. */
-export const tagsManageConfig = createTagsManageConfig();
-
 export function createPayeesManageConfig(
   accountId?: string | null,
 ): SimpleMasterManageConfig<Payee> {
@@ -132,8 +129,6 @@ export function createPayeesManageConfig(
     countImpact: countTransactionsUsingPayee,
   };
 }
-
-export const payeesManageConfig = createPayeesManageConfig();
 
 export function createPaymentModesManageConfig(
   accountId?: string | null,
@@ -178,8 +173,6 @@ export function createPaymentModesManageConfig(
     countImpact: countTransactionsUsingPaymentMode,
   };
 }
-
-export const paymentModesManageConfig = createPaymentModesManageConfig();
 
 export function createCashbackRatesManageConfig(
   accountId?: string | null,
@@ -232,5 +225,3 @@ export function createCashbackRatesManageConfig(
     countImpact: countTransactionsUsingCashbackRate,
   };
 }
-
-export const cashbackRatesManageConfig = createCashbackRatesManageConfig();

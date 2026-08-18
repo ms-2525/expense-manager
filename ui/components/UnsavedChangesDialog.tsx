@@ -23,7 +23,6 @@ export function UnsavedChangesDialog({
       message="You have unsaved changes. Discard them and leave, or keep editing?"
       cancelLabel="Keep editing"
       confirmLabel="Discard"
-      cancelVariant="primary"
       confirmDestructive
       onCancel={onKeepEditing}
       onConfirm={onDiscard}

@@ -41,7 +41,7 @@ export function clampAnalysisPeriodCount(n: number): number {
 export type AnalysisPeriod = {
   /** Short label (e.g. "2 Aug", "Jul", "Q1 FY26") */
   label: string;
-  /** Human range label (e.g. "28 Jul – 3 Aug", "1 – 31 Aug") */
+  /** Human range label (e.g. "28 Jul to 3 Aug", "1 to 31 Aug") */
   range: string;
   /** Inclusive start ISO */
   startIso: string;
@@ -201,7 +201,7 @@ function buildCustomPeriod(startIso: string, endIso: string): AnalysisPeriod {
   }
   return {
     label: `${format(start, 'd MMM')}–${format(end, 'd MMM')}`,
-    range: `${format(start, 'd MMM yyyy')} – ${format(end, 'd MMM yyyy')}`,
+    range: `${format(start, 'd MMM yyyy')} to ${format(end, 'd MMM yyyy')}`,
     startIso,
     endIso,
   };
@@ -231,7 +231,7 @@ function buildPeriod(grain: AnalysisGrain, offsetFromNow: number, fyMonth: numbe
           offsetFromNow === 0
             ? 'This week'
             : `${format(start, 'd MMM')}–${format(end, 'd MMM')}`,
-        range: `${format(start, 'd MMM')} – ${format(end, 'd MMM yyyy')}`,
+        range: `${format(start, 'd MMM')} to ${format(end, 'd MMM yyyy')}`,
         startIso: localDateToIso(start),
         endIso: localDateToIso(end),
       };
@@ -243,7 +243,7 @@ function buildPeriod(grain: AnalysisGrain, offsetFromNow: number, fyMonth: numbe
       return {
         // Include year so history is unambiguous when sliding the window.
         label: format(start, 'MMM yy'),
-        range: `${format(start, 'd MMM')} – ${format(end, 'd MMM yyyy')}`,
+        range: `${format(start, 'd MMM')} to ${format(end, 'd MMM yyyy')}`,
         startIso: localDateToIso(start),
         endIso: localDateToIso(end),
       };
@@ -252,7 +252,7 @@ function buildPeriod(grain: AnalysisGrain, offsetFromNow: number, fyMonth: numbe
       const r = quarterRangeForOffset(fyMonth, -offsetFromNow);
       return {
         label: r.label,
-        range: `${format(r.start, 'MMM yy')} – ${format(r.end, 'MMM yy')}`,
+        range: `${format(r.start, 'MMM yy')} to ${format(r.end, 'MMM yy')}`,
         startIso: localDateToIso(r.start),
         endIso: localDateToIso(r.end),
       };
@@ -269,7 +269,7 @@ function buildPeriod(grain: AnalysisGrain, offsetFromNow: number, fyMonth: numbe
 
       return {
         label: `FY${String(targetFyYear).slice(2)}`,
-        range: `${format(start, 'MMM yy')} – ${format(end, 'MMM yy')}`,
+        range: `${format(start, 'MMM yy')} to ${format(end, 'MMM yy')}`,
         startIso: localDateToIso(start),
         endIso: localDateToIso(end),
       };
@@ -281,13 +281,13 @@ function buildPeriod(grain: AnalysisGrain, offsetFromNow: number, fyMonth: numbe
   }
 }
 
-/** Human label for the window navigator (newest → oldest range). */
+/** Human label for the window navigator (oldest to newest). */
 export function formatAnalysisWindowRange(window: AnalysisWindow): string {
   const newest = window.periods[0];
   const oldest = window.periods[window.periods.length - 1];
   if (!newest) return '';
   if (!oldest || oldest === newest) return newest.range;
-  return `${oldest.label} → ${newest.label}`;
+  return `${oldest.label} to ${newest.label}`;
 }
 
 export function formatGrainLabel(grain: AnalysisGrain): string {
