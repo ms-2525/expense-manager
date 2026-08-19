@@ -1,5 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 
+import { screenConfirmPaint } from '@/ui/components/dialogActionPaint';
 import { SmsHelperAction } from '@/ui/sms/SmsHelperAction';
 import {
   smsHardRefreshAccessibilityLabel,
@@ -41,6 +42,7 @@ export function SmsRescanButtons({
       <SmsHelperAction
         size="block"
         disabled={disabled}
+        {...screenConfirmPaint(false)}
         label={scanning ? busyLabel : smsSoftRefreshLabel}
         accessibilityLabel={smsSoftRefreshAccessibilityLabel}
         onPress={onSoftPress}
@@ -48,6 +50,7 @@ export function SmsRescanButtons({
       <SmsHelperAction
         size="block"
         disabled={disabled}
+        {...screenConfirmPaint(true)}
         label={scanning ? busyLabel : smsHardRefreshLabel}
         accessibilityLabel={smsHardRefreshAccessibilityLabel}
         onPress={onHardPress}

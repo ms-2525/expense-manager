@@ -5,7 +5,7 @@
 **Canonical tokens:** `ui/theme/tokens.ts` (mirrored in Tailwind).  
 **Canonical components:** `ui/components/*`, `ui/masters/*`, plus feature folders `ui/sms/*`, `ui/recurring/*`, `ui/analysis/*`, `ui/cards/*`, `ui/attachments/*`, `ui/accounts/*`.  
 **Inventory of screens / behaviour:** `docs/IMPLEMENTATION.md` (what exists; not a second design system).  
-**Last synced from code:** **2026-08-18** (popup buttons: stay blue / go green / destroy red; stacked full-width)
+**Last synced from code:** **2026-08-19** (button colour = action; popups solid fill, screens soft wells)
 
 ---
 
@@ -220,7 +220,7 @@ Add-transaction amount hero is `fontSize['4xl']` (24). Calculator result is `fon
 | Extra bottom | `layout.extraBottomPadding` = **5** above gesture (plus safe area math in tab bar / form footer) |
 | Header title gap | `layout.headerTitleSideGap` = **5** |
 | Field height | **52** (`space[52]`) |
-| Button height | **48** (`BUTTON_HEIGHT`). `Button` `compact` = 24 (`COMPACT_BUTTON_HEIGHT`) — SMS inbox row actions. Soft/Hard refresh uses `SmsHelperAction` (shorter wrapping tile), not that half-height |
+| Button height | **48** (`BUTTON_HEIGHT`). `Button` `compact` = 24 (`COMPACT_BUTTON_HEIGHT`) — SMS inbox + catch-up row actions. Soft/Hard refresh uses `SmsHelperAction` (2-line wrapping tile), not that half-height |
 | Form footer dock | **58** (`FORM_FOOTER_DOCK_HEIGHT`) |
 | Floating tab bar | **50** outer (`FLOATING_TAB_BAR_HEIGHT`); face **48** + 1.5 rim |
 | Field affordance well | width **42** |
@@ -263,17 +263,33 @@ Bleed lists (`LedgerDaySectionList` `bleedHorizontal`) use **negative** 12px so 
 
 ### 6.1 `Button` variants
 
-| Variant | Look | Typical use |
-|---------|------|-------------|
-| `primary` | Solid `#1c6cff` + white label | Main CTA; popup **stay / dismiss** (Keep editing, Not now, Cancel, OK) |
-| `success` | Soft green well + green label | Form Save; SMS Add |
-| `success` + `filled` | Solid `accentGreen` + white label | Popup **go-forward** (Share zip, Restore, Accept all, Yes, Soft refresh) |
-| `warning` | Soft amber well + amber label | Form Cancel, **Dismiss**, Soft/Hard refresh companion |
-| `danger` | Soft rose well + rose label | Form Delete, Clear learnings |
-| `danger` + `filled` | Solid `accentRed` + white label | Popup **destructive** (Discard, Delete, Replace, Wipe, Hard refresh) |
-| `secondary` / `ghost` / `light` | Outline / transparent / white label | Lower emphasis |
+Colour matches the **action**. Two chromes, same meaning (`dialogActionPaint.ts`):
 
-Height always **48** except `Button` `compact` (SMS inbox row) and `SmsHelperAction` (Soft/Hard refresh). Never size a colored pill with bare `flex:1` on Pressable (Android Yoga collapse).
+| Chrome | Helper | Look |
+|--------|--------|------|
+| **Popup** | `dialogConfirmPaint` | Solid fill + white label |
+| **Screen** | `screenConfirmPaint` | Soft well + hue label (same as form Save / Delete) |
+
+Stay / dismiss on a popup is always `primary` (`DIALOG_DISMISS_VARIANT`). Screen **Cancel / Dismiss** stay `warning` (amber) — reversible, not a confirm.
+
+| Variant | Look | As-built use |
+|---------|------|----------------|
+| `primary` | Solid `#1c6cff` + white label | Main CTA (Choose file, Create & share, Export, Done, EmptyState, Try again, Turn on PIN, Continue). Popup **stay / dismiss** (Keep editing, Not now, Cancel, OK) |
+| `success` | Soft green well + green label | Screen **go** — Save, Apply, Accept / Accept all, Add transaction, Grant permission, Confirm import, Relearn, Soft refresh |
+| `success` + `filled` | Solid `accentGreen` + white label | Popup **go** — Share zip, Restore, Accept all, Yes, Soft refresh, Relearn |
+| `warning` | Soft amber well + amber label | Form / sheet **Cancel**, SMS **Dismiss**, Open settings, catch-up row Cancel, PIN keypad Cancel |
+| `danger` | Soft rose well + rose label | Screen **destroy** — Form Delete, Clear learnings, Turn off PIN, Time **Clear**, **Replace all data**, catch-up **Cancel all**, Hard refresh |
+| `danger` + `filled` | Solid `accentRed` + white label | Popup **destroy** — Discard, Delete, Replace, Wipe, Clear, Cancel all, Skip, Hard refresh |
+| `secondary` / `ghost` / `light` | Outline / transparent / white label | Wizard Cancel / Back, Edit, Change PIN, Date **Today** (`light`) |
+
+**Not the `Button` component (do not restyle them as filled popups):**
+
+- `FormFooter` — segmented Cancel (amber) · Delete (rose) · Save (green) soft wells.
+- `SmsHelperAction` — 2-line Soft / Hard tiles; same success / danger wells as `screenConfirmPaint`.
+- `HeaderIconButton` `warning` — amber ring for SMS **Dismiss all**. `alert` is purple attention, not destroy.
+- `EmptyState` / `LoadErrorState` CTAs — always `primary`.
+
+Height always **48** except `Button` `compact` (SMS inbox + catch-up rows) and `SmsHelperAction` (Soft/Hard). Never size a colored pill with bare `flex:1` on Pressable (Android Yoga collapse).
 
 ### 6.2 Full-screen form footer (`FormFooter` / `formFooterStyles`)
 
@@ -382,7 +398,7 @@ Amber well under hubs (Backup & Restore): `btnWarningBg`-class background + `btn
 | Backup & Restore | `/settings/backup-restore` | SettingsGroup + rows (Excel Export and Import, Full Backup and Restore, Attachments) + soft note. After Create & share of a `.embackup`, if receipt files exist, a WarningDialog offers the attachments zip (Not now / Share attachments zip). After Restore **success**, the result screen uses the income (green) `moneyFlow` wash + green title. After Restore **commit fail**, the expense (red) wash + red title (“Restore failed” / ledger unchanged / Try again). If the backup has attachment records, a WarningDialog offers zip restore (Not now / Choose attachments zip). |
 | Excel | `/settings/excel` | Intro copy + **action cards** (`GradientSurface` custom) + headerRight template. Import success = green wash; validation errors + commit fail = red wash. |
 | Recurring | `/settings/recurring` | Manage-list style + Intelligence accent + **All / Active / Paused** `FilterChipStrip`. Weekly (multiple days) weekday pills = `WeekdayMaskPills` (one equal-width row, Mon–Sun). Not a master — no type-to-find search. |
-| SMS Helper | `/settings/sms-helper` | Keyword sections / chips (`ui/sms/*`). Expense/income chips use `moneyFlow` + money polarity. Grant / Open / Relearn / Clear = 48px `Button`. Soft/Hard refresh stay compact (`SmsHelperAction`). Inbox empty uses shared `EmptyState` (**Scan inbox** / **Open settings**). |
+| SMS Helper | `/settings/sms-helper` | Keyword sections / chips (`ui/sms/*`). Expense/income chips use `moneyFlow` + money polarity. Grant (success) / Open (warning) / Relearn (success) / Clear (danger) = 48px `Button`. Soft (success) / Hard (danger) stay compact `SmsHelperAction` wells. Inbox empty uses shared `EmptyState` (**Scan inbox** / **Open settings**). |
 | Account types | `/settings/account-types` | Manage list + **Group accounts by type** toggle. Android header **bell** = card payment reminder. |
 | App PIN | `/settings/app-pin` | Create / change / turn off / Forgot wipe. Lock is a full-screen overlay, not a Settings tile body. |
 
@@ -505,7 +521,7 @@ Tap a posted row → **view-only** first. Delete lives on the **Edit** footer on
 |---------|----------------|
 | Colors, type, space, accents, switch, gradients | `ui/theme/tokens.ts` |
 | Field chrome | `ui/components/fieldStyles.ts` |
-| Buttons | `ui/components/Button.tsx`, `AppPressable.tsx` |
+| Buttons | `ui/components/Button.tsx`, `AppPressable.tsx`, `dialogActionPaint.ts` |
 | Form footer dock | `ui/components/formFooterStyles.tsx` |
 | Settings rows | `ui/components/SettingsList.tsx` |
 | Screen shell | `ui/components/Screen.tsx` |

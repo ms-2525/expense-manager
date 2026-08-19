@@ -145,7 +145,7 @@ Do **not** put dialog visibility or draft field text in the URL.
 | `LoadingSpinner` / `LoadingCenter` | `ui/components/LoadingSpinner.tsx` | First-load / full-screen wait — always **large** + `colors.primary`. Tabs, forms, SMS Helper, ledger, Settings lists. Do **not** use inside `Button`, `FormFooter`, photo decode, or list “load more”. |
 | `FormFooter` | `ui/components/formFooterStyles.tsx` | Form Cancel / Delete / Save shelf. Dock corners are `radii.card` (same 18 as cards). |
 | `WarningDialog` | `ui/components/WarningDialog.tsx` | Confirm / notice — **not** `Alert.alert`. Actions stack full-width. Colour = action via `dialogActionPaint`: stay/dismiss **primary**, go-forward **success+filled**, destructive **danger+filled**. |
-| `dialogActionPaint` | `ui/components/dialogActionPaint.ts` | One popup colour rule. SMS refresh chooser Soft/Hard uses the same helper. Do not hand-pick Button variants on a new confirm. |
+| `dialogActionPaint` | `ui/components/dialogActionPaint.ts` | One colour rule, two chromes: popup `dialogConfirmPaint` (solid fill) + screen `screenConfirmPaint` (soft well). Stay/dismiss on popups is primary. SMS Soft/Hard (chooser + Helper tiles) and Restore **Replace all data** use it. Do not hand-pick go/destroy hues. |
 | `UnsavedChangesDialog` | `ui/components/UnsavedChangesDialog.tsx` | Dirty leave (Keep editing / Discard) — Transaction, Account, notes, masters, **recurring template**. Footer **Cancel** uses the same dialog as Back (`requestLeave`). Same paint rule as every other popup. Do not fork. |
 | `CatchUpBatchConfirmDialog` | `ui/recurring/CatchUpBatchConfirmDialog.tsx` | Catch-up Accept all / Cancel all — WarningDialog + Keep + count/impact. Do not fire those writes without this. Row Cancel uses `catchUpRowCancelCopy` + the same WarningDialog (Keep / Skip). SMS inbox uses **Dismiss** (not Cancel) — different word, reversible on Hard refresh. |
 | `CenteredOverlay` + OverlayHost | `ui/components/CenteredOverlay.tsx`, `ui/overlay/OverlayHost.tsx` | Modals/sheets; never nest `Modal` under keyboard scroll |
@@ -425,6 +425,12 @@ Tracked plan: `docs/superpowers/plans/2026-08-09-clean-maintainable-fixes.md`. L
 ## 7. AI MODIFICATION LOG
 
 > Record **ONLY significant changes** that future AI sessions need to know.
+
+### 2026-08-19 — Screen buttons use the same go / destroy hues as popups
+
+- **Changed:** `screenConfirmPaint` sits next to `dialogConfirmPaint` (same success/danger, no solid fill). **Replace all data**, catch-up **Cancel all**, **Relearn**, SMS Helper Soft/Hard tiles now match the action. Form footer + sheet Cancel/Dismiss stay amber wells. `docs/UI.md` §6.1 rewritten from the Button inventory in code.
+- **Reason:** Owner: check other buttons, not only popups; UI.md can lag the code.
+- **Impact:** New go/destroy screen CTAs use `screenConfirmPaint`. Do not paint a wipe/skip/clear as `primary`. Do not fill form footers or wizard Cancel/Back.
 
 ### 2026-08-18 — Analysis chrome un-parked (official blue, to-glue, tokens)
 

@@ -1,6 +1,7 @@
 import {
   DIALOG_DISMISS_VARIANT,
   dialogConfirmPaint,
+  screenConfirmPaint,
 } from '@/ui/components/dialogActionPaint';
 
 describe('dialogActionPaint', () => {
@@ -20,5 +21,10 @@ describe('dialogActionPaint', () => {
       variant: 'danger',
       filled: true,
     });
+  });
+
+  it('paints screen go / destroy as the same hues without a solid fill', () => {
+    expect(screenConfirmPaint(false)).toEqual({ variant: 'success' });
+    expect(screenConfirmPaint(true)).toEqual({ variant: 'danger' });
   });
 });

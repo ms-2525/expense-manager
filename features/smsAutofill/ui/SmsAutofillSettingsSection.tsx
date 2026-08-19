@@ -29,6 +29,7 @@ import {
 } from '../storage/store';
 import { openAppDatabase } from '@/storage/local';
 import { Button } from '@/ui/components/Button';
+import { screenConfirmPaint } from '@/ui/components/dialogActionPaint';
 import { Toggle } from '@/ui/components/Toggle';
 import { WarningDialog } from '@/ui/components/WarningDialog';
 import { smsHelperText } from '@/ui/sms/smsHelperStyles';
@@ -206,7 +207,7 @@ export function SmsAutofillSettingsSection({ userId }: Props) {
           <View style={styles.actions}>
             <Button
               label="Relearn from SMS txs"
-              variant="primary"
+              {...screenConfirmPaint(false)}
               disabled={busy}
               onPress={() => setConfirmRelearn(true)}
               accessibilityLabel="Relearn from existing SMS transactions"
@@ -214,7 +215,7 @@ export function SmsAutofillSettingsSection({ userId }: Props) {
             />
             <Button
               label="Clear learnings"
-              variant="danger"
+              {...screenConfirmPaint(true)}
               disabled={busy}
               onPress={() => setConfirmClear(true)}
               accessibilityLabel="Clear autofill learnings"

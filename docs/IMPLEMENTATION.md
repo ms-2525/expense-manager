@@ -10,7 +10,7 @@
 | **Stack** | Expo ~57 (RN) · TypeScript · Expo Router · NativeWind · expo-sqlite · Manrope · Zod · date-fns |
 | **Data path today** | **Offline SQLite only** (Offline/Online picker **hidden**; first launch auto-selects Offline; onboarding code retained for later Online) |
 | **Schema** | `SCHEMA_VERSION = 27` (`storage/local/schema.ts`) — through v26: … v25 `categories.is_investment`; **v26** `user_profile.card_payment_reminder_*` (Android daily tray); **v27** `recurring_template_tags` (rule tags inherited by catch-up posts; CREATE IF NOT EXISTS, no wipe). Dev: wipe local DB for hard CHECK/DDL changes when CREATE is source of truth (see schema comments for which versions ALTER). |
-| **Last inventory** | 2026-08-17 (schema **27**; calendar Type KPI matrix is locked) |
+| **Last inventory** | 2026-08-19 (schema **27**; screen buttons share go/destroy hues with popups) |
 | **Related** | Requirements: `PRD/PRD.md` · **UI/UX theme:** [`docs/UI.md`](UI.md) · tokens: `ui/theme/tokens.ts` · Agent rules: [`AGENTS.md`](../AGENTS.md) · Maintainability: [`docs/AI-MAINTAINABILITY-AUDIT.md`](AI-MAINTAINABILITY-AUDIT.md) · Owner-facing tour: [`docs/Expense-Manager-User-Feature-Guide.docx`](Expense-Manager-User-Feature-Guide.docx) (plain extract [`_guide_extract.txt`](_guide_extract.txt); rebuild `python scripts/build-user-guide.py`) · Depth: §6.4 · Legacy pointer: `prototype/ui-screens/UI_DECISIONS.md` |
 | **PRD policy** | **`PRD/PRD.md` §0.1** — this file is the **only** as-built inventory; **must be updated** whenever user-visible behaviour ships. Feature is not done without that update. |
 
@@ -54,7 +54,7 @@ Legend: **Shipped** = usable in app · **Partial** = UI or domain only · **Stub
 | Amount calculator screen | **Shipped** | Tap any `AmountField` → full-screen calc (+ − × ÷, ±, tick/cross); domain-safe eval |
 | Transactions / transfers / ledger | **Shipped** | Offline CRUD; T-ids; per-account ledger (By month + Recent); dual-account transfers; `status=sms` + `sms_body` on SMS save |
 | SMS Helper (Android) | **Shipped** | `PRD/PRD.md` §29 — §5.20; three sync paths; live `expo-notifications`; inbox ↻ dialog; Settings header **OS permissions** popup (SMS read · Notifications · Battery unrestricted) |
-| SMS autofill (learn labels) | **Shipped** | Discardable `features/smsAutofill` — learns category/subcategory/payee from SMS-linked saves; Settings → SMS Helper toggles + **Relearn** / **Clear** as 48px `Button` (primary / danger); **included in full backup** (settings + observations). See feature README. |
+| SMS autofill (learn labels) | **Shipped** | Discardable `features/smsAutofill` — learns category/subcategory/payee from SMS-linked saves; Settings → SMS Helper toggles + **Relearn** / **Clear** as 48px `Button` (success / danger via `screenConfirmPaint`); **included in full backup** (settings + observations). See feature README. |
 | Recurring | **Shipped** | `domain/recurring` schedule + candidates; Settings → Intelligence → Recurring CRUD/pause/stop; catch-up full-screen **`/recurring-catch-up`** (Accept/Edit/Cancel, Accept all/Cancel all, Close=defer); posts `status=recurring` + template id; cursor never re-offers a posted/skipped date after Accept/Cancel in either order; freemium stub (ticket 12). No “from existing tx” in Phase A. |
 | Excel import/export | **Shipped** | Hub: Import transactions · **Import masters** · Export; import-only template (no Accounts / no export-only cols); Transactions import; masters create-missing; export §14.4.1 + Include masters (**Accounts** export-only + six masters). Categories masters include **Investment** Yes/No (income + Yes fails validation). **PRD:** §14. Name: **Expense Manager** only. |
 | Master Global/Account-wise scope | **Shipped** | Settings → **Master scope** (**five** toggles: categories & subcategories share one). Conversions clone/merge + re-point FKs (cashback no tx rewrite). **Option A:** Account-wise manage = tile → choose account → list; form resolves by §12.8 owner account; gears deep-link with `accountId` when known |
@@ -291,17 +291,19 @@ Examples: category name + “3 subcategories”; date format option **DD-MM-YYYY
 
 ### 4.2 Buttons (`Button`)
 
+Colour matches the action. Popups use solid fill (`dialogConfirmPaint`). Screen CTAs use the same hues as soft wells (`screenConfirmPaint`). Form footer Cancel / Save / Delete stay soft wells — not filled.
+
 | Variant | Meaning | Visual |
 |---------|---------|--------|
 | `primary` | Main CTA + popup stay / dismiss | Solid blue + white label |
-| `success` | Form Save | Soft green well + green label |
+| `success` | Screen go (Save, Accept, Apply, Relearn, Soft refresh) | Soft green well + green label |
 | `success` + `filled` | Popup go-forward | Solid green + white label |
-| `warning` | Form Cancel / dismiss | Soft amber well + amber label |
-| `danger` | Form Delete | Soft rose well + rose label |
+| `warning` | Form / sheet Cancel, SMS Dismiss | Soft amber well + amber label |
+| `danger` | Screen destroy (Delete, Clear, Replace all data, Cancel all, Hard refresh) | Soft rose well + rose label |
 | `danger` + `filled` | Popup destructive | Solid red + white label |
-| `secondary` / `ghost` | Lower emphasis | Outline / transparent |
+| `secondary` / `ghost` | Wizard Cancel / Back / Edit | Outline / transparent |
 
-Height locked to **48** (`BUTTON_HEIGHT`). Form fields remain **52** (`space[52]`). Labels stay on one line and shrink (`adjustsFontSizeToFit`) instead of clipping. Popup colour rule: `dialogActionPaint` (stay blue / go green / destroy red).
+Height locked to **48** (`BUTTON_HEIGHT`). Form fields remain **52** (`space[52]`). Labels stay on one line and shrink (`adjustsFontSizeToFit`) instead of clipping. Soft/Hard refresh on SMS Helper is `SmsHelperAction` (2-line tile, same success / danger wells).
 
 ### 4.3 WarningDialog + notices
 
@@ -1243,7 +1245,7 @@ Stack title: **Edit transaction**. Footer: Cancel · **Delete** · Save.
 | Global keywords | Expense, income, skip, currency, merchant, balance, exclude account numbers (`SmsKeywordSection`) |
 | Account keywords | Per-account chips (`SmsAccountKeywordEditor`) |
 | Date formats | Supported patterns info (`SmsDateFormatsSection`) |
-| Soft / Hard refresh | Compact `SmsHelperAction` (2-line labels). Grant / Open / Relearn / Clear use 48px `Button`. |
+| Soft / Hard refresh | Compact `SmsHelperAction` (2-line labels, success / danger wells via `screenConfirmPaint`). Grant / Open / Relearn / Clear use 48px `Button` (success / warning / success / danger). |
 
 **Amount parse** (`extractAmountMinor`): use the **first** currency chip in the SMS (`INR`, `₹`, `Rs`, …). Scan ±24 chars around **that helper only**. Pick the **closest** full number. Equal distance → prefer the amount **after** the helper (typical `INR 42,000.00`, not `A/c no. 0111074`). Later chips (Avl Bal / limit) are ignored. No window hit → largest number only if a currency marker exists somewhere.
 

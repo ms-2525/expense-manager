@@ -55,6 +55,7 @@ import { getUserProfile } from '@/storage/local/profile';
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import { HeaderBackButton } from '@/ui/components/AppHeader';
 import { Button } from '@/ui/components/Button';
+import { screenConfirmPaint } from '@/ui/components/dialogActionPaint';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import type { GlobalLedgerCardItem } from '@/ui/components/GlobalTransactionLedgerCard';
@@ -540,7 +541,7 @@ export default function RecurringCatchUpScreen() {
           <View style={styles.batchRow}>
             <Button
               label="Accept all"
-              variant="success"
+              {...screenConfirmPaint(false)}
               disabled={actionsLocked}
               loading={batchBusy && batchConfirm === 'accept'}
               onPress={() => openBatchConfirm('accept')}
@@ -548,7 +549,7 @@ export default function RecurringCatchUpScreen() {
             />
             <Button
               label="Cancel all"
-              variant="warning"
+              {...screenConfirmPaint(true)}
               disabled={actionsLocked}
               onPress={() => openBatchConfirm('cancel')}
               style={styles.batchBtn}

@@ -1,10 +1,14 @@
 /**
- * Popup button colour matches the action. One rule for every WarningDialog
- * (and the SMS refresh chooser Soft / Hard pair).
+ * Button colour matches the action. One meaning, two chromes:
  *
- * - Stay / dismiss → primary (solid blue) — Keep editing, Not now, Cancel, OK
- * - Constructive go → success + filled (solid green) — Share zip, Restore, Accept
- * - Destructive go → danger + filled (solid red) — Discard, Delete, Replace, Wipe
+ * - Popup (`dialogConfirmPaint`) — solid fill + white label
+ * - Screen (`screenConfirmPaint`) — soft well + hue label (same as form Save/Delete)
+ *
+ * Stay / dismiss on popups is `DIALOG_DISMISS_VARIANT` (primary).
+ * Screen Cancel / Dismiss stay `warning` (amber) — reversible, not a confirm.
+ *
+ * - Constructive go → success — Share zip, Restore, Accept, Relearn, Soft refresh
+ * - Destructive go → danger — Discard, Delete, Replace, Wipe, Clear, Cancel all, Hard refresh
  */
 
 export const DIALOG_DISMISS_VARIANT = 'primary' as const;
@@ -16,4 +20,12 @@ export function dialogConfirmPaint(destructive: boolean): {
   return destructive
     ? { variant: 'danger', filled: true }
     : { variant: 'success', filled: true };
+}
+
+/** Same go / destroy hues as the popup, without the solid fill. */
+export function screenConfirmPaint(destructive: boolean): {
+  variant: 'success' | 'danger';
+} {
+  const { variant } = dialogConfirmPaint(destructive);
+  return { variant };
 }
