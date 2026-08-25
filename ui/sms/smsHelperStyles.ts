@@ -85,23 +85,14 @@ export const smsHelperText = StyleSheet.create({
 
 /** Shared chrome used by permission actions + full rescan. */
 export const smsHelperChrome = StyleSheet.create({
-  actionRow: {
-    flexDirection: 'row',
-    alignItems: 'stretch',
-    gap: space[10],
-  },
-  actionHit: {
-    flex: 1,
-    minWidth: 0,
-  },
   actionPill: {
     minHeight: 40,
     paddingVertical: space[10],
     paddingHorizontal: space[12],
     borderRadius: radii.sm,
     borderWidth: 1.5,
-    borderColor: 'rgba(28, 108, 255, 0.45)',
-    backgroundColor: colors.primarySoft,
+    borderColor: colors.btnPrimaryBorder,
+    backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },

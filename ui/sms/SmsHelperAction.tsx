@@ -1,7 +1,7 @@
 /**
  * Compact 2-line tile for long Soft/Hard refresh labels.
  * Grant / Open / Relearn / Clear use the shared 48px `Button`.
- * Colour = `screenConfirmPaint` (soft success / danger wells).
+ * Colour = `confirmPaint` (same chip hues as Button).
  */
 
 import {
@@ -23,10 +23,8 @@ type SmsHelperActionProps = {
   label: string;
   onPress: () => void;
   disabled?: boolean;
-  /** Soft well — same hues as `Button` success / danger. */
+  /** Same hues as `Button` success / danger. */
   variant?: 'success' | 'danger';
-  /** When true, grows to fill a row (permission dual actions). */
-  grow?: boolean;
   /** Slightly taller full-width CTA (rescan). */
   size?: 'compact' | 'block';
   style?: StyleProp<ViewStyle>;
@@ -38,7 +36,6 @@ export function SmsHelperAction({
   onPress,
   disabled = false,
   variant,
-  grow = false,
   size = 'compact',
   style,
   accessibilityLabel,
@@ -51,7 +48,6 @@ export function SmsHelperAction({
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
-        grow && smsHelperChrome.actionHit,
         disabled && smsHelperChrome.actionPillDisabled,
         pressed && !disabled && smsHelperChrome.actionPillPressed,
         style,
@@ -91,11 +87,11 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   pillSuccess: {
-    backgroundColor: colors.btnSuccessBg,
+    backgroundColor: colors.surface,
     borderColor: colors.btnSuccessBorder,
   },
   pillDanger: {
-    backgroundColor: colors.btnDangerBg,
+    backgroundColor: colors.surface,
     borderColor: colors.btnDangerBorder,
   },
   labelSuccess: {

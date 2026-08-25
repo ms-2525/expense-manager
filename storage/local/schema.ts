@@ -2,6 +2,7 @@
  * Phase A SQLite DDL — column names match PRD §27 (shared with Supabase later).
  */
 
+import { getBudgetCreateStatements } from '@/features/budget/storage/tables';
 import { getSmsAutofillCreateStatements } from '@/features/smsAutofill/storage/tables';
 
 export const DATABASE_NAME = 'expense_manager.db';
@@ -42,8 +43,9 @@ export const DATABASE_NAME = 'expense_manager.db';
  * v25: categories.is_investment (expense categories only; reporting flag)
  * v26: user_profile card payment reminder prefs (Android daily tray)
  * v27: recurring_template_tags (rule tags inherited by catch-up posts)
+ * v28: budgets table (features/budget — discardable Wayfinder)
  */
-export const SCHEMA_VERSION = 27;
+export const SCHEMA_VERSION = 28;
 
 export const PHASE_A_TABLES = [
   'user_profile',
@@ -70,6 +72,7 @@ export const PHASE_A_TABLES = [
   'sms_fingerprint_state',
   'sms_autofill_settings',
   'sms_autofill_observations',
+  'budgets',
   'schema_migrations',
 ] as const;
 
@@ -550,5 +553,8 @@ export function getCreateStatements(): string[] {
 
     // Single source of truth: features/smsAutofill/storage/tables.ts
     ...getSmsAutofillCreateStatements(),
+
+    // Single source of truth: features/budget/storage/tables.ts
+    ...getBudgetCreateStatements(),
   ];
 }

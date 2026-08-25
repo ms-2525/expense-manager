@@ -3,29 +3,17 @@
  */
 
 import { useState } from 'react';
-import {
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { ScrollView, StyleSheet, Text } from 'react-native';
 
 import { pickAndImportAttachmentsZip } from '@/importExport/attachments';
 import { useAttachmentsZipImportConfirm } from '@/ui/attachments/useAttachmentsZipImportConfirm';
 import { useAttachmentsZipOverwriteConfirm } from '@/ui/attachments/useAttachmentsZipOverwriteConfirm';
 import { useDataMode } from '@/storage/mode/DataModeContext';
-import { AppPressable } from '@/ui/components/AppPressable';
+import { Button } from '@/ui/components/Button';
 import { FieldLabel } from '@/ui/components/FieldLabel';
 import { Screen } from '@/ui/components/Screen';
-import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
-import {
-  colors,
-  fonts,
-  fontSize,
-  radii,
-  space,
-} from '@/ui/theme/tokens';
+import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
 
 export default function AttachmentsRestoreScreen() {
   const { userId } = useDataMode();
@@ -64,19 +52,14 @@ export default function AttachmentsRestoreScreen() {
           many files will rematch. Files rematch by attachment id. If nothing
           matches, the whole import is rejected.
         </Text>
-        <AppPressable
-          accessibilityRole="button"
-          accessibilityLabel="Restore attachments"
+        <Button
+          label={busy ? 'Opening…' : 'Choose .zip'}
+          variant="primary"
+          loading={busy}
           disabled={busy}
           onPress={() => void handleRestore()}
-          style={[styles.btn, busy && styles.btnDisabled]}
-        >
-          {busy ? (
-            <LoadingSpinner />
-          ) : (
-            <Text style={styles.btnLabel}>Choose .zip</Text>
-          )}
-        </AppPressable>
+          accessibilityLabel="Restore attachments"
+        />
       </ScrollView>
       {importDialog}
       {overwriteDialog}
@@ -97,21 +80,5 @@ const styles = StyleSheet.create({
     fontSize: fontSize.sm,
     color: colors.textMuted,
     lineHeight: 20,
-  },
-  btn: {
-    marginTop: space[8],
-    minHeight: 48,
-    borderRadius: radii.md,
-    borderWidth: 1.5,
-    borderColor: colors.fieldBorder,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  btnDisabled: { opacity: 0.5 },
-  btnLabel: {
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.body,
-    color: colors.primary,
   },
 });

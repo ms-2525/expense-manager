@@ -76,9 +76,13 @@ import { useSoftRefreshLoading } from '@/ui/hooks/useSoftRefreshLoading';
 import { useEnterTransitionReady } from '@/ui/navigation/useEnterTransitionReady';
 import { publishTransactionLinkPick } from '@/ui/navigation/transactionLinkPick';
 import { parseSearchRouteAccountIds } from '@/ui/navigation/transactionSearchRoute';
-import { searchEmptyBody } from '@/ui/presentation/searchEmptyCopy';
+import {
+  searchEmptyBody,
+  searchResultCountLabel,
+} from '@/ui/presentation/searchEmptyCopy';
 import {
   buildActiveFilterChips,
+  categorySearchFlowGroup,
   removeActiveFilterChip,
   type ActiveFilterChip,
   type FilterChipOption,
@@ -311,7 +315,14 @@ export default function TransactionSearchScreen() {
           id: c.id,
           label: c.name,
           emoji: resolveMasterEmoji(c.icon),
+          flowGroup: categorySearchFlowGroup(c.kind, c.isInvestment),
         })),
+      );
+      const categoryFlowById = new Map(
+        categoryRows.map((c) => [
+          c.id,
+          categorySearchFlowGroup(c.kind, c.isInvestment),
+        ]),
       );
       setSubcategories(
         subRows.map((s) => ({
@@ -319,6 +330,7 @@ export default function TransactionSearchScreen() {
           label: s.name,
           emoji: resolveMasterEmoji(s.icon),
           categoryId: s.categoryId,
+          flowGroup: categoryFlowById.get(s.categoryId) ?? 'expense',
         })),
       );
       setPayees(
@@ -413,6 +425,11 @@ export default function TransactionSearchScreen() {
   );
 
   const filterBadge = countActiveFilterGroups(filters);
+  const hasQueryOrFilters = Boolean(query.trim() || filterBadge > 0);
+  const resultCountLabel = searchResultCountLabel({
+    matchCount: results.length,
+    hasQueryOrFilters,
+  });
 
   function onRemoveChip(chip: ActiveFilterChip) {
     setFilters((prev) => removeActiveFilterChip(prev, chip));
@@ -518,37 +535,41 @@ export default function TransactionSearchScreen() {
           />
         </View>
       ) : (
-        <LedgerDaySectionList
-          sections={sections}
-          keyExtractor={(item) => item.id}
-          bleedHorizontal
-          currencySymbol={currencySymbol}
-          amountDisplayFormat={amountDisplayFormat}
-          contentContainerStyle={styles.list}
-          ListEmptyComponent={
-            <LedgerDaySectionListEmpty>
-              <EmptyState
-                icon="search-outline"
-                title={
-                  query.trim() || filterBadge > 0
-                    ? 'No matches'
-                    : 'Search transactions'
-                }
-                body={searchEmptyBody({
-                  hasQueryOrFilters: Boolean(query.trim() || filterBadge > 0),
-                })}
+        <View style={styles.resultsWrap}>
+          <Text
+            style={styles.resultCount}
+            accessibilityRole="text"
+            accessibilityLabel={resultCountLabel}
+          >
+            {resultCountLabel}
+          </Text>
+          <LedgerDaySectionList
+            sections={sections}
+            keyExtractor={(item) => item.id}
+            bleedHorizontal
+            currencySymbol={currencySymbol}
+            amountDisplayFormat={amountDisplayFormat}
+            style={styles.listFlex}
+            contentContainerStyle={styles.list}
+            ListEmptyComponent={
+              <LedgerDaySectionListEmpty>
+                <EmptyState
+                  icon="search-outline"
+                  title={hasQueryOrFilters ? 'No matches' : 'Search transactions'}
+                  body={searchEmptyBody({ hasQueryOrFilters })}
+                />
+              </LedgerDaySectionListEmpty>
+            }
+            renderItem={({ item }) => (
+              <GlobalTransactionLedgerCard
+                item={item}
+                currencySymbol={currencySymbol}
+                amountDisplayFormat={amountDisplayFormat}
+                onPress={() => onSelectRow(item)}
               />
-            </LedgerDaySectionListEmpty>
-          }
-          renderItem={({ item }) => (
-            <GlobalTransactionLedgerCard
-              item={item}
-              currencySymbol={currencySymbol}
-              amountDisplayFormat={amountDisplayFormat}
-              onPress={() => onSelectRow(item)}
-            />
-          )}
-        />
+            )}
+          />
+        </View>
       )}
 
       <TransactionFilterSheet
@@ -606,6 +627,18 @@ const styles = StyleSheet.create({
     fontFamily: fonts.regular,
     fontSize: fontSize.xs,
     color: colors.textMuted,
+  },
+  resultsWrap: {
+    flex: 1,
+  },
+  resultCount: {
+    marginBottom: space[6],
+    fontFamily: fonts.medium,
+    fontSize: fontSize.xs,
+    color: colors.textMuted,
+  },
+  listFlex: {
+    flex: 1,
   },
   centered: {
     flex: 1,

@@ -49,11 +49,12 @@ export const colors = {
   successSoft: 'rgba(61, 222, 122, 0.12)',
   primarySoft: 'rgba(28, 108, 255, 0.18)',
   /**
-   * Semantic footer buttons (Cancel / Save / Delete) — soft wells + calm labels.
-   * Also the everyday warning / danger chrome (SMS caution, partial card date,
-   * restore banner). Do not invent gold, Material yellow, pastel chip text,
-   * or a second red (audit #21).
+   * Semantic action hues. `Button` chips (and FormFooter, which is three
+   * Buttons) use Border + Label on `surface` — never Bg as a solid fill.
+   * Caution strips still use the Bg wells.
+   * Do not invent gold, Material yellow, pastel chip text, or a second red.
    */
+  btnPrimaryBorder: 'rgba(28, 108, 255, 0.45)',
   btnSuccessBg: 'rgba(26, 120, 70, 0.28)',
   btnSuccessBorder: 'rgba(61, 180, 110, 0.38)',
   btnSuccessLabel: '#6bcf8e',

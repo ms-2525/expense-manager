@@ -1,27 +1,34 @@
 /**
- * FormFooter Cancel · Delete · Save must fire on deliberate taps.
- * Account edit (and all full-screen forms) rely on this dock.
+ * FormFooter Cancel · Delete · Save must fire on deliberate taps
+ * and paint as Button chips (not the old tinted dock).
  */
 
 import React from 'react';
 import renderer, { act } from 'react-test-renderer';
 
 import { FORM_ACTION_PRESS_PROPS } from '@/ui/components/AppPressable';
+import { Button } from '@/ui/components/Button';
 import { FormFooter } from '@/ui/components/formFooterStyles';
+import { colors } from '@/ui/theme/tokens';
 
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
 }));
 
-jest.mock('@expo/vector-icons', () => ({
-  Ionicons: 'Ionicons',
-}));
-
 const ACTION_LABELS = ['Cancel', 'Delete', 'Save'] as const;
 
+function flattenStyle(style: unknown): Record<string, unknown> {
+  if (Array.isArray(style)) {
+    return Object.assign({}, ...style.filter(Boolean).map(flattenStyle));
+  }
+  return style && typeof style === 'object'
+    ? (style as Record<string, unknown>)
+    : {};
+}
+
 /**
- * Outermost node per footer segment (AppPressable may nest a Pressable with
- * the same a11y props — pick the shallowest match per label).
+ * Outermost node per footer action (Button wraps AppPressable — pick the
+ * shallowest match per label).
  */
 function findSegmentByLabel(
   root: renderer.ReactTestInstance,
@@ -95,5 +102,82 @@ describe('FormFooter', () => {
       const btn = findSegmentByLabel(tree!.root, label);
       expect(btn.props.disabled).toBe(true);
     }
+  });
+
+  it('uses Settings chip variants and hides Delete when onDelete is omitted', () => {
+    let withDelete: renderer.ReactTestRenderer;
+    let withoutDelete: renderer.ReactTestRenderer;
+    act(() => {
+      withDelete = renderer.create(
+        <FormFooter
+          onCancel={() => {}}
+          onDelete={() => {}}
+          onSave={() => {}}
+        />,
+      );
+      withoutDelete = renderer.create(
+        <FormFooter onCancel={() => {}} onSave={() => {}} />,
+      );
+    });
+
+    const three = withDelete!.root.findAllByType(Button);
+    expect(three.map((b) => b.props.variant)).toEqual([
+      'secondary',
+      'danger',
+      'success',
+    ]);
+    expect(three.map((b) => b.props.label)).toEqual([
+      'Cancel',
+      'Delete',
+      'Save',
+    ]);
+
+    const two = withoutDelete!.root.findAllByType(Button);
+    expect(two.map((b) => b.props.variant)).toEqual(['secondary', 'success']);
+    expect(two.map((b) => b.props.label)).toEqual(['Cancel', 'Save']);
+  });
+
+  it('sizes each Button with width 100%, not flex (Yoga collapse hazard)', () => {
+    let tree: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(
+        <FormFooter
+          onCancel={() => {}}
+          onDelete={() => {}}
+          onSave={() => {}}
+        />,
+      );
+    });
+
+    const buttons = tree!.root.findAllByType(Button);
+    expect(buttons).toHaveLength(3);
+    for (const btn of buttons) {
+      const style = flattenStyle(btn.props.style);
+      expect(style.width).toBe('100%');
+      expect(style.flex).toBeUndefined();
+    }
+  });
+
+  it('does not paint the old amber / rose / green well fills', () => {
+    let tree: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(
+        <FormFooter
+          onCancel={() => {}}
+          onDelete={() => {}}
+          onSave={() => {}}
+        />,
+      );
+    });
+
+    const wellFills = tree!.root.findAll((node) => {
+      const bg = flattenStyle(node.props?.style).backgroundColor;
+      return (
+        bg === colors.btnSuccessBg ||
+        bg === colors.btnWarningBg ||
+        bg === colors.btnDangerBg
+      );
+    });
+    expect(wellFills).toHaveLength(0);
   });
 });

@@ -1,30 +1,18 @@
 import {
   DIALOG_DISMISS_VARIANT,
-  dialogConfirmPaint,
-  screenConfirmPaint,
+  confirmPaint,
 } from '@/ui/components/dialogActionPaint';
 
-describe('dialogActionPaint', () => {
+describe('confirmPaint', () => {
   it('paints stay / dismiss as primary blue', () => {
     expect(DIALOG_DISMISS_VARIANT).toBe('primary');
   });
 
-  it('paints constructive go as solid green', () => {
-    expect(dialogConfirmPaint(false)).toEqual({
-      variant: 'success',
-      filled: true,
-    });
+  it('paints constructive go as success', () => {
+    expect(confirmPaint(false)).toEqual({ variant: 'success' });
   });
 
-  it('paints destructive go as solid red', () => {
-    expect(dialogConfirmPaint(true)).toEqual({
-      variant: 'danger',
-      filled: true,
-    });
-  });
-
-  it('paints screen go / destroy as the same hues without a solid fill', () => {
-    expect(screenConfirmPaint(false)).toEqual({ variant: 'success' });
-    expect(screenConfirmPaint(true)).toEqual({ variant: 'danger' });
+  it('paints destructive go as danger', () => {
+    expect(confirmPaint(true)).toEqual({ variant: 'danger' });
   });
 });

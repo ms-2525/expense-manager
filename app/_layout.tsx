@@ -223,6 +223,14 @@ export default function RootLayout() {
                 }}
               />
               <Stack.Screen
+                name="budget"
+                options={{
+                  ...sheetScreenOptions,
+                  headerShown: false,
+                  title: 'Budget',
+                }}
+              />
+              <Stack.Screen
                 name="sms-inbox"
                 options={{ ...detailScreenOptions, title: 'SMS inbox' }}
               />

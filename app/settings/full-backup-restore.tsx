@@ -31,7 +31,7 @@ import { ensureSmsHelperStore, openAppDatabase, SCHEMA_VERSION } from '@/storage
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import { useCardPaymentReminderSync } from '@/ui/cards/CardPaymentReminderProvider';
 import { Button } from '@/ui/components/Button';
-import { screenConfirmPaint } from '@/ui/components/dialogActionPaint';
+import { confirmPaint } from '@/ui/components/dialogActionPaint';
 import {
   AttachmentsZipTip,
   FullBackupSummaryTables,
@@ -319,7 +319,7 @@ export default function FullBackupRestoreScreen() {
         <View style={styles.footer}>
           <Button
             label="Replace all data"
-            {...screenConfirmPaint(true)}
+            {...confirmPaint(true)}
             onPress={() => setConfirmOpen(true)}
           />
           <Button

@@ -22,6 +22,7 @@ import {
 } from './schema';
 import { buildSeedPlan } from './seed';
 import { ensureSmsHelperStore } from './smsHelper';
+import { getBudgetCreateStatements } from '@/features/budget/storage/tables';
 import { getSmsAutofillCreateStatements } from '@/features/smsAutofill/storage/tables';
 
 export type { AppDatabase } from './dbWrite';
@@ -266,6 +267,11 @@ async function runMigrations(db: AppDatabase): Promise<void> {
     version = 27;
   }
 
+  if (version < 28) {
+    await migrateBudgetTables(db);
+    version = 28;
+  }
+
   if (!row || row.version < SCHEMA_VERSION) {
     await db.runAsync(
       'INSERT OR REPLACE INTO schema_migrations (version, applied_at) VALUES (?, ?)',
@@ -281,6 +287,16 @@ async function runMigrations(db: AppDatabase): Promise<void> {
  */
 async function migrateRecurringTemplateTags(db: AppDatabase): Promise<void> {
   for (const sql of getRecurringTemplateTagsCreateStatements()) {
+    await db.execAsync(sql);
+  }
+}
+
+/**
+ * v28: Budget / Wayfinder cards (discardable `features/budget`).
+ * CREATE IF NOT EXISTS — safe if already present from a fresh install.
+ */
+async function migrateBudgetTables(db: AppDatabase): Promise<void> {
+  for (const sql of getBudgetCreateStatements()) {
     await db.execAsync(sql);
   }
 }

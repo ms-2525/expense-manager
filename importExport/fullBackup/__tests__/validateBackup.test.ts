@@ -100,4 +100,10 @@ describe('validateBackupForRestore', () => {
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.message).toMatch(/broken links/i);
   });
+
+  it('allows a pre-budget file (no budgets table) on the current schema', () => {
+    expect(
+      validateBackupForRestore(minimalBackup({ schemaVersion: 27 }), 28).ok,
+    ).toBe(true);
+  });
 });

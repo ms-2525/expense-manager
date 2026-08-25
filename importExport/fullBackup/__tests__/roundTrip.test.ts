@@ -174,7 +174,21 @@ describe('serializeBackup → commitRestore round-trip', () => {
         },
       ],
       master_scope_settings: [],
-      categories: [],
+      categories: [
+        {
+          id: 'cat-1',
+          user_id: deviceUser,
+          name: 'Food',
+          kind: 'expense',
+          account_id: null,
+          is_system: 0,
+          is_investment: 0,
+          icon: null,
+          sort_order: 0,
+          created_at: 't',
+          updated_at: 't',
+        },
+      ],
       subcategories: [],
       payment_modes: [],
       tags: [],
@@ -293,6 +307,21 @@ describe('serializeBackup → commitRestore round-trip', () => {
           created_at: 't',
         },
       ],
+      budgets: [
+        {
+          id: 'bud-1',
+          user_id: deviceUser,
+          category_id: 'cat-1',
+          subcategory_id: null,
+          parent_budget_id: null,
+          grain: 'month',
+          amount_minor: 1500000,
+          start_iso: '2026-04-01',
+          end_iso: null,
+          created_at: 't',
+          updated_at: 't',
+        },
+      ],
       device_session: [],
       sms_sync_state: [],
     });
@@ -353,6 +382,7 @@ describe('serializeBackup → commitRestore round-trip', () => {
     ];
     store.sms_autofill_settings = [];
     store.sms_autofill_observations = [];
+    store.budgets = [];
 
     const parsed = parseBackupFile(raw);
     expect(parsed.ok).toBe(true);
@@ -385,6 +415,9 @@ describe('serializeBackup → commitRestore round-trip', () => {
     expect(store.sms_autofill_settings![0]!.category_autofill_enabled).toBe(1);
     expect(store.sms_autofill_observations).toHaveLength(1);
     expect(store.sms_autofill_observations![0]!.signal_key).toBe('swiggy@upi');
+    expect(store.budgets).toHaveLength(1);
+    expect(store.budgets![0]!.amount_minor).toBe(1500000);
+    expect(store.budgets![0]!.end_iso).toBeNull();
   });
 
   it('defaults categories is_investment omitted from older backups', async () => {
@@ -928,6 +961,131 @@ describe('serializeBackup → commitRestore round-trip', () => {
     expect(store.accounts).toHaveLength(1);
     expect(store.accounts![0]!.name).toBe('Keep me');
     expect(store.transactions ?? []).toHaveLength(0);
+  });
+
+  it('round-trips a leftover parent plus subcategory slice listed first', async () => {
+    const deviceUser = 'device-user';
+    const parent = {
+      id: 'bud-groc',
+      user_id: deviceUser,
+      category_id: 'cat-1',
+      subcategory_id: null,
+      parent_budget_id: null,
+      grain: 'month',
+      amount_minor: 1500000,
+      start_iso: '2026-04-01',
+      end_iso: null,
+      created_at: 't',
+      updated_at: 't',
+    };
+    const slice = {
+      id: 'bud-fruit',
+      user_id: deviceUser,
+      category_id: 'cat-1',
+      subcategory_id: 'sub-1',
+      parent_budget_id: 'bud-groc',
+      grain: 'month',
+      amount_minor: 1200000,
+      start_iso: '2026-04-01',
+      end_iso: null,
+      created_at: 't',
+      updated_at: 't',
+    };
+    const { db, store } = createTableStore({
+      user_profile: [
+        {
+          id: deviceUser,
+          pin_hash: null,
+          lifetime_creates_used: 0,
+          next_display_txn_seq: 1,
+        },
+      ],
+      categories: [{ id: 'cat-1', user_id: deviceUser, name: 'Groceries' }],
+      subcategories: [
+        {
+          id: 'sub-1',
+          user_id: deviceUser,
+          category_id: 'cat-1',
+          name: 'Fruit',
+        },
+      ],
+      budgets: [slice, parent],
+    });
+
+    const file = await serializeBackup(db, deviceUser);
+    expect(file.tables.budgets).toHaveLength(2);
+
+    store.budgets = [];
+    const parsed = parseBackupFile(stringifyBackup(file));
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+
+    await commitRestore(db, deviceUser, parsed.file);
+    expect(store.budgets).toHaveLength(2);
+    const byId = Object.fromEntries(
+      (store.budgets ?? []).map((row) => [String(row.id), row]),
+    );
+    expect(byId['bud-groc']?.amount_minor).toBe(1500000);
+    expect(byId['bud-groc']?.end_iso).toBeNull();
+    expect(byId['bud-fruit']?.amount_minor).toBe(1200000);
+    expect(byId['bud-fruit']?.parent_budget_id).toBe('bud-groc');
+    expect(byId['bud-fruit']?.subcategory_id).toBe('sub-1');
+  });
+
+  it('wipes live budgets when restoring an older file without the table', async () => {
+    const deviceUser = 'device-user';
+    const { db, store } = createTableStore({
+      user_profile: [{ id: deviceUser, pin_hash: null }],
+      budgets: [
+        {
+          id: 'bud-live',
+          user_id: deviceUser,
+          category_id: 'cat-1',
+          amount_minor: 50000,
+        },
+      ],
+    });
+
+    const file = emptyRestoreFile({
+      user_profile: [{ id: deviceUser }],
+    });
+
+    await commitRestore(db, deviceUser, file);
+    expect(store.budgets ?? []).toHaveLength(0);
+  });
+
+  it('refuses an orphan leftover slice and leaves live budgets', async () => {
+    const deviceUser = 'device-user';
+    const { db, store } = createTableStore({
+      user_profile: [{ id: deviceUser, pin_hash: null }],
+      budgets: [
+        {
+          id: 'bud-keep',
+          user_id: deviceUser,
+          category_id: 'cat-1',
+          amount_minor: 50000,
+        },
+      ],
+    });
+
+    const file = emptyRestoreFile({
+      user_profile: [{ id: deviceUser }],
+      categories: [{ id: 'cat-1', user_id: deviceUser }],
+      budgets: [
+        {
+          id: 'bud-fruit',
+          user_id: deviceUser,
+          category_id: 'cat-1',
+          parent_budget_id: 'bud-missing',
+        },
+      ],
+    });
+
+    await expect(commitRestore(db, deviceUser, file)).rejects.toThrow(
+      RESTORE_ORPHAN_MESSAGE,
+    );
+    expect(store.budgets).toHaveLength(1);
+    expect(store.budgets![0]!.id).toBe('bud-keep');
   });
 });
 

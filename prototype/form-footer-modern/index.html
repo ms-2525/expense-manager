@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PROTOTYPE — Form footer · modern chips</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    /* Tokens mirrored from ui/theme/tokens.ts — throwaway only */
+    :root {
+      --bg: #000814;
+      --elevated: #041028;
+      --surface: #0a1f3d;
+      --stroke: rgba(255,255,255,0.07);
+      --stroke-strong: rgba(255,255,255,0.12);
+      --field-border: rgba(255,255,255,0.26);
+      --text: #f0f4fa;
+      --soft: #c5d0e0;
+      --muted: #7f8ba4;
+      --secondary: #6d82a0;
+      --primary: #1c6cff;
+      --primary-border: rgba(28,108,255,0.45);
+      --primary-soft: rgba(28,108,255,0.18);
+      --success-bg: rgba(26,120,70,0.28);
+      --success-border: rgba(61,180,110,0.38);
+      --success-label: #6bcf8e;
+      --warn-bg: rgba(160,120,30,0.22);
+      --warn-border: rgba(200,160,50,0.36);
+      --warn-label: #c9ad55;
+      --danger-bg: rgba(160,50,65,0.26);
+      --danger-border: rgba(220,100,115,0.36);
+      --danger-label: #e88996;
+      --expense-tint: rgba(255,122,138,0.22);
+      --expense-soft: rgba(255,122,138,0.12);
+      --expense-border: rgba(255,122,138,0.40);
+      --neg: #ff7a8a;
+      --radius-card: 18px;
+      --radius-md: 14px;
+      --radius-sm: 12px;
+      --radius-pill: 9999px;
+      --font: "Manrope", system-ui, sans-serif;
+      --btn-h: 48px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { min-height: 100%; }
+    body {
+      font-family: var(--font);
+      background: linear-gradient(180deg, #041028 0%, #000814 28%, #00050d 100%);
+      color: var(--text);
+      padding: 20px 16px 120px;
+      -webkit-font-smoothing: antialiased;
+    }
+    .banner {
+      max-width: 1100px;
+      margin: 0 auto 14px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: rgba(255,51,170,0.10);
+      border: 1px solid rgba(255,51,170,0.28);
+      color: #ffb3dd;
+      font-size: 12.5px;
+      line-height: 1.5;
+    }
+    .banner strong { color: #ff33aa; }
+    .page-head { max-width: 1100px; margin: 0 auto 6px; }
+    .page-head h1 { font-size: 22px; font-weight: 800; letter-spacing: -0.4px; }
+    .page-head p { color: var(--muted); font-size: 13.5px; line-height: 1.5; margin-top: 6px; max-width: 78ch; }
+    .toolbar {
+      max-width: 1100px;
+      margin: 14px auto 18px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .mode {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      border-radius: var(--radius-pill);
+      border: 1.5px solid var(--stroke-strong);
+      background: var(--surface);
+      color: var(--soft);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      user-select: none;
+    }
+    .mode.active {
+      border-color: var(--primary-border);
+      background: var(--primary-soft);
+      color: #fff;
+    }
+    .mode input { accent-color: var(--primary); }
+    .hint {
+      font-size: 12px;
+      color: var(--muted);
+      margin-left: 4px;
+    }
+
+    .stage {
+      max-width: 1100px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 28px;
+      align-items: flex-start;
+      justify-content: center;
+    }
+
+    .phone {
+      width: 360px;
+      height: 720px;
+      border-radius: 28px;
+      border: 1.5px solid var(--stroke-strong);
+      background: var(--bg);
+      box-shadow: 0 24px 64px rgba(0,0,0,0.45);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+    }
+    .phone::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: var(--expense-tint);
+      opacity: 0.55;
+    }
+    .phone-header, .phone-body, .footer {
+      position: relative;
+      z-index: 1;
+    }
+    .phone-header {
+      padding: 14px 16px 10px;
+      border-bottom: 0.5px solid var(--stroke-strong);
+      flex-shrink: 0;
+    }
+    .nav {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 16px;
+    }
+    .back {
+      width: 32px; height: 32px;
+      border-radius: 50%;
+      border: 1px solid var(--muted);
+      display: grid; place-items: center;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .phone-body {
+      flex: 1;
+      overflow: hidden;
+      padding: 14px 14px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .field-wrap { position: relative; padding-top: 18px; }
+    .field-wrap .lbl {
+      position: absolute; top: 0; left: 2px;
+      font-size: 14px; color: var(--soft); font-weight: 600;
+    }
+    .fake-field {
+      border: 1.5px solid var(--field-border);
+      border-radius: var(--radius-md);
+      background: rgba(0, 8, 20, 0.45);
+      min-height: 52px;
+      display: flex;
+      align-items: center;
+      padding: 0 12px;
+      color: var(--text);
+      font-size: 16px;
+      font-weight: 500;
+    }
+    .fake-chips { display: flex; gap: 8px; }
+    .fake-chips span {
+      flex: 1;
+      text-align: center;
+      padding: 10px 0;
+      border-radius: var(--radius-pill);
+      font-size: 13px;
+      font-weight: 700;
+      border: 1.5px solid var(--stroke-strong);
+      color: var(--muted);
+      background: rgba(0,8,20,0.35);
+    }
+    .fake-chips span.on {
+      border-color: var(--expense-border);
+      color: var(--neg);
+      background: var(--expense-soft);
+    }
+    .blur-rest {
+      flex: 1;
+      border-radius: 12px;
+      background: linear-gradient(180deg, rgba(10, 31, 61, 0.35) 0%, transparent 100%);
+      border: 1px dashed var(--stroke-strong);
+      display: grid;
+      place-items: center;
+      color: var(--muted);
+      font-size: 12px;
+      text-align: center;
+      padding: 16px;
+      line-height: 1.4;
+    }
+
+    .footer {
+      flex-shrink: 0;
+      padding: 10px 12px 18px;
+      background: var(--bg);
+    }
+
+    /* Shared chip (Button) */
+    .chip {
+      height: var(--btn-h);
+      min-height: var(--btn-h);
+      border-radius: var(--radius-pill);
+      border: 1.5px solid var(--primary-border);
+      background: var(--surface);
+      color: var(--primary);
+      font-family: var(--font);
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: 0.2px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 0 14px;
+      cursor: default;
+      width: 100%;
+    }
+    .chip svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+    .chip.secondary { border-color: var(--primary-border); color: var(--soft); }
+    .chip.success { border-color: var(--success-border); color: var(--success-label); }
+    .chip.warning { border-color: var(--warn-border); color: var(--warn-label); }
+    .chip.danger { border-color: var(--danger-border); color: var(--danger-label); }
+    .slot { flex: 1; min-width: 0; }
+    .row { display: flex; width: 100%; gap: 8px; align-items: stretch; }
+    .col { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+
+    /* Now — production dock */
+    .dock {
+      display: flex;
+      align-items: stretch;
+      height: 58px;
+      border-radius: var(--radius-card);
+      background: var(--surface);
+      border: 1px solid var(--stroke-strong);
+      overflow: hidden;
+      box-shadow: 0 8px 28px rgba(0,0,0,0.35);
+    }
+    .seg {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      position: relative;
+      font-family: var(--font);
+      border: none;
+      cursor: default;
+    }
+    .seg + .seg::before {
+      content: "";
+      position: absolute;
+      left: 0; top: 12px; bottom: 12px;
+      width: 1px;
+      background: rgba(255,255,255,0.14);
+    }
+    .seg svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .seg .lab { font-size: 12px; font-weight: 700; letter-spacing: 0.15px; }
+    .seg.cancel { color: var(--warn-label); background: var(--warn-bg); }
+    .seg.delete { color: var(--danger-label); background: var(--danger-bg); }
+    .seg.save { color: var(--success-label); background: var(--success-bg); }
+
+    /* D — dock, chip paint (navy cells, hue rings) */
+    .dock.chip-paint { background: transparent; border: none; box-shadow: none; gap: 0; overflow: visible; }
+    .dock.chip-paint .seg {
+      background: var(--surface);
+      border: 1.5px solid var(--stroke-strong);
+    }
+    .dock.chip-paint .seg + .seg::before { display: none; }
+    .dock.chip-paint .seg.cancel {
+      border-color: var(--primary-border);
+      color: var(--soft);
+      border-radius: var(--radius-card) 0 0 var(--radius-card);
+    }
+    .dock.chip-paint .seg.delete {
+      border-color: var(--danger-border);
+      color: var(--danger-label);
+      border-left: none;
+      border-right: none;
+      border-radius: 0;
+    }
+    .dock.chip-paint .seg.save {
+      border-color: var(--success-border);
+      color: var(--success-label);
+      border-radius: 0 var(--radius-card) var(--radius-card) 0;
+    }
+    .dock.chip-paint.two .seg.cancel { border-radius: var(--radius-card) 0 0 var(--radius-card); }
+    .dock.chip-paint.two .seg.save { border-radius: 0 var(--radius-card) var(--radius-card) 0; }
+
+    .delete-link {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 40px;
+      color: var(--danger-label);
+      font-size: 13px;
+      font-weight: 600;
+      background: none;
+      border: none;
+      font-family: var(--font);
+      cursor: default;
+    }
+    .delete-link svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+    .meta { flex: 1; min-width: 280px; max-width: 420px; }
+    .meta .tag {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--primary);
+      margin-bottom: 8px;
+    }
+    .meta h2 { font-size: 18px; font-weight: 800; margin-bottom: 8px; }
+    .meta p { color: var(--soft); font-size: 14px; line-height: 1.55; margin-bottom: 12px; }
+    .meta ul { color: var(--muted); font-size: 13px; line-height: 1.55; padding-left: 18px; margin-bottom: 14px; }
+    .meta li { margin-bottom: 5px; }
+    .meta .note {
+      font-size: 12.5px;
+      color: var(--muted);
+      border-top: 1px solid var(--stroke-strong);
+      padding-top: 12px;
+      line-height: 1.5;
+    }
+
+    .gallery {
+      max-width: 1100px;
+      margin: 36px auto 0;
+    }
+    .gallery h3 { font-size: 13px; font-weight: 700; color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 12px; }
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 14px;
+    }
+    .g-card {
+      background: rgba(10,31,61,0.55);
+      border: 1px solid var(--stroke-strong);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      cursor: pointer;
+    }
+    .g-card:hover { border-color: var(--primary-border); }
+    .g-card.active { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+    .g-card .g-name { font-size: 12px; font-weight: 800; margin-bottom: 10px; color: var(--soft); }
+    .g-card .g-name span { color: var(--muted); font-weight: 600; }
+
+    .switcher {
+      position: fixed;
+      left: 50%;
+      bottom: 18px;
+      transform: translateX(-50%);
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: var(--radius-pill);
+      background: #f0f4fa;
+      color: #000814;
+      box-shadow: 0 10px 32px rgba(0,0,0,0.45);
+      font-weight: 800;
+      font-size: 13px;
+      min-width: 260px;
+      justify-content: space-between;
+    }
+    .switcher button {
+      width: 36px; height: 36px;
+      border-radius: 50%;
+      border: none;
+      background: #000814;
+      color: #f0f4fa;
+      font-size: 16px;
+      cursor: pointer;
+      font-family: var(--font);
+    }
+    .switcher .lab { flex: 1; text-align: center; letter-spacing: -0.2px; }
+  </style>
+</head>
+<body>
+  <div class="banner">
+    <strong>PROTOTYPE — throwaway.</strong>
+    Compare the live footer with chip layouts that match Settings / dialogs.
+    Nothing here ships until you pick a letter.
+  </div>
+
+  <div class="page-head">
+    <h1>Cancel · Save · Delete — modern &amp; consistent</h1>
+    <p>
+      Rest of the app uses navy chips with a coloured ring (never a solid fill).
+      Add / Edit transaction still uses the old tinted dock. Flip variants, then say which letter (or mix).
+    </p>
+  </div>
+
+  <div class="toolbar">
+    <label class="mode" id="editChip">
+      <input type="checkbox" id="editMode" checked />
+      Edit (show Delete)
+    </label>
+    <span class="hint">Uncheck = New transaction (Cancel + Save only)</span>
+  </div>
+
+  <div class="stage">
+    <div class="phone">
+      <div class="phone-header">
+        <div class="nav">
+          <span class="back">‹</span>
+          <span id="screenTitle">Edit transaction</span>
+        </div>
+      </div>
+      <div class="phone-body">
+        <div class="field-wrap">
+          <span class="lbl">Account *</span>
+          <div class="fake-field">HDFC · Savings</div>
+        </div>
+        <div class="fake-chips">
+          <span>Income</span>
+          <span class="on">Expense</span>
+          <span>Transfer</span>
+        </div>
+        <div class="field-wrap">
+          <span class="lbl">Amount *</span>
+          <div class="fake-field">₹ 1,250.00</div>
+        </div>
+        <div class="blur-rest">
+          Rest of form scrolls above…<br />footer stays pinned
+        </div>
+      </div>
+      <div class="footer" id="footerHost"></div>
+    </div>
+
+    <div class="meta">
+      <div class="tag" id="metaTag">Variant NOW</div>
+      <h2 id="metaTitle">Current dock</h2>
+      <p id="metaBody"></p>
+      <ul id="metaList"></ul>
+      <div class="note">
+        Shared control in the real app: <strong style="color:var(--soft)">FormFooter</strong> —
+        New / Edit transaction, New / Edit account, recurring, Budget. A winner restyles all of those unless you ask for a transaction-only exception.
+      </div>
+    </div>
+  </div>
+
+  <div class="gallery">
+    <h3>All footers at a glance — tap to select</h3>
+    <div class="gallery-grid" id="gallery"></div>
+  </div>
+
+  <div class="switcher" aria-label="Prototype variant switcher">
+    <button type="button" id="prev" aria-label="Previous variant">←</button>
+    <div class="lab" id="switchLab">NOW — Current dock</div>
+    <button type="button" id="next" aria-label="Next variant">→</button>
+  </div>
+
+  <script>
+    const ICO = {
+      cancel: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>`,
+      delete: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>`,
+      save: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>`,
+    };
+
+    const VARIANTS = [
+      {
+        key: "now",
+        short: "NOW — Current dock",
+        title: "Current dock",
+        body: "What ships today: one connected bar, each third tinted amber / rose / green, icon over the word. Easy to tap, but it no longer matches Settings, dialogs, or SMS chips.",
+        points: [
+          "One piece of chrome, three equal taps",
+          "Coloured wells — the rest of the app no longer fills buttons",
+          "Delete sits next to Save (easy to miss-tap on Edit)",
+        ],
+      },
+      {
+        key: "a",
+        short: "A — Three chips",
+        title: "Three chips (same as Settings)",
+        body: "Cancel, Delete, and Save are the same 48px navy pills used everywhere else. Colour is only the ring and the word. Most consistent with the rest of the app.",
+        points: [
+          "Cancel = blue ring (Settings Cancel)",
+          "Delete = rose ring · Save = green ring",
+          "Equal width, 8px gap — not one fused bar",
+        ],
+      },
+      {
+        key: "b",
+        short: "B — Dual + quiet Delete",
+        title: "Cancel | Save, Delete underneath",
+        body: "The two everyday actions share the row. Delete becomes a small rose text link under them so it is harder to hit by accident. Common on banking edit screens.",
+        points: [
+          "Save stays a full-height green chip",
+          "Delete only on Edit, and not beside Save",
+          "Add is just two equal chips",
+        ],
+      },
+      {
+        key: "c",
+        short: "C — Save first",
+        title: "Full-width Save, quieter row under",
+        body: "Save is the one big thumb-zone chip. Cancel and Delete sit on a smaller row underneath. Strongest hierarchy; two rows instead of one.",
+        points: [
+          "Save is impossible to miss",
+          "Destructive is smaller and lower",
+          "Footer is taller (two rows)",
+        ],
+      },
+      {
+        key: "d",
+        short: "D — Dock, chip paint",
+        title: "Keep the dock, drop the tints",
+        body: "Same one-bar shape you already know, but each cell is a navy chip with a hue ring — no amber / rose / green wash. Familiar layout, new paint.",
+        points: [
+          "Still one connected dock",
+          "Paint matches Button chips",
+          "Delete still sits next to Save",
+        ],
+      },
+    ];
+
+    const editMode = document.getElementById("editMode");
+    const editChip = document.getElementById("editChip");
+    const screenTitle = document.getElementById("screenTitle");
+    const footerHost = document.getElementById("footerHost");
+    const gallery = document.getElementById("gallery");
+    const switchLab = document.getElementById("switchLab");
+
+    function currentKey() {
+      const q = new URLSearchParams(location.search).get("variant");
+      return VARIANTS.some((v) => v.key === q) ? q : "now";
+    }
+    function setKey(key) {
+      const url = new URL(location.href);
+      url.searchParams.set("variant", key);
+      history.replaceState(null, "", url);
+      paint();
+    }
+    function cycle(dir) {
+      const i = VARIANTS.findIndex((v) => v.key === currentKey());
+      const next = VARIANTS[(i + dir + VARIANTS.length) % VARIANTS.length];
+      setKey(next.key);
+    }
+
+    function footerHtml(key, edit) {
+      if (key === "now") {
+        return `<div class="dock" role="toolbar">
+          <div class="seg cancel">${ICO.cancel}<span class="lab">Cancel</span></div>
+          ${edit ? `<div class="seg delete">${ICO.delete}<span class="lab">Delete</span></div>` : ""}
+          <div class="seg save">${ICO.save}<span class="lab">Save</span></div>
+        </div>`;
+      }
+      if (key === "a") {
+        return `<div class="row" role="toolbar">
+          <div class="slot"><div class="chip secondary">${ICO.cancel} Cancel</div></div>
+          ${edit ? `<div class="slot"><div class="chip danger">${ICO.delete} Delete</div></div>` : ""}
+          <div class="slot"><div class="chip success">${ICO.save} Save</div></div>
+        </div>`;
+      }
+      if (key === "b") {
+        return `<div class="col" role="toolbar">
+          <div class="row">
+            <div class="slot"><div class="chip secondary">Cancel</div></div>
+            <div class="slot"><div class="chip success">${ICO.save} Save</div></div>
+          </div>
+          ${edit ? `<button type="button" class="delete-link">${ICO.delete} Delete transaction</button>` : ""}
+        </div>`;
+      }
+      if (key === "c") {
+        return `<div class="col" role="toolbar">
+          <div class="chip success">${ICO.save} Save</div>
+          <div class="row">
+            <div class="slot"><div class="chip secondary">Cancel</div></div>
+            ${edit ? `<div class="slot"><div class="chip danger">${ICO.delete} Delete</div></div>` : ""}
+          </div>
+        </div>`;
+      }
+      return `<div class="dock chip-paint ${edit ? "" : "two"}" role="toolbar">
+        <div class="seg cancel">${ICO.cancel}<span class="lab">Cancel</span></div>
+        ${edit ? `<div class="seg delete">${ICO.delete}<span class="lab">Delete</span></div>` : ""}
+        <div class="seg save">${ICO.save}<span class="lab">Save</span></div>
+      </div>`;
+    }
+
+    function paint() {
+      const key = currentKey();
+      const v = VARIANTS.find((x) => x.key === key);
+      const edit = editMode.checked;
+      editChip.classList.toggle("active", edit);
+      screenTitle.textContent = edit ? "Edit transaction" : "New transaction";
+      footerHost.innerHTML = footerHtml(key, edit);
+      switchLab.textContent = v.short;
+      document.getElementById("metaTag").textContent = "Variant " + key.toUpperCase();
+      document.getElementById("metaTitle").textContent = v.title;
+      document.getElementById("metaBody").textContent = v.body;
+      document.getElementById("metaList").innerHTML = v.points.map((p) => `<li>${p}</li>`).join("");
+      gallery.querySelectorAll(".g-card").forEach((el) => {
+        el.classList.toggle("active", el.dataset.key === key);
+      });
+    }
+
+    gallery.innerHTML = VARIANTS.map((v) => `
+      <div class="g-card" data-key="${v.key}">
+        <div class="g-name">${v.key.toUpperCase()} <span>· ${v.title}</span></div>
+        <div class="g-footer" data-embed="${v.key}"></div>
+      </div>
+    `).join("");
+    gallery.querySelectorAll("[data-embed]").forEach((el) => {
+      el.innerHTML = footerHtml(el.dataset.embed, true);
+    });
+    gallery.querySelectorAll(".g-card").forEach((el) => {
+      el.addEventListener("click", () => setKey(el.dataset.key));
+    });
+
+    editMode.addEventListener("change", paint);
+    document.getElementById("prev").addEventListener("click", () => cycle(-1));
+    document.getElementById("next").addEventListener("click", () => cycle(1));
+    document.addEventListener("keydown", (e) => {
+      const t = e.target;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+      if (e.key === "ArrowLeft") cycle(-1);
+      if (e.key === "ArrowRight") cycle(1);
+    });
+
+    paint();
+  </script>
+</body>
+</html>

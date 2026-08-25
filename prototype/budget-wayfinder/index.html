@@ -1,0 +1,1614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PROTOTYPE — Budget / Wayfinder</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    /* Mirror ui/theme/tokens.ts + docs/UI.md — throwaway visual lock, not a second design system */
+    :root {
+      --bg: #000814;
+      --elevated: #041028;
+      --surface: #0a1f3d;
+      --surface-alt: #081b36;
+      --stroke: rgba(255,255,255,0.07);
+      --stroke-strong: rgba(255,255,255,0.12);
+      --field: rgba(255,255,255,0.26);
+      --text: #f0f4fa;
+      --soft: #c5d0e0;
+      --muted: #7f8ba4;
+      --secondary: #6d82a0;
+      --primary: #1c6cff;
+      --primary-soft: rgba(28,108,255,0.18);
+      --primary-border: rgba(28,108,255,0.45);
+      --pos: #3dde7a;
+      --neg: #ff7a8a;
+      --orange: #f68002;
+      --orange-soft: rgba(246,128,2,0.16);
+      --orange-border: rgba(246,128,2,0.55);
+      --purple: #c084fc;
+      --purple-soft: rgba(192,132,252,0.16);
+      --purple-border: rgba(192,132,252,0.55);
+      --success-border: rgba(61,180,110,0.38);
+      --success-label: #6bcf8e;
+      --warn-bg: rgba(160,120,30,0.22);
+      --warn-border: rgba(200,160,50,0.36);
+      --warn-label: #c9ad55;
+      --danger-border: rgba(220,100,115,0.36);
+      --danger-label: #e88996;
+      --income-border: rgba(61,222,122,0.40);
+      --income-soft: rgba(61,222,122,0.12);
+      --expense-border: rgba(255,122,138,0.40);
+      --expense-soft: rgba(255,122,138,0.12);
+      --dialog-bd: rgba(0,8,20,0.72);
+      --card-a: rgba(20,52,95,0.98);
+      --card-b: rgba(8,27,54,1);
+      --card-border: rgba(77,163,255,0.38);
+      --radius-card: 18px;
+      --radius-md: 14px;
+      --radius-sm: 12px;
+      --radius-pill: 9999px;
+      --pad: 12px;
+      --font: "Manrope", system-ui, sans-serif;
+      --phone: 390px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { min-height: 100%; }
+    body {
+      font-family: var(--font);
+      background: linear-gradient(180deg, #041028 0%, #000814 28%, #00050d 100%);
+      color: var(--text);
+      padding: 20px 16px 40px;
+      -webkit-font-smoothing: antialiased;
+    }
+    .page-head { max-width: 1180px; margin: 0 auto 16px; }
+    .page-head h1 { font-size: 22px; font-weight: 800; letter-spacing: -0.4px; }
+    .page-head p { color: var(--muted); font-size: 13px; line-height: 1.5; margin-top: 6px; max-width: 76ch; }
+    .badge {
+      display: inline-block; margin-top: 10px; padding: 4px 10px; border-radius: var(--radius-pill);
+      background: rgba(255,51,170,0.14); color: #ff33aa; font-size: 11px; font-weight: 700;
+    }
+    .lock {
+      max-width: 1180px; margin: 0 auto 16px; padding: 10px 12px;
+      border: 1px solid var(--primary-border); border-radius: var(--radius-sm);
+      background: var(--primary-soft); font-size: 12px; color: var(--soft); line-height: 1.45;
+    }
+    .stage {
+      max-width: 1180px; margin: 0 auto;
+      display: grid; grid-template-columns: minmax(280px, 340px) var(--phone) minmax(260px, 1fr);
+      gap: 20px; align-items: start;
+    }
+    @media (max-width: 1080px) {
+      .stage { grid-template-columns: 1fr; justify-items: center; }
+      .rail, .watch { width: min(390px, 100%); }
+    }
+    .rail, .watch {
+      width: 100%;
+      background: var(--surface-alt);
+      border: 1px solid var(--stroke-strong);
+      border-radius: var(--radius-card);
+      padding: 12px;
+    }
+    .rail h2, .watch h2 {
+      font-size: 13px; font-weight: 700; color: var(--secondary); text-transform: uppercase;
+      letter-spacing: 0.04em; margin-bottom: 10px;
+    }
+    .ex {
+      display: block; width: 100%; text-align: left; cursor: pointer;
+      border: 1px solid var(--stroke-strong); background: var(--surface);
+      color: var(--text); border-radius: var(--radius-sm); padding: 10px 10px 9px;
+      font: 600 13px var(--font); margin-bottom: 8px;
+    }
+    .ex:hover { border-color: var(--primary-border); }
+    .ex.on { border-color: var(--primary); background: var(--primary-soft); }
+    .ex .n { color: var(--primary); font-weight: 800; margin-right: 6px; }
+    .ex .hint { display: block; font: 500 11px var(--font); color: var(--muted); margin-top: 3px; line-height: 1.35; }
+    .proto-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+    .proto-tools label {
+      font: 600 11px var(--font); color: var(--muted); display: flex; flex-direction: column; gap: 4px;
+    }
+    .proto-tools select {
+      background: var(--surface); color: var(--text); border: 1px solid var(--field);
+      border-radius: 10px; padding: 6px 8px; font: 600 12px var(--font);
+    }
+
+    .phone {
+      width: var(--phone); max-width: 100%;
+      height: 820px;
+      background: var(--bg);
+      border: 1px solid var(--stroke-strong);
+      border-radius: 32px;
+      overflow: hidden;
+      box-shadow: 0 24px 70px rgba(0,0,0,0.5);
+      display: flex; flex-direction: column; position: relative;
+    }
+    .status {
+      height: 28px; background: var(--elevated);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 18px; font-size: 11px; color: var(--muted); font-weight: 600; flex-shrink: 0;
+    }
+    .screen-wash {
+      flex: 1; min-height: 0; display: flex; flex-direction: column;
+      background: linear-gradient(180deg, #041028 0%, #000814 28%, #00050d 100%);
+      position: relative;
+    }
+    .header {
+      display: flex; align-items: center; gap: 5px;
+      padding: 4px var(--pad) 16px;
+      flex-shrink: 0;
+    }
+    .eyebrow { font-size: 13px; font-weight: 600; color: var(--secondary); margin-bottom: 4px; }
+    .title-block { flex: 1; min-width: 0; overflow: hidden; }
+    .title {
+      font-size: 20px; font-weight: 800; letter-spacing: -0.4px; color: var(--text);
+      white-space: nowrap;
+    }
+    .title-detail { font-size: 18px; font-weight: 600; letter-spacing: 0; }
+    .header-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
+    /* AnalysisChrome scope chip — pill, 1.5 border, sm medium. Not title-sized text. */
+    .budget-pill {
+      min-height: 34px; padding: 6px 12px 6px 10px;
+      border-radius: var(--radius-pill);
+      border: 1.5px solid var(--primary-border);
+      background: var(--primary-soft);
+      color: var(--primary);
+      font: 500 12px/16px var(--font);
+      cursor: pointer;
+    }
+    .budget-pill:active { opacity: 0.88; }
+
+    /* HeaderIconButton — 40px ring, add-outline */
+    .icon-ring {
+      width: 40px; height: 40px; border-radius: 50%; flex-shrink: 0;
+      border: 1px solid rgba(157, 176, 201, 0.42); background: var(--surface);
+      color: var(--text); display: grid; place-items: center;
+      font-size: 22px; cursor: pointer; line-height: 1;
+    }
+    .icon-ring:active { opacity: 0.88; }
+    .group-add {
+      width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0;
+      border: 1.5px solid var(--primary); background: var(--primary-soft);
+      color: var(--primary); display: grid; place-items: center;
+      font-size: 22px; cursor: pointer; line-height: 1;
+    }
+
+    .body { flex: 1; min-height: 0; overflow: auto; padding: 0 var(--pad) 88px; }
+    .body::-webkit-scrollbar { width: 0; }
+
+    .scope-row { display: flex; gap: 8px; overflow: auto; margin-bottom: 14px; }
+    .scope-chip {
+      flex-shrink: 0; border-radius: var(--radius-pill);
+      border: 1.5px solid var(--primary-border); background: var(--primary-soft);
+      color: var(--primary); font: 500 12px var(--font); padding: 6px 10px; min-height: 34px;
+      display: inline-flex; align-items: center;
+    }
+    .section-h { font-size: 15px; font-weight: 600; margin-bottom: 3px; }
+    .subtext { font-size: 12px; font-weight: 400; color: var(--soft); margin-bottom: 10px; }
+    .hub-card {
+      background: linear-gradient(145deg, var(--card-a), var(--card-b));
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius-card); padding: 12px; margin-bottom: 10px;
+    }
+    .hub-row {
+      display: flex; justify-content: space-between; align-items: baseline;
+      padding: 8px 0; border-bottom: 1px solid var(--stroke);
+      font-size: 15px; font-weight: 600;
+    }
+    .hub-row:last-child { border-bottom: 0; }
+    .hub-row .amt { color: var(--neg); font-weight: 700; }
+    .gallery { margin-top: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .tile {
+      background: linear-gradient(145deg, var(--card-a), var(--card-b));
+      border: 1px solid var(--card-border); border-radius: var(--radius-card);
+      padding: 12px 10px; min-height: 88px;
+    }
+    .tile .ic { font-size: 18px; margin-bottom: 6px; }
+    .tile .t { font-size: 14px; font-weight: 700; }
+    .tile .d { font-size: 11px; color: var(--muted); margin-top: 3px; line-height: 1.3; }
+
+    /* FilterChipStrip — outline idle, solid when on */
+    .kind-tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+    .kind-tabs button {
+      flex: 1; min-height: 34px; border-radius: var(--radius-pill); cursor: pointer;
+      font: 600 12px var(--font); background: transparent;
+    }
+    .kind-tabs button[data-tab="expense"] { border: 1.5px solid var(--expense-border); color: var(--neg); }
+    .kind-tabs button[data-tab="expense"].on { background: rgba(255,122,138,0.92); color: #fff; border-color: var(--neg); }
+    .kind-tabs button[data-tab="income"] { border: 1.5px solid var(--income-border); color: var(--pos); }
+    .kind-tabs button[data-tab="income"].on { background: rgba(61,222,122,0.92); color: #041028; border-color: var(--pos); }
+    .kind-tabs button[data-tab="investment"] { border: 1.5px solid var(--orange-border); color: var(--orange); }
+    .kind-tabs button[data-tab="investment"].on { background: rgba(246,128,2,0.92); color: #fff; border-color: var(--orange); }
+
+    .btn {
+      height: 48px; width: 100%; border-radius: var(--radius-pill); cursor: pointer;
+      background: var(--surface); border: 1.5px solid var(--primary-border);
+      color: var(--primary); font: 600 16px var(--font); letter-spacing: -0.2px;
+    }
+    .btn:active { opacity: 0.88; }
+    .btn.success { border-color: var(--success-border); color: var(--success-label); }
+    .btn.warning { border-color: var(--warn-border); color: var(--warn-label); }
+    .btn.danger { border-color: var(--danger-border); color: var(--danger-label); }
+
+    .sec {
+      margin-bottom: 10px;
+      background: linear-gradient(145deg, var(--card-a), var(--card-b));
+      border: 1px solid var(--card-border); border-radius: var(--radius-card); overflow: hidden;
+    }
+    .sec-h {
+      display: flex; align-items: center; gap: 8px; padding: 10px 12px;
+      cursor: pointer; user-select: none;
+    }
+    .sec-h .caret { color: var(--muted); font-size: 12px; width: 14px; }
+    .sec-h .name { font-size: 15px; font-weight: 700; flex-shrink: 0; }
+    .sec-spacer { flex: 1; min-width: 4px; }
+    .tone-pills { display: flex; gap: 4px; flex-shrink: 0; }
+    .tone-pill {
+      min-width: 22px; height: 22px; padding: 0 6px; border-radius: var(--radius-pill);
+      font: 700 10px var(--font); display: grid; place-items: center;
+    }
+    .tone-pill.ok { border: 1px solid var(--primary-border); color: var(--primary); background: var(--primary-soft); }
+    .tone-pill.warn { border: 1px solid var(--warn-border); color: var(--warn-label); background: var(--warn-bg, rgba(160,120,30,0.22)); }
+    .tone-pill.red { border: 1px solid var(--danger-border); color: var(--neg); background: rgba(160,50,65,0.26); }
+    .stepper {
+      display: flex; align-items: center; gap: 2px;
+      border: 1px solid var(--stroke-strong); border-radius: 10px; background: var(--surface);
+    }
+    .stepper button {
+      width: 36px; height: 36px; border: 0; background: transparent; color: var(--text);
+      font-size: 16px; cursor: pointer;
+    }
+    .stepper .lab {
+      min-width: 108px; text-align: center; font: 700 11px var(--font); line-height: 1.2;
+    }
+    .stepper .lab span { display: block; font: 500 9px var(--font); color: var(--muted); }
+    .sec-body { padding: 0 10px 10px; }
+
+    /* SubcategoryGroupCard outer */
+    .group {
+      background: var(--surface);
+      border: 1.5px solid var(--stroke-strong);
+      border-radius: var(--radius-card);
+      padding: 12px;
+      margin-top: 8px;
+      display: flex; flex-direction: column; gap: 10px;
+      cursor: pointer;
+    }
+    .group.inactive {
+      border-style: dashed;
+      background: transparent;
+    }
+    .group.inactive .fill, .sub-card.inactive .fill { opacity: 0.72; }
+    .group-head {
+      display: flex; align-items: flex-start; gap: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--stroke-strong);
+    }
+    .group-head .grow { flex: 1; min-width: 0; }
+    .group-aside {
+      display: flex; flex-direction: column; align-items: center;
+      gap: 6px; flex-shrink: 0;
+    }
+
+    /* Inner sub card = GradientSurface custom */
+    .sub-card {
+      background: linear-gradient(145deg, var(--card-a), var(--card-b));
+      border: 1.5px solid var(--card-border);
+      border-radius: var(--radius-sm);
+      padding: 10px;
+      cursor: pointer;
+    }
+    .sub-card.inactive {
+      border-style: dashed;
+      border-color: var(--stroke-strong);
+      background: transparent;
+    }
+    .group-empty {
+      font: 400 12px var(--font); color: var(--soft);
+      padding: 8px 4px;
+    }
+
+    .fill-top { display: flex; align-items: flex-start; gap: 8px; }
+    .emo { font-size: 24px; line-height: 1; }
+    .fill-top .meta { flex: 1; min-width: 0; }
+    .nm-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+    .nm { font-size: 15px; font-weight: 600; min-width: 0; }
+    .pct { font-size: 15px; font-weight: 700; flex-shrink: 0; }
+    .pct.under, .remain.under { color: var(--primary); }
+    .pct.close, .remain.close { color: var(--warn-label); }
+    .pct.over, .remain.over, .pct.behind, .remain.behind { color: var(--neg); }
+    .pct.cleared, .remain.cleared { color: var(--pos); }
+    .pct.inactive, .remain.inactive { color: var(--muted); }
+    .date-lines { margin-top: 4px; display: flex; flex-direction: column; gap: 2px; }
+    .date-line { display: flex; gap: 8px; font-size: 12px; line-height: 1.35; }
+    .date-k { width: 36px; flex-shrink: 0; color: var(--muted); font-weight: 600; }
+    .date-v { color: var(--soft); font-weight: 500; }
+    .link-btn {
+      flex-shrink: 0; border: 1.5px solid var(--purple-border);
+      background: var(--purple-soft); color: var(--purple);
+      font: 600 11px var(--font); border-radius: var(--radius-pill);
+      padding: 4px 8px; cursor: pointer; min-height: 24px;
+      white-space: nowrap;
+    }
+    .inactive-tag {
+      font: 700 10px var(--font); color: var(--muted);
+      border: 1.5px dashed var(--stroke-strong); border-radius: var(--radius-pill);
+      padding: 3px 8px;
+    }
+    .money-line { display: flex; justify-content: space-between; align-items: baseline; margin-top: 8px; }
+    .money-line .spent { font-size: 16px; font-weight: 700; }
+    .money-line .of { font-size: 12px; color: var(--muted); font-weight: 500; }
+    .remain { font-size: 12px; margin-top: 2px; }
+    .bar {
+      height: 8px; border-radius: var(--radius-pill); background: rgba(255,255,255,0.08);
+      margin-top: 8px; overflow: hidden;
+    }
+    .bar > i { display: block; height: 100%; border-radius: var(--radius-pill); max-width: 100%; }
+    .bar.under > i { background: var(--primary); }
+    .bar.close > i { background: var(--warn-label); }
+    .bar.over > i, .bar.behind > i { background: var(--neg); }
+    .bar.cleared > i { background: var(--pos); }
+
+    .empty {
+      text-align: center; padding: 28px 12px; margin-bottom: 12px;
+      border: 1px solid var(--card-border); border-radius: var(--radius-card);
+      background: linear-gradient(145deg, var(--card-a), var(--card-b));
+    }
+    .empty .ic { font-size: 28px; margin-bottom: 8px; }
+    .empty h3 { font-size: 17px; font-weight: 700; margin-bottom: 6px; }
+    .empty p { font-size: 12px; color: var(--soft); line-height: 1.4; margin-bottom: 14px; }
+
+    .tabbar {
+      position: absolute; left: 10px; right: 10px; bottom: 10px;
+      height: 52px; display: flex; gap: 6px; z-index: 3;
+    }
+    .tabbar button {
+      flex: 1; border: 0; cursor: default;
+      background: #0b0d12; color: var(--muted);
+      border-radius: var(--radius-pill);
+      box-shadow: 0 0 0 1.5px rgba(255,255,255,0.28);
+      font: 600 9px var(--font); display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 2px;
+    }
+    .tabbar button.on {
+      color: var(--text);
+      box-shadow: 0 0 0 1.5px rgba(255,255,255,0.4);
+      background: #141821;
+    }
+    .tabbar .g { font-size: 16px; line-height: 1; }
+
+    .overlay {
+      position: absolute; inset: 0; z-index: 8;
+      background: var(--dialog-bd);
+      display: flex; align-items: flex-end; justify-content: center;
+      padding: 16px 12px 72px;
+    }
+    .overlay.center { align-items: center; padding-bottom: 16px; }
+    .sheet {
+      width: 100%; max-height: 86%; overflow: auto;
+      background: var(--surface); border: 1px solid var(--stroke-strong);
+      border-radius: var(--radius-card); padding: 16px 14px 14px;
+    }
+    .sheet h3 { font-size: 18px; font-weight: 700; margin-bottom: 4px; }
+    .fl { font-size: 14px; font-weight: 600; color: var(--soft); margin: 12px 0 3px; }
+    .field {
+      height: 52px; border: 1.5px solid var(--field); border-radius: var(--radius-md);
+      background: rgba(0,8,20,0.45); color: var(--text);
+      font: 500 16px var(--font); padding: 0 10px; width: 100%;
+    }
+    .hint-iso { font: 400 11px var(--font); color: var(--muted); margin-top: 4px; }
+    .sheet-foot { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+    .dialog {
+      width: 100%; background: var(--surface);
+      border: 1px solid var(--warn-border); border-radius: var(--radius-card);
+      overflow: hidden;
+    }
+    .dialog .accent { height: 4px; background: var(--warn-label); }
+    .dialog .accent.danger { background: var(--danger-label); }
+    .dialog .pad { padding: 16px 14px 14px; }
+    .dialog h3 { font-size: 17px; font-weight: 700; margin-bottom: 8px; }
+    .dialog p { font-size: 14px; color: var(--soft); line-height: 1.45; }
+
+    .watch p { font-size: 13px; color: var(--soft); line-height: 1.45; margin-bottom: 10px; }
+    .watch pre {
+      font: 500 11px/1.45 ui-monospace, Menlo, monospace;
+      background: #00050d; border: 1px solid var(--stroke);
+      border-radius: var(--radius-sm); padding: 10px; color: var(--soft);
+      white-space: pre-wrap; word-break: break-word; max-height: 460px; overflow: auto;
+    }
+    .watch .flash { color: var(--pos); font-weight: 700; font-size: 12px; margin-bottom: 8px; }
+  </style>
+</head>
+<body>
+  <div class="page-head">
+    <h1>Budget / Wayfinder</h1>
+    <p>
+      Throwaway phone that copies shipped chrome: Analysis scope pills, header + ring,
+      Subcategories group cards, dashed inactive, Settings date + amount formats.
+      Frozen today is <strong>20 Aug 2026</strong>. Do not copy this HTML into the Expo app.
+    </p>
+    <span class="badge">PROTOTYPE — not the Expo app</span>
+  </div>
+  <div class="lock">
+    <strong>Locked chrome:</strong> Analysis <em>Budget</em> pill (not 20px title text) →
+    Budget page with back ring + outline <em>+</em>. One editor for add and edit.
+    Cards show integer % and sort by it. Section headers show ok / warning / red, not a total.
+    Start and End are separate lines. Linked N sits under the parent +.
+    Subs are inner cards with bars. Grey / not-active = dotted border.
+  </div>
+
+  <div class="stage">
+    <aside class="rail">
+      <h2>Examples</h2>
+      <div class="proto-tools">
+        <label>Amount format
+          <select id="fmtSel">
+            <option value="indian">Indian (lakhs)</option>
+            <option value="western">USA / International</option>
+            <option value="integer">No comma separator</option>
+          </select>
+        </label>
+        <label>Date format
+          <select id="dateSel">
+            <option value="DD-MM-YYYY">DD-MM-YYYY</option>
+            <option value="DD-MMM-YYYY">DD-MMM-YYYY</option>
+            <option value="YYYY-MM-DD">YYYY-MM-DD</option>
+            <option value="MM-DD-YYYY">MM-DD-YYYY</option>
+          </select>
+        </label>
+        <label>FY starts
+          <select id="fySel">
+            <option value="4">April</option>
+            <option value="7">July</option>
+            <option value="1">January</option>
+          </select>
+        </label>
+      </div>
+      <div id="examples"></div>
+    </aside>
+
+    <div class="phone" id="phone"></div>
+
+    <aside class="watch">
+      <h2>Watch</h2>
+      <div id="watch"></div>
+    </aside>
+  </div>
+
+<script>
+(function () {
+  "use strict";
+
+  const TODAY = new Date(2026, 7, 20);
+  const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+
+  const CATS = {
+    groc: { id: "groc", name: "Groceries", emoji: "🛒", tab: "expense" },
+    travel: { id: "travel", name: "Travel", emoji: "✈️", tab: "expense" },
+    dine: { id: "dine", name: "Dining", emoji: "🍽️", tab: "expense" },
+    shop: { id: "shop", name: "Shopping", emoji: "🛍️", tab: "expense" },
+    rent: { id: "rent", name: "Rent", emoji: "🏠", tab: "expense" },
+    salary: { id: "salary", name: "Salary", emoji: "💰", tab: "income" },
+    bonus: { id: "bonus", name: "Bonus", emoji: "🎁", tab: "income" },
+    sip: { id: "sip", name: "SIP", emoji: "📊", tab: "investment" },
+  };
+  const SUBS = {
+    fruit: { id: "fruit", categoryId: "groc", name: "Fruit", emoji: "🍎" },
+    veg: { id: "veg", categoryId: "groc", name: "Vegetables", emoji: "🥦" },
+  };
+
+  const GRAINS = ["day", "week", "month", "quarter", "half_year", "year"];
+  const GRAIN_LABEL = {
+    day: "Day", week: "Week", month: "Month",
+    quarter: "Quarter", half_year: "Half-year", year: "Year",
+  };
+
+  function pad(n) { return String(n).padStart(2, "0"); }
+  function iso(d) {
+    return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + d.getDate().toString().padStart(2, "0");
+  }
+  function addMonths(d, n) {
+    return new Date(d.getFullYear(), d.getMonth() + n, d.getDate());
+  }
+  function startOfMonth(d) { return new Date(d.getFullYear(), d.getMonth(), 1); }
+  function endOfMonth(d) { return new Date(d.getFullYear(), d.getMonth() + 1, 0); }
+  function startOfWeek(d) {
+    const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    const day = (x.getDay() + 6) % 7;
+    x.setDate(x.getDate() - day);
+    return x;
+  }
+  function endOfWeek(d) {
+    const s = startOfWeek(d);
+    return new Date(s.getFullYear(), s.getMonth(), s.getDate() + 6);
+  }
+  function fyStartYear(today, fyMonth) {
+    const m = today.getMonth() + 1;
+    return m >= fyMonth ? today.getFullYear() : today.getFullYear() - 1;
+  }
+  function fyStartDate(year, fyMonth) { return new Date(year, fyMonth - 1, 1); }
+  function fyEndDate(year, fyMonth) { return new Date(year + 1, fyMonth - 1, 0); }
+
+  function formatIso(isoStr, fmt) {
+    if (!isoStr) return "";
+    const parts = isoStr.split("-");
+    const y = parts[0];
+    const m = parts[1];
+    const d = parts[2];
+    const mon = MONTHS[Number(m) - 1];
+    if (fmt === "DD-MM-YYYY") return d + "-" + m + "-" + y;
+    if (fmt === "DD-MMM-YYYY") return d + "-" + mon + "-" + y;
+    if (fmt === "MM-DD-YYYY") return m + "-" + d + "-" + y;
+    return isoStr;
+  }
+  function formatRange(startIso, endIso) {
+    return formatIso(startIso, state.dateFormat) + " to " + formatIso(endIso, state.dateFormat);
+  }
+  function dateLinesHtml(b) {
+    return (
+      '<div class="date-lines">' +
+        '<div class="date-line"><span class="date-k">Start</span><span class="date-v">' + formatIso(b.startIso, state.dateFormat) + "</span></div>" +
+        '<div class="date-line"><span class="date-k">End</span><span class="date-v">' + (b.endIso ? formatIso(b.endIso, state.dateFormat) : "No end") + "</span></div>" +
+      "</div>"
+    );
+  }
+
+  function boxFor(grain, offset, fyMonth, today) {
+    if (grain === "day") {
+      const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - offset);
+      const s = iso(d);
+      return { startIso: s, endIso: s, label: formatIso(s, state.dateFormat), range: formatIso(s, state.dateFormat) };
+    }
+    if (grain === "week") {
+      const a = new Date(today.getFullYear(), today.getMonth(), today.getDate() - offset * 7);
+      const s = startOfWeek(a); const e = endOfWeek(a);
+      return {
+        startIso: iso(s), endIso: iso(e),
+        label: offset === 0 ? "This week" : formatIso(iso(s), state.dateFormat),
+        range: formatRange(iso(s), iso(e)),
+      };
+    }
+    if (grain === "month") {
+      const a = addMonths(today, -offset);
+      const s = startOfMonth(a); const e = endOfMonth(a);
+      const lab = s.toLocaleString("en-GB", { month: "short", year: "2-digit" });
+      return { startIso: iso(s), endIso: iso(e), label: lab, range: formatRange(iso(s), iso(e)) };
+    }
+    if (grain === "quarter") {
+      const fy0 = fyStartYear(today, fyMonth);
+      const monthsSince = (today.getFullYear() - fy0) * 12 + (today.getMonth() + 1 - fyMonth);
+      const q = Math.floor(monthsSince / 3) - offset;
+      const start = addMonths(fyStartDate(fy0, fyMonth), q * 3);
+      const end = new Date(start.getFullYear(), start.getMonth() + 3, 0);
+      const qn = ((q % 4) + 4) % 4 + 1;
+      return { startIso: iso(start), endIso: iso(end), label: "Q" + qn, range: formatRange(iso(start), iso(end)) };
+    }
+    if (grain === "half_year") {
+      const fy0 = fyStartYear(today, fyMonth);
+      const monthsSince = (today.getFullYear() - fy0) * 12 + (today.getMonth() + 1 - fyMonth);
+      const h = Math.floor(monthsSince / 6) - offset;
+      const start = addMonths(fyStartDate(fy0, fyMonth), h * 6);
+      const end = new Date(start.getFullYear(), start.getMonth() + 6, 0);
+      const hn = ((h % 2) + 2) % 2 + 1;
+      return { startIso: iso(start), endIso: iso(end), label: "H" + hn, range: formatRange(iso(start), iso(end)) };
+    }
+    const fy0 = fyStartYear(today, fyMonth) - offset;
+    const s = fyStartDate(fy0, fyMonth);
+    const e = fyEndDate(fy0, fyMonth);
+    return { startIso: iso(s), endIso: iso(e), label: "FY" + String(fy0).slice(2), range: formatRange(iso(s), iso(e)) };
+  }
+
+  function indianGroup(intStr) {
+    if (intStr.length <= 3) return intStr;
+    const last3 = intStr.slice(-3);
+    let rest = intStr.slice(0, -3);
+    const parts = [];
+    while (rest.length > 2) {
+      parts.unshift(rest.slice(-2));
+      rest = rest.slice(0, -2);
+    }
+    if (rest) parts.unshift(rest);
+    return parts.join(",") + "," + last3;
+  }
+  function westernGroup(intStr) {
+    return intStr.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  }
+  function formatMinor(minor, format, symbol) {
+    const neg = minor < 0;
+    const abs = Math.abs(minor);
+    const rupees = Math.floor(abs / 100);
+    const paise = abs % 100;
+    let intStr = String(rupees);
+    if (format === "indian") intStr = indianGroup(intStr);
+    else if (format === "western") intStr = westernGroup(intStr);
+    return (neg ? "−" : "") + symbol + intStr + "." + pad(paise);
+  }
+  function parseRupeesToMinor(text) {
+    const plain = String(text).replace(/,/g, "").replace(/\s/g, "").trim();
+    if (!/^-?\d+(\.\d{1,2})?$/.test(plain)) throw new Error("Use up to 2 decimal places.");
+    const neg = plain.startsWith("-");
+    const bits = (neg ? plain.slice(1) : plain).split(".");
+    const w = bits[0];
+    const f = bits[1] || "";
+    const minor = Number(w) * 100 + Number((f + "00").slice(0, 2));
+    if (!Number.isInteger(minor)) throw new Error("Ledger amounts must be integer paise.");
+    return neg ? -minor : minor;
+  }
+
+  function rangesOverlap(aStart, aEnd, bStart, bEnd) {
+    const aE = aEnd || "9999-12-31";
+    const bE = bEnd || "9999-12-31";
+    return aStart <= bE && bStart <= aE;
+  }
+  function isActiveInBox(b, box) {
+    return b.startIso <= box.endIso && (b.endIso == null || b.endIso >= box.startIso);
+  }
+  function clipWindow(b, box) {
+    const start = b.startIso > box.startIso ? b.startIso : box.startIso;
+    const endRaw = b.endIso || box.endIso;
+    const end = endRaw < box.endIso ? endRaw : box.endIso;
+    return { startIso: start, endIso: end };
+  }
+  function lineMatches(b, line) {
+    if (line.type === "transfer") return false;
+    const cat = CATS[b.categoryId];
+    if (!cat) return false;
+    if (cat.tab === "income") {
+      if (line.type !== "income" || line.categoryId !== b.categoryId) return false;
+    } else if (cat.tab === "investment") {
+      if (line.type !== "expense" || !line.isInvestment || line.categoryId !== b.categoryId) return false;
+    } else {
+      if (line.type !== "expense" || line.isInvestment || line.categoryId !== b.categoryId) return false;
+    }
+    if (b.subcategoryId) return line.subcategoryId === b.subcategoryId;
+    /* Parent residual: skip lines already owned by a slice on THIS card. */
+    if (line.subcategoryId) {
+      const reserved = kidsOf(b.id).map(function (k) { return k.subcategoryId; });
+      if (reserved.indexOf(line.subcategoryId) !== -1) return false;
+    }
+    return true;
+  }
+  function spentMinor(b, lines, box) {
+    if (!isActiveInBox(b, box)) return 0;
+    const clip = clipWindow(b, box);
+    let sum = 0;
+    for (const line of lines) {
+      if (line.date < clip.startIso || line.date > clip.endIso) continue;
+      if (!lineMatches(b, line)) continue;
+      sum += line.amountMinor;
+    }
+    return sum;
+  }
+  function percentOf(spent, amount) {
+    if (amount <= 0) return spent > 0 ? 100 : 0;
+    return Math.floor((spent * 100) / amount);
+  }
+  function toneFor(tab, spent, amount) {
+    if (amount <= 0) {
+      if (tab === "income") return "cleared";
+      return spent > 0 ? "over" : "under";
+    }
+    if (tab === "income") {
+      if (spent >= amount) return "cleared";
+      if (spent * 10 >= amount * 9) return "close";
+      return "behind";
+    }
+    if (spent > amount) return "over";
+    if (spent * 10 >= amount * 9) return "close";
+    return "under";
+  }
+  function fillAmountMinor(b) {
+    if (b.parentId) return b.amountMinor;
+    let allocated = 0;
+    kidsOf(b.id).forEach(function (k) { allocated += k.amountMinor; });
+    return b.amountMinor - allocated;
+  }
+  function project(b, lines, box) {
+    const active = isActiveInBox(b, box);
+    const spent = active ? spentMinor(b, lines, box) : 0;
+    const fill = fillAmountMinor(b);
+    const remaining = fill - spent;
+    const tab = CATS[b.categoryId].tab;
+    return {
+      active: active,
+      spentMinor: spent,
+      fillAmountMinor: fill,
+      totalAmountMinor: b.amountMinor,
+      remainingMinor: remaining,
+      percent: active ? percentOf(spent, fill) : null,
+      tone: active ? toneFor(tab, spent, fill) : "inactive",
+      clip: active ? clipWindow(b, box) : null,
+    };
+  }
+  function sortCards(rows, box, tab) {
+    return rows.slice().sort(function (a, b) {
+      const pa = project(a, state.lines, box);
+      const pb = project(b, state.lines, box);
+      const aInactive = pa.percent == null;
+      const bInactive = pb.percent == null;
+      if (aInactive !== bInactive) return aInactive ? 1 : -1;
+      if (pa.percent !== pb.percent) {
+        return tab === "income" ? pa.percent - pb.percent : pb.percent - pa.percent;
+      }
+      return nameOf(a).localeCompare(nameOf(b));
+    });
+  }
+
+  /** Active parent + sub tones in this section. Inactive cards are omitted. */
+  function sectionToneCounts(rows, box) {
+    const counts = { ok: 0, warn: 0, red: 0 };
+    function add(p) {
+      if (!p.active) return;
+      if (p.tone === "under" || p.tone === "cleared") counts.ok += 1;
+      else if (p.tone === "close") counts.warn += 1;
+      else if (p.tone === "over" || p.tone === "behind") counts.red += 1;
+    }
+    rows.forEach(function (b) {
+      add(project(b, state.lines, box));
+      kidsOf(b.id).forEach(function (k) { add(project(k, state.lines, box)); });
+    });
+    return counts;
+  }
+
+  function tonePillsHtml(counts) {
+    if (counts.ok + counts.warn + counts.red === 0) return "";
+    return (
+      '<span class="tone-pills" title="' + counts.ok + " ok · " + counts.warn + " warning · " + counts.red + ' red">' +
+        '<span class="tone-pill ok">' + counts.ok + "</span>" +
+        '<span class="tone-pill warn">' + counts.warn + "</span>" +
+        '<span class="tone-pill red">' + counts.red + "</span>" +
+      "</span>"
+    );
+  }
+
+  function assertWrite(input, existing) {
+    if (!Number.isInteger(input.amountMinor) || input.amountMinor <= 0) {
+      return { code: "amount_not_positive", message: "Amount must be a positive rupee amount." };
+    }
+    if (input.endIso && input.endIso < input.startIso) {
+      return { code: "end_before_start", message: "End date cannot be before start date." };
+    }
+    if (input.parentId) {
+      const parent = existing.find(function (x) { return x.id === input.parentId; });
+      if (!parent) return { code: "sub_without_parent", message: "Set the category budget first." };
+      if (parent.grain !== input.grain || parent.startIso !== input.startIso || (parent.endIso || null) !== (input.endIso || null)) {
+        return { code: "sub_dates", message: "Sub-category must copy the category card’s time box and dates." };
+      }
+      const siblings = existing.filter(function (x) {
+        return x.parentId === parent.id && x.id !== input.id;
+      });
+      let sum = input.amountMinor;
+      for (const s of siblings) sum += s.amountMinor;
+      if (sum > parent.amountMinor) {
+        const used = sum - input.amountMinor;
+        const left = parent.amountMinor - used;
+        return {
+          code: "sub_sum_exceeds_parent",
+          message:
+            CATS[parent.categoryId].name + " is " + money(parent.amountMinor) +
+            ". Other slices already use " + money(used) +
+            ". Max left for this slice is " + money(left) + ".",
+        };
+      }
+    } else if (input.id) {
+      const kids = existing.filter(function (x) { return x.parentId === input.id; });
+      let sum = 0;
+      for (const s of kids) sum += s.amountMinor;
+      if (input.amountMinor < sum) {
+        return {
+          code: "parent_below_sub_sum",
+          message: "Lower the sub-category amounts first. They currently add up to " + money(sum) + ".",
+        };
+      }
+    }
+    const others = existing.filter(function (x) {
+      return x.id !== input.id &&
+        !x.parentId &&
+        !input.parentId &&
+        x.categoryId === input.categoryId &&
+        x.grain === input.grain;
+    });
+    for (const o of others) {
+      if (o.endIso == null && rangesOverlap(o.startIso, o.endIso, input.startIso, input.endIso)) {
+        return {
+          code: "overlap_open_ended",
+          message:
+            CATS[input.categoryId].name + " already has a " + GRAIN_LABEL[input.grain] +
+            " budget with no end date. Set an end date on that card yourself, then add this one. Nothing was changed automatically.",
+        };
+      }
+      if (rangesOverlap(o.startIso, o.endIso, input.startIso, input.endIso)) {
+        return {
+          code: "overlap_range",
+          message: "This date range overlaps another " + CATS[input.categoryId].name + " " + GRAIN_LABEL[input.grain] + " budget.",
+        };
+      }
+    }
+    return null;
+  }
+
+  function rupees(n) { return Math.round(n * 100); }
+
+  function defaultBudgets() {
+    return [
+      { id: "b-groc-m", categoryId: "groc", subcategoryId: null, parentId: null, grain: "month", amountMinor: rupees(15000), startIso: "2026-04-01", endIso: null },
+      { id: "b-fruit-m", categoryId: "groc", subcategoryId: "fruit", parentId: "b-groc-m", grain: "month", amountMinor: rupees(2000), startIso: "2026-04-01", endIso: null },
+      { id: "b-veg-m", categoryId: "groc", subcategoryId: "veg", parentId: "b-groc-m", grain: "month", amountMinor: rupees(3000), startIso: "2026-04-01", endIso: null },
+      { id: "b-groc-y", categoryId: "groc", subcategoryId: null, parentId: null, grain: "year", amountMinor: rupees(180000), startIso: "2026-04-01", endIso: null },
+      { id: "b-travel-m", categoryId: "travel", subcategoryId: null, parentId: null, grain: "month", amountMinor: rupees(8000), startIso: "2026-01-01", endIso: null },
+      { id: "b-dine-m", categoryId: "dine", subcategoryId: null, parentId: null, grain: "month", amountMinor: rupees(5000), startIso: "2026-01-01", endIso: null },
+      { id: "b-shop-m", categoryId: "shop", subcategoryId: null, parentId: null, grain: "month", amountMinor: rupees(4000), startIso: "2026-01-01", endIso: null },
+      { id: "b-salary-m", categoryId: "salary", subcategoryId: null, parentId: null, grain: "month", amountMinor: rupees(80000), startIso: "2026-04-01", endIso: null },
+      { id: "b-sip-m", categoryId: "sip", subcategoryId: null, parentId: null, grain: "month", amountMinor: rupees(10000), startIso: "2026-04-01", endIso: null },
+    ];
+  }
+  function defaultLines() {
+    return [
+      { id: "t1", date: "2026-08-04", type: "expense", amountMinor: rupees(850), categoryId: "groc", subcategoryId: "fruit", isInvestment: false },
+      { id: "t2", date: "2026-08-12", type: "expense", amountMinor: rupees(420), categoryId: "groc", subcategoryId: "fruit", isInvestment: false },
+      { id: "t3", date: "2026-08-18", type: "expense", amountMinor: rupees(2100), categoryId: "groc", subcategoryId: "veg", isInvestment: false },
+      { id: "t4", date: "2026-08-19", type: "expense", amountMinor: rupees(1600), categoryId: "groc", subcategoryId: null, isInvestment: false },
+      { id: "t5", date: "2026-08-07", type: "expense", amountMinor: rupees(3200), categoryId: "travel", subcategoryId: null, isInvestment: false },
+      { id: "t6", date: "2026-08-03", type: "expense", amountMinor: rupees(4600), categoryId: "dine", subcategoryId: null, isInvestment: false },
+      { id: "t7", date: "2026-08-11", type: "expense", amountMinor: rupees(4800), categoryId: "shop", subcategoryId: null, isInvestment: false },
+      { id: "t8", date: "2026-08-01", type: "income", amountMinor: rupees(50000), categoryId: "salary", subcategoryId: null, isInvestment: false },
+      { id: "t9", date: "2026-08-05", type: "expense", amountMinor: rupees(10000), categoryId: "sip", subcategoryId: null, isInvestment: true },
+      { id: "t10", date: "2026-07-20", type: "expense", amountMinor: rupees(900), categoryId: "groc", subcategoryId: "fruit", isInvestment: false },
+      { id: "t11", date: "2026-08-10", type: "transfer", amountMinor: rupees(5000), categoryId: "groc", subcategoryId: null, isInvestment: false },
+    ];
+  }
+
+  const EXAMPLES = [
+    { id: "door", title: "Analysis door", hint: "Budget is a pill chip (same family as All accounts), not a 20px title word. Tap it." },
+    { id: "livedin", title: "Lived-in month · % sort", hint: "Groceries leftover = ₹10,000 (15k − Fruit 2k − Veg 3k), spent only no-sub ₹1,600 = 16%. Fruit 63%, Veg 70%. Shopping 120% still first." },
+    { id: "subs", title: "Sub cards + parent +", hint: "Groceries group = Subcategories master shape. Tap the 36px + to add a slice in the SAME editor." },
+    { id: "fruit20k", title: "Fruit ₹20,000 blocked", hint: "Same editor, parent locked. Veg already uses ₹3,000 so leftover is ₹12,000." },
+    { id: "linked", title: "Linked Month + Year", hint: "Month has Fruit+Veg slices so leftover is no-sub only. Year has no slices so it still counts all Groceries including Fruit." },
+    { id: "openend", title: "Open-ended overlap error", hint: "Second Month Groceries while first has no end → error. No auto end. Same editor as Add." },
+    { id: "twoMonths", title: "Raise amount from July", hint: "End 30 Jun, then ₹20,000 from 1 Jul. Adjacent days OK." },
+    { id: "grey", title: "Dotted / not active", hint: "Step Month to Feb 2026. Cards stay, dashed border, no bar, % is —." },
+    { id: "partial", title: "Start mid-month", hint: "Start 15 Aug. 12 Aug does not count. Bar vs full amount. Date shows in Settings format." },
+    { id: "income", title: "Income = minimum", hint: "Salary 62% — income sorts lowest % first (furthest behind)." },
+    { id: "invest", title: "Investment tab", hint: "SIP 100% cleared. Orange chip. Transfers never fill." },
+    { id: "refund", title: "Refund reduces spent", hint: "Shopping over, return brings % down." },
+    { id: "half", title: "Half-year follows FY", hint: "April FY → H1 Apr–Sep. Switch FY / date format in the selectors." },
+    { id: "empty", title: "Empty + header add", hint: "No body Add button. Header outline + (and empty-state chip) open the same editor." },
+    { id: "edit", title: "Tap card to edit", hint: "No Edit button on the card. Tap Groceries — same sheet as Add, with Delete." },
+    { id: "fullslice", title: "Whole envelope on Fruit", hint: "Fruit ₹15,000 → leftover ₹0. Veg + no-sub spend is OVER on Groceries leftover. They do not fill the Fruit card." },
+    { id: "residual", title: "Groceries 15k · Fruit 12k", hint: "Your rule: Fruit is Fruit-only ₹12,000. Leftover ₹3,000 is Veg + no-sub until you add a Veg slice. Here that other spend is ₹3,700 → leftover over." },
+  ];
+
+  const state = {
+    screen: "analysis",
+    tab: "expense",
+    amountFormat: "indian",
+    dateFormat: "DD-MM-YYYY",
+    symbol: "₹",
+    fyMonth: 4,
+    offsets: { day: 0, week: 0, month: 0, quarter: 0, half_year: 0, year: 0 },
+    collapsed: { day: true, week: true, month: false, quarter: true, half_year: true, year: false },
+    budgets: defaultBudgets(),
+    lines: defaultLines(),
+    overlay: null,
+    dialog: null,
+    example: "door",
+    lastAction: "Open the prototype. You are on Analysis.",
+    form: null,
+  };
+
+  function money(minor) {
+    return formatMinor(minor, state.amountFormat, state.symbol);
+  }
+  function parentsForTab() {
+    return state.budgets.filter(function (b) {
+      return !b.parentId && CATS[b.categoryId].tab === state.tab;
+    });
+  }
+  function kidsOf(id) {
+    return state.budgets.filter(function (b) { return b.parentId === id; });
+  }
+  function linkedCount(categoryId) {
+    return state.budgets.filter(function (b) { return !b.parentId && b.categoryId === categoryId; }).length;
+  }
+  function nameOf(b) {
+    const cat = CATS[b.categoryId];
+    if (b.subcategoryId) return cat.emoji + " " + cat.name + " · " + SUBS[b.subcategoryId].name;
+    return cat.emoji + " " + cat.name;
+  }
+  function displayName(b) {
+    if (b.subcategoryId) return SUBS[b.subcategoryId].name;
+    return CATS[b.categoryId].name;
+  }
+  function displayEmoji(b) {
+    if (b.subcategoryId) return SUBS[b.subcategoryId].emoji;
+    return CATS[b.categoryId].emoji;
+  }
+
+  function showDialog(title, message, kind) {
+    state.dialog = { title: title, message: message, kind: kind || "warning" };
+    state.lastAction = title + " — " + message;
+    render();
+  }
+
+  function resetChrome() {
+    state.dialog = null;
+    state.overlay = null;
+    state.form = null;
+    state.budgets = defaultBudgets();
+    state.lines = defaultLines();
+    state.offsets = { day: 0, week: 0, month: 0, quarter: 0, half_year: 0, year: 0 };
+    state.collapsed = { day: true, week: true, month: false, quarter: true, half_year: true, year: false };
+    state.tab = "expense";
+    state.screen = "budget";
+  }
+
+  /** One editor — add category, add sub, or edit either. */
+  function openEditor(opts) {
+    state.overlay = "editor";
+    if (opts.id) {
+      const b = state.budgets.find(function (x) { return x.id === opts.id; });
+      state.form = {
+        mode: "edit",
+        id: b.id,
+        parentId: b.parentId,
+        categoryId: b.categoryId,
+        subcategoryId: b.subcategoryId,
+        grain: b.grain,
+        amount: (b.amountMinor / 100).toFixed(2),
+        startIso: b.startIso,
+        endIso: b.endIso || "",
+      };
+      state.lastAction = "Opened the one editor on " + nameOf(b) + " (edit).";
+      render();
+      return;
+    }
+    if (opts.parentId) {
+      const parent = state.budgets.find(function (x) { return x.id === opts.parentId; });
+      const subOptions = Object.keys(SUBS).filter(function (id) { return SUBS[id].categoryId === parent.categoryId; });
+      state.form = {
+        mode: "add-sub",
+        id: null,
+        parentId: parent.id,
+        categoryId: parent.categoryId,
+        subcategoryId: opts.subcategoryId || subOptions[0],
+        grain: parent.grain,
+        amount: opts.amount || "",
+        startIso: parent.startIso,
+        endIso: parent.endIso || "",
+      };
+      state.lastAction = "Opened the one editor to add a slice under " + nameOf(parent) + ".";
+      render();
+      return;
+    }
+    const grain = opts.grain || "month";
+    const box = boxFor(grain, 0, state.fyMonth, TODAY);
+    const cats = Object.keys(CATS).filter(function (id) { return CATS[id].tab === state.tab; });
+    state.form = {
+      mode: "add",
+      id: null,
+      parentId: null,
+      categoryId: opts.categoryId || cats[0],
+      subcategoryId: null,
+      grain: grain,
+      amount: opts.amount || "",
+      startIso: opts.startIso || box.startIso,
+      endIso: opts.endIso || "",
+    };
+    state.lastAction = "Opened the one editor to add a " + GRAIN_LABEL[grain] + " budget.";
+    render();
+  }
+
+  function saveEditor() {
+    syncFormFromDom();
+    const f = state.form;
+    let amountMinor;
+    try { amountMinor = parseRupeesToMinor(f.amount); }
+    catch (e) { showDialog("Could not save", e.message); return; }
+
+    if (f.mode === "add") {
+      const input = {
+        id: "new-" + Date.now(),
+        categoryId: f.categoryId,
+        subcategoryId: null,
+        parentId: null,
+        grain: f.grain,
+        amountMinor: amountMinor,
+        startIso: f.startIso,
+        endIso: f.endIso || null,
+      };
+      const err = assertWrite(input, state.budgets);
+      if (err) { showDialog("Could not save", err.message); return; }
+      state.budgets.push(input);
+      state.collapsed[input.grain] = false;
+      state.overlay = null;
+      state.lastAction = "Saved " + CATS[input.categoryId].name + " " + GRAIN_LABEL[input.grain] + " " + money(amountMinor) + ".";
+      render();
+      return;
+    }
+
+    if (f.mode === "add-sub") {
+      const parent = state.budgets.find(function (x) { return x.id === f.parentId; });
+      const existing = state.budgets.find(function (x) {
+        return x.parentId === parent.id && x.subcategoryId === f.subcategoryId;
+      });
+      const input = {
+        id: existing ? existing.id : "sub-" + Date.now(),
+        categoryId: parent.categoryId,
+        subcategoryId: f.subcategoryId,
+        parentId: parent.id,
+        grain: parent.grain,
+        amountMinor: amountMinor,
+        startIso: parent.startIso,
+        endIso: parent.endIso,
+      };
+      const err = assertWrite(input, state.budgets);
+      if (err) { showDialog("Could not save", err.message); return; }
+      if (existing) {
+        state.budgets = state.budgets.map(function (b) { return b.id === existing.id ? input : b; });
+      } else {
+        state.budgets.push(input);
+      }
+      state.overlay = null;
+      state.lastAction = "Saved " + SUBS[input.subcategoryId].name + " slice " + money(amountMinor) + ".";
+      render();
+      return;
+    }
+
+    const cur = state.budgets.find(function (x) { return x.id === f.id; });
+    const input = Object.assign({}, cur, {
+      amountMinor: amountMinor,
+      startIso: cur.parentId ? cur.startIso : f.startIso,
+      endIso: cur.parentId ? cur.endIso : (f.endIso || null),
+    });
+    const err = assertWrite(input, state.budgets);
+    if (err) { showDialog("Could not save", err.message); return; }
+    if (!cur.parentId) {
+      state.budgets = state.budgets.map(function (b) {
+        if (b.id === cur.id) return input;
+        if (b.parentId === cur.id) {
+          return Object.assign({}, b, { startIso: input.startIso, endIso: input.endIso, grain: input.grain });
+        }
+        return b;
+      });
+    } else {
+      state.budgets = state.budgets.map(function (b) { return b.id === cur.id ? input : b; });
+    }
+    state.overlay = null;
+    state.lastAction = "Updated " + nameOf(input) + " to " + money(amountMinor) + ".";
+    render();
+  }
+
+  function deleteCard(id) {
+    state.budgets = state.budgets.filter(function (b) { return b.id !== id && b.parentId !== id; });
+    state.overlay = null;
+    state.lastAction = "Deleted that budget card (subs of it went too).";
+    render();
+  }
+
+  function remainCopy(tab, p) {
+    if (!p.active) return "Not active in this box";
+    if (tab === "income") {
+      if (p.tone === "cleared") return "Cleared · " + money(p.spentMinor) + " in";
+      return "Behind by " + money(Math.max(0, p.remainingMinor));
+    }
+    if (p.tone === "over") return "Over by " + money(-p.remainingMinor);
+    return "Remaining " + money(p.remainingMinor);
+  }
+  function barWidth(p) {
+    if (!p.active || p.percent == null) return 0;
+    return Math.max(0, Math.min(100, p.percent));
+  }
+
+  function renderFill(b, box) {
+    const p = project(b, state.lines, box);
+    const tab = CATS[b.categoryId].tab;
+    const pctLabel = p.percent == null ? "—" : p.percent + "%";
+    const tone = p.tone;
+    let html = '<div class="fill">';
+    html += '<div class="fill-top">';
+    html += '<div class="emo">' + displayEmoji(b) + "</div>";
+    html += '<div class="meta">';
+    html += '<div class="nm-row"><div class="nm">' + displayName(b) + '</div><div class="pct ' + tone + '">' + pctLabel + "</div></div>";
+    html += dateLinesHtml(b);
+    html += "</div></div>";
+    html += '<div class="money-line"><span class="spent">' + money(p.spentMinor) + '</span><span class="of">of ' + money(p.fillAmountMinor) + "</span></div>";
+    if (!b.parentId && p.fillAmountMinor !== p.totalAmountMinor) {
+      html += '<div class="date-line" style="margin-top:4px"><span class="date-k">Other</span><span class="date-v">Unallocated of ' + money(p.totalAmountMinor) + "</span></div>";
+    }
+    html += '<div class="remain ' + tone + '">' + remainCopy(tab, p) + "</div>";
+    if (p.active) {
+      html += '<div class="bar ' + tone + '"><i style="width:' + barWidth(p) + '%"></i></div>';
+    }
+    html += "</div>";
+    return html;
+  }
+
+  function renderGroup(b, box) {
+    const p = project(b, state.lines, box);
+    const linked = linkedCount(b.categoryId) >= 2;
+    const kids = sortCards(kidsOf(b.id), box, CATS[b.categoryId].tab);
+    let html = '<div class="group' + (p.active ? "" : " inactive") + '" data-act="edit" data-id="' + b.id + '">';
+    html += '<div class="group-head">';
+    html += '<div class="grow">' + renderFill(b, box) + "</div>";
+    html += '<div class="group-aside">';
+    html += '<button class="group-add" data-act="add-sub" data-id="' + b.id + '" aria-label="Add sub-category budget">+</button>';
+    if (linked) html += '<button class="link-btn" data-act="linked" data-cat="' + b.categoryId + '">Linked ' + linkedCount(b.categoryId) + "</button>";
+    if (!p.active) html += '<span class="inactive-tag">Not active</span>';
+    html += "</div></div>";
+    if (!kids.length) {
+      html += '<div class="group-empty">No sub-category budgets. Tap + to add a slice under this category.</div>';
+    } else {
+      kids.forEach(function (k) {
+        const kp = project(k, state.lines, box);
+        html += '<div class="sub-card' + (kp.active ? "" : " inactive") + '" data-act="edit" data-id="' + k.id + '">';
+        html += renderFill(k, box);
+        html += "</div>";
+      });
+    }
+    html += "</div>";
+    return html;
+  }
+
+  function loadExample(id) {
+    state.example = id;
+    resetChrome();
+
+    if (id === "door") {
+      state.screen = "analysis";
+      state.lastAction = "Analysis hub. Budget is a pill in the header right slot (scope-chip chrome).";
+    } else if (id === "livedin") {
+      state.lastAction = "Groceries leftover ₹10,000, no-sub spent ₹1,600 (16%). Fruit ₹1,270 / ₹2,000. Veg ₹2,100 / ₹3,000. Fruit/Veg no longer fill Groceries leftover.";
+    } else if (id === "subs") {
+      state.lastAction = "Groceries group copies Settings → Subcategories: outer box, inner cards, 36px + ring.";
+    } else if (id === "fruit20k") {
+      openEditor({ parentId: "b-groc-m", subcategoryId: "fruit", amount: "20000.00" });
+      state.lastAction = "Trying Fruit ₹20,000 while Veg uses ₹3,000. Save will block: max left ₹12,000.";
+      render();
+      return;
+    } else if (id === "linked") {
+      state.overlay = "linked";
+      state.form = { categoryId: "groc" };
+      state.lastAction = "Linked: Month leftover is no-sub only. Year has no Fruit/Veg slices so Year still counts all Groceries.";
+    } else if (id === "openend") {
+      openEditor({ categoryId: "groc", grain: "month", amount: "20000", startIso: "2026-07-01" });
+      state.lastAction = "Add Groceries Month ₹20,000 from 1 Jul while the April card has no end → error.";
+      render();
+      return;
+    } else if (id === "twoMonths") {
+      state.budgets = state.budgets.map(function (b) {
+        if (b.id === "b-groc-m" || b.parentId === "b-groc-m") return Object.assign({}, b, { endIso: "2026-06-30" });
+        return b;
+      });
+      state.budgets.push({
+        id: "b-groc-m2", categoryId: "groc", subcategoryId: null, parentId: null,
+        grain: "month", amountMinor: rupees(20000), startIso: "2026-07-01", endIso: null,
+      });
+      state.lastAction = "First Groceries Month ends 30 Jun. Second starts 1 Jul at ₹20,000. August uses the second card.";
+    } else if (id === "grey") {
+      state.offsets.month = 6;
+      state.lastAction = "Month section on Feb 2026. Groceries started 1 Apr — dashed border, not active, still tappable.";
+    } else if (id === "partial") {
+      state.budgets = [
+        { id: "b-groc-m", categoryId: "groc", subcategoryId: null, parentId: null, grain: "month", amountMinor: rupees(15000), startIso: "2026-08-15", endIso: null },
+      ];
+      state.lines = [
+        { id: "p1", date: "2026-08-12", type: "expense", amountMinor: rupees(3000), categoryId: "groc", subcategoryId: null, isInvestment: false },
+        { id: "p2", date: "2026-08-18", type: "expense", amountMinor: rupees(2500), categoryId: "groc", subcategoryId: null, isInvestment: false },
+      ];
+      state.collapsed.year = true;
+      state.lastAction = "Start 15 Aug. ₹3,000 on 12 Aug does NOT count. ₹2,500 on 18 Aug does. Bar vs full ₹15,000.";
+    } else if (id === "income") {
+      state.tab = "income";
+      state.lastAction = "Salary target ₹80,000. Posted ₹50,000 → 62%. Income sorts lowest % first.";
+    } else if (id === "invest") {
+      state.tab = "investment";
+      state.lastAction = "SIP ₹10,000 of ₹10,000 = 100%. Transfer is not on this tab.";
+    } else if (id === "refund") {
+      state.lines.push({
+        id: "r1", date: "2026-08-20", type: "expense", amountMinor: rupees(-2000),
+        categoryId: "shop", subcategoryId: null, isInvestment: false,
+      });
+      state.lastAction = "Shopping was 120%. Refund ₹2,000 → spent ₹2,800 of ₹4,000 = 70%.";
+    } else if (id === "half") {
+      state.collapsed.month = true;
+      state.collapsed.year = true;
+      state.collapsed.half_year = false;
+      state.budgets.push({
+        id: "b-groc-h", categoryId: "groc", subcategoryId: null, parentId: null,
+        grain: "half_year", amountMinor: rupees(90000), startIso: "2026-04-01", endIso: null,
+      });
+      state.lastAction = "Half-year H1 with FY starting April = 1 Apr 2026 to 30 Sep 2026.";
+    } else if (id === "empty") {
+      state.budgets = [];
+      state.lines = [];
+      state.lastAction = "No budgets. Header + and empty-state Add open the same editor. No body Add button.";
+    } else if (id === "edit") {
+      openEditor({ id: "b-groc-m" });
+      return;
+    } else if (id === "fullslice") {
+      state.budgets = [
+        { id: "b-groc-m", categoryId: "groc", subcategoryId: null, parentId: null, grain: "month", amountMinor: rupees(15000), startIso: "2026-04-01", endIso: null },
+        { id: "b-fruit-m", categoryId: "groc", subcategoryId: "fruit", parentId: "b-groc-m", grain: "month", amountMinor: rupees(15000), startIso: "2026-04-01", endIso: null },
+      ];
+      state.collapsed.year = true;
+      state.lastAction = "Fruit holds the whole ₹15,000 (leftover ₹0). Veg ₹2,100 + no-sub ₹1,600 = ₹3,700 over on Groceries leftover. Fruit card only counts Fruit ₹1,270.";
+    } else if (id === "residual") {
+      state.budgets = [
+        { id: "b-groc-m", categoryId: "groc", subcategoryId: null, parentId: null, grain: "month", amountMinor: rupees(15000), startIso: "2026-04-01", endIso: null },
+        { id: "b-fruit-m", categoryId: "groc", subcategoryId: "fruit", parentId: "b-groc-m", grain: "month", amountMinor: rupees(12000), startIso: "2026-04-01", endIso: null },
+      ];
+      state.collapsed.year = true;
+      state.lastAction = "Fruit ₹12,000. Leftover ₹3,000 for Veg + no-sub. Those txs are ₹2,100 + ₹1,600 = ₹3,700 → over leftover by ₹700.";
+    }
+    render();
+  }
+
+  function headerHtml(budgetPage) {
+    if (budgetPage) {
+      return (
+        '<div class="header">' +
+          '<button class="icon-ring" data-act="back" aria-label="Go back">‹</button>' +
+          '<div class="title-block"><div class="title title-detail">Budget</div></div>' +
+          '<div class="header-actions">' +
+            '<button class="icon-ring" data-act="add" aria-label="Add budget">+</button>' +
+          "</div>" +
+        "</div>"
+      );
+    }
+    return (
+      '<div class="header">' +
+        '<div class="title-block">' +
+          '<div class="eyebrow">Where\'d my money go (WM$G)</div>' +
+          '<div class="title">Analysis</div>' +
+        "</div>" +
+        '<div class="header-actions">' +
+          '<button class="budget-pill" data-act="open-budget">Budget</button>' +
+        "</div>" +
+      "</div>"
+    );
+  }
+
+  function renderAnalysis() {
+    return (
+      headerHtml(false) +
+      '<div class="body">' +
+        '<div class="scope-row">' +
+          '<span class="scope-chip">All accounts</span>' +
+          '<span class="scope-chip">All</span>' +
+          '<span class="scope-chip">4 periods</span>' +
+        "</div>" +
+        '<div class="section-h">Top categories</div>' +
+        '<div class="subtext">All · Month · Aug 26</div>' +
+        '<div class="hub-card">' +
+          '<div class="hub-row"><span>🛒 Groceries</span><span class="amt">−' + money(rupees(4970)).slice(1) + "</span></div>" +
+          '<div class="hub-row"><span>🛍️ Shopping</span><span class="amt">−' + money(rupees(4800)).slice(1) + "</span></div>" +
+          '<div class="hub-row"><span>🍽️ Dining</span><span class="amt">−' + money(rupees(4600)).slice(1) + "</span></div>" +
+        "</div>" +
+        '<div class="section-h" style="margin-top:8px">Reports</div>' +
+        '<div class="gallery">' +
+          '<div class="tile"><div class="ic">🌐</div><div class="t">Categories</div><div class="d">Cat × subcat matrix</div></div>' +
+          '<div class="tile"><div class="ic">📊</div><div class="t">Investments</div><div class="d">Investment cats</div></div>' +
+          '<div class="tile"><div class="ic">🏦</div><div class="t">Accounts</div><div class="d">All accounts</div></div>' +
+          '<div class="tile"><div class="ic">📅</div><div class="t">Cash-flow calendar</div><div class="d">Type vs Cash flow</div></div>' +
+        "</div>" +
+      "</div>"
+    );
+  }
+
+  function renderBudget() {
+    const parents = parentsForTab();
+    let html = headerHtml(true) + '<div class="body">';
+    html += '<div class="kind-tabs">';
+    ["expense", "income", "investment"].forEach(function (k) {
+      const lab = k === "expense" ? "Expense" : k === "income" ? "Income" : "Investment";
+      html += '<button class="' + (state.tab === k ? "on" : "") + '" data-act="tab" data-tab="' + k + '">' + lab + "</button>";
+    });
+    html += "</div>";
+
+    if (!parents.length) {
+      html += '<div class="empty"><div class="ic">◎</div><h3>No budgets yet</h3>' +
+        "<p>Set a category amount for a day, week, month, quarter, half-year, or year. Postings in that box fill the bar.</p>" +
+        '<button class="btn" data-act="add">Add budget</button></div>';
+    }
+
+    GRAINS.forEach(function (g) {
+      const box = boxFor(g, state.offsets[g], state.fyMonth, TODAY);
+      const rows = sortCards(parents.filter(function (b) { return b.grain === g; }), box, state.tab);
+      html += '<div class="sec">';
+      html += '<div class="sec-h" data-act="toggle" data-grain="' + g + '">';
+      html += '<span class="caret">' + (state.collapsed[g] ? "▸" : "▾") + "</span>";
+      html += '<span class="name">' + GRAIN_LABEL[g] + "</span>";
+      html += tonePillsHtml(sectionToneCounts(rows, box));
+      html += '<div class="sec-spacer"></div>';
+      html += '<div class="stepper" onclick="event.stopPropagation()">';
+      html += '<button data-act="prev" data-grain="' + g + '">‹</button>';
+      html += '<div class="lab">' + box.label + "<span>" + box.range + "</span></div>";
+      html += '<button data-act="next" data-grain="' + g + '"' + (state.offsets[g] === 0 ? " disabled style=\"opacity:.35\"" : "") + ">›</button>";
+      html += "</div></div>";
+      if (!state.collapsed[g]) {
+        html += '<div class="sec-body">';
+        if (!rows.length) {
+          html += '<div class="subtext" style="padding:4px 2px 8px">No ' + GRAIN_LABEL[g].toLowerCase() + " budgets on this tab.</div>";
+        }
+        rows.forEach(function (b) { html += renderGroup(b, box); });
+        html += "</div>";
+      }
+      html += "</div>";
+    });
+    html += "</div>";
+    return html;
+  }
+
+  function fieldSelect(id, opts, val, disabled) {
+    let h = '<select class="field" id="' + id + '"' + (disabled ? " disabled" : "") + ">";
+    opts.forEach(function (o) {
+      h += '<option value="' + o.v + '"' + (o.v === val ? " selected" : "") + ">" + o.l + "</option>";
+    });
+    return h + "</select>";
+  }
+
+  function renderEditor() {
+    const f = state.form;
+    const isSub = f.mode === "add-sub" || !!f.parentId;
+    const isEdit = f.mode === "edit";
+    const title = isEdit ? "Edit budget" : "Add budget";
+    const cats = Object.keys(CATS).filter(function (id) { return CATS[id].tab === state.tab; })
+      .map(function (id) { return { v: id, l: CATS[id].emoji + " " + CATS[id].name }; });
+    const grains = GRAINS.map(function (g) { return { v: g, l: GRAIN_LABEL[g] }; });
+    const subOpts = Object.keys(SUBS).filter(function (id) { return SUBS[id].categoryId === f.categoryId; })
+      .map(function (id) { return { v: id, l: SUBS[id].emoji + " " + SUBS[id].name }; });
+    const lockDates = isSub;
+    const lockCat = isEdit || isSub;
+    const lockGrain = isEdit || isSub;
+
+    let subtext = "One sheet for add and edit. Time box repeats inside start → end. End blank = forever.";
+    if (isSub) subtext = "Slice of " + CATS[f.categoryId].name + ". Dates copy the parent. Sum of slices cannot exceed the parent.";
+    if (isEdit && isSub) subtext = "Editing " + nameOf({ categoryId: f.categoryId, subcategoryId: f.subcategoryId }) + ". Dates stay with the category card.";
+
+    let body = "";
+    body += '<div class="fl">Category</div>' + fieldSelect("f-cat", cats, f.categoryId, lockCat);
+    if (isSub) {
+      body += '<div class="fl">Sub-category</div>' + fieldSelect("f-sub", subOpts, f.subcategoryId, isEdit);
+    }
+    body += '<div class="fl">Time box</div>' + fieldSelect("f-grain", grains, f.grain, lockGrain);
+    body += '<div class="fl">Amount</div><input class="field" id="f-amt" value="' + (f.amount || "") + '" placeholder="15000.00" />';
+    if (!lockDates) {
+      body += '<div class="fl">Start</div><input class="field" id="f-start" type="date" value="' + f.startIso + '" />';
+      body += '<div class="hint-iso">Shows on cards as ' + formatIso(f.startIso, state.dateFormat) + " (Settings date format)</div>";
+      body += '<div class="fl">End (optional)</div><input class="field" id="f-end" type="date" value="' + (f.endIso || "") + '" />';
+      body += '<div class="hint-iso">' + (f.endIso ? "Shows as " + formatIso(f.endIso, state.dateFormat) : "Blank = no end") + "</div>";
+    } else {
+      body += '<div class="subtext" style="margin-top:10px">Start ' + formatIso(f.startIso, state.dateFormat) +
+        " → " + (f.endIso ? formatIso(f.endIso, state.dateFormat) : "no end") + " · copied from parent</div>";
+    }
+
+    let foot = '<button class="btn success" data-act="save-editor">Save</button>';
+    if (isEdit) foot += '<button class="btn danger" data-act="del" data-id="' + f.id + '">Delete this card</button>';
+    foot += '<button class="btn warning" data-act="close-ov">Cancel</button>';
+
+    return (
+      '<div class="overlay" data-act="close-ov">' +
+        '<div class="sheet" onclick="event.stopPropagation()">' +
+          "<h3>" + title + "</h3>" +
+          '<div class="subtext">' + subtext + "</div>" +
+          body +
+          '<div class="sheet-foot">' + foot + "</div>" +
+        "</div></div>"
+    );
+  }
+
+  function renderOverlay() {
+    if (state.dialog) {
+      const d = state.dialog;
+      return (
+        '<div class="overlay center" data-act="dismiss">' +
+          '<div class="dialog" onclick="event.stopPropagation()">' +
+            '<div class="accent' + (d.kind === "danger" ? " danger" : "") + '"></div>' +
+            '<div class="pad">' +
+              "<h3>" + d.title + "</h3><p>" + d.message + "</p>" +
+              '<div class="sheet-foot">' +
+                '<button class="btn" data-act="dismiss">OK</button>' +
+              "</div></div></div></div>"
+      );
+    }
+    if (state.overlay === "editor") return renderEditor();
+    if (state.overlay === "linked") {
+      const catId = state.form.categoryId;
+      const cards = sortCards(
+        state.budgets.filter(function (b) { return !b.parentId && b.categoryId === catId; }),
+        boxFor("month", state.offsets.month, state.fyMonth, TODAY),
+        CATS[catId].tab
+      );
+      let body = "";
+      cards.forEach(function (b) {
+        const box = boxFor(b.grain, state.offsets[b.grain], state.fyMonth, TODAY);
+        body += renderGroup(b, box);
+      });
+      return (
+        '<div class="overlay" data-act="close-ov">' +
+          '<div class="sheet" onclick="event.stopPropagation()">' +
+            "<h3>All " + CATS[catId].name + " budgets</h3>" +
+            '<div class="subtext">Each row uses that section’s arrows. Dashed = outside start–end.</div>' +
+            body +
+            '<div class="sheet-foot"><button class="btn warning" data-act="close-ov">Cancel</button></div>' +
+          "</div></div>"
+      );
+    }
+    return "";
+  }
+
+  function tabbar() {
+    const items = [
+      ["⌂", "Home"], ["≡", "Transactions"], ["◉", "Analysis"], ["▭", "Cards"], ["⚙", "Settings"],
+    ];
+    let h = '<div class="tabbar">';
+    items.forEach(function (it, i) {
+      h += '<button class="' + (i === 2 ? "on" : "") + '"><span class="g">' + it[0] + "</span>" + it[1] + "</button>";
+    });
+    return h + "</div>";
+  }
+
+  function watchHtml() {
+    const box = boxFor("month", state.offsets.month, state.fyMonth, TODAY);
+    const hy = boxFor("half_year", state.offsets.half_year, state.fyMonth, TODAY);
+    const parents = parentsForTab();
+    const lines = [
+      "Today (frozen): 20 Aug 2026",
+      "Amount: " + state.amountFormat + "  ·  Date: " + state.dateFormat + "  ·  FY month: " + state.fyMonth,
+      "Screen: " + state.screen + "  ·  Tab: " + state.tab + "  ·  overlay: " + (state.overlay || "none"),
+      "Month box: " + box.label + "  " + box.range,
+      "Half-year box: " + hy.label + "  " + hy.range,
+      "Cards: " + state.budgets.length + "  ·  parents this tab: " + parents.length,
+      "",
+      "Sorted this Month (paise, integer %):",
+    ];
+    sortCards(parents.filter(function (b) { return b.grain === "month"; }), box, state.tab).forEach(function (b) {
+      const p = project(b, state.lines, box);
+      lines.push(
+        (p.percent == null ? "—" : p.percent + "%") + "  " + nameOf(b) +
+        "  spent=" + p.spentMinor + "p  fill=" + p.fillAmountMinor + "p  typed=" + p.totalAmountMinor + "p  " + p.tone
+      );
+      sortCards(kidsOf(b.id), box, state.tab).forEach(function (k) {
+        const kp = project(k, state.lines, box);
+        lines.push(
+          "    " + (kp.percent == null ? "—" : kp.percent + "%") + "  " + nameOf(k) +
+          "  spent=" + kp.spentMinor + "p"
+        );
+      });
+    });
+    return (
+      '<div class="flash">' + state.lastAction + "</div>" +
+      "<p>" + (EXAMPLES.find(function (e) { return e.id === state.example; }) || { hint: "" }).hint + "</p>" +
+      "<pre>" + lines.join("\n") + "</pre>"
+    );
+  }
+
+  function syncFormFromDom() {
+    if (!state.form) return;
+    const cat = document.getElementById("f-cat");
+    const grain = document.getElementById("f-grain");
+    const amt = document.getElementById("f-amt");
+    const start = document.getElementById("f-start");
+    const end = document.getElementById("f-end");
+    const sub = document.getElementById("f-sub");
+    if (cat && !cat.disabled) state.form.categoryId = cat.value;
+    if (grain && !grain.disabled) {
+      state.form.grain = grain.value;
+      if (state.form.mode === "add") {
+        state.form.startIso = boxFor(grain.value, 0, state.fyMonth, TODAY).startIso;
+      }
+    }
+    if (amt) state.form.amount = amt.value;
+    if (start) state.form.startIso = start.value;
+    if (end) state.form.endIso = end.value;
+    if (sub && !sub.disabled) state.form.subcategoryId = sub.value;
+  }
+
+  function render() {
+    const phone = document.getElementById("phone");
+    phone.innerHTML =
+      '<div class="status"><span>9:41</span><span>▮▮▮  LTE</span></div>' +
+      '<div class="screen-wash">' +
+        (state.screen === "analysis" ? renderAnalysis() : renderBudget()) +
+        tabbar() +
+        renderOverlay() +
+      "</div>";
+    document.getElementById("watch").innerHTML = watchHtml();
+    document.querySelectorAll(".ex").forEach(function (el) {
+      el.classList.toggle("on", el.getAttribute("data-ex") === state.example);
+    });
+  }
+
+  function onPhoneClick(ev) {
+    const t = ev.target.closest("[data-act]");
+    if (!t) return;
+    const act = t.getAttribute("data-act");
+    if (act === "open-budget") {
+      state.screen = "budget";
+      state.lastAction = "Opened Budget (back ring, no eyebrow, outline + in header right).";
+      render();
+      return;
+    }
+    if (act === "back") {
+      state.screen = "analysis";
+      state.overlay = null;
+      state.dialog = null;
+      state.lastAction = "Back to Analysis.";
+      render();
+      return;
+    }
+    if (act === "tab") { state.tab = t.getAttribute("data-tab"); state.lastAction = "Tab " + state.tab + "."; render(); return; }
+    if (act === "add") { openEditor({}); return; }
+    if (act === "add-sub") { openEditor({ parentId: t.getAttribute("data-id") }); return; }
+    if (act === "close-ov" || act === "dismiss") { state.overlay = null; state.dialog = null; render(); return; }
+    if (act === "toggle") {
+      state.collapsed[t.getAttribute("data-grain")] = !state.collapsed[t.getAttribute("data-grain")];
+      render();
+      return;
+    }
+    if (act === "prev") {
+      const g = t.getAttribute("data-grain");
+      state.offsets[g] += 1;
+      state.lastAction = GRAIN_LABEL[g] + " stepped back. Offset " + state.offsets[g] + ".";
+      render();
+      return;
+    }
+    if (act === "next") {
+      const g = t.getAttribute("data-grain");
+      if (state.offsets[g] > 0) state.offsets[g] -= 1;
+      state.lastAction = GRAIN_LABEL[g] + " stepped toward today.";
+      render();
+      return;
+    }
+    if (act === "edit") {
+      openEditor({ id: t.getAttribute("data-id") });
+      return;
+    }
+    if (act === "linked") {
+      state.overlay = "linked";
+      state.form = { categoryId: t.getAttribute("data-cat") };
+      render();
+      return;
+    }
+    if (act === "save-editor") { saveEditor(); return; }
+    if (act === "del") { deleteCard(t.getAttribute("data-id")); return; }
+  }
+
+  function bind() {
+    const exRoot = document.getElementById("examples");
+    EXAMPLES.forEach(function (e, i) {
+      const b = document.createElement("button");
+      b.className = "ex";
+      b.setAttribute("data-ex", e.id);
+      b.innerHTML = '<span class="n">' + (i + 1) + "</span>" + e.title + '<span class="hint">' + e.hint + "</span>";
+      b.addEventListener("click", function () { loadExample(e.id); });
+      exRoot.appendChild(b);
+    });
+    document.getElementById("phone").addEventListener("click", onPhoneClick);
+    document.getElementById("fmtSel").addEventListener("change", function (e) {
+      state.amountFormat = e.target.value;
+      state.lastAction = "Amount format → " + e.target.value + " (Settings stand-in). Saved paise unchanged.";
+      render();
+    });
+    document.getElementById("dateSel").addEventListener("change", function (e) {
+      state.dateFormat = e.target.value;
+      state.lastAction = "Date format → " + e.target.value + ". Card dates and section ranges repainted.";
+      render();
+    });
+    document.getElementById("fySel").addEventListener("change", function (e) {
+      state.fyMonth = Number(e.target.value);
+      state.lastAction = "FY start month → " + state.fyMonth + ". Half-year / quarter / year boxes moved.";
+      render();
+    });
+    document.getElementById("phone").addEventListener("change", function () { syncFormFromDom(); });
+  }
+
+  bind();
+  loadExample("door");
+})();
+</script>
+</body>
+</html>

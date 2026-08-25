@@ -12,6 +12,8 @@ import {
 } from '@/domain/listOrder';
 import { assertCanAddSubcategory } from '@/domain/masters';
 
+import { deleteBudgetsForSubcategory } from '@/features/budget/storage/store';
+
 import { getCategory } from './categories';
 import { runDbWrite, withDbTransaction, type AppDatabase } from './dbWrite';
 import { buildDenseSortOrderUpdate } from './denseSortUpdate';
@@ -326,6 +328,7 @@ export async function deleteSubcategory(
   const now = nowIso();
   await runDbWrite(async () => {
     await withDbTransaction(db, async () => {
+      await deleteBudgetsForSubcategory(db, userId, id);
       await db.runAsync(
         `UPDATE transactions SET subcategory_id = NULL, updated_at = ?
          WHERE user_id = ? AND subcategory_id = ?`,

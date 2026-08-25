@@ -9,8 +9,8 @@
 | **App name (UI)** | `Where'd my money go (WM$G)` (`APP_NAME`). Short mark **WM$G** (`APP_SHORT_NAME`) on SMS permission copy + Excel creator / template title + full-backup file prefix. Source: `domain/branding` (re-exported `ui/branding.ts`). |
 | **Stack** | Expo ~57 (RN) · TypeScript · Expo Router · NativeWind · expo-sqlite · Manrope · Zod · date-fns |
 | **Data path today** | **Offline SQLite only** (Offline/Online picker **hidden**; first launch auto-selects Offline; onboarding code retained for later Online) |
-| **Schema** | `SCHEMA_VERSION = 27` (`storage/local/schema.ts`) — through v26: … v25 `categories.is_investment`; **v26** `user_profile.card_payment_reminder_*` (Android daily tray); **v27** `recurring_template_tags` (rule tags inherited by catch-up posts; CREATE IF NOT EXISTS, no wipe). Dev: wipe local DB for hard CHECK/DDL changes when CREATE is source of truth (see schema comments for which versions ALTER). |
-| **Last inventory** | 2026-08-19 (schema **27**; screen buttons share go/destroy hues with popups) |
+| **Schema** | `SCHEMA_VERSION = 28` (`storage/local/schema.ts`) — through v27: … v25 `categories.is_investment`; **v26** `user_profile.card_payment_reminder_*` (Android daily tray); **v27** `recurring_template_tags`; **v28** `budgets` (discardable `features/budget`, CREATE IF NOT EXISTS, no wipe). Dev: wipe local DB for hard CHECK/DDL changes when CREATE is source of truth (see schema comments for which versions ALTER). |
+| **Last inventory** | 2026-08-25 (schema **28**; Budget / Wayfinder) |
 | **Related** | Requirements: `PRD/PRD.md` · **UI/UX theme:** [`docs/UI.md`](UI.md) · tokens: `ui/theme/tokens.ts` · Agent rules: [`AGENTS.md`](../AGENTS.md) · Maintainability: [`docs/AI-MAINTAINABILITY-AUDIT.md`](AI-MAINTAINABILITY-AUDIT.md) · Owner-facing tour: [`docs/Expense-Manager-User-Feature-Guide.docx`](Expense-Manager-User-Feature-Guide.docx) (plain extract [`_guide_extract.txt`](_guide_extract.txt); rebuild `python scripts/build-user-guide.py`) · Depth: §6.4 · Legacy pointer: `prototype/ui-screens/UI_DECISIONS.md` |
 | **PRD policy** | **`PRD/PRD.md` §0.1** — this file is the **only** as-built inventory; **must be updated** whenever user-visible behaviour ships. Feature is not done without that update. |
 
@@ -30,7 +30,7 @@ Legend: **Shipped** = usable in app · **Partial** = UI or domain only · **Stub
 
 | PRD area | Status | Notes |
 |----------|--------|--------|
-| App shell, dark theme, Manrope | **Shipped** | Tokens in `ui/theme/tokens.ts` (`moneyFlow`, soft footers, section accents); `Screen` subtle vertical canvas gradient |
+| App shell, dark theme, Manrope | **Shipped** | Tokens in `ui/theme/tokens.ts` (`moneyFlow`, section accents); `Screen` subtle vertical canvas gradient |
 | Card gradient chrome | **Shipped** | `expo-linear-gradient` + `GradientSurface` / `cardGradients` — user navy diagonal; system slate; Settings groups + manage rows + AccountCard |
 | Offline / Online **choice** | **Hidden** | First launch auto-saves Offline (`SHOW_DATA_MODE_ONBOARDING=false`). `/onboarding` UI kept for later; deep link redirects to tabs. Online not cloud-wired. |
 | Accounts CRUD + opening + as-of | **Shipped** | Delete = two-step WarningDialog |
@@ -47,14 +47,15 @@ Legend: **Shipped** = usable in app · **Partial** = UI or domain only · **Stub
 | Home overview + account cards | **Shipped** | Period dropdown + `<>` steppers; period-flow **2×2** single-line EXP · INV / INC · TRF (shared reporting SSOT); period remembered on profile |
 | Transaction list kind tag | **Shipped** | Shared ledger card kind line shows **Investment** (orange) for expense + investment-category flag; stored type remains expense; Global / account ledger / search / analysis drill use the same card |
 | Transactions tab (global recent) | **Shipped** | Tab **Home · Transactions · Analysis · Cards · Settings**; ledger-style rows with account context. Load failure uses shared `LoadErrorState` + Try again (same card as Home / ledger / Cards). |
-| Analysis tab (reports hub) | **Shipped** | Hub overview + report gallery; stack routes `/analysis/report/[reportId]`, `/analysis/all-categories`, `/analysis/account/[accountId]`; pure aggregation in `domain/analysis` + `ui/analysis/*`; flow chip **All · Expense · Investment · Income · Transfer** on hub + flow reports (All = no type filter; Categories still omits transfers); dedicated **Investments** gallery tile — category matrix (investment-flagged cats only) + **Inflow / Outflow** KPI + view pills (outflows · inflows · net). **Cash-flow calendar:** default **Type** view (Income / Expense / Investment, up to 3 lines + 3 dots); toggle to **Cash flow** (Inflow / Outflow / Net). The shared Analysis period bar is **hidden** here — month arrows (and swipe) change the month; Account + Category chips stay. Type view KPI fold is a **locked** matrix (Inflow / Outflow / Net × Income / Expense / Investment, amount + `(count)` at regular type). Do not revert to three cards. Cash flow view chips stay one amount. Tap a type column or a cash-flow chip to open the same transaction sheet as a day cell, filtered to that kind for the visible month. Tapping a row in that sheet opens the view-only transaction; **Back returns to the same sheet** (not a closed calendar). Category / calendar / matrix sheets page **40** at a time (`ANALYSIS_SHEET_PAGE_SIZE`) with **Showing N of M** + dashed **Load next 40** (`LedgerLoadNextButton`) — do not silently `.slice(0, 40)` when opening. Portrait day cells: exact digits, **no grouping commas**; landscape (phone-rotate button, 25% chrome / 75% grid) uses Settings amount format and **locks the phone to landscape** (`app.json` orientation `default` + runtime lock; other screens stay portrait). Tapping a day or Type/Cash-flow chip **keeps landscape** and hosts the same transaction sheet in the 75% pane (not a second Modal). Rail / Android Back closes that list first, then the wide view. Opening a transaction still goes to the portrait view-only page; **Back restores landscape and that list**. Landscape day cells keep a min height so three Type lines stay in the cell; a 6-week month scrolls instead of crushing rows (do not set landscape `minHeight: 0`). Calendar grid uses the same 12px screen inset as the rest of the page (edge bleed clipped Monday/Sunday). Rotation needs a **native rebuild + reinstall** (`expo-screen-orientation`); Metro reload is not enough. Without that binary the wide overlay still opens and the phone stays portrait. Trends / Transfers / trend-chart “portfolio zero” copy uses the profile currency symbol (`analysisZeroAmountCopy`), not a hardcoded ₹. Trends **Period totals** use exact `MoneyText` (Settings grouping) for Income / Expense / Investment / Transfer — compact k/L/Cr is chart-bar only. Chrome: All-accounts / All-type chips use official action blue; period field uses Home icon sizes; custom-range Cancel · Apply sit in the overlay footer; period ranges and the window navigator say **to**; Transfers subtitle is the human window (not raw ISO); Accounts mini-bars **Inc / Exp / Inv / Trf**; cash-flow gallery tile says Type vs Cash flow. Do not merge Home vs Analysis period engines. No PDF / print. |
+| Analysis tab (reports hub) | **Shipped** | Hub overview + report gallery; stack routes `/analysis/report/[reportId]`, `/analysis/all-categories`, `/analysis/account/[accountId]`; pure aggregation in `domain/analysis` + `ui/analysis/*`; flow chip **All · Expense · Investment · Income · Transfer** on hub + flow reports (All = no type filter; Categories still omits transfers); dedicated **Investments** gallery tile — category matrix (investment-flagged cats only) + **Inflow / Outflow** KPI + view pills (outflows · inflows · net). **Cash-flow calendar:** default **Type** view (Income / Expense / Investment, up to 3 lines + 3 dots); toggle to **Cash flow** (Inflow / Outflow / Net). The shared Analysis period bar is **hidden** here — month arrows (and swipe) change the month; Account + Category chips stay. Type view KPI fold is a **locked** matrix (Inflow / Outflow / Net × Income / Expense / Investment, amount + `(count)` at regular type). Do not revert to three cards. Cash flow view chips stay one amount. Tap a type column or a cash-flow chip to open the same transaction sheet as a day cell, filtered to that kind for the visible month. Tapping a row in that sheet opens the view-only transaction; **Back returns to the same sheet** (not a closed calendar) and **rebuilds the list from the latest saved records** for that tap — a changed amount updates; a date/category that no longer matches, or a delete, **drops the row** (empty card if none left). **Load next** resets to the first 40. Same popup on hub Top categories, All categories, matrix cells, and calendar day/chips (one `useAnalysisTransactionSheet`). Category / calendar / matrix sheets page **40** at a time (`ANALYSIS_SHEET_PAGE_SIZE`) with **Showing N of M** + dashed **Load next 40** (`LedgerLoadNextButton`) — do not silently `.slice(0, 40)` when opening. Portrait day cells: exact digits, **no grouping commas**; landscape (phone-rotate button, 25% chrome / 75% grid) uses Settings amount format and **locks the phone to landscape** (`app.json` orientation `default` + runtime lock; other screens stay portrait). Tapping a day or Type/Cash-flow chip **keeps landscape** and hosts the same transaction sheet in the 75% pane (not a second Modal). Rail / Android Back closes that list first, then the wide view. Opening a transaction still goes to the portrait view-only page; **Back restores landscape and that list**. Landscape day cells keep a min height so three Type lines stay in the cell; a 6-week month scrolls instead of crushing rows (do not set landscape `minHeight: 0`). Calendar grid uses the same 12px screen inset as the rest of the page (edge bleed clipped Monday/Sunday). Rotation needs a **native rebuild + reinstall** (`expo-screen-orientation`); Metro reload is not enough. Without that binary the wide overlay still opens and the phone stays portrait. Trends / Transfers / trend-chart “portfolio zero” copy uses the profile currency symbol (`analysisZeroAmountCopy`), not a hardcoded ₹. Trends **Period totals** use exact `MoneyText` (Settings grouping) for Income / Expense / Investment / Transfer — compact k/L/Cr is chart-bar only. Chrome: All-accounts / All-type chips use official action blue; period field uses Home icon sizes; custom-range Cancel · Apply sit in the overlay footer; period ranges and the window navigator say **to**; Transfers subtitle is the human window (not raw ISO); Accounts mini-bars **Inc / Exp / Inv / Trf**; cash-flow gallery tile says Type vs Cash flow. Do not merge Home vs Analysis period engines. No PDF / print. |
 | Cards tab (credit-card status) | **Shipped** | Viz-only hub + statement detail; pure domain `buildCreditCardStatus`; open + 12 closed; FIFO/CF; incomplete badge; archive collapsed |
 | Currency + FY settings | **Shipped** | Editable currency symbol/code; FY start month (drives Current financial year) |
 | Home / global search entry | **Shipped** | Full-screen `/transactions/search` — fuzzy notes+T-id + full filter sheet |
 | Amount calculator screen | **Shipped** | Tap any `AmountField` → full-screen calc (+ − × ÷, ±, tick/cross); domain-safe eval |
 | Transactions / transfers / ledger | **Shipped** | Offline CRUD; T-ids; per-account ledger (By month + Recent); dual-account transfers; `status=sms` + `sms_body` on SMS save |
 | SMS Helper (Android) | **Shipped** | `PRD/PRD.md` §29 — §5.20; three sync paths; live `expo-notifications`; inbox ↻ dialog; Settings header **OS permissions** popup (SMS read · Notifications · Battery unrestricted) |
-| SMS autofill (learn labels) | **Shipped** | Discardable `features/smsAutofill` — learns category/subcategory/payee from SMS-linked saves; Settings → SMS Helper toggles + **Relearn** / **Clear** as 48px `Button` (success / danger via `screenConfirmPaint`); **included in full backup** (settings + observations). See feature README. |
+| SMS autofill (learn labels) | **Shipped** | Discardable `features/smsAutofill` — learns category/subcategory/payee from SMS-linked saves; Settings → SMS Helper toggles + **Relearn** / **Clear** as 48px `Button` (success / danger via `confirmPaint`); **included in full backup** (settings + observations). See feature README. |
+| Budget / Wayfinder | **Shipped** | Discardable `features/budget`. Analysis header **Budget** pill → `/budget`. Expense / Income / Investment chips; header outline **+**; collapsible day/week/month/quarter/half-year/year sections (Month = calendar, week = Monday, Q/H/Year = Settings FY). Residual leftover: typed parent minus slices on **that** card; Fruit-only vs leftover. One Add/Edit overlay. Linked N sheet. Integer paise. Settings Investment flip warns then moves tab; master-scope switch warns then **deletes all** budget rows. Full backup includes `budgets`. Save paths do **not** warn (parked `wouldExceedBudgets` unwired). Spec: `.scratch/budget-wayfinder/spec.md`. |
 | Recurring | **Shipped** | `domain/recurring` schedule + candidates; Settings → Intelligence → Recurring CRUD/pause/stop; catch-up full-screen **`/recurring-catch-up`** (Accept/Edit/Cancel, Accept all/Cancel all, Close=defer); posts `status=recurring` + template id; cursor never re-offers a posted/skipped date after Accept/Cancel in either order; freemium stub (ticket 12). No “from existing tx” in Phase A. |
 | Excel import/export | **Shipped** | Hub: Import transactions · **Import masters** · Export; import-only template (no Accounts / no export-only cols); Transactions import; masters create-missing; export §14.4.1 + Include masters (**Accounts** export-only + six masters). Categories masters include **Investment** Yes/No (income + Yes fails validation). **PRD:** §14. Name: **Expense Manager** only. |
 | Master Global/Account-wise scope | **Shipped** | Settings → **Master scope** (**five** toggles: categories & subcategories share one). Conversions clone/merge + re-point FKs (cashback no tx rewrite). **Option A:** Account-wise manage = tile → choose account → list; form resolves by §12.8 owner account; gears deep-link with `accountId` when known |
@@ -157,7 +158,7 @@ Vocabulary matches **PRD §6.4** (module / interface / seam / depth).
 │  app/**  (thin screens — composition only)              │
 ├─────────────────────────────────────────────────────────┤
 │  ui/**  (chrome, forms, hooks; feature UI folders)      │
-│  features/*  (optional discardable; e.g. smsAutofill)   │
+│  features/*  (optional discardable; smsAutofill, budget)│
 ├─────────────────────────────────────────────────────────┤
 │  application/*  (SMS pipeline orchestration)            │
 │  importExport/*  (excel, full backup, attachments zip)  │
@@ -179,6 +180,7 @@ Vocabulary matches **PRD §6.4** (module / interface / seam / depth).
 | `domain/analysis` | Period windows + aggregation for Analysis hub/reports | Pure; no SQLite/React |
 | `ui/analysis/*` + `useAnalysis` | Hub chrome, report gallery, report bodies | Thin UI over domain aggregation |
 | `features/smsAutofill` | Learn category/sub/payee from SMS saves; high-confidence prefill | Discardable vertical slice; knobs in `config.ts` — see feature README |
+| `features/budget` | Category/sub leftover envelopes; Analysis pill; `project` + `assertWrite` | Discardable; README lists host hooks. Parked `wouldExceedBudgets` unwired. |
 | `domain/listOrder` | dense assign, `planAlphabeticalListOrder` (flat + partitioned), next order | Pure list math — single A→Z plan for UI + storage |
 | `domain/masters` | Others guards, subcategory↔category match, **scope** (owner account, filter, merge identity, warnings) | Invariants only — no SQL |
 | `storage/local/*` entities | `list/create/update/delete/reorder` + impact counts; optional `accountId` / `allAccounts`; thin `sort*Alphabetically` = plan + reorder (tests / API) | Zod at write, uniques, cascades, dense sort SQL |
@@ -285,25 +287,24 @@ Examples: category name + “3 subcategories”; date format option **DD-MM-YYYY
 | Stack screens | Native stack header; title = screen name; back |
 | Bottom tabs | Floating pill `FloatingTabBar`; **Home · Transactions · Analysis · Cards · Settings**; scroll content pads via `useTabBarScrollPadding` |
 | Extra bottom pad | `layout.extraBottomPadding` + safe-area math in tab bar / `FormFooter` |
-| Form CRUD footer | Segmented `FormFooter` dock (Cancel · Delete · Save) — soft wells; dock corners `radii.card` (same 18 as cards); see `formFooterStyles` |
+| Form CRUD footer | `FormFooter` three `Button` chips (Cancel `secondary` · Delete `danger` · Save `success`); equal width on View slots; see `formFooterStyles` |
 | First-load spinner | Shared `LoadingSpinner` (large, `colors.primary`). Tabs, txn/account/recurring, SMS Helper, ledger, Settings lists. Button / footer / photo / load-more stay small. |
 | Style guide | **`docs/UI.md`** — colors, type scale, Settings accents, field chrome, do/don’t |
 
 ### 4.2 Buttons (`Button`)
 
-Colour matches the action. Popups use solid fill (`dialogConfirmPaint`). Screen CTAs use the same hues as soft wells (`screenConfirmPaint`). Form footer Cancel / Save / Delete stay soft wells — not filled.
+Every `Button` is the Create-backup **Cancel** chip: navy surface + hue border + hue label. **No solid fill.** Colour = action (`confirmPaint`). Form footer Cancel / Save / Delete are the same chips (`FormFooter`).
 
 | Variant | Meaning | Visual |
 |---------|---------|--------|
-| `primary` | Main CTA + popup stay / dismiss | Solid blue + white label |
-| `success` | Screen go (Save, Accept, Apply, Relearn, Soft refresh) | Soft green well + green label |
-| `success` + `filled` | Popup go-forward | Solid green + white label |
-| `warning` | Form / sheet Cancel, SMS Dismiss | Soft amber well + amber label |
-| `danger` | Screen destroy (Delete, Clear, Replace all data, Cancel all, Hard refresh) | Soft rose well + rose label |
-| `danger` + `filled` | Popup destructive | Solid red + white label |
-| `secondary` / `ghost` | Wizard Cancel / Back / Edit | Outline / transparent |
+| `secondary` | Page Cancel / Back | Navy chip, muted label |
+| `primary` | Main CTA + popup stay | Same navy chip, brighter blue label |
+| `success` | Go (Create & share, Export, Save, Accept, Confirm import) | Navy chip, green ring + label |
+| `warning` | SMS Dismiss / sheet Cancel | Navy chip, amber ring + label |
+| `danger` | Destroy (Replace all data, Turn off PIN, Clear, Discard) | Navy chip, rose ring + label |
+| `ghost` / `light` | Lower / Today | Transparent / white |
 
-Height locked to **48** (`BUTTON_HEIGHT`). Form fields remain **52** (`space[52]`). Labels stay on one line and shrink (`adjustsFontSizeToFit`) instead of clipping. Soft/Hard refresh on SMS Helper is `SmsHelperAction` (2-line tile, same success / danger wells).
+Height locked to **48** (`BUTTON_HEIGHT`). Form fields remain **52** (`space[52]`). Labels stay on one line and shrink (`adjustsFontSizeToFit`) instead of clipping. Soft/Hard refresh on SMS Helper is `SmsHelperAction` (2-line tile, same chip). Attachments backup/restore use this `Button` — do not fork another AppPressable CTA.
 
 ### 4.3 WarningDialog + notices
 
@@ -311,7 +312,7 @@ One dialog system for confirms and notices (same card chrome / tone bar) on **`C
 
 | Mode | Use | Actions |
 |------|-----|---------|
-| **confirm** (default) | Quantified deletes (account, type, category, mode, tag, payee, subcategory); backup zip offer | Stay (blue) + Confirm (solid green go-forward, or solid red if destructive), **stacked full-width** |
+| **confirm** (default) | Quantified deletes (account, type, category, mode, tag, payee, subcategory); backup zip offer | Stay (primary chip) + Confirm (success chip, or danger chip if destructive), **stacked full-width** |
 | **notice** | Friendly / validation (“Name required”, “Nothing to catch up”, “backup ready”) **or** save / load failures | Single OK (blue dismiss) |
 
 Hook: `useNoticeDialog` — `showNotice` (amber) / `showError` (red) + ready-to-render `noticeDialog`. Tone via `noticeDialogTone`. Transaction / account / recurring forms: “Check your details” = amber, “Could not complete” = red. Prefer this over system `Alert.alert` for in-app chrome.
@@ -629,11 +630,11 @@ Shared full-screen search for **Home**, **Transactions tab**, **account ledger**
 | Search field | **Notes + T-id only** — case-insensitive **fuzzy subsequence** (`matchesTransactionNotesOrDisplayId`). Focuses **after** the stack sheet enter (`useEnterTransitionReady`) so the IME does not open mid-slide |
 | Filter button | Blurs the search field + dismisses the keyboard, then opens the sheet; badge = count of active filter **groups**. Overlay holds all chrome until the IME is gone (or one sheet-duration fallback), then plays one `sheet` enter (backdrop + card together) |
 | Active chips | Under search bar after Apply; ✕ removes one constraint immediately. Date-range chips use the same compact (no weekday) label as ledger Recent. |
-| Filter sheet | Type (**Expense · Investment · Income · Transfer**) · Time frame · Account · **Hide archived accounts** (default off — history includes them) · Category · Subcategory · Payee · Payment mode · Amount min~max · Link (Has/No) · Reconciled Marked (Reco Tag ✓/✕) · Attachment · Source. Per-section ✕ · Clear all. **Cancel · Apply stay pinned** under the scroll (`CenteredOverlay` `footer` — same as MasterEditorModal). Account chips are **live accounts only**. **Investment** chip = expense + live category `is_investment` (same split as Home/Analysis); Expense chip excludes investment |
+| Filter sheet | Type (**Expense · Investment · Income · Transfer**) · Time frame · Account · **Hide archived accounts** (default off — history includes them) · Category · Subcategory · Payee · Payment mode · Amount min~max · Link (Has/No) · Reconciled Marked (Reco Tag ✓/✕) · Attachment · Source. Per-section ✕ · Clear all. **Cancel · Apply stay pinned** under the scroll (`CenteredOverlay` `footer` — same as MasterEditorModal). Account chips are **live accounts only**. **Investment** chip = expense + live category `is_investment` (same split as Home/Analysis); Expense chip excludes investment. **Category** and **Subcategory** chips sit in **Expense · Investment · Income** subsections (`groupFilterChipsByFlow`); other filter groups stay flat. Subcategory still needs a category first |
 | Account filter | **Always shown**. Ledger opens with that account **pre-selected** (changeable). Home/Transactions: none pre-selected |
 | Time frame | Account **month** ledger search also pre-selects that civil month (start/end of month). Months hub / recent: account only. Changeable like account. |
 | Link filter | **Has link** matches **either end** of a link (A→B shows both A and B) |
-| Results | Ledger-style rows. Search waits for the sheet enter, then loads **full history** (all accounts, or one account when that filter is on). First visit shows the spinner; coming back keeps the list (`useSoftRefreshLoading`). No newest-400 window, no “Showing newest N” banner, no **Load next**. Load failure → `LoadErrorState` + Try again. |
+| Results | Ledger-style rows. Caption above the list: **N transactions** when notes/T-id and filters are idle (`searchResultCountLabel`); **N matches** when a query or filter is on (includes ledger account / month pre-select). Search waits for the sheet enter, then loads **full history** (all accounts, or one account when that filter is on). First visit shows the spinner; coming back keeps the list (`useSoftRefreshLoading`). No newest-400 window, no “Showing newest N” banner, no **Load next**. Load failure → `LoadErrorState` + Try again. |
 | Tap (browse) | → transaction detail |
 | Tap (`mode=link`) | Sets link on form via pick bridge + back (form draft preserved) |
 | Params | `accountId` (one account) · `accountIds` (comma-separated, multi) · `yearMonth` (`YYYY-MM` → Time frame) · `mode=link` · `excludeId` (hide self when editing). Link picker pre-selects the draft transaction's account(s) — both legs for transfers — using the same active filter chips as browse search |
@@ -716,8 +717,8 @@ Groups with Copilot accents (blue Data / orange Display / green Masters / purple
 |------|----------|
 | **Create backup** | Summary (masters + I/E/T/Total on one card row + attachments count/size) → Create & share → `.embackup`. Failed summary load → `LoadErrorState` + Try again (never a leftover spinner). After a successful share (or file written when share is unavailable), if any receipt **files** are on disk, WarningDialog asks to also share the attachments zip. Confirm = one tap of the shared zip runner (same as Attachments → Backup). Not now keeps the books file. Zip failure does not undo the `.embackup`. No offer when zero files are present. |
 | **Restore** | Pick file → validate (forward-only schema + required profile + no broken links) → preview → confirm full replace → write with FKs off (pragma in autocommit) then `PRAGMA foreign_key_check` before commit; orphans / missing profile **ROLLBACK** (ledger unchanged) → clear `attachments/` after SQLite commit → refresh live chrome (PIN status, SMS Helper toggles/inbox, Android card-reminder jobs including statement-generated; same-day statement-horizon memory is reset so restore is not skipped) → **green success screen** (same copy + summary; income wash + green title). Commit failure → **red fail screen** (“Restore failed” / ledger unchanged / Try again back to preview) — no `Alert.alert`. If the backup has attachment **records**, WarningDialog asks to restore the zip now (picker → **confirm N files will rematch** → optional overwrite → rematch). Skip / wrong zip / cancel does **not** undo the ledger. Done still goes Home. Restore still clears `pin_hash` and does not copy a PIN; the lock re-reads status so the keypad / Forgot PIN cannot appear after restore. Replace-or-nothing: a damaged file never installs a broken ledger. Pick/validate errors before confirm stay as notices. |
-| Scope | Transactions, masters, prefs, recurring, SMS keywords + **fingerprints/sync**, **SMS autofill** (settings + observations), attachment **metadata**; excludes PIN, freemium used (recalc), file **bytes**, device_session |
-| Older backups | Missing columns filled from `RESTORE_COLUMN_DEFAULTS` (e.g. SMS `parsing_enabled` / `live_notifications_enabled` → Off; `group_accounts_by_type` → 0; `accounts.is_archived` → 0; `categories.is_investment` → 0) so pre-archive / pre-v21 `.embackup` restores without NOT NULL errors |
+| Scope | Transactions, masters, prefs, recurring, SMS keywords + **fingerprints/sync**, **SMS autofill** (settings + observations), **budgets** (parent cards + leftover slices, integer paise), attachment **metadata**; excludes PIN, freemium used (recalc), file **bytes**, device_session. Excel does **not** carry budgets — phone migrate is full backup. |
+| Older backups | Missing columns filled from `RESTORE_COLUMN_DEFAULTS` (e.g. SMS `parsing_enabled` / `live_notifications_enabled` → Off; `group_accounts_by_type` → 0; `accounts.is_archived` → 0; `categories.is_investment` → 0) so pre-archive / pre-v21 `.embackup` restores without NOT NULL errors. Pre-v28 files omit `budgets`; restore still **deletes live budget rows** (full replace). Broken leftover links (`parent_budget_id` / category / sub) refuse the file before DELETE. Restore inserts parent cards before leftover slices. |
 | Format | JSON `.embackup`, `WM$G-backup-YYYY-MM-DD_HH-MM.embackup` (prefix = `APP_SHORT_NAME`). Older `ExpenseManager-backup-…` files still restore — restore keys off contents, not the file name. |
 
 ### 5.4a Excel hub — `/settings/excel` (ticket **09** + **17** / PRD §14)
@@ -1226,7 +1227,8 @@ Stack title: **Edit transaction**. Footer: Cancel · **Delete** · Save.
 |---------|-----------|
 | Scope | No `accountId` → all candidates; `?accountId=` → §6.6 account filter (`matchesAccountInboxScope`) |
 | Header | Title + count; subtitle scope; actions: **Search** (same type-to-find as Settings masters), **Dismiss all** (warning), **Settings** (fade), **Refresh ↻** |
-| Search | Header search icon opens the same **Search…** box (`ManageListSearchField` + `matchesSearchQuery`). Matches SMS body, linked account name, expense/income, and date. Miss → **No matches**. Query is not in the URL. Dismiss all still applies to every pending row in scope, not only the visible hits. No date filter / load more. |
+| Parse chips | Always-visible row under the header (`SmsInboxParseFilterRow`). Four cycling chips — **Account** (Single → Multi → No account → Off), **Date** (In message → Arrived → Off), **Time** (In message → Arrived → No → Off), **Amount** (In message → No → Off). Off = that chip does not hide anything. On chips **stack** (AND). Matching **count** sits on the **right** of the row (includes Search). Copy/cycle/match: `domain/sms/inboxParseFilter.ts` + `smsInboxParseFilterPaint.ts`. Chips reset when the inbox unmounts (not in the URL). |
+| Search | Header search icon opens the same **Search…** box (`ManageListSearchField` + `matchesSearchQuery`). Matches SMS body, linked account name, expense/income, and date. Miss → **No matches**. Query is not in the URL. **Dismiss all** still applies to every pending row in the Home/account doorway, not only parse-chip or Search hits. No date-range filter / load more. |
 | Callout | Removed from list header — refresh guidance is in ↻ dialog (§7.2.1) only |
 | List | `LedgerDaySectionList` + `SmsInboxCandidateRow` / `SmsCandidateCard` |
 | Card | Tap expand → full SMS + `[SMS Rcvd: …]` (`formatSmsTimestamp`, display prefs). Date on the card is parsed from the SMS text when a date is found (`In message`); otherwise the phone arrival day (`Arrived`). Amber **N days far received vs parsed** when that parsed date is more than one calendar day from arrival (or more than 24 hours when the SMS also has a time). Copy: `formatMessageDateFarLabel`. |
@@ -1245,7 +1247,7 @@ Stack title: **Edit transaction**. Footer: Cancel · **Delete** · Save.
 | Global keywords | Expense, income, skip, currency, merchant, balance, exclude account numbers (`SmsKeywordSection`) |
 | Account keywords | Per-account chips (`SmsAccountKeywordEditor`) |
 | Date formats | Supported patterns info (`SmsDateFormatsSection`) |
-| Soft / Hard refresh | Compact `SmsHelperAction` (2-line labels, success / danger wells via `screenConfirmPaint`). Grant / Open / Relearn / Clear use 48px `Button` (success / warning / success / danger). |
+| Soft / Hard refresh | Compact `SmsHelperAction` (2-line labels, success / danger chips via `confirmPaint`). Grant / Open / Relearn / Clear use 48px `Button` (success / warning / success / danger). |
 
 **Amount parse** (`extractAmountMinor`): use the **first** currency chip in the SMS (`INR`, `₹`, `Rs`, …). Scan ±24 chars around **that helper only**. Pick the **closest** full number. Equal distance → prefer the amount **after** the helper (typical `INR 42,000.00`, not `A/c no. 0111074`). Later chips (Avl Bal / limit) are ignored. No window hit → largest number only if a currency marker exists somewhere.
 
@@ -1279,6 +1281,7 @@ Schema v14+ (`storage/local/schema.ts`). Fingerprints: `dev:{android_id}` or `ha
 | Sync | `application/sms/sync.ts` |
 | Parse context | `application/sms/parseContext.ts` |
 | Domain parse | `domain/sms/parseSms.ts`, `syncWindow.ts` |
+| Inbox parse chips | `domain/sms/inboxParseFilter.ts` + `ui/sms/smsInboxParseFilterPaint.ts` + `SmsInboxParseFilterRow.tsx` |
 | Provider | `ui/sms/SmsProvider.tsx` |
 | Notifications | `ui/sms/notifications.ts` + tap queue `ui/sms/smsNotificationTap.ts` + `useSmsNotificationTapOpen` |
 | OS permissions chrome | `ui/sms/useSmsHelperPermissionsChrome.tsx`, `smsOsPermissions.ts`, `SmsHelperPermissionsHeaderButton.tsx` |
@@ -1290,7 +1293,7 @@ Schema v14+ (`storage/local/schema.ts`). Fingerprints: `dev:{android_id}` or `ha
 
 #### 5.20.8 Tests
 
-`domain/sms/__tests__/*`, `storage/local/__tests__/smsHelper.test.ts` — 124+ SMS-related Jest tests.
+`domain/sms/__tests__/*` (includes `inboxParseFilter.test.ts`), `ui/sms/__tests__/smsInboxParseFilterPaint.test.ts`, `storage/local/__tests__/smsHelper.test.ts` — 124+ SMS-related Jest tests.
 
 ---
 
@@ -1376,11 +1379,11 @@ Used by **New + Edit** transaction (one form — no layout fork). **Detail** mir
 
 #### Footer (matches AccountForm)
 
-Shared `FormFooter` (AccountForm + TransactionForm): hairline top; equal vertical pad around pills; bottom safe-area owned by the footer (Screen omits `bottom` edge) so Cancel/Save sit in the middle of the bottom chrome; `BUTTON_HEIGHT` soft pills laid out like **FloatingTabBar** (`space-evenly`). Transaction form uses solid navy shelf so type wash does not bleed under the buttons.
+Shared `FormFooter` (AccountForm + TransactionForm + recurring + notes + Budget): three `Button` chips in a row; bottom safe-area owned by the footer (Screen omits `bottom` edge) so Cancel/Save sit in the middle of the bottom chrome. Transaction form uses solid navy shelf so type wash does not bleed under the buttons.
 
 | Button | New | Edit |
 |--------|-----|------|
-| Cancel (`warning`) | Yes | Yes |
+| Cancel (`secondary`) | Yes | Yes |
 | Delete (`danger`) | No | Yes → one confirm |
 | Save (`success`) | Yes | Yes |
 
@@ -1456,7 +1459,7 @@ Use this when adding fields or auditing density. Every row must go through a sha
 | Date / Time (hero) | `TransactionFormHero` + hidden `DateField` / `TimeField` | Sheets opened via `openRequestId`. Time wheels (`TimeWheelColumn`): hours/minutes fling and wrap; AM/PM does not. Same `TimeField` on recurring + card reminder. |
 | Account / To (hero) | `TransactionFormHero` + hidden `SelectField` | Gear on Account; chevrons Add/Edit |
 | Category · Subcategory / From · To | `TransactionFormCategoryPair` (txn + recurring) / transfer From·To elsewhere | Body group; wrap values; Subcategory sheet gear → Subcategories deep link |
-| Remarks | `RemarksField` | Own body group; one-line floor, expands with text |
+| Remarks | `RemarksField` | Own body group; one-line floor, expands with text. Tap anywhere on the well (padding / border / empty side) to focus — the native input is only the text line. |
 | Payment mode / Payee | `SelectField` + gear | Stacked in one body group |
 | Tags | `MultiSelectPillRow` presentation=`chips` + gear | Dashed Add → sheet only |
 | Cashback % | `SelectField` + gear | Master rates; hidden on transfer |

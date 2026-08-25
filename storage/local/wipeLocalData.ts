@@ -23,6 +23,7 @@ const WIPE_DELETE_ORDER = [
   'account_note_attachments',
   'account_notes',
   'sms_autofill_observations',
+  'budgets',
   'transactions',
   'recurring_template_tags',
   'recurring_templates',

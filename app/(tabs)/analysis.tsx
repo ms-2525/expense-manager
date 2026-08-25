@@ -25,7 +25,8 @@ import {
   type AnalysisReportId,
 } from '@/ui/analysis/analysisReports';
 import { useAnalysis } from '@/ui/analysis/useAnalysis';
-import { useAnalysisHubTransactionSheet } from '@/ui/analysis/useAnalysisHubTransactionSheet';
+import { useAnalysisTransactionSheet } from '@/ui/analysis/useAnalysisTransactionSheet';
+import { BUDGET_PATH, BudgetPill } from '@/features/budget';
 import { AppHeader } from '@/ui/components/AppHeader';
 import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { useTabBarScrollPadding } from '@/ui/components/FloatingTabBar';
@@ -39,7 +40,7 @@ export default function AnalysisTabScreen() {
   const analysis = useAnalysis({ mode: 'overview' });
   const { state, data } = analysis;
   const period0 = data.window.periods[0];
-  const hubSheet = useAnalysisHubTransactionSheet(analysis);
+  const hubSheet = useAnalysisTransactionSheet(analysis);
 
   const openReport = useCallback(
     (reportId: AnalysisReportId) => {
@@ -63,7 +64,12 @@ export default function AnalysisTabScreen() {
   if (data.loading) {
     return (
       <Screen edges={['top', 'left', 'right']}>
-        <AppHeader title="Analysis" />
+        <AppHeader
+          title="Analysis"
+          right={
+            <BudgetPill onPress={() => router.push(BUDGET_PATH)} />
+          }
+        />
         <View style={localStyles.centered}>
           <LoadingSpinner />
         </View>
@@ -74,7 +80,12 @@ export default function AnalysisTabScreen() {
   if (data.error && !data.accounts.length) {
     return (
       <Screen edges={['top', 'left', 'right']}>
-        <AppHeader title="Analysis" />
+        <AppHeader
+          title="Analysis"
+          right={
+            <BudgetPill onPress={() => router.push(BUDGET_PATH)} />
+          }
+        />
         <View style={localStyles.centered}>
           <LoadErrorState
             title="Could not load analysis data"
@@ -88,7 +99,10 @@ export default function AnalysisTabScreen() {
 
   return (
     <Screen edges={['top', 'left', 'right']}>
-      <AppHeader title="Analysis" />
+      <AppHeader
+        title="Analysis"
+        right={<BudgetPill onPress={() => router.push(BUDGET_PATH)} />}
+      />
       <AnalysisScopeChrome
         analysis={analysis}
         {...analysisScopeChromeFlags('hub')}

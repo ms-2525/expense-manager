@@ -27,6 +27,7 @@ import {
 import {
   DELETE_ORDER,
   INSERT_ORDER,
+  orderRowsForInsert,
   RESTORE_COLUMN_DEFAULTS,
   TABLE_COLUMNS,
 } from './tableColumns';
@@ -115,7 +116,7 @@ export async function commitRestore(
         await updateProfile(db, deviceUserId, tables.user_profile![0]!);
 
         for (const table of INSERT_ORDER) {
-          const rows = tables[table] ?? [];
+          const rows = orderRowsForInsert(table, tables[table] ?? []);
           const cols = TABLE_COLUMNS[table];
           if (rows.length === 0) continue;
           const placeholders = cols.map(() => '?').join(', ');

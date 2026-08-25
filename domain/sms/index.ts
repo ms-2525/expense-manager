@@ -31,6 +31,18 @@ export {
   matchesHomeInboxScope,
 } from './inboxScope';
 export {
+  SMS_INBOX_PARSE_FILTERS_OFF,
+  cycleSmsInboxParseFilter,
+  filterSmsInboxCandidatesByParse,
+  isSmsInboxParseFilterKind,
+  type SmsInboxAccountParseFilter,
+  type SmsInboxAmountParseFilter,
+  type SmsInboxDateParseFilter,
+  type SmsInboxParseFilterKind,
+  type SmsInboxParseFilters,
+  type SmsInboxTimeParseFilter,
+} from './inboxParseFilter';
+export {
   smsInboxSearchHaystack,
   type SmsInboxSearchAccount,
 } from './inboxSearch';

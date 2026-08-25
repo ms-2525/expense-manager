@@ -40,6 +40,7 @@ import {
   RECONCILED_FILTER_OPTIONS,
   STATUS_FILTER_OPTIONS,
   TYPE_FILTER_OPTIONS,
+  groupFilterChipsByFlow,
   type FilterChipOption,
 } from '@/ui/presentation/transactionSearchLabels';
 import {
@@ -115,6 +116,41 @@ function SectionTitle({
         </AppPressable>
       ) : null}
     </View>
+  );
+}
+
+function ChipFlowSections({
+  options,
+  selectedIds,
+  onToggle,
+}: {
+  options: FilterChipOption[];
+  selectedIds: string[];
+  onToggle: (id: string) => void;
+}) {
+  const sections = groupFilterChipsByFlow(options);
+  return (
+    <>
+      {sections.map((section, index) => (
+        <View
+          key={section.id}
+          style={index > 0 ? styles.chipFlowSection : undefined}
+        >
+          <Text style={styles.subSectionTitle}>{section.label}</Text>
+          <View style={styles.chipRow}>
+            {section.chips.map((opt) => (
+              <Chip
+                key={opt.id}
+                label={opt.label}
+                emoji={opt.emoji}
+                selected={selectedIds.includes(opt.id)}
+                onPress={() => onToggle(opt.id)}
+              />
+            ))}
+          </View>
+        </View>
+      ))}
+    </>
   );
 }
 
@@ -432,21 +468,15 @@ export function TransactionFilterSheet({
         hasValue={draft.categoryIds.length > 0}
         onClear={() => patch({ categoryIds: [], subcategoryIds: [] })}
       />
-      <View style={styles.chipRow}>
-        {categories.map((opt) => (
-          <Chip
-            key={opt.id}
-            label={opt.label}
-            emoji={opt.emoji}
-            selected={draft.categoryIds.includes(opt.id)}
-            onPress={() =>
-              patch({
-                categoryIds: toggleId(draft.categoryIds, opt.id),
-              })
-            }
-          />
-        ))}
-      </View>
+      <ChipFlowSections
+        options={categories}
+        selectedIds={draft.categoryIds}
+        onToggle={(id) =>
+          patch({
+            categoryIds: toggleId(draft.categoryIds, id),
+          })
+        }
+      />
 
       <SectionTitle
         title="Subcategory"
@@ -455,25 +485,18 @@ export function TransactionFilterSheet({
       />
       {draft.categoryIds.length === 0 ? (
         <Text style={styles.hint}>Pick a category first</Text>
+      ) : visibleSubs.length === 0 ? (
+        <Text style={styles.hint}>No subcategories for selection</Text>
       ) : (
-        <View style={styles.chipRow}>
-          {visibleSubs.map((opt) => (
-            <Chip
-              key={opt.id}
-              label={opt.label}
-              emoji={opt.emoji}
-              selected={draft.subcategoryIds.includes(opt.id)}
-              onPress={() =>
-                patch({
-                  subcategoryIds: toggleId(draft.subcategoryIds, opt.id),
-                })
-              }
-            />
-          ))}
-          {visibleSubs.length === 0 ? (
-            <Text style={styles.hint}>No subcategories for selection</Text>
-          ) : null}
-        </View>
+        <ChipFlowSections
+          options={visibleSubs}
+          selectedIds={draft.subcategoryIds}
+          onToggle={(id) =>
+            patch({
+              subcategoryIds: toggleId(draft.subcategoryIds, id),
+            })
+          }
+        />
       )}
 
       <SectionTitle
@@ -696,6 +719,17 @@ const styles = StyleSheet.create({
     color: colors.textSoft,
     textTransform: 'uppercase',
     letterSpacing: 0.4,
+  },
+  subSectionTitle: {
+    fontFamily: fonts.semibold,
+    fontSize: fontSize.xs,
+    color: colors.textMuted,
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+    marginBottom: space[6],
+  },
+  chipFlowSection: {
+    marginTop: space[10],
   },
   sectionClear: {
     padding: space[2],

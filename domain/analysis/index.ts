@@ -4,6 +4,7 @@ export {
   ANALYSIS_PERIOD_COUNT_MIN,
   ANALYSIS_PERIOD_OFFSET_MAX,
   DEFAULT_ANALYSIS_PERIOD_COUNT,
+  buildAnalysisPeriodAtOffset,
   buildAnalysisWindow,
   buildCustomAnalysisWindow,
   clampAnalysisPeriodCount,

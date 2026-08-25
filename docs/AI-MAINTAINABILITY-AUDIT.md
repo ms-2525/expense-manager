@@ -366,7 +366,7 @@ Documented as discardable, but **core schema file knows the feature**. Acceptabl
 | Simple master manage | `ui/masters/SimpleMasterManageScreen` + configs |
 | Manage sortable + A→Z | `useManageSortableList`, `ManageSortableList`, `domain/listOrder` |
 | Dialogs | `WarningDialog`, `useNoticeDialog` — not raw `Alert` for product chrome |
-| Form footer | `FormFooter` / soft wells |
+| Form footer | `FormFooter` — three `Button` chips |
 | Tokens | `ui/theme/tokens.ts` only — no inventing hex |
 | Overlay / Modal host | `OverlayHost` — never nest Modal under keyboard scroll |
 | Unsaved leave | `useUnsavedLeaveGuard` |

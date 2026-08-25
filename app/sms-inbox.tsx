@@ -7,9 +7,12 @@ import {
 } from 'react-native';
 
 import {
+  SMS_INBOX_PARSE_FILTERS_OFF,
+  filterSmsInboxCandidatesByParse,
   matchesAccountInboxScope,
   smsInboxSearchHaystack,
   withPossibleDuplicateFlags,
+  type SmsInboxParseFilters,
 } from '@/domain/sms';
 import type { SmsAccountChip, SmsCandidate } from '@/domain/sms';
 import { totalsByIsoDate } from '@/domain/money';
@@ -29,6 +32,7 @@ import { SmsCancelAllDialog } from '@/ui/sms/SmsCancelAllDialog';
 import { SmsInboxHeaderActions } from '@/ui/sms/SmsInboxHeaderActions';
 import { SmsInboxCandidateRow } from '@/ui/sms/SmsInboxCandidateRow';
 import { SmsInboxHeaderTitle } from '@/ui/sms/SmsInboxHeaderTitle';
+import { SmsInboxParseFilterRow } from '@/ui/sms/SmsInboxParseFilterRow';
 import { SmsRescanChooserDialog } from '@/ui/sms/SmsRescanChooserDialog';
 import { SmsSyncErrorBanner } from '@/ui/sms/SmsSyncErrorBanner';
 import { useSms } from '@/ui/sms/SmsProvider';
@@ -124,6 +128,9 @@ export default function SmsInboxScreen() {
   const { accountId } = useLocalSearchParams<{ accountId?: string }>();
   const [cancelAllVisible, setCancelAllVisible] = useState(false);
   const [cancelAllBusy, setCancelAllBusy] = useState(false);
+  const [parseFilters, setParseFilters] = useState<SmsInboxParseFilters>(
+    SMS_INBOX_PARSE_FILTERS_OFF,
+  );
 
   const {
     featureAvailable,
@@ -174,6 +181,10 @@ export default function SmsInboxScreen() {
   }, [candidates, accountId, parseContext]);
 
   const accounts = parseContext?.accounts ?? EMPTY_SMS_ACCOUNTS;
+  const parseFilteredCandidates = useMemo(
+    () => filterSmsInboxCandidatesByParse(scopedCandidates, parseFilters),
+    [scopedCandidates, parseFilters],
+  );
   const getHaystack = useCallback(
     (candidate: SmsCandidate) => smsInboxSearchHaystack(candidate, accounts),
     [accounts],
@@ -183,10 +194,9 @@ export default function SmsInboxScreen() {
     searchQuery,
     setSearchQuery,
     visibleRows,
-    searching,
     toggleSearch,
     closeSearch,
-  } = useManageListSearch(scopedCandidates, getHaystack);
+  } = useManageListSearch(parseFilteredCandidates, getHaystack);
 
   const contentReady = useSmsInboxContentReady(enterReady, permissionStatus);
 
@@ -308,6 +318,13 @@ export default function SmsInboxScreen() {
   const listHeaderWithTip = (
     <>
       {listHeader}
+      <View style={styles.parseFilterSlot}>
+        <SmsInboxParseFilterRow
+          filters={parseFilters}
+          matchCount={visibleRows.length}
+          onChange={setParseFilters}
+        />
+      </View>
       {searchOpen ? (
         <View style={styles.searchSlot}>
           <ManageListSearchField
@@ -365,7 +382,7 @@ export default function SmsInboxScreen() {
           ]}
           ListEmptyComponent={
             <LedgerDaySectionListEmpty>
-              {searching ? (
+              {scopedCandidates.length > 0 && visibleRows.length === 0 ? (
                 <Text style={manageListStyles.empty}>
                   {MANAGE_LIST_NO_MATCHES}
                 </Text>
@@ -442,6 +459,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: layout.screenHorizontalPadding,
     paddingTop: space[8],
     paddingBottom: space[4],
+  },
+  parseFilterSlot: {
+    marginTop: space[6],
   },
   searchSlot: {
     marginTop: space[6],

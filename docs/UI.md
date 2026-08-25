@@ -5,7 +5,7 @@
 **Canonical tokens:** `ui/theme/tokens.ts` (mirrored in Tailwind).  
 **Canonical components:** `ui/components/*`, `ui/masters/*`, plus feature folders `ui/sms/*`, `ui/recurring/*`, `ui/analysis/*`, `ui/cards/*`, `ui/attachments/*`, `ui/accounts/*`.  
 **Inventory of screens / behaviour:** `docs/IMPLEMENTATION.md` (what exists; not a second design system).  
-**Last synced from code:** **2026-08-19** (button colour = action; popups solid fill, screens soft wells)
+**Last synced from code:** **2026-08-20** (every `Button` is the Create-backup Cancel chip: navy surface + hue border, no solid fill)
 
 ---
 
@@ -95,17 +95,23 @@ Stock balances (Home cards, Home Balance·Outstanding·Net, ledger header, month
 | Transfer | muted slate | grey soft | `rgba(127,139,164,0.16)` |
 | Investment (kind only) | orange | orange soft | ledger/card wash `rgba(246,128,2,0.45)` border — stored type stays expense |
 
-### 2.5 Soft semantic footer / button wells
+### 2.5 Soft semantic footer wells vs Button chips
 
 **Never** neon solid Cancel/Save/Delete fills on the dark canvas.
 
+`Button` chips (and SMS Soft/Hard tiles) sit on `surface` with a hue **border + label** (`btnPrimaryBorder` / `btnSuccessBorder` / `btnDangerBorder`). They do **not** use the Bg wells as a fill.
+
+FormFooter uses the **same Button chips** as Settings / dialogs (navy surface + hue ring + hue label). Do **not** fill those actions with the Bg wells.
+
+Caution strips still use the Bg wells:
+
 | Role | Bg | Border | Label |
 |------|-----|--------|-------|
-| Save / success | `btnSuccessBg` | `btnSuccessBorder` | `#6bcf8e` (`btnSuccessLabel`) |
-| Cancel / warning | `btnWarningBg` | `btnWarningBorder` | `#c9ad55` (`btnWarningLabel`) |
-| Delete / danger | `btnDangerBg` | `btnDangerBorder` | `#e88996` (`btnDangerLabel`) |
+| Success strip | `btnSuccessBg` | `btnSuccessBorder` | `#6bcf8e` (`btnSuccessLabel`) |
+| Warning strip | `btnWarningBg` | `btnWarningBorder` | `#c9ad55` (`btnWarningLabel`) |
+| Danger strip | `btnDangerBg` | `btnDangerBorder` | `#e88996` (`btnDangerLabel`) |
 
-Everyday warning / danger chrome (SMS date-far caution, card partial-pay date, restore “replace all data”, Clear learnings) uses these same wells — not gold, Material yellow, pastel chips, or a second red.
+Everyday warning / danger **strips** (SMS date-far caution, card partial-pay date, restore banner) use these wells — not gold, Material yellow, pastel chips, or a second red.
 
 Dialog: `dialogBackdrop` `rgba(0,8,20,0.72)`; accent bars `dialogAccentWarning` / `dialogAccentDanger`.
 
@@ -212,7 +218,7 @@ Add-transaction amount hero is `fontSize['4xl']` (24). Calculator result is `fon
 | System | Rule |
 |--------|------|
 | `space` | 4px grid (0,2,3,4,**5**,6,8,10,12,14,16,20,22,24,32,36,40,44,48,52,72) |
-| `radii.card` | 18 (cards, form footer dock, Excel heroes) |
+| `radii.card` | 18 (cards, Excel heroes) |
 | `radii.md` | 14 (fields) |
 | `radii.sm` | 12 (compact wells, Excel interiors, SMS keyword + / reset) |
 | `radii.pill` | 9999 (circles / chips) |
@@ -221,7 +227,7 @@ Add-transaction amount hero is `fontSize['4xl']` (24). Calculator result is `fon
 | Header title gap | `layout.headerTitleSideGap` = **5** |
 | Field height | **52** (`space[52]`) |
 | Button height | **48** (`BUTTON_HEIGHT`). `Button` `compact` = 24 (`COMPACT_BUTTON_HEIGHT`) — SMS inbox + catch-up row actions. Soft/Hard refresh uses `SmsHelperAction` (2-line wrapping tile), not that half-height |
-| Form footer dock | **58** (`FORM_FOOTER_DOCK_HEIGHT`) |
+| Form footer chips | **48** (`FORM_FOOTER_DOCK_HEIGHT` = `BUTTON_HEIGHT`) |
 | Floating tab bar | **50** outer (`FLOATING_TAB_BAR_HEIGHT`); face **48** + 1.5 rim |
 | Field affordance well | width **42** |
 | Field input pad | `layout.fieldInputPaddingHorizontal` = 10 |
@@ -263,38 +269,32 @@ Bleed lists (`LedgerDaySectionList` `bleedHorizontal`) use **negative** 12px so 
 
 ### 6.1 `Button` variants
 
-Colour matches the **action**. Two chromes, same meaning (`dialogActionPaint.ts`):
+**One chip** for every `Button` (the Create-backup **Cancel** look): navy `surface` + 1.5 border + hue label. **Never a solid fill.** Colour still matches the action (`confirmPaint`). Popup and screen use the same chip.
 
-| Chrome | Helper | Look |
-|--------|--------|------|
-| **Popup** | `dialogConfirmPaint` | Solid fill + white label |
-| **Screen** | `screenConfirmPaint` | Soft well + hue label (same as form Save / Delete) |
+| Variant | Border / label | As-built use |
+|---------|----------------|----------------|
+| `secondary` | Blue ring + muted label | Page **Cancel** / Back / Change PIN / Edit |
+| `primary` | Same blue ring + brighter blue label | Main CTA / popup stay (Choose file, Done, Try again, Keep editing, OK, Turn on PIN) |
+| `success` | Green ring + green label | **Go** — Create & share, Export & share, Backup & share, Confirm import, Save, Accept, Grant, Relearn, Soft refresh |
+| `warning` | Amber ring + amber label | SMS **Dismiss**, Open settings, sheet Cancel, catch-up row Cancel |
+| `danger` | Rose ring + rose label | **Destroy** — Replace all data, Turn off PIN, Clear, Delete, Discard, Cancel all, Hard refresh |
+| `ghost` / `light` | Transparent / white | Date **Today** (`light`) |
 
-Stay / dismiss on a popup is always `primary` (`DIALOG_DISMISS_VARIANT`). Screen **Cancel / Dismiss** stay `warning` (amber) — reversible, not a confirm.
+Stay / dismiss on a popup is `primary`. Settings page **Cancel** is `secondary`. SMS **Dismiss** stays `warning` (reversible).
 
-| Variant | Look | As-built use |
-|---------|------|----------------|
-| `primary` | Solid `#1c6cff` + white label | Main CTA (Choose file, Create & share, Export, Done, EmptyState, Try again, Turn on PIN, Continue). Popup **stay / dismiss** (Keep editing, Not now, Cancel, OK) |
-| `success` | Soft green well + green label | Screen **go** — Save, Apply, Accept / Accept all, Add transaction, Grant permission, Confirm import, Relearn, Soft refresh |
-| `success` + `filled` | Solid `accentGreen` + white label | Popup **go** — Share zip, Restore, Accept all, Yes, Soft refresh, Relearn |
-| `warning` | Soft amber well + amber label | Form / sheet **Cancel**, SMS **Dismiss**, Open settings, catch-up row Cancel, PIN keypad Cancel |
-| `danger` | Soft rose well + rose label | Screen **destroy** — Form Delete, Clear learnings, Turn off PIN, Time **Clear**, **Replace all data**, catch-up **Cancel all**, Hard refresh |
-| `danger` + `filled` | Solid `accentRed` + white label | Popup **destroy** — Discard, Delete, Replace, Wipe, Clear, Cancel all, Skip, Hard refresh |
-| `secondary` / `ghost` / `light` | Outline / transparent / white label | Wizard Cancel / Back, Edit, Change PIN, Date **Today** (`light`) |
+**Not the `Button` pill (do not restyle into a second kit):**
 
-**Not the `Button` component (do not restyle them as filled popups):**
-
-- `FormFooter` — segmented Cancel (amber) · Delete (rose) · Save (green) soft wells.
-- `SmsHelperAction` — 2-line Soft / Hard tiles; same success / danger wells as `screenConfirmPaint`.
-- `HeaderIconButton` `warning` — amber ring for SMS **Dismiss all**. `alert` is purple attention, not destroy.
-- `EmptyState` / `LoadErrorState` CTAs — always `primary`.
+- `SmsHelperAction` — 2-line Soft / Hard tiles; same surface chip + success / danger rings.
+- `HeaderIconButton` — circular rings. Excel **Download template** stays the labeled header chip.
+- `EmptyState` / `LoadErrorState` CTAs — `primary` chip.
 
 Height always **48** except `Button` `compact` (SMS inbox + catch-up rows) and `SmsHelperAction` (Soft/Hard). Never size a colored pill with bare `flex:1` on Pressable (Android Yoga collapse).
 
 ### 6.2 Full-screen form footer (`FormFooter` / `formFooterStyles`)
 
-Segmented dock: **Cancel · Delete (optional) · Save** — icon + label stacked per cell, soft tint wells (amber / rose / green).  
-Dock corners are `radii.card` (same 18 as cards). Used by `AccountForm`, `TransactionForm`, recurring template form. Prefer this over three loose buttons on create/edit stacks.
+Three `Button` chips: **Cancel** (`secondary`) · **Delete** (`danger`, edit only) · **Save** (`success`). Same navy chip + hue ring as Settings / dialogs. Equal width on View slots — never `flex: 1` on Button.
+
+Used by `AccountForm`, `TransactionForm`, recurring template form, account notes, Budget editor. Prefer this over a second footer kit on create/edit stacks.
 
 Footer **Cancel** uses the same leave guard as Back (`UnsavedChangesDialog`).
 
@@ -342,9 +342,9 @@ All share `fieldStyles.shell` / `shellAffordance`:
 
 | Primitive | Use |
 |-----------|-----|
-| `WarningDialog` on `CenteredOverlay` | **confirm** (Cancel+Confirm) for quantified deletes; **notice** (OK) for friendly / validation / save fail. Actions **stack full-width**. Button colour = action via `dialogActionPaint`: stay **blue**, go-forward **solid green**, destructive **solid red**. |
+| `WarningDialog` on `CenteredOverlay` | **confirm** (Cancel+Confirm) for quantified deletes; **notice** (OK) for friendly / validation / save fail. Actions **stack full-width**. Same Cancel chip as Settings: stay **primary**, go **success**, destroy **danger** — no solid fill. |
 | `useNoticeDialog` | Prefer over `Alert.alert`. `showNotice` = amber card; `showError` = red card (`noticeDialogTone`). OK is always **primary** (dismiss). |
-| `UnsavedChangesDialog` | Leave-guard on dirty forms (transaction, account, notes, masters, recurring template). Footer Cancel and Back share it. Keep editing = **primary**; Discard = **danger** + `filled`. Same paint rule as every other popup. |
+| `UnsavedChangesDialog` | Leave-guard on dirty forms (transaction, account, notes, masters, recurring template). Footer Cancel and Back share it. Keep editing = **primary** chip; Discard = **danger** chip. Same paint as every other popup. |
 | `EmptyState` | Lists with no rows (Home / Recurring / Accounts / Settings masters via `ManageListEmpty` + **Add …**; SMS inbox Scan inbox / Open settings; card statement / ledger empty) |
 | `LedgerDaySectionListEmpty` | **Required** wrapper when `bleedHorizontal` is set — restores Screen 12px so the empty card is not edge-to-edge |
 | `LoadErrorState` | Load failure + **Try again** (wraps `EmptyState`). Not-found = `EmptyState` + Back (no Try again) |
@@ -398,7 +398,7 @@ Amber well under hubs (Backup & Restore): `btnWarningBg`-class background + `btn
 | Backup & Restore | `/settings/backup-restore` | SettingsGroup + rows (Excel Export and Import, Full Backup and Restore, Attachments) + soft note. After Create & share of a `.embackup`, if receipt files exist, a WarningDialog offers the attachments zip (Not now / Share attachments zip). After Restore **success**, the result screen uses the income (green) `moneyFlow` wash + green title. After Restore **commit fail**, the expense (red) wash + red title (“Restore failed” / ledger unchanged / Try again). If the backup has attachment records, a WarningDialog offers zip restore (Not now / Choose attachments zip). |
 | Excel | `/settings/excel` | Intro copy + **action cards** (`GradientSurface` custom) + headerRight template. Import success = green wash; validation errors + commit fail = red wash. |
 | Recurring | `/settings/recurring` | Manage-list style + Intelligence accent + **All / Active / Paused** `FilterChipStrip`. Weekly (multiple days) weekday pills = `WeekdayMaskPills` (one equal-width row, Mon–Sun). Not a master — no type-to-find search. |
-| SMS Helper | `/settings/sms-helper` | Keyword sections / chips (`ui/sms/*`). Expense/income chips use `moneyFlow` + money polarity. Grant (success) / Open (warning) / Relearn (success) / Clear (danger) = 48px `Button`. Soft (success) / Hard (danger) stay compact `SmsHelperAction` wells. Inbox empty uses shared `EmptyState` (**Scan inbox** / **Open settings**). |
+| SMS Helper | `/settings/sms-helper` | Keyword sections / chips (`ui/sms/*`). Expense/income chips use `moneyFlow` + money polarity. Grant (success) / Open (warning) / Relearn (success) / Clear (danger) = 48px `Button` chips. Soft (success) / Hard (danger) stay compact `SmsHelperAction` chips. Inbox empty uses shared `EmptyState` (**Scan inbox** / **Open settings**). |
 | Account types | `/settings/account-types` | Manage list + **Group accounts by type** toggle. Android header **bell** = card payment reminder. |
 | App PIN | `/settings/app-pin` | Create / change / turn off / Forgot wipe. Lock is a full-screen overlay, not a Settings tile body. |
 
@@ -430,7 +430,7 @@ When a screen needs **many** sort modes (name / size / extension / id), prefer a
 - **Type chips sit above the hero** (`Expense / Income / Transfer`). They tint the screen via `moneyFlow.*.screenTint`; layout in `transactionFormLayoutStyles`.  
 - Hero: Amount · Date\|Time · Account (+ To on transfer).  
 - Category·Sub or From·To in **one shared box** with embedded SelectFields. Expense + investment category → compact **Inv** pill on the closed field.  
-- Soft `FormFooter` Cancel · Delete · Save.  
+- `FormFooter` Cancel · Delete · Save as Button chips (same kit as Settings).  
 - **SMS attachment:** block **below Remarks** with `FieldLabel` “SMS”, body text, **Remove SMS** on new + edit when attached.  
 - **File attachments:** form end Attach + strip (up to 5); shared fullscreen (`@likashefqet/react-native-image-zoom`; Share; Delete on form only). Trash on **Edit** only hides a saved file until **Save**. Cancel / Discard puts it back. A photo added this session is dropped immediately. Missing bytes (books-only restore) **grey + warning mark** + “File not on this phone”. Product: `PRD/PRD.md` §30.  
 - All attachments index: **Full file names** toggle + three `CountSplitCard`s + sort dropdown; tap **T-12** / **Account notes · …** opens that parent; filename opens fullscreen.  
@@ -457,8 +457,8 @@ Tap a posted row → **view-only** first. Delete lives on the **Edit** footer on
 | Money text | `MoneyText` / `formatMoneyMinor` + profile amount format |
 | Date ranges | Everyday ranges use `formatIsoRangeForDisplay` with glue **`to`** (no weekday). Analysis period `range` + window navigator use the same word **to**. Compact period labels may stay `1 Aug–3 Aug`. Relative-day units are lowercase (**3 days ago**). |
 | Period control | `HomePeriodControl` — field shell + steppers (hidden on All time) |
-| Search / filters | Shared `/transactions/search` + `TransactionFilterSheet` (Home, Transactions tab, ledger, link picker). Home Search is **unscoped** (all history — owner choice). Transactions tab has **no** filter chips and **no** SMS icon (owner choice). Cancel · Apply are the overlay sticky footer. |
-| SMS inbox | `/sms-inbox` — `ui/sms/*`; Home/account header `SmsHeaderIconButton`. Actions: **Add transaction** / **Dismiss** (not Cancel). Search = masters `ManageListSearchField`. |
+| Search / filters | Shared `/transactions/search` + `TransactionFilterSheet` (Home, Transactions tab, ledger, link picker). Caption **N transactions** / **N matches** above the list. Filter **Category** + **Subcategory** chips group under Expense · Investment · Income subsections. Home Search is **unscoped** (all history — owner choice). Transactions tab has **no** filter chips and **no** SMS icon (owner choice). Cancel · Apply are the overlay sticky footer. |
+| SMS inbox | `/sms-inbox` — `ui/sms/*`; Home/account header `SmsHeaderIconButton`. Actions: **Add transaction** / **Dismiss** (not Cancel). Search = masters `ManageListSearchField`. Parse-quality chips under the header (`FilterChipStrip` cycling + count on the right) — Account / Date / Time / Amount. |
 | Recurring catch-up | Full-screen `/recurring-catch-up`; cleared list = shared `EmptyState` |
 | Cards hub | Viz-only. Outstanding signed minus. Last statement box first, then Current. Last title centered in leftover space before the status pill. Status pills `Due in N` / `Overdue N` / `Paid`. Empty hub has **no Add**. No bill-only search. Archive collapsed. |
 | Cards card detail | Cycle list (open blue, unpaid red, paid green). Header notes ring only — no + / SMS / Open ledger. |

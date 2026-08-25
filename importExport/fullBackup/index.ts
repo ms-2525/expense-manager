@@ -40,6 +40,7 @@ export {
 export {
   DELETE_ORDER,
   INSERT_ORDER,
+  orderRowsForInsert,
   RESTORE_COLUMN_DEFAULTS,
   TABLE_COLUMNS,
 } from './tableColumns';

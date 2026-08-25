@@ -2,7 +2,7 @@ import React from 'react';
 import { Text, View } from 'react-native';
 import renderer, { act } from 'react-test-renderer';
 
-import { screenConfirmPaint } from '@/ui/components/dialogActionPaint';
+import { confirmPaint } from '@/ui/components/dialogActionPaint';
 import { SmsHelperAction } from '@/ui/sms/SmsHelperAction';
 import { colors } from '@/ui/theme/tokens';
 
@@ -25,12 +25,12 @@ describe('SmsHelperAction', () => {
         <>
           <SmsHelperAction
             label="Soft refresh"
-            {...screenConfirmPaint(false)}
+            {...confirmPaint(false)}
             onPress={() => {}}
           />
           <SmsHelperAction
             label="Hard refresh"
-            {...screenConfirmPaint(true)}
+            {...confirmPaint(true)}
             onPress={() => {}}
           />
         </>,
@@ -46,9 +46,11 @@ describe('SmsHelperAction', () => {
     );
 
     const pills = tree!.root.findAllByType(View).filter((node) => {
-      const bg = flattenStyle(node.props.style).backgroundColor;
+      const style = flattenStyle(node.props.style);
       return (
-        bg === colors.btnSuccessBg || bg === colors.btnDangerBg
+        style.backgroundColor === colors.surface &&
+        (style.borderColor === colors.btnSuccessBorder ||
+          style.borderColor === colors.btnDangerBorder)
       );
     });
     expect(pills).toHaveLength(2);

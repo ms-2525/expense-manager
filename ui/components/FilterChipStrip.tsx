@@ -1,8 +1,9 @@
 /**
- * Shared single-select filter chips — outline when idle, solid fill when selected.
- * Used by Cards hub and Home/Accounts type filters.
+ * Shared filter chips — outline when idle, solid fill when selected.
+ * Default is single-select via `selectedKey` (Home types, Cards hub, Recurring).
+ * Per-chip `selected` allows several filled chips (SMS inbox cycling row).
  * Analysis scope chips (account / flow / category / periods) are multi-independent
- * sheet triggers in AnalysisChrome, not this single-select strip.
+ * sheet triggers in AnalysisChrome, not this strip.
  */
 
 import {
@@ -32,11 +33,25 @@ export type FilterChipItem = {
   /** Accent family; default blue. */
   tone?: FilterChipTone;
   accessibilityLabel?: string;
+  /**
+   * Independent on/off (SMS inbox cycling chips). When set, wins over
+   * `selectedKey` so several chips can be filled at once.
+   */
+  selected?: boolean;
 };
+
+/** Per-chip `selected` wins; otherwise compare `key` to the strip's single-select. */
+export function isFilterChipSelected(
+  chip: Pick<FilterChipItem, 'key' | 'selected'>,
+  selectedKey?: string,
+): boolean {
+  return chip.selected ?? chip.key === selectedKey;
+}
 
 type FilterChipStripProps = {
   chips: readonly FilterChipItem[];
-  selectedKey: string;
+  /** Single-select key. Ignored for chips that set `selected`. */
+  selectedKey?: string;
   onSelect: (key: string) => void;
   style?: StyleProp<ViewStyle>;
   /** Extra style on the horizontal content row. */
@@ -139,7 +154,7 @@ export function FilterChipStrip({
         contentContainerStyle={[styles.strip, contentContainerStyle]}
       >
         {chips.map((chip) => {
-          const on = chip.key === selectedKey;
+          const on = isFilterChipSelected(chip, selectedKey);
           const tone = TONES[chip.tone ?? 'blue'];
           const a11y =
             chip.accessibilityLabel ??

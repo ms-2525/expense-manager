@@ -29,6 +29,7 @@ export const BACKUP_TABLE_KEYS = [
   'sms_fingerprint_state',
   'sms_autofill_settings',
   'sms_autofill_observations',
+  'budgets',
 ] as const;
 
 export type BackupTableKey = (typeof BACKUP_TABLE_KEYS)[number];

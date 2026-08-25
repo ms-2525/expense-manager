@@ -11,7 +11,7 @@ import { Button } from '@/ui/components/Button';
 import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
 import {
   DIALOG_DISMISS_VARIANT,
-  dialogConfirmPaint,
+  confirmPaint,
 } from '@/ui/components/dialogActionPaint';
 import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
 
@@ -100,7 +100,7 @@ export function WarningDialog(props: WarningDialogProps) {
   const accent =
     tone === 'danger' ? colors.dialogAccentDanger : colors.dialogAccentWarning;
   const dismissLabel = cancelLabel ?? (isNotice ? 'OK' : 'Cancel');
-  const confirmPaint = dialogConfirmPaint(
+  const confirmHue = confirmPaint(
     !isNotice && props.confirmDestructive === true,
   );
 
@@ -127,8 +127,7 @@ export function WarningDialog(props: WarningDialogProps) {
           />
           <Button
             label={props.confirmLabel ?? 'Continue'}
-            variant={confirmPaint.variant}
-            filled={confirmPaint.filled}
+            variant={confirmHue.variant}
             onPress={props.onConfirm}
             loading={loading}
             disabled={loading}

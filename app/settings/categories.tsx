@@ -16,6 +16,10 @@ import { AppPressable } from '@/ui/components/AppPressable';
 
 import type { CategoryKind } from '@/domain/masters';
 import {
+  countBudgetsForCategory,
+  investmentBudgetWarning,
+} from '@/features/budget';
+import {
   countSubcategoriesByCategory,
   countTransactionsUsingCategory,
   createCategory,
@@ -110,6 +114,11 @@ export default function CategoriesScreen() {
     subCount: number;
   } | null>(null);
   const [deleteConfirmBusy, setDeleteConfirmBusy] = useState(false);
+  const [pendingInvestment, setPendingInvestment] = useState<{
+    on: boolean;
+    count: number;
+    name: string;
+  } | null>(null);
 
   const scopeOpts = accountId ? { accountId } : undefined;
 
@@ -243,6 +252,25 @@ export default function CategoriesScreen() {
     },
     [subCounts],
   );
+
+  async function requestInvestmentToggle(on: boolean) {
+    if (!userId || editorBusyAction) return;
+    if (editor?.mode !== 'edit' || editor.row.isInvestment === on) {
+      setEditIsInvestment(on);
+      return;
+    }
+    try {
+      const db = await openAppDatabase();
+      const count = await countBudgetsForCategory(db, userId, editor.row.id);
+      if (count === 0) {
+        setEditIsInvestment(on);
+        return;
+      }
+      setPendingInvestment({ on, count, name: editor.row.name });
+    } catch (e) {
+      showError('Could not check budgets', e);
+    }
+  }
 
   async function saveEditor() {
     if (!userId || !editor || editorBusyAction) return;
@@ -521,7 +549,9 @@ export default function CategoriesScreen() {
             </View>
             <Toggle
               value={editIsInvestment}
-              onValueChange={setEditIsInvestment}
+              onValueChange={(on) => {
+                void requestInvestmentToggle(on);
+              }}
               disabled={busy || editorBusyAction != null}
             />
           </View>
@@ -568,6 +598,35 @@ export default function CategoriesScreen() {
           if (!deleteConfirmBusy) setPendingDelete(null);
         }}
         onConfirm={() => void doDelete()}
+      />
+
+      <WarningDialog
+        visible={pendingInvestment != null}
+        tone="warning"
+        title={
+          pendingInvestment
+            ? investmentBudgetWarning(
+                pendingInvestment.name,
+                pendingInvestment.count,
+              ).title
+            : ''
+        }
+        message={
+          pendingInvestment
+            ? investmentBudgetWarning(
+                pendingInvestment.name,
+                pendingInvestment.count,
+              ).message
+            : ''
+        }
+        cancelLabel="Cancel"
+        confirmLabel="Continue"
+        confirmDestructive={false}
+        onCancel={() => setPendingInvestment(null)}
+        onConfirm={() => {
+          if (pendingInvestment) setEditIsInvestment(pendingInvestment.on);
+          setPendingInvestment(null);
+        }}
       />
 
       {noticeDialog}

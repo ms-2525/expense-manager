@@ -25,6 +25,7 @@ import {
 import { openAppDatabase } from '@/storage/local';
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import { Button } from '@/ui/components/Button';
+import { confirmPaint } from '@/ui/components/dialogActionPaint';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { resolveAccountEmoji } from '@/ui/components/EmojiIcon';
 import { LoadErrorState } from '@/ui/components/LoadErrorState';
@@ -261,7 +262,7 @@ export default function ExcelExportScreen() {
       <View style={styles.footer}>
         <Button
           label={exporting ? 'Building…' : 'Export & share'}
-          variant="primary"
+          {...confirmPaint(false)}
           loading={exporting}
           disabled={empty || exporting}
           onPress={() => void onExport()}

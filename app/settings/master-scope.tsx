@@ -19,6 +19,10 @@ import {
   type MasterType,
 } from '@/domain/masters';
 import {
+  countBudgetsForUser,
+  masterScopeBudgetWarning,
+} from '@/features/budget';
+import {
   convertMasterScope,
   getMasterScopeMap,
   getScopeConversionPreview,
@@ -89,6 +93,12 @@ export default function MasterScopeScreen() {
     try {
       const db = await openAppDatabase();
       const preview = await getScopeConversionPreview(db, userId, masterType);
+      const budgetCount =
+        masterType === 'category'
+          ? await countBudgetsForUser(db, userId)
+          : 0;
+      const budgetNote =
+        budgetCount > 0 ? masterScopeBudgetWarning(budgetCount) : null;
       const label = MASTER_TYPE_LABELS[masterType];
       if (target === 'account_wise') {
         const w = globalToAccountWiseWarning({
@@ -103,26 +113,33 @@ export default function MasterScopeScreen() {
           target,
           title: w.title,
           message: w.message,
-          footnote: w.footnote,
-          details: isCategoryFamily
-            ? [
-                { label: 'Accounts', value: String(preview.accountCount) },
-                {
-                  label: 'Categories to clone',
-                  value: String(preview.categoryCount),
-                },
-                {
-                  label: 'Subcategories to clone',
-                  value: String(preview.subcategoryCount),
-                },
-              ]
-            : [
-                { label: 'Accounts', value: String(preview.accountCount) },
-                {
-                  label: 'Items to clone',
-                  value: String(preview.masterCount),
-                },
-              ],
+          footnote: budgetNote
+            ? `${w.footnote} ${budgetNote.footnote}`
+            : w.footnote,
+          details: [
+            ...(isCategoryFamily
+              ? [
+                  { label: 'Accounts', value: String(preview.accountCount) },
+                  {
+                    label: 'Categories to clone',
+                    value: String(preview.categoryCount),
+                  },
+                  {
+                    label: 'Subcategories to clone',
+                    value: String(preview.subcategoryCount),
+                  },
+                ]
+              : [
+                  { label: 'Accounts', value: String(preview.accountCount) },
+                  {
+                    label: 'Items to clone',
+                    value: String(preview.masterCount),
+                  },
+                ]),
+            ...(budgetNote
+              ? [{ label: budgetNote.label, value: budgetNote.value }]
+              : []),
+          ],
         });
       } else {
         const w = accountWiseToGlobalWarning({
@@ -140,36 +157,43 @@ export default function MasterScopeScreen() {
           target,
           title: w.title,
           message: w.message,
-          footnote: w.footnote,
-          details: isCategoryFamily
-            ? [
-                {
-                  label: 'Categories across accounts',
-                  value: String(preview.categoryCount),
-                },
-                {
-                  label: 'Unique categories after merge',
-                  value: String(preview.categoryUniqueCount),
-                },
-                {
-                  label: 'Subcategories across accounts',
-                  value: String(preview.subcategoryCount),
-                },
-                {
-                  label: 'Unique subcategories after merge',
-                  value: String(preview.subcategoryUniqueCount),
-                },
-              ]
-            : [
-                {
-                  label: 'Across all accounts',
-                  value: String(preview.masterCount),
-                },
-                {
-                  label: 'Unique after merge',
-                  value: String(preview.uniqueCount),
-                },
-              ],
+          footnote: budgetNote
+            ? `${w.footnote} ${budgetNote.footnote}`
+            : w.footnote,
+          details: [
+            ...(isCategoryFamily
+              ? [
+                  {
+                    label: 'Categories across accounts',
+                    value: String(preview.categoryCount),
+                  },
+                  {
+                    label: 'Unique categories after merge',
+                    value: String(preview.categoryUniqueCount),
+                  },
+                  {
+                    label: 'Subcategories across accounts',
+                    value: String(preview.subcategoryCount),
+                  },
+                  {
+                    label: 'Unique subcategories after merge',
+                    value: String(preview.subcategoryUniqueCount),
+                  },
+                ]
+              : [
+                  {
+                    label: 'Across all accounts',
+                    value: String(preview.masterCount),
+                  },
+                  {
+                    label: 'Unique after merge',
+                    value: String(preview.uniqueCount),
+                  },
+                ]),
+            ...(budgetNote
+              ? [{ label: budgetNote.label, value: budgetNote.value }]
+              : []),
+          ],
         });
       }
     } catch (e) {

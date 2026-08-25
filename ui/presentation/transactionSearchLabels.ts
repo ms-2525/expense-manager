@@ -30,6 +30,58 @@ export const TYPE_FILTER_OPTIONS: {
   { id: 'transfer', label: 'Transfer', glyph: '⇄' },
 ];
 
+/** Category / subcategory filter subsections — same split as Type chips. */
+export type CategorySearchFlowGroup = Exclude<
+  TransactionSearchTypeFilter,
+  'transfer'
+>;
+
+export const CATEGORY_SEARCH_FLOW_GROUP_ORDER: CategorySearchFlowGroup[] = [
+  'expense',
+  'investment',
+  'income',
+];
+
+export function categorySearchFlowGroup(
+  kind: 'income' | 'expense',
+  isInvestment: boolean,
+): CategorySearchFlowGroup {
+  if (kind === 'income') return 'income';
+  if (isInvestment) return 'investment';
+  return 'expense';
+}
+
+export type FilterChipFlowSection<T> = {
+  id: CategorySearchFlowGroup;
+  label: string;
+  chips: T[];
+};
+
+export function groupFilterChipsByFlow<
+  T extends { flowGroup?: CategorySearchFlowGroup },
+>(chips: readonly T[]): FilterChipFlowSection<T>[] {
+  const buckets: Record<CategorySearchFlowGroup, T[]> = {
+    expense: [],
+    investment: [],
+    income: [],
+  };
+  for (const chip of chips) {
+    buckets[chip.flowGroup ?? 'expense'].push(chip);
+  }
+  return CATEGORY_SEARCH_FLOW_GROUP_ORDER.flatMap((id) => {
+    const groupChips = buckets[id];
+    if (groupChips.length === 0) return [];
+    const opt = TYPE_FILTER_OPTIONS.find((o) => o.id === id);
+    return [
+      {
+        id,
+        label: opt?.label ?? id,
+        chips: groupChips,
+      },
+    ];
+  });
+}
+
 export const LINK_FILTER_OPTIONS: {
   id: Exclude<LinkPresenceFilter, 'any'>;
   label: string;
@@ -69,6 +121,8 @@ export type FilterChipOption = {
   id: string;
   label: string;
   emoji?: string | null;
+  /** Expense / Investment / Income — Category + Subcategory subsections only. */
+  flowGroup?: CategorySearchFlowGroup;
 };
 
 export type ActiveFilterChip = {

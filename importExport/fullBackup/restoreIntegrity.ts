@@ -62,6 +62,7 @@ export function findBackupIntegrityProblem(
   const recurringIds = collectIds(tables.recurring_templates);
   const transactionIds = collectIds(tables.transactions);
   const noteIds = collectIds(tables.account_notes);
+  const budgetIds = collectIds(tables.budgets);
 
   const orphaned =
     hasMissingRef(tables.categories, 'account_id', accountIds) ||
@@ -87,6 +88,9 @@ export function findBackupIntegrityProblem(
     hasMissingRef(tables.transactions, 'recurring_template_id', recurringIds) ||
     hasMissingRef(tables.recurring_template_tags, 'template_id', recurringIds) ||
     hasMissingRef(tables.recurring_template_tags, 'tag_id', tagIds) ||
+    hasMissingRef(tables.budgets, 'category_id', categoryIds) ||
+    hasMissingRef(tables.budgets, 'subcategory_id', subcategoryIds) ||
+    hasMissingRef(tables.budgets, 'parent_budget_id', budgetIds) ||
     hasMissingRef(tables.transaction_tags, 'transaction_id', transactionIds) ||
     hasMissingRef(tables.transaction_tags, 'tag_id', tagIds) ||
     hasMissingRef(tables.transaction_attachments, 'transaction_id', transactionIds) ||

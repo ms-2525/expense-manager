@@ -19,7 +19,7 @@ import { AnalysisTransactionSheet } from '@/ui/analysis/AnalysisTransactionSheet
 import { analysisScopeFromParams } from '@/ui/analysis/analysisRoutes';
 import { analysisScopeChromeFlags } from '@/ui/analysis/analysisReports';
 import { useAnalysis } from '@/ui/analysis/useAnalysis';
-import { useAnalysisHubTransactionSheet } from '@/ui/analysis/useAnalysisHubTransactionSheet';
+import { useAnalysisTransactionSheet } from '@/ui/analysis/useAnalysisTransactionSheet';
 import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { Screen } from '@/ui/components/Screen';
 import { Subtext } from '@/ui/components/Subtext';
@@ -38,7 +38,7 @@ export default function AnalysisAllCategoriesRoute() {
   const { state, data } = analysis;
   const period0 = data.window.periods[0];
   const flowLabel = analysisFlowLabel(state.flow);
-  const hubSheet = useAnalysisHubTransactionSheet(analysis);
+  const hubSheet = useAnalysisTransactionSheet(analysis);
 
   useLayoutEffect(() => {
     navigation.setOptions({ title: 'All categories' });

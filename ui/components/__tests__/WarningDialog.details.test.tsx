@@ -35,15 +35,11 @@ jest.mock('@/ui/components/Button', () => {
     Button: ({
       label,
       variant,
-      filled,
     }: {
       label: string;
       variant?: string;
-      filled?: boolean;
     }) => (
-      <Text>
-        {[label, variant, filled ? 'filled' : null].filter(Boolean).join('|')}
-      </Text>
+      <Text>{[label, variant].filter(Boolean).join('|')}</Text>
     ),
   };
 });
@@ -88,12 +84,12 @@ describe('WarningDialog details', () => {
         'Transactions',
         'None (value is copied onto each transaction)',
         'Keep rate|primary',
-        'Delete rate|danger|filled',
+        'Delete rate|danger',
       ]),
     );
   });
 
-  it('paints stay blue and constructive confirm solid green', () => {
+  it('paints stay primary and constructive confirm success', () => {
     let tree: renderer.ReactTestRenderer;
     act(() => {
       tree = renderer.create(
@@ -118,7 +114,7 @@ describe('WarningDialog details', () => {
     expect(texts).toEqual(
       expect.arrayContaining([
         'Not now|primary',
-        'Share attachments zip|success|filled',
+        'Share attachments zip|success',
       ]),
     );
   });

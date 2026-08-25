@@ -8,6 +8,10 @@
  * Suggestions: same account + category, same token search as Search, after 1 char.
  * Tick inside the field keeps typed text and closes the list.
  * Blur / pick also closes the list.
+ *
+ * Tap target: the native multiline input is only the text line, so the well
+ * is AppPressable + FORM_ACTION_PRESS_PROPS and focuses the input. Do not
+ * unwrap back to View (padding / border / empty side would stop focusing).
  */
 
 import { Ionicons } from '@expo/vector-icons';
@@ -25,7 +29,10 @@ import {
 } from 'react-native';
 
 import { filterNoteSuggestions } from '@/domain/transactions';
-import { AppPressable } from '@/ui/components/AppPressable';
+import {
+  AppPressable,
+  FORM_ACTION_PRESS_PROPS,
+} from '@/ui/components/AppPressable';
 import { FieldLabel } from '@/ui/components/FieldLabel';
 import {
   fieldStyles,
@@ -87,6 +94,7 @@ export function RemarksField({
   const [listHidden, setListHidden] = useState(false);
   const [contentHeight, setContentHeight] = useState(MIN_CONTENT_HEIGHT);
   const blurCloseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const inputRef = useRef<TextInput>(null);
 
   const suggestions = suggestionsEnabled
     ? filterNoteSuggestions(value, pastNotes, 1)
@@ -145,6 +153,11 @@ export function RemarksField({
     if (suggestions.length > 0) setListHidden(false);
   }
 
+  function focusInput() {
+    if (!editable) return;
+    inputRef.current?.focus();
+  }
+
   function acceptTyped() {
     hideList();
   }
@@ -158,7 +171,10 @@ export function RemarksField({
     <View style={[fieldStyles.wrap, containerStyle]}>
       <FieldLabel label={label} />
       <View style={styles.fieldStack}>
-        <View
+        <AppPressable
+          accessible={false}
+          {...FORM_ACTION_PRESS_PROPS}
+          onPress={editable ? focusInput : undefined}
           style={[
             fieldStyles.shell,
             styles.shell,
@@ -166,6 +182,7 @@ export function RemarksField({
           ]}
         >
           <TextInput
+            ref={inputRef}
             value={value}
             onChangeText={handleChange}
             onBlur={handleBlur}
@@ -198,7 +215,7 @@ export function RemarksField({
               />
             </AppPressable>
           ) : null}
-        </View>
+        </AppPressable>
         {showList ? (
           <View style={styles.dropdown}>
             {suggestions.map((s) => (

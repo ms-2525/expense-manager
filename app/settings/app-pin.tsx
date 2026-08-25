@@ -247,7 +247,7 @@ export default function AppPinSettingsScreen() {
           />
           <Button
             label="Cancel"
-            variant="warning"
+            variant="secondary"
             onPress={returnHome}
           />
         </View>

@@ -28,6 +28,20 @@ describe('remapTablesToUserId', () => {
         user_profile: [{ id: 'backup-user', currency_code: 'INR' }],
         accounts: [{ id: 'a1', user_id: 'backup-user', name: 'Cash' }],
         transactions: [{ id: 't1', user_id: 'backup-user', type: 'expense' }],
+        budgets: [
+          {
+            id: 'bud-groc',
+            user_id: 'backup-user',
+            category_id: 'cat-1',
+            parent_budget_id: null,
+          },
+          {
+            id: 'bud-fruit',
+            user_id: 'backup-user',
+            category_id: 'cat-1',
+            parent_budget_id: 'bud-groc',
+          },
+        ],
       },
       'device-user',
       'backup-user',
@@ -35,6 +49,10 @@ describe('remapTablesToUserId', () => {
     expect(remapped.user_profile?.[0]?.id).toBe('device-user');
     expect(remapped.accounts?.[0]?.user_id).toBe('device-user');
     expect(remapped.transactions?.[0]?.user_id).toBe('device-user');
+    expect(remapped.budgets?.[0]?.user_id).toBe('device-user');
+    expect(remapped.budgets?.[1]?.user_id).toBe('device-user');
+    expect(remapped.budgets?.[1]?.parent_budget_id).toBe('bud-groc');
+    expect(remapped.budgets?.[0]?.category_id).toBe('cat-1');
   });
 });
 

@@ -1,49 +1,29 @@
 /**
  * Shared Cancel · Delete · Save footer for full-screen forms
- * (AccountForm, TransactionForm, RecurringTemplateForm).
+ * (AccountForm, TransactionForm, RecurringTemplateForm, notes, Budget).
  *
- * Segmented dock + icons: one surface dock with inner dividers; each action
- * is icon + label stacked. Soft tint wells (amber / rose / green).
+ * Three `Button` chips (same kit as Settings / dialogs):
+ * Cancel `secondary` · Delete `danger` · Save `success`.
+ * Equal width lives on a plain View slot — never `flex: 1` on Button /
+ * Pressable (Android Yoga collapse). Button already spreads
+ * FORM_ACTION_PRESS_PROPS.
  *
- * Hit-target rules (Android Fabric + GestureHandlerRootView):
- * - Footer sits in its own elevated layer above the scroll sibling.
- * - Equal column width on plain View slots; Pressable uses explicit px size.
- * - AppPressable + FORM_ACTION_PRESS_PROPS (RNGH Pressable, no cancel-on-move).
- *
- * Bottom safe-area is owned by this footer (pair with Screen edges that
- * omit `bottom`).
+ * Footer sits in its own elevated layer above the scroll sibling so
+ * KeyboardAwareScroll cannot steal Cancel / Delete / Save hits.
+ * Bottom safe-area is owned here (pair with Screen edges that omit `bottom`).
  */
 
-import { Ionicons } from '@expo/vector-icons';
-import { type ComponentProps } from 'react';
-import {
-  ActivityIndicator,
-  Platform,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import {
-  AppPressable,
-  FORM_ACTION_PRESS_PROPS,
-} from '@/ui/components/AppPressable';
 
-import { colors, fonts, fontSize, layout, radii, space } from '@/ui/theme/tokens';
+import { Button, BUTTON_HEIGHT } from '@/ui/components/Button';
+import { colors, layout, space } from '@/ui/theme/tokens';
 
-/** Dock height (icon + label). */
-export const FORM_FOOTER_DOCK_HEIGHT = 58;
+/** Chip row height — same 48 as every other Button. */
+export const FORM_FOOTER_DOCK_HEIGHT = BUTTON_HEIGHT;
 
 const FOOTER_V_PAD = space[10];
-/** Glyph size inside the fixed icon box. */
-const ICON = 20;
-const ICON_BOX = 22;
-const LABEL_SIZE = fontSize.sm;
-const LABEL_BOX = 16;
-const STACK_GAP = 2;
-/** icon box + gap + label box — used for equal vertical padding. */
-const STACK_H = ICON_BOX + STACK_GAP + LABEL_BOX;
-const STACK_PAD_V = Math.floor((FORM_FOOTER_DOCK_HEIGHT - STACK_H) / 2);
+const CHIP_GAP = space[8];
 
 /**
  * Bottom safe-area lift used by FormFooter (mirrors render math).
@@ -58,7 +38,7 @@ export function formFooterBottomLift(insetsBottom: number): number {
 
 /**
  * Scroll clearance so a focused field sits above the sticky FormFooter
- * (dock + vertical pads + safe-area lift) with a little breathing room.
+ * (chip row + vertical pads + safe-area lift) with a little breathing room.
  * Pass as `extraScrollHeight` on `KeyboardAwareScroll`.
  */
 export function formFooterScrollClearance(insetsBottom: number): number {
@@ -69,8 +49,6 @@ export function formFooterScrollClearance(insetsBottom: number): number {
     space[24]
   );
 }
-
-type IonName = ComponentProps<typeof Ionicons>['name'];
 
 type FormFooterProps = {
   /** Solid navy shelf (TransactionForm type-wash isolation). */
@@ -87,20 +65,19 @@ type FormFooterProps = {
   saving?: boolean;
 };
 
-type SegTone = 'cancel' | 'delete' | 'save';
+type ChipVariant = 'secondary' | 'danger' | 'success';
 
-type SegDef = {
+type ChipDef = {
   key: string;
-  tone: SegTone;
-  icon: IonName;
   label: string;
+  variant: ChipVariant;
   disabled: boolean;
   loading?: boolean;
   onPress: () => void;
 };
 
 /**
- * Form action shelf: segmented dock with icon + label segments.
+ * Form action shelf: equal-width Button chips.
  */
 export function FormFooter({
   solid = false,
@@ -119,33 +96,30 @@ export function FormFooter({
 
   const busy = saving || deleting;
 
-  const segs: SegDef[] = [];
+  const chips: ChipDef[] = [];
   if (onCancel) {
-    segs.push({
+    chips.push({
       key: 'cancel',
-      tone: 'cancel',
-      icon: 'close',
       label: 'Cancel',
+      variant: 'secondary',
       disabled: cancelDisabled || busy,
       onPress: onCancel,
     });
   }
   if (onDelete) {
-    segs.push({
+    chips.push({
       key: 'delete',
-      tone: 'delete',
-      icon: 'trash-outline',
       label: 'Delete',
+      variant: 'danger',
       disabled: deleteDisabled || busy,
       loading: deleting,
       onPress: onDelete,
     });
   }
-  segs.push({
+  chips.push({
     key: 'save',
-    tone: 'save',
-    icon: 'checkmark',
     label: saveLabel,
+    variant: 'success',
     disabled: saveDisabled || busy,
     loading: saving,
     onPress: onSave,
@@ -164,84 +138,27 @@ export function FormFooter({
         },
       ]}
     >
-      {/* Border / fill on View — Android often drops borders on Pressable. */}
       <View
-        style={styles.dock}
+        style={styles.row}
         accessibilityRole="toolbar"
         collapsable={false}
       >
-        {segs.map((seg, i) => {
-          const color = toneColor(seg.tone);
-          const tint = toneTint(seg.tone);
-          const inactive = seg.disabled || !!seg.loading;
-          return (
-            <View
-              key={seg.key}
-              style={[styles.segSlot, { backgroundColor: tint }]}
-              collapsable={false}
-            >
-              {i > 0 ? (
-                <View style={styles.divider} pointerEvents="none" />
-              ) : null}
-
-              <AppPressable
-                accessibilityRole="button"
-                accessibilityLabel={seg.label}
-                accessibilityState={{ disabled: inactive }}
-                disabled={inactive}
-                onPress={seg.onPress}
-                {...FORM_ACTION_PRESS_PROPS}
-                // Fill the slot; explicit min sizes so Fabric cannot collapse
-                // the hit box to icon-only.
-                style={({ pressed }) => [
-                  styles.segPressable,
-                  inactive && styles.segDisabled,
-                  pressed && !inactive && styles.segPressed,
-                ]}
-              >
-                <View
-                  style={styles.segContent}
-                  pointerEvents="none"
-                  collapsable={false}
-                >
-                  {seg.loading ? (
-                    <ActivityIndicator color={color} size="small" />
-                  ) : (
-                    <>
-                      <View style={styles.segIconBox} collapsable={false}>
-                        <Ionicons name={seg.icon} size={ICON} color={color} />
-                      </View>
-                      <View style={styles.segLabelBox} collapsable={false}>
-                        <Text
-                          style={[styles.segLabel, { color }]}
-                          numberOfLines={1}
-                        >
-                          {seg.label}
-                        </Text>
-                      </View>
-                    </>
-                  )}
-                </View>
-              </AppPressable>
-            </View>
-          );
-        })}
+        {chips.map((chip) => (
+          <View key={chip.key} style={styles.slot} collapsable={false}>
+            <Button
+              label={chip.label}
+              variant={chip.variant}
+              disabled={chip.disabled}
+              loading={chip.loading}
+              onPress={chip.onPress}
+              accessibilityLabel={chip.label}
+              style={styles.fill}
+            />
+          </View>
+        ))}
       </View>
     </View>
   );
-}
-
-function toneColor(tone: SegTone): string {
-  if (tone === 'cancel') return colors.btnWarningLabel;
-  if (tone === 'delete') return colors.btnDangerLabel;
-  return colors.btnSuccessLabel;
-}
-
-/** Soft well behind each segment — same family as Button soft semantics. */
-function toneTint(tone: SegTone): string {
-  if (tone === 'cancel') return colors.btnWarningBg;
-  if (tone === 'delete') return colors.btnDangerBg;
-  return colors.btnSuccessBg;
 }
 
 const styles = StyleSheet.create({
@@ -257,7 +174,6 @@ const styles = StyleSheet.create({
     ...Platform.select({
       android: { elevation: 24 },
       ios: {
-        // Keep footer above scroll without a heavy shadow cast.
         zIndex: 50,
       },
       default: {},
@@ -266,97 +182,18 @@ const styles = StyleSheet.create({
   footerSolid: {
     backgroundColor: colors.background,
   },
-  dock: {
+  row: {
     flexDirection: 'row',
     alignItems: 'stretch',
-    height: FORM_FOOTER_DOCK_HEIGHT,
-    borderRadius: radii.card,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.strokeStrong,
-    overflow: 'hidden',
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 6 },
-        shadowOpacity: 0.28,
-        shadowRadius: 12,
-      },
-      android: {
-        elevation: 8,
-      },
-      default: {},
-    }),
+    width: '100%',
+    gap: CHIP_GAP,
   },
-  /** Equal-width column + action tint. Owns fixed height for centering. */
-  segSlot: {
+  /** Equal-width column. Flex lives here — never on Button / Pressable. */
+  slot: {
     flex: 1,
     minWidth: 0,
-    height: FORM_FOOTER_DOCK_HEIGHT,
-    position: 'relative',
-    overflow: 'hidden',
   },
-  divider: {
-    position: 'absolute',
-    left: 0,
-    top: 12,
-    bottom: 12,
-    width: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.14)',
-    zIndex: 1,
-  },
-  /**
-   * Full-cell hit target with explicit pixel size (not absoluteFill, not %).
-   * Empty absoluteFill Pressables often never receive touches on Android;
-   * percentage-only height has also measured as 0 on some Fabric builds.
-   */
-  segPressable: {
+  fill: {
     width: '100%',
-    height: FORM_FOOTER_DOCK_HEIGHT,
-    minHeight: FORM_FOOTER_DOCK_HEIGHT,
-    justifyContent: 'center',
-    alignItems: 'stretch',
-  },
-  /**
-   * Icon above label — equal pad centers the fixed stack. Non-interactive;
-   * parent Pressable owns the press.
-   */
-  segContent: {
-    flex: 1,
-    width: '100%',
-    paddingTop: STACK_PAD_V,
-    paddingBottom: STACK_PAD_V,
-    alignItems: 'center',
-    justifyContent: 'flex-start',
-  },
-  segIconBox: {
-    width: ICON_BOX,
-    height: ICON_BOX,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: STACK_GAP,
-  },
-  segLabelBox: {
-    height: LABEL_BOX,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  segDisabled: {
-    opacity: 0.45,
-  },
-  segPressed: {
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-  },
-  segLabel: {
-    fontFamily: fonts.bold,
-    fontSize: LABEL_SIZE,
-    lineHeight: LABEL_BOX,
-    height: LABEL_BOX,
-    letterSpacing: 0.15,
-    includeFontPadding: false,
-    textAlign: 'center',
-    ...(Platform.OS === 'android'
-      ? { textAlignVertical: 'center' as const }
-      : null),
   },
 });

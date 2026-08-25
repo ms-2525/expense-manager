@@ -1,5 +1,9 @@
 import { emptyTransactionSearchFilters } from '@/domain/transactions';
-import { buildActiveFilterChips } from '@/ui/presentation/transactionSearchLabels';
+import {
+  buildActiveFilterChips,
+  categorySearchFlowGroup,
+  groupFilterChipsByFlow,
+} from '@/ui/presentation/transactionSearchLabels';
 
 const lookups = {
   accountById: new Map(),
@@ -46,6 +50,52 @@ describe('buildActiveFilterChips date range', () => {
         key: 'hide-archived',
         label: 'Hide archived accounts',
         group: 'archived',
+      },
+    ]);
+  });
+});
+
+describe('categorySearchFlowGroup', () => {
+  it('splits expense vs investment vs income', () => {
+    expect(categorySearchFlowGroup('expense', false)).toBe('expense');
+    expect(categorySearchFlowGroup('expense', true)).toBe('investment');
+    expect(categorySearchFlowGroup('income', false)).toBe('income');
+    expect(categorySearchFlowGroup('income', true)).toBe('income');
+  });
+});
+
+describe('groupFilterChipsByFlow', () => {
+  it('keeps Expense · Investment · Income order and drops empty groups', () => {
+    const sections = groupFilterChipsByFlow([
+      { id: 'inc', label: 'Salary', flowGroup: 'income' as const },
+      { id: 'food', label: 'Food', flowGroup: 'expense' as const },
+      { id: 'mf', label: 'Mutual funds', flowGroup: 'investment' as const },
+      { id: 'rent', label: 'Rent', flowGroup: 'expense' as const },
+    ]);
+    expect(sections.map((s) => s.id)).toEqual([
+      'expense',
+      'investment',
+      'income',
+    ]);
+    expect(sections.map((s) => s.label)).toEqual([
+      'Expense',
+      'Investment',
+      'Income',
+    ]);
+    expect(sections[0]!.chips.map((c) => c.id)).toEqual(['food', 'rent']);
+    expect(sections[1]!.chips.map((c) => c.id)).toEqual(['mf']);
+    expect(sections[2]!.chips.map((c) => c.id)).toEqual(['inc']);
+  });
+
+  it('omits a subsection when that flow has no chips', () => {
+    const sections = groupFilterChipsByFlow([
+      { id: 'inc', label: 'Salary', flowGroup: 'income' as const },
+    ]);
+    expect(sections).toEqual([
+      {
+        id: 'income',
+        label: 'Income',
+        chips: [{ id: 'inc', label: 'Salary', flowGroup: 'income' }],
       },
     ]);
   });

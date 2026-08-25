@@ -33,6 +33,7 @@ import {
   fullBackupCreatePaint,
 } from '@/ui/backup/fullBackupCreatePaint';
 import { Button } from '@/ui/components/Button';
+import { confirmPaint } from '@/ui/components/dialogActionPaint';
 import {
   AttachmentsZipTip,
   FullBackupSummaryTables,
@@ -199,7 +200,7 @@ export default function FullBackupCreateScreen() {
       <View style={styles.footer}>
         <Button
           label={sharing ? 'Building…' : 'Create & share'}
-          variant="primary"
+          {...confirmPaint(false)}
           loading={sharing}
           disabled={sharing || zipSharing}
           onPress={() => void onShare()}

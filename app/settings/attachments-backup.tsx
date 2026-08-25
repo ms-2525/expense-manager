@@ -21,10 +21,10 @@ import {
   openAppDatabase,
 } from '@/storage/local';
 import { useDataMode } from '@/storage/mode/DataModeContext';
-import { AppPressable } from '@/ui/components/AppPressable';
+import { Button } from '@/ui/components/Button';
+import { confirmPaint } from '@/ui/components/dialogActionPaint';
 import { FieldLabel } from '@/ui/components/FieldLabel';
 import { Screen } from '@/ui/components/Screen';
-import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
 import {
   colors,
@@ -101,19 +101,14 @@ export default function AttachmentsBackupScreen() {
           </View>
         </View>
 
-        <AppPressable
-          accessibilityRole="button"
-          accessibilityLabel="Backup attachments"
+        <Button
+          label={busy ? 'Building…' : 'Backup & share'}
+          {...confirmPaint(false)}
+          loading={busy}
           disabled={busy}
           onPress={() => void handleBackup()}
-          style={[styles.btn, busy && styles.btnDisabled]}
-        >
-          {busy ? (
-            <LoadingSpinner />
-          ) : (
-            <Text style={styles.btnLabel}>Backup & share</Text>
-          )}
-        </AppPressable>
+          accessibilityLabel="Backup attachments"
+        />
       </ScrollView>
       {noticeDialog}
     </Screen>
@@ -141,20 +136,5 @@ const styles = StyleSheet.create({
     fontFamily: fonts.medium,
     fontSize: fontSize.sm,
     color: colors.textMuted,
-  },
-  btn: {
-    minHeight: 48,
-    borderRadius: radii.md,
-    borderWidth: 1.5,
-    borderColor: colors.fieldBorder,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  btnDisabled: { opacity: 0.5 },
-  btnLabel: {
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.body,
-    color: colors.primary,
   },
 });

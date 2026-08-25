@@ -53,7 +53,10 @@ type Props = {
   /** Full sorted analysis lines — this sheet pages them. Do not pre-slice. */
   transactions: AnalysisLine[];
   onClose: () => void;
-  /** Show this sheet again after Back from a tapped transaction. */
+  /**
+   * Show this sheet again after Back from a tapped transaction.
+   * Parent must pass rebuilt `transactions` for the same tap (not a snapshot).
+   */
   onReopen: () => void;
   onPressTransaction: (transactionId: string) => void;
   /**

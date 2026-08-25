@@ -54,4 +54,59 @@ describe('findBackupIntegrityProblem', () => {
     };
     expect(findBackupIntegrityProblem(tables)).toBeNull();
   });
+
+  it('accepts older files that omit the budgets table', () => {
+    const tables: BackupTableRows = {
+      user_profile: [{ id: 'u1' }],
+      categories: [{ id: 'cat-food' }],
+    };
+    expect(findBackupIntegrityProblem(tables)).toBeNull();
+  });
+
+  it('accepts a leftover parent plus subcategory slice', () => {
+    const tables: BackupTableRows = {
+      user_profile: [{ id: 'u1' }],
+      categories: [{ id: 'cat-groc' }],
+      subcategories: [{ id: 'sub-fruit', category_id: 'cat-groc' }],
+      budgets: [
+        {
+          id: 'bud-groc',
+          category_id: 'cat-groc',
+          subcategory_id: null,
+          parent_budget_id: null,
+        },
+        {
+          id: 'bud-fruit',
+          category_id: 'cat-groc',
+          subcategory_id: 'sub-fruit',
+          parent_budget_id: 'bud-groc',
+        },
+      ],
+    };
+    expect(findBackupIntegrityProblem(tables)).toBeNull();
+  });
+
+  it('refuses a budget whose category is not in the file', () => {
+    const tables: BackupTableRows = {
+      user_profile: [{ id: 'u1' }],
+      categories: [{ id: 'cat-food' }],
+      budgets: [{ id: 'bud-1', category_id: 'cat-missing' }],
+    };
+    expect(findBackupIntegrityProblem(tables)).toBe(RESTORE_ORPHAN_MESSAGE);
+  });
+
+  it('refuses a leftover slice whose parent budget is not in the file', () => {
+    const tables: BackupTableRows = {
+      user_profile: [{ id: 'u1' }],
+      categories: [{ id: 'cat-groc' }],
+      budgets: [
+        {
+          id: 'bud-fruit',
+          category_id: 'cat-groc',
+          parent_budget_id: 'bud-missing',
+        },
+      ],
+    };
+    expect(findBackupIntegrityProblem(tables)).toBe(RESTORE_ORPHAN_MESSAGE);
+  });
 });

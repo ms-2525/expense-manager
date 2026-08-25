@@ -31,6 +31,7 @@ import { masterListWhere, type MasterListOpts } from './masterListWhere';
 import { normalizeMasterIcon } from './normalizeMasterIcon';
 import { bumpPaintEpoch } from './paintEpoch';
 import { isUniqueConstraintError } from './sqliteErrors';
+import { deleteBudgetsForCategory } from '@/features/budget/storage/store';
 
 /** Flag change rebuckets Home + list kind tags (Inv) without rewriting txs. */
 function invalidatePaintsForInvestmentFlagChange(userId: string): void {
@@ -451,6 +452,7 @@ export async function deleteCategory(
   const now = nowIso();
   await runDbWrite(async () => {
     await withDbTransaction(db, async () => {
+      await deleteBudgetsForCategory(db, userId, id);
       await db.runAsync(
         `UPDATE transactions
          SET category_id = ?, subcategory_id = NULL, updated_at = ?

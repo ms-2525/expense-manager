@@ -207,6 +207,21 @@ function buildCustomPeriod(startIso: string, endIso: string): AnalysisPeriod {
   };
 }
 
+/**
+ * One grain box at `offsetFromNow` steps from today (0 = current box).
+ * Unlike {@link buildAnalysisWindow}, offset is not clamped to last-N —
+ * Budget arrows may step into the future (negative offset).
+ */
+export function buildAnalysisPeriodAtOffset(
+  grain: AnalysisGrain,
+  fyStartMonth: number = DEFAULT_FY_START_MONTH,
+  offsetFromNow: number = 0,
+): AnalysisPeriod {
+  const fy = clampFyStartMonth(fyStartMonth);
+  const offset = Number.isFinite(offsetFromNow) ? Math.floor(offsetFromNow) : 0;
+  return buildPeriod(grain, offset, fy);
+}
+
 function buildPeriod(grain: AnalysisGrain, offsetFromNow: number, fyMonth: number): AnalysisPeriod {
   const today = new Date();
   today.setHours(12, 0, 0, 0);

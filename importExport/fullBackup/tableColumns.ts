@@ -288,6 +288,19 @@ export const TABLE_COLUMNS: Record<BackupTableKey, readonly string[]> = {
     'transaction_id',
     'created_at',
   ],
+  budgets: [
+    'id',
+    'user_id',
+    'category_id',
+    'subcategory_id',
+    'parent_budget_id',
+    'grain',
+    'amount_minor',
+    'start_iso',
+    'end_iso',
+    'created_at',
+    'updated_at',
+  ],
 };
 
 /** Delete children first when foreign_keys are on (fallback if PRAGMA fails). */
@@ -295,6 +308,7 @@ export const DELETE_ORDER: readonly string[] = [
   'transaction_tags',
   'transaction_attachments',
   'sms_autofill_observations',
+  'budgets',
   'transactions',
   'account_note_attachments',
   'account_notes',
@@ -341,4 +355,28 @@ export const INSERT_ORDER: readonly BackupTableKey[] = [
   'sms_fingerprint_state',
   'sms_autofill_settings',
   'sms_autofill_observations',
+  'budgets',
 ];
+
+function hasBackupId(value: unknown): boolean {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+
+/**
+ * Stable insert order within a table. Parent budget cards must land before
+ * leftover slices (`parent_budget_id`) so a self-FK survives if PRAGMA
+ * foreign_keys=OFF does not take effect.
+ */
+export function orderRowsForInsert(
+  table: BackupTableKey,
+  rows: readonly Record<string, unknown>[],
+): Record<string, unknown>[] {
+  const copy = [...rows];
+  if (table !== 'budgets' || copy.length < 2) return copy;
+  return copy.sort((a, b) => {
+    const aChild = hasBackupId(a.parent_budget_id);
+    const bChild = hasBackupId(b.parent_budget_id);
+    if (aChild === bChild) return 0;
+    return aChild ? 1 : -1;
+  });
+}

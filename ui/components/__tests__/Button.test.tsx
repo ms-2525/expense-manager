@@ -21,66 +21,64 @@ describe('Button', () => {
     expect(text.props.children).toBe('Share attachments zip');
   });
 
-  it('paints filled success with the same solid chrome as primary', () => {
+  function flattenStyle(style: unknown): Record<string, unknown> {
+    if (Array.isArray(style)) {
+      return Object.assign(
+        {},
+        ...style.filter(Boolean).map(flattenStyle),
+      );
+    }
+    return style && typeof style === 'object'
+      ? (style as Record<string, unknown>)
+      : {};
+  }
+
+  it('uses the Cancel chip (navy surface, no solid fill) for go and destroy', () => {
     let tree: renderer.ReactTestRenderer;
     act(() => {
       tree = renderer.create(
-        <Button
-          label="Restore"
-          variant="success"
-          filled
-          onPress={() => {}}
-        />,
+        <>
+          <Button label="Create & share" variant="success" onPress={() => {}} />
+          <Button label="Replace all data" variant="danger" onPress={() => {}} />
+          <Button label="Choose file" variant="primary" onPress={() => {}} />
+        </>,
       );
     });
 
-    const text = tree!.root.findByType(Text);
-    const textStyle = Array.isArray(text.props.style)
-      ? Object.assign({}, ...text.props.style.filter(Boolean))
-      : text.props.style;
-    expect(textStyle.color).toBe('#ffffff');
+    const texts = tree!.root.findAllByType(Text);
+    expect(flattenStyle(texts[0].props.style).color).toBe(
+      colors.btnSuccessLabel,
+    );
+    expect(flattenStyle(texts[1].props.style).color).toBe(
+      colors.btnDangerLabel,
+    );
+    expect(flattenStyle(texts[2].props.style).color).toBe(
+      colors.primaryBright,
+    );
 
-    const pill = tree!.root.findAll(
+    const pills = tree!.root.findAll(
       (node) =>
         node.props?.style != null &&
         Array.isArray(node.props.style) &&
         node.props.style.some(
           (s: { backgroundColor?: string } | false) =>
-            s && s.backgroundColor === colors.accentGreen,
+            s && s.backgroundColor === colors.surface,
         ),
     );
-    expect(pill.length).toBeGreaterThan(0);
-  });
+    expect(pills.length).toBeGreaterThanOrEqual(3);
 
-  it('paints filled danger with the same solid chrome as primary', () => {
-    let tree: renderer.ReactTestRenderer;
-    act(() => {
-      tree = renderer.create(
-        <Button
-          label="Discard"
-          variant="danger"
-          filled
-          onPress={() => {}}
-        />,
-      );
-    });
-
-    const text = tree!.root.findByType(Text);
-    const textStyle = Array.isArray(text.props.style)
-      ? Object.assign({}, ...text.props.style.filter(Boolean))
-      : text.props.style;
-    expect(textStyle.color).toBe('#ffffff');
-    expect(textStyle.fontFamily).not.toBeUndefined();
-
-    const pill = tree!.root.findAll(
+    const solid = tree!.root.findAll(
       (node) =>
         node.props?.style != null &&
         Array.isArray(node.props.style) &&
         node.props.style.some(
           (s: { backgroundColor?: string } | false) =>
-            s && s.backgroundColor === colors.accentRed,
+            s &&
+            (s.backgroundColor === colors.primary ||
+              s.backgroundColor === colors.accentGreen ||
+              s.backgroundColor === colors.accentRed),
         ),
     );
-    expect(pill.length).toBeGreaterThan(0);
+    expect(solid).toHaveLength(0);
   });
 });

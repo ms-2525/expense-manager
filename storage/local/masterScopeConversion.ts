@@ -16,6 +16,8 @@ import {
   type MasterType,
 } from '@/domain/masters';
 
+import { deleteAllBudgetsForUser } from '@/features/budget/storage/store';
+
 import { listAccounts } from './accounts';
 import type { AppDatabase } from './dbWrite';
 import { runDbWrite, withDbTransaction } from './dbWrite';
@@ -284,6 +286,7 @@ async function convertCategoryFamilyScope(
 
   await runDbWrite(async () => {
     await withDbTransaction(db, async () => {
+      await deleteAllBudgetsForUser(db, userId);
       if (targetScope === 'account_wise') {
         if (catScope === 'global') {
           // Clones categories and their subcategories per account.

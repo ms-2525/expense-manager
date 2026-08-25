@@ -36,11 +36,6 @@ type ButtonProps = Omit<PressableProps, 'children' | 'style'> & {
   loading?: boolean;
   /** Half-height CTA (24px) for dense inline rows e.g. SMS inbox footer. */
   compact?: boolean;
-  /**
-   * Solid fill + white bold label (same chrome as `primary`).
-   * Popup confirms use this: green go-forward, red destructive.
-   */
-  filled?: boolean;
   /** Width / margin only. Height is set by `compact` or default. */
   style?: StyleProp<ViewStyle>;
 };
@@ -52,9 +47,9 @@ type ButtonProps = Omit<PressableProps, 'children' | 'style'> & {
  * Pressable — Yoga often collapses that to text height (~20px), which looks
  * like a “tiny” button. Both shells get an explicit pixel height.
  *
- * Variants (PRD §28.4): success = save; warning = cancel; danger = delete.
- * `light` = white label (e.g. Today on date picker). Soft tint + colored
- * label (not neon solid fills) so footer rows stay calm on the dark navy canvas.
+ * One chip chrome (Create-backup Cancel): navy surface + 1.5 border + hue
+ * label. Never a solid fill. Colour = action (`dialogActionPaint`).
+ * `light` = white label (Today on the date picker).
  */
 export function Button({
   label,
@@ -62,34 +57,27 @@ export function Button({
   loading = false,
   disabled,
   compact = false,
-  filled = false,
   style,
   ...rest
 }: ButtonProps) {
   const isDisabled = disabled || loading;
-  const isFilledDanger = filled && variant === 'danger';
-  const isFilledSuccess = filled && variant === 'success';
-  const isFilledSemantic = isFilledDanger || isFilledSuccess;
 
   const spinnerColor =
-    isFilledSemantic
-      ? '#ffffff'
-      : variant === 'success'
-        ? colors.btnSuccessLabel
-        : variant === 'danger'
-          ? colors.btnDangerLabel
-          : variant === 'warning'
-            ? colors.btnWarningLabel
-            : variant === 'light' || variant === 'primary'
-              ? '#ffffff'
-              : colors.primaryBright;
+    variant === 'success'
+      ? colors.btnSuccessLabel
+      : variant === 'danger'
+        ? colors.btnDangerLabel
+        : variant === 'warning'
+          ? colors.btnWarningLabel
+          : variant === 'light'
+            ? '#ffffff'
+            : colors.primaryBright;
 
-  const isSoftSemantic =
-    !isFilledSemantic &&
-    (variant === 'success' ||
-      variant === 'warning' ||
-      variant === 'danger' ||
-      variant === 'light');
+  const isHueLabel =
+    variant === 'success' ||
+    variant === 'warning' ||
+    variant === 'danger' ||
+    variant === 'primary';
 
   return (
     <AppPressable
@@ -117,15 +105,12 @@ export function Button({
         style={[
           styles.pill,
           compact && styles.pillCompact,
-          variant === 'primary' && styles.pillPrimary,
-          variant === 'secondary' && styles.pillSecondary,
+          variant !== 'ghost' && variant !== 'light' && styles.pillChip,
           variant === 'ghost' && styles.pillGhost,
           variant === 'light' && styles.pillLight,
-          variant === 'success' &&
-            (isFilledSuccess ? styles.pillSuccessFilled : styles.pillSuccess),
+          variant === 'success' && styles.pillSuccess,
           variant === 'warning' && styles.pillWarning,
-          variant === 'danger' &&
-            (isFilledDanger ? styles.pillDangerFilled : styles.pillDanger),
+          variant === 'danger' && styles.pillDanger,
         ]}
       >
         {loading ? (
@@ -137,14 +122,12 @@ export function Button({
               compact && styles.labelCompact,
               variant === 'ghost' && styles.labelGhost,
               variant === 'secondary' && styles.labelSecondary,
-              variant === 'primary' && styles.labelOnSolid,
+              variant === 'primary' && styles.labelPrimary,
               variant === 'light' && styles.labelLight,
-              variant === 'success' &&
-                (isFilledSuccess ? styles.labelOnSolid : styles.labelSuccess),
+              variant === 'success' && styles.labelSuccess,
               variant === 'warning' && styles.labelWarning,
-              variant === 'danger' &&
-                (isFilledDanger ? styles.labelOnSolid : styles.labelDanger),
-              isSoftSemantic && styles.labelSemantic,
+              variant === 'danger' && styles.labelDanger,
+              isHueLabel && styles.labelSemantic,
             ]}
             numberOfLines={1}
             adjustsFontSizeToFit
@@ -188,15 +171,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: space[10],
     borderWidth: 1,
   },
-  pillPrimary: {
-    backgroundColor: colors.primary,
-    borderWidth: 1.5,
-    borderColor: colors.primaryBright,
-  },
-  pillSecondary: {
+  /** Settings Cancel chip — navy surface + blue ring. */
+  pillChip: {
     backgroundColor: colors.surface,
     borderWidth: 1.5,
-    borderColor: 'rgba(28, 108, 255, 0.45)',
+    borderColor: colors.btnPrimaryBorder,
   },
   pillGhost: {
     backgroundColor: 'transparent',
@@ -209,35 +188,14 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: 'rgba(255, 255, 255, 0.55)',
   },
-  /** Save — muted green well + soft label (not neon solid). */
   pillSuccess: {
-    backgroundColor: colors.btnSuccessBg,
-    borderWidth: 1.5,
     borderColor: colors.btnSuccessBorder,
   },
-  /** Constructive popup confirm — solid fill + white label, same chrome as primary. */
-  pillSuccessFilled: {
-    backgroundColor: colors.accentGreen,
-    borderWidth: 1.5,
-    borderColor: colors.accentGreen,
-  },
-  /** Cancel — muted amber well. */
   pillWarning: {
-    backgroundColor: colors.btnWarningBg,
-    borderWidth: 1.5,
     borderColor: colors.btnWarningBorder,
   },
-  /** Delete — muted rose well. */
   pillDanger: {
-    backgroundColor: colors.btnDangerBg,
-    borderWidth: 1.5,
     borderColor: colors.btnDangerBorder,
-  },
-  /** Discard — solid fill + white label, same chrome as primary. */
-  pillDangerFilled: {
-    backgroundColor: colors.accentRed,
-    borderWidth: 1.5,
-    borderColor: colors.accentRed,
   },
   disabled: {
     opacity: 0.45,
@@ -260,8 +218,8 @@ const styles = StyleSheet.create({
   labelSemantic: {
     fontFamily: fonts.semibold,
   },
-  labelOnSolid: {
-    color: '#ffffff',
+  labelPrimary: {
+    color: colors.primaryBright,
   },
   labelLight: {
     color: '#ffffff',
