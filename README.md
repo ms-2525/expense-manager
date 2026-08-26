@@ -76,7 +76,7 @@ If PowerShell blocks `npm` scripts, use `npm.cmd start` or enable scripts for yo
 | `npm start` | Expo dev server |
 | `npm test` | Unit tests |
 | `npm run typecheck` | TypeScript check |
-| `npm run android` | Native Android run (`expo run:android`) |
+| `npm run android` | Native Android debug install (**WM$G - Dev**; `--app-id` `.dev`) |
 
 **Full cheat sheet (CMD vs PowerShell, APK, device rebuild):** [`COMMANDS.md`](./COMMANDS.md).
 

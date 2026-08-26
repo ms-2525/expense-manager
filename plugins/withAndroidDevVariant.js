@@ -4,8 +4,12 @@
  * Release (`assembleRelease`) stays:
  *   applicationId com.expensemanager.app · launcher WM$G
  *
- * Debug (`expo run:android` / Metro dev client) becomes:
+ * Debug (`npm run android` / Metro dev client) becomes:
  *   applicationId com.expensemanager.app.dev · launcher WM$G - Dev
+ *
+ * Expo CLI does not read applicationIdSuffix. Launch with
+ * `scripts/run-android-dev.js` (`--app-id` = DEV_APPLICATION_ID). A bare
+ * `npx expo run:android` installs Dev then looks for the release id.
  *
  * AGP 8 only allows `applicationId` on `defaultConfig` / product flavors —
  * **not** on `buildTypes`. Debug uses `applicationIdSuffix ".dev"`. Do not

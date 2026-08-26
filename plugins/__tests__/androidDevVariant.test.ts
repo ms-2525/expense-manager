@@ -146,4 +146,19 @@ describe('withAndroidDevVariant wiring', () => {
       'androidDevVariantIds',
     );
   });
+
+  it('npm android scripts launch DEV_APPLICATION_ID (Expo CLI ignores applicationIdSuffix)', () => {
+    const pkg = JSON.parse(read('package.json')) as {
+      scripts: Record<string, string>;
+    };
+    expect(pkg.scripts.android).toBe('node scripts/run-android-dev.js');
+    expect(pkg.scripts['android:device']).toBe(
+      'node scripts/run-android-dev.js',
+    );
+    const script = read('scripts/run-android-dev.js');
+    expect(script).toContain("require('../plugins/androidDevVariantIds')");
+    expect(script).toContain('--app-id');
+    expect(script).toContain('DEV_APPLICATION_ID');
+    expect(script).toMatch(/spawn\([\s\S]*'--app-id',\s*DEV_APPLICATION_ID/);
+  });
 });

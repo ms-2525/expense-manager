@@ -46,12 +46,14 @@ Phone: USB debugging on, or start an emulator first.
 
 | Purpose | Shell | Command |
 |--------|--------|---------|
-| Build + install **debug** app on device | Both | `npx expo run:android` |
-| Same via npm script | Both | `npm run android` |
+| Build + install **debug** app on device | Both | `npm run android` |
+| Same, extra Expo flags | Both | `npm run android -- --device` (or `--no-bundler`) |
 | Check SMS / notification / battery permissions in `android/` | Both | `npm run verify:android-sms` |
 | Same without npm script | Both | `node scripts/verify-android-sms.js` |
 
 Debug install is a **separate app** from the release APK: home-screen name **WM$G - Dev**, Android id `com.expensemanager.app.dev`. Release stays **WM$G** / `com.expensemanager.app`. They do not share the same books. Metro reload does not change the name or id — rebuild + reinstall.
+
+`npm run android` passes `--app-id com.expensemanager.app.dev` (see `scripts/run-android-dev.js`). A bare `npx expo run:android` installs Dev, then Expo looks for the **release** id and errors `No development build (com.expensemanager.app)`. If that happens: open **WM$G - Dev** on the phone, or re-run `npm run android`.
 
 If you see `No Android connected device found` → plug in a phone or start an emulator, then retry.
 
@@ -147,7 +149,7 @@ $env:NODE_ENV = "production"
 
 1. Phone or emulator connected.
 2. **Both:** `npm run verify:android-sms`
-3. **Both:** `npx expo run:android`
+3. **Both:** `npm run android`
 4. Then **Both:** `npx expo start -c --port 8082` (if Metro is not already running).
 
 ### C. Share / install a release APK
@@ -174,6 +176,6 @@ $env:NODE_ENV = "production"
 | Command | What it is |
 |---------|------------|
 | `npx expo start ...` | Dev **Metro** server only (no new native APK) |
-| `npx expo run:android` | **Debug** native build + install on device |
+| `npm run android` | **Debug** native build + install **WM$G - Dev** (`--app-id` `.dev`) |
 | `gradlew.bat assembleRelease` | **Release APK** file for sideload / sharing |
 | `gradlew.bat bundleRelease` | **AAB** for Google Play |
