@@ -177,7 +177,7 @@ const styles = StyleSheet.create({
     borderColor: colors.stroke,
     paddingVertical: space[12],
     alignItems: 'center',
-    backgroundColor: colors.whiteA03,
+    backgroundColor: colors.whiteA05,
   },
   splitCard: {
     flexGrow: 0,
@@ -217,7 +217,7 @@ const styles = StyleSheet.create({
   nWarn: { color: colors.btnWarningLabel },
   cellOn: {
     borderColor: colors.strokeStrong,
-    backgroundColor: colors.whiteA06,
+    backgroundColor: colors.whiteA05,
   },
   cellOkOn: {
     borderColor: colors.btnSuccessBorder,

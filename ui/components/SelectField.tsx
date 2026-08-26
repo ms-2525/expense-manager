@@ -553,7 +553,7 @@ const styles = StyleSheet.create({
   fieldDisabled: {
     opacity: 1,
     backgroundColor: colors.sheetDropdownVeil,
-    borderColor: colors.whiteA10,
+    borderColor: colors.whiteA08,
   },
   fieldEmbeddedDisabled: {
     opacity: 1,

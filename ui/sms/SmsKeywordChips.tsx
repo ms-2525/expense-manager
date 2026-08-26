@@ -430,7 +430,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.sm,
     borderWidth: 1.5,
     borderColor: colors.whiteA72,
-    backgroundColor: colors.whiteA06,
+    backgroundColor: colors.whiteA05,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -439,7 +439,7 @@ const styles = StyleSheet.create({
   },
   resetBtnViewDisabled: {
     borderColor: colors.whiteA28,
-    backgroundColor: colors.whiteA03,
+    backgroundColor: colors.whiteA05,
   },
   resetBtnGlyph: {
     fontFamily: fonts.bold,

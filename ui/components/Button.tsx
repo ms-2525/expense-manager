@@ -184,7 +184,7 @@ const styles = StyleSheet.create({
   },
   /** White / light action (e.g. Today on date sheet). */
   pillLight: {
-    backgroundColor: colors.whiteA10,
+    backgroundColor: colors.whiteA08,
     borderWidth: 1.5,
     borderColor: colors.whiteA55,
   },

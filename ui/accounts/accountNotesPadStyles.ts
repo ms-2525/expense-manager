@@ -31,6 +31,6 @@ export const accountNotesPadStyles = StyleSheet.create({
     borderWidth: 1,
     borderStyle: 'dashed',
     borderColor: colors.primaryGlow,
-    backgroundColor: colors.primaryA10,
+    backgroundColor: colors.primaryA08,
   },
 });

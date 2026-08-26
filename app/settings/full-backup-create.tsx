@@ -247,7 +247,7 @@ const styles = StyleSheet.create({
     marginBottom: space[16],
     padding: space[10],
     borderRadius: radii.sm,
-    backgroundColor: colors.whiteA03,
+    backgroundColor: colors.whiteA05,
     borderWidth: 1,
     borderColor: colors.stroke,
   },

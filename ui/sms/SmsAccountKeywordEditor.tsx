@@ -147,7 +147,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.sm,
     borderWidth: 1,
     borderColor: colors.strokeStrong,
-    backgroundColor: colors.whiteA03,
+    backgroundColor: colors.whiteA05,
     padding: space[12],
     marginBottom: space[10],
   },
@@ -166,8 +166,8 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   well: {
-    borderColor: colors.whiteA06,
-    backgroundColor: colors.veilA20,
+    borderColor: colors.whiteA05,
+    backgroundColor: colors.veilA18,
   },
   loading: {
     ...smsHelperText.body,

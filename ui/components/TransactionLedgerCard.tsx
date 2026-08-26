@@ -644,7 +644,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.pill,
     backgroundColor: colors.primarySoft,
     borderWidth: 1,
-    borderColor: colors.primaryA42,
+    borderColor: colors.primaryA40,
   },
   accountPillArchived: {
     backgroundColor: moneyFlow.transfer.soft,
@@ -752,11 +752,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   pillPayee: {
-    backgroundColor: colors.whiteA04,
+    backgroundColor: colors.whiteA05,
     borderColor: colors.strokeStrong,
   },
   pillMode: {
-    backgroundColor: colors.whiteA06,
+    backgroundColor: colors.whiteA05,
     borderColor: colors.strokeStrong,
   },
   pillCashback: {
@@ -764,7 +764,7 @@ const styles = StyleSheet.create({
     borderColor: colors.warningLabelBorder,
   },
   pillTag: {
-    backgroundColor: colors.primaryA10,
+    backgroundColor: colors.primaryA08,
     borderColor: colors.primaryGlow,
   },
   pillLabel: {

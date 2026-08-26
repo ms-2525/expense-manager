@@ -298,7 +298,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.pill,
     backgroundColor: colors.primarySoft,
     borderWidth: 1,
-    borderColor: colors.primaryA42,
+    borderColor: colors.primaryA40,
   },
   accountGlyph: {
     fontSize: fontSize.base,

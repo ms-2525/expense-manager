@@ -132,7 +132,7 @@ const styles = StyleSheet.create({
     borderColor: moneyFlow.expense.border,
   },
   badgePending: {
-    backgroundColor: colors.whiteA04,
+    backgroundColor: colors.whiteA05,
     borderColor: colors.strokeStrong,
   },
   badgeText: {

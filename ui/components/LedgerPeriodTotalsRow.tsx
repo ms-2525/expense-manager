@@ -499,7 +499,7 @@ const styles = StyleSheet.create({
     paddingVertical: space[4],
     borderWidth: 1,
     borderColor: colors.stroke,
-    backgroundColor: colors.whiteA04,
+    backgroundColor: colors.whiteA05,
   },
   typeCountText: {
     fontFamily: fonts.bold,

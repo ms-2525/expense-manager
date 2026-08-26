@@ -108,7 +108,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.stroke,
     overflow: 'hidden',
-    backgroundColor: colors.whiteA03,
+    backgroundColor: colors.whiteA05,
   },
   tr: {
     flexDirection: 'row',

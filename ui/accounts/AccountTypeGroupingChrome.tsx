@@ -299,7 +299,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.pill,
     borderWidth: 1,
     borderColor: colors.stroke,
-    backgroundColor: colors.whiteA06,
+    backgroundColor: colors.whiteA05,
     marginRight: space[8],
     alignItems: 'center',
     justifyContent: 'center',

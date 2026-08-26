@@ -462,7 +462,7 @@ export const excelImportWizardStyles = StyleSheet.create({
     borderRadius: radii.sm,
     borderWidth: 1,
     borderColor: colors.stroke,
-    backgroundColor: colors.veilA15,
+    backgroundColor: colors.veilA18,
   },
   rlTitle: {
     fontFamily: fonts.bold,
@@ -524,7 +524,7 @@ export const excelImportWizardStyles = StyleSheet.create({
     paddingVertical: 6,
     paddingHorizontal: 12,
     borderRadius: radii.pill,
-    backgroundColor: colors.dangerA18,
+    backgroundColor: colors.dangerA14,
     borderWidth: 1,
     borderColor: colors.dangerA35,
   },
@@ -592,7 +592,7 @@ export const excelImportWizardStyles = StyleSheet.create({
     borderRadius: radii.sm,
     borderWidth: 1,
     borderColor: colors.stroke,
-    backgroundColor: colors.veilA15,
+    backgroundColor: colors.veilA18,
   },
   blockNoteText: {
     fontFamily: fonts.semibold,

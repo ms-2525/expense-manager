@@ -178,6 +178,33 @@ The duplicate-value audit (§7 "exact-value duplicates") found that `primaryBrig
 - `accentBlue` / `accentBlueSoft` were **kept** — despite sharing `primary`'s value, they name a *role* (the Home-tab accent, the Settings "Data" section accent) and sit in the symmetric `accent*` family used by `tabBarPaint` / `settingsSectionAccents`. Removing them would break naming coherence at ~6 sites for no palette gain.
 - Docs updated: `AI_LEDGER.md` (map row + 2026-08-17 entry), `docs/AI-LEDGER-SYNC-AUDIT.md`, `docs/IMPLEMENTATION.md`, `docs/UI.md`, `PRD/PRD.md`, `docs/COLOR-USAGE-AUDIT.md` (this section).
 - Verification: `npm run typecheck` clean; `npm test` — **328 suites / 2085 tests, all passing** (re-run after the `primaryBright` merge confirmed green).
+- **Committed and pushed** as `7a56422` to `origin/main`.
+
+### 7.2 Follow-up — alpha-ladder collapse (Option B, 2026-08-26)
+
+The over-segmented alpha ladders identified in §7 were trimmed. Twelve **generic alpha-rung** tokens — pure "white/blue/red/black at X%" with no role semantics — were merged into their nearest surviving neighbour. Adjacency rule: collapse rungs ≤0.04 apart at low alpha (<0.20) or ≤0.02–0.03 at mid alpha (0.20–0.60). **Role-named tokens were kept** (same keep-role rule as §7.1's `accentBlue` decision) so each named element can be re-themed independently later: `primarySoft`/`primaryGlow`/`btnPrimaryBorder`/`accentBlue`/`accentBlueSoft`, `stroke`/`strokeStrong`/`fieldBorder`, all `switch*`, `onPrimaryLabel`, `moneyNeutral`, `dangerSoft`/`successSoft`, all `btn*`, `dialog*`, `scrim*`/`surfaceVeil*`/`sheetDropdown*`, `calendar*Soft`, `dividerSoft`, `chip*FillOn`, `accent*Soft`, `warning*`, `originChip*`.
+
+Merges (old → new):
+
+| Removed | Kept | Shift | Sites |
+|---|---|---|---|
+| `primaryA10` (.10) | `primaryA08` (.08) | 0.02 | accountNotesPadStyles, TransactionLedgerCard |
+| `primaryA16` (.16) | `primaryA14` (.14) | 0.02 | CardsCycleCard |
+| `primaryA42` (.42) | `primaryA40` (.40) | 0.02 | cardsStatusChrome, TransactionLedgerCard, SmsCandidateCard |
+| `whiteA03` (.03) | `whiteA05` (.05) | 0.02 | 12 subtle row/card fills (settings, smsAutofill, CountCell, FullBackupSummaryTables, SmsKeywordChips, SmsAccountKeywordEditor) |
+| `whiteA04` (.04) | `whiteA05` (.05) | 0.01 | LedgerPeriodTotalsRow, TransactionLedgerCard, SmsPermissionCallout |
+| `whiteA06` (.06) | `whiteA05` (.05) | 0.01 | AccountTypeGroupingChrome, cardsStatusChrome, CountCell, TransactionLedgerCard, SmsAccountKeywordEditor, SmsKeywordChips, SmsParseCautionStrip |
+| `whiteA10` (.10) | `whiteA08` (.08) | 0.02 | Button, SelectField |
+| `whiteA38` (.38) | `whiteA40` (.40) | 0.02 | accountLedgerChrome |
+| `dangerA18` (.18) | `dangerA14` (.14) | 0.04 | excelImportWizardShared |
+| `dangerA42` (.42) | `dangerA40` (.40) | 0.02 | cardsStatusChrome |
+| `veilA15` (.15) | `veilA18` (.18) | 0.03 | excelImportWizardShared (×2) |
+| `veilA20` (.20) | `veilA18` (.18) | 0.02 | SmsAccountKeywordEditor |
+
+- **Net token count:** 148 → 136 named color tokens (whole `tokens.ts` quoted-value count — `colors` + nested paint objects — measured from git HEAD vs working tree); **distinct values:** 142 → 130. These are real palette trims (pixels shift by ≤0.04 alpha on subtle fills/borders), not naming cleanups like §7.1.
+- Files changed: **24 production files** (no prototype/test references existed for these rungs); the 12 definitions removed from `ui/theme/tokens.ts`. The §7 ladder listings above were updated to drop the removed rungs.
+- Verification: `npm run typecheck` clean; `npm test` all passing.
+- On-device spot-check recommended for the lowest-alpha white fills (0.03/0.04 → 0.05) on Settings cards and the 0.06 → 0.05 chip/pill fills, since those are the most-touched surfaces.
 
 ### Files changed (63)
 
@@ -196,16 +223,16 @@ The duplicate-value audit (§7 "exact-value duplicates") found that `primaryBrig
 | `tabBarPillBlack` | `#0b0d12` | tabBarPaint |
 | `transferNeutralAmount` | `#b6c0d4` | TransactionLedgerCard |
 
-**White alpha ladder** — `whiteA03` `.03` (11: settings attachments/excel/full-backup×3/sms-helper, smsAutofill, CountCell, FullBackupSummaryTables, SmsAccountKeywordEditor, SmsKeywordChips) · `whiteA04` `.04` (LedgerPeriodTotalsRow, TransactionLedgerCard, SmsPermissionCallout) · `whiteA05` `.05` (excel-export, LedgerPeriodTotalsRow) · `whiteA06` `.06` (AccountTypeGroupingChrome, cardsStatusChrome, CountCell, TransactionLedgerCard, SmsAccountKeywordEditor, SmsKeywordChips, SmsParseCautionStrip) · `whiteA08` `.08` (excelImportWizardShared, SmsKeywordChips) · `whiteA10` `.10` (Button, SelectField) · `whiteA14` `.14` (CountCell) · `whiteA22` `.22` (cardsStatusChrome, FloatingTabBar · *paint: chip count badges*) · `whiteA28` `.28` (FloatingTabBar, SmsKeywordChips) · `whiteA38` `.38` (accountLedgerChrome) · `whiteA40` `.40`, `whiteA45` `.45` (FloatingTabBar) · `whiteA55` `.55` (Button) · `whiteA72` `.72` (SmsKeywordChips)
+**White alpha ladder** — `whiteA05` `.05` (subtle row/card fills — absorbs the merged `.03`/`.04`/`.06` sites: settings attachments/excel/full-backup×3/sms-helper, smsAutofill, CountCell, FullBackupSummaryTables, SmsAccountKeywordEditor, SmsKeywordChips, LedgerPeriodTotalsRow, TransactionLedgerCard, SmsPermissionCallout, AccountTypeGroupingChrome, cardsStatusChrome, SmsParseCautionStrip, excel-export) · `whiteA08` `.08` (excelImportWizardShared, SmsKeywordChips, Button, SelectField [merged `.10`]) · `whiteA14` `.14` (CountCell) · `whiteA22` `.22` (cardsStatusChrome, FloatingTabBar · *paint: chip count badges*) · `whiteA28` `.28` (FloatingTabBar, SmsKeywordChips) · `whiteA40` `.40` (accountLedgerChrome [merged `.38`], FloatingTabBar) · `whiteA45` `.45` (FloatingTabBar) · `whiteA55` `.55` (Button) · `whiteA72` `.72` (SmsKeywordChips)
 
-**Black veil ladder** — `veilA15` (excelImportWizardShared) · `veilA18` (excel-export) · `veilA20` (SmsAccountKeywordEditor) · `veilA22` (excel-export, SmsKeywordChips) · `veilA28` (SmsPermissionCallout)
+**Black veil ladder** — `veilA18` `.18` (excel-export, excelImportWizardShared [merged `.15`], SmsAccountKeywordEditor [merged `.20`]) · `veilA22` (excel-export, SmsKeywordChips) · `veilA28` (SmsPermissionCallout)
 
 **Scrims / surface veils** — `scrimSoft` rgba(0,8,20,.35) (accounts, AccountTypeGroupingChrome, AccountCard, LedgerPeriodTotalsRow, pickerSheetStyles) · `sheetScrim` rgba(0,8,20,.45) (BudgetPeriodStepper, AnalysisChrome, fieldStyles, HomePeriodControl, transactionFormLayoutStyles, SmsKeywordChips) · `surfaceVeil55`/`surfaceVeil72` (transactionFormLayoutStyles) · `surfaceHighlightVeil60` (excel-export, excel-import, excel-import-masters) · `sheetDropdownVeil`/`sheetDropdownBg` (SelectField)
 
 **Hue alpha ladders** (same hue as the named base color; alpha suffix = percentage)
-- **Primary blue** (28,108,255): `primaryA08` (cardsStatusChrome, excelImportWizardShared) · `primaryA10` (accountNotesPadStyles, TransactionLedgerCard) · `primaryA14` (cardsStatusChrome, SmsKeywordChips · *paint: blue count bg*) · `primaryA16` (CardsCycleCard) · `primaryA22` (LedgerDaySectionHeader) · `primaryA32` (MultiSelectPillRow, SelectField, selectSheetStyles) · `primaryA40` (CardsCycleCard, AmountCalculator, LedgerPeriodTotalsRow, SmsKeywordChips · *paint: blue border*) · `primaryA42` (cardsStatusChrome, TransactionLedgerCard, SmsCandidateCard) · `primaryA50` (hubActionCardTone) · `primaryA55` (cardsStatusChrome, LedgerDaySectionHeader) · `primaryA92` *(paint: solid blue chip fill)*
+- **Primary blue** (28,108,255): `primaryA08` (cardsStatusChrome, excelImportWizardShared, accountNotesPadStyles, TransactionLedgerCard [merged `.10`]) · `primaryA14` (cardsStatusChrome, SmsKeywordChips · *paint: blue count bg*, CardsCycleCard [merged `.16`]) · `primaryA22` (LedgerDaySectionHeader) · `primaryA32` (MultiSelectPillRow, SelectField, selectSheetStyles) · `primaryA40` (CardsCycleCard, AmountCalculator, LedgerPeriodTotalsRow, SmsKeywordChips · *paint: blue border*, cardsStatusChrome/TransactionLedgerCard/SmsCandidateCard [merged `.42`]) · `primaryA50` (hubActionCardTone) · `primaryA55` (cardsStatusChrome, LedgerDaySectionHeader) · `primaryA92` *(paint: solid blue chip fill)*
 - **Income green** (61,222,122): `successA07` (cardsStatusChrome) · `successA14` *(paint: green count bg)* · `successA35` (excel-import, DaysPill, AccountCard, hubActionCardTone) · `successA40` (CardsCycleCard, cardsStatusChrome, hubActionCardTone, ManageSortableList · *paint: green border*) · `successA45` (excel-import, cardsStatusChrome, hubActionCardTone) · `successA55` (categories, subcategories)
-- **Expense red** (255,122,138): `dangerA08` (cardsStatusChrome) · `dangerA14` (cardsStatusChrome · *paint: red count bg*) · `dangerA18` (excelImportWizardShared) · `dangerA35` (DaysPill, AccountCard, excelImportWizardShared) · `dangerA40` (CardsCycleCard, ManageSortableList, excelImportWizardShared, SmsSyncErrorBanner) · `dangerA42` (cardsStatusChrome) · `dangerA45` *(paint: red border)* · `dangerA50` (cardsStatusChrome) · `dangerA55` (categories, subcategories, TextField)
+- **Expense red** (255,122,138): `dangerA08` (cardsStatusChrome) · `dangerA14` (cardsStatusChrome · *paint: red count bg*, excelImportWizardShared [merged `.18`]) · `dangerA35` (DaysPill, AccountCard, excelImportWizardShared) · `dangerA40` (CardsCycleCard, ManageSortableList, excelImportWizardShared, SmsSyncErrorBanner, cardsStatusChrome [merged `.42`]) · `dangerA45` *(paint: red border)* · `dangerA50` (cardsStatusChrome) · `dangerA55` (categories, subcategories, TextField)
 - **Slate/transfer** (127,139,164): `slateA12` (SmsKeywordChips) · `slateA18` (DaysPill, ManageSortableList) · `slateA28` (DaysPill) · `slateA40` (ManageSortableList) · `slateA45` (accounts, ManageSortableList, SmsKeywordChips)
 - **Orange** (246,128,2): `orangeA14` *(paint: amber count bg)* · `orangeA40` (CardsHubCard, SettingsList) · `orangeA45` (AnalysisChrome, CardsCycleCard, HomePeriodFlowWidget, LedgerPeriodTotalsRow, ManageSortableList, SelectField, TransactionLedgerCard · *paint: amber border*) · `orangeA55` (AnalysisChrome)
 - **Purple** (192,132,252): `purpleA35` (transactionFormLayoutStyles, SmsParseCautionStrip) · `purpleA40` *(paint: purple border)* · `purpleA55` (AnalysisChrome)

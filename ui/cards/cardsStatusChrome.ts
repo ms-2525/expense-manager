@@ -27,11 +27,11 @@ export const CARD_SHELL: Record<CycleShellColor, ViewStyle> = {
 export const BOX_SHELL: Record<CycleShellColor, ViewStyle> = {
   blue: {
     backgroundColor: colors.primaryA14,
-    borderColor: colors.primaryA42,
+    borderColor: colors.primaryA40,
   },
   red: {
     backgroundColor: colors.dangerA14,
-    borderColor: colors.dangerA42,
+    borderColor: colors.dangerA40,
   },
   green: {
     backgroundColor: colors.successSoft,
@@ -41,6 +41,6 @@ export const BOX_SHELL: Record<CycleShellColor, ViewStyle> = {
 
 /** Neutral inner panel (e.g. credit limit). */
 export const BOX_NEUTRAL: ViewStyle = {
-  backgroundColor: colors.whiteA06,
+  backgroundColor: colors.whiteA05,
   borderColor: colors.whiteA22,
 };

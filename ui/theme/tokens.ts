@@ -126,25 +126,18 @@ export const colors = {
    * copy-pasted across chrome. `whiteA14` intentionally shares the
    * `switchTrackBorderOff` value (general-fill alias, documented).
    */
-  whiteA03: 'rgba(255, 255, 255, 0.03)',
-  whiteA04: 'rgba(255, 255, 255, 0.04)',
   whiteA05: 'rgba(255, 255, 255, 0.05)',
-  whiteA06: 'rgba(255, 255, 255, 0.06)',
   whiteA08: 'rgba(255, 255, 255, 0.08)',
-  whiteA10: 'rgba(255, 255, 255, 0.10)',
   whiteA14: 'rgba(255, 255, 255, 0.14)',
   whiteA22: 'rgba(255, 255, 255, 0.22)',
   whiteA28: 'rgba(255, 255, 255, 0.28)',
-  whiteA38: 'rgba(255, 255, 255, 0.38)',
   whiteA40: 'rgba(255, 255, 255, 0.40)',
   whiteA45: 'rgba(255, 255, 255, 0.45)',
   whiteA55: 'rgba(255, 255, 255, 0.55)',
   whiteA72: 'rgba(255, 255, 255, 0.72)',
 
   /** Black alpha ladder — inner-well shading on small wells/badges. */
-  veilA15: 'rgba(0, 0, 0, 0.15)',
   veilA18: 'rgba(0, 0, 0, 0.18)',
-  veilA20: 'rgba(0, 0, 0, 0.20)',
   veilA22: 'rgba(0, 0, 0, 0.22)',
   veilA28: 'rgba(0, 0, 0, 0.28)',
 
@@ -166,13 +159,10 @@ export const colors = {
    * `btnPrimaryBorder` .45.
    */
   primaryA08: 'rgba(28, 108, 255, 0.08)',
-  primaryA10: 'rgba(28, 108, 255, 0.10)',
   primaryA14: 'rgba(28, 108, 255, 0.14)',
-  primaryA16: 'rgba(28, 108, 255, 0.16)',
   primaryA22: 'rgba(28, 108, 255, 0.22)',
   primaryA32: 'rgba(28, 108, 255, 0.32)',
   primaryA40: 'rgba(28, 108, 255, 0.40)',
-  primaryA42: 'rgba(28, 108, 255, 0.42)',
   primaryA50: 'rgba(28, 108, 255, 0.50)',
   primaryA55: 'rgba(28, 108, 255, 0.55)',
   primaryA92: 'rgba(28, 108, 255, 0.92)',
@@ -198,10 +188,8 @@ export const colors = {
    */
   dangerA08: 'rgba(255, 122, 138, 0.08)',
   dangerA14: 'rgba(255, 122, 138, 0.14)',
-  dangerA18: 'rgba(255, 122, 138, 0.18)',
   dangerA35: 'rgba(255, 122, 138, 0.35)',
   dangerA40: 'rgba(255, 122, 138, 0.40)',
-  dangerA42: 'rgba(255, 122, 138, 0.42)',
   dangerA45: 'rgba(255, 122, 138, 0.45)',
   dangerA50: 'rgba(255, 122, 138, 0.50)',
   dangerA55: 'rgba(255, 122, 138, 0.55)',

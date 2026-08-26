@@ -509,7 +509,7 @@ const styles = StyleSheet.create({
 
 const CHIP_SHELL: Record<PillTone, ViewStyle> = {
   blue: {
-    backgroundColor: colors.primaryA16,
+    backgroundColor: colors.primaryA14,
     borderColor: colors.primaryA40,
   },
   red: {

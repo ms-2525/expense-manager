@@ -79,11 +79,11 @@ const styles = StyleSheet.create({
     borderColor: colors.primaryGlow,
   },
   pillArrival: {
-    backgroundColor: colors.whiteA06,
+    backgroundColor: colors.whiteA05,
     borderColor: colors.strokeStrong,
   },
   pillNeutral: {
-    backgroundColor: colors.whiteA06,
+    backgroundColor: colors.whiteA05,
     borderColor: colors.strokeStrong,
   },
   label: {
