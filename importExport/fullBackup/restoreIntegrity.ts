@@ -63,6 +63,9 @@ export function findBackupIntegrityProblem(
   const transactionIds = collectIds(tables.transactions);
   const noteIds = collectIds(tables.account_notes);
   const budgetIds = collectIds(tables.budgets);
+  const billTrackerIds = collectIds(tables.bill_trackers);
+  const billTrackerCycleIds = collectIds(tables.bill_tracker_cycles);
+  const billTrackerNoteIds = collectIds(tables.bill_tracker_notes);
 
   const orphaned =
     hasMissingRef(tables.categories, 'account_id', accountIds) ||
@@ -96,6 +99,14 @@ export function findBackupIntegrityProblem(
     hasMissingRef(tables.transaction_attachments, 'transaction_id', transactionIds) ||
     hasMissingRef(tables.account_notes, 'account_id', accountIds) ||
     hasMissingRef(tables.account_note_attachments, 'account_note_id', noteIds) ||
+    hasMissingRef(tables.bill_tracker_cycles, 'tracker_id', billTrackerIds) ||
+    hasMissingRef(tables.bill_tracker_payments, 'cycle_id', billTrackerCycleIds) ||
+    hasMissingRef(tables.bill_tracker_notes, 'tracker_id', billTrackerIds) ||
+    hasMissingRef(
+      tables.bill_tracker_note_attachments,
+      'bill_tracker_note_id',
+      billTrackerNoteIds,
+    ) ||
     hasMissingRef(tables.sms_account_keywords, 'account_id', accountIds);
 
   return orphaned ? RESTORE_ORPHAN_MESSAGE : null;

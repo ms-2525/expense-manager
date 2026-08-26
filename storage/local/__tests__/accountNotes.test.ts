@@ -7,6 +7,7 @@ import {
   listAccountNoteAttachmentStorageKeysForAccount,
   listAttachmentsForAccountNote,
   saveAccountNoteBody,
+  updateAccountNoteAttachmentOriginalFilename,
 } from '../accountNotes';
 import { purgeAttachmentBytesByKeys } from '../attachments';
 import type { AppDatabase } from '../db';
@@ -146,6 +147,21 @@ function createMemoryDb() {
         });
         return { changes: 1, lastInsertRowId: 0 };
       }
+      if (sql.startsWith('UPDATE account_note_attachments')) {
+        const [filename, updatedAt, id, userId] = params as [
+          string,
+          string,
+          string,
+          string,
+        ];
+        const row = attachments.find(
+          (a) => a.id === id && a.user_id === userId,
+        );
+        if (!row) return { changes: 0, lastInsertRowId: 0 };
+        row.original_filename = filename;
+        row.updated_at = updatedAt;
+        return { changes: 1, lastInsertRowId: 0 };
+      }
       if (sql.startsWith('UPDATE account_notes')) {
         const [body, updatedAt, id, userId] = params as [
           string,
@@ -257,6 +273,15 @@ describe('accountNotes storage', () => {
     expect(att.accountNoteId).toBe(note.id);
     const list = await listAttachmentsForAccountNote(db, 'u1', note.id);
     expect(list).toHaveLength(1);
+
+    const renamed = await updateAccountNoteAttachmentOriginalFilename(
+      db,
+      'u1',
+      att.id,
+      'passbook scan',
+    );
+    expect(renamed.originalFilename).toBe('passbook scan.jpg');
+    expect(renamed.storageKey).toBe(att.storageKey);
   });
 
   it('deleteAccountNoteForAccount wipes note and purges attachment bytes', async () => {

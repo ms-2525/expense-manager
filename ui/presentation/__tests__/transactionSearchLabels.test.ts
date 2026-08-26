@@ -37,6 +37,39 @@ describe('buildActiveFilterChips date range', () => {
     expect(chips[0]!.label).not.toMatch(/Sat|Fri/);
   });
 
+  it('labels an open start as From and an open end as Until', () => {
+    expect(
+      buildActiveFilterChips(
+        {
+          ...emptyTransactionSearchFilters(),
+          startDateIso: '2026-08-01',
+        },
+        lookups,
+      ),
+    ).toEqual([
+      {
+        key: 'dates',
+        label: 'From 01-08-2026',
+        group: 'dates',
+      },
+    ]);
+    expect(
+      buildActiveFilterChips(
+        {
+          ...emptyTransactionSearchFilters(),
+          endDateIso: '2026-08-07',
+        },
+        lookups,
+      ),
+    ).toEqual([
+      {
+        key: 'dates',
+        label: 'Until 07-08-2026',
+        group: 'dates',
+      },
+    ]);
+  });
+
   it('adds a Hide archived accounts chip', () => {
     const chips = buildActiveFilterChips(
       {

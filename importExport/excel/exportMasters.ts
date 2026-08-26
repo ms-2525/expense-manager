@@ -1,25 +1,40 @@
 /**
  * Append global master sheets to an export workbook (PRD §14.4 / §14.7).
  * Icon is a separate column; Tags / Cashback have no icon.
- * Accounts sheet is export-only (first when Include masters is ON).
+ * Accounts + Bill Trackers + Recurring + Budgets are export-only
+ * (Include masters ON).
  */
 
 import type ExcelJS from 'exceljs';
 import type { MasterScope, MasterType } from '@/domain/masters';
 import { formatBpAsPercent, minorToDisplay } from '@/domain/money';
+import {
+  recurringPatternSummary,
+  recurringPatternTitle,
+  type RecurringPattern,
+} from '@/domain/recurring';
+import { formatBudgetGrainLabel } from '@/features/budget/domain/box';
+import type { BudgetGrain } from '@/features/budget/domain/types';
 
+import { joinExportList } from './headers';
 import {
   ACCOUNTS_HEADERS,
+  BILL_TRACKERS_HEADERS,
+  BUDGETS_HEADERS,
   CASHBACK_RATES_HEADERS,
   CATEGORIES_HEADERS,
   MASTER_SHEET_ACCOUNTS,
+  MASTER_SHEET_BILL_TRACKERS,
+  MASTER_SHEET_BUDGETS,
   MASTER_SHEET_CASHBACK_RATES,
   MASTER_SHEET_CATEGORIES,
   MASTER_SHEET_PAYMENT_MODES,
   MASTER_SHEET_PAYEES,
+  MASTER_SHEET_RECURRING,
   MASTER_SHEET_SUBCATEGORIES,
   MASTER_SHEET_TAGS,
   NAMED_ICON_MASTER_HEADERS,
+  RECURRING_HEADERS,
   SUBCATEGORIES_HEADERS,
   TAGS_HEADERS,
 } from './masterHeaders';
@@ -35,6 +50,58 @@ export type ExportAccountRow = {
   billingCycleDay: number | null;
   paymentGracePeriodDays: number | null;
   isArchived: boolean;
+  notes: string;
+  attachments: string;
+};
+
+export type ExportBillTrackerRow = {
+  name: string;
+  icon: string | null;
+  billingCycleDay: number;
+  paymentGracePeriodDays: number;
+  notes: string;
+  attachments: string;
+};
+
+export type ExportRecurringRow = {
+  name: string;
+  isActive: boolean;
+  type: 'income' | 'expense' | 'transfer';
+  incomeAmountMinor: number;
+  expenseAmountMinor: number;
+  transferAmountMinor: number;
+  outflowAccountName: string;
+  inflowAccountName: string;
+  categoryName: string;
+  subcategoryName: string;
+  paymentModeName: string;
+  tags: string;
+  payeeName: string;
+  remarks: string;
+  cashbackPercentBp: number;
+  pattern: RecurringPattern;
+  weeklyWeekday: number | null;
+  weeklyDaysMask: number | null;
+  monthDay: number | null;
+  annualMonth: number | null;
+  annualDay: number | null;
+  transactionTime: string | null;
+  startDate: string;
+  endDate: string | null;
+  lastPostedDate: string | null;
+  nextDueDate: string | null;
+  skipDates: readonly string[];
+};
+
+export type ExportBudgetRow = {
+  categoryName: string;
+  subcategoryName: string;
+  role: 'Parent' | 'Sub-category';
+  kind: string;
+  grain: BudgetGrain;
+  amountMinor: number;
+  startIso: string;
+  endIso: string | null;
 };
 
 export type ExportCategoryRow = {
@@ -67,15 +134,37 @@ export type ExportCashbackRow = {
 export type MasterExportPayload = {
   /** Export-only; always written when Include masters is ON. */
   accounts: readonly ExportAccountRow[];
+  billTrackers: readonly ExportBillTrackerRow[];
   categories: readonly ExportCategoryRow[];
   subcategories: readonly ExportSubcategoryRow[];
   paymentModes: readonly ExportNamedIconRow[];
   tags: readonly ExportNamedRow[];
   payees: readonly ExportNamedIconRow[];
   cashbackRates: readonly ExportCashbackRow[];
+  recurring: readonly ExportRecurringRow[];
+  budgets: readonly ExportBudgetRow[];
   /** Types that are Account-wise — sheets still written empty (headers only). */
   accountWiseEmpty: readonly MasterType[];
 };
+
+export function emptyMasterExportPayload(
+  over: Partial<MasterExportPayload> = {},
+): MasterExportPayload {
+  return {
+    accounts: [],
+    billTrackers: [],
+    categories: [],
+    subcategories: [],
+    paymentModes: [],
+    tags: [],
+    payees: [],
+    cashbackRates: [],
+    recurring: [],
+    budgets: [],
+    accountWiseEmpty: [],
+    ...over,
+  };
+}
 
 function styleHeader(sheet: ExcelJS.Worksheet, colCount: number): void {
   const header = sheet.getRow(1);
@@ -113,8 +202,19 @@ function optionalInt(n: number | null): string | number {
   return n;
 }
 
+function amountCell(minor: number): string | number {
+  if (minor === 0) return '';
+  return minorToDisplay(minor);
+}
+
+function typeLabel(type: ExportRecurringRow['type']): string {
+  if (type === 'income') return 'Income';
+  if (type === 'expense') return 'Expense';
+  return 'Transfer';
+}
+
 /**
- * Write Accounts (export-only) then all six importable master sheets.
+ * Write export-only lists + the six importable master sheets.
  * Account-wise types get headers only.
  */
 export function appendMasterSheets(
@@ -132,8 +232,25 @@ export function appendMasterSheets(
     optionalInt(a.billingCycleDay),
     optionalInt(a.paymentGracePeriodDays),
     a.isArchived ? 'Yes' : 'No',
+    a.notes,
+    a.attachments,
   ]);
   addSheet(workbook, MASTER_SHEET_ACCOUNTS, ACCOUNTS_HEADERS, accountRows);
+
+  const trackerRows: (string | number)[][] = payload.billTrackers.map((t) => [
+    t.name,
+    t.icon ?? '',
+    t.billingCycleDay,
+    t.paymentGracePeriodDays,
+    t.notes,
+    t.attachments,
+  ]);
+  addSheet(
+    workbook,
+    MASTER_SHEET_BILL_TRACKERS,
+    BILL_TRACKERS_HEADERS,
+    trackerRows,
+  );
 
   const empty = new Set(payload.accountWiseEmpty);
 
@@ -196,6 +313,52 @@ export function appendMasterSheets(
     CASHBACK_RATES_HEADERS,
     cbRows,
   );
+
+  const recurringRows: (string | number)[][] = payload.recurring.map((r) => [
+    r.name,
+    r.isActive ? 'Yes' : 'No',
+    typeLabel(r.type),
+    amountCell(r.incomeAmountMinor),
+    amountCell(r.expenseAmountMinor),
+    amountCell(r.transferAmountMinor),
+    r.outflowAccountName,
+    r.inflowAccountName,
+    r.categoryName,
+    r.subcategoryName,
+    r.paymentModeName,
+    r.tags,
+    r.payeeName,
+    r.remarks,
+    r.cashbackPercentBp > 0 ? formatBpAsPercent(r.cashbackPercentBp) : '',
+    recurringPatternTitle(r.pattern),
+    recurringPatternSummary({
+      pattern: r.pattern,
+      weeklyWeekday: r.weeklyWeekday,
+      weeklyDaysMask: r.weeklyDaysMask,
+      monthDay: r.monthDay,
+      annualMonth: r.annualMonth,
+      annualDay: r.annualDay,
+    }),
+    r.transactionTime ?? '',
+    r.startDate,
+    r.endDate ?? '',
+    r.lastPostedDate ?? '',
+    r.nextDueDate ?? '',
+    joinExportList(r.skipDates),
+  ]);
+  addSheet(workbook, MASTER_SHEET_RECURRING, RECURRING_HEADERS, recurringRows);
+
+  const budgetRows: (string | number)[][] = payload.budgets.map((b) => [
+    b.categoryName,
+    b.subcategoryName,
+    b.role,
+    b.kind,
+    formatBudgetGrainLabel(b.grain),
+    minorToDisplay(b.amountMinor),
+    b.startIso,
+    b.endIso ?? '',
+  ]);
+  addSheet(workbook, MASTER_SHEET_BUDGETS, BUDGETS_HEADERS, budgetRows);
 }
 
 /** Human labels for export summary “skipped Account-wise” tip. */

@@ -4,7 +4,7 @@
  */
 
 import { budgetBoxContaining } from './box';
-import { lineMatchesCard, sliceSubIdsForParent } from './match';
+import { leftoverCardId, lineMatchesCard } from './match';
 import { project } from './project';
 import type { BudgetProjectInput, BudgetSpendLine } from './types';
 
@@ -22,10 +22,7 @@ export function wouldExceedBudgets(args: {
 
   for (const card of definitions) {
     if (card.flow === 'income') continue;
-    const sliceSubIds = card.subcategoryId
-      ? new Set<string>()
-      : sliceSubIdsForParent(definitions, card.id);
-    if (!lineMatchesCard(posting, card, sliceSubIds)) continue;
+    if (!lineMatchesCard(posting, card, definitions)) continue;
 
     const box = budgetBoxContaining(
       card.grain,
@@ -42,7 +39,9 @@ export function wouldExceedBudgets(args: {
         endIso: box.endIso,
       },
     });
-    const row = projected.find((item) => item.id === card.id);
+    const row =
+      projected.find((item) => item.id === leftoverCardId(card.id)) ??
+      projected.find((item) => item.id === card.id);
     if (row?.active && row.remainingMinor < 0) return true;
   }
 

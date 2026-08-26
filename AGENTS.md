@@ -12,6 +12,7 @@ Your job: **small, correct changes** that fit existing architecture. Do not rewr
 | Priority | Document | Why |
 |----------|----------|-----|
 | 1 | `AI_LEDGER.md` | AI map: stack, hooks, hazards, known debt — **read before edits** |
+| 1b | `docs/AI-LEDGER-SYNC-AUDIT.md` | Full ledger↔code inventory (last pass **2026-08-26**). Use when checking whether the ledger is stale — do not dump it into the ledger. |
 | 2 | `docs/IMPLEMENTATION.md` (§3 architecture) | **As-built truth** — what ships now |
 | 3 | `docs/UI.md` + `ui/theme/tokens.ts` | How UI must look |
 | 4 | `docs/AI-MAINTAINABILITY-AUDIT.md` | Maintainability findings + backlog |
@@ -73,7 +74,7 @@ features/**         Optional / discardable experiments only (see §4)
 5. **Dialogs:** `WarningDialog` / `useNoticeDialog` — not system `Alert.alert` for product chrome.
 6. **Forms:** reuse `FormFooter`, field components, `TransactionForm` / builders — don’t fork a second form system.
 7. **Manage lists:** `useManageSortableList` + `domain/listOrder.planAlphabeticalListOrder` + dense reorder. Simple masters use `SimpleMasterManageScreen` + `simpleMasterConfigs`.
-8. **Modals / overlays:** `OverlayHost` / `CenteredOverlay` / portal pattern. **Never** nest `Modal` under keyboard-aware scroll (Fabric Android crash class).
+8. **Modals / overlays:** `OverlayHost` / `CenteredOverlay` / portal pattern. **Never** nest `Modal` under keyboard-aware scroll (Fabric Android crash class). Editor sheets (Add payment, rename, Budget Add/Edit) must pass `bodyStyle={selectSheetStyles.sheet}` + `selectSheetStyles.sheetTitle` + `FormFooter` `safeArea={false}`. The card has **no** default body pad — skipping `bodyStyle` ships an unpadded popup.
 9. **Paint caches:** home/ledger/cards/global recent caches exist for fast paint. After writes, storage already calls `invalidatePaints*`. **Do not invent a second cache.** Do not delete paint code to “clean up.”
 10. **Schema:** `storage/local/schema.ts` + `SCHEMA_VERSION` are source of truth. Hard DDL/CHECK changes often need **dev DB wipe** (CREATE is source of truth; see schema comments). Bump version + IMPLEMENTATION when schema changes.
 11. **SMS:** parse/fingerprint in `domain/sms`; pipeline in `application/sms`; OS in `capture`; chrome in `ui/sms`. Never put bank regex only in a card component.
@@ -99,8 +100,17 @@ features/**         Optional / discardable experiments only (see §4)
 | Recurring catch-up third txn | Advance `next_due` only from the row just tapped | `nextDueAfterResolve` + posted dates + idempotent Accept; `createExclusiveActionLock` |
 | Filter sheet 2–3s / no animation | Let `useEffect` flip `sheetLayoutReady` after first paint, or fire a short (~120ms) IME fallback that paints the card while the keyboard is still sliding | Decide ready in the same render as `visible` (`sheetLayoutReadyOnOpen`); blur search before open; hold **backdrop + card** until IME hide (fallback = `motionDuration.sheet`); Cancel/Apply via `CenteredOverlay` `footer` |
 | SMS tray tap opens Home | `router.push` from listener/consume, or 600ms + cancel on remount | Queue in `smsNotificationTap.ts`; open only from `useSmsNotificationTapOpen` when `inboxReady` |
+| `(tabs)` removed natively but not from JS | `router.push` to a tab (`/budget`, `/(tabs)/cards`) from another tab | `navigateToTab` (`ui/navigation/navigateToTab.ts`). Do not push a second tabs shell. `(tabs)` on the root stack keeps `gestureEnabled: false`. |
+| Attachments zip “no matching records” after full restore | Exact UUID only; `zip.file('manifest.json')` at zip root; `application/zip` picker only | Restore `.embackup` first (records must exist). `planZipRestore` last-segment id + unique filename/size fallback. `findZipManifestFile` for wrapping-folder zips. Picker: zip / x-zip-compressed / octet-stream. |
+| Attachment rename moves/copies the file | Rewrite `storage_key` or change the extension | UPDATE `original_filename` only via `applyAttachmentRename` (stem; keep extension). Disk stays `attachments/{uuid}`. Zip rematch is still id-first. |
+| Time AM/PM empty / laggy wheel | `withDecay` + `rubberBandEffect` on 2 rows, or `runOnJS` every index | `finiteWheelSnapOffset` + settle-only emit. Hours/minutes keep decay + loop. Do not add a second time-picker library unless this wheel is proven unfixable. |
+| Share/Open attachment looks like a bin / UUID | Pass `attachments/{uuid}` (no extension) to Sharing / VIEW | Copy to cache via `copyAttachmentForSystemShare` using `shareHandoffFilename`. Do not rename the stored file. |
+| Search: pick A + B then B.1 hides all of A | Global AND on `subcategoryIds` | Per-parent: `categoryIdsNarrowedBySubcategories` + parent map into `matchesTransactionSearch`. Un-narrowed selected categories stay whole. |
+| Metro require-cycle WARN | File A imports B and B imports A | Shared types/empty factories in a third file (`homePeriodTypes.ts`). Cycles can leave exports undefined at load. |
+| Dev + release both on the phone | Set `app.json` `android.package` to `.dev`, or set `applicationId` inside `buildTypes.release` | Plugin `withAndroidDevVariant.js` only: `defaultConfig` stays `com.expensemanager.app`; debug `applicationIdSuffix ".dev"`. AGP 8 rejects `applicationId` on BuildType (`assembleRelease` fails). Kotlin/SMS stay `com.expensemanager.app.sms`. Rebuild + reinstall. |
+| `Rendered more hooks than during the previous render` after a sheet open | `useState` / `useCallback` / `useMemo` **after** `if (!enterReady) return <SheetEnterShell />` | Every hook runs on every paint, **above** that return. Helpers below it must be plain functions (Budget Linked scroll). |
 
-Full stack map + debt backlog: `AI_LEDGER.md` §6. Fix plan: `docs/superpowers/plans/2026-08-09-clean-maintainable-fixes.md`.
+Full stack map + debt backlog: `AI_LEDGER.md` §6. Ledger↔code inventory: `docs/AI-LEDGER-SYNC-AUDIT.md`. Fix plan: `docs/superpowers/plans/2026-08-09-clean-maintainable-fixes.md`.
 
 ---
 

@@ -5,6 +5,7 @@
 
 import * as Sharing from 'expo-sharing';
 
+import { listAllBillTrackerNoteAttachments } from '@/features/billTracker';
 import {
   absoluteAttachmentUri,
   attachmentBytesExist,
@@ -36,12 +37,17 @@ export async function listPresentAttachmentExportEntries(
   db: AppDatabase,
   userId: string,
 ): Promise<AttachmentsZipExportEntry[]> {
-  const [txnRows, noteRows] = await Promise.all([
+  const [txnRows, noteRows, trackerNoteRows] = await Promise.all([
     listAllAttachments(db, userId),
     listAllAccountNoteAttachments(db, userId),
+    listAllBillTrackerNoteAttachments(db, userId),
   ]);
   const entries: AttachmentsZipExportEntry[] = [];
-  for (const row of [...txnRows, ...noteRows] as PresentAttachmentRow[]) {
+  for (const row of [
+    ...txnRows,
+    ...noteRows,
+    ...trackerNoteRows,
+  ] as PresentAttachmentRow[]) {
     if (!(await attachmentBytesExist(row.storageKey))) continue;
     entries.push({
       attachmentId: row.id,

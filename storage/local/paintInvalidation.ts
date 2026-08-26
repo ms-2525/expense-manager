@@ -12,6 +12,7 @@
  * - commitRestore (full backup replace)
  * - commitImport (Excel bulk transaction insert)
  * - attachments.create / delete (hasAttachment on ledger / global paints)
+ * - bill tracker master / cycle / payment writes → {@link notifyBillTrackerBooksChanged} (reminders only)
  *
  * Each invalidate/clear bumps the paint generation epoch so in-flight
  * revalidates cannot write pre-write snapshots back into session paint.
@@ -82,6 +83,19 @@ function notifyAccountBooksInvalidation(
       // Listener must not break paint invalidation.
     }
   }
+}
+
+/**
+ * Bill-tracker writes are not Home/ledger paints. They still reschedule
+ * the Android card-reminder jobs (statement generated + pending).
+ * `accounts` = master add/edit/delete (statement horizon). `ledger` = tick / payments.
+ */
+export function notifyBillTrackerBooksChanged(
+  userId: string,
+  kind: AccountBooksInvalidationKind,
+): void {
+  if (!userId.trim()) return;
+  notifyAccountBooksInvalidation(userId, kind);
 }
 
 function normalizeAccountIds(

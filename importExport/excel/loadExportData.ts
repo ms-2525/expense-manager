@@ -2,10 +2,19 @@
  * Load all transactions + name maps for export summary and workbook.
  */
 
+import { budgetCategoryFlow } from '@/features/budget/domain/flow';
+import { listBudgets } from '@/features/budget/storage/store';
+import {
+  listAllBillTrackerNoteAttachments,
+  listAllBillTrackerNotes,
+} from '@/features/billTracker/storage/notes';
+import { listBillTrackers } from '@/features/billTracker/storage/store';
 import type { AppDatabase } from '@/storage/local';
 import {
   getMasterScopeMap,
   listAccountsIncludingArchived,
+  listAllAccountNoteAttachments,
+  listAllAccountNotes,
   listAllAttachments,
   listAllSubcategories,
   listAllTransactions,
@@ -13,6 +22,7 @@ import {
   listCategories,
   listPaymentModes,
   listPayees,
+  listRecurringTemplates,
   listTags,
   transactionToLedgerDelta,
   type Transaction,
@@ -25,6 +35,7 @@ import {
 } from './exportMasters';
 import { buildExportRunningBalanceMaps } from './exportRunningBalances';
 import type { ExportNameMaps } from './exportWorkbook';
+import { joinExportList } from './headers';
 import type { ExportSummary } from './types';
 
 export type LoadedExportData = {
@@ -51,6 +62,13 @@ export async function loadExportData(
     cashbackRates,
     attachments,
     scopes,
+    accountNotes,
+    accountNoteAttachments,
+    billTrackers,
+    billTrackerNotes,
+    billTrackerNoteAttachments,
+    recurringTemplates,
+    budgets,
   ] = await Promise.all([
     listAllTransactions(db, userId),
     listAccountsIncludingArchived(db, userId),
@@ -62,6 +80,13 @@ export async function loadExportData(
     listCashbackRates(db, userId, { allAccounts: true }),
     listAllAttachments(db, userId),
     getMasterScopeMap(db, userId),
+    listAllAccountNotes(db, userId),
+    listAllAccountNoteAttachments(db, userId),
+    listBillTrackers(db, userId),
+    listAllBillTrackerNotes(db, userId),
+    listAllBillTrackerNoteAttachments(db, userId),
+    listRecurringTemplates(db, userId),
+    listBudgets(db, userId),
   ]);
 
   const accountName = new Map(accounts.map((a) => [a.id, a.name]));
@@ -134,21 +159,61 @@ export async function loadExportData(
     : [];
   const catById = new Map(categories.map((c) => [c.id, c]));
 
+  const noteByAccountId = new Map(
+    accountNotes.map((n) => [n.accountId, n] as const),
+  );
+  const accountNoteFilesByNoteId = new Map<string, string[]>();
+  for (const att of accountNoteAttachments) {
+    const list = accountNoteFilesByNoteId.get(att.accountNoteId) ?? [];
+    list.push(att.originalFilename);
+    accountNoteFilesByNoteId.set(att.accountNoteId, list);
+  }
+
+  const noteByTrackerId = new Map(
+    billTrackerNotes.map((n) => [n.trackerId, n] as const),
+  );
+  const trackerNoteFilesByNoteId = new Map<string, string[]>();
+  for (const att of billTrackerNoteAttachments) {
+    const list = trackerNoteFilesByNoteId.get(att.noteId) ?? [];
+    list.push(att.originalFilename);
+    trackerNoteFilesByNoteId.set(att.noteId, list);
+  }
+
   const masters: MasterExportPayload = {
-    accounts: accounts.map((a) => ({
-      name: a.name,
-      accountType: a.type,
-      icon: a.icon,
-      openingBalanceMinor: a.openingBalanceMinor,
-      openingAsOfDate: a.openingAsOfDate,
-      currentBalanceMinor:
-        balanceMaps.currentBalanceByAccountId.get(a.id) ??
-        a.openingBalanceMinor,
-      creditLimitMinor: a.creditLimitMinor,
-      billingCycleDay: a.billingCycleDay,
-      paymentGracePeriodDays: a.paymentDueDay,
-      isArchived: a.isArchived,
-    })),
+    accounts: accounts.map((a) => {
+      const note = noteByAccountId.get(a.id);
+      return {
+        name: a.name,
+        accountType: a.type,
+        icon: a.icon,
+        openingBalanceMinor: a.openingBalanceMinor,
+        openingAsOfDate: a.openingAsOfDate,
+        currentBalanceMinor:
+          balanceMaps.currentBalanceByAccountId.get(a.id) ??
+          a.openingBalanceMinor,
+        creditLimitMinor: a.creditLimitMinor,
+        billingCycleDay: a.billingCycleDay,
+        paymentGracePeriodDays: a.paymentDueDay,
+        isArchived: a.isArchived,
+        notes: note?.body ?? '',
+        attachments: joinExportList(
+          note ? (accountNoteFilesByNoteId.get(note.id) ?? []) : [],
+        ),
+      };
+    }),
+    billTrackers: billTrackers.map((t) => {
+      const note = noteByTrackerId.get(t.id);
+      return {
+        name: t.name,
+        icon: t.icon,
+        billingCycleDay: t.billingCycleDay,
+        paymentGracePeriodDays: t.paymentGraceDays,
+        notes: note?.body ?? '',
+        attachments: joinExportList(
+          note ? (trackerNoteFilesByNoteId.get(note.id) ?? []) : [],
+        ),
+      };
+    }),
     categories: globalCategories.map((c) => ({
       name: c.name,
       kind: c.kind,
@@ -189,6 +254,95 @@ export async function loadExportData(
           .filter((r) => r.accountId == null)
           .map((r) => ({ percentBp: r.percentBp }))
       : [],
+    recurring: recurringTemplates.map((r) => ({
+      name: r.name ?? '',
+      isActive: r.isActive,
+      type: r.type,
+      incomeAmountMinor: r.incomeAmountMinor,
+      expenseAmountMinor: r.expenseAmountMinor,
+      transferAmountMinor: r.transferAmountMinor,
+      outflowAccountName: r.outflowAccountId
+        ? (accountName.get(r.outflowAccountId) ?? '')
+        : '',
+      inflowAccountName: r.inflowAccountId
+        ? (accountName.get(r.inflowAccountId) ?? '')
+        : '',
+      categoryName: r.categoryId
+        ? (categoryName.get(r.categoryId) ?? '')
+        : '',
+      subcategoryName: r.subcategoryId
+        ? (subcategoryName.get(r.subcategoryId) ?? '')
+        : '',
+      paymentModeName: r.paymentModeId
+        ? (paymentModeName.get(r.paymentModeId) ?? '')
+        : '',
+      tags: joinExportList(
+        r.tagIds
+          .map((id) => tagNameById.get(id))
+          .filter((n): n is string => Boolean(n)),
+      ),
+      payeeName: r.payeeId ? (payeeName.get(r.payeeId) ?? '') : '',
+      remarks: r.remarks ?? '',
+      cashbackPercentBp: r.cashbackPercentBp,
+      pattern: r.pattern,
+      weeklyWeekday: r.weeklyWeekday,
+      weeklyDaysMask: r.weeklyDaysMask,
+      monthDay: r.monthDay,
+      annualMonth: r.annualMonth,
+      annualDay: r.annualDay,
+      transactionTime: r.transactionTime,
+      startDate: r.startDate,
+      endDate: r.endDate,
+      lastPostedDate: r.lastPostedDate,
+      nextDueDate: r.nextDueDate,
+      skipDates: r.skipDates,
+    })),
+    budgets: [...budgets]
+      .sort((a, b) => {
+        const aCat = categoryName.get(a.categoryId) ?? '';
+        const bCat = categoryName.get(b.categoryId) ?? '';
+        if (aCat !== bCat) return aCat.localeCompare(bCat);
+        const aChild = a.parentBudgetId != null;
+        const bChild = b.parentBudgetId != null;
+        if (aChild !== bChild) return aChild ? 1 : -1;
+        const aSub = a.subcategoryId
+          ? (subcategoryName.get(a.subcategoryId) ?? '')
+          : '';
+        const bSub = b.subcategoryId
+          ? (subcategoryName.get(b.subcategoryId) ?? '')
+          : '';
+        return aSub.localeCompare(bSub);
+      })
+      .map((b) => {
+        const cat = catById.get(b.categoryId);
+        const flow = cat
+          ? budgetCategoryFlow({
+              kind: cat.kind,
+              isInvestment: cat.isInvestment,
+            })
+          : null;
+        const kind =
+          flow === 'investment'
+            ? 'Investment'
+            : flow === 'income'
+              ? 'Income'
+              : flow === 'expense'
+                ? 'Expense'
+                : '';
+        return {
+          categoryName: categoryName.get(b.categoryId) ?? '',
+          subcategoryName: b.subcategoryId
+            ? (subcategoryName.get(b.subcategoryId) ?? '')
+            : '',
+          role:
+            b.parentBudgetId != null ? ('Sub-category' as const) : ('Parent' as const),
+          kind,
+          grain: b.grain,
+          amountMinor: b.amountMinor,
+          startIso: b.startIso,
+          endIso: b.endIso,
+        };
+      }),
     accountWiseEmpty,
   };
 

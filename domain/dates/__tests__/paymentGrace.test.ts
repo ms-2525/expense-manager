@@ -3,6 +3,7 @@ import {
   addCalendarMonthsIso,
   clampDayOfMonth,
   daysInMonth,
+  PAYMENT_GRACE_PERIOD_HINT,
   paymentDueFromGraceLabel,
   parsePaymentGraceDaysInput,
 } from '../paymentGrace';
@@ -62,6 +63,12 @@ describe('paymentDueFromGraceLabel', () => {
     const label = paymentDueFromGraceLabel(31, 18, 'DD-MM-YYYY', '2026-04-01');
     expect(label).toContain('30-04-2026');
     expect(label).toContain('18-05-2026');
+  });
+});
+
+describe('PAYMENT_GRACE_PERIOD_HINT', () => {
+  it('puts e.g. in the FieldLabel brackets', () => {
+    expect(PAYMENT_GRACE_PERIOD_HINT).toBe('days after statement, e.g. 18–20');
   });
 });
 

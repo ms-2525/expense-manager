@@ -2,7 +2,8 @@
 
 **Parent spec (canonical):** `.scratch/budget-wayfinder/spec.md`  
 **Docs mirror:** `docs/superpowers/specs/2026-08-20-budget-wayfinder.md`  
-**Prototype (chrome lock only — do not copy HTML):** `prototype/budget-wayfinder/`
+**Prototype (chrome lock only — do not copy HTML):** `prototype/budget-wayfinder/`  
+**Follow-on CMC backlog (docs/tests, not tickets 09+ of this ship):** `.scratch/budget-cmc-audit/`
 
 Work tickets **in number order** unless two agents run **02** and **03** in parallel after **01**.  
 A ticket is **not done** until its **Validation audit (Logic + UI)** is checked off. The next ticket must not start until then.

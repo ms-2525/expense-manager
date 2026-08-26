@@ -179,7 +179,7 @@ describe('assertWrite', () => {
     );
   });
 
-  it('rejects a sub whose grain or dates do not copy the parent', () => {
+  it('rejects a sub whose grain does not copy the parent', () => {
     const groc = card();
     expect(
       writeError(
@@ -189,14 +189,86 @@ describe('assertWrite', () => {
         }),
       ).code,
     ).toBe('sub_without_parent');
+  });
+
+  it('allows a tighter sub window inside the parent', () => {
+    const groc = card();
+    expect(
+      assertWrite({
+        payload: fruit({ startIso: '2026-07-01', endIso: '2026-12-31' }),
+        existing: [groc],
+      }).ok,
+    ).toBe(true);
+  });
+
+  it('allows a sub end or a blank end when the parent has no end', () => {
+    const groc = card({ endIso: null });
+    expect(
+      assertWrite({
+        payload: fruit({ startIso: '2026-07-01', endIso: '2026-12-31' }),
+        existing: [groc],
+      }).ok,
+    ).toBe(true);
+    expect(
+      assertWrite({
+        payload: fruit({ startIso: '2026-07-01', endIso: null }),
+        existing: [groc],
+      }).ok,
+    ).toBe(true);
+  });
+
+  it('rejects a sub that starts before the parent or ends after it', () => {
+    const groc = card();
     expect(
       writeError(
         assertWrite({
-          payload: fruit({ startIso: '2026-07-01' }),
+          payload: fruit({ startIso: '2026-03-01' }),
           existing: [groc],
         }),
       ).code,
-    ).toBe('sub_without_parent');
+    ).toBe('sub_dates_outside_parent');
+    expect(
+      writeError(
+        assertWrite({
+          payload: fruit({ endIso: '2027-06-30' }),
+          existing: [groc],
+        }),
+      ).code,
+    ).toBe('sub_dates_outside_parent');
+  });
+
+  it('rejects an open-ended sub when the parent has an end', () => {
+    const groc = card();
+    expect(
+      writeError(
+        assertWrite({
+          payload: fruit({ endIso: null }),
+          existing: [groc],
+        }),
+      ).code,
+    ).toBe('sub_dates_outside_parent');
+  });
+
+  it('rejects moving a parent so a tighter slice no longer fits', () => {
+    const groc = card({
+      startIso: '2026-04-01',
+      endIso: '2027-03-31',
+    });
+    const fruitSlice = fruit({
+      startIso: '2026-07-01',
+      endIso: '2026-09-30',
+    });
+    expect(
+      writeError(
+        assertWrite({
+          payload: card({
+            startIso: '2026-10-01',
+            endIso: '2027-03-31',
+          }),
+          existing: [groc, fruitSlice],
+        }),
+      ).code,
+    ).toBe('sub_dates_outside_parent');
   });
 
   it('caps Fruit on the July parent against July amount only', () => {

@@ -1,6 +1,6 @@
 /**
- * Read-only attachments strip + fullscreen (detail / All attachments).
- * No delete. Missing placeholders open File not found hint.
+ * Read-only attachments strip + fullscreen (transaction detail).
+ * No delete. Rename on preview persists immediately. Missing → File not found.
  */
 
 import { useCallback, useEffect, useState } from 'react';
@@ -10,14 +10,17 @@ import type { PlanTier } from '@/domain/attachments';
 import {
   listAttachmentsForTransaction,
   openAppDatabase,
+  updateAttachmentOriginalFilename,
 } from '@/storage/local';
 import { AttachmentFullscreen } from '@/ui/attachments/AttachmentFullscreen';
 import { AttachmentStrip } from '@/ui/attachments/AttachmentStrip';
+import { useAttachmentRename } from '@/ui/attachments/useAttachmentRename';
 import {
   toAttachmentDraftItems,
   type AttachmentListItem,
 } from '@/ui/attachments/toAttachmentDraftItems';
 import { FieldLabel } from '@/ui/components/FieldLabel';
+import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
 import { space } from '@/ui/theme/tokens';
 
 export type { AttachmentListItem, AttachmentListSourceRow } from '@/ui/attachments/toAttachmentDraftItems';
@@ -38,6 +41,29 @@ export function AttachmentReadSection({
 }: AttachmentReadSectionProps) {
   const [items, setItems] = useState<AttachmentListItem[]>([]);
   const [viewer, setViewer] = useState<AttachmentListItem | null>(null);
+  const { showError, noticeDialog } = useNoticeDialog();
+
+  const { overlay: renameOverlay, openRename } = useAttachmentRename(
+    async (id, filename) => {
+      try {
+        const db = await openAppDatabase();
+        await updateAttachmentOriginalFilename(db, userId, id, filename);
+        setItems((prev) =>
+          prev.map((item) =>
+            item.id === id ? { ...item, originalFilename: filename } : item,
+          ),
+        );
+        setViewer((prev) =>
+          prev && prev.id === id
+            ? { ...prev, originalFilename: filename }
+            : prev,
+        );
+      } catch (e) {
+        showError('Could not rename file', e);
+        throw e;
+      }
+    },
+  );
 
   const reload = useCallback(async () => {
     const db = await openAppDatabase();
@@ -82,7 +108,10 @@ export function AttachmentReadSection({
         context="detail"
         planTier={planTier}
         onClose={() => setViewer(null)}
+        onRename={openRename}
       />
+      {renameOverlay}
+      {noticeDialog}
     </View>
   );
 }

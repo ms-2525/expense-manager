@@ -1,5 +1,8 @@
 /**
- * Cards hub list filters — closed-statement payment status only.
+ * Cards hub list filters + urgency sort — last closed-statement only.
+ *
+ * Paint order: overdue → due soon → paid → no last / incomplete,
+ * then earliest last due date, then name.
  */
 
 import type { CreditCardStatusResult } from '@/domain/creditCardStatus';
@@ -11,6 +14,18 @@ export type CardsHubFilterChip = {
   label: string;
   count: number;
 };
+
+const PAYMENT_URGENCY_RANK: Record<
+  Exclude<CardsHubFilterKey, 'all'>,
+  number
+> = {
+  overdue: 0,
+  due_in: 1,
+  paid: 2,
+};
+
+/** Incomplete / no last statement — after Paid. */
+const MISSING_LAST_RANK = 3;
 
 /**
  * Bucket for a card’s last closed statement.
@@ -26,6 +41,51 @@ export function cardsHubPaymentBucket(
   if (kind === 'due_in') return 'due_in';
   if (kind === 'overdue') return 'overdue';
   return null;
+}
+
+export function cardsHubPaymentSortRank(status: CreditCardStatusResult): number {
+  const bucket = cardsHubPaymentBucket(status);
+  return bucket == null ? MISSING_LAST_RANK : PAYMENT_URGENCY_RANK[bucket];
+}
+
+/**
+ * Overdue, then due soon, then paid, then incomplete.
+ * Within a bucket: earliest last due date first, then name, then id.
+ */
+export function compareCardsHubByPaymentUrgency(
+  a: CreditCardStatusResult,
+  b: CreditCardStatusResult,
+): number {
+  const byRank = cardsHubPaymentSortRank(a) - cardsHubPaymentSortRank(b);
+  if (byRank !== 0) return byRank;
+  const dueA = a.hub.last?.dueDateIso ?? null;
+  const dueB = b.hub.last?.dueDateIso ?? null;
+  if (dueA != null && dueB != null) {
+    const byDue = dueA.localeCompare(dueB);
+    if (byDue !== 0) return byDue;
+  } else if (dueA != null) {
+    return -1;
+  } else if (dueB != null) {
+    return 1;
+  }
+  const byName = a.hub.name.localeCompare(b.hub.name);
+  if (byName !== 0) return byName;
+  return a.hub.accountId.localeCompare(b.hub.accountId);
+}
+
+export function sortCardsHubItemsByPaymentUrgency<T>(
+  items: readonly T[],
+  statusOf: (item: T) => CreditCardStatusResult,
+): T[] {
+  return [...items].sort((left, right) =>
+    compareCardsHubByPaymentUrgency(statusOf(left), statusOf(right)),
+  );
+}
+
+export function sortCardsByPaymentUrgency(
+  cards: readonly CreditCardStatusResult[],
+): CreditCardStatusResult[] {
+  return sortCardsHubItemsByPaymentUrgency(cards, (card) => card);
 }
 
 export function filterCardsByPaymentStatus(

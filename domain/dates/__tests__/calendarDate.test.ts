@@ -129,7 +129,10 @@ describe('display format does not flip day/month', () => {
       formatIsoRangeForDisplay('2026-08-01', '2026-08-01', 'DD-MM-YYYY'),
     ).toBe('01-08-2026');
     expect(formatIsoRangeForDisplay('2026-08-01', null, 'DD-MM-YYYY')).toBe(
-      '01-08-2026 to …',
+      'From 01-08-2026',
+    );
+    expect(formatIsoRangeForDisplay(null, '2026-08-07', 'DD-MM-YYYY')).toBe(
+      'Until 07-08-2026',
     );
   });
 

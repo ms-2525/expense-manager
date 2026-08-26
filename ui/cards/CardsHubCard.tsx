@@ -32,6 +32,7 @@ import {
 } from './cardsCopy';
 import { BOX_NEUTRAL, BOX_SHELL, CARD_SHELL } from './cardsStatusChrome';
 import { DaysPill, type DaysPillTone } from './DaysPill';
+import { showHubDueSoonWarning } from './hubDueSoon';
 
 type CardsHubCardProps = {
   status: CreditCardStatusResult;
@@ -39,6 +40,27 @@ type CardsHubCardProps = {
   dateDisplayFormat: DateDisplayFormat;
   amountDisplayFormat: AmountDisplayFormat;
   onPress?: () => void;
+  /** Bill trackers have no ledger outstanding. */
+  hideOutstanding?: boolean;
+  /** Tracker-only corner fold (e.g. BILL). Ledger cards omit this. */
+  cornerRibbon?: string;
+  /**
+   * Override last-cycle Due / Paid / Pending. `null` paints an em dash
+   * (statement amount not entered). Omit to use `status.hub.last`.
+   */
+  lastDueMinor?: number | null;
+  lastPaidMinor?: number | null;
+  lastPendingMinor?: number | null;
+  /**
+   * Tracker tiles: hide Due · Paid · Pending when the statement amount
+   * is not entered. Ledger cards omit this (always show the money row).
+   */
+  hideLastMoney?: boolean;
+  /**
+   * Tracker last statement: green via chip under due date when paid
+   * (Toggle / Payment / Tog+Pay). Ledger cards omit this.
+   */
+  lastPaidViaLabel?: string | null;
 };
 
 function plainMoney(
@@ -157,14 +179,17 @@ function hubCardHue(hub: CreditCardHubFields): CycleShellColor | null {
   return null;
 }
 
-/**
- * Closed statement exists, still unpaid, and today is on/before due date.
- * (Overdue is not this cue — only “pay before due”.)
- */
-function showDueSoonWarning(hub: CreditCardHubFields): boolean {
-  if (hub.incomplete || !hub.last) return false;
-  return (
-    hub.last.status.kind === 'due_in' && hub.last.pendingMinor >= 100
+function hubMoneyLabel(
+  override: number | null | undefined,
+  fallback: number,
+  currencySymbol: string,
+  amountDisplayFormat: AmountDisplayFormat,
+): string {
+  if (override === null) return '—';
+  return plainMoney(
+    override ?? fallback,
+    currencySymbol,
+    amountDisplayFormat,
   );
 }
 
@@ -174,16 +199,44 @@ export function CardsHubCard({
   dateDisplayFormat,
   amountDisplayFormat,
   onPress,
+  hideOutstanding = false,
+  cornerRibbon,
+  lastDueMinor,
+  lastPaidMinor,
+  lastPendingMinor,
+  hideLastMoney = false,
+  lastPaidViaLabel,
 }: CardsHubCardProps) {
   const { hub } = status;
   const emoji = resolveAccountEmoji(hub.icon, 'Credit card');
   const tappable = onPress != null && !hub.incomplete;
   const cardHue = hubCardHue(hub);
-  const dueSoon = showDueSoonWarning(hub);
+  const dueSoon = showHubDueSoonWarning(hub);
 
   const body = (
-    <View style={[styles.card, cardHue ? CARD_SHELL[cardHue] : null]}>
-      <View style={styles.nameRow}>
+    <View
+      style={[
+        styles.card,
+        cardHue ? CARD_SHELL[cardHue] : null,
+        cornerRibbon ? styles.cardClip : null,
+      ]}
+    >
+      {cornerRibbon ? (
+        <View
+          pointerEvents="none"
+          style={styles.ribbonClip}
+          accessible={false}
+          collapsable={false}
+        >
+          <View style={styles.ribbonBand}>
+            <Text style={styles.ribbonText}>{cornerRibbon}</Text>
+          </View>
+        </View>
+      ) : null}
+      <View style={styles.cardBody}>
+        <View
+          style={[styles.nameRow, cornerRibbon ? styles.nameRowWithRibbon : null]}
+        >
         <View style={styles.nameCluster}>
           <Text style={styles.name} numberOfLines={1}>
             {emoji} {hub.name}
@@ -198,13 +251,15 @@ export function CardsHubCard({
             />
           ) : null}
         </View>
-        <MoneyText
-          minor={hub.outstandingDisplayMinor}
-          currencySymbol={currencySymbol}
-          amountDisplayFormat={amountDisplayFormat}
-          style={styles.outstanding}
-          numberOfLines={1}
-        />
+        {hideOutstanding ? null : (
+          <MoneyText
+            minor={hub.outstandingDisplayMinor}
+            currencySymbol={currencySymbol}
+            amountDisplayFormat={amountDisplayFormat}
+            style={styles.outstanding}
+            numberOfLines={1}
+          />
+        )}
       </View>
 
       {hub.incomplete ? (
@@ -246,44 +301,58 @@ export function CardsHubCard({
                 }}
                 dueDateIso={hub.last.dueDateIso}
                 duePill={{
-                  label: lastDueDatePillLabel(hub.last.status),
+                  label:
+                    hub.last.status.kind === 'paid' && lastPaidViaLabel
+                      ? lastPaidViaLabel
+                      : lastDueDatePillLabel(hub.last.status),
                   tone: lastDueDatePillTone(hub.last.status),
                 }}
                 dateDisplayFormat={dateDisplayFormat}
               />
-              <View style={styles.lastMoney}>
-                <CardsColumnStrip columns={3}>
-                  <HubCol label="Due">
-                    <HubVal>
-                      {plainMoney(
-                        hub.last.dueMinor,
-                        currencySymbol,
-                        amountDisplayFormat,
-                      )}
-                    </HubVal>
-                  </HubCol>
-                  <HubCol label="Paid">
-                    <HubVal tone="paid">
-                      {plainMoney(
-                        hub.last.paidMinor,
-                        currencySymbol,
-                        amountDisplayFormat,
-                      )}
-                    </HubVal>
-                  </HubCol>
-                  <HubCol label="Pending">
-                    <HubVal
-                      tone={hub.last.pendingMinor >= 100 ? 'pend' : 'paid'}
-                    >
-                      {plainMoney(
-                        hub.last.pendingMinor,
-                        currencySymbol,
-                        amountDisplayFormat,
-                      )}
-                    </HubVal>
-                  </HubCol>
-                </CardsColumnStrip>
-              </View>
+              {hideLastMoney ? null : (
+                <View style={styles.lastMoney}>
+                  <CardsColumnStrip columns={3}>
+                    <HubCol label="Due">
+                      <HubVal>
+                        {hubMoneyLabel(
+                          lastDueMinor,
+                          hub.last.dueMinor,
+                          currencySymbol,
+                          amountDisplayFormat,
+                        )}
+                      </HubVal>
+                    </HubCol>
+                    <HubCol label="Paid">
+                      <HubVal tone="paid">
+                        {hubMoneyLabel(
+                          lastPaidMinor,
+                          hub.last.paidMinor,
+                          currencySymbol,
+                          amountDisplayFormat,
+                        )}
+                      </HubVal>
+                    </HubCol>
+                    <HubCol label="Pending">
+                      <HubVal
+                        tone={
+                          lastPendingMinor === null
+                            ? undefined
+                            : (lastPendingMinor ?? hub.last.pendingMinor) >= 100
+                              ? 'pend'
+                              : 'paid'
+                        }
+                      >
+                        {hubMoneyLabel(
+                          lastPendingMinor,
+                          hub.last.pendingMinor,
+                          currencySymbol,
+                          amountDisplayFormat,
+                        )}
+                      </HubVal>
+                    </HubCol>
+                  </CardsColumnStrip>
+                </View>
+              )}
             </>
           ) : (
             <Text style={[styles.boxHead, styles.lastTitleOnly]}>
@@ -347,6 +416,7 @@ export function CardsHubCard({
           </CardsColumnStrip>
         </View>
       ) : null}
+      </View>
     </View>
   );
 
@@ -355,7 +425,11 @@ export function CardsHubCard({
       <AppPressable
         onPress={onPress}
         accessibilityRole="button"
-        accessibilityLabel={`${hub.name} statements`}
+        accessibilityLabel={
+          cornerRibbon
+            ? `${hub.name} ${cornerRibbon.toLowerCase()} tracker`
+            : `${hub.name} statements`
+        }
       >
         {body}
       </AppPressable>
@@ -370,6 +444,15 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderWidth: 1.5,
     borderColor: colors.strokeStrong,
+  },
+  cardClip: {
+    overflow: 'hidden',
+  },
+  /**
+   * Padding lives here so a corner ribbon can sit on the card border box
+   * (RN absolute layout is inside padding; CSS overlays are not).
+   */
+  cardBody: {
     paddingVertical: space[14],
     paddingHorizontal: space[12],
     gap: space[10],
@@ -378,6 +461,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space[10],
+  },
+  /** Clear the top-right BILL fold so a long name does not run under it. */
+  nameRowWithRibbon: {
+    paddingRight: space[52],
   },
   nameCluster: {
     flex: 1,
@@ -391,6 +478,45 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bold,
     fontSize: fontSize.lg,
     color: colors.textPrimary,
+  },
+  /**
+   * True card corner (padding is on `cardBody`). A nested clip that sat
+   * inside padding left a gap under the top border. Do not use a negative
+   * `top` on the band — that clips BILL off the card.
+   */
+  ribbonClip: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    width: space[72],
+    height: space[72],
+    overflow: 'hidden',
+    zIndex: 1,
+  },
+  /**
+   * 45° so the strip meets the top and right edges equally. 32° either
+   * left a gap on top or, when pulled up, ate the label.
+   */
+  ribbonBand: {
+    position: 'absolute',
+    top: space[16],
+    right: -space[32],
+    width: space[72] + space[32],
+    paddingVertical: space[4],
+    backgroundColor: colors.accentPurple,
+    alignItems: 'center',
+    justifyContent: 'center',
+    transform: [{ rotate: '45deg' }],
+  },
+  ribbonText: {
+    fontFamily: fonts.extrabold,
+    fontSize: fontSize.xs,
+    lineHeight: fontSize.xs + 2,
+    letterSpacing: 1.2,
+    color: colors.background,
+    textAlign: 'center',
+    includeFontPadding: false,
+    textAlignVertical: 'center',
   },
   dueWarnIcon: {
     flexShrink: 0,

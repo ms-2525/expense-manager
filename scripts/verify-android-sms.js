@@ -9,6 +9,11 @@
 
 const fs = require('fs');
 const path = require('path');
+const {
+  RELEASE_APPLICATION_ID,
+  DEV_APPLICATION_ID,
+  DEV_APPLICATION_ID_SUFFIX,
+} = require('../plugins/androidDevVariantIds');
 
 const MANIFEST = path.join(
   __dirname,
@@ -24,6 +29,7 @@ const REQUIRED_PERMISSIONS = [
   'android.permission.RECEIVE_SMS',
   'android.permission.POST_NOTIFICATIONS',
   'android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS',
+  'android.permission.WAKE_LOCK',
 ];
 
 const REQUIRED_META = [
@@ -54,9 +60,10 @@ const REQUIRED_DRAWABLES = [
 ];
 
 /** Manifest declares these; without sources every SMS_RECEIVED fails to instantiate. */
+const SMS_JAVA_REL = `java/${RELEASE_APPLICATION_ID.replace(/\./g, '/')}/sms`;
 const REQUIRED_SMS_LIVE_SOURCES = [
-  'java/com/expensemanager/app/sms/SmsLiveReceiver.kt',
-  'java/com/expensemanager/app/sms/SmsLiveTaskService.kt',
+  `${SMS_JAVA_REL}/SmsLiveReceiver.kt`,
+  `${SMS_JAVA_REL}/SmsLiveTaskService.kt`,
 ];
 
 function fail(msg) {
@@ -131,11 +138,11 @@ for (const rel of REQUIRED_SMS_LIVE_SOURCES) {
   const p = path.join(mainRoot, rel);
   if (!fs.existsSync(p)) {
     fail(
-      `Missing ${rel} — run: node -e "require('./plugins/smsLiveNativeSources').writeSmsLiveNativeSources(process.cwd(), 'com.expensemanager.app')" or npx expo prebuild --platform android`,
+      `Missing ${rel} — run: node -e "require('./plugins/smsLiveNativeSources').writeSmsLiveNativeSources(process.cwd(), '${RELEASE_APPLICATION_ID}')" or npx expo prebuild --platform android`,
     );
   }
   const src = fs.readFileSync(p, 'utf8');
-  if (!src.includes('package com.expensemanager.app.sms')) {
+  if (!src.includes(`package ${RELEASE_APPLICATION_ID}.sms`)) {
     fail(`${rel} has unexpected package declaration`);
   }
   if (rel.includes('SmsLiveTaskService') && !src.includes('SmsLiveTask')) {
@@ -179,6 +186,91 @@ const serviceSrc = fs.readFileSync(
 );
 if (!serviceSrc.includes(`const val TASK_NAME = "${HEADLESS_TASK}"`)) {
   fail(`SmsLiveTaskService.kt TASK_NAME must be ${HEADLESS_TASK}`);
+}
+
+if (!manifest.includes('android.permission.BROADCAST_SMS')) {
+  fail('SmsLiveReceiver must require BROADCAST_SMS');
+}
+
+const gradlePath = path.join(__dirname, '../android/app/build.gradle');
+if (!fs.existsSync(gradlePath)) {
+  fail('android/app/build.gradle not found — run expo prebuild or restore android/');
+}
+const gradle = fs.readFileSync(gradlePath, 'utf8');
+const namespaceRe = new RegExp(
+  `namespace\\s+['"]${RELEASE_APPLICATION_ID.replace(/\./g, '\\.')}['"]`,
+);
+const defaultIdRe = new RegExp(
+  `defaultConfig\\s*\\{[\\s\\S]*?applicationId\\s+['"]${RELEASE_APPLICATION_ID.replace(/\./g, '\\.')}['"]`,
+);
+const defaultDevIdRe = new RegExp(
+  `defaultConfig\\s*\\{[\\s\\S]*?applicationId\\s+['"]${DEV_APPLICATION_ID.replace(/\./g, '\\.')}['"]`,
+);
+const suffixRe = new RegExp(
+  `applicationIdSuffix\\s+['"]\\${DEV_APPLICATION_ID_SUFFIX}['"]`,
+);
+if (!namespaceRe.test(gradle)) {
+  fail(`app/build.gradle namespace must stay ${RELEASE_APPLICATION_ID} (SMS Kotlin)`);
+}
+if (!defaultIdRe.test(gradle)) {
+  fail(
+    `app/build.gradle defaultConfig.applicationId must be ${RELEASE_APPLICATION_ID} (release APK). Debug uses applicationIdSuffix "${DEV_APPLICATION_ID_SUFFIX}" — do not put applicationId on buildTypes.release (AGP 8 rejects it).`,
+  );
+}
+if (defaultDevIdRe.test(gradle)) {
+  fail(
+    `app/build.gradle defaultConfig.applicationId must not be ${DEV_APPLICATION_ID} — that would ship the release APK under the Dev id`,
+  );
+}
+if (!suffixRe.test(gradle)) {
+  fail(
+    `app/build.gradle debug must set applicationIdSuffix "${DEV_APPLICATION_ID_SUFFIX}" so Dev can sit next to release`,
+  );
+}
+const releaseBlock = gradle.match(/buildTypes\s*\{[\s\S]*?\brelease\s*\{([\s\S]*?)\n\s*\}/);
+if (releaseBlock && /\bapplicationId\s+['"]/.test(releaseBlock[1])) {
+  fail(
+    'app/build.gradle release { } must not set applicationId — AGP 8 BuildType has no applicationId() (assembleRelease fails)',
+  );
+}
+
+const proguardPath = path.join(__dirname, '../android/app/proguard-rules.pro');
+if (!fs.existsSync(proguardPath)) {
+  fail('Missing android/app/proguard-rules.pro');
+}
+const proguard = fs.readFileSync(proguardPath, 'utf8');
+if (!proguard.includes(`${RELEASE_APPLICATION_ID}.sms`)) {
+  fail(
+    `proguard-rules.pro must keep ${RELEASE_APPLICATION_ID}.sms (live SMS receiver/service; written by smsLiveNativeSources on prebuild)`,
+  );
+}
+
+const packagedReleaseManifest = path.join(
+  __dirname,
+  '../android/app/build/intermediates/merged_manifests/release/processReleaseManifest/AndroidManifest.xml',
+);
+if (fs.existsSync(packagedReleaseManifest)) {
+  const releaseManifest = fs.readFileSync(packagedReleaseManifest, 'utf8');
+  if (!releaseManifest.includes(`package="${RELEASE_APPLICATION_ID}"`)) {
+    fail(`Release merged manifest package must be ${RELEASE_APPLICATION_ID}`);
+  }
+  if (releaseManifest.includes(`package="${DEV_APPLICATION_ID}"`)) {
+    fail('Release merged manifest must not use the Dev .dev package');
+  }
+  for (const part of [
+    'READ_SMS',
+    'RECEIVE_SMS',
+    'POST_NOTIFICATIONS',
+    'REQUEST_IGNORE_BATTERY_OPTIMIZATIONS',
+    'SmsLiveReceiver',
+    'SmsLiveTaskService',
+    'notification_icon',
+    'notification_large_icon',
+  ]) {
+    if (!releaseManifest.includes(part)) {
+      fail(`Release merged manifest missing ${part}`);
+    }
+  }
 }
 
 const getSmsGradle = path.join(

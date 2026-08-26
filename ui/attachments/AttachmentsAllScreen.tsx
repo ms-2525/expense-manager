@@ -3,7 +3,7 @@
  */
 
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 
 import {
@@ -15,6 +15,11 @@ import {
   type AttachmentSortKey,
 } from '@/domain/attachments';
 import {
+  listAllBillTrackerNoteAttachments,
+  listBillTrackerNoteAttachmentLabels,
+  updateBillTrackerNoteAttachmentOriginalFilename,
+} from '@/features/billTracker';
+import {
   absoluteAttachmentUri,
   attachmentBytesExist,
   listAllAccountNoteAttachments,
@@ -22,11 +27,14 @@ import {
   listAccountNoteAttachmentLabels,
   listTransactionAttachmentLabels,
   openAppDatabase,
+  updateAccountNoteAttachmentOriginalFilename,
+  updateAttachmentOriginalFilename,
 } from '@/storage/local';
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import { AttachmentsAllListRow } from '@/ui/attachments/AttachmentsAllListRow';
 import { AttachmentFullscreen } from '@/ui/attachments/AttachmentFullscreen';
 import { attachmentParentHref } from '@/ui/attachments/attachmentParentHref';
+import { useAttachmentRename } from '@/ui/attachments/useAttachmentRename';
 import {
   attachmentsAllFilterEmptyCopy,
   filterAttachmentsAll,
@@ -84,6 +92,49 @@ export function AttachmentsAllScreen() {
     useState<AttachmentsAllFilterKey>('all');
   const [wrapFullName, setWrapFullName] = useState(false);
   const [viewer, setViewer] = useState<Row | null>(null);
+  const rowsRef = useRef(rows);
+  rowsRef.current = rows;
+
+  const { overlay: renameOverlay, openRename } = useAttachmentRename(
+    async (id, filename) => {
+      if (!userId) return;
+      const row = rowsRef.current.find((r) => r.id === id);
+      if (!row) return;
+      try {
+        const db = await openAppDatabase();
+        if (row.parentKind === 'transaction') {
+          await updateAttachmentOriginalFilename(db, userId, id, filename);
+        } else if (row.parentKind === 'bill_tracker_note') {
+          await updateBillTrackerNoteAttachmentOriginalFilename(
+            db,
+            userId,
+            id,
+            filename,
+          );
+        } else {
+          await updateAccountNoteAttachmentOriginalFilename(
+            db,
+            userId,
+            id,
+            filename,
+          );
+        }
+        setRows((prev) =>
+          prev.map((r) =>
+            r.id === id ? { ...r, originalFilename: filename } : r,
+          ),
+        );
+        setViewer((prev) =>
+          prev && prev.id === id
+            ? { ...prev, originalFilename: filename }
+            : prev,
+        );
+      } catch (e) {
+        showError('Could not rename file', e);
+        throw e;
+      }
+    },
+  );
 
   const reload = useCallback(async () => {
     if (!userId) return;
@@ -91,13 +142,21 @@ export function AttachmentsAllScreen() {
     setError(null);
     try {
       const db = await openAppDatabase();
-      const [attachments, noteAttachments, noteLabels, txLabels] =
-        await Promise.all([
-          listAllAttachments(db, userId),
-          listAllAccountNoteAttachments(db, userId),
-          listAccountNoteAttachmentLabels(db, userId),
-          listTransactionAttachmentLabels(db, userId),
-        ]);
+      const [
+        attachments,
+        noteAttachments,
+        noteLabels,
+        txLabels,
+        trackerNoteAttachments,
+        trackerNoteLabels,
+      ] = await Promise.all([
+        listAllAttachments(db, userId),
+        listAllAccountNoteAttachments(db, userId),
+        listAccountNoteAttachmentLabels(db, userId),
+        listTransactionAttachmentLabels(db, userId),
+        listAllBillTrackerNoteAttachments(db, userId),
+        listBillTrackerNoteAttachmentLabels(db, userId),
+      ]);
       const next: Row[] = [];
       for (const a of attachments) {
         const tx = txLabels.get(a.id);
@@ -132,6 +191,24 @@ export function AttachmentsAllScreen() {
           ),
           parentKind: 'account_note',
           parentId: noteParent?.accountId ?? null,
+          bytesPresent: present,
+        });
+      }
+      for (const a of trackerNoteAttachments) {
+        const parent = trackerNoteLabels.get(a.id);
+        const present = await attachmentBytesExist(a.storageKey);
+        next.push({
+          id: a.id,
+          originalFilename: a.originalFilename,
+          contentType: a.contentType,
+          byteSize: a.byteSize,
+          localUri: absoluteAttachmentUri(a.storageKey),
+          linkedToLabel: attachmentParentLabel(
+            'bill_tracker_note',
+            parent?.trackerName,
+          ),
+          parentKind: 'bill_tracker_note',
+          parentId: parent?.trackerId ?? null,
           bytesPresent: present,
         });
       }
@@ -342,7 +419,9 @@ export function AttachmentsAllScreen() {
         context="index"
         planTier="subscribed"
         onClose={() => setViewer(null)}
+        onRename={openRename}
       />
+      {renameOverlay}
       {noticeDialog}
     </Screen>
   );

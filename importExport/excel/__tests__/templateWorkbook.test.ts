@@ -93,6 +93,9 @@ import {
   CASHBACK_RATES_HEADERS,
   CATEGORIES_HEADERS,
   MASTER_SHEET_ACCOUNTS,
+  MASTER_SHEET_BILL_TRACKERS,
+  MASTER_SHEET_BUDGETS,
+  MASTER_SHEET_RECURRING,
   MASTER_SHEET_CASHBACK_RATES,
   MASTER_SHEET_CATEGORIES,
   MASTER_SHEET_NAMES,
@@ -153,7 +156,13 @@ describe('buildTemplateWorkbook', () => {
     ]);
 
     expect(wb.getWorksheet(MASTER_SHEET_ACCOUNTS)).toBeUndefined();
+    expect(wb.getWorksheet(MASTER_SHEET_BILL_TRACKERS)).toBeUndefined();
+    expect(wb.getWorksheet(MASTER_SHEET_RECURRING)).toBeUndefined();
+    expect(wb.getWorksheet(MASTER_SHEET_BUDGETS)).toBeUndefined();
     expect([...MASTER_SHEET_NAMES]).not.toContain(MASTER_SHEET_ACCOUNTS);
+    expect([...MASTER_SHEET_NAMES]).not.toContain(MASTER_SHEET_BILL_TRACKERS);
+    expect([...MASTER_SHEET_NAMES]).not.toContain(MASTER_SHEET_RECURRING);
+    expect([...MASTER_SHEET_NAMES]).not.toContain(MASTER_SHEET_BUDGETS);
   });
 
   it('uses import-only headers on every data sheet', () => {

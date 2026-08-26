@@ -1,3 +1,4 @@
+import { leftoverCardId } from '../domain/match';
 import { project } from '../domain/project';
 import { sortCards } from '../domain/sort';
 import type {
@@ -76,22 +77,24 @@ function run(
 describe('project leftover + tones', () => {
   it('with no slices, parent spent is all category postings vs typed amount', () => {
     const groc = parent();
-    const [row] = run(
+    const rows = run(
       [groc],
       [
         line({ amountMinor: 200_000, subcategoryId: FRUIT }),
         line({ amountMinor: 50_000, subcategoryId: null }),
       ],
     );
+    const [row] = rows;
     expect(row.fillAmountMinor).toBe(1_500_000);
     expect(row.spentMinor).toBe(250_000);
     expect(row.remainingMinor).toBe(1_250_000);
     expect(row.percent).toBe(Math.floor((250_000 * 100) / 1_500_000));
     expect(row.tone).toBe('under');
     expect(row.active).toBe(true);
+    expect(rows.find((r) => r.isLeftover)).toBeUndefined();
   });
 
-  it('Groceries 15k + Fruit 12k: leftover fill 3k; leftover spent is Veg + no-sub only', () => {
+  it('Groceries 15k + Fruit 12k: parent keeps 15k; leftover inner card is Veg + no-sub only', () => {
     const groc = parent();
     const fruit = fruitSlice();
     const rows = run(
@@ -103,10 +106,14 @@ describe('project leftover + tones', () => {
       ],
     );
     const parentRow = rows.find((r) => r.id === 'b-groc')!;
+    const leftover = rows.find((r) => r.id === leftoverCardId('b-groc'))!;
     const fruitRow = rows.find((r) => r.id === 'b-fruit')!;
-    expect(parentRow.fillAmountMinor).toBe(300_000);
-    expect(parentRow.totalAmountMinor).toBe(1_500_000);
-    expect(parentRow.spentMinor).toBe(100_000);
+    expect(parentRow.fillAmountMinor).toBe(1_500_000);
+    expect(parentRow.spentMinor).toBe(500_000);
+    expect(parentRow.isLeftover).toBe(false);
+    expect(leftover.isLeftover).toBe(true);
+    expect(leftover.fillAmountMinor).toBe(300_000);
+    expect(leftover.spentMinor).toBe(100_000);
     expect(fruitRow.fillAmountMinor).toBe(1_200_000);
     expect(fruitRow.spentMinor).toBe(400_000);
   });
@@ -127,26 +134,40 @@ describe('project leftover + tones', () => {
     ];
     const before = run([groc, fruit], lines);
     const after = run([groc, fruit, veg], lines);
-    expect(before.find((r) => r.id === 'b-groc')!.fillAmountMinor).toBe(300_000);
-    expect(before.find((r) => r.id === 'b-groc')!.spentMinor).toBe(100_000);
-    expect(after.find((r) => r.id === 'b-groc')!.fillAmountMinor).toBe(200_000);
-    expect(after.find((r) => r.id === 'b-groc')!.spentMinor).toBe(20_000);
+    const leftoverId = leftoverCardId('b-groc');
+    expect(before.find((r) => r.id === 'b-groc')!.fillAmountMinor).toBe(
+      1_500_000,
+    );
+    expect(before.find((r) => r.id === leftoverId)!.fillAmountMinor).toBe(
+      300_000,
+    );
+    expect(before.find((r) => r.id === leftoverId)!.spentMinor).toBe(100_000);
+    expect(after.find((r) => r.id === leftoverId)!.fillAmountMinor).toBe(
+      200_000,
+    );
+    expect(after.find((r) => r.id === leftoverId)!.spentMinor).toBe(20_000);
     expect(after.find((r) => r.id === 'b-veg')!.spentMinor).toBe(80_000);
+    expect(after.find((r) => r.id === 'b-groc')!.spentMinor).toBe(500_000);
   });
 
-  it('leftover 0 + other spend → parent over without dividing by zero', () => {
+  it('leftover 0 + other spend → leftover over; parent stays on the typed 15k', () => {
     const groc = parent();
     const fruit = fruitSlice({ amountMinor: 1_500_000 });
-    const [row] = run(
+    const rows = run(
       [groc, fruit],
       [line({ amountMinor: 50_000, subcategoryId: VEG })],
-    ).filter((r) => r.id === 'b-groc');
-    expect(row.fillAmountMinor).toBe(0);
-    expect(row.spentMinor).toBe(50_000);
-    expect(row.remainingMinor).toBe(-50_000);
-    expect(row.tone).toBe('over');
-    expect(row.percent).toBe(100);
-    expect(Number.isFinite(row.percent)).toBe(true);
+    );
+    const leftover = rows.find((r) => r.id === leftoverCardId('b-groc'))!;
+    const parentRow = rows.find((r) => r.id === 'b-groc')!;
+    expect(leftover.fillAmountMinor).toBe(0);
+    expect(leftover.spentMinor).toBe(50_000);
+    expect(leftover.remainingMinor).toBe(-50_000);
+    expect(leftover.tone).toBe('exceeded');
+    expect(leftover.percent).toBe(100);
+    expect(Number.isFinite(leftover.percent)).toBe(true);
+    expect(parentRow.fillAmountMinor).toBe(1_500_000);
+    expect(parentRow.spentMinor).toBe(50_000);
+    expect(parentRow.tone).toBe('under');
   });
 
   it('Fruit posting fills Fruit Month, not Groceries Month leftover, but does fill Groceries Year without a Fruit slice', () => {
@@ -176,8 +197,12 @@ describe('project leftover + tones', () => {
     const monthRows = run([monthParent, monthFruit], [fruitLine], monthWin);
     const yearRows = run([yearParent], [fruitLine], yearWin);
     expect(monthRows.find((r) => r.id === 'mf')!.spentMinor).toBe(200_000);
-    expect(monthRows.find((r) => r.id === 'm')!.spentMinor).toBe(0);
+    expect(monthRows.find((r) => r.id === leftoverCardId('m'))!.spentMinor).toBe(
+      0,
+    );
+    expect(monthRows.find((r) => r.id === 'm')!.spentMinor).toBe(200_000);
     expect(yearRows.find((r) => r.id === 'y')!.spentMinor).toBe(200_000);
+    expect(yearRows.find((r) => r.isLeftover)).toBeUndefined();
   });
 
   it('deleting the Fruit slice returns Fruit spend to leftover', () => {
@@ -186,11 +211,42 @@ describe('project leftover + tones', () => {
     const fruitLine = line({ amountMinor: 200_000, subcategoryId: FRUIT });
     const withSlice = run([groc, fruit], [fruitLine]);
     const without = run([groc], [fruitLine]);
-    expect(withSlice.find((r) => r.id === 'b-groc')!.spentMinor).toBe(0);
+    expect(withSlice.find((r) => r.id === leftoverCardId('b-groc'))!.spentMinor).toBe(
+      0,
+    );
+    expect(withSlice.find((r) => r.id === 'b-groc')!.spentMinor).toBe(200_000);
     expect(without.find((r) => r.id === 'b-groc')!.spentMinor).toBe(200_000);
     expect(without.find((r) => r.id === 'b-groc')!.fillAmountMinor).toBe(
       1_500_000,
     );
+    expect(without.find((r) => r.isLeftover)).toBeUndefined();
+  });
+
+  it('Fruit spend after a shorter Fruit slice returns to leftover', () => {
+    const groc = parent({
+      startIso: '2026-04-01',
+      endIso: null,
+    });
+    const fruit = fruitSlice({
+      startIso: '2026-04-01',
+      endIso: '2026-06-30',
+    });
+    const julFruit = line({
+      amountMinor: 200_000,
+      subcategoryId: FRUIT,
+      transactionDate: '2026-08-10',
+    });
+    const jul: BudgetWindow = AUG;
+    const rows = run([groc, fruit], [julFruit], jul);
+    expect(rows.find((r) => r.id === 'b-fruit')!.active).toBe(false);
+    expect(rows.find((r) => r.id === leftoverCardId('b-groc'))!.fillAmountMinor).toBe(
+      1_500_000,
+    );
+    expect(rows.find((r) => r.id === leftoverCardId('b-groc'))!.spentMinor).toBe(
+      200_000,
+    );
+    expect(rows.find((r) => r.id === 'b-groc')!.fillAmountMinor).toBe(1_500_000);
+    expect(rows.find((r) => r.id === 'b-groc')!.spentMinor).toBe(200_000);
   });
 
   it('refund reduces spent on the matching card', () => {
@@ -215,27 +271,40 @@ describe('project leftover + tones', () => {
     expect(row.spentMinor).toBe(0);
   });
 
-  it('close tone uses spent * 10 >= fill * 9, not float division', () => {
+  it('spend tones follow the integer % on the card: green <75, amber 75–90, red after 90', () => {
     const groc = parent({ amountMinor: 1_000 });
-    const close = run([groc], [line({ amountMinor: 900 })]);
-    const under = run([groc], [line({ amountMinor: 899 })]);
-    expect(close[0]!.tone).toBe('close');
+    const under = run([groc], [line({ amountMinor: 749 })]);
+    const amberLow = run([groc], [line({ amountMinor: 750 })]);
+    const amberHigh = run([groc], [line({ amountMinor: 900 })]);
+    const red = run([groc], [line({ amountMinor: 910 })]);
+    const atCap = run([groc], [line({ amountMinor: 1_000 })]);
+    const overCap = run([groc], [line({ amountMinor: 1_010 })]);
+    expect(under[0]!.percent).toBe(74);
     expect(under[0]!.tone).toBe('under');
-    expect(900 * 10 >= 1_000 * 9).toBe(true);
-    expect(899 * 10 >= 1_000 * 9).toBe(false);
+    expect(amberLow[0]!.percent).toBe(75);
+    expect(amberLow[0]!.tone).toBe('close');
+    expect(amberHigh[0]!.percent).toBe(90);
+    expect(amberHigh[0]!.tone).toBe('close');
+    expect(red[0]!.percent).toBe(91);
+    expect(red[0]!.tone).toBe('over');
+    expect(atCap[0]!.percent).toBe(100);
+    expect(atCap[0]!.tone).toBe('over');
+    expect(atCap[0]!.remainingMinor).toBe(0);
+    expect(overCap[0]!.percent).toBe(101);
+    expect(overCap[0]!.tone).toBe('exceeded');
   });
 
   it('percent is floor(spent * 100 / leftover fill); overshoot may exceed 100', () => {
     const groc = parent();
     const fruit = fruitSlice();
-    const [row] = run(
+    const leftover = run(
       [groc, fruit],
       [line({ amountMinor: 400_000, subcategoryId: VEG })],
-    ).filter((r) => r.id === 'b-groc');
-    expect(row.fillAmountMinor).toBe(300_000);
-    expect(row.percent).toBe(Math.floor((400_000 * 100) / 300_000));
-    expect(row.percent).toBeGreaterThan(100);
-    expect(row.tone).toBe('over');
+    ).find((r) => r.id === leftoverCardId('b-groc'))!;
+    expect(leftover.fillAmountMinor).toBe(300_000);
+    expect(leftover.percent).toBe(Math.floor((400_000 * 100) / 300_000));
+    expect(leftover.percent).toBeGreaterThan(100);
+    expect(leftover.tone).toBe('exceeded');
   });
 
   it('income uses the same 90% split flipped: behind / close / cleared', () => {
@@ -454,6 +523,50 @@ describe('sortCards', () => {
       ],
     );
     const group = sortCards(rows)[0]!;
-    expect(group.children.map((c) => c.name)).toEqual(['Fruit', 'Veg']);
+    expect(group.children.map((c) => c.name)).toEqual([
+      'Fruit',
+      'Veg',
+      'All other sub-categories',
+    ]);
+    expect(group.children[2]!.isLeftover).toBe(true);
+  });
+
+  it('keeps the leftover inner card last even when its % is highest', () => {
+    const groc = parent();
+    const fruit = fruitSlice({ name: 'Fruit', amountMinor: 500_000 });
+    const rows = run(
+      [groc, fruit],
+      [
+        line({ subcategoryId: FRUIT, amountMinor: 50_000 }),
+        line({ subcategoryId: VEG, amountMinor: 400_000 }),
+      ],
+    );
+    const group = sortCards(rows)[0]!;
+    expect(group.children.map((c) => c.isLeftover)).toEqual([false, true]);
+    expect(group.children[0]!.name).toBe('Fruit');
+    expect(group.children[1]!.percent).toBeGreaterThan(
+      group.children[0]!.percent!,
+    );
+  });
+});
+
+describe('project pace', () => {
+  it('attaches day/week rows on a month card when todayIso is set', () => {
+    const rows = project({
+      definitions: [parent({ amountMinor: 3_100_000 })],
+      lines: [line({ transactionDate: '2026-08-26', amountMinor: 50_000 })],
+      window: AUG,
+      todayIso: '2026-08-26',
+    });
+    const card = rows[0]!;
+    expect(card.pace.map((r) => r.grain)).toEqual(['day', 'week']);
+    expect(card.pace[0]!.budgetMinor).toBe(100_000);
+    expect(card.pace[0]!.spentMinor).toBe(50_000);
+    expect(card.pace[1]!.spentMinor).toBe(50_000);
+  });
+
+  it('leaves pace empty when todayIso is omitted', () => {
+    const rows = run([parent()], []);
+    expect(rows[0]!.pace).toEqual([]);
   });
 });

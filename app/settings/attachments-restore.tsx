@@ -48,9 +48,11 @@ export default function AttachmentsRestoreScreen() {
         <FieldLabel label="Format" />
         <Text style={styles.format}>.zip</Text>
         <Text style={styles.hint}>
-          Pick an attachments backup zip. After you choose it, confirm how
-          many files will rematch. Files rematch by attachment id. If nothing
-          matches, the whole import is rejected.
+          Restore the full backup first so receipt records exist (All
+          attachments shows grey “File not on this phone” rows). Then pick
+          the zip made with that backup. Files rematch by attachment id
+          (wrapping-folder zips still work). If nothing matches, the whole
+          import is rejected.
         </Text>
         <Button
           label={busy ? 'Opening…' : 'Choose .zip'}

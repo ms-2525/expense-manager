@@ -18,6 +18,9 @@ import {
 export const MIN_PAYMENT_GRACE_DAYS = 1;
 export const MAX_PAYMENT_GRACE_DAYS = 45;
 
+/** FieldLabel hint — shown in brackets (AccountForm + BillTrackerForm). */
+export const PAYMENT_GRACE_PERIOD_HINT = 'days after statement, e.g. 18–20';
+
 const PARSE_REF = new Date(2000, 0, 1, 12, 0, 0, 0);
 
 /**

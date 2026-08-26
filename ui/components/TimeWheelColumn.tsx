@@ -1,6 +1,6 @@
 /**
- * One TimeField column: fling + snap, looping hours/minutes.
- * Gesture wheel (not a nested ScrollView) so the overlay sheet cannot steal the swipe.
+ * One TimeField column: gesture wheel (not a nested ScrollView).
+ * Hours/minutes fling + loop. AM/PM (2 rows) snaps in-place — no rubber-band decay.
  */
 
 import { memo, useCallback, useEffect, useMemo, useRef } from 'react';
@@ -9,7 +9,6 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   cancelAnimation,
   runOnJS,
-  useAnimatedReaction,
   useAnimatedStyle,
   useSharedValue,
   withDecay,
@@ -23,6 +22,8 @@ import {
 } from '@/ui/components/pickerSheetStyles';
 import {
   clampWheelVelocity,
+  finiteWheelMaxOffset,
+  finiteWheelSnapOffset,
   indexFromWheelOffset,
   itemTranslateY,
   offsetForWheelIndex,
@@ -100,16 +101,6 @@ export const TimeWheelColumn = memo(function TimeWheelColumn({
     );
   }, [data, itemCount, loop, scrollY, selected]);
 
-  useAnimatedReaction(
-    () => indexFromWheelOffset(scrollY.value, itemCount, TIME_WHEEL_ROW),
-    (index, prev) => {
-      if (index !== prev) {
-        runOnJS(emitIndex)(index);
-      }
-    },
-    [itemCount, emitIndex],
-  );
-
   const pan = useMemo(
     () =>
       Gesture.Pan()
@@ -127,40 +118,42 @@ export const TimeWheelColumn = memo(function TimeWheelColumn({
             scrollY.value = next;
             return;
           }
-          const max = Math.max(0, itemCount - 1) * TIME_WHEEL_ROW;
+          const max = finiteWheelMaxOffset(itemCount, TIME_WHEEL_ROW);
           scrollY.value = Math.min(max, Math.max(0, next));
         })
         .onFinalize((e) => {
           const velocity = clampWheelVelocity(-e.velocityY);
-          const decayConfig = loop
-            ? { velocity, deceleration: TIME_WHEEL_DECELERATION }
-            : {
-                velocity,
-                deceleration: TIME_WHEEL_DECELERATION,
-                clamp: [0, Math.max(0, itemCount - 1) * TIME_WHEEL_ROW] as [
-                  number,
-                  number,
-                ],
-                rubberBandEffect: true as const,
-              };
-          scrollY.value = withDecay(decayConfig, (finished) => {
-            // Cancelled by the next drag — leave isDragging alone.
-            if (!finished) return;
-            scrollY.value = withTiming(
-              snapWheelOffset(scrollY.value, TIME_WHEEL_ROW),
-              SNAP,
-              () => {
-                isDragging.value = false;
-                runOnJS(emitIndex)(
-                  indexFromWheelOffset(
-                    scrollY.value,
-                    itemCount,
-                    TIME_WHEEL_ROW,
-                  ),
-                );
-              },
+          if (!loop) {
+            const target = finiteWheelSnapOffset(
+              scrollY.value,
+              velocity,
+              itemCount,
+              TIME_WHEEL_ROW,
             );
-          });
+            runOnJS(emitIndex)(
+              indexFromWheelOffset(target, itemCount, TIME_WHEEL_ROW),
+            );
+            scrollY.value = withTiming(target, SNAP, (finished) => {
+              if (!finished) return;
+              isDragging.value = false;
+            });
+            return;
+          }
+          scrollY.value = withDecay(
+            { velocity, deceleration: TIME_WHEEL_DECELERATION },
+            (finished) => {
+              // Cancelled by the next drag — leave isDragging alone.
+              if (!finished) return;
+              const snapped = snapWheelOffset(scrollY.value, TIME_WHEEL_ROW);
+              runOnJS(emitIndex)(
+                indexFromWheelOffset(snapped, itemCount, TIME_WHEEL_ROW),
+              );
+              scrollY.value = withTiming(snapped, SNAP, (snapFinished) => {
+                if (!snapFinished) return;
+                isDragging.value = false;
+              });
+            },
+          );
         }),
     [emitIndex, isDragging, itemCount, loop, scrollY, startY],
   );

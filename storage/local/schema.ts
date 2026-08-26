@@ -2,6 +2,7 @@
  * Phase A SQLite DDL — column names match PRD §27 (shared with Supabase later).
  */
 
+import { getBillTrackerCreateStatements } from '@/features/billTracker/storage/tables';
 import { getBudgetCreateStatements } from '@/features/budget/storage/tables';
 import { getSmsAutofillCreateStatements } from '@/features/smsAutofill/storage/tables';
 
@@ -44,8 +45,9 @@ export const DATABASE_NAME = 'expense_manager.db';
  * v26: user_profile card payment reminder prefs (Android daily tray)
  * v27: recurring_template_tags (rule tags inherited by catch-up posts)
  * v28: budgets table (features/budget — discardable Wayfinder)
+ * v29: bill trackers (features/billTracker — cycle/due calendar, not accounts)
  */
-export const SCHEMA_VERSION = 28;
+export const SCHEMA_VERSION = 29;
 
 export const PHASE_A_TABLES = [
   'user_profile',
@@ -73,6 +75,11 @@ export const PHASE_A_TABLES = [
   'sms_autofill_settings',
   'sms_autofill_observations',
   'budgets',
+  'bill_trackers',
+  'bill_tracker_cycles',
+  'bill_tracker_payments',
+  'bill_tracker_notes',
+  'bill_tracker_note_attachments',
   'schema_migrations',
 ] as const;
 
@@ -556,5 +563,8 @@ export function getCreateStatements(): string[] {
 
     // Single source of truth: features/budget/storage/tables.ts
     ...getBudgetCreateStatements(),
+
+    // Single source of truth: features/billTracker/storage/tables.ts
+    ...getBillTrackerCreateStatements(),
   ];
 }

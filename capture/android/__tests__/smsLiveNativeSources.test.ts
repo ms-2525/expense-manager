@@ -8,9 +8,11 @@
 const {
   smsLiveReceiverSource,
   smsLiveTaskServiceSource,
+  applySmsLiveProguard,
 } = require('../../../plugins/smsLiveNativeSources.js') as {
   smsLiveReceiverSource: (androidPackage: string) => string;
   smsLiveTaskServiceSource: (androidPackage: string) => string;
+  applySmsLiveProguard: (contents: string, androidPackage: string) => string;
 };
 
 describe('smsLiveNativeSources', () => {
@@ -40,5 +42,12 @@ describe('smsLiveNativeSources', () => {
   it('receiver soft-fails if the OEM blocks background startService', () => {
     const src = smsLiveReceiverSource(pkg);
     expect(src).toContain('catch (_error: Exception)');
+  });
+
+  it('keeps SmsLive classes in ProGuard so prebuild does not drop them', () => {
+    const next = applySmsLiveProguard('# react-native-reanimated\n', pkg);
+    expect(next).toContain(`-keep class ${pkg}.sms.** { *; }`);
+    expect(next).toContain('HeadlessJsTaskService');
+    expect(applySmsLiveProguard(next, pkg)).toBe(next);
   });
 });

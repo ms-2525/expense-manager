@@ -22,6 +22,7 @@ import {
 } from './schema';
 import { buildSeedPlan } from './seed';
 import { ensureSmsHelperStore } from './smsHelper';
+import { getBillTrackerCreateStatements } from '@/features/billTracker/storage/tables';
 import { getBudgetCreateStatements } from '@/features/budget/storage/tables';
 import { getSmsAutofillCreateStatements } from '@/features/smsAutofill/storage/tables';
 
@@ -272,6 +273,11 @@ async function runMigrations(db: AppDatabase): Promise<void> {
     version = 28;
   }
 
+  if (version < 29) {
+    await migrateBillTrackerTables(db);
+    version = 29;
+  }
+
   if (!row || row.version < SCHEMA_VERSION) {
     await db.runAsync(
       'INSERT OR REPLACE INTO schema_migrations (version, applied_at) VALUES (?, ?)',
@@ -297,6 +303,16 @@ async function migrateRecurringTemplateTags(db: AppDatabase): Promise<void> {
  */
 async function migrateBudgetTables(db: AppDatabase): Promise<void> {
   for (const sql of getBudgetCreateStatements()) {
+    await db.execAsync(sql);
+  }
+}
+
+/**
+ * v29: Bill trackers (discardable `features/billTracker`).
+ * CREATE IF NOT EXISTS — safe if already present from a fresh install.
+ */
+async function migrateBillTrackerTables(db: AppDatabase): Promise<void> {
+  for (const sql of getBillTrackerCreateStatements()) {
     await db.execAsync(sql);
   }
 }

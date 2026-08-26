@@ -20,6 +20,7 @@ describe('fullscreenChrome', () => {
       showShare: false,
       showDelete: false,
       showOpen: false,
+      showRename: false,
       showMissingHint: true,
     });
     expect(MISSING_FILE_HINT).toMatch(/Settings/i);
@@ -55,5 +56,29 @@ describe('fullscreenChrome', () => {
         planTier: 'subscribed',
       }).showDelete,
     ).toBe(false);
+  });
+
+  it('shows Rename on any present-file preview, not missing', () => {
+    expect(
+      fullscreenChrome({
+        presence: 'present',
+        context: 'form',
+        planTier: 'free',
+      }).showRename,
+    ).toBe(true);
+    expect(
+      fullscreenChrome({
+        presence: 'present',
+        context: 'index',
+        planTier: 'subscribed',
+      }).showRename,
+    ).toBe(true);
+    expect(
+      fullscreenChrome({
+        presence: 'present',
+        context: 'detail',
+        planTier: 'subscribed',
+      }).showRename,
+    ).toBe(true);
   });
 });

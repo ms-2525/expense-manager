@@ -263,5 +263,5 @@ module.exports = createRunOncePlugin(
   withAndroidSmsPermissions,
   'with-android-sms-permissions',
   // Bump when icon write paths change so prebuild re-applies this plugin.
-  '1.4.0',
+  '1.5.0',
 );

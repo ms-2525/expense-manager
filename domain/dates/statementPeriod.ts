@@ -4,6 +4,23 @@
  * Example: cycle day 15 → "16 of previous month to 15 of current month"
  * (statement runs from the day after last close through this close day).
  */
+
+import {
+  formatIsoRangeForDisplay,
+  parseIsoDate,
+  partsToIso,
+  todayIsoLocal,
+  type DateDisplayFormat,
+} from './calendarDate';
+import {
+  addCalendarDaysIso,
+  statementCloseParts,
+} from './paymentGrace';
+import { previousStatementCloseIso } from './statementWindows';
+
+/** FieldLabel hint — shown in brackets, same shape as payment grace (`e.g.`). */
+export const BILLING_CYCLE_DAY_HINT = '1–31, e.g. 15';
+
 export function statementPeriodFromBillingCycleDay(
   cycleDay: number,
 ): string | null {
@@ -18,6 +35,45 @@ export function statementPeriodFromBillingCycleDay(
   }
 
   return `${cycleDay + 1} of previous month to ${cycleDay} of current month`;
+}
+
+/**
+ * This calendar month’s statement window as a Settings-format range.
+ * Previous close comes from `previousStatementCloseIso` (same walk as Cards),
+ * so a clamped close (31 → 30 Apr) still uses 31 Mar, not close-minus-month.
+ */
+function exampleStatementRange(
+  cycleDay: number,
+  displayFormat: DateDisplayFormat,
+  referenceIso: string,
+): string | null {
+  const ref = parseIsoDate(referenceIso);
+  const closeIso = partsToIso(
+    statementCloseParts(ref.year, ref.month, cycleDay),
+  );
+  const startIso = addCalendarDaysIso(
+    previousStatementCloseIso(closeIso, cycleDay),
+    1,
+  );
+  const range = formatIsoRangeForDisplay(startIso, closeIso, displayFormat);
+  return range || null;
+}
+
+/**
+ * Live helper under Billing cycle day (AccountForm + BillTrackerForm).
+ * Same shape as `paymentDueFromGraceLabel`: rule + bracketed dated e.g.
+ * Cycle 15 in Mar → "Statement period: 16 of previous month to 15 of current month (e.g. 16-02-2026 to 15-03-2026)".
+ */
+export function statementPeriodLiveLabel(
+  cycleDay: number,
+  displayFormat: DateDisplayFormat,
+  referenceIso: string = todayIsoLocal(),
+): string | null {
+  const period = statementPeriodFromBillingCycleDay(cycleDay);
+  if (!period) return null;
+  const example = exampleStatementRange(cycleDay, displayFormat, referenceIso);
+  if (!example) return `Statement period: ${period}`;
+  return `Statement period: ${period} (e.g. ${example})`;
 }
 
 /**

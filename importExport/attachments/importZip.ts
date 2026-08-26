@@ -8,14 +8,20 @@ import * as FileSystem from 'expo-file-system/legacy';
 import JSZip from 'jszip';
 import { ZodError } from 'zod';
 
-import { planZipRestore } from '@/domain/attachments';
+import {
+  planZipRestore,
+  type ZipRestorePlan,
+  type ZipRestoreRecordHint,
+} from '@/domain/attachments';
 import {
   absoluteAttachmentUri,
   ensureAttachmentsDirectory,
   relativeStorageKey,
 } from '@/storage/local/attachments';
 
+import { attachmentsZipNoMatchMessage } from './attachmentsZipRestoreCopy';
 import { parseAttachmentsZipManifest } from './manifest';
+import { findZipAttachmentFile, findZipManifestFile } from './zipEntries';
 
 export type AttachmentsZipImportResult = {
   restored: string[];
@@ -23,15 +29,29 @@ export type AttachmentsZipImportResult = {
 };
 
 export type AttachmentsZipPlanResult =
-  | { outcome: 'reject_all' }
-  | { outcome: 'apply'; matchedIds: string[]; skippedIds: string[] };
+  | { outcome: 'reject_all'; zipFileCount: number }
+  | {
+      outcome: 'apply';
+      matchedIds: string[];
+      skippedIds: string[];
+    };
 
-export async function planAttachmentsZipImport(
-  zipUri: string,
-  existingAttachmentIds: ReadonlySet<string>,
-): Promise<AttachmentsZipPlanResult> {
-  const { plan } = await loadZipPlan(zipUri, existingAttachmentIds);
-  if (plan.outcome === 'reject_all') return { outcome: 'reject_all' };
+export type AttachmentZipMatchRecord = ZipRestoreRecordHint;
+
+type LoadedZipPlan = {
+  zip: JSZip;
+  manifestPath: string;
+  manifest: ReturnType<typeof parseAttachmentsZipManifest>;
+  plan: ZipRestorePlan;
+};
+
+function toPlanResult(
+  plan: ZipRestorePlan,
+  zipFileCount: number,
+): AttachmentsZipPlanResult {
+  if (plan.outcome === 'reject_all') {
+    return { outcome: 'reject_all', zipFileCount };
+  }
   return {
     outcome: 'apply',
     matchedIds: [...plan.matchedIds],
@@ -39,23 +59,49 @@ export async function planAttachmentsZipImport(
   };
 }
 
+export async function planAttachmentsZipImport(
+  zipUri: string,
+  existingRecords: readonly AttachmentZipMatchRecord[],
+): Promise<AttachmentsZipPlanResult> {
+  const { plan, manifest } = await loadZipPlan(zipUri, existingRecords);
+  return toPlanResult(plan, manifest.files.length);
+}
+
+export async function planAttachmentsZipFromBase64(
+  zipBase64: string,
+  existingRecords: readonly AttachmentZipMatchRecord[],
+): Promise<AttachmentsZipPlanResult> {
+  const { plan, manifest } = await loadZipPlanFromBase64(
+    zipBase64,
+    existingRecords,
+  );
+  return toPlanResult(plan, manifest.files.length);
+}
+
 async function loadZipPlan(
   zipUri: string,
-  existingAttachmentIds: ReadonlySet<string>,
-) {
+  existingRecords: readonly AttachmentZipMatchRecord[],
+): Promise<LoadedZipPlan> {
   const zipBase64 = await FileSystem.readAsStringAsync(zipUri, {
     encoding: FileSystem.EncodingType.Base64,
   });
+  return loadZipPlanFromBase64(zipBase64, existingRecords);
+}
+
+async function loadZipPlanFromBase64(
+  zipBase64: string,
+  existingRecords: readonly AttachmentZipMatchRecord[],
+): Promise<LoadedZipPlan> {
   const zip = await JSZip.loadAsync(Buffer.from(zipBase64, 'base64'));
 
-  const manifestEntry = zip.file('manifest.json');
-  if (!manifestEntry) {
+  const manifestLoc = findZipManifestFile(zip);
+  if (!manifestLoc) {
     throw new Error('Invalid attachments backup: missing manifest.json.');
   }
 
   let raw: unknown;
   try {
-    raw = JSON.parse(await manifestEntry.async('string'));
+    raw = JSON.parse(await manifestLoc.file.async('string'));
   } catch {
     throw new Error(
       'Invalid attachments backup: manifest.json is not valid JSON.',
@@ -74,25 +120,30 @@ async function loadZipPlan(
     throw e;
   }
 
+  const existingIds = new Set(existingRecords.map((r) => r.id));
   const plan = planZipRestore(
     manifest.files.map((f) => f.attachmentId),
-    existingAttachmentIds,
+    existingIds,
+    { files: manifest.files, records: existingRecords },
   );
-  return { zip, manifest, plan };
+  return { zip, manifestPath: manifestLoc.path, manifest, plan };
 }
 
 export async function importAttachmentsZip(
   zipUri: string,
-  existingAttachmentIds: ReadonlySet<string>,
+  existingRecords: readonly AttachmentZipMatchRecord[],
 ): Promise<AttachmentsZipImportResult> {
-  const { zip, manifest, plan } = await loadZipPlan(
+  const { zip, manifest, manifestPath, plan } = await loadZipPlan(
     zipUri,
-    existingAttachmentIds,
+    existingRecords,
   );
 
   if (plan.outcome === 'reject_all') {
     throw new Error(
-      'No matching attachment records found. Nothing was restored.',
+      attachmentsZipNoMatchMessage({
+        zipFileCount: manifest.files.length,
+        recordCount: existingRecords.length,
+      }),
     );
   }
 
@@ -103,25 +154,30 @@ export async function importAttachmentsZip(
   await ensureAttachmentsDirectory();
 
   const restored: string[] = [];
-  for (const id of plan.matchedIds) {
-    const meta = byId.get(id);
+  for (const match of plan.matches) {
+    const meta = byId.get(match.zipAttachmentId);
     if (!meta) {
       throw new Error(
-        `Invalid attachments backup: missing manifest entry for ${id}.`,
+        `Invalid attachments backup: missing manifest entry for ${match.zipAttachmentId}.`,
       );
     }
-    const fileEntry = zip.file(meta.relativePath);
+    const fileEntry = findZipAttachmentFile(
+      zip,
+      meta.relativePath,
+      meta.attachmentId,
+      manifestPath,
+    );
     if (!fileEntry) {
       throw new Error(
-        `Invalid attachments backup: missing file for attachment ${id}.`,
+        `Invalid attachments backup: missing file for attachment ${match.zipAttachmentId}.`,
       );
     }
     const fileBase64 = await fileEntry.async('base64');
-    const dest = absoluteAttachmentUri(relativeStorageKey(id));
+    const dest = absoluteAttachmentUri(relativeStorageKey(match.recordId));
     await FileSystem.writeAsStringAsync(dest, fileBase64, {
       encoding: FileSystem.EncodingType.Base64,
     });
-    restored.push(id);
+    restored.push(match.recordId);
   }
 
   return { restored, skipped: [...plan.skippedIds] };

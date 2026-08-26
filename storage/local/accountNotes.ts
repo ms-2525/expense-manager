@@ -16,7 +16,9 @@ import { z } from 'zod';
 import {
   absoluteAttachmentUri,
   attachmentBytesExist,
+  attachmentFilenameSchema,
   deleteAttachmentBytes,
+  parsedAttachmentFilename,
   purgeAttachmentBytesByKeys,
   relativeStorageKey,
 } from './attachments';
@@ -228,6 +230,18 @@ export async function accountNoteHasContent(
   return hasAccountNotesContent(note.body, attachments.length);
 }
 
+export async function listAllAccountNotes(
+  db: AppDatabase,
+  userId: string,
+): Promise<AccountNote[]> {
+  const rows = await db.getAllAsync<NoteRow>(
+    `SELECT * FROM account_notes WHERE user_id = ?
+     ORDER BY created_at ASC, id ASC`,
+    userId,
+  );
+  return rows.map(mapNote);
+}
+
 export async function listAllAccountNoteAttachments(
   db: AppDatabase,
   userId: string,
@@ -263,7 +277,7 @@ export async function withAccountNoteAttachmentPresence(
 
 export const accountNoteAttachmentCreateInputSchema = z.object({
   accountNoteId: z.string().min(1),
-  originalFilename: z.string().min(1),
+  originalFilename: attachmentFilenameSchema,
   contentType: z.string().nullable(),
   byteSize: z.number().int().nonnegative(),
 });
@@ -328,6 +342,50 @@ export async function createAccountNoteAttachment(
     throw new Error('Attachment was not saved. Please try again.');
   }
   return created;
+}
+
+/**
+ * Label-only rename. Disk path stays `attachments/{id}`; extension is kept.
+ */
+export async function updateAccountNoteAttachmentOriginalFilename(
+  db: AppDatabase,
+  userId: string,
+  attachmentId: string,
+  nextName: string,
+): Promise<AccountNoteAttachment> {
+  const existing = await getAccountNoteAttachment(db, userId, attachmentId);
+  if (!existing) {
+    throw new Error('Attachment not found.');
+  }
+  const filename = parsedAttachmentFilename(
+    existing.originalFilename,
+    nextName,
+  );
+  if (filename === existing.originalFilename) {
+    return existing;
+  }
+
+  const now = nowIso();
+  await runDbWrite(async () => {
+    const result = await db.runAsync(
+      `UPDATE account_note_attachments
+       SET original_filename = ?, updated_at = ?
+       WHERE id = ? AND user_id = ?`,
+      filename,
+      now,
+      attachmentId,
+      userId,
+    );
+    if (result.changes === 0) {
+      throw new Error('Attachment not found.');
+    }
+  });
+
+  const updated = await getAccountNoteAttachment(db, userId, attachmentId);
+  if (!updated) {
+    throw new Error('Attachment was not saved. Please try again.');
+  }
+  return updated;
 }
 
 export async function deleteAccountNoteAttachment(

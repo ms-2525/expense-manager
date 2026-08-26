@@ -3,15 +3,18 @@ import type { CreditCardStatusResult } from '@/domain/creditCardStatus';
 import {
   buildCardsHubFilterChips,
   cardsHubPaymentBucket,
+  compareCardsHubByPaymentUrgency,
   filterCardsByPaymentStatus,
+  sortCardsByPaymentUrgency,
 } from '../cardsHubFilter';
 
 function stub(
   partial: Partial<CreditCardStatusResult['hub']> & {
     lastKind?: 'paid' | 'due_in' | 'overdue' | null;
+    dueDateIso?: string;
   },
 ): CreditCardStatusResult {
-  const { lastKind, ...hubRest } = partial;
+  const { lastKind, dueDateIso, ...hubRest } = partial;
   const last =
     lastKind == null
       ? null
@@ -20,7 +23,7 @@ function stub(
           periodEndIso: '2026-01-31',
           statementDateIso: '2026-01-31',
           statementDays: -10,
-          dueDateIso: '2026-02-20',
+          dueDateIso: dueDateIso ?? '2026-02-20',
           dueMinor: 10000,
           paidMinor: lastKind === 'paid' ? 10000 : 0,
           pendingMinor: lastKind === 'paid' ? 0 : 10000,
@@ -102,5 +105,64 @@ describe('buildCardsHubFilterChips', () => {
       { key: 'due_in', label: 'Due soon', count: 1 },
       { key: 'overdue', label: 'Overdue', count: 1 },
     ]);
+  });
+});
+
+describe('sortCardsByPaymentUrgency', () => {
+  it('overdue then due soon then paid then no last', () => {
+    const paid = stub({ accountId: 'p', lastKind: 'paid', dueDateIso: '2026-02-01' });
+    const due = stub({ accountId: 'd', lastKind: 'due_in', dueDateIso: '2026-02-10' });
+    const overdue = stub({
+      accountId: 'o',
+      lastKind: 'overdue',
+      dueDateIso: '2026-02-05',
+    });
+    const none = stub({ accountId: 'n', lastKind: null });
+    expect(
+      sortCardsByPaymentUrgency([paid, none, due, overdue]).map((c) => c.hub.accountId),
+    ).toEqual(['o', 'd', 'p', 'n']);
+  });
+
+  it('within a bucket, earliest last due date first', () => {
+    const later = stub({
+      accountId: 'later',
+      lastKind: 'overdue',
+      dueDateIso: '2026-03-10',
+    });
+    const earlier = stub({
+      accountId: 'earlier',
+      lastKind: 'overdue',
+      dueDateIso: '2026-03-01',
+    });
+    expect(
+      sortCardsByPaymentUrgency([later, earlier]).map((c) => c.hub.accountId),
+    ).toEqual(['earlier', 'later']);
+  });
+
+  it('same status and due date: name then id', () => {
+    const b = stub({
+      accountId: 'b',
+      name: 'Beta',
+      lastKind: 'due_in',
+      dueDateIso: '2026-04-01',
+    });
+    const a = stub({
+      accountId: 'a',
+      name: 'Alpha',
+      lastKind: 'due_in',
+      dueDateIso: '2026-04-01',
+    });
+    expect(compareCardsHubByPaymentUrgency(b, a)).toBeGreaterThan(0);
+    expect(
+      sortCardsByPaymentUrgency([b, a]).map((c) => c.hub.accountId),
+    ).toEqual(['a', 'b']);
+  });
+
+  it('does not mutate the input list', () => {
+    const paid = stub({ accountId: 'p', lastKind: 'paid' });
+    const overdue = stub({ accountId: 'o', lastKind: 'overdue' });
+    const input = [paid, overdue];
+    sortCardsByPaymentUrgency(input);
+    expect(input.map((c) => c.hub.accountId)).toEqual(['p', 'o']);
   });
 });

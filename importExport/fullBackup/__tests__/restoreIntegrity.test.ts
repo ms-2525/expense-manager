@@ -95,6 +95,37 @@ describe('findBackupIntegrityProblem', () => {
     expect(findBackupIntegrityProblem(tables)).toBe(RESTORE_ORPHAN_MESSAGE);
   });
 
+  it('accepts older files that omit bill tracker tables', () => {
+    const tables: BackupTableRows = {
+      user_profile: [{ id: 'u1' }],
+      accounts: [{ id: 'acc-cash' }],
+    };
+    expect(findBackupIntegrityProblem(tables)).toBeNull();
+  });
+
+  it('accepts a tracker with cycle, payment, note, and note file', () => {
+    const tables: BackupTableRows = {
+      user_profile: [{ id: 'u1' }],
+      bill_trackers: [{ id: 'bt-1' }],
+      bill_tracker_cycles: [{ id: 'cyc-1', tracker_id: 'bt-1' }],
+      bill_tracker_payments: [{ id: 'pay-1', cycle_id: 'cyc-1' }],
+      bill_tracker_notes: [{ id: 'note-1', tracker_id: 'bt-1' }],
+      bill_tracker_note_attachments: [
+        { id: 'att-1', bill_tracker_note_id: 'note-1' },
+      ],
+    };
+    expect(findBackupIntegrityProblem(tables)).toBeNull();
+  });
+
+  it('refuses a cycle whose tracker is not in the file', () => {
+    const tables: BackupTableRows = {
+      user_profile: [{ id: 'u1' }],
+      bill_trackers: [{ id: 'bt-1' }],
+      bill_tracker_cycles: [{ id: 'cyc-1', tracker_id: 'bt-missing' }],
+    };
+    expect(findBackupIntegrityProblem(tables)).toBe(RESTORE_ORPHAN_MESSAGE);
+  });
+
   it('refuses a leftover slice whose parent budget is not in the file', () => {
     const tables: BackupTableRows = {
       user_profile: [{ id: 'u1' }],

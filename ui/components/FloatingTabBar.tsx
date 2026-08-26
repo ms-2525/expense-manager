@@ -10,6 +10,10 @@ import {
   tabBarBottomLift,
   tabBarScrollPadding,
 } from '@/ui/components/tabBarLayout';
+import {
+  TAB_BAR_PILL_BLACK,
+  tabBarItemPaint,
+} from '@/ui/components/tabBarPaint';
 import { fadeSceneMotion } from '@/ui/motion';
 import { motionDuration } from '@/ui/motion/tokens';
 import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
@@ -27,8 +31,6 @@ const FACE_HEIGHT = 48;
 /** Thin white light ring around the face (px). */
 const RIM_PAD = 1.5;
 
-/** Near-black fill for inactive pills. */
-const PILL_BLACK = '#0b0d12';
 /** Soft white light at the edge — separates black pills from navy canvas. */
 const RIM_LIGHT = 'rgba(255, 255, 255, 0.28)';
 const RIM_LIGHT_ACTIVE = 'rgba(255, 255, 255, 0.4)';
@@ -52,7 +54,7 @@ type TabIconPair = {
 };
 
 /**
- * Only these tabs appear (Home · Transactions · Analysis · Cards · Settings).
+ * Visible tabs: Home · Transactions · Analysis · Budget · Cards · Settings.
  * Unknown route names are omitted from the bar.
  */
 const TAB_BAR_ITEMS: Record<string, TabIconPair> = {
@@ -70,6 +72,11 @@ const TAB_BAR_ITEMS: Record<string, TabIconPair> = {
     active: 'stats-chart',
     inactive: 'stats-chart-outline',
     label: 'Analysis',
+  },
+  budget: {
+    active: 'wallet',
+    inactive: 'wallet-outline',
+    label: 'Budget',
   },
   cards: {
     active: 'card',
@@ -175,7 +182,7 @@ export function FloatingTabBar({
           });
         };
 
-        const labelColor = focused ? colors.textPrimary : colors.primary;
+        const paint = tabBarItemPaint(route.name, focused);
         const iconName = item.active;
 
         return (
@@ -189,6 +196,7 @@ export function FloatingTabBar({
             style={({ pressed }) => [
               styles.pillLift,
               focused && styles.pillLiftFocused,
+              focused && { shadowColor: paint.accent },
               pressed && styles.pillPressed,
             ]}
           >
@@ -207,16 +215,17 @@ export function FloatingTabBar({
                 style={[
                   styles.pillFace,
                   focused ? styles.pillFaceFocused : styles.pillFaceCollapsed,
+                  { backgroundColor: paint.faceFill },
                 ]}
                 collapsable={false}
               >
-                <Ionicons name={iconName} size={ICON_SIZE} color={labelColor} />
+                <Ionicons name={iconName} size={ICON_SIZE} color={paint.glyph} />
                 {/* Active only: label. Inactive: icon-only chip. */}
                 {focused ? (
                   <Animated.Text
                     entering={labelMotion.entering}
                     exiting={labelMotion.exiting}
-                    style={[styles.label, { color: labelColor }]}
+                    style={[styles.label, { color: paint.glyph }]}
                     numberOfLines={1}
                   >
                     {label}
@@ -317,15 +326,15 @@ const styles = StyleSheet.create({
   },
   /** Inactive: blackish icon-only chip (square-ish padding). */
   pillFaceCollapsed: {
-    backgroundColor: PILL_BLACK,
+    backgroundColor: TAB_BAR_PILL_BLACK,
     borderColor: BORDER_LIGHT,
     width: FACE_HEIGHT,
     minWidth: FACE_HEIGHT,
     paddingHorizontal: 0,
   },
-  /** Active: full solid primary + icon + label. */
+  /** Active: coloured fill from `tabBarItemPaint` + icon + label. */
   pillFaceFocused: {
-    backgroundColor: colors.primary,
+    backgroundColor: colors.accentBlue,
     borderColor: BORDER_LIGHT_ACTIVE,
     minWidth: 48,
     paddingHorizontal: space[20],

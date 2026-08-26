@@ -21,6 +21,10 @@ import {
 } from '@/domain/dates';
 import { checkNotificationPermission } from '@/capture';
 import {
+  collectBillTrackerPaymentReminders,
+  loadBillTrackerHubRows,
+} from '@/features/billTracker';
+import {
   getUserProfile,
   listCreditCardAccounts,
   loadCreditCardStatusList,
@@ -105,7 +109,11 @@ async function syncPaymentPendingJob(
 ): Promise<void> {
   const { cards, currencySymbol, dateDisplayFormat, amountDisplayFormat } =
     await loadCreditCardStatusList(db, userId);
-  const owingRows = collectCardsNeedingPaymentReminder(cards);
+  const trackers = await loadBillTrackerHubRows(db, userId, todayIsoLocal());
+  const owingRows = [
+    ...collectCardsNeedingPaymentReminder(cards),
+    ...collectBillTrackerPaymentReminders(trackers, todayIsoLocal()),
+  ];
   if (planCardPaymentReminderTriggers({ owingRows }).kind !== 'daily') return;
 
   const content = buildCardPaymentReminderTrayContent(
@@ -131,15 +139,25 @@ async function syncStatementGeneratedJobs(
   dateDisplayFormat: DateDisplayFormat,
 ): Promise<void> {
   const accounts = await listCreditCardAccounts(db, userId);
+  const trackers = await loadBillTrackerHubRows(db, userId, todayIsoLocal());
   const shots = collectStatementGeneratedReminders(
-    accounts.map((account) => ({
-      accountId: account.id,
-      name: account.name,
-      billingCycleDay: account.billingCycleDay,
-      archived: account.isArchived,
-      incomplete:
-        account.billingCycleDay == null || account.paymentDueDay == null,
-    })),
+    [
+      ...accounts.map((account) => ({
+        accountId: account.id,
+        name: account.name,
+        billingCycleDay: account.billingCycleDay,
+        archived: account.isArchived,
+        incomplete:
+          account.billingCycleDay == null || account.paymentDueDay == null,
+      })),
+      ...trackers.map((row) => ({
+        accountId: row.tracker.id,
+        name: row.tracker.name,
+        billingCycleDay: row.tracker.billingCycleDay,
+        archived: false,
+        incomplete: false,
+      })),
+    ],
     todayIsoLocal(),
     STATEMENT_GENERATED_HORIZON_MONTHS,
   );

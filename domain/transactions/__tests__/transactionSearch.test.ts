@@ -1,5 +1,6 @@
 import {
   buildLinkParticipantIds,
+  categoryIdsNarrowedBySubcategories,
   countActiveFilterGroups,
   emptyTransactionSearchFilters,
   matchesTransactionNotesOrDisplayId,
@@ -43,6 +44,21 @@ function filters(
   partial: Partial<TransactionSearchFilters> = {},
 ): TransactionSearchFilters {
   return { ...emptyTransactionSearchFilters(), ...partial };
+}
+
+function matchWithParents(
+  row: TransactionSearchCandidate,
+  nextFilters: TransactionSearchFilters,
+  parents: ReadonlyMap<string, string>,
+): boolean {
+  return matchesTransactionSearch(
+    row,
+    '',
+    nextFilters,
+    new Set(),
+    new Set(),
+    parents,
+  );
 }
 
 describe('matchesSearchQuery (A1 tokens)', () => {
@@ -136,6 +152,31 @@ describe('pruneSubcategoryIdsForCategories', () => {
         parents,
       ),
     ).toEqual(['sub-groc']);
+  });
+});
+
+describe('categoryIdsNarrowedBySubcategories', () => {
+  const parents = new Map([
+    ['a1', 'cat-a'],
+    ['a2', 'cat-a'],
+    ['b1', 'cat-b'],
+    ['b2', 'cat-b'],
+  ]);
+
+  it('returns empty when no subcategories selected', () => {
+    expect(categoryIdsNarrowedBySubcategories([], parents)).toEqual([]);
+  });
+
+  it('lists unique parents of selected subcategories', () => {
+    expect(
+      categoryIdsNarrowedBySubcategories(['b1', 'a1', 'b2'], parents),
+    ).toEqual(['cat-b', 'cat-a']);
+  });
+
+  it('skips ids with no parent in the map', () => {
+    expect(
+      categoryIdsNarrowedBySubcategories(['b1', 'gone'], parents),
+    ).toEqual(['cat-b']);
   });
 });
 
@@ -298,7 +339,7 @@ describe('matchesTransactionSearch', () => {
     ).toBe(false);
   });
 
-  it('subcategory requires selection match', () => {
+  it('subcategory requires selection match when parent map is omitted', () => {
     const row = base();
     expect(
       matchesTransactionSearch(
@@ -314,6 +355,127 @@ describe('matchesTransactionSearch', () => {
         filters({ subcategoryIds: ['sub-groc'] }),
       ),
     ).toBe(true);
+  });
+
+  it('subcategory narrows only its parent category', () => {
+    const parents = new Map([
+      ['a1', 'cat-a'],
+      ['a2', 'cat-a'],
+      ['a3', 'cat-a'],
+      ['b1', 'cat-b'],
+      ['b2', 'cat-b'],
+      ['b3', 'cat-b'],
+    ]);
+    const a1 = base({
+      id: 'tx-a1',
+      categoryId: 'cat-a',
+      subcategoryId: 'a1',
+    });
+    const a2 = base({
+      id: 'tx-a2',
+      categoryId: 'cat-a',
+      subcategoryId: 'a2',
+    });
+    const aNone = base({
+      id: 'tx-a-none',
+      categoryId: 'cat-a',
+      subcategoryId: null,
+    });
+    const b1 = base({
+      id: 'tx-b1',
+      categoryId: 'cat-b',
+      subcategoryId: 'b1',
+    });
+    const b2 = base({
+      id: 'tx-b2',
+      categoryId: 'cat-b',
+      subcategoryId: 'b2',
+    });
+    const bNone = base({
+      id: 'tx-b-none',
+      categoryId: 'cat-b',
+      subcategoryId: null,
+    });
+    const bothCatsB1 = filters({
+      categoryIds: ['cat-a', 'cat-b'],
+      subcategoryIds: ['b1'],
+    });
+
+    expect(matchWithParents(a1, bothCatsB1, parents)).toBe(true);
+    expect(matchWithParents(a2, bothCatsB1, parents)).toBe(true);
+    expect(matchWithParents(aNone, bothCatsB1, parents)).toBe(true);
+    expect(matchWithParents(b1, bothCatsB1, parents)).toBe(true);
+    expect(matchWithParents(b2, bothCatsB1, parents)).toBe(false);
+    expect(matchWithParents(bNone, bothCatsB1, parents)).toBe(false);
+  });
+
+  it('category with no subcategory pick includes every subcategory', () => {
+    const parents = new Map([
+      ['a1', 'cat-a'],
+      ['a2', 'cat-a'],
+    ]);
+    const aOnly = filters({ categoryIds: ['cat-a'] });
+    expect(
+      matchWithParents(
+        base({ categoryId: 'cat-a', subcategoryId: 'a1' }),
+        aOnly,
+        parents,
+      ),
+    ).toBe(true);
+    expect(
+      matchWithParents(
+        base({ categoryId: 'cat-a', subcategoryId: 'a2' }),
+        aOnly,
+        parents,
+      ),
+    ).toBe(true);
+    expect(
+      matchWithParents(
+        base({ categoryId: 'cat-a', subcategoryId: null }),
+        aOnly,
+        parents,
+      ),
+    ).toBe(true);
+    expect(
+      matchWithParents(
+        base({ categoryId: 'cat-b', subcategoryId: 'b1' }),
+        aOnly,
+        parents,
+      ),
+    ).toBe(false);
+  });
+
+  it('two subcategories of the same parent are OR', () => {
+    const parents = new Map([
+      ['b1', 'cat-b'],
+      ['b2', 'cat-b'],
+      ['b3', 'cat-b'],
+    ]);
+    const b12 = filters({
+      categoryIds: ['cat-b'],
+      subcategoryIds: ['b1', 'b2'],
+    });
+    expect(
+      matchWithParents(
+        base({ categoryId: 'cat-b', subcategoryId: 'b1' }),
+        b12,
+        parents,
+      ),
+    ).toBe(true);
+    expect(
+      matchWithParents(
+        base({ categoryId: 'cat-b', subcategoryId: 'b2' }),
+        b12,
+        parents,
+      ),
+    ).toBe(true);
+    expect(
+      matchWithParents(
+        base({ categoryId: 'cat-b', subcategoryId: 'b3' }),
+        b12,
+        parents,
+      ),
+    ).toBe(false);
   });
 
   it('Has link matches both ends of A→B', () => {

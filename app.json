@@ -78,6 +78,7 @@
         }
       ],
       "./plugins/withLockFontScale.js",
+      "./plugins/withAndroidDevVariant.js",
       [
         "expo-screen-orientation",
         {

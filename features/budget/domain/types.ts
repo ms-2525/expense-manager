@@ -13,6 +13,18 @@ export const BUDGET_GRAINS = [
 
 export type BudgetGrain = (typeof BUDGET_GRAINS)[number];
 
+/** Strictly smaller boxes shown in the % pace matrix. */
+export const BUDGET_PACE_GRAINS = ['day', 'week', 'month'] as const;
+export type BudgetPaceGrain = (typeof BUDGET_PACE_GRAINS)[number];
+
+export type BudgetPaceRow = {
+  grain: BudgetPaceGrain;
+  label: string;
+  budgetMinor: number;
+  spentMinor: number;
+  safeMinor: number;
+};
+
 export function isBudgetGrain(value: string): value is BudgetGrain {
   return (BUDGET_GRAINS as readonly string[]).includes(value);
 }
@@ -59,6 +71,7 @@ export type BudgetBarTone =
   | 'under'
   | 'close'
   | 'over'
+  | 'exceeded'
   | 'behind'
   | 'cleared';
 
@@ -70,6 +83,8 @@ export type BudgetProjection = {
   parentBudgetId: string | null;
   grain: BudgetGrain;
   active: boolean;
+  /** Derived leftover inner card — not a stored row. */
+  isLeftover: boolean;
   spentMinor: number;
   fillAmountMinor: number;
   totalAmountMinor: number;
@@ -80,6 +95,8 @@ export type BudgetProjection = {
   endIso: string | null;
   clipStartIso: string | null;
   clipEndIso: string | null;
+  /** Smaller-box pace; empty on Day grain and inactive cards. */
+  pace: BudgetPaceRow[];
 };
 
 export type BudgetSortedGroup = {

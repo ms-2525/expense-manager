@@ -1,5 +1,8 @@
+import { ZodError } from 'zod';
+
 import { BudgetConstraintError } from '../domain/assertWrite';
 import {
+  budgetWriteSchema,
   createBudget,
   deleteBudget,
   deleteBudgetsForCategory,
@@ -91,15 +94,13 @@ function createMemoryDb() {
         }
         return;
       }
-      if (sql.startsWith('UPDATE') && sql.includes('AND parent_budget_id = ?')) {
-        const [grain, start, end, updated, userId, parentId] = params;
-        for (const row of rows) {
-          if (row.user_id === userId && row.parent_budget_id === parentId) {
-            row.grain = grain;
-            row.start_iso = start;
-            row.end_iso = end;
-            row.updated_at = updated;
-          }
+      if (sql.startsWith('UPDATE') && sql.includes('SET start_iso = ?') && sql.includes('AND id = ?') && !sql.includes('category_id')) {
+        const [startIso, endIso, updatedAt, userId, childId] = params;
+        const row = rows.find((r) => r.user_id === userId && r.id === childId);
+        if (row) {
+          row.start_iso = startIso;
+          row.end_iso = endIso;
+          row.updated_at = updatedAt;
         }
         return;
       }
@@ -147,6 +148,16 @@ const baseInput = {
 describe('budget storage CRUD', () => {
   beforeEach(() => {
     mockIdSeq = 0;
+  });
+
+  it('rejects a zero amount with a plain amount notice', () => {
+    try {
+      budgetWriteSchema.parse({ ...baseInput, amountMinor: 0 });
+      throw new Error('expected ZodError');
+    } catch (e) {
+      expect(e).toBeInstanceOf(ZodError);
+      expect((e as ZodError).issues[0]?.message).toMatch(/greater than zero/i);
+    }
   });
 
   it('persists integer paise and rejects overlap / open-ended', async () => {
@@ -204,7 +215,7 @@ describe('budget storage CRUD', () => {
     expect(left[0]!.categoryId).toBe('cat-other');
   });
 
-  it('update copies parent dates onto slices', async () => {
+  it('parent date edit follows slices that still match the parent', async () => {
     const { db } = createMemoryDb();
     const parent = await createBudget(db, 'u1', {
       ...baseInput,
@@ -224,5 +235,31 @@ describe('budget storage CRUD', () => {
     const listed = await listBudgets(db, 'u1');
     const child = listed.find((r: BudgetRow) => r.parentBudgetId === parent.id);
     expect(child?.endIso).toBe('2026-12-31');
+  });
+
+  it('keeps a tighter slice when the parent window grows', async () => {
+    const { db } = createMemoryDb();
+    const parent = await createBudget(db, 'u1', {
+      ...baseInput,
+      startIso: '2026-04-01',
+      endIso: '2027-03-31',
+    });
+    await createBudget(db, 'u1', {
+      ...baseInput,
+      subcategoryId: 'sub-fruit',
+      parentBudgetId: parent.id,
+      amountMinor: 200_000,
+      startIso: '2026-07-01',
+      endIso: '2026-09-30',
+    });
+    await updateBudget(db, 'u1', parent.id, {
+      ...baseInput,
+      startIso: '2026-04-01',
+      endIso: '2028-03-31',
+    });
+    const listed = await listBudgets(db, 'u1');
+    const child = listed.find((r: BudgetRow) => r.parentBudgetId === parent.id);
+    expect(child?.startIso).toBe('2026-07-01');
+    expect(child?.endIso).toBe('2026-09-30');
   });
 });

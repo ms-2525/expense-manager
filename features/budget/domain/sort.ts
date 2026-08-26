@@ -35,7 +35,9 @@ export function sortCards(
   parents.sort(compareActive);
   return parents.map((parent) => {
     const children = (childrenByParent.get(parent.id) ?? []).slice();
-    children.sort(compareActive);
-    return { parent, children };
+    const leftover = children.filter((child) => child.isLeftover);
+    const named = children.filter((child) => !child.isLeftover);
+    named.sort(compareActive);
+    return { parent, children: [...named, ...leftover] };
   });
 }

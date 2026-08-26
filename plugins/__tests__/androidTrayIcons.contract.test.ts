@@ -64,7 +64,7 @@ describe('Android tray icon contract', () => {
     // Small = 24dp silhouette; large = 64dp full-colour app mark.
     expect(plugin).toMatch(/baselineDp,\s*\n?\s*24|,\s*24,\s*'/);
     expect(plugin).toContain('64');
-    expect(plugin).toContain("'1.4.0'");
+    expect(plugin).toContain("'1.5.0'");
   });
 
   it('generate + verify scripts require both drawables', () => {
@@ -77,6 +77,12 @@ describe('Android tray icon contract', () => {
     );
     expect(verify).toContain('notification_large_icon.png');
     expect(verify).toMatch(/rebuild \+ reinstall/i);
+    expect(verify).toContain('applicationIdSuffix');
+    expect(verify).toContain('${RELEASE_APPLICATION_ID}.sms');
+    expect(verify).toContain('WAKE_LOCK');
+    expect(read('plugins/smsLiveNativeSources.js')).toContain(
+      'applySmsLiveProguard',
+    );
   });
 
   it('source icon assets exist (white silhouette + full-colour mark)', () => {

@@ -32,6 +32,7 @@ import {
   AppHeader,
   HeaderIconButton,
 } from '@/ui/components/AppHeader';
+import { tabBarAccent } from '@/ui/components/tabBarPaint';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { useTabBarScrollPadding } from '@/ui/components/FloatingTabBar';
@@ -181,6 +182,7 @@ export default function TransactionsTabScreen() {
     <Screen edges={['top', 'left', 'right']}>
       <AppHeader
         title="Global Transactions"
+        titleColor={tabBarAccent('transactions')}
         right={
           <>
             <HeaderIconButton

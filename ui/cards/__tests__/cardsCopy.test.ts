@@ -1,9 +1,16 @@
 import {
+  CYCLE_PAYMENT_PENDING_LABEL,
   inNextDaysLabel,
   lastDueDatePillLabel,
   lastStatementDaysLabel,
   pastDaysLabel,
 } from '../cardsCopy';
+
+describe('cycle status chips', () => {
+  it('shortens unpaid to Pymt pending so the period fits one line', () => {
+    expect(CYCLE_PAYMENT_PENDING_LABEL).toBe('Pymt pending');
+  });
+});
 
 describe('inNextDaysLabel', () => {
   it('uses today / tomorrow instead of in next 0/1 days', () => {

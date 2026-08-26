@@ -34,6 +34,8 @@ export type CardPaymentReminderRow = {
   pendingMinor: number;
   dueDateIso: string;
   urgencyLabel: string;
+  /** False when a bill tracker has no statement amount yet. */
+  amountKnown?: boolean;
 };
 
 function pluralDays(n: number): string {
@@ -211,16 +213,19 @@ export function buildCardPaymentReminderNotification(
   }
 
   for (const row of rows) {
-    const pending = formatMoneyMinor(
-      row.pendingMinor,
-      currencySymbol,
-      amountDisplayFormat,
-    ).text;
+    const pending =
+      row.amountKnown === false
+        ? 'amount not set'
+        : `${formatMoneyMinor(
+            row.pendingMinor,
+            currencySymbol,
+            amountDisplayFormat,
+          ).text} pending`;
     const dueDate = formatIsoForDisplay(row.dueDateIso, dateDisplayFormat, {
       withWeekday: false,
     });
     bodyParts.push(
-      `• ${row.name} — ${pending} pending · due ${dueDate} · ${row.urgencyLabel}`,
+      `• ${row.name} — ${pending} · due ${dueDate} · ${row.urgencyLabel}`,
     );
   }
 

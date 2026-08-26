@@ -11,6 +11,7 @@ import {
 import type { AmountDisplayFormat } from '@/domain/money';
 import { AmountCalculator } from '@/ui/components/AmountCalculator';
 import { AttachmentFullscreen } from '@/ui/attachments/AttachmentFullscreen';
+import { useAttachmentRename } from '@/ui/attachments/useAttachmentRename';
 import { noticeDialogTone } from '@/ui/components/noticeDialogTone';
 import { UnsavedChangesDialog } from '@/ui/components/UnsavedChangesDialog';
 import { WarningDialog } from '@/ui/components/WarningDialog';
@@ -31,6 +32,7 @@ type Props = {
   onDiscard: () => void;
   onCloseViewer: () => void;
   onDeleteAttachment: (id: string) => void;
+  onRenameAttachment: (id: string, filename: string) => void;
   onViewerError: (message: string) => void;
   onCalcConfirm: (next: string) => void;
   onCalcDiscard: () => void;
@@ -52,10 +54,15 @@ export function TransactionFormOverlays({
   onDiscard,
   onCloseViewer,
   onDeleteAttachment,
+  onRenameAttachment,
   onViewerError,
   onCalcConfirm,
   onCalcDiscard,
 }: Props) {
+  const { overlay: renameOverlay, openRename } = useAttachmentRename(
+    onRenameAttachment,
+  );
+
   return (
     <>
       <WarningDialog
@@ -99,8 +106,10 @@ export function TransactionFormOverlays({
         planTier="subscribed"
         onClose={onCloseViewer}
         onDelete={onDeleteAttachment}
+        onRename={openRename}
         onError={onViewerError}
       />
+      {renameOverlay}
 
       {/* Outside KeyboardAwareScroll — Fabric-safe Modal host. */}
       <AmountCalculator

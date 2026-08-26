@@ -16,6 +16,12 @@ export const TIME_WHEEL_HIDE_AFTER_ROWS = 2.5;
 /** Cap fling speed so Android velocity spikes cannot skip a full cycle. */
 export const TIME_WHEEL_MAX_VELOCITY = 6500;
 
+/**
+ * Finger-up speed that flips a 2-row wheel (AM/PM) to the other value.
+ * Below this, land on whichever row is closer.
+ */
+export const TIME_WHEEL_FINITE_FLIP_VELOCITY = 450;
+
 /** Hours / minutes loop; AM/PM (2 values) stays a short finite wheel. */
 export function shouldLoopTimeWheel(itemCount: number): boolean {
   'worklet';
@@ -46,6 +52,41 @@ export function snapWheelOffset(
   'worklet';
   if (rowHeight <= 0) return 0;
   return Math.round(offset / rowHeight) * rowHeight;
+}
+
+/** Last-item offset for a non-looping wheel (AM at 0, PM at one row). */
+export function finiteWheelMaxOffset(
+  itemCount: number,
+  rowHeight: number,
+): number {
+  'worklet';
+  if (itemCount <= 1 || rowHeight <= 0) return 0;
+  return (itemCount - 1) * rowHeight;
+}
+
+/**
+ * Where a finite wheel must land after a fling.
+ * Never past the first/last row — rubber-band decay on 2 items flies both
+ * labels out of the 5-row window so the column looks empty.
+ */
+export function finiteWheelSnapOffset(
+  offset: number,
+  velocity: number,
+  itemCount: number,
+  rowHeight: number,
+): number {
+  'worklet';
+  const max = finiteWheelMaxOffset(itemCount, rowHeight);
+  if (rowHeight <= 0) return 0;
+  let projected = offset;
+  if (itemCount <= 2) {
+    if (velocity > TIME_WHEEL_FINITE_FLIP_VELOCITY) projected = max;
+    else if (velocity < -TIME_WHEEL_FINITE_FLIP_VELOCITY) projected = 0;
+  }
+  const snapped = snapWheelOffset(projected, rowHeight);
+  if (snapped < 0) return 0;
+  if (snapped > max) return max;
+  return snapped;
 }
 
 export function clampWheelVelocity(velocity: number): number {

@@ -1,6 +1,6 @@
 /**
  * Backup & Restore hub — Settings → Data → Backup & Restore.
- * Data card (Excel Export and Import, Full Backup and Restore) + Attachments card (Backup / Restore / All).
+ * Data card: Excel, Full backup, and Attachments each open their own hub.
  */
 
 import { useRouter, type Href } from 'expo-router';
@@ -52,40 +52,14 @@ export default function BackupRestoreScreen() {
             detail="Create or restore .embackup — masters, prefs, transactions…"
             onPress={() => router.push('/settings/full-backup' as Href)}
           />
-        </SettingsGroup>
-
-        <SettingsGroup accent={accent} label="Attachments">
-          <SettingsRow
-            accent={accent}
-            icon="cloud-upload-outline"
-            title="Backup attachments"
-            value=""
-            detail="Export file bytes as .zip (Format: .zip)"
-            onPress={() =>
-              router.push('/settings/attachments-backup' as Href)
-            }
-          />
-          <SettingsDivider />
-          <SettingsRow
-            accent={accent}
-            icon="cloud-download-outline"
-            title="Restore attachments"
-            value=""
-            detail="Import .zip and rematch files by id"
-            onPress={() =>
-              router.push('/settings/attachments-restore' as Href)
-            }
-          />
           <SettingsDivider />
           <SettingsRow
             accent={accent}
             icon="images-outline"
-            title="All attachments"
+            title="Attachments"
             value=""
-            detail="Browse every file — count, size, sort"
-            onPress={() =>
-              router.push('/settings/attachments-all' as Href)
-            }
+            detail="Backup or restore file bytes · browse every file"
+            onPress={() => router.push('/settings/attachments' as Href)}
           />
         </SettingsGroup>
 

@@ -88,6 +88,13 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
+        name="budget"
+        options={{
+          title: 'Budget',
+          tabBarLabel: 'Budget',
+        }}
+      />
+      <Tabs.Screen
         name="cards"
         options={{
           title: 'Cards',

@@ -124,7 +124,15 @@ export default function RootLayout() {
             >
               <Stack.Screen name="index" />
               <Stack.Screen name="onboarding" />
-              <Stack.Screen name="(tabs)" />
+              <Stack.Screen
+                name="(tabs)"
+                options={{
+                  // App shell — native swipe / back-button menu popping this
+                  // screen desyncs JS (`(tabs)` dismissed natively).
+                  gestureEnabled: false,
+                  headerBackButtonMenuEnabled: false,
+                }}
+              />
               <Stack.Screen
                 name="settings"
                 options={{
@@ -223,12 +231,32 @@ export default function RootLayout() {
                 }}
               />
               <Stack.Screen
-                name="budget"
+                name="cards/trackers/[trackerId]/index"
                 options={{
-                  ...sheetScreenOptions,
+                  ...detailScreenOptions,
                   headerShown: false,
-                  title: 'Budget',
+                  title: 'Bill tracker',
                 }}
+              />
+              <Stack.Screen
+                name="cards/trackers/[trackerId]/cycle/[closeIso]"
+                options={{
+                  ...detailScreenOptions,
+                  headerShown: false,
+                  title: 'Statement',
+                }}
+              />
+              <Stack.Screen
+                name="cards/trackers/[trackerId]/notes/index"
+                options={{ ...detailScreenOptions, title: 'Notes' }}
+              />
+              <Stack.Screen
+                name="cards/trackers/[trackerId]/notes/read"
+                options={{ ...detailScreenOptions, title: 'Notes' }}
+              />
+              <Stack.Screen
+                name="cards/trackers/[trackerId]/notes/edit"
+                options={{ ...sheetScreenOptions, title: 'Edit notes' }}
               />
               <Stack.Screen
                 name="sms-inbox"

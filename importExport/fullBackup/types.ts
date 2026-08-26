@@ -30,6 +30,11 @@ export const BACKUP_TABLE_KEYS = [
   'sms_autofill_settings',
   'sms_autofill_observations',
   'budgets',
+  'bill_trackers',
+  'bill_tracker_cycles',
+  'bill_tracker_payments',
+  'bill_tracker_notes',
+  'bill_tracker_note_attachments',
 ] as const;
 
 export type BackupTableKey = (typeof BACKUP_TABLE_KEYS)[number];

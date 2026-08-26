@@ -49,7 +49,17 @@ import {
   formatLinkedTransactionIdsForExport,
   type ExportNameMaps,
 } from '../exportWorkbook';
+import { emptyMasterExportPayload } from '../exportMasters';
 import { EXPORT_HEADERS, joinExportList } from '../headers';
+import {
+  ACCOUNTS_HEADERS,
+  BILL_TRACKERS_HEADERS,
+  BUDGETS_HEADERS,
+  MASTER_SHEET_BILL_TRACKERS,
+  MASTER_SHEET_BUDGETS,
+  MASTER_SHEET_RECURRING,
+  RECURRING_HEADERS,
+} from '../masterHeaders';
 
 function baseTx(over: Partial<Transaction> = {}): Transaction {
   return {
@@ -241,7 +251,7 @@ describe('buildExportWorkbook', () => {
   it('writes Accounts sheet first when Include masters is on', () => {
     const wb = buildExportWorkbook([baseTx()], emptyMaps(), {
       includeMasters: true,
-      masters: {
+      masters: emptyMasterExportPayload({
         accounts: [
           {
             name: 'CC_AXIS ACE',
@@ -254,16 +264,11 @@ describe('buildExportWorkbook', () => {
             billingCycleDay: 15,
             paymentGracePeriodDays: 20,
             isArchived: false,
+            notes: 'IFSC in locker',
+            attachments: 'passbook.jpg',
           },
         ],
-        categories: [],
-        subcategories: [],
-        paymentModes: [],
-        tags: [],
-        payees: [],
-        cashbackRates: [],
-        accountWiseEmpty: [],
-      },
+      }),
     });
 
     const accounts = wb.getWorksheet('Accounts') as {
@@ -277,9 +282,122 @@ describe('buildExportWorkbook', () => {
     expect(accounts.getRow(2).getCell(2).value).toBe('Credit card');
     expect(accounts.getRow(2).getCell(5).value).toBe('2025-03-31');
     expect(accounts.getRow(2).getCell(10).value).toBe('No');
+    expect(accounts.getRow(1).getCell(11).value).toBe('Notes');
+    expect(accounts.getRow(1).getCell(12).value).toBe('Attachments');
+    expect(accounts.getRow(2).getCell(11).value).toBe('IFSC in locker');
+    expect(accounts.getRow(2).getCell(12).value).toBe('passbook.jpg');
+    expect(ACCOUNTS_HEADERS).toHaveLength(12);
 
     expect(wb.getWorksheet('Categories')).toBeDefined();
+    expect(wb.getWorksheet(MASTER_SHEET_BILL_TRACKERS)).toBeDefined();
+    expect(wb.getWorksheet(MASTER_SHEET_RECURRING)).toBeDefined();
+    expect(wb.getWorksheet(MASTER_SHEET_BUDGETS)).toBeDefined();
     expect(wb.getWorksheet('Transactions')).toBeDefined();
+  });
+
+  it('writes bill trackers, recurring, and budgets when Include masters is on', () => {
+    const wb = buildExportWorkbook([baseTx()], emptyMaps(), {
+      includeMasters: true,
+      masters: emptyMasterExportPayload({
+        billTrackers: [
+          {
+            name: 'Amex',
+            icon: '💳',
+            billingCycleDay: 15,
+            paymentGracePeriodDays: 20,
+            notes: 'CVV in locker',
+            attachments: 'bill.pdf',
+          },
+        ],
+        recurring: [
+          {
+            name: 'Rent',
+            isActive: true,
+            type: 'expense',
+            incomeAmountMinor: 0,
+            expenseAmountMinor: 15_000_00,
+            transferAmountMinor: 0,
+            outflowAccountName: 'Cash',
+            inflowAccountName: '',
+            categoryName: 'Housing',
+            subcategoryName: '',
+            paymentModeName: 'UPI',
+            tags: 'Home',
+            payeeName: 'Landlord',
+            remarks: '1st of month',
+            cashbackPercentBp: 0,
+            pattern: 'monthly_once',
+            weeklyWeekday: null,
+            weeklyDaysMask: null,
+            monthDay: 1,
+            annualMonth: null,
+            annualDay: null,
+            transactionTime: '09:00',
+            startDate: '2026-04-01',
+            endDate: null,
+            lastPostedDate: '2026-08-01',
+            nextDueDate: '2026-09-01',
+            skipDates: ['2026-05-01'],
+          },
+        ],
+        budgets: [
+          {
+            categoryName: 'Groceries',
+            subcategoryName: '',
+            role: 'Parent',
+            kind: 'Expense',
+            grain: 'month',
+            amountMinor: 15_000_00,
+            startIso: '2026-04-01',
+            endIso: null,
+          },
+          {
+            categoryName: 'Groceries',
+            subcategoryName: 'Fruit',
+            role: 'Sub-category',
+            kind: 'Expense',
+            grain: 'month',
+            amountMinor: 12_000_00,
+            startIso: '2026-04-01',
+            endIso: '2026-09-30',
+          },
+        ],
+      }),
+    });
+
+    const trackers = wb.getWorksheet(MASTER_SHEET_BILL_TRACKERS) as {
+      getRow: (n: number) => { getCell: (i: number) => { value: unknown } };
+    };
+    expect(BILL_TRACKERS_HEADERS[0]).toBe('Name');
+    expect(trackers.getRow(1).getCell(1).value).toBe('Name');
+    expect(trackers.getRow(2).getCell(1).value).toBe('Amex');
+    expect(trackers.getRow(2).getCell(5).value).toBe('CVV in locker');
+    expect(trackers.getRow(2).getCell(6).value).toBe('bill.pdf');
+
+    const recurring = wb.getWorksheet(MASTER_SHEET_RECURRING) as {
+      getRow: (n: number) => { getCell: (i: number) => { value: unknown } };
+    };
+    const recByHeader = (name: (typeof RECURRING_HEADERS)[number]) => {
+      const idx = RECURRING_HEADERS.indexOf(name);
+      return recurring.getRow(2).getCell(idx + 1).value;
+    };
+    expect(recByHeader('Name')).toBe('Rent');
+    expect(recByHeader('Active')).toBe('Yes');
+    expect(recByHeader('Pattern')).toBe('Monthly');
+    expect(recByHeader('Schedule')).toBe('Monthly on day 1');
+    expect(recByHeader('Skip Dates')).toBe('2026-05-01');
+    expect(recByHeader('Next Due Date')).toBe('2026-09-01');
+
+    const budgets = wb.getWorksheet(MASTER_SHEET_BUDGETS) as {
+      getRow: (n: number) => { getCell: (i: number) => { value: unknown } };
+    };
+    expect(BUDGETS_HEADERS).toContain('Role');
+    expect(budgets.getRow(2).getCell(1).value).toBe('Groceries');
+    expect(budgets.getRow(2).getCell(3).value).toBe('Parent');
+    expect(budgets.getRow(2).getCell(5).value).toBe('Month');
+    expect(budgets.getRow(3).getCell(2).value).toBe('Fruit');
+    expect(budgets.getRow(3).getCell(3).value).toBe('Sub-category');
+    expect(budgets.getRow(3).getCell(8).value).toBe('2026-09-30');
   });
 
   it('writes linked transaction ids on child and parent rows', () => {
@@ -316,5 +434,8 @@ describe('buildExportWorkbook', () => {
   it('omits Accounts when Include masters is off', () => {
     const wb = buildExportWorkbook([baseTx()], emptyMaps());
     expect(wb.getWorksheet('Accounts')).toBeUndefined();
+    expect(wb.getWorksheet(MASTER_SHEET_BILL_TRACKERS)).toBeUndefined();
+    expect(wb.getWorksheet(MASTER_SHEET_RECURRING)).toBeUndefined();
+    expect(wb.getWorksheet(MASTER_SHEET_BUDGETS)).toBeUndefined();
   });
 });

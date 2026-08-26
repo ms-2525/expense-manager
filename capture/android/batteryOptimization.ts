@@ -3,6 +3,8 @@ import Constants from 'expo-constants';
 import * as IntentLauncher from 'expo-intent-launcher';
 import { Linking, Platform } from 'react-native';
 
+import { resolveAndroidPackageName } from './androidPackage';
+
 /**
  * Soft ack — Android does not expose PowerManager.isIgnoringBatteryOptimizations
  * without a custom native module. After the user completes the system dialog /
@@ -11,7 +13,10 @@ import { Linking, Platform } from 'react-native';
 export const SMS_BATTERY_REVIEWED_KEY = 'em:sms_battery_unrestricted_reviewed';
 
 function androidPackageName(): string {
-  return Constants.expoConfig?.android?.package ?? 'com.expensemanager.app';
+  return resolveAndroidPackageName(
+    Constants.expoConfig?.android?.package,
+    __DEV__,
+  );
 }
 
 export async function checkBatteryUnrestrictedReviewed(): Promise<boolean> {

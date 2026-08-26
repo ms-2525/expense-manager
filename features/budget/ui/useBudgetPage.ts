@@ -3,12 +3,14 @@ import { useCallback, useMemo, useState } from 'react';
 import {
   DEFAULT_DATE_DISPLAY_FORMAT,
   DEFAULT_FY_START_MONTH,
+  todayIsoLocal,
   type DateDisplayFormat,
 } from '@/domain/dates';
 import {
   DEFAULT_AMOUNT_DISPLAY_FORMAT,
   type AmountDisplayFormat,
 } from '@/domain/money';
+import type { AnalysisLine } from '@/domain/analysis';
 import {
   getUserProfile,
   listAllSubcategories,
@@ -18,19 +20,43 @@ import {
   type Category,
   type Subcategory,
 } from '@/storage/local';
+import { masterOptionLabel } from '@/ui/components/transactionFormOptionLabels';
 import { useSoftRefreshLoading } from '@/ui/hooks/useSoftRefreshLoading';
 
 import {
   BUDGET_GRAINS,
+  budgetCategoryFlow,
+  budgetGrainCanStep,
+  budgetStepperBounds,
   buildBudgetBox,
+  clampBudgetGrainOffset,
+  countBudgetsByFlow,
   project,
+  sliceSubIdsForParent,
   sortCards,
+  type BudgetDateRange,
   type BudgetFlow,
   type BudgetGrain,
   type BudgetProjectInput,
-  type BudgetSortedGroup,
-  type BudgetSpendLine,
+  type BudgetProjection,
 } from '../domain';
+import {
+  leftoverOtherSubCount,
+  leftoverSliceLabel,
+} from './budgetFillCopy';
+import { buildBudgetFlowChips } from './budgetFlowChips';
+import { filterLinesForBudgetCard } from './budgetCardLines';
+import { budgetPeriodRangeCopy } from './budgetPeriodRange';
+import {
+  defaultCollapsedBudgetGrains,
+  openCollapsedBudgetGrain,
+  toggleCollapsedBudgetGrain,
+} from './budgetGrainCollapse';
+import {
+  budgetCardIcon,
+  type BudgetPaintCard,
+  type BudgetPaintGroup,
+} from './budgetPaint';
 import { budgetToneBucket } from './budgetTone';
 import {
   createBudget,
@@ -50,32 +76,28 @@ export type BudgetSectionView = {
   ok: number;
   warning: number;
   red: number;
-  groups: BudgetSortedGroup[];
+  canStepOlder: boolean;
+  canStepNewer: boolean;
+  groups: BudgetPaintGroup[];
 };
-
-function categoryFlow(cat: Category): BudgetFlow | null {
-  if (cat.kind === 'income') return 'income';
-  if (cat.kind === 'expense' && cat.isInvestment) return 'investment';
-  if (cat.kind === 'expense') return 'expense';
-  return null;
-}
 
 export function useBudgetPage(userId: string | null, enterReady: boolean) {
   const { loading, setLoading, beginSoftLoad, markSoftPainted } =
     useSoftRefreshLoading();
   const [error, setError] = useState<string | null>(null);
-  const [flow, setFlow] = useState<BudgetFlow>('expense');
+  const [flow, setFlowState] = useState<BudgetFlow>('expense');
   const [offsets, setOffsets] = useState<Record<BudgetGrain, number>>(() =>
     Object.fromEntries(BUDGET_GRAINS.map((g) => [g, 0])) as Record<
       BudgetGrain,
       number
     >,
   );
-  const [collapsed, setCollapsed] = useState<Set<BudgetGrain>>(new Set());
+  const [collapsedOverride, setCollapsedOverride] =
+    useState<Set<BudgetGrain> | null>(null);
   const [rows, setRows] = useState<BudgetRow[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [subcategories, setSubcategories] = useState<Subcategory[]>([]);
-  const [lines, setLines] = useState<BudgetSpendLine[]>([]);
+  const [lines, setLines] = useState<AnalysisLine[]>([]);
   const [fyStartMonth, setFyStartMonth] = useState(DEFAULT_FY_START_MONTH);
   const [currencySymbol, setCurrencySymbol] = useState('₹');
   const [amountFormat, setAmountFormat] = useState<AmountDisplayFormat>(
@@ -113,17 +135,24 @@ export function useBudgetPage(userId: string | null, enterReady: boolean) {
       setCategories(cats);
       setSubcategories(subs);
 
+      const todayIso = todayIsoLocal();
       const boxes = BUDGET_GRAINS.map((grain) =>
         buildBudgetBox(grain, fy, offsets[grain]),
       );
-      const startIso = boxes.reduce(
+      let startIso = boxes.reduce(
         (min, box) => (box.startIso < min ? box.startIso : min),
         boxes[0]!.startIso,
       );
-      const endIso = boxes.reduce(
+      let endIso = boxes.reduce(
         (max, box) => (box.endIso > max ? box.endIso : max),
         boxes[0]!.endIso,
       );
+      for (const row of budgetRows) {
+        if (row.startIso < startIso) startIso = row.startIso;
+        const rowEnd = row.endIso ?? todayIso;
+        if (rowEnd > endIso) endIso = rowEnd;
+      }
+      if (endIso > todayIso) endIso = todayIso;
       const analysisLines = await listAnalysisLines(db, userId, startIso, endIso);
       setLines(analysisLines);
       markSoftPainted('budget');
@@ -154,23 +183,27 @@ export function useBudgetPage(userId: string | null, enterReady: boolean) {
   }, [subcategories]);
 
   const sections: BudgetSectionView[] = useMemo(() => {
+    const rowById = new Map(rows.map((row) => [row.id, row]));
+    const todayIso = todayIsoLocal();
     return BUDGET_GRAINS.map((grain) => {
-      const box = buildBudgetBox(grain, fyStartMonth, offsets[grain]);
-      const definitions: BudgetProjectInput[] = [];
-      for (const row of rows) {
-        if (row.grain !== grain) continue;
-        const cat = catById.get(row.categoryId);
-        if (!cat) continue;
-        const rowFlow = categoryFlow(cat);
-        if (rowFlow !== flow) continue;
-        definitions.push({
-          ...row,
-          flow: rowFlow,
-          name: row.subcategoryId
-            ? (subById.get(row.subcategoryId)?.name ?? 'Sub-category')
-            : cat.name,
-        });
-      }
+      const definitions = projectInputsForGrain(
+        rows,
+        grain,
+        catById,
+        subById,
+        flow,
+      );
+      const bounds = budgetStepperBounds(
+        dateRangesForGrain(rows, grain, catById, flow),
+        todayIso,
+      );
+      const offset = clampBudgetGrainOffset({
+        grain,
+        fyStartMonth,
+        offset: offsets[grain],
+        bounds,
+      });
+      const box = buildBudgetBox(grain, fyStartMonth, offset);
       const projected = project({
         definitions,
         lines,
@@ -179,8 +212,38 @@ export function useBudgetPage(userId: string | null, enterReady: boolean) {
           startIso: box.startIso,
           endIso: box.endIso,
         },
+        todayIso: todayIsoLocal(),
       });
-      const groups = sortCards(projected);
+      const paint = (card: BudgetProjection): BudgetPaintCard => {
+        if (card.isLeftover) {
+          const sliced = sliceSubIdsForParent(
+            definitions,
+            card.parentBudgetId ?? '',
+          );
+          return {
+            ...card,
+            name: leftoverSliceLabel(
+              leftoverOtherSubCount(card.categoryId, sliced, subcategories),
+            ),
+            icon: null,
+          };
+        }
+        const row = rowById.get(card.id);
+        return {
+          ...card,
+          icon: budgetCardIcon({
+            subcategoryId: row?.subcategoryId,
+            categoryIcon: catById.get(card.categoryId)?.icon,
+            subcategoryIcon: row?.subcategoryId
+              ? subById.get(row.subcategoryId)?.icon
+              : undefined,
+          }),
+        };
+      };
+      const groups: BudgetPaintGroup[] = sortCards(projected).map((group) => ({
+        parent: paint(group.parent),
+        children: group.children.map(paint),
+      }));
       let ok = 0;
       let warning = 0;
       let red = 0;
@@ -194,38 +257,105 @@ export function useBudgetPage(userId: string | null, enterReady: boolean) {
           else red += 1;
         }
       }
+      const stepArgs = {
+        grain,
+        fyStartMonth,
+        offset,
+        bounds,
+      };
       return {
         grain,
         label: box.label,
-        range: box.range,
+        range: budgetPeriodRangeCopy(
+          box.startIso,
+          box.endIso,
+          dateFormat,
+          grain,
+        ),
         startIso: box.startIso,
         endIso: box.endIso,
         ok,
         warning,
         red,
+        canStepOlder: budgetGrainCanStep({ ...stepArgs, direction: 1 }),
+        canStepNewer: budgetGrainCanStep({ ...stepArgs, direction: -1 }),
         groups,
       };
     });
-  }, [rows, lines, catById, subById, flow, fyStartMonth, offsets]);
+  }, [
+    rows,
+    lines,
+    catById,
+    subById,
+    subcategories,
+    flow,
+    fyStartMonth,
+    offsets,
+    dateFormat,
+  ]);
+
+  const flowChips = useMemo(
+    () => buildBudgetFlowChips(countBudgetsByFlow(rows, catById)),
+    [rows, catById],
+  );
+
+  const collapsed = useMemo(
+    () => collapsedOverride ?? defaultCollapsedBudgetGrains(sections),
+    [collapsedOverride, sections],
+  );
+
+  function setFlow(next: BudgetFlow) {
+    setFlowState(next);
+    setCollapsedOverride(null);
+  }
 
   const categoryOptions = useMemo(
     () =>
       categories
-        .filter((cat) => categoryFlow(cat) === flow && !cat.isSystem)
-        .map((cat) => ({ value: cat.id, label: cat.name })),
+        .filter((cat) => budgetCategoryFlow(cat) === flow && !cat.isSystem)
+        .map((cat) => ({
+          value: cat.id,
+          label: masterOptionLabel(cat.icon, cat.name),
+        })),
     [categories, flow],
   );
 
   function stepGrain(grain: BudgetGrain, delta: number) {
-    setOffsets((prev) => ({ ...prev, [grain]: prev[grain] + delta }));
+    const bounds = budgetStepperBounds(
+      dateRangesForGrain(rows, grain, catById, flow),
+      todayIsoLocal(),
+    );
+    setOffsets((prev) => {
+      const current = clampBudgetGrainOffset({
+        grain,
+        fyStartMonth,
+        offset: prev[grain],
+        bounds,
+      });
+      const next = clampBudgetGrainOffset({
+        grain,
+        fyStartMonth,
+        offset: current + delta,
+        bounds,
+      });
+      return { ...prev, [grain]: next };
+    });
   }
 
   function toggleCollapsed(grain: BudgetGrain) {
-    setCollapsed((prev) => {
-      const next = new Set(prev);
-      if (next.has(grain)) next.delete(grain);
-      else next.add(grain);
-      return next;
+    setCollapsedOverride((prev) =>
+      toggleCollapsedBudgetGrain(
+        prev ?? defaultCollapsedBudgetGrains(sections),
+        grain,
+      ),
+    );
+  }
+
+  function ensureGrainOpen(grain: BudgetGrain) {
+    setCollapsedOverride((prev) => {
+      const current = prev ?? defaultCollapsedBudgetGrains(sections);
+      if (!current.has(grain)) return prev;
+      return openCollapsedBudgetGrain(current, grain);
     });
   }
 
@@ -244,16 +374,35 @@ export function useBudgetPage(userId: string | null, enterReady: boolean) {
     await reload();
   }
 
+  function linesForCard(card: BudgetPaintCard): AnalysisLine[] {
+    const definitions = projectInputsForGrain(
+      rows,
+      card.grain,
+      catById,
+      subById,
+      flow,
+    );
+    return filterLinesForBudgetCard({
+      card,
+      definitions,
+      lines,
+    });
+  }
+
   return {
     loading,
     error,
     flow,
     setFlow,
+    flowChips,
     sections,
     collapsed,
     toggleCollapsed,
+    ensureGrainOpen,
     stepGrain,
+    offsets,
     categoryOptions,
+    categories,
     rows,
     subcategories,
     fyStartMonth,
@@ -263,5 +412,48 @@ export function useBudgetPage(userId: string | null, enterReady: boolean) {
     reload,
     saveRow,
     removeRow,
+    linesForCard,
   };
+}
+
+function projectInputsForGrain(
+  rows: readonly BudgetRow[],
+  grain: BudgetGrain,
+  catById: ReadonlyMap<string, Category>,
+  subById: ReadonlyMap<string, Subcategory>,
+  flow: BudgetFlow,
+): BudgetProjectInput[] {
+  const definitions: BudgetProjectInput[] = [];
+  for (const row of rows) {
+    if (row.grain !== grain) continue;
+    const cat = catById.get(row.categoryId);
+    if (!cat) continue;
+    const rowFlow = budgetCategoryFlow(cat);
+    if (rowFlow !== flow) continue;
+    const sub = row.subcategoryId
+      ? subById.get(row.subcategoryId)
+      : undefined;
+    definitions.push({
+      ...row,
+      flow: rowFlow,
+      name: row.subcategoryId ? (sub?.name ?? 'Sub-category') : cat.name,
+    });
+  }
+  return definitions;
+}
+
+function dateRangesForGrain(
+  rows: readonly BudgetRow[],
+  grain: BudgetGrain,
+  catById: ReadonlyMap<string, Category>,
+  flow: BudgetFlow,
+): BudgetDateRange[] {
+  const ranges: BudgetDateRange[] = [];
+  for (const row of rows) {
+    if (row.grain !== grain) continue;
+    const cat = catById.get(row.categoryId);
+    if (!cat || budgetCategoryFlow(cat) !== flow) continue;
+    ranges.push({ startIso: row.startIso, endIso: row.endIso });
+  }
+  return ranges;
 }

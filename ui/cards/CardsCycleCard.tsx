@@ -24,6 +24,7 @@ import {
 
 import { CardsColumnStrip } from './CardsColumnStrip';
 import {
+  CYCLE_PAYMENT_PENDING_LABEL,
   dueInDaysLabel,
   formatCardDate,
   formatPeriodRangeLabel,
@@ -44,6 +45,19 @@ type CardsCycleCardProps = {
   amountDisplayFormat: AmountDisplayFormat;
   /** Open statement ledger (charges + payments for this cycle). */
   onPress?: () => void;
+  accessibilityLabel?: string;
+  /**
+   * Bill-tracker detail: hide CF / cycle charges / cashback / balance
+   * (those are ledger-only). Closed still shows Due · Paid · Pending.
+   */
+  hideLedgerExtras?: boolean;
+  /** Tracker blank statement — Due / Pending paint as an em dash. */
+  unspecifiedDue?: boolean;
+  /**
+   * Tracker closed cycle: green Toggle / Payment / Tog+Pay under the
+   * period line. Ledger cards omit this.
+   */
+  paidViaLabel?: string | null;
 };
 
 function plain(
@@ -59,7 +73,7 @@ function MoneyLine({
   value,
   strong,
   valueTone,
-  /** Thin rule above the amount only (layout-neutral trial). */
+  /** Hairline above the rupee only (Due / Paid on the cycle list). */
   amountRule,
 }: {
   label: string;
@@ -118,7 +132,7 @@ function statusPill(cycle: CreditCardCycleSnapshot): {
     return { label: 'Open cycle', tone: 'blue' };
   }
   if (cycle.color === 'red') {
-    return { label: 'Payment pending', tone: 'red' };
+    return { label: CYCLE_PAYMENT_PENDING_LABEL, tone: 'red' };
   }
   if (cycle.paidLate) {
     return { label: 'Late', tone: 'late' };
@@ -159,6 +173,10 @@ export function CardsCycleCard({
   dateDisplayFormat,
   amountDisplayFormat,
   onPress,
+  accessibilityLabel = 'View statement transactions',
+  hideLedgerExtras = false,
+  unspecifiedDue = false,
+  paidViaLabel,
 }: CardsCycleCardProps) {
   const hue = cycle.color;
   const pill = statusPill(cycle);
@@ -172,17 +190,43 @@ export function CardsCycleCard({
     cycle.color === 'green'
       ? cycle.fullyPaidDateIso ?? cycle.lastPaymentDateIso
       : cycle.lastPaymentDateIso;
+  const showLedgerExtras = !hideLedgerExtras;
+  const showMoneyBlock = showLedgerExtras || !cycle.isOpen;
+  const dueText = unspecifiedDue
+    ? '—'
+    : plain(cycle.dueMinor, currencySymbol, amountDisplayFormat);
+  const paidText =
+    cycle.paidMinor == null
+      ? '—'
+      : plain(cycle.paidMinor, currencySymbol, amountDisplayFormat);
+  const pendingText = unspecifiedDue
+    ? '—'
+    : plain(cycle.pendingMinor ?? 0, currencySymbol, amountDisplayFormat);
 
   const body = (
     <View style={[styles.card, CARD_SHELL[hue]]}>
       <View style={styles.titleRow}>
-        <Text style={styles.period} numberOfLines={2}>
-          {formatPeriodRangeLabel(
-            cycle.periodStartIso,
-            cycle.periodEndIso,
-            dateDisplayFormat,
-          )}
-        </Text>
+        <View style={styles.periodCol}>
+          <Text
+            style={styles.period}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.7}
+          >
+            {formatPeriodRangeLabel(
+              cycle.periodStartIso,
+              cycle.periodEndIso,
+              dateDisplayFormat,
+            )}
+          </Text>
+          {paidViaLabel ? (
+            <DaysPill
+              label={paidViaLabel}
+              tone="ok"
+              style={styles.viaUnderPeriod}
+            />
+          ) : null}
+        </View>
         <View style={[styles.chip, CHIP_SHELL[pill.tone]]}>
           <Text style={[styles.chipText, CHIP_LABEL[pill.tone]]}>
             {pill.label}
@@ -190,55 +234,65 @@ export function CardsCycleCard({
         </View>
       </View>
 
-      <View style={styles.moneyBlock}>
-        <MoneyLine
-          label="Carry-forward"
-          value={plain(cycle.cfMinor, currencySymbol, amountDisplayFormat)}
-        />
-        <MoneyLine
-          label={cycle.isOpen ? 'Current cycle' : 'Cycle charges'}
-          value={plain(cycle.activityMinor, currencySymbol, amountDisplayFormat)}
-        />
-        <MoneyLine
-          label="Due amount"
-          value={plain(cycle.dueMinor, currencySymbol, amountDisplayFormat)}
-          strong
-          amountRule
-        />
-        {cycle.isOpen ? (
+      {showMoneyBlock ? (
+        <View style={styles.moneyBlock}>
+          {showLedgerExtras ? (
+            <>
+              <MoneyLine
+                label="Carry-forward"
+                value={plain(cycle.cfMinor, currencySymbol, amountDisplayFormat)}
+              />
+              <MoneyLine
+                label={cycle.isOpen ? 'Current cycle' : 'Cycle charges'}
+                value={plain(
+                  cycle.activityMinor,
+                  currencySymbol,
+                  amountDisplayFormat,
+                )}
+              />
+            </>
+          ) : null}
           <MoneyLine
-            label="Balance position"
-            value={plain(
-              cycle.balancePositionMinor ?? cycle.dueMinor,
-              currencySymbol,
-              amountDisplayFormat,
-            )}
+            label="Due amount"
+            value={dueText}
             strong
+            amountRule
           />
-        ) : (
-          <>
-            <MoneyLine
-              label="Paid"
-              value={plain(
-                cycle.paidMinor ?? 0,
-                currencySymbol,
-                amountDisplayFormat,
-              )}
-              valueTone="pos"
-              amountRule
-            />
-            <MoneyLine
-              label="Pending"
-              value={plain(
-                cycle.pendingMinor ?? 0,
-                currencySymbol,
-                amountDisplayFormat,
-              )}
-              valueTone={(cycle.pendingMinor ?? 0) >= 100 ? 'neg' : 'pos'}
-            />
-          </>
-        )}
-      </View>
+          {cycle.isOpen ? (
+            showLedgerExtras ? (
+              <MoneyLine
+                label="Balance position"
+                value={plain(
+                  cycle.balancePositionMinor ?? cycle.dueMinor,
+                  currencySymbol,
+                  amountDisplayFormat,
+                )}
+                strong
+              />
+            ) : null
+          ) : (
+            <>
+              <MoneyLine
+                label="Paid"
+                value={paidText}
+                valueTone={cycle.paidMinor == null ? undefined : 'pos'}
+                amountRule
+              />
+              <MoneyLine
+                label="Pending"
+                value={pendingText}
+                valueTone={
+                  unspecifiedDue
+                    ? undefined
+                    : (cycle.pendingMinor ?? 0) >= 100
+                      ? 'neg'
+                      : 'pos'
+                }
+              />
+            </>
+          )}
+        </View>
+      ) : null}
 
       <View style={styles.boxes}>
         <View style={[styles.box, BOX_SHELL[hue]]}>
@@ -306,12 +360,14 @@ export function CardsCycleCard({
           )}
         </View>
 
-        <View style={[styles.box, BOX_SHELL[hue], styles.centerCol]}>
-          <Text style={styles.dateLab}>Cashback (net)</Text>
-          <Text style={styles.cashVal}>
-            {plain(cycle.cashbackMinor, currencySymbol, amountDisplayFormat)}
-          </Text>
-        </View>
+        {showLedgerExtras ? (
+          <View style={[styles.box, BOX_SHELL[hue], styles.centerCol]}>
+            <Text style={styles.dateLab}>Cashback (net)</Text>
+            <Text style={styles.cashVal}>
+              {plain(cycle.cashbackMinor, currencySymbol, amountDisplayFormat)}
+            </Text>
+          </View>
+        ) : null}
       </View>
     </View>
   );
@@ -321,7 +377,7 @@ export function CardsCycleCard({
       <AppPressable
         onPress={onPress}
         accessibilityRole="button"
-        accessibilityLabel="View statement transactions"
+        accessibilityLabel={accessibilityLabel}
       >
         {body}
       </AppPressable>
@@ -344,13 +400,21 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: space[8],
   },
-  period: {
+  periodCol: {
     flex: 1,
+    minWidth: 0,
+    gap: space[4],
+  },
+  period: {
     fontFamily: fonts.bold,
     fontSize: fontSize.lg,
     color: colors.textPrimary,
   },
+  viaUnderPeriod: {
+    marginTop: 0,
+  },
   chip: {
+    flexShrink: 0,
     paddingHorizontal: space[10],
     paddingVertical: space[4],
     borderRadius: radii.pill,
@@ -379,7 +443,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
   },
   /**
-   * Trial: hairline above amount only (CF+charges → due; due → paid/pending).
+   * Above Due amount and Paid rupees only (CF+charges → due; due → paid).
    * Absolutely positioned so rows do not reflow.
    */
   amountRule: {
@@ -387,8 +451,8 @@ const styles = StyleSheet.create({
     right: 0,
     top: -(space[4] / 2 + 0.5),
     width: 88,
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: 'rgba(255, 255, 255, 0.35)',
+    height: 1,
+    backgroundColor: colors.fieldBorder,
   },
   moneyVal: {
     fontFamily: fonts.semibold,

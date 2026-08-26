@@ -5,6 +5,7 @@
 
 import * as DocumentPicker from 'expo-document-picker';
 
+import { listAllBillTrackerNoteAttachments } from '@/features/billTracker';
 import {
   attachmentBytesExist,
   listAllAccountNoteAttachments,
@@ -13,11 +14,20 @@ import {
   relativeStorageKey,
 } from '@/storage/local';
 
+import { attachmentsZipNoMatchMessage } from './attachmentsZipRestoreCopy';
 import {
   importAttachmentsZip,
   planAttachmentsZipImport,
+  type AttachmentZipMatchRecord,
   type AttachmentsZipImportResult,
 } from './importZip';
+
+/** Android often stores shared zips as octet-stream / x-zip-compressed. */
+const ATTACHMENTS_ZIP_PICKER_TYPES = [
+  'application/zip',
+  'application/x-zip-compressed',
+  'application/octet-stream',
+];
 
 export type PickAndImportAttachmentsResult =
   | { status: 'cancelled' }
@@ -38,7 +48,7 @@ export async function pickAndImportAttachmentsZip(
   options: PickAndImportAttachmentsOptions,
 ): Promise<PickAndImportAttachmentsResult> {
   const picked = await DocumentPicker.getDocumentAsync({
-    type: 'application/zip',
+    type: [...ATTACHMENTS_ZIP_PICKER_TYPES],
     copyToCacheDirectory: true,
     multiple: false,
   });
@@ -47,19 +57,28 @@ export async function pickAndImportAttachmentsZip(
   }
 
   const db = await openAppDatabase();
-  const [txnExisting, noteExisting] = await Promise.all([
+  const [txnExisting, noteExisting, trackerNoteExisting] = await Promise.all([
     listAllAttachments(db, userId),
     listAllAccountNoteAttachments(db, userId),
+    listAllBillTrackerNoteAttachments(db, userId),
   ]);
-  const existingIds = new Set([
-    ...txnExisting.map((r) => r.id),
-    ...noteExisting.map((r) => r.id),
-  ]);
+  const existingRecords: AttachmentZipMatchRecord[] = [
+    ...txnExisting,
+    ...noteExisting,
+    ...trackerNoteExisting,
+  ].map((r) => ({
+    id: r.id,
+    originalFilename: r.originalFilename,
+    byteSize: r.byteSize,
+  }));
   const zipUri = picked.assets[0].uri;
-  const plan = await planAttachmentsZipImport(zipUri, existingIds);
+  const plan = await planAttachmentsZipImport(zipUri, existingRecords);
   if (plan.outcome === 'reject_all') {
     throw new Error(
-      'No matching attachment records found. Nothing was restored.',
+      attachmentsZipNoMatchMessage({
+        zipFileCount: plan.zipFileCount,
+        recordCount: existingRecords.length,
+      }),
     );
   }
 
@@ -77,6 +96,6 @@ export async function pickAndImportAttachmentsZip(
     if (!ok) return { status: 'cancelled' };
   }
 
-  const result = await importAttachmentsZip(zipUri, existingIds);
+  const result = await importAttachmentsZip(zipUri, existingRecords);
   return { status: 'imported', ...result };
 }

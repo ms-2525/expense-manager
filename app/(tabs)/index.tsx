@@ -21,6 +21,7 @@ import {
   AppHeader,
   HeaderIconButton,
 } from '@/ui/components/AppHeader';
+import { tabBarAccent } from '@/ui/components/tabBarPaint';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { useTabBarScrollPadding } from '@/ui/components/FloatingTabBar';
@@ -145,6 +146,7 @@ export default function HomeScreen() {
     <Screen edges={['top', 'left', 'right']}>
       <AppHeader
         title="Overview"
+        titleColor={tabBarAccent('index')}
         right={
           <>
             {Platform.OS === 'android' ? (

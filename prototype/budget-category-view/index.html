@@ -1,0 +1,968 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PROTOTYPE — Budget category view</title>
+  <!--
+    Three variants of a category-first Budget page, plus a header ring
+    left of + that flips Category ↔ Time.
+    Switch with ?variant=A|B|C and ?view=category|time.
+    THROWAWAY — do not ship. Tokens mirrored from ui/theme/tokens.ts.
+  -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #000814;
+      --elev: #041028;
+      --surface: #0a1f3d;
+      --surface-alt: #081b36;
+      --surface-hi: #0f2a52;
+      --stroke: rgba(255,255,255,0.07);
+      --stroke-strong: rgba(255,255,255,0.12);
+      --field: rgba(255,255,255,0.26);
+      --text: #f0f4fa;
+      --soft: #c5d0e0;
+      --muted: #7f8ba4;
+      --secondary: #6d82a0;
+      --primary: #1c6cff;
+      --primary-soft: rgba(28,108,255,0.18);
+      --primary-border: rgba(28,108,255,0.45);
+      --pos: #3dde7a;
+      --neg: #ff7a8a;
+      --orange: #f68002;
+      --orange-soft: rgba(246,128,2,0.16);
+      --warn-label: #c9ad55;
+      --warn-border: rgba(200,160,50,0.36);
+      --warn-bg: rgba(160,120,30,0.22);
+      --success-border: rgba(61,180,110,0.38);
+      --success-bg: rgba(26,120,70,0.28);
+      --danger-border: rgba(220,100,115,0.36);
+      --danger-bg: rgba(160,50,65,0.26);
+      --accent-red: #ff4433;
+      --budget: #00cc4b;
+      --card-a: rgba(20,52,95,0.98);
+      --card-b: rgba(8,27,54,1);
+      --card-border: rgba(77,163,255,0.38);
+      --system-a: rgba(72,82,100,0.42);
+      --system-b: rgba(36,44,58,0.88);
+      --system-border: rgba(127,139,164,0.42);
+      --font: "Manrope", system-ui, sans-serif;
+      --phone-w: 360px;
+      --radius-card: 18px;
+      --radius-md: 14px;
+      --radius-sm: 12px;
+      --radius-pill: 9999px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font);
+      background: linear-gradient(180deg, #041028 0%, #000814 28%, #00050d 100%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 18px 14px 120px;
+      -webkit-font-smoothing: antialiased;
+    }
+    .page { max-width: 1080px; margin: 0 auto; }
+    .banner {
+      padding: 10px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,51,170,0.28);
+      background: rgba(255,51,170,0.10);
+      color: #ffb3dd;
+      font-size: 12.5px;
+      line-height: 1.5;
+      margin-bottom: 14px;
+    }
+    .banner strong { color: #ff33aa; }
+    h1 { font-size: 22px; font-weight: 800; letter-spacing: -0.03em; }
+    .lede { color: var(--muted); font-size: 13.5px; line-height: 1.55; margin: 8px 0 14px; max-width: 78ch; }
+    .stage { display: flex; flex-wrap: wrap; gap: 22px; align-items: flex-start; }
+    .aside { flex: 1; min-width: 280px; max-width: 440px; }
+    .verdict {
+      border: 1px solid var(--stroke-strong);
+      background: rgba(10,31,61,0.75);
+      border-radius: 16px;
+      padding: 14px 16px;
+    }
+    .verdict h2 { font-size: 16px; font-weight: 800; letter-spacing: -0.02em; }
+    .tag {
+      display: inline-block;
+      margin: 8px 6px 0 0;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .tag.ok { background: rgba(61,222,122,0.14); color: var(--pos); }
+    .tag.info { background: var(--primary-soft); color: #9ec1ff; }
+    .tag.tight { background: rgba(246,128,2,0.16); color: #ffd8a8; }
+    .verdict p { color: var(--soft); font-size: 13px; line-height: 1.55; margin-top: 10px; }
+    .verdict ul { margin: 10px 0 0 18px; color: var(--soft); font-size: 13px; line-height: 1.5; }
+    .verdict li { margin-top: 4px; }
+    .state {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: #00050d;
+      border: 1px solid var(--stroke);
+      font: 600 11px/1.45 ui-monospace, "Cascadia Code", monospace;
+      color: var(--muted);
+      white-space: pre-wrap;
+    }
+    .state b { color: var(--text); }
+
+    .phone {
+      width: var(--phone-w);
+      height: 760px;
+      background: var(--bg);
+      border: 1px solid var(--stroke-strong);
+      border-radius: 32px;
+      overflow: hidden;
+      box-shadow: 0 24px 70px rgba(0,0,0,0.5);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      flex-shrink: 0;
+    }
+    .status {
+      height: 26px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 18px 0;
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 600;
+      background: linear-gradient(180deg, var(--elev), transparent);
+    }
+    .header {
+      padding: 6px 12px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .eyebrow { font-size: 13px; color: var(--secondary); font-weight: 600; }
+    .title-row { display: flex; align-items: center; gap: 5px; min-height: 40px; }
+    .title { font-size: 22px; font-weight: 800; flex: 1; letter-spacing: -0.03em; color: var(--budget); }
+    .rings { display: flex; gap: 8px; align-items: center; flex-shrink: 0; }
+    .ring {
+      width: 40px; height: 40px; border-radius: 999px;
+      border: 0;
+      background: transparent;
+      color: var(--text);
+      display: grid; place-items: center;
+      cursor: pointer;
+      padding: 0;
+      position: relative;
+    }
+    .ring .face {
+      width: 40px; height: 40px; border-radius: 999px;
+      border: 1.5px solid var(--field);
+      display: grid; place-items: center;
+    }
+    .ring.on .face {
+      border-color: var(--primary-border);
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+    .ring svg { width: 22px; height: 22px; }
+
+    .chips {
+      display: flex;
+      gap: 8px;
+      padding: 0 12px 10px;
+    }
+    .flow {
+      border: 1.5px solid var(--field);
+      background: transparent;
+      color: var(--soft);
+      border-radius: var(--radius-pill);
+      padding: 6px 12px;
+      font: 700 12px var(--font);
+      cursor: pointer;
+    }
+    .flow.on {
+      background: var(--primary-soft);
+      border-color: var(--primary-border);
+      color: #fff;
+    }
+
+    .body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 2px 12px 88px;
+      scrollbar-width: thin;
+      scrollbar-color: var(--stroke-strong) transparent;
+    }
+
+    /* Shared fill */
+    .fill-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .fill-name { font-size: 15px; font-weight: 700; letter-spacing: -0.02em; }
+    .fill-range { font-size: 11px; color: var(--muted); margin-top: 2px; font-weight: 600; }
+    .pct {
+      font-size: 13px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+    .bar {
+      height: 6px;
+      border-radius: 99px;
+      background: rgba(255,255,255,0.08);
+      margin-top: 8px;
+      overflow: hidden;
+    }
+    .bar > i { display: block; height: 100%; border-radius: 99px; max-width: 100%; }
+    .metrics {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--muted);
+    }
+    .tone-under { color: var(--pos); }
+    .tone-close { color: var(--warn-label); }
+    .tone-over { color: var(--neg); }
+    .tone-exceeded { color: var(--accent-red); }
+    .tone-muted { color: var(--muted); }
+    .bar-under { background: var(--pos); }
+    .bar-close { background: var(--warn-label); }
+    .bar-over { background: var(--neg); }
+    .bar-exceeded { background: var(--accent-red); }
+    .bar-muted { background: var(--muted); }
+
+    .card {
+      border: 1.5px solid var(--card-border);
+      background: linear-gradient(145deg, var(--card-a), var(--card-b));
+      border-radius: var(--radius-md);
+      padding: 11px 12px;
+    }
+    .card.inactive { opacity: 0.72; }
+    .card + .card { margin-top: 10px; }
+    .inner {
+      margin-top: 8px;
+      border: 1.5px solid var(--stroke-strong);
+      background: var(--surface);
+      border-radius: 12px;
+      padding: 9px 10px;
+    }
+    .inner.system {
+      background: linear-gradient(145deg, var(--system-a), var(--system-b));
+      border-color: var(--system-border);
+    }
+    .inner + .inner { margin-top: 6px; }
+    .menu {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      padding: 2px 0 2px 6px;
+      display: grid;
+      place-items: center;
+    }
+
+    /* A — category wells (inverted grain) */
+    .well {
+      border: 1px solid var(--stroke-strong);
+      border-radius: var(--radius-card);
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+    .well-head {
+      background: var(--surface-alt);
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+    }
+    .well-head .emo { font-size: 22px; line-height: 1; }
+    .well-head .nm { font-size: 15px; font-weight: 800; flex: 1; }
+    .well-head .meta { font-size: 11px; color: var(--muted); font-weight: 700; }
+    .counts { display: flex; gap: 4px; }
+    .count {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 999px;
+      border: 1px solid;
+    }
+    .count.ok { color: var(--pos); border-color: var(--success-border); background: var(--success-bg); }
+    .count.warn { color: var(--warn-label); border-color: var(--warn-border); background: var(--warn-bg); }
+    .count.red { color: var(--neg); border-color: var(--danger-border); background: var(--danger-bg); }
+    .well-body {
+      background: var(--elev);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .grain-pill {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--primary);
+      background: var(--primary-soft);
+      border: 1.5px solid var(--primary-border);
+      border-radius: var(--radius-pill);
+      padding: 2px 8px;
+      margin-bottom: 6px;
+    }
+
+    /* B — scan list */
+    .scan {
+      border: 1.5px solid var(--card-border);
+      background: linear-gradient(145deg, var(--card-a), var(--card-b));
+      border-radius: var(--radius-md);
+      margin-bottom: 8px;
+      overflow: hidden;
+    }
+    .scan-row {
+      width: 100%;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      padding: 11px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+    }
+    .scan-row .emo { font-size: 22px; width: 28px; text-align: center; }
+    .scan-row .nm { font-size: 15px; font-weight: 700; }
+    .scan-row .sub { font-size: 11px; color: var(--muted); font-weight: 600; margin-top: 1px; }
+    .scan-row .right { margin-left: auto; text-align: right; }
+    .scan-body {
+      padding: 0 10px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .scan-grain {
+      background: var(--elev);
+      border: 1px solid var(--stroke-strong);
+      border-radius: 12px;
+      padding: 9px 10px;
+    }
+
+    /* C — grain chips */
+    .board {
+      border: 1px solid var(--stroke-strong);
+      border-radius: var(--radius-card);
+      overflow: hidden;
+      margin-bottom: 12px;
+      background: var(--surface-alt);
+    }
+    .board-head {
+      padding: 10px 12px 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .board-head .emo { font-size: 22px; }
+    .board-head .nm { font-size: 15px; font-weight: 800; flex: 1; }
+    .grain-rail {
+      display: flex;
+      gap: 6px;
+      padding: 0 12px 10px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .grain-rail::-webkit-scrollbar { display: none; }
+    .gchip {
+      flex-shrink: 0;
+      border: 1.5px solid var(--field);
+      background: var(--surface);
+      color: var(--soft);
+      border-radius: var(--radius-pill);
+      padding: 5px 11px;
+      font: 700 11px var(--font);
+      cursor: pointer;
+    }
+    .gchip.on {
+      background: var(--primary-soft);
+      border-color: var(--primary-border);
+      color: #fff;
+    }
+    .gchip .dot {
+      display: inline-block;
+      width: 6px; height: 6px;
+      border-radius: 99px;
+      margin-right: 5px;
+      vertical-align: 1px;
+    }
+    .board-body { background: var(--elev); padding: 10px; }
+
+    /* Time view (shipped grouping, contrast only) */
+    .hint {
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 600;
+      padding: 0 2px 8px;
+      line-height: 1.4;
+    }
+
+    .tabbar {
+      position: absolute;
+      left: 0; right: 0; bottom: 0;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-evenly;
+      padding: 0 4px 12px;
+      pointer-events: none;
+    }
+    .pill {
+      pointer-events: auto;
+      border: 0;
+      background: transparent;
+      padding: 0;
+      color: #00cc4b;
+    }
+    .pill .rim {
+      padding: 1.5px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.28);
+      box-shadow: 0 5px 8px rgba(0,0,0,0.45);
+    }
+    .pill .face {
+      height: 48px;
+      width: 48px;
+      border-radius: 999px;
+      background: #0b0d12;
+      border: 1px solid rgba(255,255,255,0.22);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      color: inherit;
+    }
+    .pill.on { color: #fff; }
+    .pill.on .rim { background: rgba(255,255,255,0.4); }
+    .pill.on .face {
+      width: auto;
+      min-width: 48px;
+      padding: 0 16px;
+      background: #00cc4b;
+      border-color: rgba(255,255,255,0.45);
+    }
+    .pill .lab {
+      font: 800 13px/1 var(--font);
+      letter-spacing: 0.3px;
+      white-space: nowrap;
+    }
+
+    .switcher {
+      position: fixed;
+      left: 50%;
+      bottom: 18px;
+      transform: translateX(-50%);
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px 8px 8px;
+      border-radius: 999px;
+      background: #f0f4fa;
+      color: #000814;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.45);
+      font: 800 12px var(--font);
+    }
+    .switcher button {
+      width: 32px; height: 32px;
+      border-radius: 999px;
+      border: 0;
+      background: #041028;
+      color: #f0f4fa;
+      font: 800 14px var(--font);
+      cursor: pointer;
+    }
+    .switcher .lab { min-width: 168px; text-align: center; }
+    .switcher .k { color: #1c6cff; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="banner">
+      <strong>PROTOTYPE — throwaway.</strong>
+      Not the real Budget tab. Pick a letter; we rewrite from a spec. Do not paste this HTML into the app.
+    </div>
+    <h1>Budget · category view</h1>
+    <p class="lede">
+      Today the page is <strong>time first</strong> (Week, then Groceries / Fuel). A ring <strong>left of +</strong> flips to
+      <strong>category first</strong> (Groceries, then its Week / Month / Year). Three layouts — same data, different hierarchy.
+    </p>
+    <div class="stage">
+      <div id="phone" class="phone"></div>
+      <div class="aside">
+        <div class="verdict">
+          <h2>What to look at</h2>
+          <span class="tag info">Header lock</span>
+          <span class="tag ok">Tokens only</span>
+          <p>All three keep the view ring left of <strong>+</strong> (same 40px <code>HeaderIconButton</code>). Tap it to see today’s time grouping.</p>
+          <ul>
+            <li><strong>A — Category wells.</strong> Closest to now: Groceries is the outer well; inner cards are time buckets. Subs stay on the grain that owns them.</li>
+            <li><strong>B — Scan list.</strong> Fast roll-call of categories. Grains hide until you tap. Worst % is always visible.</li>
+            <li><strong>C — One grain at a time.</strong> Chips pick Day / Week / Month inside the category. Less scrolling; you never see two grains of Groceries at once.</li>
+          </ul>
+          <p>Reply with a letter, or mix (“A’s wells, B’s worst % on the header”).</p>
+        </div>
+        <div class="state" id="state"></div>
+      </div>
+    </div>
+  </div>
+  <div class="switcher" id="switcher"></div>
+
+<script>
+const VARIANTS = [
+  { key: "A", name: "Category wells" },
+  { key: "B", name: "Scan list" },
+  { key: "C", name: "One grain at a time" },
+];
+const GRAIN_ORDER = ["day", "week", "month", "quarter", "half", "year"];
+
+const CATS = [
+  {
+    id: "groceries",
+    emoji: "🛒",
+    name: "Groceries",
+    grains: [
+      {
+        grain: "week",
+        label: "Week",
+        range: "25–31 Aug",
+        fill: 400000, box: 500000,
+        children: [
+          { name: "Fruit", fill: 180000, box: 200000 },
+          { name: "All other sub-categories (4)", fill: 220000, box: 300000, leftover: true },
+        ],
+      },
+      {
+        grain: "month",
+        label: "Month",
+        range: "Aug 2026",
+        fill: 1500000, box: 2000000,
+        children: [
+          { name: "Fruit", fill: 800000, box: 1200000 },
+          { name: "All other sub-categories (4)", fill: 700000, box: 800000, leftover: true },
+        ],
+      },
+      {
+        grain: "year",
+        label: "Year",
+        range: "FY 2026–27",
+        fill: 18000000, box: 24000000,
+      },
+    ],
+  },
+  {
+    id: "fuel",
+    emoji: "⛽",
+    name: "Fuel",
+    grains: [
+      { grain: "week", label: "Week", range: "25–31 Aug", fill: 120000, box: 100000 },
+      { grain: "month", label: "Month", range: "Aug 2026", fill: 450000, box: 400000 },
+    ],
+  },
+  {
+    id: "dining",
+    emoji: "🍽️",
+    name: "Dining out",
+    grains: [
+      { grain: "day", label: "Day", range: "26 Aug · Wed", fill: 40000, box: 50000 },
+      { grain: "week", label: "Week", range: "25–31 Aug", fill: 220000, box: 300000 },
+    ],
+  },
+  {
+    id: "shopping",
+    emoji: "🛍️",
+    name: "Shopping",
+    grains: [
+      { grain: "month", label: "Month", range: "Aug 2026", fill: 800000, box: 800000 },
+    ],
+  },
+  {
+    id: "rent",
+    emoji: "🏠",
+    name: "Rent",
+    grains: [
+      { grain: "month", label: "Month", range: "Aug 2026", fill: 2500000, box: 2500000 },
+    ],
+  },
+  {
+    id: "electricity",
+    emoji: "💡",
+    name: "Electricity",
+    grains: [
+      { grain: "month", label: "Month", range: "Jul 2026", fill: 0, box: 300000, active: false },
+    ],
+  },
+];
+
+const ICO = {
+  plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14" stroke-linecap="round"/></svg>',
+  grid: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>',
+  calendar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4" stroke-linecap="round"/></svg>',
+  dots: '<svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg>',
+  chevron: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" width="16" height="16"><path d="M6 9l6 6 6-6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  wallet: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/><circle cx="16.5" cy="14.5" r="1.2" fill="currentColor"/></svg>',
+};
+
+function rupees(paise) {
+  const n = Math.round(paise / 100);
+  return "₹" + n.toLocaleString("en-IN");
+}
+function pct(g) {
+  if (!g.box) return 0;
+  return Math.round((g.fill / g.box) * 100);
+}
+function tone(g) {
+  if (g.active === false) return "muted";
+  const p = pct(g);
+  if (p > 100) return "exceeded";
+  if (p >= 90) return "over";
+  if (p >= 75) return "close";
+  return "under";
+}
+function worst(cat) {
+  const live = cat.grains.filter((g) => g.active !== false);
+  return live.sort((a, b) => pct(b) - pct(a))[0];
+}
+function counts(cat) {
+  let ok = 0, warning = 0, red = 0;
+  for (const g of cat.grains) {
+    const t = tone(g);
+    if (t === "under") ok += 1;
+    else if (t === "close") warning += 1;
+    else if (t === "over" || t === "exceeded") red += 1;
+  }
+  return { ok, warning, red };
+}
+
+const S = {
+  variant: "A",
+  view: "category",
+  flow: "expense",
+  expanded: { groceries: true },
+  selectedGrain: {},
+  collapsedWell: {},
+  tap: null,
+};
+
+function params() {
+  const u = new URL(location.href);
+  const v = (u.searchParams.get("variant") || "A").toUpperCase();
+  S.variant = VARIANTS.some((x) => x.key === v) ? v : "A";
+  const view = u.searchParams.get("view") || "category";
+  S.view = view === "time" ? "time" : "category";
+}
+function writeUrl() {
+  const u = new URL(location.href);
+  u.searchParams.set("variant", S.variant);
+  u.searchParams.set("view", S.view);
+  history.replaceState(null, "", u);
+}
+
+function fillBlock(g, title, opts = {}) {
+  const t = tone(g);
+  const p = pct(g);
+  const w = Math.min(100, p);
+  const range = opts.hideRange ? "" : `<div class="fill-range">${g.range || ""}</div>`;
+  const menu = opts.menu
+    ? `<button class="menu" type="button" aria-label="More">${ICO.dots}</button>`
+    : "";
+  return `
+    <div class="fill-head">
+      <div>
+        <div class="fill-name">${title}</div>
+        ${range}
+      </div>
+      <div style="display:flex;align-items:flex-start;gap:2px">
+        <div class="pct tone-${t}">${g.active === false ? "—" : p + "%"}</div>
+        ${menu}
+      </div>
+    </div>
+    <div class="bar"><i class="bar-${t}" style="width:${w}%"></i></div>
+    <div class="metrics">
+      <span>Spent ${rupees(g.fill)}</span>
+      <span>of ${rupees(g.box)}</span>
+    </div>
+  `;
+}
+
+function childrenHtml(g) {
+  if (!g.children || !g.children.length) return "";
+  return g.children.map((c) => `
+    <div class="inner${c.leftover ? " system" : ""}">
+      ${fillBlock(c, c.name, { hideRange: true })}
+    </div>
+  `).join("");
+}
+
+function grainCard(g, opts = {}) {
+  const inactive = g.active === false ? " inactive" : "";
+  const pill = opts.pill ? `<span class="grain-pill">${g.label}</span>` : "";
+  return `
+    <div class="card${inactive}" data-tap="${opts.tap || ""}">
+      ${pill}
+      ${fillBlock(g, opts.title || g.label, { menu: opts.menu, hideRange: opts.hideRange })}
+      ${childrenHtml(g)}
+    </div>
+  `;
+}
+
+function headerHtml() {
+  const catOn = S.view === "category";
+  return `
+    <div class="status"><span>9:41</span><span>●●●●</span></div>
+    <div class="header">
+      <div class="eyebrow">Where'd my money go</div>
+      <div class="title-row">
+        <div class="title">Budget</div>
+        <div class="rings">
+          <button class="ring${catOn ? " on" : ""}" data-act="toggle-view" aria-label="${catOn ? "Show time view" : "Show category view"}" title="${catOn ? "Time buckets" : "Categories"}">
+            <span class="face">${catOn ? ICO.grid : ICO.calendar}</span>
+          </button>
+          <button class="ring" data-act="add" aria-label="Add budget">
+            <span class="face">${ICO.plus}</span>
+          </button>
+        </div>
+      </div>
+    </div>
+    <div class="chips">
+      <button class="flow on">Expense</button>
+      <button class="flow">Income</button>
+      <button class="flow">Investment</button>
+    </div>
+  `;
+}
+
+function tabbarHtml() {
+  return `
+    <div class="tabbar">
+      <span class="pill"><span class="rim"><span class="face">${ICO.wallet}</span></span></span>
+      <span class="pill"><span class="rim"><span class="face">${ICO.wallet}</span></span></span>
+      <span class="pill"><span class="rim"><span class="face">${ICO.wallet}</span></span></span>
+      <span class="pill on"><span class="rim"><span class="face">${ICO.wallet}<span class="lab">Budget</span></span></span></span>
+      <span class="pill"><span class="rim"><span class="face">${ICO.wallet}</span></span></span>
+      <span class="pill"><span class="rim"><span class="face">${ICO.wallet}</span></span></span>
+    </div>
+  `;
+}
+
+function viewA() {
+  return CATS.map((cat) => {
+    const c = counts(cat);
+    const closed = S.collapsedWell[cat.id];
+    const badges = [
+      c.ok ? `<span class="count ok">${c.ok}</span>` : "",
+      c.warning ? `<span class="count warn">${c.warning}</span>` : "",
+      c.red ? `<span class="count red">${c.red}</span>` : "",
+    ].join("");
+    return `
+      <div class="well">
+        <button class="well-head" data-act="collapse" data-id="${cat.id}" type="button">
+          <span class="emo">${cat.emoji}</span>
+          <span class="nm">${cat.name}</span>
+          <span class="counts">${badges}</span>
+          <span class="meta">${cat.grains.length} box${cat.grains.length === 1 ? "" : "es"}</span>
+        </button>
+        ${closed ? "" : `<div class="well-body">${cat.grains.map((g) => grainCard(g, { pill: true, menu: true, tap: cat.id + ":" + g.grain })).join("")}</div>`}
+      </div>
+    `;
+  }).join("");
+}
+
+function viewB() {
+  return CATS.map((cat) => {
+    const w = worst(cat);
+    const open = S.expanded[cat.id];
+    const t = tone(w);
+    return `
+      <div class="scan">
+        <button class="scan-row" data-act="expand" data-id="${cat.id}" type="button">
+          <span class="emo">${cat.emoji}</span>
+          <span>
+            <div class="nm">${cat.name}</div>
+            <div class="sub">${cat.grains.length} time bucket${cat.grains.length === 1 ? "" : "s"}</div>
+          </span>
+          <span class="right">
+            <div class="pct tone-${t}">${pct(w)}%</div>
+            <div class="fill-range">${w.label}</div>
+          </span>
+        </button>
+        ${open ? `<div class="scan-body">${cat.grains.map((g) => `
+          <div class="scan-grain" data-tap="${cat.id}:${g.grain}">
+            ${fillBlock(g, g.label)}
+            ${childrenHtml(g)}
+          </div>
+        `).join("")}</div>` : ""}
+      </div>
+    `;
+  }).join("");
+}
+
+function viewC() {
+  return CATS.map((cat) => {
+    const sel = S.selectedGrain[cat.id] || cat.grains[0].grain;
+    const g = cat.grains.find((x) => x.grain === sel) || cat.grains[0];
+    const chips = cat.grains.map((x) => {
+      const t = tone(x);
+      return `<button class="gchip${x.grain === g.grain ? " on" : ""}" data-act="grain" data-id="${cat.id}" data-grain="${x.grain}" type="button">
+        <span class="dot bar-${t}"></span>${x.label}
+      </button>`;
+    }).join("");
+    return `
+      <div class="board">
+        <div class="board-head">
+          <span class="emo">${cat.emoji}</span>
+          <span class="nm">${cat.name}</span>
+          <button class="menu" type="button">${ICO.dots}</button>
+        </div>
+        <div class="grain-rail">${chips}</div>
+        <div class="board-body">
+          ${grainCard(g, { hideRange: false, menu: false, tap: cat.id + ":" + g.grain })}
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+function timeView() {
+  const map = {};
+  for (const cat of CATS) {
+    for (const g of cat.grains) {
+      (map[g.grain] ||= { grain: g.grain, label: g.label, range: g.range, cards: [] }).cards.push({ cat, g });
+    }
+  }
+  const sections = GRAIN_ORDER.filter((k) => map[k]).map((k) => map[k]);
+  return `<div class="hint">Time view — today’s grouping (contrast only). Tap the calendar ring to go back.</div>` +
+    sections.map((sec) => `
+      <div class="well">
+        <div class="well-head" style="cursor:default">
+          <span class="nm">${sec.label}</span>
+          <span class="meta" style="margin-left:auto">${sec.range}</span>
+        </div>
+        <div class="well-body">
+          ${sec.cards.map(({ cat, g }) => grainCard(g, { title: cat.emoji + "  " + cat.name, menu: true, tap: cat.id + ":" + g.grain })).join("")}
+        </div>
+      </div>
+    `).join("");
+}
+
+function bodyHtml() {
+  if (S.view === "time") return timeView();
+  if (S.variant === "B") return viewB();
+  if (S.variant === "C") return viewC();
+  return viewA();
+}
+
+function render() {
+  document.getElementById("phone").innerHTML =
+    headerHtml() + `<div class="body">${bodyHtml()}</div>` + tabbarHtml();
+
+  const v = VARIANTS.find((x) => x.key === S.variant);
+  document.getElementById("switcher").innerHTML = `
+    <button type="button" data-act="prev" aria-label="Previous">←</button>
+    <div class="lab"><span class="k">${v.key}</span> — ${v.name}</div>
+    <button type="button" data-act="next" aria-label="Next">→</button>
+  `;
+
+  document.getElementById("state").innerHTML =
+    `<b>state</b>\n` +
+    `variant: ${S.variant} (${v.name})\n` +
+    `view: ${S.view}\n` +
+    `headerLeft: ${S.view === "category" ? "grid (category on)" : "calendar (time on)"}\n` +
+    `expanded: ${Object.keys(S.expanded).filter((k) => S.expanded[k]).join(", ") || "—"}\n` +
+    `selectedGrain: ${JSON.stringify(S.selectedGrain)}\n` +
+    `lastTap: ${S.tap || "—"}`;
+}
+
+function cycle(dir) {
+  const i = VARIANTS.findIndex((x) => x.key === S.variant);
+  const n = (i + dir + VARIANTS.length) % VARIANTS.length;
+  S.variant = VARIANTS[n].key;
+  S.view = "category";
+  writeUrl();
+  render();
+}
+
+function onClick(e) {
+  const actEl = e.target.closest("[data-act]");
+  const tapEl = e.target.closest("[data-tap]");
+  if (actEl) {
+    const act = actEl.getAttribute("data-act");
+    if (act === "toggle-view") {
+      S.view = S.view === "category" ? "time" : "category";
+      writeUrl();
+      render();
+      return;
+    }
+    if (act === "add") {
+      S.tap = "add-budget";
+      render();
+      return;
+    }
+    if (act === "expand") {
+      const id = actEl.getAttribute("data-id");
+      S.expanded[id] = !S.expanded[id];
+      S.tap = "expand:" + id;
+      render();
+      return;
+    }
+    if (act === "collapse") {
+      const id = actEl.getAttribute("data-id");
+      S.collapsedWell[id] = !S.collapsedWell[id];
+      render();
+      return;
+    }
+    if (act === "grain") {
+      S.selectedGrain[actEl.getAttribute("data-id")] = actEl.getAttribute("data-grain");
+      render();
+      return;
+    }
+    if (act === "prev") { cycle(-1); return; }
+    if (act === "next") { cycle(1); return; }
+  }
+  if (tapEl) {
+    S.tap = tapEl.getAttribute("data-tap");
+    render();
+  }
+}
+
+function onKey(e) {
+  const tag = (e.target && e.target.tagName) || "";
+  if (tag === "INPUT" || tag === "TEXTAREA" || e.target.isContentEditable) return;
+  if (e.key === "ArrowLeft") { e.preventDefault(); cycle(-1); }
+  if (e.key === "ArrowRight") { e.preventDefault(); cycle(1); }
+  const k = e.key.toUpperCase();
+  if (VARIANTS.some((x) => x.key === k)) {
+    S.variant = k;
+    S.view = "category";
+    writeUrl();
+    render();
+  }
+}
+
+params();
+document.addEventListener("click", onClick);
+document.addEventListener("keydown", onKey);
+render();
+</script>
+</body>
+</html>

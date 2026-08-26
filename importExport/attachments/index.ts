@@ -18,7 +18,9 @@ export {
 } from './exportZip';
 export {
   importAttachmentsZip,
+  planAttachmentsZipFromBase64,
   planAttachmentsZipImport,
+  type AttachmentZipMatchRecord,
   type AttachmentsZipImportResult,
   type AttachmentsZipPlanResult,
 } from './importZip';

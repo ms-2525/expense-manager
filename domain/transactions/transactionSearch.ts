@@ -186,6 +186,53 @@ export function pruneSubcategoryIdsForCategories(
 }
 
 /**
+ * Parent category ids that have at least one selected subcategory.
+ * Those parents are narrowed to the picked children; other selected
+ * categories stay whole (A + B + B.1 → all of A, only B.1).
+ */
+export function categoryIdsNarrowedBySubcategories(
+  subcategoryIds: readonly string[],
+  subcategoryParentById: ReadonlyMap<string, string>,
+): string[] {
+  if (subcategoryIds.length === 0) return [];
+  const seen = new Set<string>();
+  const narrowed: string[] = [];
+  for (const sid of subcategoryIds) {
+    const parent = subcategoryParentById.get(sid);
+    if (parent == null || seen.has(parent)) continue;
+    seen.add(parent);
+    narrowed.push(parent);
+  }
+  return narrowed;
+}
+
+function subcategoryFilterMatches(
+  row: { categoryId: string | null; subcategoryId: string | null },
+  subcategoryIds: string[],
+  subcategoryParentById: ReadonlyMap<string, string>,
+): boolean {
+  if (subcategoryIds.length === 0) return true;
+
+  const rowSubOk =
+    row.subcategoryId != null && subcategoryIds.includes(row.subcategoryId);
+
+  // No parent map → keep a global AND so callers/tests without masters
+  // still filter by the selected subcategory ids.
+  if (subcategoryParentById.size === 0) {
+    return rowSubOk;
+  }
+
+  const narrowed = categoryIdsNarrowedBySubcategories(
+    subcategoryIds,
+    subcategoryParentById,
+  );
+  if (row.categoryId != null && narrowed.includes(row.categoryId)) {
+    return rowSubOk;
+  }
+  return true;
+}
+
+/**
  * Search box: notes (remarks) + display T-id only.
  * Shared A1 token match (continuous chunks, any order). Accepts `T-1042` or bare `1042`.
  * Each token may hit remarks or T-id (e.g. `42 milk` works across fields).
@@ -272,6 +319,8 @@ function tagsMatch(rowTagIds: string[], filterTagIds: string[]): boolean {
 /**
  * @param linkParticipantIds Ids that either have an outbound link or are a link target.
  * @param attachmentTxnIds Ids that have at least one file attachment row.
+ * @param subcategoryParentById Subcategory id → parent category id. When
+ *   provided, a subcategory pick narrows only that parent.
  */
 export function matchesTransactionSearch(
   row: TransactionSearchCandidate,
@@ -279,6 +328,7 @@ export function matchesTransactionSearch(
   filters: TransactionSearchFilters,
   linkParticipantIds: ReadonlySet<string> = new Set(),
   attachmentTxnIds: ReadonlySet<string> = new Set(),
+  subcategoryParentById: ReadonlyMap<string, string> = new Map(),
 ): boolean {
   if (!matchesTransactionNotesOrDisplayId(row, query)) return false;
 
@@ -299,14 +349,14 @@ export function matchesTransactionSearch(
 
   if (!accountMatches(row, filters.accountIds)) return false;
   if (!idInList(row.categoryId, filters.categoryIds)) return false;
-
-  if (filters.subcategoryIds.length > 0) {
-    if (
-      row.subcategoryId == null ||
-      !filters.subcategoryIds.includes(row.subcategoryId)
-    ) {
-      return false;
-    }
+  if (
+    !subcategoryFilterMatches(
+      row,
+      filters.subcategoryIds,
+      subcategoryParentById,
+    )
+  ) {
+    return false;
   }
 
   if (!idInList(row.payeeId, filters.payeeIds)) return false;

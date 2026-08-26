@@ -18,6 +18,7 @@ import {
 } from '@/ui/presentation';
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import { AppHeader } from '@/ui/components/AppHeader';
+import { tabBarAccent } from '@/ui/components/tabBarPaint';
 import { useTabBarScrollPadding } from '@/ui/components/FloatingTabBar';
 import { Screen } from '@/ui/components/Screen';
 import {
@@ -105,7 +106,11 @@ export default function SettingsScreen() {
   if (!snapshot) {
     return (
       <Screen edges={['top', 'left', 'right']}>
-        <AppHeader title="Settings" style={{ marginBottom: space[8] }} />
+        <AppHeader
+          title="Settings"
+          titleColor={tabBarAccent('settings')}
+          style={{ marginBottom: space[8] }}
+        />
         <View style={styles.centered}>
           <LoadingSpinner />
         </View>
@@ -122,7 +127,11 @@ export default function SettingsScreen() {
 
   return (
     <Screen edges={['top', 'left', 'right']}>
-      <AppHeader title="Settings" style={{ marginBottom: space[8] }} />
+      <AppHeader
+        title="Settings"
+        titleColor={tabBarAccent('settings')}
+        style={{ marginBottom: space[8] }}
+      />
 
       <ScrollView
         style={styles.flex}

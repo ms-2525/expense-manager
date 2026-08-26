@@ -1,7 +1,8 @@
 /**
- * Native Kotlin sources for background live SMS (SmsLiveReceiver + TaskService).
- * Written into gitignored android/ on every prebuild — keep templates here so
- * the Expo config plugin and verify/tests share one source of truth.
+ * Native Kotlin sources + ProGuard keep for background live SMS
+ * (SmsLiveReceiver + TaskService). Written into gitignored android/ on every
+ * prebuild — keep templates here so the Expo config plugin and verify/tests
+ * share one source of truth.
  */
 
 const fs = require('fs');
@@ -26,6 +27,38 @@ function writeSmsLiveNativeSources(projectRoot, androidPackage) {
     smsLiveTaskServiceSource(androidPackage),
     'utf8',
   );
+  writeSmsLiveProguard(projectRoot, androidPackage);
+}
+
+/**
+ * Keep rules for gitignored android/app/proguard-rules.pro.
+ * Hand-edits there do not survive prebuild.
+ */
+function applySmsLiveProguard(contents, androidPackage) {
+  const keepSms = `-keep class ${androidPackage}.sms.** { *; }`;
+  if (contents.includes(keepSms)) return contents;
+  const block = [
+    '',
+    '# Live SMS receiver + headless service (withAndroidSmsPermissions).',
+    keepSms,
+    '-keep class com.facebook.react.HeadlessJsTaskService { *; }',
+    '',
+  ].join('\n');
+  if (contents === '') return block.trimStart();
+  return contents.endsWith('\n') ? `${contents}${block.trimStart()}\n` : `${contents}\n${block.trimStart()}\n`;
+}
+
+function writeSmsLiveProguard(projectRoot, androidPackage) {
+  const proguardPath = path.join(
+    projectRoot,
+    'android/app/proguard-rules.pro',
+  );
+  if (!fs.existsSync(proguardPath)) return;
+  const next = applySmsLiveProguard(
+    fs.readFileSync(proguardPath, 'utf8'),
+    androidPackage,
+  );
+  fs.writeFileSync(proguardPath, next);
 }
 
 function smsLiveReceiverSource(androidPackage) {
@@ -155,4 +188,5 @@ module.exports = {
   writeSmsLiveNativeSources,
   smsLiveReceiverSource,
   smsLiveTaskServiceSource,
+  applySmsLiveProguard,
 };

@@ -1,6 +1,7 @@
 import * as FileSystem from 'expo-file-system/legacy';
 
 import {
+  applyAttachmentRename,
   canMutateAttachments,
   filePresence,
   validateAddAttachment,
@@ -119,9 +120,23 @@ function mapRow(row: AttachmentRow): TransactionAttachment {
   };
 }
 
+export const attachmentFilenameSchema = z.string().min(1);
+
+/** Compose + Zod at the write boundary. Throws the user-facing rename error. */
+export function parsedAttachmentFilename(
+  currentFilename: string,
+  nextName: string,
+): string {
+  const renamed = applyAttachmentRename(currentFilename, nextName);
+  if (!renamed.ok) {
+    throw new Error(renamed.message);
+  }
+  return attachmentFilenameSchema.parse(renamed.filename);
+}
+
 export const attachmentCreateInputSchema = z.object({
   transactionId: z.string().min(1),
-  originalFilename: z.string().min(1),
+  originalFilename: attachmentFilenameSchema,
   contentType: z.string().nullable(),
   byteSize: z.number().int().nonnegative(),
 });
@@ -241,6 +256,50 @@ export async function createAttachment(
   );
   invalidatePaintsForAttachmentChange(userId, accountIds);
   return created;
+}
+
+/**
+ * Label-only rename. Disk path stays `attachments/{id}`; extension is kept.
+ */
+export async function updateAttachmentOriginalFilename(
+  db: AppDatabase,
+  userId: string,
+  attachmentId: string,
+  nextName: string,
+): Promise<TransactionAttachment> {
+  const existing = await getAttachment(db, userId, attachmentId);
+  if (!existing) {
+    throw new Error('Attachment not found.');
+  }
+  const filename = parsedAttachmentFilename(
+    existing.originalFilename,
+    nextName,
+  );
+  if (filename === existing.originalFilename) {
+    return existing;
+  }
+
+  const now = nowIso();
+  await runDbWrite(async () => {
+    const result = await db.runAsync(
+      `UPDATE transaction_attachments
+       SET original_filename = ?, updated_at = ?
+       WHERE id = ? AND user_id = ?`,
+      filename,
+      now,
+      attachmentId,
+      userId,
+    );
+    if (result.changes === 0) {
+      throw new Error('Attachment not found.');
+    }
+  });
+
+  const updated = await getAttachment(db, userId, attachmentId);
+  if (!updated) {
+    throw new Error('Attachment was not saved. Please try again.');
+  }
+  return updated;
 }
 
 export async function deleteAttachment(

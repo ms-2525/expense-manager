@@ -1,0 +1,1238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PROTOTYPE — Main nav + Budget</title>
+  <!--
+    Ten variants of putting Budget in the main navigation.
+    Switch with ?variant=A..J and ?width=360|390|412.
+    THROWAWAY — do not ship. Tokens mirrored from ui/theme/tokens.ts.
+  -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #000814;
+      --elev: #041028;
+      --surface: #0a1f3d;
+      --surface-alt: #081b36;
+      --surface-hi: #0f2a52;
+      --stroke: rgba(255,255,255,0.07);
+      --stroke-strong: rgba(255,255,255,0.12);
+      --field: rgba(255,255,255,0.26);
+      --text: #f0f4fa;
+      --soft: #c5d0e0;
+      --muted: #7f8ba4;
+      --primary: #1c6cff;
+      --primary-soft: rgba(28,108,255,0.18);
+      --primary-border: rgba(28,108,255,0.45);
+      --pos: #3dde7a;
+      --neg: #ff7a8a;
+      --orange: #f68002;
+      --purple: #c084fc;
+      --pill-black: #0b0d12;
+      --rim: rgba(255,255,255,0.28);
+      --font: "Manrope", system-ui, sans-serif;
+      --phone-w: 360px;
+      --radius-card: 18px;
+      --radius-md: 14px;
+      --radius-pill: 9999px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font);
+      background: linear-gradient(180deg, #041028 0%, #000814 28%, #00050d 100%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 18px 14px 120px;
+      -webkit-font-smoothing: antialiased;
+    }
+    .page { max-width: 1080px; margin: 0 auto; }
+    .banner {
+      padding: 10px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,51,170,0.28);
+      background: rgba(255,51,170,0.10);
+      color: #ffb3dd;
+      font-size: 12.5px;
+      line-height: 1.5;
+      margin-bottom: 14px;
+    }
+    .banner strong { color: #ff33aa; }
+    h1 { font-size: 22px; font-weight: 800; letter-spacing: -0.03em; }
+    .lede { color: var(--muted); font-size: 13.5px; line-height: 1.55; margin: 8px 0 14px; max-width: 78ch; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
+    .ctrl-label { font-size: 11px; font-weight: 700; color: var(--muted); letter-spacing: 0.04em; text-transform: uppercase; margin-right: 4px; }
+    .chip {
+      border: 1.5px solid var(--stroke-strong);
+      background: var(--surface);
+      color: var(--soft);
+      border-radius: var(--radius-pill);
+      padding: 6px 11px;
+      font: 700 12px var(--font);
+      cursor: pointer;
+    }
+    .chip.on {
+      border-color: var(--primary-border);
+      background: var(--primary-soft);
+      color: #fff;
+    }
+    .chip.warn { border-color: rgba(246,128,2,0.45); color: #ffd8a8; }
+    .chip.star { border-color: rgba(61,222,122,0.35); }
+    .stage { display: flex; flex-wrap: wrap; gap: 22px; align-items: flex-start; }
+    .aside {
+      flex: 1;
+      min-width: 280px;
+      max-width: 420px;
+    }
+    .verdict {
+      border: 1px solid var(--stroke-strong);
+      background: rgba(10,31,61,0.75);
+      border-radius: 16px;
+      padding: 14px 16px;
+    }
+    .verdict h2 { font-size: 16px; font-weight: 800; letter-spacing: -0.02em; }
+    .tag {
+      display: inline-block;
+      margin: 8px 6px 0 0;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .tag.ok { background: rgba(61,222,122,0.14); color: var(--pos); }
+    .tag.tight { background: rgba(246,128,2,0.16); color: #ffd8a8; }
+    .tag.bad { background: rgba(255,122,138,0.14); color: var(--neg); }
+    .tag.info { background: var(--primary-soft); color: #9ec1ff; }
+    .verdict p { color: var(--soft); font-size: 13px; line-height: 1.55; margin-top: 10px; }
+    .verdict ul { margin: 10px 0 0 18px; color: var(--soft); font-size: 13px; line-height: 1.5; }
+    .state {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: #00050d;
+      border: 1px solid var(--stroke);
+      font: 600 11px/1.45 ui-monospace, "Cascadia Code", monospace;
+      color: var(--muted);
+      white-space: pre-wrap;
+    }
+    .state b { color: var(--text); }
+
+    .phone {
+      width: var(--phone-w);
+      height: 740px;
+      background: var(--bg);
+      border: 1px solid var(--stroke-strong);
+      border-radius: 32px;
+      overflow: hidden;
+      box-shadow: 0 24px 70px rgba(0,0,0,0.5);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      flex-shrink: 0;
+    }
+    .status {
+      height: 26px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 18px 0;
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 600;
+      background: linear-gradient(180deg, var(--elev), transparent);
+    }
+    .header {
+      padding: 6px 12px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .eyebrow { font-size: 10px; color: var(--muted); font-weight: 600; }
+    .title-row { display: flex; align-items: center; gap: 8px; min-height: 34px; }
+    .title { font-size: 17px; font-weight: 800; flex: 1; letter-spacing: -0.02em; }
+    .rings { display: flex; gap: 6px; align-items: center; }
+    .ring {
+      width: 34px; height: 34px; border-radius: 999px;
+      border: 1.5px solid var(--field);
+      background: transparent;
+      color: var(--text);
+      display: grid; place-items: center;
+      cursor: pointer;
+    }
+    .door {
+      border: 1.5px solid var(--primary);
+      background: var(--primary-soft);
+      color: var(--primary);
+      border-radius: var(--radius-pill);
+      padding: 6px 10px;
+      font: 600 12px var(--font);
+      cursor: pointer;
+    }
+
+    .top-rail {
+      display: flex;
+      gap: 6px;
+      padding: 0 12px 10px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .top-rail::-webkit-scrollbar { display: none; }
+    .rail-chip {
+      flex-shrink: 0;
+      border: 1.5px solid var(--field);
+      background: var(--surface);
+      color: var(--soft);
+      border-radius: var(--radius-pill);
+      padding: 7px 12px;
+      font: 700 12px var(--font);
+      cursor: pointer;
+    }
+    .rail-chip.on {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+
+    .body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 4px 12px 18px;
+      scrollbar-width: thin;
+      scrollbar-color: var(--stroke-strong) transparent;
+    }
+    .body.pad-pills { padding-bottom: 86px; }
+    .body.pad-dock { padding-bottom: 12px; }
+
+    .hero {
+      border: 1px solid var(--stroke);
+      background: var(--surface);
+      border-radius: var(--radius-card);
+      padding: 12px 14px;
+      margin-bottom: 10px;
+    }
+    .hero .k { font-size: 11px; color: var(--muted); font-weight: 600; }
+    .hero .v { font-size: 22px; font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .row-card {
+      border: 1px solid var(--stroke);
+      background: var(--surface-alt);
+      border-radius: 14px;
+      padding: 11px 12px;
+      margin-bottom: 8px;
+    }
+    .row-card .name { font-size: 14px; font-weight: 700; }
+    .row-card .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .row-card .amt { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .split { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+    .bar {
+      height: 6px; border-radius: 99px; background: rgba(255,255,255,0.08); margin-top: 8px; overflow: hidden;
+    }
+    .bar > i { display: block; height: 100%; border-radius: 99px; }
+    .chips { display: flex; gap: 6px; margin-bottom: 10px; }
+    .mini {
+      border: 1.5px solid var(--field);
+      background: transparent;
+      color: var(--soft);
+      border-radius: var(--radius-pill);
+      padding: 5px 10px;
+      font: 700 11px var(--font);
+    }
+    .mini.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .sec {
+      font-size: 10px; font-weight: 700; color: var(--muted);
+      letter-spacing: 0.06em; text-transform: uppercase;
+      margin: 12px 0 6px;
+    }
+    .tile-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .tile {
+      border: 1px solid var(--stroke-strong);
+      background: var(--surface);
+      border-radius: 16px;
+      padding: 14px 12px;
+      cursor: pointer;
+      text-align: left;
+      color: var(--text);
+      font-family: inherit;
+    }
+    .tile .ico { color: var(--primary); margin-bottom: 8px; }
+    .tile b { display: block; font-size: 14px; }
+    .tile span { display: block; font-size: 11px; color: var(--muted); margin-top: 3px; line-height: 1.35; }
+    .empty { color: var(--muted); font-size: 13px; padding: 20px 8px; text-align: center; line-height: 1.5; }
+    .pos { color: var(--pos); }
+    .neg { color: var(--neg); }
+
+    /* Floating pills (A, B, D, E, F) */
+    .nav-pills {
+      position: absolute;
+      left: 0; right: 0; bottom: 0;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-evenly;
+      padding: 0 4px 14px;
+      pointer-events: none;
+    }
+    .nav-pills > button { pointer-events: auto; }
+    .pill {
+      border: 0;
+      background: transparent;
+      padding: 0;
+      cursor: pointer;
+      color: var(--primary);
+    }
+    .pill .rim {
+      padding: 1.5px;
+      border-radius: 999px;
+      background: var(--rim);
+      box-shadow: 0 5px 8px rgba(0,0,0,0.45);
+    }
+    .pill .face {
+      height: 48px;
+      width: 48px;
+      border-radius: 999px;
+      background: var(--pill-black);
+      border: 1px solid rgba(255,255,255,0.22);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .pill.on { color: #fff; }
+    .pill.on .rim { background: rgba(255,255,255,0.4); }
+    .pill.on .face {
+      width: auto;
+      min-width: 48px;
+      padding: 0 16px;
+      background: var(--primary);
+      border-color: rgba(255,255,255,0.45);
+    }
+    .pill .lab {
+      font: 800 13px/1 var(--font);
+      letter-spacing: 0.3px;
+      white-space: nowrap;
+    }
+
+    /* Compact equal dock (C) */
+    .nav-dock {
+      display: flex;
+      background: #071224;
+      border-top: 1px solid var(--stroke-strong);
+      padding: 6px 2px 10px;
+    }
+    .dock-item {
+      flex: 1;
+      min-width: 0;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      padding: 4px 0;
+      font: 700 9px var(--font);
+    }
+    .dock-item.on { color: var(--primary); }
+    .dock-item span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    /* Center Add (G) */
+    .nav-fab {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-around;
+      padding: 0 8px 10px;
+      background: linear-gradient(180deg, transparent, #071224 36%);
+      border-top: 1px solid var(--stroke);
+    }
+    .fab-slot {
+      flex: 1;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      padding: 8px 0 4px;
+      font: 700 10px var(--font);
+    }
+    .fab-slot.on { color: var(--primary); }
+    .fab {
+      width: 56px; height: 56px;
+      margin-top: -18px;
+      border-radius: 999px;
+      border: 0;
+      background: var(--primary);
+      color: #fff;
+      box-shadow: 0 8px 20px rgba(28,108,255,0.45);
+      display: grid; place-items: center;
+      cursor: pointer;
+    }
+
+    /* Mini dock (H) */
+    .nav-mini {
+      display: flex;
+      gap: 10px;
+      padding: 10px 16px 14px;
+      background: #071224;
+      border-top: 1px solid var(--stroke-strong);
+    }
+    .mini-home, .mini-add {
+      border: 0;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .mini-home {
+      width: 52px; height: 48px;
+      border-radius: 16px;
+      background: var(--pill-black);
+      color: var(--primary);
+      border: 1px solid rgba(255,255,255,0.22);
+      display: grid; place-items: center;
+    }
+    .mini-home.on { background: var(--primary); color: #fff; }
+    .mini-add {
+      flex: 1;
+      height: 48px;
+      border-radius: 16px;
+      background: var(--primary);
+      color: #fff;
+      font: 800 14px var(--font);
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+
+    /* Thumb core (J) */
+    .nav-core {
+      display: flex;
+      gap: 8px;
+      padding: 8px 10px 14px;
+      align-items: stretch;
+    }
+    .core {
+      flex: 1;
+      height: 52px;
+      border: 0;
+      border-radius: 16px;
+      background: var(--pill-black);
+      color: var(--primary);
+      border: 1px solid rgba(255,255,255,0.22);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      font: 800 10px var(--font);
+    }
+    .core.on { background: var(--primary); color: #fff; }
+    .core-more {
+      width: 52px;
+      flex: 0 0 52px;
+      height: 52px;
+      border-radius: 16px;
+      border: 1.5px dashed var(--field);
+      background: transparent;
+      color: var(--soft);
+      cursor: pointer;
+      display: grid; place-items: center;
+    }
+
+    .sheet {
+      position: absolute;
+      inset: 0;
+      background: rgba(0,8,20,0.72);
+      display: flex;
+      align-items: flex-end;
+    }
+    .sheet-card {
+      width: 100%;
+      background: var(--surface);
+      border-top: 1px solid var(--stroke-strong);
+      border-radius: 22px 22px 0 0;
+      padding: 14px 14px 22px;
+    }
+    .grab {
+      width: 40px; height: 4px; border-radius: 99px;
+      background: var(--field); margin: 0 auto 12px;
+    }
+    .sheet-card h3 { font-size: 16px; font-weight: 800; margin-bottom: 10px; }
+    .sheet-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 8px;
+      border: 0;
+      border-bottom: 1px solid var(--stroke);
+      background: transparent;
+      color: var(--text);
+      font: 700 14px var(--font);
+      cursor: pointer;
+      text-align: left;
+    }
+    .sheet-row span { margin-left: auto; color: var(--muted); font-weight: 600; font-size: 12px; }
+
+    .home-ind {
+      position: absolute;
+      bottom: 4px; left: 50%;
+      transform: translateX(-50%);
+      width: 110px; height: 4px;
+      border-radius: 99px;
+      background: rgba(255,255,255,0.22);
+      pointer-events: none;
+    }
+
+    .switcher {
+      position: fixed;
+      left: 50%;
+      bottom: 18px;
+      transform: translateX(-50%);
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: 999px;
+      background: #f0f4fa;
+      color: #000814;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.45);
+      font: 700 12px var(--font);
+      user-select: none;
+    }
+    .switcher button {
+      border: 0; background: #041028; color: #f0f4fa;
+      width: 34px; height: 34px; border-radius: 999px; cursor: pointer; font-size: 16px;
+    }
+    .switcher .meta { text-align: center; min-width: 210px; }
+    .switcher .meta small { display: block; font-weight: 600; color: #5a6a82; margin-top: 2px; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="banner">
+      <strong>PROTOTYPE — not the app.</strong>
+      Ten ways to put Budget in the main navigation. Flip A–J on a 360dp phone before we touch the real tab bar.
+    </div>
+    <h1>Main navigation + Budget</h1>
+    <p class="lede">
+      Today the bottom bar is five expanding pills (Home · Transactions · Analysis · Cards · Settings).
+      Budget is the blue pill on Analysis — a second tap. You asked to make Budget a main destination,
+      and whether a sixth button will fit. These options include keeping a bar, swapping a tab,
+      and dropping the bar when a different pattern is stronger.
+    </p>
+
+    <div class="controls" id="letters">
+      <span class="ctrl-label">Option</span>
+    </div>
+    <div class="controls" id="widths">
+      <span class="ctrl-label">Phone width</span>
+    </div>
+
+    <div class="stage">
+      <div class="phone" id="phone" aria-label="Navigation prototype phone"></div>
+      <div class="aside">
+        <div class="verdict" id="verdict"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="switcher" id="switcher" role="toolbar" aria-label="Prototype variant switcher">
+    <button type="button" id="prevVar" aria-label="Previous variant">←</button>
+    <div class="meta">
+      <div id="varLabel">A — Today</div>
+      <small id="varHint">Current five pills</small>
+    </div>
+    <button type="button" id="nextVar" aria-label="Next variant">→</button>
+  </div>
+
+  <script>
+    /**
+     * PROTOTYPE — Main nav + Budget
+     * Question: How should Budget sit in the primary navigation without crowding a 360dp phone?
+     */
+    const ICONS = {
+      home: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 10v10h14V10"/></svg>',
+      list: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg>',
+      chart: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
+      card: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>',
+      gear: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>',
+      budget: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M9.5 9.5c.6-1 1.5-1.5 2.5-1.5 1.7 0 3 1 3 2.5S13.7 13 12 13s-3 .8-3 2.5 1.3 2.5 3 2.5c1 0 1.9-.5 2.5-1.5"/></svg>',
+      plus: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+      search: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3-3"/></svg>',
+      more: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/></svg>',
+      apps: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>',
+    };
+
+    const DEST = {
+      home: { title: 'Overview', icon: 'home' },
+      txns: { title: 'Transactions', icon: 'list' },
+      budget: { title: 'Budget', icon: 'budget' },
+      analysis: { title: 'Analysis', icon: 'chart' },
+      cards: { title: 'Cards', icon: 'card' },
+      settings: { title: 'Settings', icon: 'gear' },
+      add: { title: 'Add transaction', icon: 'plus' },
+    };
+
+    const VARIANTS = [
+      {
+        key: 'A',
+        name: 'Today',
+        hint: 'Five pills · Budget on Analysis',
+        kind: 'pills',
+        items: [
+          { id: 'home', label: 'Home' },
+          { id: 'txns', label: 'Transactions' },
+          { id: 'analysis', label: 'Analysis' },
+          { id: 'cards', label: 'Cards' },
+          { id: 'settings', label: 'Settings' },
+        ],
+        budgetInNav: false,
+        analysisWhere: 'Tab',
+        settingsWhere: 'Tab',
+        fit: { 360: 'ok', 390: 'ok', 412: 'ok' },
+        fitLabel: 'Comfortable',
+        tags: ['current', 'budget is 2 taps'],
+        blurb: 'What you have now. The bar has room. Budget is a header pill on Analysis — one extra tap after you are already there.',
+        bullets: [
+          'Keep if Budget is a weekly check, not a daily one.',
+          'Does not promote Budget to a main destination.',
+        ],
+      },
+      {
+        key: 'B',
+        name: 'Six pills',
+        hint: 'Same chrome + Budget',
+        kind: 'pills',
+        items: [
+          { id: 'home', label: 'Home' },
+          { id: 'txns', label: 'Transactions' },
+          { id: 'analysis', label: 'Analysis' },
+          { id: 'budget', label: 'Budget' },
+          { id: 'cards', label: 'Cards' },
+          { id: 'settings', label: 'Settings' },
+        ],
+        budgetInNav: true,
+        analysisWhere: 'Tab',
+        settingsWhere: 'Tab',
+        fit: { 360: 'bad', 390: 'tight', 412: 'tight' },
+        fitLabel: 'Will crowd',
+        tags: ['literal sixth button', 'not recommended'],
+        blurb: 'The naive add. Inactive pills are 48px circles; the selected one grows with the word. On a typical 360dp phone, six of these collide — especially when Transactions is selected.',
+        bullets: [
+          'Fits only if we shrink the pills and shorten labels — which is option C, not this.',
+          'Style guide already says: do not add a sixth tab without a product lock.',
+        ],
+      },
+      {
+        key: 'C',
+        name: 'Compact 6',
+        hint: 'Connected bar · tiny labels',
+        kind: 'dock',
+        items: [
+          { id: 'home', label: 'Home' },
+          { id: 'txns', label: 'Txns' },
+          { id: 'budget', label: 'Budget' },
+          { id: 'analysis', label: 'Stats' },
+          { id: 'cards', label: 'Cards' },
+          { id: 'settings', label: 'Set.' },
+        ],
+        budgetInNav: true,
+        analysisWhere: 'Tab (as Stats)',
+        settingsWhere: 'Tab (as Set.)',
+        fit: { 360: 'ok', 390: 'ok', 412: 'ok' },
+        fitLabel: 'Fits',
+        tags: ['6 destinations', 'loses floating pills'],
+        blurb: 'Classic Android navigation bar: equal-width, icon + 9px label always visible. Six items fit because nothing expands. You lose the distinctive floating-pill brand and “Transactions / Settings” become nicknames.',
+        bullets: [
+          'Best “keep all six” if you insist nothing leaves the bar.',
+          'Small labels are harder to read at a glance.',
+        ],
+      },
+      {
+        key: 'D',
+        name: 'Swap Analysis',
+        hint: 'Budget in the five · Analysis as a chip',
+        kind: 'pills',
+        star: true,
+        items: [
+          { id: 'home', label: 'Home' },
+          { id: 'txns', label: 'Transactions' },
+          { id: 'budget', label: 'Budget' },
+          { id: 'cards', label: 'Cards' },
+          { id: 'settings', label: 'Settings' },
+        ],
+        analysisChip: true,
+        budgetInNav: true,
+        analysisWhere: 'Header chip',
+        settingsWhere: 'Tab',
+        fit: { 360: 'ok', 390: 'ok', 412: 'ok' },
+        fitLabel: 'Comfortable',
+        tags: ['senior lean', 'daily vs occasional'],
+        blurb: 'Best practice for this app: five destinations max in a bottom bar. Budget is a daily check (like Home and Cards). Analysis is a weekly review — it can live as a header chip, the way Budget does today. The bar stays the same size.',
+        bullets: [
+          'Budget becomes one tap from anywhere.',
+          'Analysis is still one tap from Home or Budget.',
+          'No squeeze, no new chrome language.',
+        ],
+      },
+      {
+        key: 'E',
+        name: 'Four + gear',
+        hint: 'Settings leaves the bar',
+        kind: 'pills',
+        items: [
+          { id: 'home', label: 'Home' },
+          { id: 'txns', label: 'Transactions' },
+          { id: 'budget', label: 'Budget' },
+          { id: 'cards', label: 'Cards' },
+        ],
+        headerGear: true,
+        analysisChip: true,
+        budgetInNav: true,
+        analysisWhere: 'Header chip',
+        settingsWhere: 'Header gear',
+        fit: { 360: 'ok', 390: 'ok', 412: 'ok' },
+        fitLabel: 'Spacious',
+        tags: ['roomy pills', 'header gets busier'],
+        blurb: 'Four primary destinations in the bar. Settings is a gear in the header — very common in finance apps. The pills have more air. Home already has + and Search, so the header can feel crowded.',
+        bullets: [
+          'Use if Settings is occasional and Budget/Cards are daily.',
+          'Settings is still one tap, just from the top.',
+        ],
+      },
+      {
+        key: 'F',
+        name: 'Four + More',
+        hint: 'Overflow sheet for the rest',
+        kind: 'pills',
+        items: [
+          { id: 'home', label: 'Home' },
+          { id: 'txns', label: 'Transactions' },
+          { id: 'budget', label: 'Budget' },
+          { id: 'cards', label: 'Cards' },
+          { id: 'more', label: 'More', icon: 'apps', isMore: true },
+        ],
+        moreItems: [
+          { id: 'analysis', note: 'Reports' },
+          { id: 'settings', note: 'App' },
+          { id: 'recurring', note: 'Templates' },
+          { id: 'sms', note: 'Helper' },
+        ],
+        budgetInNav: true,
+        analysisWhere: 'More sheet',
+        settingsWhere: 'More sheet',
+        fit: { 360: 'ok', 390: 'ok', 412: 'ok' },
+        fitLabel: 'Comfortable',
+        tags: ['scales later', 'Settings is 2 taps'],
+        blurb: 'The pattern apps use when destinations grow: four daily things + More. Analysis, Settings, Recurring, and SMS Helper sit in a sheet. Future features do not force a seventh tab.',
+        bullets: [
+          'Good if you expect more hubs (trackers already live under Cards).',
+          'Settings becomes two taps — a real cost if you visit it often.',
+        ],
+      },
+      {
+        key: 'G',
+        name: 'Center Add',
+        hint: 'Thumb-centre capture',
+        kind: 'fab',
+        star: true,
+        items: [
+          { id: 'home', label: 'Home' },
+          { id: 'txns', label: 'Txns' },
+          { id: 'add', label: '', isFab: true },
+          { id: 'budget', label: 'Budget' },
+          { id: 'cards', label: 'Cards' },
+        ],
+        headerGear: true,
+        analysisChip: true,
+        budgetInNav: true,
+        analysisWhere: 'Header chip',
+        settingsWhere: 'Header gear',
+        fit: { 360: 'ok', 390: 'ok', 412: 'ok' },
+        fitLabel: 'Comfortable',
+        tags: ['senior lean for capture', 'Add is the centre'],
+        blurb: 'The most-used action in a money app is logging a transaction — not switching tabs. A raised + in the thumb centre is the pattern YNAB-class apps use. Budget sits in the bar. Analysis and Settings stay one tap from the header.',
+        bullets: [
+          'Pick this if adding spend should feel faster than it does today.',
+          'Header still has Search; + can move from the header into the bar.',
+        ],
+      },
+      {
+        key: 'H',
+        name: 'Home launcher',
+        hint: 'No tab bar · Home is the map',
+        kind: 'launcher',
+        items: [
+          { id: 'home', label: 'Home' },
+          { id: 'add', label: 'Add', isAdd: true },
+        ],
+        budgetInNav: false,
+        analysisWhere: 'Home tile',
+        settingsWhere: 'Home tile',
+        fit: { 360: 'ok', 390: 'ok', 412: 'ok' },
+        fitLabel: 'Most canvas',
+        tags: ['no bottom tabs', 'extra hop to bounce'],
+        blurb: 'Drop the persistent bar. Home becomes a launcher: Budget, Transactions, Analysis, Cards, Settings as tiles. A thin Home + Add dock stays in the thumb zone. Lists get the whole screen. Switching Budget → Transactions is Home first — extra hop.',
+        bullets: [
+          'Strong if your daily ritual is: open app → glance Home → pick one job.',
+          'Weak if you bounce Budget ↔ ledger all evening.',
+        ],
+      },
+      {
+        key: 'I',
+        name: 'Top rail',
+        hint: 'Destinations under the header',
+        kind: 'top',
+        items: [
+          { id: 'home', label: 'Home' },
+          { id: 'txns', label: 'Txns' },
+          { id: 'budget', label: 'Budget' },
+          { id: 'analysis', label: 'Stats' },
+          { id: 'cards', label: 'Cards' },
+        ],
+        headerGear: true,
+        budgetInNav: true,
+        analysisWhere: 'Top chip',
+        settingsWhere: 'Header gear',
+        fit: { 360: 'ok', 390: 'ok', 412: 'ok' },
+        fitLabel: 'Fits · thumb is worse',
+        tags: ['more list height', 'Android-unusual'],
+        blurb: 'No bottom bar — ~50px extra for lists. Destinations are chips under the title (you already use chips on Analysis and Cards). On a large Android, the thumb cannot reach the top rail without a shift. Better as sub-navigation than as the app’s spine.',
+        bullets: [
+          'Use for switching inside a section, not for the whole app.',
+          'Settings stays a gear so the rail is not six chips.',
+        ],
+      },
+      {
+        key: 'J',
+        name: 'Thumb core',
+        hint: 'Three large · rest in More',
+        kind: 'core',
+        items: [
+          { id: 'home', label: 'Home' },
+          { id: 'txns', label: 'Txns' },
+          { id: 'budget', label: 'Budget' },
+        ],
+        moreItems: [
+          { id: 'analysis', note: 'Reports' },
+          { id: 'cards', note: 'Due + trackers' },
+          { id: 'settings', note: 'App' },
+        ],
+        budgetInNav: true,
+        analysisWhere: 'More sheet',
+        settingsWhere: 'More sheet',
+        cardsWhere: 'More sheet',
+        fit: { 360: 'ok', 390: 'ok', 412: 'ok' },
+        fitLabel: 'Easiest thumb',
+        tags: ['one-handed', 'Cards is demoted'],
+        blurb: 'One-handed best practice: three fat targets in the thumb arc (Home, ledger, Budget) plus a More grid. Cards — which you use a lot — leaves the bar. Only pick this if Budget has become more daily than Cards.',
+        bullets: [
+          'Largest hit targets of the set.',
+          'Cost: Cards and Analysis are two taps.',
+        ],
+      },
+    ];
+
+    const WIDTHS = [360, 390, 412];
+
+    const state = {
+      variantIndex: 3, // D
+      dest: 'budget',
+      width: 360,
+      moreOpen: false,
+    };
+
+    function variant() {
+      return VARIANTS[state.variantIndex];
+    }
+
+    function icon(name, size) {
+      let raw = ICONS[name] || ICONS.more;
+      if (size) raw = raw.replace(/width="\d+"/, `width="${size}"`).replace(/height="\d+"/, `height="${size}"`);
+      return raw;
+    }
+
+    function destIcon(id) {
+      if (id === 'more') return 'apps';
+      return DEST[id]?.icon || 'more';
+    }
+
+    function screenTitle(id) {
+      if (id === 'recurring') return 'Recurring';
+      if (id === 'sms') return 'SMS Helper';
+      if (id === 'more') return 'More';
+      return DEST[id]?.title || 'Overview';
+    }
+
+    function navHas(id) {
+      return variant().items.some((it) => it.id === id && !it.isMore && !it.isFab);
+    }
+
+    function allowedDest(id) {
+      if (id === 'recurring' || id === 'sms' || id === 'add') return true;
+      if (DEST[id]) return true;
+      return false;
+    }
+
+    function go(id) {
+      if (id === 'more') {
+        state.moreOpen = true;
+        render();
+        return;
+      }
+      if (!allowedDest(id)) return;
+      state.dest = id;
+      state.moreOpen = false;
+      render();
+    }
+
+    function bodyHtml() {
+      const d = state.dest;
+      if (d === 'add') {
+        return `
+          <div class="hero">
+            <div class="k">New transaction</div>
+            <div class="v">₹0.00</div>
+          </div>
+          <div class="empty">Placeholder only — this prototype is about navigation, not the Add form.</div>`;
+      }
+      if (d === 'recurring' || d === 'sms') {
+        return `<div class="empty">${screenTitle(d)} would open here. Shown to prove the More sheet can hold existing Settings doorways.</div>`;
+      }
+      if (d === 'budget') {
+        return `
+          <div class="chips">
+            <span class="mini on">Expense</span>
+            <span class="mini">Income</span>
+            <span class="mini">Invest</span>
+          </div>
+          <div class="sec">Month · Aug 2026</div>
+          <div class="row-card">
+            <div class="split"><div class="name">Groceries</div><div class="amt">78%</div></div>
+            <div class="sub">₹11,700 of ₹15,000</div>
+            <div class="bar"><i style="width:78%;background:#3dde7a"></i></div>
+          </div>
+          <div class="row-card">
+            <div class="split"><div class="name">Shopping</div><div class="amt neg">102%</div></div>
+            <div class="sub">₹8,160 of ₹8,000</div>
+            <div class="bar"><i style="width:100%;background:#ff7a8a"></i></div>
+          </div>`;
+      }
+      if (d === 'txns') {
+        return `
+          <div class="sec">Tue 26 Aug</div>
+          <div class="row-card"><div class="split"><div class="name">DMart</div><div class="amt neg">−₹2,140</div></div><div class="sub">Groceries · HDFC Bank</div></div>
+          <div class="row-card"><div class="split"><div class="name">Uber</div><div class="amt neg">−₹286</div></div><div class="sub">Travel · HDFC Bank</div></div>
+          <div class="sec">Mon 25 Aug</div>
+          <div class="row-card"><div class="split"><div class="name">Salary</div><div class="amt pos">+₹1,20,000</div></div><div class="sub">Income · HDFC Bank</div></div>`;
+      }
+      if (d === 'analysis') {
+        return `
+          <div class="tile-grid">
+            <button class="tile" type="button"><div class="ico">${icon('chart')}</div><b>Categories</b><span>This month</span></button>
+            <button class="tile" type="button"><div class="ico">${icon('card')}</div><b>Calendar</b><span>Cash flow</span></button>
+            <button class="tile" type="button"><div class="ico">${icon('list')}</div><b>Payees</b><span>Ranked</span></button>
+            <button class="tile" type="button"><div class="ico">${icon('budget')}</div><b>Compare</b><span>Totals</span></button>
+          </div>`;
+      }
+      if (d === 'cards') {
+        return `
+          <div class="chips"><span class="mini on">All 2</span><span class="mini">Due soon 1</span></div>
+          <div class="hero">
+            <div class="k">CC_HDFC MILLENN</div>
+            <div class="split" style="margin-top:8px"><div class="sub">Due in 24 days</div><div class="amt">₹17,613.34</div></div>
+          </div>`;
+      }
+      if (d === 'settings') {
+        return `
+          <div class="row-card"><div class="name">Accounts</div><div class="sub">Bank, cash, cards</div></div>
+          <div class="row-card"><div class="name">Backup &amp; restore</div><div class="sub">Excel, full backup, attachments</div></div>
+          <div class="row-card"><div class="name">SMS Helper</div><div class="sub">Inbox scan</div></div>`;
+      }
+      if (variant().kind === 'launcher' && d === 'home') {
+        return `
+          <div class="hero"><div class="k">August 2026</div><div class="v">₹64,210 spent</div></div>
+          <div class="tile-grid">
+            <button class="tile" type="button" data-go="txns"><div class="ico">${icon('list')}</div><b>Transactions</b><span>Global ledger</span></button>
+            <button class="tile" type="button" data-go="budget"><div class="ico">${icon('budget')}</div><b>Budget</b><span>Caps by month</span></button>
+            <button class="tile" type="button" data-go="analysis"><div class="ico">${icon('chart')}</div><b>Analysis</b><span>Reports</span></button>
+            <button class="tile" type="button" data-go="cards"><div class="ico">${icon('card')}</div><b>Cards</b><span>Due + trackers</span></button>
+            <button class="tile" type="button" data-go="settings"><div class="ico">${icon('gear')}</div><b>Settings</b><span>Masters, backup</span></button>
+            <button class="tile" type="button" data-go="add"><div class="ico">${icon('plus')}</div><b>Add</b><span>New transaction</span></button>
+          </div>`;
+      }
+      return `
+        <div class="hero">
+          <div class="k">This month</div>
+          <div class="v">₹64,210</div>
+        </div>
+        <div class="row-card"><div class="split"><div class="name">HDFC Bank</div><div class="amt">₹1,24,000</div></div><div class="sub">Salary account</div></div>
+        <div class="row-card"><div class="split"><div class="name">CC_HDFC MILLENN</div><div class="amt neg">₹17,613 due</div></div><div class="sub">Due in 24 days</div></div>`;
+    }
+
+    function headerHtml() {
+      const v = variant();
+      const d = state.dest;
+      const root = ['home','txns','budget','analysis','cards','settings'].includes(d);
+      const eyebrow = root ? "Where'd my money go (WM$G)" : '';
+      const showBudgetOnAnalysis = v.key === 'A' && d === 'analysis';
+      const showAnalysisChip = v.analysisChip && (d === 'home' || d === 'budget');
+      const back = !root && v.kind === 'launcher'
+        ? `<button class="door" type="button" data-go="home" style="padding:6px 8px">Back</button>`
+        : '';
+      return `
+        <div class="header">
+          <div class="eyebrow">${eyebrow}</div>
+          <div class="title-row">
+            ${back}
+            <div class="title">${screenTitle(d)}</div>
+            <div class="rings">
+              ${showBudgetOnAnalysis ? `<button class="door" type="button" data-go="budget">Budget</button>` : ''}
+              ${showAnalysisChip ? `<button class="door" type="button" data-go="analysis">Analysis</button>` : ''}
+              ${v.headerGear ? `<button class="ring" type="button" data-go="settings" aria-label="Settings">${icon('gear', 18)}</button>` : ''}
+              ${d !== 'add' ? `<button class="ring" type="button" data-go="txns" aria-label="Search">${icon('search')}</button>` : ''}
+              ${v.kind !== 'fab' && v.kind !== 'launcher' ? `<button class="ring" type="button" data-go="add" aria-label="Add">${icon('plus', 18)}</button>` : ''}
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function pillsHtml() {
+      const v = variant();
+      const parts = v.items.map((it) => {
+        const on = !it.isMore && (
+          state.dest === it.id ||
+          (v.key === 'A' && it.id === 'analysis' && state.dest === 'budget')
+        );
+        const ico = it.icon || destIcon(it.id);
+        const goTo = it.isMore ? 'more' : it.id;
+        return `<button class="pill${on ? ' on' : ''}" type="button" data-go="${goTo}" aria-label="${it.label}">
+          <span class="rim"><span class="face">${icon(ico)}${on ? `<span class="lab">${it.label}</span>` : ''}</span></span>
+        </button>`;
+      }).join('');
+      return `<nav class="nav-pills">${parts}</nav>`;
+    }
+
+    function dockHtml() {
+      const v = variant();
+      const parts = v.items.map((it) => {
+        const on = state.dest === it.id;
+        return `<button class="dock-item${on ? ' on' : ''}" type="button" data-go="${it.id}">${icon(destIcon(it.id), 18)}<span>${it.label}</span></button>`;
+      }).join('');
+      return `<nav class="nav-dock">${parts}</nav>`;
+    }
+
+    function fabHtml() {
+      const v = variant();
+      const parts = v.items.map((it) => {
+        if (it.isFab) {
+          return `<button class="fab" type="button" data-go="add" aria-label="Add transaction">${icon('plus', 24)}</button>`;
+        }
+        const on = state.dest === it.id;
+        return `<button class="fab-slot${on ? ' on' : ''}" type="button" data-go="${it.id}">${icon(destIcon(it.id), 18)}${it.label}</button>`;
+      }).join('');
+      return `<nav class="nav-fab">${parts}</nav>`;
+    }
+
+    function miniHtml() {
+      const onHome = state.dest === 'home';
+      return `<nav class="nav-mini">
+        <button class="mini-home${onHome ? ' on' : ''}" type="button" data-go="home" aria-label="Home">${icon('home')}</button>
+        <button class="mini-add" type="button" data-go="add">${icon('plus', 18)} Add</button>
+      </nav>`;
+    }
+
+    function coreHtml() {
+      const v = variant();
+      const cores = v.items.map((it) => {
+        const on = state.dest === it.id;
+        return `<button class="core${on ? ' on' : ''}" type="button" data-go="${it.id}">${icon(destIcon(it.id), 18)}${it.label}</button>`;
+      }).join('');
+      return `<nav class="nav-core">${cores}<button class="core-more" type="button" data-go="more" aria-label="More">${icon('apps')}</button></nav>`;
+    }
+
+    function topRailHtml() {
+      const v = variant();
+      const parts = v.items.map((it) => {
+        const on = state.dest === it.id;
+        return `<button class="rail-chip${on ? ' on' : ''}" type="button" data-go="${it.id}">${it.label}</button>`;
+      }).join('');
+      return `<div class="top-rail">${parts}</div>`;
+    }
+
+    function sheetHtml() {
+      const v = variant();
+      if (!state.moreOpen || !v.moreItems) return '';
+      const rows = v.moreItems.map((it) => {
+        const label = it.id === 'recurring' ? 'Recurring' : it.id === 'sms' ? 'SMS Helper' : screenTitle(it.id);
+        const ico = it.id === 'recurring' ? 'list' : it.id === 'sms' ? 'search' : destIcon(it.id);
+        return `<button class="sheet-row" type="button" data-go="${it.id}">${icon(ico)} ${label}<span>${it.note || ''}</span></button>`;
+      }).join('');
+      return `<div class="sheet" data-close-more>
+        <div class="sheet-card" onclick="event.stopPropagation()">
+          <div class="grab"></div>
+          <h3>More</h3>
+          ${rows}
+        </div>
+      </div>`;
+    }
+
+    function navHtml() {
+      const k = variant().kind;
+      if (k === 'pills') return pillsHtml();
+      if (k === 'dock') return dockHtml();
+      if (k === 'fab') return fabHtml();
+      if (k === 'launcher') return miniHtml();
+      if (k === 'core') return coreHtml();
+      return '';
+    }
+
+    function fitTag(v) {
+      const f = v.fit[state.width];
+      if (f === 'ok') return { cls: 'ok', text: v.fitLabel };
+      if (f === 'tight') return { cls: 'tight', text: 'Tight at ' + state.width + 'dp' };
+      return { cls: 'bad', text: 'Overflows at ' + state.width + 'dp' };
+    }
+
+    function renderPhone() {
+      const v = variant();
+      const pad = (v.kind === 'pills' || v.kind === 'core') ? 'pad-pills' : 'pad-dock';
+      const noBottom = v.kind === 'top';
+      document.getElementById('phone').innerHTML = `
+        <div class="status"><span>9:41</span><span>${state.width}dp</span></div>
+        ${headerHtml()}
+        ${v.kind === 'top' ? topRailHtml() : ''}
+        <div class="body ${noBottom ? 'pad-dock' : pad}">${bodyHtml()}</div>
+        ${navHtml()}
+        ${sheetHtml()}
+        <div class="home-ind"></div>`;
+    }
+
+    function renderVerdict() {
+      const v = variant();
+      const fit = fitTag(v);
+      const extra = v.cardsWhere ? `<li>Cards: ${v.cardsWhere}</li>` : '';
+      document.getElementById('verdict').innerHTML = `
+        <h2>${v.key} — ${v.name}${v.star ? ' ★' : ''}</h2>
+        <span class="tag ${fit.cls}">${fit.text}</span>
+        <span class="tag info">Budget in bar: ${v.budgetInNav ? 'yes' : 'no'}</span>
+        <p>${v.blurb}</p>
+        <ul>${v.bullets.map((b) => `<li>${b}</li>`).join('')}${extra}</ul>
+        <div class="state" id="stateDump"></div>`;
+      document.getElementById('stateDump').innerHTML =
+        `<b>state</b>
+variant: ${v.key} (${v.name})
+dest: ${state.dest}
+phone: ${state.width}dp
+budgetInNav: ${v.budgetInNav}
+analysis: ${v.analysisWhere}
+settings: ${v.settingsWhere}
+barKind: ${v.kind}
+moreOpen: ${state.moreOpen}`;
+    }
+
+    function renderSwitcher() {
+      const v = variant();
+      document.getElementById('varLabel').textContent = `${v.key} — ${v.name}`;
+      document.getElementById('varHint').textContent = v.hint;
+      document.querySelectorAll('[data-var]').forEach((el) => {
+        el.classList.toggle('on', el.getAttribute('data-var') === v.key);
+      });
+      document.querySelectorAll('[data-w]').forEach((el) => {
+        el.classList.toggle('on', Number(el.getAttribute('data-w')) === state.width);
+      });
+    }
+
+    function syncUrl() {
+      const v = variant();
+      const url = new URL(location.href);
+      url.searchParams.set('variant', v.key);
+      url.searchParams.set('width', String(state.width));
+      url.searchParams.set('dest', state.dest);
+      history.replaceState(null, '', url);
+    }
+
+    function render() {
+      document.documentElement.style.setProperty('--phone-w', state.width + 'px');
+      renderPhone();
+      renderVerdict();
+      renderSwitcher();
+      syncUrl();
+    }
+
+    function setVariant(index) {
+      state.variantIndex = (index + VARIANTS.length) % VARIANTS.length;
+      const v = variant();
+      const ids = v.items.map((it) => it.id).filter((id) => id !== 'more' && id !== 'add');
+      if (v.kind === 'launcher') state.dest = 'home';
+      else if (!ids.includes(state.dest) && state.dest !== 'analysis' && state.dest !== 'settings' && state.dest !== 'add') {
+        state.dest = v.budgetInNav ? 'budget' : ids[0] || 'home';
+      }
+      state.moreOpen = false;
+      render();
+    }
+
+    function mountControls() {
+      const letters = document.getElementById('letters');
+      VARIANTS.forEach((v) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'chip' + (v.star ? ' star' : '') + (v.key === 'B' ? ' warn' : '');
+        b.setAttribute('data-var', v.key);
+        b.textContent = v.star ? `${v.key} ★ ${v.name}` : `${v.key} ${v.name}`;
+        b.addEventListener('click', () => setVariant(VARIANTS.findIndex((x) => x.key === v.key)));
+        letters.appendChild(b);
+      });
+      const widths = document.getElementById('widths');
+      WIDTHS.forEach((w) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'chip';
+        b.setAttribute('data-w', String(w));
+        b.textContent = w + 'dp' + (w === 360 ? ' · typical' : w === 412 ? ' · large' : '');
+        b.addEventListener('click', () => { state.width = w; render(); });
+        widths.appendChild(b);
+      });
+    }
+
+    document.getElementById('phone').addEventListener('click', (e) => {
+      const close = e.target.closest('[data-close-more]');
+      if (close) { state.moreOpen = false; render(); return; }
+      const btn = e.target.closest('[data-go]');
+      if (!btn) return;
+      go(btn.getAttribute('data-go'));
+    });
+
+    document.getElementById('prevVar').addEventListener('click', () => setVariant(state.variantIndex - 1));
+    document.getElementById('nextVar').addEventListener('click', () => setVariant(state.variantIndex + 1));
+
+    document.addEventListener('keydown', (e) => {
+      const t = e.target;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      if (e.key === 'ArrowLeft') { e.preventDefault(); setVariant(state.variantIndex - 1); }
+      if (e.key === 'ArrowRight') { e.preventDefault(); setVariant(state.variantIndex + 1); }
+      const k = e.key.toUpperCase();
+      const idx = VARIANTS.findIndex((v) => v.key === k);
+      if (idx >= 0) setVariant(idx);
+    });
+
+    (function boot() {
+      const params = new URLSearchParams(location.search);
+      const key = (params.get('variant') || 'D').toUpperCase();
+      const idx = VARIANTS.findIndex((v) => v.key === key);
+      if (idx >= 0) state.variantIndex = idx;
+      const w = Number(params.get('width'));
+      if (WIDTHS.includes(w)) state.width = w;
+      const dest = params.get('dest');
+      if (dest) state.dest = dest;
+      mountControls();
+      render();
+    })();
+  </script>
+</body>
+</html>

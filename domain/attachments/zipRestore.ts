@@ -1,33 +1,141 @@
+export type ZipRestoreMatch = {
+  /** Live SQLite attachment row id (write destination). */
+  recordId: string;
+  /** Manifest `attachmentId` (zip file lookup). */
+  zipAttachmentId: string;
+};
+
 export type ZipRestorePlan =
   | { outcome: 'reject_all'; reason: 'no_matches' }
   | {
       outcome: 'apply';
       matchedIds: string[];
       skippedIds: string[];
+      matches: ZipRestoreMatch[];
     };
 
+export type ZipRestoreFileHint = {
+  attachmentId: string;
+  originalFilename: string;
+  byteSize: number;
+};
+
+export type ZipRestoreRecordHint = {
+  id: string;
+  originalFilename: string;
+  byteSize: number;
+};
+
 /**
- * Zip restore planning: match manifest attachment UUIDs to existing records.
- * Zero matches → reject entire import. Partial → apply matched, report skipped.
+ * Last path segment so `files/{uuid}` and `attachments/{uuid}` still match `{uuid}`.
  */
-export function planZipRestore(
-  manifestAttachmentIds: readonly string[],
+export function normalizeAttachmentMatchId(raw: string): string {
+  const trimmed = raw.trim().replace(/\\/g, '/');
+  if (!trimmed) return '';
+  const slash = trimmed.lastIndexOf('/');
+  return slash >= 0 ? trimmed.slice(slash + 1) : trimmed;
+}
+
+function existingIdIndex(
   existingAttachmentIds: ReadonlySet<string>,
+): Map<string, string> {
+  const index = new Map<string, string>();
+  for (const id of existingAttachmentIds) {
+    const key = normalizeAttachmentMatchId(id);
+    if (key && !index.has(key)) index.set(key, id);
+  }
+  return index;
+}
+
+function filenameSizeKey(originalFilename: string, byteSize: number): string {
+  return `${originalFilename.trim().toLowerCase()}::${byteSize}`;
+}
+
+function planByUniqueFilename(
+  files: readonly ZipRestoreFileHint[],
+  records: readonly ZipRestoreRecordHint[],
 ): ZipRestorePlan {
+  const recordByKey = new Map<string, ZipRestoreRecordHint>();
+  const duplicateKeys = new Set<string>();
+  for (const record of records) {
+    const key = filenameSizeKey(record.originalFilename, record.byteSize);
+    if (recordByKey.has(key) || duplicateKeys.has(key)) {
+      recordByKey.delete(key);
+      duplicateKeys.add(key);
+      continue;
+    }
+    recordByKey.set(key, record);
+  }
+
+  const zipKeyCounts = new Map<string, number>();
+  for (const file of files) {
+    const key = filenameSizeKey(file.originalFilename, file.byteSize);
+    zipKeyCounts.set(key, (zipKeyCounts.get(key) ?? 0) + 1);
+  }
+
+  const matches: ZipRestoreMatch[] = [];
   const matchedIds: string[] = [];
   const skippedIds: string[] = [];
+  const usedRecordIds = new Set<string>();
 
-  for (const id of manifestAttachmentIds) {
-    if (existingAttachmentIds.has(id)) {
-      matchedIds.push(id);
+  for (const file of files) {
+    const key = filenameSizeKey(file.originalFilename, file.byteSize);
+    const record =
+      (zipKeyCounts.get(key) ?? 0) === 1 ? recordByKey.get(key) : undefined;
+    if (record && !usedRecordIds.has(record.id)) {
+      usedRecordIds.add(record.id);
+      matches.push({
+        recordId: record.id,
+        zipAttachmentId: file.attachmentId,
+      });
+      matchedIds.push(record.id);
     } else {
-      skippedIds.push(id);
+      skippedIds.push(file.attachmentId);
     }
   }
 
   if (matchedIds.length === 0) {
     return { outcome: 'reject_all', reason: 'no_matches' };
   }
+  return { outcome: 'apply', matchedIds, skippedIds, matches };
+}
 
-  return { outcome: 'apply', matchedIds, skippedIds };
+/**
+ * Zip restore planning: match manifest attachment UUIDs to existing records.
+ * IDs compare on the last path segment (`files/{id}` ≡ `{id}`).
+ * Zero UUID matches → unique filename+size fallback when hints are provided.
+ * Still zero → reject entire import. Partial → apply matched, report skipped.
+ */
+export function planZipRestore(
+  manifestAttachmentIds: readonly string[],
+  existingAttachmentIds: ReadonlySet<string>,
+  hints?: {
+    files?: readonly ZipRestoreFileHint[];
+    records?: readonly ZipRestoreRecordHint[];
+  },
+): ZipRestorePlan {
+  const index = existingIdIndex(existingAttachmentIds);
+  const matches: ZipRestoreMatch[] = [];
+  const matchedIds: string[] = [];
+  const skippedIds: string[] = [];
+
+  for (const zipAttachmentId of manifestAttachmentIds) {
+    const key = normalizeAttachmentMatchId(zipAttachmentId);
+    const recordId = key ? index.get(key) : undefined;
+    if (recordId) {
+      matches.push({ recordId, zipAttachmentId });
+      matchedIds.push(recordId);
+    } else {
+      skippedIds.push(zipAttachmentId);
+    }
+  }
+
+  if (matchedIds.length === 0) {
+    if (hints?.files && hints.records) {
+      return planByUniqueFilename(hints.files, hints.records);
+    }
+    return { outcome: 'reject_all', reason: 'no_matches' };
+  }
+
+  return { outcome: 'apply', matchedIds, skippedIds, matches };
 }

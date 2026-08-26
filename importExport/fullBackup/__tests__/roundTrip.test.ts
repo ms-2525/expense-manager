@@ -1087,6 +1087,155 @@ describe('serializeBackup → commitRestore round-trip', () => {
     expect(store.budgets).toHaveLength(1);
     expect(store.budgets![0]!.id).toBe('bud-keep');
   });
+
+  it('round-trips bill trackers, cycles, payments, notes, and note files', async () => {
+    const deviceUser = 'device-user';
+    const { db, store } = createTableStore({
+      user_profile: [
+        {
+          id: deviceUser,
+          pin_hash: null,
+          lifetime_creates_used: 0,
+          next_display_txn_seq: 1,
+        },
+      ],
+      bill_trackers: [
+        {
+          id: 'bt-1',
+          user_id: deviceUser,
+          name: 'Amex',
+          icon: '💳',
+          billing_cycle_day: 15,
+          payment_grace_days: 20,
+          sort_order: 0,
+          created_at: 't',
+          updated_at: 't',
+        },
+      ],
+      bill_tracker_cycles: [
+        {
+          id: 'cyc-1',
+          user_id: deviceUser,
+          tracker_id: 'bt-1',
+          close_iso: '2026-08-15',
+          period_start_iso: '2026-07-16',
+          period_end_iso: '2026-08-15',
+          due_iso: '2026-09-04',
+          statement_amount_minor: 500000,
+          paid_ticked: 1,
+          paid_ticked_on_iso: '2026-08-20',
+          created_at: 't',
+          updated_at: 't',
+        },
+      ],
+      bill_tracker_payments: [
+        {
+          id: 'pay-1',
+          user_id: deviceUser,
+          cycle_id: 'cyc-1',
+          amount_minor: 500000,
+          paid_on_iso: '2026-08-20',
+          created_at: 't',
+          updated_at: 't',
+        },
+      ],
+      bill_tracker_notes: [
+        {
+          id: 'btn-1',
+          user_id: deviceUser,
+          tracker_id: 'bt-1',
+          body: 'CVV in locker',
+          created_at: 't',
+          updated_at: 't',
+        },
+      ],
+      bill_tracker_note_attachments: [
+        {
+          id: 'bt-att-1',
+          user_id: deviceUser,
+          bill_tracker_note_id: 'btn-1',
+          original_filename: 'bill.pdf',
+          content_type: 'application/pdf',
+          byte_size: 100,
+          storage_key: 'attachments/bt-att-1',
+          created_at: 't',
+          updated_at: 't',
+        },
+      ],
+    });
+
+    const file = await serializeBackup(db, deviceUser);
+    expect(file.tables.bill_trackers).toHaveLength(1);
+    expect(file.tables.bill_tracker_cycles![0]!.paid_ticked_on_iso).toBe(
+      '2026-08-20',
+    );
+    expect(file.tables.bill_tracker_notes![0]!.body).toBe('CVV in locker');
+    expect(file.counts.attachments).toBe(1);
+    expect(file.counts.attachmentsBytes).toBe(100);
+
+    store.bill_trackers = [];
+    store.bill_tracker_cycles = [];
+    store.bill_tracker_payments = [];
+    store.bill_tracker_notes = [];
+    store.bill_tracker_note_attachments = [];
+
+    const parsed = parseBackupFile(stringifyBackup(file));
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+
+    await commitRestore(db, deviceUser, parsed.file);
+    expect(store.bill_trackers).toHaveLength(1);
+    expect(store.bill_trackers![0]!.name).toBe('Amex');
+    expect(store.bill_tracker_cycles![0]!.statement_amount_minor).toBe(500000);
+    expect(store.bill_tracker_payments![0]!.amount_minor).toBe(500000);
+    expect(store.bill_tracker_notes![0]!.body).toBe('CVV in locker');
+    expect(store.bill_tracker_note_attachments![0]!.id).toBe('bt-att-1');
+  });
+
+  it('wipes live bill trackers when restoring an older file without the tables', async () => {
+    const deviceUser = 'device-user';
+    const { db, store } = createTableStore({
+      user_profile: [{ id: deviceUser, pin_hash: null }],
+      bill_trackers: [
+        { id: 'bt-live', user_id: deviceUser, name: 'Keep?' },
+      ],
+      bill_tracker_cycles: [
+        { id: 'cyc-live', user_id: deviceUser, tracker_id: 'bt-live' },
+      ],
+    });
+
+    const file = emptyRestoreFile({
+      user_profile: [{ id: deviceUser }],
+    });
+
+    await commitRestore(db, deviceUser, file);
+    expect(store.bill_trackers ?? []).toHaveLength(0);
+    expect(store.bill_tracker_cycles ?? []).toHaveLength(0);
+  });
+
+  it('refuses an orphan tracker cycle and leaves live trackers', async () => {
+    const deviceUser = 'device-user';
+    const { db, store } = createTableStore({
+      user_profile: [{ id: deviceUser, pin_hash: null }],
+      bill_trackers: [
+        { id: 'bt-keep', user_id: deviceUser, name: 'Keep me' },
+      ],
+    });
+
+    const file = emptyRestoreFile({
+      user_profile: [{ id: deviceUser }],
+      bill_trackers: [{ id: 'bt-1', user_id: deviceUser, name: 'Amex' }],
+      bill_tracker_cycles: [
+        { id: 'cyc-orphan', user_id: deviceUser, tracker_id: 'bt-missing' },
+      ],
+    });
+
+    await expect(commitRestore(db, deviceUser, file)).rejects.toThrow(
+      RESTORE_ORPHAN_MESSAGE,
+    );
+    expect(store.bill_trackers).toHaveLength(1);
+    expect(store.bill_trackers![0]!.id).toBe('bt-keep');
+  });
 });
 
 function emptyRestoreFile(

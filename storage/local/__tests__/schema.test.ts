@@ -35,7 +35,7 @@ function expectedSeedStatementCount(): number {
 }
 
 describe('Phase A schema inventory (§27)', () => {
-  it('defines all 25 product tables (incl. SMS helper + autofill + budgets + attachments + account notes)', () => {
+  it('defines all 30 product tables (incl. SMS helper + autofill + budgets + bill trackers + attachments + account notes)', () => {
     expect(PHASE_A_PRODUCT_TABLES).toEqual([
       'user_profile',
       'device_session',
@@ -62,15 +62,21 @@ describe('Phase A schema inventory (§27)', () => {
       'sms_autofill_settings',
       'sms_autofill_observations',
       'budgets',
+      'bill_trackers',
+      'bill_tracker_cycles',
+      'bill_tracker_payments',
+      'bill_tracker_notes',
+      'bill_tracker_note_attachments',
     ]);
-    expect(PHASE_A_PRODUCT_TABLES).toHaveLength(25);
+    expect(PHASE_A_PRODUCT_TABLES).toHaveLength(30);
   });
 
-  it('v28 adds budgets without a DB wipe', () => {
-    expect(SCHEMA_VERSION).toBe(28);
+  it('v29 adds bill trackers without a DB wipe', () => {
+    expect(SCHEMA_VERSION).toBe(29);
     const ddl = getCreateStatements().join('\n');
     expect(ddl).toContain('CREATE TABLE IF NOT EXISTS budgets');
-    expect(ddl).toContain('amount_minor INTEGER NOT NULL');
+    expect(ddl).toContain('CREATE TABLE IF NOT EXISTS bill_trackers');
+    expect(ddl).toContain('CREATE TABLE IF NOT EXISTS bill_tracker_cycles');
     expect(ddl).toContain('CREATE TABLE IF NOT EXISTS recurring_template_tags');
     expect(ddl).toContain('PRIMARY KEY (template_id, tag_id)');
   });

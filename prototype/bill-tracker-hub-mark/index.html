@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PROTOTYPE — Tracker mark on Cards hub</title>
+  <!--
+    Five tracker-only visual marks on the Cards hub vs a ledger card.
+    Switch with ?variant=A..E. THROWAWAY — do not ship.
+  -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #000814;
+      --elev: #041028;
+      --surface: #0a1f3d;
+      --stroke: rgba(255,255,255,0.12);
+      --field: rgba(255,255,255,0.26);
+      --text: #f0f4fa;
+      --soft: #c5d0e0;
+      --muted: #7f8ba4;
+      --primary: #1c6cff;
+      --pos: #3dde7a;
+      --neg: #ff7a8a;
+      --orange: #f68002;
+      --purple: #c084fc;
+      --purple-soft: rgba(192, 132, 252, 0.16);
+      --purple-border: rgba(192, 132, 252, 0.45);
+      --font: "Manrope", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font);
+      background: linear-gradient(180deg, #041028 0%, #000814 40%, #00050d 100%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 18px 14px 120px;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 420px; margin: 0 auto; }
+    .banner {
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(246,128,2,0.45);
+      background: linear-gradient(90deg, #1a1408, #120c04);
+      color: #ffd8a8;
+      font-size: 13px;
+      line-height: 1.5;
+      margin-bottom: 12px;
+    }
+    .banner strong { color: #fff4e0; }
+    h1 { font-size: 22px; font-weight: 800; letter-spacing: -0.03em; }
+    .sub { color: var(--muted); font-size: 13px; line-height: 1.5; margin: 6px 0 14px; }
+
+    .now {
+      margin-bottom: 14px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--stroke);
+      background: rgba(10,31,61,0.7);
+      font-size: 12px;
+      color: var(--soft);
+      line-height: 1.45;
+    }
+    .now b { color: #fff; }
+
+    .phone {
+      background: #061428;
+      border: 1px solid var(--stroke);
+      border-radius: 28px;
+      overflow: hidden;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.45);
+    }
+    .status-bar {
+      display: flex; justify-content: space-between;
+      padding: 10px 18px 0;
+      font-size: 11px; color: var(--muted); font-weight: 600;
+    }
+    .app-header {
+      padding: 10px 14px 8px;
+      display: flex; align-items: flex-end; justify-content: space-between;
+    }
+    .app-header h2 { font-size: 22px; font-weight: 800; }
+    .source-chip {
+      font-size: 12px; font-weight: 700;
+      padding: 5px 10px; border-radius: 999px;
+      border: 1.5px solid rgba(28,108,255,0.55);
+      color: #9ec5ff;
+    }
+    .scroll { padding: 0 12px 18px; }
+    .account-select {
+      border: 1.5px solid var(--field);
+      border-radius: 14px;
+      padding: 12px 14px;
+      font-size: 15px; font-weight: 600;
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 10px;
+    }
+    .account-select .chev { color: var(--muted); font-size: 12px; }
+    .filters { display: flex; gap: 8px; overflow: auto; padding-bottom: 10px; }
+    .filter {
+      flex: 0 0 auto;
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 13px; font-weight: 700;
+      border: 1.5px solid transparent;
+      white-space: nowrap;
+    }
+    .filter.all { background: #1c6cff; color: #fff; }
+    .filter.paid { background: transparent; color: #8ef0b4; border-color: rgba(61,222,122,0.55); }
+    .filter.soon { background: transparent; color: #e8b86d; border-color: rgba(246,128,2,0.55); }
+    .filter.over { background: transparent; color: #ffb3bc; border-color: rgba(255,122,138,0.45); }
+    .filter .n { font-weight: 800; margin-left: 4px; }
+
+    .list { display: flex; flex-direction: column; gap: 12px; }
+    .kind-lab {
+      font-size: 10px; font-weight: 800; letter-spacing: 0.08em;
+      text-transform: uppercase; color: var(--muted);
+      padding-left: 2px;
+    }
+
+    .card {
+      position: relative;
+      border-radius: 18px;
+      border: 1.5px solid var(--stroke);
+      padding: 14px 12px;
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow: hidden;
+    }
+    .card.red {
+      border-color: rgba(255,122,138,0.5);
+      background: rgba(255,122,138,0.08);
+    }
+    .card.green {
+      border-color: rgba(61,222,122,0.45);
+      background: rgba(61,222,122,0.07);
+    }
+    .card.blue {
+      border-color: rgba(28,108,255,0.55);
+      background: rgba(28,108,255,0.08);
+    }
+
+    .name-row { display: flex; align-items: center; gap: 10px; }
+    .name-cluster { flex: 1; display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .name { font-weight: 700; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .bal { font-weight: 800; font-size: 16px; color: var(--neg); flex-shrink: 0; }
+    .caption { font-size: 11px; font-weight: 700; color: var(--purple); letter-spacing: 0.02em; }
+
+    .bill-pill {
+      flex-shrink: 0;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--stroke);
+      font-size: 12px; font-weight: 600; color: var(--muted);
+    }
+    .warn { color: var(--orange); font-size: 16px; }
+
+    .box {
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,0.22);
+      background: rgba(255,255,255,0.06);
+      padding: 8px 6px;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .box.red { background: rgba(255,122,138,0.14); border-color: rgba(255,122,138,0.42); }
+    .box.green { background: rgba(61,222,122,0.12); border-color: rgba(61,222,122,0.4); }
+    .box.blue { background: rgba(28,108,255,0.14); border-color: rgba(28,108,255,0.42); }
+    .box-head {
+      font-size: 13px; font-weight: 600; color: var(--muted);
+      text-transform: uppercase; letter-spacing: 0.4px; text-align: center;
+    }
+    .last-head { display: flex; align-items: center; gap: 8px; }
+    .last-head .box-head { flex: 1; }
+    .cols { display: grid; grid-template-columns: 1fr 1fr 1fr; }
+    .cell { text-align: center; padding: 0 4px; }
+    .cell + .cell { border-left: 1px solid var(--field); }
+    .lab { font-size: 13px; font-weight: 500; color: var(--muted); margin-bottom: 2px; }
+    .val { font-size: 13px; font-weight: 700; }
+    .val.paid { color: var(--pos); }
+    .val.pend { color: var(--neg); }
+    .period-line { font-size: 13px; font-weight: 700; }
+    .pill {
+      display: inline-block; margin-top: 3px;
+      font-size: 11px; font-weight: 700;
+      padding: 2px 7px; border-radius: 999px;
+      border: 1px solid rgba(127,139,164,0.28);
+      color: var(--muted);
+    }
+    .pill.ok { color: #8ef0b4; border-color: rgba(61,222,122,0.35); }
+    .pill.warn { color: #ffb3bc; border-color: rgba(255,122,138,0.35); }
+    .money-row {
+      display: grid; grid-template-columns: 1fr 1fr 1fr;
+      padding-top: 6px; border-top: 1px solid var(--field);
+    }
+
+    /* A — corner ribbon */
+    .ribbon {
+      position: absolute; top: 14px; right: -28px;
+      width: 110px; transform: rotate(32deg);
+      background: var(--purple);
+      color: #1a0b2c;
+      font-size: 10px; font-weight: 800; letter-spacing: 0.14em;
+      text-align: center; padding: 4px 0;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.35);
+    }
+
+    /* B — side rail */
+    .rail-wrap { display: flex; gap: 0; }
+    .rail {
+      width: 5px; flex-shrink: 0;
+      background: var(--purple);
+      border-radius: 4px 0 0 4px;
+      margin: -14px 10px -14px -12px;
+    }
+    .rail-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+    .name-stack { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
+
+    /* C — icon well */
+    .id-row { display: flex; align-items: center; gap: 10px; }
+    .well {
+      width: 44px; height: 44px; flex-shrink: 0;
+      border-radius: 12px;
+      background: var(--purple-soft);
+      border: 1px solid var(--purple-border);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px;
+    }
+    .id-text { min-width: 0; flex: 1; }
+    .id-text .name { display: block; overflow: hidden; text-overflow: ellipsis; }
+
+    /* D — header band */
+    .band {
+      margin: -14px -12px 0;
+      padding: 7px 12px;
+      background: linear-gradient(90deg, rgba(192,132,252,0.28), rgba(192,132,252,0.08));
+      border-bottom: 1px solid var(--purple-border);
+      display: flex; align-items: center; gap: 8px;
+      font-size: 11px; font-weight: 800; letter-spacing: 0.08em;
+      text-transform: uppercase; color: var(--purple);
+    }
+    .band-dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--purple);
+      box-shadow: 0 0 8px var(--purple);
+    }
+
+    /* E — ticket stub */
+    .ticket { display: flex; align-items: stretch; margin: -14px -12px; }
+    .ticket-main {
+      flex: 1; min-width: 0;
+      padding: 14px 10px 14px 12px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .ticket-stub {
+      width: 36px; flex-shrink: 0;
+      background: var(--purple-soft);
+      border-left: 1.5px dashed var(--purple-border);
+      display: flex; align-items: center; justify-content: center;
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+      font-size: 11px; font-weight: 800; letter-spacing: 0.22em;
+      color: var(--purple);
+    }
+
+    .variant-note {
+      margin-top: 12px;
+      font-size: 12px; color: var(--muted); line-height: 1.45;
+    }
+    .variant-note b { color: var(--soft); }
+
+    .switcher {
+      position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%);
+      display: flex; align-items: center; gap: 10px;
+      background: #f0f4fa; color: #041028;
+      border-radius: 999px; padding: 8px 10px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.45);
+      z-index: 20; font-weight: 800; font-size: 13px;
+      white-space: nowrap;
+    }
+    .switcher button {
+      width: 36px; height: 36px; border: 0; border-radius: 50%;
+      background: #041028; color: #fff; font-size: 16px; cursor: pointer;
+    }
+    .switcher .lab { min-width: 148px; text-align: center; color: #041028; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="banner">
+      <strong>Throwaway prototype.</strong> Tracker-only mark on the Cards list.
+      Ledger card stays the same in every option. Status red/green is still paid vs overdue — do not reuse that as the tracker colour.
+    </div>
+    <h1>Tracker mark</h1>
+    <p class="sub">
+      Shipped today: a quiet <em style="font-style:normal;color:#c5d0e0;font-weight:700">Bill</em> pill + dotted border.
+      Pick a louder kind-mark. Arrow keys cycle A–E.
+    </p>
+    <div class="now">
+      <b>Today:</b> ✈️ Amex Platinum &nbsp;<span class="bill-pill">Bill</span>
+      &nbsp;+ dotted outline. Easy to miss next to a solid ledger card.
+    </div>
+    <div class="phone">
+      <div class="status-bar"><span>9:41</span><span>WM$G</span></div>
+      <div class="app-header">
+        <h2>Cards</h2>
+        <div class="source-chip">All</div>
+      </div>
+      <div class="scroll">
+        <div class="account-select">All cards <span class="chev">▾</span></div>
+        <div class="filters">
+          <div class="filter all">All <span class="n">2</span></div>
+          <div class="filter paid">Paid <span class="n">1</span></div>
+          <div class="filter soon">Due soon <span class="n">1</span></div>
+          <div class="filter over">Overdue <span class="n">0</span></div>
+        </div>
+        <div class="list" id="list"></div>
+      </div>
+    </div>
+    <p class="variant-note" id="note"></p>
+  </div>
+  <div class="switcher">
+    <button type="button" id="prev" aria-label="Previous">←</button>
+    <div class="lab" id="switchLab"></div>
+    <button type="button" id="next" aria-label="Next">→</button>
+  </div>
+
+  <script>
+    const VARIANTS = [
+      { key: "A", name: "Corner ribbon",
+        note: "A diagonal BILL fold. Reads even when you are not looking at the name. Can sit close to the status pill on a short name." },
+      { key: "B", name: "Side rail",
+        note: "A purple left bar plus a Bill tracker caption. Quiet, but the rail is visible in a long list without covering dates." },
+      { key: "C", name: "Icon well",
+        note: "Large emoji in a purple square — same idea as a Settings row icon, bigger. Name + caption stacked. No tiny pill." },
+      { key: "D", name: "Header band",
+        note: "A full-width Bill tracker strip on top of the tile. Strongest scan from the Cards list. Adds a little height." },
+      { key: "E", name: "Ticket stub",
+        note: "Tear-off BILL stub on the right, dashed perforation. Most “not an account”. Shrinks the date columns a bit." },
+    ];
+
+    const lastLedger = {
+      hue: "red",
+      p1: "16-Jul-2026", p2: "15-Aug-2026",
+      stmt: "15-Aug-2026", due: "05-Sep-2026",
+      stmtPill: "11 days ago", duePill: { text: "in next 4 days" },
+      status: { text: "Due in 4 days", cls: "warn" },
+      dueM: "₹24,190", paidM: "₹0", pendM: "₹24,190",
+    };
+    const lastTracker = {
+      hue: "green",
+      p1: "01-Jul-2026", p2: "31-Jul-2026",
+      stmt: "31-Jul-2026", due: "20-Aug-2026",
+      stmtPill: "26 days ago", duePill: { text: "Paid", cls: "ok" },
+      status: { text: "Paid", cls: "ok" },
+      dueM: "₹8,400", paidM: "₹8,400", pendM: "₹0",
+    };
+    const current = {
+      p1: "16-Aug-2026", p2: "15-Sep-2026",
+      stmt: "15-Sep-2026", due: "05-Oct-2026",
+      stmtDays: "in next 20 days", dueDays: "in next 40 days",
+    };
+
+    function cell(lab, val, tone, pill) {
+      return (
+        '<div class="cell">' +
+          '<div class="lab">' + lab + "</div>" +
+          '<div class="val' + (tone ? " " + tone : "") + '">' + val + "</div>" +
+          (pill ? '<span class="pill ' + (pill.cls || "") + '">' + pill.text + "</span>" : "") +
+        "</div>"
+      );
+    }
+
+    function lastBox(last) {
+      return (
+        '<div class="box ' + last.hue + '">' +
+          '<div class="last-head">' +
+            '<div class="box-head">Last statement</div>' +
+            '<span class="pill ' + last.status.cls + '">' + last.status.text + "</span>" +
+          "</div>" +
+          '<div class="cols">' +
+            '<div class="cell"><div class="lab">Period</div>' +
+              '<div class="period-line">' + last.p1 + "</div>" +
+              '<div class="period-line">' + last.p2 + "</div></div>" +
+            cell("Statement date", last.stmt, null, { text: last.stmtPill }) +
+            cell("Due date", last.due, null, last.duePill) +
+          "</div>" +
+          '<div class="money-row">' +
+            cell("Due", last.dueM) +
+            cell("Paid", last.paidM, "paid") +
+            cell("Pending", last.pendM, last.hue === "green" ? "paid" : "pend") +
+          "</div>" +
+        "</div>"
+      );
+    }
+
+    function currentBox() {
+      return (
+        '<div class="box blue">' +
+          '<div class="box-head">Current statement</div>' +
+          '<div class="cols">' +
+            '<div class="cell"><div class="lab">Period</div>' +
+              '<div class="period-line">' + current.p1 + "</div>" +
+              '<div class="period-line">' + current.p2 + "</div></div>" +
+            cell("Statement date", current.stmt, null, { text: current.stmtDays }) +
+            cell("Due date", current.due, null, { text: current.dueDays }) +
+          "</div>" +
+        "</div>"
+      );
+    }
+
+    function ledgerCard() {
+      return (
+        '<div>' +
+          '<div class="kind-lab">Ledger account — unchanged</div>' +
+          '<div class="card red" style="margin-top:6px">' +
+            '<div class="name-row">' +
+              '<div class="name-cluster"><div class="name">💳 HDFC Millennia</div></div>' +
+              '<div class="bal">−₹1,24,390</div>' +
+            "</div>" +
+            lastBox(lastLedger) +
+            currentBox() +
+          "</div>" +
+        "</div>"
+      );
+    }
+
+    function nameOnly() {
+      return '<div class="name">✈️ Amex Platinum</div>';
+    }
+
+    function trackerInner() {
+      return lastBox(lastTracker) + currentBox();
+    }
+
+    function trackerCard(key) {
+      if (key === "A") {
+        return (
+          '<div class="card green">' +
+            '<div class="ribbon">BILL</div>' +
+            '<div class="name-row"><div class="name-cluster">' + nameOnly() + "</div></div>" +
+            trackerInner() +
+          "</div>"
+        );
+      }
+      if (key === "B") {
+        return (
+          '<div class="card green">' +
+            '<div class="rail-wrap">' +
+              '<div class="rail"></div>' +
+              '<div class="rail-body">' +
+                '<div class="name-row">' +
+                  '<div class="name-stack">' + nameOnly() + '<div class="caption">Bill tracker</div></div>' +
+                "</div>" +
+                trackerInner() +
+              "</div>" +
+            "</div>" +
+          "</div>"
+        );
+      }
+      if (key === "C") {
+        return (
+          '<div class="card green">' +
+            '<div class="id-row">' +
+              '<div class="well">✈️</div>' +
+              '<div class="id-text">' + nameOnly() + '<div class="caption">Bill tracker</div></div>' +
+            "</div>" +
+            trackerInner() +
+          "</div>"
+        );
+      }
+      if (key === "D") {
+        return (
+          '<div class="card green">' +
+            '<div class="band"><span class="band-dot"></span> Bill tracker</div>' +
+            '<div class="name-row"><div class="name-cluster">' + nameOnly() + "</div></div>" +
+            trackerInner() +
+          "</div>"
+        );
+      }
+      return (
+        '<div class="card green">' +
+          '<div class="ticket">' +
+            '<div class="ticket-main">' +
+              '<div class="name-row"><div class="name-cluster">' + nameOnly() + "</div></div>" +
+              trackerInner() +
+            "</div>" +
+            '<div class="ticket-stub">BILL</div>' +
+          "</div>" +
+        "</div>"
+      );
+    }
+
+    function currentKey() {
+      const q = new URLSearchParams(location.search).get("variant");
+      const hit = VARIANTS.find((v) => v.key === q);
+      return hit ? hit.key : "A";
+    }
+
+    function setKey(key) {
+      const url = new URL(location.href);
+      url.searchParams.set("variant", key);
+      history.replaceState(null, "", url);
+      paint();
+    }
+
+    function cycle(dir) {
+      const i = VARIANTS.findIndex((v) => v.key === currentKey());
+      const next = VARIANTS[(i + dir + VARIANTS.length) % VARIANTS.length];
+      setKey(next.key);
+    }
+
+    function paint() {
+      const key = currentKey();
+      const v = VARIANTS.find((x) => x.key === key);
+      document.getElementById("list").innerHTML =
+        ledgerCard() +
+        '<div><div class="kind-lab">Tracker — option ' + key + "</div>" +
+        '<div style="margin-top:6px">' + trackerCard(key) + "</div></div>";
+      document.getElementById("switchLab").textContent = key + " — " + v.name;
+      document.getElementById("note").innerHTML = "<b>" + v.name + ".</b> " + v.note;
+    }
+
+    document.getElementById("prev").onclick = () => cycle(-1);
+    document.getElementById("next").onclick = () => cycle(1);
+    document.addEventListener("keydown", (e) => {
+      const t = e.target;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+      if (e.key === "ArrowLeft") cycle(-1);
+      if (e.key === "ArrowRight") cycle(1);
+    });
+    paint();
+  </script>
+</body>
+</html>

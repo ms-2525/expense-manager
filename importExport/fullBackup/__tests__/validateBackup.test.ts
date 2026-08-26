@@ -106,4 +106,10 @@ describe('validateBackupForRestore', () => {
       validateBackupForRestore(minimalBackup({ schemaVersion: 27 }), 28).ok,
     ).toBe(true);
   });
+
+  it('allows a pre-bill-tracker file on the current schema', () => {
+    expect(
+      validateBackupForRestore(minimalBackup({ schemaVersion: 28 }), 29).ok,
+    ).toBe(true);
+  });
 });

@@ -10,11 +10,16 @@ import { AppPressable } from '@/ui/components/AppPressable';
 import { colors, fonts, fontSize, layout, radii, space } from '@/ui/theme/tokens';
 
 /**
- * Sheet option-row height (padding 14×2 + label line + margin) — used to size
- * the list so more options grow the dropdown instead of staying at a short cap.
+ * Option-row budget for list maxHeight (pad + label + selected border + margin).
+ * 56 clips on Android (font padding + 1.5 selected border) — do not drop back.
  */
-export const SELECT_SHEET_ROW_HEIGHT = 56;
+export const SELECT_SHEET_ROW_HEIGHT = 60;
 
+/** Extra on ≤6-option lists so the last row cannot clip. Required for the 3-row type sheet. */
+export const SELECT_SHEET_SHORT_LIST_FIT_SLACK = 12;
+
+const SELECT_SHEET_SHORT_LIST_MAX_COUNT = 6;
+const SELECT_SHEET_SHORT_LIST_MIN_HEIGHT = 160;
 /** Short lists stay compact; long lists expand toward most of the screen. */
 const SELECT_SHEET_SHORT_LIST_CAP = 360;
 /** Fraction of window height long pickers may use for the option list. */
@@ -30,13 +35,19 @@ export function selectSheetListMaxHeight(
   windowHeight: number,
 ): number {
   const count = Math.max(optionCount, 0);
-  const contentH = Math.max(count, 1) * SELECT_SHEET_ROW_HEIGHT;
+  const short = count <= SELECT_SHEET_SHORT_LIST_MAX_COUNT;
+  const contentH =
+    Math.max(count, 1) * SELECT_SHEET_ROW_HEIGHT +
+    (short ? SELECT_SHEET_SHORT_LIST_FIT_SLACK : 0);
   const longCap = Math.max(
     SELECT_SHEET_SHORT_LIST_CAP,
     Math.round(windowHeight * SELECT_SHEET_LONG_LIST_FRACTION),
   );
-  if (count <= 6) {
-    return Math.min(SELECT_SHEET_SHORT_LIST_CAP, Math.max(contentH, 160));
+  if (short) {
+    return Math.min(
+      SELECT_SHEET_SHORT_LIST_CAP,
+      Math.max(contentH, SELECT_SHEET_SHORT_LIST_MIN_HEIGHT),
+    );
   }
   return Math.min(Math.max(contentH, SELECT_SHEET_SHORT_LIST_CAP), longCap);
 }

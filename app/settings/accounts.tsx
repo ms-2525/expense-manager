@@ -42,6 +42,7 @@ import {
   type AmountDisplayFormat,
 } from '@/domain/money';
 import { stockBalanceAmountDisplay } from '@/ui/presentation';
+import { countBillTrackers } from '@/features/billTracker';
 import {
   listAccountBalancesAndLastDates,
   listAccountIdsWithNotes,
@@ -73,6 +74,7 @@ import {
   resolveAccountEmoji,
 } from '@/ui/components/EmojiIcon';
 import { CollapsedArchiveSection } from '@/ui/components/CollapsedArchiveSection';
+import { DashedFieldButton } from '@/ui/components/DashedFieldButton';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { LastTxnMetricTitle } from '@/ui/components/LastTxnMetricTitle';
@@ -136,6 +138,7 @@ export default function SettingsAccountsScreen() {
   /** False on blur — drop Sortable trees before stack pop (grouped mode). */
   const [sortableEnabled, setSortableEnabled] = useState(true);
   const [typeFilter, setTypeFilter] = useState(ACCOUNT_TYPE_FILTER_ALL);
+  const [billTrackerCount, setBillTrackerCount] = useState(0);
   const [collapsedTypeKeys, setCollapsedTypeKeys] = useState(
     () => new Set<string>(),
   );
@@ -150,10 +153,11 @@ export default function SettingsAccountsScreen() {
     }
     try {
       const db = await openAppDatabase();
-      const [rows, types, profile] = await Promise.all([
+      const [rows, types, profile, trackerCount] = await Promise.all([
         listAccountsIncludingArchived(db, userId),
         listAccountTypes(db, userId),
         getUserProfile(db, userId),
+        countBillTrackers(db, userId),
       ]);
       const { balancesById, lastTxnDateById } =
         await listAccountBalancesAndLastDates(db, userId, rows);
@@ -165,6 +169,7 @@ export default function SettingsAccountsScreen() {
       setLastTxnById(lastTxnDateById);
       setBalancesById(balancesById);
       setAccountIdsWithNotes(noteIds);
+      setBillTrackerCount(trackerCount);
       setGroupAccountsByType(profile?.groupAccountsByType ?? false);
       if (profile) {
         setCurrencySymbol(profile.currencySymbol);
@@ -637,6 +642,17 @@ export default function SettingsAccountsScreen() {
         />
       ) : null}
 
+      <DashedFieldButton
+        label={
+          billTrackerCount === 1
+            ? 'Bill trackers · 1'
+            : `Bill trackers · ${billTrackerCount}`
+        }
+        accessibilityLabel="Open bill trackers"
+        onPress={() => router.push('/settings/bill-trackers' as Href)}
+        style={styles.billTrackersDoor}
+      />
+
       <Text style={styles.hint}>{hint}</Text>
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
@@ -770,6 +786,9 @@ const styles = StyleSheet.create({
   },
   hint: {
     ...textStyles.subtext,
+    marginBottom: space[12],
+  },
+  billTrackersDoor: {
     marginBottom: space[12],
   },
   staticList: {

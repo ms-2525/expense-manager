@@ -168,7 +168,8 @@ export function formatLastTxnIsoForDisplay(
 
 /**
  * Inclusive date-range labels (search chips, ledger Recent).
- * Compact — no weekday. Glue is **`to`** (same as Home / Cards / Analysis).
+ * Compact — no weekday. Both ends: glue **`to`**. Open start: **`From date`**.
+ * Open end: **`Until date`**. Do not paint `…` for a missing side.
  */
 export function formatIsoRangeForDisplay(
   startIso: string | null | undefined,
@@ -177,11 +178,16 @@ export function formatIsoRangeForDisplay(
 ): string {
   const start = startIso
     ? formatIsoForDisplay(startIso, displayFormat, { withWeekday: false })
-    : '…';
+    : null;
   const end = endIso
     ? formatIsoForDisplay(endIso, displayFormat, { withWeekday: false })
-    : '…';
-  return start === end ? start : `${start} to ${end}`;
+    : null;
+  if (start && end) {
+    return start === end ? start : `${start} to ${end}`;
+  }
+  if (start) return `From ${start}`;
+  if (end) return `Until ${end}`;
+  return '';
 }
 
 /**

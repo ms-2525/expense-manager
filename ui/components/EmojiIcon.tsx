@@ -42,20 +42,14 @@ export function resolveAccountEmoji(
 }
 
 /**
- * Name-field preview emoji for accounts: custom icon if set, else type default
- * when a type is selected. Null when nothing to show yet.
+ * Name-field preview on AccountForm + BillTrackerForm. Stored icon only — never type-default.
+ * Empty Icon field → no glyph in Name. Lists/cards still use
+ * `resolveAccountEmoji` for the type fallback.
  */
 export function resolveAccountNamePreviewEmoji(
   icon: string | null | undefined,
-  type: string | null | undefined,
 ): string | null {
-  if (icon?.trim()) {
-    return resolveMasterEmoji(icon);
-  }
-  if (type?.trim()) {
-    return resolveAccountEmoji(icon, type);
-  }
-  return null;
+  return resolveMasterEmoji(icon);
 }
 
 type EmojiIconProps = {

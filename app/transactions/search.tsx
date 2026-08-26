@@ -243,6 +243,11 @@ export default function TransactionSearchScreen() {
     () => new Map(subcategories.map((s) => [s.id, s])),
     [subcategories],
   );
+  const subcategoryParentById = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const s of subcategories) m.set(s.id, s.categoryId);
+    return m;
+  }, [subcategories]);
   const payeeById = useMemo(
     () => new Map(payees.map((p) => [p.id, p])),
     [payees],
@@ -377,6 +382,7 @@ export default function TransactionSearchScreen() {
         filters,
         linkParticipants,
         attachmentTxnIds,
+        subcategoryParentById,
       );
     });
   }, [
@@ -387,6 +393,7 @@ export default function TransactionSearchScreen() {
     attachmentTxnIds,
     excludeId,
     archivedAccountIds,
+    subcategoryParentById,
   ]);
 
   // Same day-section chrome as Global Transactions (`app/(tabs)/transactions.tsx`).
@@ -430,6 +437,7 @@ export default function TransactionSearchScreen() {
     matchCount: results.length,
     hasQueryOrFilters,
   });
+  const showResultCount = enterReady && !loading && !error;
 
   function onRemoveChip(chip: ActiveFilterChip) {
     setFilters((prev) => removeActiveFilterChip(prev, chip));
@@ -513,6 +521,16 @@ export default function TransactionSearchScreen() {
         </Text>
       ) : null}
 
+      {showResultCount ? (
+        <Text
+          style={styles.resultCount}
+          accessibilityRole="text"
+          accessibilityLabel={resultCountLabel}
+        >
+          {resultCountLabel}
+        </Text>
+      ) : null}
+
       {activeChips.length > 0 ? (
         <TransactionSearchActiveChipStrip
           chips={activeChips}
@@ -536,13 +554,6 @@ export default function TransactionSearchScreen() {
         </View>
       ) : (
         <View style={styles.resultsWrap}>
-          <Text
-            style={styles.resultCount}
-            accessibilityRole="text"
-            accessibilityLabel={resultCountLabel}
-          >
-            {resultCountLabel}
-          </Text>
           <LedgerDaySectionList
             sections={sections}
             keyExtractor={(item) => item.id}
@@ -634,8 +645,9 @@ const styles = StyleSheet.create({
   resultCount: {
     marginBottom: space[6],
     fontFamily: fonts.medium,
-    fontSize: fontSize.xs,
+    fontSize: fontSize.sm,
     color: colors.textMuted,
+    textAlign: 'center',
   },
   listFlex: {
     flex: 1,

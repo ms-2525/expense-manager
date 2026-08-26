@@ -3,11 +3,15 @@
  * Icon is a separate column (never embedded in Name).
  * Tags + Cashback Rates have no icon in the app schema.
  *
- * Accounts is export-only (Include masters ON); not in MASTER_SHEET_NAMES
- * so Import masters ignores it. Not on the download template.
+ * Accounts / Bill Trackers / Recurring / Budgets are export-only
+ * (Include masters ON); not in MASTER_SHEET_NAMES so Import masters
+ * ignores them. Not on the download template.
  */
 
 export const MASTER_SHEET_ACCOUNTS = 'Accounts' as const;
+export const MASTER_SHEET_BILL_TRACKERS = 'Bill Trackers' as const;
+export const MASTER_SHEET_RECURRING = 'Recurring' as const;
+export const MASTER_SHEET_BUDGETS = 'Budgets' as const;
 export const MASTER_SHEET_CATEGORIES = 'Categories' as const;
 export const MASTER_SHEET_SUBCATEGORIES = 'Subcategories' as const;
 export const MASTER_SHEET_PAYMENT_MODES = 'Payment Modes' as const;
@@ -37,6 +41,57 @@ export const ACCOUNTS_HEADERS = [
   'Billing Cycle Day',
   'Payment Grace Period',
   'Archived',
+  'Notes',
+  'Attachments',
+] as const;
+
+/** Export-only Bill Trackers sheet (not ledger accounts). */
+export const BILL_TRACKERS_HEADERS = [
+  'Name',
+  'Icon',
+  'Billing Cycle Day',
+  'Payment Grace Period',
+  'Notes',
+  'Attachments',
+] as const;
+
+/** Export-only Recurring sheet (rules, not posted catch-up rows). */
+export const RECURRING_HEADERS = [
+  'Name',
+  'Active',
+  'Type',
+  'Income Amount',
+  'Expense Amount',
+  'Transfer Amount',
+  'Outflow Account',
+  'Inflow Account',
+  'Category',
+  'Subcategory',
+  'Payment Mode',
+  'Tags',
+  'Payee Payer',
+  'Remarks',
+  'Cashback Percent',
+  'Pattern',
+  'Schedule',
+  'Time',
+  'Start Date',
+  'End Date',
+  'Last Posted Date',
+  'Next Due Date',
+  'Skip Dates',
+] as const;
+
+/** Export-only Budgets sheet (stored parent + sub-category cards). */
+export const BUDGETS_HEADERS = [
+  'Category',
+  'Subcategory',
+  'Role',
+  'Kind',
+  'Grain',
+  'Amount',
+  'Start Date',
+  'End Date',
 ] as const;
 
 export type MasterSheetName = (typeof MASTER_SHEET_NAMES)[number];

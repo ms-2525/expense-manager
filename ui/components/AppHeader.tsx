@@ -11,6 +11,14 @@ import { colors, fonts, fontSize, iconSize, layout, radii, space } from '@/ui/th
 /** Matches `Button` soft semantic press feedback app-wide. */
 export const HEADER_ICON_PRESSED_OPACITY = 0.88;
 
+/** Tab title type. */
+export const appHeaderTitleType = {
+  fontFamily: fonts.bold,
+  fontSize: fontSize['2xl'],
+  letterSpacing: -0.4,
+  color: colors.textPrimary,
+} as const;
+
 export type HeaderIconVariant = 'default' | 'warning' | 'alert';
 export type HeaderIconEnterMotion = 'none' | 'fade';
 export type HeaderIconBadgeTone = 'count' | 'alert';
@@ -33,8 +41,19 @@ type AppHeaderProps = {
    * Defaults to true on root tabs; false when `onBack` is set (detail chrome).
    */
   showEyebrow?: boolean;
+  /**
+   * Control on the **title baseline** (same line as the screen name).
+   * Cards source cycle lives here. Do not put that in `right` — `right`
+   * is icon rings, vertically centered against eyebrow + title.
+   */
+  titleRight?: ReactNode;
   /** Optional trailing actions (icon buttons). */
   right?: ReactNode;
+  /**
+   * Tab-root title colour — pass `tabBarAccent(routeName)` so it matches
+   * that tab’s pill. Drill-ins omit this and stay `textPrimary`.
+   */
+  titleColor?: string;
   /** Extra style on the header row (e.g. tighter `marginBottom` on Settings). */
   style?: StyleProp<ViewStyle>;
 };
@@ -51,7 +70,9 @@ export function AppHeader({
   onBack,
   backAccessibilityLabel = 'Go back',
   showEyebrow,
+  titleRight,
   right,
+  titleColor,
   style,
 }: AppHeaderProps) {
   const eyebrowVisible = showEyebrow ?? onBack == null;
@@ -71,15 +92,24 @@ export function AppHeader({
             {APP_NAME}
           </Text>
         ) : null}
-        <Text
-          style={[styles.title, !eyebrowVisible && styles.titleDetail]}
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.6}
-          ellipsizeMode="tail"
-        >
-          {title}
-        </Text>
+        <View style={styles.titleLine}>
+          <Text
+            style={[
+              styles.title,
+              !eyebrowVisible && styles.titleDetail,
+              titleColor ? { color: titleColor } : null,
+            ]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.6}
+            ellipsizeMode="tail"
+          >
+            {title}
+          </Text>
+          {titleRight ? (
+            <View style={styles.titleRight}>{titleRight}</View>
+          ) : null}
+        </View>
       </View>
       {right ? <View style={styles.actions}>{right}</View> : null}
     </View>
@@ -232,6 +262,16 @@ const styles = StyleSheet.create({
     // Prevent long titles from painting over the trailing action.
     overflow: 'hidden',
   },
+  titleLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: layout.headerTitleSideGap,
+    minWidth: 0,
+  },
+  titleRight: {
+    flexShrink: 0,
+    marginLeft: 'auto',
+  },
   eyebrow: {
     fontFamily: fonts.semibold,
     fontSize: fontSize.md,
@@ -239,10 +279,9 @@ const styles = StyleSheet.create({
     marginBottom: space[4],
   },
   title: {
-    fontFamily: fonts.bold,
-    fontSize: fontSize['2xl'],
-    letterSpacing: -0.4,
-    color: colors.textPrimary,
+    flexShrink: 1,
+    minWidth: 0,
+    ...appHeaderTitleType,
   },
   /** Stack detail titles — match `stackHeaderScreenOptions.headerTitleStyle`. */
   titleDetail: {

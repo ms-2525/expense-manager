@@ -2,7 +2,7 @@ import {
   CATEGORIES_HEADERS,
   MASTER_SHEET_CATEGORIES,
 } from '../masterHeaders';
-import { appendMasterSheets } from '../exportMasters';
+import { appendMasterSheets, emptyMasterExportPayload } from '../exportMasters';
 
 jest.mock('exceljs', () => {
   class MockSheet {
@@ -49,20 +49,16 @@ describe('Categories Investment column (Excel masters)', () => {
 
   it('export writes Yes/No from isInvestment flag', () => {
     const workbook = new ExcelJS.Workbook();
-    appendMasterSheets(workbook, {
-      accounts: [],
-      categories: [
-        { name: 'SIP', kind: 'expense', icon: null, isInvestment: true },
-        { name: 'Food', kind: 'expense', icon: '🍔', isInvestment: false },
-        { name: 'Salary', kind: 'income', icon: null, isInvestment: false },
-      ],
-      subcategories: [],
-      paymentModes: [],
-      tags: [],
-      payees: [],
-      cashbackRates: [],
-      accountWiseEmpty: [],
-    });
+    appendMasterSheets(
+      workbook,
+      emptyMasterExportPayload({
+        categories: [
+          { name: 'SIP', kind: 'expense', icon: null, isInvestment: true },
+          { name: 'Food', kind: 'expense', icon: '🍔', isInvestment: false },
+          { name: 'Salary', kind: 'income', icon: null, isInvestment: false },
+        ],
+      }),
+    );
     const sheet = workbook.getWorksheet(MASTER_SHEET_CATEGORIES) as unknown as {
       rows: unknown[][];
     };

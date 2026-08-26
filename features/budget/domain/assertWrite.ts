@@ -3,6 +3,11 @@
  * mutates existing rows or invents an end date.
  */
 
+import {
+  budgetRangeContainedIn,
+  budgetRangesOverlap,
+  planChildDatesOnParentEdit,
+} from './range';
 import type { BudgetDefinition } from './types';
 
 export const BUDGET_WRITE_ERROR_CODES = [
@@ -11,6 +16,7 @@ export const BUDGET_WRITE_ERROR_CODES = [
   'end_before_start',
   'amount_not_positive',
   'sub_without_parent',
+  'sub_dates_outside_parent',
   'sub_sum_exceeds_parent',
   'parent_below_sub_sum',
 ] as const;
@@ -51,17 +57,6 @@ function fail(
   return { ok: false, error: { code, ...extra } };
 }
 
-function datesOverlap(
-  aStart: string,
-  aEnd: string | null,
-  bStart: string,
-  bEnd: string | null,
-): boolean {
-  if (aEnd != null && bStart > aEnd) return false;
-  if (bEnd != null && aStart > bEnd) return false;
-  return true;
-}
-
 function sameOverlapKey(a: BudgetDefinition, b: BudgetDefinition): boolean {
   return (
     a.categoryId === b.categoryId &&
@@ -94,13 +89,16 @@ export function assertWrite(args: {
     if (!parent || parent.parentBudgetId != null) {
       return fail('sub_without_parent');
     }
-    if (
-      payload.grain !== parent.grain ||
-      payload.startIso !== parent.startIso ||
-      payload.endIso !== parent.endIso ||
-      payload.categoryId !== parent.categoryId
-    ) {
+    if (payload.grain !== parent.grain || payload.categoryId !== parent.categoryId) {
       return fail('sub_without_parent');
+    }
+    if (
+      !budgetRangeContainedIn(
+        { startIso: payload.startIso, endIso: payload.endIso },
+        { startIso: parent.startIso, endIso: parent.endIso },
+      )
+    ) {
+      return fail('sub_dates_outside_parent');
     }
 
     const siblingSum = others
@@ -124,12 +122,23 @@ export function assertWrite(args: {
         parentAmountMinor: payload.amountMinor,
       });
     }
+    const previousParent = existing.find((row) => row.id === payload.id);
+    if (previousParent) {
+      for (const child of others.filter((row) => row.parentBudgetId === payload.id)) {
+        const planned = planChildDatesOnParentEdit({
+          previousParent,
+          nextParent: payload,
+          child,
+        });
+        if (!planned) return fail('sub_dates_outside_parent');
+      }
+    }
   }
 
   for (const other of others) {
     if (!sameOverlapKey(payload, other)) continue;
     if (
-      !datesOverlap(
+      !budgetRangesOverlap(
         payload.startIso,
         payload.endIso,
         other.startIso,

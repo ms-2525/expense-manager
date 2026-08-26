@@ -1,11 +1,14 @@
 import { TIME_WHEEL_ROW } from '@/ui/components/pickerSheetStyles';
 import {
   clampWheelVelocity,
+  finiteWheelMaxOffset,
+  finiteWheelSnapOffset,
   indexFromWheelOffset,
   itemTranslateY,
   offsetForWheelIndex,
   shouldLoopTimeWheel,
   snapWheelOffset,
+  TIME_WHEEL_HIDE_AFTER_ROWS,
   TIME_WHEEL_MAX_VELOCITY,
   wrapIndex,
 } from '@/ui/components/timeWheel';
@@ -120,5 +123,38 @@ describe('clampWheelVelocity', () => {
       -TIME_WHEEL_MAX_VELOCITY,
     );
     expect(clampWheelVelocity(800)).toBe(800);
+  });
+});
+
+describe('finiteWheelSnapOffset', () => {
+  const hidePx = TIME_WHEEL_HIDE_AFTER_ROWS * ROW;
+
+  it('maps AM/PM onto one row, never past the two values', () => {
+    expect(finiteWheelMaxOffset(2, ROW)).toBe(ROW);
+    expect(finiteWheelSnapOffset(0, 800, 2, ROW)).toBe(ROW);
+    expect(finiteWheelSnapOffset(ROW, -800, 2, ROW)).toBe(0);
+    expect(finiteWheelSnapOffset(ROW * 0.2, 0, 2, ROW)).toBe(0);
+    expect(finiteWheelSnapOffset(ROW * 0.8, 0, 2, ROW)).toBe(ROW);
+  });
+
+  it('keeps AM and PM on-screen after a wild fling (no empty column)', () => {
+    const flings: Array<[number, number]> = [
+      [0, 20_000],
+      [ROW, -20_000],
+      [ROW / 2, 0],
+      [500, 8_000],
+      [-120, -8_000],
+    ];
+    for (const [offset, velocity] of flings) {
+      const snapped = finiteWheelSnapOffset(offset, velocity, 2, ROW);
+      expect(snapped).toBeGreaterThanOrEqual(0);
+      expect(snapped).toBeLessThanOrEqual(ROW);
+      expect(Math.abs(itemTranslateY(0, snapped, 2, ROW, false))).toBeLessThan(
+        hidePx,
+      );
+      expect(Math.abs(itemTranslateY(1, snapped, 2, ROW, false))).toBeLessThan(
+        hidePx,
+      );
+    }
   });
 });

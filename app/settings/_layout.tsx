@@ -27,6 +27,23 @@ export default function SettingsStackLayout() {
         options={{ headerShown: false, title: 'Settings' }}
       />
       <Stack.Screen name="accounts" options={{ title: 'Accounts' }} />
+      <Stack.Screen name="bill-trackers" options={{ title: 'Bill trackers' }} />
+      <Stack.Screen
+        name="bill-trackers-new"
+        options={{
+          title: 'New bill tracker',
+          animation: stackMotion.sheet,
+          animationDuration: stackMotion.sheetDuration,
+        }}
+      />
+      <Stack.Screen
+        name="bill-trackers-edit"
+        options={{
+          title: 'Edit bill tracker',
+          animation: stackMotion.sheet,
+          animationDuration: stackMotion.sheetDuration,
+        }}
+      />
       <Stack.Screen
         name="account-types"
         options={{ title: 'Account types' }}
@@ -86,6 +103,7 @@ export default function SettingsStackLayout() {
         name="full-backup-restore"
         options={{ title: 'Restore backup' }}
       />
+      <Stack.Screen name="attachments" options={{ title: 'Attachments' }} />
       <Stack.Screen
         name="attachments-backup"
         options={{ title: 'Backup attachments' }}

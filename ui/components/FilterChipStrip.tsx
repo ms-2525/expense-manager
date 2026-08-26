@@ -1,35 +1,44 @@
 /**
  * Shared filter chips — outline when idle, solid fill when selected.
+ * Sideways-scroll: full label (`horizontalChipNoTruncate`) — do not cap width.
  * Default is single-select via `selectedKey` (Home types, Cards hub, Recurring).
  * Per-chip `selected` allows several filled chips (SMS inbox cycling row).
  * Analysis scope chips (account / flow / category / periods) are multi-independent
  * sheet triggers in AnalysisChrome, not this strip.
  */
 
+import { Ionicons } from '@expo/vector-icons';
 import {
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
   View,
   type StyleProp,
+  type TextStyle,
   type ViewStyle,
 } from 'react-native';
 import { AppPressable } from '@/ui/components/AppPressable';
+import { horizontalChipNoTruncate } from '@/ui/components/horizontalChipNoTruncate';
 
 import {
   colors,
+  fontSize,
   fonts,
+  iconSize,
   radii,
   space,
 } from '@/ui/theme/tokens';
 
-export type FilterChipTone = 'blue' | 'green' | 'amber' | 'red';
+export type FilterChipTone = 'blue' | 'green' | 'amber' | 'red' | 'purple';
 
 export type FilterChipItem = {
   key: string;
   label: string;
   /** Optional count badge (omit for label-only chips). */
   count?: number;
+  /** Leading master emoji (Budget category picker). */
+  emoji?: string | null;
   /** Accent family; default blue. */
   tone?: FilterChipTone;
   accessibilityLabel?: string;
@@ -38,6 +47,9 @@ export type FilterChipItem = {
    * `selectedKey` so several chips can be filled at once.
    */
   selected?: boolean;
+  /** Trailing X — nested hit, does not fire `onPress` (Budget Categories pill). */
+  onClear?: () => void;
+  clearAccessibilityLabel?: string;
 };
 
 /** Per-chip `selected` wins; otherwise compare `key` to the strip's single-select. */
@@ -125,6 +137,19 @@ const TONES: Record<FilterChipTone, ChipToneColors> = {
     countBgOn: 'rgba(255, 255, 255, 0.22)',
     countTextOn: '#ffffff',
   },
+  /** Intelligence — Cards Trackers cycle + other tracker chips. */
+  purple: {
+    border: 'rgba(192, 132, 252, 0.4)',
+    bg: 'transparent',
+    label: colors.accentPurple,
+    countBg: colors.accentPurpleSoft,
+    countText: colors.accentPurple,
+    borderOn: colors.accentPurple,
+    bgOn: colors.accentPurple,
+    labelOn: colors.background,
+    countBgOn: 'rgba(255, 255, 255, 0.22)',
+    countTextOn: colors.background,
+  },
 };
 
 const LABEL_SIZE = 14;
@@ -134,6 +159,111 @@ const PAD_H = 10;
 const STRIP_GAP = 7;
 const CHIP_GAP = 5;
 const COUNT_MIN_W = 20;
+const EMOJI_BOX = 18;
+
+type FilterChipProps = {
+  chip: FilterChipItem;
+  selected: boolean;
+  onPress: () => void;
+  /** Extra type on the label. Omit for default FilterChip size. */
+  labelStyle?: StyleProp<TextStyle>;
+};
+
+/** One FilterChipStrip chip — use this for a single cycling well, not a second kit. */
+export function FilterChip({
+  chip,
+  selected,
+  onPress,
+  labelStyle,
+}: FilterChipProps) {
+  const tone = TONES[chip.tone ?? 'blue'];
+  const a11y =
+    chip.accessibilityLabel ??
+    (chip.count != null ? `${chip.label}, ${chip.count}` : chip.label);
+  const emoji = chip.emoji?.trim() ? chip.emoji : null;
+  const labelColor = selected ? tone.labelOn : tone.label;
+  return (
+    <AppPressable
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      accessibilityLabel={a11y}
+      onPress={onPress}
+      style={({ pressed }) => [
+        horizontalChipNoTruncate.chip,
+        pressed && styles.pressed,
+      ]}
+    >
+      <View
+        style={[
+          styles.chip,
+          horizontalChipNoTruncate.chip,
+          selected && styles.chipOn,
+          {
+            borderColor: selected ? tone.borderOn : tone.border,
+            backgroundColor: selected ? tone.bgOn : tone.bg,
+          },
+        ]}
+      >
+        {emoji ? (
+          <View style={styles.emojiBox} collapsable={false}>
+            <Text style={styles.emoji} allowFontScaling={false}>
+              {emoji}
+            </Text>
+          </View>
+        ) : null}
+        <Text
+          style={[
+            styles.label,
+            horizontalChipNoTruncate.label,
+            selected && styles.labelOn,
+            labelStyle,
+            { color: labelColor },
+          ]}
+          numberOfLines={1}
+        >
+          {chip.label}
+        </Text>
+        {chip.count != null ? (
+          <View
+            style={[
+              styles.count,
+              {
+                backgroundColor: selected ? tone.countBgOn : tone.countBg,
+              },
+            ]}
+          >
+            <Text
+              style={[
+                styles.countText,
+                {
+                  color: selected ? tone.countTextOn : tone.countText,
+                },
+              ]}
+            >
+              {chip.count}
+            </Text>
+          </View>
+        ) : null}
+        {chip.onClear ? (
+          <AppPressable
+            accessibilityRole="button"
+            accessibilityLabel={
+              chip.clearAccessibilityLabel ?? `Clear ${chip.label}`
+            }
+            onPress={(e) => {
+              e.stopPropagation();
+              chip.onClear?.();
+            }}
+            hitSlop={6}
+            style={styles.clearHit}
+          >
+            <Ionicons name="close" size={iconSize.close} color={labelColor} />
+          </AppPressable>
+        ) : null}
+      </View>
+    </AppPressable>
+  );
+}
 
 export function FilterChipStrip({
   chips,
@@ -153,68 +283,14 @@ export function FilterChipStrip({
         style={[styles.scroll, fill && styles.scrollFill]}
         contentContainerStyle={[styles.strip, contentContainerStyle]}
       >
-        {chips.map((chip) => {
-          const on = isFilterChipSelected(chip, selectedKey);
-          const tone = TONES[chip.tone ?? 'blue'];
-          const a11y =
-            chip.accessibilityLabel ??
-            (chip.count != null
-              ? `${chip.label}, ${chip.count}`
-              : chip.label);
-          return (
-            <AppPressable
-              key={chip.key}
-              accessibilityRole="button"
-              accessibilityState={{ selected: on }}
-              accessibilityLabel={a11y}
-              onPress={() => onSelect(chip.key)}
-              style={({ pressed }) => pressed && styles.pressed}
-            >
-              <View
-                style={[
-                  styles.chip,
-                  on && styles.chipOn,
-                  {
-                    borderColor: on ? tone.borderOn : tone.border,
-                    backgroundColor: on ? tone.bgOn : tone.bg,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.label,
-                    on && styles.labelOn,
-                    { color: on ? tone.labelOn : tone.label },
-                  ]}
-                  numberOfLines={1}
-                >
-                  {chip.label}
-                </Text>
-                {chip.count != null ? (
-                  <View
-                    style={[
-                      styles.count,
-                      {
-                        backgroundColor: on ? tone.countBgOn : tone.countBg,
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.countText,
-                        {
-                          color: on ? tone.countTextOn : tone.countText,
-                        },
-                      ]}
-                    >
-                      {chip.count}
-                    </Text>
-                  </View>
-                ) : null}
-              </View>
-            </AppPressable>
-          );
-        })}
+        {chips.map((chip) => (
+          <FilterChip
+            key={chip.key}
+            chip={chip}
+            selected={isFilterChipSelected(chip, selectedKey)}
+            onPress={() => onSelect(chip.key)}
+          />
+        ))}
       </ScrollView>
     </View>
   );
@@ -254,6 +330,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: PAD_H,
     borderRadius: radii.pill,
     borderWidth: 1,
+  },
+  emojiBox: {
+    width: EMOJI_BOX,
+    height: EMOJI_BOX,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+    flexShrink: 0,
+  },
+  emoji: {
+    fontSize: fontSize.sm,
+    lineHeight: fontSize.sm + 2,
+    textAlign: 'center',
+    ...(Platform.OS === 'android' ? { includeFontPadding: false } : null),
+  },
+  clearHit: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: space[2],
+    flexShrink: 0,
   },
   chipOn: {
     borderWidth: 2,

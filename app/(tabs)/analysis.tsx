@@ -26,8 +26,8 @@ import {
 } from '@/ui/analysis/analysisReports';
 import { useAnalysis } from '@/ui/analysis/useAnalysis';
 import { useAnalysisTransactionSheet } from '@/ui/analysis/useAnalysisTransactionSheet';
-import { BUDGET_PATH, BudgetPill } from '@/features/budget';
 import { AppHeader } from '@/ui/components/AppHeader';
+import { tabBarAccent } from '@/ui/components/tabBarPaint';
 import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { useTabBarScrollPadding } from '@/ui/components/FloatingTabBar';
 import { Screen } from '@/ui/components/Screen';
@@ -66,9 +66,7 @@ export default function AnalysisTabScreen() {
       <Screen edges={['top', 'left', 'right']}>
         <AppHeader
           title="Analysis"
-          right={
-            <BudgetPill onPress={() => router.push(BUDGET_PATH)} />
-          }
+          titleColor={tabBarAccent('analysis')}
         />
         <View style={localStyles.centered}>
           <LoadingSpinner />
@@ -82,9 +80,7 @@ export default function AnalysisTabScreen() {
       <Screen edges={['top', 'left', 'right']}>
         <AppHeader
           title="Analysis"
-          right={
-            <BudgetPill onPress={() => router.push(BUDGET_PATH)} />
-          }
+          titleColor={tabBarAccent('analysis')}
         />
         <View style={localStyles.centered}>
           <LoadErrorState
@@ -101,7 +97,7 @@ export default function AnalysisTabScreen() {
     <Screen edges={['top', 'left', 'right']}>
       <AppHeader
         title="Analysis"
-        right={<BudgetPill onPress={() => router.push(BUDGET_PATH)} />}
+        titleColor={tabBarAccent('analysis')}
       />
       <AnalysisScopeChrome
         analysis={analysis}

@@ -27,6 +27,7 @@ describe('computeCountsFromTables', () => {
         { byte_size: 2048 },
       ],
       account_note_attachments: [{ byte_size: 512 }],
+      bill_tracker_note_attachments: [{ byte_size: 256 }],
     });
     expect(counts.masters.accounts).toBe(2);
     expect(counts.masters.accountTypes).toBe(1);
@@ -38,8 +39,8 @@ describe('computeCountsFromTables', () => {
       transfer: 1,
       total: 4,
     });
-    expect(counts.attachments).toBe(3);
-    expect(counts.attachmentsBytes).toBe(3584);
+    expect(counts.attachments).toBe(4);
+    expect(counts.attachmentsBytes).toBe(3840);
   });
 });
 

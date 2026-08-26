@@ -31,6 +31,7 @@ import {
 } from '@/domain/attachments';
 import { openAttachmentWithSystemApp } from '@/ui/attachments/openAttachment';
 import { shareAttachmentFile } from '@/ui/attachments/shareAttachment';
+import type { AttachmentRenameTarget } from '@/ui/attachments/useAttachmentRename';
 import { AppPressable } from '@/ui/components/AppPressable';
 import { screenFadeMotion, useOverlayMount } from '@/ui/motion';
 import { OverlayPortal } from '@/ui/overlay/OverlayHost';
@@ -58,6 +59,8 @@ type AttachmentFullscreenProps = {
   onClose: () => void;
   /** Form only — same effect as strip X. */
   onDelete?: (id: string) => void;
+  /** Form / All attachments — parent opens the rename overlay. */
+  onRename?: (target: AttachmentRenameTarget) => void;
   onError?: (message: string) => void;
 };
 
@@ -68,6 +71,7 @@ export function AttachmentFullscreen({
   planTier,
   onClose,
   onDelete,
+  onRename,
   onError,
 }: AttachmentFullscreenProps) {
   const insets = useSafeAreaInsets();
@@ -138,13 +142,34 @@ export function AttachmentFullscreen({
                 {displayItem.originalFilename}
               </Text>
               <View style={styles.topActions}>
+                {chrome.showRename && onRename ? (
+                  <AppPressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Rename file"
+                    disabled={busy}
+                    onPress={() =>
+                      onRename({
+                        id: displayItem.id,
+                        originalFilename: displayItem.originalFilename,
+                      })
+                    }
+                    style={styles.iconBtn}
+                    hitSlop={8}
+                  >
+                    <Ionicons
+                      name="create-outline"
+                      size={22}
+                      color={colors.textPrimary}
+                    />
+                  </AppPressable>
+                ) : null}
                 {chrome.showShare ? (
                   <AppPressable
                     accessibilityRole="button"
                     accessibilityLabel="Share"
                     disabled={busy}
                     onPress={() =>
-                      void run(() => shareAttachmentFile(displayItem.localUri))
+                      void run(() => shareAttachmentFile(displayItem))
                     }
                     style={styles.iconBtn}
                     hitSlop={8}
@@ -224,10 +249,7 @@ export function AttachmentFullscreen({
                       disabled={busy}
                       onPress={() =>
                         void run(() =>
-                          openAttachmentWithSystemApp(
-                            displayItem.localUri,
-                            displayItem.contentType,
-                          ),
+                          openAttachmentWithSystemApp(displayItem),
                         )
                       }
                       style={styles.openBtn}

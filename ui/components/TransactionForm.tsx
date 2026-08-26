@@ -47,6 +47,8 @@ import type {
 } from '@/storage/local';
 import {
   attachmentDraftFingerprint,
+  nextVisibleAttachmentDraft,
+  renameDraftAttachment,
   type AttachmentDraftItem,
 } from '@/domain/attachments';
 import { resolveAccountEmoji } from '@/ui/components/EmojiIcon';
@@ -255,9 +257,18 @@ export function TransactionForm({
     (draft: AttachmentDraftItem[]) => {
       attachmentDraftRef.current = draft;
       setAttachmentDraft(draft);
+      setViewerItem((prev) =>
+        nextVisibleAttachmentDraft(draft, prev?.id),
+      );
     },
     [],
   );
+
+  function handleRenameAttachment(id: string, filename: string) {
+    handleAttachmentDraftChange(
+      renameDraftAttachment(attachmentDraftRef.current, id, filename),
+    );
+  }
 
   const isDirty = isTransactionFormDirty(
     values,
@@ -790,6 +801,7 @@ export function TransactionForm({
         onDiscard={leave.discardAndLeave}
         onCloseViewer={() => setViewerItem(null)}
         onDeleteAttachment={handleDeleteAttachment}
+        onRenameAttachment={handleRenameAttachment}
         onViewerError={(message) => setLocalError(message)}
         onCalcConfirm={(next) => {
           patch({ amount: next });

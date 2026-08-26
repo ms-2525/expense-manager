@@ -12,4 +12,10 @@ describe('attachmentParentHref', () => {
       '/accounts/acc-hdfc/notes',
     );
   });
+
+  it('opens the bill tracker notes doorway', () => {
+    expect(attachmentParentHref('bill_tracker_note', 'tr-1')).toBe(
+      '/cards/trackers/tr-1/notes',
+    );
+  });
 });

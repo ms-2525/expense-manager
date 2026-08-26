@@ -56,7 +56,7 @@ const INSTRUCTION_LINES = [
   '• Cashback Rates: Percent only (e.g. 1.5).',
   `• Max ${MAX_MASTER_SHEET_ROWS} data rows per master sheet.`,
   '• Account-wise master types cannot be imported here — switch to Global or use Full backup.',
-  '• Accounts (opening balance, card fields, …) are not on this template — create in the app, or see export with Include masters.',
+  '• Accounts, Bill Trackers, Recurring, and Budgets are export-only (Include masters ON). They are not on this template and are not imported.',
   '',
   'Transactions sheet (import columns only)',
   '• Max 1,000 data rows (excluding the header).',

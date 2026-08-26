@@ -47,9 +47,11 @@ export {
 } from './transactionTime';
 
 export {
+  BILLING_CYCLE_DAY_HINT,
   parseBillingCycleDayInput,
   requireBillingCycleDay,
   statementPeriodFromBillingCycleDay,
+  statementPeriodLiveLabel,
 } from './statementPeriod';
 
 export {
@@ -60,6 +62,7 @@ export {
   MAX_PAYMENT_GRACE_DAYS,
   MIN_PAYMENT_GRACE_DAYS,
   parsePaymentGraceDaysInput,
+  PAYMENT_GRACE_PERIOD_HINT,
   paymentDueFromGraceLabel,
   requirePaymentGraceDays,
   statementCloseParts,

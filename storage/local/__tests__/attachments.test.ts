@@ -6,6 +6,7 @@ import {
   getAttachment,
   listAttachmentsForTransaction,
   purgeAttachmentBytesForTransaction,
+  updateAttachmentOriginalFilename,
   relativeStorageKey,
   withAttachmentPresence,
 } from '../attachments';
@@ -101,6 +102,21 @@ function createMemoryDb() {
           created_at: params[7],
           updated_at: params[8],
         });
+        return { changes: 1, lastInsertRowId: 0 };
+      }
+      if (sql.startsWith('UPDATE transaction_attachments')) {
+        const [filename, updatedAt, id, userId] = params as [
+          string,
+          string,
+          string,
+          string,
+        ];
+        const row = attachments.find(
+          (a) => a.id === id && a.user_id === userId,
+        );
+        if (!row) return { changes: 0, lastInsertRowId: 0 };
+        row.original_filename = filename;
+        row.updated_at = updatedAt;
         return { changes: 1, lastInsertRowId: 0 };
       }
       if (sql.startsWith('DELETE FROM transaction_attachments')) {
@@ -260,6 +276,36 @@ describe('attachment storage', () => {
     expect(attachments).toHaveLength(0);
     expect(mockDeletedKeys).toContain(created.storageKey);
     expect(await getAttachment(db, 'user-1', created.id)).toBeNull();
+  });
+
+  it('renames the label without moving the storage key', async () => {
+    const { db } = createMemoryDb();
+    const created = await createAttachment(
+      db,
+      'user-1',
+      {
+        transactionId: 'tx-1',
+        originalFilename: 'receipt.JPG',
+        contentType: 'image/jpeg',
+        byteSize: 10,
+      },
+      { planTier: 'subscribed' },
+    );
+    const storageKey = created.storageKey;
+
+    const renamed = await updateAttachmentOriginalFilename(
+      db,
+      'user-1',
+      created.id,
+      'hotel bill',
+    );
+    expect(renamed.originalFilename).toBe('hotel bill.JPG');
+    expect(renamed.storageKey).toBe(storageKey);
+    expect(renamed.storageKey).toBe(`attachments/${created.id}`);
+
+    await expect(
+      updateAttachmentOriginalFilename(db, 'user-1', created.id, 'a/b'),
+    ).rejects.toThrow(/Remove/);
   });
 
   it('purges bytes for a transaction (cascade prep)', async () => {

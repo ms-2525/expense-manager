@@ -1,6 +1,8 @@
 import {
   activeDraftItems,
   attachmentDraftFingerprint,
+  nextVisibleAttachmentDraft,
+  renameDraftAttachment,
   validateDraftAdd,
   type AttachmentDraftItem,
 } from '../draft';
@@ -35,5 +37,26 @@ describe('attachment draft helpers', () => {
     expect(attachmentDraftFingerprint(a)).not.toBe(
       attachmentDraftFingerprint(b),
     );
+  });
+
+  it('fingerprint changes when the filename is renamed', () => {
+    const a = [item({ id: '1', originalFilename: 'a.jpg' })];
+    const b = renameDraftAttachment(a, '1', 'hotel.jpg');
+    expect(b[0]?.originalFilename).toBe('hotel.jpg');
+    expect(attachmentDraftFingerprint(a)).not.toBe(
+      attachmentDraftFingerprint(b),
+    );
+  });
+
+  it('keeps the open viewer on the live draft item', () => {
+    const draft = [
+      item({ id: '1', originalFilename: 'a.jpg' }),
+      item({ id: '2', pendingRemove: true }),
+    ];
+    expect(nextVisibleAttachmentDraft(draft, '1')?.originalFilename).toBe(
+      'a.jpg',
+    );
+    expect(nextVisibleAttachmentDraft(draft, '2')).toBeNull();
+    expect(nextVisibleAttachmentDraft(draft, undefined)).toBeNull();
   });
 });

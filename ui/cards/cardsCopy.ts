@@ -57,6 +57,12 @@ export function lateByDaysLabel(days: number): string {
   return `Late by ${pluralDays(days)}`;
 }
 
+/**
+ * Closed unpaid cycle title chip. Short so the period range stays one line
+ * next to the pill (`Payment pending` wrapped `14-Jul-2026 to 13-Aug-2026`).
+ */
+export const CYCLE_PAYMENT_PENDING_LABEL = 'Pymt pending';
+
 /** Compact period range for cycle titles / statement stack header. */
 export function formatPeriodRangeLabel(
   startIso: string,

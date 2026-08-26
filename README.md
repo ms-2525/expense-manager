@@ -37,7 +37,7 @@ Prefer **deep modules** (small interface, lots of behaviour). Details: `docs/IMP
 
 | Area | Status |
 |------|--------|
-| Tabs | **Home · Transactions · Analysis · Cards · Settings** |
+| Tabs | **Home · Transactions · Analysis · Budget · Cards · Settings** |
 | Accounts, masters, scope, list order | Shipped |
 | Transactions, transfers, ledger, search | Shipped |
 | Analysis reports hub | Shipped |
@@ -54,7 +54,7 @@ Full matrix: `docs/IMPLEMENTATION.md` §1.
 
 ## Schema
 
-`SCHEMA_VERSION` lives in `storage/local/schema.ts` (currently **24**).  
+`SCHEMA_VERSION` lives in `storage/local/schema.ts` (currently **28**).  
 CREATE is source of truth for many DDL/CHECK changes — dev may need a local DB wipe after hard schema edits. See schema file comments + IMPLEMENTATION.
 
 ## Run
@@ -65,7 +65,7 @@ CREATE is source of truth for many DDL/CHECK changes — dev may need a local DB
 npm start
 ```
 
-For a **custom dev client / native SMS** path, use device build commands in [`COMMANDS.md`](./COMMANDS.md) (Expo Go alone may not cover all native modules).
+For a **custom dev client / native SMS** path, use device build commands in [`COMMANDS.md`](./COMMANDS.md) (Expo Go alone may not cover all native modules). Debug installs as **WM$G - Dev** (`com.expensemanager.app.dev`) so it can sit next to the release **WM$G** APK.
 
 If PowerShell blocks `npm` scripts, use `npm.cmd start` or enable scripts for your user.
 

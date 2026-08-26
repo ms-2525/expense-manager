@@ -1,4 +1,9 @@
 export {
+  recurringPatternSummary,
+  recurringPatternTitle,
+} from './patternCopy';
+
+export {
   CATCH_UP_CANDIDATE_CAP,
   RECURRING_PATTERNS,
   clampMonthDay,

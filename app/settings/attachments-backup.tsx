@@ -15,6 +15,7 @@ import {
   exportAndSharePresentAttachments,
   listPresentAttachmentExportEntries,
 } from '@/importExport/attachments';
+import { listAllBillTrackerNoteAttachments } from '@/features/billTracker';
 import {
   listAllAccountNoteAttachments,
   listAllAttachments,
@@ -45,11 +46,12 @@ export default function AttachmentsBackupScreen() {
   const refresh = useCallback(async () => {
     if (!userId) return;
     const db = await openAppDatabase();
-    const [txnRows, noteRows] = await Promise.all([
+    const [txnRows, noteRows, trackerNoteRows] = await Promise.all([
       listAllAttachments(db, userId),
       listAllAccountNoteAttachments(db, userId),
+      listAllBillTrackerNoteAttachments(db, userId),
     ]);
-    const rows = [...txnRows, ...noteRows];
+    const rows = [...txnRows, ...noteRows, ...trackerNoteRows];
     const presentEntries = await listPresentAttachmentExportEntries(db, userId);
     setCount(rows.length);
     setPresentCount(presentEntries.length);

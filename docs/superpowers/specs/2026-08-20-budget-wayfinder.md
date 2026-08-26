@@ -4,7 +4,8 @@
 **Status:** ready-for-agent  
 **Labels:** `enhancement`, `ready-for-agent`  
 **Issue:** [`.scratch/budget-wayfinder/spec.md`](../../.scratch/budget-wayfinder/spec.md)  
-**Tickets:** [`.scratch/budget-wayfinder/issues/`](../../.scratch/budget-wayfinder/issues/) (`01`–`08`)
+**Tickets:** [`.scratch/budget-wayfinder/issues/`](../../.scratch/budget-wayfinder/issues/) (`01`–`08`)  
+**Follow-on:** [`.scratch/budget-cmc-audit/spec.md`](../../.scratch/budget-cmc-audit/spec.md) (2026-08-26 CMC audit backlog — docs/tests; not a rewrite)
 
 This file mirrors the agent-ready spec. **Canonical:** `.scratch/budget-wayfinder/spec.md`.
 
@@ -24,7 +25,7 @@ When they split Groceries ₹15,000 into Fruit ₹12,000, Fruit must count **onl
 
 A **Budget** pill on the Analysis header opens a new Budget page (Expense / Income / Investment tabs, header outline **+**, collapsible time-box sections with own arrows and **ok / warning / red** counts). Each card is category + time box + typed amount + start + optional end; the amount repeats every box while in force. Month = calendar; week = Monday; Q / half-year / year = Settings FY.
 
-Subs are inner cards inside the parent group. **Residual leftover:** Groceries ₹15,000 + Fruit ₹12,000 → Fruit is Fruit-only; leftover ₹3,000 is all other Groceries until another slice is added. Fruit spend does not fill a parent that already has a Fruit slice. **One** Add/Edit sheet. Not-active = dashed border. Dates and amounts follow Settings. Save paths do **not** warn in this version.
+Subs are inner cards inside the parent group. **Residual leftover:** Groceries ₹15,000 + Fruit ₹12,000 → parent fill is typed ₹15,000 (all Groceries); leftover ₹3,000 is a last inner card **All other sub-categories (N)** until another slice is added. Fruit spend does not fill leftover on a parent that already has a Fruit slice. **One** Add/Edit sheet. Not-active = dashed border. Dates and amounts follow Settings. Save paths do **not** warn in this version.
 
 **Build order:** database + isolated engine + dummy-data tests, **then** UI.
 
@@ -53,17 +54,17 @@ The numbered list (100 stories: door, add, arrows, residual leftover, DRY editor
 - **Primary test seam:** one pure **project** function (definitions + reporting lines + visible box + FY start month → spent / leftover fill / remaining / tone / percent / active) and one pure **write-assert** function (overlap, open-ended, sub cap, parent-below-subs, dates, amount). Sort helper sits next to project.
 - Parked `wouldExceedBudgets` (transaction date, residual matching) — unit-tested, **not** called from Add/Edit/SMS/recurring/Excel.
 - Month = calendar; week = Monday; quarter / half-year / year = Settings FY. Half-year is new: H1/H2 **only** from FY start month (April → Apr–Sep / Oct–Mar). Never calendar Jan–Jun.
-- **Two money layers:** engine/SQLite/sub-cap/remaining/90% close = integer paise only (`spent * 10 >= fill * 9`). Parent **fill** = leftover. On-screen **%** = `floor(spent * 100 / fillAmount)`. **Display:** Settings amount format + currency symbol. Settings key `integer` is no commas, still 2 decimals — not whole rupees. **Dates** use Settings date format. Format at the UI edge only.
-- Residual parent (from prototype): `fillAmount(parent) = typed − sum(slices on THAT parent)`; parent lines skip subs that already have a slice on that card; leftover 0 + other spend → over.
+- **Two money layers:** engine/SQLite/sub-cap/remaining/tones = integer paise only. Spend bar: integer % **&lt;75** green, **75–90** amber, **after 90** red. Income still `spent * 10 >= fill * 9` close / `spent >= fill` cleared. Parent **fill** = typed amount (all category postings). Leftover fill = typed − slices on **that** parent, painted as a last inner card when slices exist. On-screen **%** = `floor(spent * 100 / fillAmount)`. **Display:** Settings amount format + currency symbol. Settings key `integer` is no commas, still 2 decimals — not whole rupees. **Dates** use Settings date format. Format at the UI edge only.
+- Residual leftover (from prototype): leftover inner card `fillAmount = typed − sum(slices on THAT parent)`; leftover lines skip subs that already have a slice on that card; leftover 0 + other spend → leftover card over. Parent envelope includes sliced spend.
 - Expense spent = form-signed net (refunds reduce). All accounts. Transfers ignored. Income = minimum target; same 90% integer split (behind / close / cleared).
 - Schema: one budget-cards table, integer minor units, ISO dates, nullable end. Version bump + create-if-not-exists. Wipe + full backup round-trip. Category/sub delete removes rows inside the existing write. Master-scope conversion **deletes all** budget rows (warn first). Investment flag live-joined (warn before flip if budgets exist). Names live-joined.
-- UI last: Analysis Budget **pill**; Budget header **+**; one editor; Subcategories-shaped parent+subs; leftover caption; section ok/warning/red; Start/End two lines; Linked N under +; dashed not-active; overlay sheets; never nest Modal under keyboard scroll.
+- UI last: Analysis Budget **pill**; Budget header **+**; one editor; Subcategories-shaped parent+subs; leftover last inner card **All other sub-categories (N)** (no Unallocated caption); section ok/warning/red; Start/End two lines; Linked N under +; dashed not-active; overlay sheets; never nest Modal under keyboard scroll.
 
 ---
 
 ## Testing Decisions
 
-Test **engine behaviour** with dummy lines, not UI. Must cover: grains + FY halves (**April and a non-April** FY start); residual parent (no slices = all category; Fruit 12k of Groceries 15k → leftover 3k excludes Fruit; Year without Fruit still gets Fruit; leftover 0 + other spend → over; deleting Fruit returns spend to leftover); partial first/last box not prorated; open-ended overlap error; adjacent vs same-day; integer sub cap and leftover; integer 90% close; refunds; transfers ignored; income tones; not_active; sort helper. Prior art: Analysis aggregation tests, credit-card status engine tests, SMS Autofill feature tests.
+Test **engine behaviour** with dummy lines, not UI. Must cover: grains + FY halves (**April and a non-April** FY start); residual leftover (no slices = all category, no leftover card; Fruit 12k of Groceries 15k → parent keeps 15k, leftover inner card 3k excludes Fruit; Year without Fruit still gets Fruit; leftover 0 + other spend → leftover card over; deleting Fruit returns spend to leftover and drops the leftover card); partial first/last box not prorated; open-ended overlap error; adjacent vs same-day; integer sub cap and leftover; integer spend 75/90 tones; refunds; transfers ignored; income tones; not_active; sort helper. Prior art: Analysis aggregation tests, credit-card status engine tests, SMS Autofill feature tests.
 
 ---
 

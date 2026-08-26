@@ -28,6 +28,7 @@ import {
   addCardPaymentReminderResponseListener,
   consumeColdStartCardPaymentReminderTap,
 } from '@/ui/cards/notifications';
+import { navigateToTab } from '@/ui/navigation/navigateToTab';
 
 /** Coalesce save + paint + navigate into one native reschedule while the UI is up. */
 const CARD_PAYMENT_REMINDER_BOOKS_DEBOUNCE_MS = 400;
@@ -60,7 +61,7 @@ export function CardPaymentReminderProvider({ children }: { children: ReactNode 
   > | null>(null);
 
   const openCardsTab = useCallback(() => {
-    router.push('/(tabs)/cards' as Href);
+    navigateToTab(router, '/(tabs)/cards' as Href);
   }, [router]);
 
   const refreshPending = useCallback(async () => {

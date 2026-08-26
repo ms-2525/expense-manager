@@ -35,6 +35,7 @@ export {
 } from './noteSuggestions';
 export {
   buildLinkParticipantIds,
+  categoryIdsNarrowedBySubcategories,
   countActiveFilterGroups,
   emptyTransactionSearchFilters,
   matchesTransactionNotesOrDisplayId,

@@ -1,6 +1,7 @@
 /**
  * Removable active-filter pills under `/transactions/search` (browse + link).
  * One strip for both hosts — do not fork link-mode chrome.
+ * Full label, one line; the row scrolls (`horizontalChipNoTruncate`).
  *
  * Android: bank/account emoji glyphs are taller than most master emoji and can
  * inflate a minHeight pill so `radii.pill` (9999) paints a thick/broken stroke.
@@ -11,6 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AppPressable } from '@/ui/components/AppPressable';
+import { horizontalChipNoTruncate } from '@/ui/components/horizontalChipNoTruncate';
 import type { ActiveFilterChip } from '@/ui/presentation/transactionSearchLabels';
 import { colors, fontSize, fonts, iconSize, space } from '@/ui/theme/tokens';
 
@@ -39,7 +41,11 @@ export function TransactionSearchActiveChipStrip({
       style={styles.scroll}
     >
       {chips.map((chip) => (
-        <View key={chip.key} style={styles.chip} collapsable={false}>
+        <View
+          key={chip.key}
+          style={[styles.chip, horizontalChipNoTruncate.chip]}
+          collapsable={false}
+        >
           {chip.emoji ? (
             <View style={styles.emojiBox} collapsable={false}>
               <Text style={styles.emoji} allowFontScaling={false}>
@@ -47,7 +53,10 @@ export function TransactionSearchActiveChipStrip({
               </Text>
             </View>
           ) : null}
-          <Text style={styles.label} numberOfLines={1}>
+          <Text
+            style={[styles.label, horizontalChipNoTruncate.label]}
+            numberOfLines={1}
+          >
             {chip.label}
           </Text>
           <AppPressable
@@ -88,7 +97,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primarySoft,
     borderWidth: 1,
     borderColor: colors.primaryBright,
-    maxWidth: 220,
     overflow: 'hidden',
   },
   emojiBox: {
@@ -113,7 +121,6 @@ const styles = StyleSheet.create({
       ? { includeFontPadding: false, textAlignVertical: 'center' as const }
       : null),
     color: colors.primaryBright,
-    flexShrink: 1,
   },
   remove: {
     alignItems: 'center',

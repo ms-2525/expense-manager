@@ -14,5 +14,8 @@ export function attachmentParentHref(
   if (kind === 'transaction') {
     return `/transactions/${id}` as Href;
   }
+  if (kind === 'bill_tracker_note') {
+    return `/cards/trackers/${id}/notes` as Href;
+  }
   return `/accounts/${id}/notes` as Href;
 }

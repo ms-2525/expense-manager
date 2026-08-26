@@ -26,9 +26,9 @@
 | Item | Value / rule |
 |------|----------------|
 | App name | `Where'd my money go (WM$G)` (`APP_NAME`). Short mark **WM$G** (`APP_SHORT_NAME`) for SMS permission copy, Excel creator / template title, and full-backup file prefix. `ui/branding` re-exports `domain/branding`. |
-| Tab headers | `AppHeader`: **eyebrow** = `APP_NAME`, **title** = screen name (Overview, Transactions, Analysis, Cards, Settings). Drill-ins with `onBack` hide the eyebrow (same as native stack). |
+| Tab headers | `AppHeader`: **eyebrow** = `APP_NAME` (muted). **title** = screen name, coloured with `tabBarAccent` to match that tab’s pill. Drill-ins with `onBack` hide the eyebrow and stay `textPrimary` (same as native stack). |
 | Stack screens | Native stack title = screen name; system back; optional **headerRight**. Excel **Download template** is the only labeled header chip. Everything else is a `HeaderIconButton` ring. |
-| Visible tabs | **Home · Transactions · Analysis · Cards · Settings** (`FloatingTabBar`). Do not show Accounts as a tab. |
+| Visible tabs | **Home · Transactions · Analysis · Budget · Cards · Settings** (`FloatingTabBar`). Copilot section colours per pill (`tabBarItemPaint`). Do not show Accounts as a tab. |
 | Mood | Dark finance · deep navy canvas · calm soft wells · one action blue |
 
 Header title has equal side gaps (`layout.headerTitleSideGap` = 5) so the title shrinks between back and trailing actions.
@@ -127,7 +127,7 @@ Token object is `settingsSectionAccents`. The **pink** key is still named `soon`
 | Intelligence | `intelligence` | `#c084fc` | purple soft | **Recurring** (all platforms); **SMS Helper** (Android only) |
 | **Security** | `soon` | `#ff33aa` | pink soft | **App PIN** (shipped — not a “coming soon” label) |
 
-Also: `accentRed` `#ff4433` for rare accents; `accentPurple` `#c084fc` for last-txn hints and running-balance captions.
+Also: `accentRed` `#ff4433` for rare accents (not a tab colour); `accentPurple` `#c084fc` for last-txn hints and running-balance captions; `accentPurpleDeep` `#a56ae8` for the Transactions tab pill only.
 
 ### 2.7 Switch (`Toggle`)
 
@@ -146,7 +146,7 @@ Animated via Reanimated in `ui/components/Toggle.tsx` (track 50×30, thumb 24, �
 
 | Variant | Use |
 |---------|-----|
-| `custom` | User masters, accounts, Excel action cards, default rows (navy diagonal + blue edge) |
+| `custom` | User masters, accounts, Backup & Restore hub action cards, default rows (navy diagonal + blue edge) |
 | `system` | System rows (Others, system types) — cooler slate |
 | `surface` | Settings group shells |
 
@@ -247,17 +247,19 @@ Bleed lists (`LedgerDaySectionList` `bleedHorizontal`) use **negative** 12px so 
 
 ### 5.2 Tab bar (`FloatingTabBar`)
 
-**Visible tabs:** Home · Transactions · Analysis · Cards · Settings.
+**Visible tabs:** Home · Transactions · Analysis · Budget · Cards · Settings.
 
-- Floating near-black pills (`#0b0d12` — tab-bar local, not a token) with a thin light rim; active = filled icon + brighter rim.  
-- Labels `fontSize.xs` (10). Icons **20**.  
+- Floating near-black pills (`TAB_BAR_PILL_BLACK` `#0b0d12` — tab-bar local) with a thin light rim.  
+- Each tab has a Copilot section colour (`tabBarItemPaint` — same hues as Settings groups). Idle = coloured icon on the black chip. Active = that colour as the pill fill + light glyph/label. Settings is a **metal** chip (light fill, navy glyph) — not a category colour. Never `accentRed` on the bar. Tab-root `AppHeader` titles use the same accent (`titleColor={tabBarAccent(...)}`). Drill-in titles stay white.  
+  Home blue · Transactions deep purple (`accentPurpleDeep`) · Analysis pink · Budget green · Cards orange · Settings metal.  
+- Labels `fontSize.xs` (10). Icons **20**. Budget uses `wallet`.  
 - Scroll padding: `useTabBarScrollPadding()` on tab root lists.  
 - Do **not** show Accounts as a tab (Settings → Masters → Accounts).  
-- Do **not** add a sixth tab without product lock.
+- Do **not** add a seventh tab without product lock.
 
 ### 5.3 Stack / overlays
 
-- Modals via `CenteredOverlay` → `OverlayPortal` → app-root `OverlayHost` (never nest under KASV).  
+- Modals via `CenteredOverlay` → `OverlayPortal` → app-root `OverlayHost` (never nest under KASV). Editor body pad is `selectSheetStyles.sheet` (16 / Screen 12) + `sheetTitle` — the card itself is unpadded on purpose.  
 - `AmountCalculator`, link search, filter sheet, master editor, PIN lock, SMS / catch-up dialogs — same portal family.  
 - Pressables: prefer `AppPressable` over raw `Pressable` for consistent press opacity.  
 - Android: `softwareKeyboardLayoutMode: "resize"`.  
@@ -294,13 +296,17 @@ Height always **48** except `Button` `compact` (SMS inbox + catch-up rows) and `
 
 Three `Button` chips: **Cancel** (`secondary`) · **Delete** (`danger`, edit only) · **Save** (`success`). Same navy chip + hue ring as Settings / dialogs. Equal width on View slots — never `flex: 1` on Button.
 
-Used by `AccountForm`, `TransactionForm`, recurring template form, account notes, Budget editor. Prefer this over a second footer kit on create/edit stacks.
+Used by `AccountForm`, `TransactionForm`, recurring template form, account notes, Budget Add/Edit overlay. Prefer this over a second footer kit on create/edit stacks. Overlay footers pass `safeArea={false}` so the chips are not lifted twice (`CenteredOverlay` already pads the card).
 
 Footer **Cancel** uses the same leave guard as Back (`UnsavedChangesDialog`).
 
 ### 6.3 Stack header action (hub pattern)
 
-Circular header actions: `HeaderIconButton` (40px ring, press 0.88, optional badge). Add is always the **outline** plus (`add-outline`) — Home, Transactions, ledger, Recurring, and Settings manage toolbar. Never solid `add` on a header ring.
+Circular header actions: `HeaderIconButton` (40px ring, press 0.88, optional badge). Add is always the **outline** plus (`add-outline`) — Home, Transactions, ledger, Recurring, Settings manage toolbar, and Budget header. Never solid `add` on a header ring. Budget also puts a **grid-outline** / **calendar-outline** ring **left of +** to flip time boxes ↔ category boards.
+
+Group **+** (add a child under a parent): `GroupAddRing` — 36px primary-soft **solid `add`** (Settings → Subcategories). Budget category cards do **not** use this ring — parent **⋮** (`ellipsis-vertical`) opens **Add sub-category** (compact `add` well) / **Linked (N)** (`link-outline` orange well) in `BudgetParentMenuSheet` → `ActionOptionSheet` (same overlay as Attach; Attach omits icons). Compact 24px is bill-tracker cycle log. Do not copy a second plus ring. Do not swap it for `HeaderIconButton` `add-outline`.
+
+Group parent box: `groupCardBoxStyles` — darker `surface` shell. Inner children: `GradientSurface` `custom` (lighter). Settings → Subcategories and Budget. Do not paint Budget parents as Home account cards.
 
 SMS / catch-up / notes / card reminder / search use that ring — do not copy a second one. Months-hub Recent is a dashed **Recent Transactions** field under the FY period bar, not a header ring.
 
@@ -321,14 +327,14 @@ All share `fieldStyles.shell` / `shellAffordance`:
 | Component | Behavior |
 |-----------|----------|
 | `TextField` | Typed text (incl. large multiline Remarks) |
-| `AmountField` | Tap → full-screen `AmountCalculator` (not system keyboard) |
+| `AmountField` | Tap → full-screen `AmountCalculator` (not system keyboard). Optional `clearable` shows the same close-circle as search (writes `''`; hidden while empty). |
 | `AmountCalculator` | Digits, ops, ±, ✓ commit / ✕ discard; ÷0 blocks confirm |
 | `DateField` | Type in display format **or** calendar sheet (`react-native-ui-datepicker`); ISO storage; optional weekday |
-| `TimeField` | Side clock well; sheet type box + fling wheels (hours/minutes loop past 00/59; AM/PM does not) |
+| `TimeField` | Side clock well; sheet type box + fling wheels (hours/minutes loop past 00/59; AM/PM snaps AM↔PM, never empty) |
 | `SelectField` | Bottom sheet; optional None; search when many; badges (e.g. CC); optional type **section headers** when Group accounts by type is on |
 | `DisplayFormatPicker` | Settings format pickers (date/amount) |
 | `Toggle` | Soft blue on-track (tokenized; §2.7) |
-| `EmojiIconField` | One grapheme; quick picks; red × |
+| `EmojiIconField` | One grapheme; quick picks (rows centered); red × |
 | `MultiSelectPillRow` | Tags: +Choose + chips; order = `sort_order`. **Transaction + Recurring** — do not fork a second tag picker |
 | `ClosedAffordanceField` / `FieldAffordanceWell` | Side icon wells (calendar / clock / calc / tags) |
 | `TransactionLinkField` | Link picker entry on form/detail. Chip sign matches the ledger: spend **−**, refund **+** |
@@ -395,14 +401,15 @@ Amber well under hubs (Backup & Restore): `btnWarningBg`-class background + `btn
 
 | Hub | Path | Pattern |
 |-----|------|---------|
-| Backup & Restore | `/settings/backup-restore` | SettingsGroup + rows (Excel Export and Import, Full Backup and Restore, Attachments) + soft note. After Create & share of a `.embackup`, if receipt files exist, a WarningDialog offers the attachments zip (Not now / Share attachments zip). After Restore **success**, the result screen uses the income (green) `moneyFlow` wash + green title. After Restore **commit fail**, the expense (red) wash + red title (“Restore failed” / ledger unchanged / Try again). If the backup has attachment records, a WarningDialog offers zip restore (Not now / Choose attachments zip). |
-| Excel | `/settings/excel` | Intro copy + **action cards** (`GradientSurface` custom) + headerRight template. Import success = green wash; validation errors + commit fail = red wash. |
+| Backup & Restore | `/settings/backup-restore` | SettingsGroup + rows (Excel Export and Import, Full Backup and Restore, Attachments) + soft note. Each row opens its own hub. After Create & share of a `.embackup`, if receipt files exist, a WarningDialog offers the attachments zip (Not now / Share attachments zip). After Restore **success**, the result screen uses the income (green) `moneyFlow` wash + green title. After Restore **commit fail**, the expense (red) wash + red title (“Restore failed” / ledger unchanged / Try again). If the backup has attachment records, a WarningDialog offers zip restore (Not now / Choose attachments zip). |
+| Excel | `/settings/excel` | Intro copy + **action cards** (`HubActionCard`) + headerRight template. Import success = green wash; validation errors + commit fail = red wash. |
+| Attachments | `/settings/attachments` | Intro copy + **action cards** (`HubActionCard`, same as Excel / Full backup): Backup (green), Restore (blue), All (amber). Leaf screens unchanged. |
 | Recurring | `/settings/recurring` | Manage-list style + Intelligence accent + **All / Active / Paused** `FilterChipStrip`. Weekly (multiple days) weekday pills = `WeekdayMaskPills` (one equal-width row, Mon–Sun). Not a master — no type-to-find search. |
 | SMS Helper | `/settings/sms-helper` | Keyword sections / chips (`ui/sms/*`). Expense/income chips use `moneyFlow` + money polarity. Grant (success) / Open (warning) / Relearn (success) / Clear (danger) = 48px `Button` chips. Soft (success) / Hard (danger) stay compact `SmsHelperAction` chips. Inbox empty uses shared `EmptyState` (**Scan inbox** / **Open settings**). |
 | Account types | `/settings/account-types` | Manage list + **Group accounts by type** toggle. Android header **bell** = card payment reminder. |
 | App PIN | `/settings/app-pin` | Create / change / turn off / Forgot wipe. Lock is a full-screen overlay, not a Settings tile body. |
 
-**Excel action cards:** large icon well, title, detail, meta line (primary blue or export green), card radius `radii.card`, border ~1.5. Well icon is `iconSize.empty` (28); › is `iconSize.chevron` (18). Interiors use `radii.sm`. File X is `iconSize.close`. Type uses `fontSize` keys only. Outer `View` owns vertical spacing (not margin on Pressable).
+**Hub action cards** (`HubActionCard`): Excel, Full backup, and Attachments hubs. Large icon well, title, detail, meta line (primary blue, export green, or masters amber), card radius `radii.card`, border ~1.5. Well icon is `iconSize.empty` (28); › is `iconSize.chevron` (18). Interiors use `radii.sm`. File X is `iconSize.close`. Type uses `fontSize` keys only. Outer `View` owns vertical spacing (not margin on Pressable). Do not copy a second hub card.
 
 ---
 
@@ -432,8 +439,8 @@ When a screen needs **many** sort modes (name / size / extension / id), prefer a
 - Category·Sub or From·To in **one shared box** with embedded SelectFields. Expense + investment category → compact **Inv** pill on the closed field.  
 - `FormFooter` Cancel · Delete · Save as Button chips (same kit as Settings).  
 - **SMS attachment:** block **below Remarks** with `FieldLabel` “SMS”, body text, **Remove SMS** on new + edit when attached.  
-- **File attachments:** form end Attach + strip (up to 5); shared fullscreen (`@likashefqet/react-native-image-zoom`; Share; Delete on form only). Trash on **Edit** only hides a saved file until **Save**. Cancel / Discard puts it back. A photo added this session is dropped immediately. Missing bytes (books-only restore) **grey + warning mark** + “File not on this phone”. Product: `PRD/PRD.md` §30.  
-- All attachments index: **Full file names** toggle + three `CountSplitCard`s + sort dropdown; tap **T-12** / **Account notes · …** opens that parent; filename opens fullscreen.  
+- **File attachments:** form end Attach + strip (up to 5); shared fullscreen (`@likashefqet/react-native-image-zoom`; Share; Delete on form only). Share / Open hand the system a cache copy named with the file’s `original_filename` (including extension) — stored bytes stay `attachments/{uuid}`. Trash on **Edit** only hides a saved file until **Save**. Cancel / Discard puts it back. A photo added this session is dropped immediately. Missing bytes (books-only restore) **grey + warning mark** + “File not on this phone”. Product: `PRD/PRD.md` §30.  
+- All attachments index: **Full file names** toggle + three `CountSplitCard`s + sort dropdown; tap **T-12** / **Account notes · …** opens that parent; filename opens fullscreen. **Rename file** is `create-outline` on fullscreen only (form, view-only transaction detail, All-attachments preview) — not on the All attachments list rows.  
 - Read-only mirror: `TransactionDetailView` (same field order/chrome, disabled controls).  
 - View-only banner: `ViewOnlyHintStrip` (“View only page · Tap Edit…”) on transaction detail, recurring template detail, **and** account notes read. Do not fork.  
 - Prefer existing `TransactionForm` / `AccountForm` — do not fork a second form system.
@@ -453,17 +460,18 @@ Tap a posted row → **view-only** first. Delete lives on the **Edit** footer on
 | Day headers | `LedgerDaySectionHeader` + signed Net (`ledgerDayHeaderNetDisplay`). Type-counts density on Excel import preview + catch-up: **Exp / Inv / Inc / Trf** (zeros omitted). |
 | Bleed + empty | `LedgerDaySectionList` `bleedHorizontal` for txn cards. Empty = `LedgerDaySectionListEmpty` + `EmptyState`. |
 | Archive / Load more / View all / months-hub Recent | `DashedFieldButton` / `CollapsedArchiveSection` / `LedgerLoadNextButton` — one dashed field. Months hub: FY bar full width, then **Recent Transactions**. Do not fork. |
-| Filter chips | `FilterChipStrip` — Home / Accounts type chips, Cards hub, Recurring All/Active/Paused, some Analysis breakdowns. Outline idle, solid selected. |
+| Budget page | `/budget` — Expense / Income / Investment `FilterChipStrip` with counts, then one **Categories** chip (same row). Tap opens a Categories sheet of wrapping `FilterChip` boxes with category emoji (multi-select; green / amber / red from the worst time-bucket; empty = all; both views; time view hides grain wells that have none of the picked categories). The pill shows the emoji + name for one pick, **Categories** + one count for several, and a trailing X to clear. Category-view grain chips are Cards fill/outline colored green / amber / red from that bucket’s parent bar. Each time box is a Home type-group panel (`AccountTypeGroupSection` stroke + radii). Header band is `surfaceAlt` (Week title + period field). Open body is a recessed `backgroundElevated` well (`budgetGrainPaint`) so `groupCardBoxStyles` (`surface`) cards lift — do not fill the well with `surfaceAlt` (too close to `surface`). Active parent cards use the `GradientSurface` `custom` blue rim on that well. Canvas gap between buckets. Collapsed grain is the header band only (period name on the right); the whole band is the expand hit (`width: '100%'` on the header pressable — do not pad the shell around it). Arrows only when open, and hidden when that neighboring box is outside the cards’ dates (same hide as Home, not greyed). Period field is Home/Analysis geometry (`space[52]`, `fieldBorder`); dates use Settings format (`formatIsoRangeForDisplay`; Day adds ` · Wed` like Settings). Parent cards = darker Subcategories group box (`groupCardBoxStyles`) + header hairline; inner slices = denser lighter `GradientSurface` `custom` (no second date line). Parent **of** is the typed amount. When the parent has sub slices, last inner card is **All other sub-categories (N)** (leftover fill; `GradientSurface` `system` slate like Settings → Categories **Others**; tap for leftover postings, no Edit). Title + %; top-right vertical ⋮ (`ellipsis-vertical`, not a header ring) opens `BudgetParentMenuSheet` (Attach chrome) with **Add sub-category** and **Linked (N)** when 2+ parents share the category. Do not put those chips on the card. Linked sheet rows use the same `groupCardBoxStyles` border as parent cards and a centered `BudgetPill` (`label={formatBudgetGrainLabel(...)}`, no `onPress`) above the fill. Tap a row scrolls to that card on the page (opens a collapsed time box first; same highlight flash as Subcategories); start and end under the parent name (`Start: …    |    End: …` / **No end**, `accentPurple` like last-txn / Bal-on dates); spent / **of** limit (`fontSize.lg` on the parent, `base` on inner slices) / remaining / bar on the shell (no nested well). Progress is **green / amber / red** (`moneyPositive` on track — not action blue): spend **&lt;75** green, **75–90** amber, **after 90** red, **over 100%** darker red (`accentRed`). Income still 90% close / cleared. Empty grains start collapsed. Dashed not-active. Tap parent/sub/leftover card → Analysis transaction sheet; **Edit budget** on stored cards only. Tap **%** on Week+ cards → Budget · Spent · Safe matrix of smaller boxes (`BudgetPaceSheet`, Analysis KPI-matrix chrome). |
+| Filter chips | `FilterChipStrip` — Home / Accounts type chips, Cards hub Paid/Due soon/Overdue (counts), Recurring All/Active/Paused, Budget Expense/Income/Investment then Categories picker (count = saved rows on flow chips), some Analysis breakdowns. Outline idle, solid selected. Optional `count` badge (Recurring, Budget, SMS inbox, Cards). Optional leading emoji + nested clear X on the Budget Categories pill. Sideways-scroll rows show the **full label** (no …); `horizontalChipNoTruncate`. Wrapping wells (filter sheet, SMS keywords) are separate. Single chip: `FilterChip` (same well). Cards **All / Accounts / Trackers** is one selected `FilterChip` on the title line (`BillTrackerSourceCycle` + `AppHeader` `titleRight`; default chip type, smaller than the title). **Trackers** uses `FilterChip` purple (Intelligence `accentPurple` fill); **All** / **Accounts** stay blue. |
 | Money text | `MoneyText` / `formatMoneyMinor` + profile amount format |
-| Date ranges | Everyday ranges use `formatIsoRangeForDisplay` with glue **`to`** (no weekday). Analysis period `range` + window navigator use the same word **to**. Compact period labels may stay `1 Aug–3 Aug`. Relative-day units are lowercase (**3 days ago**). |
+| Date ranges | Everyday ranges use `formatIsoRangeForDisplay` (no weekday): both ends glue **`to`**; open start **`From date`**; open end **`Until date`**. Analysis period `range` + window navigator use the same word **to**. Compact period labels may stay `1 Aug–3 Aug`. Relative-day units are lowercase (**3 days ago**). |
 | Period control | `HomePeriodControl` — field shell + steppers (hidden on All time) |
-| Search / filters | Shared `/transactions/search` + `TransactionFilterSheet` (Home, Transactions tab, ledger, link picker). Caption **N transactions** / **N matches** above the list. Filter **Category** + **Subcategory** chips group under Expense · Investment · Income subsections. Home Search is **unscoped** (all history — owner choice). Transactions tab has **no** filter chips and **no** SMS icon (owner choice). Cancel · Apply are the overlay sticky footer. |
+| Search / filters | Shared `/transactions/search` + `TransactionFilterSheet` (Home, Transactions tab, ledger, link picker). Caption **N transactions** / **N matches** centered under the search field, above filter chips (`fontSize.sm`). Applied-filter chips: full label, row scrolls (no …). Filter **Category** + **Subcategory** chips group under Expense · Investment · Income subsections. Home Search is **unscoped** (all history — owner choice). Transactions tab has **no** filter chips and **no** SMS icon (owner choice). Cancel · Apply are the overlay sticky footer. |
 | SMS inbox | `/sms-inbox` — `ui/sms/*`; Home/account header `SmsHeaderIconButton`. Actions: **Add transaction** / **Dismiss** (not Cancel). Search = masters `ManageListSearchField`. Parse-quality chips under the header (`FilterChipStrip` cycling + count on the right) — Account / Date / Time / Amount. |
 | Recurring catch-up | Full-screen `/recurring-catch-up`; cleared list = shared `EmptyState` |
-| Cards hub | Viz-only. Outstanding signed minus. Last statement box first, then Current. Last title centered in leftover space before the status pill. Status pills `Due in N` / `Overdue N` / `Paid`. Empty hub has **no Add**. No bill-only search. Archive collapsed. |
-| Cards card detail | Cycle list (open blue, unpaid red, paid green). Header notes ring only — no + / SMS / Open ledger. |
+| Cards hub | Viz-only. Outstanding signed minus. Last statement box first, then Current. Last title centered in leftover space before the status pill. Status pills `Due in N` / `Overdue N` / `Paid`. Same line as **Cards**: one cycling selected `FilterChip` **All** / **Accounts** / **Trackers** + count (default chip type, smaller than the title; **Trackers** Intelligence purple). Tile order: Overdue → Due soon → Paid, then earliest last due date; accounts and trackers mix. Tracker tiles (not ledger cards): purple **BILL** corner fold (not a name pill / dotted border). Select card picker: tracker rows are Intelligence-purple wells (`rowAccent`) with a trailing **Bill** chip; ledger rows stay the card icon. Last statement due date: green **Toggle** / **Payment** / **Tog+Pay** when paid (`lastPaidViaLabel`). Tracker last box omits Due · Paid · Pending when the statement amount is blank. Orange due-soon warning (name row) only when last is still due and pending ≥ ₹1 — same as ledger cards. Cached cards stay on screen while trackers load or fail (**Try again**). Empty hub has **no Add**; title cycle still shows. No bill-only search. Archive collapsed. |
+| Cards card detail | Cycle list (open blue, unpaid red, paid green). Unpaid title chip is **Pymt pending**; period range stays one line. Short rule above the **Due amount** and **Paid** rupees only (not a full-width divider). Header notes ring only — no + / SMS / Open ledger. Bill-tracker detail uses the same `CardsCycleCard` (hides CF / charges / cashback). Closed box: Statement date · Due date · Fully paid on / Last payment. Tracker **Paid** is **—** when there are no payment rows (hub last Paid too). Tracker cycle log: period-range title (same as ledger statement). Three `groupCardBoxStyles` shells (statement · payments · Fully paid). Payment rows are Budget-style inner `GradientSurface` subcards (date + amount one line, same body size; tap to edit/delete in the overlay). Fully paid heading includes a purple ** - date** only while the toggle is on. Green **Toggle** / **Payment** `DaysPill`s (both when both). Tracker cycle list: compact **Toggle** / **Payment** / **Tog+Pay** under the period. Hub tracker last due date: the same compact chip when paid (replaces **Paid** under due date). Paid (maths or tick) uses income `screenTint` on the canvas. No full-width Save / Delete chips on the page. |
 | Card statement | Same ledger list as an account month. **Paid** / **Cycle charges** titles include a signed `MoneyPolarityPill` (green paid / red charges). Empty card uses `LedgerDaySectionListEmpty`. No Add on the statement. |
-| Analysis | Hub + report gallery (`ui/analysis/*`). Flow chips **All · Expense · Investment · Income · Transfer** (All-accounts / All-type borders = official `28, 108, 255`). Period field uses Home icon sizes; custom-range **Cancel · Apply** sit in the overlay footer. Period ranges say **to**. Accounts mini-bars **Inc / Exp / Inv / Trf**. Cash-flow gallery tile: Type vs Cash flow. Calendar: Type vs Cash flow; 12px inset (no Monday/Sunday bleed); Type KPI is a **locked matrix**; month-arrow wells **36×36**; sheets page 40 + **Load next 40**. Wide view locks landscape (`ui/orientation/screenOrientation.ts` — never `import`/`require('expo-screen-orientation')`). Do not merge Home vs Analysis period engines. No PDF / print. |
+| Analysis | Hub + report gallery (`ui/analysis/*`). Title only — no Budget header pill (tab bar). Flow chips **All · Expense · Investment · Income · Transfer** (All-accounts / All-type borders = official `28, 108, 255`). Period field uses Home icon sizes; custom-range **Cancel · Apply** sit in the overlay footer. Period ranges say **to**. Accounts mini-bars **Inc / Exp / Inv / Trf**. Cash-flow gallery tile: Type vs Cash flow. Calendar: Type vs Cash flow; 12px inset (no Monday/Sunday bleed); Type KPI is a **locked matrix**; month-arrow wells **36×36**; sheets page 40 + **Load next 40**. Wide view locks landscape (`ui/orientation/screenOrientation.ts` — never `import`/`require('expo-screen-orientation')`). Do not merge Home vs Analysis period engines. No PDF / print. |
 
 ---
 
@@ -504,7 +512,7 @@ Tap a posted row → **view-only** first. Delete lives on the **Edit** footer on
 
 - Invent new palettes, fonts, or neon footer fills.  
 - Invent a second action blue or restore switch thumb `#9aacbf`.  
-- Add a sixth tab without product lock.  
+- Add a seventh tab without product lock.  
 - Nest `Modal` under keyboard-aware scroll.  
 - Restyle from HTML prototypes.  
 - Put money / master / attachment / SMS-parse **business rules** in UI components (use `domain/*`).  
@@ -543,6 +551,7 @@ Tap a posted row → **view-only** first. Delete lives on the **Edit** footer on
 | Attachments UI | `ui/attachments/*` |
 | Excel hub | `app/settings/excel.tsx`, `ui/excel/*` |
 | Backup hub | `app/settings/backup-restore.tsx` |
+| Attachments hub | `app/settings/attachments.tsx` |
 | Brand name | `domain/branding.ts` (re-export `ui/branding.ts`) |
 | Screen inventory | `docs/IMPLEMENTATION.md` |
 | Attachments product | `PRD/PRD.md` §30 |

@@ -161,7 +161,8 @@ export default function ExcelExportScreen() {
           <Text style={styles.exportHeroTitle}>Full export</Text>
           <Text style={styles.exportHeroSub}>
             Every transaction (including Reconciled, SMS text, running balances).
-            Optionally add global master sheets with a separate Icon column.
+            Optionally add accounts, bill trackers, recurring, budgets, and
+            global master sheets (Icon is its own column).
           </Text>
           <View style={styles.filenameBox}>
             <Text style={styles.filenameLabel}>File name</Text>
@@ -177,9 +178,10 @@ export default function ExcelExportScreen() {
           <View style={styles.toggleBody}>
             <Text style={styles.toggleTitle}>Include masters</Text>
             <Text style={styles.toggleSub}>
-              Accounts (type, opening, current balance, card fields), plus
-              categories, subcategories, modes, tags, payees, cashback rates
-              (global). Icon is its own column — never inside the name.
+              Accounts and Bill Trackers (notes + attachment names), Recurring,
+              Budgets, plus categories, subcategories, modes, tags, payees,
+              cashback rates (global). Icon is its own column — never inside
+              the name.
             </Text>
           </View>
           <Toggle value={includeMasters} onValueChange={setIncludeMasters} />
@@ -203,7 +205,7 @@ export default function ExcelExportScreen() {
         {empty ? (
           <EmptyState
             title="No transactions yet"
-            body="Turn on Include masters to export accounts and lists, or add transactions first."
+            body="Turn on Include masters to export accounts, bill trackers, recurring, budgets, and lists, or add transactions first."
           />
         ) : (
           <>

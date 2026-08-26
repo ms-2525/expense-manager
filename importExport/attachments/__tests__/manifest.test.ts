@@ -98,6 +98,7 @@ describe('planZipRestore with parsed manifest ids', () => {
       outcome: 'apply',
       matchedIds: ['att-a'],
       skippedIds: ['att-b'],
+      matches: [{ recordId: 'att-a', zipAttachmentId: 'att-a' }],
     });
   });
 
@@ -108,6 +109,10 @@ describe('planZipRestore with parsed manifest ids', () => {
       outcome: 'apply',
       matchedIds: ['att-a', 'att-b'],
       skippedIds: [],
+      matches: [
+        { recordId: 'att-a', zipAttachmentId: 'att-a' },
+        { recordId: 'att-b', zipAttachmentId: 'att-b' },
+      ],
     });
   });
 });

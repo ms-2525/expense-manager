@@ -7,12 +7,12 @@
 
 import { memo, useCallback, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import Animated, { type AnimatedRef } from 'react-native-reanimated';
 import type { SortableGridDragEndParams } from 'react-native-sortables';
 
 import type { Category, Subcategory } from '@/storage/local';
-import { AppPressable } from '@/ui/components/AppPressable';
+import { GroupAddRing } from '@/ui/components/GroupAddRing';
+import { groupCardBoxStyles } from '@/ui/components/groupCardBox';
 import { LeadingEmoji } from '@/ui/components/LeadingEmoji';
 import {
   ManageOriginChip,
@@ -21,7 +21,7 @@ import {
 } from '@/ui/components/ManageSortableList';
 import { Subtext, TitleAboveSubtext } from '@/ui/components/Subtext';
 import { resolveMasterEmoji } from '@/ui/emoji/masterEmoji';
-import { colors, iconSize, radii, space } from '@/ui/theme/tokens';
+import { colors, space } from '@/ui/theme/tokens';
 
 export type SubcategoryGroup = {
   category: Category;
@@ -37,18 +37,6 @@ function renderSubBody(item: Subcategory) {
 }
 
 const styles = StyleSheet.create({
-  categoryBox: {
-    backgroundColor: colors.surface,
-    borderRadius: radii.card,
-    borderWidth: 1.5,
-    borderColor: colors.strokeStrong,
-    padding: space[12],
-    gap: space[10],
-  },
-  categoryBoxHighlight: {
-    borderColor: colors.primaryBright,
-    backgroundColor: colors.primarySoft,
-  },
   categoryHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -78,22 +66,6 @@ const styles = StyleSheet.create({
   },
   categorySubCount: {
     lineHeight: 16,
-  },
-  groupAddBtn: {
-    flexShrink: 0,
-  },
-  groupAddBtnPressed: {
-    opacity: 0.75,
-  },
-  groupAddRing: {
-    width: space[36],
-    height: space[36],
-    borderRadius: radii.pill,
-    borderWidth: 1.5,
-    borderColor: colors.primaryBright,
-    backgroundColor: colors.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   groupEmpty: {
     paddingVertical: space[8],
@@ -158,8 +130,8 @@ function SubcategoryGroupCardInner({
   return (
     <View
       style={[
-        styles.categoryBox,
-        highlighted && styles.categoryBoxHighlight,
+        groupCardBoxStyles.box,
+        highlighted && groupCardBoxStyles.highlighted,
       ]}
       onLayout={(e) => {
         onMeasureY(category.id, e.nativeEvent.layout.y);
@@ -183,21 +155,11 @@ function SubcategoryGroupCardInner({
             variant={category.kind === 'income' ? 'income' : 'expense'}
           />
         </View>
-        <AppPressable
-          accessibilityRole="button"
+        <GroupAddRing
           accessibilityLabel={`Add subcategory under ${category.name}`}
           onPress={handleAdd}
           disabled={listBusy}
-          hitSlop={8}
-          style={({ pressed }) => [
-            styles.groupAddBtn,
-            pressed && styles.groupAddBtnPressed,
-          ]}
-        >
-          <View style={styles.groupAddRing} pointerEvents="none">
-            <Ionicons name="add" size={iconSize.header} color={colors.primaryBright} />
-          </View>
-        </AppPressable>
+        />
       </View>
 
       <ManageSortableList

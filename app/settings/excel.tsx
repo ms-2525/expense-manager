@@ -23,7 +23,7 @@ import {
   writeWorkbookToUri,
 } from '@/importExport/excel';
 import { AppPressable } from '@/ui/components/AppPressable';
-import { GradientSurface } from '@/ui/components/GradientSurface';
+import { HubActionCard } from '@/ui/components/HubActionCard';
 import { Screen } from '@/ui/components/Screen';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
 import {
@@ -34,8 +34,6 @@ import {
   radii,
   space,
 } from '@/ui/theme/tokens';
-
-type CardTone = 'primary' | 'masters' | 'export';
 
 export default function ExcelHubScreen() {
   const router = useRouter();
@@ -121,7 +119,7 @@ export default function ExcelHubScreen() {
         </Text>
 
         <View style={styles.cards}>
-          <ExcelActionCard
+          <HubActionCard
             accessibilityLabel="Import transactions"
             icon="cloud-upload-outline"
             title="Import transactions"
@@ -131,7 +129,7 @@ export default function ExcelHubScreen() {
             onPress={() => router.push('/settings/excel-import' as Href)}
           />
 
-          <ExcelActionCard
+          <HubActionCard
             accessibilityLabel="Import masters"
             icon="list-outline"
             title="Import masters"
@@ -143,11 +141,11 @@ export default function ExcelHubScreen() {
             }
           />
 
-          <ExcelActionCard
+          <HubActionCard
             accessibilityLabel="Export"
             icon="share-outline"
             title="Export"
-            detail="See account-wise counts, optionally include master sheets, then share the .xlsx. Always every transaction."
+            detail="See account-wise counts, optionally include accounts, bill trackers, recurring, budgets, and master sheets, then share the .xlsx. Always every transaction."
             meta="All rows · Include masters off by default"
             tone="export"
             onPress={() => router.push('/settings/excel-export' as Href)}
@@ -156,106 +154,6 @@ export default function ExcelHubScreen() {
       </ScrollView>
       {noticeDialog}
     </Screen>
-  );
-}
-
-function tonePalette(tone: CardTone) {
-  if (tone === 'export') {
-    return {
-      iconColor: colors.moneyPositive,
-      border: 'rgba(61, 222, 122, 0.45)',
-      wellBg: colors.successSoft,
-      wellBorder: 'rgba(61, 222, 122, 0.4)',
-      chevronBorder: 'rgba(61, 222, 122, 0.35)',
-    };
-  }
-  if (tone === 'masters') {
-    return {
-      iconColor: colors.btnWarningLabel,
-      border: 'rgba(200, 160, 50, 0.45)',
-      wellBg: colors.btnWarningBg,
-      wellBorder: 'rgba(200, 160, 50, 0.4)',
-      chevronBorder: 'rgba(200, 160, 50, 0.35)',
-    };
-  }
-  return {
-    iconColor: colors.primaryBright,
-    border: 'rgba(28, 108, 255, 0.5)',
-    wellBg: colors.primarySoft,
-    wellBorder: 'rgba(28, 108, 255, 0.45)',
-    chevronBorder: 'rgba(28, 108, 255, 0.35)',
-  };
-}
-
-function ExcelActionCard({
-  accessibilityLabel,
-  icon,
-  title,
-  detail,
-  meta,
-  tone,
-  onPress,
-}: {
-  accessibilityLabel: string;
-  icon: keyof typeof Ionicons.glyphMap;
-  title: string;
-  detail: string;
-  meta: string;
-  tone: CardTone;
-  onPress: () => void;
-}) {
-  const palette = tonePalette(tone);
-
-  return (
-    <View style={styles.cardSlot}>
-      <AppPressable
-        accessibilityRole="button"
-        accessibilityLabel={accessibilityLabel}
-        onPress={onPress}
-        style={({ pressed }) => [pressed && styles.cardPressed]}
-      >
-        <GradientSurface
-          variant="custom"
-          borderRadius={radii.card}
-          borderWidth={1.5}
-          style={[styles.card, { borderColor: palette.border }]}
-        >
-          <View
-            style={[
-              styles.iconWell,
-              {
-                backgroundColor: palette.wellBg,
-                borderColor: palette.wellBorder,
-              },
-            ]}
-          >
-            <Ionicons name={icon} size={iconSize.empty} color={palette.iconColor} />
-          </View>
-          <View style={styles.cardBody}>
-            <Text style={styles.cardTitle}>{title}</Text>
-            <Text style={styles.cardDetail}>{detail}</Text>
-            <Text style={[styles.cardMeta, { color: palette.iconColor }]}>
-              {meta}
-            </Text>
-          </View>
-          <View
-            style={[
-              styles.chevronWell,
-              {
-                backgroundColor: palette.wellBg,
-                borderColor: palette.chevronBorder,
-              },
-            ]}
-          >
-            <Ionicons
-              name="chevron-forward"
-              size={iconSize.chevron}
-              color={palette.iconColor}
-            />
-          </View>
-        </GradientSurface>
-      </AppPressable>
-    </View>
   );
 }
 
@@ -313,61 +211,5 @@ const styles = StyleSheet.create({
   cards: {
     gap: space[20],
     marginBottom: space[16],
-  },
-  cardSlot: {
-    alignSelf: 'stretch',
-  },
-  cardPressed: {
-    opacity: 0.88,
-  },
-  card: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[14],
-    paddingVertical: space[16],
-    paddingHorizontal: space[16],
-    minHeight: 112,
-  },
-  iconWell: {
-    width: 56,
-    height: 56,
-    borderRadius: radii.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-    borderWidth: 1.5,
-  },
-  cardBody: {
-    flex: 1,
-    minWidth: 0,
-  },
-  cardTitle: {
-    fontFamily: fonts.bold,
-    fontSize: fontSize.lg,
-    lineHeight: 22,
-    color: colors.textPrimary,
-    letterSpacing: -0.3,
-  },
-  cardDetail: {
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.sm,
-    color: colors.textMuted,
-    marginTop: space[4],
-    lineHeight: 18,
-  },
-  cardMeta: {
-    fontFamily: fonts.bold,
-    fontSize: fontSize.xs,
-    marginTop: space[8],
-    lineHeight: 16,
-  },
-  chevronWell: {
-    width: 32,
-    height: 32,
-    borderRadius: radii.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-    borderWidth: 1,
   },
 });

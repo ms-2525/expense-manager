@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import type { AnalysisLine } from '@/domain/analysis';
@@ -60,6 +60,11 @@ type Props = {
   onReopen: () => void;
   onPressTransaction: (transactionId: string) => void;
   /**
+   * Sticky actions under the list (Budget **Edit budget**).
+   * Analysis hosts omit this. Ignored when `hosted`.
+   */
+  footer?: ReactNode;
+  /**
    * Render the list inside an already-open overlay (landscape calendar Modal).
    * Do not wrap in CenteredOverlay — that would nest Modals.
    */
@@ -85,6 +90,7 @@ export function AnalysisTransactionSheet({
   onClose,
   onReopen,
   onPressTransaction,
+  footer,
   hosted = false,
 }: Props) {
   // Same close → push → Back reopen as picker Manage gears (do not leave
@@ -229,6 +235,7 @@ export function AnalysisTransactionSheet({
       motionVariant="sheet"
       edgePaddingHorizontal={layout.screenHorizontalPadding}
       bodyStyle={styles.sheetBody}
+      footer={footer}
     >
       {body}
     </CenteredOverlay>

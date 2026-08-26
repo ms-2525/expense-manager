@@ -14,6 +14,7 @@ import {
   assertWrite,
   BudgetConstraintError,
   BUDGET_GRAINS,
+  planChildDatesOnParentEdit,
   type BudgetDefinition,
   type BudgetGrain,
 } from '../domain';
@@ -29,7 +30,10 @@ export const budgetWriteSchema = z.object({
   subcategoryId: z.string().min(1).nullable(),
   parentBudgetId: z.string().min(1).nullable(),
   grain: z.enum(BUDGET_GRAINS),
-  amountMinor: z.number().int().positive(),
+  amountMinor: z
+    .number()
+    .int()
+    .positive('Enter an amount greater than zero.'),
   startIso: z.string().regex(ISO_DATE_PATTERN),
   endIso: z.string().regex(ISO_DATE_PATTERN).nullable(),
 });
@@ -194,8 +198,28 @@ export async function updateBudget(
   if (!existingRow) throw new Error('Budget not found.');
   const parsed = parseWrite(input);
   const payload: BudgetDefinition = { id, ...parsed };
-  assertOrThrow(payload, await existingDefinitions(db, userId));
+  const existing = await existingDefinitions(db, userId);
+  assertOrThrow(payload, existing);
   const now = nowIso();
+  const childDateUpdates: { id: string; startIso: string; endIso: string | null }[] =
+    [];
+  if (parsed.parentBudgetId == null) {
+    for (const child of existing) {
+      if (child.parentBudgetId !== id) continue;
+      const planned = planChildDatesOnParentEdit({
+        previousParent: existingRow,
+        nextParent: payload,
+        child,
+      });
+      if (!planned) {
+        throw new BudgetConstraintError({ code: 'sub_dates_outside_parent' });
+      }
+      if (planned.startIso === child.startIso && planned.endIso === child.endIso) {
+        continue;
+      }
+      childDateUpdates.push({ id: child.id, ...planned });
+    }
+  }
   await runDbWrite(async () => {
     await withDbTransaction(db, async () => {
       await db.runAsync(
@@ -214,17 +238,16 @@ export async function updateBudget(
         userId,
         id,
       );
-      if (!parsed.parentBudgetId) {
+      for (const child of childDateUpdates) {
         await db.runAsync(
           `UPDATE budgets
-           SET grain = ?, start_iso = ?, end_iso = ?, updated_at = ?
-           WHERE user_id = ? AND parent_budget_id = ?`,
-          parsed.grain,
-          parsed.startIso,
-          parsed.endIso,
+           SET start_iso = ?, end_iso = ?, updated_at = ?
+           WHERE user_id = ? AND id = ?`,
+          child.startIso,
+          child.endIso,
           now,
           userId,
-          id,
+          child.id,
         );
       }
     });

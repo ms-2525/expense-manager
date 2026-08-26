@@ -4,6 +4,7 @@
  */
 
 import React from 'react';
+import { View } from 'react-native';
 import renderer, { act } from 'react-test-renderer';
 
 import { FORM_ACTION_PRESS_PROPS } from '@/ui/components/AppPressable';
@@ -156,6 +157,29 @@ describe('FormFooter', () => {
       expect(style.width).toBe('100%');
       expect(style.flex).toBeUndefined();
     }
+  });
+
+  it('skips home-indicator lift when safeArea is false (overlay footer)', () => {
+    let withLift: renderer.ReactTestRenderer;
+    let overlay: renderer.ReactTestRenderer;
+    act(() => {
+      withLift = renderer.create(<FormFooter onSave={() => {}} />);
+      overlay = renderer.create(
+        <FormFooter onSave={() => {}} safeArea={false} />,
+      );
+    });
+
+    const lifted = flattenStyle(
+      withLift!.root.findAllByType(View)[0]!.props.style,
+    );
+    const inset = flattenStyle(
+      overlay!.root.findAllByType(View)[0]!.props.style,
+    );
+    expect(typeof lifted.paddingBottom).toBe('number');
+    expect(typeof inset.paddingBottom).toBe('number');
+    expect((lifted.paddingBottom as number) > (inset.paddingBottom as number)).toBe(
+      true,
+    );
   });
 
   it('does not paint the old amber / rose / green well fills', () => {

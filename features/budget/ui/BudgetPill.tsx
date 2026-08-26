@@ -1,35 +1,35 @@
-import { StyleSheet, Text } from 'react-native';
-import { AppPressable } from '@/ui/components/AppPressable';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
 
-export function BudgetPill({ onPress }: { onPress: () => void }) {
+/**
+ * Linked-sheet grain badge (label only). Not a header CTA.
+ * One well — do not copy these tokens onto another chip.
+ */
+export function BudgetPill({ label }: { label: string }) {
   return (
-    <AppPressable
-      accessibilityRole="button"
-      accessibilityLabel="Open Budget"
-      onPress={onPress}
-      style={styles.chip}
-    >
-      <Text style={styles.label}>Budget</Text>
-    </AppPressable>
+    <View style={styles.well} accessibilityLabel={label}>
+      <Text style={styles.label} numberOfLines={1}>
+        {label}
+      </Text>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  chip: {
-    minHeight: 34,
+  well: {
+    alignSelf: 'center',
     paddingVertical: space[6],
     paddingHorizontal: space[10],
     borderRadius: radii.pill,
     borderWidth: 1.5,
     borderColor: colors.primary,
     backgroundColor: colors.primarySoft,
-    justifyContent: 'center',
   },
   label: {
     fontFamily: fonts.medium,
     fontSize: fontSize.sm,
     color: colors.primary,
+    textAlign: 'center',
   },
 });

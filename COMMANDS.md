@@ -51,6 +51,8 @@ Phone: USB debugging on, or start an emulator first.
 | Check SMS / notification / battery permissions in `android/` | Both | `npm run verify:android-sms` |
 | Same without npm script | Both | `node scripts/verify-android-sms.js` |
 
+Debug install is a **separate app** from the release APK: home-screen name **WM$G - Dev**, Android id `com.expensemanager.app.dev`. Release stays **WM$G** / `com.expensemanager.app`. They do not share the same books. Metro reload does not change the name or id — rebuild + reinstall.
+
 If you see `No Android connected device found` → plug in a phone or start an emulator, then retry.
 
 ---

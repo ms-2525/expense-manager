@@ -10,10 +10,12 @@ import { Keyboard, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
+  BILLING_CYCLE_DAY_HINT,
   parseBillingCycleDayInput,
   parsePaymentGraceDaysInput,
+  PAYMENT_GRACE_PERIOD_HINT,
   paymentDueFromGraceLabel,
-  statementPeriodFromBillingCycleDay,
+  statementPeriodLiveLabel,
   todayIsoLocal,
   type DateDisplayFormat,
   DEFAULT_DATE_DISPLAY_FORMAT,
@@ -33,6 +35,7 @@ import {
   isCardType,
   type AccountFormValues,
 } from '@/ui/components/buildAccountInput';
+import { CycleLiveHint } from '@/ui/components/CycleLiveHint';
 import { DateField } from '@/ui/components/DateField';
 import { resolveAccountNamePreviewEmoji } from '@/ui/components/EmojiIcon';
 import { EmojiIconField } from '@/ui/components/EmojiIconField';
@@ -210,9 +213,8 @@ export function AccountForm({
   const statementPeriodLabel = useMemo(() => {
     const day = parseBillingCycleDayInput(values.billingCycleDay);
     if (day == null) return null;
-    const period = statementPeriodFromBillingCycleDay(day);
-    return period ? `Statement period: ${period}` : null;
-  }, [values.billingCycleDay]);
+    return statementPeriodLiveLabel(day, dateDisplayFormat);
+  }, [values.billingCycleDay, dateDisplayFormat]);
 
   /** Live helper: grace days after statement → concrete example due date. */
   const paymentGraceLabel = useMemo(() => {
@@ -325,7 +327,7 @@ export function AccountForm({
           autoCapitalize="words"
           editable={!saving}
           listRowPreview
-          leadingEmoji={resolveAccountNamePreviewEmoji(values.icon, values.type)}
+          leadingEmoji={resolveAccountNamePreviewEmoji(values.icon)}
         />
 
         <SelectField
@@ -380,38 +382,24 @@ export function AccountForm({
             />
             <TextField
               label="Billing cycle day"
-              hint="1–31"
+              hint={BILLING_CYCLE_DAY_HINT}
               value={values.billingCycleDay}
               onChangeText={(billingCycleDay) => patch({ billingCycleDay })}
               placeholder="e.g. 15"
               keyboardType="number-pad"
               editable={!saving}
             />
-            {statementPeriodLabel ? (
-              <Text
-                style={styles.statementPeriod}
-                accessibilityLiveRegion="polite"
-              >
-                {statementPeriodLabel}
-              </Text>
-            ) : null}
+            <CycleLiveHint>{statementPeriodLabel}</CycleLiveHint>
             <TextField
               label="Payment grace period"
-              hint="days after statement, e.g. 18–20"
+              hint={PAYMENT_GRACE_PERIOD_HINT}
               value={values.paymentDueDay}
               onChangeText={(paymentDueDay) => patch({ paymentDueDay })}
               placeholder="e.g. 20"
               keyboardType="number-pad"
               editable={!saving}
             />
-            {paymentGraceLabel ? (
-              <Text
-                style={styles.statementPeriod}
-                accessibilityLiveRegion="polite"
-              >
-                {paymentGraceLabel}
-              </Text>
-            ) : null}
+            <CycleLiveHint>{paymentGraceLabel}</CycleLiveHint>
           </>
         ) : null}
 
@@ -543,13 +531,6 @@ const styles = StyleSheet.create({
     fontSize: fontSize.sm,
     color: colors.textSecondary,
     flexShrink: 1,
-  },
-  statementPeriod: {
-    marginTop: -space[10],
-    marginBottom: space[14],
-    fontFamily: fonts.medium,
-    fontSize: fontSize.sm,
-    color: colors.primaryBright,
   },
   toggleRow: {
     flexDirection: 'row',

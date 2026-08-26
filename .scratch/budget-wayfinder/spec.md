@@ -6,7 +6,8 @@
 **Tracker:** local markdown (this folder)  
 **Tickets:** `.scratch/budget-wayfinder/issues/` (`01`–`08`, `ready-for-agent`)  
 **Docs mirror:** `docs/superpowers/specs/2026-08-20-budget-wayfinder.md`  
-**Source:** Owner grilling freeze + prototype review + 2026-08-25 grill (income 90%, Settings switch warnings, editor locks)
+**Source:** Owner grilling freeze + prototype review + 2026-08-25 grill (income 90%, Settings switch warnings, editor locks)  
+**Follow-on (docs/tests backlog, not a rewrite):** `.scratch/budget-cmc-audit/spec.md` — as-built tones, discard hooks, keep-separate map. **Code + tests win** if an Implementation Decision below still says expense 90% close or parent % uses leftover fill.
 
 ---
 
@@ -32,7 +33,7 @@ Each **budget card** is: category + time box + typed amount in integer minor uni
 
 Sub-category slices live **inside** the parent group (same shape as Settings → Subcategories: outer category box, each sub its own inner card with its own bar). They copy that card’s time box and dates. Sum of slice amounts cannot exceed the parent’s typed amount.
 
-**Residual leftover:** if Groceries is ₹15,000 and Fruit is ₹12,000, Fruit counts only Fruit. Groceries fill / % / remaining use leftover **₹3,000** for no-sub and any sub that does not yet have a slice. Adding Veg moves Veg spend out of leftover and shrinks leftover. A Fruit posting does **not** fill a Groceries card that already has a Fruit slice. It **does** fill a Groceries Year card that has no Fruit slice. Typed parent amount stays ₹15,000; leftover is derived.
+**Residual leftover:** if Groceries is ₹15,000 and Fruit is ₹12,000, Fruit counts only Fruit. Groceries fill / % / remaining use the typed **₹15,000** (every Groceries posting in that box). Leftover **₹3,000** (unbudgeted subs + no-sub) is a last inner card **All other sub-categories (N)** — only when that parent has one or more sub slices. N is how many of that category’s sub-categories have no slice on that card. Adding Veg moves Veg spend out of leftover and shrinks leftover. A Fruit posting does **not** fill leftover on a Groceries card that already has a Fruit slice. It **does** fill a Groceries Year card that has no Fruit slice. Leftover is derived (not a stored row). Tap it for leftover postings; there is no Edit (nothing stored).
 
 Cards show spent, remaining (or over by), integer **%**, and a fill bar, **sorted by that %**. Start and End are **separate lines**. **Linked N** sits under the parent **+**. Not-active cards stay visible with a **dashed** border, no bar, **—** for %.
 
@@ -113,23 +114,23 @@ Save paths do **not** warn in this version. A parked “would this posting go ov
 
 49. As a user, I want each budget to be a **card** with spent, remaining (or over by), an integer **%**, and a fill bar, so I can scan progress.
 50. As a user, I want **Start** and **End** on **separate lines** on every card (Settings date format; End = “No end” when blank), so the range is readable.
-51. As a user, I want under-target expense/investment fill to be **blue**, so on-track spend is calm.
-52. As a user, I want fill at **90% or more** of fill amount (and not over) to be **amber**, so I see I am close.
-53. As a user, I want over-amount expense/investment to be **red**, bar full, and remaining shown as over by ₹X, so overshoot is obvious.
-54. As a user, I want **Income** bars flipped (target, not cap), using the **same 90% integer rule** as spend: `spent >= fill` = **cleared** (green); `spent * 10 >= fill * 9` but still under = **close** (amber); else **behind** (red). Example: Salary ₹80,000 → ₹20,000 red, ₹75,000 amber, ₹80,000+ green. Section **ok / warning / red** counts still mean those three tones (income cleared counts as **ok** even though the bar is green).
+51. As a user, I want expense/investment fill **under 75%** to be **green**, so on-track spend is calm.
+52. As a user, I want fill at **75% through 90%** (integer % on the card) to be **amber**, so I see I am close.
+53. As a user, I want fill **after 90%** to be **red**. Remaining stays Remaining until spend is over the amount; then remaining is over by ₹X, bar full, and the bar / % use a **darker red** (`accentRed`) than the 91–100% red.
+54. As a user, I want **Income** bars flipped (target, not cap), still using the **90% integer rule**: `spent >= fill` = **cleared** (green); `spent * 10 >= fill * 9` but still under = **close** (amber); else **behind** (red). Example: Salary ₹80,000 → ₹20,000 red, ₹75,000 amber, ₹80,000+ green. Section **ok / warning / red** counts still mean those three tones (income cleared counts as **ok** even though the bar is green).
 55. As a user, I want an integer **%** on every category and sub-category card (`floor(spent × 100 / fill amount)`, may exceed 100 when over), so I can compare envelopes without doing the division myself. Inactive cards show **—**, not 0%.
-56. As a user, I want cards in a section **sorted by that %**: Expense and Investment **highest first** (most used / most over at the top); Income **lowest first** (furthest behind at the top). Tie-break: name A→Z. Inactive cards after active ones. Sub cards sort **inside** their parent the same way.
+56. As a user, I want cards in a section **sorted by that %**: Expense and Investment **highest first** (most used / most over at the top); Income **lowest first** (furthest behind at the top). Tie-break: name A→Z. Inactive cards after active ones. Named sub cards sort **inside** their parent the same way. The leftover **All other sub-categories** card is always **last**.
 57. As a user, when I arrow to a box **outside** a card’s start–end, I want the card **still visible**, muted, **dotted/dashed border**, **no bar**, **—** for %, and still tappable, so I can edit dates without hunting Add. Do **not** use opacity-only grey on a solid border.
 58. As a user, I want empty sections to stay available (collapsed is fine) so I can still understand the time boxes exist.
 
 ### Residual leftover (category vs sub)
 
-59. As a user, when Groceries has **no sub slices**, I want spent on that Groceries card to include **every Groceries posting in that box from all accounts** (Fruit, Veg, and no sub), so the parent is the whole envelope until I split it.
-60. As a user, when Groceries is ₹15,000 and Fruit is ₹12,000, I want the Groceries **fill / % / remaining** to use leftover **₹3,000** (typed parent minus sum of slices on **that** card), so 12k is only Fruit and 3k is all other Groceries until I add another slice.
+59. As a user, when Groceries has **no sub slices**, I want spent on that Groceries card to include **every Groceries posting in that box from all accounts** (Fruit, Veg, and no sub), so the parent is the whole envelope until I split it. There is **no** leftover inner card until I add a sub slice.
+60. As a user, when Groceries is ₹15,000 and Fruit is ₹12,000, I want the Groceries **fill / % / remaining** to use the typed **₹15,000** (all Groceries postings), and a last inner card **All other sub-categories (N)** to use leftover **₹3,000** (typed parent minus sum of slices on **that** card), so 12k is only Fruit and 3k is all other Groceries until I add another slice. N is how many Groceries sub-categories have no slice on that card.
 61. As a user, I want leftover spent to count **only** Groceries postings that are **not** already owned by a slice on that card (no sub, plus any sub that has no slice yet).
 62. As a user, I want a Fruit card to count only Fruit postings in that box, so the slice is honest.
-63. As a user, I want a Fruit posting to fill every matching **Fruit** card, and to fill a **Groceries** card **only when that Groceries card has no Fruit slice**. Month with Fruit + Year without Fruit: Fruit spend moves Month Fruit and Year Groceries, not Month Groceries leftover.
-64. As a user, I want the Groceries card to show spent of leftover, plus a caption **Unallocated of {typed parent amount}** when leftover is less than the typed amount, so I still see the ₹15,000 I typed.
+63. As a user, I want a Fruit posting to fill every matching **Fruit** card, and to fill leftover on a **Groceries** card **only when that Groceries card has no Fruit slice**. Month with Fruit + Year without Fruit: Fruit spend moves Month Fruit, Month Groceries (envelope), and Year Groceries, not Month leftover.
+64. As a user, I want leftover fill shown on that last inner card (`of` leftover amount). The parent **of** line is the typed ₹15,000. Do **not** use an Unallocated caption on the parent.
 65. As a user, I want refunds (negative expense) to **reduce** spent on the card they match, so a Fruit return gives Fruit room back and an unallocated return gives leftover room back.
 66. As a user, I want transfers to never fill a budget, so moving money between my accounts is not spend.
 67. As a user, I want every Budget amount I type or see (card spent/remaining, Add/Edit, leftover in an error) to use **Settings → amount format** and my currency symbol, same as Home: **Indian (lakhs)** `12,34,567.89`, **USA / International** `1,234,567.89`, or **No comma separator** `1234567.89`. All three still show two decimal places. Changing that setting must change Budget on the next paint — the saved number does not change.
@@ -139,7 +140,7 @@ Save paths do **not** warn in this version. A parked “would this posting go ov
 
 69. As a user, I want a **+** ring on the **parent group card** (same 36px primary-soft ring as Settings → Subcategories), so I set Fruit from Groceries Month, not from a global list with its own dates. That + opens the **same** Add/Edit sheet with the parent locked.
 70. As a user, I cannot add a Fruit budget until a Groceries card exists, so a slice always has a parent envelope.
-71. As a user, I want Fruit to **copy** that card’s time box, start, and end, so I do not pick a different year on a month card.
+71. As a user, I want Fruit to **copy** that card’s time box. Start and end stay **inside** that card’s dates (calendar limited). Fruit may be **tighter**. If Groceries has **no end**, Fruit may have an end or stay blank. If Groceries has an end, Fruit cannot run past it (blank Fruit end means the Groceries end).
 72. As a user, I do not want Fruit·Month to auto-create Fruit·Year, so yearly slices are a conscious choice on the Year card.
 73. As a user, I want the **sum of all sub amounts on that parent card** to be **≤ the parent typed amount**, so Groceries ₹15,000 cannot hold Fruit ₹20,000.
 74. As a user, I want Fruit ₹2,000 then Veg ₹13,000 to save (2+13=15), so I can allocate the whole envelope.
@@ -147,15 +148,15 @@ Save paths do **not** warn in this version. A parked “would this posting go ov
 76. As a user, I want lowering Groceries below the sum of its slices to **fail** until I reduce or delete the slices, so Fruit is never silently cut.
 77. As a user, I want a sub **without** its own slice (Vegetables, Dairy, or Groceries with no sub) to fill the parent **leftover**, so I do not have to budget every slice.
 78. As a user, when I add a Veg slice, I want Veg spend to **leave** the leftover and fill Veg only, and I want leftover amount to become parent minus Fruit minus Veg.
-79. As a user, if I give Fruit the **whole** Groceries amount (leftover ₹0), I want Vegetables and no-sub spend to show as **over** on Groceries leftover (not as extra room on ₹15,000). Other subs still do **not** fill the Fruit card.
-80. As a user, if I have two Groceries Month cards (Apr–Jun and Jul–), I want Fruit on the July card to copy **July’s** dates, cap against **July’s** amount, and reserve Fruit only on **July**, so the two envelopes stay separate.
+79. As a user, if I give Fruit the **whole** Groceries amount (leftover ₹0), I want Vegetables and no-sub spend to show as **over** on the leftover inner card (not as extra room on leftover ₹0). The Groceries parent still uses typed ₹15,000. Other subs still do **not** fill the Fruit card.
+80. As a user, if I have two Groceries Month cards (Apr–Jun and Jul–), I want Fruit on the July card to stay **inside July’s** dates, cap against **July’s** amount, and reserve Fruit only on **July**, so the two envelopes stay separate.
 81. As a user, I want each sub-category to have its **own fill bar** (same tones as the parent), so Fruit progress is not a text-only row.
 82. As a user, I want sub-category budgets drawn as **inner cards inside the parent group** (Settings → Subcategories: outer category box, each sub its own card), so the hierarchy matches the rest of the app.
 83. As a user, when I delete a Fruit slice, I want Fruit spend to return to Groceries leftover, so leftover grows again.
 
 ### Edit and delete a card
 
-84. As a user, I want **one** Add/Edit sheet for category create, sub create, and edit, so the app does not grow three lookalike forms. Header +, empty-state Add, parent-group +, and tap-card all open that sheet. On **edit**, **grain and category are locked** (to budget Dining, delete Groceries and Add). Amount, start, and end stay editable. On a **sub**, parent / grain / dates stay locked.
+84. As a user, I want **one** Add/Edit sheet for category create, sub create, and edit, so the app does not grow three lookalike forms. Header +, empty-state Add, parent-group +, and tap-card all open that sheet. On **edit**, **grain and category are locked** (to budget Dining, delete Groceries and Add). Amount, start, and end stay editable. On a **sub**, parent and grain stay locked; dates stay editable **inside** the parent window.
 85. As a user, I want to tap a card (parent or inner sub card) to open that editor, so I change amount, start, or end, or delete **that** card, without an Edit button on the card.
 86. As a user, I want Delete on that editor (danger action) to **confirm first** with the existing warning dialog. Parent delete copy must say sub slices will go too. Destroy is not a second kit on the card face, and is not silent.
 87. As a user, I want deleting Groceries·Month to leave Groceries·Year in place, so linked cards are independent.

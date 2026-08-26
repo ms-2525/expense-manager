@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useMemo, useState } from 'react';
-import { Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { AppPressable } from '@/ui/components/AppPressable';
 
 import {
@@ -10,7 +10,7 @@ import {
 import { AmountCalculator } from '@/ui/components/AmountCalculator';
 import { FieldLabel } from '@/ui/components/FieldLabel';
 import { fieldStyles } from '@/ui/components/fieldStyles';
-import { colors, iconSize } from '@/ui/theme/tokens';
+import { colors, iconSize, space } from '@/ui/theme/tokens';
 
 type AmountFieldProps = {
   label: string;
@@ -34,6 +34,11 @@ type AmountFieldProps = {
    */
   accentColor?: string;
   onChangeValue: (next: string) => void;
+  /**
+   * Show a close-circle on the field (search-field chrome) that writes `''`.
+   * Hidden while empty. Calculator stays the tap target for the amount.
+   */
+  clearable?: boolean;
   /**
    * Prefer this from forms that live under KeyboardAwareScrollView:
    * parent mounts a single AmountCalculator outside the scroll tree.
@@ -59,6 +64,7 @@ export function AmountField({
   emptyDisplay = '0.00',
   accentColor = colors.primaryBright,
   onChangeValue,
+  clearable = false,
   onRequestCalculator,
 }: AmountFieldProps) {
   const [calcOpen, setCalcOpen] = useState(false);
@@ -81,29 +87,46 @@ export function AmountField({
   return (
     <View style={[fieldStyles.wrap, compact && fieldStyles.wrapDense]}>
       <FieldLabel label={label} hint={hint} required={required} />
-      <AppPressable
-        accessibilityRole="button"
-        accessibilityLabel={`${label}: ${currencySymbol}${display}. Open calculator`}
-        accessibilityState={{ disabled: !editable }}
-        disabled={!editable}
-        onPress={openCalculator}
-        style={[fieldStyles.shell, !editable && fieldStyles.shellDisabled]}
-      >
-        <Text style={fieldStyles.adornmentLeading}>{currencySymbol}</Text>
-        <Text
-          style={[fieldStyles.valueTextFlex, empty && fieldStyles.valueMuted]}
-          numberOfLines={1}
+      <View style={[fieldStyles.shell, !editable && fieldStyles.shellDisabled]}>
+        <AppPressable
+          accessibilityRole="button"
+          accessibilityLabel={`${label}: ${currencySymbol}${display}. Open calculator`}
+          accessibilityState={{ disabled: !editable }}
+          disabled={!editable}
+          onPress={openCalculator}
+          style={styles.amountHit}
         >
-          {display}
-        </Text>
-        <Ionicons
-          name="calculator-outline"
-          size={iconSize.calculator}
-          color={accentColor}
-          accessibilityElementsHidden
-          importantForAccessibility="no"
-        />
-      </AppPressable>
+          <Text style={fieldStyles.adornmentLeading}>{currencySymbol}</Text>
+          <Text
+            style={[fieldStyles.valueTextFlex, empty && fieldStyles.valueMuted]}
+            numberOfLines={1}
+          >
+            {display}
+          </Text>
+          <Ionicons
+            name="calculator-outline"
+            size={iconSize.calculator}
+            color={accentColor}
+            accessibilityElementsHidden
+            importantForAccessibility="no"
+          />
+        </AppPressable>
+        {clearable && !empty && editable ? (
+          <AppPressable
+            accessibilityRole="button"
+            accessibilityLabel={`Clear ${label}`}
+            onPress={() => onChangeValue('')}
+            hitSlop={8}
+            style={styles.clearHit}
+          >
+            <Ionicons
+              name="close-circle"
+              size={iconSize.close}
+              color={colors.textMuted}
+            />
+          </AppPressable>
+        ) : null}
+      </View>
 
       {/* Self-host when no form-level calculator; visible drives exit animation. */}
       {!hostExternally ? (
@@ -122,3 +145,16 @@ export function AmountField({
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  amountHit: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  clearHit: {
+    marginLeft: space[8],
+    flexShrink: 0,
+  },
+});

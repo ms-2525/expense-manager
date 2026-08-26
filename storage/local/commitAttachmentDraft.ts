@@ -14,6 +14,7 @@ import {
   createAttachment,
   deleteAttachment,
   getAttachment,
+  updateAttachmentOriginalFilename,
 } from './attachments';
 import {
   discardTempAttachment,
@@ -27,7 +28,7 @@ export type AttachmentDraftParentOps = {
     db: AppDatabase,
     userId: string,
     id: string,
-  ) => Promise<{ storageKey: string } | null>;
+  ) => Promise<{ storageKey: string; originalFilename: string } | null>;
   delete: (
     db: AppDatabase,
     userId: string,
@@ -40,6 +41,12 @@ export type AttachmentDraftParentOps = {
     parentId: string,
     item: AttachmentDraftItem,
     opts: { planTier: PlanTier; id: string },
+  ) => Promise<void>;
+  updateFilename: (
+    db: AppDatabase,
+    userId: string,
+    id: string,
+    originalFilename: string,
   ) => Promise<void>;
 };
 
@@ -58,6 +65,14 @@ export async function commitAttachmentDraftForParent(
         await ops.delete(db, userId, item.id, { planTier });
       }
     }
+  }
+
+  for (const item of activeDraftItems(draft)) {
+    if (item.origin !== 'existing') continue;
+    const existing = await ops.get(db, userId, item.id);
+    if (!existing) continue;
+    if (existing.originalFilename === item.originalFilename) continue;
+    await ops.updateFilename(db, userId, item.id, item.originalFilename);
   }
 
   for (const item of activeDraftItems(draft)) {
@@ -85,6 +100,9 @@ export async function commitAttachmentDraftForParent(
 const transactionAttachmentOps: AttachmentDraftParentOps = {
   get: getAttachment,
   delete: deleteAttachment,
+  updateFilename: async (db, userId, id, originalFilename) => {
+    await updateAttachmentOriginalFilename(db, userId, id, originalFilename);
+  },
   create: async (db, userId, transactionId, item, opts) => {
     await createAttachment(
       db,

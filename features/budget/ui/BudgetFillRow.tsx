@@ -8,126 +8,315 @@ import {
   formatMoneyMinor,
   type AmountDisplayFormat,
 } from '@/domain/money';
-import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
+import { AppPressable } from '@/ui/components/AppPressable';
+import { LeadingEmoji } from '@/ui/components/LeadingEmoji';
+import { Subtext, TitleAboveSubtext } from '@/ui/components/Subtext';
+import { resolveMasterEmoji } from '@/ui/emoji/masterEmoji';
+import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
 
-import type { BudgetFlow, BudgetProjection } from '../domain';
-import { barColor } from './budgetTone';
+import {
+  budgetDateRangeCopy,
+  budgetFillShowsDates,
+  budgetRemainingCopy,
+} from './budgetFillCopy';
+import type { BudgetPaintCard } from './budgetPaint';
+import { barColor, toneLabelColor } from './budgetTone';
+
+function cardDateRange(
+  card: BudgetPaintCard,
+  dateFormat: DateDisplayFormat,
+): string {
+  const start = formatIsoForDisplay(card.startIso, dateFormat, {
+    withWeekday: false,
+  });
+  const end = card.endIso
+    ? formatIsoForDisplay(card.endIso, dateFormat, { withWeekday: false })
+    : null;
+  return budgetDateRangeCopy(start, end);
+}
 
 export function BudgetFillRow({
   card,
+  parentCard,
   currencySymbol,
   amountFormat,
   dateFormat,
+  showInactiveChip = false,
+  nested = false,
+  onPressPercent,
 }: {
-  card: BudgetProjection;
+  card: BudgetPaintCard;
+  parentCard?: BudgetPaintCard | null;
   currencySymbol: string;
   amountFormat: AmountDisplayFormat;
   dateFormat: DateDisplayFormat;
+  showInactiveChip?: boolean;
+  nested?: boolean;
+  onPressPercent?: (card: BudgetPaintCard) => void;
 }) {
-  const money = (minor: number) =>
-    formatMoneyMinor(minor, currencySymbol, amountFormat).text;
-  const fillColor = barColor(card.tone);
-  const barWidth =
-    card.active && card.percent != null
-      ? Math.min(100, Math.max(0, card.percent))
-      : 0;
-  const remainingCopy = remainingLabel(card.flow, card.remainingMinor, money);
-
+  const showDates = budgetFillShowsDates(
+    card.parentBudgetId,
+    card,
+    parentCard ?? undefined,
+  );
   return (
-    <View style={styles.root}>
-      <View style={styles.top}>
-        <Text style={styles.name} numberOfLines={1}>
-          {card.name}
-        </Text>
-        <Text style={[styles.percent, !card.active && styles.muted]}>
-          {card.percent == null ? '—' : `${card.percent}%`}
-        </Text>
-      </View>
-      {card.active ? (
-        <>
-          <Text style={styles.meta}>
-            {money(card.spentMinor)} of {money(card.fillAmountMinor)}
-            {card.fillAmountMinor !== card.totalAmountMinor
-              ? ` · Other · Unallocated of ${money(card.totalAmountMinor)}`
-              : ''}
-          </Text>
-          <Text style={styles.meta}>{remainingCopy}</Text>
-          {fillColor ? (
-            <View style={styles.track}>
-              <View
-                style={[
-                  styles.fill,
-                  { width: `${barWidth}%`, backgroundColor: fillColor },
-                ]}
-              />
-            </View>
-          ) : null}
-        </>
-      ) : null}
-      <Text style={styles.dateLine}>
-        Start{' '}
-        {formatIsoForDisplay(card.startIso, dateFormat, { withWeekday: false })}
-      </Text>
-      <Text style={styles.dateLine}>
-        End{' '}
-        {card.endIso
-          ? formatIsoForDisplay(card.endIso, dateFormat, { withWeekday: false })
-          : 'No end'}
-      </Text>
+    <View style={[styles.root, nested && styles.rootNested]}>
+      <BudgetFillTitle
+        card={card}
+        showInactiveChip={showInactiveChip}
+        nested={nested}
+        dateRange={showDates ? cardDateRange(card, dateFormat) : null}
+        onPressPercent={onPressPercent}
+      />
+      <BudgetFillMetrics
+        card={card}
+        currencySymbol={currencySymbol}
+        amountFormat={amountFormat}
+        nested={nested}
+      />
     </View>
   );
 }
 
-function remainingLabel(
-  flow: BudgetFlow,
-  remainingMinor: number,
-  money: (n: number) => string,
-): string {
-  if (remainingMinor < 0) {
-    return `Over by ${money(-remainingMinor)}`;
-  }
-  if (flow === 'income') {
-    return remainingMinor === 0 ? 'Cleared' : `To go ${money(remainingMinor)}`;
-  }
-  return `${money(remainingMinor)} left`;
+export function BudgetFillTitle({
+  card,
+  name = card.name,
+  showLeadingEmoji = true,
+  showInactiveChip = false,
+  nested = false,
+  dateRange = null,
+  onPressPercent,
+}: {
+  card: BudgetPaintCard;
+  /** Category-board grain card uses the grain label, not the category name. */
+  name?: string;
+  showLeadingEmoji?: boolean;
+  showInactiveChip?: boolean;
+  nested?: boolean;
+  dateRange?: string | null;
+  onPressPercent?: (card: BudgetPaintCard) => void;
+}) {
+  const emoji = showLeadingEmoji ? resolveMasterEmoji(card.icon) : null;
+  const toneColor = toneLabelColor(card.tone, card.active);
+  const pctLabel = card.percent == null ? '—' : `${card.percent}%`;
+  const paceOpen = Boolean(onPressPercent && card.pace.length > 0);
+  const pct = (
+    <Text
+      style={[
+        styles.pct,
+        nested && styles.pctNested,
+        { color: paceOpen ? colors.primary : toneColor },
+      ]}
+    >
+      {pctLabel}
+    </Text>
+  );
+  return (
+    <View style={styles.titleBlock}>
+      <View style={styles.nmRow}>
+        {emoji ? <LeadingEmoji emoji={emoji} /> : null}
+        <TitleAboveSubtext
+          style={[styles.name, nested && styles.nameNested]}
+          numberOfLines={1}
+        >
+          {name}
+        </TitleAboveSubtext>
+        {paceOpen ? (
+          <AppPressable
+            accessibilityRole="button"
+            accessibilityLabel={`${pctLabel} pace for ${card.name}`}
+            hitSlop={8}
+            onPress={() => onPressPercent?.(card)}
+            style={styles.pctHit}
+          >
+            {pct}
+          </AppPressable>
+        ) : (
+          pct
+        )}
+      </View>
+      {dateRange ? (
+        <Subtext style={styles.dates} numberOfLines={1}>
+          {dateRange}
+        </Subtext>
+      ) : null}
+      {showInactiveChip && !card.active ? (
+        <View style={styles.inactiveTag}>
+          <Text style={styles.inactiveTagText}>Not active</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+export function BudgetFillMetrics({
+  card,
+  currencySymbol,
+  amountFormat,
+  nested = false,
+}: {
+  card: BudgetPaintCard;
+  currencySymbol: string;
+  amountFormat: AmountDisplayFormat;
+  nested?: boolean;
+}) {
+  const money = (minor: number) =>
+    formatMoneyMinor(minor, currencySymbol, amountFormat).text;
+  const fillColor = card.active ? barColor(card.tone) : null;
+  const toneColor = toneLabelColor(card.tone, card.active);
+  const barWidth =
+    card.active && card.percent != null
+      ? Math.min(100, Math.max(0, card.percent))
+      : 0;
+  return (
+    <View style={[styles.metrics, nested && styles.metricsNested]}>
+      <View style={styles.moneyLine}>
+        <Text
+          style={[styles.spent, nested && styles.spentNested]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+        >
+          {money(card.spentMinor)}
+        </Text>
+        <Text
+          style={[styles.of, nested && styles.ofNested]}
+          numberOfLines={1}
+        >
+          of {money(card.fillAmountMinor)}
+        </Text>
+      </View>
+      <Text
+        style={[
+          styles.remain,
+          nested && styles.remainNested,
+          { color: toneColor },
+        ]}
+      >
+        {budgetRemainingCopy({
+          active: card.active,
+          flow: card.flow,
+          tone: card.tone,
+          remainingMinor: card.remainingMinor,
+          spentMinor: card.spentMinor,
+          money,
+        })}
+      </Text>
+      {fillColor ? (
+        <View style={styles.track}>
+          <View
+            style={[
+              styles.fill,
+              { width: `${barWidth}%`, backgroundColor: fillColor },
+            ]}
+          />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+export function parentBudgetDateRange(
+  card: BudgetPaintCard,
+  dateFormat: DateDisplayFormat,
+): string | null {
+  if (!budgetFillShowsDates(card.parentBudgetId, card)) return null;
+  return cardDateRange(card, dateFormat);
 }
 
 const styles = StyleSheet.create({
-  root: { gap: space[4], flex: 1, minWidth: 0 },
-  top: {
+  root: { flex: 1, minWidth: 0, gap: space[8] },
+  rootNested: { gap: space[6] },
+  titleBlock: { minWidth: 0, gap: space[4] },
+  nmRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[8],
+    minWidth: 0,
+  },
+  name: {
+    flex: 1,
+    minWidth: 0,
+    fontFamily: fonts.bold,
+    fontSize: fontSize.title,
+  },
+  nameNested: {
+    fontSize: fontSize.body,
+  },
+  pct: {
+    fontFamily: fonts.bold,
+    fontSize: fontSize.lg,
+    flexShrink: 0,
+  },
+  pctNested: {
+    fontSize: fontSize.base,
+  },
+  pctHit: {
+    flexShrink: 0,
+    paddingHorizontal: space[6],
+    paddingVertical: space[2],
+    borderRadius: radii.pill,
+    borderWidth: 1.5,
+    borderColor: colors.primary,
+    backgroundColor: colors.primarySoft,
+  },
+  dates: {
+    fontSize: fontSize.sm,
+    color: colors.accentPurple,
+  },
+  inactiveTag: {
+    alignSelf: 'flex-start',
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: colors.strokeStrong,
+    borderRadius: radii.pill,
+    paddingHorizontal: space[8],
+    paddingVertical: space[3],
+  },
+  inactiveTagText: {
+    fontFamily: fonts.bold,
+    fontSize: fontSize.xs,
+    color: colors.textMuted,
+  },
+  metrics: { gap: space[4] },
+  metricsNested: { gap: space[2] },
+  moneyLine: {
     flexDirection: 'row',
     alignItems: 'baseline',
     justifyContent: 'space-between',
     gap: space[8],
   },
-  name: {
+  spent: {
     flex: 1,
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.md,
+    minWidth: 0,
+    fontFamily: fonts.bold,
+    fontSize: fontSize.xl,
     color: colors.textPrimary,
   },
-  percent: {
+  spentNested: {
+    fontSize: fontSize.lg,
+  },
+  of: {
+    flexShrink: 0,
     fontFamily: fonts.semibold,
-    fontSize: fontSize.md,
-    color: colors.textPrimary,
-  },
-  muted: { color: colors.textMuted },
-  meta: {
-    fontFamily: fonts.regular,
-    fontSize: fontSize.sm,
-    color: colors.textMuted,
-  },
-  track: {
-    height: 6,
-    borderRadius: 999,
-    backgroundColor: colors.surfaceHighlight,
-    overflow: 'hidden',
-    marginTop: space[4],
-  },
-  fill: { height: 6, borderRadius: 999 },
-  dateLine: {
-    fontFamily: fonts.regular,
-    fontSize: fontSize.sm,
+    fontSize: fontSize.lg,
     color: colors.textSoft,
   },
+  ofNested: {
+    fontSize: fontSize.base,
+  },
+  remain: {
+    fontFamily: fonts.semibold,
+    fontSize: fontSize.md,
+  },
+  remainNested: {
+    fontSize: fontSize.sm,
+  },
+  track: {
+    height: 8,
+    borderRadius: radii.pill,
+    backgroundColor: colors.strokeStrong,
+    overflow: 'hidden',
+    marginTop: space[2],
+  },
+  fill: { height: 8, borderRadius: radii.pill, maxWidth: '100%' },
 });

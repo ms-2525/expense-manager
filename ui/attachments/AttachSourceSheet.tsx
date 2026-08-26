@@ -1,13 +1,12 @@
 /**
- * Camera / Gallery / Files chooser — same sheet padding/title chrome as SelectField.
+ * Camera / Gallery / Files chooser — ActionOptionSheet (SelectField chrome).
  */
 
-import { Text } from 'react-native';
-
 import type { AttachSource } from '@/ui/attachments/prepareAttachment';
-import { AppPressable } from '@/ui/components/AppPressable';
-import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
-import { selectSheetStyles } from '@/ui/components/selectSheetStyles';
+import {
+  ActionOptionSheet,
+  type ActionOption,
+} from '@/ui/components/ActionOptionSheet';
 
 type AttachSourceSheetProps = {
   visible: boolean;
@@ -15,10 +14,10 @@ type AttachSourceSheetProps = {
   onSelect: (source: AttachSource) => void;
 };
 
-const OPTIONS: { source: AttachSource; label: string }[] = [
-  { source: 'camera', label: 'Camera' },
-  { source: 'gallery', label: 'Gallery' },
-  { source: 'files', label: 'Files' },
+const OPTIONS: ActionOption<AttachSource>[] = [
+  { key: 'camera', label: 'Camera' },
+  { key: 'gallery', label: 'Gallery' },
+  { key: 'files', label: 'Files' },
 ];
 
 export function AttachSourceSheet({
@@ -27,26 +26,12 @@ export function AttachSourceSheet({
   onSelect,
 }: AttachSourceSheetProps) {
   return (
-    <CenteredOverlay
+    <ActionOptionSheet
       visible={visible}
+      title="Attach"
+      options={OPTIONS}
       onDismiss={onDismiss}
-      bodyStyle={selectSheetStyles.sheet}
-    >
-      <Text style={selectSheetStyles.sheetTitle}>Attach</Text>
-      {OPTIONS.map((opt) => (
-        <AppPressable
-          key={opt.source}
-          accessibilityRole="button"
-          accessibilityLabel={opt.label}
-          onPress={() => {
-            onDismiss();
-            onSelect(opt.source);
-          }}
-          style={selectSheetStyles.sheetRow}
-        >
-          <Text style={selectSheetStyles.sheetRowLabel}>{opt.label}</Text>
-        </AppPressable>
-      ))}
-    </CenteredOverlay>
+      onSelect={onSelect}
+    />
   );
 }

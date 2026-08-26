@@ -124,6 +124,17 @@ export const fieldStyles = StyleSheet.create({
   adornmentAccent: {
     color: colors.primaryBright,
   },
+  /**
+   * Live billing-cycle / grace example under the field
+   * (AccountForm + BillTrackerForm).
+   */
+  cycleLiveHint: {
+    marginTop: -space[10],
+    marginBottom: space[14],
+    fontFamily: fonts.medium,
+    fontSize: fontSize.sm,
+    color: colors.primaryBright,
+  },
   /** Search box inside SelectField / tag picker sheets. */
   sheetSearch: {
     height: space[44],

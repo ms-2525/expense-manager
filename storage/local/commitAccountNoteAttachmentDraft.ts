@@ -11,6 +11,7 @@ import {
   createAccountNoteAttachment,
   deleteAccountNoteAttachment,
   getAccountNoteAttachment,
+  updateAccountNoteAttachmentOriginalFilename,
 } from './accountNotes';
 import {
   commitAttachmentDraftForParent,
@@ -21,6 +22,14 @@ import type { AppDatabase } from './dbWrite';
 const accountNoteAttachmentOps: AttachmentDraftParentOps = {
   get: getAccountNoteAttachment,
   delete: deleteAccountNoteAttachment,
+  updateFilename: async (db, userId, id, originalFilename) => {
+    await updateAccountNoteAttachmentOriginalFilename(
+      db,
+      userId,
+      id,
+      originalFilename,
+    );
+  },
   create: async (db, userId, accountNoteId, item, opts) => {
     await createAccountNoteAttachment(
       db,

@@ -52,7 +52,28 @@ export function attachmentDraftFingerprint(
   return draft
     .map(
       (item) =>
-        `${item.id}:${item.origin}:${item.pendingRemove ? '1' : '0'}:${item.byteSize}`,
+        `${item.id}:${item.origin}:${item.pendingRemove ? '1' : '0'}:${item.byteSize}:${item.originalFilename}`,
     )
     .join('|');
+}
+
+export function renameDraftAttachment(
+  draft: readonly AttachmentDraftItem[],
+  id: string,
+  originalFilename: string,
+): AttachmentDraftItem[] {
+  return draft.map((item) =>
+    item.id === id ? { ...item, originalFilename } : item,
+  );
+}
+
+/** Keep the open fullscreen item in sync with the draft (rename / remove). */
+export function nextVisibleAttachmentDraft(
+  draft: readonly AttachmentDraftItem[],
+  viewerId: string | undefined,
+): AttachmentDraftItem | null {
+  if (!viewerId) return null;
+  return (
+    draft.find((item) => item.id === viewerId && !item.pendingRemove) ?? null
+  );
 }

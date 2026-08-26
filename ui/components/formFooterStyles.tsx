@@ -1,6 +1,7 @@
 /**
  * Shared Cancel · Delete · Save footer for full-screen forms
- * (AccountForm, TransactionForm, RecurringTemplateForm, notes, Budget).
+ * (AccountForm, TransactionForm, RecurringTemplateForm, notes) and the
+ * Budget Add/Edit overlay (`safeArea={false}` — overlay already pads).
  *
  * Three `Button` chips (same kit as Settings / dialogs):
  * Cancel `secondary` · Delete `danger` · Save `success`.
@@ -63,6 +64,12 @@ type FormFooterProps = {
   saveDisabled?: boolean;
   deleting?: boolean;
   saving?: boolean;
+  /**
+   * Extra home-indicator lift under the chips. Default true for full-screen
+   * forms (Screen omits the bottom edge). Overlay footers must pass false —
+   * `CenteredOverlay` already pads the card.
+   */
+  safeArea?: boolean;
 };
 
 type ChipVariant = 'secondary' | 'danger' | 'success';
@@ -90,9 +97,10 @@ export function FormFooter({
   saveDisabled = false,
   deleting = false,
   saving = false,
+  safeArea = true,
 }: FormFooterProps) {
   const insets = useSafeAreaInsets();
-  const bottomLift = formFooterBottomLift(insets.bottom);
+  const bottomLift = safeArea ? formFooterBottomLift(insets.bottom) : 0;
 
   const busy = saving || deleting;
 

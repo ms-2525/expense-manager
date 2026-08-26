@@ -27,6 +27,7 @@ import { getMasterScope } from './masterScope';
 import { normalizeMasterIcon } from './normalizeMasterIcon';
 import { clearSmsFingerprintsForAccountTransactions } from './smsHelper';
 import { isUniqueConstraintError } from './sqliteErrors';
+import { assertLedgerNameAvailable } from '@/features/billTracker/storage/nameClash';
 
 /** @deprecated Prefer display names from account_types; kept for migration tests. */
 export const ACCOUNT_TYPES = [
@@ -294,6 +295,7 @@ export async function createAccount(
   const typeName = input.type?.trim() ? input.type.trim() : null;
   const isCard = await isCreditCardType(db, userId, typeName);
   const data = normalizeInput(input, isCard);
+  await assertLedgerNameAvailable(db, userId, data.name);
   const id = newId();
   const now = nowIso();
 
@@ -368,6 +370,9 @@ export async function updateAccount(
   const typeName = input.type?.trim() ? input.type.trim() : null;
   const isCard = await isCreditCardType(db, userId, typeName);
   const data = normalizeInput(input, isCard);
+  await assertLedgerNameAvailable(db, userId, data.name, {
+    accountId,
+  });
   // Form edits omit sortOrder (null after normalize). List reorder owns order —
   // never wipe an existing position on a normal field save.
   const sortOrder =

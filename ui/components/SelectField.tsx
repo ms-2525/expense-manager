@@ -35,7 +35,16 @@ import {
 } from '@/ui/components/selectSheetStyles';
 import { useReopenSheetAfterManageGear } from '@/ui/hooks/useReopenSheetAfterManageGear';
 import { type OverlayMotionVariant } from '@/ui/motion';
-import { colors, fonts, fontSize, iconSize, layout, radii, space } from '@/ui/theme/tokens';
+import {
+  colors,
+  fonts,
+  fontSize,
+  iconSize,
+  layout,
+  radii,
+  settingsSectionAccents,
+  space,
+} from '@/ui/theme/tokens';
 
 /**
  * Optional per-option sheet row chrome (idle + selected).
@@ -49,6 +58,8 @@ export type SelectOptionRowAccent = {
   idleBackground?: string;
 };
 
+export type SelectOptionBadgeTone = 'orange' | 'purple';
+
 export type SelectOption = {
   value: string;
   label: string;
@@ -58,9 +69,11 @@ export type SelectOption = {
    */
   isCreditCard?: boolean;
   /**
-   * Compact trailing text badge (e.g. Inv for investment categories).
+   * Compact trailing pill (Inv on categories; Bill on Cards hub trackers).
    */
   badgeLabel?: string;
+  /** Inv stays orange (default). Tracker **Bill** is purple. */
+  badgeTone?: SelectOptionBadgeTone;
   /**
    * When set, idle + selected rows use this accent instead of primary blue.
    * (e.g. type picker Expense/Income/Transfer.)
@@ -328,14 +341,21 @@ export function SelectField({
                   {hasValue ? displayText : placeholder}
                 </Text>
               )}
-              {selected?.isCreditCard ? (
-                <View style={styles.closedTrailing}>
-                  <CreditCardBadge />
-                </View>
-              ) : null}
               {selected?.badgeLabel ? (
                 <View style={styles.closedTrailing}>
-                  <Text style={styles.closedBadge}>{selected.badgeLabel}</Text>
+                  <Text
+                    style={[
+                      styles.closedBadge,
+                      selectOptionBadgeToneStyle(selected.badgeTone),
+                    ]}
+                  >
+                    {selected.badgeLabel}
+                  </Text>
+                </View>
+              ) : null}
+              {selected?.isCreditCard && !selected.badgeLabel ? (
+                <View style={styles.closedTrailing}>
+                  <CreditCardBadge />
                 </View>
               ) : null}
             </View>
@@ -416,6 +436,7 @@ export function SelectField({
                   selected={value === opt.value}
                   isCreditCard={!!opt.isCreditCard}
                   badgeLabel={opt.badgeLabel}
+                  badgeTone={opt.badgeTone}
                   rowAccent={opt.rowAccent}
                   onPress={() => pick(opt.value)}
                 />
@@ -431,11 +452,21 @@ export function SelectField({
   );
 }
 
+function selectOptionBadgeToneStyle(tone: SelectOptionBadgeTone | undefined) {
+  if (tone !== 'purple') return null;
+  return {
+    color: colors.accentPurple,
+    backgroundColor: colors.accentPurpleSoft,
+    borderColor: settingsSectionAccents.intelligence.border,
+  };
+}
+
 function SheetRow({
   label,
   selected,
   isCreditCard,
   badgeLabel,
+  badgeTone,
   rowAccent,
   onPress,
 }: {
@@ -443,6 +474,7 @@ function SheetRow({
   selected: boolean;
   isCreditCard: boolean;
   badgeLabel?: string;
+  badgeTone?: SelectOptionBadgeTone;
   rowAccent?: SelectOptionRowAccent;
   onPress: () => void;
 }) {
@@ -488,10 +520,6 @@ function SheetRow({
         {label}
       </Text>
       <View style={styles.sheetRowEnd}>
-        {badgeLabel ? (
-          <Text style={styles.optionBadge}>{badgeLabel}</Text>
-        ) : null}
-        {isCreditCard ? <CreditCardBadge /> : null}
         {selected ? (
           <Ionicons
             name="checkmark"
@@ -502,6 +530,14 @@ function SheetRow({
         ) : (
           <View style={styles.selectedCheckSpacer} />
         )}
+        {badgeLabel ? (
+          <Text
+            style={[styles.optionBadge, selectOptionBadgeToneStyle(badgeTone)]}
+          >
+            {badgeLabel}
+          </Text>
+        ) : null}
+        {isCreditCard ? <CreditCardBadge /> : null}
       </View>
     </AppPressable>
   );
@@ -638,6 +674,10 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(246, 128, 2, 0.45)',
     overflow: 'hidden',
   },
+  /**
+   * Check (or 20px slot) first, then Bill / Inv / card mark so the mark
+   * sits on the right edge instead of leaving a hole after the icon.
+   */
   sheetRowEnd: {
     flexDirection: 'row',
     alignItems: 'center',

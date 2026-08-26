@@ -14,7 +14,7 @@ export function searchEmptyBody(options: {
   return 'Search matches remarks and transaction ids (words in any order). Use filters for the rest.';
 }
 
-/** Caption above the result list — total when idle, matches when query/filters. */
+/** Caption centered under the search field (above filter chips) — total when idle, matches when query/filters. */
 export function searchResultCountLabel(options: {
   matchCount: number;
   hasQueryOrFilters: boolean;

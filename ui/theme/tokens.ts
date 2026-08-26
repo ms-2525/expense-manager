@@ -69,9 +69,10 @@ export const colors = {
   dialogAccentWarning: 'rgba(200, 160, 50, 0.55)',
   dialogAccentDanger: 'rgba(220, 100, 115, 0.55)',
   /**
-   * Copilot Money accents (design-app extract) — section chips / Settings groups.
-   * Keep soft companions for wells so the dark navy canvas stays readable.
+   * Copilot Money accents (design-app extract) — section chips / Settings groups
+   * / floating tab pills (`tabBarItemPaint`). Keep soft companions for wells.
    * Violet = floating category chip purple (Refero Copilot tags / design-app “purple”).
+   * Do not use `accentRed` on the tab bar (overspend / danger only).
    */
   accentBlue: '#1c6cff',
   accentGreen: '#00cc4b',
@@ -79,6 +80,11 @@ export const colors = {
   accentPink: '#ff33aa',
   accentRed: '#ff4433',
   accentPurple: '#c084fc',
+  /**
+   * Same hue as `accentPurple`, one step darker. Transactions tab pill only.
+   * Ledger dates / Intelligence groups stay `accentPurple`.
+   */
+  accentPurpleDeep: '#a56ae8',
   accentBlueSoft: 'rgba(28, 108, 255, 0.18)',
   accentGreenSoft: 'rgba(0, 204, 75, 0.14)',
   accentOrangeSoft: 'rgba(246, 128, 2, 0.16)',

@@ -45,3 +45,25 @@ describe('full backup budgets table', () => {
     expect(ordered.map((row) => row.id)).toEqual(['groc', 'fruit', 'milk']);
   });
 });
+
+describe('full backup bill tracker tables', () => {
+  it('includes tracker tables after parents and deletes children first', () => {
+    expect(BACKUP_TABLE_KEYS).toContain('bill_trackers');
+    expect(INSERT_ORDER.indexOf('bill_trackers')).toBeLessThan(
+      INSERT_ORDER.indexOf('bill_tracker_cycles'),
+    );
+    expect(INSERT_ORDER.indexOf('bill_tracker_cycles')).toBeLessThan(
+      INSERT_ORDER.indexOf('bill_tracker_payments'),
+    );
+    expect(DELETE_ORDER.indexOf('bill_tracker_payments')).toBeLessThan(
+      DELETE_ORDER.indexOf('bill_tracker_cycles'),
+    );
+    expect(DELETE_ORDER.indexOf('bill_tracker_cycles')).toBeLessThan(
+      DELETE_ORDER.indexOf('bill_trackers'),
+    );
+    expect(TABLE_COLUMNS.bill_trackers).toContain('billing_cycle_day');
+    expect(TABLE_COLUMNS.bill_tracker_cycles).toContain(
+      'statement_amount_minor',
+    );
+  });
+});

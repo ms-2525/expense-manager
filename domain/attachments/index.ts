@@ -16,7 +16,14 @@ export {
   previewKindFrom,
   type PreviewKind,
 } from './previewKind';
-export { filenameExtension, filenameStem } from './filename';
+export {
+  applyAttachmentRename,
+  filenameExtension,
+  filenameStem,
+  shareHandoffFilename,
+  ATTACHMENT_STEM_MAX_LENGTH,
+  type AttachmentRenameResult,
+} from './filename';
 export { formatAttachmentBytes } from './bytes';
 export {
   attachmentIsMissing,
@@ -36,12 +43,18 @@ export {
   type AttachmentAggregates,
 } from './aggregates';
 export {
+  normalizeAttachmentMatchId,
   planZipRestore,
+  type ZipRestoreFileHint,
+  type ZipRestoreMatch,
   type ZipRestorePlan,
+  type ZipRestoreRecordHint,
 } from './zipRestore';
 export {
   activeDraftItems,
   attachmentDraftFingerprint,
+  nextVisibleAttachmentDraft,
+  renameDraftAttachment,
   validateDraftAdd,
   type AttachmentDraftItem,
   type AttachmentDraftOrigin,

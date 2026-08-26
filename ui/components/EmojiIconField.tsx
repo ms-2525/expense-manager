@@ -212,11 +212,14 @@ const styles = StyleSheet.create({
     fontSize: fontSize.sm,
     color: colors.textMuted,
     marginTop: space[2],
+    textAlign: 'center',
   },
   picker: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+    justifyContent: 'center',
     gap: space[6],
+    width: '100%',
   },
   pickCell: {
     // Room for fontSize.emoji + padding.

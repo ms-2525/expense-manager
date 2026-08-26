@@ -25,6 +25,8 @@ import {
   activeDraftItems,
   attachmentDraftFingerprint,
   attachmentIsMissing,
+  nextVisibleAttachmentDraft,
+  renameDraftAttachment,
   type AttachmentDraftItem,
 } from '@/domain/attachments';
 import {
@@ -45,6 +47,7 @@ import {
   draftItemsFromStored,
 } from '@/ui/attachments/AttachmentFormSection';
 import { AttachmentFullscreen } from '@/ui/attachments/AttachmentFullscreen';
+import { useAttachmentRename } from '@/ui/attachments/useAttachmentRename';
 import { FormFooter, formFooterScrollClearance } from '@/ui/components/formFooterStyles';
 import { Screen } from '@/ui/components/Screen';
 import { UnsavedChangesDialog } from '@/ui/components/UnsavedChangesDialog';
@@ -155,14 +158,16 @@ export default function AccountNotesEditScreen() {
 
   function handleAttachmentDraftChange(next: AttachmentDraftItem[]) {
     setAttachmentDraft(next);
-    setViewerItem((prev) => {
-      if (!prev) return null;
-      const stillVisible = next.find(
-        (d) => d.id === prev.id && !d.pendingRemove,
-      );
-      return stillVisible ?? null;
-    });
+    setViewerItem((prev) => nextVisibleAttachmentDraft(next, prev?.id));
   }
+
+  const { overlay: renameOverlay, openRename } = useAttachmentRename(
+    (id, filename) => {
+      handleAttachmentDraftChange(
+        renameDraftAttachment(attachmentDraftRef.current, id, filename),
+      );
+    },
+  );
 
   function removeAttachmentFromDraft(attachmentId: string) {
     const current = attachmentDraftRef.current;
@@ -323,8 +328,10 @@ export default function AccountNotesEditScreen() {
           removeAttachmentFromDraft(attachmentId);
           setViewerItem(null);
         }}
+        onRename={openRename}
         onError={(message) => showError('Attachments', new Error(message))}
       />
+      {renameOverlay}
 
       <UnsavedChangesDialog
         visible={leave.dialogVisible}

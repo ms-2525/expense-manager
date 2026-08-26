@@ -79,6 +79,9 @@ describe('rawMasterSheetsFromWorkbook', () => {
         ['Food', 'Expense', '🍔'],
       ]),
       sheet('Random', ['A'], [['x']]),
+      sheet('Bill Trackers', ['Name'], [['Amex']]),
+      sheet('Recurring', ['Name'], [['Rent']]),
+      sheet('Budgets', ['Category'], [['Food']]),
     ]);
     const sheets = rawMasterSheetsFromWorkbook(wb);
     expect(sheets.map((s) => s.sheetName)).toEqual([MASTER_SHEET_CATEGORIES]);

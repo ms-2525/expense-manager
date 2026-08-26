@@ -1,13 +1,25 @@
 import { Ionicons } from '@expo/vector-icons';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { AppPressable } from '@/ui/components/AppPressable';
 
 import type { AmountDisplayFormat } from '@/domain/money';
 import type { DateDisplayFormat } from '@/domain/dates';
-import { colors, fonts, fontSize, iconSize, radii, space } from '@/ui/theme/tokens';
+import { GradientSurface } from '@/ui/components/GradientSurface';
+import { groupCardBoxStyles } from '@/ui/components/groupCardBox';
+import { colors, iconSize, radii, space } from '@/ui/theme/tokens';
 
-import type { BudgetProjection, BudgetSortedGroup } from '../domain';
-import { BudgetFillRow } from './BudgetFillRow';
+import { budgetCardOnGrainWell } from './budgetGrainPaint';
+import {
+  budgetInnerSurfaceVariant,
+  type BudgetPaintCard,
+  type BudgetPaintGroup,
+} from './budgetPaint';
+import {
+  BudgetFillMetrics,
+  BudgetFillRow,
+  BudgetFillTitle,
+  parentBudgetDateRange,
+} from './BudgetFillRow';
 
 export function BudgetCard({
   group,
@@ -16,123 +28,151 @@ export function BudgetCard({
   dateFormat,
   onPressParent,
   onPressChild,
-  onAddSub,
-  linkedCount = 0,
-  onOpenLinked,
+  onPressMenu,
+  onPressPercent,
+  highlighted = false,
+  titleName,
+  showLeadingEmoji = true,
 }: {
-  group: BudgetSortedGroup;
+  group: BudgetPaintGroup;
   currencySymbol: string;
   amountFormat: AmountDisplayFormat;
   dateFormat: DateDisplayFormat;
-  onPressParent: (card: BudgetProjection) => void;
-  onPressChild?: (card: BudgetProjection) => void;
-  onAddSub?: (parent: BudgetProjection) => void;
-  linkedCount?: number;
-  onOpenLinked?: (parent: BudgetProjection) => void;
+  onPressParent: (card: BudgetPaintCard) => void;
+  onPressChild?: (card: BudgetPaintCard) => void;
+  onPressMenu?: (parent: BudgetPaintCard) => void;
+  onPressPercent?: (card: BudgetPaintCard) => void;
+  highlighted?: boolean;
+  titleName?: string;
+  showLeadingEmoji?: boolean;
 }) {
   const inactive = !group.parent.active;
-  return (
-    <View style={[styles.box, inactive && styles.boxInactive]}>
+  const body = (
+    <>
       <View style={styles.header}>
         <AppPressable
           accessibilityRole="button"
-          accessibilityLabel={`Edit ${group.parent.name} budget`}
+          accessibilityLabel={`View ${group.parent.name} transactions`}
           onPress={() => onPressParent(group.parent)}
           style={styles.headerBody}
         >
-          <BudgetFillRow
+          <BudgetFillTitle
             card={group.parent}
-            currencySymbol={currencySymbol}
-            amountFormat={amountFormat}
-            dateFormat={dateFormat}
+            name={titleName}
+            showLeadingEmoji={showLeadingEmoji}
+            showInactiveChip={inactive}
+            dateRange={parentBudgetDateRange(group.parent, dateFormat)}
+            onPressPercent={onPressPercent}
           />
         </AppPressable>
-        <View style={styles.trailing}>
-          {onAddSub ? (
-            <AppPressable
-              accessibilityRole="button"
-              accessibilityLabel={`Add sub-category budget to ${group.parent.name}`}
-              onPress={() => onAddSub(group.parent)}
-              style={styles.addRing}
-            >
-              <Ionicons
-                name="add-outline"
-                size={iconSize.header}
-                color={colors.primaryBright}
-              />
-            </AppPressable>
-          ) : null}
-          {linkedCount >= 2 && onOpenLinked ? (
-            <AppPressable
-              accessibilityRole="button"
-              accessibilityLabel={`Linked ${linkedCount} budgets`}
-              onPress={() => onOpenLinked(group.parent)}
-            >
-              <Text style={styles.linked}>Linked {linkedCount}</Text>
-            </AppPressable>
-          ) : null}
-        </View>
+        {onPressMenu ? (
+          <AppPressable
+            accessibilityRole="button"
+            accessibilityLabel={`More actions for ${group.parent.name}`}
+            hitSlop={8}
+            onPress={() => onPressMenu(group.parent)}
+            style={styles.menuHit}
+          >
+            <Ionicons
+              name="ellipsis-vertical"
+              size={iconSize.header}
+              color={colors.textMuted}
+            />
+          </AppPressable>
+        ) : null}
       </View>
-      {group.children.map((child) => (
-        <AppPressable
-          key={child.id}
-          accessibilityRole="button"
-          accessibilityLabel={`Edit ${child.name} budget`}
-          onPress={() => onPressChild?.(child)}
-          style={[styles.inner, !child.active && styles.boxInactive]}
-        >
+      <AppPressable
+        accessibilityRole="button"
+        accessibilityLabel={`View ${group.parent.name} transactions`}
+        onPress={() => onPressParent(group.parent)}
+      >
+        <BudgetFillMetrics
+          card={group.parent}
+          currencySymbol={currencySymbol}
+          amountFormat={amountFormat}
+        />
+      </AppPressable>
+      {group.children.map((child) => {
+        const fill = (
           <BudgetFillRow
             card={child}
+            parentCard={group.parent}
             currencySymbol={currencySymbol}
             amountFormat={amountFormat}
             dateFormat={dateFormat}
+            showInactiveChip={!child.active}
+            nested
+            onPressPercent={onPressPercent}
           />
-        </AppPressable>
-      ))}
+        );
+        const shell = child.active ? (
+          <GradientSurface
+            variant={budgetInnerSurfaceVariant(child)}
+            borderRadius={radii.md}
+            style={groupCardBoxStyles.inner}
+          >
+            {fill}
+          </GradientSurface>
+        ) : (
+          <View style={[groupCardBoxStyles.inner, styles.innerInactive]}>
+            {fill}
+          </View>
+        );
+        return (
+          <AppPressable
+            key={child.id}
+            accessibilityRole="button"
+            accessibilityLabel={`View ${child.name} transactions`}
+            onPress={() => onPressChild?.(child)}
+          >
+            {shell}
+          </AppPressable>
+        );
+      })}
+    </>
+  );
+
+  return (
+    <View
+      style={[
+        groupCardBoxStyles.box,
+        !inactive && budgetCardOnGrainWell,
+        inactive && styles.boxInactive,
+        highlighted && groupCardBoxStyles.highlighted,
+      ]}
+    >
+      {body}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  box: {
-    backgroundColor: colors.surface,
-    borderRadius: radii.card,
-    borderWidth: 1.5,
-    borderColor: colors.strokeStrong,
-    padding: space[12],
-    gap: space[10],
+  boxInactive: {
+    borderStyle: 'dashed',
+    backgroundColor: 'transparent',
   },
   header: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: space[8],
+    paddingBottom: space[4],
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.strokeStrong,
   },
   headerBody: { flex: 1, minWidth: 0 },
-  trailing: { alignItems: 'center', gap: space[6], width: space[36] },
-  addRing: {
-    width: space[36],
-    height: space[36],
-    borderRadius: radii.pill,
-    borderWidth: 1.5,
-    borderColor: colors.primaryBright,
-    backgroundColor: colors.primarySoft,
+  /** Vertical ⋮ — not HeaderIconButton (40px header ring) or GroupAddRing. */
+  menuHit: {
+    width: space[24],
+    height: space[24],
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
-  linked: {
-    fontFamily: fonts.medium,
-    fontSize: fontSize.xs,
-    color: colors.primary,
-    textAlign: 'center',
-  },
-  boxInactive: {
-    borderStyle: 'dashed',
-  },
-  inner: {
-    backgroundColor: colors.surfaceAlt,
-    borderRadius: radii.md,
+  innerInactive: {
     borderWidth: 1.5,
+    borderStyle: 'dashed',
     borderColor: colors.strokeStrong,
-    padding: space[10],
+    borderRadius: radii.md,
+    backgroundColor: 'transparent',
   },
 });

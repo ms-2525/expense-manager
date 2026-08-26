@@ -54,6 +54,37 @@ describe('remapTablesToUserId', () => {
     expect(remapped.budgets?.[1]?.parent_budget_id).toBe('bud-groc');
     expect(remapped.budgets?.[0]?.category_id).toBe('cat-1');
   });
+
+  it('keeps attachment ids so a zip rematch after reinstall still works', () => {
+    const remapped = remapTablesToUserId(
+      {
+        user_profile: [{ id: 'backup-user' }],
+        transaction_attachments: [
+          { id: 'att-1', user_id: 'backup-user', transaction_id: 't1' },
+        ],
+        account_note_attachments: [
+          { id: 'note-att-1', user_id: 'backup-user', account_note_id: 'n1' },
+        ],
+        bill_tracker_note_attachments: [
+          {
+            id: 'bt-att-1',
+            user_id: 'backup-user',
+            bill_tracker_note_id: 'btn-1',
+          },
+        ],
+      },
+      'device-user',
+      'backup-user',
+    );
+    expect(remapped.transaction_attachments?.[0]?.user_id).toBe('device-user');
+    expect(remapped.transaction_attachments?.[0]?.id).toBe('att-1');
+    expect(remapped.account_note_attachments?.[0]?.user_id).toBe('device-user');
+    expect(remapped.account_note_attachments?.[0]?.id).toBe('note-att-1');
+    expect(remapped.bill_tracker_note_attachments?.[0]?.user_id).toBe(
+      'device-user',
+    );
+    expect(remapped.bill_tracker_note_attachments?.[0]?.id).toBe('bt-att-1');
+  });
 });
 
 describe('resolveBackupUserId', () => {

@@ -17,6 +17,17 @@ describe('budgetWriteNotice', () => {
     expect(copy.message).toContain('₹');
   });
 
+  it('explains a slice that sits outside the category dates', () => {
+    const copy = budgetWriteNotice(
+      new BudgetConstraintError({ code: 'sub_dates_outside_parent' }),
+      'Groceries',
+      '₹',
+      'indian',
+    );
+    expect(copy.title).toMatch(/dates/i);
+    expect(copy.message).toContain('Groceries');
+  });
+
   it('explains open-ended overlap without jargon', () => {
     const copy = budgetWriteNotice(
       new BudgetConstraintError({ code: 'overlap_open_ended' }),

@@ -12,6 +12,8 @@ export type FullscreenChrome = {
   showShare: boolean;
   showDelete: boolean;
   showOpen: boolean;
+  /** Label-only rename (extension stays). Any present-file preview. */
+  showRename: boolean;
   /** Text-only restore hint; no deep-link button. */
   showMissingHint: boolean;
 };
@@ -26,6 +28,7 @@ export function fullscreenChrome(input: {
       showShare: false,
       showDelete: false,
       showOpen: false,
+      showRename: false,
       showMissingHint: true,
     };
   }
@@ -37,6 +40,7 @@ export function fullscreenChrome(input: {
     showShare: true,
     showDelete,
     showOpen: true,
+    showRename: true,
     showMissingHint: false,
   };
 }

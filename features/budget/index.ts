@@ -10,12 +10,15 @@ export {
   BudgetConstraintError,
   budgetBoxContaining,
   budgetBoxOffsetForIso,
+  budgetCategoryFlow,
   buildBudgetBox,
+  countBudgetsByFlow,
   fillAmountMinor,
   formatBudgetGrainLabel,
   isBudgetGrain,
   lineMatchesCard,
   lineMatchesKind,
+  planChildDatesOnParentEdit,
   project,
   sliceSubIdsForParent,
   sortCards,
@@ -35,7 +38,6 @@ export {
   type BudgetWriteResult,
 } from './domain';
 
-export { BUDGET_PATH } from './routes';
 export { BudgetPill } from './ui/BudgetPill';
 
 export {
