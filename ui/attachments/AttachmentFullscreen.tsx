@@ -274,7 +274,7 @@ export function AttachmentFullscreen({
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: '#000000',
+    backgroundColor: colors.shadow,
   },
   topBar: {
     flexDirection: 'row',

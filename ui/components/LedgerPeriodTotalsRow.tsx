@@ -391,7 +391,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.sm,
     borderWidth: 1,
     borderColor: colors.strokeStrong,
-    backgroundColor: 'rgba(0, 8, 20, 0.35)',
+    backgroundColor: colors.scrimSoft,
     overflow: 'hidden',
   },
   stackRow: {
@@ -405,7 +405,7 @@ const styles = StyleSheet.create({
   },
   /** Soft highlight on Net only. */
   stackRowNet: {
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    backgroundColor: colors.whiteA05,
   },
   stackRowDivider: {
     borderBottomWidth: StyleSheet.hairlineWidth,
@@ -451,7 +451,7 @@ const styles = StyleSheet.create({
   },
   boxInvestment: {
     backgroundColor: colors.accentOrangeSoft,
-    borderColor: 'rgba(246, 128, 2, 0.45)',
+    borderColor: colors.orangeA45,
   },
   boxIncome: {
     backgroundColor: moneyFlow.income.soft,
@@ -463,7 +463,7 @@ const styles = StyleSheet.create({
   },
   boxNet: {
     backgroundColor: colors.primarySoft,
-    borderColor: 'rgba(28, 108, 255, 0.40)',
+    borderColor: colors.primaryA40,
   },
   gridLabel: {
     fontFamily: fonts.semibold,
@@ -499,7 +499,7 @@ const styles = StyleSheet.create({
     paddingVertical: space[4],
     borderWidth: 1,
     borderColor: colors.stroke,
-    backgroundColor: 'rgba(255,255,255,0.04)',
+    backgroundColor: colors.whiteA04,
   },
   typeCountText: {
     fontFamily: fonts.bold,
@@ -523,7 +523,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bold,
   },
   typeCountTransfer: {
-    color: colors.primaryBright,
+    color: colors.primary,
     fontFamily: fonts.bold,
   },
   typeCountTotal: {

@@ -8,6 +8,6 @@ describe('hubActionCardPalette', () => {
     expect(hubActionCardPalette('masters').iconColor).toBe(
       colors.btnWarningLabel,
     );
-    expect(hubActionCardPalette('primary').iconColor).toBe(colors.primaryBright);
+    expect(hubActionCardPalette('primary').iconColor).toBe(colors.primary);
   });
 });

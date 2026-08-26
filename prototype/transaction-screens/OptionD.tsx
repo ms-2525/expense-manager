@@ -150,7 +150,7 @@ const d = StyleSheet.create({
   stepText: {
     fontFamily: fonts.bold,
     fontSize: fontSize.sm,
-    color: colors.primaryBright,
+    color: colors.primary,
   },
   chapterTitle: {
     fontFamily: fonts.semibold,

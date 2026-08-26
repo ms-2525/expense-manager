@@ -339,7 +339,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.primaryBright,
+    backgroundColor: colors.primary,
     borderWidth: 1.5,
     borderColor: colors.background,
   },

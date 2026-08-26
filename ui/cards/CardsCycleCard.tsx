@@ -509,25 +509,25 @@ const styles = StyleSheet.create({
 
 const CHIP_SHELL: Record<PillTone, ViewStyle> = {
   blue: {
-    backgroundColor: 'rgba(28, 108, 255, 0.16)',
-    borderColor: 'rgba(28, 108, 255, 0.4)',
+    backgroundColor: colors.primaryA16,
+    borderColor: colors.primaryA40,
   },
   red: {
     backgroundColor: colors.dangerSoft,
-    borderColor: 'rgba(255, 122, 138, 0.4)',
+    borderColor: colors.dangerA40,
   },
   green: {
     backgroundColor: colors.successSoft,
-    borderColor: 'rgba(61, 222, 122, 0.4)',
+    borderColor: colors.successA40,
   },
   late: {
     backgroundColor: colors.accentOrangeSoft,
-    borderColor: 'rgba(246, 128, 2, 0.45)',
+    borderColor: colors.orangeA45,
   },
 };
 
 const CHIP_LABEL: Record<PillTone, TextStyle> = {
-  blue: { color: colors.primaryBright },
+  blue: { color: colors.primary },
   red: { color: colors.moneyNegative },
   green: { color: colors.moneyPositive },
   late: { color: colors.accentOrange },

@@ -49,20 +49,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: space[8],
     paddingVertical: 2,
     borderRadius: radii.pill,
-    backgroundColor: 'rgba(127, 139, 164, 0.18)',
+    backgroundColor: colors.slateA18,
     borderWidth: 1,
-    borderColor: 'rgba(127, 139, 164, 0.28)',
+    borderColor: colors.slateA28,
   },
   pillCenter: {
     alignSelf: 'center',
   },
   ok: {
     backgroundColor: colors.successSoft,
-    borderColor: 'rgba(61, 222, 122, 0.35)',
+    borderColor: colors.successA35,
   },
   warn: {
     backgroundColor: colors.dangerSoft,
-    borderColor: 'rgba(255, 122, 138, 0.35)',
+    borderColor: colors.dangerA35,
   },
   text: {
     fontFamily: fonts.semibold,

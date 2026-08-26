@@ -256,7 +256,7 @@ const styles = StyleSheet.create({
     width: '100%',
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.strokeStrong,
-    backgroundColor: 'rgba(0, 8, 20, 0.35)',
+    backgroundColor: colors.scrimSoft,
   },
   headerHitCollapsed: {
     borderBottomWidth: 0,
@@ -299,7 +299,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.pill,
     borderWidth: 1,
     borderColor: colors.stroke,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    backgroundColor: colors.whiteA06,
     marginRight: space[8],
     alignItems: 'center',
     justifyContent: 'center',

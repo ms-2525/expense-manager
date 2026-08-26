@@ -87,7 +87,7 @@ const styles = StyleSheet.create({
     // Soft blue glow — stronger on iOS (colored shadow); Android uses rim + elevation.
     ...Platform.select({
       ios: {
-        shadowColor: colors.primaryBright,
+        shadowColor: colors.primary,
         shadowOffset: { width: 0, height: 0 },
         shadowOpacity: 0.55,
         shadowRadius: 8,
@@ -95,11 +95,11 @@ const styles = StyleSheet.create({
       android: {
         elevation: 3,
         // Colored halo substitute — elevation alone is neutral grey.
-        borderColor: 'rgba(28, 108, 255, 0.55)',
-        backgroundColor: 'rgba(28, 108, 255, 0.22)',
+        borderColor: colors.primaryA55,
+        backgroundColor: colors.primaryA22,
       },
       default: {
-        shadowColor: colors.primaryBright,
+        shadowColor: colors.primary,
         shadowOffset: { width: 0, height: 0 },
         shadowOpacity: 0.4,
         shadowRadius: 6,
@@ -119,6 +119,6 @@ const styles = StyleSheet.create({
   },
   dayHeaderRule: {
     height: StyleSheet.hairlineWidth * 2,
-    backgroundColor: 'rgba(197, 208, 224, 0.28)',
+    backgroundColor: colors.dividerSoft,
   },
 });

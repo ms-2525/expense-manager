@@ -33,7 +33,7 @@ export const groupCardBoxStyles = StyleSheet.create({
   },
   /** Scroll-into-view flash — Settings → Subcategories and Budget Linked. */
   highlighted: {
-    borderColor: colors.primaryBright,
+    borderColor: colors.primary,
     backgroundColor: colors.primarySoft,
   },
 });

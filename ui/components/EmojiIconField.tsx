@@ -233,7 +233,7 @@ const styles = StyleSheet.create({
     borderColor: colors.strokeStrong,
   },
   pickCellSelected: {
-    borderColor: colors.primaryBright,
+    borderColor: colors.primary,
     backgroundColor: colors.primarySoft,
   },
   pickEmoji: {

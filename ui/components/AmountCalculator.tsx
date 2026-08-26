@@ -154,7 +154,7 @@ function Key({
       : face === 'discard'
         ? colors.btnDangerLabel
         : face === 'op'
-          ? colors.primaryBright
+          ? colors.primary
           : colors.textPrimary;
 
   return (
@@ -563,7 +563,7 @@ const styles = StyleSheet.create({
   },
   faceOp: {
     backgroundColor: colors.primarySoft,
-    borderColor: 'rgba(28, 108, 255, 0.4)',
+    borderColor: colors.primaryA40,
   },
   faceUtil: {
     backgroundColor: colors.surfaceAlt,
@@ -581,7 +581,7 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
   },
   faceLabelOp: {
-    color: colors.primaryBright,
+    color: colors.primary,
   },
   faceLabelConfirm: {
     color: colors.btnSuccessLabel,

@@ -7,26 +7,26 @@ export function hubActionCardPalette(tone: HubActionCardTone) {
   if (tone === 'export') {
     return {
       iconColor: colors.moneyPositive,
-      border: 'rgba(61, 222, 122, 0.45)',
+      border: colors.successA45,
       wellBg: colors.successSoft,
-      wellBorder: 'rgba(61, 222, 122, 0.4)',
-      chevronBorder: 'rgba(61, 222, 122, 0.35)',
+      wellBorder: colors.successA40,
+      chevronBorder: colors.successA35,
     };
   }
   if (tone === 'masters') {
     return {
       iconColor: colors.btnWarningLabel,
-      border: 'rgba(200, 160, 50, 0.45)',
+      border: colors.goldA45,
       wellBg: colors.btnWarningBg,
-      wellBorder: 'rgba(200, 160, 50, 0.4)',
-      chevronBorder: 'rgba(200, 160, 50, 0.35)',
+      wellBorder: colors.goldA40,
+      chevronBorder: colors.goldA35,
     };
   }
   return {
-    iconColor: colors.primaryBright,
-    border: 'rgba(28, 108, 255, 0.5)',
+    iconColor: colors.primary,
+    border: colors.primaryA50,
     wellBg: colors.primarySoft,
-    wellBorder: 'rgba(28, 108, 255, 0.45)',
-    chevronBorder: 'rgba(28, 108, 255, 0.35)',
+    wellBorder: colors.btnPrimaryBorder,
+    chevronBorder: colors.primaryGlow,
   };
 }

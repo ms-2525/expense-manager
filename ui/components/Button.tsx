@@ -70,8 +70,8 @@ export function Button({
         : variant === 'warning'
           ? colors.btnWarningLabel
           : variant === 'light'
-            ? '#ffffff'
-            : colors.primaryBright;
+            ? colors.onPrimaryLabel
+            : colors.primary;
 
   const isHueLabel =
     variant === 'success' ||
@@ -184,9 +184,9 @@ const styles = StyleSheet.create({
   },
   /** White / light action (e.g. Today on date sheet). */
   pillLight: {
-    backgroundColor: 'rgba(255, 255, 255, 0.10)',
+    backgroundColor: colors.whiteA10,
     borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.55)',
+    borderColor: colors.whiteA55,
   },
   pillSuccess: {
     borderColor: colors.btnSuccessBorder,
@@ -219,10 +219,10 @@ const styles = StyleSheet.create({
     fontFamily: fonts.semibold,
   },
   labelPrimary: {
-    color: colors.primaryBright,
+    color: colors.primary,
   },
   labelLight: {
-    color: '#ffffff',
+    color: colors.onPrimaryLabel,
   },
   labelSuccess: {
     color: colors.btnSuccessLabel,

@@ -63,8 +63,7 @@ Do **not** add strong radial page glows or light themes.
 
 | Token | Value | Use |
 |-------|-------|-----|
-| `primary` | `#1c6cff` | Primary CTA fill, links, glow/ring accents |
-| `primaryBright` | `#1c6cff` | **Same hex** as `primary`. Analysis still *names* `primaryBright`; it is not a second blue. Do not invent a lighter everyday blue. |
+| `primary` | `#1c6cff` | Primary CTA fill, links, glow/ring accents. The only everyday action blue (audit #20 — `primaryBright` was merged into `primary` 2026-08-26). |
 | `primarySoft` | `rgba(28, 108, 255, 0.18)` | Soft wells (incl. `ViewOnlyHintStrip`) |
 | `primaryGlow` | `rgba(28, 108, 255, 0.35)` | Glow |
 | `stroke` | `rgba(255,255,255,0.07)` | Hairlines |

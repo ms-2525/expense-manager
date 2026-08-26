@@ -456,7 +456,7 @@ const styles = StyleSheet.create({
   metricWellStart: {
     flex: 1,
     minWidth: 0,
-    backgroundColor: 'rgba(0, 8, 20, 0.35)',
+    backgroundColor: colors.scrimSoft,
     borderRadius: radii.sm,
     borderWidth: 1,
     borderColor: colors.strokeStrong,
@@ -467,17 +467,17 @@ const styles = StyleSheet.create({
   /** Balance well fill — soft tint over the full box (tokens §28). */
   balanceWellPositive: {
     backgroundColor: colors.successSoft,
-    borderColor: 'rgba(61, 222, 122, 0.35)',
+    borderColor: colors.successA35,
   },
   balanceWellNegative: {
     backgroundColor: colors.dangerSoft,
-    borderColor: 'rgba(255, 122, 138, 0.35)',
+    borderColor: colors.dangerA35,
   },
   metricWell: {
     flexGrow: 1,
     flexBasis: '46%',
     minWidth: 0,
-    backgroundColor: 'rgba(0, 8, 20, 0.35)',
+    backgroundColor: colors.scrimSoft,
     borderRadius: radii.sm,
     borderWidth: 1,
     borderColor: colors.strokeStrong,

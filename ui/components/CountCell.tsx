@@ -177,7 +177,7 @@ const styles = StyleSheet.create({
     borderColor: colors.stroke,
     paddingVertical: space[12],
     alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.03)',
+    backgroundColor: colors.whiteA03,
   },
   splitCard: {
     flexGrow: 0,
@@ -196,7 +196,7 @@ const styles = StyleSheet.create({
   splitDivider: {
     width: 1,
     marginVertical: space[4],
-    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+    backgroundColor: colors.whiteA14,
   },
   n: {
     fontFamily: fonts.bold,
@@ -212,12 +212,12 @@ const styles = StyleSheet.create({
   },
   nExp: { color: colors.moneyNegative },
   nInc: { color: colors.moneyPositive },
-  nXfer: { color: colors.primaryBright },
+  nXfer: { color: colors.primary },
   nOk: { color: colors.moneyPositive },
   nWarn: { color: colors.btnWarningLabel },
   cellOn: {
     borderColor: colors.strokeStrong,
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    backgroundColor: colors.whiteA06,
   },
   cellOkOn: {
     borderColor: colors.btnSuccessBorder,

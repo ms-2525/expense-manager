@@ -169,7 +169,7 @@ export const TransactionLedgerCard = memo(function TransactionLedgerCard({
   // Global transfer amount: neutral grey, a step brighter than textMuted so it
   // stays secondary to income/expense but still readable on the navy list.
   const amountColor = transferNeutral
-    ? '#b6c0d4'
+    ? colors.transferNeutralAmount
     : moneyColor(moneyColorRoleForSigned(amount.minor));
   const balanceCaption =
     showRunningBalance && line.balanceAfterMinor != null
@@ -186,7 +186,7 @@ export const TransactionLedgerCard = memo(function TransactionLedgerCard({
     ? {
         solid: colors.accentOrange,
         soft: colors.accentOrangeSoft,
-        border: 'rgba(246, 128, 2, 0.45)',
+        border: colors.orangeA45,
       }
     : line.type === 'income'
       ? moneyFlow.income
@@ -644,7 +644,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.pill,
     backgroundColor: colors.primarySoft,
     borderWidth: 1,
-    borderColor: 'rgba(28, 108, 255, 0.42)',
+    borderColor: colors.primaryA42,
   },
   accountPillArchived: {
     backgroundColor: moneyFlow.transfer.soft,
@@ -657,7 +657,7 @@ const styles = StyleSheet.create({
   accountPillText: {
     fontFamily: fonts.extrabold,
     fontSize: fontSize['2xs'],
-    color: colors.primaryBright,
+    color: colors.primary,
     flexShrink: 1,
   },
   accountPillTextArchived: {
@@ -666,7 +666,7 @@ const styles = StyleSheet.create({
   accountArrow: {
     fontFamily: fonts.extrabold,
     fontSize: fontSize['2xs'],
-    color: colors.primaryBright,
+    color: colors.primary,
     flexShrink: 0,
   },
   /**
@@ -714,7 +714,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.semibold,
     fontSize: fontSize.body,
     lineHeight: fontSize.body + 4,
-    color: colors.primaryBright,
+    color: colors.primary,
     flexShrink: 0,
     marginHorizontal: space[4],
   },
@@ -752,20 +752,20 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   pillPayee: {
-    backgroundColor: 'rgba(255,255,255,0.04)',
+    backgroundColor: colors.whiteA04,
     borderColor: colors.strokeStrong,
   },
   pillMode: {
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    backgroundColor: colors.whiteA06,
     borderColor: colors.strokeStrong,
   },
   pillCashback: {
-    backgroundColor: 'rgba(201,173,85,0.14)',
-    borderColor: 'rgba(201,173,85,0.42)',
+    backgroundColor: colors.warningLabelWash,
+    borderColor: colors.warningLabelBorder,
   },
   pillTag: {
-    backgroundColor: 'rgba(28, 108, 255, 0.1)',
-    borderColor: 'rgba(28, 108, 255, 0.35)',
+    backgroundColor: colors.primaryA10,
+    borderColor: colors.primaryGlow,
   },
   pillLabel: {
     fontFamily: fonts.medium,
@@ -776,7 +776,7 @@ const styles = StyleSheet.create({
     color: colors.btnWarningLabel,
   },
   pillLabelTag: {
-    color: colors.primaryBright,
+    color: colors.primary,
   },
   notes: {
     marginTop: space[2],

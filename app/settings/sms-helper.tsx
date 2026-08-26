@@ -336,7 +336,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.sm,
     borderWidth: 1,
     borderColor: colors.strokeStrong,
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
+    backgroundColor: colors.whiteA03,
   },
   hintText: {
     ...smsHelperText.body,

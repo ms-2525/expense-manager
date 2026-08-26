@@ -23,6 +23,7 @@ import { horizontalChipNoTruncate } from '@/ui/components/horizontalChipNoTrunca
 
 import {
   colors,
+  filterChipPaint,
   fontSize,
   fonts,
   iconSize,
@@ -88,69 +89,8 @@ type ChipToneColors = {
   countTextOn: string;
 };
 
-const TONES: Record<FilterChipTone, ChipToneColors> = {
-  blue: {
-    border: 'rgba(28, 108, 255, 0.4)',
-    bg: 'transparent',
-    label: colors.primaryBright,
-    countBg: 'rgba(28, 108, 255, 0.14)',
-    countText: colors.primaryBright,
-    borderOn: colors.primaryBright,
-    bgOn: 'rgba(28, 108, 255, 0.92)',
-    labelOn: '#ffffff',
-    countBgOn: 'rgba(255, 255, 255, 0.22)',
-    countTextOn: '#ffffff',
-  },
-  green: {
-    border: 'rgba(61, 222, 122, 0.4)',
-    bg: 'transparent',
-    label: colors.moneyPositive,
-    countBg: 'rgba(61, 222, 122, 0.14)',
-    countText: colors.moneyPositive,
-    borderOn: colors.moneyPositive,
-    bgOn: 'rgba(26, 150, 80, 0.95)',
-    labelOn: '#ffffff',
-    countBgOn: 'rgba(255, 255, 255, 0.22)',
-    countTextOn: '#ffffff',
-  },
-  amber: {
-    border: 'rgba(246, 128, 2, 0.45)',
-    bg: 'transparent',
-    label: colors.accentOrange,
-    countBg: 'rgba(246, 128, 2, 0.14)',
-    countText: colors.accentOrange,
-    borderOn: colors.accentOrange,
-    bgOn: 'rgba(200, 100, 0, 0.95)',
-    labelOn: '#ffffff',
-    countBgOn: 'rgba(255, 255, 255, 0.22)',
-    countTextOn: '#ffffff',
-  },
-  red: {
-    border: 'rgba(255, 122, 138, 0.45)',
-    bg: 'transparent',
-    label: colors.moneyNegative,
-    countBg: 'rgba(255, 122, 138, 0.14)',
-    countText: colors.moneyNegative,
-    borderOn: colors.moneyNegative,
-    bgOn: 'rgba(200, 60, 75, 0.95)',
-    labelOn: '#ffffff',
-    countBgOn: 'rgba(255, 255, 255, 0.22)',
-    countTextOn: '#ffffff',
-  },
-  /** Intelligence — Cards Trackers cycle + other tracker chips. */
-  purple: {
-    border: 'rgba(192, 132, 252, 0.4)',
-    bg: 'transparent',
-    label: colors.accentPurple,
-    countBg: colors.accentPurpleSoft,
-    countText: colors.accentPurple,
-    borderOn: colors.accentPurple,
-    bgOn: colors.accentPurple,
-    labelOn: colors.background,
-    countBgOn: 'rgba(255, 255, 255, 0.22)',
-    countTextOn: colors.background,
-  },
-};
+/** Tone palette lives in tokens (`filterChipPaint`) — single source of truth. */
+const TONES: Record<FilterChipTone, ChipToneColors> = filterChipPaint;
 
 const LABEL_SIZE = 14;
 const COUNT_SIZE = 11;

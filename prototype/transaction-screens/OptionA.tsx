@@ -187,7 +187,7 @@ function AttachmentsBlock({
                 <Ionicons
                   name={attachmentGlyph(item.kind)}
                   size={iconSize.tags}
-                  color={colors.primaryBright}
+                  color={colors.primary}
                 />
                 <Text style={a.attachName}>{item.name}</Text>
                 {!isReadOnly ? (
@@ -584,7 +584,7 @@ export function OptionA() {
                 <Ionicons
                   name="link-outline"
                   size={18}
-                  color={colors.primaryBright}
+                  color={colors.primary}
                 />
                 <Text style={a.linkTxnBtnLabel}>Link transaction</Text>
               </AppPressable>
@@ -935,7 +935,7 @@ const a = StyleSheet.create({
   linkTxnBtnLabel: {
     fontFamily: fonts.semibold,
     fontSize: fontSize.body,
-    color: colors.primaryBright,
+    color: colors.primary,
   },
   removeSmsBtn: {
     alignSelf: 'flex-start',

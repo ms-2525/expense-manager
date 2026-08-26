@@ -298,11 +298,11 @@ const styles = StyleSheet.create({
   },
   scopePillGlobal: {
     backgroundColor: colors.primarySoft,
-    borderColor: 'rgba(28, 108, 255, 0.35)',
+    borderColor: colors.primaryGlow,
   },
   scopePillAccountWise: {
     backgroundColor: colors.accentOrangeSoft,
-    borderColor: 'rgba(246, 128, 2, 0.4)',
+    borderColor: colors.orangeA40,
   },
   scopePillText: {
     fontFamily: fonts.semibold,
@@ -310,7 +310,7 @@ const styles = StyleSheet.create({
     lineHeight: 14,
   },
   scopePillTextGlobal: {
-    color: colors.primaryBright,
+    color: colors.primary,
   },
   scopePillTextAccountWise: {
     color: colors.accentOrange,

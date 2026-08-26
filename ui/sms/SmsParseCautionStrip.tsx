@@ -68,7 +68,7 @@ const styles = StyleSheet.create({
   },
   pillDup: {
     backgroundColor: colors.accentPurpleSoft,
-    borderColor: 'rgba(192, 132, 252, 0.35)',
+    borderColor: colors.purpleA35,
   },
   pillWarn: {
     backgroundColor: colors.btnWarningBg,
@@ -76,14 +76,14 @@ const styles = StyleSheet.create({
   },
   pillMessage: {
     backgroundColor: colors.primarySoft,
-    borderColor: 'rgba(28, 108, 255, 0.35)',
+    borderColor: colors.primaryGlow,
   },
   pillArrival: {
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    backgroundColor: colors.whiteA06,
     borderColor: colors.strokeStrong,
   },
   pillNeutral: {
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    backgroundColor: colors.whiteA06,
     borderColor: colors.strokeStrong,
   },
   label: {
@@ -100,7 +100,7 @@ const styles = StyleSheet.create({
   labelMessage: {
     fontSize: fontSize.base,
     lineHeight: fontSize.base + 4,
-    color: colors.primaryBright,
+    color: colors.primary,
   },
   labelArrival: {
     fontSize: fontSize.base,

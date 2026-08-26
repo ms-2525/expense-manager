@@ -189,7 +189,7 @@ export function AnalysisMatrix({
         : styleFlow === 'investment'
           ? colors.accentOrange
           : styleFlow === 'all'
-            ? colors.primaryBright
+            ? colors.primary
             : moneyFlow.expense.solid;
 
   const selectedCategory =
@@ -386,7 +386,7 @@ export function AnalysisMatrix({
                 <Ionicons
                   name={allExpanded ? 'contract-outline' : 'expand-outline'}
                   size={14}
-                  color={colors.primaryBright}
+                  color={colors.primary}
                 />
                 <Text style={styles.toolbarActionLabel}>
                   {allExpanded ? 'Collapse' : 'Expand'}
@@ -416,7 +416,7 @@ export function AnalysisMatrix({
                   <Ionicons
                     name={nameCaret ?? 'swap-vertical'}
                     size={12}
-                    color={nameCaret ? colors.primaryBright : colors.textMuted}
+                    color={nameCaret ? colors.primary : colors.textMuted}
                   />
                 </View>
               </AppPressable>
@@ -544,7 +544,7 @@ export function AnalysisMatrix({
                             <Ionicons
                               name={caret}
                               size={12}
-                              color={colors.primaryBright}
+                              color={colors.primary}
                             />
                           ) : isNewest ? (
                             <View
@@ -578,7 +578,7 @@ export function AnalysisMatrix({
                         <Ionicons
                           name={totalCaret}
                           size={12}
-                          color={colors.primaryBright}
+                          color={colors.primary}
                         />
                       ) : null}
                     </View>
@@ -747,7 +747,7 @@ const styles = StyleSheet.create({
   toolbarActionLabel: {
     fontFamily: fonts.bold,
     fontSize: fontSize.xs,
-    color: colors.primaryBright,
+    color: colors.primary,
   },
 
   tableRow: {

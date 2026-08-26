@@ -62,7 +62,7 @@ export function AmountField({
   editable = true,
   compact = false,
   emptyDisplay = '0.00',
-  accentColor = colors.primaryBright,
+  accentColor = colors.primary,
   onChangeValue,
   clearable = false,
   onRequestCalculator,

@@ -67,9 +67,9 @@ describe('ActionOptionSheet', () => {
               label: 'Add sub-category',
               icon: {
                 name: 'add',
-                color: colors.primaryBright,
+                color: colors.primary,
                 backgroundColor: colors.primarySoft,
-                borderColor: colors.primaryBright,
+                borderColor: colors.primary,
               },
             },
           ]}
@@ -79,6 +79,6 @@ describe('ActionOptionSheet', () => {
       );
     });
     const icon = tree!.root.findByProps({ name: 'add' });
-    expect(icon.props.color).toBe(colors.primaryBright);
+    expect(icon.props.color).toBe(colors.primary);
   });
 });

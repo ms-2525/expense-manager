@@ -162,7 +162,7 @@ const styles = StyleSheet.create({
   },
   extPillMissing: {
     color: colors.btnWarningLabel,
-    backgroundColor: 'rgba(160, 120, 30, 0.18)',
+    backgroundColor: colors.warningDeepA18,
     borderColor: colors.btnWarningBorder,
   },
   rowTitleMissing: {

@@ -18,10 +18,10 @@ import {
 } from '@/domain/money';
 import { colors, moneyFlow } from '@/ui/theme/tokens';
 
-export const CALENDAR_INFLOW_SOFT = 'rgba(61, 222, 122, 0.26)';
-export const CALENDAR_OUTFLOW_SOFT = 'rgba(255, 122, 138, 0.28)';
+export const CALENDAR_INFLOW_SOFT = colors.calendarInflowSoft;
+export const CALENDAR_OUTFLOW_SOFT = colors.calendarOutflowSoft;
 /** Same orange as `accentOrange`, at calendar-wash strength (not 16% Settings soft). */
-export const CALENDAR_INVEST_SOFT = 'rgba(246, 128, 2, 0.30)';
+export const CALENDAR_INVEST_SOFT = colors.calendarInvestSoft;
 export const CALENDAR_NEUTRAL_SOFT = moneyFlow.transfer.soft;
 
 export const CALENDAR_LINE_COLOR: Record<CalendarCellLineKey, string> = {

@@ -23,7 +23,7 @@ const flowWellStyles = StyleSheet.create({
   },
   investment: {
     backgroundColor: colors.accentOrangeSoft,
-    borderColor: 'rgba(246, 128, 2, 0.45)',
+    borderColor: colors.orangeA45,
   },
   income: {
     backgroundColor: moneyFlow.income.soft,

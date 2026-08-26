@@ -46,7 +46,7 @@ export const fieldStyles = StyleSheet.create({
     alignItems: 'center',
     minHeight: space[52],
     borderRadius: radii.md,
-    backgroundColor: 'rgba(0, 8, 20, 0.45)',
+    backgroundColor: colors.sheetScrim,
     borderWidth: 1.5,
     borderColor: colors.fieldBorder,
     paddingHorizontal: fieldInputPaddingX,
@@ -63,7 +63,7 @@ export const fieldStyles = StyleSheet.create({
     minHeight: space[52],
     maxHeight: space[52],
     borderRadius: radii.md,
-    backgroundColor: 'rgba(0, 8, 20, 0.45)',
+    backgroundColor: colors.sheetScrim,
     borderWidth: 1.5,
     borderColor: colors.fieldBorder,
     overflow: 'hidden',
@@ -122,7 +122,7 @@ export const fieldStyles = StyleSheet.create({
     marginRight: space[8],
   },
   adornmentAccent: {
-    color: colors.primaryBright,
+    color: colors.primary,
   },
   /**
    * Live billing-cycle / grace example under the field
@@ -133,7 +133,7 @@ export const fieldStyles = StyleSheet.create({
     marginBottom: space[14],
     fontFamily: fonts.medium,
     fontSize: fontSize.sm,
-    color: colors.primaryBright,
+    color: colors.primary,
   },
   /** Search box inside SelectField / tag picker sheets. */
   sheetSearch: {

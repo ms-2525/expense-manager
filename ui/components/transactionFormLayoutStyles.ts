@@ -19,7 +19,7 @@ const GROUP_GAP = space[12];
  */
 const BODY_SURFACE = {
   borderRadius: radii.card,
-  backgroundColor: 'rgba(10, 31, 61, 0.55)',
+  backgroundColor: colors.surfaceVeil55,
   borderWidth: 1,
   borderColor: colors.stroke,
   /** Group edge → field shell (L/R/T/B). */
@@ -96,7 +96,7 @@ export const transactionFormLayoutStyles = StyleSheet.create({
     borderRadius: radii.card,
     borderWidth: 1.5,
     overflow: 'hidden',
-    backgroundColor: 'rgba(10, 31, 61, 0.72)',
+    backgroundColor: colors.surfaceVeil72,
   },
   heroWash: {
     ...StyleSheet.absoluteFill,
@@ -275,7 +275,7 @@ export const transactionFormLayoutStyles = StyleSheet.create({
     borderRadius: radii.md,
     borderWidth: 1.5,
     borderColor: colors.fieldBorder,
-    backgroundColor: 'rgba(0, 8, 20, 0.45)',
+    backgroundColor: colors.sheetScrim,
     overflow: 'hidden',
   },
   pairDivider: {
@@ -293,7 +293,7 @@ export const transactionFormLayoutStyles = StyleSheet.create({
     borderRadius: radii.md,
     borderWidth: 1.5,
     borderColor: colors.fieldBorder,
-    backgroundColor: 'rgba(0, 8, 20, 0.45)',
+    backgroundColor: colors.sheetScrim,
     paddingHorizontal: layout.fieldInputPaddingHorizontal,
     paddingVertical: space[12],
     minHeight: 48,
@@ -347,7 +347,7 @@ export const transactionFormLayoutStyles = StyleSheet.create({
 
   /** Soft purple fill inside the same shell shape as other fields. */
   smsWell: {
-    borderColor: 'rgba(192, 132, 252, 0.35)',
+    borderColor: colors.purpleA35,
     backgroundColor: colors.accentPurpleSoft,
     gap: space[8],
     alignItems: 'stretch',

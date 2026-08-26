@@ -295,7 +295,7 @@ const styles = StyleSheet.create({
   accountNameEdge: {
     alignSelf: 'stretch',
     height: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.38)',
+    backgroundColor: colors.whiteA38,
   },
   accountNameChipFill: {
     alignSelf: 'stretch',

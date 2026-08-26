@@ -133,7 +133,7 @@ const styles = StyleSheet.create({
     gap: space[8],
   },
   fieldError: {
-    borderColor: 'rgba(255, 122, 138, 0.55)',
+    borderColor: colors.dangerA55,
   },
   prefixSpacing: {
     marginRight: space[8],

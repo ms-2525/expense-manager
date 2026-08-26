@@ -574,7 +574,7 @@ const styles = StyleSheet.create({
   trailingCancel: {
     fontFamily: fonts.semibold,
     fontSize: fontSize.md + 1,
-    color: colors.primaryBright,
+    color: colors.primary,
   },
   trailingDeleteHit: {
     width: 44,

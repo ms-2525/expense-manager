@@ -285,7 +285,7 @@ Examples: category name + “3 subcategories”; date format option **DD-MM-YYYY
 |---------|----------------|
 | Font | Manrope 400–800 |
 | Canvas | `#000814` base + subtle vertical gradient (`screenCanvasGradient` on `Screen`) |
-| Action blue | One hex `#1c6cff` (`primary` === `primaryBright`) for CTAs and everyday glow/ring (chips, card shells, calculator, ledger today, notes pad, Excel drop, Analysis All-accounts / All-type chips). Android tray `#00B4FF` is OS tint, not in-app chrome. |
+| Action blue | One hex `#1c6cff` (`primary` — `primaryBright` was merged into it 2026-08-26) for CTAs and everyday glow/ring (chips, card shells, calculator, ledger today, notes pad, Excel drop, Analysis All-accounts / All-type chips). Android tray `#00B4FF` is OS tint, not in-app chrome. |
 | Warning / danger / money hues | Everyday chrome uses `btnWarning*` (SMS date-far caution, card partial-pay date), `btnDanger*` (restore “replace all data” banner, Clear learnings), and `moneyFlow` / `moneyPositive`/`moneyNegative` (SMS expense/income keyword chips). Do not invent gold, Material yellow, pastel chip text, or a second red. |
 | List / account cards | `GradientSurface` — `custom` (navy diagonal + blue edge) vs `system` (slate); tokens `cardGradients` |
 | Header on tabs | `AppHeader`: eyebrow `APP_NAME` + screen title in that tab’s pill colour (`titleColor={tabBarAccent(...)}`). Trailing actions are `HeaderIconButton` rings (optional badge). Ring glyph is `iconSize.header` (22). › is `iconSize.chevron` (18). Empty / Excel wells are `iconSize.empty` (28). Close X is `iconSize.close` (18). Excel **Download template** is the only labeled header chip. |

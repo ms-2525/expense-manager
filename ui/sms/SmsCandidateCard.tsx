@@ -298,7 +298,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.pill,
     backgroundColor: colors.primarySoft,
     borderWidth: 1,
-    borderColor: 'rgba(28, 108, 255, 0.42)',
+    borderColor: colors.primaryA42,
   },
   accountGlyph: {
     fontSize: fontSize.base,
@@ -307,7 +307,7 @@ const styles = StyleSheet.create({
   accountPillText: {
     fontFamily: fonts.extrabold,
     fontSize: fontSize.base,
-    color: colors.primaryBright,
+    color: colors.primary,
     flexShrink: 1,
   },
   smsBody: {

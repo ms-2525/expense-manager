@@ -55,6 +55,6 @@ const styles = StyleSheet.create({
   label: {
     fontFamily: fonts.bold,
     fontSize: fontSize.sm,
-    color: colors.primaryBright,
+    color: colors.primary,
   },
 });

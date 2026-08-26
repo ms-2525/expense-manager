@@ -185,7 +185,7 @@ const styles = StyleSheet.create({
   },
   pillOn: {
     backgroundColor: colors.primarySoft,
-    borderColor: 'rgba(28, 108, 255, 0.45)',
+    borderColor: colors.btnPrimaryBorder,
   },
   pillText: {
     fontFamily: fonts.bold,
@@ -194,6 +194,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   pillTextOn: {
-    color: colors.primaryBright,
+    color: colors.primary,
   },
 });

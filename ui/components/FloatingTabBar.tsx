@@ -32,10 +32,10 @@ const FACE_HEIGHT = 48;
 const RIM_PAD = 1.5;
 
 /** Soft white light at the edge — separates black pills from navy canvas. */
-const RIM_LIGHT = 'rgba(255, 255, 255, 0.28)';
-const RIM_LIGHT_ACTIVE = 'rgba(255, 255, 255, 0.4)';
-const BORDER_LIGHT = 'rgba(255, 255, 255, 0.22)';
-const BORDER_LIGHT_ACTIVE = 'rgba(255, 255, 255, 0.45)';
+const RIM_LIGHT = colors.whiteA28;
+const RIM_LIGHT_ACTIVE = colors.whiteA40;
+const BORDER_LIGHT = colors.whiteA22;
+const BORDER_LIGHT_ACTIVE = colors.whiteA45;
 
 /**
  * Bottom padding for scroll content so the last item clears the floating pills.
@@ -260,14 +260,14 @@ const styles = StyleSheet.create({
     ...Platform.select({
       ios: {
         // Soft white light flowing outward from the edge
-        shadowColor: '#ffffff',
+        shadowColor: colors.onPrimaryLabel,
         shadowOffset: { width: 0, height: 0 },
         shadowOpacity: 0.35,
         shadowRadius: 10,
       },
       android: {
         elevation: 10,
-        shadowColor: '#ffffff',
+        shadowColor: colors.onPrimaryLabel,
       },
       default: {},
     }),
@@ -275,14 +275,14 @@ const styles = StyleSheet.create({
   pillLiftFocused: {
     ...Platform.select({
       ios: {
-        shadowColor: '#ffffff',
+        shadowColor: colors.onPrimaryLabel,
         shadowOffset: { width: 0, height: 0 },
         shadowOpacity: 0.5,
         shadowRadius: 14,
       },
       android: {
         elevation: 12,
-        shadowColor: '#ffffff',
+        shadowColor: colors.onPrimaryLabel,
       },
       default: {},
     }),
@@ -299,7 +299,7 @@ const styles = StyleSheet.create({
     // Second, darker drop so the pill still casts a real shadow under the glow
     ...Platform.select({
       ios: {
-        shadowColor: '#000000',
+        shadowColor: colors.shadow,
         shadowOffset: { width: 0, height: 5 },
         shadowOpacity: 0.45,
         shadowRadius: 8,

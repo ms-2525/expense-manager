@@ -539,7 +539,7 @@ export default function SettingsAccountsScreen() {
                   <Ionicons
                     name="menu"
                     size={20}
-                    color="rgba(127, 139, 164, 0.45)"
+                    color={colors.slateA45}
                   />
                 </View>
               )}
@@ -884,7 +884,7 @@ const styles = StyleSheet.create({
   metricCell: {
     flex: 1,
     minWidth: 0,
-    backgroundColor: 'rgba(0, 8, 20, 0.35)',
+    backgroundColor: colors.scrimSoft,
     borderRadius: radii.sm,
     borderWidth: 1,
     borderColor: colors.strokeStrong,
@@ -913,7 +913,7 @@ const styles = StyleSheet.create({
   },
   dropIndicator: {
     backgroundColor: colors.primarySoft,
-    borderColor: colors.primaryBright,
+    borderColor: colors.primary,
     borderRadius: radii.card,
     borderStyle: 'dashed',
     borderWidth: 2,

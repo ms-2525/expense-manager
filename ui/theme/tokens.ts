@@ -15,11 +15,10 @@ export const colors = {
   surfaceHighlight: '#0f2a52',
   /**
    * Official action blue — CTA fill, links, AND glow/ring accents.
-   * `primaryBright` is the same hex. Do not reintroduce a lighter second
-   * blue on everyday chrome (audit #20), including Analysis chips.
+   * Do not reintroduce a lighter second blue on everyday chrome
+   * (audit #20), including Analysis chips.
    */
   primary: '#1c6cff',
-  primaryBright: '#1c6cff',
   primaryGlow: 'rgba(28, 108, 255, 0.35)',
   textPrimary: '#f0f4fa',
   textSoft: '#c5d0e0',
@@ -107,6 +106,231 @@ export const colors = {
   switchThumbBorderOn: 'rgba(255, 255, 255, 0.85)',
   switchGlyphOff: '#5c6d86',
   switchGlyphOn: '#1c6cff',
+
+  /* ---------------------------------------------------------------------
+   * Consolidation block (2026-08-26 color audit): literals below were
+   * previously re-typed across screens; values are byte-identical to what
+   * shipped before, only the definition site moved here.
+   * ------------------------------------------------------------------- */
+
+  /** Pure black — icon/card shadows and the fullscreen attachment viewer canvas. */
+  shadow: '#000000',
+  /**
+   * White painted ON a saturated fill: solid-chip/button labels and glyphs,
+   * plus the floating tab bar's white glow shadow.
+   */
+  onPrimaryLabel: '#ffffff',
+
+  /**
+   * White alpha ladder — subtle row/well fills and light borders that were
+   * copy-pasted across chrome. `whiteA14` intentionally shares the
+   * `switchTrackBorderOff` value (general-fill alias, documented).
+   */
+  whiteA03: 'rgba(255, 255, 255, 0.03)',
+  whiteA04: 'rgba(255, 255, 255, 0.04)',
+  whiteA05: 'rgba(255, 255, 255, 0.05)',
+  whiteA06: 'rgba(255, 255, 255, 0.06)',
+  whiteA08: 'rgba(255, 255, 255, 0.08)',
+  whiteA10: 'rgba(255, 255, 255, 0.10)',
+  whiteA14: 'rgba(255, 255, 255, 0.14)',
+  whiteA22: 'rgba(255, 255, 255, 0.22)',
+  whiteA28: 'rgba(255, 255, 255, 0.28)',
+  whiteA38: 'rgba(255, 255, 255, 0.38)',
+  whiteA40: 'rgba(255, 255, 255, 0.40)',
+  whiteA45: 'rgba(255, 255, 255, 0.45)',
+  whiteA55: 'rgba(255, 255, 255, 0.55)',
+  whiteA72: 'rgba(255, 255, 255, 0.72)',
+
+  /** Black alpha ladder — inner-well shading on small wells/badges. */
+  veilA15: 'rgba(0, 0, 0, 0.15)',
+  veilA18: 'rgba(0, 0, 0, 0.18)',
+  veilA20: 'rgba(0, 0, 0, 0.20)',
+  veilA22: 'rgba(0, 0, 0, 0.22)',
+  veilA28: 'rgba(0, 0, 0, 0.28)',
+
+  /** Scrims & surface veils — dimmer companions of `dialogBackdrop`/surfaces. */
+  scrimSoft: 'rgba(0, 8, 20, 0.35)',
+  sheetScrim: 'rgba(0, 8, 20, 0.45)',
+  /** `surface` (#0a1f3d) at reduced alpha — sticky form chrome. */
+  surfaceVeil55: 'rgba(10, 31, 61, 0.55)',
+  surfaceVeil72: 'rgba(10, 31, 61, 0.72)',
+  /** `surfaceHighlight` (#0f2a52) veil — Excel/import table headers. */
+  surfaceHighlightVeil60: 'rgba(15, 42, 82, 0.60)',
+  /** SelectField dropdown canvas pair. */
+  sheetDropdownVeil: 'rgba(20, 28, 42, 0.72)',
+  sheetDropdownBg: 'rgba(28, 34, 48, 0.85)',
+
+  /**
+   * Primary-blue alpha ladder (same 28,108,255 as `primary`).
+   * Existing semantic rungs: `primarySoft` .18, `primaryGlow` .35,
+   * `btnPrimaryBorder` .45.
+   */
+  primaryA08: 'rgba(28, 108, 255, 0.08)',
+  primaryA10: 'rgba(28, 108, 255, 0.10)',
+  primaryA14: 'rgba(28, 108, 255, 0.14)',
+  primaryA16: 'rgba(28, 108, 255, 0.16)',
+  primaryA22: 'rgba(28, 108, 255, 0.22)',
+  primaryA32: 'rgba(28, 108, 255, 0.32)',
+  primaryA40: 'rgba(28, 108, 255, 0.40)',
+  primaryA42: 'rgba(28, 108, 255, 0.42)',
+  primaryA50: 'rgba(28, 108, 255, 0.50)',
+  primaryA55: 'rgba(28, 108, 255, 0.55)',
+  primaryA92: 'rgba(28, 108, 255, 0.92)',
+
+  /**
+   * Income-green ladder (same 61,222,122 as `moneyPositive`).
+   * Existing rungs: `successSoft` .12, `moneyFlow.income.border` .40,
+   * `moneyFlow.income.screenTint` .18. `successA40` intentionally shares the
+   * income-border value (neutral alias for status chips/cards).
+   */
+  successA07: 'rgba(61, 222, 122, 0.07)',
+  successA14: 'rgba(61, 222, 122, 0.14)',
+  successA35: 'rgba(61, 222, 122, 0.35)',
+  successA40: 'rgba(61, 222, 122, 0.40)',
+  successA45: 'rgba(61, 222, 122, 0.45)',
+  successA55: 'rgba(61, 222, 122, 0.55)',
+
+  /**
+   * Expense-red ladder (same 255,122,138 as `moneyNegative`).
+   * Existing rungs: `dangerSoft` .12, `moneyFlow.expense.border` .40,
+   * `moneyFlow.expense.screenTint` .22. `dangerA40` intentionally shares the
+   * expense-border value (neutral alias for status chips/cards).
+   */
+  dangerA08: 'rgba(255, 122, 138, 0.08)',
+  dangerA14: 'rgba(255, 122, 138, 0.14)',
+  dangerA18: 'rgba(255, 122, 138, 0.18)',
+  dangerA35: 'rgba(255, 122, 138, 0.35)',
+  dangerA40: 'rgba(255, 122, 138, 0.40)',
+  dangerA42: 'rgba(255, 122, 138, 0.42)',
+  dangerA45: 'rgba(255, 122, 138, 0.45)',
+  dangerA50: 'rgba(255, 122, 138, 0.50)',
+  dangerA55: 'rgba(255, 122, 138, 0.55)',
+
+  /**
+   * Slate ladder (same 127,139,164 as `textMuted` / transfer flow).
+   * `slateA18`/`slateA40` intentionally share `moneyFlow.transfer` values.
+   */
+  slateA12: 'rgba(127, 139, 164, 0.12)',
+  slateA18: 'rgba(127, 139, 164, 0.18)',
+  slateA28: 'rgba(127, 139, 164, 0.28)',
+  slateA40: 'rgba(127, 139, 164, 0.40)',
+  slateA45: 'rgba(127, 139, 164, 0.45)',
+
+  /** Orange ladder (same 246,128,2 as `accentOrange`). */
+  orangeA14: 'rgba(246, 128, 2, 0.14)',
+  orangeA40: 'rgba(246, 128, 2, 0.40)',
+  orangeA45: 'rgba(246, 128, 2, 0.45)',
+  orangeA55: 'rgba(246, 128, 2, 0.55)',
+
+  /** Purple ladder (same 192,132,252 as `accentPurple`). */
+  purpleA35: 'rgba(192, 132, 252, 0.35)',
+  purpleA40: 'rgba(192, 132, 252, 0.40)',
+  purpleA55: 'rgba(192, 132, 252, 0.55)',
+
+  /** Gold ladder (same 200,160,50 family as warning chrome). */
+  goldA35: 'rgba(200, 160, 50, 0.35)',
+  goldA40: 'rgba(200, 160, 50, 0.40)',
+  goldA45: 'rgba(200, 160, 50, 0.45)',
+  /** Deep warning well (same 160,120,30 as `btnWarningBg`). */
+  warningDeepA16: 'rgba(160, 120, 30, 0.16)',
+  warningDeepA18: 'rgba(160, 120, 30, 0.18)',
+  /** `btnWarningLabel` hue (#c9ad55 = 201,173,85) as wash + border. */
+  warningLabelWash: 'rgba(201, 173, 85, 0.14)',
+  warningLabelBorder: 'rgba(201, 173, 85, 0.42)',
+
+  /** Analysis calendar day-cell softs (inflow / outflow / investment). */
+  calendarInflowSoft: 'rgba(61, 222, 122, 0.26)',
+  calendarOutflowSoft: 'rgba(255, 122, 138, 0.28)',
+  calendarInvestSoft: 'rgba(246, 128, 2, 0.30)',
+
+  /** Subtle divider line — `textSoft` hue at low alpha (ledger/grouping). */
+  dividerSoft: 'rgba(197, 208, 224, 0.28)',
+
+  /** Solid fill of a selected FilterChip (bgOn) — green/amber/red tones. */
+  chipGreenFillOn: 'rgba(26, 150, 80, 0.95)',
+  chipAmberFillOn: 'rgba(200, 100, 0, 0.95)',
+  chipRedFillOn: 'rgba(200, 60, 75, 0.95)',
+
+  /** Account-notes notepad canvas — darker navy than `surface` (prototype B). */
+  notesPadCanvas: '#071526',
+  /** Inactive floating-tab pill face — near-black, not `colors.background`. */
+  tabBarPillBlack: '#0b0d12',
+  /** Global-scope transfer amount: grey a step brighter than `textMuted`. */
+  transferNeutralAmount: '#b6c0d4',
+  /** Manage-lists "custom scope" origin chip (light-blue triplet). */
+  originChipCustomText: '#7ec4ff',
+  originChipCustomFill: 'rgba(77, 163, 255, 0.16)',
+  originChipCustomBorder: 'rgba(77, 163, 255, 0.48)',
+} as const;
+
+/**
+ * FilterChipStrip tone palette — extracted from `ui/components/FilterChipStrip.tsx`
+ * during the 2026-08-26 color consolidation. Idle chips are outline-on-surface
+ * (`bg: 'transparent'`); selected chips get a solid tone fill with white labels.
+ * Keys mirror the component's `FilterChipTone` union.
+ */
+export const filterChipPaint = {
+  blue: {
+    border: colors.primaryA40,
+    bg: 'transparent',
+    label: colors.primary,
+    countBg: colors.primaryA14,
+    countText: colors.primary,
+    borderOn: colors.primary,
+    bgOn: colors.primaryA92,
+    labelOn: colors.onPrimaryLabel,
+    countBgOn: colors.whiteA22,
+    countTextOn: colors.onPrimaryLabel,
+  },
+  green: {
+    border: colors.successA40,
+    bg: 'transparent',
+    label: colors.moneyPositive,
+    countBg: colors.successA14,
+    countText: colors.moneyPositive,
+    borderOn: colors.moneyPositive,
+    bgOn: colors.chipGreenFillOn,
+    labelOn: colors.onPrimaryLabel,
+    countBgOn: colors.whiteA22,
+    countTextOn: colors.onPrimaryLabel,
+  },
+  amber: {
+    border: colors.orangeA45,
+    bg: 'transparent',
+    label: colors.accentOrange,
+    countBg: colors.orangeA14,
+    countText: colors.accentOrange,
+    borderOn: colors.accentOrange,
+    bgOn: colors.chipAmberFillOn,
+    labelOn: colors.onPrimaryLabel,
+    countBgOn: colors.whiteA22,
+    countTextOn: colors.onPrimaryLabel,
+  },
+  red: {
+    border: colors.dangerA45,
+    bg: 'transparent',
+    label: colors.moneyNegative,
+    countBg: colors.dangerA14,
+    countText: colors.moneyNegative,
+    borderOn: colors.moneyNegative,
+    bgOn: colors.chipRedFillOn,
+    labelOn: colors.onPrimaryLabel,
+    countBgOn: colors.whiteA22,
+    countTextOn: colors.onPrimaryLabel,
+  },
+  /** Intelligence — Cards Trackers cycle + other tracker chips. */
+  purple: {
+    border: colors.purpleA40,
+    bg: 'transparent',
+    label: colors.accentPurple,
+    countBg: colors.accentPurpleSoft,
+    countText: colors.accentPurple,
+    borderOn: colors.accentPurple,
+    bgOn: colors.accentPurple,
+    labelOn: colors.background,
+    countBgOn: colors.whiteA22,
+    countTextOn: colors.background,
+  },
 } as const;
 
 /**

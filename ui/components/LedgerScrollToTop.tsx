@@ -27,7 +27,7 @@ export function LedgerScrollToTop({ visible, onPress }: LedgerScrollToTopProps) 
         pressed && styles.pressed,
       ]}
     >
-      <Ionicons name="chevron-up" size={iconSize.chevron} color={colors.primaryBright} />
+      <Ionicons name="chevron-up" size={iconSize.chevron} color={colors.primary} />
     </AppPressable>
   );
 }
@@ -43,8 +43,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: colors.primarySoft,
     borderWidth: 1,
-    borderColor: 'rgba(28, 108, 255, 0.45)',
-    shadowColor: '#000',
+    borderColor: colors.btnPrimaryBorder,
+    shadowColor: colors.shadow,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.28,
     shadowRadius: 4,

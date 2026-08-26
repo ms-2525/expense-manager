@@ -180,7 +180,7 @@ const styles = StyleSheet.create({
   },
   txnDivider: {
     height: StyleSheet.hairlineWidth * 2,
-    backgroundColor: 'rgba(197, 208, 224, 0.28)',
+    backgroundColor: colors.dividerSoft,
     marginHorizontal: layout.screenHorizontalPadding + space[12],
     marginVertical: space[6],
   },

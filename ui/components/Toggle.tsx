@@ -211,7 +211,7 @@ const styles = StyleSheet.create({
   trackHighlight: {
     ...StyleSheet.absoluteFill,
     borderRadius: TRACK_H / 2,
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.switchThumbOn,
   },
   thumb: {
     position: 'absolute',
@@ -221,7 +221,7 @@ const styles = StyleSheet.create({
     height: THUMB,
     borderRadius: THUMB / 2,
     borderWidth: THUMB_BORDER,
-    shadowColor: '#000000',
+    shadowColor: colors.shadow,
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.22,
     shadowRadius: 2,

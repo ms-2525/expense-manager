@@ -131,7 +131,7 @@ export const pickerSheetStyles = StyleSheet.create({
     height: TIME_WHEEL_ROW * TIME_WHEEL_VISIBLE_ROWS,
     width: '100%',
     borderRadius: radii.md,
-    backgroundColor: 'rgba(0, 8, 20, 0.35)',
+    backgroundColor: colors.scrimSoft,
     borderWidth: 1,
     borderColor: colors.strokeStrong,
     overflow: 'hidden',

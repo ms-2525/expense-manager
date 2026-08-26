@@ -488,7 +488,7 @@ function SheetRow({
       }
     : null;
   const accentLabelColor = rowAccent?.solid;
-  const checkColor = accentLabelColor ?? colors.primaryBright;
+  const checkColor = accentLabelColor ?? colors.primary;
   const a11yBits = [
     label,
     isCreditCard ? 'credit card behaviour on' : null,
@@ -552,12 +552,12 @@ const styles = StyleSheet.create({
   /** Standalone disabled: greyer well so it still reads on type wash. */
   fieldDisabled: {
     opacity: 1,
-    backgroundColor: 'rgba(20, 28, 42, 0.72)',
-    borderColor: 'rgba(255, 255, 255, 0.10)',
+    backgroundColor: colors.sheetDropdownVeil,
+    borderColor: colors.whiteA10,
   },
   fieldEmbeddedDisabled: {
     opacity: 1,
-    backgroundColor: 'rgba(28, 34, 48, 0.85)',
+    backgroundColor: colors.sheetDropdownBg,
   },
   /**
    * Allow shell height to grow with wrapped value text.
@@ -623,9 +623,9 @@ const styles = StyleSheet.create({
     borderColor: colors.strokeStrong,
   },
   sheetRowSelected: {
-    backgroundColor: 'rgba(28, 108, 255, 0.32)',
+    backgroundColor: colors.primaryA32,
     borderWidth: 1.5,
-    borderColor: colors.primaryBright,
+    borderColor: colors.primary,
   },
   sheetRowLabel: {
     flex: 1,
@@ -634,7 +634,7 @@ const styles = StyleSheet.create({
     color: colors.textSoft,
   },
   sheetRowLabelSelected: {
-    color: colors.primaryBright,
+    color: colors.primary,
   },
   /** Inv (and similar) pill in the picker sheet — larger than body xs for scan. */
   optionBadge: {
@@ -647,7 +647,7 @@ const styles = StyleSheet.create({
     paddingVertical: space[4],
     borderRadius: radii.pill,
     borderWidth: 1,
-    borderColor: 'rgba(246, 128, 2, 0.45)',
+    borderColor: colors.orangeA45,
     overflow: 'hidden',
     flexShrink: 0,
   },
@@ -671,7 +671,7 @@ const styles = StyleSheet.create({
     paddingVertical: space[4],
     borderRadius: radii.pill,
     borderWidth: 1,
-    borderColor: 'rgba(246, 128, 2, 0.45)',
+    borderColor: colors.orangeA45,
     overflow: 'hidden',
   },
   /**

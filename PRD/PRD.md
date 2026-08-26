@@ -2076,7 +2076,7 @@ Frozen from owner review of `prototype/ui-screens/` plus **shipped Expo UI** (HT
 | Background | `#000814` | `colors.background` |
 | Surface / cards | `#0a1f3d` (alt `#081b36`) | `colors.surface` |
 | Primary | `#1c6cff` | `colors.primary` |
-| Primary bright / soft | `#3d82ff` / soft rgba wells | `primaryBright`, `primarySoft` |
+| Primary / soft | `#1c6cff` / soft rgba wells | `primary`, `primarySoft` (`primaryBright` merged into `primary` 2026-08-26) |
 | Text primary | `#f0f4fa` | `colors.textPrimary` |
 | Text soft / muted / secondary | slate-blues | `textSoft`, `textMuted`, `textSecondary` |
 | Money + | `#3dde7a` | `moneyPositive` |

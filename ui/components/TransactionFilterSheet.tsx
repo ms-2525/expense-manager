@@ -196,7 +196,7 @@ function SourceChip({
   onPress: () => void;
 }) {
   const icon = transactionSourceIcon(status);
-  const color = selected ? colors.primaryBright : colors.textSoft;
+  const color = selected ? colors.primary : colors.textSoft;
   return (
     <AppPressable
       accessibilityRole="button"
@@ -704,7 +704,7 @@ const styles = StyleSheet.create({
   clearAllText: {
     fontFamily: fonts.semibold,
     fontSize: fontSize.sm,
-    color: colors.primaryBright,
+    color: colors.primary,
   },
   sectionTitleRow: {
     flexDirection: 'row',
@@ -767,7 +767,7 @@ const styles = StyleSheet.create({
   },
   chipSelected: {
     backgroundColor: colors.primarySoft,
-    borderColor: colors.primaryBright,
+    borderColor: colors.primary,
   },
   chipEmoji: {
     fontSize: fontSize.sm,
@@ -778,7 +778,7 @@ const styles = StyleSheet.create({
     color: colors.textSoft,
   },
   chipLabelSelected: {
-    color: colors.primaryBright,
+    color: colors.primary,
     fontFamily: fonts.semibold,
   },
   archiveToggleRow: {

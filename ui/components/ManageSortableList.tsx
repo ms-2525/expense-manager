@@ -168,7 +168,7 @@ function DisabledHandle({ compact }: { compact: boolean }) {
       <Ionicons
         name="menu"
         size={compact ? 18 : 20}
-        color="rgba(127, 139, 164, 0.45)"
+        color={colors.slateA45}
       />
     </View>
   );
@@ -467,25 +467,25 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   originChipSystem: {
-    backgroundColor: 'rgba(127, 139, 164, 0.18)',
-    borderColor: 'rgba(127, 139, 164, 0.40)',
+    backgroundColor: colors.slateA18,
+    borderColor: colors.slateA40,
   },
   originChipCustom: {
-    backgroundColor: 'rgba(77, 163, 255, 0.16)',
-    borderColor: 'rgba(77, 163, 255, 0.48)',
+    backgroundColor: colors.originChipCustomFill,
+    borderColor: colors.originChipCustomBorder,
   },
   // Income/expense chips use the same green/red as signed amounts (colors.*).
   originChipIncome: {
     backgroundColor: colors.successSoft,
-    borderColor: 'rgba(61, 222, 122, 0.40)',
+    borderColor: colors.successA40,
   },
   originChipExpense: {
     backgroundColor: colors.dangerSoft,
-    borderColor: 'rgba(255, 122, 138, 0.40)',
+    borderColor: colors.dangerA40,
   },
   originChipInvestment: {
     backgroundColor: colors.accentOrangeSoft,
-    borderColor: 'rgba(246, 128, 2, 0.45)',
+    borderColor: colors.orangeA45,
   },
   originChipText: {
     fontFamily: fonts.semibold,
@@ -494,13 +494,13 @@ const styles = StyleSheet.create({
     ...(Platform.OS === 'android' ? { includeFontPadding: false } : null),
   },
   originChipTextSystem: { color: colors.textMuted },
-  originChipTextCustom: { color: '#7ec4ff' },
+  originChipTextCustom: { color: colors.originChipCustomText },
   originChipTextIncome: { color: colors.moneyPositive },
   originChipTextExpense: { color: colors.moneyNegative },
   originChipTextInvestment: { color: colors.accentOrange },
   dropIndicator: {
     backgroundColor: colors.primarySoft,
-    borderColor: colors.primaryBright,
+    borderColor: colors.primary,
     borderRadius: radii.card,
     borderStyle: 'dashed',
     borderWidth: 2,

@@ -85,7 +85,7 @@ export function TimeField({
   hint,
   required = false,
   editable = true,
-  accentColor = colors.primaryBright,
+  accentColor = colors.primary,
   accentSoft = colors.primarySoft,
   style,
   compact = false,

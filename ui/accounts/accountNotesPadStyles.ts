@@ -14,7 +14,7 @@ export const accountNotesPadStyles = StyleSheet.create({
     borderRadius: radii.md,
     borderWidth: 1,
     borderColor: colors.strokeStrong,
-    backgroundColor: '#071526',
+    backgroundColor: colors.notesPadCanvas,
     padding: space[12],
   },
   notepadInput: {
@@ -31,6 +31,6 @@ export const accountNotesPadStyles = StyleSheet.create({
     borderWidth: 1,
     borderStyle: 'dashed',
     borderColor: colors.primaryGlow,
-    backgroundColor: 'rgba(28,108,255,0.1)',
+    backgroundColor: colors.primaryA10,
   },
 });

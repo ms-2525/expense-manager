@@ -5,41 +5,42 @@
 import type { ViewStyle } from 'react-native';
 
 import type { CycleShellColor } from '@/domain/creditCardStatus';
+import { colors } from '@/ui/theme/tokens';
 
 /** Outer card wash + border by cycle status. */
 export const CARD_SHELL: Record<CycleShellColor, ViewStyle> = {
   blue: {
-    borderColor: 'rgba(28, 108, 255, 0.55)',
-    backgroundColor: 'rgba(28, 108, 255, 0.08)',
+    borderColor: colors.primaryA55,
+    backgroundColor: colors.primaryA08,
   },
   red: {
-    borderColor: 'rgba(255, 122, 138, 0.5)',
-    backgroundColor: 'rgba(255, 122, 138, 0.08)',
+    borderColor: colors.dangerA50,
+    backgroundColor: colors.dangerA08,
   },
   green: {
-    borderColor: 'rgba(61, 222, 122, 0.45)',
-    backgroundColor: 'rgba(61, 222, 122, 0.07)',
+    borderColor: colors.successA45,
+    backgroundColor: colors.successA07,
   },
 };
 
 /** Inner panels — same hue, slightly stronger fill. */
 export const BOX_SHELL: Record<CycleShellColor, ViewStyle> = {
   blue: {
-    backgroundColor: 'rgba(28, 108, 255, 0.14)',
-    borderColor: 'rgba(28, 108, 255, 0.42)',
+    backgroundColor: colors.primaryA14,
+    borderColor: colors.primaryA42,
   },
   red: {
-    backgroundColor: 'rgba(255, 122, 138, 0.14)',
-    borderColor: 'rgba(255, 122, 138, 0.42)',
+    backgroundColor: colors.dangerA14,
+    borderColor: colors.dangerA42,
   },
   green: {
-    backgroundColor: 'rgba(61, 222, 122, 0.12)',
-    borderColor: 'rgba(61, 222, 122, 0.4)',
+    backgroundColor: colors.successSoft,
+    borderColor: colors.successA40,
   },
 };
 
 /** Neutral inner panel (e.g. credit limit). */
 export const BOX_NEUTRAL: ViewStyle = {
-  backgroundColor: 'rgba(255, 255, 255, 0.06)',
-  borderColor: 'rgba(255, 255, 255, 0.22)',
+  backgroundColor: colors.whiteA06,
+  borderColor: colors.whiteA22,
 };

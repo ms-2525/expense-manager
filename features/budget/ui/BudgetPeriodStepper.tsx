@@ -98,7 +98,7 @@ const styles = StyleSheet.create({
     minHeight: space[52],
     maxHeight: space[52],
     borderRadius: radii.md,
-    backgroundColor: 'rgba(0, 8, 20, 0.45)',
+    backgroundColor: colors.sheetScrim,
     borderWidth: 1.5,
     borderColor: colors.fieldBorder,
     overflow: 'hidden',

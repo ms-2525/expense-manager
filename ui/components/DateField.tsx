@@ -99,7 +99,7 @@ export function DateField({
   hint,
   required = false,
   editable = true,
-  accentColor = colors.primaryBright,
+  accentColor = colors.primary,
   accentSoft = colors.primarySoft,
   minimumDate,
   maximumDate,
@@ -173,7 +173,7 @@ export function DateField({
         justifyContent: 'center' as const,
       },
       selected_label: {
-        color: '#ffffff',
+        color: colors.onPrimaryLabel,
         fontFamily: fonts.bold,
         fontSize: fontSize.xl,
       },
@@ -228,7 +228,7 @@ export function DateField({
         borderColor: accentColor,
       },
       selected_month_label: {
-        color: '#ffffff',
+        color: colors.onPrimaryLabel,
         fontFamily: fonts.bold,
         fontSize: fontSize.lg,
       },
@@ -237,7 +237,7 @@ export function DateField({
         borderColor: accentColor,
       },
       selected_year_label: {
-        color: '#ffffff',
+        color: colors.onPrimaryLabel,
         fontFamily: fonts.bold,
         fontSize: fontSize.lg,
       },

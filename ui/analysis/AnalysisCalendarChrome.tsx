@@ -224,7 +224,7 @@ const styles = StyleSheet.create({
   },
   pillOn: {
     backgroundColor: colors.primarySoft,
-    borderColor: colors.primaryBright,
+    borderColor: colors.primary,
   },
   pillText: {
     fontFamily: fonts.medium,

@@ -108,7 +108,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.stroke,
     overflow: 'hidden',
-    backgroundColor: 'rgba(255,255,255,0.03)',
+    backgroundColor: colors.whiteA03,
   },
   tr: {
     flexDirection: 'row',
@@ -133,9 +133,9 @@ const styles = StyleSheet.create({
     marginTop: space[12],
     padding: space[12],
     borderRadius: radii.sm,
-    backgroundColor: 'rgba(160,120,30,0.22)',
+    backgroundColor: colors.btnWarningBg,
     borderWidth: 1,
-    borderColor: 'rgba(200,160,50,0.35)',
+    borderColor: colors.goldA35,
   },
   softNoteText: {
     fontFamily: fonts.semibold,

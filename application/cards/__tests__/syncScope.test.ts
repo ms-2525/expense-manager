@@ -1,3 +1,9 @@
+// AsyncStorage mock — syncCardPaymentReminderSchedule pulls in the bill-tracker form,
+// which reads the emoji-MRU prefs (AsyncStorage). Same mock as storage/prefs tests.
+jest.mock('@react-native-async-storage/async-storage', () =>
+  require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
+
 import {
   markStatementHorizonSynced,
   needsStatementHorizonSync,

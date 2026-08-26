@@ -651,15 +651,15 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   filterChipAllActive: {
-    borderColor: colors.primaryBright,
+    borderColor: colors.primary,
     backgroundColor: colors.primarySoft,
   },
   filterChipExpenseActive: {
-    borderColor: 'rgba(255, 122, 138, 0.55)',
+    borderColor: colors.dangerA55,
     backgroundColor: colors.dangerSoft,
   },
   filterChipIncomeActive: {
-    borderColor: 'rgba(61, 222, 122, 0.55)',
+    borderColor: colors.successA55,
     backgroundColor: colors.successSoft,
   },
   filterChipText: {
@@ -668,7 +668,7 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
   },
   filterChipTextAllActive: {
-    color: colors.primaryBright,
+    color: colors.primary,
   },
   filterChipTextExpenseActive: {
     color: colors.moneyNegative,

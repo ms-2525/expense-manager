@@ -1,10 +1,10 @@
 import { colors } from '@/ui/theme/tokens';
 
 /**
- * Inactive pill face. Tab-bar local (same hex as the old inline fill) —
+ * Inactive pill face. Tab-bar local (`colors.tabBarPillBlack`) —
  * not a canvas token. Do not swap for `colors.background`.
  */
-export const TAB_BAR_PILL_BLACK = '#0b0d12';
+export const TAB_BAR_PILL_BLACK = colors.tabBarPillBlack;
 
 /**
  * Copilot Money section-chip hues on the floating tab bar.

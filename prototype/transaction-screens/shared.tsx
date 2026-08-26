@@ -476,7 +476,7 @@ export const shared = StyleSheet.create({
     color: colors.textMuted,
   },
   modeChipTextOn: {
-    color: colors.primaryBright,
+    color: colors.primary,
   },
   sectionCard: {
     borderRadius: radii.card,

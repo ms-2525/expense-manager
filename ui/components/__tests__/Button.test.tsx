@@ -53,7 +53,7 @@ describe('Button', () => {
       colors.btnDangerLabel,
     );
     expect(flattenStyle(texts[2].props.style).color).toBe(
-      colors.primaryBright,
+      colors.primary,
     );
 
     const pills = tree!.root.findAll(

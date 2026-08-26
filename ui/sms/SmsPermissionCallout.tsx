@@ -103,7 +103,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.sm,
     borderWidth: 1,
     borderColor: colors.strokeStrong,
-    backgroundColor: 'rgba(0, 0, 0, 0.28)',
+    backgroundColor: colors.veilA28,
   },
   row: {
     flexDirection: 'row',
@@ -132,7 +132,7 @@ const styles = StyleSheet.create({
     borderColor: moneyFlow.expense.border,
   },
   badgePending: {
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    backgroundColor: colors.whiteA04,
     borderColor: colors.strokeStrong,
   },
   badgeText: {

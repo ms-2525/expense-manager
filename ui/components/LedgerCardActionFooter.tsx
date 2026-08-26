@@ -31,7 +31,7 @@ const styles = StyleSheet.create({
     paddingBottom: space[8],
     borderWidth: 1.5,
     borderTopWidth: StyleSheet.hairlineWidth * 2,
-    borderTopColor: 'rgba(197, 208, 224, 0.28)',
+    borderTopColor: colors.dividerSoft,
     borderColor: colors.strokeStrong,
     borderBottomLeftRadius: radii.md,
     borderBottomRightRadius: radii.md,

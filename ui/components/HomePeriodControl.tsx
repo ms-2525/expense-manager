@@ -177,7 +177,7 @@ export function HomePeriodControl({
               <Ionicons
                 name="calendar-outline"
                 size={iconSize.calendar}
-                color={colors.primaryBright}
+                color={colors.primary}
                 style={styles.calendarIcon}
               />
               <Text
@@ -263,7 +263,7 @@ export function HomePeriodControl({
                 <Ionicons
                   name="checkmark"
                   size={20}
-                  color={colors.primaryBright}
+                  color={colors.primary}
                   style={selectSheetStyles.selectedCheck}
                 />
               ) : (
@@ -335,7 +335,7 @@ const styles = StyleSheet.create({
     minHeight: space[52],
     maxHeight: space[52],
     borderRadius: radii.md,
-    backgroundColor: 'rgba(0, 8, 20, 0.45)',
+    backgroundColor: colors.sheetScrim,
     borderWidth: 1.5,
     borderColor: colors.fieldBorder,
     overflow: 'hidden',

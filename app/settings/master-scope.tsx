@@ -368,7 +368,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   rowDetailGlobal: {
-    color: colors.primaryBright,
+    color: colors.primary,
   },
   rowDetailAccountWise: {
     color: colors.accentOrange,

@@ -392,7 +392,7 @@ const styles = StyleSheet.create({
     padding: space[14],
     borderRadius: radii.card,
     borderWidth: 1,
-    borderColor: 'rgba(200,160,50,0.4)',
+    borderColor: colors.goldA40,
     backgroundColor: colors.btnWarningBg,
     marginBottom: space[12],
   },
@@ -423,7 +423,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.sm,
     borderWidth: 1,
     borderColor: colors.stroke,
-    backgroundColor: 'rgba(15,42,82,0.6)',
+    backgroundColor: colors.surfaceHighlightVeil60,
     alignItems: 'center',
   },
   countN: {
@@ -491,7 +491,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: colors.btnWarningBg,
     borderWidth: 1,
-    borderColor: 'rgba(200,160,50,0.4)',
+    borderColor: colors.goldA40,
     marginBottom: space[16],
   },
   successCheck: {

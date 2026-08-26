@@ -34,7 +34,7 @@ const styles = StyleSheet.create({
     paddingVertical: space[10],
     borderRadius: radii.sm,
     borderWidth: 1,
-    borderColor: 'rgba(255, 122, 138, 0.4)',
+    borderColor: colors.dangerA40,
     backgroundColor: colors.dangerSoft,
     gap: space[8],
   },

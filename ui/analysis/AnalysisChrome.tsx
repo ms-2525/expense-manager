@@ -66,28 +66,28 @@ const CHIP_TONES: Record<
   ChipTone
 > = {
   account: {
-    solid: colors.primaryBright,
+    solid: colors.primary,
     soft: colors.primarySoft,
-    border: 'rgba(28, 108, 255, 0.45)',
+    border: colors.btnPrimaryBorder,
   },
   category: {
     solid: colors.accentPurple,
     soft: colors.accentPurpleSoft,
-    border: 'rgba(192, 132, 252, 0.55)',
+    border: colors.purpleA55,
   },
   periodCount: {
     solid: colors.accentOrange,
     soft: colors.accentOrangeSoft,
-    border: 'rgba(246, 128, 2, 0.55)',
+    border: colors.orangeA55,
   },
 };
 
 function flowChipTone(flow: AnalysisFlow): ChipTone {
   if (flow === 'all') {
     return {
-      solid: colors.primaryBright,
+      solid: colors.primary,
       soft: colors.primarySoft,
-      border: 'rgba(28, 108, 255, 0.45)',
+      border: colors.btnPrimaryBorder,
     };
   }
   if (flow === 'income') {
@@ -108,7 +108,7 @@ function flowChipTone(flow: AnalysisFlow): ChipTone {
     return {
       solid: colors.accentOrange,
       soft: colors.accentOrangeSoft,
-      border: 'rgba(246, 128, 2, 0.45)',
+      border: colors.orangeA45,
     };
   }
   return {
@@ -394,7 +394,7 @@ export function AnalysisChrome({
               <Ionicons
                 name="calendar-outline"
                 size={iconSize.calendar}
-                color={colors.primaryBright}
+                color={colors.primary}
                 style={styles.calendarIcon}
               />
               <Text
@@ -596,7 +596,7 @@ export function AnalysisChrome({
                 <Ionicons
                   name="checkmark"
                   size={20}
-                  color={colors.primaryBright}
+                  color={colors.primary}
                   style={selectSheetStyles.selectedCheck}
                 />
               ) : (
@@ -635,7 +635,7 @@ export function AnalysisChrome({
             <Ionicons
               name="checkmark"
               size={20}
-              color={colors.primaryBright}
+              color={colors.primary}
               style={selectSheetStyles.selectedCheck}
             />
           ) : (
@@ -707,7 +707,7 @@ const styles = StyleSheet.create({
     minHeight: space[52],
     maxHeight: space[52],
     borderRadius: radii.md,
-    backgroundColor: 'rgba(0, 8, 20, 0.45)',
+    backgroundColor: colors.sheetScrim,
     borderWidth: 1.5,
     borderColor: colors.fieldBorder,
     overflow: 'hidden',
@@ -756,7 +756,7 @@ const styles = StyleSheet.create({
   resetHintText: {
     fontFamily: fonts.medium,
     fontSize: fontSize.sm,
-    color: colors.primaryBright,
+    color: colors.primary,
     textAlign: 'center',
   },
   chipScroll: {

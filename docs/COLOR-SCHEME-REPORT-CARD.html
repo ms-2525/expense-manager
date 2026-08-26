@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Expense Manager — Current Color Scheme Report Card</title>
+<style>
+  body { margin:0; padding:32px; background:#000814; color:#f0f4fa;
+         font-family:'Segoe UI',system-ui,sans-serif; }
+  .card { max-width:920px; margin:0 auto; background:#0a1f3d; border:1px solid rgba(255,255,255,.12);
+          border-radius:18px; padding:28px 32px; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  .sub { color:#7f8ba4; font-size:13px; margin-bottom:20px; }
+  h2 { font-size:13px; text-transform:uppercase; letter-spacing:.08em; color:#6d82a0;
+       margin:26px 0 10px; border-bottom:1px solid rgba(255,255,255,.07); padding-bottom:6px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:10px; }
+  .sw { border:1px solid rgba(255,255,255,.12); border-radius:12px; overflow:hidden; }
+  .chip { height:44px; }
+  .meta { padding:8px 10px; background:rgba(255,255,255,.03); }
+  .name { font-size:12px; font-weight:600; }
+  .hex  { font-size:11px; color:#7f8ba4; font-family:Consolas,monospace; }
+  .use  { font-size:11px; color:#6d82a0; margin-top:2px; }
+  .row { display:flex; gap:8px; align-items:center; margin:4px 0; font-size:12px; }
+  .mini { width:26px; height:18px; border-radius:5px; border:1px solid rgba(255,255,255,.14); flex:none; }
+  code { background:rgba(255,255,255,.06); padding:1px 5px; border-radius:4px; font-size:11px; }
+  .note { font-size:12px; color:#7f8ba4; margin-top:6px; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Expense Manager — Current Color Scheme</h1>
+  <div class="sub">Source of truth: <code>ui/theme/tokens.ts</code> · mirrored in <code>tailwind.config.js</code> · generated 2026-08-26 (read-only audit)</div>
+
+  <h2>Canvas &amp; Surfaces (deep navy dark theme)</h2>
+  <div class="grid">
+    <div class="sw"><div class="chip" style="background:#000814"></div><div class="meta"><div class="name">background</div><div class="hex">#000814</div><div class="use">app canvas / splash</div></div></div>
+    <div class="sw"><div class="chip" style="background:#041028"></div><div class="meta"><div class="name">backgroundElevated</div><div class="hex">#041028</div><div class="use">gradient top / chrome</div></div></div>
+    <div class="sw"><div class="chip" style="background:#0a1f3d"></div><div class="meta"><div class="name">surface</div><div class="hex">#0a1f3d</div><div class="use">cards, sheets</div></div></div>
+    <div class="sw"><div class="chip" style="background:#081b36"></div><div class="meta"><div class="name">surfaceAlt</div><div class="hex">#081b36</div><div class="use">alt cards</div></div></div>
+    <div class="sw"><div class="chip" style="background:#0f2a52"></div><div class="meta"><div class="name">surfaceHighlight</div><div class="hex">#0f2a52</div><div class="use">raised surfaces</div></div></div>
+    <div class="sw"><div class="chip" style="background:#00050d"></div><div class="meta"><div class="name">canvas gradient end</div><div class="hex">#00050d</div><div class="use">screenCanvasGradient</div></div></div>
+  </div>
+
+  <h2>Primary Action Blue</h2>
+  <div class="grid">
+    <div class="sw"><div class="chip" style="background:#1c6cff"></div><div class="meta"><div class="name">primary / accentBlue</div><div class="hex">#1c6cff</div><div class="use">CTAs, links, glows, chips</div></div></div>
+    <div class="sw"><div class="chip" style="background:rgba(28,108,255,.35)"></div><div class="meta"><div class="name">primaryGlow</div><div class="hex">rgba(28,108,255,.35)</div><div class="use">rings / glow</div></div></div>
+    <div class="sw"><div class="chip" style="background:rgba(28,108,255,.45)"></div><div class="meta"><div class="name">btnPrimaryBorder</div><div class="hex">rgba(28,108,255,.45)</div><div class="use">button outline</div></div></div>
+  </div>
+
+  <h2>Text</h2>
+  <div class="grid">
+    <div class="sw"><div class="chip" style="background:#f0f4fa"></div><div class="meta"><div class="name">textPrimary</div><div class="hex">#f0f4fa</div><div class="use">headings, values</div></div></div>
+    <div class="sw"><div class="chip" style="background:#c5d0e0"></div><div class="meta"><div class="name">textSoft</div><div class="hex">#c5d0e0</div><div class="use">subtitles</div></div></div>
+    <div class="sw"><div class="chip" style="background:#7f8ba4"></div><div class="meta"><div class="name">textMuted</div><div class="hex">#7f8ba4</div><div class="use">placeholders, transfer</div></div></div>
+    <div class="sw"><div class="chip" style="background:#6d82a0"></div><div class="meta"><div class="name">textSecondary</div><div class="hex">#6d82a0</div><div class="use">captions</div></div></div>
+  </div>
+
+  <h2>Money Polarity</h2>
+  <div class="grid">
+    <div class="sw"><div class="chip" style="background:#3dde7a"></div><div class="meta"><div class="name">moneyPositive (income)</div><div class="hex">#3dde7a</div><div class="use">green amounts, income wash</div></div></div>
+    <div class="sw"><div class="chip" style="background:#ff7a8a"></div><div class="meta"><div class="name">moneyNegative (expense)</div><div class="hex">#ff7a8a</div><div class="use">soft-red amounts, expense wash</div></div></div>
+    <div class="sw"><div class="chip" style="background:#157a3d"></div><div class="meta"><div class="name">reconciledMark</div><div class="hex">#157a3d</div><div class="use">reconciled ✓ badge</div></div></div>
+  </div>
+
+  <h2>Accent Chips (Settings sections / tab pills)</h2>
+  <div class="grid">
+    <div class="sw"><div class="chip" style="background:#00cc4b"></div><div class="meta"><div class="name">accentGreen</div><div class="hex">#00cc4b</div><div class="use">Masters</div></div></div>
+    <div class="sw"><div class="chip" style="background:#f68002"></div><div class="meta"><div class="name">accentOrange</div><div class="hex">#f68002</div><div class="use">Display</div></div></div>
+    <div class="sw"><div class="chip" style="background:#ff33aa"></div><div class="meta"><div class="name">accentPink</div><div class="hex">#ff33aa</div><div class="use">Soon</div></div></div>
+    <div class="sw"><div class="chip" style="background:#ff4433"></div><div class="meta"><div class="name">accentRed</div><div class="hex">#ff4433</div><div class="use">overspend / danger only</div></div></div>
+    <div class="sw"><div class="chip" style="background:#c084fc"></div><div class="meta"><div class="name">accentPurple</div><div class="hex">#c084fc</div><div class="use">Intelligence, ledger dates</div></div></div>
+    <div class="sw"><div class="chip" style="background:#a56ae8"></div><div class="meta"><div class="name">accentPurpleDeep</div><div class="hex">#a56ae8</div><div class="use">Transactions tab pill</div></div></div>
+  </div>
+
+  <h2>Buttons (Border + Label on surface — never solid fill)</h2>
+  <div class="row"><span class="mini" style="background:rgba(26,120,70,.28);border-color:rgba(61,180,110,.38)"></span> Success → bg rgba(26,120,70,.28) · border rgba(61,180,110,.38) · label <b style="color:#6bcf8e">#6bcf8e</b></div>
+  <div class="row"><span class="mini" style="background:rgba(160,120,30,.22);border-color:rgba(200,160,50,.36)"></span> Warning → bg rgba(160,120,30,.22) · border rgba(200,160,50,.36) · label <b style="color:#c9ad55">#c9ad55</b></div>
+  <div class="row"><span class="mini" style="background:rgba(160,50,65,.26);border-color:rgba(220,100,115,.36)"></span> Danger → bg rgba(160,50,65,.26) · border rgba(220,100,115,.36) · label <b style="color:#e88996">#e88996</b></div>
+
+  <h2>Overlays, Strokes &amp; Switch</h2>
+  <div class="row"><span class="mini" style="background:rgba(0,8,20,.72)"></span> dialogBackdrop rgba(0,8,20,.72) &nbsp;·&nbsp; strokes: white .07 / .12 / field .26</div>
+  <div class="grid" style="margin-top:8px">
+    <div class="sw"><div class="chip" style="background:#1c2a42"></div><div class="meta"><div class="name">switchTrackOff</div><div class="hex">#1c2a42</div></div></div>
+    <div class="sw"><div class="chip" style="background:#4a8ae8"></div><div class="meta"><div class="name">switchTrackOn</div><div class="hex">#4a8ae8</div></div></div>
+    <div class="sw"><div class="chip" style="background:#dce3ed"></div><div class="meta"><div class="name">switchThumbOff</div><div class="hex">#dce3ed</div></div></div>
+    <div class="sw"><div class="chip" style="background:#5c6d86"></div><div class="meta"><div class="name">switchGlyphOff</div><div class="hex">#5c6d86</div></div></div>
+  </div>
+
+  <h2>Native / OS Chrome (separate from JS tokens)</h2>
+  <div class="row"><span class="mini" style="background:#00B4FF"></span> Notification tray accent <b>#00B4FF</b> — app.json, android colors.xml, androidTray.ts, icon scripts (note: different hue from in-app primary #1c6cff)</div>
+  <div class="row"><span class="mini" style="background:#023c69"></span> Android colorPrimary #023c69 · splash #000814</div>
+
+  <h2>Former strays — now tokenized (2026-08-26 consolidation)</h2>
+  <div class="note">#071526 → <code>notesPadCanvas</code> · #0b0d12 → <code>tabBarPillBlack</code> · #7ec4ff → <code>originChipCustomText</code> · #b6c0d4 → <code>transferNeutralAmount</code> · #c9ad55 literal removed (now <code>btnWarningLabel</code>) · all white/black/rgba repeats promoted to named tokens — see docs/COLOR-USAGE-AUDIT.md §7. Only #06140c (prototype) and the #00B4FF tray color remain hardcoded by design.</div>
+</div>
+</body>
+</html>

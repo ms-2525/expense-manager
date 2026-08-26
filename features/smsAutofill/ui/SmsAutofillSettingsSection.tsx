@@ -274,7 +274,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.md,
     borderWidth: 1,
     borderColor: colors.strokeStrong,
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
+    backgroundColor: colors.whiteA03,
     paddingHorizontal: space[12],
     paddingVertical: space[12],
   },

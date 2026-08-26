@@ -534,7 +534,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.pill,
     backgroundColor: colors.accentOrangeSoft,
     borderWidth: 1,
-    borderColor: 'rgba(246, 128, 2, 0.4)',
+    borderColor: colors.orangeA40,
   },
   badgeText: {
     fontFamily: fonts.semibold,

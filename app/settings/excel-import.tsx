@@ -234,7 +234,7 @@ export default function ExcelImportScreen() {
             EXCEL_ADD_ONLY_PICK_RULE,
             'One bad row fails the whole file — fix and re-import',
           ]}
-          spinnerColor={colors.primaryBright}
+          spinnerColor={colors.primary}
           onPick={() => void pickFile()}
           onClear={() => {
             clearFileKeepStep();
@@ -545,7 +545,7 @@ const styles = StyleSheet.create({
     padding: space[14],
     borderRadius: radii.card,
     borderWidth: 1,
-    borderColor: 'rgba(61,222,122,0.35)',
+    borderColor: colors.successA35,
     backgroundColor: colors.successSoft,
   },
   previewHeroTitle: {
@@ -572,7 +572,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.sm,
     borderWidth: 1,
     borderColor: colors.stroke,
-    backgroundColor: 'rgba(15,42,82,0.6)',
+    backgroundColor: colors.surfaceHighlightVeil60,
     alignItems: 'center',
   },
   countN: {
@@ -590,7 +590,7 @@ const styles = StyleSheet.create({
   },
   nExp: { color: colors.moneyNegative },
   nInc: { color: colors.moneyPositive },
-  nXfer: { color: colors.primaryBright },
+  nXfer: { color: colors.primary },
   summaryBox: {
     marginHorizontal: layout.screenHorizontalPadding,
     marginBottom: space[14],
@@ -627,7 +627,7 @@ const styles = StyleSheet.create({
     fontSize: fontSize.xs,
   },
   sumAccent: {
-    color: colors.primaryBright,
+    color: colors.primary,
   },
   previewListLabel: {
     flexDirection: 'row',
@@ -659,7 +659,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.pill,
     backgroundColor: colors.successSoft,
     borderWidth: 2,
-    borderColor: 'rgba(61,222,122,0.45)',
+    borderColor: colors.successA45,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 18,
