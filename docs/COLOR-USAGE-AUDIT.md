@@ -201,7 +201,7 @@ Merges (old → new):
 | `veilA15` (.15) | `veilA18` (.18) | 0.03 | excelImportWizardShared (×2) |
 | `veilA20` (.20) | `veilA18` (.18) | 0.02 | SmsAccountKeywordEditor |
 
-- **Net token count:** 148 → 136 named color tokens (whole `tokens.ts` quoted-value count — `colors` + nested paint objects — measured from git HEAD vs working tree); **distinct values:** 142 → 130. These are real palette trims (pixels shift by ≤0.04 alpha on subtle fills/borders), not naming cleanups like §7.1.
+- **Net token count:** 148 → 136 unique color key names; **distinct color values:** 147 → 135 (whole `tokens.ts` — `colors` + nested paint objects — measured via Node regex against git `7a56422` vs `1f91bf3`). These are real palette trims (pixels shift by ≤0.04 alpha on subtle fills/borders), not naming cleanups like §7.1.
 - Files changed: **24 production files** (no prototype/test references existed for these rungs); the 12 definitions removed from `ui/theme/tokens.ts`. The §7 ladder listings above were updated to drop the removed rungs.
 - Verification: `npm run typecheck` clean; `npm test` all passing.
 - On-device spot-check recommended for the lowest-alpha white fills (0.03/0.04 → 0.05) on Settings cards and the 0.06 → 0.05 chip/pill fills, since those are the most-touched surfaces.
