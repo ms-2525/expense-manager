@@ -13,6 +13,7 @@ import { Screen } from '@/ui/components/Screen';
 import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { AnalysisTransactionSheet } from '@/ui/analysis/AnalysisTransactionSheet';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
+import { useOverlayHandoff } from '@/ui/motion';
 import { listRefreshPaint } from '@/ui/presentation/listRefreshPaint';
 import { masterOptionLabel } from '@/ui/components/transactionFormOptionLabels';
 import { useDataMode } from '@/storage/mode/DataModeContext';
@@ -75,6 +76,7 @@ export function BudgetScreen() {
   const tabBarScrollPad = useTabBarScrollPadding();
   const page = useBudgetPage(userId, true);
   const { showNotice, showError, noticeDialog } = useNoticeDialog();
+  const handoff = useOverlayHandoff();
   const [editor, setEditor] = useState<BudgetEditorTarget | null>(null);
   const [saving, setSaving] = useState(false);
   const [linkedCategoryId, setLinkedCategoryId] = useState<string | null>(null);
@@ -156,13 +158,9 @@ export function BudgetScreen() {
     return null;
   }
 
-  function openEditor(card: BudgetPaintCard) {
-    const row = page.rows.find((r) => r.id === card.id);
-    if (!row) return;
-    const parent = row.parentBudgetId
-      ? page.rows.find((r) => r.id === row.parentBudgetId) ?? null
-      : null;
-    setEditor({ mode: 'edit', row, flow: page.flow, parent });
+  function dismissSheets() {
+    setCategoryFilterOpen(false);
+    setMenuCard(null);
     setLinkedCategoryId(null);
     setPaceCard(null);
     setBreakupCard(null);
@@ -171,15 +169,49 @@ export function BudgetScreen() {
     setTxnSheetSubId(null);
   }
 
+  function anySheetOpen() {
+    return (
+      categoryFilterOpen ||
+      menuCard != null ||
+      linkedCategoryId != null ||
+      paceCard != null ||
+      breakupCard != null ||
+      txnSheetOpen
+    );
+  }
+
+  function openCreate() {
+    const replacing = anySheetOpen() || editor != null;
+    dismissSheets();
+    setEditor(null);
+    handoff(replacing, () =>
+      setEditor({ mode: 'create', flow: page.flow }),
+    );
+  }
+
+  function openEditor(card: BudgetPaintCard) {
+    const row = page.rows.find((r) => r.id === card.id);
+    if (!row) return;
+    const parent = row.parentBudgetId
+      ? page.rows.find((r) => r.id === row.parentBudgetId) ?? null
+      : null;
+    const replacing = anySheetOpen();
+    dismissSheets();
+    handoff(replacing, () => {
+      setEditor({ mode: 'edit', row, flow: page.flow, parent });
+    });
+  }
+
   function openTransactions(
     card: BudgetPaintCard,
     subcategoryId: string | null = null,
   ) {
+    const replacing = linkedCategoryId != null || breakupCard != null;
     setLinkedCategoryId(null);
     setBreakupCard(null);
     setTxnSheetSubId(subcategoryId);
     setTxnSheetId(card.id);
-    setTxnSheetOpen(true);
+    handoff(replacing, () => setTxnSheetOpen(true));
   }
 
   function onPressBudgetCard(card: BudgetPaintCard) {
@@ -189,12 +221,14 @@ export function BudgetScreen() {
         parentBudgetId: card.parentBudgetId,
       })
     ) {
+      const replacing =
+        linkedCategoryId != null || paceCard != null || txnSheetOpen;
       setLinkedCategoryId(null);
       setPaceCard(null);
       setTxnSheetOpen(false);
       setTxnSheetId(null);
       setTxnSheetSubId(null);
-      setBreakupCard(card);
+      handoff(replacing, () => setBreakupCard(card));
       return;
     }
     openTransactions(card);
@@ -413,7 +447,7 @@ export function BudgetScreen() {
       <HeaderIconButton
         icon="add-outline"
         accessibilityLabel="Add budget"
-        onPress={() => setEditor({ mode: 'create', flow: page.flow })}
+        onPress={openCreate}
       />
     </>
   );
@@ -484,7 +518,7 @@ export function BudgetScreen() {
             title="No budgets yet"
             body="Set a category amount for a day, week, month, quarter, half-year, or year. Postings in that box fill the bar."
             actionLabel="Add budget"
-            onAction={() => setEditor({ mode: 'create', flow: page.flow })}
+            onAction={openCreate}
           />
         ) : null}
         {hasCards && !hasVisibleCards ? (
@@ -636,8 +670,12 @@ export function BudgetScreen() {
           const card = menuCard;
           setMenuCard(null);
           if (!card) return;
-          if (action === 'add-sub') openAddSub(card);
-          if (action === 'linked') setLinkedCategoryId(card.categoryId);
+          if (action === 'add-sub') {
+            handoff(true, () => openAddSub(card));
+          }
+          if (action === 'linked') {
+            handoff(true, () => setLinkedCategoryId(card.categoryId));
+          }
         }}
       />
       <BudgetLinkedSheet

@@ -36,6 +36,15 @@ export function budgetCardOpensBreakup(card: {
   return card.isLeftover || card.parentBudgetId == null;
 }
 
+export function budgetCardPressAccessibilityLabel(
+  card: { isLeftover: boolean; parentBudgetId: string | null },
+  name: string,
+): string {
+  return budgetCardOpensBreakup(card)
+    ? `View ${name} breakup`
+    : `View ${name} transactions`;
+}
+
 /**
  * Which card to open from a breakup row. Missing leftover paint (parent with
  * no slices) still opens the source card, filtered to that sub.

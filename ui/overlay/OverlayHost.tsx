@@ -82,13 +82,20 @@ export function OverlayPortal({ children }: { children: ReactNode }) {
   const api = useContext(OverlayHostContext);
   const id = useId();
 
+  // Update the portaled node without tearing the host slot down. Clearing the
+  // slot on every children identity change remounts the Modal and skips
+  // CenteredOverlay enter/exit (heavy lists look like they have no animation).
   useLayoutEffect(() => {
     if (!api) return;
     api.setPortal(id, children);
+  }, [api, id, children]);
+
+  useLayoutEffect(() => {
+    if (!api) return;
     return () => {
       api.setPortal(id, null);
     };
-  }, [api, id, children]);
+  }, [api, id]);
 
   if (!api) {
     return <>{children}</>;

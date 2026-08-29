@@ -8,7 +8,10 @@
  * Do not invent per-feature Reanimated builders. Use presets / stackMotion / tabMotion.
  */
 
-export { afterOverlayExit } from '@/ui/motion/afterOverlayExit';
+export {
+  afterOverlayExit,
+  afterOverlayReplace,
+} from '@/ui/motion/afterOverlayExit';
 export { MotionView } from '@/ui/motion/MotionView';
 export {
   stackMotion,
@@ -30,6 +33,7 @@ export {
   overlayExitDuration,
   toggleSpring,
 } from '@/ui/motion/tokens';
+export { useOverlayHandoff } from '@/ui/motion/useOverlayHandoff';
 export { useOverlayMount } from '@/ui/motion/useOverlayMount';
 
 import {

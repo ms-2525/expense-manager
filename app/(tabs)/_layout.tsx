@@ -81,17 +81,17 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="analysis"
-        options={{
-          title: 'Analysis',
-          tabBarLabel: 'Analysis',
-        }}
-      />
-      <Tabs.Screen
         name="budget"
         options={{
           title: 'Budget',
           tabBarLabel: 'Budget',
+        }}
+      />
+      <Tabs.Screen
+        name="analysis"
+        options={{
+          title: 'Analysis',
+          tabBarLabel: 'Analysis',
         }}
       />
       <Tabs.Screen

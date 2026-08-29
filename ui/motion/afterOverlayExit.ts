@@ -15,3 +15,19 @@ export function afterOverlayExit(next: () => void): () => void {
   const id = setTimeout(next, overlayExitDuration);
   return () => clearTimeout(id);
 }
+
+/**
+ * Close overlay A, then open overlay B. If A is still showing, wait for the
+ * shared exit clock (same as category → subcategory on Add transaction).
+ * Nested pickers on an already-open editor are not a replace — pass false.
+ */
+export function afterOverlayReplace(
+  replacing: boolean,
+  next: () => void,
+): () => void {
+  if (!replacing) {
+    next();
+    return () => {};
+  }
+  return afterOverlayExit(next);
+}

@@ -1,8 +1,16 @@
 /**
  * Shared day-sectioned transaction list chrome (account ledger + Global tab).
+ * Overlay drill lists reuse {@link LedgerTxnDivider} / {@link LedgerTxnRows}
+ * so they do not invent a gapped well on overlay `surface`.
  */
 
-import { forwardRef, type ReactElement, type ReactNode, type Ref } from 'react';
+import {
+  Fragment,
+  forwardRef,
+  type ReactElement,
+  type ReactNode,
+  type Ref,
+} from 'react';
 import {
   Platform,
   SectionList,
@@ -111,7 +119,7 @@ function LedgerDaySectionListInner<T extends LedgerDaySectionLine>(
           />
         </View>
       )}
-      ItemSeparatorComponent={TxnDivider}
+      ItemSeparatorComponent={LedgerTxnDivider}
       renderItem={renderItem}
     />
   );
@@ -151,8 +159,38 @@ export function LedgerGroupLabel({
   );
 }
 
-function TxnDivider() {
+/**
+ * Hairline between ledger cards — same weights as the Global Transactions tab.
+ * Overlay sheets that cannot nest SectionList must use this (or
+ * {@link LedgerTxnRows}), not `gap` on overlay `surface`.
+ */
+export function LedgerTxnDivider() {
   return <View style={styles.txnDivider} />;
+}
+
+/**
+ * Map cards with {@link LedgerTxnDivider} between them (not after the last).
+ * Use inside overlay ScrollViews — do not nest {@link LedgerDaySectionList}.
+ */
+export function LedgerTxnRows<T>({
+  items,
+  keyExtractor,
+  renderItem,
+}: {
+  items: readonly T[];
+  keyExtractor: (item: T, index: number) => string;
+  renderItem: (item: T, index: number) => ReactElement | null;
+}) {
+  return (
+    <>
+      {items.map((item, index) => (
+        <Fragment key={keyExtractor(item, index)}>
+          {index > 0 ? <LedgerTxnDivider /> : null}
+          {renderItem(item, index)}
+        </Fragment>
+      ))}
+    </>
+  );
 }
 
 export const LedgerDaySectionList = forwardRef(LedgerDaySectionListInner) as <

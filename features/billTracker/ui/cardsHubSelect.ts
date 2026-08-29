@@ -91,6 +91,9 @@ export type CardsHubPaintGate = {
  * Cards hub paint: ledger tiles can show while trackers still load.
  * Tracker failure must not blank cached cards. A later cards refresh fail
  * keeps last tiles and shows inline Try again (`listRefreshPaint` rule).
+ * A cards-query fail with no ledger tiles still keeps loaded tracker tiles
+ * (same inline Try again). Full-screen cards error only when there are no
+ * cards and no trackers.
  */
 export function cardsHubPaintGate(
   input: CardsHubPaintGateInput,
@@ -109,9 +112,12 @@ export function cardsHubPaintGate(
         !input.hasTrackers &&
         !input.trackersError));
 
-  const showCardsError = Boolean(input.cardsError) && !input.hasCards;
+  const showCardsError =
+    Boolean(input.cardsError) && !input.hasCards && !input.hasTrackers;
   const showCardsErrorInline =
-    !showSpinner && Boolean(input.cardsError) && input.hasCards;
+    !showSpinner &&
+    Boolean(input.cardsError) &&
+    (input.hasCards || input.hasTrackers);
 
   const showTrackersErrorFull =
     !showSpinner &&

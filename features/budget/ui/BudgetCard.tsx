@@ -14,6 +14,7 @@ import {
   type BudgetPaintCard,
   type BudgetPaintGroup,
 } from './budgetPaint';
+import { budgetCardPressAccessibilityLabel } from './budgetCardLines';
 import {
   BudgetFillMetrics,
   BudgetFillRow,
@@ -52,7 +53,10 @@ export function BudgetCard({
       <View style={styles.header}>
         <AppPressable
           accessibilityRole="button"
-          accessibilityLabel={`View ${group.parent.name} transactions`}
+          accessibilityLabel={budgetCardPressAccessibilityLabel(
+            group.parent,
+            group.parent.name,
+          )}
           onPress={() => onPressParent(group.parent)}
           style={styles.headerBody}
         >
@@ -83,7 +87,10 @@ export function BudgetCard({
       </View>
       <AppPressable
         accessibilityRole="button"
-        accessibilityLabel={`View ${group.parent.name} transactions`}
+        accessibilityLabel={budgetCardPressAccessibilityLabel(
+          group.parent,
+          group.parent.name,
+        )}
         onPress={() => onPressParent(group.parent)}
       >
         <BudgetFillMetrics
@@ -122,7 +129,10 @@ export function BudgetCard({
           <AppPressable
             key={child.id}
             accessibilityRole="button"
-            accessibilityLabel={`View ${child.name} transactions`}
+            accessibilityLabel={budgetCardPressAccessibilityLabel(
+              child,
+              child.name,
+            )}
             onPress={() => onPressChild?.(child)}
           >
             {shell}

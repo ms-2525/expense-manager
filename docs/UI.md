@@ -28,7 +28,7 @@
 | App name | `Where'd my money go (WM$G)` (`APP_NAME`). Short mark **WM$G** (`APP_SHORT_NAME`) for SMS permission copy, Excel creator / template title, and full-backup file prefix. `ui/branding` re-exports `domain/branding`. |
 | Tab headers | `AppHeader`: **eyebrow** = `APP_NAME` (muted). **title** = screen name, coloured with `tabBarAccent` to match that tab’s pill. Drill-ins with `onBack` hide the eyebrow and stay `textPrimary` (same as native stack). |
 | Stack screens | Native stack title = screen name; system back; optional **headerRight**. Excel **Download template** is the only labeled header chip. Everything else is a `HeaderIconButton` ring. |
-| Visible tabs | **Home · Transactions · Analysis · Budget · Cards · Settings** (`FloatingTabBar`). Copilot section colours per pill (`tabBarItemPaint`). Do not show Accounts as a tab. |
+| Visible tabs | **Home · Transactions · Budget · Analysis · Cards · Settings** (`FloatingTabBar`). Copilot section colours per pill (`tabBarItemPaint`). Do not show Accounts as a tab. |
 | Mood | Dark finance · deep navy canvas · calm soft wells · one action blue |
 
 Header title has equal side gaps (`layout.headerTitleSideGap` = 5) so the title shrinks between back and trailing actions.
@@ -246,19 +246,20 @@ Bleed lists (`LedgerDaySectionList` `bleedHorizontal`) use **negative** 12px so 
 
 ### 5.2 Tab bar (`FloatingTabBar`)
 
-**Visible tabs:** Home · Transactions · Analysis · Budget · Cards · Settings.
+**Visible tabs:** Home · Transactions · Budget · Analysis · Cards · Settings.
 
 - Floating near-black pills (`TAB_BAR_PILL_BLACK` `#0b0d12` — tab-bar local) with a thin light rim.  
 - Each tab has a Copilot section colour (`tabBarItemPaint` — same hues as Settings groups). Idle = coloured icon on the black chip. Active = that colour as the pill fill + light glyph/label. Settings is a **metal** chip (light fill, navy glyph) — not a category colour. Never `accentRed` on the bar. Tab-root `AppHeader` titles use the same accent (`titleColor={tabBarAccent(...)}`). Drill-in titles stay white.  
-  Home blue (`accentBlue`, which aliases `primary`) · Transactions deep purple (`accentPurpleDeep`) · Analysis pink · Budget green · Cards orange · Settings metal.  
-- Labels `fontSize.xs` (10). Icons **20**. Budget uses `wallet`.  
+  Home blue (`accentBlue`, which aliases `primary`) · Transactions deep purple (`accentPurpleDeep`) · Budget green · Analysis pink · Cards orange · Settings metal.  
+- Labels `fontSize.xs` (10). Icons **20**. Budget uses `calculator`.  
 - Scroll padding: `useTabBarScrollPadding()` on tab root lists.  
 - Do **not** show Accounts as a tab (Settings → Masters → Accounts).  
 - Do **not** add a seventh tab without product lock.
 
 ### 5.3 Stack / overlays
 
-- Modals via `CenteredOverlay` → `OverlayPortal` → app-root `OverlayHost` (never nest under KASV). Editor body pad is `selectSheetStyles.sheet` (16 / Screen 12) + `sheetTitle` — the card itself is unpadded on purpose.  
+- Modals via `CenteredOverlay` → `OverlayPortal` → app-root `OverlayHost` (never nest under KASV). Editor body pad is `selectSheetStyles.sheet` (16 / Screen 12) + `sheetTitle` — the card itself is unpadded on purpose.
+- Overlay sheets rise **72px** (`motionDistance.card`, same as the calculator). Search filters, Cards/Analysis/Budget lists, and pickers share that clock — do not restore 36px or add a per-screen distance. Still FadeInDown, not a full-screen slide.
 - `AmountCalculator`, link search, filter sheet, master editor, PIN lock, SMS / catch-up dialogs — same portal family.  
 - Pressables: prefer `AppPressable` over raw `Pressable` for consistent press opacity.  
 - Android: `softwareKeyboardLayoutMode: "resize"`.  
@@ -540,7 +541,7 @@ Tap a posted row → **view-only** first. Delete lives on the **Edit** footer on
 | Filter chips / dashed fields | `FilterChipStrip.tsx`, `DashedFieldButton.tsx`, `LedgerLoadNextButton.tsx`, `CollapsedArchiveSection.tsx` |
 | Transaction form / detail | `TransactionForm.tsx`, `TransactionDetailView.tsx`, `transactionFormLayoutStyles.ts` |
 | View-only banner | `ViewOnlyHintStrip.tsx` (transaction + recurring + notes) |
-| Ledger | `TransactionLedgerCard.tsx`, `GlobalTransactionLedgerCard.tsx`, `LedgerDaySectionList.tsx`, `transactionSourceIcon.ts` |
+| Ledger | `TransactionLedgerCard.tsx`, `GlobalTransactionLedgerCard.tsx`, `LedgerDaySectionList.tsx` (`LedgerTxnDivider` / `LedgerTxnRows` for overlay lists), `transactionSourceIcon.ts` |
 | Filters / search | `TransactionFilterSheet.tsx`, `TransactionSearchActiveChipStrip.tsx` |
 | Account chrome | `ui/accounts/*` (`AccountBalanceStack`, notes button, type grouping) |
 | Cards | `ui/cards/*` (`cardsStatusChrome.ts`, hub / cycle / reminder) |

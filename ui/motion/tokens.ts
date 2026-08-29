@@ -33,9 +33,13 @@ export const motionStagger = {
 
 /** Travel distance for sheet enter/exit (px). */
 export const motionDistance = {
-  /** Centered card rises slightly from below. */
-  card: 36,
-  /** Full-screen tools (calculator) use a stronger slide. */
+  /**
+   * Centered overlay cards (Search filters, pickers, Analysis/Cards/Budget
+   * lists). Same travel as the calculator — 36px read as “no animation”.
+   * Still FadeInDown, not full-window SlideInDown (choppy on mid-range Android).
+   */
+  card: 72,
+  /** Full-screen tools (calculator). Keep equal to `card`. */
   screen: 72,
 } as const;
 

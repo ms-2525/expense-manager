@@ -54,7 +54,7 @@ type TabIconPair = {
 };
 
 /**
- * Visible tabs: Home · Transactions · Analysis · Budget · Cards · Settings.
+ * Visible tabs: Home · Transactions · Budget · Analysis · Cards · Settings.
  * Unknown route names are omitted from the bar.
  */
 const TAB_BAR_ITEMS: Record<string, TabIconPair> = {
@@ -68,15 +68,15 @@ const TAB_BAR_ITEMS: Record<string, TabIconPair> = {
     inactive: 'list-outline',
     label: 'Transactions',
   },
+  budget: {
+    active: 'calculator',
+    inactive: 'calculator-outline',
+    label: 'Budget',
+  },
   analysis: {
     active: 'stats-chart',
     inactive: 'stats-chart-outline',
     label: 'Analysis',
-  },
-  budget: {
-    active: 'wallet',
-    inactive: 'wallet-outline',
-    label: 'Budget',
   },
   cards: {
     active: 'card',

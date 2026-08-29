@@ -20,7 +20,11 @@ import {
   buildGroupedDaySections,
 } from '@/ui/components/ledgerDaySections';
 import { LedgerDaySectionHeader } from '@/ui/components/LedgerDaySectionHeader';
-import { LedgerGroupLabel } from '@/ui/components/LedgerDaySectionList';
+import {
+  LedgerDaySectionListEmpty,
+  LedgerGroupLabel,
+  LedgerTxnRows,
+} from '@/ui/components/LedgerDaySectionList';
 import { GlobalTransactionLedgerCard } from '@/ui/components/GlobalTransactionLedgerCard';
 import { RelativeDayHint } from '@/ui/components/RelativeDayHint';
 import { selectSheetStyles } from '@/ui/components/selectSheetStyles';
@@ -40,12 +44,11 @@ import {
 } from './analysisSheetPaging';
 
 /**
- * Sheet body: same vertical pad as select sheets; horizontal pad is half of
- * the global Screen inset (6 vs 12) so ledger cards get more width.
+ * Sheet body: same L/R as select sheets / Screen (`layout.screenHorizontalPadding`).
+ * The list then bleeds like {@link LedgerDaySectionList} `bleedHorizontal` so
+ * cards + {@link LedgerTxnDivider} sit on the Screen canvas, not overlay `surface`.
  */
-const SHEET_BODY_PAD_H = layout.screenHorizontalPadding / 2; // 6
-/** Card inner L/R — half of the default ledger row pad (10 → 5). */
-const CARD_CONTENT_PAD_H = space[5];
+const SHEET_BODY_PAD_H = layout.screenHorizontalPadding;
 
 type Props = {
   visible: boolean;
@@ -103,9 +106,9 @@ type Props = {
 };
 
 /**
- * Drill sheet: ledger cards (DRY with Global Transactions), not a custom list.
- * Wider than picker sheets: card edges use Screen 12px inset; body + card
- * side padding are halved so more of each transaction is visible.
+ * Drill sheet: same ledger chrome as the Transactions tab
+ * ({@link GlobalTransactionLedgerCard} + {@link LedgerTxnRows} dividers on
+ * `colors.background`). Do not gap cards on overlay `surface`.
  * Dates use {@link formatIsoForDisplay} like transaction-detail linked cards.
  */
 export function AnalysisTransactionSheet({
@@ -217,6 +220,22 @@ export function AnalysisTransactionSheet({
   );
   const ledgerScope: LedgerListScope =
     accountFilterId != null ? 'account' : 'global';
+
+  const renderLedgerCard = (t: AnalysisLine, dateOnCard: boolean) => (
+    <GlobalTransactionLedgerCard
+      item={analysisLineToLedgerCard(t, accountFilterId)}
+      ledgerScope={ledgerScope}
+      currencySymbol={currencySymbol}
+      amountDisplayFormat={amountDisplayFormat}
+      dateLabel={
+        dateOnCard
+          ? formatIsoForDisplay(t.transactionDate, dateDisplayFormat)
+          : null
+      }
+      onPress={() => handlePressTransaction(t.transactionId)}
+    />
+  );
+
   const dayIso =
     titleDateIso != null && titleDateIso.length >= 10 ? titleDateIso : null;
   const displayTitle = dayIso
@@ -293,66 +312,43 @@ export function AnalysisTransactionSheet({
 
       <View style={[styles.list, compactHeader ? styles.listCompact : null]}>
         {total === 0 ? (
-          <EmptyState
-            icon="receipt-outline"
-            title="No transactions"
-            body="No transactions found for this selection."
-          />
+          <LedgerDaySectionListEmpty>
+            <EmptyState
+              icon="receipt-outline"
+              title="No transactions"
+              body="No transactions found for this selection."
+            />
+          </LedgerDaySectionListEmpty>
         ) : daySections != null ? (
           daySections.map((section) => (
-            <View key={section.key} style={styles.dayBlock}>
+            <View key={section.key}>
               {section.groupLabel ? (
-                <View style={styles.dayHeaderBleed}>
-                  <LedgerGroupLabel
-                    title={section.groupLabel}
-                    amountMinor={section.groupAmountMinor}
-                    currencySymbol={currencySymbol}
-                    amountDisplayFormat={amountDisplayFormat}
-                  />
-                </View>
-              ) : null}
-              <View style={styles.dayHeaderBleed}>
-                <LedgerDaySectionHeader
-                  title={section.title}
-                  totals={section.totals}
+                <LedgerGroupLabel
+                  title={section.groupLabel}
+                  amountMinor={section.groupAmountMinor}
                   currencySymbol={currencySymbol}
                   amountDisplayFormat={amountDisplayFormat}
                 />
-              </View>
-              <View style={styles.dayCards}>
-                {section.data.map((t) => (
-                  <GlobalTransactionLedgerCard
-                    key={t.transactionId}
-                    applyScreenInset={false}
-                    contentPaddingHorizontal={CARD_CONTENT_PAD_H}
-                    item={analysisLineToLedgerCard(t, accountFilterId)}
-                    ledgerScope={ledgerScope}
-                    currencySymbol={currencySymbol}
-                    amountDisplayFormat={amountDisplayFormat}
-                    dateLabel={null}
-                    onPress={() => handlePressTransaction(t.transactionId)}
-                  />
-                ))}
-              </View>
+              ) : null}
+              <LedgerDaySectionHeader
+                title={section.title}
+                totals={section.totals}
+                currencySymbol={currencySymbol}
+                amountDisplayFormat={amountDisplayFormat}
+              />
+              <LedgerTxnRows
+                items={section.data}
+                keyExtractor={(t) => t.transactionId}
+                renderItem={(t) => renderLedgerCard(t, false)}
+              />
             </View>
           ))
         ) : (
-          pageRows.map((t) => (
-            <GlobalTransactionLedgerCard
-              key={t.transactionId}
-              applyScreenInset={false}
-              contentPaddingHorizontal={CARD_CONTENT_PAD_H}
-              item={analysisLineToLedgerCard(t, accountFilterId)}
-              ledgerScope={ledgerScope}
-              currencySymbol={currencySymbol}
-              amountDisplayFormat={amountDisplayFormat}
-              dateLabel={formatIsoForDisplay(
-                t.transactionDate,
-                dateDisplayFormat,
-              )}
-              onPress={() => handlePressTransaction(t.transactionId)}
-            />
-          ))
+          <LedgerTxnRows
+            items={pageRows}
+            keyExtractor={(t) => t.transactionId}
+            renderItem={(t) => renderLedgerCard(t, true)}
+          />
         )}
       </View>
       {hasMore ? (
@@ -395,6 +391,7 @@ export function AnalysisTransactionSheet({
       onDismiss={onClose}
       motionVariant="sheet"
       edgePaddingHorizontal={layout.screenHorizontalPadding}
+      cardStyle={styles.overlayCard}
       bodyStyle={bodyStyle}
       footer={footer}
     >
@@ -453,13 +450,20 @@ const styles = StyleSheet.create({
     fontSize: fontSize.sm,
     color: colors.accentPurple,
   },
-  list: { marginTop: space[8], gap: space[8] },
-  listCompact: { marginTop: 0 },
-  dayBlock: { gap: 0 },
-  dayHeaderBleed: {
-    marginHorizontal: -SHEET_BODY_PAD_H,
+  /** Same navy as Screen / Global Transactions — not overlay `surface`. */
+  overlayCard: {
+    backgroundColor: colors.background,
   },
-  dayCards: { gap: space[8] },
+  /**
+   * Bleed like LedgerDaySectionList so cards keep the default 12px inset
+   * and LedgerTxnDivider uses the same horizontal margins as the tab.
+   */
+  list: {
+    marginTop: space[8],
+    marginHorizontal: -SHEET_BODY_PAD_H,
+    backgroundColor: colors.background,
+  },
+  listCompact: { marginTop: 0 },
   /** Keep the count line tight under the period / scope hint. */
   subtitleAboveCount: {
     marginBottom: space[2],
@@ -471,7 +475,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     borderWidth: 1.5,
     borderColor: colors.strokeStrong,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.background,
   },
   hostedHead: {
     flexDirection: 'row',

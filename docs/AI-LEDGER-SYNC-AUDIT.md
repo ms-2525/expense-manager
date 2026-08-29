@@ -11,7 +11,7 @@
 | **Method** | Read entire `AI_LEDGER.md` §1–7. Inventory every non-test file under `domain/`, `storage/`, `ui/`, `app/`, `features/`, `application/`, `capture/`, `importExport/`, `plugins/`. Verify named symbols, schema, barrels, provider wrap, `package.json`, and AGENTS hazard table. |
 | **Ledger role** | Navigation map for agents — **not** a second IMPLEMENTATION inventory. This audit holds the full inventory so the ledger can stay short. |
 | **Verdict** | The ledger is a **usable map**. Named APIs it lists still exist. Drift is **wrong paths/names**, **under-listing**, and **hazard table incomplete vs `AGENTS.md`**. No invented architecture. Layers are clean. After the same-day ledger patch, the map matches code again. |
-| **Live today (not this inventory)** | Schema **29** (`bill_trackers*`). **Six tabs:** Home · Transactions · Analysis · Budget · Cards · Settings. This file’s “schema 28” / “five tabs” sentences are the **2026-08-26 snapshot**. |
+| **Live today (not this inventory)** | Schema **29** (`bill_trackers*`). **Six tabs:** Home · Transactions · Budget · Analysis · Cards · Settings. This file’s “schema 28” / “five tabs” sentences are the **2026-08-26 snapshot**. |
 
 ---
 

@@ -34,8 +34,18 @@ describe('budget host hooks', () => {
   });
 
   it('wires Budget as a tab, not a stack sheet', () => {
-    expect(read('app/(tabs)/_layout.tsx')).toContain('name="budget"');
-    expect(read('ui/components/FloatingTabBar.tsx')).toContain('budget:');
+    const layout = read('app/(tabs)/_layout.tsx');
+    expect(layout).toContain('name="budget"');
+    expect(layout.indexOf('name="transactions"')).toBeLessThan(
+      layout.indexOf('name="budget"'),
+    );
+    expect(layout.indexOf('name="budget"')).toBeLessThan(
+      layout.indexOf('name="analysis"'),
+    );
+    const bar = read('ui/components/FloatingTabBar.tsx');
+    expect(bar).toContain('budget:');
+    expect(bar).toMatch(/budget:\s*\{[\s\S]*?active:\s*'calculator'/);
+    expect(bar).toMatch(/budget:\s*\{[\s\S]*?inactive:\s*'calculator-outline'/);
     expect(read('app/(tabs)/budget.tsx')).toContain('BudgetScreen');
   });
 
@@ -52,12 +62,25 @@ describe('budget host hooks', () => {
     ).toBe(false);
   });
 
+  it('replaces Budget overlays through the shared overlay handoff', () => {
+    const budget = read('features/budget/ui/BudgetScreen.tsx');
+    expect(budget).toContain('useOverlayHandoff');
+    expect(budget).toContain('handoff(replacing');
+    expect(budget).toContain('handoff(true');
+    expect(budget).not.toMatch(
+      /setBreakupCard\(null\);\s*\n\s*setTxnSheetOpen\(true\)/,
+    );
+  });
+
   it('Budget transaction sheet groups by day with a compact titled header; Analysis hosts stay flat', () => {
     const sheet = read('ui/analysis/AnalysisTransactionSheet.tsx');
     expect(sheet).toContain('groupByDay');
     expect(sheet).toContain('compactHeader');
     expect(sheet).toContain('titleIcon');
+    expect(sheet).toContain('LedgerTxnRows');
+    expect(sheet).toContain('colors.background');
     expect(sheet).not.toContain('<SectionList');
+    expect(sheet).not.toContain('gap: space[8]');
     const budget = read('features/budget/ui/BudgetScreen.tsx');
     expect(budget).toContain('groupByDay');
     expect(budget).toContain('compactHeader');

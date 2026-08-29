@@ -83,6 +83,51 @@ describe('BudgetCard parent menu', () => {
     expect(onPressMenu).toHaveBeenCalledWith(parent);
   });
 
+  it('announces breakup on the parent and leftover, transactions on a named sub', () => {
+    const leftover: BudgetPaintCard = {
+      ...parent,
+      id: 'lo',
+      parentBudgetId: 'p1',
+      isLeftover: true,
+      name: 'All other sub-categories (1)',
+    };
+    const fruit: BudgetPaintCard = {
+      ...parent,
+      id: 'fruit',
+      parentBudgetId: 'p1',
+      name: 'Fruit',
+    };
+    const tree = renderCard({
+      group: { parent, children: [fruit, leftover] },
+      onPressChild: () => {},
+    });
+    expect(
+      tree.root.findAll(
+        (node) =>
+          node.props.accessibilityLabel === 'View Groceries breakup',
+      ).length,
+    ).toBeGreaterThan(0);
+    expect(
+      tree.root.findAll(
+        (node) =>
+          node.props.accessibilityLabel === 'View Groceries transactions',
+      ),
+    ).toHaveLength(0);
+    expect(
+      tree.root.find(
+        (node) =>
+          node.props.accessibilityLabel === 'View Fruit transactions',
+      ),
+    ).toBeTruthy();
+    expect(
+      tree.root.find(
+        (node) =>
+          node.props.accessibilityLabel ===
+          'View All other sub-categories (1) breakup',
+      ),
+    ).toBeTruthy();
+  });
+
   it('can paint the grain label without a ⋮ on the category board', () => {
     const tree = renderCard({
       titleName: 'Month',

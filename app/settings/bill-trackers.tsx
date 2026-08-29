@@ -25,7 +25,8 @@ import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { resolveAccountEmoji } from '@/ui/components/EmojiIcon';
 import { Screen } from '@/ui/components/Screen';
 import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
-import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
+import { useSoftRefreshLoading } from '@/ui/hooks/useSoftRefreshLoading';
+import { listRefreshPaint } from '@/ui/presentation/listRefreshPaint';
 import {
   colors,
   fonts,
@@ -38,9 +39,9 @@ export default function BillTrackersListScreen() {
   const router = useRouter();
   const navigation = useNavigation();
   const { userId } = useDataMode();
-  const { showError, noticeDialog } = useNoticeDialog();
   const [rows, setRows] = useState<BillTracker[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { loading, setLoading, beginSoftLoad, markSoftPainted } =
+    useSoftRefreshLoading();
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -49,19 +50,20 @@ export default function BillTrackersListScreen() {
       setError('Profile not ready. Restart the app and try again.');
       return;
     }
+    beginSoftLoad('bill-trackers');
     setError(null);
     try {
       const db = await openAppDatabase();
       setRows(await listBillTrackers(db, userId));
+      markSoftPainted('bill-trackers');
     } catch (e) {
-      const message =
-        e instanceof Error ? e.message : 'Could not load bill trackers.';
-      setError(message);
-      showError('Could not load bill trackers', e, message);
+      setError(
+        e instanceof Error ? e.message : 'Could not load bill trackers.',
+      );
     } finally {
       setLoading(false);
     }
-  }, [userId, showError]);
+  }, [userId, beginSoftLoad, markSoftPainted, setLoading]);
 
   useFocusEffect(
     useCallback(() => {
@@ -83,24 +85,27 @@ export default function BillTrackersListScreen() {
     });
   }, [navigation, router]);
 
+  const paint = listRefreshPaint({
+    loading,
+    error,
+    rowCount: rows.length,
+  });
+
   return (
     <Screen edges={['left', 'right', 'bottom']}>
-      {loading ? (
+      {paint === 'loading' ? (
         <View style={styles.centered}>
           <LoadingSpinner />
         </View>
-      ) : error && rows.length === 0 ? (
+      ) : paint === 'error' ? (
         <View style={styles.centered}>
           <LoadErrorState
             title="Could not load bill trackers"
-            body={error}
-            onRetry={() => {
-              setLoading(true);
-              void load();
-            }}
+            body={error ?? 'Could not load bill trackers.'}
+            onRetry={() => void load()}
           />
         </View>
-      ) : rows.length === 0 ? (
+      ) : paint === 'empty' ? (
         <EmptyState
           icon="card-outline"
           title="No bill trackers"
@@ -109,35 +114,43 @@ export default function BillTrackersListScreen() {
           onAction={() => router.push(BILL_TRACKER_NEW_PATH as Href)}
         />
       ) : (
-        <ScrollView
-          contentContainerStyle={styles.list}
-          showsVerticalScrollIndicator={false}
-        >
-          {rows.map((row) => (
-            <AppPressable
-              key={row.id}
-              onPress={() => router.push(billTrackerEditHref(row.id) as Href)}
-              accessibilityRole="button"
-              accessibilityLabel={`Edit ${row.name}`}
-            >
-              <GradientSurface
-                variant="custom"
-                borderRadius={radii.md}
-                style={styles.card}
+        <>
+          {error ? (
+            <LoadErrorState
+              title="Could not load bill trackers"
+              body={error}
+              onRetry={() => void load()}
+            />
+          ) : null}
+          <ScrollView
+            contentContainerStyle={styles.list}
+            showsVerticalScrollIndicator={false}
+          >
+            {rows.map((row) => (
+              <AppPressable
+                key={row.id}
+                onPress={() => router.push(billTrackerEditHref(row.id) as Href)}
+                accessibilityRole="button"
+                accessibilityLabel={`Edit ${row.name}`}
               >
-                <Text style={styles.name} numberOfLines={1}>
-                  {resolveAccountEmoji(row.icon, 'Credit card')} {row.name}
-                </Text>
-                <Text style={styles.meta}>
-                  Closes day {row.billingCycleDay} · {row.paymentGraceDays}{' '}
-                  {row.paymentGraceDays === 1 ? 'day' : 'days'} grace
-                </Text>
-              </GradientSurface>
-            </AppPressable>
-          ))}
-        </ScrollView>
+                <GradientSurface
+                  variant="custom"
+                  borderRadius={radii.md}
+                  style={styles.card}
+                >
+                  <Text style={styles.name} numberOfLines={1}>
+                    {resolveAccountEmoji(row.icon, 'Credit card')} {row.name}
+                  </Text>
+                  <Text style={styles.meta}>
+                    Closes day {row.billingCycleDay} · {row.paymentGraceDays}{' '}
+                    {row.paymentGraceDays === 1 ? 'day' : 'days'} grace
+                  </Text>
+                </GradientSurface>
+              </AppPressable>
+            ))}
+          </ScrollView>
+        </>
       )}
-      {noticeDialog}
     </Screen>
   );
 }

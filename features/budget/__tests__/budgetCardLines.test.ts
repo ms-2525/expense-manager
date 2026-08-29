@@ -10,6 +10,7 @@ import {
   budgetBreakupRows,
   budgetBreakupTxnTarget,
   budgetCardOpensBreakup,
+  budgetCardPressAccessibilityLabel,
   budgetCardSheetSubtitle,
   budgetCardShowsEdit,
   filterLinesForBudgetCard,
@@ -231,6 +232,29 @@ describe('budgetCardOpensBreakup', () => {
         parentBudgetId: 'b-groc',
       }),
     ).toBe(false);
+  });
+});
+
+describe('budgetCardPressAccessibilityLabel', () => {
+  it('says breakup for parent and leftover, transactions for a named sub', () => {
+    expect(
+      budgetCardPressAccessibilityLabel(
+        { isLeftover: false, parentBudgetId: null },
+        'Groceries',
+      ),
+    ).toBe('View Groceries breakup');
+    expect(
+      budgetCardPressAccessibilityLabel(
+        { isLeftover: true, parentBudgetId: 'b-groc' },
+        'All other sub-categories (1)',
+      ),
+    ).toBe('View All other sub-categories (1) breakup');
+    expect(
+      budgetCardPressAccessibilityLabel(
+        { isLeftover: false, parentBudgetId: 'b-groc' },
+        'Fruit',
+      ),
+    ).toBe('View Fruit transactions');
   });
 });
 

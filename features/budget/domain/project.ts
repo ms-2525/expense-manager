@@ -1,8 +1,9 @@
 /**
  * Project budget cards for one visible time box.
  * Fill / leftover / remaining / spend 75–90 tones use integer minor units only.
- * Parent fill is the typed amount. Remaining = fill minus counted spend
- * (never below 0). Leftover is a derived inner card. When leftover fill is
+ * Parent fill is the typed amount. Counted spend is fill-walked and never
+ * below 0. Remaining = fill minus counted spend and may be negative (Over by).
+ * Leftover is a derived inner card. When leftover fill is
  * ₹0, parent counted follows budgeted slices only.
  */
 

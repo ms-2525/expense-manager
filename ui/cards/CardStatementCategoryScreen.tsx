@@ -29,9 +29,11 @@ import type { AnalysisSheetLineGroup } from '@/ui/analysis/analysisSheetPaging';
 import { accountLedgerLineToAnalysisLine } from '@/ui/cards/accountLedgerLineToAnalysisLine';
 import { CardStatementPaidTile } from '@/ui/cards/CardStatementPaidTile';
 import { cardStatementCashbackRatesHref } from '@/ui/cards/cardStatementCashbackRatesHref';
+import { cardStatementLandingPaint } from '@/ui/cards/cardStatementLandingPaint';
 import { formatPeriodRangeLabel } from '@/ui/cards/cardsCopy';
 import { useCardStatementData } from '@/ui/cards/useCardStatementData';
 import { DashedFieldButton } from '@/ui/components/DashedFieldButton';
+import { EmptyState } from '@/ui/components/EmptyState';
 import { Screen } from '@/ui/components/Screen';
 import {
   accountPathSegment,
@@ -241,15 +243,56 @@ export function CardStatementCategoryScreen({
     setSheetOpen(true);
   }, []);
 
-  if (data.loading && (!data.ledger || !data.status)) {
+  const landing = cardStatementLandingPaint({
+    loading: data.loading,
+    error: data.error,
+    hasLedger: data.ledger != null,
+    hasStatus: data.status != null,
+    notFound: data.notFound,
+    hasCycle: cycle != null,
+  });
+
+  if (landing === 'loading') {
     return <AccountLedgerLoading />;
   }
-  if (data.error && !data.ledger) {
+  if (landing === 'error') {
     return (
-      <AccountLedgerError message={data.error} onRetry={data.reload} />
+      <AccountLedgerError
+        message={data.error ?? 'Could not load statement.'}
+        onRetry={data.reload}
+      />
     );
   }
-  if (!data.ledger) return null;
+  if (landing === 'notFound') {
+    return (
+      <Screen edges={['left', 'right', 'bottom']}>
+        <View style={styles.center}>
+          <EmptyState
+            icon="card-outline"
+            title="Card not found"
+            body="This card is not on this phone."
+            actionLabel="Back to Cards"
+            onAction={() => router.back()}
+          />
+        </View>
+      </Screen>
+    );
+  }
+  if (landing === 'cycleMissing' || !data.ledger) {
+    return (
+      <Screen edges={['left', 'right', 'bottom']}>
+        <View style={styles.center}>
+          <EmptyState
+            icon="card-outline"
+            title="Statement not found"
+            body="This cycle is not on this phone."
+            actionLabel="Back"
+            onAction={() => router.back()}
+          />
+        </View>
+      </Screen>
+    );
+  }
 
   return (
     <View style={styles.root}>
@@ -318,6 +361,12 @@ export function CardStatementCategoryScreen({
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: space[24],
+  },
   showAll: {
     marginTop: space[6],
   },

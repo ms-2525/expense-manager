@@ -33,8 +33,8 @@ function fadeExit() {
 }
 
 /**
- * Sheet rise: fade + short translateY (not full-window SlideInDown).
- * Full-height slides felt choppy on mid-range Android for centered cards.
+ * Sheet rise: fade + translateY from `motionDistance` (not full-window
+ * SlideInDown). Full-height slides felt choppy on mid-range Android.
  */
 function sheetEnter(distance: number) {
   return FadeInDown.duration(motionDuration.sheet)
@@ -84,7 +84,7 @@ export function fadeSceneMotion() {
 
 // ── sheet ──────────────────────────────────────────────────────────────────
 
-/** Picker / editor sheet — backdrop fades, card rises slightly. */
+/** Picker / editor sheet — backdrop fades, card rises from below. */
 export function sheetOverlayMotion() {
   const distance = motionDistance.card;
   return {
@@ -105,8 +105,7 @@ export function screenSheetMotion() {
 }
 
 /**
- * Short card rise — same distance as sheet overlay content.
- * In-list chrome (e.g. reorder “Done” bar).
+ * Overlay / calculator / in-list sheet chrome — same travel as `motionDistance.card`.
  */
 export function sheetChromeMotion() {
   const distance = motionDistance.card;

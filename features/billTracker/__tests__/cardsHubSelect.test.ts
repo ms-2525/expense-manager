@@ -175,6 +175,20 @@ describe('cardsHubPaintGate', () => {
     expect(gate.showCardsErrorInline).toBe(false);
   });
 
+  it('keeps loaded tracker tiles when the credit-card query fails', () => {
+    const gate = cardsHubPaintGate({
+      ...ready,
+      hasCards: false,
+      hasTrackers: true,
+      hasFilteredItems: true,
+      cardsError: 'disk',
+    });
+    expect(gate.showCardsError).toBe(false);
+    expect(gate.showCardsErrorInline).toBe(true);
+    expect(gate.showEmpty).toBe(false);
+    expect(gate.showTrackersErrorFull).toBe(false);
+  });
+
   it('keeps last tracker tiles on Trackers-only when a later tracker refresh fails', () => {
     const gate = cardsHubPaintGate({
       ...ready,

@@ -108,4 +108,41 @@ describe('OverlayHost', () => {
     // wrapper in the main tree steals form-footer taps on Android Fabric.
     expect(coveringHost).toBeUndefined();
   });
+
+  it('keeps the portaled tree mounted when OverlayPortal children refresh', () => {
+    let mounts = 0;
+    function Probe({ label }: { label: string }) {
+      React.useEffect(() => {
+        mounts += 1;
+      }, []);
+      return <Text>{label}</Text>;
+    }
+
+    function App({ label }: { label: string }) {
+      return (
+        <OverlayHostProvider>
+          <OverlayPortal>
+            <Probe label={label} />
+          </OverlayPortal>
+        </OverlayHostProvider>
+      );
+    }
+
+    let tree: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<App label="first" />);
+    });
+    expect(mounts).toBe(1);
+    expect(
+      tree!.root.findAllByType(Text).some((n) => n.props.children === 'first'),
+    ).toBe(true);
+
+    act(() => {
+      tree.update(<App label="second" />);
+    });
+    expect(mounts).toBe(1);
+    expect(
+      tree!.root.findAllByType(Text).some((n) => n.props.children === 'second'),
+    ).toBe(true);
+  });
 });

@@ -37,7 +37,7 @@ Prefer **deep modules** (small interface, lots of behaviour). Details: `docs/IMP
 
 | Area | Status |
 |------|--------|
-| Tabs | **Home · Transactions · Analysis · Budget · Cards · Settings** |
+| Tabs | **Home · Transactions · Budget · Analysis · Cards · Settings** |
 | Accounts, masters, scope, list order | Shipped |
 | Transactions, transfers, ledger, search | Shipped |
 | Analysis reports hub | Shipped |

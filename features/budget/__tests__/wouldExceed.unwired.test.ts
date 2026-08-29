@@ -5,6 +5,8 @@ const SAVE_GLOBS = [
   'app/transactions',
   'application/sms',
   'ui/recurring',
+  'ui/components',
+  'storage/local',
   'importExport/excel',
 ];
 
