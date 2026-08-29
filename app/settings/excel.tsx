@@ -87,14 +87,14 @@ export default function ExcelHubScreen() {
           ]}
         >
           {templateBusy ? (
-            <ActivityIndicator size="small" color={colors.primary} />
+            <ActivityIndicator size="small" color={colors.primaryInk} />
           ) : (
             <View style={styles.hdrBtnInner}>
               <View style={styles.hdrBtnIcon}>
                 <Ionicons
                   name="download-outline"
                   size={iconSize.chevron}
-                  color={colors.primary}
+                  color={colors.primaryInk}
                 />
               </View>
               <Text style={styles.hdrBtnText}>Download template</Text>
@@ -189,7 +189,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bold,
     fontSize: fontSize.sm,
     lineHeight: 18,
-    color: colors.primary,
+    color: colors.primaryInk,
     includeFontPadding: false,
     textAlignVertical: 'center',
   },

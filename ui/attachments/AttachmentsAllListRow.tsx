@@ -183,7 +183,7 @@ const styles = StyleSheet.create({
   rowLink: {
     fontFamily: fonts.medium,
     fontSize: fontSize.sm,
-    color: colors.primary,
+    color: colors.primaryInk,
   },
   rowSub: {
     fontFamily: fonts.medium,

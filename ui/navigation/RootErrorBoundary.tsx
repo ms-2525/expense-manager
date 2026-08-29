@@ -4,6 +4,7 @@
  */
 
 import { StyleSheet, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import { LoadErrorState } from '@/ui/components/LoadErrorState';
@@ -19,17 +20,22 @@ export function RootErrorBoundary({ error, retry }: RootErrorBoundaryProps) {
     error.message?.trim() ||
     'The last screen crashed. Your books are still on this phone.';
   return (
-    <SafeAreaProvider>
-      <SafeAreaView style={styles.root}>
-        <View style={styles.center}>
-          <LoadErrorState
-            title="Something went wrong"
-            body={body}
-            onRetry={retry}
-          />
-        </View>
-      </SafeAreaView>
-    </SafeAreaProvider>
+    // Expo Router's Try renders this *instead of* RootLayout, so the
+    // app-root GestureHandlerRootView is gone. Try again is a Button
+    // (GH Pressable) and throws without a local root.
+    <GestureHandlerRootView style={styles.root}>
+      <SafeAreaProvider>
+        <SafeAreaView style={styles.root}>
+          <View style={styles.center}>
+            <LoadErrorState
+              title="Something went wrong"
+              body={body}
+              onRetry={retry}
+            />
+          </View>
+        </SafeAreaView>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }
 

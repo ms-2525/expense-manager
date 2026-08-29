@@ -100,7 +100,7 @@ const styles = StyleSheet.create({
   labelMessage: {
     fontSize: fontSize.base,
     lineHeight: fontSize.base + 4,
-    color: colors.primary,
+    color: colors.primaryInk,
   },
   labelArrival: {
     fontSize: fontSize.base,

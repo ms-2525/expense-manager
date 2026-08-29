@@ -37,7 +37,7 @@ export const SmsInboxHeaderActions = memo(function SmsInboxHeaderActions({
           icon="search"
           accessibilityLabel={searchActive ? 'Close search' : 'Search'}
           onPress={onSearch}
-          iconColor={searchActive ? colors.primary : undefined}
+          iconColor={searchActive ? colors.primaryInk : undefined}
         />
       ) : null}
       <HeaderIconButton

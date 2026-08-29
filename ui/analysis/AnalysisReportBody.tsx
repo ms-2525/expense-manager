@@ -24,6 +24,7 @@ import { AnalysisTrends } from '@/ui/analysis/AnalysisTrends';
 import type { AnalysisMatrixCellPress } from '@/ui/analysis/analysisMatrixCell';
 import type { CashbackRatesCellPress } from '@/ui/analysis/cashbackRatesCell';
 import type { AnalysisReportId } from '@/ui/analysis/analysisReports';
+import type { CashbackRatesDimension } from '@/ui/analysis/cashbackRatesDimension';
 import type { useAnalysis } from '@/ui/analysis/useAnalysis';
 
 type AnalysisApi = ReturnType<typeof useAnalysis>;
@@ -39,6 +40,8 @@ type Props = {
   onCashbackRatePress: (cell: CashbackRatesCellPress) => void;
   onDayPress: (day: number) => void;
   onCalendarSummaryPress?: (key: CalendarSummaryKey) => void;
+  /** Cashback rates Categories / Payees — chips live on Analysis chrome. */
+  cashbackRatesDimension?: CashbackRatesDimension;
   /** Reused on the cash-flow calendar landscape rail. */
   calendarScopeChrome?: ReactNode;
   calendarLandscape?: boolean;
@@ -56,6 +59,7 @@ export function AnalysisReportBody({
   onCashbackRatePress,
   onDayPress,
   onCalendarSummaryPress,
+  cashbackRatesDimension = 'categories',
   calendarScopeChrome,
   calendarLandscape = false,
   onCalendarLandscapeChange,
@@ -67,9 +71,12 @@ export function AnalysisReportBody({
   if (!period0) return null;
 
   const flowLabel = analysisFlowLabel(state.flow);
+  const n = data.window.periodCount;
   const flowSubtitle = analysis.isCustomPeriod
     ? `${flowLabel} · custom range`
-    : `${flowLabel} · last ${state.periodCount} ${state.grain}s`;
+    : n <= 1
+      ? `${flowLabel} · ${period0.label}`
+      : `${flowLabel} · last ${n} ${state.grain}s`;
 
   switch (reportId) {
     case 'categories':
@@ -175,6 +182,7 @@ export function AnalysisReportBody({
           categoryMasterScope={data.categoryMasterScope}
           payeeMasterScope={data.payeeMasterScope}
           windowRangeLabel={analysis.windowRangeLabel}
+          dimension={cashbackRatesDimension}
           onPressCell={onCashbackRatePress}
         />
       );

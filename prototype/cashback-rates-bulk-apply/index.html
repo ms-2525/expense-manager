@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <title>PROTOTYPE — Apply cashback % (Search)</title>
+  <!--
+    Search-like bulk apply, opened from a header ring next to Hide archived.
+    THROWAWAY — do not ship. Chrome from Search + Cashback rates + tokens.
+  -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #000814;
+      --elev: #041028;
+      --surface: #0a1f3d;
+      --surface-alt: #081b36;
+      --hi: #0f2a52;
+      --stroke: rgba(255, 255, 255, 0.07);
+      --stroke-strong: rgba(255, 255, 255, 0.12);
+      --field: rgba(255, 255, 255, 0.26);
+      --text: #f0f4fa;
+      --soft: #c5d0e0;
+      --muted: #7f8ba4;
+      --primary: #1c6cff;
+      --primary-soft: rgba(28, 108, 255, 0.18);
+      --primary-border: rgba(28, 108, 255, 0.45);
+      --primary-a40: rgba(28, 108, 255, 0.40);
+      --primary-a92: rgba(28, 108, 255, 0.92);
+      --pos: #3dde7a;
+      --pos-soft: rgba(61, 222, 122, 0.12);
+      --neg: #ff7a8a;
+      --pink: #ff33aa;
+      --warn-label: #c9ad55;
+      --warn-wash: rgba(201, 173, 85, 0.14);
+      --warn-border: rgba(201, 173, 85, 0.42);
+      --warn-bg: rgba(160, 120, 30, 0.22);
+      --success-border: rgba(61, 180, 110, 0.38);
+      --success-label: #6bcf8e;
+      --warning-border: rgba(200, 160, 50, 0.36);
+      --warning-label: #c9ad55;
+      --dialog-accent: rgba(200, 160, 50, 0.55);
+      --scrim: rgba(0, 8, 20, 0.72);
+      --font: "Manrope", system-ui, sans-serif;
+      --phone-w: 360px;
+      --label-w: 132px;
+      --col-w: 108px;
+      --radius: 14px;
+      --btn-h: 48px;
+      --ring: 40px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font);
+      background: linear-gradient(180deg, #041028, #000814 28%, #00050d);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 18px 16px 40px;
+      -webkit-font-smoothing: antialiased;
+    }
+    .page { max-width: 920px; margin: 0 auto 14px; }
+    .page h1 { font-size: 22px; font-weight: 800; letter-spacing: -0.03em; }
+    .lead { color: var(--muted); font-size: 13px; line-height: 1.5; margin: 6px 0 10px; }
+    .badge {
+      display: inline-block; padding: 4px 10px; border-radius: 999px;
+      background: rgba(255, 51, 170, 0.14); color: var(--pink);
+      font-size: 11px; font-weight: 700;
+    }
+    .lock, .state, .howto {
+      margin-top: 12px; padding: 10px 12px; border-radius: 12px;
+      font-size: 12px; line-height: 1.45; color: var(--soft);
+    }
+    .lock { border: 1px solid var(--primary-border); background: rgba(28, 108, 255, 0.08); }
+    .howto { border: 1px dashed var(--stroke-strong); }
+    .state { border: 1px dashed var(--stroke-strong); font-variant-numeric: tabular-nums; }
+    .lock strong, .howto strong, .state b { color: var(--text); }
+    .howto ol { margin: 6px 0 0 18px; }
+    .stage { display: flex; justify-content: center; }
+
+    .phone {
+      width: var(--phone-w); max-width: 100%; height: 820px;
+      background: var(--bg); border: 1px solid var(--stroke-strong);
+      border-radius: 32px; overflow: hidden;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.5);
+      display: flex; flex-direction: column; position: relative;
+    }
+    .status {
+      height: 28px; background: var(--elev);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 18px; font-size: 11px; color: var(--muted); font-weight: 600;
+    }
+
+    .ring {
+      width: var(--ring); height: var(--ring); border-radius: 999px;
+      border: 1.5px solid var(--stroke-strong); background: var(--surface);
+      color: var(--text); display: flex; align-items: center; justify-content: center;
+      font-size: 15px; cursor: pointer; flex-shrink: 0; position: relative;
+    }
+    .ring.warn { border-color: var(--warning-border); background: var(--warn-bg); color: var(--warning-label); }
+    .ring-badge {
+      position: absolute; top: -2px; right: -4px; min-width: 16px; height: 16px;
+      padding: 0 4px; border-radius: 999px; background: var(--primary);
+      border: 1.5px solid var(--bg); font: 700 10px/12px var(--font); color: var(--text);
+    }
+
+    /* Report header (native stack) */
+    .stack-h {
+      padding: 6px 10px 8px; display: flex; align-items: center; gap: 8px;
+      border-bottom: 1px solid var(--stroke);
+    }
+    .stack-h .title { flex: 1; font-size: 17px; font-weight: 800; letter-spacing: -0.03em; min-width: 0; }
+    .header-actions { display: flex; align-items: center; gap: 8px; }
+
+    .chrome { padding: 8px 12px 6px; display: flex; flex-direction: column; gap: 6px; }
+    .period {
+      height: 52px; display: flex; align-items: center;
+      border: 1.5px solid var(--field); border-radius: 14px; background: rgba(0, 8, 20, 0.45);
+    }
+    .period button {
+      width: 44px; height: 52px; border: 0; background: transparent;
+      color: var(--text); font-size: 18px; cursor: pointer;
+    }
+    .period .mid { flex: 1; text-align: center; font: 700 14px var(--font); }
+    .chip-row { display: flex; gap: 8px; align-items: center; overflow-x: auto; padding: 2px 0; scrollbar-width: none; }
+    .chip-row::-webkit-scrollbar { display: none; }
+    .scope-chip {
+      display: flex; align-items: center; gap: 4px; min-height: 34px;
+      padding: 6px 8px 6px 10px; border-radius: 999px;
+      border: 1.5px solid var(--primary-border); background: var(--primary-soft);
+      color: var(--primary); font: 500 14px var(--font); white-space: nowrap; cursor: pointer;
+    }
+    .fchip {
+      border: 1px solid var(--primary-a40); background: transparent; color: var(--primary);
+      border-radius: 999px; padding: 6px 10px; font: 600 14px var(--font); cursor: pointer; white-space: nowrap;
+    }
+    .fchip.on { border: 2px solid var(--primary); background: var(--primary-a92); color: #fff; padding: 5px 9px; }
+
+    .scroll { flex: 1; overflow-y: auto; padding: 8px 12px 72px; }
+    .sec-title { font-size: 15px; font-weight: 600; }
+    .sec-sub { font-size: 12px; color: var(--soft); line-height: 1.35; }
+
+    .shell {
+      margin-top: 8px; border-radius: var(--radius);
+      border: 1.5px solid var(--stroke-strong); background: var(--surface); overflow: hidden;
+    }
+    .toolbar {
+      display: flex; align-items: center; gap: 8px;
+      padding: 8px 10px; background: var(--elev); border-bottom: 1px solid var(--stroke-strong);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 2px; background: var(--pos); }
+    .toolbar-meta { font-size: 11px; font-weight: 500; color: var(--muted); }
+    table.mx { border-collapse: collapse; font-size: 12px; min-width: 100%; }
+    table.mx th, table.mx td { border-top: 1px solid var(--stroke); vertical-align: middle; }
+    table.mx thead th {
+      background: var(--elev); font-size: 10px; font-weight: 700; color: var(--muted);
+      text-transform: uppercase; letter-spacing: 0.04em; height: 50px; padding: 8px 6px;
+    }
+    table.mx th.lbl, table.mx td.lbl {
+      position: sticky; left: 0; z-index: 2; width: var(--label-w); min-width: var(--label-w);
+      text-align: left; background: var(--surface); border-right: 1px solid var(--stroke-strong);
+      padding: 8px 10px;
+    }
+    table.mx thead th.lbl { background: var(--elev); }
+    table.mx th.col, table.mx td.cell { width: var(--col-w); min-width: var(--col-w); text-align: center; padding: 6px 4px; }
+    table.mx tr.zebra td { background: var(--surface-alt); }
+    table.mx tr.zebra td.lbl { background: var(--surface-alt); }
+    .cat-name { font-weight: 700; font-size: 12px; }
+    .cat-meta { font-size: 10px; color: var(--muted); margin-top: 2px; }
+    .rates { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+    .pct { font-weight: 800; font-size: 16px; color: var(--pos); line-height: 18px; }
+    .cnt { font-weight: 500; font-size: 10px; color: var(--muted); }
+    .dash { color: var(--muted); font-weight: 600; }
+
+    .tabs {
+      position: absolute; left: 12px; right: 12px; bottom: 10px;
+      height: 52px; border-radius: 18px; background: #0b0d12;
+      border: 1px solid var(--stroke-strong);
+      display: flex; align-items: center; justify-content: space-around;
+    }
+    .tab { font-size: 9px; font-weight: 700; color: var(--muted); }
+    .tab.on { color: var(--pink); }
+
+    /* Search page */
+    .search-h {
+      display: flex; align-items: center; gap: 8px;
+      padding: 8px 12px;
+    }
+    .search-well {
+      flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px;
+      min-height: 44px; border-radius: 14px; background: var(--surface);
+      border: 1.5px solid var(--stroke-strong); padding: 0 12px;
+    }
+    .search-well input {
+      flex: 1; min-width: 0; border: 0; background: transparent;
+      color: var(--text); font: 500 15px var(--font); outline: none;
+    }
+    .search-well input::placeholder { color: var(--muted); }
+    .count {
+      text-align: center; font: 500 12px var(--font); color: var(--muted);
+      margin: 0 12px 6px;
+    }
+    .active-row {
+      display: flex; gap: 8px; overflow-x: auto; padding: 4px 12px 8px;
+      scrollbar-width: none;
+    }
+    .active-row::-webkit-scrollbar { display: none; }
+    .achip {
+      display: flex; align-items: center; gap: 6px; height: 34px;
+      padding: 0 6px 0 10px; border-radius: 17px; flex-shrink: 0;
+      background: var(--primary-soft); border: 1px solid var(--primary);
+      color: var(--primary); font: 500 14px var(--font);
+    }
+    .achip button {
+      border: 0; background: none; color: var(--soft); font-size: 14px;
+      width: 22px; height: 22px; cursor: pointer;
+    }
+    .sel-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 2px 12px 8px; font-size: 12px; color: var(--muted);
+    }
+    .sel-bar button {
+      border: 0; background: none; color: var(--primary); font: 700 12px var(--font); cursor: pointer;
+    }
+    .list { flex: 1; overflow-y: auto; padding-bottom: 8px; }
+    .day {
+      display: flex; align-items: center; gap: 8px; padding: 8px 12px 4px;
+    }
+    .day-pill {
+      background: var(--surface); border: 1px solid var(--stroke-strong);
+      border-radius: 999px; padding: 4px 10px; font: 700 11px var(--font);
+      white-space: nowrap;
+    }
+    .day-rule { flex: 1; height: 1px; background: var(--stroke-strong); }
+    .card {
+      padding: 10px 12px; display: flex; gap: 8px; align-items: flex-start; cursor: pointer;
+    }
+    .card + .card { border-top: 1px solid var(--stroke); }
+    .card .story { flex: 1; min-width: 0; }
+    .card .title { font-size: 14px; font-weight: 700; }
+    .card .amt { font-size: 15px; font-weight: 600; color: var(--neg); text-align: right; min-width: 72px; }
+    .pills { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+    .pill {
+      border: 1px solid var(--stroke-strong); border-radius: 999px;
+      padding: 2px 7px; font-size: 10px; font-weight: 500; color: var(--soft);
+    }
+    .pill.cb { background: var(--warn-wash); border-color: var(--warn-border); color: var(--warn-label); }
+    .notes { font-size: 11px; color: var(--muted); margin-top: 3px; }
+    .check {
+      width: 22px; height: 22px; border-radius: 999px; border: 1.5px solid var(--primary-border);
+      margin-top: 2px; flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+      color: #fff; font-size: 12px;
+    }
+    .check.on { background: var(--primary); border-color: var(--primary); }
+    .empty {
+      margin: 24px 12px; text-align: center; padding: 24px 16px;
+      border: 1.5px solid var(--stroke-strong); border-radius: 14px; background: var(--surface);
+    }
+    .empty h3 { font-size: 15px; font-weight: 700; margin: 8px 0 4px; }
+    .empty p { font-size: 12px; color: var(--muted); line-height: 1.4; }
+
+    .dock {
+      border-top: 1px solid var(--stroke); background: var(--elev); padding: 8px 12px 14px;
+    }
+    .rate-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+    .rate-chip {
+      border: 1px solid var(--primary-a40); background: transparent; color: var(--primary);
+      border-radius: 999px; padding: 6px 10px; font: 700 13px var(--font); cursor: pointer;
+    }
+    .rate-chip.on { background: var(--primary-a92); color: #fff; border-color: var(--primary); }
+    .foot { display: flex; gap: 8px; }
+    .btn {
+      flex: 1; height: var(--btn-h); border-radius: 14px; border: 1.5px solid var(--field);
+      background: var(--surface); font: 700 14px var(--font); cursor: pointer; color: var(--soft);
+    }
+    .btn.success { border-color: var(--success-border); color: var(--success-label); }
+    .btn.warning { border-color: var(--warning-border); color: var(--warning-label); }
+    .btn:disabled { opacity: 0.4; cursor: default; }
+
+    .backdrop {
+      position: absolute; inset: 0; background: var(--scrim);
+      display: flex; align-items: flex-end; justify-content: center; z-index: 20;
+      padding: 12px;
+    }
+    .backdrop.center { align-items: center; }
+    .fsheet {
+      width: 100%; max-height: 88%; background: var(--surface);
+      border-radius: 18px; border: 1.5px solid var(--stroke-strong);
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .fsheet h2 { font-size: 17px; font-weight: 700; padding: 16px 16px 8px; }
+    .fsheet-body { overflow-y: auto; padding: 0 16px 12px; }
+    .sec-lab {
+      font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase;
+      letter-spacing: 0.04em; margin: 12px 0 8px;
+    }
+    .wrap-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+    .fchip-box {
+      border: 1px solid var(--primary-a40); background: transparent; color: var(--primary);
+      border-radius: 999px; padding: 6px 10px; font: 600 13px var(--font); cursor: pointer;
+    }
+    .fchip-box.on { border: 2px solid var(--primary); background: var(--primary-a92); color: #fff; padding: 5px 9px; }
+    .fchip-box.amber { border-color: rgba(246,128,2,0.45); color: #f68002; }
+    .fchip-box.amber.on { background: #f68002; color: #fff; border-color: #f68002; }
+    .dialog {
+      width: 100%; background: var(--surface); border-radius: 18px;
+      border: 1.5px solid var(--dialog-accent); padding: 16px;
+    }
+    .dialog h3 { font-size: 20px; font-weight: 700; letter-spacing: -0.3px; }
+    .dialog .msg { margin-top: 8px; font-size: 15px; line-height: 22px; color: var(--soft); }
+    .details {
+      margin-top: 14px; border-radius: 14px; background: var(--surface-alt);
+      border: 1px solid var(--stroke-strong); padding: 4px 12px;
+    }
+    .drow {
+      display: flex; justify-content: space-between; gap: 12px;
+      padding: 8px 0; border-bottom: 1px solid var(--stroke); font-size: 13px;
+    }
+    .drow:last-child { border-bottom: 0; }
+    .drow .k { color: var(--muted); }
+    .drow .v { font-weight: 700; text-align: right; }
+    .footnote { margin-top: 10px; font-size: 12px; color: var(--muted); line-height: 1.4; }
+    .toast {
+      position: absolute; left: 24px; right: 24px; bottom: 72px; z-index: 25;
+      background: var(--hi); border: 1px solid var(--primary-border);
+      color: var(--text); font: 700 13px var(--font); padding: 10px 12px;
+      border-radius: 12px; text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <h1>Apply cashback % — Search page</h1>
+    <p class="lead">Throwaway mock. A <strong>%</strong> ring sits next to Hide archived on Cashback rates and opens a page that copies <strong>Search</strong>: filter, match, tick spends, apply a rate.</p>
+    <span class="badge">PROTOTYPE · do not ship</span>
+    <div class="lock">
+      <strong>Locked:</strong> header ring left of the eye · Search chrome · <b>Account-wise cashback rates = one account at a time</b> (HDFC chips 1% · 5%; SBI 1% · 2% · 3%) · tick matching spends · Apply.
+    </div>
+    <div class="howto">
+      <strong>Try this:</strong>
+      <ol>
+        <li>On Cashback rates, tap the <b>%</strong> ring (left of the eye).</li>
+        <li>Search opens with Expense · this month · No rate already on.</li>
+        <li>Tap the funnel → Account → <b>HDFC Millennia</b> (one card only) → Apply.</li>
+        <li>Chips are HDFC’s list (1% · 5%). Select all → <b>5%</b> → Apply → confirm.</li>
+        <li>Go back, open % again, pick <b>SBI Cashback</b> — chips become 1% · 2% · 3%.</li>
+      </ol>
+    </div>
+    <div class="state" id="statePanel"></div>
+  </div>
+  <div class="stage"><div class="phone" id="phone"></div></div>
+
+<script>
+const ACCOUNTS = [
+  { id: "hdfc", name: "HDFC Millennia" },
+  { id: "sbi", name: "SBI Cashback" },
+];
+const CATS = [
+  { id: "dining", icon: "🍽", name: "Dining" },
+  { id: "groc", icon: "🛒", name: "Groceries" },
+];
+const SUBS = {
+  swiggy: { name: "Swiggy" },
+  zomato: { name: "Zomato" },
+  none: { name: "No subcategory" },
+  bb: { name: "BigBasket" },
+};
+const RATES = [1, 2, 3, 4, 5];
+const RATES_BY_ACCOUNT = {
+  hdfc: [1, 5],
+  sbi: [1, 2, 3],
+};
+const WINDOW = { start: "2026-08-01", end: "2026-08-31", label: "1 Aug 2026 to 31 Aug 2026" };
+
+function bpOf(pct) { return Math.round(pct * 100); }
+function labelOf(bp) {
+  if (!bp) return "";
+  const n = bp / 100;
+  return (Number.isInteger(n) ? n : n.toFixed(2)) + "%";
+}
+function inr(minor) {
+  return "₹" + (minor / 100).toLocaleString("en-IN", { maximumFractionDigits: 0 });
+}
+function dateShort(iso) {
+  const [y, m, d] = iso.split("-").map(Number);
+  const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  return d + " " + months[m - 1] + " " + y;
+}
+
+function seedTxns() {
+  const rows = [];
+  let n = 1;
+  const add = (p) => {
+    rows.push({
+      id: "T-" + String(n).padStart(2, "0"),
+      type: "expense",
+      date: "2026-08-" + String(28 - ((n - 1) % 10)).padStart(2, "0"),
+      ...p,
+    });
+    n += 1;
+  };
+  [
+    ["swiggy", "Swiggy", 42800, "Lunch bowl", 500],
+    ["swiggy", "Swiggy", 61200, "Office order", 500],
+    ["swiggy", "Swiggy", 35500, null, 500],
+    ["zomato", "Zomato", 89000, "Dinner", 500],
+    ["zomato", "Zomato", 54000, null, 500],
+    ["none", null, 25000, "Cafe walk-in", 500],
+    ["none", "Cafe Madras", 18000, "Tea", 100],
+    ["none", null, 9000, null, 100],
+    ["swiggy", "Swiggy", 49900, "Late night", 0],
+    ["swiggy", "Swiggy", 27500, null, 0],
+    ["zomato", "Zomato", 110000, "Weekend", 0],
+    ["none", "Cafe Madras", 64000, "Breakfast", 0],
+    ["none", "Starbucks", 32000, null, 0],
+    ["none", null, 15000, "Bakery", 0],
+    ["swiggy", "Swiggy", 21000, "Snack", 0],
+    ["none", "Dominos", 72000, "Friday pizza", 0],
+  ].forEach(([sub, payee, amount, notes, bp]) =>
+    add({ accountId: "hdfc", categoryId: "dining", subcategoryId: sub, payee, amount, notes, cashbackPercentBp: bp })
+  );
+  for (let i = 0; i < 4; i++) {
+    add({ accountId: "sbi", categoryId: "dining", subcategoryId: "zomato", payee: "Zomato", amount: 40000 + i * 3000, notes: null, cashbackPercentBp: 100 });
+  }
+  add({ accountId: "sbi", categoryId: "dining", subcategoryId: "swiggy", payee: "Swiggy", amount: 33000, notes: null, cashbackPercentBp: 0 });
+  add({ accountId: "sbi", categoryId: "dining", subcategoryId: "none", payee: null, amount: 12000, notes: null, cashbackPercentBp: 0 });
+  add({ accountId: "sbi", categoryId: "dining", subcategoryId: "none", payee: "Cafe Madras", amount: 22000, notes: null, cashbackPercentBp: 0 });
+  for (let i = 0; i < 4; i++) {
+    add({ accountId: "hdfc", categoryId: "groc", subcategoryId: "bb", payee: "BigBasket", amount: 150000 + i * 8000, notes: null, cashbackPercentBp: 100 });
+  }
+  add({ accountId: "hdfc", categoryId: "groc", subcategoryId: "bb", payee: "BigBasket", amount: 88000, notes: "Weekly", cashbackPercentBp: 0 });
+  add({ accountId: "hdfc", categoryId: "groc", subcategoryId: "none", payee: null, amount: 45000, notes: "Kirana", cashbackPercentBp: 0 });
+  return rows;
+}
+
+function emptyFilters() {
+  return {
+    accountIds: [],
+    categoryIds: [],
+    cashback: "none",
+    timeFrame: true,
+    typeExpense: true,
+  };
+}
+
+function chosenAccountId() {
+  return ui.filters.accountIds.length === 1 ? ui.filters.accountIds[0] : null;
+}
+
+function chipsForAccount() {
+  const id = chosenAccountId();
+  return id ? (RATES_BY_ACCOUNT[id] || []) : [];
+}
+
+const ui = {
+  screen: "report",
+  hideArchived: false,
+  dim: "categories",
+  accountChip: null,
+  txns: seedTxns(),
+  query: "",
+  filters: emptyFilters(),
+  draft: null,
+  selected: {},
+  percent: 5,
+  confirm: false,
+  toast: null,
+  lastWrite: "None yet",
+};
+
+function catTitle(t) {
+  const cat = CATS.find((c) => c.id === t.categoryId);
+  const sub = SUBS[t.subcategoryId];
+  if (cat && t.subcategoryId !== "none") return cat.name + " : " + sub.name;
+  return cat ? cat.name : "Expense";
+}
+
+function matches(t) {
+  const f = ui.filters;
+  if (t.type !== "expense") return false;
+  if (f.typeExpense && t.type !== "expense") return false;
+  if (f.accountIds.length && !f.accountIds.includes(t.accountId)) return false;
+  if (f.categoryIds.length && !f.categoryIds.includes(t.categoryId)) return false;
+  if (f.timeFrame && (t.date < WINDOW.start || t.date > WINDOW.end)) return false;
+  if (f.cashback === "none" && t.cashbackPercentBp > 0) return false;
+  if (f.cashback === "any" && t.cashbackPercentBp <= 0) return false;
+  if (typeof f.cashback === "number" && t.cashbackPercentBp !== bpOf(f.cashback)) return false;
+  const q = ui.query.trim().toLowerCase();
+  if (q) {
+    const blob = (t.notes || "") + " " + t.id + " " + (t.payee || "") + " " + catTitle(t);
+    if (!blob.toLowerCase().includes(q)) return false;
+  }
+  return true;
+}
+
+function results() { return ui.txns.filter(matches); }
+
+function activeChips() {
+  const chips = [];
+  if (ui.filters.typeExpense) chips.push({ key: "type", label: "Expense" });
+  if (ui.filters.timeFrame) chips.push({ key: "time", label: WINDOW.label });
+  if (ui.filters.cashback === "none") chips.push({ key: "cb", label: "No cashback %" });
+  if (ui.filters.cashback === "any") chips.push({ key: "cb", label: "Has a cashback %" });
+  if (typeof ui.filters.cashback === "number") chips.push({ key: "cb", label: ui.filters.cashback + "% CB" });
+  ui.filters.accountIds.forEach((id) => {
+    const a = ACCOUNTS.find((x) => x.id === id);
+    if (a) chips.push({ key: "acc:" + id, label: a.name });
+  });
+  ui.filters.categoryIds.forEach((id) => {
+    const c = CATS.find((c) => c.id === id);
+    if (c) chips.push({ key: "cat:" + id, label: c.icon + "  " + c.name, emoji: c.icon });
+  });
+  return chips;
+}
+
+function filterBadge() {
+  let n = 0;
+  if (ui.filters.typeExpense) n += 1;
+  if (ui.filters.timeFrame) n += 1;
+  if (ui.filters.cashback !== null) n += 1;
+  if (ui.filters.accountIds.length) n += 1;
+  if (ui.filters.categoryIds.length) n += 1;
+  return n;
+}
+
+function rowCounts(catId, accountId) {
+  const rows = ui.txns.filter((t) => t.categoryId === catId && t.accountId === accountId);
+  const by = new Map();
+  let rated = 0;
+  for (const t of rows) {
+    if (t.cashbackPercentBp <= 0) continue;
+    rated += 1;
+    by.set(t.cashbackPercentBp, (by.get(t.cashbackPercentBp) || 0) + 1);
+  }
+  const rates = [...by.entries()].sort((a, b) => b[0] - a[0]).map(([percentBp, n]) => ({ percentBp, n }));
+  return { total: rows.length, rated, rates };
+}
+
+function removeChip(key) {
+  if (key === "type") ui.filters.typeExpense = false;
+  else if (key === "time") ui.filters.timeFrame = false;
+  else if (key === "cb") ui.filters.cashback = null;
+  else if (key.startsWith("acc:")) {
+    const id = key.slice(4);
+    ui.filters.accountIds = ui.filters.accountIds.filter((x) => x !== id);
+  } else if (key.startsWith("cat:")) {
+    const id = key.slice(4);
+    ui.filters.categoryIds = ui.filters.categoryIds.filter((x) => x !== id);
+  }
+  pruneSelection();
+}
+
+function pruneSelection() {
+  const ids = new Set(results().map((t) => t.id));
+  Object.keys(ui.selected).forEach((id) => {
+    if (!ids.has(id)) delete ui.selected[id];
+  });
+}
+
+function openSearch() {
+  ui.screen = "search";
+  ui.filters = emptyFilters();
+  ui.query = "";
+  ui.selected = {};
+  ui.percent = 5;
+  ui.draft = null;
+  ui.confirm = false;
+  results().forEach((t) => { ui.selected[t.id] = false; });
+}
+
+function selectedIds() {
+  return results().filter((t) => ui.selected[t.id]).map((t) => t.id);
+}
+
+function applyRates() {
+  const ids = new Set(selectedIds());
+  const bp = bpOf(ui.percent);
+  ui.txns = ui.txns.map((t) => ids.has(t.id) ? { ...t, cashbackPercentBp: bp } : t);
+  ui.lastWrite = "Set " + ui.percent + "% on " + ids.size + " spend" + (ids.size === 1 ? "" : "s");
+  ui.confirm = false;
+  ui.toast = ui.lastWrite;
+  ui.screen = "report";
+  setTimeout(() => { ui.toast = null; render(); }, 1800);
+}
+
+function renderState() {
+  const dining = rowCounts("dining", "hdfc");
+  const gaps = ui.txns.filter((t) => t.accountId === "hdfc" && t.categoryId === "dining" && t.cashbackPercentBp === 0).length;
+  document.getElementById("statePanel").innerHTML =
+    "<b>Live state</b> · Dining × HDFC: <b>" + dining.rated + " of " + dining.total +
+    "</b> have a % · gaps <b>" + gaps + "</b> · last write: <b>" + ui.lastWrite + "</b>";
+}
+
+function renderMatrix() {
+  const cols = ACCOUNTS;
+  const catRows = CATS.map((cat) => {
+    const cells = cols.map((a) => rowCounts(cat.id, a.id));
+    const rated = cells.reduce((s, c) => s + c.rated, 0);
+    const total = cells.reduce((s, c) => s + c.total, 0);
+    return { cat, cells, rated, total };
+  }).filter((r) => r.total > 0);
+  const head = "<tr><th class='lbl'>Category</th>" + cols.map((a) => "<th class='col'>" + a.name + "</th>").join("") + "</tr>";
+  const body = catRows.map((row, i) => {
+    const zebra = i % 2 === 1 ? " zebra" : "";
+    const cells = row.cells.map((c) => {
+      const stack = c.rates.length
+        ? "<div class='rates'>" + c.rates.map((r) =>
+            "<div><span class='pct'>" + labelOf(r.percentBp) + "</span> <span class='cnt'>×" + r.n + "</span></div>"
+          ).join("") + "</div>"
+        : "<span class='dash'>—</span>";
+      return "<td class='cell'>" + stack + "</td>";
+    }).join("");
+    return "<tr class='" + zebra + "'><td class='lbl'><div class='cat-name'>" + row.cat.icon + " " + row.cat.name +
+      "</div><div class='cat-meta'>" + row.rated + " of " + row.total + "</div></td>" + cells + "</tr>";
+  }).join("");
+  return "<div class='shell'><div class='toolbar'><span class='dot'></span>" +
+    "<span class='toolbar-meta'>" + catRows.length + " categories · " + cols.length + " accounts</span></div>" +
+    "<div style='overflow-x:auto'><table class='mx'><thead>" + head + "</thead><tbody>" + body + "</tbody></table></div></div>";
+}
+
+function renderReport() {
+  return "<div class='status'><span>2:12</span><span>LTE</span></div>" +
+    "<div class='stack-h'><button type='button' class='ring' id='goHub'>‹</button>" +
+    "<div class='title'>Cashback rates</div>" +
+    "<div class='header-actions'>" +
+    "<button type='button' class='ring' id='openApply' title='Apply cashback %' aria-label='Apply cashback rate'>%</button>" +
+    "<button type='button' class='ring" + (ui.hideArchived ? " warn" : "") + "' id='togHide' aria-label='Hide archived accounts'>" +
+    (ui.hideArchived ? "◑" : "◔") + "</button></div></div>" +
+    "<div class='chrome'><div class='period'><button type='button'>‹</button>" +
+    "<div class='mid'>Aug 2026</div><button type='button'>›</button></div>" +
+    "<div class='chip-row'><button type='button' class='scope-chip'>All accounts ▾</button>" +
+    "<button type='button' class='fchip on'>Categories</button>" +
+    "<button type='button' class='fchip'>Payees</button></div></div>" +
+    "<div class='scroll'><div class='sec-title'>Cashback rates</div>" +
+    "<p class='sec-sub'>1 Aug 2026 to 31 Aug 2026 · % used · Accounts as columns · tap a % or a name for transactions</p>" +
+    renderMatrix() + "</div>" +
+    "<div class='tabs'><span class='tab'>Home</span><span class='tab'>Txns</span><span class='tab'>Budget</span>" +
+    "<span class='tab on'>Analysis</span><span class='tab'>Cards</span><span class='tab'>Settings</span></div>" +
+    (ui.toast ? "<div class='toast'>" + ui.toast + "</div>" : "");
+}
+
+function ledgerCard(t) {
+  const on = !!ui.selected[t.id];
+  const pills = [];
+  if (t.payee) pills.push("<span class='pill'>" + t.payee + "</span>");
+  if (t.cashbackPercentBp > 0) pills.push("<span class='pill cb'>" + labelOf(t.cashbackPercentBp) + " CB</span>");
+  return "<div class='card' data-txn='" + t.id + "'>" +
+    "<span class='check" + (on ? " on" : "") + "'>" + (on ? "✓" : "") + "</span>" +
+    "<div class='story'><div class='title'>" + catTitle(t) + "</div>" +
+    "<div class='pills'>" + pills.join("") + "</div>" +
+    (t.notes ? "<div class='notes'>" + t.notes + "</div>" : "") +
+    "<div class='notes'>" + dateShort(t.date) + " · " + t.id + "</div></div>" +
+    "<div class='amt'>" + inr(t.amount) + "</div></div>";
+}
+
+function renderSearch() {
+  const rows = results();
+  const nSel = selectedIds().length;
+  const accountId = chosenAccountId();
+  const rateChips = chipsForAccount();
+  const needAccount = !accountId;
+  const chips = activeChips();
+  const badge = filterBadge();
+  const byDay = new Map();
+  rows.forEach((t) => {
+    if (!byDay.has(t.date)) byDay.set(t.date, []);
+    byDay.get(t.date).push(t);
+  });
+  const days = [...byDay.keys()].sort((a, b) => b.localeCompare(a));
+  const list = rows.length === 0
+    ? "<div class='empty'><div style='font-size:28px'>⌕</div><h3>No matches</h3><p>Try different notes, T-id, or clear filters.</p></div>"
+    : days.map((iso) =>
+        "<div class='day'><span class='day-pill'>" + dateShort(iso) + "</span><span class='day-rule'></span></div>" +
+        byDay.get(iso).map(ledgerCard).join("")
+      ).join("");
+  const chipRow = chips.length
+    ? "<div class='active-row'>" + chips.map((c) =>
+        "<div class='achip'>" + (c.emoji ? c.emoji + " " : "") + c.label +
+        "<button type='button' data-x='" + c.key + "' aria-label='Remove'>×</button></div>"
+      ).join("") + "</div>"
+    : "";
+  const countLabel = rows.length + (chips.length || ui.query.trim() ? " matches" : " transactions");
+  const filterOverlay = ui.draft ? renderFilterSheet() : "";
+  const confirm = ui.confirm ? renderConfirm(nSel) : "";
+
+  return "<div class='status'><span>2:12</span><span>LTE</span></div>" +
+    "<div class='search-h'><button type='button' class='ring' id='searchBack'>‹</button>" +
+    "<div class='search-well'><span style='color:var(--muted)'>⌕</span>" +
+    "<input id='q' placeholder='Notes or T-id' value='" + ui.query.replace(/'/g, "") + "' />" +
+    (ui.query ? "<button type='button' id='clearQ' style='border:0;background:none;color:var(--muted);cursor:pointer'>✕</button>" : "") +
+    "</div>" +
+    "<button type='button' class='ring' id='openFilters' aria-label='Open filters'>" +
+    "☰" + (badge ? "<span class='ring-badge'>" + badge + "</span>" : "") + "</button></div>" +
+    "<div class='count'>" + countLabel + "</div>" +
+    chipRow +
+    "<div class='sel-bar'><span>" + nSel + " selected</span>" +
+    "<button type='button' id='selAll'>" + (rows.length && nSel === rows.length ? "Clear all" : "Select all") + "</button></div>" +
+    (needAccount
+      ? "<p class='count' style='color:var(--primary)'>Pick one account in Filters — each card has its own cashback % list.</p>"
+      : "") +
+    "<div class='list'>" + list + "</div>" +
+    "<div class='dock'><div class='rate-row'>" +
+    (needAccount
+      ? "<span style='font:500 12px var(--font);color:var(--muted)'>Rate chips appear after you pick an account.</span>"
+      : rateChips.map((p) =>
+          "<button type='button' class='rate-chip" + (ui.percent === p ? " on" : "") + "' data-pct='" + p + "'>" + p + "%</button>"
+        ).join("")) +
+    "</div>" +
+    "<div class='foot'><button type='button' class='btn warning' id='searchCancel'>Cancel</button>" +
+    "<button type='button' class='btn success' id='searchApply'" + (nSel && accountId ? "" : " disabled") + ">Apply" +
+    (nSel && accountId ? " " + ui.percent + "% · " + nSel : "") + "</button></div></div>" +
+    filterOverlay + confirm;
+}
+
+function renderFilterSheet() {
+  const d = ui.draft;
+  const chip = (on, label, extra) =>
+    "<button type='button' class='fchip-box" + (on ? " on" : "") + (extra ? " " + extra : "") + "'>" + label + "</button>";
+  const acc = ACCOUNTS.map((a) =>
+    "<button type='button' class='fchip-box" + (d.accountIds.includes(a.id) ? " on" : "") + "' data-acc='" + a.id + "'>" + a.name + "</button>"
+  ).join("");
+  const cats = CATS.map((c) =>
+    "<button type='button' class='fchip-box" + (d.categoryIds.includes(c.id) ? " on" : "") + "' data-cat='" + c.id + "'>" + c.icon + "  " + c.name + "</button>"
+  ).join("");
+  const cb = [
+    ["none", "No cashback %"],
+    ["any", "Has a cashback %"],
+    [1, "1%"],
+    [5, "5%"],
+  ].map(([k, lab]) =>
+    "<button type='button' class='fchip-box" + (d.cashback === k ? " on" : "") + "' data-cb='" + k + "'>" + lab + "</button>"
+  ).join("");
+  return "<div class='backdrop' id='filterBack'><div class='fsheet' onclick='event.stopPropagation()'>" +
+    "<h2>Filters</h2><div class='fsheet-body'>" +
+    "<div class='sec-lab'>Type</div><div class='wrap-chips'>" +
+    "<button type='button' class='fchip-box" + (d.typeExpense ? " on" : "") + "' id='togType'>↓ Expense</button></div>" +
+    "<div class='sec-lab'>Time frame</div><div class='wrap-chips'>" +
+    "<button type='button' class='fchip-box" + (d.timeFrame ? " on" : "") + "' id='togTime'>" + WINDOW.label + "</button></div>" +
+    "<div class='sec-lab'>Cashback %</div><div class='wrap-chips'>" + cb + "</div>" +
+    "<div class='sec-lab'>Account · pick one (each card has its own rates)</div><div class='wrap-chips'>" + acc + "</div>" +
+    "<div class='sec-lab'>Category</div><div class='wrap-chips'>" + cats + "</div>" +
+    "</div><div class='foot' style='padding:10px 16px 14px'><button type='button' class='btn warning' id='filterCancel'>Cancel</button>" +
+    "<button type='button' class='btn success' id='filterApply'>Apply</button></div></div></div>";
+}
+
+function renderConfirm(nSel) {
+  const accs = ui.filters.accountIds.map((id) => ACCOUNTS.find((a) => a.id === id).name);
+  const scope = accs.length ? accs.join(", ") : "Matching spends";
+  const rated = selectedIds().filter((id) => {
+    const t = ui.txns.find((x) => x.id === id);
+    return t && t.cashbackPercentBp > 0 && t.cashbackPercentBp !== bpOf(ui.percent);
+  }).length;
+  return "<div class='backdrop center' id='dlgBack'><div class='dialog' onclick='event.stopPropagation()'>" +
+    "<h3>Apply " + ui.percent + "% cashback?</h3>" +
+    "<p class='msg'>This writes the rate onto each selected spend — the same Cashback % field as Edit.</p>" +
+    "<div class='details'>" +
+    "<div class='drow'><span class='k'>Rate</span><span class='v'>" + ui.percent + "%</span></div>" +
+    "<div class='drow'><span class='k'>Spends</span><span class='v'>" + nSel + "</span></div>" +
+    "<div class='drow'><span class='k'>Scope</span><span class='v'>" + scope + "</span></div></div>" +
+    "<p class='footnote'>" + (rated ? rated + " of these already have a different %. Those will change." : "Earn ₹ on the Cashback report updates from these rates.") + "</p>" +
+    "<div class='foot' style='padding-top:12px'><button type='button' class='btn warning' id='dlgCancel'>Cancel</button>" +
+    "<button type='button' class='btn success' id='dlgOk'>Apply</button></div></div></div>";
+}
+
+function bind() {
+  const $ = (id) => document.getElementById(id);
+  if ($("openApply")) $("openApply").onclick = () => { openSearch(); render(); };
+  if ($("togHide")) $("togHide").onclick = () => { ui.hideArchived = !ui.hideArchived; render(); };
+  if ($("searchBack") || $("searchCancel")) {
+    const back = () => { ui.screen = "report"; ui.draft = null; ui.confirm = false; render(); };
+    if ($("searchBack")) $("searchBack").onclick = back;
+    if ($("searchCancel")) $("searchCancel").onclick = back;
+  }
+  if ($("openFilters")) $("openFilters").onclick = () => { ui.draft = { ...ui.filters, accountIds: [...ui.filters.accountIds], categoryIds: [...ui.filters.categoryIds] }; render(); };
+  if ($("filterBack") || $("filterCancel")) {
+    const close = () => { ui.draft = null; render(); };
+    if ($("filterBack")) $("filterBack").onclick = close;
+    if ($("filterCancel")) $("filterCancel").onclick = (e) => { e.stopPropagation(); close(); };
+  }
+  if ($("filterApply")) $("filterApply").onclick = (e) => {
+    e.stopPropagation();
+    ui.filters = ui.draft;
+    ui.draft = null;
+    const rates = chipsForAccount();
+    if (rates.length && !rates.includes(ui.percent)) ui.percent = rates[0];
+    pruneSelection();
+    render();
+  };
+  if ($("togType")) $("togType").onclick = (e) => { e.stopPropagation(); ui.draft.typeExpense = !ui.draft.typeExpense; render(); };
+  if ($("togTime")) $("togTime").onclick = (e) => { e.stopPropagation(); ui.draft.timeFrame = !ui.draft.timeFrame; render(); };
+  document.querySelectorAll("[data-acc]").forEach((el) => {
+    el.onclick = (e) => {
+      e.stopPropagation();
+      const id = el.getAttribute("data-acc");
+      ui.draft.accountIds = ui.draft.accountIds[0] === id ? [] : [id];
+      render();
+    };
+  });
+  document.querySelectorAll("[data-cat]").forEach((el) => {
+    el.onclick = (e) => {
+      e.stopPropagation();
+      const id = el.getAttribute("data-cat");
+      const set = new Set(ui.draft.categoryIds);
+      if (set.has(id)) set.delete(id); else set.add(id);
+      ui.draft.categoryIds = [...set];
+      render();
+    };
+  });
+  document.querySelectorAll("[data-cb]").forEach((el) => {
+    el.onclick = (e) => {
+      e.stopPropagation();
+      let v = el.getAttribute("data-cb");
+      if (v === "1" || v === "5") v = Number(v);
+      ui.draft.cashback = ui.draft.cashback === v ? null : v;
+      render();
+    };
+  });
+  if ($("q")) {
+    const inp = $("q");
+    inp.oninput = () => { ui.query = inp.value; pruneSelection(); renderKeepFocus(); };
+  }
+  if ($("clearQ")) $("clearQ").onclick = () => { ui.query = ""; pruneSelection(); render(); };
+  document.querySelectorAll("[data-x]").forEach((el) => {
+    el.onclick = () => { removeChip(el.getAttribute("data-x")); render(); };
+  });
+  if ($("selAll")) $("selAll").onclick = () => {
+    const rows = results();
+    const allOn = rows.length && rows.every((t) => ui.selected[t.id]);
+    rows.forEach((t) => { ui.selected[t.id] = !allOn; });
+    render();
+  };
+  document.querySelectorAll(".card[data-txn]").forEach((el) => {
+    el.onclick = () => {
+      const id = el.getAttribute("data-txn");
+      ui.selected[id] = !ui.selected[id];
+      render();
+    };
+  });
+  document.querySelectorAll(".rate-chip[data-pct]").forEach((el) => {
+    el.onclick = () => { ui.percent = Number(el.getAttribute("data-pct")); render(); };
+  });
+  if ($("searchApply")) $("searchApply").onclick = () => { if (selectedIds().length) { ui.confirm = true; render(); } };
+  if ($("dlgBack") || $("dlgCancel")) {
+    const close = () => { ui.confirm = false; render(); };
+    if ($("dlgBack")) $("dlgBack").onclick = close;
+    if ($("dlgCancel")) $("dlgCancel").onclick = (e) => { e.stopPropagation(); close(); };
+  }
+  if ($("dlgOk")) $("dlgOk").onclick = (e) => { e.stopPropagation(); applyRates(); render(); };
+}
+
+let keepQueryFocus = false;
+function renderKeepFocus() {
+  keepQueryFocus = true;
+  const pos = document.getElementById("q") ? document.getElementById("q").selectionStart : null;
+  render();
+  const q = document.getElementById("q");
+  if (q && keepQueryFocus) {
+    q.focus();
+    if (pos != null) q.setSelectionRange(pos, pos);
+  }
+  keepQueryFocus = false;
+}
+
+function render() {
+  renderState();
+  document.getElementById("phone").innerHTML = ui.screen === "search" ? renderSearch() : renderReport();
+  bind();
+}
+
+render();
+</script>
+</body>
+</html>

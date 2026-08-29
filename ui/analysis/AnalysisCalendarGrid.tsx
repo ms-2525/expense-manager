@@ -324,7 +324,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 2,
   },
   dayNumWrapToday: {
-    backgroundColor: colors.primary,
+    backgroundColor: colors.primaryInk,
   },
   dayNum: {
     fontFamily: fonts.bold,

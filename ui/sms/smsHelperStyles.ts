@@ -77,7 +77,7 @@ export const smsHelperText = StyleSheet.create({
     fontFamily: fonts.bold,
     fontSize: fontSize.md,
     letterSpacing: -0.1,
-    color: colors.primary,
+    color: colors.primaryInk,
     includeFontPadding: false,
     textAlign: 'center',
   },

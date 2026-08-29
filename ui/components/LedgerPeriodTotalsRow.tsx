@@ -733,7 +733,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bold,
   },
   typeCountTransfer: {
-    color: colors.primary,
+    color: colors.primaryInk,
     fontFamily: fonts.bold,
   },
   typeCountTotal: {

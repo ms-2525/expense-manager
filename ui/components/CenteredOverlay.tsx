@@ -1,14 +1,24 @@
 /**
  * Full-screen dimmed modal shell: backdrop + card centered in free space.
  *
- * Motion: Reanimated entering/exiting (Modal animationType="none").
- * Shared-value timing did not paint inside Modal on Android — layout animations do.
+ * Motion: shared-value timing (Modal animationType="none"). Layout `entering`
+ * started its clock in the same commit as a heavy body (40 ledger rows) and
+ * finished while Yoga was still measuring — pause, then snap. Start the
+ * rise after Modal `onShow` *and* the card's first `onLayout`.
  *
  * - `motionVariant="sheet"` (default): pickers, editors — tool overlay
  * - `motionVariant="dialog"`: delete confirms, notices — fade only
  */
 
-import { type ReactNode, useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import {
+  type ReactNode,
+  type Ref,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   Keyboard,
   Modal,
@@ -21,19 +31,30 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import Animated from 'react-native-reanimated';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppPressable } from '@/ui/components/AppPressable';
 
 import { overlayScrollMaxHeight } from '@/ui/components/overlayScrollMaxHeight';
 import {
   imeHeightOpen,
-  sheetImeHideFallbackMs,
+  overlayIgnoresImeResize,
+  overlayShouldStartEnterMotion,
+  overlayWaitsForNativeShow,
+  OVERLAY_IME_RESIZE_LOCK_MS,
+  OVERLAY_NATIVE_SHOW_FALLBACK_MS,
   sheetLayoutReadyOnOpen,
   sheetOverlayChromeVisible,
 } from '@/ui/components/overlaySheetReady';
 import {
-  overlayMotionPresets,
+  motionDistance,
+  motionDuration,
+  motionEasing,
+  overlayExitDuration,
   useOverlayMount,
   type OverlayMotionVariant,
 } from '@/ui/motion';
@@ -66,6 +87,11 @@ export type CenteredOverlayProps = {
    * full-screen backdrop dismiss layer or scroll gesture arena.
    */
   footer?: ReactNode;
+  /**
+   * Body ScrollView ref — Search Filters jump-to-section.
+   * Do not invent a second overlay scroller.
+   */
+  scrollRef?: Ref<ScrollView>;
   /** When false, backdrop taps do not dismiss (e.g. busy dialogs). */
   dismissOnBackdrop?: boolean;
   /**
@@ -85,31 +111,53 @@ export function CenteredOverlay({
   footer,
   dismissOnBackdrop = true,
   motionVariant = 'sheet',
+  scrollRef,
 }: CenteredOverlayProps) {
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   /**
-   * Sheet chrome waits for the IME to drop so backdrop + card enter together.
-   * Must be decided **before** the first committed paint: a useEffect flip
-   * (ready → not ready → ready) mounts a heavy sheet, tears it down, then
-   * remounts it — that is the 2–3s / missing-animation path on Expo dev.
+   * Do not wait on stale Keyboard.metrics() — Search Filters dismissed
+   * already; holding chrome was the blank-then-snap path.
    */
   const [sheetLayoutReady, setSheetLayoutReady] = useState(true);
+  const waitForNativeShow = overlayWaitsForNativeShow(
+    Platform.OS,
+    process.env.NODE_ENV,
+  );
+  const [nativeWindowShown, setNativeWindowShown] = useState(
+    () => !waitForNativeShow,
+  );
   const [openVisible, setOpenVisible] = useState(visible);
-  const { mounted, showContent } = useOverlayMount(visible);
-  const motion = overlayMotionPresets(motionVariant);
+  const enterStartedAtRef = useRef<number | null>(null);
+  const enterProgress = useSharedValue(waitForNativeShow ? 0 : 1);
+  const { mounted } = useOverlayMount(visible);
+  const travelPx = motionVariant === 'sheet' ? motionDistance.card : 0;
+  const travelSv = useSharedValue(travelPx);
+  const enterDurationMs =
+    motionVariant === 'sheet' ? motionDuration.sheet : motionDuration.fade;
+
+  const backdropMotionStyle = useAnimatedStyle(() => ({
+    opacity: enterProgress.value,
+  }));
+  const cardMotionStyle = useAnimatedStyle(() => ({
+    opacity: enterProgress.value,
+    transform: [{ translateY: (1 - enterProgress.value) * travelSv.value }],
+  }));
 
   if (visible !== openVisible) {
     setOpenVisible(visible);
-    if (visible && motionVariant === 'sheet') {
-      setKeyboardHeight(0);
+    setKeyboardHeight(0);
+    if (visible) {
       setSheetLayoutReady(
         sheetLayoutReadyOnOpen(motionVariant, Keyboard.metrics()?.height),
       );
+      setNativeWindowShown(!waitForNativeShow);
+      enterProgress.value = waitForNativeShow ? 0 : 1;
+      enterStartedAtRef.current = waitForNativeShow ? null : Date.now();
     } else {
-      setKeyboardHeight(0);
       setSheetLayoutReady(true);
+      // Keep nativeWindowShown so chrome stays mounted for the reverse rise.
     }
   }
 
@@ -118,8 +166,25 @@ export function CenteredOverlay({
     Keyboard.dismiss();
   }, [visible, motionVariant]);
 
+  useLayoutEffect(() => {
+    if (visible || !mounted) return;
+    enterProgress.value = withTiming(0, {
+      duration: overlayExitDuration,
+      easing: motionEasing.exit,
+    });
+  }, [visible, mounted, enterProgress]);
+
+  useEffect(() => {
+    if (!visible || !waitForNativeShow || nativeWindowShown) return;
+    const fallback = setTimeout(() => {
+      setNativeWindowShown(true);
+    }, OVERLAY_NATIVE_SHOW_FALLBACK_MS);
+    return () => clearTimeout(fallback);
+  }, [visible, waitForNativeShow, nativeWindowShown]);
+
   useEffect(() => {
     if (!visible) {
+      enterStartedAtRef.current = null;
       return;
     }
 
@@ -128,38 +193,30 @@ export function CenteredOverlay({
     const hideEvent =
       Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
 
-    const markSheetReady = () => {
-      setSheetLayoutReady(true);
-      setKeyboardHeight(0);
-    };
-
-    const imeWasOpen =
-      motionVariant === 'sheet' && imeHeightOpen(Keyboard.metrics()?.height);
-    const fallbackMs = sheetImeHideFallbackMs(imeWasOpen);
-    const readyFallback =
-      fallbackMs != null
-        ? setTimeout(() => {
-            markSheetReady();
-          }, fallbackMs)
-        : null;
-
-    const onShow = Keyboard.addListener(showEvent, (e) => {
+    const onImeShow = Keyboard.addListener(showEvent, (e) => {
       const h = e.endCoordinates?.height;
-      if (imeHeightOpen(h)) {
-        setKeyboardHeight(h);
+      if (!imeHeightOpen(h)) return;
+      if (
+        overlayIgnoresImeResize(
+          enterStartedAtRef.current,
+          Date.now(),
+          OVERLAY_IME_RESIZE_LOCK_MS,
+        )
+      ) {
+        return;
       }
+      setKeyboardHeight(h);
     });
-    const onHide = Keyboard.addListener(hideEvent, () => {
+    const onImeHide = Keyboard.addListener(hideEvent, () => {
       setKeyboardHeight(0);
       if (motionVariant === 'sheet') {
-        markSheetReady();
+        setSheetLayoutReady(true);
       }
     });
 
     return () => {
-      if (readyFallback != null) clearTimeout(readyFallback);
-      onShow.remove();
-      onHide.remove();
+      onImeShow.remove();
+      onImeHide.remove();
     };
   }, [visible, motionVariant]);
 
@@ -177,10 +234,37 @@ export function CenteredOverlay({
   const scrollMaxHeight = overlayScrollMaxHeight(maxCardHeight, hasFooter);
 
   const showChrome = sheetOverlayChromeVisible(
-    showContent,
+    mounted,
     motionVariant,
     sheetLayoutReady,
+    nativeWindowShown,
   );
+
+  const startEnterMotion = () => {
+    if (!visible) return;
+    if (
+      !overlayShouldStartEnterMotion({
+        nativeWindowShown: true,
+        cardLaidOut: true,
+        alreadyStarted: enterStartedAtRef.current != null,
+      })
+    ) {
+      return;
+    }
+    enterStartedAtRef.current = Date.now();
+    enterProgress.value = withTiming(1, {
+      duration: enterDurationMs,
+      easing: motionEasing.enter,
+    });
+  };
+
+  useEffect(() => {
+    if (!visible || !showChrome || !waitForNativeShow) return;
+    const fallback = setTimeout(() => {
+      startEnterMotion();
+    }, OVERLAY_NATIVE_SHOW_FALLBACK_MS);
+    return () => clearTimeout(fallback);
+  }, [showChrome, waitForNativeShow, visible, enterDurationMs, enterProgress]);
 
   if (!mounted) {
     return null;
@@ -193,6 +277,9 @@ export function CenteredOverlay({
         transparent
         animationType="none"
         statusBarTranslucent
+        onShow={() => {
+          setNativeWindowShown(true);
+        }}
         onRequestClose={onDismiss}
       >
         {/*
@@ -216,9 +303,11 @@ export function CenteredOverlay({
             {showChrome ? (
               <>
                 <Animated.View
-                  style={[styles.backdrop, StyleSheet.absoluteFill]}
-                  entering={motion.backdropEntering}
-                  exiting={motion.backdropExiting}
+                  style={[
+                    styles.backdrop,
+                    StyleSheet.absoluteFill,
+                    backdropMotionStyle,
+                  ]}
                   pointerEvents="none"
                 />
                 {/*
@@ -234,15 +323,16 @@ export function CenteredOverlay({
                   accessibilityLabel="Dismiss"
                 />
                 <Animated.View
+                  collapsable={false}
                   style={[
                     styles.frame,
+                    cardMotionStyle,
                     {
                       maxHeight: maxCardHeight,
                       paddingHorizontal: edgePaddingHorizontal,
                     },
                   ]}
-                  entering={motion.contentEntering}
-                  exiting={motion.contentExiting}
+                  onLayout={startEnterMotion}
                   pointerEvents="box-none"
                 >
                   <View
@@ -266,6 +356,7 @@ export function CenteredOverlay({
                       ]}
                     >
                       <ScrollView
+                        ref={scrollRef}
                         bounces={false}
                         nestedScrollEnabled
                         removeClippedSubviews={false}

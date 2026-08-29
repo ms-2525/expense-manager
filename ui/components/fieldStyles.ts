@@ -122,7 +122,7 @@ export const fieldStyles = StyleSheet.create({
     marginRight: space[8],
   },
   adornmentAccent: {
-    color: colors.primary,
+    color: colors.primaryInk,
   },
   /**
    * Live billing-cycle / grace example under the field
@@ -133,7 +133,7 @@ export const fieldStyles = StyleSheet.create({
     marginBottom: space[14],
     fontFamily: fonts.medium,
     fontSize: fontSize.sm,
-    color: colors.primary,
+    color: colors.primaryInk,
   },
   /** Search box inside SelectField / tag picker sheets. */
   sheetSearch: {

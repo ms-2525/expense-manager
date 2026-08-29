@@ -161,7 +161,7 @@ const styles = StyleSheet.create({
     padding: space[16],
   },
   cardSelected: {
-    borderColor: colors.primary,
+    borderColor: colors.primaryInk,
     backgroundColor: colors.surface,
   },
   cardIdle: {

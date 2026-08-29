@@ -310,7 +310,7 @@ const styles = StyleSheet.create({
     lineHeight: 14,
   },
   scopePillTextGlobal: {
-    color: colors.primary,
+    color: colors.primaryInk,
   },
   scopePillTextAccountWise: {
     color: colors.accentOrange,

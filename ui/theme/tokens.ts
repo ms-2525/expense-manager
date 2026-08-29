@@ -5,7 +5,7 @@
  * Use these in StyleSheets instead of raw magic numbers for color,
  * type, weight, spacing, and radius.
  *
- * Everyday blue and money polarity: one hex each, then role aliases + rgba
+ * Action blue is two roles (fill vs on-navy ink), then role aliases + rgba
  * ladders in this file. Do not add a colour library.
  */
 
@@ -24,7 +24,8 @@ export function rgbaFromHex(
   return `rgba(${r}, ${g}, ${b}, ${alpha.toFixed(fractionDigits)})`;
 }
 
-const PRIMARY = '#1c6cff';
+const PRIMARY = '#1d4ed8';
+const PRIMARY_INK = '#6bb6ff';
 const MONEY_POSITIVE = '#3dde7a';
 const MONEY_NEGATIVE = '#ff7a8a';
 const TEXT_MUTED = '#7f8ba4';
@@ -38,12 +39,16 @@ export const colors = {
   surfaceAlt: '#081b36',
   surfaceHighlight: '#0f2a52',
   /**
-   * Official action blue — CTA fill, links, AND glow/ring accents.
-   * Do not reintroduce a lighter second blue on everyday chrome
-   * (audit #20), including Analysis chips.
+   * Action fill — solid account pills, selected FilterChip, Home tab face.
+   * On-navy labels, outline chips, and Button text use `primaryInk`.
    */
   primary: PRIMARY,
-  primaryGlow: rgbaFromHex(PRIMARY, 0.35),
+  /**
+   * Action ink — labels, icons, dashed buttons, Analysis idle chips on navy.
+   * Ice so small type stays readable; do not use as a solid chip fill.
+   */
+  primaryInk: PRIMARY_INK,
+  primaryGlow: rgbaFromHex(PRIMARY_INK, 0.35),
   textPrimary: '#f0f4fa',
   textSoft: '#c5d0e0',
   textMuted: TEXT_MUTED,
@@ -70,14 +75,14 @@ export const colors = {
   fieldBorder: 'rgba(255, 255, 255, 0.26)',
   dangerSoft: rgbaFromHex(MONEY_NEGATIVE, 0.12),
   successSoft: rgbaFromHex(MONEY_POSITIVE, 0.12),
-  primarySoft: rgbaFromHex(PRIMARY, 0.18),
+  primarySoft: rgbaFromHex(PRIMARY_INK, 0.18),
   /**
    * Semantic action hues. `Button` chips (and FormFooter, which is three
    * Buttons) use Border + Label on `surface` — never Bg as a solid fill.
    * Caution strips still use the Bg wells.
    * Do not invent gold, Material yellow, pastel chip text, or a second red.
    */
-  btnPrimaryBorder: rgbaFromHex(PRIMARY, 0.45),
+  btnPrimaryBorder: rgbaFromHex(PRIMARY_INK, 0.45),
   btnSuccessBg: 'rgba(26, 120, 70, 0.28)',
   btnSuccessBorder: 'rgba(61, 180, 110, 0.38)',
   btnSuccessLabel: '#6bcf8e',
@@ -108,7 +113,7 @@ export const colors = {
    * Ledger dates / Intelligence groups stay `accentPurple`.
    */
   accentPurpleDeep: '#a56ae8',
-  accentBlueSoft: rgbaFromHex(PRIMARY, 0.18),
+  accentBlueSoft: rgbaFromHex(PRIMARY_INK, 0.18),
   accentGreenSoft: 'rgba(0, 204, 75, 0.14)',
   accentOrangeSoft: 'rgba(246, 128, 2, 0.16)',
   accentPinkSoft: 'rgba(255, 51, 170, 0.14)',
@@ -178,9 +183,9 @@ export const colors = {
   sheetDropdownBg: 'rgba(28, 34, 48, 0.85)',
 
   /**
-   * Primary-blue alpha ladder (same 28,108,255 as `primary`).
-   * Existing semantic rungs: `primarySoft` .18, `primaryGlow` .35,
-   * `btnPrimaryBorder` .45.
+   * Fill-blue alpha ladder (same RGB as `PRIMARY`).
+   * On-navy glow/well/button ring: `primarySoft` / `primaryGlow` /
+   * `btnPrimaryBorder` derive from `PRIMARY_INK`.
    */
   primaryA08: rgbaFromHex(PRIMARY, 0.08),
   primaryA14: rgbaFromHex(PRIMARY, 0.14),
@@ -283,11 +288,11 @@ export const colors = {
  */
 export const filterChipPaint = {
   blue: {
-    border: colors.primaryA40,
+    border: colors.btnPrimaryBorder,
     bg: 'transparent',
-    label: colors.primary,
-    countBg: colors.primaryA14,
-    countText: colors.primary,
+    label: colors.primaryInk,
+    countBg: colors.primarySoft,
+    countText: colors.primaryInk,
     borderOn: colors.primary,
     bgOn: colors.primaryA92,
     labelOn: colors.onPrimaryLabel,
@@ -385,7 +390,7 @@ export type MoneyFlowKind = keyof typeof moneyFlow;
 /** Settings section accents — Copilot category-chip palette. */
 export const settingsSectionAccents = {
   data: {
-    solid: colors.accentBlue,
+    solid: colors.primaryInk,
     soft: colors.accentBlueSoft,
     border: colors.primaryGlow,
   },
@@ -616,6 +621,15 @@ export const textStyles = {
     fontSize: fontSize.sm,
     color: colors.accentPurple,
     textAlign: 'right' as const,
+  },
+  /**
+   * Account name on SMS inbox chip and posted txn list pills
+   * (global tab, search, Analysis, catch-up, Excel preview).
+   * Colour stays on the card (filled pill vs archived grey).
+   */
+  accountNamePill: {
+    fontFamily: fonts.extrabold,
+    fontSize: fontSize.md, // 13
   },
 } as const;
 

@@ -96,7 +96,7 @@ const styles = StyleSheet.create({
     borderRadius: CHIP_RADIUS,
     backgroundColor: colors.primarySoft,
     borderWidth: 1,
-    borderColor: colors.primary,
+    borderColor: colors.primaryInk,
     overflow: 'hidden',
   },
   emojiBox: {
@@ -120,7 +120,7 @@ const styles = StyleSheet.create({
     ...(Platform.OS === 'android'
       ? { includeFontPadding: false, textAlignVertical: 'center' as const }
       : null),
-    color: colors.primary,
+    color: colors.primaryInk,
   },
   remove: {
     alignItems: 'center',

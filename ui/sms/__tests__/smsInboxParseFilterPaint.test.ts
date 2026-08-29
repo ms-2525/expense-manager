@@ -2,6 +2,7 @@ import { SMS_INBOX_PARSE_FILTERS_OFF } from '@/domain/sms';
 
 import {
   buildSmsInboxParseFilterChips,
+  smsInboxMatchCountAccessibilityLabel,
   smsInboxParseFilterChipAccessibilityLabel,
   smsInboxParseFilterChipLabel,
 } from '../smsInboxParseFilterPaint';
@@ -72,5 +73,14 @@ describe('buildSmsInboxParseFilterChips', () => {
         date: 'message',
       }),
     ).toBe('Date filter, In message');
+  });
+});
+
+describe('sms inbox match count chip', () => {
+  it('uses the grouped count for talkback', () => {
+    expect(smsInboxMatchCountAccessibilityLabel('12')).toBe('12 matching');
+    expect(smsInboxMatchCountAccessibilityLabel('10,589')).toBe(
+      '10,589 matching',
+    );
   });
 });

@@ -3,7 +3,7 @@
  * Tab hub, all-categories, and stack screens share this instead of re-spreading props.
  */
 
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { buildAccountSelectOptions } from '@/ui/components/buildAccountSelectOptions';
@@ -19,10 +19,14 @@ type Props = {
   showFlow: boolean;
   /** Category chip (matrix + cash-flow calendar). */
   showCategory?: boolean;
-  /** Period-count chip (“4 periods”) — Categories matrix only. */
+  /** Period-count chip (“4 periods”) — last-N reports only. */
   showPeriodCount?: boolean;
   /** Shared grain + ‹ › bar. False on cash-flow calendar. */
   showPeriodField?: boolean;
+  /** When false, omit All accounts (card-statement doorway). Default true. */
+  showAccount?: boolean;
+  /** Extra pills on the same row as All accounts (cashback rates). */
+  afterChips?: ReactNode;
 };
 
 export function AnalysisScopeChrome({
@@ -31,6 +35,8 @@ export function AnalysisScopeChrome({
   showCategory = false,
   showPeriodCount = false,
   showPeriodField = true,
+  showAccount = true,
+  afterChips,
 }: Props) {
   const { state, data } = analysis;
   const accountOptions = useMemo(
@@ -94,6 +100,8 @@ export function AnalysisScopeChrome({
         onFlowChange={analysis.setFlow}
         onStepPeriod={analysis.stepPeriodOffset}
         onResetPeriod={analysis.resetPeriodOffset}
+        showAccount={showAccount}
+        afterChips={afterChips}
       />
     </View>
   );

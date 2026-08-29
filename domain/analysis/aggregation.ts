@@ -276,6 +276,9 @@ export type CompareRow = {
 /**
  * Build compare rows for two selected periods from the window.
  * Returns the summary rows (I, E, Inv, T, Net) + lifestyle category spend rows.
+ *
+ * Indices are clamped to the actual window. Hub / custom / non-last-N
+ * reports have one period while compareA/B still default to 0 and 1.
  */
 export function buildCompareRows(
   lines: readonly AnalysisLine[],
@@ -284,8 +287,11 @@ export function buildCompareRows(
   p2Index: number,
   accountId: string | null,
 ): CompareRow[] {
-  const p1Period = window.periods[p1Index];
-  const p2Period = window.periods[p2Index];
+  const n = window.periods.length;
+  if (n === 0) return [];
+  const max = n - 1;
+  const p1Period = window.periods[Math.min(Math.max(0, p1Index), max)]!;
+  const p2Period = window.periods[Math.min(Math.max(0, p2Index), max)]!;
 
   const p1Lines = lines.filter((l) => inPeriod(l.transactionDate, p1Period));
   const p2Lines = lines.filter((l) => inPeriod(l.transactionDate, p2Period));

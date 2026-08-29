@@ -39,7 +39,7 @@ export function GroupAddRing({
         <Ionicons
           name="add"
           size={compact ? iconSize.chevron : iconSize.header}
-          color={colors.primary}
+          color={colors.primaryInk}
         />
       </View>
     </AppPressable>
@@ -54,7 +54,7 @@ const styles = StyleSheet.create({
     height: space[36],
     borderRadius: radii.pill,
     borderWidth: 1.5,
-    borderColor: colors.primary,
+    borderColor: colors.primaryInk,
     backgroundColor: colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',

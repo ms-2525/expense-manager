@@ -23,8 +23,8 @@ export function hubActionCardPalette(tone: HubActionCardTone) {
     };
   }
   return {
-    iconColor: colors.primary,
-    border: colors.primaryA50,
+    iconColor: colors.primaryInk,
+    border: colors.btnPrimaryBorder,
     wellBg: colors.primarySoft,
     wellBorder: colors.btnPrimaryBorder,
     chevronBorder: colors.primaryGlow,

@@ -11,6 +11,12 @@ export function useOverlayMount(visible: boolean) {
   const [mounted, setMounted] = useState(visible);
   const exitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Open on this render so OverlayPortal/Modal commit together — waiting for
+  // useLayoutEffect left a blank frame before the native window even opened.
+  if (visible && !mounted) {
+    setMounted(true);
+  }
+
   useLayoutEffect(() => {
     if (exitTimerRef.current != null) {
       clearTimeout(exitTimerRef.current);

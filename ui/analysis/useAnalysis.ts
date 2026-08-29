@@ -59,7 +59,10 @@ import { useDataMode } from '@/storage/mode/DataModeContext';
 import { useSoftRefreshLoading } from '@/ui/hooks/useSoftRefreshLoading';
 import type { AnalysisLine } from '@/domain/analysis/lines';
 
-import type { AnalysisReportId } from './analysisReports';
+import {
+  analysisWindowPeriodCount,
+  type AnalysisReportId,
+} from './analysisReports';
 
 /** UI re-export of domain grain list (stable import path for screens). */
 export const GRAINS: readonly AnalysisGrain[] = ANALYSIS_GRAINS;
@@ -166,6 +169,8 @@ function resolveAnalysisWindow(
     | 'periodOffset'
     | 'customStartIso'
     | 'customEndIso'
+    | 'reportId'
+    | 'screen'
   >,
   fyStartMonth: number,
 ): AnalysisWindow {
@@ -176,10 +181,16 @@ function resolveAnalysisWindow(
       state.grain,
     );
   }
+  const surface =
+    state.screen === 'overview'
+      ? 'hub'
+      : state.screen === 'account-cats'
+        ? 'account-cats'
+        : 'report';
   return buildAnalysisWindow(
     state.grain,
     fyStartMonth,
-    state.periodCount,
+    analysisWindowPeriodCount(surface, state.reportId, state.periodCount),
     state.periodOffset,
   );
 }

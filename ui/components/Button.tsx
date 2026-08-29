@@ -71,7 +71,7 @@ export function Button({
           ? colors.btnWarningLabel
           : variant === 'light'
             ? colors.onPrimaryLabel
-            : colors.primary;
+            : colors.primaryInk;
 
   const isHueLabel =
     variant === 'success' ||
@@ -219,7 +219,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.semibold,
   },
   labelPrimary: {
-    color: colors.primary,
+    color: colors.primaryInk,
   },
   labelLight: {
     color: colors.onPrimaryLabel,

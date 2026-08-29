@@ -38,16 +38,32 @@ type StackHeaderApi = {
   setHideArchivedAccounts: (hideArchivedAccounts: boolean) => void;
 };
 
+type StackHeaderOptions = {
+  /** Cashback rates report — gift ring left of Hide archived. */
+  onApplyCashback?: () => void;
+};
+
 /** Native-stack headerRight — reports, All categories, account drills. */
-export function useHideArchivedAccountsStackHeader(analysis: StackHeaderApi): void {
+export function useHideArchivedAccountsStackHeader(
+  analysis: StackHeaderApi,
+  options?: StackHeaderOptions,
+): void {
   const navigation = useNavigation();
   const hide = analysis.hideArchivedAccounts;
   const setHide = analysis.setHideArchivedAccounts;
+  const onApplyCashback = options?.onApplyCashback;
 
   useLayoutEffect(() => {
     navigation.setOptions({
       headerRight: () => (
         <View style={stackHeaderActionsStyle.row}>
+          {onApplyCashback ? (
+            <HeaderIconButton
+              icon="gift-outline"
+              accessibilityLabel="Apply cashback %"
+              onPress={onApplyCashback}
+            />
+          ) : null}
           <HideArchivedAccountsHeaderButton
             value={hide}
             onValueChange={setHide}
@@ -55,5 +71,5 @@ export function useHideArchivedAccountsStackHeader(analysis: StackHeaderApi): vo
         </View>
       ),
     });
-  }, [navigation, hide, setHide]);
+  }, [navigation, hide, setHide, onApplyCashback]);
 }

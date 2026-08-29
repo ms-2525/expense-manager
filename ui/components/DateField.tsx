@@ -99,7 +99,7 @@ export function DateField({
   hint,
   required = false,
   editable = true,
-  accentColor = colors.primary,
+  accentColor = colors.primaryInk,
   accentSoft = colors.primarySoft,
   minimumDate,
   maximumDate,

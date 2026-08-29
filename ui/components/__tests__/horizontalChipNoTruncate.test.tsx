@@ -5,6 +5,7 @@ import renderer, { act } from 'react-test-renderer';
 import { FilterChip, FilterChipStrip } from '@/ui/components/FilterChipStrip';
 import { horizontalChipNoTruncate } from '@/ui/components/horizontalChipNoTruncate';
 import { TransactionSearchActiveChipStrip } from '@/ui/components/TransactionSearchActiveChipStrip';
+import { colors } from '@/ui/theme/tokens';
 
 jest.mock('@expo/vector-icons', () => ({
   Ionicons: 'Ionicons',
@@ -96,6 +97,44 @@ describe('FilterChip', () => {
     expect(
       tree!.root.findAllByType(Text).filter((node) => node.props.children === 2),
     ).toHaveLength(1);
+  });
+
+  it('shows a white count-only chip without becoming a button', () => {
+    let tree: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(
+        <FilterChip
+          chip={{
+            key: 'matches',
+            label: '10,589',
+            accessibilityLabel: '10,589 matching',
+          }}
+          selected
+        />,
+      );
+    });
+    expect(
+      tree!.root.findAll(
+        (node) =>
+          node.props.accessibilityRole === 'text' &&
+          node.props.accessibilityLabel === '10,589 matching',
+      ).length,
+    ).toBeGreaterThan(0);
+    expect(
+      tree!.root.findAll((node) => node.props.accessibilityRole === 'button'),
+    ).toHaveLength(0);
+    const count = tree!.root
+      .findAllByType(Text)
+      .find((node) => node.props.children === '10,589');
+    expect(count).toBeTruthy();
+    expect(
+      tree!.root
+        .findAllByType(Text)
+        .filter((node) => node.props.children === 'Matches'),
+    ).toHaveLength(0);
+    expect(StyleSheet.flatten(count!.props.style).color).toBe(
+      colors.onPrimaryLabel,
+    );
   });
 });
 

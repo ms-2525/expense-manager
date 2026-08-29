@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import { runOnJS } from 'react-native-reanimated';
 
 import type {
@@ -188,33 +188,40 @@ export function AnalysisCalendar({
 
   return (
     <>
-      <GestureDetector gesture={monthSwipe}>
-        <View
-          style={styles.container}
-          accessibilityHint="Swipe left or right to change month"
-        >
-          {chrome({
-            extraRight: (
-              <AppPressable
-                accessibilityRole="button"
-                accessibilityLabel="Open horizontal calendar"
-                style={styles.iconBtn}
-                onPress={() => {
-                  void lockLandscape().finally(() => onLandscapeChange(true));
-                }}
-                hitSlop={4}
-              >
-                <Ionicons
-                  name="phone-landscape-outline"
-                  size={iconSize.chevron}
-                  color={colors.textPrimary}
-                />
-              </AppPressable>
-            ),
-          })}
-          {grid('portrait')}
-        </View>
-      </GestureDetector>
+      {/*
+        Native-stack screens can miss the app-root GH context (same class as
+        RN Modal). Landscape overlay already wraps its own root; portrait swipe
+        must too or GestureDetector throws in dev.
+      */}
+      <GestureHandlerRootView style={styles.swipeRoot}>
+        <GestureDetector gesture={monthSwipe}>
+          <View
+            style={styles.container}
+            accessibilityHint="Swipe left or right to change month"
+          >
+            {chrome({
+              extraRight: (
+                <AppPressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Open horizontal calendar"
+                  style={styles.iconBtn}
+                  onPress={() => {
+                    void lockLandscape().finally(() => onLandscapeChange(true));
+                  }}
+                  hitSlop={4}
+                >
+                  <Ionicons
+                    name="phone-landscape-outline"
+                    size={iconSize.chevron}
+                    color={colors.textPrimary}
+                  />
+                </AppPressable>
+              ),
+            })}
+            {grid('portrait')}
+          </View>
+        </GestureDetector>
+      </GestureHandlerRootView>
 
       <AnalysisCalendarLandscape
         visible={landscape}
@@ -229,6 +236,9 @@ export function AnalysisCalendar({
 }
 
 const styles = StyleSheet.create({
+  swipeRoot: {
+    alignSelf: 'stretch',
+  },
   container: {
     paddingTop: space[2],
     gap: space[8],

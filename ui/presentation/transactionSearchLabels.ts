@@ -8,6 +8,7 @@ import {
 } from '@/domain/dates';
 import {
   formatMoneyMinor,
+  formatPercentLabel,
   type AmountDisplayFormat,
 } from '@/domain/money';
 import type {
@@ -145,7 +146,8 @@ export type ActiveFilterChip = {
     | 'reconciled'
     | 'attachment'
     | 'statuses'
-    | 'archived';
+    | 'archived'
+    | 'cashback';
   /** When set, remove only this id from a multi-select group. */
   removeId?: string;
 };
@@ -185,6 +187,26 @@ export function buildActiveFilterChips(
         lookups.dateDisplayFormat,
       ),
       group: 'dates',
+    });
+  }
+
+  if (filters.cashback.kind === 'none') {
+    chips.push({
+      key: 'cb',
+      label: 'No cashback %',
+      group: 'cashback',
+    });
+  } else if (filters.cashback.kind === 'has') {
+    chips.push({
+      key: 'cb',
+      label: 'Has a cashback %',
+      group: 'cashback',
+    });
+  } else if (filters.cashback.kind === 'exact') {
+    chips.push({
+      key: 'cb',
+      label: `${formatPercentLabel(filters.cashback.percentBp)} CB`,
+      group: 'cashback',
     });
   }
 
@@ -377,6 +399,9 @@ export function removeActiveFilterChip(
       break;
     case 'archived':
       next.hideArchivedAccounts = false;
+      break;
+    case 'cashback':
+      next.cashback = { kind: 'any' };
       break;
   }
   return next;

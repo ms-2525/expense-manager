@@ -75,7 +75,7 @@ export function AnalysisRankedList({
           ? moneyFlow.transfer.solid
           : flow === 'investment'
             ? colors.accentOrange
-            : colors.primary;
+            : colors.primaryInk;
   const legendLabel =
     flow === 'income'
       ? 'Income'

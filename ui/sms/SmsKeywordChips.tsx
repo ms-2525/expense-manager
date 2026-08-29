@@ -54,8 +54,8 @@ export const smsKeywordChipPalette = {
   currency: {
     borderColor: colors.primaryA40,
     backgroundColor: colors.primaryA14,
-    textColor: colors.primary,
-    xColor: colors.primary,
+    textColor: colors.primaryInk,
+    xColor: colors.primaryInk,
   },
   /** Account keywords — grey pill (prototype bare `.chip`). */
   neutral: {
@@ -416,7 +416,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bold,
     fontSize: fontSize.lg,
     lineHeight: fontSize.lg + 2,
-    color: colors.primary,
+    color: colors.primaryInk,
     marginTop: -1,
     includeFontPadding: false,
   },

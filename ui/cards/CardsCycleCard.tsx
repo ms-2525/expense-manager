@@ -527,7 +527,7 @@ const CHIP_SHELL: Record<PillTone, ViewStyle> = {
 };
 
 const CHIP_LABEL: Record<PillTone, TextStyle> = {
-  blue: { color: colors.primary },
+  blue: { color: colors.primaryInk },
   red: { color: colors.moneyNegative },
   green: { color: colors.moneyPositive },
   late: { color: colors.accentOrange },

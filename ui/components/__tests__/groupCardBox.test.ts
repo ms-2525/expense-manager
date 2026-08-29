@@ -17,7 +17,7 @@ describe('groupCardBoxStyles', () => {
 
   it('highlights with the same primary flash as Subcategories', () => {
     expect(groupCardBoxStyles.highlighted.borderColor).toBe(
-      colors.primary,
+      colors.primaryInk,
     );
     expect(groupCardBoxStyles.highlighted.backgroundColor).toBe(
       colors.primarySoft,

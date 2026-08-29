@@ -27,6 +27,7 @@ import {
   transactionStatusLabel,
   transactionToLedgerDelta,
   updateTransaction,
+  updateTransactionsCashbackPercentBp,
   type TransactionInput,
 } from '../transactions';
 import * as smsHelper from '../smsHelper';
@@ -670,6 +671,23 @@ function createMemoryDb() {
         row.updated_at = updatedAt;
         return { changes: 1, lastInsertRowId: 0 };
       }
+      if (sql.includes('SET cashback_percent_bp') && sql.includes('WHERE id')) {
+        const [percentBp, updatedAt, txId, userId] = params as [
+          number,
+          string,
+          string,
+          string,
+        ];
+        const row = transactions.find(
+          (t) => t.id === txId && t.user_id === userId,
+        );
+        if (!row || row.type === 'transfer') {
+          return { changes: 0, lastInsertRowId: 0 };
+        }
+        row.cashback_percent_bp = percentBp;
+        row.updated_at = updatedAt;
+        return { changes: 1, lastInsertRowId: 0 };
+      }
       if (sql.startsWith('UPDATE transactions') && sql.includes('linked_transaction_id = NULL')) {
         const now = params[0] as string;
         const userId = params[1] as string;
@@ -1208,6 +1226,58 @@ describe('transactions coverage belt (pre-split)', () => {
     expect(created.tagIds).toEqual(['tag-1']);
     expect(created.remarks).toBe('lunch');
     expect(created.transactionTime).toBe('14:30');
+  });
+
+  it('updateTransactionsCashbackPercentBp writes the same field as Edit', async () => {
+    const { db } = createMemoryDb();
+    const a = await createTransaction(
+      db,
+      'user-1',
+      expenseInput({ cashbackPercentBp: 0 }),
+    );
+    const b = await createTransaction(
+      db,
+      'user-1',
+      expenseInput({ cashbackPercentBp: 100 }),
+    );
+    const result = await updateTransactionsCashbackPercentBp(
+      db,
+      'user-1',
+      [a.id, b.id],
+      500,
+    );
+    expect(result.updatedCount).toBe(2);
+    expect((await getTransaction(db, 'user-1', a.id))?.cashbackPercentBp).toBe(
+      500,
+    );
+    expect((await getTransaction(db, 'user-1', b.id))?.cashbackPercentBp).toBe(
+      500,
+    );
+  });
+
+  it('updateTransactionsCashbackPercentBp rejects transfers', async () => {
+    const { db } = createMemoryDb();
+    const spend = await createTransaction(db, 'user-1', expenseInput());
+    const transfer = await createTransaction(db, 'user-1', {
+      type: 'transfer',
+      transactionDate: '2026-01-12',
+      incomeAmountMinor: 0,
+      expenseAmountMinor: 0,
+      transferAmountMinor: 500,
+      outflowAccountId: 'acct-a',
+      inflowAccountId: 'acct-b',
+    });
+    await expect(
+      updateTransactionsCashbackPercentBp(
+        db,
+        'user-1',
+        [spend.id, transfer.id],
+        500,
+      ),
+    ).rejects.toThrow(/Transfers cannot have a cashback/);
+    expect(
+      (await getTransaction(db, 'user-1', spend.id))?.cashbackPercentBp,
+    ).toBe(0);
   });
 
   it('rejects unknown masters and bad subcategory parent', async () => {

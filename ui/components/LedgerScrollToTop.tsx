@@ -27,7 +27,7 @@ export function LedgerScrollToTop({ visible, onPress }: LedgerScrollToTopProps) 
         pressed && styles.pressed,
       ]}
     >
-      <Ionicons name="chevron-up" size={iconSize.chevron} color={colors.primary} />
+      <Ionicons name="chevron-up" size={iconSize.chevron} color={colors.primaryInk} />
     </AppPressable>
   );
 }

@@ -194,7 +194,7 @@ const styles = StyleSheet.create({
     borderRadius: TRACK_H / 2,
     borderWidth: TRACK_BORDER,
     // Static shadow only (animated elevation is choppy on Android).
-    shadowColor: colors.primary,
+    shadowColor: colors.primaryInk,
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.22,
     shadowRadius: 4,

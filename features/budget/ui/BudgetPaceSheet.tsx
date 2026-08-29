@@ -49,7 +49,7 @@ export function BudgetPaceSheet({
   const spentTone =
     card?.flow === 'income' ? colors.moneyPositive : colors.moneyNegative;
   const colPaint = {
-    budget: { soft: colors.primarySoft, solid: colors.primary },
+    budget: { soft: colors.primarySoft, solid: colors.primaryInk },
     spent: {
       soft: card?.flow === 'income' ? colors.successSoft : colors.dangerSoft,
       solid: spentTone,

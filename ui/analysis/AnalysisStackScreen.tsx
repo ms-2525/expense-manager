@@ -4,23 +4,28 @@
  */
 
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
 import {
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { analysisWindowNewestPeriodSpan } from '@/domain/analysis';
 import { AnalysisCategoriesReport } from '@/ui/analysis/AnalysisCategoriesReport';
 import { AnalysisReportBody } from '@/ui/analysis/AnalysisReportBody';
 import { AnalysisScopeChrome } from '@/ui/analysis/AnalysisScopeChrome';
 import { AnalysisTransactionSheet } from '@/ui/analysis/AnalysisTransactionSheet';
+import { cashbackRatesApplyHref } from '@/ui/analysis/cashbackRatesApplyHref';
 import { useHideArchivedAccountsStackHeader } from '@/ui/analysis/HideArchivedAccountsHeaderButton';
 import {
-  analysisAccountHref,
-  scopeFromAnalysisState,
-} from '@/ui/analysis/analysisRoutes';
+  CASHBACK_RATES_DIM_CHIPS,
+  isCashbackRatesDimension,
+  type CashbackRatesDimension,
+} from '@/ui/analysis/cashbackRatesDimension';
+import { analysisAccountHref, scopeFromAnalysisState } from '@/ui/analysis/analysisRoutes';
 import {
   analysisScopeChromeFlags,
   type AnalysisReportId,
@@ -28,6 +33,7 @@ import {
 import { calendarTransactionSheetHost } from '@/ui/analysis/calendarSheetHost';
 import type { useAnalysis } from '@/ui/analysis/useAnalysis';
 import { useAnalysisTransactionSheet } from '@/ui/analysis/useAnalysisTransactionSheet';
+import { FilterChip } from '@/ui/components/FilterChipStrip';
 import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { Screen } from '@/ui/components/Screen';
 import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
@@ -47,6 +53,15 @@ type Props = {
   lockScope?: boolean;
 };
 
+/** Native-stack reports can miss the app-root GH wrap (same class as Modal). */
+function AnalysisNativeStackShell({ children }: { children: ReactNode }) {
+  return (
+    <GestureHandlerRootView style={styles.flex}>
+      <Screen edges={['left', 'right', 'bottom']}>{children}</Screen>
+    </GestureHandlerRootView>
+  );
+}
+
 export function AnalysisStackScreen({
   analysis,
   variant,
@@ -58,12 +73,38 @@ export function AnalysisStackScreen({
   const txnSheet = useAnalysisTransactionSheet(analysis, { variant, reportId });
 
   const [calendarLandscape, setCalendarLandscape] = useState(false);
+  const [cashbackDimension, setCashbackDimension] =
+    useState<CashbackRatesDimension>('categories');
   const restoreLandscapeRef = useRef(false);
   const { pressSheetGear } = useReopenSheetAfterManageGear(
     txnSheet.reopenSheet,
     txnSheet.closeSheet,
   );
-  useHideArchivedAccountsStackHeader(analysis);
+  const openApplyCashback = useCallback(() => {
+    const span = analysisWindowNewestPeriodSpan(data.window);
+    if (!span) return;
+    router.push(
+      cashbackRatesApplyHref({
+        startIso: span.startIso,
+        endIso: span.endIso,
+        accountId: state.accountId,
+        hideArchived: analysis.hideArchivedAccounts,
+        lockAccount: lockScope,
+      }),
+    );
+  }, [
+    analysis.hideArchivedAccounts,
+    data.window,
+    lockScope,
+    router,
+    state.accountId,
+  ]);
+  useHideArchivedAccountsStackHeader(
+    analysis,
+    reportId === 'cashback-rates'
+      ? { onApplyCashback: openApplyCashback }
+      : undefined,
+  );
 
   useFocusEffect(
     useCallback(() => {
@@ -111,17 +152,17 @@ export function AnalysisStackScreen({
 
   if (paint === 'loading') {
     return (
-      <Screen edges={['left', 'right', 'bottom']}>
+      <AnalysisNativeStackShell>
         <View style={styles.centered}>
           <LoadingSpinner />
         </View>
-      </Screen>
+      </AnalysisNativeStackShell>
     );
   }
 
   if (paint === 'error') {
     return (
-      <Screen edges={['left', 'right', 'bottom']}>
+      <AnalysisNativeStackShell>
         <View style={styles.centered}>
           <LoadErrorState
             title="Could not load analysis data"
@@ -129,13 +170,15 @@ export function AnalysisStackScreen({
             onRetry={() => void analysis.reload()}
           />
         </View>
-      </Screen>
+      </AnalysisNativeStackShell>
     );
   }
 
   const chromeFlags = analysisScopeChromeFlags(variant, reportId, {
     lockScope,
   });
+  const showCashbackDimChips = reportId === 'cashback-rates';
+  const showScopeChrome = !lockScope || showCashbackDimChips;
   const renderScopeChrome = () => (
     <AnalysisScopeChrome
       analysis={analysis}
@@ -143,12 +186,31 @@ export function AnalysisStackScreen({
       showCategory={chromeFlags.showCategory}
       showPeriodCount={chromeFlags.showPeriodCount}
       showPeriodField={chromeFlags.showPeriodField}
+      showAccount={!lockScope}
+      afterChips={
+        showCashbackDimChips ? (
+          <>
+            {CASHBACK_RATES_DIM_CHIPS.map((chip) => (
+              <FilterChip
+                key={chip.key}
+                chip={chip}
+                selected={cashbackDimension === chip.key}
+                onPress={() => {
+                  if (isCashbackRatesDimension(chip.key)) {
+                    setCashbackDimension(chip.key);
+                  }
+                }}
+              />
+            ))}
+          </>
+        ) : undefined
+      }
     />
   );
 
   return (
-    <Screen edges={['left', 'right', 'bottom']}>
-      {lockScope ? (
+    <AnalysisNativeStackShell>
+      {lockScope && !showScopeChrome ? (
         data.error ? (
           <Text style={styles.lockedError}>{data.error}</Text>
         ) : null
@@ -178,6 +240,7 @@ export function AnalysisStackScreen({
             onCellPress={txnSheet.openCell}
             onCashbackRatePress={txnSheet.openCashbackRate}
             onDayPress={txnSheet.openCalendarDay}
+            cashbackRatesDimension={cashbackDimension}
             onCalendarSummaryPress={txnSheet.openCalendarSummary}
             calendarScopeChrome={
               reportId === 'cashflow' ? renderScopeChrome() : undefined
@@ -222,7 +285,7 @@ export function AnalysisStackScreen({
         onReopen={txnSheet.reopenSheet}
         onPressTransaction={txnSheet.openTransaction}
       />
-    </Screen>
+    </AnalysisNativeStackShell>
   );
 }
 

@@ -9,14 +9,13 @@ export const TAB_BAR_PILL_BLACK = colors.tabBarPillBlack;
 /**
  * Copilot Money section-chip hues on the floating tab bar.
  *
- * Meaning (same palette as Settings groups — do not invent hex):
- * Home blue = interactive / Data; Transactions deep purple (`accentPurpleDeep`)
- * so the idle icon reads on the black chip; Analysis pink = Copilot tags; Budget green = on-track /
- * Masters; Cards orange = due / investment / Display; Settings metal =
- * chrome, not a category. Never `accentRed` (overspend / danger).
+ * Home idle glyph + header title = `primaryInk` (on-navy). Focused Home
+ * face is `colors.primary` (dark fill). Other tabs use their accent for both.
+ * Transactions deep purple; Analysis pink; Budget green; Cards orange;
+ * Settings metal. Never `accentRed` (overspend / danger).
  */
 export const TAB_BAR_ACCENTS = {
-  index: colors.accentBlue,
+  index: colors.primaryInk,
   transactions: colors.accentPurpleDeep,
   analysis: colors.accentPink,
   budget: colors.accentGreen,
@@ -30,7 +29,7 @@ export function tabBarAccent(routeName: string): string {
   if (routeName in TAB_BAR_ACCENTS) {
     return TAB_BAR_ACCENTS[routeName as TabBarAccentRoute];
   }
-  return colors.accentBlue;
+  return colors.primaryInk;
 }
 
 export function tabBarItemPaint(routeName: string, focused: boolean) {
@@ -39,7 +38,7 @@ export function tabBarItemPaint(routeName: string, focused: boolean) {
   if (focused) {
     return {
       accent,
-      faceFill: accent,
+      faceFill: routeName === 'index' ? colors.primary : accent,
       glyph: metal ? colors.background : colors.textPrimary,
     };
   }

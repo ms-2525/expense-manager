@@ -8,6 +8,11 @@ import { Button } from '@/ui/components/Button';
 import { colors } from '@/ui/theme/tokens';
 import { RootErrorBoundary } from '@/ui/navigation/RootErrorBoundary';
 
+jest.mock('react-native-gesture-handler', () => ({
+  GestureHandlerRootView: 'GestureHandlerRootView',
+  Pressable: 'GHPressable',
+}));
+
 jest.mock('@expo/vector-icons', () => ({
   Ionicons: 'Ionicons',
 }));
@@ -55,6 +60,22 @@ describe('RootErrorBoundary', () => {
     expect(json).toContain(colors.background);
   });
 
+  it('wraps Try again in GestureHandlerRootView (Expo Router replaces the app-root wrap)', () => {
+    let tree: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(
+        <RootErrorBoundary
+          error={new Error('boom')}
+          retry={() => {}}
+        />,
+      );
+    });
+
+    const ghRoot = tree!.root.findByType('GestureHandlerRootView' as never);
+    expect(ghRoot).toBeTruthy();
+    expect(ghRoot.findByType(Button).props.label).toBe('Try again');
+  });
+
   it('is the only crash shell — root layout re-exports it; tabs and Settings do not', () => {
     const layout = fs.readFileSync(path.join(root, 'app/_layout.tsx'), 'utf8');
     expect(layout).toContain('RootErrorBoundary');
@@ -65,6 +86,9 @@ describe('RootErrorBoundary', () => {
       'utf8',
     );
     expect(tabs).not.toContain('ErrorBoundary');
+    // (tabs) is a native-stack screen — Fabric can drop the app-root GH
+    // context. Tab LoadErrorState / Button need a local root.
+    expect(tabs).toContain('GestureHandlerRootView');
 
     const settings = fs.readFileSync(
       path.join(root, 'app/settings/_layout.tsx'),

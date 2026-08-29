@@ -134,7 +134,7 @@ export const selectSheetStyles = StyleSheet.create({
   sheetRowSelected: {
     backgroundColor: colors.primaryA32,
     borderWidth: 1.5,
-    borderColor: colors.primary,
+    borderColor: colors.primaryInk,
   },
   sheetRowLabel: {
     flex: 1,
@@ -144,7 +144,7 @@ export const selectSheetStyles = StyleSheet.create({
     minWidth: 0,
   },
   sheetRowLabelSelected: {
-    color: colors.primary,
+    color: colors.primaryInk,
   },
   sheetRowEnd: {
     flexDirection: 'row',

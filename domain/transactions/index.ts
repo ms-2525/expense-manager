@@ -37,7 +37,9 @@ export {
   buildLinkParticipantIds,
   categoryIdsNarrowedBySubcategories,
   countActiveFilterGroups,
+  emptyCashbackSearchFilter,
   emptyTransactionSearchFilters,
+  matchesCashbackSearchFilter,
   matchesTransactionNotesOrDisplayId,
   matchesTransactionSearch,
   normalizeAmountRange,
@@ -45,6 +47,7 @@ export {
   pruneSubcategoryIdsForCategories,
   searchLoadAccountId,
   matchesSearchTypeFilter,
+  type CashbackSearchFilter,
   type LinkPresenceFilter,
   type AttachmentPresenceFilter,
   type ReconciledFilter,
@@ -53,6 +56,17 @@ export {
   type TransactionSearchStatus,
   type TransactionSearchTypeFilter,
 } from './transactionSearch';
+export {
+  cashbackApplyAcceptsType,
+  cashbackApplyAccountReady,
+  cashbackApplyBlockReason,
+  countCashbackOverwrites,
+  pickSearchAccountIds,
+  pruneSelectedIds,
+  seedCashbackApplyFilters,
+  snapCashbackPercentBp,
+  type CashbackApplyBlockReason,
+} from './cashbackApply';
 export {
   asTransactionCopySeed,
   type TransactionCopyStripFields,

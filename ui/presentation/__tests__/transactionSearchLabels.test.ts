@@ -86,6 +86,23 @@ describe('buildActiveFilterChips date range', () => {
       },
     ]);
   });
+
+  it('adds a No cashback % chip', () => {
+    const chips = buildActiveFilterChips(
+      {
+        ...emptyTransactionSearchFilters(),
+        cashback: { kind: 'none' },
+      },
+      lookups,
+    );
+    expect(chips).toEqual([
+      {
+        key: 'cb',
+        label: 'No cashback %',
+        group: 'cashback',
+      },
+    ]);
+  });
 });
 
 describe('categorySearchFlowGroup', () => {

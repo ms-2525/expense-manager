@@ -267,6 +267,25 @@ export function formatAnalysisWindowRange(window: AnalysisWindow): string {
   return `${oldest.label} to ${newest.label}`;
 }
 
+/** Inclusive ISO span covering every column in the window (oldest start → newest end). */
+export function analysisWindowInclusiveSpan(
+  window: AnalysisWindow,
+): { startIso: string; endIso: string } | null {
+  const newest = window.periods[0];
+  const oldest = window.periods[window.periods.length - 1];
+  if (!newest || !oldest) return null;
+  return { startIso: oldest.startIso, endIso: newest.endIso };
+}
+
+/** Dates for the period on the field (newest bucket), not the last-N window. */
+export function analysisWindowNewestPeriodSpan(
+  window: AnalysisWindow,
+): { startIso: string; endIso: string } | null {
+  const newest = window.periods[0];
+  if (!newest) return null;
+  return { startIso: newest.startIso, endIso: newest.endIso };
+}
+
 export function formatGrainLabel(grain: AnalysisGrain): string {
   switch (grain) {
     case 'day': return 'Day';

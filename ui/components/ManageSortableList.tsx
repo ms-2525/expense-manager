@@ -500,7 +500,7 @@ const styles = StyleSheet.create({
   originChipTextInvestment: { color: colors.accentOrange },
   dropIndicator: {
     backgroundColor: colors.primarySoft,
-    borderColor: colors.primary,
+    borderColor: colors.primaryInk,
     borderRadius: radii.card,
     borderStyle: 'dashed',
     borderWidth: 2,

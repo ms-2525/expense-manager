@@ -404,7 +404,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   rowDetailGlobal: {
-    color: colors.primary,
+    color: colors.primaryInk,
   },
   rowDetailAccountWise: {
     color: colors.accentOrange,

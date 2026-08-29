@@ -23,7 +23,7 @@ export function CreditCardBadge({
   style,
 }: CreditCardBadgeProps) {
   const icon = (
-    <Ionicons name="card-outline" size={20} color={colors.primary} />
+    <Ionicons name="card-outline" size={20} color={colors.primaryInk} />
   );
 
   if (onPress) {

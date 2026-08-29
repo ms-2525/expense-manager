@@ -382,7 +382,7 @@ const styles = StyleSheet.create({
   exportHeroTitle: {
     fontFamily: fonts.bold,
     fontSize: fontSize.lg,
-    color: colors.primary,
+    color: colors.primaryInk,
   },
   exportHeroSub: {
     fontFamily: fonts.semibold,
@@ -488,7 +488,7 @@ const styles = StyleSheet.create({
   },
   nExp: { color: colors.moneyNegative },
   nInc: { color: colors.moneyPositive },
-  nXfer: { color: colors.primary },
+  nXfer: { color: colors.primaryInk },
   listLabel: {
     fontFamily: fonts.bold,
     fontSize: fontSize.xs,

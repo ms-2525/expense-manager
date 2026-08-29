@@ -11,7 +11,7 @@ export function LoadingSpinner({ style }: { style?: StyleProp<ViewStyle> }) {
   return (
     <ActivityIndicator
       size="large"
-      color={colors.primary}
+      color={colors.primaryInk}
       style={style}
       accessibilityRole="progressbar"
     />

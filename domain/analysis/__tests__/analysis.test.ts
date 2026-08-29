@@ -1,4 +1,6 @@
 import {
+  analysisWindowInclusiveSpan,
+  analysisWindowNewestPeriodSpan,
   buildAnalysisWindow,
   buildCustomAnalysisWindow,
   formatAnalysisWindowRange,
@@ -366,6 +368,29 @@ describe('buildAnalysisWindow', () => {
     const label = formatAnalysisWindowRange(window);
     expect(label).toContain(' to ');
     expect(label).not.toContain('→');
+  });
+
+  it('inclusive span is oldest start through newest end', () => {
+    const window = buildAnalysisWindow('month', 4, 3);
+    const span = analysisWindowInclusiveSpan(window);
+    expect(span).not.toBeNull();
+    expect(span!.startIso).toBe(
+      window.periods[window.periods.length - 1]!.startIso,
+    );
+    expect(span!.endIso).toBe(window.periods[0]!.endIso);
+  });
+
+  it('newest period span is the period on the field, not last-N', () => {
+    const window = buildAnalysisWindow('month', 4, 3);
+    const span = analysisWindowNewestPeriodSpan(window);
+    const newest = window.periods[0]!;
+    expect(span).toEqual({
+      startIso: newest.startIso,
+      endIso: newest.endIso,
+    });
+    expect(span!.startIso).not.toBe(
+      window.periods[window.periods.length - 1]!.startIso,
+    );
   });
 });
 
@@ -920,6 +945,20 @@ describe('buildCompareRows', () => {
     expect(food.p1Minor).toBe(-500);
     expect(food.p2Minor).toBe(-300);
     expect(food.netMinor).toBe(-200);
+  });
+
+  it('does not throw when compare index is past a 1-period window (hub)', () => {
+    const window = buildAnalysisWindow('month', 4, 1);
+    expect(window.periods).toHaveLength(1);
+    const lines = [
+      line({
+        type: 'expense',
+        amountMinor: 500,
+        transactionDate: window.periods[0]!.startIso,
+      }),
+    ];
+    const rows = buildCompareRows(lines, window, 0, 1, 'a1');
+    expect(rows.find((r) => r.kind === 'net')).toBeTruthy();
   });
 });
 

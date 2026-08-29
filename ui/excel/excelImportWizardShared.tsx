@@ -350,7 +350,7 @@ export const excelImportWizardStyles = StyleSheet.create({
     backgroundColor: colors.whiteA08,
   },
   stepDotOn: {
-    backgroundColor: colors.primary,
+    backgroundColor: colors.primaryInk,
   },
   stepDotDone: {
     backgroundColor: colors.btnPrimaryBorder,
@@ -570,7 +570,7 @@ export const excelImportWizardStyles = StyleSheet.create({
   colPillText: {
     fontFamily: fonts.bold,
     fontSize: fontSize.xs,
-    color: colors.primary,
+    color: colors.primaryInk,
   },
   ecMsg: {
     fontFamily: fonts.semibold,

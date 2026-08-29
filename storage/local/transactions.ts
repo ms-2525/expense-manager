@@ -37,6 +37,7 @@ export {
   setTransactionReconciled,
   updateTransaction,
 } from './transactionCrud';
+export { updateTransactionsCashbackPercentBp } from './transactionCashbackApply';
 
 export type {
   AccountLedger,

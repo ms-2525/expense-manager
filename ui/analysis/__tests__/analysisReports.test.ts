@@ -8,6 +8,7 @@ import {
   analysisReportShowsPeriodField,
   analysisReportTitle,
   analysisScopeChromeFlags,
+  analysisWindowPeriodCount,
 } from '../analysisReports';
 
 describe('analysisReports catalog', () => {
@@ -73,12 +74,24 @@ describe('analysisReports catalog', () => {
     expect(analysisReportShowsCategory('top')).toBe(false);
   });
 
-  it('marks only categories matrix for period-count chrome chip', () => {
+  it('shows the N-periods chip only on last-N reports', () => {
     expect(analysisReportShowsPeriodCount('categories')).toBe(true);
     expect(analysisReportShowsPeriodCount('investments')).toBe(true);
+    expect(analysisReportShowsPeriodCount('trends')).toBe(true);
+    expect(analysisReportShowsPeriodCount('compare')).toBe(true);
     expect(analysisReportShowsPeriodCount('cashflow')).toBe(false);
     expect(analysisReportShowsPeriodCount('top')).toBe(false);
     expect(analysisReportShowsPeriodCount('breakdown')).toBe(false);
+    expect(analysisReportShowsPeriodCount('cashback-rates')).toBe(false);
+  });
+
+  it('window is the period on the field unless this surface shows the chip', () => {
+    expect(analysisWindowPeriodCount('hub', null, 4)).toBe(1);
+    expect(analysisWindowPeriodCount('report', 'cashback-rates', 4)).toBe(1);
+    expect(analysisWindowPeriodCount('report', 'top', 4)).toBe(1);
+    expect(analysisWindowPeriodCount('report', 'categories', 4)).toBe(4);
+    expect(analysisWindowPeriodCount('report', 'trends', 4)).toBe(4);
+    expect(analysisWindowPeriodCount('account-cats', 'accounts', 4)).toBe(4);
   });
 
   it('hides the shared period bar only on cash-flow calendar', () => {
@@ -123,6 +136,18 @@ describe('analysisReports catalog', () => {
       showFlow: false,
       showCategory: false,
       showPeriodCount: false,
+      showPeriodField: true,
+    });
+    expect(analysisScopeChromeFlags('report', 'trends')).toEqual({
+      showFlow: false,
+      showCategory: false,
+      showPeriodCount: true,
+      showPeriodField: true,
+    });
+    expect(analysisScopeChromeFlags('report', 'compare')).toEqual({
+      showFlow: false,
+      showCategory: false,
+      showPeriodCount: true,
       showPeriodField: true,
     });
     expect(

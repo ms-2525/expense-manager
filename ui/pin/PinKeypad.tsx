@@ -208,8 +208,8 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   dotFilled: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
+    backgroundColor: colors.primaryInk,
+    borderColor: colors.primaryInk,
   },
   digitSlot: {
     width: 28,
@@ -297,7 +297,7 @@ const styles = StyleSheet.create({
   forgotLinkText: {
     fontFamily: fonts.semibold,
     fontSize: fontSize.sm,
-    color: colors.primary,
+    color: colors.primaryInk,
   },
   forgotSpacer: {
     height: space[36],

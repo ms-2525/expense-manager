@@ -14,6 +14,6 @@ describe('LoadingSpinner', () => {
 
     const spinner = tree!.root.findByType(ActivityIndicator);
     expect(spinner.props.size).toBe('large');
-    expect(spinner.props.color).toBe(colors.primary);
+    expect(spinner.props.color).toBe(colors.primaryInk);
   });
 });

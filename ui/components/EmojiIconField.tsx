@@ -163,7 +163,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: colors.primarySoft,
     borderRightWidth: 3,
-    borderRightColor: colors.primary,
+    borderRightColor: colors.primaryInk,
   },
   wellText: {
     ...emojiGlyphTextStyle,
@@ -233,7 +233,7 @@ const styles = StyleSheet.create({
     borderColor: colors.strokeStrong,
   },
   pickCellSelected: {
-    borderColor: colors.primary,
+    borderColor: colors.primaryInk,
     backgroundColor: colors.primarySoft,
   },
   pickEmoji: {

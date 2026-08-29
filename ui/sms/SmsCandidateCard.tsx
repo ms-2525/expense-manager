@@ -36,6 +36,7 @@ import {
   moneyFlow,
   radii,
   space,
+  textStyles,
 } from '@/ui/theme/tokens';
 
 /** Shown under the date column, not in the left caution strip. */
@@ -301,18 +302,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: space[6],
     paddingVertical: 1,
     borderRadius: radii.pill,
-    backgroundColor: colors.primarySoft,
+    backgroundColor: colors.primaryA92,
     borderWidth: 1,
-    borderColor: colors.primaryA40,
+    borderColor: colors.primary,
   },
   accountGlyph: {
-    fontSize: fontSize.base,
-    lineHeight: fontSize.base + 2,
+    fontSize: textStyles.accountNamePill.fontSize,
+    lineHeight: textStyles.accountNamePill.fontSize + 2,
   },
   accountPillText: {
-    fontFamily: fonts.extrabold,
-    fontSize: fontSize.base,
-    color: colors.primary,
+    ...textStyles.accountNamePill,
+    color: colors.onPrimaryLabel,
     flexShrink: 1,
   },
   smsBody: {

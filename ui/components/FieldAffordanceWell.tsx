@@ -26,7 +26,7 @@ type FieldAffordanceWellProps = {
 export function FieldAffordanceWell({
   icon,
   side,
-  accentColor = colors.primary,
+  accentColor = colors.primaryInk,
   accentSoft = colors.primarySoft,
   iconStyle,
 }: FieldAffordanceWellProps) {

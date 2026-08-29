@@ -87,7 +87,7 @@ const styles = StyleSheet.create({
     // Soft blue glow — stronger on iOS (colored shadow); Android uses rim + elevation.
     ...Platform.select({
       ios: {
-        shadowColor: colors.primary,
+        shadowColor: colors.primaryInk,
         shadowOffset: { width: 0, height: 0 },
         shadowOpacity: 0.55,
         shadowRadius: 8,
@@ -99,7 +99,7 @@ const styles = StyleSheet.create({
         backgroundColor: colors.primaryA22,
       },
       default: {
-        shadowColor: colors.primary,
+        shadowColor: colors.primaryInk,
         shadowOffset: { width: 0, height: 0 },
         shadowOpacity: 0.4,
         shadowRadius: 6,

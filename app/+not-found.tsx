@@ -36,6 +36,6 @@ const styles = StyleSheet.create({
   linkText: {
     fontFamily: fonts.semibold,
     fontSize: fontSize.lg,
-    color: colors.primary,
+    color: colors.primaryInk,
   },
 });

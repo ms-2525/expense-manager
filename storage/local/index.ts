@@ -305,6 +305,7 @@ export {
   transactionToLedgerDelta,
   updateTransaction,
   setTransactionReconciled,
+  updateTransactionsCashbackPercentBp,
   type AccountLedger,
   type AccountLedgerLine,
   type AccountPeriodStatLine,

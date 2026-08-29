@@ -4,10 +4,11 @@
  * Filters are compact pills (not 52px dropdowns):
  *   [All accounts] [All] [All categories] [4 periods]
  * Tap a chip → SelectField sheet (same picker as forms / search filters).
+ * Cashback rates appends FilterChip Categories / Payees on this same row.
  */
 
 import { Ionicons } from '@expo/vector-icons';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import {
   Platform,
   ScrollView,
@@ -66,7 +67,7 @@ const CHIP_TONES: Record<
   ChipTone
 > = {
   account: {
-    solid: colors.primary,
+    solid: colors.primaryInk,
     soft: colors.primarySoft,
     border: colors.btnPrimaryBorder,
   },
@@ -85,7 +86,7 @@ const CHIP_TONES: Record<
 function flowChipTone(flow: AnalysisFlow): ChipTone {
   if (flow === 'all') {
     return {
-      solid: colors.primary,
+      solid: colors.primaryInk,
       soft: colors.primarySoft,
       border: colors.btnPrimaryBorder,
     };
@@ -205,6 +206,13 @@ type AnalysisChromeProps = {
   /** +1 = further into the past; −1 = toward present. */
   onStepPeriod: (dir: 1 | -1) => void;
   onResetPeriod: () => void;
+  /** When false, omit All accounts (card-statement doorway). Default true. */
+  showAccount?: boolean;
+  /**
+   * Extra pills on the same horizontal chip row (cashback rates
+   * Categories / Payees). Use FilterChip, not a nested FilterChipStrip.
+   */
+  afterChips?: ReactNode;
 };
 
 type ScopeChip = {
@@ -245,6 +253,8 @@ export function AnalysisChrome({
   onFlowChange,
   onStepPeriod,
   onResetPeriod,
+  showAccount = true,
+  afterChips,
 }: AnalysisChromeProps) {
   const [grainOpen, setGrainOpen] = useState(false);
   const [customOpen, setCustomOpen] = useState(false);
@@ -281,14 +291,15 @@ export function AnalysisChrome({
       : `Period: ${periodFieldLabel}, ${grainLabel}. ${windowRangeLabel}. Tap centre to jump to current, or change grain`;
 
   const chips = useMemo((): ScopeChip[] => {
-    const list: ScopeChip[] = [
-      {
+    const list: ScopeChip[] = [];
+    if (showAccount) {
+      list.push({
         key: 'account',
         label: accountName,
         active: accountName !== 'All accounts',
         accessibilityLabel: `Account: ${accountName}. Tap to change`,
-      },
-    ];
+      });
+    }
     if (showFlow) {
       list.push({
         key: 'flow',
@@ -318,6 +329,7 @@ export function AnalysisChrome({
     }
     return list;
   }, [
+    showAccount,
     accountName,
     showFlow,
     flow,
@@ -394,7 +406,7 @@ export function AnalysisChrome({
               <Ionicons
                 name="calendar-outline"
                 size={iconSize.calendar}
-                color={colors.primary}
+                color={colors.primaryInk}
                 style={styles.calendarIcon}
               />
               <Text
@@ -448,62 +460,67 @@ export function AnalysisChrome({
           </AppPressable>
         ) : null}
 
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-          style={styles.chipScroll}
-          contentContainerStyle={styles.chipRow}
-        >
-          {chips.map((chip) => {
-            const tone = toneForChip(chip.key, flow);
-            return (
-              <AppPressable
-                key={chip.key}
-                accessibilityRole="button"
-                accessibilityLabel={chip.accessibilityLabel}
-                onPress={() => openChipSheet(chip.key)}
-                style={[
-                  styles.chip,
-                  {
-                    backgroundColor: tone.soft,
-                    borderColor: chip.active ? tone.solid : tone.border,
-                  },
-                  chip.active && styles.chipActive,
-                ]}
-              >
-                {chip.emoji ? (
-                  <Text style={styles.chipEmoji}>{chip.emoji}</Text>
-                ) : null}
-                <Text
-                  style={[styles.chipLabel, { color: tone.solid }]}
-                  numberOfLines={1}
+        {chips.length > 0 || afterChips ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            style={styles.chipScroll}
+            contentContainerStyle={styles.chipRow}
+          >
+            {chips.map((chip) => {
+              const tone = toneForChip(chip.key, flow);
+              return (
+                <AppPressable
+                  key={chip.key}
+                  accessibilityRole="button"
+                  accessibilityLabel={chip.accessibilityLabel}
+                  onPress={() => openChipSheet(chip.key)}
+                  style={[
+                    styles.chip,
+                    {
+                      backgroundColor: tone.soft,
+                      borderColor: chip.active ? tone.solid : tone.border,
+                    },
+                    chip.active && styles.chipActive,
+                  ]}
                 >
-                  {chip.label}
-                </Text>
-                <Ionicons
-                  name="chevron-down"
-                  size={12}
-                  color={tone.solid}
-                />
-              </AppPressable>
-            );
-          })}
-        </ScrollView>
+                  {chip.emoji ? (
+                    <Text style={styles.chipEmoji}>{chip.emoji}</Text>
+                  ) : null}
+                  <Text
+                    style={[styles.chipLabel, { color: tone.solid }]}
+                    numberOfLines={1}
+                  >
+                    {chip.label}
+                  </Text>
+                  <Ionicons
+                    name="chevron-down"
+                    size={12}
+                    color={tone.solid}
+                  />
+                </AppPressable>
+              );
+            })}
+            {afterChips}
+          </ScrollView>
+        ) : null}
       </View>
 
-      <SelectField
-        hideClosedField
-        dense
-        options={accountOptions}
-        value={accountName}
-        onChange={(v) => {
-          if (v) onAccountChange(v);
-        }}
-        sheetTitle="Account"
-        searchThreshold={8}
-        openRequestId={sheetOpenId.account}
-      />
+      {showAccount ? (
+        <SelectField
+          hideClosedField
+          dense
+          options={accountOptions}
+          value={accountName}
+          onChange={(v) => {
+            if (v) onAccountChange(v);
+          }}
+          sheetTitle="Account"
+          searchThreshold={8}
+          openRequestId={sheetOpenId.account}
+        />
+      ) : null}
       {showFlow ? (
         <SelectField
           hideClosedField
@@ -596,7 +613,7 @@ export function AnalysisChrome({
                 <Ionicons
                   name="checkmark"
                   size={iconSize.chevron}
-                  color={colors.primary}
+                  color={colors.primaryInk}
                   style={selectSheetStyles.selectedCheck}
                 />
               ) : (
@@ -635,7 +652,7 @@ export function AnalysisChrome({
             <Ionicons
               name="checkmark"
               size={iconSize.chevron}
-              color={colors.primary}
+              color={colors.primaryInk}
               style={selectSheetStyles.selectedCheck}
             />
           ) : (
@@ -756,7 +773,7 @@ const styles = StyleSheet.create({
   resetHintText: {
     fontFamily: fonts.medium,
     fontSize: fontSize.sm,
-    color: colors.primary,
+    color: colors.primaryInk,
     textAlign: 'center',
   },
   chipScroll: {

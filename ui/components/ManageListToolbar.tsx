@@ -83,7 +83,7 @@ export const ManageListToolbar = memo(function ManageListToolbar({
           accessibilityLabel={searchActive ? 'Close search' : 'Search'}
           onPress={onSearch}
           disabled={busy}
-          iconColor={searchActive ? colors.primary : undefined}
+          iconColor={searchActive ? colors.primaryInk : undefined}
         />
       ) : null}
       {showSecondary ? (

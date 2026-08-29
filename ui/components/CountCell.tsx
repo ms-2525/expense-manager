@@ -228,7 +228,7 @@ const styles = StyleSheet.create({
   },
   nExp: { color: colors.moneyNegative },
   nInc: { color: colors.moneyPositive },
-  nXfer: { color: colors.primary },
+  nXfer: { color: colors.primaryInk },
   nOk: { color: colors.moneyPositive },
   nWarn: { color: colors.btnWarningLabel },
   cellOn: {

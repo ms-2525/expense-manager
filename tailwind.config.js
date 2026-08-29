@@ -9,7 +9,7 @@ module.exports = {
         background: '#000814',
         surface: '#0a1f3d',
         'surface-alt': '#081b36',
-        primary: '#1c6cff',
+        primary: '#1d4ed8',
         'text-primary': '#f0f4fa',
         'text-muted': '#7f8ba4',
         'text-secondary': '#6d82a0',

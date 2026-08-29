@@ -255,7 +255,7 @@ export function AttachmentFullscreen({
                       style={styles.openBtn}
                     >
                       {busy ? (
-                        <ActivityIndicator color={colors.primary} />
+                        <ActivityIndicator color={colors.primaryInk} />
                       ) : (
                         <Text style={styles.openLabel}>Open in system app</Text>
                       )}
@@ -342,7 +342,7 @@ const styles = StyleSheet.create({
   openLabel: {
     fontFamily: fonts.semibold,
     fontSize: fontSize.body,
-    color: colors.primary,
+    color: colors.primaryInk,
   },
   missingBox: {
     flex: 1,

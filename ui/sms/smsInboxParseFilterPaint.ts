@@ -91,3 +91,10 @@ export function buildSmsInboxParseFilterChips(
     accessibilityLabel: smsInboxParseFilterChipAccessibilityLabel(key, filters),
   }));
 }
+
+/** Talkback for the display-only count chip (number only, no Matches word). */
+export function smsInboxMatchCountAccessibilityLabel(
+  countLabel: string,
+): string {
+  return `${countLabel} matching`;
+}

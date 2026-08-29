@@ -51,13 +51,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: space[10],
     borderRadius: radii.pill,
     borderWidth: 1.5,
-    borderColor: colors.primary,
+    borderColor: colors.primaryInk,
     backgroundColor: colors.primarySoft,
   },
   label: {
     fontFamily: fonts.medium,
     fontSize: fontSize.sm,
-    color: colors.primary,
+    color: colors.primaryInk,
     textAlign: 'center',
   },
 });

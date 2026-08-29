@@ -10,7 +10,7 @@ import {
 describe('tabBarItemPaint', () => {
   it('maps each tab to the Copilot section-chip hue', () => {
     expect(TAB_BAR_ACCENTS).toEqual({
-      index: colors.accentBlue,
+      index: colors.primaryInk,
       transactions: colors.accentPurpleDeep,
       analysis: colors.accentPink,
       budget: colors.accentGreen,
@@ -27,7 +27,7 @@ describe('tabBarItemPaint', () => {
   it('paints inactive icons in the tab accent on the black pill', () => {
     const home = tabBarItemPaint('index', false);
     expect(home.faceFill).toBe(TAB_BAR_PILL_BLACK);
-    expect(home.glyph).toBe(colors.accentBlue);
+    expect(home.glyph).toBe(colors.primaryInk);
   });
 
   it('fills the active pill with the tab accent and a light glyph', () => {
@@ -44,16 +44,22 @@ describe('tabBarItemPaint', () => {
     expect(on.glyph).toBe(colors.background);
   });
 
-  it('falls back to action blue for an unknown route', () => {
-    expect(tabBarAccent('unknown')).toBe(colors.accentBlue);
+  it('fills the focused Home pill with fill primary, not ink', () => {
+    const home = tabBarItemPaint('index', true);
+    expect(home.faceFill).toBe(colors.primary);
+    expect(home.glyph).toBe(colors.textPrimary);
   });
 
-  it('exposes the same accent for tab-root titles as for pills', () => {
-    expect(tabBarAccent('index')).toBe(colors.accentBlue);
+  it('exposes the same accent for tab-root titles as for idle glyphs', () => {
+    expect(tabBarAccent('index')).toBe(colors.primaryInk);
     expect(tabBarAccent('transactions')).toBe(colors.accentPurpleDeep);
     expect(tabBarAccent('analysis')).toBe(colors.accentPink);
     expect(tabBarAccent('budget')).toBe(colors.accentGreen);
     expect(tabBarAccent('cards')).toBe(colors.accentOrange);
     expect(tabBarAccent('settings')).toBe(colors.textPrimary);
+  });
+
+  it('falls back to on-navy ink for an unknown route', () => {
+    expect(tabBarAccent('unknown')).toBe(colors.primaryInk);
   });
 });

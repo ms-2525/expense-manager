@@ -1,10 +1,10 @@
 /**
- * SMS inbox parse-filter chips + matching count on the right.
+ * SMS inbox parse-filter chips + count-only chip on the right.
  * Cycle / match: domain `inboxParseFilter`. Copy: `smsInboxParseFilterPaint`.
  */
 
 import { memo, useCallback, useMemo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import {
   formatGroupedCount,
@@ -16,12 +16,15 @@ import {
   type SmsInboxParseFilters,
 } from '@/domain/sms';
 import {
+  FilterChip,
   FilterChipStrip,
   type FilterChipItem,
 } from '@/ui/components/FilterChipStrip';
-import { buildSmsInboxParseFilterChips } from '@/ui/sms/smsInboxParseFilterPaint';
-import { smsHelperText } from '@/ui/sms/smsHelperStyles';
-import { fonts, space } from '@/ui/theme/tokens';
+import {
+  buildSmsInboxParseFilterChips,
+  smsInboxMatchCountAccessibilityLabel,
+} from '@/ui/sms/smsInboxParseFilterPaint';
+import { space } from '@/ui/theme/tokens';
 
 type SmsInboxParseFilterRowProps = {
   filters: SmsInboxParseFilters;
@@ -57,13 +60,14 @@ export const SmsInboxParseFilterRow = memo(function SmsInboxParseFilterRow({
         onSelect={onSelect}
         style={styles.strip}
       />
-      <Text
-        style={styles.count}
-        accessibilityRole="text"
-        accessibilityLabel={`${countLabel} matching`}
-      >
-        {countLabel}
-      </Text>
+      <FilterChip
+        chip={{
+          key: 'matches',
+          label: countLabel,
+          accessibilityLabel: smsInboxMatchCountAccessibilityLabel(countLabel),
+        }}
+        selected
+      />
     </View>
   );
 });
@@ -76,13 +80,5 @@ const styles = StyleSheet.create({
   },
   strip: {
     marginBottom: 0,
-  },
-  count: {
-    ...smsHelperText.titleMeta,
-    fontFamily: fonts.bold,
-    fontVariant: ['tabular-nums'],
-    flexShrink: 0,
-    minWidth: space[20],
-    textAlign: 'right',
   },
 });

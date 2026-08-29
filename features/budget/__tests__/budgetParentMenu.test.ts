@@ -12,9 +12,9 @@ describe('budgetParentMenuItems', () => {
         label: 'Add sub-category',
         icon: {
           name: 'add',
-          color: colors.primary,
+          color: colors.primaryInk,
           backgroundColor: colors.primarySoft,
-          borderColor: colors.primary,
+          borderColor: colors.primaryInk,
         },
       },
     ]);
@@ -29,9 +29,9 @@ describe('budgetParentMenuItems', () => {
         label: 'Add sub-category',
         icon: {
           name: 'add',
-          color: colors.primary,
+          color: colors.primaryInk,
           backgroundColor: colors.primarySoft,
-          borderColor: colors.primary,
+          borderColor: colors.primaryInk,
         },
       },
       {

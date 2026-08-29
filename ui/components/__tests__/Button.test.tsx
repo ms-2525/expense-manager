@@ -53,7 +53,7 @@ describe('Button', () => {
       colors.btnDangerLabel,
     );
     expect(flattenStyle(texts[2].props.style).color).toBe(
-      colors.primary,
+      colors.primaryInk,
     );
 
     const pills = tree!.root.findAll(
@@ -75,6 +75,7 @@ describe('Button', () => {
           (s: { backgroundColor?: string } | false) =>
             s &&
             (s.backgroundColor === colors.primary ||
+              s.backgroundColor === colors.primaryInk ||
               s.backgroundColor === colors.accentGreen ||
               s.backgroundColor === colors.accentRed),
         ),

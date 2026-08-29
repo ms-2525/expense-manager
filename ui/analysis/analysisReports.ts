@@ -188,9 +188,30 @@ export function analysisReportShowsCategory(id: AnalysisReportId): boolean {
   return id === 'categories' || id === 'cashflow' || id === 'investments';
 }
 
-/** Period-count chip (“4 periods”) — Categories + Investments matrix. */
+/** Period-count chip (“4 periods”) — reports whose body is last-N columns/bars. */
 export function analysisReportShowsPeriodCount(id: AnalysisReportId): boolean {
-  return id === 'categories' || id === 'investments';
+  return (
+    id === 'categories' ||
+    id === 'investments' ||
+    id === 'trends' ||
+    id === 'compare'
+  );
+}
+
+/**
+ * Last-N columns only where the chip is on screen.
+ * Hub and every other report use the one period on the period field.
+ */
+export function analysisWindowPeriodCount(
+  surface: 'hub' | 'report' | 'account-cats',
+  reportId: AnalysisReportId | null | undefined,
+  periodCount: number,
+): number {
+  if (surface === 'account-cats') return periodCount;
+  if (surface === 'report' && reportId != null && analysisReportShowsPeriodCount(reportId)) {
+    return periodCount;
+  }
+  return 1;
 }
 
 /**

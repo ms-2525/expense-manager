@@ -222,7 +222,7 @@ export function AnalysisCompare({
           title="Category spend"
           subtitle="Lifestyle expense · cash-flow signed · dual bars for P1 / P2"
           legend={[
-            { label: p1?.label ?? 'P1', color: colors.primary },
+            { label: p1?.label ?? 'P1', color: colors.primaryInk },
             { label: p2?.label ?? 'P2', color: colors.textMuted },
           ]}
         >
@@ -246,7 +246,7 @@ export function AnalysisCompare({
                     <View
                       style={[
                         styles.dualFill,
-                        { width: `${p1Pct}%`, backgroundColor: colors.primary },
+                        { width: `${p1Pct}%`, backgroundColor: colors.primaryInk },
                       ]}
                     />
                   </View>
@@ -319,7 +319,7 @@ const styles = StyleSheet.create({
     fontSize: fontSize.sm,
     color: colors.textMuted,
   },
-  pickerChipLabelOn: { color: colors.primary },
+  pickerChipLabelOn: { color: colors.primaryInk },
   rangeHint: {
     fontFamily: fonts.regular,
     fontSize: fontSize.xs,

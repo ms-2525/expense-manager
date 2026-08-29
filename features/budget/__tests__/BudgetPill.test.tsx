@@ -20,7 +20,7 @@ describe('BudgetPill', () => {
     expect(well.props.style).toEqual(
       expect.objectContaining({
         alignSelf: 'center',
-        borderColor: colors.primary,
+        borderColor: colors.primaryInk,
         backgroundColor: colors.primarySoft,
       }),
     );

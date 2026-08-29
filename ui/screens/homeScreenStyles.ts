@@ -167,7 +167,7 @@ export const homeScreenStyles = StyleSheet.create({
   },
   dotActive: {
     width: 12,
-    backgroundColor: colors.primary,
+    backgroundColor: colors.primaryInk,
   },
   sectionHead: {
     alignItems: 'center',

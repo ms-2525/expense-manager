@@ -241,7 +241,7 @@ export default function ExcelImportScreen() {
             EXCEL_ADD_ONLY_PICK_RULE,
             'One bad row fails the whole file — fix and re-import',
           ]}
-          spinnerColor={colors.primary}
+          spinnerColor={colors.primaryInk}
           onPick={() => void pickFile()}
           onClear={() => {
             clearFileKeepStep();
@@ -597,7 +597,7 @@ const styles = StyleSheet.create({
   },
   nExp: { color: colors.moneyNegative },
   nInc: { color: colors.moneyPositive },
-  nXfer: { color: colors.primary },
+  nXfer: { color: colors.primaryInk },
   summaryBox: {
     marginHorizontal: layout.screenHorizontalPadding,
     marginBottom: space[14],
@@ -634,7 +634,7 @@ const styles = StyleSheet.create({
     fontSize: fontSize.xs,
   },
   sumAccent: {
-    color: colors.primary,
+    color: colors.primaryInk,
   },
   previewListLabel: {
     flexDirection: 'row',

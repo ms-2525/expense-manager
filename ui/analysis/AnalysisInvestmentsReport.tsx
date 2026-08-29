@@ -194,6 +194,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   pillTextOn: {
-    color: colors.primary,
+    color: colors.primaryInk,
   },
 });

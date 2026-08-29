@@ -9,6 +9,8 @@ export {
   buildCustomAnalysisWindow,
   clampAnalysisPeriodCount,
   clampAnalysisPeriodOffset,
+  analysisWindowInclusiveSpan,
+  analysisWindowNewestPeriodSpan,
   formatAnalysisWindowRange,
   formatGrainLabel,
   formatPeriodCountLabel,

@@ -233,7 +233,7 @@ describe('BudgetCard counted fill copy', () => {
     }[];
     const color = styles.find((item) => item.color)?.color;
     expect(color).toBe(colors.moneyPositive);
-    expect(color).not.toBe(colors.primary);
+    expect(color).not.toBe(colors.primaryInk);
     const hit = tree.root.find(
       (node) =>
         node.props.accessibilityLabel === '0% pace for Groceries',
@@ -242,7 +242,7 @@ describe('BudgetCard counted fill copy', () => {
       borderColor?: string;
       backgroundColor?: string;
     }[];
-    expect(hitStyles.some((item) => item.borderColor === colors.primary)).toBe(
+    expect(hitStyles.some((item) => item.borderColor === colors.primaryInk)).toBe(
       false,
     );
   });

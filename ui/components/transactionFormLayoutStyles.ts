@@ -341,7 +341,7 @@ export const transactionFormLayoutStyles = StyleSheet.create({
     flexShrink: 0,
   },
   checkboxOn: {
-    borderColor: colors.primary,
+    borderColor: colors.primaryInk,
     backgroundColor: colors.primarySoft,
   },
 
@@ -387,7 +387,7 @@ export const transactionFormLayoutStyles = StyleSheet.create({
     gap: space[4],
     borderRadius: radii.pill,
     borderWidth: 1,
-    borderColor: colors.primary,
+    borderColor: colors.primaryInk,
     backgroundColor: colors.primarySoft,
     paddingHorizontal: space[12],
     paddingVertical: space[6],

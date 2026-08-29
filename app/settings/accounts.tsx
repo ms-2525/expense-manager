@@ -913,7 +913,7 @@ const styles = StyleSheet.create({
   },
   dropIndicator: {
     backgroundColor: colors.primarySoft,
-    borderColor: colors.primary,
+    borderColor: colors.primaryInk,
     borderRadius: radii.card,
     borderStyle: 'dashed',
     borderWidth: 2,

@@ -84,7 +84,7 @@ export function MultiSelectPillRow({
   searchThreshold = 8,
   sheetTitle = 'Tags',
   chooseLabel = 'Choose tags',
-  accentColor = colors.primary,
+  accentColor = colors.primaryInk,
   accentSoft = colors.primarySoft,
   onGearPress,
   gearAccessibilityLabel,
@@ -481,7 +481,7 @@ const styles = StyleSheet.create({
   sheetRowSelected: {
     backgroundColor: colors.primaryA32,
     borderWidth: 1.5,
-    borderColor: colors.primary,
+    borderColor: colors.primaryInk,
   },
   sheetRowLabel: {
     fontFamily: fonts.semibold,
@@ -489,12 +489,12 @@ const styles = StyleSheet.create({
     color: colors.textSoft,
   },
   sheetRowLabelSelected: {
-    color: colors.primary,
+    color: colors.primaryInk,
   },
   check: {
     fontFamily: fonts.bold,
     fontSize: fontSize.lg,
-    color: colors.primary,
+    color: colors.primaryInk,
   },
   emptySearch: {
     fontFamily: fonts.regular,

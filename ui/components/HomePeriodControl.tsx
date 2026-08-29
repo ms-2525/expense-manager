@@ -178,7 +178,7 @@ export function HomePeriodControl({
               <Ionicons
                 name="calendar-outline"
                 size={iconSize.calendar}
-                color={colors.primary}
+                color={colors.primaryInk}
                 style={styles.calendarIcon}
               />
               <Text
@@ -264,7 +264,7 @@ export function HomePeriodControl({
                 <Ionicons
                   name="checkmark"
                   size={iconSize.chevron}
-                  color={colors.primary}
+                  color={colors.primaryInk}
                   style={selectSheetStyles.selectedCheck}
                 />
               ) : (

@@ -154,7 +154,7 @@ function Key({
       : face === 'discard'
         ? colors.btnDangerLabel
         : face === 'op'
-          ? colors.primary
+          ? colors.primaryInk
           : colors.textPrimary;
 
   return (
@@ -581,7 +581,7 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
   },
   faceLabelOp: {
-    color: colors.primary,
+    color: colors.primaryInk,
   },
   faceLabelConfirm: {
     color: colors.btnSuccessLabel,

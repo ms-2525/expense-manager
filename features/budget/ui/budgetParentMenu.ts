@@ -17,9 +17,9 @@ export type BudgetParentMenuItem = {
 
 const ADD_ICON: ActionOptionIcon = {
   name: 'add',
-  color: colors.primary,
+  color: colors.primaryInk,
   backgroundColor: colors.primarySoft,
-  borderColor: colors.primary,
+  borderColor: colors.primaryInk,
 };
 
 const LINKED_ICON: ActionOptionIcon = {

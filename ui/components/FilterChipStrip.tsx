@@ -4,7 +4,9 @@
  * Default is single-select via `selectedKey` (Home types, Cards hub, Recurring).
  * Per-chip `selected` allows several filled chips (SMS inbox cycling row).
  * Analysis scope chips (account / flow / category / periods) are multi-independent
- * sheet triggers in AnalysisChrome, not this strip.
+ * sheet triggers in AnalysisChrome, not this strip. Cashback rates Categories /
+ * Payees reuse FilterChip on that same row (`afterChips`).
+ * SMS inbox match count is a display-only FilterChip (number only, no onPress).
  */
 
 import { Ionicons } from '@expo/vector-icons';
@@ -36,8 +38,8 @@ export type FilterChipTone = 'blue' | 'green' | 'amber' | 'red' | 'purple';
 export type FilterChipItem = {
   key: string;
   label: string;
-  /** Optional count badge (omit for label-only chips). */
-  count?: number;
+  /** Optional count badge (number, or a pre-grouped string). */
+  count?: number | string;
   /** Leading master emoji (Budget category picker). */
   emoji?: string | null;
   /** Accent family; default blue. */
@@ -104,7 +106,8 @@ const EMOJI_BOX = 18;
 type FilterChipProps = {
   chip: FilterChipItem;
   selected: boolean;
-  onPress: () => void;
+  /** Omit for a display-only chip (SMS inbox match count). */
+  onPress?: () => void;
   /** Extra type on the label. Omit for default FilterChip size. */
   labelStyle?: StyleProp<TextStyle>;
 };
@@ -122,6 +125,89 @@ export function FilterChip({
     (chip.count != null ? `${chip.label}, ${chip.count}` : chip.label);
   const emoji = chip.emoji?.trim() ? chip.emoji : null;
   const labelColor = selected ? tone.labelOn : tone.label;
+  const well = (
+    <View
+      style={[
+        styles.chip,
+        horizontalChipNoTruncate.chip,
+        selected && styles.chipOn,
+        {
+          borderColor: selected ? tone.borderOn : tone.border,
+          backgroundColor: selected ? tone.bgOn : tone.bg,
+        },
+      ]}
+    >
+      {emoji ? (
+        <View style={styles.emojiBox} collapsable={false}>
+          <Text style={styles.emoji} allowFontScaling={false}>
+            {emoji}
+          </Text>
+        </View>
+      ) : null}
+      <Text
+        style={[
+          styles.label,
+          horizontalChipNoTruncate.label,
+          selected && styles.labelOn,
+          labelStyle,
+          { color: labelColor },
+        ]}
+        numberOfLines={1}
+      >
+        {chip.label}
+      </Text>
+      {chip.count != null ? (
+        <View
+          style={[
+            styles.count,
+            {
+              backgroundColor: selected ? tone.countBgOn : tone.countBg,
+            },
+          ]}
+        >
+          <Text
+            style={[
+              styles.countText,
+              {
+                color: selected ? tone.countTextOn : tone.countText,
+              },
+            ]}
+          >
+            {chip.count}
+          </Text>
+        </View>
+      ) : null}
+      {chip.onClear ? (
+        <AppPressable
+          accessibilityRole="button"
+          accessibilityLabel={
+            chip.clearAccessibilityLabel ?? `Clear ${chip.label}`
+          }
+          onPress={(e) => {
+            e.stopPropagation();
+            chip.onClear?.();
+          }}
+          hitSlop={6}
+          style={styles.clearHit}
+        >
+          <Ionicons name="close" size={iconSize.close} color={labelColor} />
+        </AppPressable>
+      ) : null}
+    </View>
+  );
+
+  if (!onPress) {
+    return (
+      <View
+        accessibilityRole="text"
+        accessibilityLabel={a11y}
+        style={horizontalChipNoTruncate.chip}
+      >
+        {well}
+      </View>
+    );
+  }
+
   return (
     <AppPressable
       accessibilityRole="button"
@@ -133,74 +219,7 @@ export function FilterChip({
         pressed && styles.pressed,
       ]}
     >
-      <View
-        style={[
-          styles.chip,
-          horizontalChipNoTruncate.chip,
-          selected && styles.chipOn,
-          {
-            borderColor: selected ? tone.borderOn : tone.border,
-            backgroundColor: selected ? tone.bgOn : tone.bg,
-          },
-        ]}
-      >
-        {emoji ? (
-          <View style={styles.emojiBox} collapsable={false}>
-            <Text style={styles.emoji} allowFontScaling={false}>
-              {emoji}
-            </Text>
-          </View>
-        ) : null}
-        <Text
-          style={[
-            styles.label,
-            horizontalChipNoTruncate.label,
-            selected && styles.labelOn,
-            labelStyle,
-            { color: labelColor },
-          ]}
-          numberOfLines={1}
-        >
-          {chip.label}
-        </Text>
-        {chip.count != null ? (
-          <View
-            style={[
-              styles.count,
-              {
-                backgroundColor: selected ? tone.countBgOn : tone.countBg,
-              },
-            ]}
-          >
-            <Text
-              style={[
-                styles.countText,
-                {
-                  color: selected ? tone.countTextOn : tone.countText,
-                },
-              ]}
-            >
-              {chip.count}
-            </Text>
-          </View>
-        ) : null}
-        {chip.onClear ? (
-          <AppPressable
-            accessibilityRole="button"
-            accessibilityLabel={
-              chip.clearAccessibilityLabel ?? `Clear ${chip.label}`
-            }
-            onPress={(e) => {
-              e.stopPropagation();
-              chip.onClear?.();
-            }}
-            hitSlop={6}
-            style={styles.clearHit}
-          >
-            <Ionicons name="close" size={iconSize.close} color={labelColor} />
-          </AppPressable>
-        ) : null}
-      </View>
+      {well}
     </AppPressable>
   );
 }

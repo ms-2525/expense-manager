@@ -1,5 +1,6 @@
 /**
  * Cashback rates report — cat/sub or payee × account, % × count.
+ * Categories / Payees chips live on Analysis chrome (same row as All accounts).
  * Chrome copied from AnalysisMatrix (shell, sticky labels, expand).
  * Earn ₹ stays on the Cashback report.
  */
@@ -24,10 +25,6 @@ import { formatPercentLabel } from '@/domain/money';
 import { AppPressable } from '@/ui/components/AppPressable';
 import { EmptyState } from '@/ui/components/EmptyState';
 import {
-  FilterChipStrip,
-  type FilterChipItem,
-} from '@/ui/components/FilterChipStrip';
-import {
   colors,
   fonts,
   fontSize,
@@ -46,6 +43,7 @@ import { fillColumnWidths } from './analysisMatrixFill';
 import { AnalysisReportHeader } from './AnalysisReportHeader';
 import { analysisPanelStyles } from './analysisPanelStyles';
 import type { CashbackRatesCellPress } from './cashbackRatesCell';
+import type { CashbackRatesDimension } from './cashbackRatesDimension';
 
 const LABEL_W = ANALYSIS_MATRIX_LABEL_W;
 const COL_W = ANALYSIS_MATRIX_COL_MIN_W;
@@ -53,24 +51,14 @@ const HEADER_H = ANALYSIS_MATRIX_HEADER_H;
 const ROW_MIN_H = 54;
 const RATE_LINE_H = 22;
 
-export type CashbackRatesDimension = 'categories' | 'payees';
-
-const DIM_CHIPS: readonly FilterChipItem[] = [
-  { key: 'categories', label: 'Categories', tone: 'blue' },
-  { key: 'payees', label: 'Payees', tone: 'amber' },
-];
-
 type Props = {
   report: CashbackRatesReport;
   categoryMasterScope: MasterScope;
   payeeMasterScope: MasterScope;
   windowRangeLabel: string;
+  dimension: CashbackRatesDimension;
   onPressCell: (cell: CashbackRatesCellPress) => void;
 };
-
-function isDimension(v: string): v is CashbackRatesDimension {
-  return v === 'categories' || v === 'payees';
-}
 
 function maxRatesInCells(cells: readonly CashbackRatesCell[]): number {
   return Math.max(1, ...cells.map((c) => Math.max(c.rates.length, 1)));
@@ -281,7 +269,7 @@ function MatrixTable({
             <Ionicons
               name={allExpanded ? 'contract-outline' : 'expand-outline'}
               size={14}
-              color={colors.primary}
+              color={colors.primaryInk}
             />
             <Text style={styles.toolbarActionLabel}>
               {allExpanded ? 'Collapse' : 'Expand'}
@@ -546,11 +534,9 @@ export function AnalysisCashbackRatesReport({
   categoryMasterScope,
   payeeMasterScope,
   windowRangeLabel,
+  dimension,
   onPressCell,
 }: Props) {
-  const [dimension, setDimension] = useState<CashbackRatesDimension>(
-    'categories',
-  );
   const stacked =
     dimension === 'categories'
       ? categoryMasterScope === 'account_wise'
@@ -584,13 +570,6 @@ export function AnalysisCashbackRatesReport({
       <AnalysisReportHeader
         title="Cashback rates"
         subtitle={`${windowRangeLabel} · % used · ${scopeNote}`}
-      />
-      <FilterChipStrip
-        chips={DIM_CHIPS}
-        selectedKey={dimension}
-        onSelect={(key) => {
-          if (isDimension(key)) setDimension(key);
-        }}
       />
       {report.columns.length === 0 || visibleSlices.length === 0 ? (
         <EmptyState
@@ -675,7 +654,7 @@ const styles = StyleSheet.create({
   toolbarActionLabel: {
     fontFamily: fonts.bold,
     fontSize: fontSize.xs,
-    color: colors.primary,
+    color: colors.primaryInk,
   },
   tableRow: { flexDirection: 'row', alignItems: 'flex-start', width: '100%' },
   labelColumn: {

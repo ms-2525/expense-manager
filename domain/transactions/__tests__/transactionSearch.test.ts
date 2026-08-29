@@ -196,6 +196,17 @@ describe('countActiveFilterGroups', () => {
       ),
     ).toBe(6);
   });
+
+  it('counts a cashback presence / exact filter as one group', () => {
+    expect(
+      countActiveFilterGroups(filters({ cashback: { kind: 'none' } })),
+    ).toBe(1);
+    expect(
+      countActiveFilterGroups(
+        filters({ cashback: { kind: 'exact', percentBp: 500 } }),
+      ),
+    ).toBe(1);
+  });
 });
 
 describe('matchesTransactionSearch', () => {
@@ -220,6 +231,37 @@ describe('matchesTransactionSearch', () => {
         filters({ hideArchivedAccounts: true }),
       ),
     ).toBe(true);
+  });
+
+  it('filters by cashback presence and exact %', () => {
+    const blank = base({ cashbackPercentBp: 0 });
+    const rated = base({ cashbackPercentBp: 500 });
+    expect(
+      matchesTransactionSearch(blank, '', filters({ cashback: { kind: 'none' } })),
+    ).toBe(true);
+    expect(
+      matchesTransactionSearch(rated, '', filters({ cashback: { kind: 'none' } })),
+    ).toBe(false);
+    expect(
+      matchesTransactionSearch(blank, '', filters({ cashback: { kind: 'has' } })),
+    ).toBe(false);
+    expect(
+      matchesTransactionSearch(rated, '', filters({ cashback: { kind: 'has' } })),
+    ).toBe(true);
+    expect(
+      matchesTransactionSearch(
+        rated,
+        '',
+        filters({ cashback: { kind: 'exact', percentBp: 500 } }),
+      ),
+    ).toBe(true);
+    expect(
+      matchesTransactionSearch(
+        rated,
+        '',
+        filters({ cashback: { kind: 'exact', percentBp: 100 } }),
+      ),
+    ).toBe(false);
   });
 
   it('filters type / account / category / payee / mode', () => {

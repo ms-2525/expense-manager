@@ -147,6 +147,7 @@ function toCandidate(
     tagIds: row.tagIds,
     categoryIsInvestment: row.categoryIsInvestment,
     touchesArchivedAccount: outflowArchived || inflowArchived,
+    cashbackPercentBp: row.cashbackPercentBp,
   };
 }
 

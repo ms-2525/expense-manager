@@ -10,7 +10,7 @@ describe('barColor', () => {
   it('uses money green for on-track and cleared, not action blue', () => {
     expect(barColor('under')).toBe(colors.moneyPositive);
     expect(barColor('cleared')).toBe(colors.moneyPositive);
-    expect(barColor('under')).not.toBe(colors.primary);
+    expect(barColor('under')).not.toBe(colors.primaryInk);
   });
 
   it('keeps amber close and red over; over-cap uses darker accent red', () => {

@@ -187,6 +187,14 @@ export default function RootLayout() {
                 options={{ ...detailScreenOptions, title: 'All categories' }}
               />
               <Stack.Screen
+                name="analysis/cashback-rates-apply"
+                options={{
+                  ...sheetScreenOptions,
+                  headerShown: false,
+                  title: 'Apply cashback %',
+                }}
+              />
+              <Stack.Screen
                 name="transactions/new"
                 options={{
                   ...sheetScreenOptions,

@@ -15,4 +15,27 @@ describe('AnalysisCashbackRatesReport nested sub rows', () => {
       /onPress=\{\(\) => pressCategoryRow\(cat, sub\)\}[\s\S]*styles\.fullLabelHit[\s\S]*styles\.subLabelRow/,
     );
   });
+
+  it('does not keep a second Categories/Payees strip under the title', () => {
+    const src = fs.readFileSync(
+      path.join(root, 'ui/analysis/AnalysisCashbackRatesReport.tsx'),
+      'utf8',
+    );
+    expect(src).not.toContain('FilterChipStrip');
+  });
+
+  it('wires Categories/Payees onto the Analysis chrome row', () => {
+    const stack = fs.readFileSync(
+      path.join(root, 'ui/analysis/AnalysisStackScreen.tsx'),
+      'utf8',
+    );
+    const chrome = fs.readFileSync(
+      path.join(root, 'ui/analysis/AnalysisChrome.tsx'),
+      'utf8',
+    );
+    expect(stack).toContain('CASHBACK_RATES_DIM_CHIPS');
+    expect(stack).toContain('afterChips');
+    expect(stack).toContain('showAccount={!lockScope}');
+    expect(chrome).toContain('afterChips');
+  });
 });

@@ -487,7 +487,7 @@ function SheetRow({
       }
     : null;
   const accentLabelColor = rowAccent?.solid;
-  const checkColor = accentLabelColor ?? colors.primary;
+  const checkColor = accentLabelColor ?? colors.primaryInk;
   const a11yBits = [
     label,
     isCreditCard ? 'credit card behaviour on' : null,
@@ -619,7 +619,7 @@ const styles = StyleSheet.create({
   sheetRowSelected: {
     backgroundColor: colors.primaryA32,
     borderWidth: 1.5,
-    borderColor: colors.primary,
+    borderColor: colors.primaryInk,
   },
   sheetRowLabel: {
     flex: 1,
@@ -628,7 +628,7 @@ const styles = StyleSheet.create({
     color: colors.textSoft,
   },
   sheetRowLabelSelected: {
-    color: colors.primary,
+    color: colors.primaryInk,
   },
   /** Inv (and similar) pill in the picker sheet — larger than body xs for scan. */
   optionBadge: {

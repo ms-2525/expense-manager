@@ -642,31 +642,30 @@ const styles = StyleSheet.create({
     paddingHorizontal: space[6],
     paddingVertical: 1,
     borderRadius: radii.pill,
-    backgroundColor: colors.primarySoft,
+    backgroundColor: colors.primaryA92,
     borderWidth: 1,
-    borderColor: colors.primaryA40,
+    borderColor: colors.primary,
   },
   accountPillArchived: {
     backgroundColor: moneyFlow.transfer.soft,
     borderColor: moneyFlow.transfer.border,
   },
+  /** Same type as SMS inbox — `textStyles.accountNamePill`. */
   accountGlyph: {
-    fontSize: fontSize['2xs'],
-    lineHeight: fontSize['2xs'] + 2,
+    fontSize: textStyles.accountNamePill.fontSize,
+    lineHeight: textStyles.accountNamePill.fontSize + 2,
   },
   accountPillText: {
-    fontFamily: fonts.extrabold,
-    fontSize: fontSize['2xs'],
-    color: colors.primary,
+    ...textStyles.accountNamePill,
+    color: colors.onPrimaryLabel,
     flexShrink: 1,
   },
   accountPillTextArchived: {
     color: colors.textMuted,
   },
   accountArrow: {
-    fontFamily: fonts.extrabold,
-    fontSize: fontSize['2xs'],
-    color: colors.primary,
+    ...textStyles.accountNamePill,
+    color: colors.onPrimaryLabel,
     flexShrink: 0,
   },
   /**
@@ -714,7 +713,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.semibold,
     fontSize: fontSize.body,
     lineHeight: fontSize.body + 4,
-    color: colors.primary,
+    color: colors.primaryInk,
     flexShrink: 0,
     marginHorizontal: space[4],
   },
@@ -776,7 +775,7 @@ const styles = StyleSheet.create({
     color: colors.btnWarningLabel,
   },
   pillLabelTag: {
-    color: colors.primary,
+    color: colors.primaryInk,
   },
   notes: {
     marginTop: space[2],

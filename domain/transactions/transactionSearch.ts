@@ -47,11 +47,23 @@ export type TransactionSearchCandidate = {
   categoryIsInvestment?: boolean;
   /** True when outflow or inflow account is archived. */
   touchesArchivedAccount?: boolean;
+  /** Stored `cashback_percent_bp`. Omitted / 0 = no rate. */
+  cashbackPercentBp?: number;
 };
 
 export type LinkPresenceFilter = 'any' | 'has' | 'none';
 export type AttachmentPresenceFilter = 'any' | 'has' | 'none';
 export type ReconciledFilter = 'any' | 'yes' | 'no';
+
+/**
+ * Cashback % on the row. Search browse stays `any` (hidden in Filters).
+ * Apply-cashback seeds `none` so the first job is filling blanks.
+ */
+export type CashbackSearchFilter =
+  | { kind: 'any' }
+  | { kind: 'none' }
+  | { kind: 'has' }
+  | { kind: 'exact'; percentBp: number };
 
 export type TransactionSearchFilters = {
   types: TransactionSearchTypeFilter[];
@@ -75,7 +87,34 @@ export type TransactionSearchFilters = {
   statuses: TransactionSearchStatus[];
   /** Default false — history includes archived-account rows. */
   hideArchivedAccounts: boolean;
+  cashback: CashbackSearchFilter;
 };
+
+export function emptyCashbackSearchFilter(): CashbackSearchFilter {
+  return { kind: 'any' };
+}
+
+export function matchesCashbackSearchFilter(
+  cashbackPercentBp: number | null | undefined,
+  filter: CashbackSearchFilter,
+): boolean {
+  const bp =
+    cashbackPercentBp != null && cashbackPercentBp > 0 ? cashbackPercentBp : 0;
+  switch (filter.kind) {
+    case 'any':
+      return true;
+    case 'none':
+      return bp === 0;
+    case 'has':
+      return bp > 0;
+    case 'exact':
+      return bp === filter.percentBp;
+    default: {
+      const _exhaustive: never = filter;
+      return _exhaustive;
+    }
+  }
+}
 
 export function emptyTransactionSearchFilters(): TransactionSearchFilters {
   return {
@@ -95,6 +134,7 @@ export function emptyTransactionSearchFilters(): TransactionSearchFilters {
     tagIds: [],
     statuses: [],
     hideArchivedAccounts: false,
+    cashback: emptyCashbackSearchFilter(),
   };
 }
 
@@ -165,6 +205,7 @@ export function countActiveFilterGroups(
   if (filters.tagIds.length > 0) n += 1;
   if (filters.statuses.length > 0) n += 1;
   if (filters.hideArchivedAccounts) n += 1;
+  if (filters.cashback.kind !== 'any') n += 1;
   return n;
 }
 
@@ -392,6 +433,12 @@ export function matchesTransactionSearch(
   if (
     filters.statuses.length > 0 &&
     !filters.statuses.includes(row.status)
+  ) {
+    return false;
+  }
+
+  if (
+    !matchesCashbackSearchFilter(row.cashbackPercentBp, filters.cashback)
   ) {
     return false;
   }

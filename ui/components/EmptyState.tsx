@@ -25,7 +25,7 @@ export function EmptyState({
       <MotionView>
         <View style={styles.card}>
           <View style={styles.iconWell}>
-            <Ionicons name={icon} size={iconSize.empty} color={colors.primary} />
+            <Ionicons name={icon} size={iconSize.empty} color={colors.primaryInk} />
           </View>
           <Text style={styles.title}>{title}</Text>
           <Text style={styles.body}>{body}</Text>
