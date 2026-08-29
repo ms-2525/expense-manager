@@ -108,7 +108,7 @@ export function SettingsRow({
         {iconText ? (
           <Text style={[styles.iconText, { color: iconColor }]}>{iconText}</Text>
         ) : icon ? (
-          <Ionicons name={icon} size={18} color={iconColor} />
+          <Ionicons name={icon} size={iconSize.chevron} color={iconColor} />
         ) : null}
       </View>
       <View style={styles.rowBody}>

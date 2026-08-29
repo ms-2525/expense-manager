@@ -367,8 +367,8 @@ export const excelImportWizardStyles = StyleSheet.create({
   dropZone: {
     marginHorizontal: layout.screenHorizontalPadding,
     marginBottom: space[16],
-    paddingVertical: 28,
-    paddingHorizontal: 18,
+    paddingVertical: space[32],
+    paddingHorizontal: space[16],
     borderRadius: radii.card,
     borderWidth: 1.5,
     borderStyle: 'dashed',

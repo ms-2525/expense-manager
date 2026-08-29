@@ -51,6 +51,11 @@ export async function serializeBackup(
   exportedAt: Date = new Date(),
 ): Promise<FullBackupFileV1> {
   const tables = await loadBackupTables(db, userId);
+  const profile = tables.user_profile?.[0];
+  if (profile) {
+    // Never write the PIN hash into the shareable file. Restore also nulls it.
+    tables.user_profile = [{ ...profile, pin_hash: null }];
+  }
   const counts = computeCountsFromTables(tables);
   return {
     formatVersion: 1,

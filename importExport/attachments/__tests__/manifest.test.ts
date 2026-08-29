@@ -79,6 +79,12 @@ describe('zipRelativePathForAttachment', () => {
   it('uses files/{attachmentId}', () => {
     expect(zipRelativePathForAttachment('abc-123')).toBe('files/abc-123');
   });
+
+  it('refuses a path-escaping attachment id', () => {
+    expect(() => zipRelativePathForAttachment('../secret')).toThrow(
+      /invalid/i,
+    );
+  });
 });
 
 describe('planZipRestore with parsed manifest ids', () => {

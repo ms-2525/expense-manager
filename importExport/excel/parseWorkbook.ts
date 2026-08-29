@@ -55,13 +55,11 @@ function readSheetMatrix(
   for (let r = 2; r <= lastRow; r += 1) {
     const row = sheet.getRow(r);
     const cells: unknown[] = [];
-    let any = false;
     for (let c = 1; c <= headers.length; c += 1) {
       const value = cellDisplayValue(row.getCell(c).value);
       cells.push(value ?? null);
-      if (value != null && String(value).trim() !== '') any = true;
     }
-    if (any) rows.push(cells);
+    rows.push(cells);
   }
 
   return { headers, rows };

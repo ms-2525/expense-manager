@@ -1,3 +1,4 @@
+import { TX_ORDER, TX_ORDER_RECENT } from '../transactionTypes';
 import {
   countUserTransactions,
   createTransaction,
@@ -15,6 +16,7 @@ import {
   listAccountPeriodStatLines,
   listAllTransactions,
   listDistinctRemarksForAccountAndCategory,
+  listGlobalDayTotalsForIsoDates,
   listGlobalRecentTransactions,
   listHomeAccountMoneyData,
   listLinkedChildren,
@@ -32,6 +34,7 @@ import {
 } from '../transactions';
 import * as smsHelper from '../smsHelper';
 import type { AppDatabase } from '../db';
+import { ARCHIVED_ACCOUNT_CLOSED_MESSAGE } from '@/domain/accounts';
 
 jest.mock('expo-crypto', () => {
   let n = 0;
@@ -44,6 +47,28 @@ jest.mock('expo-crypto', () => {
 });
 
 type Row = Record<string, unknown>;
+
+/** Same key order as TX_ORDER / sortLedgerInputs (null time before timed). */
+function compareLedgerAsc(a: Row, b: Row): number {
+  const dateA = String(a.transaction_date);
+  const dateB = String(b.transaction_date);
+  if (dateA < dateB) return -1;
+  if (dateA > dateB) return 1;
+  const timeA =
+    a.transaction_time == null || a.transaction_time === ''
+      ? ''
+      : String(a.transaction_time);
+  const timeB =
+    b.transaction_time == null || b.transaction_time === ''
+      ? ''
+      : String(b.transaction_time);
+  if (timeA < timeB) return -1;
+  if (timeA > timeB) return 1;
+  const keyA = Number(a.sort_key);
+  const keyB = Number(b.sort_key);
+  if (keyA !== keyB) return keyA - keyB;
+  return String(a.created_at).localeCompare(String(b.created_at));
+}
 
 function createMemoryDb() {
   const profile: Row = {
@@ -133,6 +158,7 @@ function createMemoryDb() {
       kind: 'income',
       account_id: null,
       is_system: 0,
+      is_investment: 0,
       icon: '💰',
       sort_order: 0,
     },
@@ -143,8 +169,20 @@ function createMemoryDb() {
       kind: 'expense',
       account_id: null,
       is_system: 0,
+      is_investment: 0,
       icon: '🍔',
       sort_order: 0,
+    },
+    {
+      id: 'cat-inv',
+      user_id: 'user-1',
+      name: 'Mutual funds',
+      kind: 'expense',
+      account_id: null,
+      is_system: 0,
+      is_investment: 1,
+      icon: '📈',
+      sort_order: 1,
     },
   ];
   const subcategories: Row[] = [
@@ -256,6 +294,7 @@ function createMemoryDb() {
             id: c.id,
             name: c.name,
             icon: c.icon,
+            is_investment: c.is_investment ?? 0,
           })) as T[];
       }
       if (sql.includes('FROM subcategories') && sql.includes('IN (')) {
@@ -336,13 +375,7 @@ function createMemoryDb() {
               t.user_id === userId &&
               (t.outflow_account_id === aid || t.inflow_account_id === aid),
           )
-          .sort((a, b) => {
-            if (String(a.transaction_date) < String(b.transaction_date))
-              return -1;
-            if (String(a.transaction_date) > String(b.transaction_date))
-              return 1;
-            return Number(a.sort_key) - Number(b.sort_key);
-          }) as T[];
+          .sort(compareLedgerAsc) as T[];
       }
       if (
         sql.includes('FROM transactions') &&
@@ -355,13 +388,7 @@ function createMemoryDb() {
               t.user_id === userId &&
               t.linked_transaction_id === originalId,
           )
-          .sort((a, b) => {
-            if (String(a.transaction_date) < String(b.transaction_date))
-              return -1;
-            if (String(a.transaction_date) > String(b.transaction_date))
-              return 1;
-            return Number(a.sort_key) - Number(b.sort_key);
-          }) as T[];
+          .sort(compareLedgerAsc) as T[];
       }
       if (
         sql.includes('FROM transactions') &&
@@ -415,13 +442,7 @@ function createMemoryDb() {
         const offset = (params[2] as number) ?? 0;
         return transactions
           .filter((t) => t.user_id === userId)
-          .sort((a, b) => {
-            if (String(a.transaction_date) > String(b.transaction_date))
-              return -1;
-            if (String(a.transaction_date) < String(b.transaction_date))
-              return 1;
-            return Number(b.sort_key) - Number(a.sort_key);
-          })
+          .sort((a, b) => -compareLedgerAsc(a, b))
           .slice(offset, offset + limit) as T[];
       }
       // Note: do not use includes('WHERE id') — it matches "WHERE user_id" as a substring.
@@ -430,15 +451,12 @@ function createMemoryDb() {
         !sql.includes('WHERE id =')
       ) {
         const [userId] = params as [string];
-        return transactions
-          .filter((t) => t.user_id === userId)
-          .sort((a, b) => {
-            if (String(a.transaction_date) < String(b.transaction_date))
-              return -1;
-            if (String(a.transaction_date) > String(b.transaction_date))
-              return 1;
-            return Number(a.sort_key) - Number(b.sort_key);
-          }) as T[];
+        const rows = transactions.filter((t) => t.user_id === userId);
+        const ordered = rows.sort(compareLedgerAsc);
+        if (sql.includes('transaction_date DESC')) {
+          return [...ordered].reverse() as T[];
+        }
+        return ordered as T[];
       }
       return [] as T[];
     },
@@ -737,6 +755,7 @@ function createMemoryDb() {
     db: db as unknown as AppDatabase,
     transactions,
     profile,
+    accounts,
   };
 }
 
@@ -767,6 +786,16 @@ describe('formatDisplayTxnId', () => {
   it('zero-pads sequence', () => {
     expect(formatDisplayTxnId(1)).toBe('T-000001');
     expect(formatDisplayTxnId(42)).toBe('T-000042');
+  });
+});
+
+describe('ledger SQL order', () => {
+  it('recent list is the reverse of ledger order including clock time', () => {
+    expect(TX_ORDER).toContain('transaction_time ASC');
+    expect(TX_ORDER_RECENT).toContain('transaction_time DESC');
+    expect(TX_ORDER_RECENT).toContain(
+      'CASE WHEN transaction_time IS NULL THEN 0 ELSE 1 END DESC',
+    );
   });
 });
 
@@ -947,6 +976,45 @@ describe('transactions CRUD', () => {
     expect(updated.remarks).toBe('edited');
   });
 
+  it('edit then delete recomputes ledger and Home balances (no leftover row)', async () => {
+    const { db } = createMemoryDb();
+    await createTransaction(db, 'user-1', incomeInput());
+    const spend = await createTransaction(db, 'user-1', expenseInput());
+
+    const afterCreate = await getAccountLedger(db, 'user-1', 'acct-a');
+    expect(afterCreate!.currentBalanceMinor).toBe(10_700);
+
+    await updateTransaction(db, 'user-1', spend.id, {
+      ...expenseInput(),
+      expenseAmountMinor: 400,
+    });
+    const afterEdit = await getAccountLedger(db, 'user-1', 'acct-a');
+    expect(afterEdit!.currentBalanceMinor).toBe(10_600);
+    expect(afterEdit!.lines).toHaveLength(2);
+
+    const homeAfterEdit = await listHomeAccountMoneyData(db, 'user-1', [
+      afterEdit!.account,
+    ]);
+    expect(homeAfterEdit.balancesById.get('acct-a')).toBe(10_600);
+
+    await deleteTransaction(db, 'user-1', spend.id);
+    const afterDeleteSpend = await getAccountLedger(db, 'user-1', 'acct-a');
+    expect(afterDeleteSpend!.currentBalanceMinor).toBe(11_000);
+    expect(afterDeleteSpend!.lines).toHaveLength(1);
+    expect(await getTransaction(db, 'user-1', spend.id)).toBeNull();
+
+    const remaining = afterDeleteSpend!.lines[0]!;
+    await deleteTransaction(db, 'user-1', remaining.id);
+    const emptied = await getAccountLedger(db, 'user-1', 'acct-a');
+    expect(emptied!.currentBalanceMinor).toBe(10_000);
+    expect(emptied!.lines).toHaveLength(0);
+
+    const homeEmpty = await listHomeAccountMoneyData(db, 'user-1', [
+      emptied!.account,
+    ]);
+    expect(homeEmpty.balancesById.get('acct-a')).toBe(10_000);
+  });
+
   it('getTransaction returns null for missing', async () => {
     const { db } = createMemoryDb();
     expect(await getTransaction(db, 'user-1', 'nope')).toBeNull();
@@ -1066,6 +1134,45 @@ describe('transactions CRUD', () => {
     expect(pool.some((r) => r.id === old.id)).toBe(true);
   });
 
+  it('one-account Search signs transfers; unscoped Search stays unsigned', async () => {
+    const { db } = createMemoryDb();
+    await createTransaction(db, 'user-1', {
+      type: 'transfer',
+      transactionDate: '2026-01-12',
+      incomeAmountMinor: 0,
+      expenseAmountMinor: 0,
+      transferAmountMinor: 5000,
+      outflowAccountId: 'acct-a',
+      inflowAccountId: 'acct-b',
+    });
+    const scoped = await listTransactionsForSearch(db, 'user-1', {
+      accountId: 'acct-a',
+    });
+    expect(scoped).toHaveLength(1);
+    expect(scoped[0]!.amountMinor).toBe(-5000);
+
+    const unscoped = await listTransactionsForSearch(db, 'user-1');
+    expect(unscoped[0]!.amountMinor).toBe(5000);
+  });
+
+  it('listGlobalDayTotalsForIsoDates carries investment flags', async () => {
+    const { db } = createMemoryDb();
+    await createTransaction(
+      db,
+      'user-1',
+      expenseInput({
+        categoryId: 'cat-inv',
+        expenseAmountMinor: 800,
+        transactionDate: '2026-03-10',
+      }),
+    );
+    const totals = await listGlobalDayTotalsForIsoDates(db, 'user-1', [
+      '2026-03-10',
+    ]);
+    expect(totals.get('2026-03-10')?.investmentCount).toBe(1);
+    expect(totals.get('2026-03-10')?.expenseCount).toBe(0);
+  });
+
   it('persists isReconciled on update', async () => {
     const { db } = createMemoryDb();
     const created = await createTransaction(db, 'user-1', expenseInput());
@@ -1090,6 +1197,19 @@ describe('transactions CRUD', () => {
 
     const same = await setTransactionReconciled(db, 'user-1', created.id, false);
     expect(same.id).toBe(created.id);
+  });
+
+  it('setTransactionReconciled refuses a closed pot', async () => {
+    const { db, accounts } = createMemoryDb();
+    const created = await createTransaction(db, 'user-1', expenseInput());
+    const acct = accounts.find((a) => a.id === 'acct-a');
+    if (acct) acct.is_archived = 1;
+    await expect(
+      setTransactionReconciled(db, 'user-1', created.id, true),
+    ).rejects.toThrow(ARCHIVED_ACCOUNT_CLOSED_MESSAGE);
+    expect((await getTransaction(db, 'user-1', created.id))?.isReconciled).toBe(
+      false,
+    );
   });
 });
 
@@ -1294,6 +1414,36 @@ describe('transactions coverage belt (pre-split)', () => {
     expect(
       (await getTransaction(db, 'user-1', spend.id))?.cashbackPercentBp,
     ).toBeNull();
+  });
+
+  it('updateTransactionsCashbackPercentBp writes live pots only in a mixed batch', async () => {
+    const { db, accounts } = createMemoryDb();
+    const archived = await createTransaction(
+      db,
+      'user-1',
+      expenseInput({ outflowAccountId: 'acct-a' }),
+    );
+    const live = await createTransaction(
+      db,
+      'user-1',
+      expenseInput({ outflowAccountId: 'acct-b' }),
+    );
+    const acct = accounts.find((a) => a.id === 'acct-a');
+    if (acct) acct.is_archived = 1;
+
+    const result = await updateTransactionsCashbackPercentBp(
+      db,
+      'user-1',
+      [archived.id, live.id],
+      500,
+    );
+    expect(result.updatedCount).toBe(1);
+    expect(
+      (await getTransaction(db, 'user-1', archived.id))?.cashbackPercentBp,
+    ).toBeNull();
+    expect(
+      (await getTransaction(db, 'user-1', live.id))?.cashbackPercentBp,
+    ).toBe(500);
   });
 
   it('rejects unknown masters and bad subcategory parent', async () => {
@@ -1713,6 +1863,36 @@ describe('transactions coverage belt (pre-split)', () => {
     expect(page1[0].id).not.toBe(page2[0].id);
     // Newest first: April 5 before April 4
     expect(page1[0].transactionDate >= page1[1].transactionDate).toBe(true);
+  });
+
+  it('listGlobalRecentTransactions is reverse of ledger time order on the same day', async () => {
+    const { db } = createMemoryDb();
+    const evening = await createTransaction(
+      db,
+      'user-1',
+      expenseInput({
+        transactionDate: '2026-08-01',
+        transactionTime: '18:00',
+        expenseAmountMinor: 100,
+      }),
+    );
+    const morning = await createTransaction(
+      db,
+      'user-1',
+      expenseInput({
+        transactionDate: '2026-08-01',
+        transactionTime: '09:00',
+        expenseAmountMinor: 200,
+      }),
+    );
+    const ledger = await listTransactionsForAccount(db, 'user-1', 'acct-a');
+    expect(ledger.map((t) => t.id)).toEqual([morning.id, evening.id]);
+    const recent = await listGlobalRecentTransactions(db, 'user-1', {
+      limit: 10,
+    });
+    expect(recent.map((t) => t.id)).toEqual([evening.id, morning.id]);
+    const search = await listTransactionsForSearch(db, 'user-1');
+    expect(search.map((t) => t.id)).toEqual([evening.id, morning.id]);
   });
 
   it('getAccountLedger returns null for unknown account', async () => {

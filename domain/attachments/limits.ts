@@ -3,6 +3,43 @@
 export const MAX_ATTACHMENTS_PER_TRANSACTION = 5;
 export const MAX_BYTES_PER_FILE = 10 * 1024 * 1024;
 export const MAX_BYTES_PER_TRANSACTION = 25 * 1024 * 1024;
+/** Hard cap for one attachments-zip inflate (zip-bomb guard). */
+export const MAX_ZIP_UNCOMPRESSED_BYTES = 200 * 1024 * 1024;
+
+/**
+ * Uncompressed restore cap: 200 MB, or 2× the manifest total, whichever is smaller.
+ * A 0-byte manifest still uses the 200 MB ceiling so an empty zip can plan.
+ */
+export function zipRestoreUncompressedCap(summedManifestBytes: number): number {
+  const doubled =
+    Number.isFinite(summedManifestBytes) && summedManifestBytes > 0
+      ? summedManifestBytes * 2
+      : MAX_ZIP_UNCOMPRESSED_BYTES;
+  return Math.min(MAX_ZIP_UNCOMPRESSED_BYTES, doubled);
+}
+
+export type ZipMemberByteReject = 'size_mismatch' | 'file_too_large' | 'zip_too_large';
+
+/**
+ * Fail-closed check after inflating one zip member, before any disk write.
+ */
+export function zipMemberBytesAcceptable(args: {
+  decodedBytes: number;
+  manifestByteSize: number;
+  uncompressedSoFar: number;
+  uncompressedCap: number;
+}): { ok: true } | { ok: false; reason: ZipMemberByteReject } {
+  if (args.decodedBytes !== args.manifestByteSize) {
+    return { ok: false, reason: 'size_mismatch' };
+  }
+  if (args.decodedBytes > MAX_BYTES_PER_FILE) {
+    return { ok: false, reason: 'file_too_large' };
+  }
+  if (args.uncompressedSoFar + args.decodedBytes > args.uncompressedCap) {
+    return { ok: false, reason: 'zip_too_large' };
+  }
+  return { ok: true };
+}
 
 export type AttachmentSizeRow = {
   byteSize: number;

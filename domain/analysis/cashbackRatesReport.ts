@@ -147,7 +147,7 @@ function qualifyingLines(
   const out: AnalysisLine[] = [];
   for (const line of inWin) {
     if (line.type === 'transfer') continue;
-    if (line.cashbackPercentBp == null || line.cashbackPercentBp <= 0) continue;
+    if (line.cashbackPercentBp == null) continue;
     if (line.accountId == null || line.accountId === '') continue;
     if (seen.has(line.transactionId)) continue;
     seen.add(line.transactionId);
@@ -215,7 +215,7 @@ export function buildCashbackRatesReport(
 
   for (const line of qualified) {
     const percentBp = line.cashbackPercentBp;
-    if (percentBp == null || percentBp <= 0) continue;
+    if (percentBp == null) continue;
     const accountId = line.accountId as string;
     const catId = line.categoryId ?? '__others__';
     const catName = line.categoryName ?? 'Others';

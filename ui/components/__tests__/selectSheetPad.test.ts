@@ -32,6 +32,16 @@ describe('select sheet pad', () => {
     );
   });
 
+  it('MasterEditorModal uses Budget overlay chrome (sheet pad + FormFooter)', () => {
+    const src = read('ui/components/MasterEditorModal.tsx');
+    expect(src).toContain('selectSheetStyles.sheet');
+    expect(src).toContain('selectSheetStyles.sheetTitle');
+    expect(src).toContain('<FormFooter');
+    expect(src).toContain('safeArea={false}');
+    expect(src).not.toMatch(/variant="warning"/);
+    expect(src).not.toContain('createExclusiveActionLock');
+  });
+
   it('Excel hub and import wizard use layout.screenHorizontalPadding', () => {
     expect(read('app/settings/excel.tsx')).toContain(
       'paddingHorizontal: layout.screenHorizontalPadding',
@@ -39,5 +49,22 @@ describe('select sheet pad', () => {
     expect(read('ui/excel/excelImportWizardShared.tsx')).toContain(
       'paddingHorizontal: layout.screenHorizontalPadding',
     );
+  });
+
+  it('SMS Helper dialogs reuse WarningDialog body chrome', () => {
+    const perms = read('ui/sms/useSmsHelperPermissionsChrome.tsx');
+    const feature = read('ui/sms/useSmsHelperFeatureChrome.tsx');
+    expect(perms).toContain('WarningDialogBody');
+    expect(perms).toContain('warningDialogStyles.body');
+    expect(feature).toContain('WarningDialogBody');
+    expect(feature).toContain('warningDialogStyles.body');
+  });
+
+  it('Expo not-found uses Screen + EmptyState, not a Link fork', () => {
+    const src = read('app/+not-found.tsx');
+    expect(src).toContain('EmptyState');
+    expect(src).toContain('Screen');
+    expect(src).toContain('actionLabel="Go home"');
+    expect(src).not.toMatch(/from 'expo-router'[\s\S]*\bLink\b/);
   });
 });

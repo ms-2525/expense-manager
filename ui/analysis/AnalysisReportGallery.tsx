@@ -11,6 +11,7 @@ import {
   colors,
   fonts,
   fontSize,
+  iconSize,
   moneyFlow,
   radii,
   space,
@@ -67,7 +68,7 @@ export function AnalysisReportGallery({ openReport }: Props) {
                   <Text style={styles.cardTitle}>{r.title}</Text>
                   <Subtext>{r.desc}</Subtext>
                 </View>
-                <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+                <Ionicons name="chevron-forward" size={iconSize.chevron} color={colors.textMuted} />
               </View>
             </View>
           </AppPressable>

@@ -30,6 +30,8 @@ export {
   formatBudgetGrainLabel,
 } from './box';
 
+export { budgetAnalysisLinesLoadRange } from './linesLoadRange';
+
 export {
   budgetGrainCanStep,
   budgetStepperBounds,

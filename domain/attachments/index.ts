@@ -7,10 +7,14 @@ export {
   MAX_ATTACHMENTS_PER_TRANSACTION,
   MAX_BYTES_PER_FILE,
   MAX_BYTES_PER_TRANSACTION,
+  MAX_ZIP_UNCOMPRESSED_BYTES,
   validateAddAttachment,
+  zipMemberBytesAcceptable,
+  zipRestoreUncompressedCap,
   type AttachmentLimitCode,
   type AttachmentLimitError,
   type AttachmentSizeRow,
+  type ZipMemberByteReject,
 } from './limits';
 export {
   previewKindFrom,
@@ -24,6 +28,11 @@ export {
   ATTACHMENT_STEM_MAX_LENGTH,
   type AttachmentRenameResult,
 } from './filename';
+export {
+  ATTACHMENTS_DIR_NAME,
+  canonicalAttachmentStorageKey,
+  isSafeAttachmentId,
+} from './storageKey';
 export { formatAttachmentBytes } from './bytes';
 export {
   attachmentIsMissing,

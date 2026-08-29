@@ -13,13 +13,18 @@ export {
   refreshLiveChromeAfterRestore,
   type LiveChromeRefreshers,
 } from './refreshLiveChromeAfterRestore';
-export { clearAttachmentFilesAfterRestore } from './clearAttachmentFiles';
+export {
+  clearAttachmentFilesAfterRestore,
+  fullBackupAttachmentWipeFailCopy,
+} from './clearAttachmentFiles';
 export { parseBackupFile, validateBackupForRestore } from './parseBackup';
 export {
   assertBackupReferentialIntegrity,
   findBackupIntegrityProblem,
+  sanitizeAutofillObservationRefs,
   RESTORE_MISSING_PROFILE_MESSAGE,
   RESTORE_ORPHAN_MESSAGE,
+  RESTORE_UNSAFE_ATTACHMENT_MESSAGE,
 } from './restoreIntegrity';
 export {
   applyProfileExclusions,
@@ -35,6 +40,7 @@ export {
 export {
   buildBackupSummaryFromFile,
   computeCountsFromTables,
+  liveFeatureWipeWarnings,
   formatAttachmentBytes,
 } from './summary';
 export {

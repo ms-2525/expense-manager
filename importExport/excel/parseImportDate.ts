@@ -42,11 +42,25 @@ function dateObjectToIso(value: Date): string {
   if (!isValid(value)) {
     throw new DateFormatError('Invalid date cell.');
   }
-  // ExcelJS Date cells are typically UTC midnight for the civil day.
+  // ExcelJS / Excel may hand UTC midnight *or* device-local midnight.
+  // UTC midnight → UTC civil day (Excel serial). Otherwise local civil day
+  // so IST local-midnight Dates are not shifted back one day.
+  const utcMidnight =
+    value.getUTCHours() === 0 &&
+    value.getUTCMinutes() === 0 &&
+    value.getUTCSeconds() === 0 &&
+    value.getUTCMilliseconds() === 0;
+  if (utcMidnight) {
+    return partsToIso({
+      year: value.getUTCFullYear(),
+      month: value.getUTCMonth() + 1,
+      day: value.getUTCDate(),
+    });
+  }
   return partsToIso({
-    year: value.getUTCFullYear(),
-    month: value.getUTCMonth() + 1,
-    day: value.getUTCDate(),
+    year: value.getFullYear(),
+    month: value.getMonth() + 1,
+    day: value.getDate(),
   });
 }
 

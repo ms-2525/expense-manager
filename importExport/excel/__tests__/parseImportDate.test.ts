@@ -11,6 +11,10 @@ describe('parseImportDateCell', () => {
     );
   });
 
+  it('accepts local-midnight Date objects without a UTC day shift', () => {
+    expect(parseImportDateCell(new Date(2026, 6, 15))).toBe('2026-07-15');
+  });
+
   it('rejects ambiguous slash dates', () => {
     expect(() => parseImportDateCell('07/15/2026')).toThrow(/Ambiguous|YYYY-MM-DD/);
   });

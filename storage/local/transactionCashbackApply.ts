@@ -5,9 +5,11 @@
 
 import { z } from 'zod';
 
+import { transactionTouchesArchivedAccount } from '@/domain/accounts';
 import { CASHBACK_PERCENT_BP_MAX } from '@/domain/money';
 import { cashbackApplyAcceptsType } from '@/domain/transactions';
 
+import { getAccount } from './accounts';
 import type { AppDatabase } from './db';
 import { runDbWrite, withDbTransaction } from './dbWrite';
 import { nowIso } from './ids';
@@ -34,6 +36,7 @@ export async function updateTransactionsCashbackPercentBp(
   const existing = await Promise.all(
     ids.map((id) => getTransaction(db, userId, id)),
   );
+  const writableIds: string[] = [];
   const accountIds: Array<string | null> = [];
   for (let i = 0; i < ids.length; i += 1) {
     const row = existing[i];
@@ -43,13 +46,32 @@ export async function updateTransactionsCashbackPercentBp(
     if (!cashbackApplyAcceptsType(row.type)) {
       throw new Error('Transfers cannot have a cashback %.');
     }
+    const outflow = row.outflowAccountId
+      ? await getAccount(db, userId, row.outflowAccountId)
+      : null;
+    const inflow = row.inflowAccountId
+      ? await getAccount(db, userId, row.inflowAccountId)
+      : null;
+    if (
+      transactionTouchesArchivedAccount(
+        outflow?.isArchived === true,
+        inflow?.isArchived === true,
+      )
+    ) {
+      continue;
+    }
+    writableIds.push(row.id);
     accountIds.push(row.outflowAccountId, row.inflowAccountId);
+  }
+
+  if (writableIds.length === 0) {
+    return { updatedCount: 0 };
   }
 
   const now = nowIso();
   await runDbWrite(async () => {
     await withDbTransaction(db, async () => {
-      for (const id of ids) {
+      for (const id of writableIds) {
         const result = await db.runAsync(
           `UPDATE transactions
            SET cashback_percent_bp = ?, cashback_rate_set = 1, updated_at = ?
@@ -67,5 +89,5 @@ export async function updateTransactionsCashbackPercentBp(
   });
 
   invalidatePaintsForAccounts(userId, accountIds);
-  return { updatedCount: ids.length };
+  return { updatedCount: writableIds.length };
 }

@@ -49,8 +49,17 @@ export const DATABASE_NAME = 'expense_manager.db';
  * v30: cashback_rate_set on transactions + recurring_templates
  *     (0 = blank / no rate; 1 = a % was set, including 0%). Existing
  *     cashback_percent_bp > 0 rows are marked set. Remaining 0s stay no rate.
+ * v31: partial unique index on recurring occurrence
+ *     (user_id, recurring_template_id, transaction_date) WHERE
+ *     status = 'recurring' AND recurring_template_id IS NOT NULL.
+ *     Catch-up Accept cannot post the same template+date twice.
+ *
+ * Keep this history. CREATE is the full current schema for new installs;
+ * runMigrations in db.ts upgrades existing device files and stamps
+ * schema_migrations after **each** step (not only at SCHEMA_VERSION).
+ * Do not squash data-rewriting versions because the app is not in a store.
  */
-export const SCHEMA_VERSION = 30;
+export const SCHEMA_VERSION = 31;
 
 export const PHASE_A_TABLES = [
   'user_profile',
@@ -437,6 +446,9 @@ export function getCreateStatements(): string[] {
       ON transactions(inflow_account_id)`,
     `CREATE INDEX IF NOT EXISTS idx_transactions_recurring
       ON transactions(recurring_template_id)`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_transactions_recurring_occurrence
+      ON transactions(user_id, recurring_template_id, transaction_date)
+      WHERE status = 'recurring' AND recurring_template_id IS NOT NULL`,
     `CREATE INDEX IF NOT EXISTS idx_transactions_linked
       ON transactions(linked_transaction_id)`,
     // Master delete / reassignment paths (COUNT + UPDATE by foreign key).

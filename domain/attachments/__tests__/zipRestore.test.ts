@@ -86,6 +86,41 @@ describe('planZipRestore', () => {
     });
   });
 
+  it('filename-matches the unmatched remainder after one UUID hit', () => {
+    expect(
+      planZipRestore(['uuid-hit', 'zip-old'], new Set(['uuid-hit', 'rec-new']), {
+        files: [
+          {
+            attachmentId: 'uuid-hit',
+            originalFilename: 'a.jpg',
+            byteSize: 10,
+          },
+          {
+            attachmentId: 'zip-old',
+            originalFilename: 'receipt.jpg',
+            byteSize: 2048,
+          },
+        ],
+        records: [
+          { id: 'uuid-hit', originalFilename: 'a.jpg', byteSize: 10 },
+          {
+            id: 'rec-new',
+            originalFilename: 'receipt.jpg',
+            byteSize: 2048,
+          },
+        ],
+      }),
+    ).toEqual({
+      outcome: 'apply',
+      matchedIds: ['uuid-hit', 'rec-new'],
+      skippedIds: [],
+      matches: [
+        { recordId: 'uuid-hit', zipAttachmentId: 'uuid-hit' },
+        { recordId: 'rec-new', zipAttachmentId: 'zip-old' },
+      ],
+    });
+  });
+
   it('does not filename-match when two records share name and size', () => {
     expect(
       planZipRestore(['zip-a'], new Set(['rec-1', 'rec-2']), {

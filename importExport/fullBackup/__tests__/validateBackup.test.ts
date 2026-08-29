@@ -26,6 +26,10 @@ function minimalBackup(
       transactions: { income: 0, expense: 0, transfer: 0, total: 0 },
       attachments: 0,
       attachmentsBytes: 0,
+      budgets: 0,
+      billTrackers: 0,
+      accountNotes: 0,
+      smsFingerprints: 0,
     },
     tables: {
       user_profile: [{ id: 'u1' }],
@@ -49,6 +53,37 @@ describe('parseBackupFile', () => {
     const result = parseBackupFile('{not json');
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.message).toMatch(/invalid|corrupt/i);
+  });
+
+  it('accepts older JSON that omits the extra count keys', () => {
+    const raw = JSON.stringify({
+      formatVersion: 1,
+      schemaVersion: 16,
+      exportedAt: '2026-08-02T10:00:00.000Z',
+      counts: {
+        masters: {
+          accounts: 0,
+          accountTypes: 0,
+          categories: 0,
+          subcategories: 0,
+          payees: 0,
+          paymentModes: 0,
+          tags: 0,
+          cashbackRates: 0,
+          recurringTemplates: 0,
+        },
+        transactions: { income: 0, expense: 0, transfer: 0, total: 0 },
+        attachments: 0,
+        attachmentsBytes: 0,
+      },
+      tables: { user_profile: [{ id: 'u1' }] },
+    });
+    const result = parseBackupFile(raw);
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.file.counts.budgets).toBe(0);
+      expect(result.file.counts.billTrackers).toBe(0);
+    }
   });
 
   it('rejects unknown formatVersion', () => {

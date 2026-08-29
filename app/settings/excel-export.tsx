@@ -10,9 +10,10 @@ import {
   Text,
   View,
 } from 'react-native';
-import * as Sharing from 'expo-sharing';
+import { shareCacheFileThenDelete } from '@/importExport/shareCacheFile';
 
 import {
+  MAX_IMPORT_DATA_ROWS,
   buildExportFileName,
   buildExportWorkbook,
   cacheFileUri,
@@ -99,20 +100,18 @@ export default function ExcelExportScreen() {
       });
       const uri = cacheFileUri(fileName);
       await writeWorkbookToUri(workbook, uri);
-      const canShare = await Sharing.isAvailableAsync();
-      if (!canShare) {
-        showNotice(
-          'Export ready',
-          `File written as ${fileName}, but sharing is not available on this device.`,
-        );
-        return;
-      }
-      await Sharing.shareAsync(uri, {
+      const share = await shareCacheFileThenDelete(uri, {
         mimeType:
           'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         dialogTitle: 'Share Excel export',
         UTI: 'org.openxmlformats.spreadsheetml.sheet',
       });
+      if (share === 'saved') {
+        showNotice(
+          'Export ready',
+          `File written as ${fileName}, but sharing is not available on this device.`,
+        );
+      }
     } catch (e) {
       showError('Export failed', e, 'Could not build the export file.');
     } finally {
@@ -192,6 +191,25 @@ export default function ExcelExportScreen() {
           <Toggle value={includeMasters} onValueChange={setIncludeMasters} />
         </View>
 
+        {data && data.summary.grand.total > MAX_IMPORT_DATA_ROWS ? (
+          <View style={styles.softNote}>
+            <Text style={styles.softNoteText}>
+              This file has {data.summary.grand.total} transaction rows. Import
+              allows at most {MAX_IMPORT_DATA_ROWS}. Use Full backup to migrate
+              the phone — this export cannot be imported back into the app.
+            </Text>
+          </View>
+        ) : null}
+
+        {data?.masters.accounts.some((account) => account.isArchived) ? (
+          <View style={styles.softNote}>
+            <Text style={styles.softNoteText}>
+              This export includes archived accounts. Import will refuse the
+              whole file until those pots are unarchived, or use Full backup.
+            </Text>
+          </View>
+        ) : null}
+
         {includeMasters && data?.masters.accountWiseEmpty.length ? (
           <View style={styles.softNote}>
             <Text style={styles.softNoteText}>
@@ -242,17 +260,22 @@ export default function ExcelExportScreen() {
                 <View style={styles.ietRow}>
                   <IetCell
                     n={acct.income}
-                    label="Income"
+                    label="Inc"
                     tone="inc"
                   />
                   <IetCell
                     n={acct.expense}
-                    label="Expense"
+                    label="Exp"
                     tone="exp"
                   />
                   <IetCell
+                    n={acct.investment}
+                    label="Inv"
+                    tone="inv"
+                  />
+                  <IetCell
                     n={acct.transfer}
-                    label="Transfer"
+                    label="Trf"
                     tone="xfer"
                   />
                 </View>
@@ -294,9 +317,10 @@ function CountGrid({
 }) {
   return (
     <View style={styles.countGrid}>
-      <CountCell n={grand.expense} label="Expense" tone="exp" />
-      <CountCell n={grand.income} label="Income" tone="inc" />
-      <CountCell n={grand.transfer} label="Transfer" tone="xfer" />
+      <CountCell n={grand.expense} label="Exp" tone="exp" />
+      <CountCell n={grand.investment} label="Inv" tone="inv" />
+      <CountCell n={grand.income} label="Inc" tone="inc" />
+      <CountCell n={grand.transfer} label="Trf" tone="xfer" />
       <CountCell n={grand.total} label="Total" />
     </View>
   );
@@ -309,7 +333,7 @@ function CountCell({
 }: {
   n: number;
   label: string;
-  tone?: 'exp' | 'inc' | 'xfer';
+  tone?: 'exp' | 'inc' | 'xfer' | 'inv';
 }) {
   return (
     <View style={styles.countCell}>
@@ -317,6 +341,7 @@ function CountCell({
         style={[
           styles.countN,
           tone === 'exp' && styles.nExp,
+          tone === 'inv' && styles.nInv,
           tone === 'inc' && styles.nInc,
           tone === 'xfer' && styles.nXfer,
         ]}
@@ -335,7 +360,7 @@ function IetCell({
 }: {
   n: number;
   label: string;
-  tone: 'exp' | 'inc' | 'xfer';
+  tone: 'exp' | 'inc' | 'xfer' | 'inv';
 }) {
   return (
     <View style={styles.ietCell}>
@@ -343,6 +368,7 @@ function IetCell({
         style={[
           styles.ietN,
           tone === 'exp' && styles.nExp,
+          tone === 'inv' && styles.nInv,
           tone === 'inc' && styles.nInc,
           tone === 'xfer' && styles.nXfer,
         ]}
@@ -487,6 +513,7 @@ const styles = StyleSheet.create({
     marginTop: 3,
   },
   nExp: { color: colors.moneyNegative },
+  nInv: { color: colors.accentOrange },
   nInc: { color: colors.moneyPositive },
   nXfer: { color: colors.primaryInk },
   listLabel: {

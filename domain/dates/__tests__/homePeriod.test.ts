@@ -102,6 +102,16 @@ describe('resolveHomePeriodWindow', () => {
       startIso: '2026-02-01',
       endIso: '2026-02-28',
     });
+
+    const leapFeb = resolveHomePeriodWindow({
+      mode: 'month',
+      anchorIso: '2024-02-20',
+    });
+    expect(leapFeb).toEqual({
+      bounded: true,
+      startIso: '2024-02-01',
+      endIso: '2024-02-29',
+    });
   });
 
   it('year uses April FY by default', () => {
@@ -207,6 +217,20 @@ describe('stepHomePeriod', () => {
     });
   });
 
+  it('clamps 31 Jan into February instead of inventing 31 Feb', () => {
+    const from31: HomePeriodState = { mode: 'month', anchorIso: '2026-01-31' };
+    expect(stepHomePeriod(from31, 1)).toEqual({
+      mode: 'month',
+      anchorIso: '2026-02-28',
+    });
+    expect(stepHomePeriod({ mode: 'month', anchorIso: '2024-01-31' }, 1)).toEqual(
+      {
+        mode: 'month',
+        anchorIso: '2024-02-29',
+      },
+    );
+  });
+
   it('steps year (FY) by 12 months', () => {
     const state: HomePeriodState = { mode: 'year', anchorIso: '2026-06-15' };
     const next = stepHomePeriod(state, 1);
@@ -264,7 +288,7 @@ describe('isoDateInHomeWindow', () => {
 });
 
 describe('isoDateInInclusiveRange', () => {
-  it('includes edges', () => {
+  it('includes start and end; excludes the day before start and the day after end', () => {
     expect(
       isoDateInInclusiveRange('2026-07-01', '2026-07-01', '2026-07-31'),
     ).toBe(true);
@@ -273,6 +297,9 @@ describe('isoDateInInclusiveRange', () => {
     ).toBe(true);
     expect(
       isoDateInInclusiveRange('2026-06-30', '2026-07-01', '2026-07-31'),
+    ).toBe(false);
+    expect(
+      isoDateInInclusiveRange('2026-08-01', '2026-07-01', '2026-07-31'),
     ).toBe(false);
   });
 });

@@ -25,6 +25,7 @@ import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
 import { FieldLabel } from '@/ui/components/FieldLabel';
 import { fieldInputPaddingX, fieldStyles, fieldValueMutedTypography } from '@/ui/components/fieldStyles';
 import {
+  OverlaySheetFooter,
   SelectSheetTitle,
   selectSheetListMaxHeight,
   selectSheetStyles,
@@ -36,7 +37,6 @@ import {
   fonts,
   fontSize,
   iconSize,
-  layout,
   radii,
   space,
 } from '@/ui/theme/tokens';
@@ -290,14 +290,13 @@ export function MultiSelectPillRow({
         bodyStyle={selectSheetStyles.sheet}
         motionVariant={motionVariant}
         footer={
-          <View style={styles.footer}>
+          <OverlaySheetFooter>
             <Button
               label="Done"
               variant="success"
               onPress={() => setSheetOpen(false)}
-              style={styles.footerBtn}
             />
-          </View>
+          </OverlaySheetFooter>
         }
       >
         <SelectSheetTitle
@@ -502,16 +501,5 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     textAlign: 'center',
     paddingVertical: space[20],
-  },
-  /** Same sticky footer family as Search Filters / Analysis custom range. */
-  footer: {
-    flexDirection: 'row',
-    gap: space[10],
-    paddingHorizontal: layout.screenHorizontalPadding,
-    paddingTop: space[12],
-    paddingBottom: space[14],
-  },
-  footerBtn: {
-    flex: 1,
   },
 });

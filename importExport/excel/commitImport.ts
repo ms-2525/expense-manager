@@ -125,12 +125,8 @@ export async function commitImport(
           row.paymentModeId,
           row.payeeId,
           row.remarks,
-          storedCashbackColumns(
-            row.cashbackPercentBp ? row.cashbackPercentBp : null,
-          ).cashbackPercentBp,
-          storedCashbackColumns(
-            row.cashbackPercentBp ? row.cashbackPercentBp : null,
-          ).cashbackRateSet,
+          storedCashbackColumns(row.cashbackPercentBp).cashbackPercentBp,
+          storedCashbackColumns(row.cashbackPercentBp).cashbackRateSet,
           row.linkedTransactionId,
           now,
           now,

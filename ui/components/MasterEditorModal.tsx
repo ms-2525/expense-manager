@@ -1,6 +1,6 @@
 /**
- * Shared create/edit modal chrome for master lists
- * (soft Cancel · Delete · Save — §28.4–28.5).
+ * Shared create/edit overlay for master lists
+ * (FormFooter Cancel · Delete · Save — same chrome as Budget Add/Edit).
  *
  * Soft keyboard + clamp/scroll: owned by `CenteredOverlay`.
  * Name + icon preview: form `TextField` (same 16px / fieldBorder as Add txn);
@@ -8,19 +8,17 @@
  *
  * Ambiguous dismiss (backdrop / Android back) uses unsaved-changes guard.
  * Footer Cancel and Save always close without that dialog.
+ * Exclusive Save lock lives on FormFooter — do not add a second mutex here.
  */
 
 import { type ReactNode, useRef } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 
-import { Button } from '@/ui/components/Button';
-import {
-  createExclusiveActionLock,
-  pressExclusive,
-  type ExclusiveAction,
-} from '@/ui/components/exclusiveActionLock';
 import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
 import { EmojiIconField } from '@/ui/components/EmojiIconField';
+import { type ExclusiveAction } from '@/ui/components/exclusiveActionLock';
+import { FormFooter } from '@/ui/components/formFooterStyles';
+import { selectSheetStyles } from '@/ui/components/selectSheetStyles';
 import { TextField } from '@/ui/components/TextField';
 import { UnsavedChangesDialog } from '@/ui/components/UnsavedChangesDialog';
 import { resolveMasterEmoji } from '@/ui/emoji/masterEmoji';
@@ -125,7 +123,6 @@ export function MasterEditorModal({
 }: MasterEditorModalProps) {
   const baselineRef = useRef<EditorSnapshot | null>(null);
   const wasVisibleRef = useRef(false);
-  const actionLockRef = useRef(createExclusiveActionLock());
   const saveLoading = busy && busyAction === 'save';
   const deleteLoading = busy && busyAction === 'delete';
 
@@ -153,47 +150,25 @@ export function MasterEditorModal({
     leave.requestLeave(onCancel);
   }
 
-  const actionRow = (
-    <View style={styles.modalActions}>
-      <Button
-        label="Cancel"
-        variant="warning"
-        onPress={pressExclusive(actionLockRef.current, onCancel)}
-        disabled={busy}
-        style={styles.modalBtn}
-      />
-      {showDelete && onDelete ? (
-        <Button
-          label="Delete"
-          variant="danger"
-          onPress={pressExclusive(actionLockRef.current, onDelete)}
-          loading={deleteLoading}
-          disabled={busy}
-          style={styles.modalBtn}
-        />
-      ) : null}
-      <Button
-        label="Save"
-        variant="success"
-        onPress={pressExclusive(actionLockRef.current, onSave)}
-        loading={saveLoading}
-        disabled={busy}
-        style={styles.modalBtn}
-      />
-    </View>
-  );
-
   return (
     <>
       <CenteredOverlay
         visible={visible}
         onDismiss={handleAmbiguousDismiss}
         dismissOnBackdrop={!busy}
-        bodyStyle={styles.body}
-        // Sticky under scroll — avoids backdrop/scroll stealing CTA taps.
-        footer={actionRow}
+        bodyStyle={[selectSheetStyles.sheet, styles.body]}
+        footer={
+          <FormFooter
+            onCancel={onCancel}
+            onSave={onSave}
+            onDelete={showDelete && onDelete ? onDelete : undefined}
+            saving={saveLoading}
+            deleting={deleteLoading}
+            safeArea={false}
+          />
+        }
       >
-        <Text style={styles.modalTitle}>{title}</Text>
+        <Text style={selectSheetStyles.sheetTitle}>{title}</Text>
         <TextField
           dense
           label={nameLabel}
@@ -232,30 +207,14 @@ export function MasterEditorModal({
 }
 
 const styles = StyleSheet.create({
+  /** Shrink-wrap + dense-field gap (TextField `dense` has no wrap margin). */
   body: {
-    padding: space[16],
-    gap: space[10],
     flexGrow: 0,
-  },
-  modalTitle: {
-    fontFamily: fonts.bold,
-    fontSize: fontSize.xl,
-    color: colors.textPrimary,
-    marginBottom: space[4],
+    gap: space[10],
   },
   systemNote: {
     fontFamily: fonts.regular,
     fontSize: fontSize.sm,
     color: colors.textSoft,
-  },
-  modalActions: {
-    flexDirection: 'row',
-    gap: space[10],
-    paddingHorizontal: space[16],
-    paddingTop: space[12],
-    paddingBottom: space[14],
-  },
-  modalBtn: {
-    flex: 1,
   },
 });

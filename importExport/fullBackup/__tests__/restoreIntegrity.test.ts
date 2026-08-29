@@ -1,8 +1,10 @@
 import {
   assertForeignKeyCheckResult,
   findBackupIntegrityProblem,
+  sanitizeAutofillObservationRefs,
   RESTORE_MISSING_PROFILE_MESSAGE,
   RESTORE_ORPHAN_MESSAGE,
+  RESTORE_UNSAFE_ATTACHMENT_MESSAGE,
 } from '../restoreIntegrity';
 import type { BackupTableRows } from '../types';
 
@@ -127,6 +129,46 @@ describe('findBackupIntegrityProblem', () => {
     expect(findBackupIntegrityProblem(tables)).toBe(RESTORE_ORPHAN_MESSAGE);
   });
 
+  it('refuses a fingerprint that points at a missing transaction', () => {
+    const tables: BackupTableRows = {
+      user_profile: [{ id: 'u1' }],
+      accounts: [{ id: 'acc-cash' }],
+      transactions: [{ id: 'txn-1', outflow_account_id: 'acc-cash' }],
+      sms_fingerprint_state: [
+        { id: 'fp-1', fingerprint: 'x', transaction_id: 'txn-missing' },
+      ],
+    };
+    expect(findBackupIntegrityProblem(tables)).toBe(RESTORE_ORPHAN_MESSAGE);
+  });
+
+  it('accepts a fingerprint with a null transaction_id', () => {
+    const tables: BackupTableRows = {
+      user_profile: [{ id: 'u1' }],
+      sms_fingerprint_state: [
+        { id: 'fp-1', fingerprint: 'x', transaction_id: null },
+      ],
+    };
+    expect(findBackupIntegrityProblem(tables)).toBeNull();
+  });
+
+  it('refuses an attachment id that could escape the attachments folder', () => {
+    const tables: BackupTableRows = {
+      user_profile: [{ id: 'u1' }],
+      accounts: [{ id: 'acc-cash' }],
+      transactions: [{ id: 'txn-1', outflow_account_id: 'acc-cash' }],
+      transaction_attachments: [
+        {
+          id: '../secret',
+          transaction_id: 'txn-1',
+          storage_key: '../../evil',
+        },
+      ],
+    };
+    expect(findBackupIntegrityProblem(tables)).toBe(
+      RESTORE_UNSAFE_ATTACHMENT_MESSAGE,
+    );
+  });
+
   it('refuses a leftover slice whose parent budget is not in the file', () => {
     const tables: BackupTableRows = {
       user_profile: [{ id: 'u1' }],
@@ -157,5 +199,43 @@ describe('assertForeignKeyCheckResult', () => {
     expect(() =>
       assertForeignKeyCheckResult({ threw: false, rows: [] }),
     ).not.toThrow();
+  });
+});
+
+describe('sanitizeAutofillObservationRefs', () => {
+  it('nulls missing category/payee/txn refs and keeps valid ones', () => {
+    const tables: BackupTableRows = {
+      user_profile: [{ id: 'u1' }],
+      categories: [{ id: 'cat-food' }],
+      payees: [{ id: 'pay-1' }],
+      transactions: [{ id: 'txn-1' }],
+      sms_autofill_observations: [
+        {
+          id: 'obs-1',
+          category_id: 'cat-missing',
+          subcategory_id: 'sub-missing',
+          payee_id: 'pay-1',
+          transaction_id: 'txn-gone',
+        },
+        {
+          id: 'obs-2',
+          category_id: 'cat-food',
+          payee_id: 'pay-missing',
+          transaction_id: 'txn-1',
+        },
+      ],
+    };
+    sanitizeAutofillObservationRefs(tables);
+    expect(tables.sms_autofill_observations![0]).toMatchObject({
+      category_id: null,
+      subcategory_id: null,
+      payee_id: 'pay-1',
+      transaction_id: null,
+    });
+    expect(tables.sms_autofill_observations![1]).toMatchObject({
+      category_id: 'cat-food',
+      payee_id: null,
+      transaction_id: 'txn-1',
+    });
   });
 });

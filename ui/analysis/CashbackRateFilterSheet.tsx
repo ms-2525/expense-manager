@@ -150,7 +150,7 @@ const styles = StyleSheet.create({
   },
   tick: {
     color: colors.textPrimary,
-    fontSize: 11,
+    fontSize: fontSize['2xs'],
     fontFamily: fonts.bold,
   },
   mid: { flex: 1, minWidth: 0 },

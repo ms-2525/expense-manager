@@ -69,7 +69,7 @@ export function AttachmentStrip({
                         ? 'document-text-outline'
                         : 'document-outline'
                     }
-                    size={28}
+                    size={iconSize.empty}
                     color={missing ? colors.btnWarningLabel : colors.textSoft}
                   />
                   <Text

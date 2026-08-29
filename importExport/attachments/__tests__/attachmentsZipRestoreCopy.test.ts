@@ -1,4 +1,9 @@
-import { attachmentsZipNoMatchMessage } from '../attachmentsZipRestoreCopy';
+import {
+  attachmentsZipFileTooLargeMessage,
+  attachmentsZipNoMatchMessage,
+  attachmentsZipSizeMismatchMessage,
+  attachmentsZipTooLargeMessage,
+} from '../attachmentsZipRestoreCopy';
 
 describe('attachmentsZipNoMatchMessage', () => {
   it('explains empty books after a full restore', () => {
@@ -15,5 +20,13 @@ describe('attachmentsZipNoMatchMessage', () => {
     expect(message).toMatch(/3 file/);
     expect(message).toMatch(/5 record/);
     expect(message).toMatch(/Nothing was restored/);
+  });
+});
+
+describe('zip fail-closed copy', () => {
+  it('says no files were written on size / cap failures', () => {
+    expect(attachmentsZipSizeMismatchMessage()).toMatch(/No files were written/i);
+    expect(attachmentsZipTooLargeMessage()).toMatch(/No files were written/i);
+    expect(attachmentsZipFileTooLargeMessage()).toMatch(/10 MB/i);
   });
 });

@@ -15,9 +15,10 @@ import {
 } from '@/domain/recurring';
 
 import type { AppDatabase } from './db';
-import { runDbWrite } from './dbWrite';
+import { runDbWrite, withDbTransaction } from './dbWrite';
 import { getTransactionCreateAllowance } from './freemium';
 import { nowIso } from './ids';
+import { invalidatePaintsForAccounts } from './paintInvalidation';
 import {
   getRecurringTemplate,
   listPostedOccurrenceDatesForTemplate,
@@ -25,8 +26,9 @@ import {
   serializeSkipDates,
   type RecurringTemplate,
 } from './recurringTemplates';
+import { isUniqueConstraintError } from './sqliteErrors';
 import {
-  createTransaction,
+  createTransactionInWrite,
   getTransaction,
   type Transaction,
   type TransactionInput,
@@ -222,27 +224,11 @@ export type AcceptRecurringResult = {
   freemiumBlocked?: boolean;
 };
 
-async function advancePostedCursor(
-  db: AppDatabase,
-  userId: string,
-  candidate: CatchUpCandidate,
-  remainingScheduledDates: string[],
-): Promise<void> {
-  await runDbWrite(async () => {
-    await advanceTemplateCursor(
-      db,
-      userId,
-      candidate.templateId,
-      candidate.scheduledDate,
-      remainingScheduledDates,
-      true,
-    );
-  });
-}
-
 /**
- * Accept one catch-up candidate: create occurrence + advance cursor.
- * Same template + scheduled date is idempotent (returns the existing row).
+ * Accept one catch-up candidate: create occurrence + advance cursor
+ * in one `runDbWrite` / `withDbTransaction`. Same template + scheduled
+ * date is idempotent (returns the existing row). Unique-index collisions
+ * map to that already-posted path.
  */
 export async function acceptRecurringCandidate(
   db: AppDatabase,
@@ -251,47 +237,69 @@ export async function acceptRecurringCandidate(
   remainingScheduledDates: string[],
   inputOverrides?: Partial<TransactionInput>,
 ): Promise<AcceptRecurringResult> {
-  const existingId = await findPostedOccurrenceId(
-    db,
-    userId,
-    candidate.templateId,
-    candidate.scheduledDate,
-  );
-  if (existingId) {
-    const existing = await getTransaction(db, userId, existingId);
-    if (!existing) {
+  const input = candidateToTransactionInput(candidate, inputOverrides);
+
+  return runDbWrite(async () => {
+    let postedId = '';
+
+    await withDbTransaction(db, async () => {
+      const existingId = await findPostedOccurrenceId(
+        db,
+        userId,
+        candidate.templateId,
+        candidate.scheduledDate,
+      );
+      if (existingId) {
+        postedId = existingId;
+      } else {
+        const allowance = await getTransactionCreateAllowance(db, userId);
+        if (freemiumBlocksCreate(1, allowance.remaining)) {
+          throw new FreemiumLimitError(
+            'Free plan create limit reached. Subscribe to add more transactions.',
+          );
+        }
+        try {
+          const created = await createTransactionInWrite(db, userId, input, {
+            status: 'recurring',
+            recurringTemplateId: candidate.templateId,
+          });
+          postedId = created.id;
+        } catch (error) {
+          if (!isUniqueConstraintError(error)) throw error;
+          const racedId = await findPostedOccurrenceId(
+            db,
+            userId,
+            candidate.templateId,
+            candidate.scheduledDate,
+          );
+          if (!racedId) throw error;
+          postedId = racedId;
+        }
+      }
+
+      await advanceTemplateCursor(
+        db,
+        userId,
+        candidate.templateId,
+        candidate.scheduledDate,
+        remainingScheduledDates,
+        true,
+      );
+    });
+
+    if (postedId === '') {
+      throw new Error('Transaction was not saved. Please try again.');
+    }
+    const transaction = await getTransaction(db, userId, postedId);
+    if (!transaction) {
       throw new Error('Posted occurrence was not found. Please try again.');
     }
-    await advancePostedCursor(
-      db,
-      userId,
-      candidate,
-      remainingScheduledDates,
-    );
-    return { transaction: existing };
-  }
-
-  const allowance = await getTransactionCreateAllowance(db, userId);
-  if (freemiumBlocksCreate(1, allowance.remaining)) {
-    throw new FreemiumLimitError(
-      'Free plan create limit reached. Subscribe to add more transactions.',
-    );
-  }
-
-  const input = candidateToTransactionInput(candidate, inputOverrides);
-  const transaction = await createTransaction(db, userId, input, {
-    status: 'recurring',
-    recurringTemplateId: candidate.templateId,
+    invalidatePaintsForAccounts(userId, [
+      transaction.outflowAccountId,
+      transaction.inflowAccountId,
+    ]);
+    return { transaction };
   });
-
-  await advancePostedCursor(
-    db,
-    userId,
-    candidate,
-    remainingScheduledDates,
-  );
-
-  return { transaction };
 }
 
 /** Cancel (skip) one candidate — no txn write; advance cursor past that due. */

@@ -32,14 +32,16 @@ import { Button } from '@/ui/components/Button';
 import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
 import { DateField } from '@/ui/components/DateField';
 import { fieldStyles } from '@/ui/components/fieldStyles';
-import { selectSheetStyles } from '@/ui/components/selectSheetStyles';
+import {
+  OverlaySheetFooter,
+  selectSheetStyles,
+} from '@/ui/components/selectSheetStyles';
 import { HOME_PERIOD_OPTIONS } from '@/ui/hooks/useHomeOverview';
 import {
   colors,
   fonts,
   fontSize,
   iconSize,
-  layout,
   radii,
   space,
   textStyles,
@@ -280,20 +282,18 @@ export function HomePeriodControl({
         onDismiss={() => setCustomOpen(false)}
         bodyStyle={selectSheetStyles.sheet}
         footer={
-          <View style={styles.customFooter}>
+          <OverlaySheetFooter>
             <Button
               label="Cancel"
               variant="warning"
               onPress={() => setCustomOpen(false)}
-              style={styles.customFooterBtn}
             />
             <Button
               label="Apply"
               variant="success"
               onPress={applyCustom}
-              style={styles.customFooterBtn}
             />
-          </View>
+          </OverlaySheetFooter>
         }
       >
         <Text style={selectSheetStyles.sheetTitle}>Custom range</Text>
@@ -398,16 +398,5 @@ const styles = StyleSheet.create({
     fontSize: fontSize.sm,
     color: colors.moneyNegative,
     marginBottom: space[8],
-  },
-  /** Same soft Cancel · Apply row as Analysis custom range — sticky via overlay footer. */
-  customFooter: {
-    flexDirection: 'row',
-    gap: space[10],
-    paddingHorizontal: layout.screenHorizontalPadding,
-    paddingTop: space[12],
-    paddingBottom: space[14],
-  },
-  customFooterBtn: {
-    flex: 1,
   },
 });

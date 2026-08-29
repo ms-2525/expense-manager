@@ -18,6 +18,7 @@ import {
   colors,
   fonts,
   fontSize,
+  iconSize,
   radii,
   space,
 } from '@/ui/theme/tokens';
@@ -244,7 +245,7 @@ export function CardsHubCard({
           {dueSoon ? (
             <Ionicons
               name="warning"
-              size={18}
+              size={iconSize.chevron}
               color={colors.accentOrange}
               accessibilityLabel="Statement pending payment before due date"
               style={styles.dueWarnIcon}

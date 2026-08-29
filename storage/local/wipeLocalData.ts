@@ -4,11 +4,9 @@
  * clears PIN, deletes all product rows, reseeds starters, clears attachment files.
  */
 
-import * as FileSystem from 'expo-file-system/legacy';
-
 import { clearAllPaints } from './paintInvalidation';
 import { ensureSystemAccountTypes } from './accountTypes';
-import { ATTACHMENTS_DIR } from './attachments';
+import { clearPermanentAttachmentFiles } from './attachmentFiles';
 import type { AppDatabase } from './dbWrite';
 import { runDbWrite, withDbTransaction } from './dbWrite';
 import { ensureStarterMasters } from './ensureMasters';
@@ -50,11 +48,7 @@ const WIPE_DELETE_ORDER = [
 ] as const;
 
 async function clearAttachmentFiles(): Promise<void> {
-  const base = FileSystem.documentDirectory;
-  if (!base) return;
-  await FileSystem.deleteAsync(`${base}${ATTACHMENTS_DIR}`, {
-    idempotent: true,
-  });
+  await clearPermanentAttachmentFiles();
 }
 
 /**

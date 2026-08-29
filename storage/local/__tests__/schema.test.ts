@@ -71,8 +71,8 @@ describe('Phase A schema inventory (§27)', () => {
     expect(PHASE_A_PRODUCT_TABLES).toHaveLength(30);
   });
 
-  it('v29 bill-tracker tables stay in CREATE; v30 adds cashback_rate_set', () => {
-    expect(SCHEMA_VERSION).toBe(30);
+  it('v29 bill-tracker tables stay in CREATE; v30 cashback_rate_set; v31 recurring occurrence unique', () => {
+    expect(SCHEMA_VERSION).toBe(31);
     const ddl = getCreateStatements().join('\n');
     expect(ddl).toContain('CREATE TABLE IF NOT EXISTS budgets');
     expect(ddl).toContain('CREATE TABLE IF NOT EXISTS bill_trackers');
@@ -80,6 +80,7 @@ describe('Phase A schema inventory (§27)', () => {
     expect(ddl).toContain('CREATE TABLE IF NOT EXISTS recurring_template_tags');
     expect(ddl).toContain('PRIMARY KEY (template_id, tag_id)');
     expect(ddl).toMatch(/cashback_rate_set INTEGER NOT NULL DEFAULT 0/);
+    expect(ddl).toContain('idx_transactions_recurring_occurrence');
   });
 
   it('DDL creates every Phase A table including schema_migrations', () => {

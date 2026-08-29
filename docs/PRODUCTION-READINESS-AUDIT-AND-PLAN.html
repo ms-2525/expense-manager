@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>WM$G — Production-readiness audit &amp; airtight fix plan</title>
+<style>
+  :root {
+    --bg: #000814;
+    --bg-elev: #041028;
+    --surface: #0a1f3d;
+    --surface-alt: #081b36;
+    --surface-hi: #0f2a52;
+    --stroke: rgba(255,255,255,.08);
+    --stroke-strong: rgba(255,255,255,.14);
+    --text: #f0f4fa;
+    --soft: #c5d0e0;
+    --muted: #7f8ba4;
+    --secondary: #6d82a0;
+    --primary: #1d4ed8;
+    --ink: #6bb6ff;
+    --green: #3dde7a;
+    --red: #ff7a8a;
+    --orange: #f68002;
+    --purple: #c084fc;
+    --amber: #c9ad55;
+    --danger: #ff4433;
+    --radius: 18px;
+    --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background:
+      radial-gradient(1200px 600px at 10% -10%, rgba(107,182,255,.12), transparent 50%),
+      radial-gradient(900px 500px at 100% 0%, rgba(29,78,216,.16), transparent 45%),
+      var(--bg);
+    color: var(--text);
+    font-family: Manrope, "Segoe UI", system-ui, sans-serif;
+    line-height: 1.55;
+    font-size: 15px;
+  }
+  a { color: var(--ink); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 28px 20px 80px; }
+  header.hero {
+    background: linear-gradient(160deg, #0f2a52 0%, #0a1f3d 55%, #041028 100%);
+    border: 1px solid var(--stroke-strong);
+    border-radius: var(--radius);
+    padding: 28px 28px 22px;
+    margin-bottom: 22px;
+  }
+  .eyebrow {
+    color: var(--ink);
+    font-size: 12px;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    font-weight: 700;
+    margin: 0 0 8px;
+  }
+  h1 { font-size: 28px; line-height: 1.2; margin: 0 0 8px; font-weight: 700; }
+  .lede { color: var(--soft); margin: 0 0 18px; max-width: 70ch; }
+  .meta {
+    display: flex; flex-wrap: wrap; gap: 8px;
+  }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    border: 1px solid var(--stroke-strong);
+    background: rgba(0,0,0,.25);
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 12px;
+    color: var(--soft);
+  }
+  .pill b { color: var(--text); font-weight: 650; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+  .dot.ok { background: var(--green); }
+  .dot.warn { background: var(--orange); }
+  .dot.bad { background: var(--red); }
+  .dot.info { background: var(--ink); }
+  nav.toc {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 8px;
+    margin: 22px 0 0;
+  }
+  nav.toc a {
+    display: block;
+    background: rgba(0,8,20,.35);
+    border: 1px solid var(--stroke);
+    border-radius: 12px;
+    padding: 10px 12px;
+    color: var(--soft);
+    font-size: 13px;
+  }
+  nav.toc a:hover { border-color: rgba(107,182,255,.4); text-decoration: none; color: var(--text); }
+  nav.toc span { display: block; color: var(--ink); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; margin-bottom: 2px; }
+  h2 {
+    font-size: 20px;
+    margin: 36px 0 12px;
+    padding-top: 8px;
+  }
+  h3 { font-size: 16px; margin: 22px 0 8px; }
+  p { color: var(--soft); }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--stroke-strong);
+    border-radius: var(--radius);
+    padding: 18px 18px 16px;
+    margin: 12px 0;
+  }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  @media (max-width: 820px) {
+    .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    h1 { font-size: 24px; }
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13.5px;
+  }
+  th, td {
+    text-align: left;
+    vertical-align: top;
+    padding: 9px 10px;
+    border-bottom: 1px solid var(--stroke);
+  }
+  th { color: var(--muted); font-weight: 650; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
+  td { color: var(--soft); }
+  tr:last-child td { border-bottom: none; }
+  code, .file {
+    font-family: var(--mono);
+    font-size: 12px;
+    background: rgba(255,255,255,.06);
+    padding: 1px 5px;
+    border-radius: 4px;
+    color: #d7e6ff;
+  }
+  .sev {
+    font-size: 11px; font-weight: 700; letter-spacing: .04em;
+    border-radius: 999px; padding: 2px 8px; display: inline-block;
+    border: 1px solid transparent;
+  }
+  .sev.p1 { color: #ffd0d6; background: rgba(255,68,51,.18); border-color: rgba(255,122,138,.35); }
+  .sev.p2 { color: #ffd7b0; background: rgba(246,128,2,.16); border-color: rgba(246,128,2,.35); }
+  .sev.p3 { color: #c9d8ff; background: rgba(107,182,255,.12); border-color: rgba(107,182,255,.28); }
+  .sev.done { color: #b6f5cc; background: rgba(61,222,122,.12); border-color: rgba(61,222,122,.28); }
+  .sev.owner { color: #e4d0ff; background: rgba(192,132,252,.14); border-color: rgba(192,132,252,.32); }
+  ul { color: var(--soft); padding-left: 18px; }
+  li { margin: 4px 0; }
+  .ticket {
+    border: 1px solid var(--stroke-strong);
+    background: var(--surface-alt);
+    border-radius: 14px;
+    padding: 14px 16px;
+    margin: 10px 0;
+  }
+  .ticket h4 { margin: 0 0 6px; font-size: 15px; }
+  .ticket .row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+  .k { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; margin: 10px 0 4px; }
+  .note { color: var(--muted); font-size: 13px; }
+  footer {
+    margin-top: 40px;
+    color: var(--muted);
+    font-size: 12px;
+    border-top: 1px solid var(--stroke);
+    padding-top: 16px;
+  }
+  .stat {
+    background: rgba(0,0,0,.22);
+    border: 1px solid var(--stroke);
+    border-radius: 14px;
+    padding: 12px 14px;
+  }
+  .stat .n { font-size: 22px; font-weight: 750; color: var(--text); }
+  .stat .l { color: var(--muted); font-size: 12px; }
+  .callout {
+    border-left: 3px solid var(--ink);
+    background: rgba(107,182,255,.08);
+    padding: 10px 14px;
+    border-radius: 0 12px 12px 0;
+    color: var(--soft);
+    margin: 12px 0;
+  }
+  .callout.warn { border-left-color: var(--orange); background: rgba(246,128,2,.08); }
+  .callout.ok { border-left-color: var(--green); background: rgba(61,222,122,.08); }
+  .phase {
+    display: flex; gap: 12px; align-items: flex-start;
+  }
+  .phase-num {
+    flex: none; width: 42px; height: 42px; border-radius: 12px;
+    background: rgba(29,78,216,.35); color: var(--ink);
+    display: grid; place-items: center; font-weight: 800;
+  }
+  @media print {
+    body { background: #fff; color: #111; }
+    .hero, .card, .ticket { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <p class="eyebrow">Where'd my money go (WM$G)</p>
+    <h1>Production-readiness audit &amp; airtight implementation plan</h1>
+    <p class="lede">
+      End-to-end audit of the features that actually ship in the current Expo / SQLite app —
+      money, dates, filters, sort, search, CRUD, archive, dashboard consistency, backup, Excel, and attachments.
+      This document is the audit report plus the remaining work to close every genuine hole.
+    </p>
+    <div class="meta">
+      <span class="pill"><span class="dot info"></span> Audit date <b>29 Aug 2026</b></span>
+      <span class="pill"><span class="dot ok"></span> Jest <b>380 / 380 suites · 2426 tests</b></span>
+      <span class="pill"><span class="dot ok"></span> Typecheck <b>pass</b></span>
+      <span class="pill"><span class="dot ok"></span> Fixed this pass <b>6 bugs</b></span>
+      <span class="pill"><span class="dot warn"></span> Remaining tickets <b>11</b></span>
+      <span class="pill"><span class="dot info"></span> Schema <b>v30</b></span>
+    </div>
+    <nav class="toc" aria-label="Contents">
+      <a href="#exec"><span>00</span> Executive summary</a>
+      <a href="#inventory"><span>01</span> Feature inventory</a>
+      <a href="#working"><span>02</span> Verified correct</a>
+      <a href="#fixed"><span>03</span> Bugs already smashed</a>
+      <a href="#remaining"><span>04</span> Remaining holes</a>
+      <a href="#calc"><span>05</span> Calculation / date / CRUD</a>
+      <a href="#plan"><span>06</span> Implementation plan</a>
+      <a href="#tickets"><span>07</span> Ticket specs</a>
+      <a href="#device"><span>08</span> Device smoke</a>
+      <a href="#risks"><span>09</span> Owner decisions &amp; risks</a>
+    </nav>
+  </header>
+
+  <section id="exec">
+    <h2>0. Executive summary</h2>
+    <div class="grid-3">
+      <div class="stat"><div class="n" style="color:var(--green)">Solid core</div><div class="l">Integer paise, inclusive ISO dates, one running-balance engine, paint caches, exclusive Save lock</div></div>
+      <div class="stat"><div class="n" style="color:var(--ink)">6 landed</div><div class="l">Global sort time, Budget future dates, Analysis transfer sign, account-delete cascade, Excel float, drill-sort tie-break</div></div>
+      <div class="stat"><div class="n" style="color:var(--orange)">11 left</div><div class="l">Closed-pot writes, catch-up atomicity, archived transfer volume, 0% cashback, opening as-of, device smoke</div></div>
+    </div>
+    <div class="callout ok">
+      <b>What is already production-grade:</b> ledger money is never IEEE float. Dates are civil ISO, not UTC midnight. Home / ledger / Cards outstanding share one cash-flow engine. Transaction edit updates the same row. Delete is hard and targeted. Archive is accounts only.
+    </div>
+    <div class="callout warn">
+      <b>What is not airtight yet:</b> a few screens still disagree on the same transfer or 0% cashback; catch-up Accept is two writes; closed pots can still take reconcile / Apply %; opening as-of is not a true snapshot cutoff. Those are the smash list below — no restyle, no second money engine.
+    </div>
+  </section>
+
+  <section id="inventory">
+    <h2>1. Complete feature inventory (as-built)</h2>
+    <p>Audited against routes and domain, not the PRD wishlist. Online sync, paywall, PDF, and a Transfers gallery tile are <b>not built</b>.</p>
+    <div class="card">
+      <table>
+        <thead><tr><th>Area</th><th>What the user can do today</th></tr></thead>
+        <tbody>
+          <tr><td>Home</td><td>Period day / week / month / FY / custom / all-time. Balance · Outstanding · Net. EXP·INV / INC·TRF. Live + archived cards. + / Search / SMS / catch-up.</td></tr>
+          <tr><td>Transactions tab</td><td>Global newest-first day list, Load next, + / Search. No SMS icon, no filter chips.</td></tr>
+          <tr><td>Expense / income / transfer</td><td>Create, edit, hard-delete, copy, link, reconcile, cashback %, tags, payee, mode, remarks, time, calculator.</td></tr>
+          <tr><td>Accounts</td><td>CRUD, opening + as-of, types, archive / unarchive, two-step delete, credit-card fields, notes pad.</td></tr>
+          <tr><td>Ledger</td><td>By month + Recent, running balance, day Net.</td></tr>
+          <tr><td>Masters</td><td>Categories + subs (Investment flag), modes, tags, payees, cashback rates. Global or Account-wise.</td></tr>
+          <tr><td>Search / filters</td><td>Notes + T-id. Date, type (incl. Investment), account, category/sub (parent-narrowed), amount, tags, payee, mode, link, files, reconciled, source, hide archived, cashback.</td></tr>
+          <tr><td>Analysis</td><td>Hub, category matrix, Investments, Accounts, cash-flow calendar, Trends, Compare, Breakdown, Cashback, Cashback rates, Apply %, Hide archived.</td></tr>
+          <tr><td>Budget</td><td>Wayfinder envelopes, leftover, pace, category boards, time grains.</td></tr>
+          <tr><td>Cards</td><td>Credit-card FIFO status + statement; bill trackers (not accounts).</td></tr>
+          <tr><td>Recurring / SMS</td><td>Templates, catch-up, SMS Helper, Autofill.</td></tr>
+          <tr><td>Data</td><td>Excel import/export, full <code>.embackup</code>, attachment zip, PIN, currency / date / amount / FY.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">There is <b>no transaction archive or trash</b>. Delete is permanent. Archive = closed account. Budget, SMS Autofill, and bill trackers are discardable feature folders.</p>
+  </section>
+
+  <section id="working">
+    <h2>2. Features verified correct</h2>
+    <p>Proven by reading the domain/storage path and by existing + new tests — not by “it compiled” or a screenshot.</p>
+    <div class="grid-2">
+      <div class="card">
+        <h3>Money</h3>
+        <ul>
+          <li>Integer minor units only; write path Zod <code>.int()</code> + <code>assertIntegerMinor</code>.</li>
+          <li>One cash-flow sign for every account type, including cards.</li>
+          <li>No stored current-balance column. Home and ledger both call <code>computeRunningBalances</code>.</li>
+          <li>Portfolio transfers net to 0; volume is outbound legs.</li>
+          <li>Investment is presentation-only (<code>classifyReportingFlow</code>).</li>
+          <li>Cashback ₹ is display-only — never income.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Dates, search, CRUD</h3>
+        <ul>
+          <li>Inclusive ISO ranges (Jan 1–31 includes both ends).</li>
+          <li>Local noon / local YMD — no UTC day jump on stored dates.</li>
+          <li>April FY Q2 = 1 Jul–30 Sep (<code>fyChunkRange</code>).</li>
+          <li>Search A + B.1 does not hide all of A.</li>
+          <li>Edit is <code>UPDATE</code> by id. Cancel / Discard does not write.</li>
+          <li>FormFooter exclusive lock. SMS save + fingerprint share one SQLite txn.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="fixed">
+    <h2>3. Bugs already smashed (this audit pass)</h2>
+    <div class="card">
+      <table>
+        <thead>
+          <tr><th>ID</th><th>Feature</th><th>Problem</th><th>Root cause</th><th>Sev</th><th>Fix landed</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="sev done">F1</span></td>
+            <td>Global list / Search</td>
+            <td>Same-day evening could sit below morning. One-account search disagreed with all-account search.</td>
+            <td><code>TX_ORDER_RECENT</code> omitted <code>transaction_time</code>.</td>
+            <td>P1</td>
+            <td>Reverse of ledger §10.6 including time. Tests lock evening above morning.</td>
+          </tr>
+          <tr>
+            <td><span class="sev done">F2</span></td>
+            <td>Budget Spent</td>
+            <td>Future-dated tx in this week/month/FY counted on Home/Analysis, not Budget.</td>
+            <td>Load clipped to today while <code>project()</code> used the full grain box.</td>
+            <td>P1</td>
+            <td><code>budgetAnalysisLinesLoadRange</code> unions open boxes. No today clip.</td>
+          </tr>
+          <tr>
+            <td><span class="sev done">F3</span></td>
+            <td>Analysis Accounts / Trends</td>
+            <td>Transfer ₹5,000 A→B showed +₹5,000 on <b>both</b> accounts.</td>
+            <td><code>computeTransferTotals</code> used unsigned form amount.</td>
+            <td>P1</td>
+            <td>Folds <code>analysisLineCashflowMinor(line, accountId)</code>. Out − / in +.</td>
+          </tr>
+          <tr>
+            <td><span class="sev done">F4</span></td>
+            <td>Account delete</td>
+            <td>Account-wise masters <code>SET NULL</code> hit global uniques. Cashback rates FK-aborted. Recurring stayed active with null accounts.</td>
+            <td>Detach-to-global instead of deleting scoped rows.</td>
+            <td>P1</td>
+            <td>Deletes Account-wise masters + budgets + cashback rates; pauses templates like archive.</td>
+          </tr>
+          <tr>
+            <td><span class="sev done">F5</span></td>
+            <td>Excel import amounts</td>
+            <td><code>Math.round(float * 100)</code> (19.99 drift).</td>
+            <td>IEEE multiply instead of typed-amount path.</td>
+            <td>P2</td>
+            <td><code>displayToMinor(v.toFixed(2))</code>.</td>
+          </tr>
+          <tr>
+            <td><span class="sev done">F6</span></td>
+            <td>Analysis drill sort</td>
+            <td>Same amount + same date could reshuffle.</td>
+            <td>No id tie-break.</td>
+            <td>P3</td>
+            <td>Stable <code>transactionId</code> order.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="remaining">
+    <h2>4. Remaining holes (smash list)</h2>
+    <p>R1–R10 landed 2026-08-29 (R8 as the safe half). R11 device smoke is still unverified. Original findings stay below for history.</p>
+    <div class="card">
+      <table>
+        <thead>
+          <tr><th>ID</th><th>Feature</th><th>Problem</th><th>Sev</th><th>Why it is a bug</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="sev done">R1</span></td>
+            <td>Closed pot — reconcile</td>
+            <td>Archived-account txns still accept the reconcile toggle. Create/Edit already refuse the pot.</td>
+            <td><span class="sev p1">P1</span></td>
+            <td>A closed pot must not take ledger writes. Reconcile is a write.</td>
+          </tr>
+          <tr>
+            <td><span class="sev done">R2</span></td>
+            <td>Closed pot — Apply cashback %</td>
+            <td><code>updateTransactionsCashbackPercentBp</code> has no archive check. Analysis default includes archived history.</td>
+            <td><span class="sev p1">P1</span></td>
+            <td>Same closed-pot rule. Apply can rewrite history the user cannot Edit.</td>
+          </tr>
+          <tr>
+            <td><span class="sev done">R3</span></td>
+            <td>Catch-up Accept</td>
+            <td>Post and cursor advance are two <code>runDbWrite</code>s. No unique index on template + date.</td>
+            <td><span class="sev p1">P1</span></td>
+            <td>A failed second write leaves a posted row while the card stays. Two screens can still double-post.</td>
+          </tr>
+          <tr>
+            <td><span class="sev done">R4</span></td>
+            <td>Home TRF vs archived</td>
+            <td>Live inbound transfer from an archived pot: volume ₹0, count 1. Hide-archived Analysis drops the whole transfer.</td>
+            <td><span class="sev p2">P2</span></td>
+            <td>Money did move on the live side. Volume must use included legs, not “outbound only ÷ 2”.</td>
+          </tr>
+          <tr>
+            <td><span class="sev done">R5</span></td>
+            <td>Search from one account</td>
+            <td>Doorway Search still paints transfers with global (unsigned) polarity. Ledger for that account is signed.</td>
+            <td><span class="sev p2">P2</span></td>
+            <td>Same account + same month: Search Trf/Net ≠ month hub Trf/Net.</td>
+          </tr>
+          <tr>
+            <td><span class="sev done">R6</span></td>
+            <td>0% cashback</td>
+            <td>Earn report treats 0% as a rate. Rates matrix and Excel Cashback ₹ column skip <code>&lt;= 0</code>.</td>
+            <td><span class="sev p2">P2</span></td>
+            <td>Schema v30 lock: blank ≠ 0%. A set 0% must round-trip everywhere.</td>
+          </tr>
+          <tr>
+            <td><span class="sev done">R7</span></td>
+            <td>Catch-up Inv pills</td>
+            <td>Day headers classify investment rules as Exp. After Accept, ledger shows Inv.</td>
+            <td><span class="sev p2">P2</span></td>
+            <td>Same classifier as Home — pass <code>categoryIsInvestment</code> on catch-up lines.</td>
+          </tr>
+          <tr>
+            <td><span class="sev done">R8</span></td>
+            <td>Opening as-of vs past Home period (safe half)</td>
+            <td>An account whose as-of is 1 Aug still adds its opening to “Balance as of 31 Jul”.</td>
+            <td><span class="sev p2">P2</span> <span class="sev owner">Owner</span></td>
+            <td>As-of is not a snapshot cutoff today. Period-end polarity should skip books that have not started.</td>
+          </tr>
+          <tr>
+            <td><span class="sev done">R9</span></td>
+            <td>Excel export summary</td>
+            <td>“Expense” count includes investment-flagged spends.</td>
+            <td><span class="sev p3">P3</span></td>
+            <td>In-app Exp + Inv are split. Summary can say Exp / Inv / Inc / Trf.</td>
+          </tr>
+          <tr>
+            <td><span class="sev done">R10</span></td>
+            <td>Global day totals flags</td>
+            <td><code>listGlobalDayTotalsForIsoDates</code> omits investment flags (harmless while headers are Net-only).</td>
+            <td><span class="sev p3">P3</span></td>
+            <td>If type splits are ever shown, they would be wrong. Cheap to lock now.</td>
+          </tr>
+          <tr>
+            <td>R11</td>
+            <td>Device smoke</td>
+            <td>This pass did not run the APK. SMS tray, landscape calendar, keyboard sheets, backup on device unverified.</td>
+            <td><span class="sev p2">P2</span></td>
+            <td>Unit tests cannot catch Fabric overlay / tray-icon / IME bugs.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="calc">
+    <h2>5. Calculation, date, filter, sort, CRUD, consistency</h2>
+    <div class="grid-2">
+      <div class="card">
+        <h3>Calculations</h3>
+        <p>One engine: opening + signed deltas. After F3, Analysis account Transfer matches Home/ledger sign. Budget Spent is a counted walk (never below 0) — different metric from Analysis signed cells, by design. Cards outstanding = flipped ledger stock.</p>
+      </div>
+      <div class="card">
+        <h3>Dates / filters / sort</h3>
+        <p>Inclusive ISO everywhere that matters. After F1, global newest-first is reverse of ledger including clock time. Filters do not write SQLite. Hide-archived is Analysis session vs Search filter vs Budget unfiltered — three surfaces, documented product split.</p>
+      </div>
+      <div class="card">
+        <h3>CRUD / persistence</h3>
+        <p>Edit updates. Cancel does not save. Txn delete is hard and targeted. After F4, account delete no longer poisons global uniques or dies on cashback FK. Offline-only; no network on core paths.</p>
+      </div>
+      <div class="card">
+        <h3>Cross-feature</h3>
+        <p>Home live-only vs Analysis include-archived (default) vs Budget unfiltered is owner-chosen. Remaining disagreements to smash: Search-from-account transfers (R5), archived transfer volume (R4), 0% cashback (R6), catch-up Inv (R7).</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="plan">
+    <h2>6. Implementation plan — smash remaining bugs</h2>
+    <p>
+      Rules for whoever executes this: smallest valid change, reuse the existing primitive, add a regression test, run <code>npm test</code> + <code>npm run typecheck</code>, update <code>docs/IMPLEMENTATION.md</code> when user-visible. Do not invent a second cache, money engine, overlay, or mutex. Do not restyle.
+    </p>
+
+    <div class="card">
+      <div class="phase">
+        <div class="phase-num">1</div>
+        <div>
+          <h3 style="margin-top:0">Integrity first (no more writes on closed / half-posted data)</h3>
+          <p>R1 · R2 · R3. Stop mutating archived history. Make catch-up Accept one write + a unique guard. These can duplicate or corrupt books.</p>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="phase">
+        <div class="phase-num">2</div>
+        <div>
+          <h3 style="margin-top:0">One answer per concept</h3>
+          <p>R4 · R5 · R6 · R7. Same transfer, same 0% rate, same investment flag must agree on every screen that claims that concept.</p>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="phase">
+        <div class="phase-num">3</div>
+        <div>
+          <h3 style="margin-top:0">Period snapshot + export polish</h3>
+          <p>R8 (needs a one-line owner confirm) · R9 · R10. Then freeze the helpers with fixtures that Home, Analysis, Budget, and Excel all consume.</p>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="phase">
+        <div class="phase-num">4</div>
+        <div>
+          <h3 style="margin-top:0">Device proof</h3>
+          <p>R11. Dev APK, uninstall/reinstall if tray or orientation. Walk the smoke list in §8. If a Fabric/IME crash appears, fix that class — do not paper over it.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tickets">
+    <h2>7. Ticket specs (do these in order)</h2>
+
+    <div class="ticket" id="t-r1">
+      <div class="row"><span class="sev done">Done</span><span class="sev p1">P1</span><span class="pill">Phase 1</span><span class="pill">R1</span></div>
+      <h4>Closed pot cannot reconcile</h4>
+      <div class="k">Problem</div>
+      <p><code>setTransactionReconciled</code> writes on archived-account rows. Detail hides Edit/Copy but still wires the toggle.</p>
+      <div class="k">Fix</div>
+      <ul>
+        <li>In <code>setTransactionReconciled</code>, refuse if outflow or inflow account is archived (<code>ARCHIVED_ACCOUNT_CLOSED_MESSAGE</code>).</li>
+        <li>Detail UI: do not pass <code>onReconciledChange</code> when <code>touchesArchivedAccount</code>.</li>
+      </ul>
+      <div class="k">Files</div>
+      <p><code>storage/local/transactionCrud.ts</code> · <code>ui/hooks/useTransactionDetail.ts</code> · <code>app/transactions/[id]/index.tsx</code></p>
+      <div class="k">Tests</div>
+      <p>Storage: reconcile on archived pot throws. UI: archived detail does not call the writer.</p>
+      <div class="k">Do not</div>
+      <p>Do not add a second closed-pot helper. Reuse <code>transactionTouchesArchivedAccount</code> / <code>ARCHIVED_ACCOUNT_CLOSED_MESSAGE</code>.</p>
+    </div>
+
+    <div class="ticket" id="t-r2">
+      <div class="row"><span class="sev done">Done</span><span class="sev p1">P1</span><span class="pill">Phase 1</span><span class="pill">R2</span></div>
+      <h4>Apply cashback % skips archived pots</h4>
+      <div class="k">Problem</div>
+      <p>Bulk apply can rewrite <code>cashback_percent_bp</code> on txs that touch archived accounts.</p>
+      <div class="k">Fix</div>
+      <ul>
+        <li>Inside <code>updateTransactionsCashbackPercentBp</code>, drop (or reject) rows whose outflow/inflow is archived.</li>
+        <li>Apply screen: when Hide archived is off, still do not tick archived rows — or keep them visible but disabled with the closed-pot hint.</li>
+      </ul>
+      <div class="k">Files</div>
+      <p><code>storage/local/transactionCashbackApply.ts</code> · <code>domain/transactions/cashbackApply.ts</code> · <code>ui/analysis/CashbackRatesApplyScreen.tsx</code></p>
+      <div class="k">Tests</div>
+      <p>Apply with a mix of live + archived ids writes live only. Domain filter unit test.</p>
+    </div>
+
+    <div class="ticket" id="t-r3">
+      <div class="row"><span class="sev done">Done</span><span class="sev p1">P1</span><span class="pill">Phase 1</span><span class="pill">R3</span></div>
+      <h4>Catch-up Accept is one write + unique guard</h4>
+      <div class="k">Problem</div>
+      <p><code>createTransaction</code> then a second <code>advancePostedCursor</code>. No unique index on template + scheduled date.</p>
+      <div class="k">Fix</div>
+      <ul>
+        <li>Advance the cursor <b>inside</b> the same <code>withDbTransaction</code> as the insert (or a dedicated catch-up writer that calls unqueued insert helpers — no nested <code>runDbWrite</code>).</li>
+        <li>Partial unique index: <code>(user_id, recurring_template_id, transaction_date)</code> where <code>status = 'recurring'</code> and template id is not null. Schema bump + IMPLEMENTATION.</li>
+        <li>Keep today’s idempotent SELECT-before-insert; the index is the belt.</li>
+      </ul>
+      <div class="k">Files</div>
+      <p><code>storage/local/recurringCatchUp.ts</code> · <code>storage/local/schema.ts</code> · <code>storage/local/transactionCrud.ts</code> (only if an unqueued insert helper is required)</p>
+      <div class="k">Tests</div>
+      <p>Accept then simulated cursor failure cannot exist after the change (one txn). Second Accept same date returns the same id. Unique constraint maps to the existing “already posted” path, not a crash.</p>
+      <div class="k">Do not</div>
+      <p>Do not invent a catch-up-only mutex. FormFooter / <code>createExclusiveActionLock</code> already serialises the UI.</p>
+    </div>
+
+    <div class="ticket" id="t-r4">
+      <div class="row"><span class="sev done">Done</span><span class="sev p2">P2</span><span class="pill">Phase 2</span><span class="pill">R4</span></div>
+      <h4>Portfolio transfer volume uses included legs</h4>
+      <div class="k">Problem</div>
+      <p>Volume sums only negative legs; count is <code>round(legs / 2)</code>. One live inbound leg from an archived pot → volume 0, count 1.</p>
+      <div class="k">Fix</div>
+      <ul>
+        <li>Volume = sum of <code>abs(deltaMinor)</code> on <b>included</b> transfer legs (or outbound + unmatched inbound).</li>
+        <li>Count = unique transfer txns among included legs — not <code>/ 2</code>.</li>
+      </ul>
+      <div class="k">Files</div>
+      <p><code>domain/money/cashflowScope.ts</code> · <code>domain/money/__tests__/cashflowScope.test.ts</code></p>
+      <div class="k">Tests</div>
+      <p>Two-leg A→B still volume = amount, count = 1. One inbound live leg: volume = amount, count = 1. One outbound live leg: unchanged.</p>
+    </div>
+
+    <div class="ticket" id="t-r5">
+      <div class="row"><span class="sev done">Done</span><span class="sev p2">P2</span><span class="pill">Phase 2</span><span class="pill">R5</span></div>
+      <h4>One-account Search uses account-signed amounts</h4>
+      <div class="k">Problem</div>
+      <p>Search always enriches with <code>globalListSignedAmountMinor</code>. From a ledger doorway, transfers stay unsigned and day Net zeros them. The month list uses <code>deltaMinor</code>.</p>
+      <div class="k">Fix</div>
+      <ul>
+        <li>When <code>searchLoadAccountId</code> is exactly one account, sign rows with <code>signedDeltaForAccount</code> / <code>displayAmountForAccount</code>.</li>
+        <li>Day Net for that mode includes transfers (ledger rule), not the global wallet-neutral zero.</li>
+        <li>0 or 2+ accounts stay on today’s global polarity (Home Search).</li>
+      </ul>
+      <div class="k">Files</div>
+      <p><code>storage/local/transactionSearch.ts</code> · <code>app/transactions/search.tsx</code> · <code>domain/money/ledgerPeriodStats.ts</code> if a named helper is cleaner than a fork</p>
+      <div class="k">Tests</div>
+      <p>A→B 5000, search with account A: amount −5000, day Net includes it. Unscoped search: unsigned transfer, Net excludes it.</p>
+      <div class="k">Do not</div>
+      <p>Do not fork a second Search screen. Same route, different sign when one account is loaded.</p>
+    </div>
+
+    <div class="ticket" id="t-r6">
+      <div class="row"><span class="sev done">Done</span><span class="sev p2">P2</span><span class="pill">Phase 2</span><span class="pill">R6</span></div>
+      <h4>0% cashback is a rate everywhere</h4>
+      <div class="k">Problem</div>
+      <p>Earn report has a 0% row. Rates matrix and Excel Cashback ₹ skip <code>&lt;= 0</code>.</p>
+      <div class="k">Fix</div>
+      <ul>
+        <li>Treat <code>null</code> as no rate; <code>0</code> as 0% applied. Change <code>&lt;= 0</code> to <code>== null</code> at those two edges.</li>
+        <li>Excel Cashback ₹ for 0% is <code>0</code> (or <code>+₹0.00</code>), not blank.</li>
+      </ul>
+      <div class="k">Files</div>
+      <p><code>domain/analysis/cashbackRatesReport.ts</code> · <code>importExport/excel/exportWorkbook.ts</code> · matching tests</p>
+      <div class="k">Tests</div>
+      <p>A 0% spend appears in the rates matrix with % = 0 and count 1. Export writes 0, not empty. <code>null</code> still omitted / “No cashback”.</p>
+    </div>
+
+    <div class="ticket" id="t-r7">
+      <div class="row"><span class="sev done">Done</span><span class="sev p2">P2</span><span class="pill">Phase 2</span><span class="pill">R7</span></div>
+      <h4>Catch-up day pills use the live investment flag</h4>
+      <div class="k">Problem</div>
+      <p>Catch-up lines never set <code>categoryIsInvestment</code>, so Inv rules paint as Exp until Accept.</p>
+      <div class="k">Fix</div>
+      <p>When enriching catch-up candidates, copy the template category’s <code>is_investment</code> onto the line (same as Home period stats).</p>
+      <div class="k">Files</div>
+      <p><code>app/recurring-catch-up.tsx</code> and/or <code>storage/local/recurringCatchUp.ts</code> · <code>ui/recurring/</code> enrich helper if one exists</p>
+      <div class="k">Tests</div>
+      <p>Investment-category expense candidate → Inv count 1, Exp 0 on that day header.</p>
+    </div>
+
+    <div class="ticket" id="t-r8">
+      <div class="row"><span class="sev done">Done</span><span class="sev p2">P2</span><span class="pill">Phase 3</span><span class="pill">R8</span><span class="pill">Safe half</span></div>
+      <h4>Home period-end Balance respects opening as-of</h4>
+      <div class="k">Problem</div>
+      <p><code>summarizeBalancePolarityAsOfPeriodEnd</code> always adds <code>openingBalanceMinor</code>, even when <code>openingAsOfDate</code> is after the window end.</p>
+      <div class="k">Recommended (safe half)</div>
+      <p>Skip accounts with <code>openingAsOfDate &gt; endIso</code> in that helper only. Current (all-time) balance stays opening + all touching txs — today’s engine, no silent rewrite of live Bal.</p>
+      <div class="k">Do not do unless owner confirms</div>
+      <p>Do <b>not</b> drop txs dated before as-of from <code>computeRunningBalances</code> without an explicit “as-of is a snapshot; older txs ignored” decision. That would change every current balance where someone backfilled history.</p>
+      <div class="k">Files</div>
+      <p><code>domain/money/homePeriodSummary.ts</code> · Home period tests · pass <code>openingAsOfDate</code> in from <code>useHomeOverview</code></p>
+      <div class="k">Tests</div>
+      <p>Window ending 31 Jul: account as-of 1 Aug contributes 0 to polarity. Window ending 31 Aug: opening is included.</p>
+    </div>
+
+    <div class="ticket" id="t-r9">
+      <div class="row"><span class="sev done">Done</span><span class="sev p3">P3</span><span class="pill">Phase 3</span><span class="pill">R9</span></div>
+      <h4>Excel summary splits Exp vs Inv</h4>
+      <p><code>buildExportSummary</code> counts stored type only. Add an Inv count from the live category flag (same classifier). Type column on the sheet can stay Expense.</p>
+      <p class="note">Files: <code>importExport/excel/exportCounts.ts</code> · <code>exportWorkbook.test.ts</code></p>
+    </div>
+
+    <div class="ticket" id="t-r10">
+      <div class="row"><span class="sev done">Done</span><span class="sev p3">P3</span><span class="pill">Phase 3</span><span class="pill">R10</span></div>
+      <h4>Global day totals carry investment flags</h4>
+      <p>Pass <code>categoryIsInvestment</code> into <code>listGlobalDayTotalsForIsoDates</code> (Home money already loads the map). Harmless for Net-only headers; prevents a future Exp/Inv split bug.</p>
+      <p class="note">Files: <code>storage/local/transactionSearch.ts</code> · <code>storage/local/transactionHomeMoney.ts</code> reuse of the flag map</p>
+    </div>
+  </section>
+
+  <section id="device">
+    <h2>8. Phase 4 — device smoke (R11)</h2>
+    <p>Dev APK via <code>npm run android</code> (open <b>WM$G - Dev</b>, not the release icon). After SMS or orientation work: rebuild + uninstall/reinstall. Metro reload never changes tray icons or the orientation module.</p>
+    <div class="card">
+      <table>
+        <thead><tr><th>Flow</th><th>Pass when</th></tr></thead>
+        <tbody>
+          <tr><td>Create expense → Home EXP → ledger → kill app → reopen</td><td>Same amount, same date, same balance</td></tr>
+          <tr><td>Create income + expense → net → edit expense → delete income</td><td>Home, ledger, Analysis Accounts agree</td></tr>
+          <tr><td>Transfer A→B</td><td>Home card A −, B +; Analysis Accounts same sign; Global Net unchanged</td></tr>
+          <tr><td>Two txs same day, 09:00 and 18:00</td><td>Ledger morning first; Transactions tab evening first</td></tr>
+          <tr><td>Future-dated spend this month</td><td>Home month and Budget Spent both include it</td></tr>
+          <tr><td>Archive account</td><td>Gone from live Home; still in Analysis until Hide archived; cannot Edit / reconcile / Apply %</td></tr>
+          <tr><td>Delete Account-wise account with cashback rates</td><td>Deletes; no unique/FK error; other accounts’ masters intact</td></tr>
+          <tr><td>Catch-up Accept, then kill during save (if possible)</td><td>Either fully posted + cursor advanced, or neither</td></tr>
+          <tr><td>Excel export → import 0% cashback</td><td>Still 0% applied, not blank</td></tr>
+          <tr><td>Backup → restore + attachment zip</td><td>Txn, notes, files rematch; no orphan error</td></tr>
+          <tr><td>SMS inbox Add / tray tap / Dismiss fail</td><td>Add not doubled; tray opens Add not Home; failed Dismiss restores the card</td></tr>
+          <tr><td>Calendar landscape + sheet Back</td><td>List stays; phone rotates; no ScreenOrientation crash</td></tr>
+          <tr><td>Filter sheet + Search Filters</td><td>Rise animation; Cancel/Apply in footer; combinations match domain tests</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="risks">
+    <h2>9. Owner decisions &amp; remaining risks</h2>
+    <div class="callout warn">
+      <b>R8 safe half landed.</b> Period-end Home Balance skips accounts whose as-of is after the window. Live current Bal still includes opening + all touching txs. Full “ignore txs dated before as-of” was not implemented.
+    </div>
+    <div class="card">
+      <h3>Leave as product splits (do not “unify”)</h3>
+      <ul>
+        <li>Home live-only vs Analysis include-archived (default off = include) vs Budget unfiltered.</li>
+        <li>Home widget TRF = one-way volume; account card Trf = signed delta (after R4, volume uses included legs).</li>
+        <li>Home widget Net = stock of balances; Search/Analysis Net = I+E+Inv.</li>
+        <li>Budget Spent = counted walk; Analysis cell = signed cash-flow.</li>
+        <li>Excel re-import of the same file creates new T-ids.</li>
+        <li>Unarchive does not re-activate recurring.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Done when</h3>
+      <ul>
+        <li>R1–R7 and R9–R10 merged with regression tests. <b>Landed 2026-08-29.</b></li>
+        <li>R8 implemented as the <b>safe half</b> (period-end Home Balance skips books whose as-of is after the window; live current Bal unchanged).</li>
+        <li>Full <code>npm test</code> + <code>npm run typecheck</code> green: <b>396 suites / 2516 tests</b>, <code>tsc --noEmit</code> pass (2026-08-29).</li>
+        <li>Device smoke §8 on WM$G - Dev — <b>still unverified</b> (R11).</li>
+        <li><code>docs/IMPLEMENTATION.md</code> updated for every user-visible behaviour change. Ledger only if a shared rule / schema / delete cascade changes (R3 unique index, R8 as-of).</li>
+      </ul>
+    </div>
+    <div class="callout ok">
+      <b>Gold-standard siblings to copy, not reinvent:</b>
+      <code>ARCHIVED_ACCOUNT_CLOSED_MESSAGE</code>,
+      <code>analysisLineCashflowMinor</code>,
+      <code>signedDeltaForAccount</code>,
+      <code>displayToMinor</code>,
+      <code>createExclusiveActionLock</code>,
+      archive’s <code>is_active = 0</code>,
+      <code>withDbTransaction</code> (no nested <code>runDbWrite</code>),
+      <code>classifyReportingFlow</code>.
+    </div>
+  </section>
+
+  <footer>
+    Generated 29 Aug 2026 from the production-readiness audit of the current codebase (schema 30).
+    Proof for the landed fixes: Jest 380/380 · 2426 tests · tsc pass.
+    This file is the owner-facing report and the agent execution plan — not a second IMPLEMENTATION inventory.
+  </footer>
+</div>
+</body>
+</html>

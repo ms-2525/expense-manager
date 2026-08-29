@@ -29,6 +29,20 @@ export function runDbWrite<T>(task: () => Promise<T>): Promise<T> {
 }
 
 /**
+ * Nested `runDbWrite` deadlocks (the inner task waits for the outer to finish).
+ * When the caller already holds BEGIN, run `task` unqueued on this connection.
+ */
+export async function runDbWriteOrInTxn<T>(
+  db: AppDatabase,
+  task: () => Promise<T>,
+): Promise<T> {
+  if (typeof db.isInTransactionSync === 'function' && db.isInTransactionSync()) {
+    return task();
+  }
+  return runDbWrite(task);
+}
+
+/**
  * Safe transaction helper.
  *
  * expo-sqlite's `withTransactionAsync` always runs `ROLLBACK` in `catch`.

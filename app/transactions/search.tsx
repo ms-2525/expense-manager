@@ -30,6 +30,7 @@ import {
   DEFAULT_AMOUNT_DISPLAY_FORMAT,
   globalListDayDeltaMinor,
   summarizeGlobalListTotals,
+  summarizeLedgerLines,
   totalsByIsoDate,
   type AmountDisplayFormat,
 } from '@/domain/money';
@@ -105,11 +106,16 @@ type GlobalLedgerLine = GlobalRecentTransaction & {
   deltaMinor: number;
 };
 
-function toLedgerLine(row: GlobalRecentTransaction): GlobalLedgerLine {
+function toLedgerLine(
+  row: GlobalRecentTransaction,
+  scopedAccountId?: string,
+): GlobalLedgerLine {
   return {
     ...row,
-    // Day header net: transfers are 0 (wallet-neutral); still counted by type.
-    deltaMinor: globalListDayDeltaMinor(row.type, row.amountMinor),
+    // One-account doorway: ledger sign (transfers move Net). Else wallet-neutral.
+    deltaMinor: scopedAccountId
+      ? row.amountMinor
+      : globalListDayDeltaMinor(row.type, row.amountMinor),
   };
 }
 
@@ -401,12 +407,24 @@ export default function TransactionSearchScreen() {
   ]);
 
   const resultTotals = useMemo(
-    () => summarizeGlobalListTotals(results),
-    [results],
+    () =>
+      loadAccountId
+        ? summarizeLedgerLines(
+            results.map((row) => ({
+              type: row.type,
+              deltaMinor: row.amountMinor,
+              categoryIsInvestment: row.categoryIsInvestment,
+            })),
+          )
+        : summarizeGlobalListTotals(results),
+    [results, loadAccountId],
   );
 
   // Same day-section chrome as Global Transactions (`app/(tabs)/transactions.tsx`).
-  const lines = useMemo(() => results.map(toLedgerLine), [results]);
+  const lines = useMemo(
+    () => results.map((row) => toLedgerLine(row, loadAccountId)),
+    [results, loadAccountId],
+  );
   const dayTotals = useMemo(() => totalsByIsoDate(lines), [lines]);
   const sections = useMemo(
     () => buildDaySections(lines, dayTotals, dateDisplayFormat),
@@ -485,7 +503,7 @@ export default function TransactionSearchScreen() {
           onPress={() => router.back()}
         />
         <View style={styles.searchWell}>
-          <Ionicons name="search" size={18} color={colors.textMuted} />
+          <Ionicons name="search" size={iconSize.chevron} color={colors.textMuted} />
           <TextInput
             ref={searchInputRef}
             value={query}

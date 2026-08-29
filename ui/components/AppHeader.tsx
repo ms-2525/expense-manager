@@ -348,7 +348,7 @@ const styles = StyleSheet.create({
   },
   badgeText: {
     fontFamily: fonts.bold,
-    fontSize: 10,
+    fontSize: fontSize.xs,
     lineHeight: 12,
     color: colors.textPrimary,
   },

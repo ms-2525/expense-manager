@@ -167,7 +167,7 @@ function DisabledHandle({ compact }: { compact: boolean }) {
     >
       <Ionicons
         name="menu"
-        size={compact ? 18 : 20}
+        size={compact ? iconSize.chevron : iconSize.tab}
         color={colors.slateA45}
       />
     </View>
@@ -217,7 +217,7 @@ function ManageSortableListInner<T>({
             >
               <Ionicons
                 name="menu"
-                size={compact ? 18 : 20}
+                size={compact ? iconSize.chevron : iconSize.tab}
                 color={colors.textMuted}
               />
             </View>

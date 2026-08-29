@@ -339,6 +339,8 @@ describe('serializeBackup → commitRestore round-trip', () => {
     expect(file.counts.attachmentsBytes).toBe(2560);
     expect(JSON.stringify(file)).not.toMatch(/base64|binary/i);
     expect(file.tables.user_profile![0]!.group_accounts_by_type).toBe(1);
+    expect(file.tables.user_profile![0]!.pin_hash).toBeNull();
+    expect(JSON.stringify(file)).not.toMatch(/old-pin/);
     // Snapshot the file before mutating live store (rows may be shared refs).
     const raw = stringifyBackup(file);
 
@@ -387,6 +389,7 @@ describe('serializeBackup → commitRestore round-trip', () => {
     const parsed = parseBackupFile(raw);
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
+    parsed.file.tables.transaction_attachments![0]!.storage_key = '../../evil';
 
     const restoreResult = await commitRestore(db, deviceUser, parsed.file);
     expect(restoreResult.ledgerRestored).toBe(true);
@@ -396,6 +399,9 @@ describe('serializeBackup → commitRestore round-trip', () => {
     expect(store.transactions).toHaveLength(1);
     expect(store.transaction_attachments).toHaveLength(1);
     expect(store.transaction_attachments![0]!.id).toBe('att-1');
+    expect(store.transaction_attachments![0]!.storage_key).toBe(
+      'attachments/att-1',
+    );
     expect(store.account_notes).toHaveLength(1);
     expect(store.account_notes![0]!.body).toBe('IFSC: HDFC0001');
     expect(store.account_note_attachments).toHaveLength(1);
@@ -418,6 +424,108 @@ describe('serializeBackup → commitRestore round-trip', () => {
     expect(store.budgets).toHaveLength(1);
     expect(store.budgets![0]!.amount_minor).toBe(1500000);
     expect(store.budgets![0]!.end_iso).toBeNull();
+    expect(store.transactions![0]!.cashback_rate_set).toBe(0);
+  });
+
+  it('defaults omitted cashback_rate_set from percent (pre-v30 files)', async () => {
+    const deviceUser = 'device-user';
+    const { db, store } = createTableStore({
+      user_profile: [
+        {
+          id: deviceUser,
+          data_mode: 'offline',
+          pin_hash: null,
+          lifetime_creates_used: 0,
+          lifetime_creates_limit: 100,
+          plan_tier: 'free',
+          next_display_txn_seq: 2,
+          date_display_format: 'DD-MM-YYYY',
+          amount_display_format: 'indian',
+          time_display_format: '24h',
+          group_accounts_by_type: 0,
+          created_at: 't',
+          updated_at: 't',
+        },
+      ],
+      accounts: [
+        {
+          id: 'acc-1',
+          user_id: deviceUser,
+          name: 'Cash',
+          type: null,
+          opening_balance_minor: 0,
+          opening_as_of_date: '2026-01-01',
+          is_archived: 0,
+          created_at: 't',
+          updated_at: 't',
+        },
+      ],
+      transactions: [
+        {
+          id: 'tx-rated',
+          user_id: deviceUser,
+          display_id: 'T-000001',
+          transaction_date: '2026-08-01',
+          sort_key: 1,
+          type: 'expense',
+          income_amount_minor: 0,
+          expense_amount_minor: 100,
+          transfer_amount_minor: 0,
+          outflow_account_id: 'acc-1',
+          cashback_percent_bp: 500,
+          created_at: 't',
+          updated_at: 't',
+        },
+        {
+          id: 'tx-blank',
+          user_id: deviceUser,
+          display_id: 'T-000002',
+          transaction_date: '2026-08-01',
+          sort_key: 2,
+          type: 'expense',
+          income_amount_minor: 0,
+          expense_amount_minor: 50,
+          transfer_amount_minor: 0,
+          outflow_account_id: 'acc-1',
+          cashback_percent_bp: 0,
+          created_at: 't',
+          updated_at: 't',
+        },
+      ],
+      account_types: [],
+      master_scope_settings: [],
+      categories: [],
+      subcategories: [],
+      payment_modes: [],
+      tags: [],
+      payees: [],
+      cashback_rates: [],
+      recurring_templates: [],
+      transaction_tags: [],
+      transaction_attachments: [],
+      account_notes: [],
+      account_note_attachments: [],
+      sms_helper_settings: [],
+      sms_account_keywords: [],
+      sms_fingerprint_state: [],
+      device_session: [],
+      sms_sync_state: [],
+    });
+
+    const file = await serializeBackup(db, deviceUser);
+    for (const row of file.tables.transactions ?? []) {
+      delete row.cashback_rate_set;
+    }
+    const parsed = parseBackupFile(stringifyBackup(file));
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    await commitRestore(db, deviceUser, parsed.file);
+    const rated = store.transactions!.find((r) => r.id === 'tx-rated');
+    const blank = store.transactions!.find((r) => r.id === 'tx-blank');
+    expect(rated!.cashback_percent_bp).toBe(500);
+    expect(rated!.cashback_rate_set).toBe(1);
+    expect(blank!.cashback_percent_bp).toBe(0);
+    expect(blank!.cashback_rate_set).toBe(0);
   });
 
   it('defaults categories is_investment omitted from older backups', async () => {
@@ -1236,6 +1344,144 @@ describe('serializeBackup → commitRestore round-trip', () => {
     expect(store.bill_trackers).toHaveLength(1);
     expect(store.bill_trackers![0]!.id).toBe('bt-keep');
   });
+
+  it('round-trips recurring templates, skip dates, cashback_rate_set, and tags', async () => {
+    const deviceUser = 'device-user';
+    const { db, store } = createTableStore({
+      user_profile: [
+        {
+          id: deviceUser,
+          pin_hash: null,
+          lifetime_creates_used: 0,
+          next_display_txn_seq: 1,
+        },
+      ],
+      accounts: [
+        {
+          id: 'acc-1',
+          user_id: deviceUser,
+          name: 'Cash',
+          type: 'Bank',
+        },
+      ],
+      categories: [
+        {
+          id: 'cat-1',
+          user_id: deviceUser,
+          name: 'Rent',
+          kind: 'expense',
+        },
+      ],
+      tags: [
+        {
+          id: 'tag-1',
+          user_id: deviceUser,
+          name: 'Home',
+        },
+      ],
+      recurring_templates: [
+        {
+          id: 'tpl-1',
+          user_id: deviceUser,
+          name: 'Monthly rent',
+          is_active: 1,
+          type: 'expense',
+          income_amount_minor: 0,
+          expense_amount_minor: 1500000,
+          transfer_amount_minor: 0,
+          outflow_account_id: 'acc-1',
+          inflow_account_id: null,
+          category_id: 'cat-1',
+          subcategory_id: null,
+          payment_mode_id: null,
+          payee_id: null,
+          remarks: 'Landlord',
+          cashback_percent_bp: 0,
+          cashback_rate_set: 0,
+          pattern: 'monthly',
+          weekly_weekday: null,
+          weekly_days_mask: null,
+          month_day: 5,
+          annual_month: null,
+          annual_day: null,
+          start_date: '2026-04-05',
+          transaction_time: '09:30',
+          end_date: null,
+          last_posted_date: '2026-07-05',
+          next_due_date: '2026-08-05',
+          skip_dates: '["2026-06-05"]',
+          created_at: 't',
+          updated_at: 't',
+        },
+        {
+          id: 'tpl-cb',
+          user_id: deviceUser,
+          name: 'Card spend',
+          is_active: 1,
+          type: 'expense',
+          income_amount_minor: 0,
+          expense_amount_minor: 50000,
+          transfer_amount_minor: 0,
+          outflow_account_id: 'acc-1',
+          inflow_account_id: null,
+          category_id: 'cat-1',
+          subcategory_id: null,
+          payment_mode_id: null,
+          payee_id: null,
+          remarks: null,
+          cashback_percent_bp: 500,
+          cashback_rate_set: 1,
+          pattern: 'monthly',
+          weekly_weekday: null,
+          weekly_days_mask: null,
+          month_day: 1,
+          annual_month: null,
+          annual_day: null,
+          start_date: '2026-01-01',
+          transaction_time: null,
+          end_date: null,
+          last_posted_date: null,
+          next_due_date: '2026-09-01',
+          skip_dates: null,
+          created_at: 't',
+          updated_at: 't',
+        },
+      ],
+      recurring_template_tags: [
+        {
+          template_id: 'tpl-1',
+          tag_id: 'tag-1',
+          user_id: deviceUser,
+        },
+      ],
+    });
+
+    const file = await serializeBackup(db, deviceUser);
+    expect(file.tables.recurring_templates).toHaveLength(2);
+    expect(file.tables.recurring_template_tags).toHaveLength(1);
+
+    store.recurring_templates = [];
+    store.recurring_template_tags = [];
+    const parsed = parseBackupFile(stringifyBackup(file));
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+
+    await commitRestore(db, deviceUser, parsed.file);
+    expect(store.recurring_templates).toHaveLength(2);
+    const byId = Object.fromEntries(
+      (store.recurring_templates ?? []).map((row) => [String(row.id), row]),
+    );
+    expect(byId['tpl-1']?.next_due_date).toBe('2026-08-05');
+    expect(byId['tpl-1']?.skip_dates).toBe('["2026-06-05"]');
+    expect(byId['tpl-1']?.transaction_time).toBe('09:30');
+    expect(byId['tpl-1']?.expense_amount_minor).toBe(1500000);
+    expect(byId['tpl-1']?.cashback_rate_set).toBe(0);
+    expect(byId['tpl-cb']?.cashback_percent_bp).toBe(500);
+    expect(byId['tpl-cb']?.cashback_rate_set).toBe(1);
+    expect(store.recurring_template_tags).toHaveLength(1);
+    expect(store.recurring_template_tags![0]!.tag_id).toBe('tag-1');
+    expect(store.recurring_template_tags![0]!.template_id).toBe('tpl-1');
+  });
 });
 
 function emptyRestoreFile(
@@ -1260,6 +1506,10 @@ function emptyRestoreFile(
       transactions: { income: 0, expense: 0, transfer: 0, total: 0 },
       attachments: 0,
       attachmentsBytes: 0,
+      budgets: 0,
+      billTrackers: 0,
+      accountNotes: 0,
+      smsFingerprints: 0,
     },
     tables,
   };

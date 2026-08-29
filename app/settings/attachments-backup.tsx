@@ -2,7 +2,7 @@
  * Backup attachments — export present file bytes as .zip and share.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ScrollView,
   StyleSheet,
@@ -23,6 +23,10 @@ import {
 } from '@/storage/local';
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import { Button } from '@/ui/components/Button';
+import {
+  createExclusiveActionLock,
+  pressExclusive,
+} from '@/ui/components/exclusiveActionLock';
 import { confirmPaint } from '@/ui/components/dialogActionPaint';
 import { FieldLabel } from '@/ui/components/FieldLabel';
 import { LoadErrorState } from '@/ui/components/LoadErrorState';
@@ -56,6 +60,7 @@ export default function AttachmentsBackupScreen() {
   const [count, setCount] = useState(0);
   const [presentCount, setPresentCount] = useState(0);
   const [totalBytes, setTotalBytes] = useState(0);
+  const backupLockRef = useRef(createExclusiveActionLock());
 
   const refresh = useCallback(async () => {
     if (!userId) {
@@ -171,7 +176,7 @@ export default function AttachmentsBackupScreen() {
           {...confirmPaint(false)}
           loading={busy}
           disabled={busy}
-          onPress={() => void handleBackup()}
+          onPress={pressExclusive(backupLockRef.current, handleBackup)}
           accessibilityLabel="Backup attachments"
         />
       </ScrollView>

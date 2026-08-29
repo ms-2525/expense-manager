@@ -218,8 +218,11 @@ export const TX_ORDER = `
            created_at ASC
 `;
 
+/** Newest-first reverse of {@link TX_ORDER} (PRD §10.6). */
 export const TX_ORDER_RECENT = `
   ORDER BY transaction_date DESC,
+           CASE WHEN transaction_time IS NULL THEN 0 ELSE 1 END DESC,
+           transaction_time DESC,
            sort_key DESC,
            created_at DESC
 `;

@@ -2,7 +2,10 @@ import {
   MAX_ATTACHMENTS_PER_TRANSACTION,
   MAX_BYTES_PER_FILE,
   MAX_BYTES_PER_TRANSACTION,
+  MAX_ZIP_UNCOMPRESSED_BYTES,
   validateAddAttachment,
+  zipMemberBytesAcceptable,
+  zipRestoreUncompressedCap,
 } from '../limits';
 
 describe('attachment limits', () => {
@@ -57,5 +60,47 @@ describe('attachment limits', () => {
         byteSize: 10 * 1024 * 1024,
       }),
     ).toBeNull();
+  });
+});
+
+describe('zip restore caps', () => {
+  it('uses 2× manifest total when that is below 200 MB', () => {
+    expect(zipRestoreUncompressedCap(50)).toBe(100);
+    expect(zipRestoreUncompressedCap(0)).toBe(MAX_ZIP_UNCOMPRESSED_BYTES);
+  });
+
+  it('refuses a size mismatch or oversize member before any write', () => {
+    expect(
+      zipMemberBytesAcceptable({
+        decodedBytes: 20,
+        manifestByteSize: 12,
+        uncompressedSoFar: 0,
+        uncompressedCap: 200,
+      }),
+    ).toEqual({ ok: false, reason: 'size_mismatch' });
+    expect(
+      zipMemberBytesAcceptable({
+        decodedBytes: MAX_BYTES_PER_FILE + 1,
+        manifestByteSize: MAX_BYTES_PER_FILE + 1,
+        uncompressedSoFar: 0,
+        uncompressedCap: MAX_ZIP_UNCOMPRESSED_BYTES,
+      }),
+    ).toEqual({ ok: false, reason: 'file_too_large' });
+    expect(
+      zipMemberBytesAcceptable({
+        decodedBytes: 60,
+        manifestByteSize: 60,
+        uncompressedSoFar: 50,
+        uncompressedCap: 100,
+      }),
+    ).toEqual({ ok: false, reason: 'zip_too_large' });
+    expect(
+      zipMemberBytesAcceptable({
+        decodedBytes: 12,
+        manifestByteSize: 12,
+        uncompressedSoFar: 0,
+        uncompressedCap: 24,
+      }),
+    ).toEqual({ ok: true });
   });
 });

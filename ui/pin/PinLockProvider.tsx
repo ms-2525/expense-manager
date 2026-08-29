@@ -3,6 +3,10 @@
  * Locks on cold start and when returning from true background after the grace window.
  * Mere `inactive` (notification shade, control center, etc.) does not start the timer.
  *
+ * Fail closed: cover Home until `isAppPinEnabled` settles; keep the native splash
+ * up until then; a thrown hash read stays locked. Modal has its own
+ * GestureHandlerRootView (PIN keys are AppPressable).
+ *
  * Motion: global `screenFadeMotion` via useOverlayMount (same as full-screen tools).
  * Modal animationType="none"; portals to OverlayHost (Fabric-safe).
  */
@@ -25,10 +29,18 @@ import {
   View,
   type AppStateStatus,
 } from 'react-native';
+import * as SplashScreen from 'expo-splash-screen';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { APP_PIN_LENGTH, reducePinLockOnAppStateChange } from '@/domain/pin';
+import {
+  APP_PIN_LENGTH,
+  pinLockCoversApp,
+  pinLockShowsKeypad,
+  pinSplashMayHide,
+  reducePinLockOnAppStateChange,
+} from '@/domain/pin';
 import {
   isAppPinEnabled,
   openAppDatabase,
@@ -74,7 +86,8 @@ export function PinLockProvider({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets();
   const [pinEnabled, setPinEnabled] = useState(false);
   const [sessionUnlocked, setSessionUnlocked] = useState(false);
-  const [ready, setReady] = useState(false);
+  const [statusKnown, setStatusKnown] = useState(false);
+  const [readFailed, setReadFailed] = useState(false);
   const [buffer, setBuffer] = useState('');
   const [hint, setHint] = useState<string | null>(null);
   const [hintTone, setHintTone] = useState<'muted' | 'danger'>('muted');
@@ -88,21 +101,26 @@ export function PinLockProvider({ children }: { children: ReactNode }) {
   const refreshPinStatus = useCallback(async () => {
     if (!userId) {
       setPinEnabled(false);
-      setReady(true);
+      setReadFailed(false);
+      setStatusKnown(true);
       return;
     }
     try {
       const db = await openAppDatabase();
       const enabled = await isAppPinEnabled(db, userId);
       setPinEnabled(enabled);
+      setReadFailed(false);
       if (!enabled) {
         setSessionUnlocked(true);
         setForgotStep('none');
       }
     } catch {
-      // Fail closed: if we cannot read, do not unlock a previously locked session.
+      setReadFailed(true);
+      setSessionUnlocked(false);
+      setHint('Could not load App PIN');
+      setHintTone('danger');
     } finally {
-      setReady(true);
+      setStatusKnown(true);
     }
   }, [userId]);
 
@@ -111,13 +129,23 @@ export function PinLockProvider({ children }: { children: ReactNode }) {
     void refreshPinStatus();
   }, [isLoading, refreshPinStatus]);
 
+  useEffect(() => {
+    if (!pinSplashMayHide(statusKnown)) return;
+    void SplashScreen.hideAsync();
+  }, [statusKnown]);
+
   // Cold start / user change: PIN on → start locked; PIN off → unlocked.
   useEffect(() => {
-    if (!ready) return;
+    if (!statusKnown) return;
+    if (readFailed) {
+      setSessionUnlocked(false);
+      setBuffer('');
+      return;
+    }
     setSessionUnlocked(!pinEnabled);
     setBuffer('');
     setHint(null);
-  }, [ready, userId]); // eslint-disable-line react-hooks/exhaustive-deps -- only re-lock on identity/ready, not after unlock
+  }, [statusKnown, userId]); // eslint-disable-line react-hooks/exhaustive-deps -- only re-lock on identity/status, not after unlock
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (next) => {
@@ -141,7 +169,14 @@ export function PinLockProvider({ children }: { children: ReactNode }) {
     return () => sub.remove();
   }, [pinEnabled]);
 
-  const locked = ready && pinEnabled && !sessionUnlocked;
+  const lockGate = {
+    statusKnown,
+    pinEnabled,
+    sessionUnlocked,
+    readFailed,
+  };
+  const locked = pinLockCoversApp(lockGate);
+  const showKeypad = pinLockShowsKeypad(lockGate);
 
   const markSessionUnlocked = useCallback(() => {
     setSessionUnlocked(true);
@@ -165,6 +200,8 @@ export function PinLockProvider({ children }: { children: ReactNode }) {
               const db = await openAppDatabase();
               const ok = await verifyAppPin(db, userId, next);
               if (ok) {
+                setReadFailed(false);
+                setPinEnabled(true);
                 setSessionUnlocked(true);
                 setBuffer('');
                 setHint(null);
@@ -208,6 +245,7 @@ export function PinLockProvider({ children }: { children: ReactNode }) {
       const db = await openAppDatabase();
       await wipeAllLocalUserData(db, userId);
       setPinEnabled(false);
+      setReadFailed(false);
       setSessionUnlocked(true);
       setForgotStep('none');
       setBuffer('');
@@ -248,6 +286,11 @@ export function PinLockProvider({ children }: { children: ReactNode }) {
               /* Block Android back while locked */
             }}
           >
+            {/*
+              RN Modal opens a separate native window — GH Pressable (PIN
+              keys) needs its own root inside Modal or taps feel dead.
+            */}
+            <GestureHandlerRootView style={styles.ghRoot}>
             {showContent ? (
               <Animated.View
                 collapsable={false}
@@ -261,27 +304,31 @@ export function PinLockProvider({ children }: { children: ReactNode }) {
                   },
                 ]}
               >
-                <Text style={styles.eyebrow}>{APP_NAME}</Text>
-                <Text style={styles.title}>App PIN</Text>
-                <View style={styles.lockBody}>
-                  <PinKeypad
-                    label="Enter PIN"
-                    value={buffer}
-                    hint={hint}
-                    hintTone={hintTone}
-                    showForgot
-                    onDigit={onDigit}
-                    onDelete={onDelete}
-                    onClear={onClear}
-                    onForgot={() => setForgotStep('urge')}
-                  />
-                </View>
+                {showKeypad ? (
+                  <>
+                    <Text style={styles.eyebrow}>{APP_NAME}</Text>
+                    <Text style={styles.title}>App PIN</Text>
+                    <View style={styles.lockBody}>
+                      <PinKeypad
+                        label="Enter PIN"
+                        value={buffer}
+                        hint={hint}
+                        hintTone={hintTone}
+                        showForgot
+                        onDigit={onDigit}
+                        onDelete={onDelete}
+                        onClear={onClear}
+                        onForgot={() => setForgotStep('urge')}
+                      />
+                    </View>
+                  </>
+                ) : null}
               </Animated.View>
             ) : null}
 
             {/* Nested confirms portal via CenteredOverlay; keep mounted with shell. */}
             <WarningDialog
-              visible={locked && forgotStep === 'urge'}
+              visible={showKeypad && forgotStep === 'urge'}
               tone="warning"
               title="Forgot PIN?"
               message="This will erase all data on this device (accounts, transactions, settings)."
@@ -293,7 +340,7 @@ export function PinLockProvider({ children }: { children: ReactNode }) {
               onConfirm={() => setForgotStep('final')}
             />
             <WarningDialog
-              visible={locked && forgotStep === 'final'}
+              visible={showKeypad && forgotStep === 'final'}
               tone="danger"
               title="Erase everything?"
               message="This cannot be undone. All local data will be wiped and App PIN will be turned off."
@@ -305,6 +352,7 @@ export function PinLockProvider({ children }: { children: ReactNode }) {
               onCancel={() => setForgotStep('none')}
               onConfirm={doWipe}
             />
+            </GestureHandlerRootView>
           </Modal>
         </OverlayPortal>
       ) : null}
@@ -313,6 +361,9 @@ export function PinLockProvider({ children }: { children: ReactNode }) {
 }
 
 const styles = StyleSheet.create({
+  ghRoot: {
+    flex: 1,
+  },
   lockRoot: {
     flex: 1,
     backgroundColor: colors.background,

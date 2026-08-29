@@ -9,3 +9,9 @@ export {
   type PinAppStateLockResult,
   type PinAppStateStatus,
 } from './appStateLock';
+export {
+  pinLockCoversApp,
+  pinLockShowsKeypad,
+  pinSplashMayHide,
+  type PinLockGateInput,
+} from './lockGate';

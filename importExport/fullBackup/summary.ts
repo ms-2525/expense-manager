@@ -57,7 +57,16 @@ export function computeCountsFromTables(
     }
   }
 
-  return { masters, transactions, attachments, attachmentsBytes };
+  return {
+    masters,
+    transactions,
+    attachments,
+    attachmentsBytes,
+    budgets: tables.budgets?.length ?? 0,
+    billTrackers: tables.bill_trackers?.length ?? 0,
+    accountNotes: tables.account_notes?.length ?? 0,
+    smsFingerprints: tables.sms_fingerprint_state?.length ?? 0,
+  };
 }
 
 /** Recompute from tables so preview matches restore payload. */
@@ -65,6 +74,44 @@ export function buildBackupSummaryFromFile(
   file: FullBackupFileV1,
 ): FullBackupCounts {
   return computeCountsFromTables(file.tables);
+}
+
+export type LiveFeatureCounts = Pick<
+  FullBackupCounts,
+  'budgets' | 'billTrackers' | 'accountNotes' | 'smsFingerprints'
+>;
+
+/**
+ * Restore is full replace. An older file that omits a feature still deletes
+ * live rows. Callers must show this before confirm.
+ */
+export function liveFeatureWipeWarnings(
+  file: LiveFeatureCounts,
+  live: LiveFeatureCounts | null,
+): string[] {
+  if (!live) return [];
+  const warnings: string[] = [];
+  if (file.budgets === 0 && live.budgets > 0) {
+    warnings.push(
+      `This backup has no budgets. The ${live.budgets} budget(s) on this phone will be deleted.`,
+    );
+  }
+  if (file.billTrackers === 0 && live.billTrackers > 0) {
+    warnings.push(
+      `This backup has no bill trackers. The ${live.billTrackers} tracker(s) on this phone will be deleted.`,
+    );
+  }
+  if (file.accountNotes === 0 && live.accountNotes > 0) {
+    warnings.push(
+      `This backup has no account notes. The ${live.accountNotes} note(s) on this phone will be deleted.`,
+    );
+  }
+  if (file.smsFingerprints === 0 && live.smsFingerprints > 0) {
+    warnings.push(
+      `This backup has no SMS memory. The ${live.smsFingerprints} saved SMS fingerprint(s) on this phone will be deleted.`,
+    );
+  }
+  return warnings;
 }
 
 export { formatAttachmentBytes } from '@/domain/attachments';

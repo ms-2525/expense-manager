@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WM$G — UI/UX Consistency Audit &amp; Smash Plan · 2026-08-29</title>
+<style>
+  :root {
+    --bg: #000814;
+    --elev: #041028;
+    --surface: #0a1f3d;
+    --alt: #081b36;
+    --hi: #0f2a52;
+    --stroke: rgba(255,255,255,.12);
+    --hair: rgba(255,255,255,.07);
+    --text: #f0f4fa;
+    --soft: #c5d0e0;
+    --muted: #7f8ba4;
+    --sec: #6d82a0;
+    --ink: #6bb6ff;
+    --fill: #1d4ed8;
+    --pos: #3dde7a;
+    --neg: #ff7a8a;
+    --warn: #c9ad55;
+    --danger: #e88996;
+    --orange: #f68002;
+    --purple: #c084fc;
+    --card-r: 18px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: Manrope, "Segoe UI", system-ui, sans-serif;
+    line-height: 1.5;
+    font-size: 15px;
+  }
+  .shell {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 28px 20px 80px;
+  }
+  header.hero {
+    background: linear-gradient(145deg, rgba(20,52,95,.98), rgba(8,27,54,1));
+    border: 1.5px solid rgba(77,163,255,.38);
+    border-radius: var(--card-r);
+    padding: 28px 28px 22px;
+    margin-bottom: 22px;
+  }
+  .eyebrow {
+    color: var(--muted);
+    font-size: 12px;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    margin: 0 0 6px;
+  }
+  h1 { font-size: 26px; letter-spacing: -.4px; margin: 0 0 8px; }
+  .lede { color: var(--soft); margin: 0 0 16px; max-width: 70ch; }
+  .pills { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    border: 1.5px solid var(--stroke); border-radius: 999px;
+    padding: 4px 12px; font-size: 12px; font-weight: 600;
+    background: rgba(0,8,20,.45);
+  }
+  .pill.good { border-color: rgba(61,222,122,.4); color: var(--pos); }
+  .pill.fix { border-color: rgba(107,182,255,.45); color: var(--ink); }
+  .pill.warn { border-color: rgba(200,160,50,.36); color: var(--warn); }
+  .pill.hot { border-color: rgba(220,100,115,.36); color: var(--danger); }
+
+  nav.toc {
+    background: var(--surface);
+    border: 1px solid var(--stroke);
+    border-radius: var(--card-r);
+    padding: 16px 20px 8px;
+    margin-bottom: 28px;
+  }
+  nav.toc h2 { margin-top: 0; }
+  nav.toc ol { margin: 0 0 12px; padding-left: 20px; color: var(--soft); }
+  nav.toc a { color: var(--ink); text-decoration: none; }
+  nav.toc a:hover { text-decoration: underline; }
+
+  h2 {
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    color: var(--sec);
+    margin: 32px 0 12px;
+    border-bottom: 1px solid var(--hair);
+    padding-bottom: 8px;
+  }
+  h3 { font-size: 17px; margin: 22px 0 8px; letter-spacing: -.2px; }
+  p { color: var(--soft); }
+  ul, ol { color: var(--soft); }
+  li { margin: 4px 0; }
+  code, .path {
+    font-family: Consolas, "Cascadia Mono", ui-monospace, monospace;
+    font-size: 12px;
+    background: rgba(255,255,255,.06);
+    padding: 1px 6px;
+    border-radius: 4px;
+    color: var(--text);
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    margin: 10px 0 18px;
+    background: var(--alt);
+    border: 1px solid var(--stroke);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  th, td {
+    text-align: left;
+    padding: 9px 11px;
+    border-bottom: 1px solid var(--hair);
+    vertical-align: top;
+  }
+  th {
+    background: rgba(15,42,82,.6);
+    color: var(--muted);
+    font-size: 11px;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+  }
+  tr:last-child td { border-bottom: 0; }
+  .sev { font-weight: 700; font-size: 11px; letter-spacing: .04em; }
+  .sev.p0 { color: var(--danger); }
+  .sev.p1 { color: var(--orange); }
+  .sev.p2 { color: var(--warn); }
+  .sev.p3 { color: var(--muted); }
+  .st { font-weight: 700; font-size: 11px; }
+  .st.done { color: var(--pos); }
+  .st.open { color: var(--ink); }
+  .st.ask { color: var(--warn); }
+  .st.park { color: var(--muted); }
+
+  .grid2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  @media (max-width: 760px) { .grid2 { grid-template-columns: 1fr; } }
+
+  .box {
+    background: var(--surface);
+    border: 1px solid var(--stroke);
+    border-radius: 14px;
+    padding: 14px 16px;
+  }
+  .box h3 { margin-top: 0; font-size: 15px; }
+  .box.gold { border-color: rgba(107,182,255,.35); }
+  .box.fixd { border-color: rgba(61,222,122,.28); }
+  .box.open { border-color: rgba(246,128,2,.35); }
+  .ticket {
+    background: var(--surface);
+    border: 1.5px solid var(--stroke);
+    border-radius: var(--card-r);
+    padding: 18px 18px 14px;
+    margin: 12px 0 18px;
+  }
+  .ticket.p1 { border-color: rgba(246,128,2,.45); }
+  .ticket.p2 { border-color: rgba(200,160,50,.35); }
+  .ticket.p3 { border-color: var(--stroke); }
+  .ticket header {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline;
+    margin-bottom: 8px;
+  }
+  .ticket h3 { margin: 0; flex: 1; }
+  .meta { font-size: 12px; color: var(--muted); }
+  .do, .dont {
+    border-radius: 12px;
+    padding: 10px 14px;
+    margin: 8px 0;
+    font-size: 13px;
+  }
+  .do { background: rgba(61,222,122,.08); border: 1px solid rgba(61,222,122,.28); color: var(--soft); }
+  .dont { background: rgba(255,122,138,.08); border: 1px solid rgba(255,122,138,.28); color: var(--soft); }
+  .q {
+    background: rgba(201,173,85,.08);
+    border: 1.5px solid rgba(201,173,85,.42);
+    border-radius: 14px;
+    padding: 16px 18px;
+  }
+  footer.note {
+    margin-top: 36px;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  @media print {
+    body { background: #fff; color: #111; }
+    .shell { max-width: none; }
+    header.hero, .box, .ticket, nav.toc, table, .q { break-inside: avoid; }
+    a { color: inherit; }
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+
+<header class="hero">
+  <p class="eyebrow">Where'd my money go (WM$G) · clean-maintainable-code</p>
+  <h1>UI / UX Consistency Audit &amp; Smash Plan</h1>
+  <p class="lede">
+    Full-app visual consistency audit against the <em>existing</em> design system — not a redesign.
+    Goal: every screen, sheet, dialog, form, list, and button looks like one polished finance app.
+  </p>
+  <div class="pills">
+    <span class="pill good">Overall: Good</span>
+    <span class="pill fix">Pass 1 shipped 2026-08-29</span>
+    <span class="pill good">Pass 2 smash tickets 01–06 shipped</span>
+    <span class="pill">Dark-only · no light theme</span>
+    <span class="pill">Q1 = Yes (match Budget)</span>
+  </div>
+</header>
+
+<nav class="toc">
+  <h2>Contents</h2>
+  <ol>
+    <li><a href="#verdict">Verdict &amp; how to use this file</a></li>
+    <li><a href="#gold">Gold standards (source of truth)</a></li>
+    <li><a href="#airtight">What is already airtight</a></li>
+    <li><a href="#pass1">Pass 1 — already smashed (this session)</a></li>
+    <li><a href="#remaining">Defects (all smashed)</a></li>
+    <li><a href="#plan">Implementation plan (tickets 01–06 — done)</a></li>
+    <li><a href="#donot">Do not touch</a></li>
+    <li><a href="#q1">Owner decision Q1 (answered Yes)</a></li>
+    <li><a href="#verify">Verification gates</a></li>
+  </ol>
+</nav>
+
+<!-- ========== 1 ========== -->
+<h2 id="verdict">1. Verdict</h2>
+<p>
+  The app already has a <strong>single design system</strong>:
+  <code>ui/theme/tokens.ts</code> + <code>docs/UI.md</code> + shared chrome in <code>ui/components</code>.
+  After the 2026-08-26 color consolidation, production UI has <strong>zero stray hex/rgba</strong> outside tokens.
+  NativeWind <code>className</code> is unused. System <code>Alert.alert</code> is unused. Almost every route uses <code>Screen</code>.
+</p>
+<p>
+  Remaining chrome forks from the 2026-08-29 audit are <strong>smashed</strong> (tickets 01–06).
+  Master editors match Budget overlay forms. Cancel/Apply/Done share <code>OverlaySheetFooter</code>.
+  SMS Helper dialogs import <code>WarningDialogBody</code>. Excel spacing sits on the 4px grid.
+  Leftover icon sizes are named tokens. Investments 3-up pills stay (documented).
+</p>
+
+<div class="grid2">
+  <div class="box gold">
+    <h3>Audit rules used</h3>
+    <ul>
+      <li>Existing tokens win. Do not invent new hex, radii, or type sizes.</li>
+      <li>Reuse behaviour <em>and</em> chrome (pad, title, footer) — not just the widget name.</li>
+      <li>If two gold standards conflict, stop and ask. Do not silently pick a look.</li>
+      <li>No whole-app restyle. No new button / dialog / overlay kit.</li>
+    </ul>
+  </div>
+  <div class="box">
+    <h3>Before checklist (this programme)</h3>
+    <ul>
+      <li><strong>Intent:</strong> Close leftover UI forks so chrome is one system.</li>
+      <li><strong>Gold sibling:</strong> named per ticket below.</li>
+      <li><strong>Risk:</strong> Ticket 01 Medium (every Settings master editor). Others Low.</li>
+      <li><strong>Verify:</strong> targeted tests + <code>npm test</code> + <code>npm run typecheck</code> + device spot-check of listed screens.</li>
+    </ul>
+  </div>
+</div>
+
+<!-- ========== 2 ========== -->
+<h2 id="gold">2. Gold standards — copy these, never fork</h2>
+<table>
+  <thead>
+    <tr><th>Surface</th><th>Source of truth</th><th>Locked values</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Tokens</td>
+      <td><code>ui/theme/tokens.ts</code> · <code>docs/UI.md</code></td>
+      <td>Navy canvas <code>#000814</code> · primary fill <code>#1d4ed8</code> · ink <code>#6bb6ff</code> · income <code>#3dde7a</code> · expense <code>#ff7a8a</code></td>
+    </tr>
+    <tr>
+      <td>Screen</td>
+      <td><code>ui/components/Screen.tsx</code></td>
+      <td>Canvas gradient · horizontal inset <code>layout.screenHorizontalPadding</code> = <strong>12</strong></td>
+    </tr>
+    <tr>
+      <td>Button</td>
+      <td><code>ui/components/Button.tsx</code></td>
+      <td>48px navy chip + hue ring + hue label. Never solid fill. Compact 24 = SMS / catch-up only.</td>
+    </tr>
+    <tr>
+      <td>Form footer</td>
+      <td><code>FormFooter</code></td>
+      <td>Cancel <strong>secondary</strong> · Delete danger · Save success. Overlay: <code>safeArea={false}</code>. Equal width on View slots, never <code>flex:1</code> on Button.</td>
+    </tr>
+    <tr>
+      <td>Picker / editor sheet body</td>
+      <td><code>selectSheetStyles.sheet</code></td>
+      <td>Pad 16 / 16 / <strong>12</strong> + <code>sheetTitle</code>. Card itself is unpadded.</td>
+    </tr>
+    <tr>
+      <td>Dialog card</td>
+      <td><code>WarningDialog</code></td>
+      <td><code>motionVariant="dialog"</code> · stacked full-width actions · stay = primary · go = success · destroy = danger</td>
+    </tr>
+    <tr>
+      <td>Sheet Cancel / Apply</td>
+      <td>Search Filters + Analysis/Home custom range</td>
+      <td>Cancel <strong>warning</strong> (amber) · Apply success · footer H12 T12 B14 · gap 10</td>
+    </tr>
+    <tr>
+      <td>Date / time sheet</td>
+      <td><code>pickerSheetStyles</code></td>
+      <td>Own toolbar family. Do not merge into FormFooter.</td>
+    </tr>
+    <tr>
+      <td>Fields</td>
+      <td><code>fieldStyles</code> + <code>FieldLabel</code></td>
+      <td>Height 52 · radius 14 · <code>fieldBorder</code> · label 14 · value 16 Medium</td>
+    </tr>
+    <tr>
+      <td>Empty / error / wait</td>
+      <td><code>EmptyState</code> · <code>LoadErrorState</code> · <code>LoadingSpinner</code></td>
+      <td>Title xl 18 · CTA = Button primary. Missing entity = EmptyState + Back. Expo 404 = EmptyState + Go home.</td>
+    </tr>
+    <tr>
+      <td>Lists</td>
+      <td><code>LedgerDaySectionList</code> + ledger cards</td>
+      <td>Single-account = <code>TransactionLedgerCard</code>. Multi-account = <code>GlobalTransactionLedgerCard</code>.</td>
+    </tr>
+    <tr>
+      <td>Header rings</td>
+      <td><code>HeaderIconButton</code></td>
+      <td>40px ring · glyph <code>iconSize.header</code> 22 · required <code>accessibilityLabel</code> · Add = <code>add-outline</code></td>
+    </tr>
+    <tr>
+      <td>Icons</td>
+      <td><code>iconSize</code></td>
+      <td>header 22 · chevron/close 18 · empty 28. Exceptions: tab 20, source 15, calendar wells 36.</td>
+    </tr>
+  </tbody>
+</table>
+
+<!-- ========== 3 ========== -->
+<h2 id="airtight">3. What is already airtight — do not re-audit as “open”</h2>
+<table>
+  <thead><tr><th>Area</th><th>Status</th><th>Notes</th></tr></thead>
+  <tbody>
+    <tr><td>Color system</td><td><span class="st done">AIRTIGHT</span></td><td>All production hex/rgba in tokens. Money polarity one scheme. Investment chrome is orange, amounts stay green/red.</td></tr>
+    <tr><td>Buttons / FormFooter / WarningDialog</td><td><span class="st done">AIRTIGHT</span></td><td>One chip kit. No <code>Alert.alert</code>.</td></tr>
+    <tr><td>Overlays / Fabric Modal</td><td><span class="st done">AIRTIGHT</span></td><td><code>CenteredOverlay</code> + <code>OverlayPortal</code>. No Modal under keyboard scroll.</td></tr>
+    <tr><td>Tabs / AppHeader / PIN / calculator fullscreen</td><td><span class="st done">AIRTIGHT</span></td><td>Documented exceptions (tab 20, PIN keypad, 72px sheet rise).</td></tr>
+    <tr><td>Budget / Cards / Recurring / SMS inbox empty</td><td><span class="st done">AIRTIGHT</span></td><td>Reuse Screen, EmptyState, FormFooter, selectSheetStyles, FilterChipStrip.</td></tr>
+    <tr><td>Accessibility on header rings</td><td><span class="st done">AIRTIGHT</span></td><td><code>accessibilityLabel</code> is required on <code>HeaderIconButton</code>.</td></tr>
+    <tr><td>Dark / light</td><td><span class="st done">N/A</span></td><td>Product is dark-only. Do not invent a light theme.</td></tr>
+  </tbody>
+</table>
+
+<!-- ========== 4 ========== -->
+<h2 id="pass1">4. Pass 1 — already smashed this session</h2>
+<p>These landed in the working tree on <strong>2026-08-29</strong>. Tests 380 suites / 2426 passed. Typecheck passed. Do not redo.</p>
+<table>
+  <thead><tr><th>Item</th><th>Was</th><th>Now</th></tr></thead>
+  <tbody>
+    <tr><td>Expo <code>app/+not-found.tsx</code></td><td>Flat navy + <code>Link</code> · 20px inset</td><td><code>Screen</code> + <code>EmptyState</code> + <strong>Go home</strong></td></tr>
+    <tr><td>Attachment fullscreen Open</td><td>Homemade 44px pill, radius 14, fieldBorder</td><td>Shared <code>Button</code> chip</td></tr>
+    <tr><td>Fullscreen top-bar glyphs</td><td>Close 24 vs others 22</td><td>All <code>iconSize.header</code> (22)</td></tr>
+    <tr><td>Raw fontSize 10 / 11 / 12</td><td>Header badge, cashback tick, Autofill hint</td><td><code>fontSize.xs</code> / <code>2xs</code> / helper body recipe</td></tr>
+    <tr><td><code>MasterScopeGateShell</code></td><td><code>padding: 24</code> extra on Screen 12</td><td>Cards error sibling: <code>paddingTop: space[24]</code></td></tr>
+    <tr><td>Literal icon <code>size={18}</code></td><td>Chevrons, gears, search, Settings wells</td><td><code>iconSize.chevron</code></td></tr>
+    <tr><td>Attachment strip PDF glyph</td><td>28 raw</td><td><code>iconSize.empty</code></td></tr>
+    <tr><td><code>tailwind.config.js</code></td><td>card 14, missing md / fieldLabel / space 5·22·72</td><td>Mirrors tokens + regression test</td></tr>
+    <tr><td>Excel success pad 40 / 8</td><td>Raw numbers that exist on <code>space</code></td><td><code>space[40]</code> / <code>space[8]</code></td></tr>
+    <tr><td><code>docs/UI.md</code></td><td>Empty-state title listed as 17</td><td>Code wins: EmptyState title is <code>xl</code> 18</td></tr>
+  </tbody>
+</table>
+<p class="meta">Regression locks: <code>ui/theme/__tests__/tokens.test.ts</code> (Tailwind mirror) · <code>ui/components/__tests__/selectSheetPad.test.ts</code> (not-found uses EmptyState).</p>
+
+<!-- ========== 5 ========== -->
+<h2 id="remaining">5. Defects — smashed 2026-08-29</h2>
+<table>
+  <thead>
+    <tr><th>ID</th><th>Sev</th><th>Surface</th><th>What’s wrong</th><th>Gold</th><th>Status</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>U1</td><td><span class="sev p1">P1</span></td>
+      <td><code>MasterEditorModal</code></td>
+      <td>Body pad 16 all sides · title MB 4 · homemade Cancel <strong>warning</strong> + <code>flex:1</code> on Button. Budget / rename / reminder already use sheet pad + FormFooter (Cancel <strong>secondary</strong>).</td>
+      <td>Budget Add/Edit overlay: <code>selectSheetStyles.sheet</code> + <code>sheetTitle</code> + <code>FormFooter safeArea={false}</code></td>
+      <td><span class="st done">DONE</span></td>
+    </tr>
+    <tr>
+      <td>U2</td><td><span class="sev p2">P2</span></td>
+      <td>Overlay Cancel/Apply footers</td>
+      <td>Identical H12 T12 B14 footer copied in Filters, Analysis custom, Home custom, Tags Done, SMS Grant. Filters comment still says “same as MasterEditorModal” (stale).</td>
+      <td>One shared overlay footer style next to <code>selectSheetStyles</code></td>
+      <td><span class="st done">DONE</span></td>
+    </tr>
+    <tr>
+      <td>U3</td><td><span class="sev p2">P2</span></td>
+      <td>SMS Helper dialogs</td>
+      <td><code>useSmsHelperPermissionsChrome</code> / <code>useSmsHelperFeatureChrome</code> copy WarningDialog title/message/details/pad instead of importing that chrome. Footer already H12 (correct for overlay row).</td>
+      <td>Reuse WarningDialog body recipes (or a tiny shared dialog-body style). Keep Grant/Open as custom footer variants.</td>
+      <td><span class="st done">DONE</span></td>
+    </tr>
+    <tr>
+      <td>U4</td><td><span class="sev p2">P2</span></td>
+      <td>Excel import drop zone + success ring</td>
+      <td>Pad 28 / 18 · success ring MB 18 · stats MT 28 · table cell PV 7. None of 7 / 18 / 28 exist on <code>space</code>.</td>
+      <td>Nearest tokens: 28→24 or 32, 18→16 or 20, 7→6 or 8. Or one named Excel-hero exception in tokens — do not leave raw.</td>
+      <td><span class="st done">DONE</span></td>
+    </tr>
+    <tr>
+      <td>U5</td><td><span class="sev p3">P3</span></td>
+      <td>Leftover magic sizes</td>
+      <td>Calculator / Remarks check <strong>26</strong> · CC badge / drag handle <strong>20</strong> · Analysis matrix carets 12/14 · fullscreen PDF heroes 40/48.</td>
+      <td>Map 20→tab exception or <code>iconSize.header</code>; 26→named <code>iconSize.calculatorKey</code> = 26; 12/14 = documented dense-table exception; 40/48 = documented media-hero exception.</td>
+      <td><span class="st done">DONE</span></td>
+    </tr>
+    <tr>
+      <td>U6</td><td><span class="sev p3">P3</span></td>
+      <td>Investments report view pills</td>
+      <td>Local equal-width Outflows / Inflows / Net pills vs <code>FilterChipStrip</code> used everywhere else.</td>
+      <td>Keep if they must stay 3-up equal width (document). Else <code>FilterChipStrip</code> <code>selectedKey</code>.</td>
+      <td><span class="st done">DONE — keep 3-up</span></td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="dont">
+  <strong>Not defects.</strong> Compact SMS 24px · tab icons 20 · source markers 15 · calendar wells 36 · date/time <code>pickerSheetStyles</code> · search well height 44 (<code>fieldStyles.sheetSearch</code>) · WarningDialog horizontal 16 (dialog family, not a picker sheet) · tray OS accent <code>#00B4FF</code> · dark-only canvas.
+</div>
+
+<!-- ========== 6 ========== -->
+<h2 id="plan">6. Implementation plan — smash remaining bugs</h2>
+<p>
+  One ticket per session. Reuse the gold named in the ticket. No parallel footer, dialog, or icon scale.
+  After each ticket: targeted tests, then <code>npm run typecheck</code>. After the last code ticket: full <code>npm test</code>.
+  User-visible chrome → update <code>docs/UI.md</code> in the same change set. Architecture → <code>AI_LEDGER.md</code> only if a new shared primitive is born.
+</p>
+
+<article class="ticket p1">
+  <header>
+    <h3>Ticket 01 — Master editor overlay = Budget editor</h3>
+    <span class="pill good">DONE</span>
+    <span class="pill">Q1 Yes</span>
+  </header>
+  <p class="meta">
+    Gold: <code>features/budget/ui/BudgetEditor.tsx</code> overlay ·
+    Chrome: <code>selectSheetStyles.sheet</code> + <code>FormFooter safeArea={false}</code> ·
+    Also: <code>AttachmentRenameOverlay</code>, <code>useCardPaymentReminderChrome</code>
+  </p>
+  <p>
+    <strong>Intent:</strong> Settings master add/rename (categories, tags, payees, types, cashback, subcategories)
+    must be the same overlay form as Budget Add/Edit. Today Cancel is amber and pad is 16; Budget Cancel is blue and pad is 12.
+  </p>
+  <div class="do">
+    <strong>Do:</strong> <code>bodyStyle={selectSheetStyles.sheet}</code> (keep <code>flexGrow: 0</code> if needed for shrink-wrap).
+    Title → <code>selectSheetStyles.sheetTitle</code>. Footer → <code>FormFooter</code> with existing <code>onCancel</code> / <code>onSave</code> / <code>onDelete</code>,
+    <code>saving</code> / <code>deleting</code>, <code>safeArea={false}</code>. Delete FormFooter’s own lock — it already uses <code>createExclusiveActionLock</code>;
+    remove the duplicate lock in the modal action row. Add a source test: <code>MasterEditorModal</code> contains
+    <code>bodyStyle={selectSheetStyles.sheet}</code> and <code>FormFooter</code>, not <code>variant="warning"</code> Cancel.
+  </div>
+  <div class="dont">
+    <strong>Don’t:</strong> Change picker/filter/date Cancel (those stay warning). Don’t restyle WarningDialog to 12px.
+    Don’t put <code>flex:1</code> on Button. Don’t invent a Master-only footer.
+  </div>
+  <p><strong>Files:</strong> <code>ui/components/MasterEditorModal.tsx</code> · test under <code>ui/components/__tests__/</code> · <code>docs/UI.md</code> §6.2 (list this overlay) · stale comment in <code>TransactionFilterSheet.tsx</code> (“same as MasterEditorModal”).</p>
+  <p><strong>Device check:</strong> Settings → Tags Add · Categories Edit (with Delete) · dirty backdrop → UnsavedChangesDialog still works · Save still exclusive (double-tap).</p>
+</article>
+
+<article class="ticket p2">
+  <header>
+    <h3>Ticket 02 — One overlay Cancel / Apply / Done footer</h3>
+    <span class="pill good">DONE</span>
+  </header>
+  <p class="meta">Gold: Search Filters footer numbers (gap 10 · H12 · T12 · B14)</p>
+  <p>
+    <strong>Intent:</strong> Stop copying the same footer StyleSheet in five files so the next sheet cannot drift.
+  </p>
+  <div class="do">
+    Export something like <code>selectSheetStyles.overlayFooter</code> + <code>overlayFooterBtn</code>
+    (or a tiny <code>OverlaySheetFooter</code> that only lays out Buttons — not a second Button kit).
+    Point Filters, Analysis custom range, Home custom range, Tags Done, SMS permissions footer at it.
+  </div>
+  <div class="dont">Don’t change button variants. Don’t wrap FormFooter — FormFooter is Save/Delete, this is Cancel/Apply/Done/Grant.</div>
+  <p><strong>Files:</strong> <code>selectSheetStyles.tsx</code> · <code>TransactionFilterSheet.tsx</code> · <code>AnalysisChrome.tsx</code> · <code>HomePeriodControl.tsx</code> · <code>MultiSelectPillRow.tsx</code> · <code>useSmsHelperPermissionsChrome.tsx</code> · extend <code>overlayFooterChrome.test.tsx</code>.</p>
+</article>
+
+<article class="ticket p2">
+  <header>
+    <h3>Ticket 03 — SMS Helper dialogs reuse WarningDialog chrome</h3>
+    <span class="pill good">DONE</span>
+  </header>
+  <p class="meta">Gold: <code>WarningDialog</code> title / message / detailsBox / footnote / body pad 16/16/14</p>
+  <p>
+    <strong>Intent:</strong> Permissions + SMS capture dialogs already <em>look</em> like WarningDialog but re-type every style.
+    Extract shared dialog body styles from WarningDialog (or pass <code>children</code> + <code>details</code> + custom <code>footer</code> if that slot can stay).
+    Grant = success, Open settings = warning — those variants stay; do not force FormFooter.
+  </p>
+  <div class="dont">Do not restyle WarningDialog horizontal 16 down to 12. Dialog family is intentionally inset vs picker sheets.</div>
+  <p><strong>Files:</strong> <code>WarningDialog.tsx</code> (export body styles, no look change) · <code>useSmsHelperPermissionsChrome.tsx</code> · <code>useSmsHelperFeatureChrome.tsx</code> · existing SMS helper tests.</p>
+</article>
+
+<article class="ticket p2">
+  <header>
+    <h3>Ticket 04 — Excel drop-zone / success spacing on the 4px grid</h3>
+    <span class="pill good">DONE</span>
+  </header>
+  <p class="meta">Gold: <code>space</code> scale · HubActionCard interiors use <code>radii.sm</code> / tokens</p>
+  <p>
+    Raw leftovers: drop zone <code>paddingVertical: 28</code> <code>paddingHorizontal: 18</code>
+    (<code>excelImportWizardShared.tsx</code>) · success ring MB 18 · stats MT 28
+    (<code>excel-import.tsx</code>) · table cell <code>paddingVertical: 7</code> (import + masters).
+  </p>
+  <div class="do">
+    Map to nearest existing space: 28→<code>space[24]</code> or <code>space[32]</code> (pick the one that still looks like a drop target — recommend <strong>32</strong> vertical / <strong>16</strong> horizontal so it stays a generous well).
+    18→<code>space[16]</code>. 7→<code>space[6]</code> or <code>space[8]</code> (recommend 8 so the row doesn’t clip).
+    No new space keys unless both 18 and 28 must stay pixel-identical — then add <code>space[18]</code> / <code>space[28]</code> once in tokens, not as one-off literals.
+  </div>
+  <p><strong>Device check:</strong> Settings → Excel → Import drop zone, success ring, masters import table header cells.</p>
+</article>
+
+<article class="ticket p3">
+  <header>
+    <h3>Ticket 05 — Name leftover icon sizes (no look change unless noted)</h3>
+    <span class="pill good">DONE</span>
+  </header>
+  <ul>
+    <li>Amount calculator <code>KEY_ICON = 26</code> and Remarks checkmark 26 → one token, e.g. keep 26 as a named <code>iconSize</code> key used by both. Do not “fix” to 22/28 (would shrink/grow keys).</li>
+    <li>Credit-card badge 20 and manage drag handle 20 → document next to tab-bar 20, or map both to a named <code>iconSize.tab</code> = 20 if you add that key. Do not bump to 22.</li>
+    <li>Analysis matrix/chrome 12/14 carets → one-line exception in <code>docs/UI.md</code> §3.2 (“dense table glyphs 12–14”).</li>
+    <li>Fullscreen PDF/missing heroes 40/48 → document as media-hero, do not shrink to <code>iconSize.empty</code> 28 (would look tiny on black canvas).</li>
+  </ul>
+  <div class="dont">Do not invent a third type scale. Do not restyle the calculator keypad.</div>
+</article>
+
+<article class="ticket p3">
+  <header>
+    <h3>Ticket 06 — Investments Outflows / Inflows / Net</h3>
+    <span class="pill good">DONE — keep 3-up</span>
+  </header>
+  <p>
+    <code>AnalysisInvestmentsReport</code> uses a 3-up equal-width pill row. <code>FilterChipStrip</code> is wrapping chips, not equal thirds.
+    <strong>Recommended:</strong> keep the 3-up row (it is a matrix view switch, not a filter chip) and add a 4-line comment + UI.md note so the next agent does not “fix” it into FilterChipStrip and break the layout.
+  </p>
+  <div class="dont">Do not force FilterChipStrip here unless the owner wants wrapping chips instead of equal thirds.</div>
+</article>
+
+<!-- ========== 7 ========== -->
+<h2 id="donot">7. Do not touch</h2>
+<ul>
+  <li>Money math, paint caches, SMS parse, schema, FY chunks, exclusive Save lock (already on FormFooter).</li>
+  <li>WarningDialog 16px dialog inset — that is the dialog gold, not a picker-sheet bug.</li>
+  <li>Date/time <code>pickerSheetStyles</code> toolbar.</li>
+  <li>Compact SMS / catch-up 24px buttons and <code>SmsHelperAction</code> tiles.</li>
+  <li>Tab bar 20px glyphs, source markers 15, calendar month wells 36.</li>
+  <li>Whole-app restyle, new color palette, NativeWind classNames on screens, a second overlay library.</li>
+  <li>Parked product choices (Transfers gallery tile, Budget archived toggle, toasts).</li>
+</ul>
+
+<!-- ========== 8 ========== -->
+<h2 id="q1">8. Owner decision — Q1 (answered)</h2>
+<div class="box fixd">
+  <p><strong>❓ Q1.</strong> Settings master add/rename (Tags, Categories, Payees, Types, …) currently has an <em>amber</em> Cancel and 16px pad. Budget Add/Edit, attachment rename, and card reminder use <code>FormFooter</code> with a <em>blue</em> Cancel and 12px pad.</p>
+  <p><strong>➡️ Answered Yes — match Budget.</strong> Taken from the smash plan’s recommended answer when the owner asked to implement all remaining tickets. Master editors are overlay <em>forms</em> (Save/Delete). Amber Cancel stays on picker/filter/date sheets that dismiss without writing a master row.</p>
+</div>
+
+<!-- ========== 9 ========== -->
+<h2 id="verify">9. Verification gates</h2>
+<h3>After every ticket</h3>
+<ul>
+  <li>Targeted Jest for the files touched.</li>
+  <li><code>npm run typecheck</code></li>
+  <li>Chrome parity: open the gold sibling and the changed surface; pad / title / footer numbers must match, not “look close”.</li>
+</ul>
+<h3>After the last code ticket</h3>
+<ul>
+  <li><code>npm test</code> (full suite)</li>
+  <li><code>npm run typecheck</code></li>
+  <li>Update this HTML: mark tickets Done. Do not leave stale “OPEN”.</li>
+</ul>
+<h3>Device spot-check (cannot be claimed from source alone)</h3>
+<table>
+  <thead><tr><th>Screen</th><th>What to prove</th></tr></thead>
+  <tbody>
+    <tr><td>Unknown route</td><td>EmptyState card + Go home (pass 1 — confirm on phone)</td></tr>
+    <tr><td>PDF attachment fullscreen</td><td>Open in system app is a 48px Button chip; top glyphs even</td></tr>
+    <tr><td>Settings → Tags Add / Category Edit</td><td>After T01: 12px pad, FormFooter Cancel blue, Delete red, Save green; unsaved leave still works</td></tr>
+    <tr><td>Search Filters · Home custom range · Analysis custom range</td><td>After T02: identical Cancel/Apply row</td></tr>
+    <tr><td>SMS Helper permissions dialog</td><td>After T03: same card as other warnings; Grant / Open still success / warning</td></tr>
+    <tr><td>Excel import drop zone + success</td><td>After T04: still a generous dashed well; no clipped headers</td></tr>
+    <tr><td>Add transaction · long ₹ amount · long category name</td><td>No clip; expense still red, income green</td></tr>
+    <tr><td>Keyboard on Transaction form / master editor</td><td>Footer not covered; no nested Modal crash</td></tr>
+  </tbody>
+</table>
+
+<div class="box fixd">
+  <h3>Pass 1 verification (already run)</h3>
+  <ul>
+    <li><code>npm test</code> — 380 suites, 2426 tests passed</li>
+    <li><code>npm run typecheck</code> — passed</li>
+  </ul>
+  <h3>Pass 2 (tickets 01–06) — smash session</h3>
+  <ul>
+    <li>Targeted Jest — pass: <code>selectSheetPad</code>, <code>overlayFooterChrome</code>, <code>tokens.test</code>, <code>WarningDialog.details</code>, <code>formFooter</code>.</li>
+    <li>Full <code>npm test</code> — <strong>383 passed / 3 failed / 2468 tests</strong>. The 3 failing suites are in-flight Excel <code>validateImport</code> (<code>index</code> / <code>dataRows</code> not in scope) and <code>diskWipeWriteQueue</code> (FileSystem mock) — files this chrome smash did not edit.</li>
+    <li><code>npm run typecheck</code> — same in-flight Excel/backup errors (validateImport, FullBackupCounts tests, zip-offer <code>pressExclusive</code> vs <code>ExclusiveAction</code>). No errors in MasterEditorModal / OverlaySheetFooter / WarningDialog body / Excel drop-zone files from this smash.</li>
+    <li>On-device visual pass — <strong>not run</strong>. Do not claim phone verification until the table above is ticked on a real Android build. Master Cancel colour (amber → blue) is the one look change to confirm on Tags Add / Category Edit.</li>
+  </ul>
+</div>
+
+<footer class="note">
+  Skill in force: <code>clean-maintainable-code</code> · Tokens: <code>ui/theme/tokens.ts</code> · Style guide: <code>docs/UI.md</code> ·
+  Architecture: <code>AI_LEDGER.md</code> · This file is the live smash list for UI chrome (2026-08-29).
+  Older color/parity audits are history, not instructions.
+</footer>
+
+</div>
+</body>
+</html>

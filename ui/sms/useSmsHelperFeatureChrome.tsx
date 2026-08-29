@@ -5,6 +5,10 @@ import type { SmsHelperFeatureToggles } from '@/storage/local/smsHelper';
 import { openAppDatabase, updateSmsHelperFeatureToggles } from '@/storage/local';
 import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
 import { Toggle } from '@/ui/components/Toggle';
+import {
+  WarningDialogBody,
+  warningDialogStyles,
+} from '@/ui/components/WarningDialog';
 import { ensureSmsNotificationSetup } from '@/ui/sms/notifications';
 import { SmsHelperFeatureHeaderButton } from '@/ui/sms/SmsHelperFeatureHeaderButton';
 import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
@@ -99,14 +103,12 @@ export function useSmsHelperFeatureChrome({
       dismissOnBackdrop={!busy}
       motionVariant="dialog"
       cardStyle={styles.card}
-      bodyStyle={styles.body}
+      bodyStyle={warningDialogStyles.body}
     >
-      <Text style={styles.title}>SMS capture</Text>
-      <Text style={styles.message}>
-        Turn parsing on to scan bank SMS on this device. Live notifications need
-        parsing on and post a tray alert when a new candidate arrives.
-      </Text>
-
+      <WarningDialogBody
+        title="SMS capture"
+        message="Turn parsing on to scan bank SMS on this device. Live notifications need parsing on and post a tray alert when a new candidate arrives."
+      >
       <View style={styles.toggleRow}>
         <View style={styles.toggleText}>
           <Text style={styles.toggleLabel}>SMS parsing</Text>
@@ -135,6 +137,7 @@ export function useSmsHelperFeatureChrome({
           disabled={busy || !toggles.parsingEnabled}
         />
       </View>
+      </WarningDialogBody>
     </CenteredOverlay>
   );
 
@@ -144,24 +147,6 @@ export function useSmsHelperFeatureChrome({
 const styles = StyleSheet.create({
   card: {
     borderColor: colors.dialogAccentWarning,
-  },
-  body: {
-    paddingHorizontal: space[16],
-    paddingTop: space[16],
-    paddingBottom: space[14],
-  },
-  title: {
-    fontFamily: fonts.bold,
-    fontSize: fontSize.xl,
-    color: colors.textPrimary,
-    letterSpacing: -0.3,
-  },
-  message: {
-    marginTop: space[8],
-    fontFamily: fonts.regular,
-    fontSize: fontSize.body,
-    lineHeight: 22,
-    color: colors.textSoft,
   },
   toggleRow: {
     marginTop: space[16],

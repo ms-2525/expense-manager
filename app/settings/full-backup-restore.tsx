@@ -21,9 +21,12 @@ import {
   shouldOfferRestoreAttachmentsZip,
 } from '@/importExport/attachments';
 import {
+  buildBackupSummary,
   buildBackupSummaryFromFile,
   clearAttachmentFilesAfterRestore,
   commitRestore,
+  fullBackupAttachmentWipeFailCopy,
+  liveFeatureWipeWarnings,
   parseBackupFile,
   readBackupFile,
   refreshLiveChromeAfterRestore,
@@ -91,6 +94,8 @@ export default function FullBackupRestoreScreen() {
   const [failMessage, setFailMessage] = useState<string | null>(null);
   const [offerZip, setOfferZip] = useState(false);
   const [zipBusy, setZipBusy] = useState(false);
+  const [wipeWarnings, setWipeWarnings] = useState<string[]>([]);
+
 
   const reset = useCallback(() => {
     setStep('pick');
@@ -102,6 +107,7 @@ export default function FullBackupRestoreScreen() {
     setFailMessage(null);
     setOfferZip(false);
     setZipBusy(false);
+    setWipeWarnings([]);
   }, []);
 
   useEffect(() => {
@@ -142,14 +148,25 @@ export default function FullBackupRestoreScreen() {
         return;
       }
       const summary = buildBackupSummaryFromFile(parsed.file);
+      let liveWarnings: string[] = [];
+      if (userId) {
+        try {
+          const db = await openAppDatabase();
+          const live = await buildBackupSummary(db, userId);
+          liveWarnings = liveFeatureWipeWarnings(summary, live);
+        } catch {
+          liveWarnings = [];
+        }
+      }
       setFileName(asset.name ?? 'backup.embackup');
       setBackup(parsed.file);
       setCounts(summary);
+      setWipeWarnings(liveWarnings);
       setStep('preview');
     } catch (e) {
       showError('Could not read backup', e, 'Please pick a different file.');
     }
-  }, [showError]);
+  }, [showError, userId]);
 
   const onConfirmRestore = useCallback(async () => {
     if (!userId || !backup) return;
@@ -284,9 +301,7 @@ export default function FullBackupRestoreScreen() {
           ) : null}
           {notes && !notes.attachmentCleanupOk ? (
             <Text style={styles.partialNote}>
-              Note: old attachment files on disk could not be cleared. Ledger
-              data is still restored; photos may look missing until you restore
-              the attachments zip.
+              {fullBackupAttachmentWipeFailCopy()}
             </Text>
           ) : null}
           <FullBackupSummaryTables
@@ -334,6 +349,11 @@ export default function FullBackupRestoreScreen() {
             <Text style={styles.warnBannerText}>
               This will replace all data on this device.
             </Text>
+            {wipeWarnings.map((warning) => (
+              <Text key={warning} style={styles.warnBannerText}>
+                {warning}
+              </Text>
+            ))}
           </View>
           <FullBackupSummaryTables
             counts={counts}
@@ -358,7 +378,11 @@ export default function FullBackupRestoreScreen() {
           visible={confirmOpen}
           tone="danger"
           title="Replace all data?"
-          message="Everything currently on this device will be deleted and replaced with the backup. This cannot be undone."
+          message={
+            wipeWarnings.length > 0
+              ? `Everything currently on this device will be deleted and replaced with the backup. This cannot be undone. ${wipeWarnings.join(' ')}`
+              : 'Everything currently on this device will be deleted and replaced with the backup. This cannot be undone.'
+          }
           details={[
             {
               label: 'Transactions',
@@ -367,6 +391,22 @@ export default function FullBackupRestoreScreen() {
             {
               label: 'Accounts',
               value: String(counts.masters.accounts),
+            },
+            {
+              label: 'Budgets',
+              value: String(counts.budgets),
+            },
+            {
+              label: 'Bill trackers',
+              value: String(counts.billTrackers),
+            },
+            {
+              label: 'Notes',
+              value: String(counts.accountNotes),
+            },
+            {
+              label: 'SMS memory',
+              value: String(counts.smsFingerprints),
             },
             {
               label: 'Attachments (records)',

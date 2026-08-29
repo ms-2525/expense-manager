@@ -3,6 +3,8 @@
  * Pure — no SQLite / React. Writes go through storage `updateTransactionsCashbackPercentBp`.
  */
 
+import { transactionTouchesArchivedAccount } from '@/domain/accounts';
+
 import type { TransactionType } from './transactionType';
 import {
   emptyTransactionSearchFilters,
@@ -53,6 +55,31 @@ export function snapCashbackPercentBp(
     return selectedBp;
   }
   return rates[0]!.percentBp;
+}
+
+export function cashbackApplyTouchesArchived(
+  row: {
+    outflowAccountId: string | null;
+    inflowAccountId: string | null;
+  },
+  archivedAccountIds: ReadonlySet<string>,
+): boolean {
+  return transactionTouchesArchivedAccount(
+    row.outflowAccountId != null &&
+      archivedAccountIds.has(row.outflowAccountId),
+    row.inflowAccountId != null && archivedAccountIds.has(row.inflowAccountId),
+  );
+}
+
+export function filterCashbackApplyLiveRows<
+  T extends {
+    outflowAccountId: string | null;
+    inflowAccountId: string | null;
+  },
+>(rows: readonly T[], archivedAccountIds: ReadonlySet<string>): T[] {
+  return rows.filter(
+    (row) => !cashbackApplyTouchesArchived(row, archivedAccountIds),
+  );
 }
 
 export function pruneSelectedIds(

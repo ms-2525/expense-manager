@@ -14,6 +14,7 @@ import {
   colors,
   fonts,
   fontSize,
+  iconSize,
   moneyFlow,
   radii,
   space,
@@ -34,7 +35,7 @@ type Props = {
 
 /**
  * Accounts report — I/E/Inv/T with proportional mini-bars; tap → category matrix.
- * Net = form income − expense − investment (matches Compare / Home period fold).
+ * Net = cash-flow I + E + Inv (transfers excluded; Trf is signed like Home).
  */
 export function AnalysisAccountsReport({
   accountTotals,
@@ -113,7 +114,7 @@ export function AnalysisAccountsReport({
                   </View>
                   <Ionicons
                     name="chevron-forward"
-                    size={18}
+                    size={iconSize.chevron}
                     color={colors.textMuted}
                   />
                 </View>

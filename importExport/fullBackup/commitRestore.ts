@@ -6,6 +6,7 @@
  * function returns (ledger already replaced).
  */
 
+import { canonicalAttachmentStorageKey } from '@/domain/attachments';
 import type { AppDatabase } from '@/storage/local';
 import { clearAllPaints, runDbWrite, withDbTransaction } from '@/storage/local';
 import {
@@ -22,6 +23,7 @@ import {
 import {
   assertBackupReferentialIntegrity,
   assertForeignKeyCheckResult,
+  sanitizeAutofillObservationRefs,
   RESTORE_MISSING_PROFILE_MESSAGE,
 } from './restoreIntegrity';
 import {
@@ -42,6 +44,12 @@ function toBindValue(v: unknown): string | number | null {
   return JSON.stringify(v);
 }
 
+const ATTACHMENT_STORAGE_KEY_TABLES: ReadonlySet<BackupTableKey> = new Set([
+  'transaction_attachments',
+  'account_note_attachments',
+  'bill_tracker_note_attachments',
+]);
+
 /** Bind a cell for restore; fill schema defaults when older backups omit a column. */
 function bindRestoreValue(
   table: BackupTableKey,
@@ -49,6 +57,10 @@ function bindRestoreValue(
   raw: unknown,
   row?: Record<string, unknown>,
 ): string | number | null {
+  if (ATTACHMENT_STORAGE_KEY_TABLES.has(table) && column === 'storage_key') {
+    const id = typeof row?.id === 'string' ? row.id : '';
+    return canonicalAttachmentStorageKey(id);
+  }
   const bound = toBindValue(raw);
   if (bound !== null) return bound;
   if (
@@ -95,6 +107,8 @@ export async function commitRestore(
     ...tables,
     user_profile: [applyProfileExclusions(profileRow, txnCount)],
   };
+
+  sanitizeAutofillObservationRefs(tables);
 
   // Refuse before DELETE so a broken file never replaces the live ledger.
   assertBackupReferentialIntegrity(tables);

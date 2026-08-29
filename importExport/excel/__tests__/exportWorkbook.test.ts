@@ -42,6 +42,8 @@ jest.mock('exceljs', () => {
 
 import type { Transaction } from '@/storage/local';
 
+import { validateImport } from '../validateImport';
+import type { ImportMasterContext } from '../types';
 import {
   buildExportWorkbook,
   buildLinkedChildDisplayIdsByParent,
@@ -248,6 +250,32 @@ describe('buildExportWorkbook', () => {
     expect(byHeader('Cashback Amount')).not.toBe('');
   });
 
+  it('writes explicit 0% cashback as 0, not a blank cell', () => {
+    const wb = buildExportWorkbook(
+      [baseTx({ cashbackPercentBp: 0 })],
+      emptyMaps(),
+    );
+    const sheet = wb.getWorksheet('Transactions') as {
+      getRow: (n: number) => { getCell: (i: number) => { value: unknown } };
+    };
+    const idx = EXPORT_HEADERS.indexOf('Cashback Percent');
+    expect(sheet.getRow(2).getCell(idx + 1).value).toBe('0');
+    const amountIdx = EXPORT_HEADERS.indexOf('Cashback Amount');
+    expect(sheet.getRow(2).getCell(amountIdx + 1).value).toBe('0.00');
+  });
+
+  it('leaves blank cashback percent when no rate is set', () => {
+    const wb = buildExportWorkbook(
+      [baseTx({ cashbackPercentBp: null })],
+      emptyMaps(),
+    );
+    const sheet = wb.getWorksheet('Transactions') as {
+      getRow: (n: number) => { getCell: (i: number) => { value: unknown } };
+    };
+    const idx = EXPORT_HEADERS.indexOf('Cashback Percent');
+    expect(sheet.getRow(2).getCell(idx + 1).value).toBe('');
+  });
+
   it('writes Accounts sheet first when Include masters is on', () => {
     const wb = buildExportWorkbook([baseTx()], emptyMaps(), {
       includeMasters: true,
@@ -437,5 +465,174 @@ describe('buildExportWorkbook', () => {
     expect(wb.getWorksheet(MASTER_SHEET_BILL_TRACKERS)).toBeUndefined();
     expect(wb.getWorksheet(MASTER_SHEET_RECURRING)).toBeUndefined();
     expect(wb.getWorksheet(MASTER_SHEET_BUDGETS)).toBeUndefined();
+  });
+});
+
+function importContext(): ImportMasterContext {
+  return {
+    accounts: [
+      { id: 'acc-1', name: 'Cash', icon: null, type: 'Cash' },
+      { id: 'acc-2', name: 'Bank', icon: null, type: 'Bank' },
+    ],
+    categories: [
+      {
+        id: 'cat-1',
+        name: 'Food',
+        kind: 'expense',
+        accountId: null,
+        icon: null,
+      },
+      {
+        id: 'cat-sal',
+        name: 'Salary',
+        kind: 'income',
+        accountId: null,
+        icon: null,
+      },
+    ],
+    subcategories: [],
+    paymentModes: [{ id: 'pm-1', name: 'UPI', accountId: null }],
+    tags: [{ id: 'tag-work', name: 'Work', accountId: null }],
+    payees: [],
+    scopes: {
+      category: 'global',
+      subcategory: 'global',
+      payment_mode: 'global',
+      tag: 'global',
+      payee: 'global',
+      cashback_rate: 'global',
+    },
+    displayIdToUuid: new Map(),
+    freemiumRemaining: null,
+  };
+}
+
+function exportedTransactionRows(transactions: Transaction[]) {
+  const maps = emptyMaps();
+  maps.accountName.set('acc-2', 'Bank');
+  maps.categoryName.set('cat-sal', 'Salary');
+  maps.tagNames = new Map(transactions.map((tx) => [tx.id, tx.tagIds.length ? ['Work'] : []]));
+  maps.displayIdByUuid = new Map(transactions.map((tx) => [tx.id, tx.displayId]));
+  maps.attachmentNames = new Map();
+  maps.attachmentBytesTotal = new Map();
+  maps.outflowBalanceAfterMinor = new Map();
+  maps.inflowBalanceAfterMinor = new Map();
+
+  const wb = buildExportWorkbook(transactions, maps);
+  const sheet = wb.getWorksheet('Transactions') as {
+    getRow: (n: number) => { getCell: (i: number) => { value: unknown } };
+  };
+  const headers = EXPORT_HEADERS.map(
+    (_, i) => String(sheet.getRow(1).getCell(i + 1).value ?? ''),
+  );
+  const rows: unknown[][] = [];
+  for (let r = 2; r < 20; r += 1) {
+    const vals = EXPORT_HEADERS.map((_, i) => sheet.getRow(r).getCell(i + 1).value);
+    if (vals.every((v) => v == null || v === '')) break;
+    rows.push(vals);
+  }
+  return { headers, rows };
+}
+
+describe('Excel export → validateImport round-trip', () => {
+  it('preserves date, type, amounts, unicode remarks, and 0% vs blank cashback', () => {
+    const spend = baseTx({
+      id: 'tx-spend',
+      displayId: 'T-000010',
+      expenseAmountMinor: 10_050,
+      remarks: 'Café naïve 你好',
+      cashbackPercentBp: 500,
+      tagIds: ['t1'],
+      isReconciled: false,
+      status: 'manual',
+      smsBody: null,
+    });
+    const refund = baseTx({
+      id: 'tx-refund',
+      displayId: 'T-000011',
+      expenseAmountMinor: -2_000,
+      remarks: 'refund',
+      cashbackPercentBp: 0,
+      tagIds: [],
+      isReconciled: false,
+      status: 'manual',
+      smsBody: null,
+    });
+    const income = baseTx({
+      id: 'tx-inc',
+      displayId: 'T-000012',
+      type: 'income',
+      incomeAmountMinor: 50_000,
+      expenseAmountMinor: 0,
+      outflowAccountId: null,
+      inflowAccountId: 'acc-2',
+      categoryId: 'cat-sal',
+      remarks: null,
+      cashbackPercentBp: null,
+      tagIds: [],
+      isReconciled: false,
+      status: 'manual',
+      smsBody: null,
+    });
+    const transfer = baseTx({
+      id: 'tx-tr',
+      displayId: 'T-000013',
+      type: 'transfer',
+      incomeAmountMinor: 0,
+      expenseAmountMinor: 0,
+      transferAmountMinor: 1_500,
+      outflowAccountId: 'acc-1',
+      inflowAccountId: 'acc-2',
+      categoryId: null,
+      paymentModeId: null,
+      remarks: '',
+      cashbackPercentBp: null,
+      tagIds: [],
+      isReconciled: false,
+      status: 'manual',
+      smsBody: null,
+    });
+
+    const exported = exportedTransactionRows([spend, refund, income, transfer]);
+    const result = validateImport(
+      {
+        headers: exported.headers,
+        rows: exported.rows,
+        fileName: 'round-trip.xlsx',
+      },
+      importContext(),
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    expect(result.counts).toEqual({
+      income: 1,
+      expense: 2,
+      investment: 0,
+      transfer: 1,
+      total: 4,
+    });
+    expect(result.rows[0]!.transactionDate).toBe('2026-07-15');
+    expect(result.rows[0]!.transactionTime).toBe('14:30');
+    expect(result.rows[0]!.type).toBe('expense');
+    expect(result.rows[0]!.expenseAmountMinor).toBe(10_050);
+    expect(result.rows[0]!.remarks).toBe('Café naïve 你好');
+    expect(result.rows[0]!.cashbackPercentBp).toBe(500);
+    expect(result.rows[0]!.outflowAccountId).toBe('acc-1');
+    expect(result.rows[0]!.categoryId).toBe('cat-1');
+
+    expect(result.rows[1]!.expenseAmountMinor).toBe(-2_000);
+    expect(result.rows[1]!.cashbackPercentBp).toBe(0);
+
+    expect(result.rows[2]!.type).toBe('income');
+    expect(result.rows[2]!.incomeAmountMinor).toBe(50_000);
+    expect(result.rows[2]!.inflowAccountId).toBe('acc-2');
+    expect(result.rows[2]!.cashbackPercentBp).toBeNull();
+
+    expect(result.rows[3]!.type).toBe('transfer');
+    expect(result.rows[3]!.transferAmountMinor).toBe(1_500);
+    expect(result.rows[3]!.outflowAccountId).toBe('acc-1');
+    expect(result.rows[3]!.inflowAccountId).toBe('acc-2');
+    expect(result.rows[3]!.categoryId).toBeNull();
   });
 });

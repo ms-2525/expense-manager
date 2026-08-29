@@ -15,7 +15,7 @@ import {
   type SortDirection,
 } from '@/domain/listOrder';
 
-import { runDbWrite, type AppDatabase } from './dbWrite';
+import { runDbWrite, runDbWriteOrInTxn, type AppDatabase } from './dbWrite';
 import {
   buildDenseSortOrderUpdate,
   type DenseSortTable,
@@ -146,7 +146,7 @@ export function createSimpleMasterApi<TEntity extends SimpleMasterEntityBase>(
     const now = nowIso();
 
     try {
-      await runDbWrite(async () => {
+      await runDbWriteOrInTxn(db, async () => {
         if (config.hasIcon) {
           await db.runAsync(
             `INSERT INTO ${config.table} (

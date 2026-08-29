@@ -18,7 +18,6 @@ import {
   DATABASE_NAME,
   getCreateStatements,
   getRecurringTemplateTagsCreateStatements,
-  SCHEMA_VERSION,
 } from './schema';
 import { buildSeedPlan } from './seed';
 import { ensureSmsHelperStore } from './smsHelper';
@@ -27,7 +26,7 @@ import { getBudgetCreateStatements } from '@/features/budget/storage/tables';
 import { getSmsAutofillCreateStatements } from '@/features/smsAutofill/storage/tables';
 
 export type { AppDatabase } from './dbWrite';
-export { runDbWrite, withDbTransaction } from './dbWrite';
+export { runDbWrite, runDbWriteOrInTxn, withDbTransaction } from './dbWrite';
 
 let dbPromise: Promise<AppDatabase> | null = null;
 
@@ -74,8 +73,30 @@ async function tableColumnsLocal(
 
 /**
  * Incremental migrations after CREATE IF NOT EXISTS.
- * Never rewrite stored business dates — only add columns / metadata.
+ * New installs: CREATE in schema.ts is the full current schema.
+ * Existing device DBs: these steps upgrade in place. Do not squash or
+ * delete data-rewriting versions (v4 type codes, v6 icons, v10 scope,
+ * v19 card opening sign, v30 cashback_rate_set, …) even if the app is
+ * not in a store — the owner’s phone already has a ledger.
+ * Never rewrite stored business dates — only add columns / metadata
+ * (plus the versioned data rewrites listed above).
+ *
+ * Stamp `schema_migrations` after **each** successful step. Stamping only
+ * at SCHEMA_VERSION after the whole runner lets a later throw re-run
+ * one-shot money rewrites (v19 card opening sign).
  */
+async function advanceSchemaVersion(
+  db: AppDatabase,
+  next: number,
+): Promise<number> {
+  await db.runAsync(
+    'INSERT OR REPLACE INTO schema_migrations (version, applied_at) VALUES (?, ?)',
+    next,
+    new Date().toISOString(),
+  );
+  return next;
+}
+
 async function runMigrations(db: AppDatabase): Promise<void> {
   const row = await db.getFirstAsync<{ version: number }>(
     'SELECT version FROM schema_migrations ORDER BY version DESC LIMIT 1',
@@ -90,7 +111,7 @@ async function runMigrations(db: AppDatabase): Promise<void> {
         `ALTER TABLE user_profile ADD COLUMN date_display_format TEXT NOT NULL DEFAULT 'DD-MM-YYYY'`,
       );
     }
-    version = 2;
+    version = await advanceSchemaVersion(db, 2);
   }
 
   if (version < 3) {
@@ -100,27 +121,27 @@ async function runMigrations(db: AppDatabase): Promise<void> {
         `ALTER TABLE user_profile ADD COLUMN amount_display_format TEXT NOT NULL DEFAULT 'indian'`,
       );
     }
-    version = 3;
+    version = await advanceSchemaVersion(db, 3);
   }
 
   if (version < 4) {
     await migrateToV4AccountTypes(db);
-    version = 4;
+    version = await advanceSchemaVersion(db, 4);
   }
 
   if (version < 5) {
     await migrateToV5MasterSortOrder(db);
-    version = 5;
+    version = await advanceSchemaVersion(db, 5);
   }
 
   if (version < 6) {
     await migrateToV6MasterEmojiIcons(db);
-    version = 6;
+    version = await advanceSchemaVersion(db, 6);
   }
 
   if (version < 7) {
     await migrateToV7CashbackRates(db);
-    version = 7;
+    version = await advanceSchemaVersion(db, 7);
   }
 
   if (version < 8) {
@@ -131,17 +152,17 @@ async function runMigrations(db: AppDatabase): Promise<void> {
         `ALTER TABLE user_profile ADD COLUMN time_display_format TEXT NOT NULL DEFAULT '24h'`,
       );
     }
-    version = 8;
+    version = await advanceSchemaVersion(db, 8);
   }
 
   if (version < 9) {
     await migrateToV9AccountWiseMasterIndexes(db);
-    version = 9;
+    version = await advanceSchemaVersion(db, 9);
   }
 
   if (version < 10) {
     await migrateToV10AccountWiseScopeValue(db);
-    version = 10;
+    version = await advanceSchemaVersion(db, 10);
   }
 
   if (version < 11) {
@@ -152,7 +173,7 @@ async function runMigrations(db: AppDatabase): Promise<void> {
         `ALTER TABLE user_profile ADD COLUMN home_period_anchor TEXT`,
       );
     }
-    version = 11;
+    version = await advanceSchemaVersion(db, 11);
   }
 
   // v12–v13 status CHECK changes are CREATE-only (dev wipe). No alter migration.
@@ -165,14 +186,14 @@ async function runMigrations(db: AppDatabase): Promise<void> {
         `ALTER TABLE recurring_templates ADD COLUMN skip_dates TEXT`,
       );
     }
-    version = 15;
+    version = await advanceSchemaVersion(db, 15);
   }
 
   // v16: transaction_attachments is CREATE-only (new installs / wiped DBs).
 
   if (version < 17) {
     await migrateToV17TransactionMasterIndexes(db);
-    version = 17;
+    version = await advanceSchemaVersion(db, 17);
   }
 
   if (version < 18) {
@@ -183,23 +204,26 @@ async function runMigrations(db: AppDatabase): Promise<void> {
         `ALTER TABLE user_profile ADD COLUMN group_accounts_by_type INTEGER NOT NULL DEFAULT 0`,
       );
     }
-    version = 18;
+    version = await advanceSchemaVersion(db, 18);
   }
 
   if (version < 19) {
     // One money path for all accounts: openings use cash-flow signs
     // (debt negative). Legacy card rows stored positive outstanding.
-    await db.execAsync(
-      `UPDATE accounts
-       SET opening_balance_minor = -opening_balance_minor
-       WHERE EXISTS (
-         SELECT 1 FROM account_types t
-         WHERE t.user_id = accounts.user_id
-           AND t.name = accounts.type
-           AND t.is_credit_card = 1
-       )`,
-    );
-    version = 19;
+    // UPDATE + stamp in one txn so a failed stamp cannot double-flip.
+    await withDbTransaction(db, async () => {
+      await db.execAsync(
+        `UPDATE accounts
+         SET opening_balance_minor = -opening_balance_minor
+         WHERE EXISTS (
+           SELECT 1 FROM account_types t
+           WHERE t.user_id = accounts.user_id
+             AND t.name = accounts.type
+             AND t.is_credit_card = 1
+         )`,
+      );
+      version = await advanceSchemaVersion(db, 19);
+    });
   }
 
   if (version < 20) {
@@ -210,31 +234,31 @@ async function runMigrations(db: AppDatabase): Promise<void> {
         `ALTER TABLE recurring_templates ADD COLUMN transaction_time TEXT`,
       );
     }
-    version = 20;
+    version = await advanceSchemaVersion(db, 20);
   }
 
   if (version < 21) {
     await migrateSmsHelperFeatureToggleColumns(db);
-    version = 21;
+    version = await advanceSchemaVersion(db, 21);
   }
 
   if (version < 22) {
     // Repair DBs that recorded schema v21 before the ALTER existed
     // (CREATE IF NOT EXISTS does not add columns to existing tables).
     await migrateSmsHelperFeatureToggleColumns(db);
-    version = 22;
+    version = await advanceSchemaVersion(db, 22);
   }
 
   if (version < 23) {
     // SMS autofill learning tables (features/smsAutofill).
     await migrateSmsAutofillTables(db);
-    version = 23;
+    version = await advanceSchemaVersion(db, 23);
   }
 
   if (version < 24) {
     // Observations linked to transaction_id for edit/correction upserts.
     await migrateSmsAutofillTables(db);
-    version = 24;
+    version = await advanceSchemaVersion(db, 24);
   }
 
   if (version < 25) {
@@ -245,7 +269,7 @@ async function runMigrations(db: AppDatabase): Promise<void> {
         `ALTER TABLE categories ADD COLUMN is_investment INTEGER NOT NULL DEFAULT 0`,
       );
     }
-    version = 25;
+    version = await advanceSchemaVersion(db, 25);
   }
 
   if (version < 26) {
@@ -260,35 +284,32 @@ async function runMigrations(db: AppDatabase): Promise<void> {
         `ALTER TABLE user_profile ADD COLUMN card_payment_reminder_time TEXT NOT NULL DEFAULT '09:00'`,
       );
     }
-    version = 26;
+    version = await advanceSchemaVersion(db, 26);
   }
 
   if (version < 27) {
     await migrateRecurringTemplateTags(db);
-    version = 27;
+    version = await advanceSchemaVersion(db, 27);
   }
 
   if (version < 28) {
     await migrateBudgetTables(db);
-    version = 28;
+    version = await advanceSchemaVersion(db, 28);
   }
 
   if (version < 29) {
     await migrateBillTrackerTables(db);
-    version = 29;
+    version = await advanceSchemaVersion(db, 29);
   }
 
   if (version < 30) {
     await migrateCashbackRateSetColumns(db);
-    version = 30;
+    version = await advanceSchemaVersion(db, 30);
   }
 
-  if (!row || row.version < SCHEMA_VERSION) {
-    await db.runAsync(
-      'INSERT OR REPLACE INTO schema_migrations (version, applied_at) VALUES (?, ?)',
-      SCHEMA_VERSION,
-      new Date().toISOString(),
-    );
+  if (version < 31) {
+    await migrateRecurringOccurrenceUniqueIndex(db);
+    version = await advanceSchemaVersion(db, 31);
   }
 }
 
@@ -320,6 +341,20 @@ async function migrateBillTrackerTables(db: AppDatabase): Promise<void> {
   for (const sql of getBillTrackerCreateStatements()) {
     await db.execAsync(sql);
   }
+}
+
+/**
+ * v31: one recurring post per template + scheduled date.
+ * CREATE UNIQUE INDEX IF NOT EXISTS — safe if already present from a fresh install.
+ */
+async function migrateRecurringOccurrenceUniqueIndex(
+  db: AppDatabase,
+): Promise<void> {
+  await db.execAsync(
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_transactions_recurring_occurrence
+     ON transactions(user_id, recurring_template_id, transaction_date)
+     WHERE status = 'recurring' AND recurring_template_id IS NOT NULL`,
+  );
 }
 
 /**

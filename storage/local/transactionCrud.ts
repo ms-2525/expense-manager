@@ -2,7 +2,10 @@
  * Transaction CRUD, tags join, basic reads, T-id sequence helpers.
  */
 
-import { ARCHIVED_ACCOUNT_CLOSED_MESSAGE } from '@/domain/accounts';
+import {
+  ARCHIVED_ACCOUNT_CLOSED_MESSAGE,
+  transactionTouchesArchivedAccount,
+} from '@/domain/accounts';
 import { subcategoryMatchesCategory } from '@/domain/masters';
 import { assertIntegerMinor, storedCashbackColumns } from '@/domain/money';
 import {
@@ -347,7 +350,11 @@ export type CreateTransactionOptions = {
   smsFingerprint?: string | null;
 };
 
-export async function createTransaction(
+/**
+ * Unqueued insert — caller already holds `runDbWrite` + `withDbTransaction`.
+ * Same pattern as `upsertSmsFingerprintAddedInWrite`.
+ */
+export async function createTransactionInWrite(
   db: AppDatabase,
   userId: string,
   input: TransactionInput,
@@ -368,94 +375,108 @@ export async function createTransaction(
     throw new Error('Recurring posts require a template id.');
   }
 
+  const profile = await db.getFirstAsync<{
+    next_display_txn_seq: number;
+  }>(
+    `SELECT next_display_txn_seq FROM user_profile WHERE id = ?`,
+    userId,
+  );
+  if (!profile) {
+    throw new Error('Profile not found.');
+  }
+
+  const seq = profile.next_display_txn_seq;
+  const displayId = formatDisplayTxnId(seq);
+  const sortKey = await nextSortKeyForDate(
+    db,
+    userId,
+    data.transactionDate,
+  );
+
+  await db.runAsync(
+    `INSERT INTO transactions (
+      id, user_id, display_id, transaction_date, transaction_time, sort_key,
+      type, income_amount_minor, expense_amount_minor, transfer_amount_minor,
+      outflow_account_id, inflow_account_id, category_id, subcategory_id,
+      payment_mode_id, payee_id, remarks, cashback_percent_bp, cashback_rate_set,
+      linked_transaction_id, is_reconciled, status, sms_body, recurring_template_id,
+      created_at, updated_at
+    ) VALUES (
+      ?, ?, ?, ?, ?, ?,
+      ?, ?, ?, ?,
+      ?, ?, ?, ?,
+      ?, ?, ?, ?, ?,
+      ?, ?, ?, ?, ?,
+      ?, ?
+    )`,
+    id,
+    userId,
+    displayId,
+    data.transactionDate,
+    data.transactionTime,
+    sortKey,
+    data.type,
+    data.incomeAmountMinor,
+    data.expenseAmountMinor,
+    data.transferAmountMinor,
+    data.outflowAccountId,
+    data.inflowAccountId,
+    data.categoryId,
+    data.subcategoryId,
+    data.paymentModeId,
+    data.payeeId,
+    data.remarks,
+    storedCashbackColumns(data.cashbackPercentBp).cashbackPercentBp,
+    storedCashbackColumns(data.cashbackPercentBp).cashbackRateSet,
+    data.linkedTransactionId,
+    data.isReconciled ? 1 : 0,
+    status,
+    smsBody,
+    recurringTemplateId,
+    now,
+    now,
+  );
+
+  await replaceTags(db, userId, id, data.tagIds);
+
+  if (smsFingerprint) {
+    await upsertSmsFingerprintAddedInWrite(
+      db,
+      userId,
+      smsFingerprint,
+      id,
+    );
+  }
+
+  await db.runAsync(
+    `UPDATE user_profile
+     SET next_display_txn_seq = ?, updated_at = ?
+     WHERE id = ?`,
+    seq + 1,
+    now,
+    userId,
+  );
+
+  const created = await getTransaction(db, userId, id);
+  if (!created) {
+    throw new Error('Transaction was not saved. Please try again.');
+  }
+  return created;
+}
+
+export async function createTransaction(
+  db: AppDatabase,
+  userId: string,
+  input: TransactionInput,
+  options: CreateTransactionOptions = {},
+): Promise<Transaction> {
   return runDbWrite(async () => {
-    let created: Transaction | null = null;
-
+    let insertedId = '';
     await withDbTransaction(db, async () => {
-      const profile = await db.getFirstAsync<{
-        next_display_txn_seq: number;
-      }>(
-        `SELECT next_display_txn_seq FROM user_profile WHERE id = ?`,
-        userId,
-      );
-      if (!profile) {
-        throw new Error('Profile not found.');
-      }
-
-      const seq = profile.next_display_txn_seq;
-      const displayId = formatDisplayTxnId(seq);
-      const sortKey = await nextSortKeyForDate(
-        db,
-        userId,
-        data.transactionDate,
-      );
-
-      await db.runAsync(
-        `INSERT INTO transactions (
-          id, user_id, display_id, transaction_date, transaction_time, sort_key,
-          type, income_amount_minor, expense_amount_minor, transfer_amount_minor,
-          outflow_account_id, inflow_account_id, category_id, subcategory_id,
-          payment_mode_id, payee_id, remarks, cashback_percent_bp, cashback_rate_set,
-          linked_transaction_id, is_reconciled, status, sms_body, recurring_template_id,
-          created_at, updated_at
-        ) VALUES (
-          ?, ?, ?, ?, ?, ?,
-          ?, ?, ?, ?,
-          ?, ?, ?, ?,
-          ?, ?, ?, ?, ?,
-          ?, ?, ?, ?, ?,
-          ?, ?
-        )`,
-        id,
-        userId,
-        displayId,
-        data.transactionDate,
-        data.transactionTime,
-        sortKey,
-        data.type,
-        data.incomeAmountMinor,
-        data.expenseAmountMinor,
-        data.transferAmountMinor,
-        data.outflowAccountId,
-        data.inflowAccountId,
-        data.categoryId,
-        data.subcategoryId,
-        data.paymentModeId,
-        data.payeeId,
-        data.remarks,
-        storedCashbackColumns(data.cashbackPercentBp).cashbackPercentBp,
-        storedCashbackColumns(data.cashbackPercentBp).cashbackRateSet,
-        data.linkedTransactionId,
-        data.isReconciled ? 1 : 0,
-        status,
-        smsBody,
-        recurringTemplateId,
-        now,
-        now,
-      );
-
-      await replaceTags(db, userId, id, data.tagIds);
-
-      if (smsFingerprint) {
-        await upsertSmsFingerprintAddedInWrite(
-          db,
-          userId,
-          smsFingerprint,
-          id,
-        );
-      }
-
-      await db.runAsync(
-        `UPDATE user_profile
-         SET next_display_txn_seq = ?, updated_at = ?
-         WHERE id = ?`,
-        seq + 1,
-        now,
-        userId,
-      );
+      const row = await createTransactionInWrite(db, userId, input, options);
+      insertedId = row.id;
     });
-
-    created = await getTransaction(db, userId, id);
+    const created = await getTransaction(db, userId, insertedId);
     if (!created) {
       throw new Error('Transaction was not saved. Please try again.');
     }
@@ -591,6 +612,20 @@ export async function setTransactionReconciled(
   const existing = await getTransaction(db, userId, transactionId);
   if (!existing) {
     throw new Error('Transaction not found.');
+  }
+  const outflow = existing.outflowAccountId
+    ? await getAccount(db, userId, existing.outflowAccountId)
+    : null;
+  const inflow = existing.inflowAccountId
+    ? await getAccount(db, userId, existing.inflowAccountId)
+    : null;
+  if (
+    transactionTouchesArchivedAccount(
+      outflow?.isArchived === true,
+      inflow?.isArchived === true,
+    )
+  ) {
+    throw new Error(ARCHIVED_ACCOUNT_CLOSED_MESSAGE);
   }
   if (existing.isReconciled === isReconciled) {
     return existing;

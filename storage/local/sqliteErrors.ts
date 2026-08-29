@@ -24,6 +24,7 @@ export function isUniqueConstraintError(error: unknown): boolean {
   // Named unique indexes used by this app (when the message only names the index)
   if (message.includes('idx_accounts_user_name')) return true;
   if (message.includes('idx_account_types_user_name')) return true;
+  if (message.includes('idx_transactions_recurring_occurrence')) return true;
 
   // "constraint failed" without UNIQUE/PRIMARY is FK/CHECK/NOT NULL — not a name clash
   return false;

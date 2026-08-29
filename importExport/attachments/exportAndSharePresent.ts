@@ -3,7 +3,7 @@
  * Create-backup offer and Attachments Backup must both call this — do not fork.
  */
 
-import * as Sharing from 'expo-sharing';
+import { shareCacheFileThenDelete } from '@/importExport/shareCacheFile';
 
 import { listAllBillTrackerNoteAttachments } from '@/features/billTracker';
 import {
@@ -80,12 +80,9 @@ export async function exportAndSharePresentAttachments(
   );
   await exportAttachmentsZip(entries, destUri);
 
-  const canShare = await Sharing.isAvailableAsync();
-  if (!canShare) return { status: 'saved' };
-
-  await Sharing.shareAsync(destUri, {
+  const share = await shareCacheFileThenDelete(destUri, {
     mimeType: 'application/zip',
     dialogTitle: 'Backup attachments',
   });
-  return { status: 'shared' };
+  return { status: share };
 }

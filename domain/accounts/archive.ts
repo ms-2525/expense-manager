@@ -6,7 +6,7 @@ export const ARCHIVED_ACCOUNT_CLOSED_MESSAGE =
   'This account is archived. Unarchive it before adding or changing transactions.';
 
 export const EXCEL_ARCHIVED_ACCOUNT_MESSAGE =
-  'This account is archived. Unarchive it before importing onto it.';
+  'This account is archived. Unarchive it before importing onto it, or use Full backup to migrate.';
 
 export function partitionAccountsByArchived<T extends { isArchived: boolean }>(
   accounts: readonly T[],

@@ -10,6 +10,8 @@ import { ZodError } from 'zod';
 
 import {
   planZipRestore,
+  zipMemberBytesAcceptable,
+  zipRestoreUncompressedCap,
   type ZipRestorePlan,
   type ZipRestoreRecordHint,
 } from '@/domain/attachments';
@@ -19,7 +21,13 @@ import {
   relativeStorageKey,
 } from '@/storage/local/attachments';
 
-import { attachmentsZipNoMatchMessage, attachmentsZipPartialWriteMessage } from './attachmentsZipRestoreCopy';
+import {
+  attachmentsZipFileTooLargeMessage,
+  attachmentsZipNoMatchMessage,
+  attachmentsZipPartialWriteMessage,
+  attachmentsZipSizeMismatchMessage,
+  attachmentsZipTooLargeMessage,
+} from './attachmentsZipRestoreCopy';
 import { parseAttachmentsZipManifest } from './manifest';
 import { findZipAttachmentFile, findZipManifestFile, missingMatchedZipFiles } from './zipEntries';
 
@@ -129,14 +137,18 @@ async function loadZipPlanFromBase64(
   return { zip, manifestPath: manifestLoc.path, manifest, plan };
 }
 
-export async function importAttachmentsZip(
+export async function loadAttachmentsZipFromUri(
   zipUri: string,
   existingRecords: readonly AttachmentZipMatchRecord[],
+): Promise<LoadedZipPlan> {
+  return loadZipPlan(zipUri, existingRecords);
+}
+
+export async function importLoadedAttachmentsZip(
+  loaded: LoadedZipPlan,
+  existingRecords: readonly AttachmentZipMatchRecord[],
 ): Promise<AttachmentsZipImportResult> {
-  const { zip, manifest, manifestPath, plan } = await loadZipPlan(
-    zipUri,
-    existingRecords,
-  );
+  const { zip, manifest, manifestPath, plan } = loaded;
 
   if (plan.outcome === 'reject_all') {
     throw new Error(
@@ -166,15 +178,18 @@ export async function importAttachmentsZip(
     throw new Error(attachmentsZipPartialWriteMessage(0, plan.matches.length));
   }
 
-  await ensureAttachmentsDirectory();
+  const summedManifestBytes = manifest.files.reduce(
+    (sum, file) => sum + (Number.isFinite(file.byteSize) ? file.byteSize : 0),
+    0,
+  );
+  const uncompressedCap = zipRestoreUncompressedCap(summedManifestBytes);
 
-  const restored: string[] = [];
+  const payloads: { recordId: string; bytes: Uint8Array }[] = [];
+  let uncompressedSoFar = 0;
   for (const match of plan.matches) {
     const meta = byId.get(match.zipAttachmentId);
     if (!meta) {
-      throw new Error(
-        attachmentsZipPartialWriteMessage(restored.length, plan.matches.length),
-      );
+      throw new Error(attachmentsZipPartialWriteMessage(0, plan.matches.length));
     }
     const fileEntry = findZipAttachmentFile(
       zip,
@@ -183,23 +198,73 @@ export async function importAttachmentsZip(
       manifestPath,
     );
     if (!fileEntry) {
-      throw new Error(
-        attachmentsZipPartialWriteMessage(restored.length, plan.matches.length),
-      );
+      throw new Error(attachmentsZipPartialWriteMessage(0, plan.matches.length));
     }
-    try {
-      const fileBase64 = await fileEntry.async('base64');
-      const dest = absoluteAttachmentUri(relativeStorageKey(match.recordId));
-      await FileSystem.writeAsStringAsync(dest, fileBase64, {
-        encoding: FileSystem.EncodingType.Base64,
-      });
-      restored.push(match.recordId);
-    } catch {
-      throw new Error(
-        attachmentsZipPartialWriteMessage(restored.length, plan.matches.length),
-      );
+    const bytes = await fileEntry.async('uint8array');
+    const check = zipMemberBytesAcceptable({
+      decodedBytes: bytes.byteLength,
+      manifestByteSize: meta.byteSize,
+      uncompressedSoFar,
+      uncompressedCap,
+    });
+    if (!check.ok) {
+      if (check.reason === 'size_mismatch') {
+        throw new Error(attachmentsZipSizeMismatchMessage());
+      }
+      if (check.reason === 'file_too_large') {
+        throw new Error(attachmentsZipFileTooLargeMessage());
+      }
+      throw new Error(attachmentsZipTooLargeMessage());
     }
+    uncompressedSoFar += bytes.byteLength;
+    payloads.push({ recordId: match.recordId, bytes });
   }
 
-  return { restored, skipped: [...plan.skippedIds] };
+  await ensureAttachmentsDirectory();
+
+  const writtenDests: string[] = [];
+  const partUris: string[] = [];
+  try {
+    for (const payload of payloads) {
+      const dest = absoluteAttachmentUri(relativeStorageKey(payload.recordId));
+      const part = `${dest}.part`;
+      partUris.push(part);
+      const fileBase64 = Buffer.from(payload.bytes).toString('base64');
+      await FileSystem.writeAsStringAsync(part, fileBase64, {
+        encoding: FileSystem.EncodingType.Base64,
+      });
+      const destInfo = await FileSystem.getInfoAsync(dest);
+      if (destInfo.exists) {
+        await FileSystem.deleteAsync(dest, { idempotent: true });
+      }
+      await FileSystem.moveAsync({ from: part, to: dest });
+      writtenDests.push(dest);
+    }
+  } catch (error) {
+    for (const part of partUris) {
+      await FileSystem.deleteAsync(part, { idempotent: true });
+    }
+    for (const dest of writtenDests) {
+      await FileSystem.deleteAsync(dest, { idempotent: true });
+    }
+    if (error instanceof Error && error.message.includes('not a complete restore')) {
+      throw error;
+    }
+    throw new Error(
+      attachmentsZipPartialWriteMessage(0, plan.matches.length),
+    );
+  }
+
+  return {
+    restored: payloads.map((p) => p.recordId),
+    skipped: [...plan.skippedIds],
+  };
+}
+
+export async function importAttachmentsZip(
+  zipUri: string,
+  existingRecords: readonly AttachmentZipMatchRecord[],
+): Promise<AttachmentsZipImportResult> {
+  const loaded = await loadZipPlan(zipUri, existingRecords);
+  return importLoadedAttachmentsZip(loaded, existingRecords);
 }

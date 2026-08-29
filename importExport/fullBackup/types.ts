@@ -63,6 +63,12 @@ export type FullBackupCounts = {
   transactions: BackupTransactionCounts;
   attachments: number;
   attachmentsBytes: number;
+  /** Parent budget cards + leftover slices. */
+  budgets: number;
+  /** Bill tracker masters (not cycles). */
+  billTrackers: number;
+  accountNotes: number;
+  smsFingerprints: number;
 };
 
 export type BackupTableRows = Partial<

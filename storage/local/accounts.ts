@@ -461,7 +461,8 @@ export async function updateAccount(
  * Delete account and cascade (PRD §9.4):
  * - All transactions that touch the account (outflow or inflow — includes transfers)
  * - Clears reverse refund links that pointed at those txs
- * - Detaches masters/recurring FKs that referenced the account
+ * - Deletes Account-wise masters (not SET NULL — that collides with global uniques)
+ * - Pauses recurring templates that used the account (same as archive)
  * - Then deletes the account row
  *
  * Caller must run the two-warning UX + Excel backup urge before calling.
@@ -536,35 +537,53 @@ export async function deleteAccount(
         accountId,
       );
 
-      // Masters / recurring may reference the account (Account-wise scope).
+      // Account-wise masters belong to this pot. SET NULL would collide with
+      // global unique indexes (Others / copied names) and cashback_rates has
+      // no ON DELETE. Delete the scoped rows, then pause templates.
       await db.runAsync(
-        `UPDATE tags SET account_id = NULL WHERE account_id = ? AND user_id = ?`,
+        `DELETE FROM budgets
+         WHERE user_id = ?
+           AND category_id IN (
+             SELECT id FROM categories WHERE account_id = ? AND user_id = ?
+           )`,
+        userId,
         accountId,
         userId,
       );
       await db.runAsync(
-        `UPDATE payees SET account_id = NULL WHERE account_id = ? AND user_id = ?`,
+        `DELETE FROM subcategories WHERE account_id = ? AND user_id = ?`,
         accountId,
         userId,
       );
       await db.runAsync(
-        `UPDATE payment_modes SET account_id = NULL WHERE account_id = ? AND user_id = ?`,
+        `DELETE FROM categories WHERE account_id = ? AND user_id = ?`,
         accountId,
         userId,
       );
       await db.runAsync(
-        `UPDATE categories SET account_id = NULL WHERE account_id = ? AND user_id = ?`,
+        `DELETE FROM tags WHERE account_id = ? AND user_id = ?`,
         accountId,
         userId,
       );
       await db.runAsync(
-        `UPDATE subcategories SET account_id = NULL WHERE account_id = ? AND user_id = ?`,
+        `DELETE FROM payees WHERE account_id = ? AND user_id = ?`,
+        accountId,
+        userId,
+      );
+      await db.runAsync(
+        `DELETE FROM payment_modes WHERE account_id = ? AND user_id = ?`,
+        accountId,
+        userId,
+      );
+      await db.runAsync(
+        `DELETE FROM cashback_rates WHERE account_id = ? AND user_id = ?`,
         accountId,
         userId,
       );
       await db.runAsync(
         `UPDATE recurring_templates
-         SET outflow_account_id = CASE WHEN outflow_account_id = ? THEN NULL ELSE outflow_account_id END,
+         SET is_active = 0,
+             outflow_account_id = CASE WHEN outflow_account_id = ? THEN NULL ELSE outflow_account_id END,
              inflow_account_id = CASE WHEN inflow_account_id = ? THEN NULL ELSE inflow_account_id END,
              updated_at = ?
          WHERE user_id = ?

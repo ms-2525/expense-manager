@@ -57,7 +57,7 @@ import { emptyTypeCounts } from './exportCounts';
 export type RawImportSheet = {
   /** Header strings in column order (row 1). */
   headers: string[];
-  /** Data rows as sparse column-index → cell value (0-based). Excel row = index + 2. */
+  /** Data rows including blanks so excelRow = array index + 2. */
   rows: unknown[][];
   fileName: string;
 };
@@ -96,6 +96,24 @@ export function validateImport(
   const { fileName } = sheet;
   const errors: ImportRowError[] = [];
 
+  const hasAnyHeader = sheet.headers.some((h) => h.trim().length > 0);
+  if (!hasAnyHeader) {
+    return {
+      ok: false,
+      errors: [
+        {
+          excelRow: 1,
+          column: 'Date',
+          message:
+            'Transactions sheet not found. Use the official template.',
+        },
+      ],
+      errorCount: 1,
+      rowCount: 0,
+      fileName,
+    };
+  }
+
   const missing = missingExcelHeaders(sheet.headers, IMPORT_HEADERS);
   if (missing.length > 0) {
     return {
@@ -111,15 +129,18 @@ export function validateImport(
     };
   }
 
-  // Drop fully empty trailing rows
-  const dataRows = sheet.rows.filter((row) =>
-    row.some((cell) => {
+  const isEmptyRow = (row: unknown[]): boolean =>
+    !row.some((cell) => {
       const v = unwrapCellValue(cell);
       return v != null && String(v).trim() !== '';
-    }),
-  );
+    });
 
-  if (dataRows.length === 0) {
+  const dataRowIndexes: number[] = [];
+  sheet.rows.forEach((row, index) => {
+    if (!isEmptyRow(row)) dataRowIndexes.push(index);
+  });
+
+  if (dataRowIndexes.length === 0) {
     return {
       ok: false,
       errors: [
@@ -135,23 +156,23 @@ export function validateImport(
     };
   }
 
-  if (dataRows.length > MAX_IMPORT_DATA_ROWS) {
+  if (dataRowIndexes.length > MAX_IMPORT_DATA_ROWS) {
     return {
       ok: false,
       errors: [
         {
           excelRow: 1,
           column: 'Date',
-          message: `File has ${dataRows.length} data rows. Maximum is ${MAX_IMPORT_DATA_ROWS}.`,
+          message: `File has ${dataRowIndexes.length} data rows. Maximum is ${MAX_IMPORT_DATA_ROWS}.`,
         },
       ],
       errorCount: 1,
-      rowCount: dataRows.length,
+      rowCount: dataRowIndexes.length,
       fileName,
     };
   }
 
-  if (freemiumBlocksImport(dataRows.length, context.freemiumRemaining)) {
+  if (freemiumBlocksImport(dataRowIndexes.length, context.freemiumRemaining)) {
     const remaining = context.freemiumRemaining ?? 0;
     return {
       ok: false,
@@ -159,11 +180,11 @@ export function validateImport(
         {
           excelRow: 1,
           column: 'Date',
-          message: `Import needs ${dataRows.length} free creates but only ${remaining} remain. Entire import blocked.`,
+          message: `Import needs ${dataRowIndexes.length} free creates but only ${remaining} remain. Entire import blocked.`,
         },
       ],
       errorCount: 1,
-      rowCount: dataRows.length,
+      rowCount: dataRowIndexes.length,
       fileName,
     };
   }
@@ -176,7 +197,8 @@ export function validateImport(
   };
 
   const fileDisplayIds = new Set<string>();
-  for (const rawRow of dataRows) {
+  for (const rowIndex of dataRowIndexes) {
+    const rawRow = sheet.rows[rowIndex]!;
     const rawId = cellToOptionalString(get(rawRow, 'Transaction Id'));
     if (rawId && DISPLAY_ID_PATTERN.test(rawId)) {
       fileDisplayIds.add(rawId.toUpperCase());
@@ -188,8 +210,9 @@ export function validateImport(
   let minDate: string | null = null;
   let maxDate: string | null = null;
 
-  dataRows.forEach((rawRow, index) => {
-    const excelRow = index + 2; // header is row 1
+  dataRowIndexes.forEach((rowIndex) => {
+    const rawRow = sheet.rows[rowIndex]!;
+    const excelRow = rowIndex + 2; // header is row 1
     const rowErrorsBefore = errors.length;
 
     let transactionDate = '';
@@ -288,10 +311,18 @@ export function validateImport(
     const paymentModeName = cellToOptionalString(get(rawRow, 'Payment Mode'));
     const payeeName = cellToOptionalString(get(rawRow, 'Payee Payer'));
     const remarks = cellToOptionalString(get(rawRow, 'Remarks'));
+    if (remarks && remarks.length > 2000) {
+      pushError(
+        errors,
+        excelRow,
+        'Remarks',
+        'Remarks must be 2000 characters or fewer.',
+      );
+    }
     const tagNames = parseTagNames(cellToOptionalString(get(rawRow, 'Tags')));
     const linkedRaw = cellToOptionalString(get(rawRow, 'Linked Transaction Id'));
 
-    let cashbackPercentBp = 0;
+    let cashbackPercentBp: number | null = null;
     try {
       cashbackPercentBp = cellToCashbackBp(get(rawRow, 'Cashback Percent'));
     } catch (e) {
@@ -301,6 +332,9 @@ export function validateImport(
         'Cashback Percent',
         e instanceof Error ? e.message : 'Invalid cashback percent.',
       );
+    }
+    if (type === 'transfer') {
+      cashbackPercentBp = null;
     }
 
     let outflowAccountId: string | null = null;
@@ -543,7 +577,7 @@ export function validateImport(
           'Tags',
           `“${tagName}” does not match any tag.`,
         );
-      } else {
+      } else if (!tagIds.includes(tag.id)) {
         tagIds.push(tag.id);
         resolvedTagNames.push(tag.name);
       }
@@ -566,28 +600,32 @@ export function validateImport(
       );
     } else if (parsedLinked.ids.length === 1) {
       const linkedDisplayId = parsedLinked.ids[0]!;
-      const uuid = context.displayIdToUuid.get(linkedDisplayId.toUpperCase())
-        ?? context.displayIdToUuid.get(linkedDisplayId);
-      let found: string | undefined = uuid;
-      if (!found) {
-        for (const [k, v] of context.displayIdToUuid) {
-          if (k.toUpperCase() === linkedDisplayId.toUpperCase()) {
-            found = v;
-            break;
-          }
-        }
-      }
-      if (found) {
-        linkedTransactionId = found;
-      } else if (fileDisplayIds.has(linkedDisplayId.toUpperCase())) {
+      // Prefer a Transaction Id in this sheet so export → import on the same
+      // device links the new pair, not the old live T-id.
+      if (fileDisplayIds.has(linkedDisplayId.toUpperCase())) {
         linkedFileDisplayId = linkedDisplayId.toUpperCase();
       } else {
-        pushError(
-          errors,
-          excelRow,
-          'Linked Transaction Id',
-          `“${linkedDisplayId}” does not match an existing transaction or a Transaction Id in this file.`,
-        );
+        const uuid = context.displayIdToUuid.get(linkedDisplayId.toUpperCase())
+          ?? context.displayIdToUuid.get(linkedDisplayId);
+        let found: string | undefined = uuid;
+        if (!found) {
+          for (const [k, v] of context.displayIdToUuid) {
+            if (k.toUpperCase() === linkedDisplayId.toUpperCase()) {
+              found = v;
+              break;
+            }
+          }
+        }
+        if (found) {
+          linkedTransactionId = found;
+        } else {
+          pushError(
+            errors,
+            excelRow,
+            'Linked Transaction Id',
+            `“${linkedDisplayId}” does not match an existing transaction or a Transaction Id in this file.`,
+          );
+        }
       }
     } else if (parsedLinked.ids.length > 1) {
       // Parent export rows list child T-ids (reverse links). Storage is child→parent only.
@@ -607,7 +645,7 @@ export function validateImport(
     );
 
     validated.push({
-      fileRowIndex: index,
+      fileRowIndex: rowIndex,
       excelRow,
       transactionDate,
       transactionTime,
@@ -668,7 +706,7 @@ export function validateImport(
       ok: false,
       errors,
       errorCount: errors.length,
-      rowCount: dataRows.length,
+      rowCount: dataRowIndexes.length,
       fileName,
     };
   }

@@ -16,7 +16,7 @@ import {
 } from '@/ui/components/tabBarPaint';
 import { fadeSceneMotion } from '@/ui/motion';
 import { motionDuration } from '@/ui/motion/tokens';
-import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
+import { colors, fonts, fontSize, iconSize, space } from '@/ui/theme/tokens';
 
 /** Pill width layout — duration from global fade clock only. */
 const PILL_LAYOUT = LinearTransition.duration(motionDuration.fade);
@@ -25,7 +25,6 @@ const labelMotion = fadeSceneMotion();
 /** @deprecated Import from tabBarLayout — kept for existing imports. */
 export { FLOATING_TAB_BAR_HEIGHT } from '@/ui/components/tabBarLayout';
 
-const ICON_SIZE = 20;
 const PILL_RADIUS = 9999;
 const FACE_HEIGHT = 48;
 /** Thin white light ring around the face (px). */
@@ -219,7 +218,7 @@ export function FloatingTabBar({
                 ]}
                 collapsable={false}
               >
-                <Ionicons name={iconName} size={ICON_SIZE} color={paint.glyph} />
+                <Ionicons name={iconName} size={iconSize.tab} color={paint.glyph} />
                 {/* Active only: label. Inactive: icon-only chip. */}
                 {focused ? (
                   <Animated.Text

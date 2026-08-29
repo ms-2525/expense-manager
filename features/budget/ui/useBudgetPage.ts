@@ -26,6 +26,7 @@ import { useSoftRefreshLoading } from '@/ui/hooks/useSoftRefreshLoading';
 import {
   BUDGET_GRAINS,
   budgetCategoryFlow,
+  budgetAnalysisLinesLoadRange,
   budgetGrainCanStep,
   budgetStepperBounds,
   buildBudgetBox,
@@ -136,24 +137,13 @@ export function useBudgetPage(userId: string | null, enterReady: boolean) {
       setCategories(cats);
       setSubcategories(subs);
 
-      const todayIso = todayIsoLocal();
       const boxes = BUDGET_GRAINS.map((grain) =>
         buildBudgetBox(grain, fy, offsets[grain]),
       );
-      let startIso = boxes.reduce(
-        (min, box) => (box.startIso < min ? box.startIso : min),
-        boxes[0]!.startIso,
-      );
-      let endIso = boxes.reduce(
-        (max, box) => (box.endIso > max ? box.endIso : max),
-        boxes[0]!.endIso,
-      );
-      for (const row of budgetRows) {
-        if (row.startIso < startIso) startIso = row.startIso;
-        const rowEnd = row.endIso ?? todayIso;
-        if (rowEnd > endIso) endIso = rowEnd;
-      }
-      if (endIso > todayIso) endIso = todayIso;
+      const { startIso, endIso } = budgetAnalysisLinesLoadRange({
+        boxes,
+        budgetRows,
+      });
       const analysisLines = await listAnalysisLines(db, userId, startIso, endIso);
       setLines(analysisLines);
       markSoftPainted('budget');

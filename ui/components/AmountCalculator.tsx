@@ -28,6 +28,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppPressable } from '@/ui/components/AppPressable';
@@ -62,7 +63,7 @@ import {
   liveCalculatorResult,
   type CalculatorState,
 } from '@/ui/calculator/amountCalculatorState';
-import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
+import { colors, fonts, fontSize, iconSize, radii, space } from '@/ui/theme/tokens';
 
 export type AmountCalculatorProps = {
   visible: boolean;
@@ -78,7 +79,6 @@ export type AmountCalculatorProps = {
 const KEY_H = 60;
 /** Digit / op glyph size inside keys. */
 const KEY_GLYPH = 28;
-const KEY_ICON = 26;
 
 type Face = 'default' | 'op' | 'util' | 'confirm' | 'discard';
 
@@ -183,11 +183,11 @@ function Key({
           {mci != null ? (
             <MaterialCommunityIcons
               name={mci}
-              size={KEY_ICON}
+              size={iconSize.calculatorKey}
               color={iconColor}
             />
           ) : icon != null ? (
-            <Ionicons name={icon} size={KEY_ICON} color={iconColor} />
+            <Ionicons name={icon} size={iconSize.calculatorKey} color={iconColor} />
           ) : (
             <Text
               style={[
@@ -314,6 +314,11 @@ export function AmountCalculator({
       onRequestClose={onDiscard}
       statusBarTranslucent
     >
+      {/*
+        RN Modal opens a separate native window — GH Pressable (keys)
+        needs its own root inside Modal or taps feel dead.
+      */}
+      <GestureHandlerRootView style={styles.ghRoot}>
       {showContent ? (
       <Animated.View
         collapsable={false}
@@ -478,12 +483,16 @@ export function AmountCalculator({
         </View>
       </Animated.View>
       ) : null}
+      </GestureHandlerRootView>
     </Modal>
     </OverlayPortal>
   );
 }
 
 const styles = StyleSheet.create({
+  ghRoot: {
+    flex: 1,
+  },
   screen: {
     backgroundColor: colors.background,
     paddingHorizontal: space[12],

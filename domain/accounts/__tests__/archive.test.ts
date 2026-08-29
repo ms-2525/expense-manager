@@ -1,5 +1,6 @@
 import {
   ARCHIVED_ACCOUNT_CLOSED_MESSAGE,
+  EXCEL_ARCHIVED_ACCOUNT_MESSAGE,
   partitionAccountsByArchived,
   transactionTouchesArchivedAccount,
 } from '../archive';
@@ -29,5 +30,12 @@ describe('transactionTouchesArchivedAccount', () => {
 describe('ARCHIVED_ACCOUNT_CLOSED_MESSAGE', () => {
   it('tells the user to unarchive before writing', () => {
     expect(ARCHIVED_ACCOUNT_CLOSED_MESSAGE).toMatch(/unarchive/i);
+  });
+});
+
+describe('EXCEL_ARCHIVED_ACCOUNT_MESSAGE', () => {
+  it('tells the user to unarchive or use Full backup', () => {
+    expect(EXCEL_ARCHIVED_ACCOUNT_MESSAGE).toMatch(/unarchive/i);
+    expect(EXCEL_ARCHIVED_ACCOUNT_MESSAGE).toMatch(/Full backup/i);
   });
 });

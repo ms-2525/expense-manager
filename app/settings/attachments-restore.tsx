@@ -2,7 +2,7 @@
  * Restore attachments from a .zip (UUID rematch). Free tier allowed.
  */
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text } from 'react-native';
 
 import { pickAndImportAttachmentsZip } from '@/importExport/attachments';
@@ -10,6 +10,10 @@ import { useAttachmentsZipImportConfirm } from '@/ui/attachments/useAttachmentsZ
 import { useAttachmentsZipOverwriteConfirm } from '@/ui/attachments/useAttachmentsZipOverwriteConfirm';
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import { Button } from '@/ui/components/Button';
+import {
+  createExclusiveActionLock,
+  pressExclusive,
+} from '@/ui/components/exclusiveActionLock';
 import { FieldLabel } from '@/ui/components/FieldLabel';
 import { Screen } from '@/ui/components/Screen';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
@@ -21,6 +25,7 @@ export default function AttachmentsRestoreScreen() {
   const { confirmImport, importDialog } = useAttachmentsZipImportConfirm();
   const { confirmOverwrite, overwriteDialog } = useAttachmentsZipOverwriteConfirm();
   const [busy, setBusy] = useState(false);
+  const restoreLockRef = useRef(createExclusiveActionLock());
 
   async function handleRestore() {
     if (!userId || busy) return;
@@ -51,15 +56,16 @@ export default function AttachmentsRestoreScreen() {
           Restore the full backup first so receipt records exist (All
           attachments shows grey “File not on this phone” rows). Then pick
           the zip made with that backup. Files rematch by attachment id
-          (wrapping-folder zips still work). If nothing matches, the whole
-          import is rejected.
+          (wrapping-folder zips still work). Unmatched files can still rematch
+          by unique filename + size. If nothing matches, the whole import is
+          rejected.
         </Text>
         <Button
           label={busy ? 'Opening…' : 'Choose .zip'}
           variant="primary"
           loading={busy}
           disabled={busy}
-          onPress={() => void handleRestore()}
+          onPress={pressExclusive(restoreLockRef.current, handleRestore)}
           accessibilityLabel="Restore attachments"
         />
       </ScrollView>

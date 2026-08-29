@@ -21,6 +21,9 @@
  * inputs; we temporarily set `scrollEnabled={false}` so only the post-keyboard
  * scroll runs.
  *
+ * Fields with UI below the input (Remarks suggestions) call
+ * `useFocusBelowInputScrollExtra()` so scroll clearance includes that region.
+ *
  * Only acts when the focused input is a descendant of this scroll view so
  * portaled overlays (CenteredOverlay search/type fields) and sibling stack
  * routes (e.g. `/transactions/search` while the form stays mounted) do not
@@ -83,7 +86,23 @@ type FocusScrollLockApi = {
   suppressPreKeyboardFocusScroll: () => () => void;
 };
 
+/** Extra clearance below the focused input (e.g. Remarks suggestion list). */
+type FocusBelowInputScrollApi = {
+  setFocusBelowInputExtra: (px: number) => void;
+};
+
 const FocusScrollLockContext = createContext<FocusScrollLockApi | null>(null);
+const FocusBelowInputScrollContext =
+  createContext<FocusBelowInputScrollApi | null>(null);
+
+/** Sum passed to `scrollToFocusedInput` — exported for unit tests. */
+export function keyboardFocusScrollOffset(
+  extraHeight: number,
+  extraScrollHeight: number,
+  focusBelowInputExtra: number,
+): number {
+  return extraHeight + extraScrollHeight + focusBelowInputExtra;
+}
 
 /**
  * For inputs that mount and focus immediately (inline “add” fields).
@@ -95,6 +114,21 @@ export function useSuppressPreKeyboardFocusScroll(): () => () => void {
     if (!api) return () => {};
     return api.suppressPreKeyboardFocusScroll();
   }, [api]);
+}
+
+/**
+ * Report pixels rendered below the focused input so keyboard scroll keeps
+ * that region above the soft keyboard (Remarks suggestions). No-op outside
+ * KeyboardAwareScroll.
+ */
+export function useFocusBelowInputScrollExtra(): (px: number) => void {
+  const api = useContext(FocusBelowInputScrollContext);
+  return useCallback(
+    (px: number) => {
+      api?.setFocusBelowInputExtra(px);
+    },
+    [api],
+  );
 }
 
 /**
@@ -133,6 +167,11 @@ export function KeyboardAwareScroll({
 
   const lockCountRef = useRef(0);
   const [focusScrollLocked, setFocusScrollLocked] = useState(false);
+  /** Pixels below focused input (Remarks dropdown) added to scroll offset. */
+  const focusBelowInputExtraRef = useRef(0);
+  const [focusBelowInputExtra, setFocusBelowInputExtraState] = useState(0);
+  const keyboardOpenRef = useRef(false);
+  const lastKeyboardHeightRef = useRef(0);
   /**
    * Extra content height while the keyboard is open so bottom fields can scroll
    * into the remaining viewport (library skips this when automatic scroll is off).
@@ -140,6 +179,24 @@ export function KeyboardAwareScroll({
   const [keyboardScrollRoom, setKeyboardScrollRoom] = useState(0);
   const scrollAfterRoomRef = useRef(false);
   const scrollFocusedIntoViewRef = useRef<() => void>(() => {});
+
+  const setFocusBelowInputExtra = useCallback((px: number) => {
+    const next = Math.max(0, Math.round(px));
+    if (focusBelowInputExtraRef.current === next) return;
+    focusBelowInputExtraRef.current = next;
+    setFocusBelowInputExtraState(next);
+  }, []);
+
+  const keyboardScrollRoomFor = useCallback(
+    (keyboardHeight: number) =>
+      keyboardHeight +
+      keyboardFocusScrollOffset(
+        extraHeightRef.current ?? DEFAULT_EXTRA_HEIGHT,
+        extraScrollHeightRef.current ?? 0,
+        focusBelowInputExtraRef.current,
+      ),
+    [],
+  );
 
   const clearFocusScrollLock = useCallback(() => {
     if (lockCountRef.current === 0) return;
@@ -214,9 +271,11 @@ export function KeyboardAwareScroll({
     scrollFocusedIntoViewRef.current = scrollFocusedIntoView;
 
     const runScrollToFocused = (node: number) => {
-      const offset =
-        (extraHeightRef.current ?? DEFAULT_EXTRA_HEIGHT) +
-        (extraScrollHeightRef.current ?? 0);
+      const offset = keyboardFocusScrollOffset(
+        extraHeightRef.current ?? DEFAULT_EXTRA_HEIGHT,
+        extraScrollHeightRef.current ?? 0,
+        focusBelowInputExtraRef.current,
+      );
       scrollRef.current?.scrollToFocusedInput(node, offset, 0);
     };
 
@@ -224,13 +283,10 @@ export function KeyboardAwareScroll({
       // Unlock first so programmatic scroll is allowed after the spacer lays out.
       clearFocusScrollLock();
       const kbHeight = e.endCoordinates?.height ?? 0;
-      // Breathing room above the keyboard edge (field not glued to the bottom).
-      const room =
-        kbHeight +
-        (extraHeightRef.current ?? DEFAULT_EXTRA_HEIGHT) +
-        (extraScrollHeightRef.current ?? 0);
+      keyboardOpenRef.current = true;
+      lastKeyboardHeightRef.current = kbHeight;
       scrollAfterRoomRef.current = true;
-      setKeyboardScrollRoom(room);
+      setKeyboardScrollRoom(keyboardScrollRoomFor(kbHeight));
       // If room was already at this height, layout may not re-run — scroll next frame.
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
@@ -244,6 +300,10 @@ export function KeyboardAwareScroll({
 
     const subHide = Keyboard.addListener('keyboardDidHide', () => {
       clearFocusScrollLock();
+      keyboardOpenRef.current = false;
+      lastKeyboardHeightRef.current = 0;
+      focusBelowInputExtraRef.current = 0;
+      setFocusBelowInputExtraState(0);
       scrollAfterRoomRef.current = false;
       setKeyboardScrollRoom(0);
     });
@@ -252,7 +312,7 @@ export function KeyboardAwareScroll({
       subShow.remove();
       subHide.remove();
     };
-  }, [clearFocusScrollLock, enableOnAndroid]);
+  }, [clearFocusScrollLock, enableOnAndroid, keyboardScrollRoomFor]);
 
   // Prefer scrolling after the keyboard spacer is committed to layout.
   useLayoutEffect(() => {
@@ -261,10 +321,28 @@ export function KeyboardAwareScroll({
     scrollFocusedIntoViewRef.current();
   }, [keyboardScrollRoom]);
 
+  // Remarks suggestion list grows/shrinks while typing — re-scroll with new clearance.
+  useEffect(() => {
+    if (!keyboardOpenRef.current || lastKeyboardHeightRef.current <= 0) return;
+    scrollAfterRoomRef.current = true;
+    setKeyboardScrollRoom(keyboardScrollRoomFor(lastKeyboardHeightRef.current));
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        scrollFocusedIntoViewRef.current();
+      });
+    });
+  }, [focusBelowInputExtra, keyboardScrollRoomFor]);
+
+  const focusBelowInputApi = useMemo<FocusBelowInputScrollApi>(
+    () => ({ setFocusBelowInputExtra }),
+    [setFocusBelowInputExtra],
+  );
+
   const scrollEnabled = scrollEnabledProp !== false && !focusScrollLocked;
 
   return (
     <FocusScrollLockContext.Provider value={focusLockApi}>
+      <FocusBelowInputScrollContext.Provider value={focusBelowInputApi}>
       <KeyboardAwareScrollView
         ref={scrollRef}
         enableOnAndroid={enableOnAndroid}
@@ -291,6 +369,7 @@ export function KeyboardAwareScroll({
           />
         ) : null}
       </KeyboardAwareScrollView>
+      </FocusBelowInputScrollContext.Provider>
     </FocusScrollLockContext.Provider>
   );
 }

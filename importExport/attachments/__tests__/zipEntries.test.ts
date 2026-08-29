@@ -34,4 +34,17 @@ describe('findZipAttachmentFile', () => {
     );
     expect(file).not.toBeNull();
   });
+
+  it('does not follow zip members whose path contains ..', () => {
+    const zip = new JSZip();
+    zip.file('manifest.json', '{}');
+    zip.file('../att-1', 'evil');
+    const file = findZipAttachmentFile(
+      zip,
+      '../att-1',
+      'att-1',
+      'manifest.json',
+    );
+    expect(file).toBeNull();
+  });
 });

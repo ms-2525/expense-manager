@@ -2,9 +2,8 @@
  * Create full backup — summary → Create & share.
  */
 
-import * as Sharing from 'expo-sharing';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import {
   ScrollView,
   StyleSheet,
@@ -21,6 +20,7 @@ import {
   exportAndSharePresentAttachments,
   shouldOfferCreateAttachmentsZip,
 } from '@/importExport/attachments';
+import { shareCacheFileThenDelete } from '@/importExport/shareCacheFile';
 import {
   buildBackupFileName,
   buildBackupSummary,
@@ -37,6 +37,10 @@ import {
   fullBackupCreatePaint,
 } from '@/ui/backup/fullBackupCreatePaint';
 import { Button } from '@/ui/components/Button';
+import {
+  createExclusiveActionLock,
+  pressExclusive,
+} from '@/ui/components/exclusiveActionLock';
 import { confirmPaint } from '@/ui/components/dialogActionPaint';
 import {
   AttachmentsZipTip,
@@ -70,6 +74,7 @@ export default function FullBackupCreateScreen() {
     useState<AmountDisplayFormat>(DEFAULT_AMOUNT_DISPLAY_FORMAT);
   const [fileName, setFileName] = useState(buildBackupFileName());
   const [loadError, setLoadError] = useState<string | null>(null);
+  const shareLockRef = useRef(createExclusiveActionLock());
 
   const load = useCallback(async () => {
     if (!userId) {
@@ -113,8 +118,11 @@ export default function FullBackupCreateScreen() {
       setCounts(file.counts);
       const uri = cacheBackupFileUri(name);
       await writeBackupFile(uri, stringifyBackup(file));
-      const canShare = await Sharing.isAvailableAsync();
-      if (!canShare) {
+      const share = await shareCacheFileThenDelete(uri, {
+        mimeType: 'application/json',
+        dialogTitle: 'Share full backup',
+      });
+      if (share === 'saved') {
         const present = await countPresentAttachmentFiles(db, userId);
         if (shouldOfferCreateAttachmentsZip(present)) {
           setOfferZip(true);
@@ -125,10 +133,6 @@ export default function FullBackupCreateScreen() {
           );
         }
       } else {
-        await Sharing.shareAsync(uri, {
-          mimeType: 'application/json',
-          dialogTitle: 'Share full backup',
-        });
         const present = await countPresentAttachmentFiles(db, userId);
         if (shouldOfferCreateAttachmentsZip(present)) {
           setOfferZip(true);
@@ -219,7 +223,7 @@ export default function FullBackupCreateScreen() {
           {...confirmPaint(false)}
           loading={sharing}
           disabled={sharing || zipSharing}
-          onPress={() => void onShare()}
+          onPress={pressExclusive(shareLockRef.current, onShare)}
         />
         <Button
           label="Cancel"

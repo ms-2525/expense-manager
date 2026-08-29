@@ -76,6 +76,21 @@ function run(
 }
 
 describe('project leftover + tones', () => {
+  it('counts spend on the window start and end, not the adjacent days', () => {
+    const groc = parent();
+    const rows = run(
+      [groc],
+      [
+        line({ transactionId: 'start', amountMinor: 100_000, transactionDate: '2026-08-01' }),
+        line({ transactionId: 'end', amountMinor: 50_000, transactionDate: '2026-08-31' }),
+        line({ transactionId: 'before', amountMinor: 9_000, transactionDate: '2026-07-31' }),
+        line({ transactionId: 'after', amountMinor: 8_000, transactionDate: '2026-09-01' }),
+      ],
+    );
+    expect(rows[0]!.spentMinor).toBe(150_000);
+    expect(rows[0]!.remainingMinor).toBe(1_350_000);
+  });
+
   it('with no slices, parent spent is all category postings vs typed amount', () => {
     const groc = parent();
     const rows = run(

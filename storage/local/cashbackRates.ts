@@ -16,7 +16,7 @@ import {
   parsePercentToBp,
 } from '@/domain/money';
 
-import { runDbWrite, type AppDatabase } from './dbWrite';
+import { runDbWrite, runDbWriteOrInTxn, type AppDatabase } from './dbWrite';
 import { buildDenseSortOrderUpdate } from './denseSortUpdate';
 import { newId, nowIso } from './ids';
 import { masterListWhere, type MasterListOpts } from './masterListWhere';
@@ -143,7 +143,7 @@ export async function createCashbackRate(
   const now = nowIso();
 
   try {
-    await runDbWrite(async () => {
+    await runDbWriteOrInTxn(db, async () => {
       await db.runAsync(
         `INSERT INTO cashback_rates (
           id, user_id, percent_bp, account_id, sort_order, created_at, updated_at

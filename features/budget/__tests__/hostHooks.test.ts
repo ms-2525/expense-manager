@@ -18,6 +18,7 @@ describe('budget host hooks', () => {
     expect(read('storage/local/masterScopeConversion.ts')).toContain(
       'deleteAllBudgetsForUser',
     );
+    expect(read('storage/local/accounts.ts')).toContain('DELETE FROM budgets');
   });
 
   it('does not import wouldExceedBudgets from storage CRUD', () => {
@@ -60,6 +61,12 @@ describe('budget host hooks', () => {
     expect(
       fs.existsSync(path.join(root, 'features/budget/routes.ts')),
     ).toBe(false);
+  });
+
+  it('loads analysis lines through the box union, not clipped to today', () => {
+    const hook = read('features/budget/ui/useBudgetPage.ts');
+    expect(hook).toContain('budgetAnalysisLinesLoadRange');
+    expect(hook).not.toContain('endIso > todayIso');
   });
 
   it('replaces Budget overlays through the shared overlay handoff', () => {

@@ -45,6 +45,8 @@ jest.mock('../paintInvalidation', () => ({
 jest.mock('expo-file-system/legacy', () => ({
   documentDirectory: '/tmp/',
   deleteAsync: jest.fn(async () => undefined),
+  getInfoAsync: jest.fn(async () => ({ exists: false, isDirectory: false })),
+  readDirectoryAsync: jest.fn(async () => []),
 }));
 
 describe('listAttachmentStorageKeysForAccountTransactions', () => {

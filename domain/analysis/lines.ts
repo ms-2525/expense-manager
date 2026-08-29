@@ -203,7 +203,9 @@ export function sortAnalysisLinesByAmountDesc(
   return lines.slice().sort((a, b) => {
     const byMag = Math.abs(b.amountMinor) - Math.abs(a.amountMinor);
     if (byMag !== 0) return byMag;
-    return b.transactionDate.localeCompare(a.transactionDate);
+    const byDate = b.transactionDate.localeCompare(a.transactionDate);
+    if (byDate !== 0) return byDate;
+    return a.transactionId.localeCompare(b.transactionId);
   });
 }
 
@@ -279,11 +281,10 @@ export function analysisLineMatchesFlow(
 
 /**
  * Period I/E/Inv/T totals in **Global cash-flow** polarity.
- * Expense spend → negative; refund → positive; income/transfer as entered.
- * Transfer rule: portfolio (All accounts) shows 0; single-account is real.
+ * Expense spend → negative; refund → positive; income as entered.
+ * Transfer: portfolio (All accounts) amount + count 0; one account uses
+ * {@link analysisLineCashflowMinor} (out − / in +) so Home/ledger Trf match.
  * Investment split uses {@link classifyReportingFlow} (presentation only).
- *
- * Does not change Global — only reuses {@link cashFlowListSignedAmountMinor}.
  */
 export function computeTransferTotals(
   lines: readonly AnalysisLine[],
@@ -294,7 +295,7 @@ export function computeTransferTotals(
   const folded = foldReportingFlowTotals(
     lines.map((line) => ({
       type: line.type,
-      amountMinor: analysisLineAggregateCashflowMinor(line),
+      amountMinor: analysisLineCashflowMinor(line, accountId),
       categoryIsInvestment: line.categoryIsInvestment === true,
     })),
   );

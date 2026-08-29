@@ -137,11 +137,16 @@ export async function loadExportData(
     type: a.type,
   }));
 
+  const catById = new Map(categories.map((c) => [c.id, c]));
   const summary = buildExportSummary(
     transactions.map((t) => ({
       type: t.type,
       outflowAccountId: t.outflowAccountId,
       inflowAccountId: t.inflowAccountId,
+      categoryIsInvestment:
+        t.type === 'expense' &&
+        t.categoryId != null &&
+        catById.get(t.categoryId)?.isInvestment === true,
     })),
     accountMeta,
   );
@@ -157,7 +162,6 @@ export async function loadExportData(
   const globalCategories = isGlobalCat
     ? categories.filter((c) => c.accountId == null)
     : [];
-  const catById = new Map(categories.map((c) => [c.id, c]));
 
   const noteByAccountId = new Map(
     accountNotes.map((n) => [n.accountId, n] as const),

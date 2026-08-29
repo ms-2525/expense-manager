@@ -24,6 +24,7 @@ export type { CreateTransactionOptions } from './transactionCrud';
 export {
   countUserTransactions,
   createTransaction,
+  createTransactionInWrite,
   deleteTransaction,
   detachSmsFromTransaction,
   getTransaction,

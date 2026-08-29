@@ -1,41 +1,34 @@
-import { Link, Stack } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { Stack, useRouter } from 'expo-router';
+import { StyleSheet, View } from 'react-native';
 
-import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
+import { EmptyState } from '@/ui/components/EmptyState';
+import { Screen } from '@/ui/components/Screen';
+import { space } from '@/ui/theme/tokens';
 
 export default function NotFoundScreen() {
+  const router = useRouter();
   return (
     <>
       <Stack.Screen options={{ title: 'Not found', headerShown: true }} />
-      <View style={styles.root}>
-        <Text style={styles.title}>This screen does not exist.</Text>
-        <Link href="/" style={styles.link}>
-          <Text style={styles.linkText}>Go home</Text>
-        </Link>
-      </View>
+      <Screen edges={['left', 'right', 'bottom']}>
+        <View style={styles.center}>
+          <EmptyState
+            icon="alert-circle-outline"
+            title="This screen does not exist."
+            body="The link may be old, or that page was removed."
+            actionLabel="Go home"
+            onAction={() => router.replace('/')}
+          />
+        </View>
+      </Screen>
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  root: {
+  center: {
     flex: 1,
-    alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.background,
-    paddingHorizontal: space[20],
-  },
-  title: {
-    fontFamily: fonts.bold,
-    fontSize: fontSize['2xl'],
-    color: colors.textPrimary,
-  },
-  link: {
-    marginTop: space[16],
-  },
-  linkText: {
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.lg,
-    color: colors.primaryInk,
+    paddingTop: space[24],
   },
 });

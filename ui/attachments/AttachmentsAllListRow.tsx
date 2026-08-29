@@ -14,7 +14,7 @@ import {
   type AttachmentParentKind,
 } from '@/domain/attachments';
 import { AppPressable } from '@/ui/components/AppPressable';
-import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
+import { colors, fonts, fontSize, iconSize, radii, space } from '@/ui/theme/tokens';
 
 export type AttachmentsAllListRowItem = {
   originalFilename: string;
@@ -48,7 +48,7 @@ export function AttachmentsAllListRow({
         {missing ? (
           <Ionicons
             name="alert-circle"
-            size={18}
+            size={iconSize.chevron}
             color={colors.btnWarningLabel}
             style={styles.rowWarnIcon}
           />

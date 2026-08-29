@@ -24,6 +24,7 @@ describe('buildExportSummary', () => {
     expect(summary.grand).toEqual({
       income: 1,
       expense: 2,
+      investment: 0,
       transfer: 1,
       total: 4,
     });
@@ -33,12 +34,14 @@ describe('buildExportSummary', () => {
     expect(bank).toMatchObject({
       income: 1,
       expense: 1,
+      investment: 0,
       transfer: 1,
       rowTotal: 3,
     });
     expect(cash).toMatchObject({
       income: 0,
       expense: 1,
+      investment: 0,
       transfer: 1,
       rowTotal: 2,
     });
@@ -56,8 +59,40 @@ describe('buildExportSummary', () => {
     expect(emptyTypeCounts()).toEqual({
       income: 0,
       expense: 0,
+      investment: 0,
       transfer: 0,
       total: 0,
+    });
+  });
+
+  it('splits investment-flagged expenses from lifestyle Exp', () => {
+    const summary = buildExportSummary(
+      [
+        {
+          type: 'expense',
+          outflowAccountId: 'a1',
+          inflowAccountId: null,
+          categoryIsInvestment: true,
+        },
+        {
+          type: 'expense',
+          outflowAccountId: 'a1',
+          inflowAccountId: null,
+        },
+      ],
+      accounts,
+    );
+    expect(summary.grand).toEqual({
+      income: 0,
+      expense: 1,
+      investment: 1,
+      transfer: 0,
+      total: 2,
+    });
+    expect(summary.byAccount[0]).toMatchObject({
+      expense: 1,
+      investment: 1,
+      rowTotal: 2,
     });
   });
 });

@@ -1,10 +1,23 @@
 /**
  * Shared CenteredOverlay picker list chrome (SelectField, MultiSelectPillRow, …).
- * Single source for sheet title, search, and option rows (§28.4).
+ * Single source for sheet title, search, option rows, and Cancel/Apply/Done footer.
  */
 
 import { Ionicons } from '@expo/vector-icons';
-import { StyleSheet, Text, View } from 'react-native';
+import {
+  Children,
+  cloneElement,
+  isValidElement,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
+import {
+  StyleSheet,
+  Text,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 import { AppPressable } from '@/ui/components/AppPressable';
 
 import { colors, fonts, fontSize, iconSize, layout, radii, space } from '@/ui/theme/tokens';
@@ -169,6 +182,25 @@ export const selectSheetStyles = StyleSheet.create({
     paddingVertical: space[24],
     alignItems: 'center',
   },
+  /**
+   * Sticky overlay Cancel / Apply / Done / Grant row (Search Filters gold).
+   * Not FormFooter (that is Save/Delete). Equal width lives on the slot —
+   * never `flex: 1` on Button (Android Yoga collapse).
+   */
+  overlayFooter: {
+    flexDirection: 'row',
+    gap: space[10],
+    paddingHorizontal: layout.screenHorizontalPadding,
+    paddingTop: space[12],
+    paddingBottom: space[14],
+  },
+  overlayFooterSlot: {
+    flex: 1,
+    minWidth: 0,
+  },
+  overlayFooterBtn: {
+    width: '100%',
+  },
 });
 
 type SelectSheetTitleProps = {
@@ -207,11 +239,41 @@ export function SelectSheetTitle({
         >
           <Ionicons
             name="settings-outline"
-            size={18}
+            size={iconSize.chevron}
             color={colors.textMuted}
           />
         </AppPressable>
       ) : null}
+    </View>
+  );
+}
+
+/**
+ * Overlay Cancel / Apply / Done / Grant row. Pass `Button` children only —
+ * do not wrap FormFooter (Save/Delete) or date/time `pickerSheetStyles`.
+ */
+export function OverlaySheetFooter({ children }: { children: ReactNode }) {
+  return (
+    <View
+      style={selectSheetStyles.overlayFooter}
+      accessibilityRole="toolbar"
+      collapsable={false}
+    >
+      {Children.map(children, (child, index) => {
+        if (!isValidElement(child)) return child;
+        const el = child as ReactElement<{ style?: StyleProp<ViewStyle> }>;
+        return (
+          <View
+            key={el.key ?? index}
+            style={selectSheetStyles.overlayFooterSlot}
+            collapsable={false}
+          >
+            {cloneElement(el, {
+              style: [el.props.style, selectSheetStyles.overlayFooterBtn],
+            })}
+          </View>
+        );
+      })}
     </View>
   );
 }

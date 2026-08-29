@@ -13,6 +13,7 @@ import { LoadingCenter } from '@/ui/components/LoadingSpinner';
 import { Screen } from '@/ui/components/Screen';
 import { MasterAccountPicker } from '@/ui/masters/MasterAccountPicker';
 import { listRefreshPaint } from '@/ui/presentation/listRefreshPaint';
+import { space } from '@/ui/theme/tokens';
 
 export type MasterAccountPickerCopy = {
   entityLabel: string;
@@ -88,7 +89,7 @@ export function MasterScopeGateShell({
 const styles = StyleSheet.create({
   centerPad: {
     flex: 1,
-    padding: 24,
+    paddingTop: space[24],
     justifyContent: 'center',
   },
 });

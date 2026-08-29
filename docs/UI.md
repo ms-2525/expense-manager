@@ -5,7 +5,7 @@
 **Canonical tokens:** `ui/theme/tokens.ts` (mirrored in Tailwind).  
 **Canonical components:** `ui/components/*`, `ui/masters/*`, plus feature folders `ui/sms/*`, `ui/recurring/*`, `ui/analysis/*`, `ui/cards/*`, `ui/attachments/*`, `ui/accounts/*`.  
 **Inventory of screens / behaviour:** `docs/IMPLEMENTATION.md` (what exists; not a second design system).  
-**Last synced from code:** **2026-08-20** (every `Button` is the Create-backup Cancel chip: navy surface + hue border, no solid fill)
+**Last synced from code:** **2026-08-29** (overlay smash: MasterEditorModal = Budget FormFooter; `OverlaySheetFooter`; WarningDialog body reuse; Excel 4px grid; named `iconSize` leftovers)
 
 ---
 
@@ -173,8 +173,8 @@ OEM / Samsung “font scale” is **locked off** (`plugins/withLockFontScale.js`
 | `base` / `fieldLabel` | 14 | Field titles (`FieldLabel`) |
 | `body` | 15 | Primary body / title-above-subtext |
 | `input` / `lg` | 16 | Form values / strong body |
-| `title` | 17 | Empty-state titles; hero date/time/account |
-| `xl` | 18 | Section / nav |
+| `title` | 17 | Hero date/time/account; attachment preview titles |
+| `xl` | 18 | Section / nav; `EmptyState` titles |
 | `2xl` | 20 | Emphasis titles / Excel counts |
 | `3xl` | 22 | Large money (`MoneyText` lg) / Excel success title |
 | `4xl` | 24 | Form amount on Add transaction |
@@ -186,14 +186,18 @@ OEM / Samsung “font scale” is **locked off** (`plugins/withLockFontScale.js`
 | Key | px | Use |
 |-----|-----|-----|
 | `header` | 22 | Header rings (Add / Search / Back / SMS / notes / reminder) + period steppers |
-| `chevron` | 18 | › / ▼ on cards, settings, Excel, forms |
+| `tab` | 20 | Tab-bar glyphs, credit-card badge, manage ☰ (do not bump to 22) |
+| `chevron` | 18 | › / ▼ on cards, settings, Excel, forms. Compact manage ☰ |
 | `empty` | 28 | Empty-state + Excel / backup action wells |
 | `close` | 18 | Search / filter / Excel file / chip / field-clear X |
 | `calendar` / `fieldAffordance` | 24 | Date/Time wells |
 | `calculator` | 22 | Amount affordance |
+| `calculatorKey` | 26 | Amount keypad icons + Remarks suggestion tick |
 | `tags` | 22 | Tags well |
+| `mediaHero` | 40 | Fullscreen missing-file hero (black canvas) |
+| `mediaHeroLg` | 48 | Fullscreen PDF / other-file hero |
 
-**Exceptions (do not “fix” to header 22):** tab-bar glyphs are **20** (`FloatingTabBar`). Ledger **source** markers (SMS / recurring / excel_import) are `TRANSACTION_SOURCE_ICON_SIZE` **15** (`transactionSourceIcon.ts`). Cash-flow calendar month-arrow wells stay **36×36** (not `HeaderIconButton`).
+**Exceptions (do not “fix” to header 22):** Ledger **source** markers (SMS / recurring / excel_import) are `TRANSACTION_SOURCE_ICON_SIZE` **15** (`transactionSourceIcon.ts`). Cash-flow calendar month-arrow wells stay **36×36** (not `HeaderIconButton`). Dense Analysis table carets stay **12–14** (not `chevron` 18). Compact SMS / catch-up buttons stay **24**.
 
 ### 3.3 Shared text recipes
 
@@ -261,6 +265,7 @@ Bleed lists (`LedgerDaySectionList` `bleedHorizontal`) use **negative** 12px so 
 ### 5.3 Stack / overlays
 
 - Modals via `CenteredOverlay` → `OverlayPortal` → app-root `OverlayHost` (never nest under KASV). Editor body pad is `selectSheetStyles.sheet` (16 / Screen 12) + `sheetTitle` — the card itself is unpadded on purpose.
+- Overlay **forms** (Budget Add/Edit, master add/rename, rename, reminder) use `selectSheetStyles.sheet` + `sheetTitle` + `FormFooter` `safeArea={false}`. Picker/filter **Cancel / Apply / Done** use `OverlaySheetFooter`. Dialogs use `WarningDialog` / `WarningDialogBody` (horizontal 16).
 - Overlay sheets rise **72px** (`motionDistance.card`, same as the calculator). Search filters, Cards/Analysis/Budget lists, and pickers share that clock — do not restore 36px or add a per-screen distance. `CenteredOverlay` waits for Modal `onShow`, then starts that rise on the card's first layout so a heavy transaction list cannot spend the clock during measure.
 - `AmountCalculator`, link search, filter sheet, master editor, PIN lock, SMS / catch-up dialogs — same portal family.  
 - Pressables: prefer `AppPressable` over raw `Pressable` for consistent press opacity.  
@@ -298,9 +303,15 @@ Height always **48** except `Button` `compact` (SMS inbox + catch-up rows) and `
 
 Three `Button` chips: **Cancel** (`secondary`) · **Delete** (`danger`, edit only) · **Save** (`success`). Same navy chip + hue ring as Settings / dialogs. Equal width on View slots — never `flex: 1` on Button.
 
-Used by `AccountForm`, `TransactionForm`, recurring template form, account notes, Budget Add/Edit overlay. Prefer this over a second footer kit on create/edit stacks. Overlay footers pass `safeArea={false}` so the chips are not lifted twice (`CenteredOverlay` already pads the card).
+Used by `AccountForm`, `TransactionForm`, recurring template form, account notes, Budget Add/Edit overlay, **Settings master add/rename** (`MasterEditorModal`), card payment reminder, attachment rename. Prefer this over a second footer kit on create/edit stacks. Overlay footers pass `safeArea={false}` so the chips are not lifted twice (`CenteredOverlay` already pads the card).
 
-Footer **Cancel** uses the same leave guard as Back (`UnsavedChangesDialog`).
+Footer **Cancel** uses the same leave guard as Back (`UnsavedChangesDialog`). Overlay **Cancel** on a master editor is `secondary` (blue), same as Budget — not amber.
+
+### 6.2a Overlay Cancel / Apply / Done (`OverlaySheetFooter`)
+
+Sticky picker/filter row: gap **10** · horizontal **12** · top **12** · bottom **14**. Equal width on View slots — never `flex: 1` on Button.
+
+Used by Search Filters, Analysis custom range, Home custom range, Tags **Done**, SMS Helper **Grant / Open settings**. Import from `selectSheetStyles` — do not copy the StyleSheet. **Not** FormFooter (Save/Delete). Date/time keep `pickerSheetStyles`. WarningDialog keeps its stacked dialog actions (horizontal 16).
 
 ### 6.3 Stack header action (hub pattern)
 
@@ -355,7 +366,7 @@ All share `fieldStyles.shell` / `shellAffordance`:
 | `UnsavedChangesDialog` | Leave-guard on dirty forms (transaction, account, notes, masters, recurring template). Footer Cancel and Back share it. Keep editing = **primary** chip; Discard = **danger** chip. Same paint as every other popup. |
 | `EmptyState` | Lists with no rows (Home / Recurring / Accounts / Settings masters via `ManageListEmpty` + **Add …**; SMS inbox Scan inbox / Open settings; card statement / ledger empty) |
 | `LedgerDaySectionListEmpty` | **Required** wrapper when `bleedHorizontal` is set — restores Screen 12px so the empty card is not edge-to-edge |
-| `LoadErrorState` | Load failure + **Try again** (wraps `EmptyState`). Not-found = `EmptyState` + Back (no Try again) |
+| `LoadErrorState` | Load failure + **Try again** (wraps `EmptyState`). In-app missing entity = `EmptyState` + Back (no Try again). Expo `+not-found` = `EmptyState` + **Go home**. |
 | `LoadingSpinner` | First-load wait — large brand blue. Not inside Button / footer / photo / load more |
 | Feature dialogs | SMS permission / Full Rescan / Dismiss all; catch-up Accept all / Cancel all (`CatchUpBatchConfirmDialog`); row Cancel = Skip this date |
 
@@ -428,6 +439,7 @@ Amber well under hubs (Backup & Restore): `btnWarningBg`-class background + `btn
 | Drag | `react-native-sortables` |
 | Simple masters | `SimpleMasterManageScreen` + config (tags / payees / modes / cashback) |
 | Subcategories | Embedded groups by parent; search is one flat list |
+| Editor overlay | `MasterEditorModal` = Budget Add/Edit: `selectSheetStyles.sheet` + `sheetTitle` + `FormFooter` `safeArea={false}` (blue Cancel, red Delete, green Save). Exclusive lock is FormFooter’s — do not add a second mutex. |
 | Editor name box | Same `TextField` chrome as Add transaction (16px `input`, `fieldBorder`). Emoji can sit in the value row. Do **not** pass `listRowPreview` here — that 15px recipe is Account form name only. |
 
 When a screen needs **many** sort modes (name / size / extension / id), prefer a **`SelectField` dropdown** — not a long chip strip (All attachments product rule).
@@ -463,7 +475,7 @@ Tap a posted row → **view-only** first. Delete lives on the **Edit** footer on
 | Bleed + empty | `LedgerDaySectionList` `bleedHorizontal` for txn cards. Empty = `LedgerDaySectionListEmpty` + `EmptyState`. |
 | Archive / Load more / View all / months-hub Recent | `DashedFieldButton` / `CollapsedArchiveSection` / `LedgerLoadNextButton` — one dashed field. Months hub: FY bar full width, then **Recent Transactions**. Do not fork. |
 | Budget page | `/budget` — Expense / Income / Investment `FilterChipStrip` with counts, then one **Categories** chip (same row). Tap opens a Categories sheet of wrapping `FilterChip` boxes with category emoji (multi-select; green / amber / red from the worst time-bucket; empty = all; both views; time view hides grain wells that have none of the picked categories). The pill shows the emoji + name for one pick, **Categories** + one count for several, and a trailing X to clear. Category-view grain chips are Cards fill/outline colored green / amber / red from that bucket’s parent bar. Each time box is a Home type-group panel (`AccountTypeGroupSection` stroke + radii). Header band is `surfaceAlt` (Week title + period field). Open body is a recessed `backgroundElevated` well (`budgetGrainPaint`) so `groupCardBoxStyles` (`surface`) cards lift — do not fill the well with `surfaceAlt` (too close to `surface`). Active parent cards use the `GradientSurface` `custom` blue rim on that well. Canvas gap between buckets. Collapsed grain is the header band only (period name on the right); the whole band is the expand hit (`width: '100%'` on the header pressable — do not pad the shell around it). Arrows only when open, and hidden when that neighboring box is outside the cards’ dates (same hide as Home, not greyed). Period field is Home/Analysis geometry (`space[52]`, `fieldBorder`); dates use Settings format (`formatIsoRangeForDisplay`; Day adds ` · Wed` like Settings). Parent cards = darker Subcategories group box (`groupCardBoxStyles`) + header hairline; inner slices = denser lighter `GradientSurface` `custom` (no second date line). Parent **of** is the typed amount. When the parent has sub slices, last inner card is **All other sub-categories (N)** (leftover fill; `GradientSurface` `system` slate like Settings → Categories **Others**; tap for leftover postings, no Edit). When leftover fill is ₹0, parent Spent follows the named slices only. Title + %; top-right vertical ⋮ (`ellipsis-vertical`, not a header ring) opens `BudgetParentMenuSheet` (Attach chrome) with **Add sub-category** and **Linked (N)** when 2+ parents share the category. Do not put those chips on the card. Linked sheet rows use the same `groupCardBoxStyles` border as parent cards and a centered `BudgetPill` (`label={formatBudgetGrainLabel(...)}`, no `onPress`) above the fill. Tap a row scrolls to that card on the page (opens a collapsed time box first; same highlight flash as Subcategories); start and end under the parent name (`Start: …    |    End: …` / **No end**, `accentPurple` like last-txn / Bal-on dates); spent / **of** limit (`fontSize.lg` on the parent, `base` on inner slices) / remaining / bar on the shell (no nested well). Progress is **green / amber / red** (`moneyPositive` on track — not action blue): spend **&lt;75** green, **75–90** amber, **after 90** red, **over 100%** darker red (`accentRed`). Income still 90% close / cleared. Empty grains start collapsed. Dashed not-active. Tap parent/leftover → breakup overlay (`BudgetSheetHead`: category emoji + grain pill in fill-bar colour + left fill / Spent / Remaining or Over by); tap a sub or **Show all** → Analysis transaction sheet (title emoji, compact header). **Edit budget** on stored cards only. Tap **%** on Week+ cards → Budget · Spent · Safe matrix of smaller boxes (`BudgetPaceSheet`, same `BudgetSheetHead` as breakup; divisor captions under cells). |
-| Filter chips | `FilterChipStrip` — Home / Accounts type chips, Cards hub Paid/Due soon/Overdue (counts), Recurring All/Active/Paused, Budget Expense/Income/Investment then Categories picker (count = saved rows on flow chips), some Analysis breakdowns. Outline idle, solid selected. Optional `count` badge (Recurring, Budget, Cards). SMS inbox count chip is number-only (no Matches word). Optional leading emoji + nested clear X on the Budget Categories pill. Sideways-scroll rows show the **full label** (no …); `horizontalChipNoTruncate`. Wrapping wells (filter sheet, SMS keywords) are separate. Single chip: `FilterChip` (same well). Cards **All / Accounts / Trackers** is one selected `FilterChip` on the title line (`BillTrackerSourceCycle` + `AppHeader` `titleRight`; default chip type, smaller than the title). **Trackers** uses `FilterChip` purple (Intelligence `accentPurple` fill); **All** / **Accounts** stay blue. |
+| Filter chips | `FilterChipStrip` — Home / Accounts type chips, Cards hub Paid/Due soon/Overdue (counts), Recurring All/Active/Paused, Budget Expense/Income/Investment then Categories picker (count = saved rows on flow chips), some Analysis breakdowns. Outline idle, solid selected. Optional `count` badge (Recurring, Budget, Cards). SMS inbox count chip is number-only (no Matches word). Optional leading emoji + nested clear X on the Budget Categories pill. Sideways-scroll rows show the **full label** (no …); `horizontalChipNoTruncate`. Wrapping wells (filter sheet, SMS keywords) are separate. Single chip: `FilterChip` (same well). Cards **All / Accounts / Trackers** is one selected `FilterChip` on the title line (`BillTrackerSourceCycle` + `AppHeader` `titleRight`; default chip type, smaller than the title). **Trackers** uses `FilterChip` purple (Intelligence `accentPurple` fill); **All** / **Accounts** stay blue. **Investments Outflows / Inflows / Net** stays a local 3-up equal-width pill row (matrix view switch) — do not convert to `FilterChipStrip` (wrapping chips break the thirds). Calendar Type vs Cash-flow pills are a different family (`radii.pill`). |
 | Money text | `MoneyText` / `formatMoneyMinor` + profile amount format |
 | Date ranges | Everyday ranges use `formatIsoRangeForDisplay` (no weekday): both ends glue **`to`**; open start **`From date`**; open end **`Until date`**. Analysis period `range` + window navigator use the same word **to**. Compact period labels may stay `1 Aug–3 Aug`. Relative-day units are lowercase (**3 days ago**). |
 | Period control | `HomePeriodControl` — field shell + steppers (hidden on All time) |

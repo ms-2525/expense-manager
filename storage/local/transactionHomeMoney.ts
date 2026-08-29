@@ -22,6 +22,7 @@ export type AccountPeriodStatLine = {
   transactionDate: string;
   /** Live category investment flag (expense); false when missing / income / transfer. */
   categoryIsInvestment: boolean;
+  transactionId?: string;
 };
 
 export type HomeAccountMoneyData = {
@@ -151,6 +152,7 @@ function aggregateAccountMoneyFromRows(
           deltaMinor: signedDeltaForAccount(delta, accountId),
           transactionDate: delta.transactionDate,
           categoryIsInvestment,
+          transactionId: row.id,
         });
       }
 

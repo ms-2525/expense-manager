@@ -6,6 +6,7 @@ export {
   openAppDatabase,
   resetDatabaseHandle,
   runDbWrite,
+  runDbWriteOrInTxn,
   tableColumns,
   withDbTransaction,
   type AppDatabase,
@@ -277,6 +278,7 @@ export {
 export {
   countUserTransactions,
   createTransaction,
+  createTransactionInWrite,
   deleteTransaction,
   detachSmsFromTransaction,
   displayAmountForAccount,
@@ -408,6 +410,7 @@ export {
 } from './commitAttachmentDraft';
 export { commitAccountNoteAttachmentDraft } from './commitAccountNoteAttachmentDraft';
 export {
+  clearPermanentAttachmentFiles,
   copyUriToAttachmentTemp,
   discardTempAttachment,
   discardTempAttachments,
@@ -415,6 +418,7 @@ export {
   getLocalFileByteSize,
   promoteTempAttachmentToPermanent,
   relativeTempStorageKey,
+  sweepOrphanAttachmentFiles,
 } from './attachmentFiles';
 export { listAnalysisLines } from './analysis';
 export type { CatchUpCandidate } from '@/domain/recurring';

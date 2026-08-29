@@ -11,7 +11,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { Zoomable } from '@likashefqet/react-native-image-zoom';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  ActivityIndicator,
   Image,
   Modal,
   StyleSheet,
@@ -19,6 +18,7 @@ import {
   View,
 } from 'react-native';
 import { useRef, useState } from 'react';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated from 'react-native-reanimated';
 
 import {
@@ -33,12 +33,14 @@ import { openAttachmentWithSystemApp } from '@/ui/attachments/openAttachment';
 import { shareAttachmentFile } from '@/ui/attachments/shareAttachment';
 import type { AttachmentRenameTarget } from '@/ui/attachments/useAttachmentRename';
 import { AppPressable } from '@/ui/components/AppPressable';
+import { Button } from '@/ui/components/Button';
 import { screenFadeMotion, useOverlayMount } from '@/ui/motion';
 import { OverlayPortal } from '@/ui/overlay/OverlayHost';
 import {
   colors,
   fonts,
   fontSize,
+  iconSize,
   space,
 } from '@/ui/theme/tokens';
 
@@ -118,6 +120,11 @@ export function AttachmentFullscreen({
         presentationStyle="fullScreen"
         onRequestClose={onClose}
       >
+        {/*
+          RN Modal opens a separate native window — GH Pressable (close /
+          pinch-zoom) needs its own root inside Modal or taps feel dead.
+        */}
+        <GestureHandlerRootView style={styles.ghRoot}>
         {showContent ? (
           <Animated.View
             collapsable={false}
@@ -136,7 +143,11 @@ export function AttachmentFullscreen({
                 style={styles.iconBtn}
                 hitSlop={8}
               >
-                <Ionicons name="close" size={24} color={colors.textPrimary} />
+                <Ionicons
+                  name="close"
+                  size={iconSize.header}
+                  color={colors.textPrimary}
+                />
               </AppPressable>
               <Text style={styles.title} numberOfLines={1}>
                 {displayItem.originalFilename}
@@ -158,7 +169,7 @@ export function AttachmentFullscreen({
                   >
                     <Ionicons
                       name="create-outline"
-                      size={22}
+                      size={iconSize.header}
                       color={colors.textPrimary}
                     />
                   </AppPressable>
@@ -176,7 +187,7 @@ export function AttachmentFullscreen({
                   >
                     <Ionicons
                       name="share-outline"
-                      size={22}
+                      size={iconSize.header}
                       color={colors.textPrimary}
                     />
                   </AppPressable>
@@ -195,7 +206,7 @@ export function AttachmentFullscreen({
                   >
                     <Ionicons
                       name="trash-outline"
-                      size={22}
+                      size={iconSize.header}
                       color={colors.moneyNegative}
                     />
                   </AppPressable>
@@ -208,7 +219,7 @@ export function AttachmentFullscreen({
                 <View style={styles.missingBox}>
                   <Ionicons
                     name="document-attach-outline"
-                    size={40}
+                    size={iconSize.mediaHero}
                     color={colors.textMuted}
                   />
                   <Text style={styles.missingTitle}>File not found</Text>
@@ -235,7 +246,7 @@ export function AttachmentFullscreen({
                         ? 'document-text-outline'
                         : 'document-outline'
                     }
-                    size={48}
+                    size={iconSize.mediaHeroLg}
                     color={colors.textSoft}
                   />
                   <Text style={styles.otherTitle}>Preview not available</Text>
@@ -243,35 +254,33 @@ export function AttachmentFullscreen({
                     {displayItem.originalFilename}
                   </Text>
                   {chrome.showOpen ? (
-                    <AppPressable
-                      accessibilityRole="button"
-                      accessibilityLabel="Open in system app"
+                    <Button
+                      label="Open in system app"
                       disabled={busy}
+                      loading={busy}
                       onPress={() =>
                         void run(() =>
                           openAttachmentWithSystemApp(displayItem),
                         )
                       }
                       style={styles.openBtn}
-                    >
-                      {busy ? (
-                        <ActivityIndicator color={colors.primaryInk} />
-                      ) : (
-                        <Text style={styles.openLabel}>Open in system app</Text>
-                      )}
-                    </AppPressable>
+                    />
                   ) : null}
                 </View>
               )}
             </View>
           </Animated.View>
         ) : null}
+        </GestureHandlerRootView>
       </Modal>
     </OverlayPortal>
   );
 }
 
 const styles = StyleSheet.create({
+  ghRoot: {
+    flex: 1,
+  },
   root: {
     flex: 1,
     backgroundColor: colors.shadow,
@@ -330,19 +339,7 @@ const styles = StyleSheet.create({
   },
   openBtn: {
     marginTop: space[12],
-    minHeight: 44,
-    paddingHorizontal: space[16],
-    borderRadius: 14,
-    borderWidth: 1.5,
-    borderColor: colors.fieldBorder,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  openLabel: {
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.body,
-    color: colors.primaryInk,
+    alignSelf: 'stretch',
   },
   missingBox: {
     flex: 1,

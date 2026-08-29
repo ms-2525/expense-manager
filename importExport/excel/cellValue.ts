@@ -2,8 +2,11 @@
  * Excel cell → domain primitives at the import boundary.
  */
 
-import { displayToMinor, MoneyFormatError } from '@/domain/money';
-import { parsePercentToBp } from '@/domain/money';
+import {
+  displayToMinor,
+  MoneyFormatError,
+  parseOptionalPercentToBp,
+} from '@/domain/money';
 
 import { DISPLAY_ID_PATTERN } from './headers';
 
@@ -75,8 +78,8 @@ export function cellToMinorAmount(value: unknown, column: string): number {
       if (!Number.isFinite(v)) {
         throw new MoneyFormatError(`${column} must be a number.`);
       }
-      // Avoid float drift: round to 2 decimals then minor units.
-      return Math.round(v * 100);
+      // Same 2-dp string path as typed amounts — do not `* 100` a binary float.
+      return displayToMinor(v.toFixed(2));
     }
     if (typeof v === 'string') {
       const t = normalizeExcelAmountText(v);
@@ -92,14 +95,20 @@ export function cellToMinorAmount(value: unknown, column: string): number {
   throw new Error(`${column} must be a number with up to 2 decimals.`);
 }
 
-export function cellToCashbackBp(value: unknown): number {
+/**
+ * Cashback % cell → basis points.
+ * Blank → `null` (no rate). `0` / `0%` → `0` (explicit 0%).
+ */
+export function cellToCashbackBp(value: unknown): number | null {
   const v = unwrapCellValue(value);
-  if (v == null || v === '') return 0;
+  if (v == null || v === '') return null;
   if (typeof v === 'number' && Number.isFinite(v)) {
-    return parsePercentToBp(String(v));
+    // Excel percent format stores 5% as 0.05. Keep 0 as explicit 0%.
+    const percent = v > 0 && v < 1 ? v * 100 : v;
+    return parseOptionalPercentToBp(String(percent));
   }
   if (typeof v === 'string') {
-    return parsePercentToBp(v);
+    return parseOptionalPercentToBp(v);
   }
   throw new Error('Cashback Percent must be a number (e.g. 5 or 5.5).');
 }

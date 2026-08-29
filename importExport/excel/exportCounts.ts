@@ -3,6 +3,7 @@
  * Transfer participation may count under both accounts; file still has one row per tx.
  */
 
+import { classifyReportingFlow } from '@/domain/money';
 import type { TransactionType } from '@/domain/transactions';
 
 import type { ExportAccountCounts, ExportSummary, ImportTypeCounts } from './types';
@@ -11,6 +12,7 @@ export type ExportCountLine = {
   type: TransactionType;
   outflowAccountId: string | null;
   inflowAccountId: string | null;
+  categoryIsInvestment?: boolean;
 };
 
 export type ExportAccountMeta = {
@@ -21,13 +23,19 @@ export type ExportAccountMeta = {
 };
 
 export function emptyTypeCounts(): ImportTypeCounts {
-  return { income: 0, expense: 0, transfer: 0, total: 0 };
+  return { income: 0, expense: 0, investment: 0, transfer: 0, total: 0 };
 }
 
-function bumpType(counts: ImportTypeCounts, type: TransactionType): void {
+function bumpType(
+  counts: ImportTypeCounts,
+  type: TransactionType,
+  categoryIsInvestment?: boolean,
+): void {
   counts.total += 1;
-  if (type === 'income') counts.income += 1;
-  else if (type === 'expense') counts.expense += 1;
+  const flow = classifyReportingFlow(type, categoryIsInvestment === true);
+  if (flow === 'income') counts.income += 1;
+  else if (flow === 'investment') counts.investment += 1;
+  else if (flow === 'expense') counts.expense += 1;
   else counts.transfer += 1;
 }
 
@@ -50,13 +58,14 @@ export function buildExportSummary(
       accountType: a.type,
       income: 0,
       expense: 0,
+      investment: 0,
       transfer: 0,
       rowTotal: 0,
     });
   }
 
   for (const line of lines) {
-    bumpType(grand, line.type);
+    bumpType(grand, line.type, line.categoryIsInvestment);
 
     const touchIds = new Set<string>();
     if (line.outflowAccountId) touchIds.add(line.outflowAccountId);
@@ -73,14 +82,20 @@ export function buildExportSummary(
           accountType: null,
           income: 0,
           expense: 0,
+          investment: 0,
           transfer: 0,
           rowTotal: 0,
         };
         byId.set(accountId, bucket);
       }
       bucket.rowTotal += 1;
-      if (line.type === 'income') bucket.income += 1;
-      else if (line.type === 'expense') bucket.expense += 1;
+      const flow = classifyReportingFlow(
+        line.type,
+        line.categoryIsInvestment === true,
+      );
+      if (flow === 'income') bucket.income += 1;
+      else if (flow === 'investment') bucket.investment += 1;
+      else if (flow === 'expense') bucket.expense += 1;
       else bucket.transfer += 1;
     }
   }

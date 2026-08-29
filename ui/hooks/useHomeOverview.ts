@@ -556,6 +556,7 @@ export function useHomeOverview() {
         liveAccounts.map((a) => ({
           id: a.id,
           openingBalanceMinor: a.openingBalanceMinor,
+          openingAsOfDate: a.openingAsOfDate,
         })),
         livePeriodStatLines,
         periodWindow,

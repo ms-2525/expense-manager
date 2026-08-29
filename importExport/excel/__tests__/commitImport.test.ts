@@ -52,7 +52,9 @@ function createMemoryDb() {
           transaction_time: params[4],
           sort_key: params[5],
           type: params[6],
-          linked_transaction_id: params[18],
+          cashback_percent_bp: params[17],
+          cashback_rate_set: params[18],
+          linked_transaction_id: params[19],
           status: 'excel_import',
         });
         return { changes: 1, lastInsertRowId: 0 };
@@ -108,7 +110,7 @@ function validatedRow(
     payeeId: null,
     tagIds: [],
     remarks: null,
-    cashbackPercentBp: 0,
+    cashbackPercentBp: null,
     linkedTransactionId: null,
     fileDisplayId: null,
     linkedFileDisplayId: null,
@@ -228,6 +230,35 @@ describe('commitImport', () => {
     expect(transactions[1]!.display_id).toBe('T-000002');
     expect(transactions[1]!.linked_transaction_id).toBe(transactions[0]!.id);
     expect(transactions[1]!.linked_transaction_id).not.toBe('T-000100');
+  });
+
+  it('stores explicit 0% cashback as rate-set, blank as no rate', async () => {
+    const { db, transactions } = createMemoryDb();
+    await commitImport(db, 'user-1', [
+      validatedRow({
+        fileRowIndex: 0,
+        transactionDate: '2026-07-15',
+        type: 'expense',
+        expenseAmountMinor: 1000,
+        outflowAccountId: 'acct-cash',
+        cashbackPercentBp: 0,
+        amountMinor: -1000,
+      }),
+      validatedRow({
+        fileRowIndex: 1,
+        excelRow: 3,
+        transactionDate: '2026-07-15',
+        type: 'expense',
+        expenseAmountMinor: 500,
+        outflowAccountId: 'acct-cash',
+        cashbackPercentBp: null,
+        amountMinor: -500,
+      }),
+    ]);
+    expect(transactions[0]!.cashback_percent_bp).toBe(0);
+    expect(transactions[0]!.cashback_rate_set).toBe(1);
+    expect(transactions[1]!.cashback_percent_bp).toBe(0);
+    expect(transactions[1]!.cashback_rate_set).toBe(0);
   });
 
   it('throws when there is nothing to import', async () => {

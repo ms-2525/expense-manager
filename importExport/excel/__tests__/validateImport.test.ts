@@ -1,4 +1,4 @@
-import { IMPORT_HEADERS } from '../headers';
+import { EXPORT_HEADERS, IMPORT_HEADERS } from '../headers';
 import { validateImport, type RawImportSheet } from '../validateImport';
 import type { ImportMasterContext } from '../types';
 
@@ -98,6 +98,7 @@ describe('validateImport', () => {
     expect(result.counts).toEqual({
       income: 0,
       expense: 1,
+      investment: 0,
       transfer: 0,
       total: 1,
     });
@@ -170,6 +171,7 @@ describe('validateImport', () => {
     expect(result.counts).toEqual({
       income: 1,
       expense: 0,
+      investment: 0,
       transfer: 1,
       total: 2,
     });
@@ -273,7 +275,7 @@ describe('validateImport', () => {
     expect(result.rows[1]!.linkedTransactionId).toBeNull();
   });
 
-  it('prefers an existing device T-id over the same id in this file', () => {
+  it('prefers a Transaction Id in this file over the same live T-id', () => {
     const headers = ['Transaction Id', ...IMPORT_HEADERS];
     const parent = ['T-000001', ...goodExpenseRow()];
     const child = ['T-000101', ...goodExpenseRow()];
@@ -284,8 +286,36 @@ describe('validateImport', () => {
     );
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.rows[1]!.linkedTransactionId).toBe('uuid-1');
-    expect(result.rows[1]!.linkedFileDisplayId).toBeNull();
+    expect(result.rows[1]!.linkedFileDisplayId).toBe('T-000001');
+    expect(result.rows[1]!.linkedTransactionId).toBeNull();
+  });
+
+  it('still links to a live T-id when that id is not a row in this file', () => {
+    const row = goodExpenseRow();
+    row[15] = 'T-000001';
+    const result = validateImport(sheet([row]), baseContext());
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.rows[0]!.linkedTransactionId).toBe('uuid-1');
+    expect(result.rows[0]!.linkedFileDisplayId).toBeNull();
+  });
+
+  it('keeps blank cashback as no rate and 0 as explicit 0%', () => {
+    const blank = goodExpenseRow();
+    blank[14] = '';
+    const zero = goodExpenseRow();
+    zero[14] = '0';
+    const zeroPct = goodExpenseRow();
+    zeroPct[14] = '0%';
+    const result = validateImport(
+      sheet([blank, zero, zeroPct]),
+      baseContext(),
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.rows[0]!.cashbackPercentBp).toBeNull();
+    expect(result.rows[1]!.cashbackPercentBp).toBe(0);
+    expect(result.rows[2]!.cashbackPercentBp).toBe(0);
   });
 
   it('still imports a template without a Transaction Id column', () => {
@@ -329,6 +359,64 @@ describe('validateImport', () => {
           e.message.includes('not-an-id'),
       ),
     ).toBe(true);
+  });
+
+  it('imports an export-shaped sheet including 0% cashback and file-local links', () => {
+    const headers = [...EXPORT_HEADERS];
+    const col = (name: (typeof EXPORT_HEADERS)[number]) =>
+      headers.indexOf(name);
+    const empty = (): unknown[] => headers.map(() => '');
+    const parent = empty();
+    parent[col('Transaction Id')] = 'T-000100';
+    parent[col('Date')] = '2026-07-15';
+    parent[col('Type')] = 'Expense';
+    parent[col('Expense Amount')] = '100.50';
+    parent[col('Outflow Account')] = 'Cash';
+    parent[col('Category')] = 'Food';
+    parent[col('Cashback Percent')] = '0';
+    parent[col('Reconciled')] = 'Yes';
+    const child = empty();
+    child[col('Transaction Id')] = 'T-000101';
+    child[col('Date')] = '2026-07-15';
+    child[col('Type')] = 'Expense';
+    child[col('Expense Amount')] = '50';
+    child[col('Outflow Account')] = 'Cash';
+    child[col('Category')] = 'Food';
+    child[col('Linked Transaction Id')] = 'T-000100';
+    const result = validateImport(
+      sheet([parent, child], headers),
+      baseContext({ displayIdToUuid: new Map() }),
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.rows[0]!.cashbackPercentBp).toBe(0);
+    expect(result.rows[1]!.linkedFileDisplayId).toBe('T-000100');
+    expect(result.rows[1]!.linkedTransactionId).toBeNull();
+  });
+
+  it('reports a missing Transactions sheet instead of a column list', () => {
+    const result = validateImport(sheet([], []), baseContext());
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.errors[0]!.message).toMatch(/Transactions sheet not found/);
+  });
+
+  it('dedupes repeated tag names so commit cannot hit a unique constraint', () => {
+    const row = goodExpenseRow();
+    row[11] = 'Work, Work';
+    const result = validateImport(sheet([row]), baseContext());
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.rows[0]!.tagIds).toEqual(['tag-work']);
+  });
+
+  it('rejects remarks longer than 2000 characters', () => {
+    const row = goodExpenseRow();
+    row[13] = 'x'.repeat(2001);
+    const result = validateImport(sheet([row]), baseContext());
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.errors.some((e) => e.column === 'Remarks')).toBe(true);
   });
 
   it('fails missing required headers', () => {
@@ -388,5 +476,39 @@ describe('validateImport', () => {
     expect(result.rows[0].expenseAmountMinor).toBe(10050);
     expect(result.rows[0].categoryId).toBe('cat-food');
     expect(result.rows[0].transactionTime).toBe('09:30');
+  });
+
+  it('reports the original spreadsheet row when a blank row is skipped', () => {
+    const bad = goodExpenseRow();
+    bad[2] = 'NotAType';
+    const result = validateImport(
+      sheet([[], bad]),
+      baseContext(),
+    );
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.errors[0].excelRow).toBe(3);
+  });
+
+  it('refuses archived accounts and names Full backup', () => {
+    const result = validateImport(
+      sheet([goodExpenseRow()]),
+      baseContext({
+        accounts: [
+          {
+            id: 'acct-cash',
+            name: 'Cash',
+            icon: null,
+            type: 'Cash',
+            isArchived: true,
+          },
+        ],
+      }),
+    );
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.errors[0].column).toBe('Outflow Account');
+    expect(result.errors[0].message).toMatch(/Full backup/i);
+    expect(result.errors[0].message).toMatch(/unarchive/i);
   });
 });

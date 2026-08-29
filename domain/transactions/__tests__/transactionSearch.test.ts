@@ -378,6 +378,50 @@ describe('matchesTransactionSearch', () => {
     ).toBe(true);
   });
 
+  it('excludes the civil day before start and the civil day after end', () => {
+    const onStart = base({ transactionDate: '2026-07-01' });
+    const before = base({ transactionDate: '2026-06-30' });
+    const onEnd = base({ transactionDate: '2026-07-31' });
+    const after = base({ transactionDate: '2026-08-01' });
+    const range = filters({
+      startDateIso: '2026-07-01',
+      endDateIso: '2026-07-31',
+    });
+    expect(matchesTransactionSearch(onStart, '', range)).toBe(true);
+    expect(matchesTransactionSearch(onEnd, '', range)).toBe(true);
+    expect(matchesTransactionSearch(before, '', range)).toBe(false);
+    expect(matchesTransactionSearch(after, '', range)).toBe(false);
+  });
+
+  it('search query plus type and date filters all have to match', () => {
+    const row = base({
+      remarks: 'Coffee shop milk',
+      type: 'expense',
+      transactionDate: '2026-01-15',
+    });
+    expect(
+      matchesTransactionSearch(
+        row,
+        'coffee',
+        filters({ types: ['expense'], startDateIso: '2026-01-01', endDateIso: '2026-01-31' }),
+      ),
+    ).toBe(true);
+    expect(
+      matchesTransactionSearch(
+        row,
+        'coffee',
+        filters({ types: ['income'], startDateIso: '2026-01-01', endDateIso: '2026-01-31' }),
+      ),
+    ).toBe(false);
+    expect(
+      matchesTransactionSearch(
+        row,
+        'upi',
+        filters({ types: ['expense'] }),
+      ),
+    ).toBe(false);
+  });
+
   it('amount uses absolute primary amount', () => {
     const row = base({ amountMinor: -50000 });
     expect(

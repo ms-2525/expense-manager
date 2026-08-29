@@ -1,5 +1,9 @@
 /**
  * Investments report — KPI strip + view pills + category matrix (investment-only).
+ *
+ * Outflows / Inflows / Net is a 3-up equal-width matrix view switch, not a
+ * FilterChipStrip (wrapping chips would break the thirds). Do not “fix” this
+ * into FilterChipStrip. Calendar Type/Cash-flow pills are a different family.
  */
 
 import { StyleSheet, Text, View } from 'react-native';

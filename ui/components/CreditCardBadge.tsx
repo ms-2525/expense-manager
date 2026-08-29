@@ -8,7 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { AppPressable } from '@/ui/components/AppPressable';
 
-import { colors, radii, space } from '@/ui/theme/tokens';
+import { colors, iconSize, radii, space } from '@/ui/theme/tokens';
 
 type CreditCardBadgeProps = {
   /** Home only — opens Cards for this account. Omit elsewhere (marker only). */
@@ -23,7 +23,7 @@ export function CreditCardBadge({
   style,
 }: CreditCardBadgeProps) {
   const icon = (
-    <Ionicons name="card-outline" size={20} color={colors.primaryInk} />
+    <Ionicons name="card-outline" size={iconSize.tab} color={colors.primaryInk} />
   );
 
   if (onPress) {

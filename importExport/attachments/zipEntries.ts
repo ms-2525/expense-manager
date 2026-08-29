@@ -39,7 +39,15 @@ function dirPrefixOfManifest(manifestPath: string): string {
   return slash < 0 ? '' : path.slice(0, slash + 1);
 }
 
+/** True when a zip member path could escape the archive folder. */
+function zipPathEscapes(path: string): boolean {
+  const n = normPath(path);
+  if (n.startsWith('/') || n.startsWith('\\')) return true;
+  return n.split('/').some((seg) => seg === '..');
+}
+
 function zipFileAt(zip: JSZip, path: string): JSZip.JSZipObject | null {
+  if (zipPathEscapes(path)) return null;
   const file = zip.file(path);
   if (file && !file.dir) return file;
   const alt = path.includes('\\')
@@ -82,6 +90,7 @@ export function findZipAttachmentFile(
   let found: JSZip.JSZipObject | null = null;
   zip.forEach((relative, file) => {
     if (found || file.dir) return;
+    if (zipPathEscapes(relative)) return;
     if (normalizeAttachmentMatchId(relative) === id) found = file;
   });
   return found;

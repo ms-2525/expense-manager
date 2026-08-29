@@ -16,6 +16,8 @@ export type ImportRowError = {
 export type ImportTypeCounts = {
   income: number;
   expense: number;
+  /** Expense rows with live investment category (export summary only). */
+  investment: number;
   transfer: number;
   total: number;
 };
@@ -40,7 +42,8 @@ export type ValidatedImportRow = {
   payeeId: string | null;
   tagIds: string[];
   remarks: string | null;
-  cashbackPercentBp: number;
+  /** `null` = no rate (blank cell). `0` = explicit 0%. */
+  cashbackPercentBp: number | null;
   linkedTransactionId: string | null;
   /**
    * Export-only Transaction Id on this row. File-local map only —
@@ -148,6 +151,7 @@ export type ExportAccountCounts = {
   accountType: string | null;
   income: number;
   expense: number;
+  investment: number;
   transfer: number;
   /** Rows that touch this account (transfer may count under both ends). */
   rowTotal: number;

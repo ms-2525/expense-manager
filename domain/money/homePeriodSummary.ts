@@ -14,6 +14,8 @@ import type { HomePeriodFlowTotals, HomePeriodStatLine } from './homePeriodTypes
 export type HomePeriodAccount = {
   id: string;
   openingBalanceMinor: number;
+  /** ISO `YYYY-MM-DD`. Missing = treat as already started. */
+  openingAsOfDate?: string;
 };
 
 export type HomeBalancePolarity = {
@@ -52,8 +54,17 @@ export function summarizeBalancePolarityAsOfPeriodEnd(
   let negativeMinor = 0;
   let negativeAccounts = 0;
   let netMinor = 0;
+  let totalAccounts = 0;
 
   for (const account of accounts) {
+    if (
+      endIso != null &&
+      account.openingAsOfDate != null &&
+      account.openingAsOfDate > endIso
+    ) {
+      continue;
+    }
+    totalAccounts += 1;
     const bal =
       account.openingBalanceMinor + (deltaSumByAccount.get(account.id) ?? 0);
     netMinor += bal;
@@ -72,7 +83,7 @@ export function summarizeBalancePolarityAsOfPeriodEnd(
     negativeMinor,
     negativeAccounts,
     netMinor,
-    totalAccounts: accounts.length,
+    totalAccounts,
   };
 }
 

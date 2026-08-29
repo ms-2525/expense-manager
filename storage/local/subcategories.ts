@@ -15,7 +15,7 @@ import { assertCanAddSubcategory } from '@/domain/masters';
 import { deleteBudgetsForSubcategory } from '@/features/budget/storage/store';
 
 import { getCategory } from './categories';
-import { runDbWrite, withDbTransaction, type AppDatabase } from './dbWrite';
+import { runDbWrite, runDbWriteOrInTxn, withDbTransaction, type AppDatabase } from './dbWrite';
 import { buildDenseSortOrderUpdate } from './denseSortUpdate';
 import { newId, nowIso } from './ids';
 import { normalizeMasterIcon } from './normalizeMasterIcon';
@@ -198,7 +198,7 @@ export async function createSubcategory(
   const now = nowIso();
 
   try {
-    await runDbWrite(async () => {
+    await runDbWriteOrInTxn(db, async () => {
       await db.runAsync(
         `INSERT INTO subcategories (
           id, user_id, category_id, name, account_id, icon, sort_order, created_at, updated_at

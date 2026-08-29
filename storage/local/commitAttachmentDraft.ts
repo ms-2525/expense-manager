@@ -10,6 +10,7 @@ import {
 } from '@/domain/attachments';
 
 import {
+  absoluteAttachmentUri,
   attachmentBytesExist,
   createAttachment,
   deleteAttachment,
@@ -18,6 +19,7 @@ import {
 } from './attachments';
 import {
   discardTempAttachment,
+  getLocalFileByteSize,
   promoteTempAttachmentToPermanent,
 } from './attachmentFiles';
 import type { AppDatabase } from './dbWrite';
@@ -81,19 +83,40 @@ export async function commitAttachmentDraftForParent(
     const existing = await ops.get(db, userId, item.id);
     if (existing) {
       const present = await attachmentBytesExist(existing.storageKey);
-      if (!present) {
-        await promoteTempAttachmentToPermanent(item.id);
-      } else {
-        await discardTempAttachment(item.id);
+      let sizeOk = false;
+      if (present) {
+        try {
+          const size = await getLocalFileByteSize(
+            absoluteAttachmentUri(existing.storageKey),
+          );
+          sizeOk = size === item.byteSize;
+        } catch {
+          sizeOk = false;
+        }
       }
+      if (present && sizeOk) {
+        await discardTempAttachment(item.id);
+        continue;
+      }
+      await promoteTempAttachmentToPermanent(item.id, {
+        expectedByteSize: item.byteSize,
+      });
       continue;
     }
 
-    await promoteTempAttachmentToPermanent(item.id);
     await ops.create(db, userId, parentId, item, {
       planTier,
       id: item.id,
     });
+    try {
+      await promoteTempAttachmentToPermanent(item.id, {
+        expectedByteSize: item.byteSize,
+      });
+    } catch (error) {
+      // Row exists as missing (grey) so the user can re-attach. Do not
+      // leave a permanent file without a row.
+      throw error;
+    }
   }
 }
 

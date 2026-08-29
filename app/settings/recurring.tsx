@@ -261,7 +261,7 @@ export default function RecurringListScreen() {
                   >
                     <Ionicons
                       name="repeat-outline"
-                      size={20}
+                      size={iconSize.tab}
                       color={accent.solid}
                     />
                   </View>

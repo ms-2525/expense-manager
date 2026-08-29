@@ -9,6 +9,7 @@
 
 import type { AppDatabase } from '@/storage/local';
 import {
+  clearAllPaints,
   createCashbackRate,
   createCategory,
   createPaymentMode,
@@ -16,6 +17,7 @@ import {
   createSubcategory,
   createTag,
   listCategories,
+  runDbWrite,
   withDbTransaction,
 } from '@/storage/local';
 import { nameIdentityKey } from '@/domain/masters';
@@ -47,7 +49,8 @@ export async function commitMastersImport(
     cashbackRates: 0,
   };
 
-  await withDbTransaction(db, async () => {
+  await runDbWrite(async () => {
+    await withDbTransaction(db, async () => {
     for (const c of candidates) {
       if (c.kind !== 'category') continue;
       await createCategory(db, userId, {
@@ -98,7 +101,9 @@ export async function commitMastersImport(
       });
       created.subcategories += 1;
     }
+    });
   });
 
+  clearAllPaints();
   return { created };
 }

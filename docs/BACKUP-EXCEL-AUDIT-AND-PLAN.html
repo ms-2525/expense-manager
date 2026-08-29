@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WM$G — Backup, Attachments &amp; Excel Audit + Implementation Plan</title>
+<style>
+  :root {
+    --bg: #000814;
+    --elevated: #041028;
+    --surface: #0a1f3d;
+    --surface-alt: #081b36;
+    --highlight: #0f2a52;
+    --stroke: rgba(255, 255, 255, 0.07);
+    --stroke-strong: rgba(255, 255, 255, 0.12);
+    --text: #f0f4fa;
+    --soft: #c5d0e0;
+    --muted: #7f8ba4;
+    --secondary: #6d82a0;
+    --primary: #1d4ed8;
+    --ink: #6bb6ff;
+    --green: #3dde7a;
+    --red: #ff7a8a;
+    --amber: #f68002;
+    --purple: #c084fc;
+    --radius: 18px;
+    --mono: Consolas, "SF Mono", ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI", system-ui, sans-serif;
+    line-height: 1.55;
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 28px 20px 72px; }
+  header.hero {
+    background: linear-gradient(180deg, var(--elevated), var(--surface));
+    border: 1px solid var(--stroke-strong);
+    border-radius: var(--radius);
+    padding: 28px 32px;
+    margin-bottom: 22px;
+  }
+  .eyebrow { color: var(--muted); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; }
+  h1 { font-size: 28px; margin: 6px 0 8px; font-weight: 700; }
+  .lede { color: var(--soft); max-width: 72ch; margin: 0 0 18px; }
+  .meta { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    border: 1px solid var(--stroke-strong);
+    background: rgba(255,255,255,0.04);
+    color: var(--soft);
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 12px;
+  }
+  .pill b { color: var(--text); font-weight: 650; }
+  .kpis {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+    margin-top: 18px;
+  }
+  .kpi {
+    background: var(--surface-alt);
+    border: 1px solid var(--stroke);
+    border-radius: 14px;
+    padding: 14px 16px;
+  }
+  .kpi .n { font-size: 26px; font-weight: 700; letter-spacing: -0.03em; }
+  .kpi .l { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .n.green { color: var(--green); }
+  .n.amber { color: var(--amber); }
+  .n.red { color: var(--red); }
+  .n.ink { color: var(--ink); }
+  nav.toc {
+    background: var(--surface);
+    border: 1px solid var(--stroke-strong);
+    border-radius: var(--radius);
+    padding: 18px 22px;
+    margin-bottom: 22px;
+  }
+  nav.toc h2 { margin: 0 0 10px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--secondary); }
+  nav.toc ol { margin: 0; padding-left: 20px; columns: 2; gap: 24px; }
+  nav.toc a { color: var(--ink); text-decoration: none; }
+  nav.toc a:hover { text-decoration: underline; }
+  section.card {
+    background: var(--surface);
+    border: 1px solid var(--stroke-strong);
+    border-radius: var(--radius);
+    padding: 24px 28px;
+    margin-bottom: 16px;
+  }
+  h2 { font-size: 20px; margin: 0 0 12px; }
+  h3 { font-size: 15px; margin: 22px 0 8px; color: var(--soft); }
+  h4 { font-size: 13px; margin: 14px 0 6px; color: var(--text); }
+  p, li { color: var(--soft); }
+  strong { color: var(--text); }
+  code {
+    font-family: var(--mono);
+    font-size: 12px;
+    background: rgba(255,255,255,0.06);
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    margin: 10px 0 4px;
+  }
+  th, td {
+    text-align: left;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--stroke);
+    vertical-align: top;
+  }
+  th { color: var(--secondary); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 650; }
+  td { color: var(--soft); }
+  .badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    border-radius: 999px;
+    padding: 2px 8px;
+    border: 1px solid transparent;
+    white-space: nowrap;
+  }
+  .ok { color: #6bcf8e; background: rgba(26,120,70,.22); border-color: rgba(61,180,110,.38); }
+  .partial { color: #f0c14a; background: rgba(160,120,30,.22); border-color: rgba(200,160,50,.36); }
+  .gap { color: #e88996; background: rgba(160,50,65,.26); border-color: rgba(220,100,115,.36); }
+  .bydesign { color: var(--ink); background: rgba(29,78,216,.22); border-color: rgba(107,182,255,.38); }
+  .callout {
+    border-left: 3px solid var(--ink);
+    background: rgba(107, 182, 255, 0.08);
+    padding: 10px 14px;
+    border-radius: 0 10px 10px 0;
+    color: var(--soft);
+    font-size: 14px;
+    margin: 12px 0;
+  }
+  .callout.warn { border-left-color: var(--amber); background: rgba(246, 128, 2, 0.1); }
+  .callout.danger { border-left-color: var(--red); background: rgba(255, 122, 138, 0.08); }
+  .callout.ok { border-left-color: var(--green); background: rgba(61, 222, 122, 0.08); }
+  .plan { display: grid; gap: 12px; }
+  .phase {
+    background: var(--surface-alt);
+    border: 1px solid var(--stroke);
+    border-radius: 14px;
+    padding: 16px 18px;
+  }
+  .phase h3 { margin: 0 0 6px; }
+  .phase .when { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+  ol.steps { margin: 6px 0 0; padding-left: 20px; }
+  ol.steps li { margin: 6px 0; }
+  ul.tight { margin: 6px 0 0; padding-left: 20px; }
+  ul.tight li { margin: 3px 0; }
+  footer {
+    color: var(--muted);
+    font-size: 12px;
+    margin-top: 24px;
+    text-align: center;
+  }
+  pre {
+    margin: 8px 0 4px;
+    padding: 14px 16px;
+    background: #00050d;
+    border: 1px solid var(--stroke-strong);
+    border-radius: 12px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    overflow-x: auto;
+  }
+  .id { font-family: var(--mono); font-size: 12px; color: var(--ink); }
+  @media (max-width: 720px) {
+    nav.toc ol { columns: 1; }
+    header.hero, section.card { padding: 18px; }
+  }
+  @media print {
+    body { background: #fff; color: #111; }
+    .card, .hero, .toc, .phase, .kpi { background: #fff; border-color: #ddd; color: #111; }
+    p, li, td, .lede { color: #222; }
+    a { color: #1d4ed8; }
+    header.hero, section.card, .phase { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <div class="eyebrow">Where'd my money go (WM$G) · Data safety</div>
+  <h1>Backup, attachments &amp; Excel — audit report and airtight plan</h1>
+  <p class="lede">
+    This is an offline Android expense manager. Backup, restore, receipt files,
+    Excel export, and Excel import are the only way a user can recover a
+    wiped phone. The audit compared the live schema (v30) to the three
+    pipelines. F1–F11 and R1–R17 (P0 + P1) are in code + tests.
+    Remaining items are P2 product limits and on-device e2e — not open
+    smash-list bugs.
+  </p>
+  <div class="meta">
+    <span class="pill">Date <b>29 Aug 2026</b></span>
+    <span class="pill">Schema <b>v30</b></span>
+    <span class="pill">Stack <b>Expo / SQLite / ExcelJS / JSZip</b></span>
+    <span class="pill">Status <b>P0 + P1 implemented 29 Aug 2026</b></span>
+  </div>
+  <div class="kpis">
+    <div class="kpi"><div class="n green">28</div><div class="l">Bugs patched (F1–F11 + R1–R17)</div></div>
+    <div class="kpi"><div class="n green">0</div><div class="l">P0 remaining</div></div>
+    <div class="kpi"><div class="n green">0</div><div class="l">P1 remaining</div></div>
+    <div class="kpi"><div class="n ink">7</div><div class="l">P2 / product limits (document or later)</div></div>
+  </div>
+</header>
+
+<nav class="toc">
+  <h2>Contents</h2>
+  <ol>
+    <li><a href="#goal">Goal and non-goals</a></li>
+    <li><a href="#inspected">A. What was inspected</a></li>
+    <li><a href="#asbuilt">As-built pipelines</a></li>
+    <li><a href="#coverage">Schema vs backup coverage</a></li>
+    <li><a href="#found">B. Problems found</a></li>
+    <li><a href="#fixed">C. Problems already fixed</a></li>
+    <li><a href="#tests">D. Tests already run</a></li>
+    <li><a href="#excel-limits">F. What Excel cannot preserve</a></li>
+    <li><a href="#plan">Implementation plan</a></li>
+    <li><a href="#p0">Phase 0 — P0 smash list</a></li>
+    <li><a href="#p1">Phase 1 — P1 airtight</a></li>
+    <li><a href="#p2">Phase 2 — P2 / residual</a></li>
+    <li><a href="#dod">Definition of done</a></li>
+  </ol>
+</nav>
+
+<section class="card" id="goal">
+  <h2>Goal and non-goals</h2>
+  <p>
+    A real user must be able to: back up the complete books, restore on another
+    install or device, keep receipts opening without the old phone’s paths,
+    export to Excel, import that Excel back for fields Excel can represent,
+    and never lose data silently.
+  </p>
+  <div class="callout">
+    <strong>Phone migrate = Full backup (<code>.embackup</code>) + attachments zip.</strong>
+    Excel is add-only spreadsheet I/O, not a second restore format. The plan
+    does not turn Excel into a clone of full backup.
+  </div>
+  <ul class="tight">
+    <li><strong>Do:</strong> fail closed, atomic SQLite writes, honest errors, path-safe files, round-trip tests on real SQLite where practical.</li>
+    <li><strong>Do not:</strong> rewrite working layers, restyle Settings, add cloud, invent a second cache, or import Recurring/Budgets/tracker cycles from Excel.</li>
+  </ul>
+</section>
+
+<section class="card" id="inspected">
+  <h2>A. What was inspected</h2>
+  <table>
+    <thead><tr><th>Area</th><th>Source of truth</th><th>Verdict</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>Live schema</td>
+        <td><code>storage/local/schema.ts</code> SCHEMA_VERSION 30 + budget / bill-tracker / SMS-autofill DDL</td>
+        <td><span class="badge ok">Mapped</span></td>
+      </tr>
+      <tr>
+        <td>Full backup</td>
+        <td><code>importExport/fullBackup/*</code> + <code>app/settings/full-backup-*.tsx</code></td>
+        <td><span class="badge ok">Tables + preview counts + wipe warning</span></td>
+      </tr>
+      <tr>
+        <td>Attachment zip</td>
+        <td><code>importExport/attachments/*</code> + <code>domain/attachments</code> + disk <code>attachments/{id}</code></td>
+        <td><span class="badge ok">Size/cap, .part write, remainder rematch</span></td>
+      </tr>
+      <tr>
+        <td>Excel export/import</td>
+        <td><code>importExport/excel/*</code> vs form + transaction columns</td>
+        <td><span class="badge ok">Import subset by design; honesty holes closed</span></td>
+      </tr>
+      <tr>
+        <td>UI chrome</td>
+        <td>Backup hub, Excel wizards, zip offer/confirm, outcome screens</td>
+        <td><span class="badge ok">Preview lists budgets / trackers / notes / SMS</span></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>Entities checked against backup</h3>
+  <p>
+    Transactions (income / expense / transfer, amounts in integer paise, date, time,
+    category, subcategory, tags, payee, payment mode, remarks, cashback including
+    blank vs 0%, linked txn, reconciled, status, SMS body, recurring origin),
+    accounts (including archived, card fields), account types, all six masters,
+    master scope, recurring templates + tags, SMS keywords / fingerprints / sync /
+    autofill, budgets + leftover slices, bill trackers + cycles + payments + notes,
+    attachment <em>metadata</em> for txn / account notes / tracker notes, display prefs
+    (currency, date/amount/time format, FY, home period, group-by-type, card reminder).
+  </p>
+</section>
+
+<section class="card" id="asbuilt">
+  <h2>As-built pipelines (do not replace)</h2>
+
+  <h3>1. Full backup <code>.embackup</code></h3>
+  <p>
+    JSON dump of every product table except <code>device_session</code>.
+    <code>SELECT *</code> per table. Restore is <strong>full replace</strong>:
+    remap <code>user_id</code> onto the device profile, refuse broken links,
+    <code>PRAGMA foreign_keys=OFF</code> in autocommit, <code>BEGIN IMMEDIATE</code>,
+    delete children, insert parents, <code>PRAGMA foreign_key_check</code> inside
+    the txn (fail = ROLLBACK), then clear <code>attachments/</code> and paints.
+    Entity UUIDs are kept so the zip can rematch.
+  </p>
+
+  <h3>2. Attachments zip</h3>
+  <p>
+    Separate from books. Manifest + bytes at <code>files/{attachmentId}</code>.
+    Restore rematches last-segment id, wrapping-folder zips, then unique
+    filename+size if <em>zero</em> UUID hits. Writes to
+    <code>attachments/{sqlite record id}</code>, never the zip path.
+    A failed zip does not undo a successful books restore.
+  </p>
+
+  <h3>3. Excel</h3>
+  <p>
+    Export: every transaction, optional Include masters (Accounts, Bill Trackers,
+    six masters, Recurring, Budgets). Import: Transactions add-only (new T-ids,
+    status <code>excel_import</code>). Masters import is create-missing only.
+    Accounts / Recurring / Budgets / tracker sheets are ignored on import.
+  </p>
+</section>
+
+<section class="card" id="coverage">
+  <h2>Schema vs backup coverage</h2>
+  <table>
+    <thead><tr><th>Table</th><th>In .embackup?</th><th>Restore</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td>user_profile</td><td>Yes</td><td>UPDATE in place</td><td>PIN omitted from file + nulled on restore</td></tr>
+      <tr><td>account_types, accounts, masters, cashback_rates</td><td>Yes</td><td>DELETE + INSERT</td><td>Includes archive + investment flags</td></tr>
+      <tr><td>transactions + tags + attachments metadata</td><td>Yes</td><td>DELETE + INSERT</td><td>Bytes not in JSON</td></tr>
+      <tr><td>account_notes + note attachments</td><td>Yes</td><td>DELETE + INSERT</td><td>Metadata only</td></tr>
+      <tr><td>recurring_templates + tags</td><td>Yes</td><td>DELETE + INSERT</td><td>Includes v30 cashback_rate_set</td></tr>
+      <tr><td>sms_* + sms_autofill_*</td><td>Yes</td><td>DELETE + INSERT</td><td>Autofill observation FKs are TEXT, not SQLite FKs</td></tr>
+      <tr><td>budgets</td><td>Yes (v28+)</td><td>DELETE + INSERT</td><td>Omitted table still wipes live budgets</td></tr>
+      <tr><td>bill_tracker*</td><td>Yes (v29+)</td><td>DELETE + INSERT</td><td>Omitted table still wipes live trackers</td></tr>
+      <tr><td>device_session</td><td>No</td><td>DELETE only</td><td>Device-local — correct</td></tr>
+      <tr><td>schema_migrations</td><td>No</td><td>Untouched</td><td>Device schema — correct</td></tr>
+      <tr><td>Paint caches</td><td>No</td><td>clearAllPaints()</td><td>Correct</td></tr>
+      <tr><td>AsyncStorage emoji MRU / SMS ask</td><td>No</td><td>—</td><td>Device-local; optional later</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="card" id="found">
+  <h2>B. Problems found</h2>
+  <p>
+    Severity: <span class="badge gap">P0</span> data loss / integrity / security ·
+    <span class="badge partial">P1</span> wrong import / honest errors ·
+    <span class="badge bydesign">Limit</span> product, not a bug.
+  </p>
+
+  <h3>Already patched this pass</h3>
+  <table>
+    <thead><tr><th>ID</th><th>Bug</th><th>Fix</th></tr></thead>
+    <tbody>
+      <tr><td class="id">F1</td><td>Excel 0% cashback stored as “no rate”</td><td><code>cellToCashbackBp</code> blank→null, 0→0; <code>storedCashbackColumns</code></td></tr>
+      <tr><td class="id">F2</td><td>Same-device Excel reimport linked to old T-ids</td><td>File-local Transaction Id wins</td></tr>
+      <tr><td class="id">F3</td><td>Local-midnight Date cells shifted a day in IST</td><td>UTC midnight vs local civil day</td></tr>
+      <tr><td class="id">F4</td><td>Duplicate tags aborted the whole commit</td><td>Dedupe tag ids in validate</td></tr>
+      <tr><td class="id">F5</td><td>Remarks &gt; 2000 skipped Zod</td><td>Validate cap 2000</td></tr>
+      <tr><td class="id">F6</td><td>No Transactions sheet looked like “missing Date”</td><td>Clear sheet-not-found error</td></tr>
+      <tr><td class="id">F7</td><td>PIN hash written into shareable .embackup</td><td>Serialize omits <code>pin_hash</code></td></tr>
+      <tr><td class="id">F8</td><td>Restore trusted <code>storage_key</code> / <code>../</code> ids</td><td><code>canonicalAttachmentStorageKey</code> + refuse unsafe ids</td></tr>
+      <tr><td class="id">F9</td><td>Zip members with <code>..</code> could be followed</td><td>Skip escaping zip paths</td></tr>
+      <tr><td class="id">F10</td><td>Fingerprint pointing at missing txn passed JS check</td><td>Pre-DELETE integrity</td></tr>
+      <tr><td class="id">F11</td><td>Pre-v30 omitted <code>cashback_rate_set</code> untested</td><td>Round-trip test: bp&gt;0 → set</td></tr>
+    </tbody>
+  </table>
+
+  <h3>P0 / P1 — landed (do not re-implement)</h3>
+  <table>
+    <thead><tr><th>ID</th><th>Sev</th><th>Problem</th><th>Why it mattered</th></tr></thead>
+    <tbody>
+      <tr>
+        <td class="id">R1</td><td><span class="badge ok">Done</span></td>
+        <td>Restore preview / confirm omit budgets, trackers, notes, SMS memory</td>
+        <td>Restoring a pre-v28/v29 file <strong>wipes live Budget and Bill trackers</strong> with no count on the confirm dialog.</td>
+      </tr>
+      <tr>
+        <td class="id">R2</td><td><span class="badge ok">Done</span></td>
+        <td>Backup round-trip tests mock SQLite (no real BEGIN/ROLLBACK/FK check)</td>
+        <td>A broken <code>PRAGMA foreign_keys</code> placement or CHECK fail would not be caught. Air-tight needs an in-memory expo-sqlite restore test.</td>
+      </tr>
+      <tr>
+        <td class="id">R3</td><td><span class="badge ok">Done</span></td>
+        <td>Zip import does not check size, MIME, or uncompressed cap</td>
+        <td>A zip can write a huge blob onto a 12-byte record. JSZip inflate is a zip-bomb risk on a phone.</td>
+      </tr>
+      <tr>
+        <td class="id">R4</td><td><span class="badge ok">Done</span></td>
+        <td>Partial zip write is not rolled back</td>
+        <td>Failure after N files leaves those files on disk. Crash mid-write can leave a present-but-corrupt file.</td>
+      </tr>
+      <tr>
+        <td class="id">R5</td><td><span class="badge ok">Done</span></td>
+        <td>Failed <code>attachments/</code> wipe after restore — copy is backwards</td>
+        <td>If delete fails, <strong>old files remain</strong>. Same-device restore reuses ids, so photos can look present but be newer than the backup. UI says they “may look missing”.</td>
+      </tr>
+      <tr>
+        <td class="id">R6</td><td><span class="badge ok">Done</span></td>
+        <td>No orphan sweep of leftover files</td>
+        <td>Promote-then-create failure, delete-row-then-bytes failure, and failed wipe leave files with no row (or rows pointing at the wrong bytes).</td>
+      </tr>
+      <tr>
+        <td class="id">R7</td><td><span class="badge ok">Done</span></td>
+        <td>Attachment backup/restore screens use React <code>busy</code> only</td>
+        <td>Double-tap can start two zips. Rest of the app uses <code>createExclusiveActionLock</code>.</td>
+      </tr>
+      <tr>
+        <td class="id">R8</td><td><span class="badge ok">Done</span></td>
+        <td><code>commitAttachmentDraft</code> promotes bytes before the row exists</td>
+        <td>If create throws: orphan file. Retry may keep a truncated permanent file.</td>
+      </tr>
+      <tr>
+        <td class="id">R9</td><td><span class="badge ok">Done</span></td>
+        <td>Excel error row numbers skip blank rows</td>
+        <td><code>parseWorkbook</code> drops empties; <code>excelRow = index + 2</code> then points at the wrong spreadsheet row.</td>
+      </tr>
+      <tr>
+        <td class="id">R10</td><td><span class="badge ok">Done</span></td>
+        <td>Excel percent cells stored as <code>0.05</code> import as 0.05%</td>
+        <td>Own export writes the text <code>5</code>. After Excel auto-formats the column, round-trip is wrong.</td>
+      </tr>
+      <tr>
+        <td class="id">R11</td><td><span class="badge ok">Done</span></td>
+        <td>Filename+size zip fallback only runs when <em>zero</em> UUIDs match</td>
+        <td>One UUID hit among 50 files means the other 49 never rematch by name. Docs oversell “or unique filename+size”.</td>
+      </tr>
+      <tr>
+        <td class="id">R12</td><td><span class="badge ok">Done</span></td>
+        <td>Masters import nests <code>create*</code> (<code>runDbWrite</code>) inside <code>withDbTransaction</code></td>
+        <td>Same deadlock class as SMS fingerprint nested writes if another writer is on the queue.</td>
+      </tr>
+      <tr>
+        <td class="id">R13</td><td><span class="badge ok">Done</span></td>
+        <td>SMS autofill observations have no SQLite FKs</td>
+        <td>Stale category/payee ids survive restore; PRAGMA cannot see them.</td>
+      </tr>
+      <tr>
+        <td class="id">R14</td><td><span class="badge ok">Done</span></td>
+        <td>Cache <code>.embackup</code> / zip not unlinked after share</td>
+        <td>PIN is gone from JSON now, but books still sit in cache until the OS reclaims it.</td>
+      </tr>
+      <tr>
+        <td class="id">R15</td><td><span class="badge ok">Done</span></td>
+        <td>Export has no row cap; import max is 1000</td>
+        <td>A 1001-row export cannot be reimported. No warning on export.</td>
+      </tr>
+      <tr>
+        <td class="id">R16</td><td><span class="badge ok">Done</span></td>
+        <td>Archived-account lines: export includes, import refuses whole file</td>
+        <td>Correct product rule, but a full export of a ledger with one archived pot cannot be imported at all. Need a clearer error (and a test).</td>
+      </tr>
+      <tr>
+        <td class="id">R17</td><td><span class="badge ok">Done</span></td>
+        <td>Zip loaded twice (plan then import) entirely in RAM as base64</td>
+        <td>Large receipt libraries OOM on mid-range Android.</td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="card" id="fixed">
+  <h2>C. Problems already fixed (this pass)</h2>
+  <div class="callout ok">
+    Do not re-implement these. They are in code + tests + <code>IMPLEMENTATION.md</code> / <code>AI_LEDGER.md</code>.
+  </div>
+  <ul class="tight">
+    <li>Blank vs explicit 0% cashback on Excel import/export.</li>
+    <li>Linked T-id in the same sheet beats a live device T-id.</li>
+    <li>Local-midnight Date objects no longer UTC-shift in IST.</li>
+    <li><code>pin_hash</code> never written into the backup file; restore still nulls it.</li>
+    <li>Attachment ids must be path-safe; restore rewrites <code>storage_key</code> to <code>attachments/{id}</code>.</li>
+    <li>Zip lookup ignores <code>..</code> members; zip export refuses unsafe ids.</li>
+    <li>Fingerprint <code>transaction_id</code> is in the pre-DELETE integrity check.</li>
+    <li>Transfer rows drop cashback on import.</li>
+    <li>Duplicate tags collapsed; remarks length enforced; missing Transactions sheet has its own error.</li>
+    <li>Restore preview + confirm list budgets, bill trackers, notes, SMS memory; old-file wipe warning.</li>
+    <li>Transactional restore stand-in proves BEGIN/ROLLBACK on FK-check throw.</li>
+    <li>Zip: size vs manifest, uncompressed cap, <code>.part</code> then final, rollback dests, one zip load.</li>
+    <li>Orphan sweep of <code>attachments/</code> (keep temp); wipe-fail copy says old photos may still be on the phone.</li>
+    <li>Exclusive lock on zip Backup / Restore buttons.</li>
+    <li>Draft attach: row first, then bytes; create throw leaves no orphan file.</li>
+    <li>Excel error row = spreadsheet row; percent cell 0.05 → 5%; 1000-row export warning; archived pot error names Full backup.</li>
+    <li>Zip filename+size rematch on the unmatched remainder.</li>
+    <li>Masters import one <code>runDbWrite</code> + unqueued creates.</li>
+    <li>Autofill observation missing refs nulled on restore.</li>
+    <li>Cache <code>.embackup</code> / zip / xlsx deleted after share (kept if share is unavailable).</li>
+  </ul>
+</section>
+
+<section class="card" id="tests">
+  <h2>D. Tests already run</h2>
+  <table>
+    <thead><tr><th>Check</th><th>Result</th></tr></thead>
+    <tbody>
+      <tr><td>Backup / zip / Excel / draft / sweep suites</td><td><span class="badge ok">31 suites · 148 passed</span> plus follow-up attachments + masters + validateImport (50 passed)</td></tr>
+      <tr><td>Restore transactional stand-in</td><td><span class="badge ok">sqliteRoundTrip.test.ts</span> — BEGIN/ROLLBACK on FK-check throw (Jest does not run native SQLite; ledger rule)</td></tr>
+      <tr><td><code>tsc --noEmit</code> on this change set</td><td><span class="badge ok">clean</span> — branch still has unrelated recurring/transaction errors that this work did not touch</td></tr>
+      <tr><td>On-device backup → restore → zip → Excel round-trip</td><td><span class="badge gap">Not run</span> — P2; no device session in the audit environment</td></tr>
+    </tbody>
+  </table>
+  <p>
+    R1–R17 have regression tests (preview wipe warnings, zip size/rollback, remainder rematch, Excel row/percent/archived, draft create-throw).
+    Native expo-sqlite in Jest is still not used — see AI_LEDGER test rule.
+  </p>
+</section>
+
+<section class="card" id="excel-limits">
+  <h2>F. What Excel cannot preserve — and must stay that way</h2>
+  <p>
+    These are product limits, not bugs to “smash” unless the owner explicitly
+    asks Excel to become a second backup format.
+  </p>
+  <table>
+    <thead><tr><th>Field</th><th>Why it cannot round-trip</th></tr></thead>
+    <tbody>
+      <tr><td><code>T-######</code> / UUID</td><td>Import always assigns new T-ids (add-only)</td></tr>
+      <tr><td>Reconciled, status, SMS body, fingerprints</td><td>Export-only; import writes <code>excel_import</code>, unreconciled, no SMS</td></tr>
+      <tr><td>Attachment files</td><td>Names + MB only — bytes are the zip</td></tr>
+      <tr><td>Recurring template id</td><td>No column; catch-up origin lost</td></tr>
+      <tr><td>Accounts / Bill Trackers / Recurring / Budgets sheets</td><td>Export-only; import ignores them</td></tr>
+      <tr><td>Tracker cycles, payments, photos</td><td>Full backup + zip only</td></tr>
+      <tr><td>Account colour, master sort order, account-wise master rows</td><td>Not in importable sheets</td></tr>
+      <tr><td>Created / updated timestamps</td><td>Reset to import time</td></tr>
+      <tr><td>Same file imported twice</td><td>Duplicates — intentional</td></tr>
+      <tr><td>Parent row with several linked T-ids</td><td>Storage is child→parent only; child rows with a single parent id still link</td></tr>
+      <tr><td>European <code>10,50</code> text</td><td>Commas are Indian grouping. Numeric cells are fine. Do not guess EU decimals.</td></tr>
+    </tbody>
+  </table>
+  <p>
+    What <strong>does</strong> round-trip on a Transactions sheet (including the app’s own export):
+    dates/times, type, amounts, accounts/categories/tags/payee/mode <em>by name</em>,
+    remarks, blank vs 0% cashback, child→parent links via Transaction Id in the same file.
+  </p>
+</section>
+
+<section class="card" id="plan">
+  <h2>Implementation plan — landed</h2>
+  <div class="callout ok">
+    Phase 0 (P0-1–P0-6) and Phase 1 (P1-1–P1-8) are in the tree as of 29 Aug 2026.
+    Do not re-run this punch list. Phase 2 is product limits + on-device e2e.
+  </div>
+  <p>
+    Order was fail-closed first (user cannot silently destroy Budget / photos),
+    then zip integrity, then Excel honesty, then the transactional restore stand-in.
+  </p>
+</section>
+
+<section class="card" id="p0">
+  <h2>Phase 0 — P0 smash list <span class="badge ok">Landed</span></h2>
+  <p class="when" style="color:#7f8ba4;margin-top:-8px">Shipped. Kept here as the record of what landed, not a todo.</p>
+
+  <div class="plan">
+    <div class="phase" id="r1">
+      <h3>P0-1 · Restore preview must show everything that will be replaced <span class="id">R1</span></h3>
+      <div class="when">Files: <code>importExport/fullBackup/types.ts</code>, <code>summary.ts</code>, <code>ui/components/FullBackupSummaryTables.tsx</code>, <code>app/settings/full-backup-restore.tsx</code>, <code>full-backup-create.tsx</code></div>
+      <ol class="steps">
+        <li>Extend <code>FullBackupCounts</code> with <strong>optional</strong> (Zod-default 0) fields: <code>budgets</code>, <code>billTrackers</code>, <code>accountNotes</code>, <code>smsFingerprints</code>. Do <strong>not</strong> make them required on parse — old files must still open.</li>
+        <li><code>computeCountsFromTables</code> fills them from table lengths (tracker count = <code>bill_trackers</code> rows, not cycles).</li>
+        <li>Paint extra wells on Create + Restore preview using existing <code>CountGrid</code> / <code>CountCell</code> (same chrome as attachments). No new card kit.</li>
+        <li>Confirm dialog details must list those counts. If the file omits <code>budgets</code> / <code>bill_trackers</code> while the live DB has rows, confirm copy must say those live rows will be deleted.</li>
+        <li>Tests: summary from tables; old JSON without the new count keys still <code>parseBackupFile</code> ok; preview helper returns the wipe warning when live budgets exist and file has none.</li>
+      </ol>
+    </div>
+
+    <div class="phase" id="r2">
+      <h3>P0-2 · Real SQLite restore round-trip <span class="id">R2</span></h3>
+      <div class="when">Files: new <code>importExport/fullBackup/__tests__/sqliteRoundTrip.test.ts</code> using the existing test DB helper if present (<code>storage/local/__tests__/smsTestDb.ts</code> / schema apply)</div>
+      <ol class="steps">
+        <li>Open an in-memory (or temp file) expo-sqlite DB, <code>applySchema</code>, seed profile + account + txn + leftover budget + tracker cycle + attachment row with a weird <code>storage_key</code>.</li>
+        <li><code>serializeBackup</code> → <code>parseBackupFile</code> → <code>commitRestore</code> on a second user id.</li>
+        <li>Assert: PIN null, storage_key canonical, leftover parent inserted before child, fingerprint orphan refused <em>before</em> live rows disappear, FK-check throw rolls back (seed a dangling <code>linked_transaction_id</code> and expect original txn still there).</li>
+        <li>Keep the current mock tests — they are fast coverage. This suite is the safety belt.</li>
+      </ol>
+    </div>
+
+    <div class="phase" id="r3">
+      <h3>P0-3 · Zip write is atomic, capped, and size-checked <span class="id">R3 R4 R17</span></h3>
+      <div class="when">Files: <code>importExport/attachments/importZip.ts</code>, <code>domain/attachments/limits.ts</code>, copy in <code>attachmentsZipRestoreCopy.ts</code></div>
+      <ol class="steps">
+        <li>After inflate, compare decoded byte length to manifest <code>byteSize</code> and to <code>MAX_BYTES_PER_FILE</code> (10&nbsp;MB). Mismatch → refuse that member (or whole zip — prefer whole zip, fail-closed).</li>
+        <li>Hard cap uncompressed total (e.g. 200&nbsp;MB or 2× summed <code>byteSize</code>, whichever is smaller) before writing. Zip bomb → one error, no writes.</li>
+        <li>Write <code>attachments/{id}.part</code> then move/replace the final file. On any failure, delete <code>.part</code> and every dest this run already replaced (track ids in an array).</li>
+        <li>Reuse one loaded JSZip for plan + import so the archive is not decoded twice. <code>pickAndImport</code> should pass the loaded zip, not re-read the URI.</li>
+        <li>Tests: oversize member refused with 0 files on disk; mid-write throw leaves no new finals; matching size writes <code>attachments/{id}</code>.</li>
+      </ol>
+    </div>
+
+    <div class="phase" id="r5">
+      <h3>P0-4 · Wipe + orphan sweep + honest copy <span class="id">R5 R6</span></h3>
+      <div class="when">Files: <code>clearAttachmentFiles.ts</code>, new small sweeper next to <code>storage/local/attachmentFiles.ts</code>, <code>full-backup-restore.tsx</code></div>
+      <ol class="steps">
+        <li>After successful restore, list <code>attachments/</code> (not <code>temp/</code>) vs the union of storage keys from the three attachment tables. Delete extras. Keep temp drafts.</li>
+        <li>If the directory delete fails, success copy must say <strong>old photos may still be on this phone</strong> (present, possibly stale) — not “may look missing”.</li>
+        <li>Run the same sweeper after <code>wipeAllLocalUserData</code>.</li>
+        <li>Tests: extra file on disk is removed; missing file is not invented; copy helper unit-tested.</li>
+      </ol>
+    </div>
+
+    <div class="phase" id="r7">
+      <h3>P0-5 · Exclusive lock on zip Backup / Restore <span class="id">R7</span></h3>
+      <div class="when">Files: <code>app/settings/attachments-backup.tsx</code>, <code>attachments-restore.tsx</code>, create-backup zip offer, restore zip offer</div>
+      <ol class="steps">
+        <li>Pass the async runner into <code>Button</code> / existing lock the same way FormFooter does: <code>createExclusiveActionLock</code> held until share/import settles.</li>
+        <li>Do not add a zip-only mutex.</li>
+        <li>Test: second tap no-ops while the first is in flight (lock unit test is enough if the screen wires it).</li>
+      </ol>
+    </div>
+
+    <div class="phase" id="r8">
+      <h3>P0-6 · Draft commit: row then bytes, or rollback bytes <span class="id">R8</span></h3>
+      <div class="when">Files: <code>storage/local/commitAttachmentDraft.ts</code>, <code>commitAccountNoteAttachmentDraft.ts</code>, bill-tracker equivalent</div>
+      <ol class="steps">
+        <li>Stop treating “permanent file already exists” as success without a size check.</li>
+        <li>Preferred: insert the row inside the same <code>withDbTransaction</code> as other parent writes, then promote; if promote fails, the row still exists as missing (grey) — user can re-attach. Or: promote, insert, on insert throw delete the permanent file.</li>
+        <li>Match whichever sibling already does this for notes if one is safer — do not fork a third policy.</li>
+        <li>Regression test: create throw after promote does not leave a permanent orphan (or leaves a row).</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section class="card" id="p1">
+  <h2>Phase 1 — P1 airtight <span class="badge ok">Landed</span></h2>
+
+  <div class="plan">
+    <div class="phase">
+      <h3>P1-1 · Honest Excel row numbers <span class="id">R9</span></h3>
+      <div class="when"><code>parseWorkbook.ts</code>, <code>RawImportSheet</code></div>
+      <ol class="steps">
+        <li>Keep the original 1-based Excel row on each data row (do not reindex after dropping empties).</li>
+        <li>Validate errors must show that number. Test: blank row 2 + bad row 3 → error excelRow 3.</li>
+      </ol>
+    </div>
+
+    <div class="phase">
+      <h3>P1-2 · Excel percent cells <span class="id">R10</span></h3>
+      <div class="when"><code>cellValue.ts</code> <code>cellToCashbackBp</code></div>
+      <ol class="steps">
+        <li>If the cell is a number <code>0 &lt; n &lt; 1</code>, treat as Excel fraction (<code>n * 100</code> percent) — 5% stored as 0.05 → 500 bp.</li>
+        <li>Keep <code>0</code> as explicit 0% and text <code>"5"</code> as 5%.</li>
+        <li>Tests: 0.05 → 500 bp; 5 → 500 bp; 0 → 0; blank → null.</li>
+      </ol>
+    </div>
+
+    <div class="phase">
+      <h3>P1-3 · Zip filename fallback for the unmatched remainder <span class="id">R11</span></h3>
+      <div class="when"><code>domain/attachments/zipRestore.ts</code></div>
+      <ol class="steps">
+        <li>After UUID matches, run unique filename+size only on zip members and records still unmatched.</li>
+        <li>Keep the duplicate-key refusal (two <code>receipt.jpg</code> of the same size still skip).</li>
+        <li>Tests: 1 UUID hit + 1 unique name/size → both restore; duplicate name/size still skipped.</li>
+      </ol>
+    </div>
+
+    <div class="phase">
+      <h3>P1-4 · Masters import without nested <code>runDbWrite</code> <span class="id">R12</span></h3>
+      <div class="when"><code>commitMastersImport.ts</code> + storage master create helpers</div>
+      <ol class="steps">
+        <li>Mirror <code>commitImport</code>: one <code>runDbWrite</code> + <code>withDbTransaction</code> + unqueued inserts (or unqueued <code>*InWrite</code> cousins). Nested <code>runDbWrite</code> deadlocks.</li>
+        <li>Paint invalidation once after commit, not per create.</li>
+        <li>Test: all-or-nothing — second sheet fail rolls back first sheet creates.</li>
+      </ol>
+    </div>
+
+    <div class="phase">
+      <h3>P1-5 · Autofill observation refs <span class="id">R13</span></h3>
+      <div class="when"><code>restoreIntegrity.ts</code></div>
+      <ol class="steps">
+        <li>If <code>category_id</code> / <code>subcategory_id</code> / <code>payee_id</code> / <code>transaction_id</code> is set and missing from the file, <strong>null that column on restore</strong> (observations have no SQLite FK). Do not refuse the whole backup for leftover learning rows.</li>
+        <li>Test: observation with missing category still restores with null category_id; valid refs kept.</li>
+      </ol>
+    </div>
+
+    <div class="phase">
+      <h3>P1-6 · Delete cache files after share <span class="id">R14</span></h3>
+      <div class="when">Create backup, Excel export, zip export share paths</div>
+      <ol class="steps">
+        <li>After Sharing completes or is dismissed, <code>deleteAsync</code> the cache URI (idempotent). The user already has the file in the share target.</li>
+        <li>Do not delete if share is unavailable and the cache URI is what we told them to copy.</li>
+      </ol>
+    </div>
+
+    <div class="phase">
+      <h3>P1-7 · Export vs 1000-row import cap <span class="id">R15</span></h3>
+      <div class="when"><code>excel-export.tsx</code>, <code>headers.ts</code></div>
+      <ol class="steps">
+        <li>If export row count &gt; <code>MAX_IMPORT_DATA_ROWS</code>, show an amber note on the export summary: this file cannot be imported back into the app; use Full backup to migrate.</li>
+        <li>Do not silently raise the cap in the same change (memory). If raising later, do it with paging/streaming, not a bigger in-memory workbook.</li>
+      </ol>
+    </div>
+
+    <div class="phase">
+      <h3>P1-8 · Archived account import error + test <span class="id">R16</span></h3>
+      <div class="when"><code>validateImport.ts</code> + new test</div>
+      <ol class="steps">
+        <li>Keep refuse (do not post to archived pots). Message must say to unarchive first or use Full backup.</li>
+        <li>Add the missing unit test. Optional: export summary footnote when any exported account is archived.</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section class="card" id="p2">
+  <h2>Phase 2 — P2 / residual (do not confuse with bugs)</h2>
+  <table>
+    <thead><tr><th>Item</th><th>Action</th></tr></thead>
+    <tbody>
+      <tr><td>European <code>10,50</code> amounts</td><td>Leave. App is Indian grouping. Document on the import rules list.</td></tr>
+      <tr><td>Import Reconciled / SMS / Status from export columns</td><td>Do not, unless the owner asks. That would make Excel a second restore.</td></tr>
+      <tr><td>Emoji MRU / SMS “already asked” AsyncStorage</td><td>Optional. Not ledger data.</td></tr>
+      <tr><td>Parent multi-id Linked cells</td><td>Keep unlinked. Child rows already carry the parent id after F2.</td></tr>
+      <tr><td>On-device e2e</td><td>After P0: empty DB backup, one txn + photo, 1000+ txns export warning, restore old file with live budgets, hostile <code>../</code> backup refused, interrupted zip (airplane-mode analog = throw in write).</td></tr>
+      <tr><td>Streaming zip / Excel</td><td>Only if a user hits OOM in the wild. Not a rewrite of JSZip/ExcelJS unless proven unfixable with the cap in P0-3.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="card" id="dod">
+  <h2>Definition of done</h2>
+  <p>Code + unit tests for P0/P1. On-device e2e is still open (P2).</p>
+  <ul class="tight">
+    <li><span class="badge ok">Done</span> Restore confirm lists transactions, accounts, attachments, <strong>budgets, bill trackers, notes</strong>, and warns when an older file will wipe live feature tables.</li>
+    <li><span class="badge ok">Done</span> A hostile <code>.embackup</code> with <code>storage_key: ../…</code> or unsafe ids is refused; ledger unchanged.</li>
+    <li><span class="badge ok">Done</span> PIN never appears in the backup JSON.</li>
+    <li><span class="badge ok">Done</span> Transactional stand-in proves rollback on FK-check throw and canonical storage keys (not native expo-sqlite in Jest).</li>
+    <li><span class="badge ok">Done</span> Zip restore: matching size, cap, <code>.part</code> then final, failure leaves no new finals, exclusive lock on the button.</li>
+    <li><span class="badge ok">Done</span> After restore, no orphan files under <code>attachments/</code>; leftover wipe-fail copy tells the truth.</li>
+    <li><span class="badge ok">Done</span> Excel: 0% ≠ blank; file-local links; local-midnight dates; percent cells; error rows match the spreadsheet; archived pots tested; export warns above 1000 rows.</li>
+    <li><span class="badge ok">Done</span> <code>IMPLEMENTATION.md</code> + <code>AI_LEDGER.md</code> updated for user-visible backup/Excel behaviour. Targeted tests green. Full-repo <code>tsc</code> still has unrelated recurring errors on this branch.</li>
+    <li><span class="badge gap">Open</span> On a phone: backup → uninstall → restore books → restore zip → open a receipt. Then Excel export → import on a copy of the data (new T-ids, same money).</li>
+  </ul>
+  <div class="callout">
+    Gold-standard siblings to copy, not fork:
+    <code>commitImport</code> (one txn, unqueued SQL),
+    <code>createExclusiveActionLock</code>,
+    <code>WarningDialog</code> + <code>CountGrid</code>,
+    <code>canonicalAttachmentStorageKey</code>,
+    <code>listRefreshPaint</code> for load-fail chrome.
+  </div>
+</section>
+
+<section class="card">
+  <h2>What is left (not a smash list)</h2>
+  <p>
+    P0 and P1 are implemented. Do not re-run Phase 0 / Phase 1.
+    Remaining is on-device e2e (when a phone is available) and the P2 product
+    limits above — Excel is still not a restore format.
+  </p>
+</section>
+
+<footer>
+  WM$G · Backup / attachments / Excel audit · 29 Aug 2026 · schema v30 ·
+  P0 + P1 landed in code. Remaining: on-device e2e + P2 limits.
+</footer>
+
+</div>
+</body>
+</html>

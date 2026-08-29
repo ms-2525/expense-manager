@@ -91,7 +91,7 @@ function HeroCell({
           >
             <Ionicons
               name="settings-outline"
-              size={18}
+              size={iconSize.chevron}
               color={colors.textMuted}
             />
           </AppPressable>

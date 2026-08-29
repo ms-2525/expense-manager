@@ -192,6 +192,31 @@ describe('summarizeBalancePolarityAsOfPeriodEnd', () => {
     expect(asOfJuly.negativeAccounts).toBe(1);
   });
 
+  it('skips a book whose opening as-of is after the window end', () => {
+    const futureBook = [
+      {
+        id: 'new-bank',
+        openingBalanceMinor: 50_000,
+        openingAsOfDate: '2026-08-01',
+      },
+    ];
+    const july = summarizeBalancePolarityAsOfPeriodEnd(
+      futureBook,
+      [],
+      { bounded: true, startIso: '2026-07-01', endIso: '2026-07-31' },
+    );
+    expect(july.netMinor).toBe(0);
+    expect(july.totalAccounts).toBe(0);
+
+    const august = summarizeBalancePolarityAsOfPeriodEnd(
+      futureBook,
+      [],
+      { bounded: true, startIso: '2026-08-01', endIso: '2026-08-31' },
+    );
+    expect(august.netMinor).toBe(50_000);
+    expect(august.totalAccounts).toBe(1);
+  });
+
   it('all_time includes every line', () => {
     const all = summarizeBalancePolarityAsOfPeriodEnd(accounts, lines, {
       bounded: false,
@@ -201,6 +226,72 @@ describe('summarizeBalancePolarityAsOfPeriodEnd', () => {
     expect(all.positiveMinor).toBe(8500);
     expect(all.negativeMinor).toBe(-5500);
     expect(all.netMinor).toBe(3000);
+  });
+
+  it('as-of July still includes June history; July flow does not', () => {
+    const withJune = [
+      {
+        accountId: 'bank',
+        type: 'income' as const,
+        deltaMinor: 4000,
+        transactionDate: '2026-06-15',
+      },
+      ...lines,
+    ];
+    const julyWindow = {
+      bounded: true as const,
+      startIso: '2026-07-01',
+      endIso: '2026-07-31',
+    };
+    const asOf = summarizeBalancePolarityAsOfPeriodEnd(
+      accounts,
+      withJune,
+      julyWindow,
+    );
+    // bank: 10000 + 4000 (June) - 3000 (July) = 11000; card: -5000
+    expect(asOf.positiveMinor).toBe(11000);
+    expect(asOf.negativeMinor).toBe(-5000);
+    expect(asOf.netMinor).toBe(6000);
+
+    const flow = summarizePeriodFlowInWindow(withJune, julyWindow);
+    expect(flow.incomeMinor).toBe(0);
+    expect(flow.expenseMinor).toBe(-3000);
+  });
+
+  it('flow includes start and end days and excludes the day after', () => {
+    const edge = [
+      {
+        accountId: 'bank',
+        type: 'expense' as const,
+        deltaMinor: -100,
+        transactionDate: '2026-07-01',
+      },
+      {
+        accountId: 'bank',
+        type: 'expense' as const,
+        deltaMinor: -200,
+        transactionDate: '2026-07-31',
+      },
+      {
+        accountId: 'bank',
+        type: 'expense' as const,
+        deltaMinor: -400,
+        transactionDate: '2026-08-01',
+      },
+      {
+        accountId: 'bank',
+        type: 'expense' as const,
+        deltaMinor: -800,
+        transactionDate: '2026-06-30',
+      },
+    ];
+    const july = summarizePeriodFlowInWindow(edge, {
+      bounded: true,
+      startIso: '2026-07-01',
+      endIso: '2026-07-31',
+    });
+    expect(july.expenseMinor).toBe(-300);
+    expect(july.expenseCount).toBe(2);
   });
 });
 

@@ -77,7 +77,7 @@ describe('buildCashbackRatesReport', () => {
         line({
           transactionId: 'icici-none',
           accountId: 'icici',
-          cashbackPercentBp: 0,
+          cashbackPercentBp: null,
           transactionDate: day,
         }),
       ],
@@ -88,7 +88,7 @@ describe('buildCashbackRatesReport', () => {
     expect(report.columns[0]!.accountName).toBe('HDFC Millennia');
   });
 
-  it('skips transfers, zero %, dates outside the window, and lines with no account', () => {
+  it('skips transfers, blank %, dates outside the window, and lines with no account', () => {
     const window = buildAnalysisWindow('month', 4, 1, 0);
     const day = window.periods[0]!.startIso;
     const report = buildCashbackRatesReport(
@@ -101,8 +101,8 @@ describe('buildCashbackRatesReport', () => {
           transactionDate: day,
         }),
         line({
-          transactionId: 'zero',
-          cashbackPercentBp: 0,
+          transactionId: 'blank',
+          cashbackPercentBp: null,
           transactionDate: day,
         }),
         line({
@@ -121,6 +121,24 @@ describe('buildCashbackRatesReport', () => {
     expect(report.categoryRows).toHaveLength(1);
     const hdfc = report.categoryRows[0]!.cells.find((c) => c.accountId === 'hdfc');
     expect(hdfc?.rates).toEqual([{ percentBp: 500, txnCount: 1 }]);
+  });
+
+  it('treats explicit 0% as a rate (count 1, not omitted)', () => {
+    const window = buildAnalysisWindow('month', 4, 1, 0);
+    const day = window.periods[0]!.startIso;
+    const report = buildCashbackRatesReport(
+      [
+        line({
+          transactionId: 'zero',
+          cashbackPercentBp: 0,
+          transactionDate: day,
+        }),
+      ],
+      window,
+      ACCOUNTS,
+    );
+    const hdfc = report.categoryRows[0]!.cells.find((c) => c.accountId === 'hdfc');
+    expect(hdfc?.rates).toEqual([{ percentBp: 0, txnCount: 1 }]);
   });
 
   it('merges the same % across subcategories on the parent, and keeps distinct % as extra cell lines', () => {
@@ -238,9 +256,9 @@ describe('buildCashbackRatesReport', () => {
           transactionDate: day,
         }),
         line({
-          transactionId: 'hdfc-zero',
+          transactionId: 'hdfc-none',
           accountId: 'hdfc',
-          cashbackPercentBp: 0,
+          cashbackPercentBp: null,
           transactionDate: day,
         }),
         line({
@@ -250,9 +268,9 @@ describe('buildCashbackRatesReport', () => {
           transactionDate: day,
         }),
         line({
-          transactionId: 'icici-zero',
+          transactionId: 'icici-none',
           accountId: 'icici',
-          cashbackPercentBp: 0,
+          cashbackPercentBp: null,
           transactionDate: day,
         }),
       ],
@@ -324,9 +342,9 @@ describe('cashbackRatesReportForAccount', () => {
           transactionDate: day,
         }),
         line({
-          transactionId: 'h-zero',
+          transactionId: 'h-none',
           accountId: 'hdfc',
-          cashbackPercentBp: 0,
+          cashbackPercentBp: null,
           transactionDate: day,
         }),
         line({

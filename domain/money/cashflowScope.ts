@@ -35,28 +35,64 @@ function ledgerTotalsToHomeFlow(
     investmentCount: totals.investmentCount,
     transferMinor: totals.transferMinor,
     transferCount: totals.transferCount,
+    // Product: account Home Trf volume is abs(net of this account’s legs),
+    // not outbound-leg sum. Portfolio uses portfolioTransferVolumeAndCount.
     transferVolumeMinor: Math.abs(totals.transferMinor),
   };
 }
 
-/** Sum outbound transfer legs in window (portfolio one-way volume). */
-function portfolioTransferVolumeMinor(
+/**
+ * Portfolio one-way transfer volume + unique txn count among included legs.
+ * Volume = outbound + unmatched inbound (not sum of abs of both live legs).
+ * Prefer unique-by-`transactionId`; without ids, max(outbound, inbound) totals.
+ */
+function portfolioTransferVolumeAndCount(
   lines: readonly HomePeriodStatLine[],
-): number {
+): { volume: number; count: number } {
+  const xfers = lines.filter((line) => line.type === 'transfer');
   let volume = 0;
-  for (const line of lines) {
-    if (line.type === 'transfer' && line.deltaMinor < 0) {
-      volume += -line.deltaMinor;
+  let count = 0;
+  const seenIds = new Set<string>();
+  const unlabeled: HomePeriodStatLine[] = [];
+  for (const line of xfers) {
+    const id = line.transactionId?.trim();
+    if (!id) {
+      unlabeled.push(line);
+      continue;
     }
+    if (seenIds.has(id)) continue;
+    seenIds.add(id);
+    volume += Math.abs(line.deltaMinor);
+    count += 1;
   }
-  return volume;
+
+  if (unlabeled.length > 0) {
+    let outbound = 0;
+    let inbound = 0;
+    let outboundCount = 0;
+    let inboundCount = 0;
+    for (const line of unlabeled) {
+      if (line.deltaMinor < 0) {
+        outbound += -line.deltaMinor;
+        outboundCount += 1;
+      } else if (line.deltaMinor > 0) {
+        inbound += line.deltaMinor;
+        inboundCount += 1;
+      }
+    }
+    volume += Math.max(outbound, inbound);
+    count += Math.max(outboundCount, inboundCount);
+  }
+
+  return { volume, count };
 }
 
 /**
  * Period I / E / Inv / T for Home widgets — signed cash-flow minors.
- * Portfolio: transferMinor 0, transferVolumeMinor = outbound leg sum,
- * transferCount = unique transfer txns (legs ÷ 2).
- * Account: same math as account ledger period stats for that account.
+ * Portfolio: transferMinor 0, transferVolumeMinor = outbound + unmatched inbound,
+ * transferCount = unique transfer txns among included legs.
+ * Account: same I/E/Inv/T net as account ledger period stats; Trf volume =
+ * abs(transferMinor) (product rule — not outbound-leg sum).
  */
 export function cashflowPeriodTotalsFromHomeLines(
   scope: CashflowScope,
@@ -81,6 +117,7 @@ export function cashflowPeriodTotalsFromHomeLines(
       categoryIsInvestment: line.categoryIsInvestment,
     })),
   );
+  const transfer = portfolioTransferVolumeAndCount(inWindow);
   return {
     incomeMinor: totals.incomeMinor,
     incomeCount: totals.incomeCount,
@@ -89,7 +126,7 @@ export function cashflowPeriodTotalsFromHomeLines(
     investmentMinor: totals.investmentMinor,
     investmentCount: totals.investmentCount,
     transferMinor: 0,
-    transferCount: Math.round(totals.transferCount / 2),
-    transferVolumeMinor: portfolioTransferVolumeMinor(inWindow),
+    transferCount: transfer.count,
+    transferVolumeMinor: transfer.volume,
   };
 }

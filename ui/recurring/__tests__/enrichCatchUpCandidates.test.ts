@@ -1,0 +1,89 @@
+import { totalsByIsoDate } from '@/domain/money';
+import type { CatchUpCandidate } from '@/domain/recurring';
+
+import {
+  catchUpCategoryIsInvestment,
+  enrichCatchUpCandidates,
+} from '../enrichCatchUpCandidates';
+
+function candidate(
+  partial: Partial<CatchUpCandidate> &
+    Pick<CatchUpCandidate, 'type' | 'scheduledDate'>,
+): CatchUpCandidate {
+  return {
+    key: `k-${partial.scheduledDate}`,
+    templateId: 'tpl-1',
+    templateName: 'SIP',
+    incomeAmountMinor: 0,
+    expenseAmountMinor: 1000,
+    transferAmountMinor: 0,
+    outflowAccountId: 'acct-a',
+    inflowAccountId: null,
+    categoryId: 'cat-inv',
+    subcategoryId: null,
+    paymentModeId: null,
+    payeeId: null,
+    remarks: null,
+    cashbackPercentBp: null,
+    transactionTime: null,
+    tagIds: [],
+    pattern: 'monthly_once',
+    ...partial,
+  };
+}
+
+describe('catchUpCategoryIsInvestment', () => {
+  it('is Inv only for expense + live investment flag', () => {
+    expect(catchUpCategoryIsInvestment('expense', true)).toBe(true);
+    expect(catchUpCategoryIsInvestment('expense', false)).toBe(false);
+    expect(catchUpCategoryIsInvestment('income', true)).toBe(false);
+  });
+});
+
+describe('enrichCatchUpCandidates', () => {
+  it('investment-category expense paints Inv not Exp on the day header', () => {
+    const lines = enrichCatchUpCandidates(
+      [candidate({ type: 'expense', scheduledDate: '2026-08-01' })],
+      [
+        {
+          id: 'acct-a',
+          userId: 'user-1',
+          name: 'Bank',
+          type: 'Bank',
+          isCreditCard: false,
+          openingBalanceMinor: 0,
+          openingAsOfDate: '2026-01-01',
+          creditLimitMinor: null,
+          billingCycleDay: null,
+          paymentDueDay: null,
+          colorHex: null,
+          icon: null,
+          sortOrder: 0,
+          isArchived: false,
+          createdAt: 't',
+          updatedAt: 't',
+        },
+      ],
+      [
+        {
+          id: 'cat-inv',
+          userId: 'user-1',
+          name: 'Mutual funds',
+          kind: 'expense',
+          isInvestment: true,
+          accountId: null,
+          isSystem: false,
+          icon: null,
+          sortOrder: 0,
+        },
+      ],
+      [],
+      [],
+      [],
+    );
+    expect(lines[0]!.categoryIsInvestment).toBe(true);
+    const day = totalsByIsoDate(lines);
+    expect(day.get('2026-08-01')?.investmentCount).toBe(1);
+    expect(day.get('2026-08-01')?.expenseCount).toBe(0);
+  });
+});

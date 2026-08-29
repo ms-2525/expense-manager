@@ -1,8 +1,8 @@
 /**
  * Shared Cancel · Delete · Save footer for full-screen forms
  * (AccountForm, TransactionForm, RecurringTemplateForm, notes) and overlay
- * editors (Budget Add/Edit, card payment reminder, attachment rename)
- * (`safeArea={false}` — overlay already pads).
+ * editors (Budget Add/Edit, MasterEditorModal, card payment reminder,
+ * attachment rename) (`safeArea={false}` — overlay already pads).
  *
  * Three `Button` chips (same kit as Settings / dialogs):
  * Cancel `secondary` · Delete `danger` · Save `success`.

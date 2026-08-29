@@ -2,7 +2,9 @@ import * as FileSystem from 'expo-file-system/legacy';
 
 import {
   applyAttachmentRename,
+  ATTACHMENTS_DIR_NAME,
   canMutateAttachments,
+  canonicalAttachmentStorageKey,
   filePresence,
   validateAddAttachment,
   type FilePresence,
@@ -16,10 +18,10 @@ import { newId, nowIso } from './ids';
 import { invalidatePaintsForAttachmentChange } from './paintInvalidation';
 
 /** Relative path under documentDirectory — never a cloud URL. */
-export const ATTACHMENTS_DIR = 'attachments';
+export const ATTACHMENTS_DIR = ATTACHMENTS_DIR_NAME;
 
 export function relativeStorageKey(attachmentId: string): string {
-  return `${ATTACHMENTS_DIR}/${attachmentId}`;
+  return canonicalAttachmentStorageKey(attachmentId);
 }
 
 export function absoluteAttachmentUri(storageKey: string): string {

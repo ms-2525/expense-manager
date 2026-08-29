@@ -3,6 +3,8 @@
  * Used before replace so a broken file never deletes the live ledger.
  */
 
+import { isSafeAttachmentId } from '@/domain/attachments';
+
 import { resolveBackupUserId } from './remap';
 import type { BackupTableRows } from './types';
 
@@ -10,6 +12,9 @@ export const RESTORE_MISSING_PROFILE_MESSAGE = 'Backup is missing user_profile.'
 
 export const RESTORE_ORPHAN_MESSAGE =
   'This backup has broken links (a transaction or note points to something that is not in the file). Your ledger was not changed.';
+
+export const RESTORE_UNSAFE_ATTACHMENT_MESSAGE =
+  'This backup has an invalid attachment path. Your ledger was not changed.';
 
 export function assertForeignKeyCheckResult(result: {
   threw: boolean;
@@ -53,6 +58,16 @@ function hasMissingRef(
   for (const row of rows ?? []) {
     const id = refId(row, column);
     if (id != null && !allowed.has(id)) return true;
+  }
+  return false;
+}
+
+function hasUnsafeAttachmentIds(
+  rows: Record<string, unknown>[] | undefined,
+): boolean {
+  for (const row of rows ?? []) {
+    const id = refId(row, 'id');
+    if (id == null || !isSafeAttachmentId(id)) return true;
   }
   return false;
 }
@@ -119,9 +134,52 @@ export function findBackupIntegrityProblem(
       'bill_tracker_note_id',
       billTrackerNoteIds,
     ) ||
-    hasMissingRef(tables.sms_account_keywords, 'account_id', accountIds);
+    hasMissingRef(tables.sms_account_keywords, 'account_id', accountIds) ||
+    hasMissingRef(
+      tables.sms_fingerprint_state,
+      'transaction_id',
+      transactionIds,
+    );
 
-  return orphaned ? RESTORE_ORPHAN_MESSAGE : null;
+  if (orphaned) return RESTORE_ORPHAN_MESSAGE;
+
+  const unsafeAttachments =
+    hasUnsafeAttachmentIds(tables.transaction_attachments) ||
+    hasUnsafeAttachmentIds(tables.account_note_attachments) ||
+    hasUnsafeAttachmentIds(tables.bill_tracker_note_attachments);
+
+  return unsafeAttachments ? RESTORE_UNSAFE_ATTACHMENT_MESSAGE : null;
+}
+
+/**
+ * Autofill observations have TEXT ids, not SQLite FKs. Null stale refs
+ * instead of refusing the whole backup.
+ */
+export function sanitizeAutofillObservationRefs(
+  tables: BackupTableRows,
+): void {
+  const categoryIds = collectIds(tables.categories);
+  const subcategoryIds = collectIds(tables.subcategories);
+  const payeeIds = collectIds(tables.payees);
+  const transactionIds = collectIds(tables.transactions);
+  for (const row of tables.sms_autofill_observations ?? []) {
+    const categoryId = refId(row, 'category_id');
+    if (categoryId != null && !categoryIds.has(categoryId)) {
+      row.category_id = null;
+    }
+    const subcategoryId = refId(row, 'subcategory_id');
+    if (subcategoryId != null && !subcategoryIds.has(subcategoryId)) {
+      row.subcategory_id = null;
+    }
+    const payeeId = refId(row, 'payee_id');
+    if (payeeId != null && !payeeIds.has(payeeId)) {
+      row.payee_id = null;
+    }
+    const transactionId = refId(row, 'transaction_id');
+    if (transactionId != null && !transactionIds.has(transactionId)) {
+      row.transaction_id = null;
+    }
+  }
 }
 
 export function assertBackupReferentialIntegrity(

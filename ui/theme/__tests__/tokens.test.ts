@@ -1,10 +1,16 @@
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+
 import {
   colors,
   filterChipPaint,
   fontSize,
+  iconSize,
   moneyFlow,
+  radii,
   rgbaFromHex,
   settingsSectionAccents,
+  space,
   textStyles,
 } from '../tokens';
 
@@ -60,9 +66,37 @@ describe('money flow derives from polarity hexes', () => {
   });
 });
 
+describe('iconSize named leftovers', () => {
+  it('names tab 20, calculator key 26, media heroes 40/48', () => {
+    expect(iconSize.tab).toBe(20);
+    expect(iconSize.calculatorKey).toBe(26);
+    expect(iconSize.mediaHero).toBe(40);
+    expect(iconSize.mediaHeroLg).toBe(48);
+  });
+});
+
 describe('account name pill type', () => {
   it('matches SMS inbox / posted txn list size (md 13)', () => {
     expect(textStyles.accountNamePill.fontSize).toBe(fontSize.md);
     expect(textStyles.accountNamePill.fontSize).toBe(13);
+  });
+});
+
+describe('tailwind config mirrors tokens', () => {
+  const tw = fs.readFileSync(
+    path.join(__dirname, '../../../tailwind.config.js'),
+    'utf8',
+  );
+
+  it('card and md radii match tokens', () => {
+    expect(tw).toContain(`card: '${radii.card}px'`);
+    expect(tw).toContain(`md: '${radii.md}px'`);
+  });
+
+  it('includes space 5 / 22 / 72 and fieldLabel', () => {
+    expect(tw).toContain(`5: '${space[5]}px'`);
+    expect(tw).toContain(`22: '${space[22]}px'`);
+    expect(tw).toContain(`72: '${space[72]}px'`);
+    expect(tw).toContain(`fieldLabel: '${fontSize.fieldLabel}px'`);
   });
 });

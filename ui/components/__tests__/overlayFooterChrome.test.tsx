@@ -8,7 +8,10 @@ import renderer, { act } from 'react-test-renderer';
 import { Button } from '@/ui/components/Button';
 import { HomePeriodControl } from '@/ui/components/HomePeriodControl';
 import { MultiSelectPillRow } from '@/ui/components/MultiSelectPillRow';
-import { selectSheetStyles } from '@/ui/components/selectSheetStyles';
+import {
+  OverlaySheetFooter,
+  selectSheetStyles,
+} from '@/ui/components/selectSheetStyles';
 import { useSmsHelperPermissionsChrome } from '@/ui/sms/useSmsHelperPermissionsChrome';
 
 jest.mock('react-native-safe-area-context', () => ({
@@ -96,6 +99,38 @@ function SmsPermissionsHarness() {
 }
 
 describe('overlay footer chrome', () => {
+  it('exports the Search Filters Cancel/Apply numbers once', () => {
+    expect(selectSheetStyles.overlayFooter).toMatchObject({
+      flexDirection: 'row',
+      gap: 10,
+      paddingHorizontal: 12,
+      paddingTop: 12,
+      paddingBottom: 14,
+    });
+    expect(selectSheetStyles.overlayFooterBtn).toMatchObject({
+      width: '100%',
+    });
+    expect(OverlaySheetFooter).toEqual(expect.any(Function));
+  });
+
+  it('Filters, Analysis, Home, Tags, SMS permissions use OverlaySheetFooter', () => {
+    const files = [
+      'ui/components/TransactionFilterSheet.tsx',
+      'ui/analysis/AnalysisChrome.tsx',
+      'ui/components/HomePeriodControl.tsx',
+      'ui/components/MultiSelectPillRow.tsx',
+      'ui/sms/useSmsHelperPermissionsChrome.tsx',
+    ];
+    const fs = require('node:fs') as typeof import('node:fs');
+    const path = require('node:path') as typeof import('node:path');
+    const root = path.join(__dirname, '../../..');
+    for (const rel of files) {
+      const src = fs.readFileSync(path.join(root, rel), 'utf8');
+      expect(src).toContain('<OverlaySheetFooter');
+      expect(src).not.toMatch(/footerBtn:\s*\{/);
+    }
+  });
+
   it('puts Home custom-range Cancel/Apply in the overlay footer', () => {
     let tree: renderer.ReactTestRenderer;
     act(() => {

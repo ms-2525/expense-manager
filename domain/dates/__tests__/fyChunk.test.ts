@@ -1,5 +1,6 @@
 import {
   formatFyChunkLabel,
+  fyChunkIndex,
   fyChunkRange,
   FY_HALF_YEAR_MONTHS,
   FY_QUARTER_MONTHS,
@@ -67,5 +68,41 @@ describe('fyChunkRange', () => {
     });
     expect(current.startIso).toBe('2026-07-01');
     expect(current.endIso).toBe('2026-12-31');
+  });
+
+  it('offset that crosses FY start still uses the previous FY window', () => {
+    const q1 = fyChunkRange({
+      fyStartMonth: 4,
+      chunkMonths: FY_QUARTER_MONTHS,
+      offsetFromNow: 1,
+      now: new Date(2026, 4, 10, 12, 0, 0, 0),
+    });
+    expect(q1.startIso).toBe('2026-01-01');
+    expect(q1.endIso).toBe('2026-03-31');
+    expect(q1.fyStartYear).toBe(2025);
+  });
+});
+
+describe('fyChunkIndex', () => {
+  it('April FY: Aug sits in the same quarter index as Jul', () => {
+    const jul = fyChunkIndex({ year: 2026, month: 7 }, 4, FY_QUARTER_MONTHS);
+    const aug = fyChunkIndex({ year: 2026, month: 8 }, 4, FY_QUARTER_MONTHS);
+    const jun = fyChunkIndex({ year: 2026, month: 6 }, 4, FY_QUARTER_MONTHS);
+    expect(aug).toBe(jul);
+    expect(aug - jun).toBe(1);
+  });
+
+  it('April FY: March is the previous FY Q4, not calendar Q1', () => {
+    const mar = fyChunkIndex({ year: 2026, month: 3 }, 4, FY_QUARTER_MONTHS);
+    const apr = fyChunkIndex({ year: 2026, month: 4 }, 4, FY_QUARTER_MONTHS);
+    expect(apr - mar).toBe(1);
+  });
+
+  it('half-year index: Aug and Apr share H1; Oct is the next chunk', () => {
+    const apr = fyChunkIndex({ year: 2026, month: 4 }, 4, FY_HALF_YEAR_MONTHS);
+    const aug = fyChunkIndex({ year: 2026, month: 8 }, 4, FY_HALF_YEAR_MONTHS);
+    const oct = fyChunkIndex({ year: 2026, month: 10 }, 4, FY_HALF_YEAR_MONTHS);
+    expect(aug).toBe(apr);
+    expect(oct - apr).toBe(1);
   });
 });

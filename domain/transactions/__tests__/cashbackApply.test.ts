@@ -2,7 +2,9 @@ import {
   cashbackApplyAcceptsType,
   cashbackApplyAccountReady,
   cashbackApplyBlockReason,
+  cashbackApplyTouchesArchived,
   countCashbackOverwrites,
+  filterCashbackApplyLiveRows,
   matchesCashbackSearchFilter,
   pickSearchAccountIds,
   pruneSelectedIds,
@@ -126,6 +128,26 @@ describe('pruneSelectedIds', () => {
     expect(
       [...pruneSelectedIds(new Set(['a', 'b', 'c']), ['b', 'c', 'd'])].sort(),
     ).toEqual(['b', 'c']);
+  });
+});
+
+describe('filterCashbackApplyLiveRows', () => {
+  it('drops rows whose outflow or inflow is archived', () => {
+    const archived = new Set(['acct-old']);
+    expect(
+      cashbackApplyTouchesArchived(
+        { outflowAccountId: 'acct-old', inflowAccountId: null },
+        archived,
+      ),
+    ).toBe(true);
+    const live = filterCashbackApplyLiveRows(
+      [
+        { id: 'live', outflowAccountId: 'acct-a', inflowAccountId: null },
+        { id: 'closed', outflowAccountId: 'acct-old', inflowAccountId: null },
+      ],
+      archived,
+    );
+    expect(live.map((r) => r.id)).toEqual(['live']);
   });
 });
 

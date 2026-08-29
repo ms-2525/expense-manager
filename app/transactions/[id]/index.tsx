@@ -162,7 +162,9 @@ export default function TransactionDetailScreen() {
         balanceAfterMinor={detail.balanceAfterMinor}
         transferToBalanceAfterMinor={detail.transferToBalanceAfterMinor}
         attachmentUserId={detail.transaction.userId}
-        onReconciledChange={handleReconciledChange}
+        onReconciledChange={
+          detail.touchesArchivedAccount ? undefined : handleReconciledChange
+        }
       />
       {noticeDialog}
     </Screen>

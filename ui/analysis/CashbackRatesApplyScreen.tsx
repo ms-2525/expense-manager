@@ -21,6 +21,7 @@ import { AppPressable } from '@/ui/components/AppPressable';
 import { Ionicons } from '@expo/vector-icons';
 
 import { partitionAccountsByArchived } from '@/domain/accounts';
+import { ARCHIVED_ACCOUNT_VIEW_ONLY_HINT } from '@/ui/accounts/archiveCopy';
 import {
   DEFAULT_DATE_DISPLAY_FORMAT,
   type DateDisplayFormat,
@@ -37,8 +38,10 @@ import { formatTagLabel } from '@/domain/tags';
 import {
   cashbackApplyAcceptsType,
   cashbackApplyBlockReason,
+  cashbackApplyTouchesArchived,
   countActiveFilterGroups,
   countCashbackOverwrites,
+  filterCashbackApplyLiveRows,
   matchesTransactionSearch,
   pruneSelectedIds,
   searchLoadAccountId,
@@ -414,10 +417,15 @@ export function CashbackRatesApplyScreen() {
     subcategoryParentById,
   ]);
 
+  const liveResults = useMemo(
+    () => filterCashbackApplyLiveRows(results, archivedAccountIds),
+    [results, archivedAccountIds],
+  );
+
   useEffect(() => {
-    const ids = results.map((r) => r.id);
+    const ids = liveResults.map((r) => r.id);
     setSelectedIds((prev) => pruneSelectedIds(prev, ids));
-  }, [results]);
+  }, [liveResults]);
 
   const lines = useMemo(() => results.map(toLedgerLine), [results]);
   const dayTotals = useMemo(() => totalsByIsoDate(lines), [lines]);
@@ -462,7 +470,8 @@ export function CashbackRatesApplyScreen() {
   });
   const showResultCount = enterReady && !loading && !error;
   const allVisibleSelected =
-    results.length > 0 && results.every((r) => selectedIds.has(r.id));
+    liveResults.length > 0 &&
+    liveResults.every((r) => selectedIds.has(r.id));
   const blockReason = cashbackApplyBlockReason({
     accountWise,
     accountIds: filters.accountIds,
@@ -544,7 +553,7 @@ export function CashbackRatesApplyScreen() {
           onPress={() => router.back()}
         />
         <View style={styles.searchWell}>
-          <Ionicons name="search" size={18} color={colors.textMuted} />
+          <Ionicons name="search" size={iconSize.chevron} color={colors.textMuted} />
           <TextInput
             ref={searchInputRef}
             value={query}
@@ -613,7 +622,7 @@ export function CashbackRatesApplyScreen() {
                 }
                 onPress={() => {
                   if (allVisibleSelected) setSelectedIds(new Set());
-                  else setSelectedIds(new Set(results.map((r) => r.id)));
+                  else setSelectedIds(new Set(liveResults.map((r) => r.id)));
                 }}
               >
                 <Text style={styles.selectAll}>
@@ -671,15 +680,30 @@ export function CashbackRatesApplyScreen() {
             }
             renderItem={({ item }) => {
               const on = selectedIds.has(item.id);
+              const archived = cashbackApplyTouchesArchived(
+                item,
+                archivedAccountIds,
+              );
               return (
                 <View style={styles.selectRow}>
                   <AppPressable
                     accessibilityRole="checkbox"
-                    accessibilityState={{ checked: on }}
+                    accessibilityState={{
+                      checked: on,
+                      disabled: archived,
+                    }}
                     accessibilityLabel={
-                      on ? 'Selected. Tap to unselect' : 'Select this spend'
+                      archived
+                        ? ARCHIVED_ACCOUNT_VIEW_ONLY_HINT
+                        : on
+                          ? 'Selected. Tap to unselect'
+                          : 'Select this spend'
                     }
-                    onPress={() => toggleRow(item.id)}
+                    disabled={archived}
+                    onPress={() => {
+                      if (archived) return;
+                      toggleRow(item.id);
+                    }}
                     style={styles.checkboxHit}
                   >
                     <View
@@ -700,7 +724,10 @@ export function CashbackRatesApplyScreen() {
                       currencySymbol={currencySymbol}
                       amountDisplayFormat={amountDisplayFormat}
                       applyScreenInset={false}
-                      onPress={() => toggleRow(item.id)}
+                      onPress={() => {
+                        if (archived) return;
+                        toggleRow(item.id);
+                      }}
                     />
                   </View>
                 </View>

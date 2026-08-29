@@ -21,7 +21,7 @@ import {
   SYSTEM_OTHERS_ICON,
 } from '@/domain/masters';
 
-import { runDbWrite, withDbTransaction, type AppDatabase } from './dbWrite';
+import { runDbWrite, runDbWriteOrInTxn, withDbTransaction, type AppDatabase } from './dbWrite';
 import { buildDenseSortOrderUpdate } from './denseSortUpdate';
 import { clearAccountLedgerMemoryCache } from './accountLedgerMemoryCache';
 import { invalidateGlobalRecentPaintCache } from './globalRecentPaintCache';
@@ -210,7 +210,7 @@ export async function createCategory(
   const now = nowIso();
 
   try {
-    await runDbWrite(async () => {
+    await runDbWriteOrInTxn(db, async () => {
       await db.runAsync(
         `INSERT INTO categories (
           id, user_id, name, kind, account_id, is_system, is_investment, icon, sort_order,

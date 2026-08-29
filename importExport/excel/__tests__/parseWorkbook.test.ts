@@ -49,6 +49,18 @@ describe('rawSheetFromWorkbook', () => {
     expect(raw.rows).toHaveLength(1);
   });
 
+  it('keeps a blank data row so excelRow still matches the spreadsheet', () => {
+    const wb = workbook([
+      sheet(DATA_SHEET_NAME, ['Date', 'Type'], [
+        ['', ''],
+        ['2026-01-01', 'Expense'],
+      ]),
+    ]);
+    const raw = rawSheetFromWorkbook(wb, 'blank-row.xlsx');
+    expect(raw.rows).toHaveLength(2);
+    expect(raw.rows[1][0]).toBe('2026-01-01');
+  });
+
   it('rejects non-Transactions sheet names (no legacy Data alias)', () => {
     const wb = workbook([
       sheet('Data', ['Date', 'Type'], [['2026-01-02', 'Income']]),

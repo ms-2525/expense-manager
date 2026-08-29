@@ -108,11 +108,30 @@ describe('computeTransferTotals', () => {
     expect(t.transferCount).toBe(0);
   });
 
-  it('shows real transfer for single account', () => {
+  it('shows signed transfer for the outflow account (Home/ledger parity)', () => {
     const lines = [
-      line({ type: 'transfer', amountMinor: 5000, accountId: 'a1' }),
+      line({
+        type: 'transfer',
+        amountMinor: 5000,
+        accountId: 'a1',
+        counterAccountId: 'a2',
+      }),
     ];
     const t = computeTransferTotals(lines, 'a1');
+    expect(t.transferMinor).toBe(-5000);
+    expect(t.transferCount).toBe(1);
+  });
+
+  it('shows signed transfer for the inflow account', () => {
+    const lines = [
+      line({
+        type: 'transfer',
+        amountMinor: 5000,
+        accountId: 'a1',
+        counterAccountId: 'a2',
+      }),
+    ];
+    const t = computeTransferTotals(lines, 'a2');
     expect(t.transferMinor).toBe(5000);
     expect(t.transferCount).toBe(1);
   });
@@ -718,6 +737,15 @@ describe('sortAnalysisLinesByAmountDesc', () => {
       'd',
     ]);
   });
+
+  it('same amount and date stay in stable id order', () => {
+    const sorted = sortAnalysisLinesByAmountDesc([
+      line({ transactionId: 'z', amountMinor: 500, transactionDate: '2026-08-01' }),
+      line({ transactionId: 'a', amountMinor: 500, transactionDate: '2026-08-01' }),
+      line({ transactionId: 'm', amountMinor: 500, transactionDate: '2026-08-01' }),
+    ]);
+    expect(sorted.map((l) => l.transactionId)).toEqual(['a', 'm', 'z']);
+  });
 });
 
 describe('filterAnalysisLinesForCategoryPeriod', () => {
@@ -764,6 +792,46 @@ describe('filterAnalysisLinesForCategoryPeriod', () => {
       endIso: '2026-08-31',
     });
     expect(filtered.map((l) => l.transactionId)).toEqual(['keep']);
+  });
+
+  it('keeps lines on the inclusive start and end days', () => {
+    const lines = [
+      line({
+        transactionId: 'start',
+        type: 'expense',
+        categoryId: 'c1',
+        amountMinor: 100,
+        transactionDate: '2026-08-01',
+      }),
+      line({
+        transactionId: 'end',
+        type: 'expense',
+        categoryId: 'c1',
+        amountMinor: 200,
+        transactionDate: '2026-08-31',
+      }),
+      line({
+        transactionId: 'before',
+        type: 'expense',
+        categoryId: 'c1',
+        amountMinor: 300,
+        transactionDate: '2026-07-31',
+      }),
+      line({
+        transactionId: 'after',
+        type: 'expense',
+        categoryId: 'c1',
+        amountMinor: 400,
+        transactionDate: '2026-09-01',
+      }),
+    ];
+    const filtered = filterAnalysisLinesForCategoryPeriod(lines, {
+      flow: 'expense',
+      categoryId: 'c1',
+      startIso: '2026-08-01',
+      endIso: '2026-08-31',
+    });
+    expect(filtered.map((l) => l.transactionId).sort()).toEqual(['end', 'start']);
   });
 
   it('investment flow keeps only investment-flagged expense lines', () => {

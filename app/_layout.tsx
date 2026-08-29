@@ -90,11 +90,8 @@ export default function RootLayout() {
     if (fontError) throw fontError;
   }, [fontError]);
 
-  useEffect(() => {
-    if (fontsLoaded) {
-      SplashScreen.hideAsync();
-    }
-  }, [fontsLoaded]);
+  // Splash stays until PinLockProvider knows PIN on/off (or the read threw).
+  // Hiding here on fonts-only flashes Home before the lock.
 
   useEffect(() => {
     void lockPortrait();

@@ -16,8 +16,8 @@ import {
 
 import { attachmentsZipNoMatchMessage } from './attachmentsZipRestoreCopy';
 import {
-  importAttachmentsZip,
-  planAttachmentsZipImport,
+  importLoadedAttachmentsZip,
+  loadAttachmentsZipFromUri,
   type AttachmentZipMatchRecord,
   type AttachmentsZipImportResult,
 } from './importZip';
@@ -72,21 +72,21 @@ export async function pickAndImportAttachmentsZip(
     byteSize: r.byteSize,
   }));
   const zipUri = picked.assets[0].uri;
-  const plan = await planAttachmentsZipImport(zipUri, existingRecords);
-  if (plan.outcome === 'reject_all') {
+  const loaded = await loadAttachmentsZipFromUri(zipUri, existingRecords);
+  if (loaded.plan.outcome === 'reject_all') {
     throw new Error(
       attachmentsZipNoMatchMessage({
-        zipFileCount: plan.zipFileCount,
+        zipFileCount: loaded.manifest.files.length,
         recordCount: existingRecords.length,
       }),
     );
   }
 
-  const proceed = await options.confirmImport(plan.matchedIds.length);
+  const proceed = await options.confirmImport(loaded.plan.matchedIds.length);
   if (!proceed) return { status: 'cancelled' };
 
   let overwriteCount = 0;
-  for (const id of plan.matchedIds) {
+  for (const id of loaded.plan.matchedIds) {
     if (await attachmentBytesExist(relativeStorageKey(id))) {
       overwriteCount += 1;
     }
@@ -96,6 +96,6 @@ export async function pickAndImportAttachmentsZip(
     if (!ok) return { status: 'cancelled' };
   }
 
-  const result = await importAttachmentsZip(zipUri, existingRecords);
+  const result = await importLoadedAttachmentsZip(loaded, existingRecords);
   return { status: 'imported', ...result };
 }

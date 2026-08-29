@@ -1,3 +1,5 @@
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { z } from 'zod';
 
 import { displayToMinor } from '@/domain/money';
@@ -231,6 +233,22 @@ const baseBank: AccountInput = {
   openingAsOfDate: '2026-07-01',
   icon: '🏦',
 };
+
+describe('deleteAccount cascade SQL', () => {
+  it('deletes Account-wise masters and pauses templates instead of SET NULL into global uniques', () => {
+    const src = fs.readFileSync(
+      path.join(__dirname, '../accounts.ts'),
+      'utf8',
+    );
+    expect(src).toContain('DELETE FROM cashback_rates');
+    expect(src).toContain('DELETE FROM categories');
+    expect(src).toContain('DELETE FROM subcategories');
+    expect(src).toContain('SET is_active = 0');
+    expect(src).not.toContain(
+      'UPDATE categories SET account_id = NULL WHERE account_id',
+    );
+  });
+});
 
 describe('accountInputSchema', () => {
   it('accepts bank opening as integer minor units', () => {

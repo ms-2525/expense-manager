@@ -13,6 +13,7 @@
     },
     "android": {
       "package": "com.expensemanager.app",
+      "allowBackup": false,
       "permissions": [
         "android.permission.READ_SMS",
         "android.permission.RECEIVE_SMS",
@@ -59,7 +60,8 @@
         "expo-image-picker",
         {
           "photosPermission": "Allow Expense Manager to attach receipt photos from your library.",
-          "cameraPermission": "Allow Expense Manager to take receipt photos for transactions."
+          "cameraPermission": "Allow Expense Manager to take receipt photos for transactions.",
+          "microphonePermission": false
         }
       ],
       [
@@ -79,6 +81,7 @@
       ],
       "./plugins/withLockFontScale.js",
       "./plugins/withAndroidDevVariant.js",
+      "./plugins/withAndroidDevicePrivacy.js",
       [
         "expo-screen-orientation",
         {

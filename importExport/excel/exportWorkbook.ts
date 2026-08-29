@@ -57,13 +57,12 @@ function balanceDisplay(
 
 /** Calculated cashback ₹ for export (not stored authority). Blank if none. */
 function cashbackAmountDisplay(tx: Transaction): string | number {
-  if (tx.cashbackPercentBp == null || tx.cashbackPercentBp <= 0 || tx.type === 'transfer') return '';
+  if (tx.cashbackPercentBp == null || tx.type === 'transfer') return '';
   const signed = signedCashbackAmountMinor(
     transactionPrimaryAmountMinor(tx),
     tx.cashbackPercentBp,
     tx.type,
   );
-  if (signed === 0) return '';
   return minorToDisplay(signed);
 }
 

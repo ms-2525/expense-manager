@@ -103,8 +103,9 @@ function planByUniqueFilename(
 /**
  * Zip restore planning: match manifest attachment UUIDs to existing records.
  * IDs compare on the last path segment (`files/{id}` ≡ `{id}`).
- * Zero UUID matches → unique filename+size fallback when hints are provided.
- * Still zero → reject entire import. Partial → apply matched, report skipped.
+ * After UUID matches, unique filename+size runs on the unmatched remainder.
+ * Zero UUID matches → same fallback on the whole zip. Still zero → reject.
+ * Partial → apply matched, report skipped.
  */
 export function planZipRestore(
   manifestAttachmentIds: readonly string[],
@@ -135,6 +136,25 @@ export function planZipRestore(
       return planByUniqueFilename(hints.files, hints.records);
     }
     return { outcome: 'reject_all', reason: 'no_matches' };
+  }
+
+  if (hints?.files && hints.records && skippedIds.length > 0) {
+    const uuidMatched = new Set(matchedIds);
+    const unmatchedFiles = hints.files.filter((file) =>
+      skippedIds.includes(file.attachmentId),
+    );
+    const unmatchedRecords = hints.records.filter(
+      (record) => !uuidMatched.has(record.id),
+    );
+    const fallback = planByUniqueFilename(unmatchedFiles, unmatchedRecords);
+    if (fallback.outcome === 'apply') {
+      return {
+        outcome: 'apply',
+        matchedIds: [...matchedIds, ...fallback.matchedIds],
+        skippedIds: [...fallback.skippedIds],
+        matches: [...matches, ...fallback.matches],
+      };
+    }
   }
 
   return { outcome: 'apply', matchedIds, skippedIds, matches };

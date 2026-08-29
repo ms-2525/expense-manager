@@ -1,6 +1,7 @@
 import {
   buildBackupSummaryFromFile,
   computeCountsFromTables,
+  liveFeatureWipeWarnings,
 } from '../summary';
 import type { FullBackupFileV1 } from '../types';
 
@@ -41,6 +42,24 @@ describe('computeCountsFromTables', () => {
     });
     expect(counts.attachments).toBe(4);
     expect(counts.attachmentsBytes).toBe(3840);
+    expect(counts.budgets).toBe(0);
+    expect(counts.billTrackers).toBe(0);
+    expect(counts.accountNotes).toBe(0);
+    expect(counts.smsFingerprints).toBe(0);
+  });
+
+  it('counts budgets, trackers, notes, and SMS fingerprints from tables', () => {
+    const counts = computeCountsFromTables({
+      budgets: [{ id: 'b1' }, { id: 'b2' }],
+      bill_trackers: [{ id: 't1' }],
+      bill_tracker_cycles: [{ id: 'c1' }, { id: 'c2' }],
+      account_notes: [{ id: 'n1' }],
+      sms_fingerprint_state: [{ fingerprint: 'a' }, { fingerprint: 'b' }],
+    });
+    expect(counts.budgets).toBe(2);
+    expect(counts.billTrackers).toBe(1);
+    expect(counts.accountNotes).toBe(1);
+    expect(counts.smsFingerprints).toBe(2);
   });
 });
 
@@ -65,6 +84,10 @@ describe('buildBackupSummaryFromFile', () => {
         transactions: { income: 0, expense: 0, transfer: 0, total: 0 },
         attachments: 0,
         attachmentsBytes: 0,
+        budgets: 0,
+        billTrackers: 0,
+        accountNotes: 0,
+        smsFingerprints: 0,
       },
       tables: {
         accounts: [{ id: 'a1' }],
@@ -77,6 +100,39 @@ describe('buildBackupSummaryFromFile', () => {
     expect(summary.transactions.expense).toBe(1);
     expect(summary.attachments).toBe(1);
     expect(summary.attachmentsBytes).toBe(500);
+  });
+});
+
+describe('liveFeatureWipeWarnings', () => {
+  const empty = {
+    budgets: 0,
+    billTrackers: 0,
+    accountNotes: 0,
+    smsFingerprints: 0,
+  };
+
+  it('warns when the file has none and the live DB has rows', () => {
+    const warnings = liveFeatureWipeWarnings(empty, {
+      budgets: 2,
+      billTrackers: 1,
+      accountNotes: 0,
+      smsFingerprints: 3,
+    });
+    expect(warnings).toHaveLength(3);
+    expect(warnings[0]).toMatch(/no budgets/i);
+    expect(warnings[1]).toMatch(/no bill trackers/i);
+    expect(warnings[2]).toMatch(/no SMS memory/i);
+  });
+
+  it('is silent when the file has the feature or live is empty', () => {
+    expect(
+      liveFeatureWipeWarnings(
+        { budgets: 1, billTrackers: 0, accountNotes: 0, smsFingerprints: 0 },
+        { budgets: 4, billTrackers: 0, accountNotes: 0, smsFingerprints: 0 },
+      ),
+    ).toEqual([]);
+    expect(liveFeatureWipeWarnings(empty, empty)).toEqual([]);
+    expect(liveFeatureWipeWarnings(empty, null)).toEqual([]);
   });
 });
 

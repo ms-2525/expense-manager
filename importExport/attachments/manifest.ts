@@ -5,6 +5,8 @@
 
 import { z } from 'zod';
 
+import { isSafeAttachmentId } from '@/domain/attachments';
+
 export const attachmentsZipFileEntrySchema = z.object({
   attachmentId: z.string().min(1),
   originalFilename: z.string().min(1),
@@ -28,7 +30,11 @@ export type AttachmentsZipManifestV1 = z.infer<
 
 /** Path inside the zip for attachment bytes (`files/{attachmentId}`). */
 export function zipRelativePathForAttachment(attachmentId: string): string {
-  return `files/${attachmentId}`;
+  const id = attachmentId.trim();
+  if (!isSafeAttachmentId(id)) {
+    throw new Error('Invalid attachment id.');
+  }
+  return `files/${id}`;
 }
 
 export function parseAttachmentsZipManifest(

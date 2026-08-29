@@ -28,6 +28,7 @@ import {
   listTransactionsForAccount,
   loadTagIdsForMany,
 } from './transactionCrud';
+import { displayAmountForAccount } from './transactionLedger';
 import {
   mapRow,
   TX_ORDER_RECENT,
@@ -220,11 +221,23 @@ export async function listGlobalDayTotalsForIsoDates(
     ...dates,
   );
   const transactions = rows.map((row) => mapRow(row, []));
+  const catIds = [
+    ...new Set(
+      transactions
+        .map((tx) => tx.categoryId)
+        .filter((id): id is string => Boolean(id)),
+    ),
+  ];
+  const catMap = await loadCategoryNameIconMap(db, userId, catIds);
   return globalListDayTotalsFromSignedRows(
     transactions.map((tx) => ({
       transactionDate: tx.transactionDate,
       type: tx.type,
       amountMinor: globalListSignedAmountMinor(tx),
+      categoryIsInvestment:
+        tx.type === 'expense' &&
+        tx.categoryId != null &&
+        catMap.get(tx.categoryId)?.isInvestment === true,
     })),
   );
 }
@@ -244,11 +257,15 @@ export async function listTransactionsForSearch(
   if (accountId) {
     const accountTxs = await listTransactionsForAccount(db, userId, accountId);
     // listTransactionsForAccount is chronological; search UI expects newest first.
-    return enrichTransactionsAsGlobalRecent(
+    const rows = await enrichTransactionsAsGlobalRecent(
       db,
       userId,
       [...accountTxs].reverse(),
     );
+    return rows.map((row) => ({
+      ...row,
+      amountMinor: displayAmountForAccount(row, accountId),
+    }));
   }
 
   const raw = await db.getAllAsync<TxRow>(

@@ -527,7 +527,7 @@ export default function SettingsAccountsScreen() {
                     pointerEvents="none"
                     collapsable={false}
                   >
-                    <Ionicons name="menu" size={20} color={colors.textMuted} />
+                    <Ionicons name="menu" size={iconSize.tab} color={colors.textMuted} />
                   </View>
                 </Sortable.Handle>
               ) : (
@@ -538,7 +538,7 @@ export default function SettingsAccountsScreen() {
                 >
                   <Ionicons
                     name="menu"
-                    size={20}
+                    size={iconSize.tab}
                     color={colors.slateA45}
                   />
                 </View>

@@ -25,6 +25,8 @@ export type WarningDetail = {
   label: string;
   /** Quantified value, e.g. "12" or "None" */
   value: string;
+  /** Optional value colour (SMS Granted / Missing). Default `textPrimary`. */
+  valueColor?: string;
 };
 
 type WarningDialogBase = {
@@ -75,6 +77,64 @@ export type WarningDialogProps =
   | WarningConfirmDialogProps
   | WarningNoticeDialogProps;
 
+export type WarningDialogBodyProps = {
+  title: string;
+  message?: string;
+  children?: ReactNode;
+  details?: readonly WarningDetail[];
+  footnote?: ReactNode;
+};
+
+/**
+ * Title / message / details / footnote — dialog-family chrome (pad 16/16/14).
+ * SMS Helper permissions + capture dialogs reuse this instead of copying styles.
+ */
+export function WarningDialogBody({
+  title,
+  message,
+  children,
+  details,
+  footnote,
+}: WarningDialogBodyProps) {
+  return (
+    <View style={warningDialogStyles.alertBody} accessibilityRole="alert">
+      <Text style={warningDialogStyles.title}>{title}</Text>
+      {message ? (
+        <Text style={warningDialogStyles.message}>{message}</Text>
+      ) : null}
+      {children}
+
+      {details && details.length > 0 ? (
+        <View style={warningDialogStyles.detailsBox}>
+          {details.map((row, index) => (
+            <View
+              key={`${row.label}-${index}`}
+              style={[
+                warningDialogStyles.detailRow,
+                index === details.length - 1 && warningDialogStyles.detailRowLast,
+              ]}
+            >
+              <Text style={warningDialogStyles.detailLabel}>{row.label}</Text>
+              <Text
+                style={[
+                  warningDialogStyles.detailValue,
+                  row.valueColor ? { color: row.valueColor } : null,
+                ]}
+              >
+                {row.value}
+              </Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
+
+      {footnote != null ? (
+        <Text style={warningDialogStyles.footnote}>{footnote}</Text>
+      ) : null}
+    </View>
+  );
+}
+
 /**
  * Shared warning / notice popup for masters CRUD, form validation, and
  * destructive paths. Prefer this over system `Alert.alert` for app chrome.
@@ -110,17 +170,21 @@ export function WarningDialog(props: WarningDialogProps) {
     !isNotice && props.confirmDestructive === true,
   );
 
-  // Sticky under scroll (same as MasterEditorModal) — CTAs inside ScrollView
+  // Sticky under scroll (same as overlay editors) — CTAs inside ScrollView
   // lose hit-testing to the full-screen backdrop dismiss layer on Android Fabric.
   const actionRow = (
-    <View style={styles.actions} collapsable={false} pointerEvents="auto">
+    <View
+      style={warningDialogStyles.actions}
+      collapsable={false}
+      pointerEvents="auto"
+    >
       {isNotice ? (
         <Button
           label={dismissLabel}
           variant={DIALOG_DISMISS_VARIANT}
           onPress={onCancel}
           disabled={loading}
-          style={styles.actionBtn}
+          style={warningDialogStyles.actionBtn}
         />
       ) : (
         <>
@@ -129,7 +193,7 @@ export function WarningDialog(props: WarningDialogProps) {
             variant={DIALOG_DISMISS_VARIANT}
             onPress={onCancel}
             disabled={loading}
-            style={styles.actionBtn}
+            style={warningDialogStyles.actionBtn}
           />
           <Button
             label={props.confirmLabel ?? 'Continue'}
@@ -137,7 +201,7 @@ export function WarningDialog(props: WarningDialogProps) {
             onPress={pressExclusive(confirmLockRef.current, props.onConfirm)}
             loading={loading}
             disabled={loading}
-            style={styles.actionBtn}
+            style={warningDialogStyles.actionBtn}
           />
         </>
       )}
@@ -151,40 +215,22 @@ export function WarningDialog(props: WarningDialogProps) {
       dismissOnBackdrop={!loading}
       motionVariant="dialog"
       cardStyle={[{ borderColor: accent }, style]}
-      bodyStyle={styles.body}
+      bodyStyle={warningDialogStyles.body}
       footer={actionRow}
     >
-      <View style={styles.alertBody} accessibilityRole="alert">
-        <Text style={styles.title}>{title}</Text>
-        {message ? <Text style={styles.message}>{message}</Text> : null}
+      <WarningDialogBody
+        title={title}
+        message={message}
+        details={details}
+        footnote={footnote}
+      >
         {children}
-
-        {details && details.length > 0 ? (
-          <View style={styles.detailsBox}>
-            {details.map((row, index) => (
-              <View
-                key={`${row.label}-${index}`}
-                style={[
-                  styles.detailRow,
-                  index === details.length - 1 && styles.detailRowLast,
-                ]}
-              >
-                <Text style={styles.detailLabel}>{row.label}</Text>
-                <Text style={styles.detailValue}>{row.value}</Text>
-              </View>
-            ))}
-          </View>
-        ) : null}
-
-        {footnote != null ? (
-          <Text style={styles.footnote}>{footnote}</Text>
-        ) : null}
-      </View>
+      </WarningDialogBody>
     </CenteredOverlay>
   );
 }
 
-const styles = StyleSheet.create({
+export const warningDialogStyles = StyleSheet.create({
   body: {
     paddingHorizontal: space[16],
     paddingTop: space[16],

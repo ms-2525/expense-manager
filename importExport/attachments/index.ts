@@ -18,6 +18,8 @@ export {
 } from './exportZip';
 export {
   importAttachmentsZip,
+  importLoadedAttachmentsZip,
+  loadAttachmentsZipFromUri,
   planAttachmentsZipFromBase64,
   planAttachmentsZipImport,
   type AttachmentZipMatchRecord,

@@ -38,8 +38,9 @@ import {
   fieldStyles,
   fieldValueTypography,
 } from '@/ui/components/fieldStyles';
+import { useFocusBelowInputScrollExtra } from '@/ui/components/KeyboardAwareScroll';
 import { useRemarkSuggestions } from '@/ui/hooks/useRemarkSuggestions';
-import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
+import { colors, fonts, fontSize, iconSize, radii, space } from '@/ui/theme/tokens';
 
 /** One line of Manrope input text — matches field value density. */
 const LINE_HEIGHT = 22;
@@ -93,14 +94,33 @@ export function RemarksField({
 
   const [listHidden, setListHidden] = useState(false);
   const [contentHeight, setContentHeight] = useState(MIN_CONTENT_HEIGHT);
+  const [focused, setFocused] = useState(false);
+  const [dropdownHeight, setDropdownHeight] = useState(0);
   const blurCloseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inputRef = useRef<TextInput>(null);
+  const setFocusBelowInputExtra = useFocusBelowInputScrollExtra();
 
   const suggestions = suggestionsEnabled
     ? filterNoteSuggestions(value, pastNotes, 1)
     : [];
   const showList = suggestions.length > 0 && !listHidden;
   const atMax = contentHeight >= maxContentHeight - 0.5;
+
+  // Keep suggestion list above the soft keyboard (KeyboardAwareScroll offset).
+  useEffect(() => {
+    const extra =
+      focused && showList && dropdownHeight > 0
+        ? dropdownHeight + space[6]
+        : 0;
+    setFocusBelowInputExtra(extra);
+  }, [dropdownHeight, focused, setFocusBelowInputExtra, showList]);
+
+  useEffect(
+    () => () => {
+      setFocusBelowInputExtra(0);
+    },
+    [setFocusBelowInputExtra],
+  );
 
   // Empty value collapses back to one line.
   useEffect(() => {
@@ -109,9 +129,8 @@ export function RemarksField({
     }
   }, [value]);
 
-  const onContentSizeChange = useCallback(
-    (e: NativeSyntheticEvent<TextInputContentSizeChangeEventData>) => {
-      const next = e.nativeEvent.contentSize.height;
+  const applyContentHeight = useCallback(
+    (next: number) => {
       if (!Number.isFinite(next) || next <= 0) return;
       const clamped = Math.min(
         maxContentHeight,
@@ -120,6 +139,13 @@ export function RemarksField({
       setContentHeight((prev) => (prev === clamped ? prev : clamped));
     },
     [maxContentHeight],
+  );
+
+  const onContentSizeChange = useCallback(
+    (e: NativeSyntheticEvent<TextInputContentSizeChangeEventData>) => {
+      applyContentHeight(e.nativeEvent.contentSize.height);
+    },
+    [applyContentHeight],
   );
 
   function clearBlurTimer() {
@@ -142,6 +168,8 @@ export function RemarksField({
 
   function handleBlur() {
     clearBlurTimer();
+    setFocused(false);
+    setDropdownHeight(0);
     blurCloseTimer.current = setTimeout(() => {
       setListHidden(true);
       blurCloseTimer.current = null;
@@ -150,6 +178,7 @@ export function RemarksField({
 
   function handleFocus() {
     clearBlurTimer();
+    setFocused(true);
     if (suggestions.length > 0) setListHidden(false);
   }
 
@@ -181,25 +210,40 @@ export function RemarksField({
             // Detail uses editable={false} — keep full value color (no grey shell).
           ]}
         >
-          <TextInput
-            ref={inputRef}
-            value={value}
-            onChangeText={handleChange}
-            onBlur={handleBlur}
-            onFocus={handleFocus}
-            onContentSizeChange={onContentSizeChange}
-            placeholder={placeholder}
-            placeholderTextColor={colors.textMuted}
-            editable={editable}
-            multiline
-            scrollEnabled={atMax}
-            // Android: omit fixed numberOfLines so height is driven by style.
-            style={[
-              styles.input,
-              { height: contentHeight },
-              style,
-            ]}
-          />
+          <View style={styles.inputSlot}>
+            <TextInput
+              ref={inputRef}
+              value={value}
+              onChangeText={handleChange}
+              onBlur={handleBlur}
+              onFocus={handleFocus}
+              onContentSizeChange={onContentSizeChange}
+              placeholder={placeholder}
+              placeholderTextColor={colors.textMuted}
+              editable={editable}
+              multiline
+              scrollEnabled={atMax}
+              // Android: omit fixed numberOfLines so height is driven by style.
+              style={[
+                styles.input,
+                { height: contentHeight },
+                style,
+              ]}
+            />
+            {/*
+              Mirror the value at the input width so pre-filled / read-only remarks
+              grow before the first keystroke (onContentSizeChange can lag on load).
+            */}
+            <Text
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+              pointerEvents="none"
+              style={[styles.input, styles.measureLayer]}
+              onLayout={(e) => applyContentHeight(e.nativeEvent.layout.height)}
+            >
+              {value.length > 0 ? value : ' '}
+            </Text>
+          </View>
           {showList ? (
             <AppPressable
               accessibilityRole="button"
@@ -210,14 +254,20 @@ export function RemarksField({
             >
               <Ionicons
                 name="checkmark-circle"
-                size={26}
+                size={iconSize.calculatorKey}
                 color={colors.moneyPositive}
               />
             </AppPressable>
           ) : null}
         </AppPressable>
         {showList ? (
-          <View style={styles.dropdown}>
+          <View
+            style={styles.dropdown}
+            onLayout={(e) => {
+              const h = e.nativeEvent.layout.height;
+              setDropdownHeight((prev) => (prev === h ? prev : h));
+            }}
+          >
             {suggestions.map((s) => (
               <AppPressable
                 key={s}
@@ -254,10 +304,15 @@ const styles = StyleSheet.create({
     height: undefined,
     maxHeight: undefined,
   },
-  input: {
+  inputSlot: {
     flex: 1,
     minWidth: 0,
-    width: '100%',
+    position: 'relative',
+  },
+  input: {
+    flexGrow: 1,
+    flexShrink: 1,
+    minWidth: 0,
     padding: 0,
     margin: 0,
     textAlignVertical: 'top',
@@ -265,6 +320,15 @@ const styles = StyleSheet.create({
     /** Same value chrome as Select/TextField (weight, size, color, letterSpacing). */
     ...fieldValueTypography,
     lineHeight: LINE_HEIGHT,
+  },
+  measureLayer: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    opacity: 0,
+    height: undefined,
+    maxHeight: undefined,
   },
   tickBtn: {
     marginLeft: space[8],

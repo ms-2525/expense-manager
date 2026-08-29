@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WM$G — Test Suite Audit &amp; Implementation Plan</title>
+<style>
+  :root {
+    --bg: #000814;
+    --elevated: #041028;
+    --surface: #0a1f3d;
+    --surface-alt: #081b36;
+    --highlight: #0f2a52;
+    --stroke: rgba(255, 255, 255, 0.07);
+    --stroke-strong: rgba(255, 255, 255, 0.12);
+    --text: #f0f4fa;
+    --soft: #c5d0e0;
+    --muted: #7f8ba4;
+    --secondary: #6d82a0;
+    --primary: #1d4ed8;
+    --ink: #6bb6ff;
+    --green: #3dde7a;
+    --red: #ff7a8a;
+    --amber: #f68002;
+    --purple: #c084fc;
+    --radius: 18px;
+    --mono: Consolas, "SF Mono", ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI", system-ui, sans-serif;
+    line-height: 1.5;
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 28px 20px 72px; }
+  header.hero {
+    background: linear-gradient(180deg, var(--elevated), var(--surface));
+    border: 1px solid var(--stroke-strong);
+    border-radius: var(--radius);
+    padding: 28px 32px;
+    margin-bottom: 22px;
+  }
+  .eyebrow { color: var(--muted); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; }
+  h1 { font-size: 28px; margin: 6px 0 8px; font-weight: 700; }
+  .lede { color: var(--soft); max-width: 68ch; margin: 0 0 18px; }
+  .meta { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    border: 1px solid var(--stroke-strong);
+    background: rgba(255,255,255,0.04);
+    color: var(--soft);
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 12px;
+  }
+  .pill b { color: var(--text); font-weight: 650; }
+  .kpis {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 10px;
+    margin-top: 18px;
+  }
+  .kpi {
+    background: var(--surface-alt);
+    border: 1px solid var(--stroke);
+    border-radius: 14px;
+    padding: 14px 16px;
+  }
+  .kpi .n { font-size: 26px; font-weight: 700; letter-spacing: -0.03em; }
+  .kpi .l { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .n.green { color: var(--green); }
+  .n.amber { color: var(--amber); }
+  .n.red { color: var(--red); }
+  .n.ink { color: var(--ink); }
+  nav.toc {
+    background: var(--surface);
+    border: 1px solid var(--stroke-strong);
+    border-radius: var(--radius);
+    padding: 18px 22px;
+    margin-bottom: 22px;
+  }
+  nav.toc h2 { margin: 0 0 10px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--secondary); }
+  nav.toc ol { margin: 0; padding-left: 20px; columns: 2; gap: 24px; }
+  nav.toc a { color: var(--ink); text-decoration: none; }
+  nav.toc a:hover { text-decoration: underline; }
+  section.card {
+    background: var(--surface);
+    border: 1px solid var(--stroke-strong);
+    border-radius: var(--radius);
+    padding: 24px 28px;
+    margin-bottom: 16px;
+  }
+  h2 {
+    font-size: 20px;
+    margin: 0 0 12px;
+  }
+  h3 { font-size: 15px; margin: 22px 0 8px; color: var(--soft); }
+  p, li { color: var(--soft); }
+  strong { color: var(--text); }
+  code {
+    font-family: var(--mono);
+    font-size: 12px;
+    background: rgba(255,255,255,0.06);
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    margin: 10px 0 4px;
+  }
+  th, td {
+    text-align: left;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--stroke);
+    vertical-align: top;
+  }
+  th { color: var(--secondary); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 650; }
+  td { color: var(--soft); }
+  .badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    border-radius: 999px;
+    padding: 2px 8px;
+    border: 1px solid transparent;
+    white-space: nowrap;
+  }
+  .ok { color: #6bcf8e; background: rgba(26,120,70,.22); border-color: rgba(61,180,110,.38); }
+  .partial { color: #f0c14a; background: rgba(160,120,30,.22); border-color: rgba(200,160,50,.36); }
+  .gap { color: #e88996; background: rgba(160,50,65,.26); border-color: rgba(220,100,115,.36); }
+  .p0 { color: #ff7a8a; }
+  .p1 { color: #f68002; }
+  .p2 { color: var(--ink); }
+  .callout {
+    border-left: 3px solid var(--ink);
+    background: rgba(107, 182, 255, 0.08);
+    padding: 10px 14px;
+    border-radius: 0 10px 10px 0;
+    color: var(--soft);
+    font-size: 14px;
+  }
+  .callout.warn { border-left-color: var(--amber); background: rgba(246, 128, 2, 0.1); }
+  .callout.danger { border-left-color: var(--red); background: rgba(255, 122, 138, 0.08); }
+  .plan {
+    display: grid;
+    gap: 12px;
+  }
+  .phase {
+    background: var(--surface-alt);
+    border: 1px solid var(--stroke);
+    border-radius: 14px;
+    padding: 16px 18px;
+  }
+  .phase h3 { margin: 0 0 6px; }
+  .phase .when { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+  ol.steps { margin: 6px 0 0; padding-left: 20px; }
+  ol.steps li { margin: 4px 0; }
+  footer {
+    color: var(--muted);
+    font-size: 12px;
+    margin-top: 24px;
+    text-align: center;
+  }
+  .prompt-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 16px 0 8px;
+  }
+  .prompt-head h3 { margin: 0; }
+  button.copy {
+    flex: none;
+    cursor: pointer;
+    border: 1px solid rgba(107,182,255,.45);
+    background: rgba(29,78,216,.28);
+    color: var(--ink);
+    border-radius: 999px;
+    padding: 5px 12px;
+    font-size: 12px;
+    font-weight: 650;
+  }
+  button.copy:hover { background: rgba(29,78,216,.45); }
+  button.copy.copied { color: var(--green); border-color: rgba(61,180,110,.5); }
+  pre.prompt {
+    margin: 0 0 14px;
+    padding: 14px 16px;
+    background: #00050d;
+    border: 1px solid var(--stroke-strong);
+    border-radius: 12px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    overflow-x: auto;
+  }
+  @media (max-width: 720px) {
+    nav.toc ol { columns: 1; }
+    header.hero, section.card { padding: 18px; }
+  }
+  @media print {
+    body { background: #fff; color: #111; }
+    .card, .hero, .toc, .phase, .kpi { background: #fff; border-color: #ddd; color: #111; }
+    p, li, td { color: #222; }
+    a { color: #1d4ed8; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <div class="eyebrow">Where'd my money go (WM$G) · Test quality</div>
+    <h1>Test-suite audit &amp; implementation plan</h1>
+    <p class="lede">
+      A large test count is not the same as comprehensive coverage.
+      This report answers what the existing suite actually proves, what was
+      strengthened on 29 Aug 2026, and the remaining work that would still
+      let a future change silently break money, dates, backup, or delete.
+    </p>
+    <div class="meta">
+      <span class="pill">Date <b>29 Aug 2026</b></span>
+      <span class="pill">Stack <b>Expo / Jest / in-memory SQL mocks</b></span>
+      <span class="pill">Scope <b>Entire application</b></span>
+      <span class="pill">Production bugs found <b>0 confirmed</b></span>
+    </div>
+    <div class="kpis">
+      <div class="kpi"><div class="n ink">2,423</div><div class="l">Tests before this audit</div></div>
+      <div class="kpi"><div class="n green">+59</div><div class="l">Tests added (Phase 0–3)</div></div>
+      <div class="kpi"><div class="n">2,525</div><div class="l">Full suite green (Phase 3 +9)</div></div>
+      <div class="kpi"><div class="n green">0</div><div class="l">Open plan findings (gates declined)</div></div>
+    </div>
+  </header>
+
+  <nav class="toc">
+    <h2>Contents</h2>
+    <ol>
+      <li><a href="#how-to">How to run a phase after compact</a></li>
+      <li><a href="#verdict">Executive verdict</a></li>
+      <li><a href="#method">How the audit was done</a></li>
+      <li><a href="#what-proves">What the suite actually proves</a></li>
+      <li><a href="#false-confidence">False-confidence traps</a></li>
+      <li><a href="#matrix">Feature coverage matrix</a></li>
+      <li><a href="#phase0">Work already completed</a></li>
+      <li><a href="#findings">Open findings</a></li>
+      <li><a href="#plan">Implementation plan</a></li>
+      <li><a href="#prompts">Copy-paste phase prompts</a></li>
+      <li><a href="#verify">Verification already run</a></li>
+      <li><a href="#do-not">What not to do</a></li>
+    </ol>
+  </nav>
+
+  <section class="card" id="how-to">
+    <h2>0. How to run a phase after compacting chat</h2>
+    <p>
+      Compact (or start a new chat) after every phase. This HTML file is the
+      hand-off — the next session must not need the previous transcript.
+    </p>
+    <ol class="steps">
+      <li>Open this file. Check the status table in <a href="#plan">§8</a>. The first phase that is not <span class="badge ok">Done</span> is next. If every phase is Done, stop — do not reopen declined gates (F4, E2E, Trf volume, squash migrations).</li>
+      <li>In the new chat, paste <strong>Prompt A</strong> (below) and send it. That is enough.</li>
+      <li>If you prefer a named phase, paste Prompt 1, 2, or 3 instead.</li>
+      <li>When the agent finishes, it must mark that phase <span class="badge ok">Done</span> in this HTML (status, date, test count) before you compact again.</li>
+    </ol>
+    <div class="callout">
+      After compact, you only need to say <strong>“implement next phase”</strong>
+      if you also pasted Prompt A in that chat (or attach this HTML). A bare
+      “next phase” with no file context is not enough.
+    </div>
+
+    <div class="prompt-head">
+      <h3>Prompt A — use this after every compact</h3>
+      <button type="button" class="copy" data-copy="prompt-next">Copy</button>
+    </div>
+    <pre class="prompt" id="prompt-next">Implement the next unfinished phase of the WM$G test-suite plan.
+
+Mandatory:
+1. Follow the clean-maintainable-code skill before any edits.
+2. Read AI_LEDGER.md.
+3. Read docs/TEST-SUITE-AUDIT-AND-PLAN.html — that file is the source of truth for status, findings, gold-standard tests, and what not to do.
+4. Implement only the first phase whose status is not Done. Phases 0–3 are Done. Do not redo tests. Owner declined F4 real SQLite, F9 device E2E, and changing account Trf volume. Keep runMigrations — do not squash schema because the app is “not live”.
+5. Do not start a later phase in the same change set.
+6. Do not add Detox, Maestro, fast-check, better-sqlite3, or node:sqlite unless I have explicitly approved that infra in this chat.
+7. Do not change production behaviour to make tests pass. If a test exposes a real bug, add a regression test and fix it. If the product rule is ambiguous (especially money sign or transfer volume), ask me — do not invent.
+8. Reuse existing Jest + in-memory SQL mock patterns (createMemoryDb / createTableStore). Copy gold tests listed in the HTML / AI_LEDGER Project Rules §1.
+9. Output the clean-maintainable-code Before Checklist, then implement.
+10. Verify with targeted Jest on new/changed files, then the full suite, then tsc --noEmit. On Windows PowerShell, run node.exe node_modules/jest/bin/jest.js and node.exe node_modules/typescript/bin/tsc --noEmit (npm.ps1 may be blocked).
+11. When the phase is actually verified, update docs/TEST-SUITE-AUDIT-AND-PLAN.html: mark that phase Done with date and test counts; do not claim Done without the commands having been run.
+
+Then stop and summarise so I can compact the chat.</pre>
+  </section>
+
+  <section class="card" id="verdict">
+    <h2>1. Executive verdict</h2>
+    <p>
+      The application already had a <strong>mature domain test suite</strong>:
+      money in integer paise, FY quarters, search filters, budget projection,
+      SMS parse, Excel cell validation, and backup spot-checks. That is why
+      ~2,400 tests existed before this work.
+    </p>
+    <p>
+      The suite was <strong>not</strong> a complete regression safety net.
+      Most storage tests talk to a JavaScript fake that pattern-matches SQL
+      strings. Migrations were inventory-only. Edit/delete did not re-assert
+      balances. Analysis month/week/year windows often asserted “4 periods”
+      against the live clock. Excel export did not round-trip into import.
+      Recurring templates were missing from backup round-trip.
+    </p>
+    <div class="callout">
+      <strong>Aim:</strong> if a future AI agent changes this app, the suite
+      should detect a broken calculation, date edge, data flow, or user journey
+      — not merely that a class still instantiates.
+    </div>
+    <p>
+      Phases 0–3 of the plan are <strong>done</strong>. Owner decisions 29 Aug 2026:
+      F4 real SQLite <strong>declined</strong>; F9 Maestro/Detox <strong>declined</strong>;
+      F10 account Trf volume locked as <code>abs(net)</code>; historical
+      <code>runMigrations</code> <strong>kept</strong> (device DB is a real ledger).
+    </p>
+  </section>
+
+  <section class="card" id="method">
+    <h2>2. How the audit was done</h2>
+    <ul>
+      <li>Read <code>AI_LEDGER.md</code>, architecture layers, schema v30, Jest config.</li>
+      <li>Inventoried <code>**/__tests__/**/*.(test|spec).(ts|tsx)</code> across domain, storage, importExport, UI, features.</li>
+      <li>Read gold-standard tests and weak tests, not filenames only.</li>
+      <li>Mapped features → business rules → existing tests → gaps.</li>
+      <li>Did <strong>not</strong> add Detox, Maestro, or <code>better-sqlite3</code> (new infrastructure).</li>
+      <li>Did <strong>not</strong> delete overlapping tests that still protect a layer.</li>
+    </ul>
+    <h3>Testing levels that exist today</h3>
+    <table>
+      <thead>
+        <tr><th>Level</th><th>Status</th><th>What it is</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Unit (domain)</td>
+          <td><span class="badge ok">Strong</span></td>
+          <td>Pure money, dates, search, SMS parse, budget project, credit-card engine.</td>
+        </tr>
+        <tr>
+          <td>Storage “integration”</td>
+          <td><span class="badge partial">Mock only</span></td>
+          <td><code>createMemoryDb</code> / <code>createTableStore</code> interpret SQL with <code>includes()</code>. Not SQLite.</td>
+        </tr>
+        <tr>
+          <td>UI</td>
+          <td><span class="badge partial">Chrome / copy</span></td>
+          <td>Paint gates, copy, locks, some <code>react-test-renderer</code>. Not phone flows.</td>
+        </tr>
+        <tr>
+          <td>Device E2E</td>
+          <td><span class="badge gap">None</span></td>
+          <td>No Detox / Maestro / Playwright.</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card" id="what-proves">
+    <h2>3. What the suite actually proves</h2>
+    <table>
+      <thead>
+        <tr><th>Area</th><th>Already strong before audit</th><th>Gold-standard file</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Minor units / rounding</td>
+          <td>10.50 → 1050 paise; reject 3 dp; no floats in ledger</td>
+          <td><code>domain/money/__tests__/minorUnits.test.ts</code></td>
+        </tr>
+        <tr>
+          <td>Running balance</td>
+          <td>Known chain; refunds; transfers; card same signs in domain</td>
+          <td><code>runningBalance.test.ts</code></td>
+        </tr>
+        <tr>
+          <td>FY / Analysis quarter</td>
+          <td>April Q2 = 1 Jul–30 Sep (locked)</td>
+          <td><code>fyChunk.test.ts</code>, <code>periodsQuarter.test.ts</code></td>
+        </tr>
+        <tr>
+          <td>Search / filters</td>
+          <td>Tokens, date/amount, hide archived, subcategory narrows only its parent</td>
+          <td><code>transactionSearch.test.ts</code></td>
+        </tr>
+        <tr>
+          <td>Budget remaining / %</td>
+          <td>Leftover fill, 75/90 tones, income 90% close</td>
+          <td><code>features/budget/__tests__/project.test.ts</code></td>
+        </tr>
+        <tr>
+          <td>Credit cards</td>
+          <td>FIFO/CF user-example numbers</td>
+          <td><code>creditCardStatus/__tests__/userExample.test.ts</code></td>
+        </tr>
+        <tr>
+          <td>Excel import</td>
+          <td>Cells, unknown category fails the file, 0% vs blank</td>
+          <td><code>validateImport.test.ts</code></td>
+        </tr>
+        <tr>
+          <td>Backup restore</td>
+          <td>Spot-check records; refuse orphans; PIN stripped</td>
+          <td><code>fullBackup/__tests__/roundTrip.test.ts</code></td>
+        </tr>
+        <tr>
+          <td>SMS</td>
+          <td>Parse, fingerprint, amount window, inbox search</td>
+          <td><code>domain/sms/__tests__/</code></td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card" id="false-confidence">
+    <h2>4. False-confidence traps</h2>
+    <div class="callout warn">
+      These tests can stay green while the product is wrong. That was the core
+      finding of the audit — not “too few files”.
+    </div>
+    <ol>
+      <li><strong>SQL mocks that parse strings.</strong> If production SQL and the mock both misunderstand the same <code>includes('FROM transactions')</code> branch, the test never fails. Foreign keys, CHECK, UNIQUE, and CASCADE are unproven.</li>
+      <li><strong>Schema inventory ≠ migration.</strong> <code>schema.test.ts</code> asserts CREATE text and <code>SCHEMA_VERSION === 30</code>. It does not open a v18 database and upgrade it.</li>
+      <li><strong>Update amount, never re-ledger.</strong> Storage used to persist <code>300 → 400</code> without asserting Home/ledger totals.</li>
+      <li><strong>Analysis window length only.</strong> Four periods can still be the wrong four months if the clock is “now”.</li>
+      <li><strong>Excel “file exists” vs contents.</strong> Export already checked cells; export → import compare was missing.</li>
+      <li><strong>Backup without recurring.</strong> Fixtures used <code>recurring_templates: []</code>.</li>
+      <li><strong>UI tests that prove a screen paints.</strong> They do not prove Save, Cancel, or dashboard totals on a device.</li>
+    </ol>
+  </section>
+
+  <section class="card" id="matrix">
+    <h2>5. Feature coverage matrix</h2>
+    <p>Status after Phase 3 closed. F4 / E2E declined; F10 product locked as abs(net); migrations kept.</p>
+    <table>
+      <thead>
+        <tr><th>Feature</th><th>Now</th><th>Still open</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Home / dashboard totals</td><td><span class="badge partial">Partial</span></td><td>Archived pots on Home SQL; paint after write</td></tr>
+        <tr><td>Expense / income / transfer math</td><td><span class="badge ok">Strong</span></td><td>Account Trf volume = abs(net) (F10 product). Portfolio stays unique-txn volume.</td></tr>
+        <tr><td>Edit / delete → balances</td><td><span class="badge ok">Locked</span></td><td>—</td></tr>
+        <tr><td>Inclusive date filters</td><td><span class="badge ok">Locked</span></td><td>DST: isoToLocalDate is local noon (F9)</td></tr>
+        <tr><td>Search + filter combinations</td><td><span class="badge ok">Strong</span></td><td>SQL LIKE vs in-memory tokens</td></tr>
+        <tr><td>Analysis last-N windows</td><td><span class="badge ok">ISO locked</span></td><td>Line mapping locked in Phase 1</td></tr>
+        <tr><td>Budgets remaining / %</td><td><span class="badge ok">Strong</span></td><td>Storage leftover grain; Save overlap inside write</td></tr>
+        <tr><td>Accounts archive</td><td><span class="badge ok">Locked</span></td><td>Mock still not real SQLite CASCADE</td></tr>
+        <tr><td>Recurring catch-up</td><td><span class="badge ok">Storage locked</span></td><td>—</td></tr>
+        <tr><td>Credit-card ledger vs Cards hub</td><td><span class="badge ok">Sign locked</span></td><td>Same fixture; debt-negative cash-flow (F5)</td></tr>
+        <tr><td>Backup / restore</td><td><span class="badge partial">Better</span></td><td>Full-table equal; FK pragma; bytes+zip together</td></tr>
+        <tr><td>Excel export → import</td><td><span class="badge ok">Cell round-trip</span></td><td>Masters commit success path</td></tr>
+        <tr><td>Attachments Device A → B</td><td><span class="badge ok">Locked</span></td><td>Zip rematch after remap (F8). Missing member ≠ clean success</td></tr>
+        <tr><td>Schema migrations</td><td><span class="badge ok">Rewrites locked</span></td><td>v4 codes, v5 sort, v6 icons, v10 scope, v19, v30. CREATE-only v12/v13/v16 inventory-only. Do not squash <code>runMigrations</code>. F4 real SQLite declined.</td></tr>
+        <tr><td>UI critical flows</td><td><span class="badge partial">No E2E</span></td><td>Maestro/Detox declined. God forms untested until those files split.</td></tr>
+        <tr><td>Bill trackers / cashback rates CRUD</td><td><span class="badge ok">Storage locked</span></td><td>Payee delete + rate unique % (F6); tracker CRUD (F7)</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card" id="phase0">
+    <h2>6. Work already completed (Phase 0 + Phase 1 + Phase 2 + Phase 3 ungated)</h2>
+    <p>No production behaviour change from this plan. Phase 1–3 files are Jest in-memory mocks — not real SQLite FK/CASCADE.</p>
+    <table>
+      <thead>
+        <tr><th>Gap closed</th><th>What the new tests lock</th><th>Where</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Edit/delete totals</td>
+          <td>Opening 10000 + income 1000 − 300 = <strong>10700</strong> → edit 400 → <strong>10600</strong> → delete spend → <strong>11000</strong> → empty → <strong>10000</strong></td>
+          <td><code>storage/local/__tests__/transactions.test.ts</code></td>
+        </tr>
+        <tr>
+          <td>Home as-of vs flow</td>
+          <td>June income moves July <em>balance</em>, not July <em>flow</em>. Window includes 1st and last day, excludes day after.</td>
+          <td><code>homePeriodSummary.test.ts</code></td>
+        </tr>
+        <tr>
+          <td>Analysis last-N ISO</td>
+          <td>Frozen 20 Aug 2026: months Aug–May, week 17–23 Aug, April FY year, leap Feb 29</td>
+          <td><code>periodsWindowIso.test.ts</code></td>
+        </tr>
+        <tr>
+          <td>FY index</td>
+          <td><code>fyChunkIndex</code>: Aug = Jul quarter; March is previous FY</td>
+          <td><code>fyChunk.test.ts</code></td>
+        </tr>
+        <tr>
+          <td>Date edges</td>
+          <td>Leap 29 Feb 2024; 31 Jan → 28/29 Feb; day after end excluded; years 1900–2100</td>
+          <td><code>calendarDate</code>, <code>homePeriod</code>, search, analysis, budget</td>
+        </tr>
+        <tr>
+          <td>Migrations</td>
+          <td>v19 card opening +12000 → <strong>−12000</strong>; v30 percent&gt;0 becomes set, 0 stays unset. Phase 3 also locked v4 type codes, v5 dense sort_order, v6 Ionicons→emoji, v10 <code>individual</code>→<code>account_wise</code>.</td>
+          <td><code>storage/local/__tests__/migrations.test.ts</code></td>
+        </tr>
+        <tr>
+          <td>Excel round-trip</td>
+          <td>Export workbook cells → <code>validateImport</code>: spend, refund, income, transfer, unicode, 0% vs blank</td>
+          <td><code>exportWorkbook.test.ts</code></td>
+        </tr>
+        <tr>
+          <td>Backup recurring</td>
+          <td>Templates, skip dates, tags, <code>cashback_rate_set</code></td>
+          <td><code>fullBackup/__tests__/roundTrip.test.ts</code></td>
+        </tr>
+        <tr>
+          <td>deleteAccount cascade (F1)</td>
+          <td>Calls <code>deleteAccount</code>: expense + transfer gone, other account survives, templates paused + account ids nulled, scoped masters gone, global remain, purge invoked with collected keys</td>
+          <td><code>storage/local/__tests__/accountDeleteCascade.test.ts</code></td>
+        </tr>
+        <tr>
+          <td>Recurring storage (F2)</td>
+          <td>Create+tags; Accept posts <code>status: recurring</code> and advances <code>next_due</code>; second Accept same date idempotent; Cancel writes <code>skip_dates</code>; amount/name Save keeps earlier unpaid <code>next_due</code></td>
+          <td><code>storage/local/__tests__/recurringStorage.test.ts</code></td>
+        </tr>
+        <tr>
+          <td>listAnalysisLines (F3)</td>
+          <td>Inclusive start/end; transfer category/sub null; archived flags; investment from <code>is_investment</code>; blank vs 0% cashback; time suffix stripped to civil day</td>
+          <td><code>storage/local/__tests__/analysisLines.test.ts</code></td>
+        </tr>
+        <tr>
+          <td>Cross-feature journeys</td>
+          <td>Create → edit → delete restores opening; search hits all match the predicate; budget remaining walks back to fill</td>
+          <td><code>domain/__tests__/crossFeatureJourneys.test.ts</code></td>
+        </tr>
+        <tr>
+          <td>Card ledger vs Cards hub sign (F5)</td>
+          <td>Same fixture: stored opening <strong>−50,000</strong> (cash-flow; negative = debt) + spend 2,000 − payment 1,500. Ledger current <strong>−50,500</strong> = <code>outstandingDisplayMinor</code>. Cards <code>outstandingMinor</code> is positive debt <strong>50,500</strong>. APIs agreed — no polarity change.</td>
+          <td><code>storage/local/__tests__/creditCardLedgerStatusParity.test.ts</code></td>
+        </tr>
+        <tr>
+          <td>Payee delete + cashback CRUD (F6)</td>
+          <td>Delete payee nulls <code>payee_id</code> on txs and templates; other payee remains. Cashback create/list/delete; duplicate 1.5% rejected; 0% rejected.</td>
+          <td><code>storage/local/__tests__/payeesAndCashback.test.ts</code></td>
+        </tr>
+        <tr>
+          <td>Bill-tracker storage (F7)</td>
+          <td>Create; name clash vs accounts; add/update/delete cycle payment. Fully-paid maths uses domain <code>isBillTrackerCyclePaid</code> / <code>mathsCoversStatement</code> (no second helper).</td>
+          <td><code>features/billTracker/__tests__/store.test.ts</code></td>
+        </tr>
+        <tr>
+          <td>Attachment Device A → B zip (F8)</td>
+          <td>Serialize backup → remap <code>user_id</code> to Device B. Wrapping-folder zip matches last-segment id. Different zip UUID still matches unique filename+size. Missing matched member uses partial-write copy (not a clean restore).</td>
+          <td><code>importExport/attachments/__tests__/deviceRestoreZipRematch.test.ts</code></td>
+        </tr>
+        <tr>
+          <td>Account transfer volume (F10 product)</td>
+          <td>One account with out-leg −2,000 and in-leg +500: <code>transferMinor</code> = <strong>−1,500</strong>, <code>transferVolumeMinor</code> = <strong>1,500</strong> (<code>abs(net)</code>, not outbound 2,000). Equal in+out → volume <strong>0</strong>. Portfolio on the same fixture is unique-txn volume <strong>2,500</strong>. Owner locked this as the product rule 29 Aug 2026.</td>
+          <td><code>domain/money/__tests__/cashflowScope.test.ts</code></td>
+        </tr>
+        <tr>
+          <td>DST / timezone civil day (F9)</td>
+          <td><code>isoToLocalDate</code> is local noon (hour 12) on US/EU DST edges; round-trip ISO stays on the civil day. <code>localDateToIso</code> uses local Y/M/D (never <code>toISOString</code>). UTC-midnight Date agrees with noon only when they share the local civil day.</td>
+          <td><code>domain/dates/__tests__/calendarDate.test.ts</code></td>
+        </tr>
+      </tbody>
+    </table>
+    <p><strong>Removed tests:</strong> none. Overlapping E1/R1 and April-Q2 copies were kept as cheap layer insurance.</p>
+  </section>
+
+  <section class="card" id="findings">
+    <h2>7. Open findings</h2>
+    <p>Priority is silent-breakage risk for a personal-finance ledger, not ticket size.</p>
+    <table>
+      <thead>
+        <tr><th>#</th><th>Pri</th><th>Finding</th><th>Why it matters</th><th>Recommended fix</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>F1</td>
+          <td class="p0">P0</td>
+          <td><code>deleteAccount</code> cascade — <span class="badge ok">Closed Phase 1</span></td>
+          <td>Can leave orphan transactions, tags, SMS fingerprints, attachments, or templates.</td>
+          <td><code>accountDeleteCascade.test.ts</code> now calls <code>deleteAccount</code>. Mock still not real SQLite FK/CASCADE (F4).</td>
+        </tr>
+        <tr>
+          <td>F2</td>
+          <td class="p0">P0</td>
+          <td>Recurring storage Accept / Cancel / template Save — <span class="badge ok">Closed Phase 1</span></td>
+          <td>Domain catch-up is excellent; a storage skip of <code>nextDueAfterTemplateSave</code> would hide unpaid dates (known AI hazard).</td>
+          <td><code>recurringStorage.test.ts</code>: create+tags, Accept posts recurring + advances next_due, second Accept idempotent, Cancel skip_dates, Save keeps earlier unpaid next_due.</td>
+        </tr>
+        <tr>
+          <td>F3</td>
+          <td class="p0">P0</td>
+          <td><code>listAnalysisLines</code> mapping — <span class="badge ok">Closed Phase 1</span></td>
+          <td>Domain aggregations never see a bad SQL join. Archived flags, investment, blank vs 0% cashback can desync from Analysis.</td>
+          <td><code>analysisLines.test.ts</code>: inclusive dates, transfer null cats, archived, investment, blank vs 0% cashback, time suffix stripped.</td>
+        </tr>
+        <tr>
+          <td>F4</td>
+          <td class="p1">P1</td>
+          <td>No real SQLite in Jest — <span class="badge ok">Declined</span></td>
+          <td>UNIQUE / CHECK / FK / CASCADE / <code>PRAGMA foreign_keys</code> are unproven. Mocks can pass with invalid SQL.</td>
+          <td>Owner 29 Aug 2026: do <strong>not</strong> add <code>better-sqlite3</code> or <code>node:sqlite</code>. In-memory mocks + rewrite fixtures stay the safety belt.</td>
+        </tr>
+        <tr>
+          <td>F5</td>
+          <td class="p1">P1</td>
+          <td>Card opening sign: domain debt-negative vs some storage fixtures positive — <span class="badge ok">Closed Phase 2</span></td>
+          <td>Home balance and Cards hub can disagree after a mapper change while both suites stay green.</td>
+          <td>Shared fixture through <code>getAccountLedger</code> + <code>buildCreditCardStatus</code>. Product sign: stored opening is cash-flow (negative = debt); ledger current = <code>outstandingDisplayMinor</code>; <code>outstandingMinor</code> = −ledger. APIs agreed. The +12000 seed in <code>transactions.test.ts</code> is a leftover fixture, not a second production polarity.</td>
+        </tr>
+        <tr>
+          <td>F6</td>
+          <td class="p1">P1</td>
+          <td>Payee delete + cashback-rate CRUD untested — <span class="badge ok">Closed Phase 2</span></td>
+          <td>Payee delete must null <code>payee_id</code> on txs and templates. Duplicate % must fail.</td>
+          <td><code>payeesAndCashback.test.ts</code>: delete nulls txs + templates; create/list/delete rate; duplicate 1.5% and 0% rejected.</td>
+        </tr>
+        <tr>
+          <td>F7</td>
+          <td class="p1">P1</td>
+          <td>Bill-tracker storage CRUD thin — <span class="badge ok">Closed Phase 2</span></td>
+          <td>Domain paid-maths is tested; <code>createBillTracker</code> / cycle payments / name clash vs accounts are not.</td>
+          <td><code>features/billTracker/__tests__/store.test.ts</code>: create, name clash vs accounts, payment add/update/delete, fully-paid via domain helpers.</td>
+        </tr>
+        <tr>
+          <td>F8</td>
+          <td class="p1">P1</td>
+          <td>Attachment Device A → backup → Device B — <span class="badge ok">Closed Phase 2</span></td>
+          <td>Zip rematch after UUID rewrite is the known “no matching records” hazard.</td>
+          <td><code>deviceRestoreZipRematch.test.ts</code>: remap user_id, wrapping-folder last-segment match, filename/size fallback, missing member = partial-write copy.</td>
+        </tr>
+        <tr>
+          <td>F9</td>
+          <td class="p2">P2</td>
+          <td>Older migrations + timezone/DST + god forms + no E2E — <span class="badge ok">Closed</span></td>
+          <td>Upgrade from v11/v15; UTC midnight Date; TransactionForm Save; phone flows.</td>
+          <td>Done: v4/v5/v6/v10 rewrite fixtures + DST local-noon tests. Maestro/Detox <strong>declined</strong>. God-form tests only when those files are next split. Do <strong>not</strong> squash <code>runMigrations</code> to “latest CREATE only” — the device DB is a real ledger.</td>
+        </tr>
+        <tr>
+          <td>F10</td>
+          <td class="p2">P2</td>
+          <td>Account transfer volume is <code>abs(net)</code> — <span class="badge ok">Product locked</span></td>
+          <td>Two transfer legs on one account could understate Home volume vs portfolio outbound sum.</td>
+          <td>Owner 29 Aug 2026: keep <code>abs(net)</code>. Out −2,000 + in +500 → volume 1,500. Equal in+out → 0. Portfolio stays unique-txn volume. Do not change to outbound-leg sum.</td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="callout danger">
+      No production bug was confirmed in Phases 0–3. F5 ledger and Cards numbers agreed. F10 account Trf volume is <code>abs(net)</code> by product decision. F4 / E2E declined. Do not squash migrations.
+    </div>
+  </section>
+
+  <section class="card" id="plan">
+    <h2>8. Implementation plan</h2>
+    <p>
+      Optimise for behavioural confidence, not test count.
+      Reuse existing factories and in-memory mocks.
+      Do not add a second test framework unless F4 is explicitly approved.
+    </p>
+    <p>Status the next agent must honour (update this table when a phase finishes):</p>
+    <table>
+      <thead>
+        <tr><th>Phase</th><th>Status</th><th>Findings</th><th>Prompt</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>0 — High-ROI identities</td>
+          <td><span class="badge ok">Done</span> 29 Aug 2026 · 2,456 tests</td>
+          <td>—</td>
+          <td>—</td>
+        </tr>
+        <tr>
+          <td>1 — Storage seams</td>
+          <td><span class="badge ok">Done</span> 29 Aug 2026 · 2,463 tests</td>
+          <td>F1, F2, F3</td>
+          <td><a href="#prompt-1">Prompt 1</a></td>
+        </tr>
+        <tr>
+          <td>2 — Masters, cards, trackers, zip</td>
+          <td><span class="badge ok">Done</span> 29 Aug 2026 · +10 tests (targeted 10/10)</td>
+          <td>F5, F6, F7, F8</td>
+          <td><a href="#prompt-2">Prompt 2</a></td>
+        </tr>
+        <tr>
+          <td>3 — Infra / product decisions</td>
+          <td><span class="badge ok">Done</span> 29 Aug 2026 · +9 tests; F4/E2E declined; F10 abs(net); migrations kept</td>
+          <td>F4, F9, F10</td>
+          <td><a href="#prompt-3">Prompt 3</a></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="plan">
+      <div class="phase">
+        <h3>Phase 0 — High-ROI identities</h3>
+        <div class="when">Status: <span class="badge ok">Done</span> · 29 Aug 2026 · +33 tests · full suite 2,456 green</div>
+        <p>Inclusive dates, FY index, Analysis ISO windows, Home as-of vs flow, storage edit/delete totals, v19/v30 migrations, Excel export→import, backup recurring, cross-feature journeys.</p>
+      </div>
+
+      <div class="phase">
+        <h3>Phase 1 — Storage seams that can lose money or history</h3>
+        <div class="when">Status: <span class="badge ok">Done</span> · 29 Aug 2026 · +7 tests · full suite 2,463 green · still Jest mocks · <a href="#prompt-1">Prompt 1</a></div>
+        <ol class="steps">
+          <li><strong>F1</strong> — <code>storage/local/__tests__/accountDeleteCascade.test.ts</code>: account with expense, transfer counterparty, tags, SMS fingerprint, note attachment key, Account-wise category, recurring template. After <code>deleteAccount</code>: those txs gone, other account’s txs remain, templates paused with account ids nulled, scoped masters gone, global masters remain.</li>
+          <li><strong>F2</strong> — Recurring storage tests beside <code>features/budget/__tests__/store.test.ts</code>: create template with tags; Accept posts one txn and advances <code>next_due</code>; second Accept same date is idempotent; Cancel writes skip date; template amount Save keeps an earlier still-valid <code>next_due</code>.</li>
+          <li><strong>F3</strong> — <code>storage/local/__tests__/analysisLines.test.ts</code>: inclusive start/end; transfer category null; archived flags; investment flag; blank vs 0% cashback; time suffix stripped to civil day.</li>
+        </ol>
+        <p>Verify: targeted Jest on those three files, then full <code>npm test</code> + <code>npm run typecheck</code>.</p>
+      </div>
+
+      <div class="phase">
+        <h3>Phase 2 — Masters, cards, trackers, attachments</h3>
+        <div class="when">Status: <span class="badge ok">Done</span> · 29 Aug 2026 · +10 tests · targeted 4 suites / 10 tests green · still Jest mocks · <a href="#prompt-2">Prompt 2</a></div>
+        <ol class="steps">
+          <li><strong>F5</strong> — One fixture through ledger + <code>buildCreditCardStatus</code>. Product sign: cash-flow stored opening (negative = debt). Ledger −50,500 = Cards <code>outstandingDisplayMinor</code>; outstanding 50,500. APIs agreed — no polarity change.</li>
+          <li><strong>F6</strong> — Payee delete nulls txs + templates; cashback rate create/list/delete + duplicate %.</li>
+          <li><strong>F7</strong> — Bill tracker create, unique name vs accounts, add/update/delete cycle payment, fully-paid maths still matches domain tests.</li>
+          <li><strong>F8</strong> — Backup remap ids, then zip plan with filename/size fallback; wrapping-folder zip; one missing matched file uses partial-write copy (not a clean restore).</li>
+        </ol>
+      </div>
+
+      <div class="phase">
+        <h3>Phase 3 — Hardening that needs a product or infra decision</h3>
+        <div class="when">Status: <span class="badge ok">Done</span> · 29 Aug 2026 · +9 tests · owner closed remaining gates · <a href="#prompt-3">copy Prompt 3</a></div>
+        <ol class="steps">
+          <li><strong>F4</strong> — Declined. No <code>better-sqlite3</code> / <code>node:sqlite</code>. Jest stays on in-memory SQL mocks.</li>
+          <li><strong>F10</strong> — Product locked: account-scope volume is <code>abs(net)</code> (out −2,000 + in +500 → 1,500; equal in+out → 0). Portfolio stays unique-txn volume. Do not change to outbound-leg sum.</li>
+          <li><strong>F9</strong> — Rewrite + DST Done. Maestro/Detox declined. God-form tests only when those files are next split. Historical <code>runMigrations</code> <strong>kept</strong> (device DB is a real ledger; CREATE is for new installs only).</li>
+        </ol>
+      </div>
+    </div>
+
+    <h3>Suggested order of files (Phase 3 ungated — done)</h3>
+    <table>
+      <thead>
+        <tr><th>Order</th><th>Test file</th><th>Copy this sibling</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>1</td><td><code>domain/money/__tests__/cashflowScope.test.ts</code> (F10)</td><td>existing cashflowScope portfolio volume tests</td></tr>
+        <tr><td>2</td><td><code>storage/local/__tests__/migrations.test.ts</code> (F9 rewrites)</td><td>existing v19/v30 fixtures in the same file</td></tr>
+        <tr><td>3</td><td><code>domain/dates/__tests__/calendarDate.test.ts</code> (F9 DST)</td><td>native picker Date ↔ ISO test in the same file</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card" id="prompts">
+    <h2>8b. Copy-paste phase prompts</h2>
+    <p>
+      Each prompt is self-contained for a compacted chat. Prefer
+      <a href="#how-to">Prompt A</a> unless you want to force a specific phase.
+    </p>
+
+    <div class="prompt-head" id="prompt-1">
+      <h3>Prompt 1 — Phase 1 (F1, F2, F3)</h3>
+      <button type="button" class="copy" data-copy="prompt-phase-1">Copy</button>
+    </div>
+    <pre class="prompt" id="prompt-phase-1">Implement Phase 1 of the WM$G test-suite plan only (findings F1, F2, F3).
+
+Mandatory:
+- Follow the clean-maintainable-code skill. Read AI_LEDGER.md. Read docs/TEST-SUITE-AUDIT-AND-PLAN.html.
+- Output the Before Checklist, then implement. Chrome sibling: N/A.
+- Tests only unless a test proves a real production bug. Do not invent money/sign behaviour. Do not add Detox/Maestro/better-sqlite3/node:sqlite.
+- Reuse Jest in-memory SQL mocks (createMemoryDb / createTableStore). Gold siblings: storage/local/__tests__/accounts.test.ts, transactions.test.ts, features/budget/__tests__/store.test.ts, domain/recurring/__tests__/candidates.test.ts, domain/analysis/__tests__/analysis.test.ts.
+
+Do all three:
+
+F1 — storage/local/__tests__/accountDeleteCascade.test.ts
+Call deleteAccount (not a source-string scan). Seed: expense + transfer touching the deleted pot, tags, SMS fingerprint, note/txn attachment keys, Account-wise category, recurring template on that pot, plus a second account that must survive. After delete: those txs gone, other account rows remain, templates paused and account ids nulled, scoped masters gone, global masters remain. Mock the attachment purge helpers if needed; assert they are invoked with the collected keys.
+
+F2 — storage/local/__tests__/recurringStorage.test.ts
+createRecurringTemplate with tags; acceptRecurringCandidate posts one txn (status recurring) and advances next_due; second Accept of the same template+date is idempotent (no second txn); cancelRecurringCandidate writes skip_dates; updateRecurringTemplate amount/name keeps a still-valid earlier next_due (nextDueAfterTemplateSave — do not jump from lastPostedDate alone). Follow AGENTS.md / ledger recurring hazards.
+
+F3 — storage/local/__tests__/analysisLines.test.ts
+Exercise listAnalysisLines. Inclusive start/end (day before/after excluded); transfer lines have null category/subcategory; archived account flags; investment flag from categories.is_investment; blank vs 0% cashback via cashback_rate_set; transaction_date with a time suffix is stripped to the civil day.
+
+Verify: targeted Jest on those files, then full suite, then tsc --noEmit. On Windows use node.exe node_modules/jest/bin/jest.js and node.exe node_modules/typescript/bin/tsc --noEmit.
+When verified, mark Phase 1 Done in docs/TEST-SUITE-AUDIT-AND-PLAN.html (status table, phase card, date, test counts). Stop so I can compact the chat.</pre>
+
+    <div class="prompt-head" id="prompt-2">
+      <h3>Prompt 2 — Phase 2 (F5–F8)</h3>
+      <button type="button" class="copy" data-copy="prompt-phase-2">Copy</button>
+    </div>
+    <pre class="prompt" id="prompt-phase-2">Implement Phase 2 of the WM$G test-suite plan only (findings F5, F6, F7, F8). Skip this if Phase 1 is not marked Done in docs/TEST-SUITE-AUDIT-AND-PLAN.html.
+
+Mandatory:
+- Follow the clean-maintainable-code skill. Read AI_LEDGER.md. Read docs/TEST-SUITE-AUDIT-AND-PLAN.html.
+- Output the Before Checklist, then implement. Chrome sibling: N/A.
+- Tests only unless a test proves a real production bug. If ledger vs Cards hub numbers disagree on the same fixture, STOP and ask — do not pick a credit-card sign.
+- Do not add Detox/Maestro/better-sqlite3/node:sqlite.
+- Reuse existing mocks. Gold siblings: storage transactions.test.ts, creditCardStatus userExample.test.ts, masters.test.ts, features/budget/__tests__/store.test.ts, importExport/fullBackup/__tests__/roundTrip.test.ts, domain/attachments zipRestore tests, importExport/attachments importZip.plan.test.ts.
+
+Do all four:
+
+F5 — One shared fixture of credit-card txs through getAccountLedger AND buildCreditCardStatus. Document the product sign the code actually uses. If the two APIs disagree, ask; do not change production polarity.
+
+F6 — Payee delete nulls payee_id on transactions and recurring_templates, then removes the payee. Cashback rates: create, list, delete, reject duplicate percent. Follow storage/local/payees.ts and cashbackRates.ts.
+
+F7 — Bill tracker storage CRUD (copy features/budget/__tests__/store.test.ts): create, unique name vs accounts (nameClash), add/update/delete cycle payment, fully-paid maths still matches features/billTracker domain tests. Do not fork a second paid-maths helper.
+
+F8 — Device A → backup → Device B for attachments: after restore remaps ids, planZipRestore still matches by last-segment id then unique filename/size; wrapping-folder zips; one missing matched zip member is not a clean success (partial-write / no-match copy already in importExport/attachments).
+
+Verify: targeted Jest, full suite, tsc --noEmit (node.exe on Windows). Mark Phase 2 Done in the HTML with date and counts. Stop so I can compact.</pre>
+
+    <div class="prompt-head" id="prompt-3">
+      <h3>Prompt 3 — Phase 3 (F4, F9, F10)</h3>
+      <button type="button" class="copy" data-copy="prompt-phase-3">Copy</button>
+    </div>
+    <pre class="prompt" id="prompt-phase-3">Implement Phase 3 of the WM$G test-suite plan (findings F4, F9, F10). Skip if Phase 2 is not marked Done in docs/TEST-SUITE-AUDIT-AND-PLAN.html.
+
+Mandatory:
+- Follow the clean-maintainable-code skill. Read AI_LEDGER.md. Read docs/TEST-SUITE-AUDIT-AND-PLAN.html.
+- Output the Before Checklist. Chrome sibling: N/A.
+- This phase has ASK gates. Do not add better-sqlite3, node:sqlite, Detox, or Maestro unless I have explicitly said yes in THIS chat.
+
+Allowed without asking:
+F10 — Characterisation test only of current account-scope transfer volume (cashflowScope / ledgerPeriodStats) when one account has both an in-leg and an out-leg. Do not change production. State the observed behaviour in the HTML.
+F9 (narrow) — Extra tests only for migrations that REWRITE data (not CREATE-only inventory). DST/timezone: isoToLocalDate / localDateToIso stay on the civil day if given a UTC-midnight Date vs local noon (domain/dates). Do not add TransactionForm god-file tests unless you are already splitting that file.
+
+Must ask before doing:
+F4 — Real SQLite in Jest.
+F9 E2E — Maestro/Detox device flows.
+F10 product change — if characterisation shows abs(net) volume and you think it should be outbound-leg sum, ask; do not “fix” it.
+
+If Phase 3 is already Partial: do not redo F9 rewrite/DST or F10 characterisation tests. Only remaining gated items after I say yes: F4, F9 E2E, F10 product change.
+
+Verify: targeted Jest, full suite, tsc --noEmit (node.exe on Windows). Update the HTML (Phase 3 status, what was done vs still gated). Stop so I can compact.</pre>
+  </section>
+
+  <section class="card" id="verify">
+    <h2>9. Verification already run</h2>
+    <table>
+      <thead>
+        <tr><th>Check</th><th>Command</th><th>Result</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Targeted new tests</td>
+          <td><code>jest</code> on Phase 3 files (cashflowScope, calendarDate, migrations)</td>
+          <td>3 suites, 43 tests, pass (includes prior tests in those files; +9 new)</td>
+        </tr>
+        <tr>
+          <td>Full suite</td>
+          <td><code>node.exe node_modules/jest/bin/jest.js --no-coverage</code></td>
+          <td>29 Aug 2026: <strong>396 suites, 2,525 tests, 0 failed</strong>. Phase 3 files green. Earlier Phase 2 dirty-tree failures (schema v30 vs v31, validateImport, etc.) are gone in this tree.</td>
+        </tr>
+        <tr>
+          <td>Types</td>
+          <td><code>node.exe node_modules/typescript/bin/tsc --noEmit</code></td>
+          <td>Exit 0.</td>
+        </tr>
+        <tr>
+          <td>Device / E2E</td>
+          <td>—</td>
+          <td>Not run (no harness)</td>
+        </tr>
+        <tr>
+          <td>Coverage HTML / flake loop</td>
+          <td>—</td>
+          <td>Not run (suite once)</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card" id="do-not">
+    <h2>10. What not to do</h2>
+    <ul>
+      <li>Do not add thousands of near-duplicate tests to chase a count.</li>
+      <li>Do not add Detox, Maestro, fast-check, or <code>better-sqlite3</code> without an explicit ask (new infrastructure).</li>
+      <li>Do not treat storage mocks as proof of SQLite constraints.</li>
+      <li>Do not delete overlapping domain tests that lock a hazard (April Q2, E1/R1).</li>
+      <li>Do not change production polarity or transfer volume to make a new test prettier. Account Trf volume is abs(net) by product decision.</li>
+      <li>Do not squash <code>runMigrations</code> to “latest CREATE only” because the app is not in a store.</li>
+      <li>Do not add test-only branches in production code.</li>
+      <li>Copy gold shapes in <code>AI_LEDGER.md</code> Project Rules §1: <code>runningBalance</code>, <code>transactionSearch</code>, <code>fyChunk</code>, storage <code>transactions</code>, <code>roundTrip</code>, <code>validateImport</code>.</li>
+    </ul>
+  </section>
+
+  <footer>
+    Generated 29 Aug 2026 from the live codebase and Jest run.
+    Source of truth for what ships remains the code; this file is the test-quality map and the compact-chat hand-off.
+  </footer>
+</div>
+<script>
+  document.querySelectorAll("button.copy").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var id = btn.getAttribute("data-copy");
+      var el = id && document.getElementById(id);
+      if (!el) return;
+      var text = el.textContent || "";
+      function ok() {
+        btn.textContent = "Copied";
+        btn.classList.add("copied");
+        setTimeout(function () {
+          btn.textContent = "Copy";
+          btn.classList.remove("copied");
+        }, 1600);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(ok).catch(function () {
+          window.prompt("Copy this prompt:", text);
+        });
+      } else {
+        window.prompt("Copy this prompt:", text);
+      }
+    });
+  });
+</script>
+</body>
+</html>

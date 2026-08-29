@@ -336,7 +336,6 @@ const styles = StyleSheet.create({
     ...smsHelperText.body,
     marginTop: 2,
     color: colors.textMuted,
-    fontSize: 12,
   },
   memoryLine: {
     ...smsHelperText.body,

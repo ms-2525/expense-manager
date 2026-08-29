@@ -5,6 +5,8 @@ import type { AppDatabase } from '@/storage/local';
 const createdNames: string[] = [];
 
 jest.mock('@/storage/local', () => ({
+  runDbWrite: async <T,>(task: () => Promise<T>) => task(),
+  clearAllPaints: jest.fn(),
   withDbTransaction: async (
     _db: unknown,
     task: () => Promise<void>,

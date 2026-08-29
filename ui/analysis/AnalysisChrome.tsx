@@ -40,13 +40,15 @@ import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
 import { DateField } from '@/ui/components/DateField';
 import { fieldStyles } from '@/ui/components/fieldStyles';
 import { SelectField, type SelectOption } from '@/ui/components/SelectField';
-import { selectSheetStyles } from '@/ui/components/selectSheetStyles';
+import {
+  OverlaySheetFooter,
+  selectSheetStyles,
+} from '@/ui/components/selectSheetStyles';
 import {
   colors,
   fonts,
   fontSize,
   iconSize,
-  layout,
   moneyFlow,
   radii,
   space,
@@ -677,20 +679,18 @@ export function AnalysisChrome({
         motionVariant="sheet"
         bodyStyle={selectSheetStyles.sheet}
         footer={
-          <View style={styles.customFooter}>
+          <OverlaySheetFooter>
             <Button
               label="Cancel"
               variant="warning"
               onPress={() => setCustomOpen(false)}
-              style={styles.customFooterBtn}
             />
             <Button
               label="Apply"
               variant="success"
               onPress={applyCustom}
-              style={styles.customFooterBtn}
             />
-          </View>
+          </OverlaySheetFooter>
         }
       >
         <Text style={selectSheetStyles.sheetTitle}>Custom range</Text>
@@ -837,16 +837,5 @@ const styles = StyleSheet.create({
     fontFamily: fonts.medium,
     fontSize: fontSize.sm,
     color: colors.moneyNegative,
-  },
-  /** Same soft Cancel · Apply row as Search filters — sticky via overlay footer. */
-  customFooter: {
-    flexDirection: 'row',
-    gap: space[10],
-    paddingHorizontal: layout.screenHorizontalPadding,
-    paddingTop: space[12],
-    paddingBottom: space[14],
-  },
-  customFooterBtn: {
-    flex: 1,
   },
 });

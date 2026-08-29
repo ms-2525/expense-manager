@@ -31,10 +31,6 @@ import {
 } from '@/domain/money';
 import type { CatchUpCandidate } from '@/domain/recurring';
 import {
-  globalListAccountPresentation,
-  globalListSignedAmountMinor,
-} from '@/domain/transactions';
-import {
   acceptRecurringCandidate,
   cancelRecurringCandidate,
   isFreemiumLimitError,
@@ -58,7 +54,6 @@ import { Button } from '@/ui/components/Button';
 import { confirmPaint } from '@/ui/components/dialogActionPaint';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { LoadErrorState } from '@/ui/components/LoadErrorState';
-import type { GlobalLedgerCardItem } from '@/ui/components/GlobalTransactionLedgerCard';
 import { buildDaySections } from '@/ui/components/ledgerDaySections';
 import { LedgerDaySectionList } from '@/ui/components/LedgerDaySectionList';
 import { Screen } from '@/ui/components/Screen';
@@ -75,6 +70,10 @@ import {
   type CatchUpBatchKind,
 } from '@/ui/recurring/catchUpBatchCopy';
 import { CatchUpCandidateRow } from '@/ui/recurring/CatchUpCandidateRow';
+import {
+  enrichCatchUpCandidates,
+  type CatchUpLine,
+} from '@/ui/recurring/enrichCatchUpCandidates';
 import { createExclusiveActionLock } from '@/ui/components/exclusiveActionLock';
 import {
   colors,
@@ -82,61 +81,6 @@ import {
   fontSize,
   space,
 } from '@/ui/theme/tokens';
-
-/** Catch-up row: candidate + global card fields + list day key. */
-type CatchUpLine = CatchUpCandidate &
-  GlobalLedgerCardItem & {
-    id: string;
-    transactionDate: string;
-    deltaMinor: number;
-  };
-
-function enrichCandidates(
-  candidates: CatchUpCandidate[],
-  accounts: Account[],
-  categories: Category[],
-  subcategories: Subcategory[],
-  modes: PaymentMode[],
-  payees: Payee[],
-): CatchUpLine[] {
-  const accMap = new Map(accounts.map((a) => [a.id, a]));
-  const catMap = new Map(categories.map((c) => [c.id, c]));
-  const subMap = new Map(subcategories.map((s) => [s.id, s]));
-  const modeMap = new Map(modes.map((m) => [m.id, m]));
-  const payeeMap = new Map(payees.map((p) => [p.id, p]));
-
-  return candidates.map((c) => {
-    const amountMinor = globalListSignedAmountMinor(c);
-    const accountsPres = globalListAccountPresentation(
-      c.type,
-      c.outflowAccountId,
-      c.inflowAccountId,
-      c.outflowAccountId ? accMap.get(c.outflowAccountId) : null,
-      c.inflowAccountId ? accMap.get(c.inflowAccountId) : null,
-    );
-    const cat = c.categoryId ? catMap.get(c.categoryId) : null;
-    const sub = c.subcategoryId ? subMap.get(c.subcategoryId) : null;
-    const mode = c.paymentModeId ? modeMap.get(c.paymentModeId) : null;
-    const payee = c.payeeId ? payeeMap.get(c.payeeId) : null;
-
-    return {
-      ...c,
-      id: c.key,
-      transactionDate: c.scheduledDate,
-      deltaMinor: amountMinor,
-      amountMinor,
-      categoryName: cat?.name ?? null,
-      subcategoryName: sub?.name ?? null,
-      categoryIcon: cat?.icon ?? null,
-      subcategoryIcon: sub?.icon ?? null,
-      paymentModeName: mode?.name ?? null,
-      payeeName: payee?.name ?? null,
-      // Recurring source marker — same icon language as posted recurring txns.
-      status: 'recurring' as const,
-      ...accountsPres,
-    };
-  });
-}
 
 function CatchUpHeaderTitle({ subtitle }: { subtitle: string }) {
   return (
@@ -240,7 +184,7 @@ export default function RecurringCatchUpScreen() {
       }
       setCandidates(list);
       setLines(
-        enrichCandidates(list, accounts, categories, subs, modes, payees),
+        enrichCatchUpCandidates(list, accounts, categories, subs, modes, payees),
       );
       markSoftPainted('recurring-catch-up');
     } catch (e) {

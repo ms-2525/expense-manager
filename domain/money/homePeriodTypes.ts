@@ -11,6 +11,8 @@ export type HomePeriodStatLine = {
   transactionDate: string;
   /** Live category flag (expense only); missing/false = lifestyle expense. */
   categoryIsInvestment?: boolean;
+  /** Optional — unique transfer legs when present (portfolio volume). */
+  transactionId?: string;
 };
 
 export type HomePeriodFlowTotals = {
@@ -23,7 +25,10 @@ export type HomePeriodFlowTotals = {
   /** Signed net (account scope); portfolio keeps 0 — legs cancel. */
   transferMinor: number;
   transferCount: number;
-  /** One-way transfer volume (sum of outbound legs); portfolio widget display. */
+  /**
+   * Display transfer volume. Portfolio widget: one-way (outbound + unmatched
+   * inbound). Account Home card: abs(signed net of this account’s transfer legs).
+   */
   transferVolumeMinor: number;
 };
 

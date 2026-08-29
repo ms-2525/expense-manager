@@ -1,4 +1,8 @@
-import { cellToMinorAmount, normalizeExcelAmountText } from '../cellValue';
+import {
+  cellToCashbackBp,
+  cellToMinorAmount,
+  normalizeExcelAmountText,
+} from '../cellValue';
 
 describe('normalizeExcelAmountText', () => {
   it('strips currency symbols, commas, and spaces', () => {
@@ -17,6 +21,7 @@ describe('cellToMinorAmount', () => {
   it('leaves numeric cells as 2-decimal minor units', () => {
     expect(cellToMinorAmount(10.5, 'Expense Amount')).toBe(1050);
     expect(cellToMinorAmount(10, 'Income Amount')).toBe(1000);
+    expect(cellToMinorAmount(19.99, 'Expense Amount')).toBe(1999);
   });
 
   it('treats empty text as 0', () => {
@@ -32,5 +37,20 @@ describe('cellToMinorAmount', () => {
     expect(() => cellToMinorAmount('10.505', 'Expense Amount')).toThrow(
       /Expense Amount/,
     );
+  });
+});
+
+describe('cellToCashbackBp', () => {
+  it('treats blank as no rate and 0 as explicit 0%', () => {
+    expect(cellToCashbackBp('')).toBeNull();
+    expect(cellToCashbackBp(null)).toBeNull();
+    expect(cellToCashbackBp('   ')).toBeNull();
+    expect(cellToCashbackBp(0)).toBe(0);
+    expect(cellToCashbackBp('0')).toBe(0);
+    expect(cellToCashbackBp('0%')).toBe(0);
+    expect(cellToCashbackBp(5)).toBe(500);
+    expect(cellToCashbackBp('5.5')).toBe(550);
+    expect(cellToCashbackBp(0.05)).toBe(500);
+    expect(cellToCashbackBp('5')).toBe(500);
   });
 });

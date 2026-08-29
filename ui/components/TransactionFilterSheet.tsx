@@ -41,7 +41,10 @@ import { FilterChip } from '@/ui/components/FilterChipStrip';
 import { HideArchivedAccountsToggle } from '@/ui/components/HideArchivedAccountsToggle';
 import { fieldStyles, fieldValueTypography } from '@/ui/components/fieldStyles';
 import { groupCardBoxStyles } from '@/ui/components/groupCardBox';
-import { selectSheetStyles } from '@/ui/components/selectSheetStyles';
+import {
+  OverlaySheetFooter,
+  selectSheetStyles,
+} from '@/ui/components/selectSheetStyles';
 import {
   TRANSACTION_SOURCE_ICON_SIZE,
   transactionSourceIcon,
@@ -70,7 +73,6 @@ import {
   fonts,
   fontSize,
   iconSize,
-  layout,
   radii,
   space,
 } from '@/ui/theme/tokens';
@@ -610,20 +612,18 @@ export function TransactionFilterSheet({
       bodyStyle={selectSheetStyles.sheet}
       scrollRef={scrollRef}
       footer={
-        <View style={styles.footer}>
+        <OverlaySheetFooter>
           <Button
             label="Cancel"
             variant="warning"
             onPress={onDismiss}
-            style={styles.footerBtn}
           />
           <Button
             label="Apply"
             variant="success"
             onPress={handleApply}
-            style={styles.footerBtn}
           />
-        </View>
+        </OverlaySheetFooter>
       }
     >
       <View style={styles.header}>
@@ -1258,16 +1258,5 @@ const styles = StyleSheet.create({
   amountField: {
     flex: 1,
     minWidth: 0,
-  },
-  /** Same soft Cancel · Apply row as MasterEditorModal — sticky via overlay footer. */
-  footer: {
-    flexDirection: 'row',
-    gap: space[10],
-    paddingHorizontal: layout.screenHorizontalPadding,
-    paddingTop: space[12],
-    paddingBottom: space[14],
-  },
-  footerBtn: {
-    flex: 1,
   },
 });

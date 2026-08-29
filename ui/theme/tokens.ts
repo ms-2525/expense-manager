@@ -589,16 +589,27 @@ export const iconSize = {
   fieldAffordance: 24,
   /** Calculator affordance on AmountField. */
   calculator: 22,
+  /** Digit-key icons on the amount keypad + Remarks suggestion tick. */
+  calculatorKey: 26,
   /** Tags well icon on MultiSelectPillRow. */
   tags: 22,
   /** Header ring glyphs (Add / Search / Back / SMS) + period steppers. */
   header: 22,
+  /**
+   * Tab-bar glyphs + the same 20px family: credit-card badge, manage ☰.
+   * Do not bump these to `header` 22.
+   */
+  tab: 20,
   /** › / ▼ on cards, settings, Excel, forms. */
   chevron: 18,
   /** Empty-state + Excel / backup action wells. */
   empty: 28,
   /** Close X (search, filter, Excel file, chips, field clear). */
   close: 18,
+  /** Fullscreen missing-file hero (black canvas — not `empty` 28). */
+  mediaHero: 40,
+  /** Fullscreen PDF / other-file hero. */
+  mediaHeroLg: 48,
 } as const;
 
 /**

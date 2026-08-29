@@ -155,6 +155,10 @@ describe('attachment storage', () => {
     );
   });
 
+  it('refuses a storage key that would leave the attachments folder', () => {
+    expect(() => relativeStorageKey('../secret')).toThrow(/invalid/i);
+  });
+
   it('creates and lists attachment metadata', async () => {
     const { db } = createMemoryDb();
     const created = await createAttachment(

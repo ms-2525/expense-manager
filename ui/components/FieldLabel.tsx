@@ -3,7 +3,7 @@ import { type ReactNode } from 'react';
 import {StyleSheet, Text, View } from 'react-native';
 import { AppPressable } from '@/ui/components/AppPressable';
 
-import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
+import { colors, fonts, fontSize, iconSize, space } from '@/ui/theme/tokens';
 
 type FieldLabelProps = {
   label: string;
@@ -105,7 +105,7 @@ export function FieldLabel({
         >
           <Ionicons
             name="settings-outline"
-            size={18}
+            size={iconSize.chevron}
             color={colors.textMuted}
           />
         </AppPressable>

@@ -84,6 +84,30 @@ export function FullBackupSummaryTables({
         />
       </CountGrid>
 
+      <Text style={[styles.sectionTitle, styles.sectionGap]}>Also replacing</Text>
+      <CountGrid>
+        <CountCell
+          n={counts.budgets}
+          label="Budgets"
+          amountDisplayFormat={amountDisplayFormat}
+        />
+        <CountCell
+          n={counts.billTrackers}
+          label="Trackers"
+          amountDisplayFormat={amountDisplayFormat}
+        />
+        <CountCell
+          n={counts.accountNotes}
+          label="Notes"
+          amountDisplayFormat={amountDisplayFormat}
+        />
+        <CountCell
+          n={counts.smsFingerprints}
+          label="SMS memory"
+          amountDisplayFormat={amountDisplayFormat}
+        />
+      </CountGrid>
+
       <Text style={[styles.sectionTitle, styles.sectionGap]}>Attachments</Text>
       <View style={styles.table}>
         <View style={styles.tr}>

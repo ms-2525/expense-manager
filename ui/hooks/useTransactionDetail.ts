@@ -6,7 +6,10 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 
-import { transactionTouchesArchivedAccount } from '@/domain/accounts';
+import {
+  ARCHIVED_ACCOUNT_CLOSED_MESSAGE,
+  transactionTouchesArchivedAccount,
+} from '@/domain/accounts';
 import {
   DEFAULT_DATE_DISPLAY_FORMAT,
   DEFAULT_TIME_DISPLAY_FORMAT,
@@ -242,6 +245,9 @@ export function useTransactionDetail(
       if (!userId || !transaction) {
         throw new Error('Transaction not loaded.');
       }
+      if (touchesArchivedAccount) {
+        throw new Error(ARCHIVED_ACCOUNT_CLOSED_MESSAGE);
+      }
       if (transaction.isReconciled === next) return;
       if (reconcileBusyRef.current) return;
 
@@ -265,7 +271,7 @@ export function useTransactionDetail(
         reconcileBusyRef.current = false;
       }
     },
-    [userId, transaction],
+    [userId, transaction, touchesArchivedAccount],
   );
 
   return {

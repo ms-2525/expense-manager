@@ -32,6 +32,22 @@ describe('calendar date storage (ISO only)', () => {
     expect(() => parseIsoDate('2026-02-31')).toThrow(DateFormatError);
   });
 
+  it('accepts leap 29 Feb 2024 and rejects 29 Feb 2025', () => {
+    expect(parseIsoDate('2024-02-29')).toEqual({
+      year: 2024,
+      month: 2,
+      day: 29,
+    });
+    expect(() => parseIsoDate('2025-02-29')).toThrow(DateFormatError);
+  });
+
+  it('rejects years outside 1900–2100', () => {
+    expect(() => parseIsoDate('1899-12-31')).toThrow(DateFormatError);
+    expect(() => parseIsoDate('2101-01-01')).toThrow(DateFormatError);
+    expect(assertIsoDate('1900-01-01')).toBe('1900-01-01');
+    expect(assertIsoDate('2100-12-31')).toBe('2100-12-31');
+  });
+
   it('rejects non-ISO storage shapes', () => {
     expect(() => parseIsoDate('05-01-2026')).toThrow(DateFormatError);
     expect(() => parseIsoDate('01/05/2026')).toThrow(DateFormatError);
@@ -150,6 +166,52 @@ describe('display format does not flip day/month', () => {
     expect(asDate.getDate()).toBe(5);
     expect(localDateToIso(asDate)).toBe(isoJan5);
     expect(localDateToIso(asDate)).not.toBe('2026-05-01');
+  });
+});
+
+describe('isoToLocalDate / localDateToIso timezone and DST (F9)', () => {
+  const dstCivilDays = [
+    '2026-03-08', // US spring-forward
+    '2026-03-29', // EU spring-forward
+    '2026-11-01', // US fall-back
+    '2026-10-25', // EU fall-back
+    '2026-01-05',
+  ];
+
+  it('isoToLocalDate is local noon on the civil day (not UTC midnight)', () => {
+    for (const iso of dstCivilDays) {
+      const d = isoToLocalDate(iso);
+      expect(d.getHours()).toBe(12);
+      expect(d.getMinutes()).toBe(0);
+      expect(d.getSeconds()).toBe(0);
+      expect(localDateToIso(d)).toBe(iso);
+    }
+  });
+
+  it('localDateToIso of local noon stays on the civil day; UTC-midnight Date uses local Y/M/D', () => {
+    const iso = '2026-03-08';
+    const noon = isoToLocalDate(iso);
+    const utcMidnight = new Date(Date.UTC(2026, 2, 8, 0, 0, 0, 0));
+
+    expect(localDateToIso(noon)).toBe(iso);
+
+    const utcLocalIso = localDateToIso(utcMidnight);
+    const utcIsSameCivilDay =
+      utcMidnight.getFullYear() === noon.getFullYear() &&
+      utcMidnight.getMonth() === noon.getMonth() &&
+      utcMidnight.getDate() === noon.getDate();
+    if (utcIsSameCivilDay) {
+      expect(utcLocalIso).toBe(iso);
+    } else {
+      // West of UTC: 8 Mar 00:00Z is the previous local civil day.
+      expect(utcLocalIso).not.toBe(iso);
+      expect(utcLocalIso).toBe(
+        `${utcMidnight.getFullYear()}-${String(utcMidnight.getMonth() + 1).padStart(2, '0')}-${String(utcMidnight.getDate()).padStart(2, '0')}`,
+      );
+    }
+    expect(utcMidnight.toISOString()).toBe('2026-03-08T00:00:00.000Z');
+    expect(utcMidnight.getUTCHours()).toBe(0);
+    expect(noon.getHours()).toBe(12);
   });
 });
 
