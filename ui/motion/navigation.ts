@@ -24,7 +24,7 @@ export const stackMotion = {
   shellDuration: motionDuration.fade,
 };
 
-/** Bottom-nav scene swap — fade, snappier than shell/dialog fade. */
+/** Bottom-nav scene swap — same fade clock as shell/dialogs. */
 export const tabMotion = {
   scene: 'fade' as const,
   duration: motionDuration.tab,

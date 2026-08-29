@@ -51,7 +51,7 @@ export default function TabsLayout() {
       screenOptions={{
         // One title only — in-screen AppHeader owns the chrome (no double headers).
         headerShown: false,
-        // Same-depth tab swap — short fade (screens stay mounted via detachInactiveScreens).
+        // Same-depth tab swap — fade (screens stay mounted via detachInactiveScreens).
         animation: tabMotion.scene,
         transitionSpec: {
           animation: 'timing',

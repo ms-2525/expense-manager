@@ -498,6 +498,12 @@ Tracked plan (older): `docs/superpowers/plans/2026-08-09-clean-maintainable-fixe
 
 > Record **ONLY significant changes** that future AI sessions need to know. Later rows supersede earlier ones — do not treat an old impact line as current law.
 
+### 2026-08-29 — Bottom-nav fade matches shell fade
+
+- **Changed:** `motionDuration.tab` is **140** (same as `fade`). Bottom tabs still fade, not slide.
+- **Reason:** Owner: 80ms tab swap felt like no animation.
+- **Impact:** Change `ui/motion/tokens.ts` only. Do not add a sideways tab slide.
+
 ### 2026-08-29 — Overlay sheet travel matches the calculator
 
 - **Changed:** `motionDistance.card` is **72** (same as `screen`). Search filters, Cards/Analysis/Budget lists, pickers, and the calculator share that rise. Still FadeInDown, not full-window SlideInDown.

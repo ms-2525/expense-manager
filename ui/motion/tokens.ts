@@ -18,8 +18,8 @@ import { Easing } from 'react-native-reanimated';
 export const motionDuration = {
   /** Shell, dialogs, in-screen content fades. */
   fade: 140,
-  /** Bottom-tab scene swap (locked: snappy fade). */
-  tab: 80,
+  /** Bottom-nav scene swap — same clock as `fade` (80ms read as no animation). */
+  tab: 140,
   /** Stack drill-in — keep under ~200ms so it never feels sticky. */
   push: 200,
   sheet: 260,
