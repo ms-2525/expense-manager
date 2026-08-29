@@ -57,7 +57,7 @@ function balanceDisplay(
 
 /** Calculated cashback ₹ for export (not stored authority). Blank if none. */
 function cashbackAmountDisplay(tx: Transaction): string | number {
-  if (tx.cashbackPercentBp <= 0 || tx.type === 'transfer') return '';
+  if (tx.cashbackPercentBp == null || tx.cashbackPercentBp <= 0 || tx.type === 'transfer') return '';
   const signed = signedCashbackAmountMinor(
     transactionPrimaryAmountMinor(tx),
     tx.cashbackPercentBp,
@@ -189,9 +189,9 @@ export function buildExportWorkbook(
       tags,
       tx.payeeId ? (names.payeeName.get(tx.payeeId) ?? '') : '',
       tx.remarks ?? '',
-      tx.cashbackPercentBp > 0
-        ? formatBpAsPercent(tx.cashbackPercentBp)
-        : '',
+      tx.cashbackPercentBp == null
+        ? ''
+        : formatBpAsPercent(tx.cashbackPercentBp),
       cashbackAmountDisplay(tx),
       linkedDisplay,
       tx.isReconciled ? 'Yes' : 'No',

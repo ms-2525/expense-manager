@@ -4,7 +4,11 @@
 
 import type { ReactNode } from 'react';
 
-import type { AnalysisLine, CalendarSummaryKey } from '@/domain/analysis';
+import type {
+  AnalysisLine,
+  CalendarSummaryKey,
+  CashbackReportRateKey,
+} from '@/domain/analysis';
 import type { Account } from '@/storage/local';
 import { AnalysisAccountsReport } from '@/ui/analysis/AnalysisAccountsReport';
 import { AnalysisCalendar } from '@/ui/analysis/AnalysisCalendar';
@@ -48,6 +52,8 @@ type Props = {
   onCalendarLandscapeChange?: (active: boolean) => void;
   calendarLandscapePanel?: ReactNode;
   onCalendarLandscapePanelDismiss?: () => void;
+  cashbackRateFilter?: readonly CashbackReportRateKey[];
+  onCashbackRateFilterChange?: (next: CashbackReportRateKey[]) => void;
 };
 
 export function AnalysisReportBody({
@@ -65,6 +71,8 @@ export function AnalysisReportBody({
   onCalendarLandscapeChange,
   calendarLandscapePanel,
   onCalendarLandscapePanelDismiss,
+  cashbackRateFilter = [],
+  onCashbackRateFilterChange,
 }: Props) {
   const { state, data } = analysis;
   const period0 = data.window.periods[0];
@@ -172,6 +180,9 @@ export function AnalysisReportBody({
           amountDisplayFormat={data.amountDisplayFormat}
           dateDisplayFormat={data.dateDisplayFormat}
           windowRangeLabel={analysis.windowRangeLabel}
+          accountFilterId={state.accountId}
+          selectedRates={cashbackRateFilter}
+          onSelectedRatesChange={onCashbackRateFilterChange ?? (() => {})}
           onPressLine={onOpenTransaction}
         />
       );

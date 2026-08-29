@@ -217,9 +217,9 @@ export function TransactionDetailView({
   const payeeLabel = masterDisplayLabel(payeeIcon, payeeName);
   const payeeFieldLabel = payeeLabelForType(transaction.type);
 
-  const cashbackBp = transaction.cashbackPercentBp ?? 0;
+  const cashbackBp = transaction.cashbackPercentBp;
   const cashbackMinor =
-    cashbackBp > 0 && amountMinor !== 0 && !isTransfer
+    cashbackBp != null && cashbackBp > 0 && amountMinor !== 0 && !isTransfer
       ? signedCashbackAmountMinor(amountMinor, cashbackBp, transaction.type)
       : 0;
   const liveCashback =
@@ -232,7 +232,7 @@ export function TransactionDetailView({
       : null;
 
   const cashbackPercentLabel =
-    cashbackBp > 0 ? formatPercentLabel(cashbackBp) : '';
+    cashbackBp == null ? '' : formatPercentLabel(cashbackBp);
   const cashbackAccent = liveCashback
     ? {
         text: liveCashback.text,

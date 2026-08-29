@@ -21,6 +21,7 @@ import {
   BudgetFillTitle,
   parentBudgetDateRange,
 } from './BudgetFillRow';
+import type { BudgetCategoryGrainChips } from './BudgetCategorySection';
 
 export function BudgetCard({
   group,
@@ -34,6 +35,8 @@ export function BudgetCard({
   highlighted = false,
   titleName,
   showLeadingEmoji = true,
+  showLinkedMark = false,
+  grainChips = null,
 }: {
   group: BudgetPaintGroup;
   currencySymbol: string;
@@ -46,6 +49,8 @@ export function BudgetCard({
   highlighted?: boolean;
   titleName?: string;
   showLeadingEmoji?: boolean;
+  showLinkedMark?: boolean;
+  grainChips?: BudgetCategoryGrainChips | null;
 }) {
   const inactive = !group.parent.active;
   const body = (
@@ -67,6 +72,8 @@ export function BudgetCard({
             showInactiveChip={inactive}
             dateRange={parentBudgetDateRange(group.parent, dateFormat)}
             onPressPercent={onPressPercent}
+            showLinkedMark={showLinkedMark}
+            grainChips={grainChips}
           />
         </AppPressable>
         {onPressMenu ? (

@@ -33,7 +33,14 @@ import {
   space,
 } from '@/ui/theme/tokens';
 
-export type FilterChipTone = 'blue' | 'green' | 'amber' | 'red' | 'purple';
+export type FilterChipTone =
+  | 'blue'
+  | 'green'
+  | 'amber'
+  | 'red'
+  | 'pink'
+  | 'hotRed'
+  | 'purple';
 
 export type FilterChipItem = {
   key: string;

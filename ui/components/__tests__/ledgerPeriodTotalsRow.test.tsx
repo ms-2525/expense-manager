@@ -75,4 +75,22 @@ describe('LedgerPeriodTotalsRow', () => {
     expect(spoken).toMatch(/1,00,000/);
     expect(spoken).not.toMatch(/Xfer/i);
   });
+
+  it('inline density is Net only (day CB is not inside this wrap)', () => {
+    let tree: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(
+        <LedgerPeriodTotalsRow
+          totals={totals}
+          currencySymbol="₹"
+          amountDisplayFormat="integer"
+          density="inline"
+        />,
+      );
+    });
+    const labels = collectText(tree!.root);
+    expect(labels.some((t) => t.includes('Net'))).toBe(true);
+    expect(labels.join(' ')).not.toMatch(/CB /);
+  });
 });
+

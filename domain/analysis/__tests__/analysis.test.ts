@@ -13,6 +13,7 @@ import {
   buildTagRankings,
   buildNameFieldRankings,
   buildCashbackReport,
+  filterCashbackReport,
   buildTopSpends,
   buildTopTransactions,
   buildTransferList,
@@ -79,7 +80,7 @@ function line(overrides: Partial<AnalysisLine> = {}): AnalysisLine {
     remarks: null,
     isLinked: false,
     isReconciled: false,
-    cashbackPercentBp: 0,
+    cashbackPercentBp: null,
     status: 'manual',
     hasAttachment: false,
     ...overrides,
@@ -1311,7 +1312,7 @@ describe('buildTopTransactions', () => {
 });
 
 describe('buildCashbackReport', () => {
-  it('ranks by cashback amount and totals earn in the window', () => {
+  it('includes no-rate and 0% as distinct buckets; drops transfers', () => {
     const window = buildAnalysisWindow('month', 4, 1, 0);
     const day = window.periods[0]!.startIso;
     const lines = [
@@ -1330,10 +1331,17 @@ describe('buildCashbackReport', () => {
         transactionDate: day,
       }),
       line({
+        transactionId: 'zero',
+        type: 'expense',
+        amountMinor: 8_000,
+        cashbackPercentBp: 0,
+        transactionDate: day,
+      }),
+      line({
         transactionId: 'no-cb',
         type: 'expense',
         amountMinor: 50_000,
-        cashbackPercentBp: 0,
+        cashbackPercentBp: null,
         transactionDate: day,
       }),
       line({
@@ -1345,16 +1353,19 @@ describe('buildCashbackReport', () => {
       }),
     ];
     const report = buildCashbackReport(lines, window);
-    expect(report.rows.map((r) => r.line.transactionId)).toEqual([
+    expect(report.rows.map((r) => r.line.transactionId).sort()).toEqual([
       'big',
+      'no-cb',
       'small',
+      'zero',
     ]);
-    expect(report.rows[0]!.cashbackMinor).toBe(5000);
     expect(report.totalCashbackMinor).toBe(5100);
-    expect(report.txnCount).toBe(2);
+    expect(report.txnCount).toBe(4);
     expect(report.byRate).toEqual([
       { percentBp: 500, cashbackMinor: 5000, txnCount: 1 },
       { percentBp: 100, cashbackMinor: 100, txnCount: 1 },
+      { percentBp: 0, cashbackMinor: 0, txnCount: 1 },
+      { percentBp: null, cashbackMinor: 0, txnCount: 1 },
     ]);
   });
 
@@ -1474,6 +1485,70 @@ describe('buildCashbackReport', () => {
     expect(report.rows).toHaveLength(45);
     expect(report.txnCount).toBe(45);
     expect(report.totalCashbackMinor).toBe(45 * 100);
+  });
+
+  it('lists newest date first (not largest earn)', () => {
+    const window = buildAnalysisWindow('month', 4, 1, 0);
+    const start = window.periods[0]!.startIso;
+    const later = window.periods[0]!.endIso;
+    const lines = [
+      line({
+        transactionId: 'old-big',
+        type: 'expense',
+        amountMinor: 100_000,
+        cashbackPercentBp: 500,
+        transactionDate: start,
+      }),
+      line({
+        transactionId: 'new-small',
+        type: 'expense',
+        amountMinor: 10_000,
+        cashbackPercentBp: 100,
+        transactionDate: later,
+      }),
+    ];
+    const report = buildCashbackReport(lines, window);
+    expect(report.rows.map((r) => r.line.transactionId)).toEqual([
+      'new-small',
+      'old-big',
+    ]);
+  });
+
+  it('filterCashbackReport keeps summary + list on the selected rates', () => {
+    const window = buildAnalysisWindow('month', 4, 1, 0);
+    const day = window.periods[0]!.startIso;
+    const report = buildCashbackReport(
+      [
+        line({
+          transactionId: 'five',
+          cashbackPercentBp: 500,
+          amountMinor: 10_000,
+          transactionDate: day,
+        }),
+        line({
+          transactionId: 'none',
+          cashbackPercentBp: null,
+          amountMinor: 20_000,
+          transactionDate: day,
+        }),
+        line({
+          transactionId: 'zero',
+          cashbackPercentBp: 0,
+          amountMinor: 8_000,
+          transactionDate: day,
+        }),
+      ],
+      window,
+    );
+    expect(filterCashbackReport(report, []).txnCount).toBe(3);
+    const onlyNone = filterCashbackReport(report, ['none']);
+    expect(onlyNone.rows.map((r) => r.line.transactionId)).toEqual(['none']);
+    expect(onlyNone.byRate).toEqual([
+      { percentBp: null, cashbackMinor: 0, txnCount: 1 },
+    ]);
+    const mix = filterCashbackReport(report, [500, 'none']);
+    expect(mix.txnCount).toBe(2);
+    expect(mix.totalCashbackMinor).toBe(500);
   });
 });
 

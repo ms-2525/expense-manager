@@ -1,31 +1,38 @@
 /**
- * Cashback report — total net earn, % rollups, ranked txns with earn ₹.
- * Amounts from domain cashbackAmountMinor (rate on txn, not a stored ₹).
- * Rate totals key by % only (account-wise masters with the same % merge).
+ * Cashback report — % summary (count + ₹ on one line) + date-wise list.
+ * Signed cashback under each amount (shared ledger card). Tap a % row to filter.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import type { CashbackReport } from '@/domain/analysis';
 import {
-  formatIsoForDisplay,
-  type DateDisplayFormat,
-} from '@/domain/dates';
+  analysisFormToCashflowDisplayMinor,
+  cashbackReportRateKey,
+  filterCashbackReport,
+  formatCashbackReportRateLabel,
+  type CashbackReport,
+  type CashbackReportRateKey,
+} from '@/domain/analysis';
+import { type DateDisplayFormat } from '@/domain/dates';
 import {
   formatMoneyMinor,
-  formatPercentLabel,
+  globalListDayTotalsFromSignedRows,
   type AmountDisplayFormat,
 } from '@/domain/money';
+import { AppPressable } from '@/ui/components/AppPressable';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { GlobalTransactionLedgerCard } from '@/ui/components/GlobalTransactionLedgerCard';
 import { LedgerLoadNextButton } from '@/ui/components/LedgerLoadNextButton';
+import { buildDaySections } from '@/ui/components/ledgerDaySections';
+import { LedgerDaySectionHeader } from '@/ui/components/LedgerDaySectionHeader';
+import { LedgerTxnRows } from '@/ui/components/LedgerDaySectionList';
 import { MoneyText } from '@/ui/components/MoneyText';
-import { Subtext } from '@/ui/components/Subtext';
 import {
   colors,
   fonts,
   fontSize,
+  layout,
   moneyFlow,
   radii,
   space,
@@ -48,6 +55,9 @@ type Props = {
   amountDisplayFormat: AmountDisplayFormat;
   dateDisplayFormat: DateDisplayFormat;
   windowRangeLabel: string;
+  accountFilterId?: string | null;
+  selectedRates: readonly CashbackReportRateKey[];
+  onSelectedRatesChange: (next: CashbackReportRateKey[]) => void;
   onPressLine: (transactionId: string) => void;
 };
 
@@ -57,17 +67,24 @@ export function AnalysisCashbackReport({
   amountDisplayFormat,
   dateDisplayFormat,
   windowRangeLabel,
+  accountFilterId = null,
+  selectedRates,
+  onSelectedRatesChange,
   onPressLine,
 }: Props) {
+  const visible = useMemo(
+    () => filterCashbackReport(report, selectedRates),
+    [report, selectedRates],
+  );
   const [visibleLimit, setVisibleLimit] = useState(ANALYSIS_SHEET_PAGE_SIZE);
 
   useEffect(() => {
     setVisibleLimit(ANALYSIS_SHEET_PAGE_SIZE);
-  }, [report.rows]);
+  }, [visible.rows]);
 
-  const total = report.rows.length;
+  const total = visible.rows.length;
   const limit = analysisSheetVisibleLimit(total, visibleLimit);
-  const pageRows = report.rows.slice(0, limit);
+  const pageRows = visible.rows.slice(0, limit);
   const hasMore = analysisSheetHasMore(limit, total);
   const countLabel = analysisSheetCountLabel(limit, total);
 
@@ -75,40 +92,86 @@ export function AnalysisCashbackReport({
     setVisibleLimit((current) => analysisSheetNextLimit(current, total));
   }, [total]);
 
-  const totalText = formatMoneyMinor(
-    report.totalCashbackMinor,
-    currencySymbol,
-    amountDisplayFormat,
-  ).text;
-  const maxRateMag = Math.max(
-    1,
-    ...report.byRate.map((r) => Math.abs(r.cashbackMinor)),
+  const soleRate =
+    selectedRates.length === 1 ? selectedRates[0] : null;
+
+  const dayTotals = useMemo(
+    () =>
+      globalListDayTotalsFromSignedRows(
+        visible.rows.map((row) => ({
+          transactionDate: row.line.transactionDate,
+          type: row.line.type,
+          amountMinor: analysisFormToCashflowDisplayMinor(
+            row.line.type,
+            row.line.amountMinor,
+          ),
+          categoryIsInvestment: row.line.categoryIsInvestment,
+        })),
+      ),
+    [visible.rows],
   );
-  const rateShareDenom =
-    report.byRate.reduce((s, r) => s + Math.abs(r.cashbackMinor), 0) || 1;
-  const barColor = moneyFlow.income.solid;
+
+  const cashbackByDay = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const row of visible.rows) {
+      const d = row.line.transactionDate;
+      map.set(d, (map.get(d) ?? 0) + row.cashbackMinor);
+    }
+    return map;
+  }, [visible.rows]);
+
+  const daySections = useMemo(
+    () =>
+      buildDaySections(
+        pageRows.map((row) => ({
+          ...row,
+          id: row.line.transactionId,
+          transactionDate: row.line.transactionDate,
+        })),
+        dayTotals,
+        dateDisplayFormat,
+      ).map((section) => ({
+        ...section,
+        cashbackMinor: cashbackByDay.get(section.dateIso) ?? 0,
+      })),
+    [pageRows, dayTotals, dateDisplayFormat, cashbackByDay],
+  );
+
+  const ratedCount = visible.rows.filter(
+    (r) => r.percentBp != null && r.percentBp > 0,
+  ).length;
+  const zeroCount = visible.rows.filter((r) => r.percentBp === 0).length;
+  const noneCount = visible.rows.filter((r) => r.percentBp == null).length;
+
+  function onPressRate(key: CashbackReportRateKey) {
+    if (soleRate === key) {
+      onSelectedRatesChange([]);
+      return;
+    }
+    onSelectedRatesChange([key]);
+  }
 
   return (
     <View style={analysisPanelStyles.reportBody}>
       <AnalysisReportHeader
         title="Cashback"
-        subtitle={`${windowRangeLabel} · net earn on rates · largest |earn| first`}
+        subtitle={`${windowRangeLabel} · net earn · newest date first`}
       />
 
       <View style={styles.totalCard}>
         <Text style={styles.totalLabel}>Total cashback (net)</Text>
         <MoneyText
-          minor={report.totalCashbackMinor}
+          minor={visible.totalCashbackMinor}
           currencySymbol={currencySymbol}
           amountDisplayFormat={amountDisplayFormat}
           size="lg"
           numberOfLines={1}
           style={styles.totalAmount}
         />
-        <Text style={styles.totalMeta} numberOfLines={1}>
-          {report.txnCount === 0
-            ? 'No cashback in this window'
-            : `${report.txnCount} txn${report.txnCount !== 1 ? 's' : ''} · ${totalText} net`}
+        <Text style={styles.totalMeta}>
+          {visible.txnCount === 0
+            ? 'No transactions in this filter'
+            : `${visible.txnCount} txn${visible.txnCount !== 1 ? 's' : ''} · ${ratedCount} with a % · ${zeroCount} at 0% · ${noneCount} with no rate`}
         </Text>
       </View>
 
@@ -116,124 +179,109 @@ export function AnalysisCashbackReport({
         <View style={analysisPanelStyles.panel}>
           <View style={styles.panelHead}>
             <Text style={styles.headMeta}>
-              By rate · same % totals as one
-              {report.byRate.length > 1
-                ? ` · ${report.byRate.length} rates`
+              By rate · tap to filter the list
+              {visible.byRate.length > 1
+                ? ` · ${visible.byRate.length} rates`
                 : ''}
             </Text>
-            <View style={analysisPanelStyles.legendItem}>
-              <View
-                style={[
-                  analysisPanelStyles.swatch,
-                  { backgroundColor: barColor },
-                ]}
-              />
-              <Text style={analysisPanelStyles.legendLabel}>Earn</Text>
-            </View>
           </View>
-          {report.byRate.map((rate, i) => {
-            const barPct = Math.min(
-              100,
-              (Math.abs(rate.cashbackMinor) / maxRateMag) * 100,
-            );
-            const sharePct = Math.round(
-              (Math.abs(rate.cashbackMinor) / rateShareDenom) * 100,
-            );
+          {visible.byRate.map((rate, i) => {
+            const key = cashbackReportRateKey(rate.percentBp);
+            const selected = soleRate === key;
+            const earnText =
+              rate.percentBp == null
+                ? '—'
+                : formatMoneyMinor(
+                    rate.cashbackMinor,
+                    currencySymbol,
+                    amountDisplayFormat,
+                  ).text;
             return (
-              <View
-                key={rate.percentBp}
+              <AppPressable
+                key={String(key)}
+                onPress={() => onPressRate(key)}
                 style={[
                   styles.rateRow,
-                  i < report.byRate.length - 1 && styles.rateRowBorder,
+                  i < visible.byRate.length - 1 && styles.rateRowBorder,
+                  selected && styles.rateRowSel,
                 ]}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
+                accessibilityLabel={`${formatCashbackReportRateLabel(key)}, ${rate.txnCount} transactions`}
               >
                 <Text style={styles.pos}>{i + 1}</Text>
                 <View style={styles.rateMeta}>
                   <View style={styles.nameRow}>
                     <Text style={styles.rateName} numberOfLines={1}>
-                      {formatPercentLabel(rate.percentBp)}
+                      {formatCashbackReportRateLabel(key)}
                     </Text>
-                    <Text style={styles.share}>{sharePct}%</Text>
-                  </View>
-                  <Subtext numberOfLines={1}>
-                    {rate.txnCount} txn{rate.txnCount !== 1 ? 's' : ''}
-                  </Subtext>
-                  <View style={styles.barTrack}>
-                    <View
-                      style={[
-                        styles.barFill,
-                        {
-                          width: `${barPct}%`,
-                          backgroundColor: barColor,
-                        },
-                      ]}
-                    />
+                    <Text style={styles.cnt}>
+                      {rate.txnCount} txn{rate.txnCount !== 1 ? 's' : ''}
+                    </Text>
                   </View>
                 </View>
-                <MoneyText
-                  minor={rate.cashbackMinor}
-                  currencySymbol={currencySymbol}
-                  amountDisplayFormat={amountDisplayFormat}
-                  size="md"
+                <Text
+                  style={[
+                    styles.rateAmount,
+                    rate.cashbackMinor === 0 && styles.rateAmountZero,
+                    rate.cashbackMinor < 0 && styles.rateAmountNeg,
+                  ]}
                   numberOfLines={1}
-                  style={styles.rateAmount}
-                />
-              </View>
+                >
+                  {earnText}
+                </Text>
+              </AppPressable>
             );
           })}
         </View>
       ) : null}
 
-      {report.rows.length === 0 ? (
+      {visible.rows.length === 0 ? (
         <EmptyState
           icon="gift-outline"
           title="No cashback"
-          body="No transactions with a cashback rate in this window. Set a rate on spends, or change the period / account."
+          body="No transactions in this window for the account, type, and cashback filter."
         />
       ) : (
         <View style={styles.txnList}>
-          <Text style={styles.txnListHead}>
-            Transactions · earn shown first
-          </Text>
+          <Text style={styles.txnListHead}>Transactions · by date</Text>
           {countLabel ? (
             <Text style={styles.txnListCount}>{countLabel}</Text>
           ) : null}
-          {pageRows.map((row) => (
-            <View key={row.line.transactionId} style={styles.txnBlock}>
-              <View style={styles.earnRow}>
-                <Text style={styles.earnLabel}>Earn</Text>
-                <MoneyText
-                  minor={row.cashbackMinor}
+          <View style={styles.txnListBleed}>
+            {daySections.map((section) => (
+              <View key={section.key}>
+                <LedgerDaySectionHeader
+                  title={section.title}
+                  totals={section.totals}
                   currencySymbol={currencySymbol}
                   amountDisplayFormat={amountDisplayFormat}
-                  size="md"
-                  numberOfLines={1}
-                  style={styles.earnAmt}
+                  cashbackMinor={section.cashbackMinor}
                 />
-                <Text style={styles.earnPct}>
-                  {formatPercentLabel(row.percentBp)}
-                </Text>
+                <LedgerTxnRows
+                  items={section.data}
+                  keyExtractor={(row) => row.line.transactionId}
+                  renderItem={(row) => (
+                    <GlobalTransactionLedgerCard
+                      item={analysisLineToLedgerCard(
+                        row.line,
+                        accountFilterId,
+                      )}
+                      currencySymbol={currencySymbol}
+                      amountDisplayFormat={amountDisplayFormat}
+                      onPress={() => onPressLine(row.line.transactionId)}
+                    />
+                  )}
+                />
               </View>
-              <GlobalTransactionLedgerCard
-                applyScreenInset={false}
-                item={analysisLineToLedgerCard(row.line)}
-                currencySymbol={currencySymbol}
-                amountDisplayFormat={amountDisplayFormat}
-                dateLabel={formatIsoForDisplay(
-                  row.line.transactionDate,
-                  dateDisplayFormat,
-                )}
-                onPress={() => onPressLine(row.line.transactionId)}
+            ))}
+            {hasMore ? (
+              <LedgerLoadNextButton
+                pageSize={ANALYSIS_SHEET_PAGE_SIZE}
+                onPress={loadMore}
               />
-            </View>
-          ))}
-          {hasMore ? (
-            <LedgerLoadNextButton
-              bleedHorizontal={false}
-              pageSize={ANALYSIS_SHEET_PAGE_SIZE}
-              onPress={loadMore}
-            />
-          ) : null}
+            ) : null}
+          </View>
         </View>
       )}
     </View>
@@ -291,13 +339,16 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.stroke,
   },
+  rateRowSel: {
+    backgroundColor: colors.primarySoft,
+  },
   pos: {
     fontFamily: fonts.bold,
     fontSize: fontSize.sm,
     color: colors.textMuted,
     width: 18,
   },
-  rateMeta: { flex: 1, minWidth: 0, gap: space[4] },
+  rateMeta: { flex: 1, minWidth: 0 },
   nameRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -310,25 +361,31 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
     flex: 1,
   },
-  share: {
+  cnt: {
     fontFamily: fonts.semibold,
     fontSize: fontSize.xs,
     color: colors.textMuted,
   },
-  barTrack: {
-    height: 6,
-    borderRadius: radii.pill,
-    backgroundColor: colors.stroke,
-    overflow: 'hidden',
-  },
-  barFill: {
-    height: '100%',
-    borderRadius: radii.pill,
-  },
   rateAmount: {
+    fontFamily: fonts.bold,
+    fontSize: fontSize.md,
     color: moneyFlow.income.solid,
   },
+  rateAmountZero: {
+    color: colors.textMuted,
+  },
+  rateAmountNeg: {
+    color: moneyFlow.expense.solid,
+  },
   txnList: { gap: space[10] },
+  /**
+   * Same bleed as AnalysisTransactionSheet / LedgerDaySectionList so the
+   * day header's own 12px pad is the screen inset (not a second pad) and
+   * cards keep default cardInset.
+   */
+  txnListBleed: {
+    marginHorizontal: -layout.screenHorizontalPadding,
+  },
   txnListHead: {
     fontFamily: fonts.bold,
     fontSize: fontSize.xs,
@@ -340,26 +397,5 @@ const styles = StyleSheet.create({
     fontFamily: fonts.medium,
     fontSize: fontSize.xs,
     color: colors.textMuted,
-  },
-  txnBlock: { gap: space[4] },
-  earnRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[6],
-    paddingHorizontal: space[4],
-  },
-  earnLabel: {
-    fontFamily: fonts.bold,
-    fontSize: fontSize.xs,
-    color: colors.textMuted,
-    textTransform: 'uppercase',
-  },
-  earnAmt: {
-    color: moneyFlow.income.solid,
-  },
-  earnPct: {
-    fontFamily: fonts.medium,
-    fontSize: fontSize.xs,
-    color: colors.textSecondary,
   },
 });

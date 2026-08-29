@@ -102,12 +102,16 @@ export function cashbackApplyBlockReason(args: {
 }
 
 export function countCashbackOverwrites(
-  rows: readonly { cashbackPercentBp: number }[],
+  rows: readonly { cashbackPercentBp: number | null }[],
   percentBp: number,
 ): number {
   let n = 0;
   for (const row of rows) {
-    if (row.cashbackPercentBp > 0 && row.cashbackPercentBp !== percentBp) {
+    if (
+      row.cashbackPercentBp != null &&
+      row.cashbackPercentBp > 0 &&
+      row.cashbackPercentBp !== percentBp
+    ) {
       n += 1;
     }
   }

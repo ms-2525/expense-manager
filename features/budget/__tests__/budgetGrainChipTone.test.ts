@@ -14,17 +14,21 @@ describe('budgetGrainChipTone', () => {
     expect(budgetGrainChipTone('close')).toBe('amber');
   });
 
-  it('maps over / behind / exceeded to red', () => {
-    expect(budgetGrainChipTone('over')).toBe('red');
-    expect(budgetGrainChipTone('behind')).toBe('red');
-    expect(budgetGrainChipTone('exceeded')).toBe('red');
+  it('maps over / behind to dark pink; exceeded to hot red', () => {
+    expect(budgetGrainChipTone('over')).toBe('pink');
+    expect(budgetGrainChipTone('behind')).toBe('pink');
+    expect(budgetGrainChipTone('exceeded')).toBe('hotRed');
   });
 });
 
 describe('worstBudgetChipTone', () => {
-  it('uses red when any time bucket is over, even if another is green', () => {
-    expect(worstBudgetChipTone(['under', 'exceeded'])).toBe('red');
-    expect(worstBudgetChipTone(['close', 'over'])).toBe('red');
+  it('uses hot red when any time bucket is over cap', () => {
+    expect(worstBudgetChipTone(['under', 'exceeded'])).toBe('hotRed');
+    expect(worstBudgetChipTone(['close', 'over'])).toBe('pink');
+  });
+
+  it('uses dark pink when the hottest bucket is 91–100%', () => {
+    expect(worstBudgetChipTone(['under', 'over'])).toBe('pink');
   });
 
   it('uses amber when the hottest bucket is close', () => {

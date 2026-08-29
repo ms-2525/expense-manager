@@ -147,7 +147,7 @@ function qualifyingLines(
   const out: AnalysisLine[] = [];
   for (const line of inWin) {
     if (line.type === 'transfer') continue;
-    if (line.cashbackPercentBp <= 0) continue;
+    if (line.cashbackPercentBp == null || line.cashbackPercentBp <= 0) continue;
     if (line.accountId == null || line.accountId === '') continue;
     if (seen.has(line.transactionId)) continue;
     seen.add(line.transactionId);
@@ -214,6 +214,8 @@ export function buildCashbackRatesReport(
   };
 
   for (const line of qualified) {
+    const percentBp = line.cashbackPercentBp;
+    if (percentBp == null || percentBp <= 0) continue;
     const accountId = line.accountId as string;
     const catId = line.categoryId ?? '__others__';
     const catName = line.categoryName ?? 'Others';
@@ -231,7 +233,7 @@ export function buildCashbackRatesReport(
     } else if (!cat.categoryIcon && line.categoryIcon) {
       cat.categoryIcon = line.categoryIcon;
     }
-    addRate(accountRates(cat.byAccount, accountId), line.cashbackPercentBp);
+    addRate(accountRates(cat.byAccount, accountId), percentBp);
 
     const subId = line.subcategoryId ?? ANALYSIS_NONE_SUBCATEGORY_ID;
     const subName = line.subcategoryId
@@ -250,7 +252,7 @@ export function buildCashbackRatesReport(
     } else if (line.subcategoryId && !sub.subcategoryIcon && line.subcategoryIcon) {
       sub.subcategoryIcon = line.subcategoryIcon;
     }
-    addRate(accountRates(sub.byAccount, accountId), line.cashbackPercentBp);
+    addRate(accountRates(sub.byAccount, accountId), percentBp);
 
     const payeeId = line.payeeId ?? ANALYSIS_NONE_PAYEE_ID;
     const payeeName = line.payeeId
@@ -267,7 +269,7 @@ export function buildCashbackRatesReport(
       };
       payees.set(payeeId, payee);
     }
-    addRate(accountRates(payee.byAccount, accountId), line.cashbackPercentBp);
+    addRate(accountRates(payee.byAccount, accountId), percentBp);
   }
 
   const columnIds = new Set(columns.map((c) => c.accountId));

@@ -1,5 +1,12 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from 'react-native';
 
 import type { AnalysisLine } from '@/domain/analysis';
 import { analysisFormToCashflowDisplayMinor } from '@/domain/analysis';
@@ -42,6 +49,12 @@ import {
   analysisSheetVisibleLimit,
   type AnalysisSheetLineGroup,
 } from './analysisSheetPaging';
+import {
+  analysisSheetLimitAfterListChange,
+  analysisSheetRestoreScrollY,
+  captureAnalysisSheetTxnRestore,
+  type AnalysisSheetTxnRestore,
+} from './analysisSheetTxnRestore';
 
 /**
  * Sheet body: same L/R as select sheets / Screen (`layout.screenHorizontalPadding`).
@@ -76,6 +89,7 @@ type Props = {
   /**
    * Show this sheet again after Back from a tapped transaction.
    * Parent must pass rebuilt `transactions` for the same tap (not a snapshot).
+   * Scroll + Load next are restored inside this sheet.
    */
   onReopen: () => void;
   onPressTransaction: (transactionId: string) => void;
@@ -135,13 +149,12 @@ export function AnalysisTransactionSheet({
   // this Modal up while the transaction stack screen mounts).
   const { pressSheetGear } = useReopenSheetAfterManageGear(onReopen, onClose);
   const [visibleLimit, setVisibleLimit] = useState(ANALYSIS_SHEET_PAGE_SIZE);
+  const scrollRef = useRef<ScrollView>(null);
+  const scrollYRef = useRef(0);
+  const restoreRef = useRef<AnalysisSheetTxnRestore | null>(null);
 
   const grouped = lineGroups != null && lineGroups.length > 0;
   const listByDay = groupByDay || grouped;
-
-  useEffect(() => {
-    setVisibleLimit(ANALYSIS_SHEET_PAGE_SIZE);
-  }, [transactions, lineGroups]);
 
   const sourceRows = useMemo(
     () =>
@@ -150,6 +163,16 @@ export function AnalysisTransactionSheet({
         : transactions,
     [lineGroups, transactions],
   );
+
+  useEffect(() => {
+    setVisibleLimit(
+      analysisSheetLimitAfterListChange(
+        restoreRef.current,
+        sourceRows.length,
+        ANALYSIS_SHEET_PAGE_SIZE,
+      ),
+    );
+  }, [transactions, lineGroups, sourceRows.length]);
 
   const total = sourceRows.length;
   const limit = analysisSheetVisibleLimit(total, visibleLimit);
@@ -206,8 +229,56 @@ export function AnalysisTransactionSheet({
     setVisibleLimit((current) => analysisSheetNextLimit(current, total));
   }, [total]);
 
+  const handleScroll = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      scrollYRef.current = event.nativeEvent.contentOffset.y;
+    },
+    [],
+  );
+
+  const tryRestoreScroll = useCallback(
+    (contentHeight?: number) => {
+      if (!visible) return;
+      const pending = restoreRef.current;
+      if (!pending) return;
+      const y = analysisSheetRestoreScrollY(pending);
+      if (y <= 0) {
+        restoreRef.current = null;
+        return;
+      }
+      if (
+        contentHeight != null &&
+        contentHeight < y + 1 &&
+        visibleLimit < pending.visibleLimit
+      ) {
+        return;
+      }
+      scrollRef.current?.scrollTo({ y, animated: false });
+      restoreRef.current = null;
+    },
+    [visible, visibleLimit],
+  );
+
+  const handleContentSizeChange = useCallback(
+    (_width: number, height: number) => {
+      tryRestoreScroll(height);
+    },
+    [tryRestoreScroll],
+  );
+
+  const handleDismiss = useCallback(() => {
+    restoreRef.current = null;
+    scrollYRef.current = 0;
+    setVisibleLimit(ANALYSIS_SHEET_PAGE_SIZE);
+    onClose();
+  }, [onClose]);
+
   const handlePressTransaction = useCallback(
     (transactionId: string) => {
+      restoreRef.current = captureAnalysisSheetTxnRestore(
+        scrollYRef.current,
+        visibleLimit,
+      );
       // Hosted list unmounts when the sheet closes — parent owns the
       // reopen gate so navigate is not cancelled.
       if (hosted) {
@@ -216,7 +287,7 @@ export function AnalysisTransactionSheet({
       }
       pressSheetGear(() => onPressTransaction(transactionId));
     },
-    [hosted, pressSheetGear, onPressTransaction],
+    [hosted, pressSheetGear, onPressTransaction, visibleLimit],
   );
   const ledgerScope: LedgerListScope =
     accountFilterId != null ? 'account' : 'global';
@@ -370,14 +441,18 @@ export function AnalysisTransactionSheet({
           <HeaderIconButton
             icon="close"
             accessibilityLabel="Close transaction list"
-            onPress={onClose}
+            onPress={handleDismiss}
           />
         </View>
         <ScrollView
+          ref={scrollRef}
           style={styles.hostedScroll}
           contentContainerStyle={bodyStyle}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator
+          onScroll={handleScroll}
+          scrollEventThrottle={16}
+          onContentSizeChange={handleContentSizeChange}
         >
           {body}
         </ScrollView>
@@ -388,12 +463,15 @@ export function AnalysisTransactionSheet({
   return (
     <CenteredOverlay
       visible={visible}
-      onDismiss={onClose}
+      onDismiss={handleDismiss}
       motionVariant="sheet"
       edgePaddingHorizontal={layout.screenHorizontalPadding}
       cardStyle={styles.overlayCard}
       bodyStyle={bodyStyle}
       footer={footer}
+      scrollRef={scrollRef}
+      onScroll={handleScroll}
+      onContentSizeChange={handleContentSizeChange}
     >
       {body}
     </CenteredOverlay>

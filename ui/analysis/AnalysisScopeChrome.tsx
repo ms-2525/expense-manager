@@ -27,6 +27,7 @@ type Props = {
   showAccount?: boolean;
   /** Extra pills on the same row as All accounts (cashback rates). */
   afterChips?: ReactNode;
+  omitTransferFlow?: boolean;
 };
 
 export function AnalysisScopeChrome({
@@ -37,6 +38,7 @@ export function AnalysisScopeChrome({
   showPeriodField = true,
   showAccount = true,
   afterChips,
+  omitTransferFlow = false,
 }: Props) {
   const { state, data } = analysis;
   const accountOptions = useMemo(
@@ -102,6 +104,7 @@ export function AnalysisScopeChrome({
         onResetPeriod={analysis.resetPeriodOffset}
         showAccount={showAccount}
         afterChips={afterChips}
+        omitTransferFlow={omitTransferFlow}
       />
     </View>
   );

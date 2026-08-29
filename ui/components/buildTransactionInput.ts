@@ -19,7 +19,7 @@ import {
   DEFAULT_AMOUNT_DISPLAY_FORMAT,
   MoneyFormatError,
   parseAmountToMinor,
-  parsePercentToBp,
+  parseOptionalPercentToBp,
   type AmountDisplayFormat,
 } from '@/domain/money';
 import { TRANSACTION_TYPES } from '@/domain/transactions';
@@ -150,9 +150,9 @@ export function buildTransactionInput(
     throw e;
   }
 
-  let cashbackPercentBp = 0;
+  let cashbackPercentBp: number | null = null;
   try {
-    cashbackPercentBp = parsePercentToBp(form.cashbackPercent);
+    cashbackPercentBp = parseOptionalPercentToBp(form.cashbackPercent);
   } catch (e) {
     throw e;
   }

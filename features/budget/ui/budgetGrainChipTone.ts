@@ -13,7 +13,8 @@ export function budgetGrainChipTone(
 ): FilterChipTone {
   const bucket = budgetToneBucket(tone);
   if (bucket === 'warning') return 'amber';
-  if (bucket === 'red') return 'red';
+  if (bucket === 'exceeded') return 'hotRed';
+  if (bucket === 'red') return 'pink';
   return 'green';
 }
 
@@ -22,6 +23,8 @@ const CHIP_TONE_RANK: Record<FilterChipTone, number> = {
   green: 1,
   amber: 2,
   red: 3,
+  pink: 3,
+  hotRed: 4,
   purple: 0,
 };
 
@@ -33,7 +36,7 @@ export function worstBudgetChipTone(
   for (const tone of tones) {
     const next = budgetGrainChipTone(tone);
     if (CHIP_TONE_RANK[next] > CHIP_TONE_RANK[worst]) worst = next;
-    if (worst === 'red') return 'red';
+    if (worst === 'hotRed') return 'hotRed';
   }
   return worst;
 }

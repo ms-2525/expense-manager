@@ -722,8 +722,13 @@ export function useAnalysis(options?: UseAnalysisOptions) {
   }, [scopedLines, data.window]);
 
   const cashbackReport = useMemo(() => {
-    return buildCashbackReport(scopedLines, data.window);
-  }, [scopedLines, data.window]);
+    const flow = state.flow === 'transfer' ? 'all' : state.flow;
+    const lines = scopedLines.filter((l) => {
+      if (l.type === 'transfer') return false;
+      return analysisLineMatchesFlow(l, flow);
+    });
+    return buildCashbackReport(lines, data.window);
+  }, [scopedLines, data.window, state.flow]);
 
   const cashbackRatesReport = useMemo(() => {
     return buildCashbackRatesReport(

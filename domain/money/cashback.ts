@@ -24,7 +24,8 @@ export type CashbackTxnType = TransactionType;
 
 /**
  * Parse display percent ("5", "1.75", "5%") → basis points.
- * Empty → 0 (no cashback).
+ * Empty → 0. Prefer {@link parseOptionalPercentToBp} at form boundaries
+ * (blank = no rate, `"0"` = 0% applied).
  */
 export function parsePercentToBp(raw: string): number {
   const t = raw.trim().replace(/%/g, '');
@@ -37,6 +38,55 @@ export function parsePercentToBp(raw: string): number {
     throw new Error('Cashback % out of range.');
   }
   return Math.round(n * 100);
+}
+
+/**
+ * Form / import parse: blank → `null` (no rate). `"0"` / `"0%"` → `0` (0% applied).
+ */
+export function parseOptionalPercentToBp(raw: string): number | null {
+  if (!raw.trim()) return null;
+  return parsePercentToBp(raw);
+}
+
+/**
+ * SQLite pair: `cashback_percent_bp` + `cashback_rate_set`.
+ * `null` percent = no rate (rate_set 0). `0` = explicit 0%.
+ */
+export function storedCashbackColumns(percentBp: number | null | undefined): {
+  cashbackPercentBp: number;
+  cashbackRateSet: 0 | 1;
+} {
+  if (percentBp == null) {
+    return { cashbackPercentBp: 0, cashbackRateSet: 0 };
+  }
+  if (!Number.isInteger(percentBp) || percentBp < 0) {
+    throw new Error('Cashback basis points must be a non-negative integer.');
+  }
+  if (percentBp > CASHBACK_PERCENT_BP_MAX) {
+    throw new Error('Cashback % out of range.');
+  }
+  return { cashbackPercentBp: percentBp, cashbackRateSet: 1 };
+}
+
+/**
+ * Read stored pair → domain `number | null`.
+ * Missing `rateSet` (old mocks / pre-migration rows): `percent > 0` is a rate.
+ */
+export function readStoredCashbackPercentBp(
+  percentBp: number | null | undefined,
+  rateSet: number | null | undefined,
+): number | null {
+  if (rateSet === 1) {
+    const bp = percentBp ?? 0;
+    if (!Number.isInteger(bp) || bp < 0) {
+      throw new Error('Cashback basis points must be a non-negative integer.');
+    }
+    return bp;
+  }
+  if (rateSet == null && percentBp != null && percentBp > 0) {
+    return percentBp;
+  }
+  return null;
 }
 
 /** Basis points → display percent without trailing junk ("1.5", "5"). */
@@ -78,6 +128,9 @@ export function cashbackAmountMinor(
  * Signed cashback for display / reports.
  * Expense: amount × %; income: flips so positive income shows negative cashback.
  * Transfer: 0.
+ *
+ * `amountMinor` is the **form** amount (expense spend is +). Ledger cards pass
+ * cash-flow signed amounts — use {@link ledgerSignedCashbackMinor}.
  */
 export function signedCashbackAmountMinor(
   amountMinor: number,
@@ -87,6 +140,22 @@ export function signedCashbackAmountMinor(
   if (type === 'transfer') return 0;
   const base = cashbackAmountMinor(amountMinor, percentBp);
   return type === 'income' ? -base : base;
+}
+
+/**
+ * Signed cashback for ledger cards (`amountMinor` is cash-flow signed:
+ * expense spend is −). `null` percent = no caption (do not show No CB).
+ * Transfer = no caption.
+ */
+export function ledgerSignedCashbackMinor(
+  cashFlowAmountMinor: number,
+  percentBp: number | null | undefined,
+  type: CashbackTxnType,
+): number | null {
+  if (percentBp == null || type === 'transfer') return null;
+  const formAmountMinor =
+    type === 'expense' ? -cashFlowAmountMinor : cashFlowAmountMinor;
+  return signedCashbackAmountMinor(formAmountMinor, percentBp, type);
 }
 
 /**

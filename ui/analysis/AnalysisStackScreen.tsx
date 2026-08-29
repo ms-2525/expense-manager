@@ -13,7 +13,11 @@ import {
 } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
-import { analysisWindowNewestPeriodSpan } from '@/domain/analysis';
+import {
+  analysisWindowNewestPeriodSpan,
+  formatCashbackReportRateLabel,
+  type CashbackReportRateKey,
+} from '@/domain/analysis';
 import { AnalysisCategoriesReport } from '@/ui/analysis/AnalysisCategoriesReport';
 import { AnalysisReportBody } from '@/ui/analysis/AnalysisReportBody';
 import { AnalysisScopeChrome } from '@/ui/analysis/AnalysisScopeChrome';
@@ -27,9 +31,11 @@ import {
 } from '@/ui/analysis/cashbackRatesDimension';
 import { analysisAccountHref, scopeFromAnalysisState } from '@/ui/analysis/analysisRoutes';
 import {
+  analysisReportOmitsTransferFlow,
   analysisScopeChromeFlags,
   type AnalysisReportId,
 } from '@/ui/analysis/analysisReports';
+import { CashbackRateFilterSheet } from '@/ui/analysis/CashbackRateFilterSheet';
 import { calendarTransactionSheetHost } from '@/ui/analysis/calendarSheetHost';
 import type { useAnalysis } from '@/ui/analysis/useAnalysis';
 import { useAnalysisTransactionSheet } from '@/ui/analysis/useAnalysisTransactionSheet';
@@ -75,6 +81,10 @@ export function AnalysisStackScreen({
   const [calendarLandscape, setCalendarLandscape] = useState(false);
   const [cashbackDimension, setCashbackDimension] =
     useState<CashbackRatesDimension>('categories');
+  const [cashbackRateFilter, setCashbackRateFilter] = useState<
+    CashbackReportRateKey[]
+  >([]);
+  const [cashbackRateSheetOpen, setCashbackRateSheetOpen] = useState(false);
   const restoreLandscapeRef = useRef(false);
   const { pressSheetGear } = useReopenSheetAfterManageGear(
     txnSheet.reopenSheet,
@@ -101,7 +111,7 @@ export function AnalysisStackScreen({
   ]);
   useHideArchivedAccountsStackHeader(
     analysis,
-    reportId === 'cashback-rates'
+    reportId === 'cashback-rates' || reportId === 'cashback'
       ? { onApplyCashback: openApplyCashback }
       : undefined,
   );
@@ -178,6 +188,13 @@ export function AnalysisStackScreen({
     lockScope,
   });
   const showCashbackDimChips = reportId === 'cashback-rates';
+  const showCashbackRateChip = reportId === 'cashback';
+  const cashbackRateChipLabel =
+    cashbackRateFilter.length === 0
+      ? 'All cashback'
+      : cashbackRateFilter.length === 1
+        ? formatCashbackReportRateLabel(cashbackRateFilter[0]!)
+        : `${cashbackRateFilter.length} rates`;
   const showScopeChrome = !lockScope || showCashbackDimChips;
   const renderScopeChrome = () => (
     <AnalysisScopeChrome
@@ -187,6 +204,9 @@ export function AnalysisStackScreen({
       showPeriodCount={chromeFlags.showPeriodCount}
       showPeriodField={chromeFlags.showPeriodField}
       showAccount={!lockScope}
+      omitTransferFlow={
+        reportId != null && analysisReportOmitsTransferFlow(reportId)
+      }
       afterChips={
         showCashbackDimChips ? (
           <>
@@ -203,6 +223,22 @@ export function AnalysisStackScreen({
               />
             ))}
           </>
+        ) : showCashbackRateChip ? (
+          <FilterChip
+            chip={{
+              key: 'cashback-rate',
+              label: cashbackRateChipLabel,
+              tone: 'purple',
+              selected: cashbackRateFilter.length > 0,
+              onClear:
+                cashbackRateFilter.length > 0
+                  ? () => setCashbackRateFilter([])
+                  : undefined,
+              clearAccessibilityLabel: 'Clear cashback filter',
+            }}
+            selected={cashbackRateFilter.length > 0}
+            onPress={() => setCashbackRateSheetOpen(true)}
+          />
         ) : undefined
       }
     />
@@ -241,6 +277,8 @@ export function AnalysisStackScreen({
             onCashbackRatePress={txnSheet.openCashbackRate}
             onDayPress={txnSheet.openCalendarDay}
             cashbackRatesDimension={cashbackDimension}
+            cashbackRateFilter={cashbackRateFilter}
+            onCashbackRateFilterChange={setCashbackRateFilter}
             onCalendarSummaryPress={txnSheet.openCalendarSummary}
             calendarScopeChrome={
               reportId === 'cashflow' ? renderScopeChrome() : undefined
@@ -270,6 +308,18 @@ export function AnalysisStackScreen({
           />
         ) : null}
       </ScrollView>
+
+      {reportId === 'cashback' ? (
+        <CashbackRateFilterSheet
+          visible={cashbackRateSheetOpen}
+          rates={analysis.cashbackReport.byRate}
+          selected={cashbackRateFilter}
+          currencySymbol={data.currencySymbol}
+          amountDisplayFormat={data.amountDisplayFormat}
+          onApply={setCashbackRateFilter}
+          onDismiss={() => setCashbackRateSheetOpen(false)}
+        />
+      ) : null}
 
       <AnalysisTransactionSheet
         visible={sheetHost === 'modal'}

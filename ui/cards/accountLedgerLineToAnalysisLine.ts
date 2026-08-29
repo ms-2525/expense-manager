@@ -39,7 +39,7 @@ export type StatementAnalysisLedgerLine = {
   remarks: string | null;
   isLinked: boolean;
   isReconciled: boolean;
-  cashbackPercentBp: number;
+  cashbackPercentBp: number | null;
   status: AnalysisLine['status'];
   hasAttachment: boolean;
   counterpartyAccountName: string | null;

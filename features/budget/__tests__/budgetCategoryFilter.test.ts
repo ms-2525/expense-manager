@@ -100,9 +100,9 @@ describe('buildBudgetCategoryFilterOptions', () => {
       {
         key: 'fuel',
         label: 'Fuel',
-        tone: 'red',
+        tone: 'hotRed',
         emoji: '⛽',
-        accessibilityLabel: 'Fuel, red',
+        accessibilityLabel: 'Fuel, hotRed',
       },
       {
         key: 'groceries',

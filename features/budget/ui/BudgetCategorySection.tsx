@@ -1,7 +1,6 @@
 /**
  * Category-first board (prototype C). Same well chrome as `BudgetGrainSection`.
- * Grain chips are `FilterChipStrip` (Year→Day, Cards hub fill/outline,
- * green/amber/red from that bucket’s parent bar, sideways scroll).
+ * Grain chips live on the card header (where the plain grain title was).
  * ⋮ acts on the selected parent.
  */
 
@@ -10,7 +9,7 @@ import { type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppPressable } from '@/ui/components/AppPressable';
-import { FilterChipStrip } from '@/ui/components/FilterChipStrip';
+import type { FilterChipItem } from '@/ui/components/FilterChipStrip';
 import { LeadingEmoji } from '@/ui/components/LeadingEmoji';
 import { TitleAboveSubtext } from '@/ui/components/Subtext';
 import { resolveMasterEmoji } from '@/ui/emoji/masterEmoji';
@@ -35,8 +34,15 @@ import type {
 import { budgetSelectedGrainSlot } from './budgetCategoryBoards';
 import { budgetGrainChipTone } from './budgetGrainChipTone';
 import { budgetGroupPanelStyles } from './budgetGrainPaint';
+import { BudgetLinkedMark } from './BudgetLinkedMark';
 import { BudgetPeriodStepper } from './BudgetPeriodStepper';
 import type { BudgetPaintCard } from './budgetPaint';
+
+export type BudgetCategoryGrainChips = {
+  chips: FilterChipItem[];
+  selectedKey: string;
+  onSelect: (key: string) => void;
+};
 
 export function BudgetCategorySection({
   board,
@@ -46,14 +52,19 @@ export function BudgetCategorySection({
   onStepNewer,
   children,
   onPressMenu,
+  showLinkedMark = false,
 }: {
   board: BudgetCategoryBoard;
   selectedGrain: BudgetGrain | undefined;
   onSelectGrain: (grain: BudgetGrain) => void;
   onStepOlder: (grain: BudgetGrain) => void;
   onStepNewer: (grain: BudgetGrain) => void;
-  children: (slot: BudgetCategoryGrainSlot) => ReactNode;
+  children: (
+    slot: BudgetCategoryGrainSlot,
+    grainChips: BudgetCategoryGrainChips,
+  ) => ReactNode;
   onPressMenu?: (parent: BudgetPaintCard) => void;
+  showLinkedMark?: boolean;
 }) {
   const slot = budgetSelectedGrainSlot(board, selectedGrain);
   const emoji = resolveMasterEmoji(board.icon);
@@ -74,6 +85,7 @@ export function BudgetCategorySection({
           <TitleAboveSubtext style={styles.name} numberOfLines={1}>
             {board.name}
           </TitleAboveSubtext>
+          {showLinkedMark ? <BudgetLinkedMark /> : null}
           {onPressMenu ? (
             <AppPressable
               accessibilityRole="button"
@@ -90,14 +102,6 @@ export function BudgetCategorySection({
             </AppPressable>
           ) : null}
         </View>
-        <FilterChipStrip
-          chips={chips}
-          selectedKey={slot.grain}
-          onSelect={(key) => {
-            if (isBudgetGrain(key)) onSelectGrain(key);
-          }}
-          style={styles.chips}
-        />
         <BudgetPeriodStepper
           grainTitle={grainTitle}
           label={slot.label}
@@ -108,7 +112,15 @@ export function BudgetCategorySection({
           onStepNewer={() => onStepNewer(slot.grain)}
         />
       </View>
-      <View style={budgetGroupPanelStyles.body}>{children(slot)}</View>
+      <View style={budgetGroupPanelStyles.body}>
+        {children(slot, {
+          chips,
+          selectedKey: slot.grain,
+          onSelect: (key) => {
+            if (isBudgetGrain(key)) onSelectGrain(key);
+          },
+        })}
+      </View>
     </View>
   );
 }
@@ -135,9 +147,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
-  },
-  chips: {
-    marginHorizontal: space[12],
-    marginBottom: space[8],
   },
 });

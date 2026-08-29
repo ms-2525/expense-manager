@@ -213,6 +213,8 @@ type AnalysisChromeProps = {
    * Categories / Payees). Use FilterChip, not a nested FilterChipStrip.
    */
   afterChips?: ReactNode;
+  /** Hide Transfer on the type sheet (Cashback report). */
+  omitTransferFlow?: boolean;
 };
 
 type ScopeChip = {
@@ -255,6 +257,7 @@ export function AnalysisChrome({
   onResetPeriod,
   showAccount = true,
   afterChips,
+  omitTransferFlow = false,
 }: AnalysisChromeProps) {
   const [grainOpen, setGrainOpen] = useState(false);
   const [customOpen, setCustomOpen] = useState(false);
@@ -301,11 +304,13 @@ export function AnalysisChrome({
       });
     }
     if (showFlow) {
+      const flowShown =
+        omitTransferFlow && flow === 'transfer' ? 'all' : flow;
       list.push({
         key: 'flow',
-        label: flowChipLabel(flow),
-        active: flow !== 'all',
-        accessibilityLabel: `Type: ${flowChipLabel(flow)}. Tap to change`,
+        label: flowChipLabel(flowShown),
+        active: flowShown !== 'all',
+        accessibilityLabel: `Type: ${flowChipLabel(flowShown)}. Tap to change`,
       });
     }
     if (showCategory) {
@@ -333,6 +338,7 @@ export function AnalysisChrome({
     accountName,
     showFlow,
     flow,
+    omitTransferFlow,
     showCategory,
     selectedCategory,
     periodCountChipVisible,
@@ -525,8 +531,12 @@ export function AnalysisChrome({
         <SelectField
           hideClosedField
           dense
-          options={[...FLOW_OPTIONS]}
-          value={flow}
+          options={
+            omitTransferFlow
+              ? FLOW_OPTIONS.filter((o) => o.value !== 'transfer')
+              : [...FLOW_OPTIONS]
+          }
+          value={omitTransferFlow && flow === 'transfer' ? 'all' : flow}
           onChange={(v) => {
             if (isAnalysisFlow(v)) onFlowChange(v);
           }}

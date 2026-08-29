@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <title>PROTOTYPE — Cashback report revamp</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    /* Tokens mirror ui/theme/tokens.ts — visual reference only. Not production. */
+    :root {
+      --bg: #000814;
+      --elevated: #041028;
+      --surface: #0a1f3d;
+      --surface-alt: #081b36;
+      --surface-hi: #0f2a52;
+      --stroke: rgba(255, 255, 255, 0.07);
+      --stroke-strong: rgba(255, 255, 255, 0.12);
+      --field: rgba(255, 255, 255, 0.26);
+      --text: #f0f4fa;
+      --soft: #c5d0e0;
+      --muted: #7f8ba4;
+      --secondary: #6d82a0;
+      --primary: #1d4ed8;
+      --primary-ink: #6bb6ff;
+      --primary-soft: rgba(107, 182, 255, 0.18);
+      --primary-border: rgba(107, 182, 255, 0.45);
+      --pos: #3dde7a;
+      --neg: #ff7a8a;
+      --pos-soft: rgba(61, 222, 122, 0.12);
+      --neg-soft: rgba(255, 122, 138, 0.12);
+      --pink: #ff33aa;
+      --pink-soft: rgba(255, 51, 170, 0.14);
+      --purple: #c084fc;
+      --orange: #f68002;
+      --orange-soft: rgba(246, 128, 2, 0.16);
+      --font: "Manrope", system-ui, sans-serif;
+      --phone-w: 360px;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font);
+      background: linear-gradient(180deg, #041028, #000814 28%, #00050d);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 20px 16px 108px;
+      -webkit-font-smoothing: antialiased;
+    }
+    button { font-family: inherit; }
+    .page-head { max-width: 980px; margin: 0 auto 12px; }
+    .page-head h1 { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
+    .page-head p { color: var(--muted); font-size: 13px; line-height: 1.5; margin-top: 6px; }
+    .badge {
+      display: inline-block; margin-top: 10px; padding: 4px 10px; border-radius: 999px;
+      background: var(--pink-soft); color: var(--pink); font-size: 11px; font-weight: 700;
+    }
+    .lock, .read {
+      max-width: 980px; margin: 0 auto 12px; padding: 12px 14px;
+      border-radius: 12px; font-size: 12.5px; color: var(--soft); line-height: 1.5;
+    }
+    .lock {
+      border: 1px solid rgba(107, 182, 255, 0.35);
+      background: rgba(107, 182, 255, 0.08);
+    }
+    .read {
+      border: 1px solid var(--stroke-strong);
+      background: rgba(4, 16, 40, 0.85);
+    }
+    .lock strong, .read strong { color: var(--text); }
+    .read ol { margin: 8px 0 0 18px; }
+    .read li { margin: 4px 0; }
+    .stage {
+      max-width: 980px; margin: 0 auto;
+      display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; justify-content: center;
+    }
+    .side {
+      flex: 1; min-width: 280px; max-width: 420px;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .panel {
+      border: 1px solid var(--stroke-strong); border-radius: 12px;
+      background: rgba(4, 16, 40, 0.8); padding: 12px;
+    }
+    .panel h2 {
+      font-size: 11px; font-weight: 800; letter-spacing: 0.06em;
+      text-transform: uppercase; color: var(--muted); margin-bottom: 8px;
+    }
+    .panel p, .panel li { font-size: 12.5px; color: var(--soft); line-height: 1.45; }
+    .panel ul { margin-left: 16px; }
+    .state {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11px; line-height: 1.45; color: var(--soft);
+      background: #00050d; border: 1px solid var(--stroke); border-radius: 10px;
+      padding: 10px; white-space: pre-wrap;
+    }
+
+    /* Phone */
+    .phone {
+      width: var(--phone-w); max-width: 100%; height: 780px;
+      background: var(--bg); border: 1px solid var(--stroke-strong);
+      border-radius: 32px; overflow: hidden;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.5);
+      display: flex; flex-direction: column; position: relative;
+      flex-shrink: 0;
+    }
+    .status {
+      height: 28px; background: var(--elevated);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 18px; font-size: 11px; color: var(--muted); font-weight: 600;
+    }
+    .nav {
+      display: flex; align-items: center; gap: 8px;
+      padding: 8px 12px 6px;
+      border-bottom: 1px solid var(--stroke);
+      background: linear-gradient(180deg, var(--elevated), transparent);
+    }
+    .back { color: var(--primary-ink); font-size: 20px; font-weight: 500; width: 22px; }
+    .nav h1 { font-size: 17px; font-weight: 800; flex: 1; }
+    .rings { display: flex; gap: 8px; }
+    .ring {
+      width: 34px; height: 34px; border-radius: 999px;
+      border: 1px solid var(--stroke-strong); background: var(--surface);
+      color: var(--soft); font-size: 16px; cursor: pointer;
+      display: grid; place-items: center;
+    }
+    .ring:hover { background: var(--surface-hi); }
+    .chrome { padding: 8px 12px 6px; display: flex; flex-direction: column; gap: 8px; }
+    .period {
+      background: var(--surface); border: 1px solid var(--field); border-radius: 12px;
+      padding: 8px 10px; display: flex; align-items: center; justify-content: space-between;
+    }
+    .period .k { font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .period .v { font-size: 13px; font-weight: 700; }
+    .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+    .chip {
+      border: 1px solid var(--primary-border); background: transparent;
+      color: var(--primary-ink); border-radius: 999px; padding: 6px 10px;
+      font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .chip.on { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .chip.cb { border-color: rgba(192, 132, 252, 0.5); color: var(--purple); }
+    .chip.cb.on { background: rgba(192, 132, 252, 0.22); color: #e9d5ff; }
+    .chip.type-exp { border-color: rgba(255, 122, 138, 0.5); color: var(--neg); }
+    .chip.type-inc { border-color: rgba(61, 222, 122, 0.5); color: var(--pos); }
+    .chip.type-inv { border-color: rgba(246, 128, 2, 0.5); color: var(--orange); }
+    .scroll { flex: 1; overflow: auto; padding: 8px 12px 70px; }
+    .scroll::-webkit-scrollbar { width: 0; }
+
+    .total {
+      background: var(--surface); border: 1.5px solid var(--stroke-strong);
+      border-radius: 12px; padding: 12px; margin-bottom: 12px;
+    }
+    .total .k {
+      font-size: 11px; font-weight: 800; color: var(--muted);
+      text-transform: uppercase; letter-spacing: 0.04em;
+    }
+    .total .amt { font-size: 26px; font-weight: 800; color: var(--pos); margin-top: 2px; }
+    .total .meta { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+    .sec-h {
+      font-size: 11px; font-weight: 800; color: var(--muted);
+      text-transform: uppercase; letter-spacing: 0.04em; margin: 4px 0 8px;
+    }
+    .rates {
+      background: var(--surface); border: 1px solid var(--stroke-strong);
+      border-radius: 12px; margin-bottom: 14px; overflow: hidden;
+    }
+    .rate {
+      width: 100%; display: flex; align-items: center; gap: 8px;
+      padding: 11px 10px; background: transparent; border: 0; border-bottom: 1px solid var(--stroke);
+      color: inherit; text-align: left; cursor: pointer;
+    }
+    .rate:last-child { border-bottom: 0; }
+    .rate:hover { background: var(--surface-hi); }
+    .rate.sel { background: var(--primary-soft); }
+    .rate.none .name { color: var(--muted); }
+    .rate .posi { width: 16px; font-size: 12px; font-weight: 800; color: var(--muted); }
+    .rate .mid { flex: 1; min-width: 0; }
+    .rate .name { font-size: 14px; font-weight: 800; }
+    .rate .cnt { font-size: 12px; font-weight: 600; color: var(--muted); }
+    .rate .line { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+    .rate .earn { font-size: 14px; font-weight: 800; color: var(--pos); white-space: nowrap; }
+    .rate .earn.zero { color: var(--muted); }
+    .rate .caret { color: var(--muted); font-size: 16px; }
+    .rate-body { padding: 0 8px 10px; background: #061326; border-bottom: 1px solid var(--stroke); }
+
+    .view-pills {
+      display: flex; background: var(--surface); border: 1px solid var(--stroke-strong);
+      border-radius: 999px; padding: 3px; margin-bottom: 12px; gap: 2px;
+    }
+    .view-pills button {
+      flex: 1; border: 0; background: transparent; color: var(--muted);
+      font-size: 12px; font-weight: 700; padding: 7px 8px; border-radius: 999px; cursor: pointer;
+    }
+    .view-pills button.on { background: var(--primary-soft); color: var(--primary-ink); }
+
+    .day {
+      display: flex; align-items: center; gap: 0; padding: 10px 0 8px;
+    }
+    .day-pill {
+      background: var(--primary-soft); color: var(--primary-ink);
+      border-radius: 999px; padding: 4px 10px; font-size: 11px; font-weight: 800; white-space: nowrap;
+    }
+    .day-rule { flex: 1; height: 1px; background: var(--stroke-strong); margin: 0 8px; }
+    .day-net { font-size: 11px; font-weight: 700; color: var(--muted); white-space: nowrap; text-align: right; }
+    .day-cb { font-size: 11px; font-weight: 800; margin-top: 1px; text-align: right; }
+    .day-cb.pos { color: var(--pos); }
+    .day-cb.neg { color: var(--neg); }
+    .day-cb.zero { color: var(--muted); font-weight: 600; }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--stroke-strong);
+      border-left: 5px solid var(--neg); border-radius: 12px;
+      padding: 9px 10px; margin-bottom: 8px; display: flex; gap: 8px;
+      cursor: pointer;
+    }
+    .card.inc { border-left-color: var(--pos); }
+    .card.inv { border-left-color: var(--orange); }
+    .card .story { flex: 1; min-width: 0; }
+    .card .kind { font-size: 10px; font-weight: 800; letter-spacing: 0.03em; color: var(--neg); }
+    .card.inc .kind { color: var(--pos); }
+    .card.inv .kind { color: var(--orange); }
+    .card .acct {
+      display: inline-flex; align-items: center; gap: 4px;
+      background: rgba(255,255,255,0.05); border-radius: 999px;
+      padding: 1px 7px; font-size: 10px; font-weight: 700; color: var(--soft); margin-left: 6px;
+    }
+    .card .title { font-size: 13px; font-weight: 800; margin-top: 3px; }
+    .card .sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .card .pills { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+    .pill {
+      font-size: 10px; font-weight: 700; color: var(--soft);
+      background: rgba(255,255,255,0.05); border-radius: 999px; padding: 2px 7px;
+    }
+    .pill.cb { color: var(--pos); background: var(--pos-soft); }
+    .card .money { text-align: right; flex-shrink: 0; }
+    .card .txn-amt { font-size: 14px; font-weight: 800; }
+    .card .txn-amt.neg { color: var(--neg); }
+    .card .txn-amt.pos { color: var(--pos); }
+    .card .cb-amt { font-size: 12px; font-weight: 800; margin-top: 2px; }
+    .card .cb-amt.pos { color: var(--pos); }
+    .card .cb-amt.neg { color: var(--neg); }
+    .card .cb-amt.zero { color: var(--muted); font-weight: 600; }
+
+    .empty {
+      text-align: center; padding: 28px 12px;
+      border: 1.5px solid var(--stroke-strong); border-radius: 12px; background: var(--surface);
+    }
+    .empty h3 { font-size: 15px; font-weight: 800; margin-bottom: 4px; }
+    .empty p { font-size: 12px; color: var(--muted); line-height: 1.4; }
+
+    .hint {
+      font-size: 11px; color: var(--muted); margin: -4px 0 10px; line-height: 1.35;
+    }
+
+    .tabs {
+      position: absolute; left: 12px; right: 12px; bottom: 10px;
+      height: 52px; border-radius: 18px; background: #0b0d12;
+      border: 1px solid var(--stroke-strong);
+      display: flex; align-items: center; justify-content: space-around;
+      padding: 0 6px; pointer-events: none;
+    }
+    .tab { font-size: 9px; font-weight: 700; color: var(--muted); text-align: center; line-height: 1.2; }
+    .tab.on { color: var(--pink); }
+
+    .backdrop {
+      position: absolute; inset: 0; background: rgba(0, 8, 20, 0.72);
+      display: flex; align-items: flex-end; justify-content: center; z-index: 10;
+    }
+    .sheet {
+      width: 100%; background: var(--surface); border-radius: 18px 18px 0 0;
+      border: 1.5px solid var(--stroke-strong); border-bottom: 0;
+      max-height: 78%; display: flex; flex-direction: column;
+    }
+    .sheet-h { padding: 14px 14px 8px; }
+    .sheet-h h2 { font-size: 15px; font-weight: 800; }
+    .sheet-h p { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .sheet-body { padding: 4px 12px 8px; overflow-y: auto; }
+    .opt {
+      width: 100%; display: flex; align-items: center; gap: 10px;
+      background: var(--surface-alt); border: 1px solid var(--stroke-strong);
+      border-radius: 12px; padding: 11px 10px; color: inherit; font: 700 13px var(--font);
+      cursor: pointer; margin-bottom: 8px; text-align: left;
+    }
+    .opt.on { border-color: var(--purple); background: rgba(192, 132, 252, 0.14); }
+    .opt .box {
+      width: 18px; height: 18px; border-radius: 5px; border: 1.5px solid var(--field);
+      display: grid; place-items: center; font-size: 12px; color: #fff;
+    }
+    .opt.on .box { background: var(--purple); border-color: var(--purple); }
+    .sheet-foot {
+      padding: 10px 12px 16px; border-top: 1px solid var(--stroke);
+      display: flex; gap: 8px;
+    }
+    .sheet-foot button {
+      flex: 1; border-radius: 12px; padding: 11px; font: 700 13px var(--font); cursor: pointer;
+    }
+    .ghost { border: 1px solid var(--stroke-strong); background: transparent; color: var(--soft); }
+    .primary { border: 1px solid var(--primary-border); background: var(--surface); color: var(--primary-ink); }
+
+    .switcher {
+      position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%);
+      z-index: 40; display: flex; align-items: center; gap: 10px;
+      background: #f0f4fa; color: #041028; border-radius: 999px;
+      padding: 8px 10px; box-shadow: 0 10px 30px rgba(0,0,0,0.45);
+      font-weight: 800; font-size: 13px;
+    }
+    .switcher button {
+      width: 36px; height: 36px; border-radius: 999px; border: 0;
+      background: #041028; color: #f0f4fa; font-size: 18px; cursor: pointer;
+    }
+    .switcher .lab { min-width: 210px; text-align: center; }
+    .switcher .sub { display: block; font-size: 10px; font-weight: 600; color: #5b6b82; }
+  </style>
+</head>
+<body>
+  <div class="page-head">
+    <h1>Cashback report — revamp</h1>
+    <p>
+      Throwaway phone mock for Analysis → <strong>Cashback</strong> (the earn ₹ report, not Cashback rates).
+      Flip A / B / C with the bar or ← →. Not production.
+    </p>
+    <span class="badge">PROTOTYPE · do not ship</span>
+  </div>
+
+  <div class="lock">
+    <strong>Locked from your answers:</strong> layout <strong>A</strong> · blank ≠ <strong>0%</strong> · No cashback = spends + income + investments · Type filter All / Expense / Income / Investment (no Transfer) · muted <strong>No CB</strong> · day header <strong>Net + CB</strong>. Gift ring in the header is the same <strong>Apply cashback %</strong> doorway as Cashback rates — confirm that in the next question.
+  </div>
+
+  <div class="read">
+    <strong>Building this is not only this screen.</strong> Blank vs 0% also changes how a transaction is saved: empty cashback % stays “no rate”; typing or picking 0% is a real 0%. Old rows that are 0 today become “no rate”. Transfers still never get a %.
+  </div>
+
+  <div class="stage">
+    <div class="phone" id="phone"></div>
+    <div class="side">
+      <div class="panel">
+        <h2>Variants</h2>
+        <ul>
+          <li><strong>A — One page.</strong> Summary on top. Date list always below. Tap a rate = filter the list to that rate. Closest to your last paragraph.</li>
+          <li><strong>B — Accordion.</strong> Tap a rate to expand date-wise txns under that row. No always-on full list.</li>
+          <li><strong>C — Two views.</strong> Pills: By rate / By date. Tap a rate opens the usual popup, date-grouped.</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h2>Live state (updates as you tap)</h2>
+        <div class="state" id="stateDump">…</div>
+      </div>
+      <div class="panel">
+        <h2>Try (updated after your answers)</h2>
+        <ul>
+          <li>Stay on <strong>A</strong>. Type chip → <strong>Expense</strong> — salary and SIP drop; summary counts change.</li>
+          <li>Purple <strong>All cashback</strong> → 5% only, then 5% + No cashback.</li>
+          <li>Tap the <strong>5%</strong> row — the date list filters to 5% (tap again to clear).</li>
+          <li>Day header now has <strong>Net</strong> and <strong>CB</strong> for that day.</li>
+          <li>Compare <strong>0%</strong> (Netflix +₹0) vs <strong>No CB</strong> (Fuel / Salary / SIP).</li>
+          <li>Header <strong>🎁</strong> — same Apply cashback % doorway as Cashback rates.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="switcher" aria-label="Prototype variant switcher">
+    <button type="button" id="prevVar" aria-label="Previous variant">‹</button>
+    <div class="lab" id="varLabel">A</div>
+    <button type="button" id="nextVar" aria-label="Next variant">›</button>
+  </div>
+
+<script>
+const VARIANTS = [
+  { key: "A", name: "One page", blurb: "Summary + date list" },
+  { key: "B", name: "Accordion", blurb: "Tap rate to expand" },
+  { key: "C", name: "Two views", blurb: "By rate / By date" },
+];
+
+const ACCOUNTS = [
+  { id: "all", name: "All accounts" },
+  { id: "hdfc", name: "HDFC Millennia" },
+  { id: "icici", name: "ICICI Savings" },
+];
+
+const RATE_FILTERS = [
+  { id: "500", label: "5%" },
+  { id: "200", label: "2%" },
+  { id: "100", label: "1%" },
+  { id: "0", label: "0%" },
+  { id: "none", label: "No cashback" },
+];
+
+const TYPES = [
+  { id: "all", name: "All types" },
+  { id: "expense", name: "Expense" },
+  { id: "income", name: "Income" },
+  { id: "investment", name: "Investment" },
+];
+
+/** rate: bp number, or "none" when no rate was set. 0 means explicit 0%. */
+const TXNS = [
+  { id: "t1", date: "2026-08-29", day: "Sat, 29 Aug", account: "hdfc", accountName: "HDFC Millennia", type: "expense", kind: "EXPENSE", title: "Dining", sub: "Swiggy", payee: "Swiggy", amount: 124000, rate: 500 },
+  { id: "t2", date: "2026-08-29", day: "Sat, 29 Aug", account: "icici", accountName: "ICICI Savings", type: "income", kind: "INCOME", title: "Salary", sub: "Monthly credit", payee: "Employer", amount: 8000000, rate: "none" },
+  { id: "t3", date: "2026-08-29", day: "Sat, 29 Aug", account: "hdfc", accountName: "HDFC Millennia", type: "expense", kind: "EXPENSE", title: "Shopping", sub: "Amazon refund", payee: "Amazon", amount: -40000, rate: 500 },
+  { id: "t4", date: "2026-08-22", day: "Sat, 22 Aug", account: "hdfc", accountName: "HDFC Millennia", type: "expense", kind: "EXPENSE", title: "Groceries", sub: "Big Bazaar", payee: "Big Bazaar", amount: 320000, rate: 200 },
+  { id: "t5", date: "2026-08-22", day: "Sat, 22 Aug", account: "icici", accountName: "ICICI Savings", type: "expense", kind: "EXPENSE", title: "Subscriptions", sub: "Netflix", payee: "Netflix", amount: 64900, rate: 0 },
+  { id: "t6", date: "2026-08-22", day: "Sat, 22 Aug", account: "hdfc", accountName: "HDFC Millennia", type: "expense", kind: "EXPENSE", title: "Fuel", sub: "HP petrol", payee: "HP", amount: 210000, rate: "none" },
+  { id: "t7", date: "2026-08-18", day: "Tue, 18 Aug", account: "hdfc", accountName: "HDFC Millennia", type: "expense", kind: "EXPENSE", title: "Groceries", sub: "PhonePe", payee: "Local store", amount: 89000, rate: 100 },
+  { id: "t8", date: "2026-08-18", day: "Tue, 18 Aug", account: "hdfc", accountName: "HDFC Millennia", type: "expense", kind: "EXPENSE", title: "Shopping", sub: "Flipkart", payee: "Flipkart", amount: 450000, rate: 500 },
+  { id: "t9", date: "2026-08-18", day: "Tue, 18 Aug", account: "icici", accountName: "ICICI Savings", type: "expense", kind: "EXPENSE", title: "Bills", sub: "Electricity", payee: "BESCOM", amount: 185000, rate: "none" },
+  { id: "t10", date: "2026-08-08", day: "Sat, 8 Aug", account: "hdfc", accountName: "HDFC Millennia", type: "expense", kind: "EXPENSE", title: "Dining", sub: "Cafe", payee: "Third Wave", amount: 54000, rate: 100 },
+  { id: "t11", date: "2026-08-08", day: "Sat, 8 Aug", account: "icici", accountName: "ICICI Savings", type: "investment", kind: "INVESTMENT", title: "Mutual funds", sub: "SIP", payee: "Groww", amount: 1000000, rate: "none" },
+];
+
+function cashbackMinor(t) {
+  if (t.rate === "none" || t.rate === 0) return 0;
+  return Math.round((t.amount * t.rate) / 10000);
+}
+
+function rupees(minor) {
+  const n = Math.abs(minor) / 100;
+  return n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+function money(minor) {
+  return "₹" + rupees(minor);
+}
+function signedMoney(minor) {
+  const sign = minor < 0 ? "−" : "+";
+  return sign + "₹" + rupees(minor);
+}
+function rateId(t) {
+  return t.rate === "none" ? "none" : String(t.rate);
+}
+function rateLabel(id) {
+  if (id === "none") return "No cashback";
+  return RATE_FILTERS.find((r) => r.id === id)?.label || id;
+}
+
+const state = {
+  variant: "A",
+  account: "all",
+  type: "all",
+  selectedRates: [], // empty = all
+  sheet: null, // "account" | "type" | "cashback" | "txns"
+  sheetRate: null,
+  expandedRate: null,
+  viewC: "rate",
+};
+
+function getVariantFromUrl() {
+  try {
+    const v = new URL(location.href).searchParams.get("variant");
+    if (v && VARIANTS.some((x) => x.key === v.toUpperCase())) return v.toUpperCase();
+  } catch (_) {}
+  return "A";
+}
+function setVariantUrl(key) {
+  try {
+    const u = new URL(location.href);
+    u.searchParams.set("variant", key);
+    history.replaceState(null, "", u);
+  } catch (_) {}
+}
+
+function filteredTxns() {
+  return TXNS.filter((t) => {
+    if (state.account !== "all" && t.account !== state.account) return false;
+    if (state.type !== "all" && t.type !== state.type) return false;
+    if (state.selectedRates.length && !state.selectedRates.includes(rateId(t))) return false;
+    return true;
+  });
+}
+
+function rateRows(txns) {
+  const map = new Map();
+  for (const t of txns) {
+    const id = rateId(t);
+    const prev = map.get(id) || { id, count: 0, cashback: 0 };
+    prev.count += 1;
+    prev.cashback += cashbackMinor(t);
+    map.set(id, prev);
+  }
+  const order = ["500", "200", "100", "0", "none"];
+  return order.filter((id) => map.has(id)).map((id) => map.get(id));
+}
+
+function dayGroups(txns) {
+  const days = [];
+  const by = new Map();
+  for (const t of txns) {
+    if (!by.has(t.date)) {
+      by.set(t.date, []);
+      days.push(t.date);
+    }
+    by.get(t.date).push(t);
+  }
+  return days.map((date) => {
+    const rows = by.get(date);
+    const net = rows.reduce((s, t) => {
+      if (t.type === "income") return s + t.amount;
+      if (t.type === "investment") return s - t.amount;
+      return s - t.amount;
+    }, 0);
+    const cashback = rows.reduce((s, t) => s + cashbackMinor(t), 0);
+    return { date, day: rows[0].day, net, cashback, rows };
+  });
+}
+
+function chipCashbackLabel() {
+  if (!state.selectedRates.length) return "All cashback";
+  if (state.selectedRates.length === 1) return rateLabel(state.selectedRates[0]);
+  return state.selectedRates.length + " rates";
+}
+function chipTypeLabel() {
+  return TYPES.find((t) => t.id === state.type).name;
+}
+function chipTypeClass() {
+  if (state.type === "expense") return "type-exp";
+  if (state.type === "income") return "type-inc";
+  if (state.type === "investment") return "type-inv";
+  return "";
+}
+
+function renderCard(t) {
+  const cb = cashbackMinor(t);
+  const cls = t.type === "income" ? "inc" : t.type === "investment" ? "inv" : "";
+  const amtCls = t.amount < 0 || t.type === "income" ? "pos" : "neg";
+  const amtText = (t.amount < 0 ? "−" : "") + money(Math.abs(t.amount));
+  let cbHtml = "";
+  if (t.rate === "none") {
+    cbHtml = `<div class="cb-amt zero">No CB</div>`;
+  } else if (t.rate === 0) {
+    cbHtml = `<div class="cb-amt zero">+₹0.00</div>`;
+  } else {
+    const signCls = cb < 0 ? "neg" : "pos";
+    cbHtml = `<div class="cb-amt ${signCls}">${signedMoney(cb)}</div>`;
+  }
+  const cbPill = t.rate !== "none" && t.rate !== 0
+    ? `<span class="pill cb">${rateLabel(rateId(t))} CB</span>`
+    : t.rate === 0
+      ? `<span class="pill">0% CB</span>`
+      : "";
+  return `
+    <div class="card ${cls}">
+      <div class="story">
+        <div><span class="kind">${t.kind}</span><span class="acct">${t.accountName}</span></div>
+        <div class="title">${t.title}</div>
+        <div class="sub">${t.sub}</div>
+        <div class="pills">${cbPill}${t.payee ? `<span class="pill">${t.payee}</span>` : ""}</div>
+      </div>
+      <div class="money">
+        <div class="txn-amt ${amtCls}">${amtText}</div>
+        ${cbHtml}
+      </div>
+    </div>`;
+}
+
+function renderDays(txns) {
+  if (!txns.length) {
+    return `<div class="empty"><h3>Nothing here</h3><p>No transactions match the account + type + cashback filter.</p></div>`;
+  }
+  return dayGroups(txns).map((g) => {
+    const cbCls = g.cashback < 0 ? "neg" : g.cashback > 0 ? "pos" : "zero";
+    const cbText = g.cashback === 0 ? "CB —" : "CB " + signedMoney(g.cashback);
+    return `
+    <div class="day">
+      <div class="day-pill">${g.day}</div>
+      <div class="day-rule"></div>
+      <div>
+        <div class="day-net">Net ${g.net < 0 ? "−" : ""}${money(Math.abs(g.net))}</div>
+        <div class="day-cb ${cbCls}">${cbText}</div>
+      </div>
+    </div>
+    ${g.rows.map(renderCard).join("")}`;
+  }).join("");
+}
+
+function renderRateRow(row, i, { selected, caret }) {
+  const none = row.id === "none" || row.id === "0";
+  const earnCls = row.cashback === 0 ? "zero" : "";
+  const earn = row.id === "none" ? "—" : signedMoney(row.cashback);
+  return `
+    <button type="button" class="rate ${selected ? "sel" : ""} ${row.id === "none" ? "none" : ""}" data-rate="${row.id}">
+      <span class="posi">${i + 1}</span>
+      <span class="mid">
+        <span class="line">
+          <span class="name">${rateLabel(row.id)}</span>
+          <span class="cnt">${row.count} txn${row.count === 1 ? "" : "s"}</span>
+        </span>
+      </span>
+      <span class="earn ${earnCls}">${earn}</span>
+      ${caret ? `<span class="caret">${selected ? "▾" : "›"}</span>` : `<span class="caret">›</span>`}
+    </button>`;
+}
+
+function totalCard(txns) {
+  const withRate = txns.filter((t) => t.rate !== "none" && t.rate !== 0);
+  const none = txns.filter((t) => t.rate === "none").length;
+  const zero = txns.filter((t) => t.rate === 0).length;
+  const total = withRate.reduce((s, t) => s + cashbackMinor(t), 0);
+  return `
+    <div class="total">
+      <div class="k">Total cashback (net)</div>
+      <div class="amt">${signedMoney(total)}</div>
+      <div class="meta">${txns.length} txn${txns.length === 1 ? "" : "s"} in filter · ${withRate.length} with a % · ${zero} at 0% · ${none} with no rate</div>
+    </div>`;
+}
+
+function renderChrome() {
+  const acct = ACCOUNTS.find((a) => a.id === state.account);
+  const cbOn = state.selectedRates.length > 0;
+  const typeOn = state.type !== "all";
+  return `
+    <div class="status"><span>9:41</span><span>LTE  ●●●</span></div>
+    <div class="nav">
+      <div class="back">‹</div>
+      <h1>Cashback</h1>
+      <div class="rings">
+        <button type="button" class="ring" data-open="apply" title="Apply cashback %">🎁</button>
+        <button type="button" class="ring" title="Hide archived">👁</button>
+      </div>
+    </div>
+    <div class="chrome">
+      <div class="period"><span class="k">This month</span><span class="v">1 – 31 Aug 2026</span></div>
+      <div class="chips">
+        <button type="button" class="chip ${state.account !== "all" ? "on" : ""}" data-open="account">${acct.name}</button>
+        <button type="button" class="chip ${chipTypeClass()} ${typeOn ? "on" : ""}" data-open="type">${chipTypeLabel()}</button>
+        <button type="button" class="chip cb ${cbOn ? "on" : ""}" data-open="cashback">${chipCashbackLabel()}</button>
+      </div>
+    </div>`;
+}
+
+function renderA(txns) {
+  const rows = rateRows(txns);
+  const tapFilter = state.selectedRates.length === 1 ? state.selectedRates[0] : null;
+  return `
+    ${totalCard(txns)}
+    <div class="sec-h">By rate · tap to filter the list</div>
+    <p class="hint">Count sits on the same line as the %. Same % on two accounts still totals as one row.</p>
+    <div class="rates">
+      ${rows.map((r, i) => renderRateRow(r, i, { selected: tapFilter === r.id, caret: false })).join("") || `<div class="empty" style="border:0"><p>No rates in this filter.</p></div>`}
+    </div>
+    <div class="sec-h">Transactions · newest date first</div>
+    ${renderDays(txns)}`;
+}
+
+function renderB(txns) {
+  const rows = rateRows(txns);
+  return `
+    ${totalCard(txns)}
+    <div class="sec-h">By rate · tap a row to open its date list</div>
+    <p class="hint">There is no second list under this. Expanding a rate shows those txns grouped by day — same cards as Global.</p>
+    <div class="rates">
+      ${rows.map((r, i) => {
+        const open = state.expandedRate === r.id;
+        const subset = txns.filter((t) => rateId(t) === r.id);
+        return `${renderRateRow(r, i, { selected: open, caret: true })}${open ? `<div class="rate-body">${renderDays(subset)}</div>` : ""}`;
+      }).join("")}
+    </div>`;
+}
+
+function renderC(txns) {
+  const rows = rateRows(txns);
+  const pills = `
+    <div class="view-pills">
+      <button type="button" class="${state.viewC === "rate" ? "on" : ""}" data-view="rate">By rate</button>
+      <button type="button" class="${state.viewC === "date" ? "on" : ""}" data-view="date">By date</button>
+    </div>`;
+  if (state.viewC === "date") {
+    return `${pills}${totalCard(txns)}<div class="sec-h">All matching txns</div>${renderDays(txns)}`;
+  }
+  return `
+    ${pills}
+    ${totalCard(txns)}
+    <div class="sec-h">By rate · tap opens the transaction popup</div>
+    <div class="rates">
+      ${rows.map((r, i) => renderRateRow(r, i, { selected: false, caret: false })).join("")}
+    </div>`;
+}
+
+function renderSheet() {
+  if (!state.sheet) return "";
+  if (state.sheet === "account") {
+    return `
+      <div class="backdrop" data-close>
+        <div class="sheet" onclick="event.stopPropagation()">
+          <div class="sheet-h"><h2>Account</h2><p>Same Analysis account chip as today</p></div>
+          <div class="sheet-body">
+            ${ACCOUNTS.map((a) => `
+              <button type="button" class="opt ${state.account === a.id ? "on" : ""}" data-account="${a.id}">
+                <span class="box">${state.account === a.id ? "✓" : ""}</span>${a.name}
+              </button>`).join("")}
+          </div>
+          <div class="sheet-foot"><button type="button" class="primary" data-close>Done</button></div>
+        </div>
+      </div>`;
+  }
+  if (state.sheet === "type") {
+    return `
+      <div class="backdrop" data-close>
+        <div class="sheet" onclick="event.stopPropagation()">
+          <div class="sheet-h"><h2>Type</h2><p>Expense · Income · Investment. Transfers stay out of this report.</p></div>
+          <div class="sheet-body">
+            ${TYPES.map((t) => `
+              <button type="button" class="opt ${state.type === t.id ? "on" : ""}" data-type="${t.id}">
+                <span class="box">${state.type === t.id ? "✓" : ""}</span>${t.name}
+              </button>`).join("")}
+          </div>
+          <div class="sheet-foot"><button type="button" class="primary" data-close>Done</button></div>
+        </div>
+      </div>`;
+  }
+  if (state.sheet === "cashback") {
+    return `
+      <div class="backdrop" data-close>
+        <div class="sheet" onclick="event.stopPropagation()">
+          <div class="sheet-h"><h2>Cashback %</h2><p>Multi-select. Empty = all. Applies to summary + list.</p></div>
+          <div class="sheet-body">
+            ${RATE_FILTERS.map((r) => {
+              const on = state.selectedRates.includes(r.id);
+              return `
+                <button type="button" class="opt ${on ? "on" : ""}" data-toggle-rate="${r.id}">
+                  <span class="box">${on ? "✓" : ""}</span>${r.label}
+                </button>`;
+            }).join("")}
+          </div>
+          <div class="sheet-foot">
+            <button type="button" class="ghost" data-clear-rates>Clear</button>
+            <button type="button" class="primary" data-close>Apply</button>
+          </div>
+        </div>
+      </div>`;
+  }
+  if (state.sheet === "apply") {
+    return `
+      <div class="backdrop" data-close>
+        <div class="sheet" onclick="event.stopPropagation()">
+          <div class="sheet-h">
+            <h2>Apply cashback %</h2>
+            <p>Same existing screen as Cashback rates · gift ring. Dates = this report’s window (1–31 Aug). Account chip carries through if one account is selected.</p>
+          </div>
+          <div class="sheet-body">
+            <p style="font-size:13px;color:var(--soft);line-height:1.45;padding:8px 4px 12px">
+              This mock does not rebuild that page. In the app, this ring already opens <strong>Apply cashback %</strong> (Search-style: tick spends, pick a %, Apply). Today it only sits on <strong>Cashback rates</strong>. You asked to put the same ring on this Cashback report too.
+            </p>
+          </div>
+          <div class="sheet-foot"><button type="button" class="primary" data-close>Got it</button></div>
+        </div>
+      </div>`;
+  }
+  if (state.sheet === "txns" && state.sheetRate) {
+    const subset = filteredTxns().filter((t) => rateId(t) === state.sheetRate);
+    const row = rateRows(subset)[0];
+    return `
+      <div class="backdrop" data-close>
+        <div class="sheet" onclick="event.stopPropagation()">
+          <div class="sheet-h">
+            <h2>${rateLabel(state.sheetRate)}</h2>
+            <p>${subset.length} txn${subset.length === 1 ? "" : "s"} · ${row ? (row.id === "none" ? "no earn" : signedMoney(row.cashback) + " cashback") : ""}</p>
+          </div>
+          <div class="sheet-body">${renderDays(subset)}</div>
+          <div class="sheet-foot"><button type="button" class="primary" data-close>Close</button></div>
+        </div>
+      </div>`;
+  }
+  return "";
+}
+
+function renderPhone() {
+  const txns = filteredTxns();
+  const body = state.variant === "B" ? renderB(txns) : state.variant === "C" ? renderC(txns) : renderA(txns);
+  document.getElementById("phone").innerHTML = `
+    ${renderChrome()}
+    <div class="scroll">${body}</div>
+    <div class="tabs">
+      <div class="tab">Home</div>
+      <div class="tab">Txns</div>
+      <div class="tab">Budget</div>
+      <div class="tab on">Analysis</div>
+      <div class="tab">Cards</div>
+      <div class="tab">Settings</div>
+    </div>
+    ${renderSheet()}
+  `;
+  bindPhone();
+  dumpState();
+}
+
+function dumpState() {
+  const txns = filteredTxns();
+  const rows = rateRows(txns);
+  const v = VARIANTS.find((x) => x.key === state.variant);
+  document.getElementById("stateDump").textContent = [
+    `variant: ${state.variant} (${v.name})`,
+    `account: ${state.account}`,
+    `type: ${state.type}`,
+    `cashbackFilter: ${state.selectedRates.length ? state.selectedRates.map(rateLabel).join(", ") : "(all)"}`,
+    `visibleTxns: ${txns.length}`,
+    `rateBuckets: ${rows.map((r) => rateLabel(r.id) + "×" + r.count).join(" · ") || "—"}`,
+    `netCashback: ${signedMoney(txns.reduce((s, t) => s + cashbackMinor(t), 0))}`,
+    `expandedRate: ${state.expandedRate || "—"}`,
+    `sheet: ${state.sheet || "closed"}${state.sheetRate ? " / " + rateLabel(state.sheetRate) : ""}`,
+    state.variant === "C" ? `viewC: ${state.viewC}` : null,
+  ].filter(Boolean).join("\n");
+}
+
+function bindPhone() {
+  const root = document.getElementById("phone");
+  root.querySelectorAll("[data-open]").forEach((el) => {
+    el.addEventListener("click", () => {
+      state.sheet = el.getAttribute("data-open");
+      renderPhone();
+    });
+  });
+  root.querySelectorAll("[data-close]").forEach((el) => {
+    el.addEventListener("click", () => {
+      state.sheet = null;
+      state.sheetRate = null;
+      renderPhone();
+    });
+  });
+  root.querySelectorAll("[data-account]").forEach((el) => {
+    el.addEventListener("click", () => {
+      state.account = el.getAttribute("data-account");
+      state.sheet = null;
+      state.expandedRate = null;
+      renderPhone();
+    });
+  });
+  root.querySelectorAll("[data-type]").forEach((el) => {
+    el.addEventListener("click", () => {
+      state.type = el.getAttribute("data-type");
+      state.sheet = null;
+      state.expandedRate = null;
+      renderPhone();
+    });
+  });
+  root.querySelectorAll("[data-toggle-rate]").forEach((el) => {
+    el.addEventListener("click", () => {
+      const id = el.getAttribute("data-toggle-rate");
+      const i = state.selectedRates.indexOf(id);
+      if (i >= 0) state.selectedRates.splice(i, 1);
+      else state.selectedRates.push(id);
+      renderPhone();
+    });
+  });
+  root.querySelectorAll("[data-clear-rates]").forEach((el) => {
+    el.addEventListener("click", () => {
+      state.selectedRates = [];
+      renderPhone();
+    });
+  });
+  root.querySelectorAll("[data-view]").forEach((el) => {
+    el.addEventListener("click", () => {
+      state.viewC = el.getAttribute("data-view");
+      renderPhone();
+    });
+  });
+  root.querySelectorAll(".rate[data-rate]").forEach((el) => {
+    el.addEventListener("click", () => {
+      const id = el.getAttribute("data-rate");
+      if (state.variant === "A") {
+        if (state.selectedRates.length === 1 && state.selectedRates[0] === id) {
+          state.selectedRates = [];
+        } else {
+          state.selectedRates = [id];
+        }
+      } else if (state.variant === "B") {
+        state.expandedRate = state.expandedRate === id ? null : id;
+      } else {
+        state.sheet = "txns";
+        state.sheetRate = id;
+      }
+      renderPhone();
+    });
+  });
+}
+
+function setVariant(key) {
+  state.variant = key;
+  state.sheet = null;
+  state.sheetRate = null;
+  state.expandedRate = null;
+  setVariantUrl(key);
+  const v = VARIANTS.find((x) => x.key === key);
+  document.getElementById("varLabel").innerHTML = `${v.key} — ${v.name}<span class="sub">${v.blurb}</span>`;
+  renderPhone();
+}
+
+function cycle(dir) {
+  const i = VARIANTS.findIndex((v) => v.key === state.variant);
+  const next = VARIANTS[(i + dir + VARIANTS.length) % VARIANTS.length];
+  setVariant(next.key);
+}
+
+document.getElementById("prevVar").addEventListener("click", () => cycle(-1));
+document.getElementById("nextVar").addEventListener("click", () => cycle(1));
+document.addEventListener("keydown", (e) => {
+  const tag = (e.target && e.target.tagName) || "";
+  if (tag === "INPUT" || tag === "TEXTAREA" || e.target.isContentEditable) return;
+  if (e.key === "ArrowLeft") cycle(-1);
+  if (e.key === "ArrowRight") cycle(1);
+});
+
+state.variant = getVariantFromUrl();
+setVariant(state.variant);
+</script>
+</body>
+</html>

@@ -41,8 +41,10 @@ export function fromTransaction(
   dateFormat?: DateDisplayFormat,
   currency?: string,
 ): TransactionFormValues {
-  const bp = tx.cashbackPercentBp ?? 0;
-  const cashbackPercent = bp === 0 ? '' : formatBpAsPercent(bp);
+  const cashbackPercent =
+    tx.cashbackPercentBp == null
+      ? ''
+      : formatBpAsPercent(tx.cashbackPercentBp);
   const linkedTransactionLabel =
     tx.linkedTransactionId &&
     linkedOriginal &&

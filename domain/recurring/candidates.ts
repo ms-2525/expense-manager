@@ -49,7 +49,7 @@ export type RecurringTemplateSchedule = RecurringScheduleConfig & {
   paymentModeId: string | null;
   payeeId: string | null;
   remarks: string | null;
-  cashbackPercentBp: number;
+  cashbackPercentBp: number | null;
   /**
    * Optional clock time (HH:mm) for posted occurrences.
    * Does not affect when catch-up is offered (date-only).
@@ -76,7 +76,7 @@ export type CatchUpCandidate = {
   paymentModeId: string | null;
   payeeId: string | null;
   remarks: string | null;
-  cashbackPercentBp: number;
+  cashbackPercentBp: number | null;
   pattern: RecurringPattern;
   /** Template time stamp for Accept / Edit (null = date-only). */
   transactionTime: string | null;

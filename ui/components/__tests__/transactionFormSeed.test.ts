@@ -117,12 +117,20 @@ describe('fromTransaction', () => {
         inflowAccountId: 'acct-in',
         categoryId: null,
         subcategoryId: null,
-        cashbackPercentBp: 0,
+        cashbackPercentBp: null,
       }),
       'western',
     );
     expect(values.transferToAccountId).toBe('acct-in');
     expect(values.cashbackPercent).toBe('');
+  });
+
+  it('maps explicit 0% as 0, not blank', () => {
+    const values = fromTransaction(
+      baseTx({ cashbackPercentBp: 0 }),
+      'western',
+    );
+    expect(values.cashbackPercent).toBe('0');
   });
 
   it('builds link label when linked original is provided', () => {

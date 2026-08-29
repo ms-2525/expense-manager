@@ -3,7 +3,11 @@
  * window config and produce view models. No storage or UI imports.
  */
 
-import { cashbackAmountMinor, classifyReportingFlow } from '@/domain/money';
+import {
+  classifyReportingFlow,
+  formatPercentLabel,
+  signedCashbackAmountMinor,
+} from '@/domain/money';
 
 import type { AnalysisGrain, AnalysisPeriod, AnalysisWindow } from './periods';
 import {
@@ -617,44 +621,92 @@ export function buildTopSpends(
 
 // ── Cashback report ──────────────────────────────────────────────────────
 
+export type CashbackReportRateKey = number | 'none';
+
 export type CashbackReportRow = {
   line: AnalysisLine;
-  /** Absolute cashback magnitude in minor units (display earn amount). */
+  /** Signed display cashback (income flipped). 0 when no rate or 0%. */
   cashbackMinor: number;
-  percentBp: number;
+  /** `null` = no rate (blank). `0` = 0% applied. */
+  percentBp: number | null;
 };
 
 /**
  * Cashback earn rolled up by rate only.
  * Same % on multiple accounts (account-wise masters) → one row.
+ * `percentBp: null` is the no-rate bucket (not 0%).
  */
 export type CashbackByRateRow = {
-  percentBp: number;
+  percentBp: number | null;
   cashbackMinor: number;
   txnCount: number;
 };
 
 export type CashbackReport = {
-  /** Sum of cashbackMinor across all qualifying lines (before limit). */
+  /** Sum of cashbackMinor across included lines (none/0% add 0). */
   totalCashbackMinor: number;
-  /** Count of txns with cashback in the window (before limit). */
+  /** Count of non-transfer txns in the window (including no rate). */
   txnCount: number;
   /**
    * Totals by cashback % (key = percentBp only — not account).
-   * Largest earn first; ties prefer higher %.
+   * Largest |earn| first; 0% then no-rate last when earn is 0.
    */
   byRate: CashbackByRateRow[];
-  /** Largest cashback first (full set — UI pages with Load next). */
+  /** Newest date first (full set — UI pages with Load next). */
   rows: CashbackReportRow[];
 };
 
+export function cashbackReportRateKey(
+  percentBp: number | null,
+): CashbackReportRateKey {
+  return percentBp == null ? 'none' : percentBp;
+}
+
+export function formatCashbackReportRateLabel(
+  key: CashbackReportRateKey,
+): string {
+  return key === 'none' ? 'No cashback' : formatPercentLabel(key);
+}
+
+function cashbackRateMapKey(percentBp: number | null): string {
+  return percentBp == null ? 'none' : String(percentBp);
+}
+
+function compareCashbackRateRows(
+  a: CashbackByRateRow,
+  b: CashbackByRateRow,
+): number {
+  const byMag = Math.abs(b.cashbackMinor) - Math.abs(a.cashbackMinor);
+  if (byMag !== 0) return byMag;
+  const rank = (bp: number | null) => (bp == null ? -1 : bp);
+  return rank(b.percentBp) - rank(a.percentBp);
+}
+
+function rollupCashbackByRate(
+  rows: readonly CashbackReportRow[],
+): CashbackByRateRow[] {
+  const byRateMap = new Map<string, CashbackByRateRow>();
+  for (const r of rows) {
+    const key = cashbackRateMapKey(r.percentBp);
+    const prev = byRateMap.get(key);
+    if (prev) {
+      prev.cashbackMinor += r.cashbackMinor;
+      prev.txnCount += 1;
+    } else {
+      byRateMap.set(key, {
+        percentBp: r.percentBp,
+        cashbackMinor: r.cashbackMinor,
+        txnCount: 1,
+      });
+    }
+  }
+  return [...byRateMap.values()].sort(compareCashbackRateRows);
+}
+
 /**
- * Transactions with a cashback rate in the analysis window, ranked by
- * cashback amount. Uses domain {@link cashbackAmountMinor} (not stored ₹).
- * Transfers never earn cashback.
- *
- * {@link CashbackReport.byRate} groups by rate only so account-wise cashback
- * masters with the same % still appear as a single total.
+ * Non-transfer transactions in the analysis window, including no-rate and 0%.
+ * Uses signed cashback (income flipped). Date-desc list; % rollup by rate only
+ * so account-wise masters with the same % still appear as a single total.
  */
 export function buildCashbackReport(
   lines: readonly AnalysisLine[],
@@ -666,55 +718,52 @@ export function buildCashbackReport(
   const seenTxn = new Set<string>();
   for (const line of inWin) {
     if (line.type === 'transfer') continue;
-    if (line.cashbackPercentBp <= 0) continue;
     if (seenTxn.has(line.transactionId)) continue;
-    const cashbackMinor = cashbackAmountMinor(
-      line.amountMinor,
-      line.cashbackPercentBp,
-    );
-    // Include refunds (negative cashback) so totals are net earn, not gross-only.
-    if (cashbackMinor === 0) continue;
     seenTxn.add(line.transactionId);
+    const percentBp = line.cashbackPercentBp;
+    const cashbackMinor = signedCashbackAmountMinor(
+      line.amountMinor,
+      percentBp ?? 0,
+      line.type,
+    );
     rows.push({
       line,
       cashbackMinor,
-      percentBp: line.cashbackPercentBp,
+      percentBp,
     });
   }
-  // Largest |earn| first (refunds rank with spends by magnitude).
   rows.sort((a, b) => {
-    const byMag = Math.abs(b.cashbackMinor) - Math.abs(a.cashbackMinor);
-    if (byMag !== 0) return byMag;
-    return b.line.transactionDate.localeCompare(a.line.transactionDate);
+    const da = a.line.transactionDate;
+    const db = b.line.transactionDate;
+    if (da !== db) return da < db ? 1 : -1;
+    return a.line.transactionId < b.line.transactionId ? 1 : -1;
   });
   const totalCashbackMinor = rows.reduce((s, r) => s + r.cashbackMinor, 0);
-  const txnCount = rows.length;
-
-  // Rate rollup: percentBp only (account-wise same % → single bucket).
-  const byRateMap = new Map<number, CashbackByRateRow>();
-  for (const r of rows) {
-    const prev = byRateMap.get(r.percentBp);
-    if (prev) {
-      prev.cashbackMinor += r.cashbackMinor;
-      prev.txnCount += 1;
-    } else {
-      byRateMap.set(r.percentBp, {
-        percentBp: r.percentBp,
-        cashbackMinor: r.cashbackMinor,
-        txnCount: 1,
-      });
-    }
-  }
-  const byRate = [...byRateMap.values()].sort((a, b) => {
-    const byMag = Math.abs(b.cashbackMinor) - Math.abs(a.cashbackMinor);
-    if (byMag !== 0) return byMag;
-    return b.percentBp - a.percentBp;
-  });
 
   return {
     totalCashbackMinor,
-    txnCount,
-    byRate,
+    txnCount: rows.length,
+    byRate: rollupCashbackByRate(rows),
+    rows,
+  };
+}
+
+/**
+ * Empty `selected` = all rates. Applies to summary + list.
+ */
+export function filterCashbackReport(
+  report: CashbackReport,
+  selected: readonly CashbackReportRateKey[],
+): CashbackReport {
+  if (selected.length === 0) return report;
+  const want = new Set(selected.map((k) => (k === 'none' ? 'none' : String(k))));
+  const rows = report.rows.filter((r) =>
+    want.has(cashbackRateMapKey(r.percentBp)),
+  );
+  return {
+    totalCashbackMinor: rows.reduce((s, r) => s + r.cashbackMinor, 0),
+    txnCount: rows.length,
+    byRate: rollupCashbackByRate(rows),
     rows,
   };
 }

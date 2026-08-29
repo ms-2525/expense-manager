@@ -4,7 +4,7 @@
 
 import { ARCHIVED_ACCOUNT_CLOSED_MESSAGE } from '@/domain/accounts';
 import { subcategoryMatchesCategory } from '@/domain/masters';
-import { assertIntegerMinor } from '@/domain/money';
+import { assertIntegerMinor, storedCashbackColumns } from '@/domain/money';
 import {
   assertCategoryKindForTransactionType,
   assertSubcategoryRequiresCategory,
@@ -104,7 +104,7 @@ type NormalizedTx = {
   paymentModeId: string | null;
   payeeId: string | null;
   remarks: string | null;
-  cashbackPercentBp: number;
+  cashbackPercentBp: number | null;
   tagIds: string[];
   isReconciled: boolean;
   linkedTransactionId: string | null;
@@ -208,7 +208,10 @@ async function normalizeAndValidate(
     paymentModeId,
     payeeId,
     remarks: normalizeOptionalText(parsed.remarks ?? null),
-    cashbackPercentBp: parsed.cashbackPercentBp ?? 0,
+    cashbackPercentBp:
+      parsed.cashbackPercentBp === undefined
+        ? null
+        : parsed.cashbackPercentBp,
     tagIds,
     isReconciled: parsed.isReconciled ?? false,
     linkedTransactionId,
@@ -392,14 +395,14 @@ export async function createTransaction(
           id, user_id, display_id, transaction_date, transaction_time, sort_key,
           type, income_amount_minor, expense_amount_minor, transfer_amount_minor,
           outflow_account_id, inflow_account_id, category_id, subcategory_id,
-          payment_mode_id, payee_id, remarks, cashback_percent_bp,
+          payment_mode_id, payee_id, remarks, cashback_percent_bp, cashback_rate_set,
           linked_transaction_id, is_reconciled, status, sms_body, recurring_template_id,
           created_at, updated_at
         ) VALUES (
           ?, ?, ?, ?, ?, ?,
           ?, ?, ?, ?,
           ?, ?, ?, ?,
-          ?, ?, ?, ?,
+          ?, ?, ?, ?, ?,
           ?, ?, ?, ?, ?,
           ?, ?
         )`,
@@ -420,7 +423,8 @@ export async function createTransaction(
         data.paymentModeId,
         data.payeeId,
         data.remarks,
-        data.cashbackPercentBp,
+        storedCashbackColumns(data.cashbackPercentBp).cashbackPercentBp,
+        storedCashbackColumns(data.cashbackPercentBp).cashbackRateSet,
         data.linkedTransactionId,
         data.isReconciled ? 1 : 0,
         status,
@@ -502,6 +506,7 @@ export async function updateTransaction(
           payee_id = ?,
           remarks = ?,
           cashback_percent_bp = ?,
+          cashback_rate_set = ?,
           linked_transaction_id = ?,
           is_reconciled = ?,
           updated_at = ?
@@ -520,7 +525,8 @@ export async function updateTransaction(
         data.paymentModeId,
         data.payeeId,
         data.remarks,
-        data.cashbackPercentBp,
+        storedCashbackColumns(data.cashbackPercentBp).cashbackPercentBp,
+        storedCashbackColumns(data.cashbackPercentBp).cashbackRateSet,
         data.linkedTransactionId,
         data.isReconciled ? 1 : 0,
         now,

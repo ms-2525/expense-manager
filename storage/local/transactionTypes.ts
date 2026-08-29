@@ -6,7 +6,10 @@
 import { z } from 'zod';
 
 import { assertIsoDate, DateFormatError } from '@/domain/dates';
-import type { LedgerDeltaInput } from '@/domain/money';
+import {
+  readStoredCashbackPercentBp,
+  type LedgerDeltaInput,
+} from '@/domain/money';
 import {
   TRANSACTION_TYPES,
   collectTransactionInputRuleIssues,
@@ -50,7 +53,7 @@ export type Transaction = {
   paymentModeId: string | null;
   payeeId: string | null;
   remarks: string | null;
-  cashbackPercentBp: number;
+  cashbackPercentBp: number | null;
   linkedTransactionId: string | null;
   isReconciled: boolean;
   status: TransactionStatus;
@@ -91,8 +94,8 @@ export const transactionInputSchema = z
     paymentModeId: z.string().trim().min(1).nullable().optional(),
     payeeId: z.string().trim().min(1).nullable().optional(),
     remarks: z.string().max(2000).nullable().optional(),
-    /** Basis points; 500 = 5.00%. */
-    cashbackPercentBp: z.number().int().min(0).max(100_000).optional(),
+    /** Basis points; 500 = 5.00%. `null` = no rate. `0` = 0% applied. */
+    cashbackPercentBp: z.number().int().min(0).max(100_000).nullable().optional(),
     tagIds: z.array(z.string().trim().min(1)).optional(),
     isReconciled: z.boolean().optional(),
     linkedTransactionId: z.string().trim().min(1).nullable().optional(),
@@ -128,6 +131,7 @@ export type TxRow = {
   payee_id: string | null;
   remarks: string | null;
   cashback_percent_bp: number;
+  cashback_rate_set: number;
   linked_transaction_id: string | null;
   is_reconciled: number;
   status: TransactionStatus;
@@ -156,7 +160,10 @@ export function mapRow(row: TxRow, tagIds: string[] = []): Transaction {
     paymentModeId: row.payment_mode_id,
     payeeId: row.payee_id,
     remarks: row.remarks,
-    cashbackPercentBp: row.cashback_percent_bp,
+    cashbackPercentBp: readStoredCashbackPercentBp(
+      row.cashback_percent_bp,
+      row.cashback_rate_set,
+    ),
     linkedTransactionId: row.linked_transaction_id,
     isReconciled: row.is_reconciled === 1,
     status: row.status,
@@ -196,7 +203,7 @@ export const TX_SELECT = `
   SELECT id, user_id, display_id, transaction_date, transaction_time, sort_key,
          type, income_amount_minor, expense_amount_minor, transfer_amount_minor,
          outflow_account_id, inflow_account_id, category_id, subcategory_id,
-         payment_mode_id, payee_id, remarks, cashback_percent_bp,
+         payment_mode_id, payee_id, remarks, cashback_percent_bp, cashback_rate_set,
          linked_transaction_id, is_reconciled, status, sms_body, recurring_template_id,
          created_at, updated_at
   FROM transactions

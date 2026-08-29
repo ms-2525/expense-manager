@@ -101,7 +101,11 @@ export {
   formatBpAsPercent,
   formatPercentLabel,
   formatSignedCashback,
+  ledgerSignedCashbackMinor,
+  parseOptionalPercentToBp,
   parsePercentToBp,
+  readStoredCashbackPercentBp,
   signedCashbackAmountMinor,
+  storedCashbackColumns,
   type CashbackTxnType,
 } from './cashback';

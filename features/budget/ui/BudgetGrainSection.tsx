@@ -26,7 +26,7 @@ import {
 } from './budgetGrainCollapse';
 import { budgetGroupPanelStyles } from './budgetGrainPaint';
 import { BudgetPeriodStepper } from './BudgetPeriodStepper';
-import { budgetCountPaint, type BudgetCountBucket } from './budgetTone';
+import { budgetGrainCountPaint, type BudgetCountBucket } from './budgetTone';
 
 export function BudgetGrainSection({
   grain,
@@ -35,6 +35,7 @@ export function BudgetGrainSection({
   ok,
   warning,
   red,
+  exceeded,
   collapsed,
   canStepOlder,
   canStepNewer,
@@ -50,6 +51,7 @@ export function BudgetGrainSection({
   ok: number;
   warning: number;
   red: number;
+  exceeded: number;
   collapsed: boolean;
   canStepOlder: boolean;
   canStepNewer: boolean;
@@ -60,7 +62,7 @@ export function BudgetGrainSection({
   children: ReactNode;
 }) {
   const title = formatBudgetGrainLabel(grain);
-  const showCounts = ok + warning + red > 0;
+  const showCounts = ok + warning + red + exceeded > 0;
   const showStepper = budgetGrainShowsStepper(collapsed);
   const collapsedPeriod = budgetGrainCollapsedPeriodLabel(collapsed, label);
   return (
@@ -97,6 +99,7 @@ export function BudgetGrainSection({
               <ToneCount value={ok} tone="ok" />
               <ToneCount value={warning} tone="warning" />
               <ToneCount value={red} tone="red" />
+              <ToneCount value={exceeded} tone="exceeded" />
             </View>
           ) : null}
           {collapsedPeriod ? (
@@ -139,12 +142,24 @@ function ToneCount({
   value: number;
   tone: BudgetCountBucket;
 }) {
-  const paint = budgetCountPaint(tone);
+  const paint = budgetGrainCountPaint(tone);
   const a11y =
-    tone === 'ok' ? 'ok' : tone === 'warning' ? 'warning' : 'red';
+    tone === 'ok'
+      ? 'ok'
+      : tone === 'warning'
+        ? 'warning'
+        : tone === 'exceeded'
+          ? 'over budget'
+          : 'red';
   return (
     <View
-      style={[styles.tonePill, paint]}
+      style={[
+        styles.tonePill,
+        {
+          borderColor: paint.borderColor,
+          backgroundColor: paint.backgroundColor,
+        },
+      ]}
       accessibilityLabel={`${a11y} ${value}`}
     >
       <Text style={[styles.toneNum, { color: paint.color }]}>{value}</Text>

@@ -4,6 +4,7 @@
  * Balances are not written here — domain recomputes on ledger read.
  */
 
+import { storedCashbackColumns } from '@/domain/money';
 import type { AppDatabase } from '@/storage/local';
 import {
   clearAllPaints,
@@ -96,14 +97,14 @@ export async function commitImport(
             id, user_id, display_id, transaction_date, transaction_time, sort_key,
             type, income_amount_minor, expense_amount_minor, transfer_amount_minor,
             outflow_account_id, inflow_account_id, category_id, subcategory_id,
-            payment_mode_id, payee_id, remarks, cashback_percent_bp,
+            payment_mode_id, payee_id, remarks, cashback_percent_bp, cashback_rate_set,
             linked_transaction_id, is_reconciled, status, sms_body, recurring_template_id,
             created_at, updated_at
           ) VALUES (
             ?, ?, ?, ?, ?, ?,
             ?, ?, ?, ?,
             ?, ?, ?, ?,
-            ?, ?, ?, ?,
+            ?, ?, ?, ?, ?,
             ?, 0, 'excel_import', NULL, NULL,
             ?, ?
           )`,
@@ -124,7 +125,12 @@ export async function commitImport(
           row.paymentModeId,
           row.payeeId,
           row.remarks,
-          row.cashbackPercentBp,
+          storedCashbackColumns(
+            row.cashbackPercentBp ? row.cashbackPercentBp : null,
+          ).cashbackPercentBp,
+          storedCashbackColumns(
+            row.cashbackPercentBp ? row.cashbackPercentBp : null,
+          ).cashbackRateSet,
           row.linkedTransactionId,
           now,
           now,

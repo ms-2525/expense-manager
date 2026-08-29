@@ -24,8 +24,9 @@ describe('matchesCashbackSearchFilter', () => {
     expect(matchesCashbackSearchFilter(500, { kind: 'any' })).toBe(true);
   });
 
-  it('none is only 0 / missing', () => {
-    expect(matchesCashbackSearchFilter(0, { kind: 'none' })).toBe(true);
+  it('none is blank, not explicit 0%', () => {
+    expect(matchesCashbackSearchFilter(0, { kind: 'none' })).toBe(false);
+    expect(matchesCashbackSearchFilter(null, { kind: 'none' })).toBe(true);
     expect(matchesCashbackSearchFilter(undefined, { kind: 'none' })).toBe(
       true,
     );

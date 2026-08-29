@@ -3,8 +3,12 @@ import {
   formatBpAsPercent,
   formatPercentLabel,
   formatSignedCashback,
+  ledgerSignedCashbackMinor,
+  parseOptionalPercentToBp,
   parsePercentToBp,
+  readStoredCashbackPercentBp,
   signedCashbackAmountMinor,
+  storedCashbackColumns,
 } from '../cashback';
 
 describe('parsePercentToBp', () => {
@@ -20,6 +24,42 @@ describe('parsePercentToBp', () => {
     expect(() => parsePercentToBp('abc')).toThrow(/number/);
     expect(() => parsePercentToBp('1.234')).toThrow(/number/);
     expect(() => parsePercentToBp('-1')).toThrow(/number|range/);
+  });
+});
+
+describe('parseOptionalPercentToBp', () => {
+  it('blank is no rate; 0 is 0% applied', () => {
+    expect(parseOptionalPercentToBp('')).toBeNull();
+    expect(parseOptionalPercentToBp('  ')).toBeNull();
+    expect(parseOptionalPercentToBp('0')).toBe(0);
+    expect(parseOptionalPercentToBp('0%')).toBe(0);
+    expect(parseOptionalPercentToBp('5')).toBe(500);
+  });
+});
+
+describe('stored cashback columns', () => {
+  it('writes null as unset 0 and 0% as set 0', () => {
+    expect(storedCashbackColumns(null)).toEqual({
+      cashbackPercentBp: 0,
+      cashbackRateSet: 0,
+    });
+    expect(storedCashbackColumns(0)).toEqual({
+      cashbackPercentBp: 0,
+      cashbackRateSet: 1,
+    });
+    expect(storedCashbackColumns(500)).toEqual({
+      cashbackPercentBp: 500,
+      cashbackRateSet: 1,
+    });
+  });
+
+  it('reads set/unset and falls back for missing rate_set', () => {
+    expect(readStoredCashbackPercentBp(0, 0)).toBeNull();
+    expect(readStoredCashbackPercentBp(0, 1)).toBe(0);
+    expect(readStoredCashbackPercentBp(500, 1)).toBe(500);
+    expect(readStoredCashbackPercentBp(500, 0)).toBeNull();
+    expect(readStoredCashbackPercentBp(500, undefined)).toBe(500);
+    expect(readStoredCashbackPercentBp(0, undefined)).toBeNull();
   });
 });
 
@@ -67,6 +107,27 @@ describe('signedCashbackAmountMinor', () => {
 
   it('transfer is always 0', () => {
     expect(signedCashbackAmountMinor(100_000, 500, 'transfer')).toBe(0);
+  });
+});
+
+describe('ledgerSignedCashbackMinor', () => {
+  it('hides when no rate or transfer', () => {
+    expect(ledgerSignedCashbackMinor(-100_000, null, 'expense')).toBeNull();
+    expect(ledgerSignedCashbackMinor(-100_000, undefined, 'expense')).toBeNull();
+    expect(ledgerSignedCashbackMinor(-100_000, 500, 'transfer')).toBeNull();
+  });
+
+  it('matches form signed cashback from cash-flow list amounts', () => {
+    // ₹1000 spend @ 5% → cash-flow −₹1000, earn +₹50
+    expect(ledgerSignedCashbackMinor(-100_000, 500, 'expense')).toBe(5000);
+    // refund → cash-flow +₹1000, reverse −₹50
+    expect(ledgerSignedCashbackMinor(100_000, 500, 'expense')).toBe(-5000);
+    // income +₹1000 @ 5% → −₹50
+    expect(ledgerSignedCashbackMinor(100_000, 500, 'income')).toBe(-5000);
+  });
+
+  it('0% applied still shows a caption (₹0), not hidden', () => {
+    expect(ledgerSignedCashbackMinor(-100_000, 0, 'expense')).toBe(0);
   });
 });
 

@@ -4,6 +4,7 @@
  */
 
 import { analysisDateOnly, type AnalysisLine } from '@/domain/analysis';
+import { readStoredCashbackPercentBp } from '@/domain/money';
 import type { TransactionType } from '@/domain/transactions';
 
 import type { AppDatabase } from './db';
@@ -35,6 +36,7 @@ type TxRow = {
   payee_id: string | null;
   remarks: string | null;
   cashback_percent_bp: number;
+  cashback_rate_set: number;
   is_reconciled: number;
   status: 'manual' | 'recurring' | 'sms' | 'excel_import';
 };
@@ -60,7 +62,7 @@ export async function listAnalysisLines(
             type, income_amount_minor, expense_amount_minor, transfer_amount_minor,
             outflow_account_id, inflow_account_id,
             category_id, subcategory_id, payment_mode_id, payee_id, remarks,
-            cashback_percent_bp, is_reconciled, status
+            cashback_percent_bp, cashback_rate_set, is_reconciled, status
      FROM transactions
      WHERE user_id = ?
        AND transaction_date >= ?
@@ -175,7 +177,10 @@ export async function listAnalysisLines(
       remarks: row.remarks ?? null,
       isLinked: linkIds.has(row.id),
       isReconciled: row.is_reconciled === 1,
-      cashbackPercentBp: row.cashback_percent_bp ?? 0,
+      cashbackPercentBp: readStoredCashbackPercentBp(
+        row.cashback_percent_bp,
+        row.cashback_rate_set,
+      ),
       status: row.status,
       hasAttachment: attachmentIds.has(row.id),
     };

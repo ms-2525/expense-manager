@@ -9,6 +9,10 @@ import {
   type AmountDisplayFormat,
 } from '@/domain/money';
 import { AppPressable } from '@/ui/components/AppPressable';
+import {
+  FilterChipStrip,
+  type FilterChipItem,
+} from '@/ui/components/FilterChipStrip';
 import { LeadingEmoji } from '@/ui/components/LeadingEmoji';
 import { Subtext, TitleAboveSubtext } from '@/ui/components/Subtext';
 import { resolveMasterEmoji } from '@/ui/emoji/masterEmoji';
@@ -21,6 +25,7 @@ import {
   budgetSpentNetCopy,
 } from './budgetFillCopy';
 import type { BudgetPaintCard } from './budgetPaint';
+import { BudgetLinkedMark } from './BudgetLinkedMark';
 import {
   barColor,
   budgetCountPaint,
@@ -92,6 +97,8 @@ export function BudgetFillTitle({
   nested = false,
   dateRange = null,
   onPressPercent,
+  showLinkedMark = false,
+  grainChips = null,
 }: {
   card: BudgetPaintCard;
   /** Category-board grain card uses the grain label, not the category name. */
@@ -101,7 +108,16 @@ export function BudgetFillTitle({
   nested?: boolean;
   dateRange?: string | null;
   onPressPercent?: (card: BudgetPaintCard) => void;
+  /** Display-only when 2+ parent budgets share the category. */
+  showLinkedMark?: boolean;
+  /** Category board: colored grain chips instead of a plain title. */
+  grainChips?: {
+    chips: FilterChipItem[];
+    selectedKey: string;
+    onSelect: (key: string) => void;
+  } | null;
 }) {
+  const showName = Boolean(name?.trim()) && grainChips == null;
   const emoji = showLeadingEmoji ? resolveMasterEmoji(card.icon) : null;
   const toneColor = toneLabelColor(card.tone, card.active);
   const pctLabel = card.percent == null ? '—' : `${card.percent}%`;
@@ -124,12 +140,23 @@ export function BudgetFillTitle({
     <View style={styles.titleBlock}>
       <View style={styles.nmRow}>
         {emoji ? <LeadingEmoji emoji={emoji} /> : null}
-        <TitleAboveSubtext
-          style={[styles.name, nested && styles.nameNested]}
-          numberOfLines={1}
-        >
-          {name}
-        </TitleAboveSubtext>
+        {showName ? (
+          <TitleAboveSubtext
+            style={[styles.name, nested && styles.nameNested]}
+            numberOfLines={1}
+          >
+            {name}
+          </TitleAboveSubtext>
+        ) : null}
+        {grainChips ? (
+          <FilterChipStrip
+            chips={grainChips.chips}
+            selectedKey={grainChips.selectedKey}
+            onSelect={grainChips.onSelect}
+            style={styles.grainChips}
+          />
+        ) : null}
+        {showLinkedMark ? <BudgetLinkedMark /> : null}
         {paceOpen ? (
           <AppPressable
             accessibilityRole="button"
@@ -268,6 +295,10 @@ const styles = StyleSheet.create({
   },
   nameNested: {
     fontSize: fontSize.body,
+  },
+  grainChips: {
+    flex: 1,
+    minWidth: 0,
   },
   pct: {
     fontFamily: fonts.bold,

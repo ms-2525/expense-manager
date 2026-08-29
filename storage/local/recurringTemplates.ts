@@ -21,6 +21,10 @@ import {
   type RecurringTemplateSchedule,
 } from '@/domain/recurring';
 import {
+  readStoredCashbackPercentBp,
+  storedCashbackColumns,
+} from '@/domain/money';
+import {
   TRANSACTION_TYPES,
   type TransactionType,
 } from '@/domain/transactions';
@@ -46,7 +50,7 @@ export type RecurringTemplate = {
   paymentModeId: string | null;
   payeeId: string | null;
   remarks: string | null;
-  cashbackPercentBp: number;
+  cashbackPercentBp: number | null;
   pattern: RecurringPattern;
   weeklyWeekday: number | null;
   weeklyDaysMask: number | null;
@@ -85,7 +89,7 @@ export const recurringTemplateInputSchema = z
     paymentModeId: z.string().trim().min(1).nullable().optional(),
     payeeId: z.string().trim().min(1).nullable().optional(),
     remarks: z.string().max(2000).nullable().optional(),
-    cashbackPercentBp: z.number().int().min(0).max(100_000).optional(),
+    cashbackPercentBp: z.number().int().min(0).max(100_000).nullable().optional(),
     pattern: z.enum(RECURRING_PATTERNS),
     weeklyWeekday: z.number().int().min(0).max(6).nullable().optional(),
     weeklyDaysMask: z.number().int().min(0).max(127).nullable().optional(),
@@ -182,6 +186,7 @@ type TemplateRow = {
   payee_id: string | null;
   remarks: string | null;
   cashback_percent_bp: number;
+  cashback_rate_set: number;
   pattern: string;
   weekly_weekday: number | null;
   weekly_days_mask: number | null;
@@ -202,7 +207,7 @@ const TEMPLATE_SELECT = `
   SELECT id, user_id, name, is_active, type,
          income_amount_minor, expense_amount_minor, transfer_amount_minor,
          outflow_account_id, inflow_account_id, category_id, subcategory_id,
-         payment_mode_id, payee_id, remarks, cashback_percent_bp,
+         payment_mode_id, payee_id, remarks, cashback_percent_bp, cashback_rate_set,
          pattern, weekly_weekday, weekly_days_mask, month_day,
          annual_month, annual_day, start_date, transaction_time, end_date,
          last_posted_date, next_due_date, skip_dates, created_at, updated_at
@@ -248,7 +253,10 @@ function mapRow(row: TemplateRow): RecurringTemplate {
     paymentModeId: row.payment_mode_id,
     payeeId: row.payee_id,
     remarks: row.remarks,
-    cashbackPercentBp: row.cashback_percent_bp,
+    cashbackPercentBp: readStoredCashbackPercentBp(
+      row.cashback_percent_bp,
+      row.cashback_rate_set,
+    ),
     pattern,
     weeklyWeekday: row.weekly_weekday,
     weeklyDaysMask: row.weekly_days_mask,
@@ -362,7 +370,7 @@ type NormalizedTemplate = {
   paymentModeId: string | null;
   payeeId: string | null;
   remarks: string | null;
-  cashbackPercentBp: number;
+  cashbackPercentBp: number | null;
   pattern: RecurringPattern;
   weeklyWeekday: number | null;
   weeklyDaysMask: number | null;
@@ -414,7 +422,10 @@ function normalizeInput(input: RecurringTemplateInput): NormalizedTemplate {
     paymentModeId: parsed.paymentModeId?.trim() || null,
     payeeId: parsed.payeeId?.trim() || null,
     remarks: normalizeOptionalText(parsed.remarks ?? null),
-    cashbackPercentBp: parsed.cashbackPercentBp ?? 0,
+    cashbackPercentBp:
+      parsed.cashbackPercentBp === undefined
+        ? null
+        : parsed.cashbackPercentBp,
     pattern,
     ...fields,
     startDate: parsed.startDate.trim(),
@@ -512,7 +523,7 @@ export async function createRecurringTemplate(
         id, user_id, name, is_active, type,
         income_amount_minor, expense_amount_minor, transfer_amount_minor,
         outflow_account_id, inflow_account_id, category_id, subcategory_id,
-        payment_mode_id, payee_id, remarks, cashback_percent_bp,
+        payment_mode_id, payee_id, remarks, cashback_percent_bp, cashback_rate_set,
         pattern, weekly_weekday, weekly_days_mask, month_day,
         annual_month, annual_day, start_date, transaction_time, end_date,
         last_posted_date, next_due_date, skip_dates, created_at, updated_at
@@ -520,7 +531,7 @@ export async function createRecurringTemplate(
         ?, ?, ?, ?, ?,
         ?, ?, ?,
         ?, ?, ?, ?,
-        ?, ?, ?, ?,
+        ?, ?, ?, ?, ?,
         ?, ?, ?, ?,
         ?, ?, ?, ?, ?,
         NULL, ?, NULL, ?, ?
@@ -540,7 +551,8 @@ export async function createRecurringTemplate(
       data.paymentModeId,
       data.payeeId,
       data.remarks,
-      data.cashbackPercentBp,
+      storedCashbackColumns(data.cashbackPercentBp).cashbackPercentBp,
+      storedCashbackColumns(data.cashbackPercentBp).cashbackRateSet,
       data.pattern,
       data.weeklyWeekday,
       data.weeklyDaysMask,
@@ -658,7 +670,7 @@ export async function updateRecurringTemplate(
         income_amount_minor = ?, expense_amount_minor = ?, transfer_amount_minor = ?,
         outflow_account_id = ?, inflow_account_id = ?,
         category_id = ?, subcategory_id = ?,
-        payment_mode_id = ?, payee_id = ?, remarks = ?, cashback_percent_bp = ?,
+        payment_mode_id = ?, payee_id = ?, remarks = ?, cashback_percent_bp = ?, cashback_rate_set = ?,
         pattern = ?, weekly_weekday = ?, weekly_days_mask = ?, month_day = ?,
         annual_month = ?, annual_day = ?, start_date = ?, transaction_time = ?, end_date = ?,
         next_due_date = ?, updated_at = ?
@@ -676,7 +688,8 @@ export async function updateRecurringTemplate(
       data.paymentModeId,
       data.payeeId,
       data.remarks,
-      data.cashbackPercentBp,
+      storedCashbackColumns(data.cashbackPercentBp).cashbackPercentBp,
+      storedCashbackColumns(data.cashbackPercentBp).cashbackRateSet,
       data.pattern,
       data.weeklyWeekday,
       data.weeklyDaysMask,

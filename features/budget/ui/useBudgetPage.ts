@@ -76,6 +76,7 @@ export type BudgetSectionView = {
   ok: number;
   warning: number;
   red: number;
+  exceeded: number;
   canStepOlder: boolean;
   canStepNewer: boolean;
   groups: BudgetPaintGroup[];
@@ -247,6 +248,7 @@ export function useBudgetPage(userId: string | null, enterReady: boolean) {
       let ok = 0;
       let warning = 0;
       let red = 0;
+      let exceeded = 0;
       for (const group of groups) {
         const cards = [group.parent, ...group.children];
         for (const card of cards) {
@@ -254,6 +256,7 @@ export function useBudgetPage(userId: string | null, enterReady: boolean) {
           if (!card.active || bucket == null) continue;
           if (bucket === 'ok') ok += 1;
           else if (bucket === 'warning') warning += 1;
+          else if (bucket === 'exceeded') exceeded += 1;
           else red += 1;
         }
       }
@@ -277,6 +280,7 @@ export function useBudgetPage(userId: string | null, enterReady: boolean) {
         ok,
         warning,
         red,
+        exceeded,
         canStepOlder: budgetGrainCanStep({ ...stepArgs, direction: 1 }),
         canStepNewer: budgetGrainCanStep({ ...stepArgs, direction: -1 }),
         groups,

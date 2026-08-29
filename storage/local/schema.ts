@@ -46,8 +46,11 @@ export const DATABASE_NAME = 'expense_manager.db';
  * v27: recurring_template_tags (rule tags inherited by catch-up posts)
  * v28: budgets table (features/budget — discardable Wayfinder)
  * v29: bill trackers (features/billTracker — cycle/due calendar, not accounts)
+ * v30: cashback_rate_set on transactions + recurring_templates
+ *     (0 = blank / no rate; 1 = a % was set, including 0%). Existing
+ *     cashback_percent_bp > 0 rows are marked set. Remaining 0s stay no rate.
  */
-export const SCHEMA_VERSION = 29;
+export const SCHEMA_VERSION = 30;
 
 export const PHASE_A_TABLES = [
   'user_profile',
@@ -360,6 +363,9 @@ export function getCreateStatements(): string[] {
       payee_id TEXT REFERENCES payees(id),
       remarks TEXT,
       cashback_percent_bp INTEGER NOT NULL DEFAULT 0,
+      /** 0 = no rate (blank). 1 = percent was set, including 0%. */
+      cashback_rate_set INTEGER NOT NULL DEFAULT 0
+        CHECK (cashback_rate_set IN (0, 1)),
       pattern TEXT NOT NULL CHECK (pattern IN (
         'daily', 'weekly_once', 'weekly_multi', 'monthly_once', 'annually_once'
       )),
@@ -407,6 +413,9 @@ export function getCreateStatements(): string[] {
       payee_id TEXT REFERENCES payees(id),
       remarks TEXT,
       cashback_percent_bp INTEGER NOT NULL DEFAULT 0,
+      /** 0 = no rate (blank). 1 = percent was set, including 0%. */
+      cashback_rate_set INTEGER NOT NULL DEFAULT 0
+        CHECK (cashback_rate_set IN (0, 1)),
       linked_transaction_id TEXT REFERENCES transactions(id),
       is_reconciled INTEGER NOT NULL DEFAULT 0 CHECK (is_reconciled IN (0, 1)),
       status TEXT NOT NULL DEFAULT 'manual'

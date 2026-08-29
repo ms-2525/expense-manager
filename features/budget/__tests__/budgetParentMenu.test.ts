@@ -1,8 +1,17 @@
 import { colors } from '@/ui/theme/tokens';
 
-import { budgetParentMenuItems } from '../ui/budgetParentMenu';
+import {
+  budgetParentMenuItems,
+  budgetShowsLinkedMark,
+} from '../ui/budgetParentMenu';
 
 describe('budgetParentMenuItems', () => {
+  it('shows the linked mark only when two or more parent cards share the category', () => {
+    expect(budgetShowsLinkedMark(0)).toBe(false);
+    expect(budgetShowsLinkedMark(1)).toBe(false);
+    expect(budgetShowsLinkedMark(2)).toBe(true);
+  });
+
   it('always offers Add sub-category when the parent can add', () => {
     expect(
       budgetParentMenuItems({ showAdd: true, linkedCount: 1 }),

@@ -78,7 +78,7 @@ export type ExportRecurringRow = {
   tags: string;
   payeeName: string;
   remarks: string;
-  cashbackPercentBp: number;
+  cashbackPercentBp: number | null;
   pattern: RecurringPattern;
   weeklyWeekday: number | null;
   weeklyDaysMask: number | null;
@@ -329,7 +329,9 @@ export function appendMasterSheets(
     r.tags,
     r.payeeName,
     r.remarks,
-    r.cashbackPercentBp > 0 ? formatBpAsPercent(r.cashbackPercentBp) : '',
+    r.cashbackPercentBp == null
+      ? ''
+      : formatBpAsPercent(r.cashbackPercentBp),
     recurringPatternTitle(r.pattern),
     recurringPatternSummary({
       pattern: r.pattern,

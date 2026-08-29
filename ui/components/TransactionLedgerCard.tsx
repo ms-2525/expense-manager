@@ -11,7 +11,9 @@ import { AppPressable } from '@/ui/components/AppPressable';
 import {
   formatMoneyMinor,
   formatRunningBalanceCaption,
+  formatSignedCashback,
   formatSignedMoneyMinor,
+  ledgerSignedCashbackMinor,
   type AmountDisplayFormat,
 } from '@/domain/money';
 import {
@@ -179,6 +181,11 @@ export const TransactionLedgerCard = memo(function TransactionLedgerCard({
           amountDisplayFormat,
         )
       : null;
+  const cashbackCaptionMinor = ledgerSignedCashbackMinor(
+    amountMinor,
+    line.cashbackPercentBp,
+    line.type,
+  );
 
   const isInvestmentKind =
     line.type === 'expense' && line.categoryIsInvestment === true;
@@ -504,6 +511,30 @@ export const TransactionLedgerCard = memo(function TransactionLedgerCard({
                     {dateLabel}
                   </Text>
                 ) : null}
+                {cashbackCaptionMinor != null ? (
+                  <Text
+                    style={[
+                      styles.cashbackAmt,
+                      {
+                        color:
+                          cashbackCaptionMinor === 0
+                            ? colors.textMuted
+                            : cashbackCaptionMinor > 0
+                              ? colors.moneyPositive
+                              : colors.moneyNegative,
+                      },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {
+                      formatSignedCashback(
+                        cashbackCaptionMinor,
+                        currencySymbol,
+                        amountDisplayFormat,
+                      ).text
+                    }
+                  </Text>
+                ) : null}
                 {balanceCaption ? (
                   <Text
                     style={styles.balance}
@@ -680,6 +711,14 @@ const styles = StyleSheet.create({
     textAlign: 'right',
     marginTop: 1,
     maxWidth: 130,
+    alignSelf: 'flex-end',
+  },
+  cashbackAmt: {
+    fontFamily: fonts.bold,
+    fontSize: fontSize.xs,
+    lineHeight: fontSize.xs + 3,
+    textAlign: 'right',
+    marginTop: 1,
     alignSelf: 'flex-end',
   },
   titleRow: {

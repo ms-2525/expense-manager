@@ -71,14 +71,15 @@ describe('Phase A schema inventory (§27)', () => {
     expect(PHASE_A_PRODUCT_TABLES).toHaveLength(30);
   });
 
-  it('v29 adds bill trackers without a DB wipe', () => {
-    expect(SCHEMA_VERSION).toBe(29);
+  it('v29 bill-tracker tables stay in CREATE; v30 adds cashback_rate_set', () => {
+    expect(SCHEMA_VERSION).toBe(30);
     const ddl = getCreateStatements().join('\n');
     expect(ddl).toContain('CREATE TABLE IF NOT EXISTS budgets');
     expect(ddl).toContain('CREATE TABLE IF NOT EXISTS bill_trackers');
     expect(ddl).toContain('CREATE TABLE IF NOT EXISTS bill_tracker_cycles');
     expect(ddl).toContain('CREATE TABLE IF NOT EXISTS recurring_template_tags');
     expect(ddl).toContain('PRIMARY KEY (template_id, tag_id)');
+    expect(ddl).toMatch(/cashback_rate_set INTEGER NOT NULL DEFAULT 0/);
   });
 
   it('DDL creates every Phase A table including schema_migrations', () => {

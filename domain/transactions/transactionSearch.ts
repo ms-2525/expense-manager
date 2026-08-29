@@ -47,8 +47,8 @@ export type TransactionSearchCandidate = {
   categoryIsInvestment?: boolean;
   /** True when outflow or inflow account is archived. */
   touchesArchivedAccount?: boolean;
-  /** Stored `cashback_percent_bp`. Omitted / 0 = no rate. */
-  cashbackPercentBp?: number;
+  /** Stored rate. `null` / omitted = no rate. `0` = 0% applied. */
+  cashbackPercentBp?: number | null;
 };
 
 export type LinkPresenceFilter = 'any' | 'has' | 'none';
@@ -98,17 +98,16 @@ export function matchesCashbackSearchFilter(
   cashbackPercentBp: number | null | undefined,
   filter: CashbackSearchFilter,
 ): boolean {
-  const bp =
-    cashbackPercentBp != null && cashbackPercentBp > 0 ? cashbackPercentBp : 0;
+  const applied = cashbackPercentBp != null;
   switch (filter.kind) {
     case 'any':
       return true;
     case 'none':
-      return bp === 0;
+      return !applied;
     case 'has':
-      return bp > 0;
+      return applied && cashbackPercentBp > 0;
     case 'exact':
-      return bp === filter.percentBp;
+      return applied && cashbackPercentBp === filter.percentBp;
     default: {
       const _exhaustive: never = filter;
       return _exhaustive;

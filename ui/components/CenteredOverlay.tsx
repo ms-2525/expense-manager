@@ -27,6 +27,8 @@ import {
   StyleSheet,
   useWindowDimensions,
   View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
@@ -92,6 +94,9 @@ export type CenteredOverlayProps = {
    * Do not invent a second overlay scroller.
    */
   scrollRef?: Ref<ScrollView>;
+  /** Transaction popup Back-restore — do not invent a second overlay scroller. */
+  onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
+  onContentSizeChange?: (width: number, height: number) => void;
   /** When false, backdrop taps do not dismiss (e.g. busy dialogs). */
   dismissOnBackdrop?: boolean;
   /**
@@ -112,6 +117,8 @@ export function CenteredOverlay({
   dismissOnBackdrop = true,
   motionVariant = 'sheet',
   scrollRef,
+  onScroll,
+  onContentSizeChange,
 }: CenteredOverlayProps) {
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -367,6 +374,9 @@ export function CenteredOverlay({
                           styles.cardScrollContent,
                           bodyStyle,
                         ]}
+                        onScroll={onScroll}
+                        scrollEventThrottle={16}
+                        onContentSizeChange={onContentSizeChange}
                       >
                         {children}
                       </ScrollView>

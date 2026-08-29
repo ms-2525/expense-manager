@@ -120,7 +120,7 @@ function smsCandidateToHandoff(
       paymentModeId: null,
       payeeId: null,
       remarks: null,
-      cashbackPercentBp: 0,
+      cashbackPercentBp: null,
       linkedTransactionId: null,
       isReconciled: false,
       status: transactionSeed.status,

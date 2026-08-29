@@ -47,9 +47,17 @@ function bindRestoreValue(
   table: BackupTableKey,
   column: string,
   raw: unknown,
+  row?: Record<string, unknown>,
 ): string | number | null {
   const bound = toBindValue(raw);
   if (bound !== null) return bound;
+  if (
+    (table === 'transactions' || table === 'recurring_templates') &&
+    column === 'cashback_rate_set'
+  ) {
+    const bp = toBindValue(row?.cashback_percent_bp);
+    return typeof bp === 'number' && bp > 0 ? 1 : 0;
+  }
   const fallback = RESTORE_COLUMN_DEFAULTS[table]?.[column];
   return fallback === undefined ? null : fallback;
 }
@@ -122,7 +130,9 @@ export async function commitRestore(
           const placeholders = cols.map(() => '?').join(', ');
           const sql = `INSERT INTO ${table} (${cols.join(', ')}) VALUES (${placeholders})`;
           for (const row of rows) {
-            const values = cols.map((c) => bindRestoreValue(table, c, row[c]));
+            const values = cols.map((c) =>
+              bindRestoreValue(table, c, row[c], row),
+            );
             await db.runAsync(sql, ...values);
           }
         }

@@ -149,7 +149,7 @@ export function mapTxToStatusInput(
     transferAmountMinor: tx.transferAmountMinor,
     outflowAccountId: tx.outflowAccountId,
     inflowAccountId: tx.inflowAccountId,
-    cashbackPercentBp: tx.cashbackPercentBp,
+    cashbackPercentBp: tx.cashbackPercentBp ?? 0,
   };
 }
 

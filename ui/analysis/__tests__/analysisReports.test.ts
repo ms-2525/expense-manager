@@ -3,6 +3,7 @@ import {
   ANALYSIS_REPORT_IDS,
   ANALYSIS_REPORTS,
   analysisReportShowsCategory,
+  analysisReportOmitsTransferFlow,
   analysisReportShowsFlow,
   analysisReportShowsPeriodCount,
   analysisReportShowsPeriodField,
@@ -59,7 +60,9 @@ describe('analysisReports catalog', () => {
     expect(analysisReportShowsFlow('payees')).toBe(true);
     expect(analysisReportShowsFlow('modes')).toBe(true);
     expect(analysisReportShowsFlow('trends')).toBe(false);
-    expect(analysisReportShowsFlow('cashback')).toBe(false);
+    expect(analysisReportShowsFlow('cashback')).toBe(true);
+    expect(analysisReportOmitsTransferFlow('cashback')).toBe(true);
+    expect(analysisReportOmitsTransferFlow('categories')).toBe(false);
     expect(analysisReportShowsFlow('cashback-rates')).toBe(false);
     expect(analysisReportShowsFlow('transfers')).toBe(false);
   });
@@ -131,6 +134,12 @@ describe('analysisReports catalog', () => {
       showCategory: true,
       showPeriodCount: false,
       showPeriodField: false,
+    });
+    expect(analysisScopeChromeFlags('report', 'cashback')).toEqual({
+      showFlow: true,
+      showCategory: false,
+      showPeriodCount: false,
+      showPeriodField: true,
     });
     expect(analysisScopeChromeFlags('report', 'cashback-rates')).toEqual({
       showFlow: false,

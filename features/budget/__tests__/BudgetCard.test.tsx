@@ -1,6 +1,7 @@
 import React from 'react';
 import renderer, { act } from 'react-test-renderer';
 
+import { TitleAboveSubtext } from '@/ui/components/Subtext';
 import { colors } from '@/ui/theme/tokens';
 
 import { BudgetCard } from '../ui/BudgetCard';
@@ -128,15 +129,17 @@ describe('BudgetCard parent menu', () => {
     ).toBeTruthy();
   });
 
-  it('can paint the grain label without a ⋮ on the category board', () => {
+  it('shows grain chips instead of a title on the category board', () => {
     const tree = renderCard({
-      titleName: 'Month',
       showLeadingEmoji: false,
+      grainChips: {
+        chips: [{ key: 'month', label: 'Month', tone: 'green' }],
+        selectedKey: 'month',
+        onSelect: jest.fn(),
+      },
     });
     expect(tree.root.findByProps({ children: 'Month' })).toBeTruthy();
-    expect(
-      tree.root.findAllByProps({ name: 'ellipsis-vertical' }),
-    ).toHaveLength(0);
+    expect(tree.root.findAllByType(TitleAboveSubtext)).toHaveLength(0);
   });
 
   it('hides the ⋮ when there is no menu handler', () => {
@@ -147,6 +150,26 @@ describe('BudgetCard parent menu', () => {
           node.props.accessibilityLabel === 'More actions for Groceries',
       ),
     ).toHaveLength(0);
+  });
+
+  it('shows a display-only linked mark when showLinkedMark is true', () => {
+    const tree = renderCard({ showLinkedMark: true });
+    expect(tree.root.findByProps({ name: 'link-outline' })).toBeTruthy();
+    expect(
+      tree.root.findByProps({ accessibilityLabel: 'Linked budgets' }),
+    ).toBeTruthy();
+    expect(
+      tree.root.findAll(
+        (node) =>
+          node.props.accessibilityRole === 'button' &&
+          node.props.accessibilityLabel === 'Linked budgets',
+      ),
+    ).toHaveLength(0);
+  });
+
+  it('hides the linked mark by default', () => {
+    const tree = renderCard();
+    expect(tree.root.findAllByProps({ name: 'link-outline' })).toHaveLength(0);
   });
 });
 

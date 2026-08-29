@@ -101,8 +101,8 @@ export const ANALYSIS_REPORTS: readonly AnalysisReportDef[] = [
     id: 'cashback',
     icon: '💸',
     title: 'Cashback',
-    desc: 'Earn from rates on spends · this window',
-    showFlow: false,
+    desc: 'Earn by % · date list · this window',
+    showFlow: true,
     showInHubGallery: true,
   },
   {
@@ -174,6 +174,11 @@ export function analysisReportTitle(id: AnalysisReportId): string {
 
 export function analysisReportShowsFlow(id: AnalysisReportId): boolean {
   return BY_ID[id].showFlow;
+}
+
+/** Cashback report: type chip without Transfer (transfers never earn). */
+export function analysisReportOmitsTransferFlow(id: AnalysisReportId): boolean {
+  return id === 'cashback';
 }
 
 /** Merged payee / mode / tag breakdown (plus legacy deep-link ids). */

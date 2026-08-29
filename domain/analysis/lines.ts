@@ -85,7 +85,11 @@ export type AnalysisLine = {
   /** True when this txn is a link child or a parent with children. */
   isLinked: boolean;
   isReconciled: boolean;
-  cashbackPercentBp: number;
+  /**
+   * Basis points when a % is set (`0` = 0% applied).
+   * `null` = no rate on the transaction (blank on the form).
+   */
+  cashbackPercentBp: number | null;
   status: 'manual' | 'recurring' | 'sms' | 'excel_import';
   /** True when the txn has at least one file attachment. */
   hasAttachment: boolean;

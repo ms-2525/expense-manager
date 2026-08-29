@@ -278,6 +278,11 @@ async function runMigrations(db: AppDatabase): Promise<void> {
     version = 29;
   }
 
+  if (version < 30) {
+    await migrateCashbackRateSetColumns(db);
+    version = 30;
+  }
+
   if (!row || row.version < SCHEMA_VERSION) {
     await db.runAsync(
       'INSERT OR REPLACE INTO schema_migrations (version, applied_at) VALUES (?, ?)',
@@ -314,6 +319,24 @@ async function migrateBudgetTables(db: AppDatabase): Promise<void> {
 async function migrateBillTrackerTables(db: AppDatabase): Promise<void> {
   for (const sql of getBillTrackerCreateStatements()) {
     await db.execAsync(sql);
+  }
+}
+
+/**
+ * v30: distinguish blank cashback % from explicit 0%.
+ * Idempotent ADD COLUMN; existing percent > 0 rows are marked set.
+ */
+async function migrateCashbackRateSetColumns(db: AppDatabase): Promise<void> {
+  for (const table of ['transactions', 'recurring_templates'] as const) {
+    const cols = await tableColumnsLocal(db, table);
+    if (!cols.includes('cashback_rate_set')) {
+      await db.execAsync(
+        `ALTER TABLE ${table} ADD COLUMN cashback_rate_set INTEGER NOT NULL DEFAULT 0`,
+      );
+    }
+    await db.runAsync(
+      `UPDATE ${table} SET cashback_rate_set = 1 WHERE cashback_percent_bp > 0`,
+    );
   }
 }
 

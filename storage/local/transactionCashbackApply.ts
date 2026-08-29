@@ -52,7 +52,7 @@ export async function updateTransactionsCashbackPercentBp(
       for (const id of ids) {
         const result = await db.runAsync(
           `UPDATE transactions
-           SET cashback_percent_bp = ?, updated_at = ?
+           SET cashback_percent_bp = ?, cashback_rate_set = 1, updated_at = ?
            WHERE id = ? AND user_id = ? AND type != 'transfer'`,
           parsed.percentBp,
           now,

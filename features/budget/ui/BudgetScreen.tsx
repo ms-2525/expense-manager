@@ -62,7 +62,10 @@ import {
   budgetPageViewToggle,
   DEFAULT_BUDGET_PAGE_VIEW,
 } from './budgetPageView';
-import { budgetParentMenuItems } from './budgetParentMenu';
+import {
+  budgetParentMenuItems,
+  budgetShowsLinkedMark,
+} from './budgetParentMenu';
 import { budgetLinkedScrollY } from './budgetLinkedScroll';
 import { budgetWriteNotice } from './budgetNotices';
 import { useBudgetPage } from './useBudgetPage';
@@ -543,8 +546,11 @@ export function BudgetScreen() {
                 onStepOlder={(grain) => page.stepGrain(grain, 1)}
                 onStepNewer={(grain) => page.stepGrain(grain, -1)}
                 onPressMenu={setMenuCard}
+                showLinkedMark={budgetShowsLinkedMark(
+                  parentCount(board.categoryId),
+                )}
               >
-                {(slot) => (
+                {(slot, grainChips) => (
                   <View
                     key={slot.group.parent.id}
                     collapsable={false}
@@ -559,7 +565,7 @@ export function BudgetScreen() {
                   >
                     <BudgetCard
                       group={slot.group}
-                      titleName={formatBudgetGrainLabel(slot.grain)}
+                      grainChips={grainChips}
                       showLeadingEmoji={false}
                       currencySymbol={page.currencySymbol}
                       amountFormat={page.amountFormat}
@@ -587,6 +593,7 @@ export function BudgetScreen() {
               ok={section.ok}
               warning={section.warning}
               red={section.red}
+              exceeded={section.exceeded}
               collapsed={collapsed}
               canStepOlder={section.canStepOlder}
               canStepNewer={section.canStepNewer}
@@ -615,6 +622,9 @@ export function BudgetScreen() {
                     onPressMenu={setMenuCard}
                     highlighted={highlightCardId === group.parent.id}
                     onPressPercent={setPaceCard}
+                    showLinkedMark={budgetShowsLinkedMark(
+                      parentCount(group.parent.categoryId),
+                    )}
                   />
                 </View>
               ))}

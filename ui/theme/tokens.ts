@@ -30,6 +30,11 @@ const MONEY_POSITIVE = '#3dde7a';
 const MONEY_NEGATIVE = '#ff7a8a';
 const TEXT_MUTED = '#7f8ba4';
 const ACCENT_ORANGE = '#f68002';
+const ACCENT_PINK_DEEP = '#c9288a';
+/** Light pink ring + grain count label (pairs with `budgetOverPink` on bars). */
+const BUDGET_OVER_PINK_LIGHT = '#e890c8';
+/** Light red ring on over-cap grain counts (pairs with `accentRed` label). */
+const BUDGET_EXCEEDED_LIGHT = '#ff9988';
 
 export const colors = {
   background: '#000814',
@@ -89,6 +94,12 @@ export const colors = {
   btnWarningBg: 'rgba(160, 120, 30, 0.22)',
   btnWarningBorder: 'rgba(200, 160, 50, 0.36)',
   btnWarningLabel: '#c9ad55',
+  /** Budget 91–100% count / % pills — paired like success / warning chrome. */
+  btnBudgetOverPinkBg: 'rgba(100, 25, 70, 0.22)',
+  btnBudgetOverPinkBorder: rgbaFromHex(BUDGET_OVER_PINK_LIGHT, 0.38),
+  /** Budget over-cap count / % pills — paired like success / warning chrome. */
+  btnBudgetExceededBg: 'rgba(140, 35, 25, 0.22)',
+  btnBudgetExceededBorder: rgbaFromHex(BUDGET_EXCEEDED_LIGHT, 0.38),
   btnDangerBg: 'rgba(160, 50, 65, 0.26)',
   btnDangerBorder: 'rgba(220, 100, 115, 0.36)',
   btnDangerLabel: '#e88996',
@@ -117,7 +128,14 @@ export const colors = {
   accentGreenSoft: 'rgba(0, 204, 75, 0.14)',
   accentOrangeSoft: 'rgba(246, 128, 2, 0.16)',
   accentPinkSoft: 'rgba(255, 51, 170, 0.14)',
+  /** Budget 91–100% — dark pink (not expense red or over-cap accent red). */
+  budgetOverPink: ACCENT_PINK_DEEP,
+  budgetOverPinkLight: BUDGET_OVER_PINK_LIGHT,
+  budgetExceededLight: BUDGET_EXCEEDED_LIGHT,
+  budgetOverPinkSoft: rgbaFromHex(ACCENT_PINK_DEEP, 0.14),
+  budgetOverPinkA45: rgbaFromHex(ACCENT_PINK_DEEP, 0.45),
   accentRedSoft: 'rgba(255, 68, 51, 0.14)',
+  accentRedA45: rgbaFromHex('#ff4433', 0.45),
   accentPurpleSoft: 'rgba(192, 132, 252, 0.16)',
   /**
    * Switch — on/off must read as different states at a glance.
@@ -267,6 +285,8 @@ export const colors = {
   chipGreenFillOn: 'rgba(26, 150, 80, 0.95)',
   chipAmberFillOn: 'rgba(200, 100, 0, 0.95)',
   chipRedFillOn: 'rgba(200, 60, 75, 0.95)',
+  chipHotRedFillOn: 'rgba(255, 68, 51, 0.95)',
+  chipBudgetOverPinkFillOn: rgbaFromHex(ACCENT_PINK_DEEP, 0.95),
 
   /** Account-notes notepad canvas — darker navy than `surface` (prototype B). */
   notesPadCanvas: '#071526',
@@ -331,6 +351,32 @@ export const filterChipPaint = {
     countText: colors.moneyNegative,
     borderOn: colors.moneyNegative,
     bgOn: colors.chipRedFillOn,
+    labelOn: colors.onPrimaryLabel,
+    countBgOn: colors.whiteA22,
+    countTextOn: colors.onPrimaryLabel,
+  },
+  /** Budget 91–100% — dark pink (Cards overdue keeps `red`). */
+  pink: {
+    border: colors.btnBudgetOverPinkBorder,
+    bg: 'transparent',
+    label: colors.budgetOverPinkLight,
+    countBg: colors.budgetOverPinkSoft,
+    countText: colors.budgetOverPinkLight,
+    borderOn: colors.budgetOverPinkLight,
+    bgOn: colors.chipBudgetOverPinkFillOn,
+    labelOn: colors.onPrimaryLabel,
+    countBgOn: colors.whiteA22,
+    countTextOn: colors.onPrimaryLabel,
+  },
+  /** Budget over-cap — light red ring like green `successA40`. */
+  hotRed: {
+    border: colors.btnBudgetExceededBorder,
+    bg: 'transparent',
+    label: colors.budgetExceededLight,
+    countBg: colors.accentRedSoft,
+    countText: colors.budgetExceededLight,
+    borderOn: colors.budgetExceededLight,
+    bgOn: colors.chipHotRedFillOn,
     labelOn: colors.onPrimaryLabel,
     countBgOn: colors.whiteA22,
     countTextOn: colors.onPrimaryLabel,

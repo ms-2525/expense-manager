@@ -234,7 +234,8 @@ describe('matchesTransactionSearch', () => {
   });
 
   it('filters by cashback presence and exact %', () => {
-    const blank = base({ cashbackPercentBp: 0 });
+    const blank = base({ cashbackPercentBp: null });
+    const zero = base({ cashbackPercentBp: 0 });
     const rated = base({ cashbackPercentBp: 500 });
     expect(
       matchesTransactionSearch(blank, '', filters({ cashback: { kind: 'none' } })),
@@ -262,6 +263,16 @@ describe('matchesTransactionSearch', () => {
         filters({ cashback: { kind: 'exact', percentBp: 100 } }),
       ),
     ).toBe(false);
+    expect(
+      matchesTransactionSearch(zero, '', filters({ cashback: { kind: 'none' } })),
+    ).toBe(false);
+    expect(
+      matchesTransactionSearch(
+        zero,
+        '',
+        filters({ cashback: { kind: 'exact', percentBp: 0 } }),
+      ),
+    ).toBe(true);
   });
 
   it('filters type / account / category / payee / mode', () => {

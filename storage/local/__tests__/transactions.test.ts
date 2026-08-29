@@ -564,6 +564,7 @@ function createMemoryDb() {
           payeeId,
           remarks,
           cashbackPercentBp,
+          cashbackRateSet,
           linkedTransactionId,
           isReconciled,
           status,
@@ -591,6 +592,7 @@ function createMemoryDb() {
           payee_id: payeeId,
           remarks,
           cashback_percent_bp: cashbackPercentBp,
+          cashback_rate_set: cashbackRateSet,
           linked_transaction_id: linkedTransactionId,
           is_reconciled: isReconciled,
           status: status ?? 'manual',
@@ -648,9 +650,10 @@ function createMemoryDb() {
         row.payee_id = params[12];
         row.remarks = params[13];
         row.cashback_percent_bp = params[14];
-        row.linked_transaction_id = params[15];
-        row.is_reconciled = params[16];
-        row.updated_at = params[17];
+        row.cashback_rate_set = params[15];
+        row.linked_transaction_id = params[16];
+        row.is_reconciled = params[17];
+        row.updated_at = params[18];
         return { changes: 1, lastInsertRowId: 0 };
       }
       if (
@@ -685,6 +688,7 @@ function createMemoryDb() {
           return { changes: 0, lastInsertRowId: 0 };
         }
         row.cashback_percent_bp = percentBp;
+        row.cashback_rate_set = 1;
         row.updated_at = updatedAt;
         return { changes: 1, lastInsertRowId: 0 };
       }
@@ -1228,6 +1232,18 @@ describe('transactions coverage belt (pre-split)', () => {
     expect(created.transactionTime).toBe('14:30');
   });
 
+  it('stores blank cashback as no rate and 0 as 0% applied', async () => {
+    const { db } = createMemoryDb();
+    const blank = await createTransaction(db, 'user-1', expenseInput());
+    const zero = await createTransaction(
+      db,
+      'user-1',
+      expenseInput({ cashbackPercentBp: 0 }),
+    );
+    expect(blank.cashbackPercentBp).toBeNull();
+    expect(zero.cashbackPercentBp).toBe(0);
+  });
+
   it('updateTransactionsCashbackPercentBp writes the same field as Edit', async () => {
     const { db } = createMemoryDb();
     const a = await createTransaction(
@@ -1277,7 +1293,7 @@ describe('transactions coverage belt (pre-split)', () => {
     ).rejects.toThrow(/Transfers cannot have a cashback/);
     expect(
       (await getTransaction(db, 'user-1', spend.id))?.cashbackPercentBp,
-    ).toBe(0);
+    ).toBeNull();
   });
 
   it('rejects unknown masters and bad subcategory parent', async () => {

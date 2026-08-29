@@ -204,6 +204,8 @@ describe('buildTransactionInput', () => {
       }),
     );
     expect(input.cashbackPercentBp).toBe(550);
+    expect(buildTransactionInput(expense()).cashbackPercentBp).toBeNull();
+    expect(buildTransactionInput(expense({ cashbackPercent: '0' })).cashbackPercentBp).toBe(0);
     expect(input.tagIds).toEqual(['t1', 't2']);
     expect(input.payeeId).toBe('p1');
     expect(input.paymentModeId).toBe('m1');

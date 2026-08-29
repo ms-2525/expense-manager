@@ -23,6 +23,12 @@ export function useReopenSheetAfterManageGear(
   const gateRef = useRef(createManageGearReopenGate());
   const cancelReopenRef = useRef<(() => void) | null>(null);
   const cancelNavigateRef = useRef<(() => void) | null>(null);
+  // Inline `() => setOpen(true)` must not re-run this focus effect: closeSheet
+  // re-render would consume the gate while still on the host (Cards/Budget).
+  const openSheetRef = useRef(openSheet);
+  openSheetRef.current = openSheet;
+  const closeSheetRef = useRef(closeSheet);
+  closeSheetRef.current = closeSheet;
 
   useEffect(() => {
     return () => {
@@ -39,28 +45,25 @@ export function useReopenSheetAfterManageGear(
       cancelReopenRef.current?.();
       cancelReopenRef.current = afterOverlayExit(() => {
         cancelReopenRef.current = null;
-        openSheet();
+        openSheetRef.current();
       });
       return () => {
         cancelReopenRef.current?.();
         cancelReopenRef.current = null;
       };
-    }, [openSheet]),
+    }, []),
   );
 
-  const pressSheetGear = useCallback(
-    (onGearPress: () => void) => {
-      gateRef.current.arm();
-      closeSheet();
-      // Wait for sheet exit before push — same-frame navigate races Fabric Modals.
-      cancelNavigateRef.current?.();
-      cancelNavigateRef.current = afterOverlayExit(() => {
-        cancelNavigateRef.current = null;
-        onGearPress();
-      });
-    },
-    [closeSheet],
-  );
+  const pressSheetGear = useCallback((onGearPress: () => void) => {
+    gateRef.current.arm();
+    closeSheetRef.current();
+    // Wait for sheet exit before push — same-frame navigate races Fabric Modals.
+    cancelNavigateRef.current?.();
+    cancelNavigateRef.current = afterOverlayExit(() => {
+      cancelNavigateRef.current = null;
+      onGearPress();
+    });
+  }, []);
 
   return { pressSheetGear };
 }

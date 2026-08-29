@@ -191,7 +191,7 @@ function fromTemplate(
   t: RecurringTemplate,
   format: AmountDisplayFormat,
 ): RecurringTemplateFormValues {
-  const bp = t.cashbackPercentBp ?? 0;
+  const bp = t.cashbackPercentBp;
   return {
     name: t.name ?? '',
     type: t.type,
@@ -203,7 +203,7 @@ function fromTemplate(
     paymentModeId: t.paymentModeId,
     payeeId: t.payeeId,
     remarks: t.remarks ?? '',
-    cashbackPercent: bp === 0 ? '' : formatBpAsPercent(bp),
+    cashbackPercent: bp == null ? '' : formatBpAsPercent(bp),
     pattern: t.pattern,
     weeklyWeekday: t.weeklyWeekday,
     weeklyDaysMask: t.weeklyDaysMask ?? 0,

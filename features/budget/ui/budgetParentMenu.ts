@@ -22,12 +22,21 @@ const ADD_ICON: ActionOptionIcon = {
   borderColor: colors.primaryInk,
 };
 
-const LINKED_ICON: ActionOptionIcon = {
-  name: 'link-outline',
+export const BUDGET_LINKED_MARK_ICON = {
+  name: 'link-outline' as const,
   color: colors.accentOrange,
+};
+
+const LINKED_ICON: ActionOptionIcon = {
+  ...BUDGET_LINKED_MARK_ICON,
   backgroundColor: colors.accentOrangeSoft,
   borderColor: colors.accentOrange,
 };
+
+/** Same rule as ⋮ → Linked (N): 2+ parent cards on one category. */
+export function budgetShowsLinkedMark(linkedCount: number): boolean {
+  return linkedCount >= 2;
+}
 
 export function budgetParentMenuItems(args: {
   showAdd: boolean;
