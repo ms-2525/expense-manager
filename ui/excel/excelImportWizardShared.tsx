@@ -40,6 +40,7 @@ export const EXCEL_IMPORT_ERROR_EXAMPLES = 5;
 
 export const EXCEL_DOCUMENT_PICKER_TYPES = [
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/octet-stream',
 ] as const;
 
 export async function pickExcelDocument(): Promise<ExcelPickedFile | null> {
@@ -522,7 +523,7 @@ export const excelImportWizardStyles = StyleSheet.create({
     alignSelf: 'flex-start',
     marginTop: space[12],
     paddingVertical: 6,
-    paddingHorizontal: 12,
+    paddingHorizontal: layout.screenHorizontalPadding,
     borderRadius: radii.pill,
     backgroundColor: colors.dangerA14,
     borderWidth: 1,

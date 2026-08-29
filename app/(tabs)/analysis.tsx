@@ -24,6 +24,7 @@ import {
   analysisScopeChromeFlags,
   type AnalysisReportId,
 } from '@/ui/analysis/analysisReports';
+import { HideArchivedAccountsHeaderButton } from '@/ui/analysis/HideArchivedAccountsHeaderButton';
 import { useAnalysis } from '@/ui/analysis/useAnalysis';
 import { useAnalysisTransactionSheet } from '@/ui/analysis/useAnalysisTransactionSheet';
 import { AppHeader } from '@/ui/components/AppHeader';
@@ -32,6 +33,7 @@ import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { useTabBarScrollPadding } from '@/ui/components/FloatingTabBar';
 import { Screen } from '@/ui/components/Screen';
 import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
+import { listRefreshPaint } from '@/ui/presentation/listRefreshPaint';
 import { colors } from '@/ui/theme/tokens';
 
 export default function AnalysisTabScreen() {
@@ -61,12 +63,26 @@ export default function AnalysisTabScreen() {
     router.push(analysisAllCategoriesHref(scopeFromAnalysisState(state)));
   }, [router, state]);
 
-  if (data.loading) {
+  const paint = listRefreshPaint({
+    loading: data.loading,
+    error: data.error,
+    rowCount: data.accounts.length,
+  });
+
+  const hideArchivedHeader = (
+    <HideArchivedAccountsHeaderButton
+      value={analysis.hideArchivedAccounts}
+      onValueChange={analysis.setHideArchivedAccounts}
+    />
+  );
+
+  if (paint === 'loading') {
     return (
       <Screen edges={['top', 'left', 'right']}>
         <AppHeader
           title="Analysis"
           titleColor={tabBarAccent('analysis')}
+          right={hideArchivedHeader}
         />
         <View style={localStyles.centered}>
           <LoadingSpinner />
@@ -75,17 +91,18 @@ export default function AnalysisTabScreen() {
     );
   }
 
-  if (data.error && !data.accounts.length) {
+  if (paint === 'error') {
     return (
       <Screen edges={['top', 'left', 'right']}>
         <AppHeader
           title="Analysis"
           titleColor={tabBarAccent('analysis')}
+          right={hideArchivedHeader}
         />
         <View style={localStyles.centered}>
           <LoadErrorState
             title="Could not load analysis data"
-            body={data.error}
+            body={data.error ?? 'Could not load analysis data.'}
             onRetry={() => void analysis.reload()}
           />
         </View>
@@ -98,6 +115,7 @@ export default function AnalysisTabScreen() {
       <AppHeader
         title="Analysis"
         titleColor={tabBarAccent('analysis')}
+        right={hideArchivedHeader}
       />
       <AnalysisScopeChrome
         analysis={analysis}

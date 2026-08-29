@@ -97,6 +97,34 @@ export function yearMonthFromIsoDate(isoDate: string): string {
   return isoDate.slice(0, 7);
 }
 
+export type GlobalListDayTotalRow = LedgerStatLine & {
+  transactionDate: string;
+  amountMinor: number;
+};
+
+/**
+ * Search / global-list period totals from signed list amounts.
+ * Transfers stay in Trf (and in `netCount`) but do not move Net — same
+ * wallet-neutral rule as {@link globalListDayDeltaMinor}.
+ */
+export function summarizeGlobalListTotals(
+  rows: readonly (Pick<GlobalListDayTotalRow, 'type' | 'amountMinor'> &
+    Partial<Pick<LedgerStatLine, 'categoryIsInvestment'>>)[],
+): LedgerPeriodTotals {
+  const totals = summarizeLedgerLines(
+    rows.map((row) => ({
+      type: row.type,
+      deltaMinor: row.amountMinor,
+      categoryIsInvestment: row.categoryIsInvestment,
+    })),
+  );
+  return {
+    ...totals,
+    netMinor:
+      totals.incomeMinor + totals.expenseMinor + totals.investmentMinor,
+  };
+}
+
 /**
  * Multi-account (global list / search) day stats: a transfer is + for one
  * account and − for another, so it must not move overall day net.
@@ -108,6 +136,24 @@ export function globalListDayDeltaMinor(
 ): number {
   if (type === 'transfer') return 0;
   return listSignedAmountMinor;
+}
+
+/**
+ * Multi-account day Net from signed list amounts (transfers stay 0 in net).
+ * Callers pass the **full calendar day**, not a loaded page slice.
+ */
+export function globalListDayTotalsFromSignedRows(
+  rows: readonly (Pick<GlobalListDayTotalRow, 'transactionDate' | 'type' | 'amountMinor'> &
+    Partial<Pick<LedgerStatLine, 'categoryIsInvestment'>>)[],
+): Map<string, LedgerPeriodTotals> {
+  return totalsByIsoDate(
+    rows.map((row) => ({
+      transactionDate: row.transactionDate,
+      type: row.type,
+      deltaMinor: globalListDayDeltaMinor(row.type, row.amountMinor),
+      categoryIsInvestment: row.categoryIsInvestment,
+    })),
+  );
 }
 
 /**

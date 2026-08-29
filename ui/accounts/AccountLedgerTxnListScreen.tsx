@@ -95,6 +95,11 @@ type AccountLedgerTxnListScreenProps = {
    * that month in Time frame (with the account).
    */
   searchYearMonth?: string;
+  /**
+   * CC statement: replace Search with Cashback rates for this card + cycle.
+   */
+  cashbackRatesInsteadOfSearch?: boolean;
+  cashbackRatesHref?: Href | null;
   onRetry: () => void;
 };
 
@@ -121,6 +126,8 @@ export function AccountLedgerTxnListScreen({
   hasNotes = false,
   onNotesPress,
   searchYearMonth,
+  cashbackRatesInsteadOfSearch = false,
+  cashbackRatesHref = null,
   onRetry,
 }: AccountLedgerTxnListScreenProps): ReactElement | null {
   const router = useRouter();
@@ -128,6 +135,8 @@ export function AccountLedgerTxnListScreen({
   useAccountLedgerHeaderActions(accountId ?? ledger?.account.id, {
     allowAddTransaction,
     yearMonth: searchYearMonth,
+    cashbackRatesInsteadOfSearch,
+    cashbackRatesHref,
   });
 
   const [recentLimit, setRecentLimit] = useState(RECENT_TXN_PAGE_SIZE);

@@ -25,8 +25,12 @@ import { useDataMode } from '@/storage/mode/DataModeContext';
 import { Button } from '@/ui/components/Button';
 import { confirmPaint } from '@/ui/components/dialogActionPaint';
 import { FieldLabel } from '@/ui/components/FieldLabel';
+import { LoadErrorState } from '@/ui/components/LoadErrorState';
+import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { Screen } from '@/ui/components/Screen';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
+import { useSoftRefreshLoading } from '@/ui/hooks/useSoftRefreshLoading';
+import { listRefreshPaint } from '@/ui/presentation/listRefreshPaint';
 import {
   colors,
   fonts,
@@ -35,30 +39,57 @@ import {
   space,
 } from '@/ui/theme/tokens';
 
+function attachmentsBackupLoadErrorMessage(error: unknown): string {
+  return error instanceof Error
+    ? error.message
+    : 'Could not load attachment counts.';
+}
+
 export default function AttachmentsBackupScreen() {
   const { userId } = useDataMode();
   const { showError, showNotice, noticeDialog } = useNoticeDialog();
+  const { loading, setLoading, beginSoftLoad, markSoftPainted } =
+    useSoftRefreshLoading(true);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [hasPainted, setHasPainted] = useState(false);
   const [count, setCount] = useState(0);
   const [presentCount, setPresentCount] = useState(0);
   const [totalBytes, setTotalBytes] = useState(0);
 
   const refresh = useCallback(async () => {
-    if (!userId) return;
-    const db = await openAppDatabase();
-    const [txnRows, noteRows, trackerNoteRows] = await Promise.all([
-      listAllAttachments(db, userId),
-      listAllAccountNoteAttachments(db, userId),
-      listAllBillTrackerNoteAttachments(db, userId),
-    ]);
-    const rows = [...txnRows, ...noteRows, ...trackerNoteRows];
-    const presentEntries = await listPresentAttachmentExportEntries(db, userId);
-    setCount(rows.length);
-    setPresentCount(presentEntries.length);
-    setTotalBytes(
-      presentEntries.reduce((sum, entry) => sum + entry.byteSize, 0),
-    );
-  }, [userId]);
+    if (!userId) {
+      setError('Profile not ready. Restart the app and try again.');
+      setLoading(false);
+      return;
+    }
+    beginSoftLoad(userId);
+    try {
+      const db = await openAppDatabase();
+      const [txnRows, noteRows, trackerNoteRows] = await Promise.all([
+        listAllAttachments(db, userId),
+        listAllAccountNoteAttachments(db, userId),
+        listAllBillTrackerNoteAttachments(db, userId),
+      ]);
+      const rows = [...txnRows, ...noteRows, ...trackerNoteRows];
+      const presentEntries = await listPresentAttachmentExportEntries(
+        db,
+        userId,
+      );
+      setCount(rows.length);
+      setPresentCount(presentEntries.length);
+      setTotalBytes(
+        presentEntries.reduce((sum, entry) => sum + entry.byteSize, 0),
+      );
+      setHasPainted(true);
+      setError(null);
+      markSoftPainted(userId);
+    } catch (e) {
+      setError(attachmentsBackupLoadErrorMessage(e));
+    } finally {
+      setLoading(false);
+    }
+  }, [userId, beginSoftLoad, markSoftPainted, setLoading]);
 
   useEffect(() => {
     void refresh();
@@ -87,9 +118,41 @@ export default function AttachmentsBackupScreen() {
     }
   }
 
+  const paint = listRefreshPaint({
+    loading,
+    error,
+    rowCount: hasPainted ? 1 : 0,
+  });
+
+  if (paint === 'loading') {
+    return (
+      <Screen edges={['bottom', 'left', 'right']}>
+        <View style={styles.center}>
+          <LoadingSpinner />
+        </View>
+      </Screen>
+    );
+  }
+
+  if (paint === 'error' || paint === 'empty') {
+    return (
+      <Screen edges={['bottom', 'left', 'right']}>
+        <View style={styles.center}>
+          <LoadErrorState
+            title="Could not load attachment counts"
+            body={error ?? 'Could not load attachment counts.'}
+            onRetry={() => void refresh()}
+          />
+        </View>
+        {noticeDialog}
+      </Screen>
+    );
+  }
+
   return (
     <Screen edges={['bottom', 'left', 'right']}>
       <ScrollView contentContainerStyle={styles.pad}>
+        {error ? <Text style={styles.error}>{error}</Text> : null}
         <View style={styles.cards}>
           <View style={styles.card}>
             <FieldLabel label="Attachments" />
@@ -119,6 +182,12 @@ export default function AttachmentsBackupScreen() {
 
 const styles = StyleSheet.create({
   pad: { paddingTop: space[8], paddingBottom: space[32], gap: space[16] },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  error: {
+    fontFamily: fonts.medium,
+    fontSize: fontSize.sm,
+    color: colors.moneyNegative,
+  },
   cards: { flexDirection: 'row', gap: space[10] },
   card: {
     flex: 1,

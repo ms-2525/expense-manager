@@ -45,7 +45,10 @@ import {
   type RecurringListFilterKey,
 } from '@/ui/recurring/recurringListFilter';
 import { RecurringCatchUpHeaderButton } from '@/ui/recurring/RecurringCatchUpHeaderButton';
+import { settingsCatchUpDoorOpens } from '@/ui/recurring/pendingCatchUpPaint';
 import { usePendingCatchUpCount } from '@/ui/recurring/usePendingCatchUpCount';
+import { useSoftRefreshLoading } from '@/ui/hooks/useSoftRefreshLoading';
+import { listRefreshPaint } from '@/ui/presentation/listRefreshPaint';
 import {
   colors,
   fonts,
@@ -75,7 +78,8 @@ export default function RecurringListScreen() {
   const [amountFormat, setAmountFormat] = useState<AmountDisplayFormat>(
     DEFAULT_AMOUNT_DISPLAY_FORMAT,
   );
-  const [loading, setLoading] = useState(true);
+  const { loading, setLoading, beginSoftLoad, markSoftPainted } =
+    useSoftRefreshLoading();
   const [error, setError] = useState<string | null>(null);
   const [filterKey, setFilterKey] = useState<RecurringListFilterKey>('all');
 
@@ -94,6 +98,7 @@ export default function RecurringListScreen() {
       setError('Profile not ready. Restart the app and try again.');
       return;
     }
+    beginSoftLoad('recurring-list');
     setError(null);
     try {
       const db = await openAppDatabase();
@@ -106,12 +111,13 @@ export default function RecurringListScreen() {
         setCurrencySymbol(profile.currencySymbol);
         setAmountFormat(profile.amountDisplayFormat);
       }
+      markSoftPainted('recurring-list');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not load templates.');
     } finally {
       setLoading(false);
     }
-  }, [userId]);
+  }, [userId, beginSoftLoad, markSoftPainted, setLoading]);
 
   useFocusEffect(
     useCallback(() => {
@@ -121,7 +127,7 @@ export default function RecurringListScreen() {
 
   const openCatchUp = useCallback(() => {
     // Pending = scheduled dues through *today* (cap per template), not “today only”.
-    if (pendingCatchUp > 0) {
+    if (settingsCatchUpDoorOpens(pendingCatchUp)) {
       router.push('/recurring-catch-up' as Href);
       return;
     }
@@ -137,7 +143,7 @@ export default function RecurringListScreen() {
       headerRight: () => (
         <View style={stackHeaderActionsStyle.row}>
           <RecurringCatchUpHeaderButton
-            pendingCount={pendingCatchUp}
+            pendingCount={pendingCatchUp.count}
             onPress={openCatchUp}
           />
           <HeaderIconButton
@@ -150,6 +156,12 @@ export default function RecurringListScreen() {
     });
   }, [navigation, router, openCatchUp, pendingCatchUp]);
 
+  const paint = listRefreshPaint({
+    loading,
+    error,
+    rowCount: rows.length,
+  });
+
   return (
     <Screen edges={['bottom', 'left', 'right']}>
       <Text style={styles.hint}>
@@ -157,15 +169,15 @@ export default function RecurringListScreen() {
         for missed dues through today.
       </Text>
 
-      {loading ? (
+      {paint === 'loading' ? (
         <View style={styles.center}>
           <LoadingSpinner />
         </View>
-      ) : error ? (
+      ) : paint === 'error' ? (
         <View style={styles.center}>
           <LoadErrorState
             title="Could not load templates"
-            body={error}
+            body={error ?? 'Could not load templates.'}
             onRetry={() => void load()}
           />
         </View>
@@ -179,6 +191,7 @@ export default function RecurringListScreen() {
         />
       ) : (
         <>
+        {error ? <Text style={styles.error}>{error}</Text> : null}
         <FilterChipStrip
           chips={filterChips.map((c) => ({
             key: c.key,
@@ -301,6 +314,12 @@ const styles = StyleSheet.create({
     fontFamily: fonts.regular,
     fontSize: fontSize.xs,
     color: colors.textMuted,
+  },
+  error: {
+    fontFamily: fonts.medium,
+    fontSize: fontSize.sm,
+    color: colors.moneyNegative,
+    marginBottom: space[8],
   },
   list: {
     paddingBottom: space[32],

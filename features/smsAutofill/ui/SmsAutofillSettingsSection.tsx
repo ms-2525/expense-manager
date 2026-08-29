@@ -3,7 +3,7 @@
  * Stack title supplies the screen name; this file is toggles + actions only.
  */
 
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   StyleSheet,
@@ -20,6 +20,7 @@ import {
 } from '../config';
 import type { SmsAutofillSettings } from '../domain';
 import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
+import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { relearnSmsAutofillFromTransactions } from '../application/relearn';
 import {
   clearSmsAutofillLearnings,
@@ -30,11 +31,19 @@ import {
 import { openAppDatabase } from '@/storage/local';
 import { Button } from '@/ui/components/Button';
 import { confirmPaint } from '@/ui/components/dialogActionPaint';
+import {
+  createExclusiveActionLock,
+  runExclusiveAction,
+} from '@/ui/components/exclusiveActionLock';
 import { Toggle } from '@/ui/components/Toggle';
 import { WarningDialog } from '@/ui/components/WarningDialog';
+import { useSoftRefreshLoading } from '@/ui/hooks/useSoftRefreshLoading';
+import { listRefreshPaint } from '@/ui/presentation/listRefreshPaint';
 import { smsHelperText } from '@/ui/sms/smsHelperStyles';
 import {
   colors,
+  fonts,
+  fontSize,
   radii,
   settingsSectionAccents,
   space,
@@ -86,14 +95,17 @@ export function SmsAutofillSettingsSection({ userId }: Props) {
   const accent = settingsSectionAccents.intelligence;
   const [settings, setSettings] = useState<SmsAutofillSettings | null>(null);
   const [obsCount, setObsCount] = useState(0);
-  const [loading, setLoading] = useState(true);
+  const { loading, setLoading, beginSoftLoad, markSoftPainted } =
+    useSoftRefreshLoading();
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [statusLine, setStatusLine] = useState<string | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const [confirmRelearn, setConfirmRelearn] = useState(false);
+  const actionLockRef = useRef(createExclusiveActionLock());
 
   const reload = useCallback(async () => {
-    setLoading(true);
+    beginSoftLoad('sms-autofill');
     try {
       const db = await openAppDatabase();
       const [s, count] = await Promise.all([
@@ -102,12 +114,14 @@ export function SmsAutofillSettingsSection({ userId }: Props) {
       ]);
       setSettings(s);
       setObsCount(count);
+      setLoadError(null);
+      markSoftPainted('sms-autofill');
     } catch (e) {
-      setStatusLine(errorMessage(e, 'Could not load autofill settings.'));
+      setLoadError(errorMessage(e, 'Could not load autofill settings.'));
     } finally {
       setLoading(false);
     }
-  }, [userId]);
+  }, [userId, beginSoftLoad, markSoftPainted, setLoading]);
 
   useFocusEffect(
     useCallback(() => {
@@ -116,16 +130,17 @@ export function SmsAutofillSettingsSection({ userId }: Props) {
   );
 
   async function runBusy(action: () => Promise<void>): Promise<void> {
-    if (busy) return;
-    setBusy(true);
-    setStatusLine(null);
-    try {
-      await action();
-    } catch (e) {
-      setStatusLine(errorMessage(e, 'Something went wrong. Try again.'));
-    } finally {
-      setBusy(false);
-    }
+    await runExclusiveAction(actionLockRef.current, async () => {
+      setBusy(true);
+      setStatusLine(null);
+      try {
+        await action();
+      } catch (e) {
+        setStatusLine(errorMessage(e, 'Something went wrong. Try again.'));
+      } finally {
+        setBusy(false);
+      }
+    });
   }
 
   function patchToggles(
@@ -140,9 +155,9 @@ export function SmsAutofillSettingsSection({ userId }: Props) {
     });
   }
 
-  function runClear() {
+  async function runClear() {
     setConfirmClear(false);
-    void runBusy(async () => {
+    await runBusy(async () => {
       const db = await openAppDatabase();
       await clearSmsAutofillLearnings(db, userId);
       setObsCount(0);
@@ -152,9 +167,9 @@ export function SmsAutofillSettingsSection({ userId }: Props) {
     });
   }
 
-  function runRelearn() {
+  async function runRelearn() {
     setConfirmRelearn(false);
-    void runBusy(async () => {
+    await runBusy(async () => {
       const db = await openAppDatabase();
       const result = await relearnSmsAutofillFromTransactions(db, userId);
       setObsCount(result.learned);
@@ -169,6 +184,12 @@ export function SmsAutofillSettingsSection({ userId }: Props) {
     });
   }
 
+  const paint = listRefreshPaint({
+    loading,
+    error: loadError,
+    rowCount: settings ? 1 : 0,
+  });
+
   return (
     <View style={styles.wrap}>
       <Text style={styles.detail}>
@@ -180,9 +201,17 @@ export function SmsAutofillSettingsSection({ userId }: Props) {
         sample.
       </Text>
 
-      {loading || !settings ? (
+      {paint === 'loading' ? (
         <LoadingSpinner style={styles.loader} />
+      ) : paint === 'error' || !settings ? (
+        <LoadErrorState
+          title="Could not load autofill"
+          body={loadError ?? 'Could not load autofill settings.'}
+          onRetry={() => void reload()}
+        />
       ) : (
+        <>
+        {loadError ? <Text style={styles.error}>{loadError}</Text> : null}
         <View style={styles.card}>
           <ToggleRow
             label="Category & subcategory"
@@ -231,6 +260,7 @@ export function SmsAutofillSettingsSection({ userId }: Props) {
           ) : null}
           {statusLine ? <Text style={styles.status}>{statusLine}</Text> : null}
         </View>
+        </>
       )}
 
       <WarningDialog
@@ -269,6 +299,12 @@ const styles = StyleSheet.create({
   },
   loader: {
     marginVertical: space[12],
+  },
+  error: {
+    fontFamily: fonts.medium,
+    fontSize: fontSize.sm,
+    color: colors.moneyNegative,
+    marginBottom: space[8],
   },
   card: {
     borderRadius: radii.md,

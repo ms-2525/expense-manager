@@ -258,8 +258,7 @@ export async function listAccountCurrentBalances(
 }
 
 /**
- * Settings accounts: balances + last txn date in one full-user scan
- * (drops separate listLastTransactionDates pass).
+ * Settings accounts: balances + last txn date in one full-user scan.
  */
 export async function listAccountBalancesAndLastDates(
   db: AppDatabase,

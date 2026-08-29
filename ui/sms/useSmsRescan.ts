@@ -1,6 +1,10 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Keyboard } from 'react-native';
 
+import {
+  createExclusiveActionLock,
+  runExclusiveAction,
+} from '@/ui/components/exclusiveActionLock';
 import { useSms } from '@/ui/sms/SmsProvider';
 import type { SmsRescanKind } from '@/ui/sms/smsRescanCopy';
 
@@ -29,6 +33,7 @@ export function useSmsRescan() {
   /** Inbox: header ↻ → chooser with both actions. */
   const [chooserVisible, setChooserVisible] = useState(false);
   const [activeKind, setActiveKind] = useState<SmsRescanKind | null>(null);
+  const actionLockRef = useRef(createExclusiveActionLock());
 
   const rescanDisabled = syncing || permissionStatus !== 'granted';
 
@@ -58,44 +63,50 @@ export function useSmsRescan() {
   }, [syncing]);
 
   const confirm = useCallback(async () => {
-    if (syncing || kind == null) return;
-    try {
-      setActiveKind(kind);
-      if (kind === 'soft') {
-        await refreshCatchUp();
-      } else {
-        await refreshFullRescan();
+    await runExclusiveAction(actionLockRef.current, async () => {
+      if (syncing || kind == null) return;
+      try {
+        setActiveKind(kind);
+        if (kind === 'soft') {
+          await refreshCatchUp();
+        } else {
+          await refreshFullRescan();
+        }
+        setKind(null);
+        setActiveKind(null);
+      } catch {
+        setActiveKind(null);
+        // SmsProvider records syncError; keep dialog open for retry or dismiss.
       }
-      setKind(null);
-      setActiveKind(null);
-    } catch {
-      setActiveKind(null);
-      // SmsProvider records syncError; keep dialog open for retry or dismiss.
-    }
+    });
   }, [syncing, kind, refreshCatchUp, refreshFullRescan]);
 
   const runSoft = useCallback(async () => {
-    if (syncing) return;
-    try {
-      setActiveKind('soft');
-      await refreshCatchUp();
-      setChooserVisible(false);
-      setActiveKind(null);
-    } catch {
-      setActiveKind(null);
-    }
+    await runExclusiveAction(actionLockRef.current, async () => {
+      if (syncing) return;
+      try {
+        setActiveKind('soft');
+        await refreshCatchUp();
+        setChooserVisible(false);
+        setActiveKind(null);
+      } catch {
+        setActiveKind(null);
+      }
+    });
   }, [syncing, refreshCatchUp]);
 
   const runHard = useCallback(async () => {
-    if (syncing) return;
-    try {
-      setActiveKind('hard');
-      await refreshFullRescan();
-      setChooserVisible(false);
-      setActiveKind(null);
-    } catch {
-      setActiveKind(null);
-    }
+    await runExclusiveAction(actionLockRef.current, async () => {
+      if (syncing) return;
+      try {
+        setActiveKind('hard');
+        await refreshFullRescan();
+        setChooserVisible(false);
+        setActiveKind(null);
+      } catch {
+        setActiveKind(null);
+      }
+    });
   }, [syncing, refreshFullRescan]);
 
   return {

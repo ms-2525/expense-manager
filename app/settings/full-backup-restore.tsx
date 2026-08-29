@@ -4,7 +4,7 @@
 
 import * as DocumentPicker from 'expo-document-picker';
 import { useRouter, type Href } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   ScrollView,
   StyleSheet,
@@ -12,6 +12,10 @@ import {
   View,
 } from 'react-native';
 
+import {
+  DEFAULT_AMOUNT_DISPLAY_FORMAT,
+  type AmountDisplayFormat,
+} from '@/domain/money';
 import {
   pickAndImportAttachmentsZip,
   shouldOfferRestoreAttachmentsZip,
@@ -27,7 +31,7 @@ import {
   type FullBackupCounts,
   type FullBackupFileV1,
 } from '@/importExport/fullBackup';
-import { ensureSmsHelperStore, openAppDatabase, SCHEMA_VERSION } from '@/storage/local';
+import { ensureSmsHelperStore, getUserProfile, openAppDatabase, SCHEMA_VERSION } from '@/storage/local';
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import { useCardPaymentReminderSync } from '@/ui/cards/CardPaymentReminderProvider';
 import { Button } from '@/ui/components/Button';
@@ -80,6 +84,8 @@ export default function FullBackupRestoreScreen() {
   const [fileName, setFileName] = useState<string | null>(null);
   const [backup, setBackup] = useState<FullBackupFileV1 | null>(null);
   const [counts, setCounts] = useState<FullBackupCounts | null>(null);
+  const [amountDisplayFormat, setAmountDisplayFormat] =
+    useState<AmountDisplayFormat>(DEFAULT_AMOUNT_DISPLAY_FORMAT);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [successNotes, setSuccessNotes] = useState<SuccessNotes | null>(null);
   const [failMessage, setFailMessage] = useState<string | null>(null);
@@ -97,6 +103,19 @@ export default function FullBackupRestoreScreen() {
     setOfferZip(false);
     setZipBusy(false);
   }, []);
+
+  useEffect(() => {
+    if (!userId) return;
+    void (async () => {
+      try {
+        const db = await openAppDatabase();
+        const profile = await getUserProfile(db, userId);
+        if (profile) setAmountDisplayFormat(profile.amountDisplayFormat);
+      } catch {
+        // Keep default grouping if profile cannot load.
+      }
+    })();
+  }, [userId]);
 
   const outcome =
     step === 'success' ? 'success' : step === 'failed' ? 'failed' : null;
@@ -270,7 +289,10 @@ export default function FullBackupRestoreScreen() {
               the attachments zip.
             </Text>
           ) : null}
-          <FullBackupSummaryTables counts={counts} />
+          <FullBackupSummaryTables
+            counts={counts}
+            amountDisplayFormat={amountDisplayFormat}
+          />
           <AttachmentsZipTip visible={counts.attachments > 0} />
         </ScrollView>
         <View style={styles.footer}>
@@ -294,7 +316,7 @@ export default function FullBackupRestoreScreen() {
             if (zipBusy) return;
             setOfferZip(false);
           }}
-          onConfirm={() => void onRestoreAttachmentsZip()}
+          onConfirm={onRestoreAttachmentsZip}
         />
         {importDialog}
         {overwriteDialog}
@@ -313,7 +335,10 @@ export default function FullBackupRestoreScreen() {
               This will replace all data on this device.
             </Text>
           </View>
-          <FullBackupSummaryTables counts={counts} />
+          <FullBackupSummaryTables
+            counts={counts}
+            amountDisplayFormat={amountDisplayFormat}
+          />
           <AttachmentsZipTip visible={counts.attachments > 0} />
         </ScrollView>
         <View style={styles.footer}>
@@ -352,7 +377,7 @@ export default function FullBackupRestoreScreen() {
           confirmLabel="Replace"
           confirmDestructive
           onCancel={() => setConfirmOpen(false)}
-          onConfirm={() => void onConfirmRestore()}
+          onConfirm={onConfirmRestore}
         />
         {noticeDialog}
       </Screen>

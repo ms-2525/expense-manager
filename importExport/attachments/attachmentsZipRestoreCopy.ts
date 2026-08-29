@@ -11,3 +11,14 @@ export function attachmentsZipNoMatchMessage(args: {
   }
   return `No matching attachment records found (${args.zipFileCount} file(s) in the zip, ${args.recordCount} record(s) in the books). Use the zip made with this backup. Nothing was restored.`;
 }
+
+/** Honest copy after a zip write stops mid-way. Never sounds like a clean restore. */
+export function attachmentsZipPartialWriteMessage(
+  landed: number,
+  total: number,
+): string {
+  if (landed <= 0) {
+    return 'Invalid attachments backup: a matched file was missing. No files were written.';
+  }
+  return `Attachments restore stopped after ${landed} of ${total} files. This is not a complete restore.`;
+}

@@ -15,8 +15,10 @@ import {
 import { syncCardPaymentReminderSchedule } from '@/application/cards/syncCardPaymentReminderSchedule';
 import { Button } from '@/ui/components/Button';
 import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
+import { FormFooter } from '@/ui/components/formFooterStyles';
 import { TimeField } from '@/ui/components/TimeField';
 import { Toggle } from '@/ui/components/Toggle';
+import { selectSheetStyles } from '@/ui/components/selectSheetStyles';
 import { CardPaymentReminderHeaderButton } from '@/ui/cards/CardPaymentReminderHeaderButton';
 import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
 
@@ -165,29 +167,19 @@ export function useCardPaymentReminderChrome(
       dismissOnBackdrop={!busy}
       motionVariant="dialog"
       cardStyle={styles.card}
-      bodyStyle={styles.body}
+      bodyStyle={selectSheetStyles.sheet}
       footer={
-        <View style={styles.footer}>
-          <Button
-            label="Cancel"
-            variant="warning"
-            onPress={closeDialog}
-            disabled={busy}
-            style={styles.footerBtn}
-          />
-          <Button
-            label="Save"
-            variant="success"
-            onPress={() => void onSave()}
-            loading={busy}
-            disabled={busy}
-            style={styles.footerBtn}
-          />
-        </View>
+        <FormFooter
+          safeArea={false}
+          onCancel={closeDialog}
+          onSave={onSave}
+          saving={busy}
+          cancelDisabled={busy}
+        />
       }
     >
       <View accessibilityRole="alert">
-        <Text style={styles.title}>Card payment reminder</Text>
+        <Text style={selectSheetStyles.sheetTitle}>Card payment reminder</Text>
         <Text style={styles.message}>
           Two Android alerts at this time: payment pending (if any closed
           statement still owes), then statement generated 5 seconds later
@@ -247,17 +239,6 @@ const styles = StyleSheet.create({
   card: {
     borderColor: colors.dialogAccentWarning,
   },
-  body: {
-    paddingHorizontal: space[16],
-    paddingTop: space[16],
-    paddingBottom: space[8],
-  },
-  title: {
-    fontFamily: fonts.bold,
-    fontSize: fontSize.xl,
-    color: colors.textPrimary,
-    letterSpacing: -0.3,
-  },
   message: {
     marginTop: space[8],
     fontFamily: fonts.regular,
@@ -306,14 +287,5 @@ const styles = StyleSheet.create({
     fontFamily: fonts.medium,
     fontSize: fontSize.sm,
     color: colors.moneyNegative,
-  },
-  footer: {
-    flexDirection: 'row',
-    gap: space[10],
-    paddingHorizontal: space[16],
-    paddingBottom: space[14],
-  },
-  footerBtn: {
-    flex: 1,
   },
 });

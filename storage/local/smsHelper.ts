@@ -8,6 +8,7 @@ import { z } from 'zod';
 import type { SmsKeywordGroups } from '@/domain/sms';
 import { mergeMigratedFingerprintState } from '@/domain/sms';
 import type { AppDatabase } from './dbWrite';
+import { runDbWrite } from './dbWrite';
 import { newId, nowIso } from './ids';
 import { DEFAULT_SMS_KEYWORDS } from './smsKeywordDefaults';
 
@@ -252,18 +253,20 @@ export async function updateSmsSyncWatermark(
   userId: string,
   lastSmsSyncAt: string | null,
 ): Promise<void> {
-  const now = nowIso();
-  const result = await db.runAsync(
-    `UPDATE sms_sync_state
-     SET last_sms_sync_at = ?, updated_at = ?
-     WHERE user_id = ?`,
-    lastSmsSyncAt,
-    now,
-    userId,
-  );
-  if (result.changes === 0) {
-    throw new Error('SMS sync state missing — call ensureSmsHelperStore first.');
-  }
+  await runDbWrite(async () => {
+    const now = nowIso();
+    const result = await db.runAsync(
+      `UPDATE sms_sync_state
+       SET last_sms_sync_at = ?, updated_at = ?
+       WHERE user_id = ?`,
+      lastSmsSyncAt,
+      now,
+      userId,
+    );
+    if (result.changes === 0) {
+      throw new Error('SMS sync state missing — call ensureSmsHelperStore first.');
+    }
+  });
 }
 
 export async function getSmsHelperSettings(
@@ -294,39 +297,41 @@ export async function updateSmsHelperSettings(
   userId: string,
   groups: SmsKeywordGroups,
 ): Promise<SmsHelperSettings> {
-  const now = nowIso();
-  const json = serializeKeywordGroups(groups);
-  const result = await db.runAsync(
-    `UPDATE sms_helper_settings SET
-       expense_keywords_json = ?,
-       income_keywords_json = ?,
-       skip_keywords_json = ?,
-       currency_keywords_json = ?,
-       merchant_keywords_json = ?,
-       balance_keywords_json = ?,
-       exclude_account_numbers_json = ?,
-       updated_at = ?
-     WHERE user_id = ?`,
-    json.expense_keywords_json,
-    json.income_keywords_json,
-    json.skip_keywords_json,
-    json.currency_keywords_json,
-    json.merchant_keywords_json,
-    json.balance_keywords_json,
-    json.exclude_account_numbers_json,
-    now,
-    userId,
-  );
-  if (result.changes === 0) {
-    throw new Error(
-      'SMS helper settings missing — call ensureSmsHelperStore first.',
+  return runDbWrite(async () => {
+    const now = nowIso();
+    const json = serializeKeywordGroups(groups);
+    const result = await db.runAsync(
+      `UPDATE sms_helper_settings SET
+         expense_keywords_json = ?,
+         income_keywords_json = ?,
+         skip_keywords_json = ?,
+         currency_keywords_json = ?,
+         merchant_keywords_json = ?,
+         balance_keywords_json = ?,
+         exclude_account_numbers_json = ?,
+         updated_at = ?
+       WHERE user_id = ?`,
+      json.expense_keywords_json,
+      json.income_keywords_json,
+      json.skip_keywords_json,
+      json.currency_keywords_json,
+      json.merchant_keywords_json,
+      json.balance_keywords_json,
+      json.exclude_account_numbers_json,
+      now,
+      userId,
     );
-  }
-  const updated = await getSmsHelperSettings(db, userId);
-  if (!updated) {
-    throw new Error('SMS helper settings missing after update.');
-  }
-  return updated;
+    if (result.changes === 0) {
+      throw new Error(
+        'SMS helper settings missing — call ensureSmsHelperStore first.',
+      );
+    }
+    const updated = await getSmsHelperSettings(db, userId);
+    if (!updated) {
+      throw new Error('SMS helper settings missing after update.');
+    }
+    return updated;
+  });
 }
 
 export async function updateSmsHelperFeatureToggles(
@@ -340,31 +345,33 @@ export async function updateSmsHelperFeatureToggles(
       'SMS helper settings missing — call ensureSmsHelperStore first.',
     );
   }
-  const now = nowIso();
-  const parsingEnabled = toggles.parsingEnabled ?? current.parsingEnabled;
-  const liveNotificationsEnabled =
-    toggles.liveNotificationsEnabled ?? current.liveNotificationsEnabled;
-  const result = await db.runAsync(
-    `UPDATE sms_helper_settings SET
-       parsing_enabled = ?,
-       live_notifications_enabled = ?,
-       updated_at = ?
-     WHERE user_id = ?`,
-    parsingEnabled ? 1 : 0,
-    liveNotificationsEnabled ? 1 : 0,
-    now,
-    userId,
-  );
-  if (result.changes === 0) {
-    throw new Error(
-      'SMS helper settings missing — call ensureSmsHelperStore first.',
+  return runDbWrite(async () => {
+    const now = nowIso();
+    const parsingEnabled = toggles.parsingEnabled ?? current.parsingEnabled;
+    const liveNotificationsEnabled =
+      toggles.liveNotificationsEnabled ?? current.liveNotificationsEnabled;
+    const result = await db.runAsync(
+      `UPDATE sms_helper_settings SET
+         parsing_enabled = ?,
+         live_notifications_enabled = ?,
+         updated_at = ?
+       WHERE user_id = ?`,
+      parsingEnabled ? 1 : 0,
+      liveNotificationsEnabled ? 1 : 0,
+      now,
+      userId,
     );
-  }
-  const updated = await getSmsHelperSettings(db, userId);
-  if (!updated) {
-    throw new Error('SMS helper settings missing after toggle update.');
-  }
-  return updated;
+    if (result.changes === 0) {
+      throw new Error(
+        'SMS helper settings missing — call ensureSmsHelperStore first.',
+      );
+    }
+    const updated = await getSmsHelperSettings(db, userId);
+    if (!updated) {
+      throw new Error('SMS helper settings missing after toggle update.');
+    }
+    return updated;
+  });
 }
 
 export async function listSmsAccountKeywords(
@@ -403,15 +410,17 @@ export async function addSmsAccountKeyword(
   }
   const id = newId();
   const createdAt = nowIso();
-  await db.runAsync(
-    `INSERT INTO sms_account_keywords (id, user_id, account_id, keyword, created_at)
-     VALUES (?, ?, ?, ?, ?)`,
-    id,
-    userId,
-    accountId,
-    trimmed,
-    createdAt,
-  );
+  await runDbWrite(async () => {
+    await db.runAsync(
+      `INSERT INTO sms_account_keywords (id, user_id, account_id, keyword, created_at)
+       VALUES (?, ?, ?, ?, ?)`,
+      id,
+      userId,
+      accountId,
+      trimmed,
+      createdAt,
+    );
+  });
   return {
     id,
     userId,
@@ -426,14 +435,16 @@ export async function removeSmsAccountKeyword(
   userId: string,
   keywordId: string,
 ): Promise<void> {
-  const result = await db.runAsync(
-    `DELETE FROM sms_account_keywords WHERE id = ? AND user_id = ?`,
-    keywordId,
-    userId,
-  );
-  if (result.changes === 0) {
-    throw new Error('Account keyword not found.');
-  }
+  await runDbWrite(async () => {
+    const result = await db.runAsync(
+      `DELETE FROM sms_account_keywords WHERE id = ? AND user_id = ?`,
+      keywordId,
+      userId,
+    );
+    if (result.changes === 0) {
+      throw new Error('Account keyword not found.');
+    }
+  });
 }
 
 /** Remove all keywords for one account (reset to empty default). */
@@ -442,11 +453,13 @@ export async function clearSmsAccountKeywords(
   userId: string,
   accountId: string,
 ): Promise<void> {
-  await db.runAsync(
-    `DELETE FROM sms_account_keywords WHERE user_id = ? AND account_id = ?`,
-    userId,
-    accountId,
-  );
+  await runDbWrite(async () => {
+    await db.runAsync(
+      `DELETE FROM sms_account_keywords WHERE user_id = ? AND account_id = ?`,
+      userId,
+      accountId,
+    );
+  });
 }
 
 export async function getSmsFingerprint(
@@ -527,7 +540,9 @@ export async function upsertSmsFingerprintCancelled(
   userId: string,
   fingerprint: string,
 ): Promise<SmsFingerprintRow> {
-  return upsertSmsFingerprint(db, userId, fingerprint, 'cancelled', null);
+  return runDbWrite(() =>
+    upsertSmsFingerprint(db, userId, fingerprint, 'cancelled', null),
+  );
 }
 
 /**
@@ -542,31 +557,37 @@ export async function migrateSmsFingerprintState(
   toFingerprint: string,
 ): Promise<void> {
   if (fromFingerprint === toFingerprint) return;
-  const from = await getSmsFingerprint(db, userId, fromFingerprint);
-  if (!from) return;
-  const to = await getSmsFingerprint(db, userId, toFingerprint);
-  const merged = mergeMigratedFingerprintState(
-    { state: from.state, transactionId: from.transactionId },
-    to
-      ? { state: to.state, transactionId: to.transactionId }
-      : null,
-  );
-  await upsertSmsFingerprint(
-    db,
-    userId,
-    toFingerprint,
-    merged.state,
-    merged.transactionId,
-  );
-  await db.runAsync(
-    `DELETE FROM sms_fingerprint_state
-     WHERE user_id = ? AND fingerprint = ?`,
-    userId,
-    fromFingerprint,
-  );
+  await runDbWrite(async () => {
+    const from = await getSmsFingerprint(db, userId, fromFingerprint);
+    if (!from) return;
+    const to = await getSmsFingerprint(db, userId, toFingerprint);
+    const merged = mergeMigratedFingerprintState(
+      { state: from.state, transactionId: from.transactionId },
+      to
+        ? { state: to.state, transactionId: to.transactionId }
+        : null,
+    );
+    await upsertSmsFingerprint(
+      db,
+      userId,
+      toFingerprint,
+      merged.state,
+      merged.transactionId,
+    );
+    await db.runAsync(
+      `DELETE FROM sms_fingerprint_state
+       WHERE user_id = ? AND fingerprint = ?`,
+      userId,
+      fromFingerprint,
+    );
+  });
 }
 
-export async function upsertSmsFingerprintAdded(
+/**
+ * Mark fingerprint `added` inside an already-open `runDbWrite` /
+ * `withDbTransaction` (SMS Save). Nested `runDbWrite` deadlocks.
+ */
+export async function upsertSmsFingerprintAddedInWrite(
   db: AppDatabase,
   userId: string,
   fingerprint: string,
@@ -578,6 +599,17 @@ export async function upsertSmsFingerprintAdded(
     fingerprint,
     'added',
     transactionId,
+  );
+}
+
+export async function upsertSmsFingerprintAdded(
+  db: AppDatabase,
+  userId: string,
+  fingerprint: string,
+  transactionId: string,
+): Promise<SmsFingerprintRow> {
+  return runDbWrite(() =>
+    upsertSmsFingerprintAddedInWrite(db, userId, fingerprint, transactionId),
   );
 }
 
@@ -642,12 +674,14 @@ export async function clearCancelledSmsFingerprints(
   db: AppDatabase,
   userId: string,
 ): Promise<number> {
-  const result = await db.runAsync(
-    `DELETE FROM sms_fingerprint_state
-     WHERE user_id = ? AND state = 'cancelled'`,
-    userId,
-  );
-  return result.changes;
+  return runDbWrite(async () => {
+    const result = await db.runAsync(
+      `DELETE FROM sms_fingerprint_state
+       WHERE user_id = ? AND state = 'cancelled'`,
+      userId,
+    );
+    return result.changes;
+  });
 }
 
 export { DEFAULT_SMS_KEYWORDS };

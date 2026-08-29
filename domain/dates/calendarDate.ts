@@ -266,6 +266,20 @@ export function inclusiveRangeForYearMonth(
   };
 }
 
+/**
+ * English month + year (`August 2026`) from a civil `YYYY-MM` key.
+ * Bad input returns the original string — labels must not crash paint.
+ */
+export function formatYearMonthLabel(yearMonth: string): string {
+  try {
+    const d = parse(`${yearMonth}-01`, 'yyyy-MM-dd', PARSE_REF);
+    if (!isValid(d)) return yearMonth;
+    return format(d, 'MMMM yyyy');
+  } catch {
+    return yearMonth;
+  }
+}
+
 /** Ensure MMM token is title-case (Jan) for date-fns locale English. */
 function normalizeMmmToken(value: string): string {
   const chunks = value.split('-');

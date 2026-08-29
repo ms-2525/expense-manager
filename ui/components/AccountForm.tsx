@@ -430,9 +430,7 @@ export function AccountForm({
       <FormFooter
         onCancel={handleCancel}
         onDelete={onDelete}
-        onSave={() => {
-          void handleSubmit();
-        }}
+        onSave={handleSubmit}
         saveLabel={submitLabel}
         saving={saving}
         deleting={deleting}
@@ -466,7 +464,7 @@ export function AccountForm({
             : ARCHIVE_ACCOUNT_CONFIRM.confirmLabel
         }
         onCancel={() => setArchiveConfirm(null)}
-        onConfirm={() => void confirmArchiveChange()}
+        onConfirm={confirmArchiveChange}
       />
 
       <UnsavedChangesDialog

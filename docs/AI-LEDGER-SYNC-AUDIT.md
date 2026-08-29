@@ -7,10 +7,11 @@
 
 | Meta | Value |
 |------|--------|
-| **Audit date** | 2026-08-26 |
+| **Audit date** | 2026-08-26 (**snapshot** — do not read schema/tab counts below as today’s app) |
 | **Method** | Read entire `AI_LEDGER.md` §1–7. Inventory every non-test file under `domain/`, `storage/`, `ui/`, `app/`, `features/`, `application/`, `capture/`, `importExport/`, `plugins/`. Verify named symbols, schema, barrels, provider wrap, `package.json`, and AGENTS hazard table. |
 | **Ledger role** | Navigation map for agents — **not** a second IMPLEMENTATION inventory. This audit holds the full inventory so the ledger can stay short. |
 | **Verdict** | The ledger is a **usable map**. Named APIs it lists still exist. Drift is **wrong paths/names**, **under-listing**, and **hazard table incomplete vs `AGENTS.md`**. No invented architecture. Layers are clean. After the same-day ledger patch, the map matches code again. |
+| **Live today (not this inventory)** | Schema **29** (`bill_trackers*`). **Six tabs:** Home · Transactions · Analysis · Budget · Cards · Settings. This file’s “schema 28” / “five tabs” sentences are the **2026-08-26 snapshot**. |
 
 ---
 
@@ -30,7 +31,7 @@ Do **not** merge this inventory into the ledger. Update the ledger when architec
 
 ## 1. Executive verdict (plain language)
 
-The ledger is **not fiction**. Stack, schema 28, five tabs, paint caches, money minor units, SMS layering, Budget as a discardable feature, and the hazard symbols all match the repo.
+The ledger is **not fiction**. At this **2026-08-26 snapshot**: stack, schema 28, five tabs, paint caches, money minor units, SMS layering, Budget as a discardable feature, and the hazard symbols all matched the repo. **Today** is schema **29** and **six tabs** (Budget is a tab, not a fifth-tab world).
 
 What was out of date before the 2026-08-26 patch:
 
@@ -116,7 +117,7 @@ Named providers match. Export is `OverlayHostProvider`, not `OverlayHost`. `useP
 
 Every other named §4 file **exists**. `FormFooter` is correctly in `formFooterStyles.tsx`. Budget chrome files under `features/budget/ui/` exist. Calendar split files exist.
 
-**Feature UI folders** the old one-liner listed: `ui/sms`, `ui/recurring`, `ui/analysis`, `ui/cards`, `ui/accounts`, `ui/attachments`, `ui/masters`. Also live: `ui/excel`, `ui/backup`, `ui/pin`, `ui/notifications`, `ui/orientation`, `ui/calculator`, `ui/emoji`, `ui/motion`, `ui/navigation`, `ui/overlay`, `ui/presentation`, `ui/screens`, `ui/theme`. Empty leftovers: `ui/text/`, `ui/prototype/notesSuggestions/`.
+**Feature UI folders** the old one-liner listed: `ui/sms`, `ui/recurring`, `ui/analysis`, `ui/cards`, `ui/accounts`, `ui/attachments`, `ui/masters`. Also live: `ui/excel`, `ui/backup`, `ui/pin`, `ui/notifications`, `ui/orientation`, `ui/calculator`, `ui/emoji`, `ui/motion`, `ui/navigation`, `ui/overlay`, `ui/presentation`, `ui/screens`, `ui/theme`. Empty leftover dirs `ui/text/` and `ui/prototype/notesSuggestions/` are gone (confirmed 2026-08-28).
 
 ### 2.5 §5.1 Shared variables — **OK**
 
@@ -380,7 +381,7 @@ Copy these instead of forking. The ledger now names the ones that cause repeated
 | `docs/IMPLEMENTATION.md` §7.3 | Opens with `SCHEMA_VERSION = 16`; header already 28 | Pointed at current 28 + v17–v28 |
 | `docs/IMPLEMENTATION.md` last inventory | 2026-08-25 | Attachments hub already documented in §5.4c; left as-is |
 | `docs/AI-MAINTAINABILITY-AUDIT.md` | Last updated 2026-08-09; test count 1276 is a Phase 0 snapshot | Not rewritten (different living doc) |
-| Empty `ui/text/` | Leftover dir after deleted re-export | Noted; not deleted in a docs pass |
+| Empty `ui/text/` | Leftover dir after deleted re-export | Confirmed gone 2026-08-28 |
 
 ---
 

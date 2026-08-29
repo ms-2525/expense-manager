@@ -178,7 +178,7 @@ export default function BillTrackerEditScreen() {
         confirmLabel="Delete"
         confirmDestructive
         onCancel={() => setDeleteStep(null)}
-        onConfirm={() => void confirmDelete()}
+        onConfirm={confirmDelete}
       />
     </Screen>
   );

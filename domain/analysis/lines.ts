@@ -12,6 +12,7 @@ import {
   cashFlowListSignedAmountMinor,
   type TransactionType,
 } from '@/domain/transactions';
+import { transactionTouchesArchivedAccount } from '@/domain/accounts';
 
 // Re-export for convenience
 export { todayIsoLocal } from '@/domain/dates';
@@ -96,6 +97,21 @@ export function lineTouchesAccount(
   accountId: string,
 ): boolean {
   return line.accountId === accountId || line.counterAccountId === accountId;
+}
+
+/** Hide-archived on: drop lines whose primary or transfer counterparty is archived. */
+export function filterAnalysisLinesHiddenArchived(
+  lines: readonly AnalysisLine[],
+  hideArchivedAccounts: boolean,
+): AnalysisLine[] {
+  if (!hideArchivedAccounts) return [...lines];
+  return lines.filter(
+    (line) =>
+      !transactionTouchesArchivedAccount(
+        line.accountArchived,
+        line.counterAccountArchived,
+      ),
+  );
 }
 
 /**
@@ -244,19 +260,6 @@ export type AnalysisTotals = {
   transferMinor: number;
   transferCount: number;
 };
-
-export function emptyAnalysisTotals(): AnalysisTotals {
-  return {
-    incomeMinor: 0,
-    incomeCount: 0,
-    expenseMinor: 0,
-    expenseCount: 0,
-    investmentMinor: 0,
-    investmentCount: 0,
-    transferMinor: 0,
-    transferCount: 0,
-  };
-}
 
 /** True when line belongs to presentation flow (shared SSOT classifier). */
 export function analysisLineMatchesFlow(

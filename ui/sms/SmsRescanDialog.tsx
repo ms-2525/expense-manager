@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import type { DateDisplayFormat, TimeDisplayFormat } from '@/domain/dates';
 import { WarningDialog } from '@/ui/components/WarningDialog';
+import { type ExclusiveAction } from '@/ui/components/exclusiveActionLock';
 import { formatSmsLastSyncAt } from '@/ui/sms/formatSmsDisplay';
 import { SmsRescanStatusWord } from '@/ui/sms/SmsRescanStatusWord';
 import {
@@ -23,8 +24,8 @@ type SmsRescanDialogProps = {
   dateDisplayFormat: DateDisplayFormat;
   timeDisplayFormat: TimeDisplayFormat;
   loading?: boolean;
-  onCancel: () => void;
-  onConfirm: () => void;
+  onCancel: ExclusiveAction;
+  onConfirm: ExclusiveAction;
 };
 
 function RescanBullet({ children }: { children: ReactNode }) {

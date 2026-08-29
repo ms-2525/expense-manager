@@ -11,6 +11,7 @@ import {
   addSmsNotificationResponseListener,
   clearSmsNotificationTapResponse,
   consumeColdStartSmsNotificationTap,
+  smsBodyFromNotificationResponse,
   smsFingerprintFromNotificationResponse,
   __resetSmsNotificationDedupeForTests,
 } from '@/ui/sms/notifications';
@@ -64,6 +65,17 @@ describe('SMS notification tap routing', () => {
       configurable: true,
       get: () => originalOs,
     });
+  });
+
+  it('reads the SMS body from payload so Add can match after hash→dev enrich', () => {
+    expect(
+      smsBodyFromNotificationResponse(
+        tapResponse({
+          smsFingerprint: 'hash:abcd',
+          smsBody: 'INR 100 debited',
+        }),
+      ),
+    ).toBe('INR 100 debited');
   });
 
   it('reads the SMS id from payload', () => {

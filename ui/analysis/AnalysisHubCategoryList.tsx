@@ -45,15 +45,21 @@ type Props = {
     category: HubCategoryRow,
     sub: HubSubCategoryRow,
   ) => void;
+  /**
+   * Statement: name / chevron always expands (even with no subs).
+   * Amount still opens the category list. Hub omits this (leaf row opens txns).
+   */
+  nameAlwaysExpands?: boolean;
 };
 
-function deltaCaption(
+export function hubCategoryDeltaCaption(
   amountMinor: number,
-  priorAmountMinor: number,
+  priorAmountMinor: number | null,
   currencySymbol: string,
   amountDisplayFormat: AmountDisplayFormat,
   flow: AnalysisFlow,
 ): { text: string; color: string } | null {
+  if (priorAmountMinor == null) return null;
   if (priorAmountMinor === 0 && amountMinor === 0) return null;
   const delta = amountMinor - priorAmountMinor;
   if (delta === 0) {
@@ -95,6 +101,7 @@ export function AnalysisHubCategoryList({
   viewAllLabel = 'View all categories',
   onCategoryPress,
   onSubcategoryPress,
+  nameAlwaysExpands = false,
 }: Props) {
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   // Hub amounts are already Global cash-flow signed from the matrix.
@@ -128,7 +135,7 @@ export function AnalysisHubCategoryList({
         {shown.map((cat, i) => {
           const open = expanded.has(cat.categoryId);
           const hasSubs = cat.subs.length > 0;
-          const delta = deltaCaption(
+          const delta = hubCategoryDeltaCaption(
             cat.amountMinor,
             cat.priorAmountMinor,
             currencySymbol,
@@ -138,19 +145,31 @@ export function AnalysisHubCategoryList({
           const openCategory = onCategoryPress
             ? () => onCategoryPress(cat)
             : undefined;
-          // Leaf: whole row opens sheet. Expandable: name toggles; amount opens sheet.
-          const onRowPress = hasSubs
+          const canExpand = hasSubs || nameAlwaysExpands;
+          // Leaf (hub): whole row opens sheet. Expandable / statement: name toggles.
+          const onRowPress = canExpand
             ? () => toggle(cat.categoryId)
             : openCategory;
+          const amountOpensCategory = Boolean(openCategory) && canExpand;
+          const subMeta = hasSubs
+            ? `${cat.subs.length} subcat${cat.subs.length !== 1 ? 's' : ''}`
+            : nameAlwaysExpands
+              ? ''
+              : openCategory
+                ? 'Tap for transactions'
+                : 'No subcategories';
+          const subMetaLine = [subMeta, delta ? delta.text : '']
+            .filter((part) => part.length > 0)
+            .join(' · ');
           return (
             <View key={cat.categoryId}>
               <AppPressable
                 accessibilityRole="button"
                 accessibilityState={{
-                  expanded: hasSubs ? open : undefined,
+                  expanded: canExpand ? open : undefined,
                 }}
                 accessibilityLabel={
-                  hasSubs
+                  canExpand
                     ? open
                       ? `Collapse ${cat.categoryName}`
                       : `Expand ${cat.categoryName}`
@@ -170,20 +189,17 @@ export function AnalysisHubCategoryList({
                     {cat.categoryIcon ? `${cat.categoryIcon}  ` : ''}
                     {cat.categoryName}
                   </Text>
-                  <Text style={styles.subMeta} numberOfLines={1}>
-                    {hasSubs
-                      ? `${cat.subs.length} subcat${cat.subs.length !== 1 ? 's' : ''}`
-                      : openCategory
-                        ? 'Tap for transactions'
-                        : 'No subcategories'}
-                    {delta ? ` · ${delta.text}` : ''}
-                  </Text>
+                  {subMetaLine.length > 0 ? (
+                    <Text style={styles.subMeta} numberOfLines={1}>
+                      {subMetaLine}
+                    </Text>
+                  ) : null}
                 </View>
-                {hasSubs && openCategory ? (
+                {amountOpensCategory ? (
                   <AppPressable
                     accessibilityRole="button"
                     accessibilityLabel={`View all transactions for ${cat.categoryName}`}
-                    onPress={openCategory}
+                    onPress={() => onCategoryPress?.(cat)}
                     hitSlop={6}
                   >
                     <MoneyText
@@ -205,7 +221,7 @@ export function AnalysisHubCategoryList({
                     style={styles.amt}
                   />
                 )}
-                {hasSubs ? (
+                {canExpand ? (
                   <Ionicons
                     name={open ? 'chevron-down' : 'chevron-forward'}
                     size={iconSize.chevron}
@@ -216,6 +232,12 @@ export function AnalysisHubCategoryList({
                   <View style={styles.caretSpacer} />
                 )}
               </AppPressable>
+              {open && nameAlwaysExpands && !hasSubs ? (
+                <View style={styles.subRow}>
+                  <Text style={styles.subIndent}>·</Text>
+                  <Text style={styles.subName}>No subcategories</Text>
+                </View>
+              ) : null}
               {open
                 ? cat.subs.map((sub) => {
                     const subBody = (

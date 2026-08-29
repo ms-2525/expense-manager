@@ -22,7 +22,11 @@ import { runDbWrite, withDbTransaction } from './dbWrite';
 import { newId, nowIso } from './ids';
 import { normalizeOptionalText } from './normalizeOptionalText';
 import { invalidatePaintsForAccounts } from './paintInvalidation';
-import { clearSmsFingerprintsForTransaction } from './smsHelper';
+import {
+  clearSmsFingerprintAdded,
+  clearSmsFingerprintsForTransaction,
+  upsertSmsFingerprintAddedInWrite,
+} from './smsHelper';
 import { getSubcategory } from './subcategories';
 import {
   formatDisplayTxnId,
@@ -336,6 +340,8 @@ export type CreateTransactionOptions = {
   recurringTemplateId?: string | null;
   /** Full SMS body when status is `sms`. */
   smsBody?: string | null;
+  /** SMS inbox fingerprint — marked `added` in the same write as the insert. */
+  smsFingerprint?: string | null;
 };
 
 export async function createTransaction(
@@ -354,6 +360,7 @@ export async function createTransaction(
       : null;
   const smsBody =
     status === 'sms' ? (options.smsBody?.trim() || null) : null;
+  const smsFingerprint = options.smsFingerprint?.trim() || null;
   if (status === 'recurring' && !recurringTemplateId) {
     throw new Error('Recurring posts require a template id.');
   }
@@ -424,6 +431,15 @@ export async function createTransaction(
       );
 
       await replaceTags(db, userId, id, data.tagIds);
+
+      if (smsFingerprint) {
+        await upsertSmsFingerprintAddedInWrite(
+          db,
+          userId,
+          smsFingerprint,
+          id,
+        );
+      }
 
       await db.runAsync(
         `UPDATE user_profile
@@ -530,6 +546,29 @@ export async function updateTransaction(
       updated.inflowAccountId,
     ]);
     return updated;
+  });
+}
+
+/**
+ * Remove SMS from a posted transaction (Edit → Remove SMS).
+ * Status becomes manual; the fingerprint can appear in the inbox again.
+ */
+export async function detachSmsFromTransaction(
+  db: AppDatabase,
+  userId: string,
+  transactionId: string,
+  fingerprint: string,
+): Promise<void> {
+  await runDbWrite(async () => {
+    await db.runAsync(
+      `UPDATE transactions
+       SET status = 'manual', sms_body = NULL, updated_at = ?
+       WHERE id = ? AND user_id = ?`,
+      nowIso(),
+      transactionId,
+      userId,
+    );
+    await clearSmsFingerprintAdded(db, userId, fingerprint);
   });
 }
 

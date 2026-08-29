@@ -1,20 +1,7 @@
 import {
-  catchUpWindowStart,
   isInFullRescanDateWindow,
   FULL_RESCAN_DAYS,
 } from '../syncWindow';
-
-describe('catchUpWindowStart', () => {
-  it('returns null when never synced', () => {
-    expect(catchUpWindowStart(null)).toBeNull();
-  });
-
-  it('subtracts 15 minute overlap from last sync', () => {
-    const start = catchUpWindowStart('2026-08-01T10:00:00.000Z');
-    expect(start).not.toBeNull();
-    expect(start!.toISOString()).toBe('2026-08-01T09:45:00.000Z');
-  });
-});
 
 describe('isInFullRescanDateWindow', () => {
   const now = new Date('2026-08-01T12:00:00.000Z');

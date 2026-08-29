@@ -10,6 +10,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppPressable } from '@/ui/components/AppPressable';
+import { useOverlayMount } from '@/ui/motion';
 import { OverlayPortal } from '@/ui/overlay/OverlayHost';
 import { colors, fonts, fontSize, iconSize, radii, space } from '@/ui/theme/tokens';
 
@@ -32,12 +33,13 @@ export function AnalysisCalendarLandscape({
   onClose,
 }: Props) {
   const insets = useSafeAreaInsets();
-  if (!visible) return null;
+  const { mounted, showContent } = useOverlayMount(visible);
+  if (!mounted) return null;
 
   return (
     <OverlayPortal>
       <Modal
-        visible
+        visible={showContent}
         animationType="fade"
         presentationStyle="fullScreen"
         supportedOrientations={[

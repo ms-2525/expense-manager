@@ -93,14 +93,3 @@ export function foldReportingFlowTotals(
   }
   return totals;
 }
-
-/** True when a line belongs to the selected presentation flow. */
-export function reportingLineMatchesFlow(
-  line: ReportingFlowLine,
-  flow: ReportingFlow,
-): boolean {
-  return (
-    classifyReportingFlow(line.type, line.categoryIsInvestment === true) ===
-    flow
-  );
-}

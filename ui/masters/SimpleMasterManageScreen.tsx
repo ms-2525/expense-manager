@@ -27,6 +27,7 @@ import {
   type WarningDetail,
 } from '@/ui/components/WarningDialog';
 import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
+import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { useManageSortableList } from '@/ui/hooks/useManageSortableList';
 import {
   ManageListEmpty,
@@ -35,6 +36,7 @@ import {
 import { useManageListSearch } from '@/ui/masters/useManageListSearch';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
 import { useAccountScopedPathTitle } from '@/ui/navigation/useAccountPathTitle';
+import { listRefreshPaint } from '@/ui/presentation/listRefreshPaint';
 import { colors } from '@/ui/theme/tokens';
 
 export type SimpleMasterManageConfig<T> = {
@@ -297,11 +299,31 @@ export function SimpleMasterManageScreen<T>({
       ]
     : undefined;
 
-  if (loading) {
+  const paint = listRefreshPaint({
+    loading,
+    error,
+    rowCount: rows.length,
+  });
+
+  if (paint === 'loading') {
     return (
       <Screen edges={['left', 'right', 'bottom']}>
         <View style={styles.centered}>
           <LoadingSpinner />
+        </View>
+      </Screen>
+    );
+  }
+
+  if (paint === 'error') {
+    return (
+      <Screen edges={['left', 'right', 'bottom']}>
+        <View style={styles.centered}>
+          <LoadErrorState
+            title="Could not load list"
+            body={error ?? config.loadErrorFallback}
+            onRetry={() => void load()}
+          />
         </View>
       </Screen>
     );
@@ -386,10 +408,10 @@ export function SimpleMasterManageScreen<T>({
         onCancel={() => {
           if (!editorBusyAction) setEditor(null);
         }}
-        onSave={() => void saveEditor()}
+        onSave={saveEditor}
         onDelete={
           editor?.mode === 'edit'
-            ? () => void openDeleteWarning(editor.row)
+            ? () => openDeleteWarning(editor.row)
             : undefined
         }
       />
@@ -414,7 +436,7 @@ export function SimpleMasterManageScreen<T>({
         onCancel={() => {
           if (!deleteConfirmBusy) setPendingDelete(null);
         }}
-        onConfirm={() => void doDelete()}
+        onConfirm={doDelete}
       />
 
       {noticeDialog}

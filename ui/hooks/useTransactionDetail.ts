@@ -27,7 +27,7 @@ import {
   getTransaction,
   getTransactionDetailRunningBalances,
   listLinkedChildren,
-  listTags,
+  loadTagNameMap,
   openAppDatabase,
   setTransactionReconciled,
   type GlobalRecentTransaction,
@@ -129,7 +129,7 @@ export function useTransactionDetail(
             sub,
             mode,
             payee,
-            allTags,
+            tagNameMap,
           ] = await Promise.all([
             listLinkedChildren(db, userId, txn.id),
             txn.linkedTransactionId
@@ -154,7 +154,7 @@ export function useTransactionDetail(
             txn.payeeId
               ? getPayee(db, userId, txn.payeeId)
               : Promise.resolve(null),
-            listTags(db, userId),
+            loadTagNameMap(db, userId, txn.tagIds),
           ]);
 
           const partnersRaw: Transaction[] = [];
@@ -178,7 +178,7 @@ export function useTransactionDetail(
             .filter((p): p is GlobalRecentTransaction => p != null);
 
           const tagNameList = txn.tagIds
-            .map((id) => allTags.find((t) => t.id === id)?.name)
+            .map((id) => tagNameMap.get(id))
             .filter((n): n is string => Boolean(n));
 
           if (cancelled) return;

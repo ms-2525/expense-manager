@@ -18,9 +18,10 @@ import {
 
 import {
   formatIsoForDisplay,
+  formatYearMonthLabel,
   isoToLocalDate,
   localDateToIso,
-  todayIsoLocal,
+  pad2,
   type DateDisplayFormat,
 } from './calendarDate';
 
@@ -34,9 +35,6 @@ export const HOME_PERIOD_MODES = [
 ] as const;
 
 export type HomePeriodMode = (typeof HOME_PERIOD_MODES)[number];
-
-/** @deprecated Prefer HomePeriodMode — kept for existing imports during transition. */
-export type HomePeriodKey = HomePeriodMode;
 
 export const DEFAULT_FY_START_MONTH = 4; // April
 export const MAX_CUSTOM_SPAN_DAYS = 360;
@@ -101,6 +99,15 @@ export function fyStartYearFromYearMonth(
   }
   const fy = clampFyStartMonth(fyStartMonth);
   return month >= fy ? year : year - 1;
+}
+
+/** Same rule as {@link fyStartYearFromYearMonth} for calendar parts (month 1–12). */
+export function fyStartYearFromParts(
+  year: number,
+  month: number,
+  fyStartMonth: number = DEFAULT_FY_START_MONTH,
+): number {
+  return fyStartYearFromYearMonth(`${year}-${pad2(month)}`, fyStartMonth);
 }
 
 /** Label like `Apr 2025 to Mar 2026` for the FY that starts in `fyStartYear`. */
@@ -244,25 +251,6 @@ export function resolveHomePeriodWindow(
     fyStartMonth,
   );
   return { bounded: true, ...range };
-}
-
-/**
- * Legacy helper: range for “current” day/week/month/year around `now`.
- * Prefer resolveHomePeriodWindow + HomePeriodState for full product behaviour.
- */
-export function homePeriodRange(
-  key: Exclude<HomePeriodMode, 'custom' | 'all_time'>,
-  now: Date = new Date(),
-  fyStartMonth: number = DEFAULT_FY_START_MONTH,
-): HomePeriodRange {
-  const window = resolveHomePeriodWindow(
-    { mode: key, anchorIso: localDateToIso(now) },
-    fyStartMonth,
-  );
-  if (!window.bounded) {
-    throw new HomePeriodError('Unexpected unbounded window.');
-  }
-  return { startIso: window.startIso, endIso: window.endIso };
 }
 
 /** ISO dates compare lexicographically for YYYY-MM-DD. */
@@ -452,10 +440,8 @@ export function formatHomePeriodLabel(
     case 'week':
       // Mon–Sun inclusive (date-fns weekStartsOn: 1). No weekday suffix.
       return `${formatPeriodDate(startIso, dateDisplayFormat, false)} to ${formatPeriodDate(endIso, dateDisplayFormat, false)}`;
-    case 'month': {
-      const d = isoToLocalDate(startIso);
-      return format(d, 'MMMM yyyy');
-    }
+    case 'month':
+      return formatYearMonthLabel(startIso.slice(0, 7));
     case 'year': {
       const fy = clampFyStartMonth(fyStartMonth);
       const start = isoToLocalDate(startIso);
@@ -648,9 +634,4 @@ export function homePeriodCanStepInDirection(
     return next.anchorIso !== state.anchorIso;
   }
   return next !== state;
-}
-
-/** Convenience: today’s ISO for callers that only need the string. */
-export function homePeriodTodayIso(now: Date = new Date()): string {
-  return todayIsoLocal(now);
 }

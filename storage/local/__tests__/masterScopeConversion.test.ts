@@ -5,7 +5,12 @@
 
 import { convertMasterScope } from '../masterScopeConversion';
 import { getMasterScope } from '../masterScope';
+import { clearAllPaints } from '../paintInvalidation';
 import type { AppDatabase } from '../dbWrite';
+
+jest.mock('../paintInvalidation', () => ({
+  clearAllPaints: jest.fn(),
+}));
 
 jest.mock('expo-crypto', () => {
   let n = 0;
@@ -652,6 +657,13 @@ describe('master scope conversion', () => {
     await convertMasterScope(db, 'u1', 'subcategory', 'account_wise');
     expect(await getMasterScope(db, 'u1', 'category')).toBe('account_wise');
     expect(await getMasterScope(db, 'u1', 'subcategory')).toBe('account_wise');
+  });
+
+  it('clears paint caches after a successful conversion', async () => {
+    const { db } = createConversionDb();
+    jest.mocked(clearAllPaints).mockClear();
+    await convertMasterScope(db, 'u1', 'payment_mode', 'account_wise');
+    expect(clearAllPaints).toHaveBeenCalled();
   });
 });
 

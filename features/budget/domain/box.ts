@@ -1,24 +1,27 @@
 /**
  * One visible Budget time box. Day / week / month / year reuse Analysis
- * grain bounds. Quarter and half-year key off Settings FY start month
- * (H1 = FY months 0–5, never calendar Jan–Jun).
+ * grain bounds. Quarter and half-year use the shared FY-chunk helper
+ * (same window as Analysis Quarter; H1 = first six FY months).
  */
 
 import {
   differenceInCalendarDays,
   differenceInCalendarWeeks,
-  endOfMonth,
-  format,
 } from 'date-fns';
 
 import { buildAnalysisPeriodAtOffset } from '@/domain/analysis';
 import {
   clampFyStartMonth,
+  formatFyChunkLabel,
+  formatFyChunkRangeLabel,
+  FY_HALF_YEAR_MONTHS,
+  FY_QUARTER_MONTHS,
+  fyChunkIndex,
+  fyChunkRange,
+  fyStartYearFromParts,
   isoToLocalDate,
-  localDateToIso,
   parseIsoDate,
   todayIsoLocal,
-  type CalendarParts,
 } from '@/domain/dates';
 
 import type { BudgetBox, BudgetGrain } from './types';
@@ -29,70 +32,6 @@ function isAnalysisBoxGrain(
   grain: BudgetGrain,
 ): grain is (typeof ANALYSIS_BOX_GRAINS)[number] {
   return (ANALYSIS_BOX_GRAINS as readonly string[]).includes(grain);
-}
-
-function fyStartYear(parts: CalendarParts, fyMonth: number): number {
-  return parts.month >= fyMonth ? parts.year : parts.year - 1;
-}
-
-function monthsSinceFyStart(parts: CalendarParts, fyMonth: number): number {
-  return (
-    (parts.year - fyStartYear(parts, fyMonth)) * 12 + (parts.month - fyMonth)
-  );
-}
-
-function fyChunkIndex(
-  parts: CalendarParts,
-  fyMonth: number,
-  chunkMonths: 3 | 6,
-): number {
-  const startYear = fyStartYear(parts, fyMonth);
-  return (
-    startYear * (12 / chunkMonths) +
-    Math.floor(monthsSinceFyStart(parts, fyMonth) / chunkMonths)
-  );
-}
-
-function fyChunkRange(
-  fyMonth: number,
-  offsetFromNow: number,
-  chunkMonths: 3 | 6,
-  now: Date,
-): { start: Date; end: Date; indexInFy: number } {
-  const parts: CalendarParts = {
-    year: now.getFullYear(),
-    month: now.getMonth() + 1,
-    day: now.getDate(),
-  };
-  const startYear = fyStartYear(parts, fyMonth);
-  const currentChunk = Math.floor(
-    monthsSinceFyStart(parts, fyMonth) / chunkMonths,
-  );
-  const targetChunk = currentChunk - offsetFromNow;
-  const start = new Date(
-    startYear,
-    fyMonth - 1 + targetChunk * chunkMonths,
-    1,
-    12,
-    0,
-    0,
-    0,
-  );
-  const end = endOfMonth(
-    new Date(
-      startYear,
-      fyMonth - 1 + targetChunk * chunkMonths + (chunkMonths - 1),
-      1,
-      12,
-      0,
-      0,
-      0,
-    ),
-  );
-  const chunksPerYear = 12 / chunkMonths;
-  const indexInFy =
-    ((targetChunk % chunksPerYear) + chunksPerYear) % chunksPerYear;
-  return { start, end, indexInFy };
 }
 
 export function formatBudgetGrainLabel(grain: BudgetGrain): string {
@@ -140,11 +79,20 @@ export function budgetBoxOffsetForIso(
         (dateParts.year * 12 + dateParts.month)
       );
     case 'quarter':
-      return fyChunkIndex(todayParts, fy, 3) - fyChunkIndex(dateParts, fy, 3);
+      return (
+        fyChunkIndex(todayParts, fy, FY_QUARTER_MONTHS) -
+        fyChunkIndex(dateParts, fy, FY_QUARTER_MONTHS)
+      );
     case 'half-year':
-      return fyChunkIndex(todayParts, fy, 6) - fyChunkIndex(dateParts, fy, 6);
+      return (
+        fyChunkIndex(todayParts, fy, FY_HALF_YEAR_MONTHS) -
+        fyChunkIndex(dateParts, fy, FY_HALF_YEAR_MONTHS)
+      );
     case 'year':
-      return fyStartYear(todayParts, fy) - fyStartYear(dateParts, fy);
+      return (
+        fyStartYearFromParts(todayParts.year, todayParts.month, fy) -
+        fyStartYearFromParts(dateParts.year, dateParts.month, fy)
+      );
   }
 }
 
@@ -160,7 +108,7 @@ export function buildBudgetBox(
     : 0;
 
   if (isAnalysisBoxGrain(grain)) {
-    const period = buildAnalysisPeriodAtOffset(grain, fy, offset);
+    const period = buildAnalysisPeriodAtOffset(grain, fy, offset, now);
     return {
       grain,
       startIso: period.startIso,
@@ -170,23 +118,22 @@ export function buildBudgetBox(
     };
   }
 
-  const chunkMonths = grain === 'quarter' ? 3 : 6;
-  const chunk = fyChunkRange(fy, offset, chunkMonths, now);
-  const prefix = grain === 'quarter' ? 'Q' : 'H';
-  const fyYear = fyStartYear(
-    {
-      year: chunk.start.getFullYear(),
-      month: chunk.start.getMonth() + 1,
-      day: chunk.start.getDate(),
-    },
-    fy,
-  );
+  const chunk = fyChunkRange({
+    fyStartMonth: fy,
+    chunkMonths: grain === 'quarter' ? FY_QUARTER_MONTHS : FY_HALF_YEAR_MONTHS,
+    offsetFromNow: offset,
+    now,
+  });
   return {
     grain,
-    startIso: localDateToIso(chunk.start),
-    endIso: localDateToIso(chunk.end),
-    label: `${prefix}${chunk.indexInFy + 1} FY${String(fyYear).slice(2)}`,
-    range: `${format(chunk.start, 'MMM yy')} to ${format(chunk.end, 'MMM yy')}`,
+    startIso: chunk.startIso,
+    endIso: chunk.endIso,
+    label: formatFyChunkLabel(
+      grain === 'quarter' ? 'quarter' : 'half-year',
+      chunk.indexInFy,
+      chunk.fyStartYear,
+    ),
+    range: formatFyChunkRangeLabel(chunk.startIso, chunk.endIso),
   };
 }
 

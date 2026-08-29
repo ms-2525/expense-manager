@@ -15,8 +15,9 @@ Your job: **small, correct changes** that fit existing architecture. Do not rewr
 | 1b | `docs/AI-LEDGER-SYNC-AUDIT.md` | Full ledger↔code inventory (last pass **2026-08-26**). Use when checking whether the ledger is stale — do not dump it into the ledger. |
 | 2 | `docs/IMPLEMENTATION.md` (§3 architecture) | **As-built truth** — what ships now |
 | 3 | `docs/UI.md` + `ui/theme/tokens.ts` | How UI must look |
-| 4 | `docs/AI-MAINTAINABILITY-AUDIT.md` | Maintainability findings + backlog |
-| 4b | `docs/NEAR-DUPLICATE-LOGIC-AUDIT.md` | Lookalike helpers: true duplicates vs must-stay-separate. **Document only — do not run a merge pass.** |
+| 4 | `docs/AI-MAINTAINABILITY-AUDIT.md` | **History** (banner at top) — not the live backlog |
+| 4b | `docs/NEAR-DUPLICATE-LOGIC-AUDIT.md` | **History.** Lookalike helpers: true duplicates vs must-stay-separate. **Do not run a lookalike merge pass.** Unused leftovers in §4.3 were deleted 2026-08-28. |
+| 4c | Older overlapping audits | **History, not instructions** (`CONSISTENCY-PARITY-AUDIT`, `COLOR-USAGE-AUDIT`, plus 4 / 4b). Live map = ledger + this file + IMPLEMENTATION. Remaining-opens tracker = `AUDIT_PROGRESS.md`. Findings = `docs/COMPREHENSIVE-AUDIT-REPORT.md`. |
 | 5 | `PRD/PRD.md` | Product intent / future (not always built) |
 | 6 | Feature README if present (e.g. `features/smsAutofill/README.md`) | Discard rules + integration points |
 
@@ -78,15 +79,17 @@ features/**         Optional / discardable experiments only (see §4)
 9. **Paint caches:** home/ledger/cards/global recent caches exist for fast paint. After writes, storage already calls `invalidatePaints*`. **Do not invent a second cache.** Do not delete paint code to “clean up.”
 10. **Schema:** `storage/local/schema.ts` + `SCHEMA_VERSION` are source of truth. Hard DDL/CHECK changes often need **dev DB wipe** (CREATE is source of truth; see schema comments). Bump version + IMPLEMENTATION when schema changes.
 11. **SMS:** parse/fingerprint in `domain/sms`; pipeline in `application/sms`; OS in `capture`; chrome in `ui/sms`. Never put bank regex only in a card component.
-12. **Prototypes:** `prototype/**` is flow exploration only — **not** production visual source of truth.
+12. **Prototypes:** Do not treat HTML mockups or a restored `prototype/**` folder as production visual source of truth.
 
 ### 3.1 AI hazards (wrong move → right move)
 
 | Hazard | Wrong move | Right move |
 |--------|------------|------------|
-| Stale Home / ledger / Cards | Second cache or skip invalidation | Existing paint caches + `invalidatePaints*` only |
+| Stale Home / ledger / Cards | Second cache or skip invalidation | Existing paint caches + `invalidatePaints*` only. Scope switch Global ↔ Account-wise must `clearAllPaints()`. |
 | Wrong balances | Re-sum in a screen | `domain/money` + storage ledger / home APIs |
 | Date bugs | `new Date(userString)` product parse | `domain/dates` |
+| Analysis / Budget Quarter | A second FY-chunk formula (1–12 month used as 0–11) | `fyChunkRange` / `fyChunkIndex` in `domain/dates`. Tests assert April Q2 = 1 Jul–30 Sep. Budget Half-year uses chunk size 6. Do not add another quarter helper. |
+| Analysis archived vs live list | `listAccounts` (live only) on the chip/report while totals still include archived lines | One Hide archived flag (default off = include). Load `listAccountsIncludingArchived` + `filterAnalysisLinesHiddenArchived`. Session flag in `useAnalysis` (all Analysis routes). Analysis chrome is `HideArchivedAccountsHeaderButton` (header ring, tap toggles). Search keeps `HideArchivedAccountsToggle`. Do not put the labeled row back under Analysis chips. Do not add a SQLite column. Budget stays unfiltered. |
 | SMS parse | Regex in a card / route | `domain/sms` → `application/sms` → `capture` |
 | SMS amount | Leftmost number in the window, or closest to *any* later `INR` (grabs balance) | **First** currency chip only, then closest number in its ±24 window (`extractAmount.ts`); equal distance → after the helper |
 | Live SMS tray after prebuild | Manifest-only `SmsLive*` without Kotlin sources | Plugin must **write** `SmsLiveReceiver` + `SmsLiveTaskService`; `npm run verify:android-sms` |
@@ -98,8 +101,15 @@ features/**         Optional / discardable experiments only (see §4)
 | `Error measuring text field` | Form KASV measuring search TextInput under stack | Descendant-only scroll in `KeyboardAwareScroll`; `Keyboard.dismiss` before link push |
 | God-file edit | Mid-file rewrite | Read full module or split with same exports + tests |
 | Recurring catch-up third txn | Advance `next_due` only from the row just tapped | `nextDueAfterResolve` + posted dates + idempotent Accept; `createExclusiveActionLock` |
+| Recurring template Save hides unpaid catch-up | `nextOccurrenceAfter(lastPostedDate)` on template update | `nextDueAfterTemplateSave` (new calendar from current `next_due`). Amount/name/tags keep a still-valid earlier date. Do not jump from last-posted alone. |
+| Double-tap Save duplicates a row | React `saving` / `busy` only | FormFooter / MasterEditorModal / WarningDialog confirm use `createExclusiveActionLock` and must be passed the async Save (`onSave={handleSubmit}`), not `() => void handleSubmit()`. Catch-up row Accept keeps its own lock. Budget overlap check runs inside `runDbWrite`. Do not invent a second mutex. |
+| Double-tap SMS inbox Add stacks two New screens | A second FormFooter lock on the card, or `router.push` twice | `navigateSmsInboxAdd` holds the same `createExclusiveActionLock` until SMS New unmounts. Reminder overlay Save is FormFooter (`onSave={onSave}`, overlay `safeArea={false}`). Do not invent a reminder-only mutex. |
+| SMS Save leaves inbox still offering Add | `createTransaction` then a second `upsertSmsFingerprintAdded` | `saveSmsTransaction` passes `smsFingerprint` into `createTransaction` (same `withDbTransaction`). Use unqueued `upsertSmsFingerprintAddedInWrite` inside that write. Nested `runDbWrite` deadlocks. |
+| Inbox Dismiss hides a card that never saved | Optimistic slide with no error handler | Keep the slide; failed `upsertSmsFingerprintCancelled` restores the card and sets `syncError`. No Dismiss confirm (Hard refresh is undo). |
+| Refresh fail hides last list | `error ? LoadErrorState` while rows/summary exist | `listRefreshPaint` — full-screen error only when there is nothing to show; else keep last paint + inline error. Consumers: Settings → Accounts (wrapper), Transactions tab, All attachments, Excel export, Create backup, Attachments backup counts, Analysis, Budget, Cards hub/detail/cycle log, Recurring list/catch-up/template, SMS Helper/Autofill, Settings hub, Master scope, manage lists, Display prefs, App PIN. Spinner only before the first successful paint (`useSoftRefreshLoading`). Do not invent a second paint cache. Catch: `setError` only — never `setRows([])` / `setTemplate(null)`. |
 | Filter sheet 2–3s / no animation | Let `useEffect` flip `sheetLayoutReady` after first paint, or fire a short (~120ms) IME fallback that paints the card while the keyboard is still sliding | Decide ready in the same render as `visible` (`sheetLayoutReadyOnOpen`); blur search before open; hold **backdrop + card** until IME hide (fallback = `motionDuration.sheet`); Cancel/Apply via `CenteredOverlay` `footer` |
 | SMS tray tap opens Home | `router.push` from listener/consume, or 600ms + cancel on remount | Queue in `smsNotificationTap.ts`; open only from `useSmsNotificationTapOpen` when `inboxReady` |
+| SMS tray Add says candidate not found | Exact `smsFingerprint` after live `hash:…` / inbox `dev:{_id}` | `findSmsCandidate` (hash alias + unique body). Wait while inbox is refreshing. Do not declare miss on the tray id alone. |
 | `(tabs)` removed natively but not from JS | `router.push` to a tab (`/budget`, `/(tabs)/cards`) from another tab | `navigateToTab` (`ui/navigation/navigateToTab.ts`). Do not push a second tabs shell. `(tabs)` on the root stack keeps `gestureEnabled: false`. |
 | Attachments zip “no matching records” after full restore | Exact UUID only; `zip.file('manifest.json')` at zip root; `application/zip` picker only | Restore `.embackup` first (records must exist). `planZipRestore` last-segment id + unique filename/size fallback. `findZipManifestFile` for wrapping-folder zips. Picker: zip / x-zip-compressed / octet-stream. |
 | Attachment rename moves/copies the file | Rewrite `storage_key` or change the extension | UPDATE `original_filename` only via `applyAttachmentRename` (stem; keep extension). Disk stays `attachments/{uuid}`. Zip rematch is still id-first. |
@@ -110,6 +120,7 @@ features/**         Optional / discardable experiments only (see §4)
 | Dev + release both on the phone | Set `app.json` `android.package` to `.dev`, or set `applicationId` inside `buildTypes.release` | Plugin `withAndroidDevVariant.js` only: `defaultConfig` stays `com.expensemanager.app`; debug `applicationIdSuffix ".dev"`. AGP 8 rejects `applicationId` on BuildType (`assembleRelease` fails). Kotlin/SMS stay `com.expensemanager.app.sms`. Rebuild + reinstall. |
 | `No development build (com.expensemanager.app)` after `expo run:android` | Expo CLI reads `defaultConfig.applicationId` (release) after installing the `.dev` APK | `npm run android` → `scripts/run-android-dev.js` (`--app-id` from `androidDevVariantIds.js`). Do not change `app.json` `android.package`. Open **WM$G - Dev**, not the release icon. |
 | `Rendered more hooks than during the previous render` after a sheet open | `useState` / `useCallback` / `useMemo` **after** `if (!enterReady) return <SheetEnterShell />` | Every hook runs on every paint, **above** that return. Helpers below it must be plain functions (Budget Linked scroll). |
+| Notes Delete lands on a blank editor | `router.back()` after Delete | Index/read both `replace` empty → Edit (doorway only). After Delete: `leave.allowLeaveOnce()` + `leaveAfterMutation(() => router.replace(parent))`. Parent = `/accounts/{id}` or `/cards/trackers/{trackerId}` — not notes index/read. Save still `back()`. |
 
 Full stack map + debt backlog: `AI_LEDGER.md` §6. Ledger↔code inventory: `docs/AI-LEDGER-SYNC-AUDIT.md`. Fix plan: `docs/superpowers/plans/2026-08-09-clean-maintainable-fixes.md`.
 
@@ -158,7 +169,7 @@ These are large; **read the relevant section fully** or **split without behaviou
 
 If splitting: **same export names** (via barrel), tests green, no product redesign.
 
-Maintainability backlog and evidence: `docs/AI-MAINTAINABILITY-AUDIT.md`.
+Maintainability backlog: `AUDIT_PROGRESS.md` (remaining-opens). Findings: `docs/COMPREHENSIVE-AUDIT-REPORT.md`. Older maintainability audit is **history**.
 
 ---
 

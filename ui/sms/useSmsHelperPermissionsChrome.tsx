@@ -10,7 +10,7 @@ import {
   type SmsOsPermissionsSnapshot,
 } from '@/ui/sms/smsOsPermissions';
 import { SmsHelperPermissionsHeaderButton } from '@/ui/sms/SmsHelperPermissionsHeaderButton';
-import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
+import { colors, fonts, fontSize, layout, radii, space } from '@/ui/theme/tokens';
 
 const EMPTY: SmsOsPermissionsSnapshot = {
   rows: [
@@ -99,6 +99,25 @@ export function useSmsHelperPermissionsChrome(refreshToken = 0): {
       motionVariant="dialog"
       cardStyle={styles.card}
       bodyStyle={styles.body}
+      footer={
+        <View style={styles.footer}>
+          <Button
+            label="Open settings"
+            variant="warning"
+            onPress={() => void onOpenSettings()}
+            disabled={busy}
+            style={styles.footerBtn}
+          />
+          <Button
+            label="Grant permission"
+            variant="success"
+            onPress={() => void onGrant()}
+            loading={busy}
+            disabled={busy}
+            style={styles.footerBtn}
+          />
+        </View>
+      }
     >
       <View accessibilityRole="alert">
         <Text style={styles.title}>Permissions for live SMS</Text>
@@ -133,24 +152,6 @@ export function useSmsHelperPermissionsChrome(refreshToken = 0): {
           Battery: set App battery → Unrestricted so Android does not sleep the
           live listener.
         </Text>
-
-        <View style={styles.actions}>
-          <Button
-            label="Open settings"
-            variant="warning"
-            onPress={() => void onOpenSettings()}
-            disabled={busy}
-            style={styles.actionBtn}
-          />
-          <Button
-            label="Grant permission"
-            variant="success"
-            onPress={() => void onGrant()}
-            loading={busy}
-            disabled={busy}
-            style={styles.actionBtn}
-          />
-        </View>
       </View>
     </CenteredOverlay>
   );
@@ -224,12 +225,15 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     color: colors.textMuted,
   },
-  actions: {
-    marginTop: space[16],
+  /** Same sticky footer family as Search Filters / Analysis custom range. */
+  footer: {
     flexDirection: 'row',
     gap: space[10],
+    paddingHorizontal: layout.screenHorizontalPadding,
+    paddingTop: space[12],
+    paddingBottom: space[14],
   },
-  actionBtn: {
+  footerBtn: {
     flex: 1,
   },
 });

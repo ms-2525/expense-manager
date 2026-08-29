@@ -19,7 +19,11 @@ import { useDataMode } from '@/storage/mode/DataModeContext';
 import { Button } from '@/ui/components/Button';
 import { GradientSurface } from '@/ui/components/GradientSurface';
 import { Screen } from '@/ui/components/Screen';
+import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
+import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { usePinLock } from '@/ui/pin/PinLockProvider';
+import { listRefreshPaint } from '@/ui/presentation/listRefreshPaint';
+import { useSoftRefreshLoading } from '@/ui/hooks/useSoftRefreshLoading';
 import { PinKeypad } from '@/ui/pin/PinKeypad';
 import {
   colors,
@@ -52,6 +56,9 @@ export default function AppPinSettingsScreen() {
   const { userId } = useDataMode();
   const { refreshPinStatus, markSessionUnlocked } = usePinLock();
   const [enabled, setEnabled] = useState(false);
+  const [statusKnown, setStatusKnown] = useState(false);
+  const { loading, setLoading, beginSoftLoad, markSoftPainted } =
+    useSoftRefreshLoading();
   const [mode, setMode] = useState<Mode>('home');
   const [buffer, setBuffer] = useState('');
   const [pending, setPending] = useState('');
@@ -62,17 +69,23 @@ export default function AppPinSettingsScreen() {
 
   const load = useCallback(async () => {
     if (!userId) {
+      setLoading(false);
       setLoadError('Profile not ready.');
       return;
     }
+    beginSoftLoad('app-pin');
     try {
       const db = await openAppDatabase();
       setEnabled(await isAppPinEnabled(db, userId));
+      setStatusKnown(true);
+      markSoftPainted('app-pin');
       setLoadError(null);
     } catch (e) {
       setLoadError(e instanceof Error ? e.message : 'Could not load PIN status.');
+    } finally {
+      setLoading(false);
     }
-  }, [userId]);
+  }, [userId, beginSoftLoad, markSoftPainted, setLoading]);
 
   const returnHome = useCallback(() => {
     setMode('home');
@@ -231,6 +244,36 @@ export default function AppPinSettingsScreen() {
     setBuffer('');
   }
 
+  const paint = listRefreshPaint({
+    loading,
+    error: loadError,
+    rowCount: statusKnown ? 1 : 0,
+  });
+
+  if (mode === 'home' && paint === 'loading') {
+    return (
+      <Screen edges={['bottom', 'left', 'right']}>
+        <View style={styles.center}>
+          <LoadingSpinner />
+        </View>
+      </Screen>
+    );
+  }
+
+  if (mode === 'home' && (paint === 'error' || !statusKnown)) {
+    return (
+      <Screen edges={['bottom', 'left', 'right']}>
+        <View style={styles.center}>
+          <LoadErrorState
+            title="Could not load PIN status"
+            body={loadError ?? 'Could not load PIN status.'}
+            onRetry={() => void load()}
+          />
+        </View>
+      </Screen>
+    );
+  }
+
   if (mode !== 'home') {
     return (
       <Screen edges={['bottom', 'left', 'right']}>
@@ -309,6 +352,11 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'space-between',
     paddingBottom: space[16],
+  },
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   /** Screen already applies `layout.screenHorizontalPadding`. */
   body: {

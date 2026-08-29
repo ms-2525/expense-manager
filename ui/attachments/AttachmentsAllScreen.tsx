@@ -7,6 +7,10 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 
 import {
+  DEFAULT_AMOUNT_DISPLAY_FORMAT,
+  type AmountDisplayFormat,
+} from '@/domain/money';
+import {
   attachmentAggregates,
   attachmentParentLabel,
   formatAttachmentBytes,
@@ -27,6 +31,7 @@ import {
   listAccountNoteAttachmentLabels,
   listTransactionAttachmentLabels,
   openAppDatabase,
+  getUserProfile,
   updateAccountNoteAttachmentOriginalFilename,
   updateAttachmentOriginalFilename,
 } from '@/storage/local';
@@ -91,6 +96,8 @@ export function AttachmentsAllScreen() {
   const [filterKey, setFilterKey] =
     useState<AttachmentsAllFilterKey>('all');
   const [wrapFullName, setWrapFullName] = useState(false);
+  const [amountDisplayFormat, setAmountDisplayFormat] =
+    useState<AmountDisplayFormat>(DEFAULT_AMOUNT_DISPLAY_FORMAT);
   const [viewer, setViewer] = useState<Row | null>(null);
   const rowsRef = useRef(rows);
   rowsRef.current = rows;
@@ -149,6 +156,7 @@ export function AttachmentsAllScreen() {
         txLabels,
         trackerNoteAttachments,
         trackerNoteLabels,
+        profile,
       ] = await Promise.all([
         listAllAttachments(db, userId),
         listAllAccountNoteAttachments(db, userId),
@@ -156,7 +164,9 @@ export function AttachmentsAllScreen() {
         listTransactionAttachmentLabels(db, userId),
         listAllBillTrackerNoteAttachments(db, userId),
         listBillTrackerNoteAttachmentLabels(db, userId),
+        getUserProfile(db, userId),
       ]);
+      if (profile) setAmountDisplayFormat(profile.amountDisplayFormat);
       const next: Row[] = [];
       for (const a of attachments) {
         const tx = txLabels.get(a.id);
@@ -295,6 +305,7 @@ export function AttachmentsAllScreen() {
         contentContainerStyle={styles.list}
         ListHeaderComponent={
           <View style={styles.header}>
+            {error ? <Text style={styles.error}>{error}</Text> : null}
             <View style={styles.toggleRow}>
               <Text style={styles.toggleLabel}>Full file names</Text>
               <Toggle value={wrapFullName} onValueChange={setWrapFullName} />
@@ -302,6 +313,7 @@ export function AttachmentsAllScreen() {
             <View style={styles.cards}>
               <CountSplitCard
                 selected={filterKey === 'all'}
+                amountDisplayFormat={amountDisplayFormat}
                 onPress={() => onFilterCard('all')}
                 accessibilityLabel={
                   filterKey === 'all'
@@ -319,6 +331,7 @@ export function AttachmentsAllScreen() {
               <CountSplitCard
                 tone="ok"
                 selected={filterKey === 'present'}
+                amountDisplayFormat={amountDisplayFormat}
                 onPress={() => onFilterCard('present')}
                 accessibilityLabel={
                   filterKey === 'present'
@@ -344,6 +357,7 @@ export function AttachmentsAllScreen() {
               <CountSplitCard
                 tone="warn"
                 selected={filterKey === 'missing'}
+                amountDisplayFormat={amountDisplayFormat}
                 onPress={() => onFilterCard('missing')}
                 accessibilityLabel={
                   filterKey === 'missing'
@@ -444,6 +458,12 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
   },
   header: { marginBottom: space[4] },
+  error: {
+    fontFamily: fonts.medium,
+    fontSize: fontSize.sm,
+    color: colors.moneyNegative,
+    marginBottom: space[8],
+  },
   cards: {
     gap: space[8],
     marginBottom: space[8],

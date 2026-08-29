@@ -27,7 +27,6 @@ const WIPE_DELETE_ORDER = [
   'bill_tracker_payments',
   'bill_tracker_cycles',
   'bill_trackers',
-  'sms_autofill_observations',
   'budgets',
   'transactions',
   'recurring_template_tags',
@@ -95,6 +94,9 @@ export async function wipeAllLocalUserData(
             date_display_format = 'DD-MM-YYYY',
             amount_display_format = 'indian',
             time_display_format = '24h',
+            group_accounts_by_type = 0,
+            card_payment_reminder_enabled = 0,
+            card_payment_reminder_time = '09:00',
             updated_at = ?
            WHERE id = ?`,
           now,

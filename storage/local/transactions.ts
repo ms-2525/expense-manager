@@ -25,6 +25,7 @@ export {
   countUserTransactions,
   createTransaction,
   deleteTransaction,
+  detachSmsFromTransaction,
   getTransaction,
   getTransactionIdByDisplayId,
   listAllTransactions,
@@ -52,6 +53,7 @@ export {
 export type { GlobalRecentTransaction } from './transactionSearch';
 export {
   enrichTransactionsAsGlobalRecent,
+  listGlobalDayTotalsForIsoDates,
   listGlobalRecentTransactions,
   listTransactionsForSearch,
 } from './transactionSearch';

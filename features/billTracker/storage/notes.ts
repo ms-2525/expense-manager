@@ -363,16 +363,29 @@ export async function deleteBillTrackerNoteAttachment(
   await deleteAttachmentBytes(existing.storageKey);
 }
 
+export async function listBillTrackerNoteAttachmentStorageKeysForTracker(
+  db: AppDatabase,
+  userId: string,
+  trackerId: string,
+): Promise<string[]> {
+  const rows = await db.getAllAsync<{ storage_key: string }>(
+    `SELECT a.storage_key AS storage_key
+     FROM bill_tracker_note_attachments a
+     INNER JOIN bill_tracker_notes n ON n.id = a.bill_tracker_note_id
+     WHERE n.user_id = ? AND n.tracker_id = ?`,
+    userId,
+    trackerId,
+  );
+  return rows.map((r) => r.storage_key);
+}
+
 export async function deleteBillTrackerNoteForTracker(
   db: AppDatabase,
   userId: string,
   trackerId: string,
 ): Promise<void> {
-  const keys = await db.getAllAsync<{ storage_key: string }>(
-    `SELECT a.storage_key AS storage_key
-     FROM bill_tracker_note_attachments a
-     INNER JOIN bill_tracker_notes n ON n.id = a.bill_tracker_note_id
-     WHERE n.user_id = ? AND n.tracker_id = ?`,
+  const keys = await listBillTrackerNoteAttachmentStorageKeysForTracker(
+    db,
     userId,
     trackerId,
   );
@@ -383,7 +396,7 @@ export async function deleteBillTrackerNoteForTracker(
       trackerId,
     );
   });
-  await purgeAttachmentBytesByKeys(keys.map((k) => k.storage_key));
+  await purgeAttachmentBytesByKeys(keys);
 }
 
 export type BillTrackerNoteAttachmentLabel = {

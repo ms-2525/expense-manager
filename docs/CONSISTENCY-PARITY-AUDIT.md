@@ -1,5 +1,13 @@
 # WM$G — What still feels inconsistent
 
+> **Do not use this file as live truth.** It is a dated audit snapshot.
+>
+> Live map: [`AI_LEDGER.md`](../AI_LEDGER.md) + [`AGENTS.md`](../AGENTS.md) + [`docs/IMPLEMENTATION.md`](IMPLEMENTATION.md).
+> Remaining-opens tracker: [`AUDIT_PROGRESS.md`](../AUDIT_PROGRESS.md).
+> Findings: [`docs/COMPREHENSIVE-AUDIT-REPORT.md`](COMPREHENSIVE-AUDIT-REPORT.md).
+>
+> Unused leftover helpers in near-duplicate §4.3 were deleted 2026-08-28.
+
 | | |
 |---|---|
 | **App** | Where'd my money go (WM$G) |

@@ -27,4 +27,20 @@ describe('BudgetPill', () => {
     expect(JSON.stringify(well.props.style)).not.toContain('"minHeight":34');
     expect(tree!.root.findByProps({ children: 'Year' })).toBeTruthy();
   });
+
+  it('pace title uses grain-count paint when a fill tone is passed', () => {
+    let tree: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<BudgetPill label="Month" tone="under" />);
+    });
+    const well = tree!.root.findByProps({ accessibilityLabel: 'Month' });
+    expect(well.props.style).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          borderColor: colors.btnSuccessBorder,
+          backgroundColor: colors.btnSuccessBg,
+        }),
+      ]),
+    );
+  });
 });

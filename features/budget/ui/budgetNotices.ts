@@ -38,6 +38,11 @@ export function budgetWriteNotice(
         title: 'Need a category budget first',
         message: `Add a “${categoryName}” budget before a sub-category slice.`,
       };
+    case 'sub_blank':
+      return {
+        title: 'Pick a sub-category',
+        message: 'Pick a sub-category.',
+      };
     case 'sub_dates_outside_parent':
       return {
         title: 'Check the dates',

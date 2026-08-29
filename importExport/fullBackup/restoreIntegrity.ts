@@ -11,6 +11,18 @@ export const RESTORE_MISSING_PROFILE_MESSAGE = 'Backup is missing user_profile.'
 export const RESTORE_ORPHAN_MESSAGE =
   'This backup has broken links (a transaction or note points to something that is not in the file). Your ledger was not changed.';
 
+export function assertForeignKeyCheckResult(result: {
+  threw: boolean;
+  rows?: unknown[];
+}): void {
+  if (result.threw) {
+    throw new Error(RESTORE_ORPHAN_MESSAGE);
+  }
+  if (Array.isArray(result.rows) && result.rows.length > 0) {
+    throw new Error(RESTORE_ORPHAN_MESSAGE);
+  }
+}
+
 function collectIds(
   rows: Record<string, unknown>[] | undefined,
   column = 'id',

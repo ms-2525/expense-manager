@@ -18,12 +18,14 @@ import { AnalysisScopeChrome } from '@/ui/analysis/AnalysisScopeChrome';
 import { AnalysisTransactionSheet } from '@/ui/analysis/AnalysisTransactionSheet';
 import { analysisScopeFromParams } from '@/ui/analysis/analysisRoutes';
 import { analysisScopeChromeFlags } from '@/ui/analysis/analysisReports';
+import { useHideArchivedAccountsStackHeader } from '@/ui/analysis/HideArchivedAccountsHeaderButton';
 import { useAnalysis } from '@/ui/analysis/useAnalysis';
 import { useAnalysisTransactionSheet } from '@/ui/analysis/useAnalysisTransactionSheet';
 import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { Screen } from '@/ui/components/Screen';
 import { Subtext } from '@/ui/components/Subtext';
 import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
+import { listRefreshPaint } from '@/ui/presentation/listRefreshPaint';
 import { colors, space, textStyles } from '@/ui/theme/tokens';
 
 export default function AnalysisAllCategoriesRoute() {
@@ -39,12 +41,19 @@ export default function AnalysisAllCategoriesRoute() {
   const period0 = data.window.periods[0];
   const flowLabel = analysisFlowLabel(state.flow);
   const hubSheet = useAnalysisTransactionSheet(analysis);
+  useHideArchivedAccountsStackHeader(analysis);
 
   useLayoutEffect(() => {
     navigation.setOptions({ title: 'All categories' });
   }, [navigation]);
 
-  if (data.loading) {
+  const paint = listRefreshPaint({
+    loading: data.loading,
+    error: data.error,
+    rowCount: data.accounts.length,
+  });
+
+  if (paint === 'loading') {
     return (
       <Screen edges={['left', 'right', 'bottom']}>
         <View style={styles.centered}>
@@ -54,13 +63,13 @@ export default function AnalysisAllCategoriesRoute() {
     );
   }
 
-  if (data.error && !data.accounts.length) {
+  if (paint === 'error') {
     return (
       <Screen edges={['left', 'right', 'bottom']}>
         <View style={styles.centered}>
           <LoadErrorState
             title="Could not load categories"
-            body={data.error}
+            body={data.error ?? 'Could not load categories.'}
             onRetry={() => void analysis.reload()}
           />
         </View>

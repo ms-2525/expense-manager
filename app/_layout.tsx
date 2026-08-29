@@ -36,7 +36,7 @@ import { OverlayHostProvider } from '@/ui/overlay/OverlayHost';
 import { lockPortrait } from '@/ui/orientation/screenOrientation';
 import { colors, layout } from '@/ui/theme/tokens';
 
-export { ErrorBoundary } from 'expo-router';
+export { ErrorBoundary, RootErrorBoundary } from '@/ui/navigation/RootErrorBoundary';
 
 SplashScreen.preventAutoHideAsync();
 

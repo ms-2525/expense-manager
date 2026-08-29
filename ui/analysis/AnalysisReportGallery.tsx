@@ -36,6 +36,8 @@ const GALLERY_ACCENT: Partial<Record<AnalysisReportId, string>> = {
   modes: colors.accentGreenSoft,
   top: moneyFlow.expense.soft,
   compare: colors.accentPurpleSoft,
+  cashback: moneyFlow.income.soft,
+  'cashback-rates': moneyFlow.income.soft,
 };
 
 export function AnalysisReportGallery({ openReport }: Props) {

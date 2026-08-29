@@ -1,4 +1,5 @@
 import {
+  analysisReportHref,
   analysisScopeFromParams,
   analysisScopeToParams,
   scopeFromAnalysisState,
@@ -49,5 +50,35 @@ describe('analysisScopeFromParams', () => {
     const params = analysisScopeToParams(scopeFromAnalysisState(state));
     expect(params.flow).toBe('investment');
     expect(analysisScopeFromParams(params).flow).toBe('investment');
+  });
+
+  it('can lock scope on a cashback-rates report href (card statement doorway)', () => {
+    const href = analysisReportHref(
+      'cashback-rates',
+      {
+        grain: 'month',
+        accountId: 'card-1',
+        accountName: 'CC_AXIS ACE',
+        flow: 'all',
+        periodCount: 1,
+        periodOffset: 0,
+        customStartIso: '2026-07-16',
+        customEndIso: '2026-08-15',
+        matrixCategoryId: null,
+      },
+      { lockScope: true },
+    );
+    expect(href).toEqual({
+      pathname: '/analysis/report/[reportId]',
+      params: expect.objectContaining({
+        reportId: 'cashback-rates',
+        accountId: 'card-1',
+        accountName: 'CC_AXIS ACE',
+        customStartIso: '2026-07-16',
+        customEndIso: '2026-08-15',
+        lockScope: '1',
+        flow: 'all',
+      }),
+    });
   });
 });

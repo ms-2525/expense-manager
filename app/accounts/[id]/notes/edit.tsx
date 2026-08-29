@@ -8,6 +8,7 @@ import {
   useLocalSearchParams,
   useNavigation,
   useRouter,
+  type Href,
 } from 'expo-router';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -43,12 +44,18 @@ import {
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import { accountNotesPadStyles } from '@/ui/accounts/accountNotesPadStyles';
 import {
+  notesPadParentHref,
+  notesReadLoadErrorMessage,
+  notesReadPaint,
+} from '@/ui/accounts/notesReadPaint';
+import {
   AttachmentFormSection,
   draftItemsFromStored,
 } from '@/ui/attachments/AttachmentFormSection';
 import { AttachmentFullscreen } from '@/ui/attachments/AttachmentFullscreen';
 import { useAttachmentRename } from '@/ui/attachments/useAttachmentRename';
 import { FormFooter, formFooterScrollClearance } from '@/ui/components/formFooterStyles';
+import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { Screen } from '@/ui/components/Screen';
 import { UnsavedChangesDialog } from '@/ui/components/UnsavedChangesDialog';
 import { WarningDialog } from '@/ui/components/WarningDialog';
@@ -78,6 +85,8 @@ export default function AccountNotesEditScreen() {
   const attachmentDraftRef = useRef<AttachmentDraftItem[]>([]);
 
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [retryKey, setRetryKey] = useState(0);
   const [saving, setSaving] = useState(false);
   const [hadSavedNote, setHadSavedNote] = useState(false);
   const [body, setBody] = useState('');
@@ -100,6 +109,8 @@ export default function AccountNotesEditScreen() {
   useEffect(() => {
     if (!enterReady || !userId || !id) return;
     let cancelled = false;
+    setLoading(true);
+    setError(null);
     void (async () => {
       try {
         const db = await openAppDatabase();
@@ -126,9 +137,10 @@ export default function AccountNotesEditScreen() {
             attachmentDraftFingerprint(draft),
           ),
         );
+        setError(null);
       } catch (e) {
         if (!cancelled) {
-          showError('Could not open notes editor', e);
+          setError(notesReadLoadErrorMessage(e));
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -137,7 +149,7 @@ export default function AccountNotesEditScreen() {
     return () => {
       cancelled = true;
     };
-  }, [enterReady, userId, id, showError]);
+  }, [enterReady, userId, id, retryKey]);
 
   const activeAttachmentCount = activeDraftItems(attachmentDraft).length;
   const canSave = canSaveAccountNotes(body, activeAttachmentCount);
@@ -238,7 +250,11 @@ export default function AccountNotesEditScreen() {
       await deleteAccountNoteForAccount(db, userId, id);
       committedRef.current = true;
       leave.allowLeaveOnce();
-      leaveAfterMutation(() => router.back());
+      leaveAfterMutation(() => {
+        router.replace(
+          notesPadParentHref({ kind: 'account', id }) as Href,
+        );
+      });
     } catch (e) {
       showError('Could not delete notes', e);
     }
@@ -251,15 +267,32 @@ export default function AccountNotesEditScreen() {
     });
   }
 
+  const paint = notesReadPaint({ loading, error });
+
   if (!enterReady) {
     return <SheetEnterShell />;
   }
 
-  if (loading) {
+  if (paint === 'loading') {
     return (
       <Screen>
         <View style={styles.center}>
           <LoadingSpinner />
+        </View>
+        {noticeDialog}
+      </Screen>
+    );
+  }
+
+  if (paint === 'error') {
+    return (
+      <Screen>
+        <View style={styles.errorWrap}>
+          <LoadErrorState
+            title="Could not load notes"
+            body={error ?? 'Could not load notes.'}
+            onRetry={() => setRetryKey((n) => n + 1)}
+          />
         </View>
         {noticeDialog}
       </Screen>
@@ -303,7 +336,7 @@ export default function AccountNotesEditScreen() {
       <FormFooter
         onCancel={handleCancel}
         onDelete={hadSavedNote ? () => setConfirmDelete(true) : undefined}
-        onSave={() => void handleSave()}
+        onSave={handleSave}
         saveDisabled={!canSave || saving}
         saving={saving}
       />
@@ -346,7 +379,7 @@ export default function AccountNotesEditScreen() {
         confirmLabel="Delete"
         confirmDestructive
         onCancel={() => setConfirmDelete(false)}
-        onConfirm={() => void handleDelete()}
+        onConfirm={handleDelete}
       />
       {noticeDialog}
     </Screen>
@@ -362,6 +395,11 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  errorWrap: {
+    flex: 1,
+    justifyContent: 'center',
+    width: '100%',
   },
   body: {
     flex: 1,

@@ -29,6 +29,7 @@ import {
   updateTransaction,
   type TransactionInput,
 } from '../transactions';
+import * as smsHelper from '../smsHelper';
 import type { AppDatabase } from '../db';
 
 jest.mock('expo-crypto', () => {
@@ -1284,6 +1285,57 @@ describe('transactions coverage belt (pre-split)', () => {
     });
     expect(rec.status).toBe('recurring');
     expect(rec.recurringTemplateId).toBe('tmpl-1');
+  });
+
+  it('marks the SMS fingerprint added in the same write as the expense', async () => {
+    const { db } = createMemoryDb();
+    const spy = jest
+      .spyOn(smsHelper, 'upsertSmsFingerprintAddedInWrite')
+      .mockResolvedValue({
+        id: 'fp-row',
+        userId: 'user-1',
+        fingerprint: 'fp-1',
+        state: 'added',
+        transactionId: 'tx-id-1',
+        updatedAt: 't',
+      });
+    try {
+      const sms = await createTransaction(db, 'user-1', expenseInput(), {
+        status: 'sms',
+        smsBody: 'INR 300 debited',
+        smsFingerprint: 'fp-1',
+      });
+      expect(spy).toHaveBeenCalledWith(db, 'user-1', 'fp-1', sms.id);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('rolls back the SMS expense write when the fingerprint mark fails', async () => {
+    const { db } = createMemoryDb();
+    const execs: string[] = [];
+    const origExec = db.execAsync.bind(db);
+    db.execAsync = async (sql: string) => {
+      execs.push(sql);
+      return origExec(sql);
+    };
+    const spy = jest
+      .spyOn(smsHelper, 'upsertSmsFingerprintAddedInWrite')
+      .mockRejectedValue(new Error('Fingerprint upsert failed.'));
+    try {
+      await expect(
+        createTransaction(db, 'user-1', expenseInput(), {
+          status: 'sms',
+          smsBody: 'INR 300 debited',
+          smsFingerprint: 'fp-1',
+        }),
+      ).rejects.toThrow(/Fingerprint upsert failed/);
+      expect(execs).toContain('BEGIN IMMEDIATE');
+      expect(execs).toContain('ROLLBACK');
+      expect(execs).not.toContain('COMMIT');
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('rejects update/delete/reconcile of missing transaction', async () => {

@@ -8,7 +8,7 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated';
 import { AppPressable } from '@/ui/components/AppPressable';
-
+import { toggleSpring } from '@/ui/motion';
 import { colors } from '@/ui/theme/tokens';
 
 /** Icon-thumb switch — 50×30 track, 24px thumb with − / ✓ glyphs. */
@@ -30,14 +30,6 @@ const INNER_H = TRACK_H - TRACK_BORDER * 2;
 const THUMB_INSET_V = (INNER_H - THUMB) / 2;
 const H_PAD = 3;
 const TRAVEL = INNER_W - THUMB - H_PAD * 2;
-
-/** Tight spring — finishes fast, tiny overshoot only (PRD: spring toggle). */
-const SPRING = {
-  damping: 28,
-  stiffness: 420,
-  mass: 0.4,
-  overshootClamping: false,
-} as const;
 
 type ToggleProps = {
   value: boolean;
@@ -73,7 +65,7 @@ export function Toggle({
   const progress = useSharedValue(value ? 1 : 0);
 
   useEffect(() => {
-    progress.value = withSpring(value ? 1 : 0, SPRING);
+    progress.value = withSpring(value ? 1 : 0, toggleSpring);
   }, [value, progress]);
 
   const trackStyle = useAnimatedStyle(() => {

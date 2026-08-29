@@ -29,6 +29,7 @@ import {
 import {
   DEFAULT_AMOUNT_DISPLAY_FORMAT,
   globalListDayDeltaMinor,
+  summarizeGlobalListTotals,
   totalsByIsoDate,
   type AmountDisplayFormat,
 } from '@/domain/money';
@@ -66,6 +67,7 @@ import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { buildDaySections } from '@/ui/components/ledgerDaySections';
 import { LedgerDaySectionList, LedgerDaySectionListEmpty } from '@/ui/components/LedgerDaySectionList';
+import { LedgerPeriodTotalsRow } from '@/ui/components/LedgerPeriodTotalsRow';
 import { Screen } from '@/ui/components/Screen';
 import { TransactionFilterSheet } from '@/ui/components/TransactionFilterSheet';
 import { TransactionSearchActiveChipStrip } from '@/ui/components/TransactionSearchActiveChipStrip';
@@ -79,6 +81,7 @@ import { parseSearchRouteAccountIds } from '@/ui/navigation/transactionSearchRou
 import {
   searchEmptyBody,
   searchResultCountLabel,
+  searchResultTotalsVisible,
 } from '@/ui/presentation/searchEmptyCopy';
 import {
   buildActiveFilterChips,
@@ -396,6 +399,11 @@ export default function TransactionSearchScreen() {
     subcategoryParentById,
   ]);
 
+  const resultTotals = useMemo(
+    () => summarizeGlobalListTotals(results),
+    [results],
+  );
+
   // Same day-section chrome as Global Transactions (`app/(tabs)/transactions.tsx`).
   const lines = useMemo(() => results.map(toLedgerLine), [results]);
   const dayTotals = useMemo(() => totalsByIsoDate(lines), [lines]);
@@ -436,8 +444,11 @@ export default function TransactionSearchScreen() {
   const resultCountLabel = searchResultCountLabel({
     matchCount: results.length,
     hasQueryOrFilters,
+    amountDisplayFormat,
   });
   const showResultCount = enterReady && !loading && !error;
+  const showResultTotals =
+    showResultCount && searchResultTotalsVisible(results.length);
 
   function onRemoveChip(chip: ActiveFilterChip) {
     setFilters((prev) => removeActiveFilterChip(prev, chip));
@@ -529,6 +540,15 @@ export default function TransactionSearchScreen() {
         >
           {resultCountLabel}
         </Text>
+      ) : null}
+
+      {showResultTotals ? (
+        <LedgerPeriodTotalsRow
+          totals={resultTotals}
+          currencySymbol={currencySymbol}
+          amountDisplayFormat={amountDisplayFormat}
+          density="scroll"
+        />
       ) : null}
 
       {activeChips.length > 0 ? (

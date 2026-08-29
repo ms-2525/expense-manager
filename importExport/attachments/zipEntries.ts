@@ -86,3 +86,27 @@ export function findZipAttachmentFile(
   });
   return found;
 }
+
+export type MatchedZipFileHint = {
+  zipAttachmentId: string;
+  relativePath: string;
+};
+
+/** Preflight: matched zip members that are not actually in the archive. */
+export function missingMatchedZipFiles(
+  zip: JSZip,
+  matches: readonly MatchedZipFileHint[],
+  manifestPath: string,
+): string[] {
+  const missing: string[] = [];
+  for (const match of matches) {
+    const file = findZipAttachmentFile(
+      zip,
+      match.relativePath,
+      match.zipAttachmentId,
+      manifestPath,
+    );
+    if (!file) missing.push(match.zipAttachmentId);
+  }
+  return missing;
+}

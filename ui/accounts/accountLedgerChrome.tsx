@@ -2,7 +2,6 @@
  * Shared header chrome for account ledger stack screens.
  */
 
-import { format, parse } from 'date-fns';
 import { useNavigation, useRouter, type Href } from 'expo-router';
 import { useCallback, useLayoutEffect, type ReactNode } from 'react';
 import {
@@ -12,6 +11,7 @@ import {
   View,
 } from 'react-native';
 
+import { formatYearMonthLabel } from '@/domain/dates';
 import type { AccountLedger } from '@/storage/local';
 import { LoadingCenter } from '@/ui/components/LoadingSpinner';
 import { accountBalanceCaption } from '@/ui/accounts/accountBalanceCaption';
@@ -34,14 +34,7 @@ import { SmsHeaderIconButton } from '@/ui/sms/SmsHeaderIconButton';
 import { buildTransactionSearchHref } from '@/ui/navigation/transactionSearchRoute';
 import { colors, fonts, fontSize, layout, space } from '@/ui/theme/tokens';
 
-export function formatYearMonthLabel(yearMonth: string): string {
-  try {
-    const d = parse(`${yearMonth}-01`, 'yyyy-MM-dd', new Date(2000, 0, 1));
-    return format(d, 'MMMM yyyy');
-  } catch {
-    return yearMonth;
-  }
-}
+export { formatYearMonthLabel };
 
 export function AccountLedgerLoading() {
   return (
@@ -187,7 +180,7 @@ export function AccountNameChip({
   );
 }
 
-/** SMS + add + search — same on months hub, month ledger, recent. */
+/** SMS + add + search (statement: Cashback rates instead of search). */
 export function useAccountLedgerHeaderActions(
   accountId: string | undefined,
   options: {
@@ -197,14 +190,20 @@ export function useAccountLedgerHeaderActions(
      * in Time frame — same pattern as account pre-select.
      */
     yearMonth?: string;
+    /** CC statement: gift ring opens Analysis Cashback rates for this cycle. */
+    cashbackRatesInsteadOfSearch?: boolean;
+    cashbackRatesHref?: Href | null;
   } = {},
 ): void {
   const navigation = useNavigation();
   const router = useRouter();
   const allowAddTransaction = options.allowAddTransaction !== false;
   const yearMonth = options.yearMonth?.trim() || undefined;
+  const cashbackRatesHref = options.cashbackRatesHref ?? null;
   const flags = accountLedgerHeaderActionFlags({
     allowAddTransaction,
+    cashbackRatesInsteadOfSearch:
+      options.cashbackRatesInsteadOfSearch === true || cashbackRatesHref != null,
   });
 
   const goAdd = useCallback(() => {
@@ -213,6 +212,11 @@ export function useAccountLedgerHeaderActions(
       `/transactions/new?accountId=${encodeURIComponent(accountId)}` as Href,
     );
   }, [accountId, router]);
+
+  const goCashbackRates = useCallback(() => {
+    if (!cashbackRatesHref) return;
+    router.push(cashbackRatesHref);
+  }, [cashbackRatesHref, router]);
 
   const goSearch = useCallback(() => {
     if (!accountId) return;
@@ -254,6 +258,14 @@ export function useAccountLedgerHeaderActions(
               onPress={goSearch}
             />
           ) : null}
+          {flags.showCashbackRates ? (
+            <HeaderIconButton
+              icon="gift-outline"
+              accessibilityLabel="Cashback rates for this statement"
+              onPress={goCashbackRates}
+              disabled={!cashbackRatesHref}
+            />
+          ) : null}
         </View>
       ),
     });
@@ -261,11 +273,14 @@ export function useAccountLedgerHeaderActions(
     navigation,
     goAdd,
     goSearch,
+    goCashbackRates,
+    cashbackRatesHref,
     accountId,
     router,
     flags.showAdd,
     flags.showSms,
     flags.showSearch,
+    flags.showCashbackRates,
   ]);
 }
 

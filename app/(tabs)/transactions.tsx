@@ -6,7 +6,7 @@
 
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import {
   DEFAULT_DATE_DISPLAY_FORMAT,
@@ -15,11 +15,13 @@ import {
 import {
   DEFAULT_AMOUNT_DISPLAY_FORMAT,
   globalListDayDeltaMinor,
-  totalsByIsoDate,
+  globalListDayTotalsFromSignedRows,
   type AmountDisplayFormat,
+  type LedgerPeriodTotals,
 } from '@/domain/money';
 import {
   getPaintEpoch,
+  listGlobalDayTotalsForIsoDates,
   listGlobalRecentTransactions,
   openAppDatabase,
   readGlobalRecentPaintCache,
@@ -47,7 +49,8 @@ import { Screen } from '@/ui/components/Screen';
 import { GlobalTransactionLedgerCard } from '@/ui/components/GlobalTransactionLedgerCard';
 import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { useSoftRefreshLoading } from '@/ui/hooks/useSoftRefreshLoading';
-import { colors, space } from '@/ui/theme/tokens';
+import { listRefreshPaint } from '@/ui/presentation/listRefreshPaint';
+import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
 
 const GLOBAL_TXN_PAINT_KEY = 'global-transactions';
 
@@ -93,6 +96,17 @@ export default function TransactionsTabScreen() {
   const [hasMore, setHasMore] = useState(
     () => paintOnMount?.hasMore ?? false,
   );
+  const [dayTotals, setDayTotals] = useState<Map<string, LedgerPeriodTotals>>(
+    () =>
+      paintOnMount?.dayTotals ??
+      globalListDayTotalsFromSignedRows(
+        (paintOnMount?.rows ?? []).map((r) => ({
+          transactionDate: r.transactionDate,
+          type: r.type,
+          amountMinor: r.amountMinor,
+        })),
+      ),
+  );
 
   const load = useCallback(async () => {
     if (!userId) {
@@ -120,6 +134,12 @@ export default function TransactionsTabScreen() {
         const nextDate = profile?.dateDisplayFormat ?? dateDisplayFormat;
         const nextHasMore = list.length > limit;
         const nextRows = list.slice(0, limit);
+        const nextDayTotals = await listGlobalDayTotalsForIsoDates(
+          db,
+          userId,
+          nextRows.map((r) => r.transactionDate),
+        );
+        if (getPaintEpoch() !== epoch) continue;
 
         const wrote = writeGlobalRecentPaintCache(
           userId,
@@ -130,6 +150,7 @@ export default function TransactionsTabScreen() {
             currencySymbol: nextCurrency,
             dateDisplayFormat: nextDate,
             amountDisplayFormat: nextAmount,
+            dayTotals: nextDayTotals,
           },
           epoch,
         );
@@ -142,6 +163,7 @@ export default function TransactionsTabScreen() {
         }
         setHasMore(nextHasMore);
         setRows(nextRows);
+        setDayTotals(nextDayTotals);
         markSoftPainted(GLOBAL_TXN_PAINT_KEY);
         break;
       }
@@ -171,12 +193,16 @@ export default function TransactionsTabScreen() {
 
   const lines = useMemo(() => rows.map(toLedgerLine), [rows]);
 
-  const dayTotals = useMemo(() => totalsByIsoDate(lines), [lines]);
-
   const sections = useMemo(
     () => buildDaySections(lines, dayTotals, dateDisplayFormat),
     [lines, dayTotals, dateDisplayFormat],
   );
+
+  const paint = listRefreshPaint({
+    loading: loading && rows.length === 0,
+    error,
+    rowCount: rows.length,
+  });
 
   return (
     <Screen edges={['top', 'left', 'right']}>
@@ -199,20 +225,22 @@ export default function TransactionsTabScreen() {
         }
       />
 
-      {loading && rows.length === 0 ? (
+      {paint === 'loading' ? (
         <View style={styles.centered}>
           <LoadingSpinner />
         </View>
-      ) : error ? (
+      ) : paint === 'error' ? (
         <View style={styles.centered}>
           <LoadErrorState
             title="Could not load transactions"
-            body={error}
+            body={error ?? 'Could not load transactions.'}
             onRetry={() => void load()}
           />
         </View>
       ) : (
-        <LedgerDaySectionList
+        <>
+          {error ? <Text style={styles.error}>{error}</Text> : null}
+          <LedgerDaySectionList
           sections={sections}
           keyExtractor={(item) => item.id}
           bleedHorizontal
@@ -251,6 +279,7 @@ export default function TransactionsTabScreen() {
             />
           )}
         />
+        </>
       )}
     </Screen>
   );
@@ -262,5 +291,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: space[24],
+  },
+  error: {
+    fontFamily: fonts.medium,
+    fontSize: fontSize.sm,
+    color: colors.moneyNegative,
+    marginBottom: space[8],
   },
 });

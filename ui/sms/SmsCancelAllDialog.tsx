@@ -6,6 +6,7 @@ import {
   smsDismissedStatusWord,
 } from '@/ui/sms/smsRescanCopy';
 import { WarningDialog } from '@/ui/components/WarningDialog';
+import { type ExclusiveAction } from '@/ui/components/exclusiveActionLock';
 import { SmsRescanStatusWord } from '@/ui/sms/SmsRescanStatusWord';
 import { Text } from 'react-native';
 
@@ -14,8 +15,8 @@ type SmsCancelAllDialogProps = {
   pendingCount: number;
   scopeLabel: string;
   loading?: boolean;
-  onCancel: () => void;
-  onConfirm: () => void;
+  onCancel: ExclusiveAction;
+  onConfirm: ExclusiveAction;
 };
 
 /** Confirm before batch-dismiss SMS candidates (same WarningDialog chrome as the rest of the app). */

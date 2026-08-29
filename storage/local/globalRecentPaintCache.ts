@@ -4,7 +4,7 @@
  */
 
 import type { DateDisplayFormat } from '@/domain/dates';
-import type { AmountDisplayFormat } from '@/domain/money';
+import type { AmountDisplayFormat, LedgerPeriodTotals } from '@/domain/money';
 
 import type { GlobalRecentTransaction } from './transactions';
 import { getPaintEpoch } from './paintEpoch';
@@ -17,6 +17,8 @@ export type GlobalRecentPaintCache = {
   currencySymbol: string;
   dateDisplayFormat: DateDisplayFormat;
   amountDisplayFormat: AmountDisplayFormat;
+  /** Last-good full-day Net for dates on this page. Absent on first-ever paint. */
+  dayTotals?: Map<string, LedgerPeriodTotals>;
 };
 
 const paintByUser = new Map<string, GlobalRecentPaintCache>();

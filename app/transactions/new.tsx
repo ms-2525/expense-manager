@@ -48,6 +48,10 @@ import { SheetEnterShell } from '@/ui/navigation/SheetEnterShell';
 import { useEnterTransitionReady } from '@/ui/navigation/useEnterTransitionReady';
 import { useSms } from '@/ui/sms/SmsProvider';
 import { resolveSmsAddPaint } from '@/ui/sms/smsAddPaint';
+import {
+  holdSmsInboxAddNavigate,
+  releaseSmsInboxAddNavigate,
+} from '@/ui/sms/smsInboxAddNavigate';
 import { formatAttachedSmsBody } from '@/ui/sms/formatSmsDisplay';
 import { transactionScreenStyles as styles } from '@/ui/screens/transactionScreenStyles';
 import { colors } from '@/ui/theme/tokens';
@@ -140,7 +144,7 @@ export default function NewTransactionScreen() {
     recurringCatchUp,
     recurringTemplateId,
     recurringDate,
-    smsFingerprint,
+    smsFingerprint: smsFingerprintParam,
     smsTransfer,
   } = useLocalSearchParams<{
     accountId?: string;
@@ -151,18 +155,35 @@ export default function NewTransactionScreen() {
     recurringCatchUp?: string;
     recurringTemplateId?: string;
     recurringDate?: string;
-    smsFingerprint?: string;
+    smsFingerprint?: string | string[];
     smsTransfer?: string;
   }>();
+  const smsFingerprint = Array.isArray(smsFingerprintParam)
+    ? smsFingerprintParam[0]
+    : smsFingerprintParam;
   const { userId } = useDataMode();
-  const { getCandidate, markCandidateAdded, candidates, inboxReady } =
-    useSms();
+  const {
+    getCandidate,
+    markCandidateAdded,
+    candidates,
+    inboxReady,
+    syncing,
+    refreshCatchUp,
+  } = useSms();
   const pinnedSmsCandidateRef = useRef<SmsCandidate | null>(null);
+  const requestedSmsInboxRefreshRef = useRef(false);
 
   const isCatchUpEdit = Boolean(
     recurringCatchUp && recurringTemplateId && recurringDate,
   );
   const isSmsAdd = Boolean(smsFingerprint) && !isCatchUpEdit;
+  useEffect(() => {
+    if (!isSmsAdd) return;
+    holdSmsInboxAddNavigate();
+    return () => {
+      releaseSmsInboxAddNavigate();
+    };
+  }, [isSmsAdd]);
   // Copy and refund-link are separate entry paths; copy wins if both appear.
   const isCopy = Boolean(copyFrom) && !isCatchUpEdit && !isSmsAdd;
   const smsCandidate = useMemo(() => {
@@ -284,7 +305,15 @@ export default function NewTransactionScreen() {
     isSmsAdd,
     hasCandidate: Boolean(smsCandidate),
     inboxReady,
+    inboxRefreshing: syncing,
   });
+
+  useEffect(() => {
+    if (!isSmsAdd || smsCandidate || !inboxReady || syncing) return;
+    if (requestedSmsInboxRefreshRef.current) return;
+    requestedSmsInboxRefreshRef.current = true;
+    void refreshCatchUp();
+  }, [isSmsAdd, smsCandidate, inboxReady, syncing, refreshCatchUp]);
 
   // features/smsAutofill — discard by removing this hook + record call below.
   const { suggestion: smsAutofill, ready: smsAutofillReady } =

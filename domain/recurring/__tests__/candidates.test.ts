@@ -4,6 +4,7 @@ import {
   listAllCatchUpCandidates,
   listCatchUpCandidatesForTemplate,
   nextDueAfterResolve,
+  nextDueAfterTemplateSave,
   type RecurringTemplateSchedule,
 } from '@/domain/recurring';
 
@@ -393,5 +394,103 @@ describe('nextDueAfterResolve', () => {
         remainingScheduledDates: ['2026-02-01'],
       }),
     ).toBe('2026-03-01');
+  });
+});
+
+describe('nextDueAfterTemplateSave (❓ Q3 Option A)', () => {
+  it('later-first Accept then amount-only Save keeps the earlier unpaid date', () => {
+    const t = baseTemplate({
+      startDate: '2026-01-01',
+      nextDueDate: '2026-01-01',
+      monthDay: 1,
+      lastPostedDate: '2026-02-01',
+      postedDates: ['2026-02-01'],
+    });
+    expect(
+      nextDueAfterTemplateSave({
+        template: t,
+        previousNextDue: '2026-01-01',
+      }),
+    ).toBe('2026-01-01');
+  });
+
+  it('later-first then 1st→5th Save points at the first still-valid day (Jan 5)', () => {
+    const t = baseTemplate({
+      startDate: '2026-01-01',
+      nextDueDate: '2026-01-01',
+      monthDay: 5,
+      lastPostedDate: '2026-02-01',
+      postedDates: ['2026-02-01'],
+    });
+    expect(
+      nextDueAfterTemplateSave({
+        template: t,
+        previousNextDue: '2026-01-01',
+      }),
+    ).toBe('2026-01-05');
+  });
+
+  it('after chronological posts, amount-only Save keeps the pointer after last posted', () => {
+    const t = baseTemplate({
+      startDate: '2026-01-01',
+      nextDueDate: '2026-03-01',
+      monthDay: 1,
+      lastPostedDate: '2026-02-01',
+      postedDates: ['2026-01-01', '2026-02-01'],
+    });
+    expect(
+      nextDueAfterTemplateSave({
+        template: t,
+        previousNextDue: '2026-03-01',
+      }),
+    ).toBe('2026-03-01');
+  });
+
+  it('after chronological posts, 1st→5th Save does not resurrect Jan/Feb 5ths (future only)', () => {
+    const t = baseTemplate({
+      startDate: '2026-01-01',
+      nextDueDate: '2026-03-01',
+      monthDay: 5,
+      lastPostedDate: '2026-02-01',
+      postedDates: ['2026-01-01', '2026-02-01'],
+    });
+    expect(
+      nextDueAfterTemplateSave({
+        template: t,
+        previousNextDue: '2026-03-01',
+      }),
+    ).toBe('2026-03-05');
+  });
+
+  it('does not resurrect a skipped date already behind the pointer', () => {
+    const t = baseTemplate({
+      pattern: 'daily',
+      startDate: '2026-01-01',
+      nextDueDate: '2026-01-03',
+      skipDates: ['2026-01-02'],
+    });
+    expect(
+      nextDueAfterTemplateSave({
+        template: t,
+        previousNextDue: '2026-01-03',
+      }),
+    ).toBe('2026-01-03');
+  });
+
+  it('returns null when the next valid day would pass end_date', () => {
+    const t = baseTemplate({
+      pattern: 'daily',
+      startDate: '2026-01-01',
+      nextDueDate: '2026-01-05',
+      endDate: '2026-01-04',
+      lastPostedDate: '2026-01-04',
+      postedDates: ['2026-01-04'],
+    });
+    expect(
+      nextDueAfterTemplateSave({
+        template: t,
+        previousNextDue: '2026-01-05',
+      }),
+    ).toBeNull();
   });
 });

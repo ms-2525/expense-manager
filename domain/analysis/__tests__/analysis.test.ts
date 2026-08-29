@@ -7,9 +7,7 @@ import {
   buildCategoryMatrix,
   buildCompareRows,
   buildTrendSeries,
-  buildTopCategoryRankings,
   buildCalendarDayCells,
-  buildTopChanges,
   buildTagRankings,
   buildNameFieldRankings,
   buildCashbackReport,
@@ -28,13 +26,15 @@ import {
   analysisLineMatchesFlow,
   isAnalysisFlow,
   computeTransferTotals,
-  emptyAnalysisTotals,
   filterAnalysisLinesForCategoryPeriod,
+  filterAnalysisLinesHiddenArchived,
   lineTouchesAccount,
   sortAnalysisLinesByAmountDesc,
 } from '../lines';
 import type { AnalysisLine } from '../lines';
+import { partitionAccountsByArchived } from '@/domain/accounts';
 import { formatCompactMoneyMinor } from '@/domain/money';
+import * as analysisApi from '../index';
 
 const today = new Date();
 today.setHours(12, 0, 0, 0);
@@ -136,15 +136,6 @@ describe('computeTransferTotals', () => {
     // −10000 + (+4000) = −6000 net outflow
     expect(t.expenseMinor).toBe(-6_000);
     expect(t.expenseCount).toBe(2);
-  });
-
-  it('empty totals are all zeros', () => {
-    expect(emptyAnalysisTotals()).toEqual({
-      incomeMinor: 0, incomeCount: 0,
-      expenseMinor: 0, expenseCount: 0,
-      investmentMinor: 0, investmentCount: 0,
-      transferMinor: 0, transferCount: 0,
-    });
   });
 
   it('splits investment expense out of lifestyle expense (E1, cash-flow)', () => {
@@ -659,6 +650,24 @@ describe('hubCategoryRowsFromMatrix', () => {
     ]);
     expect(hub[0]!.subs[0]!.amountMinor).toBe(-2000);
   });
+
+  it('omits prior amount when the window has only one period', () => {
+    const window = buildCustomAnalysisWindow('2026-08-01', '2026-08-10', 'month');
+    expect(window.periods).toHaveLength(1);
+    const lines = [
+      line({
+        type: 'expense',
+        amountMinor: 2000,
+        categoryId: 'c1',
+        categoryName: 'Food',
+        transactionDate: window.periods[0]!.startIso,
+      }),
+    ];
+    const matrix = buildCategoryMatrix(lines, window, 'expense');
+    const hub = hubCategoryRowsFromMatrix(matrix);
+    expect(hub).toHaveLength(1);
+    expect(hub[0]!.priorAmountMinor).toBeNull();
+  });
 });
 
 describe('sortAnalysisLinesByAmountDesc', () => {
@@ -914,79 +923,6 @@ describe('buildCompareRows', () => {
   });
 });
 
-describe('buildTopCategoryRankings', () => {
-  it('returns top 5 by newest period amount', () => {
-    const window = buildAnalysisWindow('month');
-    const lines = [
-      line({ type: 'expense', amountMinor: 1000, categoryId: 'ca', categoryName: 'A', transactionDate: window.periods[0].startIso }),
-      line({ type: 'expense', amountMinor: 2000, categoryId: 'cb', categoryName: 'B', transactionDate: window.periods[0].startIso }),
-      line({ type: 'expense', amountMinor: 500, categoryId: 'cc', categoryName: 'C', transactionDate: window.periods[0].startIso }),
-      line({ type: 'expense', amountMinor: 300, categoryId: 'cd', categoryName: 'D', transactionDate: window.periods[0].startIso }),
-      line({ type: 'expense', amountMinor: 100, categoryId: 'ce', categoryName: 'E', transactionDate: window.periods[0].startIso }),
-      line({ type: 'expense', amountMinor: 50, categoryId: 'cf', categoryName: 'F', transactionDate: window.periods[0].startIso }),
-    ];
-    const rankings = buildTopCategoryRankings(lines, window.periods[0], 'expense');
-    expect(rankings.length).toBe(5);
-    expect(rankings[0].categoryName).toBe('B');
-    expect(rankings[4].categoryName).toBe('E');
-  });
-
-  it('investment rankings ignore lifestyle expense', () => {
-    const window = buildAnalysisWindow('month');
-    const lines = [
-      line({
-        type: 'expense',
-        amountMinor: 9000,
-        categoryId: 'food',
-        categoryName: 'Food',
-        categoryIsInvestment: false,
-        transactionDate: window.periods[0].startIso,
-      }),
-      line({
-        type: 'expense',
-        amountMinor: 3000,
-        categoryId: 'sip',
-        categoryName: 'SIP',
-        categoryIsInvestment: true,
-        transactionId: 'tx-sip',
-        transactionDate: window.periods[0].startIso,
-      }),
-    ];
-    const inv = buildTopCategoryRankings(
-      lines,
-      window.periods[0],
-      'investment',
-    );
-    expect(inv).toHaveLength(1);
-    expect(inv[0]!.categoryName).toBe('SIP');
-    expect(inv[0]!.amountMinor).toBe(-3000);
-
-    const exp = buildTopCategoryRankings(lines, window.periods[0], 'expense');
-    expect(exp.map((r) => r.categoryName)).toEqual(['Food']);
-  });
-});
-
-describe('buildTopChanges', () => {
-  it('finds categories with biggest delta vs prior', () => {
-    const window = buildAnalysisWindow('month');
-    const lines = [
-      line({ type: 'expense', amountMinor: 5000, categoryName: 'Food', transactionDate: window.periods[0].startIso }),
-      line({ type: 'expense', amountMinor: 1000, categoryName: 'Food', transactionDate: window.periods[1].startIso }),
-      line({ type: 'expense', amountMinor: 300, categoryName: 'Travel', transactionDate: window.periods[0].startIso }),
-      line({ type: 'expense', amountMinor: 300, categoryName: 'Travel', transactionDate: window.periods[1].startIso }),
-    ];
-    const changes = buildTopChanges(lines, window, 'expense');
-    expect(changes.length).toBeGreaterThanOrEqual(1);
-    const food = changes.find((c) => c.categoryName === 'Food')!;
-    // prior −1000, latest −5000 → delta −4000 (more outflow)
-    expect(food.deltaMinor).toBe(-4000);
-    const travel = changes.find((c) => c.categoryName === 'Travel');
-    if (travel) {
-      expect(travel.deltaMinor).toBe(0);
-    }
-  });
-});
-
 describe('analysisDateOnly / analysisDateInRange', () => {
   it('strips time so inclusive end-of-period compares stay correct', () => {
     expect(analysisDateOnly('2026-08-31T18:30:00')).toBe('2026-08-31');
@@ -1194,6 +1130,68 @@ describe('lineTouchesAccount', () => {
   });
 });
 
+describe('filterAnalysisLinesHiddenArchived', () => {
+  it('includes archived history by default', () => {
+    const live = line({ accountId: 'live', accountArchived: false });
+    const archived = line({
+      accountId: 'old',
+      accountArchived: true,
+      transactionId: 'tx-old',
+    });
+    expect(filterAnalysisLinesHiddenArchived([live, archived], false)).toEqual([
+      live,
+      archived,
+    ]);
+  });
+
+  it('drops archived pots and transfer counterparties together when hide is on', () => {
+    const live = line({ accountId: 'live', accountArchived: false });
+    const archived = line({
+      accountId: 'old',
+      accountArchived: true,
+      transactionId: 'tx-old',
+    });
+    const transferTouch = line({
+      type: 'transfer',
+      accountId: 'live',
+      accountArchived: false,
+      counterAccountId: 'old',
+      counterAccountArchived: true,
+      transactionId: 'tx-tr',
+    });
+    expect(
+      filterAnalysisLinesHiddenArchived(
+        [live, archived, transferTouch],
+        true,
+      ).map((l) => l.transactionId),
+    ).toEqual([live.transactionId]);
+  });
+
+  it('drops archived pots and archived lines together so cards add up', () => {
+    const accounts = [
+      { id: 'live', isArchived: false },
+      { id: 'old', isArchived: true },
+    ];
+    const lines = [
+      line({ accountId: 'live', accountArchived: false }),
+      line({
+        accountId: 'old',
+        accountArchived: true,
+        transactionId: 'tx-old',
+      }),
+    ];
+    expect(filterAnalysisLinesHiddenArchived(lines, false)).toHaveLength(2);
+    expect(accounts.map((a) => a.id)).toEqual(['live', 'old']);
+
+    const hiddenAccounts = partitionAccountsByArchived(accounts).active;
+    const hiddenLines = filterAnalysisLinesHiddenArchived(lines, true);
+    expect(hiddenAccounts.map((a) => a.id)).toEqual(['live']);
+    expect(hiddenLines.map((l) => l.transactionId)).toEqual([
+      lines[0]!.transactionId,
+    ]);
+  });
+});
+
 describe('buildTagRankings / buildNameFieldRankings', () => {
   it('ranks tags for expense flow only', () => {
     const lines = [
@@ -1307,7 +1305,7 @@ describe('buildCashbackReport', () => {
         transactionDate: day,
       }),
     ];
-    const report = buildCashbackReport(lines, window, 10);
+    const report = buildCashbackReport(lines, window);
     expect(report.rows.map((r) => r.line.transactionId)).toEqual([
       'big',
       'small',
@@ -1351,7 +1349,7 @@ describe('buildCashbackReport', () => {
         transactionDate: day,
       }),
     ];
-    const report = buildCashbackReport(lines, window, 10);
+    const report = buildCashbackReport(lines, window);
     expect(report.byRate).toHaveLength(2);
     expect(report.byRate[0]).toEqual({
       percentBp: 500,
@@ -1386,7 +1384,7 @@ describe('buildCashbackReport', () => {
         transactionDate: day,
       }),
     ];
-    const report = buildCashbackReport(lines, window, 10);
+    const report = buildCashbackReport(lines, window);
     expect(report.txnCount).toBe(1);
     expect(report.totalCashbackMinor).toBe(500);
     expect(report.byRate).toEqual([
@@ -1413,12 +1411,30 @@ describe('buildCashbackReport', () => {
         transactionDate: day,
       }),
     ];
-    const report = buildCashbackReport(lines, window, 10);
+    const report = buildCashbackReport(lines, window);
     expect(report.txnCount).toBe(2);
     expect(report.totalCashbackMinor).toBe(300);
     expect(report.byRate).toEqual([
       { percentBp: 500, cashbackMinor: 300, txnCount: 2 },
     ]);
+  });
+
+  it('keeps every cashback row (no silent 40 cap); totals stay on the full set', () => {
+    const window = buildAnalysisWindow('month', 4, 1, 0);
+    const day = window.periods[0]!.startIso;
+    const lines = Array.from({ length: 45 }, (_, i) =>
+      line({
+        transactionId: `cb-${i}`,
+        type: 'expense',
+        amountMinor: 10_000,
+        cashbackPercentBp: 100,
+        transactionDate: day,
+      }),
+    );
+    const report = buildCashbackReport(lines, window);
+    expect(report.rows).toHaveLength(45);
+    expect(report.txnCount).toBe(45);
+    expect(report.totalCashbackMinor).toBe(45 * 100);
   });
 });
 
@@ -1453,5 +1469,12 @@ describe('formatCompactMoneyMinor', () => {
     expect(formatCompactMoneyMinor(150_000, '₹')).toBe('₹1.5k');
     // 1_00_00_000 major = 1Cr → 1_00_00_000 * 100 minor
     expect(formatCompactMoneyMinor(1_00_00_000 * 100, '₹')).toBe('₹1Cr');
+  });
+});
+
+describe('unused hub ranking helpers (M5-06)', () => {
+  it('are not exported; hub uses hubCategoryRowsFromMatrix', () => {
+    expect(analysisApi).not.toHaveProperty('buildTopCategoryRankings');
+    expect(analysisApi).not.toHaveProperty('buildTopChanges');
   });
 });

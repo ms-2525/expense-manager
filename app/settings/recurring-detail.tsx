@@ -12,6 +12,7 @@ import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { Screen } from '@/ui/components/Screen';
 import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { useTransactionFormMasters } from '@/ui/hooks/useTransactionFormMasters';
+import { listRefreshPaint } from '@/ui/presentation/listRefreshPaint';
 import { RecurringTemplateForm } from '@/ui/recurring/RecurringTemplateForm';
 import { useRecurringTemplate } from '@/ui/recurring/useRecurringTemplate';
 import { transactionScreenStyles as styles } from '@/ui/screens/transactionScreenStyles';
@@ -38,7 +39,9 @@ export default function RecurringDetailScreen() {
     timeDisplayFormat,
     amountDisplayFormat,
     loading: mastersLoading,
-  } = useTransactionFormMasters();
+  } = useTransactionFormMasters({
+    includeArchivedAccounts: true,
+  });
 
   const handleEdit = useCallback(() => {
     if (!id) return;
@@ -63,7 +66,13 @@ export default function RecurringDetailScreen() {
     });
   }, [navigation, loading, mastersLoading, template, handleEdit]);
 
-  if (loading || mastersLoading) {
+  const paint = listRefreshPaint({
+    loading: (loading || mastersLoading) && !template,
+    error,
+    rowCount: template ? 1 : 0,
+  });
+
+  if (paint === 'loading') {
     return (
       <Screen contentStyle={styles.screenFlush}>
         <View style={styles.center}>
@@ -73,7 +82,7 @@ export default function RecurringDetailScreen() {
     );
   }
 
-  if (!template) {
+  if (paint === 'error' || !template) {
     return (
       <Screen contentStyle={styles.screenFlush}>
         <View style={styles.center}>

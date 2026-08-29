@@ -1,15 +1,19 @@
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+
 import {
   buildTransactionInput,
-  parseCashbackPercentToBp,
   payeeLabelForType,
   type TransactionFormValues,
 } from '../buildTransactionInput';
 
 describe('parseCashbackPercentToBp', () => {
-  it('converts percent to basis points', () => {
-    expect(parseCashbackPercentToBp('5')).toBe(500);
-    expect(parseCashbackPercentToBp('5.5')).toBe(550);
-    expect(parseCashbackPercentToBp('')).toBe(0);
+  it('is removed — cashback parse lives on parsePercentToBp in domain/money', () => {
+    const src = fs.readFileSync(
+      path.join(__dirname, '../buildTransactionInput.ts'),
+      'utf8',
+    );
+    expect(src).not.toContain('parseCashbackPercentToBp');
   });
 });
 

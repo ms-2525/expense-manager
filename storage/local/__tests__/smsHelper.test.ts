@@ -17,6 +17,7 @@ import {
   updateSmsHelperFeatureToggles,
   updateSmsSyncWatermark,
   upsertSmsFingerprintAdded,
+  upsertSmsFingerprintAddedInWrite,
   upsertSmsFingerprintCancelled,
 } from '../smsHelper';
 
@@ -121,6 +122,21 @@ describe('smsHelper store (S01)', () => {
     const added = await upsertSmsFingerprintAdded(db, USER_ID, fp, txnId);
     expect(added.state).toBe('added');
     expect(added.transactionId).toBe(txnId);
+  });
+
+  it('marks added in-write without taking the queue again', async () => {
+    const db = createSmsTestDb();
+    await ensureSmsHelperStore(db, USER_ID);
+    const row = await upsertSmsFingerprintAddedInWrite(
+      db,
+      USER_ID,
+      'fp-in-write',
+      'txn-in',
+    );
+    expect(row.state).toBe('added');
+    expect(row.transactionId).toBe('txn-in');
+    const loaded = await getSmsFingerprint(db, USER_ID, 'fp-in-write');
+    expect(loaded?.transactionId).toBe('txn-in');
   });
 
   it('clears added fingerprint on detach', async () => {

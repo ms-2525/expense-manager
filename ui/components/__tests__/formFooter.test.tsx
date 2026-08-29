@@ -105,6 +105,38 @@ describe('FormFooter', () => {
     }
   });
 
+  it('ignores a second Save tap until the first onSave promise settles', async () => {
+    let release!: () => void;
+    const onSave = jest.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+    );
+
+    let tree: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<FormFooter onSave={onSave} />);
+    });
+
+    const save = findSegmentByLabel(tree!.root, 'Save');
+    act(() => {
+      save.props.onPress();
+      save.props.onPress();
+    });
+    expect(onSave).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      release();
+      await Promise.resolve();
+    });
+
+    act(() => {
+      save.props.onPress();
+    });
+    expect(onSave).toHaveBeenCalledTimes(2);
+  });
+
   it('uses Settings chip variants and hides Delete when onDelete is omitted', () => {
     let withDelete: renderer.ReactTestRenderer;
     let withoutDelete: renderer.ReactTestRenderer;

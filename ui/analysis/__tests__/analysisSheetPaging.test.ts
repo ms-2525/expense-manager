@@ -3,6 +3,7 @@ import {
   analysisSheetCountLabel,
   analysisSheetHasMore,
   analysisSheetNextLimit,
+  analysisSheetSliceLineGroups,
   analysisSheetVisibleLimit,
 } from '../analysisSheetPaging';
 
@@ -54,5 +55,33 @@ describe('analysisSheetNextLimit', () => {
     expect(analysisSheetNextLimit(40, 87)).toBe(80);
     expect(analysisSheetNextLimit(80, 87)).toBe(87);
     expect(analysisSheetNextLimit(87, 87)).toBe(87);
+  });
+});
+
+describe('analysisSheetSliceLineGroups', () => {
+  it('keeps Paid then Cycle charges and stops at the limit', () => {
+    const groups = [
+      { key: 'paid', title: 'Paid', transactions: [1, 2] },
+      { key: 'charges', title: 'Cycle charges', transactions: [3, 4, 5, 6] },
+    ];
+    expect(analysisSheetSliceLineGroups(groups, 3)).toEqual([
+      { key: 'paid', title: 'Paid', transactions: [1, 2], totalMinor: undefined },
+      {
+        key: 'charges',
+        title: 'Cycle charges',
+        transactions: [3],
+        totalMinor: undefined,
+      },
+    ]);
+  });
+
+  it('drops later groups once the window is full', () => {
+    const groups = [
+      { key: 'paid', title: 'Paid', transactions: [1, 2] },
+      { key: 'charges', title: 'Cycle charges', transactions: [3] },
+    ];
+    expect(analysisSheetSliceLineGroups(groups, 2).map((g) => g.key)).toEqual([
+      'paid',
+    ]);
   });
 });

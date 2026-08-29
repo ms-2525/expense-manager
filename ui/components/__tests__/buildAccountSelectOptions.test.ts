@@ -1,5 +1,6 @@
 import { buildAccountSelectOptions } from '../buildAccountSelectOptions';
 import type { AccountSelectSource } from '../buildAccountSelectOptions';
+import { colors, moneyFlow } from '@/ui/theme/tokens';
 
 function account(
   over: Partial<AccountSelectSource> & Pick<AccountSelectSource, 'id' | 'name'>,
@@ -72,5 +73,22 @@ describe('buildAccountSelectOptions', () => {
       getLabel: (a) => a.name,
     });
     expect(opts).toEqual([{ value: 'HDFC', label: 'HDFC', isCreditCard: false }]);
+  });
+
+  it('greys archived pots with the ledger archived pill colours', () => {
+    const opts = buildAccountSelectOptions({
+      accounts: [
+        account({ id: 'live', name: 'HDFC', type: 'Bank' }),
+        account({ id: 'old', name: 'Old bank', type: 'Bank', isArchived: true }),
+      ],
+      groupByType: false,
+      typeOrder,
+    });
+    expect(opts[0]?.rowAccent).toBeUndefined();
+    expect(opts[1]?.rowAccent).toEqual({
+      solid: colors.textMuted,
+      soft: moneyFlow.transfer.soft,
+      border: moneyFlow.transfer.border,
+    });
   });
 });

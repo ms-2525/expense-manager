@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <title>PROTOTYPE — Cashback rates report</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    /* Tokens mirror ui/theme/tokens.ts — visual reference only */
+    :root {
+      --bg: #000814;
+      --elevated: #041028;
+      --surface: #0a1f3d;
+      --surface-alt: #081b36;
+      --surface-hi: #0f2a52;
+      --stroke: rgba(255, 255, 255, 0.07);
+      --stroke-strong: rgba(255, 255, 255, 0.12);
+      --field: rgba(255, 255, 255, 0.26);
+      --text: #f0f4fa;
+      --soft: #c5d0e0;
+      --muted: #7f8ba4;
+      --secondary: #6d82a0;
+      --primary: #1c6cff;
+      --primary-soft: rgba(28, 108, 255, 0.18);
+      --primary-border: rgba(28, 108, 255, 0.45);
+      --pos: #3dde7a;
+      --pos-soft: rgba(61, 222, 122, 0.12);
+      --pink: #ff33aa;
+      --pink-soft: rgba(255, 51, 170, 0.14);
+      --purple: #c084fc;
+      --orange: #f68002;
+      --green: #00cc4b;
+      --font: "Manrope", system-ui, sans-serif;
+      --phone-w: 360px;
+      --label-w: 132px;
+      --col-w: 108px;
+      --radius: 14px;
+      --radius-sm: 12px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font);
+      background: linear-gradient(180deg, #041028, #000814 28%, #00050d);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 20px 16px 40px;
+      -webkit-font-smoothing: antialiased;
+    }
+    .page-head { max-width: 920px; margin: 0 auto 14px; }
+    .page-head h1 { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
+    .page-head p { color: var(--muted); font-size: 13px; line-height: 1.5; margin-top: 6px; }
+    .badge {
+      display: inline-block; margin-top: 10px; padding: 4px 10px; border-radius: 999px;
+      background: var(--pink-soft); color: var(--pink); font-size: 11px; font-weight: 700;
+    }
+    .lock {
+      max-width: 920px; margin: 0 auto 14px; padding: 10px 12px;
+      border: 1px solid rgba(28, 108, 255, 0.35); border-radius: 12px;
+      background: rgba(28, 108, 255, 0.08); font-size: 12px; color: var(--soft); line-height: 1.45;
+    }
+    .lock strong { color: var(--text); }
+    .demo {
+      max-width: 920px; margin: 0 auto 16px; padding: 10px 12px;
+      border: 1px solid var(--stroke-strong); border-radius: 12px;
+      background: rgba(4, 16, 40, 0.8);
+    }
+    .demo-label {
+      font-size: 10px; font-weight: 700; color: var(--muted);
+      text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px;
+    }
+    .demo-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+    .demo-row:last-child { margin-bottom: 0; }
+    .demo-k { font-size: 12px; font-weight: 600; color: var(--soft); width: 88px; }
+    .seg {
+      display: flex; border: 1px solid var(--stroke-strong); border-radius: 10px; overflow: hidden;
+    }
+    .seg button {
+      border: 0; background: transparent; color: var(--muted);
+      font: 700 11px var(--font); padding: 6px 10px; cursor: pointer;
+    }
+    .seg button.on { background: var(--primary-soft); color: var(--primary); }
+    .stage { display: flex; justify-content: center; }
+
+    .phone {
+      width: var(--phone-w); max-width: 100%; height: 800px;
+      background: var(--bg); border: 1px solid var(--stroke-strong);
+      border-radius: 32px; overflow: hidden;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.5);
+      display: flex; flex-direction: column; position: relative;
+    }
+    .status {
+      height: 28px; background: var(--elevated);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 18px; font-size: 11px; color: var(--muted); font-weight: 600;
+    }
+    .header {
+      padding: 8px 14px 8px;
+      border-bottom: 1px solid var(--stroke);
+      background: linear-gradient(180deg, var(--elevated), transparent);
+    }
+    .eyebrow { font-size: 10px; color: var(--muted); font-weight: 600; letter-spacing: 0.03em; }
+    .title-row { display: flex; align-items: center; gap: 8px; min-height: 28px; }
+    .title { font-size: 17px; font-weight: 800; flex: 1; color: var(--pink); }
+    .title.stack { color: var(--text); }
+    .back {
+      border: 0; background: none; color: var(--primary);
+      font: 600 13px var(--font); cursor: pointer; padding: 0 4px 0 0;
+    }
+
+    .chrome {
+      padding: 8px 12px; border-bottom: 1px solid var(--stroke);
+      background: rgba(4, 16, 40, 0.94); display: flex; flex-direction: column; gap: 6px;
+    }
+    .chrome-row { display: flex; gap: 6px; align-items: center; }
+    .period-nav {
+      display: flex; align-items: center; gap: 4px; flex: 1;
+      border: 1px solid var(--stroke-strong); border-radius: 10px;
+      background: var(--surface); padding: 2px;
+    }
+    .period-nav button {
+      border: 0; background: transparent; color: var(--text);
+      width: 28px; height: 28px; border-radius: 8px; cursor: pointer; font-size: 14px;
+    }
+    .period-nav .label { flex: 1; text-align: center; font: 700 12px var(--font); }
+    .period-nav .sub {
+      display: block; font: 500 9px var(--font); color: var(--muted); margin-top: 1px;
+    }
+    .scope-chip {
+      border: 1px solid var(--primary-border); background: var(--primary-soft);
+      color: var(--primary); border-radius: 10px; padding: 7px 8px;
+      font: 700 11px var(--font); cursor: pointer; max-width: 46%;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .scroll {
+      flex: 1; overflow-y: auto; padding: 10px 12px 84px;
+      scrollbar-width: thin; scrollbar-color: var(--stroke-strong) transparent;
+    }
+
+    .sec-title { font-size: 15px; font-weight: 700; }
+    .sec-sub { font-size: 12px; color: var(--muted); margin-top: 2px; line-height: 1.35; }
+
+    .gallery { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+    .gcard {
+      display: flex; align-items: center; gap: 10px;
+      background: var(--surface); border: 1.5px solid var(--stroke-strong);
+      border-radius: var(--radius); padding: 12px 10px; cursor: pointer; text-align: left;
+      color: inherit; font: inherit; width: 100%;
+    }
+    .gcard:active { background: var(--surface-hi); }
+    .gcard.new { border-color: rgba(28, 108, 255, 0.45); box-shadow: 0 0 0 1px rgba(28, 108, 255, 0.2); }
+    .gicon {
+      width: 40px; height: 40px; border-radius: 12px;
+      background: var(--primary-soft); display: flex; align-items: center; justify-content: center;
+      font-size: 20px; flex-shrink: 0;
+    }
+    .gmeta { flex: 1; min-width: 0; }
+    .gtitle { font-size: 15px; font-weight: 700; }
+    .gdesc { font-size: 12px; color: var(--muted); margin-top: 1px; }
+    .chev { color: var(--muted); font-size: 16px; }
+
+    .chips { display: flex; gap: 6px; margin: 10px 0 8px; }
+    .chip {
+      border: 1px solid var(--primary-border); background: transparent;
+      color: var(--primary); border-radius: 999px; padding: 6px 12px;
+      font: 700 12px var(--font); cursor: pointer;
+    }
+    .chip.on { background: rgba(28, 108, 255, 0.92); color: #fff; border-color: var(--primary); }
+
+    .shell {
+      border-radius: var(--radius); border: 1.5px solid var(--stroke-strong);
+      background: var(--surface); overflow: hidden; margin-top: 8px;
+    }
+    .toolbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 8px 10px; background: var(--elevated); border-bottom: 1px solid var(--stroke-strong);
+    }
+    .toolbar-meta { font-size: 10px; font-weight: 500; color: var(--muted); }
+    .dot { width: 8px; height: 8px; border-radius: 2px; background: var(--pos); flex-shrink: 0; }
+    .toolbar-left { display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .expand-btn {
+      border: 0; background: var(--primary-soft); color: var(--primary);
+      border-radius: 12px; padding: 4px 8px; font: 700 10px var(--font); cursor: pointer;
+    }
+
+    .acct-block { margin-top: 12px; }
+    .acct-block:first-of-type { margin-top: 8px; }
+    .acct-head {
+      font-size: 12px; font-weight: 700; padding: 0 2px 6px;
+      display: flex; align-items: center; gap: 6px;
+    }
+
+    .matrix-wrap { overflow-x: auto; }
+    table.mx {
+      border-collapse: collapse; font-size: 12px; min-width: 100%;
+    }
+    table.mx th, table.mx td {
+      border-top: 1px solid var(--stroke);
+      vertical-align: middle;
+    }
+    table.mx thead th {
+      background: var(--elevated); font-size: 10px; font-weight: 700;
+      color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em;
+      padding: 8px 6px 8px; height: 50px; vertical-align: flex-end;
+    }
+    table.mx th.lbl, table.mx td.lbl {
+      position: sticky; left: 0; z-index: 2;
+      width: var(--label-w); min-width: var(--label-w); max-width: var(--label-w);
+      text-align: left; background: var(--surface);
+      border-right: 1px solid var(--stroke-strong);
+      padding: 8px 10px;
+    }
+    table.mx thead th.lbl { background: var(--elevated); z-index: 3; }
+    table.mx th.col, table.mx td.cell {
+      width: var(--col-w); min-width: var(--col-w); max-width: var(--col-w);
+      text-align: center; padding: 6px 4px;
+    }
+    table.mx tr.zebra td { background: var(--surface-alt); }
+    table.mx tr.zebra td.lbl { background: var(--surface-alt); }
+    table.mx tr.sub td { background: var(--bg); }
+    table.mx tr.sub td.lbl { background: var(--bg); }
+    .cat-name { font-weight: 700; font-size: 12px; line-height: 16px; display: flex; align-items: center; gap: 4px; }
+    .cat-meta { font-size: 10px; color: var(--muted); margin-top: 2px; }
+    .caret { color: var(--muted); margin-left: auto; font-size: 12px; }
+    .sub-name { font-weight: 600; font-size: 11px; color: var(--soft); display: flex; align-items: center; gap: 6px; }
+    .sub-bar { width: 3px; height: 18px; border-radius: 2px; background: var(--stroke-strong); flex-shrink: 0; }
+    .rates { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+    .rate {
+      border: 0; background: transparent; cursor: pointer; padding: 2px 4px; border-radius: 8px;
+      color: inherit; font: inherit; display: flex; flex-direction: row; align-items: baseline;
+      justify-content: center; gap: 4px; min-width: 72px;
+    }
+    .rate:hover, .rate:focus { background: var(--pos-soft); }
+    .rate:active { background: var(--surface-hi); }
+    .pct { font-weight: 800; font-size: 16px; color: var(--pos); line-height: 18px; }
+    .cnt { font-weight: 500; font-size: 10px; color: var(--muted); line-height: 12px; }
+    .dash { color: var(--muted); font-weight: 600; }
+
+    .empty {
+      margin-top: 24px; text-align: center; padding: 24px 16px;
+      border: 1.5px solid var(--stroke-strong); border-radius: var(--radius); background: var(--surface);
+    }
+    .empty h3 { font-size: 15px; font-weight: 700; margin: 8px 0 4px; }
+    .empty p { font-size: 12px; color: var(--muted); line-height: 1.4; }
+
+    .tabs {
+      position: absolute; left: 12px; right: 12px; bottom: 10px;
+      height: 52px; border-radius: 18px; background: #0b0d12;
+      border: 1px solid var(--stroke-strong);
+      display: flex; align-items: center; justify-content: space-around;
+      padding: 0 6px;
+    }
+    .tab { font-size: 9px; font-weight: 700; color: var(--muted); text-align: center; line-height: 1.2; }
+    .tab.on { color: var(--pink); }
+
+    .backdrop {
+      position: absolute; inset: 0; background: rgba(0, 8, 20, 0.72);
+      display: flex; align-items: flex-end; justify-content: center; z-index: 10;
+    }
+    .sheet {
+      width: 100%; background: var(--surface); border-radius: 18px 18px 0 0;
+      border: 1.5px solid var(--stroke-strong); border-bottom: 0;
+      max-height: 72%; display: flex; flex-direction: column;
+    }
+    .sheet-h { padding: 14px 14px 8px; }
+    .sheet-h h2 { font-size: 15px; font-weight: 700; }
+    .sheet-h p { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .sheet-body { padding: 0 12px 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+    .ledger {
+      background: var(--surface-alt); border: 1px solid var(--stroke-strong);
+      border-radius: 12px; padding: 10px;
+    }
+    .ledger .row1 { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 700; }
+    .ledger .row2 { font-size: 11px; color: var(--muted); margin-top: 3px; }
+    .pick {
+      display: block; width: calc(100% - 24px); margin: 0 12px 8px; text-align: left;
+      background: var(--surface-alt); border: 1px solid var(--stroke-strong);
+      border-radius: 12px; padding: 12px 10px; color: inherit; font: 700 13px var(--font); cursor: pointer;
+    }
+    .pick.on { border-color: var(--primary); background: var(--primary-soft); }
+    .sheet-foot {
+      padding: 10px 12px 16px; border-top: 1px solid var(--stroke);
+    }
+    .sheet-foot button {
+      width: 100%; border: 1px solid var(--primary-border); background: var(--surface);
+      color: var(--primary); border-radius: 12px; padding: 10px; font: 700 13px var(--font); cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="page-head">
+    <h1>Cashback rates — Analysis report</h1>
+    <p>Throwaway phone mock. Matches Analysis Categories matrix chrome (sticky names, sideways account columns, expand subcats). Not production.</p>
+    <span class="badge">PROTOTYPE · do not ship</span>
+  </div>
+  <div class="lock">
+    <strong>Locked:</strong> new tile after Cashback · rows = cat / sub (or payee) · columns = accounts with a % this period · cell = big <strong>5%</strong> then small <strong>×12</strong> on one line · extra % on the next line · tap opens the transaction sheet · no ₹
+  </div>
+  <div class="demo">
+    <div class="demo-label">Pretend Settings → Master scope (not in the phone)</div>
+    <div class="demo-row">
+      <span class="demo-k">Categories</span>
+      <div class="seg" id="seg-cat"></div>
+    </div>
+    <div class="demo-row">
+      <span class="demo-k">Payees</span>
+      <div class="seg" id="seg-payee"></div>
+    </div>
+  </div>
+  <div class="stage">
+    <div class="phone" id="phone"></div>
+  </div>
+
+<script>
+const ACCOUNTS = [
+  { id: "hdfc", name: "HDFC Millennia", short: "HDFC Millennia", icon: "💳" },
+  { id: "sbi", name: "SBI Cashback", short: "SBI Cashback", icon: "💳" },
+  { id: "axis", name: "Axis Ace", short: "Axis Ace", icon: "💳" },
+];
+const ALL_PICKER = [
+  { id: null, name: "All accounts" },
+  ...ACCOUNTS,
+  { id: "icici", name: "ICICI Savings" },
+];
+
+function rates(pairs) {
+  return pairs.map(([pct, n]) => ({ pct, n }));
+}
+
+const GLOBAL_CATS = [
+  {
+    id: "dining", icon: "🍽", name: "Dining",
+    cells: { hdfc: rates([[5, 12], [1, 3]]), sbi: rates([[1, 8]]), axis: rates([[5, 3]]) },
+    subs: [
+      { id: "swiggy", icon: "🛵", name: "Swiggy",
+        cells: { hdfc: rates([[5, 10]]), sbi: [], axis: rates([[5, 3]]) } },
+      { id: "zomato", icon: "🍴", name: "Zomato",
+        cells: { hdfc: rates([[5, 2]]), sbi: rates([[1, 8]]), axis: [] } },
+      { id: "none", icon: null, name: "No subcategory",
+        cells: { hdfc: rates([[1, 3]]), sbi: [], axis: [] } },
+    ],
+  },
+  {
+    id: "groc", icon: "🛒", name: "Groceries",
+    cells: { hdfc: rates([[1, 8]]), sbi: rates([[5, 4]]), axis: rates([[1, 2]]) },
+    subs: [
+      { id: "bb", icon: "🧺", name: "BigBasket",
+        cells: { hdfc: rates([[1, 6]]), sbi: rates([[5, 4]]), axis: rates([[1, 2]]) } },
+      { id: "none-g", icon: null, name: "No subcategory",
+        cells: { hdfc: rates([[1, 2]]), sbi: [], axis: [] } },
+    ],
+  },
+  {
+    id: "shop", icon: "🛍", name: "Shopping",
+    cells: { hdfc: rates([[5, 6]]), sbi: rates([[5, 11]]), axis: [] },
+    subs: [
+      { id: "amz", icon: "📦", name: "Amazon",
+        cells: { hdfc: rates([[5, 6]]), sbi: rates([[5, 11]]), axis: [] } },
+    ],
+  },
+];
+
+const AW_CATS = {
+  hdfc: [
+    { id: "dining", icon: "🍽", name: "Dining",
+      cells: { hdfc: rates([[5, 12], [1, 3]]) },
+      subs: [
+        { id: "swiggy", icon: "🛵", name: "Swiggy", cells: { hdfc: rates([[5, 10]]) } },
+        { id: "zomato", icon: "🍴", name: "Zomato", cells: { hdfc: rates([[5, 2]]) } },
+        { id: "none", icon: null, name: "No subcategory", cells: { hdfc: rates([[1, 3]]) } },
+      ] },
+    { id: "groc", icon: "🛒", name: "Groceries",
+      cells: { hdfc: rates([[1, 8]]) },
+      subs: [
+        { id: "bb", icon: "🧺", name: "BigBasket", cells: { hdfc: rates([[1, 6]]) } },
+        { id: "none-g", icon: null, name: "No subcategory", cells: { hdfc: rates([[1, 2]]) } },
+      ] },
+  ],
+  sbi: [
+    { id: "food", icon: "🍛", name: "Food & dining",
+      cells: { sbi: rates([[1, 8]]) },
+      subs: [
+        { id: "zomato", icon: "🍴", name: "Zomato", cells: { sbi: rates([[1, 8]]) } },
+      ] },
+    { id: "shop", icon: "🛍", name: "Online",
+      cells: { sbi: rates([[5, 11]]) },
+      subs: [
+        { id: "amz", icon: "📦", name: "Amazon", cells: { sbi: rates([[5, 11]]) } },
+      ] },
+  ],
+  axis: [
+    { id: "eat", icon: "🍽", name: "Eating out",
+      cells: { axis: rates([[5, 3]]) },
+      subs: [
+        { id: "swiggy", icon: "🛵", name: "Swiggy", cells: { axis: rates([[5, 3]]) } },
+      ] },
+  ],
+};
+
+const GLOBAL_PAYEES = [
+  { id: "amz", icon: "📦", name: "Amazon",
+    cells: { hdfc: rates([[5, 6]]), sbi: rates([[5, 11]]), axis: [] }, subs: [] },
+  { id: "swiggy", icon: "🛵", name: "Swiggy",
+    cells: { hdfc: rates([[5, 10]]), sbi: [], axis: rates([[5, 3]]) }, subs: [] },
+  { id: "zomato", icon: "🍴", name: "Zomato",
+    cells: { hdfc: rates([[5, 2]]), sbi: rates([[1, 8]]), axis: [] }, subs: [] },
+  { id: "bb", icon: "🧺", name: "BigBasket",
+    cells: { hdfc: rates([[1, 6]]), sbi: rates([[5, 4]]), axis: rates([[1, 2]]) }, subs: [] },
+  { id: "none", icon: null, name: "No payee",
+    cells: { hdfc: rates([[1, 5]]), sbi: [], axis: [] }, subs: [] },
+];
+
+const AW_PAYEES = {
+  hdfc: [
+    { id: "amz", icon: "📦", name: "Amazon", cells: { hdfc: rates([[5, 6]]) }, subs: [] },
+    { id: "swiggy", icon: "🛵", name: "Swiggy", cells: { hdfc: rates([[5, 10]]) }, subs: [] },
+    { id: "none", icon: null, name: "No payee", cells: { hdfc: rates([[1, 5]]) }, subs: [] },
+  ],
+  sbi: [
+    { id: "amz", icon: "📦", name: "Amazon", cells: { sbi: rates([[5, 11]]) }, subs: [] },
+    { id: "zomato", icon: "🍴", name: "Zomato", cells: { sbi: rates([[1, 8]]) }, subs: [] },
+  ],
+  axis: [
+    { id: "swiggy", icon: "🛵", name: "Swiggy", cells: { axis: rates([[5, 3]]) }, subs: [] },
+  ],
+};
+
+const TXNS = {
+  "dining|hdfc|5": [
+    { title: "Swiggy", sub: "Dining · 12 Aug", amt: "₹840" },
+    { title: "Swiggy", sub: "Dining · 8 Aug", amt: "₹1,120" },
+    { title: "Zomato", sub: "Dining · 3 Aug", amt: "₹560" },
+  ],
+  "dining|hdfc|1": [
+    { title: "Café (no sub)", sub: "Dining · 19 Aug", amt: "₹220" },
+    { title: "Bakery (no sub)", sub: "Dining · 11 Aug", amt: "₹90" },
+  ],
+  default: [
+    { title: "Sample spend", sub: "This period", amt: "₹499" },
+    { title: "Sample spend", sub: "This period", amt: "₹1,050" },
+  ],
+};
+
+const state = {
+  screen: "hub",
+  dim: "cats",
+  catScope: "global",
+  payeeScope: "global",
+  accountId: null,
+  expanded: new Set(),
+  overlay: null,
+};
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  }[c]));
+}
+
+function accountLabel() {
+  if (!state.accountId) return "All accounts";
+  const a = ALL_PICKER.find((x) => x.id === state.accountId);
+  return a ? a.name : "All accounts";
+}
+
+function visibleAccountIds() {
+  if (state.accountId === "icici") return [];
+  if (state.accountId) return [state.accountId];
+  return ACCOUNTS.map((a) => a.id);
+}
+
+function isAccountWise() {
+  return state.dim === "cats" ? state.catScope === "aw" : state.payeeScope === "aw";
+}
+
+function columnsFor(ids) {
+  return ACCOUNTS.filter((a) => ids.includes(a.id));
+}
+
+function rateCell(rowId, accId, list) {
+  if (!list || list.length === 0) return `<span class="dash">—</span>`;
+  return `<div class="rates">${list.map((r) => `
+    <button class="rate" data-act="cell" data-row="${esc(rowId)}" data-acc="${esc(accId)}" data-pct="${r.pct}">
+      <span class="pct">${r.pct}%</span>
+      <span class="cnt">×${r.n}</span>
+    </button>`).join("")}</div>`;
+}
+
+function catCount(row) {
+  return row.subs && row.subs.length ? row.subs.length : 0;
+}
+
+function renderRows(rows, cols, zebraBase, canExpand) {
+  let html = "";
+  rows.forEach((row, i) => {
+    const zebra = (zebraBase + i) % 2 === 1 ? " zebra" : "";
+    const open = state.expanded.has(row.id);
+    const nSub = catCount(row);
+    const caret = nSub && canExpand ? `<span class="caret">${open ? "▾" : "›"}</span>` : "";
+    const meta = nSub && canExpand
+      ? `<div class="cat-meta">${nSub} sub</div>`
+      : "";
+    html += `<tr class="${zebra}">
+      <td class="lbl" ${nSub && canExpand ? `data-act="toggle" data-id="${esc(row.id)}" style="cursor:pointer"` : ""}>
+        <div class="cat-name">${row.icon ? esc(row.icon) + " " : ""}${esc(row.name)}${caret}</div>
+        ${meta}
+      </td>
+      ${cols.map((c) => `<td class="cell">${rateCell(row.id, c.id, row.cells[c.id])}</td>`).join("")}
+    </tr>`;
+    if (open && nSub && canExpand) {
+      row.subs.forEach((sub) => {
+        html += `<tr class="sub">
+          <td class="lbl">
+            <div class="sub-name"><span class="sub-bar"></span>${sub.icon ? esc(sub.icon) + " " : ""}${esc(sub.name)}</div>
+          </td>
+          ${cols.map((c) => `<td class="cell">${rateCell(sub.id, c.id, sub.cells[c.id])}</td>`).join("")}
+        </tr>`;
+      });
+    }
+  });
+  return html;
+}
+
+function renderMatrix(rows, colIds, label) {
+  const cols = columnsFor(colIds);
+  if (!cols.length || !rows.length) {
+    return `<div class="empty">
+      <div style="font-size:28px">🎁</div>
+      <h3>No cashback rates</h3>
+      <p>No transactions with a cashback % in this window for this account. Change the period or pick another account.</p>
+    </div>`;
+  }
+  const expandable = rows.some((r) => catCount(r) > 0);
+  const allOpen = expandable && rows.filter((r) => catCount(r) > 0).every((r) => state.expanded.has(r.id));
+  return `<div class="shell">
+    <div class="toolbar">
+      <div class="toolbar-left">
+        <span class="dot"></span>
+        <span class="toolbar-meta">${rows.length} ${label}${cols.length > 1 ? " · " + cols.length + " accounts" : ""}</span>
+      </div>
+      ${expandable ? `<button class="expand-btn" data-act="expand-all">${allOpen ? "Collapse" : "Expand"}</button>` : ""}
+    </div>
+    <div class="matrix-wrap">
+      <table class="mx">
+        <thead>
+          <tr>
+            <th class="lbl">${state.dim === "cats" ? "Category" : "Payee"}</th>
+            ${cols.map((c) => `<th class="col">${esc(c.short)}</th>`).join("")}
+          </tr>
+        </thead>
+        <tbody>${renderRows(rows, cols, 0, expandable)}</tbody>
+      </table>
+    </div>
+  </div>`;
+}
+
+function stackedIds() {
+  if (state.accountId === "icici") return [];
+  if (state.accountId) return [state.accountId];
+  return ACCOUNTS.map((a) => a.id);
+}
+
+function renderReportBody() {
+  const aw = isAccountWise();
+  const ids = stackedIds();
+  if (state.accountId === "icici") {
+    return renderMatrix([], [], state.dim === "cats" ? "categories" : "payees");
+  }
+  if (!aw) {
+    const rows = state.dim === "cats" ? GLOBAL_CATS : GLOBAL_PAYEES;
+    return renderMatrix(rows, visibleAccountIds(), state.dim === "cats" ? "categories" : "payees");
+  }
+  const source = state.dim === "cats" ? AW_CATS : AW_PAYEES;
+  return ids.map((id) => {
+    const acc = ACCOUNTS.find((a) => a.id === id);
+    const rows = source[id] || [];
+    return `<div class="acct-block">
+      <div class="acct-head">${acc.icon} ${esc(acc.name)}</div>
+      ${renderMatrix(rows, [id], state.dim === "cats" ? "categories" : "payees")}
+    </div>`;
+  }).join("");
+}
+
+function overlayHtml() {
+  if (!state.overlay) return "";
+  if (state.overlay.kind === "account") {
+    return `<div class="backdrop" data-act="close">
+      <div class="sheet" onclick="event.stopPropagation()">
+        <div class="sheet-h"><h2>Account</h2><p>Filter this report</p></div>
+        ${ALL_PICKER.map((a) => `
+          <button class="pick ${a.id === state.accountId ? "on" : ""}" data-act="set-account" data-id="${a.id == null ? "" : esc(a.id)}">${esc(a.name)}</button>
+        `).join("")}
+        <div class="sheet-foot"><button data-act="close">Cancel</button></div>
+      </div>
+    </div>`;
+  }
+  const key = `${state.overlay.row}|${state.overlay.acc}|${state.overlay.pct}`;
+  const list = TXNS[key] || TXNS.default;
+  const acc = ACCOUNTS.find((a) => a.id === state.overlay.acc);
+  return `<div class="backdrop" data-act="close">
+    <div class="sheet" onclick="event.stopPropagation()">
+      <div class="sheet-h">
+        <h2>${esc(state.overlay.title)}</h2>
+        <p>${acc ? esc(acc.name) : ""} · ${state.overlay.pct}% · ${list.length} txn${list.length === 1 ? "" : "s"}</p>
+      </div>
+      <div class="sheet-body">
+        ${list.map((t) => `<div class="ledger">
+          <div class="row1"><span>${esc(t.title)}</span><span>${esc(t.amt)}</span></div>
+          <div class="row2">${esc(t.sub)} · cashback ${state.overlay.pct}%</div>
+        </div>`).join("")}
+      </div>
+      <div class="sheet-foot"><button data-act="close">Close</button></div>
+    </div>
+  </div>`;
+}
+
+function hubHtml() {
+  const tiles = [
+    { id: "trends", icon: "📈", title: "Trends", desc: "Income, expense, investment & transfer" },
+    { id: "cashback", icon: "💸", title: "Cashback", desc: "Earn from rates on spends · this window" },
+    { id: "rates", icon: "％", title: "Cashback rates", desc: "Cat × account · % and how often", neu: true },
+    { id: "compare", icon: "⇆", title: "Compare periods", desc: "Totals + categories side-by-side" },
+  ];
+  return `
+    <div class="status"><span>9:41</span><span>▮▮▮</span></div>
+    <div class="header">
+      <div class="eyebrow">Where'd my money go (WM$G)</div>
+      <div class="title-row"><div class="title">Analysis</div></div>
+    </div>
+    <div class="chrome">
+      <div class="chrome-row">
+        <div class="period-nav">
+          <button type="button">‹</button>
+          <div class="label">Aug 2026<span class="sub">1 to 31 Aug 2026</span></div>
+          <button type="button">›</button>
+        </div>
+      </div>
+      <div class="chrome-row">
+        <button class="scope-chip" type="button">All accounts</button>
+      </div>
+    </div>
+    <div class="scroll">
+      <div class="sec-title">Reports</div>
+      <div class="sec-sub">Open a focused view of your transaction data · tiles above this are unchanged</div>
+      <div class="gallery">
+        ${tiles.map((t) => `
+          <button class="gcard ${t.neu ? "new" : ""}" data-act="${t.id === "rates" ? "open" : "noop"}">
+            <div class="gicon">${t.icon}</div>
+            <div class="gmeta"><div class="gtitle">${esc(t.title)}</div><div class="gdesc">${esc(t.desc)}</div></div>
+            <span class="chev">›</span>
+          </button>`).join("")}
+      </div>
+    </div>
+    <div class="tabs">
+      <div class="tab">Home</div><div class="tab">Txns</div>
+      <div class="tab on">Analysis</div><div class="tab">Budget</div>
+      <div class="tab">Cards</div><div class="tab">Settings</div>
+    </div>`;
+}
+
+function reportHtml() {
+  const scopeNote = isAccountWise()
+    ? (state.dim === "cats" ? "Account-wise categories · one block per card" : "Account-wise payees · one block per card")
+    : "Global masters · accounts as columns";
+  return `
+    <div class="status"><span>9:41</span><span>▮▮▮</span></div>
+    <div class="header">
+      <div class="title-row">
+        <button class="back" data-act="hub">‹ Back</button>
+        <div class="title stack">Cashback rates</div>
+      </div>
+    </div>
+    <div class="chrome">
+      <div class="chrome-row">
+        <div class="period-nav">
+          <button type="button">‹</button>
+          <div class="label">Aug 2026<span class="sub">1 to 31 Aug 2026</span></div>
+          <button type="button">›</button>
+        </div>
+      </div>
+      <div class="chrome-row">
+        <button class="scope-chip" type="button" data-act="account">${esc(accountLabel())}</button>
+      </div>
+    </div>
+    <div class="scroll">
+      <div class="sec-title">${state.dim === "cats" ? "Category" : "Payees"}</div>
+      <div class="sec-sub">${scopeNote} · tap a % for transactions · no ₹ (that stays on Cashback)</div>
+      <div class="chips">
+        <button class="chip ${state.dim === "cats" ? "on" : ""}" data-act="dim" data-dim="cats">Categories</button>
+        <button class="chip ${state.dim === "payees" ? "on" : ""}" data-act="dim" data-dim="payees">Payees</button>
+      </div>
+      ${renderReportBody()}
+    </div>
+    <div class="tabs">
+      <div class="tab">Home</div><div class="tab">Txns</div>
+      <div class="tab on">Analysis</div><div class="tab">Budget</div>
+      <div class="tab">Cards</div><div class="tab">Settings</div>
+    </div>
+    ${overlayHtml()}`;
+}
+
+function rowTitle(id) {
+  const all = [...GLOBAL_CATS, ...GLOBAL_PAYEES, ...(GLOBAL_CATS.flatMap((c) => c.subs))];
+  Object.values(AW_CATS).forEach((rows) => {
+    rows.forEach((r) => { all.push(r); r.subs.forEach((s) => all.push(s)); });
+  });
+  const hit = all.find((r) => r.id === id);
+  return hit ? hit.name : id;
+}
+
+function expandableIds() {
+  const aw = isAccountWise();
+  let rows;
+  if (!aw) rows = state.dim === "cats" ? GLOBAL_CATS : GLOBAL_PAYEES;
+  else {
+    const src = state.dim === "cats" ? AW_CATS : AW_PAYEES;
+    rows = stackedIds().flatMap((id) => src[id] || []);
+  }
+  return rows.filter((r) => catCount(r) > 0).map((r) => r.id);
+}
+
+function render() {
+  document.getElementById("phone").innerHTML = state.screen === "hub" ? hubHtml() : reportHtml();
+  document.getElementById("seg-cat").innerHTML = `
+    <button class="${state.catScope === "global" ? "on" : ""}" data-act="scope" data-which="cat" data-val="global">Global</button>
+    <button class="${state.catScope === "aw" ? "on" : ""}" data-act="scope" data-which="cat" data-val="aw">Account-wise</button>`;
+  document.getElementById("seg-payee").innerHTML = `
+    <button class="${state.payeeScope === "global" ? "on" : ""}" data-act="scope" data-which="payee" data-val="global">Global</button>
+    <button class="${state.payeeScope === "aw" ? "on" : ""}" data-act="scope" data-which="payee" data-val="aw">Account-wise</button>`;
+}
+
+document.body.addEventListener("click", (e) => {
+  const el = e.target.closest("[data-act]");
+  if (!el) return;
+  const act = el.getAttribute("data-act");
+  if (act === "open") { state.screen = "report"; state.expanded = new Set(); }
+  if (act === "hub") { state.screen = "hub"; state.overlay = null; }
+  if (act === "noop") return;
+  if (act === "dim") { state.dim = el.getAttribute("data-dim"); state.expanded = new Set(); }
+  if (act === "scope") {
+    const which = el.getAttribute("data-which");
+    const val = el.getAttribute("data-val");
+    if (which === "cat") state.catScope = val;
+    else state.payeeScope = val;
+    state.expanded = new Set();
+  }
+  if (act === "account") state.overlay = { kind: "account" };
+  if (act === "set-account") {
+    const id = el.getAttribute("data-id");
+    state.accountId = id === "" ? null : id;
+    state.overlay = null;
+    state.expanded = new Set();
+  }
+  if (act === "close") state.overlay = null;
+  if (act === "toggle") {
+    const id = el.getAttribute("data-id");
+    if (state.expanded.has(id)) state.expanded.delete(id);
+    else state.expanded.add(id);
+  }
+  if (act === "expand-all") {
+    const ids = expandableIds();
+    const allOn = ids.every((id) => state.expanded.has(id));
+    state.expanded = allOn ? new Set() : new Set(ids);
+  }
+  if (act === "cell") {
+    const row = el.getAttribute("data-row");
+    const acc = el.getAttribute("data-acc");
+    const pct = el.getAttribute("data-pct");
+    state.overlay = { kind: "txns", row, acc, pct, title: rowTitle(row) };
+  }
+  render();
+});
+
+render();
+</script>
+</body>
+</html>

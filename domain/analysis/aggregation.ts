@@ -189,8 +189,8 @@ export type HubCategoryRow = {
   categoryIcon: string | null;
   /** Newest period amount. */
   amountMinor: number;
-  /** Prior period amount (0 when window has only one period). */
-  priorAmountMinor: number;
+  /** Prior period amount; `null` when the window has fewer than 2 periods. */
+  priorAmountMinor: number | null;
   subs: HubSubCategoryRow[];
 };
 
@@ -220,7 +220,8 @@ export function hubCategoryRowsFromMatrix(
       categoryName: cat.categoryName,
       categoryIcon: cat.categoryIcon,
       amountMinor,
-      priorAmountMinor: cat.amounts[1] ?? 0,
+      priorAmountMinor:
+        cat.amounts.length > 1 ? (cat.amounts[1] ?? 0) : null,
       subs,
     });
   }
@@ -482,102 +483,6 @@ export function buildCalendarDayCells(
   return cells;
 }
 
-// ── Top Category Rankings ────────────────────────────────────────────────
-
-export type CategoryRankEntry = {
-  categoryId: string;
-  categoryName: string;
-  categoryIcon: string | null;
-  amountMinor: number;
-};
-
-/**
- * Top 5 category spend/income for the newest period.
- */
-export function buildTopCategoryRankings(
-  lines: readonly AnalysisLine[],
-  newestPeriod: AnalysisPeriod,
-  flow: AnalysisFlow,
-): CategoryRankEntry[] {
-  const relevant = linesForCategoryFlow(lines, flow).filter((l) =>
-    inPeriod(l.transactionDate, newestPeriod),
-  );
-  const catMap = new Map<string, CategoryRankEntry>();
-
-  for (const line of relevant) {
-    const key = line.categoryId ?? '__others__';
-    const cf = analysisLineAggregateCashflowMinor(line);
-    const entry = catMap.get(key);
-    if (entry) {
-      entry.amountMinor += cf;
-    } else {
-      catMap.set(key, {
-        categoryId: key,
-        categoryName: line.categoryName ?? 'Others',
-        categoryIcon: line.categoryIcon,
-        amountMinor: cf,
-      });
-    }
-  }
-
-  return Array.from(catMap.values())
-    .filter((e) => e.amountMinor !== 0)
-    .sort((a, b) => Math.abs(b.amountMinor) - Math.abs(a.amountMinor))
-    .slice(0, 5);
-}
-
-// ── Top Changes vs Prior Period ──────────────────────────────────────────
-
-/**
- * Top 5 categories by absolute change (newest vs prior period).
- */
-export function buildTopChanges(
-  lines: readonly AnalysisLine[],
-  window: AnalysisWindow,
-  flow: AnalysisFlow,
-): (CategoryRankEntry & { priorAmountMinor: number; deltaMinor: number })[] {
-  const latest = window.periods[0];
-  const prior = window.periods[1];
-  if (!latest || !prior) return [];
-
-  const latestMap = new Map<string, number>();
-  const priorMap = new Map<string, number>();
-  const nameMap = new Map<string, { name: string; icon: string | null; id: string }>();
-
-  for (const line of linesForCategoryFlow(lines, flow)) {
-    const key = line.categoryId ?? '__others__';
-    if (!nameMap.has(key)) {
-      nameMap.set(key, { name: line.categoryName ?? 'Others', icon: line.categoryIcon, id: key });
-    }
-    const cf = analysisLineAggregateCashflowMinor(line);
-    if (inPeriod(line.transactionDate, latest)) {
-      latestMap.set(key, (latestMap.get(key) ?? 0) + cf);
-    }
-    if (inPeriod(line.transactionDate, prior)) {
-      priorMap.set(key, (priorMap.get(key) ?? 0) + cf);
-    }
-  }
-
-  const changes: (CategoryRankEntry & { priorAmountMinor: number; deltaMinor: number })[] = [];
-  for (const [key, info] of nameMap) {
-    const current = latestMap.get(key) ?? 0;
-    const previous = priorMap.get(key) ?? 0;
-    const delta = current - previous;
-    changes.push({
-      categoryId: info.id,
-      categoryName: info.name,
-      categoryIcon: info.icon,
-      amountMinor: current,
-      priorAmountMinor: previous,
-      deltaMinor: delta,
-    });
-  }
-
-  return changes
-    .sort((a, b) => Math.abs(b.deltaMinor) - Math.abs(a.deltaMinor))
-    .slice(0, 5);
-}
-
 // ── Field rankings (tags / payees / payment modes) ────────────────────────
 
 export type FieldRankEntry = {
@@ -733,7 +638,7 @@ export type CashbackReport = {
    * Largest earn first; ties prefer higher %.
    */
   byRate: CashbackByRateRow[];
-  /** Largest cashback first (capped). */
+  /** Largest cashback first (full set — UI pages with Load next). */
   rows: CashbackReportRow[];
 };
 
@@ -748,7 +653,6 @@ export type CashbackReport = {
 export function buildCashbackReport(
   lines: readonly AnalysisLine[],
   window: AnalysisWindow,
-  limit = 40,
 ): CashbackReport {
   const inWin = linesInAnalysisWindow(lines, window);
   const rows: CashbackReportRow[] = [];
@@ -805,7 +709,7 @@ export function buildCashbackReport(
     totalCashbackMinor,
     txnCount,
     byRate,
-    rows: rows.slice(0, Math.max(0, limit)),
+    rows,
   };
 }
 

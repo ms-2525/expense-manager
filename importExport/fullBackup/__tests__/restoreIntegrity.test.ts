@@ -1,4 +1,5 @@
 import {
+  assertForeignKeyCheckResult,
   findBackupIntegrityProblem,
   RESTORE_MISSING_PROFILE_MESSAGE,
   RESTORE_ORPHAN_MESSAGE,
@@ -139,5 +140,22 @@ describe('findBackupIntegrityProblem', () => {
       ],
     };
     expect(findBackupIntegrityProblem(tables)).toBe(RESTORE_ORPHAN_MESSAGE);
+  });
+});
+
+describe('assertForeignKeyCheckResult', () => {
+  it('fails closed when PRAGMA throws, same as finding orphan rows', () => {
+    expect(() =>
+      assertForeignKeyCheckResult({ threw: true }),
+    ).toThrow(RESTORE_ORPHAN_MESSAGE);
+    expect(() =>
+      assertForeignKeyCheckResult({ threw: false, rows: [{ table: 'x' }] }),
+    ).toThrow(RESTORE_ORPHAN_MESSAGE);
+  });
+
+  it('does not throw when the check returns no rows', () => {
+    expect(() =>
+      assertForeignKeyCheckResult({ threw: false, rows: [] }),
+    ).not.toThrow();
   });
 });

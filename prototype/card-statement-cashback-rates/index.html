@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PROTOTYPE — Statement cashback rates</title>
+  <!--
+    Three variants of a cycle-scoped Cashback rates doorway on the CC statement.
+    Search is gone. A overlay / B full-screen / C inline fold.
+    THROWAWAY — do not ship. Tokens from ui/theme/tokens.ts.
+  -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #000814;
+      --elev: #041028;
+      --surface: #0a1f3d;
+      --surface-alt: #081b36;
+      --hi: #0f2a52;
+      --stroke: rgba(255,255,255,0.07);
+      --stroke-strong: rgba(255,255,255,0.12);
+      --field: rgba(255,255,255,0.26);
+      --text: #f0f4fa;
+      --soft: #c5d0e0;
+      --muted: #7f8ba4;
+      --primary: #1c6cff;
+      --primary-soft: rgba(28,108,255,0.18);
+      --pos: #3dde7a;
+      --neg: #ff7a8a;
+      --pink: #ff7a8a;
+      --xfer: #7f8ba4;
+      --orange: #f68002;
+      --font: "Manrope", system-ui, sans-serif;
+      --phone-w: 360px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font);
+      background: linear-gradient(180deg, #041028 0%, #000814 40%, #00050d 100%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 18px 14px 120px;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 420px; margin: 0 auto; }
+    .banner {
+      padding: 12px 14px; border-radius: 12px; margin-bottom: 12px;
+      border: 1px solid rgba(246,128,2,0.45);
+      background: linear-gradient(90deg, #1a1408, #120c04);
+      color: #ffd8a8; font-size: 13px; line-height: 1.5;
+    }
+    .banner strong { color: #fff4e0; }
+    h1 { font-size: 22px; font-weight: 800; letter-spacing: -0.03em; }
+    .sub { color: var(--muted); font-size: 13px; line-height: 1.5; margin: 6px 0 14px; }
+    .lock {
+      padding: 10px 12px; margin-bottom: 14px; border-radius: 12px;
+      border: 1px solid rgba(28,108,255,0.35); background: rgba(28,108,255,0.08);
+      font-size: 12px; color: var(--soft); line-height: 1.45;
+    }
+    .lock strong { color: var(--text); }
+    .state {
+      margin: 12px 0 0; padding: 8px 10px; border-radius: 10px;
+      border: 1px dashed var(--stroke-strong); color: var(--muted); font-size: 11px;
+      font-variant-numeric: tabular-nums;
+    }
+    .state b { color: var(--soft); }
+
+    .phone {
+      background: #061428; border: 1px solid var(--stroke-strong);
+      border-radius: 28px; overflow: hidden;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.45);
+      height: 780px; display: flex; flex-direction: column; position: relative;
+    }
+    .status {
+      height: 26px; padding: 0 18px; display: flex; align-items: center;
+      justify-content: space-between; font-size: 11px; color: var(--muted); font-weight: 600;
+      background: var(--elev);
+    }
+    .hdr {
+      display: flex; align-items: center; gap: 8px;
+      padding: 8px 12px; border-bottom: 1px solid var(--stroke);
+      background: linear-gradient(180deg, var(--elev), transparent);
+    }
+    .ring {
+      width: 36px; height: 36px; border-radius: 18px; flex-shrink: 0;
+      border: 1px solid var(--muted); background: var(--surface);
+      color: var(--text); display: grid; place-items: center;
+      font-size: 16px; cursor: pointer;
+    }
+    .ring:disabled { opacity: 0.35; cursor: default; }
+    .hdr-title {
+      flex: 1; min-width: 0; text-align: center;
+      font-size: 15px; font-weight: 700; letter-spacing: -0.02em;
+    }
+    .rates-chip {
+      flex-shrink: 0; border: 1.5px solid rgba(61,222,122,0.55);
+      background: rgba(61,222,122,0.12); color: var(--pos);
+      font: 800 11px var(--font); padding: 7px 10px; border-radius: 999px; cursor: pointer;
+    }
+    .rates-chip.on { background: var(--pos); color: #041028; }
+
+    .scroll { flex: 1; overflow: auto; padding: 10px 12px 18px; }
+    .group-head {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; margin: 10px 2px 8px;
+    }
+    .group-head:first-child { margin-top: 2px; }
+    .g-title { font-size: 13px; font-weight: 700; color: var(--soft); }
+    .pill {
+      font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 999px;
+    }
+    .pill.pos { background: rgba(61,222,122,0.16); color: var(--pos); }
+    .pill.neg { background: rgba(255,122,138,0.16); color: var(--neg); }
+    .day {
+      display: flex; justify-content: space-between; align-items: baseline;
+      margin: 12px 2px 6px; font-size: 12px; color: var(--muted); font-weight: 600;
+    }
+    .day .net { font-size: 11px; font-weight: 800; }
+    .txn {
+      border: 1px solid var(--stroke-strong); border-radius: 14px;
+      background: var(--surface); padding: 10px 12px 10px 14px;
+      margin-bottom: 8px; position: relative; overflow: hidden;
+    }
+    .txn::before {
+      content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px;
+    }
+    .txn.exp::before { background: var(--pink); }
+    .txn.xfer::before { background: #4d8dff; }
+    .k { font-size: 10px; font-weight: 800; letter-spacing: 0.06em; color: var(--muted); }
+    .row1 { display: flex; justify-content: space-between; gap: 8px; margin-top: 2px; }
+    .cat { font-size: 13px; font-weight: 700; }
+    .amt { font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .amt.pos { color: var(--pos); }
+    .amt.neg { color: var(--neg); }
+    .tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+    .tag {
+      font-size: 10px; font-weight: 700; color: var(--soft);
+      border: 1px solid var(--stroke-strong); border-radius: 999px; padding: 2px 7px;
+    }
+    .note { font-size: 12px; color: var(--muted); margin-top: 4px; }
+    .bal { font-size: 10px; color: var(--muted); text-align: right; }
+    .divider {
+      display: flex; align-items: center; justify-content: space-between;
+      margin: 16px 2px 4px; padding-top: 10px;
+      border-top: 1px dashed var(--stroke-strong);
+    }
+
+    /* Report */
+    .rpt-sub { font-size: 11px; color: var(--muted); line-height: 1.4; margin: 0 2px 10px; }
+    .chips { display: flex; gap: 8px; margin-bottom: 10px; }
+    .chip {
+      border-radius: 999px; padding: 6px 12px; font: 800 12px var(--font); cursor: pointer;
+      border: 1.5px solid transparent;
+    }
+    .chip.cats { background: var(--primary); color: #fff; }
+    .chip.pay { background: transparent; color: var(--orange); border-color: rgba(246,128,2,0.55); }
+    .chip.pay.on { background: rgba(246,128,2,0.18); }
+    .chip.cats.off { background: transparent; color: var(--primary); border-color: rgba(28,108,255,0.45); }
+    .shell {
+      border: 1.5px solid var(--stroke-strong); border-radius: 12px;
+      overflow: hidden; background: var(--surface);
+    }
+    .tool {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 8px 10px; background: var(--elev); border-bottom: 1px solid var(--stroke-strong);
+      font-size: 11px; color: var(--muted); font-weight: 600;
+    }
+    .expand {
+      font: 800 11px var(--font); color: var(--primary);
+      background: var(--primary-soft); border: 0; border-radius: 8px; padding: 4px 8px; cursor: pointer;
+    }
+    .mx { width: 100%; border-collapse: collapse; }
+    .mx th, .mx td { border-top: 1px solid var(--stroke); vertical-align: middle; }
+    .mx th {
+      background: var(--elev); font-size: 10px; letter-spacing: 0.04em;
+      text-transform: uppercase; color: var(--muted); font-weight: 800;
+      padding: 10px 8px; text-align: center;
+    }
+    .mx th:first-child { text-align: center; width: 46%; }
+    .mx td { padding: 8px; }
+    .mx td.lab { background: var(--surface); }
+    .name { font-size: 13px; font-weight: 800; }
+    .meta { font-size: 10px; color: var(--muted); margin-top: 2px; }
+    .sub-row td.lab { background: var(--bg); padding-left: 12px; }
+    .accent {
+      display: inline-block; width: 3px; height: 14px; border-radius: 2px;
+      background: var(--stroke-strong); margin-right: 6px; vertical-align: middle;
+    }
+    .cell { text-align: center; }
+    .pct { font-size: 16px; font-weight: 800; color: var(--pos); }
+    .x { font-size: 11px; font-weight: 500; color: var(--muted); margin-left: 3px; }
+    .dash { color: var(--muted); }
+
+    /* A overlay */
+    .scrim {
+      position: absolute; inset: 26px 0 0; background: rgba(0,8,20,0.62);
+      display: none; z-index: 4;
+    }
+    .scrim.on { display: block; }
+    .sheet {
+      position: absolute; left: 10px; right: 10px; bottom: 10px; top: 86px;
+      background: var(--bg); border: 1.5px solid var(--stroke-strong);
+      border-radius: 16px; z-index: 5; display: none; flex-direction: column;
+      overflow: hidden;
+    }
+    .sheet.on { display: flex; }
+    .sheet-h {
+      display: flex; align-items: center; gap: 8px;
+      padding: 10px 12px; border-bottom: 1px solid var(--stroke);
+    }
+    .sheet-h h3 { flex: 1; font-size: 16px; font-weight: 800; }
+    .sheet-body { flex: 1; overflow: auto; padding: 10px 12px 14px; }
+
+    /* B full screen report */
+    .full { display: none; flex: 1; flex-direction: column; min-height: 0; }
+    .full.on { display: flex; }
+    .full .scroll { flex: 1; }
+
+    .switcher {
+      position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%);
+      display: flex; align-items: center; gap: 8px;
+      background: #f0f4fa; color: #041028; border-radius: 999px;
+      padding: 8px 10px; z-index: 20;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.45);
+      font: 800 12px var(--font);
+    }
+    .switcher button {
+      width: 32px; height: 32px; border-radius: 16px; border: 0;
+      background: #041028; color: #fff; font-size: 16px; cursor: pointer;
+    }
+    .switcher .lab { min-width: 168px; text-align: center; }
+    .switcher .k { color: #1c6cff; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="banner"><strong>PROTOTYPE — throwaway.</strong> Not the app. Flip A / B / C at the bottom. Search is gone on this statement.</div>
+    <h1>Statement → Cashback rates</h1>
+    <p class="sub">Same report as Analysis, locked to <em>this card</em> and <em>this cycle</em>. Pick how it opens.</p>
+    <div class="lock">
+      <strong>A</strong> gift ring → overlay on the statement ·
+      <strong>B</strong> gift ring → full-screen report ·
+      <strong>C</strong> Rates pill → fold on the same page
+    </div>
+
+    <div class="phone" id="phone"></div>
+    <p class="state" id="state"></p>
+  </div>
+
+  <div class="switcher">
+    <button type="button" id="prev" aria-label="Previous variant">←</button>
+    <div class="lab" id="switchLab"></div>
+    <button type="button" id="next" aria-label="Next variant">→</button>
+  </div>
+
+  <script>
+    const NAMES = {
+      A: "A — Overlay sheet",
+      B: "B — Full-screen push",
+      C: "C — Inline fold",
+    };
+    const KEYS = ["A", "B", "C"];
+    const state = {
+      variant: "A",
+      overlay: false,
+      pushed: false,
+      fold: false,
+      dim: "cats",
+      foodOpen: true,
+    };
+
+    function paramVariant() {
+      const q = new URLSearchParams(location.search).get("variant");
+      return KEYS.includes(q) ? q : "A";
+    }
+
+    function setVariant(v) {
+      state.variant = v;
+      state.overlay = false;
+      state.pushed = false;
+      state.fold = false;
+      const u = new URL(location.href);
+      u.searchParams.set("variant", v);
+      history.replaceState(null, "", u);
+      render();
+    }
+
+    function cycle(dir) {
+      const i = KEYS.indexOf(state.variant);
+      setVariant(KEYS[(i + dir + KEYS.length) % KEYS.length]);
+    }
+
+    function headerRight() {
+      if (state.variant === "C") {
+        const on = state.fold ? " on" : "";
+        return `<button class="rates-chip${on}" type="button" data-act="toggle-c">Rates</button>`;
+      }
+      if (state.variant === "B" && state.pushed) {
+        return `<span class="ring" style="opacity:0"></span>`;
+      }
+      return `<button class="ring" type="button" data-act="open-report" title="Cashback rates for this cycle">%</button>`;
+    }
+
+    function hdr(title, { backAct, hideRight } = {}) {
+      const right = hideRight ? `<span class="ring" style="opacity:0"></span>` : headerRight();
+      return `
+        <div class="hdr">
+          <button class="ring" type="button" data-act="${backAct || "noop"}">‹</button>
+          <div class="hdr-title">${title}</div>
+          ${right}
+        </div>`;
+    }
+
+    function reportBody() {
+      const catsOn = state.dim === "cats";
+      const food = state.foodOpen;
+      return `
+        <p class="rpt-sub">CC_AXIS ACE · 16 Jul to 15 Aug · this cycle only · tap a % for transactions</p>
+        <div class="chips">
+          <button class="chip cats${catsOn ? "" : " off"}" type="button" data-act="dim-cats">Categories</button>
+          <button class="chip pay${catsOn ? "" : " on"}" type="button" data-act="dim-pay">Payees</button>
+        </div>
+        <div class="shell">
+          <div class="tool">
+            <span>${catsOn ? "3 categories · 1 account" : "4 payees · 1 account"}</span>
+            ${catsOn ? `<button class="expand" type="button" data-act="toggle-food">${food ? "Collapse" : "Expand"}</button>` : ""}
+          </div>
+          <table class="mx">
+            <thead>
+              <tr><th>${catsOn ? "Category" : "Payee"}</th><th>CC_AXIS ACE</th></tr>
+            </thead>
+            <tbody>
+              ${catsOn ? catRows(food) : payeeRows()}
+            </tbody>
+          </table>
+        </div>`;
+    }
+
+    function catRows(food) {
+      return `
+        <tr>
+          <td class="lab">
+            <div class="name">🍔 Food</div>
+            <div class="meta">4 of 12 · 2 sub</div>
+          </td>
+          <td class="cell"><span class="pct">4%</span><span class="x">×3</span><br><span class="pct">1.5%</span><span class="x">×1</span></td>
+        </tr>
+        ${food ? `
+        <tr class="sub-row">
+          <td class="lab"><span class="accent"></span><div class="name" style="display:inline;font-weight:600;font-size:12px">🍽 Me</div><div class="meta">3 of 8</div></td>
+          <td class="cell"><span class="pct">4%</span><span class="x">×3</span></td>
+        </tr>
+        <tr class="sub-row">
+          <td class="lab"><span class="accent"></span><div class="name" style="display:inline;font-weight:600;font-size:12px">👨‍👩‍👦 Me+Family</div><div class="meta">1 of 4</div></td>
+          <td class="cell"><span class="pct">1.5%</span><span class="x">×1</span></td>
+        </tr>` : ""}
+        <tr>
+          <td class="lab"><div class="name">🛒 Shopping</div><div class="meta">2 of 6 · 1 sub</div></td>
+          <td class="cell"><span class="pct">5%</span><span class="x">×2</span></td>
+        </tr>
+        <tr>
+          <td class="lab"><div class="name">🚖 Transportation</div><div class="meta">0 of 3</div></td>
+          <td class="cell"><span class="dash">—</span></td>
+        </tr>`;
+    }
+
+    function payeeRows() {
+      return `
+        <tr><td class="lab"><div class="name">Zomato</div><div class="meta">3 of 5</div></td><td class="cell"><span class="pct">4%</span><span class="x">×3</span></td></tr>
+        <tr><td class="lab"><div class="name">Amazon</div><div class="meta">2 of 4</div></td><td class="cell"><span class="pct">5%</span><span class="x">×2</span></td></tr>
+        <tr><td class="lab"><div class="name">Zepto</div><div class="meta">1 of 2</div></td><td class="cell"><span class="pct">1.5%</span><span class="x">×1</span></td></tr>
+        <tr><td class="lab"><div class="name">No payee</div><div class="meta">0 of 1</div></td><td class="cell"><span class="dash">—</span></td></tr>`;
+    }
+
+    function txnList() {
+      return `
+        <div class="group-head"><span class="g-title">Paid</span><span class="pill pos">+₹15,071.00</span></div>
+        <div class="day"><span>18-Aug-2026 · Tue</span><span class="net pos" style="color:var(--pos)">Net +₹71.00 (1)</span></div>
+        <div class="txn exp">
+          <div class="k">EXPENSE</div>
+          <div class="row1"><span class="cat">✈ Holiday : 🧳 Friends</span><span class="amt pos">+₹71.00</span></div>
+          <div class="tags"><span class="tag">Zepto</span><span class="tag">Card</span></div>
+          <div class="note">Munnar trip - groceries</div>
+          <div class="bal">(−₹4,744.32)</div>
+        </div>
+        <div class="day"><span>16-Aug-2026 · Sun</span><span class="net" style="color:var(--pos)">Net +₹15,000.00 (1)</span></div>
+        <div class="txn xfer">
+          <div class="k">TRANSFER</div>
+          <div class="row1"><span class="cat">From 🏦 AXIS BANK</span><span class="amt pos">+₹15,000.00</span></div>
+          <div class="tags"><span class="tag">UPI - CRED</span></div>
+          <div class="bal">(−₹4,665.32)</div>
+        </div>
+        <div class="divider">
+          <span class="g-title">Cycle charges</span>
+          <span class="pill neg">−₹19,665.32</span>
+        </div>
+        <div class="day"><span>14-Aug-2026 · Fri</span><span class="net" style="color:var(--neg)">Net −₹3,600.90 (1)</span></div>
+        <div class="txn exp">
+          <div class="k">EXPENSE</div>
+          <div class="row1"><span class="cat">Mobile/Internet : 📱 Mummy</span><span class="amt neg">−₹3,600.90</span></div>
+          <div class="tags"><span class="tag">UPI - Google Pay</span></div>
+        </div>
+        <div class="day"><span>13-Aug-2026 · Thu</span><span class="net" style="color:var(--neg)">Net −₹180.93 (1)</span></div>
+        <div class="txn exp">
+          <div class="k">EXPENSE</div>
+          <div class="row1"><span class="cat">Food : 🍽 Me</span><span class="amt neg">−₹180.93</span></div>
+          <div class="tags"><span class="tag">Zomato</span><span class="tag">Card</span></div>
+        </div>`;
+    }
+
+    function render() {
+      document.getElementById("switchLab").innerHTML =
+        `<span class="k">${state.variant}</span> — ${NAMES[state.variant].slice(4)}`;
+
+      let body = "";
+      if (state.variant === "B" && state.pushed) {
+        body = `
+          ${hdr("Cashback rates", { backAct: "close-push", hideRight: true })}
+          <div class="scroll">${reportBody()}</div>`;
+      } else {
+        const fold = state.variant === "C" && state.fold
+          ? `<div style="margin-bottom:12px">${reportBody()}</div>`
+          : "";
+        body = `
+          ${hdr("16-Jul-2026 to 15-Aug-2026", { backAct: "noop" })}
+          <div class="scroll">${fold}${txnList()}</div>
+          <div class="scrim${state.overlay ? " on" : ""}" data-act="close-overlay"></div>
+          <div class="sheet${state.overlay ? " on" : ""}">
+            <div class="sheet-h">
+              <h3>Cashback rates</h3>
+              <button class="ring" type="button" data-act="close-overlay">✕</button>
+            </div>
+            <div class="sheet-body">${reportBody()}</div>
+          </div>`;
+      }
+
+      document.getElementById("phone").innerHTML = `
+        <div class="status"><span>9:41</span><span>●●●</span></div>
+        ${body}`;
+
+      document.getElementById("state").innerHTML =
+        `State · variant <b>${state.variant}</b> · overlay <b>${state.overlay}</b> · pushed <b>${state.pushed}</b> · fold <b>${state.fold}</b> · dim <b>${state.dim}</b> · foodOpen <b>${state.foodOpen}</b> · search <b>removed</b>`;
+    }
+
+    document.getElementById("phone").addEventListener("click", (e) => {
+      const act = e.target.closest("[data-act]")?.dataset.act;
+      if (!act || act === "noop") return;
+      if (act === "open-report") {
+        if (state.variant === "A") state.overlay = true;
+        if (state.variant === "B") state.pushed = true;
+      }
+      if (act === "close-overlay") state.overlay = false;
+      if (act === "close-push") state.pushed = false;
+      if (act === "toggle-c") state.fold = !state.fold;
+      if (act === "dim-cats") state.dim = "cats";
+      if (act === "dim-pay") state.dim = "pay";
+      if (act === "toggle-food") state.foodOpen = !state.foodOpen;
+      render();
+    });
+
+    document.getElementById("prev").onclick = () => cycle(-1);
+    document.getElementById("next").onclick = () => cycle(1);
+    document.addEventListener("keydown", (e) => {
+      const t = e.target;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+      if (e.key === "ArrowLeft") cycle(-1);
+      if (e.key === "ArrowRight") cycle(1);
+    });
+
+    state.variant = paramVariant();
+    render();
+  </script>
+</body>
+</html>

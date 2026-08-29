@@ -43,7 +43,18 @@ describe('fullBackupCreatePaint', () => {
       }),
     ).toBe('ready');
   });
+
+  it('keeps the summary when a refresh fails but counts are already painted', () => {
+    expect(
+      fullBackupCreatePaint({
+        loading: false,
+        error: 'timeout',
+        hasCounts: true,
+      }),
+    ).toBe('ready');
+  });
 });
+
 
 describe('fullBackupCreateLoadErrorMessage', () => {
   it('uses the Error message, else a retryable fallback', () => {

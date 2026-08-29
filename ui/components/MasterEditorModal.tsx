@@ -14,6 +14,11 @@ import { type ReactNode, useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/ui/components/Button';
+import {
+  createExclusiveActionLock,
+  pressExclusive,
+  type ExclusiveAction,
+} from '@/ui/components/exclusiveActionLock';
 import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
 import { EmojiIconField } from '@/ui/components/EmojiIconField';
 import { TextField } from '@/ui/components/TextField';
@@ -61,9 +66,9 @@ export type MasterEditorModalProps = {
    */
   busyAction?: 'save' | 'delete';
   showDelete?: boolean;
-  onCancel: () => void;
-  onSave: () => void;
-  onDelete?: () => void;
+  onCancel: ExclusiveAction;
+  onSave: ExclusiveAction;
+  onDelete?: ExclusiveAction;
 };
 
 type TextFieldKeyboardType =
@@ -120,6 +125,7 @@ export function MasterEditorModal({
 }: MasterEditorModalProps) {
   const baselineRef = useRef<EditorSnapshot | null>(null);
   const wasVisibleRef = useRef(false);
+  const actionLockRef = useRef(createExclusiveActionLock());
   const saveLoading = busy && busyAction === 'save';
   const deleteLoading = busy && busyAction === 'delete';
 
@@ -152,7 +158,7 @@ export function MasterEditorModal({
       <Button
         label="Cancel"
         variant="warning"
-        onPress={onCancel}
+        onPress={pressExclusive(actionLockRef.current, onCancel)}
         disabled={busy}
         style={styles.modalBtn}
       />
@@ -160,7 +166,7 @@ export function MasterEditorModal({
         <Button
           label="Delete"
           variant="danger"
-          onPress={onDelete}
+          onPress={pressExclusive(actionLockRef.current, onDelete)}
           loading={deleteLoading}
           disabled={busy}
           style={styles.modalBtn}
@@ -169,7 +175,7 @@ export function MasterEditorModal({
       <Button
         label="Save"
         variant="success"
-        onPress={onSave}
+        onPress={pressExclusive(actionLockRef.current, onSave)}
         loading={saveLoading}
         disabled={busy}
         style={styles.modalBtn}

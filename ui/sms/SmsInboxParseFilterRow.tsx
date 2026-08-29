@@ -7,11 +7,14 @@ import { memo, useCallback, useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import {
+  formatGroupedCount,
+  type AmountDisplayFormat,
+} from '@/domain/money';
+import {
   cycleSmsInboxParseFilter,
   isSmsInboxParseFilterKind,
   type SmsInboxParseFilters,
 } from '@/domain/sms';
-import { formatGroupedCount } from '@/ui/components/CountCell';
 import {
   FilterChipStrip,
   type FilterChipItem,
@@ -23,19 +26,21 @@ import { fonts, space } from '@/ui/theme/tokens';
 type SmsInboxParseFilterRowProps = {
   filters: SmsInboxParseFilters;
   matchCount: number;
+  amountDisplayFormat: AmountDisplayFormat;
   onChange: (next: SmsInboxParseFilters) => void;
 };
 
 export const SmsInboxParseFilterRow = memo(function SmsInboxParseFilterRow({
   filters,
   matchCount,
+  amountDisplayFormat,
   onChange,
 }: SmsInboxParseFilterRowProps) {
   const chips: FilterChipItem[] = useMemo(
     () => buildSmsInboxParseFilterChips(filters),
     [filters],
   );
-  const countLabel = formatGroupedCount(matchCount);
+  const countLabel = formatGroupedCount(matchCount, amountDisplayFormat);
   const onSelect = useCallback(
     (key: string) => {
       if (!isSmsInboxParseFilterKind(key)) return;

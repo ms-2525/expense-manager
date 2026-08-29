@@ -6,6 +6,7 @@ import {
   formatIsoRangeForDisplay,
   formatLastTxnIsoForDisplay,
   formatRelativeDayFromTodayLabel,
+  formatYearMonthLabel,
   relativeDayUnitWord,
   inclusiveRangeForYearMonth,
   isoToLocalDate,
@@ -199,5 +200,16 @@ describe('relative days from today', () => {
     );
     expect(relativeDayUnitWord(1)).toBe('day');
     expect(relativeDayUnitWord(2)).toBe('days');
+  });
+});
+
+describe('formatYearMonthLabel', () => {
+  it('formats yyyy-MM as English month year', () => {
+    expect(formatYearMonthLabel('2026-08')).toBe('August 2026');
+  });
+
+  it('returns the input when the key is not a civil month', () => {
+    expect(formatYearMonthLabel('not-a-month')).toBe('not-a-month');
+    expect(formatYearMonthLabel('')).toBe('');
   });
 });

@@ -1,4 +1,5 @@
 import { WarningDialog } from '@/ui/components/WarningDialog';
+import { type ExclusiveAction } from '@/ui/components/exclusiveActionLock';
 import {
   catchUpBatchConfirmCopy,
   type CatchUpBatchKind,
@@ -10,8 +11,8 @@ type CatchUpBatchConfirmDialogProps = {
   pendingCount: number;
   templateCount: number;
   loading?: boolean;
-  onCancel: () => void;
-  onConfirm: () => void;
+  onCancel: ExclusiveAction;
+  onConfirm: ExclusiveAction;
 };
 
 /** Confirm before catch-up Accept all / Cancel all (same WarningDialog chrome as SMS Cancel all). */

@@ -1,23 +1,24 @@
 /**
  * Project budget cards for one visible time box.
  * Fill / leftover / remaining / spend 75–90 tones use integer minor units only.
- * Parent fill is the typed amount. Leftover is a derived inner card.
+ * Parent fill is the typed amount. Remaining = fill minus counted spend
+ * (never below 0). Leftover is a derived inner card. When leftover fill is
+ * ₹0, parent counted follows budgeted slices only.
  */
 
 import { analysisDateInRange } from '@/domain/analysis';
 
 import {
+  budgetShowsLeftoverInnerCard,
   fillAmountMinor,
   leftoverCardId,
+  lineMatchesAnyBudgetedSlice,
   lineMatchesCard,
   lineMatchesParentEnvelope,
   parentHasSliceRows,
+  parentSpentFollowsBudgetedSlicesOnly,
 } from './match';
-import {
-  addNestedSpentIfInRange,
-  budgetPaceRows,
-  emptyNestedSpentMinor,
-} from './pace';
+import { budgetPaceRows } from './pace';
 import type {
   BudgetBarTone,
   BudgetFlow,
@@ -80,6 +81,29 @@ function barTone(flow: BudgetFlow, spentMinor: number, fill: number): BudgetBarT
     : spendTone(spentMinor, fill);
 }
 
+function compareSpendLines(a: BudgetSpendLine, b: BudgetSpendLine): number {
+  if (a.transactionDate < b.transactionDate) return -1;
+  if (a.transactionDate > b.transactionDate) return 1;
+  if (a.transactionId < b.transactionId) return -1;
+  if (a.transactionId > b.transactionId) return 1;
+  return 0;
+}
+
+/** Running counted spend never goes below 0. Extra credit does not enlarge the envelope. */
+function walkCounted(lines: readonly BudgetSpendLine[]): {
+  spentMinor: number;
+  rawNetMinor: number;
+} {
+  const ordered = lines.slice().sort(compareSpendLines);
+  let counted = 0;
+  let rawNet = 0;
+  for (const line of ordered) {
+    rawNet += line.amountMinor;
+    counted = Math.max(0, counted + line.amountMinor);
+  }
+  return { spentMinor: counted, rawNetMinor: rawNet };
+}
+
 const LEFTOVER_SLICE_NAME = 'All other sub-categories';
 
 function projectionFor(
@@ -91,13 +115,14 @@ function projectionFor(
     isLeftover: boolean;
     fill: number;
     spentMinor: number;
+    rawNetMinor: number;
     clip: { clipStartIso: string; clipEndIso: string } | null;
     todayIso: string | undefined;
-    nestedSpentMinor: ReturnType<typeof emptyNestedSpentMinor>;
   },
 ): BudgetProjection {
   const active = args.clip != null;
   const spentMinor = active ? args.spentMinor : 0;
+  const rawNetMinor = active ? args.rawNetMinor : 0;
   const remainingMinor = args.fill - spentMinor;
   return {
     id: args.id,
@@ -109,6 +134,7 @@ function projectionFor(
     active,
     isLeftover: args.isLeftover,
     spentMinor,
+    rawNetMinor,
     fillAmountMinor: args.fill,
     totalAmountMinor: args.fill,
     remainingMinor,
@@ -124,10 +150,10 @@ function projectionFor(
           active,
           fillAmountMinor: args.fill,
           remainingMinor,
+          countedSpentMinor: spentMinor,
           clipStartIso: args.clip?.clipStartIso ?? null,
           clipEndIso: args.clip?.clipEndIso ?? null,
           todayIso: args.todayIso,
-          nestedSpentMinor: args.nestedSpentMinor,
         })
       : [],
   };
@@ -148,10 +174,16 @@ export function project(args: {
     const clip = cardOverlapsWindow(card, window);
     const hasSlices = !isSlice && parentHasSliceRows(definitions, card.id);
 
-    let spentMinor = 0;
-    let leftoverSpentMinor = 0;
-    const nestedSpent = emptyNestedSpentMinor();
-    const leftoverNestedSpent = emptyNestedSpentMinor();
+    const leftoverFill = hasSlices
+      ? fillAmountMinor(card, definitions, clip ? window : undefined)
+      : 0;
+    const spentFromSlicesOnly = parentSpentFollowsBudgetedSlicesOnly(
+      hasSlices,
+      leftoverFill,
+    );
+
+    const matching: BudgetSpendLine[] = [];
+    const leftoverMatching: BudgetSpendLine[] = [];
     if (clip) {
       for (const line of lines) {
         if (
@@ -165,47 +197,23 @@ export function project(args: {
         }
         if (isSlice) {
           if (!lineMatchesCard(line, card, definitions)) continue;
-          spentMinor += line.amountMinor;
-          if (todayIso) {
-            addNestedSpentIfInRange(
-              nestedSpent,
-              line.transactionDate,
-              line.amountMinor,
-              todayIso,
-              clip.clipStartIso,
-              clip.clipEndIso,
-            );
-          }
+          matching.push(line);
+          continue;
+        }
+        if (spentFromSlicesOnly) {
+          if (!lineMatchesAnyBudgetedSlice(line, card, definitions)) continue;
+          matching.push(line);
           continue;
         }
         if (!lineMatchesParentEnvelope(line, card)) continue;
-        spentMinor += line.amountMinor;
-        if (todayIso) {
-          addNestedSpentIfInRange(
-            nestedSpent,
-            line.transactionDate,
-            line.amountMinor,
-            todayIso,
-            clip.clipStartIso,
-            clip.clipEndIso,
-          );
-        }
+        matching.push(line);
         if (hasSlices && lineMatchesCard(line, card, definitions)) {
-          leftoverSpentMinor += line.amountMinor;
-          if (todayIso) {
-            addNestedSpentIfInRange(
-              leftoverNestedSpent,
-              line.transactionDate,
-              line.amountMinor,
-              todayIso,
-              clip.clipStartIso,
-              clip.clipEndIso,
-            );
-          }
+          leftoverMatching.push(line);
         }
       }
     }
 
+    const counted = walkCounted(matching);
     out.push(
       projectionFor(card, {
         id: card.id,
@@ -213,25 +221,27 @@ export function project(args: {
         parentBudgetId: card.parentBudgetId,
         isLeftover: false,
         fill,
-        spentMinor,
+        spentMinor: counted.spentMinor,
+        rawNetMinor: counted.rawNetMinor,
         clip,
         todayIso,
-        nestedSpentMinor: nestedSpent,
       }),
     );
 
     if (!hasSlices) continue;
+    if (!budgetShowsLeftoverInnerCard(leftoverFill)) continue;
+    const leftoverCounted = walkCounted(leftoverMatching);
     out.push(
       projectionFor(card, {
         id: leftoverCardId(card.id),
         name: LEFTOVER_SLICE_NAME,
         parentBudgetId: card.id,
         isLeftover: true,
-        fill: fillAmountMinor(card, definitions, window),
-        spentMinor: leftoverSpentMinor,
+        fill: leftoverFill,
+        spentMinor: leftoverCounted.spentMinor,
+        rawNetMinor: leftoverCounted.rawNetMinor,
         clip,
         todayIso,
-        nestedSpentMinor: leftoverNestedSpent,
       }),
     );
   }

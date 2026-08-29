@@ -1,20 +1,22 @@
 /**
  * Settings → Accounts chrome: a failed load must not paint as empty.
- * Same rule as `attachmentsAllPaint` for the first-load hole (error + 0 rows).
+ * Same rule as `listRefreshPaint` (thin wrapper so callers keep this name).
  * Existing rows after a failed refresh stay on the list (not a full-page error).
  */
 
-export type AccountsSettingsPaint = 'loading' | 'error' | 'empty' | 'list';
+import {
+  listRefreshPaint,
+  type ListRefreshPaint,
+} from '@/ui/presentation/listRefreshPaint';
+
+export type AccountsSettingsPaint = ListRefreshPaint;
 
 export function accountsSettingsPaint(input: {
   loading: boolean;
   error: string | null;
   rowCount: number;
 }): AccountsSettingsPaint {
-  if (input.loading) return 'loading';
-  if (input.error && input.rowCount === 0) return 'error';
-  if (input.rowCount === 0) return 'empty';
-  return 'list';
+  return listRefreshPaint(input);
 }
 
 export function accountsSettingsLoadErrorMessage(error: unknown): string {

@@ -187,6 +187,68 @@ describe('analysisLinesForSheetQuery', () => {
     const after = [line({ type: 'expense', amountMinor: 700 })];
     expect(analysisLinesForSheetQuery(query, ctx(after))).toEqual([]);
   });
+
+  it('cashback-rate tap keeps matching account + % + category', () => {
+    const query: AnalysisTransactionSheetQuery = {
+      kind: 'cashback-rate',
+      title: 'Dining · 5%',
+      subtitle: 'HDFC Millennia · 1 to 31 Aug 2026',
+      accountIds: ['a1'],
+      percentBp: 500,
+      categoryId: 'c1',
+      subcategoryId: null,
+      payeeId: null,
+      startIso: '2026-08-01',
+      endIso: '2026-08-31',
+    };
+    const hit = line({
+      transactionId: 'hit',
+      cashbackPercentBp: 500,
+      transactionDate: '2026-08-10',
+    });
+    const missPct = line({
+      transactionId: 'miss',
+      cashbackPercentBp: 100,
+      transactionDate: '2026-08-10',
+    });
+    const rows = analysisLinesForSheetQuery(query, ctx([hit, missPct]));
+    expect(rows.map((l) => l.transactionId)).toEqual(['hit']);
+  });
+
+  it('cashback-rate row tap (no %) keeps 0% spends on listed accounts', () => {
+    const query: AnalysisTransactionSheetQuery = {
+      kind: 'cashback-rate',
+      title: 'Food · Lunch',
+      subtitle: '2 accounts · 1 to 31 Aug 2026',
+      accountIds: ['a1', 'a2'],
+      percentBp: null,
+      categoryId: 'c1',
+      subcategoryId: 's1',
+      payeeId: null,
+      startIso: '2026-08-01',
+      endIso: '2026-08-31',
+    };
+    const hitZero = line({
+      transactionId: 'zero',
+      accountId: 'a1',
+      cashbackPercentBp: 0,
+    });
+    const hitOther = line({
+      transactionId: 'other',
+      accountId: 'a2',
+      cashbackPercentBp: 400,
+    });
+    const missAccount = line({
+      transactionId: 'miss-acc',
+      accountId: 'a3',
+      cashbackPercentBp: 500,
+    });
+    const rows = analysisLinesForSheetQuery(
+      query,
+      ctx([hitZero, hitOther, missAccount]),
+    );
+    expect(rows.map((l) => l.transactionId).sort()).toEqual(['other', 'zero']);
+  });
 });
 
 describe('analysisSheetPaintFromQuery', () => {

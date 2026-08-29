@@ -20,6 +20,7 @@ function parent(
     active: true,
     isLeftover: false,
     spentMinor: 0,
+    rawNetMinor: 0,
     fillAmountMinor: 100,
     totalAmountMinor: 100,
     remainingMinor: 100,

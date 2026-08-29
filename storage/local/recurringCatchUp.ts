@@ -20,6 +20,7 @@ import { getTransactionCreateAllowance } from './freemium';
 import { nowIso } from './ids';
 import {
   getRecurringTemplate,
+  listPostedOccurrenceDatesForTemplate,
   listRecurringTemplates,
   serializeSkipDates,
   type RecurringTemplate,
@@ -71,17 +72,7 @@ export function templateToSchedule(
 async function listPostedOccurrenceRows(
   db: AppDatabase,
   userId: string,
-  templateId?: string,
 ): Promise<{ recurring_template_id: string; transaction_date: string }[]> {
-  if (templateId) {
-    return db.getAllAsync(
-      `SELECT recurring_template_id, transaction_date
-       FROM transactions
-       WHERE user_id = ? AND recurring_template_id = ?`,
-      userId,
-      templateId,
-    );
-  }
   return db.getAllAsync(
     `SELECT recurring_template_id, transaction_date
      FROM transactions
@@ -109,8 +100,7 @@ async function postedDatesForTemplate(
   userId: string,
   templateId: string,
 ): Promise<string[]> {
-  const rows = await listPostedOccurrenceRows(db, userId, templateId);
-  return groupPostedDatesByTemplate(rows).get(templateId) ?? [];
+  return listPostedOccurrenceDatesForTemplate(db, userId, templateId);
 }
 
 async function findPostedOccurrenceId(

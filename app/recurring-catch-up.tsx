@@ -63,6 +63,8 @@ import { buildDaySections } from '@/ui/components/ledgerDaySections';
 import { LedgerDaySectionList } from '@/ui/components/LedgerDaySectionList';
 import { Screen } from '@/ui/components/Screen';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
+import { useSoftRefreshLoading } from '@/ui/hooks/useSoftRefreshLoading';
+import { listRefreshPaint } from '@/ui/presentation/listRefreshPaint';
 import { SheetEnterShell } from '@/ui/navigation/SheetEnterShell';
 import { useEnterTransitionReady } from '@/ui/navigation/useEnterTransitionReady';
 import { WarningDialog } from '@/ui/components/WarningDialog';
@@ -73,7 +75,7 @@ import {
   type CatchUpBatchKind,
 } from '@/ui/recurring/catchUpBatchCopy';
 import { CatchUpCandidateRow } from '@/ui/recurring/CatchUpCandidateRow';
-import { createExclusiveActionLock } from '@/ui/recurring/exclusiveActionLock';
+import { createExclusiveActionLock } from '@/ui/components/exclusiveActionLock';
 import {
   colors,
   fonts,
@@ -199,7 +201,8 @@ export default function RecurringCatchUpScreen() {
   const [dateFormat, setDateFormat] = useState<DateDisplayFormat>(
     DEFAULT_DATE_DISPLAY_FORMAT,
   );
-  const [loading, setLoading] = useState(true);
+  const { loading, setLoading, beginSoftLoad, markSoftPainted } =
+    useSoftRefreshLoading();
   const [loadError, setLoadError] = useState<string | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [batchBusy, setBatchBusy] = useState(false);
@@ -216,7 +219,7 @@ export default function RecurringCatchUpScreen() {
       setLoading(false);
       return;
     }
-    setLoading(true);
+    beginSoftLoad('recurring-catch-up');
     setLoadError(null);
     try {
       const db = await openAppDatabase();
@@ -239,15 +242,16 @@ export default function RecurringCatchUpScreen() {
       setLines(
         enrichCandidates(list, accounts, categories, subs, modes, payees),
       );
+      markSoftPainted('recurring-catch-up');
     } catch (e) {
       const message =
         e instanceof Error ? e.message : 'Could not load pending items.';
       setLoadError(message);
-      showError('Catch-up failed', e, message);
+      // Keep last candidates — do not treat a failed load as an empty list.
     } finally {
       setLoading(false);
     }
-  }, [userId, showError]);
+  }, [userId, beginSoftLoad, markSoftPainted, setLoading]);
 
   useFocusEffect(
     useCallback(() => {
@@ -469,11 +473,14 @@ export default function RecurringCatchUpScreen() {
   }, [router]);
 
   const headerSubtitle = useMemo(() => {
-    if (loading) return 'Loading…';
-    if (candidates.length === 0) return 'All caught up';
+    if (candidates.length === 0) {
+      if (loading) return 'Loading…';
+      if (loadError) return 'Could not load';
+      return 'All caught up';
+    }
     if (candidates.length === 1) return '1 pending item · scheduled dates';
     return `${candidates.length} pending items · scheduled dates`;
-  }, [loading, candidates.length]);
+  }, [loading, loadError, candidates.length]);
 
   useLayoutEffect(() => {
     if (!enterReady) return;
@@ -511,18 +518,24 @@ export default function RecurringCatchUpScreen() {
     return <SheetEnterShell />;
   }
 
+  const paint = listRefreshPaint({
+    loading,
+    error: loadError,
+    rowCount: candidates.length,
+  });
+
   // Native stack owns top safe area + circular back (same as SMS inbox / ledger).
   return (
     <Screen edges={['bottom', 'left', 'right']}>
-      {loading ? (
+      {paint === 'loading' ? (
         <View style={styles.loading}>
           <LoadingSpinner />
         </View>
-      ) : loadError ? (
+      ) : paint === 'error' ? (
         <View style={styles.empty}>
           <LoadErrorState
             title="Could not load catch-up"
-            body={loadError}
+            body={loadError ?? 'Could not load pending items.'}
             onRetry={() => void load()}
           />
         </View>
@@ -538,6 +551,7 @@ export default function RecurringCatchUpScreen() {
         </View>
       ) : (
         <>
+          {loadError ? <Text style={styles.error}>{loadError}</Text> : null}
           <View style={styles.batchRow}>
             <Button
               label="Accept all"
@@ -604,7 +618,7 @@ export default function RecurringCatchUpScreen() {
         }}
         onConfirm={() => {
           if (!rowCancel) return;
-          void handleCancel(rowCancel).finally(() => setRowCancel(null));
+          return handleCancel(rowCancel).finally(() => setRowCancel(null));
         }}
       />
       <CatchUpBatchConfirmDialog
@@ -614,7 +628,7 @@ export default function RecurringCatchUpScreen() {
         templateCount={templateCount}
         loading={batchBusy}
         onCancel={closeBatchConfirm}
-        onConfirm={() => void confirmBatch()}
+        onConfirm={confirmBatch}
       />
     </Screen>
   );
@@ -648,5 +662,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignSelf: 'stretch',
     width: '100%',
+  },
+  error: {
+    fontFamily: fonts.medium,
+    fontSize: fontSize.sm,
+    color: colors.moneyNegative,
+    marginBottom: space[8],
   },
 });

@@ -25,6 +25,7 @@ import {
 } from '@/storage/local';
 
 import { useReorderWriteChain } from './useReorderWriteChain';
+import { useSoftRefreshLoading } from './useSoftRefreshLoading';
 
 export type UseManageSortableListOptions<T> = {
   userId: string | null | undefined;
@@ -63,7 +64,8 @@ export function useManageSortableList<T>({
   autoLoadOnFocus = true,
 }: UseManageSortableListOptions<T>) {
   const [rows, setRows] = useState<T[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { loading, setLoading, beginSoftLoad, markSoftPainted } =
+    useSoftRefreshLoading();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const rowsRef = useRef(rows);
@@ -80,17 +82,27 @@ export function useManageSortableList<T>({
       setError('Profile not ready.');
       return;
     }
+    beginSoftLoad(`manage:${userId}`);
     try {
       const db = await openAppDatabase();
       const list = await fetchRows(db, userId);
       applyRows(list);
       setError(null);
+      markSoftPainted(`manage:${userId}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : loadErrorFallback);
     } finally {
       setLoading(false);
     }
-  }, [userId, fetchRows, applyRows, loadErrorFallback]);
+  }, [
+    userId,
+    fetchRows,
+    applyRows,
+    loadErrorFallback,
+    beginSoftLoad,
+    markSoftPainted,
+    setLoading,
+  ]);
 
   useFocusEffect(
     useCallback(() => {

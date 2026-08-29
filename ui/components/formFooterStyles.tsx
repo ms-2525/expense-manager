@@ -1,7 +1,8 @@
 /**
  * Shared Cancel · Delete · Save footer for full-screen forms
- * (AccountForm, TransactionForm, RecurringTemplateForm, notes) and the
- * Budget Add/Edit overlay (`safeArea={false}` — overlay already pads).
+ * (AccountForm, TransactionForm, RecurringTemplateForm, notes) and overlay
+ * editors (Budget Add/Edit, card payment reminder, attachment rename)
+ * (`safeArea={false}` — overlay already pads).
  *
  * Three `Button` chips (same kit as Settings / dialogs):
  * Cancel `secondary` · Delete `danger` · Save `success`.
@@ -12,12 +13,22 @@
  * Footer sits in its own elevated layer above the scroll sibling so
  * KeyboardAwareScroll cannot steal Cancel / Delete / Save hits.
  * Bottom safe-area is owned here (pair with Screen edges that omit `bottom`).
+ *
+ * Save / Delete / Cancel share `createExclusiveActionLock` so a second tap
+ * in the same paint cannot fire. Pass the async write (`handleSubmit`), not
+ * `() => void handleSubmit()`.
  */
 
+import { useRef } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, BUTTON_HEIGHT } from '@/ui/components/Button';
+import {
+  createExclusiveActionLock,
+  pressExclusive,
+  type ExclusiveAction,
+} from '@/ui/components/exclusiveActionLock';
 import { colors, layout, space } from '@/ui/theme/tokens';
 
 /** Chip row height — same 48 as every other Button. */
@@ -54,9 +65,14 @@ export function formFooterScrollClearance(insetsBottom: number): number {
 type FormFooterProps = {
   /** Solid navy shelf (TransactionForm type-wash isolation). */
   solid?: boolean;
-  onCancel?: () => void;
-  onDelete?: () => void;
-  onSave: () => void;
+  onCancel?: ExclusiveAction;
+  onDelete?: ExclusiveAction;
+  /**
+   * Must return the in-flight write (pass `handleSubmit`, not
+   * `() => void handleSubmit()`). React `saving` alone cannot block a
+   * second tap in the same paint.
+   */
+  onSave: ExclusiveAction;
   /** Default "Save". */
   saveLabel?: string;
   cancelDisabled?: boolean;
@@ -101,6 +117,7 @@ export function FormFooter({
 }: FormFooterProps) {
   const insets = useSafeAreaInsets();
   const bottomLift = safeArea ? formFooterBottomLift(insets.bottom) : 0;
+  const lockRef = useRef(createExclusiveActionLock());
 
   const busy = saving || deleting;
 
@@ -111,7 +128,7 @@ export function FormFooter({
       label: 'Cancel',
       variant: 'secondary',
       disabled: cancelDisabled || busy,
-      onPress: onCancel,
+      onPress: pressExclusive(lockRef.current, onCancel)!,
     });
   }
   if (onDelete) {
@@ -121,7 +138,7 @@ export function FormFooter({
       variant: 'danger',
       disabled: deleteDisabled || busy,
       loading: deleting,
-      onPress: onDelete,
+      onPress: pressExclusive(lockRef.current, onDelete)!,
     });
   }
   chips.push({
@@ -130,7 +147,7 @@ export function FormFooter({
     variant: 'success',
     disabled: saveDisabled || busy,
     loading: saving,
-    onPress: onSave,
+    onPress: pressExclusive(lockRef.current, onSave)!,
   });
 
   return (

@@ -11,11 +11,21 @@ import {
 import type { Account } from '@/storage/local';
 import type { SelectOption } from '@/ui/components/SelectField';
 import { accountOptionLabel } from '@/ui/components/transactionFormOptionLabels';
+import { colors, moneyFlow } from '@/ui/theme/tokens';
 
 export type AccountSelectSource = Pick<
   Account,
   'id' | 'name' | 'type' | 'icon' | 'isCreditCard'
->;
+> & {
+  isArchived?: boolean;
+};
+
+/** Same grey as the ledger archived account pill — not a new badge tone. */
+const ARCHIVED_ACCOUNT_ROW_ACCENT = {
+  solid: colors.textMuted,
+  soft: moneyFlow.transfer.soft,
+  border: moneyFlow.transfer.border,
+} as const;
 
 export type BuildAccountSelectOptionsArgs = {
   accounts: readonly AccountSelectSource[];
@@ -78,6 +88,7 @@ function toOption(
     value: getValue(account),
     label: getLabel(account),
     isCreditCard: account.isCreditCard,
+    ...(account.isArchived ? { rowAccent: ARCHIVED_ACCOUNT_ROW_ACCENT } : {}),
     ...(sectionHeader != null ? { sectionHeader } : {}),
   };
 }

@@ -1,12 +1,11 @@
 import type { SmsCandidate } from '@/domain/sms';
 import type { Transaction, TransactionInput } from '@/storage/local';
 import type { AppDatabase } from '@/storage/local/db';
-import {
-  createTransaction,
-  upsertSmsFingerprintAdded,
-  clearSmsFingerprintAdded,
-} from '@/storage/local';
+import { createTransaction, detachSmsFromTransaction } from '@/storage/local';
 
+export { detachSmsFromTransaction };
+
+/** Create the expense and mark the SMS used in one undo-together write. */
 export async function saveSmsTransaction(
   db: AppDatabase,
   userId: string,
@@ -14,29 +13,11 @@ export async function saveSmsTransaction(
   fingerprint: string,
   smsBody: string,
 ): Promise<Transaction> {
-  const txn = await createTransaction(db, userId, input, {
+  return createTransaction(db, userId, input, {
     status: 'sms',
     smsBody,
+    smsFingerprint: fingerprint,
   });
-  await upsertSmsFingerprintAdded(db, userId, fingerprint, txn.id);
-  return txn;
-}
-
-export async function detachSmsFromTransaction(
-  db: AppDatabase,
-  userId: string,
-  transactionId: string,
-  fingerprint: string,
-): Promise<void> {
-  await db.runAsync(
-    `UPDATE transactions
-     SET status = 'manual', sms_body = NULL, updated_at = ?
-     WHERE id = ? AND user_id = ?`,
-    new Date().toISOString(),
-    transactionId,
-    userId,
-  );
-  await clearSmsFingerprintAdded(db, userId, fingerprint);
 }
 
 export async function fingerprintForSmsTransaction(

@@ -45,7 +45,7 @@ import {
   leftoverSliceLabel,
 } from './budgetFillCopy';
 import { buildBudgetFlowChips } from './budgetFlowChips';
-import { filterLinesForBudgetCard } from './budgetCardLines';
+import { filterLinesForBudgetCard, budgetBreakupRows } from './budgetCardLines';
 import { budgetPeriodRangeCopy } from './budgetPeriodRange';
 import {
   defaultCollapsedBudgetGrains,
@@ -389,6 +389,22 @@ export function useBudgetPage(userId: string | null, enterReady: boolean) {
     });
   }
 
+  function breakupRowsForCard(card: BudgetPaintCard) {
+    const definitions = projectInputsForGrain(
+      rows,
+      card.grain,
+      catById,
+      subById,
+      flow,
+    );
+    return budgetBreakupRows({
+      card,
+      definitions,
+      lines,
+      subcategories,
+    });
+  }
+
   return {
     loading,
     error,
@@ -413,6 +429,7 @@ export function useBudgetPage(userId: string | null, enterReady: boolean) {
     saveRow,
     removeRow,
     linesForCard,
+    breakupRowsForCard,
   };
 }
 

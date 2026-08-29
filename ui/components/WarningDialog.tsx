@@ -1,4 +1,4 @@
-import { type ReactNode } from 'react';
+import { type ReactNode, useRef } from 'react';
 import {
   StyleSheet,
   Text,
@@ -9,6 +9,11 @@ import {
 
 import { Button } from '@/ui/components/Button';
 import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
+import {
+  createExclusiveActionLock,
+  pressExclusive,
+  type ExclusiveAction,
+} from '@/ui/components/exclusiveActionLock';
 import {
   DIALOG_DISMISS_VARIANT,
   confirmPaint,
@@ -51,8 +56,8 @@ export type WarningConfirmDialogProps = WarningDialogBase & {
   confirmLabel?: string;
   /** Confirm uses danger (red) when true; otherwise success (green). */
   confirmDestructive?: boolean;
-  onCancel: () => void;
-  onConfirm: () => void;
+  onCancel: ExclusiveAction;
+  onConfirm: ExclusiveAction;
 };
 
 /**
@@ -82,6 +87,7 @@ export type WarningDialogProps =
  * swapping title/message/details and re-opening.
  */
 export function WarningDialog(props: WarningDialogProps) {
+  const confirmLockRef = useRef(createExclusiveActionLock());
   const {
     visible,
     title,
@@ -128,7 +134,7 @@ export function WarningDialog(props: WarningDialogProps) {
           <Button
             label={props.confirmLabel ?? 'Continue'}
             variant={confirmHue.variant}
-            onPress={props.onConfirm}
+            onPress={pressExclusive(confirmLockRef.current, props.onConfirm)}
             loading={loading}
             disabled={loading}
             style={styles.actionBtn}

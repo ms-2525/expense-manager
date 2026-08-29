@@ -4,7 +4,7 @@
  */
 
 import { useRouter } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   ScrollView,
   StyleSheet,
@@ -42,6 +42,10 @@ import {
 import { excelImportOutcome } from '@/ui/excel/excelImportOutcome';
 import { excelWorkbookOpenErrorMessage } from '@/ui/excel/excelPickerCopy';
 import { Button } from '@/ui/components/Button';
+import {
+  createExclusiveActionLock,
+  runExclusiveAction,
+} from '@/ui/components/exclusiveActionLock';
 import { buildDaySections } from '@/ui/components/ledgerDaySections';
 import { LedgerDaySectionList } from '@/ui/components/LedgerDaySectionList';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
@@ -101,6 +105,7 @@ export default function ExcelImportScreen() {
   const [dateFormat, setDateFormat] = useState<DateDisplayFormat>(
     DEFAULT_DATE_DISPLAY_FORMAT,
   );
+  const commitLockRef = useRef(createExclusiveActionLock());
 
   const resetAll = useCallback(() => {
     resetToPick();
@@ -165,21 +170,23 @@ export default function ExcelImportScreen() {
   }, [file, userId, showError, setStep, setErrors, setErrorCount]);
 
   const runCommit = useCallback(async () => {
-    if (!validated || !userId) return;
-    setStep('committing');
-    try {
-      const db = await openAppDatabase();
-      const result = await commitImport(db, userId, validated.rows);
-      setCommitResult(result);
-      setStep('success');
-    } catch (e) {
-      setFailMessage(
-        e instanceof Error
-          ? e.message
-          : 'Nothing was saved. Please try again.',
-      );
-      setStep('failed');
-    }
+    await runExclusiveAction(commitLockRef.current, async () => {
+      if (!validated || !userId) return;
+      setStep('committing');
+      try {
+        const db = await openAppDatabase();
+        const result = await commitImport(db, userId, validated.rows);
+        setCommitResult(result);
+        setStep('success');
+      } catch (e) {
+        setFailMessage(
+          e instanceof Error
+            ? e.message
+            : 'Nothing was saved. Please try again.',
+        );
+        setStep('failed');
+      }
+    });
   }, [validated, userId, setStep]);
 
   const previewLines = useMemo(() => {
@@ -272,7 +279,7 @@ export default function ExcelImportScreen() {
           currencySymbol={currencySymbol}
           amountFormat={amountFormat}
           committing={step === 'committing'}
-          onConfirm={() => void runCommit()}
+          onConfirm={runCommit}
           onCancel={resetAll}
         />
       ) : null}

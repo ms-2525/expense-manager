@@ -779,7 +779,7 @@ export function TransactionForm({
         solid
         onCancel={handleCancel}
         onDelete={onDelete}
-        onSave={() => void handleSubmit()}
+        onSave={handleSubmit}
         saveLabel={submitLabel}
         saving={saving}
         deleting={deleting}

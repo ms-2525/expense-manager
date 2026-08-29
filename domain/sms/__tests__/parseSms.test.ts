@@ -5,7 +5,6 @@ import {
   classifySmsType,
   extractAmountMinor,
   extractTransactionDate,
-  isInCatchUpWindow,
   isPossibleDuplicate,
   matchAccounts,
   matchesAccountInboxScope,
@@ -308,13 +307,6 @@ describe('inbox scope §6.6', () => {
 });
 
 describe('sync window helpers', () => {
-  it('catch-up includes overlap window', () => {
-    const lastSync = '2026-08-01T10:00:00.000Z';
-    expect(isInCatchUpWindow('2026-08-01T09:50:00.000Z', lastSync)).toBe(true);
-    expect(isInCatchUpWindow('2026-08-01T09:44:00.000Z', lastSync)).toBe(false);
-    expect(isInCatchUpWindow('2026-08-01T11:00:00.000Z', null)).toBe(true);
-  });
-
   it('full rescan selects newest 100 within 90 days', () => {
     const now = new Date('2026-08-01T12:00:00.000Z');
     const messages = Array.from({ length: 120 }, (_, i) => ({

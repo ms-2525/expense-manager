@@ -155,9 +155,9 @@ export default function HomeScreen() {
                 onPress={() => router.push('/sms-inbox' as Href)}
               />
             ) : null}
-            {pendingCatchUp > 0 ? (
+            {pendingCatchUp.count > 0 ? (
               <RecurringCatchUpHeaderButton
-                pendingCount={pendingCatchUp}
+                pendingCount={pendingCatchUp.count}
                 onPress={() => router.push('/recurring-catch-up' as Href)}
               />
             ) : null}

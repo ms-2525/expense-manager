@@ -3,6 +3,8 @@ import {
   formatSmsCandidateDate,
   formatSmsReceivedLine,
   smsCandidateDateTimeLabels,
+  smsInboxCardTimeLine,
+  SMS_INBOX_TIME_NOT_FOUND,
 } from '../formatSmsDisplay';
 
 describe('smsCandidateDateTimeLabels', () => {
@@ -17,7 +19,7 @@ describe('smsCandidateDateTimeLabels', () => {
     transactionTime: '13:45:00' as string | null,
   };
 
-  it('returns date only when time was not parsed', () => {
+  it('returns date only when the SMS date has no clock time', () => {
     expect(smsCandidateDateTimeLabels(base, 'DD-MMM-YYYY')).toEqual({
       date: '03-Aug-2026',
       time: null,
@@ -31,6 +33,26 @@ describe('smsCandidateDateTimeLabels', () => {
     expect(
       smsCandidateDateTimeLabels(withTime, 'DD-MM-YYYY', '12h'),
     ).toEqual({ date: '03-08-2026', time: '1:45 PM' });
+  });
+});
+
+describe('smsInboxCardTimeLine', () => {
+  it('uses the parsed SMS time when the message has a clock', () => {
+    expect(
+      smsInboxCardTimeLine('1:45 PM', 'message'),
+    ).toEqual({ text: '1:45 PM', missing: false });
+  });
+
+  it('says no time found when the date is from the SMS but no clock was parsed', () => {
+    expect(smsInboxCardTimeLine(null, 'message')).toEqual({
+      text: SMS_INBOX_TIME_NOT_FOUND,
+      missing: true,
+    });
+    expect(SMS_INBOX_TIME_NOT_FOUND).toBe('No time found');
+  });
+
+  it('does not invent a time line when the date itself is the arrival day and there is no clock', () => {
+    expect(smsInboxCardTimeLine(null, 'received')).toBeNull();
   });
 });
 

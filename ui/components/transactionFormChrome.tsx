@@ -430,7 +430,7 @@ export function TransactionReconciledRow({
       >
         <View style={[styles.checkbox, value && styles.checkboxOn]}>
           {value ? (
-            <Ionicons name="checkmark" size={16} color={colors.textPrimary} />
+            <Ionicons name="checkmark" size={iconSize.chevron} color={colors.textPrimary} />
           ) : null}
         </View>
       </AppPressable>

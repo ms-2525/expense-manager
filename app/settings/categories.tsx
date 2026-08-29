@@ -12,7 +12,6 @@ import {
   Text,
   View,
 } from 'react-native';
-import { AppPressable } from '@/ui/components/AppPressable';
 
 import type { CategoryKind } from '@/domain/masters';
 import {
@@ -33,6 +32,7 @@ import {
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import { recordMasterEmojiUsed } from '@/storage/prefs/masterEmojiPicker';
 import { Button } from '@/ui/components/Button';
+import { FilterChipStrip } from '@/ui/components/FilterChipStrip';
 import { ManageListSearchField } from '@/ui/components/ManageListSearchField';
 import { ManageListToolbar } from '@/ui/components/ManageListToolbar';
 import {
@@ -50,8 +50,14 @@ import {
   type WarningDetail,
 } from '@/ui/components/WarningDialog';
 import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
+import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { useManageSortableList } from '@/ui/hooks/useManageSortableList';
 import { ManageListEmpty } from '@/ui/masters/ManageListEmpty';
+import {
+  isMasterKindFilterKey,
+  MASTER_KIND_FILTER_CHIPS,
+  type MasterKindFilter,
+} from '@/ui/masters/kindFilterChips';
 import { useManageListSearch } from '@/ui/masters/useManageListSearch';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
 import { normalizeMasterEmoji } from '@/ui/emoji/masterEmoji';
@@ -60,9 +66,10 @@ import { useMasterScopeGate } from '@/ui/masters/useMasterScopeGate';
 import { useOptionalAccountIdParam } from '@/ui/masters/useOptionalAccountIdParam';
 import { afterOverlayClosed } from '@/ui/navigation/leaveAfterMutation';
 import { useAccountScopedPathTitle } from '@/ui/navigation/useAccountPathTitle';
-import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
+import { listRefreshPaint } from '@/ui/presentation/listRefreshPaint';
+import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
 
-type KindFilter = 'all' | CategoryKind;
+type KindFilter = MasterKindFilter;
 
 type EditorState =
   | { mode: 'create' }
@@ -84,6 +91,7 @@ export default function CategoriesScreen() {
     loading: scopeLoading,
     needsAccountPicker,
     error: scopeError,
+    hasPainted: scopePainted,
     reload: reloadScope,
   } = useMasterScopeGate('category', accountId);
 
@@ -146,7 +154,6 @@ export default function CategoriesScreen() {
   const {
     rows,
     loading,
-    setLoading,
     busy,
     error,
     setError,
@@ -374,12 +381,32 @@ export default function CategoriesScreen() {
       ]
     : undefined;
 
+  const paint = listRefreshPaint({
+    loading,
+    error,
+    rowCount: rows.length,
+  });
+
   // List still loading after scope is ready (not scope error / picker).
-  if (!scopeLoading && !scopeError && !needsAccountPicker && loading) {
+  if (!scopeLoading && !scopeError && !needsAccountPicker && paint === 'loading') {
     return (
       <Screen edges={['left', 'right', 'bottom']}>
         <View style={base.centered}>
           <LoadingSpinner />
+        </View>
+      </Screen>
+    );
+  }
+
+  if (!scopeLoading && !scopeError && !needsAccountPicker && paint === 'error') {
+    return (
+      <Screen edges={['left', 'right', 'bottom']}>
+        <View style={base.centered}>
+          <LoadErrorState
+            title="Could not load categories"
+            body={error ?? 'Could not load categories.'}
+            onRetry={() => void load()}
+          />
         </View>
       </Screen>
     );
@@ -393,6 +420,7 @@ export default function CategoriesScreen() {
     <MasterScopeGateShell
       loading={scopeLoading}
       error={scopeError}
+      hasPainted={scopePainted}
       needsAccountPicker={needsAccountPicker}
       onRetry={reloadScope}
       picker={{
@@ -404,43 +432,14 @@ export default function CategoriesScreen() {
       }}
     >
     <Screen edges={['left', 'right', 'bottom']} contentStyle={base.body}>
-      <View style={styles.filterRow}>
-        {(['all', 'expense', 'income'] as KindFilter[]).map((k) => {
-          const active = kindFilter === k;
-          const label =
-            k === 'all' ? 'All' : k === 'expense' ? 'Expense' : 'Income';
-          const activeChip =
-            k === 'expense'
-              ? styles.filterChipExpenseActive
-              : k === 'income'
-                ? styles.filterChipIncomeActive
-                : styles.filterChipAllActive;
-          const activeText =
-            k === 'expense'
-              ? styles.filterChipTextExpenseActive
-              : k === 'income'
-                ? styles.filterChipTextIncomeActive
-                : styles.filterChipTextAllActive;
-          return (
-            <AppPressable
-              key={k}
-              onPress={() => {
-                setLoading(true);
-                setKindFilter(k);
-              }}
-              style={[styles.filterChip, active && activeChip]}
-              accessibilityRole="button"
-              accessibilityState={{ selected: active }}
-            >
-              <Text
-                style={[styles.filterChipText, active && activeText]}
-              >
-                {label}
-              </Text>
-            </AppPressable>
-          );
-        })}
-      </View>
+      <FilterChipStrip
+        chips={MASTER_KIND_FILTER_CHIPS}
+        selectedKey={kindFilter}
+        onSelect={(key) => {
+          if (isMasterKindFilterKey(key)) setKindFilter(key);
+        }}
+        style={styles.filterRow}
+      />
 
       <ManageListToolbar
         busy={busy}
@@ -517,10 +516,10 @@ export default function CategoriesScreen() {
         onCancel={() => {
           if (!editorBusyAction) setEditor(null);
         }}
-        onSave={() => void saveEditor()}
+        onSave={saveEditor}
         onDelete={
           editor?.mode === 'edit'
-            ? () => void openDeleteWarning(editor.row)
+            ? () => openDeleteWarning(editor.row)
             : undefined
         }
       >
@@ -597,7 +596,7 @@ export default function CategoriesScreen() {
         onCancel={() => {
           if (!deleteConfirmBusy) setPendingDelete(null);
         }}
-        onConfirm={() => void doDelete()}
+        onConfirm={doDelete}
       />
 
       <WarningDialog
@@ -637,44 +636,8 @@ export default function CategoriesScreen() {
 
 const styles = StyleSheet.create({
   filterRow: {
-    flexDirection: 'row',
-    gap: space[8],
     // Match ManageListToolbar marginBottom so filter→sort and sort→list gaps equal.
     marginBottom: space[10],
-  },
-  filterChip: {
-    paddingHorizontal: space[12],
-    paddingVertical: space[8],
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: colors.strokeStrong,
-    backgroundColor: colors.surface,
-  },
-  filterChipAllActive: {
-    borderColor: colors.primary,
-    backgroundColor: colors.primarySoft,
-  },
-  filterChipExpenseActive: {
-    borderColor: colors.dangerA55,
-    backgroundColor: colors.dangerSoft,
-  },
-  filterChipIncomeActive: {
-    borderColor: colors.successA55,
-    backgroundColor: colors.successSoft,
-  },
-  filterChipText: {
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.sm,
-    color: colors.textMuted,
-  },
-  filterChipTextAllActive: {
-    color: colors.primary,
-  },
-  filterChipTextExpenseActive: {
-    color: colors.moneyNegative,
-  },
-  filterChipTextIncomeActive: {
-    color: colors.moneyPositive,
   },
   chipRow: {
     flexDirection: 'row',

@@ -23,6 +23,7 @@ import { CardsCycleCard } from '@/ui/cards/CardsCycleCard';
 import { useCardsDetail } from '@/ui/cards/useCreditCardStatus';
 import { accountEditHref } from '@/ui/navigation/accountRoutes';
 import { MotionView } from '@/ui/motion';
+import { listRefreshPaint } from '@/ui/presentation/listRefreshPaint';
 import {
   colors,
   fonts,
@@ -52,6 +53,12 @@ export default function CardsDetailScreen() {
     ? `${resolveAccountEmoji(status.hub.icon, 'Credit card')} ${status.hub.name}`
     : 'Card';
 
+  const paint = listRefreshPaint({
+    loading: loading && !status,
+    error,
+    rowCount: status ? 1 : 0,
+  });
+
   return (
     <Screen>
       <AppHeader
@@ -66,15 +73,15 @@ export default function CardsDetailScreen() {
           ) : null
         }
       />
-      {loading ? (
+      {paint === 'loading' ? (
         <View style={styles.centered}>
           <LoadingSpinner />
         </View>
-      ) : error ? (
+      ) : paint === 'error' ? (
         <View style={styles.centeredPad}>
           <LoadErrorState
             title="Could not load card"
-            body={error}
+            body={error ?? 'Could not load card.'}
             onRetry={reload}
           />
         </View>
@@ -90,6 +97,7 @@ export default function CardsDetailScreen() {
         </View>
       ) : status.incomplete ? (
         <View style={styles.centeredPad}>
+          {error ? <Text style={styles.refreshError}>{error}</Text> : null}
           <Text style={styles.errorText}>
             Set billing cycle day and payment grace in account settings to see
             statements.
@@ -111,6 +119,7 @@ export default function CardsDetailScreen() {
           contentContainerStyle={styles.scroll}
           showsVerticalScrollIndicator={false}
         >
+          {error ? <Text style={styles.refreshError}>{error}</Text> : null}
           <MotionView>
             <View style={styles.list}>
               {status.cycles.map((cycle) => (
@@ -162,5 +171,11 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     textAlign: 'center',
     lineHeight: 20,
+  },
+  refreshError: {
+    fontFamily: fonts.medium,
+    fontSize: fontSize.sm,
+    color: colors.moneyNegative,
+    marginBottom: space[8],
   },
 });

@@ -1,5 +1,5 @@
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 
 import {
   ANALYSIS_GRAINS,
@@ -13,6 +13,7 @@ import {
   analysisDateOnly,
   analysisLineMatchesFlow,
   buildCashbackReport,
+  buildCashbackRatesReport,
   buildTopTransactions,
   buildTransferList,
   buildTrendSeries,
@@ -20,6 +21,7 @@ import {
   computeInvestmentInflowOutflowTotals,
   hubCategoryRowsFromMatrix,
   linesInAnalysisWindow,
+  filterAnalysisLinesHiddenArchived,
   ANALYSIS_PERIOD_OFFSET_MAX,
   clampAnalysisPeriodCount,
   clampAnalysisPeriodOffset,
@@ -35,7 +37,7 @@ import {
   type HubCategoryRow,
   type InvestmentMatrixView,
 } from '@/domain/analysis';
-import type { OrderedAccountType } from '@/domain/accounts';
+import { partitionAccountsByArchived, type OrderedAccountType } from '@/domain/accounts';
 import { DEFAULT_AMOUNT_DISPLAY_FORMAT, type AmountDisplayFormat } from '@/domain/money';
 import {
   DEFAULT_DATE_DISPLAY_FORMAT,
@@ -43,15 +45,18 @@ import {
   pad2,
   type DateDisplayFormat,
 } from '@/domain/dates';
+import type { MasterScope } from '@/domain/masters';
 import {
+  getMasterScopeMap,
   listAccountTypes,
   listAnalysisLines,
-  listAccounts,
+  listAccountsIncludingArchived,
   openAppDatabase,
   type Account,
 } from '@/storage/local';
 import { getUserProfile } from '@/storage/local/profile';
 import { useDataMode } from '@/storage/mode/DataModeContext';
+import { useSoftRefreshLoading } from '@/ui/hooks/useSoftRefreshLoading';
 import type { AnalysisLine } from '@/domain/analysis/lines';
 
 import type { AnalysisReportId } from './analysisReports';
@@ -111,6 +116,8 @@ type AnalysisData = {
   /** Profile date format — same SSOT as detail linked-card labels. */
   dateDisplayFormat: DateDisplayFormat;
   fyStartMonth: number;
+  categoryMasterScope: MasterScope;
+  payeeMasterScope: MasterScope;
   loading: boolean;
   error: string | null;
 };
@@ -205,6 +212,13 @@ function clampCompareIndices(
   return { compareA: a, compareB: b };
 }
 
+/** Session-only Hide archived (all Analysis routes; not SQLite). Default off = include. */
+let sessionHideArchivedAccounts = false;
+
+export function __resetAnalysisHideArchivedForTests(): void {
+  sessionHideArchivedAccounts = false;
+}
+
 /** Optional seed for stack drill screens (report / account matrix). */
 export type UseAnalysisOptions = {
   mode?: AnalysisScreen;
@@ -266,7 +280,13 @@ function initialState(options?: UseAnalysisOptions): AnalysisState {
 
 export function useAnalysis(options?: UseAnalysisOptions) {
   const { userId } = useDataMode();
+  const { loading, setLoading, beginSoftLoad, markSoftPainted } =
+    useSoftRefreshLoading();
   const [state, setState] = useState<AnalysisState>(() => initialState(options));
+  const fyStartMonthRef = useRef(DEFAULT_FY_START_MONTH);
+  const [hideArchivedAccounts, setHideArchivedAccountsState] = useState(
+    () => sessionHideArchivedAccounts,
+  );
   const [data, setData] = useState<AnalysisData>({
     accounts: [],
     accountTypes: [],
@@ -277,28 +297,44 @@ export function useAnalysis(options?: UseAnalysisOptions) {
     amountDisplayFormat: DEFAULT_AMOUNT_DISPLAY_FORMAT,
     dateDisplayFormat: DEFAULT_DATE_DISPLAY_FORMAT,
     fyStartMonth: DEFAULT_FY_START_MONTH,
+    categoryMasterScope: 'global',
+    payeeMasterScope: 'global',
     loading: true,
     error: null,
   });
 
   const load = useCallback(async () => {
     if (!userId) {
+      setLoading(false);
       setData((d) => ({ ...d, loading: false, error: 'Profile not ready.' }));
       return;
     }
-    setData((d) => ({ ...d, loading: !d.accounts.length, error: d.accounts.length ? d.error : null }));
+    beginSoftLoad('analysis');
     try {
       const db = await openAppDatabase();
-      const [accounts, accountTypes, profile] = await Promise.all([
-        listAccounts(db, userId),
+      const [accounts, accountTypes, profile, scopes] = await Promise.all([
+        listAccountsIncludingArchived(db, userId),
         listAccountTypes(db, userId),
         getUserProfile(db, userId),
+        getMasterScopeMap(db, userId),
       ]);
       const fyMonth = profile?.fyStartMonth ?? DEFAULT_FY_START_MONTH;
       const window = resolveAnalysisWindow(state, fyMonth);
+      const fyChanged = fyStartMonthRef.current !== fyMonth;
+      fyStartMonthRef.current = fyMonth;
+      let calYear = state.calYear;
+      let calMonth = state.calMonth;
+      if (fyChanged) {
+        const cal = calMonthFromPeriod(window.periods[0]);
+        if (cal) {
+          calYear = cal.calYear;
+          calMonth = cal.calMonth;
+          setState((s) => ({ ...s, ...cal }));
+        }
+      }
 
       // Load enough history for the grain/custom window and the calendar month.
-      const calSpan = calendarMonthSpan(state.calYear, state.calMonth);
+      const calSpan = calendarMonthSpan(calYear, calMonth);
       const oldest = window.periods[window.periods.length - 1]!;
       const newest = window.periods[0]!;
       const windowStart = oldest.startIso;
@@ -318,15 +354,20 @@ export function useAnalysis(options?: UseAnalysisOptions) {
         amountDisplayFormat: profile?.amountDisplayFormat ?? DEFAULT_AMOUNT_DISPLAY_FORMAT,
         dateDisplayFormat: profile?.dateDisplayFormat ?? DEFAULT_DATE_DISPLAY_FORMAT,
         fyStartMonth: fyMonth,
+        categoryMasterScope: scopes.category,
+        payeeMasterScope: scopes.payee,
         loading: false,
         error: null,
       });
+      markSoftPainted('analysis');
     } catch (e) {
       setData((d) => ({
         ...d,
         loading: false,
         error: e instanceof Error ? e.message : 'Could not load analysis data.',
       }));
+    } finally {
+      setLoading(false);
     }
   }, [
     userId,
@@ -337,10 +378,14 @@ export function useAnalysis(options?: UseAnalysisOptions) {
     state.customEndIso,
     state.calYear,
     state.calMonth,
+    beginSoftLoad,
+    markSoftPainted,
+    setLoading,
   ]);
 
   useFocusEffect(
     useCallback(() => {
+      setHideArchivedAccountsState(sessionHideArchivedAccounts);
       void load();
     }, [load]),
   );
@@ -454,6 +499,23 @@ export function useAnalysis(options?: UseAnalysisOptions) {
     setState((s) => ({ ...s, investmentMatrixView: view }));
   }, []);
 
+  const setHideArchivedAccounts = useCallback(
+    (hide: boolean) => {
+      sessionHideArchivedAccounts = hide;
+      setHideArchivedAccountsState(hide);
+      if (!hide) return;
+      setState((s) => {
+        if (!s.accountId) return s;
+        const selected = data.accounts.find((a) => a.id === s.accountId);
+        if (selected?.isArchived) {
+          return { ...s, accountId: null, accountName: 'All accounts' };
+        }
+        return s;
+      });
+    },
+    [data.accounts],
+  );
+
   const setCompare = useCallback((a: number, b: number) => {
     setState((s) => ({ ...s, compareA: a, compareB: b }));
   }, []);
@@ -465,11 +527,21 @@ export function useAnalysis(options?: UseAnalysisOptions) {
     });
   }, []);
 
+  const visibleAccounts = useMemo(() => {
+    if (!hideArchivedAccounts) return data.accounts;
+    return partitionAccountsByArchived(data.accounts).active;
+  }, [data.accounts, hideArchivedAccounts]);
+
+  const visibleLines = useMemo(
+    () => filterAnalysisLinesHiddenArchived(data.lines, hideArchivedAccounts),
+    [data.lines, hideArchivedAccounts],
+  );
+
   /** Lines scoped by the global account chrome filter. */
   const scopedLines = useMemo(() => {
-    if (!state.accountId) return data.lines;
-    return data.lines.filter((l) => lineTouchesAccount(l, state.accountId!));
-  }, [data.lines, state.accountId]);
+    if (!state.accountId) return visibleLines;
+    return visibleLines.filter((l) => lineTouchesAccount(l, state.accountId!));
+  }, [visibleLines, state.accountId]);
 
   /**
    * Account-scoped lines limited to the active analysis window span.
@@ -486,22 +558,24 @@ export function useAnalysis(options?: UseAnalysisOptions) {
    */
   const matrixLines = useMemo(() => {
     if (state.screen === 'account-cats' && state.focusAccountId) {
-      return data.lines.filter((l) => lineTouchesAccount(l, state.focusAccountId!));
+      return visibleLines.filter((l) =>
+        lineTouchesAccount(l, state.focusAccountId!),
+      );
     }
     return scopedLines;
-  }, [data.lines, scopedLines, state.screen, state.focusAccountId]);
+  }, [visibleLines, scopedLines, state.screen, state.focusAccountId]);
 
   /** Per-account I/E/T for the Accounts report (newest period). */
   const accountTotals = useMemo(() => {
     const latestPeriod = data.window.periods[0];
     if (!latestPeriod) {
-      return data.accounts.map((a) => ({
+      return visibleAccounts.map((a) => ({
         account: a,
         totals: computeTransferTotals([], a.id),
       }));
     }
-    return data.accounts.map((a) => {
-      const lines = data.lines.filter(
+    return visibleAccounts.map((a) => {
+      const lines = visibleLines.filter(
         (l) =>
           lineTouchesAccount(l, a.id) &&
           analysisDateOnly(l.transactionDate) >=
@@ -511,7 +585,7 @@ export function useAnalysis(options?: UseAnalysisOptions) {
       );
       return { account: a, totals: computeTransferTotals(lines, a.id) };
     });
-  }, [data.accounts, data.lines, data.window]);
+  }, [visibleAccounts, visibleLines, data.window]);
 
   /**
    * Category filter options for Categories matrix + cash-flow calendar.
@@ -637,8 +711,20 @@ export function useAnalysis(options?: UseAnalysisOptions) {
   }, [scopedLines, data.window]);
 
   const cashbackReport = useMemo(() => {
-    return buildCashbackReport(scopedLines, data.window, 40);
+    return buildCashbackReport(scopedLines, data.window);
   }, [scopedLines, data.window]);
+
+  const cashbackRatesReport = useMemo(() => {
+    return buildCashbackRatesReport(
+      scopedLines,
+      data.window,
+      visibleAccounts.map((a) => ({
+        id: a.id,
+        name: a.name,
+        icon: a.icon,
+      })),
+    );
+  }, [scopedLines, data.window, visibleAccounts]);
 
   const rankedByField = useMemo(() => {
     const flow = state.flow;
@@ -673,7 +759,9 @@ export function useAnalysis(options?: UseAnalysisOptions) {
 
   return {
     state,
-    data,
+    data: { ...data, accounts: visibleAccounts, lines: visibleLines, loading },
+    hideArchivedAccounts,
+    setHideArchivedAccounts,
     setGrain,
     setCustomRange,
     setPeriodCount,
@@ -700,6 +788,7 @@ export function useAnalysis(options?: UseAnalysisOptions) {
     topSpends,
     transferList,
     cashbackReport,
+    cashbackRatesReport,
     windowRangeLabel,
     isCustomPeriod,
     canStepPeriodForward,

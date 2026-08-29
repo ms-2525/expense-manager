@@ -14,9 +14,11 @@ import {
   collectRecurringTemplateRuleIssues,
   firstOccurrenceOnOrAfter,
   isRecurringPattern,
-  nextOccurrenceAfter,
+  nextDueAfterTemplateSave,
+  collectPostedDates,
   RECURRING_PATTERNS,
   type RecurringPattern,
+  type RecurringTemplateSchedule,
 } from '@/domain/recurring';
 import {
   TRANSACTION_TYPES,
@@ -562,10 +564,69 @@ export async function createRecurringTemplate(
   });
 }
 
+/** Occurrence calendar dates already posted for this template (txn dates). */
+export async function listPostedOccurrenceDatesForTemplate(
+  db: AppDatabase,
+  userId: string,
+  templateId: string,
+): Promise<string[]> {
+  const rows = await db.getAllAsync<{ transaction_date: string }>(
+    `SELECT transaction_date
+     FROM transactions
+     WHERE user_id = ? AND recurring_template_id = ?`,
+    userId,
+    templateId,
+  );
+  const dates: string[] = [];
+  for (const row of rows) {
+    if (!dates.includes(row.transaction_date)) dates.push(row.transaction_date);
+  }
+  return dates;
+}
+
+function scheduleForTemplateSave(
+  existing: RecurringTemplate,
+  data: NormalizedTemplate,
+  postedDates: string[],
+): RecurringTemplateSchedule {
+  return {
+    id: existing.id,
+    name: data.name,
+    isActive: true,
+    type: data.type,
+    pattern: data.pattern,
+    weeklyWeekday: data.weeklyWeekday,
+    weeklyDaysMask: data.weeklyDaysMask,
+    monthDay: data.monthDay,
+    annualMonth: data.annualMonth,
+    annualDay: data.annualDay,
+    startDate: data.startDate,
+    endDate: data.endDate,
+    nextDueDate: existing.nextDueDate,
+    lastPostedDate: existing.lastPostedDate,
+    skipDates: existing.skipDates,
+    postedDates,
+    incomeAmountMinor: data.incomeAmountMinor,
+    expenseAmountMinor: data.expenseAmountMinor,
+    transferAmountMinor: data.transferAmountMinor,
+    outflowAccountId: data.outflowAccountId,
+    inflowAccountId: data.inflowAccountId,
+    categoryId: data.categoryId,
+    subcategoryId: data.subcategoryId,
+    paymentModeId: data.paymentModeId,
+    payeeId: data.payeeId,
+    remarks: data.remarks,
+    cashbackPercentBp: data.cashbackPercentBp,
+    transactionTime: data.transactionTime,
+    tagIds: data.tagIds,
+  };
+}
+
 /**
  * Update template fields. Future schedule only — does not rewrite past
- * occurrence transactions. Recomputes next_due from max(start, day after last_posted)
- * when schedule bounds / pattern change, otherwise preserves next_due when still valid.
+ * occurrence transactions. Next due uses `nextDueAfterTemplateSave`
+ * (❓ Q3 Option A): new calendar, keep still-valid unpaid dates, do not
+ * jump from last_posted alone.
  */
 export async function updateRecurringTemplate(
   db: AppDatabase,
@@ -579,33 +640,14 @@ export async function updateRecurringTemplate(
   const data = normalizeInput(input);
   const now = nowIso();
 
-  // Future-only: keep last_posted; recompute next due after last posted (or start).
-  const scheduleCfg = {
-    pattern: data.pattern,
-    weeklyWeekday: data.weeklyWeekday,
-    weeklyDaysMask: data.weeklyDaysMask,
-    monthDay: data.monthDay,
-    annualMonth: data.annualMonth,
-    annualDay: data.annualDay,
-  };
-
-  let nextDue: string | null;
-  if (existing.lastPostedDate) {
-    nextDue = nextOccurrenceAfter(existing.lastPostedDate, scheduleCfg);
-    if (nextDue && nextDue < data.startDate) {
-      nextDue = firstOccurrenceOnOrAfter(data.startDate, scheduleCfg);
-    }
-    if (nextDue && data.endDate && nextDue > data.endDate) nextDue = null;
-  } else {
-    // No posts yet — keep advanced cancel cursor when still valid under new pattern.
-    const fresh = initialNextDue(data);
-    if (existing.nextDueDate && fresh && existing.nextDueDate > fresh) {
-      nextDue = firstOccurrenceOnOrAfter(existing.nextDueDate, scheduleCfg);
-      if (nextDue && data.endDate && nextDue > data.endDate) nextDue = null;
-    } else {
-      nextDue = fresh;
-    }
-  }
+  const postedDates = collectPostedDates(
+    await listPostedOccurrenceDatesForTemplate(db, userId, id),
+    existing.lastPostedDate,
+  );
+  const nextDue = nextDueAfterTemplateSave({
+    template: scheduleForTemplateSave(existing, data, postedDates),
+    previousNextDue: existing.nextDueDate,
+  });
 
   await assertTagsExist(db, userId, data.tagIds);
 
@@ -651,33 +693,6 @@ export async function updateRecurringTemplate(
     );
     await replaceTemplateTags(db, userId, id, data.tagIds);
 
-    const updated = await getRecurringTemplate(db, userId, id);
-    if (!updated) throw new Error('Template was not updated. Please try again.');
-    return updated;
-  });
-}
-
-/** Pause / stop — no new candidates; history kept. */
-export async function setRecurringTemplateActive(
-  db: AppDatabase,
-  userId: string,
-  id: string,
-  isActive: boolean,
-): Promise<RecurringTemplate> {
-  const existing = await getRecurringTemplate(db, userId, id);
-  if (!existing) throw new Error('Template not found.');
-  const now = nowIso();
-
-  return runDbWrite(async () => {
-    await db.runAsync(
-      `UPDATE recurring_templates
-       SET is_active = ?, updated_at = ?
-       WHERE id = ? AND user_id = ?`,
-      isActive ? 1 : 0,
-      now,
-      id,
-      userId,
-    );
     const updated = await getRecurringTemplate(db, userId, id);
     if (!updated) throw new Error('Template was not updated. Please try again.');
     return updated;

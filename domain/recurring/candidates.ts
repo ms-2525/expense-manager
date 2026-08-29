@@ -280,3 +280,44 @@ export function nextDueAfterResolve(args: {
   if (template.endDate && next > template.endDate) return null;
   return next;
 }
+
+/**
+ * Far horizon so template-Save pointer may sit on a future occurrence.
+ * Must be a valid storage ISO (years 1900–2100). Catch-up UI still lists
+ * only dates ≤ today.
+ */
+const TEMPLATE_SAVE_POINTER_HORIZON_ISO = '2100-12-31';
+
+/**
+ * After template Save (❓ Q3 Option A): next_due on the **new** calendar.
+ *
+ * Walk starts at the current pointer (not start_date) so pruned skips stay
+ * dead. Posted / skipped dates are never re-offered. Amount/name/tag Save
+ * keeps an earlier unpaid date that is still valid (later-first Accept).
+ * Pattern / start / end / weekday / day-of-month Save drops dates that are
+ * no longer occurrences.
+ */
+export function nextDueAfterTemplateSave(args: {
+  template: RecurringTemplateSchedule;
+  /** `next_due_date` before this Save. Null / empty → start_date. */
+  previousNextDue: string | null;
+}): string | null {
+  const { template, previousNextDue } = args;
+  const start = template.startDate;
+  let from =
+    previousNextDue != null && previousNextDue.length > 0
+      ? previousNextDue
+      : start;
+  if (from < start) from = start;
+
+  const listed = listCatchUpCandidatesForTemplate(
+    {
+      ...template,
+      isActive: true,
+      nextDueDate: from,
+    },
+    TEMPLATE_SAVE_POINTER_HORIZON_ISO,
+    1,
+  );
+  return listed[0]?.scheduledDate ?? null;
+}

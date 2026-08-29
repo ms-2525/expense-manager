@@ -37,7 +37,19 @@ describe('resolveSmsAddPaint', () => {
         isSmsAdd: true,
         hasCandidate: false,
         inboxReady: true,
+        inboxRefreshing: false,
       }),
     ).toBe('missing');
+  });
+
+  it('waits while a tray tap refresh is still filling the inbox list', () => {
+    expect(
+      resolveSmsAddPaint({
+        isSmsAdd: true,
+        hasCandidate: false,
+        inboxReady: true,
+        inboxRefreshing: true,
+      }),
+    ).toBe('waiting-inbox');
   });
 });

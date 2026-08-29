@@ -40,10 +40,13 @@ export {
 export {
   fillAmountMinor,
   leftoverCardId,
+  budgetShowsLeftoverInnerCard,
+  lineMatchesAnyBudgetedSlice,
   lineMatchesCard,
   lineMatchesKind,
   lineMatchesParentEnvelope,
   parentHasSliceRows,
+  parentSpentFollowsBudgetedSlicesOnly,
   sliceSubIdsForParent,
 } from './match';
 
@@ -57,7 +60,7 @@ export {
 } from './range';
 
 export { project } from './project';
-export { budgetPaceChildGrains, budgetPaceRows } from './pace';
+export { budgetPaceChildGrains, budgetPaceDivisorCaption, budgetPaceRows } from './pace';
 export { sortCards } from './sort';
 
 export {

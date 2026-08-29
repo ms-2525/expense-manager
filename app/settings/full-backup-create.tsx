@@ -13,6 +13,10 @@ import {
 } from 'react-native';
 
 import {
+  DEFAULT_AMOUNT_DISPLAY_FORMAT,
+  type AmountDisplayFormat,
+} from '@/domain/money';
+import {
   countPresentAttachmentFiles,
   exportAndSharePresentAttachments,
   shouldOfferCreateAttachmentsZip,
@@ -26,7 +30,7 @@ import {
   writeBackupFile,
   type FullBackupCounts,
 } from '@/importExport/fullBackup';
-import { openAppDatabase } from '@/storage/local';
+import { openAppDatabase, getUserProfile } from '@/storage/local';
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import {
   fullBackupCreateLoadErrorMessage,
@@ -43,6 +47,7 @@ import { Screen } from '@/ui/components/Screen';
 import { WarningDialog } from '@/ui/components/WarningDialog';
 import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
+import { useSoftRefreshLoading } from '@/ui/hooks/useSoftRefreshLoading';
 import {
   colors,
   fonts,
@@ -55,11 +60,14 @@ export default function FullBackupCreateScreen() {
   const router = useRouter();
   const { userId } = useDataMode();
   const { showError, showNotice, noticeDialog } = useNoticeDialog();
-  const [loading, setLoading] = useState(true);
+  const { loading, setLoading, beginSoftLoad, markSoftPainted } =
+    useSoftRefreshLoading(true);
   const [sharing, setSharing] = useState(false);
   const [zipSharing, setZipSharing] = useState(false);
   const [offerZip, setOfferZip] = useState(false);
   const [counts, setCounts] = useState<FullBackupCounts | null>(null);
+  const [amountDisplayFormat, setAmountDisplayFormat] =
+    useState<AmountDisplayFormat>(DEFAULT_AMOUNT_DISPLAY_FORMAT);
   const [fileName, setFileName] = useState(buildBackupFileName());
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -69,20 +77,24 @@ export default function FullBackupCreateScreen() {
       setLoading(false);
       return;
     }
-    setLoading(true);
+    beginSoftLoad(userId);
     setLoadError(null);
     try {
       const db = await openAppDatabase();
-      const summary = await buildBackupSummary(db, userId);
+      const [summary, profile] = await Promise.all([
+        buildBackupSummary(db, userId),
+        getUserProfile(db, userId),
+      ]);
       setCounts(summary);
+      if (profile) setAmountDisplayFormat(profile.amountDisplayFormat);
       setFileName(buildBackupFileName());
+      markSoftPainted(userId);
     } catch (e) {
-      setCounts(null);
       setLoadError(fullBackupCreateLoadErrorMessage(e));
     } finally {
       setLoading(false);
     }
-  }, [userId]);
+  }, [userId, beginSoftLoad, markSoftPainted, setLoading]);
 
   useFocusEffect(
     useCallback(() => {
@@ -193,8 +205,12 @@ export default function FullBackupCreateScreen() {
         contentContainerStyle={styles.pad}
         showsVerticalScrollIndicator={false}
       >
+        {loadError ? <Text style={styles.error}>{loadError}</Text> : null}
         <Text style={styles.fileName}>{fileName}</Text>
-        <FullBackupSummaryTables counts={counts} />
+        <FullBackupSummaryTables
+          counts={counts}
+          amountDisplayFormat={amountDisplayFormat}
+        />
         <AttachmentsZipTip visible={counts.attachments > 0} />
       </ScrollView>
       <View style={styles.footer}>
@@ -226,7 +242,7 @@ export default function FullBackupCreateScreen() {
           if (zipSharing) return;
           setOfferZip(false);
         }}
-        onConfirm={() => void onShareAttachmentsZip()}
+        onConfirm={onShareAttachmentsZip}
       />
       {noticeDialog}
     </Screen>
@@ -240,6 +256,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: space[4],
   },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  error: {
+    fontFamily: fonts.medium,
+    fontSize: fontSize.sm,
+    color: colors.moneyNegative,
+    marginBottom: space[8],
+  },
   fileName: {
     fontFamily: fonts.semibold,
     fontSize: fontSize.sm,

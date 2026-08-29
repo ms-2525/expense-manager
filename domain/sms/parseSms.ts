@@ -4,6 +4,7 @@ import { extractTransactionDate } from './extractDate';
 import {
   buildSmsFingerprint,
   fingerprintStateForMessage,
+  smsFingerprintHashAlias,
 } from './fingerprint';
 import {
   bodyMatchesAnyKeyword,
@@ -56,6 +57,7 @@ export function parseSmsMessage(input: ParseSmsInput): SmsParseOutcome {
 
   const candidateBase: Omit<SmsCandidate, 'possibleDuplicate'> = {
     fingerprint,
+    hashAlias: smsFingerprintHashAlias(message),
     typeGuess: typeResult.kind,
     amountMinor,
     transactionDate,

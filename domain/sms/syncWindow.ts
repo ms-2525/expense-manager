@@ -1,30 +1,11 @@
-import { subDays, subMinutes } from 'date-fns';
+import { subDays } from 'date-fns';
 
-export const CATCH_UP_OVERLAP_MINUTES = 15;
 export const FULL_RESCAN_DAYS = 90;
 export const FULL_RESCAN_MAX_MESSAGES = 100;
 
 export type TimestampedSms = {
   receivedAt: string;
 };
-
-/** Catch-up reads from last sync minus overlap (PRD §7.0). */
-export function catchUpWindowStart(
-  lastSmsSyncAt: string | null,
-): Date | null {
-  if (!lastSmsSyncAt) return null;
-  return subMinutes(new Date(lastSmsSyncAt), CATCH_UP_OVERLAP_MINUTES);
-}
-
-export function isInCatchUpWindow(
-  receivedAt: string,
-  lastSmsSyncAt: string | null,
-): boolean {
-  if (!lastSmsSyncAt) return true;
-  const start = catchUpWindowStart(lastSmsSyncAt);
-  if (!start) return true;
-  return new Date(receivedAt) >= start;
-}
 
 export function isInFullRescanDateWindow(
   receivedAt: string,

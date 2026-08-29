@@ -27,6 +27,7 @@ import { SmsParseCautionStrip } from '@/ui/sms/SmsParseCautionStrip';
 import {
   formatSmsReceivedLine,
   smsCandidateDateTimeLabels,
+  smsInboxCardTimeLine,
 } from '@/ui/sms/formatSmsDisplay';
 import {
   colors,
@@ -131,6 +132,7 @@ export const SmsCandidateCard = memo(function SmsCandidateCard({
     dateDisplayFormat,
     timeDisplayFormat,
   );
+  const timeLine = smsInboxCardTimeLine(timeLabel, candidate.dateSource);
 
   // Absolute meta column does not stretch the card — grow body to fit amount/date/"In message".
   const bodyMinHeight =
@@ -185,14 +187,17 @@ export const SmsCandidateCard = memo(function SmsCandidateCard({
           >
             {dateLabel}
           </Text>
-          {timeLabel ? (
+          {timeLine ? (
             <Text
               style={[
-                styles.date,
-                messageDateMismatch && styles.dateMessageMismatch,
+                timeLine.missing ? styles.timeMissing : styles.date,
+                !timeLine.missing &&
+                  messageDateMismatch &&
+                  styles.dateMessageMismatch,
               ]}
+              numberOfLines={timeLine.missing ? 2 : 1}
             >
-              {timeLabel}
+              {timeLine.text}
             </Text>
           ) : null}
           {dateSourceCaution ? (
@@ -351,5 +356,14 @@ const styles = StyleSheet.create({
   },
   dateMessageMismatch: {
     color: colors.btnWarningLabel,
+  },
+  timeMissing: {
+    fontFamily: fonts.bold,
+    fontSize: fontSize.sm,
+    color: colors.btnWarningLabel,
+    textAlign: 'right',
+    marginTop: space[2],
+    lineHeight: fontSize.sm + 4,
+    maxWidth: 120,
   },
 });

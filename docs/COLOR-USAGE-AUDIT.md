@@ -1,5 +1,13 @@
 # Color Usage Audit — Expense Manager
 
+> **Do not use this file as live truth.** It is a dated audit snapshot. The ledger already marks this file **stale**.
+>
+> Live map: [`AI_LEDGER.md`](../AI_LEDGER.md) + [`AGENTS.md`](../AGENTS.md) + [`docs/IMPLEMENTATION.md`](IMPLEMENTATION.md).
+> Remaining-opens tracker: [`AUDIT_PROGRESS.md`](../AUDIT_PROGRESS.md).
+> Findings: [`docs/COMPREHENSIVE-AUDIT-REPORT.md`](COMPREHENSIVE-AUDIT-REPORT.md).
+>
+> Unused leftover helpers in near-duplicate §4.3 were deleted 2026-08-28.
+
 **Date:** 2026-08-26 · **Type:** read-only analysis (no code changed) · **Purpose:** baseline before a color-scheme redesign
 
 **Scope:** 1,090 code files (`*.ts`, `*.tsx`, `*.js`, `*.jsx`, `*.css` in `app/`, `application/`, `capture/`, `domain/`, `features/`, `importExport/`, `plugins/`, `prototype/`, `scripts/`, `storage/`, `ui/`, plus root configs). `node_modules`, `.expo`, native `android/` build output excluded; `android/.../res/values/colors.xml` inspected manually.

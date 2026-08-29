@@ -161,7 +161,10 @@ describe('showSmsCandidateNotification dedupe', () => {
         identifier: 'sms-candidate:dev:42',
         content: expect.objectContaining({
           title: '-₹1,250.00',
-          data: { smsFingerprint: 'dev:42' },
+          data: {
+            smsFingerprint: 'dev:42',
+            smsBody: candidate.body,
+          },
         }),
       }),
     );

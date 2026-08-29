@@ -1,8 +1,9 @@
 /**
- * Global motion — one library, three languages:
+ * Global motion — three languages plus one named exception:
  * - **fade**  — tabs, dialogs, section enter, content fade
  * - **push**  — stack drill-in only (`stackMotion.push` on real routes)
  * - **sheet** — pickers, forms, calculator, overlays
+ * - **toggleSpring** — switch bounce only (not overlay motion)
  *
  * Do not invent per-feature Reanimated builders. Use presets / stackMotion / tabMotion.
  */
@@ -27,6 +28,7 @@ export {
   motionEasing,
   motionStagger,
   overlayExitDuration,
+  toggleSpring,
 } from '@/ui/motion/tokens';
 export { useOverlayMount } from '@/ui/motion/useOverlayMount';
 

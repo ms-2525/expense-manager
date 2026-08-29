@@ -345,7 +345,7 @@ export default function EditTransactionScreen() {
         confirmDestructive
         loading={deleting}
         onCancel={() => setConfirmDelete(false)}
-        onConfirm={() => void handleDelete()}
+        onConfirm={handleDelete}
       />
     </Screen>
   );

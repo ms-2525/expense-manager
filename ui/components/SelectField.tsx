@@ -40,7 +40,6 @@ import {
   fonts,
   fontSize,
   iconSize,
-  layout,
   radii,
   settingsSectionAccents,
   space,
@@ -374,7 +373,7 @@ export function SelectField({
       <CenteredOverlay
         visible={sheetOpen}
         onDismiss={dismissWithoutSelection}
-        bodyStyle={styles.sheet}
+        bodyStyle={selectSheetStyles.sheet}
         cardStyle={sheetCardStyle}
         motionVariant={motionVariant}
       >
@@ -523,7 +522,7 @@ function SheetRow({
         {selected ? (
           <Ionicons
             name="checkmark"
-            size={20}
+            size={iconSize.chevron}
             color={checkColor}
             style={styles.selectedCheck}
           />
@@ -588,11 +587,6 @@ const styles = StyleSheet.create({
   chevronSpacer: {
     width: 18,
     marginLeft: space[8],
-  },
-  sheet: {
-    paddingTop: space[16],
-    paddingBottom: space[16],
-    paddingHorizontal: layout.screenHorizontalPadding,
   },
   sheetList: {
     // Overridden at runtime via selectSheetListMaxHeight (grows with options).
@@ -685,10 +679,10 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   selectedCheck: {
-    width: 20,
+    width: iconSize.chevron,
   },
   selectedCheckSpacer: {
-    width: 20,
+    width: iconSize.chevron,
   },
   emptySearch: {
     fontFamily: fonts.regular,

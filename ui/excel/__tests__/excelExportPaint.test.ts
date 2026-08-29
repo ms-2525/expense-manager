@@ -53,6 +53,18 @@ describe('excelExportPaint', () => {
     ).toBe('ready');
   });
 
+  it('keeps a masters-only summary when a refresh fails', () => {
+    expect(
+      excelExportPaint({
+        loading: false,
+        error: 'timeout',
+        transactionCount: 0,
+        includeMasters: true,
+        hasSummary: true,
+      }),
+    ).toBe('ready');
+  });
+
   it('prefers the spinner while a load is in flight', () => {
     expect(
       excelExportPaint({

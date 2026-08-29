@@ -1,9 +1,4 @@
-import {
-  cashflowListLineMinor,
-  cashflowPeriodTotalsFromHomeLines,
-  cashflowScopeToLedgerListScope,
-  cashflowTransferNeutral,
-} from '../cashflowScope';
+import { cashflowPeriodTotalsFromHomeLines } from '../cashflowScope';
 import {
   emptyHomePeriodFlowTotals,
   type HomePeriodStatLine,
@@ -42,30 +37,6 @@ const lines: HomePeriodStatLine[] = [
     transactionDate: '2026-08-02',
   },
 ];
-
-describe('cashflowListLineMinor', () => {
-  it('matches global list polarity', () => {
-    expect(cashflowListLineMinor('expense', 10_000)).toBe(-10_000);
-    expect(cashflowListLineMinor('expense', -5_000)).toBe(5_000);
-    expect(cashflowListLineMinor('income', 5_000)).toBe(5_000);
-    expect(cashflowListLineMinor('income', -2_000)).toBe(-2_000);
-  });
-});
-
-describe('cashflowTransferNeutral', () => {
-  it('is portfolio-only for transfers', () => {
-    expect(cashflowTransferNeutral('portfolio', 'transfer')).toBe(true);
-    expect(cashflowTransferNeutral('account', 'transfer')).toBe(false);
-    expect(cashflowTransferNeutral('portfolio', 'expense')).toBe(false);
-  });
-});
-
-describe('cashflowScopeToLedgerListScope', () => {
-  it('maps portfolio ↔ global', () => {
-    expect(cashflowScopeToLedgerListScope('portfolio')).toBe('global');
-    expect(cashflowScopeToLedgerListScope('account')).toBe('account');
-  });
-});
 
 describe('cashflowPeriodTotalsFromHomeLines', () => {
   it('portfolio: signed I/E, transfer net 0, one transfer count', () => {

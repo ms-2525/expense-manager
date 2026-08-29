@@ -14,6 +14,14 @@ import {
 } from '@/domain/dates';
 import type { SmsCandidate } from '@/domain/sms';
 
+function formatIsoHmForDisplay(
+  iso: string,
+  timeDisplayFormat: TimeDisplayFormat,
+): string {
+  const at = parseISO(iso);
+  return formatHmForDisplay(format(at, 'HH:mm'), timeDisplayFormat);
+}
+
 /** Full ISO instant → profile date · time (with weekday on the date). */
 export function formatSmsTimestamp(
   iso: string,
@@ -23,8 +31,7 @@ export function formatSmsTimestamp(
   const at = parseISO(iso);
   const dateIso = format(at, 'yyyy-MM-dd');
   const dateLabel = formatIsoForDisplay(dateIso, dateDisplayFormat);
-  const timeHm = format(at, 'HH:mm');
-  const timeLabel = formatHmForDisplay(timeHm, timeDisplayFormat);
+  const timeLabel = formatIsoHmForDisplay(iso, timeDisplayFormat);
 
   return `${dateLabel} · ${timeLabel}`;
 }
@@ -32,6 +39,9 @@ export function formatSmsTimestamp(
 /**
  * Compact transaction date/time on candidate cards / notification summary.
  * No weekday (day section headers already show it).
+ * Time is only the clock parsed from the SMS (or the arrival clock when the
+ * date itself is the arrival day). Do not fill in arrival time for an
+ * in-message date.
  */
 export function smsCandidateDateTimeLabels(
   candidate: Pick<
@@ -54,6 +64,20 @@ export function smsCandidateDateTimeLabels(
     date,
     time: formatHmForDisplay(hm, timeDisplayFormat),
   };
+}
+
+/** Inbox card time under the date — sibling of “Amount not detected”. */
+export const SMS_INBOX_TIME_NOT_FOUND = 'No time found';
+
+export function smsInboxCardTimeLine(
+  time: string | null,
+  dateSource: SmsCandidate['dateSource'],
+): { text: string; missing: boolean } | null {
+  if (time) return { text: time, missing: false };
+  if (dateSource === 'message') {
+    return { text: SMS_INBOX_TIME_NOT_FOUND, missing: true };
+  }
+  return null;
 }
 
 /** Single-line date · time for notifications / compact summaries. */

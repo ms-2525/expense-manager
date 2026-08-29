@@ -26,7 +26,7 @@ export type BudgetRow = BudgetDefinition & {
 };
 
 export const budgetWriteSchema = z.object({
-  categoryId: z.string().min(1),
+  categoryId: z.string().min(1, 'Pick a category.'),
   subcategoryId: z.string().min(1).nullable(),
   parentBudgetId: z.string().min(1).nullable(),
   grain: z.enum(BUDGET_GRAINS),
@@ -162,9 +162,9 @@ export async function createBudget(
   const parsed = parseWrite(input);
   const id = newId();
   const payload: BudgetDefinition = { id, ...parsed };
-  assertOrThrow(payload, await existingDefinitions(db, userId));
   const now = nowIso();
   await runDbWrite(async () => {
+    assertOrThrow(payload, await existingDefinitions(db, userId));
     await db.runAsync(
       `INSERT INTO budgets (
          id, user_id, category_id, subcategory_id, parent_budget_id,
@@ -198,29 +198,29 @@ export async function updateBudget(
   if (!existingRow) throw new Error('Budget not found.');
   const parsed = parseWrite(input);
   const payload: BudgetDefinition = { id, ...parsed };
-  const existing = await existingDefinitions(db, userId);
-  assertOrThrow(payload, existing);
   const now = nowIso();
   const childDateUpdates: { id: string; startIso: string; endIso: string | null }[] =
     [];
-  if (parsed.parentBudgetId == null) {
-    for (const child of existing) {
-      if (child.parentBudgetId !== id) continue;
-      const planned = planChildDatesOnParentEdit({
-        previousParent: existingRow,
-        nextParent: payload,
-        child,
-      });
-      if (!planned) {
-        throw new BudgetConstraintError({ code: 'sub_dates_outside_parent' });
-      }
-      if (planned.startIso === child.startIso && planned.endIso === child.endIso) {
-        continue;
-      }
-      childDateUpdates.push({ id: child.id, ...planned });
-    }
-  }
   await runDbWrite(async () => {
+    const existing = await existingDefinitions(db, userId);
+    assertOrThrow(payload, existing);
+    if (parsed.parentBudgetId == null) {
+      for (const child of existing) {
+        if (child.parentBudgetId !== id) continue;
+        const planned = planChildDatesOnParentEdit({
+          previousParent: existingRow,
+          nextParent: payload,
+          child,
+        });
+        if (!planned) {
+          throw new BudgetConstraintError({ code: 'sub_dates_outside_parent' });
+        }
+        if (planned.startIso === child.startIso && planned.endIso === child.endIso) {
+          continue;
+        }
+        childDateUpdates.push({ id: child.id, ...planned });
+      }
+    }
     await withDbTransaction(db, async () => {
       await db.runAsync(
         `UPDATE budgets

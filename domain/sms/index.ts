@@ -46,14 +46,12 @@ export {
   smsInboxSearchHaystack,
   type SmsInboxSearchAccount,
 } from './inboxSearch';
+export { findSmsCandidate } from './findCandidate';
 export { parseSmsMessage } from './parseSms';
 export {
   advanceSyncWatermark,
-  catchUpWindowStart,
-  CATCH_UP_OVERLAP_MINUTES,
   FULL_RESCAN_DAYS,
   FULL_RESCAN_MAX_MESSAGES,
-  isInCatchUpWindow,
   isInFullRescanDateWindow,
   selectFullRescanMessages,
   shouldHideByFingerprint,

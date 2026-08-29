@@ -1,21 +1,26 @@
 /**
  * Which ledger stack header actions to show.
- * Read-only surfaces (e.g. CC statement) keep search; hide create affordances.
+ * Read-only CC statement: Cashback rates instead of Search; hide create.
  */
 
 export type AccountLedgerHeaderActionFlags = {
   showAdd: boolean;
   showSms: boolean;
   showSearch: boolean;
+  /** CC statement: Cashback rates report instead of Search. */
+  showCashbackRates: boolean;
 };
 
 export function accountLedgerHeaderActionFlags(options: {
   allowAddTransaction: boolean;
+  cashbackRatesInsteadOfSearch?: boolean;
 }): AccountLedgerHeaderActionFlags {
   const allowCreate = options.allowAddTransaction;
+  const rates = options.cashbackRatesInsteadOfSearch === true;
   return {
     showAdd: allowCreate,
     showSms: allowCreate,
-    showSearch: true,
+    showSearch: !rates,
+    showCashbackRates: rates,
   };
 }

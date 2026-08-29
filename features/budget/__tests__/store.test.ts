@@ -160,6 +160,17 @@ describe('budget storage CRUD', () => {
     }
   });
 
+  it('rejects a blank category with a plain pick message', () => {
+    try {
+      budgetWriteSchema.parse({ ...baseInput, categoryId: '' });
+      throw new Error('expected ZodError');
+    } catch (e) {
+      expect(e).toBeInstanceOf(ZodError);
+      expect((e as ZodError).issues[0]?.message).toMatch(/Pick a category/i);
+      expect((e as ZodError).issues[0]?.message).not.toMatch(/Too small/i);
+    }
+  });
+
   it('persists integer paise and rejects overlap / open-ended', async () => {
     const { db } = createMemoryDb();
     const created = await createBudget(db, 'u1', baseInput);

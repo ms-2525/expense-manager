@@ -7,7 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
 import { AppPressable } from '@/ui/components/AppPressable';
 
-import { colors, fonts, fontSize, layout, radii, space } from '@/ui/theme/tokens';
+import { colors, fonts, fontSize, iconSize, layout, radii, space } from '@/ui/theme/tokens';
 
 /**
  * Option-row budget for list maxHeight (pad + label + selected border + margin).
@@ -153,10 +153,10 @@ export const selectSheetStyles = StyleSheet.create({
     flexShrink: 0,
   },
   selectedCheck: {
-    width: 20,
+    width: iconSize.chevron,
   },
   selectedCheckSpacer: {
-    width: 20,
+    width: iconSize.chevron,
   },
   emptySearch: {
     fontFamily: fonts.regular,

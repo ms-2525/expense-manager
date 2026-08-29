@@ -4,7 +4,31 @@
  *
  * Use these in StyleSheets instead of raw magic numbers for color,
  * type, weight, spacing, and radius.
+ *
+ * Everyday blue and money polarity: one hex each, then role aliases + rgba
+ * ladders in this file. Do not add a colour library.
  */
+
+/** Pixel-identical `#RRGGBB` → `rgba(r, g, b, a)` (spaces after commas). */
+export function rgbaFromHex(
+  hex: string,
+  alpha: number,
+  fractionDigits = 2,
+): string {
+  if (!/^#[0-9a-fA-F]{6}$/.test(hex)) {
+    throw new Error(`rgbaFromHex expected #RRGGBB, got ${JSON.stringify(hex)}`);
+  }
+  const r = parseInt(hex.slice(1, 3), 16);
+  const g = parseInt(hex.slice(3, 5), 16);
+  const b = parseInt(hex.slice(5, 7), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha.toFixed(fractionDigits)})`;
+}
+
+const PRIMARY = '#1c6cff';
+const MONEY_POSITIVE = '#3dde7a';
+const MONEY_NEGATIVE = '#ff7a8a';
+const TEXT_MUTED = '#7f8ba4';
+const ACCENT_ORANGE = '#f68002';
 
 export const colors = {
   background: '#000814',
@@ -18,11 +42,11 @@ export const colors = {
    * Do not reintroduce a lighter second blue on everyday chrome
    * (audit #20), including Analysis chips.
    */
-  primary: '#1c6cff',
-  primaryGlow: 'rgba(28, 108, 255, 0.35)',
+  primary: PRIMARY,
+  primaryGlow: rgbaFromHex(PRIMARY, 0.35),
   textPrimary: '#f0f4fa',
   textSoft: '#c5d0e0',
-  textMuted: '#7f8ba4',
+  textMuted: TEXT_MUTED,
   textSecondary: '#6d82a0',
   /**
    * Amount polarity + income/expense — one scheme app-wide.
@@ -30,8 +54,8 @@ export const colors = {
    * Transaction screens should wash the canvas with the matching soft/tint tokens
    * (`moneyFlow` below), not a separate palette.
    */
-  moneyPositive: '#3dde7a',
-  moneyNegative: '#ff7a8a',
+  moneyPositive: MONEY_POSITIVE,
+  moneyNegative: MONEY_NEGATIVE,
   moneyNeutral: '#f0f4fa',
   /**
    * ReconciledCheckBadge fill (Home Last-txn + ledger kind row).
@@ -44,16 +68,16 @@ export const colors = {
    * Brighter than strokeStrong so fields read clearly on the navy canvas.
    */
   fieldBorder: 'rgba(255, 255, 255, 0.26)',
-  dangerSoft: 'rgba(255, 122, 138, 0.12)',
-  successSoft: 'rgba(61, 222, 122, 0.12)',
-  primarySoft: 'rgba(28, 108, 255, 0.18)',
+  dangerSoft: rgbaFromHex(MONEY_NEGATIVE, 0.12),
+  successSoft: rgbaFromHex(MONEY_POSITIVE, 0.12),
+  primarySoft: rgbaFromHex(PRIMARY, 0.18),
   /**
    * Semantic action hues. `Button` chips (and FormFooter, which is three
    * Buttons) use Border + Label on `surface` — never Bg as a solid fill.
    * Caution strips still use the Bg wells.
    * Do not invent gold, Material yellow, pastel chip text, or a second red.
    */
-  btnPrimaryBorder: 'rgba(28, 108, 255, 0.45)',
+  btnPrimaryBorder: rgbaFromHex(PRIMARY, 0.45),
   btnSuccessBg: 'rgba(26, 120, 70, 0.28)',
   btnSuccessBorder: 'rgba(61, 180, 110, 0.38)',
   btnSuccessLabel: '#6bcf8e',
@@ -73,9 +97,9 @@ export const colors = {
    * Violet = floating category chip purple (Refero Copilot tags / design-app “purple”).
    * Do not use `accentRed` on the tab bar (overspend / danger only).
    */
-  accentBlue: '#1c6cff',
+  accentBlue: PRIMARY,
   accentGreen: '#00cc4b',
-  accentOrange: '#f68002',
+  accentOrange: ACCENT_ORANGE,
   accentPink: '#ff33aa',
   accentRed: '#ff4433',
   accentPurple: '#c084fc',
@@ -84,7 +108,7 @@ export const colors = {
    * Ledger dates / Intelligence groups stay `accentPurple`.
    */
   accentPurpleDeep: '#a56ae8',
-  accentBlueSoft: 'rgba(28, 108, 255, 0.18)',
+  accentBlueSoft: rgbaFromHex(PRIMARY, 0.18),
   accentGreenSoft: 'rgba(0, 204, 75, 0.14)',
   accentOrangeSoft: 'rgba(246, 128, 2, 0.16)',
   accentPinkSoft: 'rgba(255, 51, 170, 0.14)',
@@ -105,7 +129,7 @@ export const colors = {
   switchThumbBorderOff: 'rgba(255, 255, 255, 0.35)',
   switchThumbBorderOn: 'rgba(255, 255, 255, 0.85)',
   switchGlyphOff: '#5c6d86',
-  switchGlyphOn: '#1c6cff',
+  switchGlyphOn: PRIMARY,
 
   /* ---------------------------------------------------------------------
    * Consolidation block (2026-08-26 color audit): literals below were
@@ -158,14 +182,14 @@ export const colors = {
    * Existing semantic rungs: `primarySoft` .18, `primaryGlow` .35,
    * `btnPrimaryBorder` .45.
    */
-  primaryA08: 'rgba(28, 108, 255, 0.08)',
-  primaryA14: 'rgba(28, 108, 255, 0.14)',
-  primaryA22: 'rgba(28, 108, 255, 0.22)',
-  primaryA32: 'rgba(28, 108, 255, 0.32)',
-  primaryA40: 'rgba(28, 108, 255, 0.40)',
-  primaryA50: 'rgba(28, 108, 255, 0.50)',
-  primaryA55: 'rgba(28, 108, 255, 0.55)',
-  primaryA92: 'rgba(28, 108, 255, 0.92)',
+  primaryA08: rgbaFromHex(PRIMARY, 0.08),
+  primaryA14: rgbaFromHex(PRIMARY, 0.14),
+  primaryA22: rgbaFromHex(PRIMARY, 0.22),
+  primaryA32: rgbaFromHex(PRIMARY, 0.32),
+  primaryA40: rgbaFromHex(PRIMARY, 0.4),
+  primaryA50: rgbaFromHex(PRIMARY, 0.5),
+  primaryA55: rgbaFromHex(PRIMARY, 0.55),
+  primaryA92: rgbaFromHex(PRIMARY, 0.92),
 
   /**
    * Income-green ladder (same 61,222,122 as `moneyPositive`).
@@ -173,12 +197,12 @@ export const colors = {
    * `moneyFlow.income.screenTint` .18. `successA40` intentionally shares the
    * income-border value (neutral alias for status chips/cards).
    */
-  successA07: 'rgba(61, 222, 122, 0.07)',
-  successA14: 'rgba(61, 222, 122, 0.14)',
-  successA35: 'rgba(61, 222, 122, 0.35)',
-  successA40: 'rgba(61, 222, 122, 0.40)',
-  successA45: 'rgba(61, 222, 122, 0.45)',
-  successA55: 'rgba(61, 222, 122, 0.55)',
+  successA07: rgbaFromHex(MONEY_POSITIVE, 0.07),
+  successA14: rgbaFromHex(MONEY_POSITIVE, 0.14),
+  successA35: rgbaFromHex(MONEY_POSITIVE, 0.35),
+  successA40: rgbaFromHex(MONEY_POSITIVE, 0.4),
+  successA45: rgbaFromHex(MONEY_POSITIVE, 0.45),
+  successA55: rgbaFromHex(MONEY_POSITIVE, 0.55),
 
   /**
    * Expense-red ladder (same 255,122,138 as `moneyNegative`).
@@ -186,29 +210,29 @@ export const colors = {
    * `moneyFlow.expense.screenTint` .22. `dangerA40` intentionally shares the
    * expense-border value (neutral alias for status chips/cards).
    */
-  dangerA08: 'rgba(255, 122, 138, 0.08)',
-  dangerA14: 'rgba(255, 122, 138, 0.14)',
-  dangerA35: 'rgba(255, 122, 138, 0.35)',
-  dangerA40: 'rgba(255, 122, 138, 0.40)',
-  dangerA45: 'rgba(255, 122, 138, 0.45)',
-  dangerA50: 'rgba(255, 122, 138, 0.50)',
-  dangerA55: 'rgba(255, 122, 138, 0.55)',
+  dangerA08: rgbaFromHex(MONEY_NEGATIVE, 0.08),
+  dangerA14: rgbaFromHex(MONEY_NEGATIVE, 0.14),
+  dangerA35: rgbaFromHex(MONEY_NEGATIVE, 0.35),
+  dangerA40: rgbaFromHex(MONEY_NEGATIVE, 0.4),
+  dangerA45: rgbaFromHex(MONEY_NEGATIVE, 0.45),
+  dangerA50: rgbaFromHex(MONEY_NEGATIVE, 0.5),
+  dangerA55: rgbaFromHex(MONEY_NEGATIVE, 0.55),
 
   /**
    * Slate ladder (same 127,139,164 as `textMuted` / transfer flow).
    * `slateA18`/`slateA40` intentionally share `moneyFlow.transfer` values.
    */
-  slateA12: 'rgba(127, 139, 164, 0.12)',
-  slateA18: 'rgba(127, 139, 164, 0.18)',
-  slateA28: 'rgba(127, 139, 164, 0.28)',
-  slateA40: 'rgba(127, 139, 164, 0.40)',
-  slateA45: 'rgba(127, 139, 164, 0.45)',
+  slateA12: rgbaFromHex(TEXT_MUTED, 0.12),
+  slateA18: rgbaFromHex(TEXT_MUTED, 0.18),
+  slateA28: rgbaFromHex(TEXT_MUTED, 0.28),
+  slateA40: rgbaFromHex(TEXT_MUTED, 0.4),
+  slateA45: rgbaFromHex(TEXT_MUTED, 0.45),
 
   /** Orange ladder (same 246,128,2 as `accentOrange`). */
-  orangeA14: 'rgba(246, 128, 2, 0.14)',
-  orangeA40: 'rgba(246, 128, 2, 0.40)',
-  orangeA45: 'rgba(246, 128, 2, 0.45)',
-  orangeA55: 'rgba(246, 128, 2, 0.55)',
+  orangeA14: rgbaFromHex(ACCENT_ORANGE, 0.14),
+  orangeA40: rgbaFromHex(ACCENT_ORANGE, 0.4),
+  orangeA45: rgbaFromHex(ACCENT_ORANGE, 0.45),
+  orangeA55: rgbaFromHex(ACCENT_ORANGE, 0.55),
 
   /** Purple ladder (same 192,132,252 as `accentPurple`). */
   purpleA35: 'rgba(192, 132, 252, 0.35)',
@@ -227,9 +251,9 @@ export const colors = {
   warningLabelBorder: 'rgba(201, 173, 85, 0.42)',
 
   /** Analysis calendar day-cell softs (inflow / outflow / investment). */
-  calendarInflowSoft: 'rgba(61, 222, 122, 0.26)',
-  calendarOutflowSoft: 'rgba(255, 122, 138, 0.28)',
-  calendarInvestSoft: 'rgba(246, 128, 2, 0.30)',
+  calendarInflowSoft: rgbaFromHex(MONEY_POSITIVE, 0.26),
+  calendarOutflowSoft: rgbaFromHex(MONEY_NEGATIVE, 0.28),
+  calendarInvestSoft: rgbaFromHex(ACCENT_ORANGE, 0.3),
 
   /** Subtle divider line — `textSoft` hue at low alpha (ledger/grouping). */
   dividerSoft: 'rgba(197, 208, 224, 0.28)',
@@ -329,30 +353,30 @@ export const moneyFlow = {
   income: {
     solid: colors.moneyPositive,
     soft: colors.successSoft,
-    border: 'rgba(61, 222, 122, 0.40)',
+    border: colors.successA40,
     /**
      * Full-screen wash for income transaction UI (~2× prior 0.08).
      * Shared app-wide so all type washes stay coherent (ticket 05a).
      */
-    screenTint: 'rgba(61, 222, 122, 0.18)',
+    screenTint: rgbaFromHex(MONEY_POSITIVE, 0.18),
   },
   expense: {
     solid: colors.moneyNegative,
     soft: colors.dangerSoft,
-    border: 'rgba(255, 122, 138, 0.40)',
+    border: colors.dangerA40,
     /**
      * Full-screen wash for expense transaction UI (~2.5–3× prior 0.08).
      * Stronger than income/transfer so expense reads clearly redder.
      */
-    screenTint: 'rgba(255, 122, 138, 0.22)',
+    screenTint: rgbaFromHex(MONEY_NEGATIVE, 0.22),
   },
   transfer: {
     /** Slate grey — neutral vs income green / expense red (not primary blue). */
     solid: colors.textMuted,
-    soft: 'rgba(127, 139, 164, 0.18)',
-    border: 'rgba(127, 139, 164, 0.40)',
+    soft: colors.slateA18,
+    border: colors.slateA40,
     /** Full-screen wash for transfer transaction UI. */
-    screenTint: 'rgba(127, 139, 164, 0.16)',
+    screenTint: rgbaFromHex(TEXT_MUTED, 0.16),
   },
 } as const;
 
@@ -363,7 +387,7 @@ export const settingsSectionAccents = {
   data: {
     solid: colors.accentBlue,
     soft: colors.accentBlueSoft,
-    border: 'rgba(28, 108, 255, 0.35)',
+    border: colors.primaryGlow,
   },
   display: {
     solid: colors.accentOrange,

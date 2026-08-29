@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AppHeader, HeaderIconButton } from '@/ui/components/AppHeader';
 import { tabBarAccent } from '@/ui/components/tabBarPaint';
@@ -13,20 +13,24 @@ import { Screen } from '@/ui/components/Screen';
 import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { AnalysisTransactionSheet } from '@/ui/analysis/AnalysisTransactionSheet';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
+import { listRefreshPaint } from '@/ui/presentation/listRefreshPaint';
 import { masterOptionLabel } from '@/ui/components/transactionFormOptionLabels';
 import { useDataMode } from '@/storage/mode/DataModeContext';
-import { layout, space } from '@/ui/theme/tokens';
+import { colors, fonts, fontSize, layout, space } from '@/ui/theme/tokens';
 
 import { ZodError } from 'zod';
 
 import {
   BudgetConstraintError,
   formatBudgetGrainLabel,
+  leftoverCardId,
   type BudgetGrain,
 } from '../domain';
 import type { BudgetWriteInput } from '../storage/store';
 import { BudgetCard } from './BudgetCard';
 import {
+  budgetBreakupTxnTarget,
+  budgetCardOpensBreakup,
   budgetCardSheetSubtitle,
   budgetCardShowsEdit,
 } from './budgetCardLines';
@@ -50,6 +54,7 @@ import { BudgetCategorySection } from './BudgetCategorySection';
 import { BudgetEditor, type BudgetEditorTarget } from './BudgetEditor';
 import { BudgetGrainSection } from './BudgetGrainSection';
 import { BudgetLinkedSheet } from './BudgetLinkedSheet';
+import { BudgetBreakupSheet } from './BudgetBreakupSheet';
 import { BudgetPaceSheet } from './BudgetPaceSheet';
 import { BudgetParentMenuSheet } from './BudgetParentMenuSheet';
 import {
@@ -75,6 +80,8 @@ export function BudgetScreen() {
   const [linkedCategoryId, setLinkedCategoryId] = useState<string | null>(null);
   const [txnSheetId, setTxnSheetId] = useState<string | null>(null);
   const [txnSheetOpen, setTxnSheetOpen] = useState(false);
+  const [txnSheetSubId, setTxnSheetSubId] = useState<string | null>(null);
+  const [breakupCard, setBreakupCard] = useState<BudgetPaintCard | null>(null);
   const [highlightCardId, setHighlightCardId] = useState<string | null>(null);
   const [paceCard, setPaceCard] = useState<BudgetPaintCard | null>(null);
   const [menuCard, setMenuCard] = useState<BudgetPaintCard | null>(null);
@@ -157,14 +164,65 @@ export function BudgetScreen() {
       : null;
     setEditor({ mode: 'edit', row, flow: page.flow, parent });
     setLinkedCategoryId(null);
+    setPaceCard(null);
+    setBreakupCard(null);
     setTxnSheetOpen(false);
     setTxnSheetId(null);
+    setTxnSheetSubId(null);
   }
 
-  function openTransactions(card: BudgetPaintCard) {
+  function openTransactions(
+    card: BudgetPaintCard,
+    subcategoryId: string | null = null,
+  ) {
     setLinkedCategoryId(null);
+    setBreakupCard(null);
+    setTxnSheetSubId(subcategoryId);
     setTxnSheetId(card.id);
     setTxnSheetOpen(true);
+  }
+
+  function onPressBudgetCard(card: BudgetPaintCard) {
+    if (
+      budgetCardOpensBreakup({
+        isLeftover: card.isLeftover,
+        parentBudgetId: card.parentBudgetId,
+      })
+    ) {
+      setLinkedCategoryId(null);
+      setPaceCard(null);
+      setTxnSheetOpen(false);
+      setTxnSheetId(null);
+      setTxnSheetSubId(null);
+      setBreakupCard(card);
+      return;
+    }
+    openTransactions(card);
+  }
+
+  function openBreakupSub(row: {
+    storedCardId: string | null;
+    subcategoryId: string;
+  }) {
+    const source = breakupCard;
+    if (!source) return;
+    const leftoverPaint = source.isLeftover
+      ? source
+      : findPaintCard(leftoverCardId(source.id));
+    const target = budgetBreakupTxnTarget({
+      storedCardId: row.storedCardId,
+      subcategoryId: row.subcategoryId,
+      sourceId: source.id,
+      leftoverPaintId: leftoverPaint?.id ?? null,
+    });
+    const card =
+      findPaintCard(target.cardId) ??
+      (target.cardId === source.id ? source : null);
+    if (!card) {
+      openTransactions(source, row.subcategoryId);
+      return;
+    }
+    openTransactions(card, target.subcategoryId);
   }
 
   function tryScrollToLinkedCard(id: string) {
@@ -203,9 +261,24 @@ export function BudgetScreen() {
   }
 
   const txnSheetCard = txnSheetId ? findPaintCard(txnSheetId) : null;
-  const txnSheetLines = txnSheetCard
+  const txnSheetLinesRaw = txnSheetCard
     ? page.linesForCard(txnSheetCard)
     : [];
+  const txnSheetLines = txnSheetSubId
+    ? txnSheetLinesRaw.filter((line) => line.subcategoryId === txnSheetSubId)
+    : txnSheetLinesRaw;
+  const txnSheetTitle = txnSheetSubId
+    ? (page.subcategories.find((sub) => sub.id === txnSheetSubId)?.name ??
+      txnSheetCard?.name ??
+      '')
+    : (txnSheetCard?.name ?? '');
+  const txnSheetTitleIcon =
+    (txnSheetSubId
+      ? page.subcategories.find((sub) => sub.id === txnSheetSubId)?.icon
+      : null) ??
+    txnSheetCard?.icon ??
+    page.categories.find((c) => c.id === txnSheetCard?.categoryId)?.icon ??
+    null;
   const txnSheetSubtitle =
     txnSheetCard?.clipStartIso && txnSheetCard.clipEndIso
       ? budgetCardSheetSubtitle({
@@ -322,6 +395,12 @@ export function BudgetScreen() {
       : visibleSections.some((section) => section.groups.length > 0);
   const viewToggle = budgetPageViewToggle(pageView);
 
+  const paint = listRefreshPaint({
+    loading: page.loading,
+    error: page.error,
+    rowCount: page.rows.length,
+  });
+
   const headerRight = (
     <>
       <HeaderIconButton
@@ -339,7 +418,7 @@ export function BudgetScreen() {
     </>
   );
 
-  if (page.loading) {
+  if (paint === 'loading') {
     return (
       <Screen edges={['top', 'left', 'right']}>
         <AppHeader
@@ -354,13 +433,13 @@ export function BudgetScreen() {
     );
   }
 
-  if (page.error && !hasCards) {
+  if (paint === 'error') {
     return (
       <Screen edges={['top', 'left', 'right']}>
         <AppHeader title="Budget" titleColor={tabBarAccent('budget')} />
         <LoadErrorState
           title="Could not load budgets"
-          body={page.error}
+          body={page.error ?? 'Could not load budgets.'}
           onRetry={() => void page.reload()}
         />
       </Screen>
@@ -387,6 +466,7 @@ export function BudgetScreen() {
         }}
         style={styles.chips}
       />
+      {page.error ? <Text style={styles.error}>{page.error}</Text> : null}
       <ScrollView
         ref={scrollRef}
         style={styles.flex}
@@ -450,8 +530,8 @@ export function BudgetScreen() {
                       currencySymbol={page.currencySymbol}
                       amountFormat={page.amountFormat}
                       dateFormat={page.dateFormat}
-                      onPressParent={openTransactions}
-                      onPressChild={openTransactions}
+                      onPressParent={onPressBudgetCard}
+                      onPressChild={onPressBudgetCard}
                       highlighted={
                         highlightCardId === slot.group.parent.id
                       }
@@ -496,8 +576,8 @@ export function BudgetScreen() {
                     currencySymbol={page.currencySymbol}
                     amountFormat={page.amountFormat}
                     dateFormat={page.dateFormat}
-                    onPressParent={openTransactions}
-                    onPressChild={openTransactions}
+                    onPressParent={onPressBudgetCard}
+                    onPressChild={onPressBudgetCard}
                     onPressMenu={setMenuCard}
                     highlighted={highlightCardId === group.parent.id}
                     onPressPercent={setPaceCard}
@@ -528,8 +608,8 @@ export function BudgetScreen() {
         currencySymbol={page.currencySymbol}
         saving={saving}
         onDismiss={() => setEditor(null)}
-        onSave={(input) => void save(input)}
-        onDelete={() => void remove()}
+        onSave={save}
+        onDelete={remove}
       />
       <BudgetCategoryFilterSheet
         visible={categoryFilterOpen}
@@ -572,19 +652,63 @@ export function BudgetScreen() {
       <BudgetPaceSheet
         visible={paceCard != null}
         card={paceCard}
+        titleIcon={
+          paceCard
+            ? (page.categories.find((c) => c.id === paceCard.categoryId)?.icon ??
+              paceCard.icon)
+            : null
+        }
         currencySymbol={page.currencySymbol}
         amountFormat={page.amountFormat}
         onDismiss={() => setPaceCard(null)}
+        onEdit={
+          paceCard && budgetCardShowsEdit(paceCard)
+            ? () => openEditor(paceCard)
+            : undefined
+        }
+      />
+      <BudgetBreakupSheet
+        visible={breakupCard != null}
+        title={breakupCard?.name ?? ''}
+        titleIcon={
+          breakupCard
+            ? (page.categories.find((c) => c.id === breakupCard.categoryId)
+                ?.icon ?? breakupCard.icon)
+            : null
+        }
+        grainLabel={
+          breakupCard ? formatBudgetGrainLabel(breakupCard.grain) : null
+        }
+        envelope={breakupCard}
+        rows={breakupCard ? page.breakupRowsForCard(breakupCard) : []}
+        currencySymbol={page.currencySymbol}
+        amountFormat={page.amountFormat}
+        onDismiss={() => setBreakupCard(null)}
+        onShowAll={() => {
+          if (breakupCard) openTransactions(breakupCard);
+        }}
+        onPressRow={openBreakupSub}
+        onEdit={
+          breakupCard && budgetCardShowsEdit(breakupCard)
+            ? () => openEditor(breakupCard)
+            : undefined
+        }
       />
       <AnalysisTransactionSheet
         visible={txnSheetOpen && txnSheetCard != null}
-        title={txnSheetCard?.name ?? ''}
+        title={txnSheetTitle}
+        titleIcon={txnSheetTitleIcon}
+        compactHeader
         subtitle={txnSheetSubtitle}
         currencySymbol={page.currencySymbol}
         amountDisplayFormat={page.amountFormat}
         dateDisplayFormat={page.dateFormat}
         transactions={txnSheetLines}
-        onClose={() => setTxnSheetOpen(false)}
+        groupByDay
+        onClose={() => {
+          setTxnSheetOpen(false);
+          setTxnSheetSubId(null);
+        }}
         onReopen={() => setTxnSheetOpen(true)}
         onPressTransaction={(transactionId) =>
           router.push(`/transactions/${transactionId}` as Href)
@@ -612,6 +736,12 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   chips: { marginBottom: space[14] },
+  error: {
+    fontFamily: fonts.medium,
+    fontSize: fontSize.sm,
+    color: colors.moneyNegative,
+    marginBottom: space[8],
+  },
   scroll: { gap: space[12] },
   sheetFooter: {
     paddingHorizontal: layout.screenHorizontalPadding,

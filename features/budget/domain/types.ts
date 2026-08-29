@@ -13,16 +13,20 @@ export const BUDGET_GRAINS = [
 
 export type BudgetGrain = (typeof BUDGET_GRAINS)[number];
 
-/** Strictly smaller boxes shown in the % pace matrix. */
+/** Strictly smaller boxes; `budgetPaceRows` also appends this card’s grain. */
 export const BUDGET_PACE_GRAINS = ['day', 'week', 'month'] as const;
 export type BudgetPaceGrain = (typeof BUDGET_PACE_GRAINS)[number];
 
 export type BudgetPaceRow = {
-  grain: BudgetPaceGrain;
+  grain: BudgetGrain;
   label: string;
   budgetMinor: number;
   spentMinor: number;
   safeMinor: number;
+  /** Caption under Budget / Spent / Safe — e.g. `(31 days)`, `(4 weeks)`. */
+  budgetDivisor: string;
+  spentDivisor: string;
+  safeDivisor: string;
 };
 
 export function isBudgetGrain(value: string): value is BudgetGrain {
@@ -53,6 +57,8 @@ export type BudgetProjectInput = BudgetDefinition & {
 
 /** Fields `project` reads from an Analysis line — not a second product line type. */
 export type BudgetSpendLine = {
+  /** Same-day walk order. Already on Analysis lines. No clock time. */
+  transactionId: string;
   transactionDate: string;
   type: 'expense' | 'income' | 'transfer';
   amountMinor: number;
@@ -85,7 +91,10 @@ export type BudgetProjection = {
   active: boolean;
   /** Derived leftover inner card — not a stored row. */
   isLeftover: boolean;
+  /** Counted envelope (never below 0). Card Spent / % / remaining. */
   spentMinor: number;
+  /** Plain signed net of matching lines. Brackets when it differs from Spent. */
+  rawNetMinor: number;
   fillAmountMinor: number;
   totalAmountMinor: number;
   remainingMinor: number;
@@ -95,7 +104,7 @@ export type BudgetProjection = {
   endIso: string | null;
   clipStartIso: string | null;
   clipEndIso: string | null;
-  /** Smaller-box pace; empty on Day grain and inactive cards. */
+  /** This grain + smaller; empty on inactive cards. */
   pace: BudgetPaceRow[];
 };
 

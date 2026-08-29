@@ -1,6 +1,10 @@
 /**
  * Residual leftover matching — the only place this rule lives.
  * `project` and parked `wouldExceedBudgets` both call these helpers.
+ *
+ * `fillAmountMinor` window: subtract only slices that overlap this box.
+ * Pass no window when the parent itself is not in force (before start /
+ * after end) — otherwise leftover fill jumps to the full parent amount.
  */
 
 import {
@@ -67,6 +71,37 @@ export function fillAmountMinor(
   return card.amountMinor - sliceSum;
 }
 
+/** Inner leftover card only when some typed amount remains for unbudgeted subs. */
+export function budgetShowsLeftoverInnerCard(
+  leftoverFillMinor: number,
+): boolean {
+  return leftoverFillMinor > 0;
+}
+
+/**
+ * Named slices use the whole parent amount → leftover card is hidden and
+ * parent Spent / Remaining / % follow those slices only (not other subs).
+ */
+export function parentSpentFollowsBudgetedSlicesOnly(
+  hasSlices: boolean,
+  leftoverFillMinor: number,
+): boolean {
+  return hasSlices && !budgetShowsLeftoverInnerCard(leftoverFillMinor);
+}
+
+/** True when the line belongs to a named slice of this parent. */
+export function lineMatchesAnyBudgetedSlice(
+  line: BudgetSpendLine,
+  parent: BudgetProjectInput,
+  definitions: readonly BudgetProjectInput[],
+): boolean {
+  for (const row of definitions) {
+    if (row.parentBudgetId !== parent.id) continue;
+    if (lineMatchesCard(line, row, definitions)) return true;
+  }
+  return false;
+}
+
 export function lineMatchesKind(
   line: BudgetSpendLine,
   flow: BudgetFlow,
@@ -78,7 +113,7 @@ export function lineMatchesKind(
   return !line.categoryIsInvestment;
 }
 
-/** Parent envelope: every posting on that category, including sliced subs. */
+/** Parent envelope: every posting on that category, including sliced subs. Used when leftover fill > 0 or there are no slices. */
 export function lineMatchesParentEnvelope(
   line: BudgetSpendLine,
   card: BudgetProjectInput,

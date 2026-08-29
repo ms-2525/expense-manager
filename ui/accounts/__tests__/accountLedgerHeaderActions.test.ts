@@ -8,6 +8,7 @@ describe('accountLedgerHeaderActionFlags', () => {
       showAdd: false,
       showSms: false,
       showSearch: true,
+      showCashbackRates: false,
     });
   });
 
@@ -18,6 +19,21 @@ describe('accountLedgerHeaderActionFlags', () => {
       showAdd: true,
       showSms: true,
       showSearch: true,
+      showCashbackRates: false,
+    });
+  });
+
+  it('CC statement swaps Search for Cashback rates', () => {
+    expect(
+      accountLedgerHeaderActionFlags({
+        allowAddTransaction: false,
+        cashbackRatesInsteadOfSearch: true,
+      }),
+    ).toEqual({
+      showAdd: false,
+      showSms: false,
+      showSearch: false,
+      showCashbackRates: true,
     });
   });
 });

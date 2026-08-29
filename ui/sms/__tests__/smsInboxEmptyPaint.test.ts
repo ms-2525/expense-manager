@@ -16,6 +16,17 @@ describe('resolveSmsInboxEmptyKind', () => {
     ).toBe('no-candidates');
   });
 
+  it('is sync-failed when the first scan throws — not No candidates', () => {
+    expect(
+      resolveSmsInboxEmptyKind({
+        permissionStatus: 'granted',
+        parsingEnabled: true,
+        syncing: false,
+        syncError: 'disk',
+      }),
+    ).toBe('sync-failed');
+  });
+
   it('is scanning while a refresh is in flight', () => {
     expect(
       resolveSmsInboxEmptyKind({
@@ -59,6 +70,13 @@ describe('smsInboxEmptyChrome', () => {
     const chrome = smsInboxEmptyChrome('no-candidates');
     expect(chrome.action).toBe('scan');
     expect(chrome.actionLabel).toBe(SMS_INBOX_SCAN_INBOX_LABEL);
+  });
+
+  it('puts Try again on a failed first scan (not No candidates)', () => {
+    const chrome = smsInboxEmptyChrome('sync-failed');
+    expect(chrome.action).toBe('retry');
+    expect(chrome.actionLabel).toBe('Try again');
+    expect(chrome.title).not.toMatch(/no sms candidates/i);
   });
 
   it('puts Open settings on the denied card (not a small callout)', () => {

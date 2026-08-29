@@ -2,7 +2,12 @@
  * Bill tracker notes editor — same chrome as account notes.
  */
 
-import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
+import {
+  useLocalSearchParams,
+  useNavigation,
+  useRouter,
+  type Href,
+} from 'expo-router';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -35,6 +40,11 @@ import {
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import { accountNotesPadStyles } from '@/ui/accounts/accountNotesPadStyles';
 import {
+  notesPadParentHref,
+  notesReadLoadErrorMessage,
+  notesReadPaint,
+} from '@/ui/accounts/notesReadPaint';
+import {
   AttachmentFormSection,
   draftItemsFromStored,
 } from '@/ui/attachments/AttachmentFormSection';
@@ -44,6 +54,7 @@ import {
   FormFooter,
   formFooterScrollClearance,
 } from '@/ui/components/formFooterStyles';
+import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { Screen } from '@/ui/components/Screen';
 import { UnsavedChangesDialog } from '@/ui/components/UnsavedChangesDialog';
 import { WarningDialog } from '@/ui/components/WarningDialog';
@@ -73,6 +84,8 @@ export default function BillTrackerNotesEditScreen() {
   const attachmentDraftRef = useRef<AttachmentDraftItem[]>([]);
 
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [retryKey, setRetryKey] = useState(0);
   const [saving, setSaving] = useState(false);
   const [hadSavedNote, setHadSavedNote] = useState(false);
   const [body, setBody] = useState('');
@@ -95,6 +108,8 @@ export default function BillTrackerNotesEditScreen() {
   useEffect(() => {
     if (!enterReady || !userId || !trackerId) return;
     let cancelled = false;
+    setLoading(true);
+    setError(null);
     void (async () => {
       try {
         const db = await openAppDatabase();
@@ -123,8 +138,9 @@ export default function BillTrackerNotesEditScreen() {
             attachmentDraftFingerprint(draft),
           ),
         );
+        setError(null);
       } catch (e) {
-        if (!cancelled) showError('Could not open notes editor', e);
+        if (!cancelled) setError(notesReadLoadErrorMessage(e));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -132,7 +148,7 @@ export default function BillTrackerNotesEditScreen() {
     return () => {
       cancelled = true;
     };
-  }, [enterReady, userId, trackerId, showError]);
+  }, [enterReady, userId, trackerId, retryKey]);
 
   const activeAttachmentCount = activeDraftItems(attachmentDraft).length;
   const canSave = canSaveAccountNotes(body, activeAttachmentCount);
@@ -228,18 +244,39 @@ export default function BillTrackerNotesEditScreen() {
       await deleteBillTrackerNoteForTracker(db, userId, trackerId);
       committedRef.current = true;
       leave.allowLeaveOnce();
-      leaveAfterMutation(() => router.back());
+      leaveAfterMutation(() => {
+        router.replace(
+          notesPadParentHref({ kind: 'tracker', id: trackerId }) as Href,
+        );
+      });
     } catch (e) {
       showError('Could not delete notes', e);
     }
   }
 
+  const paint = notesReadPaint({ loading, error });
+
   if (!enterReady) return <SheetEnterShell />;
-  if (loading) {
+  if (paint === 'loading') {
     return (
       <Screen>
         <View style={styles.center}>
           <LoadingSpinner />
+        </View>
+        {noticeDialog}
+      </Screen>
+    );
+  }
+
+  if (paint === 'error') {
+    return (
+      <Screen>
+        <View style={styles.errorWrap}>
+          <LoadErrorState
+            title="Could not load notes"
+            body={error ?? 'Could not load notes.'}
+            onRetry={() => setRetryKey((n) => n + 1)}
+          />
         </View>
         {noticeDialog}
       </Screen>
@@ -287,7 +324,7 @@ export default function BillTrackerNotesEditScreen() {
           })
         }
         onDelete={hadSavedNote ? () => setConfirmDelete(true) : undefined}
-        onSave={() => void handleSave()}
+        onSave={handleSave}
         saveDisabled={!canSave || saving}
         saving={saving}
       />
@@ -329,7 +366,7 @@ export default function BillTrackerNotesEditScreen() {
         confirmLabel="Delete"
         confirmDestructive
         onCancel={() => setConfirmDelete(false)}
-        onConfirm={() => void handleDelete()}
+        onConfirm={handleDelete}
       />
       {noticeDialog}
     </Screen>
@@ -341,5 +378,6 @@ const styles = StyleSheet.create({
   body: { flex: 1, paddingHorizontal: layout.screenHorizontalPadding },
   notepadFlex: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  errorWrap: { flex: 1, justifyContent: 'center', width: '100%' },
 
 });

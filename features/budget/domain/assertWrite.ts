@@ -16,6 +16,7 @@ export const BUDGET_WRITE_ERROR_CODES = [
   'end_before_start',
   'amount_not_positive',
   'sub_without_parent',
+  'sub_blank',
   'sub_dates_outside_parent',
   'sub_sum_exceeds_parent',
   'parent_below_sub_sum',
@@ -82,6 +83,9 @@ export function assertWrite(args: {
 
   const isSub = payload.subcategoryId != null || payload.parentBudgetId != null;
   if (isSub) {
+    if (payload.parentBudgetId && !payload.subcategoryId) {
+      return fail('sub_blank');
+    }
     if (!payload.parentBudgetId || !payload.subcategoryId) {
       return fail('sub_without_parent');
     }

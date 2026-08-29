@@ -8,6 +8,7 @@ import { useCallback, useRef, useState } from 'react';
 import {
   ScrollView,
   StyleSheet,
+  Text,
   View,
 } from 'react-native';
 
@@ -15,6 +16,7 @@ import { AnalysisCategoriesReport } from '@/ui/analysis/AnalysisCategoriesReport
 import { AnalysisReportBody } from '@/ui/analysis/AnalysisReportBody';
 import { AnalysisScopeChrome } from '@/ui/analysis/AnalysisScopeChrome';
 import { AnalysisTransactionSheet } from '@/ui/analysis/AnalysisTransactionSheet';
+import { useHideArchivedAccountsStackHeader } from '@/ui/analysis/HideArchivedAccountsHeaderButton';
 import {
   analysisAccountHref,
   scopeFromAnalysisState,
@@ -30,8 +32,9 @@ import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { Screen } from '@/ui/components/Screen';
 import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { useReopenSheetAfterManageGear } from '@/ui/hooks/useReopenSheetAfterManageGear';
+import { listRefreshPaint } from '@/ui/presentation/listRefreshPaint';
 import type { Account } from '@/storage/local';
-import { space } from '@/ui/theme/tokens';
+import { space, colors, fonts, fontSize } from '@/ui/theme/tokens';
 
 type AnalysisApi = ReturnType<typeof useAnalysis>;
 
@@ -40,12 +43,15 @@ type Props = {
   /** Report stack: show report body. Account stack: category matrix. */
   variant: 'report' | 'account-cats';
   reportId?: AnalysisReportId | null;
+  /** Card statement doorway: hide period / account chips (scope is locked). */
+  lockScope?: boolean;
 };
 
 export function AnalysisStackScreen({
   analysis,
   variant,
   reportId,
+  lockScope = false,
 }: Props) {
   const router = useRouter();
   const { state, data } = analysis;
@@ -57,6 +63,7 @@ export function AnalysisStackScreen({
     txnSheet.reopenSheet,
     txnSheet.closeSheet,
   );
+  useHideArchivedAccountsStackHeader(analysis);
 
   useFocusEffect(
     useCallback(() => {
@@ -96,7 +103,13 @@ export function AnalysisStackScreen({
     [router, state],
   );
 
-  if (data.loading) {
+  const paint = listRefreshPaint({
+    loading: data.loading,
+    error: data.error,
+    rowCount: data.accounts.length,
+  });
+
+  if (paint === 'loading') {
     return (
       <Screen edges={['left', 'right', 'bottom']}>
         <View style={styles.centered}>
@@ -106,13 +119,13 @@ export function AnalysisStackScreen({
     );
   }
 
-  if (data.error && !data.accounts.length) {
+  if (paint === 'error') {
     return (
       <Screen edges={['left', 'right', 'bottom']}>
         <View style={styles.centered}>
           <LoadErrorState
             title="Could not load analysis data"
-            body={data.error}
+            body={data.error ?? 'Could not load analysis data.'}
             onRetry={() => void analysis.reload()}
           />
         </View>
@@ -120,7 +133,9 @@ export function AnalysisStackScreen({
     );
   }
 
-  const chromeFlags = analysisScopeChromeFlags(variant, reportId);
+  const chromeFlags = analysisScopeChromeFlags(variant, reportId, {
+    lockScope,
+  });
   const renderScopeChrome = () => (
     <AnalysisScopeChrome
       analysis={analysis}
@@ -133,7 +148,13 @@ export function AnalysisStackScreen({
 
   return (
     <Screen edges={['left', 'right', 'bottom']}>
-      {renderScopeChrome()}
+      {lockScope ? (
+        data.error ? (
+          <Text style={styles.lockedError}>{data.error}</Text>
+        ) : null
+      ) : (
+        renderScopeChrome()
+      )}
 
       <ScrollView
         style={styles.flex}
@@ -155,6 +176,7 @@ export function AnalysisStackScreen({
             onOpenAccount={openAccount}
             onOpenTransaction={txnSheet.openTransaction}
             onCellPress={txnSheet.openCell}
+            onCashbackRatePress={txnSheet.openCashbackRate}
             onDayPress={txnSheet.openCalendarDay}
             onCalendarSummaryPress={txnSheet.openCalendarSummary}
             calendarScopeChrome={
@@ -208,4 +230,10 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   scrollPad: { paddingBottom: space[24] },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  lockedError: {
+    fontFamily: fonts.medium,
+    fontSize: fontSize.sm,
+    color: colors.moneyNegative,
+    marginBottom: space[8],
+  },
 });

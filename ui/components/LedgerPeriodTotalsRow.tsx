@@ -1,26 +1,34 @@
 /**
- * Exp / Inv / Inc / Xfer / NET with counts — month list, month cards.
+ * Exp / Inv / Inc / Trf / NET with counts — month list, month cards, Search.
  * Day headers use inline density → signed Net only.
  * `stack` = one card, label/amount lines (month hub: Exp · Inv · Inc · Trf · Net).
+ * `scroll` = sideways Search strip (Exp · Inv · Inc · NET · Trf); full Settings amounts.
  */
 
-import { StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import {
   type AmountDisplayFormat,
   type LedgerPeriodTotals,
 } from '@/domain/money';
+import { horizontalChipNoTruncate } from '@/ui/components/horizontalChipNoTruncate';
 import { MoneyPolarityPill } from '@/ui/components/MoneyPolarityPill';
 import {
+  homePeriodFlowLineDisplay,
   ledgerDayHeaderNetDisplay,
   ledgerDayTypeCountSegments,
   ledgerDayTypeCountSpokenLabel,
+  LEDGER_PERIOD_SCROLL_FLOW_KEYS,
+  ledgerPeriodFlowLabel,
   ledgerPeriodFlowLineDisplay,
+  ledgerPeriodNetFormulaParts,
+  periodFlowLabelColor,
   type LedgerDayTypeCountKey,
+  type LedgerPeriodScrollFlowKey,
 } from '@/ui/presentation';
 import { colors, fonts, fontSize, moneyFlow, radii, space } from '@/ui/theme/tokens';
 
-type Density = 'default' | 'compact' | 'inline' | 'typeCounts' | 'stack';
+type Density = 'default' | 'compact' | 'inline' | 'typeCounts' | 'stack' | 'scroll';
 
 type PeriodFlowBucket = 'expense' | 'investment' | 'income' | 'transfer';
 
@@ -60,7 +68,7 @@ const PERIOD_FLOW_GRID_CELLS: PeriodFlowGridCell[] = [
   },
   {
     key: 'xfer',
-    label: 'Xfer',
+    label: ledgerPeriodFlowLabel('transfer'),
     labelColor: moneyFlow.transfer.solid,
     bucket: 'transfer',
     minor: (t) => t.transferMinor,
@@ -294,7 +302,7 @@ function StackTotals({
     },
     {
       key: 'trf',
-      label: 'Trf',
+      label: ledgerPeriodFlowLabel('transfer'),
       labelColor: moneyFlow.transfer.solid,
       ...formatCell(
         totals.transferMinor,
@@ -347,6 +355,169 @@ function StackTotals({
   );
 }
 
+function scrollFlowMinor(
+  key: LedgerPeriodScrollFlowKey,
+  totals: LedgerPeriodTotals,
+): { minor: number; count: number } {
+  switch (key) {
+    case 'expense':
+      return { minor: totals.expenseMinor, count: totals.expenseCount };
+    case 'investment':
+      return { minor: totals.investmentMinor, count: totals.investmentCount };
+    case 'income':
+      return { minor: totals.incomeMinor, count: totals.incomeCount };
+    case 'net':
+      return { minor: totals.netMinor, count: totals.netCount };
+    case 'transfer':
+      return { minor: totals.transferMinor, count: totals.transferCount };
+  }
+}
+
+function scrollFlowDisplay(
+  key: LedgerPeriodScrollFlowKey,
+  totals: LedgerPeriodTotals,
+  currencySymbol: string,
+  amountDisplayFormat: AmountDisplayFormat,
+) {
+  const { minor, count } = scrollFlowMinor(key, totals);
+  if (key === 'transfer') {
+    return homePeriodFlowLineDisplay(
+      Math.abs(minor),
+      count,
+      'transfer',
+      currencySymbol,
+      amountDisplayFormat,
+    );
+  }
+  return ledgerPeriodFlowLineDisplay(
+    minor,
+    count,
+    currencySymbol,
+    amountDisplayFormat,
+  );
+}
+
+function scrollFlowBox(key: LedgerPeriodScrollFlowKey) {
+  switch (key) {
+    case 'expense':
+      return styles.boxExpense;
+    case 'investment':
+      return styles.boxInvestment;
+    case 'income':
+      return styles.boxIncome;
+    case 'transfer':
+      return styles.boxTransfer;
+    case 'net':
+      return styles.boxNet;
+  }
+}
+
+function scrollFlowLabelColor(key: LedgerPeriodScrollFlowKey): string {
+  if (key === 'net') return colors.textSoft;
+  return periodFlowLabelColor(key);
+}
+
+function ScrollFlowLabel({
+  flowKey,
+  label,
+  labelColor,
+}: {
+  flowKey: LedgerPeriodScrollFlowKey;
+  label: string;
+  labelColor: string;
+}) {
+  if (flowKey !== 'net') {
+    return (
+      <Text
+        style={[
+          styles.scrollLabel,
+          { color: labelColor },
+          horizontalChipNoTruncate.label,
+        ]}
+        numberOfLines={1}
+      >
+        {label}
+      </Text>
+    );
+  }
+  return (
+    <Text
+      style={[styles.scrollLabel, horizontalChipNoTruncate.label]}
+      numberOfLines={1}
+    >
+      {ledgerPeriodNetFormulaParts().map((part, index) => (
+        <Text key={`${part.text}-${index}`} style={{ color: part.color }}>
+          {part.text}
+        </Text>
+      ))}
+    </Text>
+  );
+}
+
+/**
+ * Search: sideways Exp / Inv / Inc / NET (Exp+Inv+Inc) / Trf so Settings amount format
+ * is not squeezed. Cells size to the amount; the row scrolls.
+ */
+function ScrollTotals({
+  totals,
+  currencySymbol,
+  amountDisplayFormat,
+}: Omit<LedgerPeriodTotalsRowProps, 'density'>) {
+  const cells = LEDGER_PERIOD_SCROLL_FLOW_KEYS.map((key) => {
+    const label = ledgerPeriodFlowLabel(key);
+    const display = scrollFlowDisplay(
+      key,
+      totals,
+      currencySymbol,
+      amountDisplayFormat,
+    );
+    return {
+      key,
+      label,
+      labelColor: scrollFlowLabelColor(key),
+      box: scrollFlowBox(key),
+      text: display.text,
+      color: display.color,
+    };
+  });
+  const spoken = cells.map((c) => `${c.label} ${c.text}`).join(', ');
+
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+      accessibilityRole="text"
+      accessibilityLabel={spoken}
+      contentContainerStyle={styles.scrollRow}
+      style={styles.scroll}
+    >
+      {cells.map((c) => (
+        <View
+          key={c.key}
+          style={[styles.scrollCell, c.box, horizontalChipNoTruncate.chip]}
+        >
+          <ScrollFlowLabel
+            flowKey={c.key}
+            label={c.label}
+            labelColor={c.labelColor}
+          />
+          <Text
+            style={[
+              styles.scrollValue,
+              { color: c.color },
+              horizontalChipNoTruncate.label,
+            ]}
+            numberOfLines={1}
+          >
+            {c.text}
+          </Text>
+        </View>
+      ))}
+    </ScrollView>
+  );
+}
+
 export function LedgerPeriodTotalsRow({
   totals,
   currencySymbol,
@@ -368,6 +539,15 @@ export function LedgerPeriodTotalsRow({
   if (density === 'stack') {
     return (
       <StackTotals
+        totals={totals}
+        currencySymbol={currencySymbol}
+        amountDisplayFormat={amountDisplayFormat}
+      />
+    );
+  }
+  if (density === 'scroll') {
+    return (
+      <ScrollTotals
         totals={totals}
         currencySymbol={currencySymbol}
         amountDisplayFormat={amountDisplayFormat}
@@ -430,6 +610,36 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'stretch',
     gap: space[6],
+  },
+  scroll: {
+    flexGrow: 0,
+    marginBottom: space[8],
+  },
+  scrollRow: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    gap: space[6],
+    paddingVertical: space[4],
+  },
+  scrollCell: {
+    flexShrink: 0,
+    borderRadius: radii.sm,
+    borderWidth: 1.5,
+    paddingVertical: space[6],
+    paddingHorizontal: space[8],
+    alignItems: 'flex-start',
+    gap: space[2],
+  },
+  scrollLabel: {
+    fontFamily: fonts.semibold,
+    fontSize: fontSize.xs,
+    textTransform: 'uppercase',
+    letterSpacing: 0.3,
+  },
+  scrollValue: {
+    fontFamily: fonts.semibold,
+    fontSize: fontSize.sm,
+    fontVariant: ['tabular-nums'],
   },
   gridCell: {
     flex: 1,

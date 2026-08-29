@@ -27,6 +27,17 @@ export {
   type StatementLineCandidate,
 } from './statementLines';
 export {
+  STATEMENT_UNCATEGORIZED_ID,
+  STATEMENT_UNCATEGORIZED_NAME,
+  buildStatementChargeCategoryRows,
+  statementChargeCategoryKey,
+  statementChargesForCategory,
+  statementChargesForSubcategory,
+  type StatementCategoryRow,
+  type StatementCategorySubRow,
+  type StatementChargeCategoryLine,
+} from './statementCategorySpend';
+export {
   buildCardPaymentReminderNotification,
   buildCardStatementGeneratedNotification,
   collectCardsNeedingPaymentReminder,

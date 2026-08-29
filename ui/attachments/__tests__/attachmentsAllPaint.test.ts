@@ -24,6 +24,16 @@ describe('attachmentsAllPaint', () => {
     ).toBe('empty');
   });
 
+  it('keeps the list when a refresh fails but rows are already painted', () => {
+    expect(
+      attachmentsAllPaint({
+        loading: false,
+        error: 'timeout',
+        rowCount: 3,
+      }),
+    ).toBe('list');
+  });
+
   it('prefers the spinner while a reload is in flight', () => {
     expect(
       attachmentsAllPaint({
@@ -34,6 +44,7 @@ describe('attachmentsAllPaint', () => {
     ).toBe('loading');
   });
 });
+
 
 describe('attachmentsAllLoadErrorMessage', () => {
   it('uses the Error message, else a retryable fallback', () => {

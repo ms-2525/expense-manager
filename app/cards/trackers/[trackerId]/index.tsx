@@ -3,7 +3,7 @@
  */
 
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AccountNotesIconButton } from '@/ui/accounts/AccountNotesIconButton';
 import {
@@ -21,7 +21,8 @@ import { Screen } from '@/ui/components/Screen';
 import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { CardsCycleCard } from '@/ui/cards/CardsCycleCard';
 import { MotionView } from '@/ui/motion';
-import { space } from '@/ui/theme/tokens';
+import { listRefreshPaint } from '@/ui/presentation/listRefreshPaint';
+import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
 
 export default function BillTrackerDetailScreen() {
   const router = useRouter();
@@ -40,6 +41,12 @@ export default function BillTrackerDetailScreen() {
       ? buildTrackerDetailCycles(data.current, data.cycles, data.todayIso)
       : [];
 
+  const paint = listRefreshPaint({
+    loading: data.loading && !data.tracker,
+    error: data.error,
+    rowCount: data.tracker ? 1 : 0,
+  });
+
   return (
     <Screen>
       <AppHeader
@@ -54,15 +61,15 @@ export default function BillTrackerDetailScreen() {
           ) : null
         }
       />
-      {data.loading ? (
+      {paint === 'loading' ? (
         <View style={styles.centered}>
           <LoadingSpinner />
         </View>
-      ) : data.error ? (
+      ) : paint === 'error' ? (
         <View style={styles.centeredPad}>
           <LoadErrorState
             title="Could not load tracker"
-            body={data.error}
+            body={data.error ?? 'Could not load tracker.'}
             onRetry={data.reload}
           />
         </View>
@@ -81,6 +88,9 @@ export default function BillTrackerDetailScreen() {
           contentContainerStyle={styles.scroll}
           showsVerticalScrollIndicator={false}
         >
+          {data.error ? (
+            <Text style={styles.refreshError}>{data.error}</Text>
+          ) : null}
           <MotionView>
             <View style={styles.list}>
               {paints.map((paint) => {
@@ -135,5 +145,11 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingTop: space[24],
     gap: space[16],
+  },
+  refreshError: {
+    fontFamily: fonts.medium,
+    fontSize: fontSize.sm,
+    color: colors.moneyNegative,
+    marginBottom: space[8],
   },
 });

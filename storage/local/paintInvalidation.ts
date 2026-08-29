@@ -8,6 +8,7 @@
  * Write-entry inventory (keep this list current when adding write paths):
  * - transactions.create / update / delete (covers SMS save + recurring accept)
  * - accounts.create / update / delete
+ * - convertMasterScope (Global ↔ Account-wise)
  * - wipeAllLocalUserData (full local wipe)
  * - commitRestore (full backup replace)
  * - commitImport (Excel bulk transaction insert)

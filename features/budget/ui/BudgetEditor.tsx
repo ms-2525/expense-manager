@@ -61,8 +61,8 @@ export function BudgetEditor({
   currencySymbol: string;
   saving: boolean;
   onDismiss: () => void;
-  onSave: (input: BudgetWriteInput) => void;
-  onDelete?: () => void;
+  onSave: (input: BudgetWriteInput) => void | Promise<void>;
+  onDelete?: () => void | Promise<void>;
 }) {
   const seed = useMemo(() => seedFromTarget(target, fyStartMonth), [target, fyStartMonth]);
   const [categoryId, setCategoryId] = useState(seed.categoryId);
@@ -128,7 +128,7 @@ export function BudgetEditor({
   function handleSave() {
     const subId = seed.parentBudgetId ? subcategoryId || null : null;
     const amountMinor = budgetEditorAmountMinor(amountText, amountFormat);
-    onSave({
+    return onSave({
       categoryId,
       subcategoryId: subId,
       parentBudgetId: seed.parentBudgetId,
@@ -260,9 +260,9 @@ export function BudgetEditor({
         confirmLabel="Delete budget"
         confirmDestructive
         onCancel={() => setConfirmDelete(false)}
-        onConfirm={() => {
+        onConfirm={async () => {
           setConfirmDelete(false);
-          onDelete?.();
+          await onDelete?.();
         }}
       />
     </>

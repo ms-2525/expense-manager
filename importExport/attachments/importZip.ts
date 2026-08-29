@@ -19,9 +19,9 @@ import {
   relativeStorageKey,
 } from '@/storage/local/attachments';
 
-import { attachmentsZipNoMatchMessage } from './attachmentsZipRestoreCopy';
+import { attachmentsZipNoMatchMessage, attachmentsZipPartialWriteMessage } from './attachmentsZipRestoreCopy';
 import { parseAttachmentsZipManifest } from './manifest';
-import { findZipAttachmentFile, findZipManifestFile } from './zipEntries';
+import { findZipAttachmentFile, findZipManifestFile, missingMatchedZipFiles } from './zipEntries';
 
 export type AttachmentsZipImportResult = {
   restored: string[];
@@ -151,6 +151,21 @@ export async function importAttachmentsZip(
     manifest.files.map((f) => [f.attachmentId, f] as const),
   );
 
+  const missing = missingMatchedZipFiles(
+    zip,
+    plan.matches.map((match) => {
+      const meta = byId.get(match.zipAttachmentId);
+      return {
+        zipAttachmentId: match.zipAttachmentId,
+        relativePath: meta?.relativePath ?? '',
+      };
+    }),
+    manifestPath,
+  );
+  if (missing.length > 0) {
+    throw new Error(attachmentsZipPartialWriteMessage(0, plan.matches.length));
+  }
+
   await ensureAttachmentsDirectory();
 
   const restored: string[] = [];
@@ -158,7 +173,7 @@ export async function importAttachmentsZip(
     const meta = byId.get(match.zipAttachmentId);
     if (!meta) {
       throw new Error(
-        `Invalid attachments backup: missing manifest entry for ${match.zipAttachmentId}.`,
+        attachmentsZipPartialWriteMessage(restored.length, plan.matches.length),
       );
     }
     const fileEntry = findZipAttachmentFile(
@@ -169,15 +184,21 @@ export async function importAttachmentsZip(
     );
     if (!fileEntry) {
       throw new Error(
-        `Invalid attachments backup: missing file for attachment ${match.zipAttachmentId}.`,
+        attachmentsZipPartialWriteMessage(restored.length, plan.matches.length),
       );
     }
-    const fileBase64 = await fileEntry.async('base64');
-    const dest = absoluteAttachmentUri(relativeStorageKey(match.recordId));
-    await FileSystem.writeAsStringAsync(dest, fileBase64, {
-      encoding: FileSystem.EncodingType.Base64,
-    });
-    restored.push(match.recordId);
+    try {
+      const fileBase64 = await fileEntry.async('base64');
+      const dest = absoluteAttachmentUri(relativeStorageKey(match.recordId));
+      await FileSystem.writeAsStringAsync(dest, fileBase64, {
+        encoding: FileSystem.EncodingType.Base64,
+      });
+      restored.push(match.recordId);
+    } catch {
+      throw new Error(
+        attachmentsZipPartialWriteMessage(restored.length, plan.matches.length),
+      );
+    }
   }
 
   return { restored, skipped: [...plan.skippedIds] };

@@ -38,3 +38,32 @@ export function analysisSheetNextLimit(
   const current = Number.isFinite(currentVisible) ? currentVisible : 0;
   return Math.min(total, Math.max(0, current) + pageSize);
 }
+
+export type AnalysisSheetLineGroup<T> = {
+  key: string;
+  title: string;
+  transactions: readonly T[];
+  totalMinor?: number;
+};
+
+/** Keep group order; take the first `limit` rows across groups. */
+export function analysisSheetSliceLineGroups<T>(
+  groups: readonly AnalysisSheetLineGroup<T>[],
+  limit: number,
+): AnalysisSheetLineGroup<T>[] {
+  let left = Math.max(0, limit);
+  const out: AnalysisSheetLineGroup<T>[] = [];
+  for (const group of groups) {
+    if (left <= 0) break;
+    const take = group.transactions.slice(0, left);
+    if (take.length === 0) continue;
+    out.push({
+      key: group.key,
+      title: group.title,
+      transactions: take,
+      totalMinor: group.totalMinor,
+    });
+    left -= take.length;
+  }
+  return out;
+}

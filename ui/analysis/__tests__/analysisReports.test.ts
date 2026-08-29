@@ -31,6 +31,7 @@ describe('analysisReports catalog', () => {
       'breakdown',
       'trends',
       'cashback',
+      'cashback-rates',
       'compare',
     ]);
     expect(ids).not.toContain('tags');
@@ -43,7 +44,8 @@ describe('analysisReports catalog', () => {
     expect(analysisReportTitle('categories')).toBe('Categories');
     expect(analysisReportTitle('breakdown')).toBe('Payees · modes · tags');
     expect(analysisReportTitle('modes')).toBe('Payment modes');
-    expect(analysisReportTitle('cashflow')).toBe('Cash-flow calendar');
+    expect(analysisReportTitle('cashback')).toBe('Cashback');
+    expect(analysisReportTitle('cashback-rates')).toBe('Cashback rates');
   });
 
   it('marks flow reports for presentation type chip (not cash-flow grid)', () => {
@@ -56,6 +58,8 @@ describe('analysisReports catalog', () => {
     expect(analysisReportShowsFlow('payees')).toBe(true);
     expect(analysisReportShowsFlow('modes')).toBe(true);
     expect(analysisReportShowsFlow('trends')).toBe(false);
+    expect(analysisReportShowsFlow('cashback')).toBe(false);
+    expect(analysisReportShowsFlow('cashback-rates')).toBe(false);
     expect(analysisReportShowsFlow('transfers')).toBe(false);
   });
 
@@ -64,6 +68,8 @@ describe('analysisReports catalog', () => {
     expect(analysisReportShowsCategory('investments')).toBe(true);
     expect(analysisReportShowsCategory('cashflow')).toBe(true);
     expect(analysisReportShowsCategory('breakdown')).toBe(false);
+    expect(analysisReportShowsCategory('cashback-rates')).toBe(false);
+    expect(analysisReportShowsPeriodCount('cashback-rates')).toBe(false);
     expect(analysisReportShowsCategory('top')).toBe(false);
   });
 
@@ -113,11 +119,19 @@ describe('analysisReports catalog', () => {
       showPeriodCount: false,
       showPeriodField: false,
     });
-    expect(analysisScopeChromeFlags('report', 'top')).toEqual({
-      showFlow: true,
+    expect(analysisScopeChromeFlags('report', 'cashback-rates')).toEqual({
+      showFlow: false,
       showCategory: false,
       showPeriodCount: false,
       showPeriodField: true,
+    });
+    expect(
+      analysisScopeChromeFlags('report', 'cashback-rates', { lockScope: true }),
+    ).toEqual({
+      showFlow: false,
+      showCategory: false,
+      showPeriodCount: false,
+      showPeriodField: false,
     });
   });
 

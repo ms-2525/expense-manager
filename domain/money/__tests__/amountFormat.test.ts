@@ -1,5 +1,6 @@
 import {
   formatAmountFieldDisplay,
+  formatGroupedCount,
   formatMinorAmount,
   parseAmountToMinor,
   processAmountInput,
@@ -19,6 +20,16 @@ describe('amount grouping & decimals', () => {
     expect(formatMinorAmount(123456789, 'integer')).toBe('1234567.89');
     expect(formatMinorAmount(100, 'integer')).toBe('1.00');
     expect(formatMinorAmount(-1050, 'integer')).toBe('-10.50');
+  });
+
+  it('formats integer counts with Settings grouping and no decimals', () => {
+    expect(formatGroupedCount(0, 'indian')).toBe('0');
+    expect(formatGroupedCount(12, 'indian')).toBe('12');
+    expect(formatGroupedCount(10589, 'indian')).toBe('10,589');
+    expect(formatGroupedCount(100000, 'indian')).toBe('1,00,000');
+    expect(formatGroupedCount(100000, 'western')).toBe('100,000');
+    expect(formatGroupedCount(100000, 'integer')).toBe('100000');
+    expect(formatGroupedCount(10589.9, 'western')).toBe('10,589');
   });
 
   it('blocks more than 2 decimal places while typing', () => {

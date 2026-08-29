@@ -3,7 +3,7 @@
  */
 
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import {
@@ -23,6 +23,10 @@ import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
 import { DateField } from '@/ui/components/DateField';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { FormFooter } from '@/ui/components/formFooterStyles';
+import {
+  createExclusiveActionLock,
+  runExclusiveAction,
+} from '@/ui/components/exclusiveActionLock';
 import { GradientSurface } from '@/ui/components/GradientSurface';
 import { GroupAddRing } from '@/ui/components/GroupAddRing';
 import { groupCardBoxStyles } from '@/ui/components/groupCardBox';
@@ -34,6 +38,7 @@ import { Toggle } from '@/ui/components/Toggle';
 import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { WarningDialog } from '@/ui/components/WarningDialog';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
+import { listRefreshPaint } from '@/ui/presentation/listRefreshPaint';
 import {
   colors,
   fonts,
@@ -81,6 +86,7 @@ export function BillTrackerCycleLog() {
   const [payDraft, setPayDraft] = useState<PayDraft | null>(null);
   const [confirmDeletePay, setConfirmDeletePay] = useState(false);
   const [busy, setBusy] = useState(false);
+  const actionLockRef = useRef(createExclusiveActionLock());
   const amountFormat = page.amountDisplayFormat;
 
   useEffect(() => {
@@ -95,6 +101,7 @@ export function BillTrackerCycleLog() {
   const facts = cycle ? trackerCyclePaidFacts(cycle) : null;
 
   async function persistStatement(text: string) {
+    await runExclusiveAction(actionLockRef.current, async () => {
     if (!cycle) return;
     let minor: number | null = null;
     try {
@@ -117,9 +124,11 @@ export function BillTrackerCycleLog() {
     } finally {
       setBusy(false);
     }
+    });
   }
 
   async function togglePaid(next: boolean) {
+    await runExclusiveAction(actionLockRef.current, async () => {
     setBusy(true);
     try {
       await page.setPaidTick(next);
@@ -128,9 +137,11 @@ export function BillTrackerCycleLog() {
     } finally {
       setBusy(false);
     }
+    });
   }
 
   async function savePayment() {
+    await runExclusiveAction(actionLockRef.current, async () => {
     if (!payDraft) return;
     setBusy(true);
     try {
@@ -146,9 +157,11 @@ export function BillTrackerCycleLog() {
     } finally {
       setBusy(false);
     }
+    });
   }
 
   async function removePayment(paymentId: string) {
+    await runExclusiveAction(actionLockRef.current, async () => {
     setBusy(true);
     try {
       await page.removePayment(paymentId);
@@ -159,6 +172,7 @@ export function BillTrackerCycleLog() {
     } finally {
       setBusy(false);
     }
+    });
   }
 
   const title = billTrackerCycleLogTitle(
@@ -167,7 +181,13 @@ export function BillTrackerCycleLog() {
     page.dateDisplayFormat,
   );
 
-  if (page.loading || (!cycle && !page.error && !page.notFound)) {
+  const paint = listRefreshPaint({
+    loading: page.loading && !cycle,
+    error: page.error,
+    rowCount: cycle ? 1 : 0,
+  });
+
+  if (paint === 'loading' || (!cycle && !page.error && !page.notFound)) {
     return (
       <Screen>
         <AppHeader title={title} onBack={() => router.back()} />
@@ -178,26 +198,33 @@ export function BillTrackerCycleLog() {
     );
   }
 
-  if (page.error || page.notFound || !cycle) {
+  if (paint === 'error') {
     return (
       <Screen>
         <AppHeader title={title} onBack={() => router.back()} />
         <View style={styles.pad}>
-          {page.error ? (
-            <LoadErrorState
-              title="Could not load statement"
-              body={page.error}
-              onRetry={page.reload}
-            />
-          ) : (
-            <EmptyState
-              icon="card-outline"
-              title="Statement not found"
-              body="This cycle is not on this phone."
-              actionLabel="Back"
-              onAction={() => router.back()}
-            />
-          )}
+          <LoadErrorState
+            title="Could not load statement"
+            body={page.error ?? 'Could not load statement.'}
+            onRetry={page.reload}
+          />
+        </View>
+      </Screen>
+    );
+  }
+
+  if (page.notFound || !cycle) {
+    return (
+      <Screen>
+        <AppHeader title={title} onBack={() => router.back()} />
+        <View style={styles.pad}>
+          <EmptyState
+            icon="card-outline"
+            title="Statement not found"
+            body="This cycle is not on this phone."
+            actionLabel="Back"
+            onAction={() => router.back()}
+          />
         </View>
       </Screen>
     );
@@ -218,6 +245,7 @@ export function BillTrackerCycleLog() {
     <Screen canvasTint={paid ? moneyFlow.income.screenTint : undefined}>
       <AppHeader title={title} onBack={() => router.back()} />
       <ScrollView contentContainerStyle={styles.scroll}>
+        {page.error ? <Text style={styles.refreshError}>{page.error}</Text> : null}
         <View style={groupCardBoxStyles.box}>
           <AmountField
             label="Statement amount"
@@ -341,7 +369,7 @@ export function BillTrackerCycleLog() {
               onDelete={
                 payDraft.id ? () => setConfirmDeletePay(true) : undefined
               }
-              onSave={() => void savePayment()}
+              onSave={savePayment}
               saving={busy}
               saveLabel="Save"
             />
@@ -389,7 +417,8 @@ export function BillTrackerCycleLog() {
         loading={busy}
         onCancel={() => setConfirmDeletePay(false)}
         onConfirm={() => {
-          if (payDraft?.id) void removePayment(payDraft.id);
+          if (!payDraft?.id) return;
+          return removePayment(payDraft.id);
         }}
       />
       {noticeDialog}
@@ -447,6 +476,12 @@ const styles = StyleSheet.create({
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   pad: { flex: 1, paddingTop: space[24] },
   scroll: { gap: space[12], paddingBottom: space[32] },
+  refreshError: {
+    fontFamily: fonts.medium,
+    fontSize: fontSize.sm,
+    color: colors.moneyNegative,
+    marginBottom: space[8],
+  },
   /** Last-txn purple on the tick date only; size follows the heading. */
   fullyPaidDate: {
     color: colors.accentPurple,

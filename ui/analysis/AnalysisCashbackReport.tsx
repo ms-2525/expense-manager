@@ -4,6 +4,7 @@
  * Rate totals key by % only (account-wise masters with the same % merge).
  */
 
+import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import type { CashbackReport } from '@/domain/analysis';
@@ -18,6 +19,7 @@ import {
 } from '@/domain/money';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { GlobalTransactionLedgerCard } from '@/ui/components/GlobalTransactionLedgerCard';
+import { LedgerLoadNextButton } from '@/ui/components/LedgerLoadNextButton';
 import { MoneyText } from '@/ui/components/MoneyText';
 import { Subtext } from '@/ui/components/Subtext';
 import {
@@ -32,6 +34,13 @@ import {
 import { analysisLineToLedgerCard } from './analysisLineToLedgerCard';
 import { AnalysisReportHeader } from './AnalysisReportHeader';
 import { analysisPanelStyles } from './analysisPanelStyles';
+import {
+  ANALYSIS_SHEET_PAGE_SIZE,
+  analysisSheetCountLabel,
+  analysisSheetHasMore,
+  analysisSheetNextLimit,
+  analysisSheetVisibleLimit,
+} from './analysisSheetPaging';
 
 type Props = {
   report: CashbackReport;
@@ -50,6 +59,22 @@ export function AnalysisCashbackReport({
   windowRangeLabel,
   onPressLine,
 }: Props) {
+  const [visibleLimit, setVisibleLimit] = useState(ANALYSIS_SHEET_PAGE_SIZE);
+
+  useEffect(() => {
+    setVisibleLimit(ANALYSIS_SHEET_PAGE_SIZE);
+  }, [report.rows]);
+
+  const total = report.rows.length;
+  const limit = analysisSheetVisibleLimit(total, visibleLimit);
+  const pageRows = report.rows.slice(0, limit);
+  const hasMore = analysisSheetHasMore(limit, total);
+  const countLabel = analysisSheetCountLabel(limit, total);
+
+  const loadMore = useCallback(() => {
+    setVisibleLimit((current) => analysisSheetNextLimit(current, total));
+  }, [total]);
+
   const totalText = formatMoneyMinor(
     report.totalCashbackMinor,
     currencySymbol,
@@ -170,7 +195,10 @@ export function AnalysisCashbackReport({
           <Text style={styles.txnListHead}>
             Transactions · earn shown first
           </Text>
-          {report.rows.map((row) => (
+          {countLabel ? (
+            <Text style={styles.txnListCount}>{countLabel}</Text>
+          ) : null}
+          {pageRows.map((row) => (
             <View key={row.line.transactionId} style={styles.txnBlock}>
               <View style={styles.earnRow}>
                 <Text style={styles.earnLabel}>Earn</Text>
@@ -199,6 +227,13 @@ export function AnalysisCashbackReport({
               />
             </View>
           ))}
+          {hasMore ? (
+            <LedgerLoadNextButton
+              bleedHorizontal={false}
+              pageSize={ANALYSIS_SHEET_PAGE_SIZE}
+              onPress={loadMore}
+            />
+          ) : null}
         </View>
       )}
     </View>
@@ -300,6 +335,11 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     textTransform: 'uppercase',
     letterSpacing: 0.3,
+  },
+  txnListCount: {
+    fontFamily: fonts.medium,
+    fontSize: fontSize.xs,
+    color: colors.textMuted,
   },
   txnBlock: { gap: space[4] },
   earnRow: {

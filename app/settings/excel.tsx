@@ -31,6 +31,7 @@ import {
   fonts,
   fontSize,
   iconSize,
+  layout,
   radii,
   space,
 } from '@/ui/theme/tokens';
@@ -165,7 +166,7 @@ const styles = StyleSheet.create({
   hdrBtn: {
     justifyContent: 'center',
     paddingVertical: 8,
-    paddingHorizontal: 12,
+    paddingHorizontal: layout.screenHorizontalPadding,
     borderRadius: radii.sm,
     borderWidth: 1,
     borderColor: colors.btnPrimaryBorder,

@@ -1,7 +1,9 @@
 import {
+  BUDGET_PACE_SPENT_HINT,
   budgetDateRangeCopy,
   budgetFillShowsDates,
   budgetRemainingCopy,
+  budgetSpentNetCopy,
   leftoverOtherSubCount,
   leftoverSliceLabel,
 } from '../ui/budgetFillCopy';
@@ -85,6 +87,66 @@ describe('budgetRemainingCopy', () => {
         money,
       }),
     ).toBe('Behind by ₹30000');
+  });
+});
+
+describe('budgetSpentNetCopy', () => {
+  it('shows the signed net in brackets when it is negative and not Spent', () => {
+    expect(
+      budgetSpentNetCopy({
+        rawNetMinor: -265_465,
+        spentMinor: 0,
+        money,
+      }),
+    ).toBe('(₹-265465)');
+  });
+
+  it('shows the signed net in brackets when it is positive and not Spent', () => {
+    expect(
+      budgetSpentNetCopy({
+        rawNetMinor: 2_881_116,
+        spentMinor: 3_041_816,
+        money,
+      }),
+    ).toBe('(₹2881116)');
+  });
+
+  it('omits brackets when signed net already equals Spent', () => {
+    expect(
+      budgetSpentNetCopy({
+        rawNetMinor: 12000,
+        spentMinor: 12000,
+        money,
+      }),
+    ).toBeNull();
+  });
+
+  it('omits brackets when signed net is negative but already equals Spent', () => {
+    expect(
+      budgetSpentNetCopy({
+        rawNetMinor: -500,
+        spentMinor: -500,
+        money,
+      }),
+    ).toBeNull();
+  });
+
+  it('omits brackets when signed net is zero and equals Spent', () => {
+    expect(
+      budgetSpentNetCopy({
+        rawNetMinor: 0,
+        spentMinor: 0,
+        money,
+      }),
+    ).toBeNull();
+  });
+});
+
+describe('BUDGET_PACE_SPENT_HINT', () => {
+  it('explains counted Spent and elapsed averages', () => {
+    expect(BUDGET_PACE_SPENT_HINT).toMatch(/counted spend/i);
+    expect(BUDGET_PACE_SPENT_HINT).toMatch(/₹0/);
+    expect(BUDGET_PACE_SPENT_HINT).toMatch(/elapsed/i);
   });
 });
 

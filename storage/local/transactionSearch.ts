@@ -3,6 +3,10 @@
  */
 
 import {
+  globalListDayTotalsFromSignedRows,
+  type LedgerPeriodTotals,
+} from '@/domain/money';
+import {
   globalListAccountPresentation,
   globalListSignedAmountMinor,
 } from '@/domain/transactions';
@@ -196,6 +200,33 @@ export async function listGlobalRecentTransactions(
   );
   const transactions = rows.map((row) => mapRow(row, tagMap.get(row.id) ?? []));
   return enrichTransactionsAsGlobalRecent(db, userId, transactions);
+}
+
+/**
+ * Full-calendar-day Net for the Global Transactions tab, independent of
+ * the loaded page slice. Pass the dates that appear on the current page.
+ */
+export async function listGlobalDayTotalsForIsoDates(
+  db: AppDatabase,
+  userId: string,
+  isoDates: readonly string[],
+): Promise<Map<string, LedgerPeriodTotals>> {
+  const dates = [...new Set(isoDates.filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)))];
+  if (dates.length === 0) return new Map();
+
+  const rows = await db.getAllAsync<TxRow>(
+    `${TX_SELECT} WHERE user_id = ? AND transaction_date IN (${dates.map(() => '?').join(',')})`,
+    userId,
+    ...dates,
+  );
+  const transactions = rows.map((row) => mapRow(row, []));
+  return globalListDayTotalsFromSignedRows(
+    transactions.map((tx) => ({
+      transactionDate: tx.transactionDate,
+      type: tx.type,
+      amountMinor: globalListSignedAmountMinor(tx),
+    })),
+  );
 }
 
 /**

@@ -41,8 +41,11 @@ import { Screen } from '@/ui/components/Screen';
 import { Toggle } from '@/ui/components/Toggle';
 import { WarningDialog } from '@/ui/components/WarningDialog';
 import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
+import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
-import { colors, space, textStyles } from '@/ui/theme/tokens';
+import { useSoftRefreshLoading } from '@/ui/hooks/useSoftRefreshLoading';
+import { listRefreshPaint } from '@/ui/presentation/listRefreshPaint';
+import { colors, fonts, fontSize, space, textStyles } from '@/ui/theme/tokens';
 
 type PendingSwitch = {
   masterType: MasterType;
@@ -59,25 +62,33 @@ export default function MasterScopeScreen() {
   const [scopes, setScopes] = useState<Record<MasterType, MasterScope> | null>(
     null,
   );
-  const [loading, setLoading] = useState(true);
+  const { loading, setLoading, beginSoftLoad, markSoftPainted } =
+    useSoftRefreshLoading();
+  const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<PendingSwitch | null>(null);
 
   const load = useCallback(async () => {
     if (!userId) {
       setLoading(false);
+      setError('Profile not ready.');
       return;
     }
+    beginSoftLoad('master-scope');
     try {
       const db = await openAppDatabase();
       const map = await getMasterScopeMap(db, userId);
       setScopes(map);
+      setError(null);
+      markSoftPainted('master-scope');
     } catch (e) {
-      showError('Could not load', e, 'Could not load master scopes.');
+      setError(
+        e instanceof Error ? e.message : 'Could not load master scopes.',
+      );
     } finally {
       setLoading(false);
     }
-  }, [userId, showError]);
+  }, [userId, beginSoftLoad, markSoftPainted, setLoading]);
 
   useFocusEffect(
     useCallback(() => {
@@ -234,11 +245,31 @@ export default function MasterScopeScreen() {
     }
   }
 
-  if (loading || !scopes) {
+  const paint = listRefreshPaint({
+    loading,
+    error,
+    rowCount: scopes ? 1 : 0,
+  });
+
+  if (paint === 'loading') {
     return (
       <Screen>
         <View style={styles.center}>
           <LoadingSpinner />
+        </View>
+      </Screen>
+    );
+  }
+
+  if (paint === 'error' || !scopes) {
+    return (
+      <Screen>
+        <View style={styles.center}>
+          <LoadErrorState
+            title="Could not load master scope"
+            body={error ?? 'Could not load master scopes.'}
+            onRetry={() => void load()}
+          />
         </View>
       </Screen>
     );
@@ -255,6 +286,7 @@ export default function MasterScopeScreen() {
           account its own list. Switching rewrites masters and re-points
           transactions where needed.
         </Text>
+        {error ? <Text style={styles.error}>{error}</Text> : null}
 
         <GradientSurface variant="surface" style={styles.card}>
           {MASTER_SCOPE_SWITCH_TYPES.map((type, index) => {
@@ -319,9 +351,7 @@ export default function MasterScopeScreen() {
         onCancel={() => {
           if (!busy) setPending(null);
         }}
-        onConfirm={() => {
-          void confirmSwitch();
-        }}
+        onConfirm={confirmSwitch}
       />
       {noticeDialog}
     </Screen>
@@ -341,6 +371,12 @@ const styles = StyleSheet.create({
     ...textStyles.subtext,
     lineHeight: 20,
     marginBottom: space[16],
+  },
+  error: {
+    fontFamily: fonts.medium,
+    fontSize: fontSize.sm,
+    color: colors.moneyNegative,
+    marginBottom: space[8],
   },
   card: {
     overflow: 'hidden',

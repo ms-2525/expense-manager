@@ -17,6 +17,7 @@ import { Screen } from '@/ui/components/Screen';
 import { WarningDialog } from '@/ui/components/WarningDialog';
 import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import type { UnsavedLeaveGuardApi } from '@/ui/navigation/useUnsavedLeaveGuard';
+import { listRefreshPaint } from '@/ui/presentation/listRefreshPaint';
 import { RecurringTemplateForm } from '@/ui/recurring/RecurringTemplateForm';
 import { useRecurringTemplate } from '@/ui/recurring/useRecurringTemplate';
 import { useTransactionFormMasters } from '@/ui/hooks/useTransactionFormMasters';
@@ -51,6 +52,7 @@ export default function RecurringEditScreen() {
     loading: mastersLoading,
   } = useTransactionFormMasters({
     enabled: enterReady,
+    includeArchivedAccounts: true,
   });
 
   const [saving, setSaving] = useState(false);
@@ -96,7 +98,13 @@ export default function RecurringEditScreen() {
     return <SheetEnterShell />;
   }
 
-  if (loading || mastersLoading) {
+  const paint = listRefreshPaint({
+    loading: (loading || mastersLoading) && !template,
+    error: loadError,
+    rowCount: template ? 1 : 0,
+  });
+
+  if (paint === 'loading') {
     return (
       <Screen contentStyle={styles.screenFlush}>
         <View style={styles.center}>
@@ -106,7 +114,7 @@ export default function RecurringEditScreen() {
     );
   }
 
-  if (!template) {
+  if (paint === 'error' || !template) {
     return (
       <Screen contentStyle={styles.screenFlush}>
         <View style={styles.center}>
@@ -158,7 +166,7 @@ export default function RecurringEditScreen() {
         confirmDestructive
         loading={deleting}
         onCancel={() => setConfirmDelete(false)}
-        onConfirm={() => void handleDelete()}
+        onConfirm={handleDelete}
       />
       {noticeDialog}
     </Screen>

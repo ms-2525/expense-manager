@@ -20,6 +20,7 @@ export const ANALYSIS_REPORT_IDS = [
   'top',
   'cashflow',
   'cashback',
+  'cashback-rates',
   'transfers',
   'compare',
 ] as const;
@@ -101,6 +102,14 @@ export const ANALYSIS_REPORTS: readonly AnalysisReportDef[] = [
     icon: '💸',
     title: 'Cashback',
     desc: 'Earn from rates on spends · this window',
+    showFlow: false,
+    showInHubGallery: true,
+  },
+  {
+    id: 'cashback-rates',
+    icon: '％',
+    title: 'Cashback rates',
+    desc: 'Cat × account · % and how often',
     showFlow: false,
     showInHubGallery: true,
   },
@@ -201,12 +210,22 @@ export type AnalysisScopeChromeFlags = {
 
 /**
  * Which scope chips the chrome shows for hub / report / account-matrix.
- * Single source of truth — screens must not re-derive these booleans.
+ * `lockScope` (card statement doorway) hides every chip — window + account
+ * are already on the href.
  */
 export function analysisScopeChromeFlags(
   variant: 'hub' | 'report' | 'account-cats',
   reportId?: AnalysisReportId | null,
+  opts?: { lockScope?: boolean },
 ): AnalysisScopeChromeFlags {
+  if (opts?.lockScope) {
+    return {
+      showFlow: false,
+      showCategory: false,
+      showPeriodCount: false,
+      showPeriodField: false,
+    };
+  }
   if (variant === 'hub') {
     return {
       showFlow: true,

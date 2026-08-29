@@ -286,6 +286,17 @@ export default function CardsHubScreen() {
               onSelect={setFilterKey}
             />
 
+            {paintGate.showCardsErrorInline ? (
+              <LoadErrorState
+                title="Could not load cards"
+                body={error ?? 'Could not load credit cards.'}
+                onRetry={() => {
+                  reload();
+                  trackersHub.reload();
+                }}
+              />
+            ) : null}
+
             {paintGate.showTrackersErrorInline ? (
               <LoadErrorState
                 title="Could not load bill trackers"

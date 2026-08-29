@@ -20,7 +20,6 @@ import Animated, {
 import type { SortableGridDragEndParams } from 'react-native-sortables';
 
 import { planAlphabeticalListOrder } from '@/domain/listOrder';
-import type { CategoryKind } from '@/domain/masters';
 import {
   countTransactionsUsingSubcategory,
   createSubcategory,
@@ -36,7 +35,7 @@ import {
 } from '@/storage/local';
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import { recordMasterEmojiUsed } from '@/storage/prefs/masterEmojiPicker';
-import { AppPressable } from '@/ui/components/AppPressable';
+import { FilterChipStrip } from '@/ui/components/FilterChipStrip';
 import { ManageListSearchField } from '@/ui/components/ManageListSearchField';
 import { ManageListToolbar } from '@/ui/components/ManageListToolbar';
 import {
@@ -52,6 +51,7 @@ import {
   type WarningDetail,
 } from '@/ui/components/WarningDialog';
 import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
+import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { resolveMasterEmoji } from '@/ui/emoji/masterEmoji';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
 import { useReorderWriteChain } from '@/ui/hooks/useReorderWriteChain';
@@ -59,6 +59,11 @@ import {
   ManageListEmpty,
   MANAGE_LIST_NO_MATCHES,
 } from '@/ui/masters/ManageListEmpty';
+import {
+  isMasterKindFilterKey,
+  MASTER_KIND_FILTER_CHIPS,
+  type MasterKindFilter,
+} from '@/ui/masters/kindFilterChips';
 import { MasterScopeGateShell } from '@/ui/masters/MasterScopeGateShell';
 import {
   filterSubcategoryGroupsByQuery,
@@ -73,15 +78,10 @@ import { useOptionalAccountIdParam } from '@/ui/masters/useOptionalAccountIdPara
 import type { StackPathSegment } from '@/ui/navigation/StackPathTitle';
 import { useAccountPathSegment } from '@/ui/navigation/useAccountPathTitle';
 import { useStackPathTitle } from '@/ui/navigation/useStackPathTitle';
-import {
-  colors,
-  fonts,
-  fontSize,
-  radii,
-  space,
-} from '@/ui/theme/tokens';
+import { listRefreshPaint } from '@/ui/presentation/listRefreshPaint';
+import { space } from '@/ui/theme/tokens';
 
-type KindFilter = 'all' | CategoryKind;
+type KindFilter = MasterKindFilter;
 
 type EditorState =
   | { mode: 'create'; categoryId: string }
@@ -484,12 +484,32 @@ export default function SubcategoriesScreen() {
       ]
     : undefined;
 
+  const paint = listRefreshPaint({
+    loading: loading && !hasLoadedRef.current,
+    error,
+    rowCount: hasLoadedRef.current ? 1 : 0,
+  });
+
   // Only full-screen spinner on cold load — not every focus.
-  if (loading && !hasLoadedRef.current && !needsAccountPicker) {
+  if (!needsAccountPicker && paint === 'loading') {
     return (
       <Screen edges={['left', 'right', 'bottom']}>
         <View style={base.centered}>
           <LoadingSpinner />
+        </View>
+      </Screen>
+    );
+  }
+
+  if (!needsAccountPicker && paint === 'error') {
+    return (
+      <Screen edges={['left', 'right', 'bottom']}>
+        <View style={base.centered}>
+          <LoadErrorState
+            title="Could not load subcategories"
+            body={error ?? 'Could not load subcategories.'}
+            onRetry={() => void load()}
+          />
         </View>
       </Screen>
     );
@@ -510,38 +530,14 @@ export default function SubcategoriesScreen() {
       }}
     >
       <Screen edges={['left', 'right', 'bottom']} contentStyle={base.body}>
-        <View style={styles.filterRow}>
-          {(['all', 'expense', 'income'] as KindFilter[]).map((k) => {
-            const active = kindFilter === k;
-            const label =
-              k === 'all' ? 'All' : k === 'expense' ? 'Expense' : 'Income';
-            const activeChip =
-              k === 'expense'
-                ? styles.filterChipExpenseActive
-                : k === 'income'
-                  ? styles.filterChipIncomeActive
-                  : styles.filterChipAllActive;
-            const activeText =
-              k === 'expense'
-                ? styles.filterChipTextExpenseActive
-                : k === 'income'
-                  ? styles.filterChipTextIncomeActive
-                  : styles.filterChipTextAllActive;
-            return (
-              <AppPressable
-                key={k}
-                onPress={() => setKindFilter(k)}
-                style={[styles.filterChip, active && activeChip]}
-                accessibilityRole="button"
-                accessibilityState={{ selected: active }}
-              >
-                <Text style={[styles.filterChipText, active && activeText]}>
-                  {label}
-                </Text>
-              </AppPressable>
-            );
-          })}
-        </View>
+        <FilterChipStrip
+          chips={MASTER_KIND_FILTER_CHIPS}
+          selectedKey={kindFilter}
+          onSelect={(key) => {
+            if (isMasterKindFilterKey(key)) setKindFilter(key);
+          }}
+          style={styles.filterRow}
+        />
 
         <ManageListToolbar
           busy={busy}
@@ -647,10 +643,10 @@ export default function SubcategoriesScreen() {
           onCancel={() => {
             if (!editorBusyAction) setEditor(null);
           }}
-          onSave={() => void saveEditor()}
+          onSave={saveEditor}
           onDelete={
             editor?.mode === 'edit'
-              ? () => void openDeleteWarning(editor.row)
+              ? () => openDeleteWarning(editor.row)
               : undefined
           }
         >
@@ -694,7 +690,7 @@ export default function SubcategoriesScreen() {
           onCancel={() => {
             if (!deleteConfirmBusy) setPendingDelete(null);
           }}
-          onConfirm={() => void doDelete()}
+          onConfirm={doDelete}
         />
 
         {noticeDialog}
@@ -705,43 +701,7 @@ export default function SubcategoriesScreen() {
 
 const styles = StyleSheet.create({
   filterRow: {
-    flexDirection: 'row',
-    gap: space[8],
     marginBottom: space[10],
-  },
-  filterChip: {
-    paddingHorizontal: space[12],
-    paddingVertical: space[8],
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: colors.strokeStrong,
-    backgroundColor: colors.surface,
-  },
-  filterChipAllActive: {
-    borderColor: colors.primary,
-    backgroundColor: colors.primarySoft,
-  },
-  filterChipExpenseActive: {
-    borderColor: colors.dangerA55,
-    backgroundColor: colors.dangerSoft,
-  },
-  filterChipIncomeActive: {
-    borderColor: colors.successA55,
-    backgroundColor: colors.successSoft,
-  },
-  filterChipText: {
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.sm,
-    color: colors.textMuted,
-  },
-  filterChipTextAllActive: {
-    color: colors.primary,
-  },
-  filterChipTextExpenseActive: {
-    color: colors.moneyNegative,
-  },
-  filterChipTextIncomeActive: {
-    color: colors.moneyPositive,
   },
   scroll: { flex: 1 },
   scrollContent: {

@@ -12,8 +12,10 @@ import {
   type HubCategoryRow,
   type HubSubCategoryRow,
 } from '@/domain/analysis';
+import { formatPercentLabel } from '@/domain/money';
 import { pad2 } from '@/domain/dates';
 import type { AnalysisMatrixCellPress } from '@/ui/analysis/analysisMatrixCell';
+import type { CashbackRatesCellPress } from '@/ui/analysis/cashbackRatesCell';
 import type { AnalysisReportId } from '@/ui/analysis/analysisReports';
 import {
   analysisCalendarSummarySheetSubtitle,
@@ -207,6 +209,36 @@ export function useAnalysisTransactionSheet(
     [openQuery, state.accountName, state.calMonth, state.calYear],
   );
 
+  const openCashbackRate = useCallback(
+    (cell: CashbackRatesCellPress) => {
+      const periods = data.window.periods;
+      if (periods.length === 0) return;
+      const startIso = periods[periods.length - 1]!.startIso;
+      const endIso = periods[0]!.endIso;
+      const rowTitle =
+        cell.dimension === 'payee'
+          ? (cell.payeeName ?? 'Payee')
+          : cell.subcategoryName
+            ? `${cell.categoryName} · ${cell.subcategoryName}`
+            : (cell.categoryName ?? 'Category');
+      const pctBit =
+        cell.percentBp == null ? '' : ` · ${formatPercentLabel(cell.percentBp)}`;
+      openQuery({
+        kind: 'cashback-rate',
+        title: rowTitle,
+        subtitle: `${cell.accountName}${pctBit} · ${analysis.windowRangeLabel}`,
+        accountIds: cell.accountIds,
+        percentBp: cell.percentBp,
+        categoryId: cell.categoryId,
+        subcategoryId: cell.subcategoryId,
+        payeeId: cell.payeeId,
+        startIso,
+        endIso,
+      });
+    },
+    [analysis.windowRangeLabel, data.window.periods, openQuery],
+  );
+
   const openTransaction = useCallback(
     (transactionId: string) => {
       router.push(`/transactions/${transactionId}` as Href);
@@ -227,6 +259,7 @@ export function useAnalysisTransactionSheet(
     openCell,
     openCalendarDay,
     openCalendarSummary,
+    openCashbackRate,
     closeSheet,
     reopenSheet,
     openTransaction,

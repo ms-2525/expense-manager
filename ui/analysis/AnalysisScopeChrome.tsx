@@ -4,8 +4,10 @@
  */
 
 import { useMemo } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { buildAccountSelectOptions } from '@/ui/components/buildAccountSelectOptions';
+import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
 
 import { AnalysisChrome } from './AnalysisChrome';
 import type { useAnalysis } from './useAnalysis';
@@ -47,49 +49,61 @@ export function AnalysisScopeChrome({
   const newestPeriodLabel = data.window.periods[0]?.label ?? '—';
 
   return (
-    <AnalysisChrome
-      grain={state.grain}
-      isCustomPeriod={analysis.isCustomPeriod}
-      customStartIso={state.customStartIso}
-      customEndIso={state.customEndIso}
-      dateDisplayFormat={data.dateDisplayFormat}
-      accountName={state.accountName}
-      accountOptions={accountOptions}
-      flow={state.flow}
-      showFlow={showFlow}
-      showCategory={showCategory && state.flow !== 'transfer'}
-      categoryOptions={
-        showCategory && state.flow !== 'transfer'
-          ? analysis.categoryFilterOptions
-          : undefined
-      }
-      categoryId={
-        showCategory && state.flow !== 'transfer'
-          ? state.matrixCategoryId
-          : null
-      }
-      onCategoryChange={
-        showCategory && state.flow !== 'transfer'
-          ? analysis.setMatrixCategoryId
-          : undefined
-      }
-      showPeriodCount={showPeriodCount}
-      showPeriodField={showPeriodField}
-      periodCount={showPeriodCount ? state.periodCount : undefined}
-      onPeriodCountChange={
-        showPeriodCount ? analysis.setPeriodCount : undefined
-      }
-      newestPeriodLabel={newestPeriodLabel}
-      windowRangeLabel={analysis.windowRangeLabel}
-      periodOffset={state.periodOffset}
-      canStepBack={analysis.canStepPeriodBack}
-      canStepForward={analysis.canStepPeriodForward}
-      onGrainChange={analysis.setGrain}
-      onCustomRange={analysis.setCustomRange}
-      onAccountChange={(name) => analysis.setAccount(name, data.accounts)}
-      onFlowChange={analysis.setFlow}
-      onStepPeriod={analysis.stepPeriodOffset}
-      onResetPeriod={analysis.resetPeriodOffset}
-    />
+    <View>
+      {data.error ? <Text style={styles.error}>{data.error}</Text> : null}
+      <AnalysisChrome
+        grain={state.grain}
+        isCustomPeriod={analysis.isCustomPeriod}
+        customStartIso={state.customStartIso}
+        customEndIso={state.customEndIso}
+        dateDisplayFormat={data.dateDisplayFormat}
+        accountName={state.accountName}
+        accountOptions={accountOptions}
+        flow={state.flow}
+        showFlow={showFlow}
+        showCategory={showCategory && state.flow !== 'transfer'}
+        categoryOptions={
+          showCategory && state.flow !== 'transfer'
+            ? analysis.categoryFilterOptions
+            : undefined
+        }
+        categoryId={
+          showCategory && state.flow !== 'transfer'
+            ? state.matrixCategoryId
+            : null
+        }
+        onCategoryChange={
+          showCategory && state.flow !== 'transfer'
+            ? analysis.setMatrixCategoryId
+            : undefined
+        }
+        showPeriodCount={showPeriodCount}
+        showPeriodField={showPeriodField}
+        periodCount={showPeriodCount ? state.periodCount : undefined}
+        onPeriodCountChange={
+          showPeriodCount ? analysis.setPeriodCount : undefined
+        }
+        newestPeriodLabel={newestPeriodLabel}
+        windowRangeLabel={analysis.windowRangeLabel}
+        periodOffset={state.periodOffset}
+        canStepBack={analysis.canStepPeriodBack}
+        canStepForward={analysis.canStepPeriodForward}
+        onGrainChange={analysis.setGrain}
+        onCustomRange={analysis.setCustomRange}
+        onAccountChange={(name) => analysis.setAccount(name, data.accounts)}
+        onFlowChange={analysis.setFlow}
+        onStepPeriod={analysis.stepPeriodOffset}
+        onResetPeriod={analysis.resetPeriodOffset}
+      />
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  error: {
+    fontFamily: fonts.medium,
+    fontSize: fontSize.sm,
+    color: colors.moneyNegative,
+    marginBottom: space[8],
+  },
+});

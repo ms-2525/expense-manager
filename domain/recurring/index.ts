@@ -29,6 +29,7 @@ export {
   listAllCatchUpCandidates,
   listCatchUpCandidatesForTemplate,
   nextDueAfterResolve,
+  nextDueAfterTemplateSave,
   type CatchUpCandidate,
   type RecurringTemplateSchedule,
 } from './candidates';

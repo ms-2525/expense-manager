@@ -23,6 +23,7 @@ import type { AppDatabase } from './dbWrite';
 import { runDbWrite, withDbTransaction } from './dbWrite';
 import { newId, nowIso } from './ids';
 import { getMasterScope, setMasterScopeRow } from './masterScope';
+import { clearAllPaints } from './paintInvalidation';
 
 type IdMap = Map<string, string>; // oldId → newId (per account when cloning)
 
@@ -268,6 +269,7 @@ export async function convertMasterScope(
       await setMasterScopeRow(db, userId, masterType, targetScope);
     });
   });
+  clearAllPaints();
 }
 
 /**
@@ -318,6 +320,7 @@ async function convertCategoryFamilyScope(
       await setMasterScopeRow(db, userId, 'subcategory', targetScope);
     });
   });
+  clearAllPaints();
 }
 
 async function convertGlobalToAccountWise(

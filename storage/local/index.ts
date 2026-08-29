@@ -20,7 +20,6 @@ export {
   getAccountDeleteImpact,
   listAccounts,
   listAccountsIncludingArchived,
-  listLastTransactionDates,
   reorderAccounts,
   sortAccountsAlphabetically,
   updateAccount,
@@ -183,6 +182,7 @@ export {
 } from './masterScopeConversion';
 export { countMasterRows } from './masterCounts';
 export type { MasterListOpts } from './masterListWhere';
+export { loadTagNameMap } from './masterLookups';
 export type { MasterScope, MasterType } from '@/domain/masters';
 export { newId, nowIso } from './ids';
 export {
@@ -278,6 +278,7 @@ export {
   countUserTransactions,
   createTransaction,
   deleteTransaction,
+  detachSmsFromTransaction,
   displayAmountForAccount,
   formatDisplayTxnId,
   getAccountLedger,
@@ -292,6 +293,7 @@ export {
   listHomeAccountMoneyData,
   listAllTransactions,
   listDistinctRemarksForAccountAndCategory,
+  listGlobalDayTotalsForIsoDates,
   listGlobalRecentTransactions,
   listTransactionsForSearch,
   enrichTransactionsAsGlobalRecent,
@@ -338,6 +340,7 @@ export {
   ensureAttachmentsDirectory,
   getAttachment,
   listAllAttachments,
+  listAttachmentStorageKeysForAccountTransactions,
   listAttachmentStorageKeysForTransaction,
   listAttachmentsForTransaction,
   listTransactionAttachmentLabels,
@@ -383,7 +386,6 @@ export {
   getRecurringTemplate,
   listRecurringTemplates,
   recurringTemplateInputSchema,
-  setRecurringTemplateActive,
   updateRecurringTemplate,
   type RecurringTemplate,
   type RecurringTemplateInput,

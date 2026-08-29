@@ -179,6 +179,18 @@ describe('assertWrite', () => {
     );
   });
 
+  it('asks to pick a sub-category when the parent exists but the sub is blank', () => {
+    const groc = card();
+    expect(
+      writeError(
+        assertWrite({
+          payload: fruit({ subcategoryId: null }),
+          existing: [groc],
+        }),
+      ).code,
+    ).toBe('sub_blank');
+  });
+
   it('rejects a sub whose grain does not copy the parent', () => {
     const groc = card();
     expect(

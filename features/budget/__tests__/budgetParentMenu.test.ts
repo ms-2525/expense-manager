@@ -52,4 +52,10 @@ describe('budgetParentMenuItems', () => {
       budgetParentMenuItems({ showAdd: false, linkedCount: 1 }),
     ).toEqual([]);
   });
+
+  it('never offers Edit — Edit lives on the % sheet and transaction footer', () => {
+    const items = budgetParentMenuItems({ showAdd: true, linkedCount: 2 });
+    expect(items.map((item) => item.action)).toEqual(['add-sub', 'linked']);
+    expect(items.some((item) => /edit/i.test(item.label))).toBe(false);
+  });
 });

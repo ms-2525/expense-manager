@@ -149,13 +149,13 @@ export default function EditAccountScreen() {
    * PRD §9.4 — two quantified warnings + urge Excel backup before cascade delete.
    */
   async function openDeleteWarning() {
-    if (!account || !id || deleting || saving || impactLoading) return;
+    if (!account || !id || !userId || deleting || saving || impactLoading) return;
 
     setImpactLoading(true);
     setError(null);
     try {
       const db = await openAppDatabase();
-      const impact = await getAccountDeleteImpact(db, id);
+      const impact = await getAccountDeleteImpact(db, userId, id);
       setDeleteImpact(impact);
       setDeleteStep('impact');
     } catch (e) {
@@ -354,7 +354,7 @@ export default function EditAccountScreen() {
         confirmDestructive
         loading={deleting}
         onCancel={closeDeleteWarning}
-        onConfirm={() => void doDelete()}
+        onConfirm={doDelete}
       />
     </Screen>
   );

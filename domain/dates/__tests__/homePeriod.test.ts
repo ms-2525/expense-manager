@@ -5,11 +5,11 @@ import {
   defaultHomePeriodState,
   formatFinancialYearLabel,
   formatHomePeriodLabel,
+  fyStartYearFromParts,
   fyStartYearFromYearMonth,
   homePeriodCanStep,
   homePeriodCanStepInDirection,
   homePeriodModeTitle,
-  homePeriodRange,
   homePeriodStateForMode,
   homePeriodWindowOverlapsBounds,
   isoDateInHomeWindow,
@@ -28,6 +28,8 @@ describe('financial year from year-month', () => {
     expect(fyStartYearFromYearMonth('2026-03', 4)).toBe(2025);
     expect(fyStartYearFromYearMonth('2026-04', 4)).toBe(2026);
     expect(fyStartYearFromYearMonth('2026-12', 4)).toBe(2026);
+    expect(fyStartYearFromParts(2026, 3, 4)).toBe(2025);
+    expect(fyStartYearFromParts(2026, 4, 4)).toBe(2026);
   });
 
   it('respects custom FY start month', () => {
@@ -47,41 +49,6 @@ describe('financial year from year-month', () => {
         4,
       ),
     ).toEqual([2026, 2025, 2024]);
-  });
-});
-
-describe('homePeriodRange (legacy current-window)', () => {
-  it('day is a single ISO date', () => {
-    const r = homePeriodRange('day', new Date(2026, 6, 31));
-    expect(r).toEqual({ startIso: '2026-07-31', endIso: '2026-07-31' });
-  });
-
-  it('week is Mon–Sun', () => {
-    // Friday 31 Jul 2026 → week Mon 27 – Sun 2 Aug
-    const r = homePeriodRange('week', new Date(2026, 6, 31));
-    expect(r.startIso).toBe('2026-07-27');
-    expect(r.endIso).toBe('2026-08-02');
-  });
-
-  it('month is calendar month', () => {
-    const r = homePeriodRange('month', new Date(2026, 6, 15));
-    expect(r).toEqual({ startIso: '2026-07-01', endIso: '2026-07-31' });
-  });
-
-  it('year uses April FY by default', () => {
-    const inFy = homePeriodRange('year', new Date(2026, 6, 15));
-    expect(inFy).toEqual({ startIso: '2026-04-01', endIso: '2027-03-31' });
-    const beforeApril = homePeriodRange('year', new Date(2026, 1, 10));
-    expect(beforeApril).toEqual({
-      startIso: '2025-04-01',
-      endIso: '2026-03-31',
-    });
-  });
-
-  it('year respects custom FY start month', () => {
-    // FY starts July: 15 Mar 2026 → 2025-07-01 .. 2026-06-30
-    const r = homePeriodRange('year', new Date(2026, 2, 15), 7);
-    expect(r).toEqual({ startIso: '2025-07-01', endIso: '2026-06-30' });
   });
 });
 
@@ -134,6 +101,36 @@ describe('resolveHomePeriodWindow', () => {
       bounded: true,
       startIso: '2026-02-01',
       endIso: '2026-02-28',
+    });
+  });
+
+  it('year uses April FY by default', () => {
+    expect(
+      resolveHomePeriodWindow({ mode: 'year', anchorIso: '2026-07-15' }),
+    ).toEqual({
+      bounded: true,
+      startIso: '2026-04-01',
+      endIso: '2027-03-31',
+    });
+    expect(
+      resolveHomePeriodWindow({ mode: 'year', anchorIso: '2026-02-10' }),
+    ).toEqual({
+      bounded: true,
+      startIso: '2025-04-01',
+      endIso: '2026-03-31',
+    });
+  });
+
+  it('year respects custom FY start month', () => {
+    expect(
+      resolveHomePeriodWindow(
+        { mode: 'year', anchorIso: '2026-03-15' },
+        7,
+      ),
+    ).toEqual({
+      bounded: true,
+      startIso: '2025-07-01',
+      endIso: '2026-06-30',
     });
   });
 });

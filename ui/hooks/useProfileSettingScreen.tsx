@@ -5,15 +5,20 @@
  */
 
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { openAppDatabase, type AppDatabase } from '@/storage/local';
 import { getUserProfile, type UserProfile } from '@/storage/local/profile';
 import { useDataMode } from '@/storage/mode/DataModeContext';
+import {
+  createExclusiveActionLock,
+  runExclusiveAction,
+} from '@/ui/components/exclusiveActionLock';
 import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { Screen } from '@/ui/components/Screen';
+import { useSoftRefreshLoading } from '@/ui/hooks/useSoftRefreshLoading';
 import { space } from '@/ui/theme/tokens';
 
 type UseProfileSettingScreenOptions = {
@@ -31,37 +36,56 @@ export function useProfileSettingScreen({
   loadErrorFallback,
 }: UseProfileSettingScreenOptions) {
   const { userId } = useDataMode();
-  const [loading, setLoading] = useState(true);
+  const { loading, setLoading, beginSoftLoad, markSoftPainted } =
+    useSoftRefreshLoading();
   const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const writeLockRef = useRef(createExclusiveActionLock());
+  const hasPaintedRef = useRef(false);
 
   const load = useCallback(async () => {
     if (!userId) {
       setLoading(false);
-      setLoadFailed(true);
+      if (!hasPaintedRef.current) {
+        setLoadFailed(true);
+      }
       setError('Profile not ready.');
       return;
     }
-    setLoading(true);
+    beginSoftLoad('profile-setting');
     setError(null);
-    setLoadFailed(false);
     try {
       const db = await openAppDatabase();
       const profile = await getUserProfile(db, userId);
       if (!profile) {
-        setLoadFailed(true);
+        if (!hasPaintedRef.current) {
+          setLoadFailed(true);
+        }
         setError(notFoundMessage);
         return;
       }
       applyProfile(profile);
+      hasPaintedRef.current = true;
+      markSoftPainted('profile-setting');
+      setLoadFailed(false);
     } catch (e) {
-      setLoadFailed(true);
+      if (!hasPaintedRef.current) {
+        setLoadFailed(true);
+      }
       setError(e instanceof Error ? e.message : loadErrorFallback);
     } finally {
       setLoading(false);
     }
-  }, [userId, applyProfile, notFoundMessage, loadErrorFallback]);
+  }, [
+    userId,
+    applyProfile,
+    notFoundMessage,
+    loadErrorFallback,
+    beginSoftLoad,
+    markSoftPainted,
+    setLoading,
+  ]);
 
   useFocusEffect(
     useCallback(() => {
@@ -71,7 +95,8 @@ export function useProfileSettingScreen({
 
   /**
    * Paint next value immediately; on write failure restore previous and set error.
-   * No-op when unchanged, already saving, load failed, or profile not ready.
+   * No-op when unchanged, load failed, or profile not ready. A second tap
+   * while a write is in flight is ignored (exclusive lock).
    */
   const saveOptimistic = useCallback(
     async <T,>(args: {
@@ -82,22 +107,24 @@ export function useProfileSettingScreen({
       saveErrorFallback: string;
     }) => {
       const { next, current, setLocal, write, saveErrorFallback } = args;
-      if (!userId || next === current || saving || loadFailed) return;
-      setSaving(true);
-      setError(null);
-      const previous = current;
-      setLocal(next);
-      try {
-        const db = await openAppDatabase();
-        await write(db, userId);
-      } catch (e) {
-        setLocal(previous);
-        setError(e instanceof Error ? e.message : saveErrorFallback);
-      } finally {
-        setSaving(false);
-      }
+      await runExclusiveAction(writeLockRef.current, async () => {
+        if (!userId || next === current || loadFailed) return;
+        setSaving(true);
+        setError(null);
+        const previous = current;
+        setLocal(next);
+        try {
+          const db = await openAppDatabase();
+          await write(db, userId);
+        } catch (e) {
+          setLocal(previous);
+          setError(e instanceof Error ? e.message : saveErrorFallback);
+        } finally {
+          setSaving(false);
+        }
+      });
     },
-    [userId, saving, loadFailed],
+    [userId, loadFailed],
   );
 
   /** Explicit Save button path (currency) — no optimistic paint. */
@@ -107,22 +134,24 @@ export function useProfileSettingScreen({
       onSuccess?: () => void | Promise<void>;
       saveErrorFallback: string;
     }) => {
-      if (!userId || saving || loadFailed) return;
-      setSaving(true);
-      setError(null);
-      try {
-        const db = await openAppDatabase();
-        await args.write(db, userId);
-        await args.onSuccess?.();
-      } catch (e) {
-        setError(
-          e instanceof Error ? e.message : args.saveErrorFallback,
-        );
-      } finally {
-        setSaving(false);
-      }
+      await runExclusiveAction(writeLockRef.current, async () => {
+        if (!userId || loadFailed) return;
+        setSaving(true);
+        setError(null);
+        try {
+          const db = await openAppDatabase();
+          await args.write(db, userId);
+          await args.onSuccess?.();
+        } catch (e) {
+          setError(
+            e instanceof Error ? e.message : args.saveErrorFallback,
+          );
+        } finally {
+          setSaving(false);
+        }
+      });
     },
-    [userId, saving, loadFailed],
+    [userId, loadFailed],
   );
 
   return {

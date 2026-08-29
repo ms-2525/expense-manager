@@ -35,6 +35,7 @@ import {
   excelExportPaint,
 } from '@/ui/excel/excelExportPaint';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
+import { useSoftRefreshLoading } from '@/ui/hooks/useSoftRefreshLoading';
 import { Screen } from '@/ui/components/Screen';
 import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import {
@@ -50,7 +51,8 @@ export default function ExcelExportScreen() {
   const router = useRouter();
   const { userId } = useDataMode();
   const { showError, showNotice, noticeDialog } = useNoticeDialog();
-  const [loading, setLoading] = useState(true);
+  const { loading, setLoading, beginSoftLoad, markSoftPainted } =
+    useSoftRefreshLoading(true);
   const [error, setError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [data, setData] = useState<LoadedExportData | null>(null);
@@ -64,19 +66,20 @@ export default function ExcelExportScreen() {
       setError('Profile not ready.');
       return;
     }
-    setLoading(true);
+    beginSoftLoad(userId);
     try {
       const db = await openAppDatabase();
       const loaded = await loadExportData(db, userId);
       setData(loaded);
       setFileNamePreview(buildExportFileName());
       setError(null);
+      markSoftPainted(userId);
     } catch (e) {
       setError(excelExportLoadErrorMessage(e));
     } finally {
       setLoading(false);
     }
-  }, [userId]);
+  }, [userId, beginSoftLoad, markSoftPainted, setLoading]);
 
   useFocusEffect(
     useCallback(() => {
@@ -122,6 +125,7 @@ export default function ExcelExportScreen() {
     error,
     transactionCount: data?.summary.grand.total ?? 0,
     includeMasters,
+    hasSummary: data != null,
   });
 
   if (paint === 'loading') {
@@ -157,6 +161,7 @@ export default function ExcelExportScreen() {
         contentContainerStyle={styles.pad}
         showsVerticalScrollIndicator={false}
       >
+        {error ? <Text style={styles.error}>{error}</Text> : null}
         <View style={styles.exportHero}>
           <Text style={styles.exportHeroTitle}>Full export</Text>
           <Text style={styles.exportHeroSub}>
@@ -359,6 +364,12 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  error: {
+    fontFamily: fonts.medium,
+    fontSize: fontSize.sm,
+    color: colors.moneyNegative,
+    marginBottom: space[8],
   },
   exportHero: {
     padding: space[14],

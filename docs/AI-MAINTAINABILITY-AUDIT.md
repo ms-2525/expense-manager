@@ -1,5 +1,13 @@
 # Expense Manager — AI Maintainability Audit (Living Document)
 
+> **Do not use this file as live truth.** It is a dated audit snapshot.
+>
+> Live map: [`AI_LEDGER.md`](../AI_LEDGER.md) + [`AGENTS.md`](../AGENTS.md) + [`docs/IMPLEMENTATION.md`](IMPLEMENTATION.md).
+> Remaining-opens tracker: [`AUDIT_PROGRESS.md`](../AUDIT_PROGRESS.md).
+> Findings: [`docs/COMPREHENSIVE-AUDIT-REPORT.md`](COMPREHENSIVE-AUDIT-REPORT.md).
+>
+> Unused leftover helpers in near-duplicate §4.3 were deleted 2026-08-28.
+
 **Purpose:** One place where every finding from a full codebase maintainability check lives.  
 **Audience:** Future AI agents + the non-coder owner (vibe-coded app via natural language only).  
 **How to use:** Agents read this before big refactors. Owner uses §8–9 as a change backlog.  
@@ -108,7 +116,7 @@ What hurts **future AIs** most:
 | `docs/IMPLEMENTATION.md` | **OK / best asset** — single as-built inventory (~1600+ lines); layer map §3 |
 | `docs/UI.md` | **OK** — chrome rules; last sync date may lag |
 | `PRD/*` | Product intent; agents must not treat PRD as “already built” |
-| `prototype/**` | Experiments; **must not** be style source of truth |
+| `prototype/**` | Sketch folder **removed 2026-08-28**; do not restore HTML mockups as visual source |
 | `features/smsAutofill/README.md` | **OK pattern** — discardable feature + integration list |
 
 ### 2.2 Doc map agents should follow
@@ -501,7 +509,7 @@ Large files: `validateImport.ts` (~671), `validateMastersImport.ts` (~523) — a
 
 | Path | Agent rule |
 |------|------------|
-| `prototype/**` | Flow ideas only; not production tokens |
+| `prototype/**` | Sketch folder removed 2026-08-28; do not restore HTML mockups as visual source |
 | `docs/superpowers/**` | Historical designs; confirm against IMPLEMENTATION |
 | `.scratch/**` (if present) | Not runtime |
 | `Data import/**` | User data tooling; not app runtime |

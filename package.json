@@ -12,7 +12,6 @@
     "test": "jest",
     "typecheck": "tsc --noEmit",
     "verify:android-sms": "node scripts/verify-android-sms.js",
-    "prototype:cc-status": "node prototype/credit-card-status/run.mjs",
     "postinstall": "patch-package"
   },
   "dependencies": {

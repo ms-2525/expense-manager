@@ -16,11 +16,13 @@ import {
   breakdownDimensionFromReportId,
 } from '@/ui/analysis/AnalysisBreakdownReport';
 import { AnalysisCashbackReport } from '@/ui/analysis/AnalysisCashbackReport';
+import { AnalysisCashbackRatesReport } from '@/ui/analysis/AnalysisCashbackRatesReport';
 import { analysisFlowLabel } from '@/ui/analysis/analysisFlowLabels';
 import { AnalysisTopSpends } from '@/ui/analysis/AnalysisTopSpends';
 import { AnalysisTransfersReport } from '@/ui/analysis/AnalysisTransfersReport';
 import { AnalysisTrends } from '@/ui/analysis/AnalysisTrends';
 import type { AnalysisMatrixCellPress } from '@/ui/analysis/analysisMatrixCell';
+import type { CashbackRatesCellPress } from '@/ui/analysis/cashbackRatesCell';
 import type { AnalysisReportId } from '@/ui/analysis/analysisReports';
 import type { useAnalysis } from '@/ui/analysis/useAnalysis';
 
@@ -34,6 +36,7 @@ type Props = {
   onOpenAccount: (account: Account) => void;
   onOpenTransaction: (transactionId: string) => void;
   onCellPress: (cell: AnalysisMatrixCellPress) => void;
+  onCashbackRatePress: (cell: CashbackRatesCellPress) => void;
   onDayPress: (day: number) => void;
   onCalendarSummaryPress?: (key: CalendarSummaryKey) => void;
   /** Reused on the cash-flow calendar landscape rail. */
@@ -50,6 +53,7 @@ export function AnalysisReportBody({
   onOpenAccount,
   onOpenTransaction,
   onCellPress,
+  onCashbackRatePress,
   onDayPress,
   onCalendarSummaryPress,
   calendarScopeChrome,
@@ -162,6 +166,16 @@ export function AnalysisReportBody({
           dateDisplayFormat={data.dateDisplayFormat}
           windowRangeLabel={analysis.windowRangeLabel}
           onPressLine={onOpenTransaction}
+        />
+      );
+    case 'cashback-rates':
+      return (
+        <AnalysisCashbackRatesReport
+          report={analysis.cashbackRatesReport}
+          categoryMasterScope={data.categoryMasterScope}
+          payeeMasterScope={data.payeeMasterScope}
+          windowRangeLabel={analysis.windowRangeLabel}
+          onPressCell={onCashbackRatePress}
         />
       );
     case 'transfers':

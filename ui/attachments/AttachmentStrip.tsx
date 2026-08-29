@@ -12,7 +12,7 @@ import {
   type AttachmentDraftItem,
 } from '@/domain/attachments';
 import { AppPressable } from '@/ui/components/AppPressable';
-import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
+import { colors, fonts, fontSize, iconSize, radii, space } from '@/ui/theme/tokens';
 
 type AttachmentStripProps = {
   items: readonly AttachmentDraftItem[];
@@ -99,7 +99,7 @@ export function AttachmentStrip({
                 style={styles.removeBtn}
                 hitSlop={8}
               >
-                <Ionicons name="close" size={14} color={colors.textPrimary} />
+                <Ionicons name="close" size={iconSize.close} color={colors.textPrimary} />
               </AppPressable>
             ) : null}
           </View>

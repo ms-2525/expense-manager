@@ -211,7 +211,7 @@ export function BillTrackerForm({
         onDelete={onDelete}
         deleting={deleting}
         saveLabel={submitLabel}
-        onSave={() => void handleSave()}
+        onSave={handleSave}
         saving={saving}
       />
       <UnsavedChangesDialog

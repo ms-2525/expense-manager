@@ -143,7 +143,9 @@ export default function SmsInboxScreen() {
     dateDisplayFormat,
     timeDisplayFormat,
     syncing,
+    syncError,
     parsingEnabled,
+    refreshCatchUp,
     cancelCandidate,
     cancelScopedCandidates,
     navigateToAdd,
@@ -302,6 +304,7 @@ export default function SmsInboxScreen() {
       permissionStatus,
       parsingEnabled,
       syncing,
+      syncError,
     }),
   );
 
@@ -310,10 +313,14 @@ export default function SmsInboxScreen() {
       rescan.openChooser();
       return;
     }
+    if (emptyChrome.action === 'retry') {
+      void refreshCatchUp();
+      return;
+    }
     if (emptyChrome.action === 'openSettings') {
       openSmsSystemSettings();
     }
-  }, [emptyChrome.action, rescan.openChooser]);
+  }, [emptyChrome.action, rescan.openChooser, refreshCatchUp]);
 
   const listHeaderWithTip = (
     <>
@@ -322,6 +329,7 @@ export default function SmsInboxScreen() {
         <SmsInboxParseFilterRow
           filters={parseFilters}
           matchCount={visibleRows.length}
+          amountDisplayFormat={amountDisplayFormat}
           onChange={setParseFilters}
         />
       </View>
@@ -426,7 +434,7 @@ export default function SmsInboxScreen() {
         scopeLabel={scopeName}
         loading={cancelAllBusy}
         onCancel={closeCancelAllDialog}
-        onConfirm={() => void confirmCancelAll()}
+        onConfirm={confirmCancelAll}
       />
       <SmsRescanChooserDialog
         visible={rescan.chooserVisible}
@@ -436,8 +444,8 @@ export default function SmsInboxScreen() {
         loading={rescan.syncing}
         activeKind={rescan.activeKind}
         onCancel={rescan.close}
-        onSoft={() => void rescan.runSoft()}
-        onHard={() => void rescan.runHard()}
+        onSoft={rescan.runSoft}
+        onHard={rescan.runHard}
       />
     </Screen>
   );

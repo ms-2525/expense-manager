@@ -29,7 +29,8 @@ import { AmountField } from '@/ui/components/AmountField';
 import { Button } from '@/ui/components/Button';
 import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
 import { DateField } from '@/ui/components/DateField';
-import { Toggle } from '@/ui/components/Toggle';
+import { HideArchivedAccountsToggle } from '@/ui/components/HideArchivedAccountsToggle';
+import { selectSheetStyles } from '@/ui/components/selectSheetStyles';
 import {
   TRANSACTION_SOURCE_ICON_SIZE,
   transactionSourceIcon,
@@ -350,7 +351,7 @@ export function TransactionFilterSheet({
       onDismiss={onDismiss}
       motionVariant="sheet"
       cardStyle={styles.card}
-      bodyStyle={styles.body}
+      bodyStyle={selectSheetStyles.sheet}
       footer={
         <View style={styles.footer}>
           <Button
@@ -448,20 +449,12 @@ export function TransactionFilterSheet({
         ) : null}
       </View>
 
-      <View style={styles.archiveToggleRow}>
-        <View style={styles.archiveToggleCopy}>
-          <Text style={styles.archiveToggleTitle}>Hide archived accounts</Text>
-          <Text style={styles.archiveToggleHint}>
-            History includes them unless this is on
-          </Text>
-        </View>
-        <Toggle
-          value={draft.hideArchivedAccounts}
-          onValueChange={(hideArchivedAccounts) =>
-            patch({ hideArchivedAccounts })
-          }
-        />
-      </View>
+      <HideArchivedAccountsToggle
+        value={draft.hideArchivedAccounts}
+        onValueChange={(hideArchivedAccounts) =>
+          patch({ hideArchivedAccounts })
+        }
+      />
 
       <SectionTitle
         title="Category"
@@ -680,12 +673,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderColor: colors.strokeStrong,
   },
-  /** Match selectSheetStyles / MasterEditorModal body padding. */
-  body: {
-    paddingTop: space[16],
-    paddingBottom: space[16],
-    paddingHorizontal: layout.screenHorizontalPadding,
-  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -780,25 +767,6 @@ const styles = StyleSheet.create({
   chipLabelSelected: {
     color: colors.primary,
     fontFamily: fonts.semibold,
-  },
-  archiveToggleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[12],
-    marginTop: space[12],
-    marginBottom: space[8],
-  },
-  archiveToggleCopy: { flex: 1 },
-  archiveToggleTitle: {
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.sm,
-    color: colors.textPrimary,
-  },
-  archiveToggleHint: {
-    marginTop: 2,
-    fontFamily: fonts.regular,
-    fontSize: fontSize.xs,
-    color: colors.textMuted,
   },
   hint: {
     fontFamily: fonts.regular,

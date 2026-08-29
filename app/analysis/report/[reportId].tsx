@@ -23,6 +23,10 @@ export default function AnalysisReportRoute() {
       : 'categories';
 
   const seed = useMemo(() => analysisScopeFromParams(raw), [raw]);
+  const lockScope = useMemo(() => {
+    const v = Array.isArray(raw.lockScope) ? raw.lockScope[0] : raw.lockScope;
+    return v === '1';
+  }, [raw]);
 
   const analysis = useAnalysis({
     mode: 'report',
@@ -39,6 +43,7 @@ export default function AnalysisReportRoute() {
       analysis={analysis}
       variant="report"
       reportId={reportId}
+      lockScope={lockScope}
     />
   );
 }

@@ -1159,7 +1159,7 @@ export function RecurringTemplateForm({
           solid
           onCancel={handleCancel}
           onDelete={onDelete}
-          onSave={() => void handleSave()}
+          onSave={handleSave}
           saveLabel={submitLabel}
           saving={saving}
           deleting={deleting}

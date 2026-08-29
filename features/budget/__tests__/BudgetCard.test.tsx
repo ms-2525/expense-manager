@@ -1,6 +1,8 @@
 import React from 'react';
 import renderer, { act } from 'react-test-renderer';
 
+import { colors } from '@/ui/theme/tokens';
+
 import { BudgetCard } from '../ui/BudgetCard';
 import type { BudgetPaintCard } from '../ui/budgetPaint';
 
@@ -18,6 +20,7 @@ const parent: BudgetPaintCard = {
   active: true,
   isLeftover: false,
   spentMinor: 0,
+  rawNetMinor: 0,
   fillAmountMinor: 1_500_000,
   totalAmountMinor: 1_500_000,
   remainingMinor: 1_500_000,
@@ -99,5 +102,103 @@ describe('BudgetCard parent menu', () => {
           node.props.accessibilityLabel === 'More actions for Groceries',
       ),
     ).toHaveLength(0);
+  });
+});
+
+describe('BudgetCard counted fill copy', () => {
+  it('shows muted net brackets under Spent when signed net is negative and not Spent', () => {
+    const tree = renderCard({
+      group: {
+        parent: {
+          ...parent,
+          spentMinor: 0,
+          rawNetMinor: -10_000,
+          remainingMinor: 1_500_000,
+        },
+        children: [],
+      },
+    });
+    expect(tree.root.findByProps({ children: '(-₹100.00)' })).toBeTruthy();
+    expect(tree.root.findByProps({ children: 'Remaining ₹15,000.00' })).toBeTruthy();
+  });
+
+  it('shows muted net brackets under Spent when signed net is positive and not Spent', () => {
+    const tree = renderCard({
+      group: {
+        parent: {
+          ...parent,
+          spentMinor: 3_041_816,
+          rawNetMinor: 2_881_116,
+          remainingMinor: 1_458_184,
+          percent: 608,
+          tone: 'exceeded',
+        },
+        children: [],
+      },
+    });
+    expect(tree.root.findByProps({ children: '(₹28,811.16)' })).toBeTruthy();
+  });
+
+  it('omits brackets when signed net already equals Spent', () => {
+    const tree = renderCard({
+      group: {
+        parent: {
+          ...parent,
+          spentMinor: 100_000,
+          rawNetMinor: 100_000,
+          remainingMinor: 1_400_000,
+        },
+        children: [],
+      },
+    });
+    expect(
+      tree.root.findAll((node) =>
+        String(node.props.children ?? '').startsWith('(-₹'),
+      ),
+    ).toHaveLength(0);
+  });
+
+  it('paints tappable % with the fill-bar tone, not primary blue', () => {
+    const tree = renderCard({
+      onPressPercent: () => {},
+      group: {
+        parent: {
+          ...parent,
+          percent: 0,
+          tone: 'under',
+          pace: [
+            {
+              grain: 'day',
+              label: 'Day',
+              budgetMinor: 1,
+              spentMinor: 0,
+              safeMinor: 1,
+              budgetDivisor: '(1 day)',
+              spentDivisor: '(1 day)',
+              safeDivisor: '(1 day)',
+            },
+          ],
+        },
+        children: [],
+      },
+    });
+    const pct = tree.root.findByProps({ children: '0%' });
+    const styles = [pct.props.style].flat(2).filter(Boolean) as {
+      color?: string;
+    }[];
+    const color = styles.find((item) => item.color)?.color;
+    expect(color).toBe(colors.moneyPositive);
+    expect(color).not.toBe(colors.primary);
+    const hit = tree.root.find(
+      (node) =>
+        node.props.accessibilityLabel === '0% pace for Groceries',
+    );
+    const hitStyles = [hit.props.style].flat(2).filter(Boolean) as {
+      borderColor?: string;
+      backgroundColor?: string;
+    }[];
+    expect(hitStyles.some((item) => item.borderColor === colors.primary)).toBe(
+      false,
+    );
   });
 });

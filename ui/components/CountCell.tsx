@@ -15,6 +15,10 @@ import {
 } from 'react-native';
 
 import { AppPressable } from '@/ui/components/AppPressable';
+import {
+  formatGroupedCount,
+  type AmountDisplayFormat,
+} from '@/domain/money';
 import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
 
 export type CountCellTone = 'exp' | 'inc' | 'xfer' | 'ok' | 'warn';
@@ -24,11 +28,6 @@ export type CountSplitItem = {
   label: string;
   tone?: CountCellTone;
 };
-
-/** Grouping commas for count wells (en-IN: 10589 → 10,589; 100000 → 1,00,000). */
-export function formatGroupedCount(n: number): string {
-  return n.toLocaleString('en-IN');
-}
 
 export function CountGrid({
   children,
@@ -44,12 +43,15 @@ function CountMetric({
   n,
   label,
   tone,
+  amountDisplayFormat,
 }: {
   n: string | number;
   label: string;
   tone?: CountCellTone;
+  amountDisplayFormat: AmountDisplayFormat;
 }) {
-  const text = typeof n === 'number' ? formatGroupedCount(n) : n;
+  const text =
+    typeof n === 'number' ? formatGroupedCount(n, amountDisplayFormat) : n;
   return (
     <View style={styles.metric}>
       <Text
@@ -78,14 +80,21 @@ export function CountCell({
   n,
   label,
   tone,
+  amountDisplayFormat,
 }: {
   n: string | number;
   label: string;
   tone?: CountCellTone;
+  amountDisplayFormat: AmountDisplayFormat;
 }) {
   return (
     <CountWell>
-      <CountMetric n={n} label={label} tone={tone} />
+      <CountMetric
+        n={n}
+        label={label}
+        tone={tone}
+        amountDisplayFormat={amountDisplayFormat}
+      />
     </CountWell>
   );
 }
@@ -94,6 +103,7 @@ export function CountSplitCard({
   items,
   selected = false,
   tone,
+  amountDisplayFormat,
   onPress,
   accessibilityLabel,
   style,
@@ -101,6 +111,7 @@ export function CountSplitCard({
   items: readonly CountSplitItem[];
   selected?: boolean;
   tone?: CountCellTone;
+  amountDisplayFormat: AmountDisplayFormat;
   onPress?: () => void;
   accessibilityLabel?: string;
   style?: StyleProp<ViewStyle>;
@@ -117,7 +128,12 @@ export function CountSplitCard({
         {items.map((item, index) => (
           <Fragment key={item.label}>
             {index > 0 ? <View style={styles.splitDivider} /> : null}
-            <CountMetric n={item.n} label={item.label} tone={item.tone} />
+            <CountMetric
+              n={item.n}
+              label={item.label}
+              tone={item.tone}
+              amountDisplayFormat={amountDisplayFormat}
+            />
           </Fragment>
         ))}
       </View>

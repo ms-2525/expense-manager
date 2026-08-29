@@ -89,6 +89,26 @@ export function groupIntegerDigits(
 }
 
 /**
+ * Integer counts (backup wells, search N, SMS match count).
+ * Same grouping as Settings amount format — never decimals.
+ */
+export function formatGroupedCount(
+  n: number,
+  format: AmountDisplayFormat,
+): string {
+  if (!Number.isFinite(n)) return '0';
+  const whole = Math.trunc(n);
+  const sign = whole < 0 ? '-' : '';
+  const digits = String(Math.abs(whole));
+  if (!usesAmountGrouping(format)) {
+    const normalized = digits.replace(/^0+(?=\d)/, '') || '0';
+    return `${sign}${normalized}`;
+  }
+  const style = format === 'indian' ? 'indian' : 'western';
+  return `${sign}${groupIntegerDigits(digits, style)}`;
+}
+
+/**
  * Format minor units for display (lists, MoneyText) per settings.
  */
 export function formatMinorAmount(

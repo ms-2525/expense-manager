@@ -16,9 +16,16 @@ export type SmsNotificationTapOpenGate = {
   userId: string | null | undefined;
   featureAvailable: boolean;
   inboxReady: boolean;
+  /** Inbox already has this SMS (hash alias / body count as a hit). */
+  candidateFound?: boolean;
+  /** Catch-up / rescan in flight — list may still be missing a live SMS. */
+  inboxRefreshing?: boolean;
 };
 
 let pendingFingerprint: string | null = null;
+let pendingBody: string | null = null;
+let lastTakenFingerprint: string | null = null;
+let lastTakenBody: string | null = null;
 
 export function buildSmsAddHref(
   fingerprint: string,
@@ -34,34 +41,60 @@ export function buildSmsAddHref(
   return `/transactions/new?${params.toString()}`;
 }
 
-export function rememberSmsNotificationTap(fingerprint: string): void {
+export function rememberSmsNotificationTap(
+  fingerprint: string,
+  body?: string | null,
+): void {
   const trimmed = fingerprint.trim();
   if (!trimmed) return;
+  if (pendingFingerprint !== trimmed) {
+    pendingBody = null;
+  }
   pendingFingerprint = trimmed;
+  if (body === undefined) return;
+  const trimmedBody = typeof body === 'string' ? body.trim() : '';
+  pendingBody = trimmedBody.length > 0 ? trimmedBody : null;
 }
 
 export function peekSmsNotificationTap(): string | null {
   return pendingFingerprint;
 }
 
+export function smsNotificationTapBodyFor(fingerprint: string): string | null {
+  if (pendingFingerprint === fingerprint) return pendingBody;
+  if (lastTakenFingerprint === fingerprint) return lastTakenBody;
+  return null;
+}
+
 export function takeSmsNotificationTap(): string | null {
   const fingerprint = pendingFingerprint;
+  lastTakenFingerprint = fingerprint;
+  lastTakenBody = pendingBody;
   pendingFingerprint = null;
+  pendingBody = null;
   return fingerprint;
 }
 
 export function canOpenSmsAddAfterNotificationTap(
   gate: SmsNotificationTapOpenGate,
 ): boolean {
-  return Boolean(
-    gate.fingerprint &&
-      gate.userId &&
-      gate.featureAvailable &&
-      gate.inboxReady,
-  );
+  if (
+    !gate.fingerprint ||
+    !gate.userId ||
+    !gate.featureAvailable ||
+    !gate.inboxReady
+  ) {
+    return false;
+  }
+  if (gate.candidateFound) return true;
+  if (gate.inboxRefreshing) return false;
+  return true;
 }
 
 /** Test / dev only — clears the in-memory tap. */
 export function __resetSmsNotificationTapForTests(): void {
   pendingFingerprint = null;
+  pendingBody = null;
+  lastTakenFingerprint = null;
+  lastTakenBody = null;
 }

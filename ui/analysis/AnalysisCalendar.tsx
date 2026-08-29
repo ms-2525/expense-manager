@@ -1,6 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
-import { format } from 'date-fns';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -20,6 +19,7 @@ import {
   type CalendarMetricView,
 } from '@/domain/analysis/calendarView';
 import type { AmountDisplayFormat } from '@/domain/money';
+import { formatYearMonthLabel, pad2 } from '@/domain/dates';
 import { AppPressable } from '@/ui/components/AppPressable';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { lockLandscape } from '@/ui/orientation/screenOrientation';
@@ -102,7 +102,7 @@ export function AnalysisCalendar({
     [calendarLines, calYear, calMonth],
   );
   const hasAnyActivity = monthHasCalendarActivity(monthTotals);
-  const monthTitle = format(new Date(calYear, calMonth - 1, 1), 'MMMM yyyy');
+  const monthTitle = formatYearMonthLabel(`${calYear}-${pad2(calMonth)}`);
   const summaryItems = useMemo(
     () =>
       buildCalendarSummaryItems(

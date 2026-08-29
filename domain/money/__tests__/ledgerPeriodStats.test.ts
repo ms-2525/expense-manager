@@ -3,6 +3,8 @@ import {
   aggregatePeriodStatsByAccount,
   emptyLedgerPeriodTotals,
   globalListDayDeltaMinor,
+  globalListDayTotalsFromSignedRows,
+  summarizeGlobalListTotals,
   summarizeLedgerLines,
   totalsByIsoDate,
   totalsByYearMonth,
@@ -111,6 +113,61 @@ describe('ledgerPeriodStats', () => {
     expect(map.get('2026-07-22')?.transferCount).toBe(1);
     expect(map.get('2026-07-22')?.netCount).toBe(3);
     expect(map.get('2026-07-22')?.transferMinor).toBe(0);
+  });
+
+  it('globalListDayTotalsFromSignedRows uses the full day, not a page slice', () => {
+    const fullDay = [
+      {
+        transactionDate: '2026-08-10',
+        type: 'expense' as const,
+        amountMinor: -1_000,
+      },
+      {
+        transactionDate: '2026-08-10',
+        type: 'expense' as const,
+        amountMinor: -2_000,
+      },
+      {
+        transactionDate: '2026-08-10',
+        type: 'transfer' as const,
+        amountMinor: 50_000,
+      },
+    ];
+    const pageSlice = fullDay.slice(0, 1);
+    expect(globalListDayTotalsFromSignedRows(pageSlice).get('2026-08-10')?.netMinor).toBe(
+      -1_000,
+    );
+    const full = globalListDayTotalsFromSignedRows(fullDay).get('2026-08-10');
+    expect(full?.netMinor).toBe(-3_000);
+    expect(full?.netCount).toBe(3);
+    expect(full?.transferCount).toBe(1);
+  });
+
+  it('summarizeGlobalListTotals keeps transfer amounts in Trf and excludes them from net', () => {
+    const t = summarizeGlobalListTotals([
+      { type: 'income', amountMinor: 10_000 },
+      { type: 'expense', amountMinor: -3_000 },
+      { type: 'transfer', amountMinor: 50_000 },
+      {
+        type: 'expense',
+        amountMinor: -4_000,
+        categoryIsInvestment: true,
+      },
+    ]);
+    expect(t.incomeMinor).toBe(10_000);
+    expect(t.incomeCount).toBe(1);
+    expect(t.expenseMinor).toBe(-3_000);
+    expect(t.expenseCount).toBe(1);
+    expect(t.investmentMinor).toBe(-4_000);
+    expect(t.investmentCount).toBe(1);
+    expect(t.transferMinor).toBe(50_000);
+    expect(t.transferCount).toBe(1);
+    expect(t.netMinor).toBe(3_000);
+    expect(t.netCount).toBe(4);
+  });
+
+  it('summarizeGlobalListTotals empty is zeros', () => {
+    expect(summarizeGlobalListTotals([])).toEqual(emptyLedgerPeriodTotals());
   });
 
   it('totalsByYearMonth groups months', () => {

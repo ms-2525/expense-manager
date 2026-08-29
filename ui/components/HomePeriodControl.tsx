@@ -39,6 +39,7 @@ import {
   fonts,
   fontSize,
   iconSize,
+  layout,
   radii,
   space,
   textStyles,
@@ -262,7 +263,7 @@ export function HomePeriodControl({
               {selected ? (
                 <Ionicons
                   name="checkmark"
-                  size={20}
+                  size={iconSize.chevron}
                   color={colors.primary}
                   style={selectSheetStyles.selectedCheck}
                 />
@@ -278,6 +279,22 @@ export function HomePeriodControl({
         visible={customOpen}
         onDismiss={() => setCustomOpen(false)}
         bodyStyle={selectSheetStyles.sheet}
+        footer={
+          <View style={styles.customFooter}>
+            <Button
+              label="Cancel"
+              variant="warning"
+              onPress={() => setCustomOpen(false)}
+              style={styles.customFooterBtn}
+            />
+            <Button
+              label="Apply"
+              variant="success"
+              onPress={applyCustom}
+              style={styles.customFooterBtn}
+            />
+          </View>
+        }
       >
         <Text style={selectSheetStyles.sheetTitle}>Custom range</Text>
         <Text style={selectSheetStyles.sheetHint}>
@@ -302,20 +319,6 @@ export function HomePeriodControl({
         {customError ? (
           <Text style={styles.customError}>{customError}</Text>
         ) : null}
-        <View style={styles.customActions}>
-          <Button
-            label="Cancel"
-            variant="warning"
-            onPress={() => setCustomOpen(false)}
-            style={styles.customBtn}
-          />
-          <Button
-            label="Apply"
-            variant="success"
-            onPress={applyCustom}
-            style={styles.customBtn}
-          />
-        </View>
       </CenteredOverlay>
     </>
   );
@@ -396,12 +399,15 @@ const styles = StyleSheet.create({
     color: colors.moneyNegative,
     marginBottom: space[8],
   },
-  customActions: {
+  /** Same soft Cancel · Apply row as Analysis custom range — sticky via overlay footer. */
+  customFooter: {
     flexDirection: 'row',
     gap: space[10],
-    marginTop: space[8],
+    paddingHorizontal: layout.screenHorizontalPadding,
+    paddingTop: space[12],
+    paddingBottom: space[14],
   },
-  customBtn: {
+  customFooterBtn: {
     flex: 1,
   },
 });

@@ -3,7 +3,7 @@
  * mention a newest-N window or Load next here.
  */
 
-import { formatGroupedCount } from '@/ui/components/CountCell';
+import { formatGroupedCount, type AmountDisplayFormat } from '@/domain/money';
 
 export function searchEmptyBody(options: {
   hasQueryOrFilters: boolean;
@@ -18,10 +18,19 @@ export function searchEmptyBody(options: {
 export function searchResultCountLabel(options: {
   matchCount: number;
   hasQueryOrFilters: boolean;
+  amountDisplayFormat: AmountDisplayFormat;
 }): string {
-  const n = formatGroupedCount(options.matchCount);
+  const n = formatGroupedCount(
+    options.matchCount,
+    options.amountDisplayFormat,
+  );
   if (!options.hasQueryOrFilters) {
     return options.matchCount === 1 ? `${n} transaction` : `${n} transactions`;
   }
   return options.matchCount === 1 ? `${n} match` : `${n} matches`;
+}
+
+/** Flow totals under the count — hide on an empty list (0 matches / 0 transactions). */
+export function searchResultTotalsVisible(matchCount: number): boolean {
+  return matchCount > 0;
 }

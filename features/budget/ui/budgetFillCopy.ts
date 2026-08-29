@@ -26,6 +26,23 @@ export function budgetRemainingCopy(args: {
   return `Remaining ${args.money(args.remainingMinor)}`;
 }
 
+/**
+ * Muted line under Spent. Hide only when the signed month net already
+ * equals counted Spent (opening inflow, extra refunds, etc.).
+ */
+export function budgetSpentNetCopy(args: {
+  rawNetMinor: number;
+  spentMinor: number;
+  money: (minor: number) => string;
+}): string | null {
+  if (args.rawNetMinor === args.spentMinor) return null;
+  return `(${args.money(args.rawNetMinor)})`;
+}
+
+/** Pace overlay footer: how counted Spent and the averages are built. */
+export const BUDGET_PACE_SPENT_HINT =
+  'Spent is counted spend: postings run in date then id order; the running total never goes below ₹0, so extra inflows after ₹0 are ignored. Day / week / month averages divide that counted Spent by elapsed time (today included).';
+
 export function leftoverSliceLabel(otherSubCount: number): string {
   return `All other sub-categories (${otherSubCount})`;
 }

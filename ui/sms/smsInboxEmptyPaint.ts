@@ -6,11 +6,12 @@
 export type SmsInboxEmptyKind =
   | 'scanning'
   | 'no-candidates'
+  | 'sync-failed'
   | 'denied'
   | 'parsing-off'
   | 'checking';
 
-export type SmsInboxEmptyAction = 'scan' | 'openSettings';
+export type SmsInboxEmptyAction = 'scan' | 'openSettings' | 'retry';
 
 export type SmsInboxEmptyChrome = {
   kind: SmsInboxEmptyKind;
@@ -18,7 +19,8 @@ export type SmsInboxEmptyChrome = {
     | 'mail-outline'
     | 'lock-closed-outline'
     | 'cellular-outline'
-    | 'chatbubble-ellipses-outline';
+    | 'chatbubble-ellipses-outline'
+    | 'alert-circle-outline';
   title: string;
   body: string;
   action: SmsInboxEmptyAction | null;
@@ -33,9 +35,12 @@ export function resolveSmsInboxEmptyKind(input: {
   permissionStatus: 'unavailable' | 'unknown' | 'granted' | 'denied';
   parsingEnabled: boolean;
   syncing: boolean;
+  syncError?: string | null;
 }): SmsInboxEmptyKind {
   if (input.permissionStatus === 'granted' && input.parsingEnabled) {
-    return input.syncing ? 'scanning' : 'no-candidates';
+    if (input.syncing) return 'scanning';
+    if (input.syncError) return 'sync-failed';
+    return 'no-candidates';
   }
   if (
     input.permissionStatus === 'denied' ||
@@ -70,6 +75,15 @@ export function smsInboxEmptyChrome(
         body: 'Scan your inbox for bank messages. They must match your keyword filters.',
         action: 'scan',
         actionLabel: SMS_INBOX_SCAN_INBOX_LABEL,
+      };
+    case 'sync-failed':
+      return {
+        kind,
+        icon: 'alert-circle-outline',
+        title: 'Could not scan SMS',
+        body: 'The inbox scan failed. Try again — this is not an empty inbox.',
+        action: 'retry',
+        actionLabel: 'Try again',
       };
     case 'denied':
       return {

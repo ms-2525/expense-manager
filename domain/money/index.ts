@@ -15,11 +15,7 @@ export {
   type FormattedMoney,
 } from './formatDisplay';
 export {
-  cashflowListLineMinor,
   cashflowPeriodTotalsFromHomeLines,
-  cashflowScopeToLedgerListScope,
-  cashflowTransferNeutral,
-  ledgerListScopeToCashflowScope,
   type CashflowScope,
   type LedgerListScope,
 } from './cashflowScope';
@@ -41,7 +37,6 @@ export {
   classifyReportingFlow,
   emptyReportingFlowTotals,
   foldReportingFlowTotals,
-  reportingLineMatchesFlow,
   type ReportingFlow,
   type ReportingFlowLine,
   type ReportingFlowTotals,
@@ -63,6 +58,8 @@ export {
   aggregatePeriodStatsByAccount,
   emptyLedgerPeriodTotals,
   globalListDayDeltaMinor,
+  globalListDayTotalsFromSignedRows,
+  summarizeGlobalListTotals,
   summarizeLedgerLines,
   totalsByIsoDate,
   totalsByYearMonth,
@@ -87,6 +84,7 @@ export {
   formatAmountFieldDisplay,
   formatAmountTypingDisplay,
   formatMinorAmount,
+  formatGroupedCount,
   groupIntegerDigits,
   isAmountDisplayFormat,
   minorToAmountInput,

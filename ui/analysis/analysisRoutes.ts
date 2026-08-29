@@ -118,12 +118,14 @@ export function isAnalysisReportId(value: string): value is AnalysisReportId {
 export function analysisReportHref(
   reportId: AnalysisReportId,
   scope: AnalysisScopeParams,
+  extra?: { lockScope?: boolean },
 ): Href {
   return {
     pathname: '/analysis/report/[reportId]',
     params: {
       reportId,
       ...analysisScopeToParams(scope),
+      ...(extra?.lockScope ? { lockScope: '1' } : {}),
     },
   } as Href;
 }

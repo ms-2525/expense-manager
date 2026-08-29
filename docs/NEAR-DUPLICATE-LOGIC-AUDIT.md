@@ -1,10 +1,18 @@
 # Near-Duplicate Logic & Reusable Function Audit
 
+> **Do not use this file as live truth.** It is a dated audit snapshot.
+>
+> Live map: [`AI_LEDGER.md`](../AI_LEDGER.md) + [`AGENTS.md`](../AGENTS.md) + [`docs/IMPLEMENTATION.md`](IMPLEMENTATION.md).
+> Remaining-opens tracker: [`AUDIT_PROGRESS.md`](../AUDIT_PROGRESS.md).
+> Findings: [`docs/COMPREHENSIVE-AUDIT-REPORT.md`](COMPREHENSIVE-AUDIT-REPORT.md).
+>
+> Unused leftover helpers in near-duplicate §4.3 were deleted 2026-08-28.
+
 | | |
 |---|---|
 | **App** | Where'd my money go (WM$G) |
 | **Date** | 2026-08-18 |
-| **Status** | **Document only. Do not implement.** Owner confirmed: app is working; no consolidation pass. |
+| **Status** | Lookalike merge still **document only**. Leftover-only pass **2026-08-28** (unused aliases / prototype sketches). |
 | **Scope** | Whole codebase: `domain/**`, `storage/**`, `ui/**`, `app/**`, `application/**`, `capture/**`, `importExport/**`, `features/**` |
 | **Method** | Read `AI_LEDGER.md`, then compared **implementations** (inputs, outputs, edge cases, call sites) — not names alone |
 | **Audience** | Future AI sessions + the non-coder owner |
@@ -274,21 +282,28 @@ Distinct from Home/ledger **period** flow (`amt (n)` with different transfer rul
 
 ### 4.3 Unused leftovers (dead aliases — not two live functions)
 
-Exported / barrelled / tested, **not used by product screens**:
+Exported / barrelled / tested, **not used by product screens**.
+
+**Deleted 2026-08-28** (owner: leftover-only pass, no lookalike merge):
 
 | Symbol | File | Notes |
 |--------|------|--------|
-| `cashflowListLineMinor` | `domain/money/cashflowScope.ts` | Alias of `cashFlowListSignedAmountMinor` — tests only |
-| `cashflowTransferNeutral` | same | Same rule as UI `isGlobalTransferAmountNeutral` — unused in screens |
-| `cashflowScopeToLedgerListScope` / `ledgerListScopeToCashflowScope` | same | Tests + barrel only |
-| `listLastTransactionDates` | `storage/local/accounts.ts` | `MAX(date)` leftover; Home last-txn already walks ledger order |
-| `emptyAnalysisTotals` | `domain/analysis/lines.ts` | Same 8 fields as `emptyReportingFlowTotals` — tests only |
-| `homePeriodTodayIso` | `domain/dates/homePeriod.ts` | `return todayIsoLocal` — barrel only |
-| `periodRangeLabel` | `domain/analysis/periods.ts` | `return period.range` — barrel only |
-| `fyQuarterRange` | `domain/analysis/periods.ts` | Dead; live path is `quarterRangeForOffset` |
-| `reportingLineMatchesFlow` | `domain/money/reportingFlow.ts` | Tests only; Analysis uses `analysisLineMatchesFlow` (`'all'` wrapper) |
+| `cashflowListLineMinor` | `domain/money/cashflowScope.ts` | Was alias of `cashFlowListSignedAmountMinor` |
+| `cashflowTransferNeutral` | same | Live rule is UI `isGlobalTransferAmountNeutral` |
+| `cashflowScopeToLedgerListScope` / `ledgerListScopeToCashflowScope` | same | Types `CashflowScope` / `LedgerListScope` remain |
+| `listLastTransactionDates` | `storage/local/accounts.ts` | Home last-txn already walks ledger order |
+| `emptyAnalysisTotals` | `domain/analysis/lines.ts` | Type `AnalysisTotals` remains; zeros are inline |
+| `reportingLineMatchesFlow` | `domain/money/reportingFlow.ts` | Analysis uses `analysisLineMatchesFlow` |
+| Catch-up lock re-export | `ui/recurring/exclusiveActionLock.ts` | Callers use `ui/components/exclusiveActionLock.ts` |
+| `prototype/**` | sketch HTML/TS | Never imported by the phone app |
 
-Treat as a **separate dead-code pass** if the owner ever asks again. Do not mix with live-function merges.
+| Symbol | File | Notes |
+|--------|------|--------|
+| `homePeriodTodayIso` | `domain/dates/homePeriod.ts` | **Deleted 2026-08-28** — use `todayIsoLocal` |
+| `periodRangeLabel` | `domain/analysis/periods.ts` | **Deleted 2026-08-28** — use `period.range` |
+| `fyQuarterRange` | `domain/analysis/periods.ts` | **Deleted 2026-08-28** — use `domain/dates` `fyChunkRange` |
+
+Leftover-only pass is done. Do not mix with live lookalike merges in §4.1 / §5.
 
 ---
 
@@ -447,6 +462,7 @@ Suggested opportunistic order *if* you are already in the file:
 
 | Date | What |
 |------|------|
+| 2026-08-28 | Owner leftover-only pass: deleted §4.3 unused aliases, `listLastTransactionDates`, catch-up lock re-export, and `prototype/**` sketches. **No** L/M lookalike merge. |
 | 2026-08-18 | First full scan. Owner: **document only, do not implement.** Verdict: no cleanup pass while the app works. |
 
 When a pair is later folded or the owner changes a “keep separate” call, add a row here.

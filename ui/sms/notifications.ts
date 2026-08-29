@@ -164,7 +164,10 @@ export async function showSmsCandidateNotification(
       content: {
         title,
         body,
-        data: { smsFingerprint: candidate.fingerprint },
+        data: {
+          smsFingerprint: candidate.fingerprint,
+          smsBody: candidate.body,
+        },
         ...(Platform.OS === 'android'
           ? {
               channelId: SMS_CHANNEL_ID,
@@ -248,6 +251,15 @@ export function smsFingerprintFromNotificationResponse(
   return null;
 }
 
+export function smsBodyFromNotificationResponse(
+  response: NotificationTapResponse,
+): string | null {
+  const data = readNotificationDataRecord(
+    response?.notification?.request?.content?.data,
+  );
+  return readFingerprintString(data?.smsBody);
+}
+
 function takeUnseenSmsFingerprint(
   response: NotificationTapResponse,
 ): string | null {
@@ -257,7 +269,7 @@ function takeUnseenSmsFingerprint(
     response?.notification?.request?.identifier ?? `sms-fingerprint:${fp}`;
   if (handledTapIds.has(id)) return null;
   handledTapIds.add(id);
-  rememberSmsNotificationTap(fp);
+  rememberSmsNotificationTap(fp, smsBodyFromNotificationResponse(response));
   return fp;
 }
 

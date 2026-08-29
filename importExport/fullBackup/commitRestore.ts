@@ -21,8 +21,8 @@ import {
 } from './remap';
 import {
   assertBackupReferentialIntegrity,
+  assertForeignKeyCheckResult,
   RESTORE_MISSING_PROFILE_MESSAGE,
-  RESTORE_ORPHAN_MESSAGE,
 } from './restoreIntegrity';
 import {
   DELETE_ORDER,
@@ -177,9 +177,8 @@ async function assertNoSqliteForeignKeyViolations(
   try {
     rows = await db.getAllAsync('PRAGMA foreign_key_check');
   } catch {
+    assertForeignKeyCheckResult({ threw: true });
     return;
   }
-  if (Array.isArray(rows) && rows.length > 0) {
-    throw new Error(RESTORE_ORPHAN_MESSAGE);
-  }
+  assertForeignKeyCheckResult({ threw: false, rows });
 }

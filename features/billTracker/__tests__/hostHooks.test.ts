@@ -41,9 +41,11 @@ describe('bill tracker host hooks', () => {
     expect(read('importExport/excel/masterHeaders.ts')).toContain(
       "'Bill Trackers'",
     );
-    expect(read('importExport/excel/loadExportData.ts')).toContain(
-      'listBillTrackers',
-    );
+    const exportData = read('importExport/excel/loadExportData.ts');
+    expect(exportData).toContain('listBillTrackers');
+    expect(exportData).toContain("from '@/features/billTracker'");
+    expect(exportData).not.toContain('features/billTracker/storage/store');
+    expect(exportData).not.toContain('features/billTracker/storage/notes');
   });
 
   it('Cards hub cycles source on the title line, not a chip strip', () => {

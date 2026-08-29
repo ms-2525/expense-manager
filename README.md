@@ -54,8 +54,8 @@ Full matrix: `docs/IMPLEMENTATION.md` §1.
 
 ## Schema
 
-`SCHEMA_VERSION` lives in `storage/local/schema.ts` (currently **28**).  
-CREATE is source of truth for many DDL/CHECK changes — dev may need a local DB wipe after hard schema edits. See schema file comments + IMPLEMENTATION.
+`SCHEMA_VERSION` lives in `storage/local/schema.ts` (currently **29**).  
+**v29** = bill trackers (`bill_trackers*`, discardable `features/billTracker`, `CREATE IF NOT EXISTS`, no wipe). CREATE is source of truth for many DDL/CHECK changes — dev may need a local DB wipe after hard schema edits. See schema file comments + IMPLEMENTATION.
 
 ## Run
 

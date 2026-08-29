@@ -4,6 +4,7 @@
 
 import { StyleSheet, Text, View } from 'react-native';
 
+import { formatGroupedCount, type AmountDisplayFormat } from '@/domain/money';
 import {
   formatAttachmentBytes,
   type FullBackupCounts,
@@ -34,8 +35,10 @@ const MASTER_ROWS: {
 
 export function FullBackupSummaryTables({
   counts,
+  amountDisplayFormat,
 }: {
   counts: FullBackupCounts;
+  amountDisplayFormat: AmountDisplayFormat;
 }) {
   return (
     <View style={styles.wrap}>
@@ -44,7 +47,12 @@ export function FullBackupSummaryTables({
         {MASTER_ROWS.map((row) => (
           <View key={row.key} style={styles.tr}>
             <Text style={styles.tdLabel}>{row.label}</Text>
-            <Text style={styles.tdValue}>{counts.masters[row.key]}</Text>
+            <Text style={styles.tdValue}>
+              {formatGroupedCount(
+                counts.masters[row.key],
+                amountDisplayFormat,
+              )}
+            </Text>
           </View>
         ))}
       </View>
@@ -55,18 +63,25 @@ export function FullBackupSummaryTables({
           n={counts.transactions.expense}
           label="Expense"
           tone="exp"
+          amountDisplayFormat={amountDisplayFormat}
         />
         <CountCell
           n={counts.transactions.income}
           label="Income"
           tone="inc"
+          amountDisplayFormat={amountDisplayFormat}
         />
         <CountCell
           n={counts.transactions.transfer}
           label="Transfer"
           tone="xfer"
+          amountDisplayFormat={amountDisplayFormat}
         />
-        <CountCell n={counts.transactions.total} label="Total" />
+        <CountCell
+          n={counts.transactions.total}
+          label="Total"
+          amountDisplayFormat={amountDisplayFormat}
+        />
       </CountGrid>
 
       <Text style={[styles.sectionTitle, styles.sectionGap]}>Attachments</Text>
@@ -74,7 +89,8 @@ export function FullBackupSummaryTables({
         <View style={styles.tr}>
           <Text style={styles.tdLabel}>Records · size</Text>
           <Text style={styles.tdValue}>
-            {counts.attachments} · {formatAttachmentBytes(counts.attachmentsBytes)}
+            {formatGroupedCount(counts.attachments, amountDisplayFormat)} ·{' '}
+            {formatAttachmentBytes(counts.attachmentsBytes)}
           </Text>
         </View>
       </View>

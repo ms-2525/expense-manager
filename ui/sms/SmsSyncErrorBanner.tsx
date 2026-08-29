@@ -6,7 +6,7 @@ import { smsHelperText } from '@/ui/sms/smsHelperStyles';
 import { colors, radii, space } from '@/ui/theme/tokens';
 
 export function SmsSyncErrorBanner() {
-  const { syncError, clearSyncError } = useSms();
+  const { syncError, clearSyncError, refreshCatchUp, syncing } = useSms();
 
   if (!syncError) {
     return null;
@@ -15,14 +15,28 @@ export function SmsSyncErrorBanner() {
   return (
     <View style={styles.banner}>
       <Text style={styles.message}>{syncError}</Text>
-      <AppPressable
-        onPress={clearSyncError}
-        accessibilityRole="button"
-        accessibilityLabel="Dismiss SMS sync error"
-        style={({ pressed }) => [styles.dismiss, pressed && styles.dismissPressed]}
-      >
-        <Text style={styles.dismissText}>Dismiss</Text>
-      </AppPressable>
+      <View style={styles.actions}>
+        <AppPressable
+          onPress={() => {
+            if (syncing) return;
+            void refreshCatchUp();
+          }}
+          disabled={syncing}
+          accessibilityRole="button"
+          accessibilityLabel="Try SMS scan again"
+          style={({ pressed }) => [styles.action, pressed && styles.actionPressed]}
+        >
+          <Text style={styles.actionText}>Try again</Text>
+        </AppPressable>
+        <AppPressable
+          onPress={clearSyncError}
+          accessibilityRole="button"
+          accessibilityLabel="Dismiss SMS sync error"
+          style={({ pressed }) => [styles.action, pressed && styles.actionPressed]}
+        >
+          <Text style={styles.actionText}>Dismiss</Text>
+        </AppPressable>
+      </View>
     </View>
   );
 }
@@ -43,15 +57,20 @@ const styles = StyleSheet.create({
     color: colors.textSoft,
     lineHeight: 18,
   },
-  dismiss: {
+  actions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: space[8],
+  },
+  action: {
     alignSelf: 'flex-start',
     paddingVertical: space[4],
     paddingHorizontal: space[8],
   },
-  dismissPressed: {
+  actionPressed: {
     opacity: 0.85,
   },
-  dismissText: {
+  actionText: {
     ...smsHelperText.badge,
     color: colors.moneyNegative,
   },

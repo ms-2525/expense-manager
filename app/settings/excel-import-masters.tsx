@@ -4,7 +4,7 @@
  */
 
 import { useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import {
   ScrollView,
   StyleSheet,
@@ -24,6 +24,10 @@ import {
 import { openAppDatabase } from '@/storage/local';
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import { Button } from '@/ui/components/Button';
+import {
+  createExclusiveActionLock,
+  runExclusiveAction,
+} from '@/ui/components/exclusiveActionLock';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
 import { OutcomeFailedStep } from '@/ui/components/OutcomeFailedStep';
 import { Screen } from '@/ui/components/Screen';
@@ -75,6 +79,7 @@ export default function ExcelImportMastersScreen() {
   const [commitResult, setCommitResult] =
     useState<CommitMastersImportResult | null>(null);
   const [failMessage, setFailMessage] = useState<string | null>(null);
+  const commitLockRef = useRef(createExclusiveActionLock());
 
   const resetAll = useCallback(() => {
     resetToPick();
@@ -129,21 +134,23 @@ export default function ExcelImportMastersScreen() {
   }, [file, userId, showError, setStep, setErrors, setErrorCount]);
 
   const runCommit = useCallback(async () => {
-    if (!validated || !userId) return;
-    setStep('committing');
-    try {
-      const db = await openAppDatabase();
-      const result = await commitMastersImport(db, userId, validated.toCreate);
-      setCommitResult(result);
-      setStep('success');
-    } catch (e) {
-      setFailMessage(
-        e instanceof Error
-          ? e.message
-          : 'Nothing was saved. Please try again.',
-      );
-      setStep('failed');
-    }
+    await runExclusiveAction(commitLockRef.current, async () => {
+      if (!validated || !userId) return;
+      setStep('committing');
+      try {
+        const db = await openAppDatabase();
+        const result = await commitMastersImport(db, userId, validated.toCreate);
+        setCommitResult(result);
+        setStep('success');
+      } catch (e) {
+        setFailMessage(
+          e instanceof Error
+            ? e.message
+            : 'Nothing was saved. Please try again.',
+        );
+        setStep('failed');
+      }
+    });
   }, [validated, userId, setStep]);
 
   return (
@@ -193,7 +200,7 @@ export default function ExcelImportMastersScreen() {
         <PreviewStep
           validated={validated!}
           committing={step === 'committing'}
-          onConfirm={() => void runCommit()}
+          onConfirm={runCommit}
           onCancel={resetAll}
         />
       ) : null}

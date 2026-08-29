@@ -85,11 +85,6 @@ function firstZodMessage(error: z.ZodError): string {
   return error.issues[0]?.message ?? 'Could not save. Please try again.';
 }
 
-/** @deprecated Prefer parsePercentToBp from domain/money — kept for form tests. */
-export function parseCashbackPercentToBp(raw: string): number {
-  return parsePercentToBp(raw);
-}
-
 export function payeeLabelForType(type: TransactionType): string {
   switch (type) {
     case 'expense':

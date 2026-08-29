@@ -47,8 +47,10 @@ import { useManageSortableList } from '@/ui/hooks/useManageSortableList';
 import { useManageListSearch } from '@/ui/masters/useManageListSearch';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
 import { useCardPaymentReminderChrome } from '@/ui/cards/useCardPaymentReminderChrome';
+import { listRefreshPaint } from '@/ui/presentation/listRefreshPaint';
 import { stackHeaderActionsStyle } from '@/ui/components/AppHeader';
 import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
+import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { colors, fonts, fontSize, radii, space, textStyles } from '@/ui/theme/tokens';
 
 type EditorState =
@@ -277,11 +279,31 @@ export default function AccountTypesScreen() {
     return rows;
   })();
 
-  if (loading) {
+  const paint = listRefreshPaint({
+    loading,
+    error,
+    rowCount: rows.length,
+  });
+
+  if (paint === 'loading') {
     return (
       <Screen edges={['left', 'right', 'bottom']}>
         <View style={base.centered}>
           <LoadingSpinner />
+        </View>
+      </Screen>
+    );
+  }
+
+  if (paint === 'error') {
+    return (
+      <Screen edges={['left', 'right', 'bottom']}>
+        <View style={base.centered}>
+          <LoadErrorState
+            title="Could not load account types"
+            body={error ?? 'Could not load account types.'}
+            onRetry={() => void load()}
+          />
         </View>
       </Screen>
     );
@@ -393,10 +415,10 @@ export default function AccountTypesScreen() {
         onCancel={() => {
           if (!editorBusyAction) setEditor(null);
         }}
-        onSave={() => void saveEditor()}
+        onSave={saveEditor}
         onDelete={
           editor?.mode === 'edit' && !editor.type.isSystem
-            ? () => void openDeleteWarning(editor.type)
+            ? () => openDeleteWarning(editor.type)
             : undefined
         }
       >
@@ -439,7 +461,7 @@ export default function AccountTypesScreen() {
         onCancel={() => {
           if (!deleteConfirmBusy) setPendingDelete(null);
         }}
-        onConfirm={() => void doDelete()}
+        onConfirm={doDelete}
       />
 
       {noticeDialog}

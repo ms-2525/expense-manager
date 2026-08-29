@@ -41,6 +41,11 @@ export type SmsSkipReason =
 
 export type SmsCandidate = {
   fingerprint: string;
+  /**
+   * Pre-enrich `hash:…` id for the same SMS (`smsFingerprintHashAlias`).
+   * Tray taps may still carry this after catch-up listed `dev:{_id}`.
+   */
+  hashAlias?: string | null;
   typeGuess: SmsTypeGuess;
   amountMinor: number | null;
   transactionDate: string;

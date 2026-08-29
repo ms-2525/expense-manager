@@ -18,6 +18,11 @@ import {
   assertCustomRange,
   clampFyStartMonth,
   DEFAULT_FY_START_MONTH,
+  formatFyChunkLabel,
+  formatFyChunkRangeLabel,
+  FY_QUARTER_MONTHS,
+  fyChunkRange,
+  fyStartYearFromParts,
   isoToLocalDate,
   localDateToIso,
 } from '@/domain/dates';
@@ -79,66 +84,6 @@ export function clampAnalysisPeriodOffset(n: number): number {
   return Math.min(ANALYSIS_PERIOD_OFFSET_MAX, Math.max(0, Math.floor(n)));
 }
 
-function fyQuarterRange(fyMonth: number, quarterIndex: number): { start: Date; end: Date; label: string } {
-  // quarterIndex 0 = current FY Q1 (first quarter after fyMonth), -1 = previous Q, etc.
-  const today = new Date();
-  const calMonth = today.getMonth() + 1;
-  const calYear = today.getFullYear();
-  const fyStartYear = calMonth >= fyMonth ? calYear : calYear - 1;
-
-  // Current quarter offset from FY start
-  const monthsSinceFyStart = (calYear - fyStartYear) * 12 + (calMonth - fyMonth);
-  const currentQuarter = Math.floor(monthsSinceFyStart / 3);
-
-  const targetQuarter = currentQuarter + quarterIndex;
-
-  const quarterStartMonth = fyMonth + targetQuarter * 3;
-  // Normalize into calendar year
-  const absYear = fyStartYear + Math.floor(quarterStartMonth / 12);
-  const absMonth = ((quarterStartMonth % 12) + 12) % 12; // 0-11
-  const start = new Date(absYear, absMonth, 1);
-  const end = new Date(absYear, absMonth + 2, 1);
-  end.setMonth(end.getMonth() + 1);
-  end.setDate(0);
-
-  const fyLabel = fyStartYear + fyMonth - 1 >= 1
-    ? `FY${String(fyStartYear).slice(2)}`
-    : `FY${String(fyStartYear).slice(2)}`;
-  const qLabel = `Q${targetQuarter + 1}`;
-  const qNum = ((targetQuarter % 4) + 4) % 4 + 1;
-
-  return {
-    start,
-    end,
-    label: `Q${qNum}`,
-  };
-}
-
-function quarterRangeForOffset(fyMonth: number, offsetFromNow: number): { start: Date; end: Date; label: string } {
-  const today = new Date();
-  const calMonth = today.getMonth() + 1;
-  const calYear = today.getFullYear();
-  const fyStartYear = calMonth >= fyMonth ? calYear : calYear - 1;
-
-  const monthsSinceFyStart = (calYear - fyStartYear) * 12 + (calMonth - fyMonth);
-  const currentQuarter = Math.floor(monthsSinceFyStart / 3);
-  const targetQuarter = currentQuarter + offsetFromNow;
-
-  const quarterStartMonth = fyMonth + targetQuarter * 3;
-  const absYear = fyStartYear + Math.floor(quarterStartMonth / 12);
-  const absMonth = ((quarterStartMonth % 12) + 12) % 12;
-
-  const start = new Date(absYear, absMonth, 1);
-  const endMonth = new Date(absYear, absMonth + 2, 1);
-  const end = endOfMonth(endMonth);
-
-  return {
-    start,
-    end,
-    label: `Q${((targetQuarter % 4) + 4) % 4 + 1} FY${String(absYear).slice(2)}`,
-  };
-}
-
 /**
  * Last-N period window ending at `periodOffset` grain steps before “now”.
  * periods[0] = newest column (at the anchor); periods[n-1] = oldest.
@@ -148,6 +93,7 @@ export function buildAnalysisWindow(
   fyStartMonth: number = DEFAULT_FY_START_MONTH,
   periodCount: number = DEFAULT_ANALYSIS_PERIOD_COUNT,
   periodOffset: number = 0,
+  now: Date = new Date(),
 ): AnalysisWindow {
   const fy = clampFyStartMonth(fyStartMonth);
   const n = clampAnalysisPeriodCount(periodCount);
@@ -155,7 +101,7 @@ export function buildAnalysisWindow(
   const periods: AnalysisPeriod[] = [];
 
   for (let i = 0; i < n; i++) {
-    periods.push(buildPeriod(grain, offset + i, fy));
+    periods.push(buildPeriod(grain, offset + i, fy, now));
   }
 
   return {
@@ -216,14 +162,20 @@ export function buildAnalysisPeriodAtOffset(
   grain: AnalysisGrain,
   fyStartMonth: number = DEFAULT_FY_START_MONTH,
   offsetFromNow: number = 0,
+  now: Date = new Date(),
 ): AnalysisPeriod {
   const fy = clampFyStartMonth(fyStartMonth);
   const offset = Number.isFinite(offsetFromNow) ? Math.floor(offsetFromNow) : 0;
-  return buildPeriod(grain, offset, fy);
+  return buildPeriod(grain, offset, fy, now);
 }
 
-function buildPeriod(grain: AnalysisGrain, offsetFromNow: number, fyMonth: number): AnalysisPeriod {
-  const today = new Date();
+function buildPeriod(
+  grain: AnalysisGrain,
+  offsetFromNow: number,
+  fyMonth: number,
+  now: Date,
+): AnalysisPeriod {
+  const today = new Date(now.getTime());
   today.setHours(12, 0, 0, 0);
 
   switch (grain) {
@@ -264,19 +216,29 @@ function buildPeriod(grain: AnalysisGrain, offsetFromNow: number, fyMonth: numbe
       };
     }
     case 'quarter': {
-      const r = quarterRangeForOffset(fyMonth, -offsetFromNow);
+      const chunk = fyChunkRange({
+        fyStartMonth: fyMonth,
+        chunkMonths: FY_QUARTER_MONTHS,
+        offsetFromNow,
+        now: today,
+      });
       return {
-        label: r.label,
-        range: `${format(r.start, 'MMM yy')} to ${format(r.end, 'MMM yy')}`,
-        startIso: localDateToIso(r.start),
-        endIso: localDateToIso(r.end),
+        label: formatFyChunkLabel(
+          'quarter',
+          chunk.indexInFy,
+          chunk.fyStartYear,
+        ),
+        range: formatFyChunkRangeLabel(chunk.startIso, chunk.endIso),
+        startIso: chunk.startIso,
+        endIso: chunk.endIso,
       };
     }
     case 'year': {
-      const todayD = new Date();
-      const calMonth = todayD.getMonth() + 1;
-      const calYear = todayD.getFullYear();
-      const fyStartYear = calMonth >= fyMonth ? calYear : calYear - 1;
+      const fyStartYear = fyStartYearFromParts(
+        today.getFullYear(),
+        today.getMonth() + 1,
+        fyMonth,
+      );
       const targetFyYear = fyStartYear - offsetFromNow;
 
       const start = new Date(targetFyYear, fyMonth - 1, 1);
@@ -323,8 +285,4 @@ export function formatGrainLabel(grain: AnalysisGrain): string {
 export function formatPeriodCountLabel(count: number): string {
   const n = clampAnalysisPeriodCount(count);
   return `${n} period${n !== 1 ? 's' : ''}`;
-}
-
-export function periodRangeLabel(period: AnalysisPeriod): string {
-  return period.range;
 }

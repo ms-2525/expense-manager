@@ -81,10 +81,24 @@ export function AnalysisAccountsReport({
               <View style={[analysisPanelStyles.panel, styles.card]}>
                 <View style={styles.head}>
                   <View style={styles.headText}>
-                    <Text style={styles.name} numberOfLines={1}>
-                      {at.account.icon ? `${at.account.icon} ` : ''}
-                      {at.account.name}
-                    </Text>
+                    <View
+                      style={
+                        at.account.isArchived
+                          ? styles.namePillArchived
+                          : undefined
+                      }
+                    >
+                      <Text
+                        style={[
+                          styles.name,
+                          at.account.isArchived && styles.nameArchived,
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {at.account.icon ? `${at.account.icon} ` : ''}
+                        {at.account.name}
+                      </Text>
+                    </View>
                     <View style={styles.netRow}>
                       <Text style={styles.netLabel}>Net cash flow </Text>
                       <MoneyText
@@ -234,6 +248,19 @@ const styles = StyleSheet.create({
   },
   headText: { flex: 1, minWidth: 0, gap: 2 },
   name: { ...textStyles.titleAboveSubtext },
+  namePillArchived: {
+    alignSelf: 'flex-start',
+    maxWidth: '100%',
+    paddingHorizontal: space[6],
+    paddingVertical: 1,
+    borderRadius: radii.pill,
+    backgroundColor: moneyFlow.transfer.soft,
+    borderWidth: 1,
+    borderColor: moneyFlow.transfer.border,
+  },
+  nameArchived: {
+    color: colors.textMuted,
+  },
   netRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' },
   netLabel: {
     fontFamily: fonts.regular,

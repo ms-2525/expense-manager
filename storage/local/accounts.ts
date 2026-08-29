@@ -15,7 +15,10 @@ import {
 import { assertIntegerMinor } from '@/domain/money';
 
 import { listAccountNoteAttachmentStorageKeysForAccount } from './accountNotes';
-import { purgeAttachmentBytesByKeys } from './attachments';
+import {
+  listAttachmentStorageKeysForAccountTransactions,
+  purgeAttachmentBytesByKeys,
+} from './attachments';
 import { invalidatePaintsForAccounts } from './paintInvalidation';
 import { isCreditCardType } from './accountTypes';
 import { ensureSystemOthersForAccount } from './categories';
@@ -479,6 +482,12 @@ export async function deleteAccount(
       userId,
       accountId,
     );
+  const txnAttachmentKeys =
+    await listAttachmentStorageKeysForAccountTransactions(
+      db,
+      userId,
+      accountId,
+    );
 
   await runDbWrite(async () => {
     await withDbTransaction(db, async () => {
@@ -579,7 +588,10 @@ export async function deleteAccount(
     });
   });
 
-  await purgeAttachmentBytesByKeys(noteAttachmentKeys);
+  await purgeAttachmentBytesByKeys([
+    ...noteAttachmentKeys,
+    ...txnAttachmentKeys,
+  ]);
   invalidatePaintsForAccounts(userId, [accountId], 'accounts');
 }
 
@@ -628,9 +640,10 @@ export async function sortAccountsAlphabetically(
 /** Transaction count touching this account (outflow or inflow). */
 export async function countAccountTransactions(
   db: AppDatabase,
+  userId: string,
   accountId: string,
 ): Promise<number> {
-  const impact = await getAccountDeleteImpact(db, accountId);
+  const impact = await getAccountDeleteImpact(db, userId, accountId);
   return impact.transactionCount;
 }
 
@@ -640,6 +653,7 @@ export async function countAccountTransactions(
  */
 export async function getAccountDeleteImpact(
   db: AppDatabase,
+  userId: string,
   accountId: string,
 ): Promise<{ transactionCount: number; transferCount: number }> {
   const row = await db.getFirstAsync<{ total: number; transfers: number }>(
@@ -647,7 +661,9 @@ export async function getAccountDeleteImpact(
        COUNT(*) AS total,
        COALESCE(SUM(CASE WHEN type = 'transfer' THEN 1 ELSE 0 END), 0) AS transfers
      FROM transactions
-     WHERE outflow_account_id = ? OR inflow_account_id = ?`,
+     WHERE user_id = ?
+       AND (outflow_account_id = ? OR inflow_account_id = ?)`,
+    userId,
     accountId,
     accountId,
   );
@@ -655,36 +671,4 @@ export async function getAccountDeleteImpact(
     transactionCount: row?.total ?? 0,
     transferCount: row?.transfers ?? 0,
   };
-}
-
-/**
- * Latest transaction_date per account (outflow or inflow).
- * Missing key → no transactions yet.
- */
-export async function listLastTransactionDates(
-  db: AppDatabase,
-  userId: string,
-): Promise<Map<string, string>> {
-  const rows = await db.getAllAsync<{ account_id: string; last_date: string }>(
-    `SELECT account_id, MAX(transaction_date) AS last_date
-     FROM (
-       SELECT outflow_account_id AS account_id, transaction_date
-       FROM transactions
-       WHERE user_id = ? AND outflow_account_id IS NOT NULL
-       UNION ALL
-       SELECT inflow_account_id AS account_id, transaction_date
-       FROM transactions
-       WHERE user_id = ? AND inflow_account_id IS NOT NULL
-     )
-     GROUP BY account_id`,
-    userId,
-    userId,
-  );
-  const map = new Map<string, string>();
-  for (const row of rows) {
-    if (row.account_id && row.last_date) {
-      map.set(row.account_id, row.last_date);
-    }
-  }
-  return map;
 }

@@ -12,6 +12,7 @@ import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { LoadingCenter } from '@/ui/components/LoadingSpinner';
 import { Screen } from '@/ui/components/Screen';
 import { MasterAccountPicker } from '@/ui/masters/MasterAccountPicker';
+import { listRefreshPaint } from '@/ui/presentation/listRefreshPaint';
 
 export type MasterAccountPickerCopy = {
   entityLabel: string;
@@ -24,6 +25,8 @@ export type MasterAccountPickerCopy = {
 type Props = {
   loading: boolean;
   error: string | null;
+  /** False until the first successful scope read (default `'global'` is not success). */
+  hasPainted?: boolean;
   needsAccountPicker: boolean;
   picker: MasterAccountPickerCopy;
   onRetry: () => void;
@@ -33,12 +36,19 @@ type Props = {
 export function MasterScopeGateShell({
   loading,
   error,
+  hasPainted = false,
   needsAccountPicker,
   picker,
   onRetry,
   children,
 }: Props) {
-  if (loading) {
+  const paint = listRefreshPaint({
+    loading,
+    error,
+    rowCount: hasPainted ? 1 : 0,
+  });
+
+  if (paint === 'loading') {
     return (
       <Screen edges={['left', 'right', 'bottom']}>
         <LoadingCenter />
@@ -46,13 +56,13 @@ export function MasterScopeGateShell({
     );
   }
 
-  if (error) {
+  if (paint === 'error') {
     return (
       <Screen edges={['left', 'right', 'bottom']}>
         <View style={styles.centerPad}>
           <LoadErrorState
             title="Could not load"
-            body={error}
+            body={error ?? 'Could not load master scope.'}
             onRetry={onRetry}
           />
         </View>

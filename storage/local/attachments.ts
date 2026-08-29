@@ -402,6 +402,27 @@ export async function listAttachmentStorageKeysForTransaction(
 }
 
 /**
+ * Receipt keys for every transaction that touches this account (delete-after-cascade).
+ */
+export async function listAttachmentStorageKeysForAccountTransactions(
+  db: AppDatabase,
+  userId: string,
+  accountId: string,
+): Promise<string[]> {
+  const rows = await db.getAllAsync<{ storage_key: string }>(
+    `SELECT ta.storage_key AS storage_key
+     FROM transaction_attachments ta
+     INNER JOIN transactions t ON t.id = ta.transaction_id AND t.user_id = ta.user_id
+     WHERE ta.user_id = ?
+       AND (t.outflow_account_id = ? OR t.inflow_account_id = ?)`,
+    userId,
+    accountId,
+    accountId,
+  );
+  return rows.map((r) => r.storage_key);
+}
+
+/**
  * Delete on-disk bytes for the given storage keys (best-effort, idempotent).
  * Prefer: list keys → delete transaction (CASCADE rows) → then purge bytes,
  * so a failed txn delete does not leave metadata without files.

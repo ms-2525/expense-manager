@@ -8,11 +8,6 @@ import {
   type HomePeriodWindow,
 } from '@/domain/dates/homePeriod';
 import {
-  cashFlowListSignedAmountMinor,
-  type TransactionType,
-} from '@/domain/transactions';
-
-import {
   aggregateAccountPeriodStats,
   summarizeLedgerLines,
   type LedgerPeriodTotals,
@@ -27,34 +22,6 @@ import {
 export type CashflowScope = 'portfolio' | 'account';
 
 export type LedgerListScope = 'global' | 'account';
-
-export function cashflowScopeToLedgerListScope(
-  scope: CashflowScope,
-): LedgerListScope {
-  return scope === 'portfolio' ? 'global' : 'account';
-}
-
-export function ledgerListScopeToCashflowScope(
-  scope: LedgerListScope,
-): CashflowScope {
-  return scope === 'global' ? 'portfolio' : 'account';
-}
-
-/** List-line cash-flow sign from type + primary (form) amount. */
-export function cashflowListLineMinor(
-  type: TransactionType,
-  primaryAmountMinor: number,
-): number {
-  return cashFlowListSignedAmountMinor(type, primaryAmountMinor);
-}
-
-/** Portfolio scope: transfer rows are unsigned grey (no +/− on card). */
-export function cashflowTransferNeutral(
-  scope: CashflowScope,
-  type: TransactionType,
-): boolean {
-  return scope === 'portfolio' && type === 'transfer';
-}
 
 function ledgerTotalsToHomeFlow(
   totals: LedgerPeriodTotals,

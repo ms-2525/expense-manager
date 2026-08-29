@@ -23,6 +23,7 @@ import {
   getTransaction,
   listAccountTypes,
   listAccounts,
+  listAccountsIncludingArchived,
   listAllSubcategories,
   listCashbackRates,
   listCategories,
@@ -64,6 +65,8 @@ export type UseTransactionFormMastersOptions = {
    * Default true. Sheet tools pass enter-ready so masters load after the slide settles.
    */
   enabled?: boolean;
+  /** Recurring Detail/Edit: include archived pots so the saved account still has a name + grey pill. */
+  includeArchivedAccounts?: boolean;
 };
 
 function listOpts(scope: MasterScope) {
@@ -78,6 +81,7 @@ export function useTransactionFormMasters(
     transactionId,
     linkedToId,
     enabled = true,
+    includeArchivedAccounts = false,
   } = options;
   const { userId } = useDataMode();
 
@@ -138,7 +142,9 @@ export function useTransactionFormMasters(
           const subScope = resolveSubcategoryListScope(scopes);
 
           const masterLoads = Promise.all([
-            listAccounts(db, userId),
+            includeArchivedAccounts
+              ? listAccountsIncludingArchived(db, userId)
+              : listAccounts(db, userId),
             listAccountTypes(db, userId),
             listCategories(db, userId, listOpts(scopes.category)),
             listAllSubcategories(db, userId, listOpts(subScope)),
@@ -241,6 +247,7 @@ export function useTransactionFormMasters(
       transactionId,
       linkedToId,
       reloadToken,
+      includeArchivedAccounts,
     ]),
   );
 

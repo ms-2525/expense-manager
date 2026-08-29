@@ -5,6 +5,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { SMS_AUTOFILL_SETTINGS_PATH } from '@/features/smsAutofill';
 import { KeyboardAwareScroll } from '@/ui/components/KeyboardAwareScroll';
 import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
+import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { Screen } from '@/ui/components/Screen';
 import {
   HeaderIconButton,
@@ -23,6 +24,8 @@ import { SmsRescanDialog } from '@/ui/sms/SmsRescanDialog';
 import { useSms } from '@/ui/sms/SmsProvider';
 import { useSmsRescan } from '@/ui/sms/useSmsRescan';
 import { smsHelperText } from '@/ui/sms/smsHelperStyles';
+import { useSoftRefreshLoading } from '@/ui/hooks/useSoftRefreshLoading';
+import { listRefreshPaint } from '@/ui/presentation/listRefreshPaint';
 import {
   getSmsHelperSettings,
   listAccounts,
@@ -34,6 +37,8 @@ import {
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import {
   colors,
+  fonts,
+  fontSize,
   radii,
   settingsSectionAccents,
   space,
@@ -113,7 +118,9 @@ export default function SmsHelperSettingsScreen() {
   } = useSms();
   const rescan = useSmsRescan();
   const [settings, setSettings] = useState<SmsHelperSettings | null>(null);
-  const [loading, setLoading] = useState(true);
+  const { loading, setLoading, beginSoftLoad, markSoftPainted } =
+    useSoftRefreshLoading();
+  const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [accountRows, setAccountRows] = useState<AccountRow[]>([]);
   const [accountsVersion, setAccountsVersion] = useState(0);
@@ -171,9 +178,10 @@ export default function SmsHelperSettingsScreen() {
   const load = useCallback(async () => {
     if (!userId) {
       setLoading(false);
+      setError('Profile not ready.');
       return;
     }
-    setLoading(true);
+    beginSoftLoad('sms-helper');
     try {
       const db = await openAppDatabase();
       const [helperSettings, accounts] = await Promise.all([
@@ -189,10 +197,16 @@ export default function SmsHelperSettingsScreen() {
           type: account.type,
         })),
       );
+      setError(null);
+      markSoftPainted('sms-helper');
+    } catch (e) {
+      setError(
+        e instanceof Error ? e.message : 'Could not load SMS Helper settings.',
+      );
     } finally {
       setLoading(false);
     }
-  }, [userId]);
+  }, [userId, beginSoftLoad, markSoftPainted, setLoading]);
 
   useFocusEffect(
     useCallback(() => {
@@ -216,7 +230,12 @@ export default function SmsHelperSettingsScreen() {
         excludeAccountNumbers: next.excludeAccountNumbers,
       });
       setSettings(saved);
+      setError(null);
       await refreshCatchUp();
+    } catch (e) {
+      setError(
+        e instanceof Error ? e.message : 'Could not save SMS Helper settings.',
+      );
     } finally {
       setSaving(false);
     }
@@ -233,13 +252,41 @@ export default function SmsHelperSettingsScreen() {
     return null;
   }
 
+  const paint = listRefreshPaint({
+    loading,
+    error,
+    rowCount: settings ? 1 : 0,
+  });
+
   return (
     <Screen edges={['bottom', 'left', 'right']}>
       {featureDialog}
       {permissionsDialog}
+      {paint === 'loading' ? (
+        <View style={styles.centerFill}>
+          <LoadingSpinner style={styles.loader} />
+        </View>
+      ) : paint === 'error' ? (
+        <View style={styles.centerFill}>
+          <LoadErrorState
+            title="Could not load SMS Helper"
+            body={error ?? 'Could not load SMS Helper settings.'}
+            onRetry={() => void load()}
+          />
+        </View>
+      ) : !settings ? (
+        <View style={styles.centerFill}>
+          <LoadErrorState
+            title="Could not load SMS Helper"
+            body={error ?? 'Could not load SMS Helper settings.'}
+            onRetry={() => void load()}
+          />
+        </View>
+      ) : (
       <KeyboardAwareScroll contentContainerStyle={styles.content}>
         <SmsPermissionCallout />
         <SmsSyncErrorBanner />
+        {error ? <Text style={styles.error}>{error}</Text> : null}
 
         <View style={styles.hint}>
           <Text style={styles.hintText}>
@@ -250,10 +297,6 @@ export default function SmsHelperSettingsScreen() {
           </Text>
         </View>
 
-        {loading || !settings ? (
-          <LoadingSpinner style={styles.loader} />
-        ) : (
-          <>
             {KEYWORD_SECTIONS.map((section) => (
               <Fragment key={section.key}>
                 <SmsKeywordSection
@@ -303,9 +346,8 @@ export default function SmsHelperSettingsScreen() {
             {saving ? (
               <Text style={styles.savingHint}>Saving keywords…</Text>
             ) : null}
-          </>
-        )}
       </KeyboardAwareScroll>
+      )}
       {/* Outside KeyboardAwareScroll so the confirm portal is never nested under it. */}
       <SmsRescanDialog
         kind={rescan.kind}
@@ -314,7 +356,7 @@ export default function SmsHelperSettingsScreen() {
         timeDisplayFormat={rescan.timeDisplayFormat}
         loading={rescan.syncing}
         onCancel={rescan.close}
-        onConfirm={() => void rescan.confirm()}
+        onConfirm={rescan.confirm}
       />
     </Screen>
   );
@@ -328,6 +370,16 @@ const styles = StyleSheet.create({
   content: {
     paddingTop: space[4],
     paddingBottom: space[32],
+  },
+  centerFill: {
+    flex: 1,
+    justifyContent: 'center',
+  },
+  error: {
+    fontFamily: fonts.medium,
+    fontSize: fontSize.sm,
+    color: colors.moneyNegative,
+    marginBottom: space[8],
   },
   hint: {
     marginBottom: space[14],

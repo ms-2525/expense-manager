@@ -20,6 +20,7 @@ import {
 import { matchesSearchQuery } from '@/domain/transactions';
 import { AppPressable } from '@/ui/components/AppPressable';
 
+import { Button } from '@/ui/components/Button';
 import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
 import { FieldLabel } from '@/ui/components/FieldLabel';
 import { fieldInputPaddingX, fieldStyles, fieldValueMutedTypography } from '@/ui/components/fieldStyles';
@@ -286,8 +287,18 @@ export function MultiSelectPillRow({
       <CenteredOverlay
         visible={sheetOpen}
         onDismiss={() => setSheetOpen(false)}
-        bodyStyle={styles.sheet}
+        bodyStyle={selectSheetStyles.sheet}
         motionVariant={motionVariant}
+        footer={
+          <View style={styles.footer}>
+            <Button
+              label="Done"
+              variant="success"
+              onPress={() => setSheetOpen(false)}
+              style={styles.footerBtn}
+            />
+          </View>
+        }
       >
         <SelectSheetTitle
           title={sheetTitle}
@@ -334,13 +345,6 @@ export function MultiSelectPillRow({
             </Text>
           ) : null}
         </ScrollView>
-        <AppPressable
-          onPress={() => setSheetOpen(false)}
-          style={styles.doneBtn}
-          accessibilityRole="button"
-        >
-          <Text style={styles.doneLabel}>Done</Text>
-        </AppPressable>
       </CenteredOverlay>
     </View>
   );
@@ -454,11 +458,6 @@ const styles = StyleSheet.create({
     fontSize: fontSize.md,
     color: colors.textPrimary,
   },
-  sheet: {
-    paddingTop: space[16],
-    paddingBottom: space[16],
-    paddingHorizontal: layout.screenHorizontalPadding,
-  },
   sheetHint: {
     fontFamily: fonts.regular,
     fontSize: fontSize.sm,
@@ -504,19 +503,15 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     paddingVertical: space[20],
   },
-  doneBtn: {
-    marginTop: space[12],
-    minHeight: 48,
-    borderRadius: radii.md,
-    backgroundColor: colors.btnSuccessBg,
-    borderWidth: 1.5,
-    borderColor: colors.btnSuccessBorder,
-    alignItems: 'center',
-    justifyContent: 'center',
+  /** Same sticky footer family as Search Filters / Analysis custom range. */
+  footer: {
+    flexDirection: 'row',
+    gap: space[10],
+    paddingHorizontal: layout.screenHorizontalPadding,
+    paddingTop: space[12],
+    paddingBottom: space[14],
   },
-  doneLabel: {
-    fontFamily: fonts.semibold,
-    fontSize: fontSize.input,
-    color: colors.btnSuccessLabel,
+  footerBtn: {
+    flex: 1,
   },
 });

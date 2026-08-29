@@ -1,7 +1,6 @@
 import {
   classifyReportingFlow,
   foldReportingFlowTotals,
-  reportingLineMatchesFlow,
   type ReportingFlowLine,
 } from '../reportingFlow';
 
@@ -109,24 +108,5 @@ describe('foldReportingFlowTotals', () => {
     expect(t.investmentMinor).toBe(4_500);
     const expenseTypeSum = mixed.reduce((s, l) => s + l.amountMinor, 0);
     expect(t.expenseMinor + t.investmentMinor).toBe(expenseTypeSum);
-  });
-});
-
-describe('reportingLineMatchesFlow', () => {
-  it('filters investment vs expense', () => {
-    const inv: ReportingFlowLine = {
-      type: 'expense',
-      amountMinor: 1,
-      categoryIsInvestment: true,
-    };
-    const exp: ReportingFlowLine = {
-      type: 'expense',
-      amountMinor: 1,
-      categoryIsInvestment: false,
-    };
-    expect(reportingLineMatchesFlow(inv, 'investment')).toBe(true);
-    expect(reportingLineMatchesFlow(inv, 'expense')).toBe(false);
-    expect(reportingLineMatchesFlow(exp, 'expense')).toBe(true);
-    expect(reportingLineMatchesFlow(exp, 'investment')).toBe(false);
   });
 });

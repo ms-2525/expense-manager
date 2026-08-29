@@ -56,6 +56,7 @@ function fruitSlice(
 
 function line(overrides: Partial<BudgetSpendLine> = {}): BudgetSpendLine {
   return {
+    transactionId: 't1',
     transactionDate: '2026-08-10',
     type: 'expense',
     amountMinor: 100_000,
@@ -150,24 +151,128 @@ describe('project leftover + tones', () => {
     expect(after.find((r) => r.id === 'b-groc')!.spentMinor).toBe(500_000);
   });
 
-  it('leftover 0 + other spend → leftover over; parent stays on the typed 15k', () => {
+  it('fully assigned parent (leftover fill 0) omits leftover and counts only the budgeted sub, not other Shopping', () => {
     const groc = parent();
     const fruit = fruitSlice({ amountMinor: 1_500_000 });
     const rows = run(
       [groc, fruit],
       [line({ amountMinor: 50_000, subcategoryId: VEG })],
     );
-    const leftover = rows.find((r) => r.id === leftoverCardId('b-groc'))!;
+    expect(rows.find((r) => r.id === leftoverCardId('b-groc'))).toBeUndefined();
     const parentRow = rows.find((r) => r.id === 'b-groc')!;
-    expect(leftover.fillAmountMinor).toBe(0);
-    expect(leftover.spentMinor).toBe(50_000);
-    expect(leftover.remainingMinor).toBe(-50_000);
-    expect(leftover.tone).toBe('exceeded');
-    expect(leftover.percent).toBe(100);
-    expect(Number.isFinite(leftover.percent)).toBe(true);
     expect(parentRow.fillAmountMinor).toBe(1_500_000);
-    expect(parentRow.spentMinor).toBe(50_000);
+    expect(parentRow.spentMinor).toBe(0);
+    expect(parentRow.rawNetMinor).toBe(0);
+    expect(parentRow.remainingMinor).toBe(1_500_000);
+    expect(parentRow.percent).toBe(0);
     expect(parentRow.tone).toBe('under');
+  });
+
+  it('fully assigned parent omits leftover in a box before the start date', () => {
+    const groc = parent({
+      amountMinor: 500_000,
+      startIso: '2026-08-01',
+      endIso: null,
+    });
+    const fruit = fruitSlice({
+      amountMinor: 500_000,
+      startIso: '2026-08-01',
+      endIso: null,
+    });
+    const jul: BudgetWindow = {
+      grain: 'month',
+      startIso: '2026-07-01',
+      endIso: '2026-07-31',
+    };
+    const rows = run([groc, fruit], [], jul);
+    expect(rows.find((r) => r.id === leftoverCardId('b-groc'))).toBeUndefined();
+    expect(rows.find((r) => r.id === 'b-groc')!.active).toBe(false);
+    expect(rows.find((r) => r.id === 'b-fruit')!.active).toBe(false);
+    expect(rows.find((r) => r.id === 'b-groc')!.fillAmountMinor).toBe(500_000);
+    expect(rows.find((r) => r.id === 'b-fruit')!.fillAmountMinor).toBe(500_000);
+  });
+
+  it('inactive leftover fill stays typed leftover, not the full parent', () => {
+    const groc = parent({
+      amountMinor: 1_500_000,
+      startIso: '2026-08-01',
+      endIso: null,
+    });
+    const fruit = fruitSlice({
+      amountMinor: 1_200_000,
+      startIso: '2026-08-01',
+      endIso: null,
+    });
+    const jul: BudgetWindow = {
+      grain: 'month',
+      startIso: '2026-07-01',
+      endIso: '2026-07-31',
+    };
+    const leftover = run([groc, fruit], [], jul).find(
+      (r) => r.id === leftoverCardId('b-groc'),
+    )!;
+    expect(leftover.active).toBe(false);
+    expect(leftover.fillAmountMinor).toBe(300_000);
+  });
+
+  it('fully assigned parent Spent matches the budgeted sub when that sub has spend', () => {
+    const groc = parent();
+    const fruit = fruitSlice({ amountMinor: 1_500_000 });
+    const rows = run(
+      [groc, fruit],
+      [
+        line({
+          amountMinor: 400_000,
+          subcategoryId: FRUIT,
+          transactionId: 'fruit',
+        }),
+        line({
+          amountMinor: 50_000,
+          subcategoryId: VEG,
+          transactionId: 'veg',
+        }),
+      ],
+    );
+    const parentRow = rows.find((r) => r.id === 'b-groc')!;
+    const fruitRow = rows.find((r) => r.id === 'b-fruit')!;
+    expect(fruitRow.spentMinor).toBe(400_000);
+    expect(parentRow.spentMinor).toBe(400_000);
+    expect(parentRow.remainingMinor).toBe(1_100_000);
+    expect(rows.find((r) => r.id === leftoverCardId('b-groc'))).toBeUndefined();
+  });
+
+  it('several slices using the whole parent amount: parent Spent is those slices only', () => {
+    const fruit = fruitSlice({ amountMinor: 800_000 });
+    const veg = fruitSlice({
+      id: 'b-veg',
+      subcategoryId: VEG,
+      amountMinor: 700_000,
+      name: 'Veg',
+    });
+    const rows = run(
+      [parent(), fruit, veg],
+      [
+        line({
+          amountMinor: 100_000,
+          subcategoryId: FRUIT,
+          transactionId: 'fruit',
+        }),
+        line({
+          amountMinor: 50_000,
+          subcategoryId: VEG,
+          transactionId: 'veg',
+        }),
+        line({
+          amountMinor: 20_000,
+          subcategoryId: null,
+          transactionId: 'bare',
+        }),
+      ],
+    );
+    expect(rows.find((r) => r.id === leftoverCardId('b-groc'))).toBeUndefined();
+    expect(rows.find((r) => r.id === 'b-groc')!.spentMinor).toBe(150_000);
+    expect(rows.find((r) => r.id === 'b-fruit')!.spentMinor).toBe(100_000);
+    expect(rows.find((r) => r.id === 'b-veg')!.spentMinor).toBe(50_000);
   });
 
   it('Fruit posting fills Fruit Month, not Groceries Month leftover, but does fill Groceries Year without a Fruit slice', () => {
@@ -249,7 +354,7 @@ describe('project leftover + tones', () => {
     expect(rows.find((r) => r.id === 'b-groc')!.spentMinor).toBe(200_000);
   });
 
-  it('refund reduces spent on the matching card', () => {
+  it('refund reduces spent on the matching card until counted hits 0', () => {
     const groc = parent();
     const fruit = fruitSlice();
     const rows = run(
@@ -364,6 +469,182 @@ describe('project leftover + tones', () => {
       ],
     );
     expect(row.spentMinor).toBe(40_000);
+  });
+});
+
+describe('project counted envelope', () => {
+  it('credits-only ₹5,000 month: Spent ₹0, remaining is the fill, raw net kept (story 55)', () => {
+    const groc = parent({ amountMinor: 500_000 });
+    const [row] = run([groc], [line({ amountMinor: -265_465 })]);
+    expect(row.spentMinor).toBe(0);
+    expect(row.rawNetMinor).toBe(-265_465);
+    expect(row.remainingMinor).toBe(500_000);
+    expect(row.percent).toBe(0);
+    expect(row.tone).toBe('under');
+  });
+
+  it('then a ₹1,000 expense uses the envelope; Spent + Remaining = fill (story 56)', () => {
+    const groc = parent({ amountMinor: 500_000 });
+    const [row] = run(
+      [groc],
+      [
+        line({
+          amountMinor: -265_465,
+          transactionDate: '2026-08-05',
+          transactionId: 'c1',
+        }),
+        line({
+          amountMinor: 100_000,
+          transactionDate: '2026-08-20',
+          transactionId: 'e1',
+        }),
+      ],
+    );
+    expect(row.spentMinor).toBe(100_000);
+    expect(row.rawNetMinor).toBe(-165_465);
+    expect(row.remainingMinor).toBe(400_000);
+    expect(row.spentMinor + row.remainingMinor).toBe(500_000);
+    expect(row.percent).toBe(20);
+    expect(row.tone).toBe('under');
+  });
+
+  it('extra refund after counted hits 0 does not fund the next expense (story 57)', () => {
+    const groc = parent({ amountMinor: 500_000 });
+    const [row] = run(
+      [groc],
+      [
+        line({
+          amountMinor: 200_000,
+          transactionDate: '2026-08-01',
+          transactionId: 'e1',
+        }),
+        line({
+          amountMinor: -300_000,
+          transactionDate: '2026-08-02',
+          transactionId: 'r1',
+        }),
+        line({
+          amountMinor: 80_000,
+          transactionDate: '2026-08-03',
+          transactionId: 'e2',
+        }),
+      ],
+    );
+    expect(row.spentMinor).toBe(80_000);
+    expect(row.rawNetMinor).toBe(-20_000);
+    expect(row.remainingMinor).toBe(420_000);
+  });
+
+  it('opening credits only leave counted at 0', () => {
+    const groc = parent({ amountMinor: 500_000 });
+    const [row] = run(
+      [groc],
+      [
+        line({
+          amountMinor: -50_000,
+          transactionDate: '2026-08-01',
+          transactionId: 'c1',
+        }),
+        line({
+          amountMinor: -10_000,
+          transactionDate: '2026-08-02',
+          transactionId: 'c2',
+        }),
+      ],
+    );
+    expect(row.spentMinor).toBe(0);
+    expect(row.remainingMinor).toBe(500_000);
+    expect(row.rawNetMinor).toBe(-60_000);
+  });
+
+  it('fully assigned leftover fill omits the leftover card even when leftover lines are credits (story 10)', () => {
+    const groc = parent({ amountMinor: 1_500_000 });
+    const fruit = fruitSlice({ amountMinor: 1_500_000 });
+    const rows = run(
+      [groc, fruit],
+      [line({ amountMinor: -265_465, subcategoryId: VEG })],
+    );
+    expect(rows.find((r) => r.id === leftoverCardId('b-groc'))).toBeUndefined();
+    const parentRow = rows.find((r) => r.id === 'b-groc')!;
+    expect(parentRow.fillAmountMinor).toBe(1_500_000);
+    expect(parentRow.spentMinor).toBe(0);
+    expect(parentRow.rawNetMinor).toBe(0);
+    expect(parentRow.remainingMinor).toBe(1_500_000);
+  });
+
+  it('income uses the same walk; reversals reduce counted until 0 (story 58)', () => {
+    const salary = parent({
+      id: 'b-sal',
+      categoryId: SALARY,
+      amountMinor: 500_000,
+      flow: 'income',
+      name: 'Salary',
+    });
+    const [row] = run(
+      [salary],
+      [
+        line({
+          type: 'income',
+          categoryId: SALARY,
+          amountMinor: 500_000,
+          transactionDate: '2026-08-01',
+          transactionId: 'i1',
+        }),
+        line({
+          type: 'income',
+          categoryId: SALARY,
+          amountMinor: -800_000,
+          transactionDate: '2026-08-02',
+          transactionId: 'rev',
+        }),
+        line({
+          type: 'income',
+          categoryId: SALARY,
+          amountMinor: 200_000,
+          transactionDate: '2026-08-03',
+          transactionId: 'i2',
+        }),
+      ],
+    );
+    expect(row.spentMinor).toBe(200_000);
+    expect(row.rawNetMinor).toBe(-100_000);
+    expect(row.remainingMinor).toBe(300_000);
+  });
+
+  it('same-day order is date then transaction id, not input order (story 13)', () => {
+    const groc = parent({ amountMinor: 500_000 });
+    const [row] = run(
+      [groc],
+      [
+        line({
+          transactionDate: '2026-08-10',
+          transactionId: 'z',
+          amountMinor: 100_000,
+        }),
+        line({
+          transactionDate: '2026-08-10',
+          transactionId: 'a',
+          amountMinor: -200_000,
+        }),
+      ],
+    );
+    expect(row.spentMinor).toBe(100_000);
+    expect(row.rawNetMinor).toBe(-100_000);
+  });
+
+  it('inactive cards keep spent 0 and raw net 0', () => {
+    const groc = parent({
+      startIso: '2026-04-01',
+      endIso: '2026-06-30',
+    });
+    const [row] = run(
+      [groc],
+      [line({ transactionDate: '2026-08-10', amountMinor: -50_000 })],
+    );
+    expect(row.active).toBe(false);
+    expect(row.spentMinor).toBe(0);
+    expect(row.rawNetMinor).toBe(0);
+    expect(row.percent).toBeNull();
   });
 });
 
@@ -551,7 +832,7 @@ describe('sortCards', () => {
 });
 
 describe('project pace', () => {
-  it('attaches day/week rows on a month card when todayIso is set', () => {
+  it('attaches this-grain + smaller rows on a month card when todayIso is set', () => {
     const rows = project({
       definitions: [parent({ amountMinor: 3_100_000 })],
       lines: [line({ transactionDate: '2026-08-26', amountMinor: 50_000 })],
@@ -559,10 +840,28 @@ describe('project pace', () => {
       todayIso: '2026-08-26',
     });
     const card = rows[0]!;
-    expect(card.pace.map((r) => r.grain)).toEqual(['day', 'week']);
+    expect(card.pace.map((r) => r.grain)).toEqual(['day', 'week', 'month']);
     expect(card.pace[0]!.budgetMinor).toBe(100_000);
-    expect(card.pace[0]!.spentMinor).toBe(50_000);
-    expect(card.pace[1]!.spentMinor).toBe(50_000);
+    expect(card.pace[0]!.spentMinor).toBe(Math.floor(50_000 / 26));
+    expect(card.pace[1]!.spentMinor).toBe(Math.floor((50_000 * 7) / 26));
+    expect(card.pace[2]!.spentMinor).toBe(50_000);
+  });
+
+  it('attaches a Day row on a Day card', () => {
+    const day = parent({
+      grain: 'day',
+      amountMinor: 100_000,
+      startIso: '2026-08-26',
+      endIso: '2026-08-26',
+    });
+    const rows = project({
+      definitions: [day],
+      lines: [line({ transactionDate: '2026-08-26', amountMinor: 40_000 })],
+      window: { grain: 'day', startIso: '2026-08-26', endIso: '2026-08-26' },
+      todayIso: '2026-08-26',
+    });
+    expect(rows[0]!.pace.map((r) => r.grain)).toEqual(['day']);
+    expect(rows[0]!.pace[0]!.spentMinor).toBe(40_000);
   });
 
   it('leaves pace empty when todayIso is omitted', () => {

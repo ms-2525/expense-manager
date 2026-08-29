@@ -2,10 +2,11 @@
  * Single source of truth for motion timing and distance.
  * Change values here — the whole app updates.
  *
- * Motion language (3 presets, one reason each):
+ * Motion language (3 presets + one named exception):
  * - **fade** — same depth: tabs, blocking dialogs, content swaps
  * - **push** — go deeper: stack drill-in (platform default)
  * - **sheet** — temporary tool: pickers, calculator, transaction forms (fade from bottom)
+ * - **toggleSpring** — PIN-style switch bounce only (not overlay motion)
  *
  * Durations stay short so motion feels crisp on mid-range Android without
  * looking abrupt (finance UI — calm, not playful).
@@ -50,3 +51,14 @@ export const overlayExitDuration = Math.max(
   motionDuration.fade,
   motionDuration.sheet,
 );
+
+/**
+ * Named exception to fade / push / sheet — switch bounce only.
+ * Do not convert Toggle to withTiming; do not use this for overlays.
+ */
+export const toggleSpring = {
+  damping: 28,
+  stiffness: 420,
+  mass: 0.4,
+  overshootClamping: false,
+} as const;

@@ -24,20 +24,27 @@ import {
   iconSize,
   moneyFlow,
   radii,
+  rgbaFromHex,
   space,
 } from '@/ui/theme/tokens';
 
 import { analysisFlowNoun } from './analysisFlowLabels';
+import {
+  ANALYSIS_MATRIX_COL_MIN_W,
+  ANALYSIS_MATRIX_HEADER_H,
+  ANALYSIS_MATRIX_LABEL_W,
+} from './analysisMatrixChrome';
+import { fillColumnWidths } from './analysisMatrixFill';
 import type { AnalysisMatrixCellPress } from './analysisMatrixCell';
 import { AnalysisReportHeader } from './AnalysisReportHeader';
 import type { MatrixCategoryOption } from './useAnalysis';
 
-/** Fixed column widths — horizontal scroll keeps amounts readable on phone. */
-const LABEL_W = 148;
-const PERIOD_W = 104;
+/** Min column widths — leftover space is shared; overflow still scrolls. */
+const LABEL_W = ANALYSIS_MATRIX_LABEL_W;
+const PERIOD_W = ANALYSIS_MATRIX_COL_MIN_W;
 const TOTAL_W = 118;
 const ROW_H = 54;
-const HEADER_H = 50;
+const HEADER_H = ANALYSIS_MATRIX_HEADER_H;
 const FOOTER_H = 48;
 const CELL_PAD_H = space[6];
 
@@ -113,6 +120,18 @@ function sortIndicator(
 }
 
 /** Soft cell wash from amount vs column max (scan heat, not a second chart). */
+function heatHex(flow: AnalysisFlow, amount: number): string {
+  if (flow === 'income' || (flow === 'all' && amount > 0)) {
+    return moneyFlow.income.solid;
+  }
+  if (flow === 'all' && amount < 0) {
+    return moneyFlow.expense.solid;
+  }
+  if (flow === 'transfer') return moneyFlow.transfer.solid;
+  if (flow === 'investment') return colors.accentOrange;
+  return moneyFlow.expense.solid;
+}
+
 function heatBackground(
   amount: number,
   columnMax: number,
@@ -122,15 +141,7 @@ function heatBackground(
   if (mag <= 0 || columnMax <= 0) return undefined;
   const t = Math.min(1, mag / columnMax);
   const alpha = 0.05 + t * 0.22;
-  if (flow === 'income' || (flow === 'all' && amount > 0)) {
-    return `rgba(61, 222, 122, ${alpha.toFixed(3)})`;
-  }
-  if (flow === 'all' && amount < 0) {
-    return `rgba(255, 122, 138, ${alpha.toFixed(3)})`;
-  }
-  if (flow === 'transfer') return `rgba(127, 139, 164, ${alpha.toFixed(3)})`;
-  if (flow === 'investment') return `rgba(246, 128, 2, ${alpha.toFixed(3)})`;
-  return `rgba(255, 122, 138, ${alpha.toFixed(3)})`;
+  return rgbaFromHex(heatHex(flow, amount), alpha, 3);
 }
 
 function sharePct(part: number, whole: number): number {
@@ -168,6 +179,7 @@ export function AnalysisMatrix({
 }: Props) {
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [sort, setSort] = useState<SortState>(DEFAULT_SORT);
+  const [scrollAvail, setScrollAvail] = useState(0);
   const periods = window.periods;
   const styleFlow = displayFlow ?? flow;
   // Domain matrix amounts are already Global cash-flow signed — display as-is.
@@ -261,7 +273,13 @@ export function AnalysisMatrix({
     setExpanded(open ? new Set(expandableIds) : new Set());
   };
 
-  const scrollContentW = periods.length * PERIOD_W + TOTAL_W;
+  const colWidths = fillColumnWidths(
+    scrollAvail,
+    [...periods.map(() => PERIOD_W), TOTAL_W],
+  );
+  const periodWs = colWidths.slice(0, -1);
+  const totalW = colWidths[colWidths.length - 1] ?? TOTAL_W;
+  const scrollContentW = colWidths.reduce((sum, w) => sum + w, 0);
   const nameActive = effectiveSort.key.kind === 'name';
   const totalActive = effectiveSort.key.kind === 'total';
   const nameCaret = sortIndicator(nameActive, effectiveSort.dir);
@@ -272,6 +290,7 @@ export function AnalysisMatrix({
     opts: {
       key: string;
       onPress: (() => void) | null;
+      width: number;
       isTotal?: boolean;
       isSub?: boolean;
       isFooter?: boolean;
@@ -288,6 +307,7 @@ export function AnalysisMatrix({
         : undefined;
     const shellStyle = [
       styles.amountCell,
+      { width: opts.width },
       opts.isTotal && styles.totalCell,
       opts.isSub && styles.subAmountCell,
       opts.isFooter && styles.footerAmountCell,
@@ -507,14 +527,22 @@ export function AnalysisMatrix({
             </View>
 
             {/* Right: periods + total */}
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator
-              nestedScrollEnabled
-              bounces
+            <View
               style={styles.hScroll}
-              contentContainerStyle={{ width: scrollContentW }}
+              onLayout={(e) => {
+                const w = Math.round(e.nativeEvent.layout.width);
+                setScrollAvail((prev) => (prev === w ? prev : w));
+              }}
             >
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator
+                nestedScrollEnabled
+                bounces
+                contentContainerStyle={{
+                  width: Math.max(scrollContentW, scrollAvail),
+                }}
+              >
               <View>
                 <View style={[styles.headerAmountRow, styles.headerBand]}>
                   {periods.map((p, i) => {
@@ -532,6 +560,7 @@ export function AnalysisMatrix({
                         onPress={() => selectSort({ kind: 'period', index: i })}
                         style={[
                           styles.periodHeader,
+                          { width: periodWs[i] },
                           isNewest && styles.newestPeriodHeader,
                           active && styles.headerActive,
                         ]}
@@ -569,6 +598,7 @@ export function AnalysisMatrix({
                     style={[
                       styles.periodHeader,
                       styles.totalHeader,
+                      { width: totalW },
                       totalActive && styles.headerActive,
                     ]}
                   >
@@ -605,6 +635,7 @@ export function AnalysisMatrix({
                         {cat.amounts.map((amt, pi) =>
                           renderAmount(amt, {
                             key: `${cat.categoryId}-${pi}`,
+                            width: periodWs[pi] ?? PERIOD_W,
                             onPress: () =>
                               onCellPress({
                                 categoryId: cat.categoryId,
@@ -619,6 +650,7 @@ export function AnalysisMatrix({
                         )}
                         {renderAmount(cat.rowTotal, {
                           key: `${cat.categoryId}-tot`,
+                          width: totalW,
                           onPress: null,
                           isTotal: true,
                           heatMax: columnMax.total,
@@ -634,6 +666,7 @@ export function AnalysisMatrix({
                               {sub.amounts.map((amt, pi) =>
                                 renderAmount(amt, {
                                   key: `${sub.subcategoryId}-${pi}`,
+                                  width: periodWs[pi] ?? PERIOD_W,
                                   onPress: () =>
                                     onCellPress({
                                       categoryId: cat.categoryId,
@@ -649,6 +682,7 @@ export function AnalysisMatrix({
                               )}
                               {renderAmount(sub.rowTotal, {
                                 key: `${sub.subcategoryId}-tot`,
+                                width: totalW,
                                 onPress: null,
                                 isTotal: true,
                                 isSub: true,
@@ -670,6 +704,7 @@ export function AnalysisMatrix({
                   {columnTotals.periods.map((amt, pi) =>
                     renderAmount(amt, {
                       key: `footer-${pi}`,
+                      width: periodWs[pi] ?? PERIOD_W,
                       onPress: null,
                       isFooter: true,
                       emphasize: pi === 0,
@@ -677,6 +712,7 @@ export function AnalysisMatrix({
                   )}
                   {renderAmount(columnTotals.grand, {
                     key: 'footer-tot',
+                    width: totalW,
                     onPress: null,
                     isTotal: true,
                     isFooter: true,
@@ -685,6 +721,7 @@ export function AnalysisMatrix({
                 </View>
               </View>
             </ScrollView>
+            </View>
           </View>
         </View>
       )}
@@ -753,6 +790,7 @@ const styles = StyleSheet.create({
   tableRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
+    width: '100%',
   },
 
   labelColumn: {
@@ -764,8 +802,8 @@ const styles = StyleSheet.create({
   },
   labelHeader: {
     height: HEADER_H,
-    justifyContent: 'flex-end',
-    paddingBottom: space[8],
+    justifyContent: 'center',
+    alignItems: 'center',
     paddingHorizontal: space[10],
   },
   headerLabelInner: {
@@ -907,10 +945,9 @@ const styles = StyleSheet.create({
   periodHeader: {
     width: PERIOD_W,
     height: HEADER_H,
-    justifyContent: 'flex-end',
+    justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: CELL_PAD_H,
-    paddingBottom: space[6],
   },
   newestPeriodHeader: {
     borderLeftWidth: 0,

@@ -2,14 +2,42 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
 
+import type { BudgetBarTone } from '../domain';
+import { budgetCountPaint, budgetToneBucket } from './budgetTone';
+
 /**
  * Linked-sheet grain badge (label only). Not a header CTA.
- * One well — do not copy these tokens onto another chip.
+ * Optional `tone` paints the well like grain count pills (pace title).
+ * Linked omits tone and stays primary. Do not copy these tokens onto another chip.
  */
-export function BudgetPill({ label }: { label: string }) {
+export function BudgetPill({
+  label,
+  tone = null,
+}: {
+  label: string;
+  tone?: BudgetBarTone | null;
+}) {
+  const bucket = budgetToneBucket(tone);
+  const paint = bucket ? budgetCountPaint(bucket) : null;
   return (
-    <View style={styles.well} accessibilityLabel={label}>
-      <Text style={styles.label} numberOfLines={1}>
+    <View
+      style={
+        paint
+          ? [
+              styles.well,
+              {
+                borderColor: paint.borderColor,
+                backgroundColor: paint.backgroundColor,
+              },
+            ]
+          : styles.well
+      }
+      accessibilityLabel={label}
+    >
+      <Text
+        style={paint ? [styles.label, { color: paint.color }] : styles.label}
+        numberOfLines={1}
+      >
         {label}
       </Text>
     </View>

@@ -17,6 +17,29 @@ describe('budgetWriteNotice', () => {
     expect(copy.message).toContain('₹');
   });
 
+  it('asks to pick a sub-category when the parent is already there', () => {
+    const copy = budgetWriteNotice(
+      new BudgetConstraintError({ code: 'sub_blank' }),
+      'Groceries',
+      '₹',
+      'indian',
+    );
+    expect(copy.title).toMatch(/sub-category/i);
+    expect(copy.message).toMatch(/Pick a sub-category/i);
+    expect(copy.message).not.toMatch(/Need a category budget first/i);
+  });
+
+  it('keeps the missing-parent meaning for a true sub_without_parent', () => {
+    const copy = budgetWriteNotice(
+      new BudgetConstraintError({ code: 'sub_without_parent' }),
+      'Groceries',
+      '₹',
+      'indian',
+    );
+    expect(copy.title).toBe('Need a category budget first');
+    expect(copy.message).toContain('Groceries');
+  });
+
   it('explains a slice that sits outside the category dates', () => {
     const copy = budgetWriteNotice(
       new BudgetConstraintError({ code: 'sub_dates_outside_parent' }),

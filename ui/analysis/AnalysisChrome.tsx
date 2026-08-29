@@ -595,7 +595,7 @@ export function AnalysisChrome({
               {selected ? (
                 <Ionicons
                   name="checkmark"
-                  size={20}
+                  size={iconSize.chevron}
                   color={colors.primary}
                   style={selectSheetStyles.selectedCheck}
                 />
@@ -634,7 +634,7 @@ export function AnalysisChrome({
           {isCustomPeriod ? (
             <Ionicons
               name="checkmark"
-              size={20}
+              size={iconSize.chevron}
               color={colors.primary}
               style={selectSheetStyles.selectedCheck}
             />

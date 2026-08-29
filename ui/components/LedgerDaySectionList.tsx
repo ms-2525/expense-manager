@@ -117,7 +117,7 @@ function LedgerDaySectionListInner<T extends LedgerDaySectionLine>(
   );
 }
 
-function LedgerGroupLabel({
+export function LedgerGroupLabel({
   title,
   amountMinor,
   currencySymbol,

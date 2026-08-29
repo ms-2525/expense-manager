@@ -1,18 +1,21 @@
 /**
  * All-attachments index chrome: a failed load must not paint as empty.
+ * Refresh fail with rows already painted keeps the list (`listRefreshPaint`).
  */
 
-export type AttachmentsAllPaint = 'loading' | 'error' | 'empty' | 'list';
+import {
+  listRefreshPaint,
+  type ListRefreshPaint,
+} from '@/ui/presentation/listRefreshPaint';
+
+export type AttachmentsAllPaint = ListRefreshPaint;
 
 export function attachmentsAllPaint(input: {
   loading: boolean;
   error: string | null;
   rowCount: number;
 }): AttachmentsAllPaint {
-  if (input.loading) return 'loading';
-  if (input.error) return 'error';
-  if (input.rowCount === 0) return 'empty';
-  return 'list';
+  return listRefreshPaint(input);
 }
 
 export function attachmentsAllLoadErrorMessage(error: unknown): string {

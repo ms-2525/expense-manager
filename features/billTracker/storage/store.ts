@@ -12,6 +12,7 @@ import { runDbWrite, withDbTransaction } from '@/storage/local/dbWrite';
 import { newId, nowIso } from '@/storage/local/ids';
 import { normalizeMasterIcon } from '@/storage/local/normalizeMasterIcon';
 import { notifyBillTrackerBooksChanged } from '@/storage/local/paintInvalidation';
+import { purgeAttachmentBytesByKeys } from '@/storage/local/attachments';
 import { isUniqueConstraintError } from '@/storage/local/sqliteErrors';
 
 import {
@@ -25,6 +26,7 @@ import {
 } from '../domain';
 import { trackerStatementPair } from '../domain/cycleWindows';
 import { assertLedgerNameAvailable } from './nameClash';
+import { listBillTrackerNoteAttachmentStorageKeysForTracker } from './notes';
 
 const isoDateSchema = z.string().superRefine((value, ctx) => {
   try {
@@ -377,6 +379,12 @@ export async function deleteBillTracker(
   if (!existing) {
     throw new Error('Bill tracker not found.');
   }
+  const noteAttachmentKeys =
+    await listBillTrackerNoteAttachmentStorageKeysForTracker(
+      db,
+      userId,
+      trackerId,
+    );
   await runDbWrite(async () => {
     await withDbTransaction(db, async () => {
       await db.runAsync(
@@ -386,6 +394,7 @@ export async function deleteBillTracker(
       );
     });
   });
+  await purgeAttachmentBytesByKeys(noteAttachmentKeys);
   notifyBillTrackerBooksChanged(userId, 'accounts');
 }
 

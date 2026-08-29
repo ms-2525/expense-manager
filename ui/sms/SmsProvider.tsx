@@ -28,8 +28,11 @@ import {
   DEFAULT_AMOUNT_DISPLAY_FORMAT,
   type AmountDisplayFormat,
 } from '@/domain/money';
-import { matchesAccountInboxScope } from '@/domain/sms';
-import type { SmsCandidate } from '@/domain/sms';
+import {
+  findSmsCandidate,
+  matchesAccountInboxScope,
+  type SmsCandidate,
+} from '@/domain/sms';
 import {
   checkSmsReadPermission,
   isSmsFeatureAvailable,
@@ -48,9 +51,14 @@ import { getSmsHelperSettings, getSmsSyncState } from '@/storage/local/smsHelper
 import { getUserProfile } from '@/storage/local/profile';
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import { showSmsCandidateNotification } from '@/ui/sms/notifications';
-import { buildSmsAddHref } from '@/ui/sms/smsNotificationTap';
+import { navigateSmsInboxAdd } from '@/ui/sms/smsInboxAddNavigate';
 import { useSmsNotificationTapOpen } from '@/ui/sms/useSmsNotificationTapOpen';
-import { removeInboxCandidateAsAdded } from '@/ui/sms/inboxCandidateState';
+import { smsNotificationTapBodyFor } from '@/ui/sms/smsNotificationTap';
+import {
+  hideInboxCandidateForDismiss,
+  removeInboxCandidateAsAdded,
+  restoreInboxCandidateAfterDismissFail,
+} from '@/ui/sms/inboxCandidateState';
 import {
   formatSmsSyncError,
   logSmsSyncError,
@@ -154,6 +162,8 @@ export function SmsProvider({ children }: { children: ReactNode }) {
   /** Stable live-handler deps — avoid re-subscribing the SMS listener on every context refresh. */
   const parseContextRef = useRef(parseContext);
   parseContextRef.current = parseContext;
+  const candidatesRef = useRef(candidates);
+  candidatesRef.current = candidates;
   const currencySymbolRef = useRef(currencySymbol);
   currencySymbolRef.current = currencySymbol;
   const amountDisplayFormatRef = useRef(amountDisplayFormat);
@@ -263,13 +273,13 @@ export function SmsProvider({ children }: { children: ReactNode }) {
       setParseContext(ctx);
       setSyncError(null);
       await loadSyncState();
+      setInboxReady(true);
     } catch (error) {
       logSmsSyncError('catch-up', error);
       setSyncError(formatSmsSyncError(error));
     } finally {
       setSyncing(false);
       syncInFlight.current = false;
-      setInboxReady(true);
       if (pendingCatchUp.current) {
         pendingCatchUp.current = false;
         void refreshCatchUp();
@@ -299,13 +309,13 @@ export function SmsProvider({ children }: { children: ReactNode }) {
       setParseContext(ctx);
       setSyncError(null);
       await loadSyncState();
+      setInboxReady(true);
     } catch (error) {
       logSmsSyncError('full-rescan', error);
       setSyncError(formatSmsSyncError(error));
     } finally {
       setSyncing(false);
       syncInFlight.current = false;
-      setInboxReady(true);
       if (pendingCatchUp.current) {
         pendingCatchUp.current = false;
         void refreshCatchUp();
@@ -362,20 +372,33 @@ export function SmsProvider({ children }: { children: ReactNode }) {
       if (!userId) return;
       // Row already slides out via Reanimated before this runs — skip
       // LayoutAnimation (JS-thread layout thrash felt choppy on Android).
-      setCandidates((prev) => prev.filter((c) => c.fingerprint !== fingerprint));
-      setParseContext((prev) =>
-        prev
-          ? {
-              ...prev,
-              fingerprintStates: {
-                ...prev.fingerprintStates,
-                [fingerprint]: 'cancelled',
-              },
-            }
-          : prev,
+      const hidden = hideInboxCandidateForDismiss(
+        candidatesRef.current,
+        parseContextRef.current,
+        fingerprint,
       );
-      const db = await openAppDatabase();
-      await upsertSmsFingerprintCancelled(db, userId, fingerprint);
+      candidatesRef.current = hidden.candidates;
+      parseContextRef.current = hidden.parseContext;
+      setCandidates(hidden.candidates);
+      setParseContext(hidden.parseContext);
+      try {
+        const db = await openAppDatabase();
+        await upsertSmsFingerprintCancelled(db, userId, fingerprint);
+      } catch (error) {
+        logSmsSyncError('inbox-dismiss', error);
+        if (hidden.restore) {
+          const restored = restoreInboxCandidateAfterDismissFail(
+            candidatesRef.current,
+            parseContextRef.current,
+            hidden.restore,
+          );
+          candidatesRef.current = restored.candidates;
+          parseContextRef.current = restored.parseContext;
+          setCandidates(restored.candidates);
+          setParseContext(restored.parseContext);
+        }
+        setSyncError(formatSmsSyncError(error));
+      }
     },
     [userId],
   );
@@ -419,8 +442,15 @@ export function SmsProvider({ children }: { children: ReactNode }) {
 
   const getCandidate = useCallback(
     (fingerprint: string) =>
-      candidates.find((c) => c.fingerprint === fingerprint),
+      findSmsCandidate(candidates, fingerprint, {
+        body: smsNotificationTapBodyFor(fingerprint),
+      }),
     [candidates],
+  );
+
+  const isCandidateInInbox = useCallback(
+    (fingerprint: string) => Boolean(getCandidate(fingerprint)),
+    [getCandidate],
   );
 
   const pendingCount = useCallback(
@@ -434,7 +464,9 @@ export function SmsProvider({ children }: { children: ReactNode }) {
       fingerprint: string,
       options?: { accountId?: string; transfer?: boolean },
     ) => {
-      router.push(buildSmsAddHref(fingerprint, options) as Href);
+      navigateSmsInboxAdd(fingerprint, options, (href) => {
+        router.push(href as Href);
+      });
     },
     [router],
   );
@@ -443,6 +475,8 @@ export function SmsProvider({ children }: { children: ReactNode }) {
     userId,
     featureAvailable,
     inboxReady,
+    inboxRefreshing: syncing,
+    isCandidateInInbox,
     openAdd: navigateToAdd,
   });
 

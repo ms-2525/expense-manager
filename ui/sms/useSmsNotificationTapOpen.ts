@@ -23,9 +23,18 @@ export function useSmsNotificationTapOpen(input: {
   userId: string | null | undefined;
   featureAvailable: boolean;
   inboxReady: boolean;
+  inboxRefreshing: boolean;
+  isCandidateInInbox: (fingerprint: string) => boolean;
   openAdd: (fingerprint: string) => void;
 }): void {
-  const { userId, featureAvailable, inboxReady, openAdd } = input;
+  const {
+    userId,
+    featureAvailable,
+    inboxReady,
+    inboxRefreshing,
+    isCandidateInInbox,
+    openAdd,
+  } = input;
   const [tapEpoch, setTapEpoch] = useState(0);
 
   const queueTap = useCallback((fingerprint: string) => {
@@ -44,19 +53,33 @@ export function useSmsNotificationTapOpen(input: {
   }, [userId, featureAvailable, queueTap]);
 
   useEffect(() => {
+    const fingerprint = peekSmsNotificationTap();
+    const candidateFound = fingerprint
+      ? isCandidateInInbox(fingerprint)
+      : false;
     if (
       !canOpenSmsAddAfterNotificationTap({
-        fingerprint: peekSmsNotificationTap(),
+        fingerprint,
         userId,
         featureAvailable,
         inboxReady,
+        candidateFound,
+        inboxRefreshing,
       })
     ) {
       return;
     }
-    const fingerprint = takeSmsNotificationTap();
-    if (!fingerprint) return;
-    openAdd(fingerprint);
+    const taken = takeSmsNotificationTap();
+    if (!fingerprint || !taken) return;
+    openAdd(taken);
     clearSmsNotificationTapResponse();
-  }, [userId, featureAvailable, inboxReady, openAdd, tapEpoch]);
+  }, [
+    userId,
+    featureAvailable,
+    inboxReady,
+    inboxRefreshing,
+    isCandidateInInbox,
+    openAdd,
+    tapEpoch,
+  ]);
 }

@@ -51,4 +51,22 @@ describe('budget host hooks', () => {
       fs.existsSync(path.join(root, 'features/budget/routes.ts')),
     ).toBe(false);
   });
+
+  it('Budget transaction sheet groups by day with a compact titled header; Analysis hosts stay flat', () => {
+    const sheet = read('ui/analysis/AnalysisTransactionSheet.tsx');
+    expect(sheet).toContain('groupByDay');
+    expect(sheet).toContain('compactHeader');
+    expect(sheet).toContain('titleIcon');
+    expect(sheet).not.toContain('<SectionList');
+    const budget = read('features/budget/ui/BudgetScreen.tsx');
+    expect(budget).toContain('groupByDay');
+    expect(budget).toContain('compactHeader');
+    expect(budget).toContain('titleIcon={txnSheetTitleIcon}');
+    expect(read('app/(tabs)/analysis.tsx')).not.toContain('groupByDay');
+    expect(read('app/(tabs)/analysis.tsx')).not.toContain('compactHeader');
+    expect(read('app/analysis/all-categories.tsx')).not.toContain('groupByDay');
+    expect(read('ui/analysis/AnalysisStackScreen.tsx')).not.toContain(
+      'groupByDay',
+    );
+  });
 });

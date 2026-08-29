@@ -38,13 +38,13 @@ export function AttachmentRenameOverlay({
     setError(null);
   }, [visible, originalFilename]);
 
-  function handleSave() {
+  async function handleSave() {
     const result = applyAttachmentRename(originalFilename, stem);
     if (!result.ok) {
       setError(result.message);
       return;
     }
-    void onSave(result.filename);
+    await onSave(result.filename);
   }
 
   return (

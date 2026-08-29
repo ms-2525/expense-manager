@@ -26,6 +26,7 @@ function parent(
 
 function line(overrides: Partial<BudgetSpendLine> = {}): BudgetSpendLine {
   return {
+    transactionId: 't1',
     transactionDate: '2026-07-15',
     type: 'expense',
     amountMinor: 100_000,
@@ -101,7 +102,7 @@ describe('wouldExceedBudgets', () => {
     ).toBe(false);
   });
 
-  it('leftover 0 + unbudgeted sub spend would exceed parent leftover', () => {
+  it('leftover 0 + unbudgeted sub spend does not flag (no leftover card; parent still has room)', () => {
     const groc = parent({ amountMinor: 1_500_000 });
     const fruit: BudgetProjectInput = {
       ...groc,
@@ -119,7 +120,7 @@ describe('wouldExceedBudgets', () => {
         fyStartMonth: 4,
         now: NOW,
       }),
-    ).toBe(true);
+    ).toBe(false);
   });
 
   it('does not flag income postings', () => {

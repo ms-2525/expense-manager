@@ -303,7 +303,7 @@ export function PinLockProvider({ children }: { children: ReactNode }) {
               confirmDestructive
               loading={wiping}
               onCancel={() => setForgotStep('none')}
-              onConfirm={() => void doWipe()}
+              onConfirm={doWipe}
             />
           </Modal>
         </OverlayPortal>

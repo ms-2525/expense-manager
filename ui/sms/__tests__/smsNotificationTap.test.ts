@@ -3,6 +3,7 @@ import {
   canOpenSmsAddAfterNotificationTap,
   peekSmsNotificationTap,
   rememberSmsNotificationTap,
+  smsNotificationTapBodyFor,
   takeSmsNotificationTap,
   __resetSmsNotificationTapForTests,
 } from '@/ui/sms/smsNotificationTap';
@@ -24,6 +25,14 @@ describe('sms notification tap queue', () => {
     ).toBe(
       '/transactions/new?smsFingerprint=hash%3Aabcd&accountId=acc-1&smsTransfer=1',
     );
+  });
+
+  it('keeps the SMS body when the React queue repeats the same tap id', () => {
+    rememberSmsNotificationTap('hash:live', 'INR 100 debited');
+    rememberSmsNotificationTap('hash:live');
+    expect(smsNotificationTapBodyFor('hash:live')).toBe('INR 100 debited');
+    expect(takeSmsNotificationTap()).toBe('hash:live');
+    expect(smsNotificationTapBodyFor('hash:live')).toBe('INR 100 debited');
   });
 
   it('remembers the tap across a cancelled React callback', () => {
@@ -50,6 +59,29 @@ describe('sms notification tap queue', () => {
     ).toBe(false);
     expect(
       canOpenSmsAddAfterNotificationTap({ ...base, inboxReady: true }),
+    ).toBe(true);
+  });
+
+  it('does not open Add while a refresh is still looking for that SMS', () => {
+    expect(
+      canOpenSmsAddAfterNotificationTap({
+        fingerprint: 'hash:live',
+        userId: 'user-1',
+        featureAvailable: true,
+        inboxReady: true,
+        candidateFound: false,
+        inboxRefreshing: true,
+      }),
+    ).toBe(false);
+    expect(
+      canOpenSmsAddAfterNotificationTap({
+        fingerprint: 'hash:live',
+        userId: 'user-1',
+        featureAvailable: true,
+        inboxReady: true,
+        candidateFound: true,
+        inboxRefreshing: true,
+      }),
     ).toBe(true);
   });
 

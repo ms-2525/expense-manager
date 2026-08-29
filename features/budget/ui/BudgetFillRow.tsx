@@ -18,9 +18,15 @@ import {
   budgetDateRangeCopy,
   budgetFillShowsDates,
   budgetRemainingCopy,
+  budgetSpentNetCopy,
 } from './budgetFillCopy';
 import type { BudgetPaintCard } from './budgetPaint';
-import { barColor, toneLabelColor } from './budgetTone';
+import {
+  barColor,
+  budgetCountPaint,
+  budgetToneBucket,
+  toneLabelColor,
+} from './budgetTone';
 
 function cardDateRange(
   card: BudgetPaintCard,
@@ -100,12 +106,15 @@ export function BudgetFillTitle({
   const toneColor = toneLabelColor(card.tone, card.active);
   const pctLabel = card.percent == null ? '—' : `${card.percent}%`;
   const paceOpen = Boolean(onPressPercent && card.pace.length > 0);
+  const bucket = budgetToneBucket(card.tone);
+  const pctPaint =
+    paceOpen && bucket != null ? budgetCountPaint(bucket) : null;
   const pct = (
     <Text
       style={[
         styles.pct,
         nested && styles.pctNested,
-        { color: paceOpen ? colors.primary : toneColor },
+        { color: pctPaint?.color ?? toneColor },
       ]}
     >
       {pctLabel}
@@ -127,7 +136,15 @@ export function BudgetFillTitle({
             accessibilityLabel={`${pctLabel} pace for ${card.name}`}
             hitSlop={8}
             onPress={() => onPressPercent?.(card)}
-            style={styles.pctHit}
+            style={[
+              styles.pctHit,
+              pctPaint
+                ? {
+                    borderColor: pctPaint.borderColor,
+                    backgroundColor: pctPaint.backgroundColor,
+                  }
+                : null,
+            ]}
           >
             {pct}
           </AppPressable>
@@ -164,6 +181,11 @@ export function BudgetFillMetrics({
     formatMoneyMinor(minor, currencySymbol, amountFormat).text;
   const fillColor = card.active ? barColor(card.tone) : null;
   const toneColor = toneLabelColor(card.tone, card.active);
+  const netCopy = budgetSpentNetCopy({
+    rawNetMinor: card.rawNetMinor,
+    spentMinor: card.spentMinor,
+    money,
+  });
   const barWidth =
     card.active && card.percent != null
       ? Math.min(100, Math.max(0, card.percent))
@@ -185,6 +207,11 @@ export function BudgetFillMetrics({
           of {money(card.fillAmountMinor)}
         </Text>
       </View>
+      {netCopy ? (
+        <Subtext style={styles.netBrackets} numberOfLines={1}>
+          {netCopy}
+        </Subtext>
+      ) : null}
       <Text
         style={[
           styles.remain,
@@ -256,8 +283,9 @@ const styles = StyleSheet.create({
     paddingVertical: space[2],
     borderRadius: radii.pill,
     borderWidth: 1.5,
-    borderColor: colors.primary,
-    backgroundColor: colors.primarySoft,
+  },
+  netBrackets: {
+    color: colors.textMuted,
   },
   dates: {
     fontSize: fontSize.sm,

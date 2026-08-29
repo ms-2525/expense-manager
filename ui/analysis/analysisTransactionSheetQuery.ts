@@ -4,12 +4,11 @@
  * latest analysis lines after Edit/Back so amount/date/category/delete stick.
  */
 
-import { format } from 'date-fns';
-
 import {
   analysisDateOnly,
   analysisLineCashflowMinor,
   filterAnalysisLinesForCategoryPeriod,
+  filterAnalysisLinesForCashbackRate,
   filterCalendarLinesForSummary,
   lineTouchesAccount,
   sortAnalysisLinesByAmountDesc,
@@ -18,6 +17,7 @@ import {
   type CalendarSummaryKey,
   type InvestmentMatrixView,
 } from '@/domain/analysis';
+import { formatYearMonthLabel, pad2 } from '@/domain/dates';
 import { analysisFlowLabel } from '@/ui/analysis/analysisFlowLabels';
 
 export type AnalysisSheetLineSource = 'scoped' | 'focus-account';
@@ -51,10 +51,22 @@ export type CalendarSummarySheetQuery = SheetChrome & {
   month: number;
 };
 
+export type CashbackRateSheetQuery = SheetChrome & {
+  kind: 'cashback-rate';
+  accountIds: readonly string[];
+  percentBp: number | null;
+  categoryId: string | null;
+  subcategoryId: string | null;
+  payeeId: string | null;
+  startIso: string;
+  endIso: string;
+};
+
 export type AnalysisTransactionSheetQuery =
   | CategoryPeriodSheetQuery
   | CalendarDaySheetQuery
-  | CalendarSummarySheetQuery;
+  | CalendarSummarySheetQuery
+  | CashbackRateSheetQuery;
 
 export type AnalysisTransactionSheetLineCtx = {
   scopedLines: readonly AnalysisLine[];
@@ -110,7 +122,7 @@ export function analysisCalendarSummarySheetSubtitle(
   month: number,
   accountName: string,
 ): string {
-  const monthLabel = format(new Date(year, month - 1, 1), 'MMMM yyyy');
+  const monthLabel = formatYearMonthLabel(`${year}-${pad2(month)}`);
   return `${monthLabel} · ${accountName}`;
 }
 
@@ -162,6 +174,19 @@ export function analysisLinesForSheetQuery(
   if (query.kind === 'calendar-day') {
     return sortAnalysisLinesByAmountDesc(
       filterCalendarDayLines(ctx.calendarLines, query.iso, ctx.accountId),
+    );
+  }
+  if (query.kind === 'cashback-rate') {
+    return sortAnalysisLinesByAmountDesc(
+      filterAnalysisLinesForCashbackRate(ctx.scopedLines, {
+        accountIds: query.accountIds,
+        percentBp: query.percentBp,
+        categoryId: query.categoryId,
+        subcategoryId: query.subcategoryId,
+        payeeId: query.payeeId,
+        startIso: query.startIso,
+        endIso: query.endIso,
+      }),
     );
   }
   return sortAnalysisLinesByAmountDesc(

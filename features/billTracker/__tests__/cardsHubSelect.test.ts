@@ -154,6 +154,49 @@ describe('cardsHubPaintGate', () => {
     expect(gate.showTrackersErrorInline).toBe(false);
   });
 
+  it('keeps credit-card tiles when a later cards refresh fails, with an inline retry', () => {
+    const gate = cardsHubPaintGate({
+      ...ready,
+      cardsError: 'disk',
+    });
+    expect(gate.showCardsError).toBe(false);
+    expect(gate.showCardsErrorInline).toBe(true);
+    expect(gate.showEmpty).toBe(false);
+  });
+
+  it('full-screen cards error only when there are no tiles', () => {
+    const gate = cardsHubPaintGate({
+      ...ready,
+      hasCards: false,
+      hasFilteredItems: false,
+      cardsError: 'disk',
+    });
+    expect(gate.showCardsError).toBe(true);
+    expect(gate.showCardsErrorInline).toBe(false);
+  });
+
+  it('keeps last tracker tiles on Trackers-only when a later tracker refresh fails', () => {
+    const gate = cardsHubPaintGate({
+      ...ready,
+      sourceShowsAccounts: false,
+      hasTrackers: true,
+      trackersError: 'disk',
+    });
+    expect(gate.showTrackersErrorFull).toBe(false);
+    expect(gate.showTrackersErrorInline).toBe(true);
+  });
+
+  it('keeps last tracker tiles on All when cards are gone and trackers fail', () => {
+    const gate = cardsHubPaintGate({
+      ...ready,
+      hasCards: false,
+      hasTrackers: true,
+      trackersError: 'disk',
+    });
+    expect(gate.showTrackersErrorFull).toBe(false);
+    expect(gate.showTrackersErrorInline).toBe(true);
+  });
+
   it('spinners Trackers-only until tracker rows exist', () => {
     expect(
       cardsHubPaintGate({
