@@ -55,9 +55,11 @@ export type CashbackRateSheetQuery = SheetChrome & {
   kind: 'cashback-rate';
   accountIds: readonly string[];
   percentBp: number | null;
+  noRateOnly?: boolean;
   categoryId: string | null;
   subcategoryId: string | null;
   payeeId: string | null;
+  paymentModeId: string | null;
   startIso: string;
   endIso: string;
 };
@@ -181,9 +183,11 @@ export function analysisLinesForSheetQuery(
       filterAnalysisLinesForCashbackRate(ctx.scopedLines, {
         accountIds: query.accountIds,
         percentBp: query.percentBp,
+        noRateOnly: query.noRateOnly,
         categoryId: query.categoryId,
         subcategoryId: query.subcategoryId,
         payeeId: query.payeeId,
+        paymentModeId: query.paymentModeId,
         startIso: query.startIso,
         endIso: query.endIso,
       }),

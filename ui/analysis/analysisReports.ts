@@ -100,7 +100,7 @@ export const ANALYSIS_REPORTS: readonly AnalysisReportDef[] = [
   {
     id: 'cashback',
     icon: '💸',
-    title: 'Cashback',
+    title: 'Cashback amount',
     desc: 'Earn by % · date list · this window',
     showFlow: true,
     showInHubGallery: true,
@@ -172,6 +172,10 @@ export function analysisReportTitle(id: AnalysisReportId): string {
   return BY_ID[id].title;
 }
 
+export function analysisReportDef(id: AnalysisReportId): AnalysisReportDef {
+  return BY_ID[id];
+}
+
 export function analysisReportShowsFlow(id: AnalysisReportId): boolean {
   return BY_ID[id].showFlow;
 }
@@ -225,6 +229,16 @@ export function analysisWindowPeriodCount(
  */
 export function analysisReportShowsPeriodField(id: AnalysisReportId): boolean {
   return id !== 'cashflow';
+}
+
+/**
+ * Full unpaged cashback lists — unmount the body (spinner) instead of
+ * painting hundreds of cards during overlay exit / filter changes.
+ */
+export function analysisReportDefersHeavyBody(
+  id: AnalysisReportId | null | undefined,
+): boolean {
+  return id === 'cashback' || id === 'cashback-rates';
 }
 
 export type AnalysisScopeChromeFlags = {

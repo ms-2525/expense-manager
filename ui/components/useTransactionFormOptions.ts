@@ -33,7 +33,8 @@ import {
 } from '@/ui/components/transactionFormDerived';
 import type { MasterScopeMap } from '@/ui/components/transactionFormPatch';
 import { masterOptionLabel } from '@/ui/components/transactionFormOptionLabels';
-import { colors, moneyFlow } from '@/ui/theme/tokens';
+import { cashbackValueAccent } from '@/ui/presentation';
+import { moneyFlow } from '@/ui/theme/tokens';
 
 export type UseTransactionFormOptionsArgs = {
   values: Pick<
@@ -262,14 +263,7 @@ export function useTransactionFormOptions({
     [cashbackRateOptions, values.cashbackPercent],
   );
 
-  const cashbackAccent = liveCashback
-    ? {
-        text: liveCashback.text,
-        color: liveCashback.positive
-          ? colors.moneyPositive
-          : colors.moneyNegative,
-      }
-    : undefined;
+  const cashbackAccent = cashbackValueAccent(liveCashback);
 
   const flow =
     values.type === 'income'

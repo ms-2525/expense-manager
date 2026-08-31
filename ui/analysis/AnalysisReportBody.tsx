@@ -9,7 +9,10 @@ import type {
   CalendarSummaryKey,
   CashbackReportRateKey,
 } from '@/domain/analysis';
+import { analysisWindowInclusiveSpan } from '@/domain/analysis/periods';
 import type { Account } from '@/storage/local';
+import { CashbackCapAnalysisReportBridge } from '@/features/cashbackCap/ui/CashbackCapAnalysisReportBridge';
+import { useDataMode } from '@/storage/mode/DataModeContext';
 import { AnalysisAccountsReport } from '@/ui/analysis/AnalysisAccountsReport';
 import { AnalysisCalendar } from '@/ui/analysis/AnalysisCalendar';
 import { AnalysisCategoriesReport } from '@/ui/analysis/AnalysisCategoriesReport';
@@ -54,6 +57,8 @@ type Props = {
   onCalendarLandscapePanelDismiss?: () => void;
   cashbackRateFilter?: readonly CashbackReportRateKey[];
   onCashbackRateFilterChange?: (next: CashbackReportRateKey[]) => void;
+  /** Card statement doorway — category/sub “No Cashback Rate” rows. */
+  showNoRateByCategory?: boolean;
 };
 
 export function AnalysisReportBody({
@@ -73,8 +78,10 @@ export function AnalysisReportBody({
   onCalendarLandscapePanelDismiss,
   cashbackRateFilter = [],
   onCashbackRateFilterChange,
+  showNoRateByCategory = false,
 }: Props) {
   const { state, data } = analysis;
+  const { userId } = useDataMode();
   const period0 = data.window.periods[0];
   if (!period0) return null;
 
@@ -172,13 +179,39 @@ export function AnalysisReportBody({
           onLandscapePanelDismiss={onCalendarLandscapePanelDismiss}
         />
       );
-    case 'cashback':
+    case 'cashback': {
+      const span = analysisWindowInclusiveSpan(data.window);
+      if (userId && span) {
+        return (
+          <CashbackCapAnalysisReportBridge
+            userId={userId}
+            report={analysis.cashbackReport}
+            analysisLines={analysis.scopedLines}
+            windowStartIso={span.startIso}
+            windowEndIso={span.endIso}
+            fyStartMonth={data.fyStartMonth}
+            accounts={data.accounts}
+            currencySymbol={data.currencySymbol}
+            amountDisplayFormat={data.amountDisplayFormat}
+            dateDisplayFormat={data.dateDisplayFormat}
+            windowRangeLabel={analysis.windowRangeLabel}
+            accountFilterId={state.accountId}
+            hideArchivedAccounts={analysis.hideArchivedAccounts}
+            flow={state.flow}
+            selectedRates={cashbackRateFilter}
+            onSelectedRatesChange={onCashbackRateFilterChange ?? (() => {})}
+            onPressLine={onOpenTransaction}
+          />
+        );
+      }
       return (
         <AnalysisCashbackReport
           report={analysis.cashbackReport}
           currencySymbol={data.currencySymbol}
           amountDisplayFormat={data.amountDisplayFormat}
           dateDisplayFormat={data.dateDisplayFormat}
+          windowStartIso={span?.startIso ?? ''}
+          windowEndIso={span?.endIso ?? ''}
           windowRangeLabel={analysis.windowRangeLabel}
           accountFilterId={state.accountId}
           selectedRates={cashbackRateFilter}
@@ -186,17 +219,24 @@ export function AnalysisReportBody({
           onPressLine={onOpenTransaction}
         />
       );
-    case 'cashback-rates':
+    }
+    case 'cashback-rates': {
+      const span = analysisWindowInclusiveSpan(data.window);
       return (
         <AnalysisCashbackRatesReport
           report={analysis.cashbackRatesReport}
           categoryMasterScope={data.categoryMasterScope}
           payeeMasterScope={data.payeeMasterScope}
+          dateDisplayFormat={data.dateDisplayFormat}
+          windowStartIso={span?.startIso ?? ''}
+          windowEndIso={span?.endIso ?? ''}
           windowRangeLabel={analysis.windowRangeLabel}
           dimension={cashbackRatesDimension}
+          showNoRateByCategory={showNoRateByCategory}
           onPressCell={onCashbackRatePress}
         />
       );
+    }
     case 'transfers':
       return (
         <AnalysisTransfersReport

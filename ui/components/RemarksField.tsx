@@ -6,8 +6,18 @@
  * content as the user types or when a long value is loaded — no fixed 4-line box.
  *
  * Suggestions: same account + category, same token search as Search, after 1 char.
- * Tick inside the field keeps typed text and closes the list.
- * Blur / pick also closes the list.
+ * Panel is **absolute on the well’s top edge** (`bottom: '100%'`) so it grows
+ * **up** (in-flow above the well hid it under the keyboard). Best match is last
+ * (nearest the field); weaker matches sit further up. Hidden until the user
+ * edits remarks (type/delete); focus alone or a pre-filled edit form does not
+ * open the list. Inner list is RNGH `ScrollView` (exclusive pan) so scrolling
+ * the panel does not move the form — do **not** disable parent KeyboardAwareScroll
+ * (`scrollEnabled={false}` also kills this nested list on Android). Pin the best
+ * match to the well only until the user drags; do not `scrollToEnd` on every
+ * content-size tick. Tick inside the field keeps typed text and closes the list;
+ * its box is the one-line well inner height so showing it cannot grow the field.
+ * Blur / pick also closes the list. Host `TransactionFieldGroup` must use
+ * `remarksFieldGroupStyle` or Android clips the overlay to the group.
  *
  * Tap target: the native multiline input is only the text line, so the well
  * is AppPressable + FORM_ACTION_PRESS_PROPS and focuses the input. Do not
@@ -15,7 +25,15 @@
  */
 
 import { Ionicons } from '@expo/vector-icons';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentRef,
+} from 'react';
 import {
   StyleSheet,
   Text,
@@ -27,8 +45,12 @@ import {
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
+import { ScrollView as SuggestionScrollView } from 'react-native-gesture-handler';
 
-import { filterNoteSuggestions } from '@/domain/transactions';
+import {
+  filterNoteSuggestions,
+  noteSuggestionsForAboveInputPanel,
+} from '@/domain/transactions';
 import {
   AppPressable,
   FORM_ACTION_PRESS_PROPS,
@@ -38,7 +60,6 @@ import {
   fieldStyles,
   fieldValueTypography,
 } from '@/ui/components/fieldStyles';
-import { useFocusBelowInputScrollExtra } from '@/ui/components/KeyboardAwareScroll';
 import { useRemarkSuggestions } from '@/ui/hooks/useRemarkSuggestions';
 import { colors, fonts, fontSize, iconSize, radii, space } from '@/ui/theme/tokens';
 
@@ -48,6 +69,13 @@ const LINE_HEIGHT = 22;
 const MIN_CONTENT_HEIGHT = LINE_HEIGHT;
 /** Default grow cap so the form cannot be pushed endlessly. */
 const DEFAULT_MAX_LINES = 8;
+/** ~3.5 two-line rows visible in the panel above the input; scroll for the rest. */
+const SUGGESTION_PANEL_MAX_HEIGHT = 240;
+/**
+ * Default well inner slot (`fieldStyles.shell` minHeight − Remarks padding).
+ * Tick must stay inside this so it cannot grow the one-line field.
+ */
+const ONE_LINE_INNER_HEIGHT = space[52] - 2 * space[12];
 
 export type RemarksFieldProps = {
   label?: string;
@@ -92,35 +120,46 @@ export function RemarksField({
     suggestionsEnabled,
   );
 
-  const [listHidden, setListHidden] = useState(false);
+  const [remarksEdited, setRemarksEdited] = useState(false);
+  const [listDismissed, setListDismissed] = useState(false);
   const [contentHeight, setContentHeight] = useState(MIN_CONTENT_HEIGHT);
-  const [focused, setFocused] = useState(false);
-  const [dropdownHeight, setDropdownHeight] = useState(0);
   const blurCloseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inputRef = useRef<TextInput>(null);
-  const setFocusBelowInputExtra = useFocusBelowInputScrollExtra();
+  const suggestionListRef =
+    useRef<ComponentRef<typeof SuggestionScrollView>>(null);
+  /** Once the user drags this open list, stop snapping to the best-match end. */
+  const userMovedListRef = useRef(false);
 
-  const suggestions = suggestionsEnabled
-    ? filterNoteSuggestions(value, pastNotes, 1)
-    : [];
-  const showList = suggestions.length > 0 && !listHidden;
+  const suggestions = useMemo(
+    () =>
+      suggestionsEnabled ? filterNoteSuggestions(value, pastNotes) : [],
+    [suggestionsEnabled, value, pastNotes],
+  );
+  const panelSuggestions = useMemo(
+    () => noteSuggestionsForAboveInputPanel(suggestions),
+    [suggestions],
+  );
+  const suggestionKey = panelSuggestions.join('\u0001');
+  const showList =
+    panelSuggestions.length > 0 && remarksEdited && !listDismissed;
   const atMax = contentHeight >= maxContentHeight - 0.5;
 
-  // Keep suggestion list above the soft keyboard (KeyboardAwareScroll offset).
-  useEffect(() => {
-    const extra =
-      focused && showList && dropdownHeight > 0
-        ? dropdownHeight + space[6]
-        : 0;
-    setFocusBelowInputExtra(extra);
-  }, [dropdownHeight, focused, setFocusBelowInputExtra, showList]);
+  const pinBestMatchToField = useCallback(() => {
+    if (userMovedListRef.current) return;
+    suggestionListRef.current?.scrollToEnd({ animated: false });
+  }, []);
 
-  useEffect(
-    () => () => {
-      setFocusBelowInputExtra(0);
-    },
-    [setFocusBelowInputExtra],
-  );
+  // Best match is last (nearest the field). Pin after layout/content size so a
+  // tall list does not show weaker rows against the well (scrollY starts at 0).
+  // Re-pin only when the actual notes change — not on every parent re-render.
+  useLayoutEffect(() => {
+    if (!showList) {
+      userMovedListRef.current = false;
+      return;
+    }
+    userMovedListRef.current = false;
+    pinBestMatchToField();
+  }, [pinBestMatchToField, showList, suggestionKey]);
 
   // Empty value collapses back to one line.
   useEffect(() => {
@@ -157,29 +196,27 @@ export function RemarksField({
 
   function hideList() {
     clearBlurTimer();
-    setListHidden(true);
+    setListDismissed(true);
   }
 
   function handleChange(next: string) {
     clearBlurTimer();
-    setListHidden(false);
+    setRemarksEdited(true);
+    setListDismissed(false);
     onChangeText(next);
   }
 
   function handleBlur() {
     clearBlurTimer();
-    setFocused(false);
-    setDropdownHeight(0);
     blurCloseTimer.current = setTimeout(() => {
-      setListHidden(true);
+      setRemarksEdited(false);
+      setListDismissed(false);
       blurCloseTimer.current = null;
     }, 180);
   }
 
   function handleFocus() {
     clearBlurTimer();
-    setFocused(true);
-    if (suggestions.length > 0) setListHidden(false);
   }
 
   function focusInput() {
@@ -196,10 +233,20 @@ export function RemarksField({
     onChangeText(note);
   }
 
+  function handleSuggestionDrag() {
+    userMovedListRef.current = true;
+  }
+
   return (
-    <View style={[fieldStyles.wrap, containerStyle]}>
+    <View
+      style={[
+        fieldStyles.wrap,
+        showList ? styles.wrapRaised : null,
+        containerStyle,
+      ]}
+    >
       <FieldLabel label={label} />
-      <View style={styles.fieldStack}>
+      <View style={styles.fieldStack} collapsable={false}>
         <AppPressable
           accessible={false}
           {...FORM_ACTION_PRESS_PROPS}
@@ -248,6 +295,7 @@ export function RemarksField({
             <AppPressable
               accessibilityRole="button"
               accessibilityLabel="Keep typed notes and hide suggestions"
+              hitSlop={8}
               onPressIn={clearBlurTimer}
               onPress={acceptTyped}
               style={styles.tickBtn}
@@ -261,28 +309,36 @@ export function RemarksField({
           ) : null}
         </AppPressable>
         {showList ? (
-          <View
-            style={styles.dropdown}
-            onLayout={(e) => {
-              const h = e.nativeEvent.layout.height;
-              setDropdownHeight((prev) => (prev === h ? prev : h));
-            }}
+          <SuggestionScrollView
+            ref={suggestionListRef}
+            testID="remarks-suggestions"
+            style={styles.dropdownScroll}
+            keyboardShouldPersistTaps="handled"
+            nestedScrollEnabled
+            bounces={false}
+            overScrollMode="never"
+            showsVerticalScrollIndicator
+            onScrollBeginDrag={handleSuggestionDrag}
+            onContentSizeChange={pinBestMatchToField}
           >
-            {suggestions.map((s) => (
+            {panelSuggestions.map((s, index) => (
               <AppPressable
                 key={s}
                 accessibilityRole="button"
                 accessibilityLabel={`Use note: ${s}`}
                 onPressIn={clearBlurTimer}
                 onPress={() => pick(s)}
-                style={styles.row}
+                style={[
+                  styles.row,
+                  index === 0 ? styles.rowFirst : null,
+                ]}
               >
                 <Text style={styles.rowText} numberOfLines={2}>
                   {s}
                 </Text>
               </AppPressable>
             ))}
-          </View>
+          </SuggestionScrollView>
         ) : null}
       </View>
     </View>
@@ -290,9 +346,14 @@ export function RemarksField({
 }
 
 const styles = StyleSheet.create({
+  /** Group zIndex lives on `remarksFieldGroupStyle`; this only unclips the wrap. */
+  wrapRaised: {
+    overflow: 'visible',
+  },
   fieldStack: {
     position: 'relative',
     zIndex: 2,
+    overflow: 'visible',
   },
   /**
    * Same one-line floor as other form shells (minHeight 52 from fieldStyles.shell).
@@ -332,22 +393,38 @@ const styles = StyleSheet.create({
   },
   tickBtn: {
     marginLeft: space[8],
-    marginTop: 0,
-    padding: space[2],
+    height: ONE_LINE_INNER_HEIGHT,
+    justifyContent: 'center',
+    alignItems: 'center',
+    flexShrink: 0,
+    overflow: 'hidden',
   },
-  dropdown: {
-    marginTop: space[6],
+  /**
+   * Bottom of the panel sits on the top of the value well; height follows
+   * rows (up to max) so extra matches grow **up**, not down over the field.
+   */
+  dropdownScroll: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: '100%',
+    maxHeight: SUGGESTION_PANEL_MAX_HEIGHT,
+    marginBottom: space[6],
+    zIndex: 10,
+    elevation: 12,
     borderRadius: radii.md,
     backgroundColor: colors.surfaceHighlight,
     borderWidth: 1,
     borderColor: colors.fieldBorder,
-    overflow: 'hidden',
   },
   row: {
     paddingVertical: space[12],
     paddingHorizontal: space[14],
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.strokeStrong,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.strokeStrong,
+  },
+  rowFirst: {
+    borderTopWidth: 0,
   },
   rowText: {
     fontFamily: fonts.semibold,

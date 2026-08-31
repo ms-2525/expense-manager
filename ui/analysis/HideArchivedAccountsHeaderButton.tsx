@@ -7,6 +7,7 @@ import { useNavigation } from 'expo-router';
 import { useLayoutEffect } from 'react';
 import { View } from 'react-native';
 
+import { CASHBACK_APPLY_ICON } from '@/ui/analysis/cashbackPageIcons';
 import { hideArchivedAccountsHeaderChrome } from '@/ui/analysis/hideArchivedAccountsHeader';
 import {
   HeaderIconButton,
@@ -39,7 +40,7 @@ type StackHeaderApi = {
 };
 
 type StackHeaderOptions = {
-  /** Cashback rates report — gift ring left of Hide archived. */
+  /** Cashback / Cashback rates — price-tag ring left of Hide archived. */
   onApplyCashback?: () => void;
 };
 
@@ -59,7 +60,7 @@ export function useHideArchivedAccountsStackHeader(
         <View style={stackHeaderActionsStyle.row}>
           {onApplyCashback ? (
             <HeaderIconButton
-              icon="gift-outline"
+              icon={CASHBACK_APPLY_ICON}
               accessibilityLabel="Apply cashback %"
               onPress={onApplyCashback}
             />

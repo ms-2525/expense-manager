@@ -11,7 +11,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { AppPressable } from '@/ui/components/AppPressable';
 import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
 import { selectSheetStyles } from '@/ui/components/selectSheetStyles';
-import { iconSize, radii, space } from '@/ui/theme/tokens';
+import { iconSize, radii, space, fontSize, colors } from '@/ui/theme/tokens';
 
 export type ActionOptionIcon = {
   name: ComponentProps<typeof Ionicons>['name'];
@@ -20,10 +20,17 @@ export type ActionOptionIcon = {
   borderColor?: string;
 };
 
+/** Analysis hub gallery emoji — same glyph + soft well as `AnalysisReportGallery`. */
+export type ActionOptionGalleryIcon = {
+  emoji: string;
+  backgroundColor?: string;
+};
+
 export type ActionOption<K extends string = string> = {
   key: K;
   label: string;
   icon?: ActionOptionIcon;
+  galleryIcon?: ActionOptionGalleryIcon;
 };
 
 export function ActionOptionSheet<K extends string>({
@@ -58,7 +65,21 @@ export function ActionOptionSheet<K extends string>({
           style={selectSheetStyles.sheetRow}
         >
           <View style={styles.rowStart}>
-            {opt.icon ? (
+            {opt.galleryIcon ? (
+              <View
+                style={[
+                  styles.galleryIconWell,
+                  opt.galleryIcon.backgroundColor != null && {
+                    backgroundColor: opt.galleryIcon.backgroundColor,
+                  },
+                ]}
+                pointerEvents="none"
+              >
+                <Text style={styles.galleryIconEmoji}>
+                  {opt.galleryIcon.emoji}
+                </Text>
+              </View>
+            ) : opt.icon ? (
               <View
                 style={[
                   styles.iconWell,
@@ -104,5 +125,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
+  },
+  /** Analysis hub gallery well — match `AnalysisReportGallery`. */
+  galleryIconWell: {
+    width: 40,
+    height: 40,
+    borderRadius: radii.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  galleryIconEmoji: {
+    fontSize: fontSize['2xl'],
+    color: colors.textPrimary,
   },
 });

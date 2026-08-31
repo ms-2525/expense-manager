@@ -18,6 +18,9 @@ import {
 /** Synthetic id for “No payee” (not a master id). */
 export const ANALYSIS_NONE_PAYEE_ID = '__none__';
 
+/** Synthetic id for “No payment mode” (not a master id). */
+export const ANALYSIS_NONE_PAYMENT_MODE_ID = '__no_payment_mode__';
+
 export type CashbackRatesAccountCol = {
   id: string;
   name: string;
@@ -34,6 +37,18 @@ export type CashbackRatesCell = {
   rates: CashbackRateUsage[];
   /** Non-transfer window txns on this account in the row’s bucket (incl. 0%). */
   totalTxnCount: number;
+  /** Blank-rate txns (card statement doorway). Omitted when 0. */
+  noRateTxnCount?: number;
+};
+
+/** Card statement → Cashback rates matrix label for blank % spends. */
+export const CASHBACK_RATES_NO_RATE_LABEL = 'No Cashback Rate';
+
+export type BuildCashbackRatesReportOptions = {
+  /** Card statement doorway — per category/sub “No Cashback Rate” counts. */
+  includeNoRateByCategory?: boolean;
+  /** With includeNoRateByCategory, always show this account column. */
+  pinnedAccountId?: string | null;
 };
 
 export type CashbackRatesColumn = {
@@ -57,11 +72,18 @@ export type CashbackRatesCategoryRow = {
   subRows: CashbackRatesSubRow[];
 };
 
+export type CashbackRatesModeRow = {
+  paymentModeId: string;
+  paymentModeName: string;
+  cells: CashbackRatesCell[];
+};
+
 export type CashbackRatesPayeeRow = {
   payeeId: string;
   payeeName: string;
   payeeIcon: string | null;
   cells: CashbackRatesCell[];
+  modeRows: CashbackRatesModeRow[];
 };
 
 export type CashbackRatesReport = {
@@ -72,13 +94,16 @@ export type CashbackRatesReport = {
 
 export type CashbackRateLineFilter = {
   accountIds: readonly string[];
-  /** Exact % tap. `null` = row tap (cashback and 0% spends). */
+  /** Exact % tap. `null` = row tap (cashback and explicit 0%; not blank). */
   percentBp: number | null;
+  /** Blank % only — not explicit 0%. */
+  noRateOnly?: boolean;
   startIso: string;
   endIso: string;
   categoryId?: string | null;
   subcategoryId?: string | null;
   payeeId?: string | null;
+  paymentModeId?: string | null;
 };
 
 type RateMap = Map<number, number>;
@@ -109,12 +134,17 @@ function cellsFromAccountMaps(
   columns: readonly CashbackRatesColumn[],
   byAccount: Map<string, RateMap>,
   totalsByAccount: CountMap,
+  noRateByAccount?: CountMap,
 ): CashbackRatesCell[] {
-  return columns.map((col) => ({
-    accountId: col.accountId,
-    rates: usagesFrom(byAccount.get(col.accountId) ?? emptyRateMap()),
-    totalTxnCount: totalsByAccount.get(col.accountId) ?? 0,
-  }));
+  return columns.map((col) => {
+    const noRateTxnCount = noRateByAccount?.get(col.accountId) ?? 0;
+    return {
+      accountId: col.accountId,
+      rates: usagesFrom(byAccount.get(col.accountId) ?? emptyRateMap()),
+      totalTxnCount: totalsByAccount.get(col.accountId) ?? 0,
+      ...(noRateTxnCount > 0 ? { noRateTxnCount } : {}),
+    };
+  });
 }
 
 function cashbackCountInCell(cell: CashbackRatesCell): number {
@@ -164,10 +194,14 @@ export function buildCashbackRatesReport(
   lines: readonly AnalysisLine[],
   window: AnalysisWindow,
   accounts: readonly CashbackRatesAccountCol[],
+  options?: BuildCashbackRatesReportOptions,
 ): CashbackRatesReport {
+  const includeNoRate = options?.includeNoRateByCategory === true;
+  const pinnedAccountId = options?.pinnedAccountId?.trim() || null;
+
   const qualified = qualifyingLines(lines, window);
   const usedIds = new Set(qualified.map((l) => l.accountId as string));
-  const columns: CashbackRatesColumn[] = accounts
+  let columns: CashbackRatesColumn[] = accounts
     .filter((a) => usedIds.has(a.id))
     .map((a) => ({
       accountId: a.id,
@@ -175,23 +209,41 @@ export function buildCashbackRatesReport(
       accountIcon: a.icon,
     }));
 
+  if (
+    includeNoRate &&
+    pinnedAccountId != null &&
+    !columns.some((c) => c.accountId === pinnedAccountId)
+  ) {
+    const pinned = accounts.find((a) => a.id === pinnedAccountId);
+    if (pinned) {
+      columns = [
+        ...columns,
+        {
+          accountId: pinned.id,
+          accountName: pinned.name,
+          accountIcon: pinned.icon,
+        },
+      ];
+    }
+  }
+
   type SubAcc = Map<string, RateMap>;
+  type SubBucket = {
+    subcategoryId: string;
+    subcategoryName: string;
+    subcategoryIcon: string | null;
+    byAccount: SubAcc;
+    totalsByAccount: CountMap;
+    noRateByAccount: CountMap;
+  };
   type CatBucket = {
     categoryId: string;
     categoryName: string;
     categoryIcon: string | null;
     byAccount: Map<string, RateMap>;
     totalsByAccount: CountMap;
-    subs: Map<
-      string,
-      {
-        subcategoryId: string;
-        subcategoryName: string;
-        subcategoryIcon: string | null;
-        byAccount: SubAcc;
-        totalsByAccount: CountMap;
-      }
-    >;
+    noRateByAccount: CountMap;
+    subs: Map<string, SubBucket>;
   };
   type PayeeBucket = {
     payeeId: string;
@@ -199,6 +251,15 @@ export function buildCashbackRatesReport(
     payeeIcon: string | null;
     byAccount: Map<string, RateMap>;
     totalsByAccount: CountMap;
+    modes: Map<
+      string,
+      {
+        paymentModeId: string;
+        paymentModeName: string;
+        byAccount: SubAcc;
+        totalsByAccount: CountMap;
+      }
+    >;
   };
 
   const cats = new Map<string, CatBucket>();
@@ -213,10 +274,7 @@ export function buildCashbackRatesReport(
     return map;
   };
 
-  for (const line of qualified) {
-    const percentBp = line.cashbackPercentBp;
-    if (percentBp == null) continue;
-    const accountId = line.accountId as string;
+  const ensureCategory = (line: AnalysisLine): CatBucket => {
     const catId = line.categoryId ?? '__others__';
     const catName = line.categoryName ?? 'Others';
     let cat = cats.get(catId);
@@ -227,14 +285,17 @@ export function buildCashbackRatesReport(
         categoryIcon: line.categoryIcon,
         byAccount: new Map(),
         totalsByAccount: new Map(),
+        noRateByAccount: new Map(),
         subs: new Map(),
       };
       cats.set(catId, cat);
     } else if (!cat.categoryIcon && line.categoryIcon) {
       cat.categoryIcon = line.categoryIcon;
     }
-    addRate(accountRates(cat.byAccount, accountId), percentBp);
+    return cat;
+  };
 
+  const ensureSub = (cat: CatBucket, line: AnalysisLine): SubBucket => {
     const subId = line.subcategoryId ?? ANALYSIS_NONE_SUBCATEGORY_ID;
     const subName = line.subcategoryId
       ? (line.subcategoryName ?? '')
@@ -247,11 +308,23 @@ export function buildCashbackRatesReport(
         subcategoryIcon: line.subcategoryId ? line.subcategoryIcon : null,
         byAccount: new Map(),
         totalsByAccount: new Map(),
+        noRateByAccount: new Map(),
       };
       cat.subs.set(subId, sub);
     } else if (line.subcategoryId && !sub.subcategoryIcon && line.subcategoryIcon) {
       sub.subcategoryIcon = line.subcategoryIcon;
     }
+    return sub;
+  };
+
+  for (const line of qualified) {
+    const percentBp = line.cashbackPercentBp;
+    if (percentBp == null) continue;
+    const accountId = line.accountId as string;
+    const cat = ensureCategory(line);
+    addRate(accountRates(cat.byAccount, accountId), percentBp);
+
+    const sub = ensureSub(cat, line);
     addRate(accountRates(sub.byAccount, accountId), percentBp);
 
     const payeeId = line.payeeId ?? ANALYSIS_NONE_PAYEE_ID;
@@ -266,13 +339,49 @@ export function buildCashbackRatesReport(
         payeeIcon: null,
         byAccount: new Map(),
         totalsByAccount: new Map(),
+        modes: new Map(),
       };
       payees.set(payeeId, payee);
     }
     addRate(accountRates(payee.byAccount, accountId), percentBp);
+
+    const modeId = line.paymentModeId ?? ANALYSIS_NONE_PAYMENT_MODE_ID;
+    const modeName = line.paymentModeId
+      ? (line.paymentModeName ?? '')
+      : ANALYSIS_NONE_LABELS.paymentMode;
+    let mode = payee.modes.get(modeId);
+    if (!mode) {
+      mode = {
+        paymentModeId: modeId,
+        paymentModeName: modeName,
+        byAccount: new Map(),
+        totalsByAccount: new Map(),
+      };
+      payee.modes.set(modeId, mode);
+    }
+    addRate(accountRates(mode.byAccount, accountId), percentBp);
   }
 
   const columnIds = new Set(columns.map((c) => c.accountId));
+  if (includeNoRate) {
+    const seenNoRate = new Set<string>();
+    for (const line of linesInAnalysisWindow(lines, window)) {
+      if (line.type === 'transfer') continue;
+      if (line.cashbackPercentBp !== null) continue;
+      const accountId = line.accountId;
+      if (accountId == null || accountId === '') continue;
+      if (pinnedAccountId != null && accountId !== pinnedAccountId) continue;
+      if (pinnedAccountId == null && !columnIds.has(accountId)) continue;
+      if (seenNoRate.has(line.transactionId)) continue;
+      seenNoRate.add(line.transactionId);
+
+      const cat = ensureCategory(line);
+      addCount(cat.noRateByAccount, accountId);
+      const sub = ensureSub(cat, line);
+      addCount(sub.noRateByAccount, accountId);
+    }
+  }
+
   const seenTotal = new Set<string>();
   for (const line of linesInAnalysisWindow(lines, window)) {
     if (line.type === 'transfer') continue;
@@ -292,7 +401,13 @@ export function buildCashbackRatesReport(
       if (sub) addCount(sub.totalsByAccount, accountId);
     }
     const payee = payees.get(line.payeeId ?? ANALYSIS_NONE_PAYEE_ID);
-    if (payee) addCount(payee.totalsByAccount, accountId);
+    if (payee) {
+      addCount(payee.totalsByAccount, accountId);
+      const mode = payee.modes.get(
+        line.paymentModeId ?? ANALYSIS_NONE_PAYMENT_MODE_ID,
+      );
+      if (mode) addCount(mode.totalsByAccount, accountId);
+    }
   }
 
   const categoryRows: CashbackRatesCategoryRow[] = [...cats.values()]
@@ -306,6 +421,7 @@ export function buildCashbackRatesReport(
             columns,
             sub.byAccount,
             sub.totalsByAccount,
+            includeNoRate ? sub.noRateByAccount : undefined,
           ),
         }))
         .sort((a, b) => {
@@ -318,19 +434,43 @@ export function buildCashbackRatesReport(
         categoryId: cat.categoryId,
         categoryName: cat.categoryName,
         categoryIcon: cat.categoryIcon,
-        cells: cellsFromAccountMaps(columns, cat.byAccount, cat.totalsByAccount),
+        cells: cellsFromAccountMaps(
+          columns,
+          cat.byAccount,
+          cat.totalsByAccount,
+          includeNoRate ? cat.noRateByAccount : undefined,
+        ),
         subRows,
       };
     })
     .sort((a, b) => nameSort(a.categoryName, b.categoryName));
 
   const payeeRows: CashbackRatesPayeeRow[] = [...payees.values()]
-    .map((p) => ({
-      payeeId: p.payeeId,
-      payeeName: p.payeeName,
-      payeeIcon: p.payeeIcon,
-      cells: cellsFromAccountMaps(columns, p.byAccount, p.totalsByAccount),
-    }))
+    .map((p) => {
+      const modeRows: CashbackRatesModeRow[] = [...p.modes.values()]
+        .map((mode) => ({
+          paymentModeId: mode.paymentModeId,
+          paymentModeName: mode.paymentModeName,
+          cells: cellsFromAccountMaps(
+            columns,
+            mode.byAccount,
+            mode.totalsByAccount,
+          ),
+        }))
+        .sort((a, b) => {
+          const aNone = a.paymentModeId === ANALYSIS_NONE_PAYMENT_MODE_ID;
+          const bNone = b.paymentModeId === ANALYSIS_NONE_PAYMENT_MODE_ID;
+          if (aNone !== bNone) return aNone ? 1 : -1;
+          return nameSort(a.paymentModeName, b.paymentModeName);
+        });
+      return {
+        payeeId: p.payeeId,
+        payeeName: p.payeeName,
+        payeeIcon: p.payeeIcon,
+        cells: cellsFromAccountMaps(columns, p.byAccount, p.totalsByAccount),
+        modeRows,
+      };
+    })
     .sort((a, b) => {
       const aNone = a.payeeId === ANALYSIS_NONE_PAYEE_ID;
       const bNone = b.payeeId === ANALYSIS_NONE_PAYEE_ID;
@@ -342,7 +482,9 @@ export function buildCashbackRatesReport(
 }
 
 function rowHasRates(cells: readonly CashbackRatesCell[]): boolean {
-  return cells.some((c) => c.rates.length > 0);
+  return cells.some(
+    (c) => c.rates.length > 0 || (c.noRateTxnCount ?? 0) > 0,
+  );
 }
 
 /**
@@ -368,7 +510,13 @@ export function cashbackRatesReportForAccount(
     .filter((row) => rowHasRates(row.cells));
 
   const payeeRows = report.payeeRows
-    .map((row) => ({ ...row, cells: sliceCells(row.cells) }))
+    .map((row) => {
+      const cells = sliceCells(row.cells);
+      const modeRows = row.modeRows
+        .map((mode) => ({ ...mode, cells: sliceCells(mode.cells) }))
+        .filter((mode) => rowHasRates(mode.cells));
+      return { ...row, cells, modeRows };
+    })
     .filter((row) => rowHasRates(row.cells));
 
   return { columns, categoryRows, payeeRows };
@@ -390,10 +538,12 @@ export function filterAnalysisLinesForCashbackRate(
   const out: AnalysisLine[] = [];
   for (const line of lines) {
     if (line.type === 'transfer') continue;
-    if (
-      filter.percentBp != null &&
-      line.cashbackPercentBp !== filter.percentBp
-    ) {
+    if (filter.noRateOnly) {
+      if (line.cashbackPercentBp !== null) continue;
+    } else if (filter.percentBp != null) {
+      if (line.cashbackPercentBp !== filter.percentBp) continue;
+    } else if (line.cashbackPercentBp == null) {
+      // Row tap = cashback + explicit 0%, never blank %.
       continue;
     }
     const accountId = line.accountId;
@@ -418,6 +568,13 @@ export function filterAnalysisLinesForCashbackRate(
       if (filter.subcategoryId === ANALYSIS_NONE_SUBCATEGORY_ID) {
         if (line.subcategoryId != null && line.subcategoryId !== '') continue;
       } else if (line.subcategoryId !== filter.subcategoryId) {
+        continue;
+      }
+    }
+    if (filter.paymentModeId != null && filter.paymentModeId !== '') {
+      if (filter.paymentModeId === ANALYSIS_NONE_PAYMENT_MODE_ID) {
+        if (line.paymentModeId != null && line.paymentModeId !== '') continue;
+      } else if (line.paymentModeId !== filter.paymentModeId) {
         continue;
       }
     }

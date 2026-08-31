@@ -7,12 +7,18 @@
 import {
   type AccessibilityState,
   type StyleProp,
+  StyleSheet,
   Text,
+  View,
   type ViewStyle,
 } from 'react-native';
 
-import { AppPressable } from '@/ui/components/AppPressable';
+import {
+  AppPressable,
+  FORM_ACTION_PRESS_PROPS,
+} from '@/ui/components/AppPressable';
 import { dashedButtonChrome } from '@/ui/components/dashedButtonChrome';
+import { radii } from '@/ui/theme/tokens';
 
 type DashedFieldButtonProps = {
   label: string;
@@ -31,13 +37,23 @@ export function DashedFieldButton({
 }: DashedFieldButtonProps) {
   return (
     <AppPressable
+      {...FORM_ACTION_PRESS_PROPS}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={accessibilityState}
       onPress={onPress}
-      style={[dashedButtonChrome.field, style]}
+      style={[styles.pressable, style]}
     >
-      <Text style={dashedButtonChrome.label}>{label}</Text>
+      <View style={dashedButtonChrome.field} collapsable={false} pointerEvents="none">
+        <Text style={dashedButtonChrome.label}>{label}</Text>
+      </View>
     </AppPressable>
   );
 }
+
+const styles = StyleSheet.create({
+  pressable: {
+    overflow: 'hidden',
+    borderRadius: radii.md,
+  },
+});

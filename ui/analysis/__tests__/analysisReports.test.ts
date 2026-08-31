@@ -7,6 +7,7 @@ import {
   analysisReportShowsFlow,
   analysisReportShowsPeriodCount,
   analysisReportShowsPeriodField,
+  analysisReportDefersHeavyBody,
   analysisReportTitle,
   analysisScopeChromeFlags,
   analysisWindowPeriodCount,
@@ -46,7 +47,7 @@ describe('analysisReports catalog', () => {
     expect(analysisReportTitle('categories')).toBe('Categories');
     expect(analysisReportTitle('breakdown')).toBe('Payees · modes · tags');
     expect(analysisReportTitle('modes')).toBe('Payment modes');
-    expect(analysisReportTitle('cashback')).toBe('Cashback');
+    expect(analysisReportTitle('cashback')).toBe('Cashback amount');
     expect(analysisReportTitle('cashback-rates')).toBe('Cashback rates');
   });
 
@@ -102,6 +103,13 @@ describe('analysisReports catalog', () => {
     expect(analysisReportShowsPeriodField('categories')).toBe(true);
     expect(analysisReportShowsPeriodField('top')).toBe(true);
     expect(analysisReportShowsPeriodField('investments')).toBe(true);
+  });
+
+  it('defers the unpaged cashback lists instead of painting during overlay exit', () => {
+    expect(analysisReportDefersHeavyBody('cashback')).toBe(true);
+    expect(analysisReportDefersHeavyBody('cashback-rates')).toBe(true);
+    expect(analysisReportDefersHeavyBody('categories')).toBe(false);
+    expect(analysisReportDefersHeavyBody(null)).toBe(false);
   });
 
   it('derives scope chrome flags per surface', () => {

@@ -29,7 +29,9 @@ type Props = {
 };
 
 /** Soft accent wells so the gallery is easier to scan. */
-const GALLERY_ACCENT: Partial<Record<AnalysisReportId, string>> = {
+export const ANALYSIS_REPORT_GALLERY_ACCENT: Partial<
+  Record<AnalysisReportId, string>
+> = {
   categories: colors.primarySoft,
   cashflow: colors.primarySoft,
   tags: colors.accentPurpleSoft,
@@ -59,7 +61,7 @@ export function AnalysisReportGallery({ openReport }: Props) {
                 <View
                   style={[
                     styles.iconWell,
-                    { backgroundColor: GALLERY_ACCENT[r.id] ?? colors.primarySoft },
+                    { backgroundColor: ANALYSIS_REPORT_GALLERY_ACCENT[r.id] ?? colors.primarySoft },
                   ]}
                 >
                   <Text style={styles.icon}>{r.icon}</Text>

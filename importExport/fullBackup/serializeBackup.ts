@@ -6,6 +6,7 @@ import type { AppDatabase } from '@/storage/local';
 import { SCHEMA_VERSION } from '@/storage/local';
 
 import { computeCountsFromTables } from './summary';
+import { selectSqlForBackupTable } from './tableColumns';
 import { BACKUP_TABLE_KEYS, type BackupTableRows, type FullBackupCounts, type FullBackupFileV1 } from './types';
 
 async function loadTable(
@@ -13,17 +14,8 @@ async function loadTable(
   table: string,
   userId: string,
 ): Promise<Record<string, unknown>[]> {
-  if (table === 'user_profile') {
-    const rows = await db.getAllAsync<Record<string, unknown>>(
-      `SELECT * FROM user_profile WHERE id = ?`,
-      userId,
-    );
-    return rows;
-  }
-  return db.getAllAsync<Record<string, unknown>>(
-    `SELECT * FROM ${table} WHERE user_id = ?`,
-    userId,
-  );
+  const sql = selectSqlForBackupTable(table as (typeof BACKUP_TABLE_KEYS)[number]);
+  return db.getAllAsync<Record<string, unknown>>(sql, userId);
 }
 
 export async function loadBackupTables(

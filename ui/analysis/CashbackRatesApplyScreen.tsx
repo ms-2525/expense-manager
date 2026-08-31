@@ -1,5 +1,5 @@
 /**
- * Search-style bulk apply cashback %, opened from Cashback rates (gift ring).
+ * Search-style bulk apply cashback %, opened from the price-tag ring.
  * Chrome: Search well / funnel / chips / day list. Extra: ticks, that
  * account’s % chips, Apply + WarningDialog.
  */
@@ -69,6 +69,7 @@ import {
 } from '@/storage/local';
 import { getUserProfile } from '@/storage/local/profile';
 import { useDataMode } from '@/storage/mode/DataModeContext';
+import { CASHBACK_APPLY_ICON } from '@/ui/analysis/cashbackPageIcons';
 import {
   parseCashbackRatesApplyParams,
 } from '@/ui/analysis/cashbackRatesApplyHref';
@@ -83,6 +84,8 @@ import { headerIconBadgeText } from '@/ui/components/headerIconBadge';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
+import { MotionView } from '@/ui/motion';
+import { SheetEnterShell } from '@/ui/navigation/SheetEnterShell';
 import { buildDaySections } from '@/ui/components/ledgerDaySections';
 import {
   LedgerDaySectionList,
@@ -532,11 +535,15 @@ export function CashbackRatesApplyScreen() {
     }
   }
 
+  if (!enterReady) {
+    return <SheetEnterShell />;
+  }
+
   if (!params.startIso || !params.endIso) {
     return (
       <Screen edges={['top', 'left', 'right', 'bottom']}>
         <EmptyState
-          icon="gift-outline"
+          icon={CASHBACK_APPLY_ICON}
           title="Apply cashback %"
           body="Open this page from Cashback rates."
         />
@@ -641,9 +648,7 @@ export function CashbackRatesApplyScreen() {
         />
       ) : null}
 
-      {!enterReady ? (
-        <View style={styles.centered} />
-      ) : loading ? (
+      {loading ? (
         <View style={styles.centered}>
           <LoadingSpinner />
         </View>
@@ -656,6 +661,7 @@ export function CashbackRatesApplyScreen() {
           />
         </View>
       ) : (
+        <MotionView>
         <View style={styles.resultsWrap}>
           <LedgerDaySectionList
             sections={sections}
@@ -668,7 +674,7 @@ export function CashbackRatesApplyScreen() {
             ListEmptyComponent={
               <LedgerDaySectionListEmpty>
                 <EmptyState
-                  icon="gift-outline"
+                  icon={CASHBACK_APPLY_ICON}
                   title={hasQueryOrFilters ? 'No matches' : 'Apply cashback %'}
                   body={
                     hasQueryOrFilters
@@ -735,6 +741,7 @@ export function CashbackRatesApplyScreen() {
             }}
           />
         </View>
+        </MotionView>
       )}
 
       <View style={styles.dock}>

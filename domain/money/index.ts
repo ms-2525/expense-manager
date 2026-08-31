@@ -101,6 +101,7 @@ export {
   formatBpAsPercent,
   formatPercentLabel,
   formatSignedCashback,
+  formSignedCashbackMinor,
   ledgerSignedCashbackMinor,
   parseOptionalPercentToBp,
   parsePercentToBp,

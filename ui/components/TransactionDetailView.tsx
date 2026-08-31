@@ -18,8 +18,8 @@ import {
   formatRunningBalanceCaption,
   formatSignedCashback,
   formatSignedMoneyMinor,
+  formSignedCashbackMinor,
   minorToAmountInput,
-  signedCashbackAmountMinor,
   type AmountDisplayFormat,
 } from '@/domain/money';
 import {
@@ -45,6 +45,7 @@ import { transactionFormLayoutStyles as styles } from '@/ui/components/transacti
 import { payeeLabelForType } from '@/ui/components/buildTransactionInput';
 import { TransactionLinkField } from '@/ui/components/TransactionLinkField';
 import {
+  cashbackValueAccent,
   moneyColor,
   moneyColorRoleForSigned,
   transactionPrimaryAmountColorRole,
@@ -218,12 +219,13 @@ export function TransactionDetailView({
   const payeeFieldLabel = payeeLabelForType(transaction.type);
 
   const cashbackBp = transaction.cashbackPercentBp;
-  const cashbackMinor =
-    cashbackBp != null && cashbackBp > 0 && amountMinor !== 0 && !isTransfer
-      ? signedCashbackAmountMinor(amountMinor, cashbackBp, transaction.type)
-      : 0;
+  const cashbackMinor = formSignedCashbackMinor(
+    amountMinor,
+    cashbackBp,
+    transaction.type,
+  );
   const liveCashback =
-    cashbackMinor !== 0
+    cashbackMinor != null
       ? formatSignedCashback(
           cashbackMinor,
           currencySymbol,
@@ -233,14 +235,7 @@ export function TransactionDetailView({
 
   const cashbackPercentLabel =
     cashbackBp == null ? '' : formatPercentLabel(cashbackBp);
-  const cashbackAccent = liveCashback
-    ? {
-        text: liveCashback.text,
-        color: liveCashback.positive
-          ? colors.moneyPositive
-          : colors.moneyNegative,
-      }
-    : undefined;
+  const cashbackAccent = cashbackValueAccent(liveCashback);
 
   const linkedOriginalLabel = linkedOriginal
     ? formatTransactionLinkLabel(

@@ -122,6 +122,95 @@ function windowForClose(
 }
 
 /**
+ * Statement close that contains `dateIso` (open through the whole close day).
+ * After that close, rolls to the next month’s close.
+ */
+function statementCloseContainingDate(
+  dateIso: string,
+  billingCycleDay: number,
+): string {
+  const t = parseIsoDate(dateIso);
+  let closeIso = closeIsoInMonth(t.year, t.month, billingCycleDay);
+  if (dateIso > closeIso) {
+    const next = addMonthsParts(t.year, t.month, 1);
+    closeIso = closeIsoInMonth(next.year, next.month, billingCycleDay);
+  }
+  return closeIso;
+}
+
+/**
+ * Inclusive statement cycle (day after previous close → close) that contains
+ * `dateIso`. Same window as Cards / cap `statement_month`.
+ */
+export function statementCycleWindowForDate(
+  dateIso: string,
+  billingCycleDay: number,
+): { startIso: string; endIso: string } {
+  assertBillingCycleDay(billingCycleDay);
+  parseIsoDate(dateIso);
+  const closeIso = statementCloseContainingDate(dateIso, billingCycleDay);
+  const prevClose = previousStatementCloseIso(closeIso, billingCycleDay);
+  return {
+    startIso: addCalendarDaysIso(prevClose, 1),
+    endIso: closeIso,
+  };
+}
+
+/** True when `[startIso, endIso]` is exactly one statement cycle. */
+export function isStatementCycleWindow(
+  startIso: string,
+  endIso: string,
+  billingCycleDay: number,
+): boolean {
+  const cycle = statementCycleWindowForDate(startIso, billingCycleDay);
+  return cycle.startIso === startIso && cycle.endIso === endIso;
+}
+
+/**
+ * Move one statement cycle. `dir` +1 = older, −1 = newer.
+ * Newer than the open cycle (as of `asOfIso`) returns null.
+ * Older than `maxOlderMonths` before `asOfIso` returns null.
+ */
+export function shiftStatementCycleWindow(args: {
+  startIso: string;
+  endIso: string;
+  billingCycleDay: number;
+  dir: 1 | -1;
+  asOfIso: string;
+  maxOlderMonths?: number;
+}): { startIso: string; endIso: string } | null {
+  const current = statementCycleWindowForDate(
+    args.endIso,
+    args.billingCycleDay,
+  );
+  const open = statementCycleWindowForDate(args.asOfIso, args.billingCycleDay);
+  if (args.dir === -1) {
+    if (current.endIso >= open.endIso) return null;
+    const newerStart = addCalendarDaysIso(current.endIso, 1);
+    const newer = statementCycleWindowForDate(
+      newerStart,
+      args.billingCycleDay,
+    );
+    if (newer.endIso > open.endIso) return null;
+    return newer;
+  }
+  const olderEnd = previousStatementCloseIso(
+    current.endIso,
+    args.billingCycleDay,
+  );
+  const older = statementCycleWindowForDate(olderEnd, args.billingCycleDay);
+  const maxOlderMonths = args.maxOlderMonths ?? 120;
+  if (
+    Number.isInteger(maxOlderMonths) &&
+    maxOlderMonths > 0 &&
+    older.startIso < addCalendarMonthsIso(args.asOfIso, -maxOlderMonths)
+  ) {
+    return null;
+  }
+  return older;
+}
+
+/**
  * Open statement window as of `todayIso`.
  * Close remains open through the entire close civil day (today ≤ close → still open).
  * When today is after this month’s close, open window is next month’s close.
@@ -135,13 +224,7 @@ export function openStatementWindow(
   assertGraceDays(graceDays);
   parseIsoDate(todayIso);
 
-  const t = parseIsoDate(todayIso);
-  let closeIso = closeIsoInMonth(t.year, t.month, billingCycleDay);
-  if (todayIso > closeIso) {
-    const next = addMonthsParts(t.year, t.month, 1);
-    closeIso = closeIsoInMonth(next.year, next.month, billingCycleDay);
-  }
-
+  const closeIso = statementCloseContainingDate(todayIso, billingCycleDay);
   return windowForClose(closeIso, billingCycleDay, graceDays, true);
 }
 

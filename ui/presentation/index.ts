@@ -38,6 +38,8 @@ export {
   type LedgerDayTypeCountSegment,
 } from './ledgerDayTypeCounts';
 export {
+  cashbackCaptionColor,
+  cashbackValueAccent,
   isGlobalTransferAmountNeutral,
   moneyColor,
   moneyColorRoleForMinor,

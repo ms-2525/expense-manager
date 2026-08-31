@@ -103,8 +103,8 @@ export function ledgerPills(line: LedgerRowPresentation): LedgerPill[] {
   if (mode) {
     pills.push({ key: `mode:${mode}`, label: mode, variant: 'mode' });
   }
-  const bp = line.cashbackPercentBp ?? 0;
-  if (bp > 0) {
+  const bp = line.cashbackPercentBp;
+  if (bp != null) {
     pills.push({
       key: `cb:${bp}`,
       label: `${formatPercentLabel(bp)} CB`,

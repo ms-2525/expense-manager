@@ -6,6 +6,8 @@ export type CashbackRatesCellPress = {
   accountIds: readonly string[];
   accountName: string;
   percentBp: number | null;
+  /** Blank % only (card statement doorway). */
+  noRateOnly?: boolean;
   dimension: 'category' | 'payee';
   categoryId: string | null;
   categoryName: string | null;
@@ -13,4 +15,6 @@ export type CashbackRatesCellPress = {
   subcategoryName: string | null;
   payeeId: string | null;
   payeeName: string | null;
+  paymentModeId: string | null;
+  paymentModeName: string | null;
 };

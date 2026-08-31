@@ -356,6 +356,23 @@ export const TABLE_COLUMNS: Record<BackupTableKey, readonly string[]> = {
     'created_at',
     'updated_at',
   ],
+  cashback_cap_rules: [
+    'id',
+    'user_id',
+    'account_id',
+    'period_kind',
+    'cap_minor',
+    'sort_order',
+    'created_at',
+    'updated_at',
+  ],
+  cashback_cap_rule_rates: ['rule_id', 'percent_bp'],
+  cashback_cap_period_overrides: [
+    'rule_id',
+    'period_start_iso',
+    'reversal_override_minor',
+    'updated_at',
+  ],
 };
 
 /** Delete children first when foreign_keys are on (fallback if PRAGMA fails). */
@@ -372,6 +389,9 @@ export const DELETE_ORDER: readonly string[] = [
   'bill_tracker_payments',
   'bill_tracker_cycles',
   'bill_trackers',
+  'cashback_cap_period_overrides',
+  'cashback_cap_rule_rates',
+  'cashback_cap_rules',
   'recurring_template_tags',
   'recurring_templates',
   'sms_account_keywords',
@@ -402,6 +422,9 @@ export const INSERT_ORDER: readonly BackupTableKey[] = [
   'tags',
   'payees',
   'cashback_rates',
+  'cashback_cap_rules',
+  'cashback_cap_rule_rates',
+  'cashback_cap_period_overrides',
   'recurring_templates',
   'recurring_template_tags',
   'transactions',
@@ -444,4 +467,46 @@ export function orderRowsForInsert(
     if (aChild === bChild) return 0;
     return aChild ? 1 : -1;
   });
+}
+
+/** Child tables scoped via `cashback_cap_rules.user_id`, not their own column. */
+const CASHBACK_CAP_RULE_IDS_FOR_USER =
+  '(SELECT id FROM cashback_cap_rules WHERE user_id = ?)';
+
+/**
+ * Backup load / restore delete for tables that are not filtered by `user_id`
+ * directly (junction / override rows hang off a parent with `user_id`).
+ */
+export const BACKUP_USER_SCOPE_SQL: Partial<
+  Record<
+    BackupTableKey,
+    Readonly<{ selectByUser: string; deleteByUser: string }>
+  >
+> = {
+  cashback_cap_rule_rates: {
+    selectByUser: `SELECT * FROM cashback_cap_rule_rates WHERE rule_id IN ${CASHBACK_CAP_RULE_IDS_FOR_USER}`,
+    deleteByUser: `DELETE FROM cashback_cap_rule_rates WHERE rule_id IN ${CASHBACK_CAP_RULE_IDS_FOR_USER}`,
+  },
+  cashback_cap_period_overrides: {
+    selectByUser: `SELECT * FROM cashback_cap_period_overrides WHERE rule_id IN ${CASHBACK_CAP_RULE_IDS_FOR_USER}`,
+    deleteByUser: `DELETE FROM cashback_cap_period_overrides WHERE rule_id IN ${CASHBACK_CAP_RULE_IDS_FOR_USER}`,
+  },
+};
+
+export function selectSqlForBackupTable(table: BackupTableKey): string {
+  if (table === 'user_profile') {
+    return 'SELECT * FROM user_profile WHERE id = ?';
+  }
+  return (
+    BACKUP_USER_SCOPE_SQL[table]?.selectByUser ??
+    `SELECT * FROM ${table} WHERE user_id = ?`
+  );
+}
+
+/** `null` = skip (e.g. user_profile). */
+export function deleteSqlForRestoreTable(table: string): string | null {
+  if (table === 'user_profile') return null;
+  const scoped = BACKUP_USER_SCOPE_SQL[table as BackupTableKey];
+  if (scoped) return scoped.deleteByUser;
+  return `DELETE FROM ${table} WHERE user_id = ?`;
 }

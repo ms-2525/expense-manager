@@ -35,6 +35,7 @@ import {
 import * as smsHelper from '../smsHelper';
 import type { AppDatabase } from '../db';
 import { ARCHIVED_ACCOUNT_CLOSED_MESSAGE } from '@/domain/accounts';
+import { ledgerSignedCashbackMinor } from '@/domain/money';
 
 jest.mock('expo-crypto', () => {
   let n = 0;
@@ -759,7 +760,7 @@ function createMemoryDb() {
   };
 }
 
-const incomeInput = (): TransactionInput => ({
+const incomeInput = (partial?: Partial<TransactionInput>): TransactionInput => ({
   type: 'income',
   transactionDate: '2026-01-10',
   incomeAmountMinor: 1000,
@@ -768,6 +769,7 @@ const incomeInput = (): TransactionInput => ({
   inflowAccountId: 'acct-a',
   outflowAccountId: null,
   categoryId: 'cat-inc',
+  ...partial,
 });
 
 const expenseInput = (partial?: Partial<TransactionInput>): TransactionInput => ({
@@ -1362,6 +1364,103 @@ describe('transactions coverage belt (pre-split)', () => {
     );
     expect(blank.cashbackPercentBp).toBeNull();
     expect(zero.cashbackPercentBp).toBe(0);
+  });
+
+  it('global, search, and account ledger lists keep % + cash-flow amount for captions', async () => {
+    const { db } = createMemoryDb();
+    const spend = await createTransaction(
+      db,
+      'user-1',
+      expenseInput({
+        expenseAmountMinor: 100_000,
+        cashbackPercentBp: 500,
+      }),
+    );
+    const refund = await createTransaction(
+      db,
+      'user-1',
+      expenseInput({
+        expenseAmountMinor: -100_000,
+        cashbackPercentBp: 500,
+      }),
+    );
+    const income = await createTransaction(
+      db,
+      'user-1',
+      incomeInput({ cashbackPercentBp: 500, incomeAmountMinor: 100_000 }),
+    );
+    const zero = await createTransaction(
+      db,
+      'user-1',
+      expenseInput({ cashbackPercentBp: 0, expenseAmountMinor: 50_000 }),
+    );
+    const blank = await createTransaction(
+      db,
+      'user-1',
+      expenseInput({ expenseAmountMinor: 50_000 }),
+    );
+
+    function byId<T extends { id: string }>(rows: T[]): Record<string, T> {
+      return Object.fromEntries(rows.map((r) => [r.id, r]));
+    }
+
+    const global = byId(await listGlobalRecentTransactions(db, 'user-1', { limit: 20 }));
+    const search = byId(await listTransactionsForSearch(db, 'user-1'));
+    const accountSearch = byId(
+      await listTransactionsForSearch(db, 'user-1', { accountId: 'acct-a' }),
+    );
+    const ledger = byId(
+      (await getAccountLedger(db, 'user-1', 'acct-a'))?.lines ?? [],
+    );
+
+    function expectCaption(
+      row: {
+        type: 'expense' | 'income' | 'transfer';
+        cashbackPercentBp: number | null;
+        amountMinor?: number;
+        deltaMinor?: number;
+      },
+      listAmount: number,
+      caption: number | null,
+    ) {
+      expect(
+        ledgerSignedCashbackMinor(
+          listAmount,
+          row.cashbackPercentBp,
+          row.type,
+        ),
+      ).toBe(caption);
+    }
+
+    expect(global[spend.id]!.cashbackPercentBp).toBe(500);
+    expect(global[spend.id]!.amountMinor).toBe(-100_000);
+    expectCaption(global[spend.id]!, global[spend.id]!.amountMinor, 5000);
+
+    expect(search[spend.id]!.amountMinor).toBe(-100_000);
+    expectCaption(search[spend.id]!, search[spend.id]!.amountMinor, 5000);
+
+    expect(accountSearch[spend.id]!.amountMinor).toBe(-100_000);
+    expectCaption(
+      accountSearch[spend.id]!,
+      accountSearch[spend.id]!.amountMinor,
+      5000,
+    );
+
+    expect(ledger[spend.id]!.cashbackPercentBp).toBe(500);
+    expect(ledger[spend.id]!.deltaMinor).toBe(-100_000);
+    expectCaption(ledger[spend.id]!, ledger[spend.id]!.deltaMinor, 5000);
+
+    expectCaption(global[refund.id]!, global[refund.id]!.amountMinor, -5000);
+    expectCaption(ledger[refund.id]!, ledger[refund.id]!.deltaMinor, -5000);
+
+    expect(global[income.id]!.amountMinor).toBe(100_000);
+    expectCaption(global[income.id]!, global[income.id]!.amountMinor, -5000);
+    expectCaption(ledger[income.id]!, ledger[income.id]!.deltaMinor, -5000);
+
+    expect(global[zero.id]!.cashbackPercentBp).toBe(0);
+    expectCaption(global[zero.id]!, global[zero.id]!.amountMinor, 0);
+    expect(global[blank.id]!.cashbackPercentBp).toBeNull();
+    expectCaption(global[blank.id]!, global[blank.id]!.amountMinor, null);
   });
 
   it('updateTransactionsCashbackPercentBp writes the same field as Edit', async () => {

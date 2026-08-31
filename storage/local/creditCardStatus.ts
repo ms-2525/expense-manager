@@ -12,8 +12,10 @@ import {
   type CreditCardStatusResult,
   type CreditCardStatusTxInput,
 } from '@/domain/creditCardStatus';
+import { loadAndApplyCashbackCapsToCreditCardStatus } from '@/features/cashbackCap';
 import {
   DEFAULT_DATE_DISPLAY_FORMAT,
+  DEFAULT_FY_START_MONTH,
   todayIsoLocal,
   type DateDisplayFormat,
 } from '@/domain/dates';
@@ -245,13 +247,27 @@ export async function loadCreditCardStatusList(
     accounts.map((a) => a.id),
   );
 
-  const cards: CreditCardStatusResult[] = accounts.map((account) =>
-    buildCreditCardStatus(
+  const cards: CreditCardStatusResult[] = [];
+  const fyStartMonth = profile?.fyStartMonth ?? DEFAULT_FY_START_MONTH;
+  for (const account of accounts) {
+    const txs = txsByAccount.get(account.id) ?? [];
+    let status = buildCreditCardStatus(
       mapAccountToStatusInput(account),
-      txsByAccount.get(account.id) ?? [],
+      txs,
       todayIso,
-    ),
-  );
+    );
+    status = await loadAndApplyCashbackCapsToCreditCardStatus({
+      db,
+      userId,
+      accountId: account.id,
+      billingCycleDay: account.billingCycleDay,
+      fyStartMonth,
+      todayIso,
+      status,
+      txs,
+    });
+    cards.push(status);
+  }
 
   return {
     cards,
@@ -288,12 +304,26 @@ export async function loadCreditCardStatusForAccount(
     getUserProfile(db, userId),
   ]);
 
+  const txs = txsByAccount.get(account.id) ?? [];
+  const fyStartMonth = profile?.fyStartMonth ?? DEFAULT_FY_START_MONTH;
+  let status = buildCreditCardStatus(
+    mapAccountToStatusInput(account),
+    txs,
+    todayIso,
+  );
+  status = await loadAndApplyCashbackCapsToCreditCardStatus({
+    db,
+    userId,
+    accountId: account.id,
+    billingCycleDay: account.billingCycleDay,
+    fyStartMonth,
+    todayIso,
+    status,
+    txs,
+  });
+
   return {
-    status: buildCreditCardStatus(
-      mapAccountToStatusInput(account),
-      txsByAccount.get(account.id) ?? [],
-      todayIso,
-    ),
+    status,
     currencySymbol: profile?.currencySymbol ?? '₹',
     dateDisplayFormat: profile?.dateDisplayFormat ?? DEFAULT_DATE_DISPLAY_FORMAT,
     amountDisplayFormat:
@@ -329,11 +359,23 @@ export async function loadCreditCardStatementContext(
   ]);
   if (!ledger || !ledger.account.isCreditCard) return null;
 
-  const status = buildCreditCardStatus(
+  const txs = ledger.lines.map(mapTxToStatusInput);
+  const fyStartMonth = profile?.fyStartMonth ?? DEFAULT_FY_START_MONTH;
+  let status = buildCreditCardStatus(
     mapAccountToStatusInput(ledger.account),
-    ledger.lines.map(mapTxToStatusInput),
+    txs,
     todayIso,
   );
+  status = await loadAndApplyCashbackCapsToCreditCardStatus({
+    db,
+    userId,
+    accountId: ledger.account.id,
+    billingCycleDay: ledger.account.billingCycleDay,
+    fyStartMonth,
+    todayIso,
+    status,
+    txs,
+  });
 
   return {
     ledger,

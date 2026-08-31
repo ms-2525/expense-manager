@@ -101,3 +101,13 @@ export function filterNoteSuggestions(
 
   return scored.slice(0, limit).map((s) => s.note);
 }
+
+/**
+ * Panel above the Remarks input: best match sits nearest the field (list bottom).
+ * Reverses {@link filterNoteSuggestions} output without re-sorting tiers.
+ */
+export function noteSuggestionsForAboveInputPanel(
+  rankedBestFirst: readonly string[],
+): string[] {
+  return [...rankedBestFirst].reverse();
+}

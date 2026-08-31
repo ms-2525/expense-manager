@@ -44,6 +44,7 @@ import { AppPressable } from '@/ui/components/AppPressable';
 import { overlayScrollMaxHeight } from '@/ui/components/overlayScrollMaxHeight';
 import {
   imeHeightOpen,
+  overlayDismissesKeyboardFirst,
   overlayIgnoresImeResize,
   overlayShouldStartEnterMotion,
   overlayWaitsForNativeShow,
@@ -247,6 +248,14 @@ export function CenteredOverlay({
     nativeWindowShown,
   );
 
+  function handleDismissRequest() {
+    if (overlayDismissesKeyboardFirst(keyboardHeight)) {
+      Keyboard.dismiss();
+      return;
+    }
+    onDismiss();
+  }
+
   const startEnterMotion = () => {
     if (!visible) return;
     if (
@@ -287,7 +296,7 @@ export function CenteredOverlay({
         onShow={() => {
           setNativeWindowShown(true);
         }}
-        onRequestClose={onDismiss}
+        onRequestClose={handleDismissRequest}
       >
         {/*
           RN Modal opens a separate native window — GH Pressable (dialog CTAs,
@@ -325,7 +334,7 @@ export function CenteredOverlay({
                 <AppPressable
                   cancelOnMove={false}
                   style={StyleSheet.absoluteFill}
-                  onPress={dismissOnBackdrop ? onDismiss : undefined}
+                  onPress={dismissOnBackdrop ? handleDismissRequest : undefined}
                   accessibilityRole="button"
                   accessibilityLabel="Dismiss"
                 />

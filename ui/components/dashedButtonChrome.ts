@@ -22,7 +22,8 @@ const dayPillWash = Platform.select({
     shadowRadius: 8,
   },
   android: {
-    elevation: 3,
+    // Elevation on a dashed + rounded field draws a grey bar inside the label
+    // on Fabric Android — use wash only (day pill keeps elevation on solid rim).
     backgroundColor: colors.primaryA22,
   },
   default: {
@@ -36,12 +37,16 @@ const dayPillWash = Platform.select({
 
 export const dashedButtonChrome = StyleSheet.create({
   field: {
+    width: '100%',
     paddingVertical: space[10],
+    paddingHorizontal: space[12],
     borderRadius: radii.md,
     borderWidth: DASHED_BUTTON_BORDER_WIDTH,
     borderStyle: 'dashed',
     borderColor: colors.strokeStrong,
     alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
     ...dayPillWash,
   },
   label: {

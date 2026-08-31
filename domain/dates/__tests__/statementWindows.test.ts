@@ -1,10 +1,13 @@
 import {
   buildStatementWindows,
   buildStatementWindowsFromHistory,
+  isStatementCycleWindow,
   listUpcomingStatementCloseIsos,
   openStatementWindow,
   previousStatementCloseIso,
+  shiftStatementCycleWindow,
   statementCloseIso,
+  statementCycleWindowForDate,
 } from '../statementWindows';
 
 describe('statementCloseIso / short-month clamp', () => {
@@ -34,6 +37,71 @@ describe('previousStatementCloseIso', () => {
   it('skips same-month close when before equals that close', () => {
     // Strictly before 15 Aug → July close
     expect(previousStatementCloseIso('2026-08-16', 15)).toBe('2026-08-15');
+  });
+});
+
+describe('statementCycleWindowForDate', () => {
+  it('uses the cycle that contains month-end (31 Aug → 16 Aug–15 Sep)', () => {
+    expect(statementCycleWindowForDate('2026-08-31', 15)).toEqual({
+      startIso: '2026-08-16',
+      endIso: '2026-09-15',
+    });
+  });
+
+  it('stays on the closing cycle through the close civil day', () => {
+    expect(statementCycleWindowForDate('2026-08-15', 15)).toEqual({
+      startIso: '2026-07-16',
+      endIso: '2026-08-15',
+    });
+  });
+
+  it('maps August month-start (1 Aug) to 16 Jul–15 Aug', () => {
+    expect(statementCycleWindowForDate('2026-08-01', 15)).toEqual({
+      startIso: '2026-07-16',
+      endIso: '2026-08-15',
+    });
+  });
+});
+
+describe('shiftStatementCycleWindow', () => {
+  const asOf = '2026-08-30';
+
+  it('steps older and newer along statement closes', () => {
+    expect(
+      shiftStatementCycleWindow({
+        startIso: '2026-07-16',
+        endIso: '2026-08-15',
+        billingCycleDay: 15,
+        dir: 1,
+        asOfIso: asOf,
+      }),
+    ).toEqual({ startIso: '2026-06-16', endIso: '2026-07-15' });
+    expect(
+      shiftStatementCycleWindow({
+        startIso: '2026-07-16',
+        endIso: '2026-08-15',
+        billingCycleDay: 15,
+        dir: -1,
+        asOfIso: asOf,
+      }),
+    ).toEqual({ startIso: '2026-08-16', endIso: '2026-09-15' });
+  });
+
+  it('does not step newer than the open cycle', () => {
+    expect(
+      shiftStatementCycleWindow({
+        startIso: '2026-08-16',
+        endIso: '2026-09-15',
+        billingCycleDay: 15,
+        dir: -1,
+        asOfIso: asOf,
+      }),
+    ).toBeNull();
+  });
+
+  it('recognises an exact cycle window', () => {
+    expect(isStatementCycleWindow('2026-07-16', '2026-08-15', 15)).toBe(true);
+    expect(isStatementCycleWindow('2026-08-01', '2026-08-31', 15)).toBe(false);
   });
 });
 

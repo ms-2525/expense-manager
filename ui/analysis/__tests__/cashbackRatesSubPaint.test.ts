@@ -14,6 +14,9 @@ describe('AnalysisCashbackRatesReport nested sub rows', () => {
     expect(src).toMatch(
       /onPress=\{\(\) => pressCategoryRow\(cat, sub\)\}[\s\S]*styles\.fullLabelHit[\s\S]*styles\.subLabelRow/,
     );
+    expect(src).toMatch(
+      /onPress=\{\(\) => pressPayeeRow\(row, mode\)\}[\s\S]*styles\.fullLabelHit[\s\S]*styles\.subLabelRow/,
+    );
   });
 
   it('does not keep a second Categories/Payees strip under the title', () => {

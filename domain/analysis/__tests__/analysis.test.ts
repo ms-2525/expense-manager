@@ -13,6 +13,7 @@ import {
   buildTagRankings,
   buildNameFieldRankings,
   buildCashbackReport,
+  cashbackReportSourceLines,
   filterCashbackReport,
   buildTopSpends,
   buildTopTransactions,
@@ -1376,6 +1377,24 @@ describe('buildTopTransactions', () => {
     // Legacy alias stays expense-only
     const legacy = buildTopSpends(lines, window.periods[0]!, 5);
     expect(legacy[0]!.amountMinor).toBe(9000);
+  });
+});
+
+describe('cashbackReportSourceLines', () => {
+  it('drops transfers; Transfer chip is All; Expense keeps expenses only', () => {
+    const expense = line({ transactionId: 'e', type: 'expense' });
+    const income = line({ transactionId: 'i', type: 'income' });
+    const xfer = line({ transactionId: 't', type: 'transfer' });
+    expect(
+      cashbackReportSourceLines([expense, income, xfer], 'expense').map(
+        (l) => l.transactionId,
+      ),
+    ).toEqual(['e']);
+    expect(
+      cashbackReportSourceLines([expense, income, xfer], 'transfer')
+        .map((l) => l.transactionId)
+        .sort(),
+    ).toEqual(['e', 'i']);
   });
 });
 

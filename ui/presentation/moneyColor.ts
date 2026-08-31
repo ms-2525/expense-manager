@@ -30,6 +30,19 @@ export function moneyColor(role: MoneyColorRole): string {
   return colors.textPrimary;
 }
 
+/** Ledger / form cashback ₹ — ₹0 is muted, not primary. */
+export function cashbackCaptionColor(minor: number): string {
+  if (minor === 0) return colors.textMuted;
+  return moneyColor(moneyColorRoleForSigned(minor));
+}
+
+export function cashbackValueAccent(
+  caption: { text: string; minor: number } | null,
+): { text: string; color: string } | undefined {
+  if (caption == null) return undefined;
+  return { text: caption.text, color: cashbackCaptionColor(caption.minor) };
+}
+
 /**
  * True when transfer amount should be absolute + muted (no +/−).
  * On a multi-account list a transfer is + for one account and − for another.

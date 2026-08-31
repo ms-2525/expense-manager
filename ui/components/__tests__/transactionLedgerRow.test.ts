@@ -9,7 +9,6 @@ function line(
   partial: LedgerRowPresentation,
 ): LedgerRowPresentation {
   return {
-    cashbackPercentBp: 0,
     ...partial,
   };
 }
@@ -105,8 +104,19 @@ describe('ledgerPills', () => {
     expect(pills.map((p) => p.label)).toEqual(['Swiggy', 'UPI', '5% CB']);
   });
 
-  it('omits cashback when bp is zero', () => {
+  it('omits cashback when no rate is set', () => {
     expect(ledgerPills(line({ type: 'expense' }))).toEqual([]);
+    expect(
+      ledgerPills(line({ type: 'expense', cashbackPercentBp: null })),
+    ).toEqual([]);
+  });
+
+  it('includes 0% CB when 0% is applied', () => {
+    expect(
+      ledgerPills(line({ type: 'expense', cashbackPercentBp: 0 })).map(
+        (p) => p.label,
+      ),
+    ).toEqual(['0% CB']);
   });
 
   it('includes tag pills when tag names are set', () => {

@@ -81,4 +81,29 @@ describe('ActionOptionSheet', () => {
     const icon = tree!.root.findByProps({ name: 'add' });
     expect(icon.props.color).toBe(colors.primaryInk);
   });
+
+  it('renders Analysis gallery emoji when galleryIcon is set', () => {
+    let tree: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(
+        <ActionOptionSheet
+          visible
+          title="Reports"
+          options={[
+            {
+              key: 'cashback',
+              label: 'Cashback amount',
+              galleryIcon: {
+                emoji: '💸',
+                backgroundColor: colors.primarySoft,
+              },
+            },
+          ]}
+          onDismiss={() => {}}
+          onSelect={() => {}}
+        />,
+      );
+    });
+    expect(tree!.root.findByProps({ children: '💸' })).toBeTruthy();
+  });
 });

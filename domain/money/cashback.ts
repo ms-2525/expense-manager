@@ -143,19 +143,31 @@ export function signedCashbackAmountMinor(
 }
 
 /**
+ * Caption for form / detail (`amountMinor` is the form column).
+ * `null` percent or transfer = no caption (do not show No CB). `0` % still
+ * returns 0 so the line is +₹0.00, matching ledger cards.
+ */
+export function formSignedCashbackMinor(
+  formAmountMinor: number,
+  percentBp: number | null | undefined,
+  type: CashbackTxnType,
+): number | null {
+  if (percentBp == null || type === 'transfer') return null;
+  return signedCashbackAmountMinor(formAmountMinor, percentBp, type);
+}
+
+/**
  * Signed cashback for ledger cards (`amountMinor` is cash-flow signed:
- * expense spend is −). `null` percent = no caption (do not show No CB).
- * Transfer = no caption.
+ * expense spend is −). Same hide rules as {@link formSignedCashbackMinor}.
  */
 export function ledgerSignedCashbackMinor(
   cashFlowAmountMinor: number,
   percentBp: number | null | undefined,
   type: CashbackTxnType,
 ): number | null {
-  if (percentBp == null || type === 'transfer') return null;
   const formAmountMinor =
     type === 'expense' ? -cashFlowAmountMinor : cashFlowAmountMinor;
-  return signedCashbackAmountMinor(formAmountMinor, percentBp, type);
+  return formSignedCashbackMinor(formAmountMinor, percentBp, type);
 }
 
 /**

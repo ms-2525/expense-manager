@@ -88,6 +88,15 @@ export const transactionFormLayoutStyles = StyleSheet.create({
   group: {
     ...BODY_SURFACE,
   },
+  /**
+   * Remarks group only — Android clips overflow to the group bounds, and the
+   * suggestion panel is absolutely positioned above the well. Do not put
+   * overflow:visible on every field group. Call sites: wrap RemarksField.
+   */
+  remarksFieldGroup: {
+    overflow: 'visible',
+    zIndex: 3,
+  },
 
   /** Hero spreadsheet (only special surface). */
   hero: {

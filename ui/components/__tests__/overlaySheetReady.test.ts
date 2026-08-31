@@ -1,5 +1,6 @@
 import {
   imeHeightOpen,
+  overlayDismissesKeyboardFirst,
   overlayIgnoresImeResize,
   overlayShouldStartEnterMotion,
   overlayWaitsForNativeShow,
@@ -20,6 +21,16 @@ describe('imeHeightOpen', () => {
 
   it('is true for a real keyboard height', () => {
     expect(imeHeightOpen(280)).toBe(true);
+  });
+});
+
+describe('overlayDismissesKeyboardFirst', () => {
+  it('consumes back / backdrop while the IME is open', () => {
+    expect(overlayDismissesKeyboardFirst(280)).toBe(true);
+  });
+
+  it('lets the overlay close once the keyboard is down', () => {
+    expect(overlayDismissesKeyboardFirst(0)).toBe(false);
   });
 });
 

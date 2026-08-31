@@ -1,4 +1,5 @@
 import type { AnalysisLine } from '@/domain/analysis';
+import { ledgerSignedCashbackMinor } from '@/domain/money';
 
 import { analysisLineToLedgerCard } from '../analysisLineToLedgerCard';
 
@@ -92,6 +93,14 @@ describe('analysisLineToLedgerCard', () => {
     expect(card.hasAttachment).toBe(true);
     expect(card.accountIcon).toBe('🏦');
     expect(card.accountType).toBe('Bank');
+    // Form ₹25.00 @ 5% → cash-flow −₹25, list caption +₹1.25
+    expect(
+      ledgerSignedCashbackMinor(
+        card.amountMinor,
+        card.cashbackPercentBp,
+        card.type,
+      ),
+    ).toBe(125);
   });
 
   it('signs income positive', () => {

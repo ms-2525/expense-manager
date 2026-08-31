@@ -1,12 +1,37 @@
 /**
  * Settings → Masters → Cashback rates.
  * Option A: Account-wise → account picker first (ticket 06).
+ * Cap rules: header shield → `/settings/cashback-cap-rules`.
  */
 
+import { useNavigation, useRouter, type Href } from 'expo-router';
+import { useLayoutEffect } from 'react';
+import { View } from 'react-native';
+
+import { HeaderIconButton, stackHeaderActionsStyle } from '@/ui/components/AppHeader';
 import { SimpleMasterSettingsRoute } from '@/ui/masters/SimpleMasterSettingsRoute';
 import { createCashbackRatesManageConfig } from '@/ui/masters/simpleMasterConfigs';
 
+const CASHBACK_CAP_RULES_PATH = '/settings/cashback-cap-rules' as Href;
+
 export default function CashbackRatesScreen() {
+  const navigation = useNavigation();
+  const router = useRouter();
+
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerRight: () => (
+        <View style={stackHeaderActionsStyle.row}>
+          <HeaderIconButton
+            icon="shield-outline"
+            accessibilityLabel="Cashback cap rules"
+            onPress={() => router.push(CASHBACK_CAP_RULES_PATH)}
+          />
+        </View>
+      ),
+    });
+  }, [navigation, router]);
+
   return (
     <SimpleMasterSettingsRoute
       masterType="cashback_rate"

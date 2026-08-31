@@ -13,9 +13,9 @@ import {
   formatBpAsPercent,
   formatPercentLabel,
   formatSignedCashback,
+  formSignedCashbackMinor,
   parseAmountToMinor,
-  parsePercentToBp,
-  signedCashbackAmountMinor,
+  parseOptionalPercentToBp,
   type AmountDisplayFormat,
 } from '@/domain/money';
 import { transactionPrimaryAmountMinor } from '@/domain/transactions';
@@ -147,23 +147,25 @@ export function cashbackRateOptionsFromBp(
   }));
 }
 
-/** Live cashback display text or null (invalid/zero). */
+/**
+ * Live cashback caption on txn / recurring forms.
+ * Blank % = hide (no rate). `"0"` = +₹0.00, same as ledger cards / detail.
+ */
 export function liveCashbackDisplay(
   amount: string,
   cashbackPercent: string,
   type: TransactionType,
   amountDisplayFormat: AmountDisplayFormat,
   currencySymbol: string,
-): { text: string; positive: boolean } | null {
+): { text: string; minor: number; positive: boolean } | null {
   try {
     const amountMinor = amount.trim()
       ? parseAmountToMinor(amount, amountDisplayFormat)
       : 0;
-    const bp = parsePercentToBp(cashbackPercent);
-    if (bp === 0 || amountMinor === 0) return null;
-    const minor = signedCashbackAmountMinor(amountMinor, bp, type);
-    if (minor === 0) return null;
-    return formatSignedCashback(minor, currencySymbol, amountDisplayFormat);
+    const bp = parseOptionalPercentToBp(cashbackPercent);
+    const caption = formSignedCashbackMinor(amountMinor, bp, type);
+    if (caption == null) return null;
+    return formatSignedCashback(caption, currencySymbol, amountDisplayFormat);
   } catch {
     return null;
   }

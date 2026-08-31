@@ -17,6 +17,7 @@ import { LoadingCenter } from '@/ui/components/LoadingSpinner';
 import { accountBalanceCaption } from '@/ui/accounts/accountBalanceCaption';
 import { AccountNotesIconButton } from '@/ui/accounts/AccountNotesIconButton';
 import { accountLedgerHeaderActionFlags } from '@/ui/accounts/accountLedgerHeaderActions';
+import { CashbackRatesHeaderMark } from '@/ui/analysis/cashbackPageIcons';
 import {
   HeaderIconButton,
   stackHeaderActionsStyle,
@@ -190,9 +191,13 @@ export function useAccountLedgerHeaderActions(
      * in Time frame — same pattern as account pre-select.
      */
     yearMonth?: string;
-    /** CC statement: gift ring opens Analysis Cashback rates for this cycle. */
+    /** CC statement: % ring opens Cashback report picker for this cycle. */
     cashbackRatesInsteadOfSearch?: boolean;
+    /** When set, direct push (legacy). Prefer onCashbackPress + picker. */
     cashbackRatesHref?: Href | null;
+    /** CC statement: open Cashback amount / rate picker. */
+    onCashbackPress?: () => void;
+    cashbackReportsReady?: boolean;
   } = {},
 ): void {
   const navigation = useNavigation();
@@ -200,10 +205,16 @@ export function useAccountLedgerHeaderActions(
   const allowAddTransaction = options.allowAddTransaction !== false;
   const yearMonth = options.yearMonth?.trim() || undefined;
   const cashbackRatesHref = options.cashbackRatesHref ?? null;
+  const onCashbackPress = options.onCashbackPress;
+  const cashbackReportsReady =
+    options.cashbackReportsReady === true ||
+    onCashbackPress != null ||
+    cashbackRatesHref != null;
   const flags = accountLedgerHeaderActionFlags({
     allowAddTransaction,
     cashbackRatesInsteadOfSearch:
-      options.cashbackRatesInsteadOfSearch === true || cashbackRatesHref != null,
+      options.cashbackRatesInsteadOfSearch === true ||
+      cashbackReportsReady,
   });
 
   const goAdd = useCallback(() => {
@@ -214,9 +225,13 @@ export function useAccountLedgerHeaderActions(
   }, [accountId, router]);
 
   const goCashbackRates = useCallback(() => {
+    if (onCashbackPress) {
+      onCashbackPress();
+      return;
+    }
     if (!cashbackRatesHref) return;
     router.push(cashbackRatesHref);
-  }, [cashbackRatesHref, router]);
+  }, [onCashbackPress, cashbackRatesHref, router]);
 
   const goSearch = useCallback(() => {
     if (!accountId) return;
@@ -260,10 +275,10 @@ export function useAccountLedgerHeaderActions(
           ) : null}
           {flags.showCashbackRates ? (
             <HeaderIconButton
-              icon="gift-outline"
-              accessibilityLabel="Cashback rates for this statement"
+              iconElement={<CashbackRatesHeaderMark />}
+              accessibilityLabel="Cashback reports for this statement"
               onPress={goCashbackRates}
-              disabled={!cashbackRatesHref}
+              disabled={!cashbackReportsReady}
             />
           ) : null}
         </View>
@@ -274,7 +289,7 @@ export function useAccountLedgerHeaderActions(
     goAdd,
     goSearch,
     goCashbackRates,
-    cashbackRatesHref,
+    cashbackReportsReady,
     accountId,
     router,
     flags.showAdd,

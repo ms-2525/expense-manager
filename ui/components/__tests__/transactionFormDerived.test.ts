@@ -210,8 +210,13 @@ describe('cashback options + live display', () => {
     const inc = liveCashbackDisplay('100', '5', 'income', 'western', '₹');
     expect(inc).not.toBeNull();
 
-    expect(liveCashbackDisplay('', '5', 'expense', 'western', '₹')).toBeNull();
+    expect(liveCashbackDisplay('', '5', 'expense', 'western', '₹')?.minor).toBe(
+      0,
+    );
     expect(liveCashbackDisplay('100', '', 'expense', 'western', '₹')).toBeNull();
+    expect(liveCashbackDisplay('100', '0', 'expense', 'western', '₹')?.minor).toBe(
+      0,
+    );
   });
 });
 

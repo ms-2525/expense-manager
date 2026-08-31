@@ -198,6 +198,7 @@ describe('analysisLinesForSheetQuery', () => {
       categoryId: 'c1',
       subcategoryId: null,
       payeeId: null,
+      paymentModeId: null,
       startIso: '2026-08-01',
       endIso: '2026-08-31',
     };
@@ -215,6 +216,35 @@ describe('analysisLinesForSheetQuery', () => {
     expect(rows.map((l) => l.transactionId)).toEqual(['hit']);
   });
 
+  it('cashback-rate noRateOnly lists blank % spends only', () => {
+    const query: AnalysisTransactionSheetQuery = {
+      kind: 'cashback-rate',
+      title: 'Dining',
+      subtitle: 'HDFC · No Cashback Rate',
+      accountIds: ['a1'],
+      percentBp: null,
+      noRateOnly: true,
+      categoryId: 'c1',
+      subcategoryId: null,
+      payeeId: null,
+      paymentModeId: null,
+      startIso: '2026-08-01',
+      endIso: '2026-08-31',
+    };
+    const blank = line({
+      transactionId: 'blank',
+      cashbackPercentBp: null,
+      transactionDate: '2026-08-10',
+    });
+    const zero = line({
+      transactionId: 'zero',
+      cashbackPercentBp: 0,
+      transactionDate: '2026-08-10',
+    });
+    const rows = analysisLinesForSheetQuery(query, ctx([blank, zero]));
+    expect(rows.map((l) => l.transactionId)).toEqual(['blank']);
+  });
+
   it('cashback-rate row tap (no %) keeps 0% spends on listed accounts', () => {
     const query: AnalysisTransactionSheetQuery = {
       kind: 'cashback-rate',
@@ -225,6 +255,7 @@ describe('analysisLinesForSheetQuery', () => {
       categoryId: 'c1',
       subcategoryId: 's1',
       payeeId: null,
+      paymentModeId: null,
       startIso: '2026-08-01',
       endIso: '2026-08-31',
     };
@@ -243,9 +274,14 @@ describe('analysisLinesForSheetQuery', () => {
       accountId: 'a3',
       cashbackPercentBp: 500,
     });
+    const blank = line({
+      transactionId: 'blank',
+      accountId: 'a1',
+      cashbackPercentBp: null,
+    });
     const rows = analysisLinesForSheetQuery(
       query,
-      ctx([hitZero, hitOther, missAccount]),
+      ctx([hitZero, hitOther, missAccount, blank]),
     );
     expect(rows.map((l) => l.transactionId).sort()).toEqual(['other', 'zero']);
   });

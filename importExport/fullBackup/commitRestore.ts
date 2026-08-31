@@ -28,6 +28,7 @@ import {
 } from './restoreIntegrity';
 import {
   DELETE_ORDER,
+  deleteSqlForRestoreTable,
   INSERT_ORDER,
   orderRowsForInsert,
   RESTORE_COLUMN_DEFAULTS,
@@ -128,11 +129,9 @@ export async function commitRestore(
     try {
       await withDbTransaction(db, async () => {
         for (const table of DELETE_ORDER) {
-          if (table === 'user_profile') continue;
-          await db.runAsync(
-            `DELETE FROM ${table} WHERE user_id = ?`,
-            deviceUserId,
-          );
+          const deleteSql = deleteSqlForRestoreTable(table);
+          if (!deleteSql) continue;
+          await db.runAsync(deleteSql, deviceUserId);
         }
 
         await updateProfile(db, deviceUserId, tables.user_profile![0]!);

@@ -1,8 +1,11 @@
+import { cashFlowListSignedAmountMinor } from '@/domain/transactions';
+
 import {
   cashbackAmountMinor,
   formatBpAsPercent,
   formatPercentLabel,
   formatSignedCashback,
+  formSignedCashbackMinor,
   ledgerSignedCashbackMinor,
   parseOptionalPercentToBp,
   parsePercentToBp,
@@ -110,6 +113,16 @@ describe('signedCashbackAmountMinor', () => {
   });
 });
 
+describe('formSignedCashbackMinor', () => {
+  it('hides when no rate or transfer; 0% still captions ₹0', () => {
+    expect(formSignedCashbackMinor(100_000, null, 'expense')).toBeNull();
+    expect(formSignedCashbackMinor(100_000, 500, 'transfer')).toBeNull();
+    expect(formSignedCashbackMinor(100_000, 0, 'expense')).toBe(0);
+    expect(formSignedCashbackMinor(100_000, 500, 'expense')).toBe(5000);
+    expect(formSignedCashbackMinor(100_000, 500, 'income')).toBe(-5000);
+  });
+});
+
 describe('ledgerSignedCashbackMinor', () => {
   it('hides when no rate or transfer', () => {
     expect(ledgerSignedCashbackMinor(-100_000, null, 'expense')).toBeNull();
@@ -128,6 +141,28 @@ describe('ledgerSignedCashbackMinor', () => {
 
   it('0% applied still shows a caption (₹0), not hidden', () => {
     expect(ledgerSignedCashbackMinor(-100_000, 0, 'expense')).toBe(0);
+  });
+});
+
+describe('cash-flow list sign + ledger helper matches form caption', () => {
+  it('expense spend, refund, and income share one ₹', () => {
+    const spendFlow = cashFlowListSignedAmountMinor('expense', 100_000);
+    expect(spendFlow).toBe(-100_000);
+    expect(ledgerSignedCashbackMinor(spendFlow, 500, 'expense')).toBe(
+      formSignedCashbackMinor(100_000, 500, 'expense'),
+    );
+
+    const refundFlow = cashFlowListSignedAmountMinor('expense', -100_000);
+    expect(refundFlow).toBe(100_000);
+    expect(ledgerSignedCashbackMinor(refundFlow, 500, 'expense')).toBe(
+      formSignedCashbackMinor(-100_000, 500, 'expense'),
+    );
+
+    const incomeFlow = cashFlowListSignedAmountMinor('income', 100_000);
+    expect(incomeFlow).toBe(100_000);
+    expect(ledgerSignedCashbackMinor(incomeFlow, 500, 'income')).toBe(
+      formSignedCashbackMinor(100_000, 500, 'income'),
+    );
   });
 });
 

@@ -10,9 +10,12 @@ import {
 } from '@/ui/analysis/analysisRoutes';
 import { analysisReportTitle } from '@/ui/analysis/analysisReports';
 import { useAnalysis } from '@/ui/analysis/useAnalysis';
+import { SheetEnterShell } from '@/ui/navigation/SheetEnterShell';
+import { useEnterTransitionReady } from '@/ui/navigation/useEnterTransitionReady';
 
 export default function AnalysisReportRoute() {
   const navigation = useNavigation();
+  const enterReady = useEnterTransitionReady();
   const raw = useLocalSearchParams<Record<string, string | string[]>>();
   const reportIdParam = Array.isArray(raw.reportId)
     ? raw.reportId[0]
@@ -32,11 +35,17 @@ export default function AnalysisReportRoute() {
     mode: 'report',
     reportId,
     seed,
+    lockScope,
+    loadEnabled: enterReady,
   });
 
   useLayoutEffect(() => {
     navigation.setOptions({ title: analysisReportTitle(reportId) });
   }, [navigation, reportId]);
+
+  if (!enterReady) {
+    return <SheetEnterShell />;
+  }
 
   return (
     <AnalysisStackScreen

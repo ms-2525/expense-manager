@@ -8,6 +8,7 @@ import { RemarksField } from '@/ui/components/RemarksField';
 import { SelectField, type SelectOption } from '@/ui/components/SelectField';
 import {
   TransactionFieldGroup,
+  remarksFieldGroupStyle,
 } from '@/ui/components/transactionFormChrome';
 
 type FlowAccent = { solid: string; soft: string };
@@ -59,7 +60,7 @@ export function TransactionFormSecondaryFields({
 }: Props) {
   return (
     <>
-      <TransactionFieldGroup>
+      <TransactionFieldGroup style={remarksFieldGroupStyle}>
         <RemarksField
           label="Remarks"
           value={remarks}

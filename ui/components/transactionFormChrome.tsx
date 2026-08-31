@@ -22,9 +22,18 @@ import { pickerSheetStyles } from '@/ui/components/pickerSheetStyles';
 import { transactionFormLayoutStyles as styles } from '@/ui/components/transactionFormLayoutStyles';
 import { colors, fonts, fontSize, iconSize, space } from '@/ui/theme/tokens';
 
-export function TransactionFieldGroup({ children }: { children: ReactNode }) {
-  return <View style={styles.group}>{children}</View>;
+export function TransactionFieldGroup({
+  children,
+  style,
+}: {
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+}) {
+  return <View style={[styles.group, style]}>{children}</View>;
 }
+
+/** Pass as `style` on the Remarks `TransactionFieldGroup` (suggestion overlay). */
+export const remarksFieldGroupStyle = styles.remarksFieldGroup;
 
 export function TransactionTypeHeaderWash({ tint }: { tint: string }) {
   return (

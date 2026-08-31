@@ -1,4 +1,6 @@
 import {
+  cashbackCaptionColor,
+  cashbackValueAccent,
   isGlobalTransferAmountNeutral,
   moneyColor,
   moneyColorRoleForSigned,
@@ -44,6 +46,22 @@ describe('moneyColor', () => {
     expect(moneyColor('positive')).toBe(colors.moneyPositive);
     expect(moneyColor('negative')).toBe(colors.moneyNegative);
     expect(moneyColor('zero')).toBe(colors.textPrimary);
+  });
+});
+
+describe('cashbackCaptionColor', () => {
+  it('mutes ₹0 and uses polarity for the rest', () => {
+    expect(cashbackCaptionColor(0)).toBe(colors.textMuted);
+    expect(cashbackCaptionColor(500)).toBe(colors.moneyPositive);
+    expect(cashbackCaptionColor(-500)).toBe(colors.moneyNegative);
+  });
+
+  it('builds the SelectField accent from a caption', () => {
+    expect(cashbackValueAccent(null)).toBeUndefined();
+    expect(cashbackValueAccent({ text: '+₹0.00', minor: 0 })).toEqual({
+      text: '+₹0.00',
+      color: colors.textMuted,
+    });
   });
 });
 

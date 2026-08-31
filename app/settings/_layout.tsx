@@ -64,6 +64,10 @@ export default function SettingsStackLayout() {
         options={{ title: 'Cashback rates' }}
       />
       <Stack.Screen
+        name="cashback-cap-rules"
+        options={{ title: 'Cashback cap rules' }}
+      />
+      <Stack.Screen
         name="master-scope"
         options={{ title: 'Master scope' }}
       />

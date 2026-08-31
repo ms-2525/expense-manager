@@ -7,6 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { memo } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import { AppPressable } from '@/ui/components/AppPressable';
+import { LedgerCashbackPill } from '@/ui/components/LedgerCashbackPill';
 
 import {
   formatMoneyMinor,
@@ -22,6 +23,7 @@ import {
 } from '@/domain/transactions';
 import type { TransactionStatus } from '@/storage/local';
 import {
+  cashbackCaptionColor,
   isGlobalTransferAmountNeutral,
   moneyColor,
   moneyColorRoleForSigned,
@@ -459,30 +461,31 @@ export const TransactionLedgerCard = memo(function TransactionLedgerCard({
                 ) : null}
                 {pills.length > 0 ? (
                   <View style={styles.pillRow}>
-                    {pills.map((pill) => (
-                      <View
-                        key={pill.key}
-                        style={[
-                          styles.pill,
-                          pill.variant === 'payee' && styles.pillPayee,
-                          pill.variant === 'mode' && styles.pillMode,
-                          pill.variant === 'cashback' && styles.pillCashback,
-                          pill.variant === 'tag' && styles.pillTag,
-                        ]}
-                      >
-                        <Text
+                    {pills.map((pill) =>
+                      pill.variant === 'cashback' ? (
+                        <LedgerCashbackPill key={pill.key} label={pill.label} />
+                      ) : (
+                        <View
+                          key={pill.key}
                           style={[
-                            styles.pillLabel,
-                            pill.variant === 'cashback' &&
-                              styles.pillLabelCashback,
-                            pill.variant === 'tag' && styles.pillLabelTag,
+                            styles.pill,
+                            pill.variant === 'payee' && styles.pillPayee,
+                            pill.variant === 'mode' && styles.pillMode,
+                            pill.variant === 'tag' && styles.pillTag,
                           ]}
-                          numberOfLines={1}
                         >
-                          {pill.label}
-                        </Text>
-                      </View>
-                    ))}
+                          <Text
+                            style={[
+                              styles.pillLabel,
+                              pill.variant === 'tag' && styles.pillLabelTag,
+                            ]}
+                            numberOfLines={1}
+                          >
+                            {pill.label}
+                          </Text>
+                        </View>
+                      ),
+                    )}
                   </View>
                 ) : null}
                 {notes ? (
@@ -515,14 +518,7 @@ export const TransactionLedgerCard = memo(function TransactionLedgerCard({
                   <Text
                     style={[
                       styles.cashbackAmt,
-                      {
-                        color:
-                          cashbackCaptionMinor === 0
-                            ? colors.textMuted
-                            : cashbackCaptionMinor > 0
-                              ? colors.moneyPositive
-                              : colors.moneyNegative,
-                      },
+                      { color: cashbackCaptionColor(cashbackCaptionMinor) },
                     ]}
                     numberOfLines={1}
                   >
@@ -797,10 +793,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.whiteA05,
     borderColor: colors.strokeStrong,
   },
-  pillCashback: {
-    backgroundColor: colors.warningLabelWash,
-    borderColor: colors.warningLabelBorder,
-  },
   pillTag: {
     backgroundColor: colors.primaryA08,
     borderColor: colors.primaryGlow,
@@ -809,9 +801,6 @@ const styles = StyleSheet.create({
     fontFamily: fonts.medium,
     fontSize: fontSize['2xs'],
     color: colors.textSoft,
-  },
-  pillLabelCashback: {
-    color: colors.btnWarningLabel,
   },
   pillLabelTag: {
     color: colors.primaryInk,

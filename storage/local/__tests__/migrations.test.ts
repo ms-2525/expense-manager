@@ -376,7 +376,7 @@ describe('applySchema migrations', () => {
     await applySchema(db);
 
     expect(stamps).toEqual([
-      19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31,
+      19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32,
     ]);
     expect(currentVersion()).toBe(SCHEMA_VERSION);
   });

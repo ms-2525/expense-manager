@@ -1,7 +1,16 @@
 import React from 'react';
 import renderer, { act } from 'react-test-renderer';
 
-import { HideArchivedAccountsHeaderButton } from '../HideArchivedAccountsHeaderButton';
+import {
+  HideArchivedAccountsHeaderButton,
+  useHideArchivedAccountsStackHeader,
+} from '../HideArchivedAccountsHeaderButton';
+
+const mockSetOptions = jest.fn();
+
+jest.mock('expo-router', () => ({
+  useNavigation: () => ({ setOptions: mockSetOptions }),
+}));
 
 jest.mock('@expo/vector-icons', () => ({
   Ionicons: 'Ionicons',
@@ -66,5 +75,66 @@ describe('HideArchivedAccountsHeaderButton', () => {
       btn.props.onPress();
     });
     expect(onValueChange).toHaveBeenCalledWith(false);
+  });
+});
+
+function StackHeaderHarness({
+  onApplyCashback,
+}: {
+  onApplyCashback?: () => void;
+}) {
+  useHideArchivedAccountsStackHeader(
+    {
+      hideArchivedAccounts: false,
+      setHideArchivedAccounts: () => undefined,
+    },
+    onApplyCashback ? { onApplyCashback } : undefined,
+  );
+  return null;
+}
+
+describe('useHideArchivedAccountsStackHeader', () => {
+  beforeEach(() => {
+    mockSetOptions.mockClear();
+  });
+
+  it('uses a price-tag for Apply cashback %, not a gift', () => {
+    act(() => {
+      renderer.create(
+        <StackHeaderHarness onApplyCashback={() => undefined} />,
+      );
+    });
+
+    const headerRight = mockSetOptions.mock.calls[0][0]
+      .headerRight as () => React.ReactElement;
+    let tree: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(headerRight());
+    });
+
+    expect(
+      tree!.root.findByProps({ accessibilityLabel: 'Apply cashback %' }),
+    ).toBeTruthy();
+    expect(tree!.root.findByProps({ name: 'pricetag-outline' })).toBeTruthy();
+    expect(tree!.root.findAllByProps({ name: 'gift-outline' })).toHaveLength(0);
+  });
+
+  it('omits the apply ring when the report is not cashback', () => {
+    act(() => {
+      renderer.create(<StackHeaderHarness />);
+    });
+
+    const headerRight = mockSetOptions.mock.calls[0][0]
+      .headerRight as () => React.ReactElement;
+    let tree: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(headerRight());
+    });
+
+    expect(
+      tree!.root.findAll(
+        (node) => node.props.accessibilityLabel === 'Apply cashback %',
+      ),
+    ).toHaveLength(0);
   });
 });

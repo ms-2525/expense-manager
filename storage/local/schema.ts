@@ -2,6 +2,7 @@
  * Phase A SQLite DDL — column names match PRD §27 (shared with Supabase later).
  */
 
+import { getCashbackCapCreateStatements } from '@/features/cashbackCap/storage/tables';
 import { getBillTrackerCreateStatements } from '@/features/billTracker/storage/tables';
 import { getBudgetCreateStatements } from '@/features/budget/storage/tables';
 import { getSmsAutofillCreateStatements } from '@/features/smsAutofill/storage/tables';
@@ -53,13 +54,14 @@ export const DATABASE_NAME = 'expense_manager.db';
  *     (user_id, recurring_template_id, transaction_date) WHERE
  *     status = 'recurring' AND recurring_template_id IS NOT NULL.
  *     Catch-up Accept cannot post the same template+date twice.
+ * v32: cashback cap rules (features/cashbackCap — discardable)
  *
  * Keep this history. CREATE is the full current schema for new installs;
  * runMigrations in db.ts upgrades existing device files and stamps
  * schema_migrations after **each** step (not only at SCHEMA_VERSION).
  * Do not squash data-rewriting versions because the app is not in a store.
  */
-export const SCHEMA_VERSION = 31;
+export const SCHEMA_VERSION = 32;
 
 export const PHASE_A_TABLES = [
   'user_profile',
@@ -92,6 +94,9 @@ export const PHASE_A_TABLES = [
   'bill_tracker_payments',
   'bill_tracker_notes',
   'bill_tracker_note_attachments',
+  'cashback_cap_period_overrides',
+  'cashback_cap_rule_rates',
+  'cashback_cap_rules',
   'schema_migrations',
 ] as const;
 
@@ -587,5 +592,8 @@ export function getCreateStatements(): string[] {
 
     // Single source of truth: features/billTracker/storage/tables.ts
     ...getBillTrackerCreateStatements(),
+
+    // Single source of truth: features/cashbackCap/storage/tables.ts
+    ...getCashbackCapCreateStatements(),
   ];
 }

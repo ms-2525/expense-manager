@@ -77,6 +77,9 @@ export {
   openStatementWindow,
   previousStatementCloseIso,
   statementCloseIso,
+  statementCycleWindowForDate,
+  isStatementCycleWindow,
+  shiftStatementCycleWindow,
   type StatementWindow,
 } from './statementWindows';
 

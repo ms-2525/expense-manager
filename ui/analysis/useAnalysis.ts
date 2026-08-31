@@ -13,6 +13,7 @@ import {
   analysisDateOnly,
   analysisLineMatchesFlow,
   buildCashbackReport,
+  cashbackReportSourceLines,
   buildCashbackRatesReport,
   buildTopTransactions,
   buildTransferList,
@@ -28,6 +29,7 @@ import {
   computeTransferTotals,
   DEFAULT_ANALYSIS_PERIOD_COUNT,
   formatAnalysisWindowRange,
+  analysisWindowNewestPeriodSpan,
   lineTouchesAccount,
   todayIsoLocal,
   type AnalysisFlow,
@@ -43,6 +45,7 @@ import {
   DEFAULT_DATE_DISPLAY_FORMAT,
   DEFAULT_FY_START_MONTH,
   pad2,
+  statementCycleWindowForDate,
   type DateDisplayFormat,
 } from '@/domain/dates';
 import type { MasterScope } from '@/domain/masters';
@@ -59,6 +62,12 @@ import { useDataMode } from '@/storage/mode/DataModeContext';
 import { useSoftRefreshLoading } from '@/ui/hooks/useSoftRefreshLoading';
 import type { AnalysisLine } from '@/domain/analysis/lines';
 
+import {
+  analysisPeriodAfterAccountFilter,
+  isCreditCardStatementCyclePeriod,
+  shiftedStatementCyclePeriod,
+  statementCycleStepAvailability,
+} from './analysisAccountPeriod';
 import {
   analysisWindowPeriodCount,
   type AnalysisReportId,
@@ -122,6 +131,12 @@ type AnalysisData = {
   categoryMasterScope: MasterScope;
   payeeMasterScope: MasterScope;
   loading: boolean;
+  /**
+   * True while a reload is in flight after the first successful paint.
+   * Hub keeps last paint (`listRefreshPaint`). Cashback amount / rates swap
+   * the heavy list for a spinner (`analysisHeavyBodyBusy`).
+   */
+  refreshing: boolean;
   error: string | null;
 };
 
@@ -209,6 +224,58 @@ function calMonthFromPeriod(
   return { calYear: y, calMonth: m };
 }
 
+function applyAccountPeriodFields(
+  s: AnalysisState,
+  period: {
+    grain: AnalysisGrain;
+    customStartIso: string | null;
+    customEndIso: string | null;
+    periodOffset: number;
+    periodCount: number;
+  },
+  fyStartMonth: number,
+): AnalysisState {
+  if (period.customStartIso != null && period.customEndIso != null) {
+    const window = buildCustomAnalysisWindow(
+      period.customStartIso,
+      period.customEndIso,
+      period.grain,
+    );
+    const range = window.customRange!;
+    const cal = calMonthFromPeriod(window.periods[0]);
+    return {
+      ...s,
+      grain: period.grain,
+      customStartIso: range.startIso,
+      customEndIso: range.endIso,
+      periodOffset: 0,
+      periodCount: 1,
+      compareA: 0,
+      compareB: 0,
+      ...(cal ?? {}),
+    };
+  }
+
+  const next: AnalysisState = {
+    ...s,
+    grain: period.grain,
+    customStartIso: null,
+    customEndIso: null,
+    periodOffset: period.periodOffset,
+    periodCount: period.periodCount,
+  };
+  const { compareA, compareB } = clampCompareIndices(
+    next.periodCount,
+    s.compareA,
+    s.compareB,
+  );
+  const window = resolveAnalysisWindow(next, fyStartMonth);
+  const cal = calMonthFromPeriod(window.periods[0]);
+  return cal
+    ? { ...next, compareA, compareB, ...cal }
+    : { ...next, compareA, compareB };
+}
+
 function clampCompareIndices(
   periodCount: number,
   compareA: number,
@@ -236,6 +303,13 @@ export type UseAnalysisOptions = {
   reportId?: AnalysisReportId | null;
   focusAccountId?: string | null;
   focusAccountName?: string | null;
+  /** Card statement doorway — locks scope chips on stack report. */
+  lockScope?: boolean;
+  /**
+   * When false, skip SQLite (wait for native stack enter — same gate as
+   * Search / Add). Default true.
+   */
+  loadEnabled?: boolean;
   seed?: Partial<
     Pick<
       AnalysisState,
@@ -291,10 +365,12 @@ function initialState(options?: UseAnalysisOptions): AnalysisState {
 
 export function useAnalysis(options?: UseAnalysisOptions) {
   const { userId } = useDataMode();
+  const loadEnabled = options?.loadEnabled !== false;
   const { loading, setLoading, beginSoftLoad, markSoftPainted } =
     useSoftRefreshLoading();
   const [state, setState] = useState<AnalysisState>(() => initialState(options));
   const fyStartMonthRef = useRef(DEFAULT_FY_START_MONTH);
+  const monthOffsetBeforeCardRef = useRef<number | null>(null);
   const [hideArchivedAccounts, setHideArchivedAccountsState] = useState(
     () => sessionHideArchivedAccounts,
   );
@@ -311,6 +387,7 @@ export function useAnalysis(options?: UseAnalysisOptions) {
     categoryMasterScope: 'global',
     payeeMasterScope: 'global',
     loading: true,
+    refreshing: false,
     error: null,
   });
 
@@ -321,6 +398,9 @@ export function useAnalysis(options?: UseAnalysisOptions) {
       return;
     }
     beginSoftLoad('analysis');
+    setData((d) =>
+      d.accounts.length > 0 ? { ...d, refreshing: true, error: null } : d,
+    );
     try {
       const db = await openAppDatabase();
       const [accounts, accountTypes, profile, scopes] = await Promise.all([
@@ -368,6 +448,7 @@ export function useAnalysis(options?: UseAnalysisOptions) {
         categoryMasterScope: scopes.category,
         payeeMasterScope: scopes.payee,
         loading: false,
+        refreshing: false,
         error: null,
       });
       markSoftPainted('analysis');
@@ -375,6 +456,7 @@ export function useAnalysis(options?: UseAnalysisOptions) {
       setData((d) => ({
         ...d,
         loading: false,
+        refreshing: false,
         error: e instanceof Error ? e.message : 'Could not load analysis data.',
       }));
     } finally {
@@ -397,13 +479,15 @@ export function useAnalysis(options?: UseAnalysisOptions) {
   useFocusEffect(
     useCallback(() => {
       setHideArchivedAccountsState(sessionHideArchivedAccounts);
+      if (!loadEnabled) return;
       void load();
-    }, [load]),
+    }, [load, loadEnabled]),
   );
 
   const setGrain = useCallback(
     (grain: AnalysisGrain) => {
       // Grain mode clears custom range and resets the window to “ending now”.
+      monthOffsetBeforeCardRef.current = null;
       setState((s) => {
         const next = {
           ...s,
@@ -457,12 +541,40 @@ export function useAnalysis(options?: UseAnalysisOptions) {
 
   /**
    * Slide the last-N window: +1 = one grain step further into the past,
-   * −1 = toward the present (clamped at 0). No-op in custom mode.
+   * −1 = toward the present (clamped at 0).
+   * Credit-card statement-cycle custom: previous / next cycle instead.
    * Also moves cash-flow calendar to the newest period’s month.
    */
   const stepPeriodOffset = useCallback(
     (dir: 1 | -1) => {
       setState((s) => {
+        const cycleArgs = {
+          account:
+            data.accounts.find((a) => a.id === s.accountId) ?? null,
+          customStartIso: s.customStartIso,
+          customEndIso: s.customEndIso,
+        };
+        if (isCreditCardStatementCyclePeriod(cycleArgs)) {
+          const shifted = shiftedStatementCyclePeriod(
+            cycleArgs.customStartIso,
+            cycleArgs.customEndIso,
+            cycleArgs.account.billingCycleDay,
+            dir,
+            todayIsoLocal(),
+          );
+          if (!shifted) return s;
+          return applyAccountPeriodFields(
+            s,
+            {
+              grain: s.grain,
+              customStartIso: shifted.startIso,
+              customEndIso: shifted.endIso,
+              periodOffset: 0,
+              periodCount: 1,
+            },
+            data.fyStartMonth,
+          );
+        }
         if (isCustomPeriodState(s)) return s;
         const periodOffset = clampAnalysisPeriodOffset(s.periodOffset + dir);
         const next = { ...s, periodOffset };
@@ -471,34 +583,84 @@ export function useAnalysis(options?: UseAnalysisOptions) {
         return cal ? { ...next, ...cal } : next;
       });
     },
-    [data.fyStartMonth],
+    [data.fyStartMonth, data.accounts],
   );
 
   const resetPeriodOffset = useCallback(() => {
     setState((s) => {
+      const cycleArgs = {
+        account: data.accounts.find((a) => a.id === s.accountId) ?? null,
+        customStartIso: s.customStartIso,
+        customEndIso: s.customEndIso,
+      };
+      if (isCreditCardStatementCyclePeriod(cycleArgs)) {
+        const open = statementCycleWindowForDate(
+          todayIsoLocal(),
+          cycleArgs.account.billingCycleDay,
+        );
+        return applyAccountPeriodFields(
+          s,
+          {
+            grain: s.grain,
+            customStartIso: open.startIso,
+            customEndIso: open.endIso,
+            periodOffset: 0,
+            periodCount: 1,
+          },
+          data.fyStartMonth,
+        );
+      }
       const next = { ...s, periodOffset: 0 };
       const window = resolveAnalysisWindow(next, data.fyStartMonth);
       const cal = calMonthFromPeriod(window.periods[0]);
       return cal ? { ...next, ...cal } : next;
     });
-  }, [data.fyStartMonth]);
+  }, [data.fyStartMonth, data.accounts]);
 
   const setMatrixCategoryId = useCallback((categoryId: string | null) => {
     setState((s) => ({ ...s, matrixCategoryId: categoryId }));
   }, []);
 
   const setAccount = useCallback((accountName: string, accounts: Account[]) => {
-    if (accountName === 'All accounts') {
-      setState((s) => ({ ...s, accountName: 'All accounts', accountId: null }));
-      return;
-    }
-    const match = accounts.find((a) => a.name === accountName);
-    setState((s) => ({
-      ...s,
-      accountName,
-      accountId: match?.id ?? null,
-    }));
-  }, []);
+    const match =
+      accountName === 'All accounts'
+        ? null
+        : (accounts.find((a) => a.name === accountName) ?? null);
+    const nextId = match?.id ?? null;
+    setState((s) => {
+      if (s.accountId === nextId) {
+        return {
+          ...s,
+          accountName: match ? accountName : 'All accounts',
+          accountId: nextId,
+        };
+      }
+      const currentWindow = resolveAnalysisWindow(s, data.fyStartMonth);
+      const anchorIso =
+        analysisWindowNewestPeriodSpan(currentWindow)?.startIso ??
+        todayIsoLocal();
+      const { period, savedMonthPeriodOffset } =
+        analysisPeriodAfterAccountFilter({
+          account: match,
+          anchorIso,
+          grain: s.grain,
+          periodOffset: s.periodOffset,
+          periodCount: s.periodCount,
+          isCustom: isCustomPeriodState(s),
+          savedMonthPeriodOffset: monthOffsetBeforeCardRef.current,
+        });
+      monthOffsetBeforeCardRef.current = savedMonthPeriodOffset;
+      return applyAccountPeriodFields(
+        {
+          ...s,
+          accountName: match ? accountName : 'All accounts',
+          accountId: nextId,
+        },
+        period,
+        data.fyStartMonth,
+      );
+    });
+  }, [data.fyStartMonth]);
 
   const setFlow = useCallback((flow: AnalysisFlow) => {
     // Flow change invalidates a single-category filter (ids are per I/E set;
@@ -519,12 +681,31 @@ export function useAnalysis(options?: UseAnalysisOptions) {
         if (!s.accountId) return s;
         const selected = data.accounts.find((a) => a.id === s.accountId);
         if (selected?.isArchived) {
-          return { ...s, accountId: null, accountName: 'All accounts' };
+          const currentWindow = resolveAnalysisWindow(s, data.fyStartMonth);
+          const anchorIso =
+            analysisWindowNewestPeriodSpan(currentWindow)?.startIso ??
+            todayIsoLocal();
+          const { period, savedMonthPeriodOffset } =
+            analysisPeriodAfterAccountFilter({
+              account: null,
+              anchorIso,
+              grain: s.grain,
+              periodOffset: s.periodOffset,
+              periodCount: s.periodCount,
+              isCustom: isCustomPeriodState(s),
+              savedMonthPeriodOffset: monthOffsetBeforeCardRef.current,
+            });
+          monthOffsetBeforeCardRef.current = savedMonthPeriodOffset;
+          return applyAccountPeriodFields(
+            { ...s, accountId: null, accountName: 'All accounts' },
+            period,
+            data.fyStartMonth,
+          );
         }
         return s;
       });
     },
-    [data.accounts],
+    [data.accounts, data.fyStartMonth],
   );
 
   const setCompare = useCallback((a: number, b: number) => {
@@ -722,15 +903,15 @@ export function useAnalysis(options?: UseAnalysisOptions) {
   }, [scopedLines, data.window]);
 
   const cashbackReport = useMemo(() => {
-    const flow = state.flow === 'transfer' ? 'all' : state.flow;
-    const lines = scopedLines.filter((l) => {
-      if (l.type === 'transfer') return false;
-      return analysisLineMatchesFlow(l, flow);
-    });
-    return buildCashbackReport(lines, data.window);
+    return buildCashbackReport(
+      cashbackReportSourceLines(scopedLines, state.flow),
+      data.window,
+    );
   }, [scopedLines, data.window, state.flow]);
 
   const cashbackRatesReport = useMemo(() => {
+    const fromStatement =
+      options?.lockScope === true && options?.reportId === 'cashback-rates';
     return buildCashbackRatesReport(
       scopedLines,
       data.window,
@@ -739,8 +920,21 @@ export function useAnalysis(options?: UseAnalysisOptions) {
         name: a.name,
         icon: a.icon,
       })),
+      fromStatement
+        ? {
+            includeNoRateByCategory: true,
+            pinnedAccountId: state.accountId,
+          }
+        : undefined,
     );
-  }, [scopedLines, data.window, visibleAccounts]);
+  }, [
+    scopedLines,
+    data.window,
+    visibleAccounts,
+    options?.lockScope,
+    options?.reportId,
+    state.accountId,
+  ]);
 
   const rankedByField = useMemo(() => {
     const flow = state.flow;
@@ -769,9 +963,25 @@ export function useAnalysis(options?: UseAnalysisOptions) {
   );
 
   const isCustomPeriod = isCustomPeriodState(state);
-  const canStepPeriodForward = !isCustomPeriod && state.periodOffset > 0;
-  const canStepPeriodBack =
-    !isCustomPeriod && state.periodOffset < ANALYSIS_PERIOD_OFFSET_MAX;
+  const cycleArgs = {
+    account: data.accounts.find((a) => a.id === state.accountId) ?? null,
+    customStartIso: state.customStartIso,
+    customEndIso: state.customEndIso,
+  };
+  const cycleStep = isCreditCardStatementCyclePeriod(cycleArgs)
+    ? statementCycleStepAvailability({
+        startIso: cycleArgs.customStartIso,
+        endIso: cycleArgs.customEndIso,
+        billingCycleDay: cycleArgs.account.billingCycleDay,
+        asOfIso: todayIsoLocal(),
+      })
+    : null;
+  const canStepPeriodForward = cycleStep
+    ? cycleStep.canNewer
+    : !isCustomPeriod && state.periodOffset > 0;
+  const canStepPeriodBack = cycleStep
+    ? cycleStep.canOlder
+    : !isCustomPeriod && state.periodOffset < ANALYSIS_PERIOD_OFFSET_MAX;
 
   return {
     state,

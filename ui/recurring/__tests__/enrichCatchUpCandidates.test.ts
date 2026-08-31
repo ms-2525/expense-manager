@@ -1,4 +1,4 @@
-import { totalsByIsoDate } from '@/domain/money';
+import { ledgerSignedCashbackMinor, totalsByIsoDate } from '@/domain/money';
 import type { CatchUpCandidate } from '@/domain/recurring';
 
 import {
@@ -85,5 +85,64 @@ describe('enrichCatchUpCandidates', () => {
     const day = totalsByIsoDate(lines);
     expect(day.get('2026-08-01')?.investmentCount).toBe(1);
     expect(day.get('2026-08-01')?.expenseCount).toBe(0);
+  });
+
+  it('keeps template cashback % on the global card amount', () => {
+    const lines = enrichCatchUpCandidates(
+      [
+        candidate({
+          type: 'expense',
+          scheduledDate: '2026-08-01',
+          expenseAmountMinor: 10_000,
+          cashbackPercentBp: 500,
+        }),
+      ],
+      [
+        {
+          id: 'acct-a',
+          userId: 'user-1',
+          name: 'Bank',
+          type: 'Bank',
+          isCreditCard: false,
+          openingBalanceMinor: 0,
+          openingAsOfDate: '2026-01-01',
+          creditLimitMinor: null,
+          billingCycleDay: null,
+          paymentDueDay: null,
+          colorHex: null,
+          icon: null,
+          sortOrder: 0,
+          isArchived: false,
+          createdAt: 't',
+          updatedAt: 't',
+        },
+      ],
+      [
+        {
+          id: 'cat-inv',
+          userId: 'user-1',
+          name: 'Mutual funds',
+          kind: 'expense',
+          isInvestment: true,
+          accountId: null,
+          isSystem: false,
+          icon: null,
+          sortOrder: 0,
+        },
+      ],
+      [],
+      [],
+      [],
+    );
+    const row = lines[0]!;
+    expect(row.cashbackPercentBp).toBe(500);
+    expect(row.amountMinor).toBe(-10_000);
+    expect(
+      ledgerSignedCashbackMinor(
+        row.amountMinor,
+        row.cashbackPercentBp,
+        row.type,
+      ),
+    ).toBe(500);
   });
 });

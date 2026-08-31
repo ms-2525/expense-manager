@@ -37,12 +37,8 @@ import {
   DEFAULT_AMOUNT_DISPLAY_FORMAT,
   formatAmountFieldDisplay,
   formatBpAsPercent,
-  formatPercentLabel,
-  formatSignedCashback,
   minorToAmountInput,
   parseAmountToMinor,
-  parsePercentToBp,
-  signedCashbackAmountMinor,
   type AmountDisplayFormat,
 } from '@/domain/money';
 import {
@@ -91,7 +87,13 @@ import {
   TransactionFieldGroup,
   TransactionFormHero,
   TransactionTypeHeaderWash,
+  remarksFieldGroupStyle,
 } from '@/ui/components/transactionFormChrome';
+import {
+  cashbackRateOptionsFromBp,
+  liveCashbackDisplay,
+  mergeCashbackSelectOptions,
+} from '@/ui/components/transactionFormDerived';
 import { transactionFormLayoutStyles as styles } from '@/ui/components/transactionFormLayoutStyles';
 import { UnsavedChangesDialog } from '@/ui/components/UnsavedChangesDialog';
 import { noticeDialogTone } from '@/ui/components/noticeDialogTone';
@@ -104,7 +106,10 @@ import {
 } from '@/ui/navigation/useUnsavedLeaveGuard';
 import { resolveMasterEmoji } from '@/ui/emoji/masterEmoji';
 import { afterOverlayExit } from '@/ui/motion';
-import { transactionPrimaryAmountColorRole } from '@/ui/presentation';
+import {
+  cashbackValueAccent,
+  transactionPrimaryAmountColorRole,
+} from '@/ui/presentation';
 import {
   buildRecurringTemplateInput,
   type RecurringTemplateFormValues,
@@ -483,55 +488,34 @@ export function RecurringTemplateForm({
   );
 
   const cashbackRateOptions = useMemo(
-    () =>
-      scopedCashback.map((r) => ({
-        value: formatBpAsPercent(r.percentBp),
-        label: formatPercentLabel(r.percentBp),
-      })),
+    () => cashbackRateOptionsFromBp(scopedCashback),
     [scopedCashback],
   );
 
-  const liveCashback = useMemo(() => {
-    try {
-      const amountMinor = values.amount.trim()
-        ? parseAmountToMinor(values.amount, amountDisplayFormat)
-        : 0;
-      const bp = parsePercentToBp(values.cashbackPercent);
-      if (bp === 0 || amountMinor === 0) return null;
-      const minor = signedCashbackAmountMinor(amountMinor, bp, values.type);
-      if (minor === 0) return null;
-      return formatSignedCashback(minor, currencySymbol, amountDisplayFormat);
-    } catch {
-      return null;
-    }
-  }, [
-    values.amount,
-    values.cashbackPercent,
-    values.type,
-    amountDisplayFormat,
-    currencySymbol,
-  ]);
+  const liveCashback = useMemo(
+    () =>
+      liveCashbackDisplay(
+        values.amount,
+        values.cashbackPercent,
+        values.type,
+        amountDisplayFormat,
+        currencySymbol,
+      ),
+    [
+      values.amount,
+      values.cashbackPercent,
+      values.type,
+      amountDisplayFormat,
+      currencySymbol,
+    ],
+  );
 
-  const cashbackSelectOptions = useMemo(() => {
-    const opts = [...cashbackRateOptions];
-    const current = values.cashbackPercent.trim();
-    if (current && !opts.some((o) => o.value === current)) {
-      opts.unshift({
-        value: current,
-        label: current.includes('%') ? current : `${current}%`,
-      });
-    }
-    return opts;
-  }, [cashbackRateOptions, values.cashbackPercent]);
+  const cashbackSelectOptions = useMemo(
+    () => mergeCashbackSelectOptions(cashbackRateOptions, values.cashbackPercent),
+    [cashbackRateOptions, values.cashbackPercent],
+  );
 
-  const cashbackAccent = liveCashback
-    ? {
-        text: liveCashback.text,
-        color: liveCashback.positive
-          ? colors.moneyPositive
-          : colors.moneyNegative,
-      }
-    : undefined;
+  const cashbackAccent = cashbackValueAccent(liveCashback);
 
   function patch(partial: Partial<RecurringTemplateFormValues>) {
     onClearError?.();
@@ -887,7 +871,7 @@ export function RecurringTemplateForm({
             />
           ) : null}
 
-          <TransactionFieldGroup>
+          <TransactionFieldGroup style={remarksFieldGroupStyle}>
             <RemarksField
               label="Remarks"
               value={values.remarks}

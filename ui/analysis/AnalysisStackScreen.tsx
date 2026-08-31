@@ -4,8 +4,16 @@
  */
 
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
-import { useCallback, useRef, useState, type ReactNode } from 'react';
 import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import {
+  InteractionManager,
   ScrollView,
   StyleSheet,
   Text,
@@ -16,6 +24,8 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import {
   analysisWindowNewestPeriodSpan,
   formatCashbackReportRateLabel,
+  type AnalysisFlow,
+  type AnalysisGrain,
   type CashbackReportRateKey,
 } from '@/domain/analysis';
 import { AnalysisCategoriesReport } from '@/ui/analysis/AnalysisCategoriesReport';
@@ -31,6 +41,11 @@ import {
 } from '@/ui/analysis/cashbackRatesDimension';
 import { analysisAccountHref, scopeFromAnalysisState } from '@/ui/analysis/analysisRoutes';
 import {
+  analysisChromeWindowCaughtUp,
+  analysisHeavyBodyBusy,
+} from '@/ui/analysis/analysisHeavyPaint';
+import {
+  analysisReportDefersHeavyBody,
   analysisReportOmitsTransferFlow,
   analysisScopeChromeFlags,
   type AnalysisReportId,
@@ -42,8 +57,9 @@ import { useAnalysisTransactionSheet } from '@/ui/analysis/useAnalysisTransactio
 import { FilterChip } from '@/ui/components/FilterChipStrip';
 import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { Screen } from '@/ui/components/Screen';
-import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
+import { LoadingCenter, LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { useReopenSheetAfterManageGear } from '@/ui/hooks/useReopenSheetAfterManageGear';
+import { MotionView, motionDuration, useOverlayHandoff } from '@/ui/motion';
 import { listRefreshPaint } from '@/ui/presentation/listRefreshPaint';
 import type { Account } from '@/storage/local';
 import { space, colors, fonts, fontSize } from '@/ui/theme/tokens';
@@ -77,6 +93,63 @@ export function AnalysisStackScreen({
   const router = useRouter();
   const { state, data } = analysis;
   const txnSheet = useAnalysisTransactionSheet(analysis, { variant, reportId });
+  const deferHeavy = analysisReportDefersHeavyBody(reportId);
+  const [filterBusy, setFilterBusy] = useState(false);
+  const handoff = useOverlayHandoff();
+
+  const runAfterSheet = useCallback(
+    (next: () => void) => {
+      if (!deferHeavy) {
+        next();
+        return;
+      }
+      handoff(true, () => {
+        setFilterBusy(true);
+        next();
+      });
+    },
+    [deferHeavy, handoff],
+  );
+
+  const runImmediateBusy = useCallback(
+    (next: () => void) => {
+      if (!deferHeavy) {
+        next();
+        return;
+      }
+      setFilterBusy(true);
+      next();
+    },
+    [deferHeavy],
+  );
+
+  const chromeAnalysis = useMemo((): AnalysisApi => {
+    if (!deferHeavy) return analysis;
+    return {
+      ...analysis,
+      setAccount: (name: string, accounts: Account[]) => {
+        runAfterSheet(() => analysis.setAccount(name, accounts));
+      },
+      setFlow: (flow: AnalysisFlow) => {
+        runAfterSheet(() => analysis.setFlow(flow));
+      },
+      setGrain: (grain: AnalysisGrain) => {
+        runAfterSheet(() => analysis.setGrain(grain));
+      },
+      setCustomRange: (startIso: string, endIso: string) => {
+        runAfterSheet(() => analysis.setCustomRange(startIso, endIso));
+      },
+      stepPeriodOffset: (dir: 1 | -1) => {
+        runImmediateBusy(() => analysis.stepPeriodOffset(dir));
+      },
+      resetPeriodOffset: () => {
+        runImmediateBusy(() => analysis.resetPeriodOffset());
+      },
+      setHideArchivedAccounts: (hide: boolean) => {
+        runImmediateBusy(() => analysis.setHideArchivedAccounts(hide));
+      },
+    };
+  }, [analysis, deferHeavy, runAfterSheet, runImmediateBusy]);
 
   const [calendarLandscape, setCalendarLandscape] = useState(false);
   const [cashbackDimension, setCashbackDimension] =
@@ -110,7 +183,7 @@ export function AnalysisStackScreen({
     state.accountId,
   ]);
   useHideArchivedAccountsStackHeader(
-    analysis,
+    chromeAnalysis,
     reportId === 'cashback-rates' || reportId === 'cashback'
       ? { onApplyCashback: openApplyCashback }
       : undefined,
@@ -153,6 +226,42 @@ export function AnalysisStackScreen({
     },
     [router, state],
   );
+
+  const windowCaughtUp = analysisChromeWindowCaughtUp(state, data.window);
+  useEffect(() => {
+    if (!deferHeavy || !filterBusy) return;
+    if (!windowCaughtUp) return;
+    let interactionsDone = false;
+    let minDone = false;
+    const tryClear = () => {
+      if (interactionsDone && minDone) setFilterBusy(false);
+    };
+    const task = InteractionManager.runAfterInteractions(() => {
+      interactionsDone = true;
+      tryClear();
+    });
+    const minTimer = setTimeout(() => {
+      minDone = true;
+      tryClear();
+    }, motionDuration.fade);
+    const capTimer = setTimeout(() => {
+      setFilterBusy(false);
+    }, motionDuration.sheet + 120);
+    return () => {
+      task.cancel();
+      clearTimeout(minTimer);
+      clearTimeout(capTimer);
+    };
+  }, [
+    deferHeavy,
+    filterBusy,
+    windowCaughtUp,
+    state.flow,
+    chromeAnalysis.hideArchivedAccounts,
+    cashbackRateFilter,
+  ]);
+
+  const bodyBusy = deferHeavy && analysisHeavyBodyBusy(filterBusy);
 
   const paint = listRefreshPaint({
     loading: data.loading,
@@ -198,7 +307,7 @@ export function AnalysisStackScreen({
   const showScopeChrome = !lockScope || showCashbackDimChips;
   const renderScopeChrome = () => (
     <AnalysisScopeChrome
-      analysis={analysis}
+      analysis={chromeAnalysis}
       showFlow={chromeFlags.showFlow}
       showCategory={chromeFlags.showCategory}
       showPeriodCount={chromeFlags.showPeriodCount}
@@ -256,19 +365,25 @@ export function AnalysisStackScreen({
 
       <ScrollView
         style={styles.flex}
-        contentContainerStyle={styles.scrollPad}
+        contentContainerStyle={[
+          styles.scrollPad,
+          bodyBusy ? styles.bodyBusy : null,
+        ]}
         showsVerticalScrollIndicator={false}
         nestedScrollEnabled
         removeClippedSubviews={false}
         keyboardShouldPersistTaps="handled"
       >
-        {variant === 'account-cats' ? (
+        {bodyBusy ? (
+          <LoadingCenter />
+        ) : variant === 'account-cats' ? (
           <AnalysisCategoriesReport
             analysis={analysis}
             onCellPress={txnSheet.openCell}
           />
         ) : reportId ? (
-          <AnalysisReportBody
+          <MotionView>
+            <AnalysisReportBody
             reportId={reportId}
             analysis={analysis}
             onOpenAccount={openAccount}
@@ -277,8 +392,11 @@ export function AnalysisStackScreen({
             onCashbackRatePress={txnSheet.openCashbackRate}
             onDayPress={txnSheet.openCalendarDay}
             cashbackRatesDimension={cashbackDimension}
+            showNoRateByCategory={lockScope && reportId === 'cashback-rates'}
             cashbackRateFilter={cashbackRateFilter}
-            onCashbackRateFilterChange={setCashbackRateFilter}
+            onCashbackRateFilterChange={(next) => {
+              runImmediateBusy(() => setCashbackRateFilter(next));
+            }}
             onCalendarSummaryPress={txnSheet.openCalendarSummary}
             calendarScopeChrome={
               reportId === 'cashflow' ? renderScopeChrome() : undefined
@@ -306,6 +424,7 @@ export function AnalysisStackScreen({
             }
             onCalendarLandscapePanelDismiss={txnSheet.closeSheet}
           />
+          </MotionView>
         ) : null}
       </ScrollView>
 
@@ -316,7 +435,9 @@ export function AnalysisStackScreen({
           selected={cashbackRateFilter}
           currencySymbol={data.currencySymbol}
           amountDisplayFormat={data.amountDisplayFormat}
-          onApply={setCashbackRateFilter}
+          onApply={(next) => {
+            runAfterSheet(() => setCashbackRateFilter(next));
+          }}
           onDismiss={() => setCashbackRateSheetOpen(false)}
         />
       ) : null}
@@ -342,6 +463,7 @@ export function AnalysisStackScreen({
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   scrollPad: { paddingBottom: space[24] },
+  bodyBusy: { flexGrow: 1 },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   lockedError: {
     fontFamily: fonts.medium,

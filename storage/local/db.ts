@@ -21,6 +21,7 @@ import {
 } from './schema';
 import { buildSeedPlan } from './seed';
 import { ensureSmsHelperStore } from './smsHelper';
+import { getCashbackCapCreateStatements } from '@/features/cashbackCap/storage/tables';
 import { getBillTrackerCreateStatements } from '@/features/billTracker/storage/tables';
 import { getBudgetCreateStatements } from '@/features/budget/storage/tables';
 import { getSmsAutofillCreateStatements } from '@/features/smsAutofill/storage/tables';
@@ -311,6 +312,11 @@ async function runMigrations(db: AppDatabase): Promise<void> {
     await migrateRecurringOccurrenceUniqueIndex(db);
     version = await advanceSchemaVersion(db, 31);
   }
+
+  if (version < 32) {
+    await migrateCashbackCapTables(db);
+    version = await advanceSchemaVersion(db, 32);
+  }
 }
 
 /**
@@ -339,6 +345,16 @@ async function migrateBudgetTables(db: AppDatabase): Promise<void> {
  */
 async function migrateBillTrackerTables(db: AppDatabase): Promise<void> {
   for (const sql of getBillTrackerCreateStatements()) {
+    await db.execAsync(sql);
+  }
+}
+
+/**
+ * v32: Cashback cap rules (discardable `features/cashbackCap`).
+ * CREATE IF NOT EXISTS — safe if already present from a fresh install.
+ */
+async function migrateCashbackCapTables(db: AppDatabase): Promise<void> {
+  for (const sql of getCashbackCapCreateStatements()) {
     await db.execAsync(sql);
   }
 }

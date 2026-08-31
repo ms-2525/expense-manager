@@ -1,6 +1,7 @@
 import {
   filterNoteSuggestions,
   noteSuggestionMatchRank,
+  noteSuggestionsForAboveInputPanel,
   NOTE_SUGGESTION_LIST_LIMIT,
 } from '../noteSuggestions';
 
@@ -103,6 +104,21 @@ describe('filterNoteSuggestions', () => {
 
   it('default list limit is 10', () => {
     expect(NOTE_SUGGESTION_LIST_LIMIT).toBe(10);
+  });
+});
+
+describe('noteSuggestionsForAboveInputPanel', () => {
+  it('reverses ranked list so best match sits nearest the input', () => {
+    const ranked = ['Ice Cream', 'Ice Cream for Mummy', 'Natural Ice Cream'];
+    expect(noteSuggestionsForAboveInputPanel(ranked)).toEqual([
+      'Natural Ice Cream',
+      'Ice Cream for Mummy',
+      'Ice Cream',
+    ]);
+  });
+
+  it('returns empty for empty input', () => {
+    expect(noteSuggestionsForAboveInputPanel([])).toEqual([]);
   });
 });
 

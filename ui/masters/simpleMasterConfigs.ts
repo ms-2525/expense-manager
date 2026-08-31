@@ -37,6 +37,7 @@ import {
   type PaymentMode,
   type Tag,
 } from '@/storage/local';
+import { CASHBACK_RATES_EMPTY_ICON } from '@/ui/analysis/cashbackPageIcons';
 
 import type { SimpleMasterManageConfig } from './SimpleMasterManageScreen';
 
@@ -184,7 +185,7 @@ export function createCashbackRatesManageConfig(
     addAccessibilityLabel: 'Add cashback rate',
     emptyTitle: 'No cashback rates yet',
     emptyBody: 'Add a percentage you earn back on spends.',
-    emptyIcon: 'gift-outline',
+    emptyIcon: CASHBACK_RATES_EMPTY_ICON,
     nameLabel: 'Percentage',
     namePlaceholder: 'e.g. 1.75',
     nameRequiredBody: 'Enter a cashback percentage.',

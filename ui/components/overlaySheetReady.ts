@@ -20,6 +20,16 @@ export function imeHeightOpen(height: number | null | undefined): height is numb
   return height != null && Number.isFinite(height) && height > 0;
 }
 
+/**
+ * Android back / backdrop while the IME is up: dismiss the keyboard only.
+ * A second back (or backdrop tap) closes the overlay.
+ */
+export function overlayDismissesKeyboardFirst(
+  keyboardHeight: number,
+): boolean {
+  return imeHeightOpen(keyboardHeight);
+}
+
 /** Sheets and dialogs both paint on the opening frame (IME is not a gate). */
 export function sheetLayoutReadyOnOpen(
   _motionVariant: OverlayMotionVariant,

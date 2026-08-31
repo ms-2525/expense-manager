@@ -31,6 +31,7 @@ export {
 } from './fuzzySubsequence';
 export {
   filterNoteSuggestions,
+  noteSuggestionsForAboveInputPanel,
   NOTE_SUGGESTION_LIST_LIMIT,
 } from './noteSuggestions';
 export {

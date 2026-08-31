@@ -1,5 +1,5 @@
 /**
- * Cashback rates report — cat/sub or payee × account, % × count.
+ * Cashback rates report — cat/sub or payee/mode × account, % × count.
  * Categories / Payees chips live on Analysis chrome (same row as All accounts).
  * Chrome copied from AnalysisMatrix (shell, sticky labels, expand).
  * Earn ₹ stays on the Cashback report.
@@ -13,14 +13,17 @@ import type { MasterScope } from '@/domain/masters';
 import {
   cashbackRatesReportForAccount,
   cashbackRatesRowTxnCounts,
+  CASHBACK_RATES_NO_RATE_LABEL,
   type CashbackRateUsage,
   type CashbackRatesCategoryRow,
   type CashbackRatesCell,
   type CashbackRatesColumn,
+  type CashbackRatesModeRow,
   type CashbackRatesPayeeRow,
   type CashbackRatesReport,
   type CashbackRatesSubRow,
 } from '@/domain/analysis';
+import { formatIsoRangeForDisplay, type DateDisplayFormat } from '@/domain/dates';
 import { formatPercentLabel } from '@/domain/money';
 import { AppPressable } from '@/ui/components/AppPressable';
 import { EmptyState } from '@/ui/components/EmptyState';
@@ -40,8 +43,9 @@ import {
   ANALYSIS_MATRIX_LABEL_W,
 } from './analysisMatrixChrome';
 import { fillColumnWidths } from './analysisMatrixFill';
-import { AnalysisReportHeader } from './AnalysisReportHeader';
+import { analysisReportTitle } from './analysisReports';
 import { analysisPanelStyles } from './analysisPanelStyles';
+import { CASHBACK_RATES_EMPTY_ICON } from './cashbackPageIcons';
 import type { CashbackRatesCellPress } from './cashbackRatesCell';
 import type { CashbackRatesDimension } from './cashbackRatesDimension';
 
@@ -55,17 +59,43 @@ type Props = {
   report: CashbackRatesReport;
   categoryMasterScope: MasterScope;
   payeeMasterScope: MasterScope;
-  windowRangeLabel: string;
+  dateDisplayFormat: DateDisplayFormat;
+  windowStartIso: string;
+  windowEndIso: string;
+  /** Fallback when ISO span is unavailable (Analysis chrome label). */
+  windowRangeLabel?: string;
   dimension: CashbackRatesDimension;
+  /** Card statement doorway — blank % line on category/sub rows only. */
+  showNoRateByCategory?: boolean;
   onPressCell: (cell: CashbackRatesCellPress) => void;
 };
 
-function maxRatesInCells(cells: readonly CashbackRatesCell[]): number {
-  return Math.max(1, ...cells.map((c) => Math.max(c.rates.length, 1)));
+function rateLinesInCell(
+  cell: CashbackRatesCell,
+  countNoRate: boolean,
+): number {
+  const noRateLine =
+    countNoRate && (cell.noRateTxnCount ?? 0) > 0 ? 1 : 0;
+  const rateLines = cell.rates.length;
+  if (rateLines === 0 && noRateLine === 0) return 1;
+  return rateLines + noRateLine;
 }
 
-function rowHeight(cells: readonly CashbackRatesCell[]): number {
-  return Math.max(ROW_MIN_H, space[16] + maxRatesInCells(cells) * RATE_LINE_H);
+function maxRatesInCells(
+  cells: readonly CashbackRatesCell[],
+  countNoRate: boolean,
+): number {
+  return Math.max(1, ...cells.map((c) => rateLinesInCell(c, countNoRate)));
+}
+
+function rowHeight(
+  cells: readonly CashbackRatesCell[],
+  countNoRate: boolean,
+): number {
+  return Math.max(
+    ROW_MIN_H,
+    space[16] + maxRatesInCells(cells, countNoRate) * RATE_LINE_H,
+  );
 }
 
 function emptyCell(accountId: string): CashbackRatesCell {
@@ -86,12 +116,16 @@ function RateStack({
   cell,
   column,
   onPress,
+  onPressNoRate,
 }: {
   cell: CashbackRatesCell;
   column: CashbackRatesColumn;
   onPress: (rate: CashbackRateUsage) => void;
+  onPressNoRate?: () => void;
 }) {
-  if (cell.rates.length === 0) {
+  const noRateCount = cell.noRateTxnCount ?? 0;
+  const showNoRate = onPressNoRate != null && noRateCount > 0;
+  if (cell.rates.length === 0 && !showNoRate) {
     return <Text style={styles.dash}>—</Text>;
   }
   return (
@@ -108,6 +142,20 @@ function RateStack({
           <Text style={styles.cnt}>×{rate.txnCount}</Text>
         </AppPressable>
       ))}
+      {showNoRate ? (
+        <AppPressable
+          key={`${column.accountId}-no-rate`}
+          accessibilityRole="button"
+          accessibilityLabel={`${CASHBACK_RATES_NO_RATE_LABEL}, ${noRateCount} times, ${column.accountName}`}
+          onPress={onPressNoRate}
+          style={styles.rateHit}
+        >
+          <Text style={styles.noRateLabel} numberOfLines={2}>
+            {CASHBACK_RATES_NO_RATE_LABEL}
+          </Text>
+          <Text style={styles.cnt}>×{noRateCount}</Text>
+        </AppPressable>
+      ) : null}
     </View>
   );
 }
@@ -117,26 +165,37 @@ function MatrixTable({
   categoryRows,
   payeeRows,
   dimension,
+  showNoRateByCategory,
   onPressCell,
 }: {
   columns: readonly CashbackRatesColumn[];
   categoryRows: readonly CashbackRatesCategoryRow[];
   payeeRows: readonly CashbackRatesPayeeRow[];
   dimension: CashbackRatesDimension;
+  showNoRateByCategory: boolean;
   onPressCell: (cell: CashbackRatesCellPress) => void;
 }) {
+  const countNoRate = showNoRateByCategory && dimension === 'categories';
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [scrollAvail, setScrollAvail] = useState(0);
   const expandableIds = useMemo(
     () =>
       dimension === 'categories'
         ? categoryRows.filter((r) => r.subRows.length > 0).map((r) => r.categoryId)
-        : [],
-    [categoryRows, dimension],
+        : payeeRows.filter((r) => r.modeRows.length > 0).map((r) => r.payeeId),
+    [categoryRows, payeeRows, dimension],
   );
   const anyExpandable = expandableIds.length > 0;
   const allExpanded =
     anyExpandable && expandableIds.every((id) => expanded.has(id));
+  const expandAllA11y =
+    dimension === 'categories'
+      ? allExpanded
+        ? 'Collapse all subcategories'
+        : 'Expand all subcategories'
+      : allExpanded
+        ? 'Collapse all payment modes'
+        : 'Expand all payment modes';
 
   const toggle = useCallback((id: string) => {
     setExpanded((prev) => {
@@ -182,11 +241,36 @@ function MatrixTable({
       subcategoryName: sub?.subcategoryName ?? null,
       payeeId: null,
       payeeName: null,
+      paymentModeId: null,
+      paymentModeName: null,
+    });
+  };
+
+  const pressCategoryNoRate = (
+    row: CashbackRatesCategoryRow,
+    sub: CashbackRatesSubRow | null,
+    column: CashbackRatesColumn,
+  ) => {
+    onPressCell({
+      accountIds: [column.accountId],
+      accountName: column.accountName,
+      percentBp: null,
+      noRateOnly: true,
+      dimension: 'category',
+      categoryId: row.categoryId,
+      categoryName: row.categoryName,
+      subcategoryId: sub?.subcategoryId ?? null,
+      subcategoryName: sub?.subcategoryName ?? null,
+      payeeId: null,
+      payeeName: null,
+      paymentModeId: null,
+      paymentModeName: null,
     });
   };
 
   const pressPayee = (
     row: CashbackRatesPayeeRow,
+    mode: CashbackRatesModeRow | null,
     column: CashbackRatesColumn,
     rate: CashbackRateUsage,
   ) => {
@@ -201,6 +285,8 @@ function MatrixTable({
       subcategoryName: null,
       payeeId: row.payeeId,
       payeeName: row.payeeName,
+      paymentModeId: mode?.paymentModeId ?? null,
+      paymentModeName: mode?.paymentModeName ?? null,
     });
   };
 
@@ -219,10 +305,15 @@ function MatrixTable({
       subcategoryName: sub?.subcategoryName ?? null,
       payeeId: null,
       payeeName: null,
+      paymentModeId: null,
+      paymentModeName: null,
     });
   };
 
-  const pressPayeeRow = (row: CashbackRatesPayeeRow) => {
+  const pressPayeeRow = (
+    row: CashbackRatesPayeeRow,
+    mode: CashbackRatesModeRow | null,
+  ) => {
     onPressCell({
       accountIds: columns.map((c) => c.accountId),
       accountName: columnCaption(columns),
@@ -234,13 +325,15 @@ function MatrixTable({
       subcategoryName: null,
       payeeId: row.payeeId,
       payeeName: row.payeeName,
+      paymentModeId: mode?.paymentModeId ?? null,
+      paymentModeName: mode?.paymentModeName ?? null,
     });
   };
 
   if (columns.length === 0) {
     return (
       <EmptyState
-        icon="gift-outline"
+        icon={CASHBACK_RATES_EMPTY_ICON}
         title="No cashback rates"
         body="No transactions with a cashback rate in this window. Set a rate on spends, or change the period / account."
       />
@@ -260,9 +353,7 @@ function MatrixTable({
         {anyExpandable ? (
           <AppPressable
             accessibilityRole="button"
-            accessibilityLabel={
-              allExpanded ? 'Collapse all subcategories' : 'Expand all subcategories'
-            }
+            accessibilityLabel={expandAllA11y}
             onPress={() => setExpandAll(!allExpanded)}
             style={styles.toolbarAction}
           >
@@ -289,7 +380,7 @@ function MatrixTable({
             ? categoryRows.map((cat, rowIndex) => {
                 const open = expanded.has(cat.categoryId);
                 const hasSubs = cat.subRows.length > 0;
-                const h = rowHeight(cat.cells);
+                const h = rowHeight(cat.cells, countNoRate);
                 const zebra = rowIndex % 2 === 1;
                 const catLabel = (
                   <View
@@ -361,7 +452,7 @@ function MatrixTable({
                               style={[
                                 styles.labelRow,
                                 styles.subLabelRow,
-                                { minHeight: rowHeight(sub.cells) },
+                                { minHeight: rowHeight(sub.cells, countNoRate) },
                               ]}
                             >
                               <View style={styles.subAccent} />
@@ -383,20 +474,18 @@ function MatrixTable({
                   </View>
                 );
               })
-            : payeeRows.map((row, rowIndex) => (
-                <AppPressable
-                  key={`lbl-p-${row.payeeId}`}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Show ${row.payeeName} transactions`}
-                  onPress={() => pressPayeeRow(row)}
-                  style={styles.fullLabelHit}
-                >
+            : payeeRows.map((row, rowIndex) => {
+                const open = expanded.has(row.payeeId);
+                const hasModes = row.modeRows.length > 0;
+                const h = rowHeight(row.cells, false);
+                const zebra = rowIndex % 2 === 1;
+                const payeeLabel = (
                   <View
                     style={[
                       styles.labelRow,
                       styles.catLabelRow,
-                      rowIndex % 2 === 1 && styles.zebraLabel,
-                      { minHeight: rowHeight(row.cells) },
+                      zebra && styles.zebraLabel,
+                      { minHeight: h },
                     ]}
                   >
                     <View style={styles.catLabelMain}>
@@ -404,12 +493,80 @@ function MatrixTable({
                         {row.payeeName}
                       </Text>
                       <Text style={styles.catMeta} numberOfLines={1}>
-                        {txnCountCaption(row.cells)}
+                        {hasModes
+                          ? `${txnCountCaption(row.cells)} · ${row.modeRows.length} mode${row.modeRows.length === 1 ? '' : 's'}`
+                          : txnCountCaption(row.cells)}
                       </Text>
                     </View>
+                    {hasModes ? (
+                      <Ionicons
+                        name={open ? 'chevron-down' : 'chevron-forward'}
+                        size={iconSize.chevron}
+                        color={colors.textMuted}
+                      />
+                    ) : (
+                      <View style={styles.catCaretSpacer} />
+                    )}
                   </View>
-                </AppPressable>
-              ))}
+                );
+                return (
+                  <View key={`lbl-p-${row.payeeId}`}>
+                    {hasModes ? (
+                      <AppPressable
+                        accessibilityRole="button"
+                        accessibilityState={{ expanded: open }}
+                        accessibilityLabel={
+                          open
+                            ? `Collapse ${row.payeeName}`
+                            : `Expand ${row.payeeName}`
+                        }
+                        onPress={() => toggle(row.payeeId)}
+                        style={styles.fullLabelHit}
+                      >
+                        {payeeLabel}
+                      </AppPressable>
+                    ) : (
+                      <AppPressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Show ${row.payeeName} transactions`}
+                        onPress={() => pressPayeeRow(row, null)}
+                        style={styles.fullLabelHit}
+                      >
+                        {payeeLabel}
+                      </AppPressable>
+                    )}
+                    {open
+                      ? row.modeRows.map((mode) => (
+                          <AppPressable
+                            key={`lbl-mode-${mode.paymentModeId}`}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Show ${mode.paymentModeName} transactions`}
+                            onPress={() => pressPayeeRow(row, mode)}
+                            style={styles.fullLabelHit}
+                          >
+                            <View
+                              style={[
+                                styles.labelRow,
+                                styles.subLabelRow,
+                                { minHeight: rowHeight(mode.cells, false) },
+                              ]}
+                            >
+                              <View style={styles.subAccent} />
+                              <View style={styles.catLabelMain}>
+                                <Text style={styles.subName} numberOfLines={1}>
+                                  {mode.paymentModeName}
+                                </Text>
+                                <Text style={styles.catMeta} numberOfLines={1}>
+                                  {txnCountCaption(mode.cells)}
+                                </Text>
+                              </View>
+                            </View>
+                          </AppPressable>
+                        ))
+                      : null}
+                  </View>
+                );
+              })}
         </View>
 
         <View
@@ -442,7 +599,7 @@ function MatrixTable({
             {dimension === 'categories'
               ? categoryRows.map((cat, rowIndex) => {
                   const open = expanded.has(cat.categoryId);
-                  const h = rowHeight(cat.cells);
+                  const h = rowHeight(cat.cells, countNoRate);
                   const zebra = rowIndex % 2 === 1;
                   return (
                     <View key={`amt-${cat.categoryId}`}>
@@ -463,6 +620,11 @@ function MatrixTable({
                               cell={cat.cells[i] ?? emptyCell(col.accountId)}
                               column={col}
                               onPress={(rate) => pressCategory(cat, null, col, rate)}
+                              onPressNoRate={
+                                countNoRate
+                                  ? () => pressCategoryNoRate(cat, null, col)
+                                  : undefined
+                              }
                             />
                           </View>
                         ))}
@@ -474,7 +636,7 @@ function MatrixTable({
                               style={[
                                 styles.amountRow,
                                 styles.subAmountRow,
-                                { minHeight: rowHeight(sub.cells) },
+                                { minHeight: rowHeight(sub.cells, countNoRate) },
                               ]}
                             >
                               {columns.map((col, i) => (
@@ -488,6 +650,11 @@ function MatrixTable({
                                     onPress={(rate) =>
                                       pressCategory(cat, sub, col, rate)
                                     }
+                                    onPressNoRate={
+                                      countNoRate
+                                        ? () => pressCategoryNoRate(cat, sub, col)
+                                        : undefined
+                                    }
                                   />
                                 </View>
                               ))}
@@ -497,30 +664,63 @@ function MatrixTable({
                     </View>
                   );
                 })
-              : payeeRows.map((row, rowIndex) => (
-                  <View
-                    key={`amt-p-${row.payeeId}`}
-                    style={[
-                      styles.amountRow,
-                      styles.catAmountRow,
-                      rowIndex % 2 === 1 && styles.zebraAmount,
-                      { minHeight: rowHeight(row.cells) },
-                    ]}
-                  >
-                    {columns.map((col, i) => (
+              : payeeRows.map((row, rowIndex) => {
+                  const open = expanded.has(row.payeeId);
+                  const h = rowHeight(row.cells, false);
+                  const zebra = rowIndex % 2 === 1;
+                  return (
+                    <View key={`amt-p-${row.payeeId}`}>
                       <View
-                        key={`p-${row.payeeId}-${col.accountId}`}
-                        style={[styles.amountCell, { width: colWidths[i] }]}
+                        style={[
+                          styles.amountRow,
+                          styles.catAmountRow,
+                          zebra && styles.zebraAmount,
+                          { minHeight: h },
+                        ]}
                       >
-                        <RateStack
-                          cell={row.cells[i] ?? emptyCell(col.accountId)}
-                          column={col}
-                          onPress={(rate) => pressPayee(row, col, rate)}
-                        />
+                        {columns.map((col, i) => (
+                          <View
+                            key={`p-${row.payeeId}-${col.accountId}`}
+                            style={[styles.amountCell, { width: colWidths[i] }]}
+                          >
+                            <RateStack
+                              cell={row.cells[i] ?? emptyCell(col.accountId)}
+                              column={col}
+                              onPress={(rate) => pressPayee(row, null, col, rate)}
+                            />
+                          </View>
+                        ))}
                       </View>
-                    ))}
-                  </View>
-                ))}
+                      {open
+                        ? row.modeRows.map((mode) => (
+                            <View
+                              key={`amt-mode-${mode.paymentModeId}`}
+                              style={[
+                                styles.amountRow,
+                                styles.subAmountRow,
+                                { minHeight: rowHeight(mode.cells, false) },
+                              ]}
+                            >
+                              {columns.map((col, i) => (
+                                <View
+                                  key={`m-${mode.paymentModeId}-${col.accountId}`}
+                                  style={[styles.amountCell, { width: colWidths[i] }]}
+                                >
+                                  <RateStack
+                                    cell={mode.cells[i] ?? emptyCell(col.accountId)}
+                                    column={col}
+                                    onPress={(rate) =>
+                                      pressPayee(row, mode, col, rate)
+                                    }
+                                  />
+                                </View>
+                              ))}
+                            </View>
+                          ))
+                        : null}
+                    </View>
+                  );
+                })}
           </View>
         </ScrollView>
         </View>
@@ -533,10 +733,29 @@ export function AnalysisCashbackRatesReport({
   report,
   categoryMasterScope,
   payeeMasterScope,
+  dateDisplayFormat,
+  windowStartIso,
+  windowEndIso,
   windowRangeLabel,
   dimension,
+  showNoRateByCategory = false,
   onPressCell,
 }: Props) {
+  const windowRangeDisplay = useMemo(() => {
+    const formatted = formatIsoRangeForDisplay(
+      windowStartIso,
+      windowEndIso,
+      dateDisplayFormat,
+    );
+    if (formatted) return formatted;
+    return windowRangeLabel?.trim() ?? '';
+  }, [
+    windowStartIso,
+    windowEndIso,
+    dateDisplayFormat,
+    windowRangeLabel,
+  ]);
+
   const stacked =
     dimension === 'categories'
       ? categoryMasterScope === 'account_wise'
@@ -559,21 +778,23 @@ export function AnalysisCashbackRatesReport({
     );
   }, [slices, dimension]);
 
-  const scopeNote = stacked
-    ? dimension === 'categories'
-      ? 'Account-wise categories · one block per card'
-      : 'Account-wise payees · one block per card'
-        : 'Accounts as columns · tap a % or a name for transactions';
-
   return (
     <View style={analysisPanelStyles.reportBody}>
-      <AnalysisReportHeader
-        title="Cashback rates"
-        subtitle={`${windowRangeLabel} · % used · ${scopeNote}`}
-      />
+      <View style={styles.reportHeadRow}>
+        <Text style={analysisPanelStyles.sectionTitle}>
+          {analysisReportTitle('cashback-rates')}
+        </Text>
+        {windowRangeDisplay ? (
+          <View style={styles.periodPill}>
+            <Text style={styles.periodPillText} numberOfLines={1}>
+              {windowRangeDisplay}
+            </Text>
+          </View>
+        ) : null}
+      </View>
       {report.columns.length === 0 || visibleSlices.length === 0 ? (
         <EmptyState
-          icon="gift-outline"
+          icon={CASHBACK_RATES_EMPTY_ICON}
           title="No cashback rates"
           body="No transactions with a cashback rate in this window. Set a rate on spends, or change the period / account."
         />
@@ -593,6 +814,7 @@ export function AnalysisCashbackRatesReport({
               categoryRows={block.slice.categoryRows}
               payeeRows={block.slice.payeeRows}
               dimension={dimension}
+              showNoRateByCategory={showNoRateByCategory}
               onPressCell={onPressCell}
             />
           </View>
@@ -603,6 +825,27 @@ export function AnalysisCashbackRatesReport({
 }
 
 const styles = StyleSheet.create({
+  reportHeadRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space[8],
+  },
+  periodPill: {
+    flexShrink: 0,
+    maxWidth: '58%',
+    paddingHorizontal: space[8],
+    paddingVertical: space[3],
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    borderColor: colors.accentPurple,
+    backgroundColor: colors.accentPurpleSoft,
+  },
+  periodPillText: {
+    fontFamily: fonts.medium,
+    fontSize: fontSize.sm,
+    color: colors.accentPurple,
+  },
   acctBlock: { gap: space[6] },
   acctHead: {
     fontFamily: fonts.bold,
@@ -779,6 +1022,13 @@ const styles = StyleSheet.create({
     fontSize: fontSize.lg,
     color: moneyFlow.income.solid,
     lineHeight: 18,
+  },
+  noRateLabel: {
+    fontFamily: fonts.semibold,
+    fontSize: fontSize.xs,
+    color: colors.textSecondary,
+    lineHeight: 14,
+    flexShrink: 1,
   },
   cnt: {
     fontFamily: fonts.medium,

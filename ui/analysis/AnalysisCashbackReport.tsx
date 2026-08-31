@@ -1,9 +1,9 @@
 /**
- * Cashback report — % summary (count + ₹ on one line) + date-wise list.
+ * Cashback report — % summary + date-wise transaction list.
  * Signed cashback under each amount (shared ledger card). Tap a % row to filter.
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import {
@@ -14,7 +14,7 @@ import {
   type CashbackReport,
   type CashbackReportRateKey,
 } from '@/domain/analysis';
-import { type DateDisplayFormat } from '@/domain/dates';
+import { type DateDisplayFormat, formatIsoRangeForDisplay } from '@/domain/dates';
 import {
   formatMoneyMinor,
   globalListDayTotalsFromSignedRows,
@@ -23,7 +23,6 @@ import {
 import { AppPressable } from '@/ui/components/AppPressable';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { GlobalTransactionLedgerCard } from '@/ui/components/GlobalTransactionLedgerCard';
-import { LedgerLoadNextButton } from '@/ui/components/LedgerLoadNextButton';
 import { buildDaySections } from '@/ui/components/ledgerDaySections';
 import { LedgerDaySectionHeader } from '@/ui/components/LedgerDaySectionHeader';
 import { LedgerTxnRows } from '@/ui/components/LedgerDaySectionList';
@@ -40,21 +39,20 @@ import {
 
 import { analysisLineToLedgerCard } from './analysisLineToLedgerCard';
 import { AnalysisReportHeader } from './AnalysisReportHeader';
+import { analysisReportTitle } from './analysisReports';
 import { analysisPanelStyles } from './analysisPanelStyles';
-import {
-  ANALYSIS_SHEET_PAGE_SIZE,
-  analysisSheetCountLabel,
-  analysisSheetHasMore,
-  analysisSheetNextLimit,
-  analysisSheetVisibleLimit,
-} from './analysisSheetPaging';
+import { analysisSheetCountLabel } from './analysisSheetPaging';
+import { CASHBACK_EARN_EMPTY_ICON } from './cashbackPageIcons';
 
 type Props = {
   report: CashbackReport;
   currencySymbol: string;
   amountDisplayFormat: AmountDisplayFormat;
   dateDisplayFormat: DateDisplayFormat;
-  windowRangeLabel: string;
+  windowStartIso: string;
+  windowEndIso: string;
+  /** Fallback when ISO span is unavailable (Analysis chrome label). */
+  windowRangeLabel?: string;
   accountFilterId?: string | null;
   selectedRates: readonly CashbackReportRateKey[];
   onSelectedRatesChange: (next: CashbackReportRateKey[]) => void;
@@ -66,6 +64,8 @@ export function AnalysisCashbackReport({
   currencySymbol,
   amountDisplayFormat,
   dateDisplayFormat,
+  windowStartIso,
+  windowEndIso,
   windowRangeLabel,
   accountFilterId = null,
   selectedRates,
@@ -76,21 +76,8 @@ export function AnalysisCashbackReport({
     () => filterCashbackReport(report, selectedRates),
     [report, selectedRates],
   );
-  const [visibleLimit, setVisibleLimit] = useState(ANALYSIS_SHEET_PAGE_SIZE);
-
-  useEffect(() => {
-    setVisibleLimit(ANALYSIS_SHEET_PAGE_SIZE);
-  }, [visible.rows]);
-
   const total = visible.rows.length;
-  const limit = analysisSheetVisibleLimit(total, visibleLimit);
-  const pageRows = visible.rows.slice(0, limit);
-  const hasMore = analysisSheetHasMore(limit, total);
-  const countLabel = analysisSheetCountLabel(limit, total);
-
-  const loadMore = useCallback(() => {
-    setVisibleLimit((current) => analysisSheetNextLimit(current, total));
-  }, [total]);
+  const countLabel = analysisSheetCountLabel(total, total);
 
   const soleRate =
     selectedRates.length === 1 ? selectedRates[0] : null;
@@ -123,7 +110,7 @@ export function AnalysisCashbackReport({
   const daySections = useMemo(
     () =>
       buildDaySections(
-        pageRows.map((row) => ({
+        visible.rows.map((row) => ({
           ...row,
           id: row.line.transactionId,
           transactionDate: row.line.transactionDate,
@@ -134,14 +121,39 @@ export function AnalysisCashbackReport({
         ...section,
         cashbackMinor: cashbackByDay.get(section.dateIso) ?? 0,
       })),
-    [pageRows, dayTotals, dateDisplayFormat, cashbackByDay],
+    [visible.rows, dayTotals, dateDisplayFormat, cashbackByDay],
   );
 
-  const ratedCount = visible.rows.filter(
-    (r) => r.percentBp != null && r.percentBp > 0,
-  ).length;
-  const zeroCount = visible.rows.filter((r) => r.percentBp === 0).length;
-  const noneCount = visible.rows.filter((r) => r.percentBp == null).length;
+  const windowRangeDisplay = useMemo(() => {
+    const formatted = formatIsoRangeForDisplay(
+      windowStartIso,
+      windowEndIso,
+      dateDisplayFormat,
+    );
+    if (formatted) return formatted;
+    return windowRangeLabel?.trim() ?? '';
+  }, [
+    windowStartIso,
+    windowEndIso,
+    dateDisplayFormat,
+    windowRangeLabel,
+  ]);
+
+  const totalRawMinor = useMemo(
+    () => visible.rows.reduce((sum, row) => sum + row.cashbackMinor, 0),
+    [visible.rows],
+  );
+  const totalReversalMinor = totalRawMinor - visible.totalCashbackMinor;
+  const totalRawLabel = formatMoneyMinor(
+    totalRawMinor,
+    currencySymbol,
+    amountDisplayFormat,
+  ).text;
+  const totalReversalLabel = formatMoneyMinor(
+    totalReversalMinor,
+    currencySymbol,
+    amountDisplayFormat,
+  ).text;
 
   function onPressRate(key: CashbackReportRateKey) {
     if (soleRate === key) {
@@ -153,33 +165,45 @@ export function AnalysisCashbackReport({
 
   return (
     <View style={analysisPanelStyles.reportBody}>
-      <AnalysisReportHeader
-        title="Cashback"
-        subtitle={`${windowRangeLabel} · net earn · newest date first`}
-      />
+      <AnalysisReportHeader title={analysisReportTitle('cashback')} />
 
       <View style={styles.totalCard}>
-        <Text style={styles.totalLabel}>Total cashback (net)</Text>
-        <MoneyText
-          minor={visible.totalCashbackMinor}
-          currencySymbol={currencySymbol}
-          amountDisplayFormat={amountDisplayFormat}
-          size="lg"
-          numberOfLines={1}
-          style={styles.totalAmount}
-        />
-        <Text style={styles.totalMeta}>
-          {visible.txnCount === 0
-            ? 'No transactions in this filter'
-            : `${visible.txnCount} txn${visible.txnCount !== 1 ? 's' : ''} · ${ratedCount} with a % · ${zeroCount} at 0% · ${noneCount} with no rate`}
-        </Text>
+        <View style={styles.totalHeadRow}>
+          <Text style={styles.totalLabel}>
+            {totalReversalMinor !== 0
+              ? 'Total cashback (net)'
+              : 'Total cashback'}
+          </Text>
+          {windowRangeDisplay ? (
+            <View style={styles.periodPill}>
+              <Text style={styles.periodPillText} numberOfLines={1}>
+                {windowRangeDisplay}
+              </Text>
+            </View>
+          ) : null}
+        </View>
+        <View style={styles.totalAmountRow}>
+          <MoneyText
+            minor={visible.totalCashbackMinor}
+            currencySymbol={currencySymbol}
+            amountDisplayFormat={amountDisplayFormat}
+            size="lg"
+            numberOfLines={1}
+            style={styles.totalAmount}
+          />
+          {visible.txnCount > 0 && totalReversalMinor !== 0 ? (
+            <Text style={styles.totalBreakdown} numberOfLines={2}>
+              (raw {totalRawLabel} · reversal {totalReversalLabel})
+            </Text>
+          ) : null}
+        </View>
       </View>
 
       {report.byRate.length > 0 ? (
         <View style={analysisPanelStyles.panel}>
           <View style={styles.panelHead}>
             <Text style={styles.headMeta}>
-              By rate · tap to filter the list
+              By rate
               {visible.byRate.length > 1
                 ? ` · ${visible.byRate.length} rates`
                 : ''}
@@ -238,16 +262,20 @@ export function AnalysisCashbackReport({
 
       {visible.rows.length === 0 ? (
         <EmptyState
-          icon="gift-outline"
+          icon={CASHBACK_EARN_EMPTY_ICON}
           title="No cashback"
           body="No transactions in this window for the account, type, and cashback filter."
         />
       ) : (
         <View style={styles.txnList}>
-          <Text style={styles.txnListHead}>Transactions · by date</Text>
-          {countLabel ? (
-            <Text style={styles.txnListCount}>{countLabel}</Text>
-          ) : null}
+          <View style={styles.txnListHeadRow}>
+            <Text style={analysisPanelStyles.sectionTitle}>Transactions</Text>
+            {countLabel ? (
+              <Text style={styles.txnListCount} numberOfLines={1}>
+                {countLabel}
+              </Text>
+            ) : null}
+          </View>
           <View style={styles.txnListBleed}>
             {daySections.map((section) => (
               <View key={section.key}>
@@ -275,12 +303,6 @@ export function AnalysisCashbackReport({
                 />
               </View>
             ))}
-            {hasMore ? (
-              <LedgerLoadNextButton
-                pageSize={ANALYSIS_SHEET_PAGE_SIZE}
-                onPress={loadMore}
-              />
-            ) : null}
           </View>
         </View>
       )}
@@ -298,7 +320,15 @@ const styles = StyleSheet.create({
     paddingVertical: space[12],
     gap: space[4],
   },
+  totalHeadRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space[8],
+  },
   totalLabel: {
+    flex: 1,
+    minWidth: 0,
     fontFamily: fonts.bold,
     fontSize: fontSize.xs,
     color: colors.textMuted,
@@ -308,10 +338,32 @@ const styles = StyleSheet.create({
   totalAmount: {
     color: moneyFlow.income.solid,
   },
-  totalMeta: {
+  totalAmountRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'baseline',
+    gap: space[6],
+  },
+  totalBreakdown: {
+    flexShrink: 1,
     fontFamily: fonts.medium,
-    fontSize: fontSize.xs,
+    fontSize: fontSize.sm,
     color: colors.textMuted,
+  },
+  periodPill: {
+    flexShrink: 0,
+    maxWidth: '58%',
+    paddingHorizontal: space[8],
+    paddingVertical: space[3],
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    borderColor: colors.accentPurple,
+    backgroundColor: colors.accentPurpleSoft,
+  },
+  periodPillText: {
+    fontFamily: fonts.medium,
+    fontSize: fontSize.sm,
+    color: colors.accentPurple,
   },
   panelHead: {
     flexDirection: 'row',
@@ -377,7 +429,7 @@ const styles = StyleSheet.create({
   rateAmountNeg: {
     color: moneyFlow.expense.solid,
   },
-  txnList: { gap: space[10] },
+  txnList: { gap: space[6] },
   /**
    * Same bleed as AnalysisTransactionSheet / LedgerDaySectionList so the
    * day header's own 12px pad is the screen inset (not a second pad) and
@@ -386,16 +438,16 @@ const styles = StyleSheet.create({
   txnListBleed: {
     marginHorizontal: -layout.screenHorizontalPadding,
   },
-  txnListHead: {
-    fontFamily: fonts.bold,
-    fontSize: fontSize.xs,
-    color: colors.textMuted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.3,
+  txnListHeadRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    gap: space[8],
   },
   txnListCount: {
+    flexShrink: 0,
     fontFamily: fonts.medium,
-    fontSize: fontSize.xs,
+    fontSize: fontSize.sm,
     color: colors.textMuted,
   },
 });

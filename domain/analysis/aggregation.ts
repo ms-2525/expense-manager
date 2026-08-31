@@ -704,6 +704,22 @@ function rollupCashbackByRate(
 }
 
 /**
+ * Lines that belong on the Cashback earn report (and cap math).
+ * Always drops transfers. Type chip Transfer is treated as All.
+ * Account / hide-archived scoping stays in the Analysis host.
+ */
+export function cashbackReportSourceLines(
+  lines: readonly AnalysisLine[],
+  flow: AnalysisFlow,
+): AnalysisLine[] {
+  const reportFlow = flow === 'transfer' ? 'all' : flow;
+  return lines.filter(
+    (line) =>
+      line.type !== 'transfer' && analysisLineMatchesFlow(line, reportFlow),
+  );
+}
+
+/**
  * Non-transfer transactions in the analysis window, including no-rate and 0%.
  * Uses signed cashback (income flipped). Date-desc list; % rollup by rate only
  * so account-wise masters with the same % still appear as a single total.

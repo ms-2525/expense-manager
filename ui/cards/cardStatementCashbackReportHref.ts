@@ -1,20 +1,25 @@
 /**
- * Card statement → Analysis Cashback rates (this card + cycle window).
- * Same stack report as the gallery tile; scope chips stay locked.
+ * Card statement → Analysis Cashback reports (this card + cycle window).
+ * Same stack reports as gallery tiles; scope chips stay locked.
  */
 
 import type { Href } from 'expo-router';
 
 import { analysisReportHref } from '@/ui/analysis/analysisRoutes';
 
-export function cardStatementCashbackRatesHref(input: {
+export type CardStatementCashbackReportScope = {
   accountId: string;
   accountName: string;
   startIso: string;
   endIso: string;
-}): Href {
+};
+
+export function cardStatementCashbackReportHref(
+  reportId: 'cashback' | 'cashback-rates',
+  input: CardStatementCashbackReportScope,
+): Href {
   return analysisReportHref(
-    'cashback-rates',
+    reportId,
     {
       grain: 'month',
       accountId: input.accountId,

@@ -11,6 +11,7 @@ import {
   type CalendarSummaryKey,
   type HubCategoryRow,
   type HubSubCategoryRow,
+  CASHBACK_RATES_NO_RATE_LABEL,
 } from '@/domain/analysis';
 import { formatPercentLabel } from '@/domain/money';
 import { pad2 } from '@/domain/dates';
@@ -217,21 +218,28 @@ export function useAnalysisTransactionSheet(
       const endIso = periods[0]!.endIso;
       const rowTitle =
         cell.dimension === 'payee'
-          ? (cell.payeeName ?? 'Payee')
+          ? cell.paymentModeName
+            ? `${cell.payeeName} · ${cell.paymentModeName}`
+            : (cell.payeeName ?? 'Payee')
           : cell.subcategoryName
             ? `${cell.categoryName} · ${cell.subcategoryName}`
             : (cell.categoryName ?? 'Category');
-      const pctBit =
-        cell.percentBp == null ? '' : ` · ${formatPercentLabel(cell.percentBp)}`;
+      const pctBit = cell.noRateOnly
+        ? ` · ${CASHBACK_RATES_NO_RATE_LABEL}`
+        : cell.percentBp == null
+          ? ''
+          : ` · ${formatPercentLabel(cell.percentBp)}`;
       openQuery({
         kind: 'cashback-rate',
         title: rowTitle,
         subtitle: `${cell.accountName}${pctBit} · ${analysis.windowRangeLabel}`,
         accountIds: cell.accountIds,
-        percentBp: cell.percentBp,
+        percentBp: cell.noRateOnly ? null : cell.percentBp,
+        noRateOnly: cell.noRateOnly,
         categoryId: cell.categoryId,
         subcategoryId: cell.subcategoryId,
         payeeId: cell.payeeId,
+        paymentModeId: cell.paymentModeId,
         startIso,
         endIso,
       });

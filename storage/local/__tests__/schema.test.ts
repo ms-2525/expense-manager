@@ -35,7 +35,7 @@ function expectedSeedStatementCount(): number {
 }
 
 describe('Phase A schema inventory (§27)', () => {
-  it('defines all 30 product tables (incl. SMS helper + autofill + budgets + bill trackers + attachments + account notes)', () => {
+  it('defines all 33 product tables (incl. SMS helper + autofill + budgets + bill trackers + cashback caps + attachments + account notes)', () => {
     expect(PHASE_A_PRODUCT_TABLES).toEqual([
       'user_profile',
       'device_session',
@@ -67,12 +67,15 @@ describe('Phase A schema inventory (§27)', () => {
       'bill_tracker_payments',
       'bill_tracker_notes',
       'bill_tracker_note_attachments',
+      'cashback_cap_period_overrides',
+      'cashback_cap_rule_rates',
+      'cashback_cap_rules',
     ]);
-    expect(PHASE_A_PRODUCT_TABLES).toHaveLength(30);
+    expect(PHASE_A_PRODUCT_TABLES).toHaveLength(33);
   });
 
-  it('v29 bill-tracker tables stay in CREATE; v30 cashback_rate_set; v31 recurring occurrence unique', () => {
-    expect(SCHEMA_VERSION).toBe(31);
+  it('v29 bill-tracker tables stay in CREATE; v30 cashback_rate_set; v31 recurring occurrence unique; v32 cashback cap', () => {
+    expect(SCHEMA_VERSION).toBe(32);
     const ddl = getCreateStatements().join('\n');
     expect(ddl).toContain('CREATE TABLE IF NOT EXISTS budgets');
     expect(ddl).toContain('CREATE TABLE IF NOT EXISTS bill_trackers');
@@ -81,6 +84,7 @@ describe('Phase A schema inventory (§27)', () => {
     expect(ddl).toContain('PRIMARY KEY (template_id, tag_id)');
     expect(ddl).toMatch(/cashback_rate_set INTEGER NOT NULL DEFAULT 0/);
     expect(ddl).toContain('idx_transactions_recurring_occurrence');
+    expect(ddl).toContain('CREATE TABLE IF NOT EXISTS cashback_cap_rules');
   });
 
   it('DDL creates every Phase A table including schema_migrations', () => {
@@ -205,7 +209,11 @@ describe('Phase A schema inventory (§27)', () => {
     expect(ddl).toMatch(
       /CREATE UNIQUE INDEX IF NOT EXISTS idx_sms_fingerprint_user_fp/,
     );
-    expect(ddl).not.toMatch(/sms_fingerprint_state[\s\S]*?account_id/);
+    const smsFpBlock = ddl.match(
+      /CREATE TABLE IF NOT EXISTS sms_fingerprint_state[\s\S]*?(?=CREATE TABLE|$)/,
+    )?.[0];
+    expect(smsFpBlock).toBeTruthy();
+    expect(smsFpBlock).not.toMatch(/account_id/);
   });
 
   it('transactions keep status + sms_body only (no fingerprint column)', () => {

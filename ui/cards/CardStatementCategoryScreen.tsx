@@ -28,7 +28,14 @@ import { AnalysisTransactionSheet } from '@/ui/analysis/AnalysisTransactionSheet
 import type { AnalysisSheetLineGroup } from '@/ui/analysis/analysisSheetPaging';
 import { accountLedgerLineToAnalysisLine } from '@/ui/cards/accountLedgerLineToAnalysisLine';
 import { CardStatementPaidTile } from '@/ui/cards/CardStatementPaidTile';
-import { cardStatementCashbackRatesHref } from '@/ui/cards/cardStatementCashbackRatesHref';
+import {
+  CardStatementCashbackReportSheet,
+  type CardStatementCashbackReportChoice,
+} from '@/ui/cards/CardStatementCashbackReportSheet';
+import {
+  cardStatementCashbackReportHref,
+  type CardStatementCashbackReportScope,
+} from '@/ui/cards/cardStatementCashbackReportHref';
 import { cardStatementLandingPaint } from '@/ui/cards/cardStatementLandingPaint';
 import { formatPeriodRangeLabel } from '@/ui/cards/cardsCopy';
 import { useCardStatementData } from '@/ui/cards/useCardStatementData';
@@ -89,6 +96,7 @@ export function CardStatementCategoryScreen({
   const todayIso = data.todayIso || todayIsoLocal();
   const [sheetQuery, setSheetQuery] = useState<SheetQuery | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [cashbackReportSheetOpen, setCashbackReportSheetOpen] = useState(false);
 
   const cycle = useMemo(() => {
     if (!data.status || !closeIso) return null;
@@ -222,21 +230,32 @@ export function CardStatementCategoryScreen({
 
   useStackPathTitle(pathSegments);
 
-  const cashbackRatesHref =
-    accountId && data.ledger && cycle && activityEndIso
-      ? cardStatementCashbackRatesHref({
-          accountId,
-          accountName: data.ledger.account.name,
-          startIso: cycle.periodStartIso,
-          endIso: activityEndIso,
-        })
-      : null;
+  const cashbackReportScope = useMemo((): CardStatementCashbackReportScope | null => {
+    if (!accountId || !data.ledger || !cycle || !activityEndIso) return null;
+    return {
+      accountId,
+      accountName: data.ledger.account.name,
+      startIso: cycle.periodStartIso,
+      endIso: activityEndIso,
+    };
+  }, [accountId, data.ledger, cycle, activityEndIso]);
 
   useAccountLedgerHeaderActions(accountId ?? data.ledger?.account.id, {
     allowAddTransaction: false,
     cashbackRatesInsteadOfSearch: true,
-    cashbackRatesHref,
+    cashbackReportsReady: cashbackReportScope != null,
+    onCashbackPress: () => setCashbackReportSheetOpen(true),
   });
+
+  const openCashbackReport = useCallback(
+    (choice: CardStatementCashbackReportChoice) => {
+      if (!cashbackReportScope) return;
+      router.push(
+        cardStatementCashbackReportHref(choice, cashbackReportScope),
+      );
+    },
+    [cashbackReportScope, router],
+  );
 
   const openSheet = useCallback((query: SheetQuery) => {
     setSheetQuery(query);
@@ -354,6 +373,11 @@ export function CardStatementCategoryScreen({
         onPressTransaction={(transactionId) =>
           router.push(`/transactions/${transactionId}` as Href)
         }
+      />
+      <CardStatementCashbackReportSheet
+        visible={cashbackReportSheetOpen}
+        onDismiss={() => setCashbackReportSheetOpen(false)}
+        onSelect={openCashbackReport}
       />
     </View>
   );
