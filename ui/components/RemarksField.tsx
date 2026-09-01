@@ -14,14 +14,16 @@
  * the panel does not move the form — do **not** disable parent KeyboardAwareScroll
  * (`scrollEnabled={false}` also kills this nested list on Android). Pin the best
  * match to the well only until the user drags; do not `scrollToEnd` on every
- * content-size tick. Tick inside the field keeps typed text and closes the list;
- * its box is the one-line well inner height so showing it cannot grow the field.
+ * content-size tick. Tick overlays the well (out of flow) so showing
+ * suggestions cannot shrink the input (Android IME ghost keys) or grow the field.
  * Blur / pick also closes the list. Host `TransactionFieldGroup` must use
  * `remarksFieldGroupStyle` or Android clips the overlay to the group.
  *
- * Tap target: the native multiline input is only the text line, so the well
- * is AppPressable + FORM_ACTION_PRESS_PROPS and focuses the input. Do not
- * unwrap back to View (padding / border / empty side would stop focusing).
+ * Tap target: same as TextField — `View` shell, padding on the input so the
+ * tap hits the native field and the keyboard stays up. Do **not** wrap the
+ * notes TextInput in AppPressable / FORM_ACTION_PRESS_PROPS (GH Pressable
+ * steals the tap on Android Fabric; the IME opens then collapses). Measure
+ * layer keeps padding 0 so contentHeight is line height only.
  */
 
 import { Ionicons } from '@expo/vector-icons';
@@ -51,10 +53,8 @@ import {
   filterNoteSuggestions,
   noteSuggestionsForAboveInputPanel,
 } from '@/domain/transactions';
-import {
-  AppPressable,
-  FORM_ACTION_PRESS_PROPS,
-} from '@/ui/components/AppPressable';
+import { AppPressable } from '@/ui/components/AppPressable';
+import { useBufferedTextInput } from '@/ui/components/bufferedTextInput';
 import { FieldLabel } from '@/ui/components/FieldLabel';
 import {
   fieldStyles,
@@ -71,11 +71,13 @@ const MIN_CONTENT_HEIGHT = LINE_HEIGHT;
 const DEFAULT_MAX_LINES = 8;
 /** ~3.5 two-line rows visible in the panel above the input; scroll for the rest. */
 const SUGGESTION_PANEL_MAX_HEIGHT = 240;
+/** Vertical pad on the notes input — same token as `fieldStyles.valueInput`. */
+const INPUT_PAD_V = space[12];
 /**
- * Default well inner slot (`fieldStyles.shell` minHeight − Remarks padding).
- * Tick must stay inside this so it cannot grow the one-line field.
+ * One-line well (and accept-tick) height. Padding lives on the input so the
+ * tap hits the native field; the tick must not grow this floor.
  */
-const ONE_LINE_INNER_HEIGHT = space[52] - 2 * space[12];
+const ONE_LINE_WELL_HEIGHT = space[52];
 
 export type RemarksFieldProps = {
   label?: string;
@@ -124,7 +126,7 @@ export function RemarksField({
   const [listDismissed, setListDismissed] = useState(false);
   const [contentHeight, setContentHeight] = useState(MIN_CONTENT_HEIGHT);
   const blurCloseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const inputRef = useRef<TextInput>(null);
+  const buffered = useBufferedTextInput(value, onChangeText);
   const suggestionListRef =
     useRef<ComponentRef<typeof SuggestionScrollView>>(null);
   /** Once the user drags this open list, stop snapping to the best-match end. */
@@ -142,6 +144,10 @@ export function RemarksField({
   const suggestionKey = panelSuggestions.join('\u0001');
   const showList =
     panelSuggestions.length > 0 && remarksEdited && !listDismissed;
+  const inputHeight = Math.max(
+    contentHeight + 2 * INPUT_PAD_V,
+    ONE_LINE_WELL_HEIGHT,
+  );
   const atMax = contentHeight >= maxContentHeight - 0.5;
 
   const pinBestMatchToField = useCallback(() => {
@@ -203,7 +209,7 @@ export function RemarksField({
     clearBlurTimer();
     setRemarksEdited(true);
     setListDismissed(false);
-    onChangeText(next);
+    buffered.onChangeText(next);
   }
 
   function handleBlur() {
@@ -219,18 +225,13 @@ export function RemarksField({
     clearBlurTimer();
   }
 
-  function focusInput() {
-    if (!editable) return;
-    inputRef.current?.focus();
-  }
-
   function acceptTyped() {
     hideList();
   }
 
   function pick(note: string) {
     hideList();
-    onChangeText(note);
+    buffered.applyExternalText(note);
   }
 
   function handleSuggestionDrag() {
@@ -247,10 +248,7 @@ export function RemarksField({
     >
       <FieldLabel label={label} />
       <View style={styles.fieldStack} collapsable={false}>
-        <AppPressable
-          accessible={false}
-          {...FORM_ACTION_PRESS_PROPS}
-          onPress={editable ? focusInput : undefined}
+        <View
           style={[
             fieldStyles.shell,
             styles.shell,
@@ -259,8 +257,8 @@ export function RemarksField({
         >
           <View style={styles.inputSlot}>
             <TextInput
-              ref={inputRef}
-              value={value}
+              ref={buffered.inputRef}
+              defaultValue={buffered.defaultValue}
               onChangeText={handleChange}
               onBlur={handleBlur}
               onFocus={handleFocus}
@@ -269,11 +267,12 @@ export function RemarksField({
               placeholderTextColor={colors.textMuted}
               editable={editable}
               multiline
+              blurOnSubmit={false}
               scrollEnabled={atMax}
               // Android: omit fixed numberOfLines so height is driven by style.
               style={[
                 styles.input,
-                { height: contentHeight },
+                { height: inputHeight },
                 style,
               ]}
             />
@@ -307,7 +306,7 @@ export function RemarksField({
               />
             </AppPressable>
           ) : null}
-        </AppPressable>
+        </View>
         {showList ? (
           <SuggestionScrollView
             ref={suggestionListRef}
@@ -357,11 +356,13 @@ const styles = StyleSheet.create({
   },
   /**
    * Same one-line floor as other form shells (minHeight 52 from fieldStyles.shell).
-   * Grows with the input; no fixed multi-line box.
+   * Grows with the input; no fixed multi-line box. Padding is on the input
+   * (TextField `valueInput`), not this shell — a Pressable wrap is not needed.
+   * Tick is absolute so showing suggestions does not shrink the input (Android IME).
    */
   shell: {
+    position: 'relative',
     alignItems: 'flex-start',
-    paddingVertical: space[12],
     height: undefined,
     maxHeight: undefined,
   },
@@ -374,8 +375,9 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     flexShrink: 1,
     minWidth: 0,
-    padding: 0,
     margin: 0,
+    paddingHorizontal: 0,
+    paddingVertical: INPUT_PAD_V,
     textAlignVertical: 'top',
     includeFontPadding: false,
     /** Same value chrome as Select/TextField (weight, size, color, letterSpacing). */
@@ -390,10 +392,13 @@ const styles = StyleSheet.create({
     opacity: 0,
     height: undefined,
     maxHeight: undefined,
+    paddingVertical: 0,
   },
   tickBtn: {
-    marginLeft: space[8],
-    height: ONE_LINE_INNER_HEIGHT,
+    position: 'absolute',
+    right: 0,
+    top: 0,
+    height: ONE_LINE_WELL_HEIGHT,
     justifyContent: 'center',
     alignItems: 'center',
     flexShrink: 0,

@@ -21,6 +21,15 @@ export {
   type PreviewKind,
 } from './previewKind';
 export {
+  IMAGE_ZOOM_MAX_SCALE,
+  IMAGE_ZOOM_MIN_SCALE,
+  IMAGE_ZOOM_STEP,
+  imageZoomCommand,
+  imageZoomPercentLabel,
+  nextImageZoomScale,
+  type ImageZoomCommand,
+} from './imageZoom';
+export {
   applyAttachmentRename,
   filenameExtension,
   filenameStem,

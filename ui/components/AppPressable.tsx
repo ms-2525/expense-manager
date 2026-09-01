@@ -36,6 +36,7 @@ export type AppPressableProps = RNPressableProps & {
 /**
  * Shared props for form / dialog action pressables.
  * Apply via AppPressable, Button, FormFooter — one place to fix CTA tap fidelity.
+ * Do not spread onto a Pressable that wraps TextInput (Android IME opens then closes).
  */
 export const FORM_ACTION_PRESS_PROPS = {
   cancelOnMove: false,

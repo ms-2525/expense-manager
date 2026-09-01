@@ -135,7 +135,7 @@ export const fieldStyles = StyleSheet.create({
     fontSize: fontSize.sm,
     color: colors.primaryInk,
   },
-  /** Search box inside SelectField / tag picker sheets. */
+  /** Search box: SearchQueryField (SelectField / Tags / Filters / Settings). */
   sheetSearch: {
     height: space[44],
     borderRadius: radii.md,

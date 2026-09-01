@@ -49,6 +49,7 @@ type LedgerDaySectionListProps<T extends LedgerDaySectionLine> = {
   contentContainerStyle?: ViewStyle | ViewStyle[];
   style?: ViewStyle | ViewStyle[];
   onScroll?: (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
+  onContentSizeChange?: (width: number, height: number) => void;
   scrollEventThrottle?: number;
   /** When true, list bleeds horizontally like account ledger txn list. */
   bleedHorizontal?: boolean;
@@ -70,6 +71,7 @@ function LedgerDaySectionListInner<T extends LedgerDaySectionLine>(
     contentContainerStyle,
     style,
     onScroll,
+    onContentSizeChange,
     scrollEventThrottle = 16,
     bleedHorizontal = false,
     dayTotalsDensity = 'inline',
@@ -87,6 +89,7 @@ function LedgerDaySectionListInner<T extends LedgerDaySectionLine>(
       // Search / link picker: first tap on a row must select, not only dismiss keyboard.
       keyboardShouldPersistTaps="handled"
       onScroll={onScroll}
+      onContentSizeChange={onContentSizeChange}
       scrollEventThrottle={scrollEventThrottle}
       ListHeaderComponent={ListHeaderComponent}
       ListEmptyComponent={ListEmptyComponent}

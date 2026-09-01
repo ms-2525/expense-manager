@@ -11,14 +11,11 @@ import {
 } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Keyboard,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
-import { AppPressable } from '@/ui/components/AppPressable';
-import { Ionicons } from '@expo/vector-icons';
 
 import { partitionAccountsByArchived } from '@/domain/accounts';
 import {
@@ -62,6 +59,8 @@ import {
 import { getUserProfile } from '@/storage/local/profile';
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import { HeaderIconButton } from '@/ui/components/AppHeader';
+import { hideSearchKeyboard } from '@/ui/components/SearchQueryField';
+import { TransactionSearchQueryField } from '@/ui/components/TransactionSearchQueryField';
 import { headerIconBadgeText } from '@/ui/components/headerIconBadge';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { LoadErrorState } from '@/ui/components/LoadErrorState';
@@ -77,6 +76,7 @@ import { resolveAccountEmoji } from '@/ui/components/EmojiIcon';
 import { resolveMasterEmoji } from '@/ui/emoji/masterEmoji';
 import { useSoftRefreshLoading } from '@/ui/hooks/useSoftRefreshLoading';
 import { useEnterTransitionReady } from '@/ui/navigation/useEnterTransitionReady';
+import { useRestoreTxnListScroll } from '@/ui/analysis/useRestoreTxnListScroll';
 import { publishTransactionLinkPick } from '@/ui/navigation/transactionLinkPick';
 import { parseSearchRouteAccountIds } from '@/ui/navigation/transactionSearchRoute';
 import {
@@ -96,8 +96,6 @@ import {
   colors,
   fonts,
   fontSize,
-  iconSize,
-  radii,
   space,
 } from '@/ui/theme/tokens';
 
@@ -226,6 +224,10 @@ export default function TransactionSearchScreen() {
     useSoftRefreshLoading(true);
   const [error, setError] = useState<string | null>(null);
   const searchInputRef = useRef<TextInput>(null);
+  const listRef = useRef<{
+    scrollToOffset?: (opts: { offset: number; animated?: boolean }) => void;
+  } | null>(null);
+  const txnListScroll = useRestoreTxnListScroll();
 
   // After the native sheet enter — same gate as Add transaction. Focusing
   // during fade_from_bottom opens the IME mid-slide and chops the animation.
@@ -491,6 +493,7 @@ export default function TransactionSearchScreen() {
       router.back();
       return;
     }
+    txnListScroll.captureBeforePush();
     router.push(`/transactions/${item.id}` as Href);
   }
 
@@ -502,33 +505,11 @@ export default function TransactionSearchScreen() {
           accessibilityLabel="Go back"
           onPress={() => router.back()}
         />
-        <View style={styles.searchWell}>
-          <Ionicons name="search" size={iconSize.chevron} color={colors.textMuted} />
-          <TextInput
-            ref={searchInputRef}
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Notes or T-id"
-            placeholderTextColor={colors.textMuted}
-            style={styles.input}
-            autoCorrect={false}
-            autoCapitalize="none"
-            returnKeyType="search"
-          />
-          {query ? (
-            <AppPressable
-              accessibilityRole="button"
-              accessibilityLabel="Clear search"
-              onPress={() => setQuery('')}
-            >
-              <Ionicons
-                name="close-circle"
-                size={iconSize.close}
-                color={colors.textMuted}
-              />
-            </AppPressable>
-          ) : null}
-        </View>
+        <TransactionSearchQueryField
+          value={query}
+          onChangeText={setQuery}
+          inputRef={searchInputRef}
+        />
         <HeaderIconButton
           icon="options-outline"
           accessibilityLabel={
@@ -537,8 +518,7 @@ export default function TransactionSearchScreen() {
               : 'Open filters'
           }
           onPress={() => {
-            searchInputRef.current?.blur();
-            Keyboard.dismiss();
+            hideSearchKeyboard(searchInputRef.current);
             setFilterOpen(true);
           }}
           badge={filterBadge > 0 ? headerIconBadgeText(filterBadge, 9) : null}
@@ -594,6 +574,7 @@ export default function TransactionSearchScreen() {
       ) : (
         <View style={styles.resultsWrap}>
           <LedgerDaySectionList
+            ref={listRef as never}
             sections={sections}
             keyExtractor={(item) => item.id}
             bleedHorizontal
@@ -601,6 +582,15 @@ export default function TransactionSearchScreen() {
             amountDisplayFormat={amountDisplayFormat}
             style={styles.listFlex}
             contentContainerStyle={styles.list}
+            onScroll={txnListScroll.handleScroll}
+            onContentSizeChange={(_width, height) => {
+              txnListScroll.tryRestore((y) => {
+                listRef.current?.scrollToOffset?.({
+                  offset: y,
+                  animated: false,
+                });
+              }, height);
+            }}
             ListEmptyComponent={
               <LedgerDaySectionListEmpty>
                 <EmptyState
@@ -649,27 +639,6 @@ const styles = StyleSheet.create({
     // Screen already applies layout.screenHorizontalPadding.
     paddingTop: space[8],
     paddingBottom: space[8],
-  },
-  searchWell: {
-    flex: 1,
-    minWidth: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[8],
-    minHeight: 44,
-    borderRadius: radii.md,
-    backgroundColor: colors.surface,
-    borderWidth: 1.5,
-    borderColor: colors.strokeStrong,
-    paddingHorizontal: space[12],
-  },
-  input: {
-    flex: 1,
-    minWidth: 0,
-    fontFamily: fonts.medium,
-    fontSize: fontSize.body,
-    color: colors.textPrimary,
-    paddingVertical: space[8],
   },
   modeHint: {
     // Screen already applies layout.screenHorizontalPadding.

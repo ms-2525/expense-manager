@@ -10,7 +10,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { AppPressable } from '@/ui/components/AppPressable';
@@ -39,7 +38,7 @@ import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
 import { DateField } from '@/ui/components/DateField';
 import { FilterChip } from '@/ui/components/FilterChipStrip';
 import { HideArchivedAccountsToggle } from '@/ui/components/HideArchivedAccountsToggle';
-import { fieldStyles, fieldValueTypography } from '@/ui/components/fieldStyles';
+import { SearchQueryField } from '@/ui/components/SearchQueryField';
 import { groupCardBoxStyles } from '@/ui/components/groupCardBox';
 import {
   OverlaySheetFooter,
@@ -643,18 +642,13 @@ export function TransactionFilterSheet({
           />
         </AppPressable>
         <View style={styles.searchRow}>
-          <View style={[fieldStyles.sheetSearch, styles.searchField]}>
-            <TextInput
-              value={optionQuery}
-              onChangeText={setOptionQuery}
-              placeholder="Search…"
-              placeholderTextColor={colors.textMuted}
-              style={styles.searchInput}
-              autoCorrect={false}
-              autoCapitalize="none"
-              accessibilityLabel="Search filter options"
-            />
-          </View>
+          <SearchQueryField
+            value={optionQuery}
+            onChangeText={setOptionQuery}
+            autoFocus={false}
+            accessibilityLabel="Search filter options"
+            style={styles.searchField}
+          />
           <View style={styles.clearAllChip}>
             <FilterChip
               chip={{ key: 'clear-all', label: 'Clear all' }}
@@ -1144,14 +1138,6 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     marginBottom: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  searchInput: {
-    flex: 1,
-    minWidth: 0,
-    padding: 0,
-    ...fieldValueTypography,
   },
   clearAllChip: {
     flexShrink: 0,

@@ -36,7 +36,7 @@ import {
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import { recordMasterEmojiUsed } from '@/storage/prefs/masterEmojiPicker';
 import { FilterChipStrip } from '@/ui/components/FilterChipStrip';
-import { ManageListSearchField } from '@/ui/components/ManageListSearchField';
+import { SearchQueryField } from '@/ui/components/SearchQueryField';
 import { ManageListToolbar } from '@/ui/components/ManageListToolbar';
 import {
   ManageRowTitle,
@@ -548,7 +548,7 @@ export default function SubcategoriesScreen() {
           hideAdd
         />
         {searchOpen ? (
-          <ManageListSearchField
+          <SearchQueryField
             value={searchQuery}
             onChangeText={setSearchQuery}
             onClose={closeSearch}

@@ -9,6 +9,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
+import { useBufferedTextInput } from '@/ui/components/bufferedTextInput';
 import { FieldLabel } from '@/ui/components/FieldLabel';
 import { fieldStyles } from '@/ui/components/fieldStyles';
 import { LeadingEmoji } from '@/ui/components/LeadingEmoji';
@@ -50,6 +51,8 @@ type TextFieldProps = TextInputProps & {
   gearAccessibilityLabel?: string;
 };
 
+function noopChange(_text: string): void {}
+
 /** Labeled input matching Phase A form density (prototype field pattern). */
 export function TextField({
   label,
@@ -69,10 +72,14 @@ export function TextField({
   editable = true,
   onGearPress,
   gearAccessibilityLabel,
+  value,
+  onChangeText,
   ...rest
 }: TextFieldProps) {
   const showListRow = listRowPreview || leadingEmoji != null;
   const emoji = leadingEmoji?.trim() ? leadingEmoji.trim() : null;
+  const textValue = typeof value === 'string' ? value : '';
+  const buffered = useBufferedTextInput(textValue, onChangeText ?? noopChange);
 
   return (
     <View style={[fieldStyles.wrap, dense && fieldStyles.wrapDense, containerStyle]}>
@@ -109,13 +116,16 @@ export function TextField({
         ) : null}
         <TextInput
           placeholderTextColor={colors.textMuted}
+          {...rest}
+          ref={buffered.inputRef}
+          defaultValue={buffered.defaultValue}
+          onChangeText={onChangeText ? buffered.onChangeText : undefined}
+          editable={editable}
           style={[
             fieldStyles.valueInput,
             listRowPreview && styles.inputListRow,
             style,
           ]}
-          editable={editable}
-          {...rest}
         />
         {suffix ? (
           <Text style={[fieldStyles.adornment, styles.suffixSpacing]} accessibilityElementsHidden>

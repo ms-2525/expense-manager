@@ -79,7 +79,7 @@ import { EmptyState } from '@/ui/components/EmptyState';
 import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { LastTxnMetricTitle } from '@/ui/components/LastTxnMetricTitle';
 import { GradientSurface } from '@/ui/components/GradientSurface';
-import { ManageListSearchField } from '@/ui/components/ManageListSearchField';
+import { SearchQueryField } from '@/ui/components/SearchQueryField';
 import { ManageListToolbar } from '@/ui/components/ManageListToolbar';
 import {
   MANAGE_SORTABLE_GRID_DRAG_PROPS,
@@ -635,7 +635,7 @@ export default function SettingsAccountsScreen() {
         onAdd={() => router.push('/accounts/new')}
       />
       {searchOpen ? (
-        <ManageListSearchField
+        <SearchQueryField
           value={searchQuery}
           onChangeText={setSearchQuery}
           onClose={closeSearch}

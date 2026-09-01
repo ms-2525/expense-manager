@@ -15,7 +15,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   useWindowDimensions,
   View,
   type StyleProp,
@@ -28,6 +27,7 @@ import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
 import { CreditCardBadge } from '@/ui/components/CreditCardBadge';
 import { FieldLabel } from '@/ui/components/FieldLabel';
 import { fieldStyles } from '@/ui/components/fieldStyles';
+import { SearchQueryField } from '@/ui/components/SearchQueryField';
 import {
   SelectSheetTitle,
   selectSheetListMaxHeight,
@@ -383,14 +383,10 @@ export function SelectField({
           gearAccessibilityLabel={gearAccessibilityLabel}
         />
         {showSearch ? (
-          <TextInput
+          <SearchQueryField
             value={search}
             onChangeText={setSearch}
-            placeholder="Search…"
-            placeholderTextColor={colors.textMuted}
-            style={fieldStyles.sheetSearch}
-            autoCorrect={false}
-            autoCapitalize="none"
+            autoFocus={false}
           />
         ) : null}
         <ScrollView

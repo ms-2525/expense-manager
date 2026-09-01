@@ -2,6 +2,9 @@
  * In-screen enter animation (mount only). Uses the fade preset.
  * Prefer wrapping a section once — not every FlatList / account cell
  * (staggered per-row fades feel laggy and re-run on remount).
+ *
+ * Do not wrap a flex-fill list (Search / Apply cashback %). Unstyled
+ * Animated.View collapses the list to 0 height — copy Search `resultsWrap`.
  */
 
 import { type ReactNode } from 'react';

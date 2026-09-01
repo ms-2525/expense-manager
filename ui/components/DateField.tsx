@@ -29,7 +29,7 @@ import { RelativeDayHint } from '@/ui/components/RelativeDayHint';
 import { PickerSheetTypeField } from '@/ui/components/PickerSheetTypeField';
 import { pickerSheetStyles } from '@/ui/components/pickerSheetStyles';
 import { type OverlayMotionVariant } from '@/ui/motion';
-import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
+import { colors, fonts, fontSize, iconSize, radii, space } from '@/ui/theme/tokens';
 
 /** Type-box seed — no weekday suffix (closed field still shows ` · Mon`). */
 function formatIsoForTyping(
@@ -197,11 +197,17 @@ export function DateField({
         fontFamily: fonts.semibold,
         fontSize: fontSize.xl,
       },
+      button_prev: styles.monthNavBtn,
+      button_next: styles.monthNavBtn,
       button_prev_image: {
         tintColor: accentColor,
+        width: iconSize.header,
+        height: iconSize.header,
       },
       button_next_image: {
         tintColor: accentColor,
+        width: iconSize.header,
+        height: iconSize.header,
       },
       month: {
         borderColor: colors.strokeStrong,
@@ -553,5 +559,21 @@ const styles = StyleSheet.create({
   },
   calendarWrap: {
     paddingTop: space[8],
+  },
+  /**
+   * Month ‹ › — HeaderIconButton circle ring at calendar well size 36.
+   * Applied on the library inner View (not Pressable) so Android paints the
+   * border. padding: 0 overrides the library’s 4px pad so the ring stays round.
+   */
+  monthNavBtn: {
+    width: space[36],
+    height: space[36],
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    borderColor: colors.textMuted,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 0,
   },
 });

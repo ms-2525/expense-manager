@@ -1,5 +1,7 @@
 /**
  * Cashback amount report with cap buckets — host bridge for Analysis.
+ * Spinner only before the first cap paint (`useSoftRefreshLoading`).
+ * Edit → Back must keep the list mounted so scroll can restore.
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -17,6 +19,7 @@ import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { LoadingCenter } from '@/ui/components/LoadingSpinner';
 import { MotionView } from '@/ui/motion';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
+import { useSoftRefreshLoading } from '@/ui/hooks/useSoftRefreshLoading';
 
 import type { CashbackCapBucket } from '../domain';
 import { buildCashbackCapReportContext } from '../host/analysisReport';
@@ -63,8 +66,9 @@ export function CashbackCapAnalysisReportBridge({
   const [editBucket, setEditBucket] = useState<CashbackCapBucket | null>(null);
   const [saving, setSaving] = useState(false);
   const [capError, setCapError] = useState<string | null>(null);
-  const [capsReady, setCapsReady] = useState(false);
   const [reloadToken, setReloadToken] = useState(0);
+  const { loading, setLoading, beginSoftLoad, markSoftPainted } =
+    useSoftRefreshLoading();
   const notice = useNoticeDialog();
   const accountFilterId = rest.accountFilterId;
 
@@ -108,7 +112,7 @@ export function CashbackCapAnalysisReportBridge({
 
   useEffect(() => {
     let cancelled = false;
-    setCapsReady(false);
+    beginSoftLoad('cashback-caps');
     setCapError(null);
     void (async () => {
       try {
@@ -117,23 +121,29 @@ export function CashbackCapAnalysisReportBridge({
         setCapError(null);
         setBuckets(ctx.capResult.buckets);
         setAdjustedReport(ctx.adjustedReport);
-        setCapsReady(true);
+        markSoftPainted('cashback-caps');
       } catch (e) {
         if (cancelled) return;
-        setBuckets([]);
-        setAdjustedReport(report);
         setCapError(
           e instanceof Error
             ? e.message
             : 'Could not load cashback cap rules.',
         );
-        setCapsReady(true);
+      } finally {
+        if (!cancelled) setLoading(false);
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [refreshCaps, report, reloadToken]);
+  }, [
+    refreshCaps,
+    report,
+    reloadToken,
+    beginSoftLoad,
+    markSoftPainted,
+    setLoading,
+  ]);
 
   async function saveReversal(reversalOverrideMinor: number | null) {
     if (!editBucket) return;
@@ -163,7 +173,7 @@ export function CashbackCapAnalysisReportBridge({
     }
   }
 
-  if (!capsReady && !capError) {
+  if (loading) {
     return <LoadingCenter />;
   }
 

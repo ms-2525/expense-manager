@@ -1,8 +1,10 @@
 import { ANALYSIS_SHEET_PAGE_SIZE } from '../analysisSheetPaging';
 import {
   analysisSheetLimitAfterListChange,
+  analysisSheetRestoreIsReady,
   analysisSheetRestoreScrollY,
   captureAnalysisSheetTxnRestore,
+  captureListScrollRestore,
 } from '../analysisSheetTxnRestore';
 
 describe('captureAnalysisSheetTxnRestore', () => {
@@ -42,5 +44,27 @@ describe('analysisSheetRestoreScrollY', () => {
       analysisSheetRestoreScrollY(captureAnalysisSheetTxnRestore(240, 80)),
     ).toBe(240);
     expect(analysisSheetRestoreScrollY(null)).toBe(0);
+  });
+});
+
+describe('analysisSheetRestoreIsReady', () => {
+  it('waits while a popup still has more Load-next rows to mount', () => {
+    const restore = captureAnalysisSheetTxnRestore(400, 80);
+    expect(analysisSheetRestoreIsReady(restore, 100, 40)).toBe('pending');
+    expect(analysisSheetRestoreIsReady(restore, 420, 40)).toBe('ready');
+    expect(analysisSheetRestoreIsReady(restore, 100, 80)).toBe('ready');
+  });
+
+  it('waits on a full-page list until content covers the saved Y', () => {
+    const restore = captureListScrollRestore(400);
+    expect(analysisSheetRestoreIsReady(restore, 80, 0)).toBe('pending');
+    expect(analysisSheetRestoreIsReady(restore, 420, 0)).toBe('ready');
+  });
+
+  it('clears a zero snapshot and ignores a missing one', () => {
+    expect(analysisSheetRestoreIsReady(null, 400)).toBe('none');
+    expect(
+      analysisSheetRestoreIsReady(captureListScrollRestore(0), 400),
+    ).toBe('cleared');
   });
 });

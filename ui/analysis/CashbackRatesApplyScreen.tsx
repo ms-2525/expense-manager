@@ -11,7 +11,6 @@ import {
 } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Keyboard,
   StyleSheet,
   Text,
   TextInput,
@@ -80,11 +79,12 @@ import {
   cashbackApplySelectedCountLabel,
 } from '@/ui/analysis/cashbackApplyConfirmCopy';
 import { HeaderIconButton } from '@/ui/components/AppHeader';
+import { hideSearchKeyboard } from '@/ui/components/SearchQueryField';
+import { TransactionSearchQueryField } from '@/ui/components/TransactionSearchQueryField';
 import { headerIconBadgeText } from '@/ui/components/headerIconBadge';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
-import { MotionView } from '@/ui/motion';
 import { SheetEnterShell } from '@/ui/navigation/SheetEnterShell';
 import { buildDaySections } from '@/ui/components/ledgerDaySections';
 import {
@@ -119,7 +119,6 @@ import {
   fonts,
   fontSize,
   iconSize,
-  radii,
   space,
 } from '@/ui/theme/tokens';
 
@@ -559,33 +558,11 @@ export function CashbackRatesApplyScreen() {
           accessibilityLabel="Go back"
           onPress={() => router.back()}
         />
-        <View style={styles.searchWell}>
-          <Ionicons name="search" size={iconSize.chevron} color={colors.textMuted} />
-          <TextInput
-            ref={searchInputRef}
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Notes or T-id"
-            placeholderTextColor={colors.textMuted}
-            style={styles.input}
-            autoCorrect={false}
-            autoCapitalize="none"
-            returnKeyType="search"
-          />
-          {query ? (
-            <AppPressable
-              accessibilityRole="button"
-              accessibilityLabel="Clear search"
-              onPress={() => setQuery('')}
-            >
-              <Ionicons
-                name="close-circle"
-                size={iconSize.close}
-                color={colors.textMuted}
-              />
-            </AppPressable>
-          ) : null}
-        </View>
+        <TransactionSearchQueryField
+          value={query}
+          onChangeText={setQuery}
+          inputRef={searchInputRef}
+        />
         <HeaderIconButton
           icon="options-outline"
           accessibilityLabel={
@@ -594,8 +571,7 @@ export function CashbackRatesApplyScreen() {
               : 'Open filters'
           }
           onPress={() => {
-            searchInputRef.current?.blur();
-            Keyboard.dismiss();
+            hideSearchKeyboard(searchInputRef.current);
             setFilterOpen(true);
           }}
           badge={filterBadge > 0 ? headerIconBadgeText(filterBadge, 9) : null}
@@ -661,7 +637,6 @@ export function CashbackRatesApplyScreen() {
           />
         </View>
       ) : (
-        <MotionView>
         <View style={styles.resultsWrap}>
           <LedgerDaySectionList
             sections={sections}
@@ -741,7 +716,6 @@ export function CashbackRatesApplyScreen() {
             }}
           />
         </View>
-        </MotionView>
       )}
 
       <View style={styles.dock}>
@@ -814,27 +788,6 @@ const styles = StyleSheet.create({
     gap: space[8],
     paddingTop: space[8],
     paddingBottom: space[8],
-  },
-  searchWell: {
-    flex: 1,
-    minWidth: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[8],
-    minHeight: 44,
-    borderRadius: radii.md,
-    backgroundColor: colors.surface,
-    borderWidth: 1.5,
-    borderColor: colors.strokeStrong,
-    paddingHorizontal: space[12],
-  },
-  input: {
-    flex: 1,
-    minWidth: 0,
-    fontFamily: fonts.medium,
-    fontSize: fontSize.body,
-    color: colors.textPrimary,
-    paddingVertical: space[8],
   },
   countRow: {
     flexDirection: 'row',

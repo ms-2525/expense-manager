@@ -18,6 +18,8 @@ import {
   StyleSheet,
   Text,
   View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
 } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
@@ -54,6 +56,7 @@ import { CashbackRateFilterSheet } from '@/ui/analysis/CashbackRateFilterSheet';
 import { calendarTransactionSheetHost } from '@/ui/analysis/calendarSheetHost';
 import type { useAnalysis } from '@/ui/analysis/useAnalysis';
 import { useAnalysisTransactionSheet } from '@/ui/analysis/useAnalysisTransactionSheet';
+import { useRestoreTxnListScroll } from '@/ui/analysis/useRestoreTxnListScroll';
 import { FilterChip } from '@/ui/components/FilterChipStrip';
 import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { Screen } from '@/ui/components/Screen';
@@ -159,6 +162,8 @@ export function AnalysisStackScreen({
   >([]);
   const [cashbackRateSheetOpen, setCashbackRateSheetOpen] = useState(false);
   const restoreLandscapeRef = useRef(false);
+  const reportScrollRef = useRef<ScrollView>(null);
+  const txnListScroll = useRestoreTxnListScroll();
   const { pressSheetGear } = useReopenSheetAfterManageGear(
     txnSheet.reopenSheet,
     txnSheet.closeSheet,
@@ -195,6 +200,34 @@ export function AnalysisStackScreen({
       restoreLandscapeRef.current = false;
       setCalendarLandscape(true);
     }, []),
+  );
+
+  useEffect(() => {
+    if (filterBusy) txnListScroll.clearRestore();
+  }, [filterBusy, txnListScroll.clearRestore]);
+
+  const openTransactionFromList = useCallback(
+    (transactionId: string) => {
+      txnListScroll.captureBeforePush();
+      txnSheet.openTransaction(transactionId);
+    },
+    [txnListScroll.captureBeforePush, txnSheet.openTransaction],
+  );
+
+  const restoreReportScroll = useCallback(
+    (contentHeight?: number) => {
+      txnListScroll.tryRestore((y) => {
+        reportScrollRef.current?.scrollTo({ y, animated: false });
+      }, contentHeight);
+    },
+    [txnListScroll.tryRestore],
+  );
+
+  const handleReportScroll = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      txnListScroll.handleScroll(event);
+    },
+    [txnListScroll.handleScroll],
   );
 
   const openHostedTransaction = useCallback(
@@ -364,6 +397,7 @@ export function AnalysisStackScreen({
       )}
 
       <ScrollView
+        ref={reportScrollRef}
         style={styles.flex}
         contentContainerStyle={[
           styles.scrollPad,
@@ -373,6 +407,9 @@ export function AnalysisStackScreen({
         nestedScrollEnabled
         removeClippedSubviews={false}
         keyboardShouldPersistTaps="handled"
+        onScroll={handleReportScroll}
+        scrollEventThrottle={16}
+        onContentSizeChange={(_width, height) => restoreReportScroll(height)}
       >
         {bodyBusy ? (
           <LoadingCenter />
@@ -387,7 +424,7 @@ export function AnalysisStackScreen({
             reportId={reportId}
             analysis={analysis}
             onOpenAccount={openAccount}
-            onOpenTransaction={txnSheet.openTransaction}
+            onOpenTransaction={openTransactionFromList}
             onCellPress={txnSheet.openCell}
             onCashbackRatePress={txnSheet.openCashbackRate}
             onDayPress={txnSheet.openCalendarDay}

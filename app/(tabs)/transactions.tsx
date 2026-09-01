@@ -5,7 +5,7 @@
  */
 
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import {
@@ -49,6 +49,7 @@ import { Screen } from '@/ui/components/Screen';
 import { GlobalTransactionLedgerCard } from '@/ui/components/GlobalTransactionLedgerCard';
 import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { useSoftRefreshLoading } from '@/ui/hooks/useSoftRefreshLoading';
+import { useRestoreTxnListScroll } from '@/ui/analysis/useRestoreTxnListScroll';
 import { listRefreshPaint } from '@/ui/presentation/listRefreshPaint';
 import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
 
@@ -89,6 +90,10 @@ export default function TransactionsTabScreen() {
     );
   const { loading, setLoading, beginSoftLoad, markSoftPainted } =
     useSoftRefreshLoading(paintOnMount == null);
+  const listRef = useRef<{
+    scrollToOffset?: (opts: { offset: number; animated?: boolean }) => void;
+  } | null>(null);
+  const txnListScroll = useRestoreTxnListScroll();
   const [error, setError] = useState<string | null>(null);
   const [limit, setLimit] = useState(
     () => paintOnMount?.limit ?? RECENT_TXN_PAGE_SIZE,
@@ -241,11 +246,21 @@ export default function TransactionsTabScreen() {
         <>
           {error ? <Text style={styles.error}>{error}</Text> : null}
           <LedgerDaySectionList
+          ref={listRef as never}
           sections={sections}
           keyExtractor={(item) => item.id}
           bleedHorizontal
           currencySymbol={currencySymbol}
           amountDisplayFormat={amountDisplayFormat}
+          onScroll={txnListScroll.handleScroll}
+          onContentSizeChange={(_width, height) => {
+            txnListScroll.tryRestore((y) => {
+              listRef.current?.scrollToOffset?.({
+                offset: y,
+                animated: false,
+              });
+            }, height);
+          }}
           contentContainerStyle={{
             paddingBottom: tabBarScrollPad,
             flexGrow: 1,
@@ -273,9 +288,10 @@ export default function TransactionsTabScreen() {
               item={item}
               currencySymbol={currencySymbol}
               amountDisplayFormat={amountDisplayFormat}
-              onPress={() =>
-                router.push(`/transactions/${item.id}` as Href)
-              }
+              onPress={() => {
+                txnListScroll.captureBeforePush();
+                router.push(`/transactions/${item.id}` as Href);
+              }}
             />
           )}
         />

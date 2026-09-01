@@ -13,7 +13,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   useWindowDimensions,
   View,
 } from 'react-native';
@@ -24,6 +23,7 @@ import { Button } from '@/ui/components/Button';
 import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
 import { FieldLabel } from '@/ui/components/FieldLabel';
 import { fieldInputPaddingX, fieldStyles, fieldValueMutedTypography } from '@/ui/components/fieldStyles';
+import { SearchQueryField } from '@/ui/components/SearchQueryField';
 import {
   OverlaySheetFooter,
   SelectSheetTitle,
@@ -307,14 +307,10 @@ export function MultiSelectPillRow({
         />
         <Text style={styles.sheetHint}>Tap to toggle · order from Settings</Text>
         {showSearch ? (
-          <TextInput
+          <SearchQueryField
             value={search}
             onChangeText={setSearch}
-            placeholder="Search…"
-            placeholderTextColor={colors.textMuted}
-            style={fieldStyles.sheetSearch}
-            autoCorrect={false}
-            autoCapitalize="none"
+            autoFocus={false}
           />
         ) : null}
         <ScrollView

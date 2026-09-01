@@ -42,6 +42,7 @@ import { LedgerScrollToTop } from '@/ui/components/LedgerScrollToTop';
 import { RECENT_TXN_PAGE_SIZE } from '@/ui/components/recentTxnPaging';
 import { Screen } from '@/ui/components/Screen';
 import { TransactionLedgerCard } from '@/ui/components/TransactionLedgerCard';
+import { useRestoreTxnListScroll } from '@/ui/analysis/useRestoreTxnListScroll';
 import { space } from '@/ui/theme/tokens';
 
 const SCROLL_TOP_THRESHOLD = 120;
@@ -144,6 +145,7 @@ export function AccountLedgerTxnListScreen({
   const scrollRef = useRef<{
     scrollToOffset?: (opts: { offset: number; animated?: boolean }) => void;
   } | null>(null);
+  const txnListScroll = useRestoreTxnListScroll();
 
   const flatFromGroups = useMemo(() => {
     if (!lineGroups) return null;
@@ -189,11 +191,12 @@ export function AccountLedgerTxnListScreen({
 
   const handleScroll = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      txnListScroll.handleScroll(event);
       setShowScrollTop(
         event.nativeEvent.contentOffset.y > SCROLL_TOP_THRESHOLD,
       );
     },
-    [],
+    [txnListScroll.handleScroll],
   );
 
   const scrollToTop = useCallback(() => {
@@ -232,6 +235,14 @@ export function AccountLedgerTxnListScreen({
           sections={sections}
           keyExtractor={(item) => item.id}
           onScroll={handleScroll}
+          onContentSizeChange={(_width, height) => {
+            txnListScroll.tryRestore((y) => {
+              scrollRef.current?.scrollToOffset?.({
+                offset: y,
+                animated: false,
+              });
+            }, height);
+          }}
           currencySymbol={currencySymbol}
           amountDisplayFormat={amountDisplayFormat}
           ListHeaderComponent={listHeader}
@@ -263,9 +274,10 @@ export function AccountLedgerTxnListScreen({
               amountMinor={item.deltaMinor}
               currencySymbol={currencySymbol}
               amountDisplayFormat={amountDisplayFormat}
-              onPress={() =>
-                router.push(`/transactions/${item.id}` as Href)
-              }
+              onPress={() => {
+                txnListScroll.captureBeforePush();
+                router.push(`/transactions/${item.id}` as Href);
+              }}
             />
           )}
         />

@@ -28,7 +28,7 @@ import {
 } from '@/storage/local';
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import { CreditCardBadge } from '@/ui/components/CreditCardBadge';
-import { ManageListSearchField } from '@/ui/components/ManageListSearchField';
+import { SearchQueryField } from '@/ui/components/SearchQueryField';
 import { ManageListToolbar } from '@/ui/components/ManageListToolbar';
 import {
   ManageOriginChip,
@@ -339,7 +339,7 @@ export default function AccountTypesScreen() {
         }}
       />
       {searchOpen ? (
-        <ManageListSearchField
+        <SearchQueryField
           value={searchQuery}
           onChangeText={setSearchQuery}
           onClose={closeSearch}

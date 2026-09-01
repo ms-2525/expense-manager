@@ -1,12 +1,10 @@
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import React from 'react';
-import { StyleSheet, Text, TextInput } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import renderer, { act } from 'react-test-renderer';
 
-import {
-  AppPressable,
-  FORM_ACTION_PRESS_PROPS,
-} from '@/ui/components/AppPressable';
 import { KeyboardAwareScroll } from '@/ui/components/KeyboardAwareScroll';
 import { RemarksField } from '@/ui/components/RemarksField';
 import { remarksFieldGroupStyle } from '@/ui/components/transactionFormChrome';
@@ -27,11 +25,15 @@ jest.mock('@/ui/hooks/useRemarkSuggestions', () => ({
 }));
 
 function wellOf(tree: renderer.ReactTestRenderer) {
-  const well = tree.root
-    .findAllByType(AppPressable)
-    .find((node) => node.findAllByType(TextInput).length > 0);
+  const well = tree.root.findAllByType(View).find((node) => {
+    const style = StyleSheet.flatten(node.props.style);
+    return (
+      style?.minHeight === space[52] &&
+      node.findAllByType(TextInput).length > 0
+    );
+  });
   if (!well) {
-    throw new Error('expected remarks well AppPressable wrapping TextInput');
+    throw new Error('expected remarks well View wrapping TextInput');
   }
   return well;
 }
@@ -41,54 +43,50 @@ describe('RemarksField', () => {
     mockPastNotes = [];
   });
 
-  it('focuses from a press anywhere on the well when editable', () => {
-    const focus = jest.spyOn(TextInput.prototype, 'focus').mockImplementation();
+  it('uses a TextField-style View well, not a Pressable around the notes input', () => {
+    const src = fs.readFileSync(
+      path.join(__dirname, '../RemarksField.tsx'),
+      'utf8',
+    );
+    expect(src).not.toMatch(/\{\s*\.\.\.FORM_ACTION_PRESS_PROPS/);
+    expect(src).not.toMatch(
+      /import\s*\{[^}]*FORM_ACTION_PRESS_PROPS/,
+    );
 
-    try {
-      let tree: renderer.ReactTestRenderer;
-      act(() => {
-        tree = renderer.create(
-          <RemarksField value="" onChangeText={() => {}} />,
-        );
-      });
+    let tree: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(
+        <RemarksField value="" onChangeText={() => {}} />,
+      );
+    });
 
-      const well = wellOf(tree!);
-      expect(well?.type).toBe(AppPressable);
-      expect(well?.props.cancelOnMove).toBe(FORM_ACTION_PRESS_PROPS.cancelOnMove);
+    const well = wellOf(tree!);
+    expect(well.type).toBe(View);
+    expect(well.props.onPress).toBeUndefined();
+    expect(well.props.onPressIn).toBeUndefined();
 
-      act(() => {
-        well?.props.onPress();
-      });
-      expect(focus).toHaveBeenCalled();
-    } finally {
-      focus.mockRestore();
-    }
+    const inputStyle = StyleSheet.flatten(
+      tree!.root.findByType(TextInput).props.style,
+    );
+    expect(inputStyle.paddingVertical).toBe(space[12]);
+    expect(inputStyle.height).toBeGreaterThanOrEqual(space[52]);
   });
 
-  it('does not focus from a well press when read-only', () => {
-    const focus = jest.spyOn(TextInput.prototype, 'focus').mockImplementation();
+  it('does not attach a well press handler when read-only', () => {
+    let tree: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(
+        <RemarksField
+          value="Saved note"
+          onChangeText={() => {}}
+          editable={false}
+        />,
+      );
+    });
 
-    try {
-      let tree: renderer.ReactTestRenderer;
-      act(() => {
-        tree = renderer.create(
-          <RemarksField
-            value="Saved note"
-            onChangeText={() => {}}
-            editable={false}
-          />,
-        );
-      });
-
-      const well = wellOf(tree!);
-      expect(well?.props.onPress).toBeUndefined();
-      act(() => {
-        well?.props.onPress?.();
-      });
-      expect(focus).not.toHaveBeenCalled();
-    } finally {
-      focus.mockRestore();
-    }
+    const well = wellOf(tree!);
+    expect(well.props.onPress).toBeUndefined();
+    expect(tree!.root.findByType(TextInput).props.editable).toBe(false);
   });
 
   it('does not show suggestions for a pre-filled value until the user edits', () => {
@@ -196,15 +194,15 @@ describe('RemarksField', () => {
     });
     const wellStyle = StyleSheet.flatten(well.props.style);
     const tickStyle = StyleSheet.flatten(tick.props.style);
-    const padV = wellStyle.paddingVertical;
-    const tickHeight = tickStyle.height;
 
     expect(wellStyle.minHeight).toBe(space[52]);
-    expect(typeof padV).toBe('number');
-    expect(typeof tickHeight).toBe('number');
-    expect((tickHeight as number) + 2 * (padV as number)).toBeLessThanOrEqual(
+    expect(wellStyle.paddingVertical).toBeUndefined();
+    expect(tickStyle.position).toBe('absolute');
+    expect(tickStyle.height).toBe(space[52]);
+    expect(tickStyle.height as number).toBeLessThanOrEqual(
       wellStyle.minHeight as number,
     );
+    expect(tree!.root.findByType(TextInput).props.value).toBeUndefined();
   });
 
   it('does not disable the form scroll while suggestions are open', () => {
@@ -275,7 +273,9 @@ describe('RemarksField', () => {
     });
 
     expect(input.props.style).toEqual(
-      expect.arrayContaining([expect.objectContaining({ height: 66 })]),
+      expect.arrayContaining([
+        expect.objectContaining({ height: 66 + 2 * space[12] }),
+      ]),
     );
   });
 

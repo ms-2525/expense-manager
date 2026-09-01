@@ -24,6 +24,15 @@ describe('select sheet pad', () => {
     expect(src).not.toMatch(/bodyStyle=\{styles\.sheet\}/);
   });
 
+  it('SelectField and Tags Search… use SearchQueryField', () => {
+    const select = read('ui/components/SelectField.tsx');
+    const tags = read('ui/components/MultiSelectPillRow.tsx');
+    expect(select).toContain('SearchQueryField');
+    expect(select).not.toContain('placeholder="Search…"');
+    expect(tags).toContain('SearchQueryField');
+    expect(tags).not.toContain('placeholder="Search…"');
+  });
+
   it('Search Filters bodyStyle is the shared sheet pad', () => {
     const src = read('ui/components/TransactionFilterSheet.tsx');
     expect(src).toContain('bodyStyle={selectSheetStyles.sheet}');

@@ -1,6 +1,7 @@
 /**
  * Shared attachment fullscreen (form / detail / All attachments).
  * Image pinch+pan via @likashefqet/react-native-image-zoom (Reanimated + GH).
+ * Photos: top-bar Open icon + floating − 100% + (tap % to reset). Pinch still works.
  * PDF/other: Preview not available + Open/Share. Missing: text hint only.
  *
  * Motion: global `screenFadeMotion` via useOverlayMount (same as full-screen tools).
@@ -8,7 +9,7 @@
  */
 
 import { Ionicons } from '@expo/vector-icons';
-import { Zoomable } from '@likashefqet/react-native-image-zoom';
+import { Zoomable, type ZoomableRef } from '@likashefqet/react-native-image-zoom';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Image,
@@ -17,14 +18,22 @@ import {
   Text,
   View,
 } from 'react-native';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import Animated from 'react-native-reanimated';
+import Animated, {
+  runOnJS,
+  useAnimatedReaction,
+  useSharedValue,
+} from 'react-native-reanimated';
 
 import {
+  IMAGE_ZOOM_MAX_SCALE,
+  IMAGE_ZOOM_MIN_SCALE,
   MISSING_FILE_HINT,
   filePresence,
   fullscreenChrome,
+  imageZoomCommand,
+  imageZoomPercentLabel,
   previewKindFrom,
   type AttachmentViewerContext,
   type PlanTier,
@@ -41,6 +50,7 @@ import {
   fonts,
   fontSize,
   iconSize,
+  radii,
   space,
 } from '@/ui/theme/tokens';
 
@@ -66,6 +76,26 @@ type AttachmentFullscreenProps = {
   onError?: (message: string) => void;
 };
 
+export function applyPhotoZoom(
+  handle: ZoomableRef | null,
+  direction: 'in' | 'out',
+): void {
+  if (!handle) return;
+  const info = handle.getInfo();
+  if (!info.container.width || !info.container.height) return;
+  const command = imageZoomCommand(info.transformations.scale, direction);
+  if (command.type === 'noop') return;
+  if (command.type === 'reset') {
+    handle.reset();
+    return;
+  }
+  handle.zoom({
+    scale: command.scale,
+    x: info.container.center.x,
+    y: info.container.center.y,
+  });
+}
+
 export function AttachmentFullscreen({
   visible,
   item,
@@ -78,6 +108,9 @@ export function AttachmentFullscreen({
 }: AttachmentFullscreenProps) {
   const insets = useSafeAreaInsets();
   const [busy, setBusy] = useState(false);
+  const [zoomPercent, setZoomPercent] = useState(100);
+  const zoomRef = useRef<ZoomableRef>(null);
+  const scaleSv = useSharedValue(IMAGE_ZOOM_MIN_SCALE);
   /** Keep last item through exit so fade can paint after parent clears `item`. */
   const retainedItemRef = useRef<AttachmentViewerModel | null>(item);
   if (item != null) {
@@ -87,6 +120,21 @@ export function AttachmentFullscreen({
 
   const { mounted, showContent } = useOverlayMount(visible);
   const fadeMotion = screenFadeMotion();
+
+  useAnimatedReaction(
+    () => Math.round(scaleSv.value * 100),
+    (pct, prev) => {
+      if (pct !== prev) {
+        runOnJS(setZoomPercent)(pct);
+      }
+    },
+  );
+
+  useEffect(() => {
+    zoomRef.current?.reset();
+    scaleSv.value = IMAGE_ZOOM_MIN_SCALE;
+    setZoomPercent(100);
+  }, [item?.id, scaleSv]);
 
   if (!mounted || !displayItem) {
     return null;
@@ -153,6 +201,26 @@ export function AttachmentFullscreen({
                 {displayItem.originalFilename}
               </Text>
               <View style={styles.topActions}>
+                {chrome.showOpen ? (
+                  <AppPressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Open in system app"
+                    disabled={busy}
+                    onPress={() =>
+                      void run(() =>
+                        openAttachmentWithSystemApp(displayItem),
+                      )
+                    }
+                    style={styles.iconBtn}
+                    hitSlop={8}
+                  >
+                    <Ionicons
+                      name="open-outline"
+                      size={iconSize.header}
+                      color={colors.textPrimary}
+                    />
+                  </AppPressable>
+                ) : null}
                 {chrome.showRename && onRename ? (
                   <AppPressable
                     accessibilityRole="button"
@@ -226,18 +294,65 @@ export function AttachmentFullscreen({
                   <Text style={styles.missingHint}>{MISSING_FILE_HINT}</Text>
                 </View>
               ) : kind === 'image' ? (
-                <Zoomable
-                  isDoubleTapEnabled
-                  isPinchEnabled
-                  isPanEnabled
-                  style={styles.zoom}
-                >
-                  <Image
-                    source={{ uri: displayItem.localUri }}
-                    style={styles.image}
-                    resizeMode="contain"
-                  />
-                </Zoomable>
+                <>
+                  <Zoomable
+                    ref={zoomRef}
+                    scale={scaleSv}
+                    minScale={IMAGE_ZOOM_MIN_SCALE}
+                    maxScale={IMAGE_ZOOM_MAX_SCALE}
+                    isDoubleTapEnabled
+                    isPinchEnabled
+                    isPanEnabled
+                    style={styles.zoom}
+                  >
+                    <Image
+                      source={{ uri: displayItem.localUri }}
+                      style={styles.image}
+                      resizeMode="contain"
+                    />
+                  </Zoomable>
+                  <View style={styles.zoomBar} pointerEvents="box-none">
+                    <View style={styles.zoomControls}>
+                      <AppPressable
+                        accessibilityRole="button"
+                        accessibilityLabel="Zoom out"
+                        onPress={() => applyPhotoZoom(zoomRef.current, 'out')}
+                        style={styles.iconBtn}
+                        hitSlop={8}
+                      >
+                        <Ionicons
+                          name="remove"
+                          size={iconSize.header}
+                          color={colors.textPrimary}
+                        />
+                      </AppPressable>
+                      <AppPressable
+                        accessibilityRole="button"
+                        accessibilityLabel="Reset zoom to 100%"
+                        onPress={() => zoomRef.current?.reset()}
+                        style={styles.zoomPercentBtn}
+                        hitSlop={8}
+                      >
+                        <Text style={styles.zoomPercent}>
+                          {imageZoomPercentLabel(zoomPercent / 100)}
+                        </Text>
+                      </AppPressable>
+                      <AppPressable
+                        accessibilityRole="button"
+                        accessibilityLabel="Zoom in"
+                        onPress={() => applyPhotoZoom(zoomRef.current, 'in')}
+                        style={styles.iconBtn}
+                        hitSlop={8}
+                      >
+                        <Ionicons
+                          name="add"
+                          size={iconSize.header}
+                          color={colors.textPrimary}
+                        />
+                      </AppPressable>
+                    </View>
+                  </View>
+                </>
               ) : (
                 <View style={styles.otherBox}>
                   <Ionicons
@@ -256,6 +371,7 @@ export function AttachmentFullscreen({
                   {chrome.showOpen ? (
                     <Button
                       label="Open in system app"
+                      accessibilityLabel="Open in system app"
                       disabled={busy}
                       loading={busy}
                       onPress={() =>
@@ -318,6 +434,34 @@ const styles = StyleSheet.create({
   image: {
     width: '100%',
     height: '100%',
+  },
+  zoomBar: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: space[16],
+    alignItems: 'center',
+  },
+  zoomControls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.surfaceVeil72,
+    borderRadius: radii.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.strokeStrong,
+    paddingHorizontal: space[4],
+  },
+  zoomPercentBtn: {
+    minWidth: 52,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: space[8],
+  },
+  zoomPercent: {
+    fontFamily: fonts.semibold,
+    fontSize: fontSize.body,
+    color: colors.textPrimary,
   },
   otherBox: {
     flex: 1,

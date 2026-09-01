@@ -20,7 +20,7 @@ import { openSmsSystemSettings } from '@/capture';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { buildDaySections } from '@/ui/components/ledgerDaySections';
 import { LedgerDaySectionList, LedgerDaySectionListEmpty } from '@/ui/components/LedgerDaySectionList';
-import { ManageListSearchField } from '@/ui/components/ManageListSearchField';
+import { SearchQueryField } from '@/ui/components/SearchQueryField';
 import { manageListStyles } from '@/ui/components/manageListStyles';
 import { Screen } from '@/ui/components/Screen';
 import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
@@ -335,7 +335,7 @@ export default function SmsInboxScreen() {
       </View>
       {searchOpen ? (
         <View style={styles.searchSlot}>
-          <ManageListSearchField
+          <SearchQueryField
             value={searchQuery}
             onChangeText={setSearchQuery}
             onClose={closeSearch}
