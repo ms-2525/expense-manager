@@ -23,7 +23,13 @@
  * tap hits the native field and the keyboard stays up. Do **not** wrap the
  * notes TextInput in AppPressable / FORM_ACTION_PRESS_PROPS (GH Pressable
  * steals the tap on Android Fabric; the IME opens then collapses). Measure
- * layer keeps padding 0 so contentHeight is line height only.
+ * layer sits **behind** the input (`pointerEvents="none"`) so it cannot steal
+ * caret-move taps. Height uses `remarksFieldHeight` — Android contentSize
+ * includes padding; do not add it again (empty well would paint two lines and
+ * taps on the extra line dismiss the IME). Do not set `lineHeight` on the
+ * Android notes input (CustomLineHeightSpan breaks tap-to-caret). Do not set
+ * `scrollEnabled={false}` — Android then lets the form scroll steal a tap on
+ * another line.
  */
 
 import { Ionicons } from '@expo/vector-icons';
@@ -37,6 +43,7 @@ import {
   type ComponentRef,
 } from 'react';
 import {
+  Platform,
   StyleSheet,
   Text,
   TextInput,
@@ -60,24 +67,20 @@ import {
   fieldStyles,
   fieldValueTypography,
 } from '@/ui/components/fieldStyles';
+import {
+  REMARKS_DEFAULT_MAX_LINES,
+  REMARKS_INPUT_PAD_V,
+  REMARKS_LINE_HEIGHT,
+  REMARKS_ONE_LINE_WELL_HEIGHT,
+  remarksContentHeightFromNative,
+  remarksInputHeight,
+  remarksIsBlankFloor,
+} from '@/ui/components/remarksFieldHeight';
 import { useRemarkSuggestions } from '@/ui/hooks/useRemarkSuggestions';
 import { colors, fonts, fontSize, iconSize, radii, space } from '@/ui/theme/tokens';
 
-/** One line of Manrope input text — matches field value density. */
-const LINE_HEIGHT = 22;
-/** Content height for a single empty/short line. */
-const MIN_CONTENT_HEIGHT = LINE_HEIGHT;
-/** Default grow cap so the form cannot be pushed endlessly. */
-const DEFAULT_MAX_LINES = 8;
 /** ~3.5 two-line rows visible in the panel above the input; scroll for the rest. */
 const SUGGESTION_PANEL_MAX_HEIGHT = 240;
-/** Vertical pad on the notes input — same token as `fieldStyles.valueInput`. */
-const INPUT_PAD_V = space[12];
-/**
- * One-line well (and accept-tick) height. Padding lives on the input so the
- * tap hits the native field; the tick must not grow this floor.
- */
-const ONE_LINE_WELL_HEIGHT = space[52];
 
 export type RemarksFieldProps = {
   label?: string;
@@ -112,8 +115,7 @@ export function RemarksField({
   style,
   containerStyle,
 }: RemarksFieldProps) {
-  const lineCap = maxLines ?? numberOfLines ?? DEFAULT_MAX_LINES;
-  const maxContentHeight = LINE_HEIGHT * Math.max(1, lineCap);
+  const lineCap = maxLines ?? numberOfLines ?? REMARKS_DEFAULT_MAX_LINES;
 
   const suggestionsEnabled = editable && !!accountId && !!categoryId;
   const pastNotes = useRemarkSuggestions(
@@ -124,7 +126,9 @@ export function RemarksField({
 
   const [remarksEdited, setRemarksEdited] = useState(false);
   const [listDismissed, setListDismissed] = useState(false);
-  const [contentHeight, setContentHeight] = useState(MIN_CONTENT_HEIGHT);
+  const [contentHeight, setContentHeight] = useState(REMARKS_LINE_HEIGHT);
+  const valueRef = useRef(value);
+  valueRef.current = value;
   const blurCloseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const buffered = useBufferedTextInput(value, onChangeText);
   const suggestionListRef =
@@ -144,11 +148,7 @@ export function RemarksField({
   const suggestionKey = panelSuggestions.join('\u0001');
   const showList =
     panelSuggestions.length > 0 && remarksEdited && !listDismissed;
-  const inputHeight = Math.max(
-    contentHeight + 2 * INPUT_PAD_V,
-    ONE_LINE_WELL_HEIGHT,
-  );
-  const atMax = contentHeight >= maxContentHeight - 0.5;
+  const inputHeight = remarksInputHeight(contentHeight);
 
   const pinBestMatchToField = useCallback(() => {
     if (userMovedListRef.current) return;
@@ -169,26 +169,29 @@ export function RemarksField({
 
   // Empty value collapses back to one line.
   useEffect(() => {
-    if (!value.trim()) {
-      setContentHeight(MIN_CONTENT_HEIGHT);
+    if (remarksIsBlankFloor(value)) {
+      setContentHeight(REMARKS_LINE_HEIGHT);
     }
   }, [value]);
 
   const applyContentHeight = useCallback(
-    (next: number) => {
-      if (!Number.isFinite(next) || next <= 0) return;
-      const clamped = Math.min(
-        maxContentHeight,
-        Math.max(MIN_CONTENT_HEIGHT, Math.ceil(next)),
-      );
+    (next: number, includesVerticalPadding: boolean) => {
+      const clamped = remarksContentHeightFromNative(next, valueRef.current, {
+        includesVerticalPadding,
+        maxLines: lineCap,
+      });
       setContentHeight((prev) => (prev === clamped ? prev : clamped));
     },
-    [maxContentHeight],
+    [lineCap],
   );
 
   const onContentSizeChange = useCallback(
     (e: NativeSyntheticEvent<TextInputContentSizeChangeEventData>) => {
-      applyContentHeight(e.nativeEvent.contentSize.height);
+      // Android contentSize includes compound padding; iOS is text-only.
+      applyContentHeight(
+        e.nativeEvent.contentSize.height,
+        Platform.OS === 'android',
+      );
     },
     [applyContentHeight],
   );
@@ -256,6 +259,25 @@ export function RemarksField({
           ]}
         >
           <View style={styles.inputSlot}>
+            {/*
+              Behind the input: pre-filled wrap height. Must not sit on top —
+              Android then steals caret-move taps on other lines (IME collapses).
+            */}
+            <View
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+              pointerEvents="none"
+              style={styles.measureLayer}
+            >
+              <Text
+                style={styles.measureText}
+                onLayout={(e) =>
+                  applyContentHeight(e.nativeEvent.layout.height, false)
+                }
+              >
+                {value.length > 0 ? value : ' '}
+              </Text>
+            </View>
             <TextInput
               ref={buffered.inputRef}
               defaultValue={buffered.defaultValue}
@@ -268,27 +290,20 @@ export function RemarksField({
               editable={editable}
               multiline
               blurOnSubmit={false}
-              scrollEnabled={atMax}
+              underlineColorAndroid="transparent"
+              // Keep inner scroll on so a tap on another line is consumed here,
+              // not by KeyboardAwareScroll (that dismisses the IME on Android).
+              scrollEnabled
               // Android: omit fixed numberOfLines so height is driven by style.
               style={[
                 styles.input,
-                { height: inputHeight },
+                Platform.OS !== 'android'
+                  ? { lineHeight: REMARKS_LINE_HEIGHT }
+                  : null,
+                { height: inputHeight, minHeight: inputHeight },
                 style,
               ]}
             />
-            {/*
-              Mirror the value at the input width so pre-filled / read-only remarks
-              grow before the first keystroke (onContentSizeChange can lag on load).
-            */}
-            <Text
-              accessibilityElementsHidden
-              importantForAccessibility="no-hide-descendants"
-              pointerEvents="none"
-              style={[styles.input, styles.measureLayer]}
-              onLayout={(e) => applyContentHeight(e.nativeEvent.layout.height)}
-            >
-              {value.length > 0 ? value : ' '}
-            </Text>
           </View>
           {showList ? (
             <AppPressable
@@ -372,17 +387,16 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   input: {
-    flexGrow: 1,
-    flexShrink: 1,
+    width: '100%',
     minWidth: 0,
+    zIndex: 1,
     margin: 0,
     paddingHorizontal: 0,
-    paddingVertical: INPUT_PAD_V,
+    paddingVertical: REMARKS_INPUT_PAD_V,
     textAlignVertical: 'top',
     includeFontPadding: false,
     /** Same value chrome as Select/TextField (weight, size, color, letterSpacing). */
     ...fieldValueTypography,
-    lineHeight: LINE_HEIGHT,
   },
   measureLayer: {
     position: 'absolute',
@@ -390,15 +404,22 @@ const styles = StyleSheet.create({
     right: 0,
     top: 0,
     opacity: 0,
-    height: undefined,
-    maxHeight: undefined,
+    zIndex: 0,
+  },
+  measureText: {
+    width: '100%',
+    margin: 0,
+    paddingHorizontal: 0,
     paddingVertical: 0,
+    includeFontPadding: false,
+    ...fieldValueTypography,
+    lineHeight: REMARKS_LINE_HEIGHT,
   },
   tickBtn: {
     position: 'absolute',
     right: 0,
     top: 0,
-    height: ONE_LINE_WELL_HEIGHT,
+    height: REMARKS_ONE_LINE_WELL_HEIGHT,
     justifyContent: 'center',
     alignItems: 'center',
     flexShrink: 0,

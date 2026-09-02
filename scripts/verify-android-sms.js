@@ -30,6 +30,8 @@ const REQUIRED_PERMISSIONS = [
   'android.permission.POST_NOTIFICATIONS',
   'android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS',
   'android.permission.WAKE_LOCK',
+  'android.permission.FOREGROUND_SERVICE',
+  'android.permission.FOREGROUND_SERVICE_SHORT_SERVICE',
 ];
 
 const REQUIRED_META = [
@@ -42,6 +44,7 @@ const REQUIRED_MANIFEST_PARTS = [
   'SmsLiveReceiver',
   'SmsLiveTaskService',
   'android.provider.Telephony.SMS_RECEIVED',
+  'shortService',
   '@drawable/notification_icon',
   '@drawable/notification_large_icon',
 ];
@@ -155,10 +158,28 @@ for (const rel of REQUIRED_SMS_LIVE_SOURCES) {
     fail(`${rel} must null-safe originatingAddress for JS headless payload`);
   }
   if (
+    rel.includes('SmsLiveTaskService') &&
+    !src.includes('startForeground')
+  ) {
+    fail(`${rel} must startForeground so OEM cannot freeze the live tray path`);
+  }
+  if (
     rel.includes('SmsLiveReceiver') &&
     !src.includes('catch (_error: Exception)')
   ) {
-    fail(`${rel} must soft-catch startService failures`);
+    fail(`${rel} must soft-catch startForegroundService failures`);
+  }
+  if (
+    rel.includes('SmsLiveReceiver') &&
+    !src.includes('isUiInteractive')
+  ) {
+    fail(`${rel} must skip native only when the UI is actually visible`);
+  }
+  if (
+    rel.includes('SmsLiveReceiver') &&
+    !src.includes('startForegroundService')
+  ) {
+    fail(`${rel} must startForegroundService (not background startService)`);
   }
 }
 

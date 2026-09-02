@@ -30,6 +30,7 @@ export function ensureAndroidTrayNotificationPresentation(): void {
       shouldSetBadge: false,
       shouldShowBanner: true,
       shouldShowList: true,
+      priority: Notifications.AndroidNotificationPriority.MAX,
     }),
   });
 }

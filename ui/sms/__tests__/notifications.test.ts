@@ -17,6 +17,7 @@ jest.mock('expo-notifications', () => ({
   setNotificationChannelAsync: jest.fn(async () => ({})),
   scheduleNotificationAsync: jest.fn(async () => 'id'),
   AndroidImportance: { HIGH: 4 },
+  AndroidNotificationPriority: { MAX: 'max' },
   addNotificationResponseReceivedListener: jest.fn(() => ({
     remove: jest.fn(),
   })),
@@ -161,6 +162,8 @@ describe('showSmsCandidateNotification dedupe', () => {
         identifier: 'sms-candidate:dev:42',
         content: expect.objectContaining({
           title: '-₹1,250.00',
+          priority: 'max',
+          sound: true,
           data: {
             smsFingerprint: 'dev:42',
             smsBody: candidate.body,

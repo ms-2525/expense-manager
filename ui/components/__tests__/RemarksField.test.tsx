@@ -65,11 +65,38 @@ describe('RemarksField', () => {
     expect(well.props.onPress).toBeUndefined();
     expect(well.props.onPressIn).toBeUndefined();
 
-    const inputStyle = StyleSheet.flatten(
-      tree!.root.findByType(TextInput).props.style,
-    );
+    const input = tree!.root.findByType(TextInput);
+    const inputStyle = StyleSheet.flatten(input.props.style);
     expect(inputStyle.paddingVertical).toBe(space[12]);
-    expect(inputStyle.height).toBeGreaterThanOrEqual(space[52]);
+    expect(inputStyle.height).toBe(space[52]);
+    expect(input.props.scrollEnabled).not.toBe(false);
+
+    act(() => {
+      input.props.onContentSizeChange?.({
+        nativeEvent: { contentSize: { height: space[52], width: 280 } },
+      });
+    });
+    expect(StyleSheet.flatten(input.props.style).height).toBe(space[52]);
+  });
+
+  it('keeps the measure layer behind the notes input so caret taps hit the field', () => {
+    let tree: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(
+        <RemarksField value="two line note that wraps" onChangeText={() => {}} />,
+      );
+    });
+
+    const input = tree!.root.findByType(TextInput);
+    const slotChildren = React.Children.toArray(
+      (input.parent as unknown as { props: { children: React.ReactNode } })
+        .props.children,
+    );
+    expect(slotChildren).toHaveLength(2);
+    expect(
+      (slotChildren[0] as { props: { pointerEvents?: string } }).props
+        .pointerEvents,
+    ).toBe('none');
   });
 
   it('does not attach a well press handler when read-only', () => {
@@ -274,7 +301,10 @@ describe('RemarksField', () => {
 
     expect(input.props.style).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ height: 66 + 2 * space[12] }),
+        expect.objectContaining({
+          height: 66 + 2 * space[12],
+          minHeight: 66 + 2 * space[12],
+        }),
       ]),
     );
   });

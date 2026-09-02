@@ -6,6 +6,7 @@ import {
 
 jest.mock('expo-notifications', () => ({
   setNotificationHandler: jest.fn(),
+  AndroidNotificationPriority: { MAX: 'max' },
 }));
 
 const Notifications = jest.requireMock('expo-notifications') as {
@@ -26,5 +27,20 @@ describe('androidTray', () => {
     ensureAndroidTrayNotificationPresentation();
     ensureAndroidTrayNotificationPresentation();
     expect(Notifications.setNotificationHandler).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks Android to heads-up (max priority) so a later SMS can still peek', async () => {
+    ensureAndroidTrayNotificationPresentation();
+    const handler = Notifications.setNotificationHandler.mock.calls[0]![0] as {
+      handleNotification: () => Promise<{
+        priority?: string;
+        shouldShowBanner: boolean;
+        shouldShowList: boolean;
+      }>;
+    };
+    const behavior = await handler.handleNotification();
+    expect(behavior.priority).toBe('max');
+    expect(behavior.shouldShowBanner).toBe(true);
+    expect(behavior.shouldShowList).toBe(true);
   });
 });

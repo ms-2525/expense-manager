@@ -172,6 +172,11 @@ export async function showSmsCandidateNotification(
           ? {
               channelId: SMS_CHANNEL_ID,
               color: ANDROID_TRAY_NOTIFICATION_COLOR,
+              // Unique id already; MAX so a later SMS can still heads-up
+              // instead of only landing silently in the shade.
+              priority: Notifications.AndroidNotificationPriority.MAX,
+              sound: true,
+              vibrate: [0, 250, 250, 250],
             }
           : undefined),
       },

@@ -72,6 +72,8 @@ function withAndroidSmsPermissions(config, props = {}) {
       'android.permission.POST_NOTIFICATIONS',
       'android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS',
       'android.permission.WAKE_LOCK',
+      'android.permission.FOREGROUND_SERVICE',
+      'android.permission.FOREGROUND_SERVICE_SHORT_SERVICE',
     ]);
 
     const mainApplication = getMainApplicationOrThrow(config.modResults);
@@ -145,16 +147,20 @@ function ensureSmsLiveComponents(mainApplication) {
     mainApplication.service = [];
   }
 
-  const hasReceiver = mainApplication.receiver.some(
-    (r) => r.$?.['android:name'] === '.sms.SmsLiveReceiver',
+  const receiverName = '.sms.SmsLiveReceiver';
+  const receiverAttrs = {
+    'android:name': receiverName,
+    'android:exported': 'true',
+    'android:permission': 'android.permission.BROADCAST_SMS',
+  };
+  const existingReceiver = mainApplication.receiver.find(
+    (r) => r.$?.['android:name'] === receiverName,
   );
-  if (!hasReceiver) {
+  if (existingReceiver) {
+    existingReceiver.$ = { ...existingReceiver.$, ...receiverAttrs };
+  } else {
     mainApplication.receiver.push({
-      $: {
-        'android:name': '.sms.SmsLiveReceiver',
-        'android:exported': 'true',
-        'android:permission': 'android.permission.BROADCAST_SMS',
-      },
+      $: receiverAttrs,
       'intent-filter': [
         {
           $: { 'android:priority': '999' },
@@ -166,16 +172,19 @@ function ensureSmsLiveComponents(mainApplication) {
     });
   }
 
-  const hasService = mainApplication.service.some(
-    (s) => s.$?.['android:name'] === '.sms.SmsLiveTaskService',
+  const serviceName = '.sms.SmsLiveTaskService';
+  const serviceAttrs = {
+    'android:name': serviceName,
+    'android:exported': 'false',
+    'android:foregroundServiceType': 'shortService',
+  };
+  const existingService = mainApplication.service.find(
+    (s) => s.$?.['android:name'] === serviceName,
   );
-  if (!hasService) {
-    mainApplication.service.push({
-      $: {
-        'android:name': '.sms.SmsLiveTaskService',
-        'android:exported': 'false',
-      },
-    });
+  if (existingService) {
+    existingService.$ = { ...existingService.$, ...serviceAttrs };
+  } else {
+    mainApplication.service.push({ $: serviceAttrs });
   }
 }
 
@@ -263,5 +272,5 @@ module.exports = createRunOncePlugin(
   withAndroidSmsPermissions,
   'with-android-sms-permissions',
   // Bump when icon write paths change so prebuild re-applies this plugin.
-  '1.5.0',
+  '1.6.0',
 );

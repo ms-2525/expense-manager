@@ -18,14 +18,17 @@ const {
 describe('smsLiveNativeSources', () => {
   const pkg = 'com.expensemanager.app';
 
-  it('receiver listens for SMS_RECEIVED and starts the task service when backgrounded', () => {
+  it('receiver listens for SMS_RECEIVED and starts the task service when the UI is not visible', () => {
     const src = smsLiveReceiverSource(pkg);
     expect(src).toContain(`package ${pkg}.sms`);
     expect(src).toContain('class SmsLiveReceiver');
     expect(src).toContain('SMS_RECEIVED_ACTION');
     expect(src).toContain('SmsLiveTaskService');
-    expect(src).toContain('isAppOnForeground');
+    expect(src).toContain('isUiInteractive');
+    expect(src).toContain('taskInfo.isVisible');
+    expect(src).toContain('startForegroundService');
     expect(src).toContain('acquireWakeLockNow');
+    expect(src).not.toContain('isAppOnForeground');
   });
 
   it('task service registers headless name SmsLiveTask with null-safe address payload', () => {
@@ -37,9 +40,12 @@ describe('smsLiveNativeSources', () => {
     expect(src).toContain('originatingAddress');
     expect(src).toContain('putNull("originatingAddress")');
     expect(src).toContain('timestamp');
+    expect(src).toContain('startForeground');
+    expect(src).toContain('FOREGROUND_SERVICE_TYPE_SHORT_SERVICE');
+    expect(src).toContain('sms-live-processing');
   });
 
-  it('receiver soft-fails if the OEM blocks background startService', () => {
+  it('receiver soft-fails if the OEM blocks background startForegroundService', () => {
     const src = smsLiveReceiverSource(pkg);
     expect(src).toContain('catch (_error: Exception)');
   });
