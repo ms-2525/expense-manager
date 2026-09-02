@@ -79,26 +79,6 @@ describe('RemarksField', () => {
     expect(StyleSheet.flatten(input.props.style).height).toBe(space[52]);
   });
 
-  it('keeps the measure layer behind the notes input so caret taps hit the field', () => {
-    let tree: renderer.ReactTestRenderer;
-    act(() => {
-      tree = renderer.create(
-        <RemarksField value="two line note that wraps" onChangeText={() => {}} />,
-      );
-    });
-
-    const input = tree!.root.findByType(TextInput);
-    const slotChildren = React.Children.toArray(
-      (input.parent as unknown as { props: { children: React.ReactNode } })
-        .props.children,
-    );
-    expect(slotChildren).toHaveLength(2);
-    expect(
-      (slotChildren[0] as { props: { pointerEvents?: string } }).props
-        .pointerEvents,
-    ).toBe('none');
-  });
-
   it('does not attach a well press handler when read-only', () => {
     let tree: renderer.ReactTestRenderer;
     act(() => {
@@ -276,7 +256,7 @@ describe('RemarksField', () => {
     ).not.toBe(false);
   });
 
-  it('grows input height when a long pre-filled value is measured', () => {
+  it('grows input height from the notes field contentSize only', () => {
     let tree: renderer.ReactTestRenderer;
     const longValue =
       'Hot chocolate - nothing Before Coffee with extra detail for wrap';
@@ -288,25 +268,14 @@ describe('RemarksField', () => {
     });
 
     const input = tree!.root.findByType(TextInput);
-    const measureText = tree!.root
-      .findAllByType(Text)
-      .find((node) => node.props.children === longValue);
-    expect(measureText).toBeTruthy();
-
+    // Jest RN platform is iOS: contentSize is text-only, pad is added in JS.
     act(() => {
-      measureText?.props.onLayout?.({
-        nativeEvent: { layout: { height: 66, width: 280, x: 0, y: 0 } },
+      input.props.onContentSizeChange?.({
+        nativeEvent: { contentSize: { height: 66, width: 280 } },
       });
     });
 
-    expect(input.props.style).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          height: 66 + 2 * space[12],
-          minHeight: 66 + 2 * space[12],
-        }),
-      ]),
-    );
+    expect(StyleSheet.flatten(input.props.style).height).toBe(66 + 2 * space[12]);
   });
 
   it('does not unclip overflow on every field group — only the Remarks host', () => {

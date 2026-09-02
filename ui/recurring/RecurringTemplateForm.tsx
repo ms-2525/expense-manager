@@ -42,6 +42,7 @@ import {
   type AmountDisplayFormat,
 } from '@/domain/money';
 import {
+  lastScheduledOccurrence,
   prdWeekdayFromIso,
   type RecurringPattern,
 } from '@/domain/recurring';
@@ -65,6 +66,7 @@ import { DateField } from '@/ui/components/DateField';
 import { RelativeDayHint } from '@/ui/components/RelativeDayHint';
 import { resolveAccountEmoji } from '@/ui/components/EmojiIcon';
 import { FieldLabel } from '@/ui/components/FieldLabel';
+import { fieldStyles } from '@/ui/components/fieldStyles';
 import {
   FormFooter,
   formFooterScrollClearance,
@@ -256,6 +258,8 @@ function masterOptionLabel(icon: string | null | undefined, name: string): strin
   return emoji ? `${emoji} ${name}` : name;
 }
 
+function ignoreIsoChange(_iso: string) {}
+
 export function RecurringTemplateForm({
   initial,
   accounts,
@@ -315,6 +319,33 @@ export function RecurringTemplateForm({
   const [subOpenRequestId, setSubOpenRequestId] = useState(0);
   const cancelSubOpenRef = useRef<(() => void) | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
+  const lastScheduledDate = useMemo(() => {
+    if (!hasEndDate || values.endDate == null || values.endDate === '') {
+      return null;
+    }
+    return lastScheduledOccurrence({
+      startDate: values.startDate,
+      endDate: values.endDate,
+      config: {
+        pattern: values.pattern,
+        weeklyWeekday: values.weeklyWeekday,
+        weeklyDaysMask: values.weeklyDaysMask,
+        monthDay: values.monthDay,
+        annualMonth: values.annualMonth,
+        annualDay: values.annualDay,
+      },
+    });
+  }, [
+    hasEndDate,
+    values.endDate,
+    values.startDate,
+    values.pattern,
+    values.weeklyWeekday,
+    values.weeklyDaysMask,
+    values.monthDay,
+    values.annualMonth,
+    values.annualDay,
+  ]);
 
   useEffect(
     () => () => {
@@ -1110,15 +1141,35 @@ export function RecurringTemplateForm({
             </View>
 
             {hasEndDate ? (
-              <DateField
-                label="Ends on"
-                valueIso={values.endDate ?? values.startDate}
-                dateDisplayFormat={dateDisplayFormat}
-                accentColor={flow.solid}
-                accentSoft={flow.soft}
-                editable={canEdit}
-                onChangeIso={(endDate) => patch({ endDate })}
-              />
+              <>
+                <DateField
+                  label="Ends on"
+                  valueIso={values.endDate ?? values.startDate}
+                  dateDisplayFormat={dateDisplayFormat}
+                  accentColor={flow.solid}
+                  accentSoft={flow.soft}
+                  editable={canEdit}
+                  onChangeIso={(endDate) => patch({ endDate })}
+                />
+                {lastScheduledDate ? (
+                  <DateField
+                    label="Last transaction"
+                    valueIso={lastScheduledDate}
+                    dateDisplayFormat={dateDisplayFormat}
+                    accentColor={flow.solid}
+                    accentSoft={flow.soft}
+                    editable={false}
+                    onChangeIso={ignoreIsoChange}
+                  />
+                ) : (
+                  <View style={fieldStyles.wrap}>
+                    <FieldLabel label="Last transaction" />
+                    <Text style={localStyles.toggleDetail}>
+                      No scheduled date on or before the end date.
+                    </Text>
+                  </View>
+                )}
+              </>
             ) : null}
 
             <View style={localStyles.toggleRow}>

@@ -26,6 +26,8 @@ export type UseGuidedTransactionEntryResult = {
   typeOpenRequestId: number;
   accountOpenRequestId: number;
   transferToOpenRequestId: number;
+  dateOpenRequestId: number;
+  timeOpenRequestId: number;
   categoryOpenRequestId: number;
   subOpenRequestId: number;
   calcOpen: boolean;
@@ -33,6 +35,8 @@ export type UseGuidedTransactionEntryResult = {
   /** Hero / manual: bump account sheet open. */
   requestAccountOpen: () => void;
   requestTransferToOpen: () => void;
+  requestDateOpen: () => void;
+  requestTimeOpen: () => void;
   /** Non-guided category→sub (and guided after category with children). */
   requestSubOpen: () => void;
   completeStep: (
@@ -57,6 +61,8 @@ export function useGuidedTransactionEntry({
   const [typeOpenRequestId, setTypeOpenRequestId] = useState(0);
   const [accountOpenRequestId, setAccountOpenRequestId] = useState(0);
   const [transferToOpenRequestId, setTransferToOpenRequestId] = useState(0);
+  const [dateOpenRequestId, setDateOpenRequestId] = useState(0);
+  const [timeOpenRequestId, setTimeOpenRequestId] = useState(0);
   const [categoryOpenRequestId, setCategoryOpenRequestId] = useState(0);
   const [subOpenRequestId, setSubOpenRequestId] = useState(0);
   const [calcOpen, setCalcOpen] = useState(false);
@@ -65,6 +71,8 @@ export function useGuidedTransactionEntry({
   const guidedRef = useRef({
     active: Boolean(mode),
     typeConfirmed: mode !== 'blank',
+    dateConfirmed: false,
+    timeConfirmed: false,
     awaiting: null as GuidedEntryStep | null,
   });
 
@@ -96,7 +104,11 @@ export function useGuidedTransactionEntry({
         fields,
         !guidedRef.current.typeConfirmed,
         categoryHasSubsRef.current(categoryId),
-        overrides,
+        {
+          dateNeedsPick: !guidedRef.current.dateConfirmed,
+          timeNeedsPick: !guidedRef.current.timeConfirmed,
+          ...overrides,
+        },
       );
     },
     [],
@@ -122,6 +134,12 @@ export function useGuidedTransactionEntry({
           break;
         case 'amount':
           setCalcOpen(true);
+          break;
+        case 'date':
+          setDateOpenRequestId((n) => n + 1);
+          break;
+        case 'time':
+          setTimeOpenRequestId((n) => n + 1);
           break;
         case 'category':
           setCategoryOpenRequestId((n) => n + 1);
@@ -156,15 +174,25 @@ export function useGuidedTransactionEntry({
       if (step === 'type') {
         guidedRef.current.typeConfirmed = true;
       }
+      if (step === 'date') {
+        guidedRef.current.dateConfirmed = true;
+      }
+      if (step === 'time') {
+        guidedRef.current.timeConfirmed = true;
+      }
       if (step === 'subcategory') {
         stop();
         return;
       }
-      scheduleAdvance(
+      const confirmedFlags =
         step === 'type'
-          ? { typeNeedsPick: false, ...overrides }
-          : overrides,
-      );
+          ? { typeNeedsPick: false }
+          : step === 'date'
+            ? { dateNeedsPick: false }
+            : step === 'time'
+              ? { timeNeedsPick: false }
+              : {};
+      scheduleAdvance({ ...confirmedFlags, ...overrides });
     },
     [scheduleAdvance, stop],
   );
@@ -202,6 +230,8 @@ export function useGuidedTransactionEntry({
     if (!mode) return;
     guidedRef.current.active = true;
     guidedRef.current.typeConfirmed = mode !== 'blank';
+    guidedRef.current.dateConfirmed = false;
+    guidedRef.current.timeConfirmed = false;
     const cancel = afterOverlayExit(() => {
       if (!guidedRef.current.active) return;
       openStep(nextGuidedEntryStep(snapshot()));
@@ -221,12 +251,16 @@ export function useGuidedTransactionEntry({
     typeOpenRequestId,
     accountOpenRequestId,
     transferToOpenRequestId,
+    dateOpenRequestId,
+    timeOpenRequestId,
     categoryOpenRequestId,
     subOpenRequestId,
     calcOpen,
     setCalcOpen,
     requestAccountOpen: () => setAccountOpenRequestId((n) => n + 1),
     requestTransferToOpen: () => setTransferToOpenRequestId((n) => n + 1),
+    requestDateOpen: () => setDateOpenRequestId((n) => n + 1),
+    requestTimeOpen: () => setTimeOpenRequestId((n) => n + 1),
     requestSubOpen: () => setSubOpenRequestId((n) => n + 1),
     completeStep,
     dismissStep,

@@ -81,6 +81,11 @@ type DateFieldProps = {
    */
   openRequestId?: number;
   /**
+   * Backdrop / Cancel without picking a day (not called after Today / a day tap).
+   * Used by guided add-entry to stop the auto-open chain.
+   */
+  onDismissWithoutSelection?: () => void;
+  /**
    * Sheet only — no closed field chrome (hero / external trigger).
    */
   hideClosedField?: boolean;
@@ -109,6 +114,7 @@ export function DateField({
   valueFontSize,
   motionVariant = 'sheet',
   openRequestId,
+  onDismissWithoutSelection,
   hideClosedField = false,
   onChangeIso,
 }: DateFieldProps) {
@@ -300,6 +306,7 @@ export function DateField({
 
   function cancelPicker() {
     setOpen(false);
+    onDismissWithoutSelection?.();
   }
 
   /** Select today (clamped to min/max) and close — same idea as time’s Now. */

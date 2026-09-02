@@ -60,7 +60,9 @@ type Props = {
   onTypeChange: (type: TransactionType) => void;
   onTypeDismiss: () => void;
   onDateChange: (transactionDate: string) => void;
+  onDateDismiss: () => void;
   onTimeChange: (transactionTime: string | null) => void;
+  onTimeDismiss: () => void;
   onAccountChange: (accountId: string | null) => void;
   onAccountDismiss: () => void;
   onAccountGearPress?: () => void;
@@ -89,7 +91,9 @@ export function TransactionFormHeroSheets({
   onTypeChange,
   onTypeDismiss,
   onDateChange,
+  onDateDismiss,
   onTimeChange,
+  onTimeDismiss,
   onAccountChange,
   onAccountDismiss,
   onAccountGearPress,
@@ -126,6 +130,7 @@ export function TransactionFormHeroSheets({
         accentSoft={flow.soft}
         editable={!saving}
         onChangeIso={onDateChange}
+        onDismissWithoutSelection={onDateDismiss}
       />
       <TimeField
         label="Time"
@@ -137,6 +142,7 @@ export function TransactionFormHeroSheets({
         accentSoft={flow.soft}
         editable={!saving}
         onChangeHm={onTimeChange}
+        onDismissWithoutSelection={onTimeDismiss}
       />
       <SelectField
         label={isTransfer ? 'From account' : 'Account'}

@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { AppPressable } from '@/ui/components/AppPressable';
 
+import { todayIsoLocal } from '@/domain/dates';
 import {
   DEFAULT_AMOUNT_DISPLAY_FORMAT,
   type AmountDisplayFormat,
@@ -26,10 +27,7 @@ import {
 import { getUserProfile } from '@/storage/local/profile';
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import { EmptyState } from '@/ui/components/EmptyState';
-import {
-  FilterChipStrip,
-  type FilterChipTone,
-} from '@/ui/components/FilterChipStrip';
+import { FilterChipStrip } from '@/ui/components/FilterChipStrip';
 import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { GradientSurface } from '@/ui/components/GradientSurface';
 import { HeaderIconButton, stackHeaderActionsStyle } from '@/ui/components/AppHeader';
@@ -39,9 +37,13 @@ import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
 import { patternSummary } from '@/ui/recurring/patternLabels';
 import { recurringListAmountDisplay } from '@/ui/recurring/recurringListAmount';
 import {
+  RECURRING_LIST_CHIP_TONE,
   buildRecurringListFilterChips,
   filterRecurringTemplates,
   isRecurringListFilterKey,
+  recurringListStatusBucket,
+  recurringListStatusPaint,
+  recurringListStatusPillLabel,
   type RecurringListFilterKey,
 } from '@/ui/recurring/recurringListFilter';
 import { RecurringCatchUpHeaderButton } from '@/ui/recurring/RecurringCatchUpHeaderButton';
@@ -55,17 +57,8 @@ import {
   fontSize,
   iconSize,
   radii,
-  settingsSectionAccents,
   space,
 } from '@/ui/theme/tokens';
-
-const accent = settingsSectionAccents.intelligence;
-
-const CHIP_TONE: Record<RecurringListFilterKey, FilterChipTone> = {
-  all: 'blue',
-  active: 'green',
-  paused: 'amber',
-};
 
 export default function RecurringListScreen() {
   const router = useRouter();
@@ -82,14 +75,15 @@ export default function RecurringListScreen() {
     useSoftRefreshLoading();
   const [error, setError] = useState<string | null>(null);
   const [filterKey, setFilterKey] = useState<RecurringListFilterKey>('all');
+  const todayIso = todayIsoLocal();
 
   const filterChips = useMemo(
-    () => buildRecurringListFilterChips(rows),
-    [rows],
+    () => buildRecurringListFilterChips(rows, todayIso),
+    [rows, todayIso],
   );
   const visibleRows = useMemo(
-    () => filterRecurringTemplates(rows, filterKey),
-    [rows, filterKey],
+    () => filterRecurringTemplates(rows, filterKey, todayIso),
+    [rows, filterKey, todayIso],
   );
 
   const load = useCallback(async () => {
@@ -197,7 +191,7 @@ export default function RecurringListScreen() {
             key: c.key,
             label: c.label,
             count: c.count,
-            tone: CHIP_TONE[c.key],
+            tone: RECURRING_LIST_CHIP_TONE[c.key],
             accessibilityLabel: `${c.label}, ${c.count} templates`,
           }))}
           selectedKey={filterKey}
@@ -209,7 +203,7 @@ export default function RecurringListScreen() {
           <EmptyState
             icon="filter-outline"
             title="No templates in this filter"
-            body="Try All, or the other status."
+            body="Try All, or another status."
           />
         ) : (
         <ScrollView
@@ -237,11 +231,16 @@ export default function RecurringListScreen() {
               annualMonth: t.annualMonth,
               annualDay: t.annualDay,
             });
+            const status = recurringListStatusBucket(t, todayIso);
+            const paint = recurringListStatusPaint(status);
+            const pill = recurringListStatusPillLabel(status);
             return (
               <AppPressable
                 key={t.id}
                 accessibilityRole="button"
-                accessibilityLabel={`View ${title}`}
+                accessibilityLabel={
+                  pill ? `View ${title}, ${pill}` : `View ${title}`
+                }
                 onPress={() =>
                   router.push(
                     `/settings/recurring-detail?id=${encodeURIComponent(t.id)}` as Href,
@@ -256,13 +255,13 @@ export default function RecurringListScreen() {
                   <View
                     style={[
                       styles.iconWell,
-                      { backgroundColor: accent.soft },
+                      { backgroundColor: paint.well },
                     ]}
                   >
                     <Ionicons
                       name="repeat-outline"
                       size={iconSize.tab}
-                      color={accent.solid}
+                      color={paint.icon}
                     />
                   </View>
                   <View style={styles.rowBody}>
@@ -270,9 +269,24 @@ export default function RecurringListScreen() {
                       <Text style={styles.title} numberOfLines={1}>
                         {title}
                       </Text>
-                      {!t.isActive ? (
-                        <View style={styles.pausedPill}>
-                          <Text style={styles.pausedLabel}>Paused</Text>
+                      {pill ? (
+                        <View
+                          style={[
+                            styles.statusPill,
+                            {
+                              backgroundColor: paint.pillBg,
+                              borderColor: paint.pillBorder,
+                            },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.statusPillLabel,
+                              { color: paint.pillLabel },
+                            ]}
+                          >
+                            {pill}
+                          </Text>
                         </View>
                       ) : null}
                     </View>
@@ -358,18 +372,15 @@ const styles = StyleSheet.create({
     fontSize: fontSize.md,
     color: colors.textPrimary,
   },
-  pausedPill: {
+  statusPill: {
     paddingHorizontal: space[8],
     paddingVertical: 2,
     borderRadius: radii.pill,
-    backgroundColor: colors.btnWarningBg,
     borderWidth: 1,
-    borderColor: colors.btnWarningBorder,
   },
-  pausedLabel: {
+  statusPillLabel: {
     fontFamily: fonts.medium,
     fontSize: fontSize.xs,
-    color: colors.btnWarningLabel,
   },
   meta: {
     marginTop: 2,

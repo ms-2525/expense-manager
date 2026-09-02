@@ -165,7 +165,9 @@ type TransactionFormProps = {
   /** SMS add when amount was not parsed — keep amount field empty (not 0). */
   initialAmountBlank?: boolean;
   /**
-   * Auto-open the next incomplete field (type → account → amount → cat → sub).
+   * Auto-open the next incomplete field
+   * (type → account → amount → date → time → cat → sub).
+   * Date/time always open after amount (today/now seed is not a pick).
    * `blank`: brand-new + (type sheet first). `sms`: skip fields SMS already filled.
    * Omit / null for edit, copy, catch-up, refund-link.
    */
@@ -238,8 +240,6 @@ export function TransactionForm({
     },
     [],
   );
-  const [dateOpenRequestId, setDateOpenRequestId] = useState(0);
-  const [timeOpenRequestId, setTimeOpenRequestId] = useState(0);
   const [attachmentDraft, setAttachmentDraft] = useState<AttachmentDraftItem[]>(
     initialAttachmentDraft,
   );
@@ -629,8 +629,8 @@ export function TransactionForm({
             transferToEmoji={transferToEmoji}
             editable={!saving}
             onAmountPress={() => guided.setCalcOpen(true)}
-            onDatePress={() => setDateOpenRequestId((n) => n + 1)}
-            onTimePress={() => setTimeOpenRequestId((n) => n + 1)}
+            onDatePress={guided.requestDateOpen}
+            onTimePress={guided.requestTimeOpen}
             onAccountPress={guided.requestAccountOpen}
             onTransferToPress={guided.requestTransferToOpen}
             onAccountGearPress={() => openManage(MANAGE_PATH.accounts)}
@@ -650,8 +650,8 @@ export function TransactionForm({
             accountOptions={accountOptions}
             transferToOptions={transferToOptions}
             typeOpenRequestId={guided.typeOpenRequestId}
-            dateOpenRequestId={dateOpenRequestId}
-            timeOpenRequestId={timeOpenRequestId}
+            dateOpenRequestId={guided.dateOpenRequestId}
+            timeOpenRequestId={guided.timeOpenRequestId}
             accountOpenRequestId={guided.accountOpenRequestId}
             transferToOpenRequestId={guided.transferToOpenRequestId}
             onTypeChange={(type: TransactionType) => {
@@ -659,8 +659,16 @@ export function TransactionForm({
               guided.completeStep('type', { type, typeNeedsPick: false });
             }}
             onTypeDismiss={() => guided.dismissStep('type')}
-            onDateChange={(transactionDate) => patch({ transactionDate })}
-            onTimeChange={(transactionTime) => patch({ transactionTime })}
+            onDateChange={(transactionDate) => {
+              patch({ transactionDate });
+              guided.completeStep('date', { dateNeedsPick: false });
+            }}
+            onDateDismiss={() => guided.dismissStep('date')}
+            onTimeChange={(transactionTime) => {
+              patch({ transactionTime });
+              guided.completeStep('time', { timeNeedsPick: false });
+            }}
+            onTimeDismiss={() => guided.dismissStep('time')}
             onAccountChange={(accountId) => {
               patch({ accountId });
               guided.completeStep('account', { accountId });

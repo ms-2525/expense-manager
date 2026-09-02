@@ -2,10 +2,9 @@ import {
   REMARKS_INPUT_PAD_V,
   REMARKS_LINE_HEIGHT,
   REMARKS_ONE_LINE_WELL_HEIGHT,
-  remarksContentHeightFromNative,
-  remarksInputHeight,
+  remarksGrowHeight,
   remarksIsBlankFloor,
-  remarksMaxContentHeight,
+  remarksMaxInputHeight,
 } from '@/ui/components/remarksFieldHeight';
 import { space } from '@/ui/theme/tokens';
 
@@ -17,67 +16,46 @@ describe('remarksFieldHeight', () => {
     expect(remarksIsBlankFloor('hi')).toBe(false);
   });
 
-  it('keeps blank notes at one line even when Android reports padded / extra-line contentSize', () => {
+  it('keeps blank notes at the one-line well even when native reports extra height', () => {
     expect(
-      remarksContentHeightFromNative(REMARKS_ONE_LINE_WELL_HEIGHT, '', {
-        includesVerticalPadding: true,
+      remarksGrowHeight(REMARKS_ONE_LINE_WELL_HEIGHT, '', {
+        contentSizeIncludesPadding: true,
       }),
-    ).toBe(REMARKS_LINE_HEIGHT);
+    ).toBe(REMARKS_ONE_LINE_WELL_HEIGHT);
     expect(
-      remarksContentHeightFromNative(2 * REMARKS_LINE_HEIGHT, '', {
-        includesVerticalPadding: false,
+      remarksGrowHeight(2 * REMARKS_LINE_HEIGHT + 2 * REMARKS_INPUT_PAD_V, '', {
+        contentSizeIncludesPadding: true,
       }),
-    ).toBe(REMARKS_LINE_HEIGHT);
-    expect(remarksInputHeight(REMARKS_LINE_HEIGHT)).toBe(
-      REMARKS_ONE_LINE_WELL_HEIGHT,
-    );
+    ).toBe(REMARKS_ONE_LINE_WELL_HEIGHT);
   });
 
-  it('strips vertical padding from Android TextInput contentSize', () => {
-    const oneLinePadded = REMARKS_LINE_HEIGHT + 2 * REMARKS_INPUT_PAD_V;
-    expect(
-      remarksContentHeightFromNative(oneLinePadded, 'hi', {
-        includesVerticalPadding: true,
-      }),
-    ).toBe(REMARKS_LINE_HEIGHT);
-
+  it('uses Android contentSize as the view height (padding already included)', () => {
     const twoLinePadded = 2 * REMARKS_LINE_HEIGHT + 2 * REMARKS_INPUT_PAD_V;
     expect(
-      remarksContentHeightFromNative(twoLinePadded, 'hello\nworld', {
-        includesVerticalPadding: true,
+      remarksGrowHeight(twoLinePadded, 'hello\nworld', {
+        contentSizeIncludesPadding: true,
       }),
-    ).toBe(2 * REMARKS_LINE_HEIGHT);
-    expect(
-      remarksInputHeight(2 * REMARKS_LINE_HEIGHT),
     ).toBe(twoLinePadded);
   });
 
-  it('does not strip padding from the measure layer (text-only height)', () => {
+  it('adds vertical pad when contentSize is text-only (iOS)', () => {
     expect(
-      remarksContentHeightFromNative(2 * REMARKS_LINE_HEIGHT, 'hello\nworld', {
-        includesVerticalPadding: false,
+      remarksGrowHeight(2 * REMARKS_LINE_HEIGHT, 'hello\nworld', {
+        contentSizeIncludesPadding: false,
       }),
-    ).toBe(2 * REMARKS_LINE_HEIGHT);
-    expect(
-      remarksContentHeightFromNative(66, 'long wrapped notes here', {
-        includesVerticalPadding: false,
-      }),
-    ).toBe(66);
+    ).toBe(2 * REMARKS_LINE_HEIGHT + 2 * REMARKS_INPUT_PAD_V);
   });
 
-  it('caps at max lines and floors at one line', () => {
-    expect(remarksMaxContentHeight(8)).toBe(8 * REMARKS_LINE_HEIGHT);
+  it('caps at max lines', () => {
+    expect(remarksMaxInputHeight(8)).toBe(
+      8 * REMARKS_LINE_HEIGHT + 2 * REMARKS_INPUT_PAD_V,
+    );
     expect(
-      remarksContentHeightFromNative(400, 'lots\nof\nlines', {
-        includesVerticalPadding: false,
+      remarksGrowHeight(400, 'lots\nof\nlines', {
+        contentSizeIncludesPadding: true,
         maxLines: 8,
       }),
-    ).toBe(8 * REMARKS_LINE_HEIGHT);
-    expect(
-      remarksContentHeightFromNative(0, 'hi', {
-        includesVerticalPadding: false,
-      }),
-    ).toBe(REMARKS_LINE_HEIGHT);
+    ).toBe(remarksMaxInputHeight(8));
   });
 
   it('matches the shared one-line well token', () => {

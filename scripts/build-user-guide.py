@@ -473,6 +473,7 @@ def build() -> None:
         doc,
         [
             "Type chips, then the large amount, date and time, and account (plus To account on a transfer)",
+            "On New (not Edit or Copy): the app opens each popup in order — type, account, amount, date, time, then category and subcategory if needed. Cancel on a popup stops that walk-through",
             "Category and subcategory (or From / To on a transfer)",
             "Remarks, payment mode, payee / payer, tags",
             "Optional cashback percentage (expense / income)",
@@ -585,7 +586,9 @@ def build() -> None:
     bullets(
         doc,
         [
-            "Chips: All / Active / Paused",
+            "Chips: All / Active / Ended / Paused",
+            "Ended means the last scheduled date on or before the end date has passed (monthly 22 ending the 20th ends after the previous 22nd). Icon is green / amber / red",
+            "With an end date, Last transaction under Ends on is that last scheduled date",
             "Patterns: daily, weekly (one day or several), monthly, annually",
             "Pause or stop a template anytime",
             "Tags on the rule are copied onto every future catch-up post",

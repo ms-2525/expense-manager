@@ -1,6 +1,9 @@
 /**
  * Guided “auto-open next field” chain for Add Transaction.
  * Pure rules only — open/close orchestration lives in useGuidedTransactionEntry.
+ *
+ * Date and time always sit after amount even when the form already shows
+ * today / now — those seeds are not “already picked.”
  */
 
 import type { TransactionType } from '@/storage/local';
@@ -12,6 +15,8 @@ export type GuidedEntryStep =
   | 'account'
   | 'transferTo'
   | 'amount'
+  | 'date'
+  | 'time'
   | 'category'
   | 'subcategory'
   | 'done';
@@ -34,6 +39,14 @@ export type GuidedEntrySnapshot = GuidedEntryFields & {
    * SMS / known type: false.
    */
   typeNeedsPick: boolean;
+  /**
+   * True until the user confirms the date sheet (today seed is not a pick).
+   */
+  dateNeedsPick: boolean;
+  /**
+   * True until the user confirms the time sheet (now seed is not a pick).
+   */
+  timeNeedsPick: boolean;
 };
 
 /** First incomplete step for the guided chain (or `done`). */
@@ -44,13 +57,16 @@ export function nextGuidedEntryStep(
 
   if (snapshot.accountId == null) return 'account';
 
-  if (snapshot.type === 'transfer') {
-    if (snapshot.transferToAccountId == null) return 'transferTo';
-    if (!snapshot.amount.trim()) return 'amount';
-    return 'done';
+  if (snapshot.type === 'transfer' && snapshot.transferToAccountId == null) {
+    return 'transferTo';
   }
 
   if (!snapshot.amount.trim()) return 'amount';
+  if (snapshot.dateNeedsPick) return 'date';
+  if (snapshot.timeNeedsPick) return 'time';
+
+  if (snapshot.type === 'transfer') return 'done';
+
   if (snapshot.categoryId == null) return 'category';
   if (snapshot.categoryHasSubs && snapshot.subcategoryId == null) {
     return 'subcategory';
@@ -74,6 +90,8 @@ export function buildGuidedEntrySnapshot(
     subcategoryId: fields.subcategoryId,
     categoryHasSubs,
     typeNeedsPick,
+    dateNeedsPick: true,
+    timeNeedsPick: true,
     ...overrides,
   };
 }

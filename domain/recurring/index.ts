@@ -11,6 +11,7 @@ export {
   firstOccurrenceOnOrAfter,
   isOccurrenceDate,
   isRecurringPattern,
+  lastOccurrenceOnOrBefore,
   nextOccurrenceAfter,
   prdDayToDateFns,
   prdWeekdayFromIso,
@@ -22,6 +23,11 @@ export {
   type RecurringPattern,
   type RecurringScheduleConfig,
 } from './patterns';
+
+export {
+  lastScheduledOccurrence,
+  recurringScheduleHasEnded,
+} from './scheduleEnd';
 
 export {
   candidateKey,

@@ -212,6 +212,82 @@ export function nextOccurrenceAfter(
 }
 
 /**
+ * Last occurrence on or before `toIso` (inclusive) for this pattern.
+ * Returns null when config is incomplete / invalid.
+ * Does not apply start_date — callers clamp with lastScheduledOccurrence.
+ */
+export function lastOccurrenceOnOrBefore(
+  toIso: string,
+  config: RecurringScheduleConfig,
+): string | null {
+  assertIsoDate(toIso);
+  const to = dateFromIso(toIso);
+
+  switch (config.pattern) {
+    case 'daily':
+      return toIso;
+
+    case 'weekly_once': {
+      const target = config.weeklyWeekday;
+      if (target == null || target < 0 || target > 6) return null;
+      for (let i = 0; i < 7; i++) {
+        const d = addDays(to, -i);
+        if (dateFnsDayToPrd(getDay(d)) === target) {
+          return isoFromDate(d);
+        }
+      }
+      return null;
+    }
+
+    case 'weekly_multi': {
+      const mask = config.weeklyDaysMask ?? 0;
+      if (mask === 0) return null;
+      for (let i = 0; i < 7; i++) {
+        const d = addDays(to, -i);
+        if (weekdayMaskHas(mask, dateFnsDayToPrd(getDay(d)))) {
+          return isoFromDate(d);
+        }
+      }
+      return null;
+    }
+
+    case 'monthly_once': {
+      const day = config.monthDay;
+      if (day == null || day < 1 || day > 31) return null;
+      const parts = parseIsoDate(toIso);
+      for (let m = 0; m < 24; m++) {
+        const base = addMonths(new Date(parts.year, parts.month - 1, 1), -m);
+        const y = base.getFullYear();
+        const mo = base.getMonth() + 1;
+        const clamped = clampMonthDay(y, mo, day);
+        const candidate = `${y}-${String(mo).padStart(2, '0')}-${String(clamped).padStart(2, '0')}`;
+        if (candidate <= toIso) return candidate;
+      }
+      return null;
+    }
+
+    case 'annually_once': {
+      const month = config.annualMonth;
+      const day = config.annualDay;
+      if (month == null || month < 1 || month > 12) return null;
+      if (day == null || day < 1 || day > 31) return null;
+      const parts = parseIsoDate(toIso);
+      for (let y = parts.year; y >= parts.year - 5; y--) {
+        const clamped = clampMonthDay(y, month, day);
+        const candidate = `${y}-${String(month).padStart(2, '0')}-${String(clamped).padStart(2, '0')}`;
+        if (candidate <= toIso) return candidate;
+      }
+      return null;
+    }
+
+    default: {
+      const _exhaustive: never = config.pattern;
+      return _exhaustive;
+    }
+  }
+}
+
+/**
  * Whether `iso` is a valid occurrence date for the pattern
  * (e.g. monthly day-31 lands on last day of short months).
  */

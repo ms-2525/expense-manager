@@ -68,6 +68,11 @@ type TimeFieldProps = {
    */
   openRequestId?: number;
   /**
+   * Backdrop / Cancel without Done / Now / Clear (not called after a commit).
+   * Used by guided add-entry to stop the auto-open chain.
+   */
+  onDismissWithoutSelection?: () => void;
+  /**
    * Sheet only — no closed field chrome (hero / external trigger).
    */
   hideClosedField?: boolean;
@@ -91,6 +96,7 @@ export function TimeField({
   compact = false,
   motionVariant = 'sheet',
   openRequestId,
+  onDismissWithoutSelection,
   hideClosedField = false,
   onChangeHm,
 }: TimeFieldProps) {
@@ -146,6 +152,7 @@ export function TimeField({
   function cancelPicker() {
     setOpen(false);
     setSheetError(null);
+    onDismissWithoutSelection?.();
   }
 
   function applyPicked() {
