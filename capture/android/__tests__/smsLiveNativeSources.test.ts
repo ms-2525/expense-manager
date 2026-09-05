@@ -15,8 +15,13 @@ const {
   applySmsLiveProguard: (contents: string, androidPackage: string) => string;
 };
 
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { RELEASE_APPLICATION_ID } = require('../../../plugins/androidDevVariantIds.js') as {
+  RELEASE_APPLICATION_ID: string;
+};
+
 describe('smsLiveNativeSources', () => {
-  const pkg = 'com.expensemanager.app';
+  const pkg = RELEASE_APPLICATION_ID;
 
   it('receiver listens for SMS_RECEIVED and starts the task service when the UI is not visible', () => {
     const src = smsLiveReceiverSource(pkg);

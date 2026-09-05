@@ -3,7 +3,9 @@ import { Platform } from 'react-native';
 import { isoToLocalDate } from '@/domain/dates/calendarDate';
 import type { SmsCandidate, SmsAccountChip } from '@/domain/sms';
 import {
+  LIVE_SMS_NOTIFICATION_DELAY_MS,
   buildSmsNotificationContent,
+  liveSmsNotificationDelayMs,
   smsNotificationBodyKey,
   smsNotificationIdentifier,
   __resetSmsNotificationDedupeForTests,
@@ -18,6 +20,7 @@ jest.mock('expo-notifications', () => ({
   scheduleNotificationAsync: jest.fn(async () => 'id'),
   AndroidImportance: { HIGH: 4 },
   AndroidNotificationPriority: { MAX: 'max' },
+  SchedulableTriggerInputTypes: { TIME_INTERVAL: 'timeInterval' },
   addNotificationResponseReceivedListener: jest.fn(() => ({
     remove: jest.fn(),
   })),
@@ -128,6 +131,36 @@ describe('sms notification content', () => {
 
   it('normalizes body keys for dedupe', () => {
     expect(smsNotificationBodyKey('  hello  ')).toBe('body:hello');
+  });
+});
+
+describe('live SMS tray delay', () => {
+  it('waits 5s from SMS arrival', () => {
+    const now = 1_700_000_000_000;
+    expect(LIVE_SMS_NOTIFICATION_DELAY_MS).toBe(5_000);
+    expect(
+      liveSmsNotificationDelayMs(new Date(now).toISOString(), now),
+    ).toBe(5_000);
+  });
+
+  it('shortens the wait by time already elapsed', () => {
+    const now = 1_700_000_000_000;
+    expect(
+      liveSmsNotificationDelayMs(new Date(now - 2_000).toISOString(), now),
+    ).toBe(3_000);
+  });
+
+  it('posts immediately when 5s have already passed', () => {
+    const now = 1_700_000_000_000;
+    expect(
+      liveSmsNotificationDelayMs(new Date(now - 6_000).toISOString(), now),
+    ).toBe(0);
+  });
+
+  it('uses the full 5s when receivedAt is not a date', () => {
+    expect(liveSmsNotificationDelayMs('not-a-date', 1_700_000_000_000)).toBe(
+      5_000,
+    );
   });
 });
 
@@ -258,6 +291,43 @@ describe('showSmsCandidateNotification dedupe', () => {
       );
     }
     expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(3);
+  });
+
+  it('schedules 5s after a just-received SMS so the phone SMS popup can finish', async () => {
+    const now = 1_700_000_000_000;
+    const nowSpy = jest.spyOn(Date, 'now').mockReturnValue(now);
+    try {
+      await showSmsCandidateNotification(
+        makeCandidate({
+          fingerprint: 'dev:fresh',
+          receivedAt: new Date(now).toISOString(),
+          body: 'HDFC: INR 99.00 debited just now',
+        }),
+        accounts,
+        '₹',
+      );
+      expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledWith(
+        expect.objectContaining({
+          identifier: 'sms-candidate:dev:fresh',
+          trigger: {
+            type: 'timeInterval',
+            seconds: 5,
+            channelId: 'sms-candidates',
+          },
+        }),
+      );
+    } finally {
+      nowSpy.mockRestore();
+    }
+  });
+
+  it('posts immediately when the SMS is already older than 5s', async () => {
+    await showSmsCandidateNotification(makeCandidate(), accounts, '₹');
+    expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledWith(
+      expect.objectContaining({
+        trigger: null,
+      }),
+    );
   });
 
   it('does not consume dedupe when notification permission is denied', async () => {

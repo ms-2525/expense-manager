@@ -64,7 +64,7 @@ describe('Android tray icon contract', () => {
     // Small = 24dp silhouette; large = 64dp full-colour app mark.
     expect(plugin).toMatch(/baselineDp,\s*\n?\s*24|,\s*24,\s*'/);
     expect(plugin).toContain('64');
-    expect(plugin).toContain("'1.6.0'");
+    expect(plugin).toContain("'1.7.0'");
     expect(plugin).toContain('FOREGROUND_SERVICE_SHORT_SERVICE');
     expect(plugin).toContain("android:foregroundServiceType': 'shortService'");
   });

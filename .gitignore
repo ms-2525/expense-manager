@@ -13,6 +13,8 @@ expo-env.d.ts
 /android/
 /ios/
 *.jks
+*.keystore
+credentials.json
 *.p8
 *.p12
 *.key

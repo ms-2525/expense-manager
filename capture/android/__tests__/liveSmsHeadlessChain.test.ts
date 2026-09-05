@@ -17,7 +17,11 @@ const {
 };
 
 const TASK = 'SmsLiveTask';
-const PKG = 'com.expensemanager.app';
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { RELEASE_APPLICATION_ID } = require('../../../plugins/androidDevVariantIds.js') as {
+  RELEASE_APPLICATION_ID: string;
+};
+const PKG = RELEASE_APPLICATION_ID;
 const ROOT = path.join(__dirname, '../../..');
 
 describe('live SMS headless chain', () => {

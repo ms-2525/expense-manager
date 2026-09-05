@@ -1,5 +1,5 @@
 /**
- * Debug APK uses `….app.dev` (`plugins/androidDevVariantIds.js`).
+ * Debug APK uses `{release}.dev` (`plugins/androidDevVariantIds.js`).
  * `expoConfig.android.package` stays the release id so SMS Kotlin namespace
  * does not move — append the debug suffix only while Metro/`__DEV__` is on.
  */

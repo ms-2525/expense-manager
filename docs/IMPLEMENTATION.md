@@ -268,7 +268,7 @@ Vocabulary matches **PRD §6.4** (module / interface / seam / depth).
 
 ### 3.7 Android debug vs release (two icons)
 
-Release APK stays **WM$G** / `com.expensemanager.app`. The Expo debug client is a **second app**: launcher **WM$G - Dev** / `com.expensemanager.app.dev`. Config plugin `plugins/withAndroidDevVariant.js` (listed in `app.json`) edits gitignored `android/app/build.gradle` on prebuild: `defaultConfig.applicationId` stays the release id; debug uses `applicationIdSuffix ".dev"`. Do **not** set `applicationId` inside `buildTypes.release` (AGP 8 has no such method — `assembleRelease` fails). Do **not** change `app.json` `android.package` to `.dev` — that string is also the Kotlin namespace (`com.expensemanager.app.sms`). SMS live sources, tray icons, READ/RECEIVE SMS, POST_NOTIFICATIONS, battery unrestricted, and `WAKE_LOCK` live in `android/app/src/main/` (both variants). The two installs do **not** share SQLite; Metro reload does not change the icon or ID (rebuild + reinstall). Daily: `npm run android` (passes `--app-id` for `.dev` via `scripts/run-android-dev.js`) then Metro. A bare `npx expo run:android` installs Dev then looks for the release id (`No development build (com.expensemanager.app)`). Release: `gradlew.bat assembleRelease` as in `COMMANDS.md`. `npm run verify:android-sms` checks the native files plus the release id.
+Release APK stays **WM$G** / `com.wmsgmanager.app`. The Expo debug client is a **second app**: launcher **WM$G - Dev** / `com.wmsgmanager.app.dev`. Config plugin `plugins/withAndroidDevVariant.js` (listed in `app.json`) edits gitignored `android/app/build.gradle` on prebuild: `defaultConfig.applicationId` stays the release id; debug uses `applicationIdSuffix ".dev"`. Do **not** set `applicationId` inside `buildTypes.release` (AGP 8 has no such method — `assembleRelease` fails). Keep `app.json` `android.package` equal to `RELEASE_APPLICATION_ID` — that string is also the Kotlin namespace (`com.wmsgmanager.app.sms`). Do **not** set it to `.dev`. SMS live sources, tray icons, READ/RECEIVE SMS, POST_NOTIFICATIONS, battery unrestricted, and `WAKE_LOCK` live in `android/app/src/main/` (both variants). The two installs do **not** share SQLite; Metro reload does not change the icon or ID (rebuild + reinstall). Daily: `npm run android` (passes `--app-id` for `.dev` via `scripts/run-android-dev.js`) then Metro. A bare `npx expo run:android` installs Dev then looks for the release id (`No development build (com.wmsgmanager.app)`). Release: `gradlew.bat assembleRelease` as in `COMMANDS.md`. Release signing uses a unique keystore (`credentials/wmsg-release.keystore` + `credentials.json`, both gitignored) via `plugins/withAndroidReleaseSigning.js` — not the RN debug cert. Debug / **WM$G - Dev** still uses `debug.keystore`. `npm run android:release-sha256` prints the SHA-256 for Android Developer Console. `npm run verify:android-sms` checks the native files plus the release id. Changing this id is a **new app** on the phone (empty books). Restore via Excel / full backup if moving off an older `com.expensemanager.app` install.
 
 ---
 
@@ -1244,7 +1244,7 @@ Stack title: **Edit transaction**. Footer: Cancel · **Delete** · Save.
 | Enrich | Read last **5 min**, max **30** inbox rows; match body + sender → `deviceSmsId` for `dev:{id}` fingerprint |
 | Parse | Same rules as inbox (`parseSmsMessage`) — honour cancelled/added |
 | Skip | No tray alert; watermark may still advance |
-| Candidate + amount | Prepend to `candidates` state; `scheduleNotificationAsync` |
+| Candidate + amount | Prepend to `candidates` state; `scheduleNotificationAsync` **5s after SMS arrival** (`TIME_INTERVAL`) so the phone’s own SMS heads-up can finish first. Already ≥5s late → post immediately. Parse still runs at once. |
 | Title | Signed amount only — same `amountDisplayFormat` as inbox cards |
 | Body | Amount · account · **date/time from profile display prefs (12h → AM/PM)** + cautions + full SMS. Amount grouping matches the inbox card. |
 | Icon | **Small** (status bar): white `$` ring silhouette, tinted `#00B4FF`. **Large** (shade card left avatar): full-colour app logo (`notification_large_icon` from `assets/images/icon.png`). Icons are **native APK resources** — Metro reload never updates them; rebuild + reinstall required. |
@@ -1335,7 +1335,7 @@ Schema v14+ (`storage/local/schema.ts`). Fingerprints: `dev:{android_id}` or `ha
 | Android capture | `capture/android/smsInbox.ts`, `smsListener.ts`, `enrichLiveSms.ts` |
 | Permissions plugin | `plugins/withAndroidSmsPermissions.js` (also writes `SmsLiveReceiver` / `SmsLiveTaskService` Kotlin + `shortService` FGS on prebuild) |
 | Device privacy plugin | `plugins/withAndroidDevicePrivacy.js` — Auto Backup off; overlay stripped from release; debug keeps overlay |
-| Debug vs release install | `plugins/withAndroidDevVariant.js` — debug icon **WM$G - Dev** (`….app.dev`); release stays **WM$G** (`com.expensemanager.app`) |
+| Debug vs release install | `plugins/withAndroidDevVariant.js` — debug icon **WM$G - Dev** (`com.wmsgmanager.app.dev`); release stays **WM$G** (`com.wmsgmanager.app`) |
 
 #### 5.20.8 Tests
 

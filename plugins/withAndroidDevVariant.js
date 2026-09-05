@@ -2,10 +2,10 @@
  * Debug APK sits next to the release APK on the same phone.
  *
  * Release (`assembleRelease`) stays:
- *   applicationId com.expensemanager.app · launcher WM$G
+ *   applicationId from androidDevVariantIds.js · launcher WM$G
  *
  * Debug (`npm run android` / Metro dev client) becomes:
- *   applicationId com.expensemanager.app.dev · launcher WM$G - Dev
+ *   applicationId {release}.dev · launcher WM$G - Dev
  *
  * Expo CLI does not read applicationIdSuffix. Launch with
  * `scripts/run-android-dev.js` (`--app-id` = DEV_APPLICATION_ID). A bare
@@ -15,8 +15,8 @@
  * **not** on `buildTypes`. Debug uses `applicationIdSuffix ".dev"`. Do not
  * put `applicationId` inside `release { }` (Gradle evaluation fails).
  *
- * Do **not** change `app.json` android.package — that is the Kotlin namespace
- * and the release ID (SMS plugin writes `com.expensemanager.app.sms`).
+ * Keep `app.json` android.package equal to RELEASE_APPLICATION_ID (Kotlin
+ * namespace + SMS plugin `{id}.sms`). Never set it to `.dev`.
  *
  * `/android` is gitignored — this plugin must survive prebuild.
  */
@@ -30,6 +30,7 @@ const {
   DEV_APPLICATION_ID,
   DEV_APPLICATION_ID_SUFFIX,
   DEV_LAUNCHER_NAME,
+  assertConfiguredReleasePackage,
 } = require('./androidDevVariantIds');
 
 const DEBUG_APP_NAME_LINE = `resValue 'string', 'app_name', '${DEV_LAUNCHER_NAME}'`;
@@ -165,6 +166,7 @@ function applyAndroidDevVariantGradle(contents) {
 }
 
 function withAndroidDevVariant(config) {
+  assertConfiguredReleasePackage(config.android?.package);
   return withDangerousMod(config, [
     'android',
     async (modConfig) => {
@@ -189,7 +191,7 @@ function withAndroidDevVariant(config) {
 module.exports = createRunOncePlugin(
   withAndroidDevVariant,
   'withAndroidDevVariant',
-  '1.1.0',
+  '1.2.0',
 );
 module.exports.applyAndroidDevVariantGradle = applyAndroidDevVariantGradle;
 module.exports.RELEASE_APPLICATION_ID = RELEASE_APPLICATION_ID;

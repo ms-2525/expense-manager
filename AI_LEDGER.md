@@ -46,7 +46,8 @@
 | `react-native-get-sms-android` / `react-native-android-sms-listener` | OS inbox / live SMS | Only in `capture/android` |
 | Config plugin `plugins/withAndroidSmsPermissions.js` | SMS perms, **small + large tray icons**, **writes** `SmsLiveReceiver` + `SmsLiveTaskService` Kotlin (**foreground `shortService`**, skip native only when UI is **visible**) **and** ProGuard keep for `….sms` on prebuild | `/android` is gitignored — never hand-edit only; templates in `plugins/smsLiveNativeSources.js`; `npm run verify:android-sms`. **Tray icons and live FGS are APK resources — never claim icon/background-SMS fixed without rebuild + reinstall on device.** |
 | Config plugin `plugins/withLockFontScale.js` | Android `fontScale = 1.0` in `MainActivity.attachBaseContext` | Survives prebuild. Do not “fix” oversized type by inventing a second type scale. |
-| Config plugin `plugins/withAndroidDevVariant.js` | Debug APK: launcher **WM$G - Dev**, id `com.expensemanager.app.dev` via `applicationIdSuffix ".dev"`. Release stays **WM$G** / `com.expensemanager.app` on `defaultConfig` | Ids live in `plugins/androidDevVariantIds.js` (plugin + `capture/android/androidPackage.ts`). Do **not** change `app.json` `android.package`. Do **not** set `applicationId` on `buildTypes.release` (AGP 8 rejects it). `/android` is gitignored — plugin only. Two installs = two SQLite files. Daily launch: `npm run android` → `scripts/run-android-dev.js` (`--app-id` `.dev`). Expo CLI does not read the suffix. |
+| Config plugin `plugins/withAndroidDevVariant.js` | Debug APK: launcher **WM$G - Dev**, id `com.wmsgmanager.app.dev` via `applicationIdSuffix ".dev"`. Release stays **WM$G** / `com.wmsgmanager.app` on `defaultConfig` | Ids live in `plugins/androidDevVariantIds.js` (plugin + `capture/android/androidPackage.ts`). Keep `app.json` `android.package` equal to `RELEASE_APPLICATION_ID`. Do **not** set it to `.dev`. Do **not** set `applicationId` on `buildTypes.release` (AGP 8 rejects it). `/android` is gitignored — plugin only. Two installs = two SQLite files. Daily launch: `npm run android` → `scripts/run-android-dev.js` (`--app-id` `.dev`). Expo CLI does not read the suffix. |
+| Config plugin `plugins/withAndroidReleaseSigning.js` | Release APK signing from gitignored `credentials.json` + `credentials/wmsg-release.keystore` | Unique key (not RN debug). Survives prebuild. Debug stays `debug.keystore`. Do not commit secrets. Losing the keystore = cannot update `com.wmsgmanager.app`. SHA-256: `npm run android:release-sha256`. |
 | Config plugin `plugins/withAndroidDevicePrivacy.js` | Auto Backup **off**; strip `SYSTEM_ALERT_WINDOW` from **release**; debug keeps overlay for Dev Client | Also `app.json` `android.allowBackup: false`. Mic: image-picker `microphonePermission: false` (blocks `RECORD_AUDIO`). Do not hand-edit gitignored `/android/` only — plugin must survive prebuild. Metro reload does not change the manifest. |
 | `@likashefqet/react-native-image-zoom` | Attachment fullscreen pinch/pan + photo −/+ | `AttachmentFullscreen` only. Photo −/+ uses the Zoomable ref (`domain/attachments/imageZoom` steps). Do not add another zoom library. |
 | `react-native-ui-datepicker` | Calendar in `DateField` | Do not add a second date-picker library. Time uses `TimeWheelColumn`, not this. |
@@ -489,8 +490,8 @@ Prefer the barrel. Families (not every overload):
 | Search: pick A + B then B.1 hides all of A | Global AND on `subcategoryIds` | Per-parent: `categoryIdsNarrowedBySubcategories` + parent map into `matchesTransactionSearch`. Un-narrowed selected categories stay whole. |
 | Time AM/PM empty / laggy wheel | `withDecay` + `rubberBandEffect` on 2 rows, or `runOnJS` every index | `finiteWheelSnapOffset` + settle-only emit. Hours/minutes keep decay + loop. |
 | Metro require-cycle WARN | File A imports B and B imports A | Shared types/empty factories in a third file (`homePeriodTypes.ts`). Cycles can leave exports undefined at load. |
-| Dev + release both on the phone | Set `app.json` `android.package` to `.dev`, or set `applicationId` inside `buildTypes.release` | Plugin `withAndroidDevVariant.js` only: `defaultConfig` stays `com.expensemanager.app`; debug `applicationIdSuffix ".dev"`. AGP 8 rejects `applicationId` on BuildType (`assembleRelease` fails). Kotlin/SMS stay `com.expensemanager.app.sms`. Rebuild + reinstall. |
-| `No development build (com.expensemanager.app)` after `expo run:android` | Expo CLI reads `defaultConfig.applicationId` (release) after installing the `.dev` APK | `npm run android` → `scripts/run-android-dev.js` (`--app-id` from `androidDevVariantIds.js`). Do not change `app.json` `android.package`. Open **WM$G - Dev**, not the release icon. |
+| Dev + release both on the phone | Set `app.json` `android.package` to `.dev`, or set `applicationId` inside `buildTypes.release` | Plugin `withAndroidDevVariant.js` only: `defaultConfig` stays `com.wmsgmanager.app`; debug `applicationIdSuffix ".dev"`. AGP 8 rejects `applicationId` on BuildType (`assembleRelease` fails). Kotlin/SMS stay `com.wmsgmanager.app.sms`. Keep `app.json` `android.package` equal to `RELEASE_APPLICATION_ID`. Rebuild + reinstall. |
+| `No development build (com.wmsgmanager.app)` after `expo run:android` | Expo CLI reads `defaultConfig.applicationId` (release) after installing the `.dev` APK | `npm run android` → `scripts/run-android-dev.js` (`--app-id` from `androidDevVariantIds.js`). Do not change `app.json` `android.package` to `.dev`. Open **WM$G - Dev**, not the release icon. |
 
 ### Known maintainability debt (do not big-bang rewrite)
 
@@ -527,6 +528,24 @@ Tracked plan (older): `docs/superpowers/plans/2026-08-09-clean-maintainable-fixe
 ## 7. AI MODIFICATION LOG
 
 > Record **ONLY significant changes** that future AI sessions need to know. Later rows supersede earlier ones — do not treat an old impact line as current law.
+
+### 2026-09-05 — Unique Android release signing key
+
+- **Changed:** `plugins/withAndroidReleaseSigning.js` wires `assembleRelease` to gitignored `credentials/wmsg-release.keystore` (Expo `credentials.json`). Debug / Dev Client still uses `android/app/debug.keystore`.
+- **Reason:** Android Developer Console needs a SHA-256 that is not the well-known RN debug cert.
+- **Impact:** Back up `credentials.json` + the `.keystore` file. Do not register the debug fingerprint. Rebuild the release APK after this. Do not commit those two files.
+
+### 2026-09-04 — Android applicationId is `com.wmsgmanager.app`
+
+- **Changed:** `plugins/androidDevVariantIds.js` + `app.json` `android.package` to `com.wmsgmanager.app`. Debug is `com.wmsgmanager.app.dev`. SMS Kotlin / ProGuard keep is `com.wmsgmanager.app.sms`. Deep-link scheme stays `expensemanager`.
+- **Reason:** Limited-distribution Android Developer Console only registers package names never seen on Android; `com.expensemanager.app` was already on a certified phone.
+- **Impact:** New app on the phone (empty books). Old `com.expensemanager.app` install stays until uninstalled. Native rebuild + reinstall. Keep `app.json` `android.package` equal to `RELEASE_APPLICATION_ID`. Dev-variant + SMS plugins throw if they drift (`assertConfiguredReleasePackage`). Do not set it to `.dev`. Do not put `applicationId` on `buildTypes.release`. Restore books via Excel / full backup if needed.
+
+### 2026-09-02 — Live SMS tray waits 5s after the bank SMS
+
+- **Changed:** `showSmsCandidateNotification` schedules with `TIME_INTERVAL` so the Bank SMS tray heads-up **5 seconds after SMS arrival** (`liveSmsNotificationDelayMs`). Parse / inbox prepend stay immediate. Already ≥5s late → `trigger: null`.
+- **Reason:** The phone’s own SMS popup occupies the heads-up slot; posting at the same moment hid our tray popup.
+- **Impact:** Do not go back to immediate `trigger: null` on live SMS. Do not `sleep` in the headless task (that would hold the FGS). Metro reload is enough.
 
 ### 2026-09-02 — Live SMS tray while the app is on Home
 

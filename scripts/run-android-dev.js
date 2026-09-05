@@ -1,13 +1,13 @@
 /**
- * Launch the debug APK (`com.expensemanager.app.dev`).
+ * Launch the debug APK (`{release}.dev` from androidDevVariantIds.js).
  *
  * Expo CLI reads defaultConfig.applicationId (the release id) and then looks
  * for that package on the phone. Debug uses applicationIdSuffix ".dev", so a
  * bare `expo run:android` installs **WM$G - Dev** then errors:
- *   No development build (com.expensemanager.app) for this project is installed.
+ *   No development build ({release id}) for this project is installed.
  *
- * Always pass `--app-id` from androidDevVariantIds.js. Do not change
- * app.json android.package (Kotlin / SMS namespace).
+ * Always pass `--app-id` from androidDevVariantIds.js. Keep app.json
+ * android.package equal to RELEASE_APPLICATION_ID (Kotlin / SMS namespace).
  *
  * Extra argv after this script is forwarded (e.g. --device, --no-bundler).
  */

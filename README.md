@@ -160,8 +160,8 @@ As-built inventory (every screen and edge case): [`docs/IMPLEMENTATION.md`](docs
 | Excel / zip | ExcelJS · JSZip |
 | SMS (Android) | Inbox + live receiver plugin · `expo-notifications` |
 
-**Debug APK:** `com.expensemanager.app.dev` · launcher **WM$G - Dev**  
-**Release APK:** `com.expensemanager.app` · launcher **WM$G**  
+**Debug APK:** `com.wmsgmanager.app.dev` · launcher **WM$G - Dev**  
+**Release APK:** `com.wmsgmanager.app` · launcher **WM$G**  
 They do not share the same books. Metro reload never changes the id or tray icon — rebuild + reinstall.
 
 ---

@@ -15,6 +15,15 @@ const {
   DEV_APPLICATION_ID_SUFFIX,
 } = require('../plugins/androidDevVariantIds');
 
+const appJson = JSON.parse(
+  fs.readFileSync(path.join(__dirname, '../app.json'), 'utf8'),
+);
+if (appJson.expo?.android?.package !== RELEASE_APPLICATION_ID) {
+  fail(
+    `app.json expo.android.package must be ${RELEASE_APPLICATION_ID} (plugins/androidDevVariantIds.js)`,
+  );
+}
+
 const MANIFEST = path.join(
   __dirname,
   '../android/app/src/main/AndroidManifest.xml',
@@ -202,7 +211,7 @@ if (!headlessTs.includes(`SMS_LIVE_HEADLESS_TASK = '${HEADLESS_TASK}'`)) {
   fail(`smsLiveHeadless.ts must export task name ${HEADLESS_TASK}`);
 }
 const serviceSrc = fs.readFileSync(
-  path.join(mainRoot, 'java/com/expensemanager/app/sms/SmsLiveTaskService.kt'),
+  path.join(mainRoot, SMS_JAVA_REL, 'SmsLiveTaskService.kt'),
   'utf8',
 );
 if (!serviceSrc.includes(`const val TASK_NAME = "${HEADLESS_TASK}"`)) {
@@ -253,6 +262,20 @@ if (releaseBlock && /\bapplicationId\s+['"]/.test(releaseBlock[1])) {
   fail(
     'app/build.gradle release { } must not set applicationId — AGP 8 BuildType has no applicationId() (assembleRelease fails)',
   );
+}
+
+const credPath = path.join(__dirname, '../credentials.json');
+if (fs.existsSync(credPath)) {
+  if (!gradle.includes('signingConfigs.release')) {
+    fail(
+      'credentials.json exists but app/build.gradle has no signingConfigs.release — re-run prebuild so withAndroidReleaseSigning applies',
+    );
+  }
+  if (releaseBlock && /\bsigningConfig\s+signingConfigs\.debug\b/.test(releaseBlock[1])) {
+    fail(
+      'app/build.gradle release { } still uses signingConfigs.debug — unique release keystore is not wired',
+    );
+  }
 }
 
 const proguardPath = path.join(__dirname, '../android/app/proguard-rules.pro');

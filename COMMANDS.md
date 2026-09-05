@@ -51,9 +51,9 @@ Phone: USB debugging on, or start an emulator first.
 | Check SMS / notification / battery permissions in `android/` | Both | `npm run verify:android-sms` |
 | Same without npm script | Both | `node scripts/verify-android-sms.js` |
 
-Debug install is a **separate app** from the release APK: home-screen name **WM$G - Dev**, Android id `com.expensemanager.app.dev`. Release stays **WM$G** / `com.expensemanager.app`. They do not share the same books. Metro reload does not change the name or id — rebuild + reinstall.
+Debug install is a **separate app** from the release APK: home-screen name **WM$G - Dev**, Android id `com.wmsgmanager.app.dev`. Release stays **WM$G** / `com.wmsgmanager.app`. They do not share the same books. Metro reload does not change the name or id — rebuild + reinstall.
 
-`npm run android` passes `--app-id com.expensemanager.app.dev` (see `scripts/run-android-dev.js`). A bare `npx expo run:android` installs Dev, then Expo looks for the **release** id and errors `No development build (com.expensemanager.app)`. If that happens: open **WM$G - Dev** on the phone, or re-run `npm run android`.
+`npm run android` passes `--app-id com.wmsgmanager.app.dev` (see `scripts/run-android-dev.js`). A bare `npx expo run:android` installs Dev, then Expo looks for the **release** id and errors `No development build (com.wmsgmanager.app)`. If that happens: open **WM$G - Dev** on the phone, or re-run `npm run android`.
 
 If you see `No Android connected device found` → plug in a phone or start an emulator, then retry.
 
@@ -79,10 +79,13 @@ cd "C:\Users\mayan\CascadeProjects\Expense Manager\android"
 |--------|--------|---------------------------|
 | **Release APK** | CMD | `gradlew.bat assembleRelease` |
 | **Release APK** | PowerShell | `.\gradlew.bat assembleRelease` |
+| **Release SHA-256** (Developer Console) | Both | `npm run android:release-sha256` |
 | **Play Store AAB** | CMD | `gradlew.bat bundleRelease` |
 | **Play Store AAB** | PowerShell | `.\gradlew.bat bundleRelease` |
 | Clean then APK | CMD | `gradlew.bat clean assembleRelease` |
 | Clean then APK | PowerShell | `.\gradlew.bat clean assembleRelease` |
+
+Release APKs are signed with the **unique** keystore in gitignored `credentials/wmsg-release.keystore` (passwords in gitignored `credentials.json`). Debug / **WM$G - Dev** still uses `debug.keystore`. Copy **both** secret files off this PC. Losing them means you cannot update `com.wmsgmanager.app`.
 
 **Outputs**
 - APK: `android\app\build\outputs\apk\release\app-release.apk`

@@ -17,6 +17,9 @@ import fs from 'fs';
 import path from 'path';
 
 const ROOT = path.resolve(__dirname, '../..');
+const RELEASE = plugin.RELEASE_APPLICATION_ID;
+const DEV = plugin.DEV_APPLICATION_ID;
+const RELEASE_RE = RELEASE.replace(/\./g, '\\.');
 
 function read(rel: string): string {
   return fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -24,9 +27,9 @@ function read(rel: string): string {
 
 const SAMPLE_GRADLE = `
 android {
-    namespace 'com.expensemanager.app'
+    namespace '${RELEASE}'
     defaultConfig {
-        applicationId 'com.expensemanager.app'
+        applicationId '${RELEASE}'
         versionCode 1
         versionName "1.0.0"
     }
@@ -49,9 +52,9 @@ android {
 
 const BROKEN_RELEASE_APPLICATION_ID = `
 android {
-    namespace 'com.expensemanager.app'
+    namespace '${RELEASE}'
     defaultConfig {
-        applicationId 'com.expensemanager.app.dev'
+        applicationId '${DEV}'
         versionCode 1
     }
     buildTypes {
@@ -61,7 +64,7 @@ android {
         }
         release {
             signingConfig signingConfigs.debug
-            applicationId 'com.expensemanager.app'
+            applicationId '${RELEASE}'
         }
     }
 }
@@ -70,12 +73,12 @@ android {
 describe('withAndroidDevVariant gradle transform', () => {
   it('keeps release id on defaultConfig and suffixes debug with .dev', () => {
     const out = plugin.applyAndroidDevVariantGradle(SAMPLE_GRADLE);
-    expect(out).toContain("namespace 'com.expensemanager.app'");
+    expect(out).toContain(`namespace '${RELEASE}'`);
     expect(out).toMatch(
-      /defaultConfig\s*\{[\s\S]*applicationId 'com\.expensemanager\.app'/,
+      new RegExp(`defaultConfig\\s*\\{[\\s\\S]*applicationId '${RELEASE_RE}'`),
     );
     expect(out).not.toMatch(
-      /defaultConfig\s*\{[\s\S]*applicationId 'com\.expensemanager\.app\.dev'/,
+      new RegExp(`defaultConfig\\s*\\{[\\s\\S]*applicationId '${DEV.replace(/\./g, '\\.')}'`),
     );
     expect(out).toContain('applicationIdSuffix ".dev"');
     expect(out).toContain("resValue 'string', 'app_name', 'WM$G - Dev'");
@@ -88,13 +91,13 @@ describe('withAndroidDevVariant gradle transform', () => {
     expect(release?.[1] ?? '').not.toMatch(/\bapplicationId\s+/);
     const debug = out.match(/buildTypes\s*\{[\s\S]*debug\s*\{([\s\S]*?)\n\s*\}/);
     expect(debug?.[1] ?? '').not.toMatch(/\bapplicationId\s+'/);
-    expect(out).not.toContain("namespace 'com.expensemanager.app.dev'");
+    expect(out).not.toContain(`namespace '${DEV}'`);
   });
 
   it('repairs a previous invalid release { applicationId } insert', () => {
     const out = plugin.applyAndroidDevVariantGradle(BROKEN_RELEASE_APPLICATION_ID);
     expect(out).toMatch(
-      /defaultConfig\s*\{[\s\S]*applicationId 'com\.expensemanager\.app'/,
+      new RegExp(`defaultConfig\\s*\\{[\\s\\S]*applicationId '${RELEASE_RE}'`),
     );
     const release = out.match(/release\s*\{([\s\S]*?)\n\s*\}/);
     expect(release?.[1] ?? '').not.toMatch(/\bapplicationId\s+/);
@@ -104,7 +107,7 @@ describe('withAndroidDevVariant gradle transform', () => {
   it('does not rename signingConfigs.debug or the Kotlin namespace', () => {
     const out = plugin.applyAndroidDevVariantGradle(SAMPLE_GRADLE);
     expect(out).toMatch(/signingConfigs\s*\{[\s\S]*debug\s*\{[\s\S]*storeFile/);
-    expect(out.match(/namespace 'com\.expensemanager\.app'/g)).toHaveLength(1);
+    expect(out.match(new RegExp(`namespace '${RELEASE_RE}'`, 'g'))).toHaveLength(1);
   });
 
   it('is idempotent', () => {
@@ -128,7 +131,7 @@ describe('withAndroidDevVariant wiring', () => {
       expo: { name: string; android: { package: string }; plugins: unknown[] };
     };
     expect(appJson.expo.name).toBe('WM$G');
-    expect(appJson.expo.android.package).toBe('com.expensemanager.app');
+    expect(appJson.expo.android.package).toBe(RELEASE);
     expect(appJson.expo.plugins).toContain('./plugins/withAndroidDevVariant.js');
   });
 
@@ -138,12 +141,27 @@ describe('withAndroidDevVariant wiring', () => {
       RELEASE_APPLICATION_ID: string;
       DEV_APPLICATION_ID: string;
       DEV_LAUNCHER_NAME: string;
+      assertConfiguredReleasePackage: (configured?: string | null) => void;
     };
+    expect(ids.RELEASE_APPLICATION_ID).toBe('com.wmsgmanager.app');
     expect(plugin.RELEASE_APPLICATION_ID).toBe(ids.RELEASE_APPLICATION_ID);
     expect(plugin.DEV_APPLICATION_ID).toBe(ids.DEV_APPLICATION_ID);
     expect(plugin.DEV_LAUNCHER_NAME).toBe(ids.DEV_LAUNCHER_NAME);
+    expect(() =>
+      ids.assertConfiguredReleasePackage(ids.RELEASE_APPLICATION_ID),
+    ).not.toThrow();
+    expect(() => ids.assertConfiguredReleasePackage(undefined)).not.toThrow();
+    expect(() =>
+      ids.assertConfiguredReleasePackage('com.example.wrong'),
+    ).toThrow(/RELEASE_APPLICATION_ID/);
     expect(read('capture/android/androidPackage.ts')).toContain(
       'androidDevVariantIds',
+    );
+    expect(read('plugins/withAndroidSmsPermissions.js')).toContain(
+      'assertConfiguredReleasePackage',
+    );
+    expect(read('plugins/withAndroidSmsPermissions.js')).toContain(
+      'const androidPackage = RELEASE_APPLICATION_ID',
     );
   });
 

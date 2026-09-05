@@ -30,6 +30,36 @@ import {
 const SMS_CHANNEL_ID = 'sms-candidates';
 
 /**
+ * Wait after the SMS arrives so the phone's own SMS heads-up can finish.
+ * Our tray then peeks instead of losing the popup slot.
+ */
+export const LIVE_SMS_NOTIFICATION_DELAY_MS = 5_000;
+
+/**
+ * Remaining wait from SMS arrival until the tray may heads-up.
+ * Already past the window → 0 (post immediately).
+ */
+export function liveSmsNotificationDelayMs(
+  receivedAt: string,
+  nowMs: number = Date.now(),
+): number {
+  const receivedMs = Date.parse(receivedAt);
+  if (!Number.isFinite(receivedMs)) return LIVE_SMS_NOTIFICATION_DELAY_MS;
+  return Math.max(0, LIVE_SMS_NOTIFICATION_DELAY_MS - (nowMs - receivedMs));
+}
+
+function liveSmsNotificationTrigger(
+  delayMs: number,
+): Notifications.NotificationTriggerInput {
+  if (delayMs <= 0) return null;
+  return {
+    type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+    seconds: Math.max(1, Math.ceil(delayMs / 1000)),
+    channelId: SMS_CHANNEL_ID,
+  };
+}
+
+/**
  * Session dedupe: Android SMS_RECEIVED can fire more than once for one message
  * (OEM / dual-SIM quirks). Without this, each fire posts a separate tray item.
  * Cleared only on process death — fine for live alerts.
@@ -180,7 +210,9 @@ export async function showSmsCandidateNotification(
             }
           : undefined),
       },
-      trigger: null,
+      trigger: liveSmsNotificationTrigger(
+        liveSmsNotificationDelayMs(candidate.receivedAt),
+      ),
     });
     return true;
   } catch (error) {

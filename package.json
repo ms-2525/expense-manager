@@ -12,6 +12,7 @@
     "test": "jest",
     "typecheck": "tsc --noEmit",
     "verify:android-sms": "node scripts/verify-android-sms.js",
+    "android:release-sha256": "node scripts/print-android-release-sha256.js",
     "postinstall": "patch-package"
   },
   "dependencies": {

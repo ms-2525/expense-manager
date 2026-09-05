@@ -12,7 +12,7 @@
       "requireFullScreen": true
     },
     "android": {
-      "package": "com.expensemanager.app",
+      "package": "com.wmsgmanager.app",
       "allowBackup": false,
       "permissions": [
         "android.permission.READ_SMS",
@@ -83,6 +83,7 @@
       ],
       "./plugins/withLockFontScale.js",
       "./plugins/withAndroidDevVariant.js",
+      "./plugins/withAndroidReleaseSigning.js",
       "./plugins/withAndroidDevicePrivacy.js",
       [
         "expo-screen-orientation",

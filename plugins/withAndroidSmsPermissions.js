@@ -10,6 +10,10 @@ const {
 } = require('expo/config-plugins');
 const { generateImageAsync } = require('@expo/image-utils');
 const { writeSmsLiveNativeSources } = require('./smsLiveNativeSources');
+const {
+  RELEASE_APPLICATION_ID,
+  assertConfiguredReleasePackage,
+} = require('./androidDevVariantIds');
 
 const ANDROID_RES_PATH = 'android/app/src/main/res/';
 /** Status-bar / small tray silhouette (white + transparent). */
@@ -61,8 +65,8 @@ function withAndroidSmsPermissions(config, props = {}) {
     props.notificationIcon ?? './assets/images/notification-icon.png';
   const largeNotificationIcon =
     props.largeNotificationIcon ?? './assets/images/icon.png';
-  const androidPackage =
-    config.android?.package ?? 'com.expensemanager.app';
+  assertConfiguredReleasePackage(config.android?.package);
+  const androidPackage = RELEASE_APPLICATION_ID;
 
   config = withAndroidManifest(config, (config) => {
     // ensurePermissions mutates the manifest and returns a status map — do not assign it.
@@ -272,5 +276,5 @@ module.exports = createRunOncePlugin(
   withAndroidSmsPermissions,
   'with-android-sms-permissions',
   // Bump when icon write paths change so prebuild re-applies this plugin.
-  '1.6.0',
+  '1.7.0',
 );
