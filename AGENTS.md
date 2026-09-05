@@ -15,11 +15,8 @@ Your job: **small, correct changes** that fit existing architecture. Do not rewr
 | 1b | `docs/AI-LEDGER-SYNC-AUDIT.md` | Full ledger↔code inventory (last pass **2026-08-26**). Use when checking whether the ledger is stale — do not dump it into the ledger. |
 | 2 | `docs/IMPLEMENTATION.md` (§3 architecture) | **As-built truth** — what ships now |
 | 3 | `docs/UI.md` + `ui/theme/tokens.ts` | How UI must look |
-| 4 | `docs/AI-MAINTAINABILITY-AUDIT.md` | **History** (banner at top) — not the live backlog |
-| 4b | `docs/NEAR-DUPLICATE-LOGIC-AUDIT.md` | **History.** Lookalike helpers: true duplicates vs must-stay-separate. **Do not run a lookalike merge pass.** Unused leftovers in §4.3 were deleted 2026-08-28. |
-| 4c | Older overlapping audits | **History, not instructions** (`CONSISTENCY-PARITY-AUDIT`, `COLOR-USAGE-AUDIT`, plus 4 / 4b). Live map = ledger + this file + IMPLEMENTATION. Remaining-opens tracker = `AUDIT_PROGRESS.md`. Findings = `docs/COMPREHENSIVE-AUDIT-REPORT.md`. |
-| 5 | `PRD/PRD.md` | Product intent / future (not always built) |
-| 6 | Feature README if present (e.g. `features/smsAutofill/README.md`) | Discard rules + integration points |
+| 4 | `PRD/PRD.md` | Product intent / future (not always built) |
+| 5 | Feature README if present (e.g. `features/smsAutofill/README.md`) | Discard rules + integration points |
 
 **Conflict rule:** Running **code** wins for “what works today.” **PRD** wins for “what we still want.”  
 **Stack rule:** Prefer `AI_LEDGER.md` over any skill text that assumes Vite/Zustand — this app is Expo/RN/SQLite.  
@@ -136,7 +133,7 @@ features/**         Optional / discardable experiments only (see §4)
 | `Rendered more hooks than during the previous render` after a sheet open | `useState` / `useCallback` / `useMemo` **after** `if (!enterReady) return <SheetEnterShell />` | Every hook runs on every paint, **above** that return. Helpers below it must be plain functions (Budget Linked scroll). |
 | Notes Delete lands on a blank editor | `router.back()` after Delete | Index/read both `replace` empty → Edit (doorway only). After Delete: `leave.allowLeaveOnce()` + `leaveAfterMutation(() => router.replace(parent))`. Parent = `/accounts/{id}` or `/cards/trackers/{trackerId}` — not notes index/read. Save still `back()`. |
 
-Full stack map + debt backlog: `AI_LEDGER.md` §6. Ledger↔code inventory: `docs/AI-LEDGER-SYNC-AUDIT.md`. Fix plan: `docs/superpowers/plans/2026-08-09-clean-maintainable-fixes.md`.
+Full stack map + debt backlog: `AI_LEDGER.md` §6. Ledger↔code inventory: `docs/AI-LEDGER-SYNC-AUDIT.md`.
 
 ---
 
@@ -183,7 +180,7 @@ These are large; **read the relevant section fully** or **split without behaviou
 
 If splitting: **same export names** (via barrel), tests green, no product redesign.
 
-Maintainability backlog: `AUDIT_PROGRESS.md` (remaining-opens). Findings: `docs/COMPREHENSIVE-AUDIT-REPORT.md`. Older maintainability audit is **history**.
+Live map: `AI_LEDGER.md` + this file + `docs/IMPLEMENTATION.md`. Do not restore deleted historical audit reports.
 
 ---
 

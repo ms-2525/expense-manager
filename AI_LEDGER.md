@@ -495,7 +495,7 @@ Prefer the barrel. Families (not every overload):
 
 ### Known maintainability debt (do not big-bang rewrite)
 
-Tracked plan (older): `docs/superpowers/plans/2026-08-09-clean-maintainable-fixes.md`. Remaining-opens tracker: `AUDIT_PROGRESS.md`. Findings: `docs/COMPREHENSIVE-AUDIT-REPORT.md`. Older audits (`AI-MAINTAINABILITY-AUDIT`, `NEAR-DUPLICATE-LOGIC-AUDIT`, `CONSISTENCY-PARITY-AUDIT`, `COLOR-USAGE-AUDIT`) are **history, not instructions.** Ledger↔code inventory: `docs/AI-LEDGER-SYNC-AUDIT.md`. Unused leftovers in near-duplicate §4.3 were deleted 2026-08-28. **Do not run a lookalike merge pass.**
+Live map: this file + `AGENTS.md` + `docs/IMPLEMENTATION.md`. Ledger↔code inventory: `docs/AI-LEDGER-SYNC-AUDIT.md`. Historical audit reports were deleted 2026-09-05. **Do not run a lookalike merge pass.** Do not restore deleted audit HTML/MD.
 
 | Debt | Sev | Status |
 |------|-----|--------|
@@ -528,6 +528,12 @@ Tracked plan (older): `docs/superpowers/plans/2026-08-09-clean-maintainable-fixe
 ## 7. AI MODIFICATION LOG
 
 > Record **ONLY significant changes** that future AI sessions need to know. Later rows supersede earlier ones — do not treat an old impact line as current law.
+
+### 2026-09-05 — Historical audit docs removed
+
+- **Changed:** Deleted closed audit HTML/MD, `docs/outdated dump/`, `docs/superpowers/`, inventory xlsx dumps, and `AUDIT_PROGRESS.md`. Live map is this file + `AGENTS.md` + `docs/IMPLEMENTATION.md` + `docs/UI.md`. Kept user guide, Excel samples, and `docs/AI-LEDGER-SYNC-AUDIT.md`.
+- **Reason:** Owner asked to drop docs that are not required. App layers were not moved.
+- **Impact:** Do not restore those audit reports. Do not treat missing audit files as a bug.
 
 ### 2026-09-05 — Unique Android release signing key
 
