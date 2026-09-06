@@ -334,7 +334,7 @@ Default display formats live in `domain/dates` / `domain/money` (`DEFAULT_DATE_D
 | `useTransactionDetail` | `ui/hooks/useTransactionDetail.ts` | Txn + resolved master labels, running balances, `setIsReconciled` |
 | `useTransactionFormMasters` | `ui/hooks/useTransactionFormMasters.ts` | Masters + scopes + format prefs for form |
 | `useTransactionFormOptions` | `ui/components/useTransactionFormOptions.ts` | Select options, cashback accent, `moneyFlow` tint |
-| `useGuidedTransactionEntry` | `ui/hooks/useGuidedTransactionEntry.ts` | Guided blank/SMS open-request ids + calc. Order: type → account → amount → **date → time** → cat → sub. Date/time always open after amount (today/now seed is not a pick). |
+| `useGuidedTransactionEntry` | `ui/hooks/useGuidedTransactionEntry.ts` | Guided blank/SMS open-request ids + calc. Order: type → account → amount → **date → time** → cat → sub. Blank: date/time always open after amount (today/now seed is not a pick). SMS: skip date/time (`initialGuidedPickFlags`) — timestamp already comes from the message. |
 | `useReopenSheetAfterManageGear` | `ui/hooks/useReopenSheetAfterManageGear.ts` | Close overlay → push → Back reopens. Picker Manage gears **and** `AnalysisTransactionSheet` (pass `onReopen`; do not arm from report-line taps that skip the sheet). Do not put `openSheet` on the focus-effect deps — hold it in a ref. |
 | `useRemarkSuggestions` | `ui/hooks/useRemarkSuggestions.ts` | `string[]` past notes |
 | `buildTransactionSearchHref` | `ui/navigation/transactionSearchRoute.ts` | Link/ledger doorway into `/transactions/search` (same screen — do not fork). Also `parseSearchRouteAccountIds` / `collectDraftTransactionAccountIds` |

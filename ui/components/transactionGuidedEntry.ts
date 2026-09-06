@@ -2,8 +2,10 @@
  * Guided “auto-open next field” chain for Add Transaction.
  * Pure rules only — open/close orchestration lives in useGuidedTransactionEntry.
  *
- * Date and time always sit after amount even when the form already shows
- * today / now — those seeds are not “already picked.”
+ * Blank add: date and time always sit after amount even when the form already
+ * shows today / now — those seeds are not “already picked.”
+ * SMS add: date and time come from the message (or receivedAt) — skip those
+ * sheets. The user can still change them by tapping the field.
  */
 
 import type { TransactionType } from '@/storage/local';
@@ -40,14 +42,37 @@ export type GuidedEntrySnapshot = GuidedEntryFields & {
    */
   typeNeedsPick: boolean;
   /**
-   * True until the user confirms the date sheet (today seed is not a pick).
+   * Blank add: true until the user confirms the date sheet (today seed is not a pick).
+   * SMS add: false — timestamp already comes from the SMS.
    */
   dateNeedsPick: boolean;
   /**
-   * True until the user confirms the time sheet (now seed is not a pick).
+   * Blank add: true until the user confirms the time sheet (now seed is not a pick).
+   * SMS add: false — timestamp already comes from the SMS.
    */
   timeNeedsPick: boolean;
 };
+
+/** Starting pick flags for a guided mode (before any sheet confirm). */
+export function initialGuidedPickFlags(
+  mode: GuidedEntryMode,
+): Pick<
+  GuidedEntrySnapshot,
+  'typeNeedsPick' | 'dateNeedsPick' | 'timeNeedsPick'
+> {
+  if (mode === 'sms') {
+    return {
+      typeNeedsPick: false,
+      dateNeedsPick: false,
+      timeNeedsPick: false,
+    };
+  }
+  return {
+    typeNeedsPick: true,
+    dateNeedsPick: true,
+    timeNeedsPick: true,
+  };
+}
 
 /** First incomplete step for the guided chain (or `done`). */
 export function nextGuidedEntryStep(

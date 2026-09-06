@@ -1184,7 +1184,7 @@ Form: `TransactionForm` — see §6a. Footer: Cancel · Save.
 |------|----------|
 | Sheet enter | `useEnterTransitionReady` + `SheetEnterShell` before SQLite / spinner / form. Same gate on Edit transaction, Search, New/Edit account, Edit notes, New/Edit recurring, catch-up, and transaction view |
 | Guided popups (blank New) | Auto-open next field: type → account (skip if prefilled) → amount → **date → time** → category → subcategory when that parent has children. Date and time always open after amount even when the form already shows today / now. Cancel on a popup stops the chain. Copy / catch-up / refund-link stay manual |
-| Guided popups (SMS Add) | Same chain; skip type and any field the SMS already filled. Date then time still open after amount |
+| Guided popups (SMS Add) | Same chain; skip type, **date**, **time**, and any field the SMS already filled (amount/account). Inbox Add and notification tap use this path. User can still change date/time by tapping the field. |
 | Save OK (blank / SMS / catch-up) | SQLite create + T-id allocate; navigate back |
 | Save OK (copy) | Same create; **replace** New with `/transactions/{newId}` — do not pop back to the source detail |
 | Cancel (copy) | Back to the source detail (nothing saved) |
@@ -1390,7 +1390,7 @@ Used by **New + Edit** transaction (one form — no layout fork). **Detail** mir
 |-------|---------|--------|----------|-------|
 | **Type chips** | Expense / Income / Transfer | | | **Above hero**; fixed position; clears category when type family changes. Blank **New** also opens **What do you want to add?** (same three choices). Sheet list height fits those three rows — no leftover scrollbar |
 | **Hero · Amount** | Calculator (signed OK) | Calculator (signed OK) | Calculator **> 0** on save | Single compact row title+value+calc; value is `fontSize['4xl']` (24). Full-row opens calculator (`5xl` result, same as Settings format preview) |
-| **Hero · Date \| Time** | DateField + TimeField sheets | same | same | Side by side (date ~1.45 flex); icon + value same row; ISO storage; closed display via `formatIsoForDisplay` (profile format + ` · Day`). Blank/SMS New auto-opens date then time after amount (today/now seed is not a skip) |
+| **Hero · Date \| Time** | DateField + TimeField sheets | same | same | Side by side (date ~1.45 flex); icon + value same row; ISO storage; closed display via `formatIsoForDisplay` (profile format + ` · Day`). Blank New auto-opens date then time after amount (today/now seed is not a skip). SMS Add skips those sheets — timestamp already comes from the SMS |
 | **Hero · Account** | Required (outflow) | Required (inflow) | Required (outflow) | Emoji + name wrap; chevron Add/Edit; gear → Settings Accounts; full-row opens picker. When **Group accounts by type** is on, sheet shows simple type section headers (Settings type order; accounts in Settings list order within type). Search flattens matches. Same helper: `buildAccountSelectOptions` (forms, recurring, analysis account chip). |
 | **Hero · To account** | — | — | Required (inflow) | Same chrome as Account; transfer only; To list excludes From; same type grouping when preference on |
 | **Body · Category · Sub** | **Category · Subcategory** | **Category · Subcategory** | **From · To** | One group well; pair chrome; two stacked SelectFields; gear on pair title |

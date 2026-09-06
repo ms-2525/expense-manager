@@ -1,5 +1,6 @@
 import {
   buildGuidedEntrySnapshot,
+  initialGuidedPickFlags,
   nextGuidedEntryStep,
   resolveGuidedEntryMode,
 } from '../transactionGuidedEntry';
@@ -175,37 +176,48 @@ describe('nextGuidedEntryStep', () => {
     ).toBe('done');
   });
 
-  it('SMS path: skip filled amount/account → date then time then category', () => {
+  it('SMS path: skip filled amount/account/date/time → category', () => {
     expect(
       nextGuidedEntryStep({
         ...base,
-        typeNeedsPick: false,
+        ...initialGuidedPickFlags('sms'),
         accountId: 'a1',
         amount: '999',
-      }),
-    ).toBe('date');
-
-    expect(
-      nextGuidedEntryStep({
-        ...base,
-        typeNeedsPick: false,
-        accountId: 'a1',
-        amount: '999',
-        dateNeedsPick: false,
-        timeNeedsPick: false,
       }),
     ).toBe('category');
   });
 
-  it('SMS path: missing amount only → amount then date', () => {
+  it('SMS path: missing amount only → amount then category (date/time already from SMS)', () => {
     expect(
       nextGuidedEntryStep({
         ...base,
-        typeNeedsPick: false,
+        ...initialGuidedPickFlags('sms'),
         accountId: 'a1',
         amount: '',
       }),
     ).toBe('amount');
+
+    expect(
+      nextGuidedEntryStep({
+        ...base,
+        ...initialGuidedPickFlags('sms'),
+        accountId: 'a1',
+        amount: '50',
+      }),
+    ).toBe('category');
+  });
+
+  it('SMS transfer: skip date/time after amount → done', () => {
+    expect(
+      nextGuidedEntryStep({
+        ...base,
+        ...initialGuidedPickFlags('sms'),
+        type: 'transfer',
+        accountId: 'from',
+        transferToAccountId: 'to',
+        amount: '50',
+      }),
+    ).toBe('done');
   });
 });
 
@@ -236,6 +248,24 @@ describe('buildGuidedEntrySnapshot', () => {
       typeNeedsPick: false,
       dateNeedsPick: true,
       timeNeedsPick: true,
+    });
+  });
+});
+
+describe('initialGuidedPickFlags', () => {
+  it('blank add still needs type, date, and time picks', () => {
+    expect(initialGuidedPickFlags('blank')).toEqual({
+      typeNeedsPick: true,
+      dateNeedsPick: true,
+      timeNeedsPick: true,
+    });
+  });
+
+  it('SMS add skips type, date, and time (timestamp already on the SMS)', () => {
+    expect(initialGuidedPickFlags('sms')).toEqual({
+      typeNeedsPick: false,
+      dateNeedsPick: false,
+      timeNeedsPick: false,
     });
   });
 });

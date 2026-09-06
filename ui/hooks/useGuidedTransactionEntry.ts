@@ -1,6 +1,7 @@
 /**
  * Auto-open next incomplete field while adding a transaction (blank / SMS).
  * Keeps TransactionForm free of chain state machines.
+ * SMS starts with date/time already confirmed (`initialGuidedPickFlags`).
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -8,6 +9,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { afterOverlayExit } from '@/ui/motion';
 import {
   buildGuidedEntrySnapshot,
+  initialGuidedPickFlags,
   nextGuidedEntryStep,
   type GuidedEntryFields,
   type GuidedEntryMode,
@@ -68,11 +70,12 @@ export function useGuidedTransactionEntry({
   const [calcOpen, setCalcOpen] = useState(false);
 
   const cancelOpenRef = useRef<(() => void) | null>(null);
+  const startFlags = mode ? initialGuidedPickFlags(mode) : null;
   const guidedRef = useRef({
     active: Boolean(mode),
-    typeConfirmed: mode !== 'blank',
-    dateConfirmed: false,
-    timeConfirmed: false,
+    typeConfirmed: startFlags ? !startFlags.typeNeedsPick : true,
+    dateConfirmed: startFlags ? !startFlags.dateNeedsPick : false,
+    timeConfirmed: startFlags ? !startFlags.timeNeedsPick : false,
     awaiting: null as GuidedEntryStep | null,
   });
 
@@ -229,9 +232,10 @@ export function useGuidedTransactionEntry({
   useEffect(() => {
     if (!mode) return;
     guidedRef.current.active = true;
-    guidedRef.current.typeConfirmed = mode !== 'blank';
-    guidedRef.current.dateConfirmed = false;
-    guidedRef.current.timeConfirmed = false;
+    const flags = initialGuidedPickFlags(mode);
+    guidedRef.current.typeConfirmed = !flags.typeNeedsPick;
+    guidedRef.current.dateConfirmed = !flags.dateNeedsPick;
+    guidedRef.current.timeConfirmed = !flags.timeNeedsPick;
     const cancel = afterOverlayExit(() => {
       if (!guidedRef.current.active) return;
       openStep(nextGuidedEntryStep(snapshot()));

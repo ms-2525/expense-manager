@@ -167,8 +167,8 @@ type TransactionFormProps = {
   /**
    * Auto-open the next incomplete field
    * (type → account → amount → date → time → cat → sub).
-   * Date/time always open after amount (today/now seed is not a pick).
-   * `blank`: brand-new + (type sheet first). `sms`: skip fields SMS already filled.
+   * `blank`: type first; date/time always open after amount (today/now seed is not a pick).
+   * `sms`: skip type, date, time, and any field the SMS already filled.
    * Omit / null for edit, copy, catch-up, refund-link.
    */
   guidedEntry?: GuidedEntryMode | null;
