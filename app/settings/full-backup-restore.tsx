@@ -70,6 +70,8 @@ type Step = 'pick' | 'preview' | 'committing' | 'success' | 'failed';
 type SuccessNotes = {
   modeGateSynced: boolean;
   attachmentCleanupOk: boolean;
+  /** App PIN was on just before this restore (backup never carries the PIN). */
+  pinWasOn: boolean;
 };
 
 export default function FullBackupRestoreScreen() {
@@ -172,6 +174,8 @@ export default function FullBackupRestoreScreen() {
     if (!userId || !backup) return;
     setConfirmOpen(false);
     setStep('committing');
+    // Snapshot before commitRestore nulls pin_hash + refresh flips the lock off.
+    const pinWasOn = pinLock?.pinEnabled ?? false;
     try {
       const db = await openAppDatabase();
       // If this throws, SQLite rolled back — ledger unchanged.
@@ -203,6 +207,7 @@ export default function FullBackupRestoreScreen() {
       setSuccessNotes({
         modeGateSynced: restoreResult.modeGateSynced,
         attachmentCleanupOk,
+        pinWasOn,
       });
       if (shouldOfferRestoreAttachmentsZip(counts?.attachments ?? 0)) {
         setOfferZip(true);
@@ -302,6 +307,13 @@ export default function FullBackupRestoreScreen() {
           {notes && !notes.attachmentCleanupOk ? (
             <Text style={styles.partialNote}>
               {fullBackupAttachmentWipeFailCopy()}
+            </Text>
+          ) : null}
+          {notes && notes.pinWasOn ? (
+            <Text style={styles.partialNote}>
+              Note: App PIN was on before this restore. The backup never
+              carries your PIN, so the lock is off now — turn it back on in
+              Settings → App PIN.
             </Text>
           ) : null}
           <FullBackupSummaryTables
