@@ -42,8 +42,10 @@ describe('live SMS headless chain', () => {
     expect(receiverTpl).toContain('SmsLiveTaskService');
     expect(receiverTpl).toContain('SMS_RECEIVED_ACTION');
     expect(receiverTpl).toContain('startForegroundService');
-    expect(receiverTpl).toContain('isUiInteractive');
+    expect(receiverTpl).toContain('isJsListenerAlive');
+    expect(receiverTpl).toContain('sms_js_liveness');
     expect(receiverTpl).toContain('acquireWakeLockNow');
+    expect(receiverTpl).not.toContain('isUiInteractive');
     expect(serviceTpl).toContain('startForeground');
     expect(serviceTpl).toContain('FOREGROUND_SERVICE_TYPE_SHORT_SERVICE');
   });

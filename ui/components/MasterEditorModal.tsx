@@ -18,8 +18,9 @@ import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
 import { EmojiIconField } from '@/ui/components/EmojiIconField';
 import { type ExclusiveAction } from '@/ui/components/exclusiveActionLock';
 import { FormFooter } from '@/ui/components/formFooterStyles';
+import { OverlayAutofocusField } from '@/ui/components/OverlayAutofocusField';
+import { useOverlayFieldReady } from '@/ui/components/overlaySheetReady';
 import { selectSheetStyles } from '@/ui/components/selectSheetStyles';
-import { TextField } from '@/ui/components/TextField';
 import { UnsavedChangesDialog } from '@/ui/components/UnsavedChangesDialog';
 import { resolveMasterEmoji } from '@/ui/emoji/masterEmoji';
 import { snapshotsEqual } from '@/ui/navigation/snapshotsEqual';
@@ -135,6 +136,9 @@ export function MasterEditorModal({
   wasVisibleRef.current = visible;
 
   const current = buildSnapshot(name, icon, extraSnapshot);
+  // Single-field popup: keyboard opens by itself once the sheet has landed
+  // (shared gate — same for Add alias, Rename file, Reversal amount).
+  const nameFieldReady = useOverlayFieldReady(visible);
   const isDirty =
     baselineRef.current != null &&
     !snapshotsEqual(current, baselineRef.current);
@@ -169,7 +173,8 @@ export function MasterEditorModal({
         }
       >
         <Text style={selectSheetStyles.sheetTitle}>{title}</Text>
-        <TextField
+        <OverlayAutofocusField
+          ready={nameFieldReady}
           dense
           label={nameLabel}
           value={name}

@@ -122,8 +122,12 @@ export default function SettingsStackLayout() {
       />
       <Stack.Screen name="sms-helper" options={{ title: 'SMS Helper' }} />
       <Stack.Screen
-        name="sms-autofill"
-        options={{ title: 'SMS Autofill' }}
+        name="sms-mappings"
+        options={{ title: 'SMS mappings' }}
+      />
+      <Stack.Screen
+        name="sms-mappings-suggestions"
+        options={{ title: 'SMS suggestions' }}
       />
       <Stack.Screen name="app-pin" options={{ title: 'App PIN' }} />
       <Stack.Screen name="recurring" options={{ title: 'Recurring' }} />

@@ -46,20 +46,26 @@ describe('computeCountsFromTables', () => {
     expect(counts.billTrackers).toBe(0);
     expect(counts.accountNotes).toBe(0);
     expect(counts.smsFingerprints).toBe(0);
+    expect(counts.smsMappings).toBe(0);
+    expect(counts.payeeAliases).toBe(0);
   });
 
-  it('counts budgets, trackers, notes, and SMS fingerprints from tables', () => {
+  it('counts budgets, trackers, notes, SMS memory, mappings, and payee aliases from tables', () => {
     const counts = computeCountsFromTables({
       budgets: [{ id: 'b1' }, { id: 'b2' }],
       bill_trackers: [{ id: 't1' }],
       bill_tracker_cycles: [{ id: 'c1' }, { id: 'c2' }],
       account_notes: [{ id: 'n1' }],
       sms_fingerprint_state: [{ fingerprint: 'a' }, { fingerprint: 'b' }],
+      sms_mappings: [{ id: 'm1' }, { id: 'm2' }, { id: 'm3' }],
+      payee_aliases: [{ id: 'al1' }],
     });
     expect(counts.budgets).toBe(2);
     expect(counts.billTrackers).toBe(1);
     expect(counts.accountNotes).toBe(1);
     expect(counts.smsFingerprints).toBe(2);
+    expect(counts.smsMappings).toBe(3);
+    expect(counts.payeeAliases).toBe(1);
   });
 });
 
@@ -88,6 +94,8 @@ describe('buildBackupSummaryFromFile', () => {
         billTrackers: 0,
         accountNotes: 0,
         smsFingerprints: 0,
+        smsMappings: 0,
+        payeeAliases: 0,
       },
       tables: {
         accounts: [{ id: 'a1' }],
@@ -109,6 +117,8 @@ describe('liveFeatureWipeWarnings', () => {
     billTrackers: 0,
     accountNotes: 0,
     smsFingerprints: 0,
+    smsMappings: 0,
+    payeeAliases: 0,
   };
 
   it('warns when the file has none and the live DB has rows', () => {
@@ -117,18 +127,35 @@ describe('liveFeatureWipeWarnings', () => {
       billTrackers: 1,
       accountNotes: 0,
       smsFingerprints: 3,
+      smsMappings: 2,
+      payeeAliases: 0,
     });
-    expect(warnings).toHaveLength(3);
+    expect(warnings).toHaveLength(4);
     expect(warnings[0]).toMatch(/no budgets/i);
     expect(warnings[1]).toMatch(/no bill trackers/i);
     expect(warnings[2]).toMatch(/no SMS memory/i);
+    expect(warnings[3]).toMatch(/no SMS mappings/i);
   });
 
   it('is silent when the file has the feature or live is empty', () => {
     expect(
       liveFeatureWipeWarnings(
-        { budgets: 1, billTrackers: 0, accountNotes: 0, smsFingerprints: 0 },
-        { budgets: 4, billTrackers: 0, accountNotes: 0, smsFingerprints: 0 },
+        {
+          budgets: 1,
+          billTrackers: 0,
+          accountNotes: 0,
+          smsFingerprints: 0,
+          smsMappings: 0,
+          payeeAliases: 0,
+        },
+        {
+          budgets: 4,
+          billTrackers: 0,
+          accountNotes: 0,
+          smsFingerprints: 0,
+          smsMappings: 0,
+          payeeAliases: 0,
+        },
       ),
     ).toEqual([]);
     expect(liveFeatureWipeWarnings(empty, empty)).toEqual([]);

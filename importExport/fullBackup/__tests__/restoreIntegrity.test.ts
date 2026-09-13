@@ -1,7 +1,6 @@
 import {
   assertForeignKeyCheckResult,
   findBackupIntegrityProblem,
-  sanitizeAutofillObservationRefs,
   RESTORE_MISSING_PROFILE_MESSAGE,
   RESTORE_ORPHAN_MESSAGE,
   RESTORE_UNSAFE_ATTACHMENT_MESSAGE,
@@ -202,40 +201,4 @@ describe('assertForeignKeyCheckResult', () => {
   });
 });
 
-describe('sanitizeAutofillObservationRefs', () => {
-  it('nulls missing category/payee/txn refs and keeps valid ones', () => {
-    const tables: BackupTableRows = {
-      user_profile: [{ id: 'u1' }],
-      categories: [{ id: 'cat-food' }],
-      payees: [{ id: 'pay-1' }],
-      transactions: [{ id: 'txn-1' }],
-      sms_autofill_observations: [
-        {
-          id: 'obs-1',
-          category_id: 'cat-missing',
-          subcategory_id: 'sub-missing',
-          payee_id: 'pay-1',
-          transaction_id: 'txn-gone',
-        },
-        {
-          id: 'obs-2',
-          category_id: 'cat-food',
-          payee_id: 'pay-missing',
-          transaction_id: 'txn-1',
-        },
-      ],
-    };
-    sanitizeAutofillObservationRefs(tables);
-    expect(tables.sms_autofill_observations![0]).toMatchObject({
-      category_id: null,
-      subcategory_id: null,
-      payee_id: 'pay-1',
-      transaction_id: null,
-    });
-    expect(tables.sms_autofill_observations![1]).toMatchObject({
-      category_id: 'cat-food',
-      payee_id: null,
-      transaction_id: 'txn-1',
-    });
-  });
-});
+

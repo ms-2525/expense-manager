@@ -3,6 +3,8 @@
  * Extract-only from TransactionForm (R4).
  */
 
+import type { PayeeMatchHit } from '@/features/smsPayeeAliases/domain';
+import { SmsPayeeMatchPills } from '@/features/smsPayeeAliases/ui/SmsPayeeMatchPills';
 import { MultiSelectPillRow } from '@/ui/components/MultiSelectPillRow';
 import { RemarksField } from '@/ui/components/RemarksField';
 import { SelectField, type SelectOption } from '@/ui/components/SelectField';
@@ -34,6 +36,8 @@ type Props = {
   onManagePaymentModes: () => void;
   onManagePayees: () => void;
   onManageTags: () => void;
+  payeeMatchHits?: readonly PayeeMatchHit[];
+  onPayeeMatchPick?: (payeeId: string) => void;
 };
 
 export function TransactionFormSecondaryFields({
@@ -57,6 +61,8 @@ export function TransactionFormSecondaryFields({
   onManagePaymentModes,
   onManagePayees,
   onManageTags,
+  payeeMatchHits,
+  onPayeeMatchPick,
 }: Props) {
   return (
     <>
@@ -104,6 +110,12 @@ export function TransactionFormSecondaryFields({
           onGearPress={onManagePayees}
           gearAccessibilityLabel="Manage payees"
         />
+        {payeeMatchHits && onPayeeMatchPick ? (
+          <SmsPayeeMatchPills
+            hits={payeeMatchHits}
+            onPick={onPayeeMatchPick}
+          />
+        ) : null}
         <MultiSelectPillRow
           label="Tags"
           presentation="chips"

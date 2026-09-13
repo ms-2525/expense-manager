@@ -4,7 +4,7 @@
  * Entity screens pass copy + storage seams only (ticket 04b).
  */
 
-import { useCallback, useState } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { Keyboard, Text, View } from 'react-native';
 
 import {
@@ -115,6 +115,37 @@ export type SimpleMasterManageConfig<T> = {
     userId: string,
     id: string,
   ) => Promise<number>;
+  /** Search haystack besides the display name (e.g. payee aliases). */
+  getSearchHaystack?: (row: T) => string;
+  /** Optional second line under the row title. */
+  renderRowBelowTitle?: (row: T) => ReactNode;
+  emptyEditorExtra?: unknown;
+  getEditorExtra?: (row: T) => unknown;
+  renderEditorExtra?: (
+    extra: unknown,
+    onChange: (next: unknown) => void,
+    ctx: {
+      mode: 'create' | 'edit';
+      name: string;
+      rows: T[];
+      editingId: string | null;
+      onInvalid: (message: string) => void;
+      disabled: boolean;
+    },
+  ) => ReactNode;
+  saveEditorExtra?: (
+    db: AppDatabase,
+    userId: string,
+    saved: T,
+    extra: unknown,
+  ) => Promise<void>;
+  validateEditorExtra?: (name: string, extra: unknown) => string | null;
+  /**
+   * Notice title when `renderEditorExtra` reports an invalid chip/entry via
+   * `onInvalid`. Defaults to a neutral title; features pass their own copy
+   * (payee aliases: 'Could not add alias').
+   */
+  extraInvalidTitle?: string;
 };
 
 type EditorState<T> =
@@ -144,6 +175,9 @@ export function SimpleMasterManageScreen<T>({
   const [editor, setEditor] = useState<EditorState<T>>(null);
   const [editName, setEditName] = useState('');
   const [editIcon, setEditIcon] = useState('');
+  const [editorExtra, setEditorExtra] = useState<unknown>(
+    config.emptyEditorExtra ?? null,
+  );
   const [editorBusyAction, setEditorBusyAction] = useState<
     'save' | 'delete' | null
   >(null);
@@ -181,12 +215,18 @@ export function SimpleMasterManageScreen<T>({
   const openCreate = useCallback(() => {
     setEditName('');
     setEditIcon('');
+    setEditorExtra(config.emptyEditorExtra ?? null);
     setEditor({ mode: 'create' });
-  }, []);
+  }, [config.emptyEditorExtra]);
 
   const displayName = useCallback(
     (row: T) => config.formatDisplayName?.(row) ?? config.getName(row),
     [config],
+  );
+
+  const getHaystack = useCallback(
+    (row: T) => config.getSearchHaystack?.(row) ?? displayName(row),
+    [config, displayName],
   );
 
   const {
@@ -197,7 +237,7 @@ export function SimpleMasterManageScreen<T>({
     searching,
     toggleSearch,
     closeSearch,
-  } = useManageListSearch(rows, displayName);
+  } = useManageListSearch(rows, getHaystack);
 
   const openEdit = useCallback(
     (row: T) => {
@@ -207,6 +247,9 @@ export function SimpleMasterManageScreen<T>({
         : config.getName(row);
       setEditName(bare);
       setEditIcon(config.getIcon?.(row) ?? '');
+      setEditorExtra(
+        config.getEditorExtra ? config.getEditorExtra(row) : null,
+      );
       setEditor({ mode: 'edit', row });
     },
     [config],
@@ -221,6 +264,11 @@ export function SimpleMasterManageScreen<T>({
       showNotice('Name required', config.nameRequiredBody);
       return;
     }
+    const extraError = config.validateEditorExtra?.(name, editorExtra);
+    if (extraError) {
+      showNotice('Could not save', extraError);
+      return;
+    }
     // Soft keyboard under CenteredOverlay can thrash mount ops on close.
     Keyboard.dismiss();
     setEditorBusyAction('save');
@@ -230,10 +278,12 @@ export function SimpleMasterManageScreen<T>({
       const payload = config.showIcon
         ? { name, icon: editIcon }
         : { name };
-      if (editor.mode === 'create') {
-        await config.create(db, userId, payload);
-      } else {
-        await config.update(db, userId, config.getId(editor.row), payload);
+      const saved =
+        editor.mode === 'create'
+          ? await config.create(db, userId, payload)
+          : await config.update(db, userId, config.getId(editor.row), payload);
+      if (config.saveEditorExtra) {
+        await config.saveEditorExtra(db, userId, saved, editorExtra);
       }
       if (config.showIcon) {
         void recordMasterEmojiUsed(editIcon);
@@ -373,10 +423,13 @@ export function SimpleMasterManageScreen<T>({
           />
         }
         renderBody={(item) => (
-          <ManageRowTitle
-            title={displayName(item)}
-            icon={config.showIcon ? config.getIcon?.(item) : undefined}
-          />
+          <>
+            <ManageRowTitle
+              title={displayName(item)}
+              icon={config.showIcon ? config.getIcon?.(item) : undefined}
+            />
+            {config.renderRowBelowTitle?.(item)}
+          </>
         )}
       />
 
@@ -402,6 +455,7 @@ export function SimpleMasterManageScreen<T>({
         showIcon={config.showIcon}
         icon={editIcon}
         onChangeIcon={config.showIcon ? setEditIcon : undefined}
+        extraSnapshot={editorExtra}
         busy={editorBusyAction != null}
         busyAction={editorBusyAction ?? 'save'}
         showDelete={editor?.mode === 'edit'}
@@ -414,7 +468,20 @@ export function SimpleMasterManageScreen<T>({
             ? () => openDeleteWarning(editor.row)
             : undefined
         }
-      />
+      >
+        {editor && config.renderEditorExtra
+          ? config.renderEditorExtra(editorExtra, setEditorExtra, {
+              mode: editor.mode,
+              name: editName,
+              rows,
+              editingId:
+                editor.mode === 'edit' ? config.getId(editor.row) : null,
+              onInvalid: (message) =>
+                showNotice(config.extraInvalidTitle ?? 'Could not add', message),
+              disabled: editorBusyAction != null,
+            })
+          : null}
+      </MasterEditorModal>
 
       <WarningDialog
         visible={pendingDelete != null}

@@ -31,6 +31,7 @@ import { normalizeMasterIcon } from './normalizeMasterIcon';
 import { clearSmsFingerprintsForAccountTransactions } from './smsHelper';
 import { isUniqueConstraintError } from './sqliteErrors';
 import { assertLedgerNameAvailable } from '@/features/billTracker/storage/nameClash';
+import { deletePayeeAliasesForAccount } from '@/features/smsPayeeAliases/storage/store';
 
 /** @deprecated Prefer display names from account_types; kept for migration tests. */
 export const ACCOUNT_TYPES = [
@@ -565,6 +566,9 @@ export async function deleteAccount(
         accountId,
         userId,
       );
+      // Explicit even though payee_id has ON DELETE CASCADE — FK
+      // enforcement is per connection. Must run before the payees DELETE.
+      await deletePayeeAliasesForAccount(db, userId, accountId);
       await db.runAsync(
         `DELETE FROM payees WHERE account_id = ? AND user_id = ?`,
         accountId,

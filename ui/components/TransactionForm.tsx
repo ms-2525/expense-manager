@@ -72,6 +72,9 @@ import { TransactionFormCategoryPair } from '@/ui/components/TransactionFormCate
 import { TransactionFormHeroSheets } from '@/ui/components/TransactionFormHeroSheets';
 import { TransactionFormMetaSection } from '@/ui/components/TransactionFormMetaSection';
 import { TransactionFormOverlays } from '@/ui/components/TransactionFormOverlays';
+import { SMS_PAYEE_ALIASES_ENABLED } from '@/features/smsPayeeAliases/config';
+import { usePayeeAliasIndex } from '@/features/smsPayeeAliases/ui/usePayeeAliasIndex';
+import { useSmsPayeeMatch } from '@/features/smsPayeeAliases/ui/useSmsPayeeMatch';
 import { TransactionFormSecondaryFields } from '@/ui/components/TransactionFormSecondaryFields';
 import { TransactionFormTypeChips } from '@/ui/components/TransactionFormTypeChips';
 import {
@@ -174,6 +177,8 @@ type TransactionFormProps = {
   guidedEntry?: GuidedEntryMode | null;
   /** Existing attachment draft when editing. */
   initialAttachmentDraft?: import('@/domain/attachments').AttachmentDraftItem[];
+  /** SMS inbox / notification Add — fill Payee from name + aliases. */
+  smsPayeeMatchEnabled?: boolean;
 };
 
 export function TransactionForm({
@@ -208,6 +213,7 @@ export function TransactionForm({
   initialAmountBlank = false,
   guidedEntry = null,
   initialAttachmentDraft = [],
+  smsPayeeMatchEnabled = false,
 }: TransactionFormProps) {
   const router = useRouter();
   const navigation = useNavigation();
@@ -327,6 +333,7 @@ export function TransactionForm({
     transferToOptions,
     modeOptions,
     payeeOptions,
+    scopedPayees,
     tagOptions,
     cashbackSelectOptions,
     cashbackAccent,
@@ -415,6 +422,26 @@ export function TransactionForm({
     );
     setLocalError(null);
   }
+
+  const { aliasesByPayee: aliasIndex, ready: aliasIndexReady } =
+    usePayeeAliasIndex(SMS_PAYEE_ALIASES_ENABLED);
+  const payeeOptionsWithSearch = useMemo(
+    () =>
+      payeeOptions.map((option) => ({
+        ...option,
+        searchText: aliasIndex.get(option.value)?.join(' ') ?? '',
+      })),
+    [payeeOptions, aliasIndex],
+  );
+  const smsPayeeMatch = useSmsPayeeMatch({
+    enabled: smsPayeeMatchEnabled,
+    smsBody: attachedSmsBody,
+    scopedPayees,
+    aliasesByPayee: aliasIndex,
+    payeeId: values.payeeId,
+    onPayeeChange: (payeeId) => patch({ payeeId }),
+    dataReady: aliasIndexReady,
+  });
 
   // Add-mode Link CTA (when unlinked) — TransactionLinkField registers when shown.
   const showLinkCta = shouldShowLinkCta(initial, values.linkedTransactionId);
@@ -716,13 +743,18 @@ export function TransactionForm({
             payeeId={values.payeeId}
             tagIds={values.tagIds}
             modeOptions={modeOptions}
-            payeeOptions={payeeOptions}
+            payeeOptions={payeeOptionsWithSearch}
             tagOptions={tagOptions}
             payeeFieldLabel={payeeFieldLabel}
             flow={flow}
             onRemarksChange={(remarks) => patch({ remarks })}
             onPaymentModeChange={(paymentModeId) => patch({ paymentModeId })}
-            onPayeeChange={(payeeId) => patch({ payeeId })}
+            onPayeeChange={(payeeId) => {
+              smsPayeeMatch.onUserPickedPayee();
+              patch({ payeeId });
+            }}
+            payeeMatchHits={smsPayeeMatch.visibleHits}
+            onPayeeMatchPick={smsPayeeMatch.onPickHit}
             onTagsChange={(tagIds) => patch({ tagIds })}
             onManagePaymentModes={() =>
               openManage(MANAGE_PATH.paymentModes, masterScopes.payment_mode)

@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PROTOTYPE — Reward point conversion</title>
+  <!--
+    THROWAWAY — do not ship. Chrome lock for the Reward point conversion feature.
+    Screens: Cashback rates doorway · Reward conversion list · value sheet ·
+    apply warning · New transaction hint · ledger pills · detail ·
+    Cashback report pairs · Cashback rates matrix.
+    Tokens mirrored from ui/theme/tokens.ts (Masters green, warning CB pills).
+    Source of truth: .scratch/reward-conversion/spec.md
+  -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #000814;
+      --elev: #041028;
+      --surface: #0a1f3d;
+      --surface-alt: #081b36;
+      --stroke: rgba(255,255,255,0.07);
+      --stroke-strong: rgba(255,255,255,0.12);
+      --field: rgba(255,255,255,0.26);
+      --text: #f0f4fa;
+      --soft: #c5d0e0;
+      --muted: #7f8ba4;
+      --secondary: #6d82a0;
+      --primary: #1d4ed8;
+      --primary-ink: #6bb6ff;
+      --primary-soft: rgba(107,182,255,0.18);
+      --primary-border: rgba(107,182,255,0.45);
+      --pos: #3dde7a;
+      --pos-soft: rgba(61,222,122,0.12);
+      --neg: #ff7a8a;
+      --intel: #c084fc;
+      --masters: #00cc4b;
+      --masters-soft: rgba(0,204,75,0.16);
+      --masters-border: rgba(0,204,75,0.32);
+      --warn-label: #c9ad55;
+      --warn-bg: rgba(160,120,30,0.22);
+      --warn-border: rgba(200,160,50,0.36);
+      --scrim: rgba(0,8,20,0.72);
+      --font: "Manrope", system-ui, sans-serif;
+      --phone-w: 360px;
+      --radius-card: 18px;
+      --radius-md: 14px;
+      --radius-sm: 12px;
+      --radius-pill: 9999px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font);
+      background: linear-gradient(180deg, #041028 0%, #000814 28%, #00050d 100%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 18px 14px 40px;
+      -webkit-font-smoothing: antialiased;
+    }
+    .page { max-width: 1120px; margin: 0 auto; }
+    .stage { display: flex; flex-wrap: wrap; gap: 22px; align-items: flex-start; }
+    .aside { flex: 1; min-width: 300px; max-width: 480px; }
+    h1 { font-size: 24px; font-weight: 800; letter-spacing: -0.03em; }
+    .lede { color: var(--muted); font-size: 13.5px; line-height: 1.55; margin: 8px 0 12px; }
+    .badge {
+      display: inline-block; margin-bottom: 12px; padding: 4px 10px;
+      border-radius: 999px; font-size: 10px; font-weight: 800; letter-spacing: 0.06em;
+      text-transform: uppercase; background: rgba(255,51,170,0.12);
+      border: 1px solid rgba(255,51,170,0.28); color: #ffb3dd;
+    }
+    .lock, .howto {
+      border: 1px solid var(--stroke-strong); background: rgba(10,31,61,0.75);
+      border-radius: 16px; padding: 12px 14px; margin-bottom: 12px;
+      font-size: 12.5px; line-height: 1.6; color: var(--soft);
+    }
+    .lock b, .howto b { color: var(--text); }
+    .howto ol { margin: 8px 0 0 18px; }
+    .howto li { margin-top: 4px; }
+    .btnrow { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+    .sbtn {
+      border: 1.5px solid var(--field); background: var(--surface); color: var(--soft);
+      border-radius: var(--radius-pill); padding: 6px 11px; font: 700 12px var(--font); cursor: pointer;
+    }
+    .sbtn.on { background: var(--masters-soft); border-color: var(--masters-border); color: #fff; }
+    .gtoggle {
+      display: block; width: 100%; margin: 0 0 12px; text-align: left;
+      border: 1.5px solid var(--field); background: var(--surface); color: var(--soft);
+      border-radius: var(--radius-sm); padding: 10px 12px; font: 700 12.5px var(--font); cursor: pointer;
+    }
+    .gtoggle b { color: var(--masters); }
+    .state {
+      padding: 10px 12px; border-radius: 12px; background: #00050d;
+      border: 1px solid var(--stroke); font: 600 11px/1.5 ui-monospace, "Cascadia Code", monospace;
+      color: var(--muted); white-space: pre-wrap;
+    }
+    .state b { color: var(--text); }
+
+    /* ── phone ─────────────────────────────────────────── */
+    .phone {
+      width: var(--phone-w); height: 800px; background: var(--bg);
+      border: 1px solid var(--stroke-strong); border-radius: 32px; overflow: hidden;
+      box-shadow: 0 24px 70px rgba(0,0,0,0.5); display: flex; flex-direction: column;
+      position: relative; flex-shrink: 0;
+    }
+    .status {
+      height: 26px; display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 18px 0; font-size: 11px; color: var(--muted); font-weight: 600;
+      background: linear-gradient(180deg, var(--elev), transparent);
+    }
+    .stack-h { padding: 6px 10px 8px; display: flex; align-items: center; gap: 8px; }
+    .back {
+      width: 40px; height: 40px; border-radius: 999px; border: 0; background: transparent;
+      color: var(--text); display: grid; place-items: center; cursor: pointer; font-size: 22px;
+    }
+    .stack-h .title {
+      flex: 1; font-size: 17px; font-weight: 800; letter-spacing: -0.03em;
+      min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .stack-h .title.masters { color: var(--masters); }
+    .rings { display: flex; gap: 8px; flex-shrink: 0; }
+    .ring {
+      width: 40px; height: 40px; border-radius: 999px; border: 1.5px solid var(--field);
+      background: var(--surface); color: var(--text); display: grid; place-items: center;
+      cursor: pointer; padding: 0;
+    }
+    .ring svg { width: 20px; height: 20px; }
+    .body { flex: 1; overflow-y: auto; padding: 0 12px 20px; scrollbar-width: thin; scrollbar-color: var(--stroke-strong) transparent; }
+    .nav {
+      border-top: 1px solid var(--stroke); background: var(--elev);
+      display: flex; align-items: center; gap: 8px; padding: 8px 10px 12px;
+    }
+    .nav button {
+      width: 36px; height: 36px; border-radius: 999px; border: 1.5px solid var(--field);
+      background: var(--surface); color: var(--text); font-size: 16px; cursor: pointer;
+    }
+    .nav .nav-label {
+      flex: 1; text-align: center; font-size: 11px; font-weight: 700; color: var(--muted);
+      letter-spacing: 0.02em;
+    }
+
+    /* ── shared pieces ─────────────────────────────────── */
+    .sec-hint { font-size: 11.5px; color: var(--muted); line-height: 1.5; margin: 4px 2px 10px; }
+    .sec-hint b { color: var(--soft); }
+    .hint { font-size: 11.5px; color: var(--muted); line-height: 1.5; margin: 8px 2px 0; }
+    .hint b { color: var(--soft); }
+    .list-card {
+      border: 1.5px solid var(--stroke-strong); border-radius: var(--radius-md);
+      background: var(--surface); overflow: hidden;
+    }
+    .lrow {
+      display: flex; align-items: center; gap: 10px; padding: 13px 12px;
+      border-bottom: 1px solid var(--stroke);
+    }
+    .lrow:last-child { border-bottom: 0; }
+    .lrow.tap { cursor: pointer; }
+    .lrow.tap:active { background: var(--surface-alt); }
+    .lname { flex: 1; min-width: 0; font-size: 14px; font-weight: 700; }
+    .lval { font-size: 12.5px; font-weight: 700; color: var(--masters); flex-shrink: 0; }
+    .lval.muted { color: var(--muted); font-weight: 600; }
+    .lval.accent { color: var(--primary-ink); }
+    .chev { color: var(--muted); font-size: 16px; flex-shrink: 0; }
+    .acct-ico {
+      width: 30px; height: 30px; border-radius: 999px; background: var(--surface-alt);
+      border: 1px solid var(--stroke-strong); display: grid; place-items: center;
+      font-size: 14px; flex-shrink: 0;
+    }
+    .pct-ico {
+      width: 30px; height: 30px; border-radius: 999px; background: var(--masters-soft);
+      border: 1px solid var(--masters-border); display: grid; place-items: center;
+      font-size: 13px; font-weight: 800; color: var(--masters); flex-shrink: 0;
+    }
+    .grp-h {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 12px 4px 6px; font-size: 10.5px; font-weight: 800; letter-spacing: 0.06em;
+      text-transform: uppercase; color: var(--muted);
+    }
+    .dashed {
+      margin-top: 10px; border: 1.5px dashed var(--field); border-radius: var(--radius-md);
+      padding: 12px; text-align: center; font-size: 12.5px; font-weight: 700; color: var(--muted);
+    }
+    .manage-toolbar { display: flex; gap: 8px; margin: 2px 0 10px; }
+    .mtool {
+      border: 1.5px solid var(--field); background: var(--surface); color: var(--soft);
+      border-radius: var(--radius-pill); padding: 7px 12px; font: 700 12px var(--font);
+    }
+    .mtool.plus { margin-left: auto; font-size: 15px; padding: 5px 14px; }
+    .toast-note {
+      margin: 0 0 10px; padding: 10px 12px; border-radius: 12px;
+      border: 1px solid var(--masters-border); background: var(--masters-soft);
+      color: #b8f5cf; font-size: 12px; font-weight: 600; line-height: 1.5;
+    }
+
+    /* ── form bits ─────────────────────────────────────── */
+    .chips { display: flex; gap: 6px; margin: 6px 0 12px; }
+    .chip {
+      flex: 1; text-align: center; padding: 7px 0; border-radius: var(--radius-pill);
+      border: 1.5px solid var(--field); background: var(--surface); color: var(--muted);
+      font-size: 12px; font-weight: 700;
+    }
+    .chip.on { border-color: var(--primary-border); background: var(--primary-soft); color: #fff; }
+    .well {
+      display: flex; align-items: baseline; justify-content: center; gap: 6px;
+      padding: 18px 12px; border-radius: var(--radius-card); border: 1.5px solid var(--stroke-strong);
+      background: var(--surface); margin-bottom: 6px;
+    }
+    .well-cur { font-size: 20px; font-weight: 700; color: var(--muted); }
+    .well-amt { font-size: 32px; font-weight: 800; letter-spacing: -0.02em; }
+    .cap-pos { text-align: center; color: var(--pos); font-size: 12.5px; font-weight: 700; margin-bottom: 14px; }
+    .fld { margin-bottom: 12px; }
+    .fld-lab {
+      display: block; font-size: 10.5px; font-weight: 800; color: var(--muted);
+      letter-spacing: 0.05em; text-transform: uppercase; margin: 0 2px 5px;
+    }
+    .fld-box {
+      display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 12px;
+      border-radius: var(--radius-sm); border: 1.5px solid var(--field);
+      background: rgba(0,8,20,0.45); font-size: 14px; font-weight: 600;
+    }
+    .fld-box .grow { flex: 1; min-width: 0; }
+    .fld-box .chev { margin-left: auto; }
+    .fld-box .accent { color: var(--pos); font-weight: 800; flex-shrink: 0; }
+    .dot { width: 8px; height: 8px; border-radius: 2px; background: var(--masters); flex-shrink: 0; }
+    .lbl-row { display: flex; align-items: center; justify-content: space-between; margin: 0 2px 5px; }
+    .lbl-row .fld-lab { margin: 0; }
+    .lbl-row .gear { color: var(--muted); font-size: 14px; }
+
+    /* Transaction form hero — Amount · Date|Time · Account (real form chrome). */
+    .hero-card {
+      border: 1.5px solid var(--stroke-strong); border-radius: var(--radius-card);
+      background: var(--surface); overflow: hidden; margin-bottom: 12px;
+    }
+    .hero-card > :last-child { border-bottom: 0; }
+    .hero-row {
+      display: flex; align-items: center; gap: 8px; padding: 12px;
+      border-bottom: 1px solid var(--stroke);
+    }
+    .hero-row.amount { background: var(--surface-alt); }
+    .hero-lab {
+      font-size: 10px; font-weight: 800; letter-spacing: 0.05em; color: var(--muted);
+      text-transform: uppercase;
+    }
+    .hero-amt { font-size: 22px; font-weight: 800; margin-left: auto; color: var(--neg); }
+    .hero-split { display: flex; border-bottom: 1px solid var(--stroke); }
+    .hero-cell {
+      flex: 1; min-width: 0; padding: 10px 12px;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .hero-cell + .hero-cell { border-left: 1px solid var(--stroke); }
+    .hero-cell.full {
+      flex-direction: row; align-items: center; gap: 8px; padding: 12px;
+    }
+    .hero-val {
+      font-size: 12.5px; font-weight: 600; color: var(--soft);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .hero-cell.full .hero-val { flex: 1; min-width: 0; }
+    .calc, .gear { color: var(--muted); font-size: 14px; }
+
+    /* ── ledger cards ──────────────────────────────────── */
+    .day-h { display: flex; align-items: center; padding: 10px 2px 8px; }
+    .day-pill {
+      flex-shrink: 1; background: var(--primary-soft); border-radius: 999px;
+      padding: 4px 10px; font-size: 11px; font-weight: 700; color: var(--primary-ink);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .day-rule { flex: 1; height: 1px; background: var(--stroke-strong); margin: 0 8px; }
+    .day-net { flex-shrink: 0; font-size: 12px; font-weight: 700; color: var(--neg); }
+    .txn {
+      display: flex; align-items: center; gap: 10px; padding: 12px;
+      border-bottom: 1px solid var(--stroke);
+    }
+    .txn:last-child { border-bottom: 0; }
+    .txn-main { flex: 1; min-width: 0; }
+    .txn-title { font-size: 13.5px; font-weight: 700; }
+    .txn .acct-ico { width: 34px; height: 34px; font-size: 15px; }
+    .txn-amt { text-align: right; flex-shrink: 0; }
+    .txn-amt .amt { font-size: 14px; font-weight: 700; }
+    .txn-amt .amt.neg { color: var(--neg); }
+    .txn-amt .cb { font-size: 11px; font-weight: 700; color: var(--pos); margin-top: 2px; }
+    .pills { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+    .pill {
+      border: 1px solid var(--stroke-strong); border-radius: 999px;
+      padding: 2px 7px; font-size: 10px; font-weight: 600; color: var(--soft);
+      background: var(--surface-alt);
+    }
+    .pill.cb {
+      background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn-label);
+      font-weight: 700;
+    }
+
+    /* ── detail ────────────────────────────────────────── */
+    .hero { text-align: center; padding: 18px 0 16px; }
+    .hero-amt { font-size: 34px; font-weight: 800; color: var(--neg); letter-spacing: -0.02em; }
+    .hero-sub { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+    .kv {
+      display: flex; justify-content: space-between; gap: 12px; padding: 12px;
+      border-bottom: 1px solid var(--stroke); font-size: 13.5px;
+    }
+    .kv:last-child { border-bottom: 0; }
+    .kv .k { color: var(--muted); }
+    .kv .v { font-weight: 700; text-align: right; }
+    .kv .v.pos { color: var(--pos); }
+
+    /* ── reports ───────────────────────────────────────── */
+    .total-card {
+      border: 1.5px solid var(--stroke-strong); border-radius: var(--radius-md);
+      background: var(--surface); padding: 14px; margin: 6px 0 12px;
+    }
+    .total-lab { font-size: 10.5px; font-weight: 800; letter-spacing: 0.05em; color: var(--muted); text-transform: uppercase; }
+    .total-amt { font-size: 28px; font-weight: 800; color: var(--pos); letter-spacing: -0.02em; margin-top: 2px; }
+    .total-pill {
+      display: inline-block; margin-top: 8px; padding: 4px 9px; border-radius: 999px;
+      border: 1px solid rgba(192,132,252,0.32); background: rgba(192,132,252,0.16);
+      color: var(--intel); font-size: 11px; font-weight: 700;
+    }
+    .panel {
+      border: 1.5px solid var(--stroke-strong); border-radius: var(--radius-md);
+      background: var(--surface); overflow: hidden;
+    }
+    .panel-h {
+      padding: 12px 12px 8px; font-size: 11px; font-weight: 700; color: var(--muted);
+    }
+    .rate-row {
+      display: flex; align-items: center; gap: 10px; padding: 11px 12px;
+      border-top: 1px solid var(--stroke);
+    }
+    .rate-row.sel { background: var(--primary-soft); }
+    .pos-num { width: 16px; font-size: 12px; font-weight: 800; color: var(--muted); flex-shrink: 0; }
+    .rate-main { flex: 1; min-width: 0; }
+    .rate-name { font-size: 14.5px; font-weight: 800; color: var(--pos); }
+    .rate-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .rate-sub b { color: var(--soft); }
+    .rate-right { text-align: right; flex-shrink: 0; }
+    .rate-amt { font-size: 14px; font-weight: 800; color: var(--pos); }
+    .rate-amt.zero { color: var(--muted); }
+    .rate-cnt { font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+
+    .toolbar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 10px; background: var(--elev); border: 1.5px solid var(--stroke-strong);
+      border-bottom: 0; border-radius: var(--radius-md) var(--radius-md) 0 0;
+    }
+    .tool-meta { font-size: 11px; font-weight: 600; color: var(--muted); }
+    .tool-act { font-size: 11px; font-weight: 800; color: var(--primary-ink); }
+    table.mx {
+      width: 100%; table-layout: fixed; border-collapse: collapse;
+      border: 1.5px solid var(--stroke-strong); border-radius: 0 0 var(--radius-md) var(--radius-md);
+      overflow: hidden; background: var(--surface);
+    }
+    table.mx th {
+      font-size: 9.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em;
+      color: var(--muted); background: var(--elev); padding: 8px 6px; text-align: center;
+      border-bottom: 1px solid var(--stroke-strong);
+    }
+    table.mx th.lab { text-align: left; width: 104px; }
+    table.mx td {
+      border-top: 1px solid var(--stroke); border-left: 1px solid var(--stroke);
+      padding: 10px 6px; text-align: center; vertical-align: middle;
+    }
+    table.mx td.lab {
+      border-left: 0; text-align: left; font-size: 12px; font-weight: 700;
+      background: var(--surface-alt);
+    }
+    table.mx td.lab small { display: block; font-size: 9.5px; font-weight: 600; color: var(--muted); margin-top: 2px; }
+    .entries { display: flex; flex-direction: column; align-items: center; gap: 7px; }
+    .entry { display: flex; flex-direction: column; align-items: center; gap: 1px; }
+    .e-pct { font-size: 14px; font-weight: 800; color: var(--pos); }
+    .e-sub { font-size: 9.5px; font-weight: 600; color: var(--soft); }
+    .e-cnt { font-size: 9.5px; color: var(--muted); }
+    .dash { color: var(--muted); font-size: 13px; font-weight: 700; }
+
+    /* ── overlays ──────────────────────────────────────── */
+    .dim { opacity: 0.45; }
+    .backdrop {
+      position: absolute; inset: 0; background: var(--scrim); z-index: 20;
+      display: flex; align-items: flex-end; justify-content: center; padding: 12px;
+    }
+    .backdrop.center { align-items: center; }
+    .fsheet {
+      width: 100%; max-height: 90%; background: var(--surface);
+      border-radius: 18px; border: 1.5px solid var(--stroke-strong);
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .fsheet h2 { font-size: 17px; font-weight: 800; padding: 16px 16px 4px; }
+    .sheet-sub { font-size: 11.5px; color: var(--muted); padding: 0 16px 10px; line-height: 1.5; }
+    .fsheet-body { overflow-y: auto; padding: 4px 16px 12px; }
+    .inp {
+      width: 100%; height: 52px; border-radius: var(--radius-sm);
+      border: 1.5px solid var(--field); background: rgba(0,8,20,0.45);
+      color: var(--text); font: 800 20px var(--font); padding: 0 14px; outline: none;
+    }
+    .live-line { margin-top: 10px; font-size: 12px; color: var(--soft); }
+    .live-line b { color: var(--pos); }
+    .was { color: var(--muted); font-weight: 600; }
+    .btn.apply {
+      width: 100%; margin-top: 14px; min-height: 46px; border-radius: var(--radius-sm);
+      border: 1.5px solid var(--masters-border); background: var(--masters-soft);
+      color: #b8f5cf; font: 700 13px var(--font); cursor: pointer; padding: 10px;
+    }
+    .foot {
+      display: flex; gap: 8px; padding: 10px 16px 14px;
+      border-top: 1px solid var(--stroke); background: var(--elev);
+    }
+    .btn {
+      flex: 1; min-height: 46px; border-radius: var(--radius-sm); border: 1.5px solid var(--field);
+      background: var(--surface); color: var(--soft); font: 700 14px var(--font); cursor: pointer;
+    }
+    .btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .dialog {
+      width: 100%; background: var(--surface); border-radius: 18px;
+      border: 1.5px solid var(--masters-border); padding: 16px;
+    }
+    .dialog h3 { font-size: 19px; font-weight: 800; letter-spacing: -0.02em; }
+    .dialog .msg { margin-top: 8px; font-size: 13.5px; line-height: 1.6; color: var(--soft); }
+    .dialog .msg b { color: var(--text); }
+    .dialog .foot { border-top: 0; background: transparent; padding: 14px 0 0; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="stage">
+      <div class="aside">
+        <h1>Reward point conversion</h1>
+        <p class="lede">
+          One point value per account (<b>1 pt = ₹X</b>, default ₹1.00). Cashback ₹ = amount × % × value.
+          Transactions copy the value at save; changing a card never rewrites history unless you press
+          <b>Apply to existing cashback</b> and confirm the count warning.
+        </p>
+        <span class="badge">Prototype · do not ship</span>
+        <div class="lock">
+          <b>Locked:</b> ⇄ ring on Cashback rates opens Reward conversion · one value per account ·
+          default ₹1.00 · copy-on-save for new transactions (manual / SMS / Excel / recurring / copy) ·
+          recurring templates untouched · pill <b>5%*0.25 CB</b> · report rows split per cashback + value pair, sorted % then effective ·
+          no star marker · no points wallet.
+        </div>
+        <div class="howto">
+          <b>Try this:</b>
+          <ol>
+            <li>Open <b>Cashback rates</b> and tap the new ⇄ ring.</li>
+            <li>On <b>Reward conversion</b>, tap <b>HDFC Millennia</b>, change the value, tap <b>Apply to existing cashback (12)</b>.</li>
+            <li>Confirm the warning — the list then shows the update note.</li>
+            <li>Flip through <b>New transaction</b>, <b>Ledger</b> and the two reports to check the maths and copy.</li>
+          </ol>
+        </div>
+        <div class="btnrow" id="screenBtns"></div>
+        <button class="gtoggle" id="groupToggle" onclick="toggleGroup()">Group accounts by type: <b>On</b></button>
+        <div class="state" id="statePanel"></div>
+      </div>
+
+      <div class="phone">
+        <div class="status"><span>9:41</span><span>WM$G</span><span>▮▮▮</span></div>
+        <div class="stack-h" id="header"></div>
+        <div class="body" id="body"></div>
+        <div class="nav" id="nav"></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  // ── data ─────────────────────────────────────────────────────────────
+  const ACCOUNTS = [
+    { id: "sbi",   name: "SBI Savings",    type: "Bank",        icon: "🏦", value: 1.00 },
+    { id: "hdfc",  name: "HDFC Millennia", type: "Credit card", icon: "💳", value: 0.25 },
+    { id: "amex",  name: "Amex Platinum",  type: "Credit card", icon: "💳", value: 0.50 },
+    { id: "icici", name: "ICICI Amazon",   type: "Credit card", icon: "💳", value: 1.00 },
+  ];
+  /** Current 1-pt value per account (₹). */
+  const VALUES = { sbi: 1.00, hdfc: 0.25, amex: 0.50, icici: 1.00 };
+  /** Saved cashback transactions per account (Apply button count). */
+  const AFFECTED_BY = { sbi: 0, hdfc: 12, amex: 4, icici: 0 };
+  /** Demo drafts as typed in the sheet (HDFC starts changed to 0.50). */
+  const DRAFTS = { sbi: 1.00, hdfc: 0.50, amex: 0.50, icici: 1.00 };
+  const DEMO_RATE = 5; // % used for the effective preview line
+
+  const ORDER = ["rates", "conversion", "edit", "apply", "txn", "ledger", "detail", "report-earn", "report-rates"];
+  const LABELS = {
+    "rates": "Cashback rates",
+    "conversion": "Reward conversion",
+    "edit": "Reward conversion · edit",
+    "apply": "Reward conversion · apply",
+    "txn": "New transaction",
+    "ledger": "HDFC Millennia",
+    "detail": "Transaction",
+    "report-earn": "Cashback",
+    "report-rates": "Cashback rates",
+  };
+
+  const S = {
+    screen: "conversion",
+    grouped: true,
+    active: "hdfc",
+    draft: 0.50,
+    applied: null, // { id, count } after a confirmed apply
+  };
+
+  // ── helpers ──────────────────────────────────────────────────────────
+  function money(v) { return "₹" + v.toFixed(2); }
+  function ptLabel(v) { return "1 pt = " + money(v); }
+  function effective(pct, v) { return (pct * v).toFixed(2); }
+  function val(id) { return VALUES[id]; }
+  function accountName(id) { return ACCOUNTS.find(a => a.id === id).name; }
+
+  function ringIcon(kind) {
+    if (kind === "swap") {
+      return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h13l-3.5-3.5"/><path d="M20 16H7l3.5 3.5"/></svg>';
+    }
+    if (kind === "shield") {
+      return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l7 3v5.5c0 4.2-2.9 7.3-7 9.5-4.1-2.2-7-5.3-7-9.5V6z"/></svg>';
+    }
+    if (kind === "eye") {
+      return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2.5 12S6 6.5 12 6.5 21.5 12 21.5 12 18 17.5 12 17.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.6"/></svg>';
+    }
+    if (kind === "edit") {
+      return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>';
+    }
+    // hide (eye off)
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 4l18 16"/><path d="M9.5 9.8A2.6 2.6 0 0 0 12 14.6c.7 0 1.3-.3 1.8-.7"/><path d="M6.6 7.3C4.1 8.8 2.5 12 2.5 12s3.5 5.5 9.5 5.5c1.3 0 2.5-.3 3.5-.7"/><path d="M10.2 6.7c.6-.1 1.2-.2 1.8-.2 6 0 9.5 5.5 9.5 5.5s-.9 1.4-2.5 2.7"/></svg>';
+  }
+
+  // ── header ───────────────────────────────────────────────────────────
+  function headerHtml() {
+    const cfg = {
+      "rates": { back: true, title: "Cashback rates", masters: true, rings: [{ i: "swap", go: "conversion", label: "Reward conversion" }, { i: "shield", label: "Cap rules" }] },
+      "conversion": { back: true, title: "Reward conversion", masters: true, rings: [] },
+      "edit": { back: false, title: "Reward conversion", masters: true, rings: [] },
+      "apply": { back: false, title: "Reward conversion", masters: true, rings: [] },
+      "txn": { back: true, title: "New transaction", rings: [] },
+      "ledger": { back: true, title: "HDFC Millennia", rings: [{ i: "eye", label: "Show balance" }] },
+      "detail": { back: true, title: "Transaction", rings: [{ i: "edit", label: "Edit" }] },
+      "report-earn": { back: true, title: "Cashback", rings: [{ i: "hide", label: "Hide archived accounts" }] },
+      "report-rates": { back: true, title: "Cashback rates", rings: [{ i: "hide", label: "Hide archived accounts" }] },
+    }[S.screen];
+    const rings = (cfg.rings || []).map(r =>
+      '<button class="ring" aria-label="' + (r.label || "") + '" ' +
+      (r.go ? 'onclick="go(\'' + r.go + '\')"' : '') + '>' + ringIcon(r.i) + '</button>'
+    ).join('');
+    return (
+      '<button class="back" aria-label="Back">‹</button>' +
+      '<div class="title' + (cfg.masters ? ' masters' : '') + '">' + cfg.title + '</div>' +
+      '<div class="rings">' + rings + '</div>'
+    );
+  }
+
+  // ── screens ──────────────────────────────────────────────────────────
+  function ratesHtml() {
+    const rows = [1, 2, 5].map(p =>
+      '<div class="lrow"><span class="lname">' + p + '%</span><span class="chev">⋮⋮</span></div>'
+    ).join('');
+    return (
+      '<p class="sec-hint">Header rings: <b>⇄</b> opens <b>Reward conversion</b> (new) · <b>🛡</b> stays cap rules.</p>' +
+      '<div class="manage-toolbar"><span class="mtool">A→Z</span><span class="mtool">Z→A</span><span class="mtool">🔍</span><span class="mtool plus">+</span></div>' +
+      '<div class="list-card">' + rows + '</div>' +
+      '<p class="hint">The cashback % quick-picks are unchanged — reward conversion only defines what one point is worth per account.</p>'
+    );
+  }
+
+  function convRow(a) {
+    const v = val(a.id);
+    const cls = v === 1 ? "lval muted" : "lval";
+    return (
+      '<div class="lrow tap" onclick="openEdit(\'' + a.id + '\')">' +
+        '<span class="acct-ico">' + a.icon + '</span>' +
+        '<span class="lname">' + a.name + '</span>' +
+        '<span class="' + cls + '">' + ptLabel(v) + '</span>' +
+        '<span class="chev">›</span>' +
+      '</div>'
+    );
+  }
+
+  function conversionHtml() {
+    let list = "";
+    if (S.grouped) {
+      const types = ["Bank", "Credit card"];
+      list = types.map(t => {
+        const group = ACCOUNTS.filter(a => a.type === t);
+        if (group.length === 0) return "";
+        return (
+          '<div class="grp-h"><span>' + t + '</span><span>' + group.length + '</span></div>' +
+          '<div class="list-card">' + group.map(convRow).join('') + '</div>'
+        );
+      }).join("");
+    } else {
+      list = '<div class="list-card">' + ACCOUNTS.map(convRow).join('') + '</div>';
+    }
+    const note = S.applied
+      ? '<div class="toast-note">Updated ' + S.applied.count + ' transactions on ' + accountName(S.applied.id) + ' to 1 pt = ' + money(VALUES[S.applied.id]) + '. New cashback uses this value.</div>'
+      : "";
+    return (
+      note +
+      '<p class="sec-hint">One value per account · default ' + money(1) + '. All live accounts (Global cashback master).</p>' +
+      list +
+      '<p class="hint">Changing a value affects <b>new</b> cashback only. Open a card and use <b>Apply to existing cashback</b> to restamp saved transactions — the warning shows the count first.</p>'
+    );
+  }
+
+  function sheetHtml() {
+    const id = S.active;
+    const cur = VALUES[id];
+    const count = AFFECTED_BY[id];
+    const eff = effective(DEMO_RATE, S.draft);
+    const was = Math.abs(S.draft - cur) > 0.0001
+      ? ' <span class="was">· was ' + money(cur) + '</span>' : '';
+    const sub = count > 0
+      ? count + ' transactions on this card have a cashback %.'
+      : 'No saved transactions use a cashback % on this card yet.';
+    const apply = count > 0
+      ? '<button class="btn apply" onclick="openApply()">Apply to existing cashback (' + count + ')</button>'
+      : '';
+    return (
+      '<div class="backdrop">' +
+        '<div class="fsheet">' +
+          '<h2>' + accountName(id) + '</h2>' +
+          '<div class="sheet-sub">' + sub + '</div>' +
+          '<div class="fsheet-body">' +
+            '<label class="fld-lab">1 point = ₹</label>' +
+            '<input id="pv" class="inp" inputmode="decimal" value="' + S.draft.toFixed(2) + '" />' +
+            '<p class="hint">Blank = ' + money(1) + ' · max 2 decimals.</p>' +
+            '<p class="live-line">At ' + DEMO_RATE + '% cashback → <b>' + eff + '% effective</b>' + was + '</p>' +
+            apply +
+          '</div>' +
+          '<div class="foot">' +
+            '<button class="btn" onclick="go(\'conversion\')">Cancel</button>' +
+            '<button class="btn primary" onclick="saveValue()">Save</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  function dialogHtml() {
+    const count = AFFECTED_BY[S.active];
+    return (
+      '<div class="backdrop center">' +
+        '<div class="dialog">' +
+          '<h3>Update existing cashback?</h3>' +
+          '<p class="msg"><b>' + count + ' transactions</b> on ' + accountName(S.active) + ' will be updated to <b>1 pt = ' + money(S.draft) + '</b>. Cashback amounts on those transactions will change. Recurring templates are not touched — they use the value at posting time.</p>' +
+          '<div class="foot">' +
+            '<button class="btn" onclick="go(\'edit\')">Keep editing</button>' +
+            '<button class="btn primary" onclick="confirmApply()">Update ' + count + '</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  function txnHtml() {
+    const hv = VALUES.hdfc;
+    const cb = money(2000 * 0.05 * hv);
+    // Field value = rate × point value (no ₹); signed ₹ cashback is the field accent.
+    const rateLine = hv === 1 ? "5%" : "5%*" + hv.toFixed(2);
+    return (
+      '<div class="chips"><span class="chip on">Expense</span><span class="chip">Income</span><span class="chip">Transfer</span></div>' +
+      '<div class="hero-card">' +
+        '<div class="hero-row amount"><span class="hero-lab">Amount *</span><span class="hero-amt">₹2,000.00</span><span class="calc">🧮</span></div>' +
+        '<div class="hero-split">' +
+          '<div class="hero-cell"><span class="hero-lab">Date</span><span class="hero-val">📅 14 Sep 2026</span></div>' +
+          '<div class="hero-cell"><span class="hero-lab">Time</span><span class="hero-val">🕘 9:41 AM</span></div>' +
+        '</div>' +
+        '<div class="hero-cell full"><span class="hero-lab">Account</span><span class="hero-val">💳 HDFC Millennia ›</span><span class="gear">⚙</span></div>' +
+      '</div>' +
+      '<div class="fld"><label class="fld-lab">Category</label><div class="fld-box"><span class="grow">Dining</span><span class="chev">›</span></div></div>' +
+      '<div class="fld"><label class="fld-lab">Subcategory</label><div class="fld-box"><span class="grow">Food</span><span class="chev">›</span></div></div>' +
+      '<div class="fld">' +
+        '<div class="lbl-row"><span class="fld-lab">Cashback %</span><span class="gear">⚙</span></div>' +
+        '<div class="fld-box"><span class="dot"></span><span class="grow">' + rateLine + '</span><span class="accent">+' + cb + '</span><span class="chev">›</span></div>' +
+      '</div>' +
+      '<div class="foot" style="border-top:0;background:transparent;padding:6px 0 0">' +
+        '<button class="btn">Cancel</button><button class="btn primary">Save</button>' +
+      '</div>'
+    );
+  }
+
+  function ledgerHtml() {
+    const row = (icon, title, mode, cbPill, amt, cb) =>
+      '<div class="txn">' +
+        '<span class="acct-ico">' + icon + '</span>' +
+        '<div class="txn-main"><div class="txn-title">' + title + '</div>' +
+          '<div class="pills"><span class="pill">' + mode + '</span><span class="pill cb">' + cbPill + '</span></div></div>' +
+        '<div class="txn-amt"><div class="amt neg">' + amt + '</div><div class="cb">' + cb + '</div></div>' +
+      '</div>';
+    return (
+      '<div class="day-h"><span class="day-pill">14 Sep 2026 · Mon</span><span class="day-rule"></span><span class="day-net">Net -₹1,700.00</span></div>' +
+      '<div class="list-card">' +
+        row("🍽", "Dining : Food", "UPI", "5%*0.25 CB", "₹500.00", "+₹6.25 CB") +
+        row("🛒", "Shopping : Amazon", "Credit card", "5% CB", "₹1,000.00", "+₹50.00 CB") +
+        row("🚕", "Travel : Uber", "UPI", "0% CB", "₹200.00", "+₹0.00 CB") +
+      '</div>' +
+      '<p class="hint">Snapshots: the Swiggy row was saved after the value was set (<b>5%*0.25 CB</b>); the Amazon row is an older snapshot from before the card had a value (<b>5% CB</b>) — it stays until you re-apply.</p>'
+    );
+  }
+
+  function detailHtml() {
+    return (
+      '<div class="chips"><span class="chip on">Expense</span><span class="chip">Income</span><span class="chip">Transfer</span></div>' +
+      '<div class="hero-card">' +
+        '<div class="hero-row amount"><span class="hero-lab">Amount</span><span class="hero-amt">₹500.00</span></div>' +
+        '<div class="hero-split">' +
+          '<div class="hero-cell"><span class="hero-lab">Date</span><span class="hero-val">📅 14 Sep 2026</span></div>' +
+          '<div class="hero-cell"><span class="hero-lab">Time</span><span class="hero-val">🕘 9:41 AM</span></div>' +
+        '</div>' +
+        '<div class="hero-cell full"><span class="hero-lab">Account</span><span class="hero-val">💳 HDFC Millennia</span></div>' +
+      '</div>' +
+      '<div class="fld"><label class="fld-lab">Category · Subcategory</label><div class="fld-box"><span class="grow">Dining : Food</span></div></div>' +
+      '<div class="fld"><label class="fld-lab">Cashback %</label>' +
+        '<div class="fld-box"><span class="dot"></span><span class="grow">5%*0.25</span><span class="accent">+₹6.25</span></div>' +
+      '</div>' +
+      '<p class="hint">Read-only detail (same hero as the form). The Cashback % field prints the snapshot the transaction was saved with — never the card’s current value.</p>'
+    );
+  }
+
+  function reportEarnHtml() {
+    const row = (n, pct, sub, amt, cnt, zero) =>
+      '<div class="rate-row">' +
+        '<span class="pos-num">' + n + '</span>' +
+        '<div class="rate-main"><div class="rate-name">' + pct + '</div>' + (sub ? '<div class="rate-sub">' + sub + '</div>' : '') + '</div>' +
+        '<div class="rate-right"><div class="rate-amt' + (zero ? ' zero' : '') + '">' + amt + '</div><div class="rate-cnt">' + cnt + '</div></div>' +
+      '</div>';
+    return (
+      '<div class="total-card"><div class="total-lab">Total cashback</div><div class="total-amt">₹85.00</div>' +
+        '<span class="total-pill">1 Sep – 14 Sep 2026</span></div>' +
+      '<div class="panel"><div class="panel-h">By rate · 4 rates</div>' +
+        row(1, "5%", "1 pt = ₹0.50 · effective <b>2.50%</b>", "₹40.00", "2 txns") +
+        row(2, "5%", "1 pt = ₹0.25 · effective <b>1.25%</b>", "₹25.00", "3 txns") +
+        row(3, "2%", "", "₹20.00", "4 txns") +
+        row(4, "0%", "", "₹0.00", "1 txn", true) +
+      '</div>' +
+      '<p class="hint">Rows are keyed by cashback + point value, so the two 5% rows never merge. Sorted by cashback %, then effective rate, highest first — 0% and No cashback last. Tap a row to filter.</p>'
+    );
+  }
+
+  function reportRatesHtml() {
+    const cell = (pct, sub, cnt) =>
+      '<div class="entry"><div class="e-pct">' + pct + '</div>' +
+      (sub ? '<div class="e-sub">' + sub + '</div>' : '') +
+      '<div class="e-cnt">×' + cnt + '</div></div>';
+    return (
+      '<div class="toolbar"><span class="tool-meta">2 categories · 2 accounts</span><span class="tool-act">Expand</span></div>' +
+      '<table class="mx">' +
+        '<tr><th class="lab">Category</th><th>HDFC Millennia</th><th>SBI Cashback</th></tr>' +
+        '<tr><td class="lab">Dining<small>4 of 6</small></td><td><div class="entries">' + cell("5%", "₹0.50 → 2.50%", 1) + cell("5%", "₹0.25 → 1.25%", 2) + '</div></td><td>' + cell("2%", "", 3) + '</td></tr>' +
+        '<tr><td class="lab">Groceries<small>2 of 4</small></td><td>' + cell("5%", "₹0.25 → 1.25%", 1) + '</td><td><span class="dash">—</span></td></tr>' +
+      '</table>' +
+      '<p class="hint">Each entry is one cashback + point-value pair, sorted by cashback % then effective rate (highest first). Tap one to see only those transactions.</p>'
+    );
+  }
+
+  function bodyHtml() {
+    switch (S.screen) {
+      case "rates": return ratesHtml();
+      case "conversion": return conversionHtml();
+      case "edit": return '<div class="dim">' + conversionHtml() + '</div>' + sheetHtml();
+      case "apply": return '<div class="dim">' + conversionHtml() + '</div>' + sheetHtml() + dialogHtml();
+      case "txn": return txnHtml();
+      case "ledger": return ledgerHtml();
+      case "detail": return detailHtml();
+      case "report-earn": return reportEarnHtml();
+      case "report-rates": return reportRatesHtml();
+    }
+    return "";
+  }
+
+  // ── nav + aside ──────────────────────────────────────────────────────
+  function navHtml() {
+    const i = ORDER.indexOf(S.screen);
+    return (
+      '<button onclick="step(-1)" aria-label="Previous screen">‹</button>' +
+      '<div class="nav-label">' + (i + 1) + '/' + ORDER.length + ' · ' + LABELS[S.screen] + '</div>' +
+      '<button onclick="step(1)" aria-label="Next screen">›</button>'
+    );
+  }
+
+  function screenButtonsHtml() {
+    return ORDER.map(s =>
+      '<button class="sbtn' + (S.screen === s ? ' on' : '') + '" onclick="go(\'' + s + '\')">' + LABELS[s] + '</button>'
+    ).join('');
+  }
+
+  function stateText() {
+    return [
+      "screen: " + S.screen,
+      "active: " + S.active + " (" + accountName(S.active) + ")",
+      "values: sbi " + money(VALUES.sbi) + " · hdfc " + money(VALUES.hdfc) +
+        " · amex " + money(VALUES.amex) + " · icici " + money(VALUES.icici),
+      "draft: " + money(S.draft) + " · affected: " + AFFECTED_BY[S.active] + " txns",
+      "applied: " + (S.applied ? S.applied.count + " on " + S.applied.id : "—"),
+      "grouped: " + S.grouped,
+    ].join("\n");
+  }
+
+  // ── actions ──────────────────────────────────────────────────────────
+  function render() {
+    document.getElementById("header").innerHTML = headerHtml();
+    document.getElementById("body").innerHTML = bodyHtml();
+    document.getElementById("nav").innerHTML = navHtml();
+    document.getElementById("screenBtns").innerHTML = screenButtonsHtml();
+    document.getElementById("groupToggle").innerHTML = "Group accounts by type: <b>" + (S.grouped ? "On" : "Off") + "</b>";
+    document.getElementById("statePanel").textContent = stateText();
+  }
+
+  function go(screen) {
+    S.screen = screen;
+    const url = new URL(window.location.href);
+    url.searchParams.set("screen", screen);
+    window.history.replaceState(null, "", url.toString());
+    render();
+  }
+
+  function step(dir) {
+    const i = ORDER.indexOf(S.screen);
+    go(ORDER[(i + dir + ORDER.length) % ORDER.length]);
+  }
+
+  function toggleGroup() {
+    S.grouped = !S.grouped;
+    render();
+  }
+
+  function openEdit(id) {
+    S.active = id;
+    S.draft = typeof DRAFTS[id] === "number" ? DRAFTS[id] : VALUES[id];
+    go("edit");
+  }
+
+  function readDraft() {
+    const el = document.getElementById("pv");
+    if (!el) return;
+    const n = parseFloat(el.value.replace(",", "."));
+    if (Number.isFinite(n) && n > 0) S.draft = Math.round(n * 100) / 100;
+  }
+
+  function openApply() {
+    readDraft();
+    go("apply");
+  }
+
+  function saveValue() {
+    readDraft();
+    VALUES[S.active] = S.draft;
+    DRAFTS[S.active] = S.draft;
+    S.applied = null;
+    go("conversion");
+  }
+
+  function confirmApply() {
+    readDraft();
+    VALUES[S.active] = S.draft;
+    DRAFTS[S.active] = S.draft;
+    S.applied = { id: S.active, count: AFFECTED_BY[S.active] };
+    go("conversion");
+  }
+
+  // ── boot ─────────────────────────────────────────────────────────────
+  (function boot() {
+    const u = new URL(window.location.href);
+    const q = u.searchParams.get("screen");
+    if (q && ORDER.includes(q)) S.screen = q;
+    window.addEventListener("keydown", function (e) {
+      const tag = (document.activeElement && document.activeElement.tagName) || "";
+      if (tag === "INPUT" || tag === "TEXTAREA") return;
+      if (e.key === "ArrowRight") step(1);
+      if (e.key === "ArrowLeft") step(-1);
+    });
+    render();
+  })();
+</script>
+</body>
+</html>

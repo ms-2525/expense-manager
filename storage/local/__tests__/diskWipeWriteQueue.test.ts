@@ -111,9 +111,8 @@ describe('wipeAllLocalUserData', () => {
     const deletedTables = sqls
       .map((s) => s.match(/DELETE FROM (\w+)/)?.[1])
       .filter((name): name is string => Boolean(name));
-    expect(deletedTables.filter((t) => t === 'sms_autofill_observations')).toHaveLength(
-      1,
-    );
+    expect(deletedTables.filter((t) => t === 'sms_mappings')).toHaveLength(1);
+    expect(deletedTables.filter((t) => t === 'payee_aliases')).toHaveLength(1);
   });
 });
 

@@ -32,6 +32,7 @@ import { normalizeMasterIcon } from './normalizeMasterIcon';
 import { bumpPaintEpoch } from './paintEpoch';
 import { isUniqueConstraintError } from './sqliteErrors';
 import { deleteBudgetsForCategory } from '@/features/budget/storage/store';
+import { clearSmsMappingCategoryRefs } from '@/features/smsMappings/storage/store';
 
 /** Flag change rebuckets Home + list kind tags (Inv) without rewriting txs. */
 function invalidatePaintsForInvestmentFlagChange(userId: string): void {
@@ -453,6 +454,7 @@ export async function deleteCategory(
   await runDbWrite(async () => {
     await withDbTransaction(db, async () => {
       await deleteBudgetsForCategory(db, userId, id);
+      await clearSmsMappingCategoryRefs(db, userId, id);
       await db.runAsync(
         `UPDATE transactions
          SET category_id = ?, subcategory_id = NULL, updated_at = ?

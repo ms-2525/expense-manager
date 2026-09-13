@@ -23,17 +23,21 @@ const { RELEASE_APPLICATION_ID } = require('../../../plugins/androidDevVariantId
 describe('smsLiveNativeSources', () => {
   const pkg = RELEASE_APPLICATION_ID;
 
-  it('receiver listens for SMS_RECEIVED and starts the task service when the UI is not visible', () => {
+  it('receiver listens for SMS_RECEIVED and starts the task service when JS is not alive', () => {
     const src = smsLiveReceiverSource(pkg);
     expect(src).toContain(`package ${pkg}.sms`);
     expect(src).toContain('class SmsLiveReceiver');
     expect(src).toContain('SMS_RECEIVED_ACTION');
     expect(src).toContain('SmsLiveTaskService');
-    expect(src).toContain('isUiInteractive');
-    expect(src).toContain('taskInfo.isVisible');
+    expect(src).toContain('isJsListenerAlive');
+    expect(src).toContain('sms_js_liveness');
+    expect(src).toContain('4000L');
     expect(src).toContain('startForegroundService');
     expect(src).toContain('acquireWakeLockNow');
+    expect(src).not.toContain('isUiInteractive');
     expect(src).not.toContain('isAppOnForeground');
+    expect(src).not.toContain('taskInfo.isVisible');
+    expect(src).not.toContain('IMPORTANCE_FOREGROUND');
   });
 
   it('task service registers headless name SmsLiveTask with null-safe address payload', () => {

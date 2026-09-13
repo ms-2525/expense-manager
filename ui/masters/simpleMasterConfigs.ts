@@ -37,6 +37,7 @@ import {
   type PaymentMode,
   type Tag,
 } from '@/storage/local';
+import { enhancePayeesManageConfig } from '@/features/smsPayeeAliases/ui/enhancePayeesManageConfig';
 import { CASHBACK_RATES_EMPTY_ICON } from '@/ui/analysis/cashbackPageIcons';
 
 import type { SimpleMasterManageConfig } from './SimpleMasterManageScreen';
@@ -96,7 +97,7 @@ export function createPayeesManageConfig(
   accountId?: string | null,
 ): SimpleMasterManageConfig<Payee> {
   const opts = listOpts(accountId);
-  return {
+  const config: SimpleMasterManageConfig<Payee> = {
     entityLabel: 'payee',
     loadErrorFallback: 'Could not load payees.',
     addAccessibilityLabel: 'Add payee',
@@ -129,6 +130,9 @@ export function createPayeesManageConfig(
     remove: deletePayee,
     countImpact: countTransactionsUsingPayee,
   };
+  return enhancePayeesManageConfig(config, (db, userId) =>
+    listPayees(db, userId, opts),
+  );
 }
 
 export function createPaymentModesManageConfig(

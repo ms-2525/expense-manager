@@ -15,6 +15,7 @@ export const BACKUP_TABLE_KEYS = [
   'payment_modes',
   'tags',
   'payees',
+  'payee_aliases',
   'cashback_rates',
   'cashback_cap_rules',
   'cashback_cap_rule_rates',
@@ -30,8 +31,7 @@ export const BACKUP_TABLE_KEYS = [
   'sms_account_keywords',
   'sms_sync_state',
   'sms_fingerprint_state',
-  'sms_autofill_settings',
-  'sms_autofill_observations',
+  'sms_mappings',
   'budgets',
   'bill_trackers',
   'bill_tracker_cycles',
@@ -72,6 +72,10 @@ export type FullBackupCounts = {
   billTrackers: number;
   accountNotes: number;
   smsFingerprints: number;
+  /** Live SMS mapping rules (features/smsMappings). */
+  smsMappings: number;
+  /** Payee SMS aliases (features/smsPayeeAliases). */
+  payeeAliases: number;
 };
 
 export type BackupTableRows = Partial<

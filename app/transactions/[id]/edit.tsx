@@ -11,7 +11,6 @@ import {
   detachSmsFromTransaction,
   fingerprintForSmsTransaction,
 } from '@/application/sms';
-import { tryRecordSmsAutofillFromSave } from '@/features/smsAutofill';
 import {
   commitAttachmentDraft,
   deleteTransaction,
@@ -190,16 +189,6 @@ export default function EditTransactionScreen() {
           userId,
           id,
           smsFingerprintRef.current,
-        );
-      }
-      // features/smsAutofill — re-learn when SMS is still attached (corrections).
-      if (txn?.status === 'sms' && attachedSmsBody) {
-        await tryRecordSmsAutofillFromSave(
-          db,
-          userId,
-          attachedSmsBody,
-          input,
-          { transactionId: id },
         );
       }
       try {

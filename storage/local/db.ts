@@ -24,7 +24,8 @@ import { ensureSmsHelperStore } from './smsHelper';
 import { getCashbackCapCreateStatements } from '@/features/cashbackCap/storage/tables';
 import { getBillTrackerCreateStatements } from '@/features/billTracker/storage/tables';
 import { getBudgetCreateStatements } from '@/features/budget/storage/tables';
-import { getSmsAutofillCreateStatements } from '@/features/smsAutofill/storage/tables';
+import { getPayeeAliasCreateStatements } from '@/features/smsPayeeAliases/storage/tables';
+import { getSmsMappingCreateStatements } from '@/features/smsMappings/storage/tables';
 
 export type { AppDatabase } from './dbWrite';
 export { runDbWrite, runDbWriteOrInTxn, withDbTransaction } from './dbWrite';
@@ -250,17 +251,8 @@ async function runMigrations(db: AppDatabase): Promise<void> {
     version = await advanceSchemaVersion(db, 22);
   }
 
-  if (version < 23) {
-    // SMS autofill learning tables (features/smsAutofill).
-    await migrateSmsAutofillTables(db);
-    version = await advanceSchemaVersion(db, 23);
-  }
-
-  if (version < 24) {
-    // Observations linked to transaction_id for edit/correction upserts.
-    await migrateSmsAutofillTables(db);
-    version = await advanceSchemaVersion(db, 24);
-  }
+  // v23–v24: SMS autofill tables — retired (feature deleted). v34 drops any
+  // leftovers; devices below v25 step straight past these stamps.
 
   if (version < 25) {
     // Investment flag on expense categories (reporting only; default off).
@@ -317,6 +309,21 @@ async function runMigrations(db: AppDatabase): Promise<void> {
     await migrateCashbackCapTables(db);
     version = await advanceSchemaVersion(db, 32);
   }
+
+  if (version < 33) {
+    await migrateSmsMappingTables(db);
+    version = await advanceSchemaVersion(db, 33);
+  }
+
+  if (version < 34) {
+    await migrateDropSmsAutofillTables(db);
+    version = await advanceSchemaVersion(db, 34);
+  }
+
+  if (version < 35) {
+    await migratePayeeAliasTables(db);
+    version = await advanceSchemaVersion(db, 35);
+  }
 }
 
 /**
@@ -360,6 +367,37 @@ async function migrateCashbackCapTables(db: AppDatabase): Promise<void> {
 }
 
 /**
+ * v33: SMS mappings (discardable `features/smsMappings`).
+ * CREATE IF NOT EXISTS — safe if already present from a fresh install.
+ */
+async function migrateSmsMappingTables(db: AppDatabase): Promise<void> {
+  for (const sql of getSmsMappingCreateStatements()) {
+    await db.execAsync(sql);
+  }
+}
+
+/**
+ * v34: silent SMS Autofill retired. Drop leftover learning tables (the
+ * feature folder is deleted); observations are discarded by plan, and
+ * `features/smsMappings` is the only SMS labeller. DROP IF EXISTS — safe
+ * on devices that never created them.
+ */
+async function migrateDropSmsAutofillTables(db: AppDatabase): Promise<void> {
+  await db.execAsync('DROP TABLE IF EXISTS sms_autofill_observations');
+  await db.execAsync('DROP TABLE IF EXISTS sms_autofill_settings');
+}
+
+/**
+ * v35: payee SMS aliases (discardable `features/smsPayeeAliases`).
+ * CREATE IF NOT EXISTS — safe if already present from a fresh install.
+ */
+async function migratePayeeAliasTables(db: AppDatabase): Promise<void> {
+  for (const sql of getPayeeAliasCreateStatements()) {
+    await db.execAsync(sql);
+  }
+}
+
+/**
  * v31: one recurring post per template + scheduled date.
  * CREATE UNIQUE INDEX IF NOT EXISTS — safe if already present from a fresh install.
  */
@@ -388,16 +426,6 @@ async function migrateCashbackRateSetColumns(db: AppDatabase): Promise<void> {
     await db.runAsync(
       `UPDATE ${table} SET cashback_rate_set = 1 WHERE cashback_percent_bp > 0`,
     );
-  }
-}
-
-/**
- * v23: SMS autofill settings + observation memory (discardable feature).
- * CREATE IF NOT EXISTS — safe if already present from a fresh install.
- */
-async function migrateSmsAutofillTables(db: AppDatabase): Promise<void> {
-  for (const sql of getSmsAutofillCreateStatements()) {
-    await db.execAsync(sql);
   }
 }
 

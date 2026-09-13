@@ -30,8 +30,8 @@ import {
 const SMS_CHANNEL_ID = 'sms-candidates';
 
 /**
- * Wait after the SMS arrives so the phone's own SMS heads-up can finish.
- * Our tray then peeks instead of losing the popup slot.
+ * Wait in-process after the SMS arrives so the phone's own SMS heads-up can
+ * finish. Do not use TIME_INTERVAL — Android Doze can delay that for hours.
  */
 export const LIVE_SMS_NOTIFICATION_DELAY_MS = 5_000;
 
@@ -48,15 +48,18 @@ export function liveSmsNotificationDelayMs(
   return Math.max(0, LIVE_SMS_NOTIFICATION_DELAY_MS - (nowMs - receivedMs));
 }
 
-function liveSmsNotificationTrigger(
-  delayMs: number,
-): Notifications.NotificationTriggerInput {
-  if (delayMs <= 0) return null;
-  return {
-    type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
-    seconds: Math.max(1, Math.ceil(delayMs / 1000)),
-    channelId: SMS_CHANNEL_ID,
-  };
+const defaultLiveSmsSleep = (ms: number): Promise<void> =>
+  new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+
+let liveSmsSleep = defaultLiveSmsSleep;
+
+/** Test only — avoid a real 5s wait. Pass null to restore. */
+export function __setLiveSmsNotificationSleepForTests(
+  fn: ((ms: number) => Promise<void>) | null,
+): void {
+  liveSmsSleep = fn ?? defaultLiveSmsSleep;
 }
 
 /**
@@ -176,11 +179,17 @@ export async function showSmsCandidateNotification(
   ) {
     return false;
   }
-  // Mark before schedule so concurrent re-fires of the same SMS are dropped.
+  // Mark before wait/post so concurrent re-fires of the same SMS are dropped.
   notifiedFingerprints.add(fingerprintKey);
   notifiedBodyKeys.add(bodyKey);
 
   try {
+    const delayMs = liveSmsNotificationDelayMs(candidate.receivedAt);
+    if (delayMs > 0) {
+      // In-process wait — do not use TIME_INTERVAL. Android 12+ without exact
+      // alarms batches that 5s reminder into Doze windows (hours later).
+      await liveSmsSleep(delayMs);
+    }
     const { title, body } = buildSmsNotificationContent(
       candidate,
       accounts,
@@ -210,9 +219,7 @@ export async function showSmsCandidateNotification(
             }
           : undefined),
       },
-      trigger: liveSmsNotificationTrigger(
-        liveSmsNotificationDelayMs(candidate.receivedAt),
-      ),
+      trigger: null,
     });
     return true;
   } catch (error) {
@@ -229,6 +236,7 @@ export function __resetSmsNotificationDedupeForTests(): void {
   notifiedFingerprints.clear();
   notifiedBodyKeys.clear();
   handledTapIds.clear();
+  liveSmsSleep = defaultLiveSmsSleep;
   __resetSmsNotificationTapForTests();
 }
 

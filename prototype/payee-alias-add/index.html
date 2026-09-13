@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PROTOTYPE — Payee Aliases · Add-alias field · 5 options</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<style>
+:root{
+  --bg:#000814; --bg-elev:#041028; --surface:#0a1f3d; --surface2:#0f2a52;
+  --stroke:rgba(255,255,255,.07); --stroke-strong:rgba(255,255,255,.12);
+  --field-border:rgba(255,255,255,.26);
+  --text:#f0f4fa; --soft:#c5d0e0; --muted:#7f8ba4;
+  --ink:#6bb6ff; --ink-soft:rgba(107,182,255,.18); --ink-border:rgba(107,182,255,.45);
+  --green:#3dde7a; --green-bg:rgba(26,120,70,.28); --green-border:rgba(61,180,110,.38); --green-label:#6bcf8e;
+  --red:#ff7a8a; --red-bg:rgba(160,50,65,.26); --red-border:rgba(220,100,115,.36); --red-label:#e88996;
+  --amber:#c9ad55; --amber-bg:rgba(160,120,30,.22); --amber-border:rgba(200,160,50,.36);
+  --font:"Manrope",system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font);background:radial-gradient(1100px 550px at 12% -8%,#0a2748 0%,transparent 55%),#02060f;color:var(--text);min-height:100vh;padding:20px 16px 120px;-webkit-font-smoothing:antialiased}
+.banner{max-width:1200px;margin:0 auto 14px;padding:12px 16px;border-radius:12px;background:linear-gradient(90deg,#141b2e,#0e1526);border:1px solid rgba(107,182,255,.4);color:#d7e6ff;font-size:13px;line-height:1.55}
+.banner strong{color:#fff}
+h1{max-width:1200px;margin:0 auto 4px;font-size:22px;font-weight:800;letter-spacing:-.03em}
+.sub{max-width:1200px;margin:0 auto 8px;color:var(--muted);font-size:13.5px;line-height:1.55}
+.sub em{color:var(--soft);font-style:normal;font-weight:700}
+.dry{max-width:1200px;margin:0 auto 20px;padding:12px 16px;border-radius:12px;background:rgba(61,222,122,.08);border:1px solid rgba(61,222,122,.3);font-size:13px;line-height:1.55;color:var(--soft)}
+.dry strong{color:#fff}
+.grid{max-width:1200px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:20px}
+.card{background:linear-gradient(180deg,var(--bg-elev) 0%,var(--bg) 30%,#00050d 100%);border:1px solid var(--stroke-strong);border-radius:22px;overflow:hidden;display:flex;flex-direction:column}
+.card-hd{padding:16px 16px 10px;border-bottom:1px solid var(--stroke)}
+.opt{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.opt b{color:var(--ink)}
+.card-hd h2{font-size:17px;font-weight:800;margin-top:4px;letter-spacing:-.02em}
+.card-hd p{font-size:12.5px;color:var(--muted);margin-top:4px;line-height:1.5;font-weight:600}
+.badge{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;padding:3px 9px;border-radius:999px;margin-top:8px;border:1px solid var(--stroke-strong);color:var(--muted)}
+.badge.rec{color:var(--green-label);border-color:var(--green-border);background:var(--green-bg)}
+.badge.keep{color:var(--ink);border-color:var(--ink-border);background:var(--ink-soft)}
+.modal{margin:12px;background:var(--surface);border:1px solid var(--stroke-strong);border-radius:18px;padding:16px 16px 14px}
+.modal-title{font-size:15px;font-weight:800;text-align:center;margin-bottom:12px}
+.flabel{font-size:14px;font-weight:600;color:var(--soft);margin:12px 0 6px}
+.flabel:first-of-type{margin-top:0}
+.namebox{border:1.5px solid var(--field-border);background:rgba(0,8,20,.45);border-radius:14px;min-height:52px;display:flex;align-items:center;padding:0 14px;font-size:16px;font-weight:500}
+.alias-hd{display:flex;align-items:center;gap:8px;margin:14px 0 4px}
+.alias-hd .t{font-size:14px;font-weight:700;flex:1}
+.alias-hd .n{font-size:10px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.plus{width:28px;height:28px;border-radius:9px;border:1px solid var(--ink-border);background:var(--ink-soft);color:var(--ink);font-size:18px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.well{display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start;padding:10px;border-radius:12px;border:1px solid var(--stroke-strong);background:rgba(0,0,0,.22);min-height:44px;margin-top:8px}
+.chip{display:inline-flex;align-items:center;gap:5px;padding:6px 10px 6px 11px;border-radius:999px;font-size:12px;font-weight:700;border:1px solid var(--stroke-strong);background:rgba(255,255,255,.08);color:var(--soft);max-width:100%}
+.chip .x{font-weight:800;opacity:.6;font-size:13px;line-height:1}
+.chip.big{padding:10px 12px;font-size:13px}
+.chip.big .x{font-size:16px;padding:2px 6px;border-radius:8px;background:rgba(255,255,255,.06)}
+.tiny-input{min-width:120px;flex:1;padding:7px 10px;border-radius:999px;border:1px solid var(--field-border);background:rgba(0,8,20,.45);color:var(--text);font-family:var(--font);font-size:13px;font-weight:600}
+.bigrow{display:flex;gap:8px;margin-top:8px}
+.biginput{flex:1;border:1.5px solid var(--field-border);background:rgba(0,8,20,.45);border-radius:14px;min-height:52px;display:flex;align-items:center;padding:0 14px;color:var(--text);font-family:var(--font);font-size:16px;font-weight:500;width:100%}
+.biginput::placeholder{color:var(--muted)}
+.addbtn{min-height:52px;padding:0 18px;border-radius:14px;font-family:var(--font);font-size:14px;font-weight:800;border:1px solid var(--green-border);background:var(--green-bg);color:var(--green-label);flex-shrink:0;cursor:pointer}
+.addbtn:disabled{opacity:.4;cursor:default}
+.addbtn.blue{border-color:var(--ink-border);background:var(--ink-soft);color:var(--ink)}
+.hint{font-size:12px;color:var(--muted);font-weight:600;line-height:1.5;margin-top:8px}
+.hint b{color:var(--soft)}
+.err{font-size:12px;font-weight:700;color:var(--red-label);background:var(--red-bg);border:1px solid var(--red-border);border-radius:10px;padding:8px 10px;margin-top:8px;line-height:1.45}
+.ok{font-size:12px;font-weight:700;color:var(--green-label);margin-top:8px}
+.sug{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.sug button{font-family:var(--font);font-size:12px;font-weight:800;padding:8px 12px;border-radius:999px;border:1px dashed var(--ink-border);background:transparent;color:var(--ink);cursor:pointer}
+.sug button small{font-weight:600;color:var(--muted);margin-left:4px}
+.sug-cap{font-size:11px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-top:10px}
+.rowlist{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.arow{display:flex;align-items:center;gap:10px;padding:12px 12px;border-radius:14px;border:1px solid var(--stroke-strong);background:rgba(255,255,255,.03)}
+.arow .nm{flex:1;font-size:14px;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.arow .rm{width:36px;height:36px;border-radius:10px;border:1px solid var(--red-border);background:var(--red-bg);color:var(--red-label);font-size:18px;font-weight:800;cursor:pointer;flex-shrink:0}
+.counter{font-size:11px;font-weight:700;color:var(--muted);margin-top:6px;text-align:right}
+.counter.bad{color:var(--red-label)}
+.footer{display:flex;gap:8px;padding:12px 16px 18px}
+.fbtn{flex:1;padding:13px;border-radius:12px;font-family:var(--font);font-size:14px;font-weight:800;border:1px solid;text-align:center}
+.f-cancel{background:transparent;border-color:var(--ink-border);color:var(--ink)}
+.f-save{background:var(--green-bg);border-color:var(--green-border);color:var(--green-label)}
+.pros{padding:0 16px 16px;font-size:12.5px;line-height:1.6;color:var(--soft)}
+.pros li{margin-left:18px;margin-bottom:4px}
+.pros .k{color:#fff;font-weight:800}
+.vote{margin:0 16px 16px;display:flex;gap:8px}
+.vote button{flex:1;font-family:var(--font);font-size:12px;font-weight:800;padding:10px;border-radius:10px;border:1px solid var(--stroke-strong);background:rgba(255,255,255,.04);color:var(--soft);cursor:pointer}
+.vote button.picked{background:var(--ink-soft);border-color:var(--ink-border);color:var(--ink)}
+.foot-note{max-width:1200px;margin:22px auto 0;padding:14px 16px;border-radius:12px;border:1px solid var(--stroke-strong);background:rgba(255,255,255,.02);font-size:13px;line-height:1.6;color:var(--soft)}
+.foot-note code{color:var(--ink);font-size:12px}
+.draft-pill{display:inline-flex;align-items:center;gap:0;border-radius:999px;border:1.5px solid var(--ink-border);background:rgba(0,8,20,.45);overflow:hidden;max-width:100%}
+.draft-pill input{border:none;background:transparent;outline:none;color:var(--text);font-family:var(--font);font-size:12px;font-weight:700;padding:7px 4px 7px 11px;min-width:90px;flex:1}
+.draft-pill .tick{width:30px;height:30px;flex-shrink:0;border:none;border-radius:50%;background:var(--green-bg);color:var(--green-label);font-size:16px;font-weight:800;cursor:pointer;margin:2px 2px 2px 4px;border:1px solid var(--green-border)}
+.draft-pill .tick:disabled{opacity:.35;cursor:default}
+.dlg-dim{display:none;position:absolute;inset:0;background:rgba(0,8,20,.72);align-items:center;justify-content:center;padding:22px;z-index:5}
+.dlg-dim.show{display:flex}
+.dlg{width:100%;background:var(--surface2);border:1px solid var(--stroke-strong);border-radius:18px;padding:18px 16px 14px}
+.dlg h3{font-size:15px;font-weight:800;margin-bottom:4px}
+.dlg p{font-size:12px;color:var(--muted);font-weight:600;margin-bottom:10px}
+.dlg-acts{display:flex;gap:8px;margin-top:12px}
+.phone-rel{position:relative}
+</style>
+</head>
+<body>
+<div class="banner"><strong>PROTOTYPE — throwaway.</strong> Not production. Matches <strong>WM$G dark chrome</strong> (tokens). Tap chips / Add buttons — all 5 are clickable demos with the same sample payee <strong>“Amazon Pay”</strong>.</div>
+<h1>Add alias field — 9 wireframe options (winner: A4)</h1>
+<p class="sub">You asked: <em>improve the Add alias box (Settings → Payees → Edit)</em> + <em>is it DRY with SMS Helper? Yes.</em> Both use <em>ui/sms/SmsKeywordChips</em> on purpose. Any option below keeps that reuse — only the <em>add</em> half changes. Pick one; I build it in the real app.</p>
+<div class="dry"><strong>Yes — it is DRY, and that is right.</strong> <code>PayeeAliasEditor</code> reuses <code>SmsKeywordChip / SmsKeywordChipWell / SmsInlineKeywordAdd / useInlineKeywordAdd</code> from SMS Helper. Fix = make the shared <em>add input</em> bigger/clearer once, both places benefit. No second chip system.</div>
+
+<div class="grid">
+
+<!-- A2 : YOUR ASK — A + tick inside pill -->
+<div class="card" style="border-color:rgba(107,182,255,.5)">
+  <div class="card-hd"><div class="opt"><b>Option A2</b> · Your ask #1 ⭐</div>
+    <h2>A + tick ✓ inside the pill</h2>
+    <p>Tap <b>+</b> → pill becomes a typing pill with a green <b>✓</b> inside it. Tap ✓ (or keyboard ✓) to add. Same compact well, no new field.</p>
+    <span class="badge rec">Your pick · smallest change</span></div>
+  <div class="modal"><div class="modal-title">Edit payee</div>
+    <div class="flabel">Name</div><div class="namebox">Amazon Pay</div>
+    <div class="alias-hd"><span class="t">Aliases</span><span class="n">2</span><div class="plus" onclick="toggleA2()">+</div></div>
+    <div class="well" id="well-a2">
+      <span class="chip">APL <span class="x" onclick="this.parentElement.remove()">×</span></span>
+      <span class="chip">AMAZONPAY <span class="x" onclick="this.parentElement.remove()">×</span></span>
+      <span class="draft-pill" id="draft-a2" style="display:none"><input id="in-a2" placeholder="Add alias" oninput="tickA2()" onkeydown="if(event.key==='Enter'){confirmA2()}" /><button class="tick" id="tick-a2" onclick="confirmA2()" disabled>✓</button></span>
+    </div>
+    <div class="err" id="err-a2" style="display:none"></div>
+    <div class="hint">Empty × on saved chips removes. Green <b>✓</b> only lights up when valid (3+ letters, no comma, not duplicate).</div>
+  </div>
+  <div class="footer"><div class="fbtn f-cancel">Cancel</div><div class="fbtn f-save">Save</div></div>
+  <ul class="pros"><li><span class="k">Good:</span> keeps Option A layout you liked; one clear confirm.</li><li><span class="k">Build:</span> extend shared <b>SmsInlineKeywordAdd</b> with a tick slot — SMS Helper gets it too.</li></ul>
+  <div class="vote"><button onclick="pick(this)">I like this</button></div>
+</div>
+
+<!-- B2 : YOUR ASK — B as popup -->
+<div class="card" style="border-color:rgba(107,182,255,.5)">
+  <div class="card-hd"><div class="opt"><b>Option B2</b> · Your ask #2</div>
+    <h2>B as popup — no always-open field</h2>
+    <p>No Add field on screen. Tap <b>+</b> → popup opens → type → <b>Add</b> → popup closes, chip appears. Clean list.</p>
+    <span class="badge keep">Your pick · clean look</span></div>
+  <div class="modal phone-rel"><div class="modal-title">Edit payee</div>
+    <div class="flabel">Name</div><div class="namebox">Amazon Pay</div>
+    <div class="alias-hd"><span class="t">Aliases</span><span class="n" id="count-b2">2</span><div class="plus" onclick="openB2()">+</div></div>
+    <div class="well" id="well-b2">
+      <span class="chip">APL <span class="x" onclick="this.parentElement.remove();countB2()">×</span></span>
+      <span class="chip">AMAZONPAY <span class="x" onclick="this.parentElement.remove();countB2()">×</span></span>
+    </div>
+    <div class="hint">Field stays hidden until you tap <b>+</b>. Same popup pattern as other editors.</div>
+    <div class="dlg-dim" id="dlg-b2">
+      <div class="dlg"><h3>Add alias</h3><p>Min 3 letters · no comma · must be unique</p>
+        <input id="in-b2" class="biginput" placeholder="e.g. APL" oninput="tickB2()" onkeydown="if(event.key==='Enter'){confirmB2()}" />
+        <div class="err" id="err-b2" style="display:none"></div>
+        <div class="dlg-acts"><button class="fbtn f-cancel" onclick="closeB2()">Cancel</button><button class="fbtn f-save" id="btn-b2" onclick="confirmB2()" disabled>Add</button></div>
+      </div>
+    </div>
+  </div>
+  <div class="footer"><div class="fbtn f-cancel">Cancel</div><div class="fbtn f-save">Save</div></div>
+  <ul class="pros"><li><span class="k">Good:</span> calm screen; big typing area; errors live inside popup.</li><li><span class="k">Cost:</span> one extra tap per alias; popup = shared <b>CenteredOverlay</b> pattern.</li></ul>
+  <div class="vote"><button onclick="pick(this)">I like this</button></div>
+</div>
+
+<!-- A3 : YOUR NEW ASK — + always on its own row -->
+<div class="card" style="border-color:rgba(107,182,255,.5)">
+  <div class="card-hd"><div class="opt"><b>Option A3</b> · Your ask #3</div>
+    <h2>A with + always on a new row</h2>
+    <p>Dashed <b>+ Add alias</b> always sits <b>below the last chip row</b>. Tap → it becomes the typing pill + ✓. After Add, chips reflow up if space, like today.</p>
+    <span class="badge keep">Compact · one tap</span></div>
+  <div class="modal"><div class="modal-title">Edit payee</div>
+    <div class="flabel">Name</div><div class="namebox">Amazon Pay</div>
+    <div class="alias-hd"><span class="t">Aliases</span><span class="n">2</span></div>
+    <div class="well" id="well-a3">
+      <span class="chip">APL <span class="x" onclick="this.parentElement.remove()">×</span></span>
+      <span class="chip">AMAZONPAY <span class="x" onclick="this.parentElement.remove()">×</span></span>
+      <span id="addrow-a3" style="flex-basis:100%;display:flex"><button onclick="openA3()" style="flex:1;font-family:var(--font);font-size:12px;font-weight:800;padding:9px;border-radius:999px;border:1px dashed var(--ink-border);background:transparent;color:var(--ink);cursor:pointer">+ Add alias</button></span>
+      <span class="draft-pill" id="draft-a3" style="display:none;flex-basis:100%"><input id="in-a3" placeholder="Type alias…" oninput="tickA3()" onkeydown="if(event.key==='Enter'){confirmA3()}" /><button class="tick" id="tick-a3" onclick="confirmA3()" disabled>✓</button></span>
+    </div>
+    <div class="err" id="err-a3" style="display:none"></div>
+    <div class="hint">After Add, the new chip jumps up into the row above if it fits — that jump is the tradeoff vs B.</div>
+  </div>
+  <div class="footer"><div class="fbtn f-cancel">Cancel</div><div class="fbtn f-save">Save</div></div>
+  <ul class="pros"><li><span class="k">Good:</span> + never hidden, no popup, compact.</li><li><span class="k">Bad:</span> reflow jump; input still small; 28px-ish target.</li></ul>
+  <div class="vote"><button onclick="pick(this)">I like this</button></div>
+</div>
+
+<!-- A4 : WINNER — A3 row + popup -->
+<div class="card" style="border-color:rgba(61,222,122,.55)">
+  <div class="card-hd"><div class="opt"><b>Option A4</b> · Winner ⭐</div>
+    <h2>A3 row + popup typing</h2>
+    <p>Dashed <b>+ Add alias</b> always on its own row below chips. Tap → <b>popup</b> with big field → Add → chip reflows up if space.</p>
+    <span class="badge rec">Winner · discoverable + clean</span></div>
+  <div class="modal phone-rel"><div class="modal-title">Edit payee</div>
+    <div class="flabel">Name</div><div class="namebox">Amazon Pay</div>
+    <div class="alias-hd"><span class="t">Aliases</span><span class="n" id="count-a4">2</span></div>
+    <div class="well" id="well-a4">
+      <span class="chip">APL <span class="x" onclick="this.parentElement.remove();countA4()">×</span></span>
+      <span class="chip">AMAZONPAY <span class="x" onclick="this.parentElement.remove();countA4()">×</span></span>
+      <span style="flex-basis:100%;display:flex"><button onclick="openA4()" style="flex:1;font-family:var(--font);font-size:12px;font-weight:800;padding:9px;border-radius:999px;border:1px dashed var(--ink-border);background:transparent;color:var(--ink);cursor:pointer">+ Add alias</button></span>
+    </div>
+    <div class="hint">+ never hides. Typing lives in the popup — big keys, inline errors.</div>
+    <div class="dlg-dim" id="dlg-a4">
+      <div class="dlg"><h3>Add alias</h3><p>Min 3 letters · no comma · must be unique</p>
+        <input id="in-a4" class="biginput" placeholder="e.g. APL" oninput="tickA4()" onkeydown="if(event.key==='Enter'){confirmA4()}" />
+        <div class="err" id="err-a4" style="display:none"></div>
+        <div class="dlg-acts"><button class="fbtn f-cancel" onclick="closeA4()">Cancel</button><button class="fbtn f-save" id="btn-a4" onclick="confirmA4()" disabled>Add</button></div>
+      </div>
+    </div>
+  </div>
+  <div class="footer"><div class="fbtn f-cancel">Cancel</div><div class="fbtn f-save">Save</div></div>
+  <ul class="pros"><li><span class="k">Why it wins:</span> discoverable (always-visible Add) + finger-friendly popup + no reflow jump while typing.</li><li><span class="k">Build:</span> A3 row + shared popup (CenteredOverlay) + existing validateAlias rules.</li></ul>
+  <div class="vote"><button onclick="pick(this)">✓ Winner — build this</button></div>
+</div>
+
+<!-- A : current -->
+<div class="card">
+  <div class="card-hd"><div class="opt"><b>Option A</b> · Today (baseline)</div>
+    <h2>Tiny inline input in the well</h2>
+    <p>Small <b>+</b> in the header opens a ~120px pill input inside the chip wrap. Done = keyboard ✓. Easy to miss, hard to tap.</p>
+    <span class="badge">Baseline · no build</span></div>
+  <div class="modal"><div class="modal-title">Edit payee</div>
+    <div class="flabel">Name</div><div class="namebox">Amazon Pay</div>
+    <div class="alias-hd"><span class="t">Aliases</span><span class="n">2</span><div class="plus" onclick="toggleTiny('a')">+</div></div>
+    <div class="well" id="well-a">
+      <span class="chip">APL <span class="x" onclick="this.parentElement.remove()">×</span></span>
+      <span class="chip">AMAZONPAY <span class="x" onclick="this.parentElement.remove()">×</span></span>
+      <input id="tiny-a" class="tiny-input" placeholder="Add alias" style="display:none" onkeydown="if(event.key==='Enter'){addTiny('a',this.value);this.value='';this.style.display='none'}" onblur="if(!this.value)this.style.display='none'" />
+    </div>
+    <div class="hint">Tap <b>+</b>, type, press ✓. Errors pop a notice.</div>
+  </div>
+  <div class="footer"><div class="fbtn f-cancel">Cancel</div><div class="fbtn f-save">Save</div></div>
+  <ul class="pros"><li><span class="k">Good:</span> compact, zero new code.</li><li><span class="k">Bad:</span> input too small; no hint of “min 3 letters, no comma”; × too small for fingers.</li></ul>
+  <div class="vote"><button onclick="pick(this)">I like this</button></div>
+</div>
+
+<!-- B : big field + add -->
+<div class="card">
+  <div class="card-hd"><div class="opt"><b>Option B</b> · Simplest fix</div>
+    <h2>Big 52px field + Add button</h2>
+    <p>Same field size as the Name box. Type → tap <b>Add</b>. Same chips below. Easiest to use, smallest code change.</p>
+    <span class="badge keep">Cheap · keeps DRY chips</span></div>
+  <div class="modal"><div class="modal-title">Edit payee</div>
+    <div class="flabel">Name</div><div class="namebox">Amazon Pay</div>
+    <div class="flabel">Aliases · <span style="color:var(--muted)">2</span></div>
+    <div class="bigrow"><input id="in-b" class="biginput" placeholder="Add alias — e.g. APL" /><button class="addbtn" onclick="addBig('b')">Add</button></div>
+    <div class="well" id="well-b">
+      <span class="chip">APL <span class="x" onclick="this.parentElement.remove()">×</span></span>
+      <span class="chip">AMAZONPAY <span class="x" onclick="this.parentElement.remove()">×</span></span>
+    </div>
+    <div class="err" id="err-b" style="display:none"></div>
+    <div class="hint">Min <b>3 letters</b> · no comma · duplicates blocked. <b>×</b> on a chip removes it.</div>
+  </div>
+  <div class="footer"><div class="fbtn f-cancel">Cancel</div><div class="fbtn f-save">Save</div></div>
+  <ul class="pros"><li><span class="k">Good:</span> big tap target; matches Name field; non-coder obvious.</li><li><span class="k">Cost:</span> ~1 small component; chips stay shared.</li></ul>
+  <div class="vote"><button onclick="pick(this)">I like this</button></div>
+</div>
+
+<!-- C : suggestions -->
+<div class="card">
+  <div class="card-hd"><div class="opt"><b>Option C</b> · SMS-aware</div>
+    <h2>Field + “from your SMS” suggestions</h2>
+    <p>One-tap words seen in real SMS for this payee (APL, AMAZON PAY…). Tap to add. Still has manual field for the rest.</p>
+    <span class="badge keep">Smart · medium build</span></div>
+  <div class="modal"><div class="modal-title">Edit payee</div>
+    <div class="flabel">Name</div><div class="namebox">Amazon Pay</div>
+    <div class="flabel">Aliases · <span style="color:var(--muted)">2</span></div>
+    <div class="bigrow"><input id="in-c" class="biginput" placeholder="Add alias…" /><button class="addbtn" onclick="addBig('c')">Add</button></div>
+    <div class="sug-cap">Found in your SMS — tap to add</div>
+    <div class="sug" id="sug-c">
+      <button onclick="addChip('well-c',this.dataset.v);this.remove()" data-v="APL">+ APL <small>6×</small></button>
+      <button onclick="addChip('well-c',this.dataset.v);this.remove()" data-v="AMAZON PAY">+ AMAZON PAY <small>4×</small></button>
+      <button onclick="addChip('well-c',this.dataset.v);this.remove()" data-v="APAY">+ APAY <small>2×</small></button>
+    </div>
+    <div class="well" id="well-c">
+      <span class="chip">APL <span class="x" onclick="this.parentElement.remove()">×</span></span>
+      <span class="chip">AMAZONPAY <span class="x" onclick="this.parentElement.remove()">×</span></span>
+    </div>
+    <div class="err" id="err-c" style="display:none"></div>
+    <div class="hint">Suggestions come from inbox words — exact match only (<b>APL</b> won’t match MAPLO).</div>
+  </div>
+  <div class="footer"><div class="fbtn f-cancel">Cancel</div><div class="fbtn f-save">Save</div></div>
+  <ul class="pros"><li><span class="k">Good:</span> fastest when SMS wording is known; teaches what an alias does.</li><li><span class="k">Cost:</span> needs inbox-word lookup; more code than B.</li></ul>
+  <div class="vote"><button onclick="pick(this)">I like this</button></div>
+</div>
+
+<!-- D : row list -->
+<div class="card">
+  <div class="card-hd"><div class="opt"><b>Option D</b> · Finger-friendly</div>
+    <h2>Each alias is its own row</h2>
+    <p>No small pills. Every alias gets a full row with a big 36px ×. Best for large text / shaky hands.</p>
+    <span class="badge">Accessible · medium build</span></div>
+  <div class="modal"><div class="modal-title">Edit payee</div>
+    <div class="flabel">Name</div><div class="namebox">Amazon Pay</div>
+    <div class="flabel">Aliases · <span style="color:var(--muted)">2</span></div>
+    <div class="bigrow"><input id="in-d" class="biginput" placeholder="Add alias…" /><button class="addbtn" onclick="addRow('d')">Add</button></div>
+    <div class="rowlist" id="rows-d">
+      <div class="arow"><span class="nm">APL</span><button class="rm" onclick="this.parentElement.remove()">×</button></div>
+      <div class="arow"><span class="nm">AMAZONPAY</span><button class="rm" onclick="this.parentElement.remove()">×</button></div>
+    </div>
+    <div class="err" id="err-d" style="display:none"></div>
+    <div class="hint">Rows wrap full names (<b>AMAZON PAY UPI</b>) without squashing.</div>
+  </div>
+  <div class="footer"><div class="fbtn f-cancel">Cancel</div><div class="fbtn f-save">Save</div></div>
+  <ul class="pros"><li><span class="k">Good:</span> biggest touch targets; long phrases readable.</li><li><span class="k">Bad:</span> taller list; departs from SMS-Helper chip look.</li></ul>
+  <div class="vote"><button onclick="pick(this)">I like this</button></div>
+</div>
+
+<!-- E : validating (recommended) -->
+<div class="card" style="border-color:rgba(61,222,122,.45)">
+  <div class="card-hd"><div class="opt"><b>Option E</b> · Recommended ⭐</div>
+    <h2>Guided field — live check + counter</h2>
+    <p>Big field that <b>checks while you type</b>: counter 3–80, “already used” warning inline, Add stays grey until valid. No surprise popups.</p>
+    <span class="badge rec">Recommended · error-proof</span></div>
+  <div class="modal"><div class="modal-title">Edit payee</div>
+    <div class="flabel">Name</div><div class="namebox">Amazon Pay</div>
+    <div class="flabel">Aliases · <span style="color:var(--muted)">2</span></div>
+    <div class="bigrow"><input id="in-e" class="biginput" placeholder="Add alias — e.g. APL" oninput="validateE()" /><button id="btn-e" class="addbtn" onclick="addBig('e')" disabled>Add</button></div>
+    <div class="counter" id="count-e">0 / 80 · min 3</div>
+    <div class="err" id="err-e" style="display:none"></div>
+    <div class="well" id="well-e">
+      <span class="chip big">APL <span class="x" onclick="this.parentElement.remove();validateE()">×</span></span>
+      <span class="chip big">AMAZONPAY <span class="x" onclick="this.parentElement.remove();validateE()">×</span></span>
+    </div>
+    <div class="hint">Try typing <b>ap</b> (too short), <b>APL</b> (already added), or <b>a,b</b> (comma) — it explains inline instead of a popup.</div>
+  </div>
+  <div class="footer"><div class="fbtn f-cancel">Cancel</div><div class="fbtn f-save">Save</div></div>
+  <ul class="pros"><li><span class="k">Good:</span> fewest mistakes; teaches rules once; still one shared chip style.</li><li><span class="k">Cost:</span> small validation wiring (rules already exist in <b>domain/validateAlias</b>).</li></ul>
+  <div class="vote"><button onclick="pick(this)">I like this</button></div>
+</div>
+
+</div>
+
+<div class="foot-note"><strong style="color:#fff">My take:</strong> build <strong style="color:#fff">E</strong> (it’s B + live hints — same effort, fewer “Could not add alias” dead-ends). If you want fastest, <strong style="color:#fff">B</strong> is 80% of the win. <strong style="color:#fff">C</strong> only if you want SMS suggestions later — it can bolt onto E. Tell me <strong style="color:#fff">“build B” / “build E” / “build E+C”</strong> and I’ll wire the real screen (keeping the shared SMS-Helper chips).<br/><br/>Open this file on your phone or PC: <code>prototype/payee-alias-add/index.html</code> — throwaway, never ships to the app.</div>
+
+<script>
+function existing(wellId){return Array.from(document.querySelectorAll('#'+wellId+' .chip')).map(c=>c.textContent.replace('×','').trim().toUpperCase())}
+function showErr(id,msg){var e=document.getElementById(id);if(!msg){e.style.display='none';return}e.textContent=msg;e.style.display='block'}
+function addChip(wellId,v){var w=document.getElementById(wellId);var s=document.createElement('span');s.className='chip';s.innerHTML=v+' <span class="x" onclick="this.parentElement.remove()">×</span>';w.appendChild(s)}
+function check(v,wellId){
+  v=(v||'').trim().replace(/\s+/g,' ');
+  if(!v)return 'Enter an alias.';
+  if(v.indexOf(',')>=0)return 'Aliases cannot contain a comma.';
+  if(v.length<3)return 'Use at least 3 characters (now '+v.length+').';
+  if(v.length>80)return 'Alias is too long.';
+  if(existing(wellId).indexOf(v.toUpperCase())>=0)return '“'+v+'” is already added here.';
+  if(['HDFC','AMAZON PAY'].indexOf(v.toUpperCase())>=0)return '“'+v+'” is already used as a payee name or alias.';
+  return null;
+}
+function addBig(k){
+  var inp=document.getElementById('in-'+k);
+  var err='err-'+k, well='well-'+k;
+  var msg=check(inp.value,well);
+  if(msg){showErr(err,msg);return}
+  showErr(err,null);
+  var v=inp.value.trim().replace(/\s+/g,' ');
+  addChip(well,v);inp.value='';if(k==='e')validateE();
+}
+function toggleTiny(){var i=document.getElementById('tiny-a');i.style.display=i.style.display==='none'?'block':'none';if(i.style.display!=='none')i.focus()}
+function addTiny(k,v){var msg=check(v,'well-a');if(msg){alert(msg);return}addChip('well-a',v.trim())}
+function addRow(k){
+  var inp=document.getElementById('in-'+k);
+  var msg=check(inp.value,'rows-'+k+'-fake');
+  var names=Array.from(document.querySelectorAll('#rows-d .nm')).map(n=>n.textContent.toUpperCase());
+  if(!msg&&names.indexOf(inp.value.trim().toUpperCase())>=0)msg='“'+inp.value.trim()+'” is already added here.';
+  if(msg){showErr('err-d',msg);return}
+  showErr('err-d',null);
+  var d=document.createElement('div');d.className='arow';
+  d.innerHTML='<span class="nm"></span><button class="rm" onclick="this.parentElement.remove()">×</button>';
+  d.querySelector('.nm').textContent=inp.value.trim().replace(/\s+/g,' ');
+  document.getElementById('rows-d').appendChild(d);inp.value='';
+}
+function validateE(){
+  var inp=document.getElementById('in-e'),btn=document.getElementById('btn-e'),c=document.getElementById('count-e');
+  var v=inp.value.trim();
+  c.textContent=(v.length)+' / 80 · min 3';
+  var msg=check(inp.value,'well-e');
+  if(!v){showErr('err-e',null);btn.disabled=true;c.classList.remove('bad');return}
+  if(msg){showErr('err-e',msg);btn.disabled=true;c.classList.add('bad')}
+  else{showErr('err-e',null);btn.disabled=false;c.classList.remove('bad')}
+}
+function pick(btn){
+  document.querySelectorAll('.vote button').forEach(b=>b.classList.remove('picked'));
+  btn.classList.add('picked');btn.textContent='✓ My pick — tell me to build it';
+}
+function toggleA2(){var d=document.getElementById('draft-a2');var show=d.style.display==='none';d.style.display=show?'inline-flex':'none';showErr('err-a2',null);if(show){document.getElementById('in-a2').value='';tickA2();document.getElementById('in-a2').focus()}}
+function tickA2(){var v=document.getElementById('in-a2').value;var msg=check(v,'well-a2');document.getElementById('tick-a2').disabled=!!msg||!v.trim();if(v.trim()&&msg)showErr('err-a2',msg);else showErr('err-a2',null)}
+function confirmA2(){var inp=document.getElementById('in-a2');var msg=check(inp.value,'well-a2');if(msg){showErr('err-a2',msg);return}showErr('err-a2',null);addChip('well-a2',inp.value.trim().replace(/\s+/g,' '));inp.value='';tickA2();document.getElementById('draft-a2').style.display='none'}
+function openB2(){document.getElementById('dlg-b2').classList.add('show');document.getElementById('in-b2').value='';tickB2();setTimeout(function(){document.getElementById('in-b2').focus()},50)}
+function closeB2(){document.getElementById('dlg-b2').classList.remove('show');showErr('err-b2',null)}
+function tickB2(){var v=document.getElementById('in-b2').value;var msg=check(v,'well-b2');document.getElementById('btn-b2').disabled=!!msg||!v.trim();if(v.trim()&&msg)showErr('err-b2',msg);else showErr('err-b2',null)}
+function confirmB2(){var inp=document.getElementById('in-b2');var msg=check(inp.value,'well-b2');if(msg){showErr('err-b2',msg);return}addChip('well-b2',inp.value.trim().replace(/\s+/g,' '));closeB2();countB2()}
+function countB2(){document.getElementById('count-b2').textContent=document.querySelectorAll('#well-b2 .chip').length}
+function openA3(){document.getElementById('addrow-a3').style.display='none';var d=document.getElementById('draft-a3');d.style.display='inline-flex';document.getElementById('in-a3').value='';tickA3();document.getElementById('in-a3').focus()}
+function tickA3(){var v=document.getElementById('in-a3').value;var msg=check(v,'well-a3');document.getElementById('tick-a3').disabled=!!msg||!v.trim();if(v.trim()&&msg)showErr('err-a3',msg);else showErr('err-a3',null)}
+function confirmA3(){var inp=document.getElementById('in-a3');var msg=check(inp.value,'well-a3');if(msg){showErr('err-a3',msg);return}showErr('err-a3',null);var v=inp.value.trim().replace(/\s+/g,' ');var s=document.createElement('span');s.className='chip';s.innerHTML=v+' <span class="x" onclick="this.parentElement.remove()">×</span>';var w=document.getElementById('well-a3');w.insertBefore(s,document.getElementById('addrow-a3'));document.getElementById('draft-a3').style.display='none';document.getElementById('addrow-a3').style.display='flex'}
+function openA4(){document.getElementById('dlg-a4').classList.add('show');document.getElementById('in-a4').value='';tickA4();setTimeout(function(){document.getElementById('in-a4').focus()},50)}
+function closeA4(){document.getElementById('dlg-a4').classList.remove('show');showErr('err-a4',null)}
+function tickA4(){var v=document.getElementById('in-a4').value;var msg=check(v,'well-a4');document.getElementById('btn-a4').disabled=!!msg||!v.trim();if(v.trim()&&msg)showErr('err-a4',msg);else showErr('err-a4',null)}
+function confirmA4(){var inp=document.getElementById('in-a4');var msg=check(inp.value,'well-a4');if(msg){showErr('err-a4',msg);return}addChip('well-a4',inp.value.trim().replace(/\s+/g,' '));closeA4();countA4()}
+function countA4(){document.getElementById('count-a4').textContent=document.querySelectorAll('#well-a4 .chip').length}
+validateE();
+</script>
+</body>
+</html>

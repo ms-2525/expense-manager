@@ -34,6 +34,7 @@ import {
   MASTER_SHEET_SUBCATEGORIES,
   MASTER_SHEET_TAGS,
   NAMED_ICON_MASTER_HEADERS,
+  PAYEES_EXPORT_HEADERS,
   RECURRING_HEADERS,
   SUBCATEGORIES_HEADERS,
   TAGS_HEADERS,
@@ -121,6 +122,8 @@ export type ExportSubcategoryRow = {
 export type ExportNamedIconRow = {
   name: string;
   icon: string | null;
+  /** Payees export only; comma-separated. */
+  aliases?: string;
 };
 
 export type ExportNamedRow = {
@@ -296,11 +299,11 @@ export function appendMasterSheets(
 
   const payeeRows: (string | number)[][] = empty.has('payee')
     ? []
-    : payload.payees.map((p) => [p.name, p.icon ?? '']);
+    : payload.payees.map((p) => [p.name, p.icon ?? '', p.aliases ?? '']);
   addSheet(
     workbook,
     MASTER_SHEET_PAYEES,
-    NAMED_ICON_MASTER_HEADERS,
+    PAYEES_EXPORT_HEADERS,
     payeeRows,
   );
 

@@ -21,7 +21,6 @@ export { parseBackupFile, validateBackupForRestore } from './parseBackup';
 export {
   assertBackupReferentialIntegrity,
   findBackupIntegrityProblem,
-  sanitizeAutofillObservationRefs,
   RESTORE_MISSING_PROFILE_MESSAGE,
   RESTORE_ORPHAN_MESSAGE,
   RESTORE_UNSAFE_ATTACHMENT_MESSAGE,

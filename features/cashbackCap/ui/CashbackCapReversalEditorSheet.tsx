@@ -11,7 +11,8 @@ import type { CashbackCapBucket } from '../domain';
 import { autoReversalMinor } from '../domain';
 import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
 import { FormFooter } from '@/ui/components/formFooterStyles';
-import { TextField } from '@/ui/components/TextField';
+import { OverlayAutofocusField } from '@/ui/components/OverlayAutofocusField';
+import { useOverlayFieldReady } from '@/ui/components/overlaySheetReady';
 import { selectSheetStyles } from '@/ui/components/selectSheetStyles';
 import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
 
@@ -36,6 +37,10 @@ export function CashbackCapReversalEditorSheet({
 }: Props) {
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
+  // Single-field popup: keyboard opens by itself once the sheet has landed
+  // (shared gate — same for master Name, Add alias, Rename file).
+  // Above the `!bucket` early return — hooks run on every paint.
+  const fieldReady = useOverlayFieldReady(visible);
 
   useEffect(() => {
     if (!visible || !bucket) return;
@@ -93,7 +98,8 @@ export function CashbackCapReversalEditorSheet({
           Auto reversal:{' '}
           {formatMoneyMinor(auto, currencySymbol, amountDisplayFormat).text}
         </Text>
-        <TextField
+        <OverlayAutofocusField
+          ready={fieldReady}
           label="Reversal"
           value={text}
           onChangeText={(next) => {

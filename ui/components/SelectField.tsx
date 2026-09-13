@@ -84,6 +84,10 @@ export type SelectOption = {
    * Hidden while the user is searching (flat match list).
    */
   sectionHeader?: string;
+  /**
+   * Extra search haystack (not shown). Payee aliases: type APL, find Amazon.
+   */
+  searchText?: string;
 };
 
 type SelectFieldProps = {
@@ -202,7 +206,12 @@ export function SelectField({
 
   const filtered = useMemo(() => {
     if (!isSearching) return options;
-    return options.filter((o) => matchesSearchQuery(search, o.label));
+    return options.filter((o) =>
+      matchesSearchQuery(
+        search,
+        o.searchText ? `${o.label} ${o.searchText}` : o.label,
+      ),
+    );
   }, [options, search, isSearching]);
 
   const showSearch = options.length >= searchThreshold;

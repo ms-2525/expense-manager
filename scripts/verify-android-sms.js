@@ -180,9 +180,21 @@ for (const rel of REQUIRED_SMS_LIVE_SOURCES) {
   }
   if (
     rel.includes('SmsLiveReceiver') &&
-    !src.includes('isUiInteractive')
+    !src.includes('isJsListenerAlive')
   ) {
-    fail(`${rel} must skip native only when the UI is actually visible`);
+    fail(`${rel} must skip native only when the JS liveness file is fresh`);
+  }
+  if (
+    rel.includes('SmsLiveReceiver') &&
+    !src.includes('sms_js_liveness')
+  ) {
+    fail(`${rel} must read sms_js_liveness (JS heartbeat)`);
+  }
+  if (
+    rel.includes('SmsLiveReceiver') &&
+    src.includes('isUiInteractive')
+  ) {
+    fail(`${rel} must not skip native on isVisible / isUiInteractive`);
   }
   if (
     rel.includes('SmsLiveReceiver') &&

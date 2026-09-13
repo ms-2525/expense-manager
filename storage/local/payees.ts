@@ -7,6 +7,11 @@
 import { z } from 'zod';
 
 import type { SortDirection } from '@/domain/listOrder';
+import {
+  assertPayeeNameAvailable,
+  deletePayeeAliases,
+} from '@/features/smsPayeeAliases/storage/store';
+import { clearSmsMappingPayeeRefs } from '@/features/smsMappings/storage/store';
 
 import { runDbWrite, withDbTransaction, type AppDatabase } from './dbWrite';
 import { nowIso } from './ids';
@@ -56,6 +61,9 @@ export async function createPayee(
   opts?: { accountId?: string | null },
 ): Promise<Payee> {
   const parsed = payeeInputSchema.parse(input);
+  await assertPayeeNameAvailable(db, userId, parsed.name, {
+    accountId: opts?.accountId ?? null,
+  });
   return api.create(db, userId, parsed, opts);
 }
 
@@ -66,6 +74,12 @@ export async function updatePayee(
   input: PayeeInput,
 ): Promise<Payee> {
   const parsed = payeeInputSchema.parse(input);
+  const existing = await getPayee(db, userId, id);
+  if (!existing) throw new Error('Payee not found.');
+  await assertPayeeNameAvailable(db, userId, parsed.name, {
+    accountId: existing.accountId,
+    excludePayeeId: id,
+  });
   return api.update(db, userId, id, parsed);
 }
 
@@ -109,6 +123,10 @@ export async function deletePayee(
         userId,
         id,
       );
+      await clearSmsMappingPayeeRefs(db, userId, id);
+      // Explicit even though payee_id has ON DELETE CASCADE — FK
+      // enforcement is per connection.
+      await deletePayeeAliases(db, userId, id);
       await db.runAsync(
         `DELETE FROM payees WHERE user_id = ? AND id = ?`,
         userId,

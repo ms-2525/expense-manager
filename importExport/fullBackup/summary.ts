@@ -66,6 +66,8 @@ export function computeCountsFromTables(
     billTrackers: tables.bill_trackers?.length ?? 0,
     accountNotes: tables.account_notes?.length ?? 0,
     smsFingerprints: tables.sms_fingerprint_state?.length ?? 0,
+    smsMappings: tables.sms_mappings?.length ?? 0,
+    payeeAliases: tables.payee_aliases?.length ?? 0,
   };
 }
 
@@ -78,7 +80,12 @@ export function buildBackupSummaryFromFile(
 
 export type LiveFeatureCounts = Pick<
   FullBackupCounts,
-  'budgets' | 'billTrackers' | 'accountNotes' | 'smsFingerprints'
+  | 'budgets'
+  | 'billTrackers'
+  | 'accountNotes'
+  | 'smsFingerprints'
+  | 'smsMappings'
+  | 'payeeAliases'
 >;
 
 /**
@@ -109,6 +116,16 @@ export function liveFeatureWipeWarnings(
   if (file.smsFingerprints === 0 && live.smsFingerprints > 0) {
     warnings.push(
       `This backup has no SMS memory. The ${live.smsFingerprints} saved SMS fingerprint(s) on this phone will be deleted.`,
+    );
+  }
+  if (file.smsMappings === 0 && live.smsMappings > 0) {
+    warnings.push(
+      `This backup has no SMS mappings. The ${live.smsMappings} mapping(s) on this phone will be deleted.`,
+    );
+  }
+  if (file.payeeAliases === 0 && live.payeeAliases > 0) {
+    warnings.push(
+      `This backup has no payee aliases. The ${live.payeeAliases} alias(es) on this phone will be deleted.`,
     );
   }
   return warnings;

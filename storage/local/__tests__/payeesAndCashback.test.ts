@@ -81,9 +81,31 @@ function createMemoryDb() {
       sort_order: 1,
     },
   );
+  const payeeAliases: Row[] = [
+    {
+      id: 'al-keep',
+      user_id: 'user-1',
+      payee_id: 'payee-keep-seed',
+      alias: 'APL',
+      sort_order: 0,
+    },
+    {
+      id: 'al-other',
+      user_id: 'user-1',
+      payee_id: 'payee-other',
+      alias: 'HDB',
+      sort_order: 0,
+    },
+  ];
 
   const db = {
     async getAllAsync<T>(sql: string, ...params: unknown[]): Promise<T[]> {
+      if (sql.includes('FROM payee_aliases')) {
+        const userId = params[0] as string;
+        return payeeAliases.filter(
+          (a) => a.user_id === userId,
+        ) as T[];
+      }
       if (sql.includes('FROM payees')) {
         const userId = params[0] as string;
         return payees
@@ -235,6 +257,18 @@ function createMemoryDb() {
         if (idx >= 0) payees.splice(idx, 1);
         return { changes: 1, lastInsertRowId: 0 };
       }
+      if (sql.startsWith('DELETE FROM payee_aliases')) {
+        const [userId, payeeId] = params as [string, string];
+        for (let i = payeeAliases.length - 1; i >= 0; i -= 1) {
+          if (
+            payeeAliases[i]!.user_id === userId &&
+            payeeAliases[i]!.payee_id === payeeId
+          ) {
+            payeeAliases.splice(i, 1);
+          }
+        }
+        return { changes: 1, lastInsertRowId: 0 };
+      }
       if (sql.startsWith('DELETE FROM cashback_rates')) {
         const [userId, id] = params as [string, string];
         const idx = cashbackRates.findIndex(
@@ -252,6 +286,7 @@ function createMemoryDb() {
     transactions,
     recurringTemplates,
     payees,
+    payeeAliases,
   };
 }
 
@@ -277,6 +312,13 @@ describe('payee delete cascade (F6)', () => {
 
     const left = await listPayees(db, 'user-1');
     expect(left.map((p) => p.id)).toEqual(['payee-other']);
+  });
+
+  it('deletePayee removes only that payee aliases', async () => {
+    const { db, payeeAliases } = createMemoryDb();
+    await deletePayee(db, 'user-1', 'payee-keep-seed');
+
+    expect(payeeAliases.map((a) => a.payee_id)).toEqual(['payee-other']);
   });
 
   it('createPayee still works after a delete', async () => {

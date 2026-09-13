@@ -5,6 +5,10 @@
 import { budgetCategoryFlow } from '@/features/budget/domain/flow';
 import { listBudgets } from '@/features/budget/storage/store';
 import {
+  groupAliasesByPayee,
+  listPayeeAliasesForUser,
+} from '@/features/smsPayeeAliases/storage/store';
+import {
   listAllBillTrackerNoteAttachments,
   listAllBillTrackerNotes,
   listBillTrackers,
@@ -69,6 +73,7 @@ export async function loadExportData(
     billTrackerNoteAttachments,
     recurringTemplates,
     budgets,
+    payeeAliases,
   ] = await Promise.all([
     listAllTransactions(db, userId),
     listAccountsIncludingArchived(db, userId),
@@ -87,7 +92,10 @@ export async function loadExportData(
     listAllBillTrackerNoteAttachments(db, userId),
     listRecurringTemplates(db, userId),
     listBudgets(db, userId),
+    listPayeeAliasesForUser(db, userId),
   ]);
+
+  const aliasesByPayee = groupAliasesByPayee(payeeAliases);
 
   const accountName = new Map(accounts.map((a) => [a.id, a.name]));
   const categoryName = new Map(categories.map((c) => [c.id, c.name]));
@@ -251,7 +259,11 @@ export async function loadExportData(
     payees: isGlobalPayee
       ? payees
           .filter((p) => p.accountId == null)
-          .map((p) => ({ name: p.name, icon: p.icon }))
+          .map((p) => ({
+            name: p.name,
+            icon: p.icon,
+            aliases: (aliasesByPayee.get(p.id) ?? []).join(', '),
+          }))
       : [],
     cashbackRates: isGlobalCb
       ? cashbackRates

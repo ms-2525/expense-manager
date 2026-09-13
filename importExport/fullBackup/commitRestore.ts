@@ -23,7 +23,6 @@ import {
 import {
   assertBackupReferentialIntegrity,
   assertForeignKeyCheckResult,
-  sanitizeAutofillObservationRefs,
   RESTORE_MISSING_PROFILE_MESSAGE,
 } from './restoreIntegrity';
 import {
@@ -108,8 +107,6 @@ export async function commitRestore(
     ...tables,
     user_profile: [applyProfileExclusions(profileRow, txnCount)],
   };
-
-  sanitizeAutofillObservationRefs(tables);
 
   // Refuse before DELETE so a broken file never replaces the live ledger.
   assertBackupReferentialIntegrity(tables);

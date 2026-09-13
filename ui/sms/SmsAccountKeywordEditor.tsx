@@ -9,15 +9,20 @@ import {
   removeSmsAccountKeyword,
 } from '@/storage/local';
 import { resolveAccountEmoji } from '@/ui/components/EmojiIcon';
+import { DashedFieldButton } from '@/ui/components/DashedFieldButton';
 import {
-  SmsInlineKeywordAdd,
   SmsKeywordChip,
   SmsKeywordChipWell,
-  SmsSectionAddButton,
   SmsSectionResetButton,
-  useInlineKeywordAdd,
+  smsKeywordAddAccent,
 } from '@/ui/sms/SmsKeywordChips';
+import { SmsKeywordAddPopup } from '@/ui/sms/SmsKeywordAddPopup';
 import { smsHelperText } from '@/ui/sms/smsHelperStyles';
+import {
+  smsKeywordRemoveCopyForSingle,
+  smsKeywordResetCopyForClear,
+} from '@/ui/sms/smsKeywordResetCopy';
+import { SmsKeywordResetConfirmDialog } from '@/ui/sms/SmsKeywordResetConfirmDialog';
 import { SmsTitleWithCount } from '@/ui/sms/SmsTitleWithCount';
 import { colors, fontSize, radii, space } from '@/ui/theme/tokens';
 
@@ -27,7 +32,6 @@ type SmsAccountKeywordEditorProps = {
   accountName: string;
   accountIcon?: string | null;
   accountType?: string | null;
-  onChanged: () => void;
   /** Silent Soft refresh after keyword add/remove/reset persist succeeds. */
   onKeywordsPersisted: () => void | Promise<void>;
 };
@@ -38,13 +42,20 @@ export function SmsAccountKeywordEditor({
   accountName,
   accountIcon,
   accountType,
-  onChanged,
   onKeywordsPersisted,
 }: SmsAccountKeywordEditorProps) {
   const [keywords, setKeywords] = useState<{ id: string; keyword: string }[]>(
     [],
   );
   const [loading, setLoading] = useState(true);
+  const [popupOpen, setPopupOpen] = useState(false);
+  const [resetOpen, setResetOpen] = useState(false);
+  const [resetting, setResetting] = useState(false);
+  const [pendingRemove, setPendingRemove] = useState<{
+    id: string;
+    keyword: string;
+  } | null>(null);
+  const [removing, setRemoving] = useState(false);
   const emoji = resolveAccountEmoji(accountIcon, accountType);
 
   const reload = useCallback(async () => {
@@ -58,32 +69,48 @@ export function SmsAccountKeywordEditor({
     void reload();
   }, [reload]);
 
-  const add = useInlineKeywordAdd(async (trimmed) => {
+  async function addKeyword(trimmed: string) {
     const db = await openAppDatabase();
     await addSmsAccountKeyword(db, userId, accountId, trimmed);
     await reload();
-    onChanged();
     await onKeywordsPersisted();
-  });
+  }
 
   async function removeKeyword(keywordId: string) {
-    const db = await openAppDatabase();
-    await removeSmsAccountKeyword(db, userId, keywordId);
-    await reload();
-    onChanged();
-    await onKeywordsPersisted();
+    if (removing) return;
+    setRemoving(true);
+    try {
+      const db = await openAppDatabase();
+      await removeSmsAccountKeyword(db, userId, keywordId);
+      await reload();
+      await onKeywordsPersisted();
+      setPendingRemove(null);
+    } finally {
+      setRemoving(false);
+    }
   }
 
   async function resetToDefaults() {
-    add.cancelAdding();
-    const db = await openAppDatabase();
-    await clearSmsAccountKeywords(db, userId, accountId);
-    await reload();
-    onChanged();
-    await onKeywordsPersisted();
+    if (resetting) return;
+    setResetting(true);
+    try {
+      const db = await openAppDatabase();
+      await clearSmsAccountKeywords(db, userId, accountId);
+      await reload();
+      await onKeywordsPersisted();
+      setResetOpen(false);
+    } finally {
+      setResetting(false);
+    }
   }
 
   const atDefaults = !loading && keywords.length === 0;
+  const toRemove = keywords.map((row) => row.keyword);
+  const resetCopy = smsKeywordResetCopyForClear(accountName, toRemove.length);
+  const removeCopy =
+    pendingRemove != null
+      ? smsKeywordRemoveCopyForSingle(pendingRemove.keyword, accountName)
+      : null;
 
   return (
     <View style={styles.card}>
@@ -95,49 +122,97 @@ export function SmsAccountKeywordEditor({
           style={styles.name}
         />
         <SmsSectionResetButton
-          onPress={() => void resetToDefaults()}
+          onPress={() => {
+            setPopupOpen(false);
+            setResetOpen(true);
+          }}
           accessibilityLabel={`Reset keywords for ${accountName} to defaults`}
           disabled={atDefaults}
-        />
-        <SmsSectionAddButton
-          onPress={add.startAdding}
-          accessibilityLabel={`Add keyword for ${accountName}`}
         />
       </View>
 
       {loading ? (
         <Text style={styles.loading}>Loading…</Text>
-      ) : keywords.length === 0 && !add.adding ? (
-        <Text style={styles.empty}>
-          No keywords → this account’s SMS inbox shows only{' '}
-          <Text style={styles.emptyStrong}>unmapped</Text> messages
-          (expense/income match, no account chips hit).
-        </Text>
+      ) : keywords.length === 0 ? (
+        <>
+          <Text style={styles.empty}>
+            No keywords → this account’s SMS inbox shows only{' '}
+            <Text style={styles.emptyStrong}>unmapped</Text> messages
+            (expense/income match, no account chips hit).
+          </Text>
+          <DashedFieldButton
+            label="+ Add keyword"
+            accessibilityLabel={`Add keyword for ${accountName}`}
+            onPress={() => setPopupOpen(true)}
+            accent={smsKeywordAddAccent('neutral')}
+            style={styles.addRow}
+          />
+        </>
       ) : null}
 
-      {!loading && (keywords.length > 0 || add.adding) ? (
+      {!loading && keywords.length > 0 ? (
         <SmsKeywordChipWell style={styles.well}>
           {keywords.map((row) => (
             <SmsKeywordChip
               key={row.id}
               label={row.keyword}
               variant="neutral"
-              onRemove={() => void removeKeyword(row.id)}
+              onRemove={() => {
+                setPopupOpen(false);
+                setPendingRemove({ id: row.id, keyword: row.keyword });
+              }}
             />
           ))}
-          {add.adding ? (
-            <SmsInlineKeywordAdd
-              value={add.draft}
-              onChangeText={add.setDraft}
-              onSubmit={() => void add.submit()}
-              onBlur={() => {
-                if (!add.draft.trim()) add.cancelAdding();
-              }}
-              placeholder="Add chip"
-            />
-          ) : null}
+          <DashedFieldButton
+            label="+ Add keyword"
+            accessibilityLabel={`Add keyword for ${accountName}`}
+            onPress={() => setPopupOpen(true)}
+            accent={smsKeywordAddAccent('neutral')}
+            style={styles.addRow}
+          />
         </SmsKeywordChipWell>
       ) : null}
+      <SmsKeywordAddPopup
+        visible={popupOpen}
+        title={`Add keyword for ${accountName}`}
+        variant="neutral"
+        existing={keywords.map((row) => row.keyword)}
+        onSubmit={(trimmed) => void addKeyword(trimmed)}
+        onDismiss={() => setPopupOpen(false)}
+      />
+      <SmsKeywordResetConfirmDialog
+        visible={resetOpen}
+        copy={resetCopy}
+        variant="neutral"
+        toRemove={toRemove}
+        toAdd={[]}
+        loading={resetting}
+        onCancel={() => {
+          if (!resetting) setResetOpen(false);
+        }}
+        onConfirm={() => void resetToDefaults()}
+      />
+      <SmsKeywordResetConfirmDialog
+        visible={pendingRemove != null}
+        copy={
+          removeCopy ?? {
+            title: '',
+            message: '',
+            confirmLabel: 'Remove',
+            confirmDestructive: true,
+          }
+        }
+        variant="neutral"
+        toRemove={pendingRemove != null ? [pendingRemove.keyword] : []}
+        toAdd={[]}
+        loading={removing}
+        onCancel={() => {
+          if (!removing) setPendingRemove(null);
+        }}
+        onConfirm={() => {
+          if (pendingRemove != null) void removeKeyword(pendingRemove.id);
+        }}
+      />
     </View>
   );
 }
@@ -168,6 +243,10 @@ const styles = StyleSheet.create({
   well: {
     borderColor: colors.whiteA05,
     backgroundColor: colors.veilA18,
+  },
+  /** Full-width row below the chips — the well wraps, so force a new line. */
+  addRow: {
+    flexBasis: '100%',
   },
   loading: {
     ...smsHelperText.body,

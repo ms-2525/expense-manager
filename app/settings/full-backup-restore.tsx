@@ -409,6 +409,14 @@ export default function FullBackupRestoreScreen() {
               value: String(counts.smsFingerprints),
             },
             {
+              label: 'SMS mappings',
+              value: String(counts.smsMappings),
+            },
+            {
+              label: 'Payee aliases',
+              value: String(counts.payeeAliases),
+            },
+            {
               label: 'Attachments (records)',
               value: String(counts.attachments),
             },

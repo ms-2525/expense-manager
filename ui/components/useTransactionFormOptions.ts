@@ -72,6 +72,7 @@ export type UseTransactionFormOptionsResult = {
   transferToOptions: SelectOption[];
   modeOptions: SelectOption[];
   payeeOptions: SelectOption[];
+  scopedPayees: Payee[];
   tagOptions: { value: string; label: string }[];
   cashbackSelectOptions: SelectOption[];
   cashbackAccent:
@@ -282,6 +283,7 @@ export function useTransactionFormOptions({
     transferToOptions,
     modeOptions,
     payeeOptions,
+    scopedPayees,
     tagOptions,
     cashbackSelectOptions,
     cashbackAccent,

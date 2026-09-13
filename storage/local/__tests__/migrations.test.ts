@@ -375,9 +375,33 @@ describe('applySchema migrations', () => {
 
     await applySchema(db);
 
+    // v23–v24 (retired SMS autofill tables) are skipped; v34 drops leftovers.
     expect(stamps).toEqual([
-      19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32,
+      19, 20, 21, 22, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35,
     ]);
+    expect(currentVersion()).toBe(SCHEMA_VERSION);
+  });
+
+  it('v34 drops the retired SMS autofill tables', async () => {
+    const { db, execSql, currentVersion } = createMigrationDb({
+      version: 33,
+      columns: {
+        user_profile: CURRENT_PROFILE_COLS,
+      },
+    });
+
+    await applySchema(db);
+
+    expect(
+      execSql.some((sql) =>
+        sql.includes('DROP TABLE IF EXISTS sms_autofill_observations'),
+      ),
+    ).toBe(true);
+    expect(
+      execSql.some((sql) =>
+        sql.includes('DROP TABLE IF EXISTS sms_autofill_settings'),
+      ),
+    ).toBe(true);
     expect(currentVersion()).toBe(SCHEMA_VERSION);
   });
 

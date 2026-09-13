@@ -17,6 +17,10 @@ import {
 } from '@/domain/masters';
 
 import { deleteAllBudgetsForUser } from '@/features/budget/storage/store';
+import {
+  copyPayeeAliases,
+  movePayeeAliases,
+} from '@/features/smsPayeeAliases/storage/store';
 
 import { listAccounts } from './accounts';
 import type { AppDatabase } from './dbWrite';
@@ -441,6 +445,16 @@ async function cloneSimpleNameMaster(
           now,
           now,
         );
+      }
+    }
+  }
+
+  // Payee aliases ride along: one copy per account clone, same text + order.
+  // Without this the global DELETE below cascade-drops every alias.
+  if (config.table === 'payees') {
+    for (const [globalId, perAccount] of clones) {
+      for (const cloneId of perAccount.values()) {
+        await copyPayeeAliases(db, userId, globalId, cloneId);
       }
     }
   }
@@ -1019,6 +1033,15 @@ async function mergeSimpleNameMaster(
         userId,
         oldId,
       );
+    }
+  }
+
+  // Payee aliases merge onto the survivor (same unique pool — survivor
+  // order kept, incoming dupes skipped) before old rows are deleted.
+  if (config.table === 'payees') {
+    for (const [oldId, survivorId] of remaps) {
+      if (oldId === survivorId) continue;
+      await movePayeeAliases(db, userId, oldId, survivorId);
     }
   }
 

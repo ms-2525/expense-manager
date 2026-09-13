@@ -166,7 +166,7 @@ Archive / recurring-tags / Accept-idempotent claims match.
 
 `storage/` does **not** import `ui/**`. React under `storage/` is only `DataModeContext.tsx` (known P2).
 
-`storage/local` **does** import `features/budget` and `features/smsAutofill` table helpers (schema splice + category delete). That is the documented discard hook, not a layer break.
+`storage/local` **does** import `features/budget` and `features/smsMappings` table helpers (schema splice + category delete). That is the documented discard hook, not a layer break.
 
 Internal split (not barreled): `transactions.ts` re-exports `transactionTypes` / `transactionCrud` / `transactionLedger` / `transactionSearch` / `transactionHomeMoney`. `simpleMasters.ts`, `masterLookups.ts`, `dbWrite.ts` are implementation files.
 
@@ -334,7 +334,7 @@ Public product CRUD stays on `@/storage/local`.
 
 | Feature | Route | README | Parked |
 |---------|-------|--------|--------|
-| `features/smsAutofill` | `/settings/sms-autofill` | yes | — |
+| `features/smsMappings` | `/settings/sms-mappings` (+ suggestions) | yes | silent Autofill retired |
 | `features/budget` | `/budget` (tab) | yes | `wouldExceedBudgets` exported, **unwired** on save paths (guarded by tests) |
 
 Do not move core ledger into `features/`.

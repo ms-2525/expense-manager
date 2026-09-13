@@ -5,6 +5,10 @@
  * share one source of truth.
  */
 
+/** Must match `capture/android/smsJsLiveness.ts`. */
+const SMS_JS_LIVENESS_FILENAME = 'sms_js_liveness';
+const SMS_JS_LIVENESS_MAX_AGE_MS = 4000;
+
 const fs = require('fs');
 const path = require('path');
 
@@ -64,27 +68,25 @@ function writeSmsLiveProguard(projectRoot, androidPackage) {
 function smsLiveReceiverSource(androidPackage) {
   return `package ${androidPackage}.sms
 
-import android.app.ActivityManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.provider.Telephony
 import com.facebook.react.HeadlessJsTaskService
+import java.io.File
 
 /**
- * Catches SMS_RECEIVED while the UI is not on screen and starts the headless
- * JS task (see index.js -> SmsLiveTask). Visible UI stays on the JS
- * sms-listener path so we do not double-run parse/notify.
- *
- * Do not use process IMPORTANCE_FOREGROUND as "JS will handle this": Vivo /
- * OriginOS still reports that after Home while the JS thread is frozen, so
- * the native path was skipped and the tray only appeared on the next open.
+ * Catches SMS_RECEIVED while JS is not actually pumping and starts the
+ * headless JS task (see index.js -> SmsLiveTask). A fresh JS liveness file
+ * means the sms-listener path is alive — skip native so we do not double-run
+ * parse/notify. Do not skip on task-visible or process-foreground flags:
+ * Vivo OriginOS still reports those after Home while the JS thread is frozen.
  */
 class SmsLiveReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent?) {
     if (intent?.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION) return
-    if (isUiInteractive(context)) return
+    if (isJsListenerAlive(context)) return
 
     val messages = Telephony.Sms.Intents.getMessagesFromIntent(intent)
     if (messages.isNullOrEmpty()) return
@@ -122,32 +124,24 @@ class SmsLiveReceiver : BroadcastReceiver() {
   }
 
   /**
-   * True only when a task for this app is actually on screen.
-   * Home / recents / freeze: run the native path even if importance is still
-   * FOREGROUND. Empty appTasks is not proof of a visible UI (OEM) — prefer
-   * native; JS tray dedupe drops a double parse.
+   * True only when JS recently wrote ${SMS_JS_LIVENESS_FILENAME}.
+   * Missing / unreadable / stale → run native. Tray dedupe drops a double parse.
    */
-  private fun isUiInteractive(context: Context): Boolean {
-    val activityManager =
-      context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
-        ?: return false
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-      val tasks = activityManager.appTasks
-      if (!tasks.isNullOrEmpty()) {
-        return tasks.any { task ->
-          try {
-            task.taskInfo.isVisible
-          } catch (_error: Exception) {
-            false
-          }
-        }
-      }
-      return false
+  private fun isJsListenerAlive(context: Context): Boolean {
+    return try {
+      val file = File(context.filesDir, JS_LIVENESS_FILENAME)
+      if (!file.isFile) return false
+      val written = file.readText().trim().toLongOrNull() ?: return false
+      val age = System.currentTimeMillis() - written
+      age in 0L..JS_LIVENESS_MAX_AGE_MS
+    } catch (_error: Exception) {
+      false
     }
-    val state = ActivityManager.RunningAppProcessInfo()
-    ActivityManager.getMyMemoryState(state)
-    return state.importance ==
-      ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+  }
+
+  companion object {
+    private const val JS_LIVENESS_FILENAME = "${SMS_JS_LIVENESS_FILENAME}"
+    private const val JS_LIVENESS_MAX_AGE_MS = ${SMS_JS_LIVENESS_MAX_AGE_MS}L
   }
 }
 `;
@@ -278,4 +272,6 @@ module.exports = {
   smsLiveReceiverSource,
   smsLiveTaskServiceSource,
   applySmsLiveProguard,
+  SMS_JS_LIVENESS_FILENAME,
+  SMS_JS_LIVENESS_MAX_AGE_MS,
 };

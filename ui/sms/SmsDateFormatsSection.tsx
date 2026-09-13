@@ -2,10 +2,10 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import {
   SMS_DATE_FORMAT_EXAMPLE_LABEL,
-  SMS_DATE_FORMAT_FOOTNOTE,
   SMS_DATE_FORMAT_GROUPS,
   SMS_DATE_STORAGE_EXAMPLE,
 } from '@/domain/sms/supportedDateFormats';
+import { SettingsDivider } from '@/ui/components/SettingsList';
 import {
   SmsKeywordChipWell,
   SmsStaticChip,
@@ -37,18 +37,19 @@ export function SmsDateFormatsSection() {
         SMS text matches any of these (read-only):
       </Text>
 
-      {SMS_DATE_FORMAT_GROUPS.map((group) => (
-        <View key={group.title} style={styles.group}>
-          <Text style={styles.groupTitle}>{group.title}</Text>
-          <SmsKeywordChipWell>
-            {group.examples.map((example) => (
-              <SmsStaticChip key={example} label={example} variant="currency" />
-            ))}
-          </SmsKeywordChipWell>
-        </View>
-      ))}
-
-      <Text style={styles.footnote}>{SMS_DATE_FORMAT_FOOTNOTE}</Text>
+      <SmsKeywordChipWell>
+        {SMS_DATE_FORMAT_GROUPS.map((group) => (
+          <View key={group.title} style={styles.group}>
+            <Text style={styles.groupTitle}>{group.title}</Text>
+            <View style={styles.groupChips}>
+              {group.examples.map((example) => (
+                <SmsStaticChip key={example} label={example} variant="date" />
+              ))}
+            </View>
+          </View>
+        ))}
+      </SmsKeywordChipWell>
+      <SettingsDivider style={styles.divider} />
     </View>
   );
 }
@@ -72,19 +73,33 @@ const styles = StyleSheet.create({
   },
   detailStrong: {
     ...smsHelperText.bodyStrong,
+    color: colors.accentPurple,
   },
+  /**
+   * One sub-header + its example pills. Nesting keeps the well's `gap`
+   * (6) only *between* groups — a flat list made the header→pills gap
+   * 3 + 6 = 9px and pills→next header 6 + 6 = 12px.
+   */
   group: {
-    marginBottom: space[10],
+    flexBasis: '100%',
+    minWidth: 0,
   },
   groupTitle: {
     ...smsHelperText.groupLabel,
-    marginBottom: space[6],
+    marginBottom: space[3],
     marginLeft: space[2],
+    /** Android font padding would pad the text box and inflate the gap below. */
+    includeFontPadding: false,
   },
-  footnote: {
-    ...smsHelperText.body,
-    marginTop: space[2],
-    paddingHorizontal: space[2],
-    color: colors.textMuted,
+  groupChips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'flex-start',
+    gap: space[6],
+  },
+  /** Hairline between fields — white, spacing above only. */
+  divider: {
+    marginTop: space[12],
+    backgroundColor: colors.whiteA72,
   },
 });

@@ -1,0 +1,1527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PROTOTYPE — SMS mappings</title>
+  <!--
+    Two screens: live mappings (what the app uses) and on-demand
+    SMS suggestions (dropdown count + Analyse).
+    THROWAWAY — do not ship. Tokens mirrored from ui/theme/tokens.ts.
+  -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #000814;
+      --elev: #041028;
+      --surface: #0a1f3d;
+      --surface-alt: #081b36;
+      --stroke: rgba(255,255,255,0.07);
+      --stroke-strong: rgba(255,255,255,0.12);
+      --field: rgba(255,255,255,0.26);
+      --text: #f0f4fa;
+      --soft: #c5d0e0;
+      --muted: #7f8ba4;
+      --secondary: #6d82a0;
+      --primary: #1d4ed8;
+      --primary-ink: #6bb6ff;
+      --primary-soft: rgba(107,182,255,0.18);
+      --primary-border: rgba(107,182,255,0.45);
+      --pos: #3dde7a;
+      --pos-soft: rgba(61,222,122,0.12);
+      --neg: #ff7a8a;
+      --neg-soft: rgba(255,122,138,0.12);
+      --intel: #c084fc;
+      --intel-soft: rgba(192,132,252,0.16);
+      --intel-border: rgba(192,132,252,0.32);
+      --success-border: rgba(61,180,110,0.38);
+      --success-label: #6bcf8e;
+      --danger-border: rgba(220,100,115,0.36);
+      --danger-bg: rgba(160,50,65,0.26);
+      --danger-label: #e88996;
+      --warn-label: #c9ad55;
+      --warn-bg: rgba(160,120,30,0.22);
+      --scrim: rgba(0,8,20,0.72);
+      --font: "Manrope", system-ui, sans-serif;
+      --phone-w: 360px;
+      --radius-card: 18px;
+      --radius-md: 14px;
+      --radius-sm: 12px;
+      --radius-pill: 9999px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font);
+      background: linear-gradient(180deg, #041028 0%, #000814 28%, #00050d 100%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 18px 14px 40px;
+      -webkit-font-smoothing: antialiased;
+    }
+    .page { max-width: 1120px; margin: 0 auto; }
+    .banner {
+      padding: 10px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,51,170,0.28);
+      background: rgba(255,51,170,0.10);
+      color: #ffb3dd;
+      font-size: 12.5px;
+      line-height: 1.5;
+      margin-bottom: 14px;
+    }
+    .banner strong { color: #ff33aa; }
+    h1 { font-size: 22px; font-weight: 800; letter-spacing: -0.03em; }
+    .lede { color: var(--muted); font-size: 13.5px; line-height: 1.55; margin: 8px 0 14px; max-width: 82ch; }
+    .stage { display: flex; flex-wrap: wrap; gap: 22px; align-items: flex-start; }
+    .aside { flex: 1; min-width: 280px; max-width: 460px; }
+    .verdict, .try, .walk {
+      border: 1px solid var(--stroke-strong);
+      background: rgba(10,31,61,0.75);
+      border-radius: 16px;
+      padding: 14px 16px;
+      margin-bottom: 12px;
+    }
+    .verdict h2, .try h2, .walk h2 { font-size: 16px; font-weight: 800; letter-spacing: -0.02em; }
+    .tag {
+      display: inline-block;
+      margin: 8px 6px 0 0;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .tag.ok { background: rgba(61,222,122,0.14); color: var(--pos); }
+    .tag.info { background: var(--primary-soft); color: #9ec1ff; }
+    .tag.intel { background: var(--intel-soft); color: var(--intel); }
+    .verdict p, .try p, .walk p { color: var(--soft); font-size: 13px; line-height: 1.55; margin-top: 10px; }
+    .verdict ul, .walk ol { margin: 10px 0 0 18px; color: var(--soft); font-size: 13px; line-height: 1.5; }
+    .verdict li, .walk li { margin-top: 4px; }
+    .try-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .try-row button, .walk button {
+      border: 1.5px solid var(--field);
+      background: var(--surface);
+      color: var(--soft);
+      border-radius: var(--radius-pill);
+      padding: 6px 10px;
+      font: 700 12px var(--font);
+      cursor: pointer;
+    }
+    .try-row button.on { background: var(--intel-soft); border-color: var(--intel-border); color: #fff; }
+    .fill-box {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: #00050d;
+      border: 1px solid var(--stroke);
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: var(--soft);
+    }
+    .fill-box b { color: var(--text); }
+    .fill-box .miss { color: var(--muted); }
+    .state {
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: #00050d;
+      border: 1px solid var(--stroke);
+      font: 600 11px/1.45 ui-monospace, "Cascadia Code", monospace;
+      color: var(--muted);
+      white-space: pre-wrap;
+    }
+    .state b { color: var(--text); }
+
+    .phone {
+      width: var(--phone-w);
+      height: 820px;
+      background: var(--bg);
+      border: 1px solid var(--stroke-strong);
+      border-radius: 32px;
+      overflow: hidden;
+      box-shadow: 0 24px 70px rgba(0,0,0,0.5);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      flex-shrink: 0;
+    }
+    .status {
+      height: 26px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 18px 0;
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 600;
+      background: linear-gradient(180deg, var(--elev), transparent);
+    }
+    .stack-h {
+      padding: 6px 10px 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .back {
+      width: 40px; height: 40px; border-radius: 999px;
+      border: 0; background: transparent; color: var(--text);
+      display: grid; place-items: center; cursor: pointer; font-size: 22px;
+    }
+    .stack-h .title {
+      flex: 1; font-size: 17px; font-weight: 800;
+      letter-spacing: -0.03em; min-width: 0; color: var(--intel);
+    }
+    .rings { display: flex; gap: 8px; flex-shrink: 0; }
+    .ring {
+      width: 40px; height: 40px; border-radius: 999px;
+      border: 1.5px solid var(--field);
+      background: var(--surface);
+      color: var(--text);
+      display: grid; place-items: center;
+      cursor: pointer; padding: 0;
+    }
+    .ring svg { width: 22px; height: 22px; }
+    .ring.on {
+      border-color: var(--intel-border);
+      background: var(--intel-soft);
+      color: var(--intel);
+    }
+    .body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0 12px 72px;
+      scrollbar-width: thin;
+      scrollbar-color: var(--stroke-strong) transparent;
+    }
+
+    .toolbar {
+      display: flex;
+      gap: 8px;
+      align-items: stretch;
+      margin: 4px 0 10px;
+    }
+    .toolbar .grow { flex: 1; min-width: 0; }
+    label.fld {
+      display: block;
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--muted);
+      margin: 0 0 4px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    select, input[type="text"] {
+      width: 100%; height: 48px;
+      border-radius: 12px;
+      border: 1.5px solid var(--field);
+      background: rgba(0,8,20,0.45);
+      color: var(--text);
+      font: 600 14px var(--font);
+      padding: 0 12px;
+    }
+    .btn-analyse {
+      height: 48px;
+      margin-top: 18px;
+      padding: 0 16px;
+      border-radius: 12px;
+      border: 1.5px solid var(--primary-border);
+      background: var(--surface);
+      color: var(--primary-ink);
+      font: 700 14px var(--font);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .headline {
+      margin: 0 0 10px;
+      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      border: 1.5px solid var(--intel-border);
+      background: var(--intel-soft);
+    }
+    .headline .kicker {
+      font-size: 10px; font-weight: 800; letter-spacing: 0.06em;
+      text-transform: uppercase; color: var(--intel);
+    }
+    .headline p { font-size: 13px; line-height: 1.45; color: var(--text); font-weight: 650; margin-top: 4px; }
+    .headline .sub { color: var(--soft); font-weight: 600; font-size: 12px; margin-top: 6px; line-height: 1.4; }
+    .headline .hidden { color: var(--warn-label); font-weight: 600; font-size: 12px; margin-top: 6px; line-height: 1.4; }
+
+    .sec {
+      font-size: 11px; font-weight: 800; letter-spacing: 0.06em;
+      text-transform: uppercase; color: var(--muted);
+      margin: 12px 0 8px;
+    }
+    .sec-split {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 16px 0 12px;
+    }
+    .sec-split::before,
+    .sec-split::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: var(--stroke-strong);
+    }
+    .sec-split span {
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      color: var(--soft);
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    .card {
+      border-radius: var(--radius-card);
+      border: 1.5px solid rgba(77,163,255,0.38);
+      background: linear-gradient(135deg, rgba(20,52,95,0.98), rgba(8,27,54,1));
+      padding: 12px 14px;
+      margin-bottom: 10px;
+    }
+    .card-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+    .word { font-size: 16px; font-weight: 800; letter-spacing: -0.02em; }
+    .n-sms {
+      font-size: 12px; font-weight: 800; color: var(--primary-ink);
+      background: transparent; border: 0; padding: 0; cursor: pointer;
+      text-decoration: underline; text-underline-offset: 3px;
+    }
+    .mix-list { margin-top: 4px; display: flex; flex-direction: column; gap: 2px; }
+    .mix-line {
+      font-size: 12px; font-weight: 650; color: var(--soft);
+      display: flex; justify-content: space-between; gap: 8px;
+    }
+    .mix-line span { color: var(--muted); font-weight: 700; }
+    .mix-more {
+      margin-top: 4px; border: 0; background: transparent;
+      color: var(--primary-ink); font: 700 12px var(--font);
+      cursor: pointer; text-align: left; padding: 0;
+    }
+    .mix-note {
+      font-size: 12px; font-weight: 700; color: var(--warn-label);
+      margin: 0 0 4px;
+    }
+    .txn-row {
+      padding: 10px 0;
+      border-bottom: 1px solid var(--stroke);
+    }
+    .txn-row:last-child { border-bottom: 0; }
+    .txn-body { font-size: 12px; color: var(--soft); line-height: 1.4; font-weight: 600; }
+    .txn-labs { font-size: 11px; color: var(--muted); margin-top: 4px; font-weight: 650; }
+    .match-preview { font-size: 11px; color: var(--intel); font-weight: 700; margin-top: 2px; }
+
+    .ev { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+    .ev-box {
+      border: 1.5px solid var(--stroke-strong);
+      background: rgba(0, 8, 20, 0.45);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+    .ev-box-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .ev-k { font-size: 11px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+    .ev-v { font-size: 13px; font-weight: 700; min-width: 0; margin-top: 4px; }
+    .ev-v .mix { font-size: 11px; font-weight: 600; color: var(--soft); margin-top: 2px; }
+    .mark {
+      font-size: 10px; font-weight: 800; letter-spacing: 0.04em;
+      text-transform: uppercase; border-radius: 999px; padding: 3px 7px;
+      height: fit-content; white-space: nowrap;
+    }
+    .mark.always { background: var(--pos-soft); color: var(--pos); }
+    .mark.mixed { background: var(--warn-bg); color: var(--warn-label); }
+    .mark.empty { background: rgba(127,139,164,0.14); color: var(--muted); }
+
+    .would {
+      margin-top: 10px;
+      padding: 8px 10px;
+      border-radius: 12px;
+      background: rgba(0,8,20,0.45);
+      border: 1px solid var(--stroke-strong);
+      font-size: 12.5px;
+      line-height: 1.4;
+    }
+    .would b { font-weight: 800; }
+    .would .skip { color: var(--muted); }
+
+    .btn-row { display: flex; gap: 8px; margin-top: 10px; }
+    .btn {
+      flex: 1; height: 40px; border-radius: 12px;
+      border: 1.5px solid var(--primary-border);
+      background: var(--surface);
+      color: var(--primary-ink);
+      font: 700 13px var(--font);
+      cursor: pointer;
+    }
+    .btn.success { border-color: var(--success-border); color: var(--success-label); }
+    .btn.danger { border-color: var(--danger-border); color: var(--danger-label); }
+    .btn.ghost { border-color: var(--field); color: var(--soft); }
+    .btn:disabled { opacity: 0.4; cursor: default; }
+
+    .saved {
+      border-radius: var(--radius-md);
+      border: 1.5px solid var(--stroke-strong);
+      background: var(--surface);
+      padding: 12px 14px;
+      margin-bottom: 8px;
+      cursor: pointer;
+    }
+    .saved .expr { font-size: 14px; font-weight: 800; color: var(--intel); margin-bottom: 8px; }
+    .saved-line {
+      display: block;
+      font-size: 13px;
+      line-height: 1.45;
+      color: var(--soft);
+      font-weight: 600;
+    }
+    .saved-line .k { color: var(--muted); font-weight: 700; }
+
+    .mapped-shell {
+      border: 1.5px dashed var(--stroke-strong);
+      border-radius: 14px;
+      background: rgba(8, 27, 54, 0.55);
+      margin: 4px 0 10px;
+      overflow: hidden;
+    }
+    .dash {
+      width: 100%;
+      min-height: 48px;
+      border: 0;
+      background: transparent;
+      color: var(--text);
+      font: 800 14px var(--font);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      text-align: left;
+    }
+    .dash .dash-lab { font-size: 11px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--intel); display: block; }
+    .dash .dash-count { font-size: 15px; font-weight: 800; margin-top: 2px; display: block; }
+    .dash .caret { color: var(--muted); font-size: 16px; }
+    .mapped-body { padding: 0 10px 10px; display: flex; flex-direction: column; gap: 8px; }
+    .mapped-body .card { margin-bottom: 0; }
+    .mapped { margin-bottom: 0; }
+    .cmp { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+    .cmp-row { display: grid; grid-template-columns: 88px 1fr 22px; gap: 6px; align-items: start; }
+    .cmp-k { font-size: 11px; font-weight: 700; color: var(--muted); padding-top: 2px; }
+    .cmp-v { font-size: 13px; font-weight: 700; min-width: 0; }
+    .cmp-v .mix { font-size: 11px; font-weight: 600; color: var(--soft); margin-top: 2px; }
+    .tick, .cross {
+      width: 22px; height: 22px; border-radius: 999px;
+      display: grid; place-items: center;
+      font: 800 12px var(--font);
+      flex-shrink: 0;
+    }
+    .tick { background: var(--pos-soft); color: var(--pos); }
+    .cross { background: var(--neg-soft); color: var(--neg); }
+
+    .empty {
+      margin-top: 24px;
+      padding: 22px 16px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.5;
+      border: 1px dashed var(--stroke-strong);
+      border-radius: var(--radius-md);
+    }
+    .empty b { color: var(--text); display: block; font-size: 15px; margin-bottom: 6px; }
+
+    .tabbar {
+      position: absolute; left: 12px; right: 12px; bottom: 10px;
+      height: 52px; border-radius: 18px; background: #0b0d12;
+      border: 1px solid var(--stroke-strong);
+      display: flex; align-items: center; justify-content: space-around;
+      color: var(--muted); font-size: 9px; font-weight: 700;
+    }
+    .tabbar span.on { color: var(--intel); }
+
+    .scrim {
+      position: absolute; inset: 0;
+      background: var(--scrim);
+      display: flex; align-items: flex-end; justify-content: center;
+      padding: 12px;
+      z-index: 8;
+    }
+    .sheet {
+      width: 100%;
+      max-height: 92%;
+      overflow: auto;
+      background: var(--surface);
+      border: 1.5px solid var(--stroke-strong);
+      border-radius: 18px;
+      padding: 16px 16px 14px;
+    }
+    .sheet h3 { font-size: 16px; font-weight: 800; margin-bottom: 4px; }
+    .hint { font-size: 12px; color: var(--muted); line-height: 1.4; margin-bottom: 12px; }
+    input.bad { border-color: var(--danger-border); }
+    .err {
+      margin-top: 6px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: var(--danger-bg);
+      border: 1px solid var(--danger-border);
+      color: var(--danger-label);
+      font-size: 12px;
+      font-weight: 650;
+      line-height: 1.4;
+    }
+    .fmt { font-size: 11px; color: var(--secondary); margin-top: 4px; line-height: 1.4; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="banner">
+      <strong>PROTOTYPE — throwaway.</strong>
+      Two screens. Live mappings are what the app uses. Sparkle opens suggestions — they stay empty until Analyse.
+    </div>
+    <h1>SMS mappings · live list + suggestions</h1>
+    <p class="lede">
+      First screen is only what you have added (live). Top-right sparkle opens SMS suggestions.
+      There, pick <strong>at least N SMS</strong> from the dropdown, then tap <strong>Analyse</strong>.
+      After Analyse, already-mapped keywords sit in a collapsed block (count on the row).
+      New suggestions are A–Z below. Overlapping match groups cannot both be saved.
+    </p>
+    <div class="stage">
+      <div id="phone" class="phone"></div>
+      <div class="aside">
+        <div class="verdict">
+          <h2>What to look at</h2>
+          <span class="tag intel">Two screens</span>
+          <span class="tag info">Analyse on demand</span>
+          <span class="tag ok">Overlap = error</span>
+          <ul>
+            <li><strong>Live list</strong> — Category, Subcategory, Payee each on their own line. No Live pill.</li>
+            <li><strong>Overlap</strong> — (swiggy) + (swiggy+upi) cannot both be saved. (swiggy+upi) and (swiggy+neft) can.</li>
+            <li><strong>Already mapped</strong> — collapsed by default with a count. Tick / cross vs the live rule. New suggestions A–Z below.</li>
+          </ul>
+        </div>
+        <div class="walk">
+          <h2>Guided clicks</h2>
+          <ol>
+            <li><button type="button" data-act="go-live">Live list</button> — one mapping is already on: Netflix.</li>
+            <li><button type="button" data-act="go-sug">Sparkle → suggestions</button> — empty until Analyse.</li>
+            <li>Set dropdown then <button type="button" data-act="run-analyse">Analyse</button> — Already mapped · 1 is collapsed; NETFLIX is not in the A–Z list.</li>
+            <li><button type="button" data-act="toggle-mapped">Expand already mapped</button> — ticks only when it matches; no extra “Live Netflix” line.</li>
+            <li>On SWIGGY, mixed subcategory is one value per line. <button type="button" data-act="show-mix" data-key="swiggy:sub">Show more</button> if over 3. Tap <button type="button" data-act="show-txns" data-word="swiggy">6 SMS</button> for the transactions. <button type="button" data-act="add-swiggy">Add mapping</button> shows mixed options on the form.</li>
+            <li><button type="button" data-act="overlap-swiggy">Save (swiggy) over (swiggy+upi)</button> — overlap error, not saved.</li>
+            <li><button type="button" data-act="ok-neft">Save (swiggy+neft) next to (swiggy+upi)</button> — unique groups, allowed.</li>
+          </ol>
+        </div>
+        <div class="try">
+          <h2>Try an incoming SMS</h2>
+          <p>Uses <strong>live mappings only</strong> (not pending suggestions).</p>
+          <div class="try-row" id="incoming-btns"></div>
+          <div class="fill-box" id="incoming-fill"></div>
+        </div>
+        <div class="state" id="state"></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+const MIN_OPTIONS = [2, 3, 4, 5, 6];
+const MATCH_FORMAT_ERROR =
+  "Use (word) or (word+word), groups separated by commas. Example: (swiggy+upi), (zomato)";
+const OVERLAP_ERROR =
+  "Overlaps a live mapping. Unique groups like (swiggy+upi) and (swiggy+neft) are OK. A lone (swiggy) cannot sit next to (swiggy+upi).";
+const WORD_RE = /^[a-z0-9][a-z0-9._@-]*$/i;
+const CATS = ["Food", "Subscriptions", "Shopping", "Groceries", "Travel", "Misc"];
+const SUBS = {
+  Food: ["Delivery", "Groceries", "Dining", "Cafe"],
+  Subscriptions: ["OTT"],
+  Shopping: ["Online"],
+  Groceries: ["Supermarket"],
+  Travel: ["Train"],
+  Misc: [],
+};
+const PAYEES = ["Swiggy", "Zomato", "Netflix", "Amazon", "IRCTC"];
+
+const SMS_TXNS = [
+  { id: 1, word: "swiggy", body: "INR 249 paid to SWIGGY via UPI. Avl Bal INR 12000.", category: "Food", subcategory: "Delivery", payee: "Swiggy" },
+  { id: 2, word: "swiggy", body: "Rs.180 debited to swiggy@ybl via UPI.", category: "Food", subcategory: "Delivery", payee: "Swiggy" },
+  { id: 3, word: "swiggy", body: "INR 99 paid to SWIGGY BANGALORE via UPI.", category: "Food", subcategory: "Dining", payee: "Swiggy" },
+  { id: 4, word: "swiggy", body: "INR 320 spent at SWIGGY on card XX11.", category: "Food", subcategory: "Cafe", payee: "Swiggy" },
+  { id: 5, word: "swiggy", body: "INR 1500 NEFT to SWIGGY INSTAMART.", category: "Food", subcategory: "Groceries", payee: "Swiggy" },
+  { id: 6, word: "swiggy", body: "INR 600 paid to SWIGGY INSTAMART via NEFT.", category: "Food", subcategory: "Groceries", payee: "Swiggy" },
+  { id: 7, word: "netflix", body: "INR 199 spent at NETFLIX on card XX11.", category: "Subscriptions", subcategory: "OTT", payee: "Netflix" },
+  { id: 8, word: "netflix", body: "INR 199 spent at NETFLIX on card XX11.", category: "Subscriptions", subcategory: "OTT", payee: "Netflix" },
+  { id: 9, word: "netflix", body: "INR 199 spent at NETFLIX on card XX11.", category: "Subscriptions", subcategory: "OTT", payee: "Netflix" },
+  { id: 10, word: "zomato", body: "INR 420 paid to ZOMATO via UPI.", category: "Food", subcategory: "Delivery", payee: "Zomato" },
+  { id: 11, word: "zomato", body: "INR 310 paid to ZOMATO via UPI.", category: "Food", subcategory: "Delivery", payee: "Zomato" },
+  { id: 12, word: "amazon", body: "INR 899 spent at AMAZON on card.", category: "Shopping", subcategory: "Online", payee: "Amazon" },
+  { id: 13, word: "amazon", body: "INR 1299 spent at AMAZON on card.", category: "Shopping", subcategory: "Online", payee: "Amazon" },
+  { id: 14, word: "amazon", body: "INR 450 spent at AMAZON on card.", category: "Shopping", subcategory: "Online", payee: "Amazon" },
+  { id: 15, word: "amazon", body: "INR 2100 spent at AMAZON FRESH.", category: "Groceries", subcategory: "Supermarket", payee: "Amazon" },
+  { id: 16, word: "amazon", body: "INR 340 spent at AMAZON FRESH.", category: "Groceries", subcategory: "Supermarket", payee: "Amazon" },
+  { id: 17, word: "irctc", body: "INR 1540 paid to IRCTC via UPI.", category: "Travel", subcategory: "Train", payee: "IRCTC" },
+  { id: 18, word: null, body: "INR 500 debited from A/c XX1234 on 07-08-26. Avl Bal INR 12000.", category: "Misc", subcategory: null, payee: null },
+];
+
+const INCOMING = [
+  { id: "upi", label: "Swiggy + UPI", body: "INR 249 paid to SWIGGY via UPI. Avl Bal INR 9000." },
+  { id: "neft", label: "Swiggy + NEFT", body: "INR 1500 NEFT to SWIGGY INSTAMART." },
+  { id: "zomato", label: "Zomato", body: "INR 420 paid to ZOMATO via UPI." },
+  { id: "netflix", label: "Netflix", body: "INR 199 spent at NETFLIX on card XX11." },
+  { id: "amazon", label: "Amazon Fresh", body: "INR 340 spent at AMAZON FRESH." },
+  { id: "generic", label: "Generic debit", body: "INR 500 debited from A/c XX1234. Avl Bal INR 12000." },
+];
+
+function parseMatchExpression(raw) {
+  const text = String(raw || "").trim();
+  if (!text || text.indexOf("(") < 0 || text.indexOf(")") < 0) {
+    return { ok: false, groups: [], error: MATCH_FORMAT_ERROR };
+  }
+  const groups = [];
+  const re = /\(([^)]*)\)/g;
+  let m;
+  let last = 0;
+  while ((m = re.exec(text))) {
+    const between = text.slice(last, m.index).trim();
+    if (last === 0) {
+      if (between) return { ok: false, groups: [], error: MATCH_FORMAT_ERROR };
+    } else if (between !== ",") {
+      return { ok: false, groups: [], error: MATCH_FORMAT_ERROR };
+    }
+    const inner = m[1].trim();
+    if (!inner) return { ok: false, groups: [], error: MATCH_FORMAT_ERROR };
+    const parts = inner.split("+").map((p) => p.trim());
+    if (parts.some((p) => !p) || !parts.length) {
+      return { ok: false, groups: [], error: MATCH_FORMAT_ERROR };
+    }
+    if (parts.some((p) => !WORD_RE.test(p))) {
+      return { ok: false, groups: [], error: MATCH_FORMAT_ERROR };
+    }
+    groups.push(parts.map((p) => p.toLowerCase()));
+    last = m.index + m[0].length;
+  }
+  if (!groups.length || text.slice(last).trim()) {
+    return { ok: false, groups: [], error: MATCH_FORMAT_ERROR };
+  }
+  return { ok: true, groups, error: null };
+}
+
+function isWordChar(ch) {
+  return ch ? /[a-z0-9_]/i.test(ch) : false;
+}
+
+function bodyHasTerm(body, term) {
+  const hay = String(body || "").toLowerCase();
+  const needle = term.toLowerCase();
+  let from = 0;
+  while (from < hay.length) {
+    const idx = hay.indexOf(needle, from);
+    if (idx < 0) return false;
+    const before = idx === 0 || !isWordChar(hay[idx - 1]);
+    const after = idx + needle.length >= hay.length || !isWordChar(hay[idx + needle.length]);
+    if (before && after) return true;
+    from = idx + 1;
+  }
+  return false;
+}
+
+function groupMatchesBody(group, body) {
+  return group.every((term) => bodyHasTerm(body, term));
+}
+
+function matchingGroupSize(parsed, body) {
+  if (!parsed || !parsed.ok) return 0;
+  let best = 0;
+  for (const g of parsed.groups) {
+    if (groupMatchesBody(g, body) && g.length > best) best = g.length;
+  }
+  return best;
+}
+
+function formatExpression(groups) {
+  return groups.map((g) => "(" + g.join("+") + ")").join(", ");
+}
+
+function setOf(group) {
+  return new Set(group.map((t) => t.toLowerCase()));
+}
+
+function isSubset(small, big) {
+  if (!small.size) return false;
+  for (const x of small) if (!big.has(x)) return false;
+  return true;
+}
+
+/** True when one group is the same as, or fully inside, the other. */
+function groupsOverlap(a, b) {
+  const A = setOf(a);
+  const B = setOf(b);
+  return isSubset(A, B) || isSubset(B, A);
+}
+
+function parsedGroupsOverlap(left, right) {
+  if (!left.ok || !right.ok) return false;
+  for (const g1 of left.groups) {
+    for (const g2 of right.groups) {
+      if (groupsOverlap(g1, g2)) return true;
+    }
+  }
+  return false;
+}
+
+function findOverlap(matchText, rules, exceptId) {
+  const parsed = parseMatchExpression(matchText);
+  if (!parsed.ok) return null;
+  for (const rule of rules) {
+    if (exceptId && rule.id === exceptId) continue;
+    const other = parseMatchExpression(rule.match);
+    if (parsedGroupsOverlap(parsed, other)) return rule;
+  }
+  return null;
+}
+
+function overlapError(rule) {
+  return "Overlaps live mapping " + rule.match + ". Unique groups like (swiggy+upi) and (swiggy+neft) are OK. A lone word cannot sit next to a tighter group of the same word.";
+}
+
+function rulesCoveringWord(word, rules) {
+  const lone = { ok: true, groups: [[word]] };
+  return rules.filter((rule) => parsedGroupsOverlap(lone, parseMatchExpression(rule.match)));
+}
+
+function fieldAgreement(rows, key) {
+  const counts = new Map();
+  let blank = 0;
+  for (const row of rows) {
+    const v = row[key];
+    if (!v) { blank += 1; continue; }
+    counts.set(v, (counts.get(v) || 0) + 1);
+  }
+  const filled = rows.length - blank;
+  const entries = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  if (filled === 0) {
+    return { status: "empty", value: null, filled: 0, blank, total: rows.length, entries };
+  }
+  const always = entries.length === 1 && blank === 0;
+  return {
+    status: always ? "always" : "mixed",
+    value: always ? entries[0][0] : null,
+    filled, blank, total: rows.length, entries,
+  };
+}
+
+function mixItems(ag) {
+  const items = ag.entries.map(([name, n]) => ({ name, n }));
+  if (ag.blank) items.push({ name: "(blank)", n: ag.blank });
+  return items;
+}
+
+function mixListHtml(ag, key, title) {
+  const items = mixItems(ag);
+  if (!items.length) return "";
+  const extra = items.length > 3;
+  const shown = extra ? items.slice(0, 3) : items;
+  const rest = items.length - shown.length;
+  const allJson = encodeURIComponent(JSON.stringify(items));
+  return `<div class="mix-list">
+    ${shown.map((i) => `<div class="mix-line">${esc(i.name)} <span>${i.n}</span></div>`).join("")}
+    ${rest > 0 ? `<button type="button" class="mix-more" data-act="show-mix" data-title="${esc(title || "Mixed")}" data-items="${allJson}">Show ${rest} more</button>` : ""}
+  </div>`;
+}
+
+function wouldFillFromAgreement(cat, sub, payee) {
+  const fill = {
+    category: cat.status === "always" ? cat.value : null,
+    subcategory: cat.status === "always" && sub.status === "always" ? sub.value : null,
+    payee: payee.status === "always" ? payee.value : null,
+  };
+  if (fill.category == null) fill.subcategory = null;
+  return fill;
+}
+
+function buildWordSummaries(txns) {
+  const noWord = txns.filter((t) => !t.word).length;
+  const byWord = new Map();
+  for (const t of txns) {
+    if (!t.word) continue;
+    if (!byWord.has(t.word)) byWord.set(t.word, []);
+    byWord.get(t.word).push(t);
+  }
+  const all = [];
+  for (const [word, rows] of byWord) {
+    const cat = fieldAgreement(rows, "category");
+    const sub = fieldAgreement(rows, "subcategory");
+    const payee = fieldAgreement(rows, "payee");
+    all.push({
+      word,
+      count: rows.length,
+      rows,
+      match: formatExpression([[word]]),
+      cat, sub, payee,
+      would: wouldFillFromAgreement(cat, sub, payee),
+    });
+  }
+  all.sort((a, b) => b.count - a.count || a.word.localeCompare(b.word));
+  return { total: txns.length, noWord, all };
+}
+
+function analyseSuggestions(bundle, minCount, rules) {
+  const mapped = [];
+  const shown = [];
+  const hiddenLow = [];
+  const mappedRules = [];
+  const seenRule = new Set();
+  for (const w of bundle.all) {
+    const covering = rulesCoveringWord(w.word, rules);
+    if (covering.length) {
+      mapped.push({ word: w, rules: covering });
+      for (const r of covering) {
+        if (!seenRule.has(r.id)) {
+          seenRule.add(r.id);
+          mappedRules.push(r);
+        }
+      }
+      continue;
+    }
+    if (w.count < minCount) {
+      hiddenLow.push(w);
+      continue;
+    }
+    shown.push(w);
+  }
+  mapped.sort((a, b) => a.word.word.localeCompare(b.word.word));
+  shown.sort((a, b) => a.word.localeCompare(b.word));
+  return { shown, hiddenLow, mapped, mappedRuleCount: mappedRules.length };
+}
+
+function sameValue(a, b) {
+  return String(a || "") === String(b || "");
+}
+
+function compareMark(ok) {
+  return ok
+    ? `<span class="tick" title="Matches live rule">✓</span>`
+    : `<span class="cross" title="Does not match live rule">✕</span>`;
+}
+
+function hasWouldFill(w) {
+  return Boolean(w.would.category || w.would.payee);
+}
+
+function fillLabels(fill) {
+  const parts = [];
+  if (fill.category) parts.push(fill.category);
+  if (fill.subcategory) parts.push(fill.subcategory);
+  if (fill.payee) parts.push(fill.payee);
+  return parts;
+}
+
+function pickWinningRule(rules, body) {
+  let best = null;
+  let bestSize = 0;
+  for (const rule of rules) {
+    const parsed = parseMatchExpression(rule.match);
+    const size = matchingGroupSize(parsed, body);
+    if (size > bestSize) {
+      best = rule;
+      bestSize = size;
+    }
+  }
+  return best;
+}
+
+function applyRuleToIncoming(rules, body) {
+  const rule = pickWinningRule(rules, body);
+  if (!rule) return { rule: null, fill: { category: null, subcategory: null, payee: null } };
+  return {
+    rule,
+    fill: {
+      category: rule.category || null,
+      subcategory: rule.category ? rule.subcategory || null : null,
+      payee: rule.payee || null,
+    },
+  };
+}
+
+const BUNDLE = buildWordSummaries(SMS_TXNS);
+
+const S = {
+  screen: "live",
+  minCount: 2,
+  analysed: false,
+  analysedMin: null,
+  saved: [
+    { id: 1, match: "(netflix)", category: "Subscriptions", subcategory: "OTT", payee: "Netflix" },
+  ],
+  editor: null,
+  alreadyOpen: false,
+  mixPopup: null,
+  txnWord: null,
+  incomingId: null,
+  lastAction: "open",
+  nextId: 2,
+};
+
+function params() {
+  const u = new URL(location.href);
+  S.screen = u.searchParams.get("screen") === "suggestions" ? "suggestions" : "live";
+}
+
+function writeUrl() {
+  const u = new URL(location.href);
+  u.searchParams.set("screen", S.screen);
+  history.replaceState(null, "", u);
+}
+
+function esc(s) {
+  return String(s == null ? "" : s)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function wordOf(key) {
+  return BUNDLE.all.find((w) => w.word === key) || null;
+}
+
+function sparkleSvg() {
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.2 3.6L17 8l-3.8 1.4L12 13l-1.2-3.6L7 8l3.8-1.4L12 3z"/><path d="M18.5 13.5l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7.7-2z"/><path d="M5.5 14.5l.5 1.4 1.4.5-1.4.5-.5 1.4-.5-1.4-1.4-.5 1.4-.5.5-1.4z"/></svg>`;
+}
+
+function plusSvg() {
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg>`;
+}
+
+function headerHtml() {
+  const sug = S.screen === "suggestions";
+  const title = sug ? "SMS suggestions" : "SMS mappings";
+  const rings = sug
+    ? ""
+    : `<div class="rings">
+        <button class="ring" type="button" data-act="go-sug" aria-label="SMS suggestions">${sparkleSvg()}</button>
+        <button class="ring" type="button" data-act="add" aria-label="Add mapping">${plusSvg()}</button>
+      </div>`;
+  return `
+    <div class="status"><span>9:41</span><span>WM$G</span></div>
+    <div class="stack-h">
+      <button class="back" type="button" data-act="${sug ? "go-live" : "back"}" aria-label="Back">‹</button>
+      <div class="title">${title}</div>
+      ${rings}
+    </div>`;
+}
+
+function markHtml(status) {
+  const lab = status === "always" ? "always" : status === "mixed" ? "mixed" : "none";
+  return `<span class="mark ${status}">${lab}</span>`;
+}
+
+function evFieldHtml(w, label, ag, key) {
+  const title = ag.status === "always" ? ag.value : "mixed";
+  const extra = ag.status === "mixed" ? mixListHtml(ag, w.word + ":" + key, label + " · " + w.word.toUpperCase()) : "";
+  return `<div class="ev-box">
+    <div class="ev-box-top">
+      <div class="ev-k">${esc(label)}</div>
+      ${markHtml(ag.status)}
+    </div>
+    <div class="ev-v">${esc(title || "—")}${extra}</div>
+  </div>`;
+}
+
+function evRowsHtml(w) {
+  return `<div class="ev">
+    ${evFieldHtml(w, "Category", w.cat, "cat")}
+    ${evFieldHtml(w, "Subcategory", w.sub, "sub")}
+    ${evFieldHtml(w, "Payee", w.payee, "payee")}
+  </div>`;
+}
+
+function wouldHtml(w) {
+  return `<div class="would">
+    <b>Would fill</b>
+    ${liveFieldLine("Category", w.would.category)}
+    ${liveFieldLine("Subcategory", w.would.subcategory)}
+    ${liveFieldLine("Payee", w.would.payee)}
+  </div>`;
+}
+
+function smsCountBtn(w) {
+  return `<button type="button" class="n-sms" data-act="show-txns" data-word="${esc(w.word)}">${w.count} SMS</button>`;
+}
+
+function evidenceCardHtml(w) {
+  return `<div class="card">
+    <div class="card-top">
+      <div>
+        <div class="word">${esc(w.word.toUpperCase())}</div>
+        <div class="match-preview">${esc(w.match)}</div>
+      </div>
+      ${smsCountBtn(w)}
+    </div>
+    ${evRowsHtml(w)}
+    ${wouldHtml(w)}
+    <div class="btn-row">
+      <button type="button" class="btn success" data-act="add-from" data-word="${esc(w.word)}">Add mapping</button>
+    </div>
+  </div>`;
+}
+
+function liveFieldLine(label, value) {
+  return `<span class="saved-line"><span class="k">${esc(label)}:</span> ${esc(value || "—")}</span>`;
+}
+
+function liveBody() {
+  if (!S.saved.length) {
+    return `<div class="empty"><b>No mappings yet</b>Tap + to add one, or the sparkle to analyse SMS you already saved as transactions.</div>`;
+  }
+  return S.saved.map((r) => {
+    return `<div class="saved" data-act="edit-saved" data-id="${r.id}">
+      <div class="expr">${esc(r.match)}</div>
+      ${liveFieldLine("Category", r.category)}
+      ${liveFieldLine("Subcategory", r.subcategory)}
+      ${liveFieldLine("Payee", r.payee)}
+    </div>`;
+  }).join("");
+}
+
+function cmpRowHtml(label, smsValue, liveValue, extraHtml) {
+  const ok = sameValue(smsValue, liveValue);
+  if (ok) {
+    return `<div class="cmp-row">
+      <div class="cmp-k">${esc(label)}</div>
+      <div class="cmp-v">${esc(smsValue || "—")}</div>
+      ${compareMark(true)}
+    </div>`;
+  }
+  return `<div class="cmp-row">
+    <div class="cmp-k">${esc(label)}</div>
+    <div class="cmp-v">${esc(smsValue || "mixed")}${extraHtml || ""}<div class="mix">Live ${esc(liveValue || "—")}</div></div>
+    ${compareMark(false)}
+  </div>`;
+}
+
+function mappedCardHtml(item) {
+  const w = item.word;
+  const blocks = item.rules.map((rule) => {
+    return `<div class="cmp">
+      ${cmpRowHtml("Match", w.match, rule.match, "")}
+      ${cmpRowHtml("Category", w.would.category || (w.cat.status === "always" ? w.cat.value : "mixed"), rule.category, w.cat.status === "mixed" ? mixListHtml(w.cat, w.word + ":map-cat", "Category · " + w.word.toUpperCase()) : "")}
+      ${cmpRowHtml("Subcategory", w.would.subcategory || (w.sub.status === "always" ? w.sub.value : "mixed"), rule.subcategory, w.sub.status === "mixed" ? mixListHtml(w.sub, w.word + ":map-sub", "Subcategory · " + w.word.toUpperCase()) : "")}
+      ${cmpRowHtml("Payee", w.would.payee || (w.payee.status === "always" ? w.payee.value : "mixed"), rule.payee, w.payee.status === "mixed" ? mixListHtml(w.payee, w.word + ":map-pay", "Payee · " + w.word.toUpperCase()) : "")}
+    </div>`;
+  }).join("");
+  return `<div class="card mapped">
+    <div class="card-top">
+      <div>
+        <div class="word">${esc(w.word.toUpperCase())}</div>
+        <div class="match-preview">${item.rules.map((r) => esc(r.match)).join(" · ")}</div>
+      </div>
+      ${smsCountBtn(w)}
+    </div>
+    ${blocks}
+  </div>`;
+}
+
+function suggestionsBody() {
+  const opts = MIN_OPTIONS.map((n) =>
+    `<option value="${n}"${S.minCount === n ? " selected" : ""}>At least ${n} SMS</option>`
+  ).join("");
+  const bar = `<div class="toolbar">
+    <div class="grow">
+      <label class="fld">Count of SMS</label>
+      <select id="min-select">${opts}</select>
+    </div>
+    <button type="button" class="btn-analyse" data-act="run-analyse">Analyse</button>
+  </div>`;
+
+  if (!S.analysed) {
+    return bar + `<div class="empty"><b>Nothing analysed yet</b>Choose how many matching SMS, then tap Analyse. Suggestions stay off until then.</div>`;
+  }
+
+  const part = analyseSuggestions(BUNDLE, S.analysedMin, S.saved);
+  const lowLine = part.hiddenLow.length
+    ? "Below " + S.analysedMin + " SMS: " + part.hiddenLow.map((w) => w.word.toUpperCase() + " (" + w.count + ")").join(" · ")
+    : "";
+  const head = `<div class="headline">
+    <div class="kicker">Summary</div>
+    <p>Analysed ${BUNDLE.total} SMS already saved as transactions, at <b>at least ${S.analysedMin}</b>.</p>
+    <div class="sub">${part.shown.length} new suggestion${part.shown.length === 1 ? "" : "s"} · ${part.mappedRuleCount} already mapped.${BUNDLE.noWord ? " " + BUNDLE.noWord + " SMS had no merchant word." : ""}</div>
+    ${lowLine ? `<div class="hidden">${esc(lowLine)}</div>` : ""}
+  </div>`;
+
+  let mappedBlock = "";
+  if (part.mapped.length) {
+    mappedBlock =
+      `<div class="mapped-shell">
+        <button type="button" class="dash" data-act="toggle-mapped" aria-expanded="${S.alreadyOpen ? "true" : "false"}">
+          <span><span class="dash-lab">Already mapped</span><span class="dash-count">${part.mappedRuleCount} rule${part.mappedRuleCount === 1 ? "" : "s"}</span></span>
+          <span class="caret">${S.alreadyOpen ? "▴" : "▾"}</span>
+        </button>
+        ${S.alreadyOpen ? `<div class="mapped-body">${part.mapped.map(mappedCardHtml).join("")}</div>` : ""}
+      </div>`;
+  }
+
+  const sugHead = `<div class="sec-split"><span>Suggestions</span></div>`;
+  const sugList = part.shown.length
+    ? part.shown.map(evidenceCardHtml).join("")
+    : `<div class="empty"><b>No new suggestions</b>Every qualifying word is already mapped, or none reached this count.</div>`;
+
+  return bar + head + mappedBlock + sugHead + sugList;
+}
+
+function optionsHtml(list, selected, includeBlank) {
+  const blank = includeBlank ? `<option value="">— leave blank</option>` : "";
+  return blank + list.map((x) =>
+    `<option value="${esc(x)}"${x === selected ? " selected" : ""}>${esc(x)}</option>`
+  ).join("");
+}
+
+function uniqueNames(list) {
+  const out = [];
+  const seen = new Set();
+  for (const x of list) {
+    if (!x || seen.has(x)) continue;
+    seen.add(x);
+    out.push(x);
+  }
+  return out;
+}
+
+function mixOptionNames(ag) {
+  if (!ag || ag.status !== "mixed") return [];
+  return mixItems(ag).map((i) => i.name).filter((n) => n && n !== "(blank)");
+}
+
+function editorFieldHtml(label, selectId, options, selected, mixAg, mixKey, disabled) {
+  const mixed = mixAg && mixAg.status === "mixed";
+  const list = uniqueNames(mixOptionNames(mixAg).concat(options));
+  return `<label class="fld">${esc(label)}${mixed ? " · mixed" : ""}</label>
+    ${mixed ? `<div class="mix-note">Mixed in SMS — pick one</div>${mixListHtml(mixAg, mixKey, label)}` : ""}
+    <select id="${esc(selectId)}"${disabled ? " disabled" : ""}>${optionsHtml(list, selected, true)}</select>`;
+}
+
+function editorHtml() {
+  const ed = S.editor;
+  if (!ed) return "";
+  const title = ed.mode === "edit" ? "Edit mapping" : "Add mapping";
+  const mix = ed.mix || {};
+  const subList = ed.category && SUBS[ed.category] ? SUBS[ed.category] : [];
+  return `<div class="scrim" data-act="cancel-ed">
+    <div class="sheet" data-stop="1">
+      <h3>${title}</h3>
+      <p class="hint">Plus = every word in the group. Comma = any group is enough. (swiggy+upi) and (swiggy+neft) can both exist. (swiggy) cannot sit next to either.</p>
+      <label class="fld">Word in SMS</label>
+      <input id="match-input" type="text" class="${ed.error ? "bad" : ""}" value="${esc(ed.match)}" placeholder="(swiggy+upi), (zomato)" />
+      <div class="fmt">Required format: (word) or (word+word), groups separated by commas.</div>
+      ${ed.error ? `<div class="err">${esc(ed.error)}</div>` : ""}
+      ${editorFieldHtml("Category", "ed-cat", CATS, ed.category, mix.cat, "ed:cat", false)}
+      ${editorFieldHtml("Subcategory", "ed-sub", subList, ed.subcategory, mix.sub, "ed:sub", !ed.category)}
+      ${editorFieldHtml("Payee", "ed-payee", PAYEES, ed.payee, mix.payee, "ed:payee", false)}
+      <div class="btn-row" style="margin-top:14px">
+        <button type="button" class="btn ghost" data-act="cancel-ed">Cancel</button>
+        ${ed.mode === "edit" ? `<button type="button" class="btn danger" data-act="delete-ed">Delete</button>` : ""}
+        <button type="button" class="btn success" data-act="save-ed">Save</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+function txnHtml() {
+  if (!S.txnWord) return "";
+  const w = wordOf(S.txnWord);
+  if (!w) return "";
+  const rows = (w.rows || []).map((r) => `
+    <div class="txn-row">
+      <div class="txn-body">${esc(r.body)}</div>
+      <div class="txn-labs">
+        Category: ${esc(r.category || "—")}<br>
+        Subcategory: ${esc(r.subcategory || "—")}<br>
+        Payee: ${esc(r.payee || "—")}
+      </div>
+    </div>`).join("");
+  return `<div class="scrim" data-act="close-txns">
+    <div class="sheet" data-stop="1">
+      <h3>${esc(w.word.toUpperCase())} · ${w.count} SMS</h3>
+      <p class="hint">Transactions already saved from SMS that contain this word.</p>
+      ${rows}
+      <div class="btn-row" style="margin-top:14px">
+        <button type="button" class="btn ghost" data-act="close-txns">Close</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+function mixPopupHtml() {
+  const pop = S.mixPopup;
+  if (!pop) return "";
+  const rows = (pop.items || []).map((i) =>
+    `<div class="mix-line"><span style="color:var(--text)">${esc(i.name)}</span><span>${i.n}</span></div>`
+  ).join("");
+  return `<div class="scrim" data-act="close-mix">
+    <div class="sheet" data-stop="1">
+      <h3>${esc(pop.title)}</h3>
+      <p class="hint">All values used on saved SMS for this field.</p>
+      <div class="mix-list">${rows}</div>
+      <div class="btn-row" style="margin-top:14px">
+        <button type="button" class="btn ghost" data-act="close-mix">Close</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+function tabbarHtml() {
+  return `<div class="tabbar">
+    <span>Home</span><span>Txns</span><span>Budget</span><span>Analysis</span><span>Cards</span><span class="on">Settings</span>
+  </div>`;
+}
+
+function bindFields() {
+  const min = document.getElementById("min-select");
+  if (min) {
+    min.addEventListener("change", () => {
+      S.minCount = Number(min.value);
+      S.analysed = false;
+      S.analysedMin = null;
+      S.alreadyOpen = false;
+      S.lastAction = "dropdown:" + S.minCount + " (cleared until Analyse)";
+      render();
+    });
+  }
+  const match = document.getElementById("match-input");
+  const cat = document.getElementById("ed-cat");
+  const sub = document.getElementById("ed-sub");
+  const payee = document.getElementById("ed-payee");
+  if (match) {
+    match.addEventListener("input", () => {
+      if (S.editor) S.editor.match = match.value;
+    });
+    match.focus();
+    const len = match.value.length;
+    match.setSelectionRange(len, len);
+  }
+  if (cat) {
+    cat.addEventListener("change", () => {
+      if (!S.editor) return;
+      S.editor.category = cat.value || "";
+      S.editor.subcategory = "";
+      render();
+    });
+  }
+  if (sub) {
+    sub.addEventListener("change", () => {
+      if (S.editor) S.editor.subcategory = sub.value || "";
+    });
+  }
+  if (payee) {
+    payee.addEventListener("change", () => {
+      if (S.editor) S.editor.payee = payee.value || "";
+    });
+  }
+}
+
+function incomingFillHtml() {
+  const sample = INCOMING.find((x) => x.id === S.incomingId);
+  if (!sample) {
+    return "Live mappings only. Pick a sample after you have something on the first screen.";
+  }
+  const applied = applyRuleToIncoming(S.saved, sample.body);
+  if (!applied.rule) {
+    return `<b>${esc(sample.label)}</b><br><span class="miss">No live mapping matches. Category / sub / payee stay blank.</span>`;
+  }
+  const labs = fillLabels(applied.fill);
+  return `<b>${esc(sample.label)}</b><br>Live match <b>${esc(applied.rule.match)}</b><br>Would fill: <b>${esc(labs.join(" · ") || "nothing")}</b>`;
+}
+
+function render() {
+  const body = S.screen === "suggestions" ? suggestionsBody() : liveBody();
+  document.getElementById("phone").innerHTML =
+    headerHtml() + `<div class="body">${body}</div>` + tabbarHtml() + editorHtml() + txnHtml() + mixPopupHtml();
+  bindFields();
+
+  document.getElementById("incoming-btns").innerHTML = INCOMING.map((s) =>
+    `<button type="button" class="${S.incomingId === s.id ? "on" : ""}" data-act="incoming" data-id="${s.id}">${esc(s.label)}</button>`
+  ).join("");
+  document.getElementById("incoming-fill").innerHTML = incomingFillHtml();
+
+  const part = S.analysed ? analyseSuggestions(BUNDLE, S.analysedMin, S.saved) : null;
+  document.getElementById("state").innerHTML =
+    `<b>state</b>\n` +
+    `screen: ${S.screen}\n` +
+    `minCount (dropdown): ${S.minCount}\n` +
+    `analysed: ${S.analysed} at ${S.analysedMin == null ? "—" : S.analysedMin}\n` +
+    `alreadyOpen: ${S.alreadyOpen}\n` +
+    `shown: ${part ? part.shown.map((w) => w.word).join(", ") || "—" : "(not run)"}\n` +
+    `mapped: ${part ? part.mapped.map((m) => m.word.word).join(", ") || "—" : "(not run)"} (${part ? part.mappedRuleCount : 0} rules)\n` +
+    `live: ${S.saved.map((r) => r.match).join(" | ") || "—"}\n` +
+    `editor: ${S.editor ? S.editor.mode + " " + JSON.stringify(S.editor.match) + (S.editor.error ? " ERROR" : "") : "closed"}\n` +
+    `txnWord: ${S.txnWord || "—"}\n` +
+    `lastAction: ${S.lastAction}`;
+}
+
+function go(screen) {
+  S.screen = screen;
+  writeUrl();
+  S.lastAction = "screen:" + screen;
+  render();
+}
+
+function ensureLive(match, fields) {
+  if (S.saved.some((r) => r.match === match)) return;
+  S.saved = S.saved.concat([
+    {
+      id: S.nextId++,
+      match,
+      category: fields.category || "",
+      subcategory: fields.subcategory || "",
+      payee: fields.payee || "",
+    },
+  ]);
+}
+
+function openEditorFromWord(word) {
+  const w = wordOf(word);
+  if (!w) return;
+  S.txnWord = null;
+  S.editor = {
+    mode: "add",
+    id: null,
+    match: w.match,
+    category: w.would.category || "",
+    subcategory: w.would.subcategory || "",
+    payee: w.would.payee || "",
+    mix: { cat: w.cat, sub: w.sub, payee: w.payee },
+    error: null,
+  };
+  S.lastAction = "add-from:" + word;
+  render();
+}
+
+function openBlankEditor() {
+  S.txnWord = null;
+  S.editor = {
+    mode: "add",
+    id: null,
+    match: "",
+    category: "",
+    subcategory: "",
+    payee: "",
+    mix: null,
+    error: null,
+  };
+  S.lastAction = "add-blank";
+  render();
+}
+
+function openSaved(id) {
+  const r = S.saved.find((x) => x.id === id);
+  if (!r) return;
+  S.txnWord = null;
+  S.editor = {
+    mode: "edit",
+    id: r.id,
+    match: r.match,
+    category: r.category || "",
+    subcategory: r.subcategory || "",
+    payee: r.payee || "",
+    mix: null,
+    error: null,
+  };
+  S.lastAction = "edit-saved:" + id;
+  render();
+}
+
+function saveEditor() {
+  const ed = S.editor;
+  if (!ed) return;
+  const parsed = parseMatchExpression(ed.match);
+  if (!parsed.ok) {
+    ed.error = parsed.error;
+    S.lastAction = "save-invalid";
+    render();
+    return;
+  }
+  const overlap = findOverlap(ed.match, S.saved, ed.mode === "edit" ? ed.id : null);
+  if (overlap) {
+    ed.error = overlapError(overlap);
+    S.lastAction = "save-overlap:" + overlap.match;
+    render();
+    return;
+  }
+  const row = {
+    id: ed.mode === "edit" && ed.id ? ed.id : S.nextId++,
+    match: formatExpression(parsed.groups),
+    category: ed.category || "",
+    subcategory: ed.category ? ed.subcategory || "" : "",
+    payee: ed.payee || "",
+  };
+  if (ed.mode === "edit") {
+    S.saved = S.saved.map((x) => (x.id === row.id ? row : x));
+  } else {
+    S.saved = S.saved.concat([row]);
+  }
+  S.editor = null;
+  S.screen = "live";
+  writeUrl();
+  S.lastAction = "save-ok:" + row.match;
+  render();
+}
+
+function onClick(e) {
+  const stop = e.target.closest("[data-stop]");
+  const actEl = e.target.closest("[data-act]");
+  if (!actEl) return;
+  const act = actEl.getAttribute("data-act");
+  if ((act === "cancel-ed" || act === "close-txns" || act === "close-mix") && stop && e.target !== actEl) return;
+
+  if (act === "go-live") { go("live"); return; }
+  if (act === "go-sug") { go("suggestions"); return; }
+  if (act === "run-analyse") {
+    S.screen = "suggestions";
+    S.analysed = true;
+    S.analysedMin = S.minCount;
+    S.alreadyOpen = false;
+    writeUrl();
+    S.lastAction = "analyse:" + S.analysedMin;
+    render();
+    return;
+  }
+  if (act === "toggle-mapped") {
+    S.alreadyOpen = !S.alreadyOpen;
+    S.lastAction = "alreadyOpen:" + S.alreadyOpen;
+    render();
+    return;
+  }
+  if (act === "show-mix") {
+    let items = [];
+    try {
+      items = JSON.parse(decodeURIComponent(actEl.getAttribute("data-items") || "[]"));
+    } catch (e) {
+      items = [];
+    }
+    S.mixPopup = {
+      title: actEl.getAttribute("data-title") || "Mixed",
+      items,
+    };
+    S.lastAction = "mix-popup";
+    render();
+    return;
+  }
+  if (act === "close-mix") {
+    S.mixPopup = null;
+    S.lastAction = "close-mix";
+    render();
+    return;
+  }
+  if (act === "show-txns") {
+    S.editor = null;
+    S.txnWord = actEl.getAttribute("data-word");
+    S.lastAction = "txns:" + S.txnWord;
+    render();
+    return;
+  }
+  if (act === "close-txns") {
+    S.txnWord = null;
+    S.lastAction = "close-txns";
+    render();
+    return;
+  }
+  if (act === "add") { openBlankEditor(); return; }
+  if (act === "add-from") { openEditorFromWord(actEl.getAttribute("data-word")); return; }
+  if (act === "add-swiggy") {
+    S.screen = "suggestions";
+    S.analysed = true;
+    S.analysedMin = S.minCount;
+    writeUrl();
+    openEditorFromWord("swiggy");
+    return;
+  }
+  if (act === "overlap-swiggy") {
+    ensureLive("(swiggy+upi)", { category: "Food", subcategory: "Delivery", payee: "Swiggy" });
+    S.screen = "live";
+    writeUrl();
+    S.editor = {
+      mode: "add",
+      id: null,
+      match: "(swiggy)",
+      category: "Food",
+      subcategory: "Delivery",
+      payee: "Swiggy",
+      error: null,
+    };
+    render();
+    saveEditor();
+    return;
+  }
+  if (act === "ok-neft") {
+    ensureLive("(swiggy+upi)", { category: "Food", subcategory: "Delivery", payee: "Swiggy" });
+    S.screen = "live";
+    writeUrl();
+    S.editor = {
+      mode: "add",
+      id: null,
+      match: "(swiggy+neft)",
+      category: "Food",
+      subcategory: "Groceries",
+      payee: "Swiggy",
+      error: null,
+    };
+    render();
+    saveEditor();
+    return;
+  }
+  if (act === "edit-saved") {
+    openSaved(Number(actEl.getAttribute("data-id")));
+    return;
+  }
+  if (act === "cancel-ed") {
+    S.editor = null;
+    S.lastAction = "cancel-ed";
+    render();
+    return;
+  }
+  if (act === "save-ed") { saveEditor(); return; }
+  if (act === "delete-ed") {
+    if (S.editor && S.editor.id) S.saved = S.saved.filter((x) => x.id !== S.editor.id);
+    S.editor = null;
+    S.lastAction = "delete-ed";
+    render();
+    return;
+  }
+  if (act === "bad-save") {
+    S.screen = "live";
+    writeUrl();
+    S.editor = {
+      mode: "add",
+      id: null,
+      match: "swiggy+upi",
+      category: "Food",
+      subcategory: "Delivery",
+      payee: "Swiggy",
+      error: null,
+    };
+    render();
+    saveEditor();
+    return;
+  }
+  if (act === "incoming") {
+    S.incomingId = actEl.getAttribute("data-id");
+    S.lastAction = "incoming:" + S.incomingId;
+    render();
+    return;
+  }
+  if (act === "back") {
+    S.lastAction = "back (would leave Settings)";
+    render();
+  }
+}
+
+params();
+document.addEventListener("click", onClick);
+render();
+</script>
+</body>
+</html>

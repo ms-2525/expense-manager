@@ -5,7 +5,13 @@
 
 import { Ionicons } from '@expo/vector-icons';
 import type { ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import {
+  StyleSheet,
+  Text,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 
 import type { MasterScope } from '@/domain/masters';
 import { masterScopeUiLabel } from '@/ui/presentation';
@@ -196,8 +202,8 @@ export function SettingsRow({
   return content;
 }
 
-export function SettingsDivider() {
-  return <View style={styles.divider} />;
+export function SettingsDivider({ style }: { style?: StyleProp<ViewStyle> }) {
+  return <View style={[styles.divider, style]} />;
 }
 
 const styles = StyleSheet.create({

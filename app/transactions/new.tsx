@@ -13,10 +13,9 @@ import {
 } from '@/application/sms';
 import type { SmsCandidate } from '@/domain/sms';
 import {
-  tryRecordSmsAutofillFromSave,
-  useSmsAutofillSeed,
-  useSmsAutofillTransactionSeed,
-} from '@/features/smsAutofill';
+  useSmsMappingSeed,
+  useSmsMappingTransactionSeed,
+} from '@/features/smsMappings/ui/useSmsMappingSeed';
 import {
   acceptRecurringCandidate,
   commitAttachmentDraft,
@@ -315,17 +314,17 @@ export default function NewTransactionScreen() {
     void refreshCatchUp();
   }, [isSmsAdd, smsCandidate, inboxReady, syncing, refreshCatchUp]);
 
-  // features/smsAutofill — discard by removing this hook + record call below.
-  const { suggestion: smsAutofill, ready: smsAutofillReady } =
-    useSmsAutofillSeed({
-      enabled: isSmsAdd,
-      userId,
-      smsBody: smsCandidate?.body,
-      isTransfer: smsTransfer === '1',
-    });
-  const smsSeed = useSmsAutofillTransactionSeed(
+  // features/smsMappings — live mappings seed category / sub / payee.
+  // Transfers skip mapping fill; amount / date / account stay on SMS parse.
+  const { fill: smsMappingFill, ready: smsMappingReady } = useSmsMappingSeed({
+    enabled: isSmsAdd,
+    userId,
+    smsBody: smsCandidate?.body,
+    isTransfer: smsTransfer === '1',
+  });
+  const smsSeed = useSmsMappingTransactionSeed(
     smsHandoff?.transaction ?? null,
-    smsAutofill,
+    smsMappingFill,
   );
 
   const [attachedSmsBody, setAttachedSmsBody] = useState<string | null>(null);
@@ -399,14 +398,6 @@ export default function NewTransactionScreen() {
         );
         markCandidateAdded(smsCandidate.fingerprint);
         transactionId = created.id;
-        // features/smsAutofill — train from final labels (raw body for signal).
-        await tryRecordSmsAutofillFromSave(
-          db,
-          userId,
-          smsCandidate.body,
-          input,
-          { transactionId: created.id },
-        );
       } else {
         const created = await createTransaction(db, userId, input);
         transactionId = created.id;
@@ -480,7 +471,7 @@ export default function NewTransactionScreen() {
   if (
     loading ||
     catchUpLoading ||
-    (smsPaint === 'ready' && !smsAutofillReady)
+    (smsPaint === 'ready' && !smsMappingReady)
   ) {
     return (
       <Screen contentStyle={styles.screenFlush}>
@@ -583,6 +574,7 @@ export default function NewTransactionScreen() {
         attachedSmsBody={attachedSmsBody}
         onRemoveSms={() => setAttachedSmsBody(null)}
         initialAmountBlank={isSmsAdd && smsCandidate?.amountMinor == null}
+        smsPayeeMatchEnabled={isSmsAdd}
         guidedEntry={resolveGuidedEntryMode({
           isSmsAdd,
           isCopy,

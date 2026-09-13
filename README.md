@@ -110,7 +110,6 @@ It is built for one person who wants:
 - Reads bank / UPI SMS on the phone (last ~90 days, up to 100). Hidden on iPhone
 - Inbox from Home or an account ledger: **Add** (pre-filled form) or **Dismiss**
 - Live tray notification when a matching SMS arrives; tap opens the inbox, not Home
-- Optional **SMS Autofill**: learns category / sub / payee from SMS-linked saves
 - Settings → Intelligence → SMS Helper: keywords, per-account hints, Soft / Hard refresh, OS permissions
 
 ### Masters & display
@@ -203,10 +202,10 @@ storage/mode/**     Offline / Online gate (picker hidden; Offline auto-selected)
 application/**      Multi-step orchestration (SMS pipeline)
 capture/android/**  OS SMS permissions / inbox / live listener
 importExport/**     Excel, full backup, attachment zip
-features/**         Optional slices: budget, billTracker, cashbackCap, smsAutofill
+features/**         Optional slices: budget, billTracker, cashbackCap, smsMappings
 ```
 
-`SCHEMA_VERSION` is **32** in `storage/local/schema.ts` (through cashback cap tables). New installs use CREATE; existing device DBs run `runMigrations` and stamp after each step.
+`SCHEMA_VERSION` is **34** in `storage/local/schema.ts` (through SMS mappings; v34 drops the retired SMS Autofill tables). New installs use CREATE; existing device DBs run `runMigrations` and stamp after each step.
 
 ---
 

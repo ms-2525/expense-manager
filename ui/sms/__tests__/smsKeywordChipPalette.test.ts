@@ -16,4 +16,13 @@ describe('smsKeywordChipPalette', () => {
       xColor: colors.moneyPositive,
     });
   });
+
+  it('maps date chips to the ledger-dates purple (not currency blue)', () => {
+    expect(smsKeywordChipPalette.date).toEqual({
+      borderColor: colors.purpleA40,
+      backgroundColor: colors.accentPurpleSoft,
+      textColor: colors.accentPurple,
+      xColor: colors.accentPurple,
+    });
+  });
 });

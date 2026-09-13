@@ -115,6 +115,9 @@ export const SUBCATEGORIES_HEADERS = [
 /** Payment modes / Payees: Name, Icon */
 export const NAMED_ICON_MASTER_HEADERS = ['Name', 'Icon'] as const;
 
+/** Payees export only — import still requires Name + Icon and ignores Aliases. */
+export const PAYEES_EXPORT_HEADERS = ['Name', 'Icon', 'Aliases'] as const;
+
 /** Tags: Name only (no icon field in schema) */
 export const TAGS_HEADERS = ['Name'] as const;
 

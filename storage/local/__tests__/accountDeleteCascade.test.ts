@@ -134,6 +134,10 @@ function createMemoryDb() {
     { id: 'payee-global', user_id: 'user-1', account_id: null, name: 'Cafe' },
     { id: 'payee-scoped', user_id: 'user-1', account_id: 'acc-del', name: 'Pot cafe' },
   ];
+  const payeeAliases: Row[] = [
+    { id: 'al-global', user_id: 'user-1', payee_id: 'payee-global', alias: 'APL' },
+    { id: 'al-scoped', user_id: 'user-1', payee_id: 'payee-scoped', alias: 'POT' },
+  ];
   const paymentModes: Row[] = [
     { id: 'mode-global', user_id: 'user-1', account_id: null, name: 'UPI' },
     { id: 'mode-scoped', user_id: 'user-1', account_id: 'acc-del', name: 'Pot UPI' },
@@ -323,6 +327,21 @@ function createMemoryDb() {
         }
         return { changes: 1, lastInsertRowId: 0 };
       }
+      if (sql.includes('DELETE FROM payee_aliases')) {
+        const [userId, , accountId] = params as [string, string, string];
+        const doomed = new Set(
+          payees
+            .filter((p) => p.user_id === userId && p.account_id === accountId)
+            .map((p) => p.id),
+        );
+        for (let i = payeeAliases.length - 1; i >= 0; i -= 1) {
+          const row = payeeAliases[i]!;
+          if (row.user_id === userId && doomed.has(row.payee_id)) {
+            payeeAliases.splice(i, 1);
+          }
+        }
+        return { changes: 1, lastInsertRowId: 0 };
+      }
       if (sql.includes('DELETE FROM payees')) {
         const [accountId, userId] = params as [string, string];
         for (let i = payees.length - 1; i >= 0; i -= 1) {
@@ -400,6 +419,7 @@ function createMemoryDb() {
     subcategories,
     tags,
     payees,
+    payeeAliases,
     paymentModes,
     cashbackRates,
     budgets,
@@ -431,6 +451,7 @@ describe('deleteAccount cascade', () => {
     expect(store.subcategories.map((s) => s.id)).toEqual(['sub-global']);
     expect(store.tags.map((t) => t.id)).toEqual(['tag-global']);
     expect(store.payees.map((p) => p.id)).toEqual(['payee-global']);
+    expect(store.payeeAliases.map((a) => a.id)).toEqual(['al-global']);
     expect(store.paymentModes.map((m) => m.id)).toEqual(['mode-global']);
     expect(store.cashbackRates.map((r) => r.id)).toEqual(['rate-keep']);
     expect(store.budgets.map((b) => b.id)).toEqual(['bud-global']);

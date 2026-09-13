@@ -13,6 +13,8 @@
  * the card. Do not paint the backdrop first and the card later.
  */
 
+import { useEffect, useState } from 'react';
+
 import type { OverlayMotionVariant } from '@/ui/motion';
 import { motionDuration } from '@/ui/motion/tokens';
 
@@ -109,4 +111,35 @@ export function overlayShouldStartEnterMotion(gate: {
 }): boolean {
   if (gate.alreadyStarted) return false;
   return gate.nativeWindowShown && gate.cardLaidOut;
+}
+
+/**
+ * Delayed-autofocus gate for single-field overlay popups (master Name,
+ * Rename file, Add alias, Reversal amount). Focusing on mount fires the IME
+ * inside the overlay's resize lock, so the card never shrinks and lands
+ * behind the keyboard; waiting keeps the field unfocused until the user
+ * taps (redundant tap). Ready flips after the native window + enter rise
+ * are done, so the keyboard event lands outside the lock and the card
+ * measures it. Resets when the popup closes so reopening gates again.
+ *
+ * Opt-in per popup on purpose: search sheets, multi-field forms, and wheel
+ * pickers must NOT steal the keyboard — only popups whose field is the
+ * whole content call this.
+ */
+export function useOverlayFieldReady(visible: boolean): boolean {
+  const [fieldReady, setFieldReady] = useState(false);
+
+  useEffect(() => {
+    if (!visible) {
+      setFieldReady(false);
+      return;
+    }
+    const timer = setTimeout(
+      () => setFieldReady(true),
+      OVERLAY_NATIVE_SHOW_FALLBACK_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [visible]);
+
+  return fieldReady;
 }

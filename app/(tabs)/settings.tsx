@@ -37,6 +37,7 @@ import {
 } from '@/ui/screens/settingsScreenSnapshot';
 import { useSmsOptional } from '@/ui/sms/SmsProvider';
 import { usePinLockOptional } from '@/ui/pin/PinLockProvider';
+import { SMS_MAPPINGS_ENABLED } from '@/features/smsMappings/config';
 import { pushSettingsScreen } from '@/ui/navigation/settingsNavigation';
 import { colors, fonts, fontSize, settingsSectionAccents, space } from '@/ui/theme/tokens';
 
@@ -326,6 +327,21 @@ export default function SettingsScreen() {
                 }
                 onPress={() => pushSettingsScreen(router, '/settings/sms-helper' as Href)}
               />
+              {SMS_MAPPINGS_ENABLED ? (
+                <>
+                  <SettingsDivider />
+                  <SettingsRow
+                    accent={settingsSectionAccents.intelligence}
+                    icon="git-compare-outline"
+                    title="SMS mappings"
+                    value=""
+                    detail="If the SMS says this, fill that category, subcategory, or payee"
+                    onPress={() =>
+                      pushSettingsScreen(router, '/settings/sms-mappings' as Href)
+                    }
+                  />
+                </>
+              ) : null}
             </>
           ) : null}
         </SettingsGroup>

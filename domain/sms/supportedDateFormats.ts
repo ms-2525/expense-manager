@@ -122,6 +122,3 @@ export const SMS_DATE_FORMAT_CATALOG: readonly {
   { format: 'dd MMM yyyy h:mm a', example: '01 Jan 2026 2:30 PM', expectTime: '14:30' },
   { format: 'ddMMMyyyy h:mm a', example: '01Jan2026 2:30 PM', expectTime: '14:30' },
 ];
-
-export const SMS_DATE_FORMAT_FOOTNOTE =
-  'Parsed dates are always saved as YYYY-MM-DD in the ledger. Built-in patterns only — no separatorless numeric dates (e.g. 01012026). Year-first dates require a 4-digit year. If no date appears in the SMS, the received date on your phone is used. Day-first numeric dates use day · month · year (Indian style).';

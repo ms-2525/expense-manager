@@ -200,6 +200,8 @@ function backupFile(
       billTrackers: 0,
       accountNotes: 0,
       smsFingerprints: 0,
+      smsMappings: 0,
+      payeeAliases: 0,
     },
     tables,
   };

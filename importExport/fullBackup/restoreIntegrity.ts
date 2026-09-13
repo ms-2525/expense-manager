@@ -121,6 +121,10 @@ export function findBackupIntegrityProblem(
     hasMissingRef(tables.budgets, 'category_id', categoryIds) ||
     hasMissingRef(tables.budgets, 'subcategory_id', subcategoryIds) ||
     hasMissingRef(tables.budgets, 'parent_budget_id', budgetIds) ||
+    hasMissingRef(tables.sms_mappings, 'category_id', categoryIds) ||
+    hasMissingRef(tables.sms_mappings, 'subcategory_id', subcategoryIds) ||
+    hasMissingRef(tables.sms_mappings, 'payee_id', payeeIds) ||
+    hasMissingRef(tables.payee_aliases, 'payee_id', payeeIds) ||
     hasMissingRef(tables.transaction_tags, 'transaction_id', transactionIds) ||
     hasMissingRef(tables.transaction_tags, 'tag_id', tagIds) ||
     hasMissingRef(tables.transaction_attachments, 'transaction_id', transactionIds) ||
@@ -149,37 +153,6 @@ export function findBackupIntegrityProblem(
     hasUnsafeAttachmentIds(tables.bill_tracker_note_attachments);
 
   return unsafeAttachments ? RESTORE_UNSAFE_ATTACHMENT_MESSAGE : null;
-}
-
-/**
- * Autofill observations have TEXT ids, not SQLite FKs. Null stale refs
- * instead of refusing the whole backup.
- */
-export function sanitizeAutofillObservationRefs(
-  tables: BackupTableRows,
-): void {
-  const categoryIds = collectIds(tables.categories);
-  const subcategoryIds = collectIds(tables.subcategories);
-  const payeeIds = collectIds(tables.payees);
-  const transactionIds = collectIds(tables.transactions);
-  for (const row of tables.sms_autofill_observations ?? []) {
-    const categoryId = refId(row, 'category_id');
-    if (categoryId != null && !categoryIds.has(categoryId)) {
-      row.category_id = null;
-    }
-    const subcategoryId = refId(row, 'subcategory_id');
-    if (subcategoryId != null && !subcategoryIds.has(subcategoryId)) {
-      row.subcategory_id = null;
-    }
-    const payeeId = refId(row, 'payee_id');
-    if (payeeId != null && !payeeIds.has(payeeId)) {
-      row.payee_id = null;
-    }
-    const transactionId = refId(row, 'transaction_id');
-    if (transactionId != null && !transactionIds.has(transactionId)) {
-      row.transaction_id = null;
-    }
-  }
 }
 
 export function assertBackupReferentialIntegrity(

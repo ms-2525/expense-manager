@@ -36,6 +36,8 @@ const countsSchema = z.object({
   billTrackers: z.number().int().nonnegative().optional().default(0),
   accountNotes: z.number().int().nonnegative().optional().default(0),
   smsFingerprints: z.number().int().nonnegative().optional().default(0),
+  smsMappings: z.number().int().nonnegative().optional().default(0),
+  payeeAliases: z.number().int().nonnegative().optional().default(0),
 });
 
 const backupFileSchema = z.object({

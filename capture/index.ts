@@ -66,6 +66,20 @@ export async function openAppBatterySettings(): Promise<void> {
   await mod.openAppBatterySettings();
 }
 
+export function startSmsJsLivenessHeartbeat(): void {
+  if (Platform.OS !== 'android') return;
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const mod = require('./android/smsJsLiveness') as typeof import('./android/smsJsLiveness');
+  mod.startSmsJsLivenessHeartbeat();
+}
+
+export async function stopSmsJsLivenessHeartbeat(): Promise<void> {
+  if (Platform.OS !== 'android') return;
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const mod = require('./android/smsJsLiveness') as typeof import('./android/smsJsLiveness');
+  await mod.stopSmsJsLivenessHeartbeat();
+}
+
 export function subscribeToIncomingSms(
   onMessage: (message: CapturedSmsMessage) => void,
 ): SmsCaptureSubscription {

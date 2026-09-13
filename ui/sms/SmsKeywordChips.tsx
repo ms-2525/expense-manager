@@ -1,15 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
 import {
   StyleSheet,
   Text,
-  TextInput,
   View,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
 
 import { AppPressable } from '@/ui/components/AppPressable';
-import { useSuppressPreKeyboardFocusScroll } from '@/ui/components/KeyboardAwareScroll';
 import { smsHelperText } from '@/ui/sms/smsHelperStyles';
 import { SmsTitleWithCount } from '@/ui/sms/SmsTitleWithCount';
 import {
@@ -26,11 +23,13 @@ export type SmsKeywordChipVariant =
   | 'income'
   | 'skip'
   | 'currency'
+  | 'date'
   | 'neutral';
 
 /**
  * Chip fills — same money / action hues as the rest of the app.
- * Exported so read-only date-format chips share the same currency look.
+ * `date` is the ledger-dates purple (`accentPurple`, same as
+ * `RelativeDayHint`) for the read-only date-format examples.
  */
 export const smsKeywordChipPalette = {
   expense: {
@@ -57,6 +56,13 @@ export const smsKeywordChipPalette = {
     textColor: colors.primaryInk,
     xColor: colors.primaryInk,
   },
+  /** Date-format examples — ledger-dates purple, not currency blue. */
+  date: {
+    borderColor: colors.purpleA40,
+    backgroundColor: colors.accentPurpleSoft,
+    textColor: colors.accentPurple,
+    xColor: colors.accentPurple,
+  },
   /** Account keywords — grey pill (prototype bare `.chip`). */
   neutral: {
     borderColor: colors.strokeStrong,
@@ -73,6 +79,19 @@ export const smsKeywordChipPalette = {
     xColor: string;
   }
 >;
+
+/**
+ * Dashed + Add keyword row tint for one section — same wash/border/label
+ * hues as that section's chips (expense red, income green, …).
+ */
+export function smsKeywordAddAccent(variant: SmsKeywordChipVariant) {
+  const palette = smsKeywordChipPalette[variant];
+  return {
+    borderColor: palette.borderColor,
+    backgroundColor: palette.backgroundColor,
+    textColor: palette.textColor,
+  };
+}
 
 type SmsKeywordChipProps = {
   label: string;
@@ -162,29 +181,6 @@ export function SmsKeywordChipWell({ children, style }: SmsKeywordChipWellProps)
   return <View style={[styles.well, style]}>{children}</View>;
 }
 
-type SmsSectionAddButtonProps = {
-  onPress: () => void;
-  accessibilityLabel: string;
-};
-
-export function SmsSectionAddButton({
-  onPress,
-  accessibilityLabel,
-}: SmsSectionAddButtonProps) {
-  return (
-    <AppPressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      style={({ pressed }) => [styles.addBtnHit, pressed && styles.addBtnPressed]}
-    >
-      <View style={styles.addBtn}>
-        <Text style={styles.addBtnGlyph}>+</Text>
-      </View>
-    </AppPressable>
-  );
-}
-
 type SmsSectionResetButtonProps = {
   onPress: () => void;
   accessibilityLabel: string;
@@ -223,58 +219,9 @@ export function SmsSectionResetButton({
   );
 }
 
-type SmsInlineKeywordAddProps = {
-  value: string;
-  onChangeText: (text: string) => void;
-  onSubmit: () => void;
-  onBlur?: () => void;
-  placeholder?: string;
-};
-
-export function SmsInlineKeywordAdd({
-  value,
-  onChangeText,
-  onSubmit,
-  onBlur,
-  placeholder = 'Add keyword',
-}: SmsInlineKeywordAddProps) {
-  const inputRef = useRef<TextInput>(null);
-  const suppressPreKeyboardFocusScroll = useSuppressPreKeyboardFocusScroll();
-
-  // Lock scroll before focus so Android does not jump once, then again when the
-  // keyboard opens — KeyboardAwareScroll scrolls once on keyboardDidShow.
-  useEffect(() => {
-    const release = suppressPreKeyboardFocusScroll();
-    const frame = requestAnimationFrame(() => {
-      inputRef.current?.focus();
-    });
-    return () => {
-      cancelAnimationFrame(frame);
-      release();
-    };
-  }, [suppressPreKeyboardFocusScroll]);
-
-  return (
-    <TextInput
-      ref={inputRef}
-      value={value}
-      onChangeText={onChangeText}
-      placeholder={placeholder}
-      placeholderTextColor={colors.textMuted}
-      returnKeyType="done"
-      onSubmitEditing={onSubmit}
-      onBlur={onBlur}
-      style={styles.inlineInput}
-      accessibilityLabel="New keyword"
-    />
-  );
-}
-
 type SmsKeywordSectionHeaderProps = {
   title: string;
   count: number;
-  onAdd: () => void;
-  addAccessibilityLabel: string;
   onReset?: () => void;
   resetAccessibilityLabel?: string;
   resetDisabled?: boolean;
@@ -283,8 +230,6 @@ type SmsKeywordSectionHeaderProps = {
 export function SmsKeywordSectionHeader({
   title,
   count,
-  onAdd,
-  addAccessibilityLabel,
   onReset,
   resetAccessibilityLabel,
   resetDisabled = false,
@@ -305,46 +250,8 @@ export function SmsKeywordSectionHeader({
           disabled={resetDisabled}
         />
       ) : null}
-      <SmsSectionAddButton
-        onPress={onAdd}
-        accessibilityLabel={addAccessibilityLabel}
-      />
     </View>
   );
-}
-
-export function useInlineKeywordAdd(onAdd: (keyword: string) => void) {
-  const [adding, setAdding] = useState(false);
-  const [draft, setDraft] = useState('');
-
-  function startAdding() {
-    setAdding(true);
-  }
-
-  function cancelAdding() {
-    setAdding(false);
-    setDraft('');
-  }
-
-  function submit() {
-    const trimmed = draft.trim();
-    if (!trimmed) {
-      cancelAdding();
-      return;
-    }
-    onAdd(trimmed);
-    setDraft('');
-    setAdding(false);
-  }
-
-  return {
-    adding,
-    draft,
-    setDraft,
-    startAdding,
-    cancelAdding,
-    submit,
-  };
 }
 
 const styles = StyleSheet.create({
@@ -399,30 +306,11 @@ const styles = StyleSheet.create({
   addBtnHit: {
     flexShrink: 0,
   },
-  addBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: radii.sm,
-    borderWidth: 1,
-    borderColor: colors.btnPrimaryBorder,
-    backgroundColor: colors.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   addBtnPressed: {
     opacity: 0.85,
   },
-  addBtnGlyph: {
-    fontFamily: fonts.bold,
-    fontSize: fontSize.lg,
-    lineHeight: fontSize.lg + 2,
-    color: colors.primaryInk,
-    marginTop: -1,
-    includeFontPadding: false,
-  },
   /**
-   * Reset-to-defaults — same footprint as `+`, white outline (not orange).
-   * Distinct from primary-blue add so the two actions read clearly side by side.
+   * Reset-to-defaults — white outline (not orange).
    */
   resetBtn: {
     width: 28,
@@ -465,20 +353,5 @@ const styles = StyleSheet.create({
   staticChip: {
     alignSelf: 'flex-start',
     paddingRight: space[10],
-  },
-  inlineInput: {
-    minWidth: 120,
-    flexGrow: 1,
-    flexShrink: 1,
-    alignSelf: 'stretch',
-    fontFamily: fonts.medium,
-    fontSize: fontSize.sm,
-    color: colors.textPrimary,
-    paddingVertical: space[6],
-    paddingHorizontal: space[10],
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: colors.fieldBorder,
-    backgroundColor: colors.sheetScrim,
   },
 });

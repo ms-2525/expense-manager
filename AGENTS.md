@@ -16,7 +16,7 @@ Your job: **small, correct changes** that fit existing architecture. Do not rewr
 | 2 | `docs/IMPLEMENTATION.md` (§3 architecture) | **As-built truth** — what ships now |
 | 3 | `docs/UI.md` + `ui/theme/tokens.ts` | How UI must look |
 | 4 | `PRD/PRD.md` | Product intent / future (not always built) |
-| 5 | Feature README if present (e.g. `features/smsAutofill/README.md`) | Discard rules + integration points |
+| 5 | Feature README if present (e.g. `features/smsMappings/README.md`) | Discard rules + integration points |
 
 **Conflict rule:** Running **code** wins for “what works today.” **PRD** wins for “what we still want.”  
 **Stack rule:** Prefer `AI_LEDGER.md` over any skill text that assumes Vite/Zustand — this app is Expo/RN/SQLite.  
@@ -90,10 +90,12 @@ features/**         Optional / discardable experiments only (see §4)
 | Date bugs | `new Date(userString)` product parse | `domain/dates` |
 | Analysis / Budget Quarter | A second FY-chunk formula (1–12 month used as 0–11) | `fyChunkRange` / `fyChunkIndex` in `domain/dates`. Tests assert April Q2 = 1 Jul–30 Sep. Budget Half-year uses chunk size 6. Do not add another quarter helper. |
 | Analysis archived vs live list | `listAccounts` (live only) on the chip/report while totals still include archived lines | One Hide archived flag (default off = include). Load `listAccountsIncludingArchived` + `filterAnalysisLinesHiddenArchived`. Session flag in `useAnalysis` (all Analysis routes). Analysis chrome is `HideArchivedAccountsHeaderButton` (header ring, tap toggles). Search keeps `HideArchivedAccountsToggle`. Do not put the labeled row back under Analysis chips. Do not add a SQLite column. Budget stays unfiltered. |
+| Enable SMS mappings unasked | Flip `SMS_MAPPINGS_ENABLED` to ship or polish | Leave **false** in `features/smsMappings/config.ts`. Code is parked. Turn on only when the owner **explicitly** asks. |
 | SMS parse | Regex in a card / route | `domain/sms` → `application/sms` → `capture` |
 | SMS amount | Leftmost number in the window, or closest to *any* later `INR` (grabs balance) | **First** currency chip only, then closest number in its ±24 window (`extractAmount.ts`); equal distance → after the helper |
 | Live SMS tray after prebuild | Manifest-only `SmsLive*` without Kotlin sources | Plugin must **write** `SmsLiveReceiver` + `SmsLiveTaskService`; `npm run verify:android-sms` |
-| Live SMS silent after Home (Vivo) | Skip native while `IMPORTANCE_FOREGROUND`, or `startService` from background | Skip native only when a task is **visible** (`isUiInteractive`). `startForegroundService` + `shortService` FGS so OEM freeze cannot delay the tray until the next open. Rebuild + reinstall. |
+| Live SMS silent after Home (Vivo) | Skip native while `IMPORTANCE_FOREGROUND` / `isVisible`, or `startService` from background | Skip native only when the JS `sms_js_liveness` heartbeat is **fresh**. `startForegroundService` + `shortService` FGS. Rebuild + reinstall. |
+| Live SMS tray hours late | `TIME_INTERVAL` 5s wait (Android inexact alarm / Doze) | In-process sleep then `trigger: null`. Do not schedule `TIME_INTERVAL`. |
 | Tray still shows Expo logo | Edit `app.json` / plugin only and claim fixed | Icons are **APK resources**. Need small + large drawables + meta-data, then **rebuild + uninstall/reinstall**. Metro reload never changes tray icons. |
 | Analysis crash `Cannot find native module 'ExpoScreenOrientation'` | `import` / `require('expo-screen-orientation')` (Metro reports first failed require as fatal; try/catch cannot catch it) | `requireOptionalNativeModule` in `ui/orientation/screenOrientation.ts`. Overlay still opens. |
 | Calendar swipe / crash-screen `GestureDetector must be used as a descendant of GestureHandlerRootView` | Portrait cash-flow swipe **or** Expo Router `ErrorBoundary` Try again (GH Pressable) with only the app-root GH wrap. Native stack / Fabric can drop that context; `Try` renders the crash UI *instead of* RootLayout. Landscape overlay already has its own root. PIN keypad / amount calculator / receipt fullscreen are also native `Modal`s. | Local `GestureHandlerRootView` around the portrait `GestureDetector` in `AnalysisCalendar` (do not use GH default `flex:1` inside the stack ScrollView). `RootErrorBoundary` and `(tabs)/_layout` have their own roots. Analysis stack reports use `AnalysisNativeStackShell`. Time wheels stay under `CenteredOverlay`’s Modal GH root. PIN lock, `AmountCalculator`, and `AttachmentFullscreen` wrap Modal children the same way. |
@@ -113,7 +115,7 @@ features/**         Optional / discardable experiments only (see §4)
 | Double-tap SMS inbox Add stacks two New screens | A second FormFooter lock on the card, or `router.push` twice | `navigateSmsInboxAdd` holds the same `createExclusiveActionLock` until SMS New unmounts. Reminder overlay Save is FormFooter (`onSave={onSave}`, overlay `safeArea={false}`). Do not invent a reminder-only mutex. |
 | SMS Save leaves inbox still offering Add | `createTransaction` then a second `upsertSmsFingerprintAdded` | `saveSmsTransaction` passes `smsFingerprint` into `createTransaction` (same `withDbTransaction`). Use unqueued `upsertSmsFingerprintAddedInWrite` inside that write. Nested `runDbWrite` deadlocks. |
 | Inbox Dismiss hides a card that never saved | Optimistic slide with no error handler | Keep the slide; failed `upsertSmsFingerprintCancelled` restores the card and sets `syncError`. No Dismiss confirm (Hard refresh is undo). |
-| Refresh fail hides last list | `error ? LoadErrorState` while rows/summary exist | `listRefreshPaint` — full-screen error only when there is nothing to show; else keep last paint + inline error. Consumers: Settings → Accounts (wrapper), Transactions tab, All attachments, Excel export, Create backup, Attachments backup counts, Analysis, Budget, Cards hub/detail/cycle log, Recurring list/catch-up/template, SMS Helper/Autofill, Settings hub, Master scope, manage lists, Display prefs, App PIN, Settings → Bill trackers. Spinner only before the first successful paint (`useSoftRefreshLoading`). Do not invent a second paint cache. Catch: `setError` only — never `setRows([])` / `setTemplate(null)`. |
+| Refresh fail hides last list | `error ? LoadErrorState` while rows/summary exist | `listRefreshPaint` — full-screen error only when there is nothing to show; else keep last paint + inline error. Consumers: Settings → Accounts (wrapper), Transactions tab, All attachments, Excel export, Create backup, Attachments backup counts, Analysis, Budget, Cards hub/detail/cycle log, Recurring list/catch-up/template, SMS Helper/SMS mappings, Settings hub, Master scope, manage lists, Display prefs, App PIN, Settings → Bill trackers. Spinner only before the first successful paint (`useSoftRefreshLoading`). Do not invent a second paint cache. Catch: `setError` only — never `setRows([])` / `setTemplate(null)`. |
 | Filter sheet 2–3s / no animation | Hold chrome until IME hide (`sheetLayoutReady` false) because `Keyboard.metrics()` is still stale after Search blur + dismiss, **or** attach Reanimated enter on the first Modal frame (Android opens the window a beat later; rise finishes off-screen → delay then snap, even with no keyboard), **or** attach `entering` in the same commit as a heavy list (category/subcategory 40-row sheets) so the clock finishes during layout | Do not hold chrome for IME (`sheetLayoutReadyOnOpen` always true). Still blur + `Keyboard.dismiss` before open. Wait for Modal `onShow`, then start shared-value rise on first card `onLayout` (`overlayShouldStartEnterMotion`). Ignore IME resize during the sheet clock. Cancel/Apply via `CenteredOverlay` `footer`. |
 | Overlay replace looks like no animation | Close A and open B in the same moment (Budget breakup → list, ⋮ → Add/Linked) | `afterOverlayReplace` / `useOverlayHandoff`. Nested date/category pickers on an open editor are not a replace. Do not invent a Budget-only overlay. Do not clear `OverlayPortal` on children refresh. |
 | Apply cashback % shows N matches, blank list | Wrap the `flex:1` SectionList in unstyled `MotionView` (list height 0; Cancel/Apply sit under the chips) | Search sibling: `resultsWrap` `flex:1` is a Screen child. Do not wrap a flex-fill list in `MotionView`. |
@@ -139,7 +141,7 @@ Full stack map + debt backlog: `AI_LEDGER.md` §6. Ledger↔code inventory: `doc
 
 ## 4. `features/*` vs core
 
-Use `features/<name>/` **only** for optional/discardable work that must not sprawl into core (example: `features/smsAutofill`).
+Use `features/<name>/` **only** for optional/discardable work that must not sprawl into core (example: `features/smsMappings`).
 
 Requirements for any feature folder:
 
@@ -242,7 +244,7 @@ Also:
 | Home / ledger flash stale | paint invalidation / caches — don’t invent new cache |
 | Excel import reject | `importExport/excel/validate*` |
 | Theme / color | `ui/theme/tokens.ts` + `docs/UI.md` only |
-| Optional AI-ish SMS labels | `features/smsAutofill` |
+| Optional SMS labels | `features/smsMappings` (off) · payee name/alias fill: `features/smsPayeeAliases` |
 
 ---
 

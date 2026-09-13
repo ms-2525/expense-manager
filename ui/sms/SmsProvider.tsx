@@ -38,6 +38,8 @@ import {
   isSmsFeatureAvailable,
   recheckSmsReadPermission,
   requestSmsReadPermission,
+  startSmsJsLivenessHeartbeat,
+  stopSmsJsLivenessHeartbeat,
   subscribeToIncomingSms,
   type CapturedSmsMessage,
 } from '@/capture';
@@ -511,6 +513,7 @@ export function SmsProvider({ children }: { children: ReactNode }) {
     if (!featureAvailable || permissionStatus !== 'granted' || !parsingEnabled) {
       listenerRef.current?.remove();
       listenerRef.current = null;
+      void stopSmsJsLivenessHeartbeat();
       return;
     }
 
@@ -519,9 +522,21 @@ export function SmsProvider({ children }: { children: ReactNode }) {
       void handleLiveMessage(message);
     });
 
+    const syncJsLiveness = (state: AppStateStatus) => {
+      if (state === 'active') {
+        startSmsJsLivenessHeartbeat();
+      } else {
+        void stopSmsJsLivenessHeartbeat();
+      }
+    };
+    syncJsLiveness(AppState.currentState);
+    const livenessSub = AppState.addEventListener('change', syncJsLiveness);
+
     return () => {
+      livenessSub.remove();
       listenerRef.current?.remove();
       listenerRef.current = null;
+      void stopSmsJsLivenessHeartbeat();
     };
   }, [featureAvailable, permissionStatus, parsingEnabled, handleLiveMessage]);
 

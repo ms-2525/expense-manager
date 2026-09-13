@@ -5,7 +5,8 @@
 import { getCashbackCapCreateStatements } from '@/features/cashbackCap/storage/tables';
 import { getBillTrackerCreateStatements } from '@/features/billTracker/storage/tables';
 import { getBudgetCreateStatements } from '@/features/budget/storage/tables';
-import { getSmsAutofillCreateStatements } from '@/features/smsAutofill/storage/tables';
+import { getPayeeAliasCreateStatements } from '@/features/smsPayeeAliases/storage/tables';
+import { getSmsMappingCreateStatements } from '@/features/smsMappings/storage/tables';
 
 export const DATABASE_NAME = 'expense_manager.db';
 /**
@@ -40,8 +41,8 @@ export const DATABASE_NAME = 'expense_manager.db';
  * v21: sms_helper_settings parsing_enabled + live_notifications_enabled (default Off)
  * v22: repair — add parsing/live columns when v21 was stamped without ALTER
  *     (notes commit bumped SCHEMA_VERSION + CREATE only; existing DBs skipped v21)
- * v23: SMS autofill learning tables (features/smsAutofill — discardable)
- * v24: sms_autofill_observations.transaction_id (correction upsert)
+ * v23–v24: SMS autofill learning tables — retired in v34 (dropped;
+ *     silent Autofill is gone, features/smsMappings is what ships)
  * v25: categories.is_investment (expense categories only; reporting flag)
  * v26: user_profile card payment reminder prefs (Android daily tray)
  * v27: recurring_template_tags (rule tags inherited by catch-up posts)
@@ -55,13 +56,17 @@ export const DATABASE_NAME = 'expense_manager.db';
  *     status = 'recurring' AND recurring_template_id IS NOT NULL.
  *     Catch-up Accept cannot post the same template+date twice.
  * v32: cashback cap rules (features/cashbackCap — discardable)
+ * v33: sms mappings (features/smsMappings — discardable)
+ * v34: drop retired SMS autofill tables (observations discarded;
+ *     features/smsMappings is the only SMS labeller)
+ * v35: payee_aliases (features/smsPayeeAliases — discardable)
  *
  * Keep this history. CREATE is the full current schema for new installs;
  * runMigrations in db.ts upgrades existing device files and stamps
  * schema_migrations after **each** step (not only at SCHEMA_VERSION).
  * Do not squash data-rewriting versions because the app is not in a store.
  */
-export const SCHEMA_VERSION = 32;
+export const SCHEMA_VERSION = 35;
 
 export const PHASE_A_TABLES = [
   'user_profile',
@@ -74,6 +79,7 @@ export const PHASE_A_TABLES = [
   'payment_modes',
   'tags',
   'payees',
+  'payee_aliases',
   'cashback_rates',
   'transactions',
   'transaction_tags',
@@ -86,8 +92,7 @@ export const PHASE_A_TABLES = [
   'sms_helper_settings',
   'sms_account_keywords',
   'sms_fingerprint_state',
-  'sms_autofill_settings',
-  'sms_autofill_observations',
+  'sms_mappings',
   'budgets',
   'bill_trackers',
   'bill_tracker_cycles',
@@ -584,8 +589,11 @@ export function getCreateStatements(): string[] {
     `CREATE INDEX IF NOT EXISTS idx_sms_fingerprint_transaction
       ON sms_fingerprint_state(transaction_id)`,
 
-    // Single source of truth: features/smsAutofill/storage/tables.ts
-    ...getSmsAutofillCreateStatements(),
+    // Single source of truth: features/smsPayeeAliases/storage/tables.ts
+    ...getPayeeAliasCreateStatements(),
+
+    // Single source of truth: features/smsMappings/storage/tables.ts
+    ...getSmsMappingCreateStatements(),
 
     // Single source of truth: features/budget/storage/tables.ts
     ...getBudgetCreateStatements(),

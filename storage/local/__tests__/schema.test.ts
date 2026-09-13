@@ -35,7 +35,7 @@ function expectedSeedStatementCount(): number {
 }
 
 describe('Phase A schema inventory (§27)', () => {
-  it('defines all 33 product tables (incl. SMS helper + autofill + budgets + bill trackers + cashback caps + attachments + account notes)', () => {
+  it('defines all 33 product tables (incl. payee aliases + SMS mappings + budgets + bill trackers + cashback caps + attachments + account notes)', () => {
     expect(PHASE_A_PRODUCT_TABLES).toEqual([
       'user_profile',
       'device_session',
@@ -47,6 +47,7 @@ describe('Phase A schema inventory (§27)', () => {
       'payment_modes',
       'tags',
       'payees',
+      'payee_aliases',
       'cashback_rates',
       'transactions',
       'transaction_tags',
@@ -59,8 +60,7 @@ describe('Phase A schema inventory (§27)', () => {
       'sms_helper_settings',
       'sms_account_keywords',
       'sms_fingerprint_state',
-      'sms_autofill_settings',
-      'sms_autofill_observations',
+      'sms_mappings',
       'budgets',
       'bill_trackers',
       'bill_tracker_cycles',
@@ -74,8 +74,8 @@ describe('Phase A schema inventory (§27)', () => {
     expect(PHASE_A_PRODUCT_TABLES).toHaveLength(33);
   });
 
-  it('v29 bill-tracker tables stay in CREATE; v30 cashback_rate_set; v31 recurring occurrence unique; v32 cashback cap', () => {
-    expect(SCHEMA_VERSION).toBe(32);
+  it('v29 bill-tracker tables stay in CREATE; v32 cashback cap; v33 sms mappings; v34 drops autofill; v35 payee aliases', () => {
+    expect(SCHEMA_VERSION).toBe(35);
     const ddl = getCreateStatements().join('\n');
     expect(ddl).toContain('CREATE TABLE IF NOT EXISTS budgets');
     expect(ddl).toContain('CREATE TABLE IF NOT EXISTS bill_trackers');
@@ -85,6 +85,10 @@ describe('Phase A schema inventory (§27)', () => {
     expect(ddl).toMatch(/cashback_rate_set INTEGER NOT NULL DEFAULT 0/);
     expect(ddl).toContain('idx_transactions_recurring_occurrence');
     expect(ddl).toContain('CREATE TABLE IF NOT EXISTS cashback_cap_rules');
+    expect(ddl).toContain('CREATE TABLE IF NOT EXISTS sms_mappings');
+    expect(ddl).toContain('CREATE TABLE IF NOT EXISTS payee_aliases');
+    // Silent SMS Autofill retired in v34 — no autofill tables in CREATE.
+    expect(ddl).not.toContain('sms_autofill');
   });
 
   it('DDL creates every Phase A table including schema_migrations', () => {

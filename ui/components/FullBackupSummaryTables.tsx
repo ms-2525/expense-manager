@@ -106,6 +106,11 @@ export function FullBackupSummaryTables({
           label="SMS memory"
           amountDisplayFormat={amountDisplayFormat}
         />
+        <CountCell
+          n={counts.payeeAliases}
+          label="Payee aliases"
+          amountDisplayFormat={amountDisplayFormat}
+        />
       </CountGrid>
 
       <Text style={[styles.sectionTitle, styles.sectionGap]}>Attachments</Text>

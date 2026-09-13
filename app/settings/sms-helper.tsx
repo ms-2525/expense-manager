@@ -1,16 +1,13 @@
-import { useFocusEffect, useNavigation, useRouter, type Href } from 'expo-router';
+import { useFocusEffect, useNavigation } from 'expo-router';
 import { Fragment, useCallback, useLayoutEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { SMS_AUTOFILL_SETTINGS_PATH } from '@/features/smsAutofill';
 import { KeyboardAwareScroll } from '@/ui/components/KeyboardAwareScroll';
 import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { Screen } from '@/ui/components/Screen';
-import {
-  HeaderIconButton,
-  stackHeaderActionsStyle,
-} from '@/ui/components/AppHeader';
+import { SettingsDivider } from '@/ui/components/SettingsList';
+import { stackHeaderActionsStyle } from '@/ui/components/AppHeader';
 import { SmsAccountKeywordEditor } from '@/ui/sms/SmsAccountKeywordEditor';
 import { SmsDateFormatsSection } from '@/ui/sms/SmsDateFormatsSection';
 import { useSmsHelperPermissionsChrome } from '@/ui/sms/useSmsHelperPermissionsChrome';
@@ -40,7 +37,6 @@ import {
   fonts,
   fontSize,
   radii,
-  settingsSectionAccents,
   space,
 } from '@/ui/theme/tokens';
 
@@ -107,7 +103,6 @@ type AccountRow = {
 
 export default function SmsHelperSettingsScreen() {
   const navigation = useNavigation();
-  const router = useRouter();
   const { userId } = useDataMode();
   const {
     featureAvailable,
@@ -123,15 +118,9 @@ export default function SmsHelperSettingsScreen() {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [accountRows, setAccountRows] = useState<AccountRow[]>([]);
-  const [accountsVersion, setAccountsVersion] = useState(0);
   const [permsRefreshToken, setPermsRefreshToken] = useState(0);
-  const accent = settingsSectionAccents.intelligence;
   const { headerButton: permissionsButton, dialog: permissionsDialog } =
     useSmsHelperPermissionsChrome(permsRefreshToken);
-
-  const openSmsAutofill = useCallback(() => {
-    router.push(SMS_AUTOFILL_SETTINGS_PATH as Href);
-  }, [router]);
 
   const featureToggles = {
     parsingEnabled: settings?.parsingEnabled ?? false,
@@ -163,17 +152,12 @@ export default function SmsHelperSettingsScreen() {
     navigation.setOptions({
       headerRight: () => (
         <View style={stackHeaderActionsStyle.row}>
-          <HeaderIconButton
-            icon="sparkles-outline"
-            accessibilityLabel="SMS autofill"
-            onPress={openSmsAutofill}
-          />
           {featureButton}
           {permissionsButton}
         </View>
       ),
     });
-  }, [navigation, featureButton, permissionsButton, openSmsAutofill]);
+  }, [navigation, featureButton, permissionsButton]);
 
   const load = useCallback(async () => {
     if (!userId) {
@@ -291,8 +275,9 @@ export default function SmsHelperSettingsScreen() {
         <View style={styles.hint}>
           <Text style={styles.hintText}>
             Each group has <Text style={styles.hintStrong}>↻</Text> (reset to
-            defaults) and <Text style={styles.hintStrong}>+</Text> on the title
-            row. Chips wrap inside the well; tap{' '}
+            defaults) on the title row and a dashed{' '}
+            <Text style={styles.hintStrong}>+ Add keyword</Text> row under the
+            chips. Chips wrap inside the well; tap{' '}
             <Text style={styles.hintStrong}>×</Text> to remove.
           </Text>
         </View>
@@ -312,7 +297,7 @@ export default function SmsHelperSettingsScreen() {
               </Fragment>
             ))}
 
-            <Text style={[styles.sectionLabel, { color: accent.solid }]}>
+            <Text style={[styles.sectionLabel, { color: colors.textPrimary }]}>
               Account keywords
             </Text>
             {accountRows.length === 0 ? (
@@ -323,20 +308,18 @@ export default function SmsHelperSettingsScreen() {
             ) : (
               accountRows.map((row) => (
                 <SmsAccountKeywordEditor
-                  key={`${row.id}-${accountsVersion}`}
+                  key={row.id}
                   userId={userId!}
                   accountId={row.id}
                   accountName={row.name}
                   accountIcon={row.icon}
                   accountType={row.type}
                   onKeywordsPersisted={refreshCatchUp}
-                  onChanged={() => {
-                    setAccountsVersion((v) => v + 1);
-                  }}
                 />
               ))
             )}
 
+            <SettingsDivider style={styles.fieldDivider} />
             <SmsRescanButtons
               disabled={rescan.rescanDisabled}
               scanning={rescan.syncing}
@@ -409,6 +392,11 @@ const styles = StyleSheet.create({
     ...smsHelperText.body,
     marginBottom: space[16],
     paddingHorizontal: space[4],
+  },
+  /** White hairline closing the Account keywords field, above Soft / Hard. */
+  fieldDivider: {
+    marginTop: space[6],
+    backgroundColor: colors.whiteA72,
   },
   savingHint: {
     ...smsHelperText.body,

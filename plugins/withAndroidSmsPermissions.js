@@ -275,6 +275,6 @@ async function writeScaledDrawable(
 module.exports = createRunOncePlugin(
   withAndroidSmsPermissions,
   'with-android-sms-permissions',
-  // Bump when icon write paths change so prebuild re-applies this plugin.
-  '1.7.0',
+  // Bump when icon write paths or SmsLive Kotlin change so prebuild re-applies.
+  '1.8.0',
 );
