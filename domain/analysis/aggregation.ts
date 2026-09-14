@@ -178,6 +178,22 @@ export function buildCategoryMatrix(
   return rows;
 }
 
+/**
+ * Column totals for any slice of a category matrix (all rows, or the single
+ * row the Category chip filtered to): per-period sums (index 0 = newest) plus
+ * the grand row total. Matrix footer and the Categories trend line share this.
+ */
+export function matrixColumnTotals(
+  rows: readonly CategoryMatrixRow[],
+  periodCount: number,
+): { periods: number[]; grand: number } {
+  const periods = Array.from({ length: periodCount }, (_, i) =>
+    rows.reduce((sum, row) => sum + (row.amounts[i] ?? 0), 0),
+  );
+  const grand = rows.reduce((sum, row) => sum + row.rowTotal, 0);
+  return { periods, grand };
+}
+
 // ── Hub category tree (Analysis overview · this period) ──────────────────
 
 export type HubSubCategoryRow = {
@@ -580,6 +596,51 @@ export function buildNameFieldRankings(
     map.set(key, (map.get(key) ?? 0) + cf);
   }
   return sortFieldRanks(map);
+}
+
+/** Breakdown report dimensions — ranked payee / payment-mode / tag rows. */
+export type AnalysisBreakdownDimension = 'payees' | 'modes' | 'tags';
+
+export type BreakdownLineFilter = {
+  dimension: AnalysisBreakdownDimension;
+  /** Ranked row label — may be a “No payee” / “No payment mode” / “No tags” bucket. */
+  name: string;
+  flow: AnalysisFlow;
+  startIso: string;
+  endIso: string;
+};
+
+/**
+ * Inverse of {@link buildTagRankings} / {@link buildNameFieldRankings}:
+ * the lines rolled into one ranked row (including the “No …” buckets), so a
+ * row tap opens exactly the transactions behind that row’s total.
+ * Same flow + trim rules as the ranking builders.
+ */
+export function filterAnalysisLinesForBreakdown(
+  lines: readonly AnalysisLine[],
+  filter: BreakdownLineFilter,
+): AnalysisLine[] {
+  return lines.filter((l) => {
+    if (!analysisLineMatchesFlow(l, filter.flow)) return false;
+    if (!analysisDateInRange(l.transactionDate, filter.startIso, filter.endIso)) {
+      return false;
+    }
+    if (filter.dimension === 'tags') {
+      if (filter.name === ANALYSIS_NONE_LABELS.tags) {
+        return l.tagNames.length === 0;
+      }
+      return l.tagNames.some((t) => t.trim() === filter.name);
+    }
+    const field =
+      filter.dimension === 'payees' ? 'payeeName' : 'paymentModeName';
+    const emptyLabel =
+      filter.dimension === 'payees'
+        ? ANALYSIS_NONE_LABELS.payee
+        : ANALYSIS_NONE_LABELS.paymentMode;
+    const raw = l[field];
+    const key = raw?.trim() ? raw.trim() : null;
+    return key == null ? filter.name === emptyLabel : key === filter.name;
+  });
 }
 
 // ── Top transactions ─────────────────────────────────────────────────────

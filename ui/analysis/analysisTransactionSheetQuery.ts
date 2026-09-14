@@ -7,11 +7,13 @@
 import {
   analysisDateOnly,
   analysisLineCashflowMinor,
+  filterAnalysisLinesForBreakdown,
   filterAnalysisLinesForCategoryPeriod,
   filterAnalysisLinesForCashbackRate,
   filterCalendarLinesForSummary,
   lineTouchesAccount,
   sortAnalysisLinesByAmountDesc,
+  type AnalysisBreakdownDimension,
   type AnalysisFlow,
   type AnalysisLine,
   type CalendarSummaryKey,
@@ -66,11 +68,22 @@ export type CashbackRateSheetQuery = SheetChrome & {
   endIso: string;
 };
 
+export type BreakdownFieldSheetQuery = SheetChrome & {
+  kind: 'breakdown-field';
+  dimension: AnalysisBreakdownDimension;
+  /** Ranked row label, including “No payee” / “No payment mode” / “No tags”. */
+  name: string;
+  flow: AnalysisFlow;
+  startIso: string;
+  endIso: string;
+};
+
 export type AnalysisTransactionSheetQuery =
   | CategoryPeriodSheetQuery
   | CalendarDaySheetQuery
   | CalendarSummarySheetQuery
-  | CashbackRateSheetQuery;
+  | CashbackRateSheetQuery
+  | BreakdownFieldSheetQuery;
 
 export type AnalysisTransactionSheetLineCtx = {
   scopedLines: readonly AnalysisLine[];
@@ -191,6 +204,17 @@ export function analysisLinesForSheetQuery(
         subcategoryId: query.subcategoryId,
         payeeId: query.payeeId,
         paymentModeId: query.paymentModeId,
+        startIso: query.startIso,
+        endIso: query.endIso,
+      }),
+    );
+  }
+  if (query.kind === 'breakdown-field') {
+    return sortAnalysisLinesByAmountDesc(
+      filterAnalysisLinesForBreakdown(ctx.scopedLines, {
+        dimension: query.dimension,
+        name: query.name,
+        flow: query.flow,
         startIso: query.startIso,
         endIso: query.endIso,
       }),

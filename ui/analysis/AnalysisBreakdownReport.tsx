@@ -6,6 +6,7 @@
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import type { AnalysisBreakdownDimension } from '@/domain/analysis';
 import type { AmountDisplayFormat } from '@/domain/money';
 import {
   FilterChipStrip,
@@ -19,7 +20,8 @@ import {
 } from './AnalysisRankedList';
 import type { useAnalysis } from './useAnalysis';
 
-export type BreakdownDimension = 'payees' | 'modes' | 'tags';
+/** Dimension union owned by `domain/analysis` (same rows rank + open). */
+export type BreakdownDimension = AnalysisBreakdownDimension;
 
 const DIM_CHIPS: readonly FilterChipItem[] = [
   { key: 'payees', label: 'Payees', tone: 'blue' },
@@ -48,6 +50,8 @@ type Props = {
   subtitle: string;
   currencySymbol: string;
   amountDisplayFormat: AmountDisplayFormat;
+  /** Tap a ranked row → that bucket’s transactions (shared Analysis sheet). */
+  onFieldPress: (dimension: BreakdownDimension, name: string) => void;
 };
 
 function isBreakdownDimension(v: string): v is BreakdownDimension {
@@ -60,6 +64,7 @@ export function AnalysisBreakdownReport({
   subtitle,
   currencySymbol,
   amountDisplayFormat,
+  onFieldPress,
 }: Props) {
   const { state, rankedByField } = analysis;
   const [dimension, setDimension] = useState<BreakdownDimension>(
@@ -92,6 +97,7 @@ export function AnalysisBreakdownReport({
         amountDisplayFormat={amountDisplayFormat}
         flow={state.flow}
         emptyText={DIM_EMPTY[dimension]}
+        onPressItem={(item) => onFieldPress(dimension, item.name)}
       />
     </View>
   );

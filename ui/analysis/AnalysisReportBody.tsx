@@ -21,6 +21,7 @@ import { AnalysisCompare } from '@/ui/analysis/AnalysisCompare';
 import {
   AnalysisBreakdownReport,
   breakdownDimensionFromReportId,
+  type BreakdownDimension,
 } from '@/ui/analysis/AnalysisBreakdownReport';
 import { AnalysisCashbackReport } from '@/ui/analysis/AnalysisCashbackReport';
 import { AnalysisCashbackRatesReport } from '@/ui/analysis/AnalysisCashbackRatesReport';
@@ -45,6 +46,7 @@ type Props = {
   onOpenTransaction: (transactionId: string) => void;
   onCellPress: (cell: AnalysisMatrixCellPress) => void;
   onCashbackRatePress: (cell: CashbackRatesCellPress) => void;
+  onBreakdownFieldPress: (dimension: BreakdownDimension, name: string) => void;
   onDayPress: (day: number) => void;
   onCalendarSummaryPress?: (key: CalendarSummaryKey) => void;
   /** Cashback rates Categories / Payees — chips live on Analysis chrome. */
@@ -68,6 +70,7 @@ export function AnalysisReportBody({
   onOpenTransaction,
   onCellPress,
   onCashbackRatePress,
+  onBreakdownFieldPress,
   onDayPress,
   onCalendarSummaryPress,
   cashbackRatesDimension = 'categories',
@@ -139,6 +142,7 @@ export function AnalysisReportBody({
           subtitle={flowSubtitle}
           currencySymbol={data.currencySymbol}
           amountDisplayFormat={data.amountDisplayFormat}
+          onFieldPress={onBreakdownFieldPress}
         />
       );
     case 'top':

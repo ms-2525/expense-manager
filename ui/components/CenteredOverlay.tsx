@@ -138,6 +138,7 @@ export function CenteredOverlay({
   );
   const [openVisible, setOpenVisible] = useState(visible);
   const enterStartedAtRef = useRef<number | null>(null);
+  const enterResetPendingRef = useRef(false);
   const enterProgress = useSharedValue(waitForNativeShow ? 0 : 1);
   const { mounted } = useOverlayMount(visible);
   const travelPx = motionVariant === 'sheet' ? motionDistance.card : 0;
@@ -161,13 +162,22 @@ export function CenteredOverlay({
         sheetLayoutReadyOnOpen(motionVariant, Keyboard.metrics()?.height),
       );
       setNativeWindowShown(!waitForNativeShow);
-      enterProgress.value = waitForNativeShow ? 0 : 1;
+      // Reanimated forbids shared-value writes during render — the layout
+      // effect below applies the reset before paint, before the card's first
+      // onLayout. `startEnterMotion` waits while this flag is set.
+      enterResetPendingRef.current = true;
       enterStartedAtRef.current = waitForNativeShow ? null : Date.now();
     } else {
       setSheetLayoutReady(true);
       // Keep nativeWindowShown so chrome stays mounted for the reverse rise.
     }
   }
+
+  useLayoutEffect(() => {
+    if (!enterResetPendingRef.current) return;
+    enterResetPendingRef.current = false;
+    enterProgress.value = waitForNativeShow ? 0 : 1;
+  }, [visible, waitForNativeShow, enterProgress]);
 
   useLayoutEffect(() => {
     if (!visible || motionVariant !== 'sheet') return;
@@ -258,6 +268,9 @@ export function CenteredOverlay({
 
   const startEnterMotion = () => {
     if (!visible) return;
+    // Never start before the open-reset layout effect lands (that write would
+    // overwrite `withTiming(1)` and leave the card at 0).
+    if (enterResetPendingRef.current) return;
     if (
       !overlayShouldStartEnterMotion({
         nativeWindowShown: true,

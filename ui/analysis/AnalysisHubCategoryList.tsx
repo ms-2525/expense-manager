@@ -17,7 +17,14 @@ import { AppPressable } from '@/ui/components/AppPressable';
 import { DashedFieldButton } from '@/ui/components/DashedFieldButton';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { MoneyText } from '@/ui/components/MoneyText';
-import { colors, fonts, fontSize, iconSize, space } from '@/ui/theme/tokens';
+import {
+  colors,
+  fonts,
+  fontSize,
+  iconSize,
+  radii,
+  space,
+} from '@/ui/theme/tokens';
 
 import { analysisPanelStyles } from './analysisPanelStyles';
 
@@ -50,6 +57,11 @@ type Props = {
    * Amount still opens the category list. Hub omits this (leaf row opens txns).
    */
   nameAlwaysExpands?: boolean;
+  /**
+   * Category-share donut legend: dot colour per category (All categories).
+   * Rows without an entry keep today's layout; sub rows never show dots.
+   */
+  dotColorByCategoryId?: ReadonlyMap<string, string>;
 };
 
 export function hubCategoryDeltaCaption(
@@ -102,6 +114,7 @@ export function AnalysisHubCategoryList({
   onCategoryPress,
   onSubcategoryPress,
   nameAlwaysExpands = false,
+  dotColorByCategoryId,
 }: Props) {
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   // Hub amounts are already Global cash-flow signed from the matrix.
@@ -135,6 +148,7 @@ export function AnalysisHubCategoryList({
         {shown.map((cat, i) => {
           const open = expanded.has(cat.categoryId);
           const hasSubs = cat.subs.length > 0;
+          const dotColor = dotColorByCategoryId?.get(cat.categoryId);
           const delta = hubCategoryDeltaCaption(
             cat.amountMinor,
             cat.priorAmountMinor,
@@ -184,6 +198,9 @@ export function AnalysisHubCategoryList({
                 ]}
               >
                 <Text style={styles.pos}>{i + 1}</Text>
+                {dotColor ? (
+                  <View style={[styles.dot, { backgroundColor: dotColor }]} />
+                ) : null}
                 <View style={styles.meta}>
                   <Text style={styles.name} numberOfLines={2}>
                     {cat.categoryIcon ? `${cat.categoryIcon}  ` : ''}
@@ -311,6 +328,11 @@ const styles = StyleSheet.create({
     fontSize: fontSize.sm,
     color: colors.textMuted,
     width: 18,
+  },
+  dot: {
+    width: 10,
+    height: 10,
+    borderRadius: radii.pill,
   },
   meta: { flex: 1, minWidth: 0 },
   name: {

@@ -66,3 +66,33 @@ describe('AnalysisHubCategoryList nameAlwaysExpands', () => {
     expect(onCategoryPress).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('AnalysisHubCategoryList legend dots', () => {
+  it('paints the donut legend colour passed for a category', () => {
+    let tree: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(
+        <AnalysisHubCategoryList
+          categories={[cat()]}
+          flow="all"
+          currencySymbol="₹"
+          amountDisplayFormat="indian"
+          emptyText="none"
+          dotColorByCategoryId={new Map([['c1', '#123456']])}
+        />,
+      );
+    });
+
+    const dots = tree!.root.findAll((node) => {
+      if (typeof node.type !== 'string') return false;
+      const style = Array.isArray(node.props.style)
+        ? node.props.style
+        : [node.props.style];
+      return style.some(
+        (entry: { backgroundColor?: string } | undefined) =>
+          entry?.backgroundColor === '#123456',
+      );
+    });
+    expect(dots).toHaveLength(1);
+  });
+});

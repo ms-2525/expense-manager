@@ -8,6 +8,8 @@ import { useRouter, type Href } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 
 import {
+  analysisWindowInclusiveSpan,
+  type AnalysisBreakdownDimension,
   type CalendarSummaryKey,
   type HubCategoryRow,
   type HubSubCategoryRow,
@@ -248,6 +250,30 @@ export function useAnalysisTransactionSheet(
     [analysis.windowRangeLabel, data.window.periods, openQuery],
   );
 
+  /** Breakdown ranked row (payee / mode / tag / “No …”) → its transactions. */
+  const openBreakdownField = useCallback(
+    (dimension: AnalysisBreakdownDimension, name: string) => {
+      const span = analysisWindowInclusiveSpan(data.window);
+      const period = data.window.periods[0];
+      if (!span || !period) return;
+      openQuery({
+        kind: 'breakdown-field',
+        title: name,
+        subtitle: analysisHubSheetSubtitle(
+          state.flow,
+          period.label,
+          state.accountName,
+        ),
+        dimension,
+        name,
+        flow: state.flow,
+        startIso: span.startIso,
+        endIso: span.endIso,
+      });
+    },
+    [data.window, openQuery, state.accountName, state.flow],
+  );
+
   const openTransaction = useCallback(
     (transactionId: string) => {
       router.push(`/transactions/${transactionId}` as Href);
@@ -269,6 +295,7 @@ export function useAnalysisTransactionSheet(
     openCalendarDay,
     openCalendarSummary,
     openCashbackRate,
+    openBreakdownField,
     closeSheet,
     reopenSheet,
     openTransaction,

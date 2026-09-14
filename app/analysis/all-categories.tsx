@@ -13,7 +13,10 @@ import {
 } from 'react-native';
 
 import { analysisFlowLabel } from '@/ui/analysis/analysisFlowLabels';
+import { AnalysisCategoryDonut } from '@/ui/analysis/AnalysisCategoryDonut';
+import { AnalysisChartCard } from '@/ui/analysis/AnalysisChartCard';
 import { AnalysisHubCategoryList } from '@/ui/analysis/AnalysisHubCategoryList';
+import { buildCategoryDonut } from '@/ui/analysis/categoryDonut';
 import { AnalysisScopeChrome } from '@/ui/analysis/AnalysisScopeChrome';
 import { AnalysisTransactionSheet } from '@/ui/analysis/AnalysisTransactionSheet';
 import { analysisScopeFromParams } from '@/ui/analysis/analysisRoutes';
@@ -40,6 +43,10 @@ export default function AnalysisAllCategoriesRoute() {
   const { state, data } = analysis;
   const period0 = data.window.periods[0];
   const flowLabel = analysisFlowLabel(state.flow);
+  const donut = useMemo(
+    () => buildCategoryDonut(analysis.hubCategories),
+    [analysis.hubCategories],
+  );
   const hubSheet = useAnalysisTransactionSheet(analysis);
   useHideArchivedAccountsStackHeader(analysis);
 
@@ -95,6 +102,21 @@ export default function AnalysisAllCategoriesRoute() {
           {flowLabel} · largest → smallest
           {period0 ? ` · ${period0.label}` : ''}
         </Subtext>
+        {donut.slices.length > 0 ? (
+          <View style={styles.chartCard}>
+            <AnalysisChartCard title="Category share">
+              <AnalysisCategoryDonut
+                slices={donut.slices}
+                totalMinor={donut.totalMinor}
+                currencySymbol={data.currencySymbol}
+                amountDisplayFormat={data.amountDisplayFormat}
+                onSlicePress={(slice) => {
+                  if (slice.category) hubSheet.openCategory(slice.category);
+                }}
+              />
+            </AnalysisChartCard>
+          </View>
+        ) : null}
         <AnalysisHubCategoryList
           categories={analysis.hubCategories}
           limit={null}
@@ -104,6 +126,7 @@ export default function AnalysisAllCategoriesRoute() {
           emptyText={`No ${flowLabel} categories in this period. Change the period or account, or add transactions.`}
           onCategoryPress={hubSheet.openCategory}
           onSubcategoryPress={hubSheet.openSubcategory}
+          dotColorByCategoryId={donut.colorByCategoryId}
         />
       </ScrollView>
 
@@ -136,4 +159,5 @@ const styles = StyleSheet.create({
     marginBottom: space[2],
   },
   sub: { marginBottom: space[10] },
+  chartCard: { marginBottom: space[10] },
 });

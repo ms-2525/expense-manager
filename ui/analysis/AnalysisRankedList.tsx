@@ -7,6 +7,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import type { AnalysisFlow } from '@/domain/analysis';
 import type { AmountDisplayFormat } from '@/domain/money';
+import { AppPressable } from '@/ui/components/AppPressable';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { MoneyText } from '@/ui/components/MoneyText';
 import { Subtext } from '@/ui/components/Subtext';
@@ -50,6 +51,8 @@ type Props = {
   /** When set, amounts are signed for polarity (expense → negative). */
   flow?: AnalysisFlow;
   emptyText?: string;
+  /** When set, a row tap drills into that bucket’s transactions. */
+  onPressItem?: (item: RankedListItem) => void;
 };
 
 export function AnalysisRankedList({
@@ -60,6 +63,7 @@ export function AnalysisRankedList({
   amountDisplayFormat,
   flow,
   emptyText = 'No data for this window.',
+  onPressItem,
 }: Props) {
   const maxAmt = Math.max(1, ...items.map((i) => Math.abs(i.amountMinor)));
   // Share uses |amounts| so refunds still contribute to bar scale; sum of
@@ -119,11 +123,12 @@ export function AnalysisRankedList({
             const sharePct = Math.round(
               (Math.abs(item.amountMinor) / sumAmt) * 100,
             );
-            return (
-              <View
-                key={item.key}
-                style={[styles.row, i < items.length - 1 && styles.rowBorder]}
-              >
+            const rowStyle = [
+              styles.row,
+              i < items.length - 1 && styles.rowBorder,
+            ];
+            const body = (
+              <>
                 <Text style={styles.pos}>{i + 1}</Text>
                 <View style={styles.meta}>
                   <View style={styles.nameRow}>
@@ -152,7 +157,25 @@ export function AnalysisRankedList({
                   numberOfLines={1}
                   style={styles.val}
                 />
-              </View>
+              </>
+            );
+            if (!onPressItem) {
+              return (
+                <View key={item.key} style={rowStyle}>
+                  {body}
+                </View>
+              );
+            }
+            return (
+              <AppPressable
+                key={item.key}
+                accessibilityRole="button"
+                accessibilityLabel={`View transactions for ${item.name}`}
+                onPress={() => onPressItem(item)}
+                style={rowStyle}
+              >
+                {body}
+              </AppPressable>
             );
           })}
         </View>

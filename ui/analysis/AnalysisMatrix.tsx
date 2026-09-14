@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import {
+  matrixColumnTotals,
   type AnalysisFlow,
   type AnalysisWindow,
   type CategoryMatrixRow,
@@ -28,6 +29,7 @@ import {
   space,
 } from '@/ui/theme/tokens';
 
+import { analysisFlowSolid } from './analysisFlowColors';
 import { analysisFlowNoun } from './analysisFlowLabels';
 import {
   ANALYSIS_MATRIX_COL_MIN_W,
@@ -193,16 +195,7 @@ export function AnalysisMatrix({
           : styleFlow === 'all'
             ? 'All types'
             : 'Category';
-  const flowSolid =
-    styleFlow === 'income'
-      ? moneyFlow.income.solid
-      : styleFlow === 'transfer'
-        ? moneyFlow.transfer.solid
-        : styleFlow === 'investment'
-          ? colors.accentOrange
-          : styleFlow === 'all'
-            ? colors.primaryInk
-            : moneyFlow.expense.solid;
+  const flowSolid = analysisFlowSolid(styleFlow);
 
   const selectedCategory =
     matrixCategoryId == null
@@ -235,13 +228,10 @@ export function AnalysisMatrix({
     return { periods: maxes, total: totalMax };
   }, [matrix, periods]);
 
-  const columnTotals = useMemo(() => {
-    const periodSums = periods.map((_, i) =>
-      matrix.reduce((s, r) => s + (r.amounts[i] ?? 0), 0),
-    );
-    const grand = matrix.reduce((s, r) => s + r.rowTotal, 0);
-    return { periods: periodSums, grand };
-  }, [matrix, periods]);
+  const columnTotals = useMemo(
+    () => matrixColumnTotals(matrix, periods.length),
+    [matrix, periods.length],
+  );
 
   const expandableIds = useMemo(
     () => matrix.filter((r) => r.subRows.length > 0).map((r) => r.categoryId),

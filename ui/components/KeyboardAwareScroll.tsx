@@ -75,6 +75,18 @@ const DEFAULT_EXTRA_HEIGHT = 75;
 /** Failsafe so scroll never stays locked if keyboard never shows. */
 const FOCUS_SCROLL_LOCK_MS = 1500;
 
+/**
+ * RN's legacy bridge calls `viewIsDescendantOf` back with a boolean; Fabric
+ * (`BridgelessUIManager`) calls back with `[isAncestor]`. An array is always
+ * truthy — normalizing here stops foreign inputs (overlay TextFields) from
+ * being measured, which logs "Error measuring text field".
+ */
+export function isDescendantResult(
+  result: boolean | readonly boolean[],
+): boolean {
+  return Array.isArray(result) ? result[0] === true : result === true;
+}
+
 type ScrollResponderLike = {
   getInnerViewNode?: () => number | null | undefined;
 };
@@ -204,16 +216,18 @@ export function KeyboardAwareScroll({
 
       // Same guard as the library: ignore focused inputs in portaled Modals /
       // sibling routes. viewIsDescendantOf exists at runtime; typings omit it.
+      // Fabric calls back with `[isAncestor]` — normalize via
+      // `isDescendantResult` or the array truthy check always lets it through.
       const ui = UIManager as typeof UIManager & {
         viewIsDescendantOf?: (
           reactTag: number,
           ancestorReactTag: number,
-          callback: (isAncestor: boolean) => void,
+          callback: (result: boolean | readonly boolean[]) => void,
         ) => void;
       };
       if (!ui.viewIsDescendantOf) return;
-      ui.viewIsDescendantOf(node, inner, (isAncestor) => {
-        if (isAncestor) runScrollToFocused(node);
+      ui.viewIsDescendantOf(node, inner, (result) => {
+        if (isDescendantResult(result)) runScrollToFocused(node);
       });
     };
 

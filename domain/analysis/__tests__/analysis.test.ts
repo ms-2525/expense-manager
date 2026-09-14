@@ -12,6 +12,7 @@ import {
   buildCalendarDayCells,
   buildTagRankings,
   buildNameFieldRankings,
+  filterAnalysisLinesForBreakdown,
   buildCashbackReport,
   cashbackReportSourceLines,
   filterCashbackReport,
@@ -21,7 +22,9 @@ import {
   buildTransferList,
   hubCategoryRowsFromMatrix,
   linesInAnalysisWindow,
+  matrixColumnTotals,
 } from '../aggregation';
+import type { CategoryMatrixRow } from '../aggregation';
 import {
   ANALYSIS_FLOWS,
   ANALYSIS_NONE_SUBCATEGORY_ID,
@@ -655,6 +658,30 @@ describe('buildCategoryMatrix', () => {
     expect(matrix.find((r) => r.categoryName === 'Refunds')?.amounts[0]).toBe(
       5_000,
     );
+  });
+});
+
+describe('matrixColumnTotals', () => {
+  const row = (amounts: number[]): CategoryMatrixRow => ({
+    categoryId: `c-${amounts.join('_')}`,
+    categoryName: 'Row',
+    categoryIcon: null,
+    amounts,
+    rowTotal: amounts.reduce((sum, a) => sum + a, 0),
+    subRows: [],
+  });
+
+  it('sums each period column (newest first) and the grand total', () => {
+    const totals = matrixColumnTotals([row([-2000, -800]), row([500, 0])], 2);
+    expect(totals.periods).toEqual([-1500, -800]);
+    expect(totals.grand).toBe(-2300);
+  });
+
+  it('treats missing period amounts as zero and no rows as all zero', () => {
+    expect(matrixColumnTotals([row([-1000])], 3).periods).toEqual([
+      -1000, 0, 0,
+    ]);
+    expect(matrixColumnTotals([], 2)).toEqual({ periods: [0, 0], grand: 0 });
   });
 });
 
@@ -1356,6 +1383,103 @@ describe('buildTagRankings / buildNameFieldRankings', () => {
     );
     expect(tags.find((r) => r.name === 'No tags')?.amountMinor).toBe(-400);
     expect(payees.find((r) => r.name === 'Cafe')?.amountMinor).toBe(-100);
+  });
+});
+
+describe('filterAnalysisLinesForBreakdown', () => {
+  const window = { startIso: daysAgo(30), endIso: daysAgo(0) };
+
+  it('payee row keeps that payee, flow and window only', () => {
+    const lines = [
+      line({ transactionId: 'hit', payeeName: 'Cafe', amountMinor: 500 }),
+      line({
+        transactionId: 'other-payee',
+        payeeName: 'Amazon',
+        amountMinor: 9000,
+      }),
+      line({
+        transactionId: 'other-flow',
+        type: 'income',
+        payeeName: 'Cafe',
+        amountMinor: 9000,
+      }),
+      line({
+        transactionId: 'outside',
+        payeeName: 'Cafe',
+        transactionDate: daysAgo(40),
+      }),
+    ];
+    const rows = filterAnalysisLinesForBreakdown(lines, {
+      dimension: 'payees',
+      name: 'Cafe',
+      flow: 'expense',
+      ...window,
+    });
+    expect(rows.map((l) => l.transactionId)).toEqual(['hit']);
+  });
+
+  it('No payee / No payment mode rows keep only blank values', () => {
+    const lines = [
+      line({ transactionId: 'blank', payeeName: '  ', paymentModeName: null }),
+      line({ transactionId: 'cafe', payeeName: 'Cafe', paymentModeName: 'UPI' }),
+    ];
+    const noPayee = filterAnalysisLinesForBreakdown(lines, {
+      dimension: 'payees',
+      name: 'No payee',
+      flow: 'expense',
+      ...window,
+    });
+    const noMode = filterAnalysisLinesForBreakdown(lines, {
+      dimension: 'modes',
+      name: 'No payment mode',
+      flow: 'expense',
+      ...window,
+    });
+    expect(noPayee.map((l) => l.transactionId)).toEqual(['blank']);
+    expect(noMode.map((l) => l.transactionId)).toEqual(['blank']);
+  });
+
+  it('tag row matches any tag on the line (trimmed)', () => {
+    const lines = [
+      line({ transactionId: 'one', tagNames: [' food '] }),
+      line({ transactionId: 'many', tagNames: ['home', 'food'] }),
+      line({ transactionId: 'miss', tagNames: ['travel'] }),
+    ];
+    const rows = filterAnalysisLinesForBreakdown(lines, {
+      dimension: 'tags',
+      name: 'food',
+      flow: 'expense',
+      ...window,
+    });
+    expect(rows.map((l) => l.transactionId)).toEqual(['one', 'many']);
+  });
+
+  it('No tags row keeps only lines without tags', () => {
+    const lines = [
+      line({ transactionId: 'untagged', tagNames: [] }),
+      line({ transactionId: 'tagged', tagNames: ['food'] }),
+    ];
+    const rows = filterAnalysisLinesForBreakdown(lines, {
+      dimension: 'tags',
+      name: 'No tags',
+      flow: 'expense',
+      ...window,
+    });
+    expect(rows.map((l) => l.transactionId)).toEqual(['untagged']);
+  });
+
+  it('payment mode row matches the mode name', () => {
+    const lines = [
+      line({ transactionId: 'upi', paymentModeName: 'UPI' }),
+      line({ transactionId: 'card', paymentModeName: 'Card' }),
+    ];
+    const rows = filterAnalysisLinesForBreakdown(lines, {
+      dimension: 'modes',
+      name: 'UPI',
+      flow: 'expense',
+      ...window,
+    });
+    expect(rows.map((l) => l.transactionId)).toEqual(['upi']);
   });
 });
 

@@ -452,6 +452,7 @@ export function AnalysisStackScreen({
             onOpenTransaction={openTransactionFromList}
             onCellPress={txnSheet.openCell}
             onCashbackRatePress={txnSheet.openCashbackRate}
+            onBreakdownFieldPress={txnSheet.openBreakdownField}
             onDayPress={txnSheet.openCalendarDay}
             cashbackRatesDimension={cashbackDimension}
             showNoRateByCategory={lockScope && reportId === 'cashback-rates'}

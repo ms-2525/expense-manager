@@ -319,6 +319,74 @@ describe('analysisLinesForSheetQuery', () => {
   });
 });
 
+describe('breakdown-field query', () => {
+  const query: AnalysisTransactionSheetQuery = {
+    kind: 'breakdown-field',
+    title: 'Cafe',
+    subtitle: 'expense · Aug 26 · All accounts · by amount',
+    dimension: 'payees',
+    name: 'Cafe',
+    flow: 'expense',
+    startIso: '2026-08-01',
+    endIso: '2026-08-31',
+  };
+
+  it('rebuild keeps the payee bucket in the window', () => {
+    const hit = line({
+      transactionId: 'hit',
+      payeeName: 'Cafe',
+      transactionDate: '2026-08-10',
+    });
+    const other = line({
+      transactionId: 'other',
+      payeeName: 'Amazon',
+      transactionDate: '2026-08-10',
+    });
+    expect(
+      analysisLinesForSheetQuery(query, ctx([hit, other])).map(
+        (l) => l.transactionId,
+      ),
+    ).toEqual(['hit']);
+  });
+
+  it('drops a row whose payee changed after an edit', () => {
+    const after = [line({ payeeName: 'Amazon' })];
+    expect(analysisLinesForSheetQuery(query, ctx(after))).toEqual([]);
+  });
+
+  it('No tags row lists untagged lines only', () => {
+    const noTags: AnalysisTransactionSheetQuery = {
+      ...query,
+      title: 'No tags',
+      dimension: 'tags',
+      name: 'No tags',
+    };
+    const untagged = line({ transactionId: 'untagged', tagNames: [] });
+    const tagged = line({ transactionId: 'tagged', tagNames: ['food'] });
+    expect(
+      analysisLinesForSheetQuery(noTags, ctx([untagged, tagged])).map(
+        (l) => l.transactionId,
+      ),
+    ).toEqual(['untagged']);
+  });
+
+  it('mode row matches the payment mode name', () => {
+    const modeQuery: AnalysisTransactionSheetQuery = {
+      ...query,
+      title: 'UPI',
+      dimension: 'modes',
+      name: 'UPI',
+    };
+    const upi = line({ transactionId: 'upi', paymentModeName: 'UPI' });
+    const card = line({ transactionId: 'card', paymentModeName: 'Card' });
+    expect(
+      analysisLinesForSheetQuery(modeQuery, ctx([upi, card])).map(
+        (l) => l.transactionId,
+      ),
+    ).toEqual(['upi']);
+  });
+});
+
 describe('analysisSheetPaintFromQuery', () => {
   it('keeps the tap title and empty-paints when nothing matches', () => {
     const paint = analysisSheetPaintFromQuery(
