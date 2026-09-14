@@ -21,6 +21,7 @@ describe('creditCardStatus slim load mapping', () => {
       outflowAccountId: 'card',
       inflowAccountId: null,
       cashbackPercentBp: 50,
+      rewardPointValuePaise: 25,
     });
     expect(input).toEqual({
       id: 't1',
@@ -32,6 +33,7 @@ describe('creditCardStatus slim load mapping', () => {
       outflowAccountId: 'card',
       inflowAccountId: null,
       cashbackPercentBp: 50,
+      rewardPointValuePaise: 25,
     } satisfies CreditCardStatusTxInput);
   });
 
@@ -58,6 +60,7 @@ describe('creditCardStatus slim load mapping', () => {
         outflowAccountId: 'card-1',
         inflowAccountId: null,
         cashbackPercentBp: 0,
+        rewardPointValuePaise: 100,
       },
       {
         id: 'p1',
@@ -69,6 +72,7 @@ describe('creditCardStatus slim load mapping', () => {
         outflowAccountId: 'bank',
         inflowAccountId: 'card-1',
         cashbackPercentBp: 0,
+        rewardPointValuePaise: 100,
       },
     ];
     const fromSlim = buildCreditCardStatus(account, txs, '2026-02-01');

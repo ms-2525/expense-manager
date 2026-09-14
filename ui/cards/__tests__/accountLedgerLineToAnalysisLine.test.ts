@@ -35,6 +35,7 @@ function expenseLine() {
     isLinked: false,
     isReconciled: false,
     cashbackPercentBp: 0,
+    rewardPointValuePaise: 100,
     status: 'manual' as const,
     hasAttachment: false,
     counterpartyAccountName: null,
@@ -51,6 +52,14 @@ describe('accountLedgerLineToAnalysisLine', () => {
     expect(line.accountId).toBe('card-1');
     expect(line.accountName).toBe('HDFC');
     expect(line.categoryName).toBe('Food');
+  });
+
+  it('carries the stored point snapshot onto the analysis line', () => {
+    const line = accountLedgerLineToAnalysisLine(
+      { ...expenseLine(), rewardPointValuePaise: 25 },
+      card,
+    );
+    expect(line.rewardPointValuePaise).toBe(25);
   });
 
   it('maps a payment transfer with the card as the inflow counterparty', () => {

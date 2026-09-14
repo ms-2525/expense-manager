@@ -38,6 +38,7 @@ function expense(
     outflowAccountId: CARD,
     inflowAccountId: null,
     cashbackPercentBp: 0,
+    rewardPointValuePaise: 100,
   };
 }
 
@@ -56,6 +57,7 @@ function transferIn(
     outflowAccountId: 'bank',
     inflowAccountId: CARD,
     cashbackPercentBp: 0,
+    rewardPointValuePaise: 100,
   };
 }
 

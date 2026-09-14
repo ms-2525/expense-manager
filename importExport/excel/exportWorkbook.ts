@@ -13,6 +13,7 @@ import {
   signedCashbackAmountMinor,
 } from '@/domain/money';
 import { transactionPrimaryAmountMinor } from '@/domain/transactions';
+import { resolveRewardPointValuePaise } from '@/features/rewardConversion';
 import type { Transaction } from '@/storage/local';
 import { transactionStatusLabel } from '@/storage/local';
 
@@ -62,6 +63,7 @@ function cashbackAmountDisplay(tx: Transaction): string | number {
     transactionPrimaryAmountMinor(tx),
     tx.cashbackPercentBp,
     tx.type,
+    resolveRewardPointValuePaise(tx.rewardPointValuePaise),
   );
   return minorToDisplay(signed);
 }

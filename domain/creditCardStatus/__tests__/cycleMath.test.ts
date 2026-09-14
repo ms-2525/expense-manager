@@ -14,6 +14,7 @@ function expense(date: string, amount: number): CreditCardStatusTxInput {
     outflowAccountId: CARD,
     inflowAccountId: null,
     cashbackPercentBp: 0,
+    rewardPointValuePaise: 100,
   };
 }
 
@@ -28,6 +29,7 @@ function transferIn(date: string, amount: number): CreditCardStatusTxInput {
     outflowAccountId: 'bank',
     inflowAccountId: CARD,
     cashbackPercentBp: 0,
+    rewardPointValuePaise: 100,
   };
 }
 
@@ -42,6 +44,7 @@ function income(date: string, amount: number): CreditCardStatusTxInput {
     outflowAccountId: null,
     inflowAccountId: CARD,
     cashbackPercentBp: 0,
+    rewardPointValuePaise: 100,
   };
 }
 

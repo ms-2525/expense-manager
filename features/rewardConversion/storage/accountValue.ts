@@ -24,14 +24,15 @@ export const rewardPointValuePaiseSchema = z
   .max(REWARD_POINT_VALUE_PAISE_MAX);
 
 /**
- * Current value for one account. Missing / legacy row falls back to the
- * neutral ₹1.00 so the caller never sees a null.
+ * Raw column read shared by the editor (account row required) and the write
+ * stamp (missing row is neutral). Legacy / invalid values fall back to
+ * neutral ₹1.00.
  */
-export async function readAccountRewardPointValue(
+export async function readAccountRewardPointValueOrNull(
   db: AppDatabase,
   userId: string,
   accountId: string,
-): Promise<number> {
+): Promise<number | null> {
   const row = await db.getFirstAsync<{
     reward_point_value_paise: number | null;
   }>(
@@ -41,11 +42,25 @@ export async function readAccountRewardPointValue(
     accountId,
     userId,
   );
-  if (!row) throw new Error('Account not found.');
+  if (!row) return null;
   const parsed = rewardPointValuePaiseSchema.safeParse(
     row.reward_point_value_paise,
   );
   return parsed.success ? parsed.data : REWARD_POINT_VALUE_PAISE_DEFAULT;
+}
+
+/**
+ * Current value for one account. Missing row throws; legacy / invalid value
+ * falls back to the neutral ₹1.00.
+ */
+export async function readAccountRewardPointValue(
+  db: AppDatabase,
+  userId: string,
+  accountId: string,
+): Promise<number> {
+  const value = await readAccountRewardPointValueOrNull(db, userId, accountId);
+  if (value == null) throw new Error('Account not found.');
+  return value;
 }
 
 /** Write one account value (Zod [1, 100000]); returns the parsed paise. */

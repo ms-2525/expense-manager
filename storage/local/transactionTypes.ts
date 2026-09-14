@@ -54,6 +54,8 @@ export type Transaction = {
   payeeId: string | null;
   remarks: string | null;
   cashbackPercentBp: number | null;
+  /** Card point value snapshot at create (paise per point; 100 = ₹1). */
+  rewardPointValuePaise: number;
   linkedTransactionId: string | null;
   isReconciled: boolean;
   status: TransactionStatus;
@@ -132,6 +134,7 @@ export type TxRow = {
   remarks: string | null;
   cashback_percent_bp: number;
   cashback_rate_set: number;
+  reward_point_value_paise: number;
   linked_transaction_id: string | null;
   is_reconciled: number;
   status: TransactionStatus;
@@ -164,6 +167,8 @@ export function mapRow(row: TxRow, tagIds: string[] = []): Transaction {
       row.cashback_percent_bp,
       row.cashback_rate_set,
     ),
+    // Real column is NOT NULL DEFAULT 100; `?? 100` covers test stand-ins.
+    rewardPointValuePaise: row.reward_point_value_paise ?? 100,
     linkedTransactionId: row.linked_transaction_id,
     isReconciled: row.is_reconciled === 1,
     status: row.status,
@@ -204,6 +209,7 @@ export const TX_SELECT = `
          type, income_amount_minor, expense_amount_minor, transfer_amount_minor,
          outflow_account_id, inflow_account_id, category_id, subcategory_id,
          payment_mode_id, payee_id, remarks, cashback_percent_bp, cashback_rate_set,
+         reward_point_value_paise,
          linked_transaction_id, is_reconciled, status, sms_body, recurring_template_id,
          created_at, updated_at
   FROM transactions

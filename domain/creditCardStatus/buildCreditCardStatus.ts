@@ -59,7 +59,12 @@ function sumCashback(
         : tx.type === 'income'
           ? tx.incomeAmountMinor
           : tx.transferAmountMinor;
-    s += signedCashbackAmountMinor(amount, tx.cashbackPercentBp, tx.type);
+    s += signedCashbackAmountMinor(
+      amount,
+      tx.cashbackPercentBp,
+      tx.type,
+      tx.rewardPointValuePaise,
+    );
   }
   return s;
 }

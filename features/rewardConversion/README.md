@@ -28,24 +28,24 @@ One reward point value per account (`1 pt = ₹X`, default ₹1.00), managed on
 
 ## Integration points (remove these to discard)
 
-Status: **[01]**, **[02]** live; others are future tickets.
+Status: **[01]**, **[02]**, **[03]** live; others are future tickets.
 
 1. **[01]** `storage/local/schema.ts` — `SCHEMA_VERSION` 36 history; `reward_point_value_paise` on accounts + transactions CREATE
 2. **[01]** `storage/local/db.ts` — `migrateRewardPointValueColumns` v36 (`ALTER` if missing) + `advanceSchemaVersion(db, 36)`
 3. **[01]** `storage/local/accounts.ts` + `storage/local/creditCardStatus.ts` (`mapAccountRow`) — `Account.rewardPointValuePaise`; `mapRow` reads `reward_point_value_paise`; **not** in `accountInputSchema` / Account form. Compile-forced `Account` literals in tests: `storage/local/__tests__/paintEpoch.test.ts`, `storage/local/__tests__/paintInvalidation.test.ts`, `ui/recurring/__tests__/enrichCatchUpCandidates.test.ts`
-4. `storage/local/transactionTypes.ts` — `TX_SELECT` + `TxRow` + `mapRow` + `Transaction.rewardPointValuePaise`; **not** in `transactionInputSchema` (03)
-5. `storage/local/transactionCrud.ts` — create/update stamp via feature helper (03)
-6. `storage/local/transactionCashbackApply.ts` — bulk-apply stamp (03/06)
-7. `importExport/excel/commitImport.ts` — Excel insert stamp (03)
-8. `storage/local/analysis.ts` — `listAnalysisLines` selects + maps the column (03)
-9. `storage/local/creditCardStatus.ts` — slim SELECT + `CreditCardStatusTxInput` (03)
-10. `ui/cards/accountLedgerLineToAnalysisLine.ts` + `ui/analysis/analysisLineToLedgerCard.ts` + ledger/global row types (03/04)
-11. `domain/creditCardStatus/buildCreditCardStatus.ts` + `features/cashbackCap/host/lines.ts` — pass resolved paise into signed cashback helpers (04)
-12. `domain/money/cashback.ts` — optional `rewardPointValuePaise` default 100; 2-arg helpers stay identity (03)
+4. **[03]** `storage/local/transactionTypes.ts` — `TX_SELECT` + `TxRow` + `mapRow` + `Transaction.rewardPointValuePaise` (default 100); **not** in `transactionInputSchema`
+5. **[03]** `storage/local/transactionCrud.ts` — create stamps the live primary account; update keeps the stored snapshot unless % or primary account changed
+6. **[03]** `storage/local/transactionCashbackApply.ts` — bulk apply stamps the live primary account while writing the % (06 adds Apply-to-existing)
+7. **[03]** `importExport/excel/commitImport.ts` — Excel insert stamps the live primary account (separate INSERT)
+8. **[03]** `storage/local/analysis.ts` — `listAnalysisLines` selects the column and maps `resolveRewardPointValuePaise(...)` into `AnalysisLine`
+9. **[03]** `storage/local/creditCardStatus.ts` — slim SELECT + `mapAccountRow` / `mapStatusTxRow` / `mapTxToStatusInput` resolve into `CreditCardStatusTxInput`
+10. **[03]** `ui/cards/accountLedgerLineToAnalysisLine.ts` + `ui/analysis/analysisLineToLedgerCard.ts` + ledger/global row types — carry resolved `rewardPointValuePaise`; **[04]** spends it on pills/form/detail
+11. **[03]** `domain/creditCardStatus/buildCreditCardStatus.ts` + `domain/analysis/aggregation.ts` take the resolved number; `features/cashbackCap/host/lines.ts` + `importExport/excel/exportWorkbook.ts` resolve before the signed cashback helper
+12. **[03]** `domain/money/cashback.ts` — `NEUTRAL_REWARD_POINT_VALUE_PAISE` + `convertedCashbackAmountMinor`; optional `rewardPointValuePaise` default 100 on signed/form/ledger helpers; 2-arg helpers stay identity
 13. `ui/analysis/AnalysisCashbackReport.tsx` + `AnalysisStackScreen.tsx` + `AnalysisCashbackRatesReport.tsx` + `cashbackRatesCell.ts` + `analysisTransactionSheetQuery.ts` — pair rows + sort option (05)
 14. **[02]** `importExport/fullBackup/tableColumns.ts` — columns + `RESTORE_COLUMN_DEFAULTS` 100
 15. **[02]** `importExport/excel/masterHeaders.ts` + `exportMasters.ts` + `loadExportData.ts` — Accounts `Reward Point Value` (export-only)
-16. `importExport/excel/exportWorkbook.ts` — calculated cashback amount uses converted helper (02/03)
+16. **[03]** `importExport/excel/exportWorkbook.ts` — calculated cashback amount uses converted helper (`resolveRewardPointValuePaise`)
 17. **[01]** `app/settings/cashback-rates.tsx` — `RewardConversionHeaderRing` left of the shield (omitted when flag false)
 18. **[01]** `app/settings/reward-conversion.tsx` + `app/settings/_layout.tsx` — thin route + title
 19. `ui/components/SelectField.tsx` — optional `closedValueLabel` (generic; safe to keep) (04)
@@ -56,7 +56,7 @@ Status: **[01]**, **[02]** live; others are future tickets.
 
 - `accounts.reward_point_value_paise` INTEGER NOT NULL DEFAULT 100
 - `transactions.reward_point_value_paise` INTEGER NOT NULL DEFAULT 100
-  (unused by `TX_SELECT` until ticket 03)
+  (snapshot; `TX_SELECT` + mapping carry it from ticket 03)
 
 ## Discard recipe
 

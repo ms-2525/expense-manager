@@ -83,6 +83,7 @@ function baseTx(over: Partial<Transaction> = {}): Transaction {
     payeeId: null,
     remarks: 'coffee',
     cashbackPercentBp: 500,
+    rewardPointValuePaise: 100,
     linkedTransactionId: null,
     isReconciled: true,
     status: 'sms',

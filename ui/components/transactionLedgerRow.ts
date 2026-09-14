@@ -19,6 +19,8 @@ export type LedgerRowPresentation = {
   payeeName?: string | null;
   paymentModeName?: string | null;
   cashbackPercentBp?: number | null;
+  /** Card point value snapshot (paise per point; 100 = neutral ₹1.00). */
+  rewardPointValuePaise?: number | null;
   /** Resolved tag names for compact pills on ledger cards. */
   tagNames?: string[] | null;
   /** Account-ledger transfer perspective only (other account). */

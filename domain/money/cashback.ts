@@ -19,6 +19,9 @@ import { assertIntegerMinor } from './minorUnits';
 /** 1% = 100 bp; max matches transaction write path (1000%). */
 export const CASHBACK_PERCENT_BP_MAX = 100_000;
 
+/** ₹1.00 per point — identity for amount × % (pre-conversion behaviour). */
+export const NEUTRAL_REWARD_POINT_VALUE_PAISE = 100;
+
 /** @deprecated Use `TransactionType` from `@/domain/transactions`. */
 export type CashbackTxnType = TransactionType;
 
@@ -105,13 +108,17 @@ export function formatPercentLabel(bp: number): string {
 }
 
 /**
- * Cashback amount in minor units: amount × (percentBp / 10_000).
- * Rounded to nearest minor unit. Display-only — not stored as authority.
- * Sign follows the transaction amount (no type flip).
+ * Cashback amount in minor units: amount × (percentBp / 10_000) × (value / 100).
+ * Rounded **once** to the nearest minor unit. Display-only — never stored as
+ * authority. Sign follows the transaction amount (no type flip).
+ *
+ * Reward point value is a plain number (paise per point; 100 = ₹1 point).
+ * `domain/money` stays feature-import-free — callers pass a resolved number.
  */
-export function cashbackAmountMinor(
+export function convertedCashbackAmountMinor(
   amountMinor: number,
   percentBp: number,
+  rewardPointValuePaise: number,
 ): number {
   assertIntegerMinor(amountMinor);
   if (!Number.isInteger(percentBp) || percentBp < 0) {
@@ -120,8 +127,35 @@ export function cashbackAmountMinor(
   if (percentBp > CASHBACK_PERCENT_BP_MAX) {
     throw new Error('Cashback % out of range.');
   }
+  if (
+    !Number.isInteger(rewardPointValuePaise) ||
+    rewardPointValuePaise < 1
+  ) {
+    throw new Error('Reward point value must be a positive integer in paise.');
+  }
   if (amountMinor === 0 || percentBp === 0) return 0;
-  return Math.round((amountMinor * percentBp) / 10_000);
+  return Math.round(
+    (amountMinor * percentBp * rewardPointValuePaise) / 1_000_000,
+  );
+}
+
+/**
+ * Cashback amount in minor units: amount × (percentBp / 10_000).
+ * Rounded to nearest minor unit. Display-only — not stored as authority.
+ * Sign follows the transaction amount (no type flip).
+ *
+ * 2-arg identity — `convertedCashbackAmountMinor` at the neutral ₹1.00 point.
+ * This is the detach / flag-off path; keep it unchanged.
+ */
+export function cashbackAmountMinor(
+  amountMinor: number,
+  percentBp: number,
+): number {
+  return convertedCashbackAmountMinor(
+    amountMinor,
+    percentBp,
+    NEUTRAL_REWARD_POINT_VALUE_PAISE,
+  );
 }
 
 /**
@@ -131,14 +165,20 @@ export function cashbackAmountMinor(
  *
  * `amountMinor` is the **form** amount (expense spend is +). Ledger cards pass
  * cash-flow signed amounts — use {@link ledgerSignedCashbackMinor}.
+ * `rewardPointValuePaise` defaults to the neutral ₹1.00.
  */
 export function signedCashbackAmountMinor(
   amountMinor: number,
   percentBp: number,
   type: CashbackTxnType,
+  rewardPointValuePaise: number = NEUTRAL_REWARD_POINT_VALUE_PAISE,
 ): number {
   if (type === 'transfer') return 0;
-  const base = cashbackAmountMinor(amountMinor, percentBp);
+  const base = convertedCashbackAmountMinor(
+    amountMinor,
+    percentBp,
+    rewardPointValuePaise,
+  );
   return type === 'income' ? -base : base;
 }
 
@@ -151,9 +191,15 @@ export function formSignedCashbackMinor(
   formAmountMinor: number,
   percentBp: number | null | undefined,
   type: CashbackTxnType,
+  rewardPointValuePaise: number = NEUTRAL_REWARD_POINT_VALUE_PAISE,
 ): number | null {
   if (percentBp == null || type === 'transfer') return null;
-  return signedCashbackAmountMinor(formAmountMinor, percentBp, type);
+  return signedCashbackAmountMinor(
+    formAmountMinor,
+    percentBp,
+    type,
+    rewardPointValuePaise,
+  );
 }
 
 /**
@@ -164,10 +210,16 @@ export function ledgerSignedCashbackMinor(
   cashFlowAmountMinor: number,
   percentBp: number | null | undefined,
   type: CashbackTxnType,
+  rewardPointValuePaise: number = NEUTRAL_REWARD_POINT_VALUE_PAISE,
 ): number | null {
   const formAmountMinor =
     type === 'expense' ? -cashFlowAmountMinor : cashFlowAmountMinor;
-  return formSignedCashbackMinor(formAmountMinor, percentBp, type);
+  return formSignedCashbackMinor(
+    formAmountMinor,
+    percentBp,
+    type,
+    rewardPointValuePaise,
+  );
 }
 
 /**

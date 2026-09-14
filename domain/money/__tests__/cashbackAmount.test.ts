@@ -2,11 +2,13 @@ import { cashFlowListSignedAmountMinor } from '@/domain/transactions';
 
 import {
   cashbackAmountMinor,
+  convertedCashbackAmountMinor,
   formatBpAsPercent,
   formatPercentLabel,
   formatSignedCashback,
   formSignedCashbackMinor,
   ledgerSignedCashbackMinor,
+  NEUTRAL_REWARD_POINT_VALUE_PAISE,
   parseOptionalPercentToBp,
   parsePercentToBp,
   readStoredCashbackPercentBp,
@@ -97,6 +99,44 @@ describe('cashbackAmountMinor', () => {
   });
 });
 
+describe('convertedCashbackAmountMinor', () => {
+  it('multiplies by the reward point value with one round', () => {
+    // ₹1000.00 @ 5% @ ₹0.25 = ₹12.50
+    expect(convertedCashbackAmountMinor(100_000, 500, 25)).toBe(1250);
+    // ₹100.00 @ 5% @ ₹0.50 = ₹2.50
+    expect(convertedCashbackAmountMinor(10_000, 500, 50)).toBe(250);
+    // ₹33.33 @ 1% @ ₹0.25 = ₹0.08
+    expect(convertedCashbackAmountMinor(3333, 100, 25)).toBe(8);
+  });
+
+  it('100 is identity with the 2-arg helper', () => {
+    expect(NEUTRAL_REWARD_POINT_VALUE_PAISE).toBe(100);
+    expect(convertedCashbackAmountMinor(100_000, 175, 100)).toBe(
+      cashbackAmountMinor(100_000, 175),
+    );
+    expect(convertedCashbackAmountMinor(10_000, 500, 100)).toBe(
+      cashbackAmountMinor(10_000, 500),
+    );
+    expect(convertedCashbackAmountMinor(3333, 100, 100)).toBe(
+      cashbackAmountMinor(3333, 100),
+    );
+  });
+
+  it('returns 0 when amount or percent is 0', () => {
+    expect(convertedCashbackAmountMinor(0, 500, 25)).toBe(0);
+    expect(convertedCashbackAmountMinor(10_000, 0, 25)).toBe(0);
+  });
+
+  it('rejects an invalid point value', () => {
+    expect(() => convertedCashbackAmountMinor(10_000, 500, 0)).toThrow(
+      /positive integer/,
+    );
+    expect(() => convertedCashbackAmountMinor(10_000, 500, 1.5)).toThrow(
+      /positive integer/,
+    );
+  });
+});
+
 describe('signedCashbackAmountMinor', () => {
   it('expense keeps amount sign; income flips', () => {
     // ₹1000 @ 5%
@@ -111,6 +151,13 @@ describe('signedCashbackAmountMinor', () => {
   it('transfer is always 0', () => {
     expect(signedCashbackAmountMinor(100_000, 500, 'transfer')).toBe(0);
   });
+
+  it('threads the reward point value through the optional 4th arg', () => {
+    expect(signedCashbackAmountMinor(100_000, 500, 'expense', 25)).toBe(1250);
+    expect(signedCashbackAmountMinor(100_000, 500, 'income', 25)).toBe(-1250);
+    expect(signedCashbackAmountMinor(100_000, 500, 'transfer', 25)).toBe(0);
+    expect(signedCashbackAmountMinor(100_000, 500, 'expense')).toBe(5000);
+  });
 });
 
 describe('formSignedCashbackMinor', () => {
@@ -120,6 +167,11 @@ describe('formSignedCashbackMinor', () => {
     expect(formSignedCashbackMinor(100_000, 0, 'expense')).toBe(0);
     expect(formSignedCashbackMinor(100_000, 500, 'expense')).toBe(5000);
     expect(formSignedCashbackMinor(100_000, 500, 'income')).toBe(-5000);
+  });
+
+  it('threads the reward point value for the form caption', () => {
+    expect(formSignedCashbackMinor(100_000, 500, 'expense', 25)).toBe(1250);
+    expect(formSignedCashbackMinor(100_000, 500, 'income', 25)).toBe(-1250);
   });
 });
 
@@ -141,6 +193,11 @@ describe('ledgerSignedCashbackMinor', () => {
 
   it('0% applied still shows a caption (₹0), not hidden', () => {
     expect(ledgerSignedCashbackMinor(-100_000, 0, 'expense')).toBe(0);
+  });
+
+  it('threads the reward point value for ledger captions', () => {
+    expect(ledgerSignedCashbackMinor(-100_000, 500, 'expense', 25)).toBe(1250);
+    expect(ledgerSignedCashbackMinor(100_000, 500, 'income', 25)).toBe(-1250);
   });
 });
 

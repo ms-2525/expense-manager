@@ -33,6 +33,7 @@ function purchase(id: string, date: string, major: number): CreditCardStatusTxIn
     outflowAccountId: CARD,
     inflowAccountId: null,
     cashbackPercentBp: 0,
+    rewardPointValuePaise: 100,
   };
 }
 
@@ -47,6 +48,7 @@ function payment(id: string, date: string, major: number): CreditCardStatusTxInp
     outflowAccountId: 'bank',
     inflowAccountId: CARD,
     cashbackPercentBp: 0,
+    rewardPointValuePaise: 100,
   };
 }
 
@@ -61,6 +63,7 @@ function refund(id: string, date: string, major: number): CreditCardStatusTxInpu
     outflowAccountId: CARD,
     inflowAccountId: null,
     cashbackPercentBp: 0,
+    rewardPointValuePaise: 100,
   };
 }
 

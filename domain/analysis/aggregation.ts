@@ -741,6 +741,7 @@ export function buildCashbackReport(
       line.amountMinor,
       percentBp ?? 0,
       line.type,
+      line.rewardPointValuePaise,
     );
     rows.push({
       line,

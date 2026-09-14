@@ -77,6 +77,8 @@ function candidateToSeed(c: CatchUpCandidate): Transaction {
     payeeId: c.payeeId,
     remarks: c.remarks,
     cashbackPercentBp: c.cashbackPercentBp,
+    // Display placeholder only — storage stamps the live card value on create.
+    rewardPointValuePaise: 100,
     linkedTransactionId: null,
     isReconciled: false,
     status: 'recurring',
@@ -120,6 +122,8 @@ function smsCandidateToHandoff(
       payeeId: null,
       remarks: null,
       cashbackPercentBp: null,
+      // Display placeholder only — storage stamps the live card value on create.
+      rewardPointValuePaise: 100,
       linkedTransactionId: null,
       isReconciled: false,
       status: transactionSeed.status,

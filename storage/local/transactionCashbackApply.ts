@@ -8,6 +8,10 @@ import { z } from 'zod';
 import { transactionTouchesArchivedAccount } from '@/domain/accounts';
 import { CASHBACK_PERCENT_BP_MAX } from '@/domain/money';
 import { cashbackApplyAcceptsType } from '@/domain/transactions';
+import {
+  primaryAccountIdForRewardStamp,
+  stampedRewardPointValuePaise,
+} from '@/features/rewardConversion';
 
 import { getAccount } from './accounts';
 import type { AppDatabase } from './db';
@@ -36,7 +40,8 @@ export async function updateTransactionsCashbackPercentBp(
   const existing = await Promise.all(
     ids.map((id) => getTransaction(db, userId, id)),
   );
-  const writableIds: string[] = [];
+  const writableRows: Array<{ id: string; primaryAccountId: string | null }> =
+    [];
   const accountIds: Array<string | null> = [];
   for (let i = 0; i < ids.length; i += 1) {
     const row = existing[i];
@@ -60,25 +65,35 @@ export async function updateTransactionsCashbackPercentBp(
     ) {
       continue;
     }
-    writableIds.push(row.id);
+    writableRows.push({
+      id: row.id,
+      primaryAccountId: primaryAccountIdForRewardStamp(row),
+    });
     accountIds.push(row.outflowAccountId, row.inflowAccountId);
   }
 
-  if (writableIds.length === 0) {
+  if (writableRows.length === 0) {
     return { updatedCount: 0 };
   }
 
   const now = nowIso();
   await runDbWrite(async () => {
     await withDbTransaction(db, async () => {
-      for (const id of writableIds) {
+      for (const row of writableRows) {
+        // Bulk apply stamps the account’s current value while writing the %.
+        const rewardPointValuePaise = await stampedRewardPointValuePaise(
+          db,
+          userId,
+          row.primaryAccountId,
+        );
         const result = await db.runAsync(
           `UPDATE transactions
-           SET cashback_percent_bp = ?, cashback_rate_set = 1, updated_at = ?
+           SET cashback_percent_bp = ?, cashback_rate_set = 1, reward_point_value_paise = ?, updated_at = ?
            WHERE id = ? AND user_id = ? AND type != 'transfer'`,
           parsed.percentBp,
+          rewardPointValuePaise,
           now,
-          id,
+          row.id,
           userId,
         );
         if (result.changes === 0) {
@@ -89,5 +104,5 @@ export async function updateTransactionsCashbackPercentBp(
   });
 
   invalidatePaintsForAccounts(userId, accountIds);
-  return { updatedCount: writableIds.length };
+  return { updatedCount: writableRows.length };
 }

@@ -35,6 +35,8 @@ function toTx(line: StatementLineCandidate): CreditCardStatusTxInput {
     outflowAccountId: line.outflowAccountId,
     inflowAccountId: line.inflowAccountId,
     cashbackPercentBp: 0,
+    // Bucketing ignores cashback; neutral keeps the shared input shape.
+    rewardPointValuePaise: 100,
   };
 }
 

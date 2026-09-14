@@ -13,6 +13,10 @@ import {
   assertSubcategoryRequiresCategory,
   type TransactionType,
 } from '@/domain/transactions';
+import {
+  primaryAccountIdForRewardStamp,
+  stampedRewardPointValuePaise,
+} from '@/features/rewardConversion';
 
 import { getAccount } from './accounts';
 import {
@@ -393,19 +397,27 @@ export async function createTransactionInWrite(
     data.transactionDate,
   );
 
+  // Live card value at create; screens never send a snapshot.
+  const rewardPointValuePaise = await stampedRewardPointValuePaise(
+    db,
+    userId,
+    primaryAccountIdForRewardStamp(data),
+  );
+
   await db.runAsync(
     `INSERT INTO transactions (
       id, user_id, display_id, transaction_date, transaction_time, sort_key,
       type, income_amount_minor, expense_amount_minor, transfer_amount_minor,
       outflow_account_id, inflow_account_id, category_id, subcategory_id,
       payment_mode_id, payee_id, remarks, cashback_percent_bp, cashback_rate_set,
+      reward_point_value_paise,
       linked_transaction_id, is_reconciled, status, sms_body, recurring_template_id,
       created_at, updated_at
     ) VALUES (
       ?, ?, ?, ?, ?, ?,
       ?, ?, ?, ?,
       ?, ?, ?, ?,
-      ?, ?, ?, ?, ?,
+      ?, ?, ?, ?, ?, ?,
       ?, ?, ?, ?, ?,
       ?, ?
     )`,
@@ -428,6 +440,7 @@ export async function createTransactionInWrite(
     data.remarks,
     storedCashbackColumns(data.cashbackPercentBp).cashbackPercentBp,
     storedCashbackColumns(data.cashbackPercentBp).cashbackRateSet,
+    rewardPointValuePaise,
     data.linkedTransactionId,
     data.isReconciled ? 1 : 0,
     status,
@@ -502,6 +515,13 @@ export async function updateTransaction(
   const data = await normalizeAndValidate(db, userId, input);
   const now = nowIso();
 
+  // Keep the stored snapshot unless the cashback % or primary account changed.
+  const prevPrimaryAccountId = primaryAccountIdForRewardStamp(existing);
+  const nextPrimaryAccountId = primaryAccountIdForRewardStamp(data);
+  const shouldRestampRewardPointValue =
+    data.cashbackPercentBp !== existing.cashbackPercentBp ||
+    nextPrimaryAccountId !== prevPrimaryAccountId;
+
   return runDbWrite(async () => {
     await withDbTransaction(db, async () => {
       // Allocate inside the write txn so concurrent date-moves cannot share MAX+1.
@@ -509,6 +529,10 @@ export async function updateTransaction(
       if (data.transactionDate !== existing.transactionDate) {
         sortKey = await nextSortKeyForDate(db, userId, data.transactionDate);
       }
+
+      const rewardPointValuePaise = shouldRestampRewardPointValue
+        ? await stampedRewardPointValuePaise(db, userId, nextPrimaryAccountId)
+        : existing.rewardPointValuePaise;
 
       const result = await db.runAsync(
         `UPDATE transactions SET
@@ -528,6 +552,7 @@ export async function updateTransaction(
           remarks = ?,
           cashback_percent_bp = ?,
           cashback_rate_set = ?,
+          reward_point_value_paise = ?,
           linked_transaction_id = ?,
           is_reconciled = ?,
           updated_at = ?
@@ -548,6 +573,7 @@ export async function updateTransaction(
         data.remarks,
         storedCashbackColumns(data.cashbackPercentBp).cashbackPercentBp,
         storedCashbackColumns(data.cashbackPercentBp).cashbackRateSet,
+        rewardPointValuePaise,
         data.linkedTransactionId,
         data.isReconciled ? 1 : 0,
         now,

@@ -21,6 +21,7 @@ function tx(
     outflowAccountId: null,
     inflowAccountId: null,
     cashbackPercentBp: 0,
+    rewardPointValuePaise: 100,
     ...partial,
   };
 }

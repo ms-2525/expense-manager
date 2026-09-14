@@ -26,6 +26,7 @@ function createMemoryDb() {
   };
   const transactions: Row[] = [];
   const tags: Row[] = [];
+  const rewardPointValues = new Map<string, number>();
 
   const db = {
     getFirstAsync: jest.fn(async (sql: string, ...params: unknown[]) => {
@@ -38,6 +39,11 @@ function createMemoryDb() {
           .filter((t) => t.transaction_date === date)
           .map((t) => t.sort_key as number);
         return { m: keys.length ? Math.max(...keys) : null };
+      }
+      if (sql.includes('FROM accounts')) {
+        const accountId = params[0] as string;
+        const value = rewardPointValues.get(accountId);
+        return value == null ? null : { reward_point_value_paise: value };
       }
       return null;
     }),
@@ -54,7 +60,8 @@ function createMemoryDb() {
           type: params[6],
           cashback_percent_bp: params[17],
           cashback_rate_set: params[18],
-          linked_transaction_id: params[19],
+          reward_point_value_paise: params[19],
+          linked_transaction_id: params[20],
           status: 'excel_import',
         });
         return { changes: 1, lastInsertRowId: 0 };
@@ -86,6 +93,7 @@ function createMemoryDb() {
     transactions,
     tags,
     profile,
+    rewardPointValues,
   };
 }
 
@@ -259,6 +267,50 @@ describe('commitImport', () => {
     expect(transactions[0]!.cashback_rate_set).toBe(1);
     expect(transactions[1]!.cashback_percent_bp).toBe(0);
     expect(transactions[1]!.cashback_rate_set).toBe(0);
+  });
+
+  it('stamps the live outflow account point value (expense + 5%)', async () => {
+    const { db, transactions, rewardPointValues } = createMemoryDb();
+    rewardPointValues.set('acct-card', 25);
+    await commitImport(db, 'user-1', [
+      validatedRow({
+        transactionDate: '2026-07-15',
+        type: 'expense',
+        expenseAmountMinor: 100_000,
+        outflowAccountId: 'acct-card',
+        cashbackPercentBp: 500,
+        amountMinor: -100_000,
+      }),
+    ]);
+    expect(transactions[0]!.reward_point_value_paise).toBe(25);
+  });
+
+  it('stamps income from the inflow account and keeps transfers neutral', async () => {
+    const { db, transactions, rewardPointValues } = createMemoryDb();
+    rewardPointValues.set('acct-income', 50);
+    await commitImport(db, 'user-1', [
+      validatedRow({
+        fileRowIndex: 0,
+        transactionDate: '2026-07-15',
+        type: 'income',
+        incomeAmountMinor: 5_000,
+        inflowAccountId: 'acct-income',
+        cashbackPercentBp: 100,
+        amountMinor: 5_000,
+      }),
+      validatedRow({
+        fileRowIndex: 1,
+        excelRow: 3,
+        transactionDate: '2026-07-15',
+        type: 'transfer',
+        transferAmountMinor: 1_000,
+        outflowAccountId: 'acct-income',
+        inflowAccountId: 'acct-cash',
+        amountMinor: 1_000,
+      }),
+    ]);
+    expect(transactions[0]!.reward_point_value_paise).toBe(50);
+    expect(transactions[1]!.reward_point_value_paise).toBe(100);
   });
 
   it('throws when there is nothing to import', async () => {

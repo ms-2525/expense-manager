@@ -240,6 +240,7 @@ describe('linked original / default account / link CTA', () => {
     payeeId: null,
     remarks: 'shop',
     cashbackPercentBp: 0,
+    rewardPointValuePaise: 100,
     linkedTransactionId: null,
     isReconciled: false,
     status: 'manual' as const,

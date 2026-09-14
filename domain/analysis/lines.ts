@@ -90,6 +90,11 @@ export type AnalysisLine = {
    * `null` = no rate on the transaction (blank on the form).
    */
   cashbackPercentBp: number | null;
+  /**
+   * Card point value snapshot carried on the transaction (paise per point;
+   * 100 = ₹1.00). Storage always maps it; default is neutral.
+   */
+  rewardPointValuePaise: number;
   status: 'manual' | 'recurring' | 'sms' | 'excel_import';
   /** True when the txn has at least one file attachment. */
   hasAttachment: boolean;

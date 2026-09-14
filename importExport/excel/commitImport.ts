@@ -5,6 +5,10 @@
  */
 
 import { storedCashbackColumns } from '@/domain/money';
+import {
+  primaryAccountIdForRewardStamp,
+  stampedRewardPointValuePaise,
+} from '@/features/rewardConversion';
 import type { AppDatabase } from '@/storage/local';
 import {
   clearAllPaints,
@@ -92,19 +96,27 @@ export async function commitImport(
           }
         }
 
+        // Excel has its own INSERT (not createTransaction), so it stamps here.
+        const rewardPointValuePaise = await stampedRewardPointValuePaise(
+          db,
+          userId,
+          primaryAccountIdForRewardStamp(row),
+        );
+
         await db.runAsync(
           `INSERT INTO transactions (
             id, user_id, display_id, transaction_date, transaction_time, sort_key,
             type, income_amount_minor, expense_amount_minor, transfer_amount_minor,
             outflow_account_id, inflow_account_id, category_id, subcategory_id,
             payment_mode_id, payee_id, remarks, cashback_percent_bp, cashback_rate_set,
+            reward_point_value_paise,
             linked_transaction_id, is_reconciled, status, sms_body, recurring_template_id,
             created_at, updated_at
           ) VALUES (
             ?, ?, ?, ?, ?, ?,
             ?, ?, ?, ?,
             ?, ?, ?, ?,
-            ?, ?, ?, ?, ?,
+            ?, ?, ?, ?, ?, ?,
             ?, 0, 'excel_import', NULL, NULL,
             ?, ?
           )`,
@@ -127,6 +139,7 @@ export async function commitImport(
           row.remarks,
           storedCashbackColumns(row.cashbackPercentBp).cashbackPercentBp,
           storedCashbackColumns(row.cashbackPercentBp).cashbackRateSet,
+          rewardPointValuePaise,
           row.linkedTransactionId,
           now,
           now,

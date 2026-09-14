@@ -13,6 +13,7 @@ import {
   type CreditCardStatusTxInput,
 } from '@/domain/creditCardStatus';
 import { loadAndApplyCashbackCapsToCreditCardStatus } from '@/features/cashbackCap';
+import { resolveRewardPointValuePaise } from '@/features/rewardConversion';
 import {
   DEFAULT_DATE_DISPLAY_FORMAT,
   DEFAULT_FY_START_MONTH,
@@ -64,6 +65,7 @@ type StatusTxRow = {
   outflow_account_id: string | null;
   inflow_account_id: string | null;
   cashback_percent_bp: number;
+  reward_point_value_paise: number;
 };
 
 function mapAccountRow(row: AccountRow): Account {
@@ -81,8 +83,9 @@ function mapAccountRow(row: AccountRow): Account {
     colorHex: row.color_hex,
     icon: row.icon,
     sortOrder: row.sort_order,
-    // Real column is NOT NULL DEFAULT 100; `?? 100` covers test stand-ins.
-    rewardPointValuePaise: row.reward_point_value_paise ?? 100,
+    rewardPointValuePaise: resolveRewardPointValuePaise(
+      row.reward_point_value_paise,
+    ),
     isArchived: row.is_archived === 1,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -143,6 +146,7 @@ export function mapTxToStatusInput(
     | 'outflowAccountId'
     | 'inflowAccountId'
     | 'cashbackPercentBp'
+    | 'rewardPointValuePaise'
   >,
 ): CreditCardStatusTxInput {
   return {
@@ -155,6 +159,9 @@ export function mapTxToStatusInput(
     outflowAccountId: tx.outflowAccountId,
     inflowAccountId: tx.inflowAccountId,
     cashbackPercentBp: tx.cashbackPercentBp ?? 0,
+    rewardPointValuePaise: resolveRewardPointValuePaise(
+      tx.rewardPointValuePaise,
+    ),
   };
 }
 
@@ -169,6 +176,9 @@ function mapStatusTxRow(row: StatusTxRow): CreditCardStatusTxInput {
     outflowAccountId: row.outflow_account_id,
     inflowAccountId: row.inflow_account_id,
     cashbackPercentBp: row.cashback_percent_bp,
+    rewardPointValuePaise: resolveRewardPointValuePaise(
+      row.reward_point_value_paise,
+    ),
   };
 }
 
@@ -191,7 +201,8 @@ async function loadStatusTxsForAccounts(
   const rows = await db.getAllAsync<StatusTxRow>(
     `SELECT id, transaction_date, type,
             expense_amount_minor, income_amount_minor, transfer_amount_minor,
-            outflow_account_id, inflow_account_id, cashback_percent_bp
+            outflow_account_id, inflow_account_id, cashback_percent_bp,
+            reward_point_value_paise
      FROM transactions
      WHERE user_id = ?
        AND (

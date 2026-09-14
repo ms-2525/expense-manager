@@ -1087,6 +1087,75 @@ describe('serializeBackup → commitRestore round-trip', () => {
     expect(store.accounts![0]!.reward_point_value_paise).toBe(25);
   });
 
+  it('round-trips a transaction reward_point_value_paise snapshot when present', async () => {
+    const deviceUser = 'device-user';
+    const { db, store } = createTableStore({
+      user_profile: [
+        {
+          id: deviceUser,
+          pin_hash: null,
+          lifetime_creates_used: 0,
+          next_display_txn_seq: 2,
+        },
+      ],
+      accounts: [
+        {
+          id: 'acc-points',
+          user_id: deviceUser,
+          name: 'Points card',
+          opening_balance_minor: 0,
+          opening_as_of_date: '2026-01-01',
+          is_archived: 0,
+          created_at: 't',
+          updated_at: 't',
+        },
+      ],
+      transactions: [
+        {
+          id: 'tx-points',
+          user_id: deviceUser,
+          display_id: 'T-000001',
+          transaction_date: '2026-08-01',
+          transaction_time: null,
+          sort_key: 1,
+          type: 'expense',
+          income_amount_minor: 0,
+          expense_amount_minor: 100_000,
+          transfer_amount_minor: 0,
+          outflow_account_id: 'acc-points',
+          inflow_account_id: null,
+          category_id: null,
+          subcategory_id: null,
+          payment_mode_id: null,
+          payee_id: null,
+          remarks: null,
+          cashback_percent_bp: 500,
+          cashback_rate_set: 1,
+          reward_point_value_paise: 25,
+          linked_transaction_id: null,
+          is_reconciled: 0,
+          status: 'manual',
+          sms_body: null,
+          recurring_template_id: null,
+          created_at: 't',
+          updated_at: 't',
+        },
+      ],
+    });
+
+    const file = await serializeBackup(db, deviceUser);
+    expect(file.tables.transactions![0]!.reward_point_value_paise).toBe(25);
+
+    store.transactions = [];
+    const parsed = parseBackupFile(stringifyBackup(file));
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+
+    await commitRestore(db, deviceUser, parsed.file);
+    expect(store.transactions).toHaveLength(1);
+    expect(store.transactions![0]!.reward_point_value_paise).toBe(25);
+  });
+
   it('defaults reward_point_value_paise omitted from older backups to 1 pt = ₹1.00', async () => {
     const deviceUser = 'device-user';
     const { db, store } = createTableStore({

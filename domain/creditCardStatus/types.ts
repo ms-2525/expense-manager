@@ -42,6 +42,8 @@ export type CreditCardStatusTxInput = {
   outflowAccountId: string | null;
   inflowAccountId: string | null;
   cashbackPercentBp: number;
+  /** Card point value snapshot (paise per point; 100 = neutral ₹1.00). */
+  rewardPointValuePaise: number;
 };
 
 export type CreditCardLimitSnapshot = {

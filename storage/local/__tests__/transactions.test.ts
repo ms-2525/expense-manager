@@ -584,6 +584,7 @@ function createMemoryDb() {
           remarks,
           cashbackPercentBp,
           cashbackRateSet,
+          rewardPointValuePaise,
           linkedTransactionId,
           isReconciled,
           status,
@@ -612,6 +613,7 @@ function createMemoryDb() {
           remarks,
           cashback_percent_bp: cashbackPercentBp,
           cashback_rate_set: cashbackRateSet,
+          reward_point_value_paise: rewardPointValuePaise,
           linked_transaction_id: linkedTransactionId,
           is_reconciled: isReconciled,
           status: status ?? 'manual',
@@ -670,9 +672,10 @@ function createMemoryDb() {
         row.remarks = params[13];
         row.cashback_percent_bp = params[14];
         row.cashback_rate_set = params[15];
-        row.linked_transaction_id = params[16];
-        row.is_reconciled = params[17];
-        row.updated_at = params[18];
+        row.reward_point_value_paise = params[16];
+        row.linked_transaction_id = params[17];
+        row.is_reconciled = params[18];
+        row.updated_at = params[19];
         return { changes: 1, lastInsertRowId: 0 };
       }
       if (
@@ -694,12 +697,8 @@ function createMemoryDb() {
         return { changes: 1, lastInsertRowId: 0 };
       }
       if (sql.includes('SET cashback_percent_bp') && sql.includes('WHERE id')) {
-        const [percentBp, updatedAt, txId, userId] = params as [
-          number,
-          string,
-          string,
-          string,
-        ];
+        const [percentBp, rewardPointValuePaise, updatedAt, txId, userId] =
+          params as [number, number, string, string, string];
         const row = transactions.find(
           (t) => t.id === txId && t.user_id === userId,
         );
@@ -708,6 +707,7 @@ function createMemoryDb() {
         }
         row.cashback_percent_bp = percentBp;
         row.cashback_rate_set = 1;
+        row.reward_point_value_paise = rewardPointValuePaise;
         row.updated_at = updatedAt;
         return { changes: 1, lastInsertRowId: 0 };
       }
@@ -1366,6 +1366,155 @@ describe('transactions coverage belt (pre-split)', () => {
     expect(zero.cashbackPercentBp).toBe(0);
   });
 
+  it('stamps the live primary-account point value on create', async () => {
+    const { db, accounts, transactions: rows } = createMemoryDb();
+    const card = accounts.find((a) => a.id === 'card-c');
+    if (card) card.reward_point_value_paise = 25;
+
+    const created = await createTransaction(
+      db,
+      'user-1',
+      expenseInput({ outflowAccountId: 'card-c', cashbackPercentBp: 500 }),
+    );
+    expect(created.rewardPointValuePaise).toBe(25);
+    expect(rows[0]!.reward_point_value_paise).toBe(25);
+  });
+
+  it('defaults to 100 when the account row carries no value', async () => {
+    const { db } = createMemoryDb();
+    const created = await createTransaction(db, 'user-1', expenseInput());
+    expect(created.rewardPointValuePaise).toBe(100);
+  });
+
+  it('leaves transfers at the neutral 100 (no primary account)', async () => {
+    const { db, accounts } = createMemoryDb();
+    const card = accounts.find((a) => a.id === 'card-c');
+    if (card) card.reward_point_value_paise = 25;
+
+    const transfer = await createTransaction(db, 'user-1', {
+      type: 'transfer',
+      transactionDate: '2026-01-12',
+      incomeAmountMinor: 0,
+      expenseAmountMinor: 0,
+      transferAmountMinor: 500,
+      outflowAccountId: 'card-c',
+      inflowAccountId: 'acct-a',
+    });
+    expect(transfer.rewardPointValuePaise).toBe(100);
+    expect(transfer.cashbackPercentBp).toBeNull();
+  });
+
+  it('copy save is a create and stamps the live account value', async () => {
+    const { db, accounts } = createMemoryDb();
+    const card = accounts.find((a) => a.id === 'card-c');
+    if (card) card.reward_point_value_paise = 25;
+
+    // Copy Save reuses the form fields and calls the same create path.
+    const copied = await createTransaction(
+      db,
+      'user-1',
+      expenseInput({
+        outflowAccountId: 'card-c',
+        cashbackPercentBp: 500,
+        linkedTransactionId: null,
+        remarks: 'copied',
+      }),
+    );
+    expect(copied.rewardPointValuePaise).toBe(25);
+  });
+
+  it('stamps SMS and recurring catch-up creates from the same account', async () => {
+    const { db, accounts } = createMemoryDb();
+    const card = accounts.find((a) => a.id === 'card-c');
+    if (card) card.reward_point_value_paise = 25;
+
+    const sms = await createTransaction(
+      db,
+      'user-1',
+      expenseInput({ outflowAccountId: 'card-c', cashbackPercentBp: 500 }),
+      { status: 'sms', smsBody: 'INR 3.00 debited' },
+    );
+    expect(sms.status).toBe('sms');
+    expect(sms.rewardPointValuePaise).toBe(25);
+
+    const recurring = await createTransaction(
+      db,
+      'user-1',
+      expenseInput({ outflowAccountId: 'card-c', cashbackPercentBp: 500 }),
+      { status: 'recurring', recurringTemplateId: 'tmpl-1' },
+    );
+    expect(recurring.status).toBe('recurring');
+    expect(recurring.rewardPointValuePaise).toBe(25);
+  });
+
+  it('keeps the stored snapshot when update touches neither % nor account', async () => {
+    const { db, accounts } = createMemoryDb();
+    const card = accounts.find((a) => a.id === 'card-c');
+    if (card) card.reward_point_value_paise = 25;
+
+    const created = await createTransaction(
+      db,
+      'user-1',
+      expenseInput({ outflowAccountId: 'card-c', cashbackPercentBp: 500 }),
+    );
+    if (card) card.reward_point_value_paise = 50;
+
+    const updated = await updateTransaction(
+      db,
+      'user-1',
+      created.id,
+      expenseInput({
+        outflowAccountId: 'card-c',
+        cashbackPercentBp: 500,
+        remarks: 'still same card',
+      }),
+    );
+    expect(updated.rewardPointValuePaise).toBe(25);
+  });
+
+  it('restamps on update when the cashback % changes', async () => {
+    const { db, accounts } = createMemoryDb();
+    const card = accounts.find((a) => a.id === 'card-c');
+    if (card) card.reward_point_value_paise = 25;
+
+    const created = await createTransaction(
+      db,
+      'user-1',
+      expenseInput({ outflowAccountId: 'card-c', cashbackPercentBp: 500 }),
+    );
+    if (card) card.reward_point_value_paise = 50;
+
+    const updated = await updateTransaction(
+      db,
+      'user-1',
+      created.id,
+      expenseInput({ outflowAccountId: 'card-c', cashbackPercentBp: 300 }),
+    );
+    expect(updated.rewardPointValuePaise).toBe(50);
+    expect(updated.cashbackPercentBp).toBe(300);
+  });
+
+  it('restamps on update when the primary account changes', async () => {
+    const { db, accounts } = createMemoryDb();
+    const card = accounts.find((a) => a.id === 'card-c');
+    if (card) card.reward_point_value_paise = 25;
+    const bank = accounts.find((a) => a.id === 'acct-b');
+    if (bank) bank.reward_point_value_paise = 40;
+
+    const created = await createTransaction(
+      db,
+      'user-1',
+      expenseInput({ outflowAccountId: 'card-c', cashbackPercentBp: 500 }),
+    );
+    const updated = await updateTransaction(
+      db,
+      'user-1',
+      created.id,
+      expenseInput({ outflowAccountId: 'acct-b', cashbackPercentBp: 500 }),
+    );
+    expect(updated.rewardPointValuePaise).toBe(40);
+  });
+
   it('global, search, and account ledger lists keep % + cash-flow amount for captions', async () => {
     const { db } = createMemoryDb();
     const spend = await createTransaction(
@@ -1543,6 +1692,38 @@ describe('transactions coverage belt (pre-split)', () => {
     expect(
       (await getTransaction(db, 'user-1', live.id))?.cashbackPercentBp,
     ).toBe(500);
+  });
+
+  it('updateTransactionsCashbackPercentBp stamps each row’s current account value', async () => {
+    const { db, accounts } = createMemoryDb();
+    const card = accounts.find((a) => a.id === 'card-c');
+    if (card) card.reward_point_value_paise = 25;
+
+    const spend = await createTransaction(
+      db,
+      'user-1',
+      expenseInput({ outflowAccountId: 'card-c', cashbackPercentBp: 0 }),
+    );
+    const income = await createTransaction(
+      db,
+      'user-1',
+      incomeInput({ inflowAccountId: 'card-c', cashbackPercentBp: 0 }),
+    );
+
+    if (card) card.reward_point_value_paise = 50;
+    const result = await updateTransactionsCashbackPercentBp(
+      db,
+      'user-1',
+      [spend.id, income.id],
+      500,
+    );
+
+    expect(result.updatedCount).toBe(2);
+    const spendAfter = await getTransaction(db, 'user-1', spend.id);
+    const incomeAfter = await getTransaction(db, 'user-1', income.id);
+    expect(spendAfter?.cashbackPercentBp).toBe(500);
+    expect(spendAfter?.rewardPointValuePaise).toBe(50);
+    expect(incomeAfter?.rewardPointValuePaise).toBe(50);
   });
 
   it('rejects unknown masters and bad subcategory parent', async () => {

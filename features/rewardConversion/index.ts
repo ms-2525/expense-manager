@@ -6,6 +6,11 @@
  */
 
 export { REWARD_CONVERSION_ENABLED } from './config';
+export { resolveRewardPointValuePaise } from './domain/resolveValue';
+export {
+  primaryAccountIdForRewardStamp,
+  type RewardStampSource,
+} from './domain/primaryAccount';
 export {
   parseRewardPointValueInput,
   REWARD_POINT_VALUE_PAISE_DEFAULT,
@@ -24,3 +29,4 @@ export {
   rewardPointValuePaiseSchema,
   updateAccountRewardPointValue,
 } from './storage/accountValue';
+export { stampedRewardPointValuePaise } from './storage/stamp';

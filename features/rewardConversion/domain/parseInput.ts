@@ -3,10 +3,15 @@
  * Blank = neutral ₹1.00; typed 0 / negative / junk / >2 decimals = error.
  */
 
-import { displayToMinor, MoneyFormatError } from '@/domain/money';
+import {
+  displayToMinor,
+  MoneyFormatError,
+  NEUTRAL_REWARD_POINT_VALUE_PAISE,
+} from '@/domain/money';
 
 /** Neutral value: 1 pt = ₹1.00 — identical to pre-feature cashback. */
-export const REWARD_POINT_VALUE_PAISE_DEFAULT = 100;
+export const REWARD_POINT_VALUE_PAISE_DEFAULT =
+  NEUTRAL_REWARD_POINT_VALUE_PAISE;
 
 /** ₹0.01 – ₹1,000.00 as integer paise. */
 export const REWARD_POINT_VALUE_PAISE_MIN = 1;

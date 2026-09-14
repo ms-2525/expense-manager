@@ -36,6 +36,7 @@ function line(overrides: Partial<AnalysisLine> = {}): AnalysisLine {
     isLinked: false,
     isReconciled: true,
     cashbackPercentBp: 500,
+    rewardPointValuePaise: 100,
     status: 'sms',
     hasAttachment: true,
     ...overrides,

@@ -116,6 +116,7 @@ function createMemoryDb() {
       payee_id: 'payee-1',
       cashback_percent_bp: 0,
       cashback_rate_set: 0,
+      reward_point_value_paise: 25,
     }),
     tx({
       id: 'tx-zero-cb',
@@ -291,6 +292,7 @@ describe('listAnalysisLines', () => {
     expect(food.categoryIsInvestment).toBe(false);
     expect(food.accountArchived).toBe(false);
     expect(food.cashbackPercentBp).toBeNull();
+    expect(food.rewardPointValuePaise).toBe(25);
     expect(food.tagIds).toEqual(['tag-1']);
     expect(food.tagNames).toEqual(['Work']);
     expect(food.hasAttachment).toBe(true);
@@ -300,6 +302,8 @@ describe('listAnalysisLines', () => {
 
     const zeroCb = byId['tx-zero-cb']!;
     expect(zeroCb.cashbackPercentBp).toBe(0);
+    // No stored column on this stand-in row → neutral default.
+    expect(zeroCb.rewardPointValuePaise).toBe(100);
 
     const inv = byId['tx-inv']!;
     expect(inv.transactionDate).toBe('2026-08-15');

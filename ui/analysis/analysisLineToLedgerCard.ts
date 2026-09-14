@@ -79,6 +79,7 @@ export function analysisLineToLedgerCard(
     payeeName: line.payeeName,
     paymentModeName: line.paymentModeName,
     cashbackPercentBp: line.cashbackPercentBp,
+    rewardPointValuePaise: line.rewardPointValuePaise,
     tagNames: line.tagNames,
     amountMinor,
     status: line.status,

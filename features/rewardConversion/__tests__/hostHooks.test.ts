@@ -102,11 +102,92 @@ describe('reward conversion host hooks', () => {
   it('feature barrel stays UI-free; README lists the discard hooks', () => {
     const index = read('features/rewardConversion/index.ts');
     expect(index).not.toMatch(/from '\.\/ui\//);
+    expect(index).toContain('resolveRewardPointValuePaise');
+    expect(index).toContain('stampedRewardPointValuePaise');
 
     const readme = read('features/rewardConversion/README.md');
     expect(readme).toContain('reward_point_value_paise');
     expect(readme).toContain('accountInputSchema');
     expect(readme).toContain('app/settings/reward-conversion.tsx');
     expect(readme.match(/\*\*\[02\]\*\*/g)).toHaveLength(3);
+    expect(readme.match(/\*\*\[03\]\*\*/g)?.length ?? 0).toBeGreaterThanOrEqual(
+      8,
+    );
+  });
+
+  it('core money + analysis stay feature-import-free (number in, default 100)', () => {
+    const money = read('domain/money/cashback.ts');
+    expect(money).toContain('NEUTRAL_REWARD_POINT_VALUE_PAISE = 100');
+    expect(money).toContain('convertedCashbackAmountMinor');
+    expect(money).not.toContain('features/rewardConversion');
+
+    const aggregation = read('domain/analysis/aggregation.ts');
+    expect(aggregation).not.toContain('features/rewardConversion');
+    expect(aggregation).toContain('line.rewardPointValuePaise,');
+    expect(aggregation).not.toContain('line.rewardPointValuePaise ?? 100');
+  });
+
+  it('write hosts stamp through the feature helper (create / bulk / Excel)', () => {
+    for (const file of [
+      'storage/local/transactionCrud.ts',
+      'storage/local/transactionCashbackApply.ts',
+      'importExport/excel/commitImport.ts',
+    ]) {
+      const src = read(file);
+      expect(src).toContain('stampedRewardPointValuePaise');
+      expect(src).toContain('primaryAccountIdForRewardStamp');
+    }
+    expect(read('storage/local/transactionCrud.ts')).toContain(
+      'reward_point_value_paise = ?',
+    );
+    expect(read('storage/local/transactionCashbackApply.ts')).toContain(
+      'reward_point_value_paise = ?',
+    );
+  });
+
+  it('transaction input schema stays snapshot-free; TX_SELECT carries it', () => {
+    const types = read('storage/local/transactionTypes.ts');
+    const schemaBlock = types.slice(
+      types.indexOf('export const transactionInputSchema'),
+      types.indexOf('export type TransactionInput'),
+    );
+    expect(schemaBlock.length).toBeGreaterThan(0);
+    expect(schemaBlock).not.toContain('rewardPointValuePaise');
+    expect(types).toContain('reward_point_value_paise');
+    expect(types).toContain('row.reward_point_value_paise ?? 100');
+  });
+
+  it('read hosts resolve the snapshot instead of using a stored-value default', () => {
+    const analysis = read('storage/local/analysis.ts');
+    expect(analysis).toContain('resolveRewardPointValuePaise(');
+    expect(analysis).toContain('row.reward_point_value_paise');
+    expect(analysis).not.toContain('reward_point_value_paise ?? 100');
+
+    const status = read('storage/local/creditCardStatus.ts');
+    expect(status).toContain('reward_point_value_paise');
+    expect(status.match(/resolveRewardPointValuePaise\(/g)).toHaveLength(3);
+    expect(status).not.toContain('reward_point_value_paise ?? 100');
+    expect(status).not.toContain('rewardPointValuePaise ?? 100');
+  });
+
+  it('every cashback-₹ host passes the resolved point value', () => {
+    expect(read('importExport/excel/exportWorkbook.ts')).toContain(
+      'resolveRewardPointValuePaise(tx.rewardPointValuePaise)',
+    );
+
+    const buildStatus = read('domain/creditCardStatus/buildCreditCardStatus.ts');
+    expect(buildStatus).toContain('tx.rewardPointValuePaise,');
+    expect(buildStatus).not.toContain('tx.rewardPointValuePaise ?? 100');
+
+    const capLines = read('features/cashbackCap/host/lines.ts');
+    expect(capLines.match(/resolveRewardPointValuePaise\(/g)).toHaveLength(2);
+    expect(capLines).not.toContain('rewardPointValuePaise ?? 100');
+
+    expect(read('ui/cards/accountLedgerLineToAnalysisLine.ts')).toContain(
+      'resolveRewardPointValuePaise(',
+    );
+    expect(read('storage/local/analysis.ts')).toContain(
+      'resolveRewardPointValuePaise(',
+    );
   });
 });

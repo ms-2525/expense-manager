@@ -6,6 +6,7 @@ import type { AnalysisLine } from '@/domain/analysis/lines';
 import { signedCashbackAmountMinor } from '@/domain/money';
 import type { CreditCardStatusTxInput } from '@/domain/creditCardStatus';
 import { readStoredCashbackPercentBp } from '@/domain/money/cashback';
+import { resolveRewardPointValuePaise } from '@/features/rewardConversion';
 
 import type { CashbackCapLine } from '../domain';
 
@@ -20,6 +21,7 @@ export function cashbackCapLineFromAnalysisLine(
     line.amountMinor,
     percentBp ?? 0,
     line.type,
+    resolveRewardPointValuePaise(line.rewardPointValuePaise),
   );
   return {
     accountId,
@@ -59,7 +61,12 @@ export function cashbackCapLineFromStatusTx(
       : tx.type === 'income'
         ? tx.incomeAmountMinor
         : tx.transferAmountMinor;
-  const cashbackMinor = signedCashbackAmountMinor(amount, percentBp, tx.type);
+  const cashbackMinor = signedCashbackAmountMinor(
+    amount,
+    percentBp,
+    tx.type,
+    resolveRewardPointValuePaise(tx.rewardPointValuePaise),
+  );
   return {
     accountId,
     transactionDate: tx.transactionDate,

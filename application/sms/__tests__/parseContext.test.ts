@@ -25,6 +25,7 @@ function baseTxn(overrides: Partial<Transaction> = {}): Transaction {
     payeeId: null,
     remarks: null,
     cashbackPercentBp: 0,
+    rewardPointValuePaise: 100,
     linkedTransactionId: null,
     isReconciled: false,
     status: 'manual',

@@ -24,6 +24,8 @@ export type GlobalLedgerCardItem = {
   payeeName?: string | null;
   paymentModeName?: string | null;
   cashbackPercentBp?: number | null;
+  /** Card point value snapshot (paise per point; 100 = neutral ₹1.00). */
+  rewardPointValuePaise?: number | null;
   tagNames?: string[] | null;
   amountMinor: number;
   status?: TransactionStatus | null;
@@ -95,6 +97,7 @@ export function GlobalTransactionLedgerCard({
         payeeName: item.payeeName,
         paymentModeName: item.paymentModeName,
         cashbackPercentBp: item.cashbackPercentBp,
+        rewardPointValuePaise: item.rewardPointValuePaise,
         tagNames: item.tagNames,
         // Global transfer: full From → To on account pill, not counterparty.
         counterpartyAccountName: null,

@@ -65,6 +65,7 @@ function mockMapPostedTxn(row: Row): Transaction {
     payeeId: null,
     remarks: (row.remarks as string | null) ?? null,
     cashbackPercentBp: null,
+    rewardPointValuePaise: 100,
     linkedTransactionId: null,
     isReconciled: false,
     status: (row.status as Transaction['status']) ?? 'manual',

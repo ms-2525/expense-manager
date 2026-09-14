@@ -5,6 +5,7 @@
 
 import { analysisDateOnly, type AnalysisLine } from '@/domain/analysis';
 import type { TransactionType } from '@/domain/transactions';
+import { resolveRewardPointValuePaise } from '@/features/rewardConversion';
 
 export type StatementAnalysisAccount = {
   id: string;
@@ -40,6 +41,8 @@ export type StatementAnalysisLedgerLine = {
   isLinked: boolean;
   isReconciled: boolean;
   cashbackPercentBp: number | null;
+  /** Card point value snapshot (paise per point; 100 = neutral ₹1.00). */
+  rewardPointValuePaise: number;
   status: AnalysisLine['status'];
   hasAttachment: boolean;
   counterpartyAccountName: string | null;
@@ -129,6 +132,9 @@ export function accountLedgerLineToAnalysisLine(
     isLinked: line.isLinked,
     isReconciled: line.isReconciled,
     cashbackPercentBp: line.cashbackPercentBp,
+    rewardPointValuePaise: resolveRewardPointValuePaise(
+      line.rewardPointValuePaise,
+    ),
     status: line.status,
     hasAttachment: line.hasAttachment,
   };
