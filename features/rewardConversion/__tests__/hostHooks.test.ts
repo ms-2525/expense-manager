@@ -13,6 +13,20 @@ function read(rel: string): string {
   return fs.readFileSync(path.join(root, rel), 'utf8');
 }
 
+/** Source files under a core folder (posix-relative), excluding tests. */
+function listSourceFiles(dir: string): string[] {
+  const out: string[] = [];
+  for (const entry of fs.readdirSync(path.join(root, dir), {
+    withFileTypes: true,
+  })) {
+    if (entry.name === 'node_modules' || entry.name === '__tests__') continue;
+    const rel = path.posix.join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...listSourceFiles(rel));
+    else if (/\.(ts|tsx)$/.test(entry.name)) out.push(rel);
+  }
+  return out;
+}
+
 describe('reward conversion host hooks', () => {
   it('v36 adds the column to accounts + transactions CREATE', () => {
     const schema = read('storage/local/schema.ts');
@@ -395,5 +409,43 @@ describe('reward conversion host hooks', () => {
     expect(money).toMatch(
       /export function cashbackAmountMinor\(\s*amountMinor: number,\s*percentBp: number,\s*\): number/,
     );
+  });
+
+  it('README lists every core file that imports the feature (detach honesty)', () => {
+    const readme = read('features/rewardConversion/README.md');
+    const importers = [
+      'app',
+      'ui',
+      'storage',
+      'domain',
+      'importExport',
+      'application',
+      'capture',
+      'features',
+    ].flatMap(listSourceFiles).filter((rel) => {
+      if (rel.startsWith('features/rewardConversion/')) return false;
+      return /from ['"]@\/features\/rewardConversion/.test(read(rel));
+    });
+
+    expect(importers.length).toBeGreaterThan(0);
+    for (const rel of importers) {
+      expect(readme).toContain(rel);
+    }
+  });
+
+  it('README marks all tickets [01]–[08] live; no [08] future claim', () => {
+    const readme = read('features/rewardConversion/README.md');
+    expect(readme).toContain('**[08]**');
+    expect(readme).not.toContain('future ticket');
+  });
+
+  it('IMPLEMENTATION and ledger freeze schema 36 + the feature map', () => {
+    const impl = read('docs/IMPLEMENTATION.md');
+    const ledger = read('AI_LEDGER.md');
+    expect(impl).toContain('SCHEMA_VERSION = 36');
+    expect(impl).toContain('### 1.1 Reward point conversion');
+    expect(impl).not.toContain('5% @ ₹');
+    expect(ledger).toContain('features/rewardConversion');
+    expect(ledger).toContain('SCHEMA_VERSION = 36');
   });
 });
