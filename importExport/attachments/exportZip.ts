@@ -34,8 +34,13 @@ export async function exportAttachmentsZip(
   const exportedAt = opts?.exportedAt ?? new Date().toISOString();
   const files: AttachmentsZipManifestV1['files'] = [];
 
+  const takenLower = new Set<string>();
   for (const entry of entries) {
-    const relativePath = zipRelativePathForAttachment(entry.attachmentId);
+    const relativePath = zipRelativePathForAttachment(
+      entry.attachmentId,
+      entry.originalFilename,
+      takenLower,
+    );
     const fileBase64 = await FileSystem.readAsStringAsync(entry.fileUri, {
       encoding: FileSystem.EncodingType.Base64,
     });

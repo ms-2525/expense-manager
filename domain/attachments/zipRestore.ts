@@ -1,3 +1,6 @@
+import { filenameExtension, filenameStem } from './filename';
+import { isSafeAttachmentId } from './storageKey';
+
 export type ZipRestoreMatch = {
   /** Live SQLite attachment row id (write destination). */
   recordId: string;
@@ -34,6 +37,20 @@ export function normalizeAttachmentMatchId(raw: string): string {
   if (!trimmed) return '';
   const slash = trimmed.lastIndexOf('/');
   return slash >= 0 ? trimmed.slice(slash + 1) : trimmed;
+}
+
+/**
+ * Zip member → attachment id. `files/{uuid}.pdf` still matches `{uuid}`
+ * (new backups). Names that are not a path-safe id stay as the basename.
+ */
+export function zipMemberAttachmentId(raw: string): string {
+  const base = normalizeAttachmentMatchId(raw);
+  if (!base) return '';
+  const ext = filenameExtension(base);
+  if (!ext) return base;
+  const stem = filenameStem(base);
+  if (stem && isSafeAttachmentId(stem)) return stem;
+  return base;
 }
 
 function existingIdIndex(

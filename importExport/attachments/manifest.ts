@@ -5,7 +5,10 @@
 
 import { z } from 'zod';
 
-import { isSafeAttachmentId } from '@/domain/attachments';
+import {
+  isSafeAttachmentId,
+  uniqueShareHandoffFilename,
+} from '@/domain/attachments';
 
 export const attachmentsZipFileEntrySchema = z.object({
   attachmentId: z.string().min(1),
@@ -28,13 +31,28 @@ export type AttachmentsZipManifestV1 = z.infer<
   typeof attachmentsZipManifestV1Schema
 >;
 
-/** Path inside the zip for attachment bytes (`files/{attachmentId}`). */
-export function zipRelativePathForAttachment(attachmentId: string): string {
+/**
+ * Path inside the zip for attachment bytes.
+ * New backups: `files/{original name.ext}` (Share/Open sanitizing, unique in
+ * this zip). Older backups used `files/{attachmentId}` with no extension —
+ * restore still finds those.
+ */
+export function zipRelativePathForAttachment(
+  attachmentId: string,
+  originalFilename?: string,
+  takenLower?: Set<string>,
+): string {
   const id = attachmentId.trim();
   if (!isSafeAttachmentId(id)) {
     throw new Error('Invalid attachment id.');
   }
-  return `files/${id}`;
+  if (originalFilename == null || originalFilename.trim() === '') {
+    return `files/${id}`;
+  }
+  const taken = takenLower ?? new Set<string>();
+  const filename = uniqueShareHandoffFilename(originalFilename, taken);
+  taken.add(filename.toLowerCase());
+  return `files/${filename}`;
 }
 
 export function parseAttachmentsZipManifest(

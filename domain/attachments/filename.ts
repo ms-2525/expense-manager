@@ -75,6 +75,8 @@ function lastExtensionDot(name: string): number {
   return dot;
 }
 
+const WINDOWS_RESERVED_STEM = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
+
 /**
  * Last path segment for Share / Open. Disk stays `attachments/{uuid}`;
  * the system sheet needs the real name plus extension or it looks like a bin.
@@ -85,10 +87,32 @@ export function shareHandoffFilename(originalFilename: string): string {
   const extWithDot = extensionWithCase(cleaned);
   let stem = filenameStem(cleaned).replace(/[. ]+$/g, '').trim();
   if (!stem || stem === '.' || stem === '..') stem = 'file';
+  if (WINDOWS_RESERVED_STEM.test(stem)) stem = `file ${stem}`;
   if (stem.length > ATTACHMENT_STEM_MAX_LENGTH) {
     stem = stem.slice(0, ATTACHMENT_STEM_MAX_LENGTH);
   }
   return `${stem}${extWithDot}`;
+}
+
+/**
+ * Zip `files/` member name: Share/Open sanitizing, then `stem (2).ext` if
+ * that name is already used in this zip (Windows is case-insensitive).
+ */
+export function uniqueShareHandoffFilename(
+  originalFilename: string,
+  takenLower: ReadonlySet<string>,
+): string {
+  const base = shareHandoffFilename(originalFilename);
+  if (!takenLower.has(base.toLowerCase())) return base;
+  const extWithDot = base.slice(filenameStem(base).length);
+  const stem = filenameStem(base);
+  let n = 2;
+  while (n < 10_000) {
+    const candidate = `${stem} (${n})${extWithDot}`;
+    if (!takenLower.has(candidate.toLowerCase())) return candidate;
+    n += 1;
+  }
+  return `${stem} (${n})${extWithDot}`;
 }
 
 function lastPathSegment(name: string): string {

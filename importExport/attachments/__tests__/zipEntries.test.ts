@@ -1,6 +1,10 @@
 import JSZip from 'jszip';
 
-import { findZipAttachmentFile, findZipManifestFile } from '../zipEntries';
+import {
+  findZipAttachmentFile,
+  findZipManifestFile,
+  listZipAttachmentMembers,
+} from '../zipEntries';
 
 describe('findZipManifestFile', () => {
   it('finds a root manifest.json', async () => {
@@ -35,6 +39,19 @@ describe('findZipAttachmentFile', () => {
     expect(file).not.toBeNull();
   });
 
+  it('resolves files/{id}.pdf and original names from the manifest path', () => {
+    const zip = new JSZip();
+    zip.file('manifest.json', '{}');
+    zip.file('files/att-1.pdf', 'hello');
+    zip.file('files/receipt.jpg', 'pic');
+    expect(
+      findZipAttachmentFile(zip, 'files/att-1.pdf', 'att-1', 'manifest.json'),
+    ).not.toBeNull();
+    expect(
+      findZipAttachmentFile(zip, 'files/receipt.jpg', 'att-2', 'manifest.json'),
+    ).not.toBeNull();
+  });
+
   it('does not follow zip members whose path contains ..', () => {
     const zip = new JSZip();
     zip.file('manifest.json', '{}');
@@ -46,5 +63,42 @@ describe('findZipAttachmentFile', () => {
       'manifest.json',
     );
     expect(file).toBeNull();
+  });
+});
+
+describe('listZipAttachmentMembers', () => {
+  it('lists files/ members even when the manifest is shorter', () => {
+    const zip = new JSZip();
+    zip.file('manifest.json', '{}');
+    zip.file('files/att-1', 'a');
+    zip.file('files/att-2', 'b');
+    zip.file('files/desktop.ini', 'junk');
+    const members = listZipAttachmentMembers(zip, 'manifest.json');
+    expect(members.map((m) => m.attachmentId).sort()).toEqual([
+      'att-1',
+      'att-2',
+      'desktop',
+    ]);
+  });
+
+  it('lists wrapping-folder files/ members', () => {
+    const zip = new JSZip();
+    zip.file('photos/manifest.json', '{}');
+    zip.file('photos/files/att-1', 'a');
+    zip.file('photos/files/att-2', 'b');
+    expect(
+      listZipAttachmentMembers(zip, 'photos/manifest.json')
+        .map((m) => m.attachmentId)
+        .sort(),
+    ).toEqual(['att-1', 'att-2']);
+  });
+
+  it('treats files/{id}.pdf as the attachment id', () => {
+    const zip = new JSZip();
+    zip.file('manifest.json', '{}');
+    zip.file('files/att-1.pdf', 'a');
+    expect(listZipAttachmentMembers(zip, 'manifest.json')).toEqual([
+      { attachmentId: 'att-1', relativePath: 'files/att-1.pdf' },
+    ]);
   });
 });

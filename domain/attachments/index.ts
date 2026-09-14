@@ -34,6 +34,7 @@ export {
   filenameExtension,
   filenameStem,
   shareHandoffFilename,
+  uniqueShareHandoffFilename,
   ATTACHMENT_STEM_MAX_LENGTH,
   type AttachmentRenameResult,
 } from './filename';
@@ -62,6 +63,7 @@ export {
 } from './aggregates';
 export {
   normalizeAttachmentMatchId,
+  zipMemberAttachmentId,
   planZipRestore,
   type ZipRestoreFileHint,
   type ZipRestoreMatch,

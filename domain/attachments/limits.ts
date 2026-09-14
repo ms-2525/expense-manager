@@ -25,11 +25,15 @@ export type ZipMemberByteReject = 'size_mismatch' | 'file_too_large' | 'zip_too_
  */
 export function zipMemberBytesAcceptable(args: {
   decodedBytes: number;
-  manifestByteSize: number;
+  /** Null when the file was discovered in `files/` and is not in the manifest. */
+  manifestByteSize: number | null;
   uncompressedSoFar: number;
   uncompressedCap: number;
 }): { ok: true } | { ok: false; reason: ZipMemberByteReject } {
-  if (args.decodedBytes !== args.manifestByteSize) {
+  if (
+    args.manifestByteSize != null &&
+    args.decodedBytes !== args.manifestByteSize
+  ) {
     return { ok: false, reason: 'size_mismatch' };
   }
   if (args.decodedBytes > MAX_BYTES_PER_FILE) {

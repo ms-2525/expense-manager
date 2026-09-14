@@ -9,6 +9,8 @@ import JSZip from 'jszip';
 import { ZodError } from 'zod';
 
 import {
+  MAX_ZIP_UNCOMPRESSED_BYTES,
+  normalizeAttachmentMatchId,
   planZipRestore,
   zipMemberBytesAcceptable,
   zipRestoreUncompressedCap,
@@ -29,7 +31,12 @@ import {
   attachmentsZipTooLargeMessage,
 } from './attachmentsZipRestoreCopy';
 import { parseAttachmentsZipManifest } from './manifest';
-import { findZipAttachmentFile, findZipManifestFile, missingMatchedZipFiles } from './zipEntries';
+import {
+  findZipAttachmentFile,
+  findZipManifestFile,
+  listZipAttachmentMembers,
+  missingMatchedZipFiles,
+} from './zipEntries';
 
 export type AttachmentsZipImportResult = {
   restored: string[];
@@ -46,12 +53,59 @@ export type AttachmentsZipPlanResult =
 
 export type AttachmentZipMatchRecord = ZipRestoreRecordHint;
 
+type RestoreZipFile = {
+  attachmentId: string;
+  originalFilename: string;
+  contentType: string;
+  byteSize: number | null;
+  relativePath: string;
+};
+
 type LoadedZipPlan = {
   zip: JSZip;
   manifestPath: string;
   manifest: ReturnType<typeof parseAttachmentsZipManifest>;
+  restoreFiles: RestoreZipFile[];
   plan: ZipRestorePlan;
 };
+
+function restoreFilesFromZip(
+  manifest: ReturnType<typeof parseAttachmentsZipManifest>,
+  zip: JSZip,
+  manifestPath: string,
+  existingIds: ReadonlySet<string>,
+): RestoreZipFile[] {
+  const files: RestoreZipFile[] = manifest.files.map((file) => ({
+    attachmentId: file.attachmentId,
+    originalFilename: file.originalFilename,
+    contentType: file.contentType,
+    byteSize: file.byteSize,
+    relativePath: file.relativePath,
+  }));
+  const listed = new Set(
+    files
+      .map((file) => normalizeAttachmentMatchId(file.attachmentId))
+      .filter((id) => id.length > 0),
+  );
+  const existingNorm = new Set(
+    [...existingIds]
+      .map((id) => normalizeAttachmentMatchId(id))
+      .filter((id) => id.length > 0),
+  );
+  for (const member of listZipAttachmentMembers(zip, manifestPath)) {
+    const id = normalizeAttachmentMatchId(member.attachmentId);
+    if (!id || listed.has(id) || !existingNorm.has(id)) continue;
+    listed.add(id);
+    files.push({
+      attachmentId: id,
+      originalFilename: id,
+      contentType: '',
+      byteSize: null,
+      relativePath: member.relativePath,
+    });
+  }
+  return files;
+}
 
 function toPlanResult(
   plan: ZipRestorePlan,
@@ -129,12 +183,31 @@ async function loadZipPlanFromBase64(
   }
 
   const existingIds = new Set(existingRecords.map((r) => r.id));
-  const plan = planZipRestore(
-    manifest.files.map((f) => f.attachmentId),
+  const restoreFiles = restoreFilesFromZip(
+    manifest,
+    zip,
+    manifestLoc.path,
     existingIds,
-    { files: manifest.files, records: existingRecords },
   );
-  return { zip, manifestPath: manifestLoc.path, manifest, plan };
+  const plan = planZipRestore(
+    restoreFiles.map((f) => f.attachmentId),
+    existingIds,
+    {
+      files: restoreFiles.map((f) => ({
+        attachmentId: f.attachmentId,
+        originalFilename: f.originalFilename,
+        byteSize: f.byteSize ?? 0,
+      })),
+      records: existingRecords,
+    },
+  );
+  return {
+    zip,
+    manifestPath: manifestLoc.path,
+    manifest,
+    restoreFiles,
+    plan,
+  };
 }
 
 export async function loadAttachmentsZipFromUri(
@@ -148,19 +221,19 @@ export async function importLoadedAttachmentsZip(
   loaded: LoadedZipPlan,
   existingRecords: readonly AttachmentZipMatchRecord[],
 ): Promise<AttachmentsZipImportResult> {
-  const { zip, manifest, manifestPath, plan } = loaded;
+  const { zip, manifestPath, restoreFiles, plan } = loaded;
 
   if (plan.outcome === 'reject_all') {
     throw new Error(
       attachmentsZipNoMatchMessage({
-        zipFileCount: manifest.files.length,
+        zipFileCount: restoreFiles.length,
         recordCount: existingRecords.length,
       }),
     );
   }
 
   const byId = new Map(
-    manifest.files.map((f) => [f.attachmentId, f] as const),
+    restoreFiles.map((f) => [f.attachmentId, f] as const),
   );
 
   const missing = missingMatchedZipFiles(
@@ -178,11 +251,17 @@ export async function importLoadedAttachmentsZip(
     throw new Error(attachmentsZipPartialWriteMessage(0, plan.matches.length));
   }
 
-  const summedManifestBytes = manifest.files.reduce(
-    (sum, file) => sum + (Number.isFinite(file.byteSize) ? file.byteSize : 0),
-    0,
+  const matchedFiles = plan.matches.map((match) => byId.get(match.zipAttachmentId));
+  const anyUnknownSize = matchedFiles.some(
+    (file) => file == null || file.byteSize == null,
   );
-  const uncompressedCap = zipRestoreUncompressedCap(summedManifestBytes);
+  const summedKnownBytes = matchedFiles.reduce((sum, file) => {
+    const size = file?.byteSize;
+    return sum + (typeof size === 'number' && Number.isFinite(size) ? size : 0);
+  }, 0);
+  const uncompressedCap = anyUnknownSize
+    ? MAX_ZIP_UNCOMPRESSED_BYTES
+    : zipRestoreUncompressedCap(summedKnownBytes);
 
   const payloads: { recordId: string; bytes: Uint8Array }[] = [];
   let uncompressedSoFar = 0;

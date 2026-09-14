@@ -1,4 +1,8 @@
-import { normalizeAttachmentMatchId, planZipRestore } from '../zipRestore';
+import {
+  normalizeAttachmentMatchId,
+  planZipRestore,
+  zipMemberAttachmentId,
+} from '../zipRestore';
 
 describe('normalizeAttachmentMatchId', () => {
   it('keeps a bare uuid', () => {
@@ -13,6 +17,20 @@ describe('normalizeAttachmentMatchId', () => {
 
   it('trims whitespace', () => {
     expect(normalizeAttachmentMatchId('  att-1  ')).toBe('att-1');
+  });
+});
+
+describe('zipMemberAttachmentId', () => {
+  it('strips a safe extension from files/{id}.pdf', () => {
+    expect(zipMemberAttachmentId('files/att-1.pdf')).toBe('att-1');
+    expect(zipMemberAttachmentId('att-1.JPG')).toBe('att-1');
+  });
+
+  it('keeps a bare id and a human filename', () => {
+    expect(zipMemberAttachmentId('att-1')).toBe('att-1');
+    expect(zipMemberAttachmentId('files/Blr to ngp paytm.pdf')).toBe(
+      'Blr to ngp paytm.pdf',
+    );
   });
 });
 

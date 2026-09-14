@@ -76,8 +76,18 @@ describe('attachmentsZipManifestV1Schema', () => {
 });
 
 describe('zipRelativePathForAttachment', () => {
-  it('uses files/{attachmentId}', () => {
+  it('uses files/{attachmentId} when no original name is given', () => {
     expect(zipRelativePathForAttachment('abc-123')).toBe('files/abc-123');
+  });
+
+  it('uses the original name and extension in files/', () => {
+    const taken = new Set<string>();
+    expect(
+      zipRelativePathForAttachment('abc-123', 'Blr to ngp paytm.pdf', taken),
+    ).toBe('files/Blr to ngp paytm.pdf');
+    expect(
+      zipRelativePathForAttachment('abc-124', 'Blr to ngp paytm.pdf', taken),
+    ).toBe('files/Blr to ngp paytm (2).pdf');
   });
 
   it('refuses a path-escaping attachment id', () => {

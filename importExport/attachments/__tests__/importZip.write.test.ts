@@ -92,6 +92,39 @@ describe('importAttachmentsZip writes', () => {
     expect(mockFiles.has('file:///docs/attachments/att-1.part')).toBe(false);
   });
 
+  it('writes files/ members omitted from the manifest', async () => {
+    const zip = new JSZip();
+    zip.file(
+      'manifest.json',
+      JSON.stringify({
+        formatVersion: 1,
+        exportedAt: '2026-08-29T00:00:00.000Z',
+        files: [
+          {
+            attachmentId: 'a',
+            originalFilename: 'a.jpg',
+            contentType: 'image/jpeg',
+            byteSize: 1,
+            relativePath: 'files/a',
+          },
+        ],
+      }),
+    );
+    zip.file('files/a', '1');
+    zip.file('files/b', '2');
+    const raw = await zip.generateAsync({ type: 'nodebuffer' });
+    mockFiles.set('file:///cache/extra.zip', Buffer.from(raw).toString('base64'));
+
+    const result = await importAttachmentsZip('file:///cache/extra.zip', [
+      { id: 'a', originalFilename: 'a.jpg', byteSize: 1 },
+      { id: 'b', originalFilename: 'b.jpg', byteSize: 1 },
+    ]);
+    expect(result.restored).toEqual(['a', 'b']);
+    expect(result.skipped).toEqual([]);
+    expect(mockFiles.has('file:///docs/attachments/a')).toBe(true);
+    expect(mockFiles.has('file:///docs/attachments/b')).toBe(true);
+  });
+
   it('refuses a size mismatch with 0 files on disk', async () => {
     const uri = await zipUriWithBytes('att-1', 'too-big', 2);
     await expect(importAttachmentsZip(uri, records)).rejects.toThrow(

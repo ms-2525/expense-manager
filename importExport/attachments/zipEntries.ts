@@ -5,7 +5,11 @@
 
 import type JSZip from 'jszip';
 
-import { normalizeAttachmentMatchId } from '@/domain/attachments';
+import {
+  isSafeAttachmentId,
+  normalizeAttachmentMatchId,
+  zipMemberAttachmentId,
+} from '@/domain/attachments';
 
 export type ZipManifestLocation = {
   file: JSZip.JSZipObject;
@@ -62,7 +66,8 @@ function zipFileAt(zip: JSZip, path: string): JSZip.JSZipObject | null {
 
 /**
  * Bytes for one manifest row. Tries relativePath, then files/{id},
- * then any zip entry whose basename is the attachment id (wrapping folder).
+ * then any zip entry whose basename is the attachment id or `{id}.ext`
+ * (wrapping folder; new backups use the original name + extension).
  */
 export function findZipAttachmentFile(
   zip: JSZip,
@@ -91,9 +96,53 @@ export function findZipAttachmentFile(
   zip.forEach((relative, file) => {
     if (found || file.dir) return;
     if (zipPathEscapes(relative)) return;
-    if (normalizeAttachmentMatchId(relative) === id) found = file;
+    const base = normalizeAttachmentMatchId(relative);
+    if (base === id || zipMemberAttachmentId(relative) === id) found = file;
   });
   return found;
+}
+
+export type ZipAttachmentMember = {
+  attachmentId: string;
+  /** Lookup path `files/{id}` — wrapping-folder zips still resolve via prefix. */
+  relativePath: string;
+};
+
+function isDirectFilesChild(path: string, prefix: string): boolean {
+  const expected = `${prefix}files/`;
+  if (!path.startsWith(expected)) return false;
+  const rest = path.slice(expected.length);
+  return rest.length > 0 && !rest.includes('/');
+}
+
+/**
+ * Non-directory members sitting in `files/` (or `{wrap}/files/`).
+ * Used so restore can rematch bytes that the manifest omitted.
+ */
+export function listZipAttachmentMembers(
+  zip: JSZip,
+  manifestPath: string,
+): ZipAttachmentMember[] {
+  const prefix = dirPrefixOfManifest(manifestPath);
+  const found = new Map<string, ZipAttachmentMember>();
+  zip.forEach((relativePath, file) => {
+    if (file.dir) return;
+    if (zipPathEscapes(relativePath)) return;
+    const path = normPath(relativePath);
+    if (/(^|\/)manifest\.json$/.test(path)) return;
+    const underManifest = isDirectFilesChild(path, prefix);
+    const underRootFiles = prefix.length > 0 && isDirectFilesChild(path, '');
+    if (!underManifest && !underRootFiles) return;
+    const basename = normalizeAttachmentMatchId(path);
+    const id = zipMemberAttachmentId(path);
+    if (!id || !isSafeAttachmentId(id)) return;
+    if (found.has(id)) return;
+    found.set(id, {
+      attachmentId: id,
+      relativePath: `files/${basename}`,
+    });
+  });
+  return [...found.values()];
 }
 
 export type MatchedZipFileHint = {

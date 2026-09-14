@@ -102,5 +102,13 @@ describe('zip restore caps', () => {
         uncompressedCap: 24,
       }),
     ).toEqual({ ok: true });
+    expect(
+      zipMemberBytesAcceptable({
+        decodedBytes: 12,
+        manifestByteSize: null,
+        uncompressedSoFar: 0,
+        uncompressedCap: 24,
+      }),
+    ).toEqual({ ok: true });
   });
 });

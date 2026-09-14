@@ -4,6 +4,7 @@ import {
   filenameExtension,
   filenameStem,
   shareHandoffFilename,
+  uniqueShareHandoffFilename,
 } from '../filename';
 
 describe('filenameExtension', () => {
@@ -84,5 +85,22 @@ describe('shareHandoffFilename', () => {
   it('falls back when the stem is empty after cleanup', () => {
     expect(shareHandoffFilename('???.pdf')).toBe('file.pdf');
     expect(shareHandoffFilename('')).toBe('file');
+  });
+
+  it('prefixes Windows reserved device names', () => {
+    expect(shareHandoffFilename('CON.pdf')).toBe('file CON.pdf');
+  });
+});
+
+describe('uniqueShareHandoffFilename', () => {
+  it('keeps the first name and suffixes later collisions', () => {
+    const taken = new Set<string>();
+    expect(uniqueShareHandoffFilename('receipt.jpg', taken)).toBe(
+      'receipt.jpg',
+    );
+    taken.add('receipt.jpg');
+    expect(uniqueShareHandoffFilename('Receipt.JPG', taken)).toBe(
+      'Receipt (2).JPG',
+    );
   });
 });

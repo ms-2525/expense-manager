@@ -53,6 +53,10 @@ github-check/
 # Owner bank Excel used for one-off import mapping — not the in-app Excel Settings flow
 Data import/
 
+# Owner local backup dumps (ledger + receipt zips — never commit)
+/14-9 Baackup/
+*.embackup
+
 # Excel lock / temp workbooks (Office creates these while a file is open)
 ~$*.xlsx
 
