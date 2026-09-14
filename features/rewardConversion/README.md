@@ -13,7 +13,10 @@ One reward point value per account (`1 pt = ₹X`, default ₹1.00), managed on
   Account-wise = accounts with at least one scoped cashback rate; archived
   hidden; optional group-by-type headers.
 - Editor sheet: account-name title, `1 point = ₹` decimal field, blank =
-  ₹1.00, Zod `[1, 100000]` paise. Cancel / Save silent.
+  ₹1.00, Zod `[1, 100000]` paise. Cancel / Save silent (account value only).
+  `Apply to existing cashback (N)` (hidden at 0) warns, then one write saves
+  the typed value and restamps cashback-% rows on that primary account
+  (0% included; templates untouched).
 - Display: ledger pill `5%*0.25 CB` (plain `5% CB` at ₹1.00, bare `0% CB`);
   Cashback % well `5%*0.25` + signed ₹ as `valueAccent` — New / copy / SMS /
   recurring use the live account value, Edit / detail use the stored snapshot.
@@ -22,9 +25,9 @@ One reward point value per account (`1 pt = ₹X`, default ₹1.00), managed on
   tap-through; flag on sorts `%` → effective → count (locked exception). The
   Analysis **Cashback %** filter sheet stays nominal (one `5%` chip) via a
   separate rollup.
-- `updateAccountRewardPointValue` calls
-  `invalidatePaintsForAccounts(userId, [accountId], 'accounts')` — existing
-  paint caches only, never a second cache.
+- `updateAccountRewardPointValue` and `applyRewardPointValueToExisting`
+  call `invalidatePaintsForAccounts(userId, [accountId], 'accounts')` —
+  existing paint caches only, never a second cache.
 - Flag off: ring omitted; `/settings/reward-conversion` redirects to
   Cashback rates; math / pills / reports use neutral ₹1.00.
 
@@ -36,14 +39,14 @@ One reward point value per account (`1 pt = ₹X`, default ₹1.00), managed on
 
 ## Integration points (remove these to discard)
 
-Status: **[01]**, **[02]**, **[03]**, **[04]**, **[05]** live; others are future tickets.
+Status: **[01]**, **[02]**, **[03]**, **[04]**, **[05]**, **[06]** live; others are future tickets.
 
 1. **[01]** `storage/local/schema.ts` — `SCHEMA_VERSION` 36 history; `reward_point_value_paise` on accounts + transactions CREATE
 2. **[01]** `storage/local/db.ts` — `migrateRewardPointValueColumns` v36 (`ALTER` if missing) + `advanceSchemaVersion(db, 36)`
 3. **[01]** `storage/local/accounts.ts` + `storage/local/creditCardStatus.ts` (`mapAccountRow`) — `Account.rewardPointValuePaise`; `mapRow` reads `reward_point_value_paise`; **not** in `accountInputSchema` / Account form. Compile-forced `Account` literals in tests: `storage/local/__tests__/paintEpoch.test.ts`, `storage/local/__tests__/paintInvalidation.test.ts`, `ui/recurring/__tests__/enrichCatchUpCandidates.test.ts`
 4. **[03]** `storage/local/transactionTypes.ts` — `TX_SELECT` + `TxRow` + `mapRow` + `Transaction.rewardPointValuePaise` (default 100); **not** in `transactionInputSchema`
 5. **[03]** `storage/local/transactionCrud.ts` — create stamps the live primary account; update keeps the stored snapshot unless % or primary account changed
-6. **[03]** `storage/local/transactionCashbackApply.ts` — bulk apply stamps the live primary account while writing the % (06 adds Apply-to-existing)
+6. **[03]** `storage/local/transactionCashbackApply.ts` — bulk apply stamps the live primary account while writing the %. Apply-to-existing lives in `features/rewardConversion/storage/apply.ts` (not a core host)
 7. **[03]** `importExport/excel/commitImport.ts` — Excel insert stamps the live primary account (separate INSERT)
 8. **[03]** `storage/local/analysis.ts` — `listAnalysisLines` selects the column and maps `resolveRewardPointValuePaise(...)` into `AnalysisLine`
 9. **[03]** `storage/local/creditCardStatus.ts` — slim SELECT + `mapAccountRow` / `mapStatusTxRow` / `mapTxToStatusInput` resolve into `CreditCardStatusTxInput`

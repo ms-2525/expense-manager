@@ -5,7 +5,7 @@
  */
 
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import {
@@ -54,6 +54,10 @@ import {
   groupRewardConversionAccounts,
 } from '../domain/listAccounts';
 import { updateAccountRewardPointValue } from '../storage/accountValue';
+import {
+  applyRewardPointValueToExisting,
+  countCashbackTxnsForAccount,
+} from '../storage/apply';
 import { RewardConversionEditorSheet } from './RewardConversionEditorSheet';
 
 export function RewardConversionScreen() {
@@ -78,6 +82,11 @@ export function RewardConversionScreen() {
   const [editorAccount, setEditorAccount] = useState<Account | null>(null);
   const [editorVisible, setEditorVisible] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [applying, setApplying] = useState(false);
+  const [applyCount, setApplyCount] = useState<number | null>(null);
+  // Increments when the sheet closes/opens so a late count cannot land on the
+  // wrong account.
+  const applyCountRequestRef = useRef(0);
   const [typeFilter, setTypeFilter] = useState(ACCOUNT_TYPE_FILTER_ALL);
   const [collapsedTypeKeys, setCollapsedTypeKeys] = useState<Set<string>>(
     () => new Set(),
@@ -182,9 +191,38 @@ export function RewardConversionScreen() {
     rowCount: rows.length,
   });
 
+  async function loadApplyCount(accountId: string, request: number) {
+    if (!userId) return;
+    try {
+      const db = await openAppDatabase();
+      const count = await countCashbackTxnsForAccount(db, userId, accountId);
+      if (applyCountRequestRef.current !== request) return;
+      setApplyCount(count);
+    } catch (e) {
+      if (applyCountRequestRef.current !== request) return;
+      // Hide Apply rather than block editing on a failed count.
+      setApplyCount(0);
+      notice.showError(
+        'Could not check existing cashback',
+        e,
+        'Could not count existing cashback.',
+      );
+    }
+  }
+
   function openEditor(account: Account) {
+    applyCountRequestRef.current += 1;
     setEditorAccount(account);
     setEditorVisible(true);
+    setApplyCount(null);
+    void loadApplyCount(account.id, applyCountRequestRef.current);
+  }
+
+  function closeEditor() {
+    if (saving || applying) return;
+    applyCountRequestRef.current += 1;
+    setApplyCount(null);
+    setEditorVisible(false);
   }
 
   function onSelectTypeFilter(key: string) {
@@ -219,6 +257,8 @@ export function RewardConversionScreen() {
         editorAccount.id,
         paise,
       );
+      applyCountRequestRef.current += 1;
+      setApplyCount(null);
       setEditorVisible(false);
       await load();
     } catch (e) {
@@ -229,6 +269,37 @@ export function RewardConversionScreen() {
       );
     } finally {
       setSaving(false);
+    }
+  }
+
+  /**
+   * Apply to existing — one write saves the value and restamps every
+   * cashback-% transaction on the account (0% included). The warning owns
+   * the exclusive lock; this runs behind it.
+   */
+  async function handleApply(paise: number) {
+    if (!userId || !editorAccount) return;
+    setApplying(true);
+    try {
+      const db = await openAppDatabase();
+      await applyRewardPointValueToExisting(
+        db,
+        userId,
+        editorAccount.id,
+        paise,
+      );
+      applyCountRequestRef.current += 1;
+      setApplyCount(null);
+      setEditorVisible(false);
+      await load();
+    } catch (e) {
+      notice.showError(
+        'Could not update existing cashback',
+        e,
+        'Could not update existing cashback.',
+      );
+    } finally {
+      setApplying(false);
     }
   }
 
@@ -342,11 +413,13 @@ export function RewardConversionScreen() {
         visible={editorVisible}
         account={editorAccount}
         saving={saving}
-        onDismiss={() => {
-          if (saving) return;
-          setEditorVisible(false);
-        }}
+        applying={applying}
+        applyCount={applyCount}
+        currencySymbol={currencySymbol}
+        amountFormat={amountFormat}
+        onDismiss={closeEditor}
         onSave={handleSave}
+        onApply={handleApply}
       />
       {notice.noticeDialog}
     </Screen>

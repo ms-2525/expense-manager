@@ -32,8 +32,16 @@ export {
   type RewardConversionAccountLike,
 } from './domain/listAccounts';
 export {
+  cashbackTxnMatchesApply,
+  type RewardApplyCandidate,
+} from './domain/applyPredicate';
+export {
   readAccountRewardPointValue,
   rewardPointValuePaiseSchema,
   updateAccountRewardPointValue,
 } from './storage/accountValue';
+export {
+  applyRewardPointValueToExisting,
+  countCashbackTxnsForAccount,
+} from './storage/apply';
 export { stampedRewardPointValuePaise } from './storage/stamp';
