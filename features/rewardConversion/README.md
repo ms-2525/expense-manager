@@ -39,11 +39,11 @@ One reward point value per account (`1 pt = ₹X`, default ₹1.00), managed on
 
 ## Integration points (remove these to discard)
 
-Status: **[01]**, **[02]**, **[03]**, **[04]**, **[05]**, **[06]** live; others are future tickets.
+Status: **[01]**, **[02]**, **[03]**, **[04]**, **[05]**, **[06]**, **[07]** live; **[08]** is a future ticket.
 
 1. **[01]** `storage/local/schema.ts` — `SCHEMA_VERSION` 36 history; `reward_point_value_paise` on accounts + transactions CREATE
 2. **[01]** `storage/local/db.ts` — `migrateRewardPointValueColumns` v36 (`ALTER` if missing) + `advanceSchemaVersion(db, 36)`
-3. **[01]** `storage/local/accounts.ts` + `storage/local/creditCardStatus.ts` (`mapAccountRow`) — `Account.rewardPointValuePaise`; `mapRow` reads `reward_point_value_paise`; **not** in `accountInputSchema` / Account form. Compile-forced `Account` literals in tests: `storage/local/__tests__/paintEpoch.test.ts`, `storage/local/__tests__/paintInvalidation.test.ts`, `ui/recurring/__tests__/enrichCatchUpCandidates.test.ts`
+3. **[01]** `storage/local/accounts.ts` — `Account.rewardPointValuePaise`; `mapRow` reads `reward_point_value_paise`; **not** in `accountInputSchema` / Account form. Compile-forced `Account` literals in tests: `storage/local/__tests__/paintEpoch.test.ts`, `storage/local/__tests__/paintInvalidation.test.ts`, `ui/recurring/__tests__/enrichCatchUpCandidates.test.ts`
 4. **[03]** `storage/local/transactionTypes.ts` — `TX_SELECT` + `TxRow` + `mapRow` + `Transaction.rewardPointValuePaise` (default 100); **not** in `transactionInputSchema`
 5. **[03]** `storage/local/transactionCrud.ts` — create stamps the live primary account; update keeps the stored snapshot unless % or primary account changed
 6. **[03]** `storage/local/transactionCashbackApply.ts` — bulk apply stamps the live primary account while writing the %. Apply-to-existing lives in `features/rewardConversion/storage/apply.ts` (not a core host)
@@ -71,7 +71,23 @@ Status: **[01]**, **[02]**, **[03]**, **[04]**, **[05]**, **[06]** live; others 
 
 ## Discard recipe
 
-Delete `features/rewardConversion/` and `app/settings/reward-conversion.tsx`,
-then remove each numbered host hook. Columns may stay (`DEFAULT 100` is
-identity). No down migration. 2-arg `domain/money` helpers and the
-flag-off report paths remain.
+1. Delete `features/rewardConversion/` and `app/settings/reward-conversion.tsx`.
+   Ticket 07 does **not** delete the folder — flipping `REWARD_CONVERSION_ENABLED`
+   to `false` is the day-to-day kill switch; this recipe is the later discard.
+2. Remove each numbered host hook **1–21** above, including:
+   the v36 CREATE/migration lines (columns may stay, see below);
+   `resolveRewardPointValuePaise` calls in `storage/local/analysis.ts` /
+   `storage/local/creditCardStatus.ts` / `features/cashbackCap/host/lines.ts` /
+   `ui/cards/accountLedgerLineToAnalysisLine.ts` / `ui/recurring/enrichCatchUpCandidates.ts`;
+   the `stampedRewardPointValuePaise` / `primaryAccountIdForRewardStamp` stamps in
+   `transactionCrud.ts` / `transactionCashbackApply.ts` / `commitImport.ts`;
+   the report-builder `rewardConversionSort` option in `ui/analysis/useAnalysis.ts` +
+   `AnalysisCashbackReport.tsx` (pair labels/keying stay optional);
+   the `closedValueLabel` / pill / well host lines in `ui/components/*` +
+   `ui/recurring/RecurringTemplateForm.tsx`; the ring import in
+   `app/settings/cashback-rates.tsx`; and the `app/settings/_layout.tsx` route entry.
+3. Columns may stay (`reward_point_value_paise … DEFAULT 100` is identity).
+   **No down migration** and no data rewrite — stored paise stay untouched.
+4. 2-arg `cashbackAmountMinor` (and the other default-100 `domain/money`
+   helpers) **must still exist** — flag-off **is** those paths.
+5. `npm.cmd test` + `npm.cmd run typecheck` must pass after the revert.

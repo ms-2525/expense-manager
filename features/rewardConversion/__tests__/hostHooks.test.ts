@@ -281,4 +281,119 @@ describe('reward conversion host hooks', () => {
       2,
     );
   });
+
+  it('README numbers every spec host hook 1–21 with its file(s)', () => {
+    const readme = read('features/rewardConversion/README.md');
+    const integration = readme.slice(
+      readme.indexOf('## Integration points'),
+      readme.indexOf('## Tables / columns'),
+    );
+    const lines = integration.split(/\r?\n/).map((line) => line.trim());
+
+    const hooks: ReadonlyArray<{ n: number; paths: readonly string[] }> = [
+      { n: 1, paths: ['storage/local/schema.ts'] },
+      { n: 2, paths: ['storage/local/db.ts'] },
+      { n: 3, paths: ['storage/local/accounts.ts'] },
+      { n: 4, paths: ['storage/local/transactionTypes.ts'] },
+      { n: 5, paths: ['storage/local/transactionCrud.ts'] },
+      { n: 6, paths: ['storage/local/transactionCashbackApply.ts'] },
+      { n: 7, paths: ['importExport/excel/commitImport.ts'] },
+      { n: 8, paths: ['storage/local/analysis.ts'] },
+      { n: 9, paths: ['storage/local/creditCardStatus.ts'] },
+      {
+        n: 10,
+        paths: [
+          'ui/cards/accountLedgerLineToAnalysisLine.ts',
+          'ui/analysis/analysisLineToLedgerCard.ts',
+        ],
+      },
+      {
+        n: 11,
+        paths: [
+          'domain/creditCardStatus/buildCreditCardStatus.ts',
+          'features/cashbackCap/host/lines.ts',
+        ],
+      },
+      { n: 12, paths: ['domain/money/cashback.ts'] },
+      {
+        n: 13,
+        paths: [
+          'ui/analysis/useAnalysis.ts',
+          'AnalysisCashbackReport.tsx',
+          'AnalysisStackScreen.tsx',
+          'AnalysisCashbackRatesReport.tsx',
+          'cashbackRatesCell.ts',
+          'analysisTransactionSheetQuery.ts',
+        ],
+      },
+      { n: 14, paths: ['importExport/fullBackup/tableColumns.ts'] },
+      {
+        n: 15,
+        paths: [
+          'importExport/excel/masterHeaders.ts',
+          'exportMasters.ts',
+        ],
+      },
+      { n: 16, paths: ['importExport/excel/exportWorkbook.ts'] },
+      { n: 17, paths: ['app/settings/cashback-rates.tsx'] },
+      {
+        n: 18,
+        paths: [
+          'app/settings/reward-conversion.tsx',
+          'app/settings/_layout.tsx',
+        ],
+      },
+      { n: 19, paths: ['ui/components/SelectField.tsx'] },
+      {
+        n: 20,
+        paths: [
+          'ui/components/transactionLedgerRow.ts',
+          'transactionFormDerived.ts',
+          'useTransactionFormOptions.ts',
+          'TransactionFormMetaSection.tsx',
+          'TransactionDetailView.tsx',
+          'ui/recurring/RecurringTemplateForm.tsx',
+        ],
+      },
+      { n: 21, paths: ['docs/IMPLEMENTATION.md', 'AI_LEDGER.md'] },
+    ];
+
+    for (const { n, paths } of hooks) {
+      const listLine = lines.find((line) => line.startsWith(`${n}. `));
+      expect(listLine).toBeDefined();
+      for (const hostPath of paths) {
+        expect(listLine).toContain(hostPath);
+      }
+    }
+  });
+
+  it('ledger/global mappings and the Excel Accounts master carry the pair', () => {
+    expect(read('ui/analysis/analysisLineToLedgerCard.ts')).toContain(
+      'line.rewardPointValuePaise',
+    );
+    expect(read('ui/components/GlobalTransactionLedgerCard.tsx')).toContain(
+      'rewardPointValuePaise',
+    );
+    expect(read('importExport/excel/exportMasters.ts')).toContain(
+      'rewardPointValuePaise',
+    );
+    expect(read('importExport/excel/loadExportData.ts')).toContain(
+      'rewardPointValuePaise',
+    );
+  });
+
+  it('Discard recipe is filled: numbered hooks, columns may stay, 2-arg identity, no down migration', () => {
+    const readme = read('features/rewardConversion/README.md');
+    expect(readme).toContain('## Discard recipe');
+    expect(readme).toContain('Delete `features/rewardConversion/`');
+    expect(readme).toContain('Columns may stay');
+    expect(readme).toContain('No down migration');
+    expect(readme).toContain('cashbackAmountMinor');
+
+    // Flag-off report paths are the 2-arg identity — it must stay exactly 2-arg.
+    const money = read('domain/money/cashback.ts');
+    expect(money).toMatch(
+      /export function cashbackAmountMinor\(\s*amountMinor: number,\s*percentBp: number,\s*\): number/,
+    );
+  });
 });
