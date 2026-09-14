@@ -157,6 +157,11 @@ type SelectFieldProps = {
    */
   valueAccent?: { text: string; color: string };
   /**
+   * Closed-value text override (e.g. Cashback % well `5%*0.25` while the
+   * sheet rows stay plain `5%`). Sheet rows always use `option.label`.
+   */
+  closedValueLabel?: string;
+  /**
    * Override CenteredOverlay card chrome (e.g. match transaction page canvas).
    */
   sheetCardStyle?: StyleProp<ViewStyle>;
@@ -188,6 +193,7 @@ export function SelectField({
   wrapValue = false,
   valueColor,
   valueAccent,
+  closedValueLabel,
   sheetCardStyle,
 }: SelectFieldProps) {
   const { height: windowHeight } = useWindowDimensions();
@@ -270,7 +276,10 @@ export function SelectField({
     pressSheetGear(onGearPress);
   }
 
-  const displayText = selected?.label ?? (value == null && allowNone ? noneLabel : null);
+  const displayText =
+    value != null && closedValueLabel != null
+      ? closedValueLabel
+      : selected?.label ?? (value == null && allowNone ? noneLabel : null);
   const hasValue = displayText != null;
   const a11yLabel = label || sheetTitle;
   const a11yValue =

@@ -190,4 +190,51 @@ describe('reward conversion host hooks', () => {
       'resolveRewardPointValuePaise(',
     );
   });
+
+  it('SelectField closedValueLabel stays generic; sheet rows use option.label', () => {
+    const field = read('ui/components/SelectField.tsx');
+    expect(field).toContain('closedValueLabel');
+    expect(field).toContain('closedValueLabel != null');
+    expect(field).toContain('label={opt.label}');
+    expect(field).not.toContain('features/rewardConversion');
+  });
+
+  it('pill / well hosts use the feature formatters', () => {
+    const row = read('ui/components/transactionLedgerRow.ts');
+    expect(row).toContain("from '@/features/rewardConversion'");
+    expect(row).toContain('cashbackPillLabel(');
+
+    const derived = read('ui/components/transactionFormDerived.ts');
+    expect(derived).toContain('cashbackWellLabel');
+    expect(derived).toContain('resolveRewardPointValuePaise');
+    expect(derived).toContain('formRewardPointValuePaise');
+
+    expect(read('ui/components/useTransactionFormOptions.ts')).toContain(
+      'cashbackClosedValueLabel',
+    );
+    expect(read('ui/components/TransactionFormMetaSection.tsx')).toContain(
+      'closedValueLabel={cashbackClosedValueLabel',
+    );
+    expect(read('ui/components/TransactionDetailView.tsx')).toContain(
+      'cashbackWellLabel(',
+    );
+    expect(read('ui/recurring/RecurringTemplateForm.tsx')).toContain(
+      'liveCashbackWellLabel(',
+    );
+    expect(read('ui/recurring/RecurringTemplateForm.tsx')).toContain(
+      'liveAccountRewardPointValuePaise(',
+    );
+
+    const catchUp = read('ui/recurring/enrichCatchUpCandidates.ts');
+    expect(catchUp).toContain('primaryAccountIdForRewardStamp');
+    expect(catchUp).toContain('resolveRewardPointValuePaise(');
+    expect(read('ui/components/TransactionLedgerCard.tsx')).toContain(
+      'resolveRewardPointValuePaise(line.rewardPointValuePaise)',
+    );
+
+    const readme = read('features/rewardConversion/README.md');
+    expect(readme.match(/\*\*\[04\]\*\*/g)?.length ?? 0).toBeGreaterThanOrEqual(
+      2,
+    );
+  });
 });

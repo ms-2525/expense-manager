@@ -8,6 +8,10 @@ import {
   globalListAccountPresentation,
   globalListSignedAmountMinor,
 } from '@/domain/transactions';
+import {
+  primaryAccountIdForRewardStamp,
+  resolveRewardPointValuePaise,
+} from '@/features/rewardConversion';
 import type {
   Account,
   Category,
@@ -58,6 +62,10 @@ export function enrichCatchUpCandidates(
     const sub = c.subcategoryId ? subMap.get(c.subcategoryId) : null;
     const mode = c.paymentModeId ? modeMap.get(c.paymentModeId) : null;
     const payee = c.payeeId ? payeeMap.get(c.payeeId) : null;
+    const primaryAccountId = primaryAccountIdForRewardStamp(c);
+    const primaryAccount = primaryAccountId
+      ? accMap.get(primaryAccountId)
+      : null;
 
     return {
       ...c,
@@ -65,6 +73,10 @@ export function enrichCatchUpCandidates(
       transactionDate: c.scheduledDate,
       deltaMinor: amountMinor,
       amountMinor,
+      // Templates store no value — preview the live card, like the post will.
+      rewardPointValuePaise: resolveRewardPointValuePaise(
+        primaryAccount?.rewardPointValuePaise,
+      ),
       categoryName: cat?.name ?? null,
       subcategoryName: sub?.name ?? null,
       categoryIcon: cat?.icon ?? null,

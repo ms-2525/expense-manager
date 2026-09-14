@@ -14,14 +14,24 @@ import {
   formatPercentLabel,
   formatSignedCashback,
   formSignedCashbackMinor,
+  NEUTRAL_REWARD_POINT_VALUE_PAISE,
   parseAmountToMinor,
   parseOptionalPercentToBp,
   type AmountDisplayFormat,
 } from '@/domain/money';
 import { transactionPrimaryAmountMinor } from '@/domain/transactions';
-import type { Transaction, TransactionType } from '@/storage/local';
+import {
+  cashbackWellLabel,
+  resolveRewardPointValuePaise,
+} from '@/features/rewardConversion';
+import type {
+  Account,
+  Transaction,
+  TransactionType,
+} from '@/storage/local';
 import type { TransactionFormValues } from '@/ui/components/buildTransactionInput';
 import type { MasterScopeMap } from '@/ui/components/transactionFormPatch';
+import { primaryAccountId } from '@/ui/components/transactionFormSeed';
 import { snapshotsEqual } from '@/ui/navigation/snapshotsEqual';
 import { formatTransactionLinkLabel } from '@/ui/presentation/transactionLinkLabels';
 
@@ -150,6 +160,8 @@ export function cashbackRateOptionsFromBp(
 /**
  * Live cashback caption on txn / recurring forms.
  * Blank % = hide (no rate). `"0"` = +₹0.00, same as ledger cards / detail.
+ * `rewardPointValuePaise` is the **resolved** point value (missing caller =
+ * neutral ₹1.00, identical to the pre-feature caption).
  */
 export function liveCashbackDisplay(
   amount: string,
@@ -157,15 +169,87 @@ export function liveCashbackDisplay(
   type: TransactionType,
   amountDisplayFormat: AmountDisplayFormat,
   currencySymbol: string,
+  rewardPointValuePaise: number = NEUTRAL_REWARD_POINT_VALUE_PAISE,
 ): { text: string; minor: number; positive: boolean } | null {
   try {
     const amountMinor = amount.trim()
       ? parseAmountToMinor(amount, amountDisplayFormat)
       : 0;
     const bp = parseOptionalPercentToBp(cashbackPercent);
-    const caption = formSignedCashbackMinor(amountMinor, bp, type);
+    const caption = formSignedCashbackMinor(
+      amountMinor,
+      bp,
+      type,
+      rewardPointValuePaise,
+    );
     if (caption == null) return null;
     return formatSignedCashback(caption, currencySymbol, amountDisplayFormat);
+  } catch {
+    return null;
+  }
+}
+
+/** Typed % as bp; undefined when unparsable (save validation will block). */
+function typedCashbackBp(raw: string): number | null | undefined {
+  try {
+    return parseOptionalPercentToBp(raw);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Selected account's live point value, resolved (missing / flag off →
+ * neutral ₹1.00). Shared by the txn form and the recurring template well.
+ */
+export function liveAccountRewardPointValuePaise(
+  accounts: readonly Pick<Account, 'id' | 'rewardPointValuePaise'>[],
+  accountId: string | null,
+): number {
+  const account = accountId
+    ? accounts.find((a) => a.id === accountId)
+    : undefined;
+  return resolveRewardPointValuePaise(account?.rewardPointValuePaise);
+}
+
+/**
+ * Resolved point value behind the form's Cashback % well.
+ * Editing a saved row keeps its stored snapshot until the account or the
+ * cashback % changes in this session (same bp rule as the storage update —
+ * retyping `5` as `5.0` is not a change). New / copy / SMS / catch-up drafts
+ * use the selected account's live value.
+ */
+export function formRewardPointValuePaise(args: {
+  initial: Transaction | null | undefined;
+  accountId: string | null;
+  cashbackPercent: string;
+  liveAccountRewardPointValuePaise: number | null | undefined;
+}): number {
+  const {
+    initial,
+    accountId,
+    cashbackPercent,
+    liveAccountRewardPointValuePaise,
+  } = args;
+  const live = resolveRewardPointValuePaise(liveAccountRewardPointValuePaise);
+  if (!initial || linkExcludeTransactionId(initial) == null) return live;
+  const currentBp = typedCashbackBp(cashbackPercent);
+  const sameAccount = primaryAccountId(initial) === accountId;
+  const samePercent =
+    currentBp !== undefined && currentBp === (initial.cashbackPercentBp ?? null);
+  if (!sameAccount || !samePercent) return live;
+  return resolveRewardPointValuePaise(initial.rewardPointValuePaise);
+}
+
+/** Closed Cashback % well label (`5%*0.25`); null when blank / unparsable. */
+export function liveCashbackWellLabel(
+  cashbackPercent: string,
+  rewardPointValuePaise: number,
+): string | null {
+  try {
+    const bp = parseOptionalPercentToBp(cashbackPercent);
+    if (bp == null) return null;
+    return cashbackWellLabel(bp, rewardPointValuePaise);
   } catch {
     return null;
   }

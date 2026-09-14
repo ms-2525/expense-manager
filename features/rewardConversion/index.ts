@@ -7,6 +7,7 @@
 
 export { REWARD_CONVERSION_ENABLED } from './config';
 export { resolveRewardPointValuePaise } from './domain/resolveValue';
+export { cashbackPillLabel, cashbackWellLabel } from './domain/format';
 export {
   primaryAccountIdForRewardStamp,
   type RewardStampSource,

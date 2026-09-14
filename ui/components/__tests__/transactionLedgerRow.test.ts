@@ -119,6 +119,42 @@ describe('ledgerPills', () => {
     ).toEqual(['0% CB']);
   });
 
+  it('joins the point value when the card is not ₹1.00', () => {
+    expect(
+      ledgerPills(
+        line({
+          type: 'expense',
+          cashbackPercentBp: 500,
+          rewardPointValuePaise: 25,
+        }),
+      ).map((p) => p.label),
+    ).toEqual(['5%*0.25 CB']);
+  });
+
+  it('stays plain at neutral ₹1.00', () => {
+    expect(
+      ledgerPills(
+        line({
+          type: 'expense',
+          cashbackPercentBp: 500,
+          rewardPointValuePaise: 100,
+        }),
+      ).map((p) => p.label),
+    ).toEqual(['5% CB']);
+  });
+
+  it('keeps 0% CB bare on a points card', () => {
+    expect(
+      ledgerPills(
+        line({
+          type: 'expense',
+          cashbackPercentBp: 0,
+          rewardPointValuePaise: 25,
+        }),
+      ).map((p) => p.label),
+    ).toEqual(['0% CB']);
+  });
+
   it('includes tag pills when tag names are set', () => {
     const pills = ledgerPills(
       line({

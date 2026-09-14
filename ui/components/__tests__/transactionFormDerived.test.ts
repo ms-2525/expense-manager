@@ -12,9 +12,12 @@ import {
   filterCategoryOptionsByType,
   filterSubcategoryOptions,
   filterTransferToOptions,
+  formRewardPointValuePaise,
   isTransactionFormDirty,
   linkExcludeTransactionId,
+  liveAccountRewardPointValuePaise,
   liveCashbackDisplay,
+  liveCashbackWellLabel,
   mergeCashbackSelectOptions,
   nextValuesForDefaultAccountSeed,
   nextValuesForLinkedOriginal,
@@ -217,6 +220,163 @@ describe('cashback options + live display', () => {
     expect(liveCashbackDisplay('100', '0', 'expense', 'western', '₹')?.minor).toBe(
       0,
     );
+  });
+
+  it('liveCashbackDisplay multiplies by the point value when passed', () => {
+    expect(
+      liveCashbackDisplay('1000', '5', 'expense', 'western', '₹', 25)?.minor,
+    ).toBe(1250);
+    expect(
+      liveCashbackDisplay('1000', '5', 'expense', 'western', '₹', 100)?.minor,
+    ).toBe(5000);
+    expect(liveCashbackDisplay('1000', '5', 'expense', 'western', '₹')?.minor).toBe(
+      5000,
+    );
+  });
+
+  it('liveCashbackWellLabel joins the point value, blank / junk → null', () => {
+    expect(liveCashbackWellLabel('5', 25)).toBe('5%*0.25');
+    expect(liveCashbackWellLabel('5', 100)).toBe('5%');
+    expect(liveCashbackWellLabel('', 25)).toBeNull();
+    expect(liveCashbackWellLabel('abc', 25)).toBeNull();
+    expect(liveCashbackWellLabel('0', 25)).toBe('0%');
+  });
+});
+
+describe('liveAccountRewardPointValuePaise', () => {
+  const accounts = [
+    { id: 'card', rewardPointValuePaise: 25 },
+    { id: 'bank', rewardPointValuePaise: 100 },
+  ];
+
+  it('reads the selected account live value', () => {
+    expect(liveAccountRewardPointValuePaise(accounts, 'card')).toBe(25);
+    expect(liveAccountRewardPointValuePaise(accounts, 'bank')).toBe(100);
+  });
+
+  it('missing / null account → neutral ₹1.00', () => {
+    expect(liveAccountRewardPointValuePaise(accounts, 'other')).toBe(100);
+    expect(liveAccountRewardPointValuePaise(accounts, null)).toBe(100);
+  });
+});
+
+describe('formRewardPointValuePaise', () => {
+  function savedEdit(over: Partial<Transaction> = {}): Transaction {
+    return {
+      id: 'tx-1',
+      userId: 'u',
+      displayId: 'T-000001',
+      transactionDate: '2026-02-01',
+      transactionTime: null,
+      sortKey: 1,
+      type: 'expense',
+      incomeAmountMinor: 0,
+      expenseAmountMinor: 100000,
+      transferAmountMinor: 0,
+      outflowAccountId: 'card',
+      inflowAccountId: null,
+      categoryId: null,
+      subcategoryId: null,
+      paymentModeId: null,
+      payeeId: null,
+      remarks: null,
+      cashbackPercentBp: 500,
+      rewardPointValuePaise: 25,
+      linkedTransactionId: null,
+      isReconciled: false,
+      status: 'manual',
+      smsBody: null,
+      recurringTemplateId: null,
+      createdAt: 't',
+      updatedAt: 't',
+      tagIds: [],
+      ...over,
+    };
+  }
+
+  it('edit unchanged keeps the stored snapshot', () => {
+    expect(
+      formRewardPointValuePaise({
+        initial: savedEdit(),
+        accountId: 'card',
+        cashbackPercent: '5',
+        liveAccountRewardPointValuePaise: 50,
+      }),
+    ).toBe(25);
+  });
+
+  it('edit treats an equivalent % (5 vs 5.0) as unchanged, like the write rule', () => {
+    expect(
+      formRewardPointValuePaise({
+        initial: savedEdit(),
+        accountId: 'card',
+        cashbackPercent: '5.0',
+        liveAccountRewardPointValuePaise: 50,
+      }),
+    ).toBe(25);
+  });
+
+  it('edit blank % on a no-rate row keeps the snapshot', () => {
+    expect(
+      formRewardPointValuePaise({
+        initial: savedEdit({ cashbackPercentBp: null }),
+        accountId: 'card',
+        cashbackPercent: '',
+        liveAccountRewardPointValuePaise: 50,
+      }),
+    ).toBe(25);
+  });
+
+  it('edit switches to live when the account or % changes', () => {
+    expect(
+      formRewardPointValuePaise({
+        initial: savedEdit(),
+        accountId: 'other-card',
+        cashbackPercent: '5',
+        liveAccountRewardPointValuePaise: 50,
+      }),
+    ).toBe(50);
+    expect(
+      formRewardPointValuePaise({
+        initial: savedEdit(),
+        accountId: 'card',
+        cashbackPercent: '7.5',
+        liveAccountRewardPointValuePaise: 50,
+      }),
+    ).toBe(50);
+  });
+
+  it('edit unchanged income uses the inflow account', () => {
+    expect(
+      formRewardPointValuePaise({
+        initial: savedEdit({
+          type: 'income',
+          outflowAccountId: null,
+          inflowAccountId: 'card',
+        }),
+        accountId: 'card',
+        cashbackPercent: '5',
+        liveAccountRewardPointValuePaise: 50,
+      }),
+    ).toBe(25);
+  });
+
+  it('new / copy / SMS / catch-up drafts use the live value', () => {
+    for (const initial of [
+      null,
+      savedEdit({ id: '' }),
+      savedEdit({ id: 'sms:abc' }),
+      savedEdit({ id: 'catch-up:tpl::2026-02-01' }),
+    ]) {
+      expect(
+        formRewardPointValuePaise({
+          initial,
+          accountId: 'card',
+          cashbackPercent: '5',
+          liveAccountRewardPointValuePaise: 50,
+        }),
+      ).toBe(50);
+    }
   });
 });
 

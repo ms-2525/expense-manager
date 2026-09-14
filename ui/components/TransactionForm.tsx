@@ -336,11 +336,13 @@ export function TransactionForm({
     scopedPayees,
     tagOptions,
     cashbackSelectOptions,
+    cashbackClosedValueLabel,
     cashbackAccent,
     flow,
     tint,
   } = useTransactionFormOptions({
     values,
+    initial,
     accounts,
     accountTypes,
     groupAccountsByType,
@@ -770,6 +772,7 @@ export function TransactionForm({
             saving={saving}
             cashbackPercent={values.cashbackPercent}
             cashbackSelectOptions={cashbackSelectOptions}
+            cashbackClosedValueLabel={cashbackClosedValueLabel}
             cashbackAccent={cashbackAccent}
             showLinkCta={showLinkCta}
             linkedTransactionId={values.linkedTransactionId}

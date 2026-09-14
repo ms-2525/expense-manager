@@ -1,10 +1,35 @@
 import { ledgerSignedCashbackMinor, totalsByIsoDate } from '@/domain/money';
 import type { CatchUpCandidate } from '@/domain/recurring';
+import type { Account } from '@/storage/local';
+import { ledgerPills } from '@/ui/components/transactionLedgerRow';
 
 import {
   catchUpCategoryIsInvestment,
   enrichCatchUpCandidates,
 } from '../enrichCatchUpCandidates';
+
+function account(over: Partial<Account> = {}): Account {
+  return {
+    id: 'acct-a',
+    userId: 'user-1',
+    name: 'Bank',
+    type: 'Bank',
+    isCreditCard: false,
+    openingBalanceMinor: 0,
+    openingAsOfDate: '2026-01-01',
+    creditLimitMinor: null,
+    billingCycleDay: null,
+    paymentDueDay: null,
+    colorHex: null,
+    icon: null,
+    sortOrder: 0,
+    rewardPointValuePaise: 100,
+    isArchived: false,
+    createdAt: 't',
+    updatedAt: 't',
+    ...over,
+  };
+}
 
 function candidate(
   partial: Partial<CatchUpCandidate> &
@@ -32,6 +57,18 @@ function candidate(
   };
 }
 
+const investmentCategory = {
+  id: 'cat-inv',
+  userId: 'user-1',
+  name: 'Mutual funds',
+  kind: 'expense' as const,
+  isInvestment: true,
+  accountId: null,
+  isSystem: false,
+  icon: null,
+  sortOrder: 0,
+};
+
 describe('catchUpCategoryIsInvestment', () => {
   it('is Inv only for expense + live investment flag', () => {
     expect(catchUpCategoryIsInvestment('expense', true)).toBe(true);
@@ -44,40 +81,8 @@ describe('enrichCatchUpCandidates', () => {
   it('investment-category expense paints Inv not Exp on the day header', () => {
     const lines = enrichCatchUpCandidates(
       [candidate({ type: 'expense', scheduledDate: '2026-08-01' })],
-      [
-        {
-          id: 'acct-a',
-          userId: 'user-1',
-          name: 'Bank',
-          type: 'Bank',
-          isCreditCard: false,
-          openingBalanceMinor: 0,
-          openingAsOfDate: '2026-01-01',
-          creditLimitMinor: null,
-          billingCycleDay: null,
-          paymentDueDay: null,
-          colorHex: null,
-          icon: null,
-          sortOrder: 0,
-          rewardPointValuePaise: 100,
-          isArchived: false,
-          createdAt: 't',
-          updatedAt: 't',
-        },
-      ],
-      [
-        {
-          id: 'cat-inv',
-          userId: 'user-1',
-          name: 'Mutual funds',
-          kind: 'expense',
-          isInvestment: true,
-          accountId: null,
-          isSystem: false,
-          icon: null,
-          sortOrder: 0,
-        },
-      ],
+      [account()],
+      [investmentCategory],
       [],
       [],
       [],
@@ -98,40 +103,8 @@ describe('enrichCatchUpCandidates', () => {
           cashbackPercentBp: 500,
         }),
       ],
-      [
-        {
-          id: 'acct-a',
-          userId: 'user-1',
-          name: 'Bank',
-          type: 'Bank',
-          isCreditCard: false,
-          openingBalanceMinor: 0,
-          openingAsOfDate: '2026-01-01',
-          creditLimitMinor: null,
-          billingCycleDay: null,
-          paymentDueDay: null,
-          colorHex: null,
-          icon: null,
-          sortOrder: 0,
-          rewardPointValuePaise: 100,
-          isArchived: false,
-          createdAt: 't',
-          updatedAt: 't',
-        },
-      ],
-      [
-        {
-          id: 'cat-inv',
-          userId: 'user-1',
-          name: 'Mutual funds',
-          kind: 'expense',
-          isInvestment: true,
-          accountId: null,
-          isSystem: false,
-          icon: null,
-          sortOrder: 0,
-        },
-      ],
+      [account()],
+      [investmentCategory],
       [],
       [],
       [],
@@ -144,7 +117,37 @@ describe('enrichCatchUpCandidates', () => {
         row.amountMinor,
         row.cashbackPercentBp,
         row.type,
+        row.rewardPointValuePaise ?? 100,
       ),
     ).toBe(500);
+  });
+
+  it('previews the live primary account value on a points card', () => {
+    const lines = enrichCatchUpCandidates(
+      [
+        candidate({
+          type: 'expense',
+          scheduledDate: '2026-08-01',
+          expenseAmountMinor: 10_000,
+          cashbackPercentBp: 500,
+        }),
+      ],
+      [account({ rewardPointValuePaise: 25 })],
+      [investmentCategory],
+      [],
+      [],
+      [],
+    );
+    const row = lines[0]!;
+    expect(row.rewardPointValuePaise).toBe(25);
+    expect(ledgerPills(row).map((p) => p.label)).toEqual(['5%*0.25 CB']);
+    expect(
+      ledgerSignedCashbackMinor(
+        row.amountMinor,
+        row.cashbackPercentBp,
+        row.type,
+        row.rewardPointValuePaise ?? 100,
+      ),
+    ).toBe(125);
   });
 });

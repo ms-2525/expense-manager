@@ -3,7 +3,7 @@
  * Also used by the global Transactions list (same chrome, extra account label).
  */
 
-import { formatPercentLabel } from '@/domain/money';
+import { cashbackPillLabel } from '@/features/rewardConversion';
 import { formatTagLabel } from '@/domain/tags';
 import type { TransactionType } from '@/domain/transactions';
 
@@ -109,7 +109,7 @@ export function ledgerPills(line: LedgerRowPresentation): LedgerPill[] {
   if (bp != null) {
     pills.push({
       key: `cb:${bp}`,
-      label: `${formatPercentLabel(bp)} CB`,
+      label: cashbackPillLabel(bp, line.rewardPointValuePaise),
       variant: 'cashback',
     });
   }

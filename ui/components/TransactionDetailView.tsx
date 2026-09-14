@@ -26,6 +26,10 @@ import {
   linkedNetAmountMinor,
   transactionPrimaryAmountMinor,
 } from '@/domain/transactions';
+import {
+  cashbackWellLabel,
+  resolveRewardPointValuePaise,
+} from '@/features/rewardConversion';
 import type { GlobalRecentTransaction, Transaction, TransactionType } from '@/storage/local';
 import { resolveAccountEmoji } from '@/ui/components/EmojiIcon';
 import { FieldLabel } from '@/ui/components/FieldLabel';
@@ -223,6 +227,7 @@ export function TransactionDetailView({
     amountMinor,
     cashbackBp,
     transaction.type,
+    resolveRewardPointValuePaise(transaction.rewardPointValuePaise),
   );
   const liveCashback =
     cashbackMinor != null
@@ -235,6 +240,11 @@ export function TransactionDetailView({
 
   const cashbackPercentLabel =
     cashbackBp == null ? '' : formatPercentLabel(cashbackBp);
+  /** Stored snapshot — the exact number behind this row's cashback. */
+  const cashbackWell =
+    cashbackBp == null
+      ? null
+      : cashbackWellLabel(cashbackBp, transaction.rewardPointValuePaise);
   const cashbackAccent = cashbackValueAccent(liveCashback);
 
   const linkedOriginalLabel = linkedOriginal
@@ -489,6 +499,7 @@ export function TransactionDetailView({
               noneLabel="None"
               readOnly
               valueAccent={cashbackAccent}
+              closedValueLabel={cashbackWell ?? undefined}
             />
           ) : null}
 

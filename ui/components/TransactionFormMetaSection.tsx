@@ -29,6 +29,8 @@ type Props = {
   saving: boolean;
   cashbackPercent: string;
   cashbackSelectOptions: SelectOption[];
+  /** Closed Cashback % well (`5%*0.25`); sheet rows stay plain `5%`. */
+  cashbackClosedValueLabel: string | null;
   cashbackAccent: CashbackAccent | undefined;
   showLinkCta: boolean;
   linkedTransactionId: string | null;
@@ -59,6 +61,7 @@ export function TransactionFormMetaSection({
   saving,
   cashbackPercent,
   cashbackSelectOptions,
+  cashbackClosedValueLabel,
   cashbackAccent,
   showLinkCta,
   linkedTransactionId,
@@ -101,6 +104,7 @@ export function TransactionFormMetaSection({
             disabled={saving}
             searchThreshold={6}
             valueAccent={cashbackAccent}
+            closedValueLabel={cashbackClosedValueLabel ?? undefined}
             onGearPress={onManageCashback}
             gearAccessibilityLabel="Manage cashback rates"
           />

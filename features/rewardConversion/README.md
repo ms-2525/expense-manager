@@ -14,6 +14,9 @@ One reward point value per account (`1 pt = ₹X`, default ₹1.00), managed on
   hidden; optional group-by-type headers.
 - Editor sheet: account-name title, `1 point = ₹` decimal field, blank =
   ₹1.00, Zod `[1, 100000]` paise. Cancel / Save silent.
+- Display: ledger pill `5%*0.25 CB` (plain `5% CB` at ₹1.00, bare `0% CB`);
+  Cashback % well `5%*0.25` + signed ₹ as `valueAccent` — New / copy / SMS /
+  recurring use the live account value, Edit / detail use the stored snapshot.
 - `updateAccountRewardPointValue` calls
   `invalidatePaintsForAccounts(userId, [accountId], 'accounts')` — existing
   paint caches only, never a second cache.
@@ -28,7 +31,7 @@ One reward point value per account (`1 pt = ₹X`, default ₹1.00), managed on
 
 ## Integration points (remove these to discard)
 
-Status: **[01]**, **[02]**, **[03]** live; others are future tickets.
+Status: **[01]**, **[02]**, **[03]**, **[04]** live; others are future tickets.
 
 1. **[01]** `storage/local/schema.ts` — `SCHEMA_VERSION` 36 history; `reward_point_value_paise` on accounts + transactions CREATE
 2. **[01]** `storage/local/db.ts` — `migrateRewardPointValueColumns` v36 (`ALTER` if missing) + `advanceSchemaVersion(db, 36)`
@@ -48,8 +51,8 @@ Status: **[01]**, **[02]**, **[03]** live; others are future tickets.
 16. **[03]** `importExport/excel/exportWorkbook.ts` — calculated cashback amount uses converted helper (`resolveRewardPointValuePaise`)
 17. **[01]** `app/settings/cashback-rates.tsx` — `RewardConversionHeaderRing` left of the shield (omitted when flag false)
 18. **[01]** `app/settings/reward-conversion.tsx` + `app/settings/_layout.tsx` — thin route + title
-19. `ui/components/SelectField.tsx` — optional `closedValueLabel` (generic; safe to keep) (04)
-20. `ui/components/transactionLedgerRow.ts` + `transactionFormDerived.ts` + `useTransactionFormOptions.ts` + `TransactionFormMetaSection.tsx` + `TransactionDetailView.tsx` + `ui/recurring/RecurringTemplateForm.tsx` — well/pill hosts (04)
+19. **[04]** `ui/components/SelectField.tsx` — optional `closedValueLabel` (generic; safe to keep)
+20. **[04]** `ui/components/transactionLedgerRow.ts` + `transactionFormDerived.ts` + `useTransactionFormOptions.ts` + `TransactionFormMetaSection.tsx` + `TransactionDetailView.tsx` + `TransactionLedgerCard.tsx` + `ui/recurring/RecurringTemplateForm.tsx` + `ui/recurring/enrichCatchUpCandidates.ts` — pill / closed-well hosts (catch-up rows preview the live primary account); strings in feature `domain/format.ts`
 21. `docs/IMPLEMENTATION.md` + `AI_LEDGER.md` (08)
 
 ## Tables / columns

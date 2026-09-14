@@ -21,6 +21,7 @@ import {
   ledgerAccountPillIsArchived,
   type TransactionType,
 } from '@/domain/transactions';
+import { resolveRewardPointValuePaise } from '@/features/rewardConversion';
 import type { TransactionStatus } from '@/storage/local';
 import {
   cashbackCaptionColor,
@@ -187,6 +188,7 @@ export const TransactionLedgerCard = memo(function TransactionLedgerCard({
     amountMinor,
     line.cashbackPercentBp,
     line.type,
+    resolveRewardPointValuePaise(line.rewardPointValuePaise),
   );
 
   const isInvestmentKind =

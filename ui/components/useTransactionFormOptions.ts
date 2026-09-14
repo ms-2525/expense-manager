@@ -20,6 +20,7 @@ import type {
   PaymentMode,
   Subcategory,
   Tag,
+  Transaction,
   TransactionType,
 } from '@/storage/local';
 import { buildAccountSelectOptions } from '@/ui/components/buildAccountSelectOptions';
@@ -27,7 +28,10 @@ import type { SelectOption } from '@/ui/components/SelectField';
 import type { TransactionFormValues } from '@/ui/components/buildTransactionInput';
 import {
   cashbackRateOptionsFromBp,
+  formRewardPointValuePaise,
+  liveAccountRewardPointValuePaise,
   liveCashbackDisplay,
+  liveCashbackWellLabel,
   mergeCashbackSelectOptions,
   resolveSubcategoryPickerScope,
 } from '@/ui/components/transactionFormDerived';
@@ -46,6 +50,8 @@ export type UseTransactionFormOptionsArgs = {
     | 'amount'
     | 'cashbackPercent'
   >;
+  /** Saved row when editing — stored snapshot rule for the cashback well. */
+  initial?: Transaction | null;
   accounts: Account[];
   /** Settings account-type order for grouped pickers. */
   accountTypes?: readonly OrderedAccountType[];
@@ -75,6 +81,8 @@ export type UseTransactionFormOptionsResult = {
   scopedPayees: Payee[];
   tagOptions: { value: string; label: string }[];
   cashbackSelectOptions: SelectOption[];
+  /** Closed well text (`5%*0.25`); sheet options stay plain `5%`. */
+  cashbackClosedValueLabel: string | null;
   cashbackAccent:
     | { text: string; color: string }
     | undefined;
@@ -84,6 +92,7 @@ export type UseTransactionFormOptionsResult = {
 
 export function useTransactionFormOptions({
   values,
+  initial = null,
   accounts,
   accountTypes = [],
   groupAccountsByType = false,
@@ -236,7 +245,33 @@ export function useTransactionFormOptions({
   );
 
   /**
-   * Live cashback ₹ from amount × % (display only).
+   * Reward point value for the Cashback % well + ₹ accent.
+   * Edit keeps the row snapshot until account or % changes; New / copy / SMS
+   * and drafts use the selected account's live value.
+   */
+  const liveRewardPointValuePaise = useMemo(
+    () => liveAccountRewardPointValuePaise(accounts, values.accountId),
+    [accounts, values.accountId],
+  );
+
+  const rewardPointValuePaise = useMemo(
+    () =>
+      formRewardPointValuePaise({
+        initial,
+        accountId: values.accountId,
+        cashbackPercent: values.cashbackPercent,
+        liveAccountRewardPointValuePaise: liveRewardPointValuePaise,
+      }),
+    [
+      initial,
+      values.accountId,
+      values.cashbackPercent,
+      liveRewardPointValuePaise,
+    ],
+  );
+
+  /**
+   * Live cashback ₹ from amount × % × point value (display only).
    * Expense: same sign as amount; income: flipped (shows − on normal income).
    * Always rendered with an explicit + or −.
    */
@@ -248,6 +283,7 @@ export function useTransactionFormOptions({
         values.type,
         amountDisplayFormat,
         currencySymbol,
+        rewardPointValuePaise,
       ),
     [
       values.amount,
@@ -255,6 +291,7 @@ export function useTransactionFormOptions({
       values.type,
       amountDisplayFormat,
       currencySymbol,
+      rewardPointValuePaise,
     ],
   );
 
@@ -262,6 +299,12 @@ export function useTransactionFormOptions({
   const cashbackSelectOptions = useMemo(
     () => mergeCashbackSelectOptions(cashbackRateOptions, values.cashbackPercent),
     [cashbackRateOptions, values.cashbackPercent],
+  );
+
+  /** Closed well (`5%*0.25`); picker rows stay plain percentages. */
+  const cashbackClosedValueLabel = useMemo(
+    () => liveCashbackWellLabel(values.cashbackPercent, rewardPointValuePaise),
+    [values.cashbackPercent, rewardPointValuePaise],
   );
 
   const cashbackAccent = cashbackValueAccent(liveCashback);
@@ -286,6 +329,7 @@ export function useTransactionFormOptions({
     scopedPayees,
     tagOptions,
     cashbackSelectOptions,
+    cashbackClosedValueLabel,
     cashbackAccent,
     flow,
     tint,

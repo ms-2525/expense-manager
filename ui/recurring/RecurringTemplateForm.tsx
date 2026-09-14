@@ -93,7 +93,9 @@ import {
 } from '@/ui/components/transactionFormChrome';
 import {
   cashbackRateOptionsFromBp,
+  liveAccountRewardPointValuePaise,
   liveCashbackDisplay,
+  liveCashbackWellLabel,
   mergeCashbackSelectOptions,
 } from '@/ui/components/transactionFormDerived';
 import { transactionFormLayoutStyles as styles } from '@/ui/components/transactionFormLayoutStyles';
@@ -523,6 +525,15 @@ export function RecurringTemplateForm({
     [scopedCashback],
   );
 
+  /**
+   * Templates store no point value — the well always follows the selected
+   * account's live value (posts read the card live too).
+   */
+  const wellRewardPointValuePaise = useMemo(
+    () => liveAccountRewardPointValuePaise(accounts, values.accountId),
+    [accounts, values.accountId],
+  );
+
   const liveCashback = useMemo(
     () =>
       liveCashbackDisplay(
@@ -531,6 +542,7 @@ export function RecurringTemplateForm({
         values.type,
         amountDisplayFormat,
         currencySymbol,
+        wellRewardPointValuePaise,
       ),
     [
       values.amount,
@@ -538,12 +550,22 @@ export function RecurringTemplateForm({
       values.type,
       amountDisplayFormat,
       currencySymbol,
+      wellRewardPointValuePaise,
     ],
   );
 
   const cashbackSelectOptions = useMemo(
     () => mergeCashbackSelectOptions(cashbackRateOptions, values.cashbackPercent),
     [cashbackRateOptions, values.cashbackPercent],
+  );
+
+  const cashbackClosedValueLabel = useMemo(
+    () =>
+      liveCashbackWellLabel(
+        values.cashbackPercent,
+        wellRewardPointValuePaise,
+      ),
+    [values.cashbackPercent, wellRewardPointValuePaise],
   );
 
   const cashbackAccent = cashbackValueAccent(liveCashback);
@@ -985,6 +1007,7 @@ export function RecurringTemplateForm({
                 readOnly={readOnly}
                 searchThreshold={6}
                 valueAccent={cashbackAccent}
+                closedValueLabel={cashbackClosedValueLabel ?? undefined}
                 onGearPress={
                   readOnly
                     ? undefined
