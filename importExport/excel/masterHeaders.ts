@@ -41,6 +41,7 @@ export const ACCOUNTS_HEADERS = [
   'Billing Cycle Day',
   'Payment Grace Period',
   'Archived',
+  'Reward Point Value',
   'Notes',
   'Attachments',
 ] as const;

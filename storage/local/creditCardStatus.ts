@@ -47,6 +47,7 @@ type AccountRow = {
   color_hex: string | null;
   icon: string | null;
   sort_order: number | null;
+  reward_point_value_paise?: number | null;
   is_archived: number;
   created_at: string;
   updated_at: string;
@@ -80,6 +81,8 @@ function mapAccountRow(row: AccountRow): Account {
     colorHex: row.color_hex,
     icon: row.icon,
     sortOrder: row.sort_order,
+    // Real column is NOT NULL DEFAULT 100; `?? 100` covers test stand-ins.
+    rewardPointValuePaise: row.reward_point_value_paise ?? 100,
     isArchived: row.is_archived === 1,
     createdAt: row.created_at,
     updatedAt: row.updated_at,

@@ -86,10 +86,13 @@ function createMigrationDb(args: {
         const table = add[1]!;
         const col = add[2]!;
         columns[table] = [...(columns[table] ?? []), col];
+        // Real SQLite fills existing rows with the column DEFAULT.
+        const defaultMatch = sql.match(/DEFAULT (\d+)/i);
+        const fill = defaultMatch ? Number(defaultMatch[1]) : 0;
         const rows = tableRows[table];
         if (rows) {
           for (const row of rows) {
-            if (!(col in row)) row[col] = 0;
+            if (!(col in row)) row[col] = fill;
           }
         }
       }
@@ -377,7 +380,7 @@ describe('applySchema migrations', () => {
 
     // v23–v24 (retired SMS autofill tables) are skipped; v34 drops leftovers.
     expect(stamps).toEqual([
-      19, 20, 21, 22, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35,
+      19, 20, 21, 22, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36,
     ]);
     expect(currentVersion()).toBe(SCHEMA_VERSION);
   });
@@ -528,6 +531,74 @@ describe('applySchema migrations', () => {
         sql.includes('idx_transactions_recurring_occurrence'),
       ),
     ).toBe(true);
+    expect(currentVersion()).toBe(SCHEMA_VERSION);
+  });
+
+  it('v36 adds reward_point_value_paise to accounts and transactions (default 100)', async () => {
+    const { db, execSql, currentVersion } = createMigrationDb({
+      version: 35,
+      columns: {
+        user_profile: CURRENT_PROFILE_COLS,
+        accounts: ['id', 'opening_balance_minor'],
+        transactions: CURRENT_TX_COLS,
+      },
+    });
+
+    await applySchema(db);
+
+    expect(
+      execSql.some((sql) =>
+        sql.includes(
+          'ALTER TABLE accounts ADD COLUMN reward_point_value_paise INTEGER NOT NULL DEFAULT 100',
+        ),
+      ),
+    ).toBe(true);
+    expect(
+      execSql.some((sql) =>
+        sql.includes(
+          'ALTER TABLE transactions ADD COLUMN reward_point_value_paise INTEGER NOT NULL DEFAULT 100',
+        ),
+      ),
+    ).toBe(true);
+    expect(currentVersion()).toBe(SCHEMA_VERSION);
+  });
+
+  it('v36 leaves existing rows reading the neutral 100', async () => {
+    const { db, accounts, transactions, currentVersion } = createMigrationDb({
+      version: 35,
+      columns: {
+        user_profile: CURRENT_PROFILE_COLS,
+        accounts: ['id', 'opening_balance_minor'],
+        transactions: CURRENT_TX_COLS,
+      },
+      accounts: [{ id: 'a1', opening_balance_minor: 500 }],
+      transactions: [
+        { id: 't1', cashback_percent_bp: 0, cashback_rate_set: 0 },
+      ],
+    });
+
+    await applySchema(db);
+
+    expect(accounts[0]!.reward_point_value_paise).toBe(100);
+    expect(transactions[0]!.reward_point_value_paise).toBe(100);
+    expect(currentVersion()).toBe(SCHEMA_VERSION);
+  });
+
+  it('v36 is idempotent when the columns already exist', async () => {
+    const { db, execSql, currentVersion } = createMigrationDb({
+      version: 35,
+      columns: {
+        user_profile: CURRENT_PROFILE_COLS,
+        accounts: ['id', 'reward_point_value_paise'],
+        transactions: [...CURRENT_TX_COLS, 'reward_point_value_paise'],
+      },
+    });
+
+    await applySchema(db);
+
+    expect(
+      execSql.some((sql) => sql.includes('ADD COLUMN reward_point_value_paise')),
+    ).toBe(false);
     expect(currentVersion()).toBe(SCHEMA_VERSION);
   });
 

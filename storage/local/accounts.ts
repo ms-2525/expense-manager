@@ -64,6 +64,11 @@ export type Account = {
   colorHex: string | null;
   icon: string | null;
   sortOrder: number | null;
+  /**
+   * 1 pt = ₹X in integer paise; 100 = ₹1.00 neutral.
+   * Read-only here — written from `features/rewardConversion` storage.
+   */
+  rewardPointValuePaise: number;
   isArchived: boolean;
   createdAt: string;
   updatedAt: string;
@@ -155,6 +160,7 @@ type AccountRow = {
   color_hex: string | null;
   icon: string | null;
   sort_order: number | null;
+  reward_point_value_paise?: number | null;
   is_archived: number;
   created_at: string;
   updated_at: string;
@@ -175,6 +181,9 @@ function mapRow(row: AccountRow): Account {
     colorHex: row.color_hex,
     icon: row.icon,
     sortOrder: row.sort_order,
+    // Real column is NOT NULL DEFAULT 100; `?? 100` covers test stand-ins
+    // and pre-v36 rows that never went through the migration.
+    rewardPointValuePaise: row.reward_point_value_paise ?? 100,
     isArchived: row.is_archived === 1,
     createdAt: row.created_at,
     updatedAt: row.updated_at,

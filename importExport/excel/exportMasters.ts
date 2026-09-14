@@ -51,6 +51,7 @@ export type ExportAccountRow = {
   billingCycleDay: number | null;
   paymentGracePeriodDays: number | null;
   isArchived: boolean;
+  rewardPointValuePaise: number;
   notes: string;
   attachments: string;
 };
@@ -235,6 +236,7 @@ export function appendMasterSheets(
     optionalInt(a.billingCycleDay),
     optionalInt(a.paymentGracePeriodDays),
     a.isArchived ? 'Yes' : 'No',
+    minorToDisplay(a.rewardPointValuePaise),
     a.notes,
     a.attachments,
   ]);

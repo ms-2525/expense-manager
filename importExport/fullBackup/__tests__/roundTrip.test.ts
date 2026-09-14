@@ -1004,6 +1004,209 @@ describe('serializeBackup → commitRestore round-trip', () => {
     expect(store.accounts![0]!.is_archived).toBe(1);
   });
 
+  it('round-trips accounts reward_point_value_paise when present', async () => {
+    const deviceUser = 'device-user';
+    const { db, store } = createTableStore({
+      user_profile: [
+        {
+          id: deviceUser,
+          data_mode: 'offline',
+          email: null,
+          display_name: null,
+          currency_symbol: '₹',
+          currency_code: 'INR',
+          fy_start_month: 4,
+          home_period_type: 'month',
+          home_period_custom_start: null,
+          home_period_custom_end: null,
+          home_period_anchor: null,
+          pin_hash: null,
+          lifetime_creates_used: 0,
+          lifetime_creates_limit: 100,
+          plan_tier: 'free',
+          next_display_txn_seq: 1,
+          date_display_format: 'DD-MM-YYYY',
+          amount_display_format: 'indian',
+          time_display_format: '24h',
+          group_accounts_by_type: 0,
+          created_at: 't',
+          updated_at: 't',
+        },
+      ],
+      account_types: [],
+      accounts: [
+        {
+          id: 'acc-points',
+          user_id: deviceUser,
+          name: 'Points card',
+          type: null,
+          opening_balance_minor: 0,
+          opening_as_of_date: '2026-01-01',
+          credit_limit_minor: null,
+          billing_cycle_day: null,
+          payment_due_day: null,
+          color_hex: null,
+          icon: null,
+          sort_order: 0,
+          reward_point_value_paise: 25,
+          is_archived: 0,
+          created_at: 't',
+          updated_at: 't',
+        },
+      ],
+      master_scope_settings: [],
+      categories: [],
+      subcategories: [],
+      payment_modes: [],
+      tags: [],
+      payees: [],
+      cashback_rates: [],
+      recurring_templates: [],
+      transactions: [],
+      transaction_tags: [],
+      transaction_attachments: [],
+      account_notes: [],
+      account_note_attachments: [],
+      sms_helper_settings: [],
+      sms_account_keywords: [],
+      sms_fingerprint_state: [],
+      device_session: [],
+      sms_sync_state: [],
+    });
+
+    const file = await serializeBackup(db, deviceUser);
+    expect(file.tables.accounts![0]!.reward_point_value_paise).toBe(25);
+
+    const parsed = parseBackupFile(stringifyBackup(file));
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+
+    await commitRestore(db, deviceUser, parsed.file);
+    expect(store.accounts).toHaveLength(1);
+    expect(store.accounts![0]!.name).toBe('Points card');
+    expect(store.accounts![0]!.reward_point_value_paise).toBe(25);
+  });
+
+  it('defaults reward_point_value_paise omitted from older backups to 1 pt = ₹1.00', async () => {
+    const deviceUser = 'device-user';
+    const { db, store } = createTableStore({
+      user_profile: [
+        {
+          id: deviceUser,
+          data_mode: 'offline',
+          email: null,
+          display_name: null,
+          currency_symbol: '₹',
+          currency_code: 'INR',
+          fy_start_month: 4,
+          home_period_type: 'month',
+          home_period_custom_start: null,
+          home_period_custom_end: null,
+          home_period_anchor: null,
+          pin_hash: null,
+          lifetime_creates_used: 0,
+          lifetime_creates_limit: 100,
+          plan_tier: 'free',
+          next_display_txn_seq: 1,
+          date_display_format: 'DD-MM-YYYY',
+          amount_display_format: 'indian',
+          time_display_format: '24h',
+          group_accounts_by_type: 0,
+          created_at: 't',
+          updated_at: 't',
+        },
+      ],
+      account_types: [],
+      accounts: [
+        {
+          id: 'acc-old',
+          user_id: deviceUser,
+          name: 'Old card',
+          type: null,
+          opening_balance_minor: 0,
+          opening_as_of_date: '2026-01-01',
+          credit_limit_minor: null,
+          billing_cycle_day: null,
+          payment_due_day: null,
+          color_hex: null,
+          icon: null,
+          sort_order: 0,
+          reward_point_value_paise: 25,
+          is_archived: 0,
+          created_at: 't',
+          updated_at: 't',
+        },
+      ],
+      master_scope_settings: [],
+      categories: [],
+      subcategories: [],
+      payment_modes: [],
+      tags: [],
+      payees: [],
+      cashback_rates: [],
+      recurring_templates: [],
+      transactions: [
+        {
+          id: 'tx-old',
+          user_id: deviceUser,
+          display_id: 'T-000001',
+          transaction_date: '2026-08-01',
+          transaction_time: null,
+          sort_key: 1,
+          type: 'expense',
+          income_amount_minor: 0,
+          expense_amount_minor: 100,
+          transfer_amount_minor: 0,
+          outflow_account_id: 'acc-old',
+          inflow_account_id: null,
+          category_id: null,
+          subcategory_id: null,
+          payment_mode_id: null,
+          payee_id: null,
+          remarks: null,
+          cashback_percent_bp: 500,
+          cashback_rate_set: 1,
+          reward_point_value_paise: 25,
+          linked_transaction_id: null,
+          is_reconciled: 0,
+          status: 'manual',
+          sms_body: null,
+          recurring_template_id: null,
+          created_at: 't',
+          updated_at: 't',
+        },
+      ],
+      transaction_tags: [],
+      transaction_attachments: [],
+      account_notes: [],
+      account_note_attachments: [],
+      sms_helper_settings: [],
+      sms_account_keywords: [],
+      sms_fingerprint_state: [],
+      device_session: [],
+      sms_sync_state: [],
+    });
+
+    const file = await serializeBackup(db, deviceUser);
+    for (const account of file.tables.accounts ?? []) {
+      delete account.reward_point_value_paise;
+    }
+    for (const tx of file.tables.transactions ?? []) {
+      delete tx.reward_point_value_paise;
+    }
+
+    const parsed = parseBackupFile(stringifyBackup(file));
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+
+    await commitRestore(db, deviceUser, parsed.file);
+
+    expect(store.accounts).toHaveLength(1);
+    expect(store.accounts![0]!.reward_point_value_paise).toBe(100);
+    expect(store.transactions).toHaveLength(1);
+    expect(store.transactions![0]!.reward_point_value_paise).toBe(100);
+  });
+
   it('refuses a missing user profile and leaves the live ledger', async () => {
     const deviceUser = 'device-user';
     const { db, store } = createTableStore({

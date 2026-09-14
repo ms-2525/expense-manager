@@ -207,6 +207,7 @@ export async function loadExportData(
         billingCycleDay: a.billingCycleDay,
         paymentGracePeriodDays: a.paymentDueDay,
         isArchived: a.isArchived,
+        rewardPointValuePaise: a.rewardPointValuePaise,
         notes: note?.body ?? '',
         attachments: joinExportList(
           note ? (accountNoteFilesByNoteId.get(note.id) ?? []) : [],

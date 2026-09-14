@@ -74,8 +74,8 @@ describe('Phase A schema inventory (§27)', () => {
     expect(PHASE_A_PRODUCT_TABLES).toHaveLength(33);
   });
 
-  it('v29 bill-tracker tables stay in CREATE; v32 cashback cap; v33 sms mappings; v34 drops autofill; v35 payee aliases', () => {
-    expect(SCHEMA_VERSION).toBe(35);
+  it('v29 bill-tracker tables stay in CREATE; v32 cashback cap; v33 sms mappings; v34 drops autofill; v35 payee aliases; v36 reward point value', () => {
+    expect(SCHEMA_VERSION).toBe(36);
     const ddl = getCreateStatements().join('\n');
     expect(ddl).toContain('CREATE TABLE IF NOT EXISTS budgets');
     expect(ddl).toContain('CREATE TABLE IF NOT EXISTS bill_trackers');
@@ -89,6 +89,22 @@ describe('Phase A schema inventory (§27)', () => {
     expect(ddl).toContain('CREATE TABLE IF NOT EXISTS payee_aliases');
     // Silent SMS Autofill retired in v34 — no autofill tables in CREATE.
     expect(ddl).not.toContain('sms_autofill');
+  });
+
+  it('v36 gives accounts and transactions a neutral reward point value column', () => {
+    const statements = getCreateStatements();
+    const accountsDdl = statements.find((s) =>
+      s.includes('CREATE TABLE IF NOT EXISTS accounts'),
+    );
+    const txnDdl = statements.find((s) =>
+      s.includes('CREATE TABLE IF NOT EXISTS transactions'),
+    );
+    expect(accountsDdl).toContain(
+      'reward_point_value_paise INTEGER NOT NULL DEFAULT 100',
+    );
+    expect(txnDdl).toContain(
+      'reward_point_value_paise INTEGER NOT NULL DEFAULT 100',
+    );
   });
 
   it('DDL creates every Phase A table including schema_migrations', () => {

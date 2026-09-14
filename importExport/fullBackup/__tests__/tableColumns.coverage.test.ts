@@ -97,7 +97,8 @@ describe('full backup covers every product table', () => {
     for (const table of BACKUP_TABLE_KEYS) {
       const body = extractTableBody(ddl, table);
       expect(body).not.toBeNull();
-      expect(columnsFromTableBody(body!).sort()).toEqual(
+      const ddlColumns = columnsFromTableBody(body!);
+      expect(ddlColumns.sort()).toEqual(
         [...TABLE_COLUMNS[table as BackupTableKey]].sort(),
       );
     }

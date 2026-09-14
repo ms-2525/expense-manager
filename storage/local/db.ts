@@ -324,6 +324,11 @@ async function runMigrations(db: AppDatabase): Promise<void> {
     await migratePayeeAliasTables(db);
     version = await advanceSchemaVersion(db, 35);
   }
+
+  if (version < 36) {
+    await migrateRewardPointValueColumns(db);
+    version = await advanceSchemaVersion(db, 36);
+  }
 }
 
 /**
@@ -394,6 +399,22 @@ async function migrateDropSmsAutofillTables(db: AppDatabase): Promise<void> {
 async function migratePayeeAliasTables(db: AppDatabase): Promise<void> {
   for (const sql of getPayeeAliasCreateStatements()) {
     await db.execAsync(sql);
+  }
+}
+
+/**
+ * v36: reward point value per account + transaction snapshot column
+ * (discardable `features/rewardConversion`). Idempotent ADD COLUMN with
+ * DEFAULT 100 — identity for every existing row. No backfill, no wipe.
+ */
+async function migrateRewardPointValueColumns(db: AppDatabase): Promise<void> {
+  for (const table of ['accounts', 'transactions'] as const) {
+    const cols = await tableColumnsLocal(db, table);
+    if (!cols.includes('reward_point_value_paise')) {
+      await db.execAsync(
+        `ALTER TABLE ${table} ADD COLUMN reward_point_value_paise INTEGER NOT NULL DEFAULT 100`,
+      );
+    }
   }
 }
 

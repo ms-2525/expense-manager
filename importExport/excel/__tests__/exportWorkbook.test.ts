@@ -292,6 +292,7 @@ describe('buildExportWorkbook', () => {
             billingCycleDay: 15,
             paymentGracePeriodDays: 20,
             isArchived: false,
+            rewardPointValuePaise: 25,
             notes: 'IFSC in locker',
             attachments: 'passbook.jpg',
           },
@@ -310,11 +311,13 @@ describe('buildExportWorkbook', () => {
     expect(accounts.getRow(2).getCell(2).value).toBe('Credit card');
     expect(accounts.getRow(2).getCell(5).value).toBe('2025-03-31');
     expect(accounts.getRow(2).getCell(10).value).toBe('No');
-    expect(accounts.getRow(1).getCell(11).value).toBe('Notes');
-    expect(accounts.getRow(1).getCell(12).value).toBe('Attachments');
-    expect(accounts.getRow(2).getCell(11).value).toBe('IFSC in locker');
-    expect(accounts.getRow(2).getCell(12).value).toBe('passbook.jpg');
-    expect(ACCOUNTS_HEADERS).toHaveLength(12);
+    expect(accounts.getRow(1).getCell(11).value).toBe('Reward Point Value');
+    expect(accounts.getRow(1).getCell(12).value).toBe('Notes');
+    expect(accounts.getRow(1).getCell(13).value).toBe('Attachments');
+    expect(accounts.getRow(2).getCell(11).value).toBe('0.25');
+    expect(accounts.getRow(2).getCell(12).value).toBe('IFSC in locker');
+    expect(accounts.getRow(2).getCell(13).value).toBe('passbook.jpg');
+    expect(ACCOUNTS_HEADERS).toHaveLength(13);
 
     expect(wb.getWorksheet('Categories')).toBeDefined();
     expect(wb.getWorksheet(MASTER_SHEET_BILL_TRACKERS)).toBeDefined();

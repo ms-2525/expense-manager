@@ -49,6 +49,7 @@ function stubLedger(accountId: string): AccountLedger {
       colorHex: null,
       icon: null,
       sortOrder: 0,
+      rewardPointValuePaise: 100,
       isArchived: false,
       createdAt: '',
       updatedAt: '',

@@ -60,13 +60,16 @@ export const DATABASE_NAME = 'expense_manager.db';
  * v34: drop retired SMS autofill tables (observations discarded;
  *     features/smsMappings is the only SMS labeller)
  * v35: payee_aliases (features/smsPayeeAliases — discardable)
+ * v36: reward_point_value_paise on accounts + transactions
+ *     (features/rewardConversion — discardable; DEFAULT 100 = ₹1.00
+ *     neutral, so every existing row reads as today).
  *
  * Keep this history. CREATE is the full current schema for new installs;
  * runMigrations in db.ts upgrades existing device files and stamps
  * schema_migrations after **each** step (not only at SCHEMA_VERSION).
  * Do not squash data-rewriting versions because the app is not in a store.
  */
-export const SCHEMA_VERSION = 35;
+export const SCHEMA_VERSION = 36;
 
 export const PHASE_A_TABLES = [
   'user_profile',
@@ -215,6 +218,8 @@ export function getCreateStatements(): string[] {
       color_hex TEXT,
       icon TEXT,
       sort_order INTEGER,
+      /** 1 pt = ₹X in paise; 100 = ₹1.00 neutral (features/rewardConversion). */
+      reward_point_value_paise INTEGER NOT NULL DEFAULT 100,
       is_archived INTEGER NOT NULL DEFAULT 0 CHECK (is_archived IN (0, 1)),
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
@@ -435,6 +440,8 @@ export function getCreateStatements(): string[] {
       /** 0 = no rate (blank). 1 = percent was set, including 0%. */
       cashback_rate_set INTEGER NOT NULL DEFAULT 0
         CHECK (cashback_rate_set IN (0, 1)),
+      /** Snapshot of the card value at create; 100 = neutral. */
+      reward_point_value_paise INTEGER NOT NULL DEFAULT 100,
       linked_transaction_id TEXT REFERENCES transactions(id),
       is_reconciled INTEGER NOT NULL DEFAULT 0 CHECK (is_reconciled IN (0, 1)),
       status TEXT NOT NULL DEFAULT 'manual'

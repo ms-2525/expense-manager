@@ -27,6 +27,10 @@ export const RESTORE_COLUMN_DEFAULTS: Partial<
   },
   accounts: {
     is_archived: 0,
+    reward_point_value_paise: 100,
+  },
+  transactions: {
+    reward_point_value_paise: 100,
   },
 };
 
@@ -79,6 +83,7 @@ export const TABLE_COLUMNS: Record<BackupTableKey, readonly string[]> = {
     'color_hex',
     'icon',
     'sort_order',
+    'reward_point_value_paise',
     'is_archived',
     'created_at',
     'updated_at',
@@ -214,6 +219,7 @@ export const TABLE_COLUMNS: Record<BackupTableKey, readonly string[]> = {
     'remarks',
     'cashback_percent_bp',
     'cashback_rate_set',
+    'reward_point_value_paise',
     'linked_transaction_id',
     'is_reconciled',
     'status',
