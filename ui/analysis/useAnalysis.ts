@@ -41,6 +41,7 @@ import {
 } from '@/domain/analysis';
 import { partitionAccountsByArchived, type OrderedAccountType } from '@/domain/accounts';
 import { DEFAULT_AMOUNT_DISPLAY_FORMAT, type AmountDisplayFormat } from '@/domain/money';
+import { REWARD_CONVERSION_ENABLED } from '@/features/rewardConversion';
 import {
   DEFAULT_DATE_DISPLAY_FORMAT,
   DEFAULT_FY_START_MONTH,
@@ -906,6 +907,7 @@ export function useAnalysis(options?: UseAnalysisOptions) {
     return buildCashbackReport(
       cashbackReportSourceLines(scopedLines, state.flow),
       data.window,
+      { rewardConversionSort: REWARD_CONVERSION_ENABLED },
     );
   }, [scopedLines, data.window, state.flow]);
 
@@ -920,12 +922,15 @@ export function useAnalysis(options?: UseAnalysisOptions) {
         name: a.name,
         icon: a.icon,
       })),
-      fromStatement
-        ? {
-            includeNoRateByCategory: true,
-            pinnedAccountId: state.accountId,
-          }
-        : undefined,
+      {
+        rewardConversionSort: REWARD_CONVERSION_ENABLED,
+        ...(fromStatement
+          ? {
+              includeNoRateByCategory: true,
+              pinnedAccountId: state.accountId,
+            }
+          : {}),
+      },
     );
   }, [
     scopedLines,

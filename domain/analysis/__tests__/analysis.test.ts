@@ -15,6 +15,7 @@ import {
   buildCashbackReport,
   cashbackReportSourceLines,
   filterCashbackReport,
+  rollupCashbackByNominalRate,
   buildTopSpends,
   buildTopTransactions,
   buildTransferList,
@@ -1450,10 +1451,10 @@ describe('buildCashbackReport', () => {
     expect(report.totalCashbackMinor).toBe(5100);
     expect(report.txnCount).toBe(4);
     expect(report.byRate).toEqual([
-      { percentBp: 500, cashbackMinor: 5000, txnCount: 1 },
-      { percentBp: 100, cashbackMinor: 100, txnCount: 1 },
-      { percentBp: 0, cashbackMinor: 0, txnCount: 1 },
-      { percentBp: null, cashbackMinor: 0, txnCount: 1 },
+      { percentBp: 500, rewardPointValuePaise: 100, cashbackMinor: 5000, txnCount: 1 },
+      { percentBp: 100, rewardPointValuePaise: 100, cashbackMinor: 100, txnCount: 1 },
+      { percentBp: 0, rewardPointValuePaise: 100, cashbackMinor: 0, txnCount: 1 },
+      { percentBp: null, rewardPointValuePaise: 100, cashbackMinor: 0, txnCount: 1 },
     ]);
   });
 
@@ -1491,11 +1492,13 @@ describe('buildCashbackReport', () => {
     expect(report.byRate).toHaveLength(2);
     expect(report.byRate[0]).toEqual({
       percentBp: 500,
+      rewardPointValuePaise: 100,
       cashbackMinor: 1500,
       txnCount: 2,
     });
     expect(report.byRate[1]).toEqual({
       percentBp: 100,
+      rewardPointValuePaise: 100,
       cashbackMinor: 500,
       txnCount: 1,
     });
@@ -1526,7 +1529,12 @@ describe('buildCashbackReport', () => {
     expect(report.txnCount).toBe(1);
     expect(report.totalCashbackMinor).toBe(500);
     expect(report.byRate).toEqual([
-      { percentBp: 500, cashbackMinor: 500, txnCount: 1 },
+      {
+        percentBp: 500,
+        rewardPointValuePaise: 100,
+        cashbackMinor: 500,
+        txnCount: 1,
+      },
     ]);
   });
 
@@ -1553,7 +1561,12 @@ describe('buildCashbackReport', () => {
     expect(report.txnCount).toBe(2);
     expect(report.totalCashbackMinor).toBe(300);
     expect(report.byRate).toEqual([
-      { percentBp: 500, cashbackMinor: 300, txnCount: 2 },
+      {
+        percentBp: 500,
+        rewardPointValuePaise: 100,
+        cashbackMinor: 300,
+        txnCount: 2,
+      },
     ]);
   });
 
@@ -1632,11 +1645,181 @@ describe('buildCashbackReport', () => {
     const onlyNone = filterCashbackReport(report, ['none']);
     expect(onlyNone.rows.map((r) => r.line.transactionId)).toEqual(['none']);
     expect(onlyNone.byRate).toEqual([
-      { percentBp: null, cashbackMinor: 0, txnCount: 1 },
+      {
+        percentBp: null,
+        rewardPointValuePaise: 100,
+        cashbackMinor: 0,
+        txnCount: 1,
+      },
     ]);
     const mix = filterCashbackReport(report, [500, 'none']);
     expect(mix.txnCount).toBe(2);
     expect(mix.totalCashbackMinor).toBe(500);
+  });
+
+  it('two 5% pairs (₹0.50 / ₹0.25) never merge; ₹0.50 leads with the flag-on sort', () => {
+    const window = buildAnalysisWindow('month', 4, 1, 0);
+    const day = window.periods[0]!.startIso;
+    const report = buildCashbackReport(
+      [
+        line({
+          transactionId: 'p25',
+          cashbackPercentBp: 500,
+          rewardPointValuePaise: 25,
+          amountMinor: 10_000, // 5% × 0.25 → 125
+          transactionDate: day,
+        }),
+        line({
+          transactionId: 'p50',
+          cashbackPercentBp: 500,
+          rewardPointValuePaise: 50,
+          amountMinor: 10_000, // 5% × 0.50 → 250
+          transactionDate: day,
+        }),
+      ],
+      window,
+      { rewardConversionSort: true },
+    );
+    expect(report.byRate).toEqual([
+      {
+        percentBp: 500,
+        rewardPointValuePaise: 50,
+        cashbackMinor: 250,
+        txnCount: 1,
+      },
+      {
+        percentBp: 500,
+        rewardPointValuePaise: 25,
+        cashbackMinor: 125,
+        txnCount: 1,
+      },
+    ]);
+  });
+
+  it('flag-on sort is % + effective first even when every value is ₹1.00', () => {
+    const window = buildAnalysisWindow('month', 4, 1, 0);
+    const day = window.periods[0]!.startIso;
+    const lines = [
+      line({
+        transactionId: 'one',
+        cashbackPercentBp: 100,
+        amountMinor: 1_000_000, // 1% → ₹100.00
+        transactionDate: day,
+      }),
+      line({
+        transactionId: 'five',
+        cashbackPercentBp: 500,
+        amountMinor: 10_000, // 5% → ₹5.00
+        transactionDate: day,
+      }),
+    ];
+    const conversionSorted = buildCashbackReport(lines, window, {
+      rewardConversionSort: true,
+    });
+    expect(conversionSorted.byRate.map((r) => r.percentBp)).toEqual([
+      500, 100,
+    ]);
+    // Omitted option = today's |₹|-first order (locked exception only flag-on).
+    const legacySorted = buildCashbackReport(lines, window);
+    expect(legacySorted.byRate.map((r) => r.percentBp)).toEqual([100, 500]);
+  });
+
+  it('flag-on sort keeps 0% below positives and No cashback last', () => {
+    const window = buildAnalysisWindow('month', 4, 1, 0);
+    const day = window.periods[0]!.startIso;
+    const report = buildCashbackReport(
+      [
+        line({
+          transactionId: 'none',
+          cashbackPercentBp: null,
+          amountMinor: 500_000,
+          transactionDate: day,
+        }),
+        line({
+          transactionId: 'zero',
+          cashbackPercentBp: 0,
+          amountMinor: 500_000,
+          transactionDate: day,
+        }),
+        line({
+          transactionId: 'five',
+          cashbackPercentBp: 500,
+          amountMinor: 1_000,
+          transactionDate: day,
+        }),
+      ],
+      window,
+      { rewardConversionSort: true },
+    );
+    expect(report.byRate.map((r) => r.percentBp)).toEqual([500, 0, null]);
+  });
+
+  it('filterCashbackReport: nominal % keeps every conversion, pair keeps exactly it', () => {
+    const window = buildAnalysisWindow('month', 4, 1, 0);
+    const day = window.periods[0]!.startIso;
+    const report = buildCashbackReport(
+      [
+        line({
+          transactionId: 'p50',
+          cashbackPercentBp: 500,
+          rewardPointValuePaise: 50,
+          amountMinor: 10_000,
+          transactionDate: day,
+        }),
+        line({
+          transactionId: 'p25',
+          cashbackPercentBp: 500,
+          rewardPointValuePaise: 25,
+          amountMinor: 10_000,
+          transactionDate: day,
+        }),
+      ],
+      window,
+      { rewardConversionSort: true },
+    );
+    const nominal = filterCashbackReport(report, [500], {
+      rewardConversionSort: true,
+    });
+    expect(nominal.rows.map((r) => r.line.transactionId).sort()).toEqual([
+      'p25',
+      'p50',
+    ]);
+    expect(nominal.byRate).toHaveLength(2);
+    const pair = filterCashbackReport(
+      report,
+      [{ percentBp: 500, rewardPointValuePaise: 25 }],
+      { rewardConversionSort: true },
+    );
+    expect(pair.rows.map((r) => r.line.transactionId)).toEqual(['p25']);
+    expect(pair.totalCashbackMinor).toBe(125);
+  });
+
+  it('rollupCashbackByNominalRate merges conversions into one 5% row', () => {
+    const window = buildAnalysisWindow('month', 4, 1, 0);
+    const day = window.periods[0]!.startIso;
+    const report = buildCashbackReport(
+      [
+        line({
+          transactionId: 'p50',
+          cashbackPercentBp: 500,
+          rewardPointValuePaise: 50,
+          amountMinor: 10_000,
+          transactionDate: day,
+        }),
+        line({
+          transactionId: 'p25',
+          cashbackPercentBp: 500,
+          rewardPointValuePaise: 25,
+          amountMinor: 10_000,
+          transactionDate: day,
+        }),
+      ],
+      window,
+      { rewardConversionSort: true },
+    );
+    expect(rollupCashbackByNominalRate(report.byRate)).toEqual([
+      { percentBp: 500, cashbackMinor: 375, txnCount: 2 },
+    ]);
   });
 });
 

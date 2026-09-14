@@ -217,6 +217,37 @@ describe('analysisLinesForSheetQuery', () => {
     expect(rows.map((l) => l.transactionId)).toEqual(['hit']);
   });
 
+  it('cashback-rate pair tap keeps only that point value', () => {
+    const query: AnalysisTransactionSheetQuery = {
+      kind: 'cashback-rate',
+      title: 'Dining · 5%',
+      subtitle: 'HDFC Millennia · 5%*0.25 · 1 to 31 Aug 2026',
+      accountIds: ['a1'],
+      percentBp: 500,
+      rewardPointValuePaise: 25,
+      categoryId: 'c1',
+      subcategoryId: null,
+      payeeId: null,
+      paymentModeId: null,
+      startIso: '2026-08-01',
+      endIso: '2026-08-31',
+    };
+    const hit = line({
+      transactionId: 'hit',
+      cashbackPercentBp: 500,
+      rewardPointValuePaise: 25,
+      transactionDate: '2026-08-10',
+    });
+    const otherValue = line({
+      transactionId: 'other-value',
+      cashbackPercentBp: 500,
+      rewardPointValuePaise: 50,
+      transactionDate: '2026-08-10',
+    });
+    const rows = analysisLinesForSheetQuery(query, ctx([hit, otherValue]));
+    expect(rows.map((l) => l.transactionId)).toEqual(['hit']);
+  });
+
   it('cashback-rate noRateOnly lists blank % spends only', () => {
     const query: AnalysisTransactionSheetQuery = {
       kind: 'cashback-rate',

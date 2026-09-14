@@ -26,10 +26,13 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import {
   analysisWindowNewestPeriodSpan,
   formatCashbackReportRateLabel,
+  nominalCashbackReportRateKey,
+  rollupCashbackByNominalRate,
   type AnalysisFlow,
   type AnalysisGrain,
-  type CashbackReportRateKey,
+  type CashbackReportRateSelection,
 } from '@/domain/analysis';
+import { cashbackWellLabel } from '@/features/rewardConversion';
 import { AnalysisCategoriesReport } from '@/ui/analysis/AnalysisCategoriesReport';
 import { AnalysisReportBody } from '@/ui/analysis/AnalysisReportBody';
 import { AnalysisScopeChrome } from '@/ui/analysis/AnalysisScopeChrome';
@@ -85,6 +88,19 @@ function AnalysisNativeStackShell({ children }: { children: ReactNode }) {
       <Screen edges={['left', 'right', 'bottom']}>{children}</Screen>
     </GestureHandlerRootView>
   );
+}
+
+/** Chip copy for a single selection; a pair reads like the pill (`5%*0.25`). */
+function cashbackSelectionChipLabel(
+  selection: CashbackReportRateSelection,
+): string {
+  if (selection !== 'none' && typeof selection === 'object') {
+    return cashbackWellLabel(
+      selection.percentBp,
+      selection.rewardPointValuePaise,
+    );
+  }
+  return formatCashbackReportRateLabel(selection);
 }
 
 export function AnalysisStackScreen({
@@ -158,9 +174,18 @@ export function AnalysisStackScreen({
   const [cashbackDimension, setCashbackDimension] =
     useState<CashbackRatesDimension>('categories');
   const [cashbackRateFilter, setCashbackRateFilter] = useState<
-    CashbackReportRateKey[]
+    CashbackReportRateSelection[]
   >([]);
   const [cashbackRateSheetOpen, setCashbackRateSheetOpen] = useState(false);
+  /** Filter sheet is nominal: merge pairs back to one row / chip per %. */
+  const cashbackNominalRates = useMemo(
+    () => rollupCashbackByNominalRate(analysis.cashbackReport.byRate),
+    [analysis.cashbackReport.byRate],
+  );
+  const cashbackNominalSelection = useMemo(
+    () => cashbackRateFilter.map(nominalCashbackReportRateKey),
+    [cashbackRateFilter],
+  );
   const restoreLandscapeRef = useRef(false);
   const reportScrollRef = useRef<ScrollView>(null);
   const txnListScroll = useRestoreTxnListScroll();
@@ -335,7 +360,7 @@ export function AnalysisStackScreen({
     cashbackRateFilter.length === 0
       ? 'All cashback'
       : cashbackRateFilter.length === 1
-        ? formatCashbackReportRateLabel(cashbackRateFilter[0]!)
+        ? cashbackSelectionChipLabel(cashbackRateFilter[0]!)
         : `${cashbackRateFilter.length} rates`;
   const showScopeChrome = !lockScope || showCashbackDimChips;
   const renderScopeChrome = () => (
@@ -468,8 +493,8 @@ export function AnalysisStackScreen({
       {reportId === 'cashback' ? (
         <CashbackRateFilterSheet
           visible={cashbackRateSheetOpen}
-          rates={analysis.cashbackReport.byRate}
-          selected={cashbackRateFilter}
+          rates={cashbackNominalRates}
+          selected={cashbackNominalSelection}
           currencySymbol={data.currencySymbol}
           amountDisplayFormat={data.amountDisplayFormat}
           onApply={(next) => {

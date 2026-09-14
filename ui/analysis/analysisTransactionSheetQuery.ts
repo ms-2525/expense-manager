@@ -55,6 +55,8 @@ export type CashbackRateSheetQuery = SheetChrome & {
   kind: 'cashback-rate';
   accountIds: readonly string[];
   percentBp: number | null;
+  /** Exact pair tap — with `percentBp`, match this point value too. */
+  rewardPointValuePaise?: number;
   noRateOnly?: boolean;
   categoryId: string | null;
   subcategoryId: string | null;
@@ -183,6 +185,7 @@ export function analysisLinesForSheetQuery(
       filterAnalysisLinesForCashbackRate(ctx.scopedLines, {
         accountIds: query.accountIds,
         percentBp: query.percentBp,
+        rewardPointValuePaise: query.rewardPointValuePaise,
         noRateOnly: query.noRateOnly,
         categoryId: query.categoryId,
         subcategoryId: query.subcategoryId,

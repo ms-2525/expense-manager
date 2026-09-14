@@ -9,6 +9,12 @@ export { REWARD_CONVERSION_ENABLED } from './config';
 export { resolveRewardPointValuePaise } from './domain/resolveValue';
 export { cashbackPillLabel, cashbackWellLabel } from './domain/format';
 export {
+  cashbackByRateSubtitle,
+  cashbackRatesCellSublabel,
+  sameCashbackRatePair,
+  type RewardConversionReportPair,
+} from './domain/reportKeys';
+export {
   primaryAccountIdForRewardStamp,
   type RewardStampSource,
 } from './domain/primaryAccount';

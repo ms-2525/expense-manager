@@ -7,7 +7,7 @@ import type { ReactNode } from 'react';
 import type {
   AnalysisLine,
   CalendarSummaryKey,
-  CashbackReportRateKey,
+  CashbackReportRateSelection,
 } from '@/domain/analysis';
 import { analysisWindowInclusiveSpan } from '@/domain/analysis/periods';
 import type { Account } from '@/storage/local';
@@ -55,8 +55,8 @@ type Props = {
   onCalendarLandscapeChange?: (active: boolean) => void;
   calendarLandscapePanel?: ReactNode;
   onCalendarLandscapePanelDismiss?: () => void;
-  cashbackRateFilter?: readonly CashbackReportRateKey[];
-  onCashbackRateFilterChange?: (next: CashbackReportRateKey[]) => void;
+  cashbackRateFilter?: readonly CashbackReportRateSelection[];
+  onCashbackRateFilterChange?: (next: CashbackReportRateSelection[]) => void;
   /** Card statement doorway — category/sub “No Cashback Rate” rows. */
   showNoRateByCategory?: boolean;
 };

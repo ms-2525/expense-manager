@@ -17,6 +17,11 @@ One reward point value per account (`1 pt = ₹X`, default ₹1.00), managed on
 - Display: ledger pill `5%*0.25 CB` (plain `5% CB` at ₹1.00, bare `0% CB`);
   Cashback % well `5%*0.25` + signed ₹ as `valueAccent` — New / copy / SMS /
   recurring use the live account value, Edit / detail use the stored snapshot.
+- Reports: By-rate / matrix entries keyed by `{ % , point value }` with stacked
+  labels (`1 pt = ₹0.25 · effective 1.25%` / `₹0.25 → 1.25%`) and pair
+  tap-through; flag on sorts `%` → effective → count (locked exception). The
+  Analysis **Cashback %** filter sheet stays nominal (one `5%` chip) via a
+  separate rollup.
 - `updateAccountRewardPointValue` calls
   `invalidatePaintsForAccounts(userId, [accountId], 'accounts')` — existing
   paint caches only, never a second cache.
@@ -31,7 +36,7 @@ One reward point value per account (`1 pt = ₹X`, default ₹1.00), managed on
 
 ## Integration points (remove these to discard)
 
-Status: **[01]**, **[02]**, **[03]**, **[04]** live; others are future tickets.
+Status: **[01]**, **[02]**, **[03]**, **[04]**, **[05]** live; others are future tickets.
 
 1. **[01]** `storage/local/schema.ts` — `SCHEMA_VERSION` 36 history; `reward_point_value_paise` on accounts + transactions CREATE
 2. **[01]** `storage/local/db.ts` — `migrateRewardPointValueColumns` v36 (`ALTER` if missing) + `advanceSchemaVersion(db, 36)`
@@ -45,7 +50,7 @@ Status: **[01]**, **[02]**, **[03]**, **[04]** live; others are future tickets.
 10. **[03]** `ui/cards/accountLedgerLineToAnalysisLine.ts` + `ui/analysis/analysisLineToLedgerCard.ts` + ledger/global row types — carry resolved `rewardPointValuePaise`; **[04]** spends it on pills/form/detail
 11. **[03]** `domain/creditCardStatus/buildCreditCardStatus.ts` + `domain/analysis/aggregation.ts` take the resolved number; `features/cashbackCap/host/lines.ts` + `importExport/excel/exportWorkbook.ts` resolve before the signed cashback helper
 12. **[03]** `domain/money/cashback.ts` — `NEUTRAL_REWARD_POINT_VALUE_PAISE` + `convertedCashbackAmountMinor`; optional `rewardPointValuePaise` default 100 on signed/form/ledger helpers; 2-arg helpers stay identity
-13. `ui/analysis/AnalysisCashbackReport.tsx` + `AnalysisStackScreen.tsx` + `AnalysisCashbackRatesReport.tsx` + `cashbackRatesCell.ts` + `analysisTransactionSheetQuery.ts` — pair rows + sort option (05)
+13. **[05]** `ui/analysis/useAnalysis.ts` (builder `rewardConversionSort` option) + `AnalysisCashbackReport.tsx` (pair row tap + stacked subtitle) + `AnalysisStackScreen.tsx` (nominal `%` chip / filter sheet) + `AnalysisCashbackRatesReport.tsx` (matrix sublabel + pair press) + `CashbackRateFilterSheet.tsx` (nominal rollup type) + `useAnalysisTransactionSheet.ts` (pair subtitle) + `cashbackRatesCell.ts` + `analysisTransactionSheetQuery.ts` — pair rows + sort option + stacked labels; `domain/analysis` stays feature-import-free
 14. **[02]** `importExport/fullBackup/tableColumns.ts` — columns + `RESTORE_COLUMN_DEFAULTS` 100
 15. **[02]** `importExport/excel/masterHeaders.ts` + `exportMasters.ts` + `loadExportData.ts` — Accounts `Reward Point Value` (export-only)
 16. **[03]** `importExport/excel/exportWorkbook.ts` — calculated cashback amount uses converted helper (`resolveRewardPointValuePaise`)

@@ -8,7 +8,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import {
   formatCashbackReportRateLabel,
-  type CashbackByRateRow,
+  type CashbackNominalRateRow,
   type CashbackReportRateKey,
   cashbackReportRateKey,
 } from '@/domain/analysis';
@@ -21,7 +21,7 @@ import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
 
 type Props = {
   visible: boolean;
-  rates: readonly CashbackByRateRow[];
+  rates: readonly CashbackNominalRateRow[];
   selected: readonly CashbackReportRateKey[];
   currencySymbol: string;
   amountDisplayFormat: AmountDisplayFormat;

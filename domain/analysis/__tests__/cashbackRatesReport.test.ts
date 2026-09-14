@@ -122,7 +122,9 @@ describe('buildCashbackRatesReport', () => {
     );
     expect(report.categoryRows).toHaveLength(1);
     const hdfc = report.categoryRows[0]!.cells.find((c) => c.accountId === 'hdfc');
-    expect(hdfc?.rates).toEqual([{ percentBp: 500, txnCount: 1 }]);
+    expect(hdfc?.rates).toEqual([
+      { percentBp: 500, rewardPointValuePaise: 100, txnCount: 1 },
+    ]);
   });
 
   it('treats explicit 0% as a rate (count 1, not omitted)', () => {
@@ -140,7 +142,9 @@ describe('buildCashbackRatesReport', () => {
       ACCOUNTS,
     );
     const hdfc = report.categoryRows[0]!.cells.find((c) => c.accountId === 'hdfc');
-    expect(hdfc?.rates).toEqual([{ percentBp: 0, txnCount: 1 }]);
+    expect(hdfc?.rates).toEqual([
+      { percentBp: 0, rewardPointValuePaise: 100, txnCount: 1 },
+    ]);
   });
 
   it('merges the same % across subcategories on the parent, and keeps distinct % as extra cell lines', () => {
@@ -176,15 +180,87 @@ describe('buildCashbackRatesReport', () => {
     const dining = report.categoryRows.find((r) => r.categoryId === 'dining');
     expect(dining).toBeDefined();
     expect(dining!.cells[0]!.rates).toEqual([
-      { percentBp: 500, txnCount: 2 },
-      { percentBp: 100, txnCount: 1 },
+      { percentBp: 500, rewardPointValuePaise: 100, txnCount: 2 },
+      { percentBp: 100, rewardPointValuePaise: 100, txnCount: 1 },
     ]);
     const subNames = dining!.subRows.map((s) => s.subcategoryName);
     expect(subNames).toEqual(['Swiggy', 'Zomato', 'No subcategory']);
     const none = dining!.subRows.find(
       (s) => s.subcategoryId === ANALYSIS_NONE_SUBCATEGORY_ID,
     );
-    expect(none!.cells[0]!.rates).toEqual([{ percentBp: 100, txnCount: 1 }]);
+    expect(none!.cells[0]!.rates).toEqual([
+      { percentBp: 100, rewardPointValuePaise: 100, txnCount: 1 },
+    ]);
+  });
+
+  it('keeps two conversions of one % as separate pair entries; highest effective first', () => {
+    const window = buildAnalysisWindow('month', 4, 1, 0);
+    const day = window.periods[0]!.startIso;
+    const report = buildCashbackRatesReport(
+      [
+        line({
+          transactionId: 'p25',
+          cashbackPercentBp: 500,
+          rewardPointValuePaise: 25,
+          transactionDate: day,
+        }),
+        line({
+          transactionId: 'p50',
+          cashbackPercentBp: 500,
+          rewardPointValuePaise: 50,
+          transactionDate: day,
+        }),
+      ],
+      window,
+      ACCOUNTS,
+      { rewardConversionSort: true },
+    );
+    const hdfc = report.categoryRows[0]!.cells.find(
+      (c) => c.accountId === 'hdfc',
+    );
+    expect(hdfc?.rates).toEqual([
+      { percentBp: 500, rewardPointValuePaise: 50, txnCount: 1 },
+      { percentBp: 500, rewardPointValuePaise: 25, txnCount: 1 },
+    ]);
+  });
+
+  it('flag-off matrix sort is % then count; flag-on puts higher effective first', () => {
+    const window = buildAnalysisWindow('month', 4, 1, 0);
+    const day = window.periods[0]!.startIso;
+    const lines = [
+      line({
+        transactionId: 'p25a',
+        cashbackPercentBp: 500,
+        rewardPointValuePaise: 25,
+        transactionDate: day,
+      }),
+      line({
+        transactionId: 'p25b',
+        cashbackPercentBp: 500,
+        rewardPointValuePaise: 25,
+        transactionDate: day,
+      }),
+      line({
+        transactionId: 'p50',
+        cashbackPercentBp: 500,
+        rewardPointValuePaise: 50,
+        transactionDate: day,
+      }),
+    ];
+    const ratesOf = (opts?: { rewardConversionSort?: boolean }) =>
+      buildCashbackRatesReport(lines, window, ACCOUNTS, opts)
+        .categoryRows[0]!.cells.find((c) => c.accountId === 'hdfc')!.rates;
+
+    // Same %: omitted option is count desc (₹0.25 has 2 txns).
+    expect(ratesOf()).toEqual([
+      { percentBp: 500, rewardPointValuePaise: 25, txnCount: 2 },
+      { percentBp: 500, rewardPointValuePaise: 50, txnCount: 1 },
+    ]);
+    // Flag on: effective desc (₹0.50 = 2.50%) even with fewer txns.
+    expect(ratesOf({ rewardConversionSort: true })).toEqual([
+      { percentBp: 500, rewardPointValuePaise: 50, txnCount: 1 },
+      { percentBp: 500, rewardPointValuePaise: 25, txnCount: 2 },
+    ]);
   });
 
   it('merges the same % across payment modes on the parent payee, and keeps distinct % as extra cell lines', () => {
@@ -220,15 +296,17 @@ describe('buildCashbackRatesReport', () => {
     const payee = report.payeeRows.find((r) => r.payeeId === 'pay-swiggy');
     expect(payee).toBeDefined();
     expect(payee!.cells[0]!.rates).toEqual([
-      { percentBp: 500, txnCount: 2 },
-      { percentBp: 100, txnCount: 1 },
+      { percentBp: 500, rewardPointValuePaise: 100, txnCount: 2 },
+      { percentBp: 100, rewardPointValuePaise: 100, txnCount: 1 },
     ]);
     const modeNames = payee!.modeRows.map((m) => m.paymentModeName);
     expect(modeNames).toEqual(['Card', 'UPI', 'No payment mode']);
     const none = payee!.modeRows.find(
       (m) => m.paymentModeId === ANALYSIS_NONE_PAYMENT_MODE_ID,
     );
-    expect(none!.cells[0]!.rates).toEqual([{ percentBp: 100, txnCount: 1 }]);
+    expect(none!.cells[0]!.rates).toEqual([
+      { percentBp: 100, rewardPointValuePaise: 100, txnCount: 1 },
+    ]);
   });
 
   it('buckets missing payee as No payee and does not invent an ICICI column', () => {
@@ -449,6 +527,38 @@ describe('filterAnalysisLinesForCashbackRate', () => {
     expect(hit.map((l) => l.transactionId)).toEqual(['hit']);
   });
 
+  it('pair tap matches % + point value; a nominal tap keeps every conversion', () => {
+    const window = buildAnalysisWindow('month', 4, 1, 0);
+    const day = window.periods[0]!.startIso;
+    const lines = [
+      line({
+        transactionId: 'p25',
+        cashbackPercentBp: 500,
+        rewardPointValuePaise: 25,
+        transactionDate: day,
+      }),
+      line({
+        transactionId: 'p50',
+        cashbackPercentBp: 500,
+        rewardPointValuePaise: 50,
+        transactionDate: day,
+      }),
+    ];
+    const base = {
+      accountIds: ['hdfc'],
+      percentBp: 500,
+      startIso: window.periods[window.periods.length - 1]!.startIso,
+      endIso: window.periods[0]!.endIso,
+    };
+    const pair = filterAnalysisLinesForCashbackRate(lines, {
+      ...base,
+      rewardPointValuePaise: 25,
+    });
+    expect(pair.map((l) => l.transactionId)).toEqual(['p25']);
+    const nominal = filterAnalysisLinesForCashbackRate(lines, base);
+    expect(nominal.map((l) => l.transactionId).sort()).toEqual(['p25', 'p50']);
+  });
+
   it('filters payee taps including No payee and payment mode', () => {
     const window = buildAnalysisWindow('month', 4, 1, 0);
     const day = window.periods[0]!.startIso;
@@ -624,7 +734,9 @@ describe('buildCashbackRatesReport — card statement no rate', () => {
       .noRateTxnCount).toBe(1);
     const travel = report.categoryRows.find((r) => r.categoryId === 'travel');
     expect(travel!.cells[0]!.noRateTxnCount).toBe(1);
-    expect(travel!.cells[0]!.rates).toEqual([{ percentBp: 0, txnCount: 1 }]);
+    expect(travel!.cells[0]!.rates).toEqual([
+      { percentBp: 0, rewardPointValuePaise: 100, txnCount: 1 },
+    ]);
   });
 
   it('omits no-rate counts when not from card statement', () => {

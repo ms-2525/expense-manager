@@ -13,7 +13,7 @@ import {
   type HubSubCategoryRow,
   CASHBACK_RATES_NO_RATE_LABEL,
 } from '@/domain/analysis';
-import { formatPercentLabel } from '@/domain/money';
+import { cashbackWellLabel } from '@/features/rewardConversion';
 import { pad2 } from '@/domain/dates';
 import type { AnalysisMatrixCellPress } from '@/ui/analysis/analysisMatrixCell';
 import type { CashbackRatesCellPress } from '@/ui/analysis/cashbackRatesCell';
@@ -228,13 +228,14 @@ export function useAnalysisTransactionSheet(
         ? ` · ${CASHBACK_RATES_NO_RATE_LABEL}`
         : cell.percentBp == null
           ? ''
-          : ` · ${formatPercentLabel(cell.percentBp)}`;
+          : ` · ${cashbackWellLabel(cell.percentBp, cell.rewardPointValuePaise)}`;
       openQuery({
         kind: 'cashback-rate',
         title: rowTitle,
         subtitle: `${cell.accountName}${pctBit} · ${analysis.windowRangeLabel}`,
         accountIds: cell.accountIds,
         percentBp: cell.noRateOnly ? null : cell.percentBp,
+        rewardPointValuePaise: cell.rewardPointValuePaise,
         noRateOnly: cell.noRateOnly,
         categoryId: cell.categoryId,
         subcategoryId: cell.subcategoryId,

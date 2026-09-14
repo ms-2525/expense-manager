@@ -125,6 +125,50 @@ describe('reward conversion host hooks', () => {
     expect(aggregation).not.toContain('features/rewardConversion');
     expect(aggregation).toContain('line.rewardPointValuePaise,');
     expect(aggregation).not.toContain('line.rewardPointValuePaise ?? 100');
+
+    expect(read('domain/analysis/cashbackRatesReport.ts')).not.toContain(
+      'features/rewardConversion',
+    );
+  });
+
+  it('report hosts read the flag, pass builder options, and stack pair labels', () => {
+    const useAnalysis = read('ui/analysis/useAnalysis.ts');
+    expect(useAnalysis).toContain("from '@/features/rewardConversion'");
+    expect(useAnalysis).toContain(
+      'rewardConversionSort: REWARD_CONVERSION_ENABLED',
+    );
+
+    const cashback = read('ui/analysis/AnalysisCashbackReport.tsx');
+    expect(cashback).toContain('REWARD_CONVERSION_ENABLED');
+    expect(cashback).toContain('cashbackByRateSubtitle(');
+    expect(cashback).toContain('sameCashbackRatePair(');
+    expect(cashback).toContain('cashbackReportRatePairKey(');
+
+    const rates = read('ui/analysis/AnalysisCashbackRatesReport.tsx');
+    expect(rates).toContain('cashbackRatesCellSublabel(');
+    expect(rates).toContain(
+      'rewardPointValuePaise: rate.rewardPointValuePaise',
+    );
+
+    const stack = read('ui/analysis/AnalysisStackScreen.tsx');
+    expect(stack).toContain('rollupCashbackByNominalRate(');
+    expect(stack).toContain('cashbackWellLabel(');
+
+    expect(read('ui/analysis/cashbackRatesCell.ts')).toContain(
+      'rewardPointValuePaise',
+    );
+    expect(read('ui/analysis/analysisTransactionSheetQuery.ts')).toContain(
+      'rewardPointValuePaise',
+    );
+    expect(read('ui/analysis/useAnalysisTransactionSheet.ts')).toContain(
+      'cashbackWellLabel(',
+    );
+    expect(read('ui/analysis/CashbackRateFilterSheet.tsx')).toContain(
+      'CashbackNominalRateRow',
+    );
+
+    const readme = read('features/rewardConversion/README.md');
+    expect(readme).toContain('**[05]**');
   });
 
   it('write hosts stamp through the feature helper (create / bulk / Excel)', () => {

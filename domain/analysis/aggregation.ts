@@ -621,7 +621,25 @@ export function buildTopSpends(
 
 // ── Cashback report ──────────────────────────────────────────────────────
 
+/** Nominal `%` key — the Cashback % filter sheet stays one chip per rate. */
 export type CashbackReportRateKey = number | 'none';
+
+/** Exact cashback % + reward point value pair (flag-on By-rate row / cell). */
+export type CashbackReportRatePair = {
+  percentBp: number;
+  rewardPointValuePaise: number;
+};
+
+/** By-rate panel key: exact pair, or the no-rate bucket. */
+export type CashbackReportRatePairKey = CashbackReportRatePair | 'none';
+
+/**
+ * Selection accepted by the report — a nominal `%` (filter sheet) or an exact
+ * pair (row / cell tap). A nominal `%` matches every conversion of that rate.
+ */
+export type CashbackReportRateSelection =
+  | CashbackReportRateKey
+  | CashbackReportRatePair;
 
 export type CashbackReportRow = {
   line: AnalysisLine;
@@ -632,14 +650,33 @@ export type CashbackReportRow = {
 };
 
 /**
- * Cashback earn rolled up by rate only.
- * Same % on multiple accounts (account-wise masters) → one row.
+ * Cashback earn rolled up by cashback % + point-value pair.
+ * Same % + same value on multiple accounts (account-wise masters) → one row.
  * `percentBp: null` is the no-rate bucket (not 0%).
  */
 export type CashbackByRateRow = {
   percentBp: number | null;
+  /** Resolved paise per point (100 = ₹1.00) — the other half of the pair. */
+  rewardPointValuePaise: number;
   cashbackMinor: number;
   txnCount: number;
+};
+
+/** Nominal `%`-only rollup for `CashbackRateFilterSheet` (pairs merged). */
+export type CashbackNominalRateRow = {
+  percentBp: number | null;
+  cashbackMinor: number;
+  txnCount: number;
+};
+
+export type BuildCashbackReportOptions = {
+  /**
+   * Flag on: nominal % desc → effective desc → txn-count desc; `0%` below
+   * every positive rate and `No cashback` last (locked sort exception).
+   * Omit / false: today's `|₹|`-first `compareCashbackRateRows`.
+   * The UI host reads the feature flag; domain never imports the feature.
+   */
+  rewardConversionSort?: boolean;
 };
 
 export type CashbackReport = {
@@ -648,8 +685,9 @@ export type CashbackReport = {
   /** Count of non-transfer txns in the window (including no rate). */
   txnCount: number;
   /**
-   * Totals by cashback % (key = percentBp only — not account).
-   * Largest |earn| first; 0% then no-rate last when earn is 0.
+   * Totals by cashback % + point-value pair (not account).
+   * Flag on (`rewardConversionSort`): % desc → effective desc → count;
+   * `0%` then no-rate last. Omit / false: largest |earn| first, then % desc.
    */
   byRate: CashbackByRateRow[];
   /** Newest date first (full set — UI pages with Load next). */
@@ -662,6 +700,22 @@ export function cashbackReportRateKey(
   return percentBp == null ? 'none' : percentBp;
 }
 
+/** Build the By-rate / matrix key for an exact % + point-value pair. */
+export function cashbackReportRatePairKey(
+  percentBp: number | null,
+  rewardPointValuePaise: number,
+): CashbackReportRatePairKey {
+  return percentBp == null ? 'none' : { percentBp, rewardPointValuePaise };
+}
+
+/** Nominal % of any selection — the filter sheet always works on these. */
+export function nominalCashbackReportRateKey(
+  selection: CashbackReportRateSelection,
+): CashbackReportRateKey {
+  if (typeof selection === 'object') return selection.percentBp;
+  return selection;
+}
+
 export function formatCashbackReportRateLabel(
   key: CashbackReportRateKey,
 ): string {
@@ -672,9 +726,24 @@ function cashbackRateMapKey(percentBp: number | null): string {
   return percentBp == null ? 'none' : String(percentBp);
 }
 
+function cashbackPairMapKey(percentBp: number | null, value: number): string {
+  return percentBp == null ? 'none' : `${percentBp}|${value}`;
+}
+
+/** Effective rate (display / sort only): round(% × point value / 100). */
+export function cashbackEffectiveBp(percentBp: number, value: number): number {
+  return Math.round((percentBp * value) / 100);
+}
+
+type CashbackRateSortable = {
+  percentBp: number | null;
+  cashbackMinor: number;
+};
+
+/** Today's pre-feature order: largest |₹| first, then % desc, no-rate last. */
 function compareCashbackRateRows(
-  a: CashbackByRateRow,
-  b: CashbackByRateRow,
+  a: CashbackRateSortable,
+  b: CashbackRateSortable,
 ): number {
   const byMag = Math.abs(b.cashbackMinor) - Math.abs(a.cashbackMinor);
   if (byMag !== 0) return byMag;
@@ -682,12 +751,43 @@ function compareCashbackRateRows(
   return rank(b.percentBp) - rank(a.percentBp);
 }
 
+/**
+ * Flag-on order (locked sort exception): nominal % desc → effective desc →
+ * txn-count desc; `0%` below every positive rate, `No cashback` last.
+ */
+function compareCashbackPairRows(
+  a: CashbackByRateRow,
+  b: CashbackByRateRow,
+): number {
+  const aBp = a.percentBp;
+  const bBp = b.percentBp;
+  if (aBp == null || bBp == null) {
+    if (aBp == null && bBp == null) return b.txnCount - a.txnCount;
+    return aBp == null ? 1 : -1;
+  }
+  if (bBp !== aBp) return bBp - aBp;
+  const aEffective = cashbackEffectiveBp(aBp, a.rewardPointValuePaise);
+  const bEffective = cashbackEffectiveBp(bBp, b.rewardPointValuePaise);
+  if (bEffective !== aEffective) return bEffective - aEffective;
+  return b.txnCount - a.txnCount;
+}
+
+function compareCashbackRateRowsFor(
+  options?: BuildCashbackReportOptions,
+): (a: CashbackByRateRow, b: CashbackByRateRow) => number {
+  return options?.rewardConversionSort === true
+    ? compareCashbackPairRows
+    : compareCashbackRateRows;
+}
+
 function rollupCashbackByRate(
   rows: readonly CashbackReportRow[],
+  options?: BuildCashbackReportOptions,
 ): CashbackByRateRow[] {
   const byRateMap = new Map<string, CashbackByRateRow>();
   for (const r of rows) {
-    const key = cashbackRateMapKey(r.percentBp);
+    const value = r.line.rewardPointValuePaise;
+    const key = cashbackPairMapKey(r.percentBp, value);
     const prev = byRateMap.get(key);
     if (prev) {
       prev.cashbackMinor += r.cashbackMinor;
@@ -695,12 +795,39 @@ function rollupCashbackByRate(
     } else {
       byRateMap.set(key, {
         percentBp: r.percentBp,
+        rewardPointValuePaise: value,
         cashbackMinor: r.cashbackMinor,
         txnCount: 1,
       });
     }
   }
-  return [...byRateMap.values()].sort(compareCashbackRateRows);
+  return [...byRateMap.values()].sort(compareCashbackRateRowsFor(options));
+}
+
+/**
+ * Merge pair rows back to one line per nominal % for `CashbackRateFilterSheet`.
+ * Keeps today's `|₹|`-first order so the sheet matches the pre-feature app and
+ * never grows a second `5%` chip.
+ */
+export function rollupCashbackByNominalRate(
+  rows: readonly CashbackByRateRow[],
+): CashbackNominalRateRow[] {
+  const map = new Map<string, CashbackNominalRateRow>();
+  for (const r of rows) {
+    const key = cashbackRateMapKey(r.percentBp);
+    const prev = map.get(key);
+    if (prev) {
+      prev.cashbackMinor += r.cashbackMinor;
+      prev.txnCount += r.txnCount;
+    } else {
+      map.set(key, {
+        percentBp: r.percentBp,
+        cashbackMinor: r.cashbackMinor,
+        txnCount: r.txnCount,
+      });
+    }
+  }
+  return [...map.values()].sort(compareCashbackRateRows);
 }
 
 /**
@@ -721,12 +848,13 @@ export function cashbackReportSourceLines(
 
 /**
  * Non-transfer transactions in the analysis window, including no-rate and 0%.
- * Uses signed cashback (income flipped). Date-desc list; % rollup by rate only
- * so account-wise masters with the same % still appear as a single total.
+ * Uses signed cashback (income flipped). Date-desc list; rollup by % +
+ * point-value pair so two conversions of one % stay separate.
  */
 export function buildCashbackReport(
   lines: readonly AnalysisLine[],
   window: AnalysisWindow,
+  options?: BuildCashbackReportOptions,
 ): CashbackReport {
   const inWin = linesInAnalysisWindow(lines, window);
   const rows: CashbackReportRow[] = [];
@@ -760,29 +888,49 @@ export function buildCashbackReport(
   return {
     totalCashbackMinor,
     txnCount: rows.length,
-    byRate: rollupCashbackByRate(rows),
+    byRate: rollupCashbackByRate(rows, options),
     rows,
   };
 }
 
 /**
- * Empty `selected` = all rates. Applies to summary + list.
+ * Empty `selected` = all rates. A nominal % matches every conversion of that
+ * rate; a pair matches exactly its % + point value. Applies to summary + list.
  */
 export function filterCashbackReport(
   report: CashbackReport,
-  selected: readonly CashbackReportRateKey[],
+  selected: readonly CashbackReportRateSelection[],
+  options?: BuildCashbackReportOptions,
 ): CashbackReport {
   if (selected.length === 0) return report;
-  const want = new Set(selected.map((k) => (k === 'none' ? 'none' : String(k))));
   const rows = report.rows.filter((r) =>
-    want.has(cashbackRateMapKey(r.percentBp)),
+    selected.some((selection) =>
+      cashbackRateSelectionMatches(
+        r.percentBp,
+        r.line.rewardPointValuePaise,
+        selection,
+      ),
+    ),
   );
   return {
     totalCashbackMinor: rows.reduce((s, r) => s + r.cashbackMinor, 0),
     txnCount: rows.length,
-    byRate: rollupCashbackByRate(rows),
+    byRate: rollupCashbackByRate(rows, options),
     rows,
   };
+}
+
+function cashbackRateSelectionMatches(
+  percentBp: number | null,
+  rewardPointValuePaise: number,
+  selection: CashbackReportRateSelection,
+): boolean {
+  if (selection === 'none') return percentBp == null;
+  if (typeof selection === 'number') return percentBp === selection;
+  return (
+    percentBp === selection.percentBp &&
+    rewardPointValuePaise === selection.rewardPointValuePaise
+  );
 }
 
 // ── Transfer list ────────────────────────────────────────────────────────

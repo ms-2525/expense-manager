@@ -25,6 +25,7 @@ import {
 } from '@/domain/analysis';
 import { formatIsoRangeForDisplay, type DateDisplayFormat } from '@/domain/dates';
 import { formatPercentLabel } from '@/domain/money';
+import { cashbackRatesCellSublabel } from '@/features/rewardConversion';
 import { AppPressable } from '@/ui/components/AppPressable';
 import { EmptyState } from '@/ui/components/EmptyState';
 import {
@@ -70,13 +71,22 @@ type Props = {
   onPressCell: (cell: CashbackRatesCellPress) => void;
 };
 
+function rateLineCount(rate: CashbackRateUsage): number {
+  return cashbackRatesCellSublabel(
+    rate.percentBp,
+    rate.rewardPointValuePaise,
+  ) != null
+    ? 2
+    : 1;
+}
+
 function rateLinesInCell(
   cell: CashbackRatesCell,
   countNoRate: boolean,
 ): number {
   const noRateLine =
     countNoRate && (cell.noRateTxnCount ?? 0) > 0 ? 1 : 0;
-  const rateLines = cell.rates.length;
+  const rateLines = cell.rates.reduce((n, rate) => n + rateLineCount(rate), 0);
   if (rateLines === 0 && noRateLine === 0) return 1;
   return rateLines + noRateLine;
 }
@@ -130,18 +140,31 @@ function RateStack({
   }
   return (
     <View style={styles.rateStack}>
-      {cell.rates.map((rate) => (
-        <AppPressable
-          key={`${column.accountId}-${rate.percentBp}`}
-          accessibilityRole="button"
-          accessibilityLabel={`${formatPercentLabel(rate.percentBp)}, ${rate.txnCount} times, ${column.accountName}`}
-          onPress={() => onPress(rate)}
-          style={styles.rateHit}
-        >
-          <Text style={styles.pct}>{formatPercentLabel(rate.percentBp)}</Text>
-          <Text style={styles.cnt}>×{rate.txnCount}</Text>
-        </AppPressable>
-      ))}
+      {cell.rates.map((rate) => {
+        const sublabel = cashbackRatesCellSublabel(
+          rate.percentBp,
+          rate.rewardPointValuePaise,
+        );
+        return (
+          <AppPressable
+            key={`${column.accountId}-${rate.percentBp}-${rate.rewardPointValuePaise}`}
+            accessibilityRole="button"
+            accessibilityLabel={`${formatPercentLabel(rate.percentBp)}${sublabel ? `, ${sublabel}` : ''}, ${rate.txnCount} times, ${column.accountName}`}
+            onPress={() => onPress(rate)}
+            style={styles.rateHit}
+          >
+            <View style={styles.rateValues}>
+              <Text style={styles.pct}>{formatPercentLabel(rate.percentBp)}</Text>
+              {sublabel ? (
+                <Text style={styles.effective} numberOfLines={1}>
+                  {sublabel}
+                </Text>
+              ) : null}
+            </View>
+            <Text style={styles.cnt}>×{rate.txnCount}</Text>
+          </AppPressable>
+        );
+      })}
       {showNoRate ? (
         <AppPressable
           key={`${column.accountId}-no-rate`}
@@ -234,6 +257,7 @@ function MatrixTable({
       accountIds: [column.accountId],
       accountName: column.accountName,
       percentBp: rate.percentBp,
+      rewardPointValuePaise: rate.rewardPointValuePaise,
       dimension: 'category',
       categoryId: row.categoryId,
       categoryName: row.categoryName,
@@ -278,6 +302,7 @@ function MatrixTable({
       accountIds: [column.accountId],
       accountName: column.accountName,
       percentBp: rate.percentBp,
+      rewardPointValuePaise: rate.rewardPointValuePaise,
       dimension: 'payee',
       categoryId: null,
       categoryName: null,
@@ -1011,17 +1036,24 @@ const styles = StyleSheet.create({
   rateStack: { alignItems: 'center', gap: space[4] },
   rateHit: {
     flexDirection: 'row',
-    alignItems: 'baseline',
+    alignItems: 'center',
     gap: space[4],
     paddingVertical: space[2],
     paddingHorizontal: space[4],
     borderRadius: radii.sm,
   },
+  rateValues: { alignItems: 'center', gap: 1 },
   pct: {
     fontFamily: fonts.extrabold,
     fontSize: fontSize.lg,
     color: moneyFlow.income.solid,
     lineHeight: 18,
+  },
+  effective: {
+    fontFamily: fonts.medium,
+    fontSize: fontSize['2xs'],
+    color: colors.textMuted,
+    lineHeight: 12,
   },
   noRateLabel: {
     fontFamily: fonts.semibold,

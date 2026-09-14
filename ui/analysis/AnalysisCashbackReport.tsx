@@ -9,10 +9,12 @@ import { StyleSheet, Text, View } from 'react-native';
 import {
   analysisFormToCashflowDisplayMinor,
   cashbackReportRateKey,
+  cashbackReportRatePairKey,
   filterCashbackReport,
   formatCashbackReportRateLabel,
+  type CashbackByRateRow,
   type CashbackReport,
-  type CashbackReportRateKey,
+  type CashbackReportRateSelection,
 } from '@/domain/analysis';
 import { type DateDisplayFormat, formatIsoRangeForDisplay } from '@/domain/dates';
 import {
@@ -20,6 +22,11 @@ import {
   globalListDayTotalsFromSignedRows,
   type AmountDisplayFormat,
 } from '@/domain/money';
+import {
+  REWARD_CONVERSION_ENABLED,
+  cashbackByRateSubtitle,
+  sameCashbackRatePair,
+} from '@/features/rewardConversion';
 import { AppPressable } from '@/ui/components/AppPressable';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { GlobalTransactionLedgerCard } from '@/ui/components/GlobalTransactionLedgerCard';
@@ -54,10 +61,26 @@ type Props = {
   /** Fallback when ISO span is unavailable (Analysis chrome label). */
   windowRangeLabel?: string;
   accountFilterId?: string | null;
-  selectedRates: readonly CashbackReportRateKey[];
-  onSelectedRatesChange: (next: CashbackReportRateKey[]) => void;
+  selectedRates: readonly CashbackReportRateSelection[];
+  onSelectedRatesChange: (next: CashbackReportRateSelection[]) => void;
   onPressLine: (transactionId: string) => void;
 };
+
+/** Same tap? A nominal `%` never equals an exact pair; pairs compare resolved. */
+function sameRateSelection(
+  a: CashbackReportRateSelection,
+  b: CashbackReportRateSelection,
+): boolean {
+  if (a === 'none' || b === 'none') return a === b;
+  if (typeof a === 'number' || typeof b === 'number') return a === b;
+  return sameCashbackRatePair(a, b);
+}
+
+function byRateRowId(rate: CashbackByRateRow): string {
+  return rate.percentBp == null
+    ? 'none'
+    : `${rate.percentBp}|${rate.rewardPointValuePaise}`;
+}
 
 export function AnalysisCashbackReport({
   report,
@@ -73,7 +96,10 @@ export function AnalysisCashbackReport({
   onPressLine,
 }: Props) {
   const visible = useMemo(
-    () => filterCashbackReport(report, selectedRates),
+    () =>
+      filterCashbackReport(report, selectedRates, {
+        rewardConversionSort: REWARD_CONVERSION_ENABLED,
+      }),
     [report, selectedRates],
   );
   const total = visible.rows.length;
@@ -155,8 +181,12 @@ export function AnalysisCashbackReport({
     amountDisplayFormat,
   ).text;
 
-  function onPressRate(key: CashbackReportRateKey) {
-    if (soleRate === key) {
+  function onPressRate(rate: CashbackByRateRow) {
+    const key = cashbackReportRatePairKey(
+      rate.percentBp,
+      rate.rewardPointValuePaise,
+    );
+    if (soleRate != null && sameRateSelection(soleRate, key)) {
       onSelectedRatesChange([]);
       return;
     }
@@ -211,7 +241,19 @@ export function AnalysisCashbackReport({
           </View>
           {visible.byRate.map((rate, i) => {
             const key = cashbackReportRateKey(rate.percentBp);
-            const selected = soleRate === key;
+            const subtitle = cashbackByRateSubtitle(
+              rate.percentBp,
+              rate.rewardPointValuePaise,
+            );
+            const selected =
+              soleRate != null &&
+              sameRateSelection(
+                soleRate,
+                cashbackReportRatePairKey(
+                  rate.percentBp,
+                  rate.rewardPointValuePaise,
+                ),
+              );
             const earnText =
               rate.percentBp == null
                 ? '—'
@@ -222,8 +264,8 @@ export function AnalysisCashbackReport({
                   ).text;
             return (
               <AppPressable
-                key={String(key)}
-                onPress={() => onPressRate(key)}
+                key={byRateRowId(rate)}
+                onPress={() => onPressRate(rate)}
                 style={[
                   styles.rateRow,
                   i < visible.byRate.length - 1 && styles.rateRowBorder,
@@ -231,7 +273,11 @@ export function AnalysisCashbackReport({
                 ]}
                 accessibilityRole="button"
                 accessibilityState={{ selected }}
-                accessibilityLabel={`${formatCashbackReportRateLabel(key)}, ${rate.txnCount} transactions`}
+                accessibilityLabel={
+                  subtitle
+                    ? `${formatCashbackReportRateLabel(key)}, ${subtitle}, ${rate.txnCount} transactions`
+                    : `${formatCashbackReportRateLabel(key)}, ${rate.txnCount} transactions`
+                }
               >
                 <Text style={styles.pos}>{i + 1}</Text>
                 <View style={styles.rateMeta}>
@@ -243,6 +289,11 @@ export function AnalysisCashbackReport({
                       {rate.txnCount} txn{rate.txnCount !== 1 ? 's' : ''}
                     </Text>
                   </View>
+                  {subtitle ? (
+                    <Text style={styles.rateSubtitle} numberOfLines={1}>
+                      {subtitle}
+                    </Text>
+                  ) : null}
                 </View>
                 <Text
                   style={[
@@ -412,6 +463,12 @@ const styles = StyleSheet.create({
     fontSize: fontSize.md,
     color: colors.textPrimary,
     flex: 1,
+  },
+  rateSubtitle: {
+    marginTop: 2,
+    fontFamily: fonts.medium,
+    fontSize: fontSize.xs,
+    color: colors.textMuted,
   },
   cnt: {
     fontFamily: fonts.semibold,

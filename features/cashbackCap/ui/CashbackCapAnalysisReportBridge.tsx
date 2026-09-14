@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type {
   AnalysisFlow,
   CashbackReport,
-  CashbackReportRateKey,
+  CashbackReportRateSelection,
 } from '@/domain/analysis';
 import type { AnalysisLine } from '@/domain/analysis/lines';
 import type { Account } from '@/storage/local';
@@ -44,8 +44,8 @@ type Props = {
   accountFilterId?: string | null;
   hideArchivedAccounts?: boolean;
   flow?: AnalysisFlow;
-  selectedRates: readonly CashbackReportRateKey[];
-  onSelectedRatesChange: (next: CashbackReportRateKey[]) => void;
+  selectedRates: readonly CashbackReportRateSelection[];
+  onSelectedRatesChange: (next: CashbackReportRateSelection[]) => void;
   onPressLine: (transactionId: string) => void;
 };
 

@@ -6,6 +6,7 @@
 import {
   ANALYSIS_NONE_LABELS,
   ANALYSIS_NONE_SUBCATEGORY_NAME,
+  cashbackEffectiveBp,
   linesInAnalysisWindow,
 } from '@/domain/analysis/aggregation';
 import type { AnalysisWindow } from '@/domain/analysis/periods';
@@ -29,6 +30,8 @@ export type CashbackRatesAccountCol = {
 
 export type CashbackRateUsage = {
   percentBp: number;
+  /** Resolved paise per point (100 = ₹1.00) — the other half of the pair. */
+  rewardPointValuePaise: number;
   txnCount: number;
 };
 
@@ -49,6 +52,11 @@ export type BuildCashbackRatesReportOptions = {
   includeNoRateByCategory?: boolean;
   /** With includeNoRateByCategory, always show this account column. */
   pinnedAccountId?: string | null;
+  /**
+   * Flag on: `%` desc → effective desc → count desc. Omit / false: today's
+   * `%` desc then count. The UI host reads the feature flag.
+   */
+  rewardConversionSort?: boolean;
 };
 
 export type CashbackRatesColumn = {
@@ -96,6 +104,8 @@ export type CashbackRateLineFilter = {
   accountIds: readonly string[];
   /** Exact % tap. `null` = row tap (cashback and explicit 0%; not blank). */
   percentBp: number | null;
+  /** Exact pair tap — with `percentBp`, match this point value too. */
+  rewardPointValuePaise?: number;
   /** Blank % only — not explicit 0%. */
   noRateOnly?: boolean;
   startIso: string;
@@ -106,24 +116,50 @@ export type CashbackRateLineFilter = {
   paymentModeId?: string | null;
 };
 
-type RateMap = Map<number, number>;
+type RateMap = Map<string, CashbackRateUsage>;
 type CountMap = Map<string, number>;
 
-function addRate(map: RateMap, percentBp: number): void {
-  map.set(percentBp, (map.get(percentBp) ?? 0) + 1);
+function rateMapKey(percentBp: number, rewardPointValuePaise: number): string {
+  return `${percentBp}|${rewardPointValuePaise}`;
+}
+
+function addRate(
+  map: RateMap,
+  percentBp: number,
+  rewardPointValuePaise: number,
+): void {
+  const key = rateMapKey(percentBp, rewardPointValuePaise);
+  const prev = map.get(key);
+  if (prev) {
+    prev.txnCount += 1;
+    return;
+  }
+  map.set(key, { percentBp, rewardPointValuePaise, txnCount: 1 });
 }
 
 function addCount(map: CountMap, accountId: string): void {
   map.set(accountId, (map.get(accountId) ?? 0) + 1);
 }
 
-function usagesFrom(map: RateMap): CashbackRateUsage[] {
-  return [...map.entries()]
-    .map(([percentBp, txnCount]) => ({ percentBp, txnCount }))
-    .sort((a, b) => {
-      if (b.percentBp !== a.percentBp) return b.percentBp - a.percentBp;
-      return b.txnCount - a.txnCount;
-    });
+function usagesFrom(
+  map: RateMap,
+  rewardConversionSort: boolean,
+): CashbackRateUsage[] {
+  return [...map.values()].sort((a, b) => {
+    if (b.percentBp !== a.percentBp) return b.percentBp - a.percentBp;
+    if (rewardConversionSort) {
+      const aEffective = cashbackEffectiveBp(
+        a.percentBp,
+        a.rewardPointValuePaise,
+      );
+      const bEffective = cashbackEffectiveBp(
+        b.percentBp,
+        b.rewardPointValuePaise,
+      );
+      if (bEffective !== aEffective) return bEffective - aEffective;
+    }
+    return b.txnCount - a.txnCount;
+  });
 }
 
 function emptyRateMap(): RateMap {
@@ -134,13 +170,17 @@ function cellsFromAccountMaps(
   columns: readonly CashbackRatesColumn[],
   byAccount: Map<string, RateMap>,
   totalsByAccount: CountMap,
+  rewardConversionSort: boolean,
   noRateByAccount?: CountMap,
 ): CashbackRatesCell[] {
   return columns.map((col) => {
     const noRateTxnCount = noRateByAccount?.get(col.accountId) ?? 0;
     return {
       accountId: col.accountId,
-      rates: usagesFrom(byAccount.get(col.accountId) ?? emptyRateMap()),
+      rates: usagesFrom(
+        byAccount.get(col.accountId) ?? emptyRateMap(),
+        rewardConversionSort,
+      ),
       totalTxnCount: totalsByAccount.get(col.accountId) ?? 0,
       ...(noRateTxnCount > 0 ? { noRateTxnCount } : {}),
     };
@@ -198,6 +238,7 @@ export function buildCashbackRatesReport(
 ): CashbackRatesReport {
   const includeNoRate = options?.includeNoRateByCategory === true;
   const pinnedAccountId = options?.pinnedAccountId?.trim() || null;
+  const rewardConversionSort = options?.rewardConversionSort === true;
 
   const qualified = qualifyingLines(lines, window);
   const usedIds = new Set(qualified.map((l) => l.accountId as string));
@@ -321,11 +362,12 @@ export function buildCashbackRatesReport(
     const percentBp = line.cashbackPercentBp;
     if (percentBp == null) continue;
     const accountId = line.accountId as string;
+    const value = line.rewardPointValuePaise;
     const cat = ensureCategory(line);
-    addRate(accountRates(cat.byAccount, accountId), percentBp);
+    addRate(accountRates(cat.byAccount, accountId), percentBp, value);
 
     const sub = ensureSub(cat, line);
-    addRate(accountRates(sub.byAccount, accountId), percentBp);
+    addRate(accountRates(sub.byAccount, accountId), percentBp, value);
 
     const payeeId = line.payeeId ?? ANALYSIS_NONE_PAYEE_ID;
     const payeeName = line.payeeId
@@ -343,7 +385,7 @@ export function buildCashbackRatesReport(
       };
       payees.set(payeeId, payee);
     }
-    addRate(accountRates(payee.byAccount, accountId), percentBp);
+    addRate(accountRates(payee.byAccount, accountId), percentBp, value);
 
     const modeId = line.paymentModeId ?? ANALYSIS_NONE_PAYMENT_MODE_ID;
     const modeName = line.paymentModeId
@@ -359,7 +401,7 @@ export function buildCashbackRatesReport(
       };
       payee.modes.set(modeId, mode);
     }
-    addRate(accountRates(mode.byAccount, accountId), percentBp);
+    addRate(accountRates(mode.byAccount, accountId), percentBp, value);
   }
 
   const columnIds = new Set(columns.map((c) => c.accountId));
@@ -421,6 +463,7 @@ export function buildCashbackRatesReport(
             columns,
             sub.byAccount,
             sub.totalsByAccount,
+            rewardConversionSort,
             includeNoRate ? sub.noRateByAccount : undefined,
           ),
         }))
@@ -438,6 +481,7 @@ export function buildCashbackRatesReport(
           columns,
           cat.byAccount,
           cat.totalsByAccount,
+          rewardConversionSort,
           includeNoRate ? cat.noRateByAccount : undefined,
         ),
         subRows,
@@ -455,6 +499,7 @@ export function buildCashbackRatesReport(
             columns,
             mode.byAccount,
             mode.totalsByAccount,
+            rewardConversionSort,
           ),
         }))
         .sort((a, b) => {
@@ -467,7 +512,12 @@ export function buildCashbackRatesReport(
         payeeId: p.payeeId,
         payeeName: p.payeeName,
         payeeIcon: p.payeeIcon,
-        cells: cellsFromAccountMaps(columns, p.byAccount, p.totalsByAccount),
+        cells: cellsFromAccountMaps(
+          columns,
+          p.byAccount,
+          p.totalsByAccount,
+          rewardConversionSort,
+        ),
         modeRows,
       };
     })
@@ -542,6 +592,12 @@ export function filterAnalysisLinesForCashbackRate(
       if (line.cashbackPercentBp !== null) continue;
     } else if (filter.percentBp != null) {
       if (line.cashbackPercentBp !== filter.percentBp) continue;
+      if (
+        filter.rewardPointValuePaise != null &&
+        line.rewardPointValuePaise !== filter.rewardPointValuePaise
+      ) {
+        continue;
+      }
     } else if (line.cashbackPercentBp == null) {
       // Row tap = cashback + explicit 0%, never blank %.
       continue;
