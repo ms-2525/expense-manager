@@ -8,14 +8,21 @@ describe('extractAmountMinor extras', () => {
   });
 
   it('falls back to largest amount when marker exists but not adjacent', () => {
-    // Marker present; amount may be outside tight window → fallback largest
-    const body = 'Thank you. Amount 42.00 processed. INR reference only at end.';
-    const minor = extractAmountMinor(body, ['INR']);
-    expect(minor).toBe(4200);
+    // First INR must sit more than ±24 chars from every amount, or this is
+    // still the first-helper window (the old "processed. INR" body was 17
+    // chars — fallback could be deleted and this still passed).
+    const body = `Thank you. Amount 42.00 processed${' and confirmed'.repeat(3)}. INR ref.`;
+    expect(extractAmountMinor(body, ['INR'])).toBe(4200);
   });
 
-  it('returns null without currency marker and without reliable amount window', () => {
+  it('returns null without currency marker even when the body has numbers', () => {
     expect(extractAmountMinor('Your balance is fine', ['INR', '₹'])).toBeNull();
+    expect(
+      extractAmountMinor('OTP 482910 valid for 10 min. Do not share.', [
+        'INR',
+        '₹',
+      ]),
+    ).toBeNull();
   });
 
   it('ignores zero / non-positive tokens', () => {
@@ -53,5 +60,22 @@ describe('extractAmountMinor extras', () => {
     expect(
       extractAmountMinor('INR  42000 and INR 67272', ['INR']),
     ).toBe(4200000);
+  });
+
+  it('prefers the longer chip at the same start so Rs. wins over Rs', () => {
+    expect(
+      extractAmountMinor('Rs. 250.00 spent at store', ['Rs', 'Rs.']),
+    ).toBe(25000);
+  });
+
+  it('reads the default rupees helper and the smallest 1-paise amount', () => {
+    expect(extractAmountMinor('rupees 99.50 credited', [])).toBe(9950);
+    expect(extractAmountMinor('INR 0.01 debited', ['INR'])).toBe(1);
+  });
+
+  it('parses Indian lakh grouping next to the first helper', () => {
+    expect(extractAmountMinor('INR 1,25,000.00 debited', ['INR'])).toBe(
+      12_500_000,
+    );
   });
 });

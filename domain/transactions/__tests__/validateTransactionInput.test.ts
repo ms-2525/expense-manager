@@ -41,6 +41,53 @@ describe('collectTransactionInputRuleIssues', () => {
     expect(issues.some((m) => /greater than zero/i.test(m))).toBe(true);
   });
 
+  it('rejects expense and income of +0 and -0', () => {
+    expect(
+      collectTransactionInputRuleIssues({
+        ...expenseBase(),
+        expenseAmountMinor: 0,
+      }),
+    ).toContain('Expense amount is required.');
+    expect(
+      collectTransactionInputRuleIssues({
+        ...expenseBase(),
+        expenseAmountMinor: -0,
+      }),
+    ).toContain('Expense amount is required.');
+    expect(
+      collectTransactionInputRuleIssues({
+        type: 'income',
+        incomeAmountMinor: 0,
+        expenseAmountMinor: 0,
+        transferAmountMinor: 0,
+        inflowAccountId: 'acct-a',
+        categoryId: 'cat-inc',
+      }),
+    ).toContain('Income amount is required.');
+    expect(
+      collectTransactionInputRuleIssues({
+        type: 'income',
+        incomeAmountMinor: -0,
+        expenseAmountMinor: 0,
+        transferAmountMinor: 0,
+        inflowAccountId: 'acct-a',
+        categoryId: 'cat-inc',
+      }),
+    ).toContain('Income amount is required.');
+  });
+
+  it('rejects transfer of IEEE -0', () => {
+    const issues = collectTransactionInputRuleIssues({
+      type: 'transfer',
+      incomeAmountMinor: 0,
+      expenseAmountMinor: 0,
+      transferAmountMinor: -0,
+      outflowAccountId: 'a',
+      inflowAccountId: 'b',
+    });
+    expect(issues.some((m) => /greater than zero/i.test(m))).toBe(true);
+  });
+
   it('allows negative expense (refund)', () => {
     expect(
       collectTransactionInputRuleIssues({

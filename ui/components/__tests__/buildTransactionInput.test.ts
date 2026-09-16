@@ -178,6 +178,31 @@ describe('buildTransactionInput', () => {
     ).toThrow();
   });
 
+  it('rejects typed +0 and -0 on expense and income', () => {
+    expect(() => buildTransactionInput(expense({ amount: '0' }))).toThrow(
+      /Expense amount is required/i,
+    );
+    expect(() => buildTransactionInput(expense({ amount: '0.00' }))).toThrow(
+      /Expense amount is required/i,
+    );
+    expect(() => buildTransactionInput(expense({ amount: '-0' }))).toThrow(
+      /Expense amount is required/i,
+    );
+    expect(() => buildTransactionInput(expense({ amount: '-0.00' }))).toThrow(
+      /Expense amount is required/i,
+    );
+    expect(() =>
+      buildTransactionInput(
+        expense({ type: 'income', categoryId: 'c', amount: '0' }),
+      ),
+    ).toThrow(/Income amount is required/i);
+    expect(() =>
+      buildTransactionInput(
+        expense({ type: 'income', categoryId: 'c', amount: '-0.00' }),
+      ),
+    ).toThrow(/Income amount is required/i);
+  });
+
   it('allows negative expense refund amount', () => {
     const input = buildTransactionInput(
       expense({ amount: '-50', transactionTime: '14:00' }),

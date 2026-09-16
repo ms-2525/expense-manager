@@ -10,6 +10,7 @@ import {
   type CalculatorEvalResult,
   type CalculatorOp,
 } from '@/domain/money/amountCalculator';
+import { roundHalfAwayFromZero } from '@/domain/money';
 
 export type CalculatorState = {
   /** Digits currently being typed (display buffer, may be empty after op). */
@@ -291,9 +292,10 @@ export function formatCalcNumber(n: number): string {
 
 export function formatEqualsEntry(n: number): string {
   if (!Number.isFinite(n)) return '0.00';
-  const sign = n < 0 ? -1 : 1;
-  const cents = Math.round(Math.abs(n) * 100 + Number.EPSILON);
-  const whole = Math.floor(cents / 100);
-  const frac = String(cents % 100).padStart(2, '0');
-  return `${sign < 0 ? '-' : ''}${whole}.${frac}`;
+  const cents = roundHalfAwayFromZero(n * 100);
+  const sign = cents < 0 ? '-' : '';
+  const abs = Math.abs(cents);
+  const whole = Math.floor(abs / 100);
+  const frac = String(abs % 100).padStart(2, '0');
+  return `${sign}${whole}.${frac}`;
 }

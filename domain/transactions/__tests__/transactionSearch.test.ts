@@ -77,6 +77,14 @@ describe('matchesSearchQuery (A1 tokens)', () => {
     expect(matchesSearchQuery('  ', null)).toBe(true);
   });
 
+  it('non-empty query does not match empty or missing haystack', () => {
+    expect(matchesSearchQuery('milk', '')).toBe(false);
+    expect(matchesSearchQuery('milk', null)).toBe(false);
+    expect(matchesSearchQuery('milk', undefined)).toBe(false);
+    expect(matchesSearchQueryInFields('milk', [null, ''])).toBe(false);
+    expect(matchesSearchQueryInFields('', [null])).toBe(true);
+  });
+
   it('matches tokens across fields', () => {
     expect(
       matchesSearchQueryInFields('42 milk', ['T-000042', 'Coffee shop milk']),

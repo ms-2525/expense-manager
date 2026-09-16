@@ -6,6 +6,7 @@
 import {
   classifyReportingFlow,
   formatPercentLabel,
+  roundHalfAwayFromZero,
   signedCashbackAmountMinor,
 } from '@/domain/money';
 
@@ -791,9 +792,9 @@ function cashbackPairMapKey(percentBp: number | null, value: number): string {
   return percentBp == null ? 'none' : `${percentBp}|${value}`;
 }
 
-/** Effective rate (display / sort only): round(% × point value / 100). */
+/** Effective rate (display / sort only): half-away-from-zero (% × point value / 100). */
 export function cashbackEffectiveBp(percentBp: number, value: number): number {
-  return Math.round((percentBp * value) / 100);
+  return roundHalfAwayFromZero((percentBp * value) / 100);
 }
 
 type CashbackRateSortable = {

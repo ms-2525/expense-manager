@@ -4,6 +4,7 @@ import {
   buildInvestmentCategoryMatrix,
   computeInvestmentInflowOutflowTotals,
   filterAnalysisLinesForInvestmentView,
+  transformCategoryMatrixForInvestmentView,
 } from '@/domain/analysis';
 import type { AnalysisLine } from '@/domain/analysis/lines';
 
@@ -136,5 +137,89 @@ describe('investment report', () => {
       'outflows',
     );
     expect(matrix[0]!.rowTotal).toBe(-5_000);
+  });
+
+  it('net view keeps mixed inflow+outflow; empty window is zeros', () => {
+    const window = buildAnalysisWindow('month');
+    const day = window.periods[0]!.startIso;
+    const lines = [
+      line({
+        type: 'expense',
+        amountMinor: 8_000,
+        categoryIsInvestment: true,
+        transactionDate: day,
+      }),
+      line({
+        type: 'expense',
+        amountMinor: -3_000,
+        categoryIsInvestment: true,
+        transactionId: 'tx-in',
+        transactionDate: day,
+      }),
+    ];
+    expect(filterAnalysisLinesForInvestmentView(lines, 'net')).toHaveLength(2);
+    const net = buildInvestmentCategoryMatrix(lines, window, 'net');
+    expect(net[0]!.rowTotal).toBe(-5_000);
+
+    const empty = computeInvestmentInflowOutflowTotals([], window);
+    expect(empty).toEqual({ inflowMinor: 0, outflowMinor: 0 });
+  });
+
+  it('transformCategoryMatrixForInvestmentView drops zero-activity rows and keeps leftover subs', () => {
+    const window = buildAnalysisWindow('month', 4, 2, 0);
+    expect(window.periods).toHaveLength(2);
+    const newer = window.periods[0]!.startIso;
+    const older = window.periods[1]!.startIso;
+    const lines = [
+      line({
+        transactionId: 'sip-out',
+        type: 'expense',
+        amountMinor: 10_000,
+        categoryId: 'c-sip',
+        categoryName: 'SIP',
+        subcategoryId: 's-elss',
+        subcategoryName: 'ELSS',
+        categoryIsInvestment: true,
+        transactionDate: newer,
+      }),
+      line({
+        transactionId: 'sip-in',
+        type: 'expense',
+        amountMinor: -4_000,
+        categoryId: 'c-sip',
+        categoryName: 'SIP',
+        subcategoryId: 's-elss',
+        subcategoryName: 'ELSS',
+        categoryIsInvestment: true,
+        transactionDate: older,
+      }),
+      line({
+        transactionId: 'only-in',
+        type: 'expense',
+        amountMinor: -2_000,
+        categoryId: 'c-fd',
+        categoryName: 'FD',
+        categoryIsInvestment: true,
+        transactionDate: newer,
+      }),
+    ];
+    const netMatrix = buildCategoryMatrix(lines, window, 'investment');
+    const outflows = transformCategoryMatrixForInvestmentView(
+      netMatrix,
+      'outflows',
+    );
+    expect(outflows.map((r) => r.categoryId)).toEqual(['c-sip']);
+    expect(outflows[0]!.rowTotal).toBe(-10_000);
+    expect(outflows[0]!.subRows).toHaveLength(1);
+
+    const inflows = transformCategoryMatrixForInvestmentView(
+      netMatrix,
+      'inflows',
+    );
+    expect(inflows.map((r) => r.categoryId).sort()).toEqual(['c-fd', 'c-sip']);
+
+    expect(transformCategoryMatrixForInvestmentView(netMatrix, 'net')).toEqual(
+      netMatrix,
+    );
   });
 });

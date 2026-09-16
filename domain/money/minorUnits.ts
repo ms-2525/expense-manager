@@ -26,6 +26,20 @@ export function assertIntegerMinor(value: number): asserts value is number {
 }
 
 /**
+ * Half away from zero (symmetric). JS `Math.round` is half toward +∞
+ * (`-0.5` → `-0`). Cashback, the calculator, and display-to-minor all use
+ * this so a spend and a refund of the same magnitude round the same way.
+ * `+0` / `-0` collapse to `+0`.
+ */
+export function roundHalfAwayFromZero(value: number): number {
+  if (!Number.isFinite(value)) return value;
+  if (value === 0) return 0;
+  const sign = value < 0 ? -1 : 1;
+  const rounded = sign * Math.round(Math.abs(value) + Number.EPSILON);
+  return rounded === 0 ? 0 : rounded;
+}
+
+/**
  * Parse a display decimal string into minor units.
  * Accepts "10.50", "10", "-3.25". Rejects floats, empty, and >2 decimal places.
  */
@@ -43,6 +57,7 @@ export function displayToMinor(display: string): number {
   const whole = Number.parseInt(wholePart, 10);
   const fraction = Number.parseInt(fractionPart.padEnd(2, '0'), 10);
   const minor = whole * MINOR_PER_MAJOR + fraction;
+  if (minor === 0) return 0;
   return negative ? -minor : minor;
 }
 

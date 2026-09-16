@@ -30,6 +30,8 @@ export function collectTransactionInputRuleIssues(
   const income = data.incomeAmountMinor;
   const expense = data.expenseAmountMinor;
   const transfer = data.transferAmountMinor;
+  // `=== 0` / `<= 0` are true for both +0 and -0 (IEEE). Do not save a
+  // zero-rupee transaction of any type.
 
   const nonZeroRoles = [
     income !== 0 ? 'income' : null,

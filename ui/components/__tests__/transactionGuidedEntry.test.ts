@@ -176,6 +176,30 @@ describe('nextGuidedEntryStep', () => {
     ).toBe('remarks');
   });
 
+  it('whitespace-only amount still needs the amount sheet', () => {
+    expect(
+      nextGuidedEntryStep({
+        ...base,
+        typeNeedsPick: false,
+        accountId: 'a1',
+        amount: '   ',
+      }),
+    ).toBe('amount');
+  });
+
+  it('Time Clear (timeNeedsPick false) continues to category', () => {
+    expect(
+      nextGuidedEntryStep({
+        ...base,
+        typeNeedsPick: false,
+        accountId: 'a1',
+        amount: '100',
+        dateNeedsPick: false,
+        timeNeedsPick: false,
+      }),
+    ).toBe('category');
+  });
+
   it('SMS path: skip filled amount/account/date/time → category', () => {
     expect(
       nextGuidedEntryStep({

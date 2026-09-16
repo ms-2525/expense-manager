@@ -1,3 +1,4 @@
+import { CASHBACK_CAP_PERIOD_KINDS } from '../types';
 import {
   decodeCashbackCapPeriodKind,
   encodeCashbackCapPeriodKind,
@@ -9,13 +10,7 @@ import {
 
 describe('cashback cap period kind parts', () => {
   it('round-trips every stored period kind', () => {
-    const kinds = [
-      'statement_month',
-      'statement_quarter',
-      'calendar_half',
-      'fy_quarter',
-    ] as const;
-    for (const kind of kinds) {
+    for (const kind of CASHBACK_CAP_PERIOD_KINDS) {
       const parts = decodeCashbackCapPeriodKind(kind);
       expect(encodeCashbackCapPeriodKind(parts.anchor, parts.months)).toBe(
         kind,

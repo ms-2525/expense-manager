@@ -14,8 +14,10 @@ import {
   buildNameFieldRankings,
   filterAnalysisLinesForBreakdown,
   buildCashbackReport,
+  cashbackEffectiveBp,
   cashbackReportSourceLines,
   filterCashbackReport,
+  formatCashbackReportRateLabel,
   rollupCashbackByNominalRate,
   buildTopSpends,
   buildTopTransactions,
@@ -1521,6 +1523,31 @@ describe('cashbackReportSourceLines', () => {
         .map((l) => l.transactionId)
         .sort(),
     ).toEqual(['e', 'i']);
+  });
+});
+
+describe('cashbackEffectiveBp / formatCashbackReportRateLabel', () => {
+  it.each([
+    [500, 100, 500],
+    [500, 25, 125],
+    [500, 50, 250],
+    [0, 25, 0],
+    [100, 25, 25],
+    [175, 25, 44],
+  ])('%s bp × %s paise → effective %s bp', (bp, value, expected) => {
+    expect(cashbackEffectiveBp(bp, value)).toBe(expected);
+  });
+
+  it('rounds .5 effective bp half away from zero', () => {
+    // 1 bp × 50 paise / 100 = 0.5 → 1
+    expect(cashbackEffectiveBp(1, 50)).toBe(1);
+    expect(cashbackEffectiveBp(1, 49)).toBe(0);
+  });
+
+  it('labels none as No cashback and a rate as percent', () => {
+    expect(formatCashbackReportRateLabel('none')).toBe('No cashback');
+    expect(formatCashbackReportRateLabel(500)).toBe('5%');
+    expect(formatCashbackReportRateLabel(0)).toBe('0%');
   });
 });
 

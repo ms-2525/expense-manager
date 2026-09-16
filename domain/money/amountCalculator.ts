@@ -4,7 +4,7 @@
  */
 
 import { type AmountDisplayFormat } from './amountFormat';
-import { MoneyFormatError } from './minorUnits';
+import { MoneyFormatError, roundHalfAwayFromZero } from './minorUnits';
 
 export type CalculatorOp = '+' | '-' | '×' | '÷';
 
@@ -100,10 +100,7 @@ export function roundDisplayToMinor(
     throw new MoneyFormatError('Calculator result is not a finite number.');
   }
 
-  const sign = result < 0 ? -1 : 1;
-  const abs = Math.abs(result);
-  const cents = Math.round(abs * 100 + Number.EPSILON);
-  const minor = sign * cents;
+  const minor = roundHalfAwayFromZero(result * 100);
   if (!Number.isSafeInteger(minor)) {
     throw new MoneyFormatError('Amount out of range.');
   }

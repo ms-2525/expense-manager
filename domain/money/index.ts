@@ -3,6 +3,7 @@ export {
   displayToMinor,
   minorToDisplay,
   MoneyFormatError,
+  roundHalfAwayFromZero,
   roundTripDisplay,
 } from './minorUnits';
 export {

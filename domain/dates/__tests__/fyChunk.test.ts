@@ -1,5 +1,6 @@
 import {
   formatFyChunkLabel,
+  formatFyChunkRangeLabel,
   fyChunkIndex,
   fyChunkRange,
   FY_HALF_YEAR_MONTHS,
@@ -80,6 +81,66 @@ describe('fyChunkRange', () => {
     expect(q1.startIso).toBe('2026-01-01');
     expect(q1.endIso).toBe('2026-03-31');
     expect(q1.fyStartYear).toBe(2025);
+  });
+
+  it('negative offset is the next chunk (future), not the previous', () => {
+    const next = fyChunkRange({
+      fyStartMonth: 4,
+      chunkMonths: FY_QUARTER_MONTHS,
+      offsetFromNow: -1,
+      now: AUG_20_2026,
+    });
+    expect(next.startIso).toBe('2026-10-01');
+    expect(next.endIso).toBe('2026-12-31');
+    expect(formatFyChunkLabel('quarter', next.indexInFy, next.fyStartYear)).toBe(
+      'Q3 FY26',
+    );
+  });
+
+  it('non-finite offset is treated as the current chunk', () => {
+    const nanOffset = fyChunkRange({
+      fyStartMonth: 4,
+      chunkMonths: FY_QUARTER_MONTHS,
+      offsetFromNow: Number.NaN,
+      now: AUG_20_2026,
+    });
+    expect(nanOffset.startIso).toBe('2026-07-01');
+    expect(nanOffset.endIso).toBe('2026-09-30');
+  });
+
+  it('January FY start: August is Q3 (Jul–Sep), not calendar Q3', () => {
+    const chunk = fyChunkRange({
+      fyStartMonth: 1,
+      chunkMonths: FY_QUARTER_MONTHS,
+      offsetFromNow: 0,
+      now: AUG_20_2026,
+    });
+    expect(chunk.startIso).toBe('2026-07-01');
+    expect(chunk.endIso).toBe('2026-09-30');
+    expect(chunk.indexInFy).toBe(2);
+    expect(formatFyChunkLabel('quarter', chunk.indexInFy, chunk.fyStartYear)).toBe(
+      'Q3 FY26',
+    );
+  });
+
+  it('out-of-range FY start month clamps to January (same as FY start 1)', () => {
+    const chunk = fyChunkRange({
+      fyStartMonth: 0,
+      chunkMonths: FY_QUARTER_MONTHS,
+      offsetFromNow: 0,
+      now: AUG_20_2026,
+    });
+    expect(chunk.startIso).toBe('2026-07-01');
+    expect(chunk.endIso).toBe('2026-09-30');
+    expect(chunk.indexInFy).toBe(2);
+  });
+});
+
+describe('formatFyChunkRangeLabel', () => {
+  it('formats the inclusive ISO span in MMM yy', () => {
+    expect(formatFyChunkRangeLabel('2026-07-01', '2026-09-30')).toBe(
+      'Jul 26 to Sep 26',
+    );
   });
 });
 

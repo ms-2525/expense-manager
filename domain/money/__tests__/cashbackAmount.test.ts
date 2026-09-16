@@ -23,12 +23,14 @@ describe('parsePercentToBp', () => {
     expect(parsePercentToBp('1.75')).toBe(175);
     expect(parsePercentToBp('5%')).toBe(500);
     expect(parsePercentToBp('')).toBe(0);
+    expect(parsePercentToBp('1000')).toBe(100_000);
   });
 
   it('rejects invalid input', () => {
     expect(() => parsePercentToBp('abc')).toThrow(/number/);
     expect(() => parsePercentToBp('1.234')).toThrow(/number/);
     expect(() => parsePercentToBp('-1')).toThrow(/number|range/);
+    expect(() => parsePercentToBp('1000.01')).toThrow(/number|range/);
   });
 });
 
@@ -48,6 +50,10 @@ describe('stored cashback columns', () => {
       cashbackPercentBp: 0,
       cashbackRateSet: 0,
     });
+    expect(storedCashbackColumns(undefined)).toEqual({
+      cashbackPercentBp: 0,
+      cashbackRateSet: 0,
+    });
     expect(storedCashbackColumns(0)).toEqual({
       cashbackPercentBp: 0,
       cashbackRateSet: 1,
@@ -56,6 +62,12 @@ describe('stored cashback columns', () => {
       cashbackPercentBp: 500,
       cashbackRateSet: 1,
     });
+  });
+
+  it('rejects negative or over-max basis points on write', () => {
+    expect(() => storedCashbackColumns(-1)).toThrow(/non-negative/);
+    expect(() => storedCashbackColumns(100_001)).toThrow(/out of range/);
+    expect(() => storedCashbackColumns(1.5)).toThrow(/non-negative integer/);
   });
 
   it('reads set/unset and falls back for missing rate_set', () => {
@@ -97,6 +109,23 @@ describe('cashbackAmountMinor', () => {
     expect(cashbackAmountMinor(0, 500)).toBe(0);
     expect(cashbackAmountMinor(10_000, 0)).toBe(0);
   });
+
+  it('rounds 0.5 paise half away from zero (same as the calculator)', () => {
+    // ₹0.50 × 1% = 0.5 paise → 1
+    expect(cashbackAmountMinor(50, 100)).toBe(1);
+    // Refund of the same magnitude → −1 (not IEEE −0)
+    expect(cashbackAmountMinor(-50, 100)).toBe(-1);
+    expect(Object.is(cashbackAmountMinor(-50, 100), -0)).toBe(false);
+    // ₹0.49 × 1% = 0.49 paise → 0
+    expect(cashbackAmountMinor(49, 100)).toBe(0);
+    expect(Object.is(cashbackAmountMinor(-49, 100), 0)).toBe(true);
+  });
+
+  it('rejects non-integer amount, negative %, and over-max %', () => {
+    expect(() => cashbackAmountMinor(10.5, 500)).toThrow(/integer minor/);
+    expect(() => cashbackAmountMinor(10_000, -1)).toThrow(/non-negative/);
+    expect(() => cashbackAmountMinor(10_000, 100_001)).toThrow(/out of range/);
+  });
 });
 
 describe('convertedCashbackAmountMinor', () => {
@@ -134,6 +163,12 @@ describe('convertedCashbackAmountMinor', () => {
     expect(() => convertedCashbackAmountMinor(10_000, 500, 1.5)).toThrow(
       /positive integer/,
     );
+  });
+
+  it('rounds 0.5 paise after the point-value multiply', () => {
+    // 200 paise × 1% × ₹0.25 = 0.5 paise → 1
+    expect(convertedCashbackAmountMinor(200, 100, 25)).toBe(1);
+    expect(convertedCashbackAmountMinor(199, 100, 25)).toBe(0);
   });
 });
 
@@ -227,5 +262,10 @@ describe('formatSignedCashback', () => {
   it('always includes + or −', () => {
     expect(formatSignedCashback(5000, '₹', 'integer').text).toBe('+₹50.00');
     expect(formatSignedCashback(-5000, '₹', 'integer').text).toBe('-₹50.00');
+    expect(formatSignedCashback(0, '₹').text).toBe('+₹0.00');
+  });
+
+  it('falls back to ₹ when the symbol is blank', () => {
+    expect(formatSignedCashback(100, '').text).toBe('+₹1.00');
   });
 });

@@ -445,6 +445,8 @@ Prefer the barrel. Families (not every overload):
 ### Money & schema invariants
 
 - Money = integer **minor units** only. `SCHEMA_VERSION` is schema truth.
+- Signed money rounding = `roundHalfAwayFromZero` in `domain/money` (calculator, cashback ₹, effective %). Do not `Math.round` a signed paise value.
+- Write path rejects a txn/template whose active amount is **+0 or −0** (`collectTransactionInputRuleIssues`). `displayToMinor('-0')` is `+0`.
 - Never invent float balances or hand-edit DDL from screens.
 - **Do not squash `runMigrations`.** New installs use CREATE (`schema.ts`). The owner’s phone already has a ledger even though the app is not in a store. Keep data-rewriting steps (v4, v6, v10, v19, v30, …). Stamp `schema_migrations` after **each** step (`advanceSchemaVersion`) — never only at `SCHEMA_VERSION` after the whole runner. v19 UPDATE + stamp share one transaction. Hard CHECK/DDL still may need a **dev DB wipe**.
 - **Account Home Trf volume** = `abs(net)` of that account’s transfer legs (not outbound-leg sum). Portfolio widget stays unique-txn one-way volume. Do not “fix” account volume to match portfolio.

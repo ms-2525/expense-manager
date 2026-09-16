@@ -14,7 +14,7 @@ import {
   formatMinorAmount,
   type AmountDisplayFormat,
 } from './amountFormat';
-import { assertIntegerMinor } from './minorUnits';
+import { assertIntegerMinor, roundHalfAwayFromZero } from './minorUnits';
 
 /** 1% = 100 bp; max matches transaction write path (1000%). */
 export const CASHBACK_PERCENT_BP_MAX = 100_000;
@@ -40,7 +40,7 @@ export function parsePercentToBp(raw: string): number {
   if (!Number.isFinite(n) || n < 0 || n > CASHBACK_PERCENT_BP_MAX / 100) {
     throw new Error('Cashback % out of range.');
   }
-  return Math.round(n * 100);
+  return roundHalfAwayFromZero(n * 100);
 }
 
 /**
@@ -109,8 +109,9 @@ export function formatPercentLabel(bp: number): string {
 
 /**
  * Cashback amount in minor units: amount × (percentBp / 10_000) × (value / 100).
- * Rounded **once** to the nearest minor unit. Display-only — never stored as
- * authority. Sign follows the transaction amount (no type flip).
+ * Rounded **once** half away from zero to the nearest minor unit (same as the
+ * amount calculator). Display-only — never stored as authority. Sign follows
+ * the transaction amount (no type flip).
  *
  * Reward point value is a plain number (paise per point; 100 = ₹1 point).
  * `domain/money` stays feature-import-free — callers pass a resolved number.
@@ -134,7 +135,7 @@ export function convertedCashbackAmountMinor(
     throw new Error('Reward point value must be a positive integer in paise.');
   }
   if (amountMinor === 0 || percentBp === 0) return 0;
-  return Math.round(
+  return roundHalfAwayFromZero(
     (amountMinor * percentBp * rewardPointValuePaise) / 1_000_000,
   );
 }

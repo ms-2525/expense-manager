@@ -1,6 +1,7 @@
 import {
   applyBinaryOp,
   evaluateCalculatorChain,
+  parseEntryNumber,
   roundDisplayToMinor,
   type CalculatorToken,
 } from '../amountCalculator';
@@ -40,6 +41,54 @@ describe('evaluateCalculatorChain (left-to-right)', () => {
       ]),
     ).toEqual({ ok: true, result: -7 });
   });
+
+  it('multiplies left-to-right', () => {
+    expect(
+      evaluateCalculatorChain([
+        { kind: 'number', value: 3 },
+        { kind: 'op', op: '×' },
+        { kind: 'number', value: 4 },
+        { kind: 'op', op: '+' },
+        { kind: 'number', value: 2 },
+      ]),
+    ).toEqual({ ok: true, result: 14 });
+  });
+
+  it('empty chain, dangling op, and NaN are invalid', () => {
+    expect(evaluateCalculatorChain([])).toEqual({
+      ok: false,
+      reason: 'empty',
+    });
+    expect(
+      evaluateCalculatorChain([{ kind: 'op', op: '+' }]),
+    ).toEqual({ ok: false, reason: 'invalid' });
+    expect(
+      evaluateCalculatorChain([
+        { kind: 'number', value: 1 },
+        { kind: 'op', op: '+' },
+      ]),
+    ).toEqual({ ok: false, reason: 'invalid' });
+    expect(applyBinaryOp(Number.NaN, '+', 1)).toEqual({
+      ok: false,
+      reason: 'invalid',
+    });
+  });
+});
+
+describe('parseEntryNumber', () => {
+  it.each([
+    ['', null],
+    ['  ', null],
+    ['-', null],
+    ['.', null],
+    ['-.', null],
+    ['12', 12],
+    ['12.5', 12.5],
+    ['1,250.50', 1250.5],
+    ['  -3.25 ', -3.25],
+  ])('parseEntryNumber(%j) → %s', (entry, expected) => {
+    expect(parseEntryNumber(entry)).toBe(expected);
+  });
 });
 
 describe('roundDisplayToMinor', () => {
@@ -57,5 +106,14 @@ describe('roundDisplayToMinor', () => {
 
   it('allows negative commit values', () => {
     expect(roundDisplayToMinor(-50.25, 'indian')).toBe(-5025);
+  });
+
+  it('rejects non-finite results', () => {
+    expect(() => roundDisplayToMinor(Number.NaN, 'indian')).toThrow(
+      /not a finite number/,
+    );
+    expect(() =>
+      roundDisplayToMinor(Number.POSITIVE_INFINITY, 'indian'),
+    ).toThrow(/not a finite number/);
   });
 });
