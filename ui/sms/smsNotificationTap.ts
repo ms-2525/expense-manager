@@ -27,6 +27,21 @@ let pendingBody: string | null = null;
 let lastTakenFingerprint: string | null = null;
 let lastTakenBody: string | null = null;
 
+const tapRememberedListeners = new Set<() => void>();
+
+export function subscribeSmsNotificationTapRemembered(
+  listener: () => void,
+): () => void {
+  tapRememberedListeners.add(listener);
+  return () => {
+    tapRememberedListeners.delete(listener);
+  };
+}
+
+function emitSmsNotificationTapRemembered(): void {
+  tapRememberedListeners.forEach((listener) => listener());
+}
+
 export function buildSmsAddHref(
   fingerprint: string,
   options?: SmsAddHrefOptions,
@@ -51,9 +66,11 @@ export function rememberSmsNotificationTap(
     pendingBody = null;
   }
   pendingFingerprint = trimmed;
-  if (body === undefined) return;
-  const trimmedBody = typeof body === 'string' ? body.trim() : '';
-  pendingBody = trimmedBody.length > 0 ? trimmedBody : null;
+  if (body !== undefined) {
+    const trimmedBody = typeof body === 'string' ? body.trim() : '';
+    pendingBody = trimmedBody.length > 0 ? trimmedBody : null;
+  }
+  emitSmsNotificationTapRemembered();
 }
 
 export function peekSmsNotificationTap(): string | null {
@@ -97,4 +114,5 @@ export function __resetSmsNotificationTapForTests(): void {
   pendingBody = null;
   lastTakenFingerprint = null;
   lastTakenBody = null;
+  tapRememberedListeners.clear();
 }

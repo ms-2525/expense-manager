@@ -2,6 +2,7 @@
  * Auto-open next incomplete field while adding a transaction (blank / SMS).
  * Keeps TransactionForm free of chain state machines.
  * SMS starts with date/time already confirmed (`initialGuidedPickFlags`).
+ * Last auto-ask is remarks (focus + keyboard). Cancel still stops the chain.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -32,6 +33,7 @@ export type UseGuidedTransactionEntryResult = {
   timeOpenRequestId: number;
   categoryOpenRequestId: number;
   subOpenRequestId: number;
+  remarksFocusRequestId: number;
   calcOpen: boolean;
   setCalcOpen: (open: boolean) => void;
   /** Hero / manual: bump account sheet open. */
@@ -48,9 +50,14 @@ export type UseGuidedTransactionEntryResult = {
   dismissStep: (step: GuidedEntryStep) => void;
   /**
    * After a category pick: if guided was waiting on category, either arm
-   * subcategory or end the chain. Always returns whether caller should open sub.
+   * subcategory or advance to remarks. Always returns whether caller should
+   * open sub. Pass the picked category id so the next-step snapshot is not
+   * stale (patch has not re-rendered yet).
    */
-  afterCategoryPicked: (hasSubs: boolean) => { openSubcategory: boolean };
+  afterCategoryPicked: (
+    hasSubs: boolean,
+    overrides?: Partial<GuidedEntrySnapshot>,
+  ) => { openSubcategory: boolean };
   /** Call when subcategory sheet was opened after category (guided hand-off). */
   markAwaitingSubcategory: () => void;
 };
@@ -67,6 +74,7 @@ export function useGuidedTransactionEntry({
   const [timeOpenRequestId, setTimeOpenRequestId] = useState(0);
   const [categoryOpenRequestId, setCategoryOpenRequestId] = useState(0);
   const [subOpenRequestId, setSubOpenRequestId] = useState(0);
+  const [remarksFocusRequestId, setRemarksFocusRequestId] = useState(0);
   const [calcOpen, setCalcOpen] = useState(false);
 
   const cancelOpenRef = useRef<(() => void) | null>(null);
@@ -121,6 +129,11 @@ export function useGuidedTransactionEntry({
     (step: GuidedEntryStep) => {
       if (!guidedRef.current.active) return;
       if (step === 'done') {
+        stop();
+        return;
+      }
+      if (step === 'remarks') {
+        setRemarksFocusRequestId((n) => n + 1);
         stop();
         return;
       }
@@ -183,10 +196,6 @@ export function useGuidedTransactionEntry({
       if (step === 'time') {
         guidedRef.current.timeConfirmed = true;
       }
-      if (step === 'subcategory') {
-        stop();
-        return;
-      }
       const confirmedFlags =
         step === 'type'
           ? { typeNeedsPick: false }
@@ -197,7 +206,7 @@ export function useGuidedTransactionEntry({
               : {};
       scheduleAdvance({ ...confirmedFlags, ...overrides });
     },
-    [scheduleAdvance, stop],
+    [scheduleAdvance],
   );
 
   const dismissStep = useCallback(
@@ -210,16 +219,19 @@ export function useGuidedTransactionEntry({
   );
 
   const afterCategoryPicked = useCallback(
-    (hasSubs: boolean): { openSubcategory: boolean } => {
+    (
+      hasSubs: boolean,
+      overrides?: Partial<GuidedEntrySnapshot>,
+    ): { openSubcategory: boolean } => {
       const waiting =
         guidedRef.current.active && guidedRef.current.awaiting === 'category';
       if (!hasSubs) {
-        if (waiting) stop();
+        if (waiting) scheduleAdvance(overrides);
         return { openSubcategory: false };
       }
       return { openSubcategory: true };
     },
-    [stop],
+    [scheduleAdvance],
   );
 
   const markAwaitingSubcategory = useCallback(() => {
@@ -259,6 +271,7 @@ export function useGuidedTransactionEntry({
     timeOpenRequestId,
     categoryOpenRequestId,
     subOpenRequestId,
+    remarksFocusRequestId,
     calcOpen,
     setCalcOpen,
     requestAccountOpen: () => setAccountOpenRequestId((n) => n + 1),

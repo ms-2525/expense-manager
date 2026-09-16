@@ -64,9 +64,8 @@ describe('Android tray icon contract', () => {
     // Small = 24dp silhouette; large = 64dp full-colour app mark.
     expect(plugin).toMatch(/baselineDp,\s*\n?\s*24|,\s*24,\s*'/);
     expect(plugin).toContain('64');
-    expect(plugin).toContain("'1.8.0'");
-    expect(plugin).toContain('FOREGROUND_SERVICE_SHORT_SERVICE');
-    expect(plugin).toContain("android:foregroundServiceType': 'shortService'");
+    expect(plugin).toContain("'1.9.1'");
+    expect(plugin).not.toContain('FOREGROUND_SERVICE_SHORT_SERVICE');
   });
 
   it('generate + verify scripts require both drawables', () => {
@@ -81,7 +80,7 @@ describe('Android tray icon contract', () => {
     expect(verify).toMatch(/rebuild \+ reinstall/i);
     expect(verify).toContain('applicationIdSuffix');
     expect(verify).toContain('${RELEASE_APPLICATION_ID}.sms');
-    expect(verify).toContain('WAKE_LOCK');
+    expect(verify).toContain('NotificationManagerCompat');
     expect(read('plugins/smsLiveNativeSources.js')).toContain(
       'applySmsLiveProguard',
     );

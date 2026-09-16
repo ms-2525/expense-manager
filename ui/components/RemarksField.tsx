@@ -66,6 +66,7 @@ import {
   fieldStyles,
   fieldValueTypography,
 } from '@/ui/components/fieldStyles';
+import { useSuppressPreKeyboardFocusScroll } from '@/ui/components/KeyboardAwareScroll';
 import {
   REMARKS_DEFAULT_MAX_LINES,
   REMARKS_INPUT_PAD_V,
@@ -96,6 +97,11 @@ export type RemarksFieldProps = {
   maxLines?: number;
   /** @deprecated Use `maxLines` — kept so existing call sites keep working. */
   numberOfLines?: number;
+  /**
+   * Bump to focus the notes input from outside (guided add last step).
+   * Ignored while not editable. Focus alone still does not open suggestions.
+   */
+  focusRequestId?: number;
   style?: StyleProp<TextStyle>;
   containerStyle?: StyleProp<ViewStyle>;
 };
@@ -110,6 +116,7 @@ export function RemarksField({
   editable = true,
   maxLines,
   numberOfLines,
+  focusRequestId,
   style,
   containerStyle,
 }: RemarksFieldProps) {
@@ -131,6 +138,8 @@ export function RemarksField({
   valueRef.current = value;
   const blurCloseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const buffered = useBufferedTextInput(value, onChangeText);
+  const suppressPreKeyboardFocusScroll = useSuppressPreKeyboardFocusScroll();
+  const prevFocusRequestId = useRef(focusRequestId);
   const suggestionListRef =
     useRef<ComponentRef<typeof SuggestionScrollView>>(null);
   /** Once the user drags this open list, stop snapping to the best-match end. */
@@ -172,6 +181,21 @@ export function RemarksField({
       setInputHeight(REMARKS_ONE_LINE_WELL_HEIGHT);
     }
   }, [value]);
+
+  useEffect(() => {
+    if (focusRequestId == null || focusRequestId < 1) return;
+    if (prevFocusRequestId.current === focusRequestId) return;
+    prevFocusRequestId.current = focusRequestId;
+    if (!editable) return;
+    const release = suppressPreKeyboardFocusScroll();
+    buffered.inputRef.current?.focus();
+    return release;
+  }, [
+    buffered.inputRef,
+    editable,
+    focusRequestId,
+    suppressPreKeyboardFocusScroll,
+  ]);
 
   const onContentSizeChange = useCallback(
     (e: NativeSyntheticEvent<TextInputContentSizeChangeEventData>) => {

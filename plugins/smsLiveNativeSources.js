@@ -1,13 +1,24 @@
 /**
- * Native Kotlin sources + ProGuard keep for background live SMS
- * (SmsLiveReceiver + TaskService). Written into gitignored android/ on every
- * prebuild — keep templates here so the Expo config plugin and verify/tests
- * share one source of truth.
+ * Native Kotlin for background live SMS (SmsLiveReceiver).
+ * Written into gitignored android/ on every prebuild — keep templates here so
+ * the Expo config plugin and verify/tests share one source of truth.
+ *
+ * The receiver posts the Bank SMS tray item itself. Do not start JS / FGS /
+ * HeadlessJsTaskService — those freeze until the UI is opened.
  */
 
 /** Must match `capture/android/smsJsLiveness.ts`. */
 const SMS_JS_LIVENESS_FILENAME = 'sms_js_liveness';
 const SMS_JS_LIVENESS_MAX_AGE_MS = 4000;
+
+/** Must match `capture/android/smsLiveNativeConfig.ts`. */
+const SMS_LIVE_NATIVE_CONFIG_FILENAME = 'sms_live_native.json';
+
+/** Must match `ui/sms/notifications.ts` SMS_CHANNEL_ID. */
+const SMS_LIVE_CHANNEL_ID = 'sms-candidates';
+
+/** Expo Router path for native tray tap (`app/sms-live-tap.tsx`). */
+const SMS_LIVE_TAP_PATH = 'sms-live-tap';
 
 const fs = require('fs');
 const path = require('path');
@@ -26,11 +37,10 @@ function writeSmsLiveNativeSources(projectRoot, androidPackage) {
     smsLiveReceiverSource(androidPackage),
     'utf8',
   );
-  fs.writeFileSync(
-    path.join(dir, 'SmsLiveTaskService.kt'),
-    smsLiveTaskServiceSource(androidPackage),
-    'utf8',
-  );
+  const staleService = path.join(dir, 'SmsLiveTaskService.kt');
+  if (fs.existsSync(staleService)) {
+    fs.unlinkSync(staleService);
+  }
   writeSmsLiveProguard(projectRoot, androidPackage);
 }
 
@@ -43,13 +53,14 @@ function applySmsLiveProguard(contents, androidPackage) {
   if (contents.includes(keepSms)) return contents;
   const block = [
     '',
-    '# Live SMS receiver + headless service (withAndroidSmsPermissions).',
+    '# Live SMS receiver (withAndroidSmsPermissions).',
     keepSms,
-    '-keep class com.facebook.react.HeadlessJsTaskService { *; }',
     '',
   ].join('\n');
   if (contents === '') return block.trimStart();
-  return contents.endsWith('\n') ? `${contents}${block.trimStart()}\n` : `${contents}\n${block.trimStart()}\n`;
+  return contents.endsWith('\n')
+    ? `${contents}${block.trimStart()}\n`
+    : `${contents}\n${block.trimStart()}\n`;
 }
 
 function writeSmsLiveProguard(projectRoot, androidPackage) {
@@ -68,65 +79,129 @@ function writeSmsLiveProguard(projectRoot, androidPackage) {
 function smsLiveReceiverSource(androidPackage) {
   return `package ${androidPackage}.sms
 
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
+import android.net.Uri
 import android.os.Build
 import android.provider.Telephony
-import com.facebook.react.HeadlessJsTaskService
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
+import java.util.Locale
 
 /**
- * Catches SMS_RECEIVED while JS is not actually pumping and starts the
- * headless JS task (see index.js -> SmsLiveTask). A fresh JS liveness file
- * means the sms-listener path is alive — skip native so we do not double-run
- * parse/notify. Do not skip on task-visible or process-foreground flags:
- * Vivo OriginOS still reports those after Home while the JS thread is frozen.
+ * Catches SMS_RECEIVED and posts the Bank SMS tray item in-process.
+ *
+ * Do not boot JS here. Headless JS shares the UI thread and only runs after
+ * the app is opened on OEMs that freeze JS in the background.
+ *
+ * A fresh JS liveness file means the foreground listener is pumping — skip
+ * so that path can post the richer parsed tray item. Tray id is a body hash
+ * so a later JS post replaces this one instead of stacking.
  */
 class SmsLiveReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent?) {
     if (intent?.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION) return
     if (isJsListenerAlive(context)) return
 
+    val config = readLiveConfig(context) ?: return
+    if (!config.enabled) return
+
     val messages = Telephony.Sms.Intents.getMessagesFromIntent(intent)
     if (messages.isNullOrEmpty()) return
 
     val body = StringBuilder()
     var originatingAddress: String? = null
-    var timestamp = 0L
     for (message in messages) {
       body.append(message.messageBody.orEmpty())
       if (originatingAddress == null) {
         originatingAddress = message.originatingAddress
       }
-      timestamp = maxOf(timestamp, message.timestampMillis)
     }
     val text = body.toString()
     if (text.isBlank()) return
-
-    val serviceIntent = Intent(context, SmsLiveTaskService::class.java).apply {
-      putExtra(SmsLiveTaskService.EXTRA_BODY, text)
-      putExtra(SmsLiveTaskService.EXTRA_ORIGINATING_ADDRESS, originatingAddress)
-      putExtra(SmsLiveTaskService.EXTRA_TIMESTAMP, timestamp)
+    if (matchesAnyKeyword(text, config.skip)) return
+    if (!matchesAnyKeyword(text, config.currency)) return
+    if (
+      !matchesAnyKeyword(text, config.expense) &&
+      !matchesAnyKeyword(text, config.income)
+    ) {
+      return
     }
+
+    val amountTitle = extractAmountTitle(text, config.currency) ?: return
+    val fingerprint = hashFingerprint(originatingAddress, text)
     try {
-      // Wake lock first so the device cannot sleep between start and FGS.
-      HeadlessJsTaskService.acquireWakeLockNow(context)
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-        context.startForegroundService(serviceIntent)
-      } else {
-        context.startService(serviceIntent)
-      }
+      postBankSmsNotification(context, text, fingerprint, amountTitle)
     } catch (_error: Exception) {
-      // SMS_RECEIVED is briefly exempt from background-start limits; if the
-      // OEM still blocks us, fail soft — catch-up will pick up on next open.
+      // Missing POST_NOTIFICATIONS or OEM block — JS catch-up still lists the SMS.
     }
   }
 
-  /**
-   * True only when JS recently wrote ${SMS_JS_LIVENESS_FILENAME}.
-   * Missing / unreadable / stale → run native. Tray dedupe drops a double parse.
-   */
+  private fun postBankSmsNotification(
+    context: Context,
+    text: String,
+    fingerprint: String,
+    title: String,
+  ) {
+    ensureBankSmsChannel(context)
+    val trayId = "sms-candidate:bodyhash:" + djb2Hex(text.trim())
+    val tapUri = Uri.parse("expensemanager:///${SMS_LIVE_TAP_PATH}")
+      .buildUpon()
+      .appendQueryParameter("fp", fingerprint)
+      .build()
+    val tapIntent = Intent(Intent.ACTION_VIEW, tapUri).apply {
+      setPackage(context.packageName)
+      addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+    }
+    val immutable =
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+        PendingIntent.FLAG_IMMUTABLE
+      } else {
+        0
+      }
+    val contentIntent = PendingIntent.getActivity(
+      context,
+      trayId.hashCode(),
+      tapIntent,
+      PendingIntent.FLAG_UPDATE_CURRENT or immutable,
+    )
+    val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+      .setSmallIcon(${androidPackage}.R.drawable.notification_icon)
+      .setColor(Color.parseColor("#00B4FF"))
+      .setContentTitle(title)
+      .setContentText(text)
+      .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+      .setContentIntent(contentIntent)
+      .setAutoCancel(true)
+      .setPriority(NotificationCompat.PRIORITY_MAX)
+      .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+      .setDefaults(NotificationCompat.DEFAULT_ALL)
+      .build()
+    NotificationManagerCompat.from(context).notify(trayId, 0, notification)
+  }
+
+  private fun ensureBankSmsChannel(context: Context) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+    val manager = context.getSystemService(NotificationManager::class.java) ?: return
+    if (manager.getNotificationChannel(CHANNEL_ID) != null) return
+    val channel = NotificationChannel(
+      CHANNEL_ID,
+      "Bank SMS",
+      NotificationManager.IMPORTANCE_HIGH,
+    )
+    channel.enableVibration(true)
+    channel.vibrationPattern = longArrayOf(0, 250, 250, 250)
+    manager.createNotificationChannel(channel)
+  }
+
   private fun isJsListenerAlive(context: Context): Boolean {
     return try {
       val file = File(context.filesDir, JS_LIVENESS_FILENAME)
@@ -139,129 +214,186 @@ class SmsLiveReceiver : BroadcastReceiver() {
     }
   }
 
+  private fun readLiveConfig(context: Context): LiveConfig? {
+    return try {
+      val file = File(context.filesDir, CONFIG_FILENAME)
+      if (!file.isFile) return null
+      val json = JSONObject(file.readText())
+      LiveConfig(
+        enabled = json.optBoolean("enabled", false),
+        skip = stringList(json.optJSONArray("skip")),
+        currency = stringList(json.optJSONArray("currency")),
+        expense = stringList(json.optJSONArray("expense")),
+        income = stringList(json.optJSONArray("income")),
+      )
+    } catch (_error: Exception) {
+      null
+    }
+  }
+
+  private data class LiveConfig(
+    val enabled: Boolean,
+    val skip: List<String>,
+    val currency: List<String>,
+    val expense: List<String>,
+    val income: List<String>,
+  )
+
   companion object {
     private const val JS_LIVENESS_FILENAME = "${SMS_JS_LIVENESS_FILENAME}"
     private const val JS_LIVENESS_MAX_AGE_MS = ${SMS_JS_LIVENESS_MAX_AGE_MS}L
-  }
-}
-`;
-}
+    private const val CONFIG_FILENAME = "${SMS_LIVE_NATIVE_CONFIG_FILENAME}"
+    private const val CHANNEL_ID = "${SMS_LIVE_CHANNEL_ID}"
+    private const val AMOUNT_WINDOW = 24
 
-function smsLiveTaskServiceSource(androidPackage) {
-  return `package ${androidPackage}.sms
-
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.content.Intent
-import android.content.pm.ServiceInfo
-import android.os.Build
-import androidx.core.app.NotificationCompat
-import com.facebook.react.HeadlessJsTaskService
-import com.facebook.react.bridge.Arguments
-import com.facebook.react.jstasks.HeadlessJsTaskConfig
-
-/**
- * Bridges SMS_RECEIVED to JS headless task SmsLiveTask
- * (capture/android/smsLiveHeadless.ts).
- *
- * Must call startForeground within ~5s of startForegroundService or Android
- * (and Vivo freeze) kills the work — JS never posts the Bank SMS tray item
- * until the next open.
- */
-class SmsLiveTaskService : HeadlessJsTaskService() {
-  override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-    startProcessingForeground()
-    val result = super.onStartCommand(intent, flags, startId)
-    if (result == START_NOT_STICKY) {
-      stopSelf(startId)
-    }
-    return result
-  }
-
-  override fun onDestroy() {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-      stopForeground(STOP_FOREGROUND_REMOVE)
-    } else {
-      @Suppress("DEPRECATION")
-      stopForeground(true)
-    }
-    super.onDestroy()
-  }
-
-  override fun getTaskConfig(intent: Intent?): HeadlessJsTaskConfig? {
-    if (intent == null) return null
-    val body = intent.getStringExtra(EXTRA_BODY)?.trim().orEmpty()
-    if (body.isEmpty()) return null
-
-    val data = Arguments.createMap().apply {
-      putString("body", body)
-      val address = intent.getStringExtra(EXTRA_ORIGINATING_ADDRESS)
-      if (address != null) {
-        putString("originatingAddress", address)
-      } else {
-        putNull("originatingAddress")
+    private fun stringList(array: JSONArray?): List<String> {
+      if (array == null) return emptyList()
+      val out = ArrayList<String>(array.length())
+      for (i in 0 until array.length()) {
+        val value = array.optString(i, "").trim()
+        if (value.isNotEmpty()) out.add(value)
       }
-      putDouble(
-        "timestamp",
-        intent.getLongExtra(EXTRA_TIMESTAMP, System.currentTimeMillis()).toDouble(),
-      )
+      return out
     }
 
-    return HeadlessJsTaskConfig(
-      TASK_NAME,
-      data,
-      TASK_TIMEOUT_MS,
-      // Allow when a host is still attached but not on screen (Home / OEM
-      // freeze). Visible UI still prefers the JS listener.
-      true,
-    )
-  }
-
-  private fun startProcessingForeground() {
-    ensureProcessingChannel()
-    val notification = NotificationCompat.Builder(this, PROCESSING_CHANNEL_ID)
-      .setContentTitle("Bank SMS")
-      .setContentText("Reading message...")
-      .setSmallIcon(${androidPackage}.R.drawable.notification_icon)
-      .setPriority(NotificationCompat.PRIORITY_LOW)
-      .setSilent(true)
-      .setOngoing(true)
-      .setCategory(NotificationCompat.CATEGORY_SERVICE)
-      .build()
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-      startForeground(
-        PROCESSING_NOTIFICATION_ID,
-        notification,
-        ServiceInfo.FOREGROUND_SERVICE_TYPE_SHORT_SERVICE,
-      )
-    } else {
-      startForeground(PROCESSING_NOTIFICATION_ID, notification)
+    private fun matchesAnyKeyword(body: String, keywords: List<String>): Boolean {
+      return keywords.any { matchesKeyword(body, it) }
     }
-  }
 
-  private fun ensureProcessingChannel() {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-    val manager = getSystemService(NotificationManager::class.java) ?: return
-    val existing = manager.getNotificationChannel(PROCESSING_CHANNEL_ID)
-    if (existing != null) return
-    val channel = NotificationChannel(
-      PROCESSING_CHANNEL_ID,
-      "SMS processing",
-      NotificationManager.IMPORTANCE_LOW,
-    )
-    channel.setShowBadge(false)
-    channel.setSound(null, null)
-    manager.createNotificationChannel(channel)
-  }
+    private fun matchesKeyword(body: String, keyword: String): Boolean {
+      val needle = keyword.trim()
+      if (needle.isEmpty()) return false
+      val lowerBody = body.lowercase(Locale.ROOT)
+      val lowerNeedle = needle.lowercase(Locale.ROOT)
+      if (lowerNeedle.contains(' ')) {
+        val parts = lowerNeedle.split(Regex("\\\\s+")).filter { it.isNotEmpty() }
+        if (parts.isEmpty()) return false
+        var searchFrom = 0
+        while (searchFrom < lowerBody.length) {
+          val firstIdx = lowerBody.indexOf(parts[0], searchFrom)
+          if (firstIdx < 0) return false
+          if (!isBoundaryBefore(body, firstIdx)) {
+            searchFrom = firstIdx + 1
+            continue
+          }
+          var pos = firstIdx + parts[0].length
+          var matched = true
+          for (i in 1 until parts.size) {
+            while (pos < body.length && Character.isWhitespace(body[pos])) pos += 1
+            val part = parts[i]
+            if (pos + part.length > lowerBody.length ||
+              lowerBody.substring(pos, pos + part.length) != part
+            ) {
+              matched = false
+              break
+            }
+            pos += part.length
+          }
+          if (matched && isBoundaryAfter(body, firstIdx, pos - firstIdx)) {
+            return true
+          }
+          searchFrom = firstIdx + 1
+        }
+        return false
+      }
+      var searchFrom = 0
+      while (searchFrom < lowerBody.length) {
+        val idx = lowerBody.indexOf(lowerNeedle, searchFrom)
+        if (idx < 0) return false
+        if (isBoundaryBefore(body, idx) && isBoundaryAfter(body, idx, needle.length)) {
+          return true
+        }
+        searchFrom = idx + 1
+      }
+      return false
+    }
 
-  companion object {
-    const val TASK_NAME = "SmsLiveTask"
-    const val EXTRA_BODY = "body"
-    const val EXTRA_ORIGINATING_ADDRESS = "originatingAddress"
-    const val EXTRA_TIMESTAMP = "timestamp"
-    private const val TASK_TIMEOUT_MS = 60_000L
-    private const val PROCESSING_CHANNEL_ID = "sms-live-processing"
-    private const val PROCESSING_NOTIFICATION_ID = 0x534D53
+    /** Must mirror domain/sms/keywordGate.ts WORD_CHAR ([a-z0-9_], ASCII). */
+    private fun isWordChar(ch: Char?): Boolean {
+      if (ch == null) return false
+      return (ch in 'a'..'z') || (ch in 'A'..'Z') || (ch in '0'..'9') || ch == '_'
+    }
+
+    private fun isBoundaryBefore(body: String, index: Int): Boolean {
+      if (index <= 0) return true
+      return !isWordChar(body[index - 1])
+    }
+
+    private fun isBoundaryAfter(body: String, start: Int, length: Int): Boolean {
+      val after = start + length
+      if (after >= body.length) return true
+      return !isWordChar(body[after])
+    }
+
+    private fun extractAmountTitle(body: String, currency: List<String>): String? {
+      val marker = firstCurrencyMarker(body, currency) ?: return null
+      val windowStart = maxOf(0, marker.start - AMOUNT_WINDOW)
+      val windowEnd = minOf(body.length, marker.end + AMOUNT_WINDOW)
+      val window = body.substring(windowStart, windowEnd)
+      val regex = Regex("\\\\d{1,3}(?:,\\\\d{2,3})*(?:\\\\.\\\\d{1,2})?|\\\\d+(?:\\\\.\\\\d{1,2})?")
+      var best: Triple<Int, Int, String>? = null
+      for (match in regex.findAll(window)) {
+        val absStart = windowStart + match.range.first
+        val absEnd = windowStart + match.range.last + 1
+        val gap = spanGap(marker.start, marker.end, absStart, absEnd)
+        val after = absStart >= marker.end
+        val current = Triple(gap, if (after) 0 else 1, match.value)
+        val prev = best
+        if (
+          prev == null ||
+          current.first < prev.first ||
+          (current.first == prev.first && current.second < prev.second)
+        ) {
+          best = current
+        }
+      }
+      val amount = best?.third ?: return null
+      val chip = marker.chip
+      return if (chip == "₹") "₹$amount" else "$chip $amount"
+    }
+
+    private data class Marker(val chip: String, val start: Int, val end: Int)
+
+    private fun firstCurrencyMarker(body: String, currency: List<String>): Marker? {
+      val lower = body.lowercase(Locale.ROOT)
+      var best: Marker? = null
+      for (raw in currency) {
+        val chip = raw.trim()
+        if (chip.isEmpty()) continue
+        val idx = lower.indexOf(chip.lowercase(Locale.ROOT))
+        if (idx < 0) continue
+        val candidate = Marker(chip, idx, idx + chip.length)
+        val prev = best
+        if (
+          prev == null ||
+          candidate.start < prev.start ||
+          (candidate.start == prev.start && chip.length > prev.chip.length)
+        ) {
+          best = candidate
+        }
+      }
+      return best
+    }
+
+    private fun spanGap(startA: Int, endA: Int, startB: Int, endB: Int): Int {
+      if (endA <= startB) return startB - endA
+      if (endB <= startA) return startA - endB
+      return 0
+    }
+
+    private fun hashFingerprint(address: String?, body: String): String {
+      val normalized = (address?.trim() ?: "") + "|" + body.trim()
+      return "hash:" + djb2Hex(normalized)
+    }
+
+    /** Same djb2 as domain/sms/fingerprint.ts djb2Hex. */
+    fun djb2Hex(input: String): String {
+      var hash = 5381
+      for (ch in input) {
+        hash = (hash * 33) xor ch.code
+      }
+      return (hash.toLong() and 0xFFFFFFFFL).toString(16).padStart(8, '0')
+    }
   }
 }
 `;
@@ -270,8 +402,10 @@ class SmsLiveTaskService : HeadlessJsTaskService() {
 module.exports = {
   writeSmsLiveNativeSources,
   smsLiveReceiverSource,
-  smsLiveTaskServiceSource,
   applySmsLiveProguard,
   SMS_JS_LIVENESS_FILENAME,
   SMS_JS_LIVENESS_MAX_AGE_MS,
+  SMS_LIVE_NATIVE_CONFIG_FILENAME,
+  SMS_LIVE_CHANNEL_ID,
+  SMS_LIVE_TAP_PATH,
 };

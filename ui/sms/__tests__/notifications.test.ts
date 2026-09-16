@@ -3,13 +3,10 @@ import { Platform } from 'react-native';
 import { isoToLocalDate } from '@/domain/dates/calendarDate';
 import type { SmsCandidate, SmsAccountChip } from '@/domain/sms';
 import {
-  LIVE_SMS_NOTIFICATION_DELAY_MS,
   buildSmsNotificationContent,
-  liveSmsNotificationDelayMs,
   smsNotificationBodyKey,
-  smsNotificationIdentifier,
+  smsNotificationIdentifierFromBody,
   __resetSmsNotificationDedupeForTests,
-  __setLiveSmsNotificationSleepForTests,
   showSmsCandidateNotification,
 } from '@/ui/sms/notifications';
 
@@ -125,42 +122,18 @@ describe('sms notification content', () => {
     expect(body).toContain('Possible duplicate · 4 days far received vs parsed');
   });
 
-  it('builds a stable identifier from fingerprint', () => {
-    expect(smsNotificationIdentifier('dev:99')).toBe('sms-candidate:dev:99');
+  it('builds a body-hash tray id shared with native posts', () => {
+    const body = 'INR 1,250.00 debited';
+    expect(smsNotificationIdentifierFromBody(body)).toMatch(
+      /^sms-candidate:bodyhash:[0-9a-f]{8}$/,
+    );
+    expect(smsNotificationIdentifierFromBody(`  ${body}  `)).toBe(
+      smsNotificationIdentifierFromBody(body),
+    );
   });
 
   it('normalizes body keys for dedupe', () => {
     expect(smsNotificationBodyKey('  hello  ')).toBe('body:hello');
-  });
-});
-
-describe('live SMS tray delay', () => {
-  it('waits 5s from SMS arrival', () => {
-    const now = 1_700_000_000_000;
-    expect(LIVE_SMS_NOTIFICATION_DELAY_MS).toBe(5_000);
-    expect(
-      liveSmsNotificationDelayMs(new Date(now).toISOString(), now),
-    ).toBe(5_000);
-  });
-
-  it('shortens the wait by time already elapsed', () => {
-    const now = 1_700_000_000_000;
-    expect(
-      liveSmsNotificationDelayMs(new Date(now - 2_000).toISOString(), now),
-    ).toBe(3_000);
-  });
-
-  it('posts immediately when 5s have already passed', () => {
-    const now = 1_700_000_000_000;
-    expect(
-      liveSmsNotificationDelayMs(new Date(now - 6_000).toISOString(), now),
-    ).toBe(0);
-  });
-
-  it('uses the full 5s when receivedAt is not a date', () => {
-    expect(liveSmsNotificationDelayMs('not-a-date', 1_700_000_000_000)).toBe(
-      5_000,
-    );
   });
 });
 
@@ -192,7 +165,7 @@ describe('showSmsCandidateNotification dedupe', () => {
     expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
     expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledWith(
       expect.objectContaining({
-        identifier: 'sms-candidate:dev:42',
+        identifier: smsNotificationIdentifierFromBody(candidate.body),
         content: expect.objectContaining({
           title: '-₹1,250.00',
           priority: 'max',
@@ -244,7 +217,7 @@ describe('showSmsCandidateNotification dedupe', () => {
     expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
     expect(Notifications.scheduleNotificationAsync.mock.calls[0]![0]).toEqual(
       expect.objectContaining({
-        identifier: 'sms-candidate:dev:same',
+        identifier: smsNotificationIdentifierFromBody(candidate.body),
       }),
     );
   });
@@ -272,10 +245,12 @@ describe('showSmsCandidateNotification dedupe', () => {
     const ids = Notifications.scheduleNotificationAsync.mock.calls.map(
       (call) => call[0].identifier as string,
     );
-    expect(ids.sort()).toEqual([
-      'sms-candidate:dev:1',
-      'sms-candidate:dev:2',
-    ]);
+    expect(ids.sort()).toEqual(
+      [
+        smsNotificationIdentifierFromBody(first.body),
+        smsNotificationIdentifierFromBody(second.body),
+      ].sort(),
+    );
   });
 
   it('rapid sequential different SMS still each notify once', async () => {
@@ -293,116 +268,15 @@ describe('showSmsCandidateNotification dedupe', () => {
     expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(3);
   });
 
-  it('waits in-process then posts immediately for a just-received SMS', async () => {
-    const now = 1_700_000_000_000;
-    const nowSpy = jest.spyOn(Date, 'now').mockReturnValue(now);
-    const sleep = jest.fn(async () => {});
-    __setLiveSmsNotificationSleepForTests(sleep);
-    try {
-      await showSmsCandidateNotification(
-        makeCandidate({
-          fingerprint: 'dev:fresh',
-          receivedAt: new Date(now).toISOString(),
-          body: 'HDFC: INR 99.00 debited just now',
-        }),
-        accounts,
-        '₹',
-      );
-      expect(sleep).toHaveBeenCalledWith(5_000);
-      expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledWith(
-        expect.objectContaining({
-          identifier: 'sms-candidate:dev:fresh',
-          trigger: null,
-        }),
-      );
-    } finally {
-      nowSpy.mockRestore();
-    }
-  });
-
-  it('sleeps before posting so the phone SMS popup can finish first', async () => {
-    const now = 1_700_000_000_000;
-    const nowSpy = jest.spyOn(Date, 'now').mockReturnValue(now);
-    const order: string[] = [];
-    __setLiveSmsNotificationSleepForTests(async () => {
-      order.push('sleep');
-    });
-    Notifications.scheduleNotificationAsync.mockImplementation(async () => {
-      order.push('schedule');
-      return 'id';
-    });
-    try {
-      await showSmsCandidateNotification(
-        makeCandidate({
-          fingerprint: 'dev:order',
-          receivedAt: new Date(now).toISOString(),
-          body: 'HDFC: INR 50.00 debited just now',
-        }),
-        accounts,
-        '₹',
-      );
-      expect(order).toEqual(['sleep', 'schedule']);
-    } finally {
-      nowSpy.mockRestore();
-    }
-  });
-
-  it('does not use Android TIME_INTERVAL (Doze can delay that for hours)', async () => {
-    const now = 1_700_000_000_000;
-    const nowSpy = jest.spyOn(Date, 'now').mockReturnValue(now);
-    __setLiveSmsNotificationSleepForTests(async () => {});
-    try {
-      await showSmsCandidateNotification(
-        makeCandidate({
-          fingerprint: 'dev:no-alarm',
-          receivedAt: new Date(now).toISOString(),
-          body: 'HDFC: INR 10.00 debited just now',
-        }),
-        accounts,
-        '₹',
-      );
-      const trigger = Notifications.scheduleNotificationAsync.mock.calls[0]?.[0]
-        ?.trigger;
-      expect(trigger).toBeNull();
-    } finally {
-      nowSpy.mockRestore();
-    }
-  });
-
-  it('unmarks dedupe if the in-process wait throws so a retry can notify', async () => {
-    const now = 1_700_000_000_000;
-    const nowSpy = jest.spyOn(Date, 'now').mockReturnValue(now);
+  it('posts immediately with trigger null (no alarm / no in-process wait)', async () => {
     const candidate = makeCandidate({
-      fingerprint: 'dev:sleep-fail',
-      receivedAt: new Date(now).toISOString(),
-      body: 'HDFC: INR 20.00 debited just now',
+      fingerprint: 'dev:fresh',
+      body: 'HDFC: INR 99.00 debited just now',
     });
-    __setLiveSmsNotificationSleepForTests(async () => {
-      throw new Error('sleep failed');
-    });
-    try {
-      await expect(
-        showSmsCandidateNotification(candidate, accounts, '₹'),
-      ).rejects.toThrow('sleep failed');
-      expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
-
-      __setLiveSmsNotificationSleepForTests(async () => {});
-      await expect(
-        showSmsCandidateNotification(candidate, accounts, '₹'),
-      ).resolves.toBe(true);
-      expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
-    } finally {
-      nowSpy.mockRestore();
-    }
-  });
-
-  it('posts immediately when the SMS is already older than 5s', async () => {
-    const sleep = jest.fn(async () => {});
-    __setLiveSmsNotificationSleepForTests(sleep);
-    await showSmsCandidateNotification(makeCandidate(), accounts, '₹');
-    expect(sleep).not.toHaveBeenCalled();
+    await showSmsCandidateNotification(candidate, accounts, '₹');
     expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledWith(
       expect.objectContaining({
+        identifier: smsNotificationIdentifierFromBody(candidate.body),
         trigger: null,
       }),
     );

@@ -53,8 +53,9 @@ const { Colors } = AndroidConfig;
 
 /**
  * SMS read + live listener + local notifications.
- * Writes small + large notification icons + SmsLive native sources so they
- * survive prebuild (android/ is gitignored).
+ * Writes small + large notification icons + SmsLiveReceiver so they
+ * survive prebuild (android/ is gitignored). The receiver posts the tray
+ * item itself — no headless JS / foreground service.
  *
  * Icon changes do NOT apply via Metro reload — only after native rebuild +
  * reinstall of the APK on the device.
@@ -75,9 +76,6 @@ function withAndroidSmsPermissions(config, props = {}) {
       'android.permission.RECEIVE_SMS',
       'android.permission.POST_NOTIFICATIONS',
       'android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS',
-      'android.permission.WAKE_LOCK',
-      'android.permission.FOREGROUND_SERVICE',
-      'android.permission.FOREGROUND_SERVICE_SHORT_SERVICE',
     ]);
 
     const mainApplication = getMainApplicationOrThrow(config.modResults);
@@ -142,7 +140,7 @@ function withAndroidSmsPermissions(config, props = {}) {
   return config;
 }
 
-/** Manifest receiver + headless service for background live SMS alerts. */
+/** Manifest receiver for background live SMS alerts (posts the tray item itself). */
 function ensureSmsLiveComponents(mainApplication) {
   if (!mainApplication.receiver) {
     mainApplication.receiver = [];
@@ -176,20 +174,12 @@ function ensureSmsLiveComponents(mainApplication) {
     });
   }
 
+  // Previous builds registered a headless FGS. Remove it so we do not keep
+  // two live-SMS paths after prebuild.
   const serviceName = '.sms.SmsLiveTaskService';
-  const serviceAttrs = {
-    'android:name': serviceName,
-    'android:exported': 'false',
-    'android:foregroundServiceType': 'shortService',
-  };
-  const existingService = mainApplication.service.find(
-    (s) => s.$?.['android:name'] === serviceName,
+  mainApplication.service = mainApplication.service.filter(
+    (s) => s.$?.['android:name'] !== serviceName,
   );
-  if (existingService) {
-    existingService.$ = { ...existingService.$, ...serviceAttrs };
-  } else {
-    mainApplication.service.push({ $: serviceAttrs });
-  }
 }
 
 /**
@@ -276,5 +266,5 @@ module.exports = createRunOncePlugin(
   withAndroidSmsPermissions,
   'with-android-sms-permissions',
   // Bump when icon write paths or SmsLive Kotlin change so prebuild re-applies.
-  '1.8.0',
+  '1.9.1',
 );

@@ -41,6 +41,7 @@ import {
   startSmsJsLivenessHeartbeat,
   stopSmsJsLivenessHeartbeat,
   subscribeToIncomingSms,
+  syncSmsLiveNativeGate,
   type CapturedSmsMessage,
 } from '@/capture';
 import {
@@ -243,6 +244,14 @@ export function SmsProvider({ children }: { children: ReactNode }) {
     const live = settings?.liveNotificationsEnabled ?? false;
     setParsingEnabled(parsing);
     setLiveNotificationsEnabled(live);
+    await syncSmsLiveNativeGate({
+      parsingEnabled: parsing,
+      liveNotificationsEnabled: live,
+      skip: settings?.skip,
+      currency: settings?.currency,
+      expense: settings?.expense,
+      income: settings?.income,
+    });
     if (!parsing) {
       setCandidates([]);
       setInboxReady(true);

@@ -48,6 +48,12 @@ export async function requestNotificationPermission(): Promise<boolean> {
   return mod.requestNotificationPermission();
 }
 
+export async function requestExactAlarmPermission(): Promise<void> {
+  if (Platform.OS !== 'android') return;
+  const mod = await import('./android/exactAlarm');
+  await mod.requestExactAlarmPermission();
+}
+
 export async function checkBatteryUnrestrictedReviewed(): Promise<boolean> {
   if (Platform.OS !== 'android') return true;
   const mod = await import('./android/batteryOptimization');
@@ -65,6 +71,14 @@ export async function openAppBatterySettings(): Promise<void> {
   const mod = await import('./android/batteryOptimization');
   await mod.openAppBatterySettings();
 }
+
+export {
+  buildSmsLiveNativeConfig,
+  writeSmsLiveNativeConfig,
+  syncSmsLiveNativeGate,
+  SMS_LIVE_NATIVE_CONFIG_FILENAME,
+  type SmsLiveNativeConfig,
+} from './android/smsLiveNativeConfig';
 
 export function startSmsJsLivenessHeartbeat(): void {
   if (Platform.OS !== 'android') return;

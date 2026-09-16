@@ -17,6 +17,8 @@ type FlowAccent = { solid: string; soft: string };
 
 type Props = {
   remarks: string;
+  /** Bump from guided add to focus notes and open the keyboard. */
+  remarksFocusRequestId?: number;
   accountId: string | null;
   categoryId: string | null;
   isTransfer: boolean;
@@ -42,6 +44,7 @@ type Props = {
 
 export function TransactionFormSecondaryFields({
   remarks,
+  remarksFocusRequestId,
   accountId,
   categoryId,
   isTransfer,
@@ -75,6 +78,7 @@ export function TransactionFormSecondaryFields({
           categoryId={isTransfer ? null : categoryId}
           placeholder="Notes…"
           editable={!saving}
+          focusRequestId={remarksFocusRequestId}
           containerStyle={{ marginBottom: 0 }}
         />
       </TransactionFieldGroup>

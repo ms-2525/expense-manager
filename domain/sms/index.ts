@@ -16,9 +16,11 @@ export { extractTransactionDate, type ExtractedDate } from './extractDate';
 export {
   buildSmsFingerprint,
   buildSmsHashFingerprint,
+  djb2Hex,
   fingerprintStateForMessage,
   mergeMigratedFingerprintState,
   smsFingerprintHashAlias,
+  smsLiveTrayBodyHash,
 } from './fingerprint';
 export {
   bodyContainsKeyword,

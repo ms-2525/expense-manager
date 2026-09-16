@@ -24,7 +24,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const { withDangerousMod, createRunOncePlugin } = require('expo/config-plugins');
+const { withFinalizedMod, createRunOncePlugin } = require('expo/config-plugins');
 const {
   RELEASE_APPLICATION_ID,
   DEV_APPLICATION_ID,
@@ -167,7 +167,11 @@ function applyAndroidDevVariantGradle(contents) {
 
 function withAndroidDevVariant(config) {
   assertConfiguredReleasePackage(config.android?.package);
-  return withDangerousMod(config, [
+  // Finalized (not dangerous): the template copy renames `com.helloworld` to
+  // the sanitized app name (WM$G → com.wmg), and only the regular
+  // `withPackageGradle` step puts RELEASE_APPLICATION_ID back. A dangerous mod
+  // would run before that fix and read the wrong namespace.
+  return withFinalizedMod(config, [
     'android',
     async (modConfig) => {
       const gradlePath = path.join(
@@ -191,7 +195,7 @@ function withAndroidDevVariant(config) {
 module.exports = createRunOncePlugin(
   withAndroidDevVariant,
   'withAndroidDevVariant',
-  '1.2.0',
+  '1.2.1',
 );
 module.exports.applyAndroidDevVariantGradle = applyAndroidDevVariantGradle;
 module.exports.RELEASE_APPLICATION_ID = RELEASE_APPLICATION_ID;

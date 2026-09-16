@@ -1,9 +1,11 @@
 import {
   buildSmsFingerprint,
   buildSmsHashFingerprint,
+  djb2Hex,
   fingerprintStateForMessage,
   mergeMigratedFingerprintState,
   smsFingerprintHashAlias,
+  smsLiveTrayBodyHash,
 } from '../fingerprint';
 
 const baseMessage = {
@@ -23,6 +25,20 @@ describe('buildSmsFingerprint', () => {
     const fp = buildSmsFingerprint(baseMessage);
     expect(fp).toBe(buildSmsHashFingerprint(baseMessage));
     expect(fp.startsWith('hash:')).toBe(true);
+  });
+});
+
+describe('djb2Hex', () => {
+  it('is stable and 8 hex chars', () => {
+    expect(djb2Hex('INR 100 debited')).toMatch(/^[0-9a-f]{8}$/);
+    expect(djb2Hex('INR 100 debited')).toBe(djb2Hex('INR 100 debited'));
+    expect(djb2Hex('INR 100 debited')).not.toBe(djb2Hex('INR 200 debited'));
+  });
+});
+
+describe('smsLiveTrayBodyHash', () => {
+  it('trims the SMS body', () => {
+    expect(smsLiveTrayBodyHash('  hello  ')).toBe(djb2Hex('hello'));
   });
 });
 

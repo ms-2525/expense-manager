@@ -6,6 +6,8 @@
  * shows today / now — those seeds are not “already picked.”
  * SMS add: date and time come from the message (or receivedAt) — skip those
  * sheets. The user can still change them by tapping the field.
+ * Last step is remarks (focus notes + keyboard), not payment / payee / tags.
+ * Cancel on a sheet still stops the chain. Time Clear (empty time) continues.
  */
 
 import type { TransactionType } from '@/storage/local';
@@ -21,6 +23,7 @@ export type GuidedEntryStep =
   | 'time'
   | 'category'
   | 'subcategory'
+  | 'remarks'
   | 'done';
 
 export type GuidedEntryFields = {
@@ -90,13 +93,13 @@ export function nextGuidedEntryStep(
   if (snapshot.dateNeedsPick) return 'date';
   if (snapshot.timeNeedsPick) return 'time';
 
-  if (snapshot.type === 'transfer') return 'done';
+  if (snapshot.type === 'transfer') return 'remarks';
 
   if (snapshot.categoryId == null) return 'category';
   if (snapshot.categoryHasSubs && snapshot.subcategoryId == null) {
     return 'subcategory';
   }
-  return 'done';
+  return 'remarks';
 }
 
 /** Merge live form fields with guided flags (and optional post-pick overrides). */

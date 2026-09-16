@@ -169,9 +169,10 @@ type TransactionFormProps = {
   initialAmountBlank?: boolean;
   /**
    * Auto-open the next incomplete field
-   * (type → account → amount → date → time → cat → sub).
+   * (type → account → amount → date → time → cat → sub → remarks).
    * `blank`: type first; date/time always open after amount (today/now seed is not a pick).
    * `sms`: skip type, date, time, and any field the SMS already filled.
+   * Last step focuses Remarks and opens the keyboard. Cancel still stops the chain.
    * Omit / null for edit, copy, catch-up, refund-link.
    */
   guidedEntry?: GuidedEntryMode | null;
@@ -405,7 +406,9 @@ export function TransactionForm({
     cancelSubOpenRef.current?.();
     cancelSubOpenRef.current = null;
     const hasSubs = categoryHasSubcategories(scopedSubs, categoryId);
-    const { openSubcategory } = guided.afterCategoryPicked(hasSubs);
+    const { openSubcategory } = guided.afterCategoryPicked(hasSubs, {
+      categoryId,
+    });
     if (!openSubcategory) return;
     // Wait for category sheet exit so two overlay Modals do not animate at once.
     cancelSubOpenRef.current = afterOverlayExit(() => {
@@ -737,6 +740,7 @@ export function TransactionForm({
 
           <TransactionFormSecondaryFields
             remarks={values.remarks}
+            remarksFocusRequestId={guided.remarksFocusRequestId}
             accountId={values.accountId}
             categoryId={values.categoryId}
             isTransfer={isTransfer}

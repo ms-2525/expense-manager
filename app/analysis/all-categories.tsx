@@ -110,9 +110,6 @@ export default function AnalysisAllCategoriesRoute() {
                 totalMinor={donut.totalMinor}
                 currencySymbol={data.currencySymbol}
                 amountDisplayFormat={data.amountDisplayFormat}
-                onSlicePress={(slice) => {
-                  if (slice.category) hubSheet.openCategory(slice.category);
-                }}
               />
             </AnalysisChartCard>
           </View>

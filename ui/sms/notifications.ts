@@ -4,6 +4,7 @@ import { Platform } from 'react-native';
 import {
   accountLabelForHome,
   collectSmsParseCautions,
+  smsLiveTrayBodyHash,
   smsParseCautionSummary,
 } from '@/domain/sms';
 import type { SmsCandidate, SmsAccountChip } from '@/domain/sms';
@@ -30,39 +31,6 @@ import {
 const SMS_CHANNEL_ID = 'sms-candidates';
 
 /**
- * Wait in-process after the SMS arrives so the phone's own SMS heads-up can
- * finish. Do not use TIME_INTERVAL — Android Doze can delay that for hours.
- */
-export const LIVE_SMS_NOTIFICATION_DELAY_MS = 5_000;
-
-/**
- * Remaining wait from SMS arrival until the tray may heads-up.
- * Already past the window → 0 (post immediately).
- */
-export function liveSmsNotificationDelayMs(
-  receivedAt: string,
-  nowMs: number = Date.now(),
-): number {
-  const receivedMs = Date.parse(receivedAt);
-  if (!Number.isFinite(receivedMs)) return LIVE_SMS_NOTIFICATION_DELAY_MS;
-  return Math.max(0, LIVE_SMS_NOTIFICATION_DELAY_MS - (nowMs - receivedMs));
-}
-
-const defaultLiveSmsSleep = (ms: number): Promise<void> =>
-  new Promise((resolve) => {
-    setTimeout(resolve, ms);
-  });
-
-let liveSmsSleep = defaultLiveSmsSleep;
-
-/** Test only — avoid a real 5s wait. Pass null to restore. */
-export function __setLiveSmsNotificationSleepForTests(
-  fn: ((ms: number) => Promise<void>) | null,
-): void {
-  liveSmsSleep = fn ?? defaultLiveSmsSleep;
-}
-
-/**
  * Session dedupe: Android SMS_RECEIVED can fire more than once for one message
  * (OEM / dual-SIM quirks). Without this, each fire posts a separate tray item.
  * Cleared only on process death — fine for live alerts.
@@ -86,9 +54,9 @@ export async function ensureSmsNotificationSetup(): Promise<boolean> {
   return true;
 }
 
-/** Stable tray id so re-fires replace the same notification instead of stacking. */
-export function smsNotificationIdentifier(fingerprint: string): string {
-  return `sms-candidate:${fingerprint}`;
+/** Stable tray id so re-fires (and the native receiver) replace the same item. */
+export function smsNotificationIdentifierFromBody(body: string): string {
+  return `sms-candidate:bodyhash:${smsLiveTrayBodyHash(body)}`;
 }
 
 /** Body-only key when fingerprint may differ (enrich race: hash vs dev:id). */
@@ -179,17 +147,11 @@ export async function showSmsCandidateNotification(
   ) {
     return false;
   }
-  // Mark before wait/post so concurrent re-fires of the same SMS are dropped.
+  // Mark before post so concurrent re-fires of the same SMS are dropped.
   notifiedFingerprints.add(fingerprintKey);
   notifiedBodyKeys.add(bodyKey);
 
   try {
-    const delayMs = liveSmsNotificationDelayMs(candidate.receivedAt);
-    if (delayMs > 0) {
-      // In-process wait — do not use TIME_INTERVAL. Android 12+ without exact
-      // alarms batches that 5s reminder into Doze windows (hours later).
-      await liveSmsSleep(delayMs);
-    }
     const { title, body } = buildSmsNotificationContent(
       candidate,
       accounts,
@@ -199,7 +161,7 @@ export async function showSmsCandidateNotification(
       amountDisplayFormat,
     );
     await Notifications.scheduleNotificationAsync({
-      identifier: smsNotificationIdentifier(fingerprintKey),
+      identifier: smsNotificationIdentifierFromBody(candidate.body),
       content: {
         title,
         body,
@@ -236,7 +198,6 @@ export function __resetSmsNotificationDedupeForTests(): void {
   notifiedFingerprints.clear();
   notifiedBodyKeys.clear();
   handledTapIds.clear();
-  liveSmsSleep = defaultLiveSmsSleep;
   __resetSmsNotificationTapForTests();
 }
 
@@ -291,7 +252,9 @@ export function smsFingerprintFromNotificationResponse(
     identifier.startsWith('sms-candidate:')
   ) {
     const fromId = identifier.slice('sms-candidate:'.length);
-    if (fromId.length > 0) return fromId;
+    if (fromId.startsWith('dev:') || fromId.startsWith('hash:')) {
+      return fromId;
+    }
   }
   return null;
 }

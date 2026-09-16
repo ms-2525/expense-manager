@@ -23,6 +23,7 @@ import { useSmsRescan } from '@/ui/sms/useSmsRescan';
 import { smsHelperText } from '@/ui/sms/smsHelperStyles';
 import { useSoftRefreshLoading } from '@/ui/hooks/useSoftRefreshLoading';
 import { listRefreshPaint } from '@/ui/presentation/listRefreshPaint';
+import { syncSmsLiveNativeGate } from '@/capture';
 import {
   getSmsHelperSettings,
   listAccounts,
@@ -213,6 +214,7 @@ export default function SmsHelperSettingsScreen() {
         currency: next.currency,
         excludeAccountNumbers: next.excludeAccountNumbers,
       });
+      await syncSmsLiveNativeGate(saved);
       setSettings(saved);
       setError(null);
       await refreshCatchUp();

@@ -4,6 +4,7 @@ import {
   peekSmsNotificationTap,
   rememberSmsNotificationTap,
   smsNotificationTapBodyFor,
+  subscribeSmsNotificationTapRemembered,
   takeSmsNotificationTap,
   __resetSmsNotificationTapForTests,
 } from '@/ui/sms/smsNotificationTap';
@@ -11,6 +12,16 @@ import {
 describe('sms notification tap queue', () => {
   beforeEach(() => {
     __resetSmsNotificationTapForTests();
+  });
+
+  it('notifies subscribers when a tap is remembered', () => {
+    const seen: string[] = [];
+    const stop = subscribeSmsNotificationTapRemembered(() => {
+      seen.push(peekSmsNotificationTap() ?? '');
+    });
+    rememberSmsNotificationTap('hash:live');
+    expect(seen).toEqual(['hash:live']);
+    stop();
   });
 
   it('builds Add transaction href from the SMS id', () => {

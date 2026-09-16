@@ -39,7 +39,7 @@ describe('nextGuidedEntryStep', () => {
     ).toBe('amount');
   });
 
-  it('income/expense: amount → date → time → category → subcategory when has subs', () => {
+  it('income/expense: amount → date → time → category → subcategory → remarks', () => {
     expect(
       nextGuidedEntryStep({
         ...base,
@@ -94,7 +94,7 @@ describe('nextGuidedEntryStep', () => {
         categoryId: 'c1',
         categoryHasSubs: false,
       }),
-    ).toBe('done');
+    ).toBe('remarks');
 
     expect(
       nextGuidedEntryStep({
@@ -108,10 +108,10 @@ describe('nextGuidedEntryStep', () => {
         subcategoryId: 's1',
         categoryHasSubs: true,
       }),
-    ).toBe('done');
+    ).toBe('remarks');
   });
 
-  it('transfer: from → to → amount → date → time → done (no category)', () => {
+  it('transfer: from → to → amount → date → time → remarks (no category)', () => {
     expect(
       nextGuidedEntryStep({
         ...base,
@@ -173,7 +173,7 @@ describe('nextGuidedEntryStep', () => {
         dateNeedsPick: false,
         timeNeedsPick: false,
       }),
-    ).toBe('done');
+    ).toBe('remarks');
   });
 
   it('SMS path: skip filled amount/account/date/time → category', () => {
@@ -207,7 +207,7 @@ describe('nextGuidedEntryStep', () => {
     ).toBe('category');
   });
 
-  it('SMS transfer: skip date/time after amount → done', () => {
+  it('SMS transfer: skip date/time after amount → remarks', () => {
     expect(
       nextGuidedEntryStep({
         ...base,
@@ -217,7 +217,7 @@ describe('nextGuidedEntryStep', () => {
         transferToAccountId: 'to',
         amount: '50',
       }),
-    ).toBe('done');
+    ).toBe('remarks');
   });
 });
 

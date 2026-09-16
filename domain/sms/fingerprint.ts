@@ -1,13 +1,18 @@
 import type { RawSmsMessage } from './types';
 import type { SmsFingerprintState } from './types';
 
-/** Deterministic string hash (djb2) for fingerprint fallback. */
-function djb2Hash(input: string): string {
+/** Deterministic string hash (djb2) — must match `SmsLiveReceiver` Kotlin. */
+export function djb2Hex(input: string): string {
   let hash = 5381;
   for (let i = 0; i < input.length; i += 1) {
     hash = (hash * 33) ^ input.charCodeAt(i);
   }
   return (hash >>> 0).toString(16).padStart(8, '0');
+}
+
+/** Tray id key shared with native live SMS posts (`sms-candidate:bodyhash:{hex}`). */
+export function smsLiveTrayBodyHash(body: string): string {
+  return djb2Hex(body.trim());
 }
 
 /**
@@ -18,7 +23,7 @@ function djb2Hash(input: string): string {
 export function buildSmsHashFingerprint(message: RawSmsMessage): string {
   const address = message.originatingAddress?.trim() ?? '';
   const normalized = `${address}|${message.body.trim()}`;
-  return `hash:${djb2Hash(normalized)}`;
+  return `hash:${djb2Hex(normalized)}`;
 }
 
 /**

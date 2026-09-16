@@ -3,6 +3,7 @@ import { AppState, Platform, StyleSheet, Text, View } from 'react-native';
 
 import {
   checkNotificationPermission,
+  requestExactAlarmPermission,
   requestNotificationPermission,
 } from '@/capture';
 import { DEFAULT_CARD_PAYMENT_REMINDER_TIME_HM } from '@/domain/creditCardStatus';
@@ -12,6 +13,10 @@ import {
   openAppDatabase,
   updateCardPaymentReminderPrefs,
 } from '@/storage/local';
+import {
+  hasCardExactAlarmBeenAsked,
+  markCardExactAlarmAsked,
+} from '@/storage/prefs/cardExactAlarmAsk';
 import { syncCardPaymentReminderSchedule } from '@/application/cards/syncCardPaymentReminderSchedule';
 import { Button } from '@/ui/components/Button';
 import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
@@ -20,6 +25,7 @@ import { TimeField } from '@/ui/components/TimeField';
 import { Toggle } from '@/ui/components/Toggle';
 import { selectSheetStyles } from '@/ui/components/selectSheetStyles';
 import { CardPaymentReminderHeaderButton } from '@/ui/cards/CardPaymentReminderHeaderButton';
+import { shouldAskCardExactAlarm } from '@/ui/cards/cardExactAlarmPrompt';
 import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
 
 type ChromeUser = {
@@ -38,6 +44,7 @@ export function useCardPaymentReminderChrome(
   dialog: ReactNode;
 } {
   const [enabled, setEnabled] = useState(false);
+  const [persistedEnabled, setPersistedEnabled] = useState(false);
   const [timeHm, setTimeHm] = useState(DEFAULT_CARD_PAYMENT_REMINDER_TIME_HM);
   const [timeDisplayFormat, setTimeDisplayFormat] = useState(
     DEFAULT_TIME_DISPLAY_FORMAT,
@@ -64,6 +71,7 @@ export function useCardPaymentReminderChrome(
       const profile = await getUserProfile(db, user.userId);
       if (profile) {
         setEnabled(profile.cardPaymentReminderEnabled);
+        setPersistedEnabled(profile.cardPaymentReminderEnabled);
         setTimeHm(profile.cardPaymentReminderTimeHm);
         setTimeDisplayFormat(profile.timeDisplayFormat);
       }
@@ -110,6 +118,18 @@ export function useCardPaymentReminderChrome(
           );
           return;
         }
+        if (
+          shouldAskCardExactAlarm({
+            enabled,
+            persistedEnabled,
+            alreadyAsked: await hasCardExactAlarmBeenAsked(),
+          })
+        ) {
+          // Mark first: the settings page resolves only after the user
+          // returns, and we must not re-prompt on every later Save.
+          await markCardExactAlarmAsked();
+          await requestExactAlarmPermission();
+        }
       }
 
       const db = await openAppDatabase();
@@ -118,6 +138,7 @@ export function useCardPaymentReminderChrome(
         timeHm,
       });
       await syncCardPaymentReminderSchedule(db, user.userId);
+      setPersistedEnabled(enabled);
       setVisible(false);
       onSaved?.();
     } catch (e) {
@@ -132,6 +153,7 @@ export function useCardPaymentReminderChrome(
     user?.userId,
     busy,
     enabled,
+    persistedEnabled,
     timeHm,
     onSaved,
     refreshPermission,

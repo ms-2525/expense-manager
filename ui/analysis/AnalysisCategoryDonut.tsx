@@ -1,31 +1,42 @@
 /**
  * Category-share donut for the All-categories screen (react-native-svg).
  * Colours come from `buildCategoryDonut`; the list rows reuse them as legend
- * dots. Tap a category slice to open its transactions (Others is display-only).
+ * dots. Outside % labels (5%+) sit on a leader/arrow in the slice colour.
+ * Drag around the ring to rotate; slices are not tappable (list rows open
+ * the transaction sheet — SVG stroke hit-boxes would open the wrong slice).
  */
 
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, G } from 'react-native-svg';
+import {
+  Gesture,
+  GestureDetector,
+  GestureHandlerRootView,
+} from 'react-native-gesture-handler';
+import { runOnJS } from 'react-native-reanimated';
+import Svg, { Circle, G, Path, Text as SvgText } from 'react-native-svg';
 
 import type { AmountDisplayFormat } from '@/domain/money';
 import { MoneyText } from '@/ui/components/MoneyText';
 import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
 
-import { type CategoryDonutSlice, donutSegments } from './categoryDonut';
+import {
+  CATEGORY_DONUT_CHART,
+  categoryDonutChartMetrics,
+  type CategoryDonutSlice,
+  donutCallouts,
+  donutFingerAngle,
+  donutRotationAfterDrag,
+  donutSegments,
+} from './categoryDonut';
 
-const SIZE = 188;
-const STROKE = 26;
-const CENTER = SIZE / 2;
-const RADIUS = (SIZE - STROKE) / 2;
-const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
+const METRICS = categoryDonutChartMetrics();
 
 type Props = {
   slices: CategoryDonutSlice[];
   totalMinor: number;
   currencySymbol: string;
   amountDisplayFormat: AmountDisplayFormat;
-  /** Tap a category slice; the Others slice stays display-only. */
-  onSlicePress?: (slice: CategoryDonutSlice) => void;
 };
 
 export function AnalysisCategoryDonut({
@@ -33,79 +44,195 @@ export function AnalysisCategoryDonut({
   totalMinor,
   currencySymbol,
   amountDisplayFormat,
-  onSlicePress,
 }: Props) {
-  const segments = donutSegments(slices, CIRCUMFERENCE);
+  const [rotation, setRotation] = useState(0);
+  const [box, setBox] = useState(METRICS.canvas);
+  const rotationRef = useRef(0);
+  const boxRef = useRef(METRICS.canvas);
+  const dragRef = useRef<{
+    startFinger: number | null;
+    startRotation: number;
+  }>({ startFinger: null, startRotation: 0 });
+
+  const segments = donutSegments(slices, METRICS.circumference);
+  const callouts = donutCallouts(slices, rotation);
+  const ringRotate = -90 + (rotation * 180) / Math.PI;
+  const scale = box / METRICS.canvas;
+  const holeSize = CATEGORY_DONUT_CHART.ringSize * scale;
+  const holePad = METRICS.labelPad * scale;
+
+  const applyDragStart = useCallback((x: number, y: number) => {
+    const size = boxRef.current;
+    const center = size / 2;
+    const deadzone = (METRICS.holeRadius * size) / METRICS.canvas;
+    dragRef.current = {
+      startFinger: donutFingerAngle(x, y, center, center, deadzone),
+      startRotation: rotationRef.current,
+    };
+  }, []);
+
+  const applyDragMove = useCallback((x: number, y: number) => {
+    const size = boxRef.current;
+    const center = size / 2;
+    const deadzone = (METRICS.holeRadius * size) / METRICS.canvas;
+    const angle = donutFingerAngle(x, y, center, center, deadzone);
+    if (angle == null) return;
+    const drag = dragRef.current;
+    if (drag.startFinger == null) {
+      drag.startFinger = angle;
+      drag.startRotation = rotationRef.current;
+      return;
+    }
+    const next = donutRotationAfterDrag(
+      drag.startFinger,
+      angle,
+      drag.startRotation,
+    );
+    rotationRef.current = next;
+    setRotation(next);
+  }, []);
+
+  const pan = useMemo(
+    () =>
+      Gesture.Pan()
+        .maxPointers(1)
+        .minDistance(4)
+        .onStart((e) => {
+          'worklet';
+          runOnJS(applyDragStart)(e.x, e.y);
+        })
+        .onUpdate((e) => {
+          'worklet';
+          runOnJS(applyDragMove)(e.x, e.y);
+        }),
+    [applyDragStart, applyDragMove],
+  );
 
   return (
-    <View style={styles.wrap}>
-      <View style={styles.chart}>
-        <Svg width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`}>
-          <G transform={`rotate(-90 ${CENTER} ${CENTER})`}>
-            <Circle
-              cx={CENTER}
-              cy={CENTER}
-              r={RADIUS}
-              fill="none"
-              stroke={colors.stroke}
-              strokeWidth={STROKE}
-            />
-            {segments.map((segment) => {
-              const tappable =
-                segment.slice.category != null && onSlicePress != null;
-              return (
+    <GestureHandlerRootView style={styles.gestureRoot}>
+      <View
+        style={styles.wrap}
+        onLayout={(e) => {
+          const width = Math.round(e.nativeEvent.layout.width);
+          if (width <= 0) return;
+          const next = Math.min(width, METRICS.canvas);
+          if (next === boxRef.current) return;
+          boxRef.current = next;
+          setBox(next);
+        }}
+      >
+        <GestureDetector gesture={pan}>
+          <View
+            collapsable={false}
+            style={[styles.chart, { width: box, height: box }]}
+            accessible
+            accessibilityRole="adjustable"
+            accessibilityLabel="Category share chart. Drag around the ring to rotate."
+            accessibilityHint="Open a category from the list below."
+          >
+            <Svg
+              width={box}
+              height={box}
+              viewBox={`0 0 ${METRICS.canvas} ${METRICS.canvas}`}
+              pointerEvents="none"
+            >
+              <G
+                transform={`rotate(${ringRotate} ${METRICS.center} ${METRICS.center})`}
+              >
                 <Circle
-                  key={segment.slice.key}
-                  cx={CENTER}
-                  cy={CENTER}
-                  r={RADIUS}
+                  cx={METRICS.center}
+                  cy={METRICS.center}
+                  r={METRICS.ringRadius}
                   fill="none"
-                  stroke={segment.slice.color}
-                  strokeWidth={STROKE}
-                  strokeDasharray={segment.dashArray}
-                  strokeDashoffset={segment.dashOffset}
-                  strokeLinecap="butt"
-                  accessible={tappable}
-                  accessibilityLabel={
-                    tappable
-                      ? `${segment.slice.label} — tap for transactions`
-                      : undefined
-                  }
-                  onPress={
-                    tappable ? () => onSlicePress?.(segment.slice) : undefined
-                  }
+                  stroke={colors.stroke}
+                  strokeWidth={METRICS.stroke}
                 />
-              );
-            })}
-          </G>
-        </Svg>
-        <View pointerEvents="none" style={styles.center}>
-          <Text style={styles.centerLabel}>Total</Text>
-          <MoneyText
-            minor={totalMinor}
-            currencySymbol={currencySymbol}
-            amountDisplayFormat={amountDisplayFormat}
-            size="lg"
-            numberOfLines={1}
-            style={styles.centerAmount}
-          />
-        </View>
+                {segments.map((segment) => (
+                  <Circle
+                    key={segment.slice.key}
+                    cx={METRICS.center}
+                    cy={METRICS.center}
+                    r={METRICS.ringRadius}
+                    fill="none"
+                    stroke={segment.slice.color}
+                    strokeWidth={METRICS.stroke}
+                    strokeDasharray={segment.dashArray}
+                    strokeDashoffset={segment.dashOffset}
+                    strokeLinecap="butt"
+                  />
+                ))}
+              </G>
+              {callouts.map((callout) => (
+                <G key={callout.key}>
+                  <Path
+                    d={callout.leaderPath}
+                    fill="none"
+                    stroke={callout.color}
+                    strokeWidth={1.5}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  <Path d={callout.arrowPath} fill={callout.color} />
+                  <SvgText
+                    x={callout.textX}
+                    y={callout.textY}
+                    fill={callout.color}
+                    fontSize={fontSize.sm}
+                    fontFamily={fonts.medium}
+                    textAnchor={callout.textAnchor}
+                    alignmentBaseline="middle"
+                  >
+                    {callout.text}
+                  </SvgText>
+                </G>
+              ))}
+            </Svg>
+            <View
+              pointerEvents="none"
+              style={[
+                styles.center,
+                {
+                  left: holePad,
+                  top: holePad,
+                  width: holeSize,
+                  height: holeSize,
+                },
+              ]}
+            >
+              <Text style={styles.centerLabel}>Total</Text>
+              <MoneyText
+                minor={totalMinor}
+                currencySymbol={currencySymbol}
+                amountDisplayFormat={amountDisplayFormat}
+                size="lg"
+                numberOfLines={1}
+                style={{
+                  maxWidth:
+                    holeSize - METRICS.stroke * 2 * scale - space[8],
+                }}
+              />
+            </View>
+          </View>
+        </GestureDetector>
       </View>
-    </View>
+    </GestureHandlerRootView>
   );
 }
 
 const styles = StyleSheet.create({
+  gestureRoot: {
+    alignSelf: 'stretch',
+  },
   wrap: {
     alignItems: 'center',
     paddingVertical: space[4],
   },
   chart: {
-    width: SIZE,
-    height: SIZE,
+    width: METRICS.canvas,
+    height: METRICS.canvas,
   },
   center: {
-    ...StyleSheet.absoluteFill,
+    position: 'absolute',
     alignItems: 'center',
     justifyContent: 'center',
     gap: space[2],
@@ -114,8 +241,5 @@ const styles = StyleSheet.create({
     fontFamily: fonts.medium,
     fontSize: fontSize.xs,
     color: colors.textMuted,
-  },
-  centerAmount: {
-    maxWidth: SIZE - STROKE * 2 - space[8],
   },
 });

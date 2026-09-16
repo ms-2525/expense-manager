@@ -38,9 +38,6 @@ const REQUIRED_PERMISSIONS = [
   'android.permission.RECEIVE_SMS',
   'android.permission.POST_NOTIFICATIONS',
   'android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS',
-  'android.permission.WAKE_LOCK',
-  'android.permission.FOREGROUND_SERVICE',
-  'android.permission.FOREGROUND_SERVICE_SHORT_SERVICE',
 ];
 
 const REQUIRED_META = [
@@ -51,9 +48,7 @@ const REQUIRED_META = [
 
 const REQUIRED_MANIFEST_PARTS = [
   'SmsLiveReceiver',
-  'SmsLiveTaskService',
   'android.provider.Telephony.SMS_RECEIVED',
-  'shortService',
   '@drawable/notification_icon',
   '@drawable/notification_large_icon',
 ];
@@ -73,10 +68,7 @@ const REQUIRED_DRAWABLES = [
 
 /** Manifest declares these; without sources every SMS_RECEIVED fails to instantiate. */
 const SMS_JAVA_REL = `java/${RELEASE_APPLICATION_ID.replace(/\./g, '/')}/sms`;
-const REQUIRED_SMS_LIVE_SOURCES = [
-  `${SMS_JAVA_REL}/SmsLiveReceiver.kt`,
-  `${SMS_JAVA_REL}/SmsLiveTaskService.kt`,
-];
+const REQUIRED_SMS_LIVE_SOURCES = [`${SMS_JAVA_REL}/SmsLiveReceiver.kt`];
 
 function fail(msg) {
   console.error(`verify-android-sms: ${msg}`);
@@ -157,27 +149,6 @@ for (const rel of REQUIRED_SMS_LIVE_SOURCES) {
   if (!src.includes(`package ${RELEASE_APPLICATION_ID}.sms`)) {
     fail(`${rel} has unexpected package declaration`);
   }
-  if (rel.includes('SmsLiveTaskService') && !src.includes('SmsLiveTask')) {
-    fail(`${rel} must reference headless task name SmsLiveTask`);
-  }
-  if (
-    rel.includes('SmsLiveTaskService') &&
-    !src.includes('putNull("originatingAddress")')
-  ) {
-    fail(`${rel} must null-safe originatingAddress for JS headless payload`);
-  }
-  if (
-    rel.includes('SmsLiveTaskService') &&
-    !src.includes('startForeground')
-  ) {
-    fail(`${rel} must startForeground so OEM cannot freeze the live tray path`);
-  }
-  if (
-    rel.includes('SmsLiveReceiver') &&
-    !src.includes('catch (_error: Exception)')
-  ) {
-    fail(`${rel} must soft-catch startForegroundService failures`);
-  }
   if (
     rel.includes('SmsLiveReceiver') &&
     !src.includes('isJsListenerAlive')
@@ -192,42 +163,46 @@ for (const rel of REQUIRED_SMS_LIVE_SOURCES) {
   }
   if (
     rel.includes('SmsLiveReceiver') &&
+    !src.includes('sms_live_native.json')
+  ) {
+    fail(`${rel} must read sms_live_native.json (live toggle + keywords)`);
+  }
+  if (
+    rel.includes('SmsLiveReceiver') &&
     src.includes('isUiInteractive')
   ) {
     fail(`${rel} must not skip native on isVisible / isUiInteractive`);
   }
   if (
     rel.includes('SmsLiveReceiver') &&
-    !src.includes('startForegroundService')
+    !src.includes('NotificationManagerCompat')
   ) {
-    fail(`${rel} must startForegroundService (not background startService)`);
+    fail(`${rel} must post the Bank SMS tray item itself (NotificationCompat)`);
+  }
+  if (
+    rel.includes('SmsLiveReceiver') &&
+    src.includes('startForegroundService')
+  ) {
+    fail(`${rel} must not start a foreground service / headless JS task`);
+  }
+  if (
+    rel.includes('SmsLiveReceiver') &&
+    src.includes('HeadlessJsTaskService')
+  ) {
+    fail(`${rel} must not boot Headless JS — that waits for the UI thread`);
   }
 }
 
-const HEADLESS_TASK = 'SmsLiveTask';
+const staleService = path.join(mainRoot, SMS_JAVA_REL, 'SmsLiveTaskService.kt');
+if (fs.existsSync(staleService)) {
+  fail('SmsLiveTaskService.kt must be deleted — live SMS posts from the receiver');
+}
+if (manifest.includes('SmsLiveTaskService')) {
+  fail('AndroidManifest must not declare SmsLiveTaskService');
+}
 const indexJs = fs.readFileSync(path.join(__dirname, '../index.js'), 'utf8');
-const headlessTs = fs.readFileSync(
-  path.join(__dirname, '../capture/android/smsLiveHeadless.ts'),
-  'utf8',
-);
-const pkgJson = JSON.parse(
-  fs.readFileSync(path.join(__dirname, '../package.json'), 'utf8'),
-);
-if (pkgJson.main !== 'index.js') {
-  fail(`package.json main must be index.js (got ${pkgJson.main}) so headless registers first`);
-}
-if (!indexJs.includes('registerHeadlessTask')) {
-  fail('index.js must register the SMS headless task');
-}
-if (!headlessTs.includes(`SMS_LIVE_HEADLESS_TASK = '${HEADLESS_TASK}'`)) {
-  fail(`smsLiveHeadless.ts must export task name ${HEADLESS_TASK}`);
-}
-const serviceSrc = fs.readFileSync(
-  path.join(mainRoot, SMS_JAVA_REL, 'SmsLiveTaskService.kt'),
-  'utf8',
-);
-if (!serviceSrc.includes(`const val TASK_NAME = "${HEADLESS_TASK}"`)) {
-  fail(`SmsLiveTaskService.kt TASK_NAME must be ${HEADLESS_TASK}`);
+if (indexJs.includes('registerHeadlessTask')) {
+  fail('index.js must not register a live-SMS headless task');
 }
 
 if (!manifest.includes('android.permission.BROADCAST_SMS')) {
@@ -297,7 +272,7 @@ if (!fs.existsSync(proguardPath)) {
 const proguard = fs.readFileSync(proguardPath, 'utf8');
 if (!proguard.includes(`${RELEASE_APPLICATION_ID}.sms`)) {
   fail(
-    `proguard-rules.pro must keep ${RELEASE_APPLICATION_ID}.sms (live SMS receiver/service; written by smsLiveNativeSources on prebuild)`,
+    `proguard-rules.pro must keep ${RELEASE_APPLICATION_ID}.sms (live SMS receiver; written by smsLiveNativeSources on prebuild)`,
   );
 }
 
@@ -319,7 +294,6 @@ if (fs.existsSync(packagedReleaseManifest)) {
     'POST_NOTIFICATIONS',
     'REQUEST_IGNORE_BATTERY_OPTIMIZATIONS',
     'SmsLiveReceiver',
-    'SmsLiveTaskService',
     'notification_icon',
     'notification_large_icon',
   ]) {
@@ -343,7 +317,7 @@ if (fs.existsSync(getSmsGradle)) {
 }
 
 console.log(
-  'verify-android-sms: OK — manifest, colors, small+large tray icons, SmsLive sources, headless task name lock, get-sms gradle',
+  'verify-android-sms: OK — manifest, colors, small+large tray icons, SmsLive receiver posts tray, get-sms gradle',
 );
 console.log(
   'verify-android-sms: NOTE — tray icon changes only appear after rebuild + reinstall of the APK (not Metro reload).',

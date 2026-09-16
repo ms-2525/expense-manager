@@ -268,6 +268,10 @@ export default function RootLayout() {
                 options={{ ...detailScreenOptions, title: 'SMS inbox' }}
               />
               <Stack.Screen
+                name="sms-live-tap"
+                options={{ headerShown: false, animation: 'none' }}
+              />
+              <Stack.Screen
                 name="recurring-catch-up"
                 options={{
                   ...sheetScreenOptions,

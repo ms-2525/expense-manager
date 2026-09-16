@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react';
 import renderer, { act } from 'react-test-renderer';
 import { Text } from 'react-native';
-import { Circle, Path, Svg } from 'react-native-svg';
+import { Circle, Line, Path, Svg } from 'react-native-svg';
 
 import { AnalysisCategoryTrend } from '../AnalysisCategoryTrend';
 import type { CategoryTrendPoint } from '../categoryTrend';
@@ -69,7 +69,29 @@ describe('AnalysisCategoryTrend', () => {
     );
     expect(countDots(tree)).toBe(2);
     expect(countLinePaths(tree)).toBe(1);
-    expect(chartWidth(tree)).toBe(320);
+    expect(tree.root.findAllByType(Line).length).toBeGreaterThanOrEqual(1);
+    expect(chartWidth(tree)).toBe(276);
+    expect(textContent(tree)).toEqual(
+      expect.arrayContaining(['-25', '-20', '-15', '-10']),
+    );
+  });
+
+  it('labels Y-axis amounts in thousands k (2k, 100k)', () => {
+    const tree = render(
+      <AnalysisCategoryTrend
+        points={[
+          { key: '2026-09-01', label: 'Sep', amountMinor: -1_00_000 * 100 },
+          { key: '2026-08-01', label: 'Aug', amountMinor: -200_000 },
+        ]}
+        subtitle="All categories · expense · newest to oldest"
+        color="#123456"
+      />,
+    );
+    layoutChart(tree);
+
+    expect(textContent(tree)).toEqual(
+      expect.arrayContaining(['0', '-50k', '-100k', 'Sep', 'Aug']),
+    );
   });
 
   it('grows wider than the card so long windows scroll on', () => {

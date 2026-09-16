@@ -16,6 +16,7 @@ import {
   canOpenSmsAddAfterNotificationTap,
   peekSmsNotificationTap,
   rememberSmsNotificationTap,
+  subscribeSmsNotificationTapRemembered,
   takeSmsNotificationTap,
 } from '@/ui/sms/smsNotificationTap';
 
@@ -46,6 +47,12 @@ export function useSmsNotificationTapOpen(input: {
     const sub = addSmsNotificationResponseListener(queueTap);
     return () => sub.remove();
   }, [queueTap]);
+
+  useEffect(() => {
+    return subscribeSmsNotificationTapRemembered(() => {
+      setTapEpoch((epoch) => epoch + 1);
+    });
+  }, []);
 
   useEffect(() => {
     if (!userId || !featureAvailable) return;

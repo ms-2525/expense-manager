@@ -96,6 +96,48 @@ describe('RemarksField', () => {
     expect(tree!.root.findByType(TextInput).props.editable).toBe(false);
   });
 
+  it('does not open suggestions when guided focusRequestId bumps', () => {
+    mockPastNotes = ['Ice Cream', 'Ice Cream for Mummy'];
+    let tree: renderer.ReactTestRenderer;
+
+    act(() => {
+      tree = renderer.create(
+        <RemarksField
+          value=""
+          onChangeText={() => {}}
+          accountId="acc-1"
+          categoryId="cat-1"
+          focusRequestId={0}
+        />,
+      );
+    });
+
+    act(() => {
+      tree!.update(
+        <RemarksField
+          value=""
+          onChangeText={() => {}}
+          accountId="acc-1"
+          categoryId="cat-1"
+          focusRequestId={1}
+        />,
+      );
+    });
+
+    const input = tree!.root.findByType(TextInput);
+    expect(input.props.autoFocus).toBeFalsy();
+    expect(tree!.root.findAllByProps({ testID: 'remarks-suggestions' })).toHaveLength(
+      0,
+    );
+
+    act(() => {
+      input.props.onFocus?.();
+    });
+    expect(tree!.root.findAllByProps({ testID: 'remarks-suggestions' })).toHaveLength(
+      0,
+    );
+  });
+
   it('does not show suggestions for a pre-filled value until the user edits', () => {
     mockPastNotes = ['Ice Cream', 'Ice Cream for Mummy', 'Natural Ice Cream'];
     let tree: renderer.ReactTestRenderer;
