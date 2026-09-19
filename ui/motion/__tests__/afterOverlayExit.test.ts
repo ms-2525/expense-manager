@@ -1,6 +1,8 @@
 import {
+  afterHostImeFocus,
   afterOverlayExit,
   afterOverlayReplace,
+  overlayHostImeFocusDelay,
   overlayExitDuration,
 } from '@/ui/motion';
 
@@ -35,6 +37,17 @@ describe('afterOverlayReplace', () => {
     afterOverlayExit(next);
     expect(next).not.toHaveBeenCalled();
     jest.advanceTimersByTime(overlayExitDuration);
+    expect(next).toHaveBeenCalledTimes(1);
+  });
+
+  it('afterHostImeFocus waits past overlay unmount so the host can take the IME', () => {
+    const next = jest.fn();
+    afterHostImeFocus(next);
+    jest.advanceTimersByTime(overlayExitDuration);
+    expect(next).not.toHaveBeenCalled();
+    jest.advanceTimersByTime(overlayHostImeFocusDelay - overlayExitDuration - 1);
+    expect(next).not.toHaveBeenCalled();
+    jest.advanceTimersByTime(1);
     expect(next).toHaveBeenCalledTimes(1);
   });
 });

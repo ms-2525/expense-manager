@@ -2,12 +2,13 @@
  * Auto-open next incomplete field while adding a transaction (blank / SMS).
  * Keeps TransactionForm free of chain state machines.
  * SMS starts with date/time already confirmed (`initialGuidedPickFlags`).
- * Last auto-ask is remarks (focus + keyboard). Cancel still stops the chain.
+ * Last auto-ask is remarks (focus + keyboard after the picker Modal has
+ * released the window). Cancel still stops the chain.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { afterOverlayExit } from '@/ui/motion';
+import { afterHostImeFocus, afterOverlayExit } from '@/ui/motion';
 import {
   buildGuidedEntrySnapshot,
   initialGuidedPickFlags,
@@ -174,7 +175,10 @@ export function useGuidedTransactionEntry({
     (overrides?: Partial<GuidedEntrySnapshot>) => {
       if (!guidedRef.current.active) return;
       cancelOpenRef.current?.();
-      cancelOpenRef.current = afterOverlayExit(() => {
+      const next = nextGuidedEntryStep(snapshot(overrides));
+      const wait =
+        next === 'remarks' ? afterHostImeFocus : afterOverlayExit;
+      cancelOpenRef.current = wait(() => {
         cancelOpenRef.current = null;
         if (!guidedRef.current.active) return;
         openStep(nextGuidedEntryStep(snapshot(overrides)));
@@ -248,7 +252,9 @@ export function useGuidedTransactionEntry({
     guidedRef.current.typeConfirmed = !flags.typeNeedsPick;
     guidedRef.current.dateConfirmed = !flags.dateNeedsPick;
     guidedRef.current.timeConfirmed = !flags.timeNeedsPick;
-    const cancel = afterOverlayExit(() => {
+    const first = nextGuidedEntryStep(snapshot());
+    const wait = first === 'remarks' ? afterHostImeFocus : afterOverlayExit;
+    const cancel = wait(() => {
       if (!guidedRef.current.active) return;
       openStep(nextGuidedEntryStep(snapshot()));
     });

@@ -66,7 +66,6 @@ import {
   fieldStyles,
   fieldValueTypography,
 } from '@/ui/components/fieldStyles';
-import { useSuppressPreKeyboardFocusScroll } from '@/ui/components/KeyboardAwareScroll';
 import {
   REMARKS_DEFAULT_MAX_LINES,
   REMARKS_INPUT_PAD_V,
@@ -138,7 +137,6 @@ export function RemarksField({
   valueRef.current = value;
   const blurCloseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const buffered = useBufferedTextInput(value, onChangeText);
-  const suppressPreKeyboardFocusScroll = useSuppressPreKeyboardFocusScroll();
   const prevFocusRequestId = useRef(focusRequestId);
   const suggestionListRef =
     useRef<ComponentRef<typeof SuggestionScrollView>>(null);
@@ -187,15 +185,11 @@ export function RemarksField({
     if (prevFocusRequestId.current === focusRequestId) return;
     prevFocusRequestId.current = focusRequestId;
     if (!editable) return;
-    const release = suppressPreKeyboardFocusScroll();
+    // Do not lock KeyboardAwareScroll here. Remarks is often below the fold;
+    // scrollEnabled={false} stops Android from raising the field, so the IME
+    // never opens (keyboardDidShow then never scrolls either).
     buffered.inputRef.current?.focus();
-    return release;
-  }, [
-    buffered.inputRef,
-    editable,
-    focusRequestId,
-    suppressPreKeyboardFocusScroll,
-  ]);
+  }, [buffered.inputRef, editable, focusRequestId]);
 
   const onContentSizeChange = useCallback(
     (e: NativeSyntheticEvent<TextInputContentSizeChangeEventData>) => {

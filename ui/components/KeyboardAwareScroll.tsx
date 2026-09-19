@@ -18,8 +18,9 @@
  * Newly mounted auto-focused fields (e.g. SMS Helper “+” chips) also trigger
  * a native pre-keyboard scroll-into-view, then our keyboardDidShow scroll —
  * two jumps. Call `useSuppressPreKeyboardFocusScroll()` before focusing those
- * inputs; we temporarily set `scrollEnabled={false}` so only the post-keyboard
- * scroll runs.
+ * **already-visible** inputs; we temporarily set `scrollEnabled={false}` so
+ * only the post-keyboard scroll runs. Do **not** use it for guided Remarks —
+ * that field is below the fold, and locking scroll keeps the IME closed.
  *
  * Nested lists (Remarks suggestions): do **not** set this scroll `scrollEnabled={false}`
  * while the panel is open — on Android that also stops the inner list. Isolation is

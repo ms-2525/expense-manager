@@ -1,7 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import React from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import renderer, { act } from 'react-test-renderer';
 
@@ -52,6 +52,7 @@ describe('RemarksField', () => {
     expect(src).not.toMatch(
       /import\s*\{[^}]*FORM_ACTION_PRESS_PROPS/,
     );
+    expect(src).not.toMatch('useSuppressPreKeyboardFocusScroll');
 
     let tree: renderer.ReactTestRenderer;
     act(() => {
@@ -94,6 +95,49 @@ describe('RemarksField', () => {
     const well = wellOf(tree!);
     expect(well.props.onPress).toBeUndefined();
     expect(tree!.root.findByType(TextInput).props.editable).toBe(false);
+  });
+
+  it('does not lock form scroll before guided remarks focus on Android', () => {
+    const originalOs = Platform.OS;
+    Object.defineProperty(Platform, 'OS', {
+      configurable: true,
+      get: () => 'android',
+    });
+    try {
+      let tree: renderer.ReactTestRenderer;
+      act(() => {
+        tree = renderer.create(
+          <KeyboardAwareScroll>
+            <RemarksField
+              value=""
+              onChangeText={() => {}}
+              focusRequestId={0}
+            />
+          </KeyboardAwareScroll>,
+        );
+      });
+
+      act(() => {
+        tree!.update(
+          <KeyboardAwareScroll>
+            <RemarksField
+              value=""
+              onChangeText={() => {}}
+              focusRequestId={1}
+            />
+          </KeyboardAwareScroll>,
+        );
+      });
+
+      expect(
+        tree!.root.findByType(KeyboardAwareScrollView).props.scrollEnabled,
+      ).not.toBe(false);
+    } finally {
+      Object.defineProperty(Platform, 'OS', {
+        configurable: true,
+        get: () => originalOs,
+      });
+    }
   });
 
   it('does not open suggestions when guided focusRequestId bumps', () => {

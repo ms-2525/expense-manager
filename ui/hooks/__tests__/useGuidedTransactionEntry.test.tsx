@@ -7,7 +7,7 @@ import { Text } from 'react-native';
 import renderer, { act } from 'react-test-renderer';
 
 import type { GuidedEntryFields } from '@/ui/components/transactionGuidedEntry';
-import { overlayExitDuration } from '@/ui/motion/tokens';
+import { overlayHostImeFocusDelay, overlayExitDuration } from '@/ui/motion';
 
 import {
   useGuidedTransactionEntry,
@@ -87,6 +87,12 @@ describe('useGuidedTransactionEntry remarks focus', () => {
     act(() => {
       jest.advanceTimersByTime(overlayExitDuration);
     });
+    // Overlay unmount uses this same clock — focusing here still hits the Modal window.
+    expect(api.remarksFocusRequestId).toBe(0);
+
+    act(() => {
+      jest.advanceTimersByTime(overlayHostImeFocusDelay - overlayExitDuration);
+    });
     expect(api.remarksFocusRequestId).toBe(1);
   });
 
@@ -127,6 +133,10 @@ describe('useGuidedTransactionEntry remarks focus', () => {
     act(() => {
       jest.advanceTimersByTime(overlayExitDuration);
     });
+    expect(api.remarksFocusRequestId).toBe(0);
+    act(() => {
+      jest.advanceTimersByTime(overlayHostImeFocusDelay - overlayExitDuration);
+    });
     expect(api.remarksFocusRequestId).toBe(1);
   });
 
@@ -151,6 +161,10 @@ describe('useGuidedTransactionEntry remarks focus', () => {
     expect(api.remarksFocusRequestId).toBe(0);
     act(() => {
       jest.advanceTimersByTime(overlayExitDuration);
+    });
+    expect(api.remarksFocusRequestId).toBe(0);
+    act(() => {
+      jest.advanceTimersByTime(overlayHostImeFocusDelay - overlayExitDuration);
     });
     expect(api.remarksFocusRequestId).toBe(1);
   });

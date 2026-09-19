@@ -5,7 +5,15 @@
  * full-screen Modals + layout animations and feels choppy (category → subcategory).
  */
 
-import { overlayExitDuration } from '@/ui/motion/tokens';
+import { motionDuration, overlayExitDuration } from '@/ui/motion/tokens';
+
+/**
+ * Overlay unmount uses {@link overlayExitDuration}. Focusing a host TextInput
+ * on that same tick still hits the closing Modal window — Android will not
+ * show the IME. Wait one extra fade so the Activity has the window back.
+ */
+export const overlayHostImeFocusDelay =
+  overlayExitDuration + motionDuration.fade;
 
 /**
  * Run `next` after the shared overlay exit window.
@@ -13,6 +21,16 @@ import { overlayExitDuration } from '@/ui/motion/tokens';
  */
 export function afterOverlayExit(next: () => void): () => void {
   const id = setTimeout(next, overlayExitDuration);
+  return () => clearTimeout(id);
+}
+
+/**
+ * Run `next` after overlay exit plus the host IME handoff.
+ * Use when focusing a field on the screen behind a closing Modal.
+ * Opening another overlay still uses {@link afterOverlayExit}.
+ */
+export function afterHostImeFocus(next: () => void): () => void {
+  const id = setTimeout(next, overlayHostImeFocusDelay);
   return () => clearTimeout(id);
 }
 

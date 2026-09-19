@@ -6,7 +6,8 @@
  * shows today / now — those seeds are not “already picked.”
  * SMS add: date and time come from the message (or receivedAt) — skip those
  * sheets. The user can still change them by tapping the field.
- * Last step is remarks (focus notes + keyboard), not payment / payee / tags.
+ * Last step is remarks (focus notes + keyboard after the picker Modal has
+ * released the window), not payment / payee / tags.
  * Cancel on a sheet still stops the chain. Time Clear (empty time) continues.
  */
 
