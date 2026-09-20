@@ -1,13 +1,17 @@
 /**
  * Type-view month fold — one matrix: Inflow / Outflow / Net × Income / Expense / Investment.
- * The whole type column is one press target → that type’s full month list.
+ * Each type column is still one press target (header + body cells) → that
+ * type’s full month list. Rows (not columns) are the layout axis so every
+ * cell in a logical row shares height.
  */
 
+import { type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { AppPressable } from '@/ui/components/AppPressable';
 import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
 
+import { analysisMatrixRowAlign } from './analysisMatrixChrome';
 import { analysisPanelStyles } from './analysisPanelStyles';
 import type { CalendarTypeKpiMatrix } from './calendarChrome';
 
@@ -16,6 +20,30 @@ type Props = {
   onColumnPress?: (key: CalendarTypeKpiMatrix['columns'][number]['key']) => void;
 };
 
+type TypeCol = CalendarTypeKpiMatrix['columns'][number];
+
+function TypeColumn({
+  col,
+  onColumnPress,
+  children,
+}: {
+  col: TypeCol;
+  onColumnPress?: Props['onColumnPress'];
+  children: ReactNode;
+}) {
+  return (
+    <AppPressable
+      accessibilityRole="button"
+      accessibilityLabel={`Show all ${col.label} transactions for this month`}
+      disabled={!onColumnPress}
+      style={[styles.typeCol, { backgroundColor: col.soft }]}
+      onPress={() => onColumnPress?.(col.key)}
+    >
+      {children}
+    </AppPressable>
+  );
+}
+
 export function AnalysisCalendarTypeKpiMatrix({
   matrix,
   onColumnPress,
@@ -23,49 +51,54 @@ export function AnalysisCalendarTypeKpiMatrix({
   return (
     <View style={[analysisPanelStyles.panel, styles.table]}>
       <View style={styles.grid}>
-        <View style={styles.labelCol}>
-          <View style={styles.headCell} />
-          {matrix.rows.map((row) => (
-            <View key={row.key} style={styles.bodyCell}>
+        <View style={styles.headerRow}>
+          <View style={[styles.labelCol, styles.headCell]} />
+          {matrix.columns.map((col) => (
+            <TypeColumn
+              key={col.key}
+              col={col}
+              onColumnPress={onColumnPress}
+            >
+              <View style={[styles.headCell, styles.fill]}>
+                <View style={[styles.dot, { backgroundColor: col.solid }]} />
+                <Text
+                  style={[styles.colHeadText, { color: col.solid }]}
+                  numberOfLines={1}
+                >
+                  {col.label}
+                </Text>
+              </View>
+            </TypeColumn>
+          ))}
+        </View>
+        {matrix.rows.map((row) => (
+          <View key={row.key} style={styles.bodyRow}>
+            <View style={[styles.labelCol, styles.bodyCell]}>
               <Text style={styles.rowLabel} numberOfLines={1}>
                 {row.label}
               </Text>
             </View>
-          ))}
-        </View>
-        {matrix.columns.map((col, colIndex) => (
-          <AppPressable
-            key={col.key}
-            accessibilityRole="button"
-            accessibilityLabel={`Show all ${col.label} transactions for this month`}
-            disabled={!onColumnPress}
-            style={[styles.typeCol, { backgroundColor: col.soft }]}
-            onPress={() => onColumnPress?.(col.key)}
-          >
-            <View style={styles.headCell}>
-              <View style={[styles.dot, { backgroundColor: col.solid }]} />
-              <Text
-                style={[styles.colHeadText, { color: col.solid }]}
-                numberOfLines={1}
-              >
-                {col.label}
-              </Text>
-            </View>
-            {matrix.rows.map((row) => {
+            {matrix.columns.map((col, colIndex) => {
               const cell = row.cells[colIndex];
               if (!cell) return null;
               return (
-                <View key={row.key} style={styles.bodyCell}>
-                  <Text style={styles.cellLine} numberOfLines={1}>
-                    <Text style={[styles.amount, { color: cell.color }]}>
-                      {cell.amountText}
+                <TypeColumn
+                  key={col.key}
+                  col={col}
+                  onColumnPress={onColumnPress}
+                >
+                  <View style={[styles.bodyCell, styles.fill]}>
+                    <Text style={styles.cellLine} numberOfLines={1}>
+                      <Text style={[styles.amount, { color: cell.color }]}>
+                        {cell.amountText}
+                      </Text>
+                      <Text style={styles.count}> ({cell.count})</Text>
                     </Text>
-                    <Text style={styles.count}> ({cell.count})</Text>
-                  </Text>
-                </View>
+                  </View>
+                </TypeColumn>
               );
             })}
-          </AppPressable>
+          </View>
         ))}
       </View>
     </View>
@@ -77,8 +110,13 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   grid: {
-    flexDirection: 'row',
-    alignItems: 'stretch',
+    width: '100%',
+  },
+  headerRow: {
+    ...analysisMatrixRowAlign,
+  },
+  bodyRow: {
+    ...analysisMatrixRowAlign,
   },
   labelCol: {
     width: 56,
@@ -89,6 +127,9 @@ const styles = StyleSheet.create({
     minWidth: 0,
     borderLeftWidth: StyleSheet.hairlineWidth,
     borderLeftColor: colors.strokeStrong,
+  },
+  fill: {
+    flex: 1,
   },
   headCell: {
     minHeight: space[32],

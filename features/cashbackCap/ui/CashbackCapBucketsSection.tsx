@@ -16,6 +16,7 @@ import type { Account } from '@/storage/local';
 import { AppPressable } from '@/ui/components/AppPressable';
 import { LedgerCashbackPill } from '@/ui/components/LedgerCashbackPill';
 import { MoneyText } from '@/ui/components/MoneyText';
+import { analysisMatrixRowAlign } from '@/ui/analysis/analysisMatrixChrome';
 import { analysisPanelStyles } from '@/ui/analysis/analysisPanelStyles';
 import {
   colors,
@@ -188,10 +189,19 @@ function CapBucketMatrix({
   const rows = capBucketMatrixRows(bucket, dateDisplayFormat);
   return (
     <View style={styles.grid}>
-      <View style={styles.labelCol}>
-        <View style={styles.headCell} />
-        {rows.map((row) => (
-          <View key={row.key} style={styles.bodyCell}>
+      <View style={styles.headerRow}>
+        <View style={[styles.labelCol, styles.headCell]} />
+        {MATRIX_COLS.map((col) => (
+          <View key={col.key} style={styles.metricCol}>
+            <View style={styles.headCell}>
+              <Text style={styles.colHeadText}>{col.label}</Text>
+            </View>
+          </View>
+        ))}
+      </View>
+      {rows.map((row) => (
+        <View key={row.key} style={styles.bodyRow}>
+          <View style={[styles.labelCol, styles.bodyCell]}>
             <Text
               style={[
                 styles.rowLabel,
@@ -203,26 +213,21 @@ function CapBucketMatrix({
               {row.label}
             </Text>
           </View>
-        ))}
-      </View>
-      {MATRIX_COLS.map((col) => (
-        <View key={col.key} style={styles.metricCol}>
-          <View style={styles.headCell}>
-            <Text style={styles.colHeadText}>{col.label}</Text>
-          </View>
-          {rows.map((row) => (
-            <View key={row.key} style={styles.bodyCell}>
-              <MoneyText
-                minor={row[col.field]}
-                currencySymbol={currencySymbol}
-                amountDisplayFormat={amountDisplayFormat}
-                style={[
-                  styles.cellAmount,
-                  col.key === 'net' && styles.cellAmountNet,
-                  row.total && styles.cellAmountTotal,
-                ]}
-                numberOfLines={1}
-              />
+          {MATRIX_COLS.map((col) => (
+            <View key={col.key} style={styles.metricCol}>
+              <View style={styles.bodyCell}>
+                <MoneyText
+                  minor={row[col.field]}
+                  currencySymbol={currencySymbol}
+                  amountDisplayFormat={amountDisplayFormat}
+                  style={[
+                    styles.cellAmount,
+                    col.key === 'net' && styles.cellAmountNet,
+                    row.total && styles.cellAmountTotal,
+                  ]}
+                  numberOfLines={1}
+                />
+              </View>
             </View>
           ))}
         </View>
@@ -403,8 +408,13 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
   },
   grid: {
-    flexDirection: 'row',
-    alignItems: 'stretch',
+    width: '100%',
+  },
+  headerRow: {
+    ...analysisMatrixRowAlign,
+  },
+  bodyRow: {
+    ...analysisMatrixRowAlign,
   },
   labelCol: {
     flex: 1.35,
@@ -413,6 +423,7 @@ const styles = StyleSheet.create({
   metricCol: {
     flex: 1,
     minWidth: 0,
+    justifyContent: 'center',
     borderLeftWidth: StyleSheet.hairlineWidth,
     borderLeftColor: colors.strokeStrong,
   },

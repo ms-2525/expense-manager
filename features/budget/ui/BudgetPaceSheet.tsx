@@ -9,7 +9,10 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import type { AmountDisplayFormat } from '@/domain/money';
 import { formatMoneyMinor } from '@/domain/money';
-import { ANALYSIS_MATRIX_COL_MIN_W } from '@/ui/analysis/analysisMatrixChrome';
+import {
+  ANALYSIS_MATRIX_COL_MIN_W,
+  analysisMatrixRowAlign,
+} from '@/ui/analysis/analysisMatrixChrome';
 import { analysisPanelStyles } from '@/ui/analysis/analysisPanelStyles';
 import { Button } from '@/ui/components/Button';
 import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
@@ -94,35 +97,43 @@ export function BudgetPaceSheet({
           showsHorizontalScrollIndicator
         >
           <View style={styles.grid}>
-            <View style={styles.labelCol}>
-              <View style={styles.headCell} />
-              {rows.map((row) => (
-                <View key={row.grain} style={styles.bodyCell}>
+            <View style={styles.headerRow}>
+              <View style={[styles.labelCol, styles.headCell]} />
+              {COLUMNS.map((col) => {
+                const paint = colPaint[col.key];
+                return (
+                  <View
+                    key={col.key}
+                    style={[styles.typeCol, { backgroundColor: paint.soft }]}
+                  >
+                    <View style={styles.headCell}>
+                      <Text
+                        style={[styles.colHeadText, { color: paint.solid }]}
+                        numberOfLines={1}
+                      >
+                        {col.label}
+                      </Text>
+                    </View>
+                  </View>
+                );
+              })}
+            </View>
+            {rows.map((row) => (
+              <View key={row.grain} style={styles.bodyRow}>
+                <View style={[styles.labelCol, styles.bodyCell]}>
                   <Text style={styles.rowLabel} numberOfLines={1}>
                     {row.label}
                   </Text>
                 </View>
-              ))}
-            </View>
-            {COLUMNS.map((col) => {
-              const paint = colPaint[col.key];
-              return (
-                <View
-                  key={col.key}
-                  style={[styles.typeCol, { backgroundColor: paint.soft }]}
-                >
-                  <View style={styles.headCell}>
-                    <Text
-                      style={[styles.colHeadText, { color: paint.solid }]}
-                      numberOfLines={1}
+                {COLUMNS.map((col) => {
+                  const paint = colPaint[col.key];
+                  const caption = row[col.divisor];
+                  return (
+                    <View
+                      key={col.key}
+                      style={[styles.typeCol, { backgroundColor: paint.soft }]}
                     >
-                      {col.label}
-                    </Text>
-                  </View>
-                  {rows.map((row) => {
-                    const caption = row[col.divisor];
-                    return (
-                      <View key={row.grain} style={styles.bodyCell}>
+                      <View style={styles.bodyCell}>
                         <Text
                           style={[styles.amount, { color: paint.solid }]}
                           numberOfLines={1}
@@ -139,11 +150,11 @@ export function BudgetPaceSheet({
                           </Text>
                         ) : null}
                       </View>
-                    );
-                  })}
-                </View>
-              );
-            })}
+                    </View>
+                  );
+                })}
+              </View>
+            ))}
           </View>
         </ScrollView>
       </View>
@@ -154,8 +165,14 @@ export function BudgetPaceSheet({
 const styles = StyleSheet.create({
   table: { overflow: 'hidden' },
   grid: {
-    flexDirection: 'row',
-    alignItems: 'stretch',
+    minWidth: '100%',
+  },
+  headerRow: {
+    ...analysisMatrixRowAlign,
+    minWidth: '100%',
+  },
+  bodyRow: {
+    ...analysisMatrixRowAlign,
     minWidth: '100%',
   },
   labelCol: {
@@ -166,6 +183,7 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     flexShrink: 0,
     minWidth: ANALYSIS_MATRIX_COL_MIN_W,
+    justifyContent: 'center',
     borderLeftWidth: StyleSheet.hairlineWidth,
     borderLeftColor: colors.strokeStrong,
   },

@@ -43,6 +43,7 @@ import {
   ANALYSIS_MATRIX_HEADER_H,
   ANALYSIS_MATRIX_LABEL_W,
 } from './analysisMatrixChrome';
+import { cashbackRatesRowHeight } from './cashbackRatesRowHeight';
 import { fillColumnWidths } from './analysisMatrixFill';
 import { analysisReportTitle } from './analysisReports';
 import { analysisPanelStyles } from './analysisPanelStyles';
@@ -53,8 +54,6 @@ import type { CashbackRatesDimension } from './cashbackRatesDimension';
 const LABEL_W = ANALYSIS_MATRIX_LABEL_W;
 const COL_W = ANALYSIS_MATRIX_COL_MIN_W;
 const HEADER_H = ANALYSIS_MATRIX_HEADER_H;
-const ROW_MIN_H = 54;
-const RATE_LINE_H = 22;
 
 type Props = {
   report: CashbackRatesReport;
@@ -70,43 +69,6 @@ type Props = {
   showNoRateByCategory?: boolean;
   onPressCell: (cell: CashbackRatesCellPress) => void;
 };
-
-function rateLineCount(rate: CashbackRateUsage): number {
-  return cashbackRatesCellSublabel(
-    rate.percentBp,
-    rate.rewardPointValuePaise,
-  ) != null
-    ? 2
-    : 1;
-}
-
-function rateLinesInCell(
-  cell: CashbackRatesCell,
-  countNoRate: boolean,
-): number {
-  const noRateLine =
-    countNoRate && (cell.noRateTxnCount ?? 0) > 0 ? 1 : 0;
-  const rateLines = cell.rates.reduce((n, rate) => n + rateLineCount(rate), 0);
-  if (rateLines === 0 && noRateLine === 0) return 1;
-  return rateLines + noRateLine;
-}
-
-function maxRatesInCells(
-  cells: readonly CashbackRatesCell[],
-  countNoRate: boolean,
-): number {
-  return Math.max(1, ...cells.map((c) => rateLinesInCell(c, countNoRate)));
-}
-
-function rowHeight(
-  cells: readonly CashbackRatesCell[],
-  countNoRate: boolean,
-): number {
-  return Math.max(
-    ROW_MIN_H,
-    space[16] + maxRatesInCells(cells, countNoRate) * RATE_LINE_H,
-  );
-}
 
 function emptyCell(accountId: string): CashbackRatesCell {
   return { accountId, rates: [], totalTxnCount: 0 };
@@ -405,7 +367,7 @@ function MatrixTable({
             ? categoryRows.map((cat, rowIndex) => {
                 const open = expanded.has(cat.categoryId);
                 const hasSubs = cat.subRows.length > 0;
-                const h = rowHeight(cat.cells, countNoRate);
+                const h = cashbackRatesRowHeight(cat.cells, countNoRate);
                 const zebra = rowIndex % 2 === 1;
                 const catLabel = (
                   <View
@@ -413,7 +375,7 @@ function MatrixTable({
                       styles.labelRow,
                       styles.catLabelRow,
                       zebra && styles.zebraLabel,
-                      { minHeight: h },
+                      { height: h },
                     ]}
                   >
                     <View style={styles.catLabelMain}>
@@ -477,7 +439,7 @@ function MatrixTable({
                               style={[
                                 styles.labelRow,
                                 styles.subLabelRow,
-                                { minHeight: rowHeight(sub.cells, countNoRate) },
+                                { height: cashbackRatesRowHeight(sub.cells, countNoRate) },
                               ]}
                             >
                               <View style={styles.subAccent} />
@@ -502,7 +464,7 @@ function MatrixTable({
             : payeeRows.map((row, rowIndex) => {
                 const open = expanded.has(row.payeeId);
                 const hasModes = row.modeRows.length > 0;
-                const h = rowHeight(row.cells, false);
+                const h = cashbackRatesRowHeight(row.cells, false);
                 const zebra = rowIndex % 2 === 1;
                 const payeeLabel = (
                   <View
@@ -510,7 +472,7 @@ function MatrixTable({
                       styles.labelRow,
                       styles.catLabelRow,
                       zebra && styles.zebraLabel,
-                      { minHeight: h },
+                      { height: h },
                     ]}
                   >
                     <View style={styles.catLabelMain}>
@@ -573,7 +535,7 @@ function MatrixTable({
                               style={[
                                 styles.labelRow,
                                 styles.subLabelRow,
-                                { minHeight: rowHeight(mode.cells, false) },
+                                { height: cashbackRatesRowHeight(mode.cells, false) },
                               ]}
                             >
                               <View style={styles.subAccent} />
@@ -624,7 +586,7 @@ function MatrixTable({
             {dimension === 'categories'
               ? categoryRows.map((cat, rowIndex) => {
                   const open = expanded.has(cat.categoryId);
-                  const h = rowHeight(cat.cells, countNoRate);
+                  const h = cashbackRatesRowHeight(cat.cells, countNoRate);
                   const zebra = rowIndex % 2 === 1;
                   return (
                     <View key={`amt-${cat.categoryId}`}>
@@ -633,7 +595,7 @@ function MatrixTable({
                           styles.amountRow,
                           styles.catAmountRow,
                           zebra && styles.zebraAmount,
-                          { minHeight: h },
+                          { height: h },
                         ]}
                       >
                         {columns.map((col, i) => (
@@ -661,7 +623,7 @@ function MatrixTable({
                               style={[
                                 styles.amountRow,
                                 styles.subAmountRow,
-                                { minHeight: rowHeight(sub.cells, countNoRate) },
+                                { height: cashbackRatesRowHeight(sub.cells, countNoRate) },
                               ]}
                             >
                               {columns.map((col, i) => (
@@ -691,7 +653,7 @@ function MatrixTable({
                 })
               : payeeRows.map((row, rowIndex) => {
                   const open = expanded.has(row.payeeId);
-                  const h = rowHeight(row.cells, false);
+                  const h = cashbackRatesRowHeight(row.cells, false);
                   const zebra = rowIndex % 2 === 1;
                   return (
                     <View key={`amt-p-${row.payeeId}`}>
@@ -700,7 +662,7 @@ function MatrixTable({
                           styles.amountRow,
                           styles.catAmountRow,
                           zebra && styles.zebraAmount,
-                          { minHeight: h },
+                          { height: h },
                         ]}
                       >
                         {columns.map((col, i) => (
@@ -723,7 +685,7 @@ function MatrixTable({
                               style={[
                                 styles.amountRow,
                                 styles.subAmountRow,
-                                { minHeight: rowHeight(mode.cells, false) },
+                                { height: cashbackRatesRowHeight(mode.cells, false) },
                               ]}
                             >
                               {columns.map((col, i) => (
@@ -957,6 +919,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space[10],
     borderTopWidth: 1,
     borderTopColor: colors.stroke,
+    overflow: 'hidden',
   },
   catLabelRow: { backgroundColor: colors.surface, gap: space[4] },
   zebraLabel: { backgroundColor: colors.surfaceAlt },
@@ -966,12 +929,14 @@ const styles = StyleSheet.create({
     fontSize: fontSize.sm,
     color: colors.textPrimary,
     lineHeight: 16,
+    includeFontPadding: false,
   },
   catMeta: {
     fontFamily: fonts.medium,
     fontSize: fontSize['2xs'],
     color: colors.textMuted,
     lineHeight: 13,
+    includeFontPadding: false,
   },
   catCaretSpacer: { width: 14 },
   fullLabelHit: { alignSelf: 'stretch' },
@@ -999,10 +964,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'stretch',
     height: HEADER_H,
+    overflow: 'hidden',
   },
   colHeader: {
     width: COL_W,
-    height: HEADER_H,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: space[6],
@@ -1014,7 +979,11 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     width: '100%',
   },
-  amountRow: { flexDirection: 'row', alignItems: 'stretch' },
+  amountRow: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    overflow: 'hidden',
+  },
   catAmountRow: {
     borderTopWidth: 1,
     borderTopColor: colors.stroke,
@@ -1048,6 +1017,7 @@ const styles = StyleSheet.create({
     fontSize: fontSize.lg,
     color: moneyFlow.income.solid,
     lineHeight: 18,
+    includeFontPadding: false,
   },
   effective: {
     fontFamily: fonts.medium,
@@ -1067,6 +1037,7 @@ const styles = StyleSheet.create({
     fontSize: fontSize.xs,
     color: colors.textMuted,
     lineHeight: 12,
+    includeFontPadding: false,
   },
   dash: {
     fontFamily: fonts.semibold,

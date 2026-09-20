@@ -33,8 +33,10 @@ import { analysisFlowSolid } from './analysisFlowColors';
 import { analysisFlowNoun } from './analysisFlowLabels';
 import {
   ANALYSIS_MATRIX_COL_MIN_W,
+  ANALYSIS_MATRIX_FOOTER_H,
   ANALYSIS_MATRIX_HEADER_H,
   ANALYSIS_MATRIX_LABEL_W,
+  ANALYSIS_MATRIX_ROW_H,
 } from './analysisMatrixChrome';
 import { fillColumnWidths } from './analysisMatrixFill';
 import type { AnalysisMatrixCellPress } from './analysisMatrixCell';
@@ -45,9 +47,9 @@ import type { MatrixCategoryOption } from './useAnalysis';
 const LABEL_W = ANALYSIS_MATRIX_LABEL_W;
 const PERIOD_W = ANALYSIS_MATRIX_COL_MIN_W;
 const TOTAL_W = 118;
-const ROW_H = 54;
+const ROW_H = ANALYSIS_MATRIX_ROW_H;
 const HEADER_H = ANALYSIS_MATRIX_HEADER_H;
-const FOOTER_H = 48;
+const FOOTER_H = ANALYSIS_MATRIX_FOOTER_H;
 const CELL_PAD_H = space[6];
 
 type SortKey =
@@ -300,7 +302,6 @@ export function AnalysisMatrix({
       { width: opts.width },
       opts.isTotal && styles.totalCell,
       opts.isSub && styles.subAmountCell,
-      opts.isFooter && styles.footerAmountCell,
       opts.emphasize && styles.newestPeriodCell,
       heat ? { backgroundColor: heat } : null,
     ];
@@ -821,6 +822,7 @@ const styles = StyleSheet.create({
   },
   labelRow: {
     height: ROW_H,
+    overflow: 'hidden',
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: space[10],
@@ -905,11 +907,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'stretch',
     height: HEADER_H,
+    overflow: 'hidden',
   },
   amountRow: {
     flexDirection: 'row',
     alignItems: 'stretch',
     height: ROW_H,
+    overflow: 'hidden',
   },
   catAmountRow: {
     borderTopWidth: 1,
@@ -934,7 +938,6 @@ const styles = StyleSheet.create({
 
   periodHeader: {
     width: PERIOD_W,
-    height: HEADER_H,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: CELL_PAD_H,
@@ -972,7 +975,6 @@ const styles = StyleSheet.create({
 
   amountCell: {
     width: PERIOD_W,
-    height: ROW_H,
     justifyContent: 'center',
     alignItems: 'flex-end',
     paddingHorizontal: CELL_PAD_H,
@@ -989,9 +991,6 @@ const styles = StyleSheet.create({
   },
   subAmountCell: {
     // heat may override; keep base transparent for sub zebra inheritance
-  },
-  footerAmountCell: {
-    height: FOOTER_H,
   },
   amountInner: {
     alignItems: 'flex-end',
