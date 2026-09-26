@@ -9,6 +9,7 @@ export const BACKUP_TABLE_KEYS = [
   'user_profile',
   'account_types',
   'accounts',
+  'bank_check_days',
   'master_scope_settings',
   'categories',
   'subcategories',

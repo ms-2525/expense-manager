@@ -10,6 +10,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ComponentProps,
 } from 'react';
 import {
   ScrollView,
@@ -116,6 +117,10 @@ type SelectFieldProps = {
   /** Settings gear on the title line (master pickers). */
   onGearPress?: () => void;
   gearAccessibilityLabel?: string;
+  /** Leading title action immediately left of the gear (generic). */
+  onLeadingPress?: () => void;
+  leadingIcon?: ComponentProps<typeof Ionicons>['name'];
+  leadingAccessibilityLabel?: string;
   /**
    * Hide FieldLabel — parent owns the title (e.g. Category · Subcategory pair box).
    */
@@ -183,6 +188,9 @@ export function SelectField({
   searchThreshold = 8,
   onGearPress,
   gearAccessibilityLabel,
+  onLeadingPress,
+  leadingIcon,
+  leadingAccessibilityLabel,
   hideLabel = false,
   embedded = false,
   dense = false,
@@ -305,6 +313,9 @@ export function SelectField({
               required={required}
               onGearPress={onGearPress}
               gearAccessibilityLabel={gearAccessibilityLabel}
+              onLeadingPress={onLeadingPress}
+              leadingIcon={leadingIcon}
+              leadingAccessibilityLabel={leadingAccessibilityLabel}
             />
           ) : null}
           <AppPressable

@@ -266,5 +266,5 @@ module.exports = createRunOncePlugin(
   withAndroidSmsPermissions,
   'with-android-sms-permissions',
   // Bump when icon write paths or SmsLive Kotlin change so prebuild re-applies.
-  '1.9.1',
+  '1.9.2',
 );

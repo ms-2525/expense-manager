@@ -19,12 +19,12 @@
 
 ## Verify
 
-- [ ] IMPLEMENTATION describes chips `5% (~70%)`, four-way match, auto-fill 100%, None restore, left-of-gear popup
-- [ ] Recurring / transfers / guided-add skip still documented as unchanged
-- [ ] Ledger/AGENTS: do not re-sum in the screen; empty payee = no-payee bucket; Edit does not overwrite
-- [ ] `npm.cmd test` + `npm.cmd run typecheck` green
-- [ ] Track 2 steps pasted in the ticket close (below)
-- [ ] Two audits pasted; open bugs none
+- [x] IMPLEMENTATION describes chips `5% (~70%)`, four-way match, auto-fill 100%, None restore, left-of-gear popup
+- [x] Recurring / transfers / guided-add skip still documented as unchanged
+- [x] Ledger/AGENTS: do not re-sum in the screen; empty payee = no-payee bucket; Edit does not overwrite
+- [x] `npm.cmd test` + `npm.cmd run typecheck` green — 492 suites / 3382 tests; tsc exit 0
+- [x] Track 2 steps pasted in the ticket close (below)
+- [x] Two audits pasted; open bugs none — spec `01a0bd97-7083-74f1-959a-2159e09d6f56`; standards `01a0bd97-7083-74f1-959a-2161ec830896`
 
 **Track 2 — owner walkthrough (do these on the phone):**
 

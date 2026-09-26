@@ -166,6 +166,11 @@ export default function AccountLedgerMonthsHubScreen() {
     router.push(`/accounts/${id}/recent` as Href);
   }, [id, router]);
 
+  const openBankCheck = useCallback(() => {
+    if (!id) return;
+    router.push(`/accounts/${id}/bank-check` as Href);
+  }, [id, router]);
+
   const openNotes = useCallback(() => {
     if (!id) return;
     router.push(`/accounts/${id}/notes` as Href);
@@ -374,6 +379,14 @@ export default function AccountLedgerMonthsHubScreen() {
               </AppPressable>
             );
           }}
+          ListFooterComponent={
+            <View style={styles.bankCheckFooter}>
+              <DashedFieldButton
+                label="Bank check"
+                onPress={openBankCheck}
+              />
+            </View>
+          }
         />
       </Screen>
       <LedgerScrollToTop visible={showScrollTop} onPress={scrollToTop} />
@@ -433,6 +446,9 @@ const styles = StyleSheet.create({
     height: StyleSheet.hairlineWidth,
     backgroundColor: colors.strokeStrong,
     marginBottom: space[12],
+  },
+  bankCheckFooter: {
+    marginTop: space[8],
   },
   listPad: { paddingBottom: space[52] },
   emptyContainer: {

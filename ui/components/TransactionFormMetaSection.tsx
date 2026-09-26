@@ -10,9 +10,15 @@ import type {
 } from '@/domain/dates';
 import type { AttachmentDraftItem } from '@/domain/attachments';
 import type { AmountDisplayFormat } from '@/domain/money';
+import type { MasterScope } from '@/domain/masters';
+import type { CashbackSuggestPill } from '@/domain/transactions';
+import type { Account } from '@/storage/local';
 import {
   AttachmentFormSection,
 } from '@/ui/attachments/AttachmentFormSection';
+import { CASHBACK_APPLY_ICON } from '@/ui/analysis/cashbackPageIcons';
+import { CashbackRatesReportOverlay } from '@/ui/components/CashbackRatesReportOverlay';
+import { CashbackSuggestPills } from '@/ui/components/CashbackSuggestPills';
 import { SelectField, type SelectOption } from '@/ui/components/SelectField';
 import {
   TransactionFieldGroup,
@@ -47,6 +53,14 @@ type Props = {
   isReconciled: boolean;
   onCashbackChange: (cashbackPercent: string) => void;
   onManageCashback: () => void;
+  cashbackSuggestPills?: readonly CashbackSuggestPill[];
+  onCashbackSuggestPick?: (percentBp: number) => void;
+  cashbackRatesAccount?: Account | null;
+  cashbackRatesOpen?: boolean;
+  onOpenCashbackRates?: () => void;
+  onDismissCashbackRates?: () => void;
+  categoryMasterScope?: MasterScope;
+  payeeMasterScope?: MasterScope;
   onOpenLinkSearch: () => void;
   onLinkChange: (id: string | null, label: string | null) => void;
   onOpenLinked?: () => void;
@@ -78,6 +92,14 @@ export function TransactionFormMetaSection({
   isReconciled,
   onCashbackChange,
   onManageCashback,
+  cashbackSuggestPills,
+  onCashbackSuggestPick,
+  cashbackRatesAccount = null,
+  cashbackRatesOpen = false,
+  onOpenCashbackRates,
+  onDismissCashbackRates,
+  categoryMasterScope = 'global',
+  payeeMasterScope = 'global',
   onOpenLinkSearch,
   onLinkChange,
   onOpenLinked,
@@ -90,24 +112,39 @@ export function TransactionFormMetaSection({
     <>
       <TransactionFieldGroup>
         {!isTransfer ? (
-          <SelectField
-            label="Cashback %"
-            dense
-            wrapValue
-            options={cashbackSelectOptions}
-            value={cashbackPercent.trim() ? cashbackPercent.trim() : null}
-            onChange={(next) => onCashbackChange(next ?? '')}
-            allowNone
-            noneLabel="None"
-            placeholder="None"
-            sheetTitle="Cashback %"
-            disabled={saving}
-            searchThreshold={6}
-            valueAccent={cashbackAccent}
-            closedValueLabel={cashbackClosedValueLabel ?? undefined}
-            onGearPress={onManageCashback}
-            gearAccessibilityLabel="Manage cashback rates"
-          />
+          <>
+            <SelectField
+              label="Cashback %"
+              dense
+              wrapValue
+              options={cashbackSelectOptions}
+              value={cashbackPercent.trim() ? cashbackPercent.trim() : null}
+              onChange={(next) => onCashbackChange(next ?? '')}
+              allowNone
+              noneLabel="None"
+              placeholder="None"
+              sheetTitle="Cashback %"
+              disabled={saving}
+              searchThreshold={6}
+              valueAccent={cashbackAccent}
+              closedValueLabel={cashbackClosedValueLabel ?? undefined}
+              onGearPress={onManageCashback}
+              gearAccessibilityLabel="Manage cashback rates"
+              onLeadingPress={
+                cashbackRatesAccount && onOpenCashbackRates
+                  ? onOpenCashbackRates
+                  : undefined
+              }
+              leadingIcon={CASHBACK_APPLY_ICON}
+              leadingAccessibilityLabel="Open cashback rates report"
+            />
+            {cashbackSuggestPills && onCashbackSuggestPick ? (
+              <CashbackSuggestPills
+                pills={cashbackSuggestPills}
+                onPick={onCashbackSuggestPick}
+              />
+            ) : null}
+          </>
         ) : null}
 
         {showLinkCta ? (
@@ -159,6 +196,17 @@ export function TransactionFormMetaSection({
           onChange={onReconciledChange}
         />
       </TransactionFieldGroup>
+
+      {!isTransfer ? (
+        <CashbackRatesReportOverlay
+          visible={cashbackRatesOpen}
+          onDismiss={onDismissCashbackRates ?? (() => undefined)}
+          account={cashbackRatesAccount}
+          dateDisplayFormat={dateDisplayFormat}
+          categoryMasterScope={categoryMasterScope}
+          payeeMasterScope={payeeMasterScope}
+        />
+      ) : null}
     </>
   );
 }

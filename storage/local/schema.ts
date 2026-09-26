@@ -63,19 +63,22 @@ export const DATABASE_NAME = 'expense_manager.db';
  * v36: reward_point_value_paise on accounts + transactions
  *     (features/rewardConversion — discardable; DEFAULT 100 = ₹1.00
  *     neutral, so every existing row reads as today).
+ * v37: bank_check_days — one bank amount per account per calendar day.
+ *     CREATE IF NOT EXISTS. Does not rewrite transactions.
  *
  * Keep this history. CREATE is the full current schema for new installs;
  * runMigrations in db.ts upgrades existing device files and stamps
  * schema_migrations after **each** step (not only at SCHEMA_VERSION).
  * Do not squash data-rewriting versions because the app is not in a store.
  */
-export const SCHEMA_VERSION = 36;
+export const SCHEMA_VERSION = 37;
 
 export const PHASE_A_TABLES = [
   'user_profile',
   'device_session',
   'account_types',
   'accounts',
+  'bank_check_days',
   'master_scope_settings',
   'categories',
   'subcategories',
@@ -116,6 +119,25 @@ export const PHASE_A_PRODUCT_TABLES = PHASE_A_TABLES.filter(
 );
 
 /** v27 join — also used by migrate so existing DBs pick it up without a wipe. */
+/** v37 — also used by migrate so an existing ledger picks the table up without a wipe. */
+export function getBankCheckDayCreateStatements(): string[] {
+  return [
+    `CREATE TABLE IF NOT EXISTS bank_check_days (
+      id TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL REFERENCES user_profile(id),
+      account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+      check_date TEXT NOT NULL,
+      amount_minor INTEGER NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_bank_check_days_account_date
+      ON bank_check_days(account_id, check_date)`,
+    `CREATE INDEX IF NOT EXISTS idx_bank_check_days_user_account
+      ON bank_check_days(user_id, account_id)`,
+  ];
+}
+
 export function getRecurringTemplateTagsCreateStatements(): string[] {
   return [
     `CREATE TABLE IF NOT EXISTS recurring_template_tags (
@@ -610,5 +632,7 @@ export function getCreateStatements(): string[] {
 
     // Single source of truth: features/cashbackCap/storage/tables.ts
     ...getCashbackCapCreateStatements(),
+
+    ...getBankCheckDayCreateStatements(),
   ];
 }

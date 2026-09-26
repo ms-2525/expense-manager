@@ -392,7 +392,26 @@ describe('validateImport', () => {
     expect(result.rows[0]!.cashbackPercentBp).toBe(0);
     expect(result.rows[1]!.linkedFileDisplayId).toBe('T-000100');
     expect(result.rows[1]!.linkedTransactionId).toBeNull();
+    expect(result.rows[0]).not.toHaveProperty('isReconciled');
+    expect(result.rows[1]).not.toHaveProperty('isReconciled');
   });
+
+  it.each(['Yes', 'No', '', 'Maybe'])(
+    'ignores a Reconciled cell of %j and does not turn the tick on',
+    (cell) => {
+      expect(IMPORT_HEADERS).not.toContain('Reconciled');
+      const headers = [...IMPORT_HEADERS, 'Reconciled'];
+      const result = validateImport(
+        sheet([[...goodExpenseRow(), cell]], headers),
+        baseContext(),
+      );
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(result.rows[0]).not.toHaveProperty('isReconciled');
+      expect(result.rows[0]!.type).toBe('expense');
+      expect(result.rows[0]!.expenseAmountMinor).toBe(10050);
+    },
+  );
 
   it('reports a missing Transactions sheet instead of a column list', () => {
     const result = validateImport(sheet([], []), baseContext());

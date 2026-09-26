@@ -172,6 +172,10 @@ export default function RootLayout() {
                 options={{ ...detailScreenOptions, title: 'Recent' }}
               />
               <Stack.Screen
+                name="accounts/[id]/bank-check"
+                options={{ ...detailScreenOptions, title: 'Bank check' }}
+              />
+              <Stack.Screen
                 name="analysis/report/[reportId]"
                 options={{ ...detailScreenOptions, title: 'Report' }}
               />

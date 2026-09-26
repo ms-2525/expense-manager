@@ -86,6 +86,11 @@ export type AnalysisLine = {
   isLinked: boolean;
   isReconciled: boolean;
   /**
+   * Bank check tick reason, carried only by account-scoped conversions
+   * (statement drills). Global analysis lines leave it unset.
+   */
+  bankCheckTick?: boolean;
+  /**
    * Basis points when a % is set (`0` = 0% applied).
    * `null` = no rate on the transaction (blank on the form).
    */

@@ -41,9 +41,9 @@
 
 ## Verify
 
-- [ ] Table-driven tests cover every branch above (empty, wrong account, empty sub/payee, blank vs 0%, 100% auto-fill, mixed, no-rate-only, rounding 7/10=70, sort)
-- [ ] No React, no SQLite in this ticket
-- [ ] `npm.cmd test` + `npm.cmd run typecheck` green
-- [ ] AGENT-WORKFLOW start checklist + two audits pasted; open bugs none
+- [x] Table-driven tests cover every branch above (empty, wrong account, empty sub/payee, blank vs 0%, 100% auto-fill, mixed, no-rate-only, rounding 7/10=70, sort) — `domain/transactions/__tests__/cashbackSuggest.test.ts` (22 cases; demo `1% (~70%)` / `5% (~20%)`)
+- [x] No React, no SQLite in this ticket — only `domain/transactions/cashbackSuggest.ts` + tests + barrel export
+- [x] `npm.cmd test` + `npm.cmd run typecheck` green — 484 suites / 3357 tests; tsc --noEmit exit 0
+- [x] AGENT-WORKFLOW start checklist + two audits pasted; open bugs none — spec `01a0bd53-73bd-7e02-9380-32f375990067`; standards `01a0bd53-73be-7cc0-b6b7-663cbac73493`
 
 **Demo:** tests only — `1% (~70%)` / `5% (~20%)` example is a fixture assertion.

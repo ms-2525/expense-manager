@@ -20,6 +20,7 @@ export {
   type CashflowScope,
   type LedgerListScope,
 } from './cashflowScope';
+export { balanceMinorThroughDate } from './balanceThroughDate';
 export { currentBalanceMinor } from './currentBalance';
 export {
   emptyHomePeriodFlowTotals,

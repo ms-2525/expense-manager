@@ -280,6 +280,7 @@ function asLedgerLine(
     counterpartyAccountIcon: null,
     counterpartyAccountType: null,
     counterpartyAccountArchived: false,
+    bankCheckTick: false,
     isLinked: false,
     hasAttachment: false,
   };

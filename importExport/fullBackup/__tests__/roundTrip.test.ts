@@ -216,7 +216,7 @@ describe('serializeBackup → commitRestore round-trip', () => {
           remarks: null,
           cashback_percent_bp: 0,
           linked_transaction_id: null,
-          is_reconciled: 0,
+          is_reconciled: 1,
           status: 'manual',
           sms_body: null,
           recurring_template_id: null,
@@ -415,6 +415,7 @@ describe('serializeBackup → commitRestore round-trip', () => {
     expect(store.budgets![0]!.amount_minor).toBe(1500000);
     expect(store.budgets![0]!.end_iso).toBeNull();
     expect(store.transactions![0]!.cashback_rate_set).toBe(0);
+    expect(store.transactions![0]!.is_reconciled).toBe(1);
   });
 
   it('defaults omitted cashback_rate_set from percent (pre-v30 files)', async () => {
@@ -1154,6 +1155,7 @@ describe('serializeBackup → commitRestore round-trip', () => {
     await commitRestore(db, deviceUser, parsed.file);
     expect(store.transactions).toHaveLength(1);
     expect(store.transactions![0]!.reward_point_value_paise).toBe(25);
+    expect(store.transactions![0]!.is_reconciled).toBe(0);
   });
 
   it('defaults reward_point_value_paise omitted from older backups to 1 pt = ₹1.00', async () => {

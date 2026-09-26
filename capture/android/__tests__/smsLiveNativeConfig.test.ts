@@ -45,6 +45,37 @@ describe('buildSmsLiveNativeConfig', () => {
       currency: ['INR', '₹'],
       expense: ['debited'],
       income: [],
+      payeeScope: 'global',
+      dateFormat: 'DD-MM-YYYY',
+      timeFormat: '24h',
+      payees: [],
+      accounts: [],
+    });
+  });
+
+  it('keeps payees, account keywords, and the profile clock format', () => {
+    expect(
+      buildSmsLiveNativeConfig({
+        parsingEnabled: true,
+        liveNotificationsEnabled: true,
+        payeeScope: 'account_wise',
+        dateFormat: 'DD-MMM-YYYY',
+        timeFormat: '12h',
+        payees: [
+          { name: ' MakeMyTrip ', accountId: null, aliases: ['MAKEMYTRIP', ' '] },
+          { name: '  ', accountId: 'acc-1', aliases: ['X'] },
+        ],
+        accounts: [
+          { id: 'acc-1', keywords: ['hdfc', ''] },
+          { id: ' ', keywords: ['nope'] },
+        ],
+      }),
+    ).toMatchObject({
+      payeeScope: 'account_wise',
+      dateFormat: 'DD-MMM-YYYY',
+      timeFormat: '12h',
+      payees: [{ name: 'MakeMyTrip', accountId: null, aliases: ['MAKEMYTRIP'] }],
+      accounts: [{ id: 'acc-1', keywords: ['hdfc'] }],
     });
   });
 
@@ -83,6 +114,11 @@ describe('writeSmsLiveNativeConfig', () => {
       currency: ['INR'],
       expense: ['debited'],
       income: ['credited'],
+      payeeScope: 'global',
+      dateFormat: 'DD-MM-YYYY',
+      timeFormat: '24h',
+      payees: [],
+      accounts: [],
     });
     expect(FileSystem.writeAsStringAsync).toHaveBeenCalledWith(
       `file:///docs/${SMS_LIVE_NATIVE_CONFIG_FILENAME}`,

@@ -41,9 +41,9 @@ import {
   startSmsJsLivenessHeartbeat,
   stopSmsJsLivenessHeartbeat,
   subscribeToIncomingSms,
-  syncSmsLiveNativeGate,
   type CapturedSmsMessage,
 } from '@/capture';
+import { loadSmsTrayPayeeName } from '@/features/smsPayeeAliases/loadSmsTrayPayeeName';
 import {
   getSmsInAppAskState,
   setSmsInAppAskState,
@@ -54,6 +54,7 @@ import { getSmsHelperSettings, getSmsSyncState } from '@/storage/local/smsHelper
 import { getUserProfile } from '@/storage/local/profile';
 import { useDataMode } from '@/storage/mode/DataModeContext';
 import { showSmsCandidateNotification } from '@/ui/sms/notifications';
+import { syncSmsLiveTrayGate } from '@/ui/sms/syncSmsLiveTrayGate';
 import { navigateSmsInboxAdd } from '@/ui/sms/smsInboxAddNavigate';
 import { useSmsNotificationTapOpen } from '@/ui/sms/useSmsNotificationTapOpen';
 import { smsNotificationTapBodyFor } from '@/ui/sms/smsNotificationTap';
@@ -244,7 +245,7 @@ export function SmsProvider({ children }: { children: ReactNode }) {
     const live = settings?.liveNotificationsEnabled ?? false;
     setParsingEnabled(parsing);
     setLiveNotificationsEnabled(live);
-    await syncSmsLiveNativeGate({
+    await syncSmsLiveTrayGate(db, userId, {
       parsingEnabled: parsing,
       liveNotificationsEnabled: live,
       skip: settings?.skip,
@@ -359,6 +360,16 @@ export function SmsProvider({ children }: { children: ReactNode }) {
         setParseContext(ctx);
         setSyncError(null);
         if (shouldNotify) {
+          const ownerAccountId =
+            candidate.accountMatch.kind === 'unique'
+              ? (candidate.accountMatch.matchedAccountIds[0] ?? null)
+              : null;
+          const payeeName = await loadSmsTrayPayeeName(
+            db,
+            userId,
+            candidate.body,
+            ownerAccountId,
+          );
           await showSmsCandidateNotification(
             candidate,
             ctx.accounts,
@@ -366,6 +377,7 @@ export function SmsProvider({ children }: { children: ReactNode }) {
             dateDisplayFormatRef.current,
             timeDisplayFormatRef.current,
             amountDisplayFormatRef.current,
+            payeeName,
           );
         }
       } catch (error) {
@@ -535,7 +547,11 @@ export function SmsProvider({ children }: { children: ReactNode }) {
       if (state === 'active') {
         startSmsJsLivenessHeartbeat();
       } else {
-        void stopSmsJsLivenessHeartbeat();
+        // Refresh the native gate (payees, date format) before the heartbeat
+        // file goes stale, so the receiver posts the latest tray line.
+        void refreshFeatureToggles().finally(() => {
+          void stopSmsJsLivenessHeartbeat();
+        });
       }
     };
     syncJsLiveness(AppState.currentState);
@@ -547,7 +563,13 @@ export function SmsProvider({ children }: { children: ReactNode }) {
       listenerRef.current = null;
       void stopSmsJsLivenessHeartbeat();
     };
-  }, [featureAvailable, permissionStatus, parsingEnabled, handleLiveMessage]);
+  }, [
+    featureAvailable,
+    permissionStatus,
+    parsingEnabled,
+    handleLiveMessage,
+    refreshFeatureToggles,
+  ]);
 
   useEffect(() => {
     if (permissionStatus === 'granted' && parsingEnabled) {

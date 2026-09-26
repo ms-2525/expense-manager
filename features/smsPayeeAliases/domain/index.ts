@@ -10,6 +10,7 @@ export {
   fillFromHits,
   resolvePayeeMatches,
 } from './resolveCandidates';
+export { smsTrayPayeeName, type SmsTrayPayeeRow } from './smsTrayPayee';
 export {
   ALIAS_COMMA_ERROR,
   ALIAS_EMPTY_ERROR,

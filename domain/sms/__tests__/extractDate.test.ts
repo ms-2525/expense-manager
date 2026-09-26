@@ -38,6 +38,22 @@ describe('extractTransactionDate', () => {
       fromMessage('txn on 08-Jul-2026', '2026-07-08');
     });
 
+    it('parses glued 22Sep26 with a clock, as in a UPI debit SMS', () => {
+      fromMessage(
+        'Debited Rs 1651.75 from a/c X4152 on 22Sep26 10:22 via UPI to MAKEMYTRIP',
+        '2026-09-22',
+        '10:22',
+      );
+    });
+
+    it('does not treat a card validity month-first date as the transaction date', () => {
+      const result = extractTransactionDate(
+        'INR 3000.00 has been debited. Updated Balance: INR 1500.00 Validity: Mar 21, 2027',
+        RECEIVED,
+      );
+      expect(result.dateSource).toBe('received');
+    });
+
     it('parses compact ddMMMyy', () => {
       fromMessage('Alert 08Jul26 INR 500 debited', '2026-07-08');
     });

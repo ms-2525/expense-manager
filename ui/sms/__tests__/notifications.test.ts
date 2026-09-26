@@ -59,7 +59,7 @@ function makeCandidate(overrides: Partial<SmsCandidate> = {}): SmsCandidate {
 }
 
 describe('sms notification content', () => {
-  it('uses short amount as title and full summary + SMS in expandable body', () => {
+  it('puts amount, payee, date, and time on the title and the expandable body', () => {
     const { title, body } = buildSmsNotificationContent(
       makeCandidate(),
       accounts,
@@ -67,15 +67,37 @@ describe('sms notification content', () => {
       'DD-MMM-YYYY',
       '24h',
     );
-    expect(title).toBe('-₹1,250.00');
-    expect(body.startsWith('-₹1,250.00 · HDFC Salary · 03-Aug-2026 · 13:00')).toBe(
-      true,
-    );
+    expect(title).toBe('-₹1,250.00 | 03-Aug-2026 | 13:00');
+    expect(body.startsWith('-₹1,250.00 | 03-Aug-2026 | 13:00')).toBe(true);
     expect(body).toContain(
       'INR 1,250.00 debited from A/c XX1234 on 03-08-26. Avl Bal INR 10,000.00',
     );
     // Multi-line: summary then blank line then SMS
     expect(body.split('\n\n')).toHaveLength(2);
+  });
+
+  it('includes a single quiet-fill payee between amount and date', () => {
+    const { title } = buildSmsNotificationContent(
+      makeCandidate(),
+      accounts,
+      '₹',
+      'DD-MMM-YYYY',
+      '24h',
+      'indian',
+      'MakeMyTrip',
+    );
+    expect(title).toBe('-₹1,250.00 | MakeMyTrip | 03-Aug-2026 | 13:00');
+  });
+
+  it('uses a plus sign for income', () => {
+    const { title } = buildSmsNotificationContent(
+      makeCandidate({ typeGuess: 'income' }),
+      accounts,
+      '₹',
+      'DD-MMM-YYYY',
+      '24h',
+    );
+    expect(title.startsWith('+₹1,250.00 | 03-Aug-2026 | 13:00')).toBe(true);
   });
 
   it('uses profile amount display format', () => {
@@ -87,8 +109,8 @@ describe('sms notification content', () => {
       '24h',
       'integer',
     );
-    expect(title).toBe('-₹1250.00');
-    expect(body.startsWith('-₹1250.00 · HDFC Salary')).toBe(true);
+    expect(title).toBe('-₹1250.00 | 03-Aug-2026 | 13:00');
+    expect(body.startsWith('-₹1250.00 | 03-Aug-2026 | 13:00')).toBe(true);
   });
 
   it('formats time with AM/PM when profile uses 12h', () => {
@@ -99,7 +121,7 @@ describe('sms notification content', () => {
       'DD-MMM-YYYY',
       '12h',
     );
-    expect(body).toContain('03-Aug-2026 · 6:52 AM');
+    expect(body).toContain('03-Aug-2026 | 6:52 AM');
     expect(body).not.toContain('06:52');
   });
 
@@ -167,7 +189,7 @@ describe('showSmsCandidateNotification dedupe', () => {
       expect.objectContaining({
         identifier: smsNotificationIdentifierFromBody(candidate.body),
         content: expect.objectContaining({
-          title: '-₹1,250.00',
+          title: '-₹1,250.00 | 03-08-2026 | 13:00',
           priority: 'max',
           sound: true,
           data: {

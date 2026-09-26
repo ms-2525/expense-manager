@@ -75,6 +75,8 @@ import { TransactionFormOverlays } from '@/ui/components/TransactionFormOverlays
 import { SMS_PAYEE_ALIASES_ENABLED } from '@/features/smsPayeeAliases/config';
 import { usePayeeAliasIndex } from '@/features/smsPayeeAliases/ui/usePayeeAliasIndex';
 import { useSmsPayeeMatch } from '@/features/smsPayeeAliases/ui/useSmsPayeeMatch';
+import { useCashbackPercentSuggest } from '@/ui/hooks/useCashbackPercentSuggest';
+import { useCashbackSuggestSpends } from '@/ui/hooks/useCashbackSuggestSpends';
 import { TransactionFormSecondaryFields } from '@/ui/components/TransactionFormSecondaryFields';
 import { TransactionFormTypeChips } from '@/ui/components/TransactionFormTypeChips';
 import {
@@ -259,6 +261,7 @@ export function TransactionForm({
   const [viewerItem, setViewerItem] = useState<AttachmentDraftItem | null>(
     null,
   );
+  const [cashbackRatesOpen, setCashbackRatesOpen] = useState(false);
 
   const handleAttachmentDraftChange = useCallback(
     (draft: AttachmentDraftItem[]) => {
@@ -447,6 +450,20 @@ export function TransactionForm({
     onPayeeChange: (payeeId) => patch({ payeeId }),
     dataReady: aliasIndexReady,
   });
+  const isTransfer = values.type === 'transfer';
+  const cashbackSuggestSpends = useCashbackSuggestSpends(
+    isTransfer ? null : values.accountId,
+  );
+  const cashbackSuggest = useCashbackPercentSuggest({
+    spends: cashbackSuggestSpends,
+    accountId: values.accountId,
+    categoryId: values.categoryId,
+    subcategoryId: values.subcategoryId,
+    payeeId: values.payeeId,
+    cashbackPercent: values.cashbackPercent,
+    onCashbackChange: (cashbackPercent) => patch({ cashbackPercent }),
+    isTransfer,
+  });
 
   // Add-mode Link CTA (when unlinked) — TransactionLinkField registers when shown.
   const showLinkCta = shouldShowLinkCta(initial, values.linkedTransactionId);
@@ -524,7 +541,6 @@ export function TransactionForm({
     onClearError?.();
   }
 
-  const isTransfer = values.type === 'transfer';
   const subDisabled =
     saving || !values.categoryId || subOptions.length === 0;
   const payeeFieldLabel = payeeLabelForType(values.type);
@@ -791,7 +807,22 @@ export function TransactionForm({
             attachedSmsBody={attachedSmsBody}
             onRemoveSms={onRemoveSms}
             isReconciled={values.isReconciled}
-            onCashbackChange={(cashbackPercent) => patch({ cashbackPercent })}
+            onCashbackChange={cashbackSuggest.onUserCashbackChange}
+            cashbackSuggestPills={cashbackSuggest.visiblePills}
+            onCashbackSuggestPick={cashbackSuggest.onPickPill}
+            cashbackRatesAccount={
+              values.accountId
+                ? accounts.find((a) => a.id === values.accountId) ?? null
+                : null
+            }
+            cashbackRatesOpen={cashbackRatesOpen}
+            onOpenCashbackRates={() => {
+              Keyboard.dismiss();
+              setCashbackRatesOpen(true);
+            }}
+            onDismissCashbackRates={() => setCashbackRatesOpen(false)}
+            categoryMasterScope={masterScopes.category}
+            payeeMasterScope={masterScopes.payee}
             onManageCashback={() =>
               openManage(
                 MANAGE_PATH.cashbackRates,

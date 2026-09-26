@@ -16,6 +16,7 @@ import { ensureStarterMasters } from './ensureMasters';
 import { newId } from './ids';
 import {
   DATABASE_NAME,
+  getBankCheckDayCreateStatements,
   getCreateStatements,
   getRecurringTemplateTagsCreateStatements,
 } from './schema';
@@ -329,6 +330,11 @@ async function runMigrations(db: AppDatabase): Promise<void> {
     await migrateRewardPointValueColumns(db);
     version = await advanceSchemaVersion(db, 36);
   }
+
+  if (version < 37) {
+    await migrateBankCheckDays(db);
+    version = await advanceSchemaVersion(db, 37);
+  }
 }
 
 /**
@@ -398,6 +404,16 @@ async function migrateDropSmsAutofillTables(db: AppDatabase): Promise<void> {
  */
 async function migratePayeeAliasTables(db: AppDatabase): Promise<void> {
   for (const sql of getPayeeAliasCreateStatements()) {
+    await db.execAsync(sql);
+  }
+}
+
+/**
+ * v37: bank check days. CREATE IF NOT EXISTS — safe if a fresh install
+ * already created the table. Does not rewrite transactions.
+ */
+async function migrateBankCheckDays(db: AppDatabase): Promise<void> {
+  for (const sql of getBankCheckDayCreateStatements()) {
     await db.execAsync(sql);
   }
 }

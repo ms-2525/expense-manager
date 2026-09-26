@@ -5,6 +5,7 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useMemo } from 'react';
 
+import { showsReconciledTick } from '@/domain/bankCheck';
 import { formatIsoForDisplay } from '@/domain/dates';
 import { formatSignedMoneyMinor } from '@/domain/money';
 import { AccountLedgerTxnListScreen } from '@/ui/accounts/AccountLedgerTxnListScreen';
@@ -95,7 +96,13 @@ export default function AccountMonthLedgerScreen() {
       currencySymbol={data.currencySymbol}
       headerBalance={headerBalance}
       lastTxnDateLabel={lastTxnDateLabel}
-      lastTxnReconciled={monthLastTxn?.isReconciled === true}
+      lastTxnReconciled={
+        monthLastTxn != null &&
+        showsReconciledTick(
+          monthLastTxn.isReconciled,
+          monthLastTxn.bankCheckTick,
+        )
+      }
       hasNotes={hasNotes}
       onNotesPress={openNotes}
       searchYearMonth={yearMonth}

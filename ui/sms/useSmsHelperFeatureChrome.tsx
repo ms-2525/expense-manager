@@ -2,7 +2,7 @@ import { useCallback, useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import type { SmsHelperFeatureToggles } from '@/storage/local/smsHelper';
-import { syncSmsLiveNativeGate } from '@/capture';
+import { syncSmsLiveTrayGate } from '@/ui/sms/syncSmsLiveTrayGate';
 import { openAppDatabase, updateSmsHelperFeatureToggles } from '@/storage/local';
 import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
 import { Toggle } from '@/ui/components/Toggle';
@@ -51,7 +51,7 @@ export function useSmsHelperFeatureChrome({
       try {
         const db = await openAppDatabase();
         const saved = await updateSmsHelperFeatureToggles(db, userId, patch);
-        await syncSmsLiveNativeGate(saved);
+        await syncSmsLiveTrayGate(db, userId, saved);
         onTogglesChange({
           parsingEnabled: saved.parsingEnabled,
           liveNotificationsEnabled: saved.liveNotificationsEnabled,

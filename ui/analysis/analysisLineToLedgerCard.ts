@@ -84,6 +84,7 @@ export function analysisLineToLedgerCard(
     amountMinor,
     status: line.status,
     isReconciled: line.isReconciled,
+    bankCheckTick: line.bankCheckTick === true,
     isLinked: line.isLinked,
     hasAttachment: line.hasAttachment,
     accountLabel: accounts.accountLabel,

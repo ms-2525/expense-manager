@@ -284,6 +284,8 @@ export {
   displayAmountForAccount,
   formatDisplayTxnId,
   getAccountLedger,
+  getAccountBalanceMinorOnDate,
+  getAccountBalancesThroughDates,
   getBalanceAfterForAccountTransaction,
   getTransactionDetailRunningBalances,
   getTransaction,
@@ -321,6 +323,10 @@ export {
   type TransactionStatus,
   type TransactionType,
 } from './transactions';
+export {
+  listCashbackSuggestSpends,
+  mapCashbackSuggestSpends,
+} from './cashbackSuggestSpends';
 export { listLinkParticipantIds } from './linkParticipants';
 export {
   listCreditCardAccounts,
@@ -421,4 +427,13 @@ export {
   sweepOrphanAttachmentFiles,
 } from './attachmentFiles';
 export { listAnalysisLines } from './analysis';
+export {
+  BANK_CHECK_DUPLICATE_MESSAGE,
+  deleteBankCheckDay,
+  insertBankCheckDay,
+  listBankCheckDays,
+  listBankCheckDaysForUser,
+  saveBankCheckDay,
+  type BankCheckDay,
+} from './bankCheckDays';
 export type { CatchUpCandidate } from '@/domain/recurring';

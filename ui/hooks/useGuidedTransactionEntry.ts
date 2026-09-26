@@ -2,8 +2,10 @@
  * Auto-open next incomplete field while adding a transaction (blank / SMS).
  * Keeps TransactionForm free of chain state machines.
  * SMS starts with date/time already confirmed (`initialGuidedPickFlags`).
- * Last auto-ask is remarks (focus + keyboard after the picker Modal has
- * released the window). Cancel still stops the chain.
+ * Last auto-ask is remarks. The bump waits until the picker Modal has
+ * released the window (`afterHostImeFocus`). Opening the keyboard is
+ * `focusHostTextInput` on RemarksField — one focus() is dropped on Android
+ * and then ignored. Cancel still stops the chain.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';

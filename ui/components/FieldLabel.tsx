@@ -1,9 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
-import { type ReactNode } from 'react';
+import { type ComponentProps, type ReactNode } from 'react';
 import {StyleSheet, Text, View } from 'react-native';
 import { AppPressable } from '@/ui/components/AppPressable';
 
 import { colors, fonts, fontSize, iconSize, space } from '@/ui/theme/tokens';
+
+type IoniconName = ComponentProps<typeof Ionicons>['name'];
 
 type FieldLabelProps = {
   label: string;
@@ -37,6 +39,13 @@ type FieldLabelProps = {
    */
   onGearPress?: () => void;
   gearAccessibilityLabel?: string;
+  /**
+   * Optional leading title action **immediately left of** the gear
+   * (cashback rates report is the first consumer). Same 32×32 hit as the gear.
+   */
+  onLeadingPress?: () => void;
+  leadingIcon?: IoniconName;
+  leadingAccessibilityLabel?: string;
 };
 
 /**
@@ -60,6 +69,9 @@ export function FieldLabel({
   color,
   onGearPress,
   gearAccessibilityLabel,
+  onLeadingPress,
+  leadingIcon,
+  leadingAccessibilityLabel,
 }: FieldLabelProps) {
   return (
     <View style={styles.row}>
@@ -92,23 +104,42 @@ export function FieldLabel({
           </>
         ) : null}
       </View>
-      {onGearPress ? (
-        <AppPressable
-          accessibilityRole="button"
-          accessibilityLabel={
-            gearAccessibilityLabel ??
-            `Manage ${pairLabel ? `${label} ${pairLabel}` : label}`
-          }
-          onPress={onGearPress}
-          hitSlop={10}
-          style={styles.gearBtn}
-        >
-          <Ionicons
-            name="settings-outline"
-            size={iconSize.chevron}
-            color={colors.textMuted}
-          />
-        </AppPressable>
+      {onLeadingPress || onGearPress ? (
+        <View style={styles.trailingActions}>
+          {onLeadingPress ? (
+            <AppPressable
+              accessibilityRole="button"
+              accessibilityLabel={leadingAccessibilityLabel ?? label}
+              onPress={onLeadingPress}
+              hitSlop={10}
+              style={styles.gearBtn}
+            >
+              <Ionicons
+                name={leadingIcon ?? 'pricetag-outline'}
+                size={iconSize.chevron}
+                color={colors.textMuted}
+              />
+            </AppPressable>
+          ) : null}
+          {onGearPress ? (
+            <AppPressable
+              accessibilityRole="button"
+              accessibilityLabel={
+                gearAccessibilityLabel ??
+                `Manage ${pairLabel ? `${label} ${pairLabel}` : label}`
+              }
+              onPress={onGearPress}
+              hitSlop={10}
+              style={styles.gearBtn}
+            >
+              <Ionicons
+                name="settings-outline"
+                size={iconSize.chevron}
+                color={colors.textMuted}
+              />
+            </AppPressable>
+          ) : null}
+        </View>
       ) : null}
     </View>
   );
@@ -167,6 +198,11 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     letterSpacing: 0,
     textTransform: 'none',
+  },
+  trailingActions: {
+    flexDirection: 'row',
+    flexWrap: 'nowrap',
+    alignItems: 'center',
   },
   gearBtn: {
     width: 32,

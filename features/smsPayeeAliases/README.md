@@ -18,6 +18,8 @@ engine.
 - SMS Add: exact whole-phrase match in the body (`APL` yes, `MAPLO` no;
   inner spaces must match). 0 hits → blank; 1 → quiet fill; 2+ → tappable
   names under Payee (A–Z), then hide after a pick. Transfers fill too.
+- Bank SMS notification title includes that same quiet-fill name
+  (Amount | Payee | Date | Time). No hit or several hits omit Payee.
 - Payee picker rows stay name-only; search still matches aliases.
 - Full backup round-trips `payee_aliases`. Excel export adds an `Aliases`
   column; import ignores it. Export still emits `Aliases` even when the
@@ -67,3 +69,6 @@ Table, backup, and write uniqueness stay.
     + `useTransactionFormOptions` (`scopedPayees`) — SMS match + picker search
 11. `app/transactions/new.tsx` — `smsPayeeMatchEnabled` on SMS Add
 12. `docs/IMPLEMENTATION.md` + `AI_LEDGER.md`
+13. Bank SMS tray payee — `smsTrayPayeeName` / `loadSmsTrayPayeeName`,
+    `ui/sms/syncSmsLiveTrayGate.ts` (writes payees into `sms_live_native.json`),
+    and `SmsProvider` (passes the quiet-fill name into the notification)

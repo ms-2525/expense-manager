@@ -613,14 +613,89 @@ describe('matchesTransactionSearch', () => {
     ).toBe(false);
   });
 
-  it('reconciled yes / no', () => {
-    const row = base({ isReconciled: true });
+  it.each([
+    [true, 'yes', true],
+    [true, 'no', false],
+    [false, 'yes', false],
+    [false, 'no', true],
+    [true, 'any', true],
+    [false, 'any', true],
+  ] as const)(
+    'reconciled %s with filter %s is included: %s',
+    (isReconciled, reconciled, included) => {
+      expect(
+        matchesTransactionSearch(
+          base({ isReconciled }),
+          '',
+          filters({ reconciled }),
+        ),
+      ).toBe(included);
+    },
+  );
+
+  it('default search includes ticked and unticked rows', () => {
     expect(
-      matchesTransactionSearch(row, '', filters({ reconciled: 'yes' })),
+      matchesTransactionSearch(base({ isReconciled: true }), '', filters()),
     ).toBe(true);
     expect(
-      matchesTransactionSearch(row, '', filters({ reconciled: 'no' })),
+      matchesTransactionSearch(base({ isReconciled: false }), '', filters()),
+    ).toBe(true);
+    expect(countActiveFilterGroups(filters({ reconciled: 'yes' }))).toBe(1);
+    expect(countActiveFilterGroups(filters({ reconciled: 'no' }))).toBe(1);
+    expect(countActiveFilterGroups(filters({ reconciled: 'any' }))).toBe(0);
+    expect(countActiveFilterGroups(filters())).toBe(0);
+  });
+
+  it('a transfer is one search row, included or excluded by its single tick', () => {
+    const transfer = base({
+      type: 'transfer',
+      inflowAccountId: 'acct-b',
+      outflowAccountId: 'acct-a',
+      amountMinor: 500,
+      isReconciled: true,
+    });
+    expect(
+      matchesTransactionSearch(transfer, '', filters({ reconciled: 'yes' })),
+    ).toBe(true);
+    expect(
+      matchesTransactionSearch(
+        { ...transfer, isReconciled: false },
+        '',
+        filters({ reconciled: 'yes' }),
+      ),
     ).toBe(false);
+    expect(
+      matchesTransactionSearch(
+        { ...transfer, isReconciled: false },
+        '',
+        filters({ reconciled: 'no' }),
+      ),
+    ).toBe(true);
+  });
+
+  it('words and the reconciled filter both have to match', () => {
+    const ticked = base({ isReconciled: true });
+    const plain = base({ isReconciled: false });
+    expect(
+      matchesTransactionSearch(ticked, 'coffee', filters({ reconciled: 'yes' })),
+    ).toBe(true);
+    expect(
+      matchesTransactionSearch(plain, 'coffee', filters({ reconciled: 'yes' })),
+    ).toBe(false);
+    expect(
+      matchesTransactionSearch(ticked, 'nomatch', filters({ reconciled: 'any' })),
+    ).toBe(false);
+  });
+
+  it('an unrecognised reconciled filter does not hide rows', () => {
+    const weird = filters();
+    (weird as { reconciled: string }).reconciled = 'maybe';
+    expect(matchesTransactionSearch(base({ isReconciled: true }), '', weird)).toBe(
+      true,
+    );
+    expect(
+      matchesTransactionSearch(base({ isReconciled: false }), '', weird),
+    ).toBe(true);
   });
 
   it('attachment has / none', () => {

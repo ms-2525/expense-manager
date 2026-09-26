@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<!--
+  THROWAWAY PROTOTYPE — not the app, not a visual source of truth.
+  Chosen layout: A, a Bank check list opened from the account.
+  Rules this preview demonstrates:
+  - Every account has the button. Each account keeps its own days.
+  - You type one bank amount per day. The app figure is the running balance.
+  - A match turns the reconciled tick on for one transaction only:
+    the top row of THAT calendar day on this account (latest time that day).
+    A day with no transaction gets no transaction tick.
+  - A transfer is ticked only on the account whose day matched.
+  - Editing that amount so the day no longer matches, or deleting the day,
+    turns that tick off when no matching day still uses that same top row.
+  Sample data only. Nothing is written to the real ledger.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Bank check — preview</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #000814;
+      --bg-elev: #041028;
+      --surface: #0a1f3d;
+      --text: #f0f4fa;
+      --soft: #c5d0e0;
+      --muted: #7f8ba4;
+      --ink: #6bb6ff;
+      --ink-soft: rgba(107, 182, 255, 0.18);
+      --ink-glow: rgba(107, 182, 255, 0.35);
+      --primary-a22: rgba(29, 78, 216, 0.22);
+      --money-pos: #3dde7a;
+      --money-neg: #ff7a8a;
+      --tick: #157a3d;
+      --stroke: rgba(255, 255, 255, 0.07);
+      --stroke-strong: rgba(255, 255, 255, 0.12);
+      --field-border: rgba(255, 255, 255, 0.26);
+      --card-a: rgba(20, 52, 95, 0.98);
+      --card-b: rgba(8, 27, 54, 1);
+      --card-border: rgba(77, 163, 255, 0.38);
+      --scrim: rgba(0, 8, 20, 0.45);
+      --backdrop: rgba(0, 8, 20, 0.72);
+      --ok-border: rgba(61, 180, 110, 0.38);
+      --ok-label: #6bcf8e;
+      --danger-border: rgba(220, 100, 115, 0.36);
+      --danger-label: #e88996;
+      --btn-border: rgba(107, 182, 255, 0.45);
+      --pad: 12px;
+      --font: Manrope, system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; }
+    body { background: #121418; color: #e8e8e8; font-family: system-ui, sans-serif; }
+    .desk {
+      min-height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 18px 16px 32px;
+      gap: 14px;
+    }
+    .banner, .try {
+      margin: 0;
+      max-width: 440px;
+      font-size: 13px;
+      line-height: 1.45;
+      color: #c8c8c8;
+    }
+    .banner { text-align: center; }
+    .banner strong, .try strong { color: #fff; }
+    .try { background: #1c1f26; border-radius: 12px; padding: 12px 14px; }
+    .try ol { margin: 6px 0 0; padding-left: 18px; }
+    .device {
+      width: 390px;
+      height: min(760px, calc(100vh - 180px));
+      min-height: 560px;
+      background: #000;
+      border-radius: 36px;
+      padding: 10px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+    .screen {
+      position: relative;
+      height: 100%;
+      border-radius: 28px;
+      overflow: hidden;
+      background: linear-gradient(180deg, var(--bg-elev) 0%, var(--bg) 28%, #00050d 100%);
+      color: var(--text);
+      font-family: var(--font);
+      display: flex;
+      flex-direction: column;
+    }
+    .status {
+      height: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 18px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .bar {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px var(--pad) 8px;
+      min-height: 52px;
+    }
+    .title {
+      flex: 1;
+      min-width: 0;
+      margin: 0;
+      font-size: 18px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .rings { display: flex; gap: 6px; min-width: 40px; justify-content: flex-end; }
+    .ring, .ring-spacer {
+      width: 40px;
+      height: 40px;
+      border-radius: 999px;
+    }
+    .ring {
+      border: 1px solid var(--muted);
+      background: var(--surface);
+      color: var(--text);
+      display: grid;
+      place-items: center;
+      padding: 0;
+      cursor: pointer;
+    }
+    .ring svg { width: 22px; height: 22px; }
+    .body { flex: 1; overflow: auto; padding: 4px var(--pad) 24px; }
+    .center { text-align: center; }
+    .account-line {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .account-line h2 { margin: 0; font-size: 18px; font-weight: 600; }
+    .emoji { font-size: 22px; line-height: 1; }
+    .balance-caption { font-size: 16px; font-weight: 500; color: var(--soft); margin-top: 4px; }
+    .balance-caption b { font-weight: 600; }
+    .balance-amt { display: block; margin-top: 2px; font-size: 22px; font-weight: 700; }
+    .pos { color: var(--money-pos); }
+    .neg { color: var(--money-neg); }
+    .neutral { color: var(--text); }
+    .fy {
+      margin: 14px 0 8px;
+      display: flex;
+      align-items: center;
+      border: 1px solid var(--stroke-strong);
+      background: var(--surface);
+      border-radius: 12px;
+      padding: 4px;
+    }
+    .fy span { flex: 1; text-align: center; font-size: 17px; font-weight: 600; }
+    .fy .step { width: 36px; text-align: center; color: var(--text); }
+    .dashed {
+      width: 100%;
+      margin: 0 0 8px;
+      padding: 10px 12px;
+      border-radius: 14px;
+      border: 1.5px dashed var(--stroke-strong);
+      background: var(--primary-a22);
+      color: var(--ink);
+      font-family: var(--font);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .rule { height: 1px; background: var(--stroke-strong); margin: 4px 0 12px; }
+    .month, .home-card {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--surface);
+      border: 1px solid var(--stroke);
+      border-radius: 12px;
+      padding: 10px;
+      margin-bottom: 8px;
+      width: 100%;
+      color: inherit;
+      font-family: var(--font);
+      text-align: left;
+      cursor: pointer;
+    }
+    .home-card {
+      background: linear-gradient(145deg, var(--card-a), var(--card-b));
+      border: 1.5px solid var(--card-border);
+      border-radius: 18px;
+    }
+    .month .left, .home-card .left {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+    }
+    .month .name, .home-card .name { font-size: 17px; font-weight: 600; display: block; }
+    .sub { color: var(--muted); font-size: 12px; font-weight: 600; margin-top: 2px; }
+    .close { font-size: 16px; font-weight: 700; margin-top: 2px; }
+    .card {
+      background: linear-gradient(145deg, var(--card-a), var(--card-b));
+      border: 1.5px solid var(--card-border);
+      border-radius: 18px;
+      padding: 12px;
+      margin-bottom: 10px;
+      cursor: pointer;
+    }
+    .card.reconciled {
+      background:
+        linear-gradient(145deg, rgba(61, 222, 122, 0.22), rgba(61, 222, 122, 0.10)),
+        linear-gradient(145deg, var(--card-a), var(--card-b));
+      border-color: rgba(61, 222, 122, 0.4);
+    }
+    .card.unreconciled {
+      background:
+        linear-gradient(145deg, rgba(255, 122, 138, 0.26), rgba(255, 122, 138, 0.12)),
+        linear-gradient(145deg, var(--card-a), var(--card-b));
+      border-color: rgba(255, 122, 138, 0.4);
+    }
+    .card-top, .line, .kindrow {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .card-top { margin-bottom: 8px; }
+    .line { margin-top: 4px; }
+    .pill {
+      background: var(--ink-soft);
+      border: 1px solid var(--ink-glow);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 0 8px rgba(107, 182, 255, 0.35);
+    }
+    .tick {
+      width: 16px;
+      height: 16px;
+      border-radius: 999px;
+      background: var(--tick);
+      display: inline-grid;
+      place-items: center;
+      flex-shrink: 0;
+      vertical-align: -2px;
+    }
+    .tick svg { width: 10px; height: 10px; }
+    .k {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .v { font-size: 16px; font-weight: 600; }
+    .gap { margin-top: 8px; font-size: 14px; font-weight: 600; color: var(--money-neg); text-align: center; }
+    .ok { margin-top: 8px; font-size: 14px; font-weight: 600; color: var(--ok-label); text-align: center; }
+    .ticknote {
+      margin-top: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--soft);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .linkish {
+      margin-top: 8px;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--ink);
+      font-family: var(--font);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .section-label {
+      margin: 14px 0 8px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .day { display: flex; align-items: center; margin: 8px 0; }
+    .day-pill {
+      background: var(--primary-a22);
+      border: 1px solid rgba(29, 78, 216, 0.55);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .day-rule { flex: 1; height: 1px; background: rgba(255, 255, 255, 0.1); min-width: 8px; }
+    .day-net { font-size: 12px; font-weight: 700; padding-left: 8px; }
+    .txn {
+      display: flex;
+      border-radius: 18px;
+      overflow: hidden;
+      border: 1.5px solid var(--card-border);
+      border-left-width: 5px;
+      background: linear-gradient(145deg, var(--card-a), var(--card-b));
+      margin-bottom: 8px;
+      padding: 10px 12px;
+    }
+    .txn.income { border-left-color: var(--money-pos); }
+    .txn.expense { border-left-color: var(--money-neg); }
+    .txn.transfer { border-left-color: var(--muted); }
+    .txn .story { flex: 1; min-width: 0; }
+    .kind { font-size: 11px; font-weight: 700; letter-spacing: 0.4px; }
+    .txn.income .kind { color: var(--money-pos); }
+    .txn.expense .kind { color: var(--money-neg); }
+    .txn.transfer .kind { color: var(--muted); }
+    .txn .name { font-size: 15px; font-weight: 600; margin-top: 2px; }
+    .txn .right { text-align: right; }
+    .txn .amt { font-size: 16px; font-weight: 600; }
+    .txn .run { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; font-weight: 600; }
+    .kindrow { justify-content: flex-start; gap: 6px; }
+    .sheet-back {
+      position: absolute;
+      inset: 0;
+      background: var(--backdrop);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 5;
+    }
+    .sheet-back[hidden] { display: none; }
+    .sheet {
+      width: 100%;
+      max-height: 100%;
+      overflow: auto;
+      background: linear-gradient(145deg, var(--card-a), var(--card-b));
+      border: 1.5px solid var(--card-border);
+      border-radius: 18px;
+      padding: 16px 12px 12px;
+    }
+    .sheet h3 { margin: 0 0 12px; font-size: 18px; font-weight: 700; }
+    .field { margin-bottom: 12px; }
+    .field-label {
+      display: block;
+      margin-bottom: 3px;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .shell, .affordance {
+      display: flex;
+      align-items: center;
+      height: 52px;
+      border-radius: 14px;
+      background: var(--scrim);
+      border: 1.5px solid var(--field-border);
+      overflow: hidden;
+    }
+    .shell input, .affordance input {
+      flex: 1;
+      min-width: 0;
+      height: 100%;
+      border: 0;
+      background: transparent;
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 16px;
+      font-weight: 500;
+      padding: 0 12px;
+      outline: none;
+    }
+    .prefix { padding-left: 12px; color: var(--soft); font-weight: 600; font-size: 16px; }
+    .affordance .cal {
+      width: 52px;
+      height: 100%;
+      display: grid;
+      place-items: center;
+      border-left: 1px solid var(--field-border);
+      color: var(--muted);
+    }
+    .affordance .cal svg { width: 22px; height: 22px; }
+    input[type="date"] { color-scheme: dark; }
+    .hint { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--soft); }
+    .hint.bad { color: var(--danger-label); }
+    .footer { display: flex; gap: 8px; margin-top: 8px; }
+    .btn {
+      flex: 1;
+      height: 48px;
+      border-radius: 999px;
+      border: 1.5px solid var(--btn-border);
+      background: var(--surface);
+      font-family: var(--font);
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:disabled { opacity: 0.45; cursor: default; }
+    .btn.cancel { color: var(--soft); border-color: var(--stroke-strong); }
+    .btn.save { color: var(--ok-label); border-color: var(--ok-border); }
+    .btn.delete { color: var(--danger-label); border-color: var(--danger-border); }
+    .state {
+      width: min(440px, 100%);
+      background: #1c1f26;
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 12px;
+      line-height: 1.5;
+      color: #d0d0d0;
+    }
+    .state h4 {
+      margin: 8px 0 4px;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #9a9a9a;
+    }
+    .state h4:first-child { margin-top: 0; }
+    .state ul { margin: 0; padding-left: 16px; }
+  </style>
+</head>
+<body>
+  <div class="desk">
+    <p class="banner"><strong>Preview only.</strong> Sample accounts. Nothing here is saved in the app. Start on Home, open an account, then <strong>Bank check</strong>.</p>
+    <div class="device">
+      <div class="screen">
+        <div class="status"><span>9:41</span><span>WM$G</span></div>
+        <div class="bar">
+          <button class="ring" id="back" type="button" aria-label="Back"></button>
+          <h1 class="title" id="title">Home</h1>
+          <div class="rings" id="actions"></div>
+        </div>
+        <div class="body" id="body"></div>
+        <div class="sheet-back" id="sheet" hidden></div>
+      </div>
+    </div>
+    <div class="try">
+      <strong>Walk through</strong>
+      <ol>
+        <li>Open <strong>HDFC Savings</strong> and scroll to the bottom for <strong>Bank check</strong>. 15 Sep says <strong>Reconciled</strong>, and no transaction is ticked, because nothing was entered on 15 Sep. 24 Sep is Reconciled. Only the <strong>transfer</strong> is ticked — it is the top row of that day. Shopping, under it, is not.</li>
+        <li>Back, then <strong>Recent Transactions</strong>. On 24 Sep the 6:00 PM transfer is on top and ticked. The 9:00 AM shopping under it is not.</li>
+        <li>Home → <strong>Cash</strong> → Recent. The same transfer has no tick. Add a Bank check for <strong>24-09-2026</strong> amount <strong>2500</strong>. That transfer is the top row of 24 Sep on Cash, so the tick appears there only.</li>
+        <li>On HDFC, open 24 Sep. The popup shows the saved amount. Change it to <strong>49000</strong> and Save. Reconciled goes away and the transfer tick turns off. Put <strong>49950</strong> back and both return.</li>
+        <li>Delete HDFC’s 24 Sep row. The transfer tick disappears on HDFC. Cash keeps its own tick if you added one.</li>
+        <li><strong>HDFC Regalia</strong> already matches. Only Amazon is ticked, and only on that card.</li>
+      </ol>
+    </div>
+    <div class="state" id="state"></div>
+  </div>
+  <script>
+    const ACCOUNTS = [
+      { id: 'hdfc', name: 'HDFC Savings', emoji: '🏦', opening: 4000000, openingIso: '2026-08-01' },
+      { id: 'cash', name: 'Cash', emoji: '💵', opening: 50000, openingIso: '2026-08-01' },
+      { id: 'card', name: 'HDFC Regalia', emoji: '💳', opening: 0, openingIso: '2026-08-01' },
+    ];
+    const TXNS = [
+      { id: 'salary', iso: '2026-08-05', time: '09:00', kind: 'income', name: 'Salary', emoji: '💰', legs: [{ accountId: 'hdfc', delta: 2500000 }] },
+      { id: 'rent', iso: '2026-08-12', time: '10:00', kind: 'expense', name: 'Rent', emoji: '🏠', legs: [{ accountId: 'hdfc', delta: -1800000 }] },
+      { id: 'interest', iso: '2026-08-28', time: '08:00', kind: 'income', name: 'Interest', emoji: '✨', legs: [{ accountId: 'hdfc', delta: 100000 }] },
+      { id: 'groceries', iso: '2026-09-03', time: '19:00', kind: 'expense', name: 'Groceries', emoji: '🛒', legs: [{ accountId: 'hdfc', delta: -200000 }] },
+      { id: 'amazon', iso: '2026-09-05', time: '21:00', kind: 'expense', name: 'Amazon', emoji: '📦', legs: [{ accountId: 'card', delta: -300000 }] },
+      { id: 'client', iso: '2026-09-10', time: '11:00', kind: 'income', name: 'Client', emoji: '💼', legs: [{ accountId: 'hdfc', delta: 400000 }] },
+      { id: 'fuel', iso: '2026-09-18', time: '08:30', kind: 'expense', name: 'Fuel', emoji: '⛽', legs: [{ accountId: 'hdfc', delta: -120000 }] },
+      { id: 'bonus', iso: '2026-09-22', time: '09:00', kind: 'income', name: 'Bonus', emoji: '🎁', legs: [{ accountId: 'hdfc', delta: 365000 }] },
+      { id: 'shopping', iso: '2026-09-24', time: '09:00', kind: 'expense', name: 'Shopping', emoji: '🛍️', legs: [{ accountId: 'hdfc', delta: -50000 }] },
+      { id: 'xfer', iso: '2026-09-24', time: '18:00', kind: 'transfer', name: 'Transfer', emoji: '↔️', legs: [{ accountId: 'hdfc', delta: -200000 }, { accountId: 'cash', delta: 200000 }] },
+      { id: 'coffee', iso: '2026-09-25', time: '08:15', kind: 'expense', name: 'Coffee', emoji: '☕', legs: [{ accountId: 'cash', delta: -8000 }] },
+    ];
+
+    let checks = [
+      { accountId: 'hdfc', iso: '2026-08-31', bank: 4620000 },
+      { accountId: 'hdfc', iso: '2026-09-15', bank: 5000000 },
+      { accountId: 'hdfc', iso: '2026-09-20', bank: 5000000 },
+      { accountId: 'hdfc', iso: '2026-09-24', bank: 4995000 },
+      { accountId: 'card', iso: '2026-09-05', bank: -300000 },
+    ];
+    let ticks = { hdfc: {}, cash: {}, card: {} };
+    let claimed = { hdfc: {}, cash: {}, card: {} };
+    let nav = ['home'];
+    let current = 'hdfc';
+    let drillIso = null;
+    let sheet = null;
+
+    const $ = (id) => document.getElementById(id);
+    const svg = {
+      back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5 L8 12 L15 19"/></svg>',
+      add: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5 V19 M5 12 H19"/></svg>',
+      cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3 V7 M16 3 V7 M4 10 H20"/></svg>',
+      tick: '<svg viewBox="0 0 12 12" fill="none" stroke="#f0f4fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.2 L5 8.6 L9.5 3.4"/></svg>',
+    };
+
+    function accountById(id) { return ACCOUNTS.find((a) => a.id === id); }
+    function groupIndian(n) {
+      const s = String(n);
+      if (s.length <= 3) return s;
+      return s.slice(0, -3).replace(/\B(?=(\d{2})+(?!\d))/g, ',') + ',' + s.slice(-3);
+    }
+    function money(minor, signed) {
+      const neg = minor < 0;
+      const abs = Math.abs(minor);
+      const body = '₹' + groupIndian(Math.floor(abs / 100)) + '.' + String(abs % 100).padStart(2, '0');
+      if (neg) return '-' + body;
+      if (signed && minor > 0) return '+' + body;
+      return body;
+    }
+    function moneyClass(minor) {
+      if (minor > 0) return 'pos';
+      if (minor < 0) return 'neg';
+      return 'neutral';
+    }
+    function dateLabel(iso) {
+      const [y, m, d] = iso.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+      return String(d).padStart(2, '0') + '-' + String(m).padStart(2, '0') + '-' + y + ' · ' + days[dt.getDay()];
+    }
+    function legsFor(accountId) {
+      return TXNS.flatMap((txn) => {
+        const leg = txn.legs.find((l) => l.accountId === accountId);
+        if (!leg) return [];
+        return [{ txn, delta: leg.delta }];
+      }).sort((a, b) => (a.txn.iso + a.txn.time).localeCompare(b.txn.iso + b.txn.time));
+    }
+    function balance(accountId, iso) {
+      const acct = accountById(accountId);
+      if (!iso || iso < acct.openingIso) return null;
+      let sum = acct.opening;
+      for (const row of legsFor(accountId)) {
+        if (row.txn.iso <= iso) sum += row.delta;
+      }
+      return sum;
+    }
+    function lastOnOrBefore(accountId, iso) {
+      const rows = legsFor(accountId).filter((row) => row.txn.iso <= iso);
+      return rows.length ? rows[rows.length - 1] : null;
+    }
+    /** Top row of that calendar day. The list shows the latest time first. */
+    function topOfDay(accountId, iso) {
+      const rows = legsFor(accountId).filter((row) => row.txn.iso === iso);
+      return rows.length ? rows[rows.length - 1] : null;
+    }
+    function timeLabel(hhmm) {
+      const [h, min] = hhmm.split(':').map(Number);
+      const hr = h % 12 || 12;
+      return hr + ':' + String(min).padStart(2, '0') + ' ' + (h >= 12 ? 'PM' : 'AM');
+    }
+    function displayName(txn, accountId) {
+      if (txn.kind === 'transfer') {
+        const other = txn.legs.find((l) => l.accountId !== accountId);
+        const incoming = txn.legs.find((l) => l.accountId === accountId).delta > 0;
+        return (incoming ? 'From ' : 'To ') + accountById(other.accountId).name;
+      }
+      return txn.emoji + ' ' + txn.name;
+    }
+    function tickMap(accountId, checkList) {
+      const anyMatch = {};
+      const targeted = {};
+      for (const check of checkList) {
+        if (check.accountId !== accountId) continue;
+        const row = topOfDay(accountId, check.iso);
+        if (!row) continue;
+        targeted[row.txn.id] = true;
+        const match = balance(accountId, check.iso) === check.bank;
+        anyMatch[row.txn.id] = Boolean(anyMatch[row.txn.id] || match);
+      }
+      const map = {};
+      Object.keys(targeted).forEach((id) => { map[id] = anyMatch[id]; });
+      return map;
+    }
+    function recomputeAll() {
+      ACCOUNTS.forEach((acct) => {
+        const map = tickMap(acct.id, checks);
+        Object.keys(claimed[acct.id]).forEach((id) => {
+          if (map[id] == null) ticks[acct.id][id] = false;
+        });
+        claimed[acct.id] = {};
+        Object.keys(map).forEach((id) => {
+          ticks[acct.id][id] = map[id];
+          claimed[acct.id][id] = true;
+        });
+      });
+    }
+    function isTicked(accountId, txnId) {
+      return ticks[accountId][txnId] === true;
+    }
+    function gapWords(bank, app) {
+      const diff = app - bank;
+      if (diff === 0) return null;
+      const abs = money(Math.abs(diff), false);
+      return diff > 0 ? 'App is ' + abs + ' more' : 'App is ' + abs + ' less';
+    }
+    function tickBadge() {
+      return '<span class="tick" aria-label="Reconciled">' + svg.tick + '</span>';
+    }
+    function parseAmount(text) {
+      const cleaned = String(text).replace(/[₹,\s]/g, '');
+      if (!/^-?\d+(\.\d{0,2})?$/.test(cleaned)) return null;
+      const neg = cleaned.startsWith('-');
+      const body = neg ? cleaned.slice(1) : cleaned;
+      const [rupees, paise = ''] = body.split('.');
+      const minor = Number(rupees) * 100 + Number((paise + '00').slice(0, 2));
+      return neg ? -minor : minor;
+    }
+    function amountToField(minor) {
+      const body = (Math.abs(minor) / 100).toFixed(2);
+      return minor < 0 ? '-' + body : body;
+    }
+    function screen() { return nav[nav.length - 1]; }
+    function go(name) { nav.push(name); render(); }
+    function sortedChecks(accountId) {
+      return checks.filter((c) => c.accountId === accountId).sort((a, b) => (a.iso < b.iso ? 1 : -1));
+    }
+
+    function head(accountId) {
+      const acct = accountById(accountId);
+      const today = balance(accountId, '2026-09-25');
+      const latest = lastOnOrBefore(accountId, '2026-09-25');
+      const showTick = latest && isTicked(accountId, latest.txn.id);
+      return (
+        '<div class="center">' +
+          '<div class="account-line"><span class="emoji">' + acct.emoji + '</span><h2>' + acct.name + '</h2></div>' +
+          '<div class="balance-caption">Balance <b>25-09-2026 · Fri</b></div>' +
+          '<span class="balance-amt ' + moneyClass(today) + '">' + money(today, true) +
+            (showTick ? ' ' + tickBadge() : '') + '</span>' +
+        '</div>'
+      );
+    }
+
+    function renderHome() {
+      $('title').textContent = 'Home';
+      $('back').style.visibility = 'hidden';
+      $('actions').innerHTML = '';
+      $('body').innerHTML = ACCOUNTS.map((acct) => {
+        const bal = balance(acct.id, '2026-09-25');
+        const latest = lastOnOrBefore(acct.id, '2026-09-25');
+        const ticked = latest && isTicked(acct.id, latest.txn.id);
+        return (
+          '<button type="button" class="home-card" data-open="' + acct.id + '">' +
+            '<span class="emoji">' + acct.emoji + '</span>' +
+            '<span class="left"><span class="name">' + acct.name + '</span>' +
+            '<span class="close ' + moneyClass(bal) + '">' + money(bal, true) + '</span>' +
+            '<span class="sub">Last txn ' + (latest ? dateLabel(latest.txn.iso) : 'none') +
+              (ticked ? ' ' + tickBadge() : '') + '</span></span></button>'
+        );
+      }).join('');
+    }
+
+    function renderAccount() {
+      const acct = accountById(current);
+      $('title').textContent = acct.name;
+      $('back').style.visibility = 'visible';
+      $('actions').innerHTML = '';
+      const months = [
+        { key: '2026-09', label: 'September 2026', end: '2026-09-30' },
+        { key: '2026-08', label: 'August 2026', end: '2026-08-31' },
+      ].filter((m) => legsFor(current).some((row) => row.txn.iso.startsWith(m.key)));
+      $('body').innerHTML =
+        head(current) +
+        '<div class="fy"><span class="step">‹</span><span>Apr 2026 to Mar 2027</span><span class="step">›</span></div>' +
+        '<button type="button" class="dashed" id="open-recent">Recent Transactions</button>' +
+        '<div class="rule"></div>' +
+        months.map((m) => {
+          const bal = balance(current, m.end);
+          const n = legsFor(current).filter((row) => row.txn.iso.startsWith(m.key)).length;
+          return '<div class="month"><div class="left"><div class="name">' + m.label + '</div>' +
+            '<div class="close ' + moneyClass(bal) + '">' + money(bal, true) + '</div></div>' +
+            '<div class="sub">' + n + (n === 1 ? ' transaction' : ' transactions') + '</div></div>';
+        }).join('') +
+        '<button type="button" class="dashed" id="open-bank" style="margin-top:12px">Bank check</button>';
+    }
+
+    function checkCard(check) {
+      const app = balance(check.accountId, check.iso);
+      const matched = app === check.bank;
+      const gap = gapWords(check.bank, app);
+      return (
+        '<article class="card ' + (matched ? 'reconciled' : 'unreconciled') + '" data-edit="' + check.iso + '">' +
+          '<div class="card-top"><span class="pill">' + dateLabel(check.iso) + '</span>' +
+          (matched ? tickBadge() : '<span></span>') + '</div>' +
+          '<div class="line"><span class="k">Bank</span><span class="v ' + moneyClass(check.bank) + '">' + money(check.bank, true) + '</span></div>' +
+          '<div class="line"><span class="k">App</span><span class="v ' + (matched ? moneyClass(app) : 'neg') + '">' + money(app, true) + '</span></div>' +
+          (gap ? '<div class="gap">' + gap + '</div>' : '<div class="ok">Reconciled</div>') +
+        '</article>'
+      );
+    }
+
+    function renderBank() {
+      $('title').textContent = 'Bank check';
+      $('back').style.visibility = 'visible';
+      $('actions').innerHTML = '<button class="ring" type="button" id="add" aria-label="Add bank balance">' + svg.add + '</button>';
+      const rows = sortedChecks(current);
+      $('body').innerHTML = head(current) + '<div class="section-label">Saved days</div>' +
+        (rows.length ? rows.map(checkCard).join('') : '<p class="hint">No bank balance saved yet.</p><button type="button" class="dashed" id="add">Add bank balance</button>');
+    }
+
+    function txnCard(accountId, row, running) {
+      const txn = row.txn;
+      const on = isTicked(accountId, txn.id);
+      const sign = row.delta < 0 ? 'neg' : row.delta > 0 ? 'pos' : 'neutral';
+      return (
+        '<div class="txn ' + txn.kind + '"><div class="story">' +
+          '<div class="kindrow"><span class="kind">' + txn.kind.toUpperCase() + '</span>' +
+          (on ? tickBadge() : '') + '</div>' +
+          '<div class="name">' + displayName(txn, accountId) + '</div>' +
+          '<div class="sub">' + dateLabel(txn.iso) + ' · ' + timeLabel(txn.time) + '</div></div>' +
+          '<div class="right"><span class="amt ' + sign + '">' + money(row.delta, true) + '</span>' +
+          '<span class="run">(' + money(running, false) + ')</span></div></div>'
+      );
+    }
+
+    function renderLedger(untilIso) {
+      const rows = legsFor(current).filter((row) => !untilIso || row.txn.iso <= untilIso);
+      const runningAt = {};
+      let running = accountById(current).opening;
+      legsFor(current).forEach((row) => {
+        if (untilIso && row.txn.iso > untilIso) return;
+        running += row.delta;
+        runningAt[row.txn.id] = running;
+      });
+      const dates = [];
+      rows.forEach((row) => { if (dates[dates.length - 1] !== row.txn.iso) dates.push(row.txn.iso); });
+      dates.sort((a, b) => (a < b ? 1 : -1));
+      let html = '';
+      dates.forEach((iso) => {
+        const dayRows = rows.filter((row) => row.txn.iso === iso);
+        const net = dayRows.reduce((sum, row) => sum + row.delta, 0);
+        html += '<div class="day"><span class="day-pill">' + dateLabel(iso) + '</span><span class="day-rule"></span>' +
+          '<span class="day-net ' + moneyClass(net) + '">Net ' + money(net, true) + '</span></div>';
+        dayRows.slice().reverse().forEach((row) => { html += txnCard(current, row, runningAt[row.txn.id]); });
+      });
+      return html;
+    }
+
+    function renderRecent() {
+      $('title').textContent = 'Recent';
+      $('back').style.visibility = 'visible';
+      $('actions').innerHTML = '';
+      $('body').innerHTML = head(current) + renderLedger(null);
+    }
+
+    function renderDrill() {
+      $('title').textContent = 'As on ' + dateLabel(drillIso).slice(0, 10);
+      $('back').style.visibility = 'visible';
+      $('actions').innerHTML = '';
+      const check = checks.find((c) => c.accountId === current && c.iso === drillIso);
+      const app = balance(current, drillIso);
+      const matched = check && app === check.bank;
+      const gap = check ? gapWords(check.bank, app) : null;
+      $('body').innerHTML =
+        '<article class="card">' +
+          '<div class="line"><span class="k">Bank</span><span class="v ' + moneyClass(check.bank) + '">' + money(check.bank, true) + '</span></div>' +
+          '<div class="line"><span class="k">App</span><span class="v ' + (matched ? moneyClass(app) : 'neg') + '">' + money(app, true) + '</span></div>' +
+          (gap ? '<div class="gap">' + gap + '</div>' : '<div class="ok">Reconciled</div>') +
+        '</article>' +
+        '<div class="section-label">Transactions on or before this day</div>' +
+        renderLedger(drillIso) +
+        '<p class="hint">Opening on ' + dateLabel(accountById(current).openingIso) + ' is ' + money(accountById(current).opening, true) + '.</p>';
+    }
+
+    function sheetChecks() {
+      const bank = parseAmount(sheet.amount);
+      const next = checks.filter((c) => c.accountId !== current || (c.iso !== sheet.iso && c.iso !== sheet.original));
+      if (sheet.iso && bank != null && sheet.iso >= accountById(current).openingIso) {
+        next.push({ accountId: current, iso: sheet.iso, bank });
+      }
+      return next;
+    }
+    function previewHtml() {
+      const acct = accountById(current);
+      const tooEarly = Boolean(sheet.iso && sheet.iso < acct.openingIso);
+      const app = sheet.iso ? balance(current, sheet.iso) : null;
+      const bank = parseAmount(sheet.amount);
+      let html = '';
+      if (tooEarly) html += '<p class="hint bad">This account starts on ' + dateLabel(acct.openingIso) + '.</p>';
+      else if (app != null) html += '<p class="hint">App balance on this day ' + money(app, true) + '</p>';
+      const existing = checks.find((c) => c.accountId === current && c.iso === sheet.iso);
+      if (!tooEarly && existing) {
+        html += '<p class="hint">This day already has a figure of ' + money(existing.bank, true) + '. Save updates it.</p>';
+      }
+      if (!tooEarly && app != null && bank != null) {
+        const gap = gapWords(bank, app);
+        if (gap) html += '<p class="gap">' + gap + '</p>';
+        else html += '<div class="ok">Reconciled</div>';
+      }
+      return html;
+    }
+
+    function renderSheet() {
+      const host = $('sheet');
+      if (!sheet) {
+        host.hidden = true;
+        host.innerHTML = '';
+        return;
+      }
+      host.hidden = false;
+      const acct = accountById(current);
+      const tooEarly = Boolean(sheet.iso && sheet.iso < acct.openingIso);
+      const canSave = !tooEarly && sheet.iso && parseAmount(sheet.amount) != null;
+      host.innerHTML =
+        '<div class="sheet" role="dialog" aria-label="Bank balance">' +
+          '<h3>Bank balance</h3>' +
+          '<p class="hint">' + acct.name + ' only</p>' +
+          '<label class="field"><span class="field-label">Date</span>' +
+            '<div class="affordance"><input id="f-date" type="date" value="' + (sheet.iso || '') + '" />' +
+            '<span class="cal">' + svg.cal + '</span></div></label>' +
+          '<label class="field"><span class="field-label">Amount</span>' +
+            '<div class="shell"><span class="prefix">₹</span>' +
+            '<input id="f-amt" inputmode="decimal" value="' + sheet.amount + '" placeholder="0.00" /></div></label>' +
+          '<div id="f-preview">' + previewHtml() + '</div>' +
+          '<div class="footer">' +
+            '<button type="button" class="btn cancel" id="f-cancel">Cancel</button>' +
+            (sheet.editing ? '<button type="button" class="btn delete" id="f-delete">Delete</button>' : '') +
+            '<button type="button" class="btn save" id="f-save"' + (canSave ? '' : ' disabled') + '>Save</button>' +
+          '</div></div>';
+      $('f-date').addEventListener('change', (e) => {
+        sheet.iso = e.target.value;
+        const amt = $('f-amt').value;
+        render();
+        const next = $('f-amt');
+        if (next) { next.focus(); next.value = amt; }
+      });
+      $('f-amt').addEventListener('input', (e) => {
+        sheet.amount = e.target.value;
+        const box = $('f-preview');
+        const save = $('f-save');
+        if (box) box.innerHTML = previewHtml();
+        const tooEarlyNow = sheet.iso && sheet.iso < accountById(current).openingIso;
+        if (save) save.disabled = tooEarlyNow || !sheet.iso || parseAmount(sheet.amount) == null;
+      });
+      $('f-cancel').addEventListener('click', () => { sheet = null; render(); });
+      if ($('f-delete')) {
+        $('f-delete').addEventListener('click', () => {
+          checks = checks.filter((c) => !(c.accountId === current && c.iso === sheet.original));
+          sheet = null;
+          recomputeAll();
+          render();
+        });
+      }
+      $('f-save').addEventListener('click', () => {
+        const bank = parseAmount(sheet.amount);
+        if (!sheet.iso || sheet.iso < accountById(current).openingIso || bank == null) return;
+        checks = checks.filter((c) => c.accountId !== current || (c.iso !== sheet.iso && c.iso !== sheet.original));
+        checks.push({ accountId: current, iso: sheet.iso, bank });
+        sheet = null;
+        recomputeAll();
+        render();
+      });
+    }
+
+    function renderState() {
+      const blocks = ACCOUNTS.map((acct) => {
+        const rows = sortedChecks(acct.id);
+        const items = rows.map((check) => {
+          const row = topOfDay(acct.id, check.iso);
+          const on = row && isTicked(acct.id, row.txn.id);
+          const who = on ? displayName(row.txn, acct.id) + ' ticked' : 'no transaction tick';
+          const gap = gapWords(check.bank, balance(acct.id, check.iso)) || 'Reconciled';
+          return '<li>' + dateLabel(check.iso) + ' — ' + gap + ' — ' + who + '</li>';
+        }).join('');
+        return '<h4>' + acct.name + '</h4>' + (items ? '<ul>' + items + '</ul>' : '<p>No saved days. No automatic ticks.</p>');
+      }).join('');
+      $('state').innerHTML = '<h4>What the ticks are doing</h4><p>A matching day ticks the top transaction of that same day on this account. The list shows the latest time first, so that top row is the one ticked. A day with no transaction stays Reconciled on Bank check and ticks nothing. Change or delete the bank amount and that tick turns off.</p>' + blocks;
+    }
+
+    function render() {
+      recomputeAll();
+      $('back').innerHTML = svg.back;
+      const name = screen();
+      if (name === 'home') renderHome();
+      else if (name === 'account') renderAccount();
+      else if (name === 'bank') renderBank();
+      else if (name === 'recent') renderRecent();
+      else renderDrill();
+      renderSheet();
+      renderState();
+      $('body').querySelectorAll('[data-open]').forEach((node) => {
+        node.addEventListener('click', () => {
+          current = node.getAttribute('data-open');
+          go('account');
+        });
+      });
+      const recent = $('open-recent');
+      if (recent) recent.addEventListener('click', () => go('recent'));
+      const bank = $('open-bank');
+      if (bank) bank.addEventListener('click', () => go('bank'));
+      const add = $('add');
+      if (add) add.addEventListener('click', () => {
+        sheet = { iso: '2026-09-25', amount: '', editing: false, original: null };
+        render();
+      });
+      $('body').querySelectorAll('[data-edit]').forEach((node) => {
+        node.addEventListener('click', () => {
+          const iso = node.getAttribute('data-edit');
+          const row = checks.find((c) => c.accountId === current && c.iso === iso);
+          sheet = { iso, amount: amountToField(row.bank), editing: true, original: iso };
+          render();
+        });
+      });
+    }
+
+    $('back').addEventListener('click', () => {
+      if (sheet) { sheet = null; render(); return; }
+      if (nav.length > 1) { nav.pop(); render(); }
+    });
+    recomputeAll();
+    render();
+  </script>
+</body>
+</html>

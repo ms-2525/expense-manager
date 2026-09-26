@@ -313,6 +313,28 @@ describe('commitImport', () => {
     expect(transactions[1]!.reward_point_value_paise).toBe(100);
   });
 
+  it('writes every imported row unticked', async () => {
+    const { db } = createMemoryDb();
+    await commitImport(db, 'user-1', [
+      validatedRow({
+        transactionDate: '2026-07-15',
+        type: 'expense',
+        expenseAmountMinor: 1000,
+        outflowAccountId: 'acct-cash',
+        categoryId: 'cat-food',
+        amountMinor: -1000,
+      }),
+    ]);
+    const inserts = (
+      db as unknown as { runAsync: jest.Mock }
+    ).runAsync.mock.calls
+      .map((call) => String(call[0]))
+      .filter((sql) => sql.includes('INSERT INTO transactions'));
+    expect(inserts).toHaveLength(1);
+    expect(inserts[0]).toMatch(/is_reconciled,\s*status/);
+    expect(inserts[0]).toMatch(/\?,\s*0,\s*'excel_import',\s*NULL,\s*NULL/);
+  });
+
   it('throws when there is nothing to import', async () => {
     const { db } = createMemoryDb();
     await expect(commitImport(db, 'user-1', [])).rejects.toThrow(

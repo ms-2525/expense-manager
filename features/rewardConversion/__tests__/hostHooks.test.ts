@@ -30,7 +30,7 @@ function listSourceFiles(dir: string): string[] {
 describe('reward conversion host hooks', () => {
   it('v36 adds the column to accounts + transactions CREATE', () => {
     const schema = read('storage/local/schema.ts');
-    expect(schema).toContain('export const SCHEMA_VERSION = 36;');
+    expect(schema).toContain('export const SCHEMA_VERSION = 37;');
     expect(schema).toContain(
       'v36: reward_point_value_paise on accounts + transactions',
     );
@@ -442,10 +442,10 @@ describe('reward conversion host hooks', () => {
   it('IMPLEMENTATION and ledger freeze schema 36 + the feature map', () => {
     const impl = read('docs/IMPLEMENTATION.md');
     const ledger = read('AI_LEDGER.md');
-    expect(impl).toContain('SCHEMA_VERSION = 36');
+    expect(impl).toContain('SCHEMA_VERSION = 37');
     expect(impl).toContain('### 1.1 Reward point conversion');
     expect(impl).not.toContain('5% @ ₹');
     expect(ledger).toContain('features/rewardConversion');
-    expect(ledger).toContain('SCHEMA_VERSION = 36');
+    expect(ledger).toContain('SCHEMA_VERSION = 37');
   });
 });

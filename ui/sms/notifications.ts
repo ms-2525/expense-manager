@@ -2,8 +2,8 @@ import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
 import {
-  accountLabelForHome,
   collectSmsParseCautions,
+  formatSmsTraySummary,
   smsLiveTrayBodyHash,
   smsParseCautionSummary,
 } from '@/domain/sms';
@@ -22,7 +22,7 @@ import {
   ANDROID_TRAY_NOTIFICATION_COLOR,
   ensureAndroidTrayNotificationPresentation,
 } from '@/ui/notifications/androidTray';
-import { formatSmsCandidateDate } from '@/ui/sms/formatSmsDisplay';
+import { smsCandidateDateTimeLabels } from '@/ui/sms/formatSmsDisplay';
 import {
   rememberSmsNotificationTap,
   __resetSmsNotificationTapForTests,
@@ -65,17 +65,17 @@ export function smsNotificationBodyKey(body: string): string {
 }
 
 /**
- * Android titles are single-line and always truncate — they cannot wrap.
- * Put the full parse summary + SMS into `body`, which expo-notifications
- * presents with BigTextStyle so the user can expand and read every line.
+ * Android titles are one line and ellipsize. The same summary is the first
+ * body line so expanding the shade still shows Amount | Payee | Date | Time.
  */
 export function buildSmsNotificationContent(
   candidate: SmsCandidate,
-  accounts: readonly SmsAccountChip[],
+  _accounts: readonly SmsAccountChip[],
   currencySymbol: string,
   dateDisplayFormat: DateDisplayFormat = DEFAULT_DATE_DISPLAY_FORMAT,
   timeDisplayFormat: TimeDisplayFormat = DEFAULT_TIME_DISPLAY_FORMAT,
   amountDisplayFormat: AmountDisplayFormat = DEFAULT_AMOUNT_DISPLAY_FORMAT,
+  payeeName: string | null = null,
 ): { title: string; body: string } {
   const amount =
     candidate.amountMinor != null
@@ -87,29 +87,25 @@ export function buildSmsNotificationContent(
           amountDisplayFormat,
         ).text
       : 'Amount unknown';
-  const account = accountLabelForHome(candidate.accountMatch, accounts);
-  const accountPart =
-    account === 'Multiple matches' || account === 'No account match'
-      ? account === 'Multiple matches'
-        ? 'Multiple'
-        : 'No account match'
-      : account;
-  const date = formatSmsCandidateDate(
+  const { date, time } = smsCandidateDateTimeLabels(
     candidate,
     dateDisplayFormat,
     timeDisplayFormat,
   );
-  const summaryLine = `${amount} · ${accountPart} · ${date}`;
+  const summaryLine = formatSmsTraySummary({
+    amount,
+    payee: payeeName,
+    date,
+    time,
+  });
   const cautionLine = smsParseCautionSummary(
     collectSmsParseCautions(candidate),
   );
   const bodyParts = [summaryLine];
   if (cautionLine) bodyParts.push(cautionLine);
   bodyParts.push('', candidate.body);
-  // Title stays short (amount only) so the shade always shows the money.
-  // Full summary + cautions + SMS wrap in the expandable body.
   return {
-    title: amount,
+    title: summaryLine,
     body: bodyParts.join('\n'),
   };
 }
@@ -124,6 +120,7 @@ export async function showSmsCandidateNotification(
   dateDisplayFormat: DateDisplayFormat = DEFAULT_DATE_DISPLAY_FORMAT,
   timeDisplayFormat: TimeDisplayFormat = DEFAULT_TIME_DISPLAY_FORMAT,
   amountDisplayFormat: AmountDisplayFormat = DEFAULT_AMOUNT_DISPLAY_FORMAT,
+  payeeName: string | null = null,
 ): Promise<boolean> {
   if (Platform.OS !== 'android' || candidate.amountMinor == null) return false;
 
@@ -159,6 +156,7 @@ export async function showSmsCandidateNotification(
       dateDisplayFormat,
       timeDisplayFormat,
       amountDisplayFormat,
+      payeeName,
     );
     await Notifications.scheduleNotificationAsync({
       identifier: smsNotificationIdentifierFromBody(candidate.body),

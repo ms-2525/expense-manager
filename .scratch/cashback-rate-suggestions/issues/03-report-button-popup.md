@@ -37,12 +37,12 @@
 
 ## Verify
 
-- [ ] Title row: report control immediately left of gear
-- [ ] Open overlay shows Cashback rates report for the form account
-- [ ] Dismiss returns to the same New/Edit
-- [ ] Transfer: no leading button
-- [ ] Gear still navigates to cashback-rates manage (round-trip draft)
-- [ ] `npm.cmd test` + `npm.cmd run typecheck` green
-- [ ] Two audits pasted; open bugs none
+- [x] Title row: report control immediately left of gear — FieldLabel leading `pricetag-outline` then gear
+- [x] Open overlay shows Cashback rates report for the form account — `CashbackRatesReportOverlay` + `AnalysisCashbackRatesReport`
+- [x] Dismiss returns to the same New/Edit — Close / backdrop; overlay tests
+- [x] Transfer: no leading button — Cashback % row + overlay only when `!isTransfer`
+- [x] Gear still navigates to cashback-rates manage (round-trip draft) — `onManageCashback` unchanged
+- [x] `npm.cmd test` + `npm.cmd run typecheck` green — 492 suites / 3382 tests; tsc exit 0
+- [x] Two audits pasted; open bugs none — spec `01a0bd7e-ee01-7331-9570-37b5c6d05ea1`; standards `01a0bd7a-7d6e-7a23-95a2-a0e30129a9b2`
 
 **Demo:** New spend on HDFC → tap the new icon left of the gear → HDFC cashback rates matrix popup → close → still on New, chips still there if None.

@@ -74,6 +74,7 @@ import {
   remarksGrowHeight,
   remarksIsBlankFloor,
 } from '@/ui/components/remarksFieldHeight';
+import { focusHostTextInput } from '@/ui/components/focusHostTextInput';
 import { useRemarkSuggestions } from '@/ui/hooks/useRemarkSuggestions';
 import { colors, fonts, fontSize, iconSize, radii, space } from '@/ui/theme/tokens';
 
@@ -138,6 +139,8 @@ export function RemarksField({
   const blurCloseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const buffered = useBufferedTextInput(value, onChangeText);
   const prevFocusRequestId = useRef(focusRequestId);
+  /** Automatic keyboard retry. Cleared on a finger tap so it cannot blur under the touch. */
+  const cancelHostImeRef = useRef<(() => void) | null>(null);
   const suggestionListRef =
     useRef<ComponentRef<typeof SuggestionScrollView>>(null);
   /** Once the user drags this open list, stop snapping to the best-match end. */
@@ -185,10 +188,16 @@ export function RemarksField({
     if (prevFocusRequestId.current === focusRequestId) return;
     prevFocusRequestId.current = focusRequestId;
     if (!editable) return;
-    // Do not lock KeyboardAwareScroll here. Remarks is often below the fold;
-    // scrollEnabled={false} stops Android from raising the field, so the IME
-    // never opens (keyboardDidShow then never scrolls either).
-    buffered.inputRef.current?.focus();
+    // Do not lock KeyboardAwareScroll here. Remarks is below the fold;
+    // scrollEnabled={false} stops Android from raising the field.
+    // focusHostTextInput retries: one focus() is dropped after a Modal
+    // and then ignored. A finger tap cancels that retry (see onPressIn).
+    const cancel = focusHostTextInput(buffered.inputRef.current);
+    cancelHostImeRef.current = cancel;
+    return () => {
+      cancel();
+      if (cancelHostImeRef.current === cancel) cancelHostImeRef.current = null;
+    };
   }, [buffered.inputRef, editable, focusRequestId]);
 
   const onContentSizeChange = useCallback(
@@ -238,6 +247,13 @@ export function RemarksField({
     clearBlurTimer();
   }
 
+  function releaseAutomaticKeyboard() {
+    // The touch asks Android for the keyboard itself. Stop the retry so a
+    // later automatic blur cannot dismiss the keyboard under the finger.
+    cancelHostImeRef.current?.();
+    cancelHostImeRef.current = null;
+  }
+
   function acceptTyped() {
     hideList();
   }
@@ -275,6 +291,7 @@ export function RemarksField({
               onChangeText={handleChange}
               onBlur={handleBlur}
               onFocus={handleFocus}
+              onPressIn={releaseAutomaticKeyboard}
               onContentSizeChange={onContentSizeChange}
               placeholder={placeholder}
               placeholderTextColor={colors.textMuted}

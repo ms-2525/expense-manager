@@ -31,6 +31,8 @@ export type GlobalLedgerCardItem = {
   status?: TransactionStatus | null;
   /** Drives ReconciledCheckBadge on the shared card kind row. */
   isReconciled?: boolean;
+  /** Second reason for the same badge (matching saved bank day). */
+  bankCheckTick?: boolean;
   /** Parent or child in a link — drives bottom-right 🔗 on the card. */
   isLinked?: boolean;
   /** Drives bottom-right 📎 when the txn has file attachments. */
@@ -104,6 +106,7 @@ export function GlobalTransactionLedgerCard({
         deltaMinor: item.amountMinor,
         status: item.status,
         isReconciled: item.isReconciled,
+        bankCheckTick: item.bankCheckTick,
         isLinked: item.isLinked,
         hasAttachment: item.hasAttachment,
       }}

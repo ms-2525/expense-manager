@@ -49,6 +49,38 @@ describe('smsLiveNativeSources', () => {
     expect(src).not.toContain('IMPORTANCE_FOREGROUND');
   });
 
+  it('amount token uses the same bounded pattern as domain extractAmount', () => {
+    const { AMOUNT_TOKEN_PATTERN: pattern } = require('../../../plugins/smsLiveNativeSources.js') as {
+      AMOUNT_TOKEN_PATTERN: string;
+    };
+    const src = smsLiveReceiverSource(pkg);
+    const escaped = pattern.replace(/\\/g, '\\\\');
+    expect(src).toContain(`Regex("${escaped}")`);
+    expect(src).toContain('groupValues.getOrNull(1)');
+    expect(pattern).toContain('(?:^|[^\\d])');
+
+    const samples: Array<[string, string]> = [
+      ['Rs 1651.75 from a/c', '1651.75'],
+      ['INR 3000.00 has been debited', '3000.00'],
+      ['INR 500.00', '500.00'],
+      ['INR 1,250.00 debited', '1,250.00'],
+      ['INR 1,25,000.00 debited', '1,25,000.00'],
+      ['INR 100 credited', '100'],
+    ];
+    for (const [window, token] of samples) {
+      const match = new RegExp(pattern).exec(window);
+      expect(match?.[1]).toBe(token);
+    }
+  });
+
+  it('builds the tray line as amount, payee, date, and time', () => {
+    const src = smsLiveReceiverSource(pkg);
+    expect(src).toContain('joinToString(" | ")');
+    expect(src).toContain('quietPayeeName');
+    expect(src).toContain('extractTrayWhen');
+    expect(src).toContain('TIME_TAIL');
+  });
+
   it('keeps SmsLive classes in ProGuard so prebuild does not drop them', () => {
     const next = applySmsLiveProguard('# react-native-reanimated\n', pkg);
     expect(next).toContain(`-keep class ${pkg}.sms.** { *; }`);

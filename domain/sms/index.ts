@@ -12,6 +12,7 @@ export {
 } from './parseCautions';
 export { accountLabelForHome, matchAccounts } from './matchAccount';
 export { extractAmountMinor } from './extractAmount';
+export { formatSmsTraySummary } from './traySummary';
 export { extractTransactionDate, type ExtractedDate } from './extractDate';
 export {
   buildSmsFingerprint,

@@ -11,6 +11,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { InteractionManager } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 
+import { showsReconciledTick } from '@/domain/bankCheck';
 import {
   DEFAULT_DATE_DISPLAY_FORMAT,
   DEFAULT_FY_START_MONTH,
@@ -296,11 +297,15 @@ export function useAccountLedgerData(accountId: string | undefined) {
       );
     }
     // Newest-first: first sighting per month is that month’s last txn.
+    // Visible tick = the owner’s tick or a matching saved bank day.
     const lastReconciledByMonth = new Map<string, boolean>();
     for (const l of allLinesNewest) {
       const ym = yearMonthFromIsoDate(l.transactionDate);
       if (!lastReconciledByMonth.has(ym)) {
-        lastReconciledByMonth.set(ym, l.isReconciled);
+        lastReconciledByMonth.set(
+          ym,
+          showsReconciledTick(l.isReconciled, l.bankCheckTick),
+        );
       }
     }
     return [...byMonth.entries()]
@@ -334,7 +339,8 @@ export function useAccountLedgerData(accountId: string | undefined) {
 
   const lastTxnReconciled = useMemo(() => {
     if (allLinesNewest.length === 0) return false;
-    return allLinesNewest[0]!.isReconciled;
+    const newest = allLinesNewest[0]!;
+    return showsReconciledTick(newest.isReconciled, newest.bankCheckTick);
   }, [allLinesNewest]);
 
   return {

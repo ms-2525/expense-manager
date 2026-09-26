@@ -47,6 +47,8 @@ export type {
 } from './transactionLedger';
 export {
   displayAmountForAccount,
+  getAccountBalanceMinorOnDate,
+  getAccountBalancesThroughDates,
   getAccountLedger,
   getBalanceAfterForAccountTransaction,
   getTransactionDetailRunningBalances,

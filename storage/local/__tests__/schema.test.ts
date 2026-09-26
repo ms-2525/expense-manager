@@ -35,12 +35,13 @@ function expectedSeedStatementCount(): number {
 }
 
 describe('Phase A schema inventory (§27)', () => {
-  it('defines all 33 product tables (incl. payee aliases + SMS mappings + budgets + bill trackers + cashback caps + attachments + account notes)', () => {
+  it('defines all 34 product tables (incl. bank check days + payee aliases + SMS mappings + budgets + bill trackers + cashback caps + attachments + account notes)', () => {
     expect(PHASE_A_PRODUCT_TABLES).toEqual([
       'user_profile',
       'device_session',
       'account_types',
       'accounts',
+      'bank_check_days',
       'master_scope_settings',
       'categories',
       'subcategories',
@@ -71,11 +72,11 @@ describe('Phase A schema inventory (§27)', () => {
       'cashback_cap_rule_rates',
       'cashback_cap_rules',
     ]);
-    expect(PHASE_A_PRODUCT_TABLES).toHaveLength(33);
+    expect(PHASE_A_PRODUCT_TABLES).toHaveLength(34);
   });
 
-  it('v29 bill-tracker tables stay in CREATE; v32 cashback cap; v33 sms mappings; v34 drops autofill; v35 payee aliases; v36 reward point value', () => {
-    expect(SCHEMA_VERSION).toBe(36);
+  it('v29 bill-tracker tables stay in CREATE; v32 cashback cap; v33 sms mappings; v34 drops autofill; v35 payee aliases; v36 reward point value; v37 bank check days', () => {
+    expect(SCHEMA_VERSION).toBe(37);
     const ddl = getCreateStatements().join('\n');
     expect(ddl).toContain('CREATE TABLE IF NOT EXISTS budgets');
     expect(ddl).toContain('CREATE TABLE IF NOT EXISTS bill_trackers');
@@ -87,6 +88,11 @@ describe('Phase A schema inventory (§27)', () => {
     expect(ddl).toContain('CREATE TABLE IF NOT EXISTS cashback_cap_rules');
     expect(ddl).toContain('CREATE TABLE IF NOT EXISTS sms_mappings');
     expect(ddl).toContain('CREATE TABLE IF NOT EXISTS payee_aliases');
+    expect(ddl).toContain('CREATE TABLE IF NOT EXISTS bank_check_days');
+    expect(ddl).toContain('idx_bank_check_days_account_date');
+    expect(ddl).toContain(
+      'account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE',
+    );
     // Silent SMS Autofill retired in v34 — no autofill tables in CREATE.
     expect(ddl).not.toContain('sms_autofill');
   });

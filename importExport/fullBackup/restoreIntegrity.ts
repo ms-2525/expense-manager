@@ -129,6 +129,7 @@ export function findBackupIntegrityProblem(
     hasMissingRef(tables.transaction_tags, 'tag_id', tagIds) ||
     hasMissingRef(tables.transaction_attachments, 'transaction_id', transactionIds) ||
     hasMissingRef(tables.account_notes, 'account_id', accountIds) ||
+    hasMissingRef(tables.bank_check_days, 'account_id', accountIds) ||
     hasMissingRef(tables.account_note_attachments, 'account_note_id', noteIds) ||
     hasMissingRef(tables.bill_tracker_cycles, 'tracker_id', billTrackerIds) ||
     hasMissingRef(tables.bill_tracker_payments, 'cycle_id', billTrackerCycleIds) ||

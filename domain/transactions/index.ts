@@ -71,6 +71,13 @@ export {
   type CashbackApplyBlockReason,
 } from './cashbackApply';
 export {
+  suggestCashbackPercents,
+  type CashbackSuggestMatch,
+  type CashbackSuggestPill,
+  type CashbackSuggestResult,
+  type CashbackSuggestSpend,
+} from './cashbackSuggest';
+export {
   asTransactionCopySeed,
   type TransactionCopyStripFields,
 } from './transactionCopy';

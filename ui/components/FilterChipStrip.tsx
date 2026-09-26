@@ -45,6 +45,11 @@ export type FilterChipTone =
 export type FilterChipItem = {
   key: string;
   label: string;
+  /**
+   * Smaller muted text after the label (cashback usage `~70%`).
+   * Do not use `count` for that — the badge is a count, not a share.
+   */
+  labelMuted?: string;
   /** Optional count badge (number, or a pre-grouped string). */
   count?: number | string;
   /** Leading master emoji (Budget category picker). */
@@ -129,7 +134,11 @@ export function FilterChip({
   const tone = TONES[chip.tone ?? 'blue'];
   const a11y =
     chip.accessibilityLabel ??
-    (chip.count != null ? `${chip.label}, ${chip.count}` : chip.label);
+    (chip.labelMuted
+      ? `${chip.label} ${chip.labelMuted}`
+      : chip.count != null
+        ? `${chip.label}, ${chip.count}`
+        : chip.label);
   const emoji = chip.emoji?.trim() ? chip.emoji : null;
   const labelColor = selected ? tone.labelOn : tone.label;
   const well = (
@@ -163,6 +172,14 @@ export function FilterChip({
       >
         {chip.label}
       </Text>
+      {chip.labelMuted ? (
+        <Text
+          style={[styles.labelMuted, { color: colors.textMuted }]}
+          numberOfLines={1}
+        >
+          {chip.labelMuted}
+        </Text>
+      ) : null}
       {chip.count != null ? (
         <View
           style={[
@@ -325,6 +342,10 @@ const styles = StyleSheet.create({
   label: {
     fontFamily: fonts.semibold,
     fontSize: LABEL_SIZE,
+  },
+  labelMuted: {
+    fontFamily: fonts.medium,
+    fontSize: fontSize['2xs'],
   },
   labelOn: {
     fontFamily: fonts.bold,

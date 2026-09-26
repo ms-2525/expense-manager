@@ -25,6 +25,7 @@ export function isUniqueConstraintError(error: unknown): boolean {
   if (message.includes('idx_accounts_user_name')) return true;
   if (message.includes('idx_account_types_user_name')) return true;
   if (message.includes('idx_transactions_recurring_occurrence')) return true;
+  if (message.includes('idx_bank_check_days_account_date')) return true;
 
   // "constraint failed" without UNIQUE/PRIMARY is FK/CHECK/NOT NULL — not a name clash
   return false;

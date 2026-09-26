@@ -4,6 +4,11 @@
  */
 
 import {
+  bankCheckTickTransactionIds,
+  showsReconciledTick,
+  type BankCheckDayAmount,
+} from '@/domain/bankCheck';
+import {
   computeRunningBalances,
   signedDeltaForAccount,
   type LedgerDeltaInput,
@@ -11,6 +16,7 @@ import {
 import type { TransactionType } from '@/domain/transactions';
 
 import type { Account } from './accounts';
+import { listBankCheckDaysForUser, type BankCheckDay } from './bankCheckDays';
 import type { AppDatabase } from './db';
 import { TX_ORDER } from './transactionTypes';
 
@@ -30,7 +36,10 @@ export type HomeAccountMoneyData = {
   periodStatLines: AccountPeriodStatLine[];
   /** Newest ledger line’s date per account (same pass as balances). */
   lastTxnDateById: Map<string, string>;
-  /** Whether that newest line is reconciled (Home Last-txn green). */
+  /**
+   * Whether that newest line shows the green tick — the owner’s own tick or
+   * this account’s Bank check tick (Home Last-txn).
+   */
   lastTxnReconciledById: Map<string, boolean>;
 };
 
@@ -38,7 +47,22 @@ type AccountMoneyNeeds = {
   balances: boolean;
   periodLines: boolean;
   lastDates: boolean;
+  /** Home only: fold the Bank check reason into the last-txn tick. */
+  lastTick: boolean;
 };
+
+/** Saved days grouped per account, from one table read. */
+function groupBankDaysByAccount(
+  days: readonly BankCheckDay[],
+): Map<string, BankCheckDayAmount[]> {
+  const map = new Map<string, BankCheckDayAmount[]>();
+  for (const day of days) {
+    const list = map.get(day.accountId) ?? [];
+    list.push({ checkDate: day.checkDate, amountMinor: day.amountMinor });
+    map.set(day.accountId, list);
+  }
+  return map;
+}
 
 /**
  * Slim columns for money aggregates (balances / period / last-date).
@@ -102,10 +126,12 @@ function aggregateAccountMoneyFromRows(
   accounts: Account[],
   needs: AccountMoneyNeeds,
   investmentByCategoryId: ReadonlyMap<string, boolean> = new Map(),
+  bankDaysByAccount: ReadonlyMap<string, readonly BankCheckDayAmount[]> = new Map(),
 ): HomeAccountMoneyData {
   const balancesById = new Map<string, number>();
   const periodStatLines: AccountPeriodStatLine[] = [];
   const lastTxnDateById = new Map<string, string>();
+  const lastTxnIdById = new Map<string, string>();
   const lastTxnReconciledById = new Map<string, boolean>();
 
   if (accounts.length === 0) {
@@ -160,6 +186,7 @@ function aggregateAccountMoneyFromRows(
         // Rows are TX_ORDER ASC — last write per account is the newest line
         // (date + time + sort_key + created_at), not max(date) alone.
         lastTxnDateById.set(accountId, delta.transactionDate);
+        lastTxnIdById.set(accountId, row.id);
         lastTxnReconciledById.set(accountId, row.is_reconciled === 1);
       }
     }
@@ -174,6 +201,30 @@ function aggregateAccountMoneyFromRows(
         relevant,
       );
       balancesById.set(account.id, currentBalanceMinor);
+    }
+  }
+
+  // Home last-txn tick: the visible rule is hand tick OR Bank check tick.
+  // The newest line is always the top row of its own calendar day, so the
+  // per-day top rule from the account list applies unchanged.
+  if (needs.lastTick && deltasByAccount) {
+    for (const account of accounts) {
+      const bankDays = bankDaysByAccount.get(account.id);
+      const lastId = lastTxnIdById.get(account.id);
+      if (!bankDays || bankDays.length === 0 || !lastId) continue;
+      const tickIds = bankCheckTickTransactionIds({
+        openingBalanceMinor: account.openingBalanceMinor,
+        accountId: account.id,
+        deltas: deltasByAccount.get(account.id) ?? [],
+        bankDays,
+      });
+      lastTxnReconciledById.set(
+        account.id,
+        showsReconciledTick(
+          lastTxnReconciledById.get(account.id) === true,
+          tickIds.has(lastId),
+        ),
+      );
     }
   }
 
@@ -230,6 +281,9 @@ export async function listHomeAccountMoneyData(
       .filter((r) => r.type === 'expense' && r.category_id)
       .map((r) => r.category_id as string),
   );
+  const bankDaysByAccount = groupBankDaysByAccount(
+    await listBankCheckDaysForUser(db, userId),
+  );
   return aggregateAccountMoneyFromRows(
     rows,
     accounts,
@@ -237,8 +291,10 @@ export async function listHomeAccountMoneyData(
       balances: true,
       periodLines: true,
       lastDates: true,
+      lastTick: true,
     },
     investmentByCategoryId,
+    bankDaysByAccount,
   );
 }
 
@@ -256,6 +312,7 @@ export async function listAccountCurrentBalances(
     balances: true,
     periodLines: false,
     lastDates: false,
+    lastTick: false,
   }).balancesById;
 }
 
@@ -278,6 +335,7 @@ export async function listAccountBalancesAndLastDates(
     balances: true,
     periodLines: false,
     lastDates: true,
+    lastTick: false,
   });
   return {
     balancesById: money.balancesById,
@@ -301,5 +359,6 @@ export async function listAccountPeriodStatLines(
     balances: false,
     periodLines: true,
     lastDates: false,
+    lastTick: false,
   }).periodStatLines;
 }

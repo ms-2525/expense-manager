@@ -40,6 +40,8 @@ export type StatementAnalysisLedgerLine = {
   remarks: string | null;
   isLinked: boolean;
   isReconciled: boolean;
+  /** Matching saved bank day tick reason from the account ledger line. */
+  bankCheckTick?: boolean;
   cashbackPercentBp: number | null;
   /** Card point value snapshot (paise per point; 100 = neutral ₹1.00). */
   rewardPointValuePaise: number;
@@ -131,6 +133,7 @@ export function accountLedgerLineToAnalysisLine(
     remarks: line.remarks,
     isLinked: line.isLinked,
     isReconciled: line.isReconciled,
+    bankCheckTick: line.bankCheckTick === true,
     cashbackPercentBp: line.cashbackPercentBp,
     rewardPointValuePaise: resolveRewardPointValuePaise(
       line.rewardPointValuePaise,

@@ -3118,7 +3118,7 @@ Money math stays in `domain/money`. Transaction create reuses existing create pa
 
 1. User pays; bank SMS arrives while listener alive  
 2. App parses **that one** SMS; advances watermark  
-3. If amount known → system notification: **title** = amount · account (if unique) · date; **body** = SMS text  
+3. If amount known → system notification: **title** = Amount | Payee | Date | Time (payee only when one saved name/alias hits); **body** = that line, then the SMS text  
 4. Tap / Add → Add form (pre-fill + SMS attached) → Save  
 5. If amount unknown → **no** notification; SMS may still appear in inbox on next open / catch-up  
 
@@ -3168,7 +3168,7 @@ Money math stays in `domain/money`. Transaction create reuses existing create pa
 - [ ] Badge = pending count for that doorway  
 - [ ] Live = one SMS only; notification when amount parsed; watermark advanced for that SMS  
 - [ ] Live does **not** full-inbox sync on each notification  
-- [ ] Live notification = **system tray**: title amount · account (when unique) · date; body = SMS text (expandable); tap/Add → Add form — **not** custom app-styled notification UI  
+- [ ] Live notification = **system tray**: title Amount | Payee | Date | Time (payee only on one quiet-fill hit); body = that line plus SMS text (expandable); tap/Add → Add form — **not** custom app-styled notification UI  
 - [ ] Catch-up on **every app foreground**: single 90-day ∩ 100-SMS rebuild; last sync = newest in scanned set (or live per-SMS)  
 - [ ] Full Rescan = last **90 days** ∩ max **100** SMS; inbox **↻** (with §7.2.1 confirm) + Settings button; **clears cancelled**; keeps **added** while linked; **no pull-to-refresh**  
 - [ ] Inbox **Refresh SMS inbox?** dialog per §7.2.1 (bullets, orange callout, last sync, visibility colours)  
@@ -3226,7 +3226,7 @@ Email parsing, iOS SMS, auto-post, auto category/payee/notes, open banking, usin
 | Catch-up inbox | Foreground = one full 90-day ∩ 100-SMS rebuild; last sync for UI + live bookkeeping only |
 | Live notify | One SMS; notify if amount; advance last sync; **no** full inbox scan; dismiss ≠ cancel (§8.3) |
 | Notification permission | Separate from SMS read; channel `sms-candidates` |
-| Live notify UI | **System tray** only: title = amount · account (unique) · date; body = SMS text (BigText); tap/Add → form. No custom app chrome |
+| Live notify UI | **System tray** only: title = Amount \| Payee \| Date \| Time (payee only on one quiet-fill hit); body = that line plus SMS text (BigText); tap/Add → form. No custom app chrome |
 | Boot auto-start | **Not required** |
 | Cancel | **Global** cancelled fingerprint; hidden on catch-up / live; **revived by Full Rescan** |
 | Add / Save | `status=sms` + `sms_body`; fingerprint **added** global |

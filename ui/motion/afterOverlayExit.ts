@@ -11,6 +11,9 @@ import { motionDuration, overlayExitDuration } from '@/ui/motion/tokens';
  * Overlay unmount uses {@link overlayExitDuration}. Focusing a host TextInput
  * on that same tick still hits the closing Modal window — Android will not
  * show the IME. Wait one extra fade so the Activity has the window back.
+ * That wait is still one `focus()` call. Android often drops it, then ignores
+ * later focus calls. Remarks uses `focusHostTextInput` to retry until the
+ * keyboard shows.
  */
 export const overlayHostImeFocusDelay =
   overlayExitDuration + motionDuration.fade;

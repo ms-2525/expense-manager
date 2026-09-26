@@ -3,8 +3,10 @@
  * UI never recomputes balance math — use these APIs.
  */
 
+import { bankCheckTickTransactionIds } from '@/domain/bankCheck';
 import {
   balanceAfterTransactionMinor,
+  balanceMinorThroughDate,
   computeRunningBalances,
   signedDeltaForAccount,
   type LedgerDeltaInput,
@@ -13,6 +15,7 @@ import {
 
 import { getAccount, type Account } from './accounts';
 import { readAccountLedgerMemoryCache } from './accountLedgerMemoryCache';
+import { listBankCheckDays } from './bankCheckDays';
 import { listTransactionIdsWithAttachments } from './attachments';
 import type { AppDatabase } from './db';
 import { listLinkParticipantIds } from './linkParticipants';
@@ -58,6 +61,12 @@ export type AccountLedgerLine = Transaction & {
   counterpartyAccountType: string | null;
   /** Other account on this transfer is archived. */
   counterpartyAccountArchived: boolean;
+  /**
+   * Bank check tick reason: this account has a matching saved day whose top
+   * transaction is this row. Read-time only — never written to the row.
+   * The hand tick (`isReconciled`) stays a separate reason.
+   */
+  bankCheckTick: boolean;
   /** True when this row is a link child or a parent with children. */
   isLinked: boolean;
   /** True when the txn has at least one file attachment row. */
@@ -213,7 +222,6 @@ export async function getAccountLedger(
     accountId,
     deltas,
   );
-
   const balanceById = new Map(
     balance.lines.map((l: RunningBalanceLine) => [l.transactionId, l]),
   );
@@ -246,7 +254,7 @@ export async function getAccountLedger(
     if (other) counterpartyIds.add(other);
   }
 
-  const [catMap, subMap, modeMap, payeeMap, tagNameMap, counterpartyMetaMap, linkIds, attachmentTxnIds] =
+  const [catMap, subMap, modeMap, payeeMap, tagNameMap, counterpartyMetaMap, linkIds, attachmentTxnIds, bankDays] =
     await Promise.all([
       loadCategoryNameIconMap(db, userId, catIds),
       loadSubcategoryNameIconMap(db, userId, subIds),
@@ -256,7 +264,15 @@ export async function getAccountLedger(
       loadAccountMetaMap(db, userId, [...counterpartyIds]),
       listLinkParticipantIds(db, userId),
       listTransactionIdsWithAttachments(db, userId),
+      listBankCheckDays(db, userId, accountId),
     ]);
+
+  const bankCheckTickIds = bankCheckTickTransactionIds({
+    openingBalanceMinor: account.openingBalanceMinor,
+    accountId,
+    deltas,
+    bankDays,
+  });
 
   const lines: AccountLedgerLine[] = txs.map((t) => {
     const bl = balanceById.get(t.id);
@@ -300,6 +316,7 @@ export async function getAccountLedger(
       counterpartyAccountIcon,
       counterpartyAccountType,
       counterpartyAccountArchived,
+      bankCheckTick: bankCheckTickIds.has(t.id),
       isLinked: linkIds.has(t.id),
       hasAttachment: attachmentTxnIds.has(t.id),
     };
@@ -340,4 +357,64 @@ export function displayAmountForAccount(
     inflowAccountId: tx.inflowAccountId,
   };
   return signedDeltaForAccount(delta, accountId);
+}
+
+async function loadAccountBalanceInputs(
+  db: AppDatabase,
+  userId: string,
+  accountId: string,
+): Promise<{ account: Account; deltas: LedgerDeltaInput[] } | null> {
+  const account = await getAccount(db, userId, accountId);
+  if (!account) return null;
+  const deltas = await listMoneyDeltasForAccount(db, userId, accountId);
+  return { account, deltas };
+}
+
+/**
+ * Signed balance the account screen already shows through one calendar day.
+ * Null when the account is missing. Does not re-sum in a screen.
+ */
+export async function getAccountBalanceMinorOnDate(
+  db: AppDatabase,
+  userId: string,
+  accountId: string,
+  throughIso: string,
+): Promise<number | null> {
+  const loaded = await loadAccountBalanceInputs(db, userId, accountId);
+  if (!loaded) return null;
+  return balanceMinorThroughDate(
+    loaded.account.openingBalanceMinor,
+    loaded.deltas,
+    accountId,
+    throughIso,
+  );
+}
+
+/**
+ * Same balance for each requested day, from one ledger read.
+ */
+export async function getAccountBalancesThroughDates(
+  db: AppDatabase,
+  userId: string,
+  accountId: string,
+  dates: readonly string[],
+): Promise<{
+  account: Account;
+  balanceByDate: ReadonlyMap<string, number>;
+} | null> {
+  const loaded = await loadAccountBalanceInputs(db, userId, accountId);
+  if (!loaded) return null;
+  const balanceByDate = new Map<string, number>();
+  for (const date of dates) {
+    balanceByDate.set(
+      date,
+      balanceMinorThroughDate(
+        loaded.account.openingBalanceMinor,
+        loaded.deltas,
+        accountId,
+        date,
+      ),
+    );
+  }
+  return { account: loaded.account, balanceByDate };
 }

@@ -41,11 +41,11 @@
 
 ## Verify
 
-- [ ] Hook tests: auto-fill 100%; no auto-fill when 90%+blank; None lock; match-key change unlocks; Edit seed not overwritten; hide when filled; show when None
-- [ ] Chip tests: `5% (~70%)` two type sizes; tap calls onPick with that %
-- [ ] Reader excludes other accounts, transfers, and maps blank vs 0%
-- [ ] Add and Edit both show the row; Recurring does not
-- [ ] `npm.cmd test` + `npm.cmd run typecheck` green
-- [ ] Two audits pasted; open bugs none
+- [x] Hook tests: auto-fill 100%; no auto-fill when 90%+blank; None lock; match-key change unlocks; Edit seed not overwritten; hide when filled; show when None — `ui/hooks/__tests__/useCashbackPercentSuggest.test.tsx`
+- [x] Chip tests: `5% (~70%)` two type sizes; tap calls onPick with that % — `ui/components/__tests__/CashbackSuggestPills.test.tsx`
+- [x] Reader excludes other accounts, transfers, and maps blank vs 0% — `storage/local/__tests__/cashbackSuggestSpends.test.ts`
+- [x] Add and Edit both show the row; Recurring does not — `ui/components/__tests__/cashbackSuggestHost.test.ts`
+- [x] `npm.cmd test` + `npm.cmd run typecheck` green — 488 suites / 3373 tests; tsc --noEmit exit 0 (plus 2 later hook/chip assertions)
+- [x] Two audits pasted; open bugs none — spec `01a0bd61-c4ac-7bf2-bb55-b85df5591062`; standards `01a0bd61-c4ac-7bf2-bb55-b860a1ef2b4f`
 
 **Demo:** New expense, same account/cat/sub/payee as history 7×1% + 2×5% + 1 blank → chips `1% (~70%)` then `5% (~20%)`. Tap 1% → field 1%, chips gone. None → chips back, field empty.

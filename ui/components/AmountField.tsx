@@ -5,6 +5,8 @@ import { AppPressable } from '@/ui/components/AppPressable';
 
 import {
   formatAmountFieldDisplay,
+  formatSignedMoneyMinor,
+  parseAmountToMinor,
   type AmountDisplayFormat,
 } from '@/domain/money';
 import { AmountCalculator } from '@/ui/components/AmountCalculator';
@@ -33,6 +35,16 @@ type AmountFieldProps = {
    * Defaults to primary blue on account / neutral forms.
    */
   accentColor?: string;
+  /**
+   * Closed amount colour. Empty stays muted. Used when the figure is a
+   * signed balance (green plus, red minus).
+   */
+  valueColor?: string;
+  /**
+   * Closed display uses the same +/− and currency as a balance
+   * (`+₹500.00`). The stored value stays the plain amount string.
+   */
+  signed?: boolean;
   onChangeValue: (next: string) => void;
   /**
    * Show a close-circle on the field (search-field chrome) that writes `''`.
@@ -63,6 +75,8 @@ export function AmountField({
   compact = false,
   emptyDisplay = '0.00',
   accentColor = colors.primaryInk,
+  valueColor,
+  signed = false,
   onChangeValue,
   clearable = false,
   onRequestCalculator,
@@ -73,6 +87,19 @@ export function AmountField({
       formatAmountFieldDisplay(value, amountDisplayFormat, emptyDisplay),
     [value, amountDisplayFormat, emptyDisplay],
   );
+  const signedText = useMemo(() => {
+    if (!signed || empty) return null;
+    try {
+      return formatSignedMoneyMinor(
+        parseAmountToMinor(value.trim(), amountDisplayFormat),
+        currencySymbol,
+        amountDisplayFormat,
+      ).text;
+    } catch {
+      return null;
+    }
+  }, [signed, empty, value, currencySymbol, amountDisplayFormat]);
+  const shown = signedText ?? display;
   const hostExternally = onRequestCalculator != null;
 
   function openCalculator() {
@@ -90,18 +117,30 @@ export function AmountField({
       <View style={[fieldStyles.shell, !editable && fieldStyles.shellDisabled]}>
         <AppPressable
           accessibilityRole="button"
-          accessibilityLabel={`${label}: ${currencySymbol}${display}. Open calculator`}
+          accessibilityLabel={`${label}: ${signedText ?? `${currencySymbol}${display}`}. Open calculator`}
           accessibilityState={{ disabled: !editable }}
           disabled={!editable}
           onPress={openCalculator}
           style={styles.amountHit}
         >
-          <Text style={fieldStyles.adornmentLeading}>{currencySymbol}</Text>
+          {signedText == null ? (
+            <Text
+              style={[
+                fieldStyles.adornmentLeading,
+                !empty && valueColor != null && { color: valueColor },
+              ]}
+            >
+              {currencySymbol}
+            </Text>
+          ) : null}
           <Text
-            style={[fieldStyles.valueTextFlex, empty && fieldStyles.valueMuted]}
+            style={[
+              fieldStyles.valueTextFlex,
+              empty ? fieldStyles.valueMuted : valueColor != null && { color: valueColor },
+            ]}
             numberOfLines={1}
           >
-            {display}
+            {shown}
           </Text>
           <Ionicons
             name="calculator-outline"

@@ -251,6 +251,18 @@ describe('buildExportWorkbook', () => {
     expect(byHeader('Cashback Amount')).not.toBe('');
   });
 
+  it.each([
+    [true, 'Yes'],
+    [false, 'No'],
+  ] as const)('exports Reconciled %s as %s', (isReconciled, cell) => {
+    const wb = buildExportWorkbook([baseTx({ isReconciled })], emptyMaps());
+    const sheet = wb.getWorksheet('Transactions') as {
+      getRow: (n: number) => { getCell: (i: number) => { value: unknown } };
+    };
+    const idx = EXPORT_HEADERS.indexOf('Reconciled');
+    expect(sheet.getRow(2).getCell(idx + 1).value).toBe(cell);
+  });
+
   it('writes explicit 0% cashback as 0, not a blank cell', () => {
     const wb = buildExportWorkbook(
       [baseTx({ cashbackPercentBp: 0 })],

@@ -1215,6 +1215,249 @@ describe('transactions CRUD', () => {
   });
 });
 
+describe('hand reconciled tick on account lists and Home', () => {
+  async function bothAccounts(db: AppDatabase) {
+    const ledgerA = await getAccountLedger(db, 'user-1', 'acct-a');
+    const ledgerB = await getAccountLedger(db, 'user-1', 'acct-b');
+    const ledgerCard = await getAccountLedger(db, 'user-1', 'card-c');
+    if (!ledgerA || !ledgerB || !ledgerCard) {
+      throw new Error('expected acct-a, acct-b, and card-c');
+    }
+    return { ledgerA, ledgerB, ledgerCard };
+  }
+
+  function showsTick(
+    ledger: { lines: { id: string; isReconciled: boolean }[] },
+    id: string,
+  ): boolean {
+    const line = ledger.lines.find((row) => row.id === id);
+    if (!line) return false;
+    return line.isReconciled;
+  }
+
+  it.each([
+    ['income', () => incomeInput()],
+    ['expense', () => expenseInput()],
+  ] as const)(
+    '%s tick shows on that account list and untick removes it',
+    async (_kind, input) => {
+      const { db } = createMemoryDb();
+      const created = await createTransaction(db, 'user-1', input());
+      const before = await bothAccounts(db);
+      expect(showsTick(before.ledgerA, created.id)).toBe(false);
+      expect(before.ledgerB.lines.some((row) => row.id === created.id)).toBe(
+        false,
+      );
+
+      await setTransactionReconciled(db, 'user-1', created.id, true);
+      const on = await bothAccounts(db);
+      expect(showsTick(on.ledgerA, created.id)).toBe(true);
+      expect(on.ledgerB.lines.some((row) => row.id === created.id)).toBe(false);
+
+      const searchA = await listTransactionsForSearch(db, 'user-1', {
+        accountId: 'acct-a',
+      });
+      const searchAll = await listTransactionsForSearch(db, 'user-1');
+      expect(searchA.find((row) => row.id === created.id)?.isReconciled).toBe(
+        true,
+      );
+      expect(searchAll.filter((row) => row.id === created.id)).toHaveLength(1);
+      expect(searchAll.find((row) => row.id === created.id)?.isReconciled).toBe(
+        true,
+      );
+
+      await setTransactionReconciled(db, 'user-1', created.id, false);
+      const off = await bothAccounts(db);
+      expect(showsTick(off.ledgerA, created.id)).toBe(false);
+      expect(off.ledgerA.lines).toHaveLength(1);
+      const searchOff = await listTransactionsForSearch(db, 'user-1', {
+        accountId: 'acct-a',
+      });
+      expect(searchOff.find((row) => row.id === created.id)?.isReconciled).toBe(
+        false,
+      );
+    },
+  );
+
+  it('transfer tick shows on both account lists and untick removes it on both', async () => {
+    const { db } = createMemoryDb();
+    const transfer = await createTransaction(db, 'user-1', {
+      type: 'transfer',
+      transactionDate: '2026-01-12',
+      transactionTime: '10:00',
+      incomeAmountMinor: 0,
+      expenseAmountMinor: 0,
+      transferAmountMinor: 500,
+      outflowAccountId: 'acct-a',
+      inflowAccountId: 'acct-b',
+    });
+    const laterOnA = await createTransaction(
+      db,
+      'user-1',
+      expenseInput({
+        transactionDate: '2026-01-13',
+        expenseAmountMinor: 40,
+      }),
+    );
+
+    await setTransactionReconciled(db, 'user-1', transfer.id, true);
+    const on = await bothAccounts(db);
+    expect(showsTick(on.ledgerA, transfer.id)).toBe(true);
+    expect(showsTick(on.ledgerB, transfer.id)).toBe(true);
+    expect(on.ledgerCard.lines.some((row) => row.id === transfer.id)).toBe(
+      false,
+    );
+    expect(showsTick(on.ledgerA, laterOnA.id)).toBe(false);
+
+    const searchAll = await listTransactionsForSearch(db, 'user-1');
+    expect(searchAll.filter((row) => row.id === transfer.id)).toHaveLength(1);
+    expect(searchAll.find((row) => row.id === transfer.id)?.isReconciled).toBe(
+      true,
+    );
+    const searchB = await listTransactionsForSearch(db, 'user-1', {
+      accountId: 'acct-b',
+    });
+    expect(searchB.map((row) => row.id)).toEqual([transfer.id]);
+    expect(searchB[0]!.isReconciled).toBe(true);
+
+    const moneyOn = await listHomeAccountMoneyData(db, 'user-1', [
+      on.ledgerA.account,
+      on.ledgerB.account,
+      on.ledgerCard.account,
+    ]);
+    // A's newest line is the unticked expense. B's newest line is the transfer.
+    expect(moneyOn.lastTxnReconciledById.get('acct-a')).toBe(false);
+    expect(moneyOn.lastTxnReconciledById.get('acct-b')).toBe(true);
+    expect(moneyOn.lastTxnReconciledById.has('card-c')).toBe(false);
+
+    await setTransactionReconciled(db, 'user-1', transfer.id, false);
+    const off = await bothAccounts(db);
+    expect(showsTick(off.ledgerA, transfer.id)).toBe(false);
+    expect(showsTick(off.ledgerB, transfer.id)).toBe(false);
+    expect(off.ledgerA.lines).toHaveLength(2);
+    expect(off.ledgerB.lines).toHaveLength(1);
+
+    const moneyOff = await listHomeAccountMoneyData(db, 'user-1', [
+      off.ledgerA.account,
+      off.ledgerB.account,
+    ]);
+    expect(moneyOff.lastTxnReconciledById.get('acct-a')).toBe(false);
+    expect(moneyOff.lastTxnReconciledById.get('acct-b')).toBe(false);
+  });
+
+  it.each([
+    {
+      name: 'later clock time wins even when it was saved first',
+      first: { transactionTime: '18:00' as string | null, tick: true },
+      second: { transactionTime: '09:00' as string | null, tick: false },
+      homeTick: true,
+    },
+    {
+      name: 'an earlier reconciled line does not light Home',
+      first: { transactionTime: '18:00' as string | null, tick: false },
+      second: { transactionTime: '09:00' as string | null, tick: true },
+      homeTick: false,
+    },
+    {
+      name: 'a timed line is newer than a blank time',
+      first: { transactionTime: '18:00' as string | null, tick: false },
+      second: { transactionTime: null, tick: true },
+      homeTick: false,
+    },
+    {
+      name: 'a ticked timed line is newer than a blank time',
+      first: { transactionTime: '18:00' as string | null, tick: true },
+      second: { transactionTime: null, tick: false },
+      homeTick: true,
+    },
+  ])('Home last-transaction tick: $name', async ({ first, second, homeTick }) => {
+    const { db } = createMemoryDb();
+    const savedFirst = await createTransaction(
+      db,
+      'user-1',
+      expenseInput({
+        transactionDate: '2026-02-01',
+        transactionTime: first.transactionTime,
+        expenseAmountMinor: 20,
+      }),
+    );
+    const savedSecond = await createTransaction(
+      db,
+      'user-1',
+      expenseInput({
+        transactionDate: '2026-02-01',
+        transactionTime: second.transactionTime,
+        expenseAmountMinor: 10,
+      }),
+    );
+    await setTransactionReconciled(db, 'user-1', savedFirst.id, first.tick);
+    await setTransactionReconciled(db, 'user-1', savedSecond.id, second.tick);
+
+    const { ledgerA, ledgerB } = await bothAccounts(db);
+    expect(showsTick(ledgerA, savedFirst.id)).toBe(first.tick);
+    expect(showsTick(ledgerA, savedSecond.id)).toBe(second.tick);
+    const money = await listHomeAccountMoneyData(db, 'user-1', [
+      ledgerA.account,
+      ledgerB.account,
+    ]);
+    expect(money.lastTxnReconciledById.get('acct-a')).toBe(homeTick);
+    expect(money.lastTxnReconciledById.has('acct-b')).toBe(false);
+  });
+
+  it.each([
+    [false, true, true],
+    [true, false, false],
+  ] as const)(
+    'same clock time: first tick %s, later sort key tick %s → Home %s',
+    async (firstTick, secondTick, homeTick) => {
+      const { db } = createMemoryDb();
+      const first = await createTransaction(
+        db,
+        'user-1',
+        expenseInput({
+          transactionDate: '2026-02-02',
+          transactionTime: '12:00',
+          expenseAmountMinor: 10,
+        }),
+      );
+      const second = await createTransaction(
+        db,
+        'user-1',
+        expenseInput({
+          transactionDate: '2026-02-02',
+          transactionTime: '12:00',
+          expenseAmountMinor: 20,
+        }),
+      );
+      await setTransactionReconciled(db, 'user-1', first.id, firstTick);
+      await setTransactionReconciled(db, 'user-1', second.id, secondTick);
+      const { ledgerA, ledgerB } = await bothAccounts(db);
+      const money = await listHomeAccountMoneyData(db, 'user-1', [
+        ledgerA.account,
+        ledgerB.account,
+      ]);
+      expect(money.lastTxnReconciledById.get('acct-a')).toBe(homeTick);
+      expect(showsTick(ledgerA, first.id)).toBe(firstTick);
+      expect(showsTick(ledgerA, second.id)).toBe(secondTick);
+    },
+  );
+
+  it('an account with no transactions has no Home tick', async () => {
+    const { db } = createMemoryDb();
+    const { ledgerA, ledgerB, ledgerCard } = await bothAccounts(db);
+    expect(ledgerA.lines).toHaveLength(0);
+    const money = await listHomeAccountMoneyData(db, 'user-1', [
+      ledgerA.account,
+      ledgerB.account,
+      ledgerCard.account,
+    ]);
+    expect(money.lastTxnReconciledById.size).toBe(0);
+    expect(
+      await listHomeAccountMoneyData(db, 'user-1', []),
+    ).toMatchObject({ lastTxnReconciledById: new Map() });
+  });
+});
+
 /**
  * Pre-split coverage belt — pure helpers + public APIs not covered above.
  * Goal: same green suite after file-split of transactions.ts (R3).

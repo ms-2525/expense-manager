@@ -25,6 +25,21 @@ describe('extractAmountMinor extras', () => {
     ).toBeNull();
   });
 
+  it('keeps a 4-digit amount that is not comma-grouped', () => {
+    expect(
+      extractAmountMinor(
+        'Debited Rs 1651.75 from a/c X4152 on 22Sep26 10:22 via UPI to MAKEMYTRIP',
+        ['Rs', 'INR'],
+      ),
+    ).toBe(165175);
+    expect(
+      extractAmountMinor(
+        'Thank you for using MMT-PAY. INR 3000.00 has been debited. Updated Balance: INR 1500.00',
+        ['INR'],
+      ),
+    ).toBe(300000);
+  });
+
   it('ignores zero / non-positive tokens', () => {
     expect(extractAmountMinor('INR 0.00 debited', ['INR'])).toBeNull();
   });

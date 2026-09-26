@@ -44,6 +44,7 @@ const WIPE_DELETE_ORDER = [
   'payment_modes',
   'subcategories',
   'categories',
+  'bank_check_days',
   'master_scope_settings',
   'accounts',
   'account_types',

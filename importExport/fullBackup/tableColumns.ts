@@ -88,6 +88,15 @@ export const TABLE_COLUMNS: Record<BackupTableKey, readonly string[]> = {
     'created_at',
     'updated_at',
   ],
+  bank_check_days: [
+    'id',
+    'user_id',
+    'account_id',
+    'check_date',
+    'amount_minor',
+    'created_at',
+    'updated_at',
+  ],
   master_scope_settings: [
     'id',
     'user_id',
@@ -413,6 +422,7 @@ export const DELETE_ORDER: readonly string[] = [
   'payment_modes',
   'subcategories',
   'categories',
+  'bank_check_days',
   'master_scope_settings',
   'accounts',
   'account_types',
@@ -423,6 +433,7 @@ export const DELETE_ORDER: readonly string[] = [
 export const INSERT_ORDER: readonly BackupTableKey[] = [
   'account_types',
   'accounts',
+  'bank_check_days',
   'master_scope_settings',
   'categories',
   'subcategories',

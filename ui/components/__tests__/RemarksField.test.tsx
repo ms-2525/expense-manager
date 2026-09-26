@@ -5,6 +5,7 @@ import { Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import renderer, { act } from 'react-test-renderer';
 
+import { focusHostTextInput } from '@/ui/components/focusHostTextInput';
 import { KeyboardAwareScroll } from '@/ui/components/KeyboardAwareScroll';
 import { RemarksField } from '@/ui/components/RemarksField';
 import { remarksFieldGroupStyle } from '@/ui/components/transactionFormChrome';
@@ -17,6 +18,10 @@ function suggestionListOf(tree: renderer.ReactTestRenderer) {
 
 jest.mock('@expo/vector-icons', () => ({
   Ionicons: 'Ionicons',
+}));
+
+jest.mock('@/ui/components/focusHostTextInput', () => ({
+  focusHostTextInput: jest.fn(() => jest.fn()),
 }));
 
 let mockPastNotes: string[] = [];
@@ -371,5 +376,108 @@ describe('RemarksField', () => {
     expect(StyleSheet.flatten(remarksFieldGroupStyle)).toEqual(
       expect.objectContaining({ overflow: 'visible', zIndex: 3 }),
     );
+  });
+
+  it('asks focusHostTextInput when guided focusRequestId bumps, and cancels on unmount', () => {
+    const cancel = jest.fn();
+    (focusHostTextInput as jest.Mock).mockReset();
+    (focusHostTextInput as jest.Mock).mockReturnValue(cancel);
+    let tree: renderer.ReactTestRenderer;
+
+    act(() => {
+      tree = renderer.create(
+        <RemarksField
+          value=""
+          onChangeText={() => {}}
+          focusRequestId={0}
+        />,
+      );
+    });
+    expect(focusHostTextInput).not.toHaveBeenCalled();
+
+    act(() => {
+      tree!.update(
+        <RemarksField
+          value=""
+          onChangeText={() => {}}
+          focusRequestId={1}
+        />,
+      );
+    });
+    expect(focusHostTextInput).toHaveBeenCalledTimes(1);
+    expect(focusHostTextInput).toHaveBeenCalledWith(expect.anything());
+
+    act(() => {
+      tree!.update(
+        <RemarksField
+          value=""
+          onChangeText={() => {}}
+          focusRequestId={1}
+        />,
+      );
+    });
+    expect(focusHostTextInput).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      tree!.unmount();
+    });
+    expect(cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not ask for the keyboard when guided focus bumps on a read-only field', () => {
+    (focusHostTextInput as jest.Mock).mockClear();
+    let tree: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(
+        <RemarksField
+          value="Saved"
+          onChangeText={() => {}}
+          editable={false}
+          focusRequestId={0}
+        />,
+      );
+    });
+    act(() => {
+      tree!.update(
+        <RemarksField
+          value="Saved"
+          onChangeText={() => {}}
+          editable={false}
+          focusRequestId={1}
+        />,
+      );
+    });
+    expect(focusHostTextInput).not.toHaveBeenCalled();
+  });
+
+  it('stops the automatic keyboard retry when the user touches remarks', () => {
+    const cancel = jest.fn();
+    (focusHostTextInput as jest.Mock).mockReset();
+    (focusHostTextInput as jest.Mock).mockReturnValue(cancel);
+    let tree: renderer.ReactTestRenderer;
+
+    act(() => {
+      tree = renderer.create(
+        <RemarksField value="" onChangeText={() => {}} focusRequestId={0} />,
+      );
+    });
+    act(() => {
+      tree!.update(
+        <RemarksField value="" onChangeText={() => {}} focusRequestId={1} />,
+      );
+    });
+    expect(focusHostTextInput).toHaveBeenCalledTimes(1);
+    expect(cancel).not.toHaveBeenCalled();
+
+    act(() => {
+      tree!.root.findByType(TextInput).props.onPressIn();
+    });
+    expect(cancel).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      tree!.unmount();
+    });
+    // Cleanup calls the same cancel again. The real helper ignores a second call.
+    expect(cancel).toHaveBeenCalledTimes(2);
   });
 });

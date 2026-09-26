@@ -9,6 +9,7 @@ import { Platform, StyleSheet, Text, View } from 'react-native';
 import { AppPressable } from '@/ui/components/AppPressable';
 import { LedgerCashbackPill } from '@/ui/components/LedgerCashbackPill';
 
+import { showsReconciledTick } from '@/domain/bankCheck';
 import {
   formatMoneyMinor,
   formatRunningBalanceCaption,
@@ -66,8 +67,13 @@ export type TransactionLedgerCardLine = LedgerRowPresentation & {
   balanceAfterMinor?: number;
   /** Source status for icon-only marker under amount (manual = omit). */
   status?: TransactionStatus | null;
-  /** When true, show ReconciledCheckBadge on the kind row. */
+  /** Owner’s own tick — when true, show ReconciledCheckBadge on the kind row. */
   isReconciled?: boolean;
+  /**
+   * Bank check tick reason — this account has a matching saved day whose top
+   * transaction is this row. Same badge as the hand tick; show when either.
+   */
+  bankCheckTick?: boolean;
   /**
    * When true, show 🔗 at the card bottom-right (child with a link target
    * or parent that has linked children).
@@ -360,7 +366,12 @@ export const TransactionLedgerCard = memo(function TransactionLedgerCard({
                       ) : null}
                     </View>
                   ) : null}
-                  {line.isReconciled ? <ReconciledCheckBadge /> : null}
+                  {showsReconciledTick(
+                    line.isReconciled === true,
+                    line.bankCheckTick === true,
+                  ) ? (
+                    <ReconciledCheckBadge />
+                  ) : null}
                 </View>
                 {showTransferPath ? (
                   <View style={styles.titleRow}>
