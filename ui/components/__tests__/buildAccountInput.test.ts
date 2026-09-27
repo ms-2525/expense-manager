@@ -37,6 +37,7 @@ describe('buildAccountInput', () => {
         creditLimit: '',
         billingCycleDay: '',
         paymentDueDay: '',
+          minimumBalance: '',
         icon: null,
         isArchived: false,
       },
@@ -60,6 +61,7 @@ describe('buildAccountInput', () => {
         creditLimit: '',
         billingCycleDay: '',
         paymentDueDay: '',
+          minimumBalance: '',
         icon: null,
         isArchived: false,
       },
@@ -81,6 +83,7 @@ describe('buildAccountInput', () => {
         creditLimit: '',
         billingCycleDay: '',
         paymentDueDay: '',
+          minimumBalance: '',
         icon: null,
         isArchived: false,
       },
@@ -101,6 +104,7 @@ describe('buildAccountInput', () => {
           creditLimit: '',
           billingCycleDay: '',
           paymentDueDay: '',
+          minimumBalance: '',
           icon: null,
         isArchived: false,
         },
@@ -119,6 +123,7 @@ describe('buildAccountInput', () => {
         creditLimit: '50,000.00',
         billingCycleDay: '15',
         paymentDueDay: '20', // grace days after statement
+          minimumBalance: '',
         icon: '💳',
         isArchived: false,
       },
@@ -135,6 +140,73 @@ describe('buildAccountInput', () => {
     expect(input.icon).toBe('💳');
   });
 
+  it('parses minimum balance on non-card accounts', () => {
+    const input = buildAccountInput(
+      {
+        name: 'SBI',
+        type: 'Bank',
+        openingBalance: '5,000',
+        openingAsOfDate: '2026-07-01',
+        creditLimit: '',
+        billingCycleDay: '',
+        paymentDueDay: '',
+        minimumBalance: '2,500',
+        icon: null,
+        isArchived: false,
+      },
+      TYPES,
+      'DD-MM-YYYY',
+      'western',
+    );
+    expect(input.minimumBalanceMinor).toBe(250000);
+    expect(input.creditLimitMinor).toBeNull();
+  });
+
+  it('rejects negative minimum balance', () => {
+    expect(() =>
+      buildAccountInput(
+        {
+          name: 'SBI',
+          type: 'Bank',
+          openingBalance: '5,000',
+          openingAsOfDate: '2026-07-01',
+          creditLimit: '',
+          billingCycleDay: '',
+          paymentDueDay: '',
+          minimumBalance: '-100',
+          icon: null,
+          isArchived: false,
+        },
+        TYPES,
+        'DD-MM-YYYY',
+        'western',
+      ),
+    ).toThrow(/minimum balance/i);
+  });
+
+  it('drops minimum balance on credit cards (storage rejects it)', () => {
+    const input = buildAccountInput(
+      {
+        name: 'Card',
+        type: 'Credit card',
+        openingBalance: '12,000',
+        openingAsOfDate: '2026-07-01',
+        creditLimit: '50,000.00',
+        billingCycleDay: '15',
+        paymentDueDay: '20',
+        minimumBalance: '2,500',
+        icon: '💳',
+        isArchived: false,
+      },
+      TYPES,
+      'YYYY-MM-DD',
+      'western',
+    );
+    // Same convention as credit limit on non-cards: the form parses only
+    // for the owning type; storage normalizeInput throws on cross-type.
+    expect(input.minimumBalanceMinor).toBeNull();
+  });
+
   it('requires name, opening balance, and as-of date', () => {
     expect(() =>
       buildAccountInput(
@@ -146,8 +218,9 @@ describe('buildAccountInput', () => {
           creditLimit: '',
           billingCycleDay: '',
           paymentDueDay: '',
+          minimumBalance: '',
           icon: null,
-        isArchived: false,
+          isArchived: false,
         },
         TYPES,
       ),
@@ -163,6 +236,7 @@ describe('buildAccountInput', () => {
           creditLimit: '',
           billingCycleDay: '',
           paymentDueDay: '',
+          minimumBalance: '',
           icon: null,
         isArchived: false,
         },
@@ -180,6 +254,7 @@ describe('buildAccountInput', () => {
           creditLimit: '',
           billingCycleDay: '',
           paymentDueDay: '',
+          minimumBalance: '',
           icon: null,
         isArchived: false,
         },

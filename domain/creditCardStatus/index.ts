@@ -1,4 +1,5 @@
 export { buildCreditCardStatus } from './buildCreditCardStatus';
+export { availableCreditMinorForLedger } from './availableCredit';
 export {
   classifyCardTx,
   creditMagnitude,

@@ -20,6 +20,7 @@ function account(over: Partial<Account> = {}): Account {
     creditLimitMinor: null,
     billingCycleDay: null,
     paymentDueDay: null,
+    minimumBalanceMinor: null,
     colorHex: null,
     icon: null,
     sortOrder: 0,

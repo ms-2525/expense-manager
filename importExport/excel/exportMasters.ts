@@ -50,6 +50,7 @@ export type ExportAccountRow = {
   creditLimitMinor: number | null;
   billingCycleDay: number | null;
   paymentGracePeriodDays: number | null;
+  minimumBalanceMinor: number | null;
   isArchived: boolean;
   rewardPointValuePaise: number;
   notes: string;
@@ -235,6 +236,7 @@ export function appendMasterSheets(
     optionalMinor(a.creditLimitMinor),
     optionalInt(a.billingCycleDay),
     optionalInt(a.paymentGracePeriodDays),
+    optionalMinor(a.minimumBalanceMinor),
     a.isArchived ? 'Yes' : 'No',
     minorToDisplay(a.rewardPointValuePaise),
     a.notes,

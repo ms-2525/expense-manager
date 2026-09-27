@@ -123,6 +123,7 @@ function createMemoryDb() {
           creditLimitMinor,
           billingCycleDay,
           paymentDueDay,
+          minimumBalanceMinor,
           colorHex,
           icon,
           sortOrder,
@@ -149,6 +150,7 @@ function createMemoryDb() {
           credit_limit_minor: creditLimitMinor,
           billing_cycle_day: billingCycleDay,
           payment_due_day: paymentDueDay,
+          minimum_balance_minor: minimumBalanceMinor,
           color_hex: colorHex,
           icon,
           sort_order: sortOrder,
@@ -173,6 +175,7 @@ function createMemoryDb() {
           creditLimitMinor,
           billingCycleDay,
           paymentDueDay,
+          minimumBalanceMinor,
           colorHex,
           icon,
           sortOrder,
@@ -205,6 +208,7 @@ function createMemoryDb() {
           credit_limit_minor: creditLimitMinor,
           billing_cycle_day: billingCycleDay,
           payment_due_day: paymentDueDay,
+          minimum_balance_minor: minimumBalanceMinor,
           color_hex: colorHex,
           icon,
           sort_order: sortOrder,
@@ -335,6 +339,64 @@ describe('accounts storage CRUD', () => {
         creditLimitMinor: 1000,
       }),
     ).rejects.toThrow(/credit limit/i);
+  });
+
+  it('stores minimum balance on non-card accounts', async () => {
+    const { db } = createMemoryDb();
+    const created = await createAccount(db, userId, {
+      ...baseBank,
+      minimumBalanceMinor: 250000,
+    });
+
+    const row = await getAccount(db, userId, created.id);
+    expect(row?.minimumBalanceMinor).toBe(250000);
+    expect(row?.creditLimitMinor).toBeNull();
+  });
+
+  it('rejects negative minimum balance at write time', async () => {
+    const { db } = createMemoryDb();
+    await expect(
+      createAccount(db, userId, {
+        ...baseBank,
+        minimumBalanceMinor: -100,
+      }),
+    ).rejects.toThrow(/minimum balance/i);
+  });
+
+  it('rejects minimum balance on credit cards at write time', async () => {
+    const { db } = createMemoryDb();
+    await expect(
+      createAccount(db, userId, {
+        name: 'ICICI Amazon',
+        type: 'Credit card',
+        openingBalanceMinor: 1200000,
+        openingAsOfDate: '2026-07-01',
+        minimumBalanceMinor: 250000,
+      }),
+    ).rejects.toThrow(/minimum balance/i);
+  });
+
+  it('switching card → bank clears card fields and keeps minimum floor', async () => {
+    const { db } = createMemoryDb();
+    const created = await createAccount(db, userId, {
+      name: 'ICICI Amazon',
+      type: 'Credit card',
+      openingBalanceMinor: 1200000,
+      openingAsOfDate: '2026-07-01',
+      creditLimitMinor: 2000000,
+      billingCycleDay: 12,
+      paymentDueDay: 18,
+    });
+
+    const updated = await updateAccount(db, userId, created.id, {
+      ...baseBank,
+      name: 'ICICI Amazon',
+      minimumBalanceMinor: 250000,
+    });
+
+    expect(updated.isCreditCard).toBe(false);
+    expect(updated.creditLimitMinor).toBeNull();
+    expect(updated.minimumBalanceMinor).toBe(250000);
   });
 
   it('update name / opening → re-read matches', async () => {

@@ -45,6 +45,7 @@ type AccountRow = {
   credit_limit_minor: number | null;
   billing_cycle_day: number | null;
   payment_due_day: number | null;
+  minimum_balance_minor?: number | null;
   color_hex: string | null;
   icon: string | null;
   sort_order: number | null;
@@ -80,6 +81,7 @@ function mapAccountRow(row: AccountRow): Account {
     creditLimitMinor: row.credit_limit_minor,
     billingCycleDay: row.billing_cycle_day,
     paymentDueDay: row.payment_due_day,
+    minimumBalanceMinor: row.minimum_balance_minor ?? null,
     colorHex: row.color_hex,
     icon: row.icon,
     sortOrder: row.sort_order,

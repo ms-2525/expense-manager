@@ -42,6 +42,7 @@ function stubLedger(accountId: string): AccountLedger {
       creditLimitMinor: null,
       billingCycleDay: null,
       paymentDueDay: null,
+      minimumBalanceMinor: null,
       colorHex: null,
       icon: null,
       sortOrder: 0,

@@ -75,8 +75,8 @@ describe('Phase A schema inventory (§27)', () => {
     expect(PHASE_A_PRODUCT_TABLES).toHaveLength(34);
   });
 
-  it('v29 bill-tracker tables stay in CREATE; v32 cashback cap; v33 sms mappings; v34 drops autofill; v35 payee aliases; v36 reward point value; v37 bank check days', () => {
-    expect(SCHEMA_VERSION).toBe(37);
+  it('v29 bill-tracker tables stay in CREATE; v32 cashback cap; v33 sms mappings; v34 drops autofill; v35 payee aliases; v36 reward point value; v37 bank check days; v38 minimum balance', () => {
+    expect(SCHEMA_VERSION).toBe(38);
     const ddl = getCreateStatements().join('\n');
     expect(ddl).toContain('CREATE TABLE IF NOT EXISTS budgets');
     expect(ddl).toContain('CREATE TABLE IF NOT EXISTS bill_trackers');

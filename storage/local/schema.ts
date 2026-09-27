@@ -65,13 +65,16 @@ export const DATABASE_NAME = 'expense_manager.db';
  *     neutral, so every existing row reads as today).
  * v37: bank_check_days — one bank amount per account per calendar day.
  *     CREATE IF NOT EXISTS. Does not rewrite transactions.
+ * v38: accounts.minimum_balance_minor (non-card floor for the header
+ *     Remaining line; nullable, no default — blank means no floor).
+ *     Idempotent ADD COLUMN. Does not rewrite transactions.
  *
  * Keep this history. CREATE is the full current schema for new installs;
  * runMigrations in db.ts upgrades existing device files and stamps
  * schema_migrations after **each** step (not only at SCHEMA_VERSION).
  * Do not squash data-rewriting versions because the app is not in a store.
  */
-export const SCHEMA_VERSION = 37;
+export const SCHEMA_VERSION = 38;
 
 export const PHASE_A_TABLES = [
   'user_profile',
@@ -237,6 +240,8 @@ export function getCreateStatements(): string[] {
       billing_cycle_day INTEGER CHECK (billing_cycle_day IS NULL OR billing_cycle_day BETWEEN 1 AND 31),
       /** Days after statement close (grace), not day-of-month. Typical 18–20. */
       payment_due_day INTEGER CHECK (payment_due_day IS NULL OR payment_due_day BETWEEN 1 AND 45),
+      /** Non-card floor for the header Remaining line (blank = no floor). */
+      minimum_balance_minor INTEGER,
       color_hex TEXT,
       icon TEXT,
       sort_order INTEGER,

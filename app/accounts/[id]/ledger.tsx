@@ -216,6 +216,8 @@ export default function AccountLedgerMonthsHubScreen() {
       lastTxnReconciled={data.lastTxnReconciled}
       hasNotes={accountIdsWithNotes.has(ledger.account.id)}
       onNotesPress={openNotes}
+      currencySymbol={currencySymbol}
+      amountDisplayFormat={amountDisplayFormat}
     />
   );
 

@@ -40,6 +40,7 @@ export const ACCOUNTS_HEADERS = [
   'Credit Limit',
   'Billing Cycle Day',
   'Payment Grace Period',
+  'Minimum Balance',
   'Archived',
   'Reward Point Value',
   'Notes',

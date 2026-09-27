@@ -206,6 +206,7 @@ export async function loadExportData(
         creditLimitMinor: a.creditLimitMinor,
         billingCycleDay: a.billingCycleDay,
         paymentGracePeriodDays: a.paymentDueDay,
+        minimumBalanceMinor: a.minimumBalanceMinor,
         isArchived: a.isArchived,
         rewardPointValuePaise: a.rewardPointValuePaise,
         notes: note?.body ?? '',

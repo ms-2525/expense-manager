@@ -304,6 +304,7 @@ describe('buildExportWorkbook', () => {
             creditLimitMinor: 200_000_00,
             billingCycleDay: 15,
             paymentGracePeriodDays: 20,
+            minimumBalanceMinor: null,
             isArchived: false,
             rewardPointValuePaise: 25,
             notes: 'IFSC in locker',
@@ -320,17 +321,19 @@ describe('buildExportWorkbook', () => {
     expect(accounts.getRow(1).getCell(1).value).toBe('Name');
     expect(accounts.getRow(1).getCell(2).value).toBe('Account Type');
     expect(accounts.getRow(1).getCell(6).value).toBe('Current Balance');
+    expect(accounts.getRow(1).getCell(10).value).toBe('Minimum Balance');
     expect(accounts.getRow(2).getCell(1).value).toBe('CC_AXIS ACE');
     expect(accounts.getRow(2).getCell(2).value).toBe('Credit card');
     expect(accounts.getRow(2).getCell(5).value).toBe('2025-03-31');
-    expect(accounts.getRow(2).getCell(10).value).toBe('No');
-    expect(accounts.getRow(1).getCell(11).value).toBe('Reward Point Value');
-    expect(accounts.getRow(1).getCell(12).value).toBe('Notes');
-    expect(accounts.getRow(1).getCell(13).value).toBe('Attachments');
-    expect(accounts.getRow(2).getCell(11).value).toBe('0.25');
-    expect(accounts.getRow(2).getCell(12).value).toBe('IFSC in locker');
-    expect(accounts.getRow(2).getCell(13).value).toBe('passbook.jpg');
-    expect(ACCOUNTS_HEADERS).toHaveLength(13);
+    expect(accounts.getRow(2).getCell(10).value).toBe('');
+    expect(accounts.getRow(2).getCell(11).value).toBe('No');
+    expect(accounts.getRow(1).getCell(12).value).toBe('Reward Point Value');
+    expect(accounts.getRow(1).getCell(13).value).toBe('Notes');
+    expect(accounts.getRow(1).getCell(14).value).toBe('Attachments');
+    expect(accounts.getRow(2).getCell(12).value).toBe('0.25');
+    expect(accounts.getRow(2).getCell(13).value).toBe('IFSC in locker');
+    expect(accounts.getRow(2).getCell(14).value).toBe('passbook.jpg');
+    expect(ACCOUNTS_HEADERS).toHaveLength(14);
 
     expect(wb.getWorksheet('Categories')).toBeDefined();
     expect(wb.getWorksheet(MASTER_SHEET_BILL_TRACKERS)).toBeDefined();

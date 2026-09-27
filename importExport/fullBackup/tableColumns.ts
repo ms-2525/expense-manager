@@ -80,6 +80,7 @@ export const TABLE_COLUMNS: Record<BackupTableKey, readonly string[]> = {
     'credit_limit_minor',
     'billing_cycle_day',
     'payment_due_day',
+    'minimum_balance_minor',
     'color_hex',
     'icon',
     'sort_order',

@@ -32,6 +32,8 @@ export type AccountFormValues = {
   creditLimit: string;
   billingCycleDay: string;
   paymentDueDay: string;
+  /** Non-card floor (blank = no floor). */
+  minimumBalance: string;
   icon: string | null;
   isArchived: boolean;
 };
@@ -53,6 +55,7 @@ const accountFormValuesSchema = z.object({
   creditLimit: z.string(),
   billingCycleDay: z.string(),
   paymentDueDay: z.string(),
+  minimumBalance: z.string(),
   icon: z.string().trim().min(1).max(16).nullable(),
   isArchived: z.boolean(),
 });
@@ -128,6 +131,24 @@ export function buildAccountInput(
     }
   }
 
+  let minimumBalanceMinor: number | null = null;
+  if (!isCard && form.minimumBalance.trim()) {
+    try {
+      minimumBalanceMinor = parseAmountToMinor(
+        form.minimumBalance,
+        amountDisplayFormat,
+      );
+    } catch (e) {
+      if (e instanceof MoneyFormatError) {
+        throw new Error(`Minimum balance: ${e.message}`);
+      }
+      throw e;
+    }
+    if (minimumBalanceMinor < 0) {
+      throw new Error('Minimum balance cannot be negative.');
+    }
+  }
+
   const billingCycleDay = isCard
     ? requireBillingCycleDay(form.billingCycleDay)
     : null;
@@ -144,6 +165,7 @@ export function buildAccountInput(
       creditLimitMinor,
       billingCycleDay,
       paymentDueDay,
+      minimumBalanceMinor,
       icon: form.icon,
       isArchived: form.isArchived,
     });

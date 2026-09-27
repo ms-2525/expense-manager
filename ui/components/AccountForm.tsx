@@ -64,7 +64,7 @@ import {
 import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
 
 /** Calculator hosted outside KeyboardAwareScroll (also portals to app root). */
-type AccountCalcField = 'openingBalance' | 'creditLimit';
+type AccountCalcField = 'openingBalance' | 'creditLimit' | 'minimumBalance';
 
 export type { AccountFormValues } from '@/ui/components/buildAccountInput';
 export { buildAccountInput } from '@/ui/components/buildAccountInput';
@@ -120,6 +120,10 @@ function fromAccount(
       account.billingCycleDay != null ? String(account.billingCycleDay) : '',
     paymentDueDay:
       account.paymentDueDay != null ? String(account.paymentDueDay) : '',
+    minimumBalance:
+      account.minimumBalanceMinor != null
+        ? minorToAmountInput(account.minimumBalanceMinor, amountDisplayFormat)
+        : '',
     icon: account.icon,
     isArchived: account.isArchived,
   };
@@ -134,6 +138,7 @@ function emptyValues(defaultType: string | null): AccountFormValues {
     creditLimit: '',
     billingCycleDay: '',
     paymentDueDay: '',
+    minimumBalance: '',
     icon: null,
     isArchived: false,
   };
@@ -401,7 +406,18 @@ export function AccountForm({
             />
             <CycleLiveHint>{paymentGraceLabel}</CycleLiveHint>
           </>
-        ) : null}
+        ) : (
+          <AmountField
+            label="Minimum balance"
+            hint="Floor to protect — Remaining shows balance above this"
+            currencySymbol={currencySymbol}
+            value={values.minimumBalance}
+            amountDisplayFormat={amountDisplayFormat}
+            editable={!saving}
+            onChangeValue={(minimumBalance) => patch({ minimumBalance })}
+            onRequestCalculator={() => setCalcField('minimumBalance')}
+          />
+        )}
 
         <EmojiIconField
           value={values.icon ?? ''}
@@ -479,7 +495,9 @@ export function AccountForm({
         seedValue={
           calcField === 'creditLimit'
             ? values.creditLimit
-            : values.openingBalance
+            : calcField === 'minimumBalance'
+              ? values.minimumBalance
+              : values.openingBalance
         }
         amountDisplayFormat={amountDisplayFormat}
         currencySymbol={currencySymbol}
@@ -488,6 +506,8 @@ export function AccountForm({
             patch({ openingBalance: next });
           } else if (calcField === 'creditLimit') {
             patch({ creditLimit: next });
+          } else if (calcField === 'minimumBalance') {
+            patch({ minimumBalance: next });
           }
           setCalcField(null);
         }}

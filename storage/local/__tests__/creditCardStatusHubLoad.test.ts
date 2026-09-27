@@ -210,6 +210,7 @@ function sampleAccount(overrides: Partial<Account> = {}): Account {
     creditLimitMinor: 100_000,
     billingCycleDay: 13,
     paymentDueDay: 18,
+    minimumBalanceMinor: null,
     colorHex: '#112233',
     icon: '💳',
     sortOrder: 0,

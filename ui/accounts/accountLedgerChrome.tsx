@@ -12,9 +12,13 @@ import {
 } from 'react-native';
 
 import { formatYearMonthLabel } from '@/domain/dates';
+import type { AmountDisplayFormat } from '@/domain/money';
 import type { AccountLedger } from '@/storage/local';
 import { LoadingCenter } from '@/ui/components/LoadingSpinner';
 import { accountBalanceCaption } from '@/ui/accounts/accountBalanceCaption';
+import {
+  resolveAccountRemainingDisplay,
+} from '@/ui/accounts/accountRemainingDisplay';
 import { AccountNotesIconButton } from '@/ui/accounts/AccountNotesIconButton';
 import { accountLedgerHeaderActionFlags } from '@/ui/accounts/accountLedgerHeaderActions';
 import { CashbackRatesHeaderMark } from '@/ui/analysis/cashbackPageIcons';
@@ -31,6 +35,10 @@ import { LoadErrorState } from '@/ui/components/LoadErrorState';
 import { MoneyPolarityPill } from '@/ui/components/MoneyPolarityPill';
 import { ReconciledCheckBadge } from '@/ui/components/ReconciledCheckBadge';
 import { Screen } from '@/ui/components/Screen';
+import {
+  moneyColor,
+  moneyColorRoleForMinor,
+} from '@/ui/presentation';
 import { SmsHeaderIconButton } from '@/ui/sms/SmsHeaderIconButton';
 import { buildTransactionSearchHref } from '@/ui/navigation/transactionSearchRoute';
 import { colors, fonts, fontSize, layout, space } from '@/ui/theme/tokens';
@@ -74,6 +82,8 @@ export function AccountBalanceStack({
   lastTxnReconciled = false,
   hasNotes = false,
   onNotesPress,
+  currencySymbol,
+  amountDisplayFormat,
 }: {
   ledger: AccountLedger;
   headerBalance: BalanceParts | null;
@@ -82,6 +92,9 @@ export function AccountBalanceStack({
   lastTxnReconciled?: boolean;
   hasNotes?: boolean;
   onNotesPress?: () => void;
+  /** Credit-card "Remaining limit" line needs the same money formatting. */
+  currencySymbol?: string;
+  amountDisplayFormat?: AmountDisplayFormat;
 }) {
   const accountEmoji = resolveAccountEmoji(
     ledger.account.icon,
@@ -122,6 +135,54 @@ export function AccountBalanceStack({
     </View>
   ) : null;
 
+  const accountRemaining =
+    currencySymbol == null
+      ? null
+      : resolveAccountRemainingDisplay({
+          isCreditCard: ledger.account.isCreditCard,
+          creditLimitMinor: ledger.account.creditLimitMinor,
+          minimumBalanceMinor: ledger.account.minimumBalanceMinor,
+          headerBalanceMinor: headerBalance?.minor,
+          currencySymbol,
+          amountDisplayFormat,
+        });
+
+  const remainingLine = accountRemaining ? (
+    <View
+      style={styles.creditAvailableRow}
+      accessibilityRole="text"
+      accessibilityLabel={
+        accountRemaining.shortfallText
+          ? `Remaining limit ${accountRemaining.text} (${accountRemaining.shortfallText} short)`
+          : `Remaining limit ${accountRemaining.text}`
+      }
+    >
+      <Text style={styles.creditAvailableLabel} numberOfLines={1}>
+        Remaining limit
+      </Text>
+      <Text
+        style={[
+          styles.creditAvailableAmount,
+          {
+            color: moneyColor(
+              moneyColorRoleForMinor(accountRemaining.minor),
+            ),
+          },
+        ]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.7}
+      >
+        {accountRemaining.text}
+        {accountRemaining.shortfallText ? (
+          <Text style={styles.creditAvailableShortfall}>
+            {` (${accountRemaining.shortfallText} short)`}
+          </Text>
+        ) : null}
+      </Text>
+    </View>
+  ) : null;
+
   return (
     <View style={styles.accountHeaderStack}>
       <View style={styles.accountNameLine}>
@@ -144,6 +205,7 @@ export function AccountBalanceStack({
         ) : null}
       </View>
       {balanceLine}
+      {remainingLine}
     </View>
   );
 }
@@ -391,6 +453,35 @@ const styles = StyleSheet.create({
     fontFamily: fonts.semibold,
     fontSize: fontSize.lg,
     color: colors.accentPurple,
+  },
+  creditAvailableRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'center',
+    gap: space[6],
+    maxWidth: '100%',
+    minWidth: 0,
+    paddingHorizontal: space[4],
+  },
+  creditAvailableLabel: {
+    flexShrink: 1,
+    minWidth: 0,
+    fontFamily: fonts.medium,
+    fontSize: fontSize.sm,
+    color: colors.textMuted,
+  },
+  creditAvailableAmount: {
+    flexShrink: 1,
+    minWidth: 0,
+    fontFamily: fonts.semibold,
+    fontSize: fontSize.base,
+    fontVariant: ['tabular-nums'],
+  },
+  creditAvailableShortfall: {
+    fontFamily: fonts.medium,
+    fontSize: fontSize.sm,
+    color: colors.textMuted,
   },
   dateRange: {
     alignSelf: 'stretch',

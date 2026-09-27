@@ -278,6 +278,19 @@ export async function updateAccountType(
           );
         }
 
+        // Newly card-kind: the non-card floor no longer applies.
+        if (nextIsCard && !existing.isCreditCard) {
+          await db.runAsync(
+            `UPDATE accounts SET
+              minimum_balance_minor = NULL,
+              updated_at = ?
+             WHERE user_id = ? AND type = ?`,
+            now,
+            userId,
+            nextName,
+          );
+        }
+
         // If type is no longer card-kind, clear card fields on accounts.
         if (!nextIsCard) {
           await db.runAsync(

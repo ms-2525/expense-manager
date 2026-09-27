@@ -37,6 +37,7 @@ type AccountRow = {
   credit_limit_minor: number | null;
   billing_cycle_day: number | null;
   payment_due_day: number | null;
+  minimum_balance_minor?: number | null;
   updated_at?: string;
 };
 
@@ -151,6 +152,19 @@ function createMemoryDb() {
             a.credit_limit_minor = null;
             a.billing_cycle_day = null;
             a.payment_due_day = null;
+          }
+        }
+        return { changes: 1, lastInsertRowId: 0 };
+      }
+
+      if (
+        sql.includes('UPDATE accounts SET') &&
+        sql.includes('minimum_balance_minor = NULL')
+      ) {
+        const [, userId, typeName] = params as [string, string, string];
+        for (const a of accounts) {
+          if (a.user_id === userId && a.type === typeName) {
+            a.minimum_balance_minor = null;
           }
         }
         return { changes: 1, lastInsertRowId: 0 };
@@ -353,6 +367,23 @@ describe('account types CRUD', () => {
     const listed = await listAccountTypes(db, userId);
     expect(listed.map((t) => t.name)).toContain('Brokerage');
     expect(listed.map((t) => t.name)).not.toContain('Broker');
+  });
+
+  it('flip to card-kind clears minimum balance on those accounts', async () => {
+    const { db, accounts } = createMemoryDb();
+    await ensureSystemAccountTypes(db, userId);
+    await createAccountType(db, userId, { name: 'Broker', isCreditCard: false });
+    accounts.push({
+      user_id: userId,
+      type: 'Broker',
+      credit_limit_minor: null,
+      billing_cycle_day: null,
+      payment_due_day: null,
+      minimum_balance_minor: 250000,
+    });
+
+    await updateAccountType(db, userId, 'Broker', { isCreditCard: true });
+    expect(accounts[0].minimum_balance_minor).toBeNull();
   });
 
   it('A→Z one-shot rewrites sort_order', async () => {

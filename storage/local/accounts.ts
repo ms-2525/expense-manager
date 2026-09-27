@@ -61,6 +61,8 @@ export type Account = {
    * Not a day-of-month. SQLite column remains `payment_due_day`.
    */
   paymentDueDay: number | null;
+  /** Non-card floor for the header Remaining line; null = no floor. */
+  minimumBalanceMinor: number | null;
   colorHex: string | null;
   icon: string | null;
   sortOrder: number | null;
@@ -132,6 +134,7 @@ export const accountInputSchema = z.object({
    * Stored in SQLite column `payment_due_day` (historical name).
    */
   paymentDueDay: paymentGraceDaysSchema,
+  minimumBalanceMinor: z.number().int().nullable().optional(),
   colorHex: z
     .string()
     .regex(/^#[0-9A-Fa-f]{6}$/, 'Color must be #RRGGBB')
@@ -157,6 +160,7 @@ type AccountRow = {
   credit_limit_minor: number | null;
   billing_cycle_day: number | null;
   payment_due_day: number | null;
+  minimum_balance_minor?: number | null;
   color_hex: string | null;
   icon: string | null;
   sort_order: number | null;
@@ -178,6 +182,8 @@ function mapRow(row: AccountRow): Account {
     creditLimitMinor: row.credit_limit_minor,
     billingCycleDay: row.billing_cycle_day,
     paymentDueDay: row.payment_due_day,
+    // `?? null` covers test stand-ins and pre-v38 rows without the column.
+    minimumBalanceMinor: row.minimum_balance_minor ?? null,
     colorHex: row.color_hex,
     icon: row.icon,
     sortOrder: row.sort_order,
@@ -199,6 +205,7 @@ type NormalizedAccountInput = {
   creditLimitMinor: number | null;
   billingCycleDay: number | null;
   paymentDueDay: number | null;
+  minimumBalanceMinor: number | null;
   colorHex: string | null;
   icon: string | null;
   sortOrder: number | null;
@@ -216,6 +223,12 @@ function normalizeInput(
       throw new Error('Credit limit cannot be negative');
     }
   }
+  if (parsed.minimumBalanceMinor != null) {
+    assertIntegerMinor(parsed.minimumBalanceMinor);
+    if (parsed.minimumBalanceMinor < 0) {
+      throw new Error('Minimum balance cannot be negative');
+    }
+  }
   if (!isCard) {
     if (parsed.creditLimitMinor != null) {
       throw new Error('Credit limit is only for credit cards');
@@ -225,6 +238,10 @@ function normalizeInput(
     }
     if (parsed.paymentDueDay != null) {
       throw new Error('Payment grace period is only for credit cards');
+    }
+  } else {
+    if (parsed.minimumBalanceMinor != null) {
+      throw new Error('Minimum balance is not for credit cards');
     }
   }
 
@@ -238,6 +255,7 @@ function normalizeInput(
     creditLimitMinor: isCard ? (parsed.creditLimitMinor ?? null) : null,
     billingCycleDay: isCard ? (parsed.billingCycleDay ?? null) : null,
     paymentDueDay: isCard ? (parsed.paymentDueDay ?? null) : null,
+    minimumBalanceMinor: isCard ? null : (parsed.minimumBalanceMinor ?? null),
     colorHex: parsed.colorHex ?? null,
     icon: normalizeMasterIcon(parsed.icon),
     sortOrder: parsed.sortOrder ?? null,
@@ -328,9 +346,10 @@ export async function createAccount(
           id, user_id, name, type,
           opening_balance_minor, opening_as_of_date,
           credit_limit_minor, billing_cycle_day, payment_due_day,
+          minimum_balance_minor,
           color_hex, icon, sort_order, is_archived,
           created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
         id,
         userId,
         data.name,
@@ -340,6 +359,7 @@ export async function createAccount(
         data.creditLimitMinor,
         data.billingCycleDay,
         data.paymentDueDay,
+        data.minimumBalanceMinor,
         data.colorHex,
         data.icon,
         sortOrder,
@@ -407,6 +427,7 @@ export async function updateAccount(
             credit_limit_minor = ?,
             billing_cycle_day = ?,
             payment_due_day = ?,
+            minimum_balance_minor = ?,
             color_hex = ?,
             icon = ?,
             sort_order = ?,
@@ -420,6 +441,7 @@ export async function updateAccount(
           data.creditLimitMinor,
           data.billingCycleDay,
           data.paymentDueDay,
+          data.minimumBalanceMinor,
           data.colorHex,
           data.icon,
           sortOrder,

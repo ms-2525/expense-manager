@@ -335,6 +335,11 @@ async function runMigrations(db: AppDatabase): Promise<void> {
     await migrateBankCheckDays(db);
     version = await advanceSchemaVersion(db, 37);
   }
+
+  if (version < 38) {
+    await migrateMinimumBalanceColumn(db);
+    version = await advanceSchemaVersion(db, 38);
+  }
 }
 
 /**
@@ -405,6 +410,20 @@ async function migrateDropSmsAutofillTables(db: AppDatabase): Promise<void> {
 async function migratePayeeAliasTables(db: AppDatabase): Promise<void> {
   for (const sql of getPayeeAliasCreateStatements()) {
     await db.execAsync(sql);
+  }
+}
+
+/**
+ * v38: minimum balance floor on non-card accounts (header Remaining line).
+ * Idempotent ADD COLUMN, nullable — every existing row reads as blank
+ * (no floor). No backfill, no wipe.
+ */
+async function migrateMinimumBalanceColumn(db: AppDatabase): Promise<void> {
+  const cols = await tableColumnsLocal(db, 'accounts');
+  if (!cols.includes('minimum_balance_minor')) {
+    await db.execAsync(
+      `ALTER TABLE accounts ADD COLUMN minimum_balance_minor INTEGER`,
+    );
   }
 }
 

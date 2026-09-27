@@ -218,6 +218,8 @@ export function AccountLedgerTxnListScreen({
         lastTxnReconciled={lastTxnReconciled}
         hasNotes={hasNotes}
         onNotesPress={onNotesPress}
+        currencySymbol={currencySymbol}
+        amountDisplayFormat={amountDisplayFormat}
       />
     </AccountNameChip>
   ) : null;

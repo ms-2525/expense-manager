@@ -380,7 +380,7 @@ describe('applySchema migrations', () => {
 
     // v23–v24 (retired SMS autofill tables) are skipped; v34 drops leftovers.
     expect(stamps).toEqual([
-      19, 20, 21, 22, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37,
+      19, 20, 21, 22, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38,
     ]);
     expect(currentVersion()).toBe(SCHEMA_VERSION);
   });
@@ -625,9 +625,47 @@ describe('applySchema migrations', () => {
     expect(currentVersion()).toBe(SCHEMA_VERSION);
   });
 
-  it('v37 create is IF NOT EXISTS so a current database is not rebuilt', async () => {
+  it('v38 adds minimum_balance_minor to accounts (blank, no rewrite)', async () => {
     const { db, execSql, currentVersion } = createMigrationDb({
       version: 37,
+      columns: {
+        user_profile: CURRENT_PROFILE_COLS,
+        accounts: ['id', 'opening_balance_minor'],
+      },
+    });
+
+    await applySchema(db);
+
+    expect(
+      execSql.some((sql) =>
+        sql.includes('ALTER TABLE accounts ADD COLUMN minimum_balance_minor'),
+      ),
+    ).toBe(true);
+    expect(currentVersion()).toBe(SCHEMA_VERSION);
+  });
+
+  it('v38 is idempotent when the column already exists', async () => {
+    const { db, execSql, currentVersion } = createMigrationDb({
+      version: 37,
+      columns: {
+        user_profile: CURRENT_PROFILE_COLS,
+        accounts: ['id', 'minimum_balance_minor'],
+      },
+    });
+
+    await applySchema(db);
+
+    expect(
+      execSql.some((sql) =>
+        sql.includes('ADD COLUMN minimum_balance_minor'),
+      ),
+    ).toBe(false);
+    expect(currentVersion()).toBe(SCHEMA_VERSION);
+  });
+
+  it('v38 create is IF NOT EXISTS so a current database is not rebuilt', async () => {
+    const { db, execSql, currentVersion } = createMigrationDb({
+      version: 38,
       columns: {
         user_profile: CURRENT_PROFILE_COLS,
       },
@@ -640,7 +678,7 @@ describe('applySchema migrations', () => {
     );
     expect(creates.length).toBeGreaterThan(0);
     expect(creates.every((sql) => sql.includes('IF NOT EXISTS'))).toBe(true);
-    expect(currentVersion()).toBe(37);
+    expect(currentVersion()).toBe(38);
   });
 
   it('v4 maps leftover account type codes and leaves custom names', async () => {
