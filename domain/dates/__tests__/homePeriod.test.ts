@@ -18,6 +18,7 @@ import {
   MAX_CUSTOM_SPAN_DAYS,
   resolveHomePeriodDataBounds,
   resolveHomePeriodWindow,
+  snapHomePeriodToLatestData,
   stepHomePeriod,
   stepHomePeriodWithinBounds,
   type HomePeriodState,
@@ -527,5 +528,57 @@ describe('home period data bounds', () => {
       startIso: '2026-02-01',
       endIso: '2026-02-28',
     });
+  });
+});
+
+describe('cold-start snap to latest data', () => {
+  it('saved September month jumps to October when October has data', () => {
+    const saved: HomePeriodState = { mode: 'month', anchorIso: '2026-09-10' };
+    const bounds = { minIso: '2026-01-01', maxIso: '2026-10-05' };
+    expect(snapHomePeriodToLatestData(saved, bounds)).toEqual({
+      mode: 'month',
+      anchorIso: '2026-10-05',
+    });
+  });
+
+  it('stays on September when nothing newer exists', () => {
+    const saved: HomePeriodState = { mode: 'month', anchorIso: '2026-09-10' };
+    const bounds = { minIso: '2026-01-01', maxIso: '2026-09-28' };
+    expect(snapHomePeriodToLatestData(saved, bounds)).toEqual(saved);
+  });
+
+  it('keeps day/week/year mode but moves the anchor to latest data', () => {
+    const bounds = { minIso: '2026-01-01', maxIso: '2026-10-05' };
+    expect(
+      snapHomePeriodToLatestData(
+        { mode: 'day', anchorIso: '2026-09-10' },
+        bounds,
+      ),
+    ).toEqual({ mode: 'day', anchorIso: '2026-10-05' });
+    expect(
+      snapHomePeriodToLatestData(
+        { mode: 'week', anchorIso: '2026-09-10' },
+        bounds,
+      ),
+    ).toEqual({ mode: 'week', anchorIso: '2026-10-05' });
+    expect(
+      snapHomePeriodToLatestData(
+        { mode: 'year', anchorIso: '2025-06-15' },
+        bounds,
+        4,
+      ),
+    ).toEqual({ mode: 'year', anchorIso: '2026-10-05' });
+  });
+
+  it('leaves custom and all_time untouched', () => {
+    const bounds = { minIso: '2026-01-01', maxIso: '2026-10-05' };
+    const custom: HomePeriodState = {
+      mode: 'custom',
+      startIso: '2026-09-01',
+      endIso: '2026-09-30',
+    };
+    expect(snapHomePeriodToLatestData(custom, bounds)).toEqual(custom);
+    const all: HomePeriodState = { mode: 'all_time' };
+    expect(snapHomePeriodToLatestData(all, bounds)).toEqual(all);
   });
 });

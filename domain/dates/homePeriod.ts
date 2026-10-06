@@ -594,6 +594,36 @@ export function clampHomePeriodStateToBounds(
 }
 
 /**
+ * Cold-start snap: dated modes (day/week/month/year) jump forward to the
+ * latest books day when the saved window ends before it. Custom/all_time
+ * untouched. Caller still runs `clampHomePeriodStateToBounds` after.
+ */
+export function snapHomePeriodToLatestData(
+  state: HomePeriodState,
+  bounds: HomePeriodDataBounds,
+  fyStartMonth: number = DEFAULT_FY_START_MONTH,
+): HomePeriodState {
+  if (state.mode === 'all_time' || state.mode === 'custom') return state;
+  const window = resolveHomePeriodWindow(state, fyStartMonth);
+  if (!window.bounded) return state;
+  if (window.endIso >= bounds.maxIso) return state;
+  switch (state.mode) {
+    case 'day':
+      return { mode: 'day', anchorIso: bounds.maxIso };
+    case 'week':
+      return { mode: 'week', anchorIso: bounds.maxIso };
+    case 'month':
+      return { mode: 'month', anchorIso: bounds.maxIso };
+    case 'year':
+      return { mode: 'year', anchorIso: bounds.maxIso };
+    default: {
+      const _exhaustive: never = state;
+      return _exhaustive;
+    }
+  }
+}
+
+/**
  * Step one unit if the resulting window still overlaps books; otherwise no-op.
  */
 export function stepHomePeriodWithinBounds(

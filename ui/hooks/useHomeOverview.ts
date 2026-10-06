@@ -11,6 +11,7 @@ import {
   homePeriodStateForMode,
   resolveHomePeriodDataBounds,
   resolveHomePeriodWindow,
+  snapHomePeriodToLatestData,
   stepHomePeriodWithinBounds,
   todayIsoLocal,
   type DateDisplayFormat,
@@ -228,10 +229,16 @@ export function useHomeOverview() {
 
           let wrote = false;
           setState((s) => {
-            const rawPeriod =
-              periodTouchedRef.current || s.hasLoadedOnce
-                ? s.period
-                : (profile?.homePeriod ?? defaultHomePeriodState());
+            const fresh = !periodTouchedRef.current && !s.hasLoadedOnce;
+            const saved = fresh
+              ? (profile?.homePeriod ?? defaultHomePeriodState())
+              : s.period;
+            // Cold start: dated modes jump forward to the latest books day
+            // (Sep stays Sep only when nothing newer exists). In-session
+            // picks/steppers are never overwritten here.
+            const rawPeriod = fresh
+              ? snapHomePeriodToLatestData(saved, dataBounds, fyStartMonth)
+              : saved;
             const period = clampHomePeriodStateToBounds(
               rawPeriod,
               dataBounds,

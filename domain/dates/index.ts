@@ -108,6 +108,7 @@ export {
   MAX_CUSTOM_SPAN_DAYS,
   resolveHomePeriodDataBounds,
   resolveHomePeriodWindow,
+  snapHomePeriodToLatestData,
   stepHomePeriod,
   stepHomePeriodWithinBounds,
   type HomePeriodDataBounds,
