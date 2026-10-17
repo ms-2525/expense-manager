@@ -1,4 +1,4 @@
-import type { LedgerDeltaInput } from '@/domain/money';
+import { balanceMinorThroughDate, type LedgerDeltaInput } from '@/domain/money';
 
 import {
   bankCheckTickTransactionIds,
@@ -140,15 +140,228 @@ describe('bankCheckTickTransactionIds', () => {
     expect([...ticked]).toEqual(['day-top']);
   });
 
-  it('ticks nothing when the day has no transaction, even if the amount matches', () => {
-    const deltas = [expenseOn('older', '2026-08-05', 5_000)];
+  it('ticks the latest earlier day’s top row when the bank day has no transaction', () => {
+    const deltas = [
+      expenseOn('older-early', '2026-08-05', 1_000, { transactionTime: '09:00' }),
+      expenseOn('older-late', '2026-08-05', 4_000, { transactionTime: '18:00' }),
+    ];
+    // 100000 − 1000 − 4000 = 95000 through 2026-08-09.
     const ticked = bankCheckTickTransactionIds({
       openingBalanceMinor: opening,
       accountId: 'bank',
       deltas,
       bankDays: [{ checkDate: '2026-08-09', amountMinor: 95_000 }],
     });
+    expect([...ticked]).toEqual(['older-late']);
+  });
+
+  it.each([94_999, 95_001])(
+    'ticks nothing when an empty bank day is off by one paisa (%s)',
+    (amountMinor) => {
+      const deltas = [expenseOn('older', '2026-08-05', 5_000)];
+      const ticked = bankCheckTickTransactionIds({
+        openingBalanceMinor: opening,
+        accountId: 'bank',
+        deltas,
+        bankDays: [{ checkDate: '2026-08-09', amountMinor }],
+      });
+      expect([...ticked]).toEqual([]);
+    },
+  );
+
+  it.each([
+    ['zero', 100_000, 0],
+    ['negative', 150_000, -50_000],
+  ] as const)(
+    'ticks the earlier row when the empty bank day closes at %s',
+    (_label, expenseMinor, closingMinor) => {
+      const deltas = [expenseOn('oct10', '2026-10-10', expenseMinor)];
+      const ticked = bankCheckTickTransactionIds({
+        openingBalanceMinor: opening,
+        accountId: 'bank',
+        deltas,
+        bankDays: [{ checkDate: '2026-10-17', amountMinor: closingMinor }],
+      });
+      expect([...ticked]).toEqual(['oct10']);
+    },
+  );
+
+  it('keeps 10 Oct ticked from a 17 Oct bank day and leaves 20 Oct unticked', () => {
+    const deltas = [
+      expenseOn('oct10', '2026-10-10', 10_000),
+      expenseOn('oct20', '2026-10-20', 1_000),
+    ];
+    // Through 17 Oct the balance is still 90000. 20 Oct is after the bank day.
+    const ticked = bankCheckTickTransactionIds({
+      openingBalanceMinor: opening,
+      accountId: 'bank',
+      deltas,
+      bankDays: [{ checkDate: '2026-10-17', amountMinor: 90_000 }],
+    });
+    expect([...ticked]).toEqual(['oct10']);
+  });
+
+  it('leaves the later row unticked when its closing balance equals the bank amount', () => {
+    const deltas = [
+      expenseOn('oct10', '2026-10-10', 10_000),
+      expenseOn('oct20-out', '2026-10-20', 5_000, { transactionTime: '09:00' }),
+      delta({
+        id: 'oct20-in',
+        transactionDate: '2026-10-20',
+        transactionTime: '18:00',
+        type: 'income',
+        incomeAmountMinor: 5_000,
+        expenseAmountMinor: 0,
+        outflowAccountId: null,
+        inflowAccountId: 'bank',
+      }),
+    ];
+    // 20 Oct closes back at 90000, the same figure saved for 17 Oct.
+    expect(balanceMinorThroughDate(opening, deltas, 'bank', '2026-10-17')).toBe(
+      90_000,
+    );
+    expect(balanceMinorThroughDate(opening, deltas, 'bank', '2026-10-20')).toBe(
+      90_000,
+    );
+    const ticked = bankCheckTickTransactionIds({
+      openingBalanceMinor: opening,
+      accountId: 'bank',
+      deltas,
+      bankDays: [{ checkDate: '2026-10-17', amountMinor: 90_000 }],
+    });
+    expect([...ticked]).toEqual(['oct10']);
+  });
+
+  it('ticks the latest of several earlier days, not an older one', () => {
+    const deltas = [
+      expenseOn('oct1', '2026-10-01', 5_000),
+      expenseOn('oct10-early', '2026-10-10', 4_000, { transactionTime: '09:00' }),
+      expenseOn('oct10-late', '2026-10-10', 6_000, { transactionTime: '18:00' }),
+    ];
+    // 100000 − 5000 − 4000 − 6000 = 85000 through 17 Oct.
+    const ticked = bankCheckTickTransactionIds({
+      openingBalanceMinor: opening,
+      accountId: 'bank',
+      deltas,
+      bankDays: [{ checkDate: '2026-10-17', amountMinor: 85_000 }],
+    });
+    expect([...ticked]).toEqual(['oct10-late']);
+  });
+
+  it('ticks the latest day on or before a quiet bank day, not a transaction after it', () => {
+    const deltas = [
+      expenseOn('oct1', '2026-10-01', 5_000),
+      expenseOn('oct20', '2026-10-20', 10_000),
+    ];
+    const ticked = bankCheckTickTransactionIds({
+      openingBalanceMinor: opening,
+      accountId: 'bank',
+      deltas,
+      bankDays: [{ checkDate: '2026-10-15', amountMinor: 95_000 }],
+    });
+    expect([...ticked]).toEqual(['oct1']);
+  });
+
+  it('ticks nothing when the bank day is before every transaction', () => {
+    const deltas = [expenseOn('oct10', '2026-10-10', 10_000)];
+    const ticked = bankCheckTickTransactionIds({
+      openingBalanceMinor: opening,
+      accountId: 'bank',
+      deltas,
+      bankDays: [{ checkDate: '2026-10-01', amountMinor: opening }],
+    });
     expect([...ticked]).toEqual([]);
+  });
+
+  it('drops the earlier tick when a transaction on or before the bank day changes the balance', () => {
+    const deltas = [
+      expenseOn('oct10', '2026-10-10', 10_000),
+      expenseOn('oct12', '2026-10-12', 1_000),
+    ];
+    const ticked = bankCheckTickTransactionIds({
+      openingBalanceMinor: opening,
+      accountId: 'bank',
+      deltas,
+      bankDays: [{ checkDate: '2026-10-17', amountMinor: 90_000 }],
+    });
+    expect([...ticked]).toEqual([]);
+  });
+
+  it('moves the tick onto the bank day once that day has its own transaction', () => {
+    const bankDays = [{ checkDate: '2026-10-17', amountMinor: 90_000 }];
+    const before = bankCheckTickTransactionIds({
+      openingBalanceMinor: opening,
+      accountId: 'bank',
+      deltas: [expenseOn('oct10', '2026-10-10', 10_000)],
+      bankDays,
+    });
+    expect([...before]).toEqual(['oct10']);
+
+    const after = bankCheckTickTransactionIds({
+      openingBalanceMinor: opening,
+      accountId: 'bank',
+      deltas: [
+        expenseOn('oct10', '2026-10-10', 10_000),
+        expenseOn('oct17', '2026-10-17', 0),
+      ],
+      bankDays,
+    });
+    expect([...after]).toEqual(['oct17']);
+  });
+
+  it('ticks the earlier row once when two empty days both match it', () => {
+    const deltas = [expenseOn('oct10', '2026-10-10', 10_000)];
+    const ticked = bankCheckTickTransactionIds({
+      openingBalanceMinor: opening,
+      accountId: 'bank',
+      deltas,
+      bankDays: [
+        { checkDate: '2026-10-17', amountMinor: 90_000 },
+        { checkDate: '2026-10-18', amountMinor: 90_000 },
+      ],
+    });
+    expect([...ticked]).toEqual(['oct10']);
+  });
+
+  it('keeps the earlier tick when one empty day matches and another does not', () => {
+    const deltas = [expenseOn('oct10', '2026-10-10', 10_000)];
+    const ticked = bankCheckTickTransactionIds({
+      openingBalanceMinor: opening,
+      accountId: 'bank',
+      deltas,
+      bankDays: [
+        { checkDate: '2026-10-17', amountMinor: 1 },
+        { checkDate: '2026-10-18', amountMinor: 90_000 },
+      ],
+    });
+    expect([...ticked]).toEqual(['oct10']);
+  });
+
+  it('ticks an earlier transfer only on the account whose later day matches', () => {
+    const transfer = delta({
+      id: 'shared-transfer',
+      transactionDate: '2026-10-10',
+      type: 'transfer',
+      transferAmountMinor: 50_000,
+      outflowAccountId: 'bank',
+      inflowAccountId: 'cash',
+      expenseAmountMinor: 0,
+    });
+    const bankTick = bankCheckTickTransactionIds({
+      openingBalanceMinor: 100_000,
+      accountId: 'bank',
+      deltas: [transfer],
+      bankDays: [{ checkDate: '2026-10-17', amountMinor: 50_000 }],
+    });
+    expect([...bankTick]).toEqual(['shared-transfer']);
+
+    const cashTick = bankCheckTickTransactionIds({
+      openingBalanceMinor: 20_000,
+      accountId: 'cash',
+      deltas: [transfer],
+      bankDays: [{ checkDate: '2026-10-17', amountMinor: 50_000 }],
+    });
+    expect([...cashTick]).toEqual([]);
   });
 
   it.each([

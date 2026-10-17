@@ -77,6 +77,8 @@ const gapDay: BankCheckListDay = {
   appBalanceMinor: 4_800_000,
   kind: 'gap',
   statusLabel: 'App is ₹1,800.00 more',
+  dateMarkKind: 'same',
+  dateMarkText: 'Same date',
 };
 
 const matchDay: BankCheckListDay = {
@@ -86,6 +88,8 @@ const matchDay: BankCheckListDay = {
   appBalanceMinor: 5_000_000,
   kind: 'match',
   statusLabel: 'Reconciled',
+  dateMarkKind: 'earlier',
+  dateMarkText: 'App balance is from 10-10-2026 · Sat, the last transaction',
 };
 
 describe('Bank check list', () => {
@@ -105,6 +109,10 @@ describe('Bank check list', () => {
     const body = allText(tree);
     expect(body).toContain('Reconciled');
     expect(body).toContain('App is ₹1,800.00 more');
+    expect(body).toContain('Same date');
+    expect(body).toContain(
+      'App balance is from 10-10-2026 · Sat, the last transaction',
+    );
     expect(body).not.toContain('Reconciled off');
     expect(body).not.toContain('Transactions up to this day');
 
@@ -120,6 +128,8 @@ describe('Bank check list', () => {
     });
     expect(washes).toContain(moneyFlow.income.screenTint);
     expect(washes).toContain(moneyFlow.expense.screenTint);
+    expect(washes).toContain(colors.successA14);
+    expect(washes).toContain(colors.btnWarningBg);
 
     const appNode = tree.root.findAllByType(Text).find((node) => textOf(node) === app.text);
     const flat = Array.isArray(appNode?.props.style)

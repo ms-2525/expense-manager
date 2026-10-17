@@ -1,8 +1,9 @@
 /**
- * Ticket 03 — the Bank check tick is read-time only.
- * A matching saved day ticks the top row of that calendar day on that account;
- * the shared hand flag is never written, and deleting / restaling the day
- * removes only the Bank check reason.
+ * The Bank check tick is read-time only.
+ * A matching saved day ticks the top row of that calendar day, or the top row
+ * of the latest earlier day when the bank day has no transaction. The shared
+ * hand flag is never written, and deleting / restaling the day removes only
+ * the Bank check reason.
  */
 
 import { showsReconciledTick } from '@/domain/bankCheck';
@@ -311,7 +312,7 @@ describe('account ledger Bank check tick', () => {
     expect(lineById(ledger, 'older').bankCheckTick).toBe(false);
   });
 
-  it('ticks nothing when that calendar day has no transaction', async () => {
+  it('ticks the latest earlier row when that calendar day has no transaction', async () => {
     const { db } = createDb({
       accounts: [accountRow('bank', 100_000)],
       txns: [
@@ -325,7 +326,33 @@ describe('account ledger Bank check tick', () => {
     });
 
     const ledger = await ledgerFor(db, 'bank');
-    expect(lineById(ledger, 'older').bankCheckTick).toBe(false);
+    expect(lineById(ledger, 'older').bankCheckTick).toBe(true);
+    expect(lineById(ledger, 'older').isReconciled).toBe(false);
+  });
+
+  it('keeps 10 Oct ticked from a 17 Oct bank day and leaves 20 Oct unticked', async () => {
+    const { db } = createDb({
+      accounts: [accountRow('bank', 100_000)],
+      txns: [
+        txnRow({
+          id: 'oct10',
+          transaction_date: '2026-10-10',
+          expense_amount_minor: 10_000,
+        }),
+        txnRow({
+          id: 'oct20',
+          transaction_date: '2026-10-20',
+          expense_amount_minor: 1_000,
+        }),
+      ],
+      days: [dayRow('day-1', 'bank', '2026-10-17', 90_000)],
+    });
+
+    const ledger = await ledgerFor(db, 'bank');
+    expect(lineById(ledger, 'oct10').bankCheckTick).toBe(true);
+    expect(lineById(ledger, 'oct20').bankCheckTick).toBe(false);
+    expect(lineById(ledger, 'oct10').isReconciled).toBe(false);
+    expect(lineById(ledger, 'oct20').isReconciled).toBe(false);
   });
 
   it.each([89_999, 90_001])(
@@ -651,6 +678,47 @@ describe('Home last-transaction tick', () => {
       // Aug 12 balance is 70,000 but the saved amount matches Aug 10 instead;
       // the newest row (aug12-late) must not borrow that tick.
       days: [dayRow('day-1', 'bank', '2026-08-10', 90_000)],
+    });
+    const money = await listHomeAccountMoneyData(db, userId, [
+      account('bank', 100_000),
+    ]);
+    expect(money.lastTxnReconciledById.get('bank')).toBe(false);
+  });
+
+  it('lights Home when the newest row is the one an empty later bank day ticks', async () => {
+    const { db } = createDb({
+      accounts: [accountRow('bank', 100_000)],
+      txns: [
+        txnRow({
+          id: 'oct10',
+          transaction_date: '2026-10-10',
+          expense_amount_minor: 10_000,
+        }),
+      ],
+      days: [dayRow('day-1', 'bank', '2026-10-17', 90_000)],
+    });
+    const money = await listHomeAccountMoneyData(db, userId, [
+      account('bank', 100_000),
+    ]);
+    expect(money.lastTxnReconciledById.get('bank')).toBe(true);
+  });
+
+  it('leaves Home unticked when a transaction is added after the bank day', async () => {
+    const { db } = createDb({
+      accounts: [accountRow('bank', 100_000)],
+      txns: [
+        txnRow({
+          id: 'oct10',
+          transaction_date: '2026-10-10',
+          expense_amount_minor: 10_000,
+        }),
+        txnRow({
+          id: 'oct20',
+          transaction_date: '2026-10-20',
+          expense_amount_minor: 1_000,
+        }),
+      ],
+      days: [dayRow('day-1', 'bank', '2026-10-17', 90_000)],
     });
     const money = await listHomeAccountMoneyData(db, userId, [
       account('bank', 100_000),

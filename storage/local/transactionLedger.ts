@@ -401,6 +401,8 @@ export async function getAccountBalancesThroughDates(
 ): Promise<{
   account: Account;
   balanceByDate: ReadonlyMap<string, number>;
+  /** Every transaction date already read for those balances. */
+  transactionDates: readonly string[];
 } | null> {
   const loaded = await loadAccountBalanceInputs(db, userId, accountId);
   if (!loaded) return null;
@@ -416,5 +418,9 @@ export async function getAccountBalancesThroughDates(
       ),
     );
   }
-  return { account: loaded.account, balanceByDate };
+  return {
+    account: loaded.account,
+    balanceByDate,
+    transactionDates: loaded.deltas.map((row) => row.transactionDate),
+  };
 }

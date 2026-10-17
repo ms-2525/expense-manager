@@ -469,7 +469,7 @@ Tap a posted row → **view-only** first. Delete lives on the **Edit** footer on
 |---------|---------|
 | Account cards (Home) | `AccountCard` + `GradientSurface` custom; signed `+/−` via `accountBalanceDisplayMinor`; Last txn title = `LastTxnMetricTitle` (purple `RelativeDayHint` + tick); Last txn date = profile format + weekday; period flow is one line `amt (n)` at Last-txn date size. When group-by-type is on, **Accounts:** + type chips share one row (`FilterChipStrip`). |
 | Settings → Accounts | Manage cards: same last-txn title (no tick). Opening / Current signed. |
-| Account ledger header | `AccountBalanceStack`: **Bal on {date}** in `accentPurple` + signed amount in `MoneyPolarityPill`. Same chrome on months hub, month list, Recent, **card statement**. |
+| Account ledger header | `AccountBalanceStack`: **Bal on {date}** in `accentPurple` + signed amount in `MoneyPolarityPill`. Tap **Remaining limit** opens the read-only balance popup (card fields, or balance / remaining / minimum on other accounts). Same chrome on the months hub, a month, and Recent. |
 | Ledger rows | `TransactionLedgerCard` / day sections; expense red / income green / investment orange kind; optional **source icon** (SMS / recurring / excel). Account name pill (global list, search, Analysis, catch-up, Excel preview) uses the same type as SMS inbox (`fontSize.md` / 13). Running balance uses `textStyles.runningBalance` (purple). |
 | Day headers | `LedgerDaySectionHeader` + signed Net (`ledgerDayHeaderNetDisplay`). Type-counts density on Excel import preview + catch-up: **Exp / Inv / Inc / Trf** (zeros omitted). |
 | Bleed + empty | `LedgerDaySectionList` `bleedHorizontal` for txn cards. Empty = `LedgerDaySectionListEmpty` + `EmptyState`. |

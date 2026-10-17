@@ -1,12 +1,15 @@
 /**
  * Which transaction carries the green tick because of a saved bank day.
  *
- * A matching day ticks the **top transaction of that same calendar day** on
- * that account only. The top row is the one the account list already shows
- * first: later time above earlier time; a row with no time sits at the bottom
- * of the day. Nothing is stored on the transaction — the tick is read from the
- * saved day plus the same balance the account screen already shows, so
- * deleting the day (or an edit that stops matching) simply removes the reason.
+ * A matching day ticks one row on that account. When the bank day has a
+ * transaction, it is the top row of that day. When it has none, it is the top
+ * row of the latest earlier day that has a transaction. A transaction after
+ * the bank day does not take the tick. The top row is the one the account list
+ * already shows first: later time above earlier time; a row with no time sits
+ * at the bottom of the day. Nothing is stored on the transaction — the tick is
+ * read from the saved day plus the same balance the account screen already
+ * shows, so deleting the day (or an edit that stops matching) simply removes
+ * the reason.
  */
 
 import {
@@ -38,12 +41,33 @@ export function topTransactionIdByDate(
 }
 
 /**
+ * The row a bank day can tick: that day’s top transaction, or the top
+ * transaction of the latest earlier day when the bank day itself is empty.
+ * A date after the bank day is never chosen. No earlier transaction means
+ * there is nothing to tick.
+ */
+function transactionIdForBankDay(
+  topByDate: ReadonlyMap<string, string>,
+  checkDate: string,
+): string | undefined {
+  const sameDay = topByDate.get(checkDate);
+  if (sameDay) return sameDay;
+
+  let latestDate: string | undefined;
+  for (const date of topByDate.keys()) {
+    if (date < checkDate && (latestDate === undefined || date > latestDate)) {
+      latestDate = date;
+    }
+  }
+  return latestDate === undefined ? undefined : topByDate.get(latestDate);
+}
+
+/**
  * Transaction ids that show the Bank check tick on this account.
  *
- * A day contributes its top transaction only when the app balance through
- * that day equals the saved amount. Days are unioned, so a tick stays while
- * any matching day still points at it and a day with no transaction ticks
- * nothing.
+ * A day contributes its row only when the app balance through that day equals
+ * the saved amount. Days are unioned, so a tick stays while any matching day
+ * still points at the row. A bank day before every transaction ticks nothing.
  */
 export function bankCheckTickTransactionIds(args: {
   openingBalanceMinor: number;
@@ -56,15 +80,15 @@ export function bankCheckTickTransactionIds(args: {
 
   const topByDate = topTransactionIdByDate(args.deltas);
   for (const day of args.bankDays) {
-    const topId = topByDate.get(day.checkDate);
-    if (!topId) continue;
+    const targetId = transactionIdForBankDay(topByDate, day.checkDate);
+    if (!targetId) continue;
     const appBalanceMinor = balanceMinorThroughDate(
       args.openingBalanceMinor,
       args.deltas,
       args.accountId,
       day.checkDate,
     );
-    if (appBalanceMinor === day.amountMinor) ticked.add(topId);
+    if (appBalanceMinor === day.amountMinor) ticked.add(targetId);
   }
   return ticked;
 }

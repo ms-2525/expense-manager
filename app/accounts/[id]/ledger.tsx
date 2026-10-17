@@ -218,6 +218,7 @@ export default function AccountLedgerMonthsHubScreen() {
       onNotesPress={openNotes}
       currencySymbol={currencySymbol}
       amountDisplayFormat={amountDisplayFormat}
+      dateDisplayFormat={data.dateDisplayFormat}
     />
   );
 

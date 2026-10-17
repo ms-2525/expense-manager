@@ -204,9 +204,9 @@ function aggregateAccountMoneyFromRows(
     }
   }
 
-  // Home last-txn tick: the visible rule is hand tick OR Bank check tick.
-  // The newest line is always the top row of its own calendar day, so the
-  // per-day top rule from the account list applies unchanged.
+  // Home last-txn tick: hand tick OR Bank check tick on the newest line.
+  // A bank day with no transaction ticks the latest earlier day’s top row.
+  // Home shows that tick only when that row is this account’s newest transaction.
   if (needs.lastTick && deltasByAccount) {
     for (const account of accounts) {
       const bankDays = bankDaysByAccount.get(account.id);

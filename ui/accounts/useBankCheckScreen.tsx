@@ -9,6 +9,8 @@ import { View } from 'react-native';
 
 import {
   bankCheckAmountDraft,
+  bankCheckBalanceDate,
+  bankCheckDateMark,
   bankCheckEditorDateSeed,
   bankCheckEditorModel,
   compareBankBalance,
@@ -144,6 +146,14 @@ export function useBankCheckScreen(accountId: string | undefined) {
           currencySymbol: nextPresentation.currencySymbol,
           amountDisplayFormat: nextPresentation.amountDisplayFormat,
         });
+        const dateMark = bankCheckDateMark(
+          bankCheckBalanceDate({
+            checkDate: day.checkDate,
+            transactionDates: snapshot.transactionDates,
+            openingAsOfDate: snapshot.account.openingAsOfDate,
+          }),
+          nextPresentation.dateDisplayFormat,
+        );
         return {
           id: day.id,
           checkDate: day.checkDate,
@@ -151,6 +161,8 @@ export function useBankCheckScreen(accountId: string | undefined) {
           appBalanceMinor: balance,
           kind: verdict.kind,
           statusLabel: verdict.label,
+          dateMarkKind: dateMark.kind,
+          dateMarkText: dateMark.text,
         };
       });
       setPresentation(nextPresentation);

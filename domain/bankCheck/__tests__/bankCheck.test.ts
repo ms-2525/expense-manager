@@ -3,8 +3,12 @@ import {
   minorToAmountInput,
 } from '@/domain/money';
 
+import { formatIsoForDisplay } from '@/domain/dates';
+
 import {
   bankCheckAmountDraft,
+  bankCheckBalanceDate,
+  bankCheckDateMark,
   bankCheckEditorDateSeed,
   bankCheckEditorModel,
   bankCheckKnownAppBalance,
@@ -281,5 +285,83 @@ describe('bankCheckAmountDraft', () => {
         amountDisplayFormat: 'indian',
       }),
     ).toBe('');
+  });
+});
+
+describe('bankCheckBalanceDate', () => {
+  const openingAsOfDate = '2026-08-01';
+
+  it('is the same day when a transaction falls on the bank date', () => {
+    expect(
+      bankCheckBalanceDate({
+        checkDate: '2026-10-10',
+        transactionDates: ['2026-10-01', '2026-10-10', '2026-10-20'],
+        openingAsOfDate,
+      }),
+    ).toEqual({ relation: 'same' });
+  });
+
+  it('uses the latest transaction on or before a later bank date', () => {
+    expect(
+      bankCheckBalanceDate({
+        checkDate: '2026-10-17',
+        transactionDates: ['2026-10-01', '2026-10-10', '2026-10-20'],
+        openingAsOfDate,
+      }),
+    ).toEqual({ relation: 'lastTransaction', balanceDate: '2026-10-10' });
+  });
+
+  it('is the same day when the bank date is the opening date and nothing is posted', () => {
+    expect(
+      bankCheckBalanceDate({
+        checkDate: openingAsOfDate,
+        transactionDates: [],
+        openingAsOfDate,
+      }),
+    ).toEqual({ relation: 'same' });
+  });
+
+  it('uses the opening date when nothing is posted on or before the bank date', () => {
+    expect(
+      bankCheckBalanceDate({
+        checkDate: '2026-10-17',
+        transactionDates: ['2026-10-20'],
+        openingAsOfDate,
+      }),
+    ).toEqual({ relation: 'opening', balanceDate: openingAsOfDate });
+  });
+});
+
+describe('bankCheckDateMark', () => {
+  it('names a same-day balance with a short mark', () => {
+    expect(
+      bankCheckDateMark({ relation: 'same' }, 'DD-MM-YYYY'),
+    ).toEqual({ kind: 'same', text: 'Same date' });
+  });
+
+  it('names the last transaction in the gold line', () => {
+    const shown = formatIsoForDisplay('2026-10-10', 'DD-MM-YYYY');
+    expect(
+      bankCheckDateMark(
+        { relation: 'lastTransaction', balanceDate: '2026-10-10' },
+        'DD-MM-YYYY',
+      ),
+    ).toEqual({
+      kind: 'earlier',
+      text: `App balance is from ${shown}, the last transaction`,
+    });
+  });
+
+  it('names the opening balance when no transaction is on or before the bank date', () => {
+    const shown = formatIsoForDisplay('2026-08-01', 'DD-MM-YYYY');
+    expect(
+      bankCheckDateMark(
+        { relation: 'opening', balanceDate: '2026-08-01' },
+        'DD-MM-YYYY',
+      ),
+    ).toEqual({
+      kind: 'earlier',
+      text: `App balance is from ${shown}, the opening balance`,
+    });
   });
 });

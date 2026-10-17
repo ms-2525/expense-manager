@@ -66,6 +66,65 @@ export function bankCheckStartsOnMessage(openingDateShown: string): string {
   return `This account starts on ${openingDateShown}.`;
 }
 
+/**
+ * Which day the app figure on a bank-check card belongs to.
+ * Same day when a transaction falls on the bank date, or when the bank date
+ * is the opening date and nothing has been posted yet. Otherwise the latest
+ * transaction on or before the bank date, or the opening date when there is
+ * none.
+ */
+export type BankCheckBalanceDate =
+  | { relation: 'same' }
+  | { relation: 'lastTransaction'; balanceDate: string }
+  | { relation: 'opening'; balanceDate: string };
+
+export function bankCheckBalanceDate(args: {
+  checkDate: string;
+  transactionDates: readonly string[];
+  openingAsOfDate: string;
+}): BankCheckBalanceDate {
+  let latest: string | undefined;
+  for (const date of args.transactionDates) {
+    if (date <= args.checkDate && (latest === undefined || date > latest)) {
+      latest = date;
+    }
+  }
+  if (latest === args.checkDate) return { relation: 'same' };
+  if (latest !== undefined) {
+    return { relation: 'lastTransaction', balanceDate: latest };
+  }
+  if (args.openingAsOfDate === args.checkDate) return { relation: 'same' };
+  return { relation: 'opening', balanceDate: args.openingAsOfDate };
+}
+
+export type BankCheckDateMark = {
+  /** `same` is a small mark. `earlier` is the gold line under the bank date. */
+  kind: 'same' | 'earlier';
+  text: string;
+};
+
+/** Words for the date mark. The card does not build this sentence. */
+export function bankCheckDateMark(
+  balanceDate: BankCheckBalanceDate,
+  dateDisplayFormat: DateDisplayFormat,
+): BankCheckDateMark {
+  if (balanceDate.relation === 'same') {
+    return { kind: 'same', text: 'Same date' };
+  }
+  const shown = formatIsoForDisplay(
+    balanceDate.balanceDate,
+    dateDisplayFormat,
+  );
+  const source =
+    balanceDate.relation === 'lastTransaction'
+      ? 'the last transaction'
+      : 'the opening balance';
+  return {
+    kind: 'earlier',
+    text: `App balance is from ${shown}, ${source}`,
+  };
+}
+
 export type BankCheckExistingFigure = {
   /** First line, before the signed amount. */
   lead: string;

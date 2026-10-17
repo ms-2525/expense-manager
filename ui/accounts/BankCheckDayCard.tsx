@@ -1,5 +1,7 @@
 /**
- * One saved bank day. The status line is the only sentence on the card.
+ * One saved bank day. The bank date is the heading. A same-day balance gets
+ * a small mark. An earlier balance gets one gold line. The status line stays
+ * the centered result.
  */
 
 import { StyleSheet, Text, View } from 'react-native';
@@ -21,6 +23,8 @@ export function BankCheckDayCard({
   appAmountColor,
   kind,
   statusLabel,
+  dateMarkKind,
+  dateMarkText,
   onPress,
 }: {
   dateLabel: string;
@@ -29,13 +33,15 @@ export function BankCheckDayCard({
   appAmountColor: string;
   kind: 'match' | 'gap';
   statusLabel: string;
+  dateMarkKind: 'same' | 'earlier';
+  dateMarkText: string;
   onPress: () => void;
 }) {
   const wash = kind === 'match' ? moneyFlow.income : moneyFlow.expense;
   return (
     <AppPressable
       accessibilityRole="button"
-      accessibilityLabel={`${dateLabel}. ${statusLabel}`}
+      accessibilityLabel={`${dateLabel}. ${dateMarkText}. ${statusLabel}`}
       onPress={onPress}
       style={({ pressed }) => [pressed && styles.pressed]}
     >
@@ -49,6 +55,15 @@ export function BankCheckDayCard({
         ]}
       >
         <Text style={styles.date}>{dateLabel}</Text>
+        {dateMarkKind === 'same' ? (
+          <View style={styles.sameMark}>
+            <Text style={styles.sameMarkText}>{dateMarkText}</Text>
+          </View>
+        ) : (
+          <View style={styles.notice}>
+            <Text style={styles.noticeText}>{dateMarkText}</Text>
+          </View>
+        )}
         <View style={styles.amountRow}>
           <Text style={styles.amountLabel}>Bank</Text>
           <Text style={styles.bankAmount}>{bankAmountText}</Text>
@@ -79,6 +94,31 @@ const styles = StyleSheet.create({
     fontFamily: fonts.semibold,
     fontSize: fontSize.title,
     color: colors.textPrimary,
+  },
+  sameMark: {
+    alignSelf: 'flex-start',
+    marginTop: space[4],
+    borderRadius: radii.sm,
+    backgroundColor: colors.successA14,
+    paddingVertical: space[3],
+    paddingHorizontal: space[8],
+  },
+  sameMarkText: {
+    fontFamily: fonts.semibold,
+    fontSize: fontSize.sm,
+    color: colors.moneyPositive,
+  },
+  notice: {
+    marginTop: space[8],
+    borderRadius: radii.sm,
+    backgroundColor: colors.btnWarningBg,
+    paddingVertical: space[8],
+    paddingHorizontal: space[10],
+  },
+  noticeText: {
+    fontFamily: fonts.semibold,
+    fontSize: fontSize.md,
+    color: colors.btnWarningLabel,
   },
   amountRow: {
     flexDirection: 'row',

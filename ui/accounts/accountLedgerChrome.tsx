@@ -3,7 +3,7 @@
  */
 
 import { useNavigation, useRouter, type Href } from 'expo-router';
-import { useCallback, useLayoutEffect, type ReactNode } from 'react';
+import { useCallback, useLayoutEffect, useState, type ReactNode } from 'react';
 import {
   Platform,
   StyleSheet,
@@ -11,14 +11,17 @@ import {
   View,
 } from 'react-native';
 
-import { formatYearMonthLabel } from '@/domain/dates';
+import {
+  DEFAULT_DATE_DISPLAY_FORMAT,
+  formatYearMonthLabel,
+  type DateDisplayFormat,
+} from '@/domain/dates';
 import type { AmountDisplayFormat } from '@/domain/money';
 import type { AccountLedger } from '@/storage/local';
 import { LoadingCenter } from '@/ui/components/LoadingSpinner';
+import { AccountBalanceDetailOverlay } from '@/ui/accounts/AccountBalanceDetailOverlay';
+import { accountBalanceDetailRows } from '@/ui/accounts/accountBalanceDetail';
 import { accountBalanceCaption } from '@/ui/accounts/accountBalanceCaption';
-import {
-  resolveAccountRemainingDisplay,
-} from '@/ui/accounts/accountRemainingDisplay';
 import { AccountNotesIconButton } from '@/ui/accounts/AccountNotesIconButton';
 import { accountLedgerHeaderActionFlags } from '@/ui/accounts/accountLedgerHeaderActions';
 import { CashbackRatesHeaderMark } from '@/ui/analysis/cashbackPageIcons';
@@ -26,6 +29,7 @@ import {
   HeaderIconButton,
   stackHeaderActionsStyle,
 } from '@/ui/components/AppHeader';
+import { AppPressable } from '@/ui/components/AppPressable';
 import {
   EmojiIcon,
   resolveAccountEmoji,
@@ -84,6 +88,7 @@ export function AccountBalanceStack({
   onNotesPress,
   currencySymbol,
   amountDisplayFormat,
+  dateDisplayFormat = DEFAULT_DATE_DISPLAY_FORMAT,
 }: {
   ledger: AccountLedger;
   headerBalance: BalanceParts | null;
@@ -95,7 +100,10 @@ export function AccountBalanceStack({
   /** Credit-card "Remaining limit" line needs the same money formatting. */
   currencySymbol?: string;
   amountDisplayFormat?: AmountDisplayFormat;
+  /** Statement and due sentences in the balance popup follow Settings. */
+  dateDisplayFormat?: DateDisplayFormat;
 }) {
+  const [detailOpen, setDetailOpen] = useState(false);
   const accountEmoji = resolveAccountEmoji(
     ledger.account.icon,
     ledger.account.type,
@@ -135,27 +143,40 @@ export function AccountBalanceStack({
     </View>
   ) : null;
 
-  const accountRemaining =
+  const detailRows =
     currencySymbol == null
       ? null
-      : resolveAccountRemainingDisplay({
+      : accountBalanceDetailRows({
           isCreditCard: ledger.account.isCreditCard,
           creditLimitMinor: ledger.account.creditLimitMinor,
           minimumBalanceMinor: ledger.account.minimumBalanceMinor,
+          billingCycleDay: ledger.account.billingCycleDay,
+          paymentDueDay: ledger.account.paymentDueDay,
           headerBalanceMinor: headerBalance?.minor,
           currencySymbol,
           amountDisplayFormat,
+          dateDisplayFormat,
         });
+  const remainingRow =
+    detailRows?.find((row) => row.key === 'remaining') ?? null;
+  if (detailRows == null && detailOpen) {
+    setDetailOpen(false);
+  }
 
-  const remainingLine = accountRemaining ? (
-    <View
+  const remainingLabel = remainingRow
+    ? remainingRow.shortfallText
+      ? `Remaining limit ${remainingRow.value} (${remainingRow.shortfallText} short)`
+      : `Remaining limit ${remainingRow.value}`
+    : undefined;
+
+  const remainingLine = remainingRow ? (
+    <AppPressable
+      accessibilityRole="button"
+      accessibilityLabel={remainingLabel}
+      accessibilityHint="Shows balance details"
+      testID="account-remaining-limit"
+      onPress={() => setDetailOpen(true)}
       style={styles.creditAvailableRow}
-      accessibilityRole="text"
-      accessibilityLabel={
-        accountRemaining.shortfallText
-          ? `Remaining limit ${accountRemaining.text} (${accountRemaining.shortfallText} short)`
-          : `Remaining limit ${accountRemaining.text}`
-      }
     >
       <Text style={styles.creditAvailableLabel} numberOfLines={1}>
         Remaining limit
@@ -165,7 +186,7 @@ export function AccountBalanceStack({
           styles.creditAvailableAmount,
           {
             color: moneyColor(
-              moneyColorRoleForMinor(accountRemaining.minor),
+              moneyColorRoleForMinor(remainingRow.colorMinor ?? 0),
             ),
           },
         ]}
@@ -173,14 +194,14 @@ export function AccountBalanceStack({
         adjustsFontSizeToFit
         minimumFontScale={0.7}
       >
-        {accountRemaining.text}
-        {accountRemaining.shortfallText ? (
+        {remainingRow.value}
+        {remainingRow.shortfallText ? (
           <Text style={styles.creditAvailableShortfall}>
-            {` (${accountRemaining.shortfallText} short)`}
+            {` (${remainingRow.shortfallText} short)`}
           </Text>
         ) : null}
       </Text>
-    </View>
+    </AppPressable>
   ) : null;
 
   return (
@@ -206,6 +227,14 @@ export function AccountBalanceStack({
       </View>
       {balanceLine}
       {remainingLine}
+      {detailRows ? (
+        <AccountBalanceDetailOverlay
+          visible={detailOpen}
+          accountName={ledger.account.name}
+          rows={detailRows}
+          onDismiss={() => setDetailOpen(false)}
+        />
+      ) : null}
     </View>
   );
 }

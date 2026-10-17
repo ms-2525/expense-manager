@@ -23,6 +23,9 @@ export type BankCheckListDay = {
   appBalanceMinor: number;
   kind: 'match' | 'gap';
   statusLabel: string;
+  /** `same` is the small mark. `earlier` is the gold line. */
+  dateMarkKind: 'same' | 'earlier';
+  dateMarkText: string;
 };
 
 export function BankCheckList({
@@ -134,6 +137,8 @@ export function BankCheckList({
                 }
                 kind={item.kind}
                 statusLabel={item.statusLabel}
+                dateMarkKind={item.dateMarkKind}
+                dateMarkText={item.dateMarkText}
                 onPress={() => onOpenDay(item)}
               />
             );

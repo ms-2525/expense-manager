@@ -220,6 +220,7 @@ export function AccountLedgerTxnListScreen({
         onNotesPress={onNotesPress}
         currencySymbol={currencySymbol}
         amountDisplayFormat={amountDisplayFormat}
+        dateDisplayFormat={dateDisplayFormat}
       />
     </AccountNameChip>
   ) : null;

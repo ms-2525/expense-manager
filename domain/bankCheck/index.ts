@@ -1,5 +1,9 @@
 export {
   bankCheckAmountDraft,
+  bankCheckBalanceDate,
+  bankCheckDateMark,
+  type BankCheckBalanceDate,
+  type BankCheckDateMark,
   bankCheckEditorDateSeed,
   bankCheckKnownAppBalance,
   bankCheckEditorModel,

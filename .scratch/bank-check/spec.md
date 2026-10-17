@@ -18,6 +18,9 @@ The button opens a **Bank check** list for that account only.
 
 ## The day card
 
+- The bank date is the heading.
+- **Same date:** a small mark under that date when the app balance is from the bank date.
+- **Earlier balance:** one gold line, “App balance is from {date}, the last transaction.” When nothing is posted on or before the bank date, the line names the opening-balance date instead.
 - **Match:** green-tinted card. The word **Reconciled** is centered. No transaction name on that line.
 - **Mismatch:** red-tinted card. The gap is centered, in everyday words (the app is a stated amount more, or a stated amount less). The app figure is shown in red. Do not write “Reconciled off”.
 - No “Transactions up to this day” link.
@@ -38,8 +41,8 @@ The button opens a **Bank check** list for that account only.
 When a saved day **matches**, the green reconciled tick turns on for **one** transaction:
 
 - It is on **this account only**.
-- It is the transaction at the **top of that same calendar day’s section** in the account transaction list (latest time that day sits above earlier times; a transaction with no time sits at the bottom of that day, same as today).
-- If that calendar day has no transaction, the card still says **Reconciled** and **no** transaction is ticked.
+- If that calendar day has a transaction, it is the transaction at the **top of that day’s section** in the account transaction list (latest time that day sits above earlier times; a transaction with no time sits at the bottom of that day, same as today).
+- If that calendar day has no transaction, it is the top transaction of the **latest earlier day** that has one. The card still says **Reconciled**. A transaction dated after the bank day does not take this tick; it needs a hand tick or its own matching bank day. A bank day before every transaction ticks nothing.
 
 A transfer is one transaction shared by two accounts. The automatic tick shows only on the account whose bank day matched. The other account’s lists do not gain that tick.
 
@@ -48,7 +51,7 @@ A transfer is one transaction shared by two accounts. The automatic tick shows o
 These are two reasons a row can show the green tick. The row shows the tick when **either** reason applies.
 
 1. **Hand tick** — the owner turned Reconciled on themselves. This is today’s flag. Bank check never writes it.
-2. **Bank check tick** — this account has a matching saved day whose top transaction is this row.
+2. **Bank check tick** — this account has a matching saved day that points at this row (that day’s top transaction, or the latest earlier day’s top transaction when the bank day is empty).
 
 Deleting a bank amount, or editing it so the day no longer matches, removes only reason 2 for the transaction that day pointed at. Reason 1 stays. If the tick was visible only because of Bank check, it disappears. If the owner had already ticked it by hand, it stays on.
 

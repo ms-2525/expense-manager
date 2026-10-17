@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>WM$G maintainability fix plan</title>
+<style>
+  :root {
+    --bg: #000814;
+    --bg-2: #041028;
+    --surface: #0a1f3d;
+    --surface-2: #081b36;
+    --surface-3: #0f2a52;
+    --ink: #f0f4fa;
+    --soft: #c5d0e0;
+    --muted: #7f8ba4;
+    --faint: #6d82a0;
+    --line: rgba(255, 255, 255, 0.08);
+    --primary: #1d4ed8;
+    --ink-blue: #6bb6ff;
+    --green: #3dde7a;
+    --red: #ff7a8a;
+    --orange: #f68002;
+    --purple: #c084fc;
+    --shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
+    --radius: 18px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background:
+      radial-gradient(1200px 500px at 10% -10%, rgba(29, 78, 216, 0.28), transparent 55%),
+      radial-gradient(900px 400px at 100% 0%, rgba(192, 132, 252, 0.12), transparent 50%),
+      var(--bg);
+    color: var(--ink);
+    font-family: Manrope, "Segoe UI", sans-serif;
+    line-height: 1.55;
+    font-size: 16.5px;
+  }
+  a { color: var(--ink-blue); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code, .path {
+    font-family: "Cascadia Code", "Segoe UI Mono", Consolas, monospace;
+    font-size: 0.86em;
+    color: var(--ink-blue);
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 28px 22px 80px; }
+  header.top {
+    position: sticky; top: 0; z-index: 5;
+    backdrop-filter: blur(16px);
+    background: rgba(0, 8, 20, 0.82);
+    border-bottom: 1px solid var(--line);
+  }
+  header.top .bar {
+    max-width: 1080px; margin: 0 auto; padding: 14px 22px;
+    display: flex; gap: 16px; align-items: center; justify-content: space-between;
+  }
+  .brand { font-weight: 700; letter-spacing: 0.01em; }
+  .brand span { color: var(--ink-blue); font-weight: 600; }
+  nav.jump { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+  nav.jump a { color: var(--soft); }
+  .hero { padding: 28px 0 8px; }
+  .eyebrow {
+    color: var(--ink-blue); font-size: 12px; letter-spacing: 0.14em;
+    text-transform: uppercase; font-weight: 700; margin: 0 0 8px;
+  }
+  h1 { font-size: 40px; line-height: 1.15; margin: 0 0 12px; font-weight: 750; }
+  h2 { font-size: 26px; margin: 36px 0 12px; }
+  h3 { font-size: 18px; margin: 0 0 8px; }
+  .lede { color: var(--soft); font-size: 18px; max-width: 720px; margin: 0 0 18px; }
+  .meta { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0 8px; }
+  .pill {
+    border: 1px solid var(--line); background: var(--surface-2);
+    color: var(--soft); border-radius: 999px; padding: 4px 10px; font-size: 12px;
+  }
+  .pill strong { color: var(--ink); font-weight: 650; }
+  .grid { display: grid; gap: 14px; }
+  .grid.two { grid-template-columns: 1fr 1fr; }
+  .grid.three { grid-template-columns: repeat(3, 1fr); }
+  .card {
+    background: linear-gradient(180deg, rgba(15, 42, 82, 0.55), rgba(10, 31, 61, 0.92));
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+    box-shadow: var(--shadow);
+  }
+  .card p:last-child, .card ul:last-child { margin-bottom: 0; }
+  .card h3 { display: flex; align-items: center; gap: 8px; }
+  .k { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; margin: 0 0 4px; }
+  .stat { font-size: 28px; font-weight: 750; margin: 0; }
+  .ok { color: var(--green); }
+  .warn { color: var(--orange); }
+  .bad { color: var(--red); }
+  .note { color: var(--purple); }
+  ul { margin: 8px 0 12px; padding-left: 18px; }
+  li { margin: 4px 0; }
+  .phase {
+    margin: 18px 0;
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    background: rgba(8, 27, 54, 0.72);
+    overflow: hidden;
+  }
+  .phase head, .phase .head {
+    display: flex; justify-content: space-between; gap: 12px; align-items: flex-start;
+    padding: 16px 18px 12px;
+    border-bottom: 1px solid var(--line);
+    background: rgba(15, 42, 82, 0.35);
+  }
+  .phase .body { padding: 14px 18px 18px; }
+  .badge {
+    flex: none; border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 700;
+    letter-spacing: 0.04em; text-transform: uppercase;
+  }
+  .b-low { background: rgba(61, 222, 122, 0.15); color: var(--green); }
+  .b-med { background: rgba(246, 128, 2, 0.16); color: var(--orange); }
+  .b-hold { background: rgba(255, 122, 138, 0.14); color: var(--red); }
+  .b-test { background: rgba(107, 182, 255, 0.14); color: var(--ink-blue); }
+  table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+  th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 650; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; }
+  .call {
+    border-left: 3px solid var(--ink-blue);
+    background: rgba(29, 78, 216, 0.15);
+    padding: 12px 14px; border-radius: 12px; margin: 12px 0;
+  }
+  .stop {
+    border-left: 3px solid var(--red);
+    background: rgba(255, 122, 138, 0.08);
+    padding: 12px 14px; border-radius: 12px; margin: 12px 0;
+  }
+  .check { list-style: none; padding-left: 0; }
+  .check li { padding-left: 26px; position: relative; }
+  .check li::before { content: "☐"; position: absolute; left: 0; color: var(--ink-blue); }
+  footer { color: var(--faint); font-size: 13px; margin-top: 28px; }
+  @media (max-width: 800px) {
+    .grid.two, .grid.three { grid-template-columns: 1fr; }
+    h1 { font-size: 32px; }
+    header.top .bar { flex-direction: column; align-items: flex-start; }
+  }
+  @media print {
+    header.top { position: static; background: white; color: black; }
+    body { background: white; color: black; }
+    .card, .phase { box-shadow: none; break-inside: avoid; }
+    a { color: black; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="bar">
+    <div class="brand">WM$G <span>fix plan</span></div>
+    <nav class="jump">
+      <a href="#rules">Rules</a>
+      <a href="#order">Order</a>
+      <a href="#phases">Phases</a>
+      <a href="#later">Leave alone</a>
+      <a href="#phone">Phone checks</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap">
+  <section class="hero">
+    <p class="eyebrow">Where'd my money go · 17 Oct 2026</p>
+    <h1>Fix the copies.<br>Leave the app behaving as it does.</h1>
+    <p class="lede">This plan comes from the maintainability pass. It is a work order, not a rewrite. Each phase changes one thing, proves it with tests, and stops. Balances, SMS parsing, cards, and budgets stay on their current rules.</p>
+    <div class="meta">
+      <span class="pill">Status <strong>plan only</strong></span>
+      <span class="pill">Code changed <strong>no</strong></span>
+      <span class="pill">Phases <strong>8, then stop</strong></span>
+      <span class="pill">Baseline <strong>npm test + typecheck</strong></span>
+    </div>
+  </section>
+
+  <div class="grid three">
+    <article class="card">
+      <p class="k">What is already true</p>
+      <p class="stat ok">Layers hold</p>
+      <p>Money math, dates, and SMS parsing already have homes. Screens do not use system alerts. Colours come from the theme. This plan does not rebuild those.</p>
+    </article>
+    <article class="card">
+      <p class="k">What this plan fixes</p>
+      <p class="stat warn">8 phases</p>
+      <p>Tested helpers the form ignores, two reload glitches, a repeated ₹1 rule, an Excel column check, paint updates, and three copied lists. Each one is a small edit.</p>
+    </article>
+    <article class="card">
+      <p class="k">What this plan refuses</p>
+      <p class="stat bad">No big splits</p>
+      <p>The 1,000-line files stay intact until a later, separate job. Renaming money fields, turning SMS mappings on, and “cleaning up” features are out.</p>
+    </article>
+  </div>
+
+  <h2 id="rules">Rules for every phase</h2>
+  <div class="grid two">
+    <article class="card">
+      <h3>Surgical</h3>
+      <ul>
+        <li>One phase per change. Finish it, including tests, before the next.</li>
+        <li>Touch only the files named in that phase.</li>
+        <li>Move a rule onto the helper that already exists. Do not write a third copy.</li>
+        <li>If a phase needs a new idea halfway through, stop and write it down. Do not expand the phase.</li>
+      </ul>
+    </article>
+    <article class="card">
+      <h3>Behaviour stays</h3>
+      <ul>
+        <li>The phone should look and calculate the same after every phase except phase 2, which only changes what a <em>failed reload</em> shows.</li>
+        <li>Add a test that locks today’s result before moving code.</li>
+        <li>Run <code>npm test</code> and <code>npm run typecheck</code> at the end of the phase. Both must pass.</li>
+        <li>Undo is reverting that phase. Do not stack phases in one save.</li>
+      </ul>
+    </article>
+  </div>
+  <div class="stop">
+    <strong>Stop the whole plan</strong> if a phase makes an existing test fail and the fix is “change the test so it matches the new code.” That means behaviour moved. Restore the phase and report which screen changed.
+  </div>
+
+  <h2 id="order">Order, and why</h2>
+  <table>
+    <thead>
+      <tr><th>Phase</th><th>Risk</th><th>What you will notice</th><th>Gate</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>0. Baseline</td>
+        <td>None</td>
+        <td>Nothing</td>
+        <td>Full test suite and typecheck recorded</td>
+      </tr>
+      <tr>
+        <td>1. Form filters</td>
+        <td>Low</td>
+        <td>Nothing, if the helpers match the form</td>
+        <td>Hook output equals the tested helpers</td>
+      </tr>
+      <tr>
+        <td>2. Failed reload</td>
+        <td>Low</td>
+        <td>Only when a reload fails: the list stays, with an error</td>
+        <td>Paint tests for both screens</td>
+      </tr>
+      <tr>
+        <td>3. Card ₹1 colour</td>
+        <td>Low</td>
+        <td>Nothing at today’s cutoff</td>
+        <td>99 paise settled, 100 paise pending</td>
+      </tr>
+      <tr>
+        <td>4. Excel columns</td>
+        <td>Low</td>
+        <td>Nothing. This phase only adds a test</td>
+        <td>Test passes, or stop and report the mismatch</td>
+      </tr>
+      <tr>
+        <td>5. Paint updates</td>
+        <td>Medium</td>
+        <td>Date format and currency still update Home</td>
+        <td>Epoch moves; old snapshot cannot return</td>
+      </tr>
+      <tr>
+        <td>6. Catch-up dates</td>
+        <td>Medium</td>
+        <td>Accept still posts one row and leaves the rest</td>
+        <td>Same dates from all three call sites</td>
+      </tr>
+      <tr>
+        <td>7. Search day net</td>
+        <td>Medium</td>
+        <td>Account search and all-accounts search stay different for transfers</td>
+        <td>A test that the two results are allowed to differ</td>
+      </tr>
+      <tr>
+        <td>8. Small copies</td>
+        <td>Medium</td>
+        <td>Nothing. One copy deleted per sub-step</td>
+        <td>Existing domain tests stay green</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2 id="phases">Phases</h2>
+
+  <article class="phase" id="p0">
+    <div class="head">
+      <div>
+        <p class="k">Phase 0</p>
+        <h3>Record a green baseline</h3>
+      </div>
+      <span class="badge b-test">No product edit</span>
+    </div>
+    <div class="body">
+      <p>Run the suite before any edit so a later failure is attributable to one phase.</p>
+      <ul class="check">
+        <li><code>npm test</code></li>
+        <li><code>npm run typecheck</code></li>
+      </ul>
+      <p>Write the pass/fail and the date at the top of the working notes. If either command is already red, fix nothing in this plan until that red is understood. A red baseline makes every later test meaningless.</p>
+      <div class="call">Allowed files: none. Forbidden: every source file, the ledger, and new dependencies.</div>
+    </div>
+  </article>
+
+  <article class="phase" id="p1">
+    <div class="head">
+      <div>
+        <p class="k">Phase 1 · Low risk</p>
+        <h3>Point the transaction form at the filters the tests already trust</h3>
+      </div>
+      <span class="badge b-low">Wire, don’t rewrite</span>
+    </div>
+    <div class="body">
+      <p><code>ui/components/transactionFormDerived.ts</code> already has <code>filterCategoryOptionsByType</code>, <code>filterSubcategoryOptions</code>, and <code>filterTransferToOptions</code>. The live hook <code>useTransactionFormOptions.ts</code> filters categories, subcategories, and the transfer account again by hand. The tests exercise the helpers, so a fix in the helpers never reaches the form.</p>
+      <p><strong>Change.</strong> The hook calls those three functions. Delete the inline filters in the hook. Keep badge text (“Inv”) and account grouping where they already live.</p>
+      <p><strong>Allowed files.</strong> <code>useTransactionFormOptions.ts</code> and its test, plus <code>transactionFormDerived.ts</code> only if a helper is missing an argument the hook needs. Add the argument to the helper. Do not fork a fourth filter.</p>
+      <p><strong>Tests, before you delete the inline code.</strong></p>
+      <ul>
+        <li>Expense shows only expense categories. Income shows only income categories. Transfer shows no category list.</li>
+        <li>Subcategories are only the children of the selected category. Clearing the category clears them.</li>
+        <li>Transfer “to” hides the “from” account.</li>
+        <li>The hook’s option ids equal the helper’s option ids for the same inputs.</li>
+      </ul>
+      <p><strong>Phone, after tests pass.</strong> New expense: category list is expense only. Pick a category, subcategory list matches it. New transfer: you cannot pick the same account twice. Edit an old expense: category and subcategory are unchanged.</p>
+      <div class="stop">If the helper and the hook disagree on even one id, stop. The helper is not a drop-in. Report the row. Do not “fix” the helper to match a guess.</div>
+    </div>
+  </article>
+
+  <article class="phase" id="p2">
+    <div class="head">
+      <div>
+        <p class="k">Phase 2 · Low risk · the only visible change</p>
+        <h3>A failed reload keeps the list and shows the error</h3>
+      </div>
+      <span class="badge b-low">Use listRefreshPaint</span>
+    </div>
+    <div class="body">
+      <p>The rest of the app already does this: a full-screen error only when there is nothing on screen. Otherwise the last list stays, with the error inline.</p>
+      <p><strong>Apply cashback</strong> (<code>ui/analysis/CashbackRatesApplyScreen.tsx</code>) currently replaces the result list with a full-screen error after a failed refresh, even when rows are still in memory.</p>
+      <p><strong>Card statement</strong> (<code>ui/cards/cardStatementLandingPaint.ts</code> and <code>CardStatementCategoryScreen.tsx</code>) currently keeps the statement and hides the error, so a failed refresh looks successful.</p>
+      <p><strong>Change.</strong> Both call the existing <code>listRefreshPaint</code> decision. Do not invent a second error card.</p>
+      <p><strong>Tests.</strong></p>
+      <ul>
+        <li>Apply cashback: rows present and error set → list remains, error is inline.</li>
+        <li>Apply cashback: no rows and error set → full-screen Try again.</li>
+        <li>Statement: ledger present and error set → statement remains, error is inline.</li>
+        <li>Statement: no ledger and error set → full-screen error.</li>
+        <li>First load with no error still shows the spinner, then the list.</li>
+      </ul>
+      <p><strong>Phone.</strong> Open Apply cashback and a card statement on a good load. They look the same as today. The new behaviour appears only when a reload fails.</p>
+    </div>
+  </article>
+
+  <article class="phase" id="p3">
+    <div class="head">
+      <div>
+        <p class="k">Phase 3 · Low risk</p>
+        <h3>Card tiles use the existing ₹1 settled rule</h3>
+      </div>
+      <span class="badge b-low">Same colour today</span>
+    </div>
+    <div class="body">
+      <p><code>CardsHubCard.tsx</code> and <code>CardsCycleCard.tsx</code> treat pending as unpaid when it is at least <code>100</code> paise. Domain already has <code>isSettledForStatus</code> and <code>ONE_RUPEE_MINOR</code> (100). The hub warning already calls <code>isSettledForStatus</code>.</p>
+      <p><strong>Change.</strong> Both tiles call <code>isSettledForStatus</code>. Delete the literal <code>100</code>.</p>
+      <p><strong>Tests.</strong> Pending 99 paise is settled (not the warning colour). Pending 100 paise is unpaid. Pending 0 is settled. These cases must match <code>statusPresentation</code> tests, not a new cutoff.</p>
+      <p><strong>Phone.</strong> A card you know is fully paid stays green. A card with ₹1 or more pending stays in the warning colour. A card with a few paise under ₹1 stays settled, which is already the product rule.</p>
+    </div>
+  </article>
+
+  <article class="phase" id="p4">
+    <div class="head">
+      <div>
+        <p class="k">Phase 4 · Test only</p>
+        <h3>Lock the Excel transaction insert to the real table</h3>
+      </div>
+      <span class="badge b-test">Do not change the insert</span>
+    </div>
+    <div class="body">
+      <p><code>importExport/excel/commitImport.ts</code> inserts a transaction itself so the row can be marked <code>excel_import</code>. <code>createTransaction</code> is a different insert. They match today, including the reward-point column. Masters import already calls the normal storage create. Leave that difference in place.</p>
+      <p><strong>Change.</strong> Add one test that the Excel <code>INSERT</code> column list equals the <code>transactions</code> columns in <code>schema.ts</code>, with the known constants (<code>is_reconciled = 0</code>, <code>status = 'excel_import'</code>, empty SMS and recurring links). Follow the style of <code>importExport/fullBackup/__tests__/tableColumns.coverage.test.ts</code>.</p>
+      <div class="stop">If the test fails, stop this phase. Do not edit the insert in the same change. Report which column is missing. A later, separate phase can add that column, with an import round-trip test.</div>
+      <p><strong>Forbidden.</strong> Calling <code>createTransaction</code> from inside the Excel write. That can deadlock the database queue and would change the status away from <code>excel_import</code>.</p>
+    </div>
+  </article>
+
+  <article class="phase" id="p5">
+    <div class="head">
+      <div>
+        <p class="k">Phase 5 · Medium · do this only after phase 0 is green</p>
+        <h3>One paint-invalidation door for investment flags and display prefs</h3>
+      </div>
+      <span class="badge b-med">Cache only</span>
+    </div>
+    <div class="body">
+      <p>Home, ledger, cards, and recent lists keep fast snapshots. Storage is supposed to drop those snapshots after a write. Two writes step around that door.</p>
+      <ul>
+        <li>Turning a category’s investment flag on or off clears caches from <code>storage/local/categories.ts</code> itself.</li>
+        <li>Saving date format, amount format, currency, financial-year month, Home grouping, or the card-reminder time updates <code>user_profile</code> and does not move the paint epoch. The Home snapshot stores those preferences, so an in-flight refresh can write the old snapshot back.</li>
+      </ul>
+      <p><strong>Change.</strong> Add one function on <code>paintInvalidation.ts</code> for the investment flag, and one for profile display prefs. Category create, update, and delete call only that function. Profile updates call only the profile function. Both bump the epoch and drop the existing four snapshots. Do not add a new cache.</p>
+      <p><strong>Allowed files.</strong> <code>paintInvalidation.ts</code>, <code>categories.ts</code>, <code>profile.ts</code>, and their tests.</p>
+      <p><strong>Tests.</strong></p>
+      <ul>
+        <li>Investment flag on, off, and delete each bump the epoch and clear Home, ledger, cards, and global recent.</li>
+        <li>Each profile display save does the same.</li>
+        <li>Reading the profile does not clear anything.</li>
+        <li>A snapshot write that started before the bump cannot land after it. Use the existing paint-epoch test style.</li>
+      </ul>
+      <p><strong>Phone.</strong> Change date format in Settings, go Home: dates use the new format and balances are unchanged. Mark a category as investment, go Home and Analysis: that spend sits in Investment, and other totals are unchanged. Open an account ledger: the balance matches the account screen.</p>
+      <div class="stop">Do not clear paints from a screen. Do not recompute a balance in the screen to “refresh” it.</div>
+    </div>
+  </article>
+
+  <article class="phase" id="p6">
+    <div class="head">
+      <div>
+        <p class="k">Phase 6 · Medium · money-adjacent</p>
+        <h3>One list of catch-up dates still waiting</h3>
+      </div>
+      <span class="badge b-med">Same Accept result</span>
+    </div>
+    <div class="body">
+      <p><code>acceptRecurringCandidate</code> already advances the schedule from the list of dates it is given, using <code>nextDueAfterResolve</code>. The screen must keep passing that list. The bug risk is that the list is built three times: catch-up Accept, catch-up Accept all, and save from New transaction (<code>app/recurring-catch-up.tsx</code>, <code>app/transactions/new.tsx</code>).</p>
+      <p><strong>Change.</strong> Add one pure function in <code>domain/recurring</code>, for example “dates still open for this template,” and call it from those sites. Do not change the storage function’s arguments. Do not change <code>nextDueAfterResolve</code> or <code>nextDueAfterTemplateSave</code>.</p>
+      <p><strong>Tests, written against today’s results first.</strong></p>
+      <ul>
+        <li>Two open dates: accept the earlier one, the later one remains, <code>next_due</code> is the later one.</li>
+        <li>Accept all: one row per open date, no extras.</li>
+        <li>Accept the same date twice: one transaction.</li>
+        <li>Save from an SMS or New screen that is linked to a catch-up row: same remaining dates as the catch-up screen would have passed.</li>
+        <li>Skip dates stay skipped.</li>
+      </ul>
+      <p><strong>Phone.</strong> Pick a template with two due dates. Accept one. The other is still in the list. The template’s next date is the remaining one. Accept all on a different template creates one row per date and the catch-up list for that template is empty.</p>
+      <div class="stop">If any existing recurring test changes its expected date, revert. That is a behaviour change.</div>
+    </div>
+  </article>
+
+  <article class="phase" id="p7">
+    <div class="head">
+      <div>
+        <p class="k">Phase 7 · Medium</p>
+        <h3>Name the two Search day-net rules, and keep both</h3>
+      </div>
+      <span class="badge b-med">Do not unify</span>
+    </div>
+    <div class="body">
+      <p>Search inside one account keeps that account’s signed amount. Search across all accounts uses <code>globalListDayDeltaMinor</code>. A transfer can be non-zero on the account and zero in the all-accounts total. That is the product.</p>
+      <p><strong>Change.</strong> One function in <code>domain/money</code> that takes the scope and returns the figure Search already shows. <code>app/transactions/search.tsx</code> and the Transactions tab call it. Delete the local sign branching in the routes.</p>
+      <p><strong>Tests.</strong> A transfer of ₹50 out of account A and into account B:</p>
+      <ul>
+        <li>Account A scope: signed outflow.</li>
+        <li>All-accounts scope: wallet-neutral day net, same as the Transactions tab today.</li>
+        <li>The test must fail if someone later uses one rule for both.</li>
+      </ul>
+      <p><strong>Phone.</strong> Search a transfer from an account ledger and from the Transactions tab. The account row still shows the signed amount. The all-accounts day net still cancels the pair.</p>
+      <div class="call">Do not rename <code>transferMinor</code> in this phase. Home stores transfer <em>volume</em> back into that field after taking the absolute net. Analysis sets it to 0 for all accounts. A rename touches Home, Analysis, and the ledger cards together. That is a later project, with a characterisation test for both meanings, and it is not part of these 8 phases.</div>
+    </div>
+  </article>
+
+  <article class="phase" id="p8">
+    <div class="head">
+      <div>
+        <p class="k">Phase 8 · One sub-step at a time</p>
+        <h3>Delete a copy only after its caller uses the original</h3>
+      </div>
+      <span class="badge b-med">No drive-by</span>
+    </div>
+    <div class="body">
+      <p>Do these as separate saves. Each sub-step: switch the caller, delete the copy, run the tests named, stop.</p>
+      <table>
+        <thead>
+          <tr><th>Sub-step</th><th>Keep</th><th>Remove the copy in</th><th>Tests that must stay green</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>8a Statement close</td>
+            <td><code>statementCloseContainingDate</code> in <code>domain/dates/statementWindows.ts</code>. Export it if it is private.</td>
+            <td><code>features/cashbackCap/domain/periodWindow.ts</code> close walker. Single-cycle caps already call domain.</td>
+            <td>Cashback cap period tests. April quarter remains 1 Jul–30 Sep via <code>fyChunkRange</code>. Do not add a calendar-quarter helper.</td>
+          </tr>
+          <tr>
+            <td>8b Day clamp</td>
+            <td><code>clampDayOfMonth</code> in <code>domain/dates/paymentGrace.ts</code></td>
+            <td><code>clampMonthDay</code> in <code>domain/recurring/patterns.ts</code></td>
+            <td>31 January rolls to the last day of February for a monthly template and for a card close day. 29 February in a leap year stays.</td>
+          </tr>
+          <tr>
+            <td>8c Tag query</td>
+            <td><code>loadTagIdsForMany</code> in <code>transactionCrud.ts</code></td>
+            <td>The private copy in <code>storage/local/analysis.ts</code></td>
+            <td>Analysis tag order matches ledger tag order for the same transaction.</td>
+          </tr>
+          <tr>
+            <td>8d Card sort</td>
+            <td><code>TX_ORDER</code></td>
+            <td>The repeated <code>ORDER BY</code> in <code>creditCardStatus.ts</code></td>
+            <td>Same-day card charges stay in ledger order. Statement totals unchanged.</td>
+          </tr>
+          <tr>
+            <td>8e Primary amount</td>
+            <td><code>transactionPrimaryAmountMinor</code></td>
+            <td>The income/expense/transfer branch in <code>transactionFormSeed.ts</code> and the primary-account branch in <code>TransactionDetailView.tsx</code></td>
+            <td>Edit opens the same amount. Detail shows the same account as before for income, expense, and transfer.</td>
+          </tr>
+          <tr>
+            <td>8f Card opening on the form</td>
+            <td>The pair next to <code>buildAccountInput</code>: storage negative outstanding, form positive outstanding</td>
+            <td>The sign flip written only inside <code>AccountForm.tsx</code></td>
+            <td>Open a card, the outstanding field matches today. Save without edits, the stored opening is unchanged.</td>
+          </tr>
+        </tbody>
+      </table>
+      <p>Skip a sub-step if its “before” test does not already describe today’s result. Write that test first, in its own change, with no production edit.</p>
+    </div>
+  </article>
+
+  <h2 id="later">Leave these alone in this plan</h2>
+  <div class="grid two">
+    <article class="card">
+      <h3 class="bad">Do not split these files here</h3>
+      <ul>
+        <li><code>masterScopeConversion.ts</code> (1,417)</li>
+        <li><code>RecurringTemplateForm.tsx</code> (1,285)</li>
+        <li><code>TransactionFilterSheet.tsx</code> (1,248)</li>
+        <li><code>aggregation.ts</code> (1,069)</li>
+        <li><code>useAnalysis.ts</code> (1,029)</li>
+        <li><code>db.ts</code> (1,033) and the migration history</li>
+        <li>Settings screens that live in <code>app/settings</code></li>
+      </ul>
+      <p>They are large. Splitting them in the same weeks as the rule fixes is how a working screen breaks. A later plan can extract one pure function with no behaviour change, file by file.</p>
+    </article>
+    <article class="card">
+      <h3 class="warn">Do not “clean up” these</h3>
+      <ul>
+        <li><code>SMS_MAPPINGS_ENABLED</code> stays false.</li>
+        <li><code>wouldExceedBudgets</code> stays unwired.</li>
+        <li>Bill-tracker and reward-conversion barrels stay as they are. Moving their exports can pull React Native into the database layer.</li>
+        <li>The SMS tray copy in <code>plugins/smsLiveNativeSources.js</code> stays until an SMS amount bug is actually being fixed. Then edit domain and the template together, run <code>npm run verify:android-sms</code>, and reinstall. A reload will not change the tray.</li>
+        <li>Do not install dependency-cruiser or rebuild the code graph as part of a behaviour phase. Those are separate chores.</li>
+        <li>Do not rewrite <code>AI_LEDGER.md</code> into a new template. If a phase changes a user-visible reload or a paint rule, update <code>docs/IMPLEMENTATION.md</code> in that same phase.</li>
+      </ul>
+    </article>
+  </div>
+
+  <h2>How a phase is allowed to end</h2>
+  <ol>
+    <li>The files outside the phase’s list are untouched.</li>
+    <li>New tests describe the boundary cases named in the phase, including the “nothing changed” case: open, cancel, no write.</li>
+    <li><code>npm test</code> passes.</li>
+    <li><code>npm run typecheck</code> passes.</li>
+    <li>The phone checks for that phase were done, or the report says they were not done and why.</li>
+    <li>The next phase has not been started.</li>
+  </ol>
+
+  <h2 id="phone">Phone checks, in order</h2>
+  <p>Do these after the phase whose number is on the row. Skip a row if that phase has not been done.</p>
+  <table>
+    <thead><tr><th>After</th><th>Tap this</th><th>You should see</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>New expense, open Category, then Subcategory</td><td>Only that kind, then only that category’s children</td></tr>
+      <tr><td>1</td><td>New transfer, pick From, open To</td><td>From is absent from To</td></tr>
+      <tr><td>2</td><td>Apply cashback and a card statement, normal open</td><td>Same lists as before this work</td></tr>
+      <tr><td>3</td><td>Cards tab, one paid card and one card with ₹1 or more pending</td><td>Paid stays settled. Pending stays in the warning colour</td></tr>
+      <tr><td>4</td><td>No phone step. The test is the check</td><td></td></tr>
+      <tr><td>5</td><td>Settings, change date format, open Home, open one account</td><td>New date format. Same balances</td></tr>
+      <tr><td>5</td><td>Mark one expense category as investment, open Home and Analysis</td><td>That spend is under Investment. Other totals unchanged</td></tr>
+      <tr><td>6</td><td>Catch-up with two dates, Accept the first</td><td>One new transaction. The second date is still waiting</td></tr>
+      <tr><td>7</td><td>Search a transfer from the account, then from all accounts</td><td>Account row is signed. All-accounts day net still cancels the pair</td></tr>
+      <tr><td>8f</td><td>Edit a card, change nothing, save</td><td>Outstanding on the form and on the account is unchanged</td></tr>
+    </tbody>
+  </table>
+
+  <h2>After all 8</h2>
+  <p>Run <code>npm test</code> and <code>npm run typecheck</code> once more on the combined result. Then stop. The large-file splits, the <code>transferMinor</code> rename, the code-graph rebuild, and a layer checker are separate decisions. They are not implied by finishing this plan.</p>
+
+  <footer>
+    <p>Source: maintainability pass on 17 Oct 2026. Read-only. Tests and typecheck were not run during that pass, so phase 0 is mandatory. This file does not change the app.</p>
+  </footer>
+</div>
+</body>
+</html>
