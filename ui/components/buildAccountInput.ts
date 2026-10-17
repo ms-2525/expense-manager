@@ -65,6 +65,18 @@ function firstZodMessage(error: z.ZodError): string {
 }
 
 /**
+ * Card outstanding flips sign between the form and storage.
+ * The form shows positive debt. Storage keeps cash-flow (debt negative).
+ * The same flip loads the field and saves it.
+ */
+export function cardOpeningStorageSign(
+  isCreditCard: boolean,
+  minor: number,
+): number {
+  return isCreditCard ? -minor : minor;
+}
+
+/**
  * Build storage input from form values.
  * One path: Zod form shape → domain parsers → accountInputSchema (storage).
  */
@@ -109,9 +121,7 @@ export function buildAccountInput(
 
   const isCard = isCardType(form.type, accountTypes);
   // Form “Outstanding amount” is positive debt; storage is cash-flow (debt −).
-  if (isCard) {
-    openingBalanceMinor = -openingBalanceMinor;
-  }
+  openingBalanceMinor = cardOpeningStorageSign(isCard, openingBalanceMinor);
 
   let creditLimitMinor: number | null = null;
   if (isCard && form.creditLimit.trim()) {

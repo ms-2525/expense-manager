@@ -25,7 +25,7 @@ import {
 } from '@/domain/dates';
 import {
   DEFAULT_AMOUNT_DISPLAY_FORMAT,
-  globalListDayDeltaMinor,
+  listScopeDayDeltaMinor,
   summarizeGlobalListTotals,
   summarizeLedgerLines,
   totalsByIsoDate,
@@ -110,10 +110,11 @@ function toLedgerLine(
 ): GlobalLedgerLine {
   return {
     ...row,
-    // One-account doorway: ledger sign (transfers move Net). Else wallet-neutral.
-    deltaMinor: scopedAccountId
-      ? row.amountMinor
-      : globalListDayDeltaMinor(row.type, row.amountMinor),
+    deltaMinor: listScopeDayDeltaMinor(
+      { accountId: scopedAccountId },
+      row.type,
+      row.amountMinor,
+    ),
   };
 }
 

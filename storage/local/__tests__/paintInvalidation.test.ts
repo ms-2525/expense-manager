@@ -22,12 +22,14 @@ import {
   readGlobalRecentPaintCache,
   writeGlobalRecentPaintCache,
 } from '../globalRecentPaintCache';
-import { resetPaintEpochForTests } from '../paintEpoch';
+import { getPaintEpoch, resetPaintEpochForTests } from '../paintEpoch';
 import {
   ACCOUNT_BOOKS_INVALIDATION_ALL_USERS,
   clearAllPaints,
   invalidatePaintsForAccounts,
   invalidatePaintsForAttachmentChange,
+  invalidatePaintsForInvestmentFlagChange,
+  invalidatePaintsForProfileDisplayPrefs,
   resetAccountBooksInvalidationListenersForTests,
   subscribeAccountBooksInvalidation,
 } from '../paintInvalidation';
@@ -268,6 +270,58 @@ describe('paintInvalidation', () => {
     invalidatePaintsForAttachmentChange('u1', ['a1']);
     expect(readAccountLedgerMemoryCache('u1', 'a1')).toBeNull();
     expect(readGlobalRecentPaintCache('u1')).toBeNull();
+  });
+
+  it.each([
+    ['investment flag', invalidatePaintsForInvestmentFlagChange],
+    ['profile display prefs', invalidatePaintsForProfileDisplayPrefs],
+  ] as const)(
+    '%s drops Home, ledger, Cards, and global recent and bumps the epoch',
+    (_label, invalidate) => {
+      seedLedger('u1', 'a1');
+      seedLedger('u2', 'a2');
+      seedHome('u1');
+      seedHome('u2');
+      seedCards('u1');
+      seedCards('u2');
+      seedGlobal('u1');
+      seedGlobal('u2');
+      const start = getPaintEpoch();
+      const seen: string[] = [];
+      const unsubscribe = subscribeAccountBooksInvalidation((userId) => {
+        seen.push(userId);
+      });
+
+      invalidate('u1');
+
+      expect(getPaintEpoch()).toBe(start + 1);
+      expect(readAccountLedgerMemoryCache('u1', 'a1')).toBeNull();
+      expect(readHomeMoneyPaintCache('u1')).toBeNull();
+      expect(readCardsHubPaintCache('u1')).toBeNull();
+      expect(readGlobalRecentPaintCache('u1')).toBeNull();
+      expect(readHomeMoneyPaintCache('u2')).not.toBeNull();
+      expect(readCardsHubPaintCache('u2')).not.toBeNull();
+      expect(readGlobalRecentPaintCache('u2')).not.toBeNull();
+      // No per-user ledger wipe; Inv tags and display prefs can sit on any account.
+      expect(readAccountLedgerMemoryCache('u2', 'a2')).toBeNull();
+      expect(seen).toEqual([]);
+      unsubscribe();
+    },
+  );
+
+  it('blank user id does not bump or clear display paints', () => {
+    seedLedger('u1', 'a1');
+    seedHome('u1');
+    seedCards('u1');
+    seedGlobal('u1');
+    const start = getPaintEpoch();
+    invalidatePaintsForInvestmentFlagChange(' ');
+    invalidatePaintsForProfileDisplayPrefs('');
+    expect(getPaintEpoch()).toBe(start);
+    expect(readAccountLedgerMemoryCache('u1', 'a1')).not.toBeNull();
+    expect(readHomeMoneyPaintCache('u1')).not.toBeNull();
+    expect(readCardsHubPaintCache('u1')).not.toBeNull();
+    expect(readGlobalRecentPaintCache('u1')).not.toBeNull();
   });
 });
 

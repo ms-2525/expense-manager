@@ -4,7 +4,7 @@
 
 import { useRouter, type Href } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import type { AnalysisLine, HubCategoryRow } from '@/domain/analysis';
 import {
@@ -47,7 +47,7 @@ import {
   type StackPathSegment,
 } from '@/ui/navigation/StackPathTitle';
 import { useStackPathTitle } from '@/ui/navigation/useStackPathTitle';
-import { space } from '@/ui/theme/tokens';
+import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
 
 function statementActivityEndIso(
   cycle: { isOpen: boolean; periodEndIso: string },
@@ -317,6 +317,9 @@ export function CardStatementCategoryScreen({
     <View style={styles.root}>
       <Screen edges={['left', 'right', 'bottom']} scroll>
         <View style={analysisPanelStyles.reportBody}>
+          {data.error ? (
+            <Text style={styles.refreshError}>{data.error}</Text>
+          ) : null}
           <AnalysisHubCategoryList
             categories={hubCategories}
             flow="all"
@@ -393,5 +396,11 @@ const styles = StyleSheet.create({
   },
   showAll: {
     marginTop: space[6],
+  },
+  refreshError: {
+    fontFamily: fonts.medium,
+    fontSize: fontSize.sm,
+    color: colors.moneyNegative,
+    marginBottom: space[8],
   },
 });

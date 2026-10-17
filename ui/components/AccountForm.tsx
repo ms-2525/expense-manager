@@ -32,6 +32,7 @@ import { AmountCalculator } from '@/ui/components/AmountCalculator';
 import { AmountField } from '@/ui/components/AmountField';
 import {
   buildAccountInput,
+  cardOpeningStorageSign,
   isCardType,
   type AccountFormValues,
 } from '@/ui/components/buildAccountInput';
@@ -100,10 +101,10 @@ function fromAccount(
   account: Account,
   amountDisplayFormat: AmountDisplayFormat,
 ): AccountFormValues {
-  // Card field is “Outstanding” (positive debt); storage is cash-flow (debt −).
-  const openingForField = account.isCreditCard
-    ? -account.openingBalanceMinor
-    : account.openingBalanceMinor;
+  const openingForField = cardOpeningStorageSign(
+    account.isCreditCard,
+    account.openingBalanceMinor,
+  );
   return {
     name: account.name,
     type: account.type,

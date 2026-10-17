@@ -14,8 +14,8 @@ import {
 } from '@/domain/dates';
 import {
   DEFAULT_AMOUNT_DISPLAY_FORMAT,
-  globalListDayDeltaMinor,
   globalListDayTotalsFromSignedRows,
+  listScopeDayDeltaMinor,
   type AmountDisplayFormat,
   type LedgerPeriodTotals,
 } from '@/domain/money';
@@ -62,8 +62,11 @@ type GlobalLedgerLine = GlobalRecentTransaction & {
 function toLedgerLine(row: GlobalRecentTransaction): GlobalLedgerLine {
   return {
     ...row,
-    // Day header net: transfers are 0 (wallet-neutral); still counted by type.
-    deltaMinor: globalListDayDeltaMinor(row.type, row.amountMinor),
+    deltaMinor: listScopeDayDeltaMinor(
+      { accountId: null },
+      row.type,
+      row.amountMinor,
+    ),
   };
 }
 

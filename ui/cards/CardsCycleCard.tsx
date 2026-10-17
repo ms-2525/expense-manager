@@ -8,7 +8,10 @@ import {
 } from 'react-native';
 import { AppPressable } from '@/ui/components/AppPressable';
 
-import type { CreditCardCycleSnapshot } from '@/domain/creditCardStatus';
+import {
+  isSettledForStatus,
+  type CreditCardCycleSnapshot,
+} from '@/domain/creditCardStatus';
 import type { DateDisplayFormat } from '@/domain/dates';
 import {
   formatMoneyMinor,
@@ -284,7 +287,7 @@ export function CardsCycleCard({
                 valueTone={
                   unspecifiedDue
                     ? undefined
-                    : (cycle.pendingMinor ?? 0) >= 100
+                    : !isSettledForStatus(cycle.pendingMinor ?? 0)
                       ? 'neg'
                       : 'pos'
                 }

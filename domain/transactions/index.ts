@@ -15,6 +15,7 @@ export {
   globalListSignedAmountMinor,
   linkedNetAmountMinor,
   matchesTransactionLinkSearch,
+  transactionPrimaryAccountId,
   transactionPrimaryAmountMinor,
   type TransactionLinkSearchRow,
 } from './linkSearch';

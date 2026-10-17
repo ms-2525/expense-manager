@@ -61,6 +61,7 @@ export {
   emptyLedgerPeriodTotals,
   globalListDayDeltaMinor,
   globalListDayTotalsFromSignedRows,
+  listScopeDayDeltaMinor,
   summarizeGlobalListTotals,
   summarizeLedgerLines,
   totalsByIsoDate,
@@ -69,6 +70,7 @@ export {
   type AccountPeriodStatInput,
   type LedgerPeriodTotals,
   type LedgerStatLine,
+  type ListDayDeltaScope,
 } from './ledgerPeriodStats';
 export {
   applyBinaryOp,

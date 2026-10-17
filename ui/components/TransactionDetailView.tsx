@@ -24,6 +24,7 @@ import {
 } from '@/domain/money';
 import {
   linkedNetAmountMinor,
+  transactionPrimaryAccountId,
   transactionPrimaryAmountMinor,
 } from '@/domain/transactions';
 import {
@@ -117,10 +118,7 @@ function primaryAmountTextColor(
   );
 }
 
-function primaryAccountId(tx: Transaction): string | null {
-  if (tx.type === 'income') return tx.inflowAccountId;
-  return tx.outflowAccountId;
-}
+
 
 function masterDisplayLabel(
   icon: string | null | undefined,
@@ -207,7 +205,7 @@ export function TransactionDetailView({
     amountMinor,
   );
   const isTransfer = transaction.type === 'transfer';
-  const accountId = primaryAccountId(transaction);
+  const accountId = transactionPrimaryAccountId(transaction);
   const accountEmoji = accountName?.trim()
     ? resolveAccountEmoji(accountIcon, accountType)
     : null;

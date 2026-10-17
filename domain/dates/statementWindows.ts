@@ -125,7 +125,7 @@ function windowForClose(
  * Statement close that contains `dateIso` (open through the whole close day).
  * After that close, rolls to the next month’s close.
  */
-function statementCloseContainingDate(
+export function statementCloseContainingDate(
   dateIso: string,
   billingCycleDay: number,
 ): string {

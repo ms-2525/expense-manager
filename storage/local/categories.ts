@@ -23,25 +23,13 @@ import {
 
 import { runDbWrite, runDbWriteOrInTxn, withDbTransaction, type AppDatabase } from './dbWrite';
 import { buildDenseSortOrderUpdate } from './denseSortUpdate';
-import { clearAccountLedgerMemoryCache } from './accountLedgerMemoryCache';
-import { invalidateGlobalRecentPaintCache } from './globalRecentPaintCache';
-import { invalidateHomeMoneyPaintCache } from './homeMoneyPaintCache';
 import { newId, nowIso } from './ids';
 import { masterListWhere, type MasterListOpts } from './masterListWhere';
 import { normalizeMasterIcon } from './normalizeMasterIcon';
-import { bumpPaintEpoch } from './paintEpoch';
+import { invalidatePaintsForInvestmentFlagChange } from './paintInvalidation';
 import { isUniqueConstraintError } from './sqliteErrors';
 import { deleteBudgetsForCategory } from '@/features/budget/storage/store';
 import { clearSmsMappingCategoryRefs } from '@/features/smsMappings/storage/store';
-
-/** Flag change rebuckets Home + list kind tags (Inv) without rewriting txs. */
-function invalidatePaintsForInvestmentFlagChange(userId: string): void {
-  bumpPaintEpoch();
-  invalidateHomeMoneyPaintCache(userId);
-  invalidateGlobalRecentPaintCache(userId);
-  // All account ledgers may show Inv kind tags for this category.
-  clearAccountLedgerMemoryCache();
-}
 
 export type Category = {
   id: string;

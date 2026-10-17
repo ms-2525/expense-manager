@@ -14,6 +14,9 @@
  * - commitImport (Excel bulk transaction insert)
  * - attachments.create / delete (hasAttachment on ledger / global paints)
  * - bill tracker master / cycle / payment writes → {@link notifyBillTrackerBooksChanged} (reminders only)
+ * - categories create / update / delete when the investment flag changes, or an
+ *   investment category is removed → {@link invalidatePaintsForInvestmentFlagChange}
+ * - profile display-pref updates (not reads) → {@link invalidatePaintsForProfileDisplayPrefs}
  *
  * Each invalidate/clear bumps the paint generation epoch so in-flight
  * revalidates cannot write pre-write snapshots back into session paint.
@@ -152,6 +155,40 @@ export function invalidatePaintsForAttachmentChange(
   }
   invalidateHomeMoneyPaintCache(userId);
   invalidateGlobalRecentPaintCache(userId);
+}
+
+/**
+ * Home, Cards, and global recent are per user. Ledger keys are per account
+ * and there is no per-user wipe, so every ledger snapshot drops — Inv tags
+ * and display prefs can sit on any account. Does not notify account-books
+ * listeners: balances and card dues are unchanged.
+ */
+function invalidateDisplayPaintSnapshots(userId: string): void {
+  if (!userId.trim()) return;
+
+  bumpPaintEpoch();
+  invalidateHomeMoneyPaintCache(userId);
+  clearAccountLedgerMemoryCache();
+  invalidateCardsHubPaintCache(userId, []);
+  invalidateGlobalRecentPaintCache(userId);
+}
+
+/**
+ * Investment flag on, off, or delete of an investment category.
+ * Rebuckets Home flow and list kind tags without rewriting transactions.
+ */
+export function invalidatePaintsForInvestmentFlagChange(userId: string): void {
+  invalidateDisplayPaintSnapshots(userId);
+}
+
+/**
+ * Date, amount, time, currency, financial-year month, Home period,
+ * group-by-type, and card-reminder prefs. Home (and the other paints)
+ * store those display values; bumping the epoch stops an in-flight
+ * revalidate from writing the old snapshot back. Not used on profile reads.
+ */
+export function invalidatePaintsForProfileDisplayPrefs(userId: string): void {
+  invalidateDisplayPaintSnapshots(userId);
 }
 
 /**

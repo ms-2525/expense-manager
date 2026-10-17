@@ -9,6 +9,7 @@ import type { TransactionType } from '@/domain/transactions';
 import { resolveRewardPointValuePaise } from '@/features/rewardConversion';
 
 import type { AppDatabase } from './db';
+import { loadTagIdsForMany } from './transactionCrud';
 import { listTransactionIdsWithAttachments } from './attachments';
 import { listLinkParticipantIds } from './linkParticipants';
 import {
@@ -193,29 +194,3 @@ export async function listAnalysisLines(
   });
 }
 
-/** Junction-only; not in masterLookups (tags are many-to-many on transactions). */
-async function loadTagIdsForMany(
-  db: AppDatabase,
-  userId: string,
-  transactionIds: string[],
-): Promise<Map<string, string[]>> {
-  const map = new Map<string, string[]>();
-  for (const id of transactionIds) map.set(id, []);
-  if (transactionIds.length === 0) return map;
-
-  const placeholders = transactionIds.map(() => '?').join(',');
-  const rows = await db.getAllAsync<{ transaction_id: string; tag_id: string }>(
-    `SELECT tt.transaction_id, tt.tag_id
-     FROM transaction_tags tt
-     INNER JOIN tags t ON t.id = tt.tag_id AND t.user_id = tt.user_id
-     WHERE tt.user_id = ? AND tt.transaction_id IN (${placeholders})
-     ORDER BY t.sort_order ASC, lower(t.name) ASC`,
-    userId,
-    ...transactionIds,
-  );
-  for (const row of rows) {
-    const list = map.get(row.transaction_id);
-    if (list) list.push(row.tag_id);
-  }
-  return map;
-}

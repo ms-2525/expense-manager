@@ -63,4 +63,13 @@ describe('cardStatementLandingPaint', () => {
       }),
     ).toBe('cycleMissing');
   });
+
+  it('does not replace a cached statement with the spinner', () => {
+    expect(
+      cardStatementLandingPaint({
+        ...ready,
+        loading: true,
+      }),
+    ).toBe('ready');
+  });
 });

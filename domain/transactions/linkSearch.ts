@@ -21,6 +21,20 @@ export type TransactionLinkSearchRow = {
   tagNames: string[];
 };
 
+/**
+ * Account the form and the read-only detail show.
+ * Income uses the inflow account. Expense and transfer use the outflow account.
+ * Reward stamping is different: a transfer has no primary account.
+ */
+export function transactionPrimaryAccountId(tx: {
+  type: TransactionType;
+  inflowAccountId: string | null;
+  outflowAccountId: string | null;
+}): string | null {
+  if (tx.type === 'income') return tx.inflowAccountId;
+  return tx.outflowAccountId;
+}
+
 export function transactionPrimaryAmountMinor(
   tx: {
     type: TransactionType;

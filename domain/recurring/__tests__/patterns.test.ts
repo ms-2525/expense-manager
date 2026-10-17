@@ -25,6 +25,7 @@ describe('clampMonthDay', () => {
 
   it('clamps day 31 to 29 in leap February', () => {
     expect(clampMonthDay(2024, 2, 31)).toBe(29);
+    expect(clampMonthDay(2024, 2, 29)).toBe(29);
   });
 
   it('clamps day 31 to 30 in April', () => {

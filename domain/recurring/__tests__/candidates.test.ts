@@ -1,6 +1,7 @@
 import {
   CATCH_UP_CANDIDATE_CAP,
   collectPostedDates,
+  datesStillOpenForTemplate,
   listAllCatchUpCandidates,
   listCatchUpCandidatesForTemplate,
   nextDueAfterResolve,
@@ -241,6 +242,85 @@ describe('listAllCatchUpCandidates', () => {
       'a:2026-01-02',
       'b:2026-01-02',
     ]);
+  });
+});
+
+describe('datesStillOpenForTemplate', () => {
+  it('is the same remaining list catch-up and New save pass for one template', () => {
+    const rent = baseTemplate({
+      id: 'rent',
+      name: 'Rent',
+      startDate: '2026-01-01',
+      nextDueDate: '2026-01-01',
+      monthDay: 1,
+    });
+    const gym = baseTemplate({
+      id: 'gym',
+      name: 'Gym',
+      startDate: '2026-01-01',
+      nextDueDate: '2026-01-01',
+      monthDay: 1,
+    });
+    const candidates = listAllCatchUpCandidates([rent, gym], '2026-02-15');
+    const earlier = candidates.find(
+      (c) => c.templateId === 'rent' && c.scheduledDate === '2026-01-01',
+    );
+    expect(earlier).toBeDefined();
+
+    const catchUpRemaining = datesStillOpenForTemplate(
+      candidates,
+      earlier!.templateId,
+      earlier!.key,
+    );
+    const newSaveRemaining = datesStillOpenForTemplate(
+      candidates,
+      earlier!.templateId,
+      earlier!.key,
+    );
+
+    expect(newSaveRemaining).toEqual(catchUpRemaining);
+    expect(catchUpRemaining).toEqual(['2026-02-01']);
+  });
+
+  it('keeps input order and drops only the resolved key', () => {
+    const candidates = [
+      {
+        templateId: 't1',
+        key: 't1::2026-03-01',
+        scheduledDate: '2026-03-01',
+      },
+      {
+        templateId: 't2',
+        key: 't2::2026-01-01',
+        scheduledDate: '2026-01-01',
+      },
+      {
+        templateId: 't1',
+        key: 't1::2026-01-01',
+        scheduledDate: '2026-01-01',
+      },
+    ];
+    expect(
+      datesStillOpenForTemplate(candidates, 't1', 't1::2026-03-01'),
+    ).toEqual(['2026-01-01']);
+  });
+
+  it('does not put a skip date back into dates still open', () => {
+    const t = baseTemplate({
+      startDate: '2026-01-01',
+      nextDueDate: '2026-01-01',
+      monthDay: 1,
+      skipDates: ['2026-02-01'],
+    });
+    const candidates = listCatchUpCandidatesForTemplate(t, '2026-03-15');
+    expect(candidates.map((c) => c.scheduledDate)).toEqual([
+      '2026-01-01',
+      '2026-03-01',
+    ]);
+    const earlier = candidates[0]!;
+    expect(
+      datesStillOpenForTemplate(candidates, t.id, earlier.key),
+    ).toEqual(['2026-03-01']);
   });
 });
 

@@ -38,6 +38,29 @@ import {
   updateTag,
 } from '../tags';
 import type { AppDatabase } from '../dbWrite';
+import {
+  readAccountLedgerMemoryCache,
+  writeAccountLedgerMemoryCache,
+} from '../accountLedgerMemoryCache';
+import {
+  readCardsHubPaintCache,
+  writeCardsHubPaintCache,
+} from '../cardsHubPaintCache';
+import {
+  readGlobalRecentPaintCache,
+  writeGlobalRecentPaintCache,
+} from '../globalRecentPaintCache';
+import {
+  readHomeMoneyPaintCache,
+  writeHomeMoneyPaintCache,
+} from '../homeMoneyPaintCache';
+import { getPaintEpoch, resetPaintEpochForTests } from '../paintEpoch';
+import {
+  clearAllPaints,
+  resetAccountBooksInvalidationListenersForTests,
+  subscribeAccountBooksInvalidation,
+} from '../paintInvalidation';
+import type { AccountLedger } from '../transactions';
 
 jest.mock('expo-crypto', () => {
   let n = 0;
@@ -1080,5 +1103,258 @@ describe('masters storage (ticket 04)', () => {
       isInvestment: true,
     });
     expect(on.isInvestment).toBe(true);
+  });
+});
+
+function stubLedger(accountId: string): AccountLedger {
+  return {
+    account: {
+      id: accountId,
+      userId: 'user-1',
+      name: 'Test',
+      type: 'Bank',
+      isCreditCard: false,
+      openingBalanceMinor: 0,
+      openingAsOfDate: '2020-01-01',
+      creditLimitMinor: null,
+      billingCycleDay: null,
+      paymentDueDay: null,
+      minimumBalanceMinor: null,
+      colorHex: null,
+      icon: null,
+      sortOrder: 0,
+      rewardPointValuePaise: 100,
+      isArchived: false,
+      createdAt: '',
+      updatedAt: '',
+    },
+    lines: [],
+    currentBalanceMinor: 100,
+    openingBalanceMinor: 0,
+  };
+}
+
+function homePaint(balance: number) {
+  return {
+    accounts: [],
+    accountTypes: [],
+    groupAccountsByType: false,
+    balancesById: new Map([['a1', balance]]),
+    periodStatLines: [],
+    lastTxnById: new Map(),
+    lastTxnReconciledById: new Map(),
+    currencySymbol: '₹',
+    dateDisplayFormat: 'DD-MM-YYYY' as const,
+    amountDisplayFormat: 'indian' as const,
+    fyStartMonth: 4,
+    period: { mode: 'month' as const, anchorIso: '2026-08-01' },
+  };
+}
+
+function seedCategoryPaints(userId: string, epoch?: number) {
+  writeHomeMoneyPaintCache(userId, homePaint(1), epoch);
+  writeAccountLedgerMemoryCache(
+    userId,
+    'a1',
+    {
+      ledger: stubLedger('a1'),
+      currencySymbol: '₹',
+      dateDisplayFormat: 'DD-MM-YYYY',
+      amountDisplayFormat: 'indian',
+      fyStartMonth: 4,
+    },
+    epoch,
+  );
+  writeCardsHubPaintCache(
+    userId,
+    {
+      active: [],
+      archived: [],
+      currencySymbol: '₹',
+      dateDisplayFormat: 'DD-MM-YYYY',
+      amountDisplayFormat: 'indian',
+      todayIso: '2026-08-04',
+    },
+    epoch,
+  );
+  writeGlobalRecentPaintCache(
+    userId,
+    {
+      rows: [],
+      limit: 20,
+      hasMore: false,
+      currencySymbol: '₹',
+      dateDisplayFormat: 'DD-MM-YYYY',
+      amountDisplayFormat: 'indian',
+    },
+    epoch,
+  );
+}
+
+function expectCategoryPaintsCleared(userId: string, epochBefore: number) {
+  expect(getPaintEpoch()).toBe(epochBefore + 1);
+  expect(readHomeMoneyPaintCache(userId)).toBeNull();
+  expect(readAccountLedgerMemoryCache(userId, 'a1')).toBeNull();
+  expect(readCardsHubPaintCache(userId)).toBeNull();
+  expect(readGlobalRecentPaintCache(userId)).toBeNull();
+  expect(readHomeMoneyPaintCache('other')).not.toBeNull();
+  expect(readCardsHubPaintCache('other')).not.toBeNull();
+  expect(readGlobalRecentPaintCache('other')).not.toBeNull();
+}
+
+describe('category investment flag paint', () => {
+  const userId = 'user-1';
+
+  beforeEach(() => {
+    resetAccountBooksInvalidationListenersForTests();
+    clearAllPaints();
+    resetPaintEpochForTests();
+  });
+
+  afterAll(() => {
+    resetAccountBooksInvalidationListenersForTests();
+    clearAllPaints();
+    resetPaintEpochForTests();
+  });
+
+  it('flag on bumps the epoch, clears the four paints, and rejects a pre-bump snapshot', async () => {
+    const { db } = createMemoryDb();
+    seedCategoryPaints(userId);
+    seedCategoryPaints('other');
+    const epoch = getPaintEpoch();
+    const seen: string[] = [];
+    const unsubscribe = subscribeAccountBooksInvalidation((id) => {
+      seen.push(id);
+    });
+
+    const sip = await createCategory(db, userId, {
+      name: 'SIP',
+      kind: 'expense',
+      isInvestment: true,
+    });
+
+    expect(sip.isInvestment).toBe(true);
+    expectCategoryPaintsCleared(userId, epoch);
+    expect(seen).toEqual([]);
+    expect(writeHomeMoneyPaintCache(userId, homePaint(999), epoch)).toBe(false);
+    expect(readHomeMoneyPaintCache(userId)).toBeNull();
+    expect(
+      writeAccountLedgerMemoryCache(
+        userId,
+        'a1',
+        {
+          ledger: stubLedger('a1'),
+          currencySymbol: '₹',
+          dateDisplayFormat: 'DD-MM-YYYY',
+          amountDisplayFormat: 'indian',
+          fyStartMonth: 4,
+        },
+        epoch,
+      ),
+    ).toBe(false);
+    expect(readAccountLedgerMemoryCache(userId, 'a1')).toBeNull();
+    expect(
+      writeCardsHubPaintCache(
+        userId,
+        {
+          active: [],
+          archived: [],
+          currencySymbol: '₹',
+          dateDisplayFormat: 'DD-MM-YYYY',
+          amountDisplayFormat: 'indian',
+          todayIso: '2026-08-04',
+        },
+        epoch,
+      ),
+    ).toBe(false);
+    expect(readCardsHubPaintCache(userId)).toBeNull();
+    expect(
+      writeGlobalRecentPaintCache(
+        userId,
+        {
+          rows: [],
+          limit: 20,
+          hasMore: true,
+          currencySymbol: '₹',
+          dateDisplayFormat: 'DD-MM-YYYY',
+          amountDisplayFormat: 'indian',
+        },
+        epoch,
+      ),
+    ).toBe(false);
+    expect(readGlobalRecentPaintCache(userId)).toBeNull();
+    unsubscribe();
+  });
+
+  it('flag off bumps the epoch and clears the four paints', async () => {
+    const { db } = createMemoryDb();
+    const sip = await createCategory(db, userId, {
+      name: 'SIP',
+      kind: 'expense',
+      isInvestment: true,
+    });
+    seedCategoryPaints(userId);
+    seedCategoryPaints('other');
+    const epoch = getPaintEpoch();
+
+    const off = await updateCategory(db, userId, sip.id, { isInvestment: false });
+
+    expect(off.isInvestment).toBe(false);
+    expectCategoryPaintsCleared(userId, epoch);
+  });
+
+  it('delete of an investment category bumps the epoch and clears the four paints', async () => {
+    const mem = createMemoryDb();
+    mem.seedOthers(userId);
+    const sip = await createCategory(mem.db, userId, {
+      name: 'SIP',
+      kind: 'expense',
+      isInvestment: true,
+    });
+    seedCategoryPaints(userId);
+    seedCategoryPaints('other');
+    const epoch = getPaintEpoch();
+
+    await deleteCategory(mem.db, userId, sip.id);
+
+    expectCategoryPaintsCleared(userId, epoch);
+  });
+
+  it('does not clear paints when the investment flag does not change', async () => {
+    const mem = createMemoryDb();
+    mem.seedOthers(userId);
+    seedCategoryPaints(userId);
+    const epoch = getPaintEpoch();
+
+    const travel = await createCategory(mem.db, userId, {
+      name: 'Travel',
+      kind: 'expense',
+    });
+    const salary = await createCategory(mem.db, userId, {
+      name: 'Salary',
+      kind: 'income',
+      isInvestment: true,
+    });
+    expect(salary.isInvestment).toBe(false);
+    await updateCategory(mem.db, userId, travel.id, { name: 'Trips' });
+    await deleteCategory(mem.db, userId, travel.id);
+
+    expect(getPaintEpoch()).toBe(epoch);
+    expect(readHomeMoneyPaintCache(userId)).not.toBeNull();
+    expect(readAccountLedgerMemoryCache(userId, 'a1')).not.toBeNull();
+    expect(readCardsHubPaintCache(userId)).not.toBeNull();
+    expect(readGlobalRecentPaintCache(userId)).not.toBeNull();
+
+    const sip = await createCategory(mem.db, userId, {
+      name: 'SIP',
+      kind: 'expense',
+      isInvestment: true,
+    });
+    seedCategoryPaints(userId);
+    const afterSeed = getPaintEpoch();
+    await updateCategory(mem.db, userId, sip.id, { name: 'Mutual fund' });
+    expect(getPaintEpoch()).toBe(afterSeed);
+    expect(readHomeMoneyPaintCache(userId)).not.toBeNull();
+    expect(readCardsHubPaintCache(userId)).not.toBeNull();
   });
 });

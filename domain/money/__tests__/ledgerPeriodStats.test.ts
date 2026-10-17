@@ -4,6 +4,7 @@ import {
   emptyLedgerPeriodTotals,
   globalListDayDeltaMinor,
   globalListDayTotalsFromSignedRows,
+  listScopeDayDeltaMinor,
   summarizeGlobalListTotals,
   summarizeLedgerLines,
   totalsByIsoDate,
@@ -113,6 +114,38 @@ describe('ledgerPeriodStats', () => {
     expect(map.get('2026-07-22')?.transferCount).toBe(1);
     expect(map.get('2026-07-22')?.netCount).toBe(3);
     expect(map.get('2026-07-22')?.transferMinor).toBe(0);
+  });
+
+  it('keeps a ₹50 transfer outflow on account A and wallet-neutral on all accounts', () => {
+    const rupee50 = 5_000;
+    const signedOutflow = -rupee50;
+    const date = '2026-10-17';
+
+    const accountA = listScopeDayDeltaMinor(
+      { accountId: 'A' },
+      'transfer',
+      signedOutflow,
+    );
+    const allAccounts = listScopeDayDeltaMinor(
+      { accountId: null },
+      'transfer',
+      rupee50,
+    );
+
+    expect(accountA).toBe(signedOutflow);
+    expect(allAccounts).toBe(globalListDayDeltaMinor('transfer', rupee50));
+    expect(allAccounts).toBe(0);
+    expect(accountA).not.toBe(allAccounts);
+
+    const accountDay = totalsByIsoDate([
+      { transactionDate: date, type: 'transfer', deltaMinor: accountA },
+    ]).get(date);
+    const allDay = totalsByIsoDate([
+      { transactionDate: date, type: 'transfer', deltaMinor: allAccounts },
+    ]).get(date);
+    expect(accountDay?.netMinor).toBe(signedOutflow);
+    expect(allDay?.netMinor).toBe(0);
+    expect(accountDay?.netMinor).not.toBe(allDay?.netMinor);
   });
 
   it('globalListDayTotalsFromSignedRows uses the full day, not a page slice', () => {

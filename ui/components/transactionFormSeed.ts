@@ -13,25 +13,23 @@ import {
   minorToAmountInput,
   type AmountDisplayFormat,
 } from '@/domain/money';
-import { transactionPrimaryAmountMinor } from '@/domain/transactions';
+import {
+  transactionPrimaryAccountId,
+  transactionPrimaryAmountMinor,
+} from '@/domain/transactions';
 import type { Transaction } from '@/storage/local';
 import type { TransactionFormValues } from '@/ui/components/buildTransactionInput';
 import { formatTransactionLinkLabel } from '@/ui/presentation/transactionLinkLabels';
 
 export function primaryAccountId(tx: Transaction): string | null {
-  if (tx.type === 'income') return tx.inflowAccountId;
-  return tx.outflowAccountId;
+  return transactionPrimaryAccountId(tx);
 }
 
 export function amountFromTx(
   tx: Transaction,
   format: AmountDisplayFormat,
 ): string {
-  let minor = 0;
-  if (tx.type === 'income') minor = tx.incomeAmountMinor;
-  else if (tx.type === 'expense') minor = tx.expenseAmountMinor;
-  else minor = tx.transferAmountMinor;
-  return minorToAmountInput(minor, format);
+  return minorToAmountInput(transactionPrimaryAmountMinor(tx), format);
 }
 
 export function fromTransaction(

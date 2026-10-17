@@ -26,6 +26,7 @@ import {
 } from '@/domain/money';
 
 import type { Account } from './accounts';
+import { TX_ORDER } from './transactionTypes';
 import type { AppDatabase } from './db';
 import { getUserProfile } from './profile';
 import {
@@ -211,11 +212,7 @@ async function loadStatusTxsForAccounts(
          outflow_account_id IN (${placeholders})
          OR inflow_account_id IN (${placeholders})
        )
-     ORDER BY transaction_date ASC,
-              CASE WHEN transaction_time IS NULL THEN 0 ELSE 1 END,
-              transaction_time ASC,
-              sort_key ASC,
-              created_at ASC`,
+     ${TX_ORDER}`,
     userId,
     ...accountIds,
     ...accountIds,

@@ -6,6 +6,7 @@ import {
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 
+import { datesStillOpenForTemplate } from '@/domain/recurring';
 import { asTransactionCopySeed } from '@/domain/transactions';
 import {
   buildSmsAddHandoff,
@@ -377,13 +378,11 @@ export default function NewTransactionScreen() {
       let transactionId: string;
       if (isCatchUpEdit && catchUpCandidate) {
         const all = await listCatchUpCandidates(db, userId);
-        const remaining = all
-          .filter(
-            (c) =>
-              c.templateId === catchUpCandidate.templateId &&
-              c.key !== catchUpCandidate.key,
-          )
-          .map((c) => c.scheduledDate);
+        const remaining = datesStillOpenForTemplate(
+          all,
+          catchUpCandidate.templateId,
+          catchUpCandidate.key,
+        );
         const accepted = await acceptRecurringCandidate(
           db,
           userId,

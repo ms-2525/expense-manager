@@ -139,6 +139,33 @@ export function globalListDayDeltaMinor(
 }
 
 /**
+ * Which list the day delta is for. `accountId` set = one account (Search
+ * doorway). Absent = all accounts (Search with no account, Transactions tab).
+ */
+export type ListDayDeltaScope = {
+  accountId?: string | null;
+};
+
+/**
+ * Day delta Search already shows, shared with the Transactions tab.
+ *
+ * One account: keep that account's signed list amount. A transfer out stays
+ * a signed outflow and moves the day net.
+ * All accounts: {@link globalListDayDeltaMinor}. The same transfer is
+ * wallet-neutral (0) and does not move the day net.
+ *
+ * The two figures may differ. Do not use one rule for both.
+ */
+export function listScopeDayDeltaMinor(
+  scope: ListDayDeltaScope,
+  type: LedgerTransactionType,
+  listSignedAmountMinor: number,
+): number {
+  if (scope.accountId) return listSignedAmountMinor;
+  return globalListDayDeltaMinor(type, listSignedAmountMinor);
+}
+
+/**
  * Multi-account day Net from signed list amounts (transfers stay 0 in net).
  * Callers pass the **full calendar day**, not a loaded page slice.
  */

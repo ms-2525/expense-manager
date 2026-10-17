@@ -12,12 +12,11 @@ import {
   addYears,
   format,
   getDay,
-  getDaysInMonth,
   isValid,
   parse,
 } from 'date-fns';
 
-import { assertIsoDate, parseIsoDate } from '@/domain/dates';
+import { assertIsoDate, clampDayOfMonth, parseIsoDate } from '@/domain/dates';
 
 export const RECURRING_PATTERNS = [
   'daily',
@@ -104,9 +103,12 @@ function isoFromDate(d: Date): string {
 }
 
 /** Clamp preferred day-of-month into a real civil day (31 → last day of short months). */
-export function clampMonthDay(year: number, month: number, preferredDay: number): number {
-  const dim = getDaysInMonth(new Date(year, month - 1, 1));
-  return Math.min(Math.max(1, preferredDay), dim);
+export function clampMonthDay(
+  year: number,
+  month: number,
+  preferredDay: number,
+): number {
+  return clampDayOfMonth(year, month, preferredDay);
 }
 
 export type RecurringScheduleConfig = {

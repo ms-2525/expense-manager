@@ -29,7 +29,10 @@ import {
   totalsByIsoDate,
   type AmountDisplayFormat,
 } from '@/domain/money';
-import type { CatchUpCandidate } from '@/domain/recurring';
+import {
+  datesStillOpenForTemplate,
+  type CatchUpCandidate,
+} from '@/domain/recurring';
 import {
   acceptRecurringCandidate,
   cancelRecurringCandidate,
@@ -241,15 +244,6 @@ export default function RecurringCatchUpScreen() {
     [rowCancel, dateFormat],
   );
 
-  function remainingForTemplate(
-    templateId: string,
-    excludeKey: string,
-  ): string[] {
-    return candidates
-      .filter((c) => c.templateId === templateId && c.key !== excludeKey)
-      .map((c) => c.scheduledDate);
-  }
-
   function removeLocal(key: string) {
     setCandidates((prev) => prev.filter((c) => c.key !== key));
     setLines((prev) => prev.filter((c) => c.key !== key));
@@ -265,7 +259,7 @@ export default function RecurringCatchUpScreen() {
         db,
         userId,
         line,
-        remainingForTemplate(line.templateId, line.key),
+        datesStillOpenForTemplate(candidates, line.templateId, line.key),
       );
       acceptedCountRef.current += 1;
       removeLocal(line.key);
@@ -291,7 +285,7 @@ export default function RecurringCatchUpScreen() {
         db,
         userId,
         line,
-        remainingForTemplate(line.templateId, line.key),
+        datesStillOpenForTemplate(candidates, line.templateId, line.key),
       );
       removeLocal(line.key);
     } catch (e) {
@@ -353,9 +347,11 @@ export default function RecurringCatchUpScreen() {
       );
       let remaining = [...ordered];
       for (const c of ordered) {
-        const rest = remaining
-          .filter((x) => x.key !== c.key && x.templateId === c.templateId)
-          .map((x) => x.scheduledDate);
+        const rest = datesStillOpenForTemplate(
+          remaining,
+          c.templateId,
+          c.key,
+        );
         try {
           await acceptRecurringCandidate(db, userId, c, rest);
           acceptedCountRef.current += 1;
@@ -395,9 +391,11 @@ export default function RecurringCatchUpScreen() {
       );
       let remaining = [...ordered];
       for (const c of ordered) {
-        const rest = remaining
-          .filter((x) => x.key !== c.key && x.templateId === c.templateId)
-          .map((x) => x.scheduledDate);
+        const rest = datesStillOpenForTemplate(
+          remaining,
+          c.templateId,
+          c.key,
+        );
         await cancelRecurringCandidate(db, userId, c, rest);
         remaining = remaining.filter((x) => x.key !== c.key);
         removeLocal(c.key);

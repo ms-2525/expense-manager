@@ -3,11 +3,12 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { AppPressable } from '@/ui/components/AppPressable';
 
-import type {
-  CreditCardHubFields,
-  CreditCardStatusResult,
-  CycleShellColor,
-  HubLastStatus,
+import {
+  isSettledForStatus,
+  type CreditCardHubFields,
+  type CreditCardStatusResult,
+  type CycleShellColor,
+  type HubLastStatus,
 } from '@/domain/creditCardStatus';
 import type { AmountDisplayFormat } from '@/domain/money';
 import { formatMoneyMinor } from '@/domain/money';
@@ -338,7 +339,9 @@ export function CardsHubCard({
                         tone={
                           lastPendingMinor === null
                             ? undefined
-                            : (lastPendingMinor ?? hub.last.pendingMinor) >= 100
+                            : !isSettledForStatus(
+                                lastPendingMinor ?? hub.last.pendingMinor,
+                              )
                               ? 'pend'
                               : 'paid'
                         }

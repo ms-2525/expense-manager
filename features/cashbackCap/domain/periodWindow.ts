@@ -26,6 +26,7 @@ import {
 } from '@/domain/dates/paymentGrace';
 import {
   previousStatementCloseIso,
+  statementCloseContainingDate,
   statementCycleWindowForDate,
 } from '@/domain/dates/statementWindows';
 
@@ -54,19 +55,6 @@ function addMonthsParts(
   return { year: d.getFullYear(), month: d.getMonth() + 1 };
 }
 
-function statementCloseForDate(
-  dateIso: string,
-  billingCycleDay: number,
-): string {
-  const { year, month } = parseIsoDate(dateIso);
-  let closeIso = closeIsoInMonth(year, month, billingCycleDay);
-  if (dateIso > closeIso) {
-    const next = addMonthsParts(year, month, 1);
-    closeIso = closeIsoInMonth(next.year, next.month, billingCycleDay);
-  }
-  return closeIso;
-}
-
 function statementMonthWindow(
   dateIso: string,
   billingCycleDay: number,
@@ -88,7 +76,7 @@ function statementAlignedMultiCycleWindow(
   if (cycleCount <= 1) {
     return statementMonthWindow(dateIso, billingCycleDay);
   }
-  const closeIso = statementCloseForDate(dateIso, billingCycleDay);
+  const closeIso = statementCloseContainingDate(dateIso, billingCycleDay);
   const closeParts = parseIsoDate(closeIso);
   const posInGroup = (closeParts.month - 1) % cycleCount;
   const endParts = addMonthsParts(

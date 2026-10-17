@@ -1,6 +1,9 @@
 import type { AccountTypeRow } from '@/storage/local/accountTypes';
 
-import { buildAccountInput } from '../buildAccountInput';
+import {
+  buildAccountInput,
+  cardOpeningStorageSign,
+} from '../buildAccountInput';
 
 const TYPES: AccountTypeRow[] = [
   {
@@ -133,6 +136,10 @@ describe('buildAccountInput', () => {
     );
     // Same path as bank deltas: debt is negative balance.
     expect(input.openingBalanceMinor).toBe(-1_200_000);
+    expect(cardOpeningStorageSign(true, input.openingBalanceMinor)).toBe(
+      1_200_000,
+    );
+    expect(cardOpeningStorageSign(false, 1050)).toBe(1050);
     expect(input.creditLimitMinor).toBe(5000000);
     expect(input.billingCycleDay).toBe(15);
     expect(input.paymentDueDay).toBe(20);

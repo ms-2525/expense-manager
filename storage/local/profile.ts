@@ -29,6 +29,7 @@ import {
 
 import type { AppDatabase } from './db';
 import { nowIso } from './ids';
+import { invalidatePaintsForProfileDisplayPrefs } from './paintInvalidation';
 
 export type UserProfile = {
   id: string;
@@ -217,6 +218,20 @@ async function requireProfileAfterSave(
   return profile;
 }
 
+/** Successful display-pref UPDATE only. Reads must not call this. */
+async function commitProfileDisplaySave(
+  db: AppDatabase,
+  userId: string,
+  changes: number,
+  failMessage: string,
+): Promise<UserProfile> {
+  if (changes === 0) {
+    throw new Error(failMessage);
+  }
+  invalidatePaintsForProfileDisplayPrefs(userId);
+  return requireProfileAfterSave(db, userId);
+}
+
 export async function updateDateDisplayFormat(
   db: AppDatabase,
   userId: string,
@@ -235,11 +250,12 @@ export async function updateDateDisplayFormat(
     userId,
   );
 
-  if (result.changes === 0) {
-    throw new Error('Could not save date format.');
-  }
-
-  return requireProfileAfterSave(db, userId);
+  return commitProfileDisplaySave(
+    db,
+    userId,
+    result.changes,
+    'Could not save date format.',
+  );
 }
 
 export async function updateAmountDisplayFormat(
@@ -260,11 +276,12 @@ export async function updateAmountDisplayFormat(
     userId,
   );
 
-  if (result.changes === 0) {
-    throw new Error('Could not save amount format.');
-  }
-
-  return requireProfileAfterSave(db, userId);
+  return commitProfileDisplaySave(
+    db,
+    userId,
+    result.changes,
+    'Could not save amount format.',
+  );
 }
 
 export async function updateTimeDisplayFormat(
@@ -285,11 +302,12 @@ export async function updateTimeDisplayFormat(
     userId,
   );
 
-  if (result.changes === 0) {
-    throw new Error('Could not save time format.');
-  }
-
-  return requireProfileAfterSave(db, userId);
+  return commitProfileDisplaySave(
+    db,
+    userId,
+    result.changes,
+    'Could not save time format.',
+  );
 }
 
 /**
@@ -323,11 +341,12 @@ export async function updateCurrency(
     userId,
   );
 
-  if (result.changes === 0) {
-    throw new Error('Could not save currency.');
-  }
-
-  return requireProfileAfterSave(db, userId);
+  return commitProfileDisplaySave(
+    db,
+    userId,
+    result.changes,
+    'Could not save currency.',
+  );
 }
 
 /**
@@ -349,11 +368,12 @@ export async function updateFyStartMonth(
     userId,
   );
 
-  if (result.changes === 0) {
-    throw new Error('Could not save financial year start.');
-  }
-
-  return requireProfileAfterSave(db, userId);
+  return commitProfileDisplaySave(
+    db,
+    userId,
+    result.changes,
+    'Could not save financial year start.',
+  );
 }
 
 /**
@@ -382,11 +402,12 @@ export async function updateHomePeriod(
     userId,
   );
 
-  if (result.changes === 0) {
-    throw new Error('Could not save home period.');
-  }
-
-  return requireProfileAfterSave(db, userId);
+  return commitProfileDisplaySave(
+    db,
+    userId,
+    result.changes,
+    'Could not save home period.',
+  );
 }
 
 /**
@@ -407,11 +428,12 @@ export async function updateGroupAccountsByType(
     userId,
   );
 
-  if (result.changes === 0) {
-    throw new Error('Could not save account grouping preference.');
-  }
-
-  return requireProfileAfterSave(db, userId);
+  return commitProfileDisplaySave(
+    db,
+    userId,
+    result.changes,
+    'Could not save account grouping preference.',
+  );
 }
 
 export type CardPaymentReminderPrefs = {
@@ -444,9 +466,10 @@ export async function updateCardPaymentReminderPrefs(
     userId,
   );
 
-  if (result.changes === 0) {
-    throw new Error('Could not save card payment reminder.');
-  }
-
-  return requireProfileAfterSave(db, userId);
+  return commitProfileDisplaySave(
+    db,
+    userId,
+    result.changes,
+    'Could not save card payment reminder.',
+  );
 }

@@ -234,6 +234,25 @@ export function listAllCatchUpCandidates(
 }
 
 /**
+ * Scheduled dates still waiting for one template, excluding the candidate
+ * being resolved. Catch-up and New-transaction save pass this list through.
+ * Order follows `candidates`. Skip and posted dates are already absent
+ * from that list.
+ */
+export function datesStillOpenForTemplate(
+  candidates: readonly Pick<
+    CatchUpCandidate,
+    'templateId' | 'key' | 'scheduledDate'
+  >[],
+  templateId: string,
+  excludeKey: string,
+): string[] {
+  return candidates
+    .filter((c) => c.templateId === templateId && c.key !== excludeKey)
+    .map((c) => c.scheduledDate);
+}
+
+/**
  * After Accept or Cancel of `resolvedDate`, compute the new next_due_date.
  *
  * - Remaining rows that are already posted or skipped are ignored (stale UI list).

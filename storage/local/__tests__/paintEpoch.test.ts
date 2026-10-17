@@ -26,6 +26,8 @@ import {
 import {
   clearAllPaints,
   invalidatePaintsForAccounts,
+  invalidatePaintsForInvestmentFlagChange,
+  invalidatePaintsForProfileDisplayPrefs,
 } from '../paintInvalidation';
 import type { AccountLedger } from '../transactions';
 
@@ -253,6 +255,168 @@ describe('paint epoch guard', () => {
     ).toBe(false);
     expect(readGlobalRecentPaintCache('u1')).toBeNull();
   });
+
+  function seedFour(userId: string, epoch: number) {
+    writeHomeMoneyPaintCache(
+      userId,
+      {
+        accounts: [],
+        accountTypes: [],
+        groupAccountsByType: false,
+        balancesById: new Map([['a1', 1]]),
+        periodStatLines: [],
+        lastTxnById: new Map(),
+        lastTxnReconciledById: new Map(),
+        currencySymbol: '₹',
+        dateDisplayFormat: 'DD-MM-YYYY',
+        amountDisplayFormat: 'indian',
+        fyStartMonth: 4,
+        period: { mode: 'month', anchorIso: '2026-08-01' },
+      },
+      epoch,
+    );
+    writeAccountLedgerMemoryCache(
+      userId,
+      'a1',
+      {
+        ledger: stubLedger('a1'),
+        currencySymbol: '₹',
+        dateDisplayFormat: 'DD-MM-YYYY',
+        amountDisplayFormat: 'indian',
+        fyStartMonth: 4,
+      },
+      epoch,
+    );
+    writeCardsHubPaintCache(
+      userId,
+      {
+        active: [],
+        archived: [],
+        currencySymbol: '₹',
+        dateDisplayFormat: 'DD-MM-YYYY',
+        amountDisplayFormat: 'indian',
+        todayIso: '2026-08-04',
+      },
+      epoch,
+    );
+    writeGlobalRecentPaintCache(
+      userId,
+      {
+        rows: [],
+        limit: 20,
+        hasMore: false,
+        currencySymbol: '₹',
+        dateDisplayFormat: 'DD-MM-YYYY',
+        amountDisplayFormat: 'indian',
+      },
+      epoch,
+    );
+  }
+
+  function expectStaleFourRejected(userId: string, epoch: number) {
+    expect(
+      writeHomeMoneyPaintCache(
+        userId,
+        {
+          accounts: [],
+          accountTypes: [],
+          groupAccountsByType: false,
+          balancesById: new Map([['a1', 999]]),
+          periodStatLines: [],
+          lastTxnById: new Map(),
+          lastTxnReconciledById: new Map(),
+          currencySymbol: '₹',
+          dateDisplayFormat: 'DD-MM-YYYY',
+          amountDisplayFormat: 'indian',
+          fyStartMonth: 4,
+          period: { mode: 'month', anchorIso: '2026-08-01' },
+        },
+        epoch,
+      ),
+    ).toBe(false);
+    expect(readHomeMoneyPaintCache(userId)).toBeNull();
+    expect(
+      writeAccountLedgerMemoryCache(
+        userId,
+        'a1',
+        {
+          ledger: stubLedger('a1'),
+          currencySymbol: '₹',
+          dateDisplayFormat: 'DD-MM-YYYY',
+          amountDisplayFormat: 'indian',
+          fyStartMonth: 4,
+        },
+        epoch,
+      ),
+    ).toBe(false);
+    expect(readAccountLedgerMemoryCache(userId, 'a1')).toBeNull();
+    expect(
+      writeCardsHubPaintCache(
+        userId,
+        {
+          active: [],
+          archived: [],
+          currencySymbol: '₹',
+          dateDisplayFormat: 'DD-MM-YYYY',
+          amountDisplayFormat: 'indian',
+          todayIso: '2026-08-04',
+        },
+        epoch,
+      ),
+    ).toBe(false);
+    expect(readCardsHubPaintCache(userId)).toBeNull();
+    expect(
+      writeGlobalRecentPaintCache(
+        userId,
+        {
+          rows: [],
+          limit: 20,
+          hasMore: true,
+          currencySymbol: '₹',
+          dateDisplayFormat: 'DD-MM-YYYY',
+          amountDisplayFormat: 'indian',
+        },
+        epoch,
+      ),
+    ).toBe(false);
+    expect(readGlobalRecentPaintCache(userId)).toBeNull();
+  }
+
+  it.each([
+    ['investment flag', invalidatePaintsForInvestmentFlagChange],
+    ['profile display prefs', invalidatePaintsForProfileDisplayPrefs],
+  ] as const)(
+    '%s rejects a snapshot write that started before the bump',
+    (_label, invalidate) => {
+      const epoch = getPaintEpoch();
+      seedFour('u1', epoch);
+      invalidate('u1');
+      expect(getPaintEpoch()).toBe(epoch + 1);
+      expectStaleFourRejected('u1', epoch);
+      const fresh = getPaintEpoch();
+      expect(
+        writeHomeMoneyPaintCache(
+          'u1',
+          {
+            accounts: [],
+            accountTypes: [],
+            groupAccountsByType: false,
+            balancesById: new Map([['a1', 42]]),
+            periodStatLines: [],
+            lastTxnById: new Map(),
+            lastTxnReconciledById: new Map(),
+            currencySymbol: '₹',
+            dateDisplayFormat: 'DD-MM-YYYY',
+            amountDisplayFormat: 'indian',
+            fyStartMonth: 4,
+            period: { mode: 'month', anchorIso: '2026-08-01' },
+          },
+          fresh,
+        ),
+      ).toBe(true);
+      expect(readHomeMoneyPaintCache('u1')?.balancesById.get('a1')).toBe(42);
+    },
+  );
 
   it('clearAllPaints drops global recent paint', () => {
     writeGlobalRecentPaintCache('u1', {

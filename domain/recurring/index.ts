@@ -32,6 +32,7 @@ export {
 export {
   candidateKey,
   collectPostedDates,
+  datesStillOpenForTemplate,
   listAllCatchUpCandidates,
   listCatchUpCandidatesForTemplate,
   nextDueAfterResolve,

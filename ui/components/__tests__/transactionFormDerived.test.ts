@@ -179,6 +179,20 @@ describe('filterCategoryOptionsByType / filterSubcategoryOptions', () => {
       filterSubcategoryOptions(subOpts, subs, 'ce').map((o) => o.value),
     ).toEqual(['s1']);
     expect(filterSubcategoryOptions(subOpts, subs, null)).toEqual([]);
+    expect(filterSubcategoryOptions(subOpts, subs, 'missing')).toEqual([]);
+  });
+
+  it('keeps extra option fields such as the Inv badge', () => {
+    const withBadge = [
+      { value: 'ce', label: 'Food', badgeLabel: 'Inv' },
+      { value: 'ci', label: 'Salary', badgeLabel: 'Inv' },
+    ];
+    expect(filterCategoryOptionsByType(withBadge, cats, 'expense')).toEqual([
+      { value: 'ce', label: 'Food', badgeLabel: 'Inv' },
+    ]);
+    expect(filterCategoryOptionsByType(withBadge, cats, 'income')).toEqual([
+      { value: 'ci', label: 'Salary', badgeLabel: 'Inv' },
+    ]);
   });
 
   it('categoryHasSubcategories', () => {

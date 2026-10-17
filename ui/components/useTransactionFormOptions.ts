@@ -21,13 +21,15 @@ import type {
   Subcategory,
   Tag,
   Transaction,
-  TransactionType,
 } from '@/storage/local';
 import { buildAccountSelectOptions } from '@/ui/components/buildAccountSelectOptions';
 import type { SelectOption } from '@/ui/components/SelectField';
 import type { TransactionFormValues } from '@/ui/components/buildTransactionInput';
 import {
   cashbackRateOptionsFromBp,
+  filterCategoryOptionsByType,
+  filterSubcategoryOptions,
+  filterTransferToOptions,
   formRewardPointValuePaise,
   liveAccountRewardPointValuePaise,
   liveCashbackDisplay,
@@ -168,29 +170,22 @@ export function useTransactionFormOptions({
     [cashbackRates, masterScopes.cashback_rate, masterOwnerAccountId],
   );
 
-  const kindForCategories: TransactionType | null =
-    values.type === 'transfer' ? null : values.type;
-
   const categoryOptions: SelectOption[] = useMemo(() => {
-    if (!kindForCategories) return [];
-    return scopedCategories
-      .filter((c) => c.kind === kindForCategories)
-      .map((c) => ({
-        value: c.id,
-        label: masterOptionLabel(c.icon, c.name),
-        badgeLabel:
-          kindForCategories === 'expense' && c.isInvestment ? 'Inv' : undefined,
-      }));
-  }, [scopedCategories, kindForCategories]);
+    const options: SelectOption[] = scopedCategories.map((c) => ({
+      value: c.id,
+      label: masterOptionLabel(c.icon, c.name),
+      badgeLabel:
+        values.type === 'expense' && c.isInvestment ? 'Inv' : undefined,
+    }));
+    return filterCategoryOptionsByType(options, scopedCategories, values.type);
+  }, [scopedCategories, values.type]);
 
   const subOptions: SelectOption[] = useMemo(() => {
-    if (!values.categoryId) return [];
-    return scopedSubs
-      .filter((s) => s.categoryId === values.categoryId)
-      .map((s) => ({
-        value: s.id,
-        label: masterOptionLabel(s.icon, s.name),
-      }));
+    const options: SelectOption[] = scopedSubs.map((s) => ({
+      value: s.id,
+      label: masterOptionLabel(s.icon, s.name),
+    }));
+    return filterSubcategoryOptions(options, scopedSubs, values.categoryId);
   }, [scopedSubs, values.categoryId]);
 
   const accountOptions: SelectOption[] = useMemo(
@@ -203,17 +198,10 @@ export function useTransactionFormOptions({
     [accounts, groupAccountsByType, accountTypes],
   );
 
-  /** Transfer To: same grouping; hide From so user cannot pick same account. */
+  /** Same grouping as Account; hide From so both legs cannot be one account. */
   const transferToOptions: SelectOption[] = useMemo(
-    () =>
-      buildAccountSelectOptions({
-        accounts,
-        groupByType: groupAccountsByType,
-        typeOrder: accountTypes,
-        excludeIds:
-          values.accountId != null ? [values.accountId] : undefined,
-      }),
-    [accounts, groupAccountsByType, accountTypes, values.accountId],
+    () => filterTransferToOptions(accountOptions, values.accountId),
+    [accountOptions, values.accountId],
   );
 
   const modeOptions: SelectOption[] = useMemo(

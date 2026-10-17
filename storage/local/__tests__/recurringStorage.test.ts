@@ -5,6 +5,8 @@
 
 import {
   candidateKey,
+  datesStillOpenForTemplate,
+  listCatchUpCandidatesForTemplate,
   type CatchUpCandidate,
 } from '@/domain/recurring';
 
@@ -12,6 +14,7 @@ import type { AppDatabase } from '../db';
 import {
   acceptRecurringCandidate,
   cancelRecurringCandidate,
+  templateToSchedule,
 } from '../recurringCatchUp';
 import {
   createRecurringTemplate,
@@ -410,6 +413,110 @@ describe('recurring storage', () => {
     expect(second.transaction.id).toBe(first.transaction.id);
     expect(mockLive.transactions).toHaveLength(1);
     expect(createTransactionInWriteMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('accepts the earlier of two open dates and leaves next_due on the later one', async () => {
+    const { db } = createMemoryDb();
+    const created = await createRecurringTemplate(db, 'user-1', rentInput);
+    const today = '2026-02-15';
+    const open = listCatchUpCandidatesForTemplate(
+      templateToSchedule(created, []),
+      today,
+    );
+    expect(open.map((c) => c.scheduledDate)).toEqual([
+      '2026-01-01',
+      '2026-02-01',
+    ]);
+    const earlier = open[0]!;
+
+    await acceptRecurringCandidate(
+      db,
+      'user-1',
+      earlier,
+      datesStillOpenForTemplate(open, earlier.templateId, earlier.key),
+    );
+
+    expect(mockLive.transactions.map((t) => t.transaction_date)).toEqual([
+      '2026-01-01',
+    ]);
+    const after = await getRecurringTemplate(db, 'user-1', created.id);
+    expect(after?.nextDueDate).toBe('2026-02-01');
+    expect(after?.lastPostedDate).toBe('2026-01-01');
+    const stillOpen = listCatchUpCandidatesForTemplate(
+      templateToSchedule(after!, ['2026-01-01']),
+      today,
+    );
+    expect(stillOpen.map((c) => c.scheduledDate)).toEqual(['2026-02-01']);
+  });
+
+  it('accept all posts one row per open date', async () => {
+    const { db } = createMemoryDb();
+    const created = await createRecurringTemplate(db, 'user-1', rentInput);
+    const open = listCatchUpCandidatesForTemplate(
+      templateToSchedule(created, []),
+      '2026-02-15',
+    );
+    const ordered = [...open].sort((a, b) =>
+      a.scheduledDate < b.scheduledDate
+        ? -1
+        : a.scheduledDate > b.scheduledDate
+          ? 1
+          : 0,
+    );
+    let remaining = [...ordered];
+    for (const c of ordered) {
+      await acceptRecurringCandidate(
+        db,
+        'user-1',
+        c,
+        datesStillOpenForTemplate(remaining, c.templateId, c.key),
+      );
+      remaining = remaining.filter((x) => x.key !== c.key);
+    }
+
+    expect(mockLive.transactions).toHaveLength(open.length);
+    expect(mockLive.transactions.map((t) => t.transaction_date)).toEqual([
+      '2026-01-01',
+      '2026-02-01',
+    ]);
+    const after = await getRecurringTemplate(db, 'user-1', created.id);
+    expect(after?.nextDueDate).toBe('2026-03-01');
+    expect(after?.lastPostedDate).toBe('2026-02-01');
+  });
+
+  it('a skipped date stays out of the open list and is not posted', async () => {
+    const { db, templates } = createMemoryDb();
+    const created = await createRecurringTemplate(db, 'user-1', rentInput);
+    const row = templates.find((t) => t.id === created.id);
+    expect(row).toBeDefined();
+    row!.skip_dates = JSON.stringify(['2026-02-01']);
+
+    const reloaded = await getRecurringTemplate(db, 'user-1', created.id);
+    expect(reloaded?.skipDates).toEqual(['2026-02-01']);
+    const open = listCatchUpCandidatesForTemplate(
+      templateToSchedule(reloaded!, []),
+      '2026-03-15',
+    );
+    expect(open.map((c) => c.scheduledDate)).toEqual([
+      '2026-01-01',
+      '2026-03-01',
+    ]);
+    const earlier = open[0]!;
+    const remaining = datesStillOpenForTemplate(
+      open,
+      earlier.templateId,
+      earlier.key,
+    );
+    expect(remaining).toEqual(['2026-03-01']);
+
+    await acceptRecurringCandidate(db, 'user-1', earlier, remaining);
+
+    expect(mockLive.transactions.map((t) => t.transaction_date)).toEqual([
+      '2026-01-01',
+    ]);
+    const after = await getRecurringTemplate(db, 'user-1', created.id);
+    expect(after?.nextDueDate).toBe('2026-03-01');
+    expect(after?.skipDates).toEqual([]);
   });
 
   it('unique constraint on Accept maps to the already-posted occurrence', async () => {

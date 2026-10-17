@@ -76,6 +76,7 @@ export {
   listUpcomingStatementCloseIsos,
   openStatementWindow,
   previousStatementCloseIso,
+  statementCloseContainingDate,
   statementCloseIso,
   statementCycleWindowForDate,
   isStatementCycleWindow,

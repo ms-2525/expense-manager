@@ -6,21 +6,33 @@
  */
 
 import React from 'react';
-import { StyleSheet } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text } from 'react-native';
 import renderer, { act } from 'react-test-renderer';
 import type { ReactTestInstance } from 'react-test-renderer';
 
-jest.mock('expo-router', () => ({
-  useRouter: () => ({ back: jest.fn() }),
-  useLocalSearchParams: () => ({
-    startIso: '2026-07-03',
-    endIso: '2026-08-02',
-    accountId: 'card-1',
-    hideArchived: '1',
-    lockAccount: '1',
-  }),
-  useFocusEffect: jest.fn(),
-}));
+type CashbackFocus = { current: (() => void) | null };
+
+jest.mock('expo-router', () => {
+  const React = require('react');
+  const bag: CashbackFocus = { current: null };
+  (globalThis as { __cashbackFocus?: CashbackFocus }).__cashbackFocus = bag;
+  return {
+    useRouter: () => ({ back: jest.fn() }),
+    useLocalSearchParams: () => ({
+      startIso: '2026-07-03',
+      endIso: '2026-08-02',
+      accountId: 'card-1',
+      hideArchived: '1',
+      lockAccount: '1',
+    }),
+    useFocusEffect: (cb: () => void) => {
+      React.useEffect(() => {
+        bag.current = cb;
+        cb();
+      }, [cb]);
+    },
+  };
+});
 
 jest.mock('@expo/vector-icons', () => ({
   Ionicons: 'Ionicons',
@@ -52,16 +64,6 @@ jest.mock('@/storage/local/profile', () => ({
 
 jest.mock('@/ui/navigation/useEnterTransitionReady', () => ({
   useEnterTransitionReady: () => true,
-}));
-
-jest.mock('@/ui/hooks/useSoftRefreshLoading', () => ({
-  useSoftRefreshLoading: () => ({
-    loading: false,
-    setLoading: jest.fn(),
-    beginSoftLoad: jest.fn(),
-    markSoftPainted: jest.fn(),
-    clearSoftPainted: jest.fn(),
-  }),
 }));
 
 jest.mock('@/ui/hooks/useNoticeDialog', () => ({
@@ -130,7 +132,60 @@ jest.mock('@/ui/components/AppHeader', () => {
   };
 });
 
+import { listTransactionsForSearch } from '@/storage/local';
+
 import { CashbackRatesApplyScreen } from '../CashbackRatesApplyScreen';
+
+const search = listTransactionsForSearch as jest.Mock;
+
+function cashbackFocus(): CashbackFocus {
+  return (globalThis as { __cashbackFocus?: CashbackFocus }).__cashbackFocus!;
+}
+
+/** Enough for the in-memory pool. The list itself is mocked. */
+const spend = {
+  id: 't1',
+  displayId: 'T-1',
+  transactionDate: '2026-07-15',
+  type: 'expense',
+  remarks: null,
+  amountMinor: 100,
+  outflowAccountId: 'card-1',
+  inflowAccountId: null,
+  categoryId: null,
+  subcategoryId: null,
+  payeeId: null,
+  paymentModeId: null,
+  linkedTransactionId: null,
+  isReconciled: false,
+  status: 'manual',
+  tagIds: [] as string[],
+  categoryIsInvestment: false,
+  cashbackPercentBp: null,
+};
+
+function textOf(node: ReactTestInstance): string {
+  const children = node.props.children;
+  if (typeof children === 'string' || typeof children === 'number') {
+    return String(children);
+  }
+  if (Array.isArray(children)) {
+    return children.filter((part) => typeof part === 'string').join('');
+  }
+  return '';
+}
+
+function allText(tree: renderer.ReactTestRenderer): string {
+  return tree.root.findAllByType(Text).map(textOf).join('\n');
+}
+
+async function mountApply() {
+  let tree: renderer.ReactTestRenderer;
+  await act(async () => {
+    tree = renderer.create(<CashbackRatesApplyScreen />);
+  });
+  return tree!;
+}
 
 function flattenFlex(style: unknown): number | undefined {
   if (style == null) return undefined;
@@ -151,13 +206,15 @@ function ancestors(node: ReactTestInstance): ReactTestInstance[] {
 }
 
 describe('CashbackRatesApplyScreen list fill', () => {
-  it('keeps a flex:1 chain from the match list up to the dock sibling', () => {
-    let tree: renderer.ReactTestRenderer;
-    act(() => {
-      tree = renderer.create(<CashbackRatesApplyScreen />);
-    });
+  beforeEach(() => {
+    search.mockReset();
+    search.mockImplementation(async () => []);
+  });
 
-    const list = tree!.root.findByProps({ testID: 'match-list' });
+  it('keeps a flex:1 chain from the match list up to the dock sibling', async () => {
+    const tree = await mountApply();
+
+    const list = tree.root.findByProps({ testID: 'match-list' });
     const dock = tree!.root.findByProps({ testID: 'apply-dock' });
 
     const dockAncestors = new Set(ancestors(dock));
@@ -173,5 +230,59 @@ describe('CashbackRatesApplyScreen list fill', () => {
     for (const node of untilShared) {
       expect(flattenFlex(node.props.style)).toBe(1);
     }
+  });
+
+  it('shows the spinner on first load, then the list', async () => {
+    let release: (rows: unknown[]) => void = () => undefined;
+    search.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          release = resolve;
+        }),
+    );
+
+    const tree = await mountApply();
+    expect(tree.root.findAllByType(ActivityIndicator).length).toBeGreaterThan(0);
+    expect(tree.root.findAllByProps({ testID: 'match-list' })).toHaveLength(0);
+
+    await act(async () => {
+      release([spend]);
+    });
+
+    expect(tree.root.findByProps({ testID: 'match-list' })).toBeTruthy();
+    expect(tree.root.findAllByType(ActivityIndicator)).toHaveLength(0);
+    expect(allText(tree)).not.toContain('Could not load search');
+  });
+
+  it('keeps the list and shows the error inline when a reload fails', async () => {
+    search.mockImplementation(async () => [spend]);
+    const tree = await mountApply();
+    expect(tree.root.findByProps({ testID: 'match-list' })).toBeTruthy();
+
+    search.mockImplementation(async () => {
+      throw new Error('disk');
+    });
+    await act(async () => {
+      cashbackFocus().current?.();
+    });
+
+    expect(tree.root.findByProps({ testID: 'match-list' })).toBeTruthy();
+    expect(allText(tree)).toContain('disk');
+    expect(tree.root.findAllByProps({ title: 'Could not load search' })).toHaveLength(
+      0,
+    );
+    expect(tree.root.findAllByProps({ label: 'Try again' })).toHaveLength(0);
+  });
+
+  it('shows full-screen Try again when a load fails and there are no rows', async () => {
+    search.mockImplementation(async () => {
+      throw new Error('disk');
+    });
+    const tree = await mountApply();
+
+    expect(tree.root.findAllByProps({ testID: 'match-list' })).toHaveLength(0);
+    expect(tree.root.findByProps({ title: 'Could not load search' })).toBeTruthy();
+    expect(allText(tree)).toContain('disk');
+    expect(tree.root.findByProps({ label: 'Try again' })).toBeTruthy();
   });
 });

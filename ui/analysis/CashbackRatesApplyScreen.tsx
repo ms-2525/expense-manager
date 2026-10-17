@@ -103,6 +103,7 @@ import { WarningDialog } from '@/ui/components/WarningDialog';
 import { useSoftRefreshLoading } from '@/ui/hooks/useSoftRefreshLoading';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
 import { useEnterTransitionReady } from '@/ui/navigation/useEnterTransitionReady';
+import { listRefreshPaint } from '@/ui/presentation/listRefreshPaint';
 import {
   searchEmptyBody,
   searchResultCountLabel,
@@ -470,7 +471,13 @@ export function CashbackRatesApplyScreen() {
     hasQueryOrFilters,
     amountDisplayFormat,
   });
-  const showResultCount = enterReady && !loading && !error;
+  const paint = listRefreshPaint({
+    loading,
+    error,
+    rowCount: pool.length,
+  });
+  const showResultCount =
+    enterReady && (paint === 'list' || paint === 'empty');
   const allVisibleSelected =
     liveResults.length > 0 &&
     liveResults.every((r) => selectedIds.has(r.id));
@@ -624,20 +631,21 @@ export function CashbackRatesApplyScreen() {
         />
       ) : null}
 
-      {loading ? (
+      {paint === 'loading' ? (
         <View style={styles.centered}>
           <LoadingSpinner />
         </View>
-      ) : error ? (
+      ) : paint === 'error' ? (
         <View style={styles.errorWrap}>
           <LoadErrorState
             title="Could not load search"
-            body={error}
+            body={error ?? 'Could not load search.'}
             onRetry={() => void load()}
           />
         </View>
       ) : (
         <View style={styles.resultsWrap}>
+          {error ? <Text style={styles.refreshError}>{error}</Text> : null}
           <LedgerDaySectionList
             sections={sections}
             keyExtractor={(item) => item.id}
@@ -822,6 +830,12 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     width: '100%',
+  },
+  refreshError: {
+    fontFamily: fonts.medium,
+    fontSize: fontSize.sm,
+    color: colors.moneyNegative,
+    marginBottom: space[8],
   },
   list: {
     paddingBottom: space[16],
