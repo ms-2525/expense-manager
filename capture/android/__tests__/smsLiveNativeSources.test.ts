@@ -26,14 +26,12 @@ const { RELEASE_APPLICATION_ID } = require('../../../plugins/androidDevVariantId
 describe('smsLiveNativeSources', () => {
   const pkg = RELEASE_APPLICATION_ID;
 
-  it('receiver listens for SMS_RECEIVED and posts the tray when JS is not alive', () => {
+  it('receiver listens for SMS_RECEIVED and owns the tray in every app state', () => {
     const src = smsLiveReceiverSource(pkg);
     expect(src).toContain(`package ${pkg}.sms`);
     expect(src).toContain('class SmsLiveReceiver');
     expect(src).toContain('SMS_RECEIVED_ACTION');
-    expect(src).toContain('isJsListenerAlive');
-    expect(src).toContain('sms_js_liveness');
-    expect(src).toContain('4000L');
+    expect(/isJsListenerAlive|sms_js_liveness|JS_LIVENESS/.test(src)).toBe(false);
     expect(src).toContain(SMS_LIVE_NATIVE_CONFIG_FILENAME);
     expect(src).toContain('NotificationManagerCompat');
     expect(src).toContain(SMS_LIVE_CHANNEL_ID);

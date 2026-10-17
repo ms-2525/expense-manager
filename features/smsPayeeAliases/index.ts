@@ -63,4 +63,3 @@ export { PayeeAliasListPills } from './ui/PayeeAliasListPills';
 export { SmsPayeeMatchPills } from './ui/SmsPayeeMatchPills';
 export { usePayeeAliasIndex } from './ui/usePayeeAliasIndex';
 export { useSmsPayeeMatch } from './ui/useSmsPayeeMatch';
-export { loadSmsTrayPayeeName } from './loadSmsTrayPayeeName';

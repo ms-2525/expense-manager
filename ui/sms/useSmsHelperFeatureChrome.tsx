@@ -12,6 +12,7 @@ import {
 } from '@/ui/components/WarningDialog';
 import { ensureSmsNotificationSetup } from '@/ui/sms/notifications';
 import { SmsHelperFeatureHeaderButton } from '@/ui/sms/SmsHelperFeatureHeaderButton';
+import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
 import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
 
 type Props = {
@@ -36,6 +37,7 @@ export function useSmsHelperFeatureChrome({
 } {
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
+  const { showError, noticeDialog } = useNoticeDialog();
 
   const openDialog = useCallback(() => setVisible(true), []);
 
@@ -59,11 +61,13 @@ export function useSmsHelperFeatureChrome({
         if (patch.parsingEnabled) {
           await onParsingTurnedOn();
         }
+      } catch (error) {
+        showError('Could not update SMS capture', error);
       } finally {
         setBusy(false);
       }
     },
-    [userId, onTogglesChange, onParsingTurnedOn],
+    [userId, onTogglesChange, onParsingTurnedOn, showError],
   );
 
   const onParsingChange = useCallback(
@@ -77,15 +81,19 @@ export function useSmsHelperFeatureChrome({
     (next: boolean) => {
       if (!toggles.parsingEnabled) return;
       void (async () => {
-        if (next) {
-          // Arm tray channel + POST_NOTIFICATIONS before the first bank SMS.
-          const ready = await ensureSmsNotificationSetup();
-          if (!ready) return;
+        try {
+          if (next) {
+            // Arm tray channel + POST_NOTIFICATIONS before the first bank SMS.
+            const ready = await ensureSmsNotificationSetup();
+            if (!ready) return;
+          }
+          await persistToggles({ liveNotificationsEnabled: next });
+        } catch (error) {
+          showError('Could not enable live SMS notifications', error);
         }
-        await persistToggles({ liveNotificationsEnabled: next });
       })();
     },
-    [persistToggles, toggles.parsingEnabled],
+    [persistToggles, toggles.parsingEnabled, showError],
   );
 
   const headerButton = (
@@ -99,6 +107,7 @@ export function useSmsHelperFeatureChrome({
     toggles.parsingEnabled && toggles.liveNotificationsEnabled;
 
   const dialog = (
+    <>
     <CenteredOverlay
       visible={visible}
       onDismiss={closeDialog}
@@ -141,6 +150,8 @@ export function useSmsHelperFeatureChrome({
       </View>
       </WarningDialogBody>
     </CenteredOverlay>
+    {noticeDialog}
+    </>
   );
 
   return { headerButton, dialog };

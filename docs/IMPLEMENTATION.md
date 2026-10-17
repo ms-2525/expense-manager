@@ -1244,7 +1244,7 @@ Stack title: **Edit transaction**. Footer: Cancel · **Delete** · Save.
 |------|---------|------|------------|---------------|
 | **Foreground catch-up** | App → `active`; SMS permission granted | `SmsProvider.refreshCatchUp` → `runCatchUpSync` | Full rebuild: 90 days ∩ 100 SMS | None |
 | **Full Rescan** | Inbox ↻ (after dialog) or Settings **Full Rescan** | `runFullRescan` — clears `cancelled` fingerprints first, then same rebuild | Same window; cancelled return | None |
-| **Live** | SMS arrives | **App open (JS pumping):** `subscribeToIncomingSms` → `processLiveSms` + rich tray. **Background / killed / JS frozen:** `SmsLiveReceiver` posts the Bank SMS tray item **immediately** (NotificationCompat). Native skips only when the JS `sms_js_liveness` heartbeat is **fresh** — not `isVisible` / `IMPORTANCE_FOREGROUND`. Live on/off + skip/currency/expense/income keywords, payees, account keywords, and the profile date/time format are a JSON file (`sms_live_native.json`) written when SMS Helper settings/toggles change and when the app leaves the foreground. No headless JS, no FGS. | Prepends **one** candidate when UI path runs; catch-up rebuilds list on return | System tray if amount + live toggles On. Title is Amount \| Payee \| Date \| Time. Same body-hash tray id so a later JS post replaces the native one instead of stacking. |
+| **Live** | SMS arrives | `SmsLiveReceiver` is the **sole notification poster**, in foreground, background, and closed states. It posts NotificationCompat immediately from `sms_live_native.json` (toggles, keywords, payees, account keywords, profile date/time format). There is no JS heartbeat or foreground skip. JS `subscribeToIncomingSms` → `processLiveSms` only updates the inbox; delayed events never post a second notification. The native snapshot is refreshed on settings changes and app-state changes. No headless JS, no FGS. | Prepends **one** candidate when UI path runs; catch-up rebuilds list on return | System tray if amount + parsing/live toggles On. The same native Amount \| Payee \| Date \| Time content is used in every state. Repeat broadcasts replace the same body-hash tray item. |
 
 **Shared rebuild** (`application/sms/sync.ts` → `rebuildPendingInbox`):
 
@@ -1256,24 +1256,25 @@ Stack title: **Edit transaction**. Footer: Cancel · **Delete** · Save.
 
 #### 5.20.2 Live notification (as-built)
 
-**Files:** `capture/android/smsListener.ts`, `enrichLiveSms.ts`, `application/sms/sync.ts` (`processLiveSms`), `ui/sms/notifications.ts`, `ui/sms/SmsProvider.tsx`.
+**Files:** `plugins/smsLiveNativeSources.js` (sole native poster), `capture/android/smsLiveNativeConfig.ts` (atomic settings snapshot), `capture/android/smsListener.ts`, `enrichLiveSms.ts`, `application/sms/sync.ts` (`processLiveSms`, inbox only), `ui/sms/notifications.ts` (permissions/tap compatibility), `ui/sms/SmsProvider.tsx`.
 
 | Step | Behaviour |
 |------|-----------|
 | Listen | `react-native-android-sms-listener` — one broadcast per SMS (body + sender) |
 | Enrich | Read last **5 min**, max **30** inbox rows; match body + sender → `deviceSmsId` for `dev:{id}` fingerprint |
 | Parse | Same rules as inbox (`parseSmsMessage`) — honour cancelled/added |
-| Skip | No tray alert; watermark may still advance |
-| Candidate + amount | Prepend to `candidates` state; post immediately with `scheduleNotificationAsync` `trigger: null`. **Do not** wait in-process or use `TIME_INTERVAL` (JS timers freeze in the background; Doze batches inexact alarms). Parse still runs at once on the UI path. |
-| Title | **Amount \| Payee \| Date \| Time** (`formatSmsTraySummary`). Amount is the signed profile format (same as the inbox card). Payee is included only when SMS Add would quiet-fill exactly one saved payee name or alias; no hit or several hits leave that spot out. Date and time use the profile display prefs (12h → AM/PM). A date parsed from the SMS with no clock does not invent a time. |
-| Body | The same summary line, then cautions, then the full SMS (BigText). |
+| Skip | JS creates no inbox candidate; watermark may still advance. Native notifications independently use the saved keyword/amount gate. |
+| Candidate + amount | JS prepends to `candidates` state only. Android posts immediately from SMS_RECEIVED; notification delivery does not wait for parsing, inbox reads, JS timers, or a settings refresh. |
+| Title | **Amount \| Payee \| Date \| Time**, rendered by the existing Android receiver in every app state. Amount preserves the full token at the first currency chip in the SMS. Payee is one saved name/alias in the applicable scope; ambiguous/missing hits are omitted. Date/time use the native snapshot of profile display preferences. A parsed date with no clock leaves time empty. |
+| Body | The native summary line, then the full SMS (BigText). Parse cautions remain on inbox cards; JS does not enrich or replace tray content. |
 | Icon | **Small** (status bar): white `$` ring silhouette, tinted `#00B4FF`. **Large** (shade card left avatar): full-colour app logo (`notification_large_icon` from `assets/images/icon.png`). Icons are **native APK resources** — Metro reload never updates them; rebuild + reinstall required. |
 | Channel | `sms-candidates` / Bank SMS / HIGH |
 | Tap | Expo tray listener **and** `consumeColdStartSmsNotificationTap` **and** native doorway `/sms-live-tap?fp=` **queue** the SMS id + body (`rememberSmsNotificationTap`). Add opens only after the UI is hot (`userId` + `inboxReady`) via `/transactions/new?smsFingerprint=`. If a catch-up is still running and that SMS is not in the list yet, Add waits. Cold start may paint Home first, then push Add with the parsed fields. Last OS response is cleared only after that push. Add looks up the inbox card with `findSmsCandidate` (exact id, then live `hash:…` alias, then unique SMS body) before “SMS candidate not found”. |
-| Background | `SmsLiveReceiver` (plugin writes `SmsLiveReceiver.kt` on prebuild; `android/` is gitignored) posts NotificationCompat on the Bank SMS channel. Title is the same **Amount \| Payee \| Date \| Time** line: amount is the full token by the first currency chip (not the first three digits), date/time follow `extractDate` (SMS clock, otherwise the SMS arrival time), payee is the one quiet-fill name. Expanded text repeats that line, then the SMS. The gate file `sms_live_native.json` also carries payees, account keywords, payee scope, and the profile date/time format, rewritten when SMS settings change and when the app leaves the foreground. Tap is `expensemanager://sms-live-tap?fp=` → doorway queues Add. Missing the class → SMS_RECEIVED cannot post. Verify with `npm run verify:android-sms`. Native change needs **rebuild + reinstall**. |
-| JS liveness | `SmsProvider` pulses `sms_js_liveness` in `documentDirectory` every 1s while the JS listener is on and AppState is `active`; deletes the file on Home / teardown. Native skip = file exists and age ≤ 4s. Frozen JS → stale/missing file → native posts. Plugin `1.9.2`. |
-| Live toggle | Turning **Live notifications** On runs `ensureSmsNotificationSetup` first (POST_NOTIFICATIONS + Bank SMS channel). If permission denied, Live stays Off. |
-| Dedupe | Session fingerprint/body sets — only after permission/channel succeed (denied permission must not permanently silence that SMS). |
+| Native delivery | `SmsLiveReceiver` (plugin writes Kotlin on prebuild; `android/` is gitignored) posts NotificationCompat on Bank SMS in **every app state**. The existing Android amount/payee/date/time renderer, channel, icon, and tap link are unchanged. `sms_live_native.json` carries the saved notification settings. Tap is `expensemanager:///sms-live-tap?fp=` → doorway queues Add. Verify with `npm run verify:android-sms`, which also rejects stale generated sources. Plugin `1.9.3`; rebuild + install the matching JS/native APK. Metro reload alone cannot enable the new delivery path. |
+| Settings publication | JS writes a unique temporary file beside `sms_live_native.json`, then moves it over the live file without deleting the live file first. Requests publish in order. The receiver sees the previous complete snapshot until the replacement is complete; failed write/move keeps that snapshot and reports an inbox error or the shared SMS-capture error notice. No second cache or schema change. |
+| Ownership | Android always owns live SMS notifications. JS performs inbox updates, permission/channel setup, native-settings sync, and tap routing. Existing `sms_js_liveness` files from older installs are ignored. |
+| Live toggle | Turning **Live notifications** On runs `ensureSmsNotificationSetup` first (POST_NOTIFICATIONS + Bank SMS channel). If permission denied, Live stays Off. Settings publication must finish before the toggle reports success. Setup/save/publication failures use the shared error notice and permit retry. |
+| Dedupe | Native tray id is `sms-candidate:bodyhash:` + the trimmed SMS body hash. Repeat broadcasts replace that item instead of stacking. JS coalesces in-flight inbox events but never posts notifications, including after reopening. |
 
 **Dismiss vs tray Clear (locked behaviour):**
 
@@ -1283,7 +1284,7 @@ Stack title: **Edit transaction**. Footer: Cancel · **Delete** · Save.
 | Later SMS | Posts **new** notification only — does **not** re-show cleared alerts |
 | **Dismiss** on inbox card | `sms_fingerprint_state.cancelled` — hidden until **Hard refresh** (dismissed SMS will be shown again). Slide-away is optimistic; if the hide fails to save, the card comes back and the inbox error banner shows. No confirm (Hard refresh is undo). |
 
-**When live does not run:** Live toggle Off; skip/OTP; no amount (no notify, may still list); cancelled/added fingerprint; missing `sms_live_native.json` (native fail-closed). Catch-up on open still rebuilds the inbox list and does **not** re-post tray items.
+**When live does not notify:** Parsing or Live toggle Off; native skip/OTP keywords; no matching currency/type/amount; missing/disabled `sms_live_native.json`; notification permission/channel disabled by Android. Cancelled/added fingerprints continue to filter the inbox. The native receiver handles new broadcasts from its settings snapshot and does not read ledger fingerprint state. Catch-up on open still rebuilds the inbox list and does **not** re-post tray items.
 
 #### 5.20.3 SMS inbox — `/sms-inbox`
 

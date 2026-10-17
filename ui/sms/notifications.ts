@@ -1,42 +1,13 @@
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
-import {
-  collectSmsParseCautions,
-  formatSmsTraySummary,
-  smsLiveTrayBodyHash,
-  smsParseCautionSummary,
-} from '@/domain/sms';
-import type { SmsCandidate, SmsAccountChip } from '@/domain/sms';
-import type { DateDisplayFormat, TimeDisplayFormat } from '@/domain/dates';
-import {
-  DEFAULT_DATE_DISPLAY_FORMAT,
-  DEFAULT_TIME_DISPLAY_FORMAT,
-} from '@/domain/dates';
-import {
-  DEFAULT_AMOUNT_DISPLAY_FORMAT,
-  formatSignedMoneyMinor,
-  type AmountDisplayFormat,
-} from '@/domain/money';
-import {
-  ANDROID_TRAY_NOTIFICATION_COLOR,
-  ensureAndroidTrayNotificationPresentation,
-} from '@/ui/notifications/androidTray';
-import { smsCandidateDateTimeLabels } from '@/ui/sms/formatSmsDisplay';
+import { ensureAndroidTrayNotificationPresentation } from '@/ui/notifications/androidTray';
 import {
   rememberSmsNotificationTap,
   __resetSmsNotificationTapForTests,
 } from '@/ui/sms/smsNotificationTap';
 
 const SMS_CHANNEL_ID = 'sms-candidates';
-
-/**
- * Session dedupe: Android SMS_RECEIVED can fire more than once for one message
- * (OEM / dual-SIM quirks). Without this, each fire posts a separate tray item.
- * Cleared only on process death — fine for live alerts.
- */
-const notifiedFingerprints = new Set<string>();
-const notifiedBodyKeys = new Set<string>();
 
 export async function ensureSmsNotificationSetup(): Promise<boolean> {
   if (Platform.OS !== 'android') return false;
@@ -54,147 +25,10 @@ export async function ensureSmsNotificationSetup(): Promise<boolean> {
   return true;
 }
 
-/** Stable tray id so re-fires (and the native receiver) replace the same item. */
-export function smsNotificationIdentifierFromBody(body: string): string {
-  return `sms-candidate:bodyhash:${smsLiveTrayBodyHash(body)}`;
-}
-
-/** Body-only key when fingerprint may differ (enrich race: hash vs dev:id). */
-export function smsNotificationBodyKey(body: string): string {
-  return `body:${body.trim()}`;
-}
-
-/**
- * Android titles are one line and ellipsize. The same summary is the first
- * body line so expanding the shade still shows Amount | Payee | Date | Time.
- */
-export function buildSmsNotificationContent(
-  candidate: SmsCandidate,
-  _accounts: readonly SmsAccountChip[],
-  currencySymbol: string,
-  dateDisplayFormat: DateDisplayFormat = DEFAULT_DATE_DISPLAY_FORMAT,
-  timeDisplayFormat: TimeDisplayFormat = DEFAULT_TIME_DISPLAY_FORMAT,
-  amountDisplayFormat: AmountDisplayFormat = DEFAULT_AMOUNT_DISPLAY_FORMAT,
-  payeeName: string | null = null,
-): { title: string; body: string } {
-  const amount =
-    candidate.amountMinor != null
-      ? formatSignedMoneyMinor(
-          candidate.typeGuess === 'income'
-            ? candidate.amountMinor
-            : -candidate.amountMinor,
-          currencySymbol,
-          amountDisplayFormat,
-        ).text
-      : 'Amount unknown';
-  const { date, time } = smsCandidateDateTimeLabels(
-    candidate,
-    dateDisplayFormat,
-    timeDisplayFormat,
-  );
-  const summaryLine = formatSmsTraySummary({
-    amount,
-    payee: payeeName,
-    date,
-    time,
-  });
-  const cautionLine = smsParseCautionSummary(
-    collectSmsParseCautions(candidate),
-  );
-  const bodyParts = [summaryLine];
-  if (cautionLine) bodyParts.push(cautionLine);
-  bodyParts.push('', candidate.body);
-  return {
-    title: summaryLine,
-    body: bodyParts.join('\n'),
-  };
-}
-
-/**
- * @returns true if a new notification was scheduled, false if skipped as duplicate.
- */
-export async function showSmsCandidateNotification(
-  candidate: SmsCandidate,
-  accounts: readonly SmsAccountChip[],
-  currencySymbol: string,
-  dateDisplayFormat: DateDisplayFormat = DEFAULT_DATE_DISPLAY_FORMAT,
-  timeDisplayFormat: TimeDisplayFormat = DEFAULT_TIME_DISPLAY_FORMAT,
-  amountDisplayFormat: AmountDisplayFormat = DEFAULT_AMOUNT_DISPLAY_FORMAT,
-  payeeName: string | null = null,
-): Promise<boolean> {
-  if (Platform.OS !== 'android' || candidate.amountMinor == null) return false;
-
-  const fingerprintKey = candidate.fingerprint;
-  const bodyKey = smsNotificationBodyKey(candidate.body);
-  if (
-    notifiedFingerprints.has(fingerprintKey) ||
-    notifiedBodyKeys.has(bodyKey)
-  ) {
-    return false;
-  }
-
-  // Permission/channel first — never mark dedupe if we cannot post (otherwise
-  // one denied attempt permanently silences that SMS for the process lifetime).
-  const ready = await ensureSmsNotificationSetup();
-  if (!ready) return false;
-
-  if (
-    notifiedFingerprints.has(fingerprintKey) ||
-    notifiedBodyKeys.has(bodyKey)
-  ) {
-    return false;
-  }
-  // Mark before post so concurrent re-fires of the same SMS are dropped.
-  notifiedFingerprints.add(fingerprintKey);
-  notifiedBodyKeys.add(bodyKey);
-
-  try {
-    const { title, body } = buildSmsNotificationContent(
-      candidate,
-      accounts,
-      currencySymbol,
-      dateDisplayFormat,
-      timeDisplayFormat,
-      amountDisplayFormat,
-      payeeName,
-    );
-    await Notifications.scheduleNotificationAsync({
-      identifier: smsNotificationIdentifierFromBody(candidate.body),
-      content: {
-        title,
-        body,
-        data: {
-          smsFingerprint: candidate.fingerprint,
-          smsBody: candidate.body,
-        },
-        ...(Platform.OS === 'android'
-          ? {
-              channelId: SMS_CHANNEL_ID,
-              color: ANDROID_TRAY_NOTIFICATION_COLOR,
-              // Unique id already; MAX so a later SMS can still heads-up
-              // instead of only landing silently in the shade.
-              priority: Notifications.AndroidNotificationPriority.MAX,
-              sound: true,
-              vibrate: [0, 250, 250, 250],
-            }
-          : undefined),
-      },
-      trigger: null,
-    });
-    return true;
-  } catch (error) {
-    notifiedFingerprints.delete(fingerprintKey);
-    notifiedBodyKeys.delete(bodyKey);
-    throw error;
-  }
-}
-
 const handledTapIds = new Set<string>();
 
-/** Test / dev only — clears session dedupe + queued tap. */
+/** Test / dev only — clears response dedupe + queued tap. */
 export function __resetSmsNotificationDedupeForTests(): void {
-  notifiedFingerprints.clear();
-  notifiedBodyKeys.clear();
   handledTapIds.clear();
   __resetSmsNotificationTapForTests();
 }

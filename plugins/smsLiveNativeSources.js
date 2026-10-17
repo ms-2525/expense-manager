@@ -1,15 +1,11 @@
 /**
- * Native Kotlin for background live SMS (SmsLiveReceiver).
+ * Native Kotlin for live SMS in every app state (SmsLiveReceiver).
  * Written into gitignored android/ on every prebuild — keep templates here so
  * the Expo config plugin and verify/tests share one source of truth.
  *
  * The receiver posts the Bank SMS tray item itself. Do not start JS / FGS /
  * HeadlessJsTaskService — those freeze until the UI is opened.
  */
-
-/** Must match `capture/android/smsJsLiveness.ts`. */
-const SMS_JS_LIVENESS_FILENAME = 'sms_js_liveness';
-const SMS_JS_LIVENESS_MAX_AGE_MS = 4000;
 
 /** Must match `capture/android/smsLiveNativeConfig.ts`. */
 const SMS_LIVE_NATIVE_CONFIG_FILENAME = 'sms_live_native.json';
@@ -115,15 +111,13 @@ import java.util.Locale
  * Do not boot JS here. Headless JS shares the UI thread and only runs after
  * the app is opened on OEMs that freeze JS in the background.
  *
- * A fresh JS liveness file means the foreground listener is pumping — skip
- * so that path can post the richer parsed tray item. Tray id is a body hash
- * so a later JS post replaces this one instead of stacking.
+ * This is the sole live-notification poster, including while the app is open.
+ * JS only updates the inbox. A body-hash tray id replaces repeat broadcasts
+ * rather than stacking multiple notifications for one SMS.
  */
 class SmsLiveReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent?) {
     if (intent?.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION) return
-    if (isJsListenerAlive(context)) return
-
     val config = readLiveConfig(context) ?: return
     if (!config.enabled) return
 
@@ -232,18 +226,6 @@ class SmsLiveReceiver : BroadcastReceiver() {
     manager.createNotificationChannel(channel)
   }
 
-  private fun isJsListenerAlive(context: Context): Boolean {
-    return try {
-      val file = File(context.filesDir, JS_LIVENESS_FILENAME)
-      if (!file.isFile) return false
-      val written = file.readText().trim().toLongOrNull() ?: return false
-      val age = System.currentTimeMillis() - written
-      age in 0L..JS_LIVENESS_MAX_AGE_MS
-    } catch (_error: Exception) {
-      false
-    }
-  }
-
   private fun readLiveConfig(context: Context): LiveConfig? {
     return try {
       val file = File(context.filesDir, CONFIG_FILENAME)
@@ -320,8 +302,6 @@ class SmsLiveReceiver : BroadcastReceiver() {
   }
 
   companion object {
-    private const val JS_LIVENESS_FILENAME = "${SMS_JS_LIVENESS_FILENAME}"
-    private const val JS_LIVENESS_MAX_AGE_MS = ${SMS_JS_LIVENESS_MAX_AGE_MS}L
     private const val CONFIG_FILENAME = "${SMS_LIVE_NATIVE_CONFIG_FILENAME}"
     private const val CHANNEL_ID = "${SMS_LIVE_CHANNEL_ID}"
     private const val AMOUNT_WINDOW = 24
@@ -718,8 +698,6 @@ module.exports = {
   writeSmsLiveNativeSources,
   smsLiveReceiverSource,
   applySmsLiveProguard,
-  SMS_JS_LIVENESS_FILENAME,
-  SMS_JS_LIVENESS_MAX_AGE_MS,
   SMS_LIVE_NATIVE_CONFIG_FILENAME,
   SMS_LIVE_CHANNEL_ID,
   SMS_LIVE_TAP_PATH,

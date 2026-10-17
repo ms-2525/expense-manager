@@ -32,9 +32,16 @@ import { SmsKeywordAddPopup } from '../SmsKeywordAddPopup';
 import { SmsKeywordSection } from '../SmsKeywordSection';
 
 describe('SmsKeywordSection add row', () => {
+  let tree: renderer.ReactTestRenderer;
+
+  afterEach(() => {
+    // Opening the popup starts overlay readiness work; unmount before Jest
+    // tears down the environment so that work is cancelled with the component.
+    act(() => { tree.unmount(); });
+  });
+
   it('opens the popup in the section variant', () => {
     const onChange = jest.fn();
-    let tree: renderer.ReactTestRenderer;
     act(() => {
       tree = renderer.create(
         <SmsKeywordSection
@@ -61,7 +68,6 @@ describe('SmsKeywordSection add row', () => {
   });
 
   it('tints the add row in the section colour', () => {
-    let tree: renderer.ReactTestRenderer;
     act(() => {
       tree = renderer.create(
         <SmsKeywordSection
@@ -83,7 +89,6 @@ describe('SmsKeywordSection add row', () => {
   });
 
   it('closes the field with the shared hairline divider', () => {
-    let tree: renderer.ReactTestRenderer;
     act(() => {
       tree = renderer.create(
         <SmsKeywordSection

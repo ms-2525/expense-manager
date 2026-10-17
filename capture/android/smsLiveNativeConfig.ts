@@ -2,10 +2,14 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { Platform } from 'react-native';
 
 /**
- * JSON gate read by SmsLiveReceiver when JS is not pumping.
+ * JSON gate read by the sole SMS notification poster, SmsLiveReceiver.
  * Filename must match `plugins/smsLiveNativeSources.js`.
  */
 export const SMS_LIVE_NATIVE_CONFIG_FILENAME = 'sms_live_native.json';
+
+// Publish snapshots in request order; native always reads the same complete file.
+let pendingConfigWrite: Promise<void> = Promise.resolve();
+let configWriteId = 0;
 
 export type SmsLiveNativePayee = {
   name: string;
@@ -94,12 +98,24 @@ export async function writeSmsLiveNativeConfig(
 ): Promise<void> {
   if (Platform.OS !== 'android') return;
   const uri = configUri();
-  if (!uri) return;
-  try {
-    await FileSystem.writeAsStringAsync(uri, JSON.stringify(config));
-  } catch {
-    // Native fail-closed if the file is missing.
-  }
+  if (!uri) throw new Error('Could not access SMS notification settings.');
+  const temporaryUri = `${uri}.${Date.now()}.${++configWriteId}.tmp`;
+  const json = JSON.stringify(config);
+  const write = pendingConfigWrite.then(async () => {
+    try {
+      await FileSystem.writeAsStringAsync(temporaryUri, json);
+      // Expo's Android file:// move uses same-directory File.renameTo: replace
+      // without deleting/truncating the file the receiver may be reading.
+      await FileSystem.moveAsync({ from: temporaryUri, to: uri });
+    } catch (error) {
+      // Cleanup is best effort; report the original failure to the caller.
+      await FileSystem.deleteAsync(temporaryUri, { idempotent: true }).catch(() => {});
+      throw error;
+    }
+  });
+  // A failed write must not poison the queue; this call still reports its error.
+  pendingConfigWrite = write.catch(() => {});
+  await write;
 }
 
 export async function syncSmsLiveNativeGate(

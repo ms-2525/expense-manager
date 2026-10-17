@@ -69,6 +69,7 @@ Table, backup, and write uniqueness stay.
     + `useTransactionFormOptions` (`scopedPayees`) — SMS match + picker search
 11. `app/transactions/new.tsx` — `smsPayeeMatchEnabled` on SMS Add
 12. `docs/IMPLEMENTATION.md` + `AI_LEDGER.md`
-13. Bank SMS tray payee — `smsTrayPayeeName` / `loadSmsTrayPayeeName`,
-    `ui/sms/syncSmsLiveTrayGate.ts` (writes payees into `sms_live_native.json`),
-    and `SmsProvider` (passes the quiet-fill name into the notification)
+13. Bank SMS tray payee — `ui/sms/syncSmsLiveTrayGate.ts` writes payees
+    into `sms_live_native.json`; `plugins/smsLiveNativeSources.js` renders
+    the quiet-fill name in every app state. `smsTrayPayeeName` documents the
+    matching rule for parity tests.

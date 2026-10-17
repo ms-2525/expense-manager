@@ -123,7 +123,7 @@ describe('processLiveSms fingerprint identity', () => {
     expect(rescanned).toHaveLength(0);
   });
 
-  it('does not notify when parsing is off', async () => {
+  it('does not create an inbox candidate when parsing is off', async () => {
     const db = createSmsTestDb();
     await ensureSmsHelperStore(db, USER_ID);
     await updateSmsHelperFeatureToggles(db, USER_ID, {
@@ -134,12 +134,12 @@ describe('processLiveSms fingerprint identity', () => {
     enrichLiveSmsFromInbox.mockResolvedValue(inboxMessage());
     loadSmsParseContext.mockResolvedValue(emptyParseContext());
 
-    const { candidate, shouldNotify } = await processLiveSms(db, USER_ID, liveMessage());
+    const { candidate } = await processLiveSms(db, USER_ID, liveMessage());
     expect(candidate).toBeNull();
-    expect(shouldNotify).toBe(false);
+    expect(enrichLiveSmsFromInbox).not.toHaveBeenCalled();
   });
 
-  it('does not notify when live notifications are off', async () => {
+  it('keeps inbox parsing on when live notifications are off', async () => {
     const db = createSmsTestDb();
     await ensureSmsHelperStore(db, USER_ID);
     await updateSmsHelperFeatureToggles(db, USER_ID, {
@@ -150,7 +150,8 @@ describe('processLiveSms fingerprint identity', () => {
     enrichLiveSmsFromInbox.mockResolvedValue(inboxMessage());
     loadSmsParseContext.mockResolvedValue(emptyParseContext());
 
-    const { shouldNotify } = await processLiveSms(db, USER_ID, liveMessage());
-    expect(shouldNotify).toBe(false);
+    const result = await processLiveSms(db, USER_ID, liveMessage());
+    expect(result.candidate).toMatchObject({ amountMinor: 125000, typeGuess: 'expense' });
+    expect(result).not.toHaveProperty('shouldNotify');
   });
 });

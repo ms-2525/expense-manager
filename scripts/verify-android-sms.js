@@ -9,6 +9,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { smsLiveReceiverSource } = require('../plugins/smsLiveNativeSources');
 const {
   RELEASE_APPLICATION_ID,
   DEV_APPLICATION_ID,
@@ -151,15 +152,15 @@ for (const rel of REQUIRED_SMS_LIVE_SOURCES) {
   }
   if (
     rel.includes('SmsLiveReceiver') &&
-    !src.includes('isJsListenerAlive')
+    src.replace(/\r\n/g, '\n') !== smsLiveReceiverSource(RELEASE_APPLICATION_ID)
   ) {
-    fail(`${rel} must skip native only when the JS liveness file is fresh`);
+    fail(`${rel} is stale — regenerate it with writeSmsLiveNativeSources before rebuilding the APK`);
   }
   if (
     rel.includes('SmsLiveReceiver') &&
-    !src.includes('sms_js_liveness')
+    /isJsListenerAlive|sms_js_liveness|JS_LIVENESS/.test(src)
   ) {
-    fail(`${rel} must read sms_js_liveness (JS heartbeat)`);
+    fail(`${rel} must own live SMS notifications in every app state — regenerate native sources to remove JS heartbeat gating`);
   }
   if (
     rel.includes('SmsLiveReceiver') &&

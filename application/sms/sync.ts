@@ -19,7 +19,6 @@ import {
   migrateSmsFingerprintState,
   updateSmsSyncWatermark,
 } from '@/storage/local';
-import { shouldNotifyLiveSms } from '@/domain/sms/featureGates';
 import { parseCapturedMessages, selectMessagesForFullRescan } from './candidatePipeline';
 import { loadSmsParseContext } from './parseContext';
 
@@ -111,15 +110,15 @@ export async function runFullRescan(
   return candidates;
 }
 
-/** Live listener — parse one SMS, bump last sync; no full inbox scan. */
+/** Live inbox listener — parse one SMS and bump last sync. Android posts the tray. */
 export async function processLiveSms(
   db: AppDatabase,
   userId: string,
   message: CapturedSmsMessage,
-): Promise<{ candidate: SmsCandidate | null; shouldNotify: boolean }> {
+): Promise<{ candidate: SmsCandidate | null }> {
   const settings = await getSmsHelperSettings(db, userId);
   if (!settings?.parsingEnabled) {
-    return { candidate: null, shouldNotify: false };
+    return { candidate: null };
   }
 
   const enriched = await enrichLiveSmsFromInbox(message);
@@ -142,6 +141,5 @@ export async function processLiveSms(
   );
   return {
     candidate: candidate ?? null,
-    shouldNotify: shouldNotifyLiveSms(settings, candidate),
   };
 }

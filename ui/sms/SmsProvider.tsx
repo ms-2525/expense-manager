@@ -38,12 +38,9 @@ import {
   isSmsFeatureAvailable,
   recheckSmsReadPermission,
   requestSmsReadPermission,
-  startSmsJsLivenessHeartbeat,
-  stopSmsJsLivenessHeartbeat,
   subscribeToIncomingSms,
   type CapturedSmsMessage,
 } from '@/capture';
-import { loadSmsTrayPayeeName } from '@/features/smsPayeeAliases/loadSmsTrayPayeeName';
 import {
   getSmsInAppAskState,
   setSmsInAppAskState,
@@ -53,7 +50,6 @@ import { openAppDatabase, upsertSmsFingerprintCancelled } from '@/storage/local'
 import { getSmsHelperSettings, getSmsSyncState } from '@/storage/local/smsHelper';
 import { getUserProfile } from '@/storage/local/profile';
 import { useDataMode } from '@/storage/mode/DataModeContext';
-import { showSmsCandidateNotification } from '@/ui/sms/notifications';
 import { syncSmsLiveTrayGate } from '@/ui/sms/syncSmsLiveTrayGate';
 import { navigateSmsInboxAdd } from '@/ui/sms/smsInboxAddNavigate';
 import { useSmsNotificationTapOpen } from '@/ui/sms/useSmsNotificationTapOpen';
@@ -168,15 +164,7 @@ export function SmsProvider({ children }: { children: ReactNode }) {
   parseContextRef.current = parseContext;
   const candidatesRef = useRef(candidates);
   candidatesRef.current = candidates;
-  const currencySymbolRef = useRef(currencySymbol);
-  currencySymbolRef.current = currencySymbol;
-  const amountDisplayFormatRef = useRef(amountDisplayFormat);
-  amountDisplayFormatRef.current = amountDisplayFormat;
-  const dateDisplayFormatRef = useRef(dateDisplayFormat);
-  dateDisplayFormatRef.current = dateDisplayFormat;
-  const timeDisplayFormatRef = useRef(timeDisplayFormat);
-  timeDisplayFormatRef.current = timeDisplayFormat;
-  /** In-flight live SMS bodies so concurrent duplicate broadcasts don't all notify. */
+  /** Coalesce concurrent live events while updating the inbox. Android owns the tray. */
   const liveSmsInFlightRef = useRef(new Set<string>());
 
   const applyGranted = useCallback((granted: boolean) => {
@@ -239,23 +227,28 @@ export function SmsProvider({ children }: { children: ReactNode }) {
 
   const refreshFeatureToggles = useCallback(async () => {
     if (!userId) return;
-    const db = await openAppDatabase();
-    const settings = await getSmsHelperSettings(db, userId);
-    const parsing = settings?.parsingEnabled ?? false;
-    const live = settings?.liveNotificationsEnabled ?? false;
-    setParsingEnabled(parsing);
-    setLiveNotificationsEnabled(live);
-    await syncSmsLiveTrayGate(db, userId, {
-      parsingEnabled: parsing,
-      liveNotificationsEnabled: live,
-      skip: settings?.skip,
-      currency: settings?.currency,
-      expense: settings?.expense,
-      income: settings?.income,
-    });
-    if (!parsing) {
-      setCandidates([]);
-      setInboxReady(true);
+    try {
+      const db = await openAppDatabase();
+      const settings = await getSmsHelperSettings(db, userId);
+      const parsing = settings?.parsingEnabled ?? false;
+      const live = settings?.liveNotificationsEnabled ?? false;
+      await syncSmsLiveTrayGate(db, userId, {
+        parsingEnabled: parsing,
+        liveNotificationsEnabled: live,
+        skip: settings?.skip,
+        currency: settings?.currency,
+        expense: settings?.expense,
+        income: settings?.income,
+      });
+      setParsingEnabled(parsing);
+      setLiveNotificationsEnabled(live);
+      if (!parsing) {
+        setCandidates([]);
+        setInboxReady(true);
+      }
+    } catch (error) {
+      logSmsSyncError('notification-settings', error);
+      setSyncError(formatSmsSyncError(error));
     }
   }, [userId]);
 
@@ -344,7 +337,7 @@ export function SmsProvider({ children }: { children: ReactNode }) {
       setLastCapturedSms(message);
       try {
         const db = await openAppDatabase();
-        const { candidate, shouldNotify } = await processLiveSms(
+        const { candidate } = await processLiveSms(
           db,
           userId,
           message,
@@ -359,27 +352,6 @@ export function SmsProvider({ children }: { children: ReactNode }) {
           parseContextRef.current ?? (await loadSmsParseContext(db, userId));
         setParseContext(ctx);
         setSyncError(null);
-        if (shouldNotify) {
-          const ownerAccountId =
-            candidate.accountMatch.kind === 'unique'
-              ? (candidate.accountMatch.matchedAccountIds[0] ?? null)
-              : null;
-          const payeeName = await loadSmsTrayPayeeName(
-            db,
-            userId,
-            candidate.body,
-            ownerAccountId,
-          );
-          await showSmsCandidateNotification(
-            candidate,
-            ctx.accounts,
-            currencySymbolRef.current,
-            dateDisplayFormatRef.current,
-            timeDisplayFormatRef.current,
-            amountDisplayFormatRef.current,
-            payeeName,
-          );
-        }
       } catch (error) {
         logSmsSyncError('live-sms', error);
         setSyncError(formatSmsSyncError(error));
@@ -521,6 +493,9 @@ export function SmsProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const onChange = (next: AppStateStatus) => {
+      // Keep the native notification snapshot current. Delivery never waits
+      // for this JavaScript refresh or any app-state handoff.
+      void refreshFeatureToggles();
       if (next === 'active') {
         void refreshPermission();
         void refreshCatchUp();
@@ -528,13 +503,12 @@ export function SmsProvider({ children }: { children: ReactNode }) {
     };
     const sub = AppState.addEventListener('change', onChange);
     return () => sub.remove();
-  }, [refreshPermission, refreshCatchUp]);
+  }, [refreshPermission, refreshCatchUp, refreshFeatureToggles]);
 
   useEffect(() => {
     if (!featureAvailable || permissionStatus !== 'granted' || !parsingEnabled) {
       listenerRef.current?.remove();
       listenerRef.current = null;
-      void stopSmsJsLivenessHeartbeat();
       return;
     }
 
@@ -543,32 +517,15 @@ export function SmsProvider({ children }: { children: ReactNode }) {
       void handleLiveMessage(message);
     });
 
-    const syncJsLiveness = (state: AppStateStatus) => {
-      if (state === 'active') {
-        startSmsJsLivenessHeartbeat();
-      } else {
-        // Refresh the native gate (payees, date format) before the heartbeat
-        // file goes stale, so the receiver posts the latest tray line.
-        void refreshFeatureToggles().finally(() => {
-          void stopSmsJsLivenessHeartbeat();
-        });
-      }
-    };
-    syncJsLiveness(AppState.currentState);
-    const livenessSub = AppState.addEventListener('change', syncJsLiveness);
-
     return () => {
-      livenessSub.remove();
       listenerRef.current?.remove();
       listenerRef.current = null;
-      void stopSmsJsLivenessHeartbeat();
     };
   }, [
     featureAvailable,
     permissionStatus,
     parsingEnabled,
     handleLiveMessage,
-    refreshFeatureToggles,
   ]);
 
   useEffect(() => {
