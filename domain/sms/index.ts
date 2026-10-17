@@ -27,6 +27,7 @@ export {
   bodyContainsKeyword,
   bodyMatchesAnyKeyword,
   classifySmsType,
+  isSmsWordChar,
 } from './keywordGate';
 export { isPossibleDuplicate, withPossibleDuplicateFlags } from './duplicate';
 export {

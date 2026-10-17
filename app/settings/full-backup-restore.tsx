@@ -55,6 +55,7 @@ import {
   outcomeTitleColor,
   outcomeWash,
 } from '@/ui/presentation/outcomePaint';
+import { useHideOverlayForSystemScreen } from '@/ui/motion/useHideOverlayForSystemScreen';
 import { usePinLockOptional } from '@/ui/pin/PinLockProvider';
 import { useSmsOptional } from '@/ui/sms/SmsProvider';
 import {
@@ -95,11 +96,17 @@ export default function FullBackupRestoreScreen() {
   const [successNotes, setSuccessNotes] = useState<SuccessNotes | null>(null);
   const [failMessage, setFailMessage] = useState<string | null>(null);
   const [offerZip, setOfferZip] = useState(false);
-  const [zipBusy, setZipBusy] = useState(false);
+  const {
+    away: zipAway,
+    busy: zipBusy,
+    showAgain: cancelZipTrip,
+    runAway: runZipPick,
+  } = useHideOverlayForSystemScreen();
   const [wipeWarnings, setWipeWarnings] = useState<string[]>([]);
 
 
   const reset = useCallback(() => {
+    cancelZipTrip();
     setStep('pick');
     setFileName(null);
     setBackup(null);
@@ -108,9 +115,8 @@ export default function FullBackupRestoreScreen() {
     setSuccessNotes(null);
     setFailMessage(null);
     setOfferZip(false);
-    setZipBusy(false);
     setWipeWarnings([]);
-  }, []);
+  }, [cancelZipTrip]);
 
   useEffect(() => {
     if (!userId) return;
@@ -225,28 +231,36 @@ export default function FullBackupRestoreScreen() {
 
   const onRestoreAttachmentsZip = useCallback(async () => {
     if (!userId || zipBusy) return;
-    setZipBusy(true);
-    try {
-      const result = await pickAndImportAttachmentsZip(userId, {
-        confirmImport,
-        confirmOverwrite,
-      });
-      if (result.status === 'cancelled') return;
-      setOfferZip(false);
-      showNotice(
-        'Attachments restored',
-        `Restored ${result.restored.length} file(s). Skipped ${result.skipped.length}.`,
-      );
-    } catch (e) {
-      showError(
-        'Attachments zip failed',
-        e,
-        'The ledger is still restored. You can pick another zip or tap Done.',
-      );
-    } finally {
-      setZipBusy(false);
-    }
-  }, [userId, zipBusy, showError, showNotice, confirmImport, confirmOverwrite]);
+    await runZipPick(async (stillCurrent) => {
+      try {
+        const result = await pickAndImportAttachmentsZip(userId, {
+          confirmImport,
+          confirmOverwrite,
+        });
+        if (!stillCurrent()) return;
+        if (result.status === 'cancelled') return;
+        setOfferZip(false);
+        showNotice(
+          'Attachments restored',
+          `Restored ${result.restored.length} file(s). Skipped ${result.skipped.length}.`,
+        );
+      } catch (e) {
+        showError(
+          'Attachments zip failed',
+          e,
+          'The ledger is still restored. You can pick another zip or tap Done.',
+        );
+      }
+    });
+  }, [
+    userId,
+    zipBusy,
+    runZipPick,
+    showError,
+    showNotice,
+    confirmImport,
+    confirmOverwrite,
+  ]);
 
   if (step === 'committing') {
     return (
@@ -330,6 +344,7 @@ export default function FullBackupRestoreScreen() {
             onPress={() => router.replace('/(tabs)' as Href)}
           />
         </View>
+        {zipAway ? null : (
         <WarningDialog
           visible={offerZip}
           tone="warning"
@@ -345,6 +360,7 @@ export default function FullBackupRestoreScreen() {
           }}
           onConfirm={onRestoreAttachmentsZip}
         />
+        )}
         {importDialog}
         {overwriteDialog}
         {noticeDialog}

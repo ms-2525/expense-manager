@@ -16,15 +16,13 @@ import {
 } from '@/domain/dates/fyChunk';
 import {
   parseIsoDate,
-  partsToIso,
   isoToLocalDate,
   localDateToIso,
 } from '@/domain/dates/calendarDate';
+import { addCalendarDaysIso } from '@/domain/dates/paymentGrace';
 import {
-  addCalendarDaysIso,
-  statementCloseParts,
-} from '@/domain/dates/paymentGrace';
-import {
+  addMonthsParts,
+  closeIsoInMonth,
   previousStatementCloseIso,
   statementCloseContainingDate,
   statementCycleWindowForDate,
@@ -37,23 +35,6 @@ import {
 } from './types';
 
 const MAX_PERIOD_WALK = 600;
-
-function closeIsoInMonth(
-  year: number,
-  month: number,
-  billingCycleDay: number,
-): string {
-  return partsToIso(statementCloseParts(year, month, billingCycleDay));
-}
-
-function addMonthsParts(
-  year: number,
-  month: number,
-  deltaMonths: number,
-): { year: number; month: number } {
-  const d = new Date(year, month - 1 + deltaMonths, 1);
-  return { year: d.getFullYear(), month: d.getMonth() + 1 };
-}
 
 function statementMonthWindow(
   dateIso: string,

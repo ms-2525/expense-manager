@@ -3,6 +3,7 @@ import { Platform, StyleSheet, Text, View } from 'react-native';
 import Animated, { LinearTransition } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppPressable } from '@/ui/components/AppPressable';
+import { cardsTabBadgePaint } from '@/ui/components/cardsTabPendingBadge';
 
 import {
   FLOATING_TAB_BAR_HEIGHT,
@@ -16,7 +17,7 @@ import {
 } from '@/ui/components/tabBarPaint';
 import { fadeSceneMotion } from '@/ui/motion';
 import { motionDuration } from '@/ui/motion/tokens';
-import { colors, fonts, fontSize, iconSize, space } from '@/ui/theme/tokens';
+import { colors, fonts, fontSize, iconSize, radii, space } from '@/ui/theme/tokens';
 
 /** Pill width layout — duration from global fade clock only. */
 const PILL_LAYOUT = LinearTransition.duration(motionDuration.fade);
@@ -125,6 +126,11 @@ export type FloatingTabBarProps = {
     }) => { defaultPrevented: boolean };
     navigate: (name: string, params?: object) => void;
   };
+  /**
+   * Unpaid last statements (Due soon + Overdue) on live cards and bill trackers.
+   * 0 hides the circle.
+   */
+  cardsPendingCount?: number;
 };
 
 /**
@@ -139,6 +145,7 @@ export function FloatingTabBar({
   state,
   descriptors,
   navigation,
+  cardsPendingCount = 0,
 }: FloatingTabBarProps) {
   const insets = useSafeAreaInsets();
   const bottomOffset = tabBarBottomLift(resolvedBottomSafeInset(insets.bottom));
@@ -183,13 +190,21 @@ export function FloatingTabBar({
 
         const paint = tabBarItemPaint(route.name, focused);
         const iconName = item.active;
+        const pendingBadge =
+          route.name === 'cards'
+            ? cardsTabBadgePaint(item.label, cardsPendingCount)
+            : null;
 
         return (
           <AppPressable
             key={route.key}
             accessibilityRole="button"
             accessibilityState={focused ? { selected: true } : {}}
-            accessibilityLabel={options.tabBarAccessibilityLabel ?? item.label}
+            accessibilityLabel={
+              pendingBadge?.accessibilityLabel ??
+              options.tabBarAccessibilityLabel ??
+              item.label
+            }
             onPress={onPress}
             onLongPress={onLongPress}
             style={({ pressed }) => [
@@ -232,6 +247,18 @@ export function FloatingTabBar({
                 ) : null}
               </Animated.View>
             </Animated.View>
+            {pendingBadge?.text ? (
+              <View
+                style={[
+                  styles.pendingBadge,
+                  pendingBadge.text.length === 1 && styles.pendingBadgeOne,
+                ]}
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+              >
+                <Text style={styles.pendingBadgeText}>{pendingBadge.text}</Text>
+              </View>
+            ) : null}
           </AppPressable>
         );
       })}
@@ -256,6 +283,7 @@ const styles = StyleSheet.create({
    */
   pillLift: {
     borderRadius: PILL_RADIUS,
+    overflow: 'visible',
     ...Platform.select({
       ios: {
         // Soft white light flowing outward from the edge
@@ -344,5 +372,36 @@ const styles = StyleSheet.create({
     lineHeight: fontSize.lg,
     letterSpacing: 0.35,
     fontWeight: '800',
+  },
+  /**
+   * Approved preview: red circle, white number, shifted right and down
+   * so it sits on the Cards pill (half on the curve, a little lower).
+   */
+  pendingBadge: {
+    position: 'absolute',
+    top: space[12],
+    right: -space[4],
+    zIndex: 3,
+    minWidth: space[20],
+    height: space[20],
+    paddingHorizontal: space[4],
+    borderRadius: radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.accentRed,
+    borderWidth: space[2],
+    borderColor: colors.background,
+  },
+  pendingBadgeOne: {
+    width: space[20],
+    paddingHorizontal: 0,
+  },
+  pendingBadgeText: {
+    fontFamily: fonts.extrabold,
+    fontSize: fontSize.sm,
+    lineHeight: fontSize.sm,
+    color: colors.onPrimaryLabel,
+    textAlign: 'center',
+    includeFontPadding: false,
   },
 });

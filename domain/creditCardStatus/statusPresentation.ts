@@ -168,7 +168,7 @@ export function applyClosedCycleStatusPresentation(
     }
     const leftByDue = Math.max(0, w.truncDue - cumByDue);
     const settledByDue =
-      w.truncDue <= 0 || leftByDue < ONE_RUPEE_MINOR;
+      w.truncDue <= 0 || isSettledForStatus(leftByDue);
 
     let paidLate = false;
     let lateByDays: number | null = null;

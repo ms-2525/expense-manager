@@ -1,8 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 import * as IntentLauncher from 'expo-intent-launcher';
-import { Linking, Platform } from 'react-native';
+import { Platform } from 'react-native';
 
+import { openApplicationDetailsSettings } from './appDetailsSettings';
 import { resolveAndroidPackageName } from './androidPackage';
 
 /**
@@ -47,14 +48,6 @@ export async function requestBatteryUnrestricted(): Promise<void> {
 /** App info / battery screen — user sets Unrestricted manually. */
 export async function openAppBatterySettings(): Promise<void> {
   if (Platform.OS !== 'android') return;
-  const pkg = androidPackageName();
-  try {
-    await IntentLauncher.startActivityAsync(
-      IntentLauncher.ActivityAction.APPLICATION_DETAILS_SETTINGS,
-      { data: `package:${pkg}` },
-    );
-  } catch {
-    await Linking.openSettings();
-  }
+  await openApplicationDetailsSettings();
   await markBatteryReviewed();
 }

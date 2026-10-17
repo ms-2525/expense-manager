@@ -6,7 +6,8 @@
  * not the neutral ₹1.00 and the rate is not a bare 0% / no rate.
  */
 
-import { formatPercentLabel, roundHalfAwayFromZero } from '@/domain/money';
+import { cashbackEffectiveBp } from '@/domain/analysis/aggregation';
+import { formatPercentLabel } from '@/domain/money';
 
 import { resolveRewardPointValuePaise } from './resolveValue';
 
@@ -22,11 +23,10 @@ function pointValueRupeeText(paise: number): string {
 }
 
 /**
- * Effective rate (display only): half-away-from-zero
- * (`percentBp × pointValue / 100`). Never stored.
+ * Effective rate (display only): `cashbackEffectiveBp`. Never stored.
  */
 function effectivePercentLabel(percentBp: number, paise: number): string {
-  return formatPercentLabel(roundHalfAwayFromZero((percentBp * paise) / 100));
+  return formatPercentLabel(cashbackEffectiveBp(percentBp, paise));
 }
 
 /**

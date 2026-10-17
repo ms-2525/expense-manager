@@ -8,6 +8,7 @@ import {
   FloatingTabBar,
   type FloatingTabBarProps,
 } from '@/ui/components/FloatingTabBar';
+import { useCardsTabPendingCount } from '@/ui/cards/useCardsTabPendingCount';
 import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { tabMotion } from '@/ui/motion';
 import { warmSettingsScreenCache } from '@/ui/screens/settingsScreenSnapshot';
@@ -20,6 +21,7 @@ export const unstable_settings = {
 
 export default function TabsLayout() {
   const { mode, isLoading, userId } = useDataMode();
+  const cardsPendingCount = useCardsTabPendingCount();
 
   // Warm Settings prefs/counts while the user is on Home so the first Settings
   // visit paints the real profile instead of format defaults.
@@ -50,7 +52,10 @@ export default function TabsLayout() {
         // spinner → dense layout races that feel like intermittent jitter).
         detachInactiveScreens={false}
         tabBar={(props) => (
-          <FloatingTabBar {...(props as unknown as FloatingTabBarProps)} />
+          <FloatingTabBar
+            {...(props as unknown as FloatingTabBarProps)}
+            cardsPendingCount={cardsPendingCount}
+          />
         )}
         screenOptions={{
           // One title only — in-screen AppHeader owns the chrome (no double headers).

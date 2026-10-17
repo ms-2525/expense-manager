@@ -9,6 +9,7 @@ import {
   type AttachmentViewerModel,
 } from '@/ui/attachments/AttachmentFullscreen';
 import { openAttachmentWithSystemApp } from '@/ui/attachments/openAttachment';
+import { shareAttachmentFile } from '@/ui/attachments/shareAttachment';
 
 jest.mock('@expo/vector-icons', () => ({
   Ionicons: 'Ionicons',
@@ -29,6 +30,13 @@ jest.mock('@/ui/attachments/openAttachment', () => ({
 
 jest.mock('@/ui/attachments/shareAttachment', () => ({
   shareAttachmentFile: jest.fn(() => Promise.resolve()),
+}));
+
+jest.mock('@/ui/motion/afterOverlayExit', () => ({
+  afterOverlayExit: jest.fn((next: () => void) => {
+    next();
+    return () => {};
+  }),
 }));
 
 const mockZoom = jest.fn();
@@ -157,12 +165,23 @@ describe('applyPhotoZoom', () => {
   });
 });
 
+const motion = jest.requireMock('@/ui/motion/afterOverlayExit') as {
+  afterOverlayExit: jest.Mock;
+};
+
 describe('AttachmentFullscreen photo chrome', () => {
   beforeEach(() => {
     mockZoom.mockReset();
     mockReset.mockReset();
     mockScale = 1;
-    (openAttachmentWithSystemApp as jest.Mock).mockClear();
+    (openAttachmentWithSystemApp as jest.Mock).mockReset();
+    (openAttachmentWithSystemApp as jest.Mock).mockResolvedValue(undefined);
+    (shareAttachmentFile as jest.Mock).mockReset();
+    (shareAttachmentFile as jest.Mock).mockResolvedValue(undefined);
+    motion.afterOverlayExit.mockImplementation((next: () => void) => {
+      next();
+      return () => {};
+    });
   });
 
   it('shows top Open and floating − 100% + on a photo', () => {
@@ -179,8 +198,112 @@ describe('AttachmentFullscreen photo chrome', () => {
     const tree = renderViewer(item);
     await act(async () => {
       button(tree, 'Open in system app').props.onPress();
+      await Promise.resolve();
     });
     expect(openAttachmentWithSystemApp).toHaveBeenCalledWith(item);
+  });
+
+  it('hides the viewer before Open and shows it again after the system app closes', async () => {
+    let releaseExit!: () => void;
+    let releaseOpen!: () => void;
+    motion.afterOverlayExit.mockImplementation((next: () => void) => {
+      releaseExit = next;
+      return () => {};
+    });
+    (openAttachmentWithSystemApp as jest.Mock).mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          releaseOpen = resolve;
+        }),
+    );
+    const tree = renderViewer(photoItem());
+
+    await act(async () => {
+      button(tree, 'Open in system app').props.onPress();
+      await Promise.resolve();
+    });
+
+    expect(hasButton(tree, 'Open in system app')).toBe(false);
+    expect(openAttachmentWithSystemApp).not.toHaveBeenCalled();
+
+    await act(async () => {
+      releaseExit();
+      await Promise.resolve();
+    });
+
+    expect(openAttachmentWithSystemApp).toHaveBeenCalledTimes(1);
+    expect(hasButton(tree, 'Open in system app')).toBe(false);
+
+    await act(async () => {
+      releaseOpen();
+      await Promise.resolve();
+    });
+
+    expect(hasButton(tree, 'Open in system app')).toBe(true);
+  });
+
+  it('hides the viewer before Share and shows it again after the share sheet closes', async () => {
+    let releaseExit!: () => void;
+    let releaseShare!: () => void;
+    motion.afterOverlayExit.mockImplementation((next: () => void) => {
+      releaseExit = next;
+      return () => {};
+    });
+    (shareAttachmentFile as jest.Mock).mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          releaseShare = resolve;
+        }),
+    );
+    const tree = renderViewer(photoItem());
+
+    await act(async () => {
+      button(tree, 'Share').props.onPress();
+      await Promise.resolve();
+    });
+
+    expect(hasButton(tree, 'Share')).toBe(false);
+    expect(shareAttachmentFile).not.toHaveBeenCalled();
+
+    await act(async () => {
+      releaseExit();
+      await Promise.resolve();
+    });
+    expect(shareAttachmentFile).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      releaseShare();
+      await Promise.resolve();
+    });
+    expect(hasButton(tree, 'Share')).toBe(true);
+  });
+
+  it('shows the viewer again and reports the error when Open fails', async () => {
+    (openAttachmentWithSystemApp as jest.Mock).mockRejectedValueOnce(
+      new Error('no app'),
+    );
+    const onError = jest.fn();
+    let tree: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(
+        <AttachmentFullscreen
+          visible
+          item={photoItem()}
+          context="detail"
+          planTier="subscribed"
+          onClose={() => {}}
+          onError={onError}
+        />,
+      );
+    });
+
+    await act(async () => {
+      button(tree!, 'Open in system app').props.onPress();
+      await Promise.resolve();
+    });
+
+    expect(onError).toHaveBeenCalledWith('no app');
+    expect(hasButton(tree!, 'Open in system app')).toBe(true);
   });
 
   it('zooms in from the floating + control', () => {

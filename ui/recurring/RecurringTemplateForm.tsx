@@ -46,7 +46,10 @@ import {
   prdWeekdayFromIso,
   type RecurringPattern,
 } from '@/domain/recurring';
-import type { TransactionType } from '@/domain/transactions';
+import {
+  transactionPrimaryAccountId,
+  type TransactionType,
+} from '@/domain/transactions';
 import type {
   Account,
   CashbackRate,
@@ -181,8 +184,7 @@ type Props = {
 };
 
 function primaryAccountId(t: RecurringTemplate): string | null {
-  if (t.type === 'income') return t.inflowAccountId;
-  return t.outflowAccountId;
+  return transactionPrimaryAccountId(t);
 }
 
 function amountFromTemplate(

@@ -1,20 +1,21 @@
 /** ASCII letters, digits, underscore — used as word-boundary neighbors. */
 const WORD_CHAR = /[a-z0-9_]/i;
 
-function isWordChar(ch: string | undefined): boolean {
+/** ASCII letter, digit, or underscore. Empty is not a word character. */
+export function isSmsWordChar(ch: string | undefined): boolean {
   if (!ch) return false;
   return WORD_CHAR.test(ch);
 }
 
 function isBoundaryBefore(body: string, index: number): boolean {
   if (index === 0) return true;
-  return !isWordChar(body[index - 1]);
+  return !isSmsWordChar(body[index - 1]);
 }
 
 function isBoundaryAfter(body: string, start: number, length: number): boolean {
   const after = start + length;
   if (after >= body.length) return true;
-  return !isWordChar(body[after]);
+  return !isSmsWordChar(body[after]);
 }
 
 /**

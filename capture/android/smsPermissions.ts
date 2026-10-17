@@ -1,4 +1,6 @@
-import { Linking, PermissionsAndroid, Platform } from 'react-native';
+import { PermissionsAndroid, Platform } from 'react-native';
+
+import { openApplicationDetailsSettings } from './appDetailsSettings';
 
 export type SmsPermissionResult = 'granted' | 'denied' | 'never_ask_again';
 
@@ -82,6 +84,7 @@ export async function requestSmsReadPermission(): Promise<SmsPermissionResult> {
   return requestSmsPermissionsInternal();
 }
 
-export function openSmsSystemSettings(): void {
-  void Linking.openSettings();
+/** Resolves when the system App info screen closes, not when it opens. */
+export async function openSmsSystemSettings(): Promise<void> {
+  await openApplicationDetailsSettings();
 }

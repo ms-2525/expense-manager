@@ -5,6 +5,7 @@
 
 import type { CashbackSuggestSpend } from '@/domain/transactions';
 import { readStoredCashbackPercentBp } from '@/domain/money';
+import { primaryAccountIdForRewardStamp } from '@/features/rewardConversion/domain/primaryAccount';
 
 import type { AppDatabase } from './db';
 
@@ -20,9 +21,15 @@ type SuggestRow = {
 };
 
 function primaryAccountId(row: SuggestRow): string | null {
-  if (row.type === 'income') return row.inflow_account_id;
-  if (row.type === 'expense') return row.outflow_account_id;
-  return null;
+  const type =
+    row.type === 'income' || row.type === 'expense' || row.type === 'transfer'
+      ? row.type
+      : 'transfer';
+  return primaryAccountIdForRewardStamp({
+    type,
+    outflowAccountId: row.outflow_account_id,
+    inflowAccountId: row.inflow_account_id,
+  });
 }
 
 /** Map SQL / fixture rows. Transfers and other accounts are dropped. */

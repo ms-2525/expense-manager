@@ -310,7 +310,13 @@ describe('reward conversion host hooks', () => {
       { n: 3, paths: ['storage/local/accounts.ts'] },
       { n: 4, paths: ['storage/local/transactionTypes.ts'] },
       { n: 5, paths: ['storage/local/transactionCrud.ts'] },
-      { n: 6, paths: ['storage/local/transactionCashbackApply.ts'] },
+      {
+        n: 6,
+        paths: [
+          'storage/local/transactionCashbackApply.ts',
+          'storage/local/cashbackSuggestSpends.ts',
+        ],
+      },
       { n: 7, paths: ['importExport/excel/commitImport.ts'] },
       { n: 8, paths: ['storage/local/analysis.ts'] },
       { n: 9, paths: ['storage/local/creditCardStatus.ts'] },

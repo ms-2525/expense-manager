@@ -7,7 +7,9 @@ import React from 'react';
 import { Platform } from 'react-native';
 import renderer, { act } from 'react-test-renderer';
 
+import { CenteredOverlay } from '@/ui/components/CenteredOverlay';
 import { FormFooter } from '@/ui/components/formFooterStyles';
+import { Toggle } from '@/ui/components/Toggle';
 import { selectSheetStyles } from '@/ui/components/selectSheetStyles';
 import { useCardPaymentReminderChrome } from '@/ui/cards/useCardPaymentReminderChrome';
 
@@ -23,18 +25,31 @@ jest.mock('@/ui/components/CenteredOverlay', () => {
       children,
       footer,
       bodyStyle,
+      visible,
     }: {
       children: React.ReactNode;
       footer?: React.ReactNode;
       bodyStyle?: unknown;
+      visible?: boolean;
     }) => (
-      <View testID="reminder-overlay" accessibilityLabel={JSON.stringify(bodyStyle)}>
+      <View
+        testID="reminder-overlay"
+        accessibilityLabel={JSON.stringify(bodyStyle)}
+        accessibilityState={{ expanded: visible }}
+      >
         {children}
         {footer}
       </View>
     ),
   };
 });
+
+jest.mock('@/ui/motion/afterOverlayExit', () => ({
+  afterOverlayExit: jest.fn((next: () => void) => {
+    next();
+    return () => {};
+  }),
+}));
 
 jest.mock('@/storage/local', () => ({
   openAppDatabase: jest.fn(async () => ({})),
@@ -63,6 +78,7 @@ jest.mock('@/ui/components/TimeField', () => ({
 
 const storage = jest.requireMock('@/storage/local') as {
   getUserProfile: jest.Mock;
+  updateCardPaymentReminderPrefs: jest.Mock;
 };
 const exactAsk = jest.requireMock('@/storage/prefs/cardExactAlarmAsk') as {
   hasCardExactAlarmBeenAsked: jest.Mock;
@@ -70,6 +86,11 @@ const exactAsk = jest.requireMock('@/storage/prefs/cardExactAlarmAsk') as {
 };
 const capture = jest.requireMock('@/capture') as {
   requestExactAlarmPermission: jest.Mock;
+  requestNotificationPermission: jest.Mock;
+  checkNotificationPermission: jest.Mock;
+};
+const motion = jest.requireMock('@/ui/motion/afterOverlayExit') as {
+  afterOverlayExit: jest.Mock;
 };
 
 const ENABLED_PROFILE = {
@@ -79,8 +100,15 @@ const ENABLED_PROFILE = {
 };
 
 function Harness() {
-  const { dialog } = useCardPaymentReminderChrome({ userId: 'user-1' });
-  return <>{dialog}</>;
+  const { headerButton, dialog } = useCardPaymentReminderChrome({
+    userId: 'user-1',
+  });
+  return (
+    <>
+      {headerButton}
+      {dialog}
+    </>
+  );
 }
 
 async function renderChrome(): Promise<renderer.ReactTestRenderer> {
@@ -108,8 +136,15 @@ describe('useCardPaymentReminderChrome', () => {
   beforeEach(() => {
     Object.defineProperty(Platform, 'OS', { configurable: true, value: 'android' });
     jest.clearAllMocks();
+    motion.afterOverlayExit.mockImplementation((next: () => void) => {
+      next();
+      return () => {};
+    });
     storage.getUserProfile.mockResolvedValue(null);
     exactAsk.hasCardExactAlarmBeenAsked.mockResolvedValue(false);
+    capture.checkNotificationPermission.mockResolvedValue(true);
+    capture.requestNotificationPermission.mockResolvedValue(true);
+    capture.requestExactAlarmPermission.mockResolvedValue(undefined);
   });
 
   afterEach(() => {
@@ -162,5 +197,174 @@ describe('useCardPaymentReminderChrome', () => {
 
     expect(capture.requestExactAlarmPermission).not.toHaveBeenCalled();
     expect(exactAsk.markCardExactAlarmAsked).not.toHaveBeenCalled();
+  });
+
+  it('takes the dialog off screen before exact-alarm settings and stays closed after Save', async () => {
+    let releaseExit!: () => void;
+    let releaseAlarm!: () => void;
+    motion.afterOverlayExit.mockImplementation((next: () => void) => {
+      releaseExit = next;
+      return () => {};
+    });
+    capture.requestExactAlarmPermission.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          releaseAlarm = resolve;
+        }),
+    );
+    storage.getUserProfile.mockResolvedValue(ENABLED_PROFILE);
+    const tree = await renderChrome();
+
+    let pending!: Promise<void>;
+    await act(async () => {
+      pending = footerOf(tree).props.onSave();
+      await Promise.resolve();
+    });
+
+    expect(tree.root.findAllByType(FormFooter)).toHaveLength(0);
+    expect(capture.requestExactAlarmPermission).not.toHaveBeenCalled();
+
+    await act(async () => {
+      releaseExit();
+      await Promise.resolve();
+    });
+
+    expect(capture.requestExactAlarmPermission).toHaveBeenCalledTimes(1);
+    expect(tree.root.findAllByType(FormFooter)).toHaveLength(0);
+
+    await act(async () => {
+      releaseAlarm();
+      await pending;
+    });
+
+    const overlay = tree.root.findByProps({ testID: 'reminder-overlay' });
+    expect(overlay.props.accessibilityState).toEqual({ expanded: false });
+  });
+
+  it('brings the dialog back from the bell while alarm settings are still open', async () => {
+    let releaseExit!: () => void;
+    let releaseAlarm!: () => void;
+    motion.afterOverlayExit.mockImplementation((next: () => void) => {
+      releaseExit = next;
+      return () => {};
+    });
+    capture.requestExactAlarmPermission.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          releaseAlarm = resolve;
+        }),
+    );
+    storage.getUserProfile.mockResolvedValue(ENABLED_PROFILE);
+    const tree = await renderChrome();
+    const bell = () =>
+      tree.root.findByProps({ accessibilityLabel: 'Card payment reminder' });
+
+    await act(async () => {
+      bell().props.onPress();
+    });
+
+    let pending!: Promise<void>;
+    await act(async () => {
+      pending = footerOf(tree).props.onSave();
+      await Promise.resolve();
+    });
+    expect(tree.root.findAllByType(FormFooter)).toHaveLength(0);
+
+    await act(async () => {
+      releaseExit();
+      await Promise.resolve();
+    });
+    expect(capture.requestExactAlarmPermission).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      bell().props.onPress();
+    });
+    expect(
+      tree.root.findByProps({ testID: 'reminder-overlay' }).props
+        .accessibilityState,
+    ).toEqual({ expanded: true });
+
+    await act(async () => {
+      releaseAlarm();
+      await pending;
+    });
+    expect(
+      tree.root.findByProps({ testID: 'reminder-overlay' }).props
+        .accessibilityState,
+    ).toEqual({ expanded: true });
+  });
+
+  it('keeps the unsaved On choice if the bell is tapped before alarm settings opens', async () => {
+    let releaseExit!: () => void;
+    motion.afterOverlayExit.mockImplementation((next: () => void) => {
+      releaseExit = next;
+      return () => {};
+    });
+    storage.getUserProfile.mockResolvedValue({
+      ...ENABLED_PROFILE,
+      cardPaymentReminderEnabled: false,
+    });
+    const tree = await renderChrome();
+    const bell = () =>
+      tree.root.findByProps({ accessibilityLabel: 'Card payment reminder' });
+
+    await act(async () => {
+      bell().props.onPress();
+      await Promise.resolve();
+    });
+    await act(async () => {
+      tree.root.findByType(Toggle).props.onValueChange(true);
+    });
+
+    let pending!: Promise<void>;
+    await act(async () => {
+      pending = footerOf(tree).props.onSave();
+      await Promise.resolve();
+    });
+
+    await act(async () => {
+      bell().props.onPress();
+      await Promise.resolve();
+    });
+    await act(async () => {
+      releaseExit();
+      await pending;
+    });
+
+    expect(capture.requestExactAlarmPermission).not.toHaveBeenCalled();
+    expect(storage.updateCardPaymentReminderPrefs).not.toHaveBeenCalled();
+    expect(tree.root.findByType(Toggle).props.value).toBe(true);
+  });
+
+  it('hides the dialog while Grant is asking Android, then shows it again', async () => {
+    let releaseGrant!: () => void;
+    capture.checkNotificationPermission.mockResolvedValue(false);
+    capture.requestNotificationPermission.mockImplementation(
+      () =>
+        new Promise<boolean>((resolve) => {
+          releaseGrant = () => resolve(false);
+        }),
+    );
+    storage.getUserProfile.mockResolvedValue(ENABLED_PROFILE);
+    const tree = await renderChrome();
+
+    const grant = tree.root.find(
+      (node) => node.props.label === 'Grant permission',
+    );
+
+    await act(async () => {
+      grant.props.onPress();
+      await Promise.resolve();
+    });
+
+    expect(tree.root.findAllByType(CenteredOverlay)).toHaveLength(0);
+    expect(capture.requestNotificationPermission).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      releaseGrant();
+      await Promise.resolve();
+    });
+
+    expect(tree.root.findAllByType(CenteredOverlay)).toHaveLength(1);
   });
 });

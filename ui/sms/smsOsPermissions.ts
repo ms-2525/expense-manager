@@ -73,5 +73,5 @@ export async function openSmsOsPermissionSettings(
     await openAppBatterySettings();
     return;
   }
-  openSmsSystemSettings();
+  await openSmsSystemSettings();
 }

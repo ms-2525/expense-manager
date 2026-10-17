@@ -96,6 +96,34 @@ export function filterCardsByPaymentStatus(
   return cards.filter((c) => cardsHubPaymentBucket(c) === key);
 }
 
+/**
+ * Last statements still to pay: Due soon + Overdue.
+ * Paid, incomplete, and cards with no closed statement are not pending.
+ */
+export function countCardsHubPendingPayments(
+  cards: readonly CreditCardStatusResult[],
+): number {
+  let count = 0;
+  for (const card of cards) {
+    const bucket = cardsHubPaymentBucket(card);
+    if (bucket === 'due_in' || bucket === 'overdue') count += 1;
+  }
+  return count;
+}
+
+/**
+ * Cards-tab badge pool. Matches the hub chips when All sources and All cards
+ * are selected: live ledger cards plus bill trackers. Archived ledger cards
+ * stay in the collapsed archive, so they are not counted.
+ */
+export function countCardsTabPendingPayments(input: {
+  ledgerCards: readonly CreditCardStatusResult[];
+  trackerStatuses: readonly CreditCardStatusResult[];
+}): number {
+  const live = input.ledgerCards.filter((card) => !card.hub.archived);
+  return countCardsHubPendingPayments([...live, ...input.trackerStatuses]);
+}
+
 export function buildCardsHubFilterChips(
   cards: readonly CreditCardStatusResult[],
 ): CardsHubFilterChip[] {

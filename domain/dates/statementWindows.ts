@@ -69,7 +69,7 @@ function assertGraceDays(graceDays: number): void {
 }
 
 /** Shift year/month by `deltaMonths` (may be negative). Month is 1–12. */
-function addMonthsParts(
+export function addMonthsParts(
   year: number,
   month: number,
   deltaMonths: number,
@@ -79,7 +79,8 @@ function addMonthsParts(
   return { year: d.getFullYear(), month: d.getMonth() + 1 };
 }
 
-function closeIsoInMonth(
+/** Statement close inside one calendar month. Shared with multi-cycle cashback caps. */
+export function closeIsoInMonth(
   year: number,
   month: number,
   billingCycleDay: number,

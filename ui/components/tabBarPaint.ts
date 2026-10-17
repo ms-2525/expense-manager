@@ -12,7 +12,8 @@ export const TAB_BAR_PILL_BLACK = colors.tabBarPillBlack;
  * Home idle glyph + header title = `primaryInk` (on-navy). Focused Home
  * face is `colors.primary` (dark fill). Other tabs use their accent for both.
  * Transactions deep purple; Analysis pink; Budget green; Cards orange;
- * Settings metal. Never `accentRed` (overspend / danger).
+ * Settings metal. Pill fills never use `accentRed` (overspend / danger).
+ * The Cards pending-count circle is the exception (`colors.accentRed`).
  */
 export const TAB_BAR_ACCENTS = {
   index: colors.primaryInk,

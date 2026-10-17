@@ -43,7 +43,11 @@ import { shareAttachmentFile } from '@/ui/attachments/shareAttachment';
 import type { AttachmentRenameTarget } from '@/ui/attachments/useAttachmentRename';
 import { AppPressable } from '@/ui/components/AppPressable';
 import { Button } from '@/ui/components/Button';
-import { screenFadeMotion, useOverlayMount } from '@/ui/motion';
+import {
+  screenFadeMotion,
+  useHideOverlayForSystemScreen,
+  useOverlayMount,
+} from '@/ui/motion';
 import { OverlayPortal } from '@/ui/overlay/OverlayHost';
 import {
   colors,
@@ -107,7 +111,7 @@ export function AttachmentFullscreen({
   onError,
 }: AttachmentFullscreenProps) {
   const insets = useSafeAreaInsets();
-  const [busy, setBusy] = useState(false);
+  const { away, busy, runAway } = useHideOverlayForSystemScreen();
   const [zoomPercent, setZoomPercent] = useState(100);
   const zoomRef = useRef<ZoomableRef>(null);
   const scaleSv = useSharedValue(IMAGE_ZOOM_MIN_SCALE);
@@ -136,7 +140,17 @@ export function AttachmentFullscreen({
     setZoomPercent(100);
   }, [item?.id, scaleSv]);
 
-  if (!mounted || !displayItem) {
+  function leaveForSystemScreen(action: () => Promise<void>) {
+    void runAway(async () => {
+      try {
+        await action();
+      } catch (e) {
+        onError?.(e instanceof Error ? e.message : 'Something went wrong.');
+      }
+    });
+  }
+
+  if (away || !mounted || !displayItem) {
     return null;
   }
 
@@ -146,17 +160,6 @@ export function AttachmentFullscreen({
     displayItem.contentType,
     displayItem.originalFilename,
   );
-
-  async function run(action: () => Promise<void>) {
-    setBusy(true);
-    try {
-      await action();
-    } catch (e) {
-      onError?.(e instanceof Error ? e.message : 'Something went wrong.');
-    } finally {
-      setBusy(false);
-    }
-  }
 
   return (
     <OverlayPortal>
@@ -207,7 +210,7 @@ export function AttachmentFullscreen({
                     accessibilityLabel="Open in system app"
                     disabled={busy}
                     onPress={() =>
-                      void run(() =>
+                      leaveForSystemScreen(() =>
                         openAttachmentWithSystemApp(displayItem),
                       )
                     }
@@ -248,7 +251,9 @@ export function AttachmentFullscreen({
                     accessibilityLabel="Share"
                     disabled={busy}
                     onPress={() =>
-                      void run(() => shareAttachmentFile(displayItem))
+                      leaveForSystemScreen(() =>
+                        shareAttachmentFile(displayItem),
+                      )
                     }
                     style={styles.iconBtn}
                     hitSlop={8}
@@ -375,7 +380,7 @@ export function AttachmentFullscreen({
                       disabled={busy}
                       loading={busy}
                       onPress={() =>
-                        void run(() =>
+                        leaveForSystemScreen(() =>
                           openAttachmentWithSystemApp(displayItem),
                         )
                       }

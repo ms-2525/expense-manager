@@ -71,7 +71,7 @@ Status: **[01]**, **[02]**, **[03]**, **[04]**, **[05]**, **[06]**, **[07]**, **
 3. **[01]** `storage/local/accounts.ts` — `Account.rewardPointValuePaise`; `mapRow` reads `reward_point_value_paise`; **not** in `accountInputSchema` / Account form. Compile-forced `Account` literals in tests: `storage/local/__tests__/paintEpoch.test.ts`, `storage/local/__tests__/paintInvalidation.test.ts`, `ui/recurring/__tests__/enrichCatchUpCandidates.test.ts`
 4. **[03]** `storage/local/transactionTypes.ts` — `TX_SELECT` + `TxRow` + `mapRow` + `Transaction.rewardPointValuePaise` (default 100); **not** in `transactionInputSchema`
 5. **[03]** `storage/local/transactionCrud.ts` — create stamps the live primary account; update keeps the stored snapshot unless % or primary account changed
-6. **[03]** `storage/local/transactionCashbackApply.ts` — bulk apply stamps the live primary account while writing the %. Apply-to-existing lives in `features/rewardConversion/storage/apply.ts` (not a core host)
+6. **[03]** `storage/local/transactionCashbackApply.ts` — bulk apply stamps the live primary account while writing the %. Apply-to-existing lives in `features/rewardConversion/storage/apply.ts` (not a core host). `storage/local/cashbackSuggestSpends.ts` uses `primaryAccountIdForRewardStamp` so suggestion rows drop transfers the same way
 7. **[03]** `importExport/excel/commitImport.ts` — Excel insert stamps the live primary account (separate INSERT)
 8. **[03]** `storage/local/analysis.ts` — `listAnalysisLines` selects the column and maps `resolveRewardPointValuePaise(...)` into `AnalysisLine`
 9. **[03]** `storage/local/creditCardStatus.ts` — slim SELECT + `mapStatusTxRow` / `mapTxToStatusInput` resolve into `CreditCardStatusTxInput`; `mapAccountRow` resolves the account value into `Account.rewardPointValuePaise`
@@ -107,7 +107,8 @@ Status: **[01]**, **[02]**, **[03]**, **[04]**, **[05]**, **[06]**, **[07]**, **
    `storage/local/creditCardStatus.ts` / `features/cashbackCap/host/lines.ts` /
    `ui/cards/accountLedgerLineToAnalysisLine.ts` / `ui/recurring/enrichCatchUpCandidates.ts`;
    the `stampedRewardPointValuePaise` / `primaryAccountIdForRewardStamp` stamps in
-   `transactionCrud.ts` / `transactionCashbackApply.ts` / `commitImport.ts`;
+   `transactionCrud.ts` / `transactionCashbackApply.ts` / `commitImport.ts` /
+   `storage/local/cashbackSuggestSpends.ts`;
    the report-builder `rewardConversionSort` option in `ui/analysis/useAnalysis.ts` +
    `AnalysisCashbackReport.tsx` (pair labels/keying stay optional);
    the `closedValueLabel` / pill / well host lines in `ui/components/*` +

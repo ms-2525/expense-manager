@@ -5,6 +5,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { StyleSheet, Text } from 'react-native';
 
 import type {
   AnalysisFlow,
@@ -20,6 +21,8 @@ import { LoadingCenter } from '@/ui/components/LoadingSpinner';
 import { MotionView } from '@/ui/motion';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
 import { useSoftRefreshLoading } from '@/ui/hooks/useSoftRefreshLoading';
+import { listRefreshPaint } from '@/ui/presentation/listRefreshPaint';
+import { colors, fonts, fontSize, space } from '@/ui/theme/tokens';
 
 import type { CashbackCapBucket } from '../domain';
 import { buildCashbackCapReportContext } from '../host/analysisReport';
@@ -173,28 +176,39 @@ export function CashbackCapAnalysisReportBridge({
     }
   }
 
-  if (loading) {
+  const paint = listRefreshPaint({
+    loading,
+    error: capError,
+    rowCount: buckets.length,
+  });
+
+  if (paint === 'loading') {
     return <LoadingCenter />;
   }
 
   return (
     <>
       <MotionView>
-        {capError ? (
+        {paint === 'error' ? (
           <LoadErrorState
             title="Could not load cap rules"
-            body={capError}
+            body={capError ?? 'Could not load cap rules.'}
             onRetry={() => setReloadToken((n) => n + 1)}
           />
         ) : (
-          <CashbackCapBucketsSection
-            buckets={buckets}
-            accounts={accounts}
-            currencySymbol={rest.currencySymbol}
-            amountDisplayFormat={rest.amountDisplayFormat}
-            dateDisplayFormat={rest.dateDisplayFormat}
-            onEditReversal={setEditBucket}
-          />
+          <>
+            {capError ? (
+              <Text style={styles.refreshError}>{capError}</Text>
+            ) : null}
+            <CashbackCapBucketsSection
+              buckets={buckets}
+              accounts={accounts}
+              currencySymbol={rest.currencySymbol}
+              amountDisplayFormat={rest.amountDisplayFormat}
+              dateDisplayFormat={rest.dateDisplayFormat}
+              onEditReversal={setEditBucket}
+            />
+          </>
         )}
         <AnalysisCashbackReport
           report={adjustedReport}
@@ -218,3 +232,12 @@ export function CashbackCapAnalysisReportBridge({
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  refreshError: {
+    fontFamily: fonts.medium,
+    fontSize: fontSize.sm,
+    color: colors.moneyNegative,
+    marginBottom: space[8],
+  },
+});

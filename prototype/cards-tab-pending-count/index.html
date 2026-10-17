@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PROTOTYPE — Cards tab pending count</title>
+  <!--
+    One look: red circle, white number, on the Cards pill.
+    Two phones at once — another page open, and Cards open.
+    THROWAWAY — do not ship. Tokens mirrored from ui/theme/tokens.ts
+    and ui/components/FloatingTabBar.tsx.
+  -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #000814;
+      --elev: #041028;
+      --surface: #0a1f3d;
+      --surface-alt: #081b36;
+      --stroke: rgba(255,255,255,0.07);
+      --stroke-strong: rgba(255,255,255,0.12);
+      --text: #f0f4fa;
+      --soft: #c5d0e0;
+      --muted: #7f8ba4;
+      --pill-black: #0b0d12;
+      --rim: rgba(255,255,255,0.28);
+      --rim-on: rgba(255,255,255,0.40);
+      --font: "Manrope", system-ui, sans-serif;
+      --badge: #ff2d2d;
+      --phone-w: 390px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font);
+      background: linear-gradient(180deg, #041028 0%, #000814 28%, #00050d 100%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 18px 16px 36px;
+      -webkit-font-smoothing: antialiased;
+    }
+    .page { max-width: 980px; margin: 0 auto; }
+    .banner {
+      padding: 10px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,45,45,0.35);
+      background: rgba(255,45,45,0.10);
+      color: #ffd0d0;
+      font-size: 13px;
+      line-height: 1.5;
+      margin-bottom: 14px;
+    }
+    .banner strong { color: #fff; }
+    h1 { font-size: 22px; font-weight: 800; letter-spacing: -0.03em; }
+    .lede { color: var(--muted); font-size: 13.5px; line-height: 1.55; margin: 8px 0 14px; max-width: 78ch; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 16px; }
+    .ctrl-label {
+      font-size: 11px; font-weight: 700; color: var(--muted);
+      letter-spacing: 0.04em; text-transform: uppercase; margin-right: 2px;
+    }
+    .chip {
+      border: 1.5px solid var(--stroke-strong);
+      background: var(--surface);
+      color: var(--soft);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font: 700 12px var(--font);
+      cursor: pointer;
+    }
+    .chip.on { border-color: rgba(255,45,45,0.7); background: rgba(255,45,45,0.16); color: #fff; }
+    .stage { display: flex; flex-wrap: wrap; gap: 22px; align-items: flex-start; justify-content: center; }
+    .col { width: var(--phone-w); flex-shrink: 0; }
+    .col h2 { font-size: 14px; font-weight: 800; margin-bottom: 8px; letter-spacing: -0.02em; }
+    .col h2 span { color: var(--muted); font-weight: 600; }
+    .phone {
+      width: var(--phone-w);
+      height: 640px;
+      background: var(--bg);
+      border: 1px solid var(--stroke-strong);
+      border-radius: 32px;
+      overflow: hidden;
+      box-shadow: 0 24px 70px rgba(0,0,0,0.5);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+    .status {
+      height: 28px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      padding: 0 18px 4px;
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 700;
+    }
+    .header { padding: 8px 16px 10px; }
+    .eyebrow { font-size: 13px; font-weight: 600; color: #6d82a0; margin-bottom: 4px; }
+    .title { font-size: 24px; font-weight: 800; letter-spacing: -0.03em; }
+    .body { padding: 4px 16px 96px; display: flex; flex-direction: column; gap: 10px; }
+    .row {
+      background: var(--surface);
+      border: 1px solid var(--stroke);
+      border-radius: 16px;
+      padding: 12px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .row b { display: block; font-size: 14px; font-weight: 700; }
+    .row small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; font-weight: 600; }
+    .amt { font-weight: 800; font-size: 14px; color: #ff7a8a; }
+    .amt.ok { color: #3dde7a; }
+    .pill-tag {
+      display: inline-block;
+      margin-top: 6px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+    }
+    .tag-over { background: rgba(255,45,45,0.16); color: #ff8a8a; }
+    .tag-due { background: rgba(246,128,2,0.16); color: #ffc078; }
+    .tag-paid { background: rgba(61,222,122,0.12); color: #3dde7a; }
+    .filters { display: flex; gap: 8px; overflow: hidden; }
+    .fchip {
+      border: 1px solid rgba(255,255,255,0.26);
+      border-radius: 999px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #6bb6ff;
+      white-space: nowrap;
+    }
+    .fchip.on { background: #f68002; border-color: #f68002; color: #fff; }
+
+    .nav {
+      position: absolute;
+      left: 0; right: 0; bottom: 0;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-evenly;
+      padding: 0 2px 16px;
+      pointer-events: none;
+      overflow: visible;
+    }
+    .pill {
+      position: relative;
+      border: 0;
+      background: transparent;
+      padding: 0;
+      cursor: pointer;
+      pointer-events: auto;
+      overflow: visible;
+    }
+    .pill .rim {
+      padding: 1.5px;
+      border-radius: 999px;
+      background: var(--rim);
+      box-shadow: 0 0 10px rgba(240,244,250,0.28), 0 5px 8px rgba(0,0,0,0.45);
+    }
+    .pill.on .rim { background: var(--rim-on); box-shadow: 0 0 14px rgba(240,244,250,0.4), 0 5px 8px rgba(0,0,0,0.45); }
+    .face {
+      height: 48px;
+      width: 48px;
+      border-radius: 999px;
+      background: var(--pill-black);
+      border: 1px solid rgba(255,255,255,0.22);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      color: var(--glyph);
+    }
+    .pill.on .face {
+      width: auto;
+      min-width: 48px;
+      padding: 0 20px;
+      background: var(--face);
+      border-color: rgba(255,255,255,0.45);
+      color: var(--glyph-on);
+    }
+    .lab {
+      font: 800 14px/16px var(--font);
+      letter-spacing: 0.35px;
+      white-space: nowrap;
+    }
+    .badge {
+      position: absolute;
+      /* Shifted right and down from the top corner, still overlapping the button. */
+      top: 12px;
+      right: -4px;
+      z-index: 3;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 20px;
+      height: 20px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: var(--badge);
+      color: #fff;
+      font: 800 12px/1 var(--font);
+      letter-spacing: -0.02em;
+      box-shadow: 0 0 0 2px #000814;
+      pointer-events: none;
+    }
+    .badge.one { width: 20px; min-width: 20px; padding: 0; }
+
+    .zoom-row {
+      margin-top: 22px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+      justify-content: center;
+    }
+    .zoom {
+      background: rgba(10,31,61,0.55);
+      border: 1px solid var(--stroke-strong);
+      border-radius: 16px;
+      padding: 14px 18px 18px;
+      min-width: 280px;
+    }
+    .zoom p { font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 8px; }
+    .zoom-slot {
+      height: 168px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding-bottom: 10px;
+    }
+    .zoom-scale { transform: scale(2.15); }
+    .state {
+      margin-top: 16px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: #00050d;
+      border: 1px solid var(--stroke);
+      font: 600 12px/1.5 ui-monospace, "Cascadia Code", monospace;
+      color: var(--muted);
+      white-space: pre-wrap;
+    }
+    .state b { color: var(--text); }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="banner">
+      <strong>Throwaway preview.</strong>
+      Red circle, white number, on the Cards button. Nothing here is in the app yet.
+    </div>
+    <h1>Pending payments on the Cards button</h1>
+    <p class="lede">
+      The left phone is some other page. The right phone is Cards.
+      The red circle sits on the corner of Cards in both, half on the button and half off it.
+      Tap Home, Transactions, Budget, Analysis, or Settings on the left phone.
+      Pick a count to see one digit, two digits, or the circle hidden at zero.
+    </p>
+    <div class="controls">
+      <span class="ctrl-label">Pending count</span>
+      <button class="chip" type="button" data-count="0">0 hidden</button>
+      <button class="chip on" type="button" data-count="1">1</button>
+      <button class="chip" type="button" data-count="3">3</button>
+      <button class="chip" type="button" data-count="8">8</button>
+      <button class="chip" type="button" data-count="12">12</button>
+    </div>
+
+    <div class="stage">
+      <div class="col">
+        <h2>Another page is open <span id="otherName">· Home</span></h2>
+        <div class="phone" id="phoneOther"></div>
+      </div>
+      <div class="col">
+        <h2>Cards page is open</h2>
+        <div class="phone" id="phoneCards"></div>
+      </div>
+    </div>
+
+    <div class="zoom-row">
+      <div class="zoom">
+        <p>Close-up · Cards button while another page is open</p>
+        <div class="zoom-slot"><div class="zoom-scale" id="zoomIdle"></div></div>
+      </div>
+      <div class="zoom">
+        <p>Close-up · Cards button while Cards is open</p>
+        <div class="zoom-slot"><div class="zoom-scale" id="zoomOn"></div></div>
+      </div>
+    </div>
+    <div class="state" id="state"></div>
+  </div>
+
+  <script>
+    /**
+     * PROTOTYPE — Cards tab pending count
+     * Question: How does a red circle with a white number sit on the Cards
+     * pill when Cards is open, and when any other tab is open?
+     */
+    const TABS = [
+      { id: 'home', label: 'Home', idle: '#6bb6ff', face: '#1d4ed8', glyphOn: '#ffffff' },
+      { id: 'transactions', label: 'Transactions', idle: '#a56ae8', face: '#a56ae8', glyphOn: '#ffffff' },
+      { id: 'budget', label: 'Budget', idle: '#00cc4b', face: '#00cc4b', glyphOn: '#ffffff' },
+      { id: 'analysis', label: 'Analysis', idle: '#ff33aa', face: '#ff33aa', glyphOn: '#ffffff' },
+      { id: 'cards', label: 'Cards', idle: '#f68002', face: '#f68002', glyphOn: '#ffffff' },
+      { id: 'settings', label: 'Settings', idle: '#c5d0e0', face: '#f0f4fa', glyphOn: '#000814' },
+    ];
+
+    const ICONS = {
+      home: '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3.2 3.5 10.2V20a1.5 1.5 0 0 0 1.5 1.5h5.2v-6.2h3.6V21.5H19a1.5 1.5 0 0 0 1.5-1.5v-9.8L12 3.2Z"/></svg>',
+      transactions: '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5.5h13v2H7v-2Zm0 5.5h13v2H7v-2Zm0 5.5h13v2H7v-2ZM3.2 6.5a1.2 1.2 0 1 0 0-2.4 1.2 1.2 0 0 0 0 2.4Zm0 5.5a1.2 1.2 0 1 0 0-2.4 1.2 1.2 0 0 0 0 2.4Zm0 5.5a1.2 1.2 0 1 0 0-2.4 1.2 1.2 0 0 0 0 2.4Z"/></svg>',
+      budget: '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19Zm1.1 4.2v1.15c1.35.22 2.35 1.15 2.4 2.45h-1.9c-.08-.62-.58-1.05-1.45-1.05-.9 0-1.45.4-1.45.95 0 .5.4.8 1.7 1.05l1.15.22c1.85.38 2.85 1.25 2.85 2.85 0 1.6-1.15 2.7-2.95 2.95V18.5h-1.9v-1.2c-1.6-.25-2.8-1.25-2.9-2.7h1.95c.1.75.7 1.2 1.7 1.2 1 0 1.6-.42 1.6-1.05 0-.55-.45-.88-1.8-1.15l-1.1-.22c-1.7-.35-2.75-1.22-2.75-2.75 0-1.5 1.15-2.55 2.75-2.8V6.7h1.9Z"/></svg>',
+      analysis: '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M4 20.5h16v-2H4v2ZM5 17h3.2V9.5H5V17Zm5.4 0h3.2V4.5h-3.2V17Zm5.4 0H19V12h-3.2v5Z"/></svg>',
+      cards: '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M4.5 5.5h15A2.5 2.5 0 0 1 22 8v8.5a2.5 2.5 0 0 1-2.5 2.5h-15A2.5 2.5 0 0 1 2 16.5V8a2.5 2.5 0 0 1 2.5-2.5ZM3.6 10.2h16.8V8.4H3.6v1.8Z"/></svg>',
+      settings: '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6Zm8.2 3.1-1.7-.3a6.7 6.7 0 0 0-.6-1.5l1-1.4-1.7-1.7-1.4 1a6.7 6.7 0 0 0-1.5-.6L12.9 4h-2.4l-.3 1.7a6.7 6.7 0 0 0-1.5.6l-1.4-1-1.7 1.7 1 1.4c-.25.47-.45.97-.6 1.5L4 11.2v2.4l1.7.3c.15.53.35 1.03.6 1.5l-1 1.4 1.7 1.7 1.4-1c.47.25.97.45 1.5.6l.3 1.7h2.4l.3-1.7c.53-.15 1.03-.35 1.5-.6l1.4 1 1.7-1.7-1-1.4c.25-.47.45-.97.6-1.5l1.7-.3v-2.4Z"/></svg>',
+    };
+
+    const state = { other: 'home', count: 1 };
+
+    function badgeHtml() {
+      if (state.count <= 0) return '';
+      const text = state.count > 99 ? '99+' : String(state.count);
+      const one = text.length === 1 ? ' one' : '';
+      return `<span class="badge${one}">${text}</span>`;
+    }
+
+    function pillHtml(tab, focused, interactive) {
+      const label = focused ? `<span class="lab">${tab.label}</span>` : '';
+      const badge = tab.id === 'cards' ? badgeHtml() : '';
+      const press = interactive ? ` data-tab="${tab.id}"` : '';
+      return `<button class="pill${focused ? ' on' : ''}" type="button" style="--glyph:${tab.idle};--face:${tab.face};--glyph-on:${tab.glyphOn}" aria-label="${tab.label}"${press}>
+        ${badge}
+        <span class="rim"><span class="face">${ICONS[tab.id]}${label}</span></span>
+      </button>`;
+    }
+
+    function navHtml(activeId, interactive) {
+      const parts = TABS.map((tab) => pillHtml(tab, tab.id === activeId, interactive)).join('');
+      return `<nav class="nav">${parts}</nav>`;
+    }
+
+    function otherBody() {
+      const tab = TABS.find((t) => t.id === state.other);
+      if (state.other === 'home') {
+        return `
+          <div class="row"><div><b>HDFC Savings</b><small>Bank</small></div><div class="amt ok">₹ 42,180</div></div>
+          <div class="row"><div><b>ICICI Amazon</b><small>Credit card</small></div><div class="amt">₹ 8,450</div></div>`;
+      }
+      if (state.other === 'transactions') {
+        return `
+          <div class="row"><div><b>Swiggy</b><small>Today · Card</small></div><div class="amt">₹ 640</div></div>
+          <div class="row"><div><b>Salary</b><small>Yesterday</small></div><div class="amt ok">₹ 85,000</div></div>`;
+      }
+      return `<div class="row"><div><b>${tab.label}</b><small>Sample page, so you can see the Cards button while you are elsewhere.</small></div></div>`;
+    }
+
+    function cardsBody() {
+      return `
+        <div class="filters">
+          <span class="fchip">All</span>
+          <span class="fchip">Paid</span>
+          <span class="fchip on">Due soon</span>
+          <span class="fchip">Overdue</span>
+        </div>
+        <div class="row"><div><b>HDFC Regalia</b><small>Due 2 Apr</small><span class="pill-tag tag-over">Overdue</span></div><div class="amt">₹ 12,400</div></div>
+        <div class="row"><div><b>ICICI Amazon</b><small>Due 18 Apr</small><span class="pill-tag tag-due">Due soon</span></div><div class="amt">₹ 6,200</div></div>
+        <div class="row"><div><b>SBI SimplyClick</b><small>Paid 1 Apr</small><span class="pill-tag tag-paid">Paid</span></div><div class="amt ok">₹ 0</div></div>`;
+    }
+
+    function phoneHtml(activeId, interactive) {
+      const tab = TABS.find((t) => t.id === activeId);
+      const body = activeId === 'cards' ? cardsBody() : otherBody();
+      return `
+        <div class="status"><span>9:41</span><span>WM$G</span></div>
+        <div class="header">
+          <div class="eyebrow">Where'd my money go (WM$G)</div>
+          <div class="title" style="color:${activeId === 'home' ? '#6bb6ff' : tab.face}">${tab.label}</div>
+        </div>
+        <div class="body">${body}</div>
+        ${navHtml(activeId, interactive)}`;
+    }
+
+    function render() {
+      document.getElementById('phoneOther').innerHTML = phoneHtml(state.other, true);
+      document.getElementById('phoneCards').innerHTML = phoneHtml('cards', false);
+      document.getElementById('zoomIdle').innerHTML = pillHtml(TABS[4], false, false);
+      document.getElementById('zoomOn').innerHTML = pillHtml(TABS[4], true, false);
+      const other = TABS.find((t) => t.id === state.other);
+      document.getElementById('otherName').textContent = '· ' + other.label;
+      const shown = state.count <= 0 ? 'hidden' : (state.count > 99 ? '99+' : String(state.count));
+      document.getElementById('state').innerHTML =
+        `<b>Other page</b>  ${other.label}\n` +
+        `<b>Cards page</b>  open on the right phone\n` +
+        `<b>Pending count</b>  ${state.count}\n` +
+        `<b>Badge</b>  ${shown === 'hidden' ? 'hidden, because the count is 0' : 'red circle, white ' + shown}\n` +
+        `<b>Meaning (preview)</b>  cards whose last statement is still unpaid (Due soon + Overdue)`;
+
+      document.querySelectorAll('#phoneOther .pill').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-tab');
+          if (!id || id === 'cards') return;
+          state.other = id;
+          render();
+        });
+      });
+    }
+
+    document.querySelectorAll('[data-count]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.count = Number(btn.getAttribute('data-count'));
+        document.querySelectorAll('[data-count]').forEach((b) => b.classList.toggle('on', b === btn));
+        render();
+      });
+    });
+
+    render();
+  </script>
+</body>
+</html>

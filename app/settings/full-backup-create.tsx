@@ -52,6 +52,7 @@ import { WarningDialog } from '@/ui/components/WarningDialog';
 import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
 import { useNoticeDialog } from '@/ui/hooks/useNoticeDialog';
 import { useSoftRefreshLoading } from '@/ui/hooks/useSoftRefreshLoading';
+import { useHideOverlayForSystemScreen } from '@/ui/motion/useHideOverlayForSystemScreen';
 import {
   colors,
   fonts,
@@ -67,8 +68,12 @@ export default function FullBackupCreateScreen() {
   const { loading, setLoading, beginSoftLoad, markSoftPainted } =
     useSoftRefreshLoading(true);
   const [sharing, setSharing] = useState(false);
-  const [zipSharing, setZipSharing] = useState(false);
   const [offerZip, setOfferZip] = useState(false);
+  const {
+    away: zipAway,
+    busy: zipSharing,
+    runAway: runZipShare,
+  } = useHideOverlayForSystemScreen();
   const [counts, setCounts] = useState<FullBackupCounts | null>(null);
   const [amountDisplayFormat, setAmountDisplayFormat] =
     useState<AmountDisplayFormat>(DEFAULT_AMOUNT_DISPLAY_FORMAT);
@@ -147,31 +152,31 @@ export default function FullBackupCreateScreen() {
 
   const onShareAttachmentsZip = useCallback(async () => {
     if (!userId || zipSharing) return;
-    setZipSharing(true);
-    try {
-      const db = await openAppDatabase();
-      const result = await exportAndSharePresentAttachments(db, userId);
-      setOfferZip(false);
-      if (result.status === 'empty') {
-        showNotice(
-          'Nothing to back up',
-          'No attachment files are present on this device.',
+    await runZipShare(async (stillCurrent) => {
+      try {
+        const db = await openAppDatabase();
+        const result = await exportAndSharePresentAttachments(db, userId);
+        if (!stillCurrent()) return;
+        setOfferZip(false);
+        if (result.status === 'empty') {
+          showNotice(
+            'Nothing to back up',
+            'No attachment files are present on this device.',
+          );
+          return;
+        }
+        if (result.status === 'saved') {
+          showNotice('Attachments zip ready', 'Zip written to app cache.');
+        }
+      } catch (e) {
+        showError(
+          'Attachments zip failed',
+          e,
+          'The books backup is still saved. You can try the zip later from Attachments.',
         );
-        return;
       }
-      if (result.status === 'saved') {
-        showNotice('Attachments zip ready', 'Zip written to app cache.');
-      }
-    } catch (e) {
-      showError(
-        'Attachments zip failed',
-        e,
-        'The books backup is still saved. You can try the zip later from Attachments.',
-      );
-    } finally {
-      setZipSharing(false);
-    }
-  }, [userId, zipSharing, showError, showNotice]);
+    });
+  }, [userId, zipSharing, runZipShare, showError, showNotice]);
 
   const paint = fullBackupCreatePaint({
     loading,
@@ -233,6 +238,7 @@ export default function FullBackupCreateScreen() {
           style={styles.footerSecondary}
         />
       </View>
+      {zipAway ? null : (
       <WarningDialog
         visible={offerZip}
         tone="warning"
@@ -248,6 +254,7 @@ export default function FullBackupCreateScreen() {
         }}
         onConfirm={onShareAttachmentsZip}
       />
+      )}
       {noticeDialog}
     </Screen>
   );

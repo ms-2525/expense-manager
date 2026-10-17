@@ -3,7 +3,19 @@ import {
   bodyMatchesAnyKeyword,
   classifySmsType,
   findKeywordIndices,
+  isSmsWordChar,
 } from '../keywordGate';
+
+describe('isSmsWordChar', () => {
+  it('keeps underscore inside a word and treats a hyphen as a break', () => {
+    expect(isSmsWordChar('_')).toBe(true);
+    expect(isSmsWordChar('a')).toBe(true);
+    expect(isSmsWordChar('5')).toBe(true);
+    expect(isSmsWordChar('-')).toBe(false);
+    expect(isSmsWordChar('')).toBe(false);
+    expect(isSmsWordChar(undefined)).toBe(false);
+  });
+});
 
 describe('bodyContainsKeyword', () => {
   it('matches case-insensitively', () => {

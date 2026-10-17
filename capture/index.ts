@@ -31,9 +31,9 @@ export async function requestSmsReadPermission(): Promise<
   return smsPermissions().requestSmsReadPermission();
 }
 
-export function openSmsSystemSettings(): void {
+export async function openSmsSystemSettings(): Promise<void> {
   if (Platform.OS !== 'android') return;
-  smsPermissions().openSmsSystemSettings();
+  await smsPermissions().openSmsSystemSettings();
 }
 
 export async function checkNotificationPermission(): Promise<boolean> {

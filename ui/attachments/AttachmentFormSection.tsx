@@ -154,7 +154,7 @@ export function AttachmentFormSection({
       <AttachSourceSheet
         visible={sheetOpen}
         onDismiss={() => setSheetOpen(false)}
-        onSelect={(source) => void handleSelect(source)}
+        onSelect={handleSelect}
       />
     </View>
   );

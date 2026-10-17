@@ -26,6 +26,7 @@ import { Toggle } from '@/ui/components/Toggle';
 import { selectSheetStyles } from '@/ui/components/selectSheetStyles';
 import { CardPaymentReminderHeaderButton } from '@/ui/cards/CardPaymentReminderHeaderButton';
 import { shouldAskCardExactAlarm } from '@/ui/cards/cardExactAlarmPrompt';
+import { useHideOverlayForSystemScreen } from '@/ui/motion/useHideOverlayForSystemScreen';
 import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
 
 type ChromeUser = {
@@ -35,6 +36,8 @@ type ChromeUser = {
 /**
  * Account types header bell + settings overlay (Android only).
  * Dialog mounts in screen body — not headerRight Modal (Fabric-safe).
+ * Save / Grant that open Android permission screens use
+ * `useHideOverlayForSystemScreen` so Back does not flash a hidden dialog.
  */
 export function useCardPaymentReminderChrome(
   user: ChromeUser | null,
@@ -51,8 +54,11 @@ export function useCardPaymentReminderChrome(
   );
   const [permissionGranted, setPermissionGranted] = useState(true);
   const [visible, setVisible] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [saveBusy, setSaveBusy] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const { away, busy: tripBusy, showAgain, runAway } =
+    useHideOverlayForSystemScreen();
+  const busy = tripBusy || saveBusy;
 
   const refreshPermission = useCallback(async () => {
     if (Platform.OS !== 'android') return;
@@ -95,79 +101,111 @@ export function useCardPaymentReminderChrome(
   }, [refreshPermission]);
 
   const openDialog = useCallback(() => {
-    void loadPrefs();
+    const interrupted = showAgain();
     setVisible(true);
-  }, [loadPrefs]);
+    // A fresh open reloads the saved reminder. Bringing the dialog back
+    // during Save must keep the switch and time the user has not saved yet.
+    if (!interrupted) void loadPrefs();
+  }, [loadPrefs, showAgain]);
 
   const closeDialog = useCallback(() => {
     if (!busy) setVisible(false);
   }, [busy]);
 
+  const persist = useCallback(
+    async (stillCurrent: () => boolean) => {
+      if (!user?.userId) return;
+      setLoadError(null);
+      try {
+        if (enabled) {
+          const granted = await requestNotificationPermission();
+          setPermissionGranted(granted);
+          if (!granted) {
+            setEnabled(false);
+            setLoadError(
+              'Notification permission is required for daily card payment reminders.',
+            );
+            return;
+          }
+          if (
+            shouldAskCardExactAlarm({
+              enabled,
+              persistedEnabled,
+              alreadyAsked: await hasCardExactAlarmBeenAsked(),
+            })
+          ) {
+            // Mark first: the settings page resolves only after the user
+            // returns, and we must not re-prompt on every later Save.
+            await markCardExactAlarmAsked();
+            await requestExactAlarmPermission();
+          }
+        }
+
+        if (!stillCurrent()) return;
+        const db = await openAppDatabase();
+        await updateCardPaymentReminderPrefs(db, user.userId, {
+          enabled,
+          timeHm,
+        });
+        await syncCardPaymentReminderSchedule(db, user.userId);
+        setPersistedEnabled(enabled);
+        if (!stillCurrent()) return;
+        setVisible(false);
+        onSaved?.();
+      } catch (e) {
+        setLoadError(
+          e instanceof Error ? e.message : 'Could not save reminder settings.',
+        );
+      } finally {
+        void refreshPermission();
+      }
+    },
+    [
+      user?.userId,
+      enabled,
+      persistedEnabled,
+      timeHm,
+      onSaved,
+      refreshPermission,
+    ],
+  );
+
   const onSave = useCallback(async () => {
     if (!user?.userId || busy) return;
-    setBusy(true);
-    setLoadError(null);
-    try {
-      if (enabled) {
-        const granted = await requestNotificationPermission();
-        setPermissionGranted(granted);
-        if (!granted) {
-          setEnabled(false);
-          setLoadError(
-            'Notification permission is required for daily card payment reminders.',
-          );
-          return;
-        }
-        if (
-          shouldAskCardExactAlarm({
-            enabled,
-            persistedEnabled,
-            alreadyAsked: await hasCardExactAlarmBeenAsked(),
-          })
-        ) {
-          // Mark first: the settings page resolves only after the user
-          // returns, and we must not re-prompt on every later Save.
-          await markCardExactAlarmAsked();
-          await requestExactAlarmPermission();
-        }
-      }
-
-      const db = await openAppDatabase();
-      await updateCardPaymentReminderPrefs(db, user.userId, {
+    const askExact =
+      enabled &&
+      shouldAskCardExactAlarm({
         enabled,
-        timeHm,
+        persistedEnabled,
+        alreadyAsked: await hasCardExactAlarmBeenAsked(),
       });
-      await syncCardPaymentReminderSchedule(db, user.userId);
-      setPersistedEnabled(enabled);
-      setVisible(false);
-      onSaved?.();
-    } catch (e) {
-      setLoadError(
-        e instanceof Error ? e.message : 'Could not save reminder settings.',
-      );
+    const needsSystemScreen = enabled && (!permissionGranted || askExact);
+    if (needsSystemScreen) {
+      await runAway(persist);
+      return;
+    }
+    setSaveBusy(true);
+    try {
+      await persist(() => true);
     } finally {
-      setBusy(false);
-      void refreshPermission();
+      setSaveBusy(false);
     }
   }, [
     user?.userId,
     busy,
     enabled,
     persistedEnabled,
-    timeHm,
-    onSaved,
-    refreshPermission,
+    permissionGranted,
+    persist,
+    runAway,
   ]);
 
-  const onGrantPermission = useCallback(async () => {
-    setBusy(true);
-    try {
+  const onGrantPermission = useCallback(() => {
+    void runAway(async () => {
       const granted = await requestNotificationPermission();
       setPermissionGranted(granted);
-    } finally {
-      setBusy(false);
-    }
-  }, []);
+    });
+  }, [runAway]);
 
   if (Platform.OS !== 'android' || !user?.userId) {
     return { headerButton: null, dialog: null };
@@ -182,7 +220,7 @@ export function useCardPaymentReminderChrome(
     />
   );
 
-  const dialog = (
+  const dialog = away ? null : (
     <CenteredOverlay
       visible={visible}
       onDismiss={closeDialog}

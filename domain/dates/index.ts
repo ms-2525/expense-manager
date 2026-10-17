@@ -75,6 +75,8 @@ export {
   DEFAULT_CLOSED_STATEMENT_WINDOWS,
   listUpcomingStatementCloseIsos,
   openStatementWindow,
+  addMonthsParts,
+  closeIsoInMonth,
   previousStatementCloseIso,
   statementCloseContainingDate,
   statementCloseIso,

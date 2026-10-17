@@ -11,6 +11,8 @@
  *   the most terms wins (ties keep storage order — first wins).
  */
 
+import { isSmsWordChar } from '@/domain/sms';
+
 import type {
   ParsedMatchExpression,
   SmsMapping,
@@ -23,9 +25,6 @@ export const MATCH_FORMAT_ERROR =
 
 /** A term inside `( … )` — letters/digits first, then `._@-` allowed. */
 export const MATCH_TERM_RE = /^[a-z0-9][a-z0-9._@-]*$/i;
-
-/** A character that keeps a term glued to a longer word. */
-const WORD_CHAR_RE = /[a-z0-9_]/i;
 
 const GROUP_RE = /\(([^)]*)\)/g;
 
@@ -74,10 +73,6 @@ export function formatMatchExpression(
   return groups.map((group) => `(${group.join('+')})`).join(', ');
 }
 
-function isWordChar(ch: string | undefined): boolean {
-  return ch ? WORD_CHAR_RE.test(ch) : false;
-}
-
 /** True when `term` appears as a whole token anywhere in `body`. */
 export function bodyHasTerm(
   body: string | null | undefined,
@@ -91,9 +86,10 @@ export function bodyHasTerm(
   while (from < hay.length) {
     const idx = hay.indexOf(needle, from);
     if (idx < 0) return false;
-    const before = idx === 0 || !isWordChar(hay[idx - 1]);
+    const before = idx === 0 || !isSmsWordChar(hay[idx - 1]);
     const after =
-      idx + needle.length >= hay.length || !isWordChar(hay[idx + needle.length]);
+      idx + needle.length >= hay.length ||
+      !isSmsWordChar(hay[idx + needle.length]);
     if (before && after) return true;
     from = idx + 1;
   }

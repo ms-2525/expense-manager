@@ -37,6 +37,7 @@ export {
 } from '@/ui/motion/tokens';
 export { useOverlayHandoff } from '@/ui/motion/useOverlayHandoff';
 export { useOverlayMount } from '@/ui/motion/useOverlayMount';
+export { useHideOverlayForSystemScreen } from '@/ui/motion/useHideOverlayForSystemScreen';
 
 import {
   dialogOverlayMotion,

@@ -44,6 +44,8 @@ import { Screen } from '@/ui/components/Screen';
 import { Subtext, TitleAboveSubtext } from '@/ui/components/Subtext';
 import { manageListStyles } from '@/ui/components/manageListStyles';
 import { LoadingSpinner } from '@/ui/components/LoadingSpinner';
+import { useSoftRefreshLoading } from '@/ui/hooks/useSoftRefreshLoading';
+import { listRefreshPaint } from '@/ui/presentation/listRefreshPaint';
 import { colors, fonts, fontSize, radii, space } from '@/ui/theme/tokens';
 
 type Props = {
@@ -79,7 +81,8 @@ export function MasterAccountPicker({
   const [countsByAccountId, setCountsByAccountId] = useState<
     Record<string, number>
   >({});
-  const [loading, setLoading] = useState(true);
+  const { loading, setLoading, beginSoftLoad, markSoftPainted } =
+    useSoftRefreshLoading();
   const [error, setError] = useState<string | null>(null);
   const [typeFilter, setTypeFilter] = useState(ACCOUNT_TYPE_FILTER_ALL);
   const [collapsedTypeKeys, setCollapsedTypeKeys] = useState<Set<string>>(
@@ -92,7 +95,8 @@ export function MasterAccountPicker({
       setLoading(false);
       return;
     }
-    setLoading(true);
+    const paintKey = `master-picker:${userId}:${masterType}`;
+    beginSoftLoad(paintKey);
     setError(null);
     try {
       const db = await openAppDatabase();
@@ -113,12 +117,13 @@ export function MasterAccountPicker({
       setAccountTypes(types);
       setGroupAccountsByType(profile?.groupAccountsByType ?? false);
       setCountsByAccountId(Object.fromEntries(counts));
+      markSoftPainted(paintKey);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not load accounts.');
     } finally {
       setLoading(false);
     }
-  }, [userId, masterType]);
+  }, [userId, masterType, beginSoftLoad, markSoftPainted, setLoading]);
 
   useFocusEffect(
     useCallback(() => {
@@ -225,7 +230,13 @@ export function MasterAccountPicker({
     ],
   );
 
-  if (loading) {
+  const paint = listRefreshPaint({
+    loading,
+    error,
+    rowCount: accounts.length,
+  });
+
+  if (paint === 'loading') {
     return (
       <Screen edges={['left', 'right', 'bottom']}>
         <View style={styles.center}>
@@ -235,13 +246,13 @@ export function MasterAccountPicker({
     );
   }
 
-  if (error) {
+  if (paint === 'error') {
     return (
       <Screen edges={['left', 'right', 'bottom']}>
         <View style={styles.center}>
           <LoadErrorState
             title="Could not load accounts"
-            body={error}
+            body={error ?? 'Could not load accounts.'}
             onRetry={() => void load()}
           />
         </View>
@@ -254,6 +265,7 @@ export function MasterAccountPicker({
     // End inset comes from Screen scrollContent (space[32]) — do not pass flex:1
     // (pins height and blocks overflow).
     <Screen scroll edges={['left', 'right', 'bottom']}>
+      {error ? <Text style={styles.refreshError}>{error}</Text> : null}
       <Text style={manageListStyles.hint}>
         Choose an account to manage its {entityLabel}. Each account has its own
         list.
@@ -301,6 +313,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: space[24],
+  },
+  refreshError: {
+    fontFamily: fonts.medium,
+    fontSize: fontSize.sm,
+    color: colors.moneyNegative,
+    marginBottom: space[8],
   },
   list: {
     gap: space[10],

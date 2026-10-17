@@ -4,6 +4,8 @@ import {
   buildCardsHubFilterChips,
   cardsHubPaymentBucket,
   compareCardsHubByPaymentUrgency,
+  countCardsHubPendingPayments,
+  countCardsTabPendingPayments,
   filterCardsByPaymentStatus,
   sortCardsByPaymentUrgency,
 } from '../cardsHubFilter';
@@ -87,6 +89,59 @@ describe('filterCardsByPaymentStatus', () => {
     expect(filterCardsByPaymentStatus(list, 'overdue').map((c) => c.hub.accountId)).toEqual([
       'o',
     ]);
+  });
+});
+
+describe('countCardsHubPendingPayments', () => {
+  it.each([
+    ['empty', [], 0],
+    ['paid only', [stub({ lastKind: 'paid' })], 0],
+    ['no last statement', [stub({ lastKind: null })], 0],
+    [
+      'incomplete even if the last kind is overdue',
+      [stub({ incomplete: true, lastKind: 'overdue' })],
+      0,
+    ],
+    ['one due soon', [stub({ lastKind: 'due_in' })], 1],
+    ['one overdue', [stub({ lastKind: 'overdue' })], 1],
+  ] as const)('%s → %i', (_name, cards, expected) => {
+    expect(countCardsHubPendingPayments([...cards])).toBe(expected);
+  });
+
+  it('adds due soon and overdue and skips paid', () => {
+    expect(
+      countCardsHubPendingPayments([
+        stub({ lastKind: 'paid' }),
+        stub({ lastKind: 'due_in' }),
+        stub({ lastKind: 'overdue' }),
+        stub({ lastKind: 'due_in' }),
+        stub({ lastKind: null }),
+      ]),
+    ).toBe(3);
+  });
+});
+
+describe('countCardsTabPendingPayments', () => {
+  it('drops archived ledger cards and keeps tracker rows', () => {
+    expect(
+      countCardsTabPendingPayments({
+        ledgerCards: [
+          stub({ accountId: 'live', lastKind: 'due_in' }),
+          stub({ accountId: 'old', lastKind: 'overdue', archived: true }),
+          stub({ accountId: 'paid', lastKind: 'paid' }),
+        ],
+        trackerStatuses: [stub({ accountId: 'tracker', lastKind: 'overdue' })],
+      }),
+    ).toBe(2);
+  });
+
+  it('is zero when nothing is pending', () => {
+    expect(
+      countCardsTabPendingPayments({
+        ledgerCards: [],
+        trackerStatuses: [stub({ lastKind: 'paid' })],
+      }),
+    ).toBe(0);
   });
 });
 

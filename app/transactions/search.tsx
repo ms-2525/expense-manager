@@ -79,6 +79,7 @@ import { useEnterTransitionReady } from '@/ui/navigation/useEnterTransitionReady
 import { useRestoreTxnListScroll } from '@/ui/analysis/useRestoreTxnListScroll';
 import { publishTransactionLinkPick } from '@/ui/navigation/transactionLinkPick';
 import { parseSearchRouteAccountIds } from '@/ui/navigation/transactionSearchRoute';
+import { listRefreshPaint } from '@/ui/presentation/listRefreshPaint';
 import {
   searchEmptyBody,
   searchResultCountLabel,
@@ -468,7 +469,13 @@ export default function TransactionSearchScreen() {
     hasQueryOrFilters,
     amountDisplayFormat,
   });
-  const showResultCount = enterReady && !loading && !error;
+  const paint = listRefreshPaint({
+    loading,
+    error,
+    rowCount: pool.length,
+  });
+  const showResultCount =
+    enterReady && (paint === 'list' || paint === 'empty');
   const showResultTotals =
     showResultCount && searchResultTotalsVisible(results.length);
 
@@ -560,20 +567,21 @@ export default function TransactionSearchScreen() {
 
       {!enterReady ? (
         <View style={styles.centered} />
-      ) : loading ? (
+      ) : paint === 'loading' ? (
         <View style={styles.centered}>
           <LoadingSpinner />
         </View>
-      ) : error ? (
+      ) : paint === 'error' ? (
         <View style={styles.errorWrap}>
           <LoadErrorState
             title="Could not load search"
-            body={error}
+            body={error ?? 'Could not load search.'}
             onRetry={() => void load()}
           />
         </View>
       ) : (
         <View style={styles.resultsWrap}>
+          {error ? <Text style={styles.refreshError}>{error}</Text> : null}
           <LedgerDaySectionList
             ref={listRef as never}
             sections={sections}
@@ -670,6 +678,12 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     width: '100%',
+  },
+  refreshError: {
+    fontFamily: fonts.medium,
+    fontSize: fontSize.sm,
+    color: colors.moneyNegative,
+    marginBottom: space[8],
   },
   list: {
     paddingBottom: space[40],
